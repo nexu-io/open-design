@@ -24,7 +24,7 @@
     "@typescript/native": "npm:typescript@7.0.2",
     "esbuild": "0.28.1",
     "tsx": "4.22.3",
-    "vitest": "4.1.11"
+    "vitest": "4.1.12"
   },
   "optionalDependencies": {
     "playwright": "1.60.0"
