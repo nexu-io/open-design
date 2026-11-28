@@ -23,10 +23,10 @@
   /* Tactile thickness tokens — Antigravity-inspired subtle physical depth
      (crisp top rim light + faint bottom bevel + layered contact/ambient shadow). */
   --surface-raised-bg: linear-gradient(180deg, #ffffff 0%, #f8f8fa 100%);
-  --surface-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), inset 0 -1px 0 rgba(9, 9, 11, 0.03), 0 1px 2px rgba(9, 9, 11, 0.035);
-  --surface-hover-strong-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -1px 0 rgba(9, 9, 11, 0.045), 0 1px 3px rgba(9, 9, 11, 0.055);
+  --surface-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.50), inset 0 -1px 0 rgba(9, 9, 11, 0.08), 0 1px 3px rgba(9, 9, 11, 0.10);
+  --surface-hover-strong-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.60), inset 0 -1px 0 rgba(9, 9, 11, 0.10), 0 2px 5px rgba(9, 9, 11, 0.13);
   --surface-raised-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.90), inset 0 -1px 0 rgba(9, 9, 11, 0.04), 0 1px 2px rgba(9, 9, 11, 0.045), 0 2px 6px -2px rgba(9, 9, 11, 0.05);
-  --surface-raised-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(9, 9, 11, 0.055), 0 1px 3px rgba(9, 9, 11, 0.06), 0 4px 10px -4px rgba(9, 9, 11, 0.07);
+  --surface-raised-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68), inset 0 -1px 0 rgba(9, 9, 11, 0.10), 0 2px 4px rgba(9, 9, 11, 0.10), 0 6px 14px -4px rgba(9, 9, 11, 0.14);
   --surface-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(0, 0, 0, 0.35), 0 1px 2px rgba(9, 9, 11, 0.20), 0 4px 12px -3px rgba(9, 9, 11, 0.20);
   --surface-inset-shadow: inset 0 1px 2px rgba(9, 9, 11, 0.06), 0 1px 0 rgba(255, 255, 255, 0.85);
   --surface-pressed-shadow: inset 0 1px 2px rgba(9, 9, 11, 0.10);
