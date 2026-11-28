@@ -353,7 +353,7 @@
 }
 .recent-projects__thumb-iframe {
   pointer-events: none;
-  background: #fff;
+  background: transparent;
   /* Render the page at a desktop design width, then scale it down to the
    * card width via a container query so non-responsive galleries don't
    * collapse at the narrow card size. 1280x720 keeps the 16/9 thumb ratio,
@@ -379,7 +379,7 @@
 }
 .recent-projects__deck-frame {
   overflow: hidden;
-  background: #fff;
+  background: transparent;
 }
 .recent-projects__deck-iframe {
   width: 1280px;
@@ -511,16 +511,9 @@
   color: var(--text-muted);
   flex: 0 0 auto;
 }
-/* "转入团队空间" confirm button: green label on the dark filled button to read
-   as the positive, forward action. The selector mirrors mention-home.css's
-   `.modal-confirm .row button.primary` ink-pill restyle (color: #fafafa,
-   including :hover/:active) with one extra class so the green label wins in
-   every interaction state. */
-.modal-confirm .row button.recent-projects__move-confirm.primary,
-.modal-confirm .row button.recent-projects__move-confirm.primary:hover,
-.modal-confirm .row button.recent-projects__move-confirm.primary:active {
-  color: var(--brand);
-}
+/* "转入团队空间" confirm button inherits the unified tactile primary surface
+   from `.modal-confirm .row button.primary` so ink contrast stays crisp in both
+   light and dark modes. */
 .recent-projects__card-status {
   display: inline-flex;
   align-items: center;

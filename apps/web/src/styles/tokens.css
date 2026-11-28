@@ -33,9 +33,16 @@
   --surface-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), inset 0 -1.5px 0 rgba(0, 0, 0, 0.55), 0 1px 2px rgba(0, 0, 0, 0.26), 0 3px 8px -2px rgba(0, 0, 0, 0.24);
   --surface-primary-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.44), inset 0 -1.5px 0 rgba(0, 0, 0, 0.58), 0 2px 5px rgba(0, 0, 0, 0.30), 0 5px 12px -3px rgba(0, 0, 0, 0.28);
   --surface-primary-pressed-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.42), inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+  --surface-danger-bg: linear-gradient(180deg, #ef5350 0%, #dc3535 58%, #c62828 100%);
+  --surface-danger-bg-hover: linear-gradient(180deg, #f2605d 0%, #e13d3d 58%, #cf2c2c 100%);
+  --surface-danger-fg: #ffffff;
+  --surface-danger-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 -1.5px 0 rgba(110, 12, 12, 0.36), 0 1px 2px rgba(140, 20, 20, 0.22), 0 3px 8px -2px rgba(180, 30, 30, 0.24);
+  --surface-danger-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.42), inset 0 -1.5px 0 rgba(110, 12, 12, 0.40), 0 2px 5px rgba(140, 20, 20, 0.28), 0 5px 12px -3px rgba(180, 30, 30, 0.28);
+  --surface-danger-pressed-shadow: inset 0 2px 3px rgba(90, 10, 10, 0.38), inset 0 0 0 1px rgba(90, 10, 10, 0.16);
   --surface-inset-shadow: inset 0 1px 2px rgba(9, 9, 11, 0.06), 0 1px 0 rgba(255, 255, 255, 0.85);
   --surface-pressed-shadow: inset 0 1px 2px rgba(9, 9, 11, 0.10);
   --surface-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 2px rgba(9, 9, 11, 0.05), 0 8px 24px -10px rgba(9, 9, 11, 0.09);
+  --surface-dialog-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 0 0 1px rgba(9, 9, 11, 0.06), 0 24px 60px rgba(28, 27, 26, 0.16), 0 8px 18px rgba(28, 27, 26, 0.08);
   /* Liquid Glass — frosted "regular" material for floating functional layers
      (nav rail, toolbars, popovers) per the material spec. Translucent surface
      + backdrop blur; falls back to a solid --bg-panel where unsupported. */
@@ -251,9 +258,16 @@
   --surface-primary-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.95), inset 0 -1.5px 0 rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.48), 0 4px 10px -2px rgba(0, 0, 0, 0.42);
   --surface-primary-shadow-hover: inset 0 1.5px 0 #ffffff, inset 0 -1.5px 0 rgba(0, 0, 0, 0.30), 0 2px 5px rgba(0, 0, 0, 0.52), 0 6px 14px -3px rgba(0, 0, 0, 0.46);
   --surface-primary-pressed-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.36), inset 0 0 0 1px rgba(0, 0, 0, 0.16);
+  --surface-danger-bg: linear-gradient(180deg, #ef5350 0%, #d93838 58%, #c42828 100%);
+  --surface-danger-bg-hover: linear-gradient(180deg, #f46461 0%, #e24343 58%, #ce2f2f 100%);
+  --surface-danger-fg: #ffffff;
+  --surface-danger-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 0 -1.5px 0 rgba(0, 0, 0, 0.38), 0 1px 2px rgba(0, 0, 0, 0.42), 0 4px 10px -2px rgba(0, 0, 0, 0.38);
+  --surface-danger-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 -1.5px 0 rgba(0, 0, 0, 0.42), 0 2px 5px rgba(0, 0, 0, 0.48), 0 6px 14px -3px rgba(0, 0, 0, 0.44);
+  --surface-danger-pressed-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.44), inset 0 0 0 1px rgba(0, 0, 0, 0.20);
   --surface-inset-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.42);
   --surface-pressed-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.38);
   --surface-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.45), 0 12px 32px -12px rgba(0, 0, 0, 0.65);
+  --surface-dialog-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 0 0 1px rgba(255, 255, 255, 0.08), 0 24px 60px rgba(0, 0, 0, 0.68), 0 8px 20px rgba(0, 0, 0, 0.44);
   --glass-regular: rgba(24, 24, 24, 0.78);
   --glass-edge-highlight: rgba(255, 255, 255, 0.11);
   --border: rgba(255, 255, 255, 0.09);
@@ -350,9 +364,16 @@
     --surface-primary-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.95), inset 0 -1.5px 0 rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.48), 0 4px 10px -2px rgba(0, 0, 0, 0.42);
     --surface-primary-shadow-hover: inset 0 1.5px 0 #ffffff, inset 0 -1.5px 0 rgba(0, 0, 0, 0.30), 0 2px 5px rgba(0, 0, 0, 0.52), 0 6px 14px -3px rgba(0, 0, 0, 0.46);
     --surface-primary-pressed-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.36), inset 0 0 0 1px rgba(0, 0, 0, 0.16);
+    --surface-danger-bg: linear-gradient(180deg, #ef5350 0%, #d93838 58%, #c42828 100%);
+    --surface-danger-bg-hover: linear-gradient(180deg, #f46461 0%, #e24343 58%, #ce2f2f 100%);
+    --surface-danger-fg: #ffffff;
+    --surface-danger-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 0 -1.5px 0 rgba(0, 0, 0, 0.38), 0 1px 2px rgba(0, 0, 0, 0.42), 0 4px 10px -2px rgba(0, 0, 0, 0.38);
+    --surface-danger-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 -1.5px 0 rgba(0, 0, 0, 0.42), 0 2px 5px rgba(0, 0, 0, 0.48), 0 6px 14px -3px rgba(0, 0, 0, 0.44);
+    --surface-danger-pressed-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.44), inset 0 0 0 1px rgba(0, 0, 0, 0.20);
     --surface-inset-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.42);
     --surface-pressed-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.38);
     --surface-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.45), 0 12px 32px -12px rgba(0, 0, 0, 0.65);
+    --surface-dialog-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 0 0 1px rgba(255, 255, 255, 0.08), 0 24px 60px rgba(0, 0, 0, 0.68), 0 8px 20px rgba(0, 0, 0, 0.44);
     --glass-regular: rgba(24, 24, 24, 0.78);
     --glass-edge-highlight: rgba(255, 255, 255, 0.11);
     --border: rgba(255, 255, 255, 0.09);

@@ -328,17 +328,18 @@
 .modal {
   background: var(--bg-elevated);
   -webkit-app-region: no-drag;
-  border-radius: var(--radius-lg);
+  border: 0;
+  border-radius: var(--radius-2xl);
   padding: 22px;
   width: 520px;
   max-width: calc(100vw - 32px);
   display: flex;
   flex-direction: column;
   gap: 12px;
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--surface-dialog-shadow, var(--shadow-lg));
   animation: pop-in 220ms cubic-bezier(0.21, 1.02, 0.73, 1);
 }
-.modal h2 { margin: 0; font-size: 18px; letter-spacing: -0.01em; font-weight: 600; }
+.modal h2 { margin: 0; font-size: 18px; letter-spacing: -0.01em; font-weight: 600; color: var(--text-strong); }
 .modal label {
   display: flex;
   flex-direction: column;
@@ -546,53 +547,124 @@
 
 /* Compact rename modal */
 .modal-rename {
-  width: 420px;
+  width: min(400px, calc(100vw - 32px));
+  padding: 22px 24px 20px;
   gap: 14px;
+  border: 0;
+  border-radius: var(--radius-2xl);
+  background: var(--bg-elevated);
+  box-shadow: var(--surface-dialog-shadow, var(--shadow-lg));
+}
+.modal-rename h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: var(--text-strong);
 }
 .modal-rename input[type="text"] {
   width: 100%;
   padding: 9px 12px;
   border-radius: var(--radius);
-  border: 1px solid var(--border-strong);
-  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  background: var(--bg);
   color: var(--text-strong);
   font-size: 13px;
   outline: none;
+  box-shadow: var(--surface-inset-shadow, none);
 }
 .modal-rename input[type="text"]:focus {
-  border-color: var(--accent);
+  border-color: var(--border-selected);
+}
+.modal-rename .row {
+  margin-top: 6px;
+  gap: 8px;
+  align-items: center;
 }
 .modal-rename .row button {
-  padding: 8px 18px;
-  border-radius: var(--radius-pill);
+  height: 34px;
+  min-width: 72px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
+  line-height: 1;
   cursor: pointer;
-  border: 1px solid var(--border);
-  background: var(--bg-subtle);
+  background: color-mix(in srgb, var(--bg-fill-secondary) 82%, transparent);
   color: var(--text-strong);
+  box-shadow: var(--surface-hover-shadow, none);
 }
-.modal-rename .row button:hover { border-color: var(--border-strong); }
+.modal-rename .row button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--bg-fill) 88%, transparent);
+  box-shadow: var(--surface-hover-strong-shadow, none);
+}
+.modal-rename .row button:active:not(:disabled) {
+  background: var(--bg-fill);
+  box-shadow: var(--surface-pressed-shadow, none);
+  transform: translateY(0.5px);
+}
 .modal-rename .row button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-contrast, #fff);
+  background: var(--surface-primary-bg, var(--text-strong));
+  border: 0;
+  color: var(--surface-primary-fg, var(--bg));
+  box-shadow: var(--surface-primary-shadow, none);
+  font-weight: 600;
 }
-.modal-rename .row button.primary:disabled {
-  opacity: 0.5;
+.modal-rename .row button.primary:hover:not(:disabled) {
+  background: var(--surface-primary-bg-hover, var(--primary-hover, #353535));
+  border: 0;
+  color: var(--surface-primary-fg, var(--bg));
+  box-shadow: var(--surface-primary-shadow-hover, var(--surface-primary-shadow, none));
+}
+.modal-rename .row button.primary:active:not(:disabled) {
+  background: var(--surface-primary-bg, var(--text));
+  border: 0;
+  color: var(--surface-primary-fg, var(--bg));
+  box-shadow: var(--surface-primary-pressed-shadow, var(--surface-pressed-shadow, none));
+  transform: translateY(0.5px);
+}
+.modal-rename .row button.primary:disabled,
+.modal-rename .row button.primary:disabled:hover {
+  background: var(--bg-fill-tertiary);
+  border: 0;
+  color: var(--text-faint);
+  box-shadow: none;
+  opacity: 1;
   cursor: not-allowed;
+  transform: none;
 }
 
-/* Confirm modal — same shell, danger primary */
+/* Confirm modal — single-surface tactile shell with unified secondary / primary / danger keycaps */
 .modal-confirm {
-  width: 420px;
-  gap: 12px;
+  width: min(400px, calc(100vw - 32px));
+  padding: 22px 24px 20px;
+  gap: 10px;
+  border: 0;
+  border-radius: var(--radius-2xl);
+  background: var(--bg-elevated);
+  box-shadow: var(--surface-dialog-shadow, var(--shadow-lg));
+}
+.modal-confirm h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: var(--text-strong);
+}
+.modal-confirm p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.6;
 }
 .modal-confirm-message {
   margin: 0;
   font-size: 13px;
-  color: var(--text-strong);
-  line-height: 1.55;
+  color: var(--text-muted);
+  line-height: 1.6;
 }
 .modal-confirm-error {
   margin: 0;
@@ -600,46 +672,98 @@
   color: var(--red);
   line-height: 1.55;
 }
-.modal-confirm .row { margin-top: 8px; }
+.modal-confirm .row {
+  margin-top: 10px;
+  gap: 8px;
+  align-items: center;
+}
 .modal-confirm .row button {
-  padding: 8px 18px;
-  border-radius: var(--radius-pill);
+  height: 34px;
+  min-width: 72px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
+  line-height: 1;
   cursor: pointer;
-  border: 1px solid var(--border);
-  background: var(--bg-subtle);
+  background: color-mix(in srgb, var(--bg-fill-secondary) 82%, transparent);
   color: var(--text-strong);
+  box-shadow: var(--surface-hover-shadow, none);
 }
-.modal-confirm .row button:hover { border-color: var(--border-strong); }
+.modal-confirm .row button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--bg-fill) 88%, transparent);
+  box-shadow: var(--surface-hover-strong-shadow, none);
+}
+.modal-confirm .row button:active:not(:disabled) {
+  background: var(--bg-fill);
+  box-shadow: var(--surface-pressed-shadow, none);
+  transform: translateY(0.5px);
+}
+.modal-confirm .row button:disabled {
+  background: var(--bg-fill-tertiary);
+  color: var(--text-faint);
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
 .modal-confirm .row button.primary {
-  background: var(--text-strong);
-  border-color: var(--text-strong);
-  color: var(--bg);
+  background: var(--surface-primary-bg, var(--text-strong));
+  border: 0;
+  color: var(--surface-primary-fg, var(--bg));
+  box-shadow: var(--surface-primary-shadow, none);
+  font-weight: 600;
 }
-.modal-confirm .row button.primary:hover {
-  background: var(--primary-hover, #353535);
-  border-color: var(--primary-hover, #353535);
-  color: var(--bg);
+.modal-confirm .row button.primary:hover:not(:disabled) {
+  background: var(--surface-primary-bg-hover, var(--primary-hover, #353535));
+  border: 0;
+  color: var(--surface-primary-fg, var(--bg));
+  box-shadow: var(--surface-primary-shadow-hover, var(--surface-primary-shadow, none));
 }
-.modal-confirm .row button.primary:active {
-  background: var(--text);
-  border-color: var(--text);
-  color: var(--bg);
+.modal-confirm .row button.primary:active:not(:disabled) {
+  background: var(--surface-primary-bg, var(--text));
+  border: 0;
+  color: var(--surface-primary-fg, var(--bg));
+  box-shadow: var(--surface-primary-pressed-shadow, var(--surface-pressed-shadow, none));
+  transform: translateY(0.5px);
 }
 .modal-confirm .row button.primary:disabled,
 .modal-confirm .row button.primary:disabled:hover {
-  background: var(--bg-subtle);
-  border-color: transparent;
+  background: var(--bg-fill-tertiary);
+  border: 0;
   color: var(--text-faint);
+  box-shadow: none;
   cursor: not-allowed;
+  transform: none;
 }
 .modal-confirm .row button.primary.danger {
-  background: var(--red);
-  border-color: var(--red);
-  color: #fff;
+  background: var(--surface-danger-bg, var(--red));
+  border: 0;
+  color: var(--surface-danger-fg, #ffffff);
+  box-shadow: var(--surface-danger-shadow, none);
 }
-.modal-confirm .row button.primary.danger:hover { filter: brightness(0.95); }
+.modal-confirm .row button.primary.danger:hover:not(:disabled) {
+  background: var(--surface-danger-bg-hover, var(--red));
+  border: 0;
+  color: var(--surface-danger-fg, #ffffff);
+  box-shadow: var(--surface-danger-shadow-hover, var(--surface-danger-shadow, none));
+}
+.modal-confirm .row button.primary.danger:active:not(:disabled) {
+  background: var(--surface-danger-bg, var(--red));
+  border: 0;
+  color: var(--surface-danger-fg, #ffffff);
+  box-shadow: var(--surface-danger-pressed-shadow, var(--surface-pressed-shadow, none));
+  transform: translateY(0.5px);
+}
+.modal-confirm .row button.primary.danger:disabled,
+.modal-confirm .row button.primary.danger:disabled:hover {
+  background: color-mix(in srgb, var(--red) 32%, var(--bg-subtle));
+  border: 0;
+  color: color-mix(in srgb, var(--surface-danger-fg, #ffffff) 58%, transparent);
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
 
 /* Project category tags */
 .design-card-tag {

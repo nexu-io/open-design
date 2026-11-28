@@ -2408,7 +2408,7 @@
   display: block;
   border: 0;
   object-fit: cover;
-  background: #fff;
+  background: transparent;
   pointer-events: none;
 }
 .app .chat-design-artifact-preview .sketch-preview,
@@ -4405,7 +4405,7 @@
   width: 1280px;
   height: 720px;
   border: 0;
-  background: #fff;
+  background: transparent;
   transform: scale(0.181);
   transform-origin: top left;
   pointer-events: none;

@@ -47,6 +47,25 @@ button.primary:active:not(:disabled) {
   border: 0;
   box-shadow: var(--surface-primary-pressed-shadow, var(--surface-pressed-shadow, none));
 }
+button.primary.danger {
+  background: var(--surface-danger-bg, var(--red));
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--surface-danger-fg, #ffffff);
+  box-shadow: var(--surface-danger-shadow, none);
+}
+button.primary.danger:hover:not(:disabled) {
+  background: var(--surface-danger-bg-hover, var(--red));
+  border: 0;
+  color: var(--surface-danger-fg, #ffffff);
+  box-shadow: var(--surface-danger-shadow-hover, var(--surface-danger-shadow, none));
+}
+button.primary.danger:active:not(:disabled) {
+  background: var(--surface-danger-bg, var(--red));
+  border: 0;
+  color: var(--surface-danger-fg, #ffffff);
+  box-shadow: var(--surface-danger-pressed-shadow, var(--surface-pressed-shadow, none));
+}
 button.primary-ghost {
   background: var(--bg-subtle);
   border-color: transparent;

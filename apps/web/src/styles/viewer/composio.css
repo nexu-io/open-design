@@ -3218,7 +3218,7 @@ legend.qf-color-legend {
 .ds-modal-stage {
   flex: 1;
   min-height: 0;
-  background: white;
+  background: var(--bg-subtle);
   position: relative;
   display: flex;
   align-items: stretch;
@@ -3228,14 +3228,14 @@ legend.qf-color-legend {
   min-width: 0;
   position: relative;
   overflow: hidden;
-  background: white;
+  background: transparent;
 }
 .ds-modal-stage-iframe-scaler {
   position: absolute;
   top: 0;
   left: 0;
   transform-origin: top left;
-  background: white;
+  background: transparent;
   /* Prevent the GPU layer from blurring the scaled iframe on Retina. */
   will-change: transform;
 }
@@ -3244,7 +3244,7 @@ legend.qf-color-legend {
   height: 100%;
   border: none;
   display: block;
-  background: white;
+  background: transparent;
 }
 .ds-modal-stage.has-sidebar .ds-modal-stage-iframe {
   flex: 1 1 60%;
@@ -3420,9 +3420,9 @@ legend.qf-color-legend {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
-  border-radius: var(--radius);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.16);
-  background: white;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--surface-card-shadow, 0 12px 36px rgba(0, 0, 0, 0.16));
+  background: transparent;
 }
 .plugin-media-stage__video {
   width: auto;

@@ -94,6 +94,8 @@ describe('1. Global theme token parity (styles/tokens.css & app/layout.tsx)', ()
     expect(explicitDark.has('--selected-soft')).toBe(true);
     expect(explicitDark.has('--surface-raised-shadow')).toBe(true);
     expect(explicitDark.has('--surface-primary-shadow')).toBe(true);
+    expect(explicitDark.has('--surface-danger-shadow')).toBe(true);
+    expect(explicitDark.has('--surface-dialog-shadow')).toBe(true);
     expect(explicitDark.has('--tag-prototype-ink')).toBe(true);
     expect(explicitDark.has('--tag-live-artifact-ink')).toBe(true);
     expect(explicitDark.has('--tag-web-clone-ink')).toBe(true);
@@ -434,6 +436,61 @@ describe('4. Core workspace, chat user bubble, viewer, library & share dark surf
 
     const dsTab = postcss.parse(readWebFile('src/components/DesignSystemsTab.module.css'));
     expect(ruleDecls(dsTab, '.itemRowActive').background).toBe('var(--bg)');
+  });
+
+  it('eliminates hardcoded white frames on image/media/iframe previews and unifies modal-confirm to single-rim tactile tokens', () => {
+    const viewerCode = postcss.parse(readWebFile('src/styles/viewer/code.css'));
+    expect(ruleDecls(viewerCode, '.image-body img').background).toBe('transparent');
+    expect(ruleDecls(viewerCode, '.image-body img').border).toBe('0');
+    expect(ruleDecls(viewerCode, '.image-body img')['border-radius']).toBe('var(--radius-lg)');
+    expect(ruleDecls(viewerCode, '.image-body img')['box-shadow']).toBe(
+      'var(--surface-hover-shadow, none)',
+    );
+
+    const composio = postcss.parse(readWebFile('src/styles/viewer/composio.css'));
+    expect(ruleDecls(composio, '.plugin-media-stage__image').background).toBe('transparent');
+    expect(ruleDecls(composio, '.ds-modal-stage').background).toBe('var(--bg-subtle)');
+    expect(ruleDecls(composio, '.ds-modal-stage-iframe').background).toBe('transparent');
+
+    const routines = postcss.parse(readWebFile('src/styles/viewer/routines.css'));
+    expect(ruleDecls(routines, '.app .chat-design-artifact-preview img').background).toBe(
+      'transparent',
+    );
+    expect(ruleDecls(routines, '.project-ds-picker-preview-frame').background).toBe('transparent');
+
+    const recentProjects = postcss.parse(readWebFile('src/styles/home/recent-projects.css'));
+    expect(ruleDecls(recentProjects, '.recent-projects__thumb-iframe').background).toBe(
+      'transparent',
+    );
+    expect(ruleDecls(recentProjects, '.recent-projects__deck-frame').background).toBe(
+      'transparent',
+    );
+
+    const drawer = postcss.parse(readWebFile('src/styles/workspace/drawer.css'));
+    expect(ruleDecls(drawer, '.ds-card-thumb iframe').background).toBe('transparent');
+    expect(ruleDecls(drawer, '.example-preview iframe').background).toBe('transparent');
+
+    const shell = postcss.parse(readWebFile('src/styles/shell.css'));
+    expect(ruleDecls(shell, '.artifact-version-panel__preview iframe').background).toBe(
+      'transparent',
+    );
+
+    const mentionHome = postcss.parse(readWebFile('src/styles/workspace/mention-home.css'));
+    expect(ruleDecls(mentionHome, '.modal-confirm').border).toBe('0');
+    expect(ruleDecls(mentionHome, '.modal-confirm')['border-radius']).toBe('var(--radius-2xl)');
+    expect(ruleDecls(mentionHome, '.modal-confirm')['box-shadow']).toBe(
+      'var(--surface-dialog-shadow, var(--shadow-lg))',
+    );
+    expect(ruleDecls(mentionHome, '.modal-confirm .row button').border).toBe('0');
+    expect(ruleDecls(mentionHome, '.modal-confirm .row button')['border-radius']).toBe(
+      'var(--radius)',
+    );
+    expect(ruleDecls(mentionHome, '.modal-confirm .row button.primary.danger').background).toBe(
+      'var(--surface-danger-bg, var(--red))',
+    );
+    expect(ruleDecls(mentionHome, '.modal-confirm .row button.primary.danger')['box-shadow']).toBe(
+      'var(--surface-danger-shadow, none)',
+    );
   });
 });
 

@@ -6,12 +6,14 @@ import { ProjectDeleteConfirmDialog } from '../../../src/components/project-acti
 
 afterEach(cleanup);
 
-it('keeps S14 button overrides more specific than the legacy global danger rule', () => {
+it('keeps active-share delete confirmation aligned to the unified tactile danger tokens without legacy hardcoded fills', () => {
   const css = readFileSync('src/components/project-actions/ProjectDeleteConfirmDialog.module.css', 'utf8');
   expect(css).toMatch(/activeShareDialog:global\(\.modal-confirm\)[\s\S]*activeShareFooter:global\(\.row\)[\s\S]*:global\(button\.primary\.danger\)\.activeShareDelete/);
-  expect(css).toContain('background: #EDEDF0;');
-  expect(css).toContain('background: rgb(210, 59, 60);');
-  expect(css).toMatch(/activeShareDelete:disabled[\s\S]*?rgb\(210, 59, 60\)/);
+  expect(css).toContain('var(--surface-danger-bg');
+  expect(css).toContain('var(--surface-danger-shadow');
+  expect(css).toContain('var(--surface-hover-shadow');
+  expect(css).not.toContain('#EDEDF0');
+  expect(css).not.toContain('rgb(210, 59, 60)');
 });
 
 it('uses the S14 active-share confirmation button treatment and cancel never deletes', () => {

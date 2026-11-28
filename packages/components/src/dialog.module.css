@@ -49,14 +49,15 @@
 :where(.dialog) {
   background: var(--bg-elevated);
   -webkit-app-region: no-drag;
-  border-radius: var(--radius-lg);
+  border: 0;
+  border-radius: var(--radius-2xl, var(--radius-lg));
   padding: var(--spacing-22, 22px);
   width: 520px;
   max-width: calc(100vw - var(--spacing-32, 32px));
   display: flex;
   flex-direction: column;
   gap: var(--spacing-12, 12px);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--surface-dialog-shadow, var(--shadow-lg));
   animation: dialog-panel-pop-in var(--duration-gentle, 250ms) var(--curve-decelerate-mid, ease-out);
 }
 
@@ -102,7 +103,7 @@
   font-size: var(--font-size-20, 20px);
   font-weight: 600;
   letter-spacing: 0;
-  color: var(--text);
+  color: var(--text-strong, var(--text));
 }
 
 .description {
