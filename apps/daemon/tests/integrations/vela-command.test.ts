@@ -146,6 +146,25 @@ describe('runVelaCommand', () => {
     expect(options.env.AMR_CLIENT_SOURCE).toBe('open_design');
   });
 
+  it('pins windowsHide on the child while preserving execFile transport options', async () => {
+    await runVelaCommand(['resource', 'head', 'project-1'], {
+      env: {
+        ...process.env,
+        VELA_BIN: process.execPath,
+        OD_DATA_DIR: '',
+      },
+    });
+
+    const [, , options] = execFileMock.mock.calls[0] as [
+      string,
+      string[],
+      { encoding: string; maxBuffer: number; windowsHide?: boolean },
+    ];
+    expect(options.windowsHide).toBe(true);
+    expect(options.encoding).toBe('utf8');
+    expect(options.maxBuffer).toBe(16 * 1024 * 1024);
+  });
+
   it('delivers successful stderr diagnostics without changing stdout', async () => {
     const onStderr = vi.fn(() => {
       throw new Error('diagnostic observer failed');

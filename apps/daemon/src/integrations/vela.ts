@@ -1478,6 +1478,7 @@ async function spawnVelaLoginAttempt(
       env,
       detached: false,
       windowsVerbatimArguments: invocation.windowsVerbatimArguments,
+      windowsHide: true,
     });
   } catch (error) {
     recordVelaAuthStage(

@@ -2266,6 +2266,7 @@ function runQuietCommand(command: string, args: string[], cwd: string): Promise<
       cwd,
       stdio: 'ignore',
       shell: false,
+      windowsHide: true,
     });
     child.once('error', reject);
     child.once('close', (code, signal) => {
@@ -2708,6 +2709,7 @@ async function testAgentConnectionInternal(
       cwd: tempDir,
       shell: false,
       windowsVerbatimArguments: invocation.windowsVerbatimArguments,
+      windowsHide: true,
     });
     childExit = new Promise<AgentChildExit>((resolve) => {
       child!.once('error', (err) => {

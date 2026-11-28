@@ -63,6 +63,7 @@ async function runPackageManager(args: string[], workspaceRoot: string): Promise
     cwd: workspaceRoot,
     env: process.env,
     windowsVerbatimArguments: invocation.windowsVerbatimArguments,
+    windowsHide: true,
   });
 }
 

@@ -18,7 +18,8 @@ vi.mock("node:child_process", async (load) => {
     return state.child;
   }) as typeof actual.execFile };
 });
-import { captureProcessSnapshot } from "../src/process.js";
+import { captureProcessSnapshot, captureProcessSnapshotsByPids, captureStampedProcessSetSnapshot,
+  type ProcessStampContract } from "../src/process.js";
 
 const platformDescriptor = Object.getOwnPropertyDescriptor(process, "platform")!;
 afterEach(() => { Object.defineProperty(process, "platform", platformDescriptor); state.calls = []; });
@@ -36,6 +37,7 @@ describe("explicit Windows snapshot budget", () => {
       })]);
       expect(observed).toBe("rejected");
       expect(state.calls[0]?.command).toBe("powershell.exe");
+      expect(state.calls[0]?.options.windowsHide).toBe(true);
       expect(state.child?.exitCode !== null || state.child?.signalCode !== null).toBe(true);
     } finally {
       clearTimeout(watchdog);
@@ -51,5 +53,46 @@ describe("explicit Windows snapshot budget", () => {
     state.mode = "success";
     expect(await captureProcessSnapshot()).toEqual([{ pid: 80, ppid: 1, command: "owned", startedAtMs: 1234 }]);
     expect(state.calls[0]?.options.timeout).toBeUndefined();
+  });
+});
+
+type TestStamp = { namespace: string };
+
+const testContract: ProcessStampContract<TestStamp> = {
+  normalizeStamp(input) {
+    const namespace = (input as Partial<TestStamp>).namespace;
+    if (typeof namespace !== "string" || namespace.length === 0) throw new Error("invalid namespace");
+    return { namespace };
+  },
+  normalizeStampCriteria(input = {}) {
+    const namespace = (input as Partial<TestStamp>).namespace;
+    return namespace == null ? {} : { namespace };
+  },
+  stampFields: ["namespace"],
+  stampFlags: { namespace: "--test-namespace" },
+};
+
+describe("Windows process enumeration console visibility", () => {
+  it("sets windowsHide on every powershell.exe call", async () => {
+    Object.defineProperty(process, "platform", { value: "win32", configurable: true });
+    state.mode = "success";
+
+    await captureProcessSnapshot();
+    await captureProcessSnapshotsByPids([80]);
+    await captureStampedProcessSetSnapshot([{ namespace: "ns" }], testContract);
+
+    expect(state.calls).toHaveLength(3);
+    expect(state.calls.every(call => call.command === "powershell.exe")).toBe(true);
+    for (const call of state.calls) expect(call.options.windowsHide).toBe(true);
+  });
+
+  it("leaves the flag off the POSIX ps call", async () => {
+    Object.defineProperty(process, "platform", { value: "linux", configurable: true });
+    state.mode = "success";
+
+    await captureProcessSnapshot();
+
+    expect(state.calls[0]?.command).toBe("ps");
+    expect(state.calls[0]?.options.windowsHide).toBeUndefined();
   });
 });
