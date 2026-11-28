@@ -13,6 +13,7 @@
     "postinstall": "node ./scripts/postinstall.mjs",
     "bootstrap": "node ./scripts/postinstall.mjs",
     "tools-dev": "pnpm exec tools-dev",
+    "tools-dev:opencode1": "PATH=\"$HOME/.local/opt/opencode1/isolated-bin:$PATH\" pnpm exec tools-dev run web",
     "tools-pack": "pnpm exec tools-pack",
     "tools-release": "pnpm exec tools-release",
     "tools-serve": "pnpm exec tools-serve",
@@ -60,16 +61,31 @@
       "yaml": "2.9.0"
     },
     "onlyBuiltDependencies": [
+      "@ffmpeg-installer/darwin-x64",
+      "@ffprobe-installer/darwin-x64",
+      "@google/genai",
       "better-sqlite3",
       "core-js",
       "electron",
       "electron-winstaller",
       "esbuild",
+      "node-pty",
       "protobufjs",
       "sharp"
     ],
     "ignoredBuiltDependencies": [
       "onnxruntime-node"
     ]
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh-brand": "0.0.1-rc.1",
+    "@deepseek-ai/dsh-invariants": "0.1.1-rc.2",
+    "@deepseek-ai/dsh-scope": "0.0.1-rc.1",
+    "@deepseek-ai/dsh-settings": "0.0.1-rc.1",
+    "@deepseek-ai/dsh-system-prompt": "0.0.1-rc.1",
+    "@deepseek-ai/dsh-timeout": "0.0.1-rc.1",
+    "dsh-attachment": "^1.0.1",
+    "dsh-typert-protocol@": "link:@deepseek-ai@deepseek-ai/dsh-typert-protocol@",
+    "electron": "41.3.0"
   }
 }
