@@ -467,6 +467,16 @@ export interface Dict {
   'settings.subtitle': string;
   'settings.general': string;
   'settings.generalHint': string;
+  'settings.appearance': string;
+  'settings.appearanceHint': string;
+  'settings.themeTitle': string;
+  'settings.themeHint': string;
+  'settings.themeLight': string;
+  'settings.themeDark': string;
+  'settings.themeMidnight': string;
+  'settings.themeNord': string;
+  'settings.themeSepia': string;
+  'settings.themeContrast': string;
   'settings.modeAria': string;
   'settings.protocolAria': string;
   'settings.modeDaemon': string;
