@@ -31,21 +31,21 @@ button {
 button:focus-visible { outline: var(--stroke-thin, 1px) solid var(--blue); outline-offset: 2px; }
 
 button.primary {
-  background: var(--text-strong);
-  border-color: var(--text-strong);
+  background: var(--surface-primary-bg, var(--text-strong));
+  border: 0;
   border-radius: var(--radius);
-  color: var(--bg);
+  color: var(--surface-primary-fg, var(--bg));
   box-shadow: var(--surface-primary-shadow, none);
 }
 button.primary:hover:not(:disabled) {
-  background: var(--primary-hover, #27272a);
-  border-color: var(--primary-hover, #27272a);
-  box-shadow: var(--surface-primary-shadow, none);
+  background: var(--surface-primary-bg-hover, var(--primary-hover, #27272a));
+  border: 0;
+  box-shadow: var(--surface-primary-shadow-hover, var(--surface-primary-shadow, none));
 }
 button.primary:active:not(:disabled) {
-  background: var(--text);
-  border-color: var(--text);
-  box-shadow: var(--surface-pressed-shadow, none);
+  background: var(--surface-primary-bg, var(--text));
+  border: 0;
+  box-shadow: var(--surface-primary-pressed-shadow, var(--surface-pressed-shadow, none));
 }
 button.primary-ghost {
   background: var(--bg-subtle);

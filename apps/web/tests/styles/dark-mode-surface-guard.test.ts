@@ -84,9 +84,9 @@ describe('1. Global theme token parity (styles/tokens.css & app/layout.tsx)', ()
   });
 
   it('defines dark overrides for surface, accent, selection, primary-hover, and project tag tokens', () => {
-    expect(explicitDark.get('--bg')).toBe('#09090b');
-    expect(explicitDark.get('--bg-app')).toBe('#09090b');
-    expect(explicitDark.get('--bg-panel')).toBe('#141417');
+    expect(explicitDark.get('--bg')).toBe('#171717');
+    expect(explicitDark.get('--bg-app')).toBe('#171717');
+    expect(explicitDark.get('--bg-panel')).toBe('#1e1e1e');
     expect(explicitDark.get('--accent')).toBe('#fafafa');
     expect(explicitDark.get('--accent-contrast')).toBe('#09090b');
     expect(explicitDark.get('--primary-hover')).toBe('#e4e4e7');
@@ -278,7 +278,18 @@ describe('4. Core workspace, chat user bubble, viewer, library & share dark surf
 
     const designFiles = postcss.parse(readWebFile('src/styles/workspace/design-files.css'));
     expect(ruleDecls(designFiles, '.df-empty')['background-color']).toBe('var(--bg)');
-    expect(ruleDecls(designFiles, '.df-card').background).toBe('var(--bg)');
+    expect(ruleDecls(designFiles, '.df-card').background).toBe(
+      'color-mix(in srgb, var(--bg-fill-tertiary) 78%, transparent)',
+    );
+    expect(ruleDecls(designFiles, '.df-card').border).toBe('0');
+    expect(ruleDecls(designFiles, '.df-card')['border-radius']).toBe('var(--radius-lg)');
+    expect(ruleDecls(designFiles, '.df-card')['box-shadow']).toBe('var(--surface-hover-shadow, none)');
+    expect(ruleDecls(designFiles, '.df-card-thumb').background).toBe('var(--bg-subtle)');
+    expect(ruleDecls(designFiles, '.df-card-thumb iframe').background).toBe('transparent');
+    expect(ruleDecls(designFiles, '.df-row-icon[data-kind="code"]').background).toBe(
+      'var(--amber-bg)',
+    );
+    expect(ruleDecls(designFiles, '.df-row-icon[data-kind="code"]').color).toBe('var(--amber)');
 
     const buildingStage = postcss.parse(
       readWebFile('src/components/design-files/DesignFilesBuildingState.module.css'),
@@ -286,7 +297,7 @@ describe('4. Core workspace, chat user bubble, viewer, library & share dark surf
     expect(ruleDecls(buildingStage, '.stage').background).toBe('var(--bg)');
   });
 
-  it('uses an elevated dark surface and light ink for chat user bubbles in both dark modes', () => {
+  it('uses a translucent tactile surface and crisp ink for chat user bubbles in both dark modes', () => {
     const chat = postcss.parse(readWebFile('src/styles/chat.css'));
     const darkUser = customPropsInSelector(chat, '[data-theme="dark"] .msg.user');
     const systemDarkUser = customPropsInSelector(
@@ -294,9 +305,13 @@ describe('4. Core workspace, chat user bubble, viewer, library & share dark surf
       'html:not([data-theme]) .msg.user',
       'prefers-color-scheme: dark',
     );
-    expect(darkUser.get('--chat-user-bubble-ground')).toBe('var(--bg-subtle)');
+    expect(darkUser.get('--chat-user-bubble-ground')).toBe(
+      'color-mix(in srgb, var(--bg-fill-secondary) 78%, transparent)',
+    );
     expect(darkUser.get('--chat-user-bubble-ink')).toBe('var(--text-strong)');
-    expect(systemDarkUser.get('--chat-user-bubble-ground')).toBe('var(--bg-subtle)');
+    expect(systemDarkUser.get('--chat-user-bubble-ground')).toBe(
+      'color-mix(in srgb, var(--bg-fill-secondary) 78%, transparent)',
+    );
     expect(systemDarkUser.get('--chat-user-bubble-ink')).toBe('var(--text-strong)');
     expect(ruleDecls(chat, '.msg.user .user-text').color).toBe('var(--chat-user-bubble-ink)');
   });
@@ -310,11 +325,9 @@ describe('4. Core workspace, chat user bubble, viewer, library & share dark surf
       'transparent',
     );
     expect(ruleDecls(routines, '.chat-composer-fixed-layer .composer-shell').background).toBe(
-      'var(--chat-floating-card-bg)',
+      'var(--chat-composer-bg)',
     );
-    expect(
-      ruleDecls(routines, '.chat-composer-fixed-layer .composer-shell')['border-color'],
-    ).toBe('var(--chat-border)');
+    expect(ruleDecls(routines, '.chat-composer-fixed-layer .composer-shell').border).toBe('0');
 
     // Verify Electron macOS vibrancy & veil pass-through parity in app-wash.css and material.css.
     const appWash = postcss.parse(readWebFile('src/styles/app-wash.css'));

@@ -11,23 +11,28 @@
      Alabaster ground with elevated porcelain panels in light; deep obsidian
      stepped surfaces in dark. Subtle physical thickness via directional top-lit
      sheen, hairline rim light, and layered ambient contact shadows. */
-  --bg: #fafafa;
-  --bg-app: #fafafa;
-  --bg-panel: #ffffff;
-  --bg-subtle: #f2f2f4;
-  --bg-muted: #e4e4e7;
+  --bg: #eeeeee;
+  --bg-app: #eeeeee;
+  --bg-panel: #f6f6f6;
+  --bg-subtle: #e5e5e5;
+  --bg-muted: #dcdcdc;
   --bg-fill-tertiary: rgba(9, 9, 11, 0.03);
   --bg-fill-secondary: rgba(9, 9, 11, 0.06);
   --bg-fill: rgba(9, 9, 11, 0.11);
-  --bg-elevated: #ffffff;
+  --bg-elevated: #f6f6f6;
   /* Tactile thickness tokens — Antigravity-inspired subtle physical depth
      (crisp top rim light + faint bottom bevel + layered contact/ambient shadow). */
-  --surface-raised-bg: linear-gradient(180deg, #ffffff 0%, #f8f8fa 100%);
+  --surface-raised-bg: linear-gradient(180deg, #f9f9f9 0%, #efefef 100%);
   --surface-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.50), inset 0 -1px 0 rgba(9, 9, 11, 0.08), 0 1px 3px rgba(9, 9, 11, 0.10);
   --surface-hover-strong-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.60), inset 0 -1px 0 rgba(9, 9, 11, 0.10), 0 2px 5px rgba(9, 9, 11, 0.13);
   --surface-raised-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.90), inset 0 -1px 0 rgba(9, 9, 11, 0.04), 0 1px 2px rgba(9, 9, 11, 0.045), 0 2px 6px -2px rgba(9, 9, 11, 0.05);
   --surface-raised-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68), inset 0 -1px 0 rgba(9, 9, 11, 0.10), 0 2px 4px rgba(9, 9, 11, 0.10), 0 6px 14px -4px rgba(9, 9, 11, 0.14);
-  --surface-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(0, 0, 0, 0.35), 0 1px 2px rgba(9, 9, 11, 0.20), 0 4px 12px -3px rgba(9, 9, 11, 0.20);
+  --surface-primary-bg: linear-gradient(180deg, #3b3b3f 0%, #1d1d20 55%, #121214 100%);
+  --surface-primary-bg-hover: linear-gradient(180deg, #46464b 0%, #242428 55%, #18181b 100%);
+  --surface-primary-fg: #fafafa;
+  --surface-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), inset 0 -1.5px 0 rgba(0, 0, 0, 0.55), 0 1px 2px rgba(0, 0, 0, 0.26), 0 3px 8px -2px rgba(0, 0, 0, 0.24);
+  --surface-primary-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.44), inset 0 -1.5px 0 rgba(0, 0, 0, 0.58), 0 2px 5px rgba(0, 0, 0, 0.30), 0 5px 12px -3px rgba(0, 0, 0, 0.28);
+  --surface-primary-pressed-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.42), inset 0 0 0 1px rgba(0, 0, 0, 0.18);
   --surface-inset-shadow: inset 0 1px 2px rgba(9, 9, 11, 0.06), 0 1px 0 rgba(255, 255, 255, 0.85);
   --surface-pressed-shadow: inset 0 1px 2px rgba(9, 9, 11, 0.10);
   --surface-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 2px rgba(9, 9, 11, 0.05), 0 8px 24px -10px rgba(9, 9, 11, 0.09);
@@ -54,8 +59,8 @@
   --accent: #18181b;
   --accent-contrast: #fafafa;
   --accent-strong: #09090b;
-  --accent-soft: #f2f2f4;
-  --accent-tint: #f8f8fa;
+  --accent-soft: #e5e5e5;
+  --accent-tint: #eaeaea;
   --accent-hover: #27272a;
   --primary-hover: #27272a;
   --brand: #7c3aed;
@@ -64,7 +69,7 @@
   --brand-text: #5b21b6;
   --brand-ink: #5b21b6;
   --brand-surface: #f5f3ff;
-  /* Composer send button: sculpted obsidian disc with crisp porcelain glyph. */
+  /* Composer send button ink/ground aliases (tactile surface lives in --surface-primary-*). */
   --send-ground: #fafafa;
   --send-ink: #18181b;
   /* Free-plan upgrade pill: monochrome obsidian tactile pill. */
@@ -226,25 +231,30 @@
    OS-level prefers-color-scheme media query (system mode = no data-theme attr). */
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #09090b;
-  --bg-app: #09090b;
-  --bg-panel: #141417;
-  --bg-subtle: #1c1c21;
-  --bg-muted: #27272e;
+  --bg: #171717;
+  --bg-app: #171717;
+  --bg-panel: #1e1e1e;
+  --bg-subtle: #262626;
+  --bg-muted: #303030;
   --bg-fill-tertiary: rgba(255, 255, 255, 0.05);
   --bg-fill-secondary: rgba(255, 255, 255, 0.09);
   --bg-fill: rgba(255, 255, 255, 0.14);
-  --bg-elevated: #141417;
-  --surface-raised-bg: linear-gradient(180deg, #1b1b20 0%, #141417 100%);
+  --bg-elevated: #1e1e1e;
+  --surface-raised-bg: linear-gradient(180deg, #252525 0%, #1e1e1e 100%);
   --surface-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.075), inset 0 -1px 0 rgba(0, 0, 0, 0.18), 0 1px 2px rgba(0, 0, 0, 0.18);
   --surface-hover-strong-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11), inset 0 -1px 0 rgba(0, 0, 0, 0.24), 0 1px 3px rgba(0, 0, 0, 0.26);
   --surface-raised-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 -1px 0 rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.26), 0 3px 8px -3px rgba(0, 0, 0, 0.28);
   --surface-raised-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.13), inset 0 -1px 0 rgba(0, 0, 0, 0.32), 0 2px 4px rgba(0, 0, 0, 0.30), 0 5px 12px -4px rgba(0, 0, 0, 0.34);
-  --surface-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 rgba(9, 9, 11, 0.18), 0 1px 3px rgba(0, 0, 0, 0.55), 0 6px 16px -4px rgba(0, 0, 0, 0.50);
+  --surface-primary-bg: linear-gradient(180deg, #e8e8e8 0%, #cfcfcf 60%, #bdbdbd 100%);
+  --surface-primary-bg-hover: linear-gradient(180deg, #f2f2f2 0%, #dcdcdc 60%, #c8c8c8 100%);
+  --surface-primary-fg: #141414;
+  --surface-primary-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.95), inset 0 -1.5px 0 rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.48), 0 4px 10px -2px rgba(0, 0, 0, 0.42);
+  --surface-primary-shadow-hover: inset 0 1.5px 0 #ffffff, inset 0 -1.5px 0 rgba(0, 0, 0, 0.30), 0 2px 5px rgba(0, 0, 0, 0.52), 0 6px 14px -3px rgba(0, 0, 0, 0.46);
+  --surface-primary-pressed-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.36), inset 0 0 0 1px rgba(0, 0, 0, 0.16);
   --surface-inset-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.42);
   --surface-pressed-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.38);
   --surface-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.45), 0 12px 32px -12px rgba(0, 0, 0, 0.65);
-  --glass-regular: rgba(20, 20, 24, 0.78);
+  --glass-regular: rgba(24, 24, 24, 0.78);
   --glass-edge-highlight: rgba(255, 255, 255, 0.11);
   --border: rgba(255, 255, 255, 0.09);
   --border-strong: rgba(255, 255, 255, 0.16);
@@ -261,8 +271,8 @@
   --accent: #fafafa;
   --accent-contrast: #09090b;
   --accent-strong: #ffffff;
-  --accent-soft: #1c1c21;
-  --accent-tint: #141417;
+  --accent-soft: #262626;
+  --accent-tint: #1e1e1e;
   --accent-hover: #ffffff;
   --primary-hover: #e4e4e7;
   --selected: #fafafa;
@@ -273,8 +283,8 @@
   --brand-text: #ddd6fe;
   --brand-ink: #c4b5fd;
   --brand-surface: rgba(167, 139, 250, 0.14);
-  --send-ground: #09090b;
-  --send-ink: #fafafa;
+  --send-ground: #141414;
+  --send-ink: #e8e8e8;
   --upgrade-ground: #fafafa;
   --upgrade-ink: #09090b;
 
@@ -307,8 +317,8 @@
   --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.52), 0 2px 8px rgba(0, 0, 0, 0.32);
   --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.68), 0 8px 20px rgba(0, 0, 0, 0.42);
 
-  --code-header-bg: #18181c;
-  --code-body-bg: #111114;
+  --code-header-bg: #212121;
+  --code-body-bg: #191919;
 
   --scrollbar-track: transparent;
   --scrollbar-thumb: rgba(255, 255, 255, 0.16);
@@ -320,25 +330,30 @@
 @media (prefers-color-scheme: dark) {
   html:not([data-theme]) {
     color-scheme: dark;
-    --bg: #09090b;
-    --bg-app: #09090b;
-    --bg-panel: #141417;
-    --bg-subtle: #1c1c21;
-    --bg-muted: #27272e;
+    --bg: #171717;
+    --bg-app: #171717;
+    --bg-panel: #1e1e1e;
+    --bg-subtle: #262626;
+    --bg-muted: #303030;
     --bg-fill-tertiary: rgba(255, 255, 255, 0.05);
     --bg-fill-secondary: rgba(255, 255, 255, 0.09);
     --bg-fill: rgba(255, 255, 255, 0.14);
-    --bg-elevated: #141417;
-    --surface-raised-bg: linear-gradient(180deg, #1b1b20 0%, #141417 100%);
+    --bg-elevated: #1e1e1e;
+    --surface-raised-bg: linear-gradient(180deg, #252525 0%, #1e1e1e 100%);
     --surface-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.075), inset 0 -1px 0 rgba(0, 0, 0, 0.18), 0 1px 2px rgba(0, 0, 0, 0.18);
     --surface-hover-strong-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11), inset 0 -1px 0 rgba(0, 0, 0, 0.24), 0 1px 3px rgba(0, 0, 0, 0.26);
     --surface-raised-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 -1px 0 rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.26), 0 3px 8px -3px rgba(0, 0, 0, 0.28);
     --surface-raised-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.13), inset 0 -1px 0 rgba(0, 0, 0, 0.32), 0 2px 4px rgba(0, 0, 0, 0.30), 0 5px 12px -4px rgba(0, 0, 0, 0.34);
-    --surface-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 rgba(9, 9, 11, 0.18), 0 1px 3px rgba(0, 0, 0, 0.55), 0 6px 16px -4px rgba(0, 0, 0, 0.50);
+    --surface-primary-bg: linear-gradient(180deg, #e8e8e8 0%, #cfcfcf 60%, #bdbdbd 100%);
+    --surface-primary-bg-hover: linear-gradient(180deg, #f2f2f2 0%, #dcdcdc 60%, #c8c8c8 100%);
+    --surface-primary-fg: #141414;
+    --surface-primary-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.95), inset 0 -1.5px 0 rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.48), 0 4px 10px -2px rgba(0, 0, 0, 0.42);
+    --surface-primary-shadow-hover: inset 0 1.5px 0 #ffffff, inset 0 -1.5px 0 rgba(0, 0, 0, 0.30), 0 2px 5px rgba(0, 0, 0, 0.52), 0 6px 14px -3px rgba(0, 0, 0, 0.46);
+    --surface-primary-pressed-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.36), inset 0 0 0 1px rgba(0, 0, 0, 0.16);
     --surface-inset-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.42);
     --surface-pressed-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.38);
     --surface-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.45), 0 12px 32px -12px rgba(0, 0, 0, 0.65);
-    --glass-regular: rgba(20, 20, 24, 0.78);
+    --glass-regular: rgba(24, 24, 24, 0.78);
     --glass-edge-highlight: rgba(255, 255, 255, 0.11);
     --border: rgba(255, 255, 255, 0.09);
     --border-strong: rgba(255, 255, 255, 0.16);
@@ -355,8 +370,8 @@
     --accent: #fafafa;
     --accent-contrast: #09090b;
     --accent-strong: #ffffff;
-    --accent-soft: #1c1c21;
-    --accent-tint: #141417;
+    --accent-soft: #262626;
+    --accent-tint: #1e1e1e;
     --accent-hover: #ffffff;
     --primary-hover: #e4e4e7;
     --selected: #fafafa;
@@ -367,8 +382,8 @@
     --brand-text: #ddd6fe;
     --brand-ink: #c4b5fd;
     --brand-surface: rgba(167, 139, 250, 0.14);
-    --send-ground: #09090b;
-    --send-ink: #fafafa;
+    --send-ground: #141414;
+    --send-ink: #e8e8e8;
     --upgrade-ground: #fafafa;
     --upgrade-ink: #09090b;
 
@@ -401,8 +416,8 @@
     --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.52), 0 2px 8px rgba(0, 0, 0, 0.32);
     --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.68), 0 8px 20px rgba(0, 0, 0, 0.42);
 
-    --code-header-bg: #18181c;
-    --code-body-bg: #111114;
+    --code-header-bg: #212121;
+    --code-body-bg: #191919;
 
     --scrollbar-track: transparent;
     --scrollbar-thumb: rgba(255, 255, 255, 0.16);

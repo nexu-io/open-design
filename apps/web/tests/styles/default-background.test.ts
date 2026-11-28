@@ -11,18 +11,18 @@ function cssBlock(selector: string): string {
 }
 
 describe('default app background colors', () => {
-  it('uses the release light background color by default', () => {
+  it('uses the glare-free neutral light background color by default', () => {
     const root = cssBlock(':root');
 
-    expect(root).toContain('--bg: #fafafa;');
-    expect(root).toContain('--bg-app: #fafafa;');
+    expect(root).toContain('--bg: #eeeeee;');
+    expect(root).toContain('--bg-app: #eeeeee;');
   });
 
-  it('aligns the dark theme background to the obsidian neutral', () => {
+  it('aligns the dark theme background to the balanced obsidian neutral', () => {
     const dark = cssBlock('[data-theme="dark"]');
 
-    expect(dark).toContain('--bg: #09090b;');
-    expect(dark).toContain('--bg-app: #09090b;');
+    expect(dark).toContain('--bg: #171717;');
+    expect(dark).toContain('--bg-app: #171717;');
   });
 
   it('prefers platform UI fonts over optional local app fonts', () => {

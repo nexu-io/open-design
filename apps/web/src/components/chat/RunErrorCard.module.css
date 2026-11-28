@@ -13,10 +13,10 @@
      query so dragging the split produces one deterministic layout change. */
   container-type: inline-size;
   container-name: run-error-card;
-  width: 380px;
+  width: 100%;
   max-width: 100%;
   padding: 10px 11px;
-  border: var(--chat-stroke) solid var(--chat-border);
+  border: 0;
   /* 16px 那一档(PR #7170:`.errb` 从 `--radius-lg` 换到 `--radius-2xl`)。
      稿子把升级卡、记忆卡、弹窗和这张报错卡一起拉到同一档 —— 这不是报错卡自己的
      装饰,是这一屏上「大卡片」这一族共同的外形。
@@ -26,7 +26,8 @@
      两种写法都不是写死的 16px —— 形状刻度整体调整时,写死的那一处会静静地
      留在旧档上,而旁边走 token 的卡全都跟着动了。 */
   border-radius: var(--chat-radius-2xl, var(--radius-2xl));
-  background: var(--chat-bg);
+  background: var(--chat-tactile-bg);
+  box-shadow: var(--chat-tactile-shadow);
 }
 
 /* 稿子 `.errb .t { display:flex; align-items:center; gap:7px; padding-bottom:8px;
@@ -76,22 +77,28 @@
 }
 
 /* 稿子 `.errb .ops .btn.mod-sm`:这一排的每一颗动作都走同一副壳。
-   仍以共享 Button 为底层原语；这里把报错卡自己的固定尺寸和两种分量收口，
-   调用方不再分别依赖全局类、共享 CSS Module 或裸 button。 */
-.action {
+   仍以共享 Button 为底层原语；用 `.card` 祖先提权至 (0,2,0) 严格压过
+   `packages/components/src/button.module.css` 的 `(0,1,0)`，防止 `.secondary`/
+   `.primary` 的实线描边与阴影叠出双重描边。 */
+.card .action {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: auto;
-  padding: 4px 11px;
-  border: var(--chat-stroke) solid transparent;
-  border-radius: var(--chat-radius-pill);
+  height: 30px;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--chat-radius);
   font-family: inherit;
   font-size: var(--chat-t-mini);
   font-weight: 600;
   line-height: normal;
   white-space: nowrap;
+  transition:
+    background var(--chat-dur-quick) var(--chat-ease-out),
+    color var(--chat-dur-quick) var(--chat-ease-out),
+    box-shadow var(--chat-dur-quick) var(--chat-ease-out);
 }
 
 /* 20rem is below the normal 380px card's content width but above the minimum
@@ -135,26 +142,38 @@
   color: var(--chat-text-muted);
 }
 
-.secondaryAction {
-  border-color: var(--chat-border);
-  background: var(--chat-bg);
+.card .secondaryAction {
+  border: 0;
+  background: var(--chat-tactile-bg);
   color: var(--chat-text);
+  box-shadow: var(--chat-tactile-shadow);
 }
 
-.secondaryAction:hover:not(:disabled) {
-  border-color: var(--chat-border-strong);
-  background: var(--chat-bg);
+.card .secondaryAction:hover:not(:disabled) {
+  border: 0;
+  background: var(--chat-bg-fill-secondary);
   color: var(--chat-text-strong);
+  box-shadow: var(--chat-tactile-shadow-strong);
 }
 
-.primaryAction {
-  border-color: var(--chat-text-strong);
-  background: var(--chat-text-strong);
-  color: var(--chat-bg);
+.card .secondaryAction:active:not(:disabled) {
+  box-shadow: var(--chat-tactile-pressed);
 }
 
-.primaryAction:hover:not(:disabled) {
-  border-color: var(--chat-text);
-  background: var(--chat-text);
-  color: var(--chat-bg);
+.card .primaryAction {
+  border: 0;
+  background: var(--chat-primary-btn-bg);
+  color: var(--chat-primary-btn-fg);
+  box-shadow: var(--chat-primary-btn-shadow);
+}
+
+.card .primaryAction:hover:not(:disabled) {
+  border: 0;
+  background: var(--chat-primary-btn-bg-hover);
+  color: var(--chat-primary-btn-fg);
+  box-shadow: var(--chat-primary-btn-shadow-hover);
+}
+
+.card .primaryAction:active:not(:disabled) {
+  box-shadow: var(--chat-primary-btn-pressed);
 }

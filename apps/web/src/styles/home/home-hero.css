@@ -2033,10 +2033,11 @@
   gap: 6px;
   border: 0;
   border-radius: var(--radius-pill);
-  background: var(--bg-panel);
+  background: var(--bg-fill-tertiary);
   color: var(--text-muted);
   font-size: 13px;
-  box-shadow: none;
+  box-shadow: var(--surface-hover-shadow, none);
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
 }
 /* Same hover as the upload disc beside it — the pair lights up identically.
    The open state holds the hover fill so the pill stays lit under its popover. */
@@ -2046,8 +2047,13 @@
 .composer-row .home-hero__ds-row-picker .home-hero__ds-row-trigger:hover,
 .composer-row .home-hero__ds-row-picker .home-hero__ds-row-trigger:focus-visible,
 .composer-row .home-hero__ds-row-trigger[aria-expanded="true"] {
-  background: var(--bg-subtle);
+  background: var(--bg-fill-secondary);
   color: var(--text-strong);
+  box-shadow: var(--surface-hover-strong-shadow, none);
+}
+.home-hero__foot-left .home-hero__ds-row-picker .home-hero__ds-row-trigger:active,
+.composer-row .home-hero__ds-row-picker .home-hero__ds-row-trigger:active {
+  box-shadow: var(--surface-pressed-shadow, none);
 }
 .home-hero__foot-left .home-hero__ds-row-trigger-icon,
 .composer-row .home-hero__ds-row-trigger-icon {

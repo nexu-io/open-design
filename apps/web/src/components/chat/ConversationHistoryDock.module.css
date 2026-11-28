@@ -11,7 +11,7 @@
      space on the side away from the content it belongs to. 8px matches the
      gutter the row's own left padding uses, so the icon reads as inset from
      both ends of the strip rather than shoved against one. */
-  margin-inline-end: 8px;
+  margin-inline-end: 10px;
   display: flex;
   align-items: center;
   justify-content: center;

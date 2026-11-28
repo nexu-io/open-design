@@ -40,8 +40,12 @@
   flex: 0 0 auto;
 }
 .chat-project-back:hover {
-  background: var(--bg-subtle);
+  background: var(--bg-fill-tertiary);
   color: var(--text);
+  box-shadow: var(--surface-hover-shadow, none);
+}
+.chat-project-back:active {
+  box-shadow: var(--surface-pressed-shadow, none);
 }
 .chat-project-design-system {
   display: inline-flex;
@@ -82,8 +86,12 @@
 }
 .chat-session-trigger:hover,
 .chat-session-switcher.open .chat-session-trigger {
-  background: var(--bg-subtle);
+  background: var(--bg-fill-tertiary);
   color: var(--text);
+  box-shadow: var(--surface-hover-shadow, none);
+}
+.chat-session-trigger:active {
+  box-shadow: var(--surface-pressed-shadow, none);
 }
 /* 面板头第二颗图标键「新会话」(稿子 729fa43ce7 · src/body-scene.html:8)。
    盒子/悬停整套复用上面的 .chat-session-trigger —— 稿子里这两颗本来就是同一副
@@ -150,8 +158,9 @@
   flex: 0 0 auto;
 }
 .chat-active-conversation-rename:hover {
-  background: var(--bg-subtle);
+  background: var(--bg-fill-tertiary);
   color: var(--text);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .chat-active-conversation-rename:focus-visible {
   outline: 2px solid var(--accent);
@@ -185,7 +194,14 @@
   align-items: center;
   justify-content: center;
 }
-.chat-header-actions .icon-only:hover { background: var(--bg-subtle); color: var(--text); }
+.chat-header-actions .icon-only:hover {
+  background: var(--bg-fill-tertiary);
+  color: var(--text);
+  box-shadow: var(--surface-hover-shadow, none);
+}
+.chat-header-actions .icon-only:active {
+  box-shadow: var(--surface-pressed-shadow, none);
+}
 
 .chat-log {
   flex: 1;
@@ -395,13 +411,13 @@
   width: min(280px, calc(100vw - 88px));
   max-width: 280px;
   padding: 12px 14px;
-  border: 1px solid var(--material-separator);
-  border-radius: 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
   /* This card overlays the transcript, so translucency would merge two
      different messages into one unreadable layer. */
   background: var(--chat-floating-card-bg);
   color: var(--chat-floating-card-text);
-  box-shadow: 0 18px 40px color-mix(in srgb, var(--text) 12%, transparent);
+  box-shadow: var(--shadow-md);
   transform: translateY(-50%);
   pointer-events: none;
 }
@@ -602,19 +618,17 @@
   --chat-message-muted-ink: #a3a3a3;
 }
 .msg.user {
-  /* 气泡底色只能有一个出处:hover 变色、以及折行时盖住半个字的那道渐变,
-     必须和它同色 —— 写死两处早晚会分叉。接入 chat 接缝后这条搬去 --chat-bub-bg(W1)。
-     ------------------------------------------------------------
-     亮色是深底白字(#121212 底 + --bg 白字);暗色不能用刺眼的全白板(--text-strong),
-     改成比暗色会话底抬高一档的深灰面(--bg-subtle)配高对比白字(--text-strong)。 */
-  --chat-user-bubble-ground: #121212;
-  --chat-user-bubble-ink: var(--bg);
+  /* 气泡底色只能有一个出处:折行渐变也共用它。
+     清透微凸拟物风格：去除刺眼纯黑实心块，改用柔和半透底 + 正常高对比墨色，
+     靠右对齐与单层顶边受光阴影清晰辨识“我的发言”。 */
+  --chat-user-bubble-ground: color-mix(in srgb, var(--bg-fill-secondary) 85%, transparent);
+  --chat-user-bubble-ink: var(--text-strong);
   --bub-bg: var(--chat-user-bubble-ground);
 }
-/* 暗色气泡走抬高一档的深灰底 + 高对比亮字:既不和暗色底糊成一片,也不会刺成一块纯白板。
+/* 暗色气泡走轻盈通透的浅雾面 + 高对比亮字，兼容纯黑底与 macOS 毛玻璃底。
    两条选择器对齐 `styles/tokens.css` 的写法:显式 [data-theme] 与系统跟随各一条。 */
 [data-theme="dark"] .msg.user {
-  --chat-user-bubble-ground: var(--bg-subtle);
+  --chat-user-bubble-ground: color-mix(in srgb, var(--bg-fill-secondary) 78%, transparent);
   --chat-user-bubble-ink: var(--text-strong);
 }
 @media (prefers-color-scheme: dark) {
@@ -622,10 +636,17 @@
     --chat-confirm-surface: var(--brand-soft);
     --chat-floating-card-bg: var(--bg-panel);
     --chat-floating-card-text: var(--text-strong);
+    --chat-tactile-bg: color-mix(in srgb, var(--bg-fill-tertiary) 68%, transparent);
+    --chat-composer-bg: color-mix(in srgb, var(--bg-fill-tertiary) 86%, transparent);
+    --chat-composer-bg-focus: color-mix(in srgb, var(--bg-fill-secondary) 72%, transparent);
     --chat-brand-weak: #6d28d9;
     --chat-pick: #a78bfa;
     --chat-anim-ink: #e4e4e7;
     --chat-plan-current-text: var(--text);
+    --chat-status-card-surface: color-mix(in srgb, var(--bg-fill-secondary) 72%, transparent);
+    --chat-status-card-ink: var(--text-strong);
+    --chat-status-card-icon-plate: var(--bg-fill-secondary);
+    --chat-status-card-detail-ink: var(--text-muted);
     --chat-stream-ink: #a1a1aa;
     --chat-tool-ink: #a1a1aa;
     --chat-dia-1: #a78bfa;
@@ -637,24 +658,22 @@
   }
 
   html:not([data-theme]) .msg.user {
-    --chat-user-bubble-ground: var(--bg-subtle);
+    --chat-user-bubble-ground: color-mix(in srgb, var(--bg-fill-secondary) 78%, transparent);
     --chat-user-bubble-ink: var(--text-strong);
   }
 }
 .msg.user .user-text {
-  /* 稿子是深底白字,缺口在**右下**(原来是浅底深字、缺口在右上) */
+  /* 右下小圆角区分发言方向；无外层实线描边，由 --surface-hover-shadow 给出单层顶边受光与轻盈凸起感 */
   white-space: pre-wrap;
   color: var(--chat-user-bubble-ink);
   background: var(--bub-bg);
-  border: none;
+  border: 0;
   border-radius: var(--radius-lg) var(--radius-lg) var(--radius-sm) var(--radius-lg);
   padding: 9px 13px;
   line-height: 1.7;
   font-size: 13px;
-  /* 稿子 `.bub { font-weight: 500 }` —— 深底白字在常规字重下会显得比周围的
-     助手正文更细;medium 把它拉回同一个视觉重量。 */
   font-weight: 500;
-  box-shadow: none;
+  box-shadow: var(--surface-hover-shadow, none);
   /* 承载用户输入的容器要能把没有空格的一长串断开(链接 / token / 路径 / base64)。
      用 anywhere 不用 break-all:后者会把每个英文词都拆散 */
   overflow-wrap: anywhere;
@@ -706,7 +725,7 @@
   height: auto;
   padding: 0 0 0 26px;
   border: none;
-  background: linear-gradient(to right, transparent 0, var(--bub-bg) 26px);
+  background: linear-gradient(to right, transparent 0, color-mix(in srgb, var(--bub-bg) 94%, var(--bg)) 26px);
   color: var(--chat-user-bubble-ink);
   font: inherit;
   font-weight: 600;
@@ -1159,7 +1178,11 @@
    字色一 hover 就跳档,这排东西就不再是「一档静音色」而是两档;
    而 hover 要说的事(「这个能点」)由底色说完就够了。 */
 .msg.user .user-copy-btn:hover {
-  background: var(--bg-subtle);
+  background: var(--bg-fill-tertiary);
+  box-shadow: var(--surface-hover-shadow, none);
+}
+.msg.user .user-copy-btn:active {
+  box-shadow: var(--surface-pressed-shadow, none);
 }
 .msg.user .user-copy-btn:focus-visible {
   outline: 2px solid var(--accent);
@@ -1921,9 +1944,13 @@ body:has(.manual-edit-workspace) .chat-composer-fixed-layer {
   color: var(--text-strong);
 }
 [data-chat-root] .composer-row .icon-btn:hover:not(:disabled) {
-  background: var(--bg-fill-secondary);
+  background: var(--bg-fill-tertiary);
   color: var(--text-strong);
   border-color: transparent;
+  box-shadow: var(--surface-hover-shadow, none);
+}
+[data-chat-root] .composer-row .icon-btn:active:not(:disabled) {
+  box-shadow: var(--surface-pressed-shadow, none);
 }
 .composer-spacer { flex: 1; }
 
@@ -2014,14 +2041,20 @@ body:has(.manual-edit-workspace) .chat-composer-fixed-layer {
   height: 32px;
   max-width: 132px;
   padding: 0 8px;
+  border: 0;
   border-radius: var(--radius);
-  box-shadow: var(--shadow-xs);
+  background: var(--chat-tactile-bg, var(--bg-fill-tertiary));
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .session-mode-toggle__trigger:hover:not(:disabled),
 .session-mode-toggle__trigger.is-open {
-  background: var(--bg-subtle);
-  border-color: var(--border-strong);
+  background: var(--bg-fill-secondary);
+  border-color: transparent;
   color: var(--text-strong);
+  box-shadow: var(--surface-hover-strong-shadow, none);
+}
+.session-mode-toggle__trigger:active:not(:disabled) {
+  box-shadow: var(--surface-pressed-shadow, none);
 }
 .session-mode-toggle__trigger:disabled {
   cursor: default;
@@ -2273,10 +2306,10 @@ body:has(.manual-edit-workspace) .chat-composer-fixed-layer {
   padding: 0;
   gap: 0;
   border: 0;
-  border-radius: 14px;
-  background: var(--send-ink);
-  color: var(--send-ground);
-  box-shadow: none;
+  border-radius: var(--radius);
+  background: var(--surface-primary-bg, var(--send-ink));
+  color: var(--surface-primary-fg, var(--send-ground));
+  box-shadow: var(--surface-primary-shadow, none);
 }
 /* Hover does NOT lift the ground the way the send disc's does: Group
    2147224570.svg draws the hovered run button on the same #202020 as the

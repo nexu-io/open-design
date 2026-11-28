@@ -80,9 +80,10 @@ function background(block: string): string {
 /** H1's frosted / glass tokens: none of these containers may read them now. */
 const FROSTED = /--(?:chat-)?material-|--glass-|--vibrancy-fill/;
 
-/** An opaque card in the content layer: the floating-card tokens, no blur. */
-function expectFloatingCard(block: string) {
-  expect(background(block)).toBe('var(--chat-floating-card-bg)');
+/** A translucent tactile interactive card in the content layer: composer ground, no blur. */
+function expectTactileCard(block: string) {
+  expect(background(block)).toBe('var(--chat-composer-bg)');
+  expect(value(block, 'border')).toBe('0');
   expect(block).not.toMatch(/backdrop-filter\s*:\s*var\(/);
   expect(block).not.toMatch(FROSTED);
 }
@@ -113,12 +114,11 @@ function expectActionMenu(block: string) {
   expect(block).not.toMatch(FROSTED);
 }
 
-describe('composer shell is one opaque floating card (styles/viewer/routines.css)', () => {
+describe('composer shell is one airy translucent tactile card (styles/viewer/routines.css)', () => {
   const shell = declarations(routinesCss, '.chat-composer-fixed-layer .composer-shell');
 
-  it('reads the floating-card ground and crisp edge at the xl radius with whisper tactile rim', () => {
-    expectFloatingCard(shell);
-    expect(value(shell, 'border-color')).toBe('var(--chat-border)');
+  it('reads the composer ground with zero outer border and whisper tactile rim at the xl radius', () => {
+    expectTactileCard(shell);
     expect(value(shell, 'border-radius')).toBe('var(--chat-radius-xl)');
     expect(value(shell, 'box-shadow')).toBe('var(--surface-hover-shadow, none)');
   });
@@ -129,9 +129,9 @@ describe('composer shell is one opaque floating card (styles/viewer/routines.css
     expect(declares(chatCss, '.chat-composer-fixed-layer .composer-shell')).toBe(false);
   });
 
-  it('keeps the compact inset of the reference (5px padding, 8px gap)', () => {
-    expect(value(shell, 'padding')).toBe('5px');
-    expect(value(shell, 'gap')).toBe('8px');
+  it('keeps the 8px shell inset that makes 8px inner keys concentric with the 16px shell', () => {
+    expect(value(shell, 'padding')).toBe('8px');
+    expect(value(shell, 'gap')).toBe('6px');
   });
 
   it('carries no per-appearance override: dark follows the floating-card token', () => {
@@ -146,17 +146,15 @@ describe('composer shell is one opaque floating card (styles/viewer/routines.css
   });
 });
 
-describe('question form keeps its white card on the transparent pane (styles/viewer/composio.css)', () => {
-  // OPEND-3282 (2026-09-16): every region that asks the user to type or
-  // choose keeps an opaque white card so it does not melt into the pane.
-  // That reverses the OPEND-3177 reading P3 applied to the form shell; the
-  // read-only Confirmed block, thoughts window and terminal block stay bare.
-  it('gives the card shell the floating-card ground and edge, no blur', () => {
-    expectFloatingCard(declarations(composioCss, '.question-form'));
+describe('question form uses the airy translucent tactile card on the transparent pane (styles/viewer/composio.css)', () => {
+  it('gives the card shell the translucent tactile ground and rim shadow, no blur', () => {
+    const form = declarations(composioCss, '.question-form');
+    expectTactileCard(form);
+    expect(value(form, 'box-shadow')).toBe('var(--surface-hover-shadow, none)');
   });
 
   it('keeps the confirm variant on the same card (no separate confirm surface)', () => {
-    expect(background(declarations(composioCss, '.question-form:has(.question-form-foot):has(.qf-options)'))).toBe('var(--chat-floating-card-bg)');
+    expect(background(declarations(composioCss, '.question-form:has(.question-form-foot):has(.qf-options)'))).toBe('var(--chat-composer-bg)');
   });
 
   it('keeps the head, body, foot and pill transparent inside the shell', () => {
@@ -170,8 +168,8 @@ describe('question form keeps its white card on the transparent pane (styles/vie
     expectBare(declarations(composioCss, '.answered'));
   });
 
-  it('reads the floating-card family only for the form shell in composio.css', () => {
-    const uses = composioCss.match(/--chat-floating-card-bg/g) ?? [];
+  it('reads the tactile composer surface only for the form shell in composio.css', () => {
+    const uses = composioCss.match(/--chat-composer-bg/g) ?? [];
     expect(uses.length).toBeGreaterThanOrEqual(1);
     expect(composioCss).not.toMatch(/--chat-floating-card-text/);
   });
@@ -199,35 +197,43 @@ describe('thoughts window and nested terminal block sit bare (chat/primitives/re
   });
 });
 
-describe('the floating card stays with the composer and the queue', () => {
-  it('keeps the queued-send cards on the opaque floating card with the soft edge', () => {
+describe('the tactile card stays with the composer and the queue', () => {
+  it('keeps the queued-send cards on the airy tactile surface with single rim highlight', () => {
     const banner = declarations(queuedSendCss, '.banner');
-    expectFloatingCard(banner);
-    expect(value(banner, 'border')).toBe('1px solid var(--chat-border-soft)');
+    expectTactileCard(banner);
+    expect(value(banner, 'box-shadow')).toBe('var(--chat-tactile-shadow)');
     expect(value(banner, 'color')).toBe('var(--chat-floating-card-text)');
   });
 
-  it('defines the floating-card token in both chat seam scopes', () => {
+  it('defines the floating-card and composer tactile tokens in both chat seam scopes', () => {
     for (const scope of [declarations(chatRootCss, '.root'), declarations(chatRootCss, ":global([data-theme='dark']) .root")]) {
       expect(scope).toMatch(/--chat-floating-card-bg:/);
       expect(scope).toMatch(/--chat-floating-card-text:/);
+      expect(scope).toMatch(/--chat-composer-bg:/);
+      expect(scope).toMatch(/--chat-tactile-bg:/);
     }
   });
 });
 
-describe('user bubble matches the recording: dark ground, white ink (styles/chat.css)', () => {
-  it('keeps the dark ground token on the light appearance and an elevated dark surface in dark', () => {
-    expect(value(declarations(chatCss, '.msg.user'), '--chat-user-bubble-ground')).toBe('#121212');
-    expect(value(declarations(chatCss, '.msg.user'), '--chat-user-bubble-ink')).toBe('var(--bg)');
+describe('user bubble uses airy translucent tactile relief (styles/chat.css)', () => {
+  it('uses translucent tactile ground and crisp ink in both light and dark appearances', () => {
+    expect(value(declarations(chatCss, '.msg.user'), '--chat-user-bubble-ground')).toBe(
+      'color-mix(in srgb, var(--bg-fill-secondary) 85%, transparent)',
+    );
+    expect(value(declarations(chatCss, '.msg.user'), '--chat-user-bubble-ink')).toBe('var(--text-strong)');
     expect(value(declarations(chatCss, '.msg.user'), '--bub-bg')).toBe('var(--chat-user-bubble-ground)');
-    expect(value(declarations(chatCss, '[data-theme="dark"] .msg.user'), '--chat-user-bubble-ground')).toBe('var(--bg-subtle)');
+    expect(value(declarations(chatCss, '[data-theme="dark"] .msg.user'), '--chat-user-bubble-ground')).toBe(
+      'color-mix(in srgb, var(--bg-fill-secondary) 78%, transparent)',
+    );
     expect(value(declarations(chatCss, '[data-theme="dark"] .msg.user'), '--chat-user-bubble-ink')).toBe('var(--text-strong)');
   });
 
-  it('paints the bubble from that ground with the paired bubble ink for the text', () => {
+  it('paints the bubble from that ground with the paired bubble ink and tactile rim shadow', () => {
     const bubble = declarations(chatCss, '.msg.user .user-text');
     expect(background(bubble)).toBe('var(--bub-bg)');
     expect(value(bubble, 'color')).toBe('var(--chat-user-bubble-ink)');
+    expect(value(bubble, 'border')).toBe('0');
+    expect(value(bubble, 'box-shadow')).toBe('var(--surface-hover-shadow, none)');
   });
 });
 

@@ -34,7 +34,7 @@ describe('Add menu trigger', () => {
     expect(disc).toMatch(/(?:^|[;\n])\s*min-width:\s*36px\s*;/);
     expect(disc).toMatch(/(?:^|[;\n])\s*min-height:\s*36px\s*;/);
     expect(disc).toMatch(/border-radius:\s*var\(--radius-circular/);
-    expect(disc).toMatch(/background:\s*var\(--bg-panel\)/);
+    expect(disc).toMatch(/background:\s*var\(--bg-fill-tertiary\)/);
     // The old home-only selector must not linger beside the shared one.
     expect(plusMenu).not.toMatch(/(?:^|[,\n])\s*\.home-hero__foot-left \.plus-menu__trigger\s*\{/);
   });

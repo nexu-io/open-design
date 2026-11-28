@@ -38,11 +38,11 @@
   width: 100%;
   height: var(--chat-queue-banner-height);
   box-sizing: border-box;
-  border: 1px solid var(--chat-border-soft);
+  border: 0;
   border-radius: var(--chat-radius-lg);
-  background: var(--chat-floating-card-bg);
+  background: var(--chat-composer-bg);
   color: var(--chat-floating-card-text);
-  box-shadow: var(--chat-shadow-sm);
+  box-shadow: var(--chat-tactile-shadow);
   transform-origin: 50% 100%;
   transform: translateY(calc(var(--chat-queue-depth) * -12px)) scale(calc(1 - var(--chat-queue-depth) * 0.06));
   opacity: 1;

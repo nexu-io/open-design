@@ -47,10 +47,10 @@
   gap: 10px;
   width: min(280px, 100%);
   padding: 9px 11px;
-  border: none;
+  border: 0;
   border-radius: var(--chat-radius-lg) var(--chat-radius-lg) var(--chat-radius-sm) var(--chat-radius-lg);
   background: var(--chat-status-card-surface);
-  box-shadow: none;
+  box-shadow: var(--chat-tactile-shadow);
   color: var(--chat-status-card-ink);
   text-align: start;
 }

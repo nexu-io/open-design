@@ -25,8 +25,9 @@
   gap: 6px;
   padding: 5px 12px;
   border-radius: var(--chat-radius-pill);
-  border: var(--chat-stroke) solid var(--chat-border);
-  background: var(--chat-bg);
+  border: 0;
+  background: var(--chat-composer-bg);
+  box-shadow: var(--chat-tactile-shadow);
   font-size: var(--chat-t-mini);
   font-weight: 600;
   /* 稿子 `.pmini .pill { color: var(--plan-current-text) }`(729fa43ce7:2016)——
@@ -34,11 +35,14 @@
      不是 `--chat-text-strong`:那一档(#202020)是正文最深的一格,深了一格。 */
   color: var(--chat-plan-current-text);
   cursor: default;
-  transition: border-color var(--chat-dur-quick) var(--chat-ease-out);
+  transition:
+    background-color var(--chat-dur-quick) var(--chat-ease-out),
+    box-shadow var(--chat-dur-quick) var(--chat-ease-out);
 }
 .wrap:hover .pill,
 .wrap:focus-within .pill {
-  border-color: var(--chat-border-strong);
+  background: var(--chat-composer-bg-focus);
+  box-shadow: var(--chat-tactile-shadow-strong);
 }
 
 /* 浮层落在药丸【上方】:药丸自己钉在流水底部,往下开会顶到输入框。
@@ -65,9 +69,10 @@
   min-width: 232px;
   max-width: min(320px, 100%);
   padding: 6px 4px;
+  border: var(--chat-stroke) solid var(--chat-border-soft);
   border-radius: var(--chat-radius-lg);
-  background: var(--chat-bg);
-  box-shadow: var(--chat-shadow-lg);
+  background: var(--chat-floating-card-bg);
+  box-shadow: var(--chat-shadow-md);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--chat-dur-quick) var(--chat-ease-out);

@@ -39,6 +39,19 @@
   --chat-floating-card-text: #09090b;
   --chat-card-bg: var(--surface-raised-bg);
   --chat-card-shadow: var(--surface-card-shadow);
+  /* 清透拟物材质接缝：与偏好记忆条同源的半透面 + 单层顶边高光/底边微倒角，无外层双描边。 */
+  --chat-tactile-bg: color-mix(in srgb, var(--bg-fill-tertiary) 72%, transparent);
+  --chat-tactile-shadow: var(--surface-hover-shadow, none);
+  --chat-tactile-shadow-strong: var(--surface-hover-strong-shadow, none);
+  --chat-tactile-pressed: var(--surface-pressed-shadow, none);
+  --chat-primary-btn-bg: var(--surface-primary-bg);
+  --chat-primary-btn-bg-hover: var(--surface-primary-bg-hover);
+  --chat-primary-btn-fg: var(--surface-primary-fg);
+  --chat-primary-btn-shadow: var(--surface-primary-shadow);
+  --chat-primary-btn-shadow-hover: var(--surface-primary-shadow-hover);
+  --chat-primary-btn-pressed: var(--surface-primary-pressed-shadow);
+  --chat-composer-bg: color-mix(in srgb, var(--bg-panel) 54%, transparent);
+  --chat-composer-bg-focus: color-mix(in srgb, var(--bg-panel) 82%, transparent);
 
   /* ── 描边 ── */
   --chat-border: var(--border);
@@ -71,10 +84,10 @@
   /* 所有动效统一墨色:上传流光、呼吸点、文字流光、步骤转圈、光标 */
   --chat-anim-ink: #18181b;
   --chat-plan-current-text: #18181b;
-  --chat-status-card-surface: #141417;
-  --chat-status-card-ink: #fafafa;
-  --chat-status-card-icon-plate: #27272e;
-  --chat-status-card-detail-ink: #a1a1aa;
+  --chat-status-card-surface: color-mix(in srgb, var(--bg-fill-tertiary) 78%, transparent);
+  --chat-status-card-ink: var(--text-strong);
+  --chat-status-card-icon-plate: var(--bg-fill-secondary);
+  --chat-status-card-detail-ink: var(--text-muted);
   --chat-stream-ink: #71717a;
   --chat-tool-ink: #71717a;
   /* 选中那一行的字色 */
@@ -225,6 +238,18 @@
   --chat-floating-card-text: var(--text-strong);
   --chat-card-bg: var(--surface-raised-bg);
   --chat-card-shadow: var(--surface-card-shadow);
+  --chat-tactile-bg: color-mix(in srgb, var(--bg-fill-tertiary) 68%, transparent);
+  --chat-tactile-shadow: var(--surface-hover-shadow, none);
+  --chat-tactile-shadow-strong: var(--surface-hover-strong-shadow, none);
+  --chat-tactile-pressed: var(--surface-pressed-shadow, none);
+  --chat-primary-btn-bg: var(--surface-primary-bg);
+  --chat-primary-btn-bg-hover: var(--surface-primary-bg-hover);
+  --chat-primary-btn-fg: var(--surface-primary-fg);
+  --chat-primary-btn-shadow: var(--surface-primary-shadow);
+  --chat-primary-btn-shadow-hover: var(--surface-primary-shadow-hover);
+  --chat-primary-btn-pressed: var(--surface-primary-pressed-shadow);
+  --chat-composer-bg: color-mix(in srgb, var(--bg-fill-tertiary) 86%, transparent);
+  --chat-composer-bg-focus: color-mix(in srgb, var(--bg-fill-secondary) 72%, transparent);
 
   --chat-border: var(--border);
   --chat-border-strong: var(--border-strong);
@@ -251,10 +276,10 @@
   --chat-pick: #a78bfa;
   --chat-anim-ink: #e4e4e7;
   --chat-plan-current-text: var(--text);
-  --chat-status-card-surface: #141417;
-  --chat-status-card-ink: #fafafa;
-  --chat-status-card-icon-plate: #27272e;
-  --chat-status-card-detail-ink: #a1a1aa;
+  --chat-status-card-surface: color-mix(in srgb, var(--bg-fill-secondary) 72%, transparent);
+  --chat-status-card-ink: var(--text-strong);
+  --chat-status-card-icon-plate: var(--bg-fill-secondary);
+  --chat-status-card-detail-ink: var(--text-muted);
   --chat-stream-ink: #a1a1aa;
   --chat-tool-ink: #a1a1aa;
   --chat-select-ink: var(--select-ink);

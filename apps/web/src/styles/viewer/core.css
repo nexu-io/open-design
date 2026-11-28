@@ -21,11 +21,10 @@
   justify-content: space-between;
   align-items: center;
   padding: 8px 14px;
-  border-bottom: 0;
-  /* Solid white bar, no hairline: nothing scrolls under this bar (the body
-     scrolls inside itself), so a glass film served no function. Dark theme
-     swaps to the panel surface below. */
-  background: #ffffff;
+  border-bottom: 1px solid var(--border-soft);
+  /* Share the unified right-pane ground with .ws-tabs-shell and .df-panel so
+     the header and page content stay on one surface with only a hairline split. */
+  background: var(--bg);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   font-size: 13px;
@@ -41,11 +40,11 @@
   container-type: inline-size;
 }
 [data-theme='dark'] .viewer-toolbar {
-  background: var(--bg-panel);
+  background: var(--bg);
 }
 @media (prefers-color-scheme: dark) {
   html:not([data-theme]) .viewer-toolbar {
-    background: var(--bg-panel);
+    background: var(--bg);
   }
 }
 .viewer-toolbar-left { display: inline-flex; align-items: center; gap: 8px; }

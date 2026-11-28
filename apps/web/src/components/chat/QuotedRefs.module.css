@@ -23,8 +23,10 @@
   gap: 5px;
   margin: 9px 9px 0;
   padding: 4px 9px;
-  border: var(--chat-stroke) solid var(--chat-border);
+  border: 0;
   border-radius: var(--chat-radius);
+  background: var(--chat-tactile-bg);
+  box-shadow: var(--chat-tactile-shadow);
   font-size: var(--chat-t-mini);
   color: var(--chat-text-strong);
   cursor: default;
@@ -88,24 +90,25 @@
   width: 16px;
   height: 16px;
   padding: 0;
-  border: var(--chat-stroke) solid var(--chat-border);
+  border: 0;
   border-radius: 50%;
-  background: var(--chat-bg);
+  background: var(--chat-composer-bg);
+  box-shadow: var(--chat-tactile-shadow);
   color: var(--chat-text-muted);
   cursor: pointer;
   opacity: 0;
   transition:
     opacity var(--chat-dur-quick) var(--chat-ease-out),
     color var(--chat-dur-quick) var(--chat-ease-out),
-    border-color var(--chat-dur-quick) var(--chat-ease-out);
+    box-shadow var(--chat-dur-quick) var(--chat-ease-out);
 }
 /* 稿子 `.del:hover { color: var(--text-strong); border-color: var(--border-strong) }`
    —— 只做常规加深,**不变红**:红在这套系统里留给「出事了 / 不可逆」,
    而摘掉一条引用是零代价的,给它红会让真出事时的红不灵。 */
 .remove:hover {
   color: var(--chat-text-strong);
-  border-color: var(--chat-border-strong);
-  background: var(--chat-bg);
+  background: var(--chat-composer-bg-focus);
+  box-shadow: var(--chat-tactile-shadow-strong);
 }
 /* 指到芯片上、或者键盘走到移除键上,两枚**对调** —— 气泡让位,移除键顶上来。
    `.remove:focus-visible ~ .icon` 靠的是「按钮在前、气泡在后」那个 DOM 次序。 */

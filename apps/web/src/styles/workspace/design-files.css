@@ -175,11 +175,11 @@
   width: max-content;
   min-width: 220px;
   max-width: min(300px, calc(100vw - 32px));
-  padding: 4px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  padding: 5px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
   background: var(--bg-panel);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-md);
 }
 .df-actions .df-project-menu button {
   justify-content: flex-start;
@@ -187,7 +187,7 @@
   min-height: 34px;
   padding: 0 10px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text);
   font-size: 13px;
@@ -250,10 +250,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border: 1px solid var(--accent-soft);
-  border-radius: var(--radius-sm);
-  background: var(--accent-tint);
-  box-shadow: 0 8px 18px -16px color-mix(in srgb, var(--text) 36%, transparent);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--bg-fill-tertiary) 82%, transparent);
+  box-shadow: var(--surface-hover-shadow, none);
   animation: df-batch-enter 200ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 @keyframes df-batch-enter {
@@ -320,7 +320,10 @@
   font-size: 13px;
   font-weight: 500;
   color: var(--text-muted);
-  transition: color 120ms cubic-bezier(0.23, 1, 0.32, 1), background 120ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition:
+    color 120ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 120ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 120ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .df-tab:hover {
   color: var(--text-strong);
@@ -328,8 +331,12 @@
 }
 .df-tab.active {
   color: var(--text-strong);
-  background: var(--bg-fill-secondary);
+  background: color-mix(in srgb, var(--bg-fill-secondary) 88%, transparent);
+  box-shadow: var(--surface-hover-shadow, none);
   font-weight: 600;
+}
+.df-tab:active {
+  box-shadow: var(--surface-pressed-shadow, none);
 }
 .df-tab:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--accent) 52%, transparent);
@@ -365,8 +372,8 @@
 .df-file-row {
   transition: background 120ms var(--ease-out);
 }
-.df-file-row:hover { background: var(--blue-bg); }
-.df-file-row.active:not(.selected) { background: var(--blue-bg); }
+.df-file-row:hover { background: var(--bg-fill-tertiary); }
+.df-file-row.active:not(.selected) { background: var(--bg-fill-secondary); }
 .df-file-row.active.selected { background: var(--blue); }
 .df-file-row.active:not(.selected) .df-row-name { color: var(--text-strong); }
 .df-file-row.selected { background: var(--blue); }
@@ -462,18 +469,21 @@
   justify-content: center;
   min-height: 28px;
   padding: 0 10px;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-pill);
-  background: var(--bg-panel);
+  background: var(--bg-fill-tertiary);
+  box-shadow: var(--surface-hover-shadow, none);
   color: var(--text-muted);
   cursor: pointer;
   font: inherit;
   font-size: 11px;
   font-weight: 600;
+  transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
 }
 .df-plugin-install:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--bg-fill-secondary);
+  box-shadow: var(--surface-hover-strong-shadow, none);
+  color: var(--text-strong);
 }
 .df-plugin-install:disabled {
   cursor: not-allowed;
@@ -500,8 +510,8 @@
   text-underline-offset: 2px;
   word-break: break-all;
 }
-.df-row:hover { background: var(--blue-bg); }
-.df-row.active:not(.selected) { background: var(--blue-bg); color: var(--text); }
+.df-row:hover { background: var(--bg-fill-tertiary); }
+.df-row.active:not(.selected) { background: var(--bg-fill-secondary); color: var(--text); }
 .df-row.active:not(.selected) .df-row-name { color: var(--text-strong); }
 .df-row.selected {
   margin: 2px 8px;
@@ -554,17 +564,17 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  border-radius: var(--radius-sm);
-  background: var(--bg-subtle);
+  border-radius: var(--radius);
+  background: var(--bg-fill-tertiary);
   color: var(--text-muted);
   font-size: 14px;
   position: relative;
 }
-.df-row-icon[data-kind="folder"] { background: var(--bg-muted); color: var(--text-soft); }
-.df-row-icon[data-kind="html"] { background: var(--accent-tint); color: var(--accent-strong); }
+.df-row-icon[data-kind="folder"] { background: var(--bg-fill-secondary); color: var(--text-muted); }
+.df-row-icon[data-kind="html"] { background: var(--bg-fill-secondary); color: var(--text-strong); }
 .df-row-icon[data-kind="image"] { background: var(--green-bg); color: var(--green); }
-.df-row-icon[data-kind="code"] { background: #fff7d8; color: #8c6700; }
-.df-row-icon[data-kind="text"] { background: var(--bg-subtle); color: var(--text-muted); }
+.df-row-icon[data-kind="code"] { background: var(--amber-bg); color: var(--amber); }
+.df-row-icon[data-kind="text"] { background: var(--bg-fill-tertiary); color: var(--text-muted); }
 .df-row-icon[data-kind="sketch"] { background: var(--purple-bg); color: var(--purple); }
 .df-row-icon[data-kind="stylesheet"] { background: var(--blue-bg); color: var(--blue, var(--accent-strong)); }
 .df-row-name-wrap {
@@ -669,15 +679,22 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--bg-fill-tertiary);
+  box-shadow: var(--surface-hover-shadow, none);
   color: var(--text-muted);
   font-size: 12px;
   line-height: 1;
+  transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
 }
 .df-section-more:hover:not(:disabled) {
-  background: var(--bg-muted);
-  color: var(--text);
+  background: var(--bg-fill-secondary);
+  box-shadow: var(--surface-hover-strong-shadow, none);
+  color: var(--text-strong);
+}
+.df-section-more:active:not(:disabled) {
+  box-shadow: var(--surface-pressed-shadow, none);
 }
 .df-row-collapse {
   background: transparent;
@@ -735,13 +752,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
-  /* Borderless white cards — the shadow alone lifts the fan off the page.
+  border-radius: var(--radius-lg);
+  /* Borderless cards — the tactile shadow lifts the fan off the page.
      Each card carries its CTA's icon (pencil / globe / blocks) instead of
      skeleton shapes; the icon takes the CTA's accent on the paired hover. */
   border: 0;
-  background: var(--bg-app, #fff);
-  box-shadow: 0 6px 16px -9px rgba(15, 15, 15, 0.28);
+  background: var(--bg-panel);
+  box-shadow: var(--surface-hover-strong-shadow, var(--shadow-sm));
   color: var(--text-faint);
   transform-origin: bottom center;
   transition:
@@ -749,15 +766,15 @@
     box-shadow 280ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 [data-theme="dark"] .df-empty-stack-card {
-  border: 1px solid var(--border-soft);
+  border: 0;
   background: var(--bg-panel);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--surface-hover-strong-shadow, var(--shadow-md));
 }
 @media (prefers-color-scheme: dark) {
   html:not([data-theme]) .df-empty-stack-card {
-    border: 1px solid var(--border-soft);
+    border: 0;
     background: var(--bg-panel);
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--surface-hover-strong-shadow, var(--shadow-md));
   }
 }
 .df-empty-stack-card .od-icon {
@@ -860,36 +877,30 @@
   align-items: center;
   gap: 6px;
   padding: 7px 14px;
-  /* Hairline a step lighter than the default --border so the pills read
-     softly against the white panel. */
-  border: 1px solid var(--border-soft);
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
-  background: var(--bg);
+  background: color-mix(in srgb, var(--bg-fill-tertiary) 75%, transparent);
+  box-shadow: var(--surface-hover-shadow, none);
   color: var(--text);
   font: inherit;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background 120ms var(--ease-out), border-color 120ms var(--ease-out);
+  transition:
+    background-color 120ms var(--ease-out),
+    border-color 120ms var(--ease-out),
+    box-shadow 120ms var(--ease-out);
 }
 .df-empty-cta:disabled {
   cursor: not-allowed;
   opacity: 0.42;
 }
-.df-empty-cta-primary {
-  background: var(--bg);
-  border-color: var(--border-soft);
-  color: var(--text);
-}
-.df-empty-cta-secondary {
-  background: var(--bg);
-  border-color: var(--border-soft);
-  color: var(--text);
-}
+.df-empty-cta-primary,
+.df-empty-cta-secondary,
 .df-empty-cta-tertiary {
-  background: var(--bg);
-  border-color: var(--border-soft);
+  background: color-mix(in srgb, var(--bg-fill-tertiary) 75%, transparent);
+  border-color: transparent;
   color: var(--text);
 }
 /* Icon accents — the spec's semantic red / green / blue tokens (tokens.css),
@@ -917,8 +928,12 @@
 /* Hover: only the pill's stroke takes the icon's color — the surface stays
    white and the label stays neutral. */
 .df-empty-cta:hover:not(:disabled) {
-  background: var(--bg);
-  color: var(--text);
+  background: var(--bg-fill-secondary);
+  box-shadow: var(--surface-hover-strong-shadow, none);
+  color: var(--text-strong);
+}
+.df-empty-cta:active:not(:disabled) {
+  box-shadow: var(--surface-pressed-shadow, none);
 }
 .df-empty-cta-primary:hover:not(:disabled) {
   border-color: var(--red);
@@ -951,9 +966,10 @@
   flex-direction: column;
   justify-content: center;
   gap: 10px;
-  background: color-mix(in srgb, var(--accent) 3.5%, transparent);
-  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--bg-fill-tertiary) 68%, transparent);
+  border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .df-drop-hint {
   display: flex;
@@ -1184,13 +1200,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--radius-xs);
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
-  box-shadow: var(--shadow-xs);
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--bg-panel) 84%, transparent);
+  box-shadow: var(--surface-hover-shadow, none);
   opacity: 0;
-  transition: opacity 120ms cubic-bezier(0.23, 1, 0.32, 1), background 120ms var(--ease-out);
+  transition: opacity 120ms cubic-bezier(0.23, 1, 0.32, 1), background-color 120ms var(--ease-out);
 }
 .df-card--image:hover .df-card-menu-overlay,
 .df-card--image .df-card-menu-overlay:focus-visible {
@@ -1204,22 +1221,28 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius);
-  background: var(--bg);
-  box-shadow: var(--shadow-sm);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--bg-fill-tertiary) 78%, transparent);
+  box-shadow: var(--surface-hover-shadow, none);
   overflow: hidden;
-  transition: border-color 120ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 120ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition:
+    background-color 140ms var(--ease-out),
+    box-shadow 140ms var(--ease-out);
 }
 .df-card:hover {
-  /* Same hover affordance as the home recent-projects cards. */
-  border-color: var(--border-strong);
-  box-shadow: var(--surface-hover-shadow, var(--shadow-sm));
+  background: color-mix(in srgb, var(--bg-fill-secondary) 68%, transparent);
+  box-shadow: var(--surface-hover-strong-shadow, none);
 }
-.df-card.selected { border-color: var(--blue); }
-/* This panel keeps the right-hand preview pane: the card whose file is being
-   previewed carries the same border accent as a selected card. */
-.df-card.active { border-color: var(--blue); }
+.df-card:active {
+  box-shadow: var(--surface-pressed-shadow, none);
+}
+.df-card.selected,
+.df-card.active {
+  box-shadow:
+    inset 0 0 0 1.5px var(--blue),
+    var(--surface-hover-strong-shadow, none);
+}
 .df-card-thumb {
   display: block;
   width: 100%;
@@ -1229,9 +1252,9 @@
   aspect-ratio: 16/9;
   padding: 0;
   border: 0;
-  border-bottom: 1px solid var(--border-soft);
+  border-bottom: 0;
   border-radius: 0;
-  background: #fff;
+  background: var(--bg-subtle);
   cursor: pointer;
   position: relative;
   overflow: hidden;
@@ -1240,7 +1263,7 @@
 button.df-card-thumb:hover:not(:disabled),
 button.df-card-thumb:active:not(:disabled),
 button.df-card-thumb:focus:not(:disabled) {
-  background: #fff;
+  background: var(--bg-subtle);
   box-shadow: none;
   filter: none;
 }
@@ -1249,12 +1272,13 @@ button.df-card-thumb:focus:not(:disabled) {
   outline-offset: -3px;
 }
 /* Clicks land on the thumb button; the sandboxed iframe never sees hover, so
-   Chromium doesn't repaint it white mid-hover. */
+   Chromium doesn't repaint it mid-hover. Never hardcode #fff here: subpixel
+   scaling gaps on dark themes otherwise expose a bright white slit. */
 .df-card-thumb iframe {
   width: 100%;
   height: 100%;
   border: none;
-  background: #fff;
+  background: transparent;
   display: block;
   pointer-events: none;
 }
@@ -1338,18 +1362,19 @@ button.df-card-thumb:focus:not(:disabled) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--radius-xs);
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--radius-sm);
   /* The Remix checkbox glyph carries the box shape itself; the chip only
      provides a translucent backdrop for legibility over thumbnails. */
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
-  box-shadow: var(--shadow-xs);
+  background: color-mix(in srgb, var(--bg-panel) 84%, transparent);
+  box-shadow: var(--surface-hover-shadow, none);
   color: var(--text-muted);
   cursor: pointer;
   user-select: none;
   opacity: 0;
-  transition: opacity 120ms cubic-bezier(0.23, 1, 0.32, 1), background 120ms var(--ease-out), color 120ms var(--ease-out);
+  transition: opacity 120ms cubic-bezier(0.23, 1, 0.32, 1), background-color 120ms var(--ease-out), color 120ms var(--ease-out);
 }
 .df-card:hover .df-card-check,
 .df-card-check:focus-visible,
@@ -1388,13 +1413,11 @@ button.df-card-thumb:focus:not(:disabled) {
 .df-row-popover {
   position: fixed;
   z-index: 200;
-  background: var(--glass-regular);
-  -webkit-backdrop-filter: var(--glass-backdrop);
-  backdrop-filter: var(--glass-backdrop);
-  border: 1px solid var(--material-separator);
-  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
-  padding: 4px;
+  padding: 5px;
   min-width: 160px;
   display: flex;
   flex-direction: column;
@@ -1408,7 +1431,7 @@ button.df-card-thumb:focus:not(:disabled) {
   padding: 7px 10px;
   font-size: 12.5px;
   text-align: left;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-sm);
   color: var(--text);
 }
 .df-row-popover a {

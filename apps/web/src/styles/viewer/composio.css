@@ -733,16 +733,16 @@
      to the whole form: the read-only Confirmed block, the thoughts window and
      the terminal block stay bare; only the input surface keeps its card.
      Dark follows the tokens. */
-  border: 1px solid var(--chat-border-soft);
-  border-radius: var(--radius-lg);
-  background: var(--chat-floating-card-bg);
+  border: 0;
+  border-radius: var(--radius-xl);
+  background: var(--chat-composer-bg);
+  box-shadow: var(--surface-hover-shadow, none);
   overflow: hidden;
 }
 /* 稿子 `.card:has(.foot):has(.opts)`:带底栏又带选项的卡换一层确认底色 ——
-   the confirm surface was an opaque #fafafa; it now shares the form's one
-   floating card (OPEND-3282) instead of switching surface. */
+   the confirm surface now shares the airy tactile form card instead of switching surface. */
 .question-form:has(.question-form-foot):has(.qf-options) {
-  background: var(--chat-floating-card-bg);
+  background: var(--chat-composer-bg);
 }
 /* 稿子 `.card:has(.foot) > .h`:有底栏的卡,头不再有分隔线和底色 */
 .question-form:has(.question-form-foot) > .question-form-head {

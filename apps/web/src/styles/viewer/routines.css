@@ -1030,8 +1030,8 @@
   /* Match the preview toolbar centre, including its 1px pane border. */
   align-items: center;
   gap: 8px;
-  height: 48px;
-  min-height: 48px;
+  height: 40px;
+  min-height: 40px;
   flex: 0 0 auto;
   min-width: 0;
 }
@@ -1091,7 +1091,7 @@
   gap: 8px;
   width: 100%;
   height: 36px;
-  padding: 0 10px 0 12px;
+  padding: 0 8px 0 8px;
   border: 0;
   border-radius: 12px;
   /* Folder glyph + name + chevron sit straight on the transparent pane —
@@ -1780,8 +1780,11 @@
  */
 .app .chat-log,
 .chat-skin .chat-log {
-  gap: 12px;
-  padding: 18px 18px 20px;
+  /* Single canonical 16px symmetric column rail (8px slot + 8px left; 12px
+     right + 4px resize handle) matching the project header and composer edges.
+     20px inter-turn rhythm pairs with 10–12px intra-turn spacing (2:1). */
+  gap: 20px;
+  padding: 14px 12px 20px 8px;
   /* Let the pane's clear glass show — the card material stays uniform with
      the tab strip instead of re-painting an opaque transcript slab. */
   background: transparent;
@@ -2504,7 +2507,9 @@
 }
 .chat-composer-fixed-layer .composer {
   gap: 5px;
-  padding: 8px;
+  /* Symmetric 16px outer frame rail (8px slot + 8px left; 12px right + 4px
+     resize handle) and 8px bottom grounding flush with the workspace card. */
+  padding: 6px 12px 0 8px;
   /* Bottommost outer card stays transparent in both light and dark so the
      floating .composer-shell card sits directly on the unified chat ground. */
   background: transparent;
@@ -2527,15 +2532,15 @@
  * 于是屏幕上是「灰框里套一个白框」,比稿子多出一层。
  */
 .chat-composer-fixed-layer .composer-shell {
-  padding: 5px;
-  gap: 8px;
-  border-color: var(--chat-border);
+  padding: 8px;
+  gap: 6px;
+  border: 0;
   border-radius: var(--chat-radius-xl);
-  background: var(--chat-floating-card-bg);
+  background: var(--chat-composer-bg);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   box-shadow: var(--surface-hover-shadow, none);
-  transition: border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
+  transition: background-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
 }
 .chat-composer-fixed-layer .composer-shell > * {
   margin-left: 0;
@@ -2549,17 +2554,17 @@
     0 0 0 1px color-mix(in srgb, var(--accent) 6%, transparent);
 }
 .chat-composer-fixed-layer .composer-shell:focus-within {
-  border-color: var(--border-strong);
-  box-shadow: var(--surface-raised-shadow, none);
+  background: var(--chat-composer-bg-focus);
+  box-shadow: var(--surface-hover-strong-shadow, none);
 }
 [data-theme="dark"] .chat-composer-fixed-layer .composer-shell:focus-within {
-  border-color: var(--border-strong);
-  box-shadow: var(--surface-raised-shadow, none);
+  background: var(--chat-composer-bg-focus);
+  box-shadow: var(--surface-hover-strong-shadow, none);
 }
 @media (prefers-color-scheme: dark) {
   html:not([data-theme]) .chat-composer-fixed-layer .composer-shell:focus-within {
-    border-color: var(--border-strong);
-    box-shadow: var(--surface-raised-shadow, none);
+    background: var(--chat-composer-bg-focus);
+    box-shadow: var(--surface-hover-strong-shadow, none);
   }
 }
 .app .composer.drag-active .composer-shell,
@@ -2589,12 +2594,18 @@
 }
 .chat-composer-fixed-layer .composer-input-editor [contenteditable='true'],
 .chat-composer-fixed-layer .composer-input-editor .composer-editable {
+  padding: 4px 6px 6px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
+  line-height: 1.55;
 }
 .chat-composer-fixed-layer .composer-input-placeholder,
 .chat-composer-fixed-layer .composer-input-wrap .home-hero__carousel {
+  top: 4px;
+  left: 6px;
+  right: 6px;
   font-size: 13px;
+  font-weight: 500;
 }
 .app .composer textarea,
 .chat-skin .composer textarea {
@@ -2622,15 +2633,32 @@
   gap: 4px;
 }
 .chat-composer-fixed-layer .composer-row {
-  min-height: 28px;
+  min-height: 32px;
   margin-top: 0;
-  padding: 0 4px;
+  padding: 0;
   padding-top: 0;
-  gap: 4px;
+  gap: 6px;
   border-top: none;
 }
 .chat-composer-fixed-layer .composer-row > * {
   align-self: center;
+}
+/* Concentric bottom-left toolbar controls inside the 16px composer shell
+   (outer 16px - 8px shell padding = 8px inner radius, matching Send's 32px
+   height and 8px corner arc so both bottom corners sit parallel to the frame). */
+.chat-composer-fixed-layer .composer-row .plus-menu__trigger,
+.chat-composer-fixed-layer .composer-row .home-hero__ds-row-trigger.is-icon-only {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  border-radius: var(--radius);
+}
+.chat-composer-fixed-layer .composer-row .home-hero__ds-row-trigger:not(.is-icon-only) {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius);
 }
 .app .composer-row .icon-btn,
 .chat-skin .composer-row .icon-btn,
@@ -2822,37 +2850,41 @@
   height: 32px;
   min-height: 32px;
   border: 0;
-  border-radius: 14px;
-  background: var(--composer-send-bg);
-  color: var(--composer-send-fg);
-  box-shadow: none;
+  /* Concentric with the 16px composer shell minus 8px shell padding (16 - 8 = 8px). */
+  border-radius: var(--radius);
+  background: var(--surface-primary-bg, var(--composer-send-bg));
+  color: var(--surface-primary-fg, var(--composer-send-fg));
+  box-shadow: var(--surface-primary-shadow, none);
+  transition: background 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
 }
-/* Hover stays `:not(.stop)`: only the SEND disc lifts toward its glyph colour.
-   The executing button keeps its ground flat on hover — Group 2147224570.svg
-   draws the hovered run state on the same #202020 — and swaps its glyph for
-   the stop square instead (chat.css). */
+/* Hover stays `:not(.stop)`: only the SEND keycap lifts cleanly. */
 .app .composer-send:not(.stop):hover:not(:disabled),
 .chat-skin .composer-send:not(.stop):hover:not(:disabled),
+.chat-composer-fixed-layer .composer-send:not(.stop):hover:not(:disabled) {
+  background: var(--surface-primary-bg-hover, color-mix(in srgb, var(--composer-send-bg) 88%, var(--send-ground)));
+  color: var(--surface-primary-fg, var(--composer-send-fg));
+  box-shadow: var(--surface-primary-shadow-hover, none);
+  transform: none;
+}
 .app .composer-send:not(.stop):active:not(:disabled),
 .chat-skin .composer-send:not(.stop):active:not(:disabled),
-.chat-composer-fixed-layer .composer-send:not(.stop):hover:not(:disabled),
 .chat-composer-fixed-layer .composer-send:not(.stop):active:not(:disabled) {
-  /* Same hover as Home: the disc lifts toward its own glyph colour. */
-  background: color-mix(in srgb, var(--composer-send-bg) 88%, var(--send-ground));
-  color: var(--composer-send-fg);
-  box-shadow: none;
+  background: var(--surface-primary-bg, var(--composer-send-bg));
+  color: var(--surface-primary-fg, var(--composer-send-fg));
+  box-shadow: var(--surface-primary-pressed-shadow, none);
   transform: none;
 }
 .app .composer-send:not(.stop):disabled,
 .chat-skin .composer-send:not(.stop):disabled,
 .chat-composer-fixed-layer .composer-send:not(.stop):disabled {
-  /* Idle (nothing typed) reads identical to the active state, as on Home — the
-     button never shifts colour when the user starts typing. */
+  /* Idle (nothing typed) sits quiet in the same translucent keycap family as
+     + / palette so the ready-to-send convex keycap pops crisply once text is
+     entered. */
   opacity: 1;
-  background: var(--composer-send-bg);
+  background: var(--bg-fill-tertiary);
   border-color: transparent;
-  color: var(--composer-send-fg);
-  box-shadow: none;
+  color: var(--text-faint);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .composer-send:not(.stop) .od-icon {
   position: relative;
@@ -2880,16 +2912,23 @@
   max-width: 220px;
   height: 28px;
   padding: 3px 9px 3px 10px;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-pill);
-  background: var(--bg-panel);
+  background: var(--chat-tactile-bg, var(--bg-fill-tertiary));
   color: var(--text-muted);
+  box-shadow: var(--surface-hover-shadow, none);
   cursor: pointer;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
 }
 .app .working-dir-pill-trigger:hover,
 .chat-composer-fixed-layer .working-dir-pill-trigger:hover {
-  background: color-mix(in srgb, var(--text-muted) 6%, var(--bg-panel));
-  border-color: var(--border-strong, var(--border));
+  background: var(--bg-fill-secondary);
+  color: var(--text);
+  box-shadow: var(--surface-hover-strong-shadow, none);
+}
+.app .working-dir-pill-trigger:active,
+.chat-composer-fixed-layer .working-dir-pill-trigger:active {
+  box-shadow: var(--surface-pressed-shadow, none);
 }
 .app .working-dir-pill-trigger:disabled,
 .chat-composer-fixed-layer .working-dir-pill-trigger:disabled {
@@ -3094,7 +3133,7 @@
      stays 0 — in split mode that gap to the chat card is the resize handle's
      own column, not this rule's. */
   margin: 6px 6px 6px 0;
-  background: var(--bg-panel);
+  background: var(--bg);
   /* No inset ring. It was added to make the gutter legible when the card
      painted nothing, but the surface above already does that — and a 1px inset
      stroke on a rounded card reads as a dent at the corner, because the stroke
@@ -3177,6 +3216,7 @@
    rim, and a solid white bar inside it would paint over that rim's top arc. */
 .workspace-shell[data-route='project'] .app .ws-tabs-shell {
   padding: 6px 14px;
+  border-bottom: 1px solid var(--border-soft);
   background: transparent;
 }
 .app .ws-focus-expand {
@@ -3288,7 +3328,7 @@
 .app .ws-body {
   border: 0;
   border-radius: 0;
-  background: var(--bg-panel);
+  background: var(--bg);
   box-shadow: none;
 }
 
@@ -3320,15 +3360,15 @@
 .app .df-refresh-control {
   width: 31px;
   height: 31px;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-pill);
-  background: var(--bg-panel);
-  box-shadow: none;
+  background: var(--bg-fill-tertiary);
+  box-shadow: var(--surface-hover-shadow, none);
   flex: 0 0 auto;
 }
 .app .df-refresh-control:hover:not(:disabled) {
-  background: var(--bg-subtle);
-  border-color: var(--border-strong);
+  background: var(--bg-fill-secondary);
+  box-shadow: var(--surface-hover-strong-shadow, none);
 }
 .app .df-controls-row .df-actions {
   margin-left: 0;
@@ -3337,23 +3377,23 @@
 .app .df-controls-row .df-actions button {
   min-height: 31px;
   padding: 0 12px;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-pill);
-  background: var(--bg-panel);
-  box-shadow: none;
+  background: var(--bg-fill-tertiary);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .app .df-controls-row .df-actions button:hover:not(:disabled) {
-  background: var(--bg-subtle);
-  border-color: var(--border-strong);
+  background: var(--bg-fill-secondary);
+  box-shadow: var(--surface-hover-strong-shadow, none);
 }
 .app .df-group-toggle {
   align-self: flex-start;
   margin: 0;
   padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--bg-subtle);
-  box-shadow: none;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--bg-fill-tertiary);
+  box-shadow: var(--surface-inset-shadow, none);
 }
 .app .df-group-toggle > span {
   padding: 0 8px;
@@ -3361,11 +3401,11 @@
 .app .df-group-toggle button {
   min-height: 26px;
   padding: 2px 11px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
 }
 .app .df-group-toggle button.active {
-  background: var(--bg-panel);
-  box-shadow: none;
+  background: var(--bg-fill-secondary);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 @media (max-width: 1180px) {
   .app .df-controls-row {
@@ -3395,9 +3435,10 @@
 .app .df-pagination select,
 .app .df-page-btn {
   min-height: 28px;
+  border: 0;
   border-radius: var(--radius);
-  background-color: var(--bg-panel);
-  box-shadow: none;
+  background-color: var(--bg-fill-tertiary);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .app .df-select-all {
   border-radius: var(--radius);

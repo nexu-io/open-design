@@ -15,8 +15,10 @@
   /* 稿子 `.aud-demo { width: 406px; max-width: 100% }` —— 卡不跟着聊天列宽摊开 */
   max-width: 100%;
   padding: 3px;
+  border: 0;
   border-radius: var(--chat-radius-lg);
-  background: var(--chat-bg-subtle);
+  background: var(--chat-tactile-bg);
+  box-shadow: var(--chat-tactile-shadow);
 }
 /* 一轮里可能出来好几段音频(逐段配音就是这个形状),稿子只画了一条,
    所以堆叠的间距在稿子里没有对应值。锚到同一片区域里已有的那一档:
@@ -39,7 +41,7 @@
   min-width: 0;
   padding: 3px 7px;
   border-radius: var(--chat-radius);
-  background: var(--chat-bg);
+  background: var(--chat-composer-bg);
 }
 
 .icon {

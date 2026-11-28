@@ -102,6 +102,43 @@ html:has(.workspace-shell--desktop[data-host-platform='darwin']) {
   );
   background: transparent;
 }
+/* Light macOS vibrancy can look noticeably darker/cooler than the right
+   workspace pane over dark wallpapers when only a 20% scrim sits on top;
+   soften both sides toward a calm neutral porcelain (#f0f0f0 scrim / #f3f3f3
+   pane) so the window feels cohesive and glare-free while keeping real
+   vibrancy visible. */
+html[data-theme='light']:has(.workspace-shell--desktop[data-host-platform='darwin']) {
+  --app-wash: linear-gradient(
+    color-mix(in srgb, #efefef 62%, transparent),
+    color-mix(in srgb, #efefef 62%, transparent)
+  );
+}
+@media (prefers-color-scheme: light) {
+  html:not([data-theme]):has(.workspace-shell--desktop[data-host-platform='darwin']) {
+    --app-wash: linear-gradient(
+      color-mix(in srgb, #efefef 62%, transparent),
+      color-mix(in srgb, #efefef 62%, transparent)
+    );
+  }
+}
+/* Dark macOS vibrancy runs noticeably lighter than the workspace panel when
+   only a 20% scrim sits over bright wallpapers; deepen the dark scrim so the
+   frosted left chat pane and the #16161a workspace pane sit in one cohesive
+   obsidian luminance range while still letting real vibrancy breathe through. */
+html[data-theme='dark']:has(.workspace-shell--desktop[data-host-platform='darwin']) {
+  --app-wash: linear-gradient(
+    color-mix(in srgb, #171717 54%, transparent),
+    color-mix(in srgb, #171717 54%, transparent)
+  );
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]):has(.workspace-shell--desktop[data-host-platform='darwin']) {
+    --app-wash: linear-gradient(
+      color-mix(in srgb, #171717 54%, transparent),
+      color-mix(in srgb, #171717 54%, transparent)
+    );
+  }
+}
 html:has(.workspace-shell--desktop[data-host-platform='darwin']) body {
   background: transparent;
 }

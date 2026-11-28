@@ -176,8 +176,8 @@ describe('project composer design-system trigger (ProjectView.tsx)', () => {
     const trigger = declarations(homeHeroCss, '.composer-row .home-hero__ds-row-trigger');
     expect(trigger).toMatch(/min-height:\s*36px;/);
     expect(trigger).toMatch(/border-radius:\s*var\(--radius-pill\);/);
-    expect(trigger).toMatch(/background:\s*var\(--bg-panel\);/);
-    expect(trigger).toMatch(/box-shadow:\s*none;/);
+    expect(trigger).toMatch(/background:\s*var\(--bg-fill-tertiary\);/);
+    expect(trigger).toMatch(/box-shadow:\s*var\(--surface-hover-shadow, none\);/);
     const iconOnly = declarations(homeHeroCss, '.composer-row .home-hero__ds-row-trigger.is-icon-only');
     expect(iconOnly).toMatch(/width:\s*36px;/);
     expect(iconOnly).toMatch(/min-width:\s*36px;/);
@@ -185,7 +185,7 @@ describe('project composer design-system trigger (ProjectView.tsx)', () => {
     expect(iconOnly).toMatch(/border-radius:\s*var\(--radius-circular, 50%\);/);
     expect(
       declarations(homeHeroCss, '.composer-row .home-hero__ds-row-trigger[aria-expanded="true"]'),
-    ).toMatch(/background:\s*var\(--bg-subtle\);/);
+    ).toMatch(/background:\s*var\(--bg-fill-secondary\);/);
   });
 });
 
