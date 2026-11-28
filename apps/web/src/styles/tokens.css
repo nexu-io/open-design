@@ -176,6 +176,19 @@
   --dur-enter: var(--duration-normal);
   --dur-exit: var(--duration-fast);
 
+  /* Active-indicator displacement slide motion — shared by segmented controls
+     (theme selector, sound/notification/pet switches) and settings sidebar nav.
+     Single source of truth for timing, easing, per-slot travel distance, and
+     composite thumb transitions. */
+  --motion-slide-duration: 200ms;
+  --motion-slide-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --motion-slide-distance: 100%;
+  --motion-slide-surface-duration: 140ms;
+  --motion-slide-transition:
+    transform var(--motion-slide-duration) var(--motion-slide-ease),
+    background-color var(--motion-slide-surface-duration) var(--ease-out),
+    box-shadow var(--motion-slide-surface-duration) var(--ease-out);
+
   /* "Active option" indicator color, intentionally separate from --accent
      (brand orange used by primary CTAs like Create / Save). Use --selected
      for "this option is the one currently picked" affordances — selected
@@ -228,7 +241,7 @@
   --surface-raised-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 -1px 0 rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.26), 0 3px 8px -3px rgba(0, 0, 0, 0.28);
   --surface-raised-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.13), inset 0 -1px 0 rgba(0, 0, 0, 0.32), 0 2px 4px rgba(0, 0, 0, 0.30), 0 5px 12px -4px rgba(0, 0, 0, 0.34);
   --surface-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 rgba(9, 9, 11, 0.18), 0 1px 3px rgba(0, 0, 0, 0.55), 0 6px 16px -4px rgba(0, 0, 0, 0.50);
-  --surface-inset-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --surface-inset-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.42);
   --surface-pressed-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.38);
   --surface-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.45), 0 12px 32px -12px rgba(0, 0, 0, 0.65);
   --glass-regular: rgba(20, 20, 24, 0.78);
@@ -322,7 +335,7 @@
     --surface-raised-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 -1px 0 rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.26), 0 3px 8px -3px rgba(0, 0, 0, 0.28);
     --surface-raised-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.13), inset 0 -1px 0 rgba(0, 0, 0, 0.32), 0 2px 4px rgba(0, 0, 0, 0.30), 0 5px 12px -4px rgba(0, 0, 0, 0.34);
     --surface-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 rgba(9, 9, 11, 0.18), 0 1px 3px rgba(0, 0, 0, 0.55), 0 6px 16px -4px rgba(0, 0, 0, 0.50);
-    --surface-inset-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+    --surface-inset-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.42);
     --surface-pressed-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.38);
     --surface-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.45), 0 12px 32px -12px rgba(0, 0, 0, 0.65);
     --glass-regular: rgba(20, 20, 24, 0.78);
@@ -395,5 +408,13 @@
     --scrollbar-thumb: rgba(255, 255, 255, 0.16);
     --scrollbar-thumb-hover: rgba(255, 255, 255, 0.26);
     --scrollbar-thumb-active: rgba(255, 255, 255, 0.38);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-slide-duration: 0ms;
+    --motion-slide-surface-duration: 0ms;
+    --motion-slide-transition: none;
   }
 }

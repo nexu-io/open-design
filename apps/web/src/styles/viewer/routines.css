@@ -834,24 +834,33 @@
   padding: 3px;
   gap: 2px;
   background: var(--bg-subtle);
-  border: 1px solid var(--border);
+  border: var(--stroke-thin) solid var(--border-soft);
+  box-shadow: var(--surface-inset-shadow, none);
   border-radius: var(--radius);
 }
 .newproj-media-surface {
   border: none;
   background: transparent;
-  padding: 3px 12px;
+  padding: 4px 12px;
   font-size: 12px;
   font-weight: 600;
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   cursor: pointer;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
 }
-.newproj-media-surface:hover:not(.active) { color: var(--text); }
+.newproj-media-surface:hover:not(.active) {
+  background: color-mix(in srgb, var(--text-strong) 5%, transparent);
+  color: var(--text-strong);
+  box-shadow: var(--surface-hover-shadow, none);
+}
 .newproj-media-surface.active {
   background: var(--bg-panel);
-  color: var(--text);
-  box-shadow: var(--shadow-xs);
+  color: var(--text-strong);
+  box-shadow: var(--surface-hover-shadow, var(--shadow-xs));
+}
+.newproj-media-surface.active:hover {
+  box-shadow: var(--surface-hover-strong-shadow, var(--shadow-xs));
 }
 
 .newproj-aspect-segmented {

@@ -131,9 +131,7 @@
 .automations-view__new:hover {
   background: color-mix(in srgb, var(--accent, #79a8ff) 22%, var(--bg-panel));
   border-color: color-mix(in srgb, var(--accent, #79a8ff) 60%, var(--border));
-  box-shadow:
-    0 1px 0 color-mix(in srgb, #fff 70%, transparent) inset,
-    0 6px 16px color-mix(in srgb, var(--accent, #79a8ff) 18%, transparent);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 
 .automations-view__new:active {
@@ -278,9 +276,7 @@
 .automation-row:hover {
   background: color-mix(in srgb, var(--bg-panel) 88%, var(--bg-subtle));
   border-color: var(--border-strong);
-  box-shadow:
-    0 1px 2px color-mix(in srgb, #000 3%, transparent),
-    0 6px 18px color-mix(in srgb, #000 4%, transparent);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 
 .automation-row.is-paused {
@@ -715,19 +711,15 @@
   cursor: pointer;
   box-shadow: var(--shadow-xs);
   transition:
-    background-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
-    border-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
-    transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
-    box-shadow 160ms cubic-bezier(0.23, 1, 0.32, 1);
+    background-color 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .automation-template-card:hover {
   background: color-mix(in srgb, var(--bg-panel) 86%, var(--bg-subtle));
   border-color: var(--border-strong);
-  transform: translateY(-2px);
-  box-shadow:
-    0 1px 2px color-mix(in srgb, #000 3%, transparent),
-    0 10px 24px color-mix(in srgb, #000 5%, transparent);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 
 .automation-template-card:active {

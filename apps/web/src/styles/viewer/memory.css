@@ -1788,10 +1788,25 @@
 .settings-privacy-toggles .toggle-row:disabled:hover {
   border-color: transparent;
   background: transparent;
+  box-shadow: none;
 }
-/* Switched-on track turns brand-success green (was the neutral --text). */
-.settings-privacy-toggles .toggle-row.on .toggle-row-switch {
+/* Switched-on track turns semantic green in both light and dark themes, with a
+   high-contrast white knob. */
+.settings-privacy-toggles .toggle-row.on .toggle-row-switch,
+[data-theme='dark'] .settings-privacy-toggles .toggle-row.on .toggle-row-switch {
   background: var(--green);
+}
+.settings-privacy-toggles .toggle-row.on .toggle-row-switch::after,
+[data-theme='dark'] .settings-privacy-toggles .toggle-row.on .toggle-row-switch::after {
+  background: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .settings-privacy-toggles .toggle-row.on .toggle-row-switch {
+    background: var(--green);
+  }
+  html:not([data-theme]) .settings-privacy-toggles .toggle-row.on .toggle-row-switch::after {
+    background: #fff;
+  }
 }
 /* Anonymous-ID field: borderless, resting on the panel fill like the cards.
    Scoped to the privacy section via :has() so other readonly fields keep
@@ -1869,19 +1884,26 @@
   justify-content: center;
   min-width: 0;
   min-height: 38px;
-  padding: 8px 12px;
+  padding: 8px 14px;
   background: var(--bg-panel);
-  border-color: var(--border-strong);
+  border: var(--stroke-thin) solid var(--border-soft);
   border-radius: var(--radius-sm);
   color: var(--text);
   font-size: 13px;
   font-weight: 600;
   text-align: center;
+  transition:
+    background-color 140ms var(--ease-out),
+    border-color 140ms var(--ease-out),
+    color 140ms var(--ease-out),
+    box-shadow 140ms var(--ease-out);
 }
 
 .privacy-consent-action:hover:not(:disabled) {
   background: var(--bg-subtle);
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-strong));
+  border-color: var(--border);
+  color: var(--text-strong);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 
 .privacy-consent-action--primary {
@@ -1899,9 +1921,13 @@
 
 .privacy-consent-action.is-active {
   background: var(--bg-subtle);
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 36%, transparent);
+  border-color: var(--border-selected);
+  box-shadow: var(--surface-hover-shadow, none);
   color: var(--text-strong);
+}
+
+.privacy-consent-action.is-active:hover:not(:disabled) {
+  box-shadow: var(--surface-hover-strong-shadow, none);
 }
 
 .privacy-consent-action--primary.is-active {

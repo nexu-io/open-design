@@ -1214,7 +1214,7 @@
 .df-card:hover {
   /* Same hover affordance as the home recent-projects cards. */
   border-color: var(--border-strong);
-  box-shadow: var(--shadow-md, var(--shadow-sm));
+  box-shadow: var(--surface-hover-shadow, var(--shadow-sm));
 }
 .df-card.selected { border-color: var(--blue); }
 /* This panel keeps the right-hand preview pane: the card whose file is being

@@ -25,7 +25,6 @@ button {
     box-shadow var(--duration-faster, 100ms) var(--curve-easy-ease, ease);
 }
 :where(button:hover:not(:disabled)) { background: var(--bg-subtle); border-color: var(--border-strong); }
-:where(button:active:not(:disabled)) { transform: translateY(0.5px) scale(0.985); }
 button:focus-visible { outline: var(--stroke-thin, 1px) solid var(--blue); outline-offset: 2px; }
 
 button.primary {
@@ -43,7 +42,6 @@ button.primary:hover:not(:disabled) {
 button.primary:active:not(:disabled) {
   background: var(--text);
   border-color: var(--text);
-  transform: translateY(0.5px) scale(0.98);
   box-shadow: var(--surface-pressed-shadow, none);
 }
 button.primary-ghost {
@@ -226,7 +224,7 @@ textarea { resize: vertical; font-family: inherit; }
 .od-select-trigger[aria-expanded='true'] {
   border-color: var(--border-strong);
   background: var(--bg-subtle);
-  box-shadow: var(--surface-raised-hover-shadow, none);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .od-select-trigger:focus-visible,
 .od-select-trigger[aria-expanded='true'] {

@@ -40,10 +40,6 @@
   outline-offset: 2px;
 }
 
-.button:active:not(:disabled) {
-  transform: translateY(0.5px) scale(0.985);
-}
-
 /*
  * 稿子的 `.btn` **不带描边**,只有 `.mod-secondary` 自己加一条。
  */
@@ -138,7 +134,7 @@
   background: var(--bg-subtle);
   border-color: var(--border-strong);
   color: var(--text-strong);
-  box-shadow: var(--surface-raised-hover-shadow, none);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 
 .secondary:active:not(:disabled) {

@@ -378,14 +378,12 @@
   cursor: pointer;
   overflow: hidden;
   transition: border-color var(--dur-quick) var(--ease-out),
-    transform var(--dur-quick) var(--ease-out),
     box-shadow var(--dur-quick) var(--ease-out);
 }
 
 .card:hover {
   border-color: var(--accent);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 
 .card:focus-visible {

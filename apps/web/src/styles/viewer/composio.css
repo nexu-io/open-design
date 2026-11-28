@@ -152,14 +152,14 @@
   box-shadow: var(--shadow-xs);
 }
 .deploy-result-block.ready {
-  border-color: color-mix(in srgb, var(--green) 26%, var(--border));
+  border-color: var(--green-border);
 }
 .deploy-result-block.delayed {
-  border-color: color-mix(in srgb, #b7791f 34%, var(--border));
+  border-color: color-mix(in srgb, var(--amber) 34%, var(--border));
 }
 .deploy-result-block.protected,
 .deploy-result-block.failed {
-  border-color: color-mix(in srgb, #87ea5c 38%, var(--border));
+  border-color: var(--red-border);
 }
 .deploy-result-summary {
   display: flex;
@@ -195,23 +195,23 @@
 }
 .deploy-result-badge.ready,
 .deploy-result-link-state.ready {
-  color: #137a3d;
-  background: color-mix(in srgb, var(--green) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--green) 28%, var(--border));
+  color: var(--green);
+  background: var(--green-bg);
+  border: 1px solid var(--green-border);
 }
 .deploy-result-badge.delayed,
 .deploy-result-link-state.delayed {
-  color: #9a5b12;
-  background: color-mix(in srgb, #b7791f 14%, transparent);
-  border: 1px solid color-mix(in srgb, #b7791f 28%, var(--border));
+  color: var(--amber);
+  background: var(--amber-bg);
+  border: 1px solid color-mix(in srgb, var(--amber) 30%, var(--border));
 }
 .deploy-result-badge.protected,
 .deploy-result-badge.failed,
 .deploy-result-link-state.protected,
 .deploy-result-link-state.failed {
-  color: #a34828;
-  background: color-mix(in srgb, #87ea5c 14%, transparent);
-  border: 1px solid color-mix(in srgb, #87ea5c 30%, var(--border));
+  color: var(--red);
+  background: var(--red-bg);
+  border: 1px solid var(--red-border);
 }
 .deploy-result-label {
   font-size: 12px;
@@ -3053,9 +3053,8 @@ legend.qf-color-legend {
   cursor: progress;
 }
 .questions-continue:hover:not(:disabled) {
-  transform: translateY(-1px);
   background: var(--accent-hover);
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 44%, transparent);
+  box-shadow: var(--surface-hover-strong-shadow, none);
 }
 .questions-continue:disabled {
   box-shadow: none;
@@ -3947,7 +3946,7 @@ button.filter-pill:hover:not(:disabled) .filter-pill-count,
 }
 .example-preview:hover {
   border-color: var(--accent);
-  box-shadow: 0 6px 18px rgba(201, 100, 66, 0.10);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .example-preview:focus-visible {
   outline: none;

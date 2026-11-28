@@ -952,7 +952,6 @@
 }
 .entry-nav-rail__recent-head:active:not(:disabled) {
   box-shadow: var(--surface-pressed-shadow, none);
-  transform: scale(0.985);
 }
 .entry-nav-rail__recent-chevron {
   display: inline-flex;
@@ -1386,7 +1385,6 @@
 }
 .entry-nav-rail__recent-item:active:not(:disabled) {
   box-shadow: var(--surface-pressed-shadow, none);
-  transform: scale(0.985);
 }
 /* Selected ink is #121212 (per product), darker than `--selected`'s #353535.
    A literal rather than a token change: `--selected` is the app-wide selected
@@ -1717,7 +1715,6 @@
 }
 .entry-nav-rail__btn:active:not(:disabled) {
   box-shadow: var(--surface-pressed-shadow, none);
-  transform: scale(0.985);
 }
 .entry-nav-rail__btn.is-active {
   /* Selected = the ink at 10% (per product: #202020 @ 10%), lifted with
@@ -4021,7 +4018,7 @@ body[data-web-modal-scroll-lock] .entry-main--scroll {
   color: var(--accent-contrast, #fff);
   background: var(--accent-hover);
   border-color: var(--accent-hover);
-  box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 24%, transparent);
+  box-shadow: var(--surface-hover-strong-shadow, none);
 }
 
 /* Connect gate: aria-disabled (not native disabled, so the tooltip still

@@ -566,15 +566,22 @@ export function PetSettings({ cfg, setCfg }: Props) {
       <div className="pet-tabs">
         <div className="pet-tabs-top-row">
           <div
-            className="subtab-pill"
+            className="seg-control seg-control--sliding pet-tabs-seg"
             role="tablist"
             aria-label={t('pet.tabsAria')}
+            style={
+              {
+                '--seg-cols': 3,
+                '--seg-index': activeTab === 'builtIn' ? 0 : activeTab === 'custom' ? 1 : 2,
+              } as React.CSSProperties
+            }
           >
+            <span className="seg-control__thumb" aria-hidden="true" />
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'builtIn'}
-              className={activeTab === 'builtIn' ? 'active' : ''}
+              className={`seg-btn${activeTab === 'builtIn' ? ' active' : ''}`}
               onClick={() => {
                 trackSettingsPetsClick(analytics.track, {
                   page_name: 'settings',
@@ -584,13 +591,13 @@ export function PetSettings({ cfg, setCfg }: Props) {
                 setActiveTab('builtIn');
               }}
             >
-              {t('pet.tabBuiltIn')}
+              <span className="seg-title">{t('pet.tabBuiltIn')}</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'custom'}
-              className={activeTab === 'custom' ? 'active' : ''}
+              className={`seg-btn${activeTab === 'custom' ? ' active' : ''}`}
               onClick={() => {
                 trackSettingsPetsClick(analytics.track, {
                   page_name: 'settings',
@@ -600,13 +607,13 @@ export function PetSettings({ cfg, setCfg }: Props) {
                 setActiveTab('custom');
               }}
             >
-              {t('pet.tabCustom')}
+              <span className="seg-title">{t('pet.tabCustom')}</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'community'}
-              className={activeTab === 'community' ? 'active' : ''}
+              className={`seg-btn${activeTab === 'community' ? ' active' : ''}`}
               onClick={() => {
                 trackSettingsPetsClick(analytics.track, {
                   page_name: 'settings',
@@ -616,7 +623,7 @@ export function PetSettings({ cfg, setCfg }: Props) {
                 setActiveTab('community');
               }}
             >
-              {t('pet.tabCommunity')}
+              <span className="seg-title">{t('pet.tabCommunity')}</span>
             </button>
           </div>
           <div className="pet-wake-controls">

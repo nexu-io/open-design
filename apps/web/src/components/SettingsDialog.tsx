@@ -66,7 +66,7 @@ import {
   isVisibleLocalCliAgent,
 } from '../utils/visibleAgents';
 import { ExportDiagnosticsRow } from './ExportDiagnosticsButton';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 import { commercialSurfaceEnabled } from '../commercial-surfaces';
 import { LabsSection } from './LabsSection';
 import { LABS_EXPERIMENTS } from './labs-experiments';
@@ -307,6 +307,12 @@ const THEME_LABEL_KEY: Record<AppTheme, keyof Dict> = {
   light: 'settings.themeLight',
   dark: 'settings.themeDark',
   system: 'settings.themeSystem',
+};
+
+const THEME_ICON_NAME: Record<AppTheme, IconName> = {
+  light: 'sun',
+  dark: 'moon',
+  system: 'sun-moon',
 };
 
 type AboutUpdatePrimaryAction = 'check' | 'download' | 'install' | 'quit';
@@ -1699,6 +1705,7 @@ export function SettingsDialog({
   // (About) keeps the previous scrollTop, so the new section's header
   // can land out of view and the panel reads as half-loaded. Issue #634.
   const settingsContentRef = useRef<HTMLDivElement | null>(null);
+  const settingsNavListRef = useRef<HTMLDivElement | null>(null);
   // AMR-card focus, driven by the failed-run nudge (`initialHighlight==='amr'`).
   const amrCardRef = useRef<HTMLDivElement | null>(null);
   // Card pulse: a brief attention flash that auto-clears after a few seconds.
@@ -2107,6 +2114,41 @@ export function SettingsDialog({
     const el = settingsContentRef.current;
     if (el) el.scrollTop = 0;
   }, [activeSection]);
+
+  useLayoutEffect(() => {
+    const list = settingsNavListRef.current;
+    if (!list) return;
+
+    let rafId = 0;
+    const syncThumb = () => {
+      const activeItem = list.querySelector<HTMLElement>('.settings-nav-item.active');
+      if (!activeItem || activeItem.offsetWidth === 0 || activeItem.offsetHeight === 0) {
+        list.removeAttribute('data-thumb-active');
+        list.style.setProperty('--nav-thumb-opacity', '0');
+        return;
+      }
+      list.style.setProperty('--nav-thumb-x', `${activeItem.offsetLeft}px`);
+      list.style.setProperty('--nav-thumb-y', `${activeItem.offsetTop}px`);
+      list.style.setProperty('--nav-thumb-w', `${activeItem.offsetWidth}px`);
+      list.style.setProperty('--nav-thumb-h', `${activeItem.offsetHeight}px`);
+      list.style.setProperty('--nav-thumb-opacity', '1');
+      list.setAttribute('data-thumb-active', 'true');
+      if (list.getAttribute('data-thumb-ready') !== 'true' && !rafId) {
+        rafId = window.requestAnimationFrame(() => {
+          rafId = 0;
+          list.setAttribute('data-thumb-ready', 'true');
+        });
+      }
+    };
+
+    syncThumb();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncThumb) : null;
+    observer?.observe(list);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      observer?.disconnect();
+    };
+  }, [activeSection, hasLabsExperiments, presentation, settingsSidebarCollapsed, locale]);
 
   // One-shot AMR-card focus from the failed-run nudge: scroll the card into
   // view (on the next frame, so it wins over the section's scrollTop reset
@@ -4403,108 +4445,111 @@ export function SettingsDialog({
                 </button>
               </div>
             ) : null}
-            <button
-              type="button"
-              className={`settings-nav-item${activeSection === 'execution' ? ' active' : ''}`}
-              onClick={() => setActiveSection('execution')}
-              data-testid="settings-nav-execution"
-            >
-              <Icon name="sliders" size={18} />
-              <span>
-                <strong>{t('settings.envConfigure')}</strong>
-                <small>{`${t('settings.localCli')} / ${t('settings.modeApiMeta')}`}</small>
-              </span>
-            </button>
-            <button
-              type="button"
-              className={`settings-nav-item${activeSection === 'general' ? ' active' : ''}`}
-              onClick={() => setActiveSection('general')}
-            >
-              <Icon name="settings" size={18} />
-              <span>
-                <strong>{t('settings.general')}</strong>
-                <small>{t('settings.generalHint')}</small>
-              </span>
-            </button>
-            {hasLabsExperiments ? (
+            <div className="settings-nav-list" ref={settingsNavListRef}>
+              <span className="settings-nav-thumb" aria-hidden="true" />
               <button
                 type="button"
-                className={`settings-nav-item${activeSection === 'labs' ? ' active' : ''}`}
-                onClick={() => setActiveSection('labs')}
+                className={`settings-nav-item${activeSection === 'execution' ? ' active' : ''}`}
+                onClick={() => setActiveSection('execution')}
+                data-testid="settings-nav-execution"
               >
-                <Icon name="sparkles" size={18} />
+                <Icon name="sliders" size={18} />
                 <span>
-                  <strong>{t('labs.title')}</strong>
-                  <small>{t('labs.navHint')}</small>
+                  <strong>{t('settings.envConfigure')}</strong>
+                  <small>{`${t('settings.localCli')} / ${t('settings.modeApiMeta')}`}</small>
                 </span>
               </button>
-            ) : null}
-            <button
-              type="button"
-              className={`settings-nav-item${activeSection === 'instructions' ? ' active' : ''}`}
-              onClick={() => setActiveSection('instructions')}
-            >
-              <Icon name="edit" size={18} />
-              <span>
-                <strong>{t('settings.instructionsTitle')}</strong>
-                <small>{t('settings.instructionsNavSub')}</small>
-              </span>
-            </button>
-            <button
-              type="button"
-              className={`settings-nav-item${activeSection === 'memory' ? ' active' : ''}`}
-              onClick={() => setActiveSection('memory')}
-            >
-              <Icon name="brain" size={18} />
-              <span>
-                <strong>{t('settings.memory')}</strong>
-                <small>{t('settings.memoryHint')}</small>
-              </span>
-            </button>
-            <button
-              type="button"
-              className={`settings-nav-item${activeSection === 'media' ? ' active' : ''}`}
-              onClick={() => setActiveSection('media')}
-            >
-              <Icon name="image" size={18} />
-              <span>
-                <strong>{t('settings.mediaProviders')}</strong>
-                <small>Image / video / audio</small>
-              </span>
-            </button>
-            <button
-              type="button"
-              className={`settings-nav-item${activeSection === 'integrations' ? ' active' : ''}`}
-              onClick={() => setActiveSection('integrations')}
-            >
-              <Icon name="puzzle" size={18} />
-              <span>
-                <strong>{t('settings.mcpServerTitle')}</strong>
-                <small>{t('settings.mcpServerHint')}</small>
-              </span>
-            </button>
-            <button
-              type="button"
-              className={`settings-nav-item${activeSection === 'privacy' ? ' active' : ''}`}
-              onClick={() => setActiveSection('privacy')}
-            >
-              <Icon name="eye" size={18} />
-              <span>
-                <strong>{t('settings.privacy')}</strong>
-                <small>{t('settings.privacyHint')}</small>
-              </span>
-            </button>
-            <button
-              type="button"
-              className={`settings-nav-item${activeSection === 'about' ? ' active' : ''}`}
-              onClick={() => setActiveSection('about')}
-            >
-              <Icon name="settings" size={18} />
-              <span>
-                <strong>{t('settings.about')}</strong>
-                <small>{t('settings.aboutHint')}</small>
-              </span>
-            </button>
+              <button
+                type="button"
+                className={`settings-nav-item${activeSection === 'general' ? ' active' : ''}`}
+                onClick={() => setActiveSection('general')}
+              >
+                <Icon name="settings" size={18} />
+                <span>
+                  <strong>{t('settings.general')}</strong>
+                  <small>{t('settings.generalHint')}</small>
+                </span>
+              </button>
+              {hasLabsExperiments ? (
+                <button
+                  type="button"
+                  className={`settings-nav-item${activeSection === 'labs' ? ' active' : ''}`}
+                  onClick={() => setActiveSection('labs')}
+                >
+                  <Icon name="sparkles" size={18} />
+                  <span>
+                    <strong>{t('labs.title')}</strong>
+                    <small>{t('labs.navHint')}</small>
+                  </span>
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className={`settings-nav-item${activeSection === 'instructions' ? ' active' : ''}`}
+                onClick={() => setActiveSection('instructions')}
+              >
+                <Icon name="edit" size={18} />
+                <span>
+                  <strong>{t('settings.instructionsTitle')}</strong>
+                  <small>{t('settings.instructionsNavSub')}</small>
+                </span>
+              </button>
+              <button
+                type="button"
+                className={`settings-nav-item${activeSection === 'memory' ? ' active' : ''}`}
+                onClick={() => setActiveSection('memory')}
+              >
+                <Icon name="brain" size={18} />
+                <span>
+                  <strong>{t('settings.memory')}</strong>
+                  <small>{t('settings.memoryHint')}</small>
+                </span>
+              </button>
+              <button
+                type="button"
+                className={`settings-nav-item${activeSection === 'media' ? ' active' : ''}`}
+                onClick={() => setActiveSection('media')}
+              >
+                <Icon name="image" size={18} />
+                <span>
+                  <strong>{t('settings.mediaProviders')}</strong>
+                  <small>Image / video / audio</small>
+                </span>
+              </button>
+              <button
+                type="button"
+                className={`settings-nav-item${activeSection === 'integrations' ? ' active' : ''}`}
+                onClick={() => setActiveSection('integrations')}
+              >
+                <Icon name="puzzle" size={18} />
+                <span>
+                  <strong>{t('settings.mcpServerTitle')}</strong>
+                  <small>{t('settings.mcpServerHint')}</small>
+                </span>
+              </button>
+              <button
+                type="button"
+                className={`settings-nav-item${activeSection === 'privacy' ? ' active' : ''}`}
+                onClick={() => setActiveSection('privacy')}
+              >
+                <Icon name="eye" size={18} />
+                <span>
+                  <strong>{t('settings.privacy')}</strong>
+                  <small>{t('settings.privacyHint')}</small>
+                </span>
+              </button>
+              <button
+                type="button"
+                className={`settings-nav-item${activeSection === 'about' ? ' active' : ''}`}
+                onClick={() => setActiveSection('about')}
+              >
+                <Icon name="settings" size={18} />
+                <span>
+                  <strong>{t('settings.about')}</strong>
+                  <small>{t('settings.aboutHint')}</small>
+                </span>
+              </button>
+            </div>
           </aside>
           <div className="settings-content" ref={settingsContentRef}>
           {activeSection === 'execution' ? (
@@ -6038,31 +6083,71 @@ export function SettingsDialog({
                 </div>
 
                 <div className="settings-general-field">
-                  <span className="settings-general-label">{t('settings.theme')}</span>
-                  <label className="settings-general-select">
-                    <select
-                      value={normalizeAppTheme(cfg.theme)}
-                      aria-label={t('settings.theme')}
-                      onChange={(event) => {
-                        const next = normalizeAppTheme(event.target.value);
-                        // Preview immediately so the pick feels instant; the
-                        // draft then flows through the usual autosave path and
-                        // App re-stamps once the preference is persisted.
-                        setCfg({ ...cfg, theme: next });
-                        applyAppearanceToDocument({
-                          theme: next,
-                          accentColor: cfg.accentColor,
-                        });
-                      }}
-                    >
-                      {APP_THEMES.map((theme) => (
-                        <option key={theme} value={theme}>
-                          {t(THEME_LABEL_KEY[theme])}
-                        </option>
-                      ))}
-                    </select>
-                    <Icon name="chevron-down" size={14} />
-                  </label>
+                  <span className="settings-general-label" id="settings-theme-label">
+                    {t('settings.theme')}
+                  </span>
+                  {(() => {
+                    const currentTheme = normalizeAppTheme(cfg.theme);
+                    const activeIndex = Math.max(0, APP_THEMES.indexOf(currentTheme));
+                    const selectTheme = (next: AppTheme) => {
+                      // Preview immediately so the pick feels instant; the
+                      // draft then flows through the usual autosave path and
+                      // App re-stamps once the preference is persisted.
+                      setCfg({ ...cfg, theme: next });
+                      applyAppearanceToDocument({
+                        theme: next,
+                        accentColor: cfg.accentColor,
+                      });
+                    };
+                    return (
+                      <div
+                        className="settings-theme-slider"
+                        role="radiogroup"
+                        aria-labelledby="settings-theme-label"
+                        data-testid="settings-theme-slider"
+                        data-theme-value={currentTheme}
+                        style={
+                          {
+                            '--theme-count': APP_THEMES.length,
+                            '--theme-index': activeIndex,
+                          } as React.CSSProperties
+                        }
+                      >
+                        <span className="settings-theme-slider__thumb" aria-hidden="true" />
+                        {APP_THEMES.map((theme, idx) => {
+                          const active = theme === currentTheme;
+                          return (
+                            <button
+                              key={theme}
+                              type="button"
+                              role="radio"
+                              aria-checked={active}
+                              tabIndex={active ? 0 : -1}
+                              className={`settings-theme-slider__option${active ? ' is-active' : ''}`}
+                              onClick={() => selectTheme(theme)}
+                              onKeyDown={(event) => {
+                                if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+                                event.preventDefault();
+                                const step = event.key === 'ArrowRight' ? 1 : -1;
+                                const nextIndex =
+                                  (idx + step + APP_THEMES.length) % APP_THEMES.length;
+                                const nextTheme = APP_THEMES[nextIndex]!;
+                                selectTheme(nextTheme);
+                                const radios =
+                                  event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
+                                    '[role="radio"]',
+                                  );
+                                radios?.[nextIndex]?.focus();
+                              }}
+                            >
+                              <Icon name={THEME_ICON_NAME[theme]} size={14} aria-hidden="true" />
+                              <span>{t(THEME_LABEL_KEY[theme])}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -8463,7 +8548,7 @@ function CodexInstallToggle(): JSX.Element | null {
         >
           {t('settings.mcpCodexOneClickInstall')}
         </button>
-        <span style={{ marginLeft: 10, fontSize: 12, color: 'var(--fg-2, #9aa0a6)' }}>
+        <span style={{ marginLeft: 10, fontSize: 12, color: 'var(--text-muted)' }}>
           {t('settings.mcpCodexOneClickUnavailable')}
         </span>
       </div>
@@ -8497,7 +8582,7 @@ function CodexInstallToggle(): JSX.Element | null {
           style={{
             marginLeft: 10,
             fontSize: 12,
-            color: message.kind === 'error' ? 'var(--danger, #ff6b6b)' : 'var(--fg-2, #9aa0a6)',
+            color: message.kind === 'error' ? 'var(--red)' : 'var(--text-muted)',
           }}
         >
           {message.text}
@@ -8709,7 +8794,7 @@ function IntegrationsSection() {
         {infoError ? (
           <div
             className="empty-card"
-            style={{ marginBottom: 14, color: 'var(--danger-fg, #f88)' }}
+            style={{ marginBottom: 14, color: 'var(--red)' }}
           >
             {t('settings.mcpDaemonError', { error: infoError! })}
           </div>
@@ -8820,7 +8905,7 @@ function IntegrationsSection() {
               style={{
                 marginLeft: 10,
                 fontSize: 12,
-                color: 'var(--fg-2, #9aa0a6)',
+                color: 'var(--text-muted)',
               }}
             >
               {t('settings.mcpCursorApproval')}
@@ -8907,7 +8992,7 @@ function IntegrationsSection() {
         {info && (!info.cliExists || !info.nodeExists) ? (
           <div
             className="empty-card"
-            style={{ borderLeft: '3px solid var(--warning-fg, #fbbf24)' }}
+            style={{ borderLeft: '3px solid var(--amber)' }}
           >
             <strong>
               {!info.cliExists
@@ -9192,6 +9277,15 @@ function NotificationsSection({
     setTestStatus(testNotificationStatusText(result));
   };
 
+  const successSoundIndex = Math.max(
+    0,
+    SUCCESS_SOUNDS.findIndex((sound) => sound.id === notif.successSoundId),
+  );
+  const failureSoundIndex = Math.max(
+    0,
+    FAILURE_SOUNDS.findIndex((sound) => sound.id === notif.failureSoundId),
+  );
+
   return (
     <section className="settings-section">
       <div className="settings-subsection">
@@ -9199,7 +9293,13 @@ function NotificationsSection({
           <div className="settings-notify-card-header">
             <h4>{t('settings.notifyCompletionSound')}</h4>
             <div className="section-head-actions">
-              <div className="seg-control" role="group" aria-label={t('settings.notifyCompletionSound')} style={{ '--seg-cols': 2 } as React.CSSProperties}>
+              <div
+                className={'seg-control seg-control--sliding' + (notif.soundEnabled ? ' is-on' : '')}
+                role="group"
+                aria-label={t('settings.notifyCompletionSound')}
+                style={{ '--seg-cols': 2, '--seg-index': notif.soundEnabled ? 0 : 1 } as React.CSSProperties}
+              >
+                <span className="seg-control__thumb" aria-hidden="true" />
                 <button
                   type="button"
                   className={'seg-btn seg-btn--on' + (notif.soundEnabled ? ' active' : '')}
@@ -9225,7 +9325,13 @@ function NotificationsSection({
           <>
             <div className="settings-field">
               <label>{t('settings.notifySuccessSound')}</label>
-              <div className="seg-control" role="group" aria-label={t('settings.notifySuccessSound')} style={{ '--seg-cols': SUCCESS_SOUNDS.length } as React.CSSProperties}>
+              <div
+                className="seg-control seg-control--sliding"
+                role="group"
+                aria-label={t('settings.notifySuccessSound')}
+                style={{ '--seg-cols': SUCCESS_SOUNDS.length, '--seg-index': successSoundIndex } as React.CSSProperties}
+              >
+                <span className="seg-control__thumb" aria-hidden="true" />
                 {SUCCESS_SOUNDS.map((sound) => (
                   <button
                     key={sound.id}
@@ -9252,7 +9358,13 @@ function NotificationsSection({
 
             <div className="settings-field">
               <label>{t('settings.notifyFailureSound')}</label>
-              <div className="seg-control" role="group" aria-label={t('settings.notifyFailureSound')} style={{ '--seg-cols': FAILURE_SOUNDS.length } as React.CSSProperties}>
+              <div
+                className="seg-control seg-control--sliding"
+                role="group"
+                aria-label={t('settings.notifyFailureSound')}
+                style={{ '--seg-cols': FAILURE_SOUNDS.length, '--seg-index': failureSoundIndex } as React.CSSProperties}
+              >
+                <span className="seg-control__thumb" aria-hidden="true" />
                 {FAILURE_SOUNDS.map((sound) => (
                   <button
                     key={sound.id}
@@ -9285,7 +9397,13 @@ function NotificationsSection({
           <div className="settings-notify-card-header">
             <h4>{t('settings.notifyDesktop')}</h4>
             <div className="section-head-actions">
-              <div className="seg-control" role="group" aria-label={t('settings.notifyDesktop')} style={{ '--seg-cols': 2 } as React.CSSProperties}>
+              <div
+                className={'seg-control seg-control--sliding' + (notif.desktopEnabled ? ' is-on' : '')}
+                role="group"
+                aria-label={t('settings.notifyDesktop')}
+                style={{ '--seg-cols': 2, '--seg-index': notif.desktopEnabled ? 0 : 1 } as React.CSSProperties}
+              >
+                <span className="seg-control__thumb" aria-hidden="true" />
                 <button
                   type="button"
                   className={'seg-btn seg-btn--on' + (notif.desktopEnabled ? ' active' : '')}

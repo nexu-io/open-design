@@ -108,7 +108,7 @@
   letter-spacing: 0.02em;
   padding: 1px 5px;
   background: var(--text-strong);
-  color: #fff;
+  color: var(--bg);
   border-radius: var(--radius-pill);
   border: 2px solid var(--bg-panel);
 }
@@ -203,26 +203,33 @@
   padding: 3px;
   gap: 2px;
   background: var(--bg-subtle);
-  border: 1px solid var(--border);
+  border: var(--stroke-thin) solid var(--border-soft);
+  box-shadow: var(--surface-inset-shadow, none);
   border-radius: var(--radius);
 }
 .ds-picker-mode-btn {
-  padding: 3px 12px !important;
-  font-size: 12px !important;
+  padding: 4px 12px;
+  font-size: 12px;
   font-weight: 600;
-  border: none !important;
-  background: transparent !important;
-  color: var(--text-muted) !important;
-  border-radius: var(--radius-sm) !important;
-  box-shadow: none !important;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
 }
 .ds-picker-mode-btn:hover:not(.active) {
-  color: var(--text) !important;
+  background: color-mix(in srgb, var(--text-strong) 5%, transparent);
+  color: var(--text-strong);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .ds-picker-mode-btn.active {
-  background: var(--bg-panel) !important;
-  color: var(--text) !important;
-  box-shadow: var(--shadow-xs) !important;
+  background: var(--bg-panel);
+  color: var(--text-strong);
+  box-shadow: var(--surface-hover-shadow, var(--shadow-xs));
+}
+.ds-picker-mode-btn.active:hover {
+  box-shadow: var(--surface-hover-strong-shadow, var(--shadow-xs));
 }
 .ds-picker-list {
   display: flex;
@@ -767,15 +774,13 @@
   cursor: pointer;
   text-align: left;
   transition:
-    transform 140ms var(--ease-out),
     border-color 140ms var(--ease-out),
-    box-shadow 180ms var(--ease-out),
+    box-shadow 140ms var(--ease-out),
     background 140ms var(--ease-out);
 }
 .connector-card:hover:not(.is-locked) {
-  transform: translateY(-1px);
   border-color: color-mix(in srgb, var(--text) 28%, var(--border));
-  box-shadow: 0 8px 24px -14px rgba(0, 0, 0, 0.25), var(--shadow-xs);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .connector-card:focus-visible {
   outline: none;
@@ -1647,7 +1652,7 @@ button.connector-action.is-loading {
   border-color: color-mix(in srgb, var(--text) 24%, transparent);
 }
 .connectors-panel-embedded button.connector-action.icon-only:active:not(:disabled) {
-  transform: scale(0.92);
+  box-shadow: var(--surface-pressed-shadow, none);
 }
 .connectors-panel-embedded button.connector-action.icon-only:focus-visible {
   outline: none;
@@ -1690,7 +1695,7 @@ button.connector-action.is-loading {
   color: var(--accent-strong, var(--accent));
   background: color-mix(in srgb, var(--accent) 26%, transparent);
   border-color: color-mix(in srgb, var(--accent) 56%, transparent);
-  box-shadow: 0 4px 14px -8px color-mix(in srgb, var(--accent) 60%, transparent);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .connectors-panel-embedded button.connector-action.is-connect:active:not(:disabled) {
   background: color-mix(in srgb, var(--accent) 32%, transparent);

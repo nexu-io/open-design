@@ -66,14 +66,12 @@
   color: var(--bg);
   background: var(--accent);
   border: 0;
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 12%, transparent),
-    0 8px 20px color-mix(in srgb, var(--accent) 20%, transparent);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 
 .upgradeButton:hover:not(:disabled),
 .offerPanel .noticeButton:hover:not(:disabled) {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 12%, transparent),
-    0 10px 24px color-mix(in srgb, var(--accent) 26%, transparent);
+  box-shadow: var(--surface-hover-strong-shadow, none);
 }

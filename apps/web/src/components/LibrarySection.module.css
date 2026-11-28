@@ -247,7 +247,7 @@
   contain-intrinsic-size: auto 248px;
 }
 .card:hover {
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .card[data-selected='true'] {
   border-color: var(--selected);

@@ -414,8 +414,7 @@
   border-radius: var(--radius);
   background: var(--bg-panel);
   overflow: hidden;
-  transition: border-color 120ms var(--ease-out), box-shadow 160ms var(--ease-out),
-    transform 160ms var(--ease-out);
+  transition: border-color 120ms var(--ease-out), box-shadow 140ms var(--ease-out);
   isolation: isolate;
   content-visibility: auto;
   contain: layout paint style;
@@ -423,8 +422,7 @@
 }
 .plugins-home__card:hover {
   border-color: var(--border-strong);
-  box-shadow: var(--shadow-md, 0 12px 32px rgba(0, 0, 0, 0.08));
-  transform: translateY(-2px);
+  box-shadow: var(--surface-hover-shadow, var(--shadow-sm));
 }
 .plugins-home__card.is-active {
   border-color: var(--accent);

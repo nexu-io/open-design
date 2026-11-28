@@ -183,21 +183,40 @@
   white-space: nowrap;
 }
 .seg-btn.small {
-  padding: 4px 10px !important;
-  font-size: 12px !important;
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 12px;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
-  background: var(--bg-subtle);
+  border: var(--stroke-thin) solid var(--border-soft);
+  background: var(--bg-panel);
   color: var(--text-muted);
+  box-shadow: none;
   cursor: pointer;
+  transition:
+    background-color 140ms var(--ease-out),
+    border-color 140ms var(--ease-out),
+    color 140ms var(--ease-out),
+    box-shadow 140ms var(--ease-out);
+}
+.seg-btn.small:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  border-color: var(--border);
+  color: var(--text-strong);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .seg-btn.small.active {
-  background: var(--accent-tint);
-  color: var(--accent-strong);
-  border-color: var(--accent);
+  background: var(--bg-panel);
+  color: var(--text-strong);
+  border-color: var(--border-strong);
+  box-shadow: var(--surface-hover-shadow, none);
+}
+.seg-btn.small.active:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  box-shadow: var(--surface-hover-strong-shadow, none);
 }
 .seg-btn.small[disabled] {
   opacity: 0.5;
@@ -219,6 +238,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+.pet-tabs-top-row .pet-tabs-seg {
+  flex: 0 0 auto;
+  width: fit-content;
+  max-width: 100%;
+  grid-template-columns: repeat(var(--seg-cols, 3), minmax(76px, 1fr));
 }
 .pet-tabs-top-row .subtab-pill {
   flex: 0 0 auto;
@@ -264,8 +289,8 @@
    current adoption (community pets land in the custom slot, so we
    piggy-back on the same "active" affordance used by built-ins). */
 .pet-codex-card.active {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent) inset;
+  border-color: var(--border-strong);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .pet-card {
   --pet-accent: var(--accent);
@@ -274,22 +299,29 @@
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--bg-panel);
-  border: 1px solid var(--border);
+  border: var(--stroke-thin) solid var(--border-soft);
+  box-shadow: none;
   cursor: pointer;
   text-align: left;
   color: var(--text);
-  transition: border-color 120ms var(--ease-out), transform 120ms var(--ease-out);
+  transition:
+    border-color 140ms var(--ease-out),
+    background-color 140ms var(--ease-out),
+    box-shadow 140ms var(--ease-out);
 }
 .pet-card:hover {
-  border-color: var(--border-strong);
-  transform: translateY(-1px);
+  border-color: var(--border);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .pet-card.active {
-  border-color: var(--pet-accent);
-  box-shadow: 0 0 0 1px var(--pet-accent) inset;
+  border-color: var(--border-strong);
+  box-shadow: var(--surface-hover-shadow, none);
   background: var(--bg-panel);
+}
+.pet-card.active:hover {
+  box-shadow: var(--surface-hover-strong-shadow, none);
 }
 .pet-card-glyph {
   font-size: 28px;

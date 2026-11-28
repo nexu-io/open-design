@@ -1001,21 +1001,24 @@
 .settings-autosave.is-saving {
   opacity: 1;
   color: var(--text-muted);
-  background: color-mix(in srgb, var(--text-muted) 12%, var(--bg-panel));
-  border-color: color-mix(in srgb, var(--text-muted) 18%, transparent);
+  background: var(--bg-subtle);
+  border-color: var(--border);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .settings-autosave.is-saved {
   opacity: 1;
-  color: var(--green, #1f9d55);
-  background: color-mix(in srgb, var(--green, #1f9d55) 14%, var(--bg-panel));
-  border-color: color-mix(in srgb, var(--green, #1f9d55) 30%, transparent);
-  animation: settingsAutosavePop 220ms ease-out;
+  color: var(--green);
+  background: var(--green-bg);
+  border-color: var(--green-border);
+  box-shadow: var(--surface-hover-shadow, none);
+  animation: settingsAutosavePop 220ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .settings-autosave.is-error {
   opacity: 1;
-  color: var(--red, #d23434);
-  background: color-mix(in srgb, var(--red, #d23434) 14%, var(--bg-panel));
-  border-color: color-mix(in srgb, var(--red, #d23434) 32%, transparent);
+  color: var(--red);
+  background: var(--red-bg);
+  border-color: var(--red-border);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 @keyframes settingsAutosavePop {
   from { transform: translateY(-2px) scale(0.98); }
@@ -1314,11 +1317,9 @@
   grid-column: 1;
   grid-row: 1;
   gap: 3px;
-  /* No right padding: nav items (and search) extend flush to the rail's right
-     edge, dropping the 10px gap on the content-facing side. Left keeps 10px so
-     the selected highlight doesn't touch the window edge. Top/bottom match the
-     6px frame gutter so the nav's first and last rows align with the card. */
-  padding: 6px 0 6px 10px;
+  /* Symmetric 6px left/right/bottom gutter matching Home's `.entry-nav-rail__panel`
+     (`margin: 0 6px 6px`), so active nav pills never touch the right card edge. */
+  padding: 6px;
   /* Same treatment as the top tab strip: fully transparent, riding the
      shell's translucent ground so the wash/wallpaper shows identically —
      no extra white layer, no blur. */
@@ -1337,26 +1338,33 @@
 .settings-page-nav-head {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 0 0 12px;
+  gap: 8px;
+  padding: 0 0 8px;
 }
 .settings-page-back {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   width: max-content;
   min-height: 28px;
-  padding: 0 8px;
+  padding: 0 10px 0 16px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--text-muted);
   font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
+  box-shadow: none;
+  transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out), box-shadow 140ms var(--ease-out);
 }
 .settings-page-back:hover {
-  color: var(--text);
-  background: color-mix(in srgb, var(--text) 5%, transparent);
+  color: var(--text-strong);
+  background: color-mix(in srgb, var(--text-strong) 10%, transparent);
+  box-shadow: var(--surface-hover-shadow, none);
+}
+.settings-page-back:active {
+  box-shadow: var(--surface-pressed-shadow, none);
 }
 .settings-page-nav-group {
   padding: 8px 8px 2px 38px;
@@ -1414,10 +1422,10 @@
 .settings-sidebar-toggle:focus-visible {
   opacity: 1;
   color: var(--text);
-  transform: translate(-50%, -50%) scale(1.02);
+  transform: translate(-50%, -50%);
   border-color: color-mix(in srgb, var(--text) 18%, var(--border));
   background: var(--bg-panel);
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--shadow-color, #000) 12%, transparent);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .settings-sidebar-toggle:focus-visible {
   outline: 2px solid var(--accent);
@@ -1439,55 +1447,95 @@
    intro copy. */
 /* display:grid below beats the UA `[hidden]{display:none}`, so search-filtered
    items need this to actually hide. */
+.settings-nav-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+}
+/* Sliding active indicator for sidebar navigation tabs — shares the global
+   `--motion-slide-*` displacement tokens with the segmented controls while
+   preserving `.settings-nav-item.active` surface/shadow tokens. */
+.settings-nav-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--nav-thumb-w, 0px);
+  height: var(--nav-thumb-h, 0px);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--text-strong) 10%, transparent);
+  box-shadow: var(--surface-hover-shadow, none);
+  transform: translate3d(var(--nav-thumb-x, 0px), var(--nav-thumb-y, 0px), 0);
+  opacity: var(--nav-thumb-opacity, 0);
+  transition: none;
+  pointer-events: none;
+  z-index: 0;
+}
+.settings-nav-list[data-thumb-ready='true'] .settings-nav-thumb {
+  transition:
+    var(--motion-slide-transition),
+    width var(--motion-slide-duration) var(--motion-slide-ease),
+    height var(--motion-slide-duration) var(--motion-slide-ease),
+    opacity var(--motion-slide-surface-duration) var(--ease-out);
+}
+.settings-nav-list:has(.settings-nav-item.active:hover) .settings-nav-thumb {
+  box-shadow: var(--surface-hover-strong-shadow, none);
+}
+.settings-nav-list:has(.settings-nav-item.active:active:not(:disabled)) .settings-nav-thumb {
+  box-shadow: var(--surface-pressed-shadow, none);
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-nav-list[data-thumb-ready='true'] .settings-nav-thumb {
+    transition: none;
+  }
+}
 .settings-nav-item[hidden] {
   display: none;
 }
 .settings-nav-item {
   position: relative;
+  z-index: 1;
   width: 100%;
-  border: 1px solid transparent;
-  border-radius: var(--radius);
+  border: 0;
+  border-radius: var(--radius-lg);
   background: transparent;
-  color: var(--text);
+  box-shadow: none;
+  color: var(--text-muted);
   display: grid;
   grid-template-columns: 18px minmax(0, 1fr);
-  gap: 10px;
+  gap: 9px;
   align-items: center;
   padding: 7px 10px;
   text-align: left;
   cursor: pointer;
+  transition:
+    background-color 120ms var(--ease-out),
+    color 120ms var(--ease-out),
+    box-shadow 140ms var(--ease-out);
 }
 .settings-nav-item:hover:not(:disabled) {
-  /* Same fill as .active; the :not(:disabled) bumps specificity above the
-     generic `button:hover:not(:disabled)` in primitives.css, which was
-     leaking its bg-subtle fill and border ring onto these pills. */
-  background: color-mix(in srgb, var(--text) 5%, transparent);
-  border-color: transparent;
+  background: color-mix(in srgb, var(--text-strong) 10%, transparent);
+  color: var(--text-strong);
+  box-shadow: var(--surface-hover-shadow, none);
 }
-.settings-page-shell .settings-nav-item {
-  border-radius: var(--radius-large, 8px);
-  /* Selected board breathes a uniform 10px on all four sides. */
-  padding: 10px;
+.settings-nav-item:active:not(:disabled) {
+  box-shadow: var(--surface-pressed-shadow, none);
 }
-/* Match the home nav rail (.entry-nav-rail__btn) exactly: unselected label +
-   icon use a muted 52% tone, hover adds a 5% wash, and the selected item is a
-   light-grey card (--bg-subtle) carrying the near-black --selected label/icon. */
+/* Match the home nav rail (.entry-nav-rail__btn: `10px 10px 10px 16px`,
+   `gap: 9px`) in both light and dark modes: flat quiet ink at rest, 10% ink
+   fill + tactile bevel depth inherited from `.settings-nav-item` on hover/active. */
 .settings-page-shell .settings-nav-item {
-  color: color-mix(in srgb, var(--text) 52%, transparent);
+  padding: 10px 10px 10px 16px;
+  color: color-mix(in srgb, var(--text) 58%, transparent);
 }
 .settings-page-shell .settings-nav-item svg,
 .settings-page-shell .settings-nav-item .od-icon {
-  color: color-mix(in srgb, var(--text) 52%, transparent);
+  color: color-mix(in srgb, var(--text) 58%, transparent);
   opacity: 1;
 }
-.settings-page-shell .settings-nav-item:not(.active):hover {
-  background: color-mix(in srgb, var(--text) 5%, transparent);
-}
-.settings-page-shell .settings-nav-item.active,
-.settings-page-shell .settings-nav-item.active:hover {
-  background: var(--bg-subtle);
-  color: var(--selected);
-  border-color: transparent;
+.settings-page-shell .settings-nav-item:not(.active):hover svg,
+.settings-page-shell .settings-nav-item:not(.active):hover .od-icon {
+  color: var(--text-strong);
 }
 .settings-page-shell .settings-nav-item.active strong {
   color: var(--selected);
@@ -1497,16 +1545,25 @@
   color: var(--selected);
   opacity: 1;
 }
-.settings-nav-item.active,
+.settings-nav-item.active {
+  background: color-mix(in srgb, var(--text-strong) 10%, transparent);
+  color: var(--selected);
+  box-shadow: var(--surface-hover-shadow, none);
+}
 .settings-nav-item.active:hover {
-  background: color-mix(in srgb, var(--text) 5%, transparent);
-  border-color: transparent;
-  color: var(--text);
+  background: color-mix(in srgb, var(--text-strong) 10%, transparent);
+  color: var(--selected);
+  box-shadow: var(--surface-hover-strong-shadow, none);
+}
+.settings-nav-list[data-thumb-active='true'] .settings-nav-item.active,
+.settings-nav-list[data-thumb-active='true'] .settings-nav-item.active:hover,
+.settings-nav-list[data-thumb-active='true'] .settings-nav-item.active:active:not(:disabled) {
+  background: transparent;
   box-shadow: none;
 }
 .settings-nav-item svg {
   justify-self: center;
-  opacity: 0.75;
+  opacity: 0.78;
 }
 /* Custom inline-SVG nav glyphs carry .od-icon so they track the font icons:
    full opacity by default (not the 0.75 above), text-strong when active. */
@@ -1514,7 +1571,7 @@
   opacity: 1;
 }
 /* Selected item: the filled Remix glyph uses the spec's strongest
-   text/icon tone (#202020 light / #fafafa dark via --text-strong) at full
+   text/icon tone (#09090b light / #fafafa dark via --text-strong) at full
    opacity. */
 .settings-nav-item.active .od-icon {
   opacity: 1;
@@ -1529,7 +1586,7 @@
 .settings-nav-item strong {
   color: currentColor;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
@@ -1579,7 +1636,7 @@
      is a large, quiet plane, and the standard #dbdbdb rule read as a hard box
      drawn around it. `--border-soft` also moves the right way in dark mode
      (#494949, i.e. softer than --border's #5c5c5c). */
-  border: 1px solid var(--border-soft);
+  border: var(--stroke-thin) solid var(--border-soft);
   border-radius: var(--radius-lg);
 }
 /* Stretching the window widens only the card — the content column stays a
@@ -1670,6 +1727,9 @@
     border-right: 0;
     border-bottom: 1px solid var(--border);
   }
+  .settings-nav-list {
+    flex-direction: row;
+  }
   .settings-nav-item {
     min-width: 150px;
   }
@@ -1686,9 +1746,9 @@
   grid-template-columns: repeat(var(--seg-cols, 2), minmax(0, 1fr));
   gap: 2px;
   padding: 3px;
-  /* Borderless: the subtle track fill alone delineates the control. */
   background: var(--bg-subtle);
-  border: 0;
+  border: var(--stroke-thin) solid var(--border-soft);
+  box-shadow: var(--surface-inset-shadow, none);
   /* Pill capsule track so the pill tabs inside sit concentrically. */
   border-radius: var(--radius-pill);
   /* Height-match the active sidebar nav-item across the gutter so the
@@ -1702,46 +1762,112 @@
   justify-content: center;
   gap: 6px;
   padding: 4px 12px;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
   cursor: pointer;
   text-align: center;
   line-height: 1;
   min-width: 0;
+  transition:
+    background-color 140ms var(--ease-out),
+    color 140ms var(--ease-out),
+    box-shadow 140ms var(--ease-out);
 }
 /* The global button:hover paints a border-strong outline + bg-subtle fill; the
-   seg control is deliberately borderless, so keep the border transparent on
-   hover and preserve each state's own fill (white for the active tab). */
+   seg control owns its own single-hairline track + borderless active thumb. */
 .seg-btn:hover:not(:disabled) { border-color: transparent; }
-.seg-btn:hover:not(:disabled):not(.active) { color: var(--text); background: transparent; }
-.seg-btn.active:hover:not(:disabled) { background: var(--bg-panel); }
+.seg-btn:hover:not(:disabled):not(.active) {
+  color: var(--text-strong);
+  background: color-mix(in srgb, var(--text-strong) 5%, transparent);
+  box-shadow: var(--surface-hover-shadow, none);
+}
 .seg-btn.active {
   background: var(--bg-panel);
-  border-color: transparent;
-  box-shadow: var(--shadow-xs);
+  color: var(--text-strong);
+  box-shadow: var(--surface-hover-shadow, var(--shadow-xs));
 }
-/* The "in use" tab reads green when it is the active state (matches the app's
-   selected-green chips); the "not in use" tab keeps the neutral white thumb.
-   No green ring — just the green fill + green label and the usual lift shadow. */
-.seg-btn--on.active,
+.seg-btn.active:hover:not(:disabled) {
+  background: var(--bg-panel);
+  box-shadow: var(--surface-hover-strong-shadow, var(--shadow-xs));
+}
+/* The "in use" tab wears a calm green semantic pill when active, using the same
+   subtle surface-hover-shadow depth (no extra double-stroke ring). */
+.seg-btn--on.active {
+  background: var(--green-bg);
+  box-shadow: var(--surface-hover-shadow, var(--shadow-xs));
+}
 .seg-btn--on.active:hover:not(:disabled) {
   background: var(--green-bg);
-  box-shadow: var(--shadow-xs);
+  box-shadow: var(--surface-hover-strong-shadow, var(--shadow-xs));
 }
 .seg-btn--on.active .seg-title {
-  color: color-mix(in srgb, var(--green) 82%, var(--text-strong));
+  color: var(--green);
+}
+/* Sliding thumb variant used in General Settings (notifications, sound pickers,
+   pet source tabs): shares the global `--motion-slide-*` tokens while
+   preserving `.seg-control` size, spacing, border, and color tokens as the
+   visual baseline. */
+.seg-control--sliding {
+  position: relative;
+}
+.seg-control__thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px - (var(--seg-cols, 2) - 1) * 2px) / var(--seg-cols, 2));
+  border-radius: var(--radius-pill);
+  border: 0;
+  background: var(--bg-panel);
+  box-shadow: var(--surface-hover-shadow, var(--shadow-xs));
+  transform: translateX(calc(var(--seg-index, 0) * (var(--motion-slide-distance) + 2px)));
+  transition: var(--motion-slide-transition);
+  pointer-events: none;
+  z-index: 0;
+}
+[dir='rtl'] .seg-control__thumb {
+  left: auto;
+  right: 3px;
+  transform: translateX(calc(var(--seg-index, 0) * (-1 * var(--motion-slide-distance) - 2px)));
+}
+.seg-control--sliding:hover .seg-control__thumb {
+  box-shadow: var(--surface-hover-strong-shadow, var(--shadow-xs));
+}
+.seg-control--sliding.is-on .seg-control__thumb {
+  background: var(--green-bg);
+}
+.seg-control--sliding .seg-btn {
+  position: relative;
+  z-index: 1;
+}
+.seg-control--sliding .seg-btn.active,
+.seg-control--sliding .seg-btn.active:hover:not(:disabled),
+.seg-control--sliding .seg-btn--on.active,
+.seg-control--sliding .seg-btn--on.active:hover:not(:disabled) {
+  background: transparent;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .seg-control__thumb {
+    transition: none;
+  }
 }
 .seg-btn .seg-title {
   font-size: 12px;
-  font-weight: 600;
-  color: var(--text);
+  font-weight: 500;
+  color: currentColor;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
 }
-.seg-btn.active .seg-title { font-weight: 600; }
+.seg-btn.active .seg-title {
+  color: var(--text-strong);
+  font-weight: 600;
+}
 .seg-btn .seg-meta { display: none; }
 .seg-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 /* Inline variant: title and meta sit on a single row instead of
@@ -1795,35 +1921,41 @@
   background: transparent;
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
-  padding: 4px 12px;
+  padding: 5px 12px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-muted);
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: background 120ms var(--ease-out), color 120ms var(--ease-out), border-color 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
+  box-shadow: none;
+  transition:
+    background-color 120ms var(--ease-out),
+    color 120ms var(--ease-out),
+    border-color 120ms var(--ease-out),
+    box-shadow 140ms var(--ease-out);
 }
 .protocol-chip:hover:not(.active) {
   background: var(--bg-subtle);
-  color: var(--text);
+  color: var(--text-strong);
   border-color: var(--border-strong);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .protocol-chip.active {
-  background: var(--selected);
-  border-color: color-mix(in srgb, var(--selected) 86%, var(--text-strong));
-  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
   font-weight: 600;
-  box-shadow:
-    0 0 0 3px var(--selected-soft),
-    0 1px 2px color-mix(in srgb, var(--selected) 22%, transparent);
+  box-shadow: var(--surface-primary-shadow, none);
 }
 .protocol-chip.active:hover {
-  background: color-mix(in srgb, var(--selected) 88%, var(--text-strong));
-  border-color: color-mix(in srgb, var(--selected) 80%, var(--text-strong));
-  color: #fff;
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  color: var(--accent-contrast);
+  box-shadow: var(--surface-primary-shadow, none);
 }
+.protocol-chip-status,
 .protocol-chip .media-provider-chip-status {
   width: 6px;
   height: 6px;
@@ -1831,10 +1963,24 @@
   border-radius: 999px;
   background: var(--border-strong);
 }
-.protocol-chip.active .media-provider-chip-status {
+.protocol-chip-status.is-configured {
   background: var(--green);
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 34%, transparent);
-  animation: settings-provider-status-pulse 2.4s var(--curve-easy-ease) infinite;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--green) 20%, transparent);
+}
+.protocol-chip-status.is-unset {
+  background: var(--border-strong);
+}
+.protocol-chip.active .protocol-chip-status.is-unset {
+  background: color-mix(in srgb, var(--accent-contrast) 40%, transparent);
+}
+.protocol-chip.active .protocol-chip-status.is-configured,
+.protocol-chip.active .media-provider-chip-status.is-connected {
+  background: var(--green);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-contrast) 24%, transparent);
+}
+.protocol-chip.active .media-provider-chip-status.is-disconnected {
+  background: color-mix(in srgb, var(--accent-contrast) 40%, transparent);
+  box-shadow: none;
 }
 @keyframes settings-provider-status-pulse {
   0%,
@@ -1951,10 +2097,23 @@
   min-width: 0;
   padding: 0 var(--spacing-16);
   gap: var(--spacing-6);
+  border: var(--stroke-thin) solid var(--border-soft);
   border-radius: var(--radius-pill);
+  background: var(--bg-panel);
   white-space: nowrap;
   overflow: visible;
   text-overflow: clip;
+  transition:
+    background-color 140ms var(--ease-out),
+    border-color 140ms var(--ease-out),
+    color 140ms var(--ease-out),
+    box-shadow 140ms var(--ease-out);
+}
+.icon-btn.project-location-add:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  border-color: var(--border);
+  color: var(--text-strong);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 /* When it rides the built-in row's right cell (in place of the old "默认位置"
    pill), center it vertically like the rest of the row. */
@@ -1989,9 +2148,9 @@
 .settings-rescan-status,
 .settings-test-status {
   margin: -4px 0 0;
-  padding: 7px 10px;
+  padding: 7px 11px;
   border: 1px solid var(--green-border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--green-bg);
   color: var(--green);
   font-size: 12px;
@@ -2018,14 +2177,14 @@
   color: var(--red);
 }
 .settings-test-status.warn {
-  border-color: var(--amber-border, var(--orange-border, var(--green-border)));
-  background: var(--amber-bg, var(--orange-bg, var(--green-bg)));
-  color: var(--amber, var(--orange, var(--green)));
+  border-color: color-mix(in srgb, var(--amber) 32%, var(--border));
+  background: var(--amber-bg);
+  color: var(--amber);
 }
 .settings-test-status.running {
-  border-color: var(--accent-soft);
-  background: var(--accent-tint);
-  color: var(--accent-strong);
+  border-color: var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text-strong);
 }
 .settings-test-actions {
   margin-top: 8px;
@@ -2094,9 +2253,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 70%, #000) 100%);
-  color: #fff;
-  box-shadow: 0 6px 14px color-mix(in srgb, var(--accent) 32%, transparent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: var(--surface-primary-shadow, none);
   flex-shrink: 0;
 }
 .orbit-hero-copy {
@@ -2159,13 +2318,13 @@
   background: var(--border-strong);
 }
 .orbit-state-pill.orbit-state-active {
-  background: color-mix(in srgb, var(--accent-tint) 80%, var(--bg-panel));
-  border-color: color-mix(in srgb, var(--accent) 36%, var(--border));
-  color: var(--accent-strong);
+  background: var(--green-bg);
+  border-color: var(--green-border);
+  color: var(--green);
 }
 .orbit-state-pill.orbit-state-active .orbit-state-dot {
-  background: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  background: var(--green);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 22%, transparent);
   animation: pulse 2.4s ease-in-out infinite;
 }
 
@@ -2177,18 +2336,17 @@
   background: var(--accent);
   color: var(--accent-contrast, #fff);
   border: 1px solid var(--accent);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.005em;
   cursor: pointer;
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--accent-strong) 22%, transparent) inset, var(--shadow-xs);
-  transition: background 120ms var(--ease-out), border-color 120ms var(--ease-out), transform 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
+  box-shadow: var(--surface-primary-shadow, none);
+  transition: background 120ms var(--ease-out), border-color 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
 }
 .orbit-run-cta:hover:not(:disabled) {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
-  transform: translateY(-1px);
+  background: var(--primary-hover, var(--accent-hover));
+  border-color: var(--primary-hover, var(--accent-hover));
 }
 .orbit-run-cta:focus-visible {
   outline: 2px solid var(--accent);
@@ -2196,15 +2354,16 @@
 }
 .orbit-run-cta:disabled {
   cursor: not-allowed;
-  opacity: 0.7;
+  opacity: 0.65;
   transform: none;
 }
 .orbit-run-cta.is-busy {
-  background: color-mix(in srgb, var(--accent) 75%, #000);
+  background: var(--accent-strong);
   border-color: transparent;
+  opacity: 0.85;
 }
 .orbit-run-cta .icon-spin {
-  color: #fff;
+  color: var(--accent-contrast);
 }
 
 @media (max-width: 620px) {
@@ -2409,6 +2568,7 @@
   height: 20px;
   border-radius: var(--radius-pill);
   background: var(--border-strong);
+  box-shadow: var(--surface-inset-shadow, none);
   transition: background 160ms var(--ease-out);
 }
 .orbit-switch-thumb {
@@ -2418,12 +2578,15 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(28, 27, 26, 0.22);
-  transition: transform 180ms cubic-bezier(0.2, 0, 0.2, 1);
+  background: var(--bg-panel);
+  box-shadow: 0 1px 3px rgba(9, 9, 11, 0.28);
+  transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms var(--ease-out);
 }
 .orbit-switch.is-on .orbit-switch-track { background: var(--accent); }
-.orbit-switch.is-on .orbit-switch-thumb { transform: translateX(14px); }
+.orbit-switch.is-on .orbit-switch-thumb {
+  transform: translateX(14px);
+  background: var(--accent-contrast);
+}
 .orbit-switch-text {
   font-variant-numeric: tabular-nums;
   min-width: 22px;
@@ -2530,16 +2693,17 @@
   padding: 4px 8px;
   margin-top: 2px;
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, #c47a2c 10%, var(--bg-panel));
-  color: #8a5217;
+  border: 1px solid color-mix(in srgb, var(--amber) 28%, var(--border));
+  background: var(--amber-bg);
+  color: var(--amber);
   font-weight: 600;
 }
 .orbit-automation-sub-warning svg {
-  color: #c47a2c;
+  color: var(--amber);
   flex-shrink: 0;
 }
 .orbit-automation-sub-warning strong {
-  color: #6c3f0f;
+  color: var(--text-strong);
   font-weight: 600;
 }
 .orbit-automation-sub-action {
@@ -2553,20 +2717,21 @@
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.02em;
-  color: #8a5217;
+  color: var(--amber);
   background: var(--bg-panel);
-  border: 1px solid color-mix(in srgb, #c47a2c 32%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--amber) 34%, var(--border));
   border-radius: var(--radius-pill);
   cursor: pointer;
-  transition: border-color 120ms var(--ease-out), color 120ms var(--ease-out), background 120ms var(--ease-out);
+  transition: border-color 120ms var(--ease-out), color 120ms var(--ease-out), background 120ms var(--ease-out), box-shadow 140ms var(--ease-out);
 }
 .orbit-automation-sub-action:hover {
-  color: #6c3f0f;
-  border-color: color-mix(in srgb, #c47a2c 55%, var(--border));
-  background: color-mix(in srgb, #c47a2c 8%, var(--bg-panel));
+  color: var(--text-strong);
+  border-color: color-mix(in srgb, var(--amber) 55%, var(--border));
+  background: var(--amber-bg);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .orbit-automation-sub-action:focus-visible {
-  outline: 2px solid color-mix(in srgb, #c47a2c 65%, var(--accent));
+  outline: 2px solid color-mix(in srgb, var(--amber) 65%, var(--accent));
   outline-offset: 2px;
 }
 
@@ -2939,17 +3104,17 @@
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.005em;
-  color: var(--bg);
-  background: var(--text-strong);
-  border: var(--stroke-thin, 1px) solid var(--text-strong);
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border: var(--stroke-thin, 1px) solid var(--accent);
   border-radius: var(--radius-pill);
+  box-shadow: var(--surface-primary-shadow, none);
   cursor: pointer;
-  transition: transform var(--duration-faster, 100ms) var(--curve-easy-ease, ease), background var(--duration-ultra-fast, 50ms) var(--curve-easy-ease, ease), border-color var(--duration-ultra-fast, 50ms) var(--curve-easy-ease, ease);
+  transition: background var(--duration-ultra-fast, 50ms) var(--curve-easy-ease, ease), border-color var(--duration-ultra-fast, 50ms) var(--curve-easy-ease, ease);
 }
 .orbit-config-gate-action:hover {
-  transform: translateY(-1px);
-  background: #353535;
-  border-color: #353535;
+  background: var(--primary-hover, var(--accent-hover));
+  border-color: var(--primary-hover, var(--accent-hover));
 }
 .orbit-config-gate-action:focus-visible {
   outline: var(--stroke-thin, 1px) solid var(--blue);

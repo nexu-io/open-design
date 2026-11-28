@@ -212,18 +212,15 @@
   font-size: var(--chat-t-dialog-body);
   font-weight: 600;
   justify-content: center;
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--chat-bg) 12%, transparent),
-    0 8px 20px color-mix(in srgb, var(--chat-accent) 20%, transparent);
+  box-shadow: var(--chat-shadow-sm);
   transition: background-color var(--chat-dur-quick) var(--chat-ease-out),
-    transform 160ms var(--chat-ease-out), box-shadow 160ms var(--chat-ease-out);
+    box-shadow 140ms var(--chat-ease-out);
 }
 
 .modal .cta:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--chat-bg) 12%, transparent),
-    0 10px 24px color-mix(in srgb, var(--chat-accent) 26%, transparent);
+  box-shadow: var(--chat-shadow-sm);
 }
 
 .modal .cta:active:not(:disabled) {
-  transform: scale(0.98);
+  box-shadow: none;
 }

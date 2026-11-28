@@ -218,11 +218,10 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 14px;
-  /* Borderless: the panel fill alone separates the card from the page. */
+  padding: 14px 16px;
   background: var(--bg-panel);
-  border: 0;
-  border-radius: var(--radius-sm);
+  border: var(--stroke-thin) solid var(--border-soft);
+  border-radius: var(--radius-lg);
   line-height: 1.55;
 }
 .mcp-capabilities-label {
@@ -245,11 +244,10 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 14px;
-  /* Borderless: the panel fill alone separates the card from the page. */
+  padding: 16px;
   background: var(--bg-panel);
-  border: 0;
-  border-radius: var(--radius-sm);
+  border: var(--stroke-thin) solid var(--border-soft);
+  border-radius: var(--radius-lg);
 }
 .mcp-setup-card .ds-picker {
   margin-bottom: 0;
@@ -317,11 +315,10 @@
   overflow-wrap: anywhere;
 }
 .settings-notify-card {
-  padding: 12px;
-  /* Borderless: the panel fill alone separates the card from the page. */
+  padding: 14px 16px;
   background: var(--bg-panel);
-  border: 0;
-  border-radius: var(--radius-sm);
+  border: var(--stroke-thin) solid var(--border-soft);
+  border-radius: var(--radius-lg);
 }
 .settings-notify-card-header {
   display: flex;
@@ -338,12 +335,82 @@
 .settings-about-version-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 .settings-about-version-num {
-  color: var(--text);
+  color: var(--text-strong);
   font-size: 13px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.settings-about-update-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  border: var(--stroke-thin) solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.settings-about-update-status--success {
+  border-color: var(--green-border);
+  background: var(--green-bg);
+  color: var(--green);
+}
+.settings-about-update-status--warning {
+  border-color: color-mix(in srgb, var(--amber) 32%, var(--border));
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+.settings-about-update-status--error {
+  border-color: var(--red-border);
+  background: var(--red-bg);
+  color: var(--red);
+}
+.settings-about-update-button,
+.settings-about-release-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 12px;
+  border: var(--stroke-thin) solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  color: var(--text);
+  box-shadow: none;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 120ms var(--ease-out),
+    border-color 120ms var(--ease-out),
+    color 120ms var(--ease-out),
+    box-shadow 140ms var(--ease-out);
+}
+.settings-about-update-button:hover:not(:disabled),
+.settings-about-release-link:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  border-color: var(--border);
+  color: var(--text-strong);
+  box-shadow: var(--surface-hover-shadow, none);
+}
+.settings-about-update-button--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: var(--surface-primary-shadow, none);
+}
+.settings-about-update-button--primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  color: var(--accent-contrast);
+  box-shadow: var(--surface-primary-shadow, none);
 }
 .settings-about-download-link {
   display: inline-flex;
@@ -351,18 +418,19 @@
   padding: 2px 9px;
   font-size: 12px;
   font-weight: 600;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: var(--stroke-thin) solid var(--border);
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--text-muted);
   text-decoration: none;
-  transition: background 120ms var(--ease-out), color 120ms var(--ease-out), border-color 120ms var(--ease-out);
+  transition: background 120ms var(--ease-out), color 120ms var(--ease-out), border-color 120ms var(--ease-out), box-shadow 140ms var(--ease-out);
   white-space: nowrap;
 }
 .settings-about-download-link:hover:not(:disabled) {
   background: var(--bg-subtle);
-  color: var(--text);
+  color: var(--text-strong);
   border-color: var(--border-strong);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .settings-about-download-link:disabled {
   opacity: 0.5;
@@ -474,7 +542,7 @@
 
 .media-provider-card:hover {
   border-color: color-mix(in srgb, var(--accent, #d46445) 20%, var(--border));
-  box-shadow: 0 10px 24px rgb(15 23 42 / 0.05);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 
 .media-provider-card-head {
@@ -659,14 +727,21 @@
   transition:
     background 160ms cubic-bezier(0.23, 1, 0.32, 1),
     border-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
-    color 160ms cubic-bezier(0.23, 1, 0.32, 1);
+    color 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .media-provider-nav-item:hover {
   background: var(--bg-subtle);
+  border-color: var(--border);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .media-provider-nav-item.active {
-  background: color-mix(in srgb, var(--accent, #d46445) 9%, var(--bg-panel));
-  border-color: color-mix(in srgb, var(--accent, #d46445) 24%, var(--border));
+  background: color-mix(in srgb, var(--text-strong) 8%, var(--bg-panel));
+  border-color: var(--border-strong);
+  box-shadow: var(--surface-hover-shadow, none);
+}
+.media-provider-nav-item.active:hover {
+  box-shadow: var(--surface-hover-strong-shadow, none);
 }
 .media-provider-nav-item strong {
   display: block;
@@ -692,8 +767,8 @@
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: #20a464;
-  box-shadow: 0 0 0 3px color-mix(in srgb, #20a464 16%, transparent);
+  background: var(--green);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 18%, transparent);
 }
 .media-provider-detail {
   display: flex;
@@ -762,9 +837,9 @@
   gap: 6px;
 }
 .media-provider-badge.integrated {
-  color: #137a3d;
-  background: color-mix(in srgb, #1f9d55 10%, transparent);
-  border-color: color-mix(in srgb, #1f9d55 28%, var(--border));
+  color: var(--green);
+  background: var(--green-bg);
+  border-color: var(--green-border);
 }
 .media-provider-badge.unsupported {
   color: var(--text-soft);
@@ -772,9 +847,9 @@
   border-color: var(--border);
 }
 .media-provider-badge.on {
-  color: #3155c9;
-  background: color-mix(in srgb, #4169e1 10%, transparent);
-  border-color: color-mix(in srgb, #4169e1 28%, var(--border));
+  color: var(--blue);
+  background: var(--blue-bg);
+  border-color: var(--blue-border);
 }
 .media-provider-detail-grid {
   display: flex;
@@ -807,10 +882,10 @@
   align-items: flex-start;
   gap: 10px;
   padding: 14px;
-  color: #137a3d;
-  background: color-mix(in srgb, #1f9d55 8%, var(--bg-panel));
-  border: 1px solid color-mix(in srgb, #1f9d55 24%, var(--border));
-  border-radius: var(--radius);
+  color: var(--green);
+  background: var(--green-bg);
+  border: var(--stroke-thin) solid var(--green-border);
+  border-radius: var(--radius-lg);
 }
 .media-provider-no-key div {
   display: flex;
@@ -849,17 +924,17 @@
   height: 6px;
   border-radius: 999px;
   flex: 0 0 auto;
-  background: var(--text-disabled);
+  background: var(--border-strong);
   box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 10%, transparent);
 }
 .media-provider-chip-status.is-connected {
-  background: #16a36a;
+  background: var(--green);
 }
 .media-provider-chip-status.is-disconnected {
-  background: #c7c7c7;
+  background: var(--border-strong);
 }
 .protocol-chip.active .media-provider-chip-status {
-  box-shadow: 0 0 0 2px color-mix(in srgb, #fff 38%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-contrast) 28%, transparent);
 }
 .media-provider-docs-callout {
   display: flex;
@@ -1121,12 +1196,12 @@
   width: auto;
   max-width: min(420px, 100%);
   field-sizing: content;
-  height: var(--spacing-48);
+  height: 42px;
   appearance: none;
-  border: 0;
-  border-radius: var(--radius-md, 12px);
-  background: color-mix(in srgb, var(--bg-subtle) 74%, var(--bg-panel));
-  color: var(--text);
+  border: var(--stroke-thin) solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  color: var(--text-strong);
   padding: 0 var(--spacing-42) 0 var(--spacing-16);
   font: inherit;
   font-size: var(--font-size-14);
@@ -1135,12 +1210,105 @@
   outline: 0;
   cursor: pointer;
   box-shadow: none;
+  transition:
+    background-color 140ms var(--ease-out),
+    border-color 140ms var(--ease-out),
+    box-shadow 140ms var(--ease-out);
 }
 .settings-general-select select:hover {
-  background: color-mix(in srgb, var(--bg-subtle) 88%, var(--bg-panel));
+  background: var(--bg-subtle);
+  border-color: var(--border);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .settings-general-select select:focus-visible {
   border-color: var(--selected);
+  box-shadow: 0 0 0 3px var(--selected-soft);
+}
+/* Sliding segmented toggle for theme appearance (Light / Dark / System).
+   Single-hairline inset track + subtle surface-hover-shadow sliding thumb in
+   both light and dark themes. */
+.settings-theme-slider {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(var(--theme-count, 3), minmax(96px, 1fr));
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-subtle);
+  border: var(--stroke-thin) solid var(--border-soft);
+  box-shadow: var(--surface-inset-shadow, none);
+}
+.settings-theme-slider__thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / var(--theme-count, 3));
+  border-radius: var(--radius-pill);
+  border: 0;
+  background: var(--bg-panel);
+  box-shadow: var(--surface-hover-shadow, var(--shadow-xs));
+  transform: translateX(calc(var(--theme-index, 0) * var(--motion-slide-distance)));
+  transition: var(--motion-slide-transition);
+  pointer-events: none;
+  z-index: 0;
+}
+.settings-theme-slider:hover .settings-theme-slider__thumb {
+  box-shadow: var(--surface-hover-strong-shadow, var(--shadow-xs));
+}
+[dir='rtl'] .settings-theme-slider__thumb {
+  left: auto;
+  right: 3px;
+  transform: translateX(calc(var(--theme-index, 0) * -1 * var(--motion-slide-distance)));
+}
+.settings-theme-slider__option {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 140ms var(--ease-out), background-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
+}
+.settings-theme-slider__option:hover:not(:disabled):not(.is-active) {
+  background: color-mix(in srgb, var(--text-strong) 5%, transparent);
+  border-color: transparent;
+  color: var(--text-strong);
+  box-shadow: var(--surface-hover-shadow, none);
+}
+.settings-theme-slider__option.is-active,
+.settings-theme-slider__option.is-active:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.settings-theme-slider__option:active:not(:disabled) {
+  transform: none;
+}
+.settings-theme-slider__option:focus-visible {
+  outline: 2px solid var(--selected);
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-theme-slider__thumb {
+    transition: none;
+  }
 }
 /* The chevron renders as an <i class="od-icon"> font glyph, not an <svg>, so
    anchor it to the pill's right edge (inside the 42px right padding). */
@@ -1189,9 +1357,10 @@
   justify-content: space-between;
   gap: 18px;
   padding: 14px 16px;
-  border: 1px solid color-mix(in srgb, var(--brand, #87ea5c) 22%, var(--border-soft));
-  border-radius: 14px;
-  background: var(--brand-soft, #ebffde);
+  border: var(--stroke-thin) solid color-mix(in srgb, var(--brand) 24%, var(--border-soft));
+  border-radius: var(--radius-lg);
+  background: var(--brand-soft);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .settings-cloud-signin-callout strong {
   display: block;
@@ -1214,8 +1383,8 @@
   width: 18px;
   height: 18px;
   border-radius: var(--radius-pill, 999px);
-  background: color-mix(in srgb, var(--brand) 40%, var(--brand-soft));
-  color: var(--brand-text);
+  background: color-mix(in srgb, var(--brand) 26%, var(--brand-soft));
+  color: var(--brand-ink);
 }
 .settings-cloud-signin-callout p {
   margin: 4px 0 0;
@@ -1223,8 +1392,7 @@
   font-size: 13px;
   line-height: 1.45;
 }
-/* Solid pill mirroring the community selected-tab treatment: black fill,
-   green ink (icon + label share currentColor). */
+/* Obsidian primary CTA pill: high-contrast monochrome fill + ink in both themes. */
 .settings-cloud-signin-callout__button {
   display: inline-flex;
   align-items: center;
@@ -1232,17 +1400,24 @@
   flex-shrink: 0;
   min-height: 34px;
   padding: 0 14px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-large, 8px);
-  background: var(--text-strong);
-  color: var(--brand, #87ea5c);
+  border: var(--stroke-thin) solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: var(--surface-primary-shadow, none);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out), box-shadow 140ms var(--ease-out);
 }
 .settings-cloud-signin-callout__button:hover {
-  background: color-mix(in srgb, var(--text-strong) 88%, var(--brand, #87ea5c));
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  color: var(--accent-contrast);
+}
+.settings-cloud-signin-callout__button:active {
+  box-shadow: var(--surface-pressed-shadow, none);
 }
 /* The pill wrapper (AmrLoginPill's .amr-account-control root) carries the
    callout button's border + fill; the inner action <button> would otherwise
@@ -1272,12 +1447,13 @@
   gap: 8px;
   padding: 10px 12px;
   background: var(--bg-panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: var(--stroke-thin) solid var(--border-soft);
+  border-radius: var(--radius-lg);
   color: var(--text);
   text-align: left;
   box-shadow: none;
   min-width: 0;
+  transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out), box-shadow 140ms var(--ease-out);
 }
 .settings-language-tile-text {
   display: flex;
@@ -1300,19 +1476,24 @@
 .settings-language-tile:hover {
   border-color: var(--border-strong);
   background: var(--bg-subtle);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 /* Differentiate hover, selected, and keyboard-focus states so the
    currently-selected language is visually distinct even when the
    pointer is hovering a different tile. Issue #628 (carries over from
    the previous dropdown form). */
 .settings-language-tile.active {
-  background: var(--accent-tint);
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--bg-panel);
+  border-color: var(--border-strong);
+  color: var(--text-strong);
+  box-shadow: var(--surface-hover-shadow, none);
   font-weight: 600;
 }
-.settings-language-tile.active .settings-language-tile-title { color: var(--accent); }
-.settings-language-tile.active:hover { background: var(--accent-soft); }
+.settings-language-tile.active .settings-language-tile-title { color: var(--text-strong); }
+.settings-language-tile.active:hover {
+  background: var(--bg-subtle);
+  box-shadow: var(--surface-hover-strong-shadow, none);
+}
 .settings-language-tile:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
@@ -1563,6 +1744,7 @@ button.agent-group-rescan-btn {
 button.agent-group-rescan-btn:hover:not(:disabled) {
   border-color: transparent;
   background: var(--bg-muted);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .agent-install-collapse {
   margin-top: 10px;
@@ -1631,17 +1813,13 @@ button.agent-group-rescan-btn:hover:not(:disabled) {
   min-height: 64px;
   padding: 6px 10px;
   background: var(--bg-panel);
-  /* Borderless: the panel fill + grid gaps delineate cards (transparent 1px
-     keeps geometry stable across states). */
-  border: 1px solid transparent;
-  /* Corner radius matches the cloud sign-in callout above the list
-     (.settings-cloud-signin-callout, 14px) so the whole 本机 CLI column
-     reads as one card family. */
-  border-radius: 14px;
+  border: var(--stroke-thin) solid var(--border-soft);
+  /* Unified Obsidian card radius (12px) matching the cloud sign-in callout. */
+  border-radius: var(--radius-lg);
   cursor: pointer;
   text-align: left;
   position: relative;
-  transition: border-color 120ms var(--ease-out), box-shadow 120ms var(--ease-out), background 120ms var(--ease-out);
+  transition: border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out), background 140ms var(--ease-out);
 }
 .agent-card-installed {
   display: block;
@@ -1778,31 +1956,41 @@ button.agent-group-rescan-btn:hover:not(:disabled) {
   align-self: center;
   flex-shrink: 0;
   margin: 0 16px 0 4px;
-  padding: 0 18px;
-  height: 36px;
+  padding: 0 16px;
+  height: 34px;
   min-width: auto;
-  border: 1px solid var(--border);
+  border: var(--stroke-thin) solid var(--border-soft);
   border-radius: var(--radius-pill, 999px);
   background: var(--bg-panel);
   color: var(--text);
+  box-shadow: none;
   font-size: 13px;
   font-weight: 600;
+  transition:
+    background-color 120ms var(--ease-out),
+    border-color 120ms var(--ease-out),
+    color 120ms var(--ease-out),
+    box-shadow 140ms var(--ease-out);
 }
 .agent-card-installed .agent-card-test-btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent-tint) 58%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
-  color: var(--accent-strong);
+  background: var(--bg-subtle);
+  border-color: var(--border);
+  color: var(--text-strong);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .agent-card:hover:not(.disabled) {
-  border-color: transparent;
+  border-color: var(--border);
+  box-shadow: var(--surface-hover-shadow, none);
 }
-.agent-card.active,
-.agent-card.active:hover:not(.disabled) {
-  /* Selected card keeps its hairline stroke — including on hover, where the
-     generic `.agent-card:hover` rule above would otherwise clear it. */
+.agent-card.active {
   border-color: var(--border);
   background: var(--bg-panel);
-  box-shadow: none;
+  box-shadow: var(--surface-hover-shadow, none);
+}
+.agent-card.active:hover:not(.disabled) {
+  border-color: var(--border-strong);
+  background: var(--bg-panel);
+  box-shadow: var(--surface-hover-strong-shadow, none);
 }
 /* One continuous fill for the whole active card — header + model config share
    it, so there is no tone seam between the two halves (they are one module). */
@@ -2234,21 +2422,21 @@ button.agent-group-rescan-btn:hover:not(:disabled) {
   flex: 0 0 auto;
   min-height: 32px;
   padding: 0 14px;
-  border: 1px solid transparent;
+  border: var(--stroke-thin) solid var(--upgrade-ground, var(--accent));
   border-radius: var(--radius-pill);
-  background: var(--accent);
-  /* 品牌主色 #00ff04 (opendesign spec), not the theme --green: the label and
-     its sparkle icon share currentColor on the ink fill. */
-  color: #00ff04;
+  background: var(--upgrade-ground, var(--accent));
+  color: var(--upgrade-ink, var(--accent-contrast));
+  box-shadow: var(--surface-primary-shadow, none);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 120ms var(--ease-out), transform 120ms var(--ease-out);
+  transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out);
 }
 .agent-card-amr-upgrade:hover:not(:disabled) {
-  background: var(--accent-strong, var(--accent));
-  transform: translateY(-1px);
+  background: var(--primary-hover, var(--accent-strong));
+  border-color: var(--primary-hover, var(--accent-strong));
+  color: var(--upgrade-ink, var(--accent-contrast));
 }
 .agent-card-amr-auth .amr-account-control__status {
   display: inline-flex;
@@ -2274,16 +2462,17 @@ button.agent-group-rescan-btn:hover:not(:disabled) {
   justify-content: center;
   min-height: 32px;
   padding: 0 14px;
-  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+  border: var(--stroke-thin) solid var(--border-soft);
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--accent-tint) 62%, var(--bg-panel));
+  background: var(--bg-panel);
   color: var(--text);
+  box-shadow: none;
   font-size: 12px;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out), color 120ms var(--ease-out), transform 120ms var(--ease-out);
+  transition: background-color 120ms var(--ease-out), border-color 120ms var(--ease-out), color 120ms var(--ease-out), box-shadow 140ms var(--ease-out);
 }
 .agent-card-amr-auth .amr-account-control__action--icon {
   width: 32px;
@@ -2291,20 +2480,21 @@ button.agent-group-rescan-btn:hover:not(:disabled) {
   height: 32px;
   min-height: 32px;
   padding: 0;
-  border-color: color-mix(in srgb, var(--accent) 16%, var(--border-soft));
-  background: color-mix(in srgb, var(--bg-panel) 88%, var(--accent-tint) 12%);
+  border-color: var(--border-soft);
+  background: var(--bg-panel);
   color: var(--text-muted);
 }
 .agent-card-amr-auth .amr-account-control__action:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
-  background: color-mix(in srgb, var(--accent-tint) 76%, var(--bg-panel));
-  color: var(--accent-strong);
-  transform: translateY(-1px);
+  border-color: var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-strong);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .agent-card-amr-auth .amr-account-control__action--icon:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--accent) 24%, var(--border));
-  background: color-mix(in srgb, var(--bg-panel) 78%, var(--accent-tint) 22%);
-  color: var(--text);
+  border-color: var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-strong);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .agent-card-amr-auth .amr-account-control__action:disabled {
   cursor: default;
@@ -2457,9 +2647,9 @@ button.agent-group-rescan-btn:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px;
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+  border: var(--stroke-thin) solid var(--border-soft);
+  border-radius: var(--radius-lg);
   background: var(--bg-panel);
 }
 /* Diagnostic rows inside an installed card are card content, not a full-bleed
@@ -2500,9 +2690,8 @@ button.agent-group-rescan-btn:hover:not(:disabled) {
 */
 .settings-section-card {
   padding: 16px;
-  /* Borderless: the panel fill alone separates the card from the page. */
-  border: 0;
-  border-radius: var(--radius-sm);
+  border: var(--stroke-thin) solid var(--border-soft);
+  border-radius: var(--radius-lg);
   background: var(--bg-panel);
 }
 .settings-section-byok .section-head {
@@ -2725,22 +2914,20 @@ button.agent-group-rescan-btn:hover:not(:disabled) {
 }
 .settings-section-byok .settings-test-btn,
 .settings-section-byok .settings-test-btn.loading {
-  border-color: var(--selected);
-  background: var(--selected);
-  color: #fff;
-  box-shadow:
-    0 0 0 3px var(--selected-soft),
-    0 1px 2px color-mix(in srgb, var(--selected) 22%, transparent);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: var(--surface-primary-shadow, none);
 }
 .settings-section-byok .settings-test-btn:hover:not(:disabled),
 .settings-section-byok .settings-test-btn:focus-visible:not(:disabled) {
-  border-color: color-mix(in srgb, var(--selected) 82%, var(--text-strong));
-  background: color-mix(in srgb, var(--selected) 88%, var(--text-strong));
-  color: #fff;
+  border-color: var(--primary-hover, var(--accent-hover));
+  background: var(--primary-hover, var(--accent-hover));
+  color: var(--accent-contrast);
 }
 .settings-section-byok .settings-test-btn:disabled {
-  opacity: 0.72;
-  color: #fff;
+  opacity: 0.65;
+  color: var(--accent-contrast);
 }
 .settings-memory-summary-value {
   color: var(--text-muted);
@@ -3856,9 +4043,9 @@ button.agent-group-rescan-btn:hover:not(:disabled) {
   letter-spacing: 0.08em;
 }
 .newproj-provider-badge.configured {
-  border: 1px solid color-mix(in srgb, #4169e1 24%, transparent);
-  background: color-mix(in srgb, #4169e1 10%, transparent);
-  color: #3155c9;
+  border: var(--stroke-thin) solid var(--blue-border);
+  background: var(--blue-bg);
+  color: var(--blue);
 }
 .newproj-provider-badge.integrated {
   border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
@@ -4149,16 +4336,28 @@ button.agent-group-rescan-btn:hover:not(:disabled) {
   /* Buttons inherit nowrap from the shared button base; the hint copy must
      wrap or it clips under the switch on narrow panes. */
   white-space: normal;
-  padding: 12px 14px;
+  padding: 12px 16px;
   background: var(--bg-panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: var(--stroke-thin) solid var(--border-soft);
+  border-radius: var(--radius-lg);
   cursor: pointer;
   text-align: left;
-  transition: border-color 120ms var(--ease-out), background 120ms var(--ease-out);
+  box-shadow: none;
+  transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
 }
-.toggle-row:hover { border-color: var(--border-strong); }
-.toggle-row.on { border-color: var(--border-strong); background: var(--bg-subtle); }
+.toggle-row:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--surface-hover-shadow, none);
+}
+.toggle-row.on {
+  border-color: var(--border);
+  background: var(--bg-subtle);
+  box-shadow: var(--surface-hover-shadow, none);
+}
+.toggle-row.on:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--surface-hover-strong-shadow, none);
+}
 .toggle-row.disabled,
 .toggle-row:disabled {
   cursor: not-allowed;
@@ -4166,7 +4365,7 @@ button.agent-group-rescan-btn:hover:not(:disabled) {
   background: var(--bg-subtle);
 }
 .toggle-row.disabled:hover,
-.toggle-row:disabled:hover { border-color: var(--border); }
+.toggle-row:disabled:hover { border-color: var(--border); box-shadow: none; }
 /* Critique-theater setting reads as a flat section row, not a filled card:
    drop the panel background + border (incl. the .on tinted fill) so it sits
    inline with the surrounding settings instead of looking like a module. */
@@ -4176,6 +4375,7 @@ button.agent-group-rescan-btn:hover:not(:disabled) {
   padding-inline: 0;
   background: transparent;
   border-color: transparent;
+  box-shadow: none;
 }
 .toggle-row-text {
   flex: 1;
@@ -4201,6 +4401,7 @@ button.agent-group-rescan-btn:hover:not(:disabled) {
   height: 18px;
   border-radius: var(--radius-pill);
   background: var(--border-strong);
+  box-shadow: var(--surface-inset-shadow, none);
   transition: background 160ms var(--ease-out);
 }
 .toggle-row-switch::after {
@@ -4212,11 +4413,14 @@ button.agent-group-rescan-btn:hover:not(:disabled) {
   height: 14px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 2px rgba(28, 27, 26, 0.18);
-  transition: transform 160ms cubic-bezier(0.2, 0, 0.2, 1);
+  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.24);
+  transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms var(--ease-out);
 }
-.toggle-row.on .toggle-row-switch { background: var(--text); }
-.toggle-row.on .toggle-row-switch::after { transform: translateX(14px); }
+.toggle-row.on .toggle-row-switch { background: var(--accent); }
+.toggle-row.on .toggle-row-switch::after {
+  transform: translateX(14px);
+  background: var(--accent-contrast);
+}
 .critique-theater-toggle {
   /* Span the full section width so the switch sits flush at the right edge,
      lined up with the "默认位置" button above it. */
@@ -4273,6 +4477,7 @@ button.agent-group-rescan-btn:hover:not(:disabled) {
   height: 16px;
   border-radius: var(--radius-pill);
   background: var(--border-strong);
+  box-shadow: var(--surface-inset-shadow, none);
   transition: background 160ms var(--ease-out);
 }
 .compact-toggle-switch::after {
@@ -4284,61 +4489,72 @@ button.agent-group-rescan-btn:hover:not(:disabled) {
   height: 12px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 2px rgba(28, 27, 26, 0.18);
-  transition: transform 160ms cubic-bezier(0.2, 0, 0.2, 1);
+  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.24);
+  transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms var(--ease-out);
 }
-.compact-toggle.on .compact-toggle-switch { background: var(--text); }
-.compact-toggle.on .compact-toggle-switch::after { transform: translateX(12px); }
+.compact-toggle.on .compact-toggle-switch { background: var(--accent); }
+.compact-toggle.on .compact-toggle-switch::after {
+  transform: translateX(12px);
+  background: var(--accent-contrast);
+}
 
-/* Dark-mode visibility for off-state toggles (#5298).
-   The default off-state track uses --border-strong, which in dark mode is
-   #46433c — only ~5% lighter than the --bg-subtle (#252321) panel behind it.
-   That makes the toggle track nearly invisible when the control is off,
-   leaving users unsure whether the setting is enabled. Bump the off-state
-   track to a clearly lighter neutral and outline the thumb so the white
-   knob stays visible against the (now lighter) track. On-state already
-   used --text (#e8e4dc) which is high-contrast, so it is left alone.
-
-   Two selector paths needed because OpenDesign supports both explicit
-   [data-theme='dark'] AND system dark via @media prefers-color-scheme
-   (the default "system" theme removes data-theme and falls back on the
-   media query in tokens.css). */
+/* Dark-mode visibility for off-state toggles (#5298), aligned to Obsidian zinc
+   neutrals so off tracks stay clearly legible against #141417 / #1c1c21 panels
+   while on tracks use --accent (#fafafa) with --accent-contrast (#09090b) thumb. */
 
 /* --- Explicit dark theme --- */
 [data-theme='dark'] .toggle-row-switch,
 [data-theme='dark'] .compact-toggle-switch {
-  background: #6b6862;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.28);
+  background: #3f3f46;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 [data-theme='dark'] .toggle-row-switch::after,
 [data-theme='dark'] .compact-toggle-switch::after {
+  background: var(--text);
   box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.4),
-    0 0 0 1px rgba(0, 0, 0, 0.18);
+    0 1px 2px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(0, 0, 0, 0.20);
+}
+[data-theme='dark'] .toggle-row.on .toggle-row-switch,
+[data-theme='dark'] .compact-toggle.on .compact-toggle-switch {
+  background: var(--accent);
+}
+[data-theme='dark'] .toggle-row.on .toggle-row-switch::after,
+[data-theme='dark'] .compact-toggle.on .compact-toggle-switch::after {
+  background: var(--accent-contrast);
 }
 /* Hover: only lift the track when off, or the on-state bright track gets
    overridden by a higher-specificity hover rule. */
 [data-theme='dark'] .compact-toggle:not(.on):hover .compact-toggle-switch,
 [data-theme='dark'] .toggle-row:not(.on):hover .toggle-row-switch {
-  background: #75726c;
+  background: var(--text-faint);
 }
 
 /* --- System dark theme (the default — no data-theme attr set) --- */
 @media (prefers-color-scheme: dark) {
   html:not([data-theme]) .toggle-row-switch,
   html:not([data-theme]) .compact-toggle-switch {
-    background: #6b6862;
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.28);
+    background: #3f3f46;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
   }
   html:not([data-theme]) .toggle-row-switch::after,
   html:not([data-theme]) .compact-toggle-switch::after {
+    background: var(--text);
     box-shadow:
-      0 1px 2px rgba(0, 0, 0, 0.4),
-      0 0 0 1px rgba(0, 0, 0, 0.18);
+      0 1px 2px rgba(0, 0, 0, 0.45),
+      0 0 0 1px rgba(0, 0, 0, 0.20);
+  }
+  html:not([data-theme]) .toggle-row.on .toggle-row-switch,
+  html:not([data-theme]) .compact-toggle.on .compact-toggle-switch {
+    background: var(--accent);
+  }
+  html:not([data-theme]) .toggle-row.on .toggle-row-switch::after,
+  html:not([data-theme]) .compact-toggle.on .compact-toggle-switch::after {
+    background: var(--accent-contrast);
   }
   html:not([data-theme]) .compact-toggle:not(.on):hover .compact-toggle-switch,
   html:not([data-theme]) .toggle-row:not(.on):hover .toggle-row-switch {
-    background: #75726c;
+    background: var(--text-faint);
   }
 }
 
@@ -4502,8 +4718,8 @@ button.agent-group-rescan-btn:hover:not(:disabled) {
   width: 6px;
   height: 6px;
   border-radius: var(--radius-pill);
-  background: #3bb273;
-  box-shadow: 0 0 0 3px color-mix(in srgb, #3bb273 22%, transparent);
+  background: var(--green);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 22%, transparent);
   flex: none;
 }
 .newproj-connector-name {

@@ -50,7 +50,6 @@
 }
 .appliedCard:has(> summary:active) {
   box-shadow: var(--surface-pressed-shadow, none);
-  transform: scale(0.995);
 }
 .appliedCard[open] {
   box-shadow: var(--surface-raised-shadow, none);

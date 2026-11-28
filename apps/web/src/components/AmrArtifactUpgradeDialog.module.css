@@ -219,28 +219,22 @@
   font-weight: 600;
   line-height: 1.35;
   white-space: normal;
-  box-shadow:
-    0 1px 0 color-mix(in srgb, var(--bg-elevated) 24%, transparent) inset,
-    0 8px 20px color-mix(in srgb, var(--accent) 24%, transparent);
+  box-shadow: var(--surface-hover-shadow, none);
   transition:
     background 140ms cubic-bezier(0.23, 1, 0.32, 1),
     border-color 140ms cubic-bezier(0.23, 1, 0.32, 1),
-    box-shadow 160ms cubic-bezier(0.23, 1, 0.32, 1),
-    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+    box-shadow 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .panel .cta:hover:not(:disabled) {
   color: #fff;
   border-color: #9d4e34;
   background: #9d4e34;
-  box-shadow:
-    0 1px 0 color-mix(in srgb, var(--bg-elevated) 24%, transparent) inset,
-    0 10px 24px color-mix(in srgb, var(--accent) 30%, transparent);
-  transform: translateY(-1px);
+  box-shadow: var(--surface-hover-strong-shadow, none);
 }
 
 .panel .cta:active {
-  transform: scale(0.985);
+  box-shadow: var(--surface-pressed-shadow, none);
 }
 
 .actions .later {

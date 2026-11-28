@@ -398,9 +398,10 @@
   display: inline-flex;
   padding: 3px;
   background: var(--bg-subtle);
-  border: 1px solid var(--border);
+  border: var(--stroke-thin) solid var(--border-soft);
+  box-shadow: var(--surface-inset-shadow, none);
   border-radius: var(--radius);
-  gap: 4px;
+  gap: 2px;
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
@@ -410,17 +411,26 @@
   background: transparent;
   border: none;
   border-radius: var(--radius-sm);
-  padding: 5px 16px;
+  padding: 5px 14px;
   font-size: 12px;
   color: var(--text-muted);
   font-weight: 600;
   white-space: nowrap;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
 }
-.subtab-pill button:hover:not(.active) { background: var(--bg-muted); border-color: transparent; color: var(--text); }
+.subtab-pill button:hover:not(.active) {
+  background: var(--bg-muted);
+  border-color: transparent;
+  color: var(--text-strong);
+  box-shadow: var(--surface-hover-shadow, none);
+}
 .subtab-pill button.active {
   background: var(--bg-panel);
-  color: var(--text);
-  box-shadow: var(--shadow-xs);
+  color: var(--text-strong);
+  box-shadow: var(--surface-hover-shadow, var(--shadow-xs));
+}
+.subtab-pill button.active:hover {
+  box-shadow: var(--surface-hover-strong-shadow, var(--shadow-xs));
 }
 /* Icon-only variant: any pill button whose sole child is an SVG icon.
    Center the glyph via inline-flex (removes text line-height drift) and
@@ -1182,12 +1192,11 @@
   border-radius: var(--radius-lg);
   overflow: hidden;
   cursor: pointer;
-  transition: border-color 0.15s var(--ease-out), transform 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
+  transition: border-color 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
 }
 .ds-card:hover {
   border-color: var(--border-strong);
-  transform: translateY(-1px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .ds-card:focus-visible {
   outline: 2px solid var(--accent);
@@ -2111,8 +2120,7 @@
 }
 .page-creator-card:hover {
   border-color: color-mix(in srgb, var(--border) 55%, var(--text-faint));
-  box-shadow: 0 6px 20px -12px rgba(15, 23, 42, 0.4);
-  transform: translateY(-1px);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .page-creator-card.active {
   border-color: color-mix(in srgb, var(--accent) 68%, var(--border));
@@ -2233,7 +2241,7 @@
 .page-creator-card--blank:hover {
   border-color: color-mix(in srgb, var(--accent) 52%, var(--border));
   background: color-mix(in srgb, var(--accent) 7%, var(--bg-panel));
-  box-shadow: 0 6px 20px -12px color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .page-creator-blank-card {
   width: 100%;
@@ -2385,7 +2393,7 @@
   background: color-mix(in srgb, var(--text-strong) 88%, var(--brand, #87ea5c));
   border-color: transparent;
   color: var(--brand, #87ea5c);
-  box-shadow: 0 6px 14px -10px color-mix(in srgb, var(--text-strong) 72%, transparent);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .page-creator-use:active:not(:disabled),
 .page-creator-preview-button:active:not(:disabled) {
@@ -2727,19 +2735,14 @@
   font-weight: 600;
   border-radius: var(--radius-pill);
   cursor: pointer;
-  box-shadow: 
-    0 4px 12px -3px color-mix(in srgb, var(--accent) 25%, transparent),
-    var(--shadow-sm);
-  transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 120ms cubic-bezier(0.23, 1, 0.32, 1), background-color 120ms cubic-bezier(0.23, 1, 0.32, 1);
+  box-shadow: var(--surface-hover-shadow, var(--shadow-sm));
+  transition: box-shadow 140ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .designs-empty-cta:hover {
-  transform: scale(1.02);
-  box-shadow: 
-    0 6px 16px -4px color-mix(in srgb, var(--accent) 35%, transparent),
-    var(--shadow-md);
+  box-shadow: var(--surface-hover-strong-shadow, var(--shadow-sm));
 }
 
 .designs-empty-cta:active {
-  transform: scale(0.98);
+  box-shadow: var(--surface-pressed-shadow, none);
 }

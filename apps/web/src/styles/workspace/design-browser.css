@@ -1098,14 +1098,12 @@
   padding: 14px;
   box-shadow: var(--shadow-xs);
   transition:
-    border-color 180ms cubic-bezier(0.23, 1, 0.32, 1),
-    box-shadow 180ms cubic-bezier(0.23, 1, 0.32, 1),
-    transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+    border-color 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .db-reference-card:hover {
   border-color: color-mix(in srgb, var(--accent) 36%, var(--border));
-  box-shadow: 0 12px 28px rgba(28, 27, 26, 0.10), 0 2px 6px rgba(28, 27, 26, 0.05);
-  transform: translateY(-3px);
+  box-shadow: var(--surface-hover-shadow, var(--shadow-sm));
 }
 .db-reference-card > button {
   width: 100%;
