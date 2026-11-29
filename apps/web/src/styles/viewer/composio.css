@@ -751,9 +751,12 @@
   background: none;
 }
 .question-form-locked {
-  background: var(--bg-subtle);
-  box-shadow: none;
-  opacity: 0.92;
+  background: var(
+    --chat-tactile-bg,
+    color-mix(in srgb, var(--bg-fill-tertiary) 64%, transparent)
+  );
+  box-shadow: var(--surface-hover-shadow, none);
+  opacity: 0.88;
 }
 /* 稿子 `729fa43ce7:docs/design/chat-panel/src/components.css:1337`:
      .card > .h { display:flex; align-items:center; gap:7px; padding:9px 11px;
@@ -780,7 +783,7 @@
   color: var(--text-strong);
 }
 .question-form-locked .question-form-head {
-  background: var(--bg-subtle);
+  background: transparent;
 }
 /* 稿子 `729fa43ce7:visual-fan.css`:
      .card:has(> .cbody > .opts.mod-visual) > .h { padding-inline: 16px; }
@@ -1078,7 +1081,7 @@
    `.qf-chip:disabled` 收回去 —— 同为 (0,2,0),靠**写在后面**取胜。
    这两条的相对顺序是有意的,别把 `:disabled` 那条挪到这条前面。 */
 .qf-chip:hover {
-  background: var(--bg-panel);
+  background: var(--bg-fill-secondary);
 }
 /* 稿子 `.opt.is-on { color: var(--select-ink); … }`(L1457)。
    稿子里它只需要 (0,2,0) 就压得过 `.opt` 的 (0,1,0) —— 因为稿子没有
@@ -2735,9 +2738,13 @@ legend.qf-color-legend {
 .qf-blocked-notice {
   margin: 8px 0;
   padding: 10px 12px;
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-md);
-  background: var(--bg-subtle);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(
+    --chat-tactile-bg,
+    color-mix(in srgb, var(--bg-fill-tertiary) 72%, transparent)
+  );
+  box-shadow: var(--surface-hover-shadow, none);
   color: var(--text-muted);
   font-size: 12px;
   line-height: 1.5;
@@ -2748,9 +2755,13 @@ legend.qf-color-legend {
   gap: 9px;
   margin: 8px 0;
   padding: 11px 12px;
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-md);
-  background: var(--bg-subtle);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(
+    --chat-tactile-bg,
+    color-mix(in srgb, var(--bg-fill-tertiary) 72%, transparent)
+  );
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .question-form-summary-icon {
   display: grid;
@@ -2792,9 +2803,10 @@ legend.qf-color-legend {
   width: 112px;
   margin: 0;
   overflow: hidden;
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-sm);
-  background: var(--bg-panel);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--bg-fill-secondary);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .question-form-summary-visual-card img {
   width: 100%;
@@ -2823,7 +2835,7 @@ legend.qf-color-legend {
   gap: 4px;
   padding: 4px 7px;
   border-radius: var(--radius-pill);
-  background: var(--bg-panel);
+  background: var(--bg-fill-secondary);
   color: var(--text-muted);
   font-size: 10px;
 }

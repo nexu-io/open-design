@@ -90,8 +90,8 @@ describe('下一步引导 · 层叠', () => {
     expectGlobalHoverIsZeroSpecificity();
     findRule(
       MODULE,
-      (r) => /toolboxRow:hover$/.test(r.sel) && /background:\s*var\(--bg-panel\)/.test(r.body),
-      '把行底刷成 --bg-panel 的那条 hover 规则',
+      (r) => /toolboxRow:hover$/.test(r.sel) && /background:\s*var\(--bg-fill-secondary\)/.test(r.body),
+      '把行底刷成 --bg-fill-secondary 的那条 hover 规则',
     );
   });
 
@@ -99,7 +99,7 @@ describe('下一步引导 · 层叠', () => {
     expectGlobalHoverIsZeroSpecificity();
     findRule(
       MODULE,
-      (r) => /moreRow:hover$/.test(r.sel) && /background:\s*var\(--bg-panel\)/.test(r.body),
+      (r) => /moreRow:hover$/.test(r.sel) && /background:\s*var\(--bg-fill-secondary\)/.test(r.body),
       '「更多」行的 hover 规则',
     );
   });
@@ -107,7 +107,7 @@ describe('下一步引导 · 层叠', () => {
   it('禁用行的 hover 不掉底 —— 它要压过刚被抬高的那条', () => {
     const ourHover = findRule(
       MODULE,
-      (r) => /toolboxRow:hover$/.test(r.sel) && /background:\s*var\(--bg-panel\)/.test(r.body),
+      (r) => /toolboxRow:hover$/.test(r.sel) && /background:\s*var\(--bg-fill-secondary\)/.test(r.body),
       '普通 hover',
     );
     const disabled = findRule(
@@ -188,8 +188,8 @@ describe('下一步引导 · 三条建议', () => {
     expectGlobalHoverIsZeroSpecificity();
     findRule(
       MODULE,
-      (r) => /suggestionRow:hover$/.test(r.sel) && /background:\s*var\(--bg-panel\)/.test(r.body),
-      '把建议行刷成 --bg-panel 的那条 hover 规则',
+      (r) => /suggestionRow:hover$/.test(r.sel) && /background:\s*var\(--bg-fill-secondary\)/.test(r.body),
+      '把建议行刷成 --bg-fill-secondary 的那条 hover 规则',
     );
   });
 

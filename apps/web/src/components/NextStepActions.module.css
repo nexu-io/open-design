@@ -1,20 +1,22 @@
 /*
- * 稿子 `.nexts { border-radius: var(--radius); background: var(--bg); overflow: hidden }`
- * —— **不画外框、不留外距、不留内距**,几条建议行自己铺满这一块;
- * 行与行之间也没有缝(每行自己 `padding: 9px 11px`,hover 时整行换底)。
- *
- * 我们原来是一张有 1px 边框 + 渐变底、还留着 10px/12px 内距的卡。
- * 内容那一层还卡在 T12(契约里没有「本轮相关建议」字段),但**容器的样子不需要等裁决**。
+ * 下一步引导 / 行为建议列表：
+ * 与左侧对话流清透拟物语言同源——半透底面 + 单层微凸高光边缘（无外描边），
+ * 外框 12px 圆角 + 4px 内收，匹配内部 8px 圆角选项行形成同心圆角阶梯。
  */
 .root {
   display: flex;
   flex-direction: column;
   gap: 0;
+  padding: 4px;
   font-size: 12px;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   overflow: hidden;
-  background: var(--bg);
+  background: var(
+    --chat-tactile-bg,
+    color-mix(in srgb, var(--bg-fill-tertiary) 72%, transparent)
+  );
+  box-shadow: var(--chat-tactile-shadow, var(--surface-hover-shadow, none));
   animation: next-step-in 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
@@ -52,7 +54,7 @@
 .suggestions {
   display: flex;
   flex-direction: column;
-  gap: 0;
+  gap: 2px;
 }
 
 .suggestionRow {
@@ -122,7 +124,7 @@
   color: var(--text);
   background: none;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius);
   cursor: pointer;
   text-align: left;
   transition:
@@ -132,15 +134,16 @@
 
 /*
  * 祖先 `.suggestions` 不是可省的装饰,它在这里**承担层叠职责**:
- * 全局 `button:hover:not(:disabled) { background: var(--bg-subtle) }` 是 (0,2,1)
- * —— `:not()` 里的 `:disabled` 照样计入 b 档,再加元素名 `button` 的 c 档。
- * 只写 `.suggestionRow:hover` 是 (0,2,0),会输给它,量出来的底色就成了
- * `--bg-subtle` 而不是稿子要的 `--bg-panel`。补上祖先 = (0,3,0) 才是照抄。
- * (工具箱那一族踩过同一个坑,注释见下面 `.toolboxList .toolboxRow:hover`。)
+ * 补上祖先 = (0,3,0),稳定压过全局 button hover,并使用半透悬浮底色
+ * `--bg-fill-secondary` 融入清透对话面板。
  */
 .suggestions .suggestionRow:hover {
-  background: var(--bg-panel);
+  background: var(--bg-fill-secondary);
   color: var(--text-strong);
+}
+
+.suggestions .suggestionRow:active {
+  background: var(--bg-fill);
 }
 
 .suggestionRow:focus-visible {
@@ -182,11 +185,8 @@
   min-width: 0;
 }
 
-/* 容器按稿子去掉内距之后,这一行自己贴着行的内距走,才不会顶到边上。
-   `9px 11px` 就是稿子 `.nexts button` 的内距 —— 用同一个值,不另发明一个。
-   (稿子里没有这一行标题;它是我们多出来的,归属见 T12 那条) */
 .label {
-  padding: 9px 11px 0;
+  padding: 6px 11px 4px;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -201,8 +201,7 @@
   gap: 6px;
 }
 
-/* Share is a peer of the chips but reads as an action: accent text + icon and
-   a filled tint so it stands out without being promoted to its own tier. */
+/* Share is a peer of the chips, styled on the shared single-rim tactile surface. */
 .share {
   display: inline-flex;
   align-items: center;
@@ -210,19 +209,27 @@
   padding: 4px 12px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--accent-strong);
-  background: var(--accent-tint);
-  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+  color: var(--text-strong);
+  background: var(
+    --chat-tactile-bg,
+    color-mix(in srgb, var(--bg-fill-tertiary) 72%, transparent)
+  );
+  border: 0;
   border-radius: 999px;
+  box-shadow: var(--chat-tactile-shadow, var(--surface-hover-shadow, none));
   cursor: pointer;
   transition:
-    background 140ms cubic-bezier(0.23, 1, 0.32, 1),
-    border-color 140ms cubic-bezier(0.23, 1, 0.32, 1);
+    background-color 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .share:hover {
-  background: color-mix(in srgb, var(--accent-tint) 70%, var(--accent) 14%);
-  border-color: var(--accent);
+  background: var(--bg-fill-secondary);
+  box-shadow: var(--chat-tactile-shadow-strong, var(--surface-hover-strong-shadow, none));
+}
+
+.share:active {
+  box-shadow: var(--chat-tactile-pressed, var(--surface-pressed-shadow, none));
 }
 
 .share:focus-visible {
@@ -261,39 +268,42 @@
   gap: 6px;
   padding: 3px 11px;
   font-size: 12px;
-  color: var(--text-default);
-  background: var(--bg-panel);
-  border: 1px solid var(--border-soft);
+  color: var(--text);
+  background: var(
+    --chat-tactile-bg,
+    color-mix(in srgb, var(--bg-fill-tertiary) 72%, transparent)
+  );
+  border: 0;
   border-radius: 999px;
+  box-shadow: var(--chat-tactile-shadow, var(--surface-hover-shadow, none));
   cursor: pointer;
   transition:
-    background 140ms cubic-bezier(0.23, 1, 0.32, 1),
-    border-color 140ms cubic-bezier(0.23, 1, 0.32, 1);
+    background-color 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .quickPill:hover {
-  background: var(--bg-subtle);
-  border-color: var(--border);
+  background: var(--bg-fill-secondary);
+  color: var(--text-strong);
+  box-shadow: var(--chat-tactile-shadow-strong, var(--surface-hover-strong-shadow, none));
+}
+
+.quickPill:active {
+  box-shadow: var(--chat-tactile-pressed, var(--surface-pressed-shadow, none));
 }
 
 
-/* 稿子里行与行**不留缝**(`.nexts` 只给圆角和 overflow,行自己撑高) */
 .toolboxList {
   display: flex;
   flex-direction: column;
-  gap: 0;
+  gap: 2px;
 }
 
 .toolboxRowWrap {
   position: relative;
 }
 
-/*
- * 稿子 `.nexts button { display:flex; align-items:center; gap:8px; width:100%;
- * padding: 9px 11px; border: none; background: none; font-size: var(--t-mini);
- * color: var(--text) }` —— **无框行**,一行贴着一行,不画分割线也不留缝。
- * 原来这里是「带 1px 边框的独立胶囊」。内容那一层还卡在 T12,但**行的形态不需要等裁决**。
- */
 .toolboxRow,
 .moreRow {
   display: flex;
@@ -305,33 +315,28 @@
   color: var(--text);
   background: none;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius);
   cursor: pointer;
   text-align: left;
-  /* 稿子 `transition: background-color var(--duration-faster) var(--ease-out),
-                      color var(--duration-faster) var(--ease-out)`。
-     换底和换字色在这一族里是**同一件事**,得一起走 —— 原来只过渡 `background`
-     和一条根本不存在的 `border-color`,字色是硬跳的。 */
+  /* 换底和换字色一起走过渡，保持轻快同步。 */
   transition:
     background-color var(--duration-faster) var(--ease-out),
     color var(--duration-faster) var(--ease-out);
 }
 
 /*
- * 稿子 `.nexts button:hover { background: var(--bg-panel); color: var(--text-strong) }`
- *
- * `.nexts` 这个祖先不是可以省的装饰,它在稿子里**承担层叠职责**:
- *   全局 `button:hover:not(:disabled) { background: var(--bg-subtle) }` 是 (0,2,1)
- *   —— `:not()` 里的 `:disabled` 照样计入 b 档,再加元素名 `button` 的 c 档。
- * 只写 `.toolboxRow:hover` 是 (0,2,0),输给它;真客户端上量到的 hover 底色是
- * `rgb(237,237,237)`(--bg-subtle),不是稿子要的 `rgb(250,250,250)`(--bg-panel)。
- * 把祖先补回来 = (0,3,0),这才是「照抄」。
- * (面板的 `:where([data-chat-root]) button` reset 是 (0,0,1),压不住带 `:hover` 的那条。)
+ * 祖先 `.toolboxList` 承担层叠职责 (0,3,0)，使用半透悬浮底色
+ * `--bg-fill-secondary` 融入清透对话面板。
  */
 .toolboxList .toolboxRow:hover,
 .toolboxList .moreRow:hover {
-  background: var(--bg-panel);
+  background: var(--bg-fill-secondary);
   color: var(--text-strong);
+}
+
+.toolboxList .toolboxRow:active:not(:disabled),
+.toolboxList .moreRow:active:not(:disabled) {
+  background: var(--bg-fill);
 }
 
 .toolboxRow:disabled,
@@ -422,19 +427,17 @@
   z-index: 1000;
   width: 240px;
   padding: 10px 12px;
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius);
-  background: var(--bg-panel);
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.04),
-    0 10px 28px -10px rgba(0, 0, 0, 0.18);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated, var(--bg-panel));
+  box-shadow: var(--surface-dialog-shadow, var(--shadow-lg));
   animation: next-step-in 140ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
 .detailTitle {
   font-size: 12px;
   font-weight: 600;
-  color: var(--text-default);
+  color: var(--text-strong);
 }
 
 .detailDesc {
@@ -458,7 +461,7 @@
 
 .divider {
   height: 1px;
-  margin: 2px 0;
+  margin: 2px 6px;
   background: var(--border-soft);
 }
 
@@ -472,20 +475,30 @@
   align-items: center;
   gap: 6px;
   padding: 5px 10px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-soft);
-  border-radius: 8px;
+  background: var(
+    --chat-tactile-bg,
+    color-mix(in srgb, var(--bg-fill-tertiary) 72%, transparent)
+  );
+  border: 0;
+  border-radius: var(--radius);
+  box-shadow: var(--chat-tactile-shadow, var(--surface-hover-shadow, none));
   font-size: 12px;
-  color: var(--text-default);
+  color: var(--text);
   cursor: pointer;
   transition:
-    background 140ms cubic-bezier(0.23, 1, 0.32, 1),
-    border-color 140ms cubic-bezier(0.23, 1, 0.32, 1);
+    background-color 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .openDesignButton:hover:not(:disabled) {
-  background: var(--bg-default);
-  border-color: var(--border-soft);
+  background: var(--bg-fill-secondary);
+  color: var(--text-strong);
+  box-shadow: var(--chat-tactile-shadow-strong, var(--surface-hover-strong-shadow, none));
+}
+
+.openDesignButton:active:not(:disabled) {
+  box-shadow: var(--chat-tactile-pressed, var(--surface-pressed-shadow, none));
 }
 
 .openDesignButton:disabled {
@@ -502,12 +515,10 @@
   display: flex;
   flex-direction: column;
   padding: 5px;
-  border: 1px solid var(--border-strong, var(--border));
+  border: 0;
   border-radius: var(--radius-lg, 12px);
-  background: var(--bg-panel);
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.04),
-    0 10px 28px -10px rgba(0, 0, 0, 0.18);
+  background: var(--bg-elevated, var(--bg-panel));
+  box-shadow: var(--surface-dialog-shadow, var(--shadow-lg));
   animation: next-step-in 140ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 .flyoutMenu {
@@ -526,7 +537,7 @@
   padding: 2px 4px 8px;
   font-size: 14px;
   font-weight: 600;
-  color: var(--text-default);
+  color: var(--text-strong);
 }
 
 .toolboxFlyoutTitle svg {
@@ -539,10 +550,11 @@
   gap: 8px;
   padding: 7px 9px;
   margin-bottom: 8px;
-  border: 1px solid var(--border-strong, var(--border));
+  border: 0;
   border-radius: var(--radius-large, 8px);
   color: var(--text-muted);
-  background: var(--bg-default);
+  background: var(--bg-fill-tertiary);
+  box-shadow: var(--surface-inset-shadow, none);
 }
 .flyoutSearch input {
   flex: 1 1 auto;
@@ -550,7 +562,7 @@
   border: 0;
   background: transparent;
   font-size: 13px;
-  color: var(--text-default);
+  color: var(--text-strong);
   outline: none;
 }
 .flyoutScroll {
@@ -576,20 +588,20 @@
   width: 100%;
   padding: 6px 8px;
   font-size: 13px;
-  color: var(--text-default);
+  color: var(--text);
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 8px;
+  border: 0;
+  border-radius: var(--radius);
   cursor: pointer;
   text-align: left;
   transition:
-    background 140ms cubic-bezier(0.23, 1, 0.32, 1),
-    border-color 140ms cubic-bezier(0.23, 1, 0.32, 1);
+    background-color 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .flyoutRow:hover:not(:disabled),
 .flyoutRow[aria-expanded='true'] {
-  background: var(--accent-tint);
-  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+  background: var(--bg-fill-secondary);
+  color: var(--text-strong);
 }
 .flyoutRow:focus-visible {
   outline: 2px solid var(--accent);

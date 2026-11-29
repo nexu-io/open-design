@@ -512,6 +512,31 @@ describe('4. Core workspace, chat user bubble, viewer, library & share dark surf
       'min(728px, 100%)',
     );
     expect(ruleDecls(homeHero, '.home-hero__prompt-examples')['max-width']).toBe('728px');
+
+    const nextStep = postcss.parse(readWebFile('src/components/NextStepActions.module.css'));
+    expect(ruleDecls(nextStep, '.root').background).not.toBe('var(--bg)');
+    expect(ruleDecls(nextStep, '.root').background).toContain('--chat-tactile-bg');
+    expect(ruleDecls(nextStep, '.root')['border-radius']).toBe('var(--radius-lg)');
+    expect(ruleDecls(nextStep, '.root')['box-shadow']).toContain('--surface-hover-shadow');
+    expect(ruleDecls(nextStep, '.suggestionRow')['border-radius']).toBe('var(--radius)');
+    expect(ruleDecls(nextStep, '.detail').border).toBe('0');
+    expect(ruleDecls(nextStep, '.flyout').border).toBe('0');
+
+    expect(ruleDecls(composio, '.question-form-summary').border).toBe('0');
+    expect(ruleDecls(composio, '.question-form-summary').background).toContain('--chat-tactile-bg');
+    expect(ruleDecls(composio, '.qf-blocked-notice').border).toBe('0');
+    expect(ruleDecls(composio, '.qf-chip:hover').background).toBe('var(--bg-fill-secondary)');
+
+    const recStart = postcss.parse(readWebFile('src/components/RecommendedStartRegion.module.css'));
+    expect(ruleDecls(recStart, '.reveal')['max-width']).toBe('728px');
+    expect(ruleDecls(recStart, '.root').border).toBe('0');
+    expect(ruleDecls(recStart, '.root')['border-radius']).toBe('var(--radius-xl)');
+
+    const survey = postcss.parse(readWebFile('src/components/ExperienceSurvey.module.css'));
+    expect(ruleDecls(survey, '.card').border).toBe('0');
+    expect(ruleDecls(survey, '.card')['box-shadow']).toBe(
+      'var(--surface-dialog-shadow, var(--shadow-lg))',
+    );
   });
 });
 
