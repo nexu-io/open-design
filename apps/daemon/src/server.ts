@@ -878,6 +878,7 @@ import {
 } from './live-artifacts/http-helpers.js';
 import { registerConnectorRoutes } from './connectors/routes.js';
 import { registerActiveContextRoutes } from './routes/active-context.js';
+import { registerProjectOrganizationRoutes } from './routes/project-organization.js';
 import { registerAutomationRoutes } from './routes/automation.js';
 import { registerAttributionRoutes } from './routes/attribution.js';
 import { registerDaemonRoutes } from './routes/daemon.js';
@@ -9273,6 +9274,10 @@ export async function startServer({
     db,
     http: httpDeps,
     projectStore: projectStoreDeps,
+  });
+  registerProjectOrganizationRoutes(app, {
+    db,
+    http: httpDeps,
   });
   registerHostToolsRoutes(app, {
     db,

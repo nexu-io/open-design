@@ -194,6 +194,7 @@ import {
   createSharedProjectPredicate,
   reconcileSharedProjectCatalogFields,
 } from '../collab/all-projects-list';
+import { useProjectOrganization } from '../state/project-organization';
 import {
   forgetOptimisticProjectOwnership,
   optimisticProjectOwnershipScopeKey,
@@ -734,6 +735,7 @@ export function EntryShell({
   const railWorkspaceContext = accountFooterState === 'sign-in'
     ? null
     : workspaceContext;
+  const projectOrg = useProjectOrganization(railWorkspaceContext);
   const usesOpenDesignCloud = config.mode === 'daemon' && config.agentId === 'amr';
   const amrProfile = config.agentCliEnv?.amr?.OPEN_DESIGN_AMR_PROFILE ?? null;
   const amrAuthRequired =
@@ -2243,6 +2245,7 @@ export function EntryShell({
              rail's 最近浏览过 list and that view's 最近浏览过 tab are two views of
              ONE list rather than two sorts of two lists. */
           recentProjects={projectSearchProjects}
+          projectOrg={projectOrg}
           onOpenRecentProject={handleOpenAllProjects}
           /* Same handlers the projects grid drives its own row menu with, so a
              rename or a delete from the rail lands in exactly one place. */
@@ -2268,6 +2271,7 @@ export function EntryShell({
             // The pull-first handler still opens not-yet-local shared projects.
             projects={projectSearchProjects}
             workspaceContext={workspaceContext}
+            projectOrg={projectOrg}
             onOpenProject={handleOpenAllProjects}
             onClose={() => setProjectSearchOpen(false)}
           />
@@ -2530,6 +2534,7 @@ export function EntryShell({
                 <div className="entry-section">
                   <RecentProjectsStrip
                     projects={projectSearchProjects}
+                    projectOrg={projectOrg}
                     designSystems={designSystems}
                     limit={1000}
                     heading={t('entry.navDrafts')}

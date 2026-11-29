@@ -29,6 +29,9 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.32.1",
+    "@dnd-kit/core": "6.3.1",
+    "@dnd-kit/sortable": "10.0.0",
+    "@dnd-kit/utilities": "3.2.2",
     "@excalidraw/excalidraw": "0.18.1",
     "@formkit/auto-animate": "0.9.0",
     "@lexical/react": "0.36.2",
@@ -60,7 +63,6 @@
     "three": "0.185.1"
   },
   "devDependencies": {
-    "@typescript/native": "npm:typescript@7.0.2",
     "@tailwindcss/postcss": "4.3.0",
     "@testing-library/jest-dom": "6.9.1",
     "@testing-library/react": "16.3.2",
@@ -69,6 +71,7 @@
     "@types/react": "18.3.28",
     "@types/react-dom": "18.3.7",
     "@types/three": "0.185.1",
+    "@typescript/native": "npm:typescript@7.0.2",
     "jsdom": "29.1.1",
     "postcss": "8.5.15",
     "tailwindcss": "4.3.0",

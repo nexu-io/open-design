@@ -83,6 +83,8 @@ import {
   openRailRecentRowMenu,
   RailRecentRow,
 } from './entry-nav-rail/RailRecentRow';
+import { ProjectOrgRail } from './entry-nav-rail/ProjectOrgRail';
+import type { ProjectOrganizationController } from '../state/project-organization';
 import { MoveToTeamConfirmDialog, moveConfirmSkipped } from './MoveToTeamConfirmDialog';
 import { ProjectDeleteConfirmDialog } from './project-actions/ProjectDeleteConfirmDialog';
 import { projectOwnedBySelf } from './project-actions/ownership';
@@ -320,6 +322,9 @@ interface Props {
   /** Opens one of those projects — the pull-first opener, so a shared project
    *  that is not local yet still lands. */
   onOpenRecentProject?: (id: string) => void | Promise<unknown>;
+  /** Personal per-workspace project organization controller (groups, focus,
+   *  task state, soft archive, and drag-and-drop). Omitted in legacy/flat mode. */
+  projectOrg?: ProjectOrganizationController;
   /** One-off targeted announcement coordination owned by the Home shell. */
   priorityAnnouncementActive?: boolean;
   onPriorityAnnouncementPendingChange?: (pending: boolean) => void;
@@ -414,6 +419,7 @@ function readStoredRecentOpen(): boolean {
  */
 function RailRecentSection({
   projects,
+  projectOrg,
   onOpen,
   onRename,
   onDelete,
@@ -427,6 +433,7 @@ function RailRecentSection({
   label,
 }: {
   projects: Project[];
+  projectOrg?: ProjectOrganizationController;
   onOpen?: (id: string) => void | Promise<unknown>;
   onRename?: (id: string, name: string) => void;
   onDelete?: (id: string) => Promise<boolean | void> | boolean | void;
@@ -506,6 +513,7 @@ function RailRecentSection({
   // workspace tab dropdown reads, which is what keeps the two glyph columns
   // telling one story about a project (OPEND-2795).
   const recentListRef = useRef<HTMLUListElement>(null);
+  const orgListRef = useRef<HTMLDivElement>(null);
   // Keep the full catalog navigable, but poll only rows intersecting its
   // scrollport. The list's existing height cap bounds the status request set.
   // Visibility belongs to a particular identity and catalog. An empty catalog
@@ -514,13 +522,14 @@ function RailRecentSection({
   const visibilityScope = JSON.stringify([
     workspaceIdentityCacheKey(workspaceContext ?? null),
     items.map((project) => project.id).sort(),
+    projectOrg ? projectOrg.groups.map((g) => `${g.id}:${g.collapsed ? 1 : 0}`) : null,
   ]);
   const [visibleProjects, setVisibleProjects] = useState<{
     scope: string;
     ids: string[];
   } | null>(null);
   useEffect(() => {
-    const list = recentListRef.current;
+    const list: HTMLElement | null = projectOrg ? orgListRef.current : recentListRef.current;
     if (!open || !list || typeof IntersectionObserver === 'undefined') return;
     let active = true;
     const visible = new Set<string>();
@@ -540,12 +549,15 @@ function RailRecentSection({
           ? prev
           : { scope: visibilityScope, ids: next });
     }, { root: list });
-    for (const row of list.children) observer.observe(row);
+    const targets = projectOrg
+      ? list.querySelectorAll('[data-project-id]')
+      : list.children;
+    for (const row of targets) observer.observe(row);
     return () => {
       active = false;
       observer.disconnect();
     };
-  }, [items, open, visibilityScope]);
+  }, [items, open, projectOrg, visibilityScope]);
   // Until the observer has spoken, ask for the head of the list — the rows the
   // cap shows on a desktop window — in the same commit that paints them
   // (OPEND-2762). The observer's first report lands a frame later, and waiting
@@ -553,8 +565,11 @@ function RailRecentSection({
   const runStatusProjectIds = useMemo(
     () => visibleProjects?.scope === visibilityScope
       ? visibleProjects.ids
-      : items.slice(0, RECENT_STATUS_HEAD_ROWS).map((project) => project.id),
-    [visibleProjects, visibilityScope, items],
+      : items
+          .filter((project) => projectOrg?.itemsById.get(project.id)?.archivedAt == null)
+          .slice(0, RECENT_STATUS_HEAD_ROWS)
+          .map((project) => project.id),
+    [visibleProjects, visibilityScope, items, projectOrg],
   );
   const runStatusByProjectId = useProjectRunStatuses(runStatusProjectIds, {
     enabled: open,
@@ -587,7 +602,62 @@ function RailRecentSection({
 
   // Nothing to list is not an empty state worth a row: a workspace with no
   // projects yet should see the rail it had before this section existed.
-  if (items.length === 0) return null;
+  if (items.length === 0 && !(projectOrg && projectOrg.groups.length > 0)) return null;
+
+  const dialogs = (
+    <>
+      {deleteFlow.target ? (
+        <ProjectDeleteConfirmDialog
+          projectName={deleteFlow.target.name}
+          activeShareCount={deleteFlow.activeShareCount}
+          shareReadStatus={deleteFlow.shareReadStatus}
+          pending={deleteFlow.pending}
+          failed={deleteFlow.failed}
+          onCancel={deleteFlow.cancel}
+          onConfirm={() => void deleteFlow.commit()}
+        />
+      ) : null}
+      {moveTarget ? (
+        <MoveToTeamConfirmDialog
+          action="to-team"
+          onCancel={() => setMoveTarget(null)}
+          onConfirm={() => {
+            const project = moveTarget;
+            setMoveTarget(null);
+            void moveFlow.shareToTeam(project);
+          }}
+        />
+      ) : null}
+    </>
+  );
+
+  if (projectOrg) {
+    return (
+      <>
+        <ProjectOrgRail
+          open={open}
+          onToggleOpen={toggle}
+          label={label}
+          projects={items}
+          projectOrg={projectOrg}
+          listRef={orgListRef}
+          workspaceContext={workspaceContext}
+          runStatusByProjectId={runStatusByProjectId}
+          ownedBySelf={ownedBySelf}
+          isShared={isSharedProject}
+          moveToTeamAvailable={moveToTeamAvailable}
+          sharingId={moveFlow.sharingId}
+          shareError={moveFlow.error}
+          onOpen={openProject}
+          onRename={onRename}
+          onDuplicate={onDuplicate ? (target) => { void duplicateFlow.duplicate(target); } : undefined}
+          onMoveToTeam={requestMoveToTeam}
+          onDelete={onDelete ? deleteFlow.request : undefined}
+        />
+        {dialogs}
+      </>
+    );
+  }
 
   return (
     <div className="entry-nav-rail__recent">
@@ -637,28 +707,7 @@ function RailRecentSection({
           </ul>
         </div>
       </div>
-      {deleteFlow.target ? (
-        <ProjectDeleteConfirmDialog
-          projectName={deleteFlow.target.name}
-          activeShareCount={deleteFlow.activeShareCount}
-          shareReadStatus={deleteFlow.shareReadStatus}
-          pending={deleteFlow.pending}
-          failed={deleteFlow.failed}
-          onCancel={deleteFlow.cancel}
-          onConfirm={() => void deleteFlow.commit()}
-        />
-      ) : null}
-      {moveTarget ? (
-        <MoveToTeamConfirmDialog
-          action="to-team"
-          onCancel={() => setMoveTarget(null)}
-          onConfirm={() => {
-            const project = moveTarget;
-            setMoveTarget(null);
-            void moveFlow.shareToTeam(project);
-          }}
-        />
-      ) : null}
+      {dialogs}
     </div>
   );
 }
@@ -2037,6 +2086,7 @@ export function EntryNavRail({
   updaterSlot,
   footerNotice,
   recentProjects,
+  projectOrg,
   onOpenRecentProject,
   onRenameRecentProject,
   onDeleteRecentProject,
@@ -2578,6 +2628,7 @@ export function EntryNavRail({
                 place to go. */}
             <RailRecentSection
               projects={recentProjects ?? []}
+              projectOrg={projectOrg}
               onOpen={onOpenRecentProject}
               onRename={onRenameRecentProject}
               onDelete={onDeleteRecentProject}
@@ -2666,6 +2717,7 @@ export function EntryNavRail({
                 context, leaving 重命名 / 复制 / 删除. */}
             <RailRecentSection
               projects={recentProjects ?? []}
+              projectOrg={projectOrg}
               onOpen={onOpenRecentProject}
               onRename={onRenameRecentProject}
               onDelete={onDeleteRecentProject}

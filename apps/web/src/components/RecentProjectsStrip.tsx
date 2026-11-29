@@ -93,6 +93,10 @@ import type { ProjectCollectionClickProps } from '@open-design/contracts/analyti
  *  'team' = the全部项目 grid where every card is a team-shared project. */
 export type SpaceKind = 'recent' | 'drafts' | 'team';
 import { projectCoverUrl, type ProjectCoverOverride } from './project-cover';
+import {
+  PROJECT_GROUP_COLOR_SWATCH,
+  type ProjectOrganizationController,
+} from '../state/project-organization';
 
 interface Props {
   projects: Project[];
@@ -154,6 +158,8 @@ interface Props {
    * other views are active, so hidden strips must not occupy browser connection
    * slots with background cover probes. */
   isActive?: boolean;
+  /** Personal per-workspace project organization (groups, focus, archive). */
+  projectOrg?: ProjectOrganizationController;
 }
 
 /** Fallback for a caller with no sharing surface (no workspace, no grids). */
@@ -173,8 +179,8 @@ type OwnerFilter = 'all' | 'mine' | 'others';
  *  (a HyperFrames project is stored as a video, a WebGL one as a prototype). */
 type ProjectKindFilter = 'all' | ProjectKindFilterCategory;
 type ProjectSort = 'updatedDesc' | 'updatedAsc' | 'nameAsc';
-/** The three collection tabs of the 全部项目 page (OPEND-3108). */
-export type ProjectCollectionScope = 'recent' | 'personalProjects' | 'teamProjects';
+/** The collection tabs of the 全部项目 page (OPEND-3108 + personal archive). */
+export type ProjectCollectionScope = 'recent' | 'personalProjects' | 'teamProjects' | 'archived';
 
 const OWNER_FILTER_OPTIONS: Array<{ id: OwnerFilter; labelKey: DictKey }> = [
   { id: 'all', labelKey: 'recentProjects.ownerAll' },
@@ -373,6 +379,7 @@ export function RecentProjectsStrip({
   collaborationEnabled,
   canManageProjectCollection,
   isActive = true,
+  projectOrg,
 }: Props) {
   const t = useT();
   const analytics = useAnalytics();
@@ -430,9 +437,12 @@ export function RecentProjectsStrip({
   // Every verified workspace may now have projects explicitly shared to its
   // members; a private project still belongs only in the personal collection.
   const teamCollectionAvailable = workspaceContextHasWorkspaceIdentity(workspaceContext);
-  const collectionOptions = teamCollectionAvailable
+  const baseCollectionOptions = teamCollectionAvailable
     ? COLLECTION_OPTIONS
     : COLLECTION_OPTIONS.filter((option) => option.id !== 'teamProjects');
+  const collectionOptions = projectOrg
+    ? [...baseCollectionOptions, { id: 'archived' as const, labelKey: 'projectOrg.archivedSection' as DictKey }]
+    : baseCollectionOptions;
   const [uncontrolledCollection, setUncontrolledCollection] =
     useState<ProjectCollectionScope>('recent');
   const collection = controlledCollection ?? uncontrolledCollection;
@@ -456,6 +466,7 @@ export function RecentProjectsStrip({
   const [view, setView] = useState<'grid' | 'list'>('grid');
   const [ownerFilter, setOwnerFilter] = useState<OwnerFilter>('all');
   const [kindFilter, setKindFilter] = useState<ProjectKindFilter>('all');
+  const [groupFilter, setGroupFilter] = useState<string>('all');
   const [sort, setSort] = useState<ProjectSort>('updatedDesc');
   // recvqbipG9QDTt: this component mounts once per host view (Home, Drafts,
   // All projects) and stays alive across EntryShell tab switches — Home's
@@ -466,7 +477,7 @@ export function RecentProjectsStrip({
   // Any type); resetting goes back through that menu. OPEND-3107 keeps the
   // row at the Demo's three controls, so there is no separate clear chip.
   const [openHeaderMenu, setOpenHeaderMenu] = useState<
-    'owner' | 'kind' | 'display' | null
+    'owner' | 'kind' | 'group' | 'display' | null
   >(null);
   const displayTriggerRef = useRef<HTMLButtonElement>(null);
   const [selectionMode, setSelectionMode] = useState(false);
@@ -575,11 +586,21 @@ export function RecentProjectsStrip({
     () => sortedProjects
       .map((project) => ({ project, creator: resolveCreator(project.id) }))
       .filter(({ project, creator }) => {
+        const orgItem = projectOrg?.itemsById.get(project.id);
+        const isArchived = orgItem?.archivedAt != null;
+        if (projectOrg) {
+          if (showCollectionTabs && collection === 'archived') {
+            if (!isArchived) return false;
+          } else if (isArchived) {
+            return false;
+          }
+        }
         // 最近浏览过 is the whole catalog; the other two tabs split it by the one
         // shared-state answer the grids and the card badge already agree on.
         const collectionMatches =
           !showCollectionTabs ||
           collection === 'recent' ||
+          collection === 'archived' ||
           (collection === 'personalProjects' ? !isShared(project.id) : isShared(project.id));
         const ownerMatches =
           !showOwnerFilter ||
@@ -587,14 +608,23 @@ export function RecentProjectsStrip({
           (ownerFilter === 'mine' && creator.ownedBySelf) ||
           (ownerFilter === 'others' && !creator.ownedBySelf);
         const kindMatches = kindFilter === 'all' || projectKindFilterCategory(project) === kindFilter;
-        return collectionMatches && ownerMatches && kindMatches;
+        const groupMatches =
+          !projectOrg ||
+          collection === 'archived' ||
+          groupFilter === 'all' ||
+          (groupFilter === 'ungrouped'
+            ? !orgItem?.groupId || !projectOrg.groupsById.has(orgItem.groupId)
+            : orgItem?.groupId === groupFilter);
+        return collectionMatches && ownerMatches && kindMatches && groupMatches;
       })
       .slice(0, resolvedLimit),
     [
       collection,
+      groupFilter,
       isShared,
       kindFilter,
       ownerFilter,
+      projectOrg,
       showCollectionTabs,
       projectOwnerMemberIds,
       resolveMember,
@@ -1280,6 +1310,73 @@ export function RecentProjectsStrip({
                 ) : null}
               </div>
             ) : null}
+            {projectOrg && projectOrg.groups.length > 0 && collection !== 'archived' ? (
+              <div className="recent-projects__filter-wrap">
+                <button
+                  type="button"
+                  className="recent-projects__filter"
+                  aria-haspopup="menu"
+                  aria-expanded={openHeaderMenu === 'group'}
+                  data-testid="recent-projects-group-filter"
+                  onClick={() => setOpenHeaderMenu((current) => current === 'group' ? null : 'group')}
+                >
+                  {groupFilter === 'all'
+                    ? t('projectOrg.allGroups')
+                    : groupFilter === 'ungrouped'
+                      ? t('projectOrg.ungrouped')
+                      : (projectOrg.groupsById.get(groupFilter)?.name ?? t('projectOrg.allGroups'))}
+                  <Icon name="chevron-down" size={13} />
+                </button>
+                {openHeaderMenu === 'group' ? (
+                  <div className="recent-projects__filter-menu" role="menu">
+                    <button
+                      type="button"
+                      className={groupFilter === 'all' ? 'is-active' : undefined}
+                      onClick={() => {
+                        setGroupFilter('all');
+                        setOpenHeaderMenu(null);
+                      }}
+                    >
+                      {t('projectOrg.allGroups')}
+                    </button>
+                    <button
+                      type="button"
+                      className={groupFilter === 'ungrouped' ? 'is-active' : undefined}
+                      onClick={() => {
+                        setGroupFilter('ungrouped');
+                        setOpenHeaderMenu(null);
+                      }}
+                    >
+                      {t('projectOrg.ungrouped')}
+                    </button>
+                    {projectOrg.groups.map((group) => (
+                      <button
+                        key={group.id}
+                        type="button"
+                        className={groupFilter === group.id ? 'is-active' : undefined}
+                        onClick={() => {
+                          setGroupFilter(group.id);
+                          setOpenHeaderMenu(null);
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: 7,
+                            height: 7,
+                            borderRadius: 999,
+                            backgroundColor: PROJECT_GROUP_COLOR_SWATCH[group.color],
+                            display: 'inline-block',
+                            marginRight: 6,
+                          }}
+                          aria-hidden
+                        />
+                        {group.name}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             <div className="recent-projects__filter-wrap">
               <button
                 type="button"
@@ -1460,6 +1557,35 @@ export function RecentProjectsStrip({
                 <Icon name="log-out" size={14} /> {t('recentProjects.moveOutOfTeam')}
               </button>
             ) : null}
+            {projectOrg ? (
+              collection === 'archived' ? (
+                <button
+                  type="button"
+                  disabled={selectedCount === 0}
+                  data-testid="recent-projects-bulk-unarchive"
+                  onClick={() => {
+                    const ids = [...selectedProjectIds];
+                    void projectOrg.batchUnarchive(ids);
+                    exitSelectionMode();
+                  }}
+                >
+                  <Icon name="inbox-unarchive" size={14} /> {t('projectOrg.batchUnarchive')}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={selectedCount === 0}
+                  data-testid="recent-projects-bulk-archive"
+                  onClick={() => {
+                    const ids = [...selectedProjectIds];
+                    void projectOrg.batchArchive(ids);
+                    exitSelectionMode();
+                  }}
+                >
+                  <Icon name="inbox-archive" size={14} /> {t('projectOrg.batchArchive')}
+                </button>
+              )
+            ) : null}
             {onDelete ? (
               <button
                 type="button"
@@ -1488,9 +1614,11 @@ export function RecentProjectsStrip({
         // leave it — an empty grid alone read as a broken page.
         <p className="recent-projects__collection-empty">
           {t(
-            collection === 'teamProjects'
-              ? 'entry.blankAllProjectsDescription'
-              : 'entry.blankDraftsDescription',
+            collection === 'archived'
+              ? 'projectOrg.emptyArchivedDescription'
+              : collection === 'teamProjects'
+                ? 'entry.blankAllProjectsDescription'
+                : 'entry.blankDraftsDescription',
           )}
         </p>
       ) : null}
@@ -1706,6 +1834,30 @@ export function RecentProjectsStrip({
                       </span>
                     </div>
                     <div className="design-card-tag-row">
+                      {(() => {
+                        const cardGroupId = projectOrg?.itemsById.get(project.id)?.groupId;
+                        const cardGroup = cardGroupId ? projectOrg?.groupsById.get(cardGroupId) : undefined;
+                        if (!cardGroup) return null;
+                        return (
+                          <span
+                            className="design-card-tag"
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                            data-testid={`recent-projects-card-group-${project.id}`}
+                          >
+                            <span
+                              style={{
+                                width: 6,
+                                height: 6,
+                                borderRadius: 999,
+                                backgroundColor: PROJECT_GROUP_COLOR_SWATCH[cardGroup.color],
+                                display: 'inline-block',
+                              }}
+                              aria-hidden
+                            />
+                            {cardGroup.name}
+                          </span>
+                        );
+                      })()}
                       {designSystemProject ? (
                         <DesignSystemProjectTag />
                       ) : (
@@ -1843,7 +1995,57 @@ export function RecentProjectsStrip({
                           )}
                         </div>
                       ) : null}
-                      {onDelete ? (
+                      {projectOrg ? (() => {
+                        const cardOrg = projectOrg.itemsById.get(project.id);
+                        const cardArchived = cardOrg?.archivedAt != null;
+                        const cardPinned = cardOrg?.pinned === true;
+                        return (
+                          <>
+                            {!cardArchived ? (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                data-testid={`recent-projects-card-pin-${project.id}`}
+                                onClick={() => {
+                                  setMenuOpenId(null);
+                                  void projectOrg.setProjectPinned(project.id, !cardPinned);
+                                }}
+                              >
+                                <Icon name="star" size={14} />
+                                <span>{cardPinned ? t('projectOrg.unpin') : t('projectOrg.pin')}</span>
+                              </button>
+                            ) : null}
+                            {cardArchived ? (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                data-testid={`recent-projects-card-unarchive-${project.id}`}
+                                onClick={() => {
+                                  setMenuOpenId(null);
+                                  void projectOrg.unarchiveProject(project.id);
+                                }}
+                              >
+                                <Icon name="inbox-unarchive" size={14} />
+                                <span>{t('projectOrg.unarchive')}</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                data-testid={`recent-projects-card-archive-${project.id}`}
+                                onClick={() => {
+                                  setMenuOpenId(null);
+                                  void projectOrg.archiveProject(project.id);
+                                }}
+                              >
+                                <Icon name="inbox-archive" size={14} />
+                                <span>{t('projectOrg.archive')}</span>
+                              </button>
+                            )}
+                          </>
+                        );
+                      })() : null}
+            {onDelete ? (
                         <button
                           type="button"
                           role="menuitem"

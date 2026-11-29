@@ -9,9 +9,20 @@ import { reportProjectFailure } from '../../observability/experience-diagnostics
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import type { ProjectDisplayStatus, WorkspaceCollabContext } from '@open-design/contracts';
+import type {
+  ProjectDisplayStatus,
+  ProjectGroup,
+  ProjectOrgItem,
+  ProjectTaskState,
+  WorkspaceCollabContext,
+} from '@open-design/contracts';
 
 import { useT } from '../../i18n';
+import {
+  PROJECT_GROUP_COLOR_SWATCH,
+  PROJECT_TASK_STATE_COLOR,
+} from '../../state/project-organization';
+import orgStyles from './ProjectOrgRail.module.css';
 import { Icon } from '../Icon';
 import {
   hasAwaitingReplyTag,
@@ -66,6 +77,10 @@ export function openRailRecentRowMenu(rowId: string) {
 }
 export function closeRailRecentRowMenu(rowId: string) {
   releasePopup(rowId, 'menu');
+}
+/** Dismiss whichever preview card or ⋮ menu is currently open (e.g. when a drag starts). */
+export function dismissRailRecentPopups() {
+  claimPopup(null);
 }
 
 /** Gap between the rail's right edge and the popup that hangs off it (per
@@ -151,6 +166,16 @@ export function RailRecentRow({
   onDuplicate,
   onMoveToTeam,
   onDelete,
+  orgItem,
+  groups,
+  popupRowKey,
+  suppressHoverPreview = false,
+  hideFocusPinBadge = false,
+  onTogglePin,
+  onSetTaskState,
+  onMoveToGroup,
+  onArchive,
+  onUnarchive,
 }: {
   project: Project;
   workspaceContext?: WorkspaceCollabContext | null;
@@ -182,8 +207,21 @@ export function RailRecentRow({
    *  own — the confirmation is the shared project delete dialog, the same one
    *  the project cards open. */
   onDelete?: (project: Project) => void;
+  /** Personal organization state for this project (optional; omitted in legacy flat mode). */
+  orgItem?: ProjectOrgItem;
+  groups?: readonly ProjectGroup[];
+  /** Override the popup claim key when the same project appears in Focus + a Group. */
+  popupRowKey?: string;
+  suppressHoverPreview?: boolean;
+  hideFocusPinBadge?: boolean;
+  onTogglePin?: (projectId: string, pinned: boolean) => void;
+  onSetTaskState?: (projectId: string, taskState: ProjectTaskState) => void;
+  onMoveToGroup?: (projectId: string, groupId: string | null) => void;
+  onArchive?: (project: Project) => void;
+  onUnarchive?: (projectId: string) => void;
 }) {
   const t = useT();
+  const effectiveRowKey = popupRowKey ?? project.id;
   useEffect(() => {
     if (runStatus) reportProjectFailure({ id: project.id,
       status: { value: runStatus, runId, updatedAt: project.status?.updatedAt } }, 'recent_rail');
@@ -200,8 +238,8 @@ export function RailRecentRow({
     popupClaimListeners.add(listener);
     return () => { popupClaimListeners.delete(listener); };
   }, []);
-  const ownsPreview = claim?.rowId === project.id && claim.kind === 'preview';
-  const menuOpen = claim?.rowId === project.id && claim.kind === 'menu';
+  const ownsPreview = claim?.rowId === effectiveRowKey && claim.kind === 'preview';
+  const menuOpen = claim?.rowId === effectiveRowKey && claim.kind === 'menu';
   const rootRef = useRef<HTMLDivElement | null>(null);
   // The menu opens where the preview would have been (per product), which puts
   // it outside the rail — so it needs its own anchor, frozen when the menu
@@ -216,7 +254,13 @@ export function RailRecentRow({
       return;
     }
     const rect = rootRef.current?.getBoundingClientRect();
-    if (rect) setMenuAnchor({ top: rect.top + rect.height / 2, left: rect.right + POPUP_GAP_PX });
+    if (rect) {
+      const clampedTop = Math.min(
+        Math.max(rect.top + rect.height / 2, 160),
+        Math.max(160, window.innerHeight - 180),
+      );
+      setMenuAnchor({ top: clampedTop, left: rect.right + POPUP_GAP_PX });
+    }
   }, [menuOpen]);
   const [renaming, setRenaming] = useState(false);
   const [draftName, setDraftName] = useState(project.name);
@@ -226,15 +270,15 @@ export function RailRecentRow({
     return () => {
       // A row that leaves (the list re-sorts, the rail closes) must not leave
       // its popup claimed, or nothing else could ever open one.
-      if (popupClaim?.rowId === project.id) claimPopup(null);
+      if (popupClaim?.rowId === effectiveRowKey) claimPopup(null);
     };
-  }, [project.id]);
+  }, [effectiveRowKey]);
 
   // Close the menu on an outside click, the way every other rail popover does.
   useEffect(() => {
     if (!menuOpen) return undefined;
     function close() {
-      releasePopup(project.id, 'menu');
+      releasePopup(effectiveRowKey, 'menu');
     }
     function onDocPointerDown(event: PointerEvent) {
       const target = event.target as Node;
@@ -244,20 +288,24 @@ export function RailRecentRow({
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') close();
     }
+    function onScroll(event: Event) {
+      if (event.target instanceof Node && menuRef.current?.contains(event.target)) return;
+      close();
+    }
     document.addEventListener('pointerdown', onDocPointerDown);
     document.addEventListener('keydown', onKeyDown);
     // Its anchor is a snapshot of the row's position, so anything that moves
     // the row (the rail list scrolling, the page behind it) would leave the
     // menu stranded. Dismiss instead of chasing.
-    document.addEventListener('scroll', close, true);
+    document.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', close);
     return () => {
       document.removeEventListener('pointerdown', onDocPointerDown);
       document.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('scroll', close, true);
+      document.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', close);
     };
-  }, [menuOpen, project.id]);
+  }, [menuOpen, effectiveRowKey]);
 
   useEffect(() => {
     if (!renaming) return;
@@ -272,14 +320,23 @@ export function RailRecentRow({
     onRename?.(project.id, next);
   }
 
-  const hasMenu = Boolean(onRename || onDuplicate || onDelete || (moveToTeamAvailable && onMoveToTeam));
+  const hasOrgMenu = Boolean(
+    onTogglePin || onSetTaskState || onMoveToGroup || onArchive || onUnarchive,
+  );
+  const hasMenu = Boolean(
+    onRename || onDuplicate || onDelete || (moveToTeamAvailable && onMoveToTeam) || hasOrgMenu,
+  );
   const foreignTitle = ownedBySelf ? undefined : t('recentProjects.ownOnlyMutation');
+  const isArchived = orgItem?.archivedAt != null;
+  const isPinned = orgItem?.pinned === true;
+  const taskState: ProjectTaskState = orgItem?.taskState ?? 'none';
 
   return (
     <div
       ref={rootRef}
       className="entry-nav-rail__recent-row"
       onPointerEnter={(event) => {
+        if (suppressHoverPreview) return;
         // Touch has no hover to leave; the panel would stick until the next tap.
         if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
         // An OPEN MENU OUTRANKS A HOVER (per product: 弹窗和 hover 的预览互斥,
@@ -291,12 +348,12 @@ export function RailRecentRow({
         if (popupClaim?.kind === 'menu') return;
         const rect = event.currentTarget.getBoundingClientRect();
         setAnchor({ top: rect.top + rect.height / 2, left: rect.right + POPUP_GAP_PX });
-        claimPopup({ rowId: project.id, kind: 'preview' });
+        claimPopup({ rowId: effectiveRowKey, kind: 'preview' });
         void resolveCover();
       }}
       onPointerLeave={() => {
         setAnchor(null);
-        releasePopup(project.id, 'preview');
+        releasePopup(effectiveRowKey, 'preview');
       }}
     >
       {renaming ? (
@@ -306,7 +363,9 @@ export function RailRecentRow({
           value={draftName}
           onChange={(event) => setDraftName(event.target.value)}
           onBlur={commitRename}
+          onPointerDown={(event) => event.stopPropagation()}
           onKeyDown={(event) => {
+            event.stopPropagation();
             if (event.key === 'Enter') {
               event.preventDefault();
               commitRename();
@@ -359,6 +418,19 @@ export function RailRecentRow({
               testId="entry-nav-recent-reply-tag"
             />
           ) : null}
+          {!isArchived && taskState !== 'none' ? (
+            <span
+              className={orgStyles.taskDot}
+              style={{ backgroundColor: PROJECT_TASK_STATE_COLOR[taskState] }}
+              aria-hidden
+              data-testid={`entry-nav-task-dot-${taskState}`}
+            />
+          ) : null}
+          {!isArchived && isPinned && !hideFocusPinBadge ? (
+            <span className={orgStyles.pinGlyph} aria-hidden>
+              <Icon name="star" size={11} />
+            </span>
+          ) : null}
           {/* Completed, unread: the dot at the row's end. The section spends
               it when the row opens the project (`acknowledgeProjectCompletion`
               in the shared run-status store), which is also what drops it from
@@ -383,10 +455,11 @@ export function RailRecentRow({
           /* Click only (per product: 点击那三个小点之后才展开弹窗). Opening on
              hover put the menu one stray pointer-move away from closing, which
              is what made it impossible to click through to. */
+          onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => {
             event.stopPropagation();
-            if (menuOpen) releasePopup(project.id, 'menu');
-            else claimPopup({ rowId: project.id, kind: 'menu' });
+            if (menuOpen) releasePopup(effectiveRowKey, 'menu');
+            else claimPopup({ rowId: effectiveRowKey, kind: 'menu' });
           }}
         >
           <MoreDotsMark />
@@ -407,7 +480,12 @@ export function RailRecentRow({
           className="entry-nav-rail__recent-menu"
           role="menu"
           data-testid="entry-nav-recent-menu"
-          style={{ top: menuAnchor.top, left: menuAnchor.left }}
+          style={{
+            top: menuAnchor.top,
+            left: menuAnchor.left,
+            maxHeight: 'calc(100vh - 32px)',
+            overflowY: 'auto',
+          }}
         >
           {onRename ? (
             <button
@@ -416,7 +494,7 @@ export function RailRecentRow({
               disabled={!ownedBySelf}
               title={foreignTitle}
               onClick={() => {
-                releasePopup(project.id, 'menu');
+                releasePopup(effectiveRowKey, 'menu');
                 setDraftName(project.name);
                 setRenaming(true);
               }}
@@ -432,7 +510,7 @@ export function RailRecentRow({
               disabled={!ownedBySelf}
               title={foreignTitle}
               onClick={() => {
-                releasePopup(project.id, 'menu');
+                releasePopup(effectiveRowKey, 'menu');
                 onDuplicate(project);
               }}
             >
@@ -453,7 +531,7 @@ export function RailRecentRow({
               title={foreignTitle}
               data-testid="entry-nav-recent-move-to-team"
               onClick={() => {
-                releasePopup(project.id, 'menu');
+                releasePopup(effectiveRowKey, 'menu');
                 onMoveToTeam(project);
               }}
             >
@@ -478,6 +556,125 @@ export function RailRecentRow({
               )}
             </div>
           ) : null}
+          {hasOrgMenu ? (
+            <>
+              <div className={orgStyles.rowMenuDivider} role="separator" />
+              {!isArchived && onTogglePin ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="entry-nav-recent-toggle-pin"
+                  onClick={() => {
+                    releasePopup(effectiveRowKey, 'menu');
+                    onTogglePin(project.id, !isPinned);
+                  }}
+                >
+                  <Icon name="star" size={14} />
+                  <span>{isPinned ? t('projectOrg.unpin') : t('projectOrg.pin')}</span>
+                </button>
+              ) : null}
+              {!isArchived && onSetTaskState ? (
+                <>
+                  <div className={orgStyles.rowMenuSubLabel}>{t('projectOrg.taskState')}</div>
+                  <div className={orgStyles.taskChipRow} role="group" aria-label={t('projectOrg.taskState')}>
+                    {(
+                      [
+                        ['none', 'projectOrg.taskNone'],
+                        ['todo', 'projectOrg.taskTodo'],
+                        ['doing', 'projectOrg.taskDoing'],
+                        ['done', 'projectOrg.taskDone'],
+                      ] as const
+                    ).map(([value, labelKey]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className={`${orgStyles.taskChipBtn}${taskState === value ? ` ${orgStyles.taskChipBtnActive}` : ''}`}
+                        data-testid={`entry-nav-task-state-${value}`}
+                        onClick={() => {
+                          releasePopup(effectiveRowKey, 'menu');
+                          onSetTaskState(project.id, value);
+                        }}
+                      >
+                        {t(labelKey)}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+              {onMoveToGroup && groups && groups.length > 0 ? (
+                <>
+                  <div className={orgStyles.rowMenuSubLabel}>{t('projectOrg.moveToGroup')}</div>
+                  <div className={orgStyles.moveGroupList}>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="entry-nav-move-group-none"
+                      onClick={() => {
+                        releasePopup(effectiveRowKey, 'menu');
+                        onMoveToGroup(project.id, null);
+                      }}
+                    >
+                      <Icon name="folder" size={13} />
+                      <span>{t('projectOrg.ungrouped')}</span>
+                      {!isArchived && !orgItem?.groupId ? (
+                        <span className={orgStyles.moveGroupCheck} aria-hidden>✓</span>
+                      ) : null}
+                    </button>
+                    {groups.map((group) => (
+                      <button
+                        key={group.id}
+                        type="button"
+                        role="menuitem"
+                        data-testid={`entry-nav-move-group-${group.id}`}
+                        onClick={() => {
+                          releasePopup(effectiveRowKey, 'menu');
+                          onMoveToGroup(project.id, group.id);
+                        }}
+                      >
+                        <span
+                          className={orgStyles.groupDot}
+                          style={{ backgroundColor: PROJECT_GROUP_COLOR_SWATCH[group.color] }}
+                          aria-hidden
+                        />
+                        <span>{group.name}</span>
+                        {!isArchived && orgItem?.groupId === group.id ? (
+                          <span className={orgStyles.moveGroupCheck} aria-hidden>✓</span>
+                        ) : null}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+              {isArchived && onUnarchive ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="entry-nav-recent-unarchive"
+                  onClick={() => {
+                    releasePopup(effectiveRowKey, 'menu');
+                    onUnarchive(project.id);
+                  }}
+                >
+                  <Icon name="inbox-unarchive" size={14} />
+                  <span>{t('projectOrg.unarchive')}</span>
+                </button>
+              ) : !isArchived && onArchive ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="entry-nav-recent-archive"
+                  onClick={() => {
+                    releasePopup(effectiveRowKey, 'menu');
+                    onArchive(project);
+                  }}
+                >
+                  <Icon name="inbox-archive" size={14} />
+                  <span>{t('projectOrg.archive')}</span>
+                </button>
+              ) : null}
+              <div className={orgStyles.rowMenuDivider} role="separator" />
+            </>
+          ) : null}
           {onDelete ? (
             <button
               type="button"
@@ -486,7 +683,7 @@ export function RailRecentRow({
               disabled={!ownedBySelf}
               title={foreignTitle}
               onClick={() => {
-                releasePopup(project.id, 'menu');
+                releasePopup(effectiveRowKey, 'menu');
                 onDelete(project);
               }}
             >
@@ -504,7 +701,7 @@ export function RailRecentRow({
           a local stacking context (the same reason the community preview modal
           portals out). Rendered only while hovered, so a rail full of rows never
           holds a dozen idle <img> elements alive. */}
-      {anchor && ownsPreview && typeof document !== 'undefined' ? createPortal(
+      {!suppressHoverPreview && anchor && ownsPreview && typeof document !== 'undefined' ? createPortal(
         <ProjectHoverPreviewCard
           project={project}
           cover={hoverCover}

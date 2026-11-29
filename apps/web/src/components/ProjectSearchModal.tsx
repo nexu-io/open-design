@@ -21,10 +21,15 @@ import { useT } from '../i18n';
 import { relativeTimeLong } from '../utils/chatTime';
 import { projectCover, projectCategory, ProjectTag } from './RecentProjectsStrip';
 import type { WorkspaceCollabContext } from '@open-design/contracts';
+import {
+  PROJECT_GROUP_COLOR_SWATCH,
+  type ProjectOrganizationController,
+} from '../state/project-organization';
 
 interface Props {
   projects: Project[];
   workspaceContext?: WorkspaceCollabContext | null;
+  projectOrg?: ProjectOrganizationController;
   onOpenProject: (id: string) => Promise<boolean> | Promise<void> | boolean | void;
   onClose: () => void;
 }
@@ -47,6 +52,7 @@ export function buildProjectSearchCatalog(
 export function ProjectSearchModal({
   projects,
   workspaceContext = null,
+  projectOrg,
   onOpenProject,
   onClose,
 }: Props) {
@@ -73,11 +79,21 @@ export function ProjectSearchModal({
   }, [onClose]);
 
   const filtered = useMemo(() => {
-    const sorted = [...projects].sort((a, b) => b.updatedAt - a.updatedAt);
+    const sorted = [...projects].sort((a, b) => {
+      const archivedA = projectOrg?.itemsById.get(a.id)?.archivedAt != null ? 1 : 0;
+      const archivedB = projectOrg?.itemsById.get(b.id)?.archivedAt != null ? 1 : 0;
+      if (archivedA !== archivedB) return archivedA - archivedB;
+      return b.updatedAt - a.updatedAt;
+    });
     const q = query.trim().toLowerCase();
     if (q.length === 0) return sorted;
-    return sorted.filter((p) => (p.name || '').toLowerCase().includes(q));
-  }, [projects, query]);
+    return sorted.filter((p) => {
+      if ((p.name || '').toLowerCase().includes(q)) return true;
+      const groupId = projectOrg?.itemsById.get(p.id)?.groupId;
+      const groupName = groupId ? projectOrg?.groupsById.get(groupId)?.name : undefined;
+      return Boolean(groupName && groupName.toLowerCase().includes(q));
+    });
+  }, [projects, projectOrg, query]);
 
   // A new query re-ranks the list, so the old index would point at an
   // unrelated row (or past the end) — always restart at the top match.
@@ -153,6 +169,9 @@ export function ProjectSearchModal({
               const showImage =
                 (cover.kind === 'image' || cover.kind === 'logo') && Boolean(cover.src);
               const active = index === activeIndex;
+              const orgItem = projectOrg?.itemsById.get(project.id);
+              const group = orgItem?.groupId ? projectOrg?.groupsById.get(orgItem.groupId) : undefined;
+              const isArchived = orgItem?.archivedAt != null;
               return (
                 <button
                   key={project.id}
@@ -179,6 +198,40 @@ export function ProjectSearchModal({
                   <span className="project-search-item-name">
                     {project.name || t('chat.untitledConversation')}
                   </span>
+                  {group ? (
+                    <span
+                      className="project-search-item-tag"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, opacity: 0.85 }}
+                      data-testid={`project-search-group-${project.id}`}
+                    >
+                      <span
+                        style={{
+                          width: 7,
+                          height: 7,
+                          borderRadius: 999,
+                          backgroundColor: PROJECT_GROUP_COLOR_SWATCH[group.color],
+                          display: 'inline-block',
+                        }}
+                        aria-hidden
+                      />
+                      <span>{group.name}</span>
+                    </span>
+                  ) : null}
+                  {isArchived ? (
+                    <span
+                      className="project-search-item-tag"
+                      style={{
+                        fontSize: 11,
+                        padding: '1px 6px',
+                        borderRadius: 999,
+                        border: '1px solid currentColor',
+                        opacity: 0.72,
+                      }}
+                      data-testid={`project-search-archived-${project.id}`}
+                    >
+                      {t('projectOrg.archivedBadge')}
+                    </span>
+                  ) : null}
                   <span className="project-search-item-tag">
                     <ProjectTag category={projectCategory(project)} />
                   </span>

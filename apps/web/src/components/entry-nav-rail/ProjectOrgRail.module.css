@@ -1,0 +1,627 @@
+/* Project organization enhancements inside the entry nav rail:
+   - Header bar with quick "+ New group" trigger
+   - Inline group creator with color swatches
+   - Focus / Active tasks section
+   - Draggable single-level groups + sortable rows
+   - Archived section + drop-to-archive zone + undo toast
+   Does NOT touch existing `.entry-nav-rail__recent*` measurement declarations. */
+
+.headRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.headRow > :global(.entry-nav-rail__recent-head) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.newGroupBtn {
+  appearance: none;
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  margin-right: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--rail-ink-quiet);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out);
+}
+
+.newGroupBtn:hover {
+  background: color-mix(in srgb, var(--text-strong) 10%, transparent);
+  color: var(--text-strong);
+}
+
+.createForm {
+  margin: 4px 6px 6px 8px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border-soft);
+  background: color-mix(in srgb, var(--text-strong) 4%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.createInput {
+  width: 100%;
+  box-sizing: border-box;
+  height: 30px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel, transparent);
+  color: var(--text-strong);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.createInput:focus {
+  border-color: var(--text-strong);
+}
+
+.swatchRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatchBtn {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 100ms ease, box-shadow 100ms ease;
+}
+
+.swatchBtn:hover {
+  transform: scale(1.12);
+}
+
+.swatchBtnActive {
+  box-shadow: 0 0 0 2px var(--bg-panel, #18181b), 0 0 0 3.5px var(--text-strong);
+}
+
+.createActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.createCancelBtn,
+.createSubmitBtn {
+  appearance: none;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 0;
+}
+
+.createCancelBtn {
+  background: transparent;
+  color: var(--rail-ink-quiet);
+}
+
+.createCancelBtn:hover {
+  background: color-mix(in srgb, var(--text-strong) 8%, transparent);
+  color: var(--text-strong);
+}
+
+.createSubmitBtn {
+  background: var(--text-strong);
+  color: var(--bg-panel, #fff);
+}
+
+.createSubmitBtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Focus / Active task zone */
+.focusZone {
+  margin: 2px 0 6px;
+  padding: 4px 0;
+  border-radius: 10px;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.focusZoneOver {
+  background: color-mix(in srgb, #3b82f6 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #3b82f6 45%, transparent);
+}
+
+.sectionMiniHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 10px 4px 16px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--rail-ink-quiet);
+  user-select: none;
+}
+
+.sectionMiniHeadLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sectionMiniCount {
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.72;
+}
+
+.dropHint {
+  margin: 2px 8px 4px 16px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px dashed color-mix(in srgb, var(--text-strong) 24%, transparent);
+  font-size: 11.5px;
+  color: var(--rail-ink-quiet);
+  text-align: center;
+}
+
+/* Group block */
+.groupBlock {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 2px;
+  border-radius: 10px;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.groupBlockOver {
+  background: color-mix(in srgb, var(--text-strong) 7%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-strong) 22%, transparent);
+}
+
+.groupBlockDragging {
+  opacity: 0.4;
+}
+
+.groupHeader {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 6px 4px 10px;
+  gap: 6px;
+  border-radius: 10px;
+  color: var(--rail-ink-quiet);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out);
+}
+
+.groupHeader:hover {
+  background: color-mix(in srgb, var(--text-strong) 8%, transparent);
+  color: var(--text-strong);
+}
+
+.groupToggleBtn {
+  appearance: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.groupChevron {
+  flex: 0 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.72;
+}
+
+.groupDot {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+}
+
+.groupName {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.groupCount {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.65;
+}
+
+.groupLiveDot {
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #3b82f6;
+}
+
+.groupMoreBtn {
+  appearance: none;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--rail-ink-quiet);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 120ms ease, background-color 120ms ease;
+}
+
+.groupHeader:hover .groupMoreBtn,
+.groupMoreBtn:focus-visible,
+.groupMoreBtn[aria-expanded='true'] {
+  opacity: 1;
+}
+
+.groupMoreBtn:hover {
+  background: color-mix(in srgb, var(--text-strong) 10%, transparent);
+  color: var(--text-strong);
+}
+
+.groupRenameInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 26px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel, transparent);
+  color: var(--text-strong);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.groupChildren {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 2px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.groupEmptyHint {
+  padding: 6px 10px 6px 18px;
+  font-size: 11.5px;
+  color: var(--rail-ink-quiet);
+  opacity: 0.65;
+}
+
+.ungroupedZone {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: 10px;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.ungroupedZoneOver {
+  background: color-mix(in srgb, var(--text-strong) 6%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-strong) 20%, transparent);
+}
+
+.sortableRow {
+  list-style: none;
+  border-radius: 12px;
+}
+
+.sortableRowDragging {
+  opacity: 0.35;
+}
+
+/* Archived section + drop zone */
+.archiveZone {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--text-strong) 8%, transparent);
+  border-radius: 10px;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.archiveZoneOver {
+  background: color-mix(in srgb, #f59e0b 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #f59e0b 55%, transparent);
+}
+
+.archiveToggle {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px 6px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--rail-ink-quiet);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.archiveToggle:hover {
+  background: color-mix(in srgb, var(--text-strong) 8%, transparent);
+  color: var(--text-strong);
+}
+
+.archiveToggleLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.archiveList {
+  list-style: none;
+  margin: 0;
+  padding: 2px 0 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  opacity: 0.82;
+}
+
+/* Portalled group popover menu */
+.groupMenu {
+  position: fixed;
+  z-index: 1210;
+  min-width: 176px;
+  padding: 6px;
+  border-radius: var(--radius-lg, 12px);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated, var(--bg-panel, #1f1f23));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.groupMenuSectionLabel {
+  padding: 4px 8px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--rail-ink-quiet);
+}
+
+.groupMenuSwatches {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 8px 6px;
+}
+
+.groupMenuBtn {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.groupMenuBtn:hover {
+  background: color-mix(in srgb, var(--text-strong) 10%, transparent);
+  color: var(--text-strong);
+}
+
+.groupMenuBtnDanger {
+  color: var(--red, #f04142);
+}
+
+.groupMenuBtnDanger:hover {
+  background: color-mix(in srgb, var(--red, #f04142) 12%, transparent);
+  color: var(--red, #f04142);
+}
+
+/* Row menu extensions (shared with RailRecentRow) */
+.rowMenuDivider {
+  height: 1px;
+  margin: 4px 6px;
+  background: color-mix(in srgb, var(--text-strong) 10%, transparent);
+}
+
+.rowMenuSubLabel {
+  padding: 4px 8px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--rail-ink-quiet);
+}
+
+.taskChipRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  padding: 2px 6px 4px;
+}
+
+.taskChipBtn {
+  appearance: none;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center !important;
+  padding: 4px 4px !important;
+  border-radius: 6px !important;
+  border: 1px solid transparent !important;
+  font-size: 11px !important;
+  line-height: 1.2;
+  color: var(--rail-ink-quiet);
+  background: transparent;
+  cursor: pointer;
+}
+
+.taskChipBtnActive {
+  border-color: color-mix(in srgb, var(--text-strong) 25%, transparent) !important;
+  background: color-mix(in srgb, var(--text-strong) 12%, transparent) !important;
+  color: var(--text-strong) !important;
+  font-weight: 600;
+}
+
+.moveGroupList {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 144px;
+  overflow-y: auto;
+}
+
+.moveGroupCheck {
+  margin-left: auto;
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+/* Trailing task-state dot on RailRecentRow */
+.taskDot {
+  flex: 0 0 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+}
+
+.pinGlyph {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  color: var(--rail-ink-quiet);
+  opacity: 0.72;
+}
+
+/* Drag overlay ghost pill */
+.dragOverlay {
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 220px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated, var(--bg-panel, #1f1f23));
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Undo archive toast inside rail */
+.undoToast {
+  margin: 6px 4px 2px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated, var(--bg-panel, #1f1f23));
+  color: var(--text-strong);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.undoToastText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.undoToastBtn {
+  appearance: none;
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text-strong) 14%, transparent);
+  color: var(--text-strong);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.undoToastBtn:hover {
+  background: color-mix(in srgb, var(--text-strong) 22%, transparent);
+}
+
+.errorBanner {
+  margin: 6px 4px 2px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--red, #f04142) 40%, transparent);
+  background: color-mix(in srgb, var(--red, #f04142) 10%, transparent);
+  color: var(--red, #f04142);
+  font-size: 11.5px;
+  line-height: 1.35;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  word-break: break-word;
+}
+
+.errorDismissBtn {
+  appearance: none;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}

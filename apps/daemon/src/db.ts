@@ -662,6 +662,43 @@ function migrate(db: SqliteDb): void {
     FOREIGN KEY(comment_id) REFERENCES preview_comments(id) ON DELETE CASCADE
   )`);
 
+  // Personal per-workspace project organization (virtual groups, manual
+  // ordering, lightweight task/focus state, and soft archive). Intentionally
+  // decoupled from `projects` and physical disk directories so team-shared
+  // projects not yet materialized locally can still be organized without
+  // mutating shared metadata or requiring project write permissions.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS project_groups (
+      id TEXT PRIMARY KEY,
+      scope_key TEXT NOT NULL,
+      name TEXT NOT NULL,
+      color TEXT NOT NULL DEFAULT 'slate',
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      collapsed INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_project_groups_scope_order
+      ON project_groups(scope_key, sort_order ASC, created_at ASC);
+
+    CREATE TABLE IF NOT EXISTS project_org_items (
+      scope_key TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      group_id TEXT,
+      sort_order INTEGER,
+      pinned INTEGER NOT NULL DEFAULT 0,
+      task_state TEXT NOT NULL DEFAULT 'none' CHECK (task_state IN ('none', 'todo', 'doing', 'done')),
+      archived_at INTEGER,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (scope_key, project_id),
+      FOREIGN KEY(group_id) REFERENCES project_groups(id) ON DELETE SET NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_project_org_items_scope_group
+      ON project_org_items(scope_key, group_id, sort_order ASC);
+  `);
+
   const deploymentCols = db.prepare(`PRAGMA table_info(deployments)`).all() as DbRow[];
   if (!deploymentCols.some((c: DbRow) => c.name === 'status')) {
     db.exec(`ALTER TABLE deployments ADD COLUMN status TEXT NOT NULL DEFAULT 'ready'`);
