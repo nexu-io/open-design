@@ -9,7 +9,11 @@ import {
   dropRejectedListModelsFlag,
   resolveListModelsArgs,
 } from '../../src/runtimes/detection.js';
-import { openCodePrivateConfigHome } from '../../src/runtimes/opencode-permissions.js';
+import {
+  createOpenCodeConfigHome,
+  openCodePrivateConfigHome,
+  releaseOpenCodeConfigHome,
+} from '../../src/runtimes/opencode-permissions.js';
 import { agentCapabilities } from '../../src/runtimes/capabilities.js';
 import {
   getRememberedLiveModels,
@@ -96,16 +100,37 @@ test('opencode model listing recovers when the installed build rejects --verbose
   assert.equal(dropRejectedListModelsFlag(['models', '--verbose'], new Error('spawn ENOENT')), null);
 });
 
-test('BYOK OpenCode runs get a private config home per run', () => {
-  const first = openCodePrivateConfigHome('6d1c2a3b-0000-4000-8000-000000000001', '/tmp/od-root');
-  const second = openCodePrivateConfigHome('6d1c2a3b-0000-4000-8000-000000000002', '/tmp/od-root');
-  assert.equal(first, '/tmp/od-root/od-opencode-6d1c2a3b-0000-4000-8000-000000000001-config');
+test('BYOK OpenCode runs get a private config home under the daemon data root', () => {
+  const root = '/data/.od/agent-runtime/opencode/config-home';
+  const first = openCodePrivateConfigHome('6d1c2a3b-0000-4000-8000-000000000001', root);
+  const second = openCodePrivateConfigHome('6d1c2a3b-0000-4000-8000-000000000002', root);
+  assert.equal(first, `${root}/6d1c2a3b-0000-4000-8000-000000000001`);
   assert.equal(first === second, false);
   // A run id can never escape the root the daemon allocated.
-  assert.equal(
-    openCodePrivateConfigHome('../../etc', '/tmp/od-root'),
-    '/tmp/od-root/od-opencode-.._.._etc-config',
-  );
+  assert.equal(openCodePrivateConfigHome('../../etc', root), `${root}/.._.._etc`);
+});
+
+test('BYOK OpenCode config home needs an explicit daemon data root', () => {
+  // The host temporary directory is not a daemon data root: in sandbox mode it
+  // is a host path outside the sandbox, and every run would leave a directory
+  // there instead of under OD_DATA_DIR.
+  assert.throws(() => openCodePrivateConfigHome('run-1', ''), /daemon data root/u);
+});
+
+test('BYOK OpenCode config home is released once and idempotently', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'od-opencode-config-home-'));
+  try {
+    const dir = await createOpenCodeConfigHome('run-1', root);
+    assert.equal(existsSync(dir), true);
+    releaseOpenCodeConfigHome(dir);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(existsSync(dir), false);
+    // The other exit path may release the same home again; that must be a no-op.
+    releaseOpenCodeConfigHome(dir);
+    releaseOpenCodeConfigHome(null);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('opencode args pass model-supported variants without changing the default argv', () => {
@@ -656,6 +681,55 @@ test('qoder adapter does not define static secret env', () => {
     (qoder as TestAgentDef & { env?: Record<string, string> }).env?.QODER_PERSONAL_ACCESS_TOKEN,
     undefined,
   );
+});
+
+test('detectAgents keeps the live OpenCode catalog when 2.x rejects models --verbose', async () => {
+  // Regression seam for the reported catalog fallback: OpenCode 2.4.2 answers
+  // `models --verbose` with "Unrecognized flag" and prints nothing, so the whole
+  // listing used to be swallowed and replaced by the static hint list.
+  if (process.platform === 'win32') return;
+  const dir = mkdtempSync(join(tmpdir(), 'od-opencode-models-'));
+  const previousPath = process.env.PATH;
+  const previousAgentHome = process.env.OD_AGENT_HOME;
+  try {
+    writeFileSync(
+      join(dir, 'opencode'),
+      `#!/bin/sh
+case "$1" in
+  --version) echo "opencode v2.4.2" ;;
+  models)
+    if [ "$2" = "--verbose" ]; then
+      echo "Unrecognized flag: --verbose in command opencode models" >&2
+      exit 1
+    fi
+    echo "bifrost/tokenrouter/deepseek-v4.1-flash-1017-free"
+    ;;
+esac
+exit 0
+`,
+      { mode: 0o755 },
+    );
+    chmodSync(join(dir, 'opencode'), 0o755);
+    process.env.OD_AGENT_HOME = dir;
+    process.env.PATH = dir;
+    agentCapabilities.delete('opencode');
+
+    const agents = await detectAgents();
+    const detected = agents.find((agent) => agent.id === 'opencode');
+    assert.ok(detected);
+    assert.equal(detected.available, true);
+    assert.equal(detected.modelsSource, 'live');
+    assert.ok(
+      detected.models.some((model) => model.id === 'bifrost/tokenrouter/deepseek-v4.1-flash-1017-free'),
+      'the account catalog must survive a rejected optional flag',
+    );
+  } finally {
+    process.env.PATH = previousPath;
+    if (previousAgentHome === undefined) delete process.env.OD_AGENT_HOME;
+    else process.env.OD_AGENT_HOME = previousAgentHome;
+    agentCapabilities.delete('opencode');
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('detectAgents keeps qoder unavailable with fallback metadata when qodercli is missing', async () => {

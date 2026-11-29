@@ -15,7 +15,7 @@ import {
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { delimiter, join, resolve } from 'node:path';
+import { delimiter, join, resolve, sep } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   composeLiveInstructionPrompt,
@@ -936,10 +936,19 @@ process.stdin.on('end', () => {
         // BYOK owns the provider, so the run must not read the user's global
         // OpenCode config (a config written for another major aborts the run
         // with an error that names the user's own file).
-        expect(childEnv.xdgConfigHome.startsWith(join(tmpdir(), 'od-opencode-'))).toBe(true);
-        expect(childEnv.xdgConfigHome.endsWith('-config')).toBe(true);
+        // Daemon-managed state belongs under OD_DATA_DIR — never the host temp
+        // directory, which in sandbox mode is outside the sandbox root.
+        const configHomeRoot = join(
+          process.env.OD_DATA_DIR!,
+          'agent-runtime',
+          'opencode',
+          'config-home',
+        );
+        expect(childEnv.xdgConfigHome.startsWith(`${configHomeRoot}${sep}`)).toBe(true);
         expect(childEnv.opencodeConfigDir).toBe(childEnv.xdgConfigHome);
         expect(childEnv.opencodeConfig).toBe('');
+        // The lease is released when the run closes; rm is async, so poll.
+        await expect.poll(() => existsSync(childEnv.xdgConfigHome), { timeout: 5000 }).toBe(false);
 
         const parsed = JSON.parse(await fsp.readFile(envFile, 'utf8')) as {
           provider?: Record<string, unknown>;

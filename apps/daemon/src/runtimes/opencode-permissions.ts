@@ -1,5 +1,4 @@
-import { lstat, realpath } from 'node:fs/promises';
-import os from 'node:os';
+import { lstat, mkdir, realpath, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { agentCapabilities } from './capabilities.js';
 import { execAgentFile } from './invocation.js';
@@ -238,12 +237,43 @@ export function openCodeSystemTempDirectories(
  *     ↳ Unrecognized keys: …" — and the error names the user's own file, which
  *     reads like a provider/API-key fault (#9365).
  *
- * Pointing `XDG_CONFIG_HOME` at a per-run directory removes the input instead
- * of guessing which keys the installed build accepts. Data (`auth.json`,
- * sessions, the session DB) and state live under `XDG_DATA_HOME`/`XDG_STATE_HOME`
- * and are deliberately left alone, so session resume keeps working.
+ * Pointing the child's config dir at a per-run directory removes the input
+ * instead of guessing which keys the installed build accepts. Data
+ * (`auth.json`, sessions, the session DB) and state live under
+ * `XDG_DATA_HOME`/`XDG_STATE_HOME` and are deliberately left alone, so session
+ * resume keeps working.
+ *
+ * `root` is required and must come from the resolved daemon data root: a
+ * daemon-managed directory belongs under `OD_DATA_DIR`, never in the host
+ * temporary directory. In sandbox mode `OD_DATA_DIR` is the sandbox data root,
+ * so the private home stays inside the sandbox and never replaces the
+ * sandbox's own isolated config home with a host path.
  */
-export function openCodePrivateConfigHome(runId: string, tmpRoot?: string): string {
+export function openCodePrivateConfigHome(runId: string, root: string): string {
+  if (!root) throw new Error('openCodePrivateConfigHome requires a daemon data root');
   const safeRunId = String(runId).replace(/[^A-Za-z0-9._-]/gu, '_');
-  return path.join(tmpRoot ?? os.tmpdir(), `od-opencode-${safeRunId}-config`);
+  return path.join(root, safeRunId);
+}
+
+/**
+ * Create the private config home for one run.
+ *
+ * Separate from `openCodePrivateConfigHome` so the caller can allocate as late
+ * as possible — after the pre-spawn cancellation guard — and release the
+ * result through one idempotent owner.
+ */
+export async function createOpenCodeConfigHome(runId: string, root: string): Promise<string> {
+  const dir = openCodePrivateConfigHome(runId, root);
+  await mkdir(dir, { recursive: true });
+  return dir;
+}
+
+/**
+ * Remove a config home created by `createOpenCodeConfigHome`. Idempotent and
+ * never throws: a run must not fail because its scratch directory was already
+ * cleaned up by the other exit path.
+ */
+export function releaseOpenCodeConfigHome(dir: string | null | undefined): void {
+  if (!dir) return;
+  rm(dir, { recursive: true, force: true }).catch(() => {});
 }
