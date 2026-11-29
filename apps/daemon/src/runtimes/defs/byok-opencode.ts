@@ -4,6 +4,7 @@ import {
   appendOpenCodePermissionBypass,
   appendOpenCodeStandalone,
   appendOpenCodeWorkspaceDir,
+  openCodeVersionCapabilities,
 } from '../opencode-permissions.js';
 import { DEFAULT_MODEL_OPTION } from './shared.js';
 import type { RuntimeAgentDef } from '../types.js';
@@ -15,6 +16,7 @@ export const byokOpenCodeAgentDef = {
   fallbackBins: ['opencode'],
   versionArgs: ['--version'],
   ...OPENCODE_PERMISSION_CAPABILITY,
+  versionCapabilities: openCodeVersionCapabilities,
   fallbackModels: [DEFAULT_MODEL_OPTION],
   buildArgs: (_prompt, _imagePaths, _extra, options = {}, runtimeContext = {}) => {
     const args = ['run', '--format', 'json'];

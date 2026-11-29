@@ -162,6 +162,11 @@ export type RuntimeAgentDef = {
   compatibilityProbe?: RuntimeCompatibilityProbe;
   helpArgs?: string[];
   capabilityFlags?: Record<string, string>;
+  // Capabilities implied by the probed CLI version, used as defaults under
+  // the `--help` probe. Observed probe flags override these per key, so a
+  // failed or timed-out `--help` read keeps the installed major's contract
+  // instead of caching an empty map.
+  versionCapabilities?: (version: string | null) => RuntimeCapabilityMap;
   // Flags the CLI accepts but omits from `--help`, so the substring scan in
   // `capabilityFlags` can never see them. Probed by invoking each flag with a
   // value it cannot possibly accept: a build that knows the flag rejects the

@@ -5,8 +5,11 @@ import {
 } from './helpers/test-helpers.js';
 import { writeAntigravityModelSelection } from '../../src/runtimes/defs/antigravity.js';
 import { parseOpenCodeModels } from '../../src/runtimes/defs/opencode.js';
-import { agentCapabilities } from '../../src/runtimes/capabilities.js';
-import { applyOpenCodeWorkspaceEnv } from '../../src/runtimes/opencode-permissions.js';
+import { agentCapabilities, mergeRuntimeCapabilities } from '../../src/runtimes/capabilities.js';
+import {
+  applyOpenCodeWorkspaceEnv,
+  openCodeVersionCapabilities,
+} from '../../src/runtimes/opencode-permissions.js';
 import {
   getRememberedLiveModels,
   rememberLiveModels,
@@ -439,6 +442,51 @@ test('applyOpenCodeWorkspaceEnv pins PWD only for OpenCode 2.x and leaves 1.x / 
   assert.equal(envEmptyCwd.PWD, inheritedPwd);
 
   agentCapabilities.delete('opencode');
+});
+
+test('mergeRuntimeCapabilities preserves version defaults when probes fail and lets observed flags win', () => {
+  assert.equal(mergeRuntimeCapabilities({}, null), null);
+  assert.deepEqual(
+    mergeRuntimeCapabilities({ autoApprove: true, standalone: true }, null),
+    { autoApprove: true, standalone: true },
+  );
+  assert.deepEqual(
+    mergeRuntimeCapabilities({ autoApprove: true, standalone: true }, {}),
+    { autoApprove: true, standalone: true },
+  );
+  assert.deepEqual(
+    mergeRuntimeCapabilities({ autoApprove: true, standalone: true }, { standalone: false }),
+    { autoApprove: true, standalone: false },
+  );
+  assert.deepEqual(
+    mergeRuntimeCapabilities({}, { skipPermissions: true }),
+    { skipPermissions: true },
+  );
+});
+
+test('openCodeVersionCapabilities derives 2.x defaults without overriding 1.x or unknown versions', () => {
+  const expected22Plus = {
+    skipPermissions: false,
+    autoApprove: true,
+    workspaceDir: false,
+    variantFlag: false,
+    pureMode: false,
+    standalone: true,
+  };
+  assert.deepEqual(openCodeVersionCapabilities('opencode v2.4.2'), expected22Plus);
+  assert.deepEqual(openCodeVersionCapabilities('2.3.0'), expected22Plus);
+  assert.deepEqual(openCodeVersionCapabilities('2.2.0'), expected22Plus);
+
+  const expectedPre22 = {
+    ...expected22Plus,
+    standalone: false,
+  };
+  assert.deepEqual(openCodeVersionCapabilities('2.0.24'), expectedPre22);
+  assert.deepEqual(openCodeVersionCapabilities('2.1.0'), expectedPre22);
+
+  assert.deepEqual(openCodeVersionCapabilities('1.18.18'), {});
+  assert.deepEqual(openCodeVersionCapabilities(null), {});
+  assert.deepEqual(openCodeVersionCapabilities('unknown'), {});
 });
 
 // Copilot reads the prompt from stdin when `-p` is omitted entirely

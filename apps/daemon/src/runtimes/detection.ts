@@ -10,7 +10,7 @@ import {
 import { applyAgentLaunchEnv, resolveAgentLaunch } from './launch.js';
 import { spawnEnvForAgent } from './env.js';
 import { probeAgentAuthStatus } from './auth.js';
-import { agentCapabilities } from './capabilities.js';
+import { agentCapabilities, mergeRuntimeCapabilities } from './capabilities.js';
 import { installMetaForAgent } from './metadata.js';
 import {
   forgetUnusableExecutables,
@@ -163,14 +163,33 @@ export async function ensureDetectedRuntimeCapabilities(
   const probeKey = `${agentId}:${context.scope}`;
   const existing = detectedRuntimeCapabilityProbes.get(probeKey);
   if (existing) return existing;
-  const probe = probeCapabilities(def, context.launchPath, context.probeEnv)
-    .then((caps) => {
-      if (caps) {
-        agentCapabilities.set(def.id, caps);
-        detectedRuntimeCapabilityScopes.set(def.id, context.scope);
-      }
-      return caps ? { ...caps } : null;
-    });
+  const versionProbe =
+    def.versionCapabilities
+    && !(
+      detectedRuntimeVersionScopes.get(def.id) === context.scope
+      && detectedRuntimeVersions.get(def.id)?.agentCliVersion
+    )
+      ? ensureDetectedRuntimeVersions(def.id, configuredAgentEnv).catch(() => null)
+      : null;
+  const probe = Promise.all([
+    probeCapabilities(def, context.launchPath, context.probeEnv),
+    versionProbe,
+  ]).then(([probedCaps, probedVersions]) => {
+    const cliVersion =
+      probedVersions?.agentCliVersion
+      ?? (
+        detectedRuntimeVersionScopes.get(def.id) === context.scope
+          ? detectedRuntimeVersions.get(def.id)?.agentCliVersion ?? null
+          : null
+      );
+    const versionCaps = def.versionCapabilities?.(cliVersion) ?? {};
+    const merged = mergeRuntimeCapabilities(versionCaps, probedCaps);
+    if (merged) {
+      agentCapabilities.set(def.id, merged);
+      detectedRuntimeCapabilityScopes.set(def.id, context.scope);
+    }
+    return merged ? { ...merged } : null;
+  });
   detectedRuntimeCapabilityProbes.set(probeKey, probe);
   try {
     return await probe;
@@ -508,9 +527,10 @@ async function probeCapabilities(
     }
     return caps;
   } catch {
-    // If --help fails, leave caps empty so buildArgs falls back to the safe
-    // baseline (no optional flags).
-    return {};
+    // A failed `--help` read is unknown, not "the CLI advertises nothing".
+    // Returning `{}` lets callers cache an empty capability map and downgrade
+    // to legacy assumptions until the scope changes.
+    return null;
   }
 }
 
@@ -720,22 +740,28 @@ async function probe(
   // so a single agent's detection wall is max(help, models, auth) ≈ 5s rather
   // than the sum ≈ 15s. `--help` capabilities are cached on `agentCapabilities`
   // for buildArgs to consult.
+  const versionCaps = def.versionCapabilities?.(outcome.version) ?? {};
   const helpCapsProbe = probeCapabilities(def, launch.launchPath, probeEnv);
+  const effectiveHelpCapsProbe = helpCapsProbe.then((probed) =>
+    mergeRuntimeCapabilities(versionCaps, probed),
+  );
   const [helpCaps, hiddenCaps, modelResult, auth, amrOpenCodeVersion] =
     await Promise.all([
       helpCapsProbe,
       probeHiddenCapabilityFlags(def, launch.launchPath, probeEnv),
-      fetchModels(def, launch.launchPath, probeEnv, helpCapsProbe),
+      fetchModels(def, launch.launchPath, probeEnv, effectiveHelpCapsProbe),
       probeAgentAuthStatus(def, launch.launchPath, probeEnv),
       probeAmrOpenCodeVersion(def, probeEnv),
     ]);
-  // `probeCapabilities` returns null when the agent declares no help metadata;
-  // hidden-flag results still deserve to land, so only collapse to null when
-  // neither probe produced anything.
-  const caps =
+  // `probeCapabilities` returns null when the `--help` read failed or the
+  // agent declares no help metadata; hidden-flag results still deserve to land.
+  // Version defaults come first so a failed `--help` read keeps the installed
+  // major's contract, while observed probe flags override per key.
+  const probedCaps =
     helpCaps || Object.keys(hiddenCaps).length > 0
       ? { ...(helpCaps ?? {}), ...hiddenCaps }
       : null;
+  const caps = mergeRuntimeCapabilities(versionCaps, probedCaps);
   const surfacedModelResult = withRememberedAmrModels(def, probeEnv, modelResult);
   if (caps) {
     agentCapabilities.set(def.id, caps);

@@ -35,6 +35,34 @@ export function appendOpenCodePermissionBypass(args: string[], agentId: string):
   }
 }
 
+/**
+ * Capabilities implied by the OpenCode CLI version, used as fallback defaults
+ * when `run --help` fails or times out.
+ *
+ * OpenCode 2.x removed `--dir`, `--pure`, `--variant`, and
+ * `--dangerously-skip-permissions`, added `--auto`, and added `--standalone`
+ * in 2.2+ for private per-invocation servers. Observed `--help` flags always
+ * override these defaults per key. 1.x and unknown versions return `{}` so
+ * legacy optional flags stay strictly probe-driven.
+ */
+export function openCodeVersionCapabilities(
+  version: string | null | undefined,
+): RuntimeCapabilityMap {
+  const match = /(\d+)\.(\d+)(?:\.(\d+))?/u.exec(String(version ?? ''));
+  if (!match) return {};
+  const major = Number(match[1]);
+  const minor = Number(match[2]);
+  if (!Number.isFinite(major) || major < 2) return {};
+  return {
+    skipPermissions: false,
+    autoApprove: true,
+    workspaceDir: false,
+    variantFlag: false,
+    pureMode: false,
+    standalone: major > 2 || (Number.isFinite(minor) && minor >= 2),
+  };
+}
+
 export interface OpenCodeEditBaseResolution {
   /** Every worktree OpenCode may resolve edits against; deny rules cover all. */
   dirs: string[];
@@ -214,10 +242,11 @@ export function shouldUseOpenCodeVariantFlag(agentId: string): boolean {
 }
 
 /**
- * Whether a resolved `run --help` capability map describes OpenCode 2.x.
+ * Whether a resolved capability map describes OpenCode 2.x.
  *
- * The line is identified by advertised flags, never by version string or by
- * the error text of a rejected probe: 2.x advertises `--auto` and dropped
+ * Capabilities normally come from `run --help`, with
+ * `openCodeVersionCapabilities` supplying 2.x fallback defaults only when the
+ * `--help` probe fails or times out: 2.x advertises `--auto` and dropped
  * `--variant`, 1.x is the other way round. Anything unresolved stays on the
  * 1.x assumption, which is the conservative direction.
  */
@@ -226,14 +255,14 @@ export type OpenCodeCliLine = '1x' | '2x' | 'unknown';
 /**
  * Classify an OpenCode executable into its 1.x or 2.x line from capabilities.
  *
- * The line is identified by advertised flags, never by version string or by
- * the error text of a rejected probe: 2.x advertises `--auto` and dropped
- * `--variant`; 1.x still advertises `--variant` (1.18.x also advertises
- * `--auto`). The rejection wording differs between 2.0.24 (help on stdout,
- * exit 1, no message) and 2.0.32 (`Unrecognized flag: ...`). A map that
- * advertises neither is `unknown`, not 1.x: callers that choose an invocation
- * shape must keep a tolerant fallback rather than silently assuming the
- * legacy line.
+ * The line is identified by capability flags (from `run --help`, or
+ * `openCodeVersionCapabilities` when `run --help` fails), never by the error
+ * text of a rejected probe: 2.x advertises `--auto` and dropped `--variant`;
+ * 1.x still advertises `--variant` (1.18.x also advertises `--auto`). The
+ * rejection wording differs between 2.0.24 (help on stdout, exit 1, no
+ * message) and 2.0.32 (`Unrecognized flag: ...`). A map that advertises
+ * neither is `unknown`, not 1.x: callers that choose an invocation shape must
+ * keep a tolerant fallback rather than silently assuming the legacy line.
  */
 export function classifyOpenCodeCliLine(
   caps: RuntimeCapabilityMap | null | undefined,

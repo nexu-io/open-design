@@ -297,7 +297,10 @@ authentication, and the boundary between REST and MCP.
 - Model variants are version-aware: 1.x receives `--variant <name>`; 2.x
   folds it into `-m provider/model#variant`.
 - The CLI line is decided from the `run --help` capability probe (`--auto`
-  present and `--variant` absent means 2.x).
+  present and `--variant` absent means 2.x). If `run --help` fails or times
+  out, `probeCapabilities` returns `null` rather than caching an empty map and
+  `openCodeVersionCapabilities` supplies OpenCode 2.x fallback defaults from
+  `--version` (with observed `--help` flags always taking precedence per key).
 - Builds that advertise `--standalone` in `run --help` (OpenCode 2.2+) receive
   `--standalone` on `run`, `models`, `api GET /api/model`, and `session export`
   so per-invocation `OPENCODE_CONFIG_CONTENT` (BYOK provider, MCP servers,

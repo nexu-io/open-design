@@ -6,6 +6,7 @@ import {
   appendOpenCodeStandalone,
   appendOpenCodeWorkspaceDir,
   isOpenCode2xCapabilities,
+  openCodeVersionCapabilities,
   shouldUseOpenCodeVariantFlag,
   supportsOpenCodeStandalone,
 } from '../opencode-permissions.js';
@@ -171,6 +172,7 @@ export const opencodeAgentDef = {
     fallbackBins: ['opencode'],
     versionArgs: ['--version'],
     ...OPENCODE_PERMISSION_CAPABILITY,
+    versionCapabilities: openCodeVersionCapabilities,
     // `opencode models` prints `provider/model` per line. Real-world
     // `opencode models` calls can take >8s (network round-trip to the
     // provider registry), so the previous 8s budget timed out and fell back
