@@ -7,6 +7,7 @@ const pluginsHomeCss = readFileSync(
   new URL('../../src/styles/home/plugins-home.css', import.meta.url),
   'utf8',
 );
+const tokensCss = readFileSync(new URL('../../src/styles/tokens.css', import.meta.url), 'utf8');
 
 
 function cssDeclarations(rawCss: string, selector: string): string {
@@ -84,12 +85,25 @@ describe('plugin use menu contrast', () => {
     const focus = cssDeclarations(pluginsHomeCss, focusSelector);
 
     expect(ruleValue(globalHover, 'background')).toBe('var(--bg-subtle)');
+    // The menu colors are themed tokens (--text on --bg-subtle); resolve
+    // each palette from tokens.css and keep the 4.5:1 bar in BOTH themes.
+    const scopeBody = (pattern: RegExp): string => tokensCss.match(pattern)?.[1] ?? '';
+    const scopes: Record<string, string> = {
+      light: scopeBody(/:root\s*\{([^}]*)\}/),
+      dark: scopeBody(/\[data-theme="dark"\]\s*\{([^}]*)\}/),
+    };
+    const tokenValue = (scope: string, name: string): string =>
+      scope.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1]?.trim() ?? '';
+
+    for (const [theme, scope] of Object.entries(scopes)) {
+      const foreground = tokenValue(scope, 'text');
+      const background = tokenValue(scope, 'bg-subtle');
+      expect(contrastRatio(foreground, background), `${theme} menu contrast`).toBeGreaterThanOrEqual(4.5);
+    }
 
     for (const block of [hover, focus]) {
-      const background = ruleValue(block, 'background');
-      const color = ruleValue(block, 'color');
-
-      expect(contrastRatio(color, background)).toBeGreaterThanOrEqual(4.5);
+      expect(ruleValue(block, 'background')).toBe('var(--bg-subtle)');
+      expect(ruleValue(block, 'color')).toBe('var(--text)');
     }
   });
 });

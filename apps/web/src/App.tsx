@@ -3151,9 +3151,14 @@ function AppInner() {
               throwOnError: options?.forceMediaProviderSync,
             })
           : Promise.resolve(),
-          persistConfigWithRollback(daemonPayload, previous, {
-          isCurrent: () => persistSequenceRef.current === persistToken,
-        }),
+          // Rollback is scoped to the appearance pair the revert-on-close
+        // machinery restores: a failed save undoes theme/accent but keeps the
+        // draft's other optimistic fields (telemetry, connectors, ...).
+        persistConfigWithRollback(
+          daemonPayload,
+          { ...daemonPayload, theme: previous.theme, accentColor: previous.accentColor },
+          { isCurrent: () => persistSequenceRef.current === persistToken },
+        ),
       ]);
     } catch (error) {
       // State and the acknowledged appearance snapshot roll back here; the
@@ -3162,8 +3167,13 @@ function AppInner() {
       // one). The document re-applies the restored values via the config
       // effect. Re-throw so the caller's autosave still surfaces the failure.
       if (persistSequenceRef.current === persistToken) {
-        latestPersistedConfigRef.current = previous;
-        setConfig(previous);
+        const restored = {
+          ...persisted,
+          theme: previous.theme,
+          accentColor: previous.accentColor,
+        };
+        latestPersistedConfigRef.current = restored;
+        setConfig(restored);
       }
       throw error;
     }

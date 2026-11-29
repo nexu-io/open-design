@@ -1004,13 +1004,15 @@ html.od-radial-open .workspace-shell {
   max-width: calc(100vw - 32px);
   padding: 16px 20px;
   gap: 12px;
-  border: 1px solid var(--border-soft);
+  /* Share panel popover: part of the share light-only surface family
+     (share-tokens contract) — paired literals, light in both themes. */
+  border: 1px solid #00000008;
   border-radius: 12px;
-  background: var(--bg-panel);
-  box-shadow: var(--shadow-lg);
+  background: #FFFFFF;
+  box-shadow: 0 8px 28px #00000010, 0 2px 6px #00000006;
   font-size: 12px;
   font-weight: 400;
-  color: var(--text);
+  color: #333333;
 }
 .chrome-unified-panel {
   display: flex;

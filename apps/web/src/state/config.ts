@@ -1288,15 +1288,15 @@ export async function fetchDaemonConfig(): Promise<AppConfigPrefs | null> {
  */
 export async function persistConfigWithRollback(
   next: AppConfig,
-  previous: AppConfig,
+  rollback: AppConfig,
   options?: {
     allowOnboardingReset?: boolean;
     /**
      * True when this save is still the latest. Settings autosaves can
      * overlap: an older request that fails AFTER a newer one succeeded must
-     * not restore its older `previous` cache — that would resurrect a
-     * config revision the daemon already accepted. Callers track the
-     * sequence; the default (always current) preserves the old behavior.
+     * not restore its older rollback cache — that would resurrect a config
+     * revision the daemon already accepted. Callers track the sequence; the
+     * default (always current) preserves the old behavior.
      */
     isCurrent?: () => boolean;
   },
@@ -1305,7 +1305,7 @@ export async function persistConfigWithRollback(
   try {
     await syncConfigToDaemon(next, { throwOnError: true, allowOnboardingReset: options?.allowOnboardingReset });
   } catch (error) {
-    if (!options?.isCurrent || options.isCurrent()) saveConfig(previous);
+    if (!options?.isCurrent || options.isCurrent()) saveConfig(rollback);
     throw error;
   }
 }

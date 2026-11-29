@@ -2413,8 +2413,8 @@
   flex-shrink: 0;
 }
 .comment-side-check.checked {
-  background: #202020;
-  border-color: #202020;
+  background: var(--text);
+  border-color: var(--text);
 }
 .comment-side-body {
   padding-left: 28px;
@@ -2512,8 +2512,8 @@
   cursor: not-allowed;
 }
 .comment-side-selectbar .primary:hover:not(:disabled) {
-  background: var(--text);
-  border-color: var(--text);
+  background: color-mix(in srgb, var(--text) 88%, var(--bg));
+  border-color: color-mix(in srgb, var(--text) 88%, var(--bg));
 }
 .comment-side-new-comment {
   flex: 0 0 auto;
