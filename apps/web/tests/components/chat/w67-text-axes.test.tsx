@@ -372,7 +372,8 @@ describe('③ 重连行整行字色 —— 稿子 `.tool`(729fa43ce7:2154)', () 
 
   it('② 那枚别名在亮暗两个作用域里都是稿子的字面 #A3A3A3', () => {
     const decls = [...SEAM.matchAll(/--chat-tool-ink:\s*([^;]+);/g)].map((m) => m[1]!.trim());
-    expect(decls.length, '接缝里没有两处声明(亮 + 暗各一次)').toBe(2);
+    // System 模式:媒体查询镜像把暗色映射复制了第三份(亮 + 暗 + System)。
+    expect(decls.length, '接缝里没有三处声明(亮 + 暗 + System 镜像)').toBe(3);
     for (const value of decls) expect(value.toLowerCase()).toBe(TOOL_INK.toLowerCase());
   });
 });

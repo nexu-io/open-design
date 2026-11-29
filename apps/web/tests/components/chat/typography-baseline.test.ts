@@ -235,8 +235,8 @@ describe('chat 根的排版基线', () => {
     const scopes = decomment(CHAT_ROOT_CSS).match(/font-weight:\s*500/g) ?? [];
     expect(
       scopes.length,
-      '接缝的约定是每个变量/声明在亮暗两个作用域都要有(见文件头注释)',
-    ).toBe(2);
+      '接缝的约定是每个变量/声明在亮暗两个作用域都要有,System 镜像再加一份(见文件头注释)',
+    ).toBe(3);
   });
 });
 

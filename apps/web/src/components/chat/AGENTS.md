@@ -55,11 +55,14 @@ apps/web/src/runtime/chat/     纯函数领域逻辑(无 JSX、无 DOM)
 /* ❌ */ [data-theme="dark"] .row { … }                /* 组件内写主题分支 */
 ```
 
-理由:`--chat-*` 是唯一的主题接缝。产品当前**强制亮色**(`FORCED_APP_THEME`),
-暗色方案到位时只改 chat 根 Module 里那一段映射,23 个组件零改动。
+理由:`--chat-*` 是唯一的主题接缝。暗色方案已落地:chat 根 Module 的映射段就是
+全部主题差异所在,组件零改动。
 组件里写死主题分支 = 把接缝散布到全域,等于没有接缝。
 
-新增 `--chat-*` 变量必须在 chat 根 Module 的**亮暗两个作用域都定义**,即使暂时同值。
+新增 `--chat-*` 变量必须在 chat 根 Module 的**亮、暗、System 媒体查询镜像三处都定义**,
+即使暂时同值。(System 镜像 = `@media (prefers-color-scheme: dark)` 下的
+`html:not([data-theme])`,与暗色作用域逐值一致 —— System 模式靠移除
+`data-theme` 属性生效,没有这一份,暗色 OS 上的 System 用户会拿到亮色面板。)
 
 其他硬约束(继承自根 `AGENTS.md`):
 
@@ -92,7 +95,7 @@ aider / antigravity / atomcode),**opencode 直连不吐 thinking**,
 
 - [ ] 分层判断走过 §1 四步
 - [ ] CSS Module 共置,只用 `--chat-*`
-- [ ] 新 `--chat-*` 在亮暗两个作用域都定义
+- [ ] 新 `--chat-*` 在亮、暗、System 镜像三处都定义
 - [ ] 复用了 `Foldable` / `StatusMark` / `ToolRow` 等已有原子,没有另造一个
 - [ ] 每条缺席数据都有明确形态(§3)
 - [ ] 文案走 i18n:先加 `i18n/types.ts`,再补齐全部 19 个 locale
