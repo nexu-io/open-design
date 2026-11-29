@@ -162,6 +162,14 @@ export type RuntimeAgentDef = {
   compatibilityProbe?: RuntimeCompatibilityProbe;
   helpArgs?: string[];
   capabilityFlags?: Record<string, string>;
+  // Capabilities implied by the probed CLI *version*, used as defaults under
+  // the `--help` probe. Some CLIs change their contract between major versions
+  // (flags removed, config schema renamed), and `--help` probing is a
+  // best-effort 5s read that can fail. When it does, a silent fallback to the
+  // old major's assumptions emits arguments and config the installed CLI
+  // rejects. Deriving the defaults from the version keeps the adapter correct
+  // even when the probe times out; probe results still win per flag.
+  versionCapabilities?: (version: string | null) => RuntimeCapabilityMap;
   // Flags the CLI accepts but omits from `--help`, so the substring scan in
   // `capabilityFlags` can never see them. Probed by invoking each flag with a
   // value it cannot possibly accept: a build that knows the flag rejects the

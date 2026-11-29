@@ -10,7 +10,7 @@ import {
 import { applyAgentLaunchEnv, resolveAgentLaunch } from './launch.js';
 import { spawnEnvForAgent } from './env.js';
 import { probeAgentAuthStatus } from './auth.js';
-import { agentCapabilities } from './capabilities.js';
+import { agentCapabilities, mergeRuntimeCapabilities } from './capabilities.js';
 import { installMetaForAgent } from './metadata.js';
 import {
   forgetUnusableExecutables,
@@ -163,13 +163,20 @@ export async function ensureDetectedRuntimeCapabilities(
   const probeKey = `${agentId}:${context.scope}`;
   const existing = detectedRuntimeCapabilityProbes.get(probeKey);
   if (existing) return existing;
+  // Version-derived defaults must survive this path too: it is reached by
+  // admission before full detection, and a `--help` miss here used to erase the
+  // major-version contract that keeps flags and config schema aligned.
+  const versionCaps = def.versionCapabilities?.(
+    getDetectedRuntimeVersions(def.id)?.agentCliVersion ?? null,
+  ) ?? {};
   const probe = probeCapabilities(def, context.launchPath, context.probeEnv)
     .then((caps) => {
-      if (caps) {
-        agentCapabilities.set(def.id, caps);
+      const merged = mergeRuntimeCapabilities(versionCaps, caps);
+      if (merged) {
+        agentCapabilities.set(def.id, merged);
         detectedRuntimeCapabilityScopes.set(def.id, context.scope);
       }
-      return caps ? { ...caps } : null;
+      return merged ? { ...merged } : null;
     });
   detectedRuntimeCapabilityProbes.set(probeKey, probe);
   try {
@@ -507,9 +514,13 @@ async function probeCapabilities(
     }
     return caps;
   } catch {
-    // If --help fails, leave caps empty so buildArgs falls back to the safe
-    // baseline (no optional flags).
-    return {};
+    // A failed `--help` read is *unknown*, not "the CLI advertises nothing".
+    // Returning an empty map made a transient 5s timeout indistinguishable from
+    // a real absence of every flag, and callers cache what they get: one slow
+    // probe silently downgraded the adapter to the previous major's argument
+    // set and config schema. `null` keeps the caller's version-derived defaults
+    // in place instead.
+    return null;
   }
 }
 
@@ -727,13 +738,17 @@ async function probe(
       probeAgentAuthStatus(def, launch.launchPath, probeEnv),
       probeAmrOpenCodeVersion(def, probeEnv),
     ]);
-  // `probeCapabilities` returns null when the agent declares no help metadata;
-  // hidden-flag results still deserve to land, so only collapse to null when
-  // neither probe produced anything.
-  const caps =
+  // `probeCapabilities` returns null when the `--help` read failed or the agent
+  // declares no help metadata; hidden-flag results still deserve to land.
+  // Version-derived defaults come first so the adapter stays correct when the
+  // `--help` probe times out; explicit probe results then override them flag by
+  // flag.
+  const versionCaps = def.versionCapabilities?.(outcome.version) ?? {};
+  const probedCaps =
     helpCaps || Object.keys(hiddenCaps).length > 0
       ? { ...(helpCaps ?? {}), ...hiddenCaps }
       : null;
+  const caps = mergeRuntimeCapabilities(versionCaps, probedCaps);
   const surfacedModelResult = withRememberedAmrModels(def, probeEnv, modelResult);
   if (caps) {
     agentCapabilities.set(def.id, caps);

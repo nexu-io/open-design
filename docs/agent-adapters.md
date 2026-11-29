@@ -222,6 +222,38 @@ authentication, and the boundary between REST and MCP.
   `Read`/`Write`/`Edit` tools, and this profile is not an automatic recovery
   target for failed local agents.
 
+#### OpenCode major-version contract
+
+OpenCode 2.x replaced the non-interactive contract that 1.x exposed. The adapter
+must never assume one major's behaviour for the other:
+
+| Concern | 1.x | 2.x |
+|---|---|---|
+| Workspace pin | `--dir <path>` | dropped — 2.x resolves the workspace from the process cwd |
+| Permission bypass | `--dangerously-skip-permissions` | `--auto` |
+| Plugin isolation | `--pure` | dropped |
+| Private server | none (no background server model) | `--standalone`, required for a run-scoped `OPENCODE_CONFIG_CONTENT` to be honoured |
+| Provider config | `provider` / `npm: @ai-sdk/*` / `options` / `modalities` | `providers` / `package: @opencode/ai/providers/*` / `settings` / `capabilities` |
+
+The decision comes from the **probed version**, with `--help` results refining
+each flag:
+
+1. `def.versionCapabilities(version)` supplies the major's defaults.
+2. The `--help` probe overrides any flag it actually sees.
+3. A failed `--help` read returns `null` — "unknown", never an empty map — so a
+   transient probe timeout cannot downgrade the adapter to the previous major.
+
+That last invariant is load-bearing. Before it existed, a slow `--help` probe
+resolved to `{}`, which was cached as "this CLI advertises nothing"; every
+capability became `false`, and a 2.x CLI was handed 1.x flags plus a 1.x config.
+The run then died with `Configuration is invalid at ~/.config/opencode/opencode.json`,
+an error that names the user's own config and has nothing to do with the
+provider or model they selected.
+
+Model ids are opaque. Nothing in the adapter may parse, prefix-strip, or
+special-case a provider or model name; the configured name is passed through
+unchanged to `-m` and to the provider's `models` map.
+
 ### 5.3 Codex
 
 - The default transport runs the installed CLI's built-in `codex app-server`

@@ -2,22 +2,77 @@ import { lstat, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { agentCapabilities } from './capabilities.js';
 import { execAgentFile } from './invocation.js';
-import type { RuntimeAgentDef } from './types.js';
+import type { RuntimeAgentDef, RuntimeCapabilityMap } from './types.js';
 
 export const OPENCODE_SKIP_PERMISSIONS_FLAG = '--dangerously-skip-permissions';
+export const OPENCODE_AUTO_APPROVE_FLAG = '--auto';
 export const OPENCODE_WORKSPACE_DIR_FLAG = '--dir';
+export const OPENCODE_PURE_FLAG = '--pure';
 
 export const OPENCODE_PERMISSION_CAPABILITY = {
   helpArgs: ['run', '--help'],
   capabilityFlags: {
     [OPENCODE_SKIP_PERMISSIONS_FLAG]: 'skipPermissions',
+    [OPENCODE_AUTO_APPROVE_FLAG]: 'autoApprove',
+    [OPENCODE_WORKSPACE_DIR_FLAG]: 'workspaceDir',
+    [OPENCODE_PURE_FLAG]: 'pure',
+    '--standalone': 'standalone',
   },
 } satisfies Pick<RuntimeAgentDef, 'helpArgs' | 'capabilityFlags'>;
 
 export function appendOpenCodePermissionBypass(args: string[], agentId: string): void {
-  if (agentCapabilities.get(agentId)?.skipPermissions) {
+  const caps = agentCapabilities.get(agentId);
+  if (caps?.skipPermissions) {
     args.push(OPENCODE_SKIP_PERMISSIONS_FLAG);
+  } else if (caps?.autoApprove) {
+    // OpenCode v2 removed `--dangerously-skip-permissions` and replaced it with
+    // `--auto` ("auto-approve permissions that are not explicitly denied"). A
+    // headless run without either flag stalls on the first tool that needs
+    // approval, so fall back to the v2 spelling when the probe saw it.
+    args.push(OPENCODE_AUTO_APPROVE_FLAG);
   }
+}
+
+/**
+ * OpenCode prints `opencode v2.4.2`; some builds print a bare `2.4.2`, and
+ * prereleases add suffixes. The major is all the adapter needs.
+ */
+export function openCodeMajorVersion(version: string | null | undefined): number | null {
+  const match = /(\d+)\.(\d+)(?:\.(\d+))?/u.exec(String(version ?? ''));
+  if (!match) return null;
+  const major = Number(match[1]);
+  return Number.isFinite(major) ? major : null;
+}
+
+/**
+ * Capabilities implied by the OpenCode major version, used as defaults when the
+ * `--help` probe is missing or times out.
+ *
+ * 2.x replaced the whole non-interactive contract: it dropped `--dir`,
+ * `--pure` and `--dangerously-skip-permissions`, added `--auto` and
+ * `--standalone`, renamed the provider config schema, and stopped honoring the
+ * run-scoped env config without `--standalone`. Falling back to 1.x
+ * assumptions against a 2.x binary produces arguments it rejects and a config
+ * it cannot parse — and the resulting error names the user's own global config,
+ * which makes it look like a provider problem.
+ *
+ * 1.x returns only the major marker: its optional flags stay probe-driven, so a
+ * build that lacks one is never sent it.
+ */
+export function openCodeVersionCapabilities(version: string | null): RuntimeCapabilityMap {
+  const major = openCodeMajorVersion(version);
+  if (major === null) return {};
+  if (major >= 2) {
+    return {
+      openCodeV2: true,
+      skipPermissions: false,
+      autoApprove: true,
+      workspaceDir: false,
+      pure: false,
+      standalone: true,
+    };
+  }
+  return { openCodeV2: false };
 }
 
 export interface OpenCodeEditBaseResolution {
@@ -113,8 +168,15 @@ async function nearestGitAncestor(from: string): Promise<string | null> {
 export function appendOpenCodeWorkspaceDir(
   args: string[],
   cwd: string | null | undefined,
+  agentId?: string,
 ): void {
   if (typeof cwd !== 'string' || cwd.length === 0) return;
+  // OpenCode v2 dropped `--dir`: it now resolves the workspace from the
+  // process cwd (verified against v2.4.2 — a run started inside `proj/` wrote
+  // there, not to the enclosing git root). Send the flag only when the
+  // installed CLI advertises it; passing it to v2 aborts the spawn with
+  // "Unrecognized flag: --dir".
+  if (agentId && !agentCapabilities.get(agentId)?.workspaceDir) return;
   args.push(OPENCODE_WORKSPACE_DIR_FLAG, cwd);
 }
 
