@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -45,6 +45,12 @@ describe('ensureDetectedRuntimeCapabilities scopes per configured binary', () =>
     binB = path.join(tempDir, 'opencode-b.cmd');
     writeFileSync(binA, '@echo off\r\n');
     writeFileSync(binB, '@echo off\r\n');
+    // POSIX resolution requires X_OK on the resolved file; Windows keeps the
+    // .cmd/PATHEXT arrangement (no exec bit concept).
+    if (process.platform !== 'win32') {
+      chmodSync(binA, 0o755);
+      chmodSync(binB, 0o755);
+    }
     execAgentFileMock.mockImplementation((command: string) => ({
       stdout: '',
       stderr: command === binA ? HELP_AUTO : HELP_LEGACY,
