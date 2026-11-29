@@ -867,7 +867,7 @@ const AGENT_SHORT_DESCRIPTIONS: Record<string, string> = {
   devin: 'Cognition terminal CLI',
   kimi: 'Moonshot Kimi CLI',
   qoder: 'Alibaba coding CLI',
-  pi: 'Inflection chat CLI',
+  pi: 'Pi coding agent CLI',
   kiro: 'Kiro agent CLI',
   kilo: 'Kilo Code CLI',
   vibe: 'Mistral open-source CLI',

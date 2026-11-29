@@ -389,6 +389,22 @@ test('pi args use rpc mode without --no-session and append model/thinking option
     '--thinking',
     'high',
   ]);
+
+  // `max` is in pi 1.7.0's VALID_THINKING_LEVELS alongside off…xhigh. The
+  // daemon passes the value through unchanged, so the Settings picker must
+  // offer it and buildArgs must forward it rather than drop it.
+  assert.deepEqual(
+    (pi.reasoningOptions ?? []).map((o) => o.id),
+    ['default', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+    'pi reasoningOptions must list every --thinking level pi accepts',
+  );
+  const withMaxThinking = pi.buildArgs('', [], [], { reasoning: 'max' }, {});
+  assert.deepEqual(withMaxThinking, [
+    '--mode',
+    'rpc',
+    '--thinking',
+    'max',
+  ]);
 });
 
 test('pi fetchModels reads the model table from stdout', async () => {

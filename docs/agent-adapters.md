@@ -339,21 +339,22 @@ authentication, and the boundary between REST and MCP.
 
 ### 5.10 Pi
 
-- Invocation: `pi --mode rpc [--model <id>] [--thinking <level>] [--append-system-prompt <dir> …]`, with the composed prompt delivered over stdin via JSON-RPC. The daemon sends a `prompt` command (optionally with `images` for multimodal input) and pi streams back typed events until `agent_end`. Pi's RPC process stays alive after `agent_end` (designed for multi-prompt sessions); the daemon closes stdin and SIGTERMs after a grace period since `/api/chat` is single-shot.
+- Invocation: `pi --mode rpc [--model <pattern>] [--thinking <level>]`, with the composed prompt delivered over stdin via JSON-RPC. `--model` accepts a pattern or `provider/id` (optionally with a `:thinking` suffix); there is no directory-authorization flag, so `extraAllowedDirs` are not passed as flags. The daemon sends a `prompt` command (optionally with `images` for multimodal input) and pi streams back typed events until `agent_end`. Pi's RPC process stays alive after `agent_end` (designed for multi-prompt sessions); the daemon closes stdin and SIGTERMs after a grace period since `/api/chat` is single-shot.
 - Streaming: `pi-rpc` JSON-RPC over stdio. Events include `agent_start`, `turn_start/end`, `message_update` (text deltas, thinking deltas, tool calls), `tool_execution_start/end`, `compaction_start`, `auto_retry_start/end`, and `extension_error`. `apps/daemon/src/agent-protocol/pi-rpc/session.ts` maps them into the shared UI event stream. Errors from `extension_error` and exhausted `auto_retry_end` go through the daemon's normal stream-error and empty-output handling.
 - Models: dynamic — `pi --list-models` prints a TSV table to stdout that the daemon parses into provider/model picker entries. Fallback hints for the most common providers/models are shipped for when the list command times out.
 - Images: pi's RPC `prompt` command supports an `images` field (base64-encoded `ImageContent` objects). The daemon reads validated `imagePaths` at session attach time and includes them in the prompt command. Unreadable images are skipped rather than failing the run.
-- Skills use §4's composed prompt and staged `.od-skills` copies. Absolute
-  external roots in `extraAllowedDirs` are also forwarded through repeated
-  `--append-system-prompt`; this is a path hint, not a filesystem grant or
-  sandbox flag.
-- Thinking: the daemon exposes pi's `--thinking` levels (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`) in the Settings model picker.
+- Skills use §4's composed prompt and staged `.od-skills` copies. Pi has no
+  directory-authorization flag; absolute external roots in `extraAllowedDirs`
+  are referenced by path inside the composed prompt rather than forwarded as
+  CLI flags. This is a path hint, not a filesystem grant or sandbox flag.
+- Thinking: the daemon exposes pi's `--thinking` levels (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` — the roster pi 1.7.0 accepts) in the Settings model picker; the value is passed through unchanged and clamped upstream to the model's capabilities.
 - Resume: after `agent_end`, the transport captures the single changed
   `.pi/sessions/*.jsonl` path. A later turn can send `new_session` with that
   file as `parentSession`; ambiguous concurrent changes are not associated
   with the conversation.
 - Extension UI: auto-resolved. pi's RPC protocol can request user dialogs (`select`, `confirm`, `input`, `editor`) and fire-and-forget notifications (`setStatus`, `setWidget`, `notify`, `setTitle`, `set_editor_text`). Dialog methods are auto-approved (confirm → true, select → first option) and fire-and-forget methods are silently consumed because the web UI has no surface for them.
 - **Gotcha:** pi's RPC `prompt` response is asynchronous — `success: true` only means the prompt was accepted, not that the agent finished. Agent failures after acceptance surface through the normal event stream (`extension_error`, `auto_retry_end` with `success: false`) and the empty-output guard.
+- **Upstream:** repository <https://github.com/earendil-works/pi> (the former `badlogic/pi-mono` URL redirects there); install instructions at <https://pi.dev>.
 
 ### 5.11 DeepSeek TUI
 
