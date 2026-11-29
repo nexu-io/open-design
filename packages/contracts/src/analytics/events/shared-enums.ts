@@ -219,6 +219,7 @@ export type TrackingCliProviderId =
   | 'github_copilot_cli'
   | 'pi'
   | 'kilo'
+  | 'junie'
   | 'kiro'
   | 'vibe'
   | 'amp'
