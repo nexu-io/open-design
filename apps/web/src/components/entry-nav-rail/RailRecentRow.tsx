@@ -6,12 +6,13 @@ import { reportProjectFailure } from '../../observability/experience-diagnostics
 // `ProjectHoverPreview.tsx`, shared with the chat project switcher so both
 // surfaces show one and the same card for a project (OPEND-2694).
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
 
 import type {
   ProjectDisplayStatus,
   ProjectGroup,
+  ProjectGroupColor,
   ProjectOrgItem,
   ProjectTaskState,
   WorkspaceCollabContext,
@@ -151,6 +152,56 @@ export function DeleteMark() {
   );
 }
 
+/** Upright pushpin mark — crisp outline by default, filled body when pinned. */
+export function PinMark({ size = 14, filled = false }: { size?: number; filled?: boolean }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.85}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      focusable="false"
+    >
+      <path
+        d="M8.5 4h7M9.5 4v5.2L7 12.5v1.5h10v-1.5l-2.5-3.3V4"
+        fill={filled ? 'currentColor' : 'none'}
+      />
+      <path d="M12 14v6" />
+    </svg>
+  );
+}
+
+/** Unpin mark — upright pushpin crossed with a crisp diagonal slash. */
+export function PinOffMark({ size = 14 }: { size?: number }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.85}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      focusable="false"
+    >
+      <path d="M9 4h6.5" />
+      <path d="M14.5 4v5.2l2.5 3.3v1.5h-2" />
+      <path d="M9.5 9.5L7 12.5v1.5h5" />
+      <path d="M12 14v6" />
+      <path d="M3.5 3.5l17 17" />
+    </svg>
+  );
+}
+
 export function RailRecentRow({
   project,
   workspaceContext,
@@ -170,7 +221,8 @@ export function RailRecentRow({
   groups,
   popupRowKey,
   suppressHoverPreview = false,
-  hideFocusPinBadge = false,
+  originGroupLabel,
+  originGroupColor,
   onTogglePin,
   onSetTaskState,
   onMoveToGroup,
@@ -210,10 +262,12 @@ export function RailRecentRow({
   /** Personal organization state for this project (optional; omitted in legacy flat mode). */
   orgItem?: ProjectOrgItem;
   groups?: readonly ProjectGroup[];
-  /** Override the popup claim key when the same project appears in Focus + a Group. */
+  /** Override the popup claim key when needed. */
   popupRowKey?: string;
   suppressHoverPreview?: boolean;
-  hideFocusPinBadge?: boolean;
+  /** Shown as a subtle 2nd-line origin directory label on Pinned rows. */
+  originGroupLabel?: string | null;
+  originGroupColor?: ProjectGroupColor | null;
   onTogglePin?: (projectId: string, pinned: boolean) => void;
   onSetTaskState?: (projectId: string, taskState: ProjectTaskState) => void;
   onMoveToGroup?: (projectId: string, groupId: string | null) => void;
@@ -330,11 +384,44 @@ export function RailRecentRow({
   const isArchived = orgItem?.archivedAt != null;
   const isPinned = orgItem?.pinned === true;
   const taskState: ProjectTaskState = orgItem?.taskState ?? 'none';
+  const showQuickArchive = !isArchived && Boolean(onArchive);
+  const showQuickUnarchive = isArchived && Boolean(onUnarchive);
+  const showQuickPin = !isArchived && Boolean(onTogglePin);
+  const quickActionCount =
+    (showQuickArchive || showQuickUnarchive ? 1 : 0) + (showQuickPin ? 1 : 0);
+  const [quickTooltip, setQuickTooltip] = useState<{
+    label: string;
+    top: number;
+    left: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (suppressHoverPreview || renaming) setQuickTooltip(null);
+  }, [suppressHoverPreview, renaming]);
+
+  function showActionTooltip(event: SyntheticEvent<HTMLButtonElement>, label: string) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    setQuickTooltip({
+      label,
+      top: rect.top - 8,
+      left: rect.left + rect.width / 2,
+    });
+  }
 
   return (
     <div
       ref={rootRef}
-      className="entry-nav-rail__recent-row"
+      className={[
+        'entry-nav-rail__recent-row',
+        originGroupLabel ? orgStyles.pinnedRow : '',
+        quickActionCount >= 2
+          ? orgStyles.rowWithTwoQuickActions
+          : quickActionCount === 1
+            ? orgStyles.rowWithOneQuickAction
+            : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
       onPointerEnter={(event) => {
         if (suppressHoverPreview) return;
         // Touch has no hover to leave; the panel would stick until the next tap.
@@ -409,7 +496,25 @@ export function RailRecentRow({
               <ProjectFolderGlyph size={16} />
             )}
           </span>
-          <span className="entry-nav-rail__recent-name">{project.name}</span>
+          {originGroupLabel ? (
+            <span className={orgStyles.pinnedTextCol}>
+              <span className="entry-nav-rail__recent-name">{project.name}</span>
+              <span className={orgStyles.originGroupLine} data-testid="entry-nav-pinned-origin">
+                {originGroupColor ? (
+                  <span
+                    className={orgStyles.originGroupDot}
+                    style={{ backgroundColor: PROJECT_GROUP_COLOR_SWATCH[originGroupColor] }}
+                    aria-hidden
+                  />
+                ) : (
+                  <Icon name="folder" size={11} />
+                )}
+                <span className={orgStyles.originGroupName}>{originGroupLabel}</span>
+              </span>
+            </span>
+          ) : (
+            <span className="entry-nav-rail__recent-name">{project.name}</span>
+          )}
           {/* P0-24 推测项 A-09:等用户回答时,项目名后面写出「需要你回复」(OPEND-4216) */}
           {runStatus && hasAwaitingReplyTag(runStatus) ? (
             <ProjectAwaitingReplyTag
@@ -426,11 +531,6 @@ export function RailRecentRow({
               data-testid={`entry-nav-task-dot-${taskState}`}
             />
           ) : null}
-          {!isArchived && isPinned && !hideFocusPinBadge ? (
-            <span className={orgStyles.pinGlyph} aria-hidden>
-              <Icon name="star" size={11} />
-            </span>
-          ) : null}
           {/* Completed, unread: the dot at the row's end. The section spends
               it when the row opens the project (`acknowledgeProjectCompletion`
               in the shared run-status store), which is also what drops it from
@@ -444,6 +544,84 @@ export function RailRecentRow({
           ) : null}
         </button>
       )}
+      {!renaming && !suppressHoverPreview && quickActionCount > 0 ? (
+        <div
+          className={orgStyles.quickActions}
+          onPointerEnter={() => {
+            setAnchor(null);
+            releasePopup(effectiveRowKey, 'preview');
+          }}
+        >
+          {showQuickArchive && onArchive ? (
+            <button
+              type="button"
+              className={orgStyles.quickActionBtn}
+              aria-label={t('projectOrg.archive')}
+              data-testid="entry-nav-quick-archive"
+              onPointerDown={(event) => event.stopPropagation()}
+              onMouseEnter={(event) => showActionTooltip(event, t('projectOrg.archive'))}
+              onMouseLeave={() => setQuickTooltip(null)}
+              onFocus={(event) => showActionTooltip(event, t('projectOrg.archive'))}
+              onBlur={() => setQuickTooltip(null)}
+              onClick={(event) => {
+                event.stopPropagation();
+                setQuickTooltip(null);
+                releasePopup(effectiveRowKey, 'menu');
+                onArchive(project);
+              }}
+            >
+              <Icon name="inbox-archive" size={14} />
+            </button>
+          ) : null}
+          {showQuickUnarchive && onUnarchive ? (
+            <button
+              type="button"
+              className={orgStyles.quickActionBtn}
+              aria-label={t('projectOrg.unarchive')}
+              data-testid="entry-nav-quick-unarchive"
+              onPointerDown={(event) => event.stopPropagation()}
+              onMouseEnter={(event) => showActionTooltip(event, t('projectOrg.unarchive'))}
+              onMouseLeave={() => setQuickTooltip(null)}
+              onFocus={(event) => showActionTooltip(event, t('projectOrg.unarchive'))}
+              onBlur={() => setQuickTooltip(null)}
+              onClick={(event) => {
+                event.stopPropagation();
+                setQuickTooltip(null);
+                releasePopup(effectiveRowKey, 'menu');
+                onUnarchive(project.id);
+              }}
+            >
+              <Icon name="inbox-unarchive" size={14} />
+            </button>
+          ) : null}
+          {showQuickPin && onTogglePin ? (
+            <button
+              type="button"
+              className={`${orgStyles.quickActionBtn}${isPinned ? ` ${orgStyles.quickActionBtnPinned}` : ''}`}
+              aria-label={isPinned ? t('projectOrg.unpin') : t('projectOrg.pin')}
+              aria-pressed={isPinned}
+              data-testid="entry-nav-quick-pin"
+              onPointerDown={(event) => event.stopPropagation()}
+              onMouseEnter={(event) =>
+                showActionTooltip(event, isPinned ? t('projectOrg.unpin') : t('projectOrg.pin'))
+              }
+              onMouseLeave={() => setQuickTooltip(null)}
+              onFocus={(event) =>
+                showActionTooltip(event, isPinned ? t('projectOrg.unpin') : t('projectOrg.pin'))
+              }
+              onBlur={() => setQuickTooltip(null)}
+              onClick={(event) => {
+                event.stopPropagation();
+                setQuickTooltip(null);
+                releasePopup(effectiveRowKey, 'menu');
+                onTogglePin(project.id, !isPinned);
+              }}
+            >
+              {isPinned ? <PinOffMark size={14} /> : <PinMark size={14} />}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {hasMenu ? (
         <button
           type="button"
@@ -569,7 +747,7 @@ export function RailRecentRow({
                     onTogglePin(project.id, !isPinned);
                   }}
                 >
-                  <Icon name="star" size={14} />
+                  {isPinned ? <PinOffMark size={14} /> : <PinMark size={14} />}
                   <span>{isPinned ? t('projectOrg.unpin') : t('projectOrg.pin')}</span>
                 </button>
               ) : null}
@@ -707,6 +885,16 @@ export function RailRecentRow({
           cover={hoverCover}
           style={{ top: anchor.top, left: anchor.left }}
         />,
+        document.body,
+      ) : null}
+      {quickTooltip && typeof document !== 'undefined' ? createPortal(
+        <div
+          className={orgStyles.quickTooltip}
+          role="tooltip"
+          style={{ top: quickTooltip.top, left: quickTooltip.left }}
+        >
+          {quickTooltip.label}
+        </div>,
         document.body,
       ) : null}
     </div>

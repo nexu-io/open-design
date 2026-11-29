@@ -5955,4 +5955,5 @@ export interface Dict {
   'projectOrg.batchMoveGroup': string;
   'projectOrg.emptyArchivedTitle': string;
   'projectOrg.emptyArchivedDescription': string;
+  'projectOrg.newSessionInGroup': string;
 }

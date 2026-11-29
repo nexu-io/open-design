@@ -155,10 +155,10 @@ describe('partitionProjectsByOrg', () => {
 
     const result = partitionProjectsByOrg({ projects, groups, itemsById, runStatusByProjectId });
 
-    // Focus: live running (p4) first, then pinned (p1), then doing (p3). Archived p5 excluded.
-    expect(result.focused.map((p) => p.id)).toEqual(['p4', 'p1', 'p3']);
-    // Group g1: manual sortOrder puts p1 (0) before p2 (1), excludes archived p5.
-    expect(result.groupBuckets[0]?.projects.map((p) => p.id)).toEqual(['p1', 'p2']);
+    // Pinned section contains ONLY pinned items (p1); archived p5 excluded.
+    // Pinned items move out of their original group/ungrouped list (no duplicates).
+    expect(result.focused.map((p) => p.id)).toEqual(['p1']);
+    expect(result.groupBuckets[0]?.projects.map((p) => p.id)).toEqual(['p2']);
     expect(result.ungrouped.map((p) => p.id)).toEqual(['p4', 'p3']);
     expect(result.archived.map((p) => p.id)).toEqual(['p5']);
   });
@@ -207,6 +207,8 @@ describe('EntryNavRail + ProjectOrgRail UI', () => {
       makeProject('p3', 100, '旧草稿归档'),
     ];
 
+    const onCreateInGroup = vi.fn();
+
     render(
       <I18nProvider initial="zh-CN">
         <EntryNavRail
@@ -217,6 +219,7 @@ describe('EntryNavRail + ProjectOrgRail UI', () => {
           context={null}
           recentProjects={projects}
           projectOrg={projectOrg}
+          onCreateProjectInGroup={onCreateInGroup}
           onOpenRecentProject={() => {}}
           onRenameRecentProject={() => {}}
           onDeleteRecentProject={async () => true}
@@ -224,14 +227,20 @@ describe('EntryNavRail + ProjectOrgRail UI', () => {
       </I18nProvider>,
     );
 
-    // Focus zone shows pinned/doing p1
+    // Pinned zone shows p1 with its origin group subtitle, and p1 does NOT duplicate in g1
     const focusZone = screen.getByTestId('entry-nav-focus-section');
     expect(within(focusZone).getByText('橱窗界面背景')).toBeTruthy();
+    expect(within(focusZone).getByTestId('entry-nav-pinned-origin').textContent).toContain('橱窗方案');
+    fireEvent.click(within(focusZone).getByTestId('entry-nav-quick-pin'));
+    expect(projectOrg.setProjectPinned).toHaveBeenCalledWith('p1', false);
 
-    // Group section shows g1 and its member p1
+    // Group section shows g1 header without duplicating pinned p1 inside it,
+    // and clicking the + button beside ⋮ starts a new session inside g1
     const groupBlock = screen.getByTestId('entry-nav-group-g1');
     expect(within(groupBlock).getByText('橱窗方案')).toBeTruthy();
-    expect(within(groupBlock).getByText('橱窗界面背景')).toBeTruthy();
+    expect(within(groupBlock).queryByText('橱窗界面背景')).toBeNull();
+    fireEvent.click(within(groupBlock).getByTestId('entry-nav-group-new-session-g1'));
+    expect(onCreateInGroup).toHaveBeenCalledWith('g1');
 
     // Ungrouped shows p2 (not archived p3)
     const ungrouped = screen.getByTestId('entry-nav-ungrouped-section');
@@ -261,6 +270,15 @@ describe('EntryNavRail + ProjectOrgRail UI', () => {
     expect(screen.getByTestId('entry-nav-archive-undo-toast')).toBeTruthy();
     fireEvent.click(screen.getByTestId('entry-nav-archive-undo-btn'));
     expect(projectOrg.unarchiveProject).toHaveBeenCalledWith('p2');
+
+    // Hover quick-action buttons on active row p2 (Pin + Archive) and archived row p3 (Unarchive)
+    fireEvent.click(within(ungrouped).getByTestId('entry-nav-quick-pin'));
+    expect(projectOrg.setProjectPinned).toHaveBeenCalledWith('p2', true);
+    fireEvent.click(within(ungrouped).getByTestId('entry-nav-quick-archive'));
+    expect(projectOrg.archiveProject).toHaveBeenCalledTimes(2);
+    const archiveSection = screen.getByTestId('entry-nav-archive-section');
+    fireEvent.click(within(archiveSection).getByTestId('entry-nav-quick-unarchive'));
+    expect(projectOrg.unarchiveProject).toHaveBeenCalledWith('p3');
   });
 });
 

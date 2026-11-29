@@ -51,6 +51,7 @@ import {
 import {
   DeleteMark,
   MoreDotsMark,
+  PinMark,
   RailRecentRow,
   RenameMark,
   dismissRailRecentPopups,
@@ -99,6 +100,7 @@ interface RowCallbacks {
   onDuplicate?: (project: Project) => void;
   onMoveToTeam?: (project: Project) => void;
   onDelete?: (project: Project) => void;
+  onCreateProjectInGroup?: (groupId: string) => void;
   onArchiveWithUndo: (project: Project) => void;
   projectOrg: ProjectOrganizationController;
   suppressHoverPreview: boolean;
@@ -108,13 +110,11 @@ function SortableProjectRow({
   project,
   callbacks,
   popupRowKey,
-  hideFocusPinBadge = false,
   trackVisibility = true,
 }: {
   project: Project;
   callbacks: RowCallbacks;
   popupRowKey?: string;
-  hideFocusPinBadge?: boolean;
   trackVisibility?: boolean;
 }) {
   const {
@@ -164,7 +164,6 @@ function SortableProjectRow({
         groups={callbacks.projectOrg.groups}
         popupRowKey={popupRowKey}
         suppressHoverPreview={callbacks.suppressHoverPreview || isDragging}
-        hideFocusPinBadge={hideFocusPinBadge}
         onTogglePin={(id, pinned) => {
           void callbacks.projectOrg.setProjectPinned(id, pinned);
         }}
@@ -216,6 +215,7 @@ function SortableGroupBlock({
   const moreBtnRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<{ top: number; left: number } | null>(null);
+  const [addTooltip, setAddTooltip] = useState<{ top: number; left: number } | null>(null);
 
   useEffect(() => {
     if (!renaming) return;
@@ -233,11 +233,20 @@ function SortableGroupBlock({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setMenuAnchor(null);
     };
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Node && menuRef.current?.contains(event.target)) return;
+      setMenuAnchor(null);
+    };
+    const onResize = () => setMenuAnchor(null);
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onResize);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onResize);
     };
   }, [menuAnchor]);
 
@@ -314,28 +323,62 @@ function SortableGroupBlock({
             <span className={styles.groupCount}>{projects.length}</span>
           </button>
         )}
-        <button
-          ref={moreBtnRef}
-          type="button"
-          className={styles.groupMoreBtn}
-          aria-label={t('designs.menuMore')}
-          aria-haspopup="menu"
-          aria-expanded={menuAnchor != null}
-          data-testid={`entry-nav-group-more-${group.id}`}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (menuAnchor) {
-              setMenuAnchor(null);
-              return;
-            }
-            const rect = e.currentTarget.getBoundingClientRect();
-            const top = Math.min(Math.max(rect.top, 80), Math.max(80, window.innerHeight - 200));
-            setMenuAnchor({ top, left: rect.right + 16 });
-          }}
-        >
-          <MoreDotsMark />
-        </button>
+        <div className={styles.groupHeaderActions}>
+          <button
+            ref={moreBtnRef}
+            type="button"
+            className={styles.groupMoreBtn}
+            aria-label={t('designs.menuMore')}
+            aria-haspopup="menu"
+            aria-expanded={menuAnchor != null}
+            data-testid={`entry-nav-group-more-${group.id}`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (menuAnchor) {
+                setMenuAnchor(null);
+                return;
+              }
+              const rect = e.currentTarget.getBoundingClientRect();
+              const estimatedHeight = 164;
+              const top =
+                rect.bottom + 6 + estimatedHeight > window.innerHeight - 16
+                  ? Math.max(16, rect.top - estimatedHeight - 6)
+                  : rect.bottom + 6;
+              const left = Math.max(12, Math.min(rect.left, window.innerWidth - 220));
+              setMenuAnchor({ top, left });
+            }}
+          >
+            <MoreDotsMark />
+          </button>
+          {callbacks.onCreateProjectInGroup ? (
+            <button
+              type="button"
+              className={styles.groupAddBtn}
+              aria-label={t('projectOrg.newSessionInGroup')}
+              data-testid={`entry-nav-group-new-session-${group.id}`}
+              onPointerDown={(e) => e.stopPropagation()}
+              onMouseEnter={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                setAddTooltip({ top: rect.top - 8, left: rect.left + rect.width / 2 });
+              }}
+              onMouseLeave={() => setAddTooltip(null)}
+              onFocus={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                setAddTooltip({ top: rect.top - 8, left: rect.left + rect.width / 2 });
+              }}
+              onBlur={() => setAddTooltip(null)}
+              onClick={(e) => {
+                e.stopPropagation();
+                setAddTooltip(null);
+                setMenuAnchor(null);
+                callbacks.onCreateProjectInGroup?.(group.id);
+              }}
+            >
+              <Icon name="plus" size={14} />
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {!group.collapsed ? (
@@ -378,24 +421,33 @@ function SortableGroupBlock({
                   setRenaming(true);
                 }}
               >
-                <RenameMark />
+                <span className={styles.groupMenuIcon} aria-hidden>
+                  <RenameMark />
+                </span>
                 <span>{t('projectOrg.renameGroup')}</span>
               </button>
-              <div className={styles.groupMenuSectionLabel}>{t('projectOrg.groupColor')}</div>
-              <div className={styles.groupMenuSwatches}>
-                {PROJECT_GROUP_COLORS.map((color) => (
-                  <button
-                    key={color}
-                    type="button"
-                    className={`${styles.swatchBtn}${group.color === color ? ` ${styles.swatchBtnActive}` : ''}`}
-                    style={{ backgroundColor: PROJECT_GROUP_COLOR_SWATCH[color] }}
-                    aria-label={color}
-                    onClick={() => {
-                      setMenuAnchor(null);
-                      void callbacks.projectOrg.setGroupColor(group.id, color);
-                    }}
-                  />
-                ))}
+              <div className={styles.groupMenuColorBlock}>
+                <div className={styles.groupMenuColorRow}>
+                  <span className={styles.groupMenuIcon} aria-hidden>
+                    <Icon name="palette" size={15} />
+                  </span>
+                  <span>{t('projectOrg.groupColor')}</span>
+                </div>
+                <div className={styles.groupMenuSwatches}>
+                  {PROJECT_GROUP_COLORS.map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      className={`${styles.swatchBtn}${group.color === color ? ` ${styles.swatchBtnActive}` : ''}`}
+                      style={{ backgroundColor: PROJECT_GROUP_COLOR_SWATCH[color] }}
+                      aria-label={color}
+                      onClick={() => {
+                        setMenuAnchor(null);
+                        void callbacks.projectOrg.setGroupColor(group.id, color);
+                      }}
+                    />
+                  ))}
+                </div>
               </div>
               <button
                 type="button"
@@ -407,9 +459,23 @@ function SortableGroupBlock({
                   void callbacks.projectOrg.deleteGroup(group.id);
                 }}
               >
-                <DeleteMark />
+                <span className={styles.groupMenuIcon} aria-hidden>
+                  <DeleteMark />
+                </span>
                 <span>{t('projectOrg.deleteGroup')}</span>
               </button>
+            </div>,
+            document.body,
+          )
+        : null}
+      {addTooltip && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              className={styles.quickTooltip}
+              role="tooltip"
+              style={{ top: addTooltip.top, left: addTooltip.left }}
+            >
+              {t('projectOrg.newSessionInGroup')}
             </div>,
             document.body,
           )
@@ -440,7 +506,7 @@ function FocusDropZone({
     >
       <div className={styles.sectionMiniHead}>
         <span className={styles.sectionMiniHeadLeft}>
-          <Icon name="star" size={11} />
+          <PinMark size={12} />
           <span>{t('projectOrg.focusSection')}</span>
         </span>
         {projects.length > 0 ? <span className={styles.sectionMiniCount}>{projects.length}</span> : null}
@@ -449,46 +515,59 @@ function FocusDropZone({
         <div className={styles.dropHint}>{t('projectOrg.dropToFocus')}</div>
       ) : (
         <ul className={styles.groupChildren} style={{ paddingLeft: 0 }}>
-          {projects.map((project) => (
-            <li key={`focus:${project.id}`} className={styles.sortableRow}>
-              <RailRecentRow
-                project={project}
-                workspaceContext={callbacks.workspaceContext}
-                runStatus={callbacks.runStatusByProjectId.get(project.id)}
-                ownedBySelf={callbacks.ownedBySelf(project.id)}
-                shared={callbacks.isShared(project.id)}
-                moveToTeamAvailable={callbacks.moveToTeamAvailable}
-                sharing={callbacks.sharingId === project.id}
-                shareError={
-                  callbacks.shareError?.projectId === project.id ? callbacks.shareError.kind : null
-                }
-                runId={project.status?.runId}
-                onOpen={callbacks.onOpen}
-                onRename={callbacks.onRename}
-                onDuplicate={callbacks.onDuplicate}
-                onMoveToTeam={callbacks.onMoveToTeam}
-                onDelete={callbacks.onDelete}
-                orgItem={callbacks.projectOrg.itemsById.get(project.id)}
-                groups={callbacks.projectOrg.groups}
-                popupRowKey={`focus:${project.id}`}
-                suppressHoverPreview={callbacks.suppressHoverPreview}
-                hideFocusPinBadge
-                onTogglePin={(id, pinned) => {
-                  void callbacks.projectOrg.setProjectPinned(id, pinned);
-                }}
-                onSetTaskState={(id, state) => {
-                  void callbacks.projectOrg.setProjectTaskState(id, state);
-                }}
-                onMoveToGroup={(id, gid) => {
-                  void callbacks.projectOrg.moveProjectToGroup(id, gid);
-                }}
-                onArchive={callbacks.onArchiveWithUndo}
-                onUnarchive={(id) => {
-                  void callbacks.projectOrg.unarchiveProject(id);
-                }}
-              />
-            </li>
-          ))}
+          {projects.map((project) => {
+            const orgItem = callbacks.projectOrg.itemsById.get(project.id);
+            const originGroup = orgItem?.groupId
+              ? callbacks.projectOrg.groupsById.get(orgItem.groupId)
+              : undefined;
+            return (
+              <li
+                key={`focus:${project.id}`}
+                className={styles.sortableRow}
+                data-project-id={project.id}
+              >
+                <RailRecentRow
+                  project={project}
+                  workspaceContext={callbacks.workspaceContext}
+                  runStatus={callbacks.runStatusByProjectId.get(project.id)}
+                  ownedBySelf={callbacks.ownedBySelf(project.id)}
+                  shared={callbacks.isShared(project.id)}
+                  moveToTeamAvailable={callbacks.moveToTeamAvailable}
+                  sharing={callbacks.sharingId === project.id}
+                  shareError={
+                    callbacks.shareError?.projectId === project.id
+                      ? callbacks.shareError.kind
+                      : null
+                  }
+                  runId={project.status?.runId}
+                  onOpen={callbacks.onOpen}
+                  onRename={callbacks.onRename}
+                  onDuplicate={callbacks.onDuplicate}
+                  onMoveToTeam={callbacks.onMoveToTeam}
+                  onDelete={callbacks.onDelete}
+                  orgItem={orgItem}
+                  groups={callbacks.projectOrg.groups}
+                  popupRowKey={`focus:${project.id}`}
+                  suppressHoverPreview={callbacks.suppressHoverPreview}
+                  originGroupLabel={originGroup?.name ?? t('projectOrg.ungrouped')}
+                  originGroupColor={originGroup?.color ?? null}
+                  onTogglePin={(id, pinned) => {
+                    void callbacks.projectOrg.setProjectPinned(id, pinned);
+                  }}
+                  onSetTaskState={(id, state) => {
+                    void callbacks.projectOrg.setProjectTaskState(id, state);
+                  }}
+                  onMoveToGroup={(id, gid) => {
+                    void callbacks.projectOrg.moveProjectToGroup(id, gid);
+                  }}
+                  onArchive={callbacks.onArchiveWithUndo}
+                  onUnarchive={(id) => {
+                    void callbacks.projectOrg.unarchiveProject(id);
+                  }}
+                />
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
@@ -616,6 +695,7 @@ export interface ProjectOrgRailProps {
   label: string;
   projects: readonly Project[];
   projectOrg: ProjectOrganizationController;
+  onCreateProjectInGroup?: (groupId: string) => void;
   listRef: RefObject<HTMLDivElement>;
   workspaceContext?: WorkspaceCollabContext | null;
   runStatusByProjectId: ReadonlyMap<string, ProjectDisplayStatus>;
@@ -637,6 +717,7 @@ export function ProjectOrgRail({
   label,
   projects,
   projectOrg,
+  onCreateProjectInGroup,
   listRef,
   workspaceContext,
   runStatusByProjectId,
@@ -910,6 +991,7 @@ export function ProjectOrgRail({
     onDuplicate,
     onMoveToTeam,
     onDelete,
+    onCreateProjectInGroup,
     onArchiveWithUndo: archiveWithUndo,
     projectOrg,
     suppressHoverPreview: activeDrag != null,

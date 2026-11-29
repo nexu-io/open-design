@@ -325,6 +325,8 @@ interface Props {
   /** Personal per-workspace project organization controller (groups, focus,
    *  task state, soft archive, and drag-and-drop). Omitted in legacy/flat mode. */
   projectOrg?: ProjectOrganizationController;
+  /** Create a new blank project/session directly inside a sidebar group. */
+  onCreateProjectInGroup?: (groupId: string) => void;
   /** One-off targeted announcement coordination owned by the Home shell. */
   priorityAnnouncementActive?: boolean;
   onPriorityAnnouncementPendingChange?: (pending: boolean) => void;
@@ -420,6 +422,7 @@ function readStoredRecentOpen(): boolean {
 function RailRecentSection({
   projects,
   projectOrg,
+  onCreateProjectInGroup,
   onOpen,
   onRename,
   onDelete,
@@ -434,6 +437,7 @@ function RailRecentSection({
 }: {
   projects: Project[];
   projectOrg?: ProjectOrganizationController;
+  onCreateProjectInGroup?: (groupId: string) => void;
   onOpen?: (id: string) => void | Promise<unknown>;
   onRename?: (id: string, name: string) => void;
   onDelete?: (id: string) => Promise<boolean | void> | boolean | void;
@@ -640,6 +644,7 @@ function RailRecentSection({
           label={label}
           projects={items}
           projectOrg={projectOrg}
+          onCreateProjectInGroup={onCreateProjectInGroup}
           listRef={orgListRef}
           workspaceContext={workspaceContext}
           runStatusByProjectId={runStatusByProjectId}
@@ -2087,6 +2092,7 @@ export function EntryNavRail({
   footerNotice,
   recentProjects,
   projectOrg,
+  onCreateProjectInGroup,
   onOpenRecentProject,
   onRenameRecentProject,
   onDeleteRecentProject,
@@ -2629,6 +2635,7 @@ export function EntryNavRail({
             <RailRecentSection
               projects={recentProjects ?? []}
               projectOrg={projectOrg}
+              onCreateProjectInGroup={onCreateProjectInGroup}
               onOpen={onOpenRecentProject}
               onRename={onRenameRecentProject}
               onDelete={onDeleteRecentProject}
@@ -2718,6 +2725,7 @@ export function EntryNavRail({
             <RailRecentSection
               projects={recentProjects ?? []}
               projectOrg={projectOrg}
+              onCreateProjectInGroup={onCreateProjectInGroup}
               onOpen={onOpenRecentProject}
               onRename={onRenameRecentProject}
               onDelete={onDeleteRecentProject}

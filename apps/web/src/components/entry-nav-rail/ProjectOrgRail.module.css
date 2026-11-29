@@ -20,13 +20,13 @@
 
 .newGroupBtn {
   appearance: none;
-  flex: 0 0 26px;
-  width: 26px;
-  height: 26px;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
   padding: 0;
-  margin-right: 4px;
+  margin-right: 6px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 999px;
   background: transparent;
   color: var(--rail-ink-quiet);
   display: inline-flex;
@@ -105,7 +105,7 @@
   appearance: none;
   height: 24px;
   padding: 0 10px;
-  border-radius: 6px;
+  border-radius: 999px;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
@@ -271,14 +271,21 @@
   background: #3b82f6;
 }
 
+.groupHeaderActions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .groupMoreBtn {
   appearance: none;
-  flex: 0 0 22px;
-  width: 22px;
-  height: 22px;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 999px;
   background: transparent;
   color: var(--rail-ink-quiet);
   display: inline-flex;
@@ -286,7 +293,7 @@
   justify-content: center;
   opacity: 0;
   cursor: pointer;
-  transition: opacity 120ms ease, background-color 120ms ease;
+  transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease;
 }
 
 .groupHeader:hover .groupMoreBtn,
@@ -295,9 +302,44 @@
   opacity: 1;
 }
 
-.groupMoreBtn:hover {
-  background: color-mix(in srgb, var(--text-strong) 10%, transparent);
+.groupMoreBtn[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--text-strong) 14%, transparent);
   color: var(--text-strong);
+}
+
+.groupMoreBtn:hover {
+  background: color-mix(in srgb, var(--text-strong) 12%, transparent);
+  color: var(--text-strong);
+}
+
+.groupAddBtn {
+  appearance: none;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--rail-ink-quiet);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.55;
+  cursor: pointer;
+  transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+.groupHeader:hover .groupAddBtn,
+.groupAddBtn:focus-visible {
+  opacity: 1;
+}
+
+.groupAddBtn:hover,
+.groupAddBtn:focus-visible {
+  background: color-mix(in srgb, var(--text-strong) 12%, transparent);
+  color: var(--text-strong);
+  outline: none;
 }
 
 .groupRenameInput {
@@ -403,33 +445,29 @@
   opacity: 0.82;
 }
 
-/* Portalled group popover menu */
+/* Portalled group popover menu (aligned directly below circular ⋮ trigger) */
 .groupMenu {
   position: fixed;
   z-index: 1210;
-  min-width: 176px;
+  min-width: 204px;
   padding: 6px;
-  border-radius: var(--radius-lg, 12px);
-  border: 1px solid var(--border);
-  background: var(--bg-elevated, var(--bg-panel, #1f1f23));
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--text-strong) 12%, transparent);
+  background: var(--bg-elevated, var(--bg-panel, #18181b));
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.groupMenuSectionLabel {
-  padding: 4px 8px 2px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--rail-ink-quiet);
-}
-
-.groupMenuSwatches {
-  display: flex;
+.groupMenuIcon {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 4px 8px 6px;
+  justify-content: center;
+  opacity: 0.78;
 }
 
 .groupMenuBtn {
@@ -437,24 +475,55 @@
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 8px;
+  gap: 10px;
+  padding: 8px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 9px;
   background: transparent;
-  color: var(--text);
-  font-size: 13px;
+  color: var(--text-strong);
+  font-size: 13.5px;
+  font-weight: 450;
+  line-height: 18px;
   text-align: left;
   cursor: pointer;
+  transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out);
 }
 
 .groupMenuBtn:hover {
-  background: color-mix(in srgb, var(--text-strong) 10%, transparent);
+  background: color-mix(in srgb, var(--text-strong) 9%, transparent);
   color: var(--text-strong);
 }
 
+.groupMenuBtn:hover .groupMenuIcon {
+  opacity: 1;
+}
+
+.groupMenuColorBlock {
+  display: flex;
+  flex-direction: column;
+  border-radius: 9px;
+}
+
+.groupMenuColorRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 4px;
+  color: var(--text-strong);
+  font-size: 13.5px;
+  font-weight: 450;
+  line-height: 18px;
+}
+
+.groupMenuSwatches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 8px 36px;
+}
+
 .groupMenuBtnDanger {
-  color: var(--red, #f04142);
+  color: var(--text-strong);
 }
 
 .groupMenuBtnDanger:hover {
@@ -489,7 +558,7 @@
   align-items: center;
   justify-content: center !important;
   padding: 4px 4px !important;
-  border-radius: 6px !important;
+  border-radius: 999px !important;
   border: 1px solid transparent !important;
   font-size: 11px !important;
   line-height: 1.2;
@@ -580,9 +649,9 @@
 .undoToastBtn {
   appearance: none;
   flex: 0 0 auto;
-  padding: 3px 8px;
+  padding: 3px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 999px;
   background: color-mix(in srgb, var(--text-strong) 14%, transparent);
   color: var(--text-strong);
   font-size: 11.5px;
@@ -617,11 +686,149 @@
   height: 18px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: 999px;
   background: transparent;
   color: inherit;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+}
+
+/* Hover quick-action cluster (Archive + Pin beside ⋮, matching screenshot) */
+.quickActions {
+  position: absolute;
+  right: 32px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 120ms var(--ease-out), visibility 0s linear 120ms;
+}
+
+.rowWithTwoQuickActions:hover .quickActions,
+.rowWithTwoQuickActions:focus-within .quickActions,
+.rowWithOneQuickAction:hover .quickActions,
+.rowWithOneQuickAction:focus-within .quickActions {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+
+.rowWithTwoQuickActions:hover :global(.entry-nav-rail__recent-item),
+.rowWithTwoQuickActions:focus-within :global(.entry-nav-rail__recent-item) {
+  padding-right: 88px;
+}
+
+.rowWithOneQuickAction:hover :global(.entry-nav-rail__recent-item),
+.rowWithOneQuickAction:focus-within :global(.entry-nav-rail__recent-item) {
+  padding-right: 62px;
+}
+
+.rowWithTwoQuickActions:hover :global(.entry-nav-rail__recent-name),
+.rowWithTwoQuickActions:focus-within :global(.entry-nav-rail__recent-name),
+.rowWithOneQuickAction:hover :global(.entry-nav-rail__recent-name),
+.rowWithOneQuickAction:focus-within :global(.entry-nav-rail__recent-name) {
+  mask-image: linear-gradient(to right, #000 72%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, #000 72%, transparent 100%);
+}
+
+.quickActionBtn {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--rail-ink-quiet);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out);
+}
+
+.quickActionBtn:hover,
+.quickActionBtn:focus-visible {
+  background: color-mix(in srgb, var(--text-strong) 12%, transparent);
+  color: var(--text-strong);
+  outline: none;
+}
+
+.quickActionBtnPinned {
+  color: var(--text-strong);
+}
+
+.quickTooltip {
+  position: fixed;
+  transform: translate(-50%, -100%);
+  z-index: 1250;
+  pointer-events: none;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated, var(--bg-panel, #1b1b1f));
+  color: var(--text-strong);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+}
+
+/* Two-line Pinned card with origin group subtitle underneath */
+.pinnedRow :global(.entry-nav-rail__recent-item) {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  align-items: flex-start;
+}
+
+.pinnedRow :global(.entry-nav-rail__recent-icon) {
+  margin-top: 1px;
+}
+
+.pinnedTextCol {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.originGroupLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 14px;
+  color: var(--rail-ink-quiet);
+  opacity: 0.78;
+}
+
+.originGroupDot {
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+}
+
+.originGroupName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pinnedRow.rowWithTwoQuickActions:hover .originGroupLine,
+.pinnedRow.rowWithTwoQuickActions:focus-within .originGroupLine {
+  mask-image: linear-gradient(to right, #000 72%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, #000 72%, transparent 100%);
 }

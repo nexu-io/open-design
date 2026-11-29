@@ -1557,6 +1557,38 @@ export function EntryShell({
     });
   }
 
+  function startBlankProjectInGroup(groupId: string) {
+    const createInput: EntryCreateProjectInput = {
+      name: t('common.untitled'),
+      skillId: null,
+      designSystemId: null,
+      metadata: { kind: 'other', nameSource: 'generated' },
+    };
+    const handoff = onBeginProjectCreation(createInput);
+    const group = projectOrg.groupsById.get(groupId);
+    if (group?.collapsed) {
+      void projectOrg.setGroupCollapsed(groupId, false);
+    }
+    // Bind immediately in module cache + localStorage + daemon SQLite so the
+    // new session already lives inside this group on return.
+    void projectOrg.moveProjectToGroup(handoff.projectId, groupId);
+    void Promise.resolve(
+      onCreateProject({
+        ...createInput,
+        optimisticProjectId: handoff.projectId,
+      }),
+    )
+      .then((created) => {
+        if (created === false) {
+          handoff.rollback();
+        }
+      })
+      .catch((err) => {
+        handoff.rollback();
+        console.warn('Failed to create blank project in group', err);
+      });
+  }
+
   function handleCreate(input: CreateInput) {
     // The NewProjectModal no longer asks the user to pick a plugin.
     // Each project kind is silently bound to its default scenario
@@ -2246,6 +2278,7 @@ export function EntryShell({
              ONE list rather than two sorts of two lists. */
           recentProjects={projectSearchProjects}
           projectOrg={projectOrg}
+          onCreateProjectInGroup={startBlankProjectInGroup}
           onOpenRecentProject={handleOpenAllProjects}
           /* Same handlers the projects grid drives its own row menu with, so a
              rename or a delete from the rail lands in exactly one place. */

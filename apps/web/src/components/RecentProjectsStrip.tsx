@@ -93,6 +93,7 @@ import type { ProjectCollectionClickProps } from '@open-design/contracts/analyti
  *  'team' = the全部项目 grid where every card is a team-shared project. */
 export type SpaceKind = 'recent' | 'drafts' | 'team';
 import { projectCoverUrl, type ProjectCoverOverride } from './project-cover';
+import { PinMark, PinOffMark } from './entry-nav-rail/RailRecentRow';
 import {
   PROJECT_GROUP_COLOR_SWATCH,
   type ProjectOrganizationController,
@@ -2011,7 +2012,7 @@ export function RecentProjectsStrip({
                                   void projectOrg.setProjectPinned(project.id, !cardPinned);
                                 }}
                               >
-                                <Icon name="star" size={14} />
+                                {cardPinned ? <PinOffMark size={14} /> : <PinMark size={14} />}
                                 <span>{cardPinned ? t('projectOrg.unpin') : t('projectOrg.pin')}</span>
                               </button>
                             ) : null}

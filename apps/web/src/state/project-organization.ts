@@ -92,9 +92,13 @@ export function partitionProjectsByOrg(input: {
       continue;
     }
 
-    const status = runStatusByProjectId?.get(project.id);
-    if (isLiveFocusStatus(status) || item?.pinned === true || item?.taskState === 'doing') {
+    // Pinned projects move up into the top Pinned section and are NOT
+    // duplicated in their original group/ungrouped list below. Their `groupId`
+    // stays intact so the Pinned card displays its origin folder and unpinning
+    // restores it right back to its group.
+    if (item?.pinned === true) {
       focusedRaw.push(project);
+      continue;
     }
 
     if (item?.groupId && validGroupIds.has(item.groupId)) {
@@ -110,9 +114,6 @@ export function partitionProjectsByOrg(input: {
     const liveA = isLiveFocusStatus(statusA) ? 1 : 0;
     const liveB = isLiveFocusStatus(statusB) ? 1 : 0;
     if (liveA !== liveB) return liveB - liveA;
-    const pinA = itemsById.get(a.id)?.pinned ? 1 : 0;
-    const pinB = itemsById.get(b.id)?.pinned ? 1 : 0;
-    if (pinA !== pinB) return pinB - pinA;
     return compareRecentProjects(a, b);
   });
 
