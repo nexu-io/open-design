@@ -227,25 +227,33 @@
 }
 
 
+
 /* Dark theme: re-point the local invite palette at the global tokens.
    The literals above are the designed light values; every surface below
    already consumes these custom properties, so one scope overrides the
-   whole family coherently (inputs, role buttons, menus, tooltips). */
-.root:global([data-theme='dark']),
-.menu:global([data-theme='dark']) {
-  --invite-ink: var(--text-strong);
-  --invite-text: var(--text);
-  --invite-surface: var(--bg-panel);
-  --invite-muted: var(--text-muted);
-  --invite-note: var(--text-muted);
-  --invite-faint: var(--text-faint);
-  --invite-secondary: var(--text-muted);
-  --invite-label: var(--text);
-  --invite-option: var(--text);
-  --invite-border: var(--border-soft);
-  --invite-menu-border: var(--border-soft);
-  --invite-error: var(--red);
-  --invite-error-bg: var(--bg);
-  --invite-secondary-bg: var(--bg-subtle);
-  --invite-selected: var(--bg-subtle);
+   whole family coherently (inputs, role buttons, menus, tooltips).
+   Scope note: InviteDialog renders no data-theme of its own — the theme
+   lives on <html> and System removes it — so match the real ancestor and
+   mirror the OS media query for System. */
+:global([data-theme='dark']) .root,
+:global([data-theme='dark']) .menu,
+@media (prefers-color-scheme: dark) {
+  :global(html:not([data-theme])) .root,
+  :global(html:not([data-theme])) .menu {
+    --invite-ink: var(--text-strong);
+    --invite-text: var(--text);
+    --invite-surface: var(--bg-panel);
+    --invite-muted: var(--text-muted);
+    --invite-note: var(--text-muted);
+    --invite-faint: var(--text-faint);
+    --invite-secondary: var(--text-muted);
+    --invite-label: var(--text);
+    --invite-option: var(--text);
+    --invite-border: var(--border-soft);
+    --invite-menu-border: var(--border-soft);
+    --invite-error: var(--red);
+    --invite-error-bg: var(--bg);
+    --invite-secondary-bg: var(--bg-subtle);
+    --invite-selected: var(--bg-subtle);
+  }
 }

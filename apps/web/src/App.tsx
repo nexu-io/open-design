@@ -1096,6 +1096,9 @@ function AppInner() {
   const configRef = useRef(config);
   configRef.current = config;
   const latestPersistedConfigRef = useRef(config);
+  // Monotonic sequence for config persists; see the rollback guard in
+  // handleConfigPersist.
+  const persistSequenceRef = useRef(0);
   latestPersistedConfigRef.current = config;
   const settingsDraftConfigRef = useRef<AppConfig | null>(null);
   // P0-24 N10: system notifications for turns that end anywhere on this
@@ -3126,6 +3129,9 @@ function AppInner() {
       : next;
     const previous = configRef.current;
     const persisted = buildPersistedConfig(nextForOptimistic, configRef.current);
+    // Sequence token for the rollback guard: an older request failing after
+    // a newer one succeeded must not roll anything back.
+    const persistToken = ++persistSequenceRef.current;
     latestPersistedConfigRef.current = persisted;
     setConfig(persisted);
     const shouldSyncMediaProviders =
@@ -3145,15 +3151,20 @@ function AppInner() {
               throwOnError: options?.forceMediaProviderSync,
             })
           : Promise.resolve(),
-          persistConfigWithRollback(daemonPayload, previous),
+          persistConfigWithRollback(daemonPayload, previous, {
+          isCurrent: () => persistSequenceRef.current === persistToken,
+        }),
       ]);
     } catch (error) {
       // State and the acknowledged appearance snapshot roll back here; the
-      // localStorage cache was already restored by persistConfigWithRollback.
-      // The document re-applies the previous values via the config effect.
-      // Re-throw so the caller's autosave still surfaces the failure.
-      latestPersistedConfigRef.current = previous;
-      setConfig(previous);
+      // localStorage cache was already restored by persistConfigWithRollback
+      // (guarded: an older failing save must not revert a newer successful
+      // one). The document re-applies the restored values via the config
+      // effect. Re-throw so the caller's autosave still surfaces the failure.
+      if (persistSequenceRef.current === persistToken) {
+        latestPersistedConfigRef.current = previous;
+        setConfig(previous);
+      }
       throw error;
     }
     if (silentChanged) {

@@ -1665,4 +1665,19 @@ describe('persistConfigWithRollback', () => {
     const written = JSON.parse(store.get('open-design:config') ?? '{}') as Partial<AppConfig>;
     expect(written.theme).toBe('dark');
   });
+
+  it('skips the cache rollback when a newer save superseded this one', async () => {
+    fetchMock.mockRejectedValue(new Error('old save failed late'));
+    const previous = { ...DEFAULT_CONFIG, theme: 'light' } as AppConfig;
+    const next = { ...DEFAULT_CONFIG, theme: 'dark' } as AppConfig;
+
+    await expect(
+      persistConfigWithRollback(next, previous, { isCurrent: () => false }),
+    ).rejects.toThrow('old save failed late');
+
+    // A newer successful save owns the cache; the stale failure must not
+    // resurrect the older preference.
+    const written = JSON.parse(store.get('open-design:config') ?? '{}') as Partial<AppConfig>;
+    expect(written.theme).toBe('dark');
+  });
 });

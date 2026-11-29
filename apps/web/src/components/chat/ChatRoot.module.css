@@ -377,7 +377,6 @@
 @media (prefers-color-scheme: dark) {
   :global(html:not([data-theme])) .vars,
   :global(html:not([data-theme])) .root {
-:global([data-theme='dark']) .root {
     --chat-text: var(--text);
     --chat-text-strong: var(--text-strong);
     --chat-text-muted: var(--text-muted);

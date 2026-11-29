@@ -107,4 +107,16 @@ describe('applyAppearanceToDocument', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#ff8800');
   });
+
+  it('excludes the actual default accent from inline stamping', () => {
+    // DEFAULT_CONFIG always supplies #353535, so exercising the real default
+    // value matters — an invalid string alone did not cover this branch, and
+    // stamping the light default in dark leaves primary buttons dark-on-dark.
+    applyAppearanceToDocument({ accentColor: DEFAULT_ACCENT_COLOR, theme: 'dark' });
+
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(document.documentElement.style.getPropertyValue('--accent')).toBe('');
+    expect(document.documentElement.style.getPropertyValue('--accent-strong')).toBe('');
+    expect(document.documentElement.style.getPropertyValue('--accent-hover')).toBe('');
+  });
 });

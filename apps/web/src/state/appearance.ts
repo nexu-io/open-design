@@ -112,7 +112,11 @@ export function applyAppearanceToDocument({
   // light-default stamp would override the dark palette and leave primary
   // buttons dark-on-dark.
   const custom = normalizeAccentColor(accentColor);
-  if (custom) {
+  // DEFAULT_ACCENT_COLOR (#353535) is not "custom": DEFAULT_CONFIG always
+  // supplies it, so treating it as custom would re-stamp the light accent in
+  // dark mode — exactly what this branch exists to prevent. The pre-hydration
+  // script applies the same exclusion.
+  if (custom && custom !== DEFAULT_ACCENT_COLOR) {
     const vars = accentVars(custom);
     for (const name of ACCENT_VARS) {
       root.style.setProperty(name, vars[name]);
