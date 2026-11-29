@@ -245,8 +245,26 @@ test('opencode pins its workspace to the project cwd', () => {
   // made OpenCode adopt the whole Open Design repository as the workspace: it
   // wrote the deliverable at the repository root, the project stayed empty, and
   // the Run reported `no_artifact`.
-  const args = opencode.buildArgs('design a dashboard', [], [], {}, { cwd: '/projects/p1' });
-  assert.deepEqual(args, ['run', '--format', 'json', '--dir', '/projects/p1']);
+  // `--dir` is gated on the probed capability: only a CLI that advertises it
+  // gets the workspace pin. Seed the 1.x verdict this test describes.
+  agentCapabilities.set('opencode', { workspaceDir: true });
+  try {
+    const args = opencode.buildArgs('design a dashboard', [], [], {}, { cwd: '/projects/p1' });
+    assert.deepEqual(args, ['run', '--format', 'json', '--dir', '/projects/p1']);
+  } finally {
+    agentCapabilities.delete('opencode');
+  }
+});
+
+test('opencode omits --dir and runs standalone on the 2.x dialect', () => {
+  agentCapabilities.set('opencode', { openCodeV2: true, standalone: true });
+  try {
+    const args = opencode.buildArgs('design a dashboard', [], [], {}, { cwd: '/projects/p1' });
+    assert.equal(args.includes('--dir'), false);
+    assert.equal(args.includes('--standalone'), true);
+  } finally {
+    agentCapabilities.delete('opencode');
+  }
 });
 
 test('opencode omits --dir for a run with no project directory', () => {

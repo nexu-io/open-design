@@ -165,6 +165,19 @@ async function nearestGitAncestor(from: string): Promise<string | null> {
  * turn a missing flag back into the silent data-loss bug; an OpenCode build
  * without `--dir` should fail loudly at spawn instead.
  */
+/**
+ * Run against a private OpenCode server that inherits this child's env.
+ *
+ * OpenCode 2.x `run` reuses a background service when one is up, and a reused
+ * service carries its OWN environment — so the daemon's run-scoped
+ * `OPENCODE_CONFIG_CONTENT` (BYOK provider, MCP servers, directory grants) is
+ * silently ignored. `--standalone` gives the run a private server whose env is
+ * the daemon's. Capability-gated: 1.x has no such flag and no such problem.
+ */
+export function appendOpenCodeStandaloneServer(args: string[], agentId: string): void {
+  if (agentCapabilities.get(agentId)?.standalone === true) args.push('--standalone');
+}
+
 export function appendOpenCodeWorkspaceDir(
   args: string[],
   cwd: string | null | undefined,

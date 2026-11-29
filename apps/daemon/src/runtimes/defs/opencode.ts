@@ -2,6 +2,7 @@ import { DEFAULT_MODEL_OPTION } from './shared.js';
 import {
   OPENCODE_PERMISSION_CAPABILITY,
   appendOpenCodePermissionBypass,
+  appendOpenCodeStandaloneServer,
   appendOpenCodeWorkspaceDir,
   openCodeVersionCapabilities,
 } from '../opencode-permissions.js';
@@ -144,6 +145,11 @@ export const opencodeAgentDef = {
         'json',
       ];
       appendOpenCodePermissionBypass(args, 'opencode');
+      // Regular runs receive the same run-scoped config (MCP servers,
+      // directory grants) as BYOK. Without `--standalone` a 2.x CLI reuses the
+      // user's background server, which never sees it, and the run silently
+      // loses its tools and permissions.
+      appendOpenCodeStandaloneServer(args, 'opencode');
       appendOpenCodeWorkspaceDir(args, runtimeContext.cwd, 'opencode');
       // Capture-style resume: OpenCode mints its own session id (reported on
       // the stream as `sessionID`, e.g. `ses_...`). On a follow-up turn the

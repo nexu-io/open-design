@@ -11771,6 +11771,22 @@ export async function startServer({
       );
     if (!def.bin)
       return failRun('AGENT_UNAVAILABLE', 'agent has no binary');
+    // The BYOK provider config schema and the launch argv both depend on the
+    // installed CLI's major version. Resolve the selected executable's version
+    // and capabilities *before* either is built: a run that arrives before
+    // background detection finishes otherwise reads an empty cache and emits
+    // the previous major's config while argv may already use the new dialect.
+    // Only BYOK needs this before the response: its provider config is built
+    // here, above the shared `buildArgs` probe further below. Regular runs get
+    // the same capability resolution immediately before `buildArgs`.
+    if (def.id === 'byok-opencode') {
+      const runtimeEnv = agentCliEnvForAgent(
+        readAppConfigSync(RUNTIME_DATA_DIR).agentCliEnv,
+        def.id,
+      );
+      await ensureDetectedRuntimeVersions(def.id, runtimeEnv).catch(() => null);
+      await ensureDetectedRuntimeCapabilities(def.id, runtimeEnv).catch(() => null);
+    }
     const byokOpenCodeProvider = def.id === 'byok-opencode'
       ? buildOpenCodeByokProviderConfig(
           byokProvider,
@@ -15296,6 +15312,14 @@ export async function startServer({
           ? { OD_TASK_INPUT_DIR: odNextTaskInputSnapshot.projectionDir }
           : {}),
       }, agentLaunch);
+      if (def.id === 'opencode' || def.id === 'byok-opencode') {
+        // OpenCode 2.x prefers $PWD over the spawn cwd when deciding its
+        // workspace (packages/cli-rs/crates/local/src/paths.rs). A daemon
+        // launched from a shell inherits that shell's PWD, so pin it to the
+        // effective project directory; otherwise a run without `--dir` writes
+        // its deliverable into the daemon's directory.
+        env.PWD = effectiveCwd;
+      }
       // Build permissions after configured env expansion and launch overrides,
       // so the granted temp root matches the environment the child receives.
       if (isOpenCodeContent || isMiMoContent) {

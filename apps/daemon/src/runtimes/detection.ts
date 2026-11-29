@@ -153,34 +153,44 @@ export async function ensureDetectedRuntimeCapabilities(
   if (!def) return null;
   const context = runtimeVersionProbeContext(def, configuredAgentEnv);
   if (!context) return null;
+  // A run can arrive before background detection ever probed this agent. The
+  // cached version map is then empty, and deriving capabilities from it would
+  // silently pick the previous major's contract. Probe the selected
+  // executable's version, concurrently with the `--help` read: both are
+  // bounded, independent spawns, and awaiting them in series puts their
+  // combined latency on the run's start path.
+  const versionProbe = getDetectedRuntimeVersions(def.id)?.agentCliVersion
+    ? null
+    : ensureDetectedRuntimeVersions(def.id, configuredAgentEnv).catch(() => null);
+  const versionCaps = () =>
+    def.versionCapabilities?.(
+      getDetectedRuntimeVersions(def.id)?.agentCliVersion ?? null,
+    ) ?? {};
+
   const remembered = agentCapabilities.get(agentId);
   if (
     remembered
     && detectedRuntimeCapabilityScopes.get(agentId) === context.scope
   ) {
-    return { ...remembered };
+    if (versionProbe) await versionProbe;
+    return { ...versionCaps(), ...remembered };
   }
   const probeKey = `${agentId}:${context.scope}`;
   const existing = detectedRuntimeCapabilityProbes.get(probeKey);
-  if (existing) return existing;
-  // Version-derived defaults must survive this path too: it is reached by
-  // admission before full detection, and a `--help` miss here used to erase the
-  // major-version contract that keeps flags and config schema aligned.
-  const versionCaps = def.versionCapabilities?.(
-    getDetectedRuntimeVersions(def.id)?.agentCliVersion ?? null,
-  ) ?? {};
-  const probe = probeCapabilities(def, context.launchPath, context.probeEnv)
-    .then((caps) => {
-      const merged = mergeRuntimeCapabilities(versionCaps, caps);
-      if (merged) {
-        agentCapabilities.set(def.id, merged);
-        detectedRuntimeCapabilityScopes.set(def.id, context.scope);
-      }
-      return merged ? { ...merged } : null;
-    });
+  if (existing) {
+    if (versionProbe) await versionProbe;
+    return existing;
+  }
+  const probe = probeCapabilities(def, context.launchPath, context.probeEnv);
   detectedRuntimeCapabilityProbes.set(probeKey, probe);
   try {
-    return await probe;
+    const [probedCaps] = await Promise.all([probe, versionProbe]);
+    const merged = mergeRuntimeCapabilities(versionCaps(), probedCaps);
+    if (merged) {
+      agentCapabilities.set(def.id, merged);
+      detectedRuntimeCapabilityScopes.set(def.id, context.scope);
+    }
+    return merged ? { ...merged } : null;
   } finally {
     if (detectedRuntimeCapabilityProbes.get(probeKey) === probe) {
       detectedRuntimeCapabilityProbes.delete(probeKey);
