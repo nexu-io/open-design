@@ -5,6 +5,11 @@ import {
 } from './helpers/test-helpers.js';
 import { writeAntigravityModelSelection } from '../../src/runtimes/defs/antigravity.js';
 import { parseOpenCodeModels } from '../../src/runtimes/defs/opencode.js';
+import {
+  dropRejectedListModelsFlag,
+  resolveListModelsArgs,
+} from '../../src/runtimes/detection.js';
+import { openCodePrivateConfigHome } from '../../src/runtimes/opencode-permissions.js';
 import { agentCapabilities } from '../../src/runtimes/capabilities.js';
 import {
   getRememberedLiveModels,
@@ -77,13 +82,58 @@ test('cursor-agent declares the --trust capability probe (issue #4461 root cause
   assert.equal(cursorAgent.capabilityFlags?.['--trust'], 'trust');
 });
 
+test('opencode model listing recovers when the installed build rejects --verbose', () => {
+  // OpenCode 2.x answers `models --verbose` with this stderr and exit 1. The
+  // static catalog is the wrong answer for a working CLI, so drop exactly the
+  // rejected flag and retry once.
+  const rejected = Object.assign(new Error('Command failed'), {
+    stderr: 'ERROR\n  Unrecognized flag: --verbose in command opencode models\n',
+  });
+  assert.deepEqual(dropRejectedListModelsFlag(['models', '--verbose'], rejected), ['models']);
+  // Only a flag that is actually present may be dropped.
+  assert.equal(dropRejectedListModelsFlag(['models'], rejected), null);
+  // Unrelated failures keep their argv so the real error is not masked.
+  assert.equal(dropRejectedListModelsFlag(['models', '--verbose'], new Error('spawn ENOENT')), null);
+});
+
+test('BYOK OpenCode runs get a private config home per run', () => {
+  const first = openCodePrivateConfigHome('6d1c2a3b-0000-4000-8000-000000000001', '/tmp/od-root');
+  const second = openCodePrivateConfigHome('6d1c2a3b-0000-4000-8000-000000000002', '/tmp/od-root');
+  assert.equal(first, '/tmp/od-root/od-opencode-6d1c2a3b-0000-4000-8000-000000000001-config');
+  assert.equal(first === second, false);
+  // A run id can never escape the root the daemon allocated.
+  assert.equal(
+    openCodePrivateConfigHome('../../etc', '/tmp/od-root'),
+    '/tmp/od-root/od-opencode-.._.._etc-config',
+  );
+});
+
 test('opencode args pass model-supported variants without changing the default argv', () => {
   agentCapabilities.delete('opencode');
   const prompt = 'design a dashboard';
   const baseArgs = opencode.buildArgs(prompt, [], [], {});
   assert.equal(opencode.promptViaStdin, true);
   assert.equal(opencode.reasoningOptions, undefined);
-  assert.deepEqual(opencode.listModels?.args, ['models', '--verbose']);
+  // Flag-level drift is version-driven: 2.x removed `--verbose`, so the
+  // resolver keeps v1's variant metadata without sending an unknown flag to a
+  // 2.x build.
+  const listArgs = opencode.listModels?.args;
+  assert.equal(typeof listArgs, 'function');
+  assert.deepEqual(
+    typeof listArgs === 'function' ? listArgs(undefined) : listArgs,
+    ['models', '--verbose'],
+  );
+  assert.deepEqual(
+    typeof listArgs === 'function' ? listArgs({ openCodeV2: true }) : listArgs,
+    ['models'],
+  );
+  // The caller resolves the same argv through the shared helper; 2.x must never
+  // be told about `--verbose`, which it rejects before printing a model.
+  assert.deepEqual(resolveListModelsArgs(opencode.listModels!, undefined), ['models', '--verbose']);
+  assert.deepEqual(
+    resolveListModelsArgs(opencode.listModels!, { openCodeV2: true }),
+    ['models'],
+  );
   assert.equal(opencode.fallbackModels.find(
     (model) => model.id === 'openai/gpt-5.6-sol',
   )?.reasoningOptions, undefined);

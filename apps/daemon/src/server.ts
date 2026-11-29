@@ -517,6 +517,8 @@ import {
 import { readOpenCodeServiceFailure } from './runtimes/opencode-log.js';
 import { applyOpenCodeEventPlugin } from './runtimes/opencode-event-plugin.js';
 import { resolveOpenCodeEditBaseDirs } from './runtimes/opencode-permissions.js';
+import { openCodePrivateConfigHome } from './runtimes/opencode-permissions.js';
+import { stripKeysCaseInsensitive } from './runtimes/env.js';
 import { createAgentStderrVisibilityFilter } from './amr-stderr-filter.js';
 import { createQoderStreamHandler } from './runtimes/qoder-stream.js';
 import { subscribe as subscribeFileEvents } from './project-watchers.js';
@@ -14446,6 +14448,9 @@ export async function startServer({
       def.id === 'antigravity'
         ? path.join(os.tmpdir(), `od-agy-${run.id}.log`)
         : undefined;
+    // Set when a BYOK OpenCode run gets a private config home; removed on
+    // every close path so /tmp does not collect one directory per run.
+    let openCodeConfigHome: string | null = null;
     const promptFile = await preparePromptFileForAgent(def, composed, run.id);
     const cleanupPromptFile = () => {
       if (promptFile) promptFile.cleanup().catch(() => {});
@@ -15320,6 +15325,38 @@ export async function startServer({
         // its deliverable into the daemon's directory.
         env.PWD = effectiveCwd;
       }
+      if (def.id === 'byok-opencode') {
+        // A BYOK run's provider comes from the daemon, so the user's global
+        // OpenCode config can only change the run's behaviour or break it —
+        // and when it breaks, the error names THEIR file, which reads like an
+        // API-key problem. Give the run a private config home so its result
+        // depends on the daemon's config and the detected version alone.
+        try {
+          const privateConfigHome = openCodePrivateConfigHome(run.id);
+          await fs.promises.mkdir(privateConfigHome, { recursive: true });
+          const inheritedConfigHome = env.XDG_CONFIG_HOME;
+          // `OPENCODE_CONFIG_DIR` is the CLI's own lever (honoured by 1.x and
+          // 2.x, verified with `opencode debug paths`); `XDG_CONFIG_HOME` keeps
+          // older builds that only follow the XDG base-directory spec out of
+          // the user's `~/.config/opencode` too.
+          env.OPENCODE_CONFIG_DIR = privateConfigHome;
+          env.XDG_CONFIG_HOME = privateConfigHome;
+          // An explicit OPENCODE_CONFIG would be merged on top of the private
+          // home and reintroduce the same coupling.
+          stripKeysCaseInsensitive(env, ['OPENCODE_CONFIG']);
+          openCodeConfigHome = privateConfigHome;
+          console.info('[opencode-byok] using a private config home', JSON.stringify({
+            privateConfigHome,
+            replacedConfigHome: inheritedConfigHome ?? null,
+          }));
+        } catch (error) {
+          // Isolation is a hardening step: if the directory cannot be created
+          // the run must still start, with the ambient config it always had.
+          console.warn('[opencode-byok] private config home unavailable', JSON.stringify({
+            reason: error instanceof Error ? error.message : String(error),
+          }));
+        }
+      }
       // Build permissions after configured env expansion and launch overrides,
       // so the granted temp root matches the environment the child receives.
       if (isOpenCodeContent || isMiMoContent) {
@@ -15411,6 +15448,21 @@ export async function startServer({
       if (def.streamFormat === CODEX_APP_SERVER_STREAM_FORMAT) {
         codexCleanupInvocation = {
           command: invocation.command, args: [...invocation.args], env: { ...env }, cwd: effectiveCwd,
+          ...(process.env.OD_DEBUG_OPENCODE_SPAWN === '1' && (def.id === 'opencode' || def.id === 'byok-opencode')
+            ? (() => {
+                let contentKeys: string[] = [];
+                try { contentKeys = Object.keys(JSON.parse(env.OPENCODE_CONFIG_CONTENT ?? '{}')); } catch { /* ignore */ }
+                console.log('[diag-opencode-spawn]', JSON.stringify({
+                  args: invocation.args,
+                  contentKeys,
+                  xdgConfigHome: env.XDG_CONFIG_HOME ?? null,
+                  disableProjectConfig: env.OPENCODE_DISABLE_PROJECT_CONFIG ?? null,
+                  pwd: env.PWD ?? null,
+                  cwd: effectiveCwd,
+                }));
+                return {};
+              })()
+            : {}),
           ...(invocation.windowsVerbatimArguments !== undefined
             ? { windowsVerbatimArguments: invocation.windowsVerbatimArguments } : {}),
         };
@@ -17982,6 +18034,9 @@ export async function startServer({
         // /tmp doesn't accumulate one file per Antigravity run.
         if (agentLogFilePath) {
           fs.promises.unlink(agentLogFilePath).catch(() => {});
+        }
+        if (openCodeConfigHome) {
+          fs.promises.rm(openCodeConfigHome, { recursive: true, force: true }).catch(() => {});
         }
         cleanupPromptFile();
       }

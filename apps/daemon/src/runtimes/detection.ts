@@ -32,6 +32,7 @@ import type {
   RuntimeAgentDef,
   RuntimeVersionPolicy,
   RuntimeCapabilityMap,
+  RuntimeListModels,
   RuntimeModelSource,
   RuntimeModelOption,
 } from './types.js';
@@ -237,19 +238,30 @@ async function fetchModels(
       return { models: def.fallbackModels, source: 'fallback' };
     }
   }
-  if (!def.listModels) {
+  const listModels = def.listModels;
+  if (!listModels) {
     return { models: def.fallbackModels, source: 'fallback' };
   }
+  let listArgs = resolveListModelsArgs(listModels, agentCapabilities.get(def.id));
+  const runListModels = () => execAgentFile(resolvedBin, listArgs, {
+    env,
+    timeout: listModels.timeoutMs ?? 5000,
+    // Models lists from popular CLIs (e.g. opencode) easily exceed the
+    // default 1MB buffer once you include every openrouter model. Bump
+    // it so we don't truncate the listing.
+    maxBuffer: 8 * 1024 * 1024,
+  });
   try {
-    const { stdout } = await execAgentFile(resolvedBin, def.listModels.args, {
-      env,
-      timeout: def.listModels.timeoutMs ?? 5000,
-      // Models lists from popular CLIs (e.g. opencode) easily exceed the
-      // default 1MB buffer once you include every openrouter model. Bump
-      // it so we don't truncate the listing.
-      maxBuffer: 8 * 1024 * 1024,
-    });
-    const parsed = def.listModels.parse(String(stdout));
+    let stdout: string | Buffer;
+    try {
+      ({ stdout } = await runListModels());
+    } catch (error) {
+      const retryArgs = dropRejectedListModelsFlag(listArgs, error);
+      if (!retryArgs) throw error;
+      listArgs = retryArgs;
+      ({ stdout } = await runListModels());
+    }
+    const parsed = listModels.parse(String(stdout));
     // Empty / null parse result means the CLI didn't actually return a
     // usable list (e.g. cursor-agent's "No models available"); fall back
     // to the static hint so the picker isn't stuck on Default-only.
@@ -260,6 +272,40 @@ async function fetchModels(
   } catch {
     return { models: def.fallbackModels, source: 'fallback' };
   }
+}
+
+/**
+ * Resolve a list-models argv for the capabilities detected for its agent.
+ * Static arrays are returned unchanged; only definitions whose flags differ
+ * between majors pay for the indirection.
+ */
+export function resolveListModelsArgs(
+  listModels: RuntimeListModels,
+  caps: RuntimeCapabilityMap | undefined,
+): string[] {
+  return typeof listModels.args === 'function' ? listModels.args(caps) : listModels.args;
+}
+
+/**
+ * Drop an optional list-models flag that the installed CLI rejected.
+ *
+ * CLIs name a flag they do not implement and exit before printing anything
+ * ("Unrecognized flag: --verbose in command opencode models"). Retrying once
+ * without exactly that flag keeps the live catalog available when the
+ * version/major guess is wrong, instead of falling back to the static hint
+ * list for the whole session.
+ */
+export function dropRejectedListModelsFlag(
+  args: readonly string[],
+  error: unknown,
+): string[] | null {
+  const failure = error as { stderr?: unknown; message?: unknown } | null;
+  const text = `${String(failure?.stderr ?? '')}\n${String(failure?.message ?? '')}`;
+  const match = /Unrecognized flag:?\s+(--[A-Za-z0-9][A-Za-z0-9-]*)/iu.exec(text);
+  const flag = match?.[1];
+  if (!flag || !args.includes(flag)) return null;
+  const remaining = args.filter((arg) => arg !== flag);
+  return remaining.length > 0 ? remaining : null;
 }
 
 export type VersionProbeOutcome =

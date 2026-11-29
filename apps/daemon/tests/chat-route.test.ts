@@ -864,7 +864,7 @@ process.stdin.on('end', () => {
     const envFile = join(markerDir, 'opencode-config-content.json');
     const keyFile = join(markerDir, 'byok-key.txt');
     const argsFile = join(markerDir, 'args.json');
-    const pwdFile = join(markerDir, 'pwd.txt');
+    const childEnvFile = join(markerDir, 'child-env.json');
 
     const createProjectResponse = await fetch(`${baseUrl}/api/projects`, {
       method: 'POST',
@@ -882,7 +882,12 @@ process.stdin.on('end', () => {
   fs.writeFileSync(${JSON.stringify(envFile)}, process.env.OPENCODE_CONFIG_CONTENT || '');
   fs.writeFileSync(${JSON.stringify(keyFile)}, process.env.OPEN_DESIGN_BYOK_API_KEY || '');
   fs.writeFileSync(${JSON.stringify(argsFile)}, JSON.stringify(process.argv.slice(2)));
-  fs.writeFileSync(${JSON.stringify(pwdFile)}, process.env.PWD || '');
+  fs.writeFileSync(${JSON.stringify(childEnvFile)}, JSON.stringify({
+    pwd: process.env.PWD || '',
+    xdgConfigHome: process.env.XDG_CONFIG_HOME || '',
+    opencodeConfigDir: process.env.OPENCODE_CONFIG_DIR || '',
+    opencodeConfig: process.env.OPENCODE_CONFIG || '',
+  }));
   console.log(JSON.stringify({ type: 'step_start' }));
   console.log(JSON.stringify({ type: 'text', part: { text: 'byok-opencode-ok' } }));
   console.log(JSON.stringify({ type: 'step_finish', part: { tokens: { input: 1, output: 1 } } }));
@@ -919,9 +924,22 @@ process.stdin.on('end', () => {
         expect(argv.slice(0, 3)).toEqual(['run', '--format', 'json']);
         expect(argv).toContain('-m');
         expect(argv).toContain('open-design-byok/deepseek-v4-flash');
+        const childEnv = JSON.parse(await fsp.readFile(childEnvFile, 'utf8')) as {
+          pwd: string;
+          xdgConfigHome: string;
+          opencodeConfigDir: string;
+          opencodeConfig: string;
+        };
         // OpenCode 2.x prefers $PWD over the spawn cwd; the child must inherit
         // the project directory, not the daemon's.
-        expect(await fsp.readFile(pwdFile, 'utf8')).toContain(projectId);
+        expect(childEnv.pwd).toContain(projectId);
+        // BYOK owns the provider, so the run must not read the user's global
+        // OpenCode config (a config written for another major aborts the run
+        // with an error that names the user's own file).
+        expect(childEnv.xdgConfigHome.startsWith(join(tmpdir(), 'od-opencode-'))).toBe(true);
+        expect(childEnv.xdgConfigHome.endsWith('-config')).toBe(true);
+        expect(childEnv.opencodeConfigDir).toBe(childEnv.xdgConfigHome);
+        expect(childEnv.opencodeConfig).toBe('');
 
         const parsed = JSON.parse(await fsp.readFile(envFile, 'utf8')) as {
           provider?: Record<string, unknown>;

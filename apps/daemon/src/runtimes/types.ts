@@ -98,7 +98,15 @@ export type RuntimeContext = {
 export type RuntimeCapabilityMap = Record<string, boolean>;
 
 export type RuntimeListModels = {
-  args: string[];
+  /**
+   * Static argv, or a resolver that receives the detected capability map.
+   *
+   * Optional-flag drift between majors cannot be expressed by a static array:
+   * OpenCode 2.x dropped `models --verbose` and answers any build that still
+   * sends it with "Unrecognized flag: --verbose", which used to be swallowed by
+   * the caller's fallback and left the picker on the static hint list.
+   */
+  args: string[] | ((caps: RuntimeCapabilityMap | undefined) => string[]);
   timeoutMs?: number;
   parse: (stdout: string) => RuntimeModelOption[] | null;
 };

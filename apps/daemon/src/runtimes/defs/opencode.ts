@@ -122,7 +122,12 @@ export const opencodeAgentDef = {
     // 15s matches the listModels budget the rest of the agent defs use
     // (devin, hermes, kiro, kilo, kimi, trae-cli, vibe, reasonix).
     listModels: {
-      args: ['models', '--verbose'],
+      // `--verbose` adds each model's variant metadata, but 2.x removed the
+      // flag ("Unrecognized flag: --verbose in command opencode models"), so a
+      // static array either loses v1 variants or kills the v2 catalog. Pick by
+      // detected major; the caller also retries without any flag the installed
+      // build reports as unrecognized.
+      args: (caps) => (caps?.openCodeV2 ? ['models'] : ['models', '--verbose']),
       parse: parseOpenCodeModels,
       timeoutMs: 15_000,
     },

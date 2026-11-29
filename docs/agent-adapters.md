@@ -234,6 +234,7 @@ must never assume one major's behaviour for the other:
 | Plugin isolation | `--pure` | dropped |
 | Private server | none (no background server model) | `--standalone`, required for a run-scoped `OPENCODE_CONFIG_CONTENT` to be honoured |
 | Provider config | `provider` / `npm: @ai-sdk/*` / `options` / `modalities` | `providers` / `package: @opencode/ai/providers/*` / `settings` / `capabilities` |
+| Model catalog | `models --verbose` (adds variant metadata) | `models` — 2.x answers `--verbose` with `Unrecognized flag` |
 
 The decision comes from the **probed version**, with `--help` results refining
 each flag:
@@ -253,6 +254,21 @@ provider or model they selected.
 Model ids are opaque. Nothing in the adapter may parse, prefix-strip, or
 special-case a provider or model name; the configured name is passed through
 unchanged to `-m` and to the provider's `models` map.
+
+A BYOK run never reads the user's global OpenCode config. OpenCode merges
+`$XDG_CONFIG_HOME/opencode/opencode.json` (or `OPENCODE_CONFIG_DIR`) into every
+invocation, so that file can rename the agent, load personal plugins and
+instructions, replace permission rules, or abort the run outright when it was
+written for another major. The daemon therefore gives each BYOK run a private,
+empty config home (`OPENCODE_CONFIG_DIR` plus `XDG_CONFIG_HOME`, removed when
+the run closes) and keeps `XDG_DATA_HOME`/`XDG_STATE_HOME` untouched, so session
+resume and `auth.json` still work. Regular `opencode` runs keep the user's own
+config: there, it *is* the runtime they chose.
+
+An optional flag that the installed build rejects is not fatal either. The
+model-catalog probe drops exactly the flag named in `Unrecognized flag: <flag>`
+and retries once, so a wrong major guess costs one spawn instead of leaving the
+picker on the static fallback list.
 
 ### 5.3 Codex
 

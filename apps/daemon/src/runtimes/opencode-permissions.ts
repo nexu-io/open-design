@@ -1,4 +1,5 @@
 import { lstat, realpath } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { agentCapabilities } from './capabilities.js';
 import { execAgentFile } from './invocation.js';
@@ -219,4 +220,30 @@ export function openCodeSystemTempDirectories(
   }
   const root = env.TMPDIR || env.TMP || env.TEMP || '/tmp';
   return Array.from(new Set([root.length > 1 && root.endsWith('/') ? root.slice(0, -1) : root, '/tmp']));
+}
+
+/**
+ * A private, empty OpenCode config home for one run.
+ *
+ * OpenCode merges its global config into every invocation:
+ * `$XDG_CONFIG_HOME/opencode/opencode.json`, i.e. `~/.config/opencode/opencode.json`
+ * (confirmed with `opencode debug paths`). For a BYOK run the daemon owns the
+ * provider, so that file can only do harm:
+ *
+ *   - behaviour: its `default_agent`, `plugins`, `instructions` and
+ *     `permission` rules silently replace the daemon's (a global
+ *     `default_agent` even renames the session agent in `run` output);
+ *   - correctness: a global config written for a different major is rejected
+ *     outright — "Configuration is invalid at ~/.config/opencode/opencode.json
+ *     ↳ Unrecognized keys: …" — and the error names the user's own file, which
+ *     reads like a provider/API-key fault (#9365).
+ *
+ * Pointing `XDG_CONFIG_HOME` at a per-run directory removes the input instead
+ * of guessing which keys the installed build accepts. Data (`auth.json`,
+ * sessions, the session DB) and state live under `XDG_DATA_HOME`/`XDG_STATE_HOME`
+ * and are deliberately left alone, so session resume keeps working.
+ */
+export function openCodePrivateConfigHome(runId: string, tmpRoot?: string): string {
+  const safeRunId = String(runId).replace(/[^A-Za-z0-9._-]/gu, '_');
+  return path.join(tmpRoot ?? os.tmpdir(), `od-opencode-${safeRunId}-config`);
 }
