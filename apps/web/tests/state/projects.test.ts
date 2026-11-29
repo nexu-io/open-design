@@ -1320,6 +1320,63 @@ describe('patchProject', () => {
       patchProject('someone-elses-project', { name: 'Renamed' }, personalWorkspaceContext()),
     ).resolves.toBeNull();
   });
+
+  it('strips daemon-owned _commentFiles from metadata before sending PATCH without mutating caller input', async () => {
+    const commentFiles = {
+      schemaVersion: 1 as const,
+      revision: 1,
+      files: [
+        {
+          entryPath: 'index.html',
+          resourceId: 'res-1',
+          retired: false,
+          sourceFileId: 'src-1',
+          sourceFilePath: 'index.html',
+          versionId: 'ver-1',
+        },
+      ],
+    };
+    const inputMetadata = {
+      kind: 'other' as const,
+      linkedDirs: ['/tmp/example'],
+      _commentFiles: commentFiles,
+      runtimePrefs: {
+        mode: 'daemon' as const,
+        agentId: 'gemini',
+      },
+    };
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      new Response(
+        JSON.stringify({
+          project: {
+            id: 'legacy-commented-project',
+            name: 'Legacy',
+            metadata: inputMetadata,
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await patchProject('legacy-commented-project', { metadata: inputMetadata });
+
+    const [, init] = fetchMock.mock.calls[0]! as [string, RequestInit];
+    const sent = JSON.parse(String(init.body)) as {
+      metadata?: Record<string, unknown>;
+    };
+    expect(sent.metadata).toEqual({
+      kind: 'other',
+      linkedDirs: ['/tmp/example'],
+      runtimePrefs: {
+        mode: 'daemon',
+        agentId: 'gemini',
+      },
+    });
+    expect(Object.prototype.hasOwnProperty.call(sent.metadata, '_commentFiles')).toBe(false);
+    // Caller's local metadata object stays intact so in-memory state keeps _commentFiles.
+    expect(inputMetadata._commentFiles).toEqual(commentFiles);
+  });
 });
 
 describe('createDesignSystemProjectFromProject', () => {

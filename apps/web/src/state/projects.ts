@@ -1119,11 +1119,27 @@ export async function registerQueuedSubmission(
   } catch { return null; }
 }
 
+/**
+ * Daemon-owned metadata fields (currently `_commentFiles`) must never be echoed
+ * back in a `PATCH /api/projects/:id` body: the daemon rejects any client patch
+ * containing `_commentFiles` with HTTP 400 and preserves the stored value when
+ * the key is omitted.
+ */
+function stripDaemonOwnedProjectMetadata(metadata: ProjectMetadata): ProjectMetadata {
+  if (!('_commentFiles' in metadata)) return metadata;
+  const { _commentFiles: _omitted, ...clientMetadata } = metadata;
+  return clientMetadata;
+}
+
 export async function patchProject(
   id: string,
   patch: ProjectPatch,
   workspaceContext?: WorkspaceCollabContext | null,
 ): Promise<Project | null> {
+  const payload: ProjectPatch =
+    patch.metadata && typeof patch.metadata === 'object'
+      ? { ...patch, metadata: stripDaemonOwnedProjectMetadata(patch.metadata) }
+      : patch;
   try {
     const resp = await fetch(`/api/projects/${encodeURIComponent(id)}`, {
       method: 'PATCH',
@@ -1131,7 +1147,7 @@ export async function patchProject(
         'Content-Type': 'application/json',
         ...(workspaceContext ? workspaceProjectHeaders(workspaceContext) : {}),
       },
-      body: JSON.stringify(patch),
+      body: JSON.stringify(payload),
     });
     if (!resp.ok) return null;
     const json = (await resp.json()) as { project: Project };
