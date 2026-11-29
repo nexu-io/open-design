@@ -16,6 +16,7 @@ import { ampAgentDef } from './defs/amp.js';
 import { piAgentDef } from './defs/pi.js';
 import { kiroAgentDef } from './defs/kiro.js';
 import { kiloAgentDef } from './defs/kilo.js';
+import { junieAgentDef } from './defs/junie.js';
 import { vibeAgentDef } from './defs/vibe.js';
 import { deepseekAgentDef } from './defs/deepseek.js';
 import { deepseekHarnessAgentDef } from './defs/deepseek-harness.js';
@@ -56,6 +57,7 @@ export const SHIPPED_AGENT_DEFS: RuntimeAgentDef[] = [
   piAgentDef,
   kiroAgentDef,
   kiloAgentDef,
+  junieAgentDef,
   vibeAgentDef,
   deepseekAgentDef,
   deepseekHarnessAgentDef,
