@@ -13,17 +13,17 @@
 
 /* The reference starts this content at 128px. Keep notice, title and input
    in normal flow so wrapping and input growth remain safe. */
-:global(.home-view):has(.slot){justify-content:flex-start}
-:global(.home-view) > :global(.home-hero):has(.slot){padding-top:60px}
-.dismissed{visibility:hidden;pointer-events:none}
-@media(max-width:760px){:global(.home-view) > :global(.home-hero):has(.slot){padding-top:64px}}
+:global(.home-view):has(.slot:not(.dismissed)){justify-content:flex-start}
+:global(.home-view) > :global(.home-hero):has(.slot:not(.dismissed)){padding-top:60px}
+.dismissed{visibility:hidden;pointer-events:none;height:0;min-height:0;margin:0;overflow:hidden}
+@media(max-width:760px){:global(.home-view) > :global(.home-hero):has(.slot:not(.dismissed)){padding-top:64px}}
 
 /* The design uses one home reminder slot; the top invitation trigger remains. */
 .inviteSurface{display:contents}
-:global(.home-hero):has(.slot) > .inviteSurface{display:none}
+:global(.home-hero):has(.slot:not(.dismissed)) > .inviteSurface{display:none}
 
 /* Match the supplied 700px client state while keeping all content in flow. */
 @media(min-width:601px) and (max-width:760px){
-  :global(.home-view) > :global(.home-hero):has(.slot){padding-top:132px}
+  :global(.home-view) > :global(.home-hero):has(.slot:not(.dismissed)){padding-top:132px}
   .slot{margin-bottom:16px}
 }

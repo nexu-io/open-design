@@ -3107,13 +3107,15 @@ export function HomeView({
     }
   }
 
-  // #5517: with no projects yet the home (logo + heading + composer) centers
-  // vertically instead of hugging the top.
-  const recentProjectsEmpty = !projectsLoading && projects.length === 0;
+  // Recent projects live in the left nav rail (OPEND-2683), so the full Home
+  // page always holds only the Hero stack. Keep `.home-view--centered` active
+  // regardless of project count so reloading never flashes centered and then
+  // jumps upward once `/api/projects` resolves.
+  const centerHomeHero = variant !== 'dock';
 
   return (
     <div
-      className={`home-view${recentProjectsEmpty ? ' home-view--centered' : ''}${
+      className={`home-view${centerHomeHero ? ' home-view--centered' : ''}${
         variant === 'dock' ? ' home-view--dock' : ''
       }`}
       data-testid="home-view"

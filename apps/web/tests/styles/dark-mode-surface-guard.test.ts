@@ -491,6 +491,27 @@ describe('4. Core workspace, chat user bubble, viewer, library & share dark surf
     expect(ruleDecls(mentionHome, '.modal-confirm .row button.primary.danger')['box-shadow']).toBe(
       'var(--surface-danger-shadow, none)',
     );
+
+    const homeHero = postcss.parse(readWebFile('src/styles/home/home-hero.css'));
+    expect(ruleDecls(homeHero, '.home-hero__composer-card').border).toBe('0');
+    expect(ruleDecls(homeHero, '.home-hero__composer-card')['max-width']).toBe('728px');
+    expect(ruleDecls(homeHero, '.home-hero__composer-card')['border-radius']).toBe('26px');
+    expect(ruleDecls(homeHero, '.home-hero__composer-card')['box-shadow']).toBe(
+      'inset 0 0 0 1px color-mix(in srgb, var(--border-soft) 68%, transparent)',
+    );
+    expect(ruleDecls(homeHero, '.home-hero__input-card').padding).toBe('13px 9px 9px');
+    expect(ruleDecls(homeHero, '.home-hero__input-card')['--composer-card-radius']).toBe('22px');
+    expect(ruleDecls(homeHero, '.home-hero__input-card')['box-shadow']).toBe(
+      'inset 0 1px 0 color-mix(in srgb, var(--glass-edge-highlight) 48%, transparent), inset 0 0 0 1px var(--border)',
+    );
+    expect(ruleDecls(homeHero, '.home-hero__submit')['border-radius']).toBe('var(--radius-lg)');
+    expect(ruleDecls(homeHero, '.home-hero__submit')['box-shadow']).toBe(
+      'var(--surface-primary-shadow, none)',
+    );
+    expect(ruleDecls(homeHero, '.home-hero__plugin-presets-wrap')['max-width']).toBe(
+      'min(728px, 100%)',
+    );
+    expect(ruleDecls(homeHero, '.home-hero__prompt-examples')['max-width']).toBe('728px');
   });
 });
 

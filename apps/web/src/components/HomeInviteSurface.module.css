@@ -10,6 +10,7 @@ button.trigger:hover:not(:disabled) { border-color: var(--border-strong);backgro
 @media (max-width: 760px) { .banner { max-width: calc(100% - 24px); padding-inline: 12px; font-size: 13px; } }
 
 .bannerSpace { height:36px;min-height:36px;flex:none;margin:0 0 14px;visibility:hidden;pointer-events:none; }
+.bannerSpace[data-dismissed="true"] { height:0;min-height:0;margin:0; }
 .banner .invite:hover:not(:disabled) { border-left-color:#dbdbdb;background:transparent;color:rgb(2,113,6);text-decoration:underline;text-underline-offset:3px; }
 .banner .invite:focus-visible { outline:1px solid currentColor;outline-offset:3px; }
 .banner .close:hover { background:#00000008;color:#555;opacity:1; }

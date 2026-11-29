@@ -14,27 +14,16 @@
      width exactly — see .home-hero__plugin-presets-wrap. */
   container-type: inline-size;
 }
-/* Empty Home centers when it fits. If the hero is taller than the available
-   space, start at the top so all content stays in the scrollable area. */
+/* Home always centers when it fits. If the hero is taller than the available
+   space, `safe center` falls back to top alignment so nothing clips. */
 .home-view--centered {
   min-height: 100%;
   justify-content: safe center;
 }
-/* Invitation Home shares the populated Home's top anchor. Example lists grow
-   below the composer without re-centering the invitation, title and input.
-   The dismissed row keeps the same anchor so closing it cannot shift them. */
-.home-view--centered:has([data-home-invite-row]) {
-  justify-content: flex-start;
-}
-/* `.home-hero`'s own fixed top padding (below) is tuned for the OTHER
-   variant — hugging the top of the scroll column so a specific reference
-   window's fold lines up with the recent-projects grid. `.home-view--centered`
-   has no recent-projects grid to align to; it vertically centers the whole
-   column instead via the `justify-content: center` above. Stacking that fixed
-   padding on top of the centering pushed the logo/title well below the
-   viewport's true center, reading as an oversized blank band above it. Drop
-   it back to match the bottom padding so the hero's own box is symmetric and
-   the flex centering does all of the vertical balancing. */
+/* Keep the hero vertically centered even after the async invitation surface
+   mounts (including its dismissed placeholder), avoiding the post-load upward
+   jump while keeping the base `.home-hero` padding contract intact. */
+.home-view--centered .home-hero,
 .home-view--centered:not(:has([data-home-invite-row])) .home-hero {
   padding-top: var(--spacing-4);
 }
@@ -177,7 +166,7 @@
    button so they don't compete with the main creation types. */
 .home-hero__type-tabs {
   width: 100%;
-  max-width: 720px;
+  max-width: 728px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -500,34 +489,20 @@
   z-index: 2;
   box-sizing: border-box;
   width: 100%;
-  /* The type-pill row above carries the same number by hand — its own comment
-     says to keep the two in sync, so a change here is always a change in both
-     places. (The DOCKED bar is deliberately narrower; it sets its own cap at
-     the foot of this file.) */
+  /* Master 728px hero column guide shared by the composer card, type-pill row,
+     prompt examples, and plugin preset list so every vertical block aligns on
+     one crisp pair of outer edges (0..728px) and inner content rails (16..712px). */
   max-width: 728px;
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-8);
-  /* 4px frame around the input card, plus an 8px bottom inset (per product:
-     工作目录那行距离卡片底部 16px, was 8). The row below the input card is
-     always the working-dir trigger and that trigger carries an 8px padding on
-     every side, so the gap the eye reads from the 工作目录 label to the card's
-     bottom edge is this inset PLUS the trigger's own: 8 + 8 = 16. Spending it
-     here rather than deepening the trigger's padding-bottom keeps the
-     trigger's own box square — it is a bare text target now (no hover pill),
-     and an asymmetric inset on it would only show up as an off-centre hit
-     area. Safe when the picker is absent: the row collapses to 0 tall but the
-     flex `gap` above it stays, so the card never closes up against the input
-     card's bottom border. */
-  padding: var(--spacing-4) var(--spacing-4) var(--spacing-8);
-  background: var(--bg-subtle);
+  gap: var(--spacing-4);
+  padding: var(--spacing-4);
+  background: color-mix(in srgb, var(--bg-fill-tertiary) 52%, transparent);
   transition: background-color var(--duration-faster, 100ms) var(--curve-easy-ease, ease);
-  border: var(--stroke-thin) solid var(--border-soft);
-  box-shadow: var(--surface-inset-shadow, none);
-  /* Rounder, and concentric with the inner input card: outer radius = inner
-     radius (16px) + the 4px gap (this card's side padding), so the two corners
-     run parallel and read as consistent. */
-  border-radius: 20px;
+  border: 0;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border-soft) 68%, transparent);
+  /* Concentric outer shell: 26px = inner card (22px) + 4px tray inset. */
+  border-radius: 26px;
 }
 .home-hero__composer-card .home-hero__input-card,
 .home-hero__composer-card .home-hero__workdir-row {
@@ -543,20 +518,22 @@
   width: 100%;
   max-width: 720px;
   background: var(--bg-panel);
-  border: var(--stroke-thin) solid var(--border);
-  /* Concentric with the outer composer card (20px) minus its 4px inset. */
-  --composer-card-radius: 16px;
+  /* Keep the 1px border box geometry for the focus border-beam (`inset: -1px`)
+     while using a crisp inset-only rim with ZERO outward diffused drop shadow
+     so every corner gutter stays optically parallel and razor-clean. */
+  border: var(--stroke-thin) solid transparent;
+  /* Concentric corner ladder: outer tray 26px (-4px) -> input card 22px
+     (-10px uniform side/bottom inset) -> toolbar keycaps 12px. */
+  --composer-card-radius: 22px;
   border-radius: var(--composer-card-radius);
-  box-shadow: var(--surface-card-shadow, none);
-  /* 16px from the white edge to the prompt text (and to the action row
-     below it). The 1px transparent stroke above already eats one of those
-     pixels, so the padding carries the other 15. */
-  padding: calc(var(--spacing-16) - var(--stroke-thin));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--glass-edge-highlight) 48%, transparent), inset 0 0 0 1px var(--border);
+  padding: 13px 9px 9px;
   display: flex;
   flex-direction: column;
   gap: var(--spacing-8);
   margin-top: 0;
   transition:
+    background-color var(--duration-faster) var(--curve-easy-ease),
     border-color var(--duration-faster) var(--curve-easy-ease),
     box-shadow var(--duration-faster) var(--curve-easy-ease);
 }
@@ -596,8 +573,8 @@
   max-width: 640px;
 }
 .home-hero__input-card:focus-within {
-  border-color: var(--border-strong);
-  box-shadow: var(--surface-hover-strong-shadow, none);
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--glass-edge-highlight) 72%, transparent), inset 0 0 0 1px var(--border-strong);
 }
 .home-hero__input-card.is-drag-active {
   border-color: color-mix(in srgb, var(--accent) 56%, var(--border));
@@ -620,6 +597,11 @@
   position: relative;
   display: block;
   min-width: 0;
+}
+/* Align prompt text onto the 16px inner guide line (4px tray + 10px card +
+   2px flow margin) without disturbing `.is-chip-inline`'s 0,0 anchor box. */
+.home-hero__input-card > .home-hero__prompt-flow {
+  margin: 4px 2px 0;
 }
 .home-hero__active {
   display: flex;
@@ -1506,17 +1488,17 @@
   max-width: 220px;
   height: 36px;
   justify-content: center;
-  padding: 0 14px;
+  padding: 0 12px;
   gap: 7px;
   border-color: transparent;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   box-shadow: none;
 }
 .home-hero__execution-switcher .inline-switcher__chip:hover,
 .home-hero__execution-switcher .inline-switcher__chip[aria-expanded='true'] {
   border-color: transparent;
-  box-shadow: none;
-  background: var(--bg-subtle);
+  box-shadow: var(--surface-hover-shadow, none);
+  background: var(--bg-fill-secondary);
 }
 .home-hero__execution-switcher .inline-switcher__chip-icon {
   width: 20px;
@@ -1813,14 +1795,10 @@
 .home-hero__workdir-row {
   width: 100%;
   max-width: 720px;
-  /* Mirrors the input card's inner inset (16px) so the 工作目录 trigger's box
-     lines up with the attach button directly above it — this row sits on the
-     tray, one level out from that card, so it has to restate the number. */
-  padding-left: var(--spacing-16);
-  /* Sit a little below the input card. The parent `.home-hero` flex column
-     adds a 14px gap; we trim ~4px of it so the pickers (and their hover fill)
-     keep a clear ~10px of breathing room below the card instead of colliding
-     with its bottom border. */
+  /* Align the working-dir folder icon onto the same 16px inner content guide
+     line as the prompt text above and the template row posters below
+     (4px tray + 4px row inset + 8px trigger padding = 16px). */
+  padding-inline: var(--spacing-4);
   margin: -4px auto 0;
   display: flex;
   align-items: center;
@@ -2075,6 +2053,16 @@
 .home-hero__foot-left .home-hero__ds-row-picker,
 .composer-row .home-hero__ds-row-picker {
   flex: 0 0 auto;
+}
+/* Concentric 12px tactile keycaps inside the 22px Home Hero input card
+   (22px - 10px uniform side/bottom inset = 12px). */
+.home-hero__input-card .home-hero__foot-left .plus-menu__trigger,
+.home-hero__input-card .home-hero__foot-left .home-hero__ds-row-trigger,
+.home-hero__input-card .home-hero__foot-left .home-hero__ds-row-trigger.is-icon-only {
+  border-radius: var(--radius-lg);
+}
+.home-hero__input-card .home-hero__foot-left .home-hero__ds-row-trigger:not(.is-icon-only) {
+  padding: 0 12px;
 }
 .home-hero__footer-options {
   display: contents;
@@ -2798,29 +2786,20 @@
   }
 }
 .home-hero__submit {
-  /* The supplied send mark (发送按钮.svg): a near-black rounded square with the
-     green arrow inside it. `--send-ink` is the disc, `--send-ground` the glyph;
-     the pair carries its own contrast, so it is the same in both themes. */
-  --home-hero-submit-bg: var(--send-ink);
-  --home-hero-submit-fg: var(--send-ground);
+  /* Unified tactile primary keycap matching the Workspace Chat Composer Send
+     button: concentric 8px radius, surface-primary gradient & directional rim. */
+  --home-hero-submit-bg: var(--surface-primary-bg, var(--send-ink));
+  --home-hero-submit-fg: var(--surface-primary-fg, var(--send-ground));
 
   appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  /* The mark scaled to this row's control height (per product: 发送按钮高度和
-     左边的一致). Every other control on the composer toolbar — the attach
-     disc, the design-system pill, the type pill, the model chip — is 36 tall;
-     the send mark was the one 32, and read short beside them.
-     The supplied file is a 32px square at rx 14, so the corner scales with the
-     box (36 x 14/32 = 15.75) instead of jumping to a fresh number — it is a
-     squircle, not a circle, and 18 would flatten it into one. Still no rim,
-     which that file does not draw. */
   width: 36px;
   height: 36px;
   padding: 0;
-  border-radius: calc(36px * 14 / 32);
+  border-radius: var(--radius-lg);
   border: 0;
   background: var(--home-hero-submit-bg);
   color: var(--home-hero-submit-fg);
@@ -2838,15 +2817,16 @@
     box-shadow var(--duration-faster) var(--curve-easy-ease);
 }
 .home-hero__submit:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--home-hero-submit-bg) 88%, var(--send-ground));
+  background: var(--surface-primary-bg-hover, var(--home-hero-submit-bg));
   color: var(--home-hero-submit-fg);
-  box-shadow: var(--surface-primary-shadow, none);
-  transform: translateY(-0.5px);
+  box-shadow: var(--surface-primary-shadow-hover, var(--surface-primary-shadow, none));
+  transform: none;
 }
 .home-hero__submit:active:not(:disabled) {
-  background: color-mix(in srgb, var(--home-hero-submit-bg) 82%, var(--send-ground));
+  background: var(--home-hero-submit-bg);
   color: var(--home-hero-submit-fg);
-  box-shadow: var(--surface-pressed-shadow, none);
+  box-shadow: var(--surface-primary-pressed-shadow, var(--surface-pressed-shadow, none));
+  transform: translateY(0.5px);
 }
 
 .home-hero__submit.home-hero__attention-sheen::after {
@@ -2855,14 +2835,11 @@
 }
 
 .home-hero__submit:disabled {
-  /* Idle (nothing typed) reads identical to the active state — always the
-     black disc + green arrow, so the button never shifts color when the user
-     starts typing. */
   opacity: 1;
   cursor: default;
-  background: var(--home-hero-submit-bg);
-  color: var(--home-hero-submit-fg);
-  box-shadow: none;
+  background: var(--bg-fill-secondary);
+  color: var(--text-faint);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 /* `pre-line`:部分报错是「标题\n正文」两行(产品《报错文案》S03 / S28a,OPEND-2849)。 */
 .home-hero__error {
@@ -2873,7 +2850,7 @@
   border: 1px solid var(--red-border);
   padding: 8px 12px;
   border-radius: var(--radius-sm);
-  max-width: 720px;
+  max-width: 728px;
   width: 100%;
 }
 
@@ -2895,24 +2872,26 @@
   backdrop-filter: var(--scrim-backdrop);
 }
 .home-hero-confirm {
-  width: min(420px, 100%);
-  padding: 18px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-panel);
-  box-shadow: var(--shadow-lg, 0 18px 50px rgba(0, 0, 0, 0.18));
+  width: min(400px, 100%);
+  padding: 22px 24px 20px;
+  border: 0;
+  border-radius: var(--radius-2xl);
+  background: var(--bg-elevated);
+  box-shadow: var(--surface-dialog-shadow, var(--shadow-lg));
 }
 .home-hero-confirm h2 {
   margin: 0;
   color: var(--text-strong);
   font-size: 16px;
-  letter-spacing: 0;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
 }
 .home-hero-confirm p {
   margin: 8px 0 0;
   color: var(--text-muted);
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.6;
 }
 .home-hero-confirm__actions {
   display: flex;
@@ -2923,33 +2902,40 @@
 .home-hero-confirm__secondary,
 .home-hero-confirm__primary {
   appearance: none;
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
+  height: 34px;
+  min-width: 72px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius);
   font: inherit;
   font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
 }
 .home-hero-confirm__secondary {
-  border: 1px solid var(--border);
-  background: var(--bg-panel);
-  color: var(--text);
+  background: color-mix(in srgb, var(--bg-fill-secondary) 82%, transparent);
+  color: var(--text-strong);
+  box-shadow: var(--surface-hover-shadow, none);
 }
 .home-hero-confirm__primary {
-  border: 1px solid var(--accent);
-  background: var(--accent);
-  color: var(--accent-contrast, #fff);
+  background: var(--surface-primary-bg, var(--text-strong));
+  color: var(--surface-primary-fg, var(--bg));
+  box-shadow: var(--surface-primary-shadow, none);
+  font-weight: 600;
 }
 .home-hero-confirm__secondary:hover {
-  border-color: var(--border-strong);
+  background: color-mix(in srgb, var(--bg-fill) 88%, transparent);
+  box-shadow: var(--surface-hover-strong-shadow, none);
 }
 .home-hero-confirm__primary:hover {
-  background: var(--accent-strong);
-  color: var(--accent-contrast, #fff);
+  background: var(--surface-primary-bg-hover, var(--primary-hover));
+  color: var(--surface-primary-fg, var(--bg));
+  box-shadow: var(--surface-primary-shadow-hover, var(--surface-primary-shadow, none));
 }
 
 .home-hero__prompt-examples {
   width: 100%;
-  max-width: 720px;
+  max-width: 728px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -3070,10 +3056,10 @@
 .home-hero__plugin-presets-wrap {
   position: relative;
   width: 100%;
-  /* The sub-type chip cluster that used to publish a measured width here is
-     gone (2026-08-25), so the list falls back to the composer column's own
-     820px — what every type without a rail already resolved to. */
-  max-width: min(820px, 100%);
+  /* Matches the 728px composer column guide line so the preset rows' outer
+     hover blocks sit flush with `.home-hero__composer-card` and their 16px
+     inset posters align with the prompt text & working-directory icon above. */
+  max-width: min(728px, 100%);
   margin-inline: auto;
 }
 
@@ -3609,7 +3595,7 @@
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 720px;
+  max-width: 728px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -3928,62 +3914,60 @@
    ============================================================ */
 .home-hero__footer-option--select[data-field-name='template'] {
   max-width: 220px;
-  background-color: transparent;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background-color: var(--bg-fill-tertiary);
   background-image: none;
+  box-shadow: var(--surface-hover-shadow, none);
 }
 /* Selected template: same selected pair as the nav rail's active item
-   (极浅品牌背景 var(--brand-surface) under deep brand green var(--brand-ink)). */
+   (极浅品牌背景 var(--brand-surface) under deep brand ink var(--brand-ink)),
+   shaped with the same 12px concentric radius and subtle single-edge rim as its
+   neighbouring toolbar keycaps. */
 .home-hero__footer-option--select[data-field-name='template'].has-selection {
   max-width: 250px;
-  border-color: transparent;
+  border: 0;
+  border-radius: var(--radius-lg);
   background-color: var(--brand-surface);
   background-image: none;
   color: var(--brand-ink);
-  /* No stroke (per product): the pale brand fill alone marks the selection.
-     The 1px border stays declared transparent above so the pill's box metrics
-     match the bordered design-system pill beside it. */
-  box-shadow: none;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 14%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--brand-ink) 20%, transparent);
 }
 .home-hero__footer-option--select[data-field-name='template']:hover,
 .home-hero__footer-option--select[data-field-name='template'].is-open,
 .home-hero__footer-option--select[data-field-name='template']:focus-within {
-  border-color: var(--border);
-  background-color: transparent;
+  border: 0;
+  background-color: var(--bg-fill-secondary);
   background-image: none;
-  color: var(--text-muted);
-  box-shadow: var(--shadow-xs);
+  color: var(--text-strong);
+  box-shadow: var(--surface-hover-strong-shadow, none);
 }
-/* Hover repaints nothing (per product: hover 不要变色) — the generic template
-   hover rule above would swap fill, ink and border, so the resting values are
-   restated here. */
+/* Hover keeps the selected brand surface calm with a gentle tactile rim. */
 .home-hero__footer-option--select[data-field-name='template'].has-selection:hover {
-  border-color: transparent;
+  border: 0;
   background-color: var(--brand-surface);
   color: var(--brand-ink);
-  box-shadow: none;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 18%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--brand-ink) 28%, transparent);
 }
 .home-hero__footer-option--select[data-field-name='template'].has-selection.is-open,
 .home-hero__footer-option--select[data-field-name='template'].has-selection:focus-within {
-  border-color: transparent;
+  border: 0;
   background-color: var(--brand-surface);
   color: var(--brand-ink);
-  /* Strokeless through open/focus too — the generic template hover rule above
-     would otherwise swap in shadow-xs. */
-  box-shadow: none;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 18%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--brand-ink) 28%, transparent);
 }
 /* The picked type wears the brand pair above whatever the type (OPEND-3103):
    the per-type tint 原型 / 幻灯片 / 文档 used to take here is withdrawn. */
 .home-hero__footer-option.home-hero__template-option:hover,
 .home-hero__footer-option.home-hero__template-option.is-open,
 .home-hero__footer-option.home-hero__template-option:focus-within {
-  background-color: transparent;
   background-image: none;
 }
 .home-hero__template-option {
-  /* Same overall height as the neighboring composer "+" trigger (36px, see
-     .home-hero__input-card .plus-menu__trigger) so the foot row reads as one
-     line of equal-height controls. */
+  /* Same overall height as the neighboring composer "+" trigger (36px) and
+     concentric 12px keycap radius so the foot row reads as one unified bar. */
   height: 36px;
+  border-radius: var(--radius-lg);
 }
 .home-hero__template-trigger {
   flex: 1 1 auto;
@@ -4302,7 +4286,7 @@
    is transparent then, see below). */
 .home-hero--dock:not([data-collapsed='true']) .home-hero__composer-card,
 .home-hero--dock[data-collapsed='true'] .home-hero__input-card {
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--surface-dialog-shadow, var(--shadow-lg));
 }
 
 /* Collapsed: an untouched dock is the input line and the send button, nothing
@@ -4364,6 +4348,7 @@
 .home-hero--dock[data-collapsed='true'] .home-hero__prompt-flow {
   flex: 1 1 auto;
   min-width: 0;
+  margin: 0;
 }
 .home-hero--dock[data-collapsed='true'] .home-hero__input-foot {
   flex: 0 0 auto;
