@@ -226,6 +226,7 @@ async function fetchModels(
   def: RuntimeAgentDef,
   resolvedBin: string,
   env: NodeJS.ProcessEnv,
+  caps?: RuntimeCapabilityMap,
 ): Promise<FetchedRuntimeModels> {
   if (typeof def.fetchModels === 'function') {
     try {
@@ -242,7 +243,11 @@ async function fetchModels(
   if (!listModels) {
     return { models: def.fallbackModels, source: 'fallback' };
   }
-  let listArgs = resolveListModelsArgs(listModels, agentCapabilities.get(def.id));
+  // Prefer the caller's caps: full detection knows the version before the
+  // `--help` probe settles, and the cached map is still cold at this point.
+  // Without them a 2.x CLI is handed `models --verbose`, rejected, and retried
+  // — one wasted spawn on every cold detection.
+  let listArgs = resolveListModelsArgs(listModels, caps ?? agentCapabilities.get(def.id));
   const runListModels = () => execAgentFile(resolvedBin, listArgs, {
     env,
     timeout: listModels.timeoutMs ?? 5000,
@@ -790,7 +795,7 @@ async function probe(
     await Promise.all([
       probeCapabilities(def, launch.launchPath, probeEnv),
       probeHiddenCapabilityFlags(def, launch.launchPath, probeEnv),
-      fetchModels(def, launch.launchPath, probeEnv),
+      fetchModels(def, launch.launchPath, probeEnv, def.versionCapabilities?.(outcome.version)),
       probeAgentAuthStatus(def, launch.launchPath, probeEnv),
       probeAmrOpenCodeVersion(def, probeEnv),
     ]);

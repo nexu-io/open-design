@@ -15,6 +15,7 @@ import {
   releaseOpenCodeConfigHome,
 } from '../../src/runtimes/opencode-permissions.js';
 import { agentCapabilities } from '../../src/runtimes/capabilities.js';
+import { openCodeVersionCapabilities } from '../../src/runtimes/opencode-permissions.js';
 import {
   getRememberedLiveModels,
   rememberLiveModels,
@@ -158,6 +159,17 @@ test('opencode args pass model-supported variants without changing the default a
   assert.deepEqual(
     resolveListModelsArgs(opencode.listModels!, { openCodeV2: true }),
     ['models'],
+  );
+  // Full detection knows the version before the `--help` probe settles and
+  // passes those caps in: a 2.x build must never be handed `--verbose`, not
+  // even once on a cold daemon.
+  assert.deepEqual(
+    resolveListModelsArgs(opencode.listModels!, openCodeVersionCapabilities('opencode v2.4.2')),
+    ['models'],
+  );
+  assert.deepEqual(
+    resolveListModelsArgs(opencode.listModels!, openCodeVersionCapabilities('1.14.3')),
+    ['models', '--verbose'],
   );
   assert.equal(opencode.fallbackModels.find(
     (model) => model.id === 'openai/gpt-5.6-sol',
