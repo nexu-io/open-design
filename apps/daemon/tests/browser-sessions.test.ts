@@ -38,6 +38,7 @@ describe('project browser inspection queue', () => {
       action: 'inspect',
       selector: 'main h1',
       maxElements: 10,
+      maxDepth: 4,
     });
 
     expect(service.takeInspection('project-b', '__browser__:1')).toBeNull();
@@ -64,6 +65,7 @@ describe('project browser inspection queue', () => {
       tabId: '__browser__:1',
       action: 'snapshot',
       maxElements: 1,
+      maxDepth: 2,
     }, 5);
     await expect(resultPromise).rejects.toThrow('Browser inspection timed out');
     expect(service.takeInspection('project-timeout', '__browser__:1')).toBeNull();

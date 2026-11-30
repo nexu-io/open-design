@@ -33,19 +33,30 @@ export function registerBrowserSessionRoutes(app: Express, ctx: RegisterBrowserS
   app.post('/api/projects/:id/browser-inspection', async (req, res) => {
     const projectId = req.params.id;
     if (!getProject(db, projectId)) return sendApiError(res, 404, 'PROJECT_NOT_FOUND', 'project not found');
-    if (!await authorizeProjectRequest(req, res, projectId, { mode: 'read' })) return;
     const body = req.body ?? {};
     const tabId = typeof body.tabId === 'string' ? body.tabId : '';
-    const action = body.action === 'snapshot' ? 'snapshot' : body.action === 'inspect' ? 'inspect' : null;
+    const actions = ['snapshot', 'inspect', 'hierarchy', 'accessibility', 'viewport', 'screenshot'] as const;
+    const action = actions.includes(body.action) ? body.action : null;
     const selector = typeof body.selector === 'string' ? body.selector.slice(0, 1000) : undefined;
     const maxElements = typeof body.maxElements === 'number'
       ? Math.max(1, Math.min(100, Math.floor(body.maxElements)))
       : 25;
-    if (!tabId || !action || (action === 'inspect' && !selector)) {
-      return sendApiError(res, 400, 'BAD_REQUEST', 'tabId, valid action, and selector for inspect are required');
+    const maxDepth = typeof body.maxDepth === 'number'
+      ? Math.max(1, Math.min(8, Math.floor(body.maxDepth)))
+      : 4;
+    const viewportInput = body.viewport && typeof body.viewport === 'object' ? body.viewport as Record<string, unknown> : null;
+    const viewport = viewportInput && Number.isFinite(Number(viewportInput.width)) && Number.isFinite(Number(viewportInput.height))
+      ? {
+          width: Math.max(320, Math.min(2560, Math.floor(Number(viewportInput.width)))),
+          height: Math.max(480, Math.min(3000, Math.floor(Number(viewportInput.height)))),
+        }
+      : undefined;
+    if (!tabId || !action || (action === 'inspect' && !selector) || (action === 'viewport' && !viewport)) {
+      return sendApiError(res, 400, 'BAD_REQUEST', 'tabId and valid action are required; inspect requires selector and viewport requires width/height');
     }
+    if (!await authorizeProjectRequest(req, res, projectId, { mode: 'read' })) return;
     try {
-      const result = await browserSessions.requestInspection({ projectId, tabId, action, ...(selector ? { selector } : {}), maxElements });
+      const result = await browserSessions.requestInspection({ projectId, tabId, action, ...(selector ? { selector } : {}), maxElements, maxDepth, ...(viewport ? { viewport } : {}) });
       res.json({ result });
     } catch (error) {
       sendApiError(res, 504, 'BROWSER_INSPECTION_TIMEOUT', error instanceof Error ? error.message : String(error));

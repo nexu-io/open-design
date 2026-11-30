@@ -468,20 +468,35 @@ export const TOOL_DEFS = [
   },
   {
     name: 'browser_inspect',
-    description: 'Inspect the currently mounted OpenDesign Electron Browser tab. Reads the live rendered page DOM and computed styles through the shared project browser bridge. Use action=snapshot for a bounded page snapshot or action=inspect with a CSS selector for matching elements. Requires the project Browser tab to be open in the desktop app.',
+    description: 'Inspect the currently mounted OpenDesign Electron Browser tab. Supports page snapshots, selector/style inspection, DOM hierarchy, accessibility audit, and responsive viewport inspection at requested dimensions. Requires the project Browser tab to be open in the desktop app.',
     inputSchema: {
       type: 'object',
       properties: {
         project: PROJECT_ARG,
         tabId: { type: 'string', description: 'Browser tab id; defaults to the primary project Browser tab.' },
-        action: { type: 'string', enum: ['snapshot', 'inspect'], description: 'snapshot returns page metadata and headings; inspect returns matching DOM elements and computed styles.' },
+        action: { type: 'string', enum: ['snapshot', 'inspect', 'hierarchy', 'accessibility', 'viewport'], description: 'snapshot returns page text and headings; inspect returns matching elements/styles; hierarchy returns a bounded DOM tree; accessibility audits names, roles, labels and focusability; viewport temporarily resizes the live Browser tab.' },
         selector: { type: 'string', description: 'CSS selector required for action=inspect.' },
         maxElements: { type: 'integer', minimum: 1, maximum: 100, description: 'Maximum matched elements returned; defaults to 25.' },
+        maxDepth: { type: 'integer', minimum: 1, maximum: 8, description: 'Maximum DOM hierarchy depth; defaults to 4.' },
+        viewport: { type: 'object', properties: { width: { type: 'integer', minimum: 320, maximum: 2560 }, height: { type: 'integer', minimum: 480, maximum: 3000 } }, required: ['width', 'height'], additionalProperties: false, description: 'Required for action=viewport; temporarily resizes the live Browser webview.' },
       },
       required: ['action'],
       additionalProperties: false,
     },
     annotations: { ...READ_ANNOTATIONS, title: 'Inspect live browser page' },
+  },
+  {
+    name: 'browser_screenshot',
+    description: 'Capture the currently mounted OpenDesign Electron Browser tab and save the PNG into the project files. Returns the saved artifact path and image dimensions. Requires the project Browser tab to be open in the desktop app.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: PROJECT_ARG,
+        tabId: { type: 'string', description: 'Browser tab id; defaults to the primary project Browser tab.' },
+      },
+      additionalProperties: false,
+    },
+    annotations: { ...WRITE_ANNOTATIONS, title: 'Capture browser screenshot' },
   },
   {
     name: 'get_artifact',
@@ -2167,6 +2182,7 @@ const PROJECT_OR_RUN_TOOLS = new Set([
   'search_files',
   'get_artifact',
   'browser_inspect',
+  'browser_screenshot',
   'write_file',
   'delete_file',
   'delete_project',
@@ -2256,17 +2272,41 @@ async function handleMcpToolCall(
       }
       case 'browser_inspect': {
         const { id, resolved, active } = await resolveProjectArg(baseUrl, args.project, headers);
-        const action = args.action === 'snapshot' ? 'snapshot' : args.action === 'inspect' ? 'inspect' : null;
-        if (!action) throw new Error('action must be snapshot or inspect');
+        const supportedActions = ['snapshot', 'inspect', 'hierarchy', 'accessibility', 'viewport'] as const;
+        const action = supportedActions.includes(args.action as typeof supportedActions[number])
+          ? args.action as typeof supportedActions[number]
+          : null;
+        if (!action) throw new Error(`action must be one of: ${supportedActions.join(', ')}`);
         const selector = typeof args.selector === 'string' ? args.selector.trim() : '';
         if (action === 'inspect' && !selector) throw new Error('selector is required for action=inspect');
+        const viewport = args.viewport && typeof args.viewport === 'object'
+          ? { width: Number((args.viewport as Record<string, unknown>).width), height: Number((args.viewport as Record<string, unknown>).height) }
+          : undefined;
+        if (action === 'viewport' && (!viewport || !Number.isFinite(viewport.width) || !Number.isFinite(viewport.height))) {
+          throw new Error('viewport width and height are required for action=viewport');
+        }
         const tabId = typeof args.tabId === 'string' && args.tabId.trim() ? args.tabId.trim() : '__browser__:1';
         const maxElements = typeof args.maxElements === 'number'
           ? Math.max(1, Math.min(100, Math.floor(args.maxElements)))
           : 25;
         const response = await postJson<{ result: JsonObject }>(
           `${baseUrl}/api/projects/${encodeURIComponent(id)}/browser-inspection`,
-          { tabId, action, ...(selector ? { selector } : {}), maxElements },
+          { tabId, action, ...(selector ? { selector } : {}), maxElements, maxDepth: args.maxDepth, ...(viewport ? { viewport } : {}) },
+          headers,
+        );
+        return ok({
+          projectId: id,
+          ...(resolved ? { resolvedProject: resolved } : {}),
+          ...(active ? { activeContext: active } : {}),
+          ...response.result,
+        });
+      }
+      case 'browser_screenshot': {
+        const { id, resolved, active } = await resolveProjectArg(baseUrl, args.project, headers);
+        const tabId = typeof args.tabId === 'string' && args.tabId.trim() ? args.tabId.trim() : '__browser__:1';
+        const response = await postJson<{ result: JsonObject }>(
+          `${baseUrl}/api/projects/${encodeURIComponent(id)}/browser-inspection`,
+          { tabId, action: 'screenshot', maxElements: 1, maxDepth: 1 },
           headers,
         );
         return ok({

@@ -11,9 +11,11 @@ export interface BrowserInspectionRequest {
   id: string;
   projectId: string;
   tabId: string;
-  action: 'snapshot' | 'inspect';
+  action: 'snapshot' | 'inspect' | 'hierarchy' | 'accessibility' | 'viewport' | 'screenshot';
   selector?: string;
   maxElements: number;
+  maxDepth: number;
+  viewport?: { width: number; height: number };
 }
 
 interface PendingBrowserInspection {

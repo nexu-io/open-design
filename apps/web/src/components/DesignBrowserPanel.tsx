@@ -1058,18 +1058,62 @@ export function DesignBrowserPanel({
         );
         if (nextResponse.ok) {
           const payload = await nextResponse.json() as {
-            request?: { id: string; action: 'snapshot' | 'inspect'; selector?: string; maxElements: number } | null;
+            request?: {
+              id: string;
+              action: 'snapshot' | 'inspect' | 'hierarchy' | 'accessibility' | 'viewport' | 'screenshot';
+              selector?: string;
+              maxElements: number;
+              maxDepth: number;
+              viewport?: { width: number; height: number };
+            } | null;
           };
           const request = payload.request;
           if (request && !stopped) {
-            const script = request.action === 'snapshot'
-              ? `(() => ({ url: location.href, title: document.title, readyState: document.readyState, description: document.querySelector('meta[name=description]')?.getAttribute('content') || '', headings: Array.from(document.querySelectorAll('h1,h2,h3')).slice(0, 80).map((node) => ({ level: node.tagName.toLowerCase(), text: (node.textContent || '').trim().slice(0, 300) })), text: (document.body?.innerText || '').slice(0, 12000) }))()`
-              : `(() => { try { const nodes = Array.from(document.querySelectorAll(${JSON.stringify(request.selector ?? '')})).slice(0, ${Math.max(1, Math.min(100, request.maxElements))}); return { url: location.href, title: document.title, count: nodes.length, elements: nodes.map((node) => { const rect = node.getBoundingClientRect(); const style = getComputedStyle(node); return { tag: node.tagName.toLowerCase(), id: node.id || '', className: typeof node.className === 'string' ? node.className.slice(0, 300) : '', text: (node.textContent || '').trim().slice(0, 500), attributes: Array.from(node.attributes).slice(0, 20).reduce((out, attr) => ({ ...out, [attr.name]: attr.value.slice(0, 500) }), {}), rect: { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) }, styles: { display: style.display, position: style.position, color: style.color, backgroundColor: style.backgroundColor, fontFamily: style.fontFamily, fontSize: style.fontSize, fontWeight: style.fontWeight, lineHeight: style.lineHeight, margin: style.margin, padding: style.padding, border: style.border, borderRadius: style.borderRadius } }; }) }; } catch (error) { return { error: error instanceof Error ? error.message : String(error) }; } })()`;
             let result: unknown;
-            try {
-              result = await webviewNode.executeJavaScript(script, false);
-            } catch (error) {
-              result = { error: error instanceof Error ? error.message : String(error) };
+            if (request.action === 'screenshot') {
+              try {
+                const snapshot = await captureBrowserSnapshot();
+                if (!snapshot) throw new Error('Unable to capture the live Browser tab.');
+                const base64 = snapshot.dataUrl.split(',', 2)[1] ?? '';
+                const file = await writeProjectBase64File(
+                  projectId,
+                  browserFileName('agent-browser-capture', currentUrl, 'png'),
+                  base64,
+                  workspaceContext,
+                );
+                if (!file) throw new Error('Unable to save the browser screenshot to project files.');
+                result = { url: currentUrl, title: webviewNode.getTitle(), width: snapshot.w, height: snapshot.h, file: file.name, mime: 'image/png' };
+              } catch (error) {
+                result = { error: error instanceof Error ? error.message : String(error) };
+              }
+            } else {
+              const originalWidth = webviewNode.style.width;
+              const originalHeight = webviewNode.style.height;
+              try {
+                if (request.action === 'viewport' && request.viewport) {
+                  webviewNode.style.width = `${Math.max(320, Math.min(2560, request.viewport.width))}px`;
+                  webviewNode.style.height = `${Math.max(480, Math.min(3000, request.viewport.height))}px`;
+                  await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+                  await new Promise((resolve) => setTimeout(resolve, 120));
+                }
+                const script = request.action === 'snapshot'
+                  ? `(() => ({ url: location.href, title: document.title, readyState: document.readyState, viewport: { width: innerWidth, height: innerHeight, devicePixelRatio }, description: document.querySelector('meta[name=description]')?.getAttribute('content') || '', headings: Array.from(document.querySelectorAll('h1,h2,h3')).slice(0, 80).map((node) => ({ level: node.tagName.toLowerCase(), text: (node.textContent || '').trim().slice(0, 300) })), text: (document.body?.innerText || '').slice(0, 12000) }))()`
+                  : request.action === 'inspect'
+                    ? `(() => { try { const nodes = Array.from(document.querySelectorAll(${JSON.stringify(request.selector ?? '')})).slice(0, ${Math.max(1, Math.min(100, request.maxElements))}); return { url: location.href, title: document.title, viewport: { width: innerWidth, height: innerHeight, devicePixelRatio }, count: nodes.length, elements: nodes.map((node) => { const rect = node.getBoundingClientRect(); const style = getComputedStyle(node); return { tag: node.tagName.toLowerCase(), id: node.id || '', className: typeof node.className === 'string' ? node.className.slice(0, 300) : '', text: (node.textContent || '').trim().slice(0, 500), attributes: Array.from(node.attributes).slice(0, 20).reduce((out, attr) => ({ ...out, [attr.name]: attr.value.slice(0, 500) }), {}), rect: { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) }, styles: { display: style.display, position: style.position, color: style.color, backgroundColor: style.backgroundColor, fontFamily: style.fontFamily, fontSize: style.fontSize, fontWeight: style.fontWeight, lineHeight: style.lineHeight, margin: style.margin, padding: style.padding, border: style.border, borderRadius: style.borderRadius } }; }) }; } catch (error) { return { error: error instanceof Error ? error.message : String(error) }; } })()`
+                    : request.action === 'hierarchy'
+                      ? `(() => { const maxDepth = ${Math.max(1, Math.min(8, request.maxDepth))}; const maxNodes = ${Math.max(1, Math.min(100, request.maxElements))}; let count = 0; const walk = (node, depth) => { if (!node || count >= maxNodes) return null; count++; const item = { tag: node.tagName?.toLowerCase?.() || 'document', id: node.id || '', className: typeof node.className === 'string' ? node.className.slice(0, 160) : '', text: depth >= maxDepth ? undefined : (node.children.length ? undefined : (node.textContent || '').trim().slice(0, 160)), children: [] }; if (depth < maxDepth) for (const child of Array.from(node.children || [])) { if (count >= maxNodes) break; const next = walk(child, depth + 1); if (next) item.children.push(next); } return item; }; return { url: location.href, title: document.title, maxDepth, nodeCount: count, tree: walk(document.body, 0) }; })()`
+                      : request.action === 'accessibility'
+                        ? `(() => { const candidates = Array.from(document.querySelectorAll('a,button,input,select,textarea,[role],[tabindex],img')).slice(0, ${Math.max(1, Math.min(100, request.maxElements))}); const implicit = (el) => ({ A: el.hasAttribute('href') ? 'link' : null, BUTTON: 'button', INPUT: el.type === 'checkbox' ? 'checkbox' : el.type === 'radio' ? 'radio' : 'textbox', SELECT: 'combobox', TEXTAREA: 'textbox', IMG: 'img' })[el.tagName] || null; const nameOf = (el) => el.getAttribute('aria-label') || (el.getAttribute('aria-labelledby') ? el.getAttribute('aria-labelledby').split(/\s+/).map((id) => document.getElementById(id)?.innerText || '').join(' ').trim() : '') || el.getAttribute('alt') || el.getAttribute('title') || el.labels?.[0]?.innerText?.trim() || el.innerText?.trim() || ''; const elements = candidates.map((el) => { const role = el.getAttribute('role') || implicit(el); const name = nameOf(el); const interactive = ['link','button','checkbox','radio','textbox','combobox','menuitem','switch','tab'].includes(role || ''); const issues = []; if (interactive && !name) issues.push('missing-accessible-name'); if (el.tagName === 'IMG' && !el.hasAttribute('alt')) issues.push('missing-alt'); if (el.tabIndex >= 0 && !interactive && !el.hasAttribute('role')) issues.push('focusable-without-role'); return { tag: el.tagName.toLowerCase(), role, name: name.slice(0, 240), id: el.id || '', focusable: el.tabIndex >= 0, issues }; }); return { url: location.href, title: document.title, scanned: elements.length, issueCount: elements.reduce((n, el) => n + el.issues.length, 0), elements }; })()`
+                        : `(() => ({ url: location.href, title: document.title, viewport: { width: innerWidth, height: innerHeight, devicePixelRatio, visualWidth: visualViewport?.width, visualHeight: visualViewport?.height }, mediaQueries: { prefersDark: matchMedia('(prefers-color-scheme: dark)').matches, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, hover: matchMedia('(hover: hover)').matches, coarsePointer: matchMedia('(pointer: coarse)').matches }, document: { scrollWidth: document.documentElement.scrollWidth, scrollHeight: document.documentElement.scrollHeight, hasHorizontalOverflow: document.documentElement.scrollWidth > innerWidth, hasVerticalOverflow: document.documentElement.scrollHeight > innerHeight } }))()`;
+                result = await webviewNode.executeJavaScript(script, false);
+              } catch (error) {
+                result = { error: error instanceof Error ? error.message : String(error) };
+              } finally {
+                if (request.action === 'viewport') {
+                  webviewNode.style.width = originalWidth;
+                  webviewNode.style.height = originalHeight;
+                }
+              }
             }
             await fetch(
               `/api/projects/${encodeURIComponent(projectId)}/browser-inspection/${encodeURIComponent(request.id)}/complete`,

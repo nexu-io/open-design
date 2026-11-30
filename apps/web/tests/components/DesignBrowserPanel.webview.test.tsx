@@ -19,9 +19,9 @@ vi.mock('../../src/providers/registry', async () => {
     ...actual,
     openExternalUrl: vi.fn(async () => true),
     writeProjectTextFile: vi.fn(async () => null),
-    writeProjectBase64File: vi.fn(async () => null),
   };
 });
+
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -118,6 +118,35 @@ describe('DesignBrowserPanel <webview> navigation', () => {
       expect.objectContaining({ method: 'POST' }),
     ));
     expect(executeJavaScript).toHaveBeenCalledWith(expect.stringContaining('main h1'), false);
+    view.unmount();
+    delete (HTMLElement.prototype as HTMLElement & { executeJavaScript?: unknown }).executeJavaScript;
+  });
+
+  it('temporarily resizes the live webview for responsive viewport inspection and restores it', async () => {
+    let observedSize = '';
+    const executeJavaScript = vi.fn(function (this: HTMLElement) {
+      observedSize = `${this.style.width}x${this.style.height}`;
+      return Promise.resolve({ viewport: { width: 390, height: 844 }, document: { hasHorizontalOverflow: false } });
+    });
+    Object.defineProperty(HTMLElement.prototype, 'executeJavaScript', { configurable: true, value: executeJavaScript });
+    const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/browser-inspection/next')) return new Response(JSON.stringify({ request: {
+        id: 'viewport-inspection', action: 'viewport', maxElements: 25, maxDepth: 4, viewport: { width: 390, height: 844 },
+      } }), { status: 200 });
+      if (url.includes('/browser-inspection/viewport-inspection/complete')) {
+        expect(JSON.parse(String(init?.body)).result.viewport).toEqual({ width: 390, height: 844 });
+        return new Response(JSON.stringify({ completed: true }), { status: 200 });
+      }
+      throw new Error(`unexpected URL ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const view = render(<DesignBrowserPanel projectId="proj-responsive-inspection" browserTabId="__browser__:1" initialTitle="Example" initialUrl="https://example.com" onOpenFile={() => {}} onRefreshFiles={() => {}} />);
+    const webview = view.container.querySelector('webview.db-webview') as HTMLElement;
+    await waitFor(() => expect(observedSize).toBe('390pxx844px'));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/browser-inspection/viewport-inspection/complete'), expect.objectContaining({ method: 'POST' })));
+    expect(webview.style.width).toBe('');
+    expect(webview.style.height).toBe('');
     view.unmount();
     delete (HTMLElement.prototype as HTMLElement & { executeJavaScript?: unknown }).executeJavaScript;
   });
