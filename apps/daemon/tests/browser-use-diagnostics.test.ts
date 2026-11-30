@@ -72,30 +72,31 @@ describe('browser use diagnostics', () => {
     });
   });
 
-  it('builds a typed unavailable state for Codex browser requests', () => {
-    const state = buildBrowserUseRunState({
-      requested: true,
-      agentId: 'codex',
-      diagnostics: collectBrowserUseDiscoveryFacts({
-        registryPath: join(tempDir, 'missing'),
-      }),
-    });
+  it.each(['codex', 'opencode', 'byok-opencode', 'amr', 'mimo', 'future-agent']) (
+    'builds the same browser availability state for %s', (agentId) => {
+      const state = buildBrowserUseRunState({
+        requested: true,
+        agentId,
+        diagnostics: collectBrowserUseDiscoveryFacts({
+          registryPath: join(tempDir, 'missing'),
+        }),
+      });
 
-    expect(state).toMatchObject({
-      requested: true,
-      available: false,
-      reason: 'no-matching-browser-backend',
-    });
-  });
+      expect(state).toMatchObject({
+        requested: true,
+        available: false,
+        reason: 'no-matching-browser-backend',
+      });
+    },
+  );
 
-  it('leaves non-Codex browser requests outside this Codex-specific state', () => {
-    expect(buildBrowserUseRunState({
-      requested: true,
-      agentId: 'amr',
-      diagnostics: collectBrowserUseDiscoveryFacts({
-        registryPath: join(tempDir, 'missing'),
-      }),
-    })).toBeNull();
+  it('does not create browser state when no request or runtime identity is supplied', () => {
+    const diagnostics = collectBrowserUseDiscoveryFacts({
+      registryPath: join(tempDir, 'missing'),
+    });
+    expect(buildBrowserUseRunState({ requested: false, agentId: 'opencode', diagnostics })).toBeNull();
+    expect(buildBrowserUseRunState({ requested: true, agentId: null, diagnostics })).toBeNull();
+    expect(buildBrowserUseRunState({ requested: true, agentId: '  ', diagnostics })).toBeNull();
   });
 
   it('renders a prompt guard that blocks raw Chrome fallback', () => {

@@ -95,7 +95,10 @@ export function buildBrowserUseRunState({
   agentId: string | null | undefined;
   diagnostics?: BrowserUseDiscoveryFacts;
 }): BrowserUseRunState | null {
-  if (!requested || agentId !== 'codex') return null;
+  // Browser access is an OpenDesign capability, not a Codex-only runtime feature.
+  // Keep the run-state contract identical for every agent so each runtime can
+  // receive the same availability result and, once attached, the same tools.
+  if (!requested || typeof agentId !== 'string' || !agentId.trim()) return null;
   const facts = diagnostics ?? collectBrowserUseDiscoveryFacts();
   return {
     requested: true,
