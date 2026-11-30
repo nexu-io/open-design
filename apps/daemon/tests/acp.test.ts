@@ -5,7 +5,7 @@ import os from 'node:os';
 import { PassThrough } from 'node:stream';
 import path from 'node:path';
 import { expect, test, vi } from 'vitest';
-import { attachAcpSession, buildAcpSessionNewParams, createJsonLineStream, normalizeModels } from '../src/agent-protocol/index.js';
+import { attachAcpSession, buildAcpSessionNewParams, buildPromptBlocks, createJsonLineStream, normalizeModels } from '../src/agent-protocol/index.js';
 import {
   acpTelemetryToolCallId,
   acpToolName,
@@ -3972,3 +3972,25 @@ test('createJsonLineStream still assembles a legitimate multiline JSON response'
 
   assert.deepEqual(received.map((message) => message.id), [5]);
 });
+
+test('buildPromptBlocks includes required name property on resource_link blocks for ACP compliance', () => {
+  const blocks = buildPromptBlocks('Analyze this image', [
+    '/path/to/project/attachments/screenshot-001.png',
+    'image.jpg',
+  ]);
+
+  assert.deepEqual(blocks, [
+    { type: 'text', text: 'Analyze this image' },
+    {
+      type: 'resource_link',
+      uri: '/path/to/project/attachments/screenshot-001.png',
+      name: 'screenshot-001.png',
+    },
+    {
+      type: 'resource_link',
+      uri: 'image.jpg',
+      name: 'image.jpg',
+    },
+  ]);
+});
+
