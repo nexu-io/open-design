@@ -101,11 +101,10 @@ export function buildPromptBlocks(prompt: string, resourcePaths: string[]): Arra
   const blocks: Array<Record<string, string>> = [{ type: 'text', text: prompt }];
   for (const resourcePath of resourcePaths) {
     if (typeof resourcePath !== 'string' || resourcePath.trim().length === 0) continue;
-    const cleanPath = resourcePath.trim();
     blocks.push({
       type: 'resource_link',
-      uri: cleanPath,
-      name: path.basename(cleanPath) || cleanPath,
+      uri: resourcePath,
+      name: path.basename(resourcePath.trim()) || resourcePath.trim(),
     });
   }
   return blocks;
