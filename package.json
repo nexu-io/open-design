@@ -13,7 +13,7 @@
     "postinstall": "node ./scripts/postinstall.mjs",
     "bootstrap": "node ./scripts/postinstall.mjs",
     "tools-dev": "pnpm exec tools-dev",
-    "tools-dev:opencode1": "PATH=\"$HOME/.local/opt/opencode1/isolated-bin:$PATH\" pnpm exec tools-dev run web",
+    "tools-dev:opencode1": "PATH=\"$HOME/.local/opt/opencode1/isolated-bin:$PATH\" pnpm exec tools-dev run web --web-port 5174 --daemon-port 7457",
     "tools-pack": "pnpm exec tools-pack",
     "tools-release": "pnpm exec tools-release",
     "tools-serve": "pnpm exec tools-serve",
@@ -84,6 +84,7 @@
     "@deepseek-ai/dsh-settings": "0.0.1-rc.1",
     "@deepseek-ai/dsh-system-prompt": "0.0.1-rc.1",
     "@deepseek-ai/dsh-timeout": "0.0.1-rc.1",
+    "agent-desktop": "^1.3.1",
     "dsh-attachment": "^1.0.1",
     "dsh-typert-protocol@": "link:@deepseek-ai@deepseek-ai/dsh-typert-protocol@",
     "electron": "41.3.0"
