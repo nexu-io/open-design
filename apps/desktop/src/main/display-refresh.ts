@@ -162,7 +162,12 @@ export function attachDisplayRefresh(input: {
       cancelCheck(window);
     });
     for (const event of ["hide", "minimize", "enter-full-screen"]) {
-      listen(window, event, () => pauseCheck(window));
+      listen(window, event, () => {
+        // Reconcile delayed native events against live window state so a stale
+        // hide arriving after show does not strand a visible window's check.
+        if (unusable(window)) pauseCheck(window);
+        else flushWindowWork(window);
+      });
     }
     for (const event of ["show", "restore", "leave-full-screen"]) {
       listen(window, event, () => {

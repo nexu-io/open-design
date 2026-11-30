@@ -273,6 +273,58 @@ describe('macOS display refresh', () => {
       f.dispose();
     });
 
+    it('keeps a pending scale check running when a delayed hide arrives while the window is visible', async () => {
+      const readScale = vi.fn(() => 2);
+      const f = fixture('darwin', readScale);
+      f.window.emit('show');
+      await vi.advanceTimersByTimeAsync(900);
+      // Native hide delivered late while the window is already visible.
+      f.window.emit('hide');
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(readScale).toHaveBeenCalledOnce();
+      expect(f.observeScale).toHaveBeenCalledExactlyOnceWith({
+        reason: 'show', phase: 'initial', nativeScale: 2, rendererScale: 2, outcome: 'ok',
+      });
+      f.dispose();
+    });
+
+    it('still pauses on a genuine hide, fullscreen transition, or attached sheet', async () => {
+      const readScale = vi.fn(() => 2);
+      const f = fixture('darwin', readScale);
+      f.window.emit('show');
+      await vi.advanceTimersByTimeAsync(900);
+      f.window.isVisible.mockReturnValue(false);
+      f.window.emit('hide');
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(readScale).not.toHaveBeenCalled();
+
+      f.window.isVisible.mockReturnValue(true);
+      f.window.emit('show');
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(readScale).toHaveBeenCalledOnce();
+
+      f.window.emit('show');
+      await vi.advanceTimersByTimeAsync(500);
+      f.window.isFullScreen.mockReturnValue(true);
+      f.window.emit('enter-full-screen');
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(readScale).toHaveBeenCalledOnce();
+      f.window.isFullScreen.mockReturnValue(false);
+      f.window.emit('leave-full-screen');
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(readScale).toHaveBeenCalledTimes(2);
+
+      f.window.emit('show');
+      f.window.emit('sheet-begin');
+      f.window.emit('hide');
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(readScale).toHaveBeenCalledTimes(2);
+      f.window.emit('sheet-end');
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(readScale).toHaveBeenCalledTimes(3);
+      f.dispose();
+    });
+
     it('samples the renderer again after re-show even without a new focus event', async () => {
       const readScale = vi.fn(() => 1);
       const f = fixture('darwin', readScale);
