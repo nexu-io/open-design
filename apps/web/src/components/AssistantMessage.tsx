@@ -1,5 +1,6 @@
 import { Fragment, memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCharReveal } from "./chat/useCharReveal";
+import { useInlineFileReferenceRenderer } from './chat/InlineFileReference';
 import { ExecutionShell } from "./chat/ExecutionShell";
 import { TaskExecutionRecord } from "./chat/TaskExecutionRecord";
 import { automaticTaskProse, taskDisplayWithDeliveryState, type TaskPresentation, type TaskRecordContext } from "../runtime/chat/task-presentation";
@@ -3017,6 +3018,7 @@ function ProseBlock({
    */
   const proseRef = useRef<HTMLDivElement>(null);
   useCharReveal(proseRef, Boolean(isLastAssistant && streaming));
+  const renderInlineCode = useInlineFileReferenceRenderer(projectFileNames, onRequestOpenFile);
   // Route file-link clicks away from the default target="_blank" behavior.
   // Without this, Electron's window-open handler creates a new app window
   // whose href can't resolve, and the user lands on the home screen — the
@@ -3069,7 +3071,7 @@ function ProseBlock({
         if (seg.kind === "text") {
           return (
             <Fragment key={seg.key}>
-              {renderMarkdown(seg.text, { onLinkClick })}
+              {renderMarkdown(seg.text, { onLinkClick, renderInlineCode })}
             </Fragment>
           );
         }
