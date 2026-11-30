@@ -234,6 +234,9 @@ describe('server route inventory', () => {
     // headless `od` CLI path, so it must remain registered without Electron.
     const browserSessionRouteKeys = [
       'POST /api/projects/:id/browser-sessions',
+      'POST /api/projects/:id/browser-inspection',
+      'GET /api/projects/:id/browser-inspection/next',
+      'POST /api/projects/:id/browser-inspection/:requestId/complete',
       'DELETE /api/projects/:id/browser-sessions/:sessionId',
     ];
 

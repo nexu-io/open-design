@@ -7,6 +7,23 @@ import path from 'node:path';
 const STARTUP_TIMEOUT_MS = 15_000;
 const SHUTDOWN_GRACE_MS = 2_000;
 
+export interface BrowserInspectionRequest {
+  id: string;
+  projectId: string;
+  tabId: string;
+  action: 'snapshot' | 'inspect';
+  selector?: string;
+  maxElements: number;
+}
+
+interface PendingBrowserInspection {
+  request: BrowserInspectionRequest;
+  state: 'queued' | 'claimed';
+  resolve: (value: unknown) => void;
+  reject: (error: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
+
 export interface BrowserSessionView {
   id: string;
   websocketUrl: string;
@@ -100,6 +117,35 @@ export function buildSystemBrowserLaunchArgs(profileDir: string): string[] {
 
 export function createBrowserSessionService() {
   const sessions = new Map<string, BrowserSession>();
+  const inspections = new Map<string, PendingBrowserInspection>();
+
+  const requestInspection = (input: Omit<BrowserInspectionRequest, 'id'>, timeoutMs = 25_000): Promise<unknown> => {
+    const id = randomUUID();
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        inspections.delete(id);
+        reject(new Error('Browser inspection timed out. Ensure the project Browser tab is open.'));
+      }, timeoutMs);
+      inspections.set(id, { request: { ...input, id }, state: 'queued', resolve, reject, timer });
+    });
+  };
+
+  const takeInspection = (projectId: string, tabId: string): BrowserInspectionRequest | null => {
+    const pending = [...inspections.values()].find((item) =>
+      item.request.projectId === projectId && item.request.tabId === tabId && item.state === 'queued');
+    if (!pending) return null;
+    pending.state = 'claimed';
+    return pending.request;
+  };
+
+  const completeInspection = (projectId: string, tabId: string, requestId: string, result: unknown): boolean => {
+    const pending = inspections.get(requestId);
+    if (!pending || pending.request.projectId !== projectId || pending.request.tabId !== tabId) return false;
+    clearTimeout(pending.timer);
+    inspections.delete(requestId);
+    pending.resolve(result);
+    return true;
+  };
 
   const close = async (id: string): Promise<boolean> => {
     const session = sessions.get(id);
@@ -177,7 +223,7 @@ export function createBrowserSessionService() {
     await Promise.all([...sessions.keys()].map((id) => close(id)));
   };
 
-  return { create, close, shutdownActive };
+  return { create, close, shutdownActive, requestInspection, takeInspection, completeInspection };
 }
 
 export type BrowserSessionService = ReturnType<typeof createBrowserSessionService>;

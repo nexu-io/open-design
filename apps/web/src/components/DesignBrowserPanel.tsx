@@ -79,6 +79,7 @@ import { BoardComposerPopover } from './BoardComposerPopover';
 import { PreviewDrawOverlay } from './PreviewDrawOverlay';
 import { RemixIcon } from './RemixIcon';
 import { useProjectCollabContext } from '../collab/collab-context';
+import { workspaceProjectHeaders } from '../collab/workspace-identity';
 
 export {
   removeDesignBrowserProjectCache,
@@ -1038,6 +1039,61 @@ export function DesignBrowserPanel({
     registerProjectBrowser(projectId, browserTabId, handle);
     return () => registerProjectBrowser(projectId, browserTabId, null);
   }, [browserTabId, projectId, webviewNode, currentUrl, desktopHostAvailable]);
+
+  // The daemon's MCP server is a separate process from this renderer. It
+  // queues project-scoped inspection requests; the mounted Electron webview
+  // claims them here, reads the live DOM, and posts the bounded result back.
+  useEffect(() => {
+    if (!browserTabId || !webviewNode || !desktopHostAvailable) return undefined;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const headers = workspaceContext ? workspaceProjectHeaders(workspaceContext) : undefined;
+
+    const poll = async () => {
+      if (stopped) return;
+      try {
+        const nextResponse = await fetch(
+          `/api/projects/${encodeURIComponent(projectId)}/browser-inspection/next?tabId=${encodeURIComponent(browserTabId)}`,
+          { cache: 'no-store', ...(headers ? { headers } : {}) },
+        );
+        if (nextResponse.ok) {
+          const payload = await nextResponse.json() as {
+            request?: { id: string; action: 'snapshot' | 'inspect'; selector?: string; maxElements: number } | null;
+          };
+          const request = payload.request;
+          if (request && !stopped) {
+            const script = request.action === 'snapshot'
+              ? `(() => ({ url: location.href, title: document.title, readyState: document.readyState, description: document.querySelector('meta[name=description]')?.getAttribute('content') || '', headings: Array.from(document.querySelectorAll('h1,h2,h3')).slice(0, 80).map((node) => ({ level: node.tagName.toLowerCase(), text: (node.textContent || '').trim().slice(0, 300) })), text: (document.body?.innerText || '').slice(0, 12000) }))()`
+              : `(() => { try { const nodes = Array.from(document.querySelectorAll(${JSON.stringify(request.selector ?? '')})).slice(0, ${Math.max(1, Math.min(100, request.maxElements))}); return { url: location.href, title: document.title, count: nodes.length, elements: nodes.map((node) => { const rect = node.getBoundingClientRect(); const style = getComputedStyle(node); return { tag: node.tagName.toLowerCase(), id: node.id || '', className: typeof node.className === 'string' ? node.className.slice(0, 300) : '', text: (node.textContent || '').trim().slice(0, 500), attributes: Array.from(node.attributes).slice(0, 20).reduce((out, attr) => ({ ...out, [attr.name]: attr.value.slice(0, 500) }), {}), rect: { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) }, styles: { display: style.display, position: style.position, color: style.color, backgroundColor: style.backgroundColor, fontFamily: style.fontFamily, fontSize: style.fontSize, fontWeight: style.fontWeight, lineHeight: style.lineHeight, margin: style.margin, padding: style.padding, border: style.border, borderRadius: style.borderRadius } }; }) }; } catch (error) { return { error: error instanceof Error ? error.message : String(error) }; } })()`;
+            let result: unknown;
+            try {
+              result = await webviewNode.executeJavaScript(script, false);
+            } catch (error) {
+              result = { error: error instanceof Error ? error.message : String(error) };
+            }
+            await fetch(
+              `/api/projects/${encodeURIComponent(projectId)}/browser-inspection/${encodeURIComponent(request.id)}/complete`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', ...(headers ?? {}) },
+                body: JSON.stringify({ tabId: browserTabId, result }),
+              },
+            );
+          }
+        }
+      } catch {
+        // A daemon restart or transient proxy failure is retried on the next tick.
+      } finally {
+        if (!stopped) timer = setTimeout(poll, 400);
+      }
+    };
+
+    void poll();
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [browserTabId, projectId, webviewNode, desktopHostAvailable, workspaceContext]);
   const assignWebviewNode = useCallback((node: HTMLWebViewElement | null) => {
     // Set `allowpopups` imperatively rather than as a JSX prop. React's DOM
     // renderer does not treat `allowpopups` as a known boolean attribute, so

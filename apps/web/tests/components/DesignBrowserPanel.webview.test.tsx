@@ -37,6 +37,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   restoreHost?.();
   restoreHost = null;
   vi.useRealTimers();
@@ -68,6 +69,59 @@ function getAddressDisplay(container: HTMLElement) {
 }
 
 describe('DesignBrowserPanel <webview> navigation', () => {
+  it('claims daemon inspection requests and returns bounded live DOM results', async () => {
+    const executeJavaScript = vi.fn(async () => ({
+      url: 'https://example.com/',
+      title: 'Example',
+      count: 1,
+      elements: [{ tag: 'h1', text: 'Hello', rect: { width: 120, height: 32 } }],
+    }));
+    Object.defineProperty(HTMLElement.prototype, 'executeJavaScript', {
+      configurable: true,
+      value: executeJavaScript,
+    });
+    const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/browser-inspection/next')) {
+        return new Response(JSON.stringify({ request: {
+          id: 'inspection-1',
+          action: 'inspect',
+          selector: 'main h1',
+          maxElements: 5,
+        } }), { status: 200 });
+      }
+      if (url.includes('/browser-inspection/inspection-1/complete')) {
+        expect(init?.method).toBe('POST');
+        expect(JSON.parse(String(init?.body))).toMatchObject({
+          tabId: '__browser__:1',
+          result: { title: 'Example', count: 1 },
+        });
+        return new Response(JSON.stringify({ completed: true }), { status: 200 });
+      }
+      throw new Error(`unexpected URL ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const view = render(
+      <DesignBrowserPanel
+        projectId="proj-browser-inspection"
+        browserTabId="__browser__:1"
+        initialTitle="Example"
+        initialUrl="https://example.com"
+        onOpenFile={() => {}}
+        onRefreshFiles={() => {}}
+      />,
+    );
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/browser-inspection/inspection-1/complete'),
+      expect.objectContaining({ method: 'POST' }),
+    ));
+    expect(executeJavaScript).toHaveBeenCalledWith(expect.stringContaining('main h1'), false);
+    view.unmount();
+    delete (HTMLElement.prototype as HTMLElement & { executeJavaScript?: unknown }).executeJavaScript;
+  });
+
   it('keeps external browser mutation and annotation tools hidden', () => {
     render(
       <DesignBrowserPanel

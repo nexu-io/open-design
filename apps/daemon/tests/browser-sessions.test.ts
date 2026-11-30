@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { buildSystemBrowserLaunchArgs } from '../src/browser-sessions.js';
+import { buildSystemBrowserLaunchArgs, createBrowserSessionService } from '../src/browser-sessions.js';
 import { SLIM_CORE_CHARTER } from '../src/prompts/core-slim.js';
 import { OFFICIAL_DESIGNER_PROMPT } from '../src/prompts/official-system.js';
 
@@ -25,5 +25,47 @@ describe('system browser mock-keychain contract', () => {
     expect(SLIM_CORE_CHARTER).toContain('--use-mock-keychain');
     expect(OFFICIAL_DESIGNER_PROMPT).toContain('--use-mock-keychain');
     expect(odNextOrchestration).toContain('--use-mock-keychain');
+  });
+});
+
+
+describe('project browser inspection queue', () => {
+  it('delivers a request to the matching project and tab and resolves the waiting MCP caller', async () => {
+    const service = createBrowserSessionService();
+    const resultPromise = service.requestInspection({
+      projectId: 'project-a',
+      tabId: '__browser__:1',
+      action: 'inspect',
+      selector: 'main h1',
+      maxElements: 10,
+    });
+
+    expect(service.takeInspection('project-b', '__browser__:1')).toBeNull();
+    const request = service.takeInspection('project-a', '__browser__:1');
+    expect(request).toMatchObject({
+      projectId: 'project-a',
+      tabId: '__browser__:1',
+      action: 'inspect',
+      selector: 'main h1',
+      maxElements: 10,
+    });
+    expect(service.takeInspection('project-a', '__browser__:1')).toBeNull();
+
+    expect(service.completeInspection('project-b', '__browser__:1', request!.id, { error: 'wrong project' })).toBe(false);
+    expect(service.completeInspection('project-a', '__browser__:2', request!.id, { error: 'wrong tab' })).toBe(false);
+    expect(service.completeInspection('project-a', '__browser__:1', request!.id, { title: 'Example', count: 1 })).toBe(true);
+    await expect(resultPromise).resolves.toEqual({ title: 'Example', count: 1 });
+  });
+
+  it('expires an inspection request when no Browser tab claims it', async () => {
+    const service = createBrowserSessionService();
+    const resultPromise = service.requestInspection({
+      projectId: 'project-timeout',
+      tabId: '__browser__:1',
+      action: 'snapshot',
+      maxElements: 1,
+    }, 5);
+    await expect(resultPromise).rejects.toThrow('Browser inspection timed out');
+    expect(service.takeInspection('project-timeout', '__browser__:1')).toBeNull();
   });
 });

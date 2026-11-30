@@ -467,6 +467,23 @@ export const TOOL_DEFS = [
     annotations: { ...READ_ANNOTATIONS, title: 'What is the user looking at?' },
   },
   {
+    name: 'browser_inspect',
+    description: 'Inspect the currently mounted OpenDesign Electron Browser tab. Reads the live rendered page DOM and computed styles through the shared project browser bridge. Use action=snapshot for a bounded page snapshot or action=inspect with a CSS selector for matching elements. Requires the project Browser tab to be open in the desktop app.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: PROJECT_ARG,
+        tabId: { type: 'string', description: 'Browser tab id; defaults to the primary project Browser tab.' },
+        action: { type: 'string', enum: ['snapshot', 'inspect'], description: 'snapshot returns page metadata and headings; inspect returns matching DOM elements and computed styles.' },
+        selector: { type: 'string', description: 'CSS selector required for action=inspect.' },
+        maxElements: { type: 'integer', minimum: 1, maximum: 100, description: 'Maximum matched elements returned; defaults to 25.' },
+      },
+      required: ['action'],
+      additionalProperties: false,
+    },
+    annotations: { ...READ_ANNOTATIONS, title: 'Inspect live browser page' },
+  },
+  {
     name: 'get_artifact',
     description:
       'PREFER THIS over multiple get_file calls. Bundles the entry file plus every sibling it references (HTML <script>/<link>/<img>/srcset, JSX import/require, CSS url()/@import) up to depth 3, skipping CDN/data URLs. include="all" returns every file in the project; include="shallow" returns just the entry.',
@@ -2149,6 +2166,7 @@ const PROJECT_OR_RUN_TOOLS = new Set([
   'list_files',
   'search_files',
   'get_artifact',
+  'browser_inspect',
   'write_file',
   'delete_file',
   'delete_project',
@@ -2235,6 +2253,28 @@ async function handleMcpToolCall(
           });
         }
         return ok(data);
+      }
+      case 'browser_inspect': {
+        const { id, resolved, active } = await resolveProjectArg(baseUrl, args.project, headers);
+        const action = args.action === 'snapshot' ? 'snapshot' : args.action === 'inspect' ? 'inspect' : null;
+        if (!action) throw new Error('action must be snapshot or inspect');
+        const selector = typeof args.selector === 'string' ? args.selector.trim() : '';
+        if (action === 'inspect' && !selector) throw new Error('selector is required for action=inspect');
+        const tabId = typeof args.tabId === 'string' && args.tabId.trim() ? args.tabId.trim() : '__browser__:1';
+        const maxElements = typeof args.maxElements === 'number'
+          ? Math.max(1, Math.min(100, Math.floor(args.maxElements)))
+          : 25;
+        const response = await postJson<{ result: JsonObject }>(
+          `${baseUrl}/api/projects/${encodeURIComponent(id)}/browser-inspection`,
+          { tabId, action, ...(selector ? { selector } : {}), maxElements },
+          headers,
+        );
+        return ok({
+          projectId: id,
+          ...(resolved ? { resolvedProject: resolved } : {}),
+          ...(active ? { activeContext: active } : {}),
+          ...response.result,
+        });
       }
       case 'get_project': {
         const { id, resolved, active } = await resolveProjectArg(baseUrl, args.project, headers);
