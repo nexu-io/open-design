@@ -1211,6 +1211,7 @@ describe('ProjectView daemon cleanup', () => {
       executeJavaScript: () => null,
       downloadPageSnapshot: async () => ({ ok: false, message: 'snapshot save failed' }),
       getURL: () => 'https://refly.ai/',
+      getTitle: () => 'Refly',
       isDesktopWebview: true,
     });
 

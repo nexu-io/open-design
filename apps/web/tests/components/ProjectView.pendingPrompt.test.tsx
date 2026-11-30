@@ -153,9 +153,9 @@ vi.mock('../../src/runtime/brands', async () => {
   };
 });
 
-vi.mock('../../src/runtime/brand-browser-bridge', () => ({
+vi.mock('../../src/runtime/project-browser-bridge', () => ({
   BRAND_BROWSER_TAB_ID: '__browser__:1',
-  getBrandBrowser: brandBrowserBridgeMocks.getBrandBrowser,
+  getProjectBrowser: brandBrowserBridgeMocks.getBrandBrowser,
 }));
 
 // ProjectView also mounts `useDesignMdState` (the Continue-in-CLI staleness

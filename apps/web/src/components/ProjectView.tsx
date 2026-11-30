@@ -225,10 +225,10 @@ import {
 } from '../runtime/brands';
 import { isOpenDesignHostAvailable } from '@open-design/host';
 import {
-  getBrandBrowser,
+  getProjectBrowser,
   BRAND_BROWSER_TAB_ID,
-  type BrandBrowserPageSnapshotResult,
-} from '../runtime/brand-browser-bridge';
+  type ProjectBrowserPageSnapshotResult,
+} from '../runtime/project-browser-bridge';
 import {
   BROWSER_PAGE_ARCHIVE_INDEX_FILE,
   BROWSER_SERIALIZE_HTML_SCRIPT,
@@ -6014,7 +6014,7 @@ export function ProjectView({
 
   const readBrandBrowserSnapshot = useCallback(
     async (tabId = BRAND_BROWSER_TAB_ID, timeoutMs = 8000): Promise<BrandBrowserSnapshot> => {
-      const handle = getBrandBrowser(project.id, tabId);
+      const handle = getProjectBrowser(project.id, tabId);
       if (!handle || !handle.isDesktopWebview) {
         return { status: 'unavailable', message: t('chat.brandBrowserAssistDesktopOnly') };
       }
@@ -6077,19 +6077,19 @@ export function ProjectView({
       // very large DOM, not a budget for asset fetching.
       timeoutMs = 30_000,
     ): Promise<BrandBrowserSnapshot> => {
-      const handle = getBrandBrowser(project.id, tabId);
+      const handle = getProjectBrowser(project.id, tabId);
       if (!handle || !handle.isDesktopWebview || !handle.downloadPageSnapshot) {
         return { status: 'unavailable', message: t('chat.brandBrowserAssistDesktopOnly') };
       }
-      const result: BrandBrowserPageSnapshotResult = await Promise.race<BrandBrowserPageSnapshotResult>([
+      const result: ProjectBrowserPageSnapshotResult = await Promise.race<ProjectBrowserPageSnapshotResult>([
         handle.downloadPageSnapshot(),
-        new Promise<BrandBrowserPageSnapshotResult>((_, reject) =>
+        new Promise<ProjectBrowserPageSnapshotResult>((_, reject) =>
           window.setTimeout(
             () => reject(new Error(t('chat.brandBrowserSnapshotSaveFailed'))),
             timeoutMs,
           ),
         ),
-      ]).catch((err): BrandBrowserPageSnapshotResult => ({
+      ]).catch((err): ProjectBrowserPageSnapshotResult => ({
         ok: false,
         message: err instanceof Error ? err.message : t('chat.brandBrowserSnapshotSaveFailed'),
       }));
@@ -13878,7 +13878,7 @@ export function ProjectView({
       const snapshotMessage = (snapshot: BrandBrowserSnapshot): string | null =>
         snapshot.status === 'ready' ? null : snapshot.message;
       const hasBrowserFallback = (): boolean => {
-        const handle = getBrandBrowser(project.id, BRAND_BROWSER_TAB_ID);
+        const handle = getProjectBrowser(project.id, BRAND_BROWSER_TAB_ID);
         return Boolean(handle?.isDesktopWebview);
       };
       const extractSnapshot = async (

@@ -34,10 +34,10 @@ import {
   type CommentSendResult,
 } from './comment-send-result';
 import {
-  registerBrandBrowser,
-  type BrandBrowserHandle,
-  type BrandBrowserPageSnapshotResult,
-} from '../runtime/brand-browser-bridge';
+  registerProjectBrowser,
+  type ProjectBrowserHandle,
+  type ProjectBrowserPageSnapshotResult,
+} from '../runtime/project-browser-bridge';
 import { captureHostRegionSnapshot } from '../runtime/exports';
 import { buildBoardCommentAttachments, commentsToAttachments } from '../comments';
 import type {
@@ -1027,15 +1027,16 @@ export function DesignBrowserPanel({
   // can't expose guest DOM, so `isDesktopWebview` gates that path off there.
   useEffect(() => {
     if (!browserTabId) return undefined;
-    const handle: BrandBrowserHandle = {
+    const handle: ProjectBrowserHandle = {
       isDesktopWebview: desktopHostAvailable && Boolean(webviewNode),
       getURL: () => webviewNode?.getURL?.() ?? currentUrl,
+      getTitle: () => webviewNode?.getTitle?.() ?? '',
       executeJavaScript: (code, gesture) =>
         webviewNode ? webviewNode.executeJavaScript(code, gesture) : null,
       downloadPageSnapshot: () => savePageSnapshot({ openAfterSave: false }),
     };
-    registerBrandBrowser(projectId, browserTabId, handle);
-    return () => registerBrandBrowser(projectId, browserTabId, null);
+    registerProjectBrowser(projectId, browserTabId, handle);
+    return () => registerProjectBrowser(projectId, browserTabId, null);
   }, [browserTabId, projectId, webviewNode, currentUrl, desktopHostAvailable]);
   const assignWebviewNode = useCallback((node: HTMLWebViewElement | null) => {
     // Set `allowpopups` imperatively rather than as a JSX prop. React's DOM
@@ -1862,7 +1863,7 @@ export function DesignBrowserPanel({
 
   async function savePageSnapshot(
     options: { openAfterSave?: boolean } = {},
-  ): Promise<BrandBrowserPageSnapshotResult> {
+  ): Promise<ProjectBrowserPageSnapshotResult> {
     if (!webviewNode || isBlank) {
       const message = t('designBrowser.status.openBeforeDownload');
       setStatusMessage(message);
