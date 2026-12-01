@@ -566,6 +566,7 @@ it('keeps core French UI surfaces translated and free of known typos', async () 
     expect(dict[key], `fr.${key} should be translated`).not.toBe(en[key]);
     expect(placeholders(dict[key]), `fr.${key} placeholders`).toEqual(placeholders(en[key]));
   }
+  expect(dict['manualEdit.pageBaseSize']).toBe('Taille de police de base');
   expect(dict['mcp.tokenExpires']).toBe('Le token expire le {time}.');
   expect(dict['preview.replicateContentDesc']).not.toMatch(/recreer|previsualisation/i);
   expect(dict['critiqueTheater.settingsEnabledDescription']).not.toMatch(/expédition/i);

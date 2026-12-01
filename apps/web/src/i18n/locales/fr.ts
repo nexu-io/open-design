@@ -4978,7 +4978,7 @@ export const fr: Dict = {
   'manualEdit.sectionContent': 'CONTENU',
   'manualEdit.sectionPage': 'PAGE',
   'manualEdit.pageBackground': 'Arrière-plan',
-  'manualEdit.pageBaseSize': 'Dimensions de base',
+  'manualEdit.pageBaseSize': 'Taille de police de base',
   'manualEdit.pageStylesHtmlOnly': 'Les styles de page sont disponibles uniquement pour les documents HTML complets.',
   'pluginsView.createKindPlugin': 'Plugin',
   'pluginsView.createKindSkill': 'Skill',
