@@ -11048,6 +11048,10 @@ async function runVersion(args) {
     ? data.version
     : (data?.version?.version ?? JSON.stringify(data));
   console.log(version);
+  // The first line stays the bare version so scripts reading it keep working;
+  // the optional instance name (OD_INSTANCE_NAME) follows only when set.
+  const instanceName = typeof data?.instance?.name === 'string' ? data.instance.name : null;
+  if (instanceName) console.log(`instance: ${instanceName}`);
 }
 
 // `od whats-new` — CLI mirror of the home-surface post-update highlights

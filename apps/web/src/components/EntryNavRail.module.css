@@ -265,3 +265,14 @@
   background: currentColor;
   opacity: .18;
 }
+
+/* Signed-out instance label (#9730). Borrows the workspace switcher's row box
+   so the rail keeps one rhythm, but it is static text: no pointer, no hover
+   fill. */
+.instanceIdentity:global(.entry-nav-rail__team) {
+  cursor: default;
+  min-width: 0;
+}
+.instanceIdentity:global(.entry-nav-rail__team):hover {
+  background: transparent;
+}

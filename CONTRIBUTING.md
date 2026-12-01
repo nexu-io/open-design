@@ -89,6 +89,7 @@ Create a `deploy/.env` file:
 OPEN_DESIGN_PORT=7456
 OPEN_DESIGN_MEM_LIMIT=384m
 OPEN_DESIGN_ALLOWED_ORIGINS=https://yourdomain.com
+OPEN_DESIGN_INSTANCE_NAME=Design studio
 OPEN_DESIGN_IMAGE=ghcr.io/nexu-io/od:latest
 ```
 

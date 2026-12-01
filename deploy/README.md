@@ -83,6 +83,21 @@ through that authenticated proxy. It disables daemon-side bearer enforcement for
 all `/api/*` requests, so direct access to the daemon must remain blocked. The
 Compose variable maps to daemon env `OD_DISABLE_API_AUTH`.
 
+To tell several deployments apart, give each one a display name. It replaces
+"OpenDesign" in the browser tab title and in the app shell:
+
+```bash
+OPEN_DESIGN_INSTANCE_NAME="Design studio (staging)" docker compose up -d --no-build
+```
+
+The Compose variable maps to daemon env `OD_INSTANCE_NAME`, which the daemon
+reads at startup and serves on `/api/version`. Leading and trailing spaces are
+trimmed, inner whitespace collapses to one space, control characters are
+dropped, and names longer than 64 characters are cut. An empty value keeps the
+default. In `.env`, quote a name that contains `#`
+(`OPEN_DESIGN_INSTANCE_NAME="Studio #2"`), or Compose reads the rest of the
+line as a comment.
+
 Pin a specific published image with a digest instead of the mutable `latest` tag:
 
 ```bash
