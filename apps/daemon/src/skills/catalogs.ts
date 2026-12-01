@@ -209,6 +209,11 @@ export function parsePinnedGithubSkillSource(raw: unknown): PinnedGithubSkillRef
   return { owner, repo: repo.replace(/\.git$/i, ''), path: rest.join('/'), commit };
 }
 
+/** Canonical `github:owner/repo[/path]@<sha>` form of a pinned reference. */
+export function formatPinnedGithubSkillSource(ref: PinnedGithubSkillRef): string {
+  return `github:${ref.owner}/${ref.repo}${ref.path ? `/${ref.path}` : ''}@${ref.commit}`;
+}
+
 function entryFromRaw(raw: unknown): SkillCatalogEntry | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const item = raw as Record<string, unknown>;
@@ -223,7 +228,7 @@ function entryFromRaw(raw: unknown): SkillCatalogEntry | null {
     : [];
   const author = sanitizeCatalogText(item.author, 100);
   const license = sanitizeCatalogText(item.license, 64);
-  const source = `github:${ref.owner}/${ref.repo}${ref.path ? `/${ref.path}` : ''}@${ref.commit}`;
+  const source = formatPinnedGithubSkillSource(ref);
   return {
     id,
     name,

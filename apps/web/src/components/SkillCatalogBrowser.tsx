@@ -80,8 +80,13 @@ export function SkillCatalogBrowser({ installedIds, builtInIds, workspaceContext
     const request = ++requestRef.current;
     setLoading(true);
     // A refresh may move entries to other commits; drop every preview so the
-    // next expansion shows what would actually be installed.
-    if (refresh) setPreviews({});
+    // next expansion shows what would actually be installed. Collapse the open
+    // row too: previews are only fetched on expand, so leaving it open would
+    // show a loading state that never resolves.
+    if (refresh) {
+      setPreviews({});
+      setExpandedKey(null);
+    }
     const result = await fetchSkillCatalogs({ refresh });
     if (request !== requestRef.current) return;
     setLoading(false);
@@ -131,16 +136,16 @@ export function SkillCatalogBrowser({ installedIds, builtInIds, workspaceContext
   );
 
   const install = useCallback(
-    async (row: CatalogRow, previewedCommit: string) => {
+    async (row: CatalogRow, previewedSource: string) => {
       const key = rowKey(row);
       if (installingKey || disabled) return;
       setInstallingKey(key);
       setNotice(null);
       try {
-        // Send the commit the user just reviewed; the daemon refuses with 409
-        // if the catalog has moved the entry since.
+        // Send the exact source the user just reviewed (repo, folder and
+        // commit); the daemon refuses with 409 if the catalog moved the entry.
         const result = await installSkillFromCatalog(
-          { catalogId: row.catalogId, entryId: row.entry.id, commit: previewedCommit },
+          { catalogId: row.catalogId, entryId: row.entry.id, source: previewedSource },
           workspaceContext,
         );
         if ('error' in result) {
@@ -300,13 +305,12 @@ export function SkillCatalogBrowser({ installedIds, builtInIds, workspaceContext
                     </div>
                     {expanded ? (
                       <CatalogEntryDetail
-                        row={row}
                         state={previews[key]}
                         installed={installed}
                         shadowsBuiltIn={!installed && builtInIds.has(row.entry.name)}
                         installing={installingKey === key}
                         disabled={disabled || installingKey !== null}
-                        onInstall={(commit) => void install(row, commit)}
+                        onInstall={(source) => void install(row, source)}
                       />
                     ) : null}
                   </div>
@@ -321,18 +325,16 @@ export function SkillCatalogBrowser({ installedIds, builtInIds, workspaceContext
 }
 
 interface DetailProps {
-  row: CatalogRow;
   state: PreviewState | undefined;
   installed: boolean;
   shadowsBuiltIn: boolean;
   installing: boolean;
   disabled: boolean;
-  onInstall: (previewedCommit: string) => void;
+  onInstall: (previewedSource: string) => void;
 }
 
-function CatalogEntryDetail({ row, state, installed, shadowsBuiltIn, installing, disabled, onInstall }: DetailProps) {
+function CatalogEntryDetail({ state, installed, shadowsBuiltIn, installing, disabled, onInstall }: DetailProps) {
   const t = useT();
-  const { entry } = row;
   if (!state || state.status === 'loading') {
     return (
       <div className="skills-row-detail">
@@ -348,14 +350,18 @@ function CatalogEntryDetail({ row, state, installed, shadowsBuiltIn, installing,
     );
   }
   const { preview } = state;
-  const nameMismatch = preview.skillName !== entry.name;
+  // Provenance comes from the entry the preview was built from, not from the
+  // listing row: the catalog may have moved since the list was loaded, and the
+  // install button sends this entry's source.
+  const previewed = preview.entry;
+  const nameMismatch = preview.skillName !== previewed.name;
   return (
     <div className="skills-row-detail" data-testid="skills-catalog-preview">
       <dl className={styles.facts}>
         <dt>{t('settings.skillsCatalogSource')}</dt>
         <dd>
-          <a href={entry.url} target="_blank" rel="noopener noreferrer" className={styles.code}>
-            {entry.owner}/{entry.repo}{entry.path ? `/${entry.path}` : ''}@{entry.commit.slice(0, 12)}
+          <a href={previewed.url} target="_blank" rel="noopener noreferrer" className={styles.code}>
+            {previewed.owner}/{previewed.repo}{previewed.path ? `/${previewed.path}` : ''}@{previewed.commit.slice(0, 12)}
           </a>
         </dd>
         <dt>{t('settings.skillsCatalogLicense')}</dt>
@@ -381,9 +387,9 @@ function CatalogEntryDetail({ row, state, installed, shadowsBuiltIn, installing,
               {t('settings.skillsCatalogFrontmatterLicense', { license: preview.frontmatterLicense })}
             </div>
           ) : null}
-          {entry.license ? (
+          {previewed.license ? (
             <div className={styles.muted}>
-              {t('settings.skillsCatalogLicenseDeclared', { license: entry.license })}
+              {t('settings.skillsCatalogLicenseDeclared', { license: previewed.license })}
             </div>
           ) : null}
         </dd>
@@ -426,20 +432,20 @@ function CatalogEntryDetail({ row, state, installed, shadowsBuiltIn, installing,
 
       {nameMismatch ? (
         <p className={styles.noticeError} role="alert">
-          {t('settings.skillsCatalogNameMismatch', { name: preview.skillName, expected: entry.name })}
+          {t('settings.skillsCatalogNameMismatch', { name: preview.skillName, expected: previewed.name })}
         </p>
       ) : null}
 
       {shadowsBuiltIn && !nameMismatch ? (
         <p className={styles.muted} data-testid="skills-catalog-shadows-builtin">
-          {t('settings.skillsCatalogShadowsBuiltIn', { name: entry.name })}
+          {t('settings.skillsCatalogShadowsBuiltIn', { name: previewed.name })}
         </p>
       ) : null}
 
       <div className={styles.actions}>
         <Button
           variant="primary"
-          onClick={() => onInstall(preview.entry.commit)}
+          onClick={() => onInstall(previewed.source)}
           disabled={installed || nameMismatch || disabled}
           data-testid="skills-catalog-install"
         >

@@ -155,8 +155,8 @@ describe('SkillsSection catalog tab', () => {
     fireEvent.click(screen.getByTestId('skills-catalog-install'));
     await waitFor(() => expect(onSkillsChanged).toHaveBeenCalledWith('pdf-tools'));
     const install = calls.find((call) => call.url === '/api/skills/catalog/install');
-    // The commit the user just previewed travels with the install request.
-    expect(install?.body).toEqual({ catalogId: 'cat1', entryId: 'pdf-tools', commit: SHA });
+    // The exact source the user just previewed travels with the install request.
+    expect(install?.body).toEqual({ catalogId: 'cat1', entryId: 'pdf-tools', source: ENTRY.source });
     expect((await screen.findByTestId('skills-catalog-notice')).textContent).toContain('Installed "pdf-tools"');
     await waitFor(() =>
       expect((screen.getByTestId('skills-catalog-install') as HTMLButtonElement).disabled).toBe(true),
@@ -203,10 +203,10 @@ describe('SkillsSection catalog tab', () => {
         return json({ preview: preview({ entry }) });
       }
       if (url === '/api/skills/catalog/install' && method === 'POST') {
-        const body = JSON.parse(init!.body as string) as { commit: string };
+        const body = JSON.parse(init!.body as string) as { source: string };
         installBodies.push(body);
-        if (body.commit !== entry.commit) {
-          return json({ error: `catalog entry now points at commit ${entry.commit}`, code: 'CONFLICT' }, 409);
+        if (body.source !== entry.source) {
+          return json({ error: `catalog entry now points at ${entry.source}`, code: 'CONFLICT' }, 409);
         }
         return json({ skill: installedSkill(), entry: { source: entry.source, commit: entry.commit } });
       }
@@ -231,7 +231,7 @@ describe('SkillsSection catalog tab', () => {
     expect(previewCalls).toBe(2);
     fireEvent.click(screen.getByTestId('skills-catalog-install'));
     await waitFor(() => expect(installBodies).toHaveLength(2));
-    expect(installBodies[1]).toMatchObject({ commit: NEW_SHA });
+    expect(installBodies[1]).toMatchObject({ source: entry.source });
     expect((await screen.findByTestId('skills-catalog-notice')).textContent).toContain('Installed "pdf-tools"');
   });
 
@@ -254,14 +254,43 @@ describe('SkillsSection catalog tab', () => {
     await screen.findByTestId('skills-catalog-row-pdf-tools');
     toggleRow();
     await screen.findByTestId('skills-catalog-preview');
-    toggleRow();
+    // Refresh while the preview is still open: the row collapses instead of
+    // sitting on a loading state that nothing would ever resolve.
     fireEvent.click(screen.getByTestId('skills-catalog-refresh'));
     await waitFor(() =>
       expect((screen.getByTestId('skills-catalog-refresh') as HTMLButtonElement).disabled).toBe(false),
     );
+    expect(screen.queryByTestId('skills-catalog-preview')).toBeNull();
+    expect(screen.queryByText('Fetching the files at the pinned commit…')).toBeNull();
     toggleRow();
     await screen.findByTestId('skills-catalog-preview');
     expect(previewCalls).toBe(2);
+  });
+
+  it('shows the provenance of the previewed entry, not of the listing row', async () => {
+    const MOVED_SHA = 'c'.repeat(40);
+    const moved: SkillCatalogEntry = {
+      ...ENTRY,
+      path: 'skills/pdf-tools-v2',
+      commit: MOVED_SHA,
+      source: `github:example/skills/skills/pdf-tools-v2@${MOVED_SHA}`,
+      url: `https://github.com/example/skills/tree/${MOVED_SHA}/skills/pdf-tools-v2`,
+    };
+    // The listing was loaded before the catalog moved; the preview reflects the move.
+    const { calls } = setup({ listing: LISTING, preview: preview({ entry: moved }) });
+    fireEvent.click(await screen.findByTestId('skills-view-catalog'));
+    const row = await screen.findByTestId('skills-catalog-row-pdf-tools');
+    fireEvent.click(within(row).getByRole('button', { expanded: false }));
+    const detail = await screen.findByTestId('skills-catalog-preview');
+    const link = within(detail).getByRole('link');
+    expect(link.textContent).toBe(`example/skills/skills/pdf-tools-v2@${MOVED_SHA.slice(0, 12)}`);
+    expect(link.getAttribute('href')).toBe(moved.url);
+    fireEvent.click(screen.getByTestId('skills-catalog-install'));
+    await waitFor(() =>
+      expect(calls.find((call) => call.url === '/api/skills/catalog/install')?.body).toMatchObject({
+        source: moved.source,
+      }),
+    );
   });
 
   it('marks a cached catalog as offline', async () => {

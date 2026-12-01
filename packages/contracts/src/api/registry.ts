@@ -865,11 +865,13 @@ export interface SkillCatalogInstallRequest {
   catalogId: string;
   entryId: string;
   /**
-   * Full commit SHA the user previewed. If the catalog now pins the entry to a
-   * different commit, the daemon answers 409 instead of installing content the
-   * user has not seen.
+   * The normalized `source` of the entry the user previewed
+   * (`github:owner/repo/path@<sha>`). A commit alone is not enough: the same
+   * commit can hold several skill folders. If the catalog now points the
+   * entry at a different repository, folder or commit, the daemon answers 409
+   * instead of installing content the user has not seen.
    */
-  commit: string;
+  source: string;
 }
 
 export interface SkillCatalogInstallResponse {

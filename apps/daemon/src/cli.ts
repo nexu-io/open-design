@@ -10583,7 +10583,7 @@ async function runSkills(args) {
   od skill uninstall <id>
   od skill catalog [list] [--refresh] [--json]
   od skill catalog show <catalog-id> <entry-id> [--json]
-  od skill catalog install <catalog-id> <entry-id> [--commit <sha>] [--json]
+  od skill catalog install <catalog-id> <entry-id> [--source <github:owner/repo/path@sha>] [--json]
 
 Catalogs are configured by the instance owner, either with
 \`od config set skillCatalogs --value-json '["https://…/catalog.json"]'\`
@@ -10602,7 +10602,7 @@ or with the OD_SKILL_CATALOGS environment variable (which takes precedence).
 // same endpoints: GET /api/skills/catalog, GET /api/skills/catalog/:c/:e (the
 // pre-install preview) and POST /api/skills/catalog/install.
 async function runSkillCatalog(rest) {
-  const stringFlags = new Set([...LIBRARY_STRING_FLAGS, 'commit']);
+  const stringFlags = new Set([...LIBRARY_STRING_FLAGS, 'source']);
   const booleanFlags = new Set([...LIBRARY_BOOLEAN_FLAGS, 'refresh']);
   const flags = parseFlags(rest, { string: stringFlags, boolean: booleanFlags });
   const positional = positionalArgs(rest, stringFlags);
@@ -10626,11 +10626,11 @@ async function runSkillCatalog(rest) {
         console.error(`Usage: od skill catalog ${sub} <catalog-id> <entry-id> [--json]`);
         process.exit(2);
       }
-      let commit = typeof flags.commit === 'string' ? flags.commit : '';
-      if (sub === 'install' && !commit) {
-        // Without --commit, install the commit the catalog lists right now and
-        // say which one it was. Pass --commit to pin what you reviewed with
-        // `od skill catalog show`; the daemon refuses if the catalog moved.
+      let source = typeof flags.source === 'string' ? flags.source : '';
+      if (sub === 'install' && !source) {
+        // Without --source, install what the catalog lists right now and say
+        // which source it was. Pass --source (printed by `od skill catalog
+        // show`) to pin what you reviewed; the daemon refuses if it moved.
         const listResp = await fetch(`${base}/api/skills/catalog`, { headers: workspaceHeaders });
         const listing = await listResp.json().catch(() => ({}));
         const entry = (listing?.catalogs ?? [])
@@ -10640,13 +10640,13 @@ async function runSkillCatalog(rest) {
           console.error(`catalog entry not found: ${catalogId}/${entryId}`);
           process.exit(1);
         }
-        commit = entry.commit;
+        source = entry.source;
       }
       resp = sub === 'install'
         ? await fetch(`${base}/api/skills/catalog/install`, {
           method: 'POST',
           headers: { 'content-type': 'application/json', ...workspaceHeaders },
-          body: JSON.stringify({ catalogId, entryId, commit }),
+          body: JSON.stringify({ catalogId, entryId, source }),
         })
         : await fetch(
           `${base}/api/skills/catalog/${encodeURIComponent(catalogId)}/${encodeURIComponent(entryId)}`,

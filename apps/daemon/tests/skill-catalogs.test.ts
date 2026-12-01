@@ -215,6 +215,36 @@ describe('skill catalog service', () => {
     expect(afterRestart.catalogs[0]!.entries[0]!.id).toBe('pdf-tools');
   });
 
+  it('keeps every catalog in the disk cache when several finish loading at once', async () => {
+    const dataDir = await tempRoot('od-catalog-data-');
+    const urls = Array.from({ length: 6 }, (_, i) => `https://c${i}.example/skills.json`);
+    const many = { origin: 'config' as const, urls, invalid: [] };
+    // Every catalog resolves in the same tick, so all cache writes overlap.
+    const fetchCatalog = async (url: string) => {
+      const index = urls.indexOf(url);
+      return JSON.stringify({
+        schemaVersion: 1,
+        name: `Catalog ${index}`,
+        skills: [{ ...PDF_ENTRY, id: `entry-${index}` }],
+      });
+    };
+    // A frozen clock, as in tests or on a coarse timer, must not make two
+    // writers share a temporary file either.
+    const service = createSkillCatalogService({ dataDir, fetchCatalog, now: () => 1_000 });
+    const listed = await service.list(many);
+    expect(listed.catalogs.every((catalog) => catalog.entries.length === 1)).toBe(true);
+
+    const offline = createSkillCatalogService({
+      dataDir,
+      fetchCatalog: async () => { throw new Error('offline'); },
+      ttlMs: 0,
+    });
+    const restored = await offline.list(many);
+    expect(restored.catalogs.map((catalog) => catalog.entries[0]?.id)).toEqual(
+      urls.map((_, i) => `entry-${i}`),
+    );
+  });
+
   it('shows an empty, errored catalog when nothing was ever cached', async () => {
     const service = createSkillCatalogService({
       dataDir: await tempRoot('od-catalog-data-'),
@@ -510,7 +540,7 @@ describe('skill catalog routes', () => {
       const install = await fetch(`${server.baseUrl}/api/skills/catalog/install`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ catalogId, entryId: 'pdf-tools', commit: SHA }),
+        body: JSON.stringify({ catalogId, entryId: 'pdf-tools', source: PDF_ENTRY.source }),
       });
       expect(install.status).toBe(200);
       const installed = (await install.json()) as { skill: unknown; entry: unknown };
@@ -522,7 +552,7 @@ describe('skill catalog routes', () => {
       const again = await fetch(`${server.baseUrl}/api/skills/catalog/install`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ catalogId, entryId: 'pdf-tools', commit: SHA }),
+        body: JSON.stringify({ catalogId, entryId: 'pdf-tools', source: PDF_ENTRY.source }),
       });
       expect(again.status).toBe(409);
       expect(((await again.json()) as { error: string }).error).toMatch(/already installed/);
@@ -531,29 +561,34 @@ describe('skill catalog routes', () => {
     }
   });
 
-  it('refuses to install when the catalog moved the entry to another commit after the preview', async () => {
+  it.each([
+    ['another commit', `github:example/skills/skills/pdf-tools@${OTHER_SHA}`, OTHER_SHA],
+    // Same commit, different folder: the SHA alone would not catch this.
+    ['another folder at the same commit', `github:example/skills/skills/other-pdf@${SHA}`, 'skills/other-pdf'],
+    ['another repository', `github:someone-else/skills/skills/pdf-tools@${SHA}`, 'someone-else/skills'],
+  ])('refuses to install when the catalog moved the entry to %s after the preview', async (_label, movedSource, mentioned) => {
     const server = await startServer({
       configured: [CATALOG_URL],
       archive: await repoArchive({ skillPath: 'skills/pdf-tools' }),
-      catalogs: [catalogDoc([PDF_ENTRY]), catalogDoc([{ ...PDF_ENTRY, source: `github:example/skills/skills/pdf-tools@${OTHER_SHA}` }])],
+      catalogs: [catalogDoc([PDF_ENTRY]), catalogDoc([{ ...PDF_ENTRY, source: movedSource }])],
     });
     try {
       const catalogId = skillCatalogIdForUrl(CATALOG_URL);
       const preview = await fetch(`${server.baseUrl}/api/skills/catalog/${catalogId}/pdf-tools`);
-      const previewed = ((await preview.json()) as SkillCatalogPreviewResponse).preview.entry.commit;
-      expect(previewed).toBe(SHA);
+      const previewed = ((await preview.json()) as SkillCatalogPreviewResponse).preview.entry.source;
+      expect(previewed).toBe(PDF_ENTRY.source);
 
-      // The catalog is refreshed and now pins a different commit.
+      // The catalog is refreshed and now points the entry somewhere else.
       await fetch(`${server.baseUrl}/api/skills/catalog?refresh=1`);
       const install = await fetch(`${server.baseUrl}/api/skills/catalog/install`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ catalogId, entryId: 'pdf-tools', commit: previewed }),
+        body: JSON.stringify({ catalogId, entryId: 'pdf-tools', source: previewed }),
       });
       expect(install.status).toBe(409);
       expect(((await install.json()) as { code: string; error: string })).toMatchObject({
         code: 'CONFLICT',
-        error: expect.stringContaining(OTHER_SHA),
+        error: expect.stringContaining(mentioned),
       });
       expect(await listSkills(server.userSkillsDir)).toEqual([]);
     } finally {
@@ -561,13 +596,13 @@ describe('skill catalog routes', () => {
     }
   });
 
-  it('requires the previewed commit', async () => {
+  it('requires the previewed source', async () => {
     const server = await startServer({ configured: [CATALOG_URL] });
     try {
       const res = await fetch(`${server.baseUrl}/api/skills/catalog/install`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ catalogId: skillCatalogIdForUrl(CATALOG_URL), entryId: 'pdf-tools', commit: 'main' }),
+        body: JSON.stringify({ catalogId: skillCatalogIdForUrl(CATALOG_URL), entryId: 'pdf-tools', source: 'github:example/skills/skills/pdf-tools@main' }),
       });
       expect(res.status).toBe(400);
     } finally {
@@ -587,7 +622,7 @@ describe('skill catalog routes', () => {
       const unknown = await fetch(`${server.baseUrl}/api/skills/catalog/install`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ catalogId: 'deadbeef0000', entryId: 'pdf-tools', commit: SHA }),
+        body: JSON.stringify({ catalogId: 'deadbeef0000', entryId: 'pdf-tools', source: PDF_ENTRY.source }),
       });
       expect(unknown.status).toBe(404);
     } finally {

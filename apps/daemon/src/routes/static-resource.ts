@@ -67,6 +67,8 @@ import {
 import {
   SkillCatalogError,
   createSkillCatalogService,
+  formatPinnedGithubSkillSource,
+  parsePinnedGithubSkillSource,
   resolveSkillCatalogSources,
   type SkillCatalogService,
 } from '../skills/catalogs.js';
@@ -586,15 +588,16 @@ export function registerStaticResourceRoutes(app: Express, ctx: RegisterStaticRe
       const body = req.body && typeof req.body === 'object' ? req.body : {};
       const catalogId = typeof body.catalogId === 'string' ? body.catalogId : '';
       const entryId = typeof body.entryId === 'string' ? body.entryId : '';
-      const commit = typeof body.commit === 'string' ? body.commit.trim().toLowerCase() : '';
-      if (!catalogId || !entryId || !/^[0-9a-f]{40}$/.test(commit)) {
+      const previewed = parsePinnedGithubSkillSource(body.source);
+      if (!catalogId || !entryId || !previewed) {
         return sendApiError(
           res,
           400,
           'BAD_REQUEST',
-          'catalogId, entryId and the full 40-character commit that was previewed are required',
+          'catalogId, entryId and the previewed source (github:owner/repo/path@<sha>) are required',
         );
       }
+      const previewedSource = formatPinnedGithubSkillSource(previewed);
       const authority = await resolveWorkspaceAuthority(req, res);
       if (authority === undefined) return;
       const entry = await skillCatalogs.findEntry(
@@ -603,13 +606,14 @@ export function registerStaticResourceRoutes(app: Express, ctx: RegisterStaticRe
         entryId,
       );
       // What gets installed must be what the user previewed. A catalog that
-      // was refreshed in between may now pin the entry to another commit.
-      if (entry.commit !== commit) {
+      // was refreshed in between may now point the entry at another
+      // repository, folder or commit; any of those changes the content.
+      if (entry.source !== previewedSource) {
         return sendApiError(
           res,
           409,
           'CONFLICT',
-          `catalog entry now points at commit ${entry.commit}, not the previewed ${commit}; preview it again before installing`,
+          `catalog entry now points at ${entry.source}, not the previewed ${previewedSource}; preview it again before installing`,
         );
       }
       const preexistingUserSkillIds = new Set(
