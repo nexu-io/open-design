@@ -425,7 +425,18 @@ export function createSkillCatalogService(options: SkillCatalogServiceOptions): 
     }
   }
 
-  async function persistDiskCache(): Promise<void> {
+  // Several catalogs can finish loading at once (list() runs them in
+  // parallel). Writes are chained so each one snapshots the in-memory cache
+  // when its turn comes; an older snapshot can never land after a newer one.
+  let persistChain: Promise<void> = Promise.resolve();
+  let persistCounter = 0;
+  function persistDiskCache(): Promise<void> {
+    const task = persistChain.then(writeDiskSnapshot);
+    persistChain = task.catch(() => undefined);
+    return task;
+  }
+
+  async function writeDiskSnapshot(): Promise<void> {
     const out: Record<string, unknown> = {};
     for (const [url, cached] of memory) {
       out[url] = {
@@ -448,7 +459,8 @@ export function createSkillCatalogService(options: SkillCatalogServiceOptions): 
     }
     try {
       await mkdir(cacheDir, { recursive: true });
-      const tmp = `${cacheFile}.${process.pid}.${now()}.tmp`;
+      persistCounter += 1;
+      const tmp = `${cacheFile}.${process.pid}.${persistCounter}.tmp`;
       await writeFile(tmp, JSON.stringify(out), 'utf8');
       await rename(tmp, cacheFile);
     } catch (err) {
