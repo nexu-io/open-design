@@ -176,6 +176,7 @@ function rowsToServers(rows: DraftRow[]): McpServerConfig[] {
     };
     if (r.label) out.label = r.label;
     if (r.templateId) out.templateId = r.templateId;
+    if (r.origin === 'catalog') out.origin = 'catalog';
     if (r.transport === 'stdio') {
       if (r.command) out.command = r.command;
       if (r.args && r.args.length > 0) out.args = r.args;
@@ -241,6 +242,8 @@ function rowFromCatalog(
   const base = {
     id,
     label: entry.title,
+    // Persisted so the daemon can re-check the host before each run.
+    origin: 'catalog' as const,
     enabled: true,
     _isNew: true,
     _localId: genLocalId(),

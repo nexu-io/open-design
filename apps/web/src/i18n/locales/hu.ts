@@ -5187,6 +5187,7 @@ export const hu: Dict = {
   "mcp.catalogNoMatch": "Egyetlen katalógusbejegyzés sem egyezik ezzel: „{query}”.",
   "mcp.catalogEmpty": "A katalógusban nincs olyan bejegyzés, amelyet az Open Design telepíteni tudna.",
   "mcp.catalogLoadMore": "Továbbiak betöltése",
+  "mcp.catalogLoadMoreFailed": "Nem sikerült több találatot betölteni. A registry nem válaszolt; próbálja újra kicsit később.",
   "mcp.catalogBadgeRemote": "Távoli",
   "mcp.catalogBadgeLocal": "Helyben fut",
   "mcp.catalogBadgeDeprecated": "Elavult",

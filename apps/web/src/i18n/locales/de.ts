@@ -5198,6 +5198,7 @@ export const de: Dict = {
   "mcp.catalogNoMatch": "Keine Katalogeinträge passen zu „{query}“.",
   "mcp.catalogEmpty": "Der Katalog enthält keine Einträge, die Open Design installieren kann.",
   "mcp.catalogLoadMore": "Mehr laden",
+  "mcp.catalogLoadMoreFailed": "Weitere Ergebnisse konnten nicht geladen werden. Die Registry hat nicht geantwortet; versuchen Sie es gleich noch einmal.",
   "mcp.catalogBadgeRemote": "Remote",
   "mcp.catalogBadgeLocal": "Läuft lokal",
   "mcp.catalogBadgeDeprecated": "Veraltet",

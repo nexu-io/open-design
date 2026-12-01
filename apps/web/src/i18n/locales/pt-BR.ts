@@ -5187,6 +5187,7 @@ export const ptBR: Dict = {
   "mcp.catalogNoMatch": "Nenhuma entrada do catálogo corresponde a “{query}”.",
   "mcp.catalogEmpty": "O catálogo não tem entradas que o Open Design consiga instalar.",
   "mcp.catalogLoadMore": "Carregar mais",
+  "mcp.catalogLoadMoreFailed": "Não foi possível carregar mais resultados. O registro não respondeu; tente de novo em instantes.",
   "mcp.catalogBadgeRemote": "Remoto",
   "mcp.catalogBadgeLocal": "Roda localmente",
   "mcp.catalogBadgeDeprecated": "Obsoleto",

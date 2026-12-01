@@ -5631,6 +5631,7 @@ export const zhCN: Dict = {
   "mcp.catalogNoMatch": "没有目录条目匹配“{query}”。",
   "mcp.catalogEmpty": "目录中没有 Open Design 可以安装的条目。",
   "mcp.catalogLoadMore": "加载更多",
+  "mcp.catalogLoadMoreFailed": "无法加载更多结果。注册表没有响应，请稍后重试。",
   "mcp.catalogBadgeRemote": "远程",
   "mcp.catalogBadgeLocal": "本地运行",
   "mcp.catalogBadgeDeprecated": "已弃用",

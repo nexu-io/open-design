@@ -40,6 +40,7 @@ export function McpCatalogBrowser({ onInstall, onDisabled }: Props) {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
   const [selected, setSelected] = useState<McpCatalogEntry | null>(null);
   const moreAbort = useRef<AbortController | null>(null);
 
@@ -54,6 +55,7 @@ export function McpCatalogBrowser({ onInstall, onDisabled }: Props) {
     // here too, since the aborted request will not clear it.
     moreAbort.current?.abort();
     setLoadingMore(false);
+    setMoreFailed(false);
     setLoading(true);
     setFailed(false);
     void (async () => {
@@ -84,12 +86,18 @@ export function McpCatalogBrowser({ onInstall, onDisabled }: Props) {
     const ctrl = new AbortController();
     moreAbort.current = ctrl;
     setLoadingMore(true);
+    setMoreFailed(false);
     try {
       const result = await fetchMcpCatalog(
         { search: debounced, cursor: nextCursor, limit: PAGE_SIZE },
         ctrl.signal,
       );
-      if (result.ok) {
+      // The registry can go away between pages. Treat that as a failed
+      // "Load more" and keep what is already on screen and the cursor, so
+      // the user can still pick an entry or try again.
+      if (!result.ok || result.data.unavailable) {
+        if (!ctrl.signal.aborted) setMoreFailed(true);
+      } else {
         setEntries((curr) => {
           const known = new Set(curr.map((e) => e.name));
           return [...curr, ...result.data.servers.filter((e) => !known.has(e.name))];
@@ -171,6 +179,9 @@ export function McpCatalogBrowser({ onInstall, onDisabled }: Props) {
             ))}
           </ul>
         )}
+        {moreFailed ? (
+          <div className={styles.notice} role="status">{t('mcp.catalogLoadMoreFailed')}</div>
+        ) : null}
         {!loading && !unavailable && nextCursor ? (
           <Button
             variant="ghost"

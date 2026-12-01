@@ -887,7 +887,7 @@ import { registerPluginAssetRoutes } from './routes/plugins/assets.js';
 import { registerPluginMarketplaceRoutes } from './routes/plugins/marketplaces.js';
 import { registerPluginEventRoutes, registerPluginRoutes, registerProjectPluginRoutes } from './routes/plugins/index.js';
 import { registerMcpRoutes } from './mcp-routes.js';
-import { createMcpCatalogServiceFromEnv } from './mcp-catalog.js';
+import { createMcpCatalogServiceFromEnv, dropCatalogServersOnNonPublicHosts } from './integrations/mcp-registry.js';
 import { registerMcpCatalogRoutes } from './routes/mcp-catalog.js';
 import { registerXaiRoutes } from './routes/xai.js';
 import { registerLiveArtifactRoutes } from './routes/live-artifact.js';
@@ -12094,6 +12094,13 @@ export async function startServer({
     if (!SANDBOX_RUNTIME.enabled) {
       try {
         externalMcpConfig = await readMcpConfig(RUNTIME_DATA_DIR);
+        // Catalog servers come from a third-party listing: re-check that
+        // their host still resolves to public addresses before handing
+        // them to the agent.
+        externalMcpConfig = {
+          ...externalMcpConfig,
+          servers: await dropCatalogServersOnNonPublicHosts(externalMcpConfig.servers),
+        };
       } catch (err) {
         console.warn(
           '[mcp-config] read failed:',

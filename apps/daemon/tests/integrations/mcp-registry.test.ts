@@ -11,14 +11,17 @@ import {
   OFFICIAL_MCP_REGISTRY_URL,
   createMcpCatalogService,
   createMcpCatalogServiceFromEnv,
+  dropCatalogServersOnNonPublicHosts,
+  resolvesToPublicAddresses,
   mapRegistryPage,
   mapRegistryServer,
   parseMcpCatalogQuery,
   resolveMcpCatalogSource,
   type McpCatalogService,
-} from '../src/mcp-catalog.js';
-import { registerMcpRoutes } from '../src/mcp-routes.js';
-import { registerMcpCatalogRoutes } from '../src/routes/mcp-catalog.js';
+} from '../../src/integrations/mcp-registry.js';
+import { sanitizeMcpServer } from '../../src/mcp-config.js';
+import { registerMcpRoutes } from '../../src/mcp-routes.js';
+import { registerMcpCatalogRoutes } from '../../src/routes/mcp-catalog.js';
 
 const META_KEY = 'io.modelcontextprotocol.registry/official';
 
@@ -235,6 +238,8 @@ describe('mapRegistryServer', () => {
       'https://192.168.1.2/mcp', 'https://172.16.4.4/mcp', 'https://169.254.169.254/latest', 'https://100.64.0.1/mcp',
       'https://[::1]/mcp', 'https://[fd00::1]/mcp', 'https://[fe80::1]/mcp', 'https://0.0.0.0/mcp',
       'https://metadata.google.internal/computeMetadata/v1/', 'https://vault.corp.internal/mcp',
+      'https://vault.corp.internal./mcp', 'https://api.localhost./mcp', 'https://localhost./mcp',
+      'https://metadata.google.internal../x',
     ];
     for (const url of hosts) {
       expect(mapRegistryServer(registryItem({
@@ -242,6 +247,27 @@ describe('mapRegistryServer', () => {
         remotes: [{ type: 'streamable-http', url }],
       })), url).toBeNull();
     }
+  });
+
+  it('never copies the value of a secret package argument', () => {
+    const entry = mapRegistryServer(registryItem({
+      name: 'io.github.example/secret-args',
+      packages: [{
+        registryType: 'npm',
+        identifier: 'secret-args-mcp',
+        transport: { type: 'stdio' },
+        packageArguments: [
+          { type: 'named', name: 'api-key', isSecret: true, isRequired: true, default: 'sk-live-123' },
+          { type: 'named', name: 'token', isSecret: true, value: 'tok-456' },
+          { type: 'positional', isSecret: true, isRequired: true, value: 'pos-789', valueHint: 'secret' },
+          { type: 'named', name: 'region', value: 'eu' },
+        ],
+      }],
+    }));
+    expect(entry?.install[0]?.args).toEqual([
+      '-y', 'secret-args-mcp', '--api-key', '<api-key>', '<secret>', '--region', 'eu',
+    ]);
+    expect(JSON.stringify(entry)).not.toMatch(/sk-live-123|tok-456|pos-789/);
   });
 
   it('skips packages that name a registry other than the default for their type', () => {
@@ -364,6 +390,7 @@ describe('createMcpCatalogService', () => {
       fetchImpl,
       now: () => clock,
       ttlMs: 60_000,
+      lookup: async () => ['93.184.216.34'],
       ...extra,
     });
   }
@@ -521,6 +548,64 @@ describe('createMcpCatalogService', () => {
     for (const f of readdirSync(dir)) writeFileSync(path.join(dir, f), '{not json');
     await service.list(query);
     expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('catalog remote DNS checks', () => {
+  const publicLookup = async () => ['93.184.216.34', '2606:2800:220:1:248:1893:25c8:1946'];
+
+  it('accepts a host that only resolves to public addresses', async () => {
+    expect(await resolvesToPublicAddresses('https://mcp.example.com/mcp', publicLookup)).toBe(true);
+  });
+
+  it('rejects hosts that resolve to loopback, private or link-local addresses', async () => {
+    for (const addresses of [['127.0.0.1'], ['10.1.2.3'], ['93.184.216.34', '192.168.0.10'], ['169.254.169.254'], ['::1'], ['::ffff:127.0.0.1'], ['fe80::1'], []]) {
+      expect(await resolvesToPublicAddresses('https://mcp.example.com/mcp', async () => addresses), addresses.join(',')).toBe(false);
+    }
+  });
+
+  it('fails closed when DNS errors or times out', async () => {
+    expect(await resolvesToPublicAddresses('https://mcp.example.com/mcp', async () => {
+      throw new Error('ENOTFOUND');
+    })).toBe(false);
+    expect(await resolvesToPublicAddresses('https://mcp.example.com/mcp', () => new Promise(() => {}), 20)).toBe(false);
+  });
+
+  it('drops catalog remotes whose host resolves privately when building a page', async () => {
+    const cacheRoot = mkdtempSync(path.join(os.tmpdir(), 'od-mcp-catalog-dns-'));
+    try {
+      const service = createMcpCatalogService({
+        source: { url: OFFICIAL_MCP_REGISTRY_URL, official: true },
+        cacheDir: cacheRoot,
+        fetchImpl: (async () => jsonResponse({ servers: [REMOTE_ITEM, NPM_ITEM], metadata: {} })) as unknown as typeof fetch,
+        lookup: async (host) => (host === 'mcp.example.com' ? ['127.0.0.1'] : ['93.184.216.34']),
+      });
+      const result = await service.list({ search: '', cursor: '', limit: 30 });
+      expect(result.servers.map((s) => s.name)).toEqual(['io.github.example/files']);
+    } finally {
+      rmSync(cacheRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('re-checks catalog servers before a run, so a host that rebinds to a private address is skipped', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let answer = ['93.184.216.34'];
+    const lookup = async () => answer;
+    const catalogRemote = { id: 'weather', transport: 'http' as const, enabled: true, origin: 'catalog' as const, url: 'https://mcp.example.com/mcp' };
+    const handWrittenLocal = { id: 'local', transport: 'http' as const, enabled: true, url: 'http://localhost:3845/mcp' };
+    const catalogStdio = { id: 'files', transport: 'stdio' as const, enabled: true, origin: 'catalog' as const, command: 'npx', args: ['-y', 'files-mcp'] };
+    const servers = [catalogRemote, handWrittenLocal, catalogStdio];
+
+    expect(await dropCatalogServersOnNonPublicHosts(servers, lookup)).toEqual(servers);
+    answer = ['127.0.0.1'];
+    expect(await dropCatalogServersOnNonPublicHosts(servers, lookup)).toEqual([handWrittenLocal, catalogStdio]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it('keeps the catalog origin marker through the server sanitizer', () => {
+    expect(sanitizeMcpServer({ id: 'a', transport: 'http', url: 'https://x.example.com', origin: 'catalog' })?.origin).toBe('catalog');
+    expect(sanitizeMcpServer({ id: 'a', transport: 'http', url: 'https://x.example.com', origin: 'other' })?.origin).toBeUndefined();
   });
 });
 

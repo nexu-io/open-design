@@ -5638,6 +5638,7 @@ export const zhTW: Dict = {
   "mcp.catalogNoMatch": "沒有目錄項目符合「{query}」。",
   "mcp.catalogEmpty": "目錄中沒有 Open Design 可以安裝的項目。",
   "mcp.catalogLoadMore": "載入更多",
+  "mcp.catalogLoadMoreFailed": "無法載入更多結果。登錄庫沒有回應，請稍後再試。",
   "mcp.catalogBadgeRemote": "遠端",
   "mcp.catalogBadgeLocal": "本機執行",
   "mcp.catalogBadgeDeprecated": "已淘汰",

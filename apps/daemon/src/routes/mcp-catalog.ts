@@ -1,5 +1,5 @@
 import type { Express } from 'express';
-import { parseMcpCatalogQuery } from '../mcp-catalog.js';
+import { parseMcpCatalogQuery } from '../integrations/mcp-registry.js';
 import type { RouteDeps } from '../server-context.js';
 
 export interface RegisterMcpCatalogRoutesDeps extends RouteDeps<'http' | 'mcpCatalog'> {}

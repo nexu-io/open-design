@@ -21,6 +21,9 @@ export interface McpServerConfig {
   /** Optional template id this entry was instantiated from. Lets the UI
    * render the template's logo/help text without re-deriving from the URL. */
   templateId?: string;
+  /** `catalog` when the entry was added from the online MCP catalog. The
+   * daemon re-checks the host of such servers before each agent run. */
+  origin?: 'catalog';
   /** Transport selector. `http` is "streamable HTTP" per MCP spec; `sse` is
    * the older Server-Sent-Events variant some servers (Higgsfield) still
    * publish. Both flow through the same upstream URL field. */

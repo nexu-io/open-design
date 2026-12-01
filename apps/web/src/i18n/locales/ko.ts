@@ -5187,6 +5187,7 @@ export const ko: Dict = {
   "mcp.catalogNoMatch": "“{query}”와 일치하는 카탈로그 항목이 없습니다.",
   "mcp.catalogEmpty": "카탈로그에 Open Design이 설치할 수 있는 항목이 없습니다.",
   "mcp.catalogLoadMore": "더 불러오기",
+  "mcp.catalogLoadMoreFailed": "결과를 더 불러오지 못했습니다. 레지스트리가 응답하지 않았습니다. 잠시 후 다시 시도하세요.",
   "mcp.catalogBadgeRemote": "원격",
   "mcp.catalogBadgeLocal": "로컬 실행",
   "mcp.catalogBadgeDeprecated": "지원 중단",

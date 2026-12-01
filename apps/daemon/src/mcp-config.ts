@@ -34,6 +34,9 @@ export interface McpServerConfig {
   id: string;
   label?: string;
   templateId?: string;
+  // Set when the entry was added from the online MCP catalog. Mirrors
+  // `origin` in packages/contracts.
+  origin?: 'catalog';
   transport: McpTransport;
   enabled: boolean;
   authMode?: McpAuthMode;
@@ -190,6 +193,7 @@ export function sanitizeMcpServer(raw: unknown): McpServerConfig | null {
   if (typeof raw.templateId === 'string' && raw.templateId.trim()) {
     next.templateId = raw.templateId.trim();
   }
+  if (raw.origin === 'catalog') next.origin = 'catalog';
 
   if (transport === 'stdio') {
     if (typeof raw.command !== 'string' || !raw.command.trim()) return null;

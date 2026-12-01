@@ -20,6 +20,8 @@
 // the daemon environment only, so the web UI cannot turn it back on.
 
 import { createHash, randomBytes } from 'node:crypto';
+import { promises as dnsPromises } from 'node:dns';
+import { isIP } from 'node:net';
 import { mkdir, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type {
@@ -34,7 +36,7 @@ import {
   isBlockedExternalApiHostname,
   isLoopbackApiHost,
 } from '@open-design/contracts/api/connectionTest';
-import { sanitizeMcpServer } from './mcp-config.js';
+import { sanitizeMcpServer, type McpServerConfig } from '../mcp-config.js';
 
 export const OFFICIAL_MCP_REGISTRY_URL = 'https://registry.modelcontextprotocol.io';
 export const MCP_CATALOG_URL_ENV = 'OD_MCP_CATALOG_URL';
@@ -63,7 +65,7 @@ const UNSAFE_TEXT_PATTERN = /[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/g;
 
 // Bump when the mapping rules change so pages cached by an older build are
 // fetched again instead of being served with the old rules applied.
-const CACHE_FORMAT_VERSION = 3;
+const CACHE_FORMAT_VERSION = 4;
 
 // Env vars that change what the launcher itself does (which registry npx
 // pulls from, which interpreter uvx uses, which daemon docker talks to,
@@ -187,11 +189,18 @@ export function isLauncherEnvName(name: string): boolean {
 // Catalog remotes must be public: a registry entry pointing the agent at
 // localhost or a private address would turn a third-party listing into a
 // way to reach services on the user's machine or network.
+function normalizeHostname(hostname: string): string {
+  // `api.localhost.` and `api.localhost` are the same name to DNS; strip the
+  // trailing dots so the suffix checks below see one spelling.
+  return hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
+}
+
 function isPublicHost(hostname: string): boolean {
-  const host = hostname.toLowerCase();
+  const host = normalizeHostname(hostname);
+  if (!host) return false;
   if (host === 'localhost' || host.endsWith('.localhost')) return false;
   if (host === 'metadata.google.internal' || host.endsWith('.internal')) return false;
-  if (/^\[?ff[0-9a-f]{2}:/.test(host)) return false;
+  if (/^ff[0-9a-f]{2}:/.test(host)) return false;
   return !isLoopbackApiHost(host) && !isBlockedExternalApiHostname(host);
 }
 
@@ -229,7 +238,12 @@ function mapArguments(raw: unknown): string[] {
   const out: string[] = [];
   for (const item of raw.slice(0, MAX_ARGUMENTS)) {
     if (!isPlainObject(item)) continue;
-    const value = literalValue(item.value, 200) ?? literalValue(item.default, 200);
+    // A secret argument (an API key passed as a flag) never gets its value
+    // copied: it would end up in the cache, the command preview and the
+    // saved config. Required ones get a placeholder the user replaces.
+    const value = item.isSecret === true
+      ? undefined
+      : literalValue(item.value, 200) ?? literalValue(item.default, 200);
     const required = item.isRequired === true;
     if (item.type === 'named') {
       const name = typeof item.name === 'string' ? item.name.trim() : '';
@@ -439,6 +453,109 @@ export function mapRegistryServer(raw: unknown): McpCatalogEntry | null {
   return entry;
 }
 
+/** Resolves a hostname to its IP addresses. Injected so tests don't hit DNS. */
+export type HostLookup = (hostname: string) => Promise<string[]>;
+
+export const defaultHostLookup: HostLookup = async (hostname) =>
+  (await dnsPromises.lookup(hostname, { all: true, verbatim: true })).map((a) => a.address);
+
+const DEFAULT_DNS_TIMEOUT_MS = 3_000;
+
+/**
+ * True when every address `url`'s host resolves to is public. The text
+ * check in `isPublicHost` only sees the name; a public-looking name can
+ * still resolve to 127.0.0.1 or a private range, so remotes are checked
+ * again against what DNS actually returns. Unresolvable hosts fail closed.
+ *
+ * This cannot stop DNS rebinding after the check: the agent CLI opens the
+ * MCP connection itself, so the daemon has no socket to pin the address
+ * on. The checks run when the catalog page is built and again right
+ * before each agent run (see `dropCatalogServersOnNonPublicHosts`), which
+ * leaves only the window between that run-time check and the CLI's own
+ * lookup.
+ */
+export async function resolvesToPublicAddresses(
+  url: string,
+  lookup: HostLookup = defaultHostLookup,
+  timeoutMs: number = DEFAULT_DNS_TIMEOUT_MS,
+): Promise<boolean> {
+  let host: string;
+  try {
+    host = normalizeHostname(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+  if (!isPublicHost(host)) return false;
+  if (isIP(host)) return true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const addresses = await Promise.race([
+      lookup(host),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('DNS lookup timed out')), timeoutMs);
+      }),
+    ]);
+    return addresses.length > 0 && addresses.every((a) => isPublicHost(a));
+  } catch {
+    return false;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/** Drop remote install options whose host doesn't resolve to public
+ * addresses, and entries left with nothing to install. */
+export async function filterPageByDns(
+  page: McpCatalogPage,
+  lookup: HostLookup = defaultHostLookup,
+  timeoutMs: number = DEFAULT_DNS_TIMEOUT_MS,
+): Promise<McpCatalogPage> {
+  const verdicts = new Map<string, Promise<boolean>>();
+  const check = (url: string) => {
+    let host: string;
+    try {
+      host = normalizeHostname(new URL(url).hostname);
+    } catch {
+      return Promise.resolve(false);
+    }
+    let verdict = verdicts.get(host);
+    if (!verdict) {
+      verdict = resolvesToPublicAddresses(url, lookup, timeoutMs);
+      verdicts.set(host, verdict);
+    }
+    return verdict;
+  };
+  const servers = await Promise.all(page.servers.map(async (entry) => {
+    const install: McpCatalogInstallOption[] = [];
+    for (const option of entry.install) {
+      if (option.kind !== 'remote' || (option.url && (await check(option.url)))) install.push(option);
+    }
+    return install.length > 0 ? { ...entry, install } : null;
+  }));
+  return { ...page, servers: servers.filter((e): e is McpCatalogEntry => e !== null) };
+}
+
+/**
+ * Run-time re-check for servers added from the catalog. Hand-written
+ * servers are left alone: pointing one at localhost is a normal thing to
+ * do on purpose. A catalog server whose host no longer resolves to public
+ * addresses is skipped for this run with a warning.
+ */
+export async function dropCatalogServersOnNonPublicHosts<T extends McpServerConfig>(
+  servers: T[],
+  lookup: HostLookup = defaultHostLookup,
+): Promise<T[]> {
+  const kept = await Promise.all(servers.map(async (server) => {
+    if (server.origin !== 'catalog' || server.transport === 'stdio' || !server.url) return server;
+    if (await resolvesToPublicAddresses(server.url, lookup)) return server;
+    console.warn('[mcp-catalog] skipping catalog server whose host does not resolve to public addresses', {
+      serverId: server.id,
+    });
+    return null;
+  }));
+  return kept.filter((s): s is Awaited<T> => s !== null) as T[];
+}
+
 export interface McpCatalogPage {
   servers: McpCatalogEntry[];
   nextCursor: string | null;
@@ -476,6 +593,8 @@ export interface McpCatalogServiceOptions {
   timeoutMs?: number;
   maxCacheBytes?: number;
   maxResponseBytes?: number;
+  lookup?: HostLookup;
+  dnsTimeoutMs?: number;
 }
 
 // The cache file lives on disk and could have been edited, so its entries go
@@ -530,6 +649,8 @@ export function createMcpCatalogService(options: McpCatalogServiceOptions): McpC
     timeoutMs = DEFAULT_TIMEOUT_MS,
     maxCacheBytes = DEFAULT_MAX_CACHE_BYTES,
     maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES,
+    lookup = defaultHostLookup,
+    dnsTimeoutMs = DEFAULT_DNS_TIMEOUT_MS,
   } = options;
   const inflight = new Map<string, Promise<McpCatalogPage>>();
 
@@ -606,7 +727,8 @@ export function createMcpCatalogService(options: McpCatalogServiceOptions): McpC
       throw new Error('registry redirected to a non-https URL');
     }
     if (!res.ok) throw new Error(`registry returned HTTP ${res.status}`);
-    return mapRegistryPage(JSON.parse(await readCapped(res, maxResponseBytes)));
+    const page = mapRegistryPage(JSON.parse(await readCapped(res, maxResponseBytes)));
+    return filterPageByDns(page, lookup, dnsTimeoutMs);
   }
 
   return {

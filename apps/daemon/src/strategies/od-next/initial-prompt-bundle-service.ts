@@ -28,6 +28,7 @@ import {
   normalizeConversationSessionMode,
 } from '../../db.js';
 import { readMcpConfig, type McpServerConfig } from '../../mcp-config.js';
+import { dropCatalogServersOnNonPublicHosts } from '../../integrations/mcp-registry.js';
 import { isTokenExpired, readAllTokens } from '../../mcp-tokens.js';
 import { resolveProjectDir } from '../../projects.js';
 import { getSnapshot } from '../../plugins/snapshots.js';
@@ -301,7 +302,9 @@ export function createOdNextInitialPromptBundleService(
     let persistedMcpServers: McpServerConfig[] = [];
     if (!deps.sandboxEnabled) {
       try {
-        persistedMcpServers = (await readMcpConfig(deps.runtimeDataDir)).servers;
+        persistedMcpServers = await dropCatalogServersOnNonPublicHosts(
+          (await readMcpConfig(deps.runtimeDataDir)).servers,
+        );
       } catch (error) {
         console.warn('[mcp-config] prompt freeze read failed:', error);
       }

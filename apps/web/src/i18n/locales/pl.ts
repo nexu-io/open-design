@@ -5187,6 +5187,7 @@ export const pl: Dict = {
   "mcp.catalogNoMatch": "Brak pozycji katalogu pasujących do „{query}”.",
   "mcp.catalogEmpty": "Katalog nie zawiera pozycji, które Open Design może zainstalować.",
   "mcp.catalogLoadMore": "Wczytaj więcej",
+  "mcp.catalogLoadMoreFailed": "Nie udało się wczytać kolejnych wyników. Rejestr nie odpowiedział; spróbuj ponownie za chwilę.",
   "mcp.catalogBadgeRemote": "Zdalny",
   "mcp.catalogBadgeLocal": "Działa lokalnie",
   "mcp.catalogBadgeDeprecated": "Przestarzały",

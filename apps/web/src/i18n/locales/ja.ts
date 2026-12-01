@@ -5187,6 +5187,7 @@ export const ja: Dict = {
   "mcp.catalogNoMatch": "「{query}」に一致するカタログ項目はありません。",
   "mcp.catalogEmpty": "Open Design でインストールできる項目がカタログにありません。",
   "mcp.catalogLoadMore": "さらに読み込む",
+  "mcp.catalogLoadMoreFailed": "これ以上の結果を読み込めませんでした。レジストリが応答しません。少し待ってからもう一度お試しください。",
   "mcp.catalogBadgeRemote": "リモート",
   "mcp.catalogBadgeLocal": "ローカルで実行",
   "mcp.catalogBadgeDeprecated": "非推奨",

@@ -5187,6 +5187,7 @@ export const uk: Dict = {
   "mcp.catalogNoMatch": "Немає записів каталогу за запитом «{query}».",
   "mcp.catalogEmpty": "У каталозі немає записів, які Open Design може встановити.",
   "mcp.catalogLoadMore": "Завантажити ще",
+  "mcp.catalogLoadMoreFailed": "Не вдалося завантажити більше результатів. Реєстр не відповів; спробуйте ще раз трохи згодом.",
   "mcp.catalogBadgeRemote": "Віддалений",
   "mcp.catalogBadgeLocal": "Працює локально",
   "mcp.catalogBadgeDeprecated": "Застарілий",

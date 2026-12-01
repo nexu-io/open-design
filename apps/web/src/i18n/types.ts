@@ -5454,6 +5454,7 @@ export interface Dict {
   'mcp.catalogNoMatch': string;
   'mcp.catalogEmpty': string;
   'mcp.catalogLoadMore': string;
+  'mcp.catalogLoadMoreFailed': string;
   'mcp.catalogBadgeRemote': string;
   'mcp.catalogBadgeLocal': string;
   'mcp.catalogBadgeDeprecated': string;

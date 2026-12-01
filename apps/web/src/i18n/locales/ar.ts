@@ -5198,6 +5198,7 @@ export const ar: Dict = {
   "mcp.catalogNoMatch": "لا توجد عناصر في الدليل تطابق «{query}».",
   "mcp.catalogEmpty": "لا يحتوي الدليل على عناصر يمكن لـ Open Design تثبيتها.",
   "mcp.catalogLoadMore": "تحميل المزيد",
+  "mcp.catalogLoadMoreFailed": "تعذّر تحميل المزيد من النتائج. لم يستجب السجل؛ حاول مرة أخرى بعد قليل.",
   "mcp.catalogBadgeRemote": "بعيد",
   "mcp.catalogBadgeLocal": "يعمل محليًا",
   "mcp.catalogBadgeDeprecated": "متوقف",

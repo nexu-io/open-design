@@ -5187,6 +5187,7 @@ export const tr: Dict = {
   "mcp.catalogNoMatch": "“{query}” ile eşleşen katalog girdisi yok.",
   "mcp.catalogEmpty": "Katalogda Open Design’ın yükleyebileceği girdi yok.",
   "mcp.catalogLoadMore": "Daha fazla yükle",
+  "mcp.catalogLoadMoreFailed": "Daha fazla sonuç yüklenemedi. Kayıt defteri yanıt vermedi; biraz sonra tekrar deneyin.",
   "mcp.catalogBadgeRemote": "Uzak",
   "mcp.catalogBadgeLocal": "Yerel çalışır",
   "mcp.catalogBadgeDeprecated": "Kullanımdan kaldırıldı",

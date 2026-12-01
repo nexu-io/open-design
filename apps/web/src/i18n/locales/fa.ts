@@ -5193,6 +5193,7 @@ export const fa: Dict = {
   "mcp.catalogNoMatch": "هیچ مورد کاتالوگی با «{query}» مطابقت ندارد.",
   "mcp.catalogEmpty": "کاتالوگ موردی ندارد که Open Design بتواند نصب کند.",
   "mcp.catalogLoadMore": "بارگذاری بیشتر",
+  "mcp.catalogLoadMoreFailed": "بارگذاری نتایج بیشتر ممکن نشد. رجیستری پاسخ نداد؛ کمی بعد دوباره امتحان کنید.",
   "mcp.catalogBadgeRemote": "راه دور",
   "mcp.catalogBadgeLocal": "اجرای محلی",
   "mcp.catalogBadgeDeprecated": "منسوخ",

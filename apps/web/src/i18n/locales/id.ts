@@ -5187,6 +5187,7 @@ export const id: Dict = {
   "mcp.catalogNoMatch": "Tidak ada entri katalog yang cocok dengan “{query}”.",
   "mcp.catalogEmpty": "Katalog tidak berisi entri yang bisa diinstal Open Design.",
   "mcp.catalogLoadMore": "Muat lebih banyak",
+  "mcp.catalogLoadMoreFailed": "Tidak bisa memuat hasil lainnya. Registry tidak merespons; coba lagi sebentar lagi.",
   "mcp.catalogBadgeRemote": "Remote",
   "mcp.catalogBadgeLocal": "Berjalan lokal",
   "mcp.catalogBadgeDeprecated": "Usang",

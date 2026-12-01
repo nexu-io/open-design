@@ -5198,6 +5198,7 @@ export const esES: Dict = {
   "mcp.catalogNoMatch": "Ninguna entrada del catálogo coincide con «{query}».",
   "mcp.catalogEmpty": "El catálogo no tiene entradas que Open Design pueda instalar.",
   "mcp.catalogLoadMore": "Cargar más",
+  "mcp.catalogLoadMoreFailed": "No se pudieron cargar más resultados. El registro no respondió; inténtalo de nuevo en un momento.",
   "mcp.catalogBadgeRemote": "Remoto",
   "mcp.catalogBadgeLocal": "Se ejecuta en local",
   "mcp.catalogBadgeDeprecated": "Obsoleto",

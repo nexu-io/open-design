@@ -155,6 +155,7 @@ describe('McpClientSection online catalog', () => {
     expect(saved[1]).toEqual({
       id: 'weather-2',
       label: 'Weather',
+      origin: 'catalog',
       transport: 'http',
       enabled: true,
       authMode: 'none',
@@ -243,5 +244,23 @@ describe('McpClientSection online catalog', () => {
     });
     const more = await screen.findByRole('button', { name: /Load more/i }, { timeout: 2000 });
     expect((more as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('keeps loaded results when the next page is unavailable', async () => {
+    const pages = [
+      catalogPage({ servers: [REMOTE_ENTRY], nextCursor: 'page-2' }),
+      catalogPage({ servers: [], nextCursor: null, fetchedAt: null, unavailable: true }),
+    ];
+    setup({ catalog: () => jsonResponse(pages.shift() ?? catalogPage({ servers: [LOCAL_ENTRY], nextCursor: null })) });
+    await openCatalog();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Load more/i }));
+    expect(await screen.findByText(/Couldn't load more results/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Weather/ })).toBeTruthy();
+    expect(screen.queryByText(/Catalog unavailable/)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Load more/i }));
+    expect(await screen.findByRole('button', { name: /Files/ })).toBeTruthy();
+    expect(screen.queryByText(/Couldn't load more results/)).toBeNull();
   });
 });

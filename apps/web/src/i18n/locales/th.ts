@@ -5187,6 +5187,7 @@ export const th: Dict = {
   "mcp.catalogNoMatch": "ไม่มีรายการในแคตตาล็อกที่ตรงกับ “{query}”",
   "mcp.catalogEmpty": "แคตตาล็อกไม่มีรายการที่ Open Design ติดตั้งได้",
   "mcp.catalogLoadMore": "โหลดเพิ่ม",
+  "mcp.catalogLoadMoreFailed": "โหลดผลลัพธ์เพิ่มเติมไม่ได้ รีจิสทรีไม่ตอบสนอง โปรดลองอีกครั้งในอีกสักครู่",
   "mcp.catalogBadgeRemote": "ระยะไกล",
   "mcp.catalogBadgeLocal": "ทำงานในเครื่อง",
   "mcp.catalogBadgeDeprecated": "เลิกใช้แล้ว",
