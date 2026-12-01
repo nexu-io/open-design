@@ -2134,6 +2134,19 @@ export function SettingsDialog({
     cfg.mode === 'daemon' && cfg.agentId
       ? cfg.agentModels?.[cfg.agentId]
       : null;
+  // A local profile that runs BYOK OpenCode is tested against the provider
+  // fields, so editing them has to invalidate its result too.
+  const byokProviderInputsForAgentTest =
+    selectedMemoryChatAgent &&
+    agentRunsOpenCodeByok(selectedMemoryChatAgent.id, selectedMemoryChatAgent)
+      ? [
+          cfg.apiProtocol ?? 'anthropic',
+          cfg.baseUrl,
+          cfg.apiKey,
+          cfg.model,
+          cfg.apiVersion ?? '',
+        ].join('\n')
+      : '';
   useEffect(() => {
     agentTestRevisionRef.current += 1;
     setAgentTestState((state) =>
@@ -2144,6 +2157,7 @@ export function SettingsDialog({
     agentChoiceForTest?.model,
     agentChoiceForTest?.reasoning,
     cfg.agentCliEnv,
+    byokProviderInputsForAgentTest,
   ]);
   // Rescan notices are list-level feedback for a one-shot action and
   // shouldn't linger in the content stream. After 6s, fade them out so

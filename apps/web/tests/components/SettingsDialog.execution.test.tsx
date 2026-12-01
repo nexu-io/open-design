@@ -2962,6 +2962,60 @@ describe('SettingsDialog execution settings Local CLI interactions', () => {
     expect(body).not.toHaveProperty('agentId');
   });
 
+  it('clears a BYOK profile test result after the provider inputs change', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = input.toString();
+      if (url === '/api/test/connection') {
+        return new Response(
+          JSON.stringify({ ok: true, kind: 'ok', latencyMs: 37, model: 'example-model', sample: 'pong' }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url === '/api/memory') {
+        return new Response(
+          JSON.stringify({ enabled: true, memories: [], extraction: null }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return new Response(JSON.stringify({ context: null }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const profile: AgentInfo = {
+      id: 'team-byok',
+      name: 'Team BYOK',
+      bin: 'opencode',
+      available: true,
+      version: '1.0.0',
+      models: [],
+      byokProvider: 'opencode',
+    };
+
+    renderSettingsDialog(
+      {
+        mode: 'daemon',
+        agentId: 'team-byok',
+        apiProtocol: 'openai',
+        apiKey: 'sk-test-profile',
+        baseUrl: 'https://llm.example.test/v1',
+        model: 'example-model',
+      },
+      { agents: [profile] },
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: /Local CLI/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Test' }));
+    expect(await screen.findByText(/37 ms/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: /API providers.*API provider/i }));
+    fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'sk-rotated' } });
+    fireEvent.click(screen.getByRole('tab', { name: /Local CLI/i }));
+
+    await waitFor(() => expect(screen.queryByText(/37 ms/)).toBeNull());
+  });
+
   it('lets users switch to Local CLI, select an installed agent, and autosave', async () => {
     const installed = availableAgents[0]!;
     const unavailable: AgentInfo = {
