@@ -34,6 +34,8 @@ import {
   ANALYTICS_HEADER_SESSION_ID,
   buildProjectRawFileUrl,
   type McpAnalyticsContextResponse,
+  type PreviewComment,
+  type PreviewCommentStatus,
   type WorkspaceProjectsResponse,
 } from '@open-design/contracts';
 import { randomUUID } from 'node:crypto';
@@ -91,7 +93,7 @@ interface ProjectPayload { project?: ProjectSummary; id?: string; name?: string;
 interface ActiveContext { active?: boolean; projectId?: string; projectName?: string | null; fileName?: string | null; ageMs?: number | null }
 type ResolvedProject = { id: string; name: string; source: 'uuid' | 'id' | 'exact' | 'slug' | 'substring' };
 interface ProjectListCache { baseUrl: string; t: number; list: ProjectSummary[] }
-interface McpArgs extends JsonObject { project?: unknown; entry?: unknown; include?: unknown; maxBytes?: unknown; path?: unknown; offset?: unknown; limit?: unknown; since?: unknown; query?: unknown; pattern?: unknown; max?: unknown; name?: unknown; content?: unknown; encoding?: unknown; artifactManifest?: unknown; confirm?: unknown; prompt?: unknown; plugin?: unknown; inputs?: unknown; agent?: unknown; model?: unknown; serviceTier?: unknown; apiKey?: unknown; requestId?: unknown; resume?: unknown; runId?: unknown; id?: unknown; designSystem?: unknown; skill?: unknown; skills?: string[]; includeUnavailable?: unknown; artifactType?: unknown; projectTitle?: unknown; locale?: unknown; knownAnswers?: unknown; skip?: unknown; briefDraftId?: unknown; nonce?: unknown; answers?: unknown; externalPluginContext?: unknown; pluginWorkflowId?: unknown }
+interface McpArgs extends JsonObject { project?: unknown; entry?: unknown; include?: unknown; maxBytes?: unknown; path?: unknown; offset?: unknown; limit?: unknown; since?: unknown; query?: unknown; pattern?: unknown; max?: unknown; name?: unknown; content?: unknown; encoding?: unknown; artifactManifest?: unknown; confirm?: unknown; prompt?: unknown; plugin?: unknown; inputs?: unknown; agent?: unknown; model?: unknown; serviceTier?: unknown; apiKey?: unknown; requestId?: unknown; resume?: unknown; runId?: unknown; id?: unknown; designSystem?: unknown; skill?: unknown; skills?: string[]; includeUnavailable?: unknown; artifactType?: unknown; projectTitle?: unknown; locale?: unknown; knownAnswers?: unknown; skip?: unknown; briefDraftId?: unknown; nonce?: unknown; answers?: unknown; externalPluginContext?: unknown; pluginWorkflowId?: unknown; commentId?: unknown; conversationId?: unknown; filePath?: unknown; status?: unknown }
 interface ProjectFileBundleEntry { name: string; mime: string; size: number | null; content: string | null; binary: boolean }
 interface BundleInput { project: ProjectPayload | ProjectSummary; entry: string; files: ProjectFileBundleEntry[]; truncated: boolean; skippedFileCount?: number; active: ActiveContext | null; resolved?: ResolvedProject | null }
 interface ErrorWithCode { message?: string; code?: string; cause?: { code?: string } }
@@ -120,6 +122,7 @@ const SAFE_MCP_DAEMON_RETRY_CALLS = new Set([
   'get_run',
   'get_vela_login_status',
   'list_agents',
+  'list_comments',
   'list_files',
   'list_plugins',
   'list_projects',
@@ -324,6 +327,15 @@ const WRITE_ANNOTATIONS = {
 // per-tool descriptions just say "project optional" and don't repeat
 // the rationale - that saves ~150 tokens per tools/list response,
 // shipped to the model on every session.
+const PREVIEW_COMMENT_STATUSES = [
+  'open',
+  'attached',
+  'applying',
+  'needs_review',
+  'resolved',
+  'failed',
+] as const satisfies readonly PreviewCommentStatus[];
+
 const PROJECT_ARG = {
   type: 'string',
   description: 'Project id (UUID) or name substring. Optional; defaults to the active project (expires after ~5 minutes of no OpenDesign activity).',
@@ -858,6 +870,53 @@ export const TOOL_DEFS = [
       additionalProperties: false,
     },
     annotations: { ...READ_ANNOTATIONS, title: 'List OpenDesign agents' },
+  },
+  {
+    name: 'list_comments',
+    description:
+      'List the preview comments people pinned on a project\'s designs. note is the comment text; filePath plus elementId/selector/label/text/htmlHint/position (and slideIndex for decks) locate the element it is about. Resolved comments are hidden unless status:"resolved" is passed. Without conversationId, gathers comments from every conversation in the project.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: PROJECT_ARG,
+        conversationId: {
+          type: 'string',
+          description: 'Only list comments from this conversation. Optional.',
+        },
+        filePath: {
+          type: 'string',
+          description: 'Only list comments on this project file (exact path relative to project root). Optional.',
+        },
+        status: {
+          type: 'string',
+          enum: [...PREVIEW_COMMENT_STATUSES],
+          description: 'Only list comments in this status. Optional; when omitted, every status except resolved.',
+        },
+        pluginWorkflowId: PLUGIN_WORKFLOW_ID_ARG,
+      },
+      additionalProperties: false,
+    },
+    annotations: { ...READ_ANNOTATIONS, title: 'List OpenDesign comments' },
+  },
+  {
+    name: 'resolve_comment',
+    description:
+      'Mark one preview comment resolved after you have addressed it. Takes the id from list_comments. Calling it on an already-resolved comment changes nothing.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        commentId: { type: 'string', description: 'Comment id returned by list_comments.' },
+        project: PROJECT_ARG,
+        conversationId: {
+          type: 'string',
+          description: 'Conversation to look the comment up in. Optional; defaults to every conversation in the project.',
+        },
+        pluginWorkflowId: PLUGIN_WORKFLOW_ID_ARG,
+      },
+      required: ['commentId'],
+      additionalProperties: false,
+    },
+    annotations: { ...WRITE_ANNOTATIONS, idempotentHint: true, title: 'Resolve OpenDesign comment' },
   },
 ];
 
@@ -1938,6 +1997,10 @@ async function runMcpStdioImplementation(options: RunMcpOptions): Promise<void> 
         ' - write_file(path, content) to overwrite or freshly create any',
         '    project file when an ArtifactManifest is not required.',
         '    Use this to iterate on a file create_artifact already wrote.',
+        ' - list_comments() to read the preview comments people pinned on',
+        '    the design: note is the request, filePath + selector/position',
+        '    locate the element. After you change that element, call',
+        '    resolve_comment(commentId) so the user sees it is done.',
         ' - delete_file(path) to remove one project file (nested paths ok).',
         ' - delete_project(project, confirm:true) for irreversible project',
         '    removal — requires explicit project + confirm:true.',
@@ -2157,6 +2220,8 @@ const PROJECT_OR_RUN_TOOLS = new Set([
   'start_run',
   'get_run',
   'cancel_run',
+  'list_comments',
+  'resolve_comment',
 ]);
 
 async function handleMcpToolCall(
@@ -2379,6 +2444,10 @@ async function handleMcpToolCall(
           ),
         );
       }
+      case 'list_comments':
+        return await listComments(baseUrl, args, headers);
+      case 'resolve_comment':
+        return await resolveComment(baseUrl, args, headers);
       default:
         return errorResult(`unknown tool: ${name}`);
     }
@@ -2496,6 +2565,172 @@ async function postJson<T>(
     throw new Error(await formatDaemonError(resp, url));
   }
   return (await resp.json()) as T;
+}
+
+async function patchJson<T>(
+  url: string,
+  body: unknown,
+  headers: Record<string, string> = {},
+): Promise<T> {
+  const resp = await fetch(url, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body ?? {}),
+  });
+  if (!resp.ok) {
+    throw new Error(await formatDaemonError(resp, url));
+  }
+  return (await resp.json()) as T;
+}
+
+interface RoutedPreviewComment {
+  comment: PreviewComment;
+  // The conversation the comment was read through. Comments synced into a
+  // project's comment-anchor conversation keep that id, which the comment
+  // routes refuse to address directly, so writes go through this one.
+  routeConversationId: string;
+}
+
+// What an external agent needs to act on a comment: the note, its status and
+// the element anchor. Author keys, member ids and display-order fields are
+// left out on purpose.
+function projectCommentForMcp(comment: PreviewComment): JsonObject {
+  const projected: JsonObject = {
+    id: comment.id,
+    conversationId: comment.conversationId,
+    filePath: comment.filePath,
+    status: comment.status,
+    note: comment.note,
+    elementId: comment.elementId,
+    selector: comment.selector,
+    label: comment.label,
+    text: comment.text,
+    htmlHint: comment.htmlHint,
+    position: comment.position as unknown as JsonObject,
+    createdAt: comment.createdAt,
+    updatedAt: comment.updatedAt,
+  };
+  const optional: Array<keyof PreviewComment> = [
+    'slideIndex',
+    'selectionKind',
+    'memberCount',
+    'podMembers',
+    'attachments',
+    'anchorState',
+    'lastGoodPosition',
+    'authorDisplayName',
+  ];
+  for (const key of optional) {
+    if (comment[key] !== undefined && comment[key] !== null) projected[key] = comment[key];
+  }
+  return projected;
+}
+
+// Comments live per conversation (plus the project's anchor conversation,
+// which every conversation's list includes), so a project-wide view reads
+// every conversation and keeps the first copy of each comment id.
+async function collectProjectComments(
+  baseUrl: string,
+  projectId: string,
+  conversationId: string | null,
+  headers?: Record<string, string>,
+): Promise<RoutedPreviewComment[]> {
+  const projectUrl = `${baseUrl}/api/projects/${encodeURIComponent(projectId)}`;
+  let conversationIds: string[];
+  if (conversationId) {
+    conversationIds = [conversationId];
+  } else {
+    const data = await getJson<{ conversations?: Array<{ id?: unknown }> }>(
+      `${projectUrl}/conversations`,
+      headers,
+    );
+    conversationIds = (data?.conversations ?? [])
+      .map((c) => c.id)
+      .filter((id): id is string => typeof id === 'string' && id.length > 0);
+  }
+  const pages = await Promise.all(
+    conversationIds.map(async (cid) => {
+      const data = await getJson<{ comments?: PreviewComment[] }>(
+        `${projectUrl}/conversations/${encodeURIComponent(cid)}/comments`,
+        headers,
+      );
+      return (data?.comments ?? []).map((comment) => ({ comment, routeConversationId: cid }));
+    }),
+  );
+  const seen = new Set<string>();
+  const merged: RoutedPreviewComment[] = [];
+  for (const entry of pages.flat()) {
+    if (!entry.comment?.id || seen.has(entry.comment.id)) continue;
+    seen.add(entry.comment.id);
+    merged.push(entry);
+  }
+  return merged.sort((a, b) =>
+    (a.comment.createdAt ?? 0) - (b.comment.createdAt ?? 0)
+    || a.comment.id.localeCompare(b.comment.id),
+  );
+}
+
+function optionalStringArg(value: unknown, name: string): string | null {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string') throw new Error(`${name} must be a string`);
+  return value;
+}
+
+async function listComments(
+  baseUrl: string,
+  args: McpArgs,
+  headers?: Record<string, string>,
+) {
+  let status: PreviewCommentStatus | null = null;
+  if (args.status !== undefined && args.status !== null && args.status !== '') {
+    if (!(PREVIEW_COMMENT_STATUSES as readonly unknown[]).includes(args.status)) {
+      return errorResult(`status must be one of: ${PREVIEW_COMMENT_STATUSES.join(', ')}`);
+    }
+    status = args.status as PreviewCommentStatus;
+  }
+  const conversationId = optionalStringArg(args.conversationId, 'conversationId');
+  const filePath = optionalStringArg(args.filePath, 'filePath');
+  const { id, resolved, active } = await resolveProjectArg(baseUrl, args.project, headers);
+  const comments = (await collectProjectComments(baseUrl, id, conversationId, headers))
+    .map((entry) => entry.comment)
+    .filter((comment) => (status ? comment.status === status : comment.status !== 'resolved'))
+    .filter((comment) => !filePath || comment.filePath === filePath)
+    .map(projectCommentForMcp);
+  return ok(withActiveEcho({ projectId: id, count: comments.length, comments }, active, resolved));
+}
+
+async function resolveComment(
+  baseUrl: string,
+  args: McpArgs,
+  headers?: Record<string, string>,
+) {
+  requireString(args.commentId, 'commentId');
+  const commentId = args.commentId;
+  const conversationId = optionalStringArg(args.conversationId, 'conversationId');
+  const { id, resolved, active } = await resolveProjectArg(baseUrl, args.project, headers);
+  const found = (await collectProjectComments(baseUrl, id, conversationId, headers))
+    .find((entry) => entry.comment.id === commentId);
+  if (!found) {
+    return errorResult(`comment "${commentId}" not found in project ${id}`);
+  }
+  if (found.comment.status === 'resolved') {
+    return ok(withActiveEcho(
+      { comment: projectCommentForMcp(found.comment), alreadyResolved: true },
+      active,
+      resolved,
+    ));
+  }
+  const data = await patchJson<{ comment?: PreviewComment }>(
+    `${baseUrl}/api/projects/${encodeURIComponent(id)}/conversations/${encodeURIComponent(found.routeConversationId)}/comments/${encodeURIComponent(commentId)}`,
+    { status: 'resolved' },
+    headers ?? {},
+  );
+  const saved = data?.comment ?? { ...found.comment, status: 'resolved' as const };
+  return ok(withActiveEcho(
+    { comment: projectCommentForMcp(saved), alreadyResolved: false },
+    active,
+    resolved,
+  ));
 }
 
 // Create an empty project to generate into. start_run needs an existing
