@@ -186,6 +186,84 @@ describe('SkillsSection catalog tab', () => {
     expect((screen.getByTestId('skills-catalog-install') as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('lets the user preview again after the catalog moved the entry before install', async () => {
+    const NEW_SHA = 'f'.repeat(40);
+    let entry = ENTRY;
+    let previewCalls = 0;
+    const installBodies: unknown[] = [];
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input.toString();
+      const method = init?.method ?? 'GET';
+      if (url === '/api/skills' && method === 'GET') return json({ skills: [] });
+      if (url.startsWith('/api/skills/catalog?') || url === '/api/skills/catalog') {
+        return json({ ...LISTING, catalogs: [{ ...LISTING.catalogs[0]!, entries: [entry] }] });
+      }
+      if (url === '/api/skills/catalog/cat1/pdf-tools') {
+        previewCalls += 1;
+        return json({ preview: preview({ entry }) });
+      }
+      if (url === '/api/skills/catalog/install' && method === 'POST') {
+        const body = JSON.parse(init!.body as string) as { commit: string };
+        installBodies.push(body);
+        if (body.commit !== entry.commit) {
+          return json({ error: `catalog entry now points at commit ${entry.commit}`, code: 'CONFLICT' }, 409);
+        }
+        return json({ skill: installedSkill(), entry: { source: entry.source, commit: entry.commit } });
+      }
+      return json({}, 404);
+    }) as typeof fetch;
+    render(<SkillsSection cfg={TEST_CONFIG} setCfg={vi.fn()} />);
+    fireEvent.click(await screen.findByTestId('skills-view-catalog'));
+    let row = await screen.findByTestId('skills-catalog-row-pdf-tools');
+    fireEvent.click(within(row).getByRole('button', { expanded: false }));
+    await screen.findByTestId('skills-catalog-preview');
+
+    // The catalog moves the entry after the user previewed it.
+    entry = { ...ENTRY, commit: NEW_SHA, source: `github:example/skills/skills/pdf-tools@${NEW_SHA}` };
+    fireEvent.click(screen.getByTestId('skills-catalog-install'));
+    expect((await screen.findByTestId('skills-catalog-notice')).textContent).toContain(NEW_SHA);
+    await waitFor(() => expect(screen.queryByTestId('skills-catalog-preview')).toBeNull());
+
+    // Expanding again fetches a fresh preview, and install sends the new commit.
+    row = screen.getByTestId('skills-catalog-row-pdf-tools');
+    fireEvent.click(within(row).getByRole('button', { expanded: false }));
+    await screen.findByTestId('skills-catalog-preview');
+    expect(previewCalls).toBe(2);
+    fireEvent.click(screen.getByTestId('skills-catalog-install'));
+    await waitFor(() => expect(installBodies).toHaveLength(2));
+    expect(installBodies[1]).toMatchObject({ commit: NEW_SHA });
+    expect((await screen.findByTestId('skills-catalog-notice')).textContent).toContain('Installed "pdf-tools"');
+  });
+
+  it('drops cached previews when the user refreshes the catalogs', async () => {
+    let previewCalls = 0;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = input.toString();
+      if (url === '/api/skills') return json({ skills: [] });
+      if (url.startsWith('/api/skills/catalog?') || url === '/api/skills/catalog') return json(LISTING);
+      if (url === '/api/skills/catalog/cat1/pdf-tools') {
+        previewCalls += 1;
+        return json({ preview: preview() });
+      }
+      return json({}, 404);
+    }) as typeof fetch;
+    render(<SkillsSection cfg={TEST_CONFIG} setCfg={vi.fn()} />);
+    fireEvent.click(await screen.findByTestId('skills-view-catalog'));
+    const toggleRow = () =>
+      fireEvent.click(screen.getByTestId('skills-catalog-row-pdf-tools').querySelector('.skills-row-summary-btn')!);
+    await screen.findByTestId('skills-catalog-row-pdf-tools');
+    toggleRow();
+    await screen.findByTestId('skills-catalog-preview');
+    toggleRow();
+    fireEvent.click(screen.getByTestId('skills-catalog-refresh'));
+    await waitFor(() =>
+      expect((screen.getByTestId('skills-catalog-refresh') as HTMLButtonElement).disabled).toBe(false),
+    );
+    toggleRow();
+    await screen.findByTestId('skills-catalog-preview');
+    expect(previewCalls).toBe(2);
+  });
+
   it('marks a cached catalog as offline', async () => {
     setup({
       listing: {

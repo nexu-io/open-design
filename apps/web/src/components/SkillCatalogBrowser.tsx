@@ -79,6 +79,9 @@ export function SkillCatalogBrowser({ installedIds, builtInIds, workspaceContext
   const load = useCallback(async (refresh: boolean) => {
     const request = ++requestRef.current;
     setLoading(true);
+    // A refresh may move entries to other commits; drop every preview so the
+    // next expansion shows what would actually be installed.
+    if (refresh) setPreviews({});
     const result = await fetchSkillCatalogs({ refresh });
     if (request !== requestRef.current) return;
     setLoading(false);
@@ -142,6 +145,17 @@ export function SkillCatalogBrowser({ installedIds, builtInIds, workspaceContext
         );
         if ('error' in result) {
           setNotice({ tone: 'error', text: result.error.message });
+          if (result.error.status === 409) {
+            // The catalog moved this entry (or the skill appeared meanwhile):
+            // invalidate the stale preview, collapse the row so the next click
+            // fetches a fresh one, and re-read the listing.
+            setPreviews((cur) => ({
+              ...cur,
+              [key]: { status: 'error', message: result.error.message },
+            }));
+            setExpandedKey((cur) => (cur === key ? null : cur));
+            void load(false);
+          }
           return;
         }
         await onInstalled(result.skill);
@@ -153,7 +167,7 @@ export function SkillCatalogBrowser({ installedIds, builtInIds, workspaceContext
         setInstallingKey(null);
       }
     },
-    [disabled, installingKey, onInstalled, t, workspaceContext],
+    [disabled, installingKey, load, onInstalled, t, workspaceContext],
   );
 
   const configured = listing && listing.origin !== 'none' && listing.catalogs.length > 0;
