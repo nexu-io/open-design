@@ -887,7 +887,7 @@ import { registerPluginAssetRoutes } from './routes/plugins/assets.js';
 import { registerPluginMarketplaceRoutes } from './routes/plugins/marketplaces.js';
 import { registerPluginEventRoutes, registerPluginRoutes, registerProjectPluginRoutes } from './routes/plugins/index.js';
 import { registerMcpRoutes } from './mcp-routes.js';
-import { createMcpCatalogServiceFromEnv, dropCatalogServersOnNonPublicHosts } from './integrations/mcp-registry.js';
+import { createMcpCatalogServiceFromEnv, dropCatalogServersOnNonPublicHosts, oauthFetchForServer } from './integrations/mcp-registry.js';
 import { registerMcpCatalogRoutes } from './routes/mcp-catalog.js';
 import { registerXaiRoutes } from './routes/xai.js';
 import { registerLiveArtifactRoutes } from './routes/live-artifact.js';
@@ -1562,7 +1562,7 @@ function mcpOAuthCallbackUrl(req) {
  * for. Tokens persisted before that context was recorded can't be safely
  * refreshed; the caller treats `null` as "needs reconnect".
  */
-async function refreshAndPersistToken(dataDir, serverId, current) {
+async function refreshAndPersistToken(dataDir, serverId, current, fetchImpl = fetch) {
   if (!current.refreshToken) return null;
   if (!current.tokenEndpoint || !current.clientId) return null;
   const tokenResp = await refreshAccessToken({
@@ -1572,7 +1572,7 @@ async function refreshAndPersistToken(dataDir, serverId, current) {
     refreshToken: current.refreshToken,
     scope: current.scope,
     resource: current.resourceUrl,
-  });
+  }, fetchImpl);
   const next = {
     accessToken: tokenResp.access_token,
     refreshToken: tokenResp.refresh_token ?? current.refreshToken,
@@ -12137,6 +12137,9 @@ export async function startServer({
                 RUNTIME_DATA_DIR,
                 serverId,
                 tok,
+                oauthFetchForServer(
+                  externalMcpConfig.servers.find((s) => s.id === serverId),
+                ),
               );
               if (refreshed) access = refreshed.accessToken;
             } catch (err) {

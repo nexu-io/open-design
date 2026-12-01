@@ -7,6 +7,7 @@ import { isManagedMcpBootstrapEnv } from './mcp-bootstrap.js';
 import { isCodexRegistrationOwnedBy, managedMcpRegistrationEnv } from './mcp-managed-registration.js';
 import { MCP_TEMPLATES, buildAcpMcpServers, buildClaudeMcpJson, isManagedProjectCwd, readMcpConfig, writeMcpConfig } from './mcp-config.js';
 import { beginAuth, exchangeCodeForToken, refreshAccessToken } from './mcp-oauth.js';
+import { oauthFetchForServer } from './integrations/mcp-registry.js';
 import { clearToken, getToken, isTokenExpired, readAllTokens, setToken } from './mcp-tokens.js';
 import type { RouteDeps } from './server-context.js';
 
@@ -267,7 +268,9 @@ export function registerMcpRoutes(app: Express, ctx: RegisterMcpRoutesDeps) {
         serverUrl: server.url,
         redirectUri,
         dataDir: RUNTIME_DATA_DIR,
-        fetchImpl: fetch,
+        // Catalog servers get a pinned fetch: public addresses only, checked
+        // at connect time, no redirects.
+        fetchImpl: oauthFetchForServer(server),
       });
       pendingAuth.put(result.state, result.pending);
       console.log(
@@ -314,6 +317,8 @@ export function registerMcpRoutes(app: Express, ctx: RegisterMcpRoutesDeps) {
       }));
     }
     try {
+      const cfg = await readMcpConfig(RUNTIME_DATA_DIR);
+      const server = cfg.servers.find((s) => s.id === pending.serverId);
       const tokenResp = await exchangeCodeForToken({
         tokenEndpoint: pending.tokenEndpoint,
         clientId: pending.clientId,
@@ -322,7 +327,7 @@ export function registerMcpRoutes(app: Express, ctx: RegisterMcpRoutesDeps) {
         code,
         codeVerifier: pending.codeVerifier,
         resource: pending.resourceUrl,
-      });
+      }, oauthFetchForServer(server));
       const stored: any = {
         accessToken: tokenResp.access_token,
         refreshToken: tokenResp.refresh_token,

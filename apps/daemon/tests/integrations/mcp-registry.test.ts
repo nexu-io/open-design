@@ -11,7 +11,9 @@ import {
   OFFICIAL_MCP_REGISTRY_URL,
   createMcpCatalogService,
   createMcpCatalogServiceFromEnv,
+  createCatalogOAuthFetch,
   dropCatalogServersOnNonPublicHosts,
+  oauthFetchForServer,
   resolvesToPublicAddresses,
   mapRegistryPage,
   mapRegistryServer,
@@ -20,6 +22,7 @@ import {
   type McpCatalogService,
 } from '../../src/integrations/mcp-registry.js';
 import { sanitizeMcpServer } from '../../src/mcp-config.js';
+import { beginAuth } from '../../src/mcp-oauth.js';
 import { registerMcpRoutes } from '../../src/mcp-routes.js';
 import { registerMcpCatalogRoutes } from '../../src/routes/mcp-catalog.js';
 
@@ -606,6 +609,89 @@ describe('catalog remote DNS checks', () => {
   it('keeps the catalog origin marker through the server sanitizer', () => {
     expect(sanitizeMcpServer({ id: 'a', transport: 'http', url: 'https://x.example.com', origin: 'catalog' })?.origin).toBe('catalog');
     expect(sanitizeMcpServer({ id: 'a', transport: 'http', url: 'https://x.example.com', origin: 'other' })?.origin).toBeUndefined();
+  });
+});
+
+describe('OAuth requests for catalog servers', () => {
+  const publicLookup = async () => ['93.184.216.34'];
+
+  it('uses the pinned fetch only for servers that came from the catalog', () => {
+    expect(oauthFetchForServer({ origin: 'catalog' })).not.toBe(fetch);
+    expect(oauthFetchForServer({})).toBe(fetch);
+    expect(oauthFetchForServer(undefined)).toBe(fetch);
+  });
+
+  it('refuses http endpoints and hosts that resolve to private addresses before sending anything', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({}));
+    const pinned = createCatalogOAuthFetch({
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      lookup: async (host) => (host === 'auth.example.com' ? ['10.0.0.7'] : ['93.184.216.34']),
+    });
+    await expect(pinned('http://mcp.example.com/.well-known/oauth-protected-resource')).rejects.toThrow(/https/);
+    await expect(pinned('https://auth.example.com/.well-known/oauth-authorization-server')).rejects.toThrow(/public addresses/);
+    await expect(pinned('https://localhost./token')).rejects.toThrow(/public addresses/);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('sends allowed requests through a pinned dispatcher without following redirects', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({}));
+    const pinned = createCatalogOAuthFetch({ fetchImpl: fetchImpl as unknown as typeof fetch, lookup: publicLookup });
+    await pinned('https://auth.example.com/token', { method: 'POST', body: 'grant_type=x' });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit & { dispatcher?: unknown }];
+    expect(url).toBe('https://auth.example.com/token');
+    expect(init.redirect).toBe('error');
+    expect(init.method).toBe('POST');
+    expect(init.dispatcher).toBeDefined();
+  });
+
+  it('refuses the connection when the host rebinds to a private address after the check', async () => {
+    const connectLookup = ((_host: string, opts: unknown, cb?: (...args: unknown[]) => void) => {
+      const callback = (typeof opts === 'function' ? opts : cb) as (...args: unknown[]) => void;
+      const all = typeof opts === 'object' && opts !== null && (opts as { all?: boolean }).all;
+      if (all) callback(null, [{ address: '127.0.0.1', family: 4 }]);
+      else callback(null, '127.0.0.1', 4);
+    }) as never;
+    // The pre-check sees a public answer; the connect-time lookup sees 127.0.0.1.
+    const pinned = createCatalogOAuthFetch({ lookup: publicLookup, connectLookup });
+    const err = await pinned('https://auth.rebind.test/.well-known/oauth-authorization-server').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    const causes: string[] = [];
+    for (let e: unknown = err; e instanceof Error; e = (e as { cause?: unknown }).cause) causes.push(e.message);
+    expect(causes.join(' | ')).toMatch(/non-public address: 127\.0\.0\.1/);
+  });
+
+  it('stops OAuth discovery when the issuer named by the server resolves privately', async () => {
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'od-mcp-catalog-oauth-'));
+    try {
+      const fetchImpl = vi.fn(async (input: unknown) => {
+        const url = String(input);
+        if (url.includes('oauth-protected-resource')) {
+          return jsonResponse({ resource: 'https://mcp.example.com/mcp', authorization_servers: ['https://auth.internal-issuer.example'] });
+        }
+        return jsonResponse({
+          issuer: 'https://auth.internal-issuer.example',
+          authorization_endpoint: 'https://auth.internal-issuer.example/authorize',
+          token_endpoint: 'https://auth.internal-issuer.example/token',
+          registration_endpoint: 'https://auth.internal-issuer.example/register',
+        });
+      });
+      const pinned = createCatalogOAuthFetch({
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+        lookup: async (host) => (host === 'auth.internal-issuer.example' ? ['192.168.10.2'] : ['93.184.216.34']),
+      });
+      await expect(beginAuth({
+        serverId: 'weather',
+        serverUrl: 'https://mcp.example.com/mcp',
+        redirectUri: 'http://127.0.0.1:7456/api/mcp/oauth/callback',
+        dataDir,
+        fetchImpl: pinned,
+      })).rejects.toThrow(/could not discover OAuth metadata/);
+      const contacted = fetchImpl.mock.calls.map(([u]) => new URL(String(u)).hostname);
+      expect(contacted.length).toBeGreaterThan(0);
+      expect(contacted.every((h) => h === 'mcp.example.com')).toBe(true);
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
   });
 });
 

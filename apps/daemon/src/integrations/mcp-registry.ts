@@ -22,6 +22,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { promises as dnsPromises } from 'node:dns';
 import { isIP } from 'node:net';
+import { Agent } from 'undici';
 import { mkdir, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type {
@@ -37,6 +38,7 @@ import {
   isLoopbackApiHost,
 } from '@open-design/contracts/api/connectionTest';
 import { sanitizeMcpServer, type McpServerConfig } from '../mcp-config.js';
+import { createValidatingLookup } from '../public-asset-fetch.js';
 
 export const OFFICIAL_MCP_REGISTRY_URL = 'https://registry.modelcontextprotocol.io';
 export const MCP_CATALOG_URL_ENV = 'OD_MCP_CATALOG_URL';
@@ -554,6 +556,57 @@ export async function dropCatalogServersOnNonPublicHosts<T extends McpServerConf
     return null;
   }));
   return kept.filter((s): s is Awaited<T> => s !== null) as T[];
+}
+
+export interface CatalogOAuthFetchOptions {
+  fetchImpl?: typeof fetch;
+  /** Pre-request check of the endpoint host. */
+  lookup?: HostLookup;
+  /** `dns.lookup`-shaped resolver used when the socket connects. */
+  connectLookup?: Parameters<typeof createValidatingLookup>[0];
+}
+
+/**
+ * Fetch for the OAuth requests of a server added from the catalog
+ * (protected-resource and issuer metadata, client registration, token and
+ * refresh). The daemon makes these requests itself, so unlike the MCP
+ * connection they can be pinned:
+ *
+ * - https only, no redirects;
+ * - the host must resolve to public addresses before the request;
+ * - the socket connects through a dispatcher whose lookup rejects any
+ *   non-public answer, so the address that was checked is the address
+ *   the connection uses, and a name that rebinds to a private address
+ *   between the check and the connect is refused.
+ */
+export function createCatalogOAuthFetch(options: CatalogOAuthFetchOptions = {}): typeof fetch {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const lookup = options.lookup ?? defaultHostLookup;
+  const dispatcher = new Agent({ connect: { lookup: createValidatingLookup(options.connectLookup) } });
+  return (async (input: string | URL | Request, init: RequestInit = {}) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (!url.startsWith('https:')) {
+      throw new Error('OAuth endpoints of catalog servers must use https');
+    }
+    if (!(await resolvesToPublicAddresses(url, lookup))) {
+      throw new Error(`OAuth host of a catalog server does not resolve to public addresses: ${new URL(url).hostname}`);
+    }
+    const guarded: RequestInit = { ...init, redirect: 'error' };
+    // `dispatcher` is an undici extension of RequestInit (same pattern as
+    // plugins/plugin-asset-cache.ts safeExternalFetch).
+    (guarded as { dispatcher?: unknown }).dispatcher = dispatcher;
+    return fetchImpl(url, guarded);
+  }) as typeof fetch;
+}
+
+let sharedCatalogOAuthFetch: typeof fetch | null = null;
+
+/** The fetch to use for OAuth requests of `server`: pinned for servers
+ * added from the catalog, plain `fetch` for everything else. */
+export function oauthFetchForServer(server: Pick<McpServerConfig, 'origin'> | undefined): typeof fetch {
+  if (server?.origin !== 'catalog') return fetch;
+  sharedCatalogOAuthFetch ??= createCatalogOAuthFetch();
+  return sharedCatalogOAuthFetch;
 }
 
 export interface McpCatalogPage {
