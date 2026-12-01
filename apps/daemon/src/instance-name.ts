@@ -21,6 +21,12 @@ export const INSTANCE_NAME_MAX_LENGTH = 64;
  */
 export const INSTANCE_NAME_MAX_RAW_LENGTH = 256;
 
+// Extra code units segmented past the raw bound. A grapheme break depends on
+// the text before it and the next code point after it, so a few units of
+// lookahead are enough to tell whether the grapheme ending at the bound is
+// really complete. 64 leaves ample room and keeps the work bounded.
+const RAW_LOOKAHEAD = 64;
+
 // C0/C1 control characters (tabs, newlines, NUL, DEL...) never belong in a
 // tab title or a label. They become spaces first so `a\nb` reads `a b`.
 const CONTROL_CHARACTERS = /\p{Cc}/gu;
@@ -31,23 +37,31 @@ function graphemes(value: string): string[] {
     const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
     return Array.from(segmenter.segment(value), (part) => part.segment);
   }
+  // Without a segmenter, code points are the safest unit available: a cut
+  // never splits a surrogate pair, even if it may split a joined emoji.
   return Array.from(value);
 }
 
 /**
- * Cut an over-long value to {@link INSTANCE_NAME_MAX_RAW_LENGTH} code units
- * without leaving a broken character at the end.
+ * Cut an over-long value to at most {@link INSTANCE_NAME_MAX_RAW_LENGTH} code
+ * units, on a grapheme boundary of the original value.
  *
- * The cut can land inside a surrogate pair, inside a ZWJ emoji sequence, or
- * just before a combining mark that belonged to the last letter. The last
- * grapheme of a cut prefix is therefore never trusted: it is dropped, so what
- * remains is only graphemes that were complete in the original value.
+ * Segmenting only the cut prefix cannot tell a complete grapheme from one the
+ * cut went through: the cut may land inside a surrogate pair, inside a ZWJ
+ * emoji sequence, or just before a combining mark. So the boundary is found by
+ * segmenting a slightly wider window and keeping the graphemes that end at or
+ * before the bound. Whatever the cut crossed is dropped whole.
  */
 function boundRawInput(value: string): string {
   if (value.length <= INSTANCE_NAME_MAX_RAW_LENGTH) return value;
-  const parts = graphemes(value.slice(0, INSTANCE_NAME_MAX_RAW_LENGTH));
-  parts.pop();
-  return parts.join('');
+  const window = value.slice(0, INSTANCE_NAME_MAX_RAW_LENGTH + RAW_LOOKAHEAD);
+  let end = 0;
+  for (const part of graphemes(window)) {
+    const next = end + part.length;
+    if (next > INSTANCE_NAME_MAX_RAW_LENGTH) break;
+    end = next;
+  }
+  return value.slice(0, end);
 }
 
 /**

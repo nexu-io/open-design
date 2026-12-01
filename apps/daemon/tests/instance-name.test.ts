@@ -74,6 +74,37 @@ describe('normalizeInstanceName', () => {
     expect(normalizeInstanceName(family.repeat(24))).toBe(family.repeat(23));
   });
 
+  it('drops a joined emoji when the raw bound splits one of its surrogate pairs', () => {
+    const family = '👨‍👩‍👧‍👦';
+    // 10 + 23 * 11 = 263 units; the bound lands on the high surrogate of the
+    // man that opens the 23rd family.
+    expect(normalizeInstanceName('x'.repeat(10) + '👨‍👩‍👧‍👦'.repeat(23))).toBe('x'.repeat(10) + family.repeat(22));
+  });
+
+  it('never ends on a partial emoji, wherever the raw bound lands inside it', () => {
+    const family = '👨‍👩‍👧‍👦';
+    // Shift the bound across every unit of one family: surrogate halves,
+    // joiners, and the exact end of a sequence.
+    for (let pad = 0; pad < family.length; pad += 1) {
+      const name = 'x'.repeat(pad) + family.repeat(24);
+      const whole = Math.floor((INSTANCE_NAME_MAX_RAW_LENGTH - pad) / family.length);
+      expect(normalizeInstanceName(name), `pad ${pad}`).toBe('x'.repeat(pad) + family.repeat(whole));
+    }
+  });
+
+  it('keeps a joined emoji that ends exactly on the raw bound', () => {
+    const family = '👨‍👩‍👧‍👦';
+    const pad = INSTANCE_NAME_MAX_RAW_LENGTH - family.length * 23;
+    expect(normalizeInstanceName('x'.repeat(pad) + family.repeat(23) + 'tail')).toBe('x'.repeat(pad) + family.repeat(23));
+  });
+
+  it('drops a flag the raw bound splits and keeps the whole one before it', () => {
+    const flag = '🇫🇷'; // two regional indicators, four units
+    expect(normalizeInstanceName('x'.repeat(INSTANCE_NAME_MAX_RAW_LENGTH - 2) + flag)).toBe('x'.repeat(INSTANCE_NAME_MAX_LENGTH));
+    const name = `${' '.repeat(INSTANCE_NAME_MAX_RAW_LENGTH - 6)}A${flag}${flag}`;
+    expect(normalizeInstanceName(name)).toBe(`A${flag}`);
+  });
+
   it('drops a letter whose combining mark falls past the raw bound', () => {
     // NFD input: the bound lands between "e" and its acute accent.
     const name = `${'a'.repeat(INSTANCE_NAME_MAX_RAW_LENGTH - 1)}e\u0301`;
