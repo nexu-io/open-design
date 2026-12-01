@@ -178,6 +178,37 @@ export interface ExecuteWorkspaceBrowserToolCommandDeps {
   submitResult?: (projectId: string, body: WorkspaceBrowserCallbackBody) => Promise<void>;
   wait?: (ms: number) => Promise<void>;
   waitForRepaint?: () => Promise<void>;
+  maxLoadWaitMs?: number;
+}
+
+const DEFAULT_LOAD_WAIT_MS = 5_000;
+const LOAD_POLL_INTERVAL_MS = 150;
+
+async function waitForBrowserLoadToSettle(
+  handle: BrandBrowserHandle,
+  options: {
+    wait: (ms: number) => Promise<void>;
+    waitForRepaint: () => Promise<void>;
+    maxWaitMs: number;
+  },
+): Promise<void> {
+  if (!handle.isLoading) return;
+  let sawLoading = false;
+  const maxAttempts = Math.max(1, Math.ceil(options.maxWaitMs / LOAD_POLL_INTERVAL_MS));
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    let loading = false;
+    try {
+      loading = handle.isLoading();
+    } catch {
+      loading = false;
+    }
+    if (!loading) break;
+    sawLoading = true;
+    await options.wait(LOAD_POLL_INTERVAL_MS);
+  }
+  if (sawLoading) {
+    await options.waitForRepaint();
+  }
 }
 
 async function waitForMountedBrowserHandle(
@@ -257,6 +288,12 @@ export async function executeWorkspaceBrowserToolCommand(
       );
       return;
     }
+
+    await waitForBrowserLoadToSettle(handle, {
+      wait,
+      waitForRepaint,
+      maxWaitMs: deps.maxLoadWaitMs ?? DEFAULT_LOAD_WAIT_MS,
+    });
 
     if (event.action === 'text') {
       const maxChars = typeof event.maxChars === 'number' && event.maxChars > 0 ? event.maxChars : 20_000;

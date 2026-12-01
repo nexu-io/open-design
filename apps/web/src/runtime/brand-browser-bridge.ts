@@ -49,6 +49,8 @@ export interface BrandBrowserHandle {
   getTitle?: () => string;
   /** True when the tab is still on about:blank / no page loaded. */
   isBlank?: () => boolean;
+  /** True while the desktop webview is actively navigating/loading. */
+  isLoading?: () => boolean;
   /** True only for the desktop Electron <webview>; false for the web-only
    *  cross-origin <iframe>, where the rendered DOM cannot be read. */
   isDesktopWebview: boolean;

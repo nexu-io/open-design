@@ -181,4 +181,58 @@ describe('executeWorkspaceBrowserToolCommand', () => {
       error: { code: 'DESKTOP_WEBVIEW_REQUIRED' },
     });
   });
+
+  it('waits for webview isLoading() to finish before capturing text or screenshot', async () => {
+    const submitted: WorkspaceBrowserCallbackBody[] = [];
+    const waitCalls: number[] = [];
+    let loadingChecks = 0;
+
+    const handle: BrandBrowserHandle = {
+      isDesktopWebview: true,
+      getURL: () => 'https://example.com/slow',
+      getTitle: () => 'Slow Page',
+      isBlank: () => false,
+      isLoading: () => {
+        loadingChecks += 1;
+        return loadingChecks <= 2;
+      },
+      executeJavaScript: vi.fn(async () => ({
+        title: 'Slow Page',
+        url: 'https://example.com/slow',
+        text: 'Loaded content',
+        truncated: false,
+        hasCanvas: false,
+      })) as BrandBrowserHandle['executeJavaScript'],
+    };
+
+    await executeWorkspaceBrowserToolCommand({
+      projectId: 'p1',
+      event: {
+        type: 'workspace-browser-command',
+        projectId: 'p1',
+        action: 'text',
+        tabId: '__browser__:1',
+        focus: false,
+        requestId: 'req-loading',
+        nonce: 1004,
+      },
+      focusTab: vi.fn(),
+      getBrowserHandle: () => handle,
+      submitResult: async (_pid, body) => {
+        submitted.push(body);
+      },
+      wait: async (ms) => {
+        waitCalls.push(ms);
+      },
+      waitForRepaint: async () => {},
+    });
+
+    expect(loadingChecks).toBe(3);
+    expect(waitCalls).toHaveLength(2);
+    expect(submitted[0]).toMatchObject({
+      requestId: 'req-loading',
+      ok: true,
+      data: { text: 'Loaded content' },
+    });
+  });
 });

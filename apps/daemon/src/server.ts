@@ -9921,6 +9921,8 @@ export async function startServer({
     events: {
       hasActiveProjectWindow: (projectId: string) =>
         (activeProjectEventSinks.get(projectId)?.size ?? 0) > 0,
+      countActiveProjectWindows: (projectId: string) =>
+        activeProjectEventSinks.get(projectId)?.size ?? 0,
       emitProjectEvent: (projectId: string, payload) =>
         emitProjectEvent(projectId, payload),
     },

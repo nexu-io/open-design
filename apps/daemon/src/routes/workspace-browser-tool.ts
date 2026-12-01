@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { realpathSync } from 'node:fs';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import type { Express, Request, Response } from 'express';
 import type {
@@ -21,6 +23,7 @@ export const WORKSPACE_BROWSER_TAB_PREFIX = '__browser__:';
 export const DEFAULT_BROWSER_TEXT_MAX_CHARS = 20_000;
 export const MAX_BROWSER_TEXT_MAX_CHARS = 200_000;
 const DEFAULT_BROWSER_COMMAND_TIMEOUT_MS = 15_000;
+const DEFAULT_MAX_CACHED_SCREENSHOTS_PER_PROJECT = 50;
 
 const LOCAL_DEV_HOST_RE = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?(\/.*)?$/i;
 const EXPLICIT_SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
@@ -96,9 +99,11 @@ export interface RegisterWorkspaceBrowserToolRoutesDeps {
   };
   events: {
     hasActiveProjectWindow: (projectId: string) => boolean;
+    countActiveProjectWindows?: (projectId: string) => number;
     emitProjectEvent: (projectId: string, payload: ProjectBrowserCommandSsePayload) => boolean;
   };
   commandTimeoutMs?: number;
+  maxCachedScreenshotsPerProject?: number;
 }
 
 export type WorkspaceBrowserUrlResult =
@@ -273,14 +278,39 @@ export function resolveTargetBrowserTab(
   };
 }
 
+function canonicalizePathWithExistingAncestor(targetPath: string): string {
+  const resolved = path.resolve(targetPath);
+  const tail: string[] = [];
+  let cursor = resolved;
+  while (true) {
+    try {
+      const real = realpathSync(cursor);
+      return tail.length > 0 ? path.join(real, ...tail.reverse()) : real;
+    } catch {
+      const parent = path.dirname(cursor);
+      if (parent === cursor) return resolved;
+      tail.push(path.basename(cursor));
+      cursor = parent;
+    }
+  }
+}
+
+function isPathInsideDirectory(targetPath: string, rootDir: string): boolean {
+  const canonicalTarget = canonicalizePathWithExistingAncestor(targetPath);
+  const canonicalRoot = canonicalizePathWithExistingAncestor(rootDir);
+  const rel = path.relative(canonicalRoot, canonicalTarget);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
 export function resolveScreenshotOutput(options: {
   out?: unknown;
   projectId: string;
   tabId: string;
   artifactsDir?: string | undefined;
   projectDir?: string | null | undefined;
+  tempDir?: string | undefined;
 }):
-  | { ok: true; outputPath: string; format: 'png' | 'jpeg' }
+  | { ok: true; outputPath: string; format: 'png' | 'jpeg'; managedDefault: boolean }
   | { ok: false; message: string } {
   if (options.out === undefined || options.out === null || options.out === '') {
     if (!options.artifactsDir) {
@@ -289,7 +319,7 @@ export function resolveScreenshotOutput(options: {
     const dir = path.join(options.artifactsDir, 'browser-captures', sanitizePathSegment(options.projectId));
     const idx = browserTabIndex(options.tabId) || 1;
     const filename = `browser-${Date.now()}-tab${idx}-${randomUUID().slice(0, 8)}.png`;
-    return { ok: true, outputPath: path.join(dir, filename), format: 'png' };
+    return { ok: true, outputPath: path.join(dir, filename), format: 'png', managedDefault: true };
   }
 
   if (typeof options.out !== 'string' || !options.out.trim()) {
@@ -302,22 +332,71 @@ export function resolveScreenshotOutput(options: {
       return { ok: false, message: 'relative --out path requires a resolved project directory; pass an absolute path' };
     }
     candidate = path.resolve(options.projectDir, candidate);
+  } else {
+    candidate = path.resolve(candidate);
   }
 
   const ext = path.extname(candidate).toLowerCase();
+  let finalPath = candidate;
+  let format: 'png' | 'jpeg';
   if (ext === '') {
-    return { ok: true, outputPath: `${candidate}.png`, format: 'png' };
+    finalPath = `${candidate}.png`;
+    format = 'png';
+  } else if (ext === '.png') {
+    format = 'png';
+  } else if (ext === '.jpg' || ext === '.jpeg') {
+    format = 'jpeg';
+  } else {
+    return {
+      ok: false,
+      message: `unsupported screenshot extension "${ext}"; use .png, .jpg, or .jpeg`,
+    };
   }
-  if (ext === '.png') {
-    return { ok: true, outputPath: candidate, format: 'png' };
+
+  const allowedRoots = [
+    options.projectDir,
+    options.artifactsDir,
+    options.tempDir ?? os.tmpdir(),
+  ].filter((root): root is string => typeof root === 'string' && root.trim().length > 0);
+
+  if (!allowedRoots.some((root) => isPathInsideDirectory(finalPath, root))) {
+    return {
+      ok: false,
+      message: 'out path must stay inside the current project directory, OpenDesign artifacts directory, or system temp directory',
+    };
   }
-  if (ext === '.jpg' || ext === '.jpeg') {
-    return { ok: true, outputPath: candidate, format: 'jpeg' };
+
+  return { ok: true, outputPath: finalPath, format, managedDefault: false };
+}
+
+async function pruneOldDefaultScreenshots(dir: string, keepCount: number): Promise<void> {
+  if (!Number.isInteger(keepCount) || keepCount < 1) return;
+  try {
+    const entries = await fs.readdir(dir, { withFileTypes: true });
+    const imageFiles = entries
+      .filter((entry) => entry.isFile() && /\.(png|jpe?g)$/i.test(entry.name))
+      .map((entry) => path.join(dir, entry.name));
+    if (imageFiles.length <= keepCount) return;
+
+    const withStats = await Promise.all(
+      imageFiles.map(async (filePath) => {
+        try {
+          const stat = await fs.stat(filePath);
+          return { filePath, mtimeMs: stat.mtimeMs };
+        } catch {
+          return null;
+        }
+      }),
+    );
+    const sorted = withStats
+      .filter((item): item is { filePath: string; mtimeMs: number } => item !== null)
+      .sort((a, b) => b.mtimeMs - a.mtimeMs);
+
+    const stale = sorted.slice(keepCount);
+    await Promise.all(stale.map((item) => fs.unlink(item.filePath).catch(() => {})));
+  } catch {
+    // Best-effort cleanup; never fail a screenshot call on housekeeping error.
   }
-  return {
-    ok: false,
-    message: `unsupported screenshot extension "${ext}"; use .png, .jpg, or .jpeg`,
-  };
 }
 
 export function parseMaxChars(raw: unknown): { ok: true; value: number } | { ok: false; message: string } {
@@ -448,8 +527,26 @@ function nextCommandNonce(): number {
 
 interface PendingBrowserRequest {
   projectId: string;
+  expectedResponders: number;
+  errorCount: number;
+  bestError: BrowserToolCallbackPayload | null;
   resolve: (payload: BrowserToolCallbackPayload) => void;
   timer: NodeJS.Timeout;
+}
+
+function isLowPriorityMultiWindowError(code: string | undefined): boolean {
+  return code === 'DESKTOP_WEBVIEW_REQUIRED' || code === 'BROWSER_TAB_NOT_FOUND';
+}
+
+function choosePreferredBrowserError(
+  existing: BrowserToolCallbackPayload | null,
+  incoming: BrowserToolCallbackPayload,
+): BrowserToolCallbackPayload {
+  if (!existing) return incoming;
+  const existingLow = isLowPriorityMultiWindowError(existing.error?.code);
+  const incomingLow = isLowPriorityMultiWindowError(incoming.error?.code);
+  if (existingLow && !incomingLow) return incoming;
+  return existing;
 }
 
 function statusForFrontendError(code: string | undefined, explicitStatus: number | undefined): number {
@@ -480,6 +577,8 @@ export function registerWorkspaceBrowserToolRoutes(
   const { authorizeToolRequest, requestProjectOverride } = ctx.auth;
   const { sendApiError, isLocalSameOrigin, resolvedPortRef } = ctx.http;
   const commandTimeoutMs = ctx.commandTimeoutMs ?? DEFAULT_BROWSER_COMMAND_TIMEOUT_MS;
+  const maxCachedScreenshots =
+    ctx.maxCachedScreenshotsPerProject ?? DEFAULT_MAX_CACHED_SCREENSHOTS_PER_PROJECT;
   const pendingRequests = new Map<string, PendingBrowserRequest>();
 
   const ensureActiveWindow = (res: Response, projectId: string): boolean => {
@@ -526,7 +625,17 @@ export function registerWorkspaceBrowserToolRoutes(
         }
       };
 
+      const expectedResponders = Math.max(
+        1,
+        ctx.events.countActiveProjectWindows?.(projectId) ?? 1,
+      );
+
       const timer = setTimeout(() => {
+        const current = pendingRequests.get(requestId);
+        if (current?.bestError) {
+          finish(current.bestError);
+          return;
+        }
         finish({
           ok: false,
           error: {
@@ -538,7 +647,14 @@ export function registerWorkspaceBrowserToolRoutes(
       }, commandTimeoutMs);
       timer.unref?.();
 
-      pendingRequests.set(requestId, { projectId, resolve: finish, timer });
+      pendingRequests.set(requestId, {
+        projectId,
+        expectedResponders,
+        errorCount: 0,
+        bestError: null,
+        resolve: finish,
+        timer,
+      });
       if (res && typeof res.on === 'function') {
         res.on('close', onResponseClose);
       }
@@ -579,8 +695,6 @@ export function registerWorkspaceBrowserToolRoutes(
       if (!pending || pending.projectId !== projectId) {
         return sendApiError(res, 404, 'REQUEST_NOT_FOUND', 'browser tool request not found or already completed');
       }
-      clearTimeout(pending.timer);
-      pendingRequests.delete(requestId);
 
       const ok = body.ok === true;
       const data = body.data && typeof body.data === 'object' && !Array.isArray(body.data)
@@ -597,11 +711,22 @@ export function registerWorkspaceBrowserToolRoutes(
           }
         : undefined;
 
-      pending.resolve({
+      const callbackPayload: BrowserToolCallbackPayload = {
         ok,
         ...(data ? { data } : {}),
         ...(error ? { error } : {}),
-      });
+      };
+
+      if (ok) {
+        pending.resolve(callbackPayload);
+        return res.json({ ok: true });
+      }
+
+      pending.errorCount += 1;
+      pending.bestError = choosePreferredBrowserError(pending.bestError, callbackPayload);
+      if (pending.errorCount >= pending.expectedResponders) {
+        pending.resolve(pending.bestError);
+      }
       res.json({ ok: true });
     } catch (error) {
       sendApiError(res, 500, 'INTERNAL_ERROR', error instanceof Error ? error.message : String(error));
@@ -1059,6 +1184,9 @@ export function registerWorkspaceBrowserToolRoutes(
 
       await fs.mkdir(path.dirname(output.outputPath), { recursive: true });
       await fs.writeFile(output.outputPath, parsedImage.buffer);
+      if (output.managedDefault) {
+        await pruneOldDefaultScreenshots(path.dirname(output.outputPath), maxCachedScreenshots);
+      }
 
       const width = typeof data.width === 'number' && Number.isFinite(data.width) ? Math.round(data.width) : 0;
       const height = typeof data.height === 'number' && Number.isFinite(data.height) ? Math.round(data.height) : 0;

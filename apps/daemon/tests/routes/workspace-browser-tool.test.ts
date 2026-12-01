@@ -32,10 +32,12 @@ async function makeTempDir(prefix: string): Promise<string> {
 function createRouteHarness(options: {
   initialTabs?: ProjectTabsState;
   hasActiveWindow?: boolean;
+  activeWindowCount?: number;
   projectExists?: boolean;
   artifactsDir?: string;
   projectDir?: string;
   commandTimeoutMs?: number;
+  maxCachedScreenshotsPerProject?: number;
   onEmit?: (
     payload: ProjectBrowserCommandSsePayload,
     postCallback: (projectId: string, body: Record<string, unknown>) => Promise<JsonResult>,
@@ -118,6 +120,7 @@ function createRouteHarness(options: {
     },
     events: {
       hasActiveProjectWindow: () => activeWindow,
+      countActiveProjectWindows: () => (activeWindow ? (options.activeWindowCount ?? 1) : 0),
       emitProjectEvent: (_projectId, payload) => {
         if (!activeWindow) return false;
         emittedEvents.push(payload);
@@ -128,6 +131,9 @@ function createRouteHarness(options: {
       },
     },
     ...(options.commandTimeoutMs !== undefined ? { commandTimeoutMs: options.commandTimeoutMs } : {}),
+    ...(options.maxCachedScreenshotsPerProject !== undefined
+      ? { maxCachedScreenshotsPerProject: options.maxCachedScreenshotsPerProject }
+      : {}),
   });
 
   return {
@@ -513,5 +519,115 @@ describe('workspace browser tool routes', () => {
     const timeoutRes = await timeoutCtx.post('/api/tools/browser/text', {});
     expect(timeoutRes.status).toBe(504);
     expect(timeoutRes.body.error.code).toBe('BROWSER_COMMAND_TIMEOUT');
+  });
+
+  it('rejects --out paths outside project, artifacts, and temp directories', async () => {
+    const artifactsDir = await makeTempDir('od-browser-bound-art-');
+    const projectDir = await makeTempDir('od-browser-bound-proj-');
+    const ctx = createRouteHarness({
+      artifactsDir,
+      projectDir,
+      initialTabs: {
+        tabs: [],
+        active: '__browser__:1',
+        browserTabs: [{ id: '__browser__:1', label: 'Browser', url: 'https://example.com' }],
+      },
+    });
+
+    const escapeAbs = await ctx.post('/api/tools/browser/screenshot', {
+      out: path.join(os.homedir(), '.ssh', 'escape.png'),
+    });
+    expect(escapeAbs.status).toBe(400);
+    expect(escapeAbs.body.error.code).toBe('INVALID_OUTPUT_PATH');
+    expect(escapeAbs.body.error.message).toContain('must stay inside');
+
+    const escapeRel = await ctx.post('/api/tools/browser/screenshot', {
+      out: '../../../../../../etc/escape.png',
+    });
+    expect(escapeRel.status).toBe(400);
+    expect(escapeRel.body.error.code).toBe('INVALID_OUTPUT_PATH');
+  });
+
+  it('waits for desktop success when a web-only window fails first in multi-window sessions', async () => {
+    const ctx = createRouteHarness({
+      activeWindowCount: 2,
+      initialTabs: {
+        tabs: [],
+        active: '__browser__:1',
+        browserTabs: [{ id: '__browser__:1', label: 'Browser', url: 'https://example.com' }],
+      },
+      onEmit: (payload, postCallback) => {
+        if (payload.action === 'text') {
+          // Web-only tab replies first with DESKTOP_WEBVIEW_REQUIRED; desktop window replies second with success.
+          void postCallback('project-1', {
+            requestId: payload.requestId,
+            ok: false,
+            error: {
+              code: 'DESKTOP_WEBVIEW_REQUIRED',
+              message: 'Built-in browser text extraction requires the desktop app.',
+              status: 501,
+            },
+          }).then(() =>
+            postCallback('project-1', {
+              requestId: payload.requestId,
+              ok: true,
+              data: {
+                url: 'https://example.com',
+                title: 'Desktop Page',
+                text: 'Desktop content wins',
+                truncated: false,
+                hasCanvas: false,
+              },
+            }),
+          );
+        }
+      },
+    });
+
+    const res = await ctx.post('/api/tools/browser/text', {});
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      tabId: '__browser__:1',
+      title: 'Desktop Page',
+      text: 'Desktop content wins',
+    });
+  });
+
+  it('prunes old default screenshots beyond maxCachedScreenshotsPerProject', async () => {
+    const artifactsDir = await makeTempDir('od-browser-prune-');
+    const ctx = createRouteHarness({
+      artifactsDir,
+      maxCachedScreenshotsPerProject: 2,
+      initialTabs: {
+        tabs: [],
+        active: '__browser__:1',
+        browserTabs: [{ id: '__browser__:1', label: 'Browser', url: 'https://lap.qq.com/c/1' }],
+      },
+      onEmit: (payload, postCallback) => {
+        if (payload.action === 'screenshot') {
+          void postCallback('project-1', {
+            requestId: payload.requestId,
+            ok: true,
+            data: {
+              url: 'https://lap.qq.com/c/1',
+              title: 'Canvas',
+              dataUrl: `data:image/png;base64,${SAMPLE_PNG_BASE64}`,
+              width: 100,
+              height: 100,
+            },
+          });
+        }
+      },
+    });
+
+    for (let i = 0; i < 4; i += 1) {
+      const res = await ctx.post('/api/tools/browser/screenshot', {});
+      expect(res.status).toBe(200);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    const captureDir = path.join(artifactsDir, 'browser-captures', 'project-1');
+    const remaining = await fs.readdir(captureDir);
+    expect(remaining).toHaveLength(2);
   });
 });

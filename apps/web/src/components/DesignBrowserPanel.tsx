@@ -1060,6 +1060,13 @@ export function DesignBrowserPanel({
         }
       },
       isBlank: () => isBlankRef.current,
+      isLoading: () => {
+        try {
+          return Boolean(webviewNode?.isLoading?.());
+        } catch {
+          return false;
+        }
+      },
       executeJavaScript: (code, gesture) =>
         webviewNode ? webviewNode.executeJavaScript(code, gesture) : null,
       downloadPageSnapshot: () => savePageSnapshot({ openAfterSave: false }),
