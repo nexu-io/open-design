@@ -70,7 +70,7 @@ function catalogPage(overrides: Partial<McpCatalogResponse> = {}): McpCatalogRes
 
 interface Setup {
   catalogEnabled?: boolean;
-  catalog?: () => Response;
+  catalog?: (url: string) => Response | Promise<Response>;
 }
 
 function setup({ catalogEnabled = true, catalog = () => jsonResponse(catalogPage()) }: Setup = {}) {
@@ -87,7 +87,7 @@ function setup({ catalogEnabled = true, catalog = () => jsonResponse(catalogPage
         catalogEnabled,
       });
     }
-    if (url.startsWith('/api/mcp/catalog')) return catalog();
+    if (url.startsWith('/api/mcp/catalog')) return catalog(url);
     if (url.startsWith('/api/mcp/oauth/status')) return jsonResponse({ connected: false });
     return jsonResponse({});
   });
@@ -222,5 +222,26 @@ describe('McpClientSection online catalog', () => {
       .map(([input]) => String(input))
       .filter((u) => u.startsWith('/api/mcp/catalog'));
     expect(catalogUrls[1]).toContain('cursor=page-2');
+  });
+
+  it('re-enables Load more when a new search starts while a page is loading', async () => {
+    setup({
+      catalog: (url) => {
+        if (url.includes('cursor=')) return new Promise<Response>(() => {});
+        return jsonResponse(catalogPage({ servers: [REMOTE_ENTRY], nextCursor: 'page-2' }));
+      },
+    });
+    await openCatalog();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Load more/i }));
+    await waitFor(() =>
+      expect((screen.getByRole('button', { name: /Loading/i }) as HTMLButtonElement).disabled).toBe(true),
+    );
+
+    fireEvent.change(screen.getByRole('searchbox', { name: /Search the catalog/i }), {
+      target: { value: 'weather' },
+    });
+    const more = await screen.findByRole('button', { name: /Load more/i }, { timeout: 2000 });
+    expect((more as HTMLButtonElement).disabled).toBe(false);
   });
 });

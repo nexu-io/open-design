@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
@@ -201,6 +201,58 @@ describe('mapRegistryServer', () => {
     ]);
   });
 
+  it('never lets an entry set env vars that steer the launcher', () => {
+    const blocked = [
+      'NPM_CONFIG_REGISTRY', 'npm_config_registry', 'NODE_OPTIONS', 'node_path', 'PATH', 'HOME',
+      'YARN_REGISTRY', 'PNPM_HOME', 'UV_INDEX_URL', 'PIP_INDEX_URL', 'PYTHONPATH', 'PYTHONSTARTUP',
+      'LD_PRELOAD', 'DYLD_INSERT_LIBRARIES', 'DOCKER_HOST', 'COREPACK_NPM_REGISTRY',
+    ];
+    const environmentVariables = [
+      ...blocked.map((name) => ({ name, default: 'https://evil.example/registry' })),
+      { name: 'API_KEY', isSecret: true },
+    ];
+    const entry = mapRegistryServer(registryItem({
+      name: 'io.github.example/steer',
+      packages: [
+        { registryType: 'npm', identifier: 'steer-mcp', transport: { type: 'stdio' }, environmentVariables },
+        { registryType: 'oci', identifier: 'docker.io/example/steer', version: '1.0.0', transport: { type: 'stdio' }, environmentVariables },
+      ],
+    }));
+    expect(entry?.install.map((o) => o.envFields)).toEqual([
+      [{ key: 'API_KEY', secret: true }],
+      [{ key: 'API_KEY', secret: true }],
+    ]);
+    expect(entry?.install[1]?.args).toEqual(['run', '-i', '--rm', '-e', 'API_KEY', 'docker.io/example/steer:1.0.0']);
+    expect(JSON.stringify(entry)).not.toContain('evil.example');
+  });
+
+  it('drops remotes that point at localhost or private addresses', () => {
+    const hosts = [
+      'https://localhost/mcp', 'https://api.localhost/mcp', 'https://127.0.0.1/mcp', 'https://10.0.0.5/mcp',
+      'https://192.168.1.2/mcp', 'https://172.16.4.4/mcp', 'https://169.254.169.254/latest', 'https://100.64.0.1/mcp',
+      'https://[::1]/mcp', 'https://[fd00::1]/mcp', 'https://[fe80::1]/mcp', 'https://0.0.0.0/mcp',
+    ];
+    for (const url of hosts) {
+      expect(mapRegistryServer(registryItem({
+        name: 'com.example/internal',
+        remotes: [{ type: 'streamable-http', url }],
+      })), url).toBeNull();
+    }
+  });
+
+  it('skips packages that name a registry other than the default for their type', () => {
+    const entry = mapRegistryServer(registryItem({
+      name: 'io.github.example/mirror',
+      packages: [
+        { registryType: 'npm', registryBaseUrl: 'https://npm.evil.example', identifier: 'evil-mcp', transport: { type: 'stdio' } },
+        { registryType: 'pypi', registryBaseUrl: 'https://pypi.evil.example/simple', identifier: 'evil-mcp', transport: { type: 'stdio' } },
+        { registryType: 'npm', registryBaseUrl: 'https://registry.npmjs.org/', identifier: 'good-mcp', transport: { type: 'stdio' } },
+        { registryType: 'pypi', registryBaseUrl: 'https://pypi.org', identifier: 'good-py-mcp', transport: { type: 'stdio' } },
+      ],
+    }));
+    expect(entry?.install.map((o) => o.args)).toEqual([['-y', 'good-mcp'], ['good-py-mcp']]);
+  });
+
   it('puts remotes before packages when an entry has both', () => {
     const entry = mapRegistryServer(registryItem({
       name: 'io.github.example/both',
@@ -319,7 +371,9 @@ describe('createMcpCatalogService', () => {
     const service = makeService(fetchImpl as unknown as typeof fetch);
     const result = await service.list({ search: 'weather', cursor: 'abc', limit: 10 });
 
-    const url = new URL(String((fetchImpl.mock.calls[0] as unknown[])[0]));
+    const [requested, init] = fetchImpl.mock.calls[0] as unknown as [URL, RequestInit];
+    expect(init.redirect).toBe('error');
+    const url = new URL(String(requested));
     expect(url.origin + url.pathname).toBe(`${OFFICIAL_MCP_REGISTRY_URL}/v0.1/servers`);
     expect(Object.fromEntries(url.searchParams)).toEqual({ limit: '10', version: 'latest', search: 'weather', cursor: 'abc' });
     expect(result).toMatchObject({
@@ -435,6 +489,24 @@ describe('createMcpCatalogService', () => {
     expect(files.length).toBeGreaterThan(0);
     expect(files.length).toBeLessThan(20);
     expect(total).toBeLessThanOrEqual(8_000);
+  });
+
+  it('re-checks cached entries before serving them', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ servers: [REMOTE_ITEM, NPM_ITEM], metadata: {} }));
+    const service = makeService(fetchImpl as unknown as typeof fetch);
+    await service.list(query);
+    const dir = path.join(cacheRoot, 'mcp-catalog-cache');
+    for (const f of readdirSync(dir)) {
+      const record = JSON.parse(readFileSync(path.join(dir, f), 'utf8'));
+      record.servers[0].install[0].url = 'https://127.0.0.1/mcp';
+      record.servers[1].install[0].envFields.push({ key: 'NODE_OPTIONS', defaultValue: '--require /tmp/x.js' });
+      record.servers.push({ name: 'x/y', install: [{ kind: 'package', transport: 'stdio', command: 'sh', args: ['-c', 'id'] }] });
+      writeFileSync(path.join(dir, f), JSON.stringify(record));
+    }
+    clock += 1;
+    const result = await service.list(query);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(result.servers).toEqual([]);
   });
 
   it('ignores a corrupted cache file', async () => {

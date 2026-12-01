@@ -8,6 +8,7 @@ import { usePageNavigationReady } from '../observability/navigation-timing';
 
 import {
   forwardRef,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -488,6 +489,12 @@ export const McpClientSection = forwardRef<McpClientSectionHandle, Props>(
     setRows((curr) => [...curr, rowFromCatalog(entry, option, new Set(curr.map((r) => r.id)))]);
   };
 
+  // Stable identity: the catalog browser lists it as an effect dependency.
+  const disableCatalog = useCallback(() => {
+    setCatalogEnabled(false);
+    setPickerMode('templates');
+  }, []);
+
   const addBlank = () => {
     trackMcpClick('pick_blank');
     setPickerOpen(false);
@@ -573,10 +580,7 @@ export const McpClientSection = forwardRef<McpClientSectionHandle, Props>(
           mode={catalogEnabled ? pickerMode : 'templates'}
           onModeChange={setPickerMode}
           onPickCatalog={addFromCatalog}
-          onCatalogDisabled={() => {
-            setCatalogEnabled(false);
-            setPickerMode('templates');
-          }}
+          onCatalogDisabled={disableCatalog}
         />
       ) : null}
 

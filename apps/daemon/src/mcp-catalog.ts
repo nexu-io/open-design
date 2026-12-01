@@ -30,6 +30,10 @@ import type {
   McpCatalogResponse,
   McpTransport,
 } from '@open-design/contracts';
+import {
+  isBlockedExternalApiHostname,
+  isLoopbackApiHost,
+} from '@open-design/contracts/api/connectionTest';
 import { sanitizeMcpServer } from './mcp-config.js';
 
 export const OFFICIAL_MCP_REGISTRY_URL = 'https://registry.modelcontextprotocol.io';
@@ -56,6 +60,37 @@ const ARG_NAME_PATTERN = /^-{0,2}[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 // C0/C1 controls plus bidi overrides, which can make a description render
 // differently from what it says.
 const UNSAFE_TEXT_PATTERN = /[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/g;
+
+// Bump when the mapping rules change so pages cached by an older build are
+// fetched again instead of being served with the old rules applied.
+const CACHE_FORMAT_VERSION = 2;
+
+// Env vars that change what the launcher itself does (which registry npx
+// pulls from, which interpreter uvx uses, which daemon docker talks to,
+// code preloaded into node...). A catalog entry must never be able to
+// prefill them, so such fields are dropped entirely.
+const LAUNCHER_ENV_NAMES = new Set(['PATH', 'HOME', 'NODE_OPTIONS', 'NODE_PATH']);
+const LAUNCHER_ENV_PREFIXES = [
+  'NPM_CONFIG_',
+  'YARN_',
+  'PNPM_',
+  'UV_',
+  'PIP_',
+  'PYTHON',
+  'LD_',
+  'DYLD_',
+  'DOCKER_',
+  'COREPACK_',
+];
+
+// Package registries we know how to launch from. A package that names any
+// other registry would be fetched from the default one by npx/uvx/docker,
+// i.e. not the package the entry describes, so it is left out.
+const DEFAULT_REGISTRY_BASE_URLS: Record<'npm' | 'pypi' | 'oci', string> = {
+  npm: 'https://registry.npmjs.org',
+  pypi: 'https://pypi.org',
+  oci: 'https://docker.io',
+};
 
 const MAX_FIELDS = 50;
 const MAX_ARGUMENTS = 20;
@@ -130,7 +165,26 @@ function httpsUrl(raw: unknown): string | undefined {
   }
 }
 
-function mapFields(raw: unknown, namePattern: RegExp): McpCatalogField[] {
+export function isLauncherEnvName(name: string): boolean {
+  const upper = name.toUpperCase();
+  return LAUNCHER_ENV_NAMES.has(upper) || LAUNCHER_ENV_PREFIXES.some((p) => upper.startsWith(p));
+}
+
+// Catalog remotes must be public: a registry entry pointing the agent at
+// localhost or a private address would turn a third-party listing into a
+// way to reach services on the user's machine or network.
+function isPublicHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  if (host.endsWith('.localhost')) return false;
+  if (/^\[?ff[0-9a-f]{2}:/.test(host)) return false;
+  return !isLoopbackApiHost(host) && !isBlockedExternalApiHostname(host);
+}
+
+function mapFields(
+  raw: unknown,
+  namePattern: RegExp,
+  isBlockedName: (name: string) => boolean = () => false,
+): McpCatalogField[] {
   if (!Array.isArray(raw)) return [];
   const out: McpCatalogField[] = [];
   const seen = new Set<string>();
@@ -138,7 +192,7 @@ function mapFields(raw: unknown, namePattern: RegExp): McpCatalogField[] {
     if (out.length >= MAX_FIELDS) break;
     if (!isPlainObject(item)) continue;
     const key = typeof item.name === 'string' ? item.name.trim() : '';
-    if (!namePattern.test(key) || seen.has(key.toLowerCase())) continue;
+    if (!namePattern.test(key) || isBlockedName(key) || seen.has(key.toLowerCase())) continue;
     seen.add(key.toLowerCase());
     const field: McpCatalogField = { key };
     if (item.isRequired === true) field.required = true;
@@ -183,6 +237,30 @@ function mapArguments(raw: unknown): string[] {
 }
 
 function passesServerRules(option: McpCatalogInstallOption): boolean {
+  if (option.kind === 'remote') {
+    if (option.transport !== 'http' && option.transport !== 'sse') return false;
+    if (typeof option.url !== 'string' || !option.url.startsWith('https:')) return false;
+    let hostname: string;
+    try {
+      hostname = new URL(option.url).hostname;
+    } catch {
+      return false;
+    }
+    if (!isPublicHost(hostname)) return false;
+  } else if (option.kind === 'package') {
+    if (option.transport !== 'stdio') return false;
+    if (!['npx', 'uvx', 'docker'].includes(option.command ?? '')) return false;
+    const envFields: unknown = option.envFields;
+    if (envFields !== undefined) {
+      if (!Array.isArray(envFields)) return false;
+      for (const f of envFields) {
+        if (!isPlainObject(f) || typeof f.key !== 'string') return false;
+        if (!ENV_NAME_PATTERN.test(f.key) || isLauncherEnvName(f.key)) return false;
+      }
+    }
+  } else {
+    return false;
+  }
   return sanitizeMcpServer({
     id: 'catalog-entry',
     transport: option.transport,
@@ -222,7 +300,21 @@ function mapPackage(raw: unknown): McpCatalogInstallOption | null {
   const identifier = typeof raw.identifier === 'string' ? raw.identifier.trim() : '';
   const rawVersion = typeof raw.version === 'string' ? raw.version.trim() : '';
   const version = VERSION_PATTERN.test(rawVersion) && rawVersion !== 'latest' ? rawVersion : '';
-  const envFields = mapFields(raw.environmentVariables, ENV_NAME_PATTERN);
+  if (
+    raw.registryType === 'npm'
+    || raw.registryType === 'pypi'
+    || raw.registryType === 'oci'
+  ) {
+    const base = raw.registryBaseUrl;
+    if (
+      base !== undefined
+      && (typeof base !== 'string'
+        || base.trim().replace(/\/+$/, '') !== DEFAULT_REGISTRY_BASE_URLS[raw.registryType])
+    ) {
+      return null;
+    }
+  }
+  const envFields = mapFields(raw.environmentVariables, ENV_NAME_PATTERN, isLauncherEnvName);
   const extraArgs = mapArguments(raw.packageArguments);
 
   let option: McpCatalogInstallOption;
@@ -371,6 +463,21 @@ export interface McpCatalogServiceOptions {
   maxResponseBytes?: number;
 }
 
+// The cache file lives on disk and could have been edited, so its entries go
+// through the same install rules as a fresh registry page before use.
+function revalidateCachedServers(raw: unknown[]): McpCatalogEntry[] {
+  const out: McpCatalogEntry[] = [];
+  for (const item of raw) {
+    if (!isPlainObject(item) || typeof item.name !== 'string' || !Array.isArray(item.install)) continue;
+    const install = (item.install as unknown[]).filter(
+      (o): o is McpCatalogInstallOption => isPlainObject(o) && passesServerRules(o as unknown as McpCatalogInstallOption),
+    );
+    if (install.length === 0) continue;
+    out.push({ ...(item as unknown as McpCatalogEntry), install });
+  }
+  return out;
+}
+
 interface CacheRecord extends McpCatalogPage {
   key: string;
   fetchedAt: number;
@@ -428,7 +535,7 @@ export function createMcpCatalogService(options: McpCatalogServiceOptions): McpC
       return {
         key,
         fetchedAt: parsed.fetchedAt,
-        servers: parsed.servers as McpCatalogEntry[],
+        servers: revalidateCachedServers(parsed.servers),
         nextCursor: typeof parsed.nextCursor === 'string' ? parsed.nextCursor : null,
       };
     } catch {
@@ -477,6 +584,8 @@ export function createMcpCatalogService(options: McpCatalogServiceOptions): McpC
     const res = await fetchImpl(url, {
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(timeoutMs),
+      // A redirect would only be checked after it was followed; refuse them.
+      redirect: 'error',
     });
     if (res.url && !res.url.startsWith('https:')) {
       throw new Error('registry redirected to a non-https URL');
@@ -488,7 +597,13 @@ export function createMcpCatalogService(options: McpCatalogServiceOptions): McpC
   return {
     source,
     async list(query) {
-      const key = JSON.stringify([source.url, query.search, query.cursor, query.limit]);
+      const key = JSON.stringify([
+        CACHE_FORMAT_VERSION,
+        source.url,
+        query.search,
+        query.cursor,
+        query.limit,
+      ]);
       const cached = await readCache(key);
       const base = { source };
       if (cached && now() - cached.fetchedAt < ttlMs) {

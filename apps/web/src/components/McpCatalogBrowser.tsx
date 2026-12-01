@@ -50,7 +50,10 @@ export function McpCatalogBrowser({ onInstall, onDisabled }: Props) {
 
   useEffect(() => {
     const ctrl = new AbortController();
+    // A new search drops any "Load more" still in flight; reset its flag
+    // here too, since the aborted request will not clear it.
     moreAbort.current?.abort();
+    setLoadingMore(false);
     setLoading(true);
     setFailed(false);
     void (async () => {
@@ -74,7 +77,7 @@ export function McpCatalogBrowser({ onInstall, onDisabled }: Props) {
       }
     })();
     return () => ctrl.abort();
-  }, [debounced]);
+  }, [debounced, onDisabled]);
 
   const loadMore = async () => {
     if (!nextCursor || loadingMore) return;
