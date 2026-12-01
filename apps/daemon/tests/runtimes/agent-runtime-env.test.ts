@@ -334,6 +334,8 @@ describe('agent runtime tool environment', () => {
     expect(prompt).toContain('do not print, persist, or override it');
     expect(prompt).toContain('tools browser open --url <url>');
     expect(prompt).toContain('tools browser list');
+    expect(prompt).toContain('Proactive canvas and preview opening');
+    expect(prompt).toContain('edit_url');
     expect(prompt).toContain('tools browser text [--tab-id <id>] [--max-chars <n>]');
     expect(prompt).toContain('tools browser screenshot [--tab-id <id>] [--out <path>]');
     expect(prompt).toContain('ego-browser');
