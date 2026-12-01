@@ -632,8 +632,10 @@ export const SearchableModelSelect = forwardRef<
           <span className="model-select-searchable__value-label">
             {/* Same name the option rows show, so the readout cannot say
                 `deepseek-v4-pro` about a row that called itself `v4-pro`.
-                Outside the company-grouped catalog the label IS the id the
-                request will carry (BYOK), so it stays verbatim. */}
+                Outside the company-grouped catalog the caller's label stays
+                verbatim. For BYOK that is either the bare id or, when the
+                endpoint returned a display name, the caller's `name (id)`
+                text, so the id the request will carry stays visible. */}
             {selectedOption
               ? groupByCompany
                 ? modelVersionLabel(selectedOption.id, selectedOption.label)

@@ -167,6 +167,12 @@ describe('discovered output limits', () => {
     expect(modelMaxTokensDefault('large', gateway)).toBe(MAX_MAX_TOKENS);
   });
 
+  it('keeps an advertised limit below MIN_MAX_TOKENS instead of raising it', () => {
+    rememberDiscoveredOutputLimits(gateway, [{ id: 'tiny', maxOutputTokens: 512 }]);
+    expect(512).toBeLessThan(MIN_MAX_TOKENS);
+    expect(modelMaxTokensDefault('tiny', gateway)).toBe(512);
+  });
+
   it('still lets a valid user override win', () => {
     rememberDiscoveredOutputLimits(gateway, [{ id: 'my-pool', maxOutputTokens: 32000 }]);
     const cfg = { model: 'my-pool', apiProtocol: 'openai' as const, baseUrl: gateway.baseUrl };

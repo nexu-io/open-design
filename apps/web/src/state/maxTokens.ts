@@ -104,8 +104,10 @@ function endpointKey(endpoint: DiscoveryEndpoint | undefined): string | null {
   return protocol && baseUrl ? `${protocol}|${baseUrl}` : null;
 }
 
-// Same bound the Settings override uses, so a default never lands outside
-// what the user could type there.
+// Only the upper bound of the Settings override is applied: a huge advertised
+// limit is capped at MAX_MAX_TOKENS. A limit below MIN_MAX_TOKENS is kept on
+// purpose, because the endpoint is saying that is all the model can produce
+// and raising it would make the request fail.
 function boundedLimit(value: unknown): number | undefined {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {
     return undefined;

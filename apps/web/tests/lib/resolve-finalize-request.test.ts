@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   buildFinalizeCredentialsMissingToast,
@@ -6,6 +6,10 @@ import {
   isFinalizeByokConfigured,
 } from '../../src/lib/resolve-finalize-request';
 import { DEFAULT_CONFIG } from '../../src/state/config';
+import {
+  rememberDiscoveredOutputLimits,
+  resetDiscoveredOutputLimitsForTests,
+} from '../../src/state/maxTokens';
 
 describe('resolve-finalize-request', () => {
   it('returns null when BYOK credentials are missing', () => {
@@ -75,5 +79,71 @@ describe('resolve-finalize-request', () => {
         mode: 'api',
       }).message,
     ).toBe('Bad request — check the API key and model.');
+  });
+});
+
+describe('resolve-finalize-request max tokens', () => {
+  const baseUrl = 'http://localhost:20128/v1';
+
+  beforeEach(() => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+      removeItem: (key: string) => void store.delete(key),
+      clear: () => store.clear(),
+    });
+    resetDiscoveredOutputLimitsForTests();
+    rememberDiscoveredOutputLimits({ protocol: 'openai', baseUrl }, [
+      { id: 'coding-pool', maxOutputTokens: 32000 },
+    ]);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetDiscoveredOutputLimitsForTests();
+  });
+
+  it('passes the protocol and base URL through to the advertised limit', () => {
+    const request = buildFinalizeRequest({
+      ...DEFAULT_CONFIG,
+      mode: 'api',
+      apiProtocol: 'openai',
+      apiKey: 'sk-test',
+      baseUrl,
+      model: 'coding-pool',
+    });
+
+    expect(request).toMatchObject({ protocol: 'openai', baseUrl, model: 'coding-pool', maxTokens: 32000 });
+  });
+
+  it('uses the saved per-protocol endpoint when the top-level fields are empty', () => {
+    const request = buildFinalizeRequest({
+      ...DEFAULT_CONFIG,
+      mode: 'api',
+      apiProtocol: 'openai',
+      apiKey: '',
+      baseUrl: '',
+      model: '',
+      apiProtocolConfigs: {
+        openai: { apiKey: 'sk-test', baseUrl, model: 'coding-pool' },
+      },
+    });
+
+    expect(request).toMatchObject({ baseUrl, model: 'coding-pool', maxTokens: 32000 });
+  });
+
+  it('still prefers the user override', () => {
+    const request = buildFinalizeRequest({
+      ...DEFAULT_CONFIG,
+      mode: 'api',
+      apiProtocol: 'openai',
+      apiKey: 'sk-test',
+      baseUrl,
+      model: 'coding-pool',
+      maxTokens: 4096,
+    });
+
+    expect(request?.maxTokens).toBe(4096);
   });
 });
