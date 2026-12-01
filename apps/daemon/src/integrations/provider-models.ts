@@ -138,15 +138,67 @@ function extractOpenAiModels(data: unknown): ProviderModelOption[] {
 
 function openAiModelOption(item: unknown): ProviderModelOption | null {
   if (!item || typeof item !== 'object') return null;
-  const obj = item as { id?: unknown; metadata?: unknown };
+  const obj = item as {
+    id?: unknown;
+    display_name?: unknown;
+    name?: unknown;
+    metadata?: unknown;
+    max_output_tokens?: unknown;
+    top_provider?: unknown;
+  };
   const id = typeof obj?.id === 'string' ? obj.id : '';
   if (!id || !isOpenAiChatModelId(id)) return null;
   const metadata = extractModelMetadata(obj.metadata);
+  const maxOutputTokens = openAiMaxOutputTokens(obj);
   return {
     id,
-    label: id,
+    // Gateways (OpenRouter, LiteLLM, self-hosted routers) often return a
+    // readable name next to an opaque or operator-chosen id (#9225).
+    // uniqueModels() falls back to the id when this is blank.
+    label: firstString(obj.display_name, obj.name) ?? id,
     ...(metadata ? { metadata } : {}),
+    ...(maxOutputTokens ? { maxOutputTokens } : {}),
   };
+}
+
+function firstString(...values: unknown[]): string | undefined {
+  for (const value of values) {
+    if (typeof value === 'string' && value.trim()) return value;
+  }
+  return undefined;
+}
+
+// Upper bound for an advertised output ceiling. The largest output limits in
+// the vendored LiteLLM table are in the hundreds of thousands, so anything
+// past a million tokens is a unit mistake or garbage rather than a real
+// limit. The web client applies its own Max tokens bound on top of this.
+const MAX_ADVERTISED_OUTPUT_TOKENS = 1_000_000;
+
+function advertisedTokenLimit(value: unknown): number | undefined {
+  return typeof value === 'number' &&
+    Number.isSafeInteger(value) &&
+    value > 0 &&
+    value <= MAX_ADVERTISED_OUTPUT_TOKENS
+    ? value
+    : undefined;
+}
+
+// Output ceiling advertised by the endpoint itself. There is no standard
+// field for it in the OpenAI model object, so read the two shapes gateways
+// use in practice: a flat `max_output_tokens` and OpenRouter's
+// `top_provider.max_completion_tokens`.
+function openAiMaxOutputTokens(obj: {
+  max_output_tokens?: unknown;
+  top_provider?: unknown;
+}): number | undefined {
+  const topProvider =
+    obj.top_provider && typeof obj.top_provider === 'object'
+      ? (obj.top_provider as { max_completion_tokens?: unknown })
+      : undefined;
+  return (
+    advertisedTokenLimit(obj.max_output_tokens) ??
+    advertisedTokenLimit(topProvider?.max_completion_tokens)
+  );
 }
 
 function extractModelMetadata(value: unknown): ModelMetadata | null {

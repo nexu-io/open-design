@@ -1,3 +1,4 @@
+import { rememberDiscoveredOutputLimits } from '../state/maxTokens';
 import type {
   ProviderModelsRequest,
   ProviderModelsResponse,
@@ -47,9 +48,19 @@ async function postProviderModels(
   }
 }
 
-export function fetchProviderModels(
+export async function fetchProviderModels(
   input: ProviderModelsRequest,
   signal?: AbortSignal,
 ): Promise<ProviderModelsResponse> {
-  return postProviderModels(input, signal);
+  const result = await postProviderModels(input, signal);
+  // Every picker and Settings fetch goes through here, so this is the one
+  // place that keeps the advertised output ceilings in sync with the
+  // catalogue the user is looking at.
+  if (result.ok && result.models) {
+    rememberDiscoveredOutputLimits(
+      { protocol: input.protocol, baseUrl: input.baseUrl },
+      result.models,
+    );
+  }
+  return result;
 }

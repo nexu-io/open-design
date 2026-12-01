@@ -104,6 +104,16 @@ export function modelCompany(id: string): { key: string; name: string } {
 }
 
 /**
+ * Hover text for a model row that only shows the label. Gateways can return
+ * a display name next to an opaque id, and two ids can share one name, so the
+ * id stays reachable on hover whenever it differs from the label.
+ */
+export function modelOptionTitle(model: { id: string; label?: string | null }): string {
+  const label = model.label?.trim();
+  return label && label !== model.id ? `${label} (${model.id})` : model.id;
+}
+
+/**
  * Model name with the company token dropped — what the composer's model rows
  * and chip show (`claude-fable-5` → `fable-5`, `deepseek-v4-pro` → `v4-pro`).
  * The brand mark rendered beside the name already says which company it is, so

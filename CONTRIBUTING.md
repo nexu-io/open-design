@@ -206,11 +206,15 @@ Bar for merging:
 
 ## Updating model `max_tokens` metadata
 
-API-mode chat sends `max_tokens` to the upstream provider on every request. The web client picks that number from a three-tier lookup in [`apps/web/src/state/maxTokens.ts`](apps/web/src/state/maxTokens.ts):
+API-mode chat sends `max_tokens` to the upstream provider on every request. The web client picks that number from this lookup in [`apps/web/src/state/maxTokens.ts`](apps/web/src/state/maxTokens.ts):
 
 1. The user's explicit override in Settings, if set.
-2. Otherwise, the per-model default in [`apps/web/src/state/litellm-models.json`](apps/web/src/state/litellm-models.json) — a vendored slice of [BerriAI/litellm][litellm]'s `model_prices_and_context_window.json` (MIT). It covers ~2k chat models across Anthropic, OpenAI, DeepSeek, Groq, Together, Mistral, Gemini, Bedrock, Vertex, OpenRouter, and friends.
-3. Otherwise, `FALLBACK_MAX_TOKENS = 8192`.
+2. Otherwise, the OVERRIDES table in `maxTokens.ts` (see below).
+3. Otherwise, the per-model default in [`apps/web/src/state/litellm-models.json`](apps/web/src/state/litellm-models.json) — a vendored slice of [BerriAI/litellm][litellm]'s `model_prices_and_context_window.json` (MIT). It covers ~2k chat models across Anthropic, OpenAI, DeepSeek, Groq, Together, Mistral, Gemini, Bedrock, Vertex, OpenRouter, and friends.
+4. Otherwise, the output limit the provider itself advertised for that model in its `/models` catalogue, if it sent one. This only matters for ids neither table knows, such as gateway aliases or router combos.
+5. Otherwise, `FALLBACK_MAX_TOKENS = 8192`.
+
+Step 4 comes from model discovery. For OpenAI-compatible endpoints the daemon reads `max_output_tokens` or OpenRouter's `top_provider.max_completion_tokens` (positive safe integers up to one million) and returns it as `maxOutputTokens` from `/api/provider/models`. `fetchProviderModels()` in the web client records those values keyed by `${protocol}|${baseUrl}` and model id, caps them at `MAX_MAX_TOKENS`, and keeps them in localStorage under `open-design:discovered-output-limits:v1` so they survive a reload. Each fetch replaces the entry for that endpoint. Nothing here needs maintaining by hand.
 
 To pick up a newly-launched model, regenerate the vendored JSON:
 

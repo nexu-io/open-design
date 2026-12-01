@@ -90,6 +90,7 @@ import {
   normalizeAgentModelChoice,
 } from './agentModelSelection';
 import {
+  modelOptionTitle,
   modelVersionLabel,
   orderModelOptionsByAvailability,
   SearchableModelSelect,
@@ -1476,7 +1477,7 @@ export function InlineModelSwitcher({
                           /* A long catalog ellipsises these rows and many
                              share a prefix, so the full model name must stay
                              readable on hover. A locked row keeps its reason. */
-                          title={lockedHint ?? m.label}
+                          title={lockedHint ?? modelOptionTitle(m)}
                           className={
                             'inline-switcher__agent' +
                             (active ? ' is-active' : '') +

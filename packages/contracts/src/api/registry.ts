@@ -22,6 +22,8 @@ export interface AgentModelOption {
   outputPriceUsdPerMillion?: number;
   /** Provider/catalog-owned model picker metadata. */
   metadata?: ModelMetadata;
+  /** Output token ceiling advertised by the provider's model catalog, when it reports one. */
+  maxOutputTokens?: number;
   /** Raw Codex `additional_speed_tiers` values, when the CLI catalog exposes them. */
   additionalSpeedTiers?: string[];
   /** Service tiers supported by this model, keyed by Codex config id. */

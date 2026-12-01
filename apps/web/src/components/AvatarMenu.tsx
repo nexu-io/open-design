@@ -13,6 +13,7 @@ import {
   effectiveAgentModelChoice,
 } from './agentModelSelection';
 import {
+  modelOptionTitle,
   modelVersionLabel,
   orderModelOptionsByAvailability,
 } from './modelOptions';
@@ -812,7 +813,7 @@ export function AvatarMenu({
                           type="button"
                           role="radio"
                           aria-checked={active}
-                          title={model.label}
+                          title={modelOptionTitle(model)}
                           className={`avatar-model-option${active ? ' is-active' : ''}`}
                           data-testid={`avatar-model-option-${model.id}`}
                           onClick={() => {
