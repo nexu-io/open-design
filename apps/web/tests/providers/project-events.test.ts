@@ -289,6 +289,42 @@ describe('createProjectEventsConnection', () => {
     conn.close();
   });
 
+  it('forwards workspace-browser-command events from the project SSE stream', () => {
+    const seen: ProjectEvent[] = [];
+    const conn = createProjectEventsConnection(
+      'p1',
+      (evt) => seen.push(evt),
+      { EventSourceCtor: MockEventSource as unknown as typeof EventSource },
+    );
+    const es = MockEventSource.instances[0]!;
+    es.dispatch('workspace-browser-command', {
+      data: JSON.stringify({
+        type: 'workspace-browser-command',
+        projectId: 'p1',
+        action: 'open',
+        tabId: '__browser__:1',
+        url: 'https://lap.qq.com/canvas/1',
+        focus: true,
+        focusOnly: false,
+        nonce: 12345,
+      }),
+    });
+
+    expect(seen).toEqual([
+      {
+        type: 'workspace-browser-command',
+        projectId: 'p1',
+        action: 'open',
+        tabId: '__browser__:1',
+        url: 'https://lap.qq.com/canvas/1',
+        focus: true,
+        focusOnly: false,
+        nonce: 12345,
+      },
+    ]);
+    conn.close();
+  });
+
   it('reports connection status for poll-as-floor (ready → true, error → false)', () => {
     const statuses: boolean[] = [];
     const conn = createProjectEventsConnection(

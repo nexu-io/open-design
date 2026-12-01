@@ -98,6 +98,7 @@ to the **host**, not to either strategy — if a strategy is retired, these stay
 | Motion video export | Actual source/MP4 linkage, local audio and encoded-output checks run inside the exporter; no model-plan gate | ✅ selected motion skill | ✅ motion task profile |
 | Shared motion source player | Composition-only preview controls and persisted playback; suppressed during frame capture | ✅ motion source | ✅ motion source |
 | Motion `data-poster-time` | Agent-selected seconds; daemon validates the linked MP4 and freezes its frame with the composition dimensions | ✅ selected motion skill | ✅ motion task profile |
+| Built-in workspace browser (`od tools browser`) | `apps/daemon/src/routes/workspace-browser-tool.ts` → `/api/projects/:id/events` (`workspace-browser-command`) → `FileWorkspace` | ✅ shared `createAgentRuntimeToolPrompt` | ✅ shared `createAgentRuntimeToolPrompt` |
 | `.od-frames/` device shells | prototype device frames | ❌ | ✅ OD Next only |
 
 Two things to read off this table.

@@ -230,6 +230,7 @@ import {
   BRAND_BROWSER_TAB_ID,
   type BrandBrowserPageSnapshotResult,
 } from '../runtime/brand-browser-bridge';
+import { executeWorkspaceBrowserToolCommand } from '../runtime/workspace-browser-tools';
 import {
   BROWSER_PAGE_ARCHIVE_INDEX_FILE,
   BROWSER_SERIALIZE_HTML_SCRIPT,
@@ -2098,7 +2099,8 @@ function projectEventToAgentEvent(evt: ProjectEvent): LiveArtifactEventItem['eve
     // conversation re-read. It must be named here rather than left to fall
     // through — the tail of this function assumes whatever survives is a
     // live-artifact refresh and reads `evt.phase` off it.
-    evt.type === 'chat-artifact-refs-changed'
+    evt.type === 'chat-artifact-refs-changed' ||
+    evt.type === 'workspace-browser-command'
   ) {
     return null;
   }
@@ -5686,6 +5688,35 @@ export function ProjectView({
         // fences reject stale responses.
         collabCheckStatusNow();
       }
+      return;
+    }
+    if (evt.type === 'workspace-browser-command') {
+      if (evt.projectId !== project.id) return;
+      if (evt.action === 'text' || evt.action === 'screenshot') {
+        void executeWorkspaceBrowserToolCommand({
+          projectId: project.id,
+          event: evt,
+          focusTab: (tabId, url, nonce) => {
+            setBrowserOpenRequest({
+              tabId,
+              url,
+              nonce,
+              focus: true,
+              focusOnly: true,
+            });
+          },
+          getBrowserHandle: getBrandBrowser,
+        });
+        return;
+      }
+      setBrowserOpenRequest({
+        tabId: evt.tabId,
+        url: evt.url ?? '',
+        nonce: evt.nonce,
+        focus: evt.focus,
+        ...(evt.focusOnly ? { focusOnly: true } : {}),
+        ...(evt.action === 'refresh' ? { reload: true } : {}),
+      });
       return;
     }
     if (evt.type === 'conversation-created') {

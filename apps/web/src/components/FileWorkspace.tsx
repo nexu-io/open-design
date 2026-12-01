@@ -1174,6 +1174,10 @@ export interface BrowserOpenRequest {
    *  a background-throttled webview before reading its DOM (brand browser
    *  assist) WITHOUT reloading the page and re-triggering an anti-bot wall. */
   focusOnly?: boolean;
+  /** Whether to activate/foreground the target browser tab (defaults to true). */
+  focus?: boolean;
+  /** Reload an existing browser tab in place without changing its URL. */
+  reload?: boolean;
 }
 export interface BrowserAttentionRequest {
   action: 'download-page';
@@ -1532,7 +1536,7 @@ export function FileWorkspace({
     () => browserTabsFromState(tabsState.browserTabs),
   );
   const [browserNavigateRequests, setBrowserNavigateRequests] = useState<
-    Record<string, { url: string; nonce: number }>
+    Record<string, { url?: string; reload?: boolean; nonce: number }>
   >({});
   const [browserAttentionRequests, setBrowserAttentionRequests] = useState<
     Record<string, BrowserAttentionRequest>
@@ -1927,6 +1931,7 @@ export function FileWorkspace({
 
   function commitRequestedBrowserTab(request: BrowserOpenRequest) {
     const requestedTabId = request.tabId?.trim();
+    const shouldFocus = request.focus !== false;
     const normalizedUrl = normalizeBrowserAddress(request.url);
     const tabId =
       requestedTabId && isBrowserTabId(requestedTabId)
@@ -1936,20 +1941,34 @@ export function FileWorkspace({
     if (requestedIndex > 0) {
       browserTabSequenceRef.current = Math.max(browserTabSequenceRef.current, requestedIndex);
     }
+    if (request.reload && browserTabs.some((tab) => tab.id === tabId)) {
+      setBrowserNavigateRequests((current) => ({
+        ...current,
+        [tabId]: { reload: true, nonce: request.nonce },
+      }));
+      if (shouldFocus) {
+        setUploadError(null);
+        setActiveTab(tabId);
+        commitTabsState(workspaceTabsState(persistedTabs, tabId, browserTabs));
+      }
+      return;
+    }
     // Focus-only: the tab already exists and is parked on the (cleared) page —
     // just foreground it so its webview un-throttles, without issuing a navigate
     // request that would reload and re-trigger the anti-bot wall.
     if (request.focusOnly && browserTabs.some((tab) => tab.id === tabId)) {
-      setUploadError(null);
-      setActiveTab(tabId);
-      const attentionAction = request.attentionAction;
-      if (attentionAction) {
-        setBrowserAttentionRequests((current) => ({
-          ...current,
-          [tabId]: { action: attentionAction, nonce: request.nonce },
-        }));
+      if (shouldFocus) {
+        setUploadError(null);
+        setActiveTab(tabId);
+        const attentionAction = request.attentionAction;
+        if (attentionAction) {
+          setBrowserAttentionRequests((current) => ({
+            ...current,
+            [tabId]: { action: attentionAction, nonce: request.nonce },
+          }));
+        }
+        commitTabsState(workspaceTabsState(persistedTabs, tabId, browserTabs));
       }
-      commitTabsState(workspaceTabsState(persistedTabs, tabId, browserTabs));
       return;
     }
     const browserTitle = normalizedUrl && normalizedUrl !== 'about:blank'
@@ -1987,8 +2006,14 @@ export function FileWorkspace({
         [tabId]: { action: attentionAction, nonce: request.nonce },
       }));
     }
-    setActiveTab(tabId);
-    commitTabsState(workspaceTabsState(persistedTabs, tabId, nextTabs));
+    if (shouldFocus) {
+      setActiveTab(tabId);
+      commitTabsState(workspaceTabsState(persistedTabs, tabId, nextTabs));
+    } else {
+      commitTabsState(
+        workspaceTabsState(persistedTabs, tabsStateRef.current.active ?? activeTab, nextTabs),
+      );
+    }
   }
 
   function openBrowserTab() {

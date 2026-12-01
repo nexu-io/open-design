@@ -98,6 +98,29 @@ export interface ChatArtifactRefsChangedSsePayload {
   at?: number;
 }
 
+/**
+ * Emitted by the daemon on `/api/projects/:id/events` when an agent invokes
+ * the built-in workspace browser tool (`od tools browser ...`). The active
+ * ProjectView routes this payload into FileWorkspace's BrowserOpenRequest path
+ * so agent-opened tabs share the exact same tab state, history, and lifecycle
+ * as user-created browser tabs.
+ */
+export interface ProjectBrowserCommandSsePayload {
+  type: 'workspace-browser-command';
+  projectId: string;
+  action: 'open' | 'focus' | 'refresh' | 'text' | 'screenshot';
+  tabId: string;
+  url?: string;
+  focus: boolean;
+  focusOnly?: boolean;
+  label?: string;
+  title?: string;
+  requestId?: string;
+  maxChars?: number;
+  format?: 'png' | 'jpeg';
+  nonce: number;
+}
+
 export const CHAT_SSE_PROTOCOL_VERSION = 1;
 
 export interface ChatSseStartPayload {

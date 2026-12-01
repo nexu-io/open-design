@@ -25,6 +25,12 @@ export interface BrandBrowserPageSnapshotResult {
   message?: string;
 }
 
+export interface BrandBrowserViewportSnapshot {
+  dataUrl: string;
+  width: number;
+  height: number;
+}
+
 export interface BrandBrowserHandle {
   /** Run a script inside the tab's webview. Returns null on the cross-origin
    *  <iframe> fallback (web-only host), where guest DOM access is impossible. */
@@ -34,8 +40,15 @@ export interface BrandBrowserHandle {
    *  the lightweight capture the extraction flow reads back — page assets are
    *  not downloaded, since extraction only consumes the HTML + CSS. */
   downloadPageSnapshot?: () => Promise<BrandBrowserPageSnapshotResult>;
+  /** Capture the visible viewport of this browser tab via the desktop host
+   *  compositor (falling back to webview.capturePage). */
+  captureViewportSnapshot?: (format?: 'png' | 'jpeg') => Promise<BrandBrowserViewportSnapshot | null>;
   /** The webview's current committed URL. */
   getURL: () => string;
+  /** The webview's current document title. */
+  getTitle?: () => string;
+  /** True when the tab is still on about:blank / no page loaded. */
+  isBlank?: () => boolean;
   /** True only for the desktop Electron <webview>; false for the web-only
    *  cross-origin <iframe>, where the rendered DOM cannot be read. */
   isDesktopWebview: boolean;

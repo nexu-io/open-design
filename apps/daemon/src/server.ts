@@ -893,6 +893,7 @@ import { registerXaiRoutes } from './routes/xai.js';
 import { registerLiveArtifactRoutes } from './routes/live-artifact.js';
 import { registerDeliverableSyntaxToolRoutes } from './routes/deliverable-syntax-tool.js';
 import { registerDesignSystemToolRoutes } from './routes/design-system-tool.js';
+import { registerWorkspaceBrowserToolRoutes } from './routes/workspace-browser-tool.js';
 import { registerDeployRoutes, registerDeploymentCheckRoutes } from './routes/deploy.js';
 import { registerMediaRoutes } from './routes/media.js';
 import { registerProjectRoutes, registerProjectArtifactRoutes, registerProjectFileRoutes, registerProjectUploadRoutes, createEnforceWorkspaceProjectMutation } from './routes/project/index.js';
@@ -1948,6 +1949,13 @@ export function createAgentRuntimeToolPrompt(
   const tokenLine = toolTokenGrant?.token
     ? '- `OD_TOOL_TOKEN` is available in your environment for this run. Use it only through project wrapper commands; do not print, persist, or override it.'
     : '- `OD_TOOL_TOKEN` is not available for this run, so `/api/tools/*` wrapper commands may be unavailable.';
+  const browserLines = toolTokenGrant?.token
+    ? [
+        '- Built-in workspace browser: when the user asks to open a web page, URL, online canvas, or external link in OpenDesign, ALWAYS prefer OpenDesign\'s built-in workspace browser tool (`"$OD_NODE_BIN" "$OD_BIN" tools browser open --url <url>`, optional `--new-tab`, `--tab-id <id>`, `--no-focus`; also `tools browser list`, `tools browser focus --tab-id <id>`, `tools browser refresh --tab-id <id>`).',
+        '- Built-in browser inspection: when the user asks to read page text, check page content, or visually inspect a page/canvas/logged-in view inside OpenDesign\'s built-in browser, prefer `"$OD_NODE_BIN" "$OD_BIN" tools browser text [--tab-id <id>] [--max-chars <n>]` for readable text and `"$OD_NODE_BIN" "$OD_BIN" tools browser screenshot [--tab-id <id>] [--out <path>]` for a viewport capture (especially for Canvas/WebGL pages such as LightAI or visual design previews).',
+        '- Browser routing priority: do NOT substitute system `open`, bare links alone, or external browser skills (such as `ego-browser`) when opening, reading, or screenshotting a page in OpenDesign. Only use an external browser if the user explicitly asks for one or explicitly needs external-browser-only automation.',
+      ]
+    : [];
 
   return [
     '## Runtime tool environment',
@@ -1959,6 +1967,7 @@ export function createAgentRuntimeToolPrompt(
     '- On PowerShell use `& $env:OD_NODE_BIN $env:OD_BIN tools ...`; on cmd.exe use `"%OD_NODE_BIN%" "%OD_BIN%" tools ...`.',
     tokenLine,
     '- Prefer project wrapper commands through `OD_NODE_BIN` + `OD_BIN` over raw HTTP. The wrappers read these environment values automatically.',
+    ...browserLines,
     '- For dynamic Skill reads pass --workspace "$OD_WORKSPACE_ID" --workspace-member "$OD_WORKSPACE_MEMBER_ID" (use the corresponding environment-variable syntax on other shells). This pair is pinned to this run, not the UI\'s current Workspace. Both values are empty for unbound local runs; never substitute a different Workspace or member when either is missing.',
   ].join('\n');
 }
@@ -3294,6 +3303,9 @@ export async function startServer({
   // wall — well past 4mb for image/markup-heavy sites. Give it a dedicated limit
   // (registered before the global parser so it claims the body first).
   app.use('/api/brands/:id/extract-from-html', express.json({ limit: '32mb' }));
+  // Workspace browser tool callback carries full-viewport PNG/JPEG base64
+  // captures from the desktop webview (often >4mb on retina displays).
+  app.use('/api/projects/:id/browser-tool-results', express.json({ limit: '32mb' }));
   // A chat-scroll forensics capture carries the chat log's full `outerHTML`,
   // and the envelope carries two of them (`live` + `retained`), each truncated
   // renderer-side at 8MB. Registered here for the same reason as the two above
@@ -9891,6 +9903,27 @@ export async function startServer({
     http: httpDeps,
     paths: pathDeps,
     projects: { getProject: (id: string) => getProject(db, id) },
+  });
+  registerWorkspaceBrowserToolRoutes(app, {
+    auth: authDeps,
+    http: httpDeps,
+    paths: { ARTIFACTS_DIR },
+    projects: {
+      getProject: (id: string) => getProject(db, id),
+      listTabs: (projectId: string) => listTabs(db, projectId),
+      setTabs: (projectId: string, state) => setTabs(db, projectId, state),
+      resolveProjectDir: (projectId: string) => {
+        const project = getProject(db, projectId);
+        if (!project) return null;
+        return resolveProjectDir(PROJECTS_DIR, projectId, project.metadata);
+      },
+    },
+    events: {
+      hasActiveProjectWindow: (projectId: string) =>
+        (activeProjectEventSinks.get(projectId)?.size ?? 0) > 0,
+      emitProjectEvent: (projectId: string, payload) =>
+        emitProjectEvent(projectId, payload),
+    },
   });
   app.use('/artifacts', express.static(ARTIFACTS_DIR));
   app.use(

@@ -22,6 +22,12 @@ export const MOTION_REFERENCE_TOOL_ENDPOINT = '/api/tools/media/motion-reference
 export const MOTION_COMPARE_TOOL_ENDPOINT = '/api/tools/media/motion-compare';
 export const PROJECT_EXPORT_TOOL_ENDPOINT = '/api/projects/:id/export/:format';
 export const DELIVERABLE_SYNTAX_CHECK_TOOL_ENDPOINT = '/api/tools/deliverable-syntax/check';
+export const WORKSPACE_BROWSER_OPEN_TOOL_ENDPOINT = '/api/tools/browser/open';
+export const WORKSPACE_BROWSER_LIST_TOOL_ENDPOINT = '/api/tools/browser/list';
+export const WORKSPACE_BROWSER_FOCUS_TOOL_ENDPOINT = '/api/tools/browser/focus';
+export const WORKSPACE_BROWSER_REFRESH_TOOL_ENDPOINT = '/api/tools/browser/refresh';
+export const WORKSPACE_BROWSER_TEXT_TOOL_ENDPOINT = '/api/tools/browser/text';
+export const WORKSPACE_BROWSER_SCREENSHOT_TOOL_ENDPOINT = '/api/tools/browser/screenshot';
 
 export const CHAT_TOOL_ENDPOINTS = [
   '/api/tools/live-artifacts/create',
@@ -37,6 +43,12 @@ export const CHAT_TOOL_ENDPOINTS = [
   MOTION_REFERENCE_TOOL_ENDPOINT,
   MOTION_COMPARE_TOOL_ENDPOINT,
   DELIVERABLE_SYNTAX_CHECK_TOOL_ENDPOINT,
+  WORKSPACE_BROWSER_OPEN_TOOL_ENDPOINT,
+  WORKSPACE_BROWSER_LIST_TOOL_ENDPOINT,
+  WORKSPACE_BROWSER_FOCUS_TOOL_ENDPOINT,
+  WORKSPACE_BROWSER_REFRESH_TOOL_ENDPOINT,
+  WORKSPACE_BROWSER_TEXT_TOOL_ENDPOINT,
+  WORKSPACE_BROWSER_SCREENSHOT_TOOL_ENDPOINT,
   MEDIA_TASK_WAIT_TOOL_ENDPOINT,
   PROJECT_EXPORT_TOOL_ENDPOINT,
   '/api/tools/library/search',
@@ -57,6 +69,12 @@ export const CHAT_TOOL_OPERATIONS = [
   'media:reference',
   'media:compare',
   'deliverable-syntax:check',
+  'browser:open',
+  'browser:list',
+  'browser:focus',
+  'browser:refresh',
+  'browser:text',
+  'browser:screenshot',
   'project:export',
   'library:search',
   'library:apply',

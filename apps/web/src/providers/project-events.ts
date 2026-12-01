@@ -8,6 +8,7 @@ import {
   type CollabProjectInvalidationSsePayload,
   type LiveArtifactRefreshSsePayload,
   type LiveArtifactSsePayload,
+  type ProjectBrowserCommandSsePayload,
   type ProjectConversationCreatedSsePayload,
   type ProjectContentTransferStateSsePayload,
   type WorkspaceCollabContext,
@@ -44,6 +45,7 @@ export type ProjectCollabInvalidationEvent = CollabProjectInvalidationSsePayload
  * than trusting a projection assembled on the wire.
  */
 export type ProjectChatArtifactRefsChangedEvent = ChatArtifactRefsChangedSsePayload;
+export type ProjectBrowserCommandEvent = ProjectBrowserCommandSsePayload;
 
 export type ProjectEvent =
   | ProjectFileChangeEvent
@@ -51,6 +53,7 @@ export type ProjectEvent =
   | ProjectLiveArtifactEvent
   | ProjectCollabInvalidationEvent
   | ProjectChatArtifactRefsChangedEvent
+  | ProjectBrowserCommandEvent
   | ProjectContentTransferStateSsePayload;
 
 export interface ProjectEventsConnectionOptions {
@@ -227,6 +230,22 @@ export function createProjectEventsConnection(
         ) {
           // eslint-disable-next-line no-console
           console.warn('[project-events] malformed chat-artifact-refs-changed payload', err);
+        }
+      }
+    });
+    es.addEventListener('workspace-browser-command', (evt) => {
+      try {
+        const data = JSON.parse(
+          (evt as MessageEvent).data,
+        ) as ProjectBrowserCommandEvent;
+        onChange(data);
+      } catch (err) {
+        if (
+          typeof process !== 'undefined'
+          && process.env?.NODE_ENV === 'development'
+        ) {
+          // eslint-disable-next-line no-console
+          console.warn('[project-events] malformed workspace-browser-command payload', err);
         }
       }
     });

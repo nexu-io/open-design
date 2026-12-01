@@ -38,6 +38,7 @@ import {
   type BrandBrowserHandle,
   type BrandBrowserPageSnapshotResult,
 } from '../runtime/brand-browser-bridge';
+import { convertPngDataUrlToJpeg } from '../runtime/workspace-browser-tools';
 import { captureHostRegionSnapshot } from '../runtime/exports';
 import { buildBoardCommentAttachments, commentsToAttachments } from '../comments';
 import type {
@@ -270,7 +271,7 @@ interface DesignBrowserPanelProps {
   initialIconUrl?: string;
   initialTitle?: string;
   initialUrl?: string;
-  navigateRequest?: { url: string; nonce: number };
+  navigateRequest?: { url?: string; reload?: boolean; nonce: number };
   attentionRequest?: { action: 'download-page'; nonce: number };
   projectId: string;
   resolvedDir?: string | null;
@@ -1022,21 +1023,51 @@ export function DesignBrowserPanel({
     });
   }, []);
 
+  const captureViewportSnapshotRef = useRef<
+    (format?: 'png' | 'jpeg') => Promise<{ dataUrl: string; width: number; height: number } | null>
+  >(async () => null);
+  const pageTitleRef = useRef('');
+  const isBlankRef = useRef(true);
+
   // Publish a handle to this tab's live webview so the chat can read the rendered
-  // DOM (brand browser-assist re-extraction). The cross-origin <iframe> fallback
-  // can't expose guest DOM, so `isDesktopWebview` gates that path off there.
+  // DOM (brand browser-assist re-extraction) and execute workspace browser tool
+  // commands (`tools browser text` / `tools browser screenshot`). The cross-origin
+  // <iframe> fallback can't expose guest DOM, so `isDesktopWebview` gates that
+  // path off there.
+  const isBlankForBridge = loadUrl === EMPTY_URL;
   useEffect(() => {
     if (!browserTabId) return undefined;
+    // In desktop mode with a real URL, skip the initial transient render before
+    // the <webview> ref attaches so callers waiting on a newly mounted tab don't
+    // observe a false `isDesktopWebview: false` handle and abort with 501.
+    if (desktopHostAvailable && !isBlankForBridge && !webviewNode) {
+      return undefined;
+    }
     const handle: BrandBrowserHandle = {
       isDesktopWebview: desktopHostAvailable && Boolean(webviewNode),
-      getURL: () => webviewNode?.getURL?.() ?? currentUrl,
+      getURL: () => {
+        try {
+          return webviewNode?.getURL?.() || currentUrl;
+        } catch {
+          return currentUrl;
+        }
+      },
+      getTitle: () => {
+        try {
+          return webviewNode?.getTitle?.() || pageTitleRef.current;
+        } catch {
+          return pageTitleRef.current;
+        }
+      },
+      isBlank: () => isBlankRef.current,
       executeJavaScript: (code, gesture) =>
         webviewNode ? webviewNode.executeJavaScript(code, gesture) : null,
       downloadPageSnapshot: () => savePageSnapshot({ openAfterSave: false }),
+      captureViewportSnapshot: (format) => captureViewportSnapshotRef.current(format),
     };
     registerBrandBrowser(projectId, browserTabId, handle);
     return () => registerBrandBrowser(projectId, browserTabId, null);
-  }, [browserTabId, projectId, webviewNode, currentUrl, desktopHostAvailable]);
+  }, [browserTabId, projectId, webviewNode, currentUrl, desktopHostAvailable, isBlankForBridge]);
   const assignWebviewNode = useCallback((node: HTMLWebViewElement | null) => {
     // Set `allowpopups` imperatively rather than as a JSX prop. React's DOM
     // renderer does not treat `allowpopups` as a known boolean attribute, so
@@ -1282,11 +1313,19 @@ export function DesignBrowserPanel({
     if (nextUrl !== EMPTY_URL) loadWebviewUrl(nextUrl);
   }, [commitHistory, loadWebviewUrl, recordNavigation]);
 
+  const reloadRef = useRef<(hard?: boolean) => void>(() => {});
+
   useEffect(() => {
     if (!navigateRequest) return;
     if (lastNavigateRequestNonceRef.current === navigateRequest.nonce) return;
     lastNavigateRequestNonceRef.current = navigateRequest.nonce;
-    navigateTo(navigateRequest.url);
+    if (navigateRequest.reload) {
+      reloadRef.current();
+      return;
+    }
+    if (typeof navigateRequest.url === 'string') {
+      navigateTo(navigateRequest.url);
+    }
   }, [navigateRequest, navigateTo]);
 
   useEffect(() => {
@@ -1449,6 +1488,7 @@ export function DesignBrowserPanel({
 
   const pageHistoryEntry = history.find((entry) => sameUrl(entry.url, currentUrl));
   const pageTitle = pageHistoryEntry?.title || restoredTitleRef.current || labelFromUrl(currentUrl);
+  pageTitleRef.current = pageTitle;
   const pageIconUrl = pageHistoryEntry?.iconUrl || restoredIconUrlRef.current || faviconUrl(currentUrl);
   const addressDisplayParts = addressEditing
     ? { url: '' }
@@ -1457,6 +1497,7 @@ export function DesignBrowserPanel({
   // Drive the start-page/webview branch off the load target, not the committed
   // URL, so a transient about:blank navigation event can't unmount the webview.
   const isBlank = loadUrl === EMPTY_URL;
+  isBlankRef.current = isBlank;
   const browserFilePath = isBlank ? browserCommentFilePath(EMPTY_URL) : browserCommentFilePath(currentUrl, resolvedDir);
   const editableProjectHtml = !isBlank && isProjectHtmlBrowserUrl(currentUrl, resolvedDir);
   const browserUseContext = useMemo<BrowserUsePromptContext>(() => ({
@@ -1705,6 +1746,17 @@ export function DesignBrowserPanel({
       return null;
     }
   }
+  captureViewportSnapshotRef.current = async (format = 'png') => {
+    const snap = await captureBrowserSnapshot();
+    if (!snap) return null;
+    let dataUrl = snap.dataUrl;
+    if (format === 'jpeg' && dataUrl.startsWith('data:image/png')) {
+      const converted = await convertPngDataUrlToJpeg(dataUrl);
+      if (!converted) return null;
+      dataUrl = converted;
+    }
+    return { dataUrl, width: snap.w, height: snap.h };
+  };
 
   const addBrowserImageToChat = useCallback(async (payload: {
     alt?: string;
@@ -2075,6 +2127,7 @@ export function DesignBrowserPanel({
     }
     setMenuOpen(false);
   }
+  reloadRef.current = reload;
 
   // Halt any pending navigation/load, the way Chrome's address-bar X does. A
   // page stuck mid-load (perpetual spinner) otherwise blocks the user from

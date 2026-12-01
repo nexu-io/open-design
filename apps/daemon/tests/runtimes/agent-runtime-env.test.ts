@@ -332,6 +332,11 @@ describe('agent runtime tool environment', () => {
     expect(prompt).toContain('& $env:OD_NODE_BIN $env:OD_BIN tools ...');
     expect(prompt).toContain('`OD_TOOL_TOKEN` is available');
     expect(prompt).toContain('do not print, persist, or override it');
+    expect(prompt).toContain('tools browser open --url <url>');
+    expect(prompt).toContain('tools browser list');
+    expect(prompt).toContain('tools browser text [--tab-id <id>] [--max-chars <n>]');
+    expect(prompt).toContain('tools browser screenshot [--tab-id <id>] [--out <path>]');
+    expect(prompt).toContain('ego-browser');
     expect(prompt).not.toContain('tools deliverable-syntax check --json');
     expect(prompt).not.toContain('Only when this run creates or updates a final Web deliverable');
     expect(prompt).not.toContain('secret-run-token');
@@ -342,6 +347,7 @@ describe('agent runtime tool environment', () => {
 
     expect(prompt).toContain('Daemon URL: `http://127.0.0.1:7456`');
     expect(prompt).toContain('`OD_TOOL_TOKEN` is not available');
+    expect(prompt).not.toContain('tools browser open --url <url>');
     expect(prompt).not.toContain('Bearer');
   });
 });
