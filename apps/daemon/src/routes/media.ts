@@ -895,6 +895,11 @@ export function registerMediaRoutes(app: Express, ctx: RegisterMediaRoutesDeps) 
           error: { code: err.code, message: String(err.message) },
         });
       }
+      if (err?.code === 'APP_CONFIG_MANAGED_BY_ENV') {
+        return res.status(409).json({
+          error: { code: err.code, message: String(err.message) },
+        });
+      }
       const status = err?.code === 'WORKSPACE_ACCESS_DENIED'
           ? 403
           : 500;
