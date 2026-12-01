@@ -1040,6 +1040,33 @@ describe('POST /api/runs — workspace mutation gate', () => {
     expect(typeof payload.runId).toBe('string');
   });
 
+  it('refuses a managed cloud agent before creating a run when the operator disabled it', async () => {
+    vi.stubEnv('OD_DISABLE_MANAGED_CLOUD', 'agents');
+    try {
+      const baseUrl = await startServer();
+      const managed = await fetch(`${baseUrl}/api/runs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agentId: 'amr', message: 'hi' }),
+      });
+      expect(managed.status).toBe(403);
+      expect(await managed.json()).toMatchObject({
+        error: { code: 'MANAGED_CLOUD_DISABLED' },
+      });
+      expect(createdRunCount).toBe(0);
+
+      const local = await fetch(`${baseUrl}/api/runs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agentId: 'claude', message: 'hi' }),
+      });
+      expect(local.status).toBe(202);
+      expect(createdRunCount).toBe(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('rejects a snapshot pinned to another project before changing either persisted link', async () => {
     const baseUrl = await startServer();
     const snapshot = seedPluginSnapshot(TEAM_PROJECT);

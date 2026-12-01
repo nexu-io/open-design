@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { assertManagedCloudCapabilityEnabled } from './managed-cloud-policy.js';
 
 import { createCommandInvocation } from '@open-design/platform';
 import type {
@@ -1425,6 +1426,9 @@ interface SpawnVelaLoginAttemptDeps extends SpawnVelaLoginDeps {
 async function spawnVelaLoginAttempt(
   deps: SpawnVelaLoginAttemptDeps,
 ): Promise<SpawnedVelaLogin> {
+  // Operator opt-out (#9729); the login route refuses first, this covers
+  // any other caller.
+  assertManagedCloudCapabilityEnabled('agents', deps.baseEnv ?? process.env);
   const attemptState = currentVelaLoginAttempt(deps.attempt);
   if (!attemptState) throw new Error('vela login attempt is no longer active');
   if (hasRunningVelaLoginChild()) throw new Error('vela login already running');

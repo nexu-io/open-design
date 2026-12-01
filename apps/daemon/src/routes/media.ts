@@ -15,8 +15,14 @@ import type {
 import type { AnalyticsContext } from '../analytics.js';
 import { defaultMediaExecutionPolicy, mediaPolicyDenial } from '../media/policy.js';
 import { formatMediaTaskDiagnostic } from '../media/diagnostics.js';
-import { findMediaModel } from '../media/models.js';
+import { findMediaModel, type MediaModel, type MediaProvider } from '../media/models.js';
 import { fetchVelaMediaCatalogue } from '../media/vela.js';
+import {
+  isManagedCloudCapabilityDisabled,
+  isManagedCloudMediaProviderDisabled,
+  ManagedCloudDisabledError,
+  managedCloudDisabledMessage,
+} from '../integrations/managed-cloud-policy.js';
 import type { CloudVideoModelsResponse } from '@open-design/contracts';
 import type { ImageGenerationRequestSummary } from '../media/image-generation-retry.js';
 import type { RouteDeps } from '../server-context.js';
@@ -689,8 +695,14 @@ export function registerMediaRoutes(app: Express, ctx: RegisterMediaRoutesDeps) 
     }
   };
   app.get('/api/media/models', async (req, res) => {
+    // Operator opt-out (#9729): the catalogue stops offering managed models
+    // and the live managed catalogue is never queried.
+    const managedMediaDisabled = isManagedCloudCapabilityDisabled('agents');
     if (req.query.cloud === 'true') {
       if (!isLocalSameOrigin(req, getResolvedPort())) return res.status(403).json({ error: 'cross-origin request rejected' });
+      if (managedMediaDisabled) {
+        return sendApiError(res, 403, 'MANAGED_CLOUD_DISABLED', managedCloudDisabledMessage('agents'));
+      }
       const grant = optionalToolGrantFromRequest(req, { operation: 'media:generate' });
       const projectId = grant?.projectId ?? (typeof req.query.projectId === 'string' ? req.query.projectId : '');
       if (!projectId) return sendApiError(res, 400, 'BAD_REQUEST', 'projectId is required for the scoped cloud catalogue');
@@ -710,11 +722,22 @@ export function registerMediaRoutes(app: Express, ctx: RegisterMediaRoutesDeps) 
         return sendApiError(res, 503, 'MEDIA_CATALOG_UNAVAILABLE', 'Cloud media availability could not be verified; do not infer availability from the static catalogue.');
       }
     }
+    const offered = (models: readonly MediaModel[]): MediaModel[] =>
+      managedMediaDisabled
+        ? models.filter((model) => !isManagedCloudMediaProviderDisabled(model.provider))
+        : [...models];
     res.json({
-      providers: MEDIA_PROVIDERS,
-      image: IMAGE_MODELS,
-      video: VIDEO_MODELS,
-      audio: AUDIO_MODELS_BY_KIND,
+      providers: managedMediaDisabled
+        ? (MEDIA_PROVIDERS as readonly MediaProvider[]).filter((provider) => !isManagedCloudMediaProviderDisabled(provider.id))
+        : MEDIA_PROVIDERS,
+      image: offered(IMAGE_MODELS as readonly MediaModel[]),
+      video: offered(VIDEO_MODELS as readonly MediaModel[]),
+      audio: managedMediaDisabled
+        ? Object.fromEntries(
+            Object.entries(AUDIO_MODELS_BY_KIND as Record<string, readonly MediaModel[]>)
+              .map(([kind, models]) => [kind, offered(models)]),
+          )
+        : AUDIO_MODELS_BY_KIND,
       aspects: MEDIA_ASPECTS,
       videoLengthsSec: VIDEO_LENGTHS_SEC,
       audioDurationsSec: AUDIO_DURATIONS_SEC,
@@ -1107,6 +1130,7 @@ export function registerMediaRoutes(app: Express, ctx: RegisterMediaRoutesDeps) 
       res.json({ ...report, telemetry: { callId: recorder.callId, collectionStatus } });
     } catch (err: any) {
       await recorder.finish({ providers: [], slots: request.slots.map((slot) => ({ ...slot, status: 'error' })) });
+      if (err instanceof ManagedCloudDisabledError) return sendApiError(res, 403, 'MANAGED_CLOUD_DISABLED', err.message);
       if (err instanceof StockSearchServiceError) return sendApiError(res, 503, 'STOCK_SEARCH_UNAVAILABLE', err.message);
       if (err instanceof StockSearchInputError || err.code === 'EPATHESCAPE') return sendApiError(res, 400, 'INVALID_STOCK_REQUEST', err.message);
       return sendApiError(res, 500, 'STOCK_SEARCH_FAILED', 'stock search could not complete');

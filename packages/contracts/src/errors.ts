@@ -42,6 +42,11 @@ export const API_ERROR_CODES = [
   'AMR_AUTH_REQUIRED',
   'AMR_INSUFFICIENT_BALANCE',
   'AMR_TIER_UPGRADE_REQUIRED',
+  // The instance administrator turned off an OpenDesign-managed cloud
+  // capability with `OD_DISABLE_MANAGED_CLOUD` (#9729). The daemon refuses the
+  // operation before it spawns a process or sends a request. Not retryable:
+  // only the operator can change the setting.
+  'MANAGED_CLOUD_DISABLED',
   // The agent emitted a fabricated Markdown role marker
   // (`## user` / `## assistant` / `## system`) inside its own response.
   // The chat host parses those lowercase lines as real turn

@@ -288,6 +288,13 @@ import { createCommentFilePublisher } from './collab/comment-file-publisher.js';
 import { createCommentFilePublicationCoordination } from './collab/comment-file-publication-coordination.js';
 import { runVelaCommand, velaWorkspaceCommandOptions } from './integrations/vela-command.js';
 import {
+  isManagedCloudAgentDisabled,
+  isManagedCloudCapabilityDisabled,
+  managedCloudDisabledMessage,
+  readManagedCloudPolicy,
+  MANAGED_CLOUD_ENV,
+} from './integrations/managed-cloud-policy.js';
+import {
   getTeamProjectMaterialization,
   latestTeamProjectMaterializationVersion,
   materializePulledTeamMirror,
@@ -3194,8 +3201,12 @@ export interface StartServerOptions {
 export function startAmrTerminalReportDeliveryAfterBind(
   delivery: Pick<AmrTerminalReportDeliveryService, 'start'>,
   boundPort: number | null,
+  env: NodeJS.ProcessEnv = process.env,
 ): boolean {
   if (!Number.isInteger(boundPort) || Number(boundPort) <= 0) return false;
+  // Queued reports go to the managed AMR service; leave them queued while the
+  // operator has managed cloud agents turned off.
+  if (isManagedCloudCapabilityDisabled('agents', env)) return false;
   delivery.start();
   return true;
 }
@@ -3722,6 +3733,19 @@ export async function startServer({
 
   if (process.env.OD_CODEX_DISABLE_PLUGINS === '1') {
     console.log('[od] Codex plugins disabled via OD_CODEX_DISABLE_PLUGINS=1');
+  }
+  {
+    const managedCloudPolicy = readManagedCloudPolicy(process.env);
+    if (managedCloudPolicy.disabled.length > 0) {
+      console.log(
+        `[od] OpenDesign-managed cloud disabled via ${MANAGED_CLOUD_ENV}: ${managedCloudPolicy.disabled.join(', ')}`,
+      );
+    }
+    if (managedCloudPolicy.unknown.length > 0) {
+      console.warn(
+        `[od] ${MANAGED_CLOUD_ENV} has keys this build does not support yet: ${managedCloudPolicy.unknown.join(', ')}`,
+      );
+    }
   }
 
   let bundledMarketplaceEntries = [];
@@ -11771,6 +11795,11 @@ export async function startServer({
       );
     if (!def.bin)
       return failRun('AGENT_UNAVAILABLE', 'agent has no binary');
+    // Operator opt-out (#9729): refuse before any setup or spawn, whatever
+    // credentials are stored. HTTP run creation already answers 403; this
+    // covers every other entry point that reaches the physical run.
+    if (isManagedCloudAgentDisabled(def.id))
+      return failRun('MANAGED_CLOUD_DISABLED', managedCloudDisabledMessage('agents'));
     const byokOpenCodeProvider = def.id === 'byok-opencode'
       ? buildOpenCodeByokProviderConfig(
           byokProvider,
