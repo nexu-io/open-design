@@ -744,8 +744,10 @@ describe('POST /api/test/connection provider mode', () => {
     expect(body.ok).toBe(false);
     expect(body.kind).toBe('upstream_unavailable');
     expect(body.detail).toContain('empty content array');
-    // Billing evidence present (usage.output_tokens > 0): report the charge.
-    expect(body.detail).toContain('billing 48 output tokens');
+    // Usage reported output_tokens: name the count without asserting a ledger
+    // charge the connection test cannot observe (#9470 QA, P3).
+    expect(body.detail).toContain('reported 48 output tokens');
+    expect(body.detail).not.toMatch(/billing|billed/i);
   });
 
   it('rejects an Anthropic 200 with an empty content array and no usage without asserting a charge (#9470)', async () => {
@@ -808,6 +810,102 @@ describe('POST /api/test/connection provider mode', () => {
     expect(body.detail).toContain('only blank content blocks');
     expect(body.detail).not.toContain('empty content array');
     expect(body.detail).not.toContain('billing');
+  });
+
+  it('accepts an Anthropic max_tokens turn whose only block is a signed thinking block (#9470 QA)', async () => {
+    // The probe sends max_tokens: 100. When the model is cut off mid-reasoning
+    // it returns a signed thinking block: empty `thinking`, non-empty
+    // `signature`. That is a genuine billed turn, not the empty-turn defect.
+    vi.stubGlobal(
+      'fetch',
+      passThroughOrUpstream(() =>
+        jsonResponse({
+          content: [{ type: 'thinking', thinking: '', signature: 'EqQBCkYIuvent...' }],
+          stop_reason: 'max_tokens',
+          usage: { input_tokens: 36, output_tokens: 100 },
+        }),
+      ),
+    );
+
+    const res = await realFetch(`${baseUrl}/api/test/connection`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'provider',
+        protocol: 'anthropic',
+        baseUrl: 'https://api.anthropic.com',
+        apiKey: 'sk-ant-test',
+        model: 'claude-sonnet-4-5',
+      }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.ok).toBe(true);
+    expect(body.kind).toBe('success');
+  });
+
+  it('accepts an Anthropic max_tokens turn whose only block is redacted_thinking (#9470 QA)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      passThroughOrUpstream(() =>
+        jsonResponse({
+          content: [{ type: 'redacted_thinking', data: 'EroBCkYIuvEncryptedReasoning...' }],
+          stop_reason: 'max_tokens',
+          usage: { input_tokens: 36, output_tokens: 100 },
+        }),
+      ),
+    );
+
+    const res = await realFetch(`${baseUrl}/api/test/connection`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'provider',
+        protocol: 'anthropic',
+        baseUrl: 'https://api.anthropic.com',
+        apiKey: 'sk-ant-test',
+        model: 'claude-sonnet-4-5',
+      }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.ok).toBe(true);
+    expect(body.kind).toBe('success');
+  });
+
+  it('preserves an explicit Anthropic refusal (empty content) instead of an upstream failure (#9470 QA)', async () => {
+    // Anthropic documents an empty content array with stop_reason "refusal":
+    // the endpoint reached the model and it declined the prompt. That proves
+    // the configuration works, so it must be distinguished from the empty
+    // end_turn of #9470 and not reported as upstream_unavailable.
+    vi.stubGlobal(
+      'fetch',
+      passThroughOrUpstream(() =>
+        jsonResponse({
+          content: [],
+          stop_reason: 'refusal',
+          usage: { input_tokens: 36, output_tokens: 0 },
+        }),
+      ),
+    );
+
+    const res = await realFetch(`${baseUrl}/api/test/connection`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'provider',
+        protocol: 'anthropic',
+        baseUrl: 'https://api.anthropic.com',
+        apiKey: 'sk-ant-test',
+        model: 'claude-sonnet-4-5',
+      }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.ok).toBe(true);
+    expect(body.kind).toBe('success');
+    expect(body.kind).not.toBe('upstream_unavailable');
+    expect(String(body.sample)).toContain('refusal');
   });
 
   it('redacts submitted keys from success samples', async () => {

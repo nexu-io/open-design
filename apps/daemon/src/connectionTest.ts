@@ -949,12 +949,31 @@ function smokeFailureDetail(sample: string): string {
 function hasRenderableAnthropicBlock(content: readonly unknown[]): boolean {
   return content.some((block) => {
     if (!block || typeof block !== 'object') return false;
-    const b = block as { type?: unknown; text?: unknown; thinking?: unknown };
+    const b = block as {
+      type?: unknown;
+      text?: unknown;
+      thinking?: unknown;
+      signature?: unknown;
+      data?: unknown;
+    };
     if (b.type === 'text') {
       return typeof b.text === 'string' && b.text.trim().length > 0;
     }
     if (b.type === 'thinking') {
-      return typeof b.thinking === 'string' && b.thinking.trim().length > 0;
+      // A visible thinking block carries non-empty text. When the probe hits
+      // its `max_tokens` cap mid-reasoning, Anthropic can instead return a
+      // *signed* thinking block: an empty `thinking` string plus a non-empty
+      // `signature` that lets the reasoning resume. That is a genuine, billed
+      // turn — not the empty-turn defect #9470 is about — so accept either the
+      // visible text or the signature.
+      if (typeof b.thinking === 'string' && b.thinking.trim().length > 0) return true;
+      return typeof b.signature === 'string' && b.signature.length > 0;
+    }
+    if (b.type === 'redacted_thinking') {
+      // Encrypted reasoning the API emits when it withholds the thinking text
+      // (e.g. a safety flag). The opaque `data` payload is the real, billed
+      // output, so its presence means the turn produced content.
+      return typeof b.data === 'string' && b.data.length > 0;
     }
     // tool_use / server_tool_use / tool_result blocks are genuine output
     // even without assistant text — their presence means the turn was not
@@ -1008,6 +1027,23 @@ function inspectProviderCompletion(
 
   if (protocol === 'anthropic') {
     const content = (obj as { content?: unknown }).content;
+    const stopReason =
+      typeof (obj as { stop_reason?: unknown }).stop_reason === 'string'
+        ? (obj as { stop_reason: string }).stop_reason
+        : '';
+    // `stop_reason: "refusal"` with an empty content array is a documented,
+    // deliberate response: the endpoint reached the model, authenticated, and
+    // the model declined this specific prompt. That proves the configuration
+    // works, so it must NOT be mistaken for the silent empty-turn defect
+    // (#9470) and reported as an upstream failure. Surface the refusal and let
+    // the test pass. Checked before the empty-content branch because a refusal
+    // legitimately carries no content blocks.
+    if (stopReason === 'refusal') {
+      return {
+        valid: true,
+        sample: 'model declined the smoke prompt (stop_reason: refusal)',
+      };
+    }
     // A 200 whose content array holds no renderable block is the silent
     // empty-turn defect from issue #9470 — the upstream billed a turn it
     // never produced. Capacity/upstream faults should surface as 5xx, so we
@@ -1032,7 +1068,7 @@ function inspectProviderCompletion(
           ? 'an empty content array'
           : 'only blank content blocks (no usable content)';
       const detail = hasBillingEvidence
-        ? `Provider returned HTTP 200 with ${received} — the upstream produced a contentless turn while billing ${billedOutputTokens} output tokens. Treating as an upstream failure; retry or switch models.`
+        ? `Provider returned HTTP 200 with ${received} — the upstream produced a contentless turn; the provider reported ${billedOutputTokens} output tokens. Treating as an upstream failure; retry or switch models.`
         : `Provider returned HTTP 200 with ${received} — the upstream produced a contentless turn. Treating as an upstream failure; retry or switch models.`;
       return {
         valid: false,
