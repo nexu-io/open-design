@@ -447,7 +447,7 @@ import {
 } from './agentModelSelection';
 import { mediaExecutionPolicyForProjectMetadata } from '../media/execution-policy';
 import { mediaModelProviderId } from '../media/models';
-import { byokProviderRequiresApiKey } from '../utils/byokProvider';
+import { agentRunsOpenCodeByok, byokProviderRequiresApiKey } from '../utils/byokProvider';
 import {
   useByokImageModelOptions,
   useByokVideoModelOptions,
@@ -9056,7 +9056,8 @@ export function ProjectView({
       const byokOpenCodeProvider = byokOpenCodeProviderFromConfig(config);
       const requiresByokPreflight =
         (config.mode === 'api' && config.apiProtocol !== 'bedrock') ||
-        (config.mode === 'daemon' && config.agentId === 'byok-opencode');
+        (config.mode === 'daemon' &&
+          agentRunsOpenCodeByok(config.agentId, agentsById.get(config.agentId ?? '')));
       if (requiresByokPreflight && !byokOpenCodeProvider) {
         const blockReason = byokPreflightBlockReason(config) ?? 'config_invalid';
         const recoveryActionInstanceId = `blocked:${taskAnalytics.taskExecutionId}`;
@@ -11001,8 +11002,18 @@ export function ProjectView({
           return true;
         }
         const choice = effectiveSelectedAgentChoice;
-        const daemonByokOpenCode = config.agentId === 'byok-opencode';
-        if (daemonByokOpenCode && !agentsById.get('byok-opencode')?.available) {
+        // The selected id stays on the run (a local profile keeps its own id
+        // in history); the capability decides whether it runs as BYOK.
+        const selectedDaemonAgent = agentsById.get(config.agentId);
+        const daemonByokOpenCode = agentRunsOpenCodeByok(
+          config.agentId,
+          selectedDaemonAgent,
+        );
+        // Before the agent list loads, the built-in BYOK agent stands in for availability.
+        if (
+          daemonByokOpenCode &&
+          !(selectedDaemonAgent ?? agentsById.get('byok-opencode'))?.available
+        ) {
           handlers.onError(new Error(BYOK_OPENCODE_UNAVAILABLE_MESSAGE));
           return true;
         }

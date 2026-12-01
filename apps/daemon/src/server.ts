@@ -268,7 +268,13 @@ import { stampToolTiming } from './runtimes/tool-timing.js';
 import {
   buildOpenCodeByokProviderConfig,
   BYOK_OPENCODE_PROVIDER_REQUIRED_MESSAGE,
+  usesOpenCodeByokProvider,
 } from './runtimes/byok-opencode.js';
+import {
+  executableAgentId,
+  runtimeBaseAgentId,
+  spawnEnvAgentId,
+} from './runtimes/base-agent.js';
 import {
   extractPlainStreamArtifacts,
   persistPlainStreamArtifactList,
@@ -11771,19 +11777,23 @@ export async function startServer({
       );
     if (!def.bin)
       return failRun('AGENT_UNAVAILABLE', 'agent has no binary');
-    const byokOpenCodeProvider = def.id === 'byok-opencode'
+    // BYOK behavior follows the runtime's declared capability, so a local
+    // profile that extends `byok-opencode` gets the same provider config
+    // while the run stays owned by the profile id.
+    const runsOpenCodeByok = usesOpenCodeByokProvider(def);
+    const byokOpenCodeProvider = runsOpenCodeByok
       ? buildOpenCodeByokProviderConfig(
           byokProvider,
           typeof model === 'string' ? model : null,
         )
       : null;
-    if (def.id === 'byok-opencode' && !byokOpenCodeProvider) {
+    if (runsOpenCodeByok && !byokOpenCodeProvider) {
       return failRun(
         'BYOK_PROVIDER_REQUIRED',
         BYOK_OPENCODE_PROVIDER_REQUIRED_MESSAGE,
       );
     }
-    const requestedRuntimeModel = def.id === 'byok-opencode'
+    const requestedRuntimeModel = runsOpenCodeByok
       ? byokOpenCodeProvider?.modelId ?? null
       : model;
     // Validate the checked-in runtime timeout hints immediately
@@ -12678,7 +12688,11 @@ export async function startServer({
     try {
       const appConfig = await readAppConfig(RUNTIME_DATA_DIR);
       appConfigForRun = appConfig;
-      configuredAgentEnv = agentCliEnvForAgent(appConfig.agentCliEnv, def.id);
+      configuredAgentEnv = agentCliEnvForAgent(
+        appConfig.agentCliEnv,
+        def.id,
+        executableAgentId(def),
+      );
     } catch {
       configuredAgentEnv = {};
     }
@@ -15091,7 +15105,7 @@ export async function startServer({
       : {};
     const configuredAgentSpawnEnv = createDaemonDataDirConfiguredAgentEnv(configuredAgentEnv);
     const agentSpawnEnv = spawnEnvForAgent(
-      def.id,
+      spawnEnvAgentId(def),
       {
         ...createAgentRuntimeEnv(process.env, daemonUrl, toolTokenGrant, OD_NODE_BIN, inheritedEnvironment),
         ...(def.env || {}),
@@ -15344,7 +15358,10 @@ export async function startServer({
         }
       }
 
-      if (def.id === 'opencode' || def.id === 'byok-opencode') {
+      if (
+        runtimeBaseAgentId(def) === 'opencode' ||
+        runtimeBaseAgentId(def) === 'byok-opencode'
+      ) {
         try {
           const versions = await ensureDetectedRuntimeVersions('opencode', configuredAgentEnv);
           if (!versions?.agentCliVersion) {

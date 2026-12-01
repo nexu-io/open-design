@@ -2896,6 +2896,72 @@ describe('SettingsDialog execution settings Local CLI interactions', () => {
     ]);
   });
 
+  it('tests the BYOK provider for a local profile that runs BYOK OpenCode', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input.toString();
+      if (url === '/api/test/connection') {
+        return new Response(
+          JSON.stringify({ ok: true, kind: 'ok', latencyMs: 11, model: 'example-model', sample: 'pong' }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url === '/api/memory') {
+        return new Response(
+          JSON.stringify({ enabled: true, memories: [], extraction: null }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      void init;
+      return new Response(JSON.stringify({ context: null }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const profile: AgentInfo = {
+      id: 'team-byok',
+      name: 'Team BYOK',
+      bin: 'opencode',
+      available: true,
+      version: '1.0.0',
+      models: [],
+      byokProvider: 'opencode',
+    };
+
+    renderSettingsDialog(
+      {
+        mode: 'daemon',
+        agentId: 'team-byok',
+        apiProtocol: 'openai',
+        apiKey: 'sk-test-profile',
+        baseUrl: 'https://llm.example.test/v1',
+        model: 'example-model',
+      },
+      { agents: [profile] },
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: /Local CLI/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Test' }));
+
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.filter(([input]) => input.toString() === '/api/test/connection'),
+      ).toHaveLength(1);
+    });
+    const [, init] = fetchMock.mock.calls.find(
+      ([input]) => input.toString() === '/api/test/connection',
+    )!;
+    const body = JSON.parse(String(init?.body));
+    expect(body).toMatchObject({
+      mode: 'provider',
+      protocol: 'openai',
+      apiKey: 'sk-test-profile',
+      baseUrl: 'https://llm.example.test/v1',
+      model: 'example-model',
+    });
+    expect(body).not.toHaveProperty('agentId');
+  });
+
   it('lets users switch to Local CLI, select an installed agent, and autosave', async () => {
     const installed = availableAgents[0]!;
     const unavailable: AgentInfo = {

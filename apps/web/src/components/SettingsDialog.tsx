@@ -143,7 +143,7 @@ import {
 import { MEDIA_PROVIDERS } from '../media/models';
 import { useByokImageModelOptions, useByokVideoModelOptions, useByokSpeechModelOptions } from '../media/aihubmix-image-models';
 import { isVisualStabilityMode } from '../utils/visualStability';
-import { byokProviderRequiresApiKey } from '../utils/byokProvider';
+import { agentRunsOpenCodeByok, byokProviderRequiresApiKey } from '../utils/byokProvider';
 import { XaiOAuthControl } from './XaiOAuthControl';
 import type { MediaProvider } from '../media/models';
 import { Toast } from './Toast';
@@ -2545,6 +2545,10 @@ export function SettingsDialog({
     const selected = agents.find((a) => a.id === cfg.agentId && a.available);
     if (!selected) return;
     const choice = cfg.agentModels?.[selected.id] ?? {};
+    // A local profile that extends BYOK OpenCode runs against the provider
+    // configured below, not a CLI login, so that provider is what to check.
+    const runsOpenCodeByok = agentRunsOpenCodeByok(selected.id, selected);
+    const testedModel = runsOpenCodeByok ? cfg.model : choice.model;
     const controller = new AbortController();
     const revision = agentTestRevisionRef.current;
     agentTestAbortRef.current = controller;
@@ -2557,16 +2561,30 @@ export function SettingsDialog({
       }
     };
     try {
-      const result = await testAgent(
-        {
-          agentId: selected.id,
-          model: choice.model || undefined,
-          reasoning: choice.reasoning || undefined,
-          serviceTier: choice.serviceTier || undefined,
-          agentCliEnv: cfg.agentCliEnv ?? {},
-        },
-        controller.signal,
-      );
+      const result = runsOpenCodeByok
+        ? await testApiProvider(
+            {
+              protocol: apiProtocol,
+              baseUrl: cfg.baseUrl,
+              apiKey: cleanByokApiKey(cfg.apiKey),
+              model: cfg.model,
+              apiVersion:
+                apiProtocol === 'azure'
+                  ? cfg.apiVersion?.trim() || undefined
+                  : undefined,
+            },
+            controller.signal,
+          )
+        : await testAgent(
+            {
+              agentId: selected.id,
+              model: choice.model || undefined,
+              reasoning: choice.reasoning || undefined,
+              serviceTier: choice.serviceTier || undefined,
+              agentCliEnv: cfg.agentCliEnv ?? {},
+            },
+            controller.signal,
+          );
       if (controller.signal.aborted) return;
       if (agentTestRevisionRef.current !== revision) {
         clearIfStale();
@@ -2593,7 +2611,7 @@ export function SettingsDialog({
           ok: false,
           kind: 'unknown',
           latencyMs: 0,
-          model: choice.model || 'default',
+          model: testedModel || 'default',
           detail: err instanceof Error ? err.message : 'Test request failed',
         },
       });

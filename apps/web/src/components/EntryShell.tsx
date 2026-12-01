@@ -227,6 +227,7 @@ import {
 import { defaultKnownProviderModel, KNOWN_PROVIDERS } from '../state/config';
 import type { KnownProvider } from '../state/config';
 import { testAgent, testApiProvider } from '../providers/connection-test';
+import { agentRunsOpenCodeByok } from '../utils/byokProvider';
 import { fetchProviderModels } from '../providers/provider-models';
 import { invalidateProjectFilesCache } from '../providers/registry';
 import {
@@ -2766,11 +2767,20 @@ function OnboardingView({
   const normalizedSelectedAgentChoice = effectiveAgentModelChoice(selectedAgent, selectedAgentChoice) ?? selectedAgentChoice;
   const selectedAgentTestModel = normalizedSelectedAgentChoice.model ?? defaultAgentModelId(selectedAgent) ?? '';
   const selectedAgentTestReasoning = selectedAgentChoice.reasoning ?? '';
+  // A local profile that extends BYOK OpenCode runs against the configured
+  // provider, so its validation is the provider check, keyed on those inputs.
+  const selectedAgentRunsByok = selectedAgent
+    ? agentRunsOpenCodeByok(selectedAgent.id, selectedAgent)
+    : false;
   const agentTestInputKey = [
     selectedAgent?.id ?? '',
-    selectedAgentTestModel,
-    selectedAgentTestReasoning,
-    JSON.stringify(config.agentCliEnv ?? {}),
+    ...(selectedAgentRunsByok
+      ? [providerTestInputKey]
+      : [
+          selectedAgentTestModel,
+          selectedAgentTestReasoning,
+          JSON.stringify(config.agentCliEnv ?? {}),
+        ]),
   ].join('\n');
   const visibleAgentTestState =
     agentTestState.status === 'running' ||
@@ -2787,7 +2797,10 @@ function OnboardingView({
   // while the same screen is still telling the user to finish installing it.
   // Only a selection the step would actually let them continue on is worth
   // spending an unprompted spawn on. Pressing Test stays their call.
-  const agentValidationWorthStarting = canTestAgent && localRuntimeConfigured;
+  const agentValidationWorthStarting =
+    canTestAgent &&
+    localRuntimeConfigured &&
+    (!selectedAgentRunsByok || canTestProvider);
   const byokRuntimeConfigured = canTestProvider;
   const connectStepRuntimeReady =
     (runtime === 'local' && localRuntimeConfigured) ||
@@ -3823,22 +3836,30 @@ function OnboardingView({
     if (!selectedAgent || !canTestAgent) return Promise.resolve(null);
     const inputKey = agentTestInputKey;
     const agent = selectedAgent;
-    const model = selectedAgentTestModel;
+    const runsByok = selectedAgentRunsByok;
+    const model = runsByok ? config.model : selectedAgentTestModel;
     const reasoning = selectedAgentTestReasoning;
     const agentCliEnv = config.agentCliEnv ?? {};
+    const protocol = apiProtocol;
+    const baseUrl = config.baseUrl;
+    const apiKey = config.apiKey;
+    const apiVersion =
+      protocol === 'azure' ? config.apiVersion?.trim() || undefined : undefined;
     return startOrJoinInlineTest(agentTestRunRef, inputKey, async (signal) => {
       agentAutoTestKeyRef.current = inputKey;
       setAgentTestState({ status: 'running', inputKey });
       try {
-        const result = await testAgent(
-          {
-            agentId: agent.id,
-            model: model || undefined,
-            reasoning: reasoning || undefined,
-            agentCliEnv,
-          },
-          signal,
-        );
+        const result = runsByok
+          ? await testApiProvider({ protocol, baseUrl, apiKey, model, apiVersion }, signal)
+          : await testAgent(
+              {
+                agentId: agent.id,
+                model: model || undefined,
+                reasoning: reasoning || undefined,
+                agentCliEnv,
+              },
+              signal,
+            );
         setAgentTestState({ status: 'done', inputKey, result });
         return result;
       } catch (error) {
