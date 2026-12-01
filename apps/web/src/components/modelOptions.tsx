@@ -104,6 +104,26 @@ export function modelCompany(id: string): { key: string; name: string } {
 }
 
 /**
+ * Gateways can give several ids the same display name (one model served by
+ * two upstreams, or an alias next to its canonical id). Pickers that show only
+ * the label would render those rows identically, so append the id to every
+ * label that is shared and differs from its id. Unique labels are untouched.
+ */
+export function disambiguateModelLabels<T extends { id: string; label: string }>(
+  models: readonly T[],
+): T[] {
+  const counts = new Map<string, number>();
+  for (const model of models) {
+    counts.set(model.label, (counts.get(model.label) ?? 0) + 1);
+  }
+  return models.map((model) =>
+    (counts.get(model.label) ?? 0) > 1 && model.label !== model.id
+      ? { ...model, label: `${model.label} (${model.id})` }
+      : model,
+  );
+}
+
+/**
  * Hover text for a model row that only shows the label. Gateways can return
  * a display name next to an opaque id, and two ids can share one name, so the
  * id stays reachable on hover whenever it differs from the label.

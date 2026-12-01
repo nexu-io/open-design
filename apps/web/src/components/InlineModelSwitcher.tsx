@@ -90,6 +90,7 @@ import {
   normalizeAgentModelChoice,
 } from './agentModelSelection';
 import {
+  disambiguateModelLabels,
   modelOptionTitle,
   modelVersionLabel,
   orderModelOptionsByAvailability,
@@ -1100,8 +1101,10 @@ export function InlineModelSwitcher({
     () => apiModelOptions.map((model) => model.id),
     [apiModelOptions],
   );
+  // The BYOK select shows only the label (text and hover title), so keep two
+  // ids that share a gateway display name apart.
   const apiModelChoices = useMemo(
-    () => apiModelOptions.map((model) => ({ ...model, label: model.label })),
+    () => disambiguateModelLabels(apiModelOptions),
     [apiModelOptions],
   );
 

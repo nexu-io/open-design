@@ -13,6 +13,7 @@ import {
   effectiveAgentModelChoice,
 } from './agentModelSelection';
 import {
+  disambiguateModelLabels,
   modelOptionTitle,
   modelVersionLabel,
   orderModelOptionsByAvailability,
@@ -795,16 +796,17 @@ export function AvatarMenu({
                     aria-label={t('avatar.modelLabel')}
                     data-testid="avatar-model-list"
                   >
-                    {(config.model &&
-                    !byokModelOptions.some((m) => m.id === config.model)
-                      ? [
-                          ...byokModelOptions,
-                          {
-                            id: config.model,
-                            label: `${config.model} ${t('avatar.customSuffix')}`,
-                          },
-                        ]
-                      : byokModelOptions
+                    {disambiguateModelLabels(
+                      config.model &&
+                      !byokModelOptions.some((m) => m.id === config.model)
+                        ? [
+                            ...byokModelOptions,
+                            {
+                              id: config.model,
+                              label: `${config.model} ${t('avatar.customSuffix')}`,
+                            },
+                          ]
+                        : byokModelOptions,
                     ).map((model) => {
                       const active = model.id === config.model;
                       return (
