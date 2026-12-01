@@ -189,6 +189,32 @@ describe('MCP list_comments', () => {
     expect(calls.map((c) => c.url)).toEqual([`${PROJECT_URL}/conversations/conv-b/comments`]);
   });
 
+  it('reads the whole project when given a comment-anchor conversation id', async () => {
+    const calls = stubFetch(twoConversationDaemon());
+    const parsed = JSON.parse(firstText(await handleMcpToolCall(BASE, 'list_comments', { project: PROJECT, conversationId: 'comment-anchor-x' })));
+    expect(parsed.comments.map((c: { id: string }) => c.id)).toEqual(['shared', 'c2', 'c1']);
+    expect(calls[0]?.url).toBe(`${PROJECT_URL}/conversations`);
+  });
+
+  it('sends the signed-in workspace headers on every daemon call', async () => {
+    const seen: Array<string | null> = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const u = String(url);
+      if (u.endsWith('/api/workspace/directory')) {
+        return json({ activeWorkspaceId: 'ws-1', items: [{
+          workspaceId: 'ws-1', workspaceMemberId: 'm-1', workspaceType: 'personal',
+          memberStatus: 'active', lifecycleState: 'active',
+        }] });
+      }
+      seen.push(new Headers(init?.headers).get('x-od-workspace-id'));
+      if (init?.method === 'PATCH') return json({ comment: comment({ id: 'c2', status: 'resolved' }) });
+      return twoConversationDaemon()(u, init);
+    }));
+    await handleMcpToolCall(BASE, 'resolve_comment', { project: PROJECT, commentId: 'c2' });
+    expect(seen.length).toBe(4);
+    expect(seen.every((id) => id === 'ws-1')).toBe(true);
+  });
+
   it('rejects an unknown status before calling the daemon', async () => {
     const calls = stubFetch(twoConversationDaemon());
     const result = await handleMcpToolCall(BASE, 'list_comments', { project: PROJECT, status: 'done' });

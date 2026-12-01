@@ -881,7 +881,7 @@ export const TOOL_DEFS = [
         project: PROJECT_ARG,
         conversationId: {
           type: 'string',
-          description: 'Only list comments from this conversation. Optional.',
+          description: 'Only list comments from this conversation. Optional; a comment-anchor-* id reads the whole project.',
         },
         filePath: {
           type: 'string',
@@ -2638,7 +2638,9 @@ async function collectProjectComments(
 ): Promise<RoutedPreviewComment[]> {
   const projectUrl = `${baseUrl}/api/projects/${encodeURIComponent(projectId)}`;
   let conversationIds: string[];
-  if (conversationId) {
+  // Anchor conversations hold synced comments but are not routable; their
+  // comments come back through every real conversation instead.
+  if (conversationId && !conversationId.startsWith('comment-anchor-')) {
     conversationIds = [conversationId];
   } else {
     const data = await getJson<{ conversations?: Array<{ id?: unknown }> }>(
