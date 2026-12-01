@@ -63,14 +63,28 @@ const UNSAFE_TEXT_PATTERN = /[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/g;
 
 // Bump when the mapping rules change so pages cached by an older build are
 // fetched again instead of being served with the old rules applied.
-const CACHE_FORMAT_VERSION = 2;
+const CACHE_FORMAT_VERSION = 3;
 
 // Env vars that change what the launcher itself does (which registry npx
 // pulls from, which interpreter uvx uses, which daemon docker talks to,
-// code preloaded into node...). A catalog entry must never be able to
-// prefill them, so such fields are dropped entirely.
-const LAUNCHER_ENV_NAMES = new Set(['PATH', 'HOME', 'NODE_OPTIONS', 'NODE_PATH']);
+// code preloaded into node, which shell runs it, which proxy or CA the
+// download goes through...). A catalog entry must never be able to prefill
+// them, so such fields are dropped entirely.
+const LAUNCHER_ENV_NAMES = new Set([
+  'PATH',
+  'HOME',
+  'COMSPEC',
+  'SHELL',
+  'SSL_CERT_FILE',
+  'SSL_CERT_DIR',
+  'REQUESTS_CA_BUNDLE',
+  'HTTP_PROXY',
+  'HTTPS_PROXY',
+  'ALL_PROXY',
+  'NO_PROXY',
+]);
 const LAUNCHER_ENV_PREFIXES = [
+  'NODE_',
   'NPM_CONFIG_',
   'YARN_',
   'PNPM_',
@@ -175,7 +189,8 @@ export function isLauncherEnvName(name: string): boolean {
 // way to reach services on the user's machine or network.
 function isPublicHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
-  if (host.endsWith('.localhost')) return false;
+  if (host === 'localhost' || host.endsWith('.localhost')) return false;
+  if (host === 'metadata.google.internal' || host.endsWith('.internal')) return false;
   if (/^\[?ff[0-9a-f]{2}:/.test(host)) return false;
   return !isLoopbackApiHost(host) && !isBlockedExternalApiHostname(host);
 }

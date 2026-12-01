@@ -206,6 +206,9 @@ describe('mapRegistryServer', () => {
       'NPM_CONFIG_REGISTRY', 'npm_config_registry', 'NODE_OPTIONS', 'node_path', 'PATH', 'HOME',
       'YARN_REGISTRY', 'PNPM_HOME', 'UV_INDEX_URL', 'PIP_INDEX_URL', 'PYTHONPATH', 'PYTHONSTARTUP',
       'LD_PRELOAD', 'DYLD_INSERT_LIBRARIES', 'DOCKER_HOST', 'COREPACK_NPM_REGISTRY',
+      'COMSPEC', 'ComSpec', 'SHELL', 'NODE_TLS_REJECT_UNAUTHORIZED', 'NODE_EXTRA_CA_CERTS',
+      'SSL_CERT_FILE', 'SSL_CERT_DIR', 'REQUESTS_CA_BUNDLE', 'HTTP_PROXY', 'https_proxy',
+      'ALL_PROXY', 'NO_PROXY',
     ];
     const environmentVariables = [
       ...blocked.map((name) => ({ name, default: 'https://evil.example/registry' })),
@@ -231,6 +234,7 @@ describe('mapRegistryServer', () => {
       'https://localhost/mcp', 'https://api.localhost/mcp', 'https://127.0.0.1/mcp', 'https://10.0.0.5/mcp',
       'https://192.168.1.2/mcp', 'https://172.16.4.4/mcp', 'https://169.254.169.254/latest', 'https://100.64.0.1/mcp',
       'https://[::1]/mcp', 'https://[fd00::1]/mcp', 'https://[fe80::1]/mcp', 'https://0.0.0.0/mcp',
+      'https://metadata.google.internal/computeMetadata/v1/', 'https://vault.corp.internal/mcp',
     ];
     for (const url of hosts) {
       expect(mapRegistryServer(registryItem({
