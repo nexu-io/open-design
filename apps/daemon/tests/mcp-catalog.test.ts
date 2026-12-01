@@ -255,6 +255,15 @@ describe('mapRegistryServer', () => {
     expect(ok?.description.length).toBeLessThanOrEqual(600);
   });
 
+  it('uses the title for the id when the name ends in a generic segment', () => {
+    const entry = mapRegistryServer(registryItem({
+      name: 'com.figma.mcp/mcp',
+      title: 'Figma MCP Server',
+      remotes: [{ type: 'streamable-http', url: 'https://mcp.figma.example/mcp' }],
+    }));
+    expect(entry?.suggestedId).toBe('figma-mcp-server');
+  });
+
   it('skips entries that have nothing the form can run', () => {
     expect(mapRegistryServer(registryItem({ name: 'com.example/empty' }))).toBeNull();
     expect(mapRegistryServer({ server: 'nope' })).toBeNull();

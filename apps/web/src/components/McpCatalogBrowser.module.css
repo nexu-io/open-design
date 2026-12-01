@@ -52,8 +52,13 @@
   align-items: flex-start;
   gap: 3px;
   width: 100%;
+  /* The global button reset fixes a height; cards grow with their text. */
+  height: auto;
+  min-height: 0;
   padding: 8px 10px;
   text-align: left;
+  font: inherit;
+  line-height: 1.35;
   color: inherit;
   cursor: pointer;
   background: var(--bg-panel);
@@ -96,9 +101,8 @@
   font-size: 12px;
   line-height: 1.45;
   color: var(--text-muted);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  display: block;
+  max-height: calc(1.45em * 2);
   overflow: hidden;
 }
 

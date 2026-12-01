@@ -265,14 +265,22 @@ function mapPackage(raw: unknown): McpCatalogInstallOption | null {
   return passesServerRules(option) ? option : null;
 }
 
-function suggestServerId(name: string): string {
-  const base = name.slice(name.lastIndexOf('/') + 1) || name;
-  const slug = base
+function slugId(raw: string): string {
+  return raw
     .toLowerCase()
     .replace(/[^a-z0-9_-]+/g, '-')
     .replace(/^[-_]+|[-_]+$/g, '')
     .slice(0, 48)
     .replace(/[-_]+$/g, '');
+}
+
+// Names whose last segment says nothing about the server (`com.figma.mcp/mcp`).
+const GENERIC_ID_SLUGS = new Set(['mcp', 'server', 'mcp-server', 'mcp-servers', 'api', 'remote']);
+
+function suggestServerId(name: string, title: string): string {
+  const fromName = slugId(name.slice(name.lastIndexOf('/') + 1) || name);
+  const fromTitle = slugId(title);
+  const slug = GENERIC_ID_SLUGS.has(fromName) && fromTitle ? fromTitle : fromName;
   return SERVER_ID_PATTERN.test(slug) ? slug : 'mcp-server';
 }
 
@@ -304,10 +312,11 @@ export function mapRegistryServer(raw: unknown): McpCatalogEntry | null {
   if (Array.isArray(server.packages)) for (const p of server.packages) push(mapPackage(p));
   if (install.length === 0) return null;
 
+  const title = plainText(server.title, 120) || plainText(name.slice(name.lastIndexOf('/') + 1), 120) || name;
   const entry: McpCatalogEntry = {
     name,
-    suggestedId: suggestServerId(name),
-    title: plainText(server.title, 120) || plainText(name.slice(name.lastIndexOf('/') + 1), 120) || name,
+    suggestedId: suggestServerId(name, title),
+    title,
     description: plainText(server.description, 600),
     version: plainText(server.version, 64),
     status: status === 'deprecated' ? 'deprecated' : 'active',
