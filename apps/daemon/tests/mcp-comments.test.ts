@@ -319,7 +319,8 @@ describe('MCP comment tools over real daemon routes', () => {
         getPreviewComment, getProjectPreviewComment, updatePreviewCommentStatus,
         updatePreviewCommentAnchor, deletePreviewComment, reorderPreviewComment,
       } as any,
-      sendApiError: (res, status, code, message) => res.status(status).json({ error: { code, message } }),
+      sendApiError: (res: express.Response, status: number, code: string, message: string) =>
+        res.status(status).json({ error: { code, message } }),
     } as any);
     server = http.createServer(app);
     await new Promise<void>((done) => server!.listen(0, '127.0.0.1', done));
@@ -328,7 +329,7 @@ describe('MCP comment tools over real daemon routes', () => {
     return {
       db,
       base: `http://127.0.0.1:${address.port}`,
-      ids: { a: inA.id as string, b: inB.id as string, anchor: inAnchor.id as string },
+      ids: { a: inA!.id as string, b: inB!.id as string, anchor: inAnchor!.id as string },
       anchorConversation: anchor.conversationId,
     };
   }
