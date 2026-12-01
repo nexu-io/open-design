@@ -6,6 +6,10 @@
 // providers PUT uses (the daemon takes the full set rather than merging).
 
 import type {
+  McpCatalogEntry,
+  McpCatalogField,
+  McpCatalogInstallOption,
+  McpCatalogResponse,
   McpOAuthStatusResponse,
   McpServerConfig,
   McpServersResponse,
@@ -14,6 +18,10 @@ import type {
 } from '@open-design/contracts';
 
 export type {
+  McpCatalogEntry,
+  McpCatalogField,
+  McpCatalogInstallOption,
+  McpCatalogResponse,
   McpOAuthStatusResponse,
   McpServerConfig,
   McpTemplate,
@@ -28,6 +36,7 @@ export async function fetchMcpServers(): Promise<McpServersResponse | null> {
     return {
       servers: Array.isArray(data?.servers) ? data.servers : [],
       templates: Array.isArray(data?.templates) ? data.templates : [],
+      catalogEnabled: data?.catalogEnabled === true,
     };
   } catch {
     return null;
@@ -48,9 +57,46 @@ export async function saveMcpServers(
     return {
       servers: Array.isArray(data?.servers) ? data.servers : [],
       templates: Array.isArray(data?.templates) ? data.templates : [],
+      catalogEnabled: data?.catalogEnabled === true,
     };
   } catch {
     return null;
+  }
+}
+
+export type FetchMcpCatalogResult =
+  | { ok: true; data: McpCatalogResponse }
+  // `disabled`: the daemon answered 404, i.e. the admin turned the catalog
+  // off (or the daemon predates it). The picker hides the entry.
+  | { ok: false; disabled: boolean };
+
+/** Search the online MCP catalog through the daemon. The daemon caches the
+ * registry on disk, so this is cheap to call while the user types. */
+export async function fetchMcpCatalog(
+  params: { search?: string; cursor?: string | null; limit?: number },
+  signal?: AbortSignal,
+): Promise<FetchMcpCatalogResult> {
+  const query = new URLSearchParams();
+  if (params.search?.trim()) query.set('search', params.search.trim());
+  if (params.cursor) query.set('cursor', params.cursor);
+  if (params.limit) query.set('limit', String(params.limit));
+  const qs = query.toString();
+  try {
+    const res = await fetch(`/api/mcp/catalog${qs ? `?${qs}` : ''}`, signal ? { signal } : undefined);
+    if (res.status === 404) return { ok: false, disabled: true };
+    if (!res.ok) return { ok: false, disabled: false };
+    const data = (await res.json()) as McpCatalogResponse;
+    return {
+      ok: true,
+      data: {
+        ...data,
+        servers: Array.isArray(data?.servers) ? data.servers : [],
+        nextCursor: typeof data?.nextCursor === 'string' ? data.nextCursor : null,
+      },
+    };
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw err;
+    return { ok: false, disabled: false };
   }
 }
 

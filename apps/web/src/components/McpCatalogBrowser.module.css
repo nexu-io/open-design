@@ -1,0 +1,274 @@
+/* "Browse catalog" view inside the External MCP servers picker. Shares the
+   picker frame (`.mcp-picker` in styles/viewer/templates-plugins.css) and
+   only styles its own list and detail view. */
+
+.browser,
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.search {
+  padding: 6px 8px;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  color: var(--text);
+}
+.search:focus {
+  outline: none;
+  border-color: var(--border-strong, var(--text-faint));
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.card:hover {
+  border-color: var(--border-strong);
+  background: var(--bg);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.title {
+  font-size: 13px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detailTitle {
+  font-size: 14px;
+  color: var(--text);
+}
+
+.name {
+  font-size: 12px;
+  color: var(--text-faint);
+  word-break: break-all;
+}
+
+.description {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.detailDescription {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  white-space: pre-wrap;
+}
+
+.badges {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.badge {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--text-faint);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+
+.badgeLocal {
+  color: var(--text);
+  border-color: var(--border-strong, var(--border));
+}
+
+.badgeWarn {
+  color: var(--danger, #d54);
+  border-color: color-mix(in srgb, var(--danger, #d54) 50%, transparent);
+}
+
+.empty,
+.notice {
+  padding: 12px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.notice {
+  border-style: solid;
+}
+
+.warning {
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--danger, #d54) 40%, transparent);
+  background: color-mix(in srgb, var(--danger, #d54) 8%, transparent);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.more,
+.back {
+  align-self: flex-start;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+.links a:hover {
+  color: var(--accent, var(--text));
+  text-decoration: underline;
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+}
+
+.optionHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.target {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.localNotice {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.fieldsLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.fieldsNone {
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.fields li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.tag {
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.fieldDescription {
+  flex-basis: 100%;
+  color: var(--text-muted);
+}
+
+.install {
+  align-self: flex-start;
+}
+
+.attribution {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-faint);
+}

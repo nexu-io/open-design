@@ -107,6 +107,9 @@ export interface McpTemplate {
 export interface McpServersResponse {
   servers: McpServerConfig[];
   templates: McpTemplate[];
+  /** Whether `GET /api/mcp/catalog` is available on this daemon. Absent on
+   * daemons that predate the online catalog; treat that as `false`. */
+  catalogEnabled?: boolean;
 }
 
 export interface UpdateMcpServersRequest {
@@ -164,3 +167,72 @@ export interface DisconnectMcpOAuthRequest {
 export type McpOAuthPostMessage =
   | { type: 'mcp-oauth'; ok: true; serverId: string | null }
   | { type: 'mcp-oauth'; ok: false; message: string | null };
+
+// ─────────────────────────────────────────────────────────────────────
+// Online MCP server catalog (`GET /api/mcp/catalog`).
+//
+// The daemon proxies an MCP registry (the official one by default, or a
+// subregistry set through `OD_MCP_CATALOG_URL`) and maps each entry to
+// the same fields the "Add MCP server" form uses. Entries are third-party
+// data: the web UI only uses them to prefill the form, never to save a
+// server on its own.
+// ─────────────────────────────────────────────────────────────────────
+
+/** An env var or header a catalog entry declares. Values are never sent
+ * for secret fields; `defaultValue` is only set for non-secret fields with
+ * a literal default in the registry. */
+export interface McpCatalogField extends McpTemplateField {
+  description?: string;
+  defaultValue?: string;
+}
+
+/** One way to run a catalog entry, already reduced to the form's shape. */
+export interface McpCatalogInstallOption {
+  /** `remote` = hosted HTTP/SSE endpoint, `package` = local stdio process. */
+  kind: 'remote' | 'package';
+  transport: McpTransport;
+  // remote
+  url?: string;
+  authMode?: McpAuthMode;
+  headerFields?: McpCatalogField[];
+  // package (stdio)
+  registryType?: 'npm' | 'pypi' | 'oci';
+  command?: string;
+  args?: string[];
+  envFields?: McpCatalogField[];
+}
+
+export interface McpCatalogEntry {
+  /** Registry name, e.g. `io.github.example/weather`. */
+  name: string;
+  /** Slug that passes the server id rule. The UI still de-duplicates it
+   * against the ids already in the list. */
+  suggestedId: string;
+  title: string;
+  description: string;
+  version: string;
+  status: 'active' | 'deprecated';
+  repositoryUrl?: string;
+  websiteUrl?: string;
+  updatedAt?: string;
+  /** Remote options first, then stdio packages. Never empty. */
+  install: McpCatalogInstallOption[];
+}
+
+export interface McpCatalogResponse {
+  servers: McpCatalogEntry[];
+  nextCursor: string | null;
+  source: {
+    url: string;
+    /** True when the source is the official MCP Registry. */
+    official: boolean;
+  };
+  /** Epoch ms of the upstream fetch the data comes from, or null when
+   * there is no data at all. */
+  fetchedAt: number | null;
+  /** True when the data comes from the cache because the registry could
+   * not be reached. */
+  stale: boolean;
+  /** True when the registry could not be reached and nothing was cached. */
+  unavailable: boolean;
+}

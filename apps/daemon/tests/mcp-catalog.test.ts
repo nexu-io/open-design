@@ -1,0 +1,520 @@
+import { mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+
+import express from 'express';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  OFFICIAL_MCP_REGISTRY_URL,
+  createMcpCatalogService,
+  createMcpCatalogServiceFromEnv,
+  mapRegistryPage,
+  mapRegistryServer,
+  parseMcpCatalogQuery,
+  resolveMcpCatalogSource,
+  type McpCatalogService,
+} from '../src/mcp-catalog.js';
+import { registerMcpRoutes } from '../src/mcp-routes.js';
+import { registerMcpCatalogRoutes } from '../src/routes/mcp-catalog.js';
+
+const META_KEY = 'io.modelcontextprotocol.registry/official';
+
+function registryItem(server: Record<string, unknown>, status = 'active') {
+  return {
+    server: { version: '1.0.0', ...server },
+    _meta: { [META_KEY]: { status, isLatest: true, updatedAt: '2026-11-20T16:05:37Z' } },
+  };
+}
+
+const REMOTE_ITEM = registryItem({
+  name: 'com.example/weather',
+  title: 'Weather',
+  description: 'Forecasts for any city.',
+  repository: { url: 'https://github.com/example/weather', source: 'github' },
+  websiteUrl: 'https://example.com/weather',
+  remotes: [
+    {
+      type: 'streamable-http',
+      url: 'https://mcp.example.com/mcp',
+      headers: [
+        { name: 'Authorization', description: 'Bearer <key>', isRequired: true, isSecret: true, value: 'Bearer {key}' },
+        { name: 'X-Region', default: 'eu' },
+      ],
+    },
+  ],
+});
+
+const NPM_ITEM = registryItem({
+  name: 'io.github.example/files',
+  description: 'Local files.',
+  packages: [
+    {
+      registryType: 'npm',
+      identifier: '@example/files-mcp',
+      version: '2.1.0',
+      transport: { type: 'stdio' },
+      environmentVariables: [
+        { name: 'FILES_TOKEN', isSecret: true, isRequired: true, default: 'should-not-leak' },
+        { name: 'FILES_ROOT', default: '/tmp' },
+      ],
+      packageArguments: [
+        { type: 'named', name: 'allowed-dir', isRequired: true },
+        { type: 'positional', value: '--read-only' },
+        { type: 'named', name: 'optional-flag' },
+      ],
+    },
+  ],
+});
+
+function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+    ...init,
+  });
+}
+
+describe('resolveMcpCatalogSource', () => {
+  it('defaults to the official registry when unset or empty', () => {
+    expect(resolveMcpCatalogSource({})).toEqual({ enabled: true, url: OFFICIAL_MCP_REGISTRY_URL, official: true });
+    expect(resolveMcpCatalogSource({ OD_MCP_CATALOG_URL: '  ' })).toMatchObject({ enabled: true, official: true });
+  });
+
+  it('turns the catalog off with "off" in any case', () => {
+    expect(resolveMcpCatalogSource({ OD_MCP_CATALOG_URL: 'off' })).toEqual({ enabled: false, reason: 'off' });
+    expect(resolveMcpCatalogSource({ OD_MCP_CATALOG_URL: 'OFF' })).toEqual({ enabled: false, reason: 'off' });
+  });
+
+  it('accepts an https subregistry and keeps its path prefix', () => {
+    expect(resolveMcpCatalogSource({ OD_MCP_CATALOG_URL: 'https://registry.example.com/mcp/?x=1#y' })).toEqual({
+      enabled: true,
+      url: 'https://registry.example.com/mcp',
+      official: false,
+    });
+  });
+
+  it('refuses non-https or malformed URLs', () => {
+    for (const value of ['http://registry.example.com', 'file:///etc/passwd', 'not a url', 'https://user:pw@example.com']) {
+      expect(resolveMcpCatalogSource({ OD_MCP_CATALOG_URL: value })).toEqual({ enabled: false, reason: 'invalid' });
+    }
+  });
+
+  it('builds no service when the catalog is off or misconfigured', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(createMcpCatalogServiceFromEnv({ OD_MCP_CATALOG_URL: 'off' }, os.tmpdir())).toBeNull();
+    expect(createMcpCatalogServiceFromEnv({ OD_MCP_CATALOG_URL: 'http://x.test' }, os.tmpdir())).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+});
+
+describe('parseMcpCatalogQuery', () => {
+  it('clamps the limit and trims inputs', () => {
+    expect(parseMcpCatalogQuery({})).toEqual({ search: '', cursor: '', limit: 30 });
+    expect(parseMcpCatalogQuery({ search: '  github ', cursor: 'a:1', limit: '500' })).toEqual({
+      search: 'github',
+      cursor: 'a:1',
+      limit: 100,
+    });
+    expect(parseMcpCatalogQuery({ limit: '0' }).limit).toBe(1);
+    expect(parseMcpCatalogQuery({ search: ['a', 'b'] }).search).toBe('');
+  });
+});
+
+describe('mapRegistryServer', () => {
+  it('maps a remote to the form shape without carrying secret values', () => {
+    expect(mapRegistryServer(REMOTE_ITEM)).toEqual({
+      name: 'com.example/weather',
+      suggestedId: 'weather',
+      title: 'Weather',
+      description: 'Forecasts for any city.',
+      version: '1.0.0',
+      status: 'active',
+      repositoryUrl: 'https://github.com/example/weather',
+      websiteUrl: 'https://example.com/weather',
+      updatedAt: '2026-11-20T16:05:37.000Z',
+      install: [
+        {
+          kind: 'remote',
+          transport: 'http',
+          url: 'https://mcp.example.com/mcp',
+          authMode: 'none',
+          headerFields: [
+            { key: 'Authorization', required: true, secret: true, description: 'Bearer <key>' },
+            { key: 'X-Region', defaultValue: 'eu' },
+          ],
+        },
+      ],
+    });
+  });
+
+  it('offers managed OAuth for a remote that declares no secret header', () => {
+    const entry = mapRegistryServer(registryItem({
+      name: 'com.example/open',
+      remotes: [{ type: 'sse', url: 'https://open.example.com/sse' }],
+    }));
+    expect(entry?.install).toEqual([
+      { kind: 'remote', transport: 'sse', url: 'https://open.example.com/sse', authMode: 'oauth' },
+    ]);
+  });
+
+  it('maps an npm package to an npx command with env field names only', () => {
+    const entry = mapRegistryServer(NPM_ITEM);
+    expect(entry?.install).toEqual([
+      {
+        kind: 'package',
+        transport: 'stdio',
+        registryType: 'npm',
+        command: 'npx',
+        args: ['-y', '@example/files-mcp@2.1.0', '--allowed-dir', '<allowed-dir>', '--read-only'],
+        envFields: [
+          { key: 'FILES_TOKEN', required: true, secret: true },
+          { key: 'FILES_ROOT', defaultValue: '/tmp' },
+        ],
+      },
+    ]);
+    expect(JSON.stringify(entry)).not.toContain('should-not-leak');
+  });
+
+  it('maps pypi to uvx and oci to docker with forwarded env names', () => {
+    const entry = mapRegistryServer(registryItem({
+      name: 'io.github.example/multi',
+      packages: [
+        { registryType: 'pypi', identifier: 'example-mcp', version: '0.3.1', transport: { type: 'stdio' } },
+        {
+          registryType: 'oci',
+          identifier: 'ghcr.io/example/mcp',
+          version: '0.3.1',
+          transport: { type: 'stdio' },
+          environmentVariables: [{ name: 'API_KEY', isSecret: true }],
+        },
+        { registryType: 'nuget', identifier: 'Example.Mcp', version: '1.0.0', transport: { type: 'stdio' } },
+        { registryType: 'npm', identifier: 'example-http', transport: { type: 'streamable-http', url: 'http://127.0.0.1:{port}/mcp' } },
+      ],
+    }));
+    expect(entry?.install.map((o) => [o.command, ...(o.args ?? [])])).toEqual([
+      ['uvx', 'example-mcp@0.3.1'],
+      ['docker', 'run', '-i', '--rm', '-e', 'API_KEY', 'ghcr.io/example/mcp:0.3.1'],
+    ]);
+  });
+
+  it('puts remotes before packages when an entry has both', () => {
+    const entry = mapRegistryServer(registryItem({
+      name: 'io.github.example/both',
+      packages: [{ registryType: 'npm', identifier: 'both-mcp', transport: { type: 'stdio' } }],
+      remotes: [{ type: 'streamable-http', url: 'https://both.example.com/mcp' }],
+    }));
+    expect(entry?.install.map((o) => o.kind)).toEqual(['remote', 'package']);
+    expect(entry?.install[1]?.args).toEqual(['-y', 'both-mcp']);
+  });
+
+  it('hides deleted entries and marks deprecated ones', () => {
+    expect(mapRegistryServer({ ...REMOTE_ITEM, _meta: { [META_KEY]: { status: 'deleted' } } })).toBeNull();
+    expect(mapRegistryServer({ ...REMOTE_ITEM, _meta: { [META_KEY]: { status: 'deprecated' } } })?.status).toBe('deprecated');
+  });
+
+  it('drops anything that is not a safe https remote or a well-formed package', () => {
+    const entry = mapRegistryServer(registryItem({
+      name: 'com.example/hostile',
+      repository: { url: 'javascript:alert(1)' },
+      websiteUrl: 'http://example.com',
+      remotes: [
+        { type: 'streamable-http', url: 'http://plain.example.com/mcp' },
+        { type: 'streamable-http', url: 'https://{tenant}.example.com/mcp' },
+        { type: 'websocket', url: 'https://ws.example.com' },
+        { type: 'streamable-http', url: 'file:///etc/passwd' },
+      ],
+      packages: [
+        { registryType: 'npm', identifier: '--require=/tmp/x.js', transport: { type: 'stdio' } },
+        { registryType: 'pypi', identifier: 'ok; rm -rf ~', transport: { type: 'stdio' } },
+      ],
+    }));
+    expect(entry).toBeNull();
+  });
+
+  it('reduces text to plain, bounded strings and slugs the id', () => {
+    const entry = mapRegistryServer(registryItem({
+      name: 'io.github.Some_User/My Server!!',
+      description: `<b>bold</b>‮txt.exe\u0007 ${'x'.repeat(2000)}`,
+      remotes: [{ type: 'streamable-http', url: 'https://x.example.com/mcp' }],
+    }));
+    expect(entry).toBeNull();
+
+    const ok = mapRegistryServer(registryItem({
+      name: 'io.github.Some_User/My.Server',
+      title: 'A\nB',
+      description: `<b>bold</b>‮txt.exe\u0007 ${'x'.repeat(2000)}`,
+      remotes: [{ type: 'streamable-http', url: 'https://x.example.com/mcp' }],
+    }));
+    expect(ok?.suggestedId).toBe('my-server');
+    expect(ok?.title).toBe('A B');
+    expect(ok?.description.startsWith('<b>bold</b> txt.exe ')).toBe(true);
+    expect(ok?.description.length).toBeLessThanOrEqual(600);
+  });
+
+  it('skips entries that have nothing the form can run', () => {
+    expect(mapRegistryServer(registryItem({ name: 'com.example/empty' }))).toBeNull();
+    expect(mapRegistryServer({ server: 'nope' })).toBeNull();
+    expect(mapRegistryServer(null)).toBeNull();
+  });
+});
+
+describe('mapRegistryPage', () => {
+  it('filters unusable entries, lists remotes first and keeps the cursor', () => {
+    const page = mapRegistryPage({
+      servers: [NPM_ITEM, { ...REMOTE_ITEM, _meta: { [META_KEY]: { status: 'deleted' } } }, REMOTE_ITEM],
+      metadata: { nextCursor: 'com.example/weather:1.0.0', count: 3 },
+    });
+    expect(page.servers.map((s) => s.name)).toEqual(['com.example/weather', 'io.github.example/files']);
+    expect(page.nextCursor).toBe('com.example/weather:1.0.0');
+  });
+
+  it('rejects a body without a servers array', () => {
+    expect(() => mapRegistryPage({ error: 'x' })).toThrow(/servers/);
+  });
+});
+
+describe('createMcpCatalogService', () => {
+  let cacheRoot: string;
+  let clock: number;
+
+  beforeEach(() => {
+    cacheRoot = mkdtempSync(path.join(os.tmpdir(), 'od-mcp-catalog-'));
+    clock = 1_000_000;
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    rmSync(cacheRoot, { recursive: true, force: true });
+  });
+
+  function makeService(fetchImpl: typeof fetch, extra: Partial<Parameters<typeof createMcpCatalogService>[0]> = {}) {
+    return createMcpCatalogService({
+      source: { url: OFFICIAL_MCP_REGISTRY_URL, official: true },
+      cacheDir: path.join(cacheRoot, 'mcp-catalog-cache'),
+      fetchImpl,
+      now: () => clock,
+      ttlMs: 60_000,
+      ...extra,
+    });
+  }
+
+  const query = { search: 'weather', cursor: '', limit: 30 };
+
+  it('fetches the latest versions page and sends the search and cursor', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ servers: [REMOTE_ITEM], metadata: {} }));
+    const service = makeService(fetchImpl as unknown as typeof fetch);
+    const result = await service.list({ search: 'weather', cursor: 'abc', limit: 10 });
+
+    const url = new URL(String((fetchImpl.mock.calls[0] as unknown[])[0]));
+    expect(url.origin + url.pathname).toBe(`${OFFICIAL_MCP_REGISTRY_URL}/v0.1/servers`);
+    expect(Object.fromEntries(url.searchParams)).toEqual({ limit: '10', version: 'latest', search: 'weather', cursor: 'abc' });
+    expect(result).toMatchObject({
+      nextCursor: null,
+      fetchedAt: clock,
+      stale: false,
+      unavailable: false,
+      source: { url: OFFICIAL_MCP_REGISTRY_URL, official: true },
+    });
+    expect(result.servers.map((s) => s.name)).toEqual(['com.example/weather']);
+  });
+
+  it('serves a fresh cache hit without calling the registry, then refetches after the TTL', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ servers: [REMOTE_ITEM], metadata: {} }));
+    const service = makeService(fetchImpl as unknown as typeof fetch);
+
+    await service.list(query);
+    clock += 30_000;
+    const hit = await service.list(query);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(hit).toMatchObject({ fetchedAt: 1_000_000, stale: false });
+
+    clock += 31_000;
+    const refreshed = await service.list(query);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(refreshed.fetchedAt).toBe(clock);
+  });
+
+  it('keeps separate cache entries per query', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ servers: [REMOTE_ITEM], metadata: {} }));
+    const service = makeService(fetchImpl as unknown as typeof fetch);
+    await service.list(query);
+    await service.list({ ...query, search: 'files' });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('survives a daemon restart by reading the disk cache', async () => {
+    const first = makeService(vi.fn(async () => jsonResponse({ servers: [REMOTE_ITEM], metadata: {} })) as unknown as typeof fetch);
+    await first.list(query);
+    const offline = vi.fn(async () => {
+      throw new TypeError('fetch failed');
+    });
+    const second = makeService(offline as unknown as typeof fetch);
+    const result = await second.list(query);
+    expect(offline).not.toHaveBeenCalled();
+    expect(result.servers).toHaveLength(1);
+  });
+
+  it('falls back to stale cached data when the registry fails', async () => {
+    let fail = false;
+    const fetchImpl = vi.fn(async () => {
+      if (fail) return new Response('busy', { status: 503 });
+      return jsonResponse({ servers: [REMOTE_ITEM], metadata: { nextCursor: 'next' } });
+    });
+    const service = makeService(fetchImpl as unknown as typeof fetch);
+    await service.list(query);
+
+    fail = true;
+    clock += 120_000;
+    const result = await service.list(query);
+    expect(result).toMatchObject({ stale: true, unavailable: false, fetchedAt: 1_000_000, nextCursor: 'next' });
+    expect(result.servers).toHaveLength(1);
+  });
+
+  it('reports the catalog as unavailable when offline with nothing cached', async () => {
+    const service = makeService(vi.fn(async () => {
+      throw new TypeError('fetch failed');
+    }) as unknown as typeof fetch);
+    expect(await service.list(query)).toEqual({
+      source: { url: OFFICIAL_MCP_REGISTRY_URL, official: true },
+      servers: [],
+      nextCursor: null,
+      fetchedAt: null,
+      stale: false,
+      unavailable: true,
+    });
+  });
+
+  it('queries a custom subregistry under its path prefix', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ servers: [], metadata: {} }));
+    const service = makeService(fetchImpl as unknown as typeof fetch, {
+      source: { url: 'https://registry.example.com/internal', official: false },
+    });
+    const result = await service.list(query);
+    expect(String((fetchImpl.mock.calls[0] as unknown[])[0])).toMatch(
+      /^https:\/\/registry\.example\.com\/internal\/v0\.1\/servers\?/,
+    );
+    expect(result.source).toEqual({ url: 'https://registry.example.com/internal', official: false });
+  });
+
+  it('refuses oversized responses and redirects away from https', async () => {
+    const big = makeService(vi.fn(async () => new Response('x'.repeat(5000))) as unknown as typeof fetch, {
+      maxResponseBytes: 1000,
+    });
+    expect((await big.list(query)).unavailable).toBe(true);
+
+    const redirected = jsonResponse({ servers: [REMOTE_ITEM], metadata: {} });
+    Object.defineProperty(redirected, 'url', { value: 'http://evil.example.com/v0.1/servers' });
+    const downgraded = makeService(vi.fn(async () => redirected) as unknown as typeof fetch);
+    expect((await downgraded.list(query)).unavailable).toBe(true);
+  });
+
+  it('keeps the cache directory under its size cap', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ servers: [REMOTE_ITEM, NPM_ITEM], metadata: {} }));
+    const service = makeService(fetchImpl as unknown as typeof fetch, { maxCacheBytes: 8_000 });
+    for (let i = 0; i < 20; i += 1) {
+      clock += 1;
+      await service.list({ ...query, search: `q${i}` });
+    }
+    const dir = path.join(cacheRoot, 'mcp-catalog-cache');
+    const files = readdirSync(dir);
+    const total = files.reduce((sum, f) => sum + statSync(path.join(dir, f)).size, 0);
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.length).toBeLessThan(20);
+    expect(total).toBeLessThanOrEqual(8_000);
+  });
+
+  it('ignores a corrupted cache file', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ servers: [REMOTE_ITEM], metadata: {} }));
+    const service = makeService(fetchImpl as unknown as typeof fetch);
+    await service.list(query);
+    const dir = path.join(cacheRoot, 'mcp-catalog-cache');
+    for (const f of readdirSync(dir)) writeFileSync(path.join(dir, f), '{not json');
+    await service.list(query);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('MCP catalog routes', () => {
+  let servers: http.Server[] = [];
+  let dataDir: string;
+
+  beforeEach(() => {
+    dataDir = mkdtempSync(path.join(os.tmpdir(), 'od-mcp-catalog-routes-'));
+  });
+
+  afterEach(async () => {
+    await Promise.all(servers.map((s) => new Promise((resolve) => s.close(resolve))));
+    servers = [];
+    rmSync(dataDir, { recursive: true, force: true });
+  });
+
+  function httpDeps(sameOrigin = true) {
+    return {
+      isLocalSameOrigin: () => sameOrigin,
+      resolvedPortRef: { current: 0 },
+      sendApiError: (res: express.Response, status: number, code: string, message: string) =>
+        res.status(status).json({ error: { code, message } }),
+    } as never;
+  }
+
+  async function listen(app: express.Express): Promise<string> {
+    const server = http.createServer(app);
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  }
+
+  const stubCatalog: McpCatalogService = {
+    source: { url: OFFICIAL_MCP_REGISTRY_URL, official: true },
+    list: vi.fn(async (q) => ({
+      source: { url: OFFICIAL_MCP_REGISTRY_URL, official: true },
+      servers: [],
+      nextCursor: q.search,
+      fetchedAt: 1,
+      stale: false,
+      unavailable: false,
+    })),
+  };
+
+  it('returns 404 when the catalog is off', async () => {
+    const app = express();
+    registerMcpCatalogRoutes(app, { http: httpDeps(), mcpCatalog: null });
+    const res = await fetch(`${await listen(app)}/api/mcp/catalog`);
+    expect(res.status).toBe(404);
+  });
+
+  it('passes the parsed query to the catalog service', async () => {
+    const app = express();
+    registerMcpCatalogRoutes(app, { http: httpDeps(), mcpCatalog: stubCatalog });
+    const res = await fetch(`${await listen(app)}/api/mcp/catalog?search=github&limit=5`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ nextCursor: 'github' });
+    expect(stubCatalog.list).toHaveBeenCalledWith({ search: 'github', cursor: '', limit: 5 });
+  });
+
+  it('rejects cross-origin requests', async () => {
+    const app = express();
+    registerMcpCatalogRoutes(app, { http: httpDeps(false), mcpCatalog: stubCatalog });
+    const res = await fetch(`${await listen(app)}/api/mcp/catalog`);
+    expect(res.status).toBe(403);
+  });
+
+  it('tells the servers endpoint whether the catalog is available', async () => {
+    for (const [catalog, expected] of [[stubCatalog, true], [null, false]] as const) {
+      const app = express();
+      registerMcpRoutes(app, {
+        http: httpDeps(),
+        paths: { RUNTIME_DATA_DIR: dataDir, OD_BIN: '', PROJECTS_DIR: dataDir } as never,
+        mcp: { pendingAuth: {}, daemonUrlRef: { current: '' }, inheritedEnvironment: () => ({}) },
+        mcpCatalog: catalog,
+      });
+      const res = await fetch(`${await listen(app)}/api/mcp/servers`);
+      expect(await res.json()).toMatchObject({ servers: [], catalogEnabled: expected });
+    }
+  });
+});

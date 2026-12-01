@@ -111,6 +111,17 @@ const MCP_BOOLEAN_FLAGS = new Set([
   'help',
   'h',
 ]);
+const MCP_CATALOG_STRING_FLAGS = new Set([
+  'daemon-url',
+  'search',
+  'cursor',
+  'limit',
+]);
+const MCP_CATALOG_BOOLEAN_FLAGS = new Set([
+  'help',
+  'h',
+  'json',
+]);
 
 // Hoisted next to MCP_*_FLAGS for the same TDZ reason as the MEDIA flags
 // above: `od mcp install <agent>` dispatches through SUBCOMMAND_MAP during
@@ -2845,6 +2856,9 @@ async function runMcp(args) {
   if (args[0] === 'install') {
     return runMcpInstall(args.slice(1));
   }
+  if (args[0] === 'catalog') {
+    return runMcpCatalog(args.slice(1));
+  }
   let flags;
   try {
     flags = parseFlags(args, {
@@ -2932,7 +2946,96 @@ for tool calls to succeed.
 
 To register this server into a coding agent's own config automatically:
   od mcp install <agent> [--uninstall] [--print] [--json] [--daemon-url <url>]
-  Agents: ${AGENT_SLUGS.join(' ')}`);
+  Agents: ${AGENT_SLUGS.join(' ')}
+
+To search the online catalog of external MCP servers:
+  od mcp catalog [--search <text>] [--limit <n>] [--cursor <c>] [--json]`);
+}
+
+// ---------------------------------------------------------------------------
+// Subcommand: od mcp catalog
+//
+// Read-only view of GET /api/mcp/catalog, the same data the "Browse
+// catalog" picker shows. It never adds a server: entries are third-party
+// and the user still adds one through the Settings form.
+// ---------------------------------------------------------------------------
+
+async function runMcpCatalog(args) {
+  let flags;
+  try {
+    flags = parseFlags(args, {
+      string: MCP_CATALOG_STRING_FLAGS,
+      boolean: MCP_CATALOG_BOOLEAN_FLAGS,
+    });
+  } catch (err) {
+    console.error(err.message);
+    printMcpCatalogHelp();
+    process.exit(2);
+  }
+  if (flags.help || flags.h) {
+    printMcpCatalogHelp();
+    return;
+  }
+  const base = await cliDaemonBaseUrl(flags);
+  const params = new URLSearchParams();
+  for (const key of ['search', 'cursor', 'limit']) {
+    if (typeof flags[key] === 'string' && flags[key].trim()) params.set(key, flags[key].trim());
+  }
+  const query = params.toString();
+  let resp;
+  try {
+    resp = await fetch(`${base}/api/mcp/catalog${query ? `?${query}` : ''}`);
+  } catch (err) {
+    surfaceFetchError(err, base);
+    process.exit(3);
+  }
+  if (resp.status === 404) {
+    console.error('The MCP catalog is turned off on this daemon (OD_MCP_CATALOG_URL=off).');
+    process.exit(4);
+  }
+  if (!resp.ok) {
+    console.error(`daemon ${resp.status}: ${await resp.text()}`);
+    process.exit(4);
+  }
+  const body = await resp.json();
+  if (flags.json) {
+    process.stdout.write(`${JSON.stringify(body, null, 2)}\n`);
+    return;
+  }
+  if (body.unavailable) {
+    console.error(`Catalog unavailable: could not reach ${body.source?.url ?? 'the registry'} and nothing is cached yet.`);
+    process.exit(5);
+  }
+  if (body.stale) {
+    console.error(`Registry unreachable; showing cached results from ${new Date(body.fetchedAt).toISOString()}.`);
+  }
+  for (const entry of body.servers ?? []) {
+    const first = entry.install?.[0];
+    const how = first?.kind === 'remote' ? `${first.transport} ${first.url}` : `stdio ${first?.command ?? ''} ${(first?.args ?? []).join(' ')}`;
+    const flag = entry.status === 'deprecated' ? ' [deprecated]' : '';
+    console.log(`${entry.name}${flag}\n  ${entry.title} v${entry.version}\n  ${how.trim()}`);
+  }
+  if (body.nextCursor) console.log(`\nMore results: od mcp catalog --cursor '${body.nextCursor}'${flags.search ? ` --search '${flags.search}'` : ''}`);
+  console.log('\nThird-party servers, not reviewed by Open Design. Add one from Settings → External MCP servers.');
+}
+
+function printMcpCatalogHelp() {
+  console.log(`Usage: od mcp catalog [--search <text>] [--limit <n>] [--cursor <c>] [--json] [--daemon-url <url>]
+
+Search the online catalog of external MCP servers through the local
+daemon (the official MCP Registry unless OD_MCP_CATALOG_URL points the
+daemon at another registry). Results are third-party and not reviewed by
+Open Design. This command only lists entries; add a server from
+Settings → External MCP servers, where the form is prefilled for you.
+
+Options:
+  --search <text>   Filter by name.
+  --limit <n>       Results per page, 1-100. Defaults to 30.
+  --cursor <c>      Cursor from a previous page.
+  --json            Print the raw response.
+  --daemon-url <url>
+                    Local daemon URL. Defaults to OD_DAEMON_URL, inherited
+                    sidecar discovery, or http://127.0.0.1:7456.`);
 }
 
 // ---------------------------------------------------------------------------

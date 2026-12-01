@@ -887,6 +887,8 @@ import { registerPluginAssetRoutes } from './routes/plugins/assets.js';
 import { registerPluginMarketplaceRoutes } from './routes/plugins/marketplaces.js';
 import { registerPluginEventRoutes, registerPluginRoutes, registerProjectPluginRoutes } from './routes/plugins/index.js';
 import { registerMcpRoutes } from './mcp-routes.js';
+import { createMcpCatalogServiceFromEnv } from './mcp-catalog.js';
+import { registerMcpCatalogRoutes } from './routes/mcp-catalog.js';
 import { registerXaiRoutes } from './routes/xai.js';
 import { registerLiveArtifactRoutes } from './routes/live-artifact.js';
 import { registerDeliverableSyntaxToolRoutes } from './routes/deliverable-syntax-tool.js';
@@ -9255,10 +9257,16 @@ export async function startServer({
   };
 
   // External services
+  const mcpCatalog = createMcpCatalogServiceFromEnv(process.env, RUNTIME_DATA_DIR);
   registerMcpRoutes(app, {
     http: httpDeps,
     paths: pathDeps,
     mcp: { pendingAuth: mcpPendingAuth, daemonUrlRef, inheritedEnvironment },
+    mcpCatalog,
+  });
+  registerMcpCatalogRoutes(app, {
+    http: httpDeps,
+    mcpCatalog,
   });
   registerXaiRoutes(app, {
     http: httpDeps,
@@ -18703,6 +18711,7 @@ export async function startServer({
     nativeDialogs: nativeDialogDeps,
     research: researchDeps,
     mcp: { pendingAuth: mcpPendingAuth, daemonUrlRef },
+    mcpCatalog,
     plugins: {
       connectorService,
       detectSkillPluginCandidateOnRunSuccess,
