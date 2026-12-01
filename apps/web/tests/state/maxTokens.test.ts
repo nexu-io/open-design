@@ -10,6 +10,13 @@ import {
 } from '../../src/state/maxTokens';
 
 describe('modelMaxTokensDefault', () => {
+  it('uses a discovered output limit only for ids LiteLLM and OVERRIDES do not know', () => {
+    expect(modelMaxTokensDefault('my-combo', 65536)).toBe(65536);
+    expect(modelMaxTokensDefault('claude-sonnet-4-5', 65536)).toBe(64000);
+    expect(modelMaxTokensDefault('my-combo', 0)).toBe(FALLBACK_MAX_TOKENS);
+    expect(modelMaxTokensDefault('my-combo', 123.5)).toBe(FALLBACK_MAX_TOKENS);
+  });
+
   it('falls through to LiteLLM data for canonical Anthropic ids', () => {
     // 64k for the 4.5 line is the upstream value; this guards against the
     // sync script silently dropping or rewriting these entries.

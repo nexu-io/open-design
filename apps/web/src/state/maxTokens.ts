@@ -80,8 +80,21 @@ const OVERRIDES: Record<string, number> = {
   'rnj-1:8b': 131072,
 };
 
-export function modelMaxTokensDefault(model: string): number {
-  return OVERRIDES[model] ?? LITELLM_MODELS[model] ?? FALLBACK_MAX_TOKENS;
+export function modelMaxTokensDefault(
+  model: string,
+  discoveredMaxOutputTokens?: number
+): number {
+  const known = OVERRIDES[model] ?? LITELLM_MODELS[model];
+  if (known !== undefined) return known;
+  if (
+    typeof discoveredMaxOutputTokens === 'number' &&
+    Number.isInteger(discoveredMaxOutputTokens) &&
+    discoveredMaxOutputTokens >= MIN_MAX_TOKENS &&
+    discoveredMaxOutputTokens <= MAX_MAX_TOKENS
+  ) {
+    return discoveredMaxOutputTokens;
+  }
+  return FALLBACK_MAX_TOKENS;
 }
 
 function isValidOverride(value: number | undefined): value is number {
