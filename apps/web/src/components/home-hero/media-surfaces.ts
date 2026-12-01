@@ -9,6 +9,7 @@ import {
   IMAGE_MODELS,
   MEDIA_ASPECTS,
   type MediaModel,
+  preferredOfferedModelId,
   VIDEO_LENGTHS_SEC,
   VIDEO_MODELS,
 } from '../../media/models';
@@ -53,6 +54,7 @@ export function buildHomeMediaComposer(
     elevenLabsVoiceWarning?: string | null;
     elevenLabsVoicesLoading?: boolean;
     imageModels?: MediaModel[];
+    /** Video picker list; defaults to the static catalogue. */
     videoModels?: MediaModel[];
   } = {},
 ): HomeMediaComposerState {
@@ -99,7 +101,14 @@ export function normalizeHomeMediaInputs(
       aspect: ratio,
       template: validTemplateId(surface, stringValue(raw.template), promptTemplates),
       designSystem: stringValue(raw.designSystem) || 'the active project design system',
-      model: validOption(stringValue(raw.model), imageModels.map((m) => m.id), imageModels.find((m) => m.default)?.id ?? DEFAULT_IMAGE_MODEL),
+      // The fallback comes from the offered list, so a catalogue without the
+      // usual default (managed cloud turned off, #9729) still lands on a model
+      // the picker shows.
+      model: validOption(
+        stringValue(raw.model),
+        imageModels.map((m) => m.id),
+        imageModels.find((m) => m.default)?.id ?? preferredOfferedModelId(imageModels, DEFAULT_IMAGE_MODEL),
+      ),
       ratio,
       resolution: validOption(stringValue(raw.resolution), MEDIA_RESOLUTIONS, DEFAULT_MEDIA_RESOLUTION),
     };

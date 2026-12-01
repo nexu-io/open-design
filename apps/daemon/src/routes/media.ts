@@ -748,6 +748,9 @@ export function registerMediaRoutes(app: Express, ctx: RegisterMediaRoutesDeps) 
     if (!isLocalSameOrigin(req, getResolvedPort())) {
       return res.status(403).json({ error: 'cross-origin request rejected' });
     }
+    if (isManagedCloudCapabilityDisabled('agents')) {
+      return sendApiError(res, 403, 'MANAGED_CLOUD_DISABLED', managedCloudDisabledMessage('agents'));
+    }
     const workspaceId =
       typeof req.query.workspaceId === 'string' && req.query.workspaceId.trim()
         ? req.query.workspaceId.trim()
