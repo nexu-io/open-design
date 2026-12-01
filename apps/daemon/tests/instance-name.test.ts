@@ -66,6 +66,22 @@ describe('normalizeInstanceName', () => {
     expect(normalizeInstanceName(name)).toBeNull();
   });
 
+  it('keeps only whole graphemes when the raw bound cuts a ZWJ sequence', () => {
+    // 11 UTF-16 units each: 24 of them (264 units) cross the 256-unit bound
+    // inside the 24th family, which must go rather than end as a half emoji.
+    const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}';
+    expect(family.length).toBe(11);
+    expect(normalizeInstanceName(family.repeat(24))).toBe(family.repeat(23));
+  });
+
+  it('drops a letter whose combining mark falls past the raw bound', () => {
+    // NFD input: the bound lands between "e" and its acute accent.
+    const name = `${'a'.repeat(INSTANCE_NAME_MAX_RAW_LENGTH - 1)}e\u0301`;
+    expect(normalizeInstanceName(name)).toBe('a'.repeat(INSTANCE_NAME_MAX_LENGTH));
+    const short = `${' '.repeat(INSTANCE_NAME_MAX_RAW_LENGTH - 2)}Le\u0301`;
+    expect(normalizeInstanceName(short)).toBe('L');
+  });
+
   it('drops a trailing space left by the cap', () => {
     const name = `${'a'.repeat(INSTANCE_NAME_MAX_LENGTH - 1)} tail`;
     expect(normalizeInstanceName(name)).toBe('a'.repeat(INSTANCE_NAME_MAX_LENGTH - 1));

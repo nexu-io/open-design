@@ -141,4 +141,23 @@ describe('InstanceDocumentTitle', () => {
 
     await waitFor(() => expect(document.title).toBe('Studio Nord'));
   });
+
+  it('picks up the name when a later consumer retries after the first request failed', async () => {
+    // The layout mounts the title first; its request fails.
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      throw new Error('daemon still starting');
+    }));
+    render(<InstanceDocumentTitle />);
+    await act(async () => {
+      await expect(loadInstanceName()).resolves.toBeNull();
+    });
+    expect(document.title).toBe('OpenDesign');
+
+    // A surface mounted later (the sidebar) retries and succeeds.
+    stubVersion({ name: 'Studio Nord' });
+    const { result } = renderHook(() => useInstanceName());
+
+    await waitFor(() => expect(result.current).toBe('Studio Nord'));
+    await waitFor(() => expect(document.title).toBe('Studio Nord'));
+  });
 });

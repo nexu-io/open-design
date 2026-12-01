@@ -36,9 +36,13 @@ export function instanceDocumentTitle(name: string | null | undefined): string {
 
 let cachedInstanceName: string | null | undefined;
 let pendingInstanceName: Promise<string | null> | null = null;
+const instanceNameListeners = new Set<(name: string | null) => void>();
 
 // One shared request per page load. A failed request is not cached, so the
 // next caller retries instead of pinning the default for the whole session.
+// A successful answer is pushed to every mounted `useInstanceName` consumer,
+// including the ones whose own earlier attempt failed: the tab title mounts
+// first, and a later surface's retry must be able to fix it too.
 export function loadInstanceName(): Promise<string | null> {
   if (cachedInstanceName !== undefined) return Promise.resolve(cachedInstanceName);
   if (!pendingInstanceName) {
@@ -48,6 +52,7 @@ export function loadInstanceName(): Promise<string | null> {
         if (!res.ok) return null;
         const name = instanceNameFromVersionResponse(await res.json());
         cachedInstanceName = name;
+        for (const listener of instanceNameListeners) listener(name);
         return name;
       } catch {
         return null;
@@ -63,18 +68,21 @@ export function loadInstanceName(): Promise<string | null> {
 export function resetInstanceNameCache(): void {
   cachedInstanceName = undefined;
   pendingInstanceName = null;
+  instanceNameListeners.clear();
 }
 
 /** The configured instance name, or `null` until known / when unset. */
 export function useInstanceName(): string | null {
   const [name, setName] = useState<string | null>(cachedInstanceName ?? null);
   useEffect(() => {
-    let cancelled = false;
+    instanceNameListeners.add(setName);
+    // A failed load resolves to null without caching; keep the current value
+    // in that case and wait for a successful load to arrive via the listener.
     void loadInstanceName().then((next) => {
-      if (!cancelled) setName(next);
+      if (instanceNameListeners.has(setName) && cachedInstanceName !== undefined) setName(next);
     });
     return () => {
-      cancelled = true;
+      instanceNameListeners.delete(setName);
     };
   }, []);
   return name;

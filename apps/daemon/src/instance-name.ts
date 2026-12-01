@@ -15,8 +15,9 @@ export const INSTANCE_NAME_MAX_LENGTH = 64;
 /**
  * Raw input bound in UTF-16 code units, applied before any other work. It keeps
  * a runaway value (a pasted file, a misquoted .env line) from being normalized
- * and segmented in full. 256 units leave room for 64 graphemes even when each
- * one is a multi-unit emoji or carries combining marks.
+ * and segmented in full. 256 units fit 64 graphemes of ordinary text, accents
+ * and single emoji included; a name built only from long ZWJ sequences hits
+ * this bound first and keeps fewer, whole, graphemes.
  */
 export const INSTANCE_NAME_MAX_RAW_LENGTH = 256;
 
@@ -34,6 +35,22 @@ function graphemes(value: string): string[] {
 }
 
 /**
+ * Cut an over-long value to {@link INSTANCE_NAME_MAX_RAW_LENGTH} code units
+ * without leaving a broken character at the end.
+ *
+ * The cut can land inside a surrogate pair, inside a ZWJ emoji sequence, or
+ * just before a combining mark that belonged to the last letter. The last
+ * grapheme of a cut prefix is therefore never trusted: it is dropped, so what
+ * remains is only graphemes that were complete in the original value.
+ */
+function boundRawInput(value: string): string {
+  if (value.length <= INSTANCE_NAME_MAX_RAW_LENGTH) return value;
+  const parts = graphemes(value.slice(0, INSTANCE_NAME_MAX_RAW_LENGTH));
+  parts.pop();
+  return parts.join('');
+}
+
+/**
  * Normalize a raw instance name.
  *
  * Accents and punctuation are kept as typed. The value is NFC-normalized,
@@ -44,10 +61,7 @@ function graphemes(value: string): string[] {
  */
 export function normalizeInstanceName(value: unknown): string | null {
   if (typeof value !== 'string') return null;
-  let raw = value.slice(0, INSTANCE_NAME_MAX_RAW_LENGTH);
-  // Do not leave a lone high surrogate behind when the cut lands mid-pair.
-  if (/[\uD800-\uDBFF]$/u.test(raw)) raw = raw.slice(0, -1);
-  const cleaned = raw
+  const cleaned = boundRawInput(value)
     .normalize('NFC')
     .replace(CONTROL_CHARACTERS, ' ')
     .replace(WHITESPACE_RUN, ' ')
