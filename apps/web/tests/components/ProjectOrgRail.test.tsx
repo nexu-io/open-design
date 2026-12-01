@@ -8,6 +8,7 @@ import type {
 } from '@open-design/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EntryNavRail } from '../../src/components/EntryNavRail';
+import { formatCompactRelativeTime } from '../../src/components/entry-nav-rail/RailRecentRow';
 import { ProjectSearchModal } from '../../src/components/ProjectSearchModal';
 import { RecentProjectsStrip } from '../../src/components/RecentProjectsStrip';
 import { I18nProvider } from '../../src/i18n';
@@ -410,5 +411,17 @@ describe('RecentProjectsStrip & ProjectSearchModal organization integration', ()
     fireEvent.change(screen.getByTestId('project-search-input'), { target: { value: '橱窗' } });
     expect(screen.getAllByRole('option')).toHaveLength(1);
     expect(screen.getByTestId('project-search-item-p1')).toBeTruthy();
+  });
+
+  it('formats compact relative timestamps cleanly across buckets', () => {
+    const now = new Date(2026, 10, 30, 12, 0, 0).getTime();
+    expect(formatCompactRelativeTime(now - 20_000, now, 'zh-CN')).toBe('刚刚');
+    expect(formatCompactRelativeTime(now - 20_000, now, 'en')).toBe('now');
+    expect(formatCompactRelativeTime(now - 15 * 60_000, now, 'zh-CN')).toBe('15m');
+    expect(formatCompactRelativeTime(now - 13 * 3_600_000, now, 'zh-CN')).toBe('13h');
+    expect(formatCompactRelativeTime(now - 3 * 86_400_000, now, 'zh-CN')).toBe('3d');
+    expect(formatCompactRelativeTime(now - 14 * 86_400_000, now, 'zh-CN')).toBe('2w');
+    expect(formatCompactRelativeTime(new Date(2026, 9, 18, 12, 0, 0).getTime(), now, 'zh-CN')).toBe('10/18');
+    expect(formatCompactRelativeTime(new Date(2025, 9, 18, 12, 0, 0).getTime(), now, 'zh-CN')).toBe('25/10');
   });
 });

@@ -27,7 +27,6 @@
  */
 import type { ProjectDisplayStatus } from '@open-design/contracts';
 import tagStyles from './ProjectRunStatusIcon.module.css';
-import { Icon } from './Icon';
 import { SiriOrb } from './SiriOrb';
 
 /**
@@ -138,7 +137,19 @@ interface Props {
  * slot keeps the box it always had.
  */
 export function ProjectFolderGlyph({ size = 14 }: { size?: number }) {
-  return <Icon name="folder" size={size} data-testid="project-folder-glyph" />;
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width={size}
+      height={size}
+      fill="currentColor"
+      aria-hidden
+      focusable="false"
+      data-testid="project-folder-glyph"
+    >
+      <circle cx="8" cy="8" r="2.25" opacity="0.34" />
+    </svg>
+  );
 }
 
 /**

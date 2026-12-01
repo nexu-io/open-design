@@ -43,6 +43,7 @@ import type { Project } from '../../types';
 import type { SharedProjectPredicate } from '../../collab/all-projects-list';
 import type { ProjectMoveErrorKind } from '../project-actions/useWorkspaceProjectMove';
 import { Icon } from '../Icon';
+import { ProjectFolderGlyph } from '../ProjectRunStatusIcon';
 import {
   PROJECT_GROUP_COLOR_SWATCH,
   partitionProjectsByOrg,
@@ -55,8 +56,32 @@ import {
   RailRecentRow,
   RenameMark,
   dismissRailRecentPopups,
+  type RailOrgRowVariant,
 } from './RailRecentRow';
 import styles from './ProjectOrgRail.module.css';
+
+/** Folder-with-plus outline mark matching the top-right "New group" control. */
+function FolderPlusMark({ size = 15 }: { size?: number }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      focusable="false"
+    >
+      <path d="M12 19H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5l2 2.5h9a2 2 0 0 1 2 2V12" />
+      <path d="M19 15v6" />
+      <path d="M16 18h6" />
+    </svg>
+  );
+}
 
 const DROP_FOCUS_ID = 'drop:focus';
 const DROP_ARCHIVE_ID = 'drop:archive';
@@ -101,20 +126,24 @@ interface RowCallbacks {
   onMoveToTeam?: (project: Project) => void;
   onDelete?: (project: Project) => void;
   onCreateProjectInGroup?: (groupId: string) => void;
+  onCreateUngroupedProject?: () => void;
   onArchiveWithUndo: (project: Project) => void;
   projectOrg: ProjectOrganizationController;
   suppressHoverPreview: boolean;
+  nowMs: number;
 }
 
 function SortableProjectRow({
   project,
   callbacks,
   popupRowKey,
+  orgRowVariant,
   trackVisibility = true,
 }: {
   project: Project;
   callbacks: RowCallbacks;
   popupRowKey?: string;
+  orgRowVariant: RailOrgRowVariant;
   trackVisibility?: boolean;
 }) {
   const {
@@ -164,6 +193,8 @@ function SortableProjectRow({
         groups={callbacks.projectOrg.groups}
         popupRowKey={popupRowKey}
         suppressHoverPreview={callbacks.suppressHoverPreview || isDragging}
+        orgRowVariant={orgRowVariant}
+        nowMs={callbacks.nowMs}
         onTogglePin={(id, pinned) => {
           void callbacks.projectOrg.setProjectPinned(id, pinned);
         }}
@@ -271,7 +302,11 @@ function SortableGroupBlock({
       className={`${styles.groupBlock}${highlightDrop ? ` ${styles.groupBlockOver}` : ''}${isDragging ? ` ${styles.groupBlockDragging}` : ''}`}
       data-testid={`entry-nav-group-${group.id}`}
     >
-      <div className={styles.groupHeader} {...attributes} {...listeners}>
+      <div
+        className={`${styles.groupHeader}${group.collapsed ? ` ${styles.groupHeaderCollapsed}` : ''}`}
+        {...attributes}
+        {...listeners}
+      >
         {renaming ? (
           <input
             ref={renameInputRef}
@@ -308,19 +343,17 @@ function SortableGroupBlock({
               setRenaming(true);
             }}
           >
-            <span className={styles.groupChevron} aria-hidden>
-              <Icon name={group.collapsed ? 'chevron-right' : 'chevron-down'} size={12} />
-            </span>
             <span
-              className={styles.groupDot}
-              style={{ backgroundColor: PROJECT_GROUP_COLOR_SWATCH[group.color] }}
+              className={styles.groupFolderIcon}
+              style={{ color: PROJECT_GROUP_COLOR_SWATCH[group.color] }}
               aria-hidden
-            />
+            >
+              <Icon name="folder" size={15} />
+            </span>
             <span className={styles.groupName}>{group.name}</span>
             {group.collapsed && liveActiveCount > 0 ? (
               <span className={styles.groupLiveDot} aria-hidden />
             ) : null}
-            <span className={styles.groupCount}>{projects.length}</span>
           </button>
         )}
         <div className={styles.groupHeaderActions}>
@@ -395,6 +428,7 @@ function SortableGroupBlock({
                   key={project.id}
                   project={project}
                   callbacks={callbacks}
+                  orgRowVariant="grouped"
                 />
               ))
             )}
@@ -509,7 +543,6 @@ function FocusDropZone({
           <PinMark size={12} />
           <span>{t('projectOrg.focusSection')}</span>
         </span>
-        {projects.length > 0 ? <span className={styles.sectionMiniCount}>{projects.length}</span> : null}
       </div>
       {isDraggingProject && projects.length === 0 ? (
         <div className={styles.dropHint}>{t('projectOrg.dropToFocus')}</div>
@@ -551,6 +584,8 @@ function FocusDropZone({
                   suppressHoverPreview={callbacks.suppressHoverPreview}
                   originGroupLabel={originGroup?.name ?? t('projectOrg.ungrouped')}
                   originGroupColor={originGroup?.color ?? null}
+                  orgRowVariant="pinned"
+                  nowMs={callbacks.nowMs}
                   onTogglePin={(id, pinned) => {
                     void callbacks.projectOrg.setProjectPinned(id, pinned);
                   }}
@@ -595,7 +630,21 @@ function UngroupedDropZone({
       {hasAnyGroups ? (
         <div className={styles.sectionMiniHead}>
           <span>{t('projectOrg.ungrouped')}</span>
-          <span className={styles.sectionMiniCount}>{projects.length}</span>
+          {callbacks.onCreateUngroupedProject ? (
+            <button
+              type="button"
+              className={styles.sectionAddBtn}
+              aria-label={t('projectOrg.newSessionInGroup')}
+              title={t('projectOrg.newSessionInGroup')}
+              data-testid="entry-nav-ungrouped-new-session"
+              onClick={(e) => {
+                e.stopPropagation();
+                callbacks.onCreateUngroupedProject?.();
+              }}
+            >
+              <Icon name="plus" size={14} />
+            </button>
+          ) : null}
         </div>
       ) : null}
       <SortableContext
@@ -608,6 +657,7 @@ function UngroupedDropZone({
               key={project.id}
               project={project}
               callbacks={callbacks}
+              orgRowVariant="ungrouped"
             />
           ))}
         </ul>
@@ -652,7 +702,6 @@ function ArchiveDropZone({
               : t('projectOrg.archivedSection')}
           </span>
         </span>
-        <span className={styles.sectionMiniCount}>{projects.length}</span>
       </button>
       {isDraggingProject && !expanded ? (
         <div className={styles.dropHint}>{t('projectOrg.dropToArchive')}</div>
@@ -674,6 +723,8 @@ function ArchiveDropZone({
                 groups={callbacks.projectOrg.groups}
                 popupRowKey={`archived:${project.id}`}
                 suppressHoverPreview={callbacks.suppressHoverPreview}
+                orgRowVariant="archived"
+                nowMs={callbacks.nowMs}
                 onMoveToGroup={(id, gid) => {
                   void callbacks.projectOrg.moveProjectToGroup(id, gid);
                 }}
@@ -696,6 +747,7 @@ export interface ProjectOrgRailProps {
   projects: readonly Project[];
   projectOrg: ProjectOrganizationController;
   onCreateProjectInGroup?: (groupId: string) => void;
+  onCreateUngroupedProject?: () => void;
   listRef: RefObject<HTMLDivElement>;
   workspaceContext?: WorkspaceCollabContext | null;
   runStatusByProjectId: ReadonlyMap<string, ProjectDisplayStatus>;
@@ -718,6 +770,7 @@ export function ProjectOrgRail({
   projects,
   projectOrg,
   onCreateProjectInGroup,
+  onCreateUngroupedProject,
   listRef,
   workspaceContext,
   runStatusByProjectId,
@@ -748,6 +801,12 @@ export function ProjectOrgRail({
 
   const [undoToast, setUndoToast] = useState<{ projectId: string; name: string } | null>(null);
   const undoTimerRef = useRef<number | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (!creatingGroup) return;
@@ -992,9 +1051,11 @@ export function ProjectOrgRail({
     onMoveToTeam,
     onDelete,
     onCreateProjectInGroup,
+    onCreateUngroupedProject,
     onArchiveWithUndo: archiveWithUndo,
     projectOrg,
     suppressHoverPreview: activeDrag != null,
+    nowMs,
   };
 
   const isDraggingProject = activeDrag?.kind === 'project';
@@ -1026,7 +1087,7 @@ export function ProjectOrgRail({
             setCreatingGroup((prev) => !prev);
           }}
         >
-          <Icon name="plus" size={14} />
+          <FolderPlusMark size={15} />
         </button>
       </div>
 
@@ -1137,17 +1198,20 @@ export function ProjectOrgRail({
                     <DragOverlay dropAnimation={null}>
                       {activeDrag?.kind === 'project' ? (
                         <div className={styles.dragOverlay}>
-                          <Icon name="folder" size={14} />
+                          <ProjectFolderGlyph size={14} />
                           <span>{activeDrag.project.name}</span>
                         </div>
                       ) : activeDrag?.kind === 'group' ? (
                         <div className={styles.dragOverlay}>
                           <span
-                            className={styles.groupDot}
+                            className={styles.groupFolderIcon}
                             style={{
-                              backgroundColor: PROJECT_GROUP_COLOR_SWATCH[activeDrag.group.color],
+                              color: PROJECT_GROUP_COLOR_SWATCH[activeDrag.group.color],
                             }}
-                          />
+                            aria-hidden
+                          >
+                            <Icon name="folder" size={14} />
+                          </span>
                           <span>{activeDrag.group.name}</span>
                         </div>
                       ) : null}

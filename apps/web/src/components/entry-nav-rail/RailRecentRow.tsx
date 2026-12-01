@@ -18,7 +18,7 @@ import type {
   WorkspaceCollabContext,
 } from '@open-design/contracts';
 
-import { useT } from '../../i18n';
+import { useI18n } from '../../i18n';
 import {
   PROJECT_GROUP_COLOR_SWATCH,
   PROJECT_TASK_STATE_COLOR,
@@ -202,6 +202,52 @@ export function PinOffMark({ size = 14 }: { size?: number }) {
   );
 }
 
+/** Compact relative timestamp matching the sidebar order (`刚刚` / `5m` / `1h` / `13h` / `2d` / `2w` / `M/D`). */
+export function formatCompactRelativeTime(
+  timestampMs: number,
+  nowMs: number,
+  locale: string,
+): string {
+  if (!Number.isFinite(timestampMs) || timestampMs <= 0) return '';
+  const diffMs = Math.max(0, nowMs - timestampMs);
+  const minute = 60_000;
+  const hour = 60 * minute;
+  const day = 24 * hour;
+  const week = 7 * day;
+
+  if (diffMs < minute) {
+    return locale.startsWith('zh') ? '刚刚' : 'now';
+  }
+  if (diffMs < hour) {
+    return `${Math.floor(diffMs / minute)}m`;
+  }
+  if (diffMs < day) {
+    return `${Math.floor(diffMs / hour)}h`;
+  }
+  if (diffMs < week) {
+    return `${Math.floor(diffMs / day)}d`;
+  }
+  if (diffMs < 30 * day) {
+    return `${Math.floor(diffMs / week)}w`;
+  }
+  const date = new Date(timestampMs);
+  const nowDate = new Date(nowMs);
+  if (date.getFullYear() === nowDate.getFullYear()) {
+    return `${date.getMonth() + 1}/${date.getDate()}`;
+  }
+  return `${String(date.getFullYear()).slice(-2)}/${date.getMonth() + 1}`;
+}
+
+export type RailOrgRowVariant = 'grouped' | 'ungrouped' | 'pinned' | 'archived';
+
+function isLiveRunningStatus(status: ProjectDisplayStatus | undefined): boolean {
+  return status === 'running' || status === 'queued' || status === 'awaiting_input';
+}
+
+function isFailedStatus(status: ProjectDisplayStatus | undefined): boolean {
+  return status === 'failed' || status === 'canceled' || status === 'incomplete';
+}
+
 export function RailRecentRow({
   project,
   workspaceContext,
@@ -223,6 +269,8 @@ export function RailRecentRow({
   suppressHoverPreview = false,
   originGroupLabel,
   originGroupColor,
+  orgRowVariant,
+  nowMs,
   onTogglePin,
   onSetTaskState,
   onMoveToGroup,
@@ -268,13 +316,18 @@ export function RailRecentRow({
   /** Shown as a subtle 2nd-line origin directory label on Pinned rows. */
   originGroupLabel?: string | null;
   originGroupColor?: ProjectGroupColor | null;
+  /** Organized sidebar layout mode: removes leading task icon and moves
+   *  status/relative-time into a unified right-edge column. */
+  orgRowVariant?: RailOrgRowVariant;
+  /** Reference epoch ms for compact relative time rendering. */
+  nowMs?: number;
   onTogglePin?: (projectId: string, pinned: boolean) => void;
   onSetTaskState?: (projectId: string, taskState: ProjectTaskState) => void;
   onMoveToGroup?: (projectId: string, groupId: string | null) => void;
   onArchive?: (project: Project) => void;
   onUnarchive?: (projectId: string) => void;
 }) {
-  const t = useT();
+  const { t, locale } = useI18n();
   const effectiveRowKey = popupRowKey ?? project.id;
   useEffect(() => {
     if (runStatus) reportProjectFailure({ id: project.id,
@@ -408,11 +461,21 @@ export function RailRecentRow({
     });
   }
 
+  const isOrgMode = orgRowVariant != null;
+  const lastActiveMs = Math.max(project.updatedAt || 0, project.status?.updatedAt || 0);
+  const relativeTimeLabel = isOrgMode
+    ? formatCompactRelativeTime(lastActiveMs, nowMs ?? Date.now(), locale)
+    : '';
+
   return (
     <div
       ref={rootRef}
       className={[
         'entry-nav-rail__recent-row',
+        isOrgMode ? orgStyles.orgRow : '',
+        orgRowVariant === 'grouped' ? orgStyles.orgRowGrouped : '',
+        orgRowVariant && orgRowVariant !== 'grouped' ? orgStyles.orgRowFlush : '',
+        menuOpen ? orgStyles.orgRowMenuOpen : '',
         originGroupLabel ? orgStyles.pinnedRow : '',
         quickActionCount >= 2
           ? orgStyles.rowWithTwoQuickActions
@@ -475,48 +538,39 @@ export function RailRecentRow({
              which can also wrap it instead of ellipsizing. */
           data-testid="entry-nav-recent-item"
         >
-          {/* The row's leading glyph, in the SAME column the destinations put
-              their icons in, so the rail stays one left edge. A project with a
-              LIVE run to report shows that run's status instead of the folder
-              (per product: 和项目切换器里的状态对齐) — the very same components
-              the workspace tab dropdown leads its rows with
-              (`leadGlyphFor` in WorkspaceTabsBar), status and folder alike
-              (OPEND-3129), so the two can never tell different stories about
-              the same project. The folder is 16 in the 18px slot; a status
-              ball is the design draft's 10px (P0-24 design reply 2026-10-26),
-              centred in the same slot so every name keeps one left edge. */}
-          <span className="entry-nav-rail__recent-icon">
-            {runStatus && hasRunStatusGlyph(runStatus) ? (
-              <ProjectRunStatusIcon
-                status={runStatus}
-                size={STATUS_BALL_SIZE}
-                label={t(STATUS_LABEL_KEYS[runStatus])}
-              />
-            ) : (
-              <ProjectFolderGlyph size={16} />
-            )}
-          </span>
+          {!isOrgMode ? (
+            <span className="entry-nav-rail__recent-icon">
+              {runStatus && hasRunStatusGlyph(runStatus) ? (
+                <ProjectRunStatusIcon
+                  status={runStatus}
+                  size={STATUS_BALL_SIZE}
+                  label={t(STATUS_LABEL_KEYS[runStatus])}
+                />
+              ) : (
+                <ProjectFolderGlyph size={16} />
+              )}
+            </span>
+          ) : null}
           {originGroupLabel ? (
             <span className={orgStyles.pinnedTextCol}>
               <span className="entry-nav-rail__recent-name">{project.name}</span>
               <span className={orgStyles.originGroupLine} data-testid="entry-nav-pinned-origin">
-                {originGroupColor ? (
-                  <span
-                    className={orgStyles.originGroupDot}
-                    style={{ backgroundColor: PROJECT_GROUP_COLOR_SWATCH[originGroupColor] }}
-                    aria-hidden
-                  />
-                ) : (
-                  <Icon name="folder" size={11} />
-                )}
+                <Icon
+                  name="folder"
+                  size={11}
+                  style={
+                    originGroupColor
+                      ? { color: PROJECT_GROUP_COLOR_SWATCH[originGroupColor] }
+                      : undefined
+                  }
+                />
                 <span className={orgStyles.originGroupName}>{originGroupLabel}</span>
               </span>
             </span>
           ) : (
             <span className="entry-nav-rail__recent-name">{project.name}</span>
           )}
-          {/* P0-24 推测项 A-09:等用户回答时,项目名后面写出「需要你回复」(OPEND-4216) */}
-          {runStatus && hasAwaitingReplyTag(runStatus) ? (
+          {!isOrgMode && runStatus && hasAwaitingReplyTag(runStatus) ? (
             <ProjectAwaitingReplyTag
               className="entry-nav-rail__recent-reply-tag"
               label={t(STATUS_LABEL_KEYS[runStatus])}
@@ -531,11 +585,37 @@ export function RailRecentRow({
               data-testid={`entry-nav-task-dot-${taskState}`}
             />
           ) : null}
-          {/* Completed, unread: the dot at the row's end. The section spends
-              it when the row opens the project (`acknowledgeProjectCompletion`
-              in the shared run-status store), which is also what drops it from
-              the switcher. */}
-          {runStatus && hasCompletionNotice(runStatus) ? (
+          {isOrgMode ? (
+            <span className={orgStyles.trailingMeta} data-testid="entry-nav-row-trailing">
+              {isLiveRunningStatus(runStatus) && runStatus ? (
+                <ProjectRunStatusIcon
+                  status={runStatus}
+                  size={STATUS_BALL_SIZE}
+                  label={t(STATUS_LABEL_KEYS[runStatus])}
+                />
+              ) : runStatus === 'succeeded' ? (
+                <span
+                  className={orgStyles.statusDotUnread}
+                  role="img"
+                  aria-label={t(STATUS_LABEL_KEYS[runStatus])}
+                  data-testid="entry-nav-trailing-unread"
+                />
+              ) : isFailedStatus(runStatus) && runStatus ? (
+                <span
+                  className={orgStyles.statusDotFailed}
+                  role="img"
+                  aria-label={t(STATUS_LABEL_KEYS[runStatus])}
+                  data-testid="entry-nav-trailing-failed"
+                />
+              ) : relativeTimeLabel ? (
+                <span className={orgStyles.relativeTime} data-testid="entry-nav-row-time">
+                  {relativeTimeLabel}
+                </span>
+              ) : null}
+            </span>
+          ) : null}
+          {/* Completed, unread: the dot at the row's end in legacy flat mode. */}
+          {!isOrgMode && runStatus && hasCompletionNotice(runStatus) ? (
             <ProjectCompletionDot
               className="entry-nav-rail__recent-unread"
               label={t(STATUS_LABEL_KEYS[runStatus])}
@@ -810,10 +890,12 @@ export function RailRecentRow({
                         }}
                       >
                         <span
-                          className={orgStyles.groupDot}
-                          style={{ backgroundColor: PROJECT_GROUP_COLOR_SWATCH[group.color] }}
+                          className={orgStyles.groupFolderIcon}
+                          style={{ color: PROJECT_GROUP_COLOR_SWATCH[group.color] }}
                           aria-hidden
-                        />
+                        >
+                          <Icon name="folder" size={13} />
+                        </span>
                         <span>{group.name}</span>
                         {!isArchived && orgItem?.groupId === group.id ? (
                           <span className={orgStyles.moveGroupCheck} aria-hidden>✓</span>
