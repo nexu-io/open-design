@@ -14,6 +14,7 @@ vi.mock('../../src/media/vela.js', () => ({ fetchVelaMediaCatalogue: vi.fn() }))
 const servers: http.Server[] = [];
 
 afterEach(async () => {
+  vi.mocked(fetchVelaMediaCatalogue).mockReset();
   await Promise.all(servers.splice(0).map((server) => new Promise<void>((resolve) => {
     server.close(() => resolve());
   })));
