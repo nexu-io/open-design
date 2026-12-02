@@ -594,6 +594,12 @@ describe('openrouter image generation', () => {
     });
   }
 
+  async function writeMediaConfig(data: unknown) {
+    const file = path.join(projectRoot, '.od', 'media-config.json');
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, JSON.stringify(data), 'utf8');
+  }
+
   // ─── tests ────────────────────────────────────────────────────────
 
   it('generates an image via chat/completions with base64 response', async () => {
@@ -690,6 +696,43 @@ describe('openrouter image generation', () => {
     const body = JSON.parse(fetchMock.mock.calls[0]![1].body);
     expect(body.image_config.aspect_ratio).toBe('9:16');
     expect(body.image_config.image_size).toBe('1K');
+  });
+
+  it('sends image_size 2K when the configured model is Seedream', async () => {
+    await writeMediaConfig({
+      providers: {
+        openrouter: {
+          apiKey: 'sk-or-img-test-key',
+          model: 'bytedance-seed/seedream-5-5',
+        },
+      },
+    });
+
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      chatResp([{ type: 'image_url', image_url: { url: PNG_DATA_URL } }]),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await generateMedia(imageArgs());
+
+    const body = JSON.parse(fetchMock.mock.calls[0]![1].body);
+    // The stored model overrides the request model; Seedream accepts only 2K/4K.
+    expect(body.model).toBe('bytedance-seed/seedream-5-5');
+    expect(body.image_config.image_size).toBe('2K');
+    expect(body.image_config.aspect_ratio).toBe('16:9');
+  });
+
+  it('omits image_size for models without a known size contract', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      chatResp([{ type: 'image_url', image_url: { url: PNG_DATA_URL } }]),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await generateMedia(imageArgs({ model: 'openrouter/black-forest-labs/flux-1.1-pro' }));
+
+    const body = JSON.parse(fetchMock.mock.calls[0]![1].body);
+    expect(body.image_config.aspect_ratio).toBe('16:9');
+    expect(body.image_config).not.toHaveProperty('image_size');
   });
 
   it('throws on HTTP error with descriptive message', async () => {
