@@ -5,39 +5,47 @@
   pointer-events: none;
 }
 
-/* Unified alpha-only top scroll feather using global --scroll-fade-* tokens.
-   Fades the transcript cleanly into the underlying surface (light, dark, or
-   desktop vibrancy) without blur haze, and animates smoothly via the
-   registered @property --scroll-fade-start in styles/base.css. */
-:global(.chat-log-viewport):has(> .edge) {
+/* Unified alpha-only top & bottom scroll feather on `.chat-log` directly,
+   keeping sibling floating controls (such as "Jump to latest" and PlanPill)
+   100% crisp and unmasked above the softly faded transcript. */
+:global(.chat-log-viewport):has(> .edge) > :global(.chat-log) {
   --scroll-fade-start: 0px;
+  --scroll-fade-end: 0px;
   -webkit-mask-image: linear-gradient(
     to bottom,
     transparent 0,
     #000 var(--scroll-fade-start),
-    #000 100%
+    #000 calc(100% - var(--scroll-fade-end)),
+    transparent 100%
   );
   mask-image: linear-gradient(
     to bottom,
     transparent 0,
     #000 var(--scroll-fade-start),
-    #000 100%
+    #000 calc(100% - var(--scroll-fade-end)),
+    transparent 100%
   );
-  transition: --scroll-fade-start var(--scroll-fade-duration) var(--scroll-fade-ease);
+  transition:
+    --scroll-fade-start var(--scroll-fade-duration) var(--scroll-fade-ease),
+    --scroll-fade-end var(--scroll-fade-duration) var(--scroll-fade-ease);
 }
 
-:global(.chat-log-viewport):has(> .edge[data-active='true']) {
+:global(.chat-log-viewport):has(> .edge[data-active='true']) > :global(.chat-log) {
   --scroll-fade-start: var(--scroll-fade-lg);
 }
 
+:global(.chat-log-viewport):has(> .edge[data-active-bottom='true']) > :global(.chat-log) {
+  --scroll-fade-end: calc(var(--scroll-fade-lg) + 12px);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  :global(.chat-log-viewport):has(> .edge) {
+  :global(.chat-log-viewport):has(> .edge) > :global(.chat-log) {
     transition: none;
   }
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  :global(.chat-log-viewport):has(> .edge) {
+  :global(.chat-log-viewport):has(> .edge) > :global(.chat-log) {
     -webkit-mask-image: none;
     mask-image: none;
   }

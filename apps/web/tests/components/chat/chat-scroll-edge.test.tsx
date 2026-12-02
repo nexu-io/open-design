@@ -71,6 +71,20 @@ describe('ChatScrollEdge', () => {
     expect(edge.childElementCount).toBe(0);
   });
 
+  it('activates bottom feather when content overflows below and releases at the bottom', () => {
+    const { edge, log } = mount(0);
+    Object.defineProperty(log, 'scrollHeight', { value: 600, writable: true, configurable: true });
+    Object.defineProperty(log, 'clientHeight', { value: 300, writable: true, configurable: true });
+
+    scrollTo(log, 100);
+    expect(edge.getAttribute('data-active')).toBe('true');
+    expect(edge.getAttribute('data-active-bottom')).toBe('true');
+
+    scrollTo(log, 300);
+    expect(edge.getAttribute('data-active')).toBe('true');
+    expect(edge.getAttribute('data-active-bottom')).toBe('false');
+  });
+
   it('activates once the transcript scrolls past the first pixel and releases on the way back', () => {
     const { edge, log } = mount(0);
 

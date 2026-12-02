@@ -32,12 +32,15 @@ describe('ChatScrollEdge alpha scroll feather', () => {
     expect(edgeCss).not.toMatch(/backdrop-filter/);
   });
 
-  it('fades the transcript viewport using the global --scroll-fade-lg token and animated mask-image', () => {
+  it('fades the transcript top and bottom using global --scroll-fade-lg tokens without masking sibling controls', () => {
     expect(edgeCss).toMatch(
-      /:global\(\.chat-log-viewport\):has\(> \.edge\)\s*\{[\s\S]*?--scroll-fade-start:\s*0px;[\s\S]*?mask-image:\s*linear-gradient\([\s\S]*?var\(--scroll-fade-start\)/,
+      /:global\(\.chat-log-viewport\):has\(> \.edge\) > :global\(\.chat-log\)\s*\{[\s\S]*?--scroll-fade-start:\s*0px;[\s\S]*?--scroll-fade-end:\s*0px;[\s\S]*?mask-image:\s*linear-gradient\([\s\S]*?var\(--scroll-fade-start\)[\s\S]*?var\(--scroll-fade-end\)/,
     );
     expect(edgeCss).toMatch(
-      /:global\(\.chat-log-viewport\):has\(> \.edge\[data-active='true'\]\)\s*\{\s*--scroll-fade-start:\s*var\(--scroll-fade-lg\);\s*\}/,
+      /:global\(\.chat-log-viewport\):has\(> \.edge\[data-active='true'\]\) > :global\(\.chat-log\)\s*\{\s*--scroll-fade-start:\s*var\(--scroll-fade-lg\);\s*\}/,
+    );
+    expect(edgeCss).toMatch(
+      /:global\(\.chat-log-viewport\):has\(> \.edge\[data-active-bottom='true'\]\) > :global\(\.chat-log\)\s*\{\s*--scroll-fade-end:\s*calc\(var\(--scroll-fade-lg\) \+ 12px\);\s*\}/,
     );
   });
 
