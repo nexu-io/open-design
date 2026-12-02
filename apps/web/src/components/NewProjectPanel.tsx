@@ -633,26 +633,25 @@ export function NewProjectPanel({
 
   // The HyperFrames skill renders HTML compositions through a local
   // `npx hyperframes render` path, which dispatches under the
-  // `hyperframes-html` model — not seedance/veo/sora. When the resolved
-  // skill for the video tab is hyperframes, default `videoModel` so the
-  // model dropdown matches the actual render path. Once the user has
-  // explicitly chosen a model (via the dropdown or by picking a template
-  // that declares a model), `videoModelTouched` latches and this effect
-  // becomes a no-op for the rest of the panel session — re-entering the
-  // Media tab's Video surface no longer silently rewrites their override back to
-  // hyperframes-html.
+  // `hyperframes-html` model — not seedance/veo/sora. Derive the effective
+  // video model synchronously so child MediaModelCards sees `hyperframes-html`
+  // on initial mount instead of auto-selecting the first ready cloud model and
+  // latching `videoModelTouched`.
+  const effectiveVideoModel =
+    tab === 'media'
+    && mediaSurface === 'video'
+    && skillIdForTab === 'hyperframes'
+    && !videoModelTouched
+    && !videoPromptTemplate
+    && VIDEO_MODELS.some((m) => m.id === 'hyperframes-html')
+      ? 'hyperframes-html'
+      : videoModel;
+
   useEffect(() => {
-    if (tab !== 'media' || mediaSurface !== 'video') return;
-    if (skillIdForTab !== 'hyperframes') return;
-    if (videoModelTouched) return;
-    if (videoPromptTemplate) return;
-    if (!VIDEO_MODELS.some((m) => m.id === 'hyperframes-html')) return;
-    setVideoModel('hyperframes-html');
-    // Intentionally leaving videoPromptTemplate / videoModel out of deps
-    // so this only fires when the user toggles the tab or the skill
-    // resolution shifts — not whenever the user changes the dropdown.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, mediaSurface, skillIdForTab, videoModelTouched]);
+    if (effectiveVideoModel === 'hyperframes-html' && videoModel !== 'hyperframes-html') {
+      setVideoModel('hyperframes-html');
+    }
+  }, [effectiveVideoModel, videoModel]);
 
   const canCreate =
     !loading && (tab !== 'template' || templateId != null);
@@ -779,7 +778,7 @@ export function NewProjectPanel({
       imageAspect,
       imageResolution,
       imageQuality,
-      videoModel,
+      videoModel: effectiveVideoModel,
       videoAspect,
       videoLength,
       audioKind,
@@ -1116,7 +1115,7 @@ export function NewProjectPanel({
         {tab === 'media' && mediaSurface === 'video' ? (
           <MediaProjectOptions
             surface="video"
-            videoModel={videoModel}
+            videoModel={effectiveVideoModel}
             videoAspect={videoAspect}
             videoLength={videoLength}
             mediaProviders={mediaProviders}

@@ -438,4 +438,52 @@ describe('NewProjectPanel media provider badges', () => {
       }),
     );
   });
+
+  it('preserves hyperframes-html as the default video model when the hyperframes skill is present', async () => {
+    const onCreate = vi.fn();
+    render(
+      <NewProjectPanel
+        skills={[
+          {
+            id: 'hyperframes',
+            name: 'HyperFrames',
+            description: 'HTML motion video',
+            mode: 'video',
+            surface: 'video',
+            previewType: 'video',
+            designSystemRequired: false,
+            defaultFor: ['video'],
+            triggers: [],
+            upstream: null,
+            hasBody: true,
+            examplePrompt: 'Create a video',
+            aggregatesExamples: false,
+          },
+        ]}
+        designSystems={[]}
+        defaultDesignSystemId={null}
+        templates={[]}
+        onDeleteTemplate={vi.fn()}
+        promptTemplates={[]}
+        onCreate={onCreate}
+        mediaProviders={{}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Media' }));
+    fireEvent.click(screen.getByTestId('new-project-media-surface-video'));
+    fireEvent.change(screen.getByTestId('new-project-name'), {
+      target: { value: 'Video automation smoke' },
+    });
+    fireEvent.click(screen.getByTestId('create-project'));
+
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({
+          kind: 'video',
+          videoModel: 'hyperframes-html',
+        }),
+      }),
+    );
+  });
 });
