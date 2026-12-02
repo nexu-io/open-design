@@ -57,6 +57,8 @@ import {
   useAIHubMixVideoModels,
   useAIHubMixAudioModels,
 } from '../media/aihubmix-image-models';
+import { mergeVelaModels, useVelaMediaModels } from '../media/vela-models';
+import { useWorkspaceContext } from '../collab/useWorkspaceContext';
 import { formatPickAndImportFailure } from '../utils/pickAndImportError';
 import { useBrandsByDesignSystemId } from '../runtime/brands';
 import { BrandPreviewCard } from './BrandPreviewCard';
@@ -580,9 +582,9 @@ export function NewProjectPanel({
         : pick;
     setImagePromptTemplate(normalizedPick);
     const m = normalizedModel;
-    // Accept catalogued ids plus any live AIHubMix catalogue id (aihubmix-*),
-    // which renders dynamically and won't appear in the static IMAGE_MODELS.
-    if (m && (IMAGE_MODELS.some((x) => x.id === m) || m.startsWith('aihubmix-'))) handleImageModel(m);
+    // Accept catalogued ids plus any live AIHubMix / Vela catalogue id,
+    // which render dynamically and won't appear in the static IMAGE_MODELS.
+    if (m && (IMAGE_MODELS.some((x) => x.id === m) || m.startsWith('aihubmix-') || m.startsWith('vela/'))) handleImageModel(m);
     const a = pick?.summary.aspect;
     if (a && (MEDIA_ASPECTS as readonly string[]).includes(a)) {
       const targetModel = m ?? imageModel;
@@ -615,7 +617,7 @@ export function NewProjectPanel({
   function handleVideoPromptTemplate(pick: PromptTemplatePick | null) {
     setVideoPromptTemplate(pick);
     const m = pick?.summary.model;
-    if (m && VIDEO_MODELS.some((x) => x.id === m)) {
+    if (m && (VIDEO_MODELS.some((x) => x.id === m) || m.startsWith('vela/'))) {
       setVideoModel(m);
       setVideoModelTouched(true);
     }
@@ -2708,6 +2710,11 @@ function MediaProjectOptions(props:
     }
 ) {
   const t = useT();
+  const workspaceContextState = useWorkspaceContext();
+  const velaModels = useVelaMediaModels({
+    workspaceId: workspaceContextState.context?.workspaceId,
+    accountKey: workspaceContextState.accountGeneration ?? workspaceContextState.context?.workspaceMemberId,
+  });
   const aihubmixImageModels = useAIHubMixImageModels();
   const aihubmixVideoModels = useAIHubMixVideoModels();
   const aihubmixAudioModels = useAIHubMixAudioModels();
@@ -2720,7 +2727,7 @@ function MediaProjectOptions(props:
       <div className="newproj-media-options">
         <MediaModelCards
           label={t('newproj.modelLabel')}
-          models={supportedModels('image', mergeAihubmixModels(IMAGE_MODELS, aihubmixImageModels))}
+          models={supportedModels('image', mergeAihubmixModels(mergeVelaModels(IMAGE_MODELS, velaModels?.image ?? null), aihubmixImageModels))}
           mediaProviders={props.mediaProviders}
           value={props.imageModel}
           onChange={props.onImageModel}
@@ -2762,7 +2769,7 @@ function MediaProjectOptions(props:
       <div className="newproj-media-options">
         <MediaModelCards
           label={t('newproj.modelLabel')}
-          models={supportedModels('video', mergeAihubmixModels(VIDEO_MODELS, aihubmixVideoModels))}
+          models={supportedModels('video', mergeAihubmixModels(mergeVelaModels(VIDEO_MODELS, velaModels?.video ?? null), aihubmixVideoModels))}
           mediaProviders={props.mediaProviders}
           value={props.videoModel}
           onChange={props.onVideoModel}
@@ -2836,7 +2843,7 @@ function MediaProjectOptions(props:
 export function supportedModels(surface: 'image' | 'video' | 'audio', models: MediaModel[]): MediaModel[] {
   const supportedProviders: Record<'image' | 'video' | 'audio', Set<string>> = {
     image: new Set(['vela', 'openai', 'volcengine', 'grok', 'nanobanana', 'openrouter', 'imagerouter', 'leonardo', 'custom-image', 'aihubmix', 'minimax']),
-    video: new Set(['volcengine', 'hyperframes', 'grok', 'openrouter', 'imagerouter', 'aihubmix']),
+    video: new Set(['vela', 'volcengine', 'hyperframes', 'grok', 'openrouter', 'imagerouter', 'aihubmix']),
     audio: new Set(['minimax', 'fishaudio', 'senseaudio', 'elevenlabs', 'openai', 'volcengine', 'aihubmix']),
   };
   return models.filter((model) => {

@@ -740,6 +740,7 @@ export function findProvider(id: MediaProviderId): MediaProvider | null {
  */
 export function mediaModelProviderId(id: string): MediaProviderId | undefined {
   if (id.startsWith('aihubmix-')) return 'aihubmix';
+  if (id.startsWith('vela/')) return 'vela';
   return findMediaModel(id)?.provider;
 }
 
