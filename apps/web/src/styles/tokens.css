@@ -224,10 +224,11 @@
   --code-line-height: 1.65;
 
   /* Unified global scrollbar contract (see styles/base.css):
-     8px lane − 2×2px transparent border (`background-clip: padding-box`) = 4px
-     centered capsule thumb over a 100% transparent track. */
-  --scrollbar-size: 8px;
-  --scrollbar-thumb-inset: 2px;
+     12px hit lane with animated inset border (`background-clip: padding-box`)
+     producing a centered capsule thumb that smoothly thickens on hover (7px →
+     8px) and drag (9px) over a 100% transparent track. */
+  --scrollbar-size: 12px;
+  --scrollbar-thumb-inset: 3px;
   --scrollbar-track: transparent;
   --scrollbar-thumb: rgba(0, 0, 0, 0.14);
   --scrollbar-thumb-hover: rgba(0, 0, 0, 0.24);

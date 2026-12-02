@@ -969,13 +969,23 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+@property --recent-fade-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --recent-fade-bottom {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
 .entry-nav-rail__recent-list {
   list-style: none;
   /* `.entry-nav-rail__recent > .accordion-collapsible` bleeds -6px across
      `.entry-nav-rail__panel`'s 6px right margin (extending `.accordion-collapsible-inner`'s
      `overflow: hidden` clip box to the rail's right edge) while matching right
-     padding here keeps row widths unchanged and lands the 4px thumb 2px from
-     the content-card border. */
+     padding here keeps row widths unchanged and gives the scrollbar a generous
+     12px hit lane along the rail edge. */
   margin: 0;
   padding: 2px 6px 0 0;
   display: flex;
@@ -983,26 +993,59 @@
   /* 2px between the rows (per product) — the same rhythm the destinations
      above keep. */
   gap: 2px;
-  /* Every recent project is listed (OPEND-2757: no more 8-row cap), so the
-     LIST scrolls rather than the rail. The cap is ~11 rows on a desktop
-     window — 11 × 38px rows + 10 × 2px gaps + the 2px top padding — and a
-     shorter window pulls it down further through the flex chain above
-     (`min-height: 0` on every ancestor up to the group), so the fixed rows
-     below the list (workspace settings, the footer) never get pushed out or
-     covered. Under the cap the box is content-sized: no scrollbar, no slack. */
+  /* Fill all available vertical space above the rail footer dynamically instead
+     of capping at a fixed row count: short lists remain content-sized, while
+     longer lists grow seamlessly with the window height and scroll inside the
+     remaining flex lane. */
+  flex: 0 1 auto;
   min-height: 0;
-  max-height: calc(11 * 38px + 10 * 2px + 2px);
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* Alpha-masked edge feathering adapts automatically to light mode, dark mode,
+     and translucent Electron vibrancy without painting an opaque gradient slab. */
+  --recent-fade-top: 0px;
+  --recent-fade-bottom: 0px;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--recent-fade-top),
+    #000 calc(100% - var(--recent-fade-bottom)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--recent-fade-top),
+    #000 calc(100% - var(--recent-fade-bottom)),
+    transparent 100%
+  );
+  transition:
+    --scrollbar-thumb-bg 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    --scrollbar-thumb-inset 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    --recent-fade-top 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    --recent-fade-bottom 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.entry-nav-rail__recent-list[data-fade-top='true'] {
+  --recent-fade-top: 22px;
+}
+.entry-nav-rail__recent-list[data-fade-bottom='true'] {
+  --recent-fade-bottom: 26px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .entry-nav-rail__recent-list {
+    transition: none;
+  }
 }
 .entry-nav-rail:hover .entry-nav-rail__recent-list {
   --scrollbar-thumb-bg: var(--scrollbar-thumb);
+  --scrollbar-thumb-inset: 2.5px;
   transition-duration: 80ms;
 }
-/* The flex chain that lets the list above shrink with the window: each box
-   between the group and the list opts out of the `min-height: auto` floor and
-   passes the constraint down. The section and the disclosure never GROW —
-   `flex: 0 1 auto` — so a short list still leaves the rail exactly as it was. */
+/* The flex chain that lets the list above adapt to the full remaining rail
+   height: each box between the group and the list opts out of the `min-height:
+   auto` floor and passes the constraint down. `minmax(0, 1fr)` on the open
+   accordion ensures CSS Grid shrinks cleanly inside the flex parent without
+   pushing the footer out of view. */
 .entry-nav-rail__team-section {
   flex: 0 1 auto;
   min-height: 0;
@@ -1015,6 +1058,9 @@
   flex: 0 1 auto;
   min-height: 0;
   margin-right: -6px;
+}
+.entry-nav-rail__recent > .accordion-collapsible.open {
+  grid-template-rows: minmax(0, 1fr);
 }
 .entry-nav-rail__recent > .accordion-collapsible > .accordion-collapsible-inner {
   display: flex;

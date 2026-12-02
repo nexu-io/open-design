@@ -125,12 +125,16 @@ describe('entry rail — 最近浏览过 rows', () => {
     }
     expect(declarations('.entry-nav-rail__recent > .accordion-collapsible > .accordion-collapsible-inner'))
       .toMatch(/min-height:\s*0/);
-    // The list is the one scroll container, with the ~11-row desktop target as
-    // its ceiling rather than a fixed height.
+    // The list is the one scroll container and adapts dynamically to the full
+    // remaining height above the footer instead of capping at a fixed row count.
     const list = declarations('.entry-nav-rail__recent-list');
+    expect(list).toMatch(/flex:\s*0 1 auto/);
     expect(list).toMatch(/min-height:\s*0/);
-    expect(list).toMatch(/max-height:\s*calc\(11 \* 38px \+ 10 \* 2px \+ 2px\)/);
+    expect(list).not.toMatch(/max-height:/);
     expect(list).toMatch(/overflow-y:\s*auto/);
+    expect(declarations('.entry-nav-rail__recent > .accordion-collapsible.open')).toMatch(
+      /grid-template-rows:\s*minmax\(0, 1fr\)/,
+    );
   });
 
   it('keeps the inline rename inside the row box on the frosted panel', () => {

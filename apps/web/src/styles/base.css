@@ -110,14 +110,24 @@ body {
   initial-value: rgba(0, 0, 0, 0);
 }
 
+@property --scrollbar-thumb-inset {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 3px;
+}
+
 :where(*) {
   --scrollbar-thumb-bg: rgba(0, 0, 0, 0);
-  transition: --scrollbar-thumb-bg 100ms linear;
+  --scrollbar-thumb-inset: 3.5px;
+  transition:
+    --scrollbar-thumb-bg 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    --scrollbar-thumb-inset 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :where(*:hover, *:focus-visible) {
   --scrollbar-thumb-bg: var(--scrollbar-thumb);
-  transition-duration: 80ms;
+  --scrollbar-thumb-inset: 2.5px;
+  transition-duration: 140ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -140,6 +150,7 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
+  min-height: 36px;
   border: var(--scrollbar-thumb-inset) solid transparent;
   border-radius: var(--radius-pill);
   background-color: var(--scrollbar-thumb-bg, transparent);
@@ -147,10 +158,12 @@ body {
 }
 
 ::-webkit-scrollbar-thumb:hover {
+  border-width: 2px;
   background-color: var(--scrollbar-thumb-hover);
 }
 
 ::-webkit-scrollbar-thumb:active {
+  border-width: 1.5px;
   background-color: var(--scrollbar-thumb-active);
 }
 

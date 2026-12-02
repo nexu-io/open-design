@@ -232,9 +232,10 @@ describe('entry layout materials (styles/home/entry-layout.css)', () => {
     expect(declarations(entryLayoutCss, '.entry-nav-rail__team-chevron')).toMatch(/flex:\s*0 0 14px/);
   });
 
-  it('lists every recent project and scrolls the LIST past ~11 rows, shrinking with the window (OPEND-2757)', () => {
+  it('lists every recent project and adapts the LIST scroll height to the remaining viewport (OPEND-2757)', () => {
     const list = declarations(entryLayoutCss, '.entry-nav-rail__recent-list');
-    expect(list).toMatch(/max-height:\s*calc\(11 \* 38px \+ 10 \* 2px \+ 2px\)/);
+    expect(list).not.toMatch(/max-height:/);
+    expect(list).toMatch(/flex:\s*0 1 auto/);
     expect(list).toMatch(/overflow-y:\s*auto/);
     expect(list).toMatch(/min-height:\s*0/);
     // The flex chain that lets the cap shrink with the viewport instead of

@@ -560,6 +560,33 @@ function RailRecentSection({
       observer.disconnect();
     };
   }, [items, open, projectOrg, visibilityScope]);
+
+  // Softly feather the top/bottom edges of the recent-projects scrollport only
+  // when content actually overflows in that direction. Driven by data-* flags
+  // directly on the list node (zero React re-renders on scroll) and rendered
+  // via CSS `mask-image` so light/dark themes and Electron vibrancy blend with
+  // zero color seam.
+  useEffect(() => {
+    const list: HTMLElement | null = projectOrg ? orgListRef.current : recentListRef.current;
+    if (!open || !list) return;
+    const syncEdgeFades = () => {
+      const canScrollTop = list.scrollTop > 2;
+      const canScrollBottom = list.scrollTop + list.clientHeight < list.scrollHeight - 2;
+      if (canScrollTop) list.dataset.fadeTop = 'true';
+      else delete list.dataset.fadeTop;
+      if (canScrollBottom) list.dataset.fadeBottom = 'true';
+      else delete list.dataset.fadeBottom;
+    };
+    syncEdgeFades();
+    list.addEventListener('scroll', syncEdgeFades, { passive: true });
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncEdgeFades) : null;
+    resizeObserver?.observe(list);
+    return () => {
+      list.removeEventListener('scroll', syncEdgeFades);
+      resizeObserver?.disconnect();
+    };
+  }, [items, open, projectOrg, visibilityScope]);
   // Until the observer has spoken, ask for the head of the list — the rows the
   // cap shows on a desktop window — in the same commit that paints them
   // (OPEND-2762). The observer's first report lands a frame later, and waiting

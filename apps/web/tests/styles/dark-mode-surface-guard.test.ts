@@ -551,8 +551,8 @@ describe('5. Unified global scrollbar contract (WebKit primary + @supports stand
       'prefers-color-scheme: dark',
     );
 
-    expect(rootVars.get('--scrollbar-size')).toBe('8px');
-    expect(rootVars.get('--scrollbar-thumb-inset')).toBe('2px');
+    expect(rootVars.get('--scrollbar-size')).toBe('12px');
+    expect(rootVars.get('--scrollbar-thumb-inset')).toBe('3px');
     expect(rootVars.get('--scrollbar-track')).toBe('transparent');
     expect(rootVars.get('--scrollbar-thumb')).toBe('rgba(0, 0, 0, 0.14)');
     expect(rootVars.get('--scrollbar-thumb-hover')).toBe('rgba(0, 0, 0, 0.24)');
@@ -585,11 +585,16 @@ describe('5. Unified global scrollbar contract (WebKit primary + @supports stand
     expect(foundScrollbarProperty).toBe(true);
 
     expect(ruleDecls(base, ':where(*)')['--scrollbar-thumb-bg']).toBe('rgba(0, 0, 0, 0)');
-    expect(ruleDecls(base, ':where(*)')['transition']).toBe('--scrollbar-thumb-bg 100ms linear');
+    expect(ruleDecls(base, ':where(*)')['--scrollbar-thumb-inset']).toBe('3.5px');
+    expect(ruleDecls(base, ':where(*)')['transition']).toContain('--scrollbar-thumb-bg');
+    expect(ruleDecls(base, ':where(*)')['transition']).toContain('--scrollbar-thumb-inset');
     expect(ruleDecls(base, ':where(*:hover, *:focus-visible)')['--scrollbar-thumb-bg']).toBe(
       'var(--scrollbar-thumb)',
     );
-    expect(ruleDecls(base, ':where(*:hover, *:focus-visible)')['transition-duration']).toBe('80ms');
+    expect(ruleDecls(base, ':where(*:hover, *:focus-visible)')['--scrollbar-thumb-inset']).toBe(
+      '2.5px',
+    );
+    expect(ruleDecls(base, ':where(*:hover, *:focus-visible)')['transition-duration']).toBe('140ms');
 
     expect(ruleDecls(base, '::-webkit-scrollbar').width).toBe('var(--scrollbar-size)');
     expect(ruleDecls(base, '::-webkit-scrollbar').height).toBe('var(--scrollbar-size)');
