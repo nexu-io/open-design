@@ -13,8 +13,22 @@ describe('modelMaxTokensDefault', () => {
   it('uses a discovered output limit only for ids LiteLLM and OVERRIDES do not know', () => {
     expect(modelMaxTokensDefault('my-combo', 65536)).toBe(65536);
     expect(modelMaxTokensDefault('claude-sonnet-4-5', 65536)).toBe(64000);
+    expect(modelMaxTokensDefault('my-combo', 262144)).toBe(262144);
+    expect(modelMaxTokensDefault('my-combo', 384000)).toBe(384000);
     expect(modelMaxTokensDefault('my-combo', 0)).toBe(FALLBACK_MAX_TOKENS);
     expect(modelMaxTokensDefault('my-combo', 123.5)).toBe(FALLBACK_MAX_TOKENS);
+  });
+
+  it('uses a discovered limit in the effective default when no user override exists', () => {
+    expect(effectiveMaxTokens({
+      model: 'my-combo',
+      discoveredModelMaxTokens: 262144,
+    })).toBe(262144);
+    expect(effectiveMaxTokens({
+      model: 'my-combo',
+      maxTokens: 4096,
+      discoveredModelMaxTokens: 262144,
+    })).toBe(4096);
   });
 
   it('falls through to LiteLLM data for canonical Anthropic ids', () => {

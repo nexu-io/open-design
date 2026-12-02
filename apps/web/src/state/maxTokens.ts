@@ -18,6 +18,8 @@ export const FALLBACK_MAX_TOKENS = 8192;
 // can't sneak past the UI's promise.
 export const MIN_MAX_TOKENS = 1024;
 export const MAX_MAX_TOKENS = 200000;
+/** Provider-advertised ceilings can be larger than the user override slider allows. */
+export const MAX_DISCOVERED_MAX_TOKENS = 1000000;
 
 const LITELLM_MODELS = litellmData.models as Record<string, number>;
 
@@ -90,7 +92,7 @@ export function modelMaxTokensDefault(
     typeof discoveredMaxOutputTokens === 'number' &&
     Number.isInteger(discoveredMaxOutputTokens) &&
     discoveredMaxOutputTokens >= MIN_MAX_TOKENS &&
-    discoveredMaxOutputTokens <= MAX_MAX_TOKENS
+    discoveredMaxOutputTokens <= MAX_DISCOVERED_MAX_TOKENS
   ) {
     return discoveredMaxOutputTokens;
   }
@@ -106,10 +108,12 @@ function isValidOverride(value: number | undefined): value is number {
   );
 }
 
-export function effectiveMaxTokens(cfg: Pick<AppConfig, 'maxTokens' | 'model'>): number {
+export function effectiveMaxTokens(
+  cfg: Pick<AppConfig, 'maxTokens' | 'model' | 'discoveredModelMaxTokens'>
+): number {
   // Out-of-range or non-integer overrides (stale localStorage, hand-edited
   // config, future schema drift) fall back to the model default rather
   // than silently shipping an invalid `max_tokens` upstream.
   if (isValidOverride(cfg.maxTokens)) return cfg.maxTokens;
-  return modelMaxTokensDefault(cfg.model);
+  return modelMaxTokensDefault(cfg.model, cfg.discoveredModelMaxTokens);
 }
