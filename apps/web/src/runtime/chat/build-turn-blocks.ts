@@ -2142,6 +2142,7 @@ function readImageCall(
     };
   }
 
+  let hasActiveStatus = false;
   if (result?.content) {
     for (const line of result.content.split('\n')) {
       const text = line.trim();
@@ -2170,7 +2171,8 @@ function readImageCall(
         status = /"status"\s*:\s*"(\w+)"/.exec(text)?.[1] ?? null;
       }
       if (!status) continue;
-      if (status === 'failed' || status === 'error') failed += 1;
+      if (status === 'failed' || status === 'error' || status === 'interrupted') failed += 1;
+      else if (status === 'queued' || status === 'running') hasActiveStatus = true;
       else if (/succeeded|done|completed|ok/.test(status)) {
         done += 1;
         if (path) thumbs.push(path);
@@ -2178,10 +2180,11 @@ function readImageCall(
     }
   }
 
-  if (result && done + failed === 0) {
-    const looksBroken = result.isError || /failed|error|required|unknown|not found/i.test(result.content ?? '');
+  // A successful CLI return can hand off a task that is still running.
+  const pending = !result || (!result.isError && hasActiveStatus && done + failed < total);
+  if (result && done + failed === 0 && !pending) {
     const declaredOutput = fileOf(event.input)?.path.trim();
-    if (looksBroken) {
+    if (result.isError) {
       failed = total;
       replayCells = Array.from({ length: total }, () => ({ status: 'failed' as const }));
     } else if (declaredOutput && total === 1) {
@@ -2218,7 +2221,7 @@ function readImageCall(
     failed,
     thumbs,
     ...(replayCells ? { cells: replayCells } : {}),
-    pending: !result,
+    pending,
     elapsedMs,
   };
 }
