@@ -163,15 +163,13 @@ describe('entry layout materials (styles/home/entry-layout.css)', () => {
     expect(declarations(entryLayoutCss, '.entry:not(.entry--rail-open) .entry-main--scroll')).toMatch(
       /margin-left:\s*6px/,
     );
-    // Narrow-window auto-collapse keeps `.entry--rail-open`, so it needs its own
-    // copy of that gutter.
     expect(
       declarationsInside(
         entryLayoutCss,
         '@media (max-width: 1080px)',
-        '.entry-shell--no-header .entry.entry--rail-open .entry-main--scroll',
+        '.entry-shell--no-header .entry.entry--rail-open',
       ),
-    ).toMatch(/margin-left:\s*6px/);
+    ).toMatch(/grid-template-columns:\s*clamp\(192px, 28vw, var\(--entry-rail-width, 236px\)\) minmax\(0, 1fr\)/);
   });
 
   it('degrades the content card to a solid surface without transparency / backdrop-filter', () => {

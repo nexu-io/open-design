@@ -1347,6 +1347,18 @@ export function EntryShell({
   const [railOpen, setRailOpen] = useState<boolean>(readStoredRailOpen);
   const [projectSearchOpen, setProjectSearchOpen] = useState(false);
 
+  // Auto-collapse once when crossing into a narrow viewport so the main content
+  // gets breathing room, without locking out manual re-expansion.
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 1080px)');
+    const onChange = (event: MediaQueryListEvent) => {
+      if (event.matches) setRailOpen(false);
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   // ⌘K / Ctrl+K opens the project search palette — same as clicking the rail
   // search box. ⌘B / Ctrl+B toggles the nav rail — same as the pinned Home
   // tab's sidebar toggle.

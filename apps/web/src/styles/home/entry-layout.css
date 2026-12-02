@@ -258,26 +258,12 @@
   .entry-shell--no-header .entry { transition-delay: 0ms; }
 }
 
-/* Narrow window: below the comfortable split width the docked rail
-   auto-collapses instead of squeezing into a broken sliver — the grid track
-   zeroes out and the floating panel is clipped and inert. The open state is
-   preserved, so widening the window restores the rail as it was. */
+/* Narrow window: keep the exact same docked side-by-side rail behavior when
+   expanded, just slightly more compact so the main content stays comfortable
+   without ever locking out the user's "Expand sidebar" toggle. */
 @media (max-width: 1080px) {
   .entry-shell--no-header .entry.entry--rail-open {
-    grid-template-columns: 0 minmax(0, 1fr);
-  }
-  .entry--rail-open .entry-nav-rail {
-    overflow: hidden;
-    pointer-events: none;
-  }
-  /* …and the content card takes over the left gutter, exactly as it does when
-     the user collapses the rail themselves. It cannot inherit that rule: the
-     auto-collapse deliberately KEEPS `.entry--rail-open` on the element so
-     widening restores the rail as it was, so `.entry:not(.entry--rail-open)
-     .entry-main--scroll` never matches at this width — and the card sat flush
-     against the window edge while the right side kept its 12. */
-  .entry-shell--no-header .entry.entry--rail-open .entry-main--scroll {
-    margin-left: 6px;
+    grid-template-columns: clamp(192px, 28vw, var(--entry-rail-width, 236px)) minmax(0, 1fr);
   }
 }
 /* Topbar panel toggle — the single affordance left visible when the rail
