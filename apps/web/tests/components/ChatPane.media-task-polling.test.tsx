@@ -106,6 +106,63 @@ describe('ChatPane media-task polling', () => {
     });
   });
 
+  it.each(['image', 'video', 'audio'])('updates a %s handoff from running to done', async (surface) => {
+    vi.useFakeTimers();
+    const running = {
+      taskId: 'media-handoff',
+      runId: 'run-handoff',
+      status: 'running',
+      surface,
+      startedAt: 100,
+      endedAt: null,
+      elapsed: 0,
+      progress: [],
+      progressCount: 0,
+    } satisfies ProjectMediaTask;
+    registryMocks.fetchProjectMediaTasks
+      .mockResolvedValueOnce({ tasks: [running] })
+      .mockResolvedValue({ tasks: [{ ...running, status: 'done', endedAt: 900 }] });
+
+    render(
+      <ChatPane
+        messages={[{
+          id: 'assistant-handoff',
+          role: 'assistant',
+          content: '',
+          createdAt: 1,
+          endedAt: 300,
+          runId: 'run-handoff',
+          runStatus: 'succeeded',
+          events: [
+            { kind: 'tool_use', id: 'media-call', name: 'Bash', input: { command: `od media generate --surface ${surface}` } },
+            { kind: 'tool_result', toolUseId: 'media-call', content: '{"status":"running"}', isError: false },
+          ],
+        }]}
+        streaming={false}
+        error={null}
+        projectId="project-1"
+        projectFiles={[]}
+        onEnsureProject={async () => 'project-1'}
+        onSend={vi.fn()}
+        onStop={vi.fn()}
+        conversations={[]}
+        activeConversationId="conversation-1"
+        onSelectConversation={vi.fn()}
+        onDeleteConversation={vi.fn()}
+      />,
+    );
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByTestId('assistant-media-assistant-handoff').textContent).toBe('media-handoff:running');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(750);
+    });
+    expect(screen.getByTestId('assistant-media-assistant-handoff').textContent).toBe('media-handoff:done');
+  });
+
   it('keeps a bounded terminal confirmation poll until the completed file is registered', async () => {
     vi.useFakeTimers();
     const baseTask = {

@@ -57,7 +57,7 @@ import {
 import { createPortal } from 'react-dom';
 import { ChatHistoryGlyph } from './chat/ChatHistoryGlyph';
 import historyStyles from './chat/ConversationHistoryDock.module.css';
-import { hasOdCard, OD_NEXT_STRATEGY_ID, type ProjectMediaTask } from '@open-design/contracts';
+import { hasOdCard, MEDIA_SURFACES, OD_NEXT_STRATEGY_ID, type ProjectMediaTask } from '@open-design/contracts';
 import { useAnalytics } from '../analytics/provider';
 import { getResolvedDeviceId } from '../analytics/client';
 import {
@@ -1585,7 +1585,8 @@ export function ChatPane({
         const response = await fetchProjectMediaTasks(projectId, workspaceContext);
         if (canceled) return;
         const relevant = response.tasks
-          .filter((task) => task.surface === 'image' && task.runId && trackedRunIds.has(task.runId))
+          .filter((task) => task.runId && trackedRunIds.has(task.runId)
+            && MEDIA_SURFACES.some((surface) => surface === task.surface))
           .sort(byMediaTaskCreationOrder);
         setProjectMediaTasks((current) => sameMediaTasks(current, relevant) ? current : relevant);
         let hasActiveTask = false;
