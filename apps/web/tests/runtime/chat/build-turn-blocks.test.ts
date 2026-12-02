@@ -653,9 +653,9 @@ describe('生图落行(D3 的唯一例外)', () => {
     expect(nth(images(nth(shells(blocks), 0).items), 0)).toMatchObject({ failed: 1, pending: false });
   });
 
-  it('keeps unstructured diagnostic text in the ordinary tool row', () => {
+  it.each([undefined, 'clip.mp4'])('keeps unstructured diagnostic text in the ordinary tool row (output %s)', (path) => {
     const blocks = buildTurnBlocks({
-      events: call('g1', 'Bash', { command: 'od media generate --surface video' }, {
+      events: call('g1', 'Bash', { command: 'od media generate --surface video', file_path: path }, {
         content: 'ERROR: renderer diagnostic',
       }),
       ...done(),

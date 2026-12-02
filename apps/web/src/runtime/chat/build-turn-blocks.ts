@@ -2187,7 +2187,10 @@ function readImageCall(
     if (result.isError) {
       failed = total;
       replayCells = Array.from({ length: total }, () => ({ status: 'failed' as const }));
-    } else if (declaredOutput && total === 1) {
+    } else if (
+      declaredOutput && total === 1
+      && /^\[REDACTED:acp_bash_output:\d+_chars\]$/.test(result.content?.trim() ?? '')
+    ) {
       /*
        * ACP 会把已落库的 Bash stdout 安全打码成 `[REDACTED:…]`。重开会话时 media task
        * 又可能已经过了短期运行态 TTL,只剩 tool_use 入参里的 `file_path`。那不是一次
