@@ -486,4 +486,100 @@ describe('NewProjectPanel media provider badges', () => {
       }),
     );
   });
+
+  it('defaults to hyperframes-html on the Video surface even when hyperframes lacks defaultFor video', async () => {
+    const onCreate = vi.fn();
+    render(
+      <NewProjectPanel
+        skills={[
+          {
+            id: 'hyperframes',
+            name: 'HyperFrames',
+            description: 'HTML motion video',
+            mode: 'video',
+            surface: 'video',
+            previewType: 'html',
+            designSystemRequired: false,
+            defaultFor: [],
+            triggers: [],
+            upstream: null,
+            hasBody: true,
+            examplePrompt: 'Create a video',
+            aggregatesExamples: false,
+          },
+          {
+            id: 'video-shortform',
+            name: 'Shortform Video',
+            description: 'Shortform video',
+            mode: 'video',
+            surface: 'video',
+            previewType: 'video',
+            designSystemRequired: false,
+            defaultFor: [],
+            triggers: [],
+            upstream: null,
+            hasBody: true,
+            examplePrompt: 'Create a short video',
+            aggregatesExamples: false,
+          },
+        ]}
+        designSystems={[]}
+        defaultDesignSystemId={null}
+        templates={[]}
+        onDeleteTemplate={vi.fn()}
+        promptTemplates={[]}
+        onCreate={onCreate}
+        mediaProviders={{}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Media' }));
+    fireEvent.click(screen.getByTestId('new-project-media-surface-video'));
+    fireEvent.change(screen.getByTestId('new-project-name'), {
+      target: { value: 'Video automation smoke' },
+    });
+    fireEvent.click(screen.getByTestId('create-project'));
+
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        skillId: 'hyperframes',
+        metadata: expect.objectContaining({
+          kind: 'video',
+          videoModel: 'hyperframes-html',
+        }),
+      }),
+    );
+  });
+
+  it('defaults to hyperframes-html when skills are empty and no BYOK video providers are configured', async () => {
+    const onCreate = vi.fn();
+    render(
+      <NewProjectPanel
+        skills={[]}
+        designSystems={[]}
+        defaultDesignSystemId={null}
+        templates={[]}
+        onDeleteTemplate={vi.fn()}
+        promptTemplates={[]}
+        onCreate={onCreate}
+        mediaProviders={{}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Media' }));
+    fireEvent.click(screen.getByTestId('new-project-media-surface-video'));
+    fireEvent.change(screen.getByTestId('new-project-name'), {
+      target: { value: 'Video smoke empty skills' },
+    });
+    fireEvent.click(screen.getByTestId('create-project'));
+
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({
+          kind: 'video',
+          videoModel: 'hyperframes-html',
+        }),
+      }),
+    );
+  });
 });

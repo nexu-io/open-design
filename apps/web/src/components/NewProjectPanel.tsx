@@ -1120,6 +1120,7 @@ export function NewProjectPanel({
             videoLength={videoLength}
             mediaProviders={mediaProviders}
             onVideoModel={handleVideoModel}
+            onAutoVideoModel={setVideoModel}
             onVideoAspect={setVideoAspect}
             onVideoLength={setVideoLength}
           />
@@ -2692,6 +2693,7 @@ function MediaProjectOptions(props:
       videoLength: number;
       mediaProviders?: Record<string, MediaProviderCredentials>;
       onVideoModel: (value: string) => void;
+      onAutoVideoModel?: (value: string) => void;
       onVideoAspect: (value: MediaAspect) => void;
       onVideoLength: (value: number) => void;
     }
@@ -2771,7 +2773,9 @@ function MediaProjectOptions(props:
           models={supportedModels('video', mergeAihubmixModels(mergeVelaModels(VIDEO_MODELS, velaModels?.video ?? null), aihubmixVideoModels))}
           mediaProviders={props.mediaProviders}
           value={props.videoModel}
+          preferredFallbackModelId="hyperframes-html"
           onChange={props.onVideoModel}
+          onAutoSelect={props.onAutoVideoModel}
         />
         <AspectCards
           label={t('newproj.aspectLabel')}
@@ -2856,13 +2860,17 @@ function MediaModelCards({
   models,
   mediaProviders,
   value,
+  preferredFallbackModelId,
   onChange,
+  onAutoSelect,
 }: {
   label: string;
   models: MediaModel[];
   mediaProviders?: Record<string, MediaProviderCredentials>;
   value: string;
+  preferredFallbackModelId?: string;
   onChange: (value: string) => void;
+  onAutoSelect?: (value: string) => void;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -2916,16 +2924,26 @@ function MediaModelCards({
     }
     return null;
   }, [groups, value]);
-  const firstAvailableModelId = groups[0]?.models[0]?.id ?? null;
+  const fallbackModelId = useMemo(() => {
+    if (preferredFallbackModelId) {
+      for (const group of groups) {
+        if (group.models.some((m) => m.id === preferredFallbackModelId)) {
+          return preferredFallbackModelId;
+        }
+      }
+    }
+    return groups[0]?.models[0]?.id ?? null;
+  }, [groups, preferredFallbackModelId]);
 
   useEffect(() => {
     if (selected) return;
-    if (firstAvailableModelId) {
-      onChange(firstAvailableModelId);
+    const applyFallback = onAutoSelect ?? onChange;
+    if (fallbackModelId) {
+      applyFallback(fallbackModelId);
       return;
     }
-    if (value) onChange('');
-  }, [firstAvailableModelId, onChange, selected, value]);
+    if (value) applyFallback('');
+  }, [fallbackModelId, onAutoSelect, onChange, selected, value]);
 
   const filteredGroups = useMemo(() => {
     const q = query.trim().toLowerCase();
