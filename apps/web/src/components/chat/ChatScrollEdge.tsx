@@ -18,12 +18,5 @@ export function ChatScrollEdge({ scrollRef }: { scrollRef: RefObject<HTMLDivElem
     };
   }, [scrollRef]);
 
-  return (
-    <div className={styles.edge} data-active={active} aria-hidden="true">
-      <span />
-      <span />
-      <span />
-      <span />
-    </div>
-  );
+  return <div className={styles.edge} data-active={active} aria-hidden="true" />;
 }

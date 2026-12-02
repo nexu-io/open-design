@@ -1,4 +1,5 @@
 import { openExternalUrl } from "../providers/registry";
+import { useScrollEdgeFade } from '../hooks/useScrollEdgeFade';
 import { withTaskPresentation, newerTaskDisplay, type PresentedChatMessage } from '../runtime/chat/task-presentation';
 import { reportExperienceEvent } from '../observability/experience-diagnostics';
 import { conversationMetaLabel } from '../runtime/chat/conversation-time';
@@ -2042,6 +2043,7 @@ export function ChatPane({
   ]);
   const [tab, setTab] = useState<Tab>('chat');
   const [showConvList, setShowConvList] = useState(false);
+  const historyListRef = useRef<HTMLDivElement>(null);
   const [conversationSearch, setConversationSearch] = useState('');
   const deferredConversationSearch = useDeferredValue(conversationSearch);
   const [scrolledFromBottom, setScrolledFromBottom] = useState(false);
@@ -4291,6 +4293,12 @@ export function ChatPane({
     ? { minHeight: composerSlotHeight > 0 ? composerSlotHeight : undefined }
     : undefined;
 
+  useScrollEdgeFade(historyListRef, {
+    axis: 'y',
+    enabled: showConvList,
+    deps: [filteredConversations.length],
+  });
+
   const historyControl = (
     <div
       className={`chat-history-wrap chat-session-switcher${showConvList ? ' open' : ''}`}
@@ -4383,7 +4391,11 @@ export function ChatPane({
               </button>
             ) : null}
           </div>
-          <div className="chat-history-list" data-testid="conversation-list">
+          <div
+            ref={historyListRef}
+            className="chat-history-list od-scroll-fade-y od-scroll-fade--sm"
+            data-testid="conversation-list"
+          >
             {conversations.length === 0 ? (
               <div className="chat-history-empty">
                 {t('chat.emptyConversations')}

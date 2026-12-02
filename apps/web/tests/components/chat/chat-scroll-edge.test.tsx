@@ -68,7 +68,7 @@ describe('ChatScrollEdge', () => {
     const { edge } = mount(0);
     expect(edge.getAttribute('data-active')).toBe('false');
     expect(edge.getAttribute('aria-hidden')).toBe('true');
-    expect(edge.querySelectorAll(':scope > span')).toHaveLength(4);
+    expect(edge.childElementCount).toBe(0);
   });
 
   it('activates once the transcript scrolls past the first pixel and releases on the way back', () => {

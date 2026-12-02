@@ -233,6 +233,15 @@
   --scrollbar-thumb: rgba(0, 0, 0, 0.14);
   --scrollbar-thumb-hover: rgba(0, 0, 0, 0.24);
   --scrollbar-thumb-active: rgba(0, 0, 0, 0.36);
+
+  /* Unified opt-in scroll-edge feathering tokens (see styles/base.css +
+     hooks/useScrollEdgeFade.ts). Alpha-masked so light, dark, and vibrancy
+     surfaces blend seamlessly with zero background-color coupling. */
+  --scroll-fade-sm: 16px;
+  --scroll-fade-md: 24px;
+  --scroll-fade-lg: 40px;
+  --scroll-fade-duration: 180ms;
+  --scroll-fade-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Dark theme variables — shared between explicit [data-theme="dark"] and the

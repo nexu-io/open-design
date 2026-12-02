@@ -1,63 +1,43 @@
 .edge {
   position: absolute;
   inset: 0 0 auto;
-  height: 40px;
-  z-index: 7;
+  height: 0;
   pointer-events: none;
-  opacity: 0;
-  transition: opacity 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.edge[data-active='true'] {
-  opacity: 1;
+/* Unified alpha-only top scroll feather using global --scroll-fade-* tokens.
+   Fades the transcript cleanly into the underlying surface (light, dark, or
+   desktop vibrancy) without blur haze, and animates smoothly via the
+   registered @property --scroll-fade-start in styles/base.css. */
+:global(.chat-log-viewport):has(> .edge) {
+  --scroll-fade-start: 0px;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--scroll-fade-start),
+    #000 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--scroll-fade-start),
+    #000 100%
+  );
+  transition: --scroll-fade-start var(--scroll-fade-duration) var(--scroll-fade-ease);
 }
 
-/* Overlapping masks soften the blur radius toward the readable transcript. */
-.edge > span {
-  position: absolute;
-  inset: 0 0 auto;
-  -webkit-mask-image: linear-gradient(to bottom, #000 20%, transparent);
-  mask-image: linear-gradient(to bottom, #000 20%, transparent);
-}
-
-.edge > span:nth-child(1) {
-  height: 100%;
-  -webkit-backdrop-filter: blur(1px);
-  backdrop-filter: blur(1px);
-}
-
-.edge > span:nth-child(2) {
-  height: 75%;
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
-}
-
-.edge > span:nth-child(3) {
-  height: 50%;
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
-}
-
-.edge > span:nth-child(4) {
-  height: 25%;
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-}
-
-/* Fade the composited transcript and blur together, revealing the actual
-   surface beneath (including desktop vibrancy) instead of painting a white cap. */
 :global(.chat-log-viewport):has(> .edge[data-active='true']) {
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 40px);
-  mask-image: linear-gradient(to bottom, transparent, #000 40px);
+  --scroll-fade-start: var(--scroll-fade-lg);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .edge { transition: none; }
+  :global(.chat-log-viewport):has(> .edge) {
+    transition: none;
+  }
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .edge { display: none; }
-  :global(.chat-log-viewport):has(> .edge[data-active='true']) {
+  :global(.chat-log-viewport):has(> .edge) {
     -webkit-mask-image: none;
     mask-image: none;
   }

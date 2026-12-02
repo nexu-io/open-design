@@ -179,6 +179,99 @@ body {
   }
 }
 
+/* ============================================================
+   Unified opt-in scroll-edge feathering (alpha mask).
+   Attach `.od-scroll-fade-y` or `.od-scroll-fade-x` (with optional
+   `--sm` / `--md` / `--lg` size modifier) alongside `useScrollEdgeFade`.
+   ============================================================ */
+@property --scroll-fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --scroll-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.od-scroll-fade-y,
+.od-scroll-fade-x {
+  --scroll-fade-start: 0px;
+  --scroll-fade-end: 0px;
+  transition:
+    --scrollbar-thumb-bg var(--scroll-fade-duration) var(--scroll-fade-ease),
+    --scrollbar-thumb-inset var(--scroll-fade-duration) var(--scroll-fade-ease),
+    --scroll-fade-start var(--scroll-fade-duration) var(--scroll-fade-ease),
+    --scroll-fade-end var(--scroll-fade-duration) var(--scroll-fade-ease);
+}
+
+.od-scroll-fade-y {
+  --scroll-fade-size: var(--scroll-fade-md);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--scroll-fade-start),
+    #000 calc(100% - var(--scroll-fade-end)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--scroll-fade-start),
+    #000 calc(100% - var(--scroll-fade-end)),
+    transparent 100%
+  );
+}
+
+.od-scroll-fade-x {
+  --scroll-fade-size: var(--scroll-fade-sm);
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--scroll-fade-start),
+    #000 calc(100% - var(--scroll-fade-end)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--scroll-fade-start),
+    #000 calc(100% - var(--scroll-fade-end)),
+    transparent 100%
+  );
+}
+
+.od-scroll-fade--sm {
+  --scroll-fade-size: var(--scroll-fade-sm);
+}
+
+.od-scroll-fade--md {
+  --scroll-fade-size: var(--scroll-fade-md);
+}
+
+.od-scroll-fade--lg {
+  --scroll-fade-size: var(--scroll-fade-lg);
+}
+
+.od-scroll-fade-y[data-fade-start='true'],
+.od-scroll-fade-x[data-fade-start='true'] {
+  --scroll-fade-start: var(--scroll-fade-size);
+}
+
+.od-scroll-fade-y[data-fade-end='true'],
+.od-scroll-fade-x[data-fade-end='true'] {
+  --scroll-fade-end: var(--scroll-fade-size);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .od-scroll-fade-y,
+  .od-scroll-fade-x {
+    transition: none;
+  }
+}
+
 .numeric,
 code,
 kbd,

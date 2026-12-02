@@ -13,6 +13,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Button } from '@open-design/components';
+import { useScrollEdgeFade } from '../hooks/useScrollEdgeFade';
 import { createPortal } from 'react-dom';
 import type { DesignSystemEditClickProps, TrackingArtifactKind, TrackingProjectKind } from '@open-design/contracts/analytics';
 import { isObservedShareFileSwitch, type ObservedPublicShareLink, type ObservedShareUpdateRequest } from './share/observed-public-share-link';
@@ -3948,6 +3949,11 @@ export function FileWorkspace({
     onWorkspaceContextsChange?.(workspaceContexts);
   }, [onWorkspaceContextsChange, workspaceContexts]);
 
+  useScrollEdgeFade(tabsBarRef, {
+    axis: 'x',
+    deps: [tabNames.length, designSystemProject],
+  });
+
   useEffect(() => {
     const tabBar = tabsBarRef.current;
     if (!tabBar) return;
@@ -4139,7 +4145,7 @@ export function FileWorkspace({
         ) : null}
         <div
           ref={tabsBarRef}
-          className={`ws-tabs-bar${tabsOverflowing ? ' is-overflowing' : ''}`}
+          className={`ws-tabs-bar od-scroll-fade-x od-scroll-fade--sm${tabsOverflowing ? ' is-overflowing' : ''}`}
           role="tablist"
           aria-label={t('workspace.pages')}
           onWheel={(event) => {

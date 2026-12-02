@@ -1144,7 +1144,7 @@ export function ProjectOrgRail({
 
       <div className={`accordion-collapsible${open ? ' open' : ''}`}>
         <div className="accordion-collapsible-inner">
-          <div ref={listRef} className="entry-nav-rail__recent-list">
+          <div ref={listRef} className="entry-nav-rail__recent-list od-scroll-fade-y od-scroll-fade--md">
             <DndContext
               sensors={sensors}
               collisionDetection={treeCollisionDetection}
