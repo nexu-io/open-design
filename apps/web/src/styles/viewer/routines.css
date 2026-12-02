@@ -1252,6 +1252,59 @@
 .workspace-tabs-home-chrome:hover:not(:disabled) {
   background: color-mix(in srgb, var(--text-strong) 10%, transparent);
 }
+/* Fixed top-left layout toggle cluster on project routes: [chat pane] [workspace pane]
+   anchored right next to Home so both controls stay at identical coordinates
+   across split, workspace-focus, and chat-focus states. */
+.workspace-chrome-pane-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+  flex: 0 0 auto;
+  -webkit-app-region: no-drag;
+  pointer-events: auto;
+}
+.workspace-chrome-pane-controls:empty {
+  display: none;
+}
+.workspace-chrome-pane-toggle {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: background 120ms var(--ease-out), color 120ms var(--ease-out);
+}
+.workspace-chrome-pane-toggle.is-open {
+  color: var(--text);
+}
+.workspace-chrome-pane-toggle:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text-strong) 10%, transparent);
+  color: var(--text);
+}
+.workspace-chrome-pane-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.workspace-chrome-pane-toggle__badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green, #22c55e);
+  pointer-events: none;
+}
 .app .split-chat-slot {
   /* Column: the docked strip sits above the chat card. */
   flex-direction: column;
@@ -3302,17 +3355,11 @@
   -webkit-app-region: drag;
 }
 .workspace-shell[data-route='project']:has(> .workspace-shell__body .split.split-focus) .app .ws-tabs-shell {
-  /* Clear the window controls and Home, then sit one 8px gap after the Home
-     pill. The panel's left edge IS the window frame here, so this is an
-     absolute sum: the traffic reserve (already including the lights' own
-     leading inset: x:12 + 52px = 64), the chrome row's 14px padding, Home's
-     64px pill, and the gap. Written as one sum so the toggle follows Home
-     instead of landing on a hand-tuned offset that drifts when either side
-     changes.
-     `padding-block` goes to 0 and the height to the chrome row's own 44px so
-     this row's controls centre on the SAME baseline as Home in the row above —
-     otherwise the two pills sit 8px apart and read as two staggered bars. */
-  padding: 0 14px 0 calc(var(--app-chrome-traffic-space, 0px) + 14px + 64px + 8px);
+  /* Clear the window controls, Home, and the fixed top-left pane-toggle group
+     ([chat] [workspace]: 4px margin + 28px + 2px + 28px = 62px), then sit one
+     10px gap after the group. Written as one sum so the file tabs start cleanly
+     beside the fixed layout controls on the exact same 44px baseline. */
+  padding: 0 14px 0 calc(var(--app-chrome-traffic-space, 0px) + 14px + 64px + 62px + 10px);
   height: var(--workspace-tabs-chrome-height, 44px);
   min-height: var(--workspace-tabs-chrome-height, 44px);
   /* The panel's own first row must be clickable/draggable on its own terms:

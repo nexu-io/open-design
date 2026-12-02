@@ -84,7 +84,10 @@ import { homeHeroChipLabel } from './home-hero/chip-labels';
 import { isMacPlatform } from '../utils/platform';
 import { useGlideIndicator } from '../hooks/useGlideIndicator';
 import { useLiquidGlass } from '../hooks/useLiquidGlass';
-import { WORKSPACE_CHROME_ACCOUNT_ACTIONS_ID } from './workspaceChromeActions';
+import {
+  WORKSPACE_CHROME_ACCOUNT_ACTIONS_ID,
+  WORKSPACE_CHROME_PANE_CONTROLS_ID,
+} from './workspaceChromeActions';
 
 type WorkspaceChromeTab =
   | {
@@ -2459,6 +2462,15 @@ export function WorkspaceTabsBar({
           <ChromeHomeGlyph />
         </button>
       ) : null}
+      {/* Fixed top-left seat for the active project's split-pane layout toggles
+          (chat pane + workspace pane). ProjectView portals both controls here so
+          they stay at identical coordinates across split, workspace-focus, and
+          chat-focus modes. Hidden via :empty on non-project routes. */}
+      <div
+        id={WORKSPACE_CHROME_PANE_CONTROLS_ID}
+        className="workspace-chrome-pane-controls"
+        data-testid="workspace-chrome-pane-controls"
+      />
       {dockPortal(
       <>
       {dockDropdownNode}
@@ -2643,18 +2655,17 @@ export function WorkspaceTabsBar({
                 window.dispatchEvent(new CustomEvent(ENTRY_RAIL_TOGGLE_EVENT));
               }}
             >
-              {/* The bar sits on the side the rail is on while it is open, and
-                  flips out of the frame once it is collapsed. Both glyphs stay
-                  mounted, stacked, so the swap cross-fades (CSS keys it off
-                  `is-current`) instead of popping — an unmount would skip the
-                  exit transition. */}
+              {/* Both glyphs stay mounted, stacked, so the swap cross-fades
+                  (CSS keys it off `is-current`) instead of popping. Open = filled
+                  left pane, collapsed = outline left pane — the bar always stays
+                  on the left side that the rail actually occupies. */}
               <Icon
-                name="layout-left"
+                name="panel-left-filled"
                 size={16}
                 className={`entry-nav-rail__collapse-glyph${entryRailOpen ? ' is-current' : ''}`}
               />
               <Icon
-                name="layout-right"
+                name="panel-left"
                 size={16}
                 className={`entry-nav-rail__collapse-glyph${entryRailOpen ? '' : ' is-current'}`}
               />

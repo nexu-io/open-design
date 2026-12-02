@@ -2984,7 +2984,7 @@ export const en: Dict = {
   'misc.designSystem': 'Design system',
   'workspace.designFiles': 'Design Files',
   'workspace.focusMode': 'Focus workspace',
-  'workspace.showChat': 'Show chat',
+  'workspace.showChat': 'Expand conversation pane',
   'workspace.collapsePane': 'Collapse workspace',
   'workspace.showWorkspace': 'Show workspace',
   'workspace.closeTab': 'Close tab',

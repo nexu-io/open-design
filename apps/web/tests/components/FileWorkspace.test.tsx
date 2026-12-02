@@ -1473,8 +1473,8 @@ describe('FileWorkspace upload input', () => {
     expect(onUploadFiles).not.toHaveBeenCalled();
   });
 
-  it('renders one focus control in the first position, in both states', () => {
-    const markup = renderToStaticMarkup(
+  it('does not render a duplicate chat-collapse button inside the workspace tab bar', () => {
+    const splitMarkup = renderToStaticMarkup(
       <FileWorkspace
         projectId="project-1"
         projectKind="prototype"
@@ -1489,16 +1489,7 @@ describe('FileWorkspace upload input', () => {
       />,
     );
 
-    // One toggle owns the chat column's visibility and never unmounts: the
-    // control must be present while chat is OPEN too, otherwise the only way
-    // to collapse the column would be a control inside the column itself.
-    // Expanded state reports aria-pressed=false.
-    expect(markup).toContain('data-testid="workspace-focus-toggle"');
-    expect(markup).toContain('aria-pressed="false"');
-  });
-
-  it('renders the expand control on the LEFT of the tab bar while focused', () => {
-    const markup = renderToStaticMarkup(
+    const focusedMarkup = renderToStaticMarkup(
       <FileWorkspace
         projectId="project-1"
         projectKind="prototype"
@@ -1513,14 +1504,13 @@ describe('FileWorkspace upload input', () => {
       />,
     );
 
-    expect(markup).toContain('class="ws-tabs-shell"');
-    expect(markup).toContain('data-testid="workspace-focus-toggle"');
-    // The expand control sits before the tabs bar (left side) so its
-    // direction matches where the chat pane re-emerges from. In focus mode
-    // the project tab strip's dock host sits between them (the strip portals
-    // into it — see workspaceTabsDock.ts), so allow it in the order check.
-    expect(markup).toMatch(
-      /<div class="ws-tabs-shell">\s*<button[^>]*data-testid="workspace-focus-toggle"[\s\S]*?<\/button>\s*(?:<div class="ws-tabs-project-dock"[^>]*><\/div>\s*)?<div class="ws-tabs-bar"/,
+    // Split-pane visibility controls now live in the fixed top-left chrome
+    // cluster beside Home so they never shift position across modes.
+    expect(splitMarkup).not.toContain('data-testid="workspace-focus-toggle"');
+    expect(focusedMarkup).toContain('class="ws-tabs-shell"');
+    expect(focusedMarkup).not.toContain('data-testid="workspace-focus-toggle"');
+    expect(focusedMarkup).toMatch(
+      /<div class="ws-tabs-shell">\s*<div class="ws-tabs-project-dock"[^>]*><\/div>\s*<div class="ws-tabs-bar"/,
     );
   });
 
@@ -1542,25 +1532,6 @@ describe('FileWorkspace upload input', () => {
     expect(markup).toMatch(
       /role="tablist"[\s\S]*data-testid="design-files-tab"[\s\S]*artifact\.html/,
     );
-  });
-
-  it('labels the same workspace control as chat restore while focused', () => {
-    const markup = renderToStaticMarkup(
-      <FileWorkspace
-        projectId="project-1"
-        projectKind="prototype"
-        files={[]}
-        liveArtifacts={[]}
-        onRefreshFiles={vi.fn()}
-        isDeck={false}
-        tabsState={{ tabs: [], active: null }}
-        onTabsStateChange={vi.fn()}
-        focusMode
-        onFocusModeChange={vi.fn()}
-      />,
-    );
-
-    expect(markup).toContain('Show chat');
   });
 });
 

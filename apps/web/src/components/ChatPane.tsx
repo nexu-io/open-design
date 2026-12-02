@@ -1499,8 +1499,8 @@ export function ChatPane({
   collapseControlLifted,
   chatPaneCollapsing = false,
   workspaceCollapsed = false,
-  workspaceHasUnseenUpdate = false,
-  onToggleWorkspace,
+  workspaceHasUnseenUpdate: _workspaceHasUnseenUpdate = false,
+  onToggleWorkspace: _onToggleWorkspace,
   backLabel,
   historyPortalTarget,
   designSystemPicker,
@@ -4085,13 +4085,43 @@ export function ChatPane({
     // during collapse/expand transitions.
     const quantizePx = (value: number) => Math.round(value * 2) / 2;
 
+    // Measure static layout geometry via offset* rather than
+    // getBoundingClientRect() so transient WAAPI / CSS transforms on
+    // `.split-chat-slot` or `.pane` during split transitions never poison
+    // the fixed portal layer's coordinates.
+    const measureLayoutBox = (el: HTMLElement) => {
+      if (el.offsetWidth === 0 && el.offsetHeight === 0) {
+        const rect = el.getBoundingClientRect();
+        return {
+          left: rect.left,
+          top: rect.top,
+          width: rect.width,
+          height: rect.height,
+        };
+      }
+      let left = 0;
+      let top = 0;
+      let current: HTMLElement | null = el;
+      while (current) {
+        left += current.offsetLeft - current.scrollLeft;
+        top += current.offsetTop - current.scrollTop;
+        current = current.offsetParent as HTMLElement | null;
+      }
+      return {
+        left,
+        top,
+        width: el.offsetWidth,
+        height: el.offsetHeight,
+      };
+    };
+
     const updateRect = () => {
-      const rect = slot.getBoundingClientRect();
-      const paneTop = paneEl?.getBoundingClientRect().top ?? 0;
+      const box = measureLayoutBox(slot);
+      const paneTop = paneEl ? measureLayoutBox(paneEl).top : 0;
       const next = {
-        left: quantizePx(rect.left),
-        width: quantizePx(rect.width),
-        bottom: Math.max(0, quantizePx(window.innerHeight - rect.bottom)),
+        left: quantizePx(box.left),
+        width: quantizePx(box.width),
+        bottom: Math.max(0, quantizePx(window.innerHeight - (box.top + box.height))),
         top: Math.max(0, quantizePx(paneTop)),
       };
       const prev = composerPortalRectRef.current;
@@ -4135,10 +4165,11 @@ export function ChatPane({
       window.removeEventListener('resize', updateRect);
       window.visualViewport?.removeEventListener('resize', updateRect);
     };
-  }, [tab, chatPaneCollapsing]);
+  }, [tab, chatPaneCollapsing, workspaceCollapsed]);
 
   const shouldPortalComposer =
     tab === 'chat'
+    && !chatPaneCollapsing
     && composerPortalTarget !== null
     && composerPortalRect !== null
     && composerPortalRect.width > 0;
@@ -4381,28 +4412,6 @@ export function ChatPane({
     </div>
   );
 
-  const workspaceToggleLabel = t(
-    workspaceCollapsed ? 'workspace.showWorkspace' : 'workspace.collapsePane',
-  );
-  const workspaceToggleControl = onToggleWorkspace ? (
-    <button
-      type="button"
-      className={`${historyStyles.workspaceToggle} od-tooltip`}
-      data-testid="chat-workspace-toggle"
-      aria-pressed={workspaceCollapsed}
-      title={workspaceToggleLabel}
-      data-tooltip={workspaceToggleLabel}
-      data-tooltip-placement="bottom"
-      aria-label={workspaceToggleLabel}
-      onClick={onToggleWorkspace}
-    >
-      <Icon name={workspaceCollapsed ? 'chevron-left' : 'panel-right'} size={15} />
-      {workspaceCollapsed && workspaceHasUnseenUpdate ? (
-        <span className={historyStyles.workspaceToggleBadge} aria-hidden="true" />
-      ) : null}
-    </button>
-  ) : null;
-
   return (
     /* `chatSeam` 是 --chat-* 的唯一定义处。少了它,聊天树里所有 var(--chat-…) 静默落空 ——
        比如壳头「进行中」那句用 background-clip: text 上色,渐变一失效字就成透明的,
@@ -4414,11 +4423,12 @@ export function ChatPane({
           /* The dock host lives outside the chat tree, so the portal
              re-applies the --chat-* seam for the control's own styles. No
              header row here: the project name is shown once, in the
-             switcher docked above the card (OPEND-3128 / OPEND-3258). */
+             switcher docked above the card (OPEND-3128 / OPEND-3258).
+             Split-pane visibility toggles live in the fixed top-left chrome
+             cluster beside Home instead of moving with the chat column. */
           createPortal(
             <div {...chatSeam(historyStyles.dockActions)}>
               {historyControl}
-              {workspaceToggleControl}
             </div>,
             historyPortalTarget,
           )
@@ -4449,7 +4459,6 @@ export function ChatPane({
               </button>
             ) : null}
             {historyControl}
-            {workspaceToggleControl}
           </div>
         )}
         {tab === 'chat' ? (

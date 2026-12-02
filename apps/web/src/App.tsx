@@ -2500,7 +2500,15 @@ function AppInner() {
     let cancelled = false;
     let effectAgentStreamAbort: AbortController | null = null;
     (async () => {
-      const alive = await daemonIsLive();
+      let alive = await daemonIsLive();
+      if (!alive && !cancelled) {
+        // A Cmd+R reload in Electron can race a dev-server proxy restart or
+        // transient socket reset on the very first /api/health probe; retry
+        // once briefly before declaring the daemon offline for this session.
+        await delay(400);
+        if (cancelled) return;
+        alive = await daemonIsLive();
+      }
       if (cancelled) return;
       setDaemonLive(alive);
       if (!alive) {
@@ -5647,10 +5655,24 @@ function AppInner() {
       // A refresh has no card witness. Let its scoped catalog supply the
       // binding before probing a Team project without request authority.
       if (!exactOpenContext && (projectsLoading || workspaceContextLoading)) return;
-      const bootstrap = await bootstrapProjectRoute(projectId, {
+      let bootstrap = await bootstrapProjectRoute(projectId, {
         accountGeneration,
         exactContext: exactOpenContext,
       });
+      // A fresh Cmd+R reload can hit a transient 503 or aborted fetch on
+      // /api/workspace/directory or /workspace-scope. Retry twice with bounded
+      // backoff while keeping the loading state instead of stranding the user
+      // on a permanent "Unavailable" screen.
+      for (const retryDelayMs of [800, 1600]) {
+        if (cancelled || accountChanged()) return;
+        if (bootstrap.kind !== 'unavailable' || projectsLoading || !daemonLive) break;
+        await delay(retryDelayMs);
+        if (cancelled || accountChanged()) return;
+        bootstrap = await bootstrapProjectRoute(projectId, {
+          accountGeneration,
+          exactContext: exactOpenContext,
+        });
+      }
       // This scope came from the project's persisted binding, not the shell's
       // selection. Ambient null -> B settlement and A -> B navigation cannot
       // invalidate it; only a real account boundary can.
@@ -6373,7 +6395,10 @@ function AppInner() {
             <Button
               onClick={
                 canRetry
-                  ? () => setDeepLinkRetryRevision((current) => current + 1)
+                  ? () => {
+                      projectRouteWorkspaceContext.retry();
+                      setDeepLinkRetryRevision((current) => current + 1);
+                    }
                   : handleBack
               }
             >

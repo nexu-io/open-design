@@ -430,8 +430,12 @@ describe('WorkspaceTabsBar navigation semantics', () => {
       render(<WorkspaceTabsBar route={projectRoute} projects={[project]} />);
       expect(screen.queryByTestId('entry-rail-collapse')).toBeNull();
       expect(screen.queryByTestId('entry-nav-search')).toBeNull();
-      // The docked chrome keeps the brand-logo Home button in that first slot.
-      expect(screen.getByTestId('workspace-home-chrome')).toBeTruthy();
+      // The docked chrome keeps the brand-logo Home button in that first slot,
+      // followed immediately by the fixed pane-controls portal host.
+      const home = screen.getByTestId('workspace-home-chrome');
+      const paneControlsHost = screen.getByTestId('workspace-chrome-pane-controls');
+      expect(home).toBeTruthy();
+      expect(home.nextElementSibling).toBe(paneControlsHost);
     } finally {
       dock.remove();
     }

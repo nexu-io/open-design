@@ -82,7 +82,9 @@ export type IconName =
   | 'layout-left'
   | 'layout-right'
   | 'panel-left'
+  | 'panel-left-filled'
   | 'panel-right'
+  | 'panel-right-filled'
   | 'nodes'
   | 'palette'
   | 'palette-filled'
@@ -225,7 +227,6 @@ const REMIX_ICON: Partial<Record<IconName, string>> = {
   'paint-bucket': 'paint-line',
   palette: 'palette-line',
   'palette-filled': 'palette-fill',
-  'panel-left': 'side-bar-line',
   pencil: 'pencil-line',
   play: 'play-line',
   plus: 'add-line',
@@ -751,26 +752,33 @@ export function Icon({ name, size = 14, strokeWidth = 1.6, ...rest }: Props) {
           <path d="M21 3C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H21ZM20 5H4V19H20V5ZM18 7V17H16V7H18Z" />
         </svg>
       );
+    // Unified panel visibility icons: pixel-matched 24x24 frame (2..22 x 3..21)
+    // so open (filled) and collapsed (outline) states swap without shifting
+    // the frame or divider line.
     case 'panel-left':
       return (
-        <svg {...common}>
-          <rect x="3" y="3" width="18" height="18" rx="2" />
-          <line x1="9" y1="3" x2="9" y2="21" />
-        </svg>
-      );
-    case 'panel-right': {
-      const sideBarPath = REMIX_ICON_PATHS['side-bar-line'];
-      return sideBarPath ? (
         <svg {...common} fill="currentColor" stroke="none">
-          <path d={sideBarPath} transform="translate(24 0) scale(-1 1)" />
-        </svg>
-      ) : (
-        <svg {...common}>
-          <rect x="3" y="3" width="18" height="18" rx="2" />
-          <line x1="15" y1="3" x2="15" y2="21" />
+          <path d="M3 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3ZM8 5H4V19H8V5ZM10 5V19H20V5H10Z" />
         </svg>
       );
-    }
+    case 'panel-left-filled':
+      return (
+        <svg {...common} fill="currentColor" stroke="none">
+          <path d="M3 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3ZM10 5V19H20V5H10Z" />
+        </svg>
+      );
+    case 'panel-right':
+      return (
+        <svg {...common} fill="currentColor" stroke="none">
+          <path d="M3 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3ZM4 5V19H14V5H4ZM16 5V19H20V5H16Z" />
+        </svg>
+      );
+    case 'panel-right-filled':
+      return (
+        <svg {...common} fill="currentColor" stroke="none">
+          <path d="M3 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3ZM4 5V19H14V5H4Z" />
+        </svg>
+      );
     case 'slides':
       return (
         <svg {...common}>

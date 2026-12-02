@@ -23,6 +23,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type SetStateAction,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence } from 'motion/react';
 import { createHtmlArtifactManifest, inferLegacyManifest } from '../artifacts/manifest';
 import { resolveHtmlPointerArtifactTarget } from '../artifacts/pointer';
@@ -323,6 +324,7 @@ import { historyWithApiAttachmentContext } from '../api-attachment-context';
 import { filterImplicitProducedFiles } from '../produced-files';
 import { AvatarMenu } from './AvatarMenu';
 import { Icon } from './Icon';
+import { workspaceChromePaneControlsHost } from './workspaceChromeActions';
 import { useWorkspaceTabsDockRef } from './workspaceTabsDock';
 import { localizePluginTitle } from './plugins-home/localization';
 import { DesignSystemPicker } from './DesignSystemPicker';
@@ -2995,6 +2997,15 @@ export function ProjectView({
   const chatTabsDockRef = useWorkspaceTabsDockRef();
   // Toolbar seat for ChatPane's conversation history control (portal host).
   const [historyPortalTarget, setHistoryPortalTarget] = useState<HTMLDivElement | null>(null);
+  // Fixed top-left chrome host for the split-pane visibility pair (chat +
+  // workspace). Mounted beside Home in WorkspaceTabsBar so both buttons stay
+  // at identical coordinates across split, workspace-focus, and chat-focus.
+  const [chromePaneControlsHost, setChromePaneControlsHost] = useState<HTMLElement | null>(
+    workspaceChromePaneControlsHost,
+  );
+  useLayoutEffect(() => {
+    setChromePaneControlsHost(workspaceChromePaneControlsHost());
+  }, []);
   const [commentInspectorActive, setCommentInspectorActive] = useState(false);
   const commentInspectorPortalId = useId();
   // Per-session override for the BYOK chat's generate_image tool. Seeded once
@@ -14103,10 +14114,18 @@ export function ProjectView({
       );
     }
 
+    const clearComposerInlineStyles = () => {
+      if (composerLayer) {
+        composerLayer.style.removeProperty('opacity');
+        composerLayer.style.removeProperty('transform');
+      }
+    };
+
     activeSplitAnimsRef.current = anims;
     if (anims.length === 0) {
       delete split.dataset.splitExiting;
       if (targetHidden) setSettledHiddenPane(targetHidden);
+      clearComposerInlineStyles();
       return undefined;
     }
 
@@ -14125,6 +14144,7 @@ export function ProjectView({
       }
       delete split.dataset.splitExiting;
       if (targetHidden) setSettledHiddenPane(targetHidden);
+      clearComposerInlineStyles();
     });
 
     return () => {
@@ -14137,6 +14157,7 @@ export function ProjectView({
         }
       }
       delete split.dataset.splitExiting;
+      clearComposerInlineStyles();
     };
   }, [splitViewMode]);
 
@@ -15293,6 +15314,50 @@ export function ProjectView({
           creationHandoff ? (creationHandoff.persisted ? 'persisted' : 'pending') : undefined
         }
       >
+        {chromePaneControlsHost
+          ? createPortal(
+              <>
+                <button
+                  type="button"
+                  className={`workspace-chrome-pane-toggle od-tooltip${workspaceFocused ? '' : ' is-open'}`}
+                  data-testid="workspace-focus-toggle"
+                  aria-pressed={workspaceFocused}
+                  aria-expanded={!workspaceFocused}
+                  title={t(workspaceFocused ? 'workspace.showChat' : 'chat.collapsePane')}
+                  data-tooltip={t(workspaceFocused ? 'workspace.showChat' : 'chat.collapsePane')}
+                  data-tooltip-placement="bottom"
+                  aria-label={t(workspaceFocused ? 'workspace.showChat' : 'chat.collapsePane')}
+                  onClick={handleToggleChatPane}
+                >
+                  <Icon
+                    name={workspaceFocused ? 'panel-left' : 'panel-left-filled'}
+                    size={16}
+                  />
+                </button>
+                <button
+                  type="button"
+                  className={`workspace-chrome-pane-toggle od-tooltip${chatFocused ? '' : ' is-open'}`}
+                  data-testid="chat-workspace-toggle"
+                  aria-pressed={chatFocused}
+                  aria-expanded={!chatFocused}
+                  title={t(chatFocused ? 'workspace.showWorkspace' : 'workspace.collapsePane')}
+                  data-tooltip={t(chatFocused ? 'workspace.showWorkspace' : 'workspace.collapsePane')}
+                  data-tooltip-placement="bottom"
+                  aria-label={t(chatFocused ? 'workspace.showWorkspace' : 'workspace.collapsePane')}
+                  onClick={handleToggleWorkspacePane}
+                >
+                  <Icon
+                    name={chatFocused ? 'panel-right' : 'panel-right-filled'}
+                    size={16}
+                  />
+                  {chatFocused && workspaceHasUnseenUpdate ? (
+                    <span className="workspace-chrome-pane-toggle__badge" aria-hidden="true" />
+                  ) : null}
+                </button>
+              </>,
+              chromePaneControlsHost,
+            )
+          : null}
         <div
           className={[
             'split-chat-slot',
