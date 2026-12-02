@@ -529,6 +529,21 @@ export function AvatarMenu({
           ? modelVersionLabel(currentModelId, currentModelLabel ?? currentModelId)
           : currentModelLabel ?? null
         : null;
+  // Full agent + model readout for hover tooltip: same-vendor models share one
+  // brand logo inside the compact trigger, so hovering needs to surface which
+  // concrete model is active (e.g. "Antigravity · Gemini 4 Neon (High)").
+  const triggerFullModelLabel =
+    config.mode === 'api'
+      ? apiModelLabel
+      : config.mode === 'daemon'
+        ? currentModelLabel ?? currentModelId
+        : null;
+  const triggerTooltip =
+    config.mode === 'daemon' && currentAgent
+      ? triggerFullModelLabel
+        ? `${currentAgent.name} · ${triggerFullModelLabel}`
+        : currentAgent.name
+      : triggerFullModelLabel || t('avatar.title');
   // Model id backing the readout — used to resolve the provider brand mark that
   // replaces the model-name text in the composer trigger.
   const triggerModelId =
@@ -559,8 +574,8 @@ export function AvatarMenu({
         onClick={toggleOpen}
         aria-haspopup="menu"
         aria-expanded={open}
-        data-tooltip={t('avatar.title')}
-        title={t('avatar.title')}
+        data-tooltip={triggerTooltip}
+        title={triggerTooltip}
         aria-label={t('avatar.title')}
       >
         {config.mode === 'daemon' && currentAgent ? (

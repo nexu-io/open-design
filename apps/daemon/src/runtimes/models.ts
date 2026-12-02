@@ -219,7 +219,31 @@ export function resolveModelForAgent(
   env: Record<string, string | undefined> = process.env,
   liveModelScope?: string | null,
 ): string | null {
-  if (resolved && resolved !== 'default') return resolved;
+  const fallbacks = Array.isArray(def.fallbackModels) ? def.fallbackModels : [];
+  const liveModels = getRememberedLiveModels(def.id, liveModelScope);
+  if (resolved && resolved !== 'default') {
+    // Non-AMR adapters with `supportsCustomModel: false` (e.g. Antigravity's
+    // `agy`, whose catalog is an account-scoped server enum) reject retired
+    // model ids stored in older project runtimePrefs with a hard exit-1.
+    // Once a live catalog has been detected for the adapter, fall back safely
+    // instead of spawning with a model the CLI no longer recognizes.
+    // AMR keeps its own entitlement / preflight checks in server.ts.
+    if (
+      def.id !== 'amr' &&
+      def.supportsCustomModel === false &&
+      liveModels.length > 0 &&
+      !liveModels.some((model) => model.id === resolved && model.enabled !== false)
+    ) {
+      if (
+        liveModels.some((model) => model.id === 'default' && model.enabled !== false) ||
+        fallbacks.some((model) => model.id === 'default')
+      ) {
+        return 'default';
+      }
+      return resolveDefaultModelFromOptions(liveModels) ?? resolved;
+    }
+    return resolved;
+  }
   if (resolved === 'default') return resolved;
   // Daemon-process env override (e.g. VELA_DEFAULT_MODEL for AMR). Lets an
   // operator pin a different fallback id without a code change when the
@@ -228,9 +252,7 @@ export function resolveModelForAgent(
     const raw = env[def.defaultModelEnvVar];
     if (typeof raw === 'string' && raw.trim()) return raw.trim();
   }
-  const fallbacks = Array.isArray(def.fallbackModels) ? def.fallbackModels : [];
   if (fallbacks.some((m) => m.id === 'default')) return resolved;
-  const liveModels = getRememberedLiveModels(def.id, liveModelScope);
   const defaultLive = resolveDefaultModelFromOptions(liveModels);
   if (defaultLive) return defaultLive;
   if (fallbacks.length === 0) return resolved;

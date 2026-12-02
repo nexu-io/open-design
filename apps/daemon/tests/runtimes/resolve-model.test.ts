@@ -201,4 +201,47 @@ describe('resolveModelForAgent', () => {
       resolveModelForAgent(def, 'gpt-5.4-fast', { VELA_DEFAULT_MODEL: 'gpt-5.5' }),
     ).toBe('gpt-5.4-fast');
   });
+
+  it('falls back to "default" when a fixed-catalog non-AMR agent receives a retired model not in its live catalog', () => {
+    const def: RuntimeAgentDef = {
+      ...defWithId('antigravity-retired-test', ['default', 'Gemini 3.1 Pro (High)']),
+      supportsCustomModel: false,
+    };
+    rememberLiveModels(def.id, [
+      { id: 'default', label: 'Default (CLI config)' },
+      { id: 'gemini-4-neon-high', label: 'Gemini 4 Neon (High)' },
+      { id: 'gemini-4-neon-medium', label: 'Gemini 4 Neon (Medium)' },
+    ]);
+
+    expect(resolveModelForAgent(def, 'gemini-3.8-flash-high')).toBe('default');
+    expect(resolveModelForAgent(def, 'gemini-4-neon-high')).toBe('gemini-4-neon-high');
+    expect(resolveModelForAgent(def, 'default')).toBe('default');
+  });
+
+  it('falls back to the first enabled live model when a fixed-catalog non-AMR agent has no "default" option', () => {
+    const def: RuntimeAgentDef = {
+      ...defWithId('fixed-no-default-test', ['legacy-model']),
+      supportsCustomModel: false,
+    };
+    rememberLiveModels(def.id, [
+      { id: 'new-model-a', label: 'New Model A' },
+      { id: 'new-model-b', label: 'New Model B' },
+    ]);
+
+    expect(resolveModelForAgent(def, 'retired-model')).toBe('new-model-a');
+    expect(resolveModelForAgent(def, 'new-model-b')).toBe('new-model-b');
+  });
+
+  it('keeps custom models untouched when supportsCustomModel is not false, even with live models remembered', () => {
+    const def: RuntimeAgentDef = {
+      ...defWithId('custom-allowed-live-test', ['default', 'gpt-5.4']),
+      supportsCustomModel: true,
+    };
+    rememberLiveModels(def.id, [
+      { id: 'default', label: 'Default' },
+      { id: 'gpt-5.4', label: 'GPT 5.4' },
+    ]);
+
+    expect(resolveModelForAgent(def, 'my-custom-preview-model')).toBe('my-custom-preview-model');
+  });
 });

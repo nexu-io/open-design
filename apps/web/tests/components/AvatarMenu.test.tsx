@@ -1133,4 +1133,102 @@ describe('AvatarMenu', () => {
     expect(throwingFetch).not.toHaveBeenCalled();
   });
 
+  it('surfaces the concrete agent and model in the trigger tooltip while keeping aria-label stable', () => {
+    const antigravityAgent: AgentInfo = {
+      id: 'antigravity',
+      name: 'Antigravity',
+      bin: 'agy',
+      available: true,
+      version: '1.5.21',
+      supportsCustomModel: false,
+      modelsSource: 'live',
+      models: [
+        { id: 'default', label: 'Default (CLI config)' },
+        { id: 'gemini-4-neon-high', label: 'Gemini 4 Neon (High)' },
+        { id: 'gemini-4-neon-medium', label: 'Gemini 4 Neon (Medium)' },
+      ],
+    };
+
+    const { rerender } = render(
+      <AvatarMenu
+        config={{
+          ...baseConfig,
+          agentId: 'antigravity',
+          agentModels: { antigravity: { model: 'gemini-4-neon-medium' } },
+        }}
+        agents={[antigravityAgent]}
+        daemonLive={true}
+        onModeChange={vi.fn()}
+        onAgentChange={vi.fn()}
+        onAgentModelChange={vi.fn()}
+        onOpenSettings={vi.fn()}
+        onRefreshAgents={vi.fn()}
+      />,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'avatar.title' });
+    expect(trigger.getAttribute('title')).toBe('Antigravity · Gemini 4 Neon (Medium)');
+    expect(trigger.getAttribute('data-tooltip')).toBe('Antigravity · Gemini 4 Neon (Medium)');
+
+    rerender(
+      <AvatarMenu
+        config={{
+          ...baseConfig,
+          agentId: 'antigravity',
+          agentModels: { antigravity: { model: 'gemini-4-neon-high' } },
+        }}
+        agents={[antigravityAgent]}
+        daemonLive={true}
+        onModeChange={vi.fn()}
+        onAgentChange={vi.fn()}
+        onAgentModelChange={vi.fn()}
+        onOpenSettings={vi.fn()}
+        onRefreshAgents={vi.fn()}
+      />,
+    );
+
+    expect(trigger.getAttribute('title')).toBe('Antigravity · Gemini 4 Neon (High)');
+    expect(trigger.getAttribute('data-tooltip')).toBe('Antigravity · Gemini 4 Neon (High)');
+  });
+
+  it('normalizes a retired live-catalog model to default in the popover instead of showing a dead custom row', () => {
+    const antigravityAgent: AgentInfo = {
+      id: 'antigravity',
+      name: 'Antigravity',
+      bin: 'agy',
+      available: true,
+      version: '1.5.21',
+      supportsCustomModel: false,
+      modelsSource: 'live',
+      models: [
+        { id: 'default', label: 'Default (CLI config)' },
+        { id: 'gemini-4-neon-high', label: 'Gemini 4 Neon (High)' },
+      ],
+    };
+
+    render(
+      <AvatarMenu
+        config={{
+          ...baseConfig,
+          agentId: 'antigravity',
+          agentModels: { antigravity: { model: 'gemini-3.8-flash-high' } },
+        }}
+        agents={[antigravityAgent]}
+        daemonLive={true}
+        onModeChange={vi.fn()}
+        onAgentChange={vi.fn()}
+        onAgentModelChange={vi.fn()}
+        onOpenSettings={vi.fn()}
+        onRefreshAgents={vi.fn()}
+      />,
+    );
+
+    const menu = openMenu();
+    const list = within(menu).getByTestId('avatar-model-list');
+    expect(within(list).queryByTestId('avatar-model-option-gemini-3.8-flash-high')).toBeNull();
+    expect(
+      within(list).getByTestId('avatar-model-option-default').getAttribute('aria-checked'),
+    ).toBe('true');
+  });
+
 });

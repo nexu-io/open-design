@@ -12149,9 +12149,26 @@ export function ProjectView({
    * 到时候重跑的必须仍是当初按下那颗按钮的那一轮。
    */
   const [modelPickerOpenSignal, setModelPickerOpenSignal] = useState(0);
-  const rerunAfterModelChangeRef = useRef<ChatMessage | null>(null);
+  const rerunAfterModelChangeRef = useRef<{
+    message: ChatMessage;
+    conversationId: string | null;
+  } | null>(null);
+  const [pendingModelSwitchRerun, setPendingModelSwitchRerun] = useState<{
+    message: ChatMessage;
+    conversationId: string | null;
+    mode: 'daemon' | 'api';
+    agentId?: string;
+    model?: string;
+    reasoning?: string;
+    serviceTier?: string;
+    hasServiceTier?: boolean;
+  } | null>(null);
   const handleSwitchModel = useCallback((assistantMessage: ChatMessage) => {
-    rerunAfterModelChangeRef.current = assistantMessage;
+    rerunAfterModelChangeRef.current = {
+      message: assistantMessage,
+      conversationId: activeConversationIdRef.current,
+    };
+    setPendingModelSwitchRerun(null);
     setModelPickerOpenSignal((n) => n + 1);
   }, []);
 
@@ -12198,6 +12215,51 @@ export function ProjectView({
     },
     [activeConversationId, handleSend, messages],
   );
+
+  useEffect(() => {
+    if (
+      rerunAfterModelChangeRef.current &&
+      rerunAfterModelChangeRef.current.conversationId !== activeConversationId
+    ) {
+      rerunAfterModelChangeRef.current = null;
+    }
+    setPendingModelSwitchRerun((current) =>
+      current && current.conversationId !== activeConversationId ? null : current,
+    );
+  }, [activeConversationId]);
+
+  useEffect(() => {
+    if (!pendingModelSwitchRerun) return;
+    if (pendingModelSwitchRerun.conversationId !== activeConversationId) {
+      setPendingModelSwitchRerun(null);
+      return;
+    }
+    let committed = false;
+    if (pendingModelSwitchRerun.mode === 'api') {
+      committed =
+        config.mode === 'api' &&
+        (pendingModelSwitchRerun.model === undefined ||
+          config.model === pendingModelSwitchRerun.model);
+    } else if (pendingModelSwitchRerun.agentId) {
+      const currentChoice = config.agentModels?.[pendingModelSwitchRerun.agentId];
+      const modelReady =
+        pendingModelSwitchRerun.model === undefined ||
+        currentChoice?.model === pendingModelSwitchRerun.model;
+      const reasoningReady =
+        pendingModelSwitchRerun.reasoning === undefined ||
+        currentChoice?.reasoning === pendingModelSwitchRerun.reasoning;
+      const serviceTierReady =
+        !pendingModelSwitchRerun.hasServiceTier ||
+        (pendingModelSwitchRerun.serviceTier === undefined
+          ? currentChoice?.serviceTier === undefined
+          : currentChoice?.serviceTier === pendingModelSwitchRerun.serviceTier);
+      committed = modelReady && reasoningReady && serviceTierReady;
+    }
+    if (!committed) return;
+    const messageToRetry = pendingModelSwitchRerun.message;
+    setPendingModelSwitchRerun(null);
+    handleRetry(messageToRetry, 'switch_model_retry');
+  }, [activeConversationId, config, handleRetry, pendingModelSwitchRerun]);
 
   // Release only the request we witnessed. Old responses must not unlock a
   // later attempt; accepting or rejecting it must not revive its old error card.
@@ -15248,10 +15310,24 @@ export function ProjectView({
           /*
            * 「选完自动重跑」的那一半。只有确实是从报错卡那颗〔更换模型〕进来的
            * 才会有待重跑的那一轮 —— 平时手动换模型不该无端重发。
+           * 不能在这里同步调用 `handleRetry`:此时 `onAgentModelChange` 触发的新
+           * `config` 还没提交到本次渲染闭包,直接重跑会把旧模型再发一遍。先记下
+           * 目标选择,等下一次渲染 `config` 真正落到新模型后再触发重跑。
            */
           const pending = rerunAfterModelChangeRef.current;
           rerunAfterModelChangeRef.current = null;
-          if (pending) handleRetry(pending, 'switch_model_retry');
+          if (pending) {
+            setPendingModelSwitchRerun({
+              message: pending.message,
+              conversationId: pending.conversationId,
+              mode: 'daemon',
+              agentId,
+              model: choice.model,
+              reasoning: choice.reasoning,
+              serviceTier: choice.serviceTier,
+              hasServiceTier: Object.prototype.hasOwnProperty.call(choice, 'serviceTier'),
+            });
+          }
         }}
         onApiModelChange={(model) => {
           trackComposerBarClick(analytics.track, {
@@ -15262,6 +15338,16 @@ export function ProjectView({
             ...(project?.id ? { project_id: project.id } : {}),
           });
           onApiModelChange?.(model);
+          const pending = rerunAfterModelChangeRef.current;
+          rerunAfterModelChangeRef.current = null;
+          if (pending) {
+            setPendingModelSwitchRerun({
+              message: pending.message,
+              conversationId: pending.conversationId,
+              mode: 'api',
+              model,
+            });
+          }
         }}
         onOpenSettings={onOpenSettings}
         onRefreshAgents={onRefreshAgents}

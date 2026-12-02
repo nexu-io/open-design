@@ -186,4 +186,69 @@ describe('agent model selection', () => {
       reasoning: 'high',
     });
   });
+
+  describe('non-AMR fixed-catalog live agents (e.g. Antigravity)', () => {
+    const liveAntigravity: AgentInfo = {
+      id: 'antigravity',
+      name: 'Antigravity',
+      bin: 'agy',
+      available: true,
+      version: '1.5.21',
+      supportsCustomModel: false,
+      modelsSource: 'live',
+      models: [
+        { id: 'default', label: 'Default (CLI config)' },
+        { id: 'gemini-4-neon-high', label: 'Gemini 4 Neon (High)' },
+        { id: 'gemini-4-neon-medium', label: 'Gemini 4 Neon (Medium)' },
+      ],
+    };
+
+    it('normalizes retired models back to default when a live catalog is present', () => {
+      expect(
+        normalizeAgentModelChoice(liveAntigravity, { model: 'gemini-3.8-flash-high' }),
+      ).toEqual({ model: 'default' });
+      expect(
+        effectiveAgentModelChoice(liveAntigravity, { model: 'gemini-3.8-flash-high' }),
+      ).toEqual({ model: 'default' });
+      expect(agentModelIsSelectable(liveAntigravity, 'gemini-3.8-flash-high')).toBe(false);
+    });
+
+    it('keeps valid live models and default selectable without coercion', () => {
+      expect(
+        normalizeAgentModelChoice(liveAntigravity, { model: 'gemini-4-neon-high' }),
+      ).toBeNull();
+      expect(
+        normalizeAgentModelChoice(liveAntigravity, { model: 'default' }),
+      ).toBeNull();
+      expect(agentModelIsSelectable(liveAntigravity, 'gemini-4-neon-high')).toBe(true);
+      expect(agentModelIsSelectable(liveAntigravity, 'default')).toBe(true);
+    });
+
+    it('does NOT coerce when only static fallback models are loaded (offline)', () => {
+      const offlineAntigravity: AgentInfo = {
+        ...liveAntigravity,
+        modelsSource: 'fallback',
+      };
+      expect(
+        normalizeAgentModelChoice(offlineAntigravity, { model: 'gemini-4-neon-xhigh' }),
+      ).toBeNull();
+      expect(agentModelIsSelectable(offlineAntigravity, 'gemini-4-neon-xhigh')).toBe(true);
+    });
+
+    it('does NOT coerce custom-model-capable agents even with a live catalog', () => {
+      const liveCodex: AgentInfo = {
+        ...codexAgent,
+        supportsCustomModel: true,
+        modelsSource: 'live',
+        models: [
+          { id: 'default', label: 'Default' },
+          { id: 'gpt-5.4', label: 'GPT 5.4' },
+        ],
+      };
+      expect(
+        normalizeAgentModelChoice(liveCodex, { model: 'custom-codex-model' }),
+      ).toBeNull();
+      expect(agentModelIsSelectable(liveCodex, 'custom-codex-model')).toBe(true);
+    });
+  });
 });

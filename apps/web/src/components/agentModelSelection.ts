@@ -5,10 +5,26 @@ import { apiProtocolAgentId, apiProtocolModelLabel } from '../utils/apiProtocol'
 type AgentModelSource =
   | {
       id: AgentInfo['id'];
+      supportsCustomModel?: boolean;
+      modelsSource?: AgentInfo['modelsSource'];
       models?: Array<{ id: string; enabled?: boolean; default?: boolean }>;
     }
   | null
   | undefined;
+
+/**
+ * Whether an agent's live catalog is authoritative for rejecting stale/unknown
+ * model ids. AMR always enforces its plan-entitled catalog; other adapters
+ * enforce their catalog only when they declare `supportsCustomModel: false`
+ * (e.g. Antigravity's server-side enum) AND have actually fetched a `live`
+ * model list — falling back to static models while offline must never coerce
+ * away a valid newer model id.
+ */
+function agentEnforcesModelCatalog(agent: AgentModelSource): boolean {
+  if (!agent) return false;
+  if (agent.id === 'amr') return true;
+  return agent.supportsCustomModel === false && agent.modelsSource === 'live';
+}
 
 export function defaultAgentModelId(agent: AgentModelSource): string | null {
   const models = agent?.models ?? [];
@@ -25,11 +41,11 @@ export function normalizeAgentModelChoice(
 ): AgentModelChoice | null {
   const configuredModel =
     typeof choice?.model === 'string' && choice.model ? choice.model : null;
-  if (agent?.id !== 'amr' || !configuredModel) return null;
+  if (!agentEnforcesModelCatalog(agent) || !configuredModel) return null;
   if (configuredModel === 'default') return null;
 
-  const matchingModel = agent.models?.find((model) => model.id === configuredModel) ?? null;
-  if (!matchingModel && (agent.models?.length ?? 0) === 0) {
+  const matchingModel = agent?.models?.find((model) => model.id === configuredModel) ?? null;
+  if (!matchingModel && (agent?.models?.length ?? 0) === 0) {
     return null;
   }
   if (matchingModel && matchingModel.enabled !== false) return null;
@@ -85,10 +101,10 @@ export function agentModelIsSelectable(
   modelId: string | null | undefined,
 ): boolean {
   if (!modelId) return false;
-  if (agent?.id !== 'amr') return true;
+  if (!agentEnforcesModelCatalog(agent)) return true;
   if (modelId === 'default') return true;
-  const models = agent.models ?? [];
-  // No catalog yet (vela not queried) — nothing to gate against, and no surface
+  const models = agent?.models ?? [];
+  // No catalog yet — nothing to gate against, and no surface
   // can render a row for a model it has not been told about.
   if (models.length === 0) return true;
   const option = models.find((model) => model.id === modelId) ?? null;
