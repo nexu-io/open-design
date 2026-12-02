@@ -3869,6 +3869,8 @@ export interface Dict {
   'workspace.designFiles': string;
   'workspace.focusMode': string;
   'workspace.showChat': string;
+  'workspace.collapsePane': string;
+  'workspace.showWorkspace': string;
   'workspace.closeTab': string;
   'workspace.deleteFileConfirm': string;
   'workspace.readonlyNotice': string;

@@ -2985,6 +2985,8 @@ export const en: Dict = {
   'workspace.designFiles': 'Design Files',
   'workspace.focusMode': 'Focus workspace',
   'workspace.showChat': 'Show chat',
+  'workspace.collapsePane': 'Collapse workspace',
+  'workspace.showWorkspace': 'Show workspace',
   'workspace.closeTab': 'Close tab',
   'workspace.fileSyncDownloading': 'Downloading from the team…',
   'workspace.fileSyncUploading': 'Syncing to the team…',

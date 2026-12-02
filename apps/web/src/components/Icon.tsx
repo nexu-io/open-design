@@ -82,6 +82,7 @@ export type IconName =
   | 'layout-left'
   | 'layout-right'
   | 'panel-left'
+  | 'panel-right'
   | 'nodes'
   | 'palette'
   | 'palette-filled'
@@ -757,6 +758,19 @@ export function Icon({ name, size = 14, strokeWidth = 1.6, ...rest }: Props) {
           <line x1="9" y1="3" x2="9" y2="21" />
         </svg>
       );
+    case 'panel-right': {
+      const sideBarPath = REMIX_ICON_PATHS['side-bar-line'];
+      return sideBarPath ? (
+        <svg {...common} fill="currentColor" stroke="none">
+          <path d={sideBarPath} transform="translate(24 0) scale(-1 1)" />
+        </svg>
+      ) : (
+        <svg {...common}>
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <line x1="15" y1="3" x2="15" y2="21" />
+        </svg>
+      );
+    }
     case 'slides':
       return (
         <svg {...common}>

@@ -1673,6 +1673,85 @@ function installWindowChromeCssHook(window: BrowserWindow): void {
   });
   window.on("enter-full-screen", () => void syncWindowFullscreenClass(window));
   window.on("leave-full-screen", () => void syncWindowFullscreenClass(window));
+  installWindowResizeEdgeHook(window);
+}
+
+/** Publishes the OS-native horizontal resize edge ('left' | 'right') onto
+ *  `<html data-od-window-resize-edge>` using atomic BrowserWindow bounds so
+ *  renderer layout arbitration does not suffer from `window.screenX` IPC lag. */
+function installWindowResizeEdgeHook(window: BrowserWindow): void {
+  let gestureAnchorBounds = window.getBounds();
+  let publishedEdge: "left" | "right" | "" = "";
+  let settleTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const publishEdge = (nextEdge: "left" | "right" | "") => {
+    if (nextEdge === publishedEdge || window.isDestroyed()) return;
+    publishedEdge = nextEdge;
+    const script = nextEdge
+      ? `document.documentElement.dataset.odWindowResizeEdge = ${JSON.stringify(nextEdge)};`
+      : `delete document.documentElement.dataset.odWindowResizeEdge;`;
+    void window.webContents.executeJavaScript(script, true).catch(() => undefined);
+  };
+
+  const scheduleSettle = () => {
+    if (settleTimer !== null) clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => {
+      settleTimer = null;
+      if (!window.isDestroyed()) {
+        gestureAnchorBounds = window.getBounds();
+      }
+      publishEdge("");
+    }, 350);
+  };
+
+  const evaluateBounds = (
+    nextBounds: { x: number; width: number },
+    explicitEdge?: string,
+  ) => {
+    scheduleSettle();
+    if (explicitEdge?.includes("left")) {
+      publishEdge("left");
+      return;
+    }
+    if (explicitEdge?.includes("right")) {
+      publishEdge("right");
+      return;
+    }
+    const deltaWidth = gestureAnchorBounds.width - nextBounds.width;
+    if (deltaWidth < 4) {
+      if (nextBounds.width > gestureAnchorBounds.width + 4) {
+        gestureAnchorBounds = { ...gestureAnchorBounds, x: nextBounds.x, width: nextBounds.width };
+        publishEdge("");
+      }
+      return;
+    }
+    const deltaX = nextBounds.x - gestureAnchorBounds.x;
+    const rightEdgeDrift = Math.abs(deltaX - deltaWidth);
+    if (deltaX > 0 && rightEdgeDrift <= Math.max(8, deltaWidth * 0.35)) {
+      publishEdge("left");
+    } else if (Math.abs(deltaX) <= 4) {
+      publishEdge("right");
+    }
+  };
+
+  window.on("will-resize", (_event, newBounds, details) => {
+    evaluateBounds(newBounds, details?.edge);
+  });
+  window.on("resize", () => {
+    if (window.isDestroyed()) return;
+    evaluateBounds(window.getBounds());
+  });
+  window.on("move", () => {
+    if (settleTimer === null && !window.isDestroyed()) {
+      gestureAnchorBounds = window.getBounds();
+    }
+  });
+  window.on("closed", () => {
+    if (settleTimer !== null) {
+      clearTimeout(settleTimer);
+      settleTimer = null;
+    }
+  });
 }
 
 /** Mirrors the macOS fullscreen state onto <html> so the injected window
@@ -2265,12 +2344,11 @@ export async function createDesktopRuntime(options: DesktopRuntimeOptions): Prom
   const window = new BrowserWindow({
     height: 900,
     icon: resolveDesktopIconPath(),
-    // Below this size the project page's left/right split (chat
-    // composer + designs panel + preview pane) overlaps and the top
-    // navigation clips, so prevent Electron from honoring user drags
-    // that would shrink the window past the usable breakpoint.
+    // Single-pane focus mode (auto-collapsed on narrow widths) keeps either
+    // chat or workspace usable down to ~420px while leaving room for the
+    // macOS traffic lights + Home + top-right account controls.
     minHeight: 600,
-    minWidth: 900,
+    minWidth: 420,
     // Starts hidden: the splash window is what the user sees while the real web
     // app loads in here. We reveal this window only once the app has actually
     // mounted (see `revealWhenReady` below), so there is never a flash of the

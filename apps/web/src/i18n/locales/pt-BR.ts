@@ -2963,6 +2963,8 @@ export const ptBR: Dict = {
   'workspace.designFiles': 'Arquivos de design',
   'workspace.focusMode': 'Focar no workspace',
   'workspace.showChat': 'Mostrar chat',
+  'workspace.collapsePane': 'Recolher área de trabalho',
+  'workspace.showWorkspace': 'Mostrar área de trabalho',
   'workspace.closeTab': 'Fechar aba',
   'workspace.fileSyncDownloading': 'Baixando da equipe…',
   'workspace.fileSyncUploading': 'Sincronizando com a equipe…',

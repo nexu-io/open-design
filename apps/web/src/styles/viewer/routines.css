@@ -988,7 +988,8 @@
 /* Workspace-focused mode collapses the chat column, so there is no left column
    to narrow the chrome to: it takes the whole width back, exactly like the
    entry route. Matches `.split-focus` doing the collapsing. */
-.workspace-shell[data-route='project']:has(> .workspace-shell__body .split.split-focus) {
+.workspace-shell[data-route='project']:has(> .workspace-shell__body .split.split-focus),
+.workspace-shell[data-route='project']:has(> .workspace-shell__body .split.split-chat-focus) {
   grid-template-columns: minmax(0, 1fr);
 }
 /* Entry route: the content card reaches the window top, the rail does not.
@@ -1677,10 +1678,114 @@
 }
 
 .app .split-resize-handle::after {
-  /* No painted strip in any state (rest, hover, or drag) — the gutter always
-     shows the shared ground. The col-resize cursor on the handle remains the
-     drag affordance. */
-  display: none;
+  /* Rest state stays invisible so the gutter stays clean; hover / drag /
+     magnetic snap-collapse fade in a neutral micro-glow seam that adapts
+     automatically to both light and dark themes via `--text-strong` / `--text-muted`. */
+  display: block;
+  top: 6px;
+  bottom: 6px;
+  left: calc(50% - 0.75px);
+  width: 1.5px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in srgb, var(--text-muted) 28%, transparent) 12%,
+    color-mix(in srgb, var(--text-muted) 44%, transparent) 50%,
+    color-mix(in srgb, var(--text-muted) 28%, transparent) 88%,
+    transparent 100%
+  );
+  opacity: 0;
+  transform: scaleY(0.68);
+  transition:
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.app .split-resize-handle:hover::after,
+.app .split-resize-handle:focus-visible::after {
+  opacity: 0.72;
+  transform: scaleY(0.84);
+}
+
+.app .split.is-resizing-chat > .split-resize-handle::after {
+  opacity: 0.88;
+  transform: scaleY(1);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--text-strong) 10%, transparent) 0%,
+    color-mix(in srgb, var(--text-strong) 34%, transparent) 10%,
+    color-mix(in srgb, var(--text-strong) 50%, transparent) 50%,
+    color-mix(in srgb, var(--text-strong) 34%, transparent) 90%,
+    color-mix(in srgb, var(--text-strong) 10%, transparent) 100%
+  );
+  box-shadow: 0 0 6px color-mix(in srgb, var(--text-strong) 14%, transparent);
+}
+
+/* Magnetic snap-collapse neutral micro-glow seam (Gesture B): spans cleanly
+   from top to bottom (6px card inset), intensifying smoothly with
+   `--split-snap-progress` (0..1) and pulsing once on detent commit. */
+.app .split[data-snap-preview] > .split-resize-handle::after {
+  top: 6px;
+  bottom: 6px;
+  left: calc(50% - 1px);
+  width: 2px;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--text-strong) calc(12% + var(--split-snap-progress, 0) * 18%), transparent) 0%,
+    color-mix(in srgb, var(--text-strong) calc(34% + var(--split-snap-progress, 0) * 24%), transparent) 8%,
+    color-mix(in srgb, var(--text-strong) calc(48% + var(--split-snap-progress, 0) * 30%), transparent) 50%,
+    color-mix(in srgb, var(--text-strong) calc(34% + var(--split-snap-progress, 0) * 24%), transparent) 92%,
+    color-mix(in srgb, var(--text-strong) calc(12% + var(--split-snap-progress, 0) * 18%), transparent) 100%
+  );
+  opacity: calc(0.72 + var(--split-snap-progress, 0) * 0.28);
+  transform: scaleY(1) scaleX(calc(0.9 + var(--split-snap-progress, 0) * 0.2));
+  box-shadow:
+    0 0 calc(6px + var(--split-snap-progress, 0) * 8px) color-mix(in srgb, var(--text-strong) calc(14% + var(--split-snap-progress, 0) * 16%), transparent),
+    0 0 calc(2px + var(--split-snap-progress, 0) * 3px) color-mix(in srgb, var(--text-strong) calc(20% + var(--split-snap-progress, 0) * 22%), transparent);
+  transition: none;
+}
+
+.app .split[data-snap-collapse] > .split-resize-handle::after {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--text-strong) 32%, transparent) 0%,
+    color-mix(in srgb, var(--text-strong) 62%, transparent) 6%,
+    color-mix(in srgb, var(--text-strong) 82%, transparent) 50%,
+    color-mix(in srgb, var(--text-strong) 62%, transparent) 94%,
+    color-mix(in srgb, var(--text-strong) 32%, transparent) 100%
+  );
+  opacity: 1;
+  transform: scaleY(1) scaleX(1.1);
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--text-strong) 28%, transparent),
+    0 0 4px color-mix(in srgb, var(--text-strong) 42%, transparent);
+  animation: split-snap-detent-pulse 240ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+@keyframes split-snap-detent-pulse {
+  0% {
+    box-shadow:
+      0 0 8px color-mix(in srgb, var(--text-strong) 18%, transparent),
+      0 0 2px color-mix(in srgb, var(--text-strong) 28%, transparent);
+  }
+  45% {
+    box-shadow:
+      0 0 20px color-mix(in srgb, var(--text-strong) 38%, transparent),
+      0 0 6px color-mix(in srgb, var(--text-strong) 54%, transparent);
+  }
+  100% {
+    box-shadow:
+      0 0 14px color-mix(in srgb, var(--text-strong) 28%, transparent),
+      0 0 4px color-mix(in srgb, var(--text-strong) 42%, transparent);
+  }
+}
+
+/* Direct attribute on the portaled composer avoids `body:has(...)` whole-tree
+   style invalidations; when settled collapsed, keep it hidden and inert. */
+.chat-composer-fixed-layer[data-chat-collapsing='true'] {
+  pointer-events: none;
 }
 
 .app .split-resize-handle:hover,
@@ -1856,7 +1961,7 @@
 }
 .app .msg.assistant,
 .chat-skin .msg.assistant {
-  max-width: min(100%, 620px);
+  max-width: 100%;
 }
 .app .msg .role,
 .chat-skin .msg .role {
@@ -1927,7 +2032,7 @@
 }
 .app .msg.assistant .prose-block,
 .chat-skin .msg.assistant .prose-block {
-  max-width: 68ch;
+  max-width: 100%;
   color: var(--text-strong);
   font-size: var(--prose-font-size, 13px);
   line-height: var(--prose-line-height, 1.7);
@@ -3105,6 +3210,30 @@
    the left is 0 so the gap between the two cards stays 8px). */
 .app .split.split-focus .workspace {
   margin-left: 8px;
+}
+.workspace-shell[data-route='project'] .app .split.split-chat-focus .workspace,
+.app .split.split-chat-focus .workspace {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+}
+.app .split.split-chat-focus .split-chat-slot {
+  --chat-focus-rail-max-width: 760px;
+  padding: var(--project-chat-slot-top-inset, 0) 0 8px 0;
+}
+.app .split.split-chat-focus .split-chat-tabs-dock {
+  padding-inline: max(12px, calc((100% - var(--chat-focus-rail-max-width, 760px)) / 2));
+}
+.app .split.split-chat-focus .chat-log {
+  padding-left: max(16px, calc((100% - var(--chat-focus-rail-max-width, 760px)) / 2));
+  padding-right: max(16px, calc((100% - var(--chat-focus-rail-max-width, 760px)) / 2));
+}
+.chat-composer-fixed-layer[data-chat-focus='true'] .composer {
+  --chat-focus-rail-max-width: 760px;
+  padding-left: max(16px, calc((100% - var(--chat-focus-rail-max-width, 760px)) / 2));
+  padding-right: max(16px, calc((100% - var(--chat-focus-rail-max-width, 760px)) / 2));
 }
 /* Project route: the panel is a card with an 8px gutter on EVERY side, but its
    top gutter has to be paid inside the shell's first row (which the chrome also

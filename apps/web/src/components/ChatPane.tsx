@@ -986,6 +986,14 @@ interface Props {
   /** True when the collapse control renders OUTSIDE this pane (lifted into
    *  the tabs dock row) — suppresses the header's collapse/back slot. */
   collapseControlLifted?: boolean;
+  /** True when the left chat panel itself is collapsed (workspace-focused mode). */
+  chatPaneCollapsing?: boolean;
+  /** True when the right workspace panel is collapsed (chat-only focus mode). */
+  workspaceCollapsed?: boolean;
+  /** True when new workspace files/artifacts arrived while the workspace was collapsed. */
+  workspaceHasUnseenUpdate?: boolean;
+  /** Toggle collapsing/expanding the right workspace panel (symmetric partner of onCollapse). */
+  onToggleWorkspace?: () => void;
   backLabel?: string;
   // Host element for the conversation history control. When set (the project
   // route's toolbar dock) the trigger + dropdown portal there and the card
@@ -1489,6 +1497,10 @@ export function ChatPane({
   onBack,
   onCollapse,
   collapseControlLifted,
+  chatPaneCollapsing = false,
+  workspaceCollapsed = false,
+  workspaceHasUnseenUpdate = false,
+  onToggleWorkspace,
   backLabel,
   historyPortalTarget,
   designSystemPicker,
@@ -2044,6 +2056,12 @@ export function ChatPane({
     typeof document === 'undefined' ? null : document.body,
   );
   const [composerPortalRect, setComposerPortalRect] = useState<{
+    left: number;
+    width: number;
+    bottom: number;
+    top: number;
+  } | null>(null);
+  const composerPortalRectRef = useRef<{
     left: number;
     width: number;
     bottom: number;
@@ -4046,88 +4064,110 @@ export function ChatPane({
 
   useLayoutEffect(() => {
     if (tab !== 'chat') {
+      composerPortalRectRef.current = null;
       setComposerPortalRect(null);
       return;
     }
     const slot = composerSlotRef.current;
     if (!slot || typeof window === 'undefined') return;
 
-    let frame: number | null = null;
+    // Sync composer portal geometry synchronously on ResizeObserver / resize
+    // notifications (which already execute before paint in the same frame as
+    // layout). Writing directly to `composerLayerRef.current.style` once the
+    // portal is mounted avoids both the 1-frame rAF lag and full ChatPane
+    // React re-renders on every resize tick, keeping the composer locked in
+    // step with `.chat-log` during window resizes, divider drags, and split
+    // collapse/expand transitions.
+    // Cache the enclosing `.pane` once rather than walking ancestors per tick.
+    const paneEl = slot.closest<HTMLElement>('.pane');
+    // Quantize to 0.5px (exact physical pixel step on 2x Retina screens) so the
+    // fixed composer tracks `.chat-log` smoothly without 1px staircase jitter
+    // during collapse/expand transitions.
+    const quantizePx = (value: number) => Math.round(value * 2) / 2;
+
     const updateRect = () => {
-      frame = null;
       const rect = slot.getBoundingClientRect();
-      const paneTop = slot.closest<HTMLElement>('.pane')?.getBoundingClientRect().top ?? 0;
-      setComposerPortalRect((prev) => {
-        const next = {
-          left: Math.round(rect.left),
-          width: Math.round(rect.width),
-          bottom: Math.max(0, Math.round(window.innerHeight - rect.bottom)),
-          top: Math.max(0, Math.round(paneTop)),
-        };
-        if (
-          prev
-          && prev.left === next.left
-          && prev.width === next.width
-          && prev.bottom === next.bottom
-          && prev.top === next.top
-        ) {
-          return prev;
-        }
-        return next;
-      });
-    };
-    const scheduleUpdate = () => {
-      if (frame !== null) return;
-      frame = window.requestAnimationFrame(updateRect);
+      const paneTop = paneEl?.getBoundingClientRect().top ?? 0;
+      const next = {
+        left: quantizePx(rect.left),
+        width: quantizePx(rect.width),
+        bottom: Math.max(0, quantizePx(window.innerHeight - rect.bottom)),
+        top: Math.max(0, quantizePx(paneTop)),
+      };
+      const prev = composerPortalRectRef.current;
+      if (
+        prev
+        && prev.left === next.left
+        && prev.width === next.width
+        && prev.bottom === next.bottom
+        && prev.top === next.top
+      ) {
+        return;
+      }
+      composerPortalRectRef.current = next;
+      const layer = composerLayerRef.current;
+      const wasVisible = (prev?.width ?? 0) > 0;
+      const isVisible = next.width > 0;
+      if (layer && wasVisible && isVisible) {
+        layer.style.left = `${next.left}px`;
+        layer.style.bottom = `${next.bottom}px`;
+        layer.style.width = `${next.width}px`;
+        layer.dataset.chatPanelTop = String(next.top);
+        return;
+      }
+      setComposerPortalRect(next);
     };
 
     updateRect();
+    // Observe only `slot` (it spans `.pane`'s full width as a flex child);
+    // observing both `slot` and `.pane` triggered duplicate synchronous layout
+    // reads on every resize frame.
     const resizeObserver =
       typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(scheduleUpdate)
+        ? new ResizeObserver(updateRect)
         : null;
     resizeObserver?.observe(slot);
-    const pane = slot.closest('.pane');
-    if (pane) resizeObserver?.observe(pane);
-    window.addEventListener('resize', scheduleUpdate);
-    window.visualViewport?.addEventListener('resize', scheduleUpdate);
+    window.addEventListener('resize', updateRect);
+    window.visualViewport?.addEventListener('resize', updateRect);
 
     return () => {
-      if (frame !== null) window.cancelAnimationFrame(frame);
       resizeObserver?.disconnect();
-      window.removeEventListener('resize', scheduleUpdate);
-      window.visualViewport?.removeEventListener('resize', scheduleUpdate);
+      window.removeEventListener('resize', updateRect);
+      window.visualViewport?.removeEventListener('resize', updateRect);
     };
-  }, [tab]);
+  }, [tab, chatPaneCollapsing]);
+
+  const shouldPortalComposer =
+    tab === 'chat'
+    && composerPortalTarget !== null
+    && composerPortalRect !== null
+    && composerPortalRect.width > 0;
 
   useLayoutEffect(() => {
-    if (tab !== 'chat' || !composerPortalTarget || !composerPortalRect) return;
+    if (!shouldPortalComposer || !composerPortalTarget) return;
     const layer = composerLayerRef.current;
     if (!layer || typeof window === 'undefined') return;
 
-    let frame: number | null = null;
     const updateHeight = () => {
-      frame = null;
       const nextHeight = Math.ceil(layer.getBoundingClientRect().height);
+      const slot = composerSlotRef.current;
+      if (slot) {
+        slot.style.minHeight = nextHeight > 0 ? `${nextHeight}px` : '';
+      }
       setComposerSlotHeight((prev) => (prev === nextHeight ? prev : nextHeight));
-    };
-    const scheduleUpdate = () => {
-      if (frame !== null) return;
-      frame = window.requestAnimationFrame(updateHeight);
     };
 
     updateHeight();
     const resizeObserver =
       typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(scheduleUpdate)
+        ? new ResizeObserver(updateHeight)
         : null;
     resizeObserver?.observe(layer);
 
     return () => {
-      if (frame !== null) window.cancelAnimationFrame(frame);
       resizeObserver?.disconnect();
     };
-  }, [composerPortalRect, composerPortalTarget, tab]);
+  }, [shouldPortalComposer, composerPortalTarget]);
 
   const composerNode = (
     <>
@@ -4216,11 +4256,6 @@ export function ChatPane({
     />
     </>
   );
-  const shouldPortalComposer =
-    tab === 'chat'
-    && composerPortalTarget !== null
-    && composerPortalRect !== null
-    && composerPortalRect.width > 0;
   const composerSlotStyle: CSSProperties | undefined = shouldPortalComposer
     ? { minHeight: composerSlotHeight > 0 ? composerSlotHeight : undefined }
     : undefined;
@@ -4346,6 +4381,28 @@ export function ChatPane({
     </div>
   );
 
+  const workspaceToggleLabel = t(
+    workspaceCollapsed ? 'workspace.showWorkspace' : 'workspace.collapsePane',
+  );
+  const workspaceToggleControl = onToggleWorkspace ? (
+    <button
+      type="button"
+      className={`${historyStyles.workspaceToggle} od-tooltip`}
+      data-testid="chat-workspace-toggle"
+      aria-pressed={workspaceCollapsed}
+      title={workspaceToggleLabel}
+      data-tooltip={workspaceToggleLabel}
+      data-tooltip-placement="bottom"
+      aria-label={workspaceToggleLabel}
+      onClick={onToggleWorkspace}
+    >
+      <Icon name={workspaceCollapsed ? 'chevron-left' : 'panel-right'} size={15} />
+      {workspaceCollapsed && workspaceHasUnseenUpdate ? (
+        <span className={historyStyles.workspaceToggleBadge} aria-hidden="true" />
+      ) : null}
+    </button>
+  ) : null;
+
   return (
     /* `chatSeam` 是 --chat-* 的唯一定义处。少了它,聊天树里所有 var(--chat-…) 静默落空 ——
        比如壳头「进行中」那句用 background-clip: text 上色,渐变一失效字就成透明的,
@@ -4358,7 +4415,13 @@ export function ChatPane({
              re-applies the --chat-* seam for the control's own styles. No
              header row here: the project name is shown once, in the
              switcher docked above the card (OPEND-3128 / OPEND-3258). */
-          createPortal(<div {...chatSeam()}>{historyControl}</div>, historyPortalTarget)
+          createPortal(
+            <div {...chatSeam(historyStyles.dockActions)}>
+              {historyControl}
+              {workspaceToggleControl}
+            </div>,
+            historyPortalTarget,
+          )
         ) : (
           <div className="chat-project-header">
             {collapseControlLifted ? null : onCollapse ? (
@@ -4386,6 +4449,7 @@ export function ChatPane({
               </button>
             ) : null}
             {historyControl}
+            {workspaceToggleControl}
           </div>
         )}
         {tab === 'chat' ? (
@@ -4820,33 +4884,39 @@ export function ChatPane({
             >
               {shouldPortalComposer ? null : composerNode}
             </div>
-            {shouldPortalComposer && composerPortalTarget && composerPortalRect
-              ? createPortal(
-                  /*
-                   * portal 出去的那一层要**自带 `--chat-*` 接缝**。
-                   *
-                   * 自定义属性按 DOM 树继承,而这一层挂在 `<body>` 下 —— 落在页面
-                   * 那个接缝之外,输入框里每一个消费 `--chat-*` 的组件同时失效,
-                   * 而且**不报错**:真机上注释芯片的边框、底色、关闭键的圆圈全没了,
-                   * 只有 `border-radius: 50%` 活着(它是字面量,不走变量)。
-                   * `ChatRoot.tsx` 的注释预言过这条;今天这是第三次
-                   * (联系支持弹窗、产物卡浮层、输入框)。
-                   */
-                  <div
-                    {...chatSeam('chat-composer-fixed-layer')}
-                    ref={composerLayerRef}
-                    data-chat-panel-top={composerPortalRect.top}
-                    style={{
-                      left: composerPortalRect.left,
-                      bottom: composerPortalRect.bottom,
-                      width: composerPortalRect.width,
-                    }}
-                  >
-                    {composerNode}
-                  </div>,
-                  composerPortalTarget,
-                )
-              : null}
+            {(() => {
+              const activeComposerPortalRect = composerPortalRectRef.current ?? composerPortalRect;
+              if (!shouldPortalComposer || !composerPortalTarget || !activeComposerPortalRect) {
+                return null;
+              }
+              return createPortal(
+                /*
+                 * portal 出去的那一层要**自带 `--chat-*` 接缝**。
+                 *
+                 * 自定义属性按 DOM 树继承,而这一层挂在 `<body>` 下 —— 落在页面
+                 * 那个接缝之外,输入框里每一个消费 `--chat-*` 的组件同时失效,
+                 * 而且**不报错**:真机上注释芯片的边框、底色、关闭键的圆圈全没了,
+                 * 只有 `border-radius: 50%` 活着(它是字面量,不走变量)。
+                 * `ChatRoot.tsx` 的注释预言过这条;今天这是第三次
+                 * (联系支持弹窗、产物卡浮层、输入框)。
+                 */
+                <div
+                  {...chatSeam('chat-composer-fixed-layer')}
+                  ref={composerLayerRef}
+                  data-chat-panel-top={activeComposerPortalRect.top}
+                  data-chat-focus={workspaceCollapsed ? 'true' : undefined}
+                  data-chat-collapsing={chatPaneCollapsing ? 'true' : undefined}
+                  style={{
+                    left: activeComposerPortalRect.left,
+                    bottom: activeComposerPortalRect.bottom,
+                    width: activeComposerPortalRect.width,
+                  }}
+                >
+                  {composerNode}
+                </div>,
+                composerPortalTarget,
+              );
+            })()}
           </>
         ) : null}
       {/*

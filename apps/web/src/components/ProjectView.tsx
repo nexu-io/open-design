@@ -399,18 +399,30 @@ import { CenteredLoader } from './Loading';
 import { useCreationHandoffMessages } from './useCreationHandoffMessages';
 import {
   FALLBACK_MAX_CHAT_PANEL_WIDTH,
+  INITIAL_RESPONSIVE_SPLIT_STATE,
   MIN_CHAT_PANEL_WIDTH,
   MIN_WORKSPACE_PANEL_WIDTH,
   SPLIT_RESIZE_HANDLE_WIDTH,
   clampChatPanelWidth,
   clampPreferredChatPanelWidth,
+  detectWindowShrinkEdge,
+  effectiveSplitViewMode,
+  isNarrowSplitWidth,
   projectSplitClassName,
   projectSplitStyle,
   readSavedChatPanelWidth,
+  reconcileResponsiveSplitState,
+  resolveDividerSnapFeedback,
   resolveProjectSplitLayout,
   saveChatPanelWidth,
+  toggleChatPaneVisibility,
+  toggleWorkspacePaneVisibility,
   workspacePanelTrackForMinWidth,
   writeProjectSplitLayout,
+  type DividerSnapCollapseTarget,
+  type ResponsiveSplitState,
+  type SplitPaneFocus,
+  type WindowResizeEdge,
 } from './project-split-layout';
 import type { SettingsSection } from './SettingsDialog';
 import { Toast } from './Toast';
@@ -1909,30 +1921,48 @@ function applySplitChatPanelWidth(
   split: HTMLDivElement | null,
   width: number,
   workspacePanelTrack: string,
-  workspaceFocused: boolean,
+  singlePaneFocused: boolean,
   options: { animate?: boolean } = {},
 ): void {
   if (!split) return;
-  if (workspaceFocused) {
-    // Workspace-focused mode collapses the chat column through the
-    // `.split-focus` CSS class alone (see `projectSplitStyle`, which
-    // deliberately returns no inline style while focused). A resize firing
-    // while focused still reaches this function via the ResizeObserver
-    // effect below; without this guard it would write stale inline width
-    // overrides back onto the element, which — as inline styles — outrank
-    // the `.split-focus` class rule's `0px` values and reintroduce the
-    // (hidden, so blank) chat column as dead space.
+  if (singlePaneFocused) {
+    // Single-pane focus mode (`.split-focus` or `.split-chat-focus`) collapses
+    // the opposite column through CSS classes alone (see `projectSplitStyle`,
+    // which deliberately returns no inline style while focused). A resize firing
+    // while focused still reaches this function via the ResizeObserver effect
+    // below; without this guard it would write stale inline width overrides back
+    // onto the element, outranking the focus class rules.
     split.style.removeProperty('--project-chat-panel-width');
     split.style.removeProperty('--project-chat-handle-width');
     split.style.removeProperty('--project-workspace-panel-track');
     split.style.removeProperty('--project-workspace-start');
     // Focused mode gives the chrome the full width back; a stale narrowing
-    // value on the shell would leave it split at a chat column that isn't there.
+    // value on the shell would leave it split at a column boundary that isn't there.
     split.closest<HTMLElement>('.workspace-shell')
       ?.style.removeProperty('--project-workspace-start');
     return;
   }
   writeProjectSplitLayout(split, width, workspacePanelTrack, options);
+}
+
+/** Detect whether the user is actively typing or holding an unsent draft in the
+ *  chat composer (Active Guard: avoid auto-collapsing chat mid-thought). */
+function isComposerActiveForGuard(): boolean {
+  if (typeof document === 'undefined') return false;
+  const active = document.activeElement as HTMLElement | null;
+  if (active?.closest('.chat-composer-fixed-layer, .chat-composer-slot')) {
+    return true;
+  }
+  const editable = document.querySelector<HTMLElement>(
+    '.chat-composer-fixed-layer [contenteditable="true"], .chat-composer-slot [contenteditable="true"]',
+  );
+  if (editable && (editable.textContent?.trim().length ?? 0) > 0) {
+    return true;
+  }
+  const textarea = document.querySelector<HTMLTextAreaElement>(
+    '.chat-composer-fixed-layer textarea, .chat-composer-slot textarea',
+  );
+  return Boolean(textarea && textarea.value.trim().length > 0);
 }
 
 // The media model the user picked in the New Project → Media dialog, keyed by
@@ -2899,22 +2929,67 @@ export function ProjectView({
   const projectFilesRequestSeqRef = useRef(0);
   const [liveArtifacts, setLiveArtifacts] = useState<LiveArtifactSummary[]>([]);
   const [liveArtifactEvents, setLiveArtifactEvents] = useState<LiveArtifactEventItem[]>([]);
-  const [workspaceFocused, setWorkspaceFocused] = useState(false);
-  // Read by `renderPreferredChatPanelWidth` instead of closing over
-  // `workspaceFocused` directly, so that callback's identity (and therefore
-  // the ResizeObserver effect keyed on it, below) doesn't need to depend on
-  // focus state — see the render-phase mirror below for why.
+  const [responsiveSplitState, setResponsiveSplitState] = useState<ResponsiveSplitState>(
+    INITIAL_RESPONSIVE_SPLIT_STATE,
+  );
+  const splitViewMode = effectiveSplitViewMode(responsiveSplitState);
+  const workspaceFocused = splitViewMode === 'workspace-only';
+  const chatFocused = splitViewMode === 'chat-only';
+  // Read by `renderPreferredChatPanelWidth` and ResizeObserver instead of
+  // closing over focus booleans directly, so that callback's identity (and
+  // therefore the ResizeObserver effect keyed on it) stays stable across
+  // collapse/expand toggles.
   const workspaceFocusedRef = useRef(workspaceFocused);
-  // Keep this render-phase mirror synchronous with the state that determines
-  // the committed `.split-focus` class. A child layout effect (and, in the
-  // browser, ResizeObserver delivery before passive effects) can run before a
-  // parent effect, so effect-based synchronization still exposes one stale
-  // frame where the old three-column widths can be written back inline.
   workspaceFocusedRef.current = workspaceFocused;
-  // Mirrors `workspaceFocused` but lags behind it while collapsing, so the
-  // chat pane stays mounted/visible until the `.split` width transition
-  // actually finishes — see the sync effect near the ResizeObserver below.
-  const [chatSlotHidden, setChatSlotHidden] = useState(workspaceFocused);
+  const chatFocusedRef = useRef(chatFocused);
+  chatFocusedRef.current = chatFocused;
+  const lastActivePaneRef = useRef<SplitPaneFocus>('chat');
+  const hasWorkspaceContentRef = useRef(false);
+  const setWorkspaceFocused = useCallback((next: boolean) => {
+    const splitWidth = splitRef.current?.clientWidth ?? 0;
+    setResponsiveSplitState((prev) => {
+      if (next) {
+        return isNarrowSplitWidth(splitWidth)
+          ? {
+              manualMode: 'split',
+              autoCollapsedMode: prev.autoCollapsedMode ?? 'workspace-only',
+              narrowOverrideMode: 'workspace-only',
+            }
+          : { manualMode: 'workspace-only', autoCollapsedMode: null, narrowOverrideMode: null };
+      }
+      return isNarrowSplitWidth(splitWidth)
+        ? {
+            manualMode: 'split',
+            autoCollapsedMode: prev.autoCollapsedMode ?? 'chat-only',
+            narrowOverrideMode: 'chat-only',
+          }
+        : INITIAL_RESPONSIVE_SPLIT_STATE;
+    });
+  }, []);
+  const handleToggleChatPane = useCallback(() => {
+    const splitWidth = splitRef.current?.clientWidth ?? 0;
+    setResponsiveSplitState((prev) => toggleChatPaneVisibility(prev, splitWidth));
+  }, []);
+  const handleToggleWorkspacePane = useCallback(() => {
+    const splitWidth = splitRef.current?.clientWidth ?? 0;
+    setResponsiveSplitState((prev) => toggleWorkspacePaneVisibility(prev, splitWidth));
+  }, []);
+  const markChatPaneActive = useCallback(() => {
+    lastActivePaneRef.current = 'chat';
+  }, []);
+  const markWorkspacePaneActive = useCallback(() => {
+    lastActivePaneRef.current = 'workspace';
+  }, []);
+  // Tracks which pane has finished its GPU FLIP exit animation and can be
+  // isolated (`visibility: hidden; contain: strict`) without unmounting live state.
+  // Gating on the active focus flag ensures expanding clears hidden state
+  // synchronously on Frame 0 (zero pop-in stutter).
+  const [settledHiddenPane, setSettledHiddenPane] = useState<SplitPaneFocus | null>(null);
+  const prevSplitViewModeRef = useRef(splitViewMode);
+  const activeSplitAnimsRef = useRef<Animation[]>([]);
+  const chatSlotHidden = workspaceFocused && settledHiddenPane === 'chat';
+  const workspaceSlotHidden = chatFocused && settledHiddenPane === 'workspace';
+  const [workspaceHasUnseenUpdate, setWorkspaceHasUnseenUpdate] = useState(false);
   // Chat-column dock host for the workspace tab strip (workspaceTabsDock.ts);
   // FileWorkspace registers its own focus-mode host when the chat collapses.
   const chatTabsDockRef = useWorkspaceTabsDockRef();
@@ -3452,6 +3527,7 @@ export function ProjectView({
     startWidth: number;
     isRtl: boolean;
     hasMoved: boolean;
+    snapTarget: DividerSnapCollapseTarget;
   } | null>(null);
   const pointerCleanupRef = useRef<(() => void) | null>(null);
   const pointerFrameRef = useRef<number | null>(null);
@@ -5456,6 +5532,37 @@ export function ProjectView({
     }
     return false;
   }, [projectFileNames]);
+  hasWorkspaceContentRef.current =
+    hasPreviewableArtifact
+    || projectFiles.length > 0
+    || liveArtifacts.length > 0
+    || openTabsState.tabs.length > 0
+    || Boolean(openTabsState.active);
+  const handleRequestOpenFileFromChat = useCallback((name: string) => {
+    requestOpenFile(name);
+    if (chatFocusedRef.current) {
+      handleToggleWorkspacePane();
+    }
+  }, [requestOpenFile, handleToggleWorkspacePane]);
+  const lastWorkspaceUpdateSigRef = useRef(
+    `${project.id}:${committedFilesGeneration}:${liveArtifacts.length}`,
+  );
+  useEffect(() => {
+    if (!chatFocused) {
+      setWorkspaceHasUnseenUpdate(false);
+    }
+    const nextSig = `${project.id}:${committedFilesGeneration}:${liveArtifacts.length}`;
+    const prevSig = lastWorkspaceUpdateSigRef.current;
+    lastWorkspaceUpdateSigRef.current = nextSig;
+    if (
+      chatFocused
+      && prevSig.startsWith(`${project.id}:`)
+      && nextSig !== prevSig
+      && (committedFilesGeneration > 0 || liveArtifacts.length > 0)
+    ) {
+      setWorkspaceHasUnseenUpdate(true);
+    }
+  }, [chatFocused, project.id, committedFilesGeneration, liveArtifacts.length]);
   // First-loop ledger: the artifact reaching the preview is the 查看 step of the
   // loop (spec §8.3). Recorded once per project; a no-op for any project not
   // started from a recommendation.
@@ -13515,7 +13622,7 @@ export function ProjectView({
       splitRef.current,
       next,
       workspacePanelTrack,
-      workspaceFocusedRef.current,
+      workspaceFocusedRef.current || chatFocusedRef.current,
       { animate: options.animate },
     );
     if (options.commitState !== false) setChatPanelWidth(next);
@@ -13542,6 +13649,7 @@ export function ProjectView({
 
   const finishChatPanelResize = useCallback((saveFinalWidth = true) => {
     const resized = resizeStateRef.current?.hasMoved === true;
+    const snapTarget = saveFinalWidth ? (resizeStateRef.current?.snapTarget ?? null) : null;
     pointerCleanupRef.current?.();
     pointerCleanupRef.current = null;
     if (pointerFrameRef.current !== null) {
@@ -13550,7 +13658,35 @@ export function ProjectView({
     }
     pendingPointerClientXRef.current = null;
     resizeStateRef.current = null;
+    if (splitRef.current) {
+      delete splitRef.current.dataset.snapPreview;
+      delete splitRef.current.dataset.snapCollapse;
+      splitRef.current.style.removeProperty('--split-snap-progress');
+    }
+    const composerLayer = typeof document !== 'undefined'
+      ? document.querySelector<HTMLElement>('.chat-composer-fixed-layer')
+      : null;
+    if (composerLayer) {
+      composerLayer.style.removeProperty('opacity');
+      composerLayer.style.removeProperty('transform');
+    }
     setResizingChatPanel(false);
+    if (snapTarget === 'chat' || snapTarget === 'workspace') {
+      // Restore the user's pre-drag comfortable width so re-expanding later
+      // returns to where they started instead of sticking at the drag floor.
+      preferredChatPanelWidthRef.current = resizeStartPreferredWidthRef.current;
+      chatPanelWidthRef.current = clampChatPanelWidth(
+        resizeStartPreferredWidthRef.current,
+        chatPanelMaxWidthRef.current,
+      );
+      setChatPanelWidth(chatPanelWidthRef.current);
+      setResponsiveSplitState({
+        manualMode: snapTarget === 'chat' ? 'workspace-only' : 'chat-only',
+        autoCollapsedMode: null,
+        narrowOverrideMode: null,
+      });
+      return;
+    }
     if (saveFinalWidth && resized) {
       const finalWidth = renderPreferredChatPanelWidth(preferredChatPanelWidthRef.current);
       chatPanelWidthCustomizedRef.current = true;
@@ -13574,82 +13710,435 @@ export function ProjectView({
     const split = splitRef.current;
     if (!split) return undefined;
 
-    const updateAllowedWidth = (options: { animate?: boolean } = {}) => {
+    let commitTimer: number | null = null;
+    let gestureAnchorMetrics: { screenX: number; width: number } | null = null;
+    let gestureAnchorResetTimer: number | null = null;
+    let recentShrinkEdge: { edge: WindowResizeEdge; at: number } | null = null;
+    let pendingLayout: {
+      chatPanelWidth: number;
+      chatPanelMaxWidth: number;
+      workspacePanelMinWidth: number;
+    } | null = null;
+
+    const flushCommittedLayout = () => {
+      commitTimer = null;
+      const next = pendingLayout;
+      pendingLayout = null;
+      if (!next) return;
+      setWorkspacePanelMinWidth((prev) =>
+        prev === next.workspacePanelMinWidth ? prev : next.workspacePanelMinWidth,
+      );
+      setChatPanelMaxWidth((prev) =>
+        prev === next.chatPanelMaxWidth ? prev : next.chatPanelMaxWidth,
+      );
+      setChatPanelWidth((prev) =>
+        prev === next.chatPanelWidth ? prev : next.chatPanelWidth,
+      );
+    };
+
+    const updateAllowedWidth = (
+      options: { animate?: boolean; reconcile?: boolean; commitState?: boolean } = {},
+    ) => {
+      const splitWidth = split.clientWidth;
+      // Track which outer window edge is being dragged inward (Gesture A).
+      // Prefer the OS-native edge published by Electron main (`data-od-window-resize-edge`),
+      // falling back to cumulative gesture-anchor comparison in standalone browsers.
+      let resizeEdge: WindowResizeEdge = 'unknown';
+      const nativeEdge =
+        typeof document !== 'undefined'
+          ? document.documentElement.dataset.odWindowResizeEdge
+          : undefined;
+      if (nativeEdge === 'left' || nativeEdge === 'right') {
+        resizeEdge = nativeEdge;
+      } else if (typeof window !== 'undefined' && Number.isFinite(window.screenX)) {
+        const nextMetrics = {
+          screenX: window.screenX,
+          width: window.innerWidth || splitWidth,
+        };
+        if (!gestureAnchorMetrics || nextMetrics.width > gestureAnchorMetrics.width + 4) {
+          gestureAnchorMetrics = nextMetrics;
+          recentShrinkEdge = null;
+        } else {
+          const detected = detectWindowShrinkEdge(gestureAnchorMetrics, nextMetrics);
+          const now = Date.now();
+          if (detected !== 'unknown') {
+            recentShrinkEdge = { edge: detected, at: now };
+          }
+          if (recentShrinkEdge && now - recentShrinkEdge.at <= 450) {
+            resizeEdge = recentShrinkEdge.edge;
+          }
+        }
+        if (gestureAnchorResetTimer !== null) window.clearTimeout(gestureAnchorResetTimer);
+        gestureAnchorResetTimer = window.setTimeout(() => {
+          gestureAnchorResetTimer = null;
+          gestureAnchorMetrics = {
+            screenX: window.screenX,
+            width: window.innerWidth || split.clientWidth,
+          };
+          recentShrinkEdge = null;
+        }, 350);
+      }
+      // Reconcile narrow-window auto-collapse/restore (3B + Gesture A) unless
+      // the user is actively dragging the divider handle.
+      if (options.reconcile !== false && !resizeStateRef.current) {
+        setResponsiveSplitState((prev) =>
+          reconcileResponsiveSplitState(prev, splitWidth, {
+            hasWorkspaceContent: hasWorkspaceContentRef.current,
+            lastActivePane: lastActivePaneRef.current,
+            composerActiveGuard: isComposerActiveForGuard,
+            resizeEdge,
+          }),
+        );
+      }
       // Same resolver as the creation frame that may have preceded this view
       // (OPEND-3207): a saved width, else the equal split of the container.
-      const layout = resolveProjectSplitLayout(split.clientWidth, {
+      const layout = resolveProjectSplitLayout(splitWidth, {
         width: preferredChatPanelWidthRef.current,
         customized: chatPanelWidthCustomizedRef.current,
       });
       chatPanelMaxWidthRef.current = layout.chatPanelMaxWidth;
-      setWorkspacePanelMinWidth(layout.workspacePanelMinWidth);
-      setChatPanelMaxWidth(layout.chatPanelMaxWidth);
-      renderPreferredChatPanelWidth(layout.chatPanelWidth, layout.chatPanelMaxWidth, options);
+      const clampedWidth = clampChatPanelWidth(layout.chatPanelWidth, layout.chatPanelMaxWidth);
+      chatPanelWidthRef.current = clampedWidth;
+      applySplitChatPanelWidth(
+        split,
+        clampedWidth,
+        layout.workspacePanelTrack,
+        workspaceFocusedRef.current || chatFocusedRef.current,
+        { animate: options.animate },
+      );
+
+      pendingLayout = {
+        chatPanelWidth: clampedWidth,
+        chatPanelMaxWidth: layout.chatPanelMaxWidth,
+        workspacePanelMinWidth: layout.workspacePanelMinWidth,
+      };
+      if (options.commitState !== false) {
+        if (commitTimer !== null) {
+          window.clearTimeout(commitTimer);
+          commitTimer = null;
+        }
+        flushCommittedLayout();
+      } else {
+        // Defer React state reconciliation until the OS window resize pauses,
+        // avoiding 60fps full ProjectView re-renders while dragging the window.
+        if (commitTimer !== null) window.clearTimeout(commitTimer);
+        commitTimer = window.setTimeout(flushCommittedLayout, 120);
+      }
     };
 
     // The first write settles the column without the `.split` transition:
     // the `clientWidth` read above has already forced a style pass with the
     // provisional inline width, so an animated write here would be seen
     // sliding from that value on every mount.
-    updateAllowedWidth({ animate: false });
+    updateAllowedWidth({ animate: false, commitState: true });
 
+    // Window/container resizes skip both `.split`'s 200ms transition and
+    // per-frame React commits so DOM tracks OS window edges smoothly at 60/120fps.
     if (typeof ResizeObserver !== 'undefined') {
-      const observer = new ResizeObserver(() => updateAllowedWidth());
+      const observer = new ResizeObserver(() =>
+        updateAllowedWidth({ animate: false, commitState: false }),
+      );
       observer.observe(split);
-      return () => observer.disconnect();
+      return () => {
+        if (commitTimer !== null) window.clearTimeout(commitTimer);
+        if (gestureAnchorResetTimer !== null) window.clearTimeout(gestureAnchorResetTimer);
+        observer.disconnect();
+      };
     }
 
-    const onWindowResize = () => updateAllowedWidth();
+    const onWindowResize = () => updateAllowedWidth({ animate: false, commitState: false });
     window.addEventListener('resize', onWindowResize);
-    return () => window.removeEventListener('resize', onWindowResize);
-  }, [renderPreferredChatPanelWidth]);
+    return () => {
+      if (commitTimer !== null) window.clearTimeout(commitTimer);
+      if (gestureAnchorResetTimer !== null) window.clearTimeout(gestureAnchorResetTimer);
+      window.removeEventListener('resize', onWindowResize);
+    };
+  }, []);
 
   useEffect(() => () => finishChatPanelResize(false), [finishChatPanelResize]);
 
-  // The chat slot stays in grid flow even after the collapse finishes. Using
-  // the native `hidden` attribute here removes the first grid item with
-  // `display: none`, which shifts FileWorkspace into the zero-width handle
-  // track and leaves the full-width workspace track empty. The settled class
-  // below only hides the collapsed chat visually, preserving all three grid
-  // item positions. Expanding removes it immediately so the content is
-  // visible while the chat column grows back in.
-  useEffect(() => {
-    if (!workspaceFocused) {
-      setChatSlotHidden(false);
-      return undefined;
-    }
+  // Synchronize `--project-workspace-start` and inline split tracks whenever
+  // entering or leaving single-pane focus modes (`.split-focus` / `.split-chat-focus`).
+  useLayoutEffect(() => {
+    applySplitChatPanelWidth(
+      splitRef.current,
+      chatPanelWidthRef.current,
+      workspacePanelTrack,
+      workspaceFocused || chatFocused,
+    );
+  }, [workspaceFocused, chatFocused, workspacePanelTrack]);
+
+  // GPU-composited FLIP slide controller for all split mode transitions.
+  // Layout settles in ONE pass at Frame 0 (no per-frame `grid-template-columns`
+  // reflows, 0 Markdown re-wraps, 0 WebView resize storms), while the entire
+  // 230–280ms motion runs on the compositor thread via Web Animations API.
+  useLayoutEffect(() => {
+    const prevMode = prevSplitViewModeRef.current;
+    prevSplitViewModeRef.current = splitViewMode;
     const split = splitRef.current;
-    if (!split) {
-      setChatSlotHidden(true);
+
+    for (const anim of activeSplitAnimsRef.current) {
+      try {
+        anim.cancel();
+      } catch {
+        // Ignore already-canceled animations.
+      }
+    }
+    activeSplitAnimsRef.current = [];
+    if (split) {
+      delete split.dataset.splitExiting;
+    }
+
+    if (splitViewMode === 'split') {
+      setSettledHiddenPane(null);
+    }
+
+    const targetHidden: SplitPaneFocus | null =
+      splitViewMode === 'workspace-only'
+        ? 'chat'
+        : splitViewMode === 'chat-only'
+          ? 'workspace'
+          : null;
+
+    const reducedMotion =
+      typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (
+      !split
+      || prevMode === splitViewMode
+      || reducedMotion
+      || typeof split.animate !== 'function'
+    ) {
+      if (targetHidden) setSettledHiddenPane(targetHidden);
       return undefined;
     }
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      setChatSlotHidden(true);
+
+    const chatSlot = split.querySelector<HTMLElement>(':scope > .split-chat-slot');
+    const chatPane = chatSlot?.querySelector<HTMLElement>(':scope > .pane') ?? null;
+    const workspaceEl = split.querySelector<HTMLElement>(':scope > .workspace');
+    const composerLayer = document.querySelector<HTMLElement>('.chat-composer-fixed-layer');
+
+    const EXIT_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+    const ENTER_EASE = 'cubic-bezier(0.18, 1, 0.32, 1)';
+    const EXIT_MS = 230;
+    const ENTER_MS = 260;
+
+    const anims: Animation[] = [];
+    const runAnim = (
+      el: HTMLElement | null,
+      keyframes: Keyframe[],
+      options: KeyframeAnimationOptions,
+    ) => {
+      if (!el || typeof el.animate !== 'function') return;
+      anims.push(el.animate(keyframes, options));
     };
-    const handleTransitionEnd = (event: TransitionEvent) => {
-      if (event.target !== split) return;
-      if (
-        event.propertyName !== '--project-chat-panel-width'
-        && event.propertyName !== '--project-chat-handle-width'
-      ) {
-        return;
+
+    const splitW = split.clientWidth;
+    const chatW = Math.max(MIN_CHAT_PANEL_WIDTH, chatPanelWidthRef.current);
+    const frozenWsW = Math.max(
+      MIN_WORKSPACE_PANEL_WIDTH,
+      splitW - chatW - SPLIT_RESIZE_HANDLE_WIDTH,
+    );
+    const centerGlide = Math.min(72, Math.max(12, Math.round((splitW - chatW) / 2)));
+
+    if (prevMode === 'split' && splitViewMode === 'workspace-only') {
+      split.style.setProperty('--split-frozen-chat-width', `${chatW}px`);
+      split.dataset.splitExiting = 'chat';
+      runAnim(
+        chatSlot,
+        [
+          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+          { transform: 'translate3d(-100%, 0, 0)', opacity: 0.25 },
+        ],
+        { duration: EXIT_MS, easing: EXIT_EASE, fill: 'forwards' },
+      );
+      runAnim(
+        composerLayer,
+        [
+          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+          { transform: 'translate3d(-100%, 0, 0)', opacity: 0 },
+        ],
+        { duration: EXIT_MS - 20, easing: EXIT_EASE, fill: 'forwards' },
+      );
+      runAnim(
+        workspaceEl,
+        [
+          { transform: 'translate3d(18px, 0, 0)', opacity: 0.94 },
+          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+        ],
+        { duration: EXIT_MS + 20, easing: EXIT_EASE },
+      );
+    } else if (prevMode === 'workspace-only' && splitViewMode === 'split') {
+      runAnim(
+        chatSlot,
+        [
+          { transform: 'translate3d(-100%, 0, 0)', opacity: 0.35 },
+          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+        ],
+        { duration: ENTER_MS, easing: ENTER_EASE },
+      );
+      runAnim(
+        composerLayer,
+        [
+          { transform: 'translate3d(-100%, 0, 0)', opacity: 0 },
+          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+        ],
+        { duration: ENTER_MS, easing: ENTER_EASE },
+      );
+      runAnim(
+        workspaceEl,
+        [
+          { transform: 'translate3d(-18px, 0, 0)' },
+          { transform: 'translate3d(0, 0, 0)' },
+        ],
+        { duration: ENTER_MS, easing: ENTER_EASE },
+      );
+    } else if (prevMode === 'split' && splitViewMode === 'chat-only') {
+      split.style.setProperty('--split-frozen-workspace-width', `${frozenWsW}px`);
+      split.dataset.splitExiting = 'workspace';
+      runAnim(
+        workspaceEl,
+        [
+          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+          { transform: 'translate3d(100%, 0, 0)', opacity: 0.2 },
+        ],
+        { duration: EXIT_MS, easing: EXIT_EASE, fill: 'forwards' },
+      );
+      runAnim(
+        chatPane,
+        [
+          { transform: `translate3d(${-centerGlide}px, 0, 0)` },
+          { transform: 'translate3d(0, 0, 0)' },
+        ],
+        { duration: ENTER_MS + 20, easing: ENTER_EASE },
+      );
+      runAnim(
+        composerLayer,
+        [
+          { transform: `translate3d(${-centerGlide}px, 0, 0)` },
+          { transform: 'translate3d(0, 0, 0)' },
+        ],
+        { duration: ENTER_MS + 20, easing: ENTER_EASE },
+      );
+    } else if (prevMode === 'chat-only' && splitViewMode === 'split') {
+      runAnim(
+        workspaceEl,
+        [
+          { transform: 'translate3d(100%, 0, 0)', opacity: 0.35 },
+          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+        ],
+        { duration: ENTER_MS, easing: ENTER_EASE },
+      );
+      runAnim(
+        chatPane,
+        [
+          { transform: `translate3d(${centerGlide}px, 0, 0)` },
+          { transform: 'translate3d(0, 0, 0)' },
+        ],
+        { duration: ENTER_MS, easing: ENTER_EASE },
+      );
+      runAnim(
+        composerLayer,
+        [
+          { transform: `translate3d(${centerGlide}px, 0, 0)` },
+          { transform: 'translate3d(0, 0, 0)' },
+        ],
+        { duration: ENTER_MS, easing: ENTER_EASE },
+      );
+    } else if (prevMode === 'chat-only' && splitViewMode === 'workspace-only') {
+      split.style.setProperty('--split-frozen-chat-width', `${splitW}px`);
+      split.dataset.splitExiting = 'chat';
+      runAnim(
+        chatSlot,
+        [
+          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+          { transform: 'translate3d(-32%, 0, 0)', opacity: 0 },
+        ],
+        { duration: EXIT_MS, easing: EXIT_EASE, fill: 'forwards' },
+      );
+      runAnim(
+        composerLayer,
+        [
+          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+          { transform: 'translate3d(-32%, 0, 0)', opacity: 0 },
+        ],
+        { duration: EXIT_MS - 20, easing: EXIT_EASE, fill: 'forwards' },
+      );
+      runAnim(
+        workspaceEl,
+        [
+          { transform: 'translate3d(28%, 0, 0)', opacity: 0.3 },
+          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+        ],
+        { duration: ENTER_MS, easing: ENTER_EASE },
+      );
+    } else if (prevMode === 'workspace-only' && splitViewMode === 'chat-only') {
+      split.style.setProperty('--split-frozen-workspace-width', `${splitW}px`);
+      split.dataset.splitExiting = 'workspace';
+      runAnim(
+        workspaceEl,
+        [
+          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+          { transform: 'translate3d(32%, 0, 0)', opacity: 0 },
+        ],
+        { duration: EXIT_MS, easing: EXIT_EASE, fill: 'forwards' },
+      );
+      runAnim(
+        chatSlot,
+        [
+          { transform: 'translate3d(-28%, 0, 0)', opacity: 0.3 },
+          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+        ],
+        { duration: ENTER_MS, easing: ENTER_EASE },
+      );
+      runAnim(
+        composerLayer,
+        [
+          { transform: 'translate3d(-28%, 0, 0)', opacity: 0 },
+          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+        ],
+        { duration: ENTER_MS, easing: ENTER_EASE },
+      );
+    }
+
+    activeSplitAnimsRef.current = anims;
+    if (anims.length === 0) {
+      delete split.dataset.splitExiting;
+      if (targetHidden) setSettledHiddenPane(targetHidden);
+      return undefined;
+    }
+
+    let canceled = false;
+    void Promise.allSettled(anims.map((anim) => anim.finished)).then(() => {
+      if (canceled) return;
+      for (const anim of anims) {
+        try {
+          anim.cancel();
+        } catch {
+          // Ignore already-canceled animations.
+        }
       }
-      finish();
-    };
-    split.addEventListener('transitionend', handleTransitionEnd);
-    // Collapse is 140ms (shell.css `.split.split-focus`); the margin above
-    // that covers `prefers-reduced-motion` (duration collapses to ~0 globally,
-    // which some engines never fire a `transitionend` for) and any
-    // already-collapsed-width edge case where the property never changes.
-    const fallback = window.setTimeout(finish, 220);
+      if (activeSplitAnimsRef.current === anims) {
+        activeSplitAnimsRef.current = [];
+      }
+      delete split.dataset.splitExiting;
+      if (targetHidden) setSettledHiddenPane(targetHidden);
+    });
+
     return () => {
-      split.removeEventListener('transitionend', handleTransitionEnd);
-      window.clearTimeout(fallback);
+      canceled = true;
+      for (const anim of anims) {
+        try {
+          anim.cancel();
+        } catch {
+          // Ignore already-canceled animations.
+        }
+      }
+      delete split.dataset.splitExiting;
     };
-  }, [workspaceFocused]);
+  }, [splitViewMode]);
 
   const handleChatResizePointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -13661,6 +14150,7 @@ export function ProjectView({
     pointerCleanupRef.current?.();
     setResizingChatPanel(true);
     resizeStartPreferredWidthRef.current = preferredChatPanelWidthRef.current;
+    const composerLayer = document.querySelector<HTMLElement>('.chat-composer-fixed-layer');
 
     const updateWidthFromClientX = (clientX: number) => {
       const state = resizeStateRef.current;
@@ -13670,6 +14160,33 @@ export function ProjectView({
       state.hasMoved = true;
       const rawWidth = state.startWidth + (state.isRtl ? -delta : delta);
       applyChatPanelWidth(rawWidth, { commitState: false });
+      const feedback = resolveDividerSnapFeedback(rawWidth, chatPanelMaxWidthRef.current);
+      state.snapTarget = feedback.commitTarget;
+      if (feedback.previewTarget) {
+        split.dataset.snapPreview = feedback.previewTarget;
+        split.style.setProperty('--split-snap-progress', feedback.progress.toFixed(3));
+        if (composerLayer) {
+          if (feedback.previewTarget === 'chat') {
+            composerLayer.style.opacity = (1 - feedback.progress * 0.52).toFixed(3);
+            composerLayer.style.transform = `translate3d(${(-feedback.progress * 12).toFixed(1)}px, 0, 0)`;
+          } else {
+            composerLayer.style.removeProperty('opacity');
+            composerLayer.style.removeProperty('transform');
+          }
+        }
+      } else {
+        delete split.dataset.snapPreview;
+        split.style.removeProperty('--split-snap-progress');
+        if (composerLayer) {
+          composerLayer.style.removeProperty('opacity');
+          composerLayer.style.removeProperty('transform');
+        }
+      }
+      if (feedback.commitTarget) {
+        split.dataset.snapCollapse = feedback.commitTarget;
+      } else {
+        delete split.dataset.snapCollapse;
+      }
     };
 
     const flushPendingPointerMove = () => {
@@ -13687,6 +14204,7 @@ export function ProjectView({
       startWidth: chatPanelWidthRef.current,
       isRtl: window.getComputedStyle(split).direction === 'rtl',
       hasMoved: false,
+      snapTarget: null,
     };
 
     const handlePointerMove = (moveEvent: PointerEvent) => {
@@ -14764,10 +15282,10 @@ export function ProjectView({
       <div
         ref={splitRef}
         className={[
-          projectSplitClassName(workspaceFocused),
-          resizingChatPanel && !workspaceFocused ? 'is-resizing-chat' : '',
+          projectSplitClassName(workspaceFocused, chatFocused),
+          resizingChatPanel && !workspaceFocused && !chatFocused ? 'is-resizing-chat' : '',
         ].filter(Boolean).join(' ')}
-        style={projectSplitStyle(workspaceFocused, splitLeftPanelWidth, workspacePanelTrack)}
+        style={projectSplitStyle(workspaceFocused, splitLeftPanelWidth, workspacePanelTrack, chatFocused)}
         // A Home send's creation phase, for tests and diagnostics: `pending`
         // while the project row does not exist yet (reads held), `persisted`
         // until the first transcript settles, absent otherwise.
@@ -14781,6 +15299,8 @@ export function ProjectView({
             chatSlotHidden ? 'split-chat-slot-hidden' : '',
           ].filter(Boolean).join(' ')}
           aria-hidden={chatSlotHidden || undefined}
+          onPointerDownCapture={markChatPaneActive}
+          onFocusCapture={markChatPaneActive}
         >
           {/* Workspace tab strip dock: on the project route the strip leaves
               the full-width chrome row and sits here, directly above the chat
@@ -14950,7 +15470,7 @@ export function ProjectView({
               onUpdateQueuedSend={updateQueuedChatSend}
               onReorderQueuedSends={reorderCurrentConversationQueuedChatSends}
               onSendQueuedNow={sendQueuedChatSendNow}
-              onRequestOpenFile={requestOpenFile}
+              onRequestOpenFile={handleRequestOpenFileFromChat}
               onRequestPluginDetails={handleOpenContextPluginDetails}
               onRequestDesignSystemDetails={handleOpenContextDesignSystemDetails}
               onRequestPluginFolderAgentAction={handlePluginFolderAgentAction}
@@ -15135,8 +15655,12 @@ export function ProjectView({
                 setProjectActionsToast({ message, details: null });
               }}
               onBack={onBack}
-              onCollapse={() => setWorkspaceFocused(true)}
+              onCollapse={handleToggleChatPane}
               collapseControlLifted={!workspaceFocused}
+              chatPaneCollapsing={workspaceFocused}
+              workspaceCollapsed={chatFocused}
+              workspaceHasUnseenUpdate={workspaceHasUnseenUpdate}
+              onToggleWorkspace={handleToggleWorkspacePane}
               backLabel={t('project.backToProjects')}
               composerFooterAccessory={executionControls}
               designSystemPicker={(
@@ -15168,8 +15692,9 @@ export function ProjectView({
           id={commentInspectorPortalId}
           className="comment-float-host"
           data-testid="comment-float-host"
+          hidden={chatFocused || undefined}
         />
-        {!workspaceFocused ? (
+        {!workspaceFocused && !chatFocused ? (
           <div
             className="split-resize-handle"
             role="separator"
@@ -15256,7 +15781,9 @@ export function ProjectView({
           onPluginFolderAgentAction={handlePluginFolderAgentAction}
           activePluginActionPaths={activePluginActionPaths}
           focusMode={workspaceFocused}
-          onFocusModeChange={setWorkspaceFocused}
+          onFocusModeChange={handleToggleChatPane}
+          hiddenSlot={workspaceSlotHidden}
+          onInteract={markWorkspacePaneActive}
           designSystemProject={designSystemProject}
           designSystemBrandId={designSystemBrandId}
           designSystemEditable={designSystemEditable}
@@ -15427,7 +15954,9 @@ export function ProjectView({
           <BrandReadyPrompt
             key="brand-ready-prompt"
             brandName={brandReadyPrompt.brandName}
-            workspaceOffsetPx={workspaceFocused ? 0 : splitLeftPanelWidth + SPLIT_RESIZE_HANDLE_WIDTH}
+            workspaceOffsetPx={
+              workspaceFocused || chatFocused ? 0 : splitLeftPanelWidth + SPLIT_RESIZE_HANDLE_WIDTH
+            }
             onPreview={() => {
               requestOpenFile(DESIGN_SYSTEM_TAB);
               setProjectActionsToast({

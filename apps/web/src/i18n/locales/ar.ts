@@ -2974,6 +2974,8 @@ export const ar: Dict = {
   'workspace.designFiles': 'ملفات التصميم',
   'workspace.focusMode': 'التركيز على مساحة العمل',
   'workspace.showChat': 'إظهار المحادثة',
+  'workspace.collapsePane': 'طي مساحة العمل',
+  'workspace.showWorkspace': 'إظهار مساحة العمل',
   'workspace.closeTab': 'إغلاق علامة التبويب',
   'workspace.fileSyncDownloading': 'جارٍ التنزيل من الفريق…',
   'workspace.fileSyncUploading': 'جارٍ المزامنة مع الفريق…',

@@ -3175,6 +3175,8 @@ export const zhTW: Dict = {
   "workspace.designFiles": "設計檔案",
   "workspace.focusMode": "專注工作區",
   "workspace.showChat": "顯示聊天",
+  "workspace.collapsePane": "收合工作區",
+  "workspace.showWorkspace": "展開工作區",
   "workspace.closeTab": "關閉分頁",
   "workspace.fileSyncDownloading": "正在從團隊下載…",
   "workspace.fileSyncUploading": "正在同步到團隊…",

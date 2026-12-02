@@ -2963,6 +2963,8 @@ export const th: Dict = {
   'workspace.designFiles': 'ไฟล์งานดีไซน์',
   'workspace.focusMode': 'โหมดโฟกัส',
   'workspace.showChat': 'เปิดแชท',
+  'workspace.collapsePane': 'ยุบพื้นที่ทำงาน',
+  'workspace.showWorkspace': 'แสดงพื้นที่ทำงาน',
   'workspace.closeTab': 'ปิดแท็บ',
   'workspace.fileSyncDownloading': 'กำลังดาวน์โหลดจากทีม…',
   'workspace.fileSyncUploading': 'กำลังซิงค์กับทีม…',

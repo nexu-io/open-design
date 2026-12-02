@@ -2963,6 +2963,8 @@ export const tr: Dict = {
   'workspace.designFiles': 'Tasarım Dosyaları',
   'workspace.focusMode': 'Çalışma alanına odaklan',
   'workspace.showChat': 'Sohbeti göster',
+  'workspace.collapsePane': 'Çalışma alanını daralt',
+  'workspace.showWorkspace': 'Çalışma alanını göster',
   'workspace.closeTab': 'Sekmeyi kapat',
   'workspace.fileSyncDownloading': 'Ekipten indiriliyor…',
   'workspace.fileSyncUploading': 'Ekiple senkronize ediliyor…',

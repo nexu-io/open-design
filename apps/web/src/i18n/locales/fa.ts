@@ -2974,6 +2974,8 @@ export const fa: Dict = {
   'workspace.designFiles': 'فایل‌های طراحی',
   'workspace.focusMode': 'تمرکز بر فضای کاری',
   'workspace.showChat': 'نمایش گفت‌وگو',
+  'workspace.collapsePane': 'بستن فضای کاری',
+  'workspace.showWorkspace': 'نمایش فضای کاری',
   'workspace.closeTab': 'بستن تب',
   'workspace.fileSyncDownloading': 'در حال دانلود از تیم…',
   'workspace.fileSyncUploading': 'در حال همگام‌سازی با تیم…',

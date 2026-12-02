@@ -2963,6 +2963,8 @@ export const pl: Dict = {
   'workspace.designFiles': 'Pliki projektu',
   'workspace.focusMode': 'Skup się na obszarze roboczym',
   'workspace.showChat': 'Pokaż czat',
+  'workspace.collapsePane': 'Zwiń obszar roboczy',
+  'workspace.showWorkspace': 'Pokaż obszar roboczy',
   'workspace.closeTab': 'Zamknij kartę',
   'workspace.fileSyncDownloading': 'Pobieranie od zespołu…',
   'workspace.fileSyncUploading': 'Synchronizowanie z zespołem…',

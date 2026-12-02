@@ -1,8 +1,8 @@
 /* The project name yields room to the collapse and history controls. */
 .dock {
   order: 1;
-  flex: 0 0 32px;
-  width: 32px;
+  flex: 0 0 auto;
+  min-width: 32px;
   height: 32px;
   /* Breathing room against the panel's right edge. This used to be -6px, which
      pulled the button INTO the edge: the negative margin was cancelling the
@@ -15,6 +15,46 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 2px;
+}
+.dockActions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.workspaceToggle {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--chat-radius-sm);
+  background: transparent;
+  color: var(--chat-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+.workspaceToggle:hover {
+  background: var(--chat-bg-fill-tertiary);
+  color: var(--chat-text);
+  box-shadow: var(--chat-tactile-shadow);
+}
+.workspaceToggle:active {
+  box-shadow: var(--chat-tactile-pressed);
+}
+.workspaceToggleBadge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--chat-green);
+  pointer-events: none;
 }
 .dock :global(.chat-session-switcher) {
   margin: 0;

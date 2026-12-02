@@ -2380,11 +2380,17 @@ a.avatar-item:visited {
   --project-chat-panel-width: 460px;
   --project-chat-handle-width: 4px;
   --project-workspace-panel-track: minmax(400px, 1fr);
+  /* Unified split micro-physics tokens: single source of truth for GPU FLIP
+     glides and magnetic divider rebound. */
+  --split-rebound-ease: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --split-content-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --split-snap-progress: 0;
+  position: relative;
   display: grid;
   /* Always three tracks — collapsing never drops to a 1-column layout.
-     `.split-focus` below transitions the first two tracks to 0 instead, so
-     the workspace track (a plain `1fr`/`minmax` share, not a registered
-     length) smoothly reclaims the freed space frame-by-frame. */
+     Layout settles in ONE pass at Frame 0 while exit/enter motion runs 100%
+     on the GPU compositor via Web Animations API (`translate3d` + `opacity`),
+     eliminating per-frame Markdown reflows and WebView resize storms. */
   grid-template-columns:
     var(--project-chat-panel-width)
     var(--project-chat-handle-width)
@@ -2396,19 +2402,9 @@ a.avatar-item:visited {
   /* Translucent: the app wash peeks through the resize gutter between the
      chat pane and workspace, so panels read as floating on the wash. */
   background: var(--veil-page);
-  /* Default ("enter") duration — this is the after-change style whenever
-     `.split-focus` is REMOVED (expanding back to the 3-column layout), so it
-     governs the expand direction. `.split.split-focus` below overrides both
-     durations to the faster "exit" timing for the collapse direction. */
-  transition:
-    --project-chat-panel-width 200ms cubic-bezier(0.23, 1, 0.32, 1),
-    --project-chat-handle-width 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition: none;
 }
 .split.is-resizing-chat {
-  /* Pointer/keyboard resize writes `--project-chat-panel-width` directly on
-     every frame (see `applySplitChatPanelWidth` in ProjectView.tsx); animating
-     those writes would make the panel visibly lag behind the cursor, so the
-     transition is suspended for the duration of an interactive resize. */
   transition: none;
   cursor: col-resize;
   user-select: none;
@@ -2417,17 +2413,14 @@ a.avatar-item:visited {
   pointer-events: none;
 }
 .split.split-settling {
-  /* A surface's first measured width write (`writeProjectSplitLayout`,
-     `animate: false`): the `clientWidth` read that fed it already forced a
-     style pass with the provisional width, so the transition above would
-     otherwise run from that value on every mount (OPEND-3207). The class is
-     on for exactly that write and comes off in the same task. */
   transition: none;
 }
 .split.is-resizing-chat .workspace,
 .split.is-resizing-chat .viewer,
 .split.split-focus .workspace,
-.split.split-focus .viewer {
+.split.split-focus .viewer,
+.split.split-chat-focus .workspace,
+.split.split-chat-focus .viewer {
   contain: layout paint;
 }
 .split.is-resizing-chat .html-viewer:has(.deck-nav) .preview-frame-clip,
@@ -2437,13 +2430,79 @@ a.avatar-item:visited {
 .split.split-focus {
   --project-chat-panel-width: 0px;
   --project-chat-handle-width: 0px;
-  /* Focused mode never needed the workspace track's 400px floor (there's no
-     chat column competing for space), and matches the previous hardcoded
-     `minmax(0, 1fr)` collapse target exactly. */
   --project-workspace-panel-track: minmax(0, 1fr);
+}
+.split.split-chat-focus {
+  /* Symmetric partner of `.split-focus`: collapses the right workspace panel
+     without unmounting it, so built-in browser tabs and preview iframes keep
+     their live DOM state when expanded back. */
+  --project-chat-panel-width: 100vw;
+  --project-chat-handle-width: 0px;
+  --project-workspace-panel-track: 0px;
+}
+/* Exiting overlay sheets during GPU FLIP collapse: temporarily detach the
+   collapsing pane into an overlay at its exact pre-collapse width so the
+   surviving pane lays out ONCE while the exiting pane glides out at 120fps. */
+.split[data-split-exiting='chat'] > .split-chat-slot {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--split-frozen-chat-width, 460px);
+  z-index: 25;
+  pointer-events: none;
+  visibility: visible;
+  contain: layout paint;
+  will-change: transform, opacity;
+}
+.split[data-split-exiting='workspace'] > .workspace {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: var(--split-frozen-workspace-width, 520px);
+  z-index: 25;
+  pointer-events: none;
+  visibility: visible;
+  contain: layout paint;
+  will-change: transform, opacity;
+}
+/* Resting state keeps `transform: none` so fixed-position overlays inside
+   `.pane` / `.workspace` never acquire an unintended containing block. Rebound
+   transition runs only when releasing/canceling magnetic over-drag tension. */
+.split > .split-chat-slot > .pane,
+.split > .workspace {
+  opacity: 1;
+  transform: none;
   transition:
-    --project-chat-panel-width 140ms cubic-bezier(0.23, 1, 0.32, 1),
-    --project-chat-handle-width 140ms cubic-bezier(0.23, 1, 0.32, 1);
+    opacity 180ms var(--split-content-ease),
+    transform 240ms var(--split-rebound-ease);
+}
+/* Live magnetic drag tension (Gesture B): 1:1 GPU-composited response while
+   pulling past a column's floor, seamlessly continuing into GPU slide-out on
+   release or rebounding with `--split-rebound-ease` when pulled back. */
+.split[data-snap-preview='chat'] > .split-chat-slot > .pane {
+  transition: none;
+  will-change: transform, opacity;
+  opacity: calc(1 - var(--split-snap-progress, 0) * 0.44);
+  transform: translate3d(calc(var(--split-snap-progress, 0) * -14px), 0, 0);
+}
+.split[data-snap-preview='workspace'] > .workspace {
+  transition: none;
+  will-change: transform, opacity;
+  opacity: calc(1 - var(--split-snap-progress, 0) * 0.44);
+  transform: translate3d(calc(var(--split-snap-progress, 0) * 14px), 0, 0);
+}
+.split-workspace-slot-hidden {
+  visibility: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+@media (prefers-reduced-motion: reduce) {
+  .split > .split-chat-slot > .pane,
+  .split > .workspace {
+    transition: none;
+  }
 }
 .split-chat-slot {
   grid-column: 1;
@@ -2456,6 +2515,7 @@ a.avatar-item:visited {
 .split-chat-slot-hidden {
   visibility: hidden;
   pointer-events: none;
+  contain: strict;
 }
 .split-chat-slot > .pane {
   flex: 1 1 auto;

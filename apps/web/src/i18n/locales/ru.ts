@@ -2963,6 +2963,8 @@ export const ru: Dict = {
   'workspace.designFiles': 'Файлы дизайна',
   'workspace.focusMode': 'Фокус на рабочей области',
   'workspace.showChat': 'Показать чат',
+  'workspace.collapsePane': 'Свернуть рабочую область',
+  'workspace.showWorkspace': 'Показать рабочую область',
   'workspace.closeTab': 'Закрыть вкладку',
   'workspace.fileSyncDownloading': 'Загрузка от команды…',
   'workspace.fileSyncUploading': 'Синхронизация с командой…',

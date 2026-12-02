@@ -2963,6 +2963,8 @@ export const hu: Dict = {
   'workspace.designFiles': 'Designfájlok',
   'workspace.focusMode': 'Munkaterület fókuszálása',
   'workspace.showChat': 'Csevegés megjelenítése',
+  'workspace.collapsePane': 'Munkaterület összecsukása',
+  'workspace.showWorkspace': 'Munkaterület megjelenítése',
   'workspace.closeTab': 'Lap bezárása',
   'workspace.fileSyncDownloading': 'Letöltés a csapattól…',
   'workspace.fileSyncUploading': 'Szinkronizálás a csapattal…',

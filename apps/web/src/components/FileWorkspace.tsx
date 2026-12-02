@@ -299,6 +299,13 @@ interface Props {
   hiddenPluginActionPaths?: Set<string>;
   focusMode?: boolean;
   onFocusModeChange?: (next: boolean) => void;
+  /** True after the right workspace panel finishes collapsing into chat-only
+   *  focus mode; keeps the DOM mounted (preserving webviews/iframes) while
+   *  hiding it visually and removing it from hit testing. */
+  hiddenSlot?: boolean;
+  /** Fired on pointer/focus interaction inside the workspace so the layout
+   *  arbitrator knows which pane the user touched most recently. */
+  onInteract?: () => void;
   designSystemProject?: DesignSystemSummary | null;
   designSystemBrandId?: string | null;
   /**
@@ -1387,6 +1394,8 @@ export function FileWorkspace({
   hiddenPluginActionPaths,
   focusMode = false,
   onFocusModeChange,
+  hiddenSlot = false,
+  onInteract,
   designSystemProject = null,
   designSystemBrandId = null,
   designSystemEditable = true,
@@ -4097,7 +4106,11 @@ export function FileWorkspace({
         'workspace',
         designSystemProject ? 'has-design-system-tab' : '',
         browserSnapshotToast ? 'has-browser-snapshot-toast' : '',
+        hiddenSlot ? 'split-workspace-slot-hidden' : '',
       ].filter(Boolean).join(' ')}
+      aria-hidden={hiddenSlot || undefined}
+      onPointerDownCapture={onInteract}
+      onFocusCapture={onInteract}
       data-testid="file-workspace"
     >
       {projectShareConfirm ? (

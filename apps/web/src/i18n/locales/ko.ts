@@ -2963,6 +2963,8 @@ export const ko: Dict = {
   'workspace.designFiles': '디자인 파일',
   'workspace.focusMode': '워크스페이스 집중',
   'workspace.showChat': '채팅 표시',
+  'workspace.collapsePane': '작업 공간 접기',
+  'workspace.showWorkspace': '작업 공간 표시',
   'workspace.closeTab': '탭 닫기',
   'workspace.fileSyncDownloading': '팀에서 다운로드 중…',
   'workspace.fileSyncUploading': '팀과 동기화 중…',

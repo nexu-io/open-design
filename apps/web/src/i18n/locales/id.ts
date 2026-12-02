@@ -2963,6 +2963,8 @@ export const id: Dict = {
   'workspace.designFiles': 'File desain',
   'workspace.focusMode': 'Fokus workspace',
   'workspace.showChat': 'Tampilkan chat',
+  'workspace.collapsePane': 'Tutup ruang kerja',
+  'workspace.showWorkspace': 'Tampilkan ruang kerja',
   'workspace.closeTab': 'Tutup tab',
   'workspace.fileSyncDownloading': 'Mengunduh dari tim…',
   'workspace.fileSyncUploading': 'Menyinkronkan ke tim…',

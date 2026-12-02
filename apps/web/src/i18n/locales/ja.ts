@@ -2963,6 +2963,8 @@ export const ja: Dict = {
   'workspace.designFiles': 'デザインファイル',
   'workspace.focusMode': 'ワークスペースに集中',
   'workspace.showChat': 'チャットを表示',
+  'workspace.collapsePane': 'ワークスペースを折りたたむ',
+  'workspace.showWorkspace': 'ワークスペースを表示',
   'workspace.closeTab': 'タブを閉じる',
   'workspace.fileSyncDownloading': 'チームからダウンロード中…',
   'workspace.fileSyncUploading': 'チームに同期中…',
