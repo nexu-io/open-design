@@ -271,10 +271,7 @@ describe('entry layout materials (styles/home/entry-layout.css)', () => {
     expect(teamSection).toMatch(/padding-top:\s*10px/);
     expect(teamSection).not.toMatch(/border/);
     expect(entryLayoutCss).not.toContain('.entry-nav-rail:hover .entry-nav-rail__team-section');
-
-    const railRecentHover = declarations(entryLayoutCss, '.entry-nav-rail:hover .entry-nav-rail__recent-list');
-    expect(railRecentHover).toMatch(/--scrollbar-thumb-bg:\s*var\(--scrollbar-thumb\)/);
-    expect(railRecentHover).toMatch(/transition-duration:\s*80ms/);
+    expect(entryLayoutCss).not.toContain('.entry-nav-rail:hover .entry-nav-rail__recent-list');
   });
 });
 

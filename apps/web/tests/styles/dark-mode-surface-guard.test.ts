@@ -752,10 +752,6 @@ describe('5. Unified global scrollbar contract (WebKit primary + @supports stand
     ).toBe('-6px');
     expect(ruleDecls(entryLayout, '.entry-nav-rail__recent-list')['margin']).toBe('0');
     expect(ruleDecls(entryLayout, '.entry-nav-rail__recent-list')['padding']).toBe('2px 6px 0 0');
-    expect(
-      ruleDecls(entryLayout, '.entry-nav-rail:hover .entry-nav-rail__recent-list')[
-        '--scrollbar-thumb-bg'
-      ],
-    ).toBe('var(--scrollbar-thumb)');
+    expect(entryLayout.toString()).not.toContain('.entry-nav-rail:hover .entry-nav-rail__recent-list');
   });
 });

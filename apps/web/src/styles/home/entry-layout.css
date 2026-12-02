@@ -248,7 +248,6 @@
     transition: none;
     transform: none;
   }
-  .entry-nav-rail:hover .entry-nav-rail__recent-list,
   .entry-nav-rail__team-menu:hover .entry-nav-rail__workspace-list {
     transition: none;
   }
@@ -977,11 +976,6 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-}
-.entry-nav-rail:hover .entry-nav-rail__recent-list {
-  --scrollbar-thumb-bg: var(--scrollbar-thumb);
-  --scrollbar-thumb-inset: 2.5px;
-  transition-duration: 80ms;
 }
 /* The flex chain that lets the list above adapt to the full remaining rail
    height: each box between the group and the list opts out of the `min-height:
