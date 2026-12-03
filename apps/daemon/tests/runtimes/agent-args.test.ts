@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { test } from 'vitest';
 import {
-  AGENT_DEFS, aider, antigravity, assert, claude, codex, copilot, cursorAgent, deepseek, devin, detectAgents, grokBuild, join, kilo, kimi, kiro, mkdtempSync, opencode, pi, qoder, qwen, rmSync, spawnEnvForAgent, tmpdir, vibe, writeFileSync, chmodSync,
+  AGENT_DEFS, aider, antigravity, assert, claude, codex, copilot, cursorAgent, deepseek, devin, detectAgents, grokBuild, join, junie, kilo, kimi, kiro, mkdtempSync, opencode, pi, qoder, qwen, rmSync, spawnEnvForAgent, tmpdir, vibe, writeFileSync, chmodSync,
 } from './helpers/test-helpers.js';
 import { writeAntigravityModelSelection } from '../../src/runtimes/defs/antigravity.js';
 import { parseOpenCodeModels } from '../../src/runtimes/defs/opencode.js';
@@ -1003,6 +1003,30 @@ test('kilo fetchModels falls back to fallbackModels when detection fails', async
   assert.ok(fallbackModel);
   assert.equal(fallbackModel.id, 'default');
   assert.equal(kilo.fallbackModels.length, 1);
+});
+
+test('junie args use --acp=true for json-rpc streaming and delegate model selection to ACP', () => {
+  const defaultArgs = junie.buildArgs('', [], [], {});
+  const modelArgs = junie.buildArgs('hello', [], [], { model: 'custom-model' });
+
+  assert.deepEqual(defaultArgs, ['--acp=true']);
+  assert.deepEqual(modelArgs, ['--acp=true']);
+  assert.equal(junie.bin, 'junie');
+  assert.deepEqual(junie.versionArgs, ['--version']);
+  assert.equal(junie.streamFormat, 'acp-json-rpc');
+  assert.equal(junie.externalMcpInjection, 'acp-merge');
+});
+
+test('junie fetchModels falls back to fallbackModels when detection fails', async () => {
+  assert.ok(junie.fetchModels, 'junie must define fetchModels');
+  const result = await junie.fetchModels('/nonexistent/junie', {}).catch(() => null);
+
+  assert.equal(result, null);
+  assert.ok(Array.isArray(junie.fallbackModels));
+  const fallbackModel = junie.fallbackModels[0];
+  assert.ok(fallbackModel);
+  assert.equal(fallbackModel.id, 'default');
+  assert.equal(junie.fallbackModels.length, 1);
 });
 
 // ---- reasoning-effort clamp ------------------------------------------------

@@ -251,6 +251,46 @@ test('ACP model normalization accepts category-less model configOptions', () => 
   ]);
 });
 
+test('ACP model normalization flattens grouped SessionConfigSelectGroup model options', () => {
+  const models = normalizeModels(null, DEFAULT_MODEL_OPTION, [
+    {
+      id: 'model',
+      type: 'select',
+      category: 'model',
+      name: 'Model',
+      currentValue: 'v1:12:jetbrains-ai:gpt-6.1-terra',
+      options: [
+        {
+          group: 'default',
+          name: 'Default',
+          options: [
+            { value: 'mix.normal', name: 'Normal' },
+            { value: 'mix.hard', name: 'Hard' },
+          ],
+        },
+        {
+          group: 'jetbrains-ai',
+          name: 'JetBrains AI',
+          options: [
+            { value: 'v1:12:jetbrains-ai:gpt-6.1-terra', name: 'GPT-6.1 Terra' },
+            { value: 'mix.normal', name: 'Duplicate Normal' },
+          ],
+        },
+      ],
+    },
+  ]);
+
+  assert.deepEqual(models, [
+    DEFAULT_MODEL_OPTION,
+    { id: 'mix.normal', label: 'Normal (mix.normal)' },
+    { id: 'mix.hard', label: 'Hard (mix.hard)' },
+    {
+      id: 'v1:12:jetbrains-ai:gpt-6.1-terra',
+      label: 'GPT-6.1 Terra (v1:12:jetbrains-ai:gpt-6.1-terra) • current',
+    },
+  ]);
+});
+
 test('attachAcpSession sets selected models through ACP config options', () => {
   const child = new FakeAcpChild();
   const writes: string[] = [];

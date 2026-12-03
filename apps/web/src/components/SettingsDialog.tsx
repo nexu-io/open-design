@@ -870,6 +870,7 @@ const AGENT_SHORT_DESCRIPTIONS: Record<string, string> = {
   pi: 'Inflection chat CLI',
   kiro: 'Kiro agent CLI',
   kilo: 'Kilo Code CLI',
+  junie: 'JetBrains Junie CLI',
   vibe: 'Mistral open-source CLI',
   deepseek: 'DeepSeek terminal UI',
   hermes: 'ACP agent CLI',
