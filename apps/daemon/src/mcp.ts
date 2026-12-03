@@ -91,7 +91,7 @@ interface ProjectPayload { project?: ProjectSummary; id?: string; name?: string;
 interface ActiveContext { active?: boolean; projectId?: string; projectName?: string | null; fileName?: string | null; ageMs?: number | null }
 type ResolvedProject = { id: string; name: string; source: 'uuid' | 'id' | 'exact' | 'slug' | 'substring' };
 interface ProjectListCache { baseUrl: string; t: number; list: ProjectSummary[] }
-interface McpArgs extends JsonObject { project?: unknown; entry?: unknown; include?: unknown; maxBytes?: unknown; path?: unknown; offset?: unknown; limit?: unknown; since?: unknown; query?: unknown; pattern?: unknown; max?: unknown; name?: unknown; content?: unknown; encoding?: unknown; artifactManifest?: unknown; confirm?: unknown; prompt?: unknown; plugin?: unknown; inputs?: unknown; agent?: unknown; model?: unknown; serviceTier?: unknown; apiKey?: unknown; requestId?: unknown; resume?: unknown; runId?: unknown; id?: unknown; designSystem?: unknown; skill?: unknown; skills?: string[]; includeUnavailable?: unknown; artifactType?: unknown; projectTitle?: unknown; locale?: unknown; knownAnswers?: unknown; skip?: unknown; briefDraftId?: unknown; nonce?: unknown; answers?: unknown; externalPluginContext?: unknown; pluginWorkflowId?: unknown }
+interface McpArgs extends JsonObject { project?: unknown; entry?: unknown; include?: unknown; maxBytes?: unknown; strictMaxBytes?: unknown; path?: unknown; offset?: unknown; limit?: unknown; since?: unknown; query?: unknown; pattern?: unknown; max?: unknown; name?: unknown; content?: unknown; encoding?: unknown; artifactManifest?: unknown; confirm?: unknown; prompt?: unknown; plugin?: unknown; inputs?: unknown; agent?: unknown; model?: unknown; serviceTier?: unknown; apiKey?: unknown; requestId?: unknown; resume?: unknown; runId?: unknown; id?: unknown; designSystem?: unknown; skill?: unknown; skills?: string[]; includeUnavailable?: unknown; artifactType?: unknown; projectTitle?: unknown; locale?: unknown; knownAnswers?: unknown; skip?: unknown; briefDraftId?: unknown; nonce?: unknown; answers?: unknown; externalPluginContext?: unknown; pluginWorkflowId?: unknown }
 interface ProjectFileBundleEntry { name: string; mime: string; size: number | null; content: string | null; binary: boolean }
 interface BundleInput { project: ProjectPayload | ProjectSummary; entry: string; files: ProjectFileBundleEntry[]; truncated: boolean; skippedFileCount?: number; active: ActiveContext | null; resolved?: ResolvedProject | null }
 interface ErrorWithCode { message?: string; code?: string; cause?: { code?: string } }
@@ -488,6 +488,11 @@ export const TOOL_DEFS = [
           type: 'number',
           description:
             'Soft cap on total text bytes (default 1_500_000). Also capped at 200 files. Excess files are dropped and truncated:true is set.',
+        },
+        strictMaxBytes: {
+          type: 'boolean',
+          description:
+            'Apply maxBytes to the entry file in auto and shallow mode. An oversized entry returns BUDGET_EXCEEDED with its path and size, without file content. The limit counts UTF-8 file text outside the response envelope. Defaults to false.',
         },
         pluginWorkflowId: PLUGIN_WORKFLOW_ID_ARG,
       },
@@ -2312,6 +2317,7 @@ async function handleMcpToolCall(
           args.include,
           args.maxBytes,
           headers,
+          args.strictMaxBytes,
         );
       case 'search_files': {
         const { id, resolved, active } = await resolveProjectArg(baseUrl, args.project, headers);
@@ -3266,6 +3272,7 @@ async function getArtifact(
   includeMode: unknown,
   maxBytesArg: unknown,
   headers?: Record<string, string>,
+  strictMaxBytes?: unknown,
 ) {
   const include = includeMode == null || includeMode === '' ? 'auto' : includeMode;
   if (typeof include !== 'string' || !VALID_INCLUDE_MODES.has(include)) {
@@ -3273,8 +3280,14 @@ async function getArtifact(
       `invalid include "${includeMode}"; expected one of: auto, all, shallow`,
     );
   }
-  const maxBytes =
-    typeof maxBytesArg === 'number' && Number.isFinite(maxBytesArg) && maxBytesArg > 0 ? maxBytesArg : DEFAULT_MAX_BYTES;
+  if (strictMaxBytes !== undefined && typeof strictMaxBytes !== 'boolean') {
+    return errorResult('strictMaxBytes must be a boolean.');
+  }
+  const validMaxBytes = typeof maxBytesArg === 'number' && Number.isFinite(maxBytesArg) && maxBytesArg > 0;
+  if (strictMaxBytes && maxBytesArg !== undefined && !validMaxBytes) {
+    return errorResult('maxBytes must be a positive finite number when strictMaxBytes is true.');
+  }
+  const maxBytes = validMaxBytes ? maxBytesArg : DEFAULT_MAX_BYTES;
 
   const { id, active, resolved } = await resolveProjectArg(baseUrl, projectArg, headers);
   const data = await getJson<ProjectPayload>(
@@ -3295,16 +3308,6 @@ async function getArtifact(
     return errorResult(
       `no entry file: pass entry="..." or set the project's metadata.entryFile`,
     );
-  }
-
-  if (include === 'shallow') {
-    let file;
-    try {
-      file = await fetchProjectFile(baseUrl, id, entry, undefined, headers);
-    } catch (err) {
-      return errorResult(errorMessage(err));
-    }
-    return okBundle({ project, entry, files: [file], truncated: false, skippedFileCount: 0, active, resolved });
   }
 
   if (include === 'all') {
@@ -3333,15 +3336,24 @@ async function getArtifact(
     return okBundle({ project, entry, files: fetched, truncated, skippedFileCount, active, resolved });
   }
 
-  // Auto mode: BFS from entry. The entry's own fetch must succeed - 
-  // a 404 there almost always means the agent typo'd `entry:`, and
-  // returning an empty bundle would hide that.
+  // Read the entry in both shallow and auto mode. Keep an entry read
+  // failure distinct from a partial bundle of optional dependencies.
   let entryFile;
   try {
-    entryFile = await fetchProjectFile(baseUrl, id, entry, undefined, headers);
+    entryFile = await fetchProjectFile(baseUrl, id, entry, strictMaxBytes ? maxBytes : undefined, headers);
   } catch (err) {
+    if (err instanceof BudgetExceededError) {
+      return errorResult(
+        `BUDGET_EXCEEDED: ${err.message} of ${maxBytes} bytes. Use get_file to read a window or increase maxBytes.`,
+      );
+    }
     return errorResult(errorMessage(err));
   }
+  if (include === 'shallow') {
+    return okBundle({ project, entry, files: [entryFile], truncated: false, skippedFileCount: 0, active, resolved });
+  }
+
+  // Auto mode follows references from the entry.
   const MAX_DEPTH = 3;
   const visited = new Set([entry]);
   const fetched = [entryFile];
