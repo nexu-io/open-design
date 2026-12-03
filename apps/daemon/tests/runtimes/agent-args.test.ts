@@ -390,7 +390,8 @@ test('pi args use rpc mode without --no-session and append model/thinking option
     'high',
   ]);
 
-  // `max` is in pi 1.7.0's VALID_THINKING_LEVELS alongside off…xhigh. The
+  // `max` is in pi's VALID_THINKING_LEVELS alongside off…xhigh (verified
+  // against pi 1.7.0 and 1.8.0; the roster is unchanged between them). The
   // daemon passes the value through unchanged, so the Settings picker must
   // offer it and buildArgs must forward it rather than drop it.
   assert.deepEqual(

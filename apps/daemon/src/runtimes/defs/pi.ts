@@ -41,8 +41,9 @@ export const piAgentDef = {
       { id: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash (google)' },
     ],
     // Thinking level presets mapped to pi's --thinking flag. Must stay in
-    // lockstep with pi's VALID_THINKING_LEVELS (off … xhigh, max as of pi
-    // 1.7.0); pi clamps the level to the model's capabilities upstream.
+    // lockstep with pi's VALID_THINKING_LEVELS (off … xhigh, max since pi
+    // 1.7.0 and unchanged through 1.8.0); pi clamps the level to the
+    // model's capabilities upstream.
     reasoningOptions: [
       { id: 'default', label: 'Default' },
       { id: 'off', label: 'Off' },

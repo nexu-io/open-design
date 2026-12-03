@@ -347,7 +347,7 @@ authentication, and the boundary between REST and MCP.
   directory-authorization flag; absolute external roots in `extraAllowedDirs`
   are referenced by path inside the composed prompt rather than forwarded as
   CLI flags. This is a path hint, not a filesystem grant or sandbox flag.
-- Thinking: the daemon exposes pi's `--thinking` levels (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` — the roster pi 1.7.0 accepts) in the Settings model picker; the value is passed through unchanged and clamped upstream to the model's capabilities.
+- Thinking: the daemon exposes pi's `--thinking` levels (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` — the roster pi accepts, unchanged through pi 1.8.0) in the Settings model picker; the value is passed through unchanged and clamped upstream to the model's capabilities.
 - Resume: after `agent_end`, the transport captures the single changed
   `.pi/sessions/*.jsonl` path. A later turn can send `new_session` with that
   file as `parentSession`; ambiguous concurrent changes are not associated
