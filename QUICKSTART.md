@@ -141,6 +141,9 @@ OPEN_DESIGN_MEM_LIMIT=384m
 # Allowed CORS origins
 OPEN_DESIGN_ALLOWED_ORIGINS=https://yourdomain.com
 
+# Optional instance name for the browser tab and app shell (default: OpenDesign)
+OPEN_DESIGN_INSTANCE_NAME=Design studio
+
 # Docker image tag
 OPEN_DESIGN_IMAGE=ghcr.io/nexu-io/od:latest
 
