@@ -126,7 +126,7 @@ function isOpenAiChatModelId(id: string): boolean {
   return !/(?:^|[-_.:])(?:t2i|i2i|t2v|i2v|v2v|tts|asr|ocr)(?:[-_.:]|$)/u.test(normalized);
 }
 
-function extractOpenAiModels(data: unknown): ProviderModelOption[] {
+export function extractOpenAiModels(data: unknown): ProviderModelOption[] {
   const items = (data as { data?: unknown }).data;
   if (!Array.isArray(items)) return [];
   return uniqueModels(
@@ -136,28 +136,60 @@ function extractOpenAiModels(data: unknown): ProviderModelOption[] {
   );
 }
 
+function parseMaxOutputTokens(value: unknown): number | undefined {
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 1024 &&
+    value <= 1_000_000
+    ? value
+    : undefined;
+}
+
 function openAiModelOption(item: unknown): ProviderModelOption | null {
   if (!item || typeof item !== 'object') return null;
-  const obj = item as { id?: unknown; metadata?: unknown };
+  const obj = item as {
+    id?: unknown;
+    name?: unknown;
+    display_name?: unknown;
+    metadata?: unknown;
+    max_output_tokens?: unknown;
+    top_provider?: unknown;
+  };
   const id = typeof obj?.id === 'string' ? obj.id : '';
   if (!id || !isOpenAiChatModelId(id)) return null;
-  const metadata = extractModelMetadata(obj.metadata);
+  const label =
+    (typeof obj.display_name === 'string' && obj.display_name.trim()) ||
+    (typeof obj.name === 'string' && obj.name.trim()) ||
+    id;
+  const metadata = extractModelMetadata(obj);
   return {
     id,
-    label: id,
+    label,
     ...(metadata ? { metadata } : {}),
   };
 }
 
 function extractModelMetadata(value: unknown): ModelMetadata | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const metadata = value as { cost?: unknown; capability?: unknown };
-  const cost = parseModelCost(metadata.cost);
-  const capability = parseModelCapability(metadata.capability);
-  if (!cost && !capability) return null;
+  const obj = value as {
+    metadata?: unknown;
+    max_output_tokens?: unknown;
+    top_provider?: unknown;
+  };
+  const catalog = obj.metadata && typeof obj.metadata === 'object' ? obj.metadata as { cost?: unknown; capability?: unknown } : null;
+  const cost = parseModelCost(catalog?.cost);
+  const capability = parseModelCapability(catalog?.capability);
+  const topProvider = obj.top_provider && typeof obj.top_provider === 'object'
+    ? obj.top_provider as { max_completion_tokens?: unknown }
+    : null;
+  const maxOutputTokens = parseMaxOutputTokens(
+    obj.max_output_tokens ?? topProvider?.max_completion_tokens,
+  );
+  if (!cost && !capability && maxOutputTokens === undefined) return null;
   return {
     ...(cost ? { cost } : {}),
     ...(capability ? { capability } : {}),
+    ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
   };
 }
 
