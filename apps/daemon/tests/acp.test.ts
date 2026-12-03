@@ -5,7 +5,7 @@ import os from 'node:os';
 import { PassThrough } from 'node:stream';
 import path from 'node:path';
 import { expect, test, vi } from 'vitest';
-import { attachAcpSession, buildAcpSessionNewParams, createJsonLineStream, normalizeModels } from '../src/agent-protocol/index.js';
+import { attachAcpSession, buildAcpSessionNewParams, buildPromptBlocks, createJsonLineStream, normalizeModels } from '../src/agent-protocol/index.js';
 import {
   acpTelemetryToolCallId,
   acpToolName,
@@ -560,9 +560,9 @@ test('attachAcpSession includes frozen PDF, text, and image attachments as ACP r
     sessionId: 'session-1',
     prompt: [
       { type: 'text', text: 'describe this image' },
-      { type: 'resource_link', uri: pdfPath },
-      { type: 'resource_link', uri: textPath },
-      { type: 'resource_link', uri: imagePath },
+      { type: 'resource_link', uri: pdfPath, name: path.basename(pdfPath) },
+      { type: 'resource_link', uri: textPath, name: path.basename(textPath) },
+      { type: 'resource_link', uri: imagePath, name: path.basename(imagePath) },
     ],
   });
 });
@@ -592,8 +592,8 @@ test('attachAcpSession preserves duplicate ordinary image resource links', () =>
     sessionId: 'session-1',
     prompt: [
       { type: 'text', text: 'describe both image occurrences' },
-      { type: 'resource_link', uri: imagePath },
-      { type: 'resource_link', uri: imagePath },
+      { type: 'resource_link', uri: imagePath, name: path.basename(imagePath) },
+      { type: 'resource_link', uri: imagePath, name: path.basename(imagePath) },
     ],
   });
 });
@@ -3972,3 +3972,41 @@ test('createJsonLineStream still assembles a legitimate multiline JSON response'
 
   assert.deepEqual(received.map((message) => message.id), [5]);
 });
+
+test('buildPromptBlocks includes required name property on resource_link blocks for ACP compliance', () => {
+  const blocks = buildPromptBlocks('Analyze this image', [
+    '/path/to/project/attachments/screenshot-001.png',
+    'image.jpg',
+  ]);
+
+  assert.deepEqual(blocks, [
+    { type: 'text', text: 'Analyze this image' },
+    {
+      type: 'resource_link',
+      uri: '/path/to/project/attachments/screenshot-001.png',
+      name: 'screenshot-001.png',
+    },
+    {
+      type: 'resource_link',
+      uri: 'image.jpg',
+      name: 'image.jpg',
+    },
+  ]);
+});
+
+test('buildPromptBlocks preserves uri intact while trimming derived name for whitespace-bearing paths', () => {
+  const blocks = buildPromptBlocks('Analyze file', [
+    '  /path/to/spaced file.png  ',
+  ]);
+
+  assert.deepEqual(blocks, [
+    { type: 'text', text: 'Analyze file' },
+    {
+      type: 'resource_link',
+      uri: '  /path/to/spaced file.png  ',
+      name: 'spaced file.png',
+    },
+  ]);
+});
+
+

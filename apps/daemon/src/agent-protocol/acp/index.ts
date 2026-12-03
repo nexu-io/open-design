@@ -5,6 +5,6 @@
  * connection-test and chat-server entry points (attachAcpSession,
  * buildAcpSessionNewParams, AcpMcpServerInput).
  */
-export { type AcpMcpServerInput, buildAcpSessionNewParams } from './session-params.js';
+export { type AcpMcpServerInput, buildAcpSessionNewParams, buildPromptBlocks } from './session-params.js';
 export { type ModelOption, normalizeModels, detectAcpModels } from './models.js';
 export { attachAcpSession } from './session.js';
