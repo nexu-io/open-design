@@ -3340,7 +3340,9 @@ async function getArtifact(
   // failure distinct from a partial bundle of optional dependencies.
   let entryFile;
   try {
-    entryFile = await fetchProjectFile(baseUrl, id, entry, strictMaxBytes ? maxBytes : undefined, headers);
+    entryFile = await fetchProjectFile(
+      baseUrl, id, entry, strictMaxBytes ? maxBytes : undefined, headers, strictMaxBytes,
+    );
   } catch (err) {
     if (err instanceof BudgetExceededError) {
       return errorResult(
@@ -3407,6 +3409,7 @@ async function fetchProjectFile(
   relPath: string,
   remainingBytes = Infinity,
   headers?: Record<string, string>,
+  limitDecodedEntry = false,
 ): Promise<ProjectFileBundleEntry> {
   const segments = String(relPath)
     .split('/')
@@ -3426,7 +3429,11 @@ async function fetchProjectFile(
   }
   // If the server advertises a size that already exceeds our remaining
   // budget, skip reading the body to avoid a large allocation.
-  if (size !== null && size > remainingBytes) {
+  // Response.text() strips a three-byte UTF-8 BOM. For the strict entry,
+  // also use the decoded body when the encoded length is incomparable.
+  const headerLimit = remainingBytes + (limitDecodedEntry ? 3 : 0);
+  const canUseLength = !limitDecodedEntry || !resp.headers.has('content-encoding');
+  if (size !== null && canUseLength && size > headerLimit) {
     throw new BudgetExceededError(`file ${relPath} (${size} bytes) exceeds remaining budget`);
   }
   const content = await resp.text();
