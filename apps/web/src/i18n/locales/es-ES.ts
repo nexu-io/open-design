@@ -1203,6 +1203,7 @@ export const esES: Dict = {
   'homeWorkingDir.hint': 'Permite al agente leer esta carpeta local (no se importa a Design Files)',
   'homeWorkingDir.missing': 'Esta carpeta de trabajo ya no existe: elige otra',
   'homeWorkingDir.applyFailed': 'No se pudo establecer el directorio de trabajo: puede que la carpeta ya no exista',
+  'homeWorkingDir.applyFailedWithReason': 'Unable to set the working directory: {reason}',
   'workingDirPicker.title': 'Carpeta',
   'workingDirPicker.homeTitle': 'Guardado en el almacenamiento local: haz clic para elegir una carpeta',
   'workingDirPicker.processing': 'Procesando…',

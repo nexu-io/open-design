@@ -1192,6 +1192,7 @@ export const it: Dict = {
   'homeWorkingDir.hint': 'Consenti all\'agente di leggere questa cartella locale (non viene importata in Design Files)',
   'homeWorkingDir.missing': 'Questa cartella di lavoro non esiste più — scegline un\'altra',
   'homeWorkingDir.applyFailed': 'Impossibile impostare la directory di lavoro — la cartella potrebbe non esistere più',
+  'homeWorkingDir.applyFailedWithReason': 'Unable to set the working directory: {reason}',
   'workingDirPicker.title': 'Cartella',
   'workingDirPicker.homeTitle': 'Salvato nella memoria locale — clicca per scegliere una cartella',
   'workingDirPicker.processing': 'Elaborazione in corso…',

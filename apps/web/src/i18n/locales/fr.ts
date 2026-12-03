@@ -1192,6 +1192,7 @@ export const fr: Dict = {
   'homeWorkingDir.hint': 'Autoriser l’agent à lire ce dossier local (sans l’importer dans les fichiers de design)',
   'homeWorkingDir.missing': 'Ce dossier de travail n’existe plus — choisissez-en un autre',
   'homeWorkingDir.applyFailed': 'Impossible de définir le dossier de travail — le dossier n’existe peut-être plus',
+  'homeWorkingDir.applyFailedWithReason': 'Unable to set the working directory: {reason}',
   'workingDirPicker.title': 'Dossier',
   'workingDirPicker.homeTitle': 'Enregistré dans le stockage local — cliquez pour choisir un dossier',
   'workingDirPicker.processing': 'Traitement…',
