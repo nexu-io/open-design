@@ -3534,21 +3534,23 @@ async function renderAIHubMixVideo(
 }
 
 // ---------------------------------------------------------------------------
-// Provider: FishAudio — Speech-1.x family text-to-speech (synchronous).
+// Provider: FishAudio — text-to-speech (synchronous).
 //
 // Docs: https://docs.fish.audio — POST /v1/tts with a JSON body.
+// The model is selected by the `model` request header, not by a body
+// field: a request without the header, or with a value Fish does not
+// recognise, is synthesized with Fish's fallback model (`s2.1-pro`).
 // FishAudio returns the audio bytes directly (Content-Type: audio/mpeg
 // for mp3, audio/wav for wav) rather than wrapping them in JSON, so we
 // stream the body straight into a Buffer. The catalogue id we expose
-// as `fish-speech-2` resolves to `speech-1.6` (their newer model) on
-// the wire; older builds can paste `speech-1.5` via the model picker
-// once arbitrary model ids are accepted.
+// as `fish-speech-2` resolves to `s3-pro`, Fish's recommended model;
+// a model alias can send any other Fish model id instead.
 // ---------------------------------------------------------------------------
 
 const FISHAUDIO_DEFAULT_BASE_URL = 'https://api.fish.audio';
 
 const FISHAUDIO_TTS_MODEL_MAP = {
-  'fish-speech-2': 'speech-1.6',
+  'fish-speech-2': 's3-pro',
 } as Record<string, string>;
 
 async function renderFishAudioTTS(ctx: MediaContext, credentials: ProviderConfig): Promise<RenderResult> {
@@ -3575,7 +3577,6 @@ async function renderFishAudioTTS(ctx: MediaContext, credentials: ProviderConfig
     text,
     format: 'mp3',
     mp3_bitrate: 128,
-    model: wireModel,
     normalize: true,
     latency: 'normal',
   };
@@ -3588,6 +3589,7 @@ async function renderFishAudioTTS(ctx: MediaContext, credentials: ProviderConfig
     headers: {
       authorization: `Bearer ${credentials.apiKey}`,
       'content-type': 'application/json',
+      model: wireModel,
     },
     body: JSON.stringify(body),
   }));
