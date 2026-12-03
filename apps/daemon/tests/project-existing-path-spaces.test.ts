@@ -54,6 +54,21 @@ describe('existing project paths containing spaces (#9772)', () => {
     await expect(resolveExistingAwarePath(dir, '/etc/passwd')).rejects.toThrow();
   });
 
+  it('never keeps an existing hidden segment verbatim', async () => {
+    await mkdir(path.join(dir, '.git', 'hooks'), { recursive: true });
+    expect(await resolveExistingAwarePath(dir, '.git/hooks/pre-commit')).toBe('_git/hooks/pre-commit');
+    const { relDir } = await ensureProjectSubdir(root, projectId, '.git/hooks');
+    expect(relDir).toBe('_git/hooks');
+    expect(await readdir(path.join(dir, '.git', 'hooks'))).toEqual([]);
+  });
+
+  it('sanitizes a raw segment too long for the filesystem instead of failing', async () => {
+    const longName = `a${' '.repeat(300)}b.html`;
+    expect(await resolveExistingAwarePath(dir, longName)).toBe('a-b.html');
+    const meta = await writeProjectFile(root, projectId, `My Folder/${longName}`, 'x');
+    expect(meta.name).toBe('My Folder/a-b.html');
+  });
+
   it('writeProjectFile updates an existing spaced file in place', async () => {
     const meta = await writeProjectFile(root, projectId, 'Home Page.html', 'updated');
     expect(meta.name).toBe('Home Page.html');

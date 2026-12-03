@@ -1531,27 +1531,40 @@ export function sanitizePath(raw) {
 // `My Folder/new page.html` keeps the folder and yields `My Folder/new-page.html`.
 // Validation (traversal, absolute paths, reserved segments) still applies to
 // the whole path, and callers still confine the result with resolveSafeReal.
+// Hidden segments (`.git`, `.env`, ...) are never kept verbatim, even when they
+// exist: sanitizeName maps them to `_git` etc., which keeps writes and uploads
+// out of hidden directories of imported folders, as before.
 export async function resolveExistingAwarePath(dir, raw) {
   const parts = validateProjectPath(raw).split('/');
   const out = [];
   let cursor = dir;
   let existing = true;
   for (const part of parts) {
-    if (existing) {
+    if (existing && !part.startsWith('.')) {
       const candidate = path.join(cursor, part);
-      try {
-        await lstat(candidate);
+      if (await segmentExists(candidate)) {
         out.push(part);
         cursor = candidate;
         continue;
-      } catch (err) {
-        if (!err || (err.code !== 'ENOENT' && err.code !== 'ENOTDIR')) throw err;
-        existing = false;
       }
     }
+    existing = false;
     out.push(sanitizeName(part));
   }
   return out.join('/');
+}
+
+// A raw segment the filesystem cannot represent (ENAMETOOLONG) or that sits
+// under a non-directory (ENOTDIR) does not exist, so its sanitized form, which
+// may be shorter, is used instead.
+async function segmentExists(candidate) {
+  try {
+    await lstat(candidate);
+    return true;
+  } catch (err) {
+    if (err && (err.code === 'ENOENT' || err.code === 'ENOTDIR' || err.code === 'ENAMETOOLONG')) return false;
+    throw err;
+  }
 }
 
 // Route-facing wrapper: resolves the project directory first.
