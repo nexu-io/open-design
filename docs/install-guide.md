@@ -21,10 +21,10 @@ The supported Linux path requires Docker with the Compose v2 plugin. On macOS, t
 | Platform | Minimum version | Install |
 |----------|----------------|---------|
 | Docker Engine | 24.0 | [docs.docker.com/engine/install](https://docs.docker.com/engine/install/) |
-| Docker Compose plugin | 2.20 | Bundled with Docker Desktop; `apt install docker-compose-plugin` on Linux |
+| Docker Compose plugin | 2.20 | Bundled with Docker Desktop; `apt install docker-compose-plugin` on Debian/Ubuntu, `zypper install docker-compose` on openSUSE |
 | Docker Desktop (macOS/Windows) | 4.25 | [docker.com/products/docker-desktop](https://www.docker.com/products/docker-desktop/) |
 
-The installer checks for Docker or Podman and, on Ubuntu/Debian, Fedora, and macOS with Homebrew, offers to install Docker after confirmation; otherwise it prints the manual installation guidance. Use `--skip-docker-install` to skip the prompt. Linux uses the Docker Compose v2 override and therefore requires `docker compose` v2.17 or later.
+The installer checks for Docker or Podman and, on Ubuntu/Debian, Fedora, openSUSE, and macOS with Homebrew, offers to install Docker after confirmation; otherwise it prints the manual installation guidance. Use `--skip-docker-install` to skip the prompt. Linux uses the Docker Compose v2 override and therefore requires `docker compose` v2.17 or later.
 
 > **MCP note:** Docker/Compose installs run the daemon inside the container. The MCP client snippets shown in Settings are stdio/local-path based and require a local/source install for now. Container-friendly MCP transport will be added in a follow-up.
 
