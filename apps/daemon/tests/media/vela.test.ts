@@ -990,9 +990,9 @@ describe('Vela media provider', () => {
     const submit = runVelaCommandMock.mock.calls.find(([args]) => args[0] === 'video' && args[1] === 'gen')![0] as string[];
     expect(valueAfter(submit, '--model')).toBe('doubao-seedance-2-5-260628');
     expect(valueAfter(submit, '--duration')).toBe('15');
-    expect(submit).toContain('--generate-audio');
+    expect(submit).not.toContain('--generate-audio');
 
-    // Accepts 3s for wan-2.7 (2-15s) and passes `--generate-audio` for vela-cli 0.1.10 compatibility.
+    // Accepts 3s for wan-2.7 (2-15s) and omits `--generate-audio` so vela-cli 0.1.13 lets server defaults govern.
     process.env.OD_MEDIA_MODEL_ALIASES = JSON.stringify({
       'vela/doubao-seedance-2-0-260128': 'wan-2.7',
     });
@@ -1009,7 +1009,7 @@ describe('Vela media provider', () => {
       .at(-1)![0] as string[];
     expect(valueAfter(wanSubmit, '--model')).toBe('wan-2.7');
     expect(valueAfter(wanSubmit, '--duration')).toBe('3');
-    expect(wanSubmit).toContain('--generate-audio');
+    expect(wanSubmit).not.toContain('--generate-audio');
   });
 
   it('supports dynamic vela/* video models, validates ratios/resolutions/max_input_images, and refreshes on cache miss', async () => {
@@ -1111,7 +1111,7 @@ describe('Vela media provider', () => {
     expect(valueAfter(magiSubmit, '--resolution')).toBe('1080P');
     expect(valueAfter(magiSubmit, '--duration')).toBe('8');
 
-    // Unqualified magi-2 call omits --ratio, --resolution, and --duration so server defaults govern.
+    // Unqualified magi-2 call omits --ratio, --resolution, --duration, and --generate-audio so server defaults govern.
     await generateMedia({
       ...baseArgs(),
       surface: 'video',
@@ -1125,6 +1125,7 @@ describe('Vela media provider', () => {
     expect(defaultSubmit).not.toContain('--ratio');
     expect(defaultSubmit).not.toContain('--resolution');
     expect(defaultSubmit).not.toContain('--duration');
+    expect(defaultSubmit).not.toContain('--generate-audio');
 
     const refreshed = await fetchVelaMediaCatalogue({ workspaceId: 'ws-1' });
     expect(refreshed.video).toEqual([
