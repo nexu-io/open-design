@@ -40,7 +40,10 @@ export const piAgentDef = {
       { id: 'google/gemini-2.5-pro', label: 'Gemini 2.5 Pro (google)' },
       { id: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash (google)' },
     ],
-    // Thinking level presets mapped to pi's --thinking flag.
+    // Thinking level presets mapped to pi's --thinking flag. Must stay in
+    // lockstep with pi's VALID_THINKING_LEVELS (off … xhigh, max since pi
+    // 1.7.0 and unchanged through 1.8.0); pi clamps the level to the
+    // model's capabilities upstream.
     reasoningOptions: [
       { id: 'default', label: 'Default' },
       { id: 'off', label: 'Off' },
@@ -49,6 +52,7 @@ export const piAgentDef = {
       { id: 'medium', label: 'Medium' },
       { id: 'high', label: 'High' },
       { id: 'xhigh', label: 'XHigh' },
+      { id: 'max', label: 'Max' },
     ],
     // pi's RPC mode drives the entire conversation over stdio JSON-RPC.
     // The daemon sends a `prompt` command and pi streams back typed events.

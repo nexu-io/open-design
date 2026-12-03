@@ -110,7 +110,7 @@ Ce processus est ouvert et extensible. OpenDesign est sous licence Apache 2.0 et
 | [Trae](https://www.trae.ai/) | ✅ Pris en charge | `od mcp install trae` |
 | [Kimi CLI](https://github.com/MoonshotAI/kimi-cli) | ✅ Pris en charge | `od mcp install kimi` |
 | [Kiro](https://kiro.dev) | ✅ Pris en charge | `od mcp install kiro` |
-| [Pi Agent](https://github.com/badlogic/pi-mono) | ✅ Pris en charge | `od mcp install pi` |
+| [Pi Agent](https://github.com/earendil-works/pi) | ✅ Pris en charge | `od mcp install pi` |
 | [Mistral Vibe CLI](https://github.com/mistralai/mistral-vibe) | ✅ Pris en charge | `od mcp install vibe` |
 | [Hermes Agent](https://github.com/nousresearch/hermes-agent) | ✅ Pris en charge | `od mcp install hermes` |
 
