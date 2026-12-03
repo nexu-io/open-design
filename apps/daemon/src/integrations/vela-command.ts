@@ -386,6 +386,7 @@ export function runVelaCommand(
         encoding: 'utf8',
         maxBuffer: options.maxBuffer ?? 16 * 1024 * 1024,
         windowsVerbatimArguments: invocation.windowsVerbatimArguments,
+        windowsHide: true,
       },
       (error, stdout, stderr) => {
         if (terminating) return;

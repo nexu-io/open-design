@@ -1,19 +1,13 @@
 // @vitest-environment jsdom
-//
-// Product removed the theme setting outright: the workspace surfaces have no
-// dark tokens, so offering dark mode only produced a broken-looking app. Two
-// surfaces used to write `config.theme` — the Settings → General appearance
-// segmented control and the onboarding welcome page's sun/moon toggle. These
-// specs pin both as gone, so a later refactor cannot quietly reintroduce a
-// path back into dark mode.
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EntryShell } from '../../src/components/EntryShell';
 import { SettingsDialog } from '../../src/components/SettingsDialog';
 import { I18nProvider } from '../../src/i18n';
 import { DEFAULT_CONFIG } from '../../src/state/config';
+import { APP_THEMES, getAppTheme } from '../../src/state/theme-registry';
 import type { AgentInfo, AppConfig } from '../../src/types';
 
 const analyticsMocks = vi.hoisted(() => ({
@@ -39,8 +33,6 @@ const AGENTS: AgentInfo[] = [
   { id: 'codex', name: 'Codex', bin: 'codex', available: true },
 ];
 
-const THEME_CONTROL_LABELS = ['System', 'Light', 'Dark'];
-
 const originalResizeObserver = globalThis.ResizeObserver;
 
 class ResizeObserverMock {
@@ -49,8 +41,14 @@ class ResizeObserverMock {
   unobserve() {}
 }
 
+function clearDocumentAppearance(): void {
+  document.documentElement.removeAttribute('data-theme');
+  document.documentElement.removeAttribute('data-theme-id');
+}
+
 afterEach(() => {
   cleanup();
+  clearDocumentAppearance();
   globalThis.ResizeObserver = originalResizeObserver;
   analyticsMocks.track.mockReset();
 });
@@ -60,13 +58,13 @@ beforeEach(() => {
   analyticsMocks.track.mockReset();
 });
 
-describe('Settings → General (theme setting removed)', () => {
-  function renderGeneralSettings() {
+describe('Settings → Appearance', () => {
+  function renderSettings(initial: Partial<AppConfig> = {}) {
     return render(
       <I18nProvider initial="en">
         <SettingsDialog
           presentation="page"
-          initial={{ ...DEFAULT_CONFIG }}
+          initial={{ ...DEFAULT_CONFIG, ...initial }}
           agents={AGENTS}
           daemonLive
           appVersionInfo={null}
@@ -80,26 +78,50 @@ describe('Settings → General (theme setting removed)', () => {
     );
   }
 
-  it('renders no appearance group', () => {
-    renderGeneralSettings();
+  it('exposes an Appearance nav item that opens the six-theme picker', () => {
+    renderSettings();
 
-    expect(screen.queryByRole('group', { name: 'Appearance' })).toBeNull();
+    fireEvent.click(screen.getByTestId('settings-nav-appearance'));
+
+    expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeTruthy();
+    for (const theme of APP_THEMES) {
+      expect(screen.getByTestId(`settings-theme-${theme.id}`)).toBeTruthy();
+    }
+    expect(screen.getAllByRole('radio')).toHaveLength(APP_THEMES.length);
   });
 
-  it('renders no System / Light / Dark theme buttons', () => {
-    renderGeneralSettings();
+  it('previews a picked theme on the document immediately', () => {
+    renderSettings();
 
-    for (const label of THEME_CONTROL_LABELS) {
-      expect(screen.queryByRole('button', { name: label })).toBeNull();
-    }
+    fireEvent.click(screen.getByTestId('settings-nav-appearance'));
+    fireEvent.click(screen.getByTestId('settings-theme-midnight'));
+
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(document.documentElement.getAttribute('data-theme-id')).toBe('midnight');
+    expect(document.documentElement.style.getPropertyValue('--accent')).toBe(
+      getAppTheme('midnight').accent,
+    );
+  });
+
+  it('restores the saved theme when the dialog unmounts', () => {
+    const view = renderSettings({ theme: 'sepia', accentColor: '#123456' });
+
+    fireEvent.click(screen.getByTestId('settings-nav-appearance'));
+    fireEvent.click(screen.getByTestId('settings-theme-midnight'));
+    expect(document.documentElement.getAttribute('data-theme-id')).toBe('midnight');
+
+    view.unmount();
+
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(document.documentElement.getAttribute('data-theme-id')).toBe('sepia');
+    expect(document.documentElement.style.getPropertyValue('--accent')).toBe(
+      '#123456',
+    );
   });
 
   it('keeps the neighbouring General settings intact', () => {
-    renderGeneralSettings();
+    renderSettings();
 
-    // The language select and the system-preferences block share the General
-    // page with the removed appearance control; deleting the theme picker must
-    // not take them along.
     expect(screen.getByRole('combobox', { name: 'Language' })).toBeTruthy();
   });
 });
@@ -166,13 +188,5 @@ describe('Onboarding welcome (theme toggle removed)', () => {
 
     expect(container.querySelector('.onboarding-cloud__pane')).not.toBeNull();
     expect(container.querySelector('.onboarding-cloud__theme')).toBeNull();
-  });
-
-  it('exposes no theme control by accessible name', () => {
-    renderOnboarding();
-
-    for (const label of THEME_CONTROL_LABELS) {
-      expect(screen.queryByRole('button', { name: label })).toBeNull();
-    }
   });
 });

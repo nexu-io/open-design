@@ -29,7 +29,7 @@ export function managedYtDlpPath(toolsDir: string, platform: string = process.pl
 
 function runs(executable: string): Promise<boolean> {
   return new Promise((resolve) => {
-    const child = spawn(executable, ['--version'], { stdio: 'ignore' });
+    const child = spawn(executable, ['--version'], { stdio: 'ignore', windowsHide: true });
     const timer = setTimeout(() => { child.kill('SIGKILL'); resolve(false); }, 60_000);
     child.on('error', () => { clearTimeout(timer); resolve(false); });
     child.on('close', (code) => { clearTimeout(timer); resolve(code === 0); });
