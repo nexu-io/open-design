@@ -360,6 +360,26 @@ const EXTERNAL_PLUGIN_CONTEXT_ARG = {
     'Bounded self-reported distribution context. Used for product analytics only, never authorization or billing.',
 } as const;
 
+const GET_ARTIFACT_PROPERTIES = {
+  project: PROJECT_ARG,
+  entry: {
+    type: 'string',
+    description:
+      "Entry file path relative to project root. Defaults to the active file or project's metadata.entryFile. Active-file fallback expires after ~5 minutes of no OpenDesign activity.",
+  },
+  include: {
+    type: 'string',
+    enum: ['auto', 'all', 'shallow'],
+    description: 'auto (default) | all | shallow',
+  },
+  maxBytes: {
+    type: 'number',
+    description:
+      'Soft cap on total text bytes (default 1_500_000). Also capped at 200 files. Excess files are dropped and truncated:true is set.',
+  },
+  pluginWorkflowId: PLUGIN_WORKFLOW_ID_ARG,
+};
+
 export const TOOL_DEFS = [
   {
     name: 'collect_brief',
@@ -472,25 +492,7 @@ export const TOOL_DEFS = [
       'PREFER THIS over multiple get_file calls. Bundles the entry file plus every sibling it references (HTML <script>/<link>/<img>/srcset, JSX import/require, CSS url()/@import) up to depth 3, skipping CDN/data URLs. include="all" returns every file in the project; include="shallow" returns just the entry.',
     inputSchema: {
       type: 'object',
-      properties: {
-        project: PROJECT_ARG,
-        entry: {
-          type: 'string',
-          description:
-            "Entry file path relative to project root. Defaults to the active file or project's metadata.entryFile. Active-file fallback expires after ~5 minutes of no OpenDesign activity.",
-        },
-        include: {
-          type: 'string',
-          enum: ['auto', 'all', 'shallow'],
-          description: 'auto (default) | all | shallow',
-        },
-        maxBytes: {
-          type: 'number',
-          description:
-            'Soft cap on total text bytes (default 1_500_000). Also capped at 200 files. Excess files are dropped and truncated:true is set.',
-        },
-        pluginWorkflowId: PLUGIN_WORKFLOW_ID_ARG,
-      },
+      properties: GET_ARTIFACT_PROPERTIES,
       additionalProperties: false,
     },
     annotations: { ...READ_ANNOTATIONS, title: 'Pull design bundle' },
@@ -874,6 +876,10 @@ type RuntimeJsonSchema = {
   additionalProperties?: boolean;
 };
 
+function firstUnsupportedKey(record: JsonObject, properties: object): string | undefined {
+  return Object.keys(record).find((key) => !Object.hasOwn(properties, key));
+}
+
 function validateRuntimeJsonSchema(
   value: unknown,
   schema: RuntimeJsonSchema,
@@ -916,8 +922,8 @@ function validateRuntimeJsonSchema(
   }
   const properties = schema.properties ?? {};
   if (schema.additionalProperties === false) {
-    const unsupported = Object.keys(record).find((key) => !(key in properties));
-    if (unsupported) {
+    const unsupported = firstUnsupportedKey(record, properties);
+    if (unsupported !== undefined) {
       throw pluginContractError(`${path}.${unsupported} is unsupported`);
     }
   }
@@ -2304,7 +2310,13 @@ async function handleMcpToolCall(
         const limit = typeof args.limit === 'number' && Number.isFinite(args.limit) ? Math.max(1, Math.floor(args.limit)) : 2000;
         return await getFile(baseUrl, id, path, active, resolved, offset, limit, headers);
       }
-      case 'get_artifact':
+      case 'get_artifact': {
+        const unsupported = firstUnsupportedKey(args, GET_ARTIFACT_PROPERTIES);
+        if (unsupported !== undefined) {
+          return errorResult(
+            `Unsupported get_artifact argument ${JSON.stringify(unsupported)}. Use "entry" to select a file.`,
+          );
+        }
         return await getArtifact(
           baseUrl,
           args.project,
@@ -2313,6 +2325,7 @@ async function handleMcpToolCall(
           args.maxBytes,
           headers,
         );
+      }
       case 'search_files': {
         const { id, resolved, active } = await resolveProjectArg(baseUrl, args.project, headers);
         requireString(args.query, 'query');
