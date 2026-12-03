@@ -3725,7 +3725,6 @@ export const ru: Dict = {
   "chat.runError.actionBlocked.messagesUnavailable": "Сейчас не удаётся прочитать диалог. Попробуйте ещё раз. Если ошибка повторится, обратитесь в поддержку.",
   'chat.runError.actionBlocked.billing': "Мы ещё определяем, какое рабочее пространство оплачивает этот проект. Повторите попытку чуть позже.",
   'chat.runError.actionBlocked.busy': "В этом диалоге ещё выполняется задача. Повтор станет доступен после её завершения.",
-  'chat.support.channel.feishu': "Сообщество в Feishu",
   'chat.support.channel.discord': "Discord",
   'chat.amrBalanceOwner.title': 'Недостаточно средств команды',
   'chat.amrBalanceOwner.message': 'У команды недостаточно средств. Попросите владельца рабочего пространства (Owner) пополнить баланс или повысить подписку.',

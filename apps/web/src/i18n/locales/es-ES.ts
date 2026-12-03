@@ -3736,7 +3736,6 @@ export const esES: Dict = {
   "chat.runError.actionBlocked.messagesUnavailable": "No se puede leer la conversación en este momento. Inténtalo de nuevo. Si vuelve a fallar, contacta con soporte.",
   'chat.runError.actionBlocked.billing': "Todavía estamos determinando qué espacio de trabajo paga este proyecto. Inténtalo de nuevo en un momento.",
   'chat.runError.actionBlocked.busy': "Esta conversación todavía tiene una tarea en curso. Podrás reintentar cuando termine.",
-  'chat.support.channel.feishu': "Comunidad de Feishu",
   'chat.support.channel.discord': "Discord",
   'chat.amrBalanceOwner.title': 'Saldo del equipo insuficiente',
   'chat.amrBalanceOwner.message': 'El saldo del equipo es insuficiente. Pide al Owner del espacio de trabajo que recargue o mejore la suscripción.',
