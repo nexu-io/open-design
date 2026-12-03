@@ -104,6 +104,27 @@ describe('od:// protocol proxy', () => {
     expect(await response.text()).toBe('plain-after-decode');
   });
 
+  it('keeps content-length on unencoded range responses so media stays seekable (issue #9713)', async () => {
+    const fetchImpl: typeof fetch = async () =>
+      new Response('0123', {
+        status: 206,
+        headers: {
+          'content-type': 'video/mp4',
+          'accept-ranges': 'bytes',
+          'content-range': 'bytes 0-3/10',
+          'content-length': '4',
+        },
+      });
+
+    const request = new Request('od://app/clip.mp4', { headers: { range: 'bytes=0-3' } });
+    const response = await handleOdRequest(request, 'http://127.0.0.1:17579/', fetchImpl);
+
+    expect(response.status).toBe(206);
+    expect(response.headers.get('content-range')).toBe('bytes 0-3/10');
+    expect(response.headers.get('content-length')).toBe('4');
+    expect(await response.text()).toBe('0123');
+  });
+
   it('stamps CORS allowance on bodyless upstream responses too', async () => {
     const fetchImpl: typeof fetch = async () => new Response(null, { status: 204 });
 
