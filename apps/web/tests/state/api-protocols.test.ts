@@ -4,6 +4,7 @@ import {
   SUGGESTED_MODELS_BY_PROTOCOL,
 } from '../../src/state/apiProtocols';
 import { KNOWN_PROVIDERS } from '../../src/state/config';
+import { byokProviderRequiresApiKey } from '../../src/utils/byokProvider';
 
 describe('apiProtocols table consistency', () => {
   it('FAST_MODEL_BY_PROTOCOL.google is one of the live suggested models', () => {
@@ -42,5 +43,27 @@ describe('apiProtocols table consistency', () => {
     });
     expect(atlasCloudProvider?.preferredModels).toContain('qwen/qwen3.5-flash');
     expect(atlasCloudProvider?.preferredModels).toContain('deepseek-ai/deepseek-v4-flash');
+  });
+
+  it('keeps the OmniRoute preset on the local OpenAI-compatible router', () => {
+    const omniRouteProvider = KNOWN_PROVIDERS.find(
+      (provider) =>
+        provider.protocol === 'openai' &&
+        provider.baseUrl === 'http://localhost:20128/v1',
+    );
+
+    expect(omniRouteProvider).toMatchObject({
+      label: 'OmniRoute',
+      apiKeyConsoleLink: {
+        host: 'localhost:20128',
+        url: 'http://localhost:20128/dashboard/api-manager',
+      },
+    });
+    expect(omniRouteProvider?.preferredModels[0]).toBe('auto');
+    // Keys are created in the OmniRoute dashboard, so the preset keeps the
+    // default key requirement. Keyless local endpoints are handled by #9584.
+    expect(
+      byokProviderRequiresApiKey('openai', omniRouteProvider, 'http://localhost:20128/v1'),
+    ).toBe(true);
   });
 });

@@ -957,6 +957,31 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
     );
   });
 
+  it('offers OmniRoute as a local OpenAI-compatible gateway preset', () => {
+    renderSettingsDialog({
+      apiProtocol: 'openai',
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'gpt-4o',
+      apiProviderBaseUrl: 'https://api.openai.com/v1',
+    });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'OpenAI' }));
+    selectGatewayPreset('OmniRoute');
+
+    expect(screen.getByRole('combobox', { name: 'Model' }).textContent).toContain('auto');
+    expect((screen.getByLabelText('Base URL') as HTMLInputElement).value).toBe(
+      'http://localhost:20128/v1',
+    );
+    expect(screen.getByRole('link', { name: 'Get key ↗' }).getAttribute('href')).toBe(
+      'http://localhost:20128/dashboard/api-manager',
+    );
+  });
+
+  // Switching presets inside the OpenAI tab keeps the previous provider's key
+  // (reported in #8457 QA). That affects every OpenAI-compatible preset, this
+  // one included, and needs its own fix.
+  it.todo('clears the previous key when switching to the OmniRoute preset (#8457)');
+
   it('keeps Anthropic-compatible gateway presets selectable', () => {
     renderSettingsDialog();
 
