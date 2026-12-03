@@ -1192,6 +1192,7 @@ export const ko: Dict = {
   'homeWorkingDir.hint': '에이전트가 이 로컬 폴더를 읽도록 허용합니다 (Design Files로 가져오지 않음)',
   'homeWorkingDir.missing': '이 작업 폴더가 더 이상 존재하지 않습니다 — 다른 폴더를 선택하세요',
   'homeWorkingDir.applyFailed': '작업 디렉터리를 설정할 수 없습니다 — 폴더가 더 이상 존재하지 않을 수 있습니다',
+  'homeWorkingDir.applyFailedWithReason': '작업 디렉터리를 설정할 수 없습니다: {reason}',
   'workingDirPicker.title': '폴더',
   'workingDirPicker.homeTitle': '로컬 저장소에 저장됨 — 클릭하여 폴더 선택',
   'workingDirPicker.processing': '처리 중…',

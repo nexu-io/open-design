@@ -1192,6 +1192,7 @@ export const th: Dict = {
   'homeWorkingDir.hint': 'ให้เอเจนต์อ่านโฟลเดอร์ในเครื่องนี้ได้ (ไม่นำเข้าสู่ Design Files)',
   'homeWorkingDir.missing': 'โฟลเดอร์ทำงานนี้ไม่มีอยู่แล้ว — โปรดเลือกโฟลเดอร์อื่น',
   'homeWorkingDir.applyFailed': 'ไม่สามารถตั้งค่าไดเรกทอรีทำงานได้ — โฟลเดอร์อาจไม่มีอยู่แล้ว',
+  'homeWorkingDir.applyFailedWithReason': 'Couldn't set the working directory: {reason}',
   'workingDirPicker.title': 'โฟลเดอร์',
   'workingDirPicker.homeTitle': 'บันทึกในที่จัดเก็บในเครื่อง — คลิกเพื่อเลือกโฟลเดอร์',
   'workingDirPicker.processing': 'กำลังประมวลผล…',

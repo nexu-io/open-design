@@ -1192,6 +1192,7 @@ export const pl: Dict = {
   'homeWorkingDir.hint': 'Pozwól agentowi czytać ten lokalny folder (nie jest importowany do Design Files)',
   'homeWorkingDir.missing': 'Ten folder roboczy już nie istnieje — wybierz inny',
   'homeWorkingDir.applyFailed': 'Nie udało się ustawić katalogu roboczego — folder mógł przestać istnieć',
+  'homeWorkingDir.applyFailedWithReason': 'Couldn't set the working directory: {reason}',
   'workingDirPicker.title': 'Folder',
   'workingDirPicker.homeTitle': 'Zapisywane w pamięci lokalnej — kliknij, aby wybrać folder',
   'workingDirPicker.processing': 'Przetwarzanie…',

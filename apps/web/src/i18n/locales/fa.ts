@@ -1203,6 +1203,7 @@ export const fa: Dict = {
   'homeWorkingDir.hint': 'به عامل اجازه دهید این پوشه محلی را بخواند (به Design Files وارد نمی‌شود)',
   'homeWorkingDir.missing': 'این پوشه کاری دیگر وجود ندارد — پوشه دیگری انتخاب کنید',
   'homeWorkingDir.applyFailed': 'تنظیم دایرکتوری کاری ممکن نبود — شاید پوشه دیگر وجود نداشته باشد',
+  'homeWorkingDir.applyFailedWithReason': 'Couldn't set the working directory: {reason}',
   'workingDirPicker.title': 'پوشه',
   'workingDirPicker.homeTitle': 'در ذخیره‌سازی محلی ذخیره می‌شود — برای انتخاب پوشه کلیک کنید',
   'workingDirPicker.processing': 'در حال پردازش…',

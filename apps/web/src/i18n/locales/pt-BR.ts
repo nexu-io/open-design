@@ -1192,6 +1192,7 @@ export const ptBR: Dict = {
   'homeWorkingDir.hint': 'Permite que o agente leia esta pasta local (não é importada para o Design Files)',
   'homeWorkingDir.missing': 'Esta pasta de trabalho não existe mais — escolha outra',
   'homeWorkingDir.applyFailed': 'Não foi possível definir o diretório de trabalho — a pasta pode não existir mais',
+  'homeWorkingDir.applyFailedWithReason': 'Couldn't set the working directory: {reason}',
   'workingDirPicker.title': 'Pasta',
   'workingDirPicker.homeTitle': 'Salvo no armazenamento local — clique para escolher uma pasta',
   'workingDirPicker.processing': 'Processando…',

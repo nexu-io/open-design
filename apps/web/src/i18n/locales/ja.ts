@@ -1192,6 +1192,7 @@ export const ja: Dict = {
   'homeWorkingDir.hint': 'エージェントにこのローカルフォルダの読み取りを許可します（Design Files にはインポートされません）',
   'homeWorkingDir.missing': 'この作業フォルダはもう存在しません — 別のフォルダを選んでください',
   'homeWorkingDir.applyFailed': '作業ディレクトリを設定できませんでした — フォルダが存在しない可能性があります',
+  'homeWorkingDir.applyFailedWithReason': '作業ディレクトリを設定できませんでした：{reason}',
   'workingDirPicker.title': 'フォルダ',
   'workingDirPicker.homeTitle': 'ローカルストレージに保存 — クリックしてフォルダを選択',
   'workingDirPicker.processing': '処理中…',

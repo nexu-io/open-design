@@ -1128,11 +1128,37 @@ export async function registerQueuedSubmission(
   } catch { return null; }
 }
 
-export async function patchProject(
+export interface ProjectPatchFailure {
+  code: string;
+  message: string;
+}
+
+async function readProjectPatchFailure(resp: Response): Promise<ProjectPatchFailure> {
+  try {
+    const body = (await resp.json()) as { error?: { code?: unknown; message?: unknown } };
+    const code = typeof body?.error?.code === 'string' && body.error.code
+      ? body.error.code
+      : `HTTP_${resp.status}`;
+    const message = typeof body?.error?.message === 'string' && body.error.message
+      ? body.error.message
+      : `HTTP ${resp.status}`;
+    return { code, message };
+  } catch {
+    return { code: `HTTP_${resp.status}`, message: `HTTP ${resp.status}` };
+  }
+}
+
+/**
+ * Same as {@link patchProject}, but keeps the daemon's structured error so a
+ * caller can show WHY the patch failed instead of a generic "did it work?".
+ * The daemon already answers `{ error: { code, message } }`; discarding it made
+ * every failure look like "the folder may no longer exist".
+ */
+export async function patchProjectDetailed(
   id: string,
   patch: ProjectPatch,
   workspaceContext?: WorkspaceCollabContext | null,
-): Promise<Project | null> {
+): Promise<{ project: Project; error?: undefined } | { project?: undefined; error: ProjectPatchFailure }> {
   try {
     const resp = await fetch(`/api/projects/${encodeURIComponent(id)}`, {
       method: 'PATCH',
@@ -1142,7 +1168,7 @@ export async function patchProject(
       },
       body: JSON.stringify(patch),
     });
-    if (!resp.ok) return null;
+    if (!resp.ok) return { error: await readProjectPatchFailure(resp) };
     const json = (await resp.json()) as { project: Project };
     // Any successful project patch can change fields rendered by the project
     // lists (name, metadata, updatedAt, bindings displayed on cards). A list
@@ -1156,10 +1182,24 @@ export async function patchProject(
     } else {
       evictCoalescedGet('local-projects');
     }
-    return json.project;
-  } catch {
-    return null;
+    return { project: json.project };
+  } catch (cause) {
+    return {
+      error: {
+        code: 'NETWORK_ERROR',
+        message: cause instanceof Error ? cause.message : String(cause),
+      },
+    };
   }
+}
+
+export async function patchProject(
+  id: string,
+  patch: ProjectPatch,
+  workspaceContext?: WorkspaceCollabContext | null,
+): Promise<Project | null> {
+  const result = await patchProjectDetailed(id, patch, workspaceContext);
+  return result.project ?? null;
 }
 
 /**
