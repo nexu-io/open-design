@@ -539,3 +539,37 @@ it('localizes every reset-card notice state and preserves placeholders', async (
     }
   }
 });
+
+it('keeps core French UI surfaces translated and free of known typos', async () => {
+  const dict = await loadDict('fr');
+  const translatedKeys: Array<keyof Dict> = [
+    'account.openFailed',
+    'common.dismiss',
+    'community.title',
+    'community.searchPlaceholder',
+    'community.typeSlides',
+    'community.typeLiveArtifact',
+    'comment.savePreviewNotReady',
+    'dsManager.shareToTeam',
+    'fileViewer.unifiedShareTab',
+    'fileViewer.unifiedExportTab',
+    'genui.acceptAll',
+    'mcp.pickTemplate',
+    'mcp.connected',
+    'mcp.disconnect',
+    'settings.workspace',
+    'settings.workspaceBilling',
+    'workspace.searchTabs',
+  ];
+  for (const key of translatedKeys) {
+    expect(dict[key], `fr.${key}`).toBeTruthy();
+    expect(dict[key], `fr.${key} should be translated`).not.toBe(en[key]);
+    expect(placeholders(dict[key]), `fr.${key} placeholders`).toEqual(placeholders(en[key]));
+  }
+  expect(dict['manualEdit.pageBaseSize']).toBe('Taille de police de base');
+  expect(dict['mcp.tokenExpires']).toBe('Le token expire le {time}.');
+  expect(dict['preview.replicateContentDesc']).not.toMatch(/recreer|previsualisation/i);
+  expect(dict['critiqueTheater.settingsEnabledDescription']).not.toMatch(/expédition/i);
+  expect(dict['labs.harnessTooltip']).not.toContain('d agent');
+  expect(dict['labs.harnessScope']).not.toContain('aujourd hui');
+});
