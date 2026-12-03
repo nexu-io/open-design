@@ -5,7 +5,17 @@ import {
 } from './helpers/test-helpers.js';
 import { writeAntigravityModelSelection } from '../../src/runtimes/defs/antigravity.js';
 import { parseOpenCodeModels } from '../../src/runtimes/defs/opencode.js';
+import {
+  dropRejectedListModelsFlag,
+  resolveListModelsArgs,
+} from '../../src/runtimes/detection.js';
+import {
+  createOpenCodeConfigHome,
+  openCodePrivateConfigHome,
+  releaseOpenCodeConfigHome,
+} from '../../src/runtimes/opencode-permissions.js';
 import { agentCapabilities } from '../../src/runtimes/capabilities.js';
+import { openCodeVersionCapabilities } from '../../src/runtimes/opencode-permissions.js';
 import {
   getRememberedLiveModels,
   rememberLiveModels,
@@ -77,13 +87,90 @@ test('cursor-agent declares the --trust capability probe (issue #4461 root cause
   assert.equal(cursorAgent.capabilityFlags?.['--trust'], 'trust');
 });
 
+test('opencode model listing recovers when the installed build rejects --verbose', () => {
+  // OpenCode 2.x answers `models --verbose` with this stderr and exit 1. The
+  // static catalog is the wrong answer for a working CLI, so drop exactly the
+  // rejected flag and retry once.
+  const rejected = Object.assign(new Error('Command failed'), {
+    stderr: 'ERROR\n  Unrecognized flag: --verbose in command opencode models\n',
+  });
+  assert.deepEqual(dropRejectedListModelsFlag(['models', '--verbose'], rejected), ['models']);
+  // Only a flag that is actually present may be dropped.
+  assert.equal(dropRejectedListModelsFlag(['models'], rejected), null);
+  // Unrelated failures keep their argv so the real error is not masked.
+  assert.equal(dropRejectedListModelsFlag(['models', '--verbose'], new Error('spawn ENOENT')), null);
+});
+
+test('BYOK OpenCode runs get a private config home under the daemon data root', () => {
+  const root = '/data/.od/agent-runtime/opencode/config-home';
+  const first = openCodePrivateConfigHome('6d1c2a3b-0000-4000-8000-000000000001', root);
+  const second = openCodePrivateConfigHome('6d1c2a3b-0000-4000-8000-000000000002', root);
+  assert.equal(first, `${root}/6d1c2a3b-0000-4000-8000-000000000001`);
+  assert.equal(first === second, false);
+  // A run id can never escape the root the daemon allocated.
+  assert.equal(openCodePrivateConfigHome('../../etc', root), `${root}/.._.._etc`);
+});
+
+test('BYOK OpenCode config home needs an explicit daemon data root', () => {
+  // The host temporary directory is not a daemon data root: in sandbox mode it
+  // is a host path outside the sandbox, and every run would leave a directory
+  // there instead of under OD_DATA_DIR.
+  assert.throws(() => openCodePrivateConfigHome('run-1', ''), /daemon data root/u);
+});
+
+test('BYOK OpenCode config home is released once and idempotently', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'od-opencode-config-home-'));
+  try {
+    const dir = await createOpenCodeConfigHome('run-1', root);
+    assert.equal(existsSync(dir), true);
+    releaseOpenCodeConfigHome(dir);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(existsSync(dir), false);
+    // The other exit path may release the same home again; that must be a no-op.
+    releaseOpenCodeConfigHome(dir);
+    releaseOpenCodeConfigHome(null);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('opencode args pass model-supported variants without changing the default argv', () => {
   agentCapabilities.delete('opencode');
   const prompt = 'design a dashboard';
   const baseArgs = opencode.buildArgs(prompt, [], [], {});
   assert.equal(opencode.promptViaStdin, true);
   assert.equal(opencode.reasoningOptions, undefined);
-  assert.deepEqual(opencode.listModels?.args, ['models', '--verbose']);
+  // Flag-level drift is version-driven: 2.x removed `--verbose`, so the
+  // resolver keeps v1's variant metadata without sending an unknown flag to a
+  // 2.x build.
+  const listArgs = opencode.listModels?.args;
+  assert.equal(typeof listArgs, 'function');
+  assert.deepEqual(
+    typeof listArgs === 'function' ? listArgs(undefined) : listArgs,
+    ['models', '--verbose'],
+  );
+  assert.deepEqual(
+    typeof listArgs === 'function' ? listArgs({ openCodeV2: true }) : listArgs,
+    ['models'],
+  );
+  // The caller resolves the same argv through the shared helper; 2.x must never
+  // be told about `--verbose`, which it rejects before printing a model.
+  assert.deepEqual(resolveListModelsArgs(opencode.listModels!, undefined), ['models', '--verbose']);
+  assert.deepEqual(
+    resolveListModelsArgs(opencode.listModels!, { openCodeV2: true }),
+    ['models'],
+  );
+  // Full detection knows the version before the `--help` probe settles and
+  // passes those caps in: a 2.x build must never be handed `--verbose`, not
+  // even once on a cold daemon.
+  assert.deepEqual(
+    resolveListModelsArgs(opencode.listModels!, openCodeVersionCapabilities('opencode v2.4.2')),
+    ['models'],
+  );
+  assert.deepEqual(
+    resolveListModelsArgs(opencode.listModels!, openCodeVersionCapabilities('1.14.3')),
+    ['models', '--verbose'],
+  );
   assert.equal(opencode.fallbackModels.find(
     (model) => model.id === 'openai/gpt-5.6-sol',
   )?.reasoningOptions, undefined);
@@ -245,8 +332,26 @@ test('opencode pins its workspace to the project cwd', () => {
   // made OpenCode adopt the whole Open Design repository as the workspace: it
   // wrote the deliverable at the repository root, the project stayed empty, and
   // the Run reported `no_artifact`.
-  const args = opencode.buildArgs('design a dashboard', [], [], {}, { cwd: '/projects/p1' });
-  assert.deepEqual(args, ['run', '--format', 'json', '--dir', '/projects/p1']);
+  // `--dir` is gated on the probed capability: only a CLI that advertises it
+  // gets the workspace pin. Seed the 1.x verdict this test describes.
+  agentCapabilities.set('opencode', { workspaceDir: true });
+  try {
+    const args = opencode.buildArgs('design a dashboard', [], [], {}, { cwd: '/projects/p1' });
+    assert.deepEqual(args, ['run', '--format', 'json', '--dir', '/projects/p1']);
+  } finally {
+    agentCapabilities.delete('opencode');
+  }
+});
+
+test('opencode omits --dir and runs standalone on the 2.x dialect', () => {
+  agentCapabilities.set('opencode', { openCodeV2: true, standalone: true });
+  try {
+    const args = opencode.buildArgs('design a dashboard', [], [], {}, { cwd: '/projects/p1' });
+    assert.equal(args.includes('--dir'), false);
+    assert.equal(args.includes('--standalone'), true);
+  } finally {
+    agentCapabilities.delete('opencode');
+  }
 });
 
 test('opencode omits --dir for a run with no project directory', () => {
@@ -588,6 +693,55 @@ test('qoder adapter does not define static secret env', () => {
     (qoder as TestAgentDef & { env?: Record<string, string> }).env?.QODER_PERSONAL_ACCESS_TOKEN,
     undefined,
   );
+});
+
+test('detectAgents keeps the live OpenCode catalog when 2.x rejects models --verbose', async () => {
+  // Regression seam for the reported catalog fallback: OpenCode 2.4.2 answers
+  // `models --verbose` with "Unrecognized flag" and prints nothing, so the whole
+  // listing used to be swallowed and replaced by the static hint list.
+  if (process.platform === 'win32') return;
+  const dir = mkdtempSync(join(tmpdir(), 'od-opencode-models-'));
+  const previousPath = process.env.PATH;
+  const previousAgentHome = process.env.OD_AGENT_HOME;
+  try {
+    writeFileSync(
+      join(dir, 'opencode'),
+      `#!/bin/sh
+case "$1" in
+  --version) echo "opencode v2.4.2" ;;
+  models)
+    if [ "$2" = "--verbose" ]; then
+      echo "Unrecognized flag: --verbose in command opencode models" >&2
+      exit 1
+    fi
+    echo "bifrost/tokenrouter/deepseek-v4.1-flash-1017-free"
+    ;;
+esac
+exit 0
+`,
+      { mode: 0o755 },
+    );
+    chmodSync(join(dir, 'opencode'), 0o755);
+    process.env.OD_AGENT_HOME = dir;
+    process.env.PATH = dir;
+    agentCapabilities.delete('opencode');
+
+    const agents = await detectAgents();
+    const detected = agents.find((agent) => agent.id === 'opencode');
+    assert.ok(detected);
+    assert.equal(detected.available, true);
+    assert.equal(detected.modelsSource, 'live');
+    assert.ok(
+      detected.models.some((model) => model.id === 'bifrost/tokenrouter/deepseek-v4.1-flash-1017-free'),
+      'the account catalog must survive a rejected optional flag',
+    );
+  } finally {
+    process.env.PATH = previousPath;
+    if (previousAgentHome === undefined) delete process.env.OD_AGENT_HOME;
+    else process.env.OD_AGENT_HOME = previousAgentHome;
+    agentCapabilities.delete('opencode');
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('detectAgents keeps qoder unavailable with fallback metadata when qodercli is missing', async () => {

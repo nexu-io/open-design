@@ -98,7 +98,15 @@ export type RuntimeContext = {
 export type RuntimeCapabilityMap = Record<string, boolean>;
 
 export type RuntimeListModels = {
-  args: string[];
+  /**
+   * Static argv, or a resolver that receives the detected capability map.
+   *
+   * Optional-flag drift between majors cannot be expressed by a static array:
+   * OpenCode 2.x dropped `models --verbose` and answers any build that still
+   * sends it with "Unrecognized flag: --verbose", which used to be swallowed by
+   * the caller's fallback and left the picker on the static hint list.
+   */
+  args: string[] | ((caps: RuntimeCapabilityMap | undefined) => string[]);
   timeoutMs?: number;
   parse: (stdout: string) => RuntimeModelOption[] | null;
 };
@@ -162,6 +170,14 @@ export type RuntimeAgentDef = {
   compatibilityProbe?: RuntimeCompatibilityProbe;
   helpArgs?: string[];
   capabilityFlags?: Record<string, string>;
+  // Capabilities implied by the probed CLI *version*, used as defaults under
+  // the `--help` probe. Some CLIs change their contract between major versions
+  // (flags removed, config schema renamed), and `--help` probing is a
+  // best-effort 5s read that can fail. When it does, a silent fallback to the
+  // old major's assumptions emits arguments and config the installed CLI
+  // rejects. Deriving the defaults from the version keeps the adapter correct
+  // even when the probe times out; probe results still win per flag.
+  versionCapabilities?: (version: string | null) => RuntimeCapabilityMap;
   // Flags the CLI accepts but omits from `--help`, so the substring scan in
   // `capabilityFlags` can never see them. Probed by invoking each flag with a
   // value it cannot possibly accept: a build that knows the flag rejects the

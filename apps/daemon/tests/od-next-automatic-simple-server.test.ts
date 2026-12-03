@@ -40,6 +40,7 @@ import { AGENT_DEFS } from '../src/runtimes/registry.js';
 import type { FrozenSkillPackageV1 } from '../src/strategies/od-next/frozen-skill-package.js';
 import { agentBinEnvKey } from '../src/runtimes/executables.js';
 import { execAgentFile } from '../src/runtimes/invocation.js';
+import { resolveListModelsArgs } from '../src/runtimes/detection.js';
 import {
   getInstalledPlugin,
   resolvePluginFolder,
@@ -189,9 +190,12 @@ describe('OD Next automatic production through the real server', () => {
       : await writeStrategyCodex(binDir);
     const def = AGENT_DEFS.find(agent => agent.id === 'codex')!;
     const probeDefinition = probe === 'models' ? def.listModels! : def.authProbe!;
+    const probeArgs: string[] = probe === 'models'
+      ? resolveListModelsArgs(def.listModels!, def.versionCapabilities?.(null) ?? undefined)
+      : (probeDefinition.args as string[]);
     // Use the real probe launcher: stdin stays open, as it does during detection.
     // The timeout is only a failure bound; successful probes exit on their own.
-    const { stdout } = await execAgentFile(fixture.bin, probeDefinition.args, {
+    const { stdout } = await execAgentFile(fixture.bin, probeArgs, {
       cwd: binDir,
       timeout: probeDefinition.timeoutMs,
     });
