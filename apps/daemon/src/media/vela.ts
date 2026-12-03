@@ -2,7 +2,8 @@ import { copyFile, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { IMAGE_MODELS, type MediaModel } from './models.js';
+import { IMAGE_MODELS, VIDEO_MODELS, type MediaModel } from './models.js';
+import { readVelaCredentialRevision } from '../integrations/vela.js';
 import {
   runVelaCommand,
   velaCommandStderr,
@@ -43,11 +44,8 @@ export interface VelaImageRenderInput {
 }
 
 /**
- * Video shares the image input shape but not its output vocabulary: it sends a
- * fixed `--resolution` and publishes no quality tier, so the inherited
- * `quality` and `resolution` fields are deliberately ignored here rather than
- * forwarded. Wiring them up needs the video capability envelope, which is a
- * separate change.
+ * Video shares the image input shape, validating `aspect`, `length`,
+ * `resolution`, and input image count against the published video capabilities.
  */
 export interface VelaVideoRenderInput extends VelaImageRenderInput {
   length: number | undefined;
@@ -64,18 +62,13 @@ type JsonRecord = Record<string, unknown>;
 
 const VELA_IMAGE_TIMEOUT_MS = 330_000;
 const VELA_MODELS_TIMEOUT_MS = 30_000;
+const VELA_CATALOGUE_CACHE_TTL_MS = 5 * 60_000;
 const VELA_VIDEO_SUBMIT_TIMEOUT_MS = 330_000;
 const DEFAULT_VELA_VIDEO_POLL_COMMAND_TIMEOUT_MS = 90_000;
 const DEFAULT_VELA_VIDEO_POLL_INTERVAL_MS = 5_000;
 const DEFAULT_VELA_VIDEO_TOTAL_TIMEOUT_MS = 15 * 60_000;
-const DEFAULT_VELA_VIDEO_RESOLUTION = '720p';
 const VELA_MAX_INPUT_IMAGES = 5;
 const VELA_VIDEO_RATIOS = new Set(['16:9', '9:16', '1:1']);
-const VELA_VIDEO_DEFAULT_AUDIO_MODELS = new Set([
-  'wan-2.7',
-  'doubao-seedance-2-5-260628',
-  'doubao-seedance-2-5-flash-261115',
-]);
 
 /** The installed local media runtime predates Vela's media command surface. */
 export const VELA_MEDIA_CLI_INCOMPATIBLE_CODE = 'MEDIA_CLI_INCOMPATIBLE';
@@ -652,23 +645,49 @@ export async function renderVelaVideo(
   input: VelaVideoRenderInput,
   runCommand: VelaCommandRunner = runVelaCommand,
 ): Promise<VelaRenderResult> {
-  assertInputImageCount(input.imageRefs);
-  const ratio = input.aspect ?? '16:9';
-  if (!VELA_VIDEO_RATIOS.has(ratio)) {
-    throw new Error(`Vela video only supports aspect ratios 16:9, 9:16, or 1:1; received ${ratio}`);
-  }
   if (input.length != null && (!Number.isInteger(input.length) || input.length <= 0)) {
     throw new Error(`Vela video duration must be a positive integer; received ${input.length}`);
   }
 
   const wireModel = wireModelForVela(input.model, input.wireModel);
-  const catalogue = await fetchVelaVideoCatalogue(input.workspaceId, runCommand);
-  const modelEntry = catalogue.find((entry) => entry.model === wireModel);
+  let { snapshot, fromCache } = await fetchVelaMediaCatalogueSnapshot(
+    { workspaceId: input.workspaceId },
+    runCommand,
+  );
+  let modelEntry = snapshot.videoEntries.find((entry) => entry.model === wireModel);
+  if (!modelEntry && fromCache) {
+    ({ snapshot } = await fetchVelaMediaCatalogueSnapshot(
+      { workspaceId: input.workspaceId, forceRefresh: true },
+      runCommand,
+    ));
+    modelEntry = snapshot.videoEntries.find((entry) => entry.model === wireModel);
+  }
   if (!modelEntry) {
     throw new VelaMediaError(`unknown or unavailable video model: ${wireModel}; no generation was submitted`, {
       code: 'MEDIA_MODEL_UNAVAILABLE', retryable: false,
     });
   }
+
+  const maxImages = modelEntry.maxInputImages ?? VELA_MAX_INPUT_IMAGES;
+  if (input.imageRefs.length > maxImages) {
+    throw new Error(
+      `Vela model ${wireModel} accepts at most ${maxImages} input image(s); received ${input.imageRefs.length}`,
+    );
+  }
+
+  const requestedAspect = input.aspect?.trim() || undefined;
+  const aspectExplicit = input.aspectExplicit ?? Boolean(requestedAspect);
+  let matchedRatio: string | undefined;
+  if (aspectExplicit && requestedAspect) {
+    const allowedRatios = modelEntry.ratios ?? [...VELA_VIDEO_RATIOS];
+    matchedRatio = matchPublishedValue(requestedAspect, allowedRatios);
+    if (!matchedRatio) {
+      throw new Error(
+        `Vela video model ${wireModel} does not support aspect ratio ${requestedAspect}; supported: ${allowedRatios.join(', ')}`,
+      );
+    }
+  }
+
   if (input.length != null) {
     if (!modelEntry.durations) {
       throw new Error(`Vela video catalogue has no usable durations for model ${wireModel}; no generation was submitted`);
@@ -679,6 +698,23 @@ export async function renderVelaVideo(
       );
     }
   }
+
+  const requestedResolution = input.resolution?.trim() || undefined;
+  let matchedResolution: string | undefined;
+  if (requestedResolution) {
+    if (!modelEntry.resolutions || modelEntry.resolutions.length === 0) {
+      throw new Error(
+        `Vela video model ${wireModel} does not publish supported resolutions, so resolution ${requestedResolution} cannot be requested`,
+      );
+    }
+    matchedResolution = matchPublishedValue(requestedResolution, modelEntry.resolutions);
+    if (!matchedResolution) {
+      throw new Error(
+        `Vela video model ${wireModel} does not support resolution ${requestedResolution}; supported: ${modelEntry.resolutions.join(', ')}`,
+      );
+    }
+  }
+
   const tempDir = await mkdtemp(path.join(os.tmpdir(), 'open-design-vela-video-'));
   const outputPath = path.join(tempDir, 'result.mp4');
   const startedAt = Date.now();
@@ -705,12 +741,9 @@ export async function renderVelaVideo(
       wireModel,
       '--prompt',
       input.prompt,
-      '--ratio',
-      ratio,
-      '--resolution',
-      DEFAULT_VELA_VIDEO_RESOLUTION,
+      ...(matchedRatio ? ['--ratio', matchedRatio] : []),
+      ...(matchedResolution ? ['--resolution', matchedResolution] : []),
       ...(input.length == null ? [] : ['--duration', String(input.length)]),
-      ...(VELA_VIDEO_DEFAULT_AUDIO_MODELS.has(wireModel) ? ['--generate-audio'] : []),
       ...(firstFrame ? ['--first-frame', firstFrame.abs] : []),
       ...references.flatMap((image) => ['--ref', image.abs]),
       '--no-wait',
@@ -750,9 +783,13 @@ export async function renderVelaVideo(
 
       if (lastStatus === 'succeeded') {
         const bytes = await readNonEmptyOutput(outputPath, 'video get');
+        const ratioLabel = matchedRatio ?? modelEntry.defaultRatio ?? 'model default ratio';
+        const durationValue = input.length ?? modelEntry.defaultDuration;
+        const durationLabel = durationValue != null ? `${durationValue}s` : 'model default duration';
+        const resolutionLabel = matchedResolution ?? modelEntry.defaultResolution ?? 'model default resolution';
         return {
           bytes,
-          providerNote: `vela/${wireModel} · ${ratio} · ${input.length ?? modelEntry.defaultDuration ?? 5}s · ${DEFAULT_VELA_VIDEO_RESOLUTION} default · ${bytes.length} bytes`,
+          providerNote: `vela/${wireModel} · ${ratioLabel} · ${durationLabel} · ${resolutionLabel} · ${bytes.length} bytes`,
           suggestedExt: '.mp4',
         };
       }
@@ -772,50 +809,257 @@ export async function renderVelaVideo(
   }
 }
 
+export interface VelaMediaCatalogue {
+  image: MediaModel[];
+  video: MediaModel[];
+}
+
 interface VelaVideoModelEntry {
   model: string;
   durations: number[] | null;
   defaultDuration: number | null;
+  ratios: string[] | null;
+  defaultRatio: string | null;
+  resolutions: string[] | null;
+  defaultResolution: string | null;
+  maxInputImages: number | null;
+  hasAudio: boolean;
 }
 
-function parsePublishedVideoDurations(
+interface VelaMediaCatalogueSnapshot extends VelaMediaCatalogue {
+  videoEntries: VelaVideoModelEntry[];
+}
+
+interface CatalogueCacheBucket {
+  cache: Map<string, { snapshot: VelaMediaCatalogueSnapshot; fetchedAt: number }>;
+  inFlight: Map<string, Promise<VelaMediaCatalogueSnapshot>>;
+}
+
+function createCatalogueCacheBucket(): CatalogueCacheBucket {
+  return {
+    cache: new Map(),
+    inFlight: new Map(),
+  };
+}
+
+const defaultCatalogueCache = createCatalogueCacheBucket();
+let customRunnerCatalogueCaches = new WeakMap<VelaCommandRunner, CatalogueCacheBucket>();
+
+export function resetVelaMediaCatalogueCacheForTests(): void {
+  defaultCatalogueCache.cache.clear();
+  defaultCatalogueCache.inFlight.clear();
+  customRunnerCatalogueCaches = new WeakMap();
+}
+
+function catalogueBucketFor(runCommand: VelaCommandRunner): CatalogueCacheBucket {
+  if (runCommand === runVelaCommand) return defaultCatalogueCache;
+  let bucket = customRunnerCatalogueCaches.get(runCommand);
+  if (!bucket) {
+    bucket = createCatalogueCacheBucket();
+    customRunnerCatalogueCaches.set(runCommand, bucket);
+  }
+  return bucket;
+}
+
+function catalogueCacheKey(workspaceId: string | undefined): string {
+  let revisionKey = '';
+  try {
+    revisionKey = JSON.stringify(readVelaCredentialRevision());
+  } catch {
+    revisionKey = '';
+  }
+  return `${revisionKey}|${workspaceId?.trim() ?? ''}`;
+}
+
+function parsePublishedNumberEnvelope(
   capabilities: JsonRecord | null,
-): { durations: number[] | null; defaultDuration: number | null } {
-  const raw = capabilities?.durations;
+  field: string,
+): { values: number[] | null; defaultValue: number | null } {
+  const raw = capabilities?.[field];
   const envelope = isRecord(raw) ? raw : null;
   const rawValues = Array.isArray(raw) ? raw : Array.isArray(envelope?.values) ? envelope.values : null;
-  if (!rawValues) return { durations: null, defaultDuration: null };
-  const durations = [...new Set(
+  if (!rawValues) return { values: null, defaultValue: null };
+  const values = [...new Set(
     rawValues.filter((value): value is number => typeof value === 'number' && Number.isInteger(value) && value > 0),
   )];
-  if (durations.length === 0) return { durations: null, defaultDuration: null };
-  const defaultDuration = typeof envelope?.default === 'number' && durations.includes(envelope.default)
+  if (values.length === 0) return { values: null, defaultValue: null };
+  const defaultValue = typeof envelope?.default === 'number' && values.includes(envelope.default)
     ? envelope.default
     : null;
-  return { durations, defaultDuration };
+  return { values, defaultValue };
 }
 
-async function fetchVelaVideoCatalogue(
-  workspaceId?: string,
+function parsePublishedStringEnvelope(
+  capabilities: JsonRecord | null,
+  field: string,
+): { values: string[] | null; defaultValue: string | null } {
+  const raw = capabilities?.[field];
+  const envelope = isRecord(raw) ? raw : null;
+  const rawValues = Array.isArray(raw) ? raw : Array.isArray(envelope?.values) ? envelope.values : null;
+  if (!rawValues) return { values: null, defaultValue: null };
+  const values = [...new Set(
+    rawValues
+      .map((value) => nonEmptyString(value))
+      .filter((value): value is string => value != null),
+  )];
+  if (values.length === 0) return { values: null, defaultValue: null };
+  const rawDefault = nonEmptyString(envelope?.default);
+  const defaultValue = rawDefault ? matchPublishedValue(rawDefault, values) ?? null : null;
+  return { values, defaultValue };
+}
+
+function parseVelaMediaCatalogueResponse(stdout: string): VelaMediaCatalogueSnapshot {
+  const response = parseJsonObject(stdout, 'media models');
+  if (!Array.isArray(response.models)) {
+    throw new Error('Vela media catalogue is unavailable: missing models');
+  }
+
+  const staticImageByWire = new Map(
+    IMAGE_MODELS.filter((model) => model.provider === 'vela').map((model) => [
+      model.id.replace(/^vela\//, ''),
+      model,
+    ]),
+  );
+  const staticVideoByWire = new Map(
+    VIDEO_MODELS.filter((model) => model.provider === 'vela').map((model) => [
+      model.id.replace(/^vela\//, ''),
+      model,
+    ]),
+  );
+
+  const seenImages = new Set<string>();
+  const seenVideos = new Set<string>();
+  const image: MediaModel[] = [];
+  const video: MediaModel[] = [];
+  const videoEntries: VelaVideoModelEntry[] = [];
+
+  for (const entry of response.models) {
+    if (!isRecord(entry) || entry.enabled === false) continue;
+    const wire = nonEmptyString(entry.model);
+    if (!wire) continue;
+    const capabilities = isRecord(entry.capabilities) ? entry.capabilities : null;
+    const displayName = nonEmptyString(entry.display_name) ?? nonEmptyString(entry.displayName);
+    const description =
+      nonEmptyString(entry.description)
+      ?? nonEmptyString(entry.llm_description)
+      ?? nonEmptyString(entry.llmDescription);
+
+    if (entry.kind === 'image') {
+      if (seenImages.has(wire)) continue;
+      seenImages.add(wire);
+      const known = staticImageByWire.get(wire);
+      const edits = capabilities && typeof capabilities.edits === 'boolean' ? capabilities.edits : null;
+      const baseCaps = known?.caps ?? ['t2i', 'i2i'];
+      const caps = edits === false ? baseCaps.filter((cap) => cap !== 'i2i') : baseCaps;
+      image.push({
+        id: known?.id ?? `vela/${wire}`,
+        label: known?.label ?? `${displayName ?? wire} (Cloud)`,
+        hint: known?.hint ?? description ?? 'OpenDesign Cloud · managed image generation and editing',
+        provider: 'vela',
+        caps,
+        ...(known?.default ? { default: true } : {}),
+      });
+    } else if (entry.kind === 'video') {
+      if (seenVideos.has(wire)) continue;
+      seenVideos.add(wire);
+      const known = staticVideoByWire.get(wire);
+      const durationsParsed = parsePublishedNumberEnvelope(capabilities, 'durations');
+      const ratiosParsed = parsePublishedStringEnvelope(capabilities, 'ratios');
+      const resolutionsParsed = parsePublishedStringEnvelope(capabilities, 'resolutions');
+      const maxInputImages =
+        capabilities
+        && typeof capabilities.max_input_images === 'number'
+        && Number.isInteger(capabilities.max_input_images)
+        && capabilities.max_input_images >= 0
+          ? capabilities.max_input_images
+          : null;
+      const hasAudio = capabilities != null && isRecord(capabilities.audio);
+
+      videoEntries.push({
+        model: wire,
+        durations: durationsParsed.values,
+        defaultDuration: durationsParsed.defaultValue,
+        ratios: ratiosParsed.values,
+        defaultRatio: ratiosParsed.defaultValue,
+        resolutions: resolutionsParsed.values,
+        defaultResolution: resolutionsParsed.defaultValue,
+        maxInputImages,
+        hasAudio,
+      });
+
+      const baseCaps = known?.caps ?? (hasAudio ? ['t2v', 'i2v', 'audio'] : ['t2v', 'i2v']);
+      const caps = maxInputImages === 0 ? baseCaps.filter((cap) => cap !== 'i2v') : baseCaps;
+      video.push({
+        id: known?.id ?? `vela/${wire}`,
+        label: known?.label ?? `${displayName ?? wire} (Cloud)`,
+        hint: known?.hint ?? description ?? 'OpenDesign Cloud · managed text/image-to-video',
+        provider: 'vela',
+        caps,
+        ...(known?.default ? { default: true } : {}),
+      });
+    }
+  }
+
+  if (image.length > 0 && !image.some((model) => model.default)) {
+    image[0] = { ...image[0]!, default: true };
+  }
+
+  return { image, video, videoEntries };
+}
+
+async function fetchVelaMediaCatalogueSnapshot(
+  options: { workspaceId?: string | undefined; forceRefresh?: boolean } = {},
   runCommand: VelaCommandRunner = runVelaCommand,
-): Promise<VelaVideoModelEntry[]> {
-  const raw = await runCommand(['media', 'models', '--json'], {
-    ...velaWorkspaceCommandOptions(workspaceId), timeoutMs: VELA_MODELS_TIMEOUT_MS,
-  });
-  const response = parseJsonObject(raw, 'media models');
-  if (!Array.isArray(response.models)) throw new Error('Vela media catalogue is unavailable: missing models');
-  return response.models
-    .filter((entry): entry is JsonRecord => isRecord(entry) && entry.kind === 'video'
-      && typeof entry.model === 'string' && Boolean(entry.model.trim()) && entry.enabled !== false)
-    .map((entry) => ({
-      model: String(entry.model),
-      ...parsePublishedVideoDurations(isRecord(entry.capabilities) ? entry.capabilities : null),
-    }));
+): Promise<{ snapshot: VelaMediaCatalogueSnapshot; fromCache: boolean }> {
+  const { workspaceId, forceRefresh = false } = options;
+  const bucket = catalogueBucketFor(runCommand);
+  const key = catalogueCacheKey(workspaceId);
+  const cached = bucket.cache.get(key);
+  if (!forceRefresh && cached && Date.now() - cached.fetchedAt < VELA_CATALOGUE_CACHE_TTL_MS) {
+    return { snapshot: cached.snapshot, fromCache: true };
+  }
+
+  if (!forceRefresh) {
+    const existing = bucket.inFlight.get(key);
+    if (existing) return { snapshot: await existing, fromCache: true };
+  }
+
+  const refreshPromise = (async () => {
+    const raw = await runCommand(['media', 'models', '--json'], {
+      ...velaWorkspaceCommandOptions(workspaceId),
+      timeoutMs: VELA_MODELS_TIMEOUT_MS,
+    });
+    const snapshot = parseVelaMediaCatalogueResponse(raw);
+    bucket.cache.set(key, { snapshot, fetchedAt: Date.now() });
+    return snapshot;
+  })();
+
+  bucket.inFlight.set(key, refreshPromise);
+  try {
+    return { snapshot: await refreshPromise, fromCache: false };
+  } finally {
+    if (bucket.inFlight.get(key) === refreshPromise) {
+      bucket.inFlight.delete(key);
+    }
+  }
+}
+
+/** Account/workspace-filtered image & video catalogue with 5-minute TTL cache. */
+export async function fetchVelaMediaCatalogue(
+  options: { workspaceId?: string | undefined; forceRefresh?: boolean } = {},
+  runCommand: VelaCommandRunner = runVelaCommand,
+): Promise<VelaMediaCatalogue> {
+  const { snapshot } = await fetchVelaMediaCatalogueSnapshot(options, runCommand);
+  return { image: snapshot.image, video: snapshot.video };
 }
 
 /** Account/workspace-filtered catalogue. Never treat a failed read as an empty catalogue. */
-export async function fetchVelaVideoModels(workspaceId?: string, runCommand: VelaCommandRunner = runVelaCommand): Promise<string[]> {
-  return (await fetchVelaVideoCatalogue(workspaceId, runCommand)).map((entry) => entry.model);
+export async function fetchVelaVideoModels(
+  workspaceId?: string,
+  runCommand: VelaCommandRunner = runVelaCommand,
+): Promise<string[]> {
+  const { snapshot } = await fetchVelaMediaCatalogueSnapshot({ workspaceId }, runCommand);
+  return snapshot.videoEntries.map((entry) => entry.model);
 }
 
 /** Account/workspace-filtered image catalogue. Never treat a failed read as an empty catalogue. */
@@ -823,43 +1067,6 @@ export async function fetchVelaImageModels(
   workspaceId?: string,
   runCommand: VelaCommandRunner = runVelaCommand,
 ): Promise<MediaModel[]> {
-  const raw = await runCommand(['media', 'models', '--json'], {
-    ...velaWorkspaceCommandOptions(workspaceId),
-    timeoutMs: VELA_MODELS_TIMEOUT_MS,
-  });
-  const response = parseJsonObject(raw, 'media models');
-  if (!Array.isArray(response.models)) {
-    throw new Error('Vela media catalogue is unavailable: missing models');
-  }
-  const staticByWire = new Map(
-    IMAGE_MODELS.filter((model) => model.provider === 'vela').map((model) => [
-      model.id.replace(/^vela\//, ''),
-      model,
-    ]),
-  );
-  const seen = new Set<string>();
-  const models: MediaModel[] = [];
-  for (const entry of response.models) {
-    if (!isRecord(entry) || entry.kind !== 'image' || entry.enabled === false) continue;
-    const wire = nonEmptyString(entry.model);
-    if (!wire || seen.has(wire)) continue;
-    seen.add(wire);
-    const known = staticByWire.get(wire);
-    const capabilities = isRecord(entry.capabilities) ? entry.capabilities : null;
-    const edits = capabilities && typeof capabilities.edits === 'boolean' ? capabilities.edits : null;
-    const baseCaps = known?.caps ?? ['t2i', 'i2i'];
-    const caps = edits === false ? baseCaps.filter((cap) => cap !== 'i2i') : baseCaps;
-    models.push({
-      id: known?.id ?? `vela/${wire}`,
-      label: known?.label ?? `${wire} (Cloud)`,
-      hint: known?.hint ?? 'OpenDesign Cloud · managed image generation and editing',
-      provider: 'vela',
-      caps,
-      ...(known?.default ? { default: true } : {}),
-    });
-  }
-  if (models.length > 0 && !models.some((model) => model.default)) {
-    models[0] = { ...models[0]!, default: true };
-  }
-  return models;
+  const { snapshot } = await fetchVelaMediaCatalogueSnapshot({ workspaceId }, runCommand);
+  return snapshot.image;
 }
