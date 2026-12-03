@@ -618,6 +618,53 @@ describe('生图落行(D3 的唯一例外)', () => {
     expect(row.thumbs).toEqual(['actual-output.png']);
   });
 
+  it.each(['queued', 'running'])('keeps a video handoff %s despite diagnostic output', (status) => {
+    const blocks = buildTurnBlocks({
+      events: call('g1', 'Bash', {
+        command: 'od media generate --surface video --output clip.mp4',
+        file_path: 'clip.mp4',
+      }, {
+        content: `ERROR: renderer diagnostic\n${JSON.stringify({ taskId: 'video-1', status, nextSince: 1 })}`,
+      }),
+      ...done(),
+    });
+    const row = nth(images(nth(shells(blocks), 0).items), 0);
+    expect(row).toMatchObject({ surface: 'video', total: 1, done: 0, failed: 0, pending: true, thumbs: [] });
+  });
+
+  it('keeps an explicit tool failure even when the output reports a running task', () => {
+    const blocks = buildTurnBlocks({
+      events: call('g1', 'Bash', { command: 'od media generate --surface video' }, {
+        content: JSON.stringify({ taskId: 'video-1', status: 'running', nextSince: 1 }),
+        isError: true,
+      }),
+      ...done('failed'),
+    });
+    expect(nth(images(nth(shells(blocks), 0).items), 0)).toMatchObject({ failed: 1, pending: false });
+  });
+
+  it('shows a structured interruption as a failed media cell', () => {
+    const blocks = buildTurnBlocks({
+      events: call('g1', 'Bash', { command: 'od media generate --surface video' }, {
+        content: JSON.stringify({ taskId: 'video-1', status: 'interrupted' }),
+      }),
+      ...done(),
+    });
+    expect(nth(images(nth(shells(blocks), 0).items), 0)).toMatchObject({ failed: 1, pending: false });
+  });
+
+  it.each([undefined, 'clip.mp4'])('keeps unstructured diagnostic text in the ordinary tool row (output %s)', (path) => {
+    const blocks = buildTurnBlocks({
+      events: call('g1', 'Bash', { command: 'od media generate --surface video', file_path: path }, {
+        content: 'ERROR: renderer diagnostic',
+      }),
+      ...done(),
+    });
+    const items = nth(shells(blocks), 0).items;
+    expect(images(items)).toHaveLength(0);
+    expect(tools(items)).toHaveLength(1);
+  });
+
   it('历史回放里结果被安全打码时,仍用调用入参还原已完成的生图行', () => {
     const blocks = buildTurnBlocks({
       events: call(
