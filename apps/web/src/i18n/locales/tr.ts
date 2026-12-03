@@ -1192,7 +1192,7 @@ export const tr: Dict = {
   'homeWorkingDir.hint': 'Ajanın bu yerel klasörü okumasına izin verin (Design Files içine aktarılmaz)',
   'homeWorkingDir.missing': 'Bu çalışma klasörü artık yok — başka birini seçin',
   'homeWorkingDir.applyFailed': 'Çalışma dizini ayarlanamadı — klasör artık mevcut olmayabilir',
-  'homeWorkingDir.applyFailedWithReason': 'Couldn't set the working directory: {reason}',
+  'homeWorkingDir.applyFailedWithReason': 'Unable to set the working directory: {reason}',
   'workingDirPicker.title': 'Klasör',
   'workingDirPicker.homeTitle': 'Yerel depolamaya kaydedilir — klasör seçmek için tıklayın',
   'workingDirPicker.processing': 'İşleniyor…',

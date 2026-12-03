@@ -1192,7 +1192,7 @@ export const hu: Dict = {
   'homeWorkingDir.hint': 'Engedélyezd az ügynöknek a helyi mappa olvasását (nem kerül importálásra a Design Files közé)',
   'homeWorkingDir.missing': 'Ez a munkamappa már nem létezik – válassz másikat',
   'homeWorkingDir.applyFailed': 'Nem sikerült beállítani a munkakönyvtárat – a mappa talán már nem létezik',
-  'homeWorkingDir.applyFailedWithReason': 'Couldn't set the working directory: {reason}',
+  'homeWorkingDir.applyFailedWithReason': 'Unable to set the working directory: {reason}',
   'workingDirPicker.title': 'Mappa',
   'workingDirPicker.homeTitle': 'Helyi tárhelyen mentve – kattints mappa választásához',
   'workingDirPicker.processing': 'Feldolgozás…',

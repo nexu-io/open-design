@@ -1192,7 +1192,7 @@ export const ru: Dict = {
   'homeWorkingDir.hint': 'Разрешите агенту читать эту локальную папку (она не импортируется в Design Files)',
   'homeWorkingDir.missing': 'Эта рабочая папка больше не существует — выберите другую',
   'homeWorkingDir.applyFailed': 'Не удалось задать рабочую папку — возможно, она больше не существует',
-  'homeWorkingDir.applyFailedWithReason': 'Couldn't set the working directory: {reason}',
+  'homeWorkingDir.applyFailedWithReason': 'Unable to set the working directory: {reason}',
   'workingDirPicker.title': 'Папка',
   'workingDirPicker.homeTitle': 'Сохраняется в локальном хранилище — нажмите, чтобы выбрать папку',
   'workingDirPicker.processing': 'Обработка…',

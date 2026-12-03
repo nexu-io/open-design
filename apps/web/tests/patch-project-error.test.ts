@@ -12,7 +12,7 @@ import { patchProject, patchProjectDetailed } from '../src/state/projects';
 
 const FAILURE_BODY = { error: { code: 'BAD_REQUEST', message: 'strategyBinding is daemon-owned' } };
 
-const PATCH = { metadata: { linkedDirs: ['C:\\tmp\\linked'] } };
+const PATCH = { metadata: { kind: 'prototype' as const, linkedDirs: ['C:\\tmp\\linked'] } };
 
 afterEach(() => {
   vi.unstubAllGlobals();
