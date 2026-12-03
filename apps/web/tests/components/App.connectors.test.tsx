@@ -199,6 +199,10 @@ vi.mock('../../src/state/config', async () => {
     syncConfigToDaemon: vi.fn().mockResolvedValue(undefined),
     syncComposioConfigToDaemon: vi.fn().mockResolvedValue(true),
     fetchComposioConfigFromDaemon: vi.fn().mockResolvedValue(null),
+    persistConfigWithRollback: vi.fn().mockImplementation(async (next: AppConfig) => {
+      saveConfig(next);
+      await syncConfigToDaemon(next, { throwOnError: true });
+    }),
   };
 });
 

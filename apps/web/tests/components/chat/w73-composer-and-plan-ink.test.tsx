@@ -473,8 +473,12 @@ describe('② 当前这一步 / 收起药丸的墨色 —— 稿子 `--plan-curr
     const decls = [...SEAM.matchAll(new RegExp(`${PLAN_CURRENT_ALIAS}:\\s*([^;]+);`, 'g'))].map(
       (m) => m[1]!.trim().toLowerCase(),
     );
-    expect(decls.length, '接缝里没有两处声明(亮 + 暗各一次)').toBe(2);
-    for (const value of decls) expect(value).toBe(DRAFT.planCurrent);
+    // System 模式:媒体查询镜像把暗色映射复制了第三份(亮 + 暗 + System)。
+    expect(decls.length, '接缝里没有三处声明(亮 + 暗 + System 镜像)').toBe(3);
+    // 亮色保持稿子的 #353535;暗色与 System 镜像走可读的 --text-strong
+    // (暗色评审:#353535 在 #202020 底上只有 1.33:1)。
+    expect(decls[0]).toBe(DRAFT.planCurrent);
+    for (const value of decls.slice(1)) expect(value).toBe('var(--text-strong)');
   });
 
   it('反向对照:非当前的那几步一格没动,仍是 --chat-text-soft,且它就是稿子的 #848484', () => {
@@ -487,7 +491,7 @@ describe('② 当前这一步 / 收起药丸的墨色 —— 稿子 `--plan-curr
     expect(PLAN_CSS).toMatch(/\.steps li\.done\s*\{[^{}]*color:\s*var\(--chat-text-soft\)/);
     // 那枚别名在亮暗两个作用域都映射到 `--text-soft`,而 `--text-soft` 就是稿子的 #848484。
     const soft = [...SEAM.matchAll(/--chat-text-soft:\s*([^;]+);/g)].map((m) => m[1]!.trim());
-    expect(soft.length, '接缝里没有两处声明(亮 + 暗各一次)').toBe(2);
+    expect(soft.length, '接缝里没有三处声明(亮 + 暗 + System 镜像)').toBe(3);
     for (const value of soft) expect(value).toBe('var(--text-soft)');
     expect(TOKENS['--text-soft']?.toLowerCase()).toBe(DRAFT.planOther);
   });

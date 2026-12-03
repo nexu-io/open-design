@@ -17,7 +17,8 @@ describe('single artifact card width', () => {
     expect(singleRule).toMatch(/width:\s*100%;/);
     expect(singleRule).toMatch(/max-width:\s*var\(--chat-artifact-single-max-width\);/);
     expect(singleRule).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\);/);
-    expect(chatRootCss.match(/--chat-artifact-single-max-width:\s*406px;/g)).toHaveLength(2);
+    // 亮 + 暗 + System 镜像三份。
+    expect(chatRootCss.match(/--chat-artifact-single-max-width:\s*406px;/g)).toHaveLength(3);
   });
 
   it('keeps the two-column layout for multiple artifacts', () => {

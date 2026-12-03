@@ -27,13 +27,13 @@ describe('restored comment appearance', () => {
 
   it('restores the compact neutral panel, selection and send styles', () => {
     expect(declarations('.comment-side-panel')).toMatchObject({
-      background: '#FAFAFA', 'border-radius': '10px', 'box-shadow': 'none',
+      background: 'var(--bg-panel)', 'border-radius': '10px', 'box-shadow': 'none',
     });
     expect(declarations('.comment-side-header')).toMatchObject({ height: '56px', padding: '0 16px' });
-    expect(declarations('.comment-side-item.selected')).toMatchObject({ background: '#EDEDED' });
-    expect(declarations('.comment-side-item.active')).toMatchObject({ background: '#EDEDED', 'box-shadow': 'none' });
-    expect(declarations('.comment-side-check.checked')).toMatchObject({ background: '#202020' });
-    expect(declarations('.comment-side-selectbar .primary')).toMatchObject({ background: '#202020', height: '28px' });
+    expect(declarations('.comment-side-item.selected')).toMatchObject({ background: 'var(--bg-subtle)' });
+    expect(declarations('.comment-side-item.active')).toMatchObject({ background: 'var(--bg-subtle)', 'box-shadow': 'none' });
+    expect(declarations('.comment-side-check.checked')).toMatchObject({ background: 'var(--text)' });
+    expect(declarations('.comment-side-selectbar .primary')).toMatchObject({ background: 'var(--text)', height: '28px' });
   });
 
   it('restyles pins without adding a different tooltip trigger or changing long-comment disclosure', () => {
