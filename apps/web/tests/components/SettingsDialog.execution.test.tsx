@@ -923,6 +923,31 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
     expect((screen.getByLabelText('Base URL') as HTMLInputElement).readOnly).toBe(true);
   });
 
+  it('isolates discovery credentials when changing the gateway dropdown', async () => {
+    renderSettingsDialog({
+      apiProtocol: 'openai', baseUrl: 'https://api.openai.com/v1',
+      apiProviderBaseUrl: 'https://api.openai.com/v1', model: 'gpt-4o',
+      apiKey: 'fixture-openai',
+    });
+    selectGatewayPreset('DeepSeek — OpenAI');
+    const key = screen.getByLabelText('API key') as HTMLInputElement;
+    expect(key.value).toBe('');
+    fireEvent.change(key, { target: { value: 'fixture-deepseek' } });
+    fireEvent.blur(key);
+    await waitFor(() => {
+      expect(fetchProviderModelsMock.mock.calls.map(([request]) => request)).toContainEqual(
+        expect.objectContaining({ baseUrl: 'https://api.deepseek.com', apiKey: 'fixture-deepseek' }),
+      );
+    });
+    expect(fetchProviderModelsMock.mock.calls.map(([request]) => request)).not.toContainEqual(
+      expect.objectContaining({ baseUrl: 'https://api.deepseek.com', apiKey: 'fixture-openai' }),
+    );
+    selectGatewayPreset('Custom provider');
+    expect(key.value).toBe('');
+    selectGatewayPreset('OpenAI');
+    expect(key.value).toBe('fixture-openai');
+  });
+
   it('updates model and base URL when quick fill provider changes', () => {
     renderSettingsDialog({ apiProtocol: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o', apiProviderBaseUrl: 'https://api.openai.com/v1' });
 

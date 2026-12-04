@@ -2330,7 +2330,7 @@ export function SettingsDialog({
         applyDraftUiState(undefined);
         return updateCurrentApiProtocolConfig(switchedWithCurrentDraft, {
           apiProviderBaseUrl: null,
-          ...(providerChanged ? { model: '' } : {}),
+          ...(providerChanged ? { model: '', apiKey: '', baseUrl: '' } : {}),
         });
       }
       applyDraftUiState(undefined);
@@ -5593,22 +5593,14 @@ export function SettingsDialog({
                   customProviderLabel={t('settings.customProvider')}
                   providers={protocolProviders}
                   selectedProviderIndex={selectedProviderIndex}
-                  onCustomProviderSelect={() => {
-                    setApiModelCustomEditing(false);
-                    updateApiConfig({
-                      baseUrl: '',
-                      model: '',
-                      apiProviderBaseUrl: null,
-                    });
-                  }}
-                  onProviderSelect={(p) => {
-                    setApiModelCustomEditing(false);
-                    updateApiConfig({
-                      baseUrl: p.baseUrl,
-                      model: defaultKnownProviderModel(p),
-                      apiProviderBaseUrl: p.baseUrl,
-                    });
-                  }}
+                  onCustomProviderSelect={() => setByokProvider(customByokProvider)}
+                  onProviderSelect={(provider) => setByokProvider({
+                    id: provider.baseUrl,
+                    title: provider.label,
+                    protocol: provider.protocol,
+                    baseUrl: provider.baseUrl,
+                    preferredModels: provider.preferredModels,
+                  })}
                 />
               ) : null}
               <ByokKeyField
