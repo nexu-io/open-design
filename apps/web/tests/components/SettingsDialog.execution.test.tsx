@@ -948,6 +948,24 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
     expect(key.value).toBe('fixture-openai');
   });
 
+  it.each(['', 'sk-fixture-new'])('keeps a committed key edit after switching gateways and reopening (%j)', async (replacement) => {
+    const first = renderSettingsDialog({
+      apiProtocol: 'openai', baseUrl: 'https://api.openai.com/v1', apiKey: 'fixture-old',
+      apiProviderBaseUrl: 'https://api.openai.com/v1', model: 'gpt-4o',
+    });
+    selectGatewayPreset('DeepSeek — OpenAI');
+    selectGatewayPreset('OpenAI');
+    const key = screen.getByLabelText('API key');
+    fireEvent.change(key, { target: { value: replacement } });
+    fireEvent.blur(key);
+    await waitForPersist(first.onPersist, expect.objectContaining({ apiKey: replacement }));
+    const saved = first.onPersist.mock.calls.at(-1)?.[0] as AppConfig;
+    expect(JSON.stringify(saved.byokProviderConfigDrafts ?? {})).not.toContain('fixture-old');
+    first.unmount();
+    renderSettingsDialog(saved);
+    expect((screen.getByLabelText('API key') as HTMLInputElement).value).toBe(replacement);
+  });
+
   it('updates model and base URL when quick fill provider changes', () => {
     renderSettingsDialog({ apiProtocol: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o', apiProviderBaseUrl: 'https://api.openai.com/v1' });
 

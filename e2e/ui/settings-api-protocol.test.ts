@@ -318,6 +318,14 @@ test('[P1] BYOK Anthropic gateway preset updates fields and persists after reope
   await expect(providerPresetCombobox(dialog)).toContainText(/DeepSeek — Anthropic/i);
   await expect(dialog.getByLabel('Base URL')).toHaveValue('https://api.deepseek.com/anthropic');
   await expectModelComboboxText(dialog, /deepseek-v4-flash/i);
+  const key = dialog.getByLabel('API key');
+  await expect(key).toHaveValue('');
+  await expect.poll(() => readSavedConfig(page)).toMatchObject({
+    baseUrl: 'https://api.anthropic.com',
+    byokPendingProviderKey: 'anthropic:https://api.deepseek.com/anthropic',
+  });
+  await key.fill('sk-deepseek-fixture');
+  await key.blur();
   await expect.poll(async () => readSavedConfig(page)).toMatchObject({
     apiProtocol: 'anthropic',
     baseUrl: 'https://api.deepseek.com/anthropic',
