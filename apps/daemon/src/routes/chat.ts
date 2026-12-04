@@ -215,7 +215,7 @@ export function registerChatRoutes(app: Express, ctx: RegisterChatRoutesDeps) {
     let body = req.body || {};
     if (body.credentialSource === 'instance') {
       const instance = await readInstanceProvider();
-      if (!instance) return sendApiError(res, 400, 'BAD_REQUEST', 'Instance provider is unavailable');
+      if (!instance) return res.json({ ok: false, kind: 'instance_unavailable', latencyMs: 0 });
       body = { mode: body.mode, reasoningExecution: body.reasoningExecution, ...instance.provider };
     }
     const protocol = body.protocol;
@@ -296,7 +296,7 @@ export function registerChatRoutes(app: Express, ctx: RegisterChatRoutesDeps) {
     let body = req.body || {};
     if (body.credentialSource === 'instance' && body.mode === 'provider') {
       const instance = await readInstanceProvider();
-      if (!instance) return sendApiError(res, 400, 'BAD_REQUEST', 'Instance provider is unavailable');
+      if (!instance) return res.json({ ok: false, kind: 'instance_unavailable', latencyMs: 0 });
       body = { mode: body.mode, reasoningExecution: body.reasoningExecution, ...instance.provider };
     }
     try {

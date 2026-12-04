@@ -196,6 +196,7 @@ export function validateBaseUrl(
 
 export type ConnectionTestKind =
   | 'success'
+  | 'instance_unavailable'
   | 'auth_failed'
   | 'forbidden'
   | 'not_found_model'

@@ -622,6 +622,7 @@ export const ja: Dict = {
   'settings.testMissingFields': '接続をテストするには {fields} を入力してください。',
   'settings.testSuccessApi': '接続成功。{ms} ms で応答 — \'{sample}\'',
   'settings.testSuccessCli': '{agentName} が {ms} ms で応答 — \'{sample}\'',
+  'settings.instanceProviderUnavailable': 'このインスタンスに設定されたプロバイダーを利用できません。',
   'settings.testAuthFailed': '認証に失敗しました。API キーを確認してください。',
   'settings.testForbidden': 'アクセスが拒否されました。アカウント、リージョン、組織を確認してください。',
   'settings.testNotFoundModel': 'このエンドポイントにモデル \'{model}\' は見つかりません。',

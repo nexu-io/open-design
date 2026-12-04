@@ -1,3 +1,4 @@
+import { providerFailureMessage } from './providerFailureMessage';
 import { useEffect, useState } from 'react';
 import { Button } from '@open-design/components';
 import type { InstanceProviderInfo, InstanceProviderResponse } from '@open-design/contracts';
@@ -32,12 +33,12 @@ export function InstanceProviderSettings({ selected, onSelect }: {
         const result = await fetchProviderModels(input);
         setStatus(result.ok
           ? result.models?.map((model) => model.label ?? model.id).join(', ') || t('settings.fetchModelsSuccess', { count: 0 })
-          : t('settings.fetchModelsFailed', { detail: result.detail ?? result.kind }));
+          : providerFailureMessage(t, result, model) ?? t('settings.instanceProviderUnavailable'));
       } else {
         const result = await testApiProvider(input);
         setStatus(result.ok
           ? t('settings.testSuccessApi', { ms: result.latencyMs, sample: result.sample ?? '' })
-          : t('settings.testUnknown', { detail: result.detail ?? result.kind }));
+          : providerFailureMessage(t, result, model) ?? t('settings.instanceProviderUnavailable'));
       }
     } finally {
       setBusy(false);

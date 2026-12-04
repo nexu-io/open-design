@@ -15546,28 +15546,24 @@ export async function startServer({
       // Normalize the run-scoped BYOK provider shape for the memory extractor.
       // The raw secret never enters the persisted run body; it is held only by
       // this run closure while the child is alive.
-      const memoryChatProvider: {
-        provider?: string;
-        apiKey?: string;
-        baseUrl?: string;
-        apiVersion?: string;
-        model?: string;
-        requiresApiKey?: boolean;
-      } | null = byokProvider
+      const instanceProvider = byokOpenCodeProvider?.instanceProvider;
+      const chatProvider = instanceProvider ?? byokProvider;
+      const chatModel = instanceProvider?.model ?? (typeof safeModel === 'string' ? safeModel : undefined);
+      const memoryChatProvider = chatProvider
         ? {
-            provider: (byokProvider as { protocol?: string }).protocol ?? undefined,
-            apiKey: (byokProvider as { apiKey?: string }).apiKey,
-            baseUrl: (byokProvider as { baseUrl?: string }).baseUrl,
-            apiVersion: (byokProvider as { apiVersion?: string }).apiVersion,
-            model: typeof safeModel === 'string' ? safeModel : undefined,
-            requiresApiKey: (byokProvider as { requiresApiKey?: boolean }).requiresApiKey,
+            provider: chatProvider.protocol,
+            apiKey: chatProvider.apiKey,
+            baseUrl: chatProvider.baseUrl,
+            apiVersion: chatProvider.apiVersion,
+            model: chatModel,
+            requiresApiKey: chatProvider.requiresApiKey,
           }
         : null;
       const memoryOptions = {
         extractionOrigin: { projectId: run.projectId, conversationId: run.conversationId, runId: run.id, assistantMessageId: run.assistantMessageId },
         projectRoot: PROJECT_ROOT,
         chatAgentId: typeof agentId === 'string' ? agentId : null,
-        chatModel: typeof safeModel === 'string' ? safeModel : null,
+        chatModel: chatModel ?? null,
         // Forward the per-call BYOK provider snapshot so pickProvider()
         // can run "Same as chat" extraction against the user's actual
         // provider/endpoint/model instead of falling back to defaults.

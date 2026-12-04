@@ -622,6 +622,7 @@ export const ko: Dict = {
   'settings.testMissingFields': '연결을 테스트하려면 {fields}을(를) 입력하세요.',
   'settings.testSuccessApi': '연결됨. {ms} ms 만에 응답 — \'{sample}\'',
   'settings.testSuccessCli': '{agentName}이(가) {ms} ms 만에 응답 — \'{sample}\'',
+  'settings.instanceProviderUnavailable': '이 인스턴스에 설정된 공급자를 사용할 수 없습니다.',
   'settings.testAuthFailed': '인증 실패. API 키를 확인하세요.',
   'settings.testForbidden': '접근이 거부되었습니다. 계정, 지역 또는 조직을 확인하세요.',
   'settings.testNotFoundModel': '이 엔드포인트에서 모델 \'{model}\'을(를) 찾을 수 없습니다.',

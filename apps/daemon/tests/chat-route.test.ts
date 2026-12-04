@@ -864,6 +864,8 @@ process.stdin.on('end', () => {
     const envFile = join(markerDir, 'opencode-config-content.json');
     const keyFile = join(markerDir, 'byok-key.txt');
     const argsFile = join(markerDir, 'args.json');
+    const memoryHook = vi.spyOn(await import('../src/memory-llm.js'), 'extractWithLLM');
+    onTestFinished(() => { memoryHook.mockRestore(); });
     if (source === 'instance') {
       const operatorFile = join(markerDir, 'operator-credential');
       await fsp.writeFile(operatorFile, 'sk-test-byok');
@@ -920,6 +922,18 @@ process.stdin.on('end', () => {
         expect(response.ok).toBe(true);
         expect(body).toContain('byok-opencode-ok');
 
+        if (source === 'instance') {
+          await vi.waitFor(() => expect(memoryHook).toHaveBeenCalledWith(
+            expect.any(String), expect.objectContaining({ userMessage: 'hello' }),
+            expect.objectContaining({
+              chatModel: 'deepseek-v4-flash',
+              chatProvider: expect.objectContaining({
+                provider: 'senseaudio', model: 'deepseek-v4-flash',
+                baseUrl: 'https://api.senseaudio.cn', apiKey: 'sk-test-byok',
+              }),
+            }),
+          ));
+        }
         expect(await fsp.readFile(keyFile, 'utf8')).toBe('sk-test-byok');
         expect(JSON.parse(await fsp.readFile(argsFile, 'utf8'))).toEqual([
           'run',

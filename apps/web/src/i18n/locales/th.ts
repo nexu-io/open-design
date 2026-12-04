@@ -622,6 +622,7 @@ export const th: Dict = {
   'settings.testMissingFields': 'กรอก {fields} เพื่อทดสอบการเชื่อมต่อ',
   'settings.testSuccessApi': 'เชื่อมต่อแล้ว ตอบกลับใน {ms} มิลลิวินาที — \'{sample}\'',
   'settings.testSuccessCli': '{agentName} ตอบกลับใน {ms} มิลลิวินาที — \'{sample}\'',
+  'settings.instanceProviderUnavailable': 'ผู้ให้บริการที่กำหนดค่าไว้สำหรับอินสแตนซ์นี้ไม่พร้อมใช้งาน',
   'settings.testAuthFailed': 'การยืนยันตัวตนล้มเหลว ตรวจสอบ API Key ของคุณ',
   'settings.testForbidden': 'ถูกปฏิเสธการเข้าถึง ตรวจสอบบัญชี ภูมิภาค หรือองค์กรของคุณ',
   'settings.testNotFoundModel': 'ไม่พบโมเดล \'{model}\' ใน Endpoint นี้',

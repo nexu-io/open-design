@@ -302,7 +302,8 @@ Settings shows the endpoint, model and last four key characters. Select the chec
 to use it with BYOK OpenCode. Deselect it or select a personal provider to use
 your own credentials. Missing or incomplete configuration hides the option.
 The daemon reads the file again for discovery, connection tests and each run,
-so the operator can rotate the key without editing user profiles.
+so the operator can rotate the key without editing user profiles. When memory
+extraction uses “Same as chat”, it uses the provider and model selected for that run.
 
 Use `od config instance-provider --json` to inspect the public configuration,
 `od config instance-provider models --json` to list models and

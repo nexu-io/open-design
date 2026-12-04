@@ -43,10 +43,12 @@ export function opencodeByokModelId(model: string | null | undefined): string | 
 export async function resolveOpenCodeByokProviderConfig(
   provider: ByokChatProviderConfig | null | undefined,
   model: string | null | undefined,
-): Promise<OpenCodeByokProviderConfig | null> {
+): Promise<(OpenCodeByokProviderConfig & { instanceProvider?: ByokChatProviderConfig }) | null> {
   if (provider?.credentialSource !== 'instance') return buildOpenCodeByokProviderConfig(provider, model);
   const instance = await readInstanceProvider();
-  return instance ? buildOpenCodeByokProviderConfig(instance.provider, instance.info.model) : null;
+  if (!instance) return null;
+  const runtime = buildOpenCodeByokProviderConfig(instance.provider, instance.info.model);
+  return runtime && { ...runtime, instanceProvider: instance.provider };
 }
 
 export function buildOpenCodeByokProviderConfig(

@@ -233,6 +233,13 @@ describe('instance provider', () => {
       vi.stubEnv('OD_INSTANCE_PROVIDER_MODEL', 'gpt-4o');
       const info = async () => (await realFetch(baseUrl + '/api/provider/instance')).json();
       expect(await info()).toEqual({ provider: null });
+      for (const route of ['/api/provider/models', '/api/test/connection']) {
+        const response = await realFetch(baseUrl + route, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ ...reference, mode: 'provider' }),
+        });
+        expect(await response.json()).toMatchObject({ ok: false, kind: 'instance_unavailable' });
+      }
       await fsp.writeFile(keyFile, key + '\n');
       expect(await info()).toEqual({ provider: {
         label: 'Studio gateway', protocol: 'openai', model: 'gpt-4o',
