@@ -9024,11 +9024,11 @@ export function ProjectView({
       // run BYOK OpenCode). Right after a reload the selected profile can be
       // missing from a catalog that is still streaming in; wait for it rather
       // than read "unknown" as "not BYOK" and send a request the daemon rejects.
+      const catalog = agentCatalogRef.current;
       const sendAgentsById =
-        config.mode === 'daemon' && config.agentId &&
-        agentCatalogRef.current.loading && !agentCatalogRef.current.agentsById.has(config.agentId)
+        config.mode === 'daemon' && config.agentId && catalog.loading && !catalog.agentsById.has(config.agentId)
           ? await waitForAgentCatalogEntry(agentCatalogRef, config.agentId)
-          : agentsById;
+          : catalog.agentsById;
       if (projectMutationReadOnly) return false;
       if (!activeConversationId) return false;
       if (messagesConversationIdRef.current !== activeConversationId) return false;
@@ -11565,7 +11565,6 @@ export function ProjectView({
       messages,
       config,
       locale,
-      agentsById,
       onTouchProject,
       project.id,
       project.workspaceId,
@@ -14500,7 +14499,9 @@ export function ProjectView({
   // failed after the create — and the turn must not stand as "Working".
   useEffect(() => {
     if (optimisticFirstTurn === null || creationHandoff !== null) return;
-    if (homeAttachmentUploads.length > 0) return;
+    // Uploaded files can be ready while a profile is still being detected.
+    // The send settles the optimistic turn after acceptance or rejection.
+    if (homeAttachmentUploads.length > 0 || autoSendInFlightRef.current) return;
     let sendPending = false;
     try {
       sendPending = Boolean(window.sessionStorage.getItem(autoSendFirstMessageKey(project.id)));
