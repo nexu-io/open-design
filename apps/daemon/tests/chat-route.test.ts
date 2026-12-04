@@ -16,7 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { delimiter, join, resolve } from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   composeLiveInstructionPrompt,
   describeStablePromptCache,
@@ -853,7 +853,7 @@ process.stdin.on('end', () => {
     );
   });
 
-  it('passes BYOK provider config to the daemon-backed OpenCode runtime', async () => {
+  it.each(['personal', 'instance'])('passes %s BYOK provider config to the daemon-backed OpenCode runtime', async (source) => {
     if (!process.env.OD_DATA_DIR) {
       throw new Error('OD_DATA_DIR is required for BYOK OpenCode config tests');
     }
@@ -864,6 +864,17 @@ process.stdin.on('end', () => {
     const envFile = join(markerDir, 'opencode-config-content.json');
     const keyFile = join(markerDir, 'byok-key.txt');
     const argsFile = join(markerDir, 'args.json');
+    if (source === 'instance') {
+      const operatorFile = join(markerDir, 'operator-credential');
+      await fsp.writeFile(operatorFile, 'sk-test-byok');
+      vi.stubEnv('OD_INSTANCE_PROVIDER_LABEL', 'Test gateway');
+      vi.stubEnv('OD_INSTANCE_PROVIDER_PROTOCOL', 'senseaudio');
+      vi.stubEnv('OD_INSTANCE_PROVIDER_BASE_URL', 'https://api.senseaudio.cn');
+      vi.stubEnv('OD_INSTANCE_PROVIDER_MODEL', 'deepseek-v4-flash');
+      vi.stubEnv('OD_INSTANCE_PROVIDER_KEY_FILE', operatorFile);
+      onTestFinished(() => { vi.unstubAllEnvs(); });
+    }
+
 
     const createProjectResponse = await fetch(`${baseUrl}/api/projects`, {
       method: 'POST',
@@ -895,8 +906,8 @@ process.stdin.on('end', () => {
             agentId: 'byok-opencode',
             projectId,
             message: 'hello',
-            model: 'deepseek-v4-flash',
-            byokProvider: {
+            model: source === 'instance' ? 'default' : 'deepseek-v4-flash',
+            byokProvider: source === 'instance' ? { credentialSource: 'instance' } : {
               protocol: 'senseaudio',
               apiKey: 'sk-test-byok',
               baseUrl: 'https://api.senseaudio.cn',

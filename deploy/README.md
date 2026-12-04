@@ -287,6 +287,8 @@ the web UI authentication path.
 Operators can offer a ready-to-use inference endpoint in Settings → Models & providers.
 Set all five variables on the daemon process. In Docker, pass them to the daemon service
 and mount the key file read-only at the path visible inside the container.
+For a private network gateway, model discovery and connection tests honor the
+existing operator allowlist, `OD_ALLOWED_INTERNAL_HOSTS`.
 
 | Variable | Value |
 | --- | --- |
