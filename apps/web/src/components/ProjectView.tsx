@@ -447,7 +447,7 @@ import {
 } from './agentModelSelection';
 import { mediaExecutionPolicyForProjectMetadata } from '../media/execution-policy';
 import { mediaModelProviderId } from '../media/models';
-import { byokProviderRequiresApiKey } from '../utils/byokProvider';
+import { agentRunsOpenCodeByok, byokProviderRequiresApiKey } from '../utils/byokProvider';
 import {
   useByokImageModelOptions,
   useByokVideoModelOptions,
@@ -952,6 +952,9 @@ interface Props {
   routeConversationId?: string | null;
   config: AppConfig;
   agents: AgentInfo[];
+  // True while the agent catalog is still being detected. A send that targets
+  // an agent the catalog has not reported yet waits for it.
+  agentsLoading?: boolean;
   // Mentionable functional skills — already filtered by config.disabledSkills
   // upstream, so this drives only the chat composer's @-picker scope. For
   // resolving an existing project's `skillId` (which can also point at a
@@ -2021,6 +2024,35 @@ function byokMediaDefaultsForRun(input: {
   };
 }
 
+interface AgentCatalogSnapshot {
+  agentsById: Map<string, AgentInfo>;
+  loading: boolean;
+}
+
+const AGENT_CATALOG_WAIT_TIMEOUT_MS = 15_000;
+const AGENT_CATALOG_POLL_MS = 100;
+
+/**
+ * The agent catalog to use for a send. Returns at once when the selected agent
+ * is known or detection has finished; otherwise waits (bounded) for detection
+ * to report it. Callers then treat a still-missing agent the same way as before.
+ */
+async function waitForAgentCatalogEntry(
+  catalogRef: { readonly current: AgentCatalogSnapshot },
+  agentId: string,
+  timeoutMs = AGENT_CATALOG_WAIT_TIMEOUT_MS,
+): Promise<Map<string, AgentInfo>> {
+  const deadline = Date.now() + timeoutMs;
+  while (
+    catalogRef.current.loading &&
+    !catalogRef.current.agentsById.has(agentId) &&
+    Date.now() < deadline
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, AGENT_CATALOG_POLL_MS));
+  }
+  return catalogRef.current.agentsById;
+}
+
 function byokOpenCodeProviderFromConfig(
   config: AppConfig,
 ): ByokChatProviderConfig | undefined {
@@ -2201,6 +2233,7 @@ export function ProjectView({
   onShareLoginReturnChange,
   config,
   agents,
+  agentsLoading = false,
   skills,
   designTemplates,
   designSystems,
@@ -5447,6 +5480,8 @@ export function ProjectView({
     () => new Map(agents.map((agent) => [agent.id, agent])),
     [agents],
   );
+  const agentCatalogRef = useRef<AgentCatalogSnapshot>({ agentsById, loading: agentsLoading });
+  agentCatalogRef.current = { agentsById, loading: agentsLoading };
 
   // Keep the @-picker's source of truth fresh: every refreshSignal bump
   // (artifact saved, sketch saved, image uploaded) refetches; on first
@@ -8985,6 +9020,15 @@ export function ProjectView({
       meta?: ProjectChatSendMeta,
       baseMessages?: ChatMessage[],
     ) => {
+      // Which agent the run targets decides its payload (a local profile may
+      // run BYOK OpenCode). Right after a reload the selected profile can be
+      // missing from a catalog that is still streaming in; wait for it rather
+      // than read "unknown" as "not BYOK" and send a request the daemon rejects.
+      const catalog = agentCatalogRef.current;
+      const sendAgentsById =
+        config.mode === 'daemon' && config.agentId && catalog.loading && !catalog.agentsById.has(config.agentId)
+          ? await waitForAgentCatalogEntry(agentCatalogRef, config.agentId)
+          : catalog.agentsById;
       if (projectMutationReadOnly) return false;
       if (!activeConversationId) return false;
       if (messagesConversationIdRef.current !== activeConversationId) return false;
@@ -9056,7 +9100,8 @@ export function ProjectView({
       const byokOpenCodeProvider = byokOpenCodeProviderFromConfig(config);
       const requiresByokPreflight =
         (config.mode === 'api' && config.apiProtocol !== 'bedrock') ||
-        (config.mode === 'daemon' && config.agentId === 'byok-opencode');
+        (config.mode === 'daemon' &&
+          agentRunsOpenCodeByok(config.agentId, sendAgentsById.get(config.agentId ?? '')));
       if (requiresByokPreflight && !byokOpenCodeProvider) {
         const blockReason = byokPreflightBlockReason(config) ?? 'config_invalid';
         const recoveryActionInstanceId = `blocked:${taskAnalytics.taskExecutionId}`;
@@ -9165,7 +9210,7 @@ export function ProjectView({
       }
       const selectedAgent =
         config.mode === 'daemon' && config.agentId
-          ? agentsById.get(config.agentId)
+          ? sendAgentsById.get(config.agentId)
           : null;
       const selectedAgentChoice =
         config.mode === 'daemon' && config.agentId
@@ -9452,7 +9497,7 @@ export function ProjectView({
               || projectWorkspaceScopeState.scope?.kind === 'unbound'
             );
           const amrModelId = effectiveAgentModelId(
-            agentsById.get('amr'),
+            sendAgentsById.get('amr'),
             config.agentModels?.amr,
           );
           const gate =
@@ -11001,8 +11046,18 @@ export function ProjectView({
           return true;
         }
         const choice = effectiveSelectedAgentChoice;
-        const daemonByokOpenCode = config.agentId === 'byok-opencode';
-        if (daemonByokOpenCode && !agentsById.get('byok-opencode')?.available) {
+        // The selected id stays on the run (a local profile keeps its own id
+        // in history); the capability decides whether it runs as BYOK.
+        const selectedDaemonAgent = sendAgentsById.get(config.agentId);
+        const daemonByokOpenCode = agentRunsOpenCodeByok(
+          config.agentId,
+          selectedDaemonAgent,
+        );
+        // Before the agent list loads, the built-in BYOK agent stands in for availability.
+        if (
+          daemonByokOpenCode &&
+          !(selectedDaemonAgent ?? sendAgentsById.get('byok-opencode'))?.available
+        ) {
           handlers.onError(new Error(BYOK_OPENCODE_UNAVAILABLE_MESSAGE));
           return true;
         }
@@ -11262,7 +11317,7 @@ export function ProjectView({
           handlers.onError(new Error(BEDROCK_BYOK_UNSUPPORTED_MESSAGE));
           return true;
         }
-        if (!agentsById.get('byok-opencode')?.available) {
+        if (!sendAgentsById.get('byok-opencode')?.available) {
           handlers.onError(new Error(BYOK_OPENCODE_UNAVAILABLE_MESSAGE));
           return true;
         }
@@ -11510,7 +11565,6 @@ export function ProjectView({
       messages,
       config,
       locale,
-      agentsById,
       onTouchProject,
       project.id,
       project.workspaceId,
@@ -14445,7 +14499,9 @@ export function ProjectView({
   // failed after the create — and the turn must not stand as "Working".
   useEffect(() => {
     if (optimisticFirstTurn === null || creationHandoff !== null) return;
-    if (homeAttachmentUploads.length > 0) return;
+    // Uploaded files can be ready while a profile is still being detected.
+    // The send settles the optimistic turn after acceptance or rejection.
+    if (homeAttachmentUploads.length > 0 || autoSendInFlightRef.current) return;
     let sendPending = false;
     try {
       sendPending = Boolean(window.sessionStorage.getItem(autoSendFirstMessageKey(project.id)));

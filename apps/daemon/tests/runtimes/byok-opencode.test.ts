@@ -6,6 +6,7 @@ import {
   BYOK_OPENCODE_PROVIDER_ID,
   buildOpenCodeByokProviderConfig,
   opencodeByokModelId,
+  usesOpenCodeByokProvider,
 } from '../../src/runtimes/byok-opencode.js';
 import { byokOpenCodeAgentDef } from '../../src/runtimes/defs/byok-opencode.js';
 
@@ -58,6 +59,13 @@ describe('byok-opencode runtime config', () => {
       });
     },
   );
+
+  it('declares the BYOK provider capability on the built-in agent', () => {
+    expect(byokOpenCodeAgentDef.byokProvider).toBe('opencode');
+    expect(usesOpenCodeByokProvider(byokOpenCodeAgentDef)).toBe(true);
+    expect(usesOpenCodeByokProvider({})).toBe(false);
+    expect(usesOpenCodeByokProvider(null)).toBe(false);
+  });
 
   it('prefixes raw BYOK models with the run-scoped OpenCode provider id', () => {
     expect(opencodeByokModelId('gpt-4o-mini')).toBe('open-design-byok/gpt-4o-mini');
