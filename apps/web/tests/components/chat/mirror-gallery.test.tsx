@@ -58,7 +58,7 @@ import { Button } from '@open-design/components';
 import { AudioArtifact } from '../../../src/components/chat/AudioArtifact';
 import { RunErrorCard } from '../../../src/components/chat/RunErrorCard';
 import { SupportDialog } from '../../../src/components/chat/SupportDialog';
-import { DiscordIcon, FeishuIcon } from '../../../src/components/chat/support-brand-icons';
+import { DiscordIcon } from '../../../src/components/chat/support-brand-icons';
 import { renderMarkdown } from '../../../src/runtime/markdown';
 import { NextStepActions } from '../../../src/components/NextStepActions';
 import { Reconnect } from '../../../src/components/chat/Reconnect';
@@ -847,7 +847,6 @@ const supportDialog = () => (
       inline
       onClose={() => undefined}
       channels={[
-        { id: 'feishu', name: '飞书社群', href: '#', icon: <FeishuIcon /> },
         { id: 'discord', name: 'Discord', href: 'https://discord.gg/mHAjSMV6gz', icon: <DiscordIcon /> },
       ]}
     />
