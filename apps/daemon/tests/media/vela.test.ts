@@ -16,7 +16,11 @@ vi.mock('../../src/integrations/vela-command.js', async (importOriginal) => {
 });
 
 import { generateMedia } from '../../src/media/index.js';
-import { fetchVelaImageModels } from '../../src/media/vela.js';
+import {
+  fetchVelaImageModels,
+  fetchVelaMediaCatalogue,
+  resetVelaMediaCatalogueCacheForTests,
+} from '../../src/media/vela.js';
 
 const IMAGE_BYTES = Buffer.from('real-image-output');
 const VIDEO_BYTES = Buffer.from('real-video-output');
@@ -49,6 +53,7 @@ describe('Vela media provider', () => {
 
   beforeEach(async () => {
     runVelaCommandMock.mockReset();
+    resetVelaMediaCatalogueCacheForTests();
     root = await mkdtemp(path.join(os.tmpdir(), 'od-vela-media-test-'));
     projectRoot = path.join(root, 'repo');
     projectsRoot = path.join(projectRoot, '.od', 'projects');
@@ -660,7 +665,7 @@ describe('Vela media provider', () => {
     expect(referencePaths).toHaveLength(4);
     expect(new Set([firstFrame, ...referencePaths].map((inputPath) => path.dirname(inputPath))))
       .toHaveLength(1);
-    expect(valueAfter(submit, '--resolution')).toBe('720p');
+    expect(submit).not.toContain('--resolution');
     expect(submit).not.toContain('--generate-audio');
 
     const polls = runVelaCommandMock.mock.calls.filter(([args])=>args[0]==='video' && args[1]==='get').map(([args]) => args as string[]);
@@ -718,19 +723,37 @@ describe('Vela media provider', () => {
   });
 
   it.each([
-    ['4:3', 5, 'only supports aspect ratios'],
-    ['16:9', 0, 'duration must be a positive integer'],
-    ['16:9', 5.5, 'duration must be a positive integer'],
-  ])('rejects invalid video capability %s/%ss before spawning', async (aspect, length, message) => {
+    [0, 'duration must be a positive integer'],
+    [5.5, 'duration must be a positive integer'],
+  ])('rejects invalid video duration %s before spawning', async (length, message) => {
     await expect(generateMedia({
       ...baseArgs(),
       surface: 'video',
       model: 'vela/doubao-seedance-2-0-260128',
-      aspect,
+      aspect: '16:9',
       length,
       output: 'unsupported.mp4',
     })).rejects.toThrow(message);
     expect(runVelaCommandMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects unsupported video aspect ratios based on published ratios', async () => {
+    runVelaCommandMock.mockResolvedValue(JSON.stringify({
+      models: [{
+        model: 'doubao-seedance-2-0-260128',
+        kind: 'video',
+        capabilities: { durations: [5, 10], ratios: ['16:9', '9:16', '1:1'] },
+      }],
+    }));
+    await expect(generateMedia({
+      ...baseArgs(),
+      surface: 'video',
+      model: 'vela/doubao-seedance-2-0-260128',
+      aspect: '4:3',
+      length: 5,
+      output: 'unsupported-aspect.mp4',
+    })).rejects.toThrow('does not support aspect ratio 4:3; supported: 16:9, 9:16, 1:1');
+    expect(runVelaCommandMock.mock.calls.every(([args]) => args[0] !== 'video')).toBe(true);
   });
 
   it('supports static vela/seedream-5.5 and dynamic vela/* image catalogue bypass', async () => {
@@ -906,14 +929,15 @@ describe('Vela media provider', () => {
     expect(runVelaCommandMock.mock.calls.map(([command]) => command[0])).toEqual(['media', 'media']);
 
     runVelaCommandMock
-      .mockResolvedValueOnce(catalogue)
       .mockResolvedValueOnce(JSON.stringify({ task_id: 'mt_seedance25', status: 'queued' }))
       .mockImplementationOnce(async (command: string[]) => {
         await writeFile(valueAfter(command, '--output'), VIDEO_BYTES);
         return JSON.stringify({ task_id: 'mt_seedance25', status: 'succeeded' });
       });
     await expect(generateMedia({ ...args, length: 15 })).resolves.toMatchObject({ name: args.output });
-    const submit = runVelaCommandMock.mock.calls[3]![0];
+    const submit = runVelaCommandMock.mock.calls.find(
+      ([command]) => command[0] === 'video' && command[1] === 'gen',
+    )![0];
     expect(submit.slice(0, 2)).toEqual(['video', 'gen']);
     expect(valueAfter(submit, '--model')).toBe(model);
     expect(valueAfter(submit, '--duration')).toBe('15');
@@ -966,9 +990,9 @@ describe('Vela media provider', () => {
     const submit = runVelaCommandMock.mock.calls.find(([args]) => args[0] === 'video' && args[1] === 'gen')![0] as string[];
     expect(valueAfter(submit, '--model')).toBe('doubao-seedance-2-5-260628');
     expect(valueAfter(submit, '--duration')).toBe('15');
-    expect(submit).toContain('--generate-audio');
+    expect(submit).not.toContain('--generate-audio');
 
-    // Accepts 3s for wan-2.7 (2-15s) and passes `--generate-audio` for vela-cli 0.1.10 compatibility.
+    // Accepts 3s for wan-2.7 (2-15s) and omits `--generate-audio` so vela-cli 0.1.13 lets server defaults govern.
     process.env.OD_MEDIA_MODEL_ALIASES = JSON.stringify({
       'vela/doubao-seedance-2-0-260128': 'wan-2.7',
     });
@@ -985,6 +1009,133 @@ describe('Vela media provider', () => {
       .at(-1)![0] as string[];
     expect(valueAfter(wanSubmit, '--model')).toBe('wan-2.7');
     expect(valueAfter(wanSubmit, '--duration')).toBe('3');
-    expect(wanSubmit).toContain('--generate-audio');
+    expect(wanSubmit).not.toContain('--generate-audio');
+  });
+
+  it('supports dynamic vela/* video models, validates ratios/resolutions/max_input_images, and refreshes on cache miss', async () => {
+    let phase = 1;
+    runVelaCommandMock.mockImplementation(async (args: string[]) => {
+      if (args[0] === 'media' && args[1] === 'models') {
+        if (phase === 1) {
+          return JSON.stringify({
+            models: [
+              {
+                model: 'doubao-seedance-2-0-260128',
+                kind: 'video',
+                capabilities: {
+                  durations: { values: [5, 10], default: 5 },
+                  ratios: { values: ['16:9', '1:1'], default: '16:9' },
+                  resolutions: { values: ['720p', '1080p'], default: '720p' },
+                  max_input_images: 1,
+                },
+              },
+            ],
+          });
+        }
+        return JSON.stringify({
+          models: [
+            {
+              model: 'magi-2',
+              kind: 'video',
+              display_name: 'Magi-2',
+              description: 'Dynamic video model',
+              capabilities: {
+                durations: { values: [4, 8], default: 4 },
+                ratios: { values: ['21:9', '16:9'], default: '21:9' },
+                resolutions: { values: ['1080P'], default: '1080P' },
+                max_input_images: 2,
+                audio: { values: ['on', 'off'], default: 'on' },
+              },
+            },
+          ],
+        });
+      }
+      if (args[0] === 'video' && args[1] === 'gen') {
+        return JSON.stringify({ task_id: 'mt_magi2', status: 'queued' });
+      }
+      const output = valueAfter(args, '--output');
+      tempOutputDirs.push(path.dirname(output));
+      await writeFile(output, VIDEO_BYTES);
+      return JSON.stringify({ task_id: 'mt_magi2', status: 'succeeded' });
+    });
+
+    // Populate cache for workspace 'ws-1' with phase 1.
+    const initial = await fetchVelaMediaCatalogue({ workspaceId: 'ws-1' });
+    expect(initial.video.map((m) => m.id)).toEqual(['vela/doubao-seedance-2-0-260128']);
+    // Second call within TTL hits cache without spawning again.
+    await fetchVelaMediaCatalogue({ workspaceId: 'ws-1' });
+    expect(runVelaCommandMock).toHaveBeenCalledTimes(1);
+
+    // Different workspaceId gets its own cache entry.
+    await fetchVelaMediaCatalogue({ workspaceId: 'ws-2' });
+    expect(runVelaCommandMock).toHaveBeenCalledTimes(2);
+
+    // Phase 2: new model magi-2 published on cloud while ws-1 cache is still warm.
+    // Dispatcher misses magi-2 in cache, auto-refreshes once, and runs it without static registration.
+    phase = 2;
+    await expect(generateMedia({
+      ...baseArgs(),
+      surface: 'video',
+      model: 'vela/magi-2',
+      images: refs.slice(0, 3),
+      workspaceId: 'ws-1',
+      output: 'too-many-refs.mp4',
+    })).rejects.toThrow(/accepts at most 2 input image/);
+
+    await expect(generateMedia({
+      ...baseArgs(),
+      surface: 'video',
+      model: 'vela/magi-2',
+      resolution: '480p',
+      workspaceId: 'ws-1',
+      output: 'bad-res.mp4',
+    })).rejects.toThrow(/does not support resolution 480p; supported: 1080P/);
+
+    const magiResult = await generateMedia({
+      ...baseArgs(),
+      surface: 'video',
+      model: 'vela/magi-2',
+      aspect: '21:9',
+      length: 8,
+      resolution: '1080p',
+      images: refs.slice(0, 2),
+      workspaceId: 'ws-1',
+      output: 'magi-2.mp4',
+    });
+    expect(magiResult.name).toBe('magi-2.mp4');
+    const magiSubmit = runVelaCommandMock.mock.calls
+      .filter(([args]) => args[0] === 'video' && args[1] === 'gen')
+      .at(-1)![0] as string[];
+    expect(valueAfter(magiSubmit, '--model')).toBe('magi-2');
+    expect(valueAfter(magiSubmit, '--ratio')).toBe('21:9');
+    expect(valueAfter(magiSubmit, '--resolution')).toBe('1080P');
+    expect(valueAfter(magiSubmit, '--duration')).toBe('8');
+
+    // Unqualified magi-2 call omits --ratio, --resolution, --duration, and --generate-audio so server defaults govern.
+    await generateMedia({
+      ...baseArgs(),
+      surface: 'video',
+      model: 'vela/magi-2',
+      workspaceId: 'ws-1',
+      output: 'magi-2-default.mp4',
+    });
+    const defaultSubmit = runVelaCommandMock.mock.calls
+      .filter(([args]) => args[0] === 'video' && args[1] === 'gen')
+      .at(-1)![0] as string[];
+    expect(defaultSubmit).not.toContain('--ratio');
+    expect(defaultSubmit).not.toContain('--resolution');
+    expect(defaultSubmit).not.toContain('--duration');
+    expect(defaultSubmit).not.toContain('--generate-audio');
+
+    const refreshed = await fetchVelaMediaCatalogue({ workspaceId: 'ws-1' });
+    expect(refreshed.video).toEqual([
+      expect.objectContaining({
+        id: 'vela/magi-2',
+        label: 'Magi-2 (Cloud)',
+        hint: 'Dynamic video model',
+        provider: 'vela',
+        caps: ['t2v', 'i2v', 'audio'],
+      }),
+    ]);
   });
 });
