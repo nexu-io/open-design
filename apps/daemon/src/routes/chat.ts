@@ -1,3 +1,4 @@
+import { readInstanceProvider } from '../integrations/instance-provider.js';
 import type { Express } from 'express';
 import type { RouteDeps } from '../server-context.js';
 import { seedProviderIfMissing } from '../media/config.js';
@@ -194,6 +195,11 @@ export function registerChatRoutes(app: Express, ctx: RegisterChatRoutesDeps) {
   // failures so the web layer can render a categorized inline status without
   // unwrapping nested error envelopes; real 4xx/5xx here mean a malformed
   // request or daemon bug.
+  app.get('/api/provider/instance', async (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    return res.json({ provider: (await readInstanceProvider())?.info ?? null });
+  });
+
   app.post('/api/provider/models', async (req, res) => {
     const controller = new AbortController();
     const abortIfRequestAborted = () => {
@@ -206,7 +212,12 @@ export function registerChatRoutes(app: Express, ctx: RegisterChatRoutesDeps) {
     };
     req.on('close', abortIfRequestAborted);
     res.on('close', abortIfResponseClosed);
-    const body = req.body || {};
+    let body = req.body || {};
+    if (body.credentialSource === 'instance') {
+      const instance = await readInstanceProvider();
+      if (!instance) return sendApiError(res, 400, 'BAD_REQUEST', 'Instance provider is unavailable');
+      body = { mode: body.mode, reasoningExecution: body.reasoningExecution, ...instance.provider };
+    }
     const protocol = body.protocol;
     if (
       typeof protocol !== 'string' ||
@@ -282,7 +293,12 @@ export function registerChatRoutes(app: Express, ctx: RegisterChatRoutesDeps) {
     };
     req.on('close', abortIfRequestAborted);
     res.on('close', abortIfResponseClosed);
-    const body = req.body || {};
+    let body = req.body || {};
+    if (body.credentialSource === 'instance' && body.mode === 'provider') {
+      const instance = await readInstanceProvider();
+      if (!instance) return sendApiError(res, 400, 'BAD_REQUEST', 'Instance provider is unavailable');
+      body = { mode: body.mode, reasoningExecution: body.reasoningExecution, ...instance.provider };
+    }
     try {
       if (body.mode === 'provider') {
         const protocol = body.protocol;

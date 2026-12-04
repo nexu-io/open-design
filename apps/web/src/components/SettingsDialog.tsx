@@ -1,3 +1,4 @@
+import { InstanceProviderSettings } from './byok/InstanceProviderSettings';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, Dispatch, SetStateAction } from 'react';
 import { Button, VisuallyHidden } from '@open-design/components';
@@ -2227,7 +2228,7 @@ export function SettingsDialog({
         });
       }
       if (mode === 'api' && c.mode !== 'api') {
-        return restorePendingByokProviderDraft({ ...c, mode });
+        return restorePendingByokProviderDraft({ ...c, mode, instanceProvider: undefined });
       }
       return { ...c, mode };
     });
@@ -4577,6 +4578,12 @@ export function SettingsDialog({
                   />
                 </div>
               ) : null}
+              <InstanceProviderSettings
+                selected={cfg.mode === 'daemon' && cfg.agentId === 'byok-opencode' && Boolean(cfg.instanceProvider)}
+                onSelect={(provider) => setCfg((current) => provider
+                  ? { ...current, mode: 'daemon', agentId: 'byok-opencode', instanceProvider: provider }
+                  : { ...current, instanceProvider: undefined })}
+              />
               {cfg.mode === 'api' ? (
                 <div
                   className="protocol-chips protocol-chips--providers"

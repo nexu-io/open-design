@@ -259,6 +259,7 @@ export type ConnectionTestProtocol =
   | 'bedrock';
 
 export interface ProviderTestRequest extends ReasoningExecutionRequestFields {
+  credentialSource?: 'instance';
   protocol: ConnectionTestProtocol;
   baseUrl: string;
   apiKey: string;

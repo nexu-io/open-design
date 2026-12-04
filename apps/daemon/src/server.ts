@@ -266,7 +266,7 @@ import { preparePromptFileForAgent } from './runtimes/prompt-file.js';
 import { TerminalControlSequenceStripper } from './runtimes/terminal-control.js';
 import { stampToolTiming } from './runtimes/tool-timing.js';
 import {
-  buildOpenCodeByokProviderConfig,
+  resolveOpenCodeByokProviderConfig,
   BYOK_OPENCODE_PROVIDER_REQUIRED_MESSAGE,
 } from './runtimes/byok-opencode.js';
 import {
@@ -11772,7 +11772,7 @@ export async function startServer({
     if (!def.bin)
       return failRun('AGENT_UNAVAILABLE', 'agent has no binary');
     const byokOpenCodeProvider = def.id === 'byok-opencode'
-      ? buildOpenCodeByokProviderConfig(
+      ? await resolveOpenCodeByokProviderConfig(
           byokProvider,
           typeof model === 'string' ? model : null,
         )

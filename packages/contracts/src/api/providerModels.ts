@@ -8,6 +8,7 @@ export type ProviderModelsKind =
   | 'unsupported_protocol';
 
 export interface ProviderModelsRequest extends ReasoningExecutionRequestFields {
+  credentialSource?: 'instance';
   protocol: ConnectionTestProtocol;
   baseUrl: string;
   apiKey: string;

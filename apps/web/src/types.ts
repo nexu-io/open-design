@@ -1,3 +1,4 @@
+import type { InstanceProviderInfo } from '@open-design/contracts';
 import type {
   AgentInfo,
   AgentDiagnostic,
@@ -385,6 +386,7 @@ export interface PetConfig {
 }
 
 export interface AppConfig {
+  instanceProvider?: InstanceProviderInfo;
   mode: ExecMode;
   apiKey: string;
   baseUrl: string;

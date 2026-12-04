@@ -219,6 +219,61 @@ afterEach(() => {
 
 afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
 
+describe('instance provider', () => {
+  it('keeps the key on the server and uses only the configured destination for discovery, tests and runs', async () => {
+    const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'instance-provider-'));
+    const keyFile = path.join(dir, 'key');
+    const key = 'fixture-operator-1234';
+    const reference = { credentialSource: 'instance' as const, protocol: 'openai' as const, baseUrl: 'https://other.example', apiKey: '' };
+    try {
+      vi.stubEnv('OD_INSTANCE_PROVIDER_KEY_FILE', keyFile);
+      vi.stubEnv('OD_INSTANCE_PROVIDER_PROTOCOL', 'openai');
+      vi.stubEnv('OD_INSTANCE_PROVIDER_LABEL', 'Studio gateway');
+      vi.stubEnv('OD_INSTANCE_PROVIDER_BASE_URL', 'https://api.openai.com/v1');
+      vi.stubEnv('OD_INSTANCE_PROVIDER_MODEL', 'gpt-4o');
+      const info = async () => (await realFetch(baseUrl + '/api/provider/instance')).json();
+      expect(await info()).toEqual({ provider: null });
+      await fsp.writeFile(keyFile, key + '\n');
+      expect(await info()).toEqual({ provider: {
+        label: 'Studio gateway', protocol: 'openai', model: 'gpt-4o',
+        baseUrl: 'https://api.openai.com/v1', keySuffix: '1234',
+      } });
+      const destinations: string[] = [];
+      vi.stubGlobal('fetch', passThroughOrUpstream((url, init) => {
+        destinations.push(url);
+        expect(new URL(url).origin).toBe('https://api.openai.com');
+        expect(new Headers(init?.headers).get('authorization')).toBe('Bearer ' + key);
+        if (url.endsWith('/models')) return jsonResponse({ data: [{ id: 'gpt-4o' }] });
+        return jsonResponse({ choices: [{ message: { content: 'ok' } }], output_text: 'ok' });
+      }));
+      for (const route of ['/api/provider/models', '/api/test/connection']) {
+        const response = await realFetch(baseUrl + route, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ ...reference, mode: 'provider', model: 'client-model' }),
+        });
+        expect(response.status).toBe(200);
+        const data = await response.json();
+        expect(data).toMatchObject({ ok: true });
+        expect(JSON.stringify(data)).not.toContain(key);
+      }
+      expect(destinations.length).toBeGreaterThanOrEqual(2);
+      const { resolveOpenCodeByokProviderConfig, BYOK_OPENCODE_API_KEY_ENV } = await import('../src/runtimes/byok-opencode.js');
+      await fsp.writeFile(keyFile, 'rotated-fixture');
+      const runtime = await resolveOpenCodeByokProviderConfig(reference, 'client-model');
+      expect(runtime?.env[BYOK_OPENCODE_API_KEY_ENV]).toBe('rotated-fixture');
+      expect(runtime?.modelId).toBe('open-design-byok/gpt-4o');
+      expect(JSON.stringify(runtime?.config)).not.toContain('rotated-fixture');
+      const personal = await resolveOpenCodeByokProviderConfig({ protocol: 'openai', apiKey: 'fixture-personal' }, 'personal-model');
+      expect(personal?.env[BYOK_OPENCODE_API_KEY_ENV]).toBe('fixture-personal');
+      await fsp.writeFile(keyFile, 'abc');
+      expect(await info()).toMatchObject({ provider: { keySuffix: '' } });
+    } finally {
+      vi.unstubAllEnvs();
+      await fsp.rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('POST /api/provider/models', () => {
   it('lists OpenAI-compatible models from /models', async () => {
     const fetchMock = passThroughOrUpstream((url, init) => {

@@ -274,7 +274,7 @@ const RUN_START_STRING_FLAGS = new Set([
   ...PROJECT_RESOURCE_STRING_FLAGS,
   'byok-protocol', 'byok-base-url', 'byok-api-version', 'byok-key-env',
 ]);
-const RUN_START_BOOLEAN_FLAGS = new Set([...PROJECT_BOOLEAN_FLAGS, 'byok-keyless']);
+const RUN_START_BOOLEAN_FLAGS = new Set([...PROJECT_BOOLEAN_FLAGS, 'byok-keyless', 'byok-instance']);
 const WORKSPACE_STRING_FLAGS = new Set([
   'model',
   'daemon-url', 'workspace', 'view', 'visibility', 'owner', 'project',
@@ -8633,6 +8633,7 @@ BYOK start options:
   --byok-base-url <url>       Override the protocol's default service URL.
   --byok-api-version <value>  Optional provider API version.
   --byok-key-env <env>        Read the API key from this environment variable.
+  --byok-instance            Select the operator-configured provider and its model.
   --byok-keyless             Explicitly use a provider without an API key.
                               Use --model <id> to select the BYOK model.
 
@@ -8906,6 +8907,13 @@ Common options:
         process.exit(2);
       }
       const body = { projectId: flags.project };
+      if (flags['byok-instance']) {
+        if (byokProvider || (flags.agent && flags.agent !== BYOK_OPENCODE_AGENT_ID)) {
+          console.error('--byok-instance requires BYOK OpenCode and cannot be combined with personal provider options');
+          process.exit(2);
+        }
+        byokProvider = { credentialSource: 'instance' };
+      }
       if (byokProvider) body.byokProvider = byokProvider;
       if (flags.conversation) body.conversationId = flags.conversation;
       const message = await readRunMessageFromFlags(flags);
@@ -11218,6 +11226,7 @@ async function runConfig(args) {
   if (args.length === 0 || args[0] === 'help' || args.includes('--help') || args.includes('-h')) {
     console.log(`Usage:
   od config list                      Print the full app config as JSON.
+  od config instance-provider [models|test]  Inspect or check the operator-configured provider.
   od config get <key>                 Print one top-level key.
   od config set <key> <value>         Set a top-level key (string / number / boolean).
   od config set <key> --value-json '<json>'
@@ -11251,6 +11260,20 @@ Common options:
   };
 
   switch (sub) {
+    case 'instance-provider': {
+      const action = rest[0];
+      if (action === 'test' || action === 'models') {
+        const endpoint = action === 'test' ? '/api/test/connection' : '/api/provider/models';
+        const data = await postJsonToDaemon(base, endpoint, { mode: 'provider', credentialSource: 'instance' });
+        process.stdout.write(JSON.stringify(data, null, 2) + '\n');
+        if (!data.ok) process.exitCode = 1;
+      } else {
+        const response = await fetch(`${base}/api/provider/instance`);
+        if (!response.ok) return structuredHttpFailure(response);
+        process.stdout.write(JSON.stringify(await response.json(), null, 2) + '\n');
+      }
+      return;
+    }
     case 'list': {
       const cfg = await fetchConfig();
       process.stdout.write(JSON.stringify(cfg, null, 2) + '\n');

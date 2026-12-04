@@ -174,7 +174,7 @@ import {
 } from '../run-tool-bundle.js';
 import type { DetectedAgent, RuntimeAgentDef } from '../runtimes/types.js';
 import {
-  buildOpenCodeByokProviderConfig,
+  resolveOpenCodeByokProviderConfig,
   BYOK_OPENCODE_AGENT_ID,
   BYOK_OPENCODE_PROVIDER_REQUIRED_MESSAGE,
 } from '../runtimes/byok-opencode.js';
@@ -911,12 +911,12 @@ function externalPluginAttributionMismatch(
   );
 }
 
-function hasCompleteByokOpenCodeConfig(meta: JsonRecord): boolean {
+async function hasCompleteByokOpenCodeConfig(meta: JsonRecord): Promise<boolean> {
   if (meta.agentId !== BYOK_OPENCODE_AGENT_ID) return true;
-  return buildOpenCodeByokProviderConfig(
+  return (await resolveOpenCodeByokProviderConfig(
     meta.byokProvider as ByokChatProviderConfig | null | undefined,
     typeof meta.model === 'string' ? meta.model : null,
-  ) !== null;
+  )) !== null;
 }
 
 function toOdNativeEvent(record: RunEventRecord): OdNativeEvent | null {
@@ -1428,7 +1428,7 @@ export function registerRunRoutes(app: Express, ctx: RegisterRunRoutesDeps) {
     if (!toolBundle.ok) {
       return sendApiError(res, 400, 'BAD_REQUEST', toolBundle.message);
     }
-    if (!hasCompleteByokOpenCodeConfig(requestBody)) {
+    if (!await hasCompleteByokOpenCodeConfig(requestBody)) {
       return sendApiError(
         res,
         400,
@@ -1987,7 +1987,7 @@ export function registerRunRoutes(app: Express, ctx: RegisterRunRoutesDeps) {
         console.warn('[runs] agent id fallback failed', err);
       }
     }
-    if (!hasCompleteByokOpenCodeConfig({
+    if (!await hasCompleteByokOpenCodeConfig({
       ...meta,
       ...(requestBody.byokProvider !== undefined
         ? { byokProvider: requestBody.byokProvider }
