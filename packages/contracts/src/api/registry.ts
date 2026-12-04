@@ -2,6 +2,9 @@ export type ModelCost = 'low' | 'medium' | 'high' | 'very_high';
 
 export type ModelCapability = 'standard' | 'advanced' | 'best_quality';
 
+/** Largest output ceiling accepted from a provider catalogue. */
+export const MAX_ADVERTISED_OUTPUT_TOKENS = 1_000_000;
+
 export interface ModelMetadata {
   cost?: ModelCost;
   capability?: ModelCapability;

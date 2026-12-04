@@ -152,19 +152,21 @@ describe('discovered output limits', () => {
     expect(modelMaxTokensDefault('mimo-v2.5-pro', gateway)).toBe(32768);
   });
 
-  it('ignores invalid limits and caps large ones at MAX_MAX_TOKENS', () => {
+  it('preserves valid large provider limits and ignores invalid metadata', () => {
     rememberDiscoveredOutputLimits(gateway, [
       { id: 'fractional', maxOutputTokens: 1.5 },
       { id: 'unsafe', maxOutputTokens: 1e21 },
       { id: 'infinite', maxOutputTokens: Infinity },
       { id: 'negative', maxOutputTokens: -1 },
       { id: 'large', maxOutputTokens: 384000 },
+      { id: 'out-of-range', maxOutputTokens: 1_000_001 },
     ]);
     expect(modelMaxTokensDefault('fractional', gateway)).toBe(FALLBACK_MAX_TOKENS);
     expect(modelMaxTokensDefault('unsafe', gateway)).toBe(FALLBACK_MAX_TOKENS);
     expect(modelMaxTokensDefault('infinite', gateway)).toBe(FALLBACK_MAX_TOKENS);
     expect(modelMaxTokensDefault('negative', gateway)).toBe(FALLBACK_MAX_TOKENS);
-    expect(modelMaxTokensDefault('large', gateway)).toBe(MAX_MAX_TOKENS);
+    expect(effectiveMaxTokens({ model: 'large', apiProtocol: 'openai', baseUrl: gateway.baseUrl })).toBe(384000);
+    expect(modelMaxTokensDefault('out-of-range', gateway)).toBe(FALLBACK_MAX_TOKENS);
   });
 
   it('keeps an advertised limit below MIN_MAX_TOKENS instead of raising it', () => {

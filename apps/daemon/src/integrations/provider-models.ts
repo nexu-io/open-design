@@ -1,3 +1,4 @@
+import { MAX_ADVERTISED_OUTPUT_TOKENS } from '@open-design/contracts';
 import type {
   ConnectionTestKind,
   ConnectionTestProtocol,
@@ -167,12 +168,6 @@ function firstString(...values: unknown[]): string | undefined {
   }
   return undefined;
 }
-
-// Upper bound for an advertised output ceiling. The largest output limits in
-// the vendored LiteLLM table are in the hundreds of thousands, so anything
-// past a million tokens is a unit mistake or garbage rather than a real
-// limit. The web client applies its own Max tokens bound on top of this.
-const MAX_ADVERTISED_OUTPUT_TOKENS = 1_000_000;
 
 function advertisedTokenLimit(value: unknown): number | undefined {
   return typeof value === 'number' &&

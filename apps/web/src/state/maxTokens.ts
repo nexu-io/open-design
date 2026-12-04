@@ -1,3 +1,4 @@
+import { MAX_ADVERTISED_OUTPUT_TOKENS } from '@open-design/contracts';
 import type { AppConfig } from '../types';
 import litellmData from './litellm-models.json';
 
@@ -104,15 +105,11 @@ function endpointKey(endpoint: DiscoveryEndpoint | undefined): string | null {
   return protocol && baseUrl ? `${protocol}|${baseUrl}` : null;
 }
 
-// Only the upper bound of the Settings override is applied: a huge advertised
-// limit is capped at MAX_MAX_TOKENS. A limit below MIN_MAX_TOKENS is kept on
-// purpose, because the endpoint is saying that is all the model can produce
-// and raising it would make the request fail.
 function boundedLimit(value: unknown): number | undefined {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {
     return undefined;
   }
-  return Math.min(value, MAX_MAX_TOKENS);
+  return value <= MAX_ADVERTISED_OUTPUT_TOKENS ? value : undefined;
 }
 
 function loadDiscoveredLimits(): DiscoveredLimits {
