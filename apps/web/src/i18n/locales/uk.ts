@@ -3725,7 +3725,6 @@ export const uk: Dict = {
   "chat.runError.actionBlocked.messagesUnavailable": "Наразі неможливо прочитати розмову. Спробуйте ще раз. Якщо помилка повториться, зверніться до підтримки.",
   'chat.runError.actionBlocked.billing': "Ми ще визначаємо, який робочий простір оплачує цей проєкт. Спробуйте ще раз за мить.",
   'chat.runError.actionBlocked.busy': "У цій розмові ще виконується завдання. Повтор стане доступним після його завершення.",
-  'chat.support.channel.feishu': "Спільнота Feishu",
   'chat.support.channel.discord': "Discord",
   'chat.amrBalanceOwner.title': 'Недостатньо коштів команди',
   'chat.amrBalanceOwner.message': 'У команди недостатньо коштів. Попросіть власника робочого простору (Owner) поповнити баланс або підвищити підписку.',

@@ -3725,7 +3725,6 @@ export const tr: Dict = {
   "chat.runError.actionBlocked.messagesUnavailable": "Sohbet şu anda okunamıyor. Lütfen tekrar deneyin. Yine başarısız olursa destek ekibiyle iletişime geçin.",
   'chat.runError.actionBlocked.billing': "Bu projenin hangi çalışma alanı tarafından ödendiği hâlâ belirleniyor. Birazdan tekrar deneyin.",
   'chat.runError.actionBlocked.busy': "Bu sohbette hâlâ süren bir görev var. Bittiğinde yeniden deneyebilirsiniz.",
-  'chat.support.channel.feishu': "Feishu topluluğu",
   'chat.support.channel.discord': "Discord",
   'chat.amrBalanceOwner.title': 'Ekip bakiyesi yetersiz',
   'chat.amrBalanceOwner.message': 'Ekibinizin bakiyesi yetersiz. Çalışma alanının Owner rolündeki sahibinden bakiye yüklemesini veya aboneliği yükseltmesini isteyin.',

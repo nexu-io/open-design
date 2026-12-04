@@ -3736,7 +3736,6 @@ export const fa: Dict = {
   "chat.runError.actionBlocked.messagesUnavailable": "در حال حاضر خواندن گفتگو ممکن نیست. دوباره تلاش کنید. اگر باز هم ناموفق بود، با پشتیبانی تماس بگیرید.",
   'chat.runError.actionBlocked.billing': "هنوز در حال تعیین این هستیم که کدام فضای کاری هزینهٔ این پروژه را می‌پردازد. کمی بعد دوباره تلاش کنید.",
   'chat.runError.actionBlocked.busy': "در این گفت‌وگو هنوز یک کار در حال اجراست. پس از پایان آن می‌توانید دوباره تلاش کنید.",
-  'chat.support.channel.feishu': "انجمن Feishu",
   'chat.support.channel.discord': "Discord",
   'chat.amrBalanceOwner.title': 'موجودی تیم کافی نیست',
   'chat.amrBalanceOwner.message': 'موجودی تیم کافی نیست. از مالک فضای کاری (Owner) بخواهید موجودی را شارژ کند یا اشتراک را ارتقا دهد.',

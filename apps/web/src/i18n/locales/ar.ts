@@ -3736,7 +3736,6 @@ export const ar: Dict = {
   "chat.runError.actionBlocked.messagesUnavailable": "لا يمكن قراءة المحادثة حاليًا. يرجى المحاولة مجددًا. إذا فشلت مرة أخرى، تواصل مع الدعم.",
   'chat.runError.actionBlocked.billing': "ما زلنا نحدّد مساحة العمل التي تدفع تكاليف هذا المشروع. أعد المحاولة بعد قليل.",
   'chat.runError.actionBlocked.busy': "لا تزال هناك مهمة قيد التشغيل في هذه المحادثة. ستتاح إعادة المحاولة بعد انتهائها.",
-  'chat.support.channel.feishu': "مجتمع Feishu",
   'chat.support.channel.discord': "Discord",
   'chat.amrBalanceOwner.title': 'رصيد الفريق غير كافٍ',
   'chat.amrBalanceOwner.message': 'رصيد الفريق غير كافٍ. اطلب من مالك مساحة العمل (Owner) شحن الرصيد أو ترقية الاشتراك.',

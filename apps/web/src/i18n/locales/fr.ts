@@ -3725,7 +3725,6 @@ export const fr: Dict = {
   "chat.runError.actionBlocked.messagesUnavailable": "Impossible de lire la conversation pour le moment. Réessayez. En cas de nouvel échec, contactez l’assistance.",
   'chat.runError.actionBlocked.billing': "Nous déterminons encore quel espace de travail paie ce projet. Réessayez dans un instant.",
   'chat.runError.actionBlocked.busy': "Une tâche est encore en cours dans cette conversation. Réessayez une fois qu'elle sera terminée.",
-  'chat.support.channel.feishu': "Communauté Feishu",
   'chat.support.channel.discord': "Discord",
   'chat.amrBalanceOwner.title': 'Solde de l’équipe insuffisant',
   'chat.amrBalanceOwner.message': 'Le solde de votre équipe est insuffisant. Demandez au propriétaire de l’espace de travail de recharger ou de mettre à niveau l’abonnement.',

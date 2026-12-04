@@ -3725,7 +3725,6 @@ export const pl: Dict = {
   "chat.runError.actionBlocked.messagesUnavailable": "Nie można teraz odczytać rozmowy. Spróbuj ponownie. Jeśli problem się powtórzy, skontaktuj się z pomocą techniczną.",
   'chat.runError.actionBlocked.billing': "Wciąż ustalamy, który obszar roboczy płaci za ten projekt. Spróbuj ponownie za chwilę.",
   'chat.runError.actionBlocked.busy': "W tej rozmowie wciąż trwa zadanie. Ponowna próba będzie możliwa po jego zakończeniu.",
-  'chat.support.channel.feishu': "Społeczność Feishu",
   'chat.support.channel.discord': "Discord",
   'chat.amrBalanceOwner.title': 'Niewystarczające środki zespołu',
   'chat.amrBalanceOwner.message': 'Zespół ma za mało środków. Poproś właściciela obszaru roboczego (Owner) o doładowanie lub ulepszenie subskrypcji.',

@@ -15,6 +15,11 @@ describe('mediaModelProviderId', () => {
     expect(mediaModelProviderId('aihubmix-doubao-seedance-2-0-260128')).toBe('aihubmix');
   });
 
+  it('resolves Vela live-catalogue ids by prefix without the static registry', () => {
+    expect(mediaModelProviderId('vela/magi-2')).toBe('vela');
+    expect(mediaModelProviderId('vela/future-image-pro')).toBe('vela');
+  });
+
   it('resolves seeded AIHubMix ids to aihubmix', () => {
     expect(mediaModelProviderId('aihubmix-gpt-image-1')).toBe('aihubmix');
   });

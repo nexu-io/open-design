@@ -3725,7 +3725,6 @@ export const hu: Dict = {
   "chat.runError.actionBlocked.messagesUnavailable": "A beszélgetés jelenleg nem olvasható. Próbáld újra. Ha ismét sikertelen, fordulj az ügyfélszolgálathoz.",
   'chat.runError.actionBlocked.billing': "Még azt tisztázzuk, melyik munkaterület fizeti ezt a projektet. Próbáld újra kicsit később.",
   'chat.runError.actionBlocked.busy': "Ebben a beszélgetésben még fut egy feladat. Az újrapróbálkozás a befejezése után lesz elérhető.",
-  'chat.support.channel.feishu': "Feishu közösség",
   'chat.support.channel.discord': "Discord",
   'chat.amrBalanceOwner.title': 'Nincs elég csapategyenleg',
   'chat.amrBalanceOwner.message': 'A csapat egyenlege nem elég. Kérd meg a munkatér tulajdonosát (Owner), hogy töltse fel az egyenleget vagy frissítse az előfizetést.',

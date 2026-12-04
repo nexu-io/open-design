@@ -542,6 +542,9 @@ export const IMAGE_MODELS: MediaModel[] = [
  */
 export const VIDEO_MODELS: MediaModel[] = [
   { id: 'vela/doubao-seedance-2-0-260128', label: 'seedance-2.0 (Cloud)', hint: 'OpenDesign Cloud · managed text/image-to-video · 720p default', provider: 'vela', caps: ['t2v', 'i2v'] },
+  { id: 'vela/doubao-seedance-2-5-260628', label: 'seedance-2.5 (Cloud)', hint: 'OpenDesign Cloud · managed text/image-to-video · 720p default', provider: 'vela', caps: ['t2v', 'i2v'] },
+  { id: 'vela/doubao-seedance-2-5-flash-261115', label: 'seedance-2.5-flash (Cloud)', hint: 'OpenDesign Cloud · managed text/image-to-video · 720p default', provider: 'vela', caps: ['t2v', 'i2v'] },
+  { id: 'vela/wan-2.7', label: 'wan-2.7 (Cloud)', hint: 'OpenDesign Cloud · managed text/image-to-video · 720p default', provider: 'vela', caps: ['t2v', 'i2v'] },
   // Volcengine — Seedance 2.0 (integrated).
   {
     id: 'doubao-seedance-2-0-260128',
@@ -740,6 +743,7 @@ export function findProvider(id: MediaProviderId): MediaProvider | null {
  */
 export function mediaModelProviderId(id: string): MediaProviderId | undefined {
   if (id.startsWith('aihubmix-')) return 'aihubmix';
+  if (id.startsWith('vela/')) return 'vela';
   return findMediaModel(id)?.provider;
 }
 

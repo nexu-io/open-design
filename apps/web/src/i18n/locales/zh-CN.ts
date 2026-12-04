@@ -901,8 +901,8 @@ export const zhCN: Dict = {
   "entry.tabConnectors": "连接器",
   "entry.openSettingsTitle": "设置",
   "entry.openSettingsAria": "打开设置",
-  "entry.communityLabel": "加入飞书群",
-  "entry.communityAria": "加入 OpenDesign 飞书群",
+  "entry.communityLabel": "加入 Discord",
+  "entry.communityAria": "加入 OpenDesign Discord",
   "entry.discordAriaWithOnline": "加入 OpenDesign Discord - {online}",
   "entry.discordOnlineLabel": "{count} 在线",
   "entry.xAria": "关注 @OpenDesignHQ，看新功能",
@@ -3339,7 +3339,7 @@ export const zhCN: Dict = {
     "选好设计系统再生成，结果会与品牌风格保持一致。",
   "designFiles.usefulInfoTip5":
     "没有想法？试试首页 Community 的插件模板，一键生成同款。",
-  "designFiles.usefulInfoTip6": "遇到问题或有建议？加入飞书群和我们聊聊。",
+  "designFiles.usefulInfoTip6": "遇到问题或有建议？加入 Discord 和我们聊聊。",
   "designFiles.usefulInfoTip7": "觉得好用？在 GitHub 给我们点个 Star。",
   "designFiles.usefulInfoTip8":
     "在 X 上关注 @OpenDesignHQ，第一时间了解新功能。",
@@ -3917,7 +3917,6 @@ export const zhCN: Dict = {
   "chat.runError.actionBlocked.messagesUnavailable": "暂时无法读取对话内容，请重试。如果再次失败，请联系支持。",
   "chat.runError.actionBlocked.billing": "还在确认这个项目由哪个工作区付费，稍后再试。",
   "chat.runError.actionBlocked.busy": "这条对话还有任务在运行，结束后才能重试。",
-  "chat.support.channel.feishu": "飞书社群",
   "chat.support.channel.discord": "Discord",
   "chat.amrBalanceOwner.title": "团队额度不足",
   "chat.amrBalanceOwner.message": "当前团队额度不足，请联系团队空间所有者充值或升级订阅。",
