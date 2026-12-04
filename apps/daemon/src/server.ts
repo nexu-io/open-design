@@ -672,6 +672,7 @@ import { TASK_TTL_AFTER_DONE_MS, createMediaTaskStore } from './media/task-store
 import {
   MCP_TEMPLATES,
   buildAcpMcpServers,
+  catalogServersForSpawn,
   buildClaudeMcpJson,
   buildOpenCodeMcpConfigContent,
   isManagedProjectCwd,
@@ -12167,6 +12168,7 @@ export async function startServer({
         );
       }
     }
+    const spawnExternalMcp = catalogServersForSpawn(enabledExternalMcp, oauthTokensForSpawn, OD_BIN);
     const connectedExternalMcp = enabledExternalMcp
       .filter((s) => typeof oauthTokensForSpawn[s.id] === 'string')
       .map((s) => ({ id: s.id, label: s.label }));
@@ -14170,7 +14172,7 @@ export async function startServer({
         if (enabledExternalMcp.length > 0) {
           try {
             const claudeMcp = buildClaudeMcpJson(
-              enabledExternalMcp,
+              spawnExternalMcp,
               oauthTokensForSpawn,
             );
             if (claudeMcp) {
@@ -14205,7 +14207,7 @@ export async function startServer({
       enabledExternalMcp.length > 0 &&
       def.externalMcpInjection === 'acp-merge'
     ) {
-      const acpExternal = buildAcpMcpServers(enabledExternalMcp);
+      const acpExternal = buildAcpMcpServers(spawnExternalMcp);
       mcpServers.push(...acpExternal);
     }
     // OpenCode: serialise enabled MCP servers into its `mcp` config schema
@@ -15339,7 +15341,7 @@ export async function startServer({
             }
           }
           const opencodeConfigContent = buildOpenCodeMcpConfigContent(
-            enabledExternalMcp,
+            spawnExternalMcp,
             oauthTokensForSpawn,
             {
               allowedDirectories: [effectiveCwd, ...extraAllowedDirs, ...openCodeSystemTempDirectories(env)],

@@ -342,6 +342,27 @@ export function buildClaudeMcpJson(
   return { mcpServers: out };
 }
 
+/**
+ * Managed catalog transports use our stdio bridge so the agent cannot perform
+ * an independent DNS lookup between policy validation and connection.
+ */
+export function catalogServersForSpawn(
+  servers: McpServerConfig[], tokens: Record<string, string>, cliPath: string,
+): McpServerConfig[] {
+  return servers.map((server) => {
+    if (server.origin !== 'catalog' || server.transport === 'stdio') return server;
+    const headers = mergeAuthHeader(server.headers, effectiveMcpAuthMode(server) === 'oauth' ? tokens[server.id] : undefined);
+    return {
+      id: server.id, ...(server.label ? { label: server.label } : {}), enabled: server.enabled, transport: 'stdio',
+      command: process.execPath, args: [cliPath, 'mcp', 'catalog-bridge'],
+      env: {
+        OD_MCP_CATALOG_TARGET: JSON.stringify({ url: server.url, transport: server.transport, headers }),
+        ELECTRON_RUN_AS_NODE: '1',
+      },
+    };
+  });
+}
+
 /** Build a headers object that includes the daemon-issued bearer token when
  * the user hasn't already supplied a NON-EMPTY Authorization header. A
  * blank Authorization (empty string / whitespace only) is treated as

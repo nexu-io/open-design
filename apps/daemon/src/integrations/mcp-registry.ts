@@ -469,12 +469,8 @@ const DEFAULT_DNS_TIMEOUT_MS = 3_000;
  * still resolve to 127.0.0.1 or a private range, so remotes are checked
  * again against what DNS actually returns. Unresolvable hosts fail closed.
  *
- * This cannot stop DNS rebinding after the check: the agent CLI opens the
- * MCP connection itself, so the daemon has no socket to pin the address
- * on. The checks run when the catalog page is built and again right
- * before each agent run (see `dropCatalogServersOnNonPublicHosts`), which
- * leaves only the window between that run-time check and the CLI's own
- * lookup.
+ * Preflight keeps unusable entries out of the catalogue and run setup.
+ * The catalog stdio bridge repeats validation on the actual socket lookup.
  */
 export async function resolvesToPublicAddresses(
   url: string,
@@ -569,8 +565,7 @@ export interface CatalogOAuthFetchOptions {
 /**
  * Fetch for the OAuth requests of a server added from the catalog
  * (protected-resource and issuer metadata, client registration, token and
- * refresh). The daemon makes these requests itself, so unlike the MCP
- * connection they can be pinned:
+ * refresh), also used by the catalog MCP transport bridge:
  *
  * - https only, no redirects;
  * - the host must resolve to public addresses before the request;

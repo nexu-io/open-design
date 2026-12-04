@@ -2853,6 +2853,10 @@ Stock search:
 // ---------------------------------------------------------------------------
 
 async function runMcp(args) {
+  if (args[0] === 'catalog-bridge') {
+    const { runCatalogBridge } = await import('./integrations/mcp-catalog-bridge.js');
+    return runCatalogBridge();
+  }
   if (args[0] === 'install') {
     return runMcpInstall(args.slice(1));
   }
