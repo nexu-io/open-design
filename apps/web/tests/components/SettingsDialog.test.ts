@@ -1695,6 +1695,20 @@ describe('resolveSettingsAutosavePayload', () => {
     );
   });
 
+  it('keeps the active instance until the personal provider is complete', () => {
+    const active: AppConfig = {
+      ...activeDaemon, agentId: 'byok-opencode',
+      instanceProvider: { label: 'Studio', protocol: 'openai', model: 'studio', baseUrl: 'https://gateway.example', keySuffix: '1234' },
+    };
+    const draft: AppConfig = { ...active, mode: 'api', instanceProvider: undefined };
+    expect(resolveSettingsAutosavePayload(draft, active)).toMatchObject({
+      mode: 'daemon', agentId: 'byok-opencode', instanceProvider: active.instanceProvider,
+    });
+    const saved = resolveSettingsAutosavePayload({ ...draft, apiKey: 'sk-ant-fixture-personal' }, active);
+    expect(saved.mode).toBe('api');
+    expect(saved.instanceProvider).toBeUndefined();
+  });
+
   it('promotes a statically complete BYOK config to active', () => {
     const complete: AppConfig = {
       ...activeDaemon,

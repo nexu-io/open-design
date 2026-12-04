@@ -196,6 +196,7 @@ export function validateBaseUrl(
 
 export type ConnectionTestKind =
   | 'success'
+  | 'instance_unavailable'
   | 'auth_failed'
   | 'forbidden'
   | 'not_found_model'
@@ -259,6 +260,7 @@ export type ConnectionTestProtocol =
   | 'bedrock';
 
 export interface ProviderTestRequest extends ReasoningExecutionRequestFields {
+  credentialSource?: 'instance';
   protocol: ConnectionTestProtocol;
   baseUrl: string;
   apiKey: string;

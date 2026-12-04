@@ -498,6 +498,7 @@ export interface Dict {
   'settings.testMissingFields': string;
   'settings.testSuccessApi': string;
   'settings.testSuccessCli': string;
+  'settings.instanceProviderUnavailable': string;
   'settings.testAuthFailed': string;
   'settings.testForbidden': string;
   'settings.testNotFoundModel': string;

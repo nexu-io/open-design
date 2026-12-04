@@ -622,6 +622,7 @@ export const ptBR: Dict = {
   'settings.testMissingFields': 'Preencha {fields} para testar a conexão.',
   'settings.testSuccessApi': 'Conectado. Respondeu em {ms} ms — \'{sample}\'',
   'settings.testSuccessCli': '{agentName} respondeu em {ms} ms — \'{sample}\'',
+  'settings.instanceProviderUnavailable': 'O provedor configurado para esta instância está indisponível.',
   'settings.testAuthFailed': 'Falha na autenticação. Verifique sua chave de API.',
   'settings.testForbidden': 'Acesso proibido. Verifique conta, região ou organização.',
   'settings.testNotFoundModel': 'Modelo \'{model}\' não encontrado neste endpoint.',

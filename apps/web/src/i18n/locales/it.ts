@@ -622,6 +622,7 @@ export const it: Dict = {
   'settings.testMissingFields': 'Compila {fields} per testare la connessione.',
   'settings.testSuccessApi': 'Connesso. Risposto in {ms} ms — \'{sample}\'',
   'settings.testSuccessCli': '{agentName} ha risposto in {ms} ms — \'{sample}\'',
+  'settings.instanceProviderUnavailable': 'Il provider configurato per questa istanza non è disponibile.',
   'settings.testAuthFailed': 'Autenticazione fallita. Controlla la tua chiave API.',
   'settings.testForbidden': 'Accesso negato. Controlla account, regione o organizzazione.',
   'settings.testNotFoundModel': 'Modello \'{model}\' non trovato su questo endpoint.',

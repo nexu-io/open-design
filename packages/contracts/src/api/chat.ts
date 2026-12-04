@@ -90,7 +90,20 @@ export type ByokChatProtocol =
   | 'senseaudio'
   | 'aihubmix';
 
+export interface InstanceProviderInfo {
+  label: string;
+  protocol: ByokChatProtocol;
+  baseUrl: string;
+  model: string;
+  keySuffix: string;
+}
+
+export interface InstanceProviderResponse {
+  provider: InstanceProviderInfo | null;
+}
+
 export interface ByokChatProviderConfig {
+  credentialSource?: 'instance';
   protocol: ByokChatProtocol;
   apiKey: string;
   baseUrl?: string;

@@ -2024,6 +2024,10 @@ function byokMediaDefaultsForRun(input: {
 function byokOpenCodeProviderFromConfig(
   config: AppConfig,
 ): ByokChatProviderConfig | undefined {
+  if (config.mode === 'daemon' && config.agentId === 'byok-opencode' && config.instanceProvider) {
+    const { protocol, baseUrl, model } = config.instanceProvider;
+    return { credentialSource: 'instance', protocol, baseUrl, model, apiKey: '' };
+  }
   if (!isOpenCodeByokChatProtocol(config.apiProtocol)) return undefined;
   const selectedProvider = selectedKnownProviderForConfig(config);
   const model = config.model.trim();
@@ -11105,7 +11109,7 @@ export function ProjectView({
           pluginInputs: meta?.appliedPluginSnapshot?.inputs,
           research: meta?.research,
           mediaExecution: mediaExecutionPolicyForProjectMetadata(project.metadata),
-          model: daemonByokOpenCode ? config.model : choice?.model ?? null,
+          model: daemonByokOpenCode ? byokOpenCodeProvider?.model ?? config.model : choice?.model ?? null,
           reasoning: daemonByokOpenCode ? null : choice?.reasoning ?? null,
           serviceTier: daemonByokOpenCode ? null : choice?.serviceTier ?? null,
           ...(daemonByokOpenCode && byokOpenCodeProvider

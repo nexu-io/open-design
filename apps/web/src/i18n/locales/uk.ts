@@ -622,6 +622,7 @@ export const uk: Dict = {
   'settings.testMissingFields': 'Заповніть {fields}, щоб перевірити підключення.',
   'settings.testSuccessApi': 'З’єднано. Відповідь за {ms} мс — \'{sample}\'',
   'settings.testSuccessCli': '{agentName} відповів за {ms} мс — \'{sample}\'',
+  'settings.instanceProviderUnavailable': 'Постачальник, налаштований для цього екземпляра, недоступний.',
   'settings.testAuthFailed': 'Помилка автентифікації. Перевірте ключ API.',
   'settings.testForbidden': 'Доступ заборонено. Перевірте обліковий запис, регіон або організацію.',
   'settings.testNotFoundModel': 'Модель \'{model}\' не знайдено на цій кінцевій точці.',

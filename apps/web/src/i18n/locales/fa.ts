@@ -622,6 +622,7 @@ export const fa: Dict = {
   'settings.testMissingFields': 'برای آزمایش اتصال، {fields} را پر کنید.',
   'settings.testSuccessApi': 'متصل شد. در {ms} میلی‌ثانیه پاسخ داد — \'{sample}\'',
   'settings.testSuccessCli': '{agentName} در {ms} میلی‌ثانیه پاسخ داد — \'{sample}\'',
+  'settings.instanceProviderUnavailable': 'ارائه‌دهندهٔ تنظیم‌شده برای این نمونه در دسترس نیست.',
   'settings.testAuthFailed': 'احراز هویت ناموفق بود. کلید API را بررسی کنید.',
   'settings.testForbidden': 'دسترسی مجاز نیست. حساب، منطقه یا سازمان را بررسی کنید.',
   'settings.testNotFoundModel': 'مدل \'{model}\' در این نقطه پایانی یافت نشد.',

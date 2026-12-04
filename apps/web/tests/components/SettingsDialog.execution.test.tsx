@@ -2604,6 +2604,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
           headers: { 'content-type': 'application/json' },
         });
       }
+      if (url !== '/api/test/connection') return new Response(null, { status: 404 });
       attempt += 1;
       return new Response(
         JSON.stringify(
