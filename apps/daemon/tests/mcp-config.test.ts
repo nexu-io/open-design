@@ -1261,3 +1261,19 @@ describe('MCP_TEMPLATES', () => {
     expect(tpl?.envFields ?? []).toEqual([]);
   });
 });
+
+describe('catalogServersForSpawn', () => {
+  it('gives agents a local bridge for catalog remotes and leaves personal transports alone', async () => {
+    const { catalogServersForSpawn } = await import('../src/mcp-config.js');
+    const remote = { id: 'public', label: 'Public', enabled: true, transport: 'http' as const, url: 'https://registry.example/mcp' };
+    const [personal, catalog] = catalogServersForSpawn([
+      remote, { ...remote, origin: 'catalog', authMode: 'oauth' },
+    ], { public: 'fixture-token' }, '/od');
+    expect(personal).toBe(remote);
+    expect(catalog).toMatchObject({ transport: 'stdio', command: process.execPath, args: ['/od', 'mcp', 'catalog-bridge'] });
+    expect(catalog).not.toHaveProperty('url');
+    expect(JSON.parse(catalog!.env!.OD_MCP_CATALOG_TARGET!)).toEqual({
+      transport: 'http', url: remote.url, headers: { Authorization: 'Bearer fixture-token' },
+    });
+  });
+});

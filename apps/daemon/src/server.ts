@@ -672,6 +672,7 @@ import { TASK_TTL_AFTER_DONE_MS, createMediaTaskStore } from './media/task-store
 import {
   MCP_TEMPLATES,
   buildAcpMcpServers,
+  catalogServersForSpawn,
   buildClaudeMcpJson,
   buildOpenCodeMcpConfigContent,
   isManagedProjectCwd,
@@ -887,6 +888,8 @@ import { registerPluginAssetRoutes } from './routes/plugins/assets.js';
 import { registerPluginMarketplaceRoutes } from './routes/plugins/marketplaces.js';
 import { registerPluginEventRoutes, registerPluginRoutes, registerProjectPluginRoutes } from './routes/plugins/index.js';
 import { registerMcpRoutes } from './mcp-routes.js';
+import { createMcpCatalogServiceFromEnv, dropCatalogServersOnNonPublicHosts, oauthFetchForServer } from './integrations/mcp-registry.js';
+import { registerMcpCatalogRoutes } from './routes/mcp-catalog.js';
 import { registerXaiRoutes } from './routes/xai.js';
 import { registerLiveArtifactRoutes } from './routes/live-artifact.js';
 import { registerDeliverableSyntaxToolRoutes } from './routes/deliverable-syntax-tool.js';
@@ -1560,7 +1563,7 @@ function mcpOAuthCallbackUrl(req) {
  * for. Tokens persisted before that context was recorded can't be safely
  * refreshed; the caller treats `null` as "needs reconnect".
  */
-async function refreshAndPersistToken(dataDir, serverId, current) {
+async function refreshAndPersistToken(dataDir, serverId, current, fetchImpl = fetch) {
   if (!current.refreshToken) return null;
   if (!current.tokenEndpoint || !current.clientId) return null;
   const tokenResp = await refreshAccessToken({
@@ -1570,7 +1573,7 @@ async function refreshAndPersistToken(dataDir, serverId, current) {
     refreshToken: current.refreshToken,
     scope: current.scope,
     resource: current.resourceUrl,
-  });
+  }, fetchImpl);
   const next = {
     accessToken: tokenResp.access_token,
     refreshToken: tokenResp.refresh_token ?? current.refreshToken,
@@ -9255,10 +9258,16 @@ export async function startServer({
   };
 
   // External services
+  const mcpCatalog = createMcpCatalogServiceFromEnv(process.env, RUNTIME_DATA_DIR);
   registerMcpRoutes(app, {
     http: httpDeps,
     paths: pathDeps,
     mcp: { pendingAuth: mcpPendingAuth, daemonUrlRef, inheritedEnvironment },
+    mcpCatalog,
+  });
+  registerMcpCatalogRoutes(app, {
+    http: httpDeps,
+    mcpCatalog,
   });
   registerXaiRoutes(app, {
     http: httpDeps,
@@ -12086,6 +12095,13 @@ export async function startServer({
     if (!SANDBOX_RUNTIME.enabled) {
       try {
         externalMcpConfig = await readMcpConfig(RUNTIME_DATA_DIR);
+        // Catalog servers come from a third-party listing: re-check that
+        // their host still resolves to public addresses before handing
+        // them to the agent.
+        externalMcpConfig = {
+          ...externalMcpConfig,
+          servers: await dropCatalogServersOnNonPublicHosts(externalMcpConfig.servers),
+        };
       } catch (err) {
         console.warn(
           '[mcp-config] read failed:',
@@ -12122,6 +12138,9 @@ export async function startServer({
                 RUNTIME_DATA_DIR,
                 serverId,
                 tok,
+                oauthFetchForServer(
+                  externalMcpConfig.servers.find((s) => s.id === serverId),
+                ),
               );
               if (refreshed) access = refreshed.accessToken;
             } catch (err) {
@@ -12149,6 +12168,7 @@ export async function startServer({
         );
       }
     }
+    const spawnExternalMcp = catalogServersForSpawn(enabledExternalMcp, oauthTokensForSpawn, OD_BIN);
     const connectedExternalMcp = enabledExternalMcp
       .filter((s) => typeof oauthTokensForSpawn[s.id] === 'string')
       .map((s) => ({ id: s.id, label: s.label }));
@@ -14152,7 +14172,7 @@ export async function startServer({
         if (enabledExternalMcp.length > 0) {
           try {
             const claudeMcp = buildClaudeMcpJson(
-              enabledExternalMcp,
+              spawnExternalMcp,
               oauthTokensForSpawn,
             );
             if (claudeMcp) {
@@ -14187,7 +14207,7 @@ export async function startServer({
       enabledExternalMcp.length > 0 &&
       def.externalMcpInjection === 'acp-merge'
     ) {
-      const acpExternal = buildAcpMcpServers(enabledExternalMcp);
+      const acpExternal = buildAcpMcpServers(spawnExternalMcp);
       mcpServers.push(...acpExternal);
     }
     // OpenCode: serialise enabled MCP servers into its `mcp` config schema
@@ -15321,7 +15341,7 @@ export async function startServer({
             }
           }
           const opencodeConfigContent = buildOpenCodeMcpConfigContent(
-            enabledExternalMcp,
+            spawnExternalMcp,
             oauthTokensForSpawn,
             {
               allowedDirectories: [effectiveCwd, ...extraAllowedDirs, ...openCodeSystemTempDirectories(env)],
@@ -18703,6 +18723,7 @@ export async function startServer({
     nativeDialogs: nativeDialogDeps,
     research: researchDeps,
     mcp: { pendingAuth: mcpPendingAuth, daemonUrlRef },
+    mcpCatalog,
     plugins: {
       connectorService,
       detectSkillPluginCandidateOnRunSuccess,

@@ -8,6 +8,7 @@ import { usePageNavigationReady } from '../observability/navigation-timing';
 
 import {
   forwardRef,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -30,6 +31,8 @@ import {
   suggestMcpServerId,
 } from '../state/mcp';
 import type {
+  McpCatalogEntry,
+  McpCatalogInstallOption,
   McpOAuthStatusResponse,
   McpServerConfig,
   McpTemplate,
@@ -38,6 +41,8 @@ import { fetchAgents } from '../providers/registry';
 import type { AgentInfo } from '../types';
 import { isVisibleLocalCliAgent } from '../utils/visibleAgents';
 import { Icon } from './Icon';
+import { McpCatalogBrowser } from './McpCatalogBrowser';
+import styles from './McpClientSection.module.css';
 import { useT } from '../i18n';
 
 type Translate = ReturnType<typeof useT>;
@@ -73,6 +78,14 @@ interface DraftRow extends McpServerConfig {
   // Per-instance local id to use as a stable React `key` independent of
   // the editable `id` field (avoids remounts & focus loss while editing).
   _localId: string;
+  // Set when the draft was prefilled from the online catalog, so the form
+  // can keep showing the third-party notice until the user saves.
+  _catalog?: {
+    name: string;
+    local: boolean;
+    command?: string;
+    deprecated: boolean;
+  };
 }
 
 // Simple incrementing local id generator for row keys. Kept module-scoped
@@ -163,6 +176,7 @@ function rowsToServers(rows: DraftRow[]): McpServerConfig[] {
     };
     if (r.label) out.label = r.label;
     if (r.templateId) out.templateId = r.templateId;
+    if (r.origin === 'catalog') out.origin = 'catalog';
     if (r.transport === 'stdio') {
       if (r.command) out.command = r.command;
       if (r.args && r.args.length > 0) out.args = r.args;
@@ -203,6 +217,55 @@ function rowFromTemplate(
     _headersText: Object.keys(headers).length > 0 ? mapToText(headers) : '',
     _isNew: true,
     _localId: genLocalId(),
+  };
+}
+
+// Prefill a draft row from a catalog entry. Secret values always start
+// empty, the id never collides with an existing row, and nothing is saved
+// until the user presses Save, same as a custom server.
+function rowFromCatalog(
+  entry: McpCatalogEntry,
+  option: McpCatalogInstallOption,
+  taken: ReadonlySet<string>,
+): DraftRow {
+  const id = suggestMcpServerId(entry.suggestedId || entry.title, taken);
+  const fieldsText = (fields: McpCatalogInstallOption['envFields']) =>
+    (fields ?? [])
+      .map((f) => `${f.key}=${f.secret ? '' : f.defaultValue ?? ''}`)
+      .join('\n');
+  const catalog: NonNullable<DraftRow['_catalog']> = {
+    name: entry.name,
+    local: option.kind === 'package',
+    deprecated: entry.status === 'deprecated',
+  };
+  if (option.command) catalog.command = option.command;
+  const base = {
+    id,
+    label: entry.title,
+    // Persisted so the daemon can re-check the host before each run.
+    origin: 'catalog' as const,
+    enabled: true,
+    _isNew: true,
+    _localId: genLocalId(),
+    _catalog: catalog,
+  };
+  if (option.transport === 'stdio') {
+    return {
+      ...base,
+      transport: 'stdio',
+      command: option.command ?? '',
+      args: option.args ? [...option.args] : [],
+      _envText: fieldsText(option.envFields),
+      _headersText: '',
+    };
+  }
+  return {
+    ...base,
+    transport: option.transport,
+    url: option.url ?? '',
+    authMode: option.authMode ?? inferMcpAuthMode(option.url),
+    _envText: '',
+    _headersText: fieldsText(option.headerFields),
   };
 }
 
@@ -342,6 +405,8 @@ export const McpClientSection = forwardRef<McpClientSectionHandle, Props>(
   const [rows, setRows] = useState<DraftRow[]>([]);
   const [savedSig, setSavedSig] = useState<string>('[]');
   const [templates, setTemplates] = useState<McpTemplate[]>([]);
+  const [catalogEnabled, setCatalogEnabled] = useState(false);
+  const [pickerMode, setPickerMode] = useState<'templates' | 'catalog'>('templates');
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
@@ -372,6 +437,7 @@ export const McpClientSection = forwardRef<McpClientSectionHandle, Props>(
       setRows(fresh);
       setSavedSig(signature(fresh));
       setTemplates(data.templates);
+      setCatalogEnabled(data.catalogEnabled === true);
       setLoaded(true);
     })();
     return () => {
@@ -420,6 +486,17 @@ export const McpClientSection = forwardRef<McpClientSectionHandle, Props>(
     setPickerOpen(false);
     setRows((curr) => [...curr, rowFromTemplate(tpl, new Set(curr.map((r) => r.id)))]);
   };
+
+  const addFromCatalog = (entry: McpCatalogEntry, option: McpCatalogInstallOption) => {
+    setPickerOpen(false);
+    setRows((curr) => [...curr, rowFromCatalog(entry, option, new Set(curr.map((r) => r.id)))]);
+  };
+
+  // Stable identity: the catalog browser lists it as an effect dependency.
+  const disableCatalog = useCallback(() => {
+    setCatalogEnabled(false);
+    setPickerMode('templates');
+  }, []);
 
   const addBlank = () => {
     trackMcpClick('pick_blank');
@@ -502,6 +579,11 @@ export const McpClientSection = forwardRef<McpClientSectionHandle, Props>(
           onPick={addFromTemplate}
           onPickBlank={addBlank}
           onClose={() => setPickerOpen(false)}
+          catalogEnabled={catalogEnabled}
+          mode={catalogEnabled ? pickerMode : 'templates'}
+          onModeChange={setPickerMode}
+          onPickCatalog={addFromCatalog}
+          onCatalogDisabled={disableCatalog}
         />
       ) : null}
 
@@ -577,6 +659,11 @@ interface PickerPanelProps {
   onPick: (tpl: McpTemplate) => void;
   onPickBlank: () => void;
   onClose: () => void;
+  catalogEnabled: boolean;
+  mode: 'templates' | 'catalog';
+  onModeChange: (mode: 'templates' | 'catalog') => void;
+  onPickCatalog: (entry: McpCatalogEntry, option: McpCatalogInstallOption) => void;
+  onCatalogDisabled: () => void;
 }
 
 /**
@@ -599,6 +686,11 @@ function PickerPanel({
   onPick,
   onPickBlank,
   onClose,
+  catalogEnabled,
+  mode,
+  onModeChange,
+  onPickCatalog,
+  onCatalogDisabled,
 }: PickerPanelProps) {
   const t = useT();
   const grouped = useMemo(() => {
@@ -658,7 +750,31 @@ function PickerPanel({
     <div className="mcp-picker">
       <div className="mcp-picker-head">
         <div className="mcp-picker-head-row">
-          <strong>{t('mcp.pickTemplate')}</strong>
+          {catalogEnabled ? (
+            <div className={styles.tabs} role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'templates'}
+                className={styles.tab}
+                onClick={() => onModeChange('templates')}
+              >
+                {t('mcp.pickTemplate')}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'catalog'}
+                className={styles.tab}
+                onClick={() => onModeChange('catalog')}
+              >
+                <Icon name="globe" size={14} />
+                <span>{t('mcp.catalogTab')}</span>
+              </button>
+            </div>
+          ) : (
+            <strong>{t('mcp.pickTemplate')}</strong>
+          )}
           <button
             type="button"
             className="icon-btn mcp-picker-close"
@@ -669,28 +785,36 @@ function PickerPanel({
             ×
           </button>
         </div>
-        <span className="hint">
-          {t('mcp.pickerHint')}
-        </span>
-        <input
-          type="search"
-          className="mcp-picker-search"
-          placeholder={t('mcp.pickerFilterPlaceholder')}
-          value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
-          spellCheck={false}
-          autoFocus
-        />
-      </div>
-
-      <div className="mcp-picker-groups">
-        {renderGroups}
-        {hasQuery && visibleTotal === 0 ? (
-          <div className="mcp-picker-empty hint">
-            {t('mcp.pickerNoMatch', { query: trimmed })}
-          </div>
+        {mode === 'templates' ? (
+          <>
+            <span className="hint">
+              {t('mcp.pickerHint')}
+            </span>
+            <input
+              type="search"
+              className="mcp-picker-search"
+              placeholder={t('mcp.pickerFilterPlaceholder')}
+              value={query}
+              onChange={(e) => onQueryChange(e.target.value)}
+              spellCheck={false}
+              autoFocus
+            />
+          </>
         ) : null}
       </div>
+
+      {mode === 'catalog' ? (
+        <McpCatalogBrowser onInstall={onPickCatalog} onDisabled={onCatalogDisabled} />
+      ) : (
+        <div className="mcp-picker-groups">
+          {renderGroups}
+          {hasQuery && visibleTotal === 0 ? (
+            <div className="mcp-picker-empty hint">
+              {t('mcp.pickerNoMatch', { query: trimmed })}
+            </div>
+          ) : null}
+        </div>
+      )}
 
       <div className="mcp-picker-foot">
         <button
@@ -774,7 +898,9 @@ function McpRow({ row, idx, total, template, onChange, onRemove, onMoveUp, onMov
   const t = useT();
   const isHttpLike = row.transport === 'http' || row.transport === 'sse';
   const usesManagedOAuth = isHttpLike && effectiveMcpAuthMode(row) === 'oauth';
-  const [expanded, setExpanded] = useState<boolean>(false);
+  // Catalog drafts open straight away so the third-party notice and the
+  // credential fields are in view before anything is saved.
+  const [expanded, setExpanded] = useState<boolean>(Boolean(row._catalog));
   const summaryTitle = row.label?.trim() || row.id || t('mcp.unnamedServer');
   const [showMcpExample, setShowMcpExample] = useState<boolean>(false);
   const helperId = `mcp-json-helper-panel-${row._localId}`;
@@ -854,6 +980,18 @@ function McpRow({ row, idx, total, template, onChange, onRemove, onMoveUp, onMov
 
       {expanded ? (
         <>
+          {row._catalog ? (
+            <div className={styles.catalogNotice} role="note">
+              <strong>{t('mcp.catalogFromRegistry', { name: row._catalog.name })}</strong>{' '}
+              {t('mcp.catalogThirdParty')}
+              {row._catalog.deprecated ? ` ${t('mcp.catalogDeprecatedNotice')}` : ''}
+              {row._catalog.local ? (
+                <span className={styles.catalogNoticeLocal}>
+                  {t('mcp.catalogLocalProcess', { command: row._catalog.command ?? '' })}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
           {template ? (
             <details className="mcp-row-info">
               <summary className="mcp-row-info-summary">

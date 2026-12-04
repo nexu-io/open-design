@@ -7,10 +7,11 @@ import { isManagedMcpBootstrapEnv } from './mcp-bootstrap.js';
 import { isCodexRegistrationOwnedBy, managedMcpRegistrationEnv } from './mcp-managed-registration.js';
 import { MCP_TEMPLATES, buildAcpMcpServers, buildClaudeMcpJson, isManagedProjectCwd, readMcpConfig, writeMcpConfig } from './mcp-config.js';
 import { beginAuth, exchangeCodeForToken, refreshAccessToken } from './mcp-oauth.js';
+import { oauthFetchForServer } from './integrations/mcp-registry.js';
 import { clearToken, getToken, isTokenExpired, readAllTokens, setToken } from './mcp-tokens.js';
 import type { RouteDeps } from './server-context.js';
 
-export interface RegisterMcpRoutesDeps extends RouteDeps<'http' | 'paths' | 'mcp'> {}
+export interface RegisterMcpRoutesDeps extends RouteDeps<'http' | 'paths' | 'mcp' | 'mcpCatalog'> {}
 
 // Lets the daemon finish binding its port before the registration is rebuilt.
 const MCP_REGISTRATION_REFRESH_DELAY_MS = 5_000;
@@ -21,6 +22,9 @@ export function registerMcpRoutes(app: Express, ctx: RegisterMcpRoutesDeps) {
   const { pendingAuth, daemonUrlRef, inheritedEnvironment } = ctx.mcp;
   const getResolvedPort = () => resolvedPortRef.current;
   const getDaemonUrl = () => daemonUrlRef.current;
+  // Lets the "Add MCP server" picker hide "Browse catalog" without probing
+  // the catalog route (and the network) every time the panel opens.
+  const catalogEnabled = ctx.mcpCatalog !== null;
   // Surfaces the absolute paths to the daemon's Node-compatible runtime and
   // CLI entry so the Settings → MCP server panel can render snippets that work
   // even when `od` isn't on the user's PATH (the common case for source clones
@@ -194,7 +198,7 @@ export function registerMcpRoutes(app: Express, ctx: RegisterMcpRoutesDeps) {
     }
     try {
       const cfg = await readMcpConfig(RUNTIME_DATA_DIR);
-      res.json({ servers: cfg.servers, templates: MCP_TEMPLATES });
+      res.json({ servers: cfg.servers, templates: MCP_TEMPLATES, catalogEnabled });
     } catch (err: any) {
       res
         .status(500)
@@ -208,7 +212,7 @@ export function registerMcpRoutes(app: Express, ctx: RegisterMcpRoutesDeps) {
     }
     try {
       const cfg = await writeMcpConfig(RUNTIME_DATA_DIR, req.body);
-      res.json({ servers: cfg.servers, templates: MCP_TEMPLATES });
+      res.json({ servers: cfg.servers, templates: MCP_TEMPLATES, catalogEnabled });
     } catch (err: any) {
       res
         .status(400)
@@ -264,7 +268,9 @@ export function registerMcpRoutes(app: Express, ctx: RegisterMcpRoutesDeps) {
         serverUrl: server.url,
         redirectUri,
         dataDir: RUNTIME_DATA_DIR,
-        fetchImpl: fetch,
+        // Catalog servers get a pinned fetch: public addresses only, checked
+        // at connect time, no redirects.
+        fetchImpl: oauthFetchForServer(server),
       });
       pendingAuth.put(result.state, result.pending);
       console.log(
@@ -311,6 +317,8 @@ export function registerMcpRoutes(app: Express, ctx: RegisterMcpRoutesDeps) {
       }));
     }
     try {
+      const cfg = await readMcpConfig(RUNTIME_DATA_DIR);
+      const server = cfg.servers.find((s) => s.id === pending.serverId);
       const tokenResp = await exchangeCodeForToken({
         tokenEndpoint: pending.tokenEndpoint,
         clientId: pending.clientId,
@@ -319,7 +327,7 @@ export function registerMcpRoutes(app: Express, ctx: RegisterMcpRoutesDeps) {
         code,
         codeVerifier: pending.codeVerifier,
         resource: pending.resourceUrl,
-      });
+      }, oauthFetchForServer(server));
       const stored: any = {
         accessToken: tokenResp.access_token,
         refreshToken: tokenResp.refresh_token,

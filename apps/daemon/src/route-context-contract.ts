@@ -9,6 +9,7 @@ import type { RegisterHandoffRoutesDeps } from './routes/handoff.js';
 import type { RegisterHostToolsRoutesDeps } from './routes/host-tools.js';
 import type { RegisterLiveArtifactRoutesDeps } from './routes/live-artifact.js';
 import type { RegisterMcpRoutesDeps } from './mcp-routes.js';
+import type { RegisterMcpCatalogRoutesDeps } from './routes/mcp-catalog.js';
 import type { RegisterMediaRoutesDeps } from './routes/media.js';
 import type { RegisterMemoryRoutesDeps } from './routes/memory.js';
 import type { RegisterOpenDesignPublicMetadataRoutesDeps } from './routes/open-design-public-metadata.js';
@@ -34,6 +35,7 @@ type AllRegisteredRouteDeps =
   & RegisterImportRoutesDeps
   & RegisterLiveArtifactRoutesDeps
   & RegisterMcpRoutesDeps
+  & RegisterMcpCatalogRoutesDeps
   & RegisterMediaRoutesDeps
   & RegisterMemoryRoutesDeps
   & RegisterOpenDesignPublicMetadataRoutesDeps

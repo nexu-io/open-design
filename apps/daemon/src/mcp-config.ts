@@ -34,6 +34,9 @@ export interface McpServerConfig {
   id: string;
   label?: string;
   templateId?: string;
+  // Set when the entry was added from the online MCP catalog. Mirrors
+  // `origin` in packages/contracts.
+  origin?: 'catalog';
   transport: McpTransport;
   enabled: boolean;
   authMode?: McpAuthMode;
@@ -190,6 +193,7 @@ export function sanitizeMcpServer(raw: unknown): McpServerConfig | null {
   if (typeof raw.templateId === 'string' && raw.templateId.trim()) {
     next.templateId = raw.templateId.trim();
   }
+  if (raw.origin === 'catalog') next.origin = 'catalog';
 
   if (transport === 'stdio') {
     if (typeof raw.command !== 'string' || !raw.command.trim()) return null;
@@ -336,6 +340,27 @@ export function buildClaudeMcpJson(
     }
   }
   return { mcpServers: out };
+}
+
+/**
+ * Managed catalog transports use our stdio bridge so the agent cannot perform
+ * an independent DNS lookup between policy validation and connection.
+ */
+export function catalogServersForSpawn(
+  servers: McpServerConfig[], tokens: Record<string, string>, cliPath: string,
+): McpServerConfig[] {
+  return servers.map((server) => {
+    if (server.origin !== 'catalog' || server.transport === 'stdio') return server;
+    const headers = mergeAuthHeader(server.headers, effectiveMcpAuthMode(server) === 'oauth' ? tokens[server.id] : undefined);
+    return {
+      id: server.id, ...(server.label ? { label: server.label } : {}), enabled: server.enabled, transport: 'stdio',
+      command: process.execPath, args: [cliPath, 'mcp', 'catalog-bridge'],
+      env: {
+        OD_MCP_CATALOG_TARGET: JSON.stringify({ url: server.url, transport: server.transport, headers }),
+        ELECTRON_RUN_AS_NODE: '1',
+      },
+    };
+  });
 }
 
 /** Build a headers object that includes the daemon-issued bearer token when
