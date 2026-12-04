@@ -9025,7 +9025,8 @@ export function ProjectView({
       // missing from a catalog that is still streaming in; wait for it rather
       // than read "unknown" as "not BYOK" and send a request the daemon rejects.
       const sendAgentsById =
-        config.mode === 'daemon' && config.agentId
+        config.mode === 'daemon' && config.agentId &&
+        agentCatalogRef.current.loading && !agentCatalogRef.current.agentsById.has(config.agentId)
           ? await waitForAgentCatalogEntry(agentCatalogRef, config.agentId)
           : agentsById;
       if (projectMutationReadOnly) return false;
