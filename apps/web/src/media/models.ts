@@ -35,6 +35,7 @@ export type MediaProviderId =
   | 'hyperframes'
   | 'nanobanana'
   | 'imagerouter'
+  | 'genmagic'
   | 'openrouter'
   | 'custom-image'
   | 'comfyui'
@@ -143,6 +144,16 @@ export const MEDIA_PROVIDERS: MediaProvider[] = [
     docsUrl: 'https://docs.imagerouter.io/api-reference/image-generation/',
     supportsCustomModel: true,
     customModelPlaceholder: 'openai/gpt-image-2 or xAI/grok-imagine-video',
+  },
+  {
+    id: 'genmagic',
+    label: 'GenMagic',
+    hint: 'Pay-as-you-go OpenAI-compatible image gateway (60+ models)',
+    integrated: true,
+    defaultBaseUrl: 'https://genmagic.co/api/v1',
+    docsUrl: 'https://genmagic.co/developers#images',
+    supportsCustomModel: true,
+    customModelPlaceholder: 'google/gemini-nano-banana-2.1 or black-forest-labs/flux.2-pro',
   },
   {
     id: 'openrouter',
@@ -484,6 +495,29 @@ export const IMAGE_MODELS: MediaModel[] = [
     label: 'FLUX-1.1-pro',
     hint: 'ImageRouter · Black Forest Labs',
     provider: 'imagerouter',
+    caps: ['t2i'],
+  },
+
+  // GenMagic — pay-as-you-go OpenAI-compatible image gateway.
+  {
+    id: 'genmagic/google/gemini-nano-banana-2.1',
+    label: 'Nano Banana 2.1 (GenMagic)',
+    hint: 'GenMagic · Google',
+    provider: 'genmagic',
+    caps: ['t2i'],
+  },
+  {
+    id: 'genmagic/black-forest-labs/flux.2-pro',
+    label: 'FLUX.2 Pro (GenMagic)',
+    hint: 'GenMagic · Black Forest Labs',
+    provider: 'genmagic',
+    caps: ['t2i'],
+  },
+  {
+    id: 'genmagic/bytedance-seed/seedream-5-5',
+    label: 'Seedream 5.5 (GenMagic)',
+    hint: 'GenMagic · ByteDance Seed',
+    provider: 'genmagic',
     caps: ['t2i'],
   },
 

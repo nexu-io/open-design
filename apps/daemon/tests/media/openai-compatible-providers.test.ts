@@ -20,6 +20,7 @@ describe('OpenAI-compatible media providers', () => {
   let projectsRoot: string;
   const realFetch = globalThis.fetch;
   const originalImageRouterKey = process.env.OD_IMAGEROUTER_API_KEY;
+  const originalGenMagicKey = process.env.OD_GENMAGIC_API_KEY;
   const originalCustomImageKey = process.env.OD_CUSTOM_IMAGE_API_KEY;
   const originalMediaConfigDir = process.env.OD_MEDIA_CONFIG_DIR;
   const originalDataDir = process.env.OD_DATA_DIR;
@@ -35,6 +36,7 @@ describe('OpenAI-compatible media providers', () => {
     projectsRoot = path.join(projectRoot, '.od', 'projects');
     await mkdir(projectsRoot, { recursive: true });
     delete process.env.OD_IMAGEROUTER_API_KEY;
+    delete process.env.OD_GENMAGIC_API_KEY;
     delete process.env.OD_CUSTOM_IMAGE_API_KEY;
     delete process.env.OD_MEDIA_CONFIG_DIR;
     delete process.env.OD_DATA_DIR;
@@ -52,6 +54,11 @@ describe('OpenAI-compatible media providers', () => {
       delete process.env.OD_IMAGEROUTER_API_KEY;
     } else {
       process.env.OD_IMAGEROUTER_API_KEY = originalImageRouterKey;
+    }
+    if (originalGenMagicKey == null) {
+      delete process.env.OD_GENMAGIC_API_KEY;
+    } else {
+      process.env.OD_GENMAGIC_API_KEY = originalGenMagicKey;
     }
     if (originalCustomImageKey == null) {
       delete process.env.OD_CUSTOM_IMAGE_API_KEY;
@@ -440,6 +447,47 @@ describe('OpenAI-compatible media providers', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const bytes = await readFile(path.join(projectDir, 'edited.png'));
     expect(bytes.length).toBeGreaterThan(0);
+  });
+
+  it('renders GenMagic images through the OpenAI-compatible JSON endpoint', async () => {
+    process.env.OD_GENMAGIC_API_KEY = 'gm-test-key';
+
+    const fetchMock = vi.fn(async (input: unknown, init?: RequestInit) => {
+      expect(String(input)).toBe('https://genmagic.co/api/v1/images/generations');
+      expect(init?.method).toBe('POST');
+      expect(init?.headers).toMatchObject({
+        authorization: 'Bearer gm-test-key',
+        'content-type': 'application/json',
+        'x-genmagic-client': 'open-design/1.0',
+      });
+      expect(JSON.parse(String(init?.body))).toEqual({
+        prompt: 'A clean studio product shot',
+        model: 'google/gemini-nano-banana-2.1',
+        size: '1024x1024',
+        response_format: 'b64_json',
+      });
+      return new Response(JSON.stringify({
+        data: [{ b64_json: PNG_BASE64 }],
+      }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      surface: 'image',
+      model: 'genmagic/google/gemini-nano-banana-2.1',
+      prompt: 'A clean studio product shot',
+      aspect: '1:1',
+      output: 'genmagic.png',
+    });
+
+    expect(result.providerId).toBe('genmagic');
+    expect(result.providerNote).toContain('genmagic/google/gemini-nano-banana-2.1');
   });
 
   it('renders ImageRouter images through the OpenAI-compatible JSON endpoint', async () => {
