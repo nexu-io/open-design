@@ -104,6 +104,36 @@ export function modelCompany(id: string): { key: string; name: string } {
 }
 
 /**
+ * Gateways can give several ids the same display name (one model served by
+ * two upstreams, or an alias next to its canonical id). Pickers that show only
+ * the label would render those rows identically, so append the id to every
+ * label that is shared and differs from its id. Unique labels are untouched.
+ */
+export function disambiguateModelLabels<T extends { id: string; label: string }>(
+  models: readonly T[],
+): T[] {
+  const counts = new Map<string, number>();
+  for (const model of models) {
+    counts.set(model.label, (counts.get(model.label) ?? 0) + 1);
+  }
+  return models.map((model) =>
+    (counts.get(model.label) ?? 0) > 1 && model.label !== model.id
+      ? { ...model, label: `${model.label} (${model.id})` }
+      : model,
+  );
+}
+
+/**
+ * Hover text for a model row that only shows the label. Gateways can return
+ * a display name next to an opaque id, and two ids can share one name, so the
+ * id stays reachable on hover whenever it differs from the label.
+ */
+export function modelOptionTitle(model: { id: string; label?: string | null }): string {
+  const label = model.label?.trim();
+  return label && label !== model.id ? `${label} (${model.id})` : model.id;
+}
+
+/**
  * Model name with the company token dropped — what the composer's model rows
  * and chip show (`claude-fable-5` → `fable-5`, `deepseek-v4-pro` → `v4-pro`).
  * The brand mark rendered beside the name already says which company it is, so
@@ -622,8 +652,10 @@ export const SearchableModelSelect = forwardRef<
           <span className="model-select-searchable__value-label">
             {/* Same name the option rows show, so the readout cannot say
                 `deepseek-v4-pro` about a row that called itself `v4-pro`.
-                Outside the company-grouped catalog the label IS the id the
-                request will carry (BYOK), so it stays verbatim. */}
+                Outside the company-grouped catalog the caller's label stays
+                verbatim. For BYOK that is either the bare id or, when the
+                endpoint returned a display name, the caller's `name (id)`
+                text, so the id the request will carry stays visible. */}
             {selectedOption
               ? groupByCompany
                 ? modelVersionLabel(selectedOption.id, selectedOption.label)
