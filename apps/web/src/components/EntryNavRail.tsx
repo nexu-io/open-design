@@ -138,6 +138,7 @@ import {
   workspaceAnalyticsDimensions,
 } from '../analytics/workspace';
 import { WorkbenchCampaignBadge } from './WorkbenchCampaignBadge';
+import { useManagedCloudDisabled } from './use-managed-cloud-disabled';
 import { workspaceChromeAccountActionsHost } from './workspaceChromeActions';
 
 /** Gap the account menu keeps from the rail card's top edge — the same inset
@@ -1826,8 +1827,10 @@ export function WorkspaceTopRightAccountCluster({
     loggedIn: amrLoggedIn,
     now: deepSeekCampaignVisibility.now,
   });
+  // #9729: no managed-model campaign when managed cloud agents are off.
+  const managedCloudDisabled = useManagedCloudDisabled();
   const campaignAudience =
-    deepSeekCampaignAudience === 'unknown'
+    deepSeekCampaignAudience === 'unknown' || managedCloudDisabled
       ? null
       : deepSeekCampaignAudience;
   return (

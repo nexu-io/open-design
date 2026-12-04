@@ -71,7 +71,8 @@ import {
   localizeSkillPrompt,
 } from '../i18n/content';
 import { fetchElevenLabsVoiceOptions } from '../providers/elevenlabs-voices';
-import { IMAGE_MODELS, VIDEO_MODELS } from '../media/models';
+import { IMAGE_MODELS, VIDEO_MODELS, withoutManagedCloudMedia } from '../media/models';
+import { useManagedCloudDisabled } from './use-managed-cloud-disabled';
 import {
   mergeAihubmixImageModels,
   useAIHubMixImageModels,
@@ -857,13 +858,17 @@ export function HomeView({
     workspaceId: workspaceContext?.workspaceId,
     accountKey: workspaceContextState.accountGeneration ?? workspaceContext?.workspaceMemberId,
   });
+  const managedCloudDisabled = useManagedCloudDisabled();
   const composerImageModels = useMemo(
-    () => mergeAihubmixImageModels(mergeVelaModels(IMAGE_MODELS, velaModels?.image ?? null), aihubmixImageModels),
-    [aihubmixImageModels, velaModels],
+    () => withoutManagedCloudMedia(
+      mergeAihubmixImageModels(mergeVelaModels(IMAGE_MODELS, velaModels?.image ?? null), aihubmixImageModels),
+      managedCloudDisabled,
+    ),
+    [aihubmixImageModels, managedCloudDisabled, velaModels],
   );
   const composerVideoModels = useMemo(
-    () => mergeVelaModels(VIDEO_MODELS, velaModels?.video ?? null),
-    [velaModels],
+    () => withoutManagedCloudMedia(mergeVelaModels(VIDEO_MODELS, velaModels?.video ?? null), managedCloudDisabled),
+    [managedCloudDisabled, velaModels],
   );
   const [elevenLabsVoicesLoaded, setElevenLabsVoicesLoaded] = useState(false);
   const [elevenLabsVoicesError, setElevenLabsVoicesError] = useState<string | null>(null);

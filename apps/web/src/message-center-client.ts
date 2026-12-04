@@ -106,14 +106,23 @@ export function clearAnonymousState(storage: Storage): void {
  * The failure mapping is its own too: `fetchVelaLoginStatus` collapses every
  * failure into `null`, while `sync()` needs the throw to show its retry state
  * instead of silently rendering the anonymous inbox to a signed-in user. A 503
- * naming `amr-runtime-unavailable` is the one non-ok answer that IS
- * authoritative: there is no runtime, so there is no account.
+ * naming `amr-runtime-unavailable` is authoritative: there is no runtime, so
+ * there is no account. A 403 `MANAGED_CLOUD_DISABLED` is the same answer for
+ * an instance whose operator turned managed cloud agents off.
  */
 export async function isAmrLoggedIn(): Promise<boolean> {
   const response = await fetch('/api/integrations/vela/status', { cache: 'no-store' });
   if (response.status === 503) {
     const payload = (await response.clone().json().catch(() => null)) as { error?: string } | null;
     if (payload?.error === 'amr-runtime-unavailable') return false;
+  }
+  // The operator turned managed cloud agents off (#9729): there is no account
+  // to sign in to on this instance, which is as authoritative as no runtime.
+  if (response.status === 403) {
+    const payload = (await response.clone().json().catch(() => null)) as
+      | { error?: { code?: string } }
+      | null;
+    if (payload?.error?.code === 'MANAGED_CLOUD_DISABLED') return false;
   }
   if (!response.ok) throw new Error(`AMR status failed: ${response.status}`);
   const payload = (await response.json()) as { loggedIn?: boolean };

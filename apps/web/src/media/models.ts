@@ -858,3 +858,37 @@ const VELA_IMAGE_MODEL_OPTIONS: Readonly<Record<string, VelaImageModelOptions>> 
 export function velaImageModelOptions(modelId: string): VelaImageModelOptions | undefined {
   return VELA_IMAGE_MODEL_OPTIONS[canonicalMediaModelId(modelId)];
 }
+
+/**
+ * Media providers that run on OpenDesign-managed infrastructure. When the
+ * instance operator turns managed cloud agents off (`OD_DISABLE_MANAGED_CLOUD`,
+ * #9729) the daemon refuses them, so pickers must not offer them either.
+ */
+const MANAGED_CLOUD_MEDIA_PROVIDERS: ReadonlySet<MediaProviderId> = new Set<MediaProviderId>(['vela']);
+
+export function isManagedCloudMediaModel(model: Pick<MediaModel, 'provider'>): boolean {
+  return MANAGED_CLOUD_MEDIA_PROVIDERS.has(model.provider);
+}
+
+/** The picker list for this instance: managed models drop out when disabled. */
+export function withoutManagedCloudMedia<T extends Pick<MediaModel, 'provider'>>(
+  models: readonly T[],
+  managedCloudDisabled: boolean,
+): T[] {
+  return managedCloudDisabled
+    ? models.filter((model) => !isManagedCloudMediaModel(model))
+    : [...models];
+}
+
+/**
+ * The model a picker should start on: `preferred` when the list offers it,
+ * otherwise the list's own default, otherwise its first entry. Falls back to
+ * `preferred` only for an empty list so callers always get an id.
+ */
+export function preferredOfferedModelId(
+  models: readonly Pick<MediaModel, 'id' | 'default'>[],
+  preferred: string,
+): string {
+  if (models.some((model) => model.id === preferred)) return preferred;
+  return models.find((model) => model.default)?.id ?? models[0]?.id ?? preferred;
+}

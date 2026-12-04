@@ -45,6 +45,7 @@ import { AgentIcon } from './AgentIcon';
 import { AgentDiagnosticRow } from './AgentDiagnosticRow';
 import { DeepSeekHarnessSetupDialog } from './DeepSeekHarnessSetupDialog';
 import { AmrLoginPill } from './AmrLoginPill';
+import { useManagedCloudDisabled } from './use-managed-cloud-disabled';
 import { PlanBadge } from './PlanBadge';
 import { orderAgentsWithOpenDesignFirst } from './agentOrdering';
 import {
@@ -1704,6 +1705,8 @@ export function SettingsDialog({
   const [amrCardStatus, setAmrCardStatus] = useState<VelaLoginStatus | null>(null);
   const [amrCardStatusReady, setAmrCardStatusReady] = useState(false);
   const amrCardSignedIn = isAmrSessionAuthenticated(amrCardStatus);
+  // #9729: no managed sign-in callout when the operator turned it off.
+  const managedCloudDisabled = useManagedCloudDisabled();
   // Picking OpenDesign while signed out only selects it inside Settings:
   // writing `agentId: 'amr'` without a session trips App's "cloud identity
   // rejected" guard, which bounces the user to onboarding. The selected card
@@ -4540,7 +4543,7 @@ export function SettingsDialog({
                 </button>
               </div>
               </div>
-              {cfg.mode === 'daemon' && !amrCardSignedIn ? (
+              {cfg.mode === 'daemon' && !amrCardSignedIn && !managedCloudDisabled ? (
                 // Only prompt to sign into OpenDesign Cloud when NOT already
                 // signed in — the AMR/vela session IS the cloud identity (one
                 // session drives both), so a logged-in user has nothing to do
