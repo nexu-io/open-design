@@ -229,7 +229,7 @@
   background: var(--border);
 }
 
-/* ---- Infinite Canvas Stage (theme-adaptive dot grid) ---- */
+/* ---- Infinite Canvas Stage (same ground as FileViewer / design-files pane) ---- */
 
 .stage {
   position: relative;
@@ -237,13 +237,7 @@
   min-height: 0;
   overflow: hidden;
   contain: layout style paint;
-  background-color: color-mix(in srgb, var(--bg) 92%, var(--text-strong) 4%);
-  background-image: radial-gradient(
-    circle,
-    color-mix(in srgb, var(--text-faint) 34%, transparent) 1px,
-    transparent 1px
-  );
-  background-size: 24px 24px;
+  background: var(--veil-canvas);
   touch-action: none;
 }
 
@@ -698,7 +692,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: color-mix(in srgb, var(--bg) 94%, var(--text-strong) 3%);
+  background: var(--veil-canvas);
 }
 
 .singleDetailChrome {
