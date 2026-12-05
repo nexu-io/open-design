@@ -53,6 +53,17 @@ What to expect:
 - First run can take 1-2 minutes while Docker pulls the image
 - You should see container creation and startup messages
 
+### Keep one writer per workspace
+
+Run one daemon per writable data volume. Give each independent deployment its own
+volume and avoid importing the same writable folder into two running instances.
+Sharing a volume or folder can lead to lost file versions or conflicting workspace
+updates because file writes are coordinated within each daemon.
+
+Stop the old instance before starting a replacement that uses the same volume.
+See the [daemon data directory contract](../../AGENTS.md#daemon-data-directory-contract)
+before changing storage settings.
+
 ## Step 4: Confirm Container Health
 
 ```bash
