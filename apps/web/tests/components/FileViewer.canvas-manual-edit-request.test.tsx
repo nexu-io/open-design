@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FileViewer } from '../../src/components/FileViewer';
 import { resetConsumedActionRequestsForTests } from '../../src/runtime/action-request';
@@ -135,15 +135,14 @@ describe('FileViewer canvas manual-edit action requests', () => {
     });
   });
 
-  it('hides manual-edit toolbar toggle when embedded in canvas artboard detail', async () => {
-    const source = '<!doctype html><html><body><main>Hero</main></body></html>';
+  it('uses the file-tab manual-edit toggle as the only edit entry in canvas detail', async () => {
+    const source = '<!doctype html><html><body><main data-od-id="hero">Hero</main></body></html>';
     vi.stubGlobal('fetch', vi.fn(async () =>
       new Response(source, { status: 200, headers: { 'Content-Type': 'text/html' } }),
     ));
 
     const toolbarHost = document.createElement('div');
     document.body.appendChild(toolbarHost);
-    const activeChanges: boolean[] = [];
 
     render(
       <FileViewer
@@ -153,16 +152,22 @@ describe('FileViewer canvas manual-edit action requests', () => {
         liveHtml={source}
         canvasArtboardDetailEmbed
         canvasDetailViewerToolbarHost={toolbarHost}
-        manualEditEnterRequest={{ nonce: 1 }}
-        onManualEditActiveChange={(active) => activeChanges.push(active)}
       />,
     );
 
+    const toggle = await waitFor(() => {
+      const node = toolbarHost.querySelector('[data-testid="manual-edit-mode-toggle"]');
+      if (!(node instanceof HTMLButtonElement)) throw new Error('edit toggle missing from portaled toolbar');
+      return node;
+    });
+    expect(screen.getAllByTestId('manual-edit-mode-toggle')).toHaveLength(1);
+    expect(toolbarHost.querySelector('.viewer-toolbar-zoom')).toBeNull();
+
+    fireEvent.click(toggle);
     await acknowledgeRuntimeCaptureIfNeeded();
     await waitFor(() => {
-      expect(activeChanges.includes(true)).toBe(true);
+      expect(toggle.getAttribute('aria-pressed')).toBe('true');
     });
-    expect(screen.queryByTestId('manual-edit-mode-toggle')).toBeNull();
     toolbarHost.remove();
   });
 });

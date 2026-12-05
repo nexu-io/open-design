@@ -17547,26 +17547,22 @@ function HtmlViewer({
               >
                 <RemixIcon name="mark-pen-line" size={15} />
               </button>
-              {canvasArtboardDetailEmbed ? null : (
-                <>
-                  <span className="viewer-toolbar-tool-divider" aria-hidden />
-                  <button
-                    className={`viewer-action viewer-action-icon od-tooltip${manualEditMode ? ' active' : ''}`}
-                    type="button"
-                    data-testid="manual-edit-mode-toggle"
-                    data-tooltip={viewerOnly ? viewerOnlyDisabledTitle : t('fileViewer.edit')}
-                    data-tooltip-placement="bottom"
-                    disabled={viewerOnly || (!manualEditMode && !manualEditEntryAllowed)}
-                    title={viewerOnly ? viewerOnlyDisabledTitle : t('fileViewer.edit')}
-                    aria-label={t('fileViewer.edit')}
-                    aria-pressed={manualEditMode}
-                    onClick={activateManualEditTool}
-                  >
-                    <RemixIcon name="edit-line" size={15} />
-                  </button>
-                  <span className="viewer-toolbar-tool-divider" aria-hidden />
-                </>
-              )}
+              <span className="viewer-toolbar-tool-divider" aria-hidden />
+              <button
+                className={`viewer-action viewer-action-icon od-tooltip${manualEditMode ? ' active' : ''}`}
+                type="button"
+                data-testid="manual-edit-mode-toggle"
+                data-tooltip={viewerOnly ? viewerOnlyDisabledTitle : t('fileViewer.edit')}
+                data-tooltip-placement="bottom"
+                disabled={viewerOnly || (!manualEditMode && !manualEditEntryAllowed)}
+                title={viewerOnly ? viewerOnlyDisabledTitle : t('fileViewer.edit')}
+                aria-label={t('fileViewer.edit')}
+                aria-pressed={manualEditMode}
+                onClick={activateManualEditTool}
+              >
+                <RemixIcon name="edit-line" size={15} />
+              </button>
+              <span className="viewer-toolbar-tool-divider" aria-hidden />
               <button
                 ref={commentPanelToggleRef}
                 type="button"
@@ -17739,21 +17735,19 @@ function HtmlViewer({
                       <RemixIcon name="mark-pen-line" size={15} />
                       <span>{t('fileViewer.mark')}</span>
                     </button>
-                    {canvasArtboardDetailEmbed ? null : (
-                      <button
-                        type="button"
-                        className={`viewer-toolbar-more-item${manualEditMode ? ' active' : ''}`}
-                        role="menuitem"
-                        disabled={viewerOnly || (!manualEditMode && !manualEditEntryAllowed)}
-                        onClick={() => {
-                          activateManualEditTool();
-                          setToolbarMoreOpen(false);
-                        }}
-                      >
-                        <RemixIcon name="edit-line" size={15} />
-                        <span>{t('fileViewer.edit')}</span>
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className={`viewer-toolbar-more-item${manualEditMode ? ' active' : ''}`}
+                      role="menuitem"
+                      disabled={viewerOnly || (!manualEditMode && !manualEditEntryAllowed)}
+                      onClick={() => {
+                        activateManualEditTool();
+                        setToolbarMoreOpen(false);
+                      }}
+                    >
+                      <RemixIcon name="edit-line" size={15} />
+                      <span>{t('fileViewer.edit')}</span>
+                    </button>
                     <button
                       type="button"
                       className={`viewer-toolbar-more-item${boardMode && commentCreateMode ? ' active' : ''}`}

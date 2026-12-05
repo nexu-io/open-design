@@ -3607,7 +3607,6 @@ export function FileWorkspace({
       canvasArtboardDetailEmbed?: boolean;
       canvasDetailViewerToolbarHost?: HTMLElement | null;
       canvasDetailFileActionsHost?: HTMLElement | null;
-      manualEditEnterRequest?: { nonce: number } | null;
       manualEditExitRequest?: { nonce: number } | null;
       onManualEditActiveChange?: (active: boolean) => void;
     },
@@ -3673,7 +3672,6 @@ export function FileWorkspace({
       canvasArtboardDetailEmbed={manualEditOverrides?.canvasArtboardDetailEmbed ?? false}
       canvasDetailViewerToolbarHost={manualEditOverrides?.canvasDetailViewerToolbarHost ?? null}
       canvasDetailFileActionsHost={manualEditOverrides?.canvasDetailFileActionsHost ?? null}
-      manualEditEnterRequest={manualEditOverrides?.manualEditEnterRequest ?? null}
       manualEditExitRequest={manualEditOverrides?.manualEditExitRequest ?? null}
       onManualEditActiveChange={manualEditOverrides?.onManualEditActiveChange}
       manualEditEntryAllowed={
@@ -4800,7 +4798,6 @@ export function FileWorkspace({
                 canvasArtboardDetailEmbed: options.canvasArtboardDetailEmbed,
                 canvasDetailViewerToolbarHost: options.canvasDetailViewerToolbarHost,
                 canvasDetailFileActionsHost: options.canvasDetailFileActionsHost,
-                manualEditEnterRequest: options.manualEditEnterRequest,
                 manualEditExitRequest: options.manualEditExitRequest,
                 onManualEditActiveChange: options.onManualEditActiveChange,
               })

@@ -735,14 +735,6 @@
   min-width: 0;
 }
 
-.singleDetailEditCluster {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
 .singleDetailZoomCluster {
   flex-shrink: 0;
 }

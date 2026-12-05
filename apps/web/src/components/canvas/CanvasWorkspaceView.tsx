@@ -66,12 +66,6 @@ import {
   CANVAS_LAYOUT_WORKER_THRESHOLD,
   computeProjectCanvasGridLayoutAsync,
 } from './canvas-layout-worker';
-import {
-  isCanvasArtboardInlineEditable,
-  shouldExitCanvasInlineEditOnEscape,
-  shouldShowCanvasArtboardDetailEditButton,
-  shouldShowCanvasArtboardDetailExitEditButton,
-} from './canvas-inline-edit';
 import styles from './CanvasWorkspaceView.module.css';
 
 export interface CanvasFileViewerRenderOptions {
@@ -80,7 +74,6 @@ export interface CanvasFileViewerRenderOptions {
   canvasArtboardDetailEmbed: boolean;
   canvasDetailViewerToolbarHost: HTMLElement | null;
   canvasDetailFileActionsHost: HTMLElement | null;
-  manualEditEnterRequest: { nonce: number } | null;
   manualEditExitRequest: { nonce: number } | null;
   onManualEditActiveChange: (active: boolean) => void;
 }
@@ -166,7 +159,6 @@ export function CanvasWorkspaceView({
   const [pickedElement, setPickedElement] = useState<CanvasPickedElement | null>(null);
   const [activeTool, setActiveTool] = useState<CanvasTool>('select');
   const [interactiveMode, setInteractiveMode] = useState(false);
-  const [singleModeEditEnterNonce, setSingleModeEditEnterNonce] = useState(0);
   const [singleModeEditExitNonce, setSingleModeEditExitNonce] = useState(0);
   const [singleDetailManualEditActive, setSingleDetailManualEditActive] = useState(false);
   const [spacePressed, setSpacePressed] = useState(false);
@@ -334,10 +326,6 @@ export function CanvasWorkspaceView({
     setPendingComment(null);
     setSingleDetailManualEditActive(false);
   }, [projectId]);
-
-  const requestSingleModeManualEditEnter = useCallback(() => {
-    setSingleModeEditEnterNonce((value) => value + 1);
-  }, []);
 
   const requestSingleModeManualEditExit = useCallback(() => {
     setSingleModeEditExitNonce((value) => value + 1);
@@ -593,23 +581,6 @@ export function CanvasWorkspaceView({
     };
   }, [artboards, visibleArtboardIds, projectId, filesRefreshKey, workspaceContext, viewMode]);
 
-  const selectedResolvedArtboard = useMemo(
-    () => resolvedArtboards.find((entry) => entry.artboard.id === selectedArtboardId) ?? null,
-    [resolvedArtboards, selectedArtboardId],
-  );
-
-  const selectedArtboardInlineEditable = useMemo(
-    () =>
-      selectedResolvedArtboard
-        ? isCanvasArtboardInlineEditable({
-            readOnly,
-            isAssetGrid: selectedResolvedArtboard.isAssetGrid,
-            primaryFile: selectedResolvedArtboard.artboard.file,
-          })
-        : false,
-    [readOnly, selectedResolvedArtboard],
-  );
-
   // Keyboard shortcuts (Space to pan, single-letter tools, 0 to fit)
   useEffect(() => {
     const isTyping = (target: EventTarget | null) =>
@@ -620,7 +591,7 @@ export function CanvasWorkspaceView({
       if (
         viewMode === 'single'
         && e.code === 'Escape'
-        && shouldExitCanvasInlineEditOnEscape(singleDetailManualEditActive)
+        && singleDetailManualEditActive
       ) {
         e.preventDefault();
         requestSingleModeManualEditExit();
@@ -1059,14 +1030,13 @@ export function CanvasWorkspaceView({
   const buildFileViewerOptions = useCallback(
     (
       artboardId: string,
-      options: { enterNonce: number; exitNonce: number },
+      options: { exitNonce: number },
     ): CanvasFileViewerRenderOptions => ({
       artboardId,
       workspaceActive: true,
       canvasArtboardDetailEmbed: true,
       canvasDetailViewerToolbarHost,
       canvasDetailFileActionsHost,
-      manualEditEnterRequest: options.enterNonce > 0 ? { nonce: options.enterNonce } : null,
       manualEditExitRequest: options.exitNonce > 0 ? { nonce: options.exitNonce } : null,
       onManualEditActiveChange: handleDetailManualEditActiveChange,
     }),
@@ -1307,10 +1277,10 @@ export function CanvasWorkspaceView({
   );
 
   const renderArtboardDetailFileViewer = useCallback(
-    (artboardId: string, fileName: string, enterNonce: number, exitNonce: number) =>
+    (artboardId: string, fileName: string, exitNonce: number) =>
       renderArtboardFileViewer(
         resolveProjectFile(fileName),
-        buildFileViewerOptions(artboardId, { enterNonce, exitNonce }),
+        buildFileViewerOptions(artboardId, { exitNonce }),
       ),
     [buildFileViewerOptions, renderArtboardFileViewer, resolveProjectFile],
   );
@@ -1754,46 +1724,6 @@ export function CanvasWorkspaceView({
           <div className={styles.singleDetailChrome} data-testid="canvas-detail-chrome">
             <div className={styles.singleDetailToolbarRow}>
               <div
-                className={styles.singleDetailEditCluster}
-                role="group"
-                aria-label={t('canvas.editArtboard')}
-              >
-                {shouldShowCanvasArtboardDetailEditButton({
-                  inArtboardDetail: true,
-                  readOnly,
-                  artboardEditable: selectedArtboardInlineEditable,
-                  manualEditActive: singleDetailManualEditActive,
-                }) ? (
-                  <button
-                    type="button"
-                    className="viewer-action"
-                    data-testid="canvas-detail-edit-btn"
-                    title={t('canvas.editArtboardDetailHint')}
-                    aria-label={t('canvas.editArtboardDetailHint')}
-                    onClick={() => requestSingleModeManualEditEnter()}
-                  >
-                    <Icon name="edit" size={14} />
-                    <span>{t('canvas.editArtboard')}</span>
-                  </button>
-                ) : null}
-                {shouldShowCanvasArtboardDetailExitEditButton({
-                  inArtboardDetail: true,
-                  manualEditActive: singleDetailManualEditActive,
-                }) ? (
-                  <button
-                    type="button"
-                    className="viewer-action active"
-                    data-testid="canvas-detail-exit-edit-btn"
-                    title={t('canvas.exitInlineEdit')}
-                    aria-label={t('canvas.exitInlineEdit')}
-                    onClick={() => requestSingleModeManualEditExit()}
-                  >
-                    <Icon name="close" size={14} />
-                    <span>{t('canvas.exitInlineEdit')}</span>
-                  </button>
-                ) : null}
-              </div>
-              <div
                 ref={setCanvasDetailViewerToolbarHost}
                 className={styles.singleDetailViewerToolbarSlot}
                 data-testid="canvas-detail-viewer-toolbar-host"
@@ -1893,7 +1823,6 @@ export function CanvasWorkspaceView({
                 {renderArtboardDetailFileViewer(
                   selectedArtboard.id,
                   focusedFile.name,
-                  singleModeEditEnterNonce,
                   singleModeEditExitNonce,
                 )}
               </div>
