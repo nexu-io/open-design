@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { agentCapabilities } from '../../src/runtimes/capabilities.js';
 import {
-  CODEBUDDY_DEFAULT_MAX_TURNS,
   CODEBUDDY_HEADLESS_INLINE_SETTINGS,
   codebuddyAgentDef,
 } from '../../src/runtimes/defs/codebuddy.js';
@@ -75,7 +74,7 @@ describe('codebuddy buildArgs', () => {
     expect(args.filter((a) => a === '--add-dir').length).toBe(1);
   });
 
-  it('passes headless --settings overlay and --max-turns budget by default', () => {
+  it('passes headless --settings overlay by default without injecting a --max-turns cutoff', () => {
     agentCapabilities.delete('codebuddy');
     const args = codebuddyAgentDef.buildArgs('', [], [], {}, {});
 
@@ -94,15 +93,13 @@ describe('codebuddy buildArgs', () => {
     expect(parsed.memory.autoMemoryEnabled).toBe(false);
     expect(parsed.enabledPlugins['ponytail@ponytail']).toBe(false);
 
-    const maxTurnsIndex = args.indexOf('--max-turns');
-    expect(maxTurnsIndex).toBeGreaterThanOrEqual(0);
-    expect(args[maxTurnsIndex + 1]).toBe(CODEBUDDY_DEFAULT_MAX_TURNS);
+    expect(args).not.toContain('--max-turns');
   });
 
-  it('omits --settings and --max-turns when capability probe marks them unsupported', () => {
+  it('omits --settings when capability probe marks it unsupported and still never passes --max-turns', () => {
     agentCapabilities.set('codebuddy', {
       inlineSettings: false,
-      maxTurns: false,
+      maxTurns: true,
     });
     try {
       const args = codebuddyAgentDef.buildArgs('', [], [], {}, {});
@@ -178,7 +175,7 @@ describe('codebuddy definition metadata', () => {
     expect(codebuddyAgentDef.capabilityFlags).toHaveProperty('--include-partial-messages', 'partialMessages');
     expect(codebuddyAgentDef.capabilityFlags).toHaveProperty('--add-dir', 'addDir');
     expect(codebuddyAgentDef.capabilityFlags).toHaveProperty('--settings', 'inlineSettings');
-    expect(codebuddyAgentDef.capabilityFlags).toHaveProperty('--max-turns', 'maxTurns');
+    expect(codebuddyAgentDef.capabilityFlags).not.toHaveProperty('--max-turns');
     expect(codebuddyAgentDef.defaultModelEnvVar).toBe('OD_CODEBUDDY_DEFAULT_MODEL');
   });
 

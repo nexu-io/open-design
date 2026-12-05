@@ -69,8 +69,6 @@ export const CODEBUDDY_HEADLESS_INLINE_SETTINGS = JSON.stringify({
   },
 });
 
-export const CODEBUDDY_DEFAULT_MAX_TURNS = '45';
-
 export const codebuddyAgentDef = {
     id: 'codebuddy',
     name: 'Codebuddy Code',
@@ -86,7 +84,6 @@ export const codebuddyAgentDef = {
       '--include-partial-messages': 'partialMessages',
       '--add-dir': 'addDir',
       '--settings': 'inlineSettings',
-      '--max-turns': 'maxTurns',
     },
     defaultModelEnvVar: 'OD_CODEBUDDY_DEFAULT_MODEL',
     // Codebuddy has no `models` subcommand, but the installed build advertises
@@ -143,9 +140,6 @@ export const codebuddyAgentDef = {
       }
       if (caps.inlineSettings !== false) {
         args.push('--settings', CODEBUDDY_HEADLESS_INLINE_SETTINGS);
-      }
-      if (caps.maxTurns !== false) {
-        args.push('--max-turns', CODEBUDDY_DEFAULT_MAX_TURNS);
       }
       // Session continuity: Codebuddy supports `--resume <id>` and
       // `--session-id <uuid>` identically to Claude Code.
