@@ -92,6 +92,20 @@ describe('AgentIcon', () => {
     expect(markup).not.toContain('agent-icon-fallback');
   });
 
+  it('renders Codebuddy as the bundled teal avatar SVG, not the initial fallback', () => {
+    const codebuddySvg = readFileSync(
+      new URL('../../public/agent-icons/codebuddy.svg', import.meta.url),
+      'utf8',
+    );
+    const markup = renderToStaticMarkup(<AgentIcon id="codebuddy" size={24} />);
+
+    expect(codebuddySvg).toMatch(/^<svg\b/);
+    expect(codebuddySvg).toContain('fill="#28B894"');
+    expect(markup).toContain('src="/agent-icons/codebuddy.svg"');
+    expect(markup).not.toContain('agent-icon-mono');
+    expect(markup).not.toContain('agent-icon-fallback');
+  });
+
   it('renders monochrome SVGs as a CSS-masked <span> so they pick up theme color', () => {
     // cursor-agent.svg ships with `fill="currentColor"` and would lose its
     // ink under a dark theme if loaded through `<img>` (which would make
