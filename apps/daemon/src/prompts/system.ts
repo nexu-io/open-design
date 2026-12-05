@@ -1,4 +1,5 @@
 import { COMMENT_IDENTITY_EDIT_DIRECTIVE } from '@open-design/contracts/prompts/comment-identity';
+import { CANVAS_MANIFEST_DIRECTIVE } from '@open-design/contracts/prompts/canvas-manifest';
 /**
  * Prompt composer. The base is the OD-adapted "expert designer" system
  * prompt (see ./official-system.ts) — a full identity, workflow, and
@@ -1526,6 +1527,7 @@ export function composeSystemPrompt({
   );
 
   parts.push(`\n\n---\n\n${COMMENT_IDENTITY_EDIT_DIRECTIVE}`);
+  parts.push(`\n\n---\n\n${CANVAS_MANIFEST_DIRECTIVE}`);
 
   // Pinned LAST so recency bias reinforces the role-marker prohibition.
   // Slim uses the SP v2.0 translation; classic retains its existing wording.

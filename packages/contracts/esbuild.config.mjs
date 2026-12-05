@@ -7,6 +7,7 @@ await build({
     "./src/index.ts",
     "./src/critique.ts",
     "./src/prompts/comment-identity.ts",
+    "./src/prompts/canvas-manifest.ts",
     "./src/api/connectionTest.ts",
     "./src/api/amrWallet.ts",
     "./src/api/orbit.ts",

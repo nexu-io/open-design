@@ -9,6 +9,7 @@ export interface RunContextSelection {
 export type WorkspaceContextKind =
   | 'design-files'
   | 'design-system'
+  | 'canvas'
   | 'project'
   | 'local-code'
   | 'file'

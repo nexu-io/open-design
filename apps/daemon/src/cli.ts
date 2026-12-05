@@ -5,6 +5,7 @@ import { basename } from 'node:path';
 import { runDaemonCliStartup, startDaemonRuntime } from './daemon-startup.js';
 import { runLiveArtifactsMcpServer } from './mcp-live-artifacts-server.js';
 import { runArtifactsCli } from './artifacts-cli.js';
+import { executeCanvasCli } from './services/canvas-cli.js';
 import { runResource } from './resource-cli.js';
 import { runProjectHandoff } from './handoff-cli.js';
 import { runConnectorsToolCli } from './tools-connectors-cli.js';
@@ -423,6 +424,7 @@ const SUBCOMMAND_MAP = {
   marketplace: runMarketplace,
   share: runShare,
   comment: runComment,
+  canvas: runCanvas,
   brand: runBrand,
   brands: runBrand,
   project: runProject,
@@ -455,6 +457,12 @@ const SUBCOMMAND_MAP = {
   library: runLibrary,
   figma: runFigma,
 };
+
+async function runCanvas(rest) {
+  await executeCanvasCli(rest, {
+    resolveDaemonBaseUrl: (flags) => cliDaemonBaseUrl(flags),
+  });
+}
 
 function printCommentHelp() {
   console.log(`Usage:

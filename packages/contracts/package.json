@@ -98,6 +98,10 @@
       "types": "./dist/prompts/comment-identity.d.ts",
       "default": "./dist/prompts/comment-identity.mjs"
     },
+    "./prompts/canvas-manifest": {
+      "types": "./dist/prompts/canvas-manifest.d.ts",
+      "default": "./dist/prompts/canvas-manifest.mjs"
+    },
     "./critique": {
       "types": "./dist/critique.d.ts",
       "default": "./dist/critique.mjs"
