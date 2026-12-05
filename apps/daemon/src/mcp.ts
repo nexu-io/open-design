@@ -2852,6 +2852,16 @@ async function fetchRunAgentMessage(
   }
 }
 
+function publicBaseUrlFromEnv(env: NodeJS.ProcessEnv = process.env): string | null {
+  const raw = env.OD_PUBLIC_BASE_URL?.trim();
+  if (!raw || !URL.canParse(raw)) return null;
+  const parsed = new URL(raw);
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) return null;
+  const pathname = parsed.pathname.replace(/\/+$/, '');
+  return `${parsed.origin}${pathname}`;
+}
+
 // Studio deep links (browser-facing OD page that shows the file
 // preview alongside the conversation history for a run). Built from
 // the daemon's advertised webBaseUrl + project + conversation + entry
@@ -2863,13 +2873,15 @@ async function fetchRunAgentMessage(
 // rather than emit a half-built URL.
 
 async function getWebBaseUrl(daemonBaseUrl: string): Promise<string | null> {
+  const publicBase = publicBaseUrlFromEnv();
+  if (publicBase) return publicBase;
   try {
     const data = await getJson<{ webBaseUrl?: string | null }>(
       `${daemonBaseUrl}/api/mcp/install-info`,
     );
     const url =
-      typeof data?.webBaseUrl === 'string' && data.webBaseUrl.length > 0
-        ? data.webBaseUrl
+      typeof data?.webBaseUrl === 'string'
+        ? data.webBaseUrl.trim().replace(/\/+$/, '') || null
         : null;
     return url;
   } catch {
@@ -2963,7 +2975,7 @@ async function resolveProjectEntry(
 // UI). Returns null when there's no entry file. Pure: no I/O, so
 // get_project can call it from project data it already has.
 function rawPreviewUrl(baseUrl: string, projectId: string, entry: unknown): string | null {
-  return buildProjectRawFileUrl(baseUrl, projectId, entry);
+  return buildProjectRawFileUrl(publicBaseUrlFromEnv() ?? baseUrl, projectId, entry);
 }
 
 async function resolveLegacyRunEntry(
@@ -3591,6 +3603,7 @@ export {
   normalizeExternalPluginRunAnalyticsHints,
   mcpDeliveryFacts,
   mcpFailureFacts,
+  publicBaseUrlFromEnv,
   resolvePluginGenerationSloWindowMs,
   resolveProjectArg,
   resolveProjectId,
