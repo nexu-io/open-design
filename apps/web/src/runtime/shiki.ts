@@ -11,13 +11,17 @@ function getHighlighter(): Promise<HighlighterGeneric<any, any>> {
       createHighlighter({
         themes: ['github-light-default', 'github-dark-default'],
         langs: [
-          'javascript', 'typescript', 'tsx', 'jsx', 'html', 'css', 'json',
-          'python', 'bash', 'shell', 'markdown', 'yaml', 'sql', 'rust',
-          'go', 'java', 'c', 'cpp', 'swift', 'ruby', 'php', 'diff',
-          'toml', 'xml', 'graphql', 'dockerfile',
+          // Only grammars shipped in `shiki/bundle/web`. A missing id rejects
+          // the whole highlighter, so JavaScript never paints.
+          'javascript', 'typescript', 'tsx', 'jsx', 'html', 'css', 'scss', 'json',
+          'python', 'bash', 'shell', 'markdown', 'yaml', 'sql',
+          'java', 'c', 'cpp', 'php', 'xml', 'graphql',
         ],
       }),
-    );
+    ).catch((error: unknown) => {
+      highlighterPromise = null;
+      throw error;
+    });
   }
   return highlighterPromise;
 }

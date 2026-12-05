@@ -15,13 +15,13 @@
  * AssistantMessage's render shape.
  */
 import { useId, useState } from 'react';
-import { VisuallyHidden } from '@open-design/components';
+import { Button, VisuallyHidden } from '@open-design/components';
 import { useT } from '../i18n';
 import type { Dict } from '../i18n/types';
 import { projectFileUrl } from '../providers/registry';
 import { useProjectCollabContext } from '../collab/collab-context';
 import { workspaceResourceUrl } from '../collab/workspace-identity';
-import { artifactKind, type ArtifactKind } from '../runtime/chat/format';
+import { artifactKind, isCollapsedSourcePath, type ArtifactKind } from '../runtime/chat/format';
 import {
   countArtifactFileOps,
   type FileOpEntry,
@@ -37,6 +37,7 @@ import shareEntryStyles from './share/ShareEntry.module.css';
 import { HtmlProjectCoverFrame } from './project-cover';
 import { AudioArtifact } from './chat/AudioArtifact';
 import { ARTIFACT_ANCHOR_ATTR, artifactAnchorId } from './chat/AnchoredMenuShell';
+import styles from './FileOpsSummary.module.css';
 
 interface Props {
   entries: FileOpEntry[];
@@ -95,6 +96,11 @@ interface Props {
 
 type ArtifactOpKind = Extract<FileOpKind, 'write' | 'edit'>;
 
+type ProducedSplit = {
+  cards: ArtifactCardItem[];
+  source: ArtifactCardItem[];
+};
+
 const OP_LABEL_KEY: Record<ArtifactOpKind, keyof Dict> = {
   write: 'tool.write',
   edit: 'tool.edit',
@@ -145,7 +151,8 @@ export function FileOpsSummary({
    * Component 14(grids 30-33)。
    *
    * 准入用 `producedArtifactCardKind`,**不是** `artifactCardKind` —— 两者的差别
-   * 就是 md / csv / 源码那一档:前者给它们一张 `doc` 卡,后者把它们丢回文本行。
+   * 就是 md / csv / 源码那一档:前者收进 `doc`,后者把它们丢回文本行。
+   * 源码在去重之后单独折叠,其他 `doc` 仍出卡。
    * 这里原来用的是后者,而「没有工具行」那条回退支用的是前者,于是同一份
    * `plan.md` 在有工具行的轮次里是一行灰字、在没有的轮次里是一张卡 —— 同一个
    * 面板两副长相。2026-08-26 用户对着灰列表拍过板:「变成上面卡片形式才对」,
@@ -182,14 +189,12 @@ export function FileOpsSummary({
         ];
       })
     : [];
-  // Historical runs can describe the same project-relative file through two
-  // runtime paths (for example a recovered write plus the final produced-file
-  // snapshot). A deliverable is still one card. Besides duplicating the UI,
-  // passing both through gave React two identical `key={item.name}` values.
-  const cardItems = Array.from(
-    new Map(rawCardItems.map((item) => [item.name, item])).values(),
-  );
-  const cardNames = new Set(cardItems.map((item) => item.name));
+  // A recovered write and a final snapshot can describe the same deliverable.
+  const producedByName = new Map(rawCardItems.map((item) => [item.name, item]));
+  const split: ProducedSplit = { cards: [], source: [] };
+  for (const item of producedByName.values()) {
+    (isCollapsedSourcePath(item.name) ? split.source : split.cards).push(item);
+  }
   /*
    * 音频**不套卡壳**,自己就是一条横胶囊(设计稿组件 24)。用户 2026-08-27 当场
    * 指认过套壳的样子:「音频产物外面不要套大卡片了啊,只有一个音频的横的这个就行了呀」。
@@ -202,17 +207,24 @@ export function FileOpsSummary({
       )
     : [];
   const audioNames = new Set(audioEntries.map((entry) => entry.path));
-  const rowEntries = cardNames.size || audioNames.size
-    ? entries.filter((entry) => !cardNames.has(entry.path) && !audioNames.has(entry.path))
+  const rowEntries = producedByName.size || audioNames.size
+    ? entries.filter((entry) => !producedByName.has(entry.path) && !audioNames.has(entry.path))
     : entries;
 
-  const cards = projectId && cardItems.length > 0 ? (
+  const cards = projectId && split.cards.length > 0 ? (
     <ArtifactCards
-      items={cardItems}
+      items={split.cards}
       projectId={projectId}
       onOpen={onRequestOpenFile}
       onPublish={onPublish}
       onExport={onExport}
+    />
+  ) : null;
+  const sourceGroup = projectId && split.source.length > 0 ? (
+    <SourceArtifactGroup
+      items={split.source}
+      projectId={projectId}
+      onOpen={onRequestOpenFile}
     />
   ) : null;
   const audioRows = projectId && audioEntries.length > 0 ? (
@@ -237,15 +249,15 @@ export function FileOpsSummary({
       ))}
     </div>
   ) : null;
+  const produced = <>{cards}{sourceGroup}{audioRows}</>;
 
   // 全都进了卡片、没有剩下的行:仍然要挂 `file-ops-summary` 这个身份。
   // 它标的是「这一轮的产物面板」,不是「文本列表那种画法」——
   // 丢掉它,「一条消息只出一个产物面板」那条不变量就没人守得住了(P0 recvqaerXd82bE)。
   if (rowEntries.length === 0) {
-    return cards || audioRows ? (
+    return cards || sourceGroup || audioRows ? (
       <div className="file-ops-cards-only" data-testid="file-ops-summary">
-        {cards}
-        {audioRows}
+        {produced}
       </div>
     ) : null;
   }
@@ -289,13 +301,11 @@ export function FileOpsSummary({
     </>
   );
 
-  if (rowEntries.length === 1) {
-    const onlyEntry = rowEntries[0];
-    if (!onlyEntry) return cards || audioRows ? (<>{cards}{audioRows}</>) : null;
+  const onlyEntry = rowEntries.length === 1 ? rowEntries[0] : undefined;
+  if (onlyEntry) {
     return (
       <>
-        {cards}
-        {audioRows}
+        {produced}
         <div
           className="file-ops"
           data-testid="file-ops-summary"
@@ -314,8 +324,7 @@ export function FileOpsSummary({
 
   return (
     <>
-    {cards}
-    {audioRows}
+    {produced}
     <div
       className="file-ops"
       data-testid="file-ops-summary"
@@ -352,6 +361,67 @@ export function FileOpsSummary({
       </ul>
     </div>
     </>
+  );
+}
+
+function SourceArtifactGroup({
+  items,
+  projectId,
+  onOpen,
+}: {
+  items: ArtifactCardItem[];
+  projectId: string;
+  onOpen?: ((name: string) => void) | undefined;
+}) {
+  const t = useT();
+  const { workspaceContext } = useProjectCollabContext();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className={styles.group} data-testid="artifact-source-group">
+      <Button
+        className={styles.toggle}
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        data-testid="artifact-source-toggle"
+      >
+        <Icon name="file-code" size={14} />
+        <span>{t('chat.artifact.sourceGroup', { n: items.length })}</span>
+        <Icon name="chevron-down" size={14} className={styles.chevron} />
+      </Button>
+      {open ? (
+        <ul className={styles.list} role="list">
+          {items.map(({ name, pending }) => {
+            const filename = <span className={styles.filename} title={name}>{name}</span>;
+            return (
+              <li key={name} className={styles.row}>
+                {!pending && onOpen ? (
+                  <Button
+                    className={styles.open}
+                    onClick={() => onOpen(name)}
+                    data-testid={`artifact-source-open-${name}`}
+                  >
+                    {filename}
+                  </Button>
+                ) : filename}
+                {pending ? (
+                  <VisuallyHidden role="status">{t('chat.artifact.pending')}</VisuallyHidden>
+                ) : (
+                  <a
+                    className={styles.download}
+                    href={projectFileUrl(projectId, name, workspaceContext)}
+                    download={name}
+                    data-testid={`artifact-source-export-${name}`}
+                  >
+                    {t('chat.artifact.export')}
+                  </a>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </div>
   );
 }
 
@@ -488,9 +558,7 @@ export function artifactCardLiveUrl(src: string, revision?: string | number): st
 
 /** 文档卡封面上那枚图标 —— 只按后缀分「代码 / 普通文件」两档,不另立一套映射 */
 function docCardIcon(name: string): IconName {
-  return /\.(ts|tsx|js|jsx|css|scss|json|py|rb|go|rs|java|sh|yml|yaml|toml)$/i.test(name)
-    ? 'file-code'
-    : 'file';
+  return isCollapsedSourcePath(name) ? 'file-code' : 'file';
 }
 
 export function artifactCardKind(path: string): ArtifactCardKind | null {

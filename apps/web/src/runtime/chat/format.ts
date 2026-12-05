@@ -97,6 +97,10 @@ export function artifactKind(path: string): ArtifactKind {
   return 'doc';
 }
 
+export function isCollapsedSourcePath(path: string): boolean {
+  return /\.(ts|tsx|js|jsx|css|scss|json|py|rb|go|rs|java|sh|yml|yaml|toml)$/i.test(path);
+}
+
 /** 主产物的判据(与 daemon `primaryArtifactChangeForRun` 认的后缀一致);md / csv 不是主产物 */
 export function isArtifactPath(path: string): boolean {
   return artifactKind(path) !== 'doc';

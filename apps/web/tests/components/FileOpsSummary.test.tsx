@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CollabProvider, useProjectCollabContext } from '../../src/collab/collab-context';
@@ -450,5 +450,83 @@ describe('FileOpsSummary artifact cards', () => {
     // 删掉的文件**不出卡** —— 一张带预览的卡对一个已经不在的文件是假话
     expect(screen.queryByTestId('artifact-card-old.png')).toBeNull();
     expect(screen.getByTestId('file-ops-row-old.png')).toBeTruthy();
+  });
+
+  it('groups source files below cards and above audio, with separate open and download actions', () => {
+    const onRequestOpenFile = vi.fn();
+    const onExport = vi.fn();
+    render(
+      <FileOpsSummary
+        projectId="proj-1"
+        onRequestOpenFile={onRequestOpenFile}
+        onExport={onExport}
+        entries={[
+          entry({ path: 'result.html' }),
+          entry({ path: 'poster.png' }),
+          entry({ path: 'theme.mp3' }),
+          entry({ path: 'notes.md' }),
+          entry({ path: 'main.js' }),
+          entry({ path: 'lib/util.js' }),
+          entry({ path: 'main.js', fullPath: '/recovered/main.js' }),
+          entry({ path: 'deleted.js', ops: ['delete'] }),
+        ]}
+      />,
+    );
+
+    expect(screen.getByTestId('artifact-card-result.html')).toBeInTheDocument();
+    expect(screen.getByTestId('artifact-card-poster.png')).toBeInTheDocument();
+    expect(screen.getByTestId('artifact-card-notes.md')).toHaveAttribute('data-kind', 'doc');
+    const audio = screen.getByTestId('file-ops-audio');
+    const group = screen.getByTestId('artifact-source-group');
+    expect(group.previousElementSibling).toBe(screen.getByTestId('artifact-cards'));
+    expect(group.nextElementSibling).toBe(audio);
+    const toggle = screen.getByRole('button', { name: 'Source · 2' });
+    expect(toggle).toHaveAttribute('data-testid', 'artifact-source-toggle');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('main.js')).not.toBeInTheDocument();
+    expect(screen.queryByText('lib/util.js')).not.toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(within(group).queryByText('deleted.js')).not.toBeInTheDocument();
+    expect(screen.getByTestId('file-ops-row-deleted.js')).toBeInTheDocument();
+    for (const name of ['main.js', 'lib/util.js']) {
+      expect(screen.getAllByText(name)).toHaveLength(1);
+      const open = within(group).getByRole('button', { name });
+      expect(open).toHaveAttribute('data-testid', `artifact-source-open-${name}`);
+      const download = within(group).getByTestId(`artifact-source-export-${name}`);
+      expect(download.tagName).toBe('A');
+      expect(download).toHaveAttribute('download', name);
+      expect(download).toHaveAttribute('href', `/api/projects/proj-1/raw/${name}`);
+      download.addEventListener('click', (event) => event.preventDefault());
+      fireEvent.click(download);
+      expect(onRequestOpenFile).not.toHaveBeenCalled();
+      expect(onExport).not.toHaveBeenCalled();
+    }
+    fireEvent.click(screen.getByTestId('artifact-source-open-lib/util.js'));
+    expect(onRequestOpenFile).toHaveBeenCalledExactlyOnceWith('lib/util.js');
+
+    fireEvent.click(toggle);
+    expect(screen.queryByText('main.js')).not.toBeInTheDocument();
+    expect(screen.queryByText('lib/util.js')).not.toBeInTheDocument();
+  });
+
+  it('keeps a pending source file in a source-only summary without actions until the turn ends', () => {
+    const props = {
+      entries: [entry({ path: 'main.js', status: 'running' })],
+      projectId: 'proj-1',
+      onRequestOpenFile: vi.fn(),
+    };
+    const view = render(<FileOpsSummary {...props} turnIsLive />);
+
+    const summary = screen.getByTestId('file-ops-summary');
+    fireEvent.click(within(summary).getByRole('button', { name: 'Source · 1' }));
+    expect(within(summary).getByText('main.js')).toBeInTheDocument();
+    expect(screen.queryByTestId('artifact-source-open-main.js')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('artifact-source-export-main.js')).not.toBeInTheDocument();
+
+    view.rerender(<FileOpsSummary {...props} />);
+    expect(screen.getByTestId('artifact-source-open-main.js')).toBeInTheDocument();
+    expect(screen.getByTestId('artifact-source-export-main.js')).toBeInTheDocument();
   });
 });

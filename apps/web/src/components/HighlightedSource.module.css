@@ -1,0 +1,21 @@
+.highlighted {
+  box-sizing: border-box;
+  min-block-size: 100%;
+  padding: 16px 18px;
+  background: var(--bg-panel);
+}
+
+.highlighted :global(.shiki) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent !important;
+}
+
+.highlighted :global(.shiki),
+.highlighted :global(.shiki) code {
+  font-family: var(--mono);
+  font-size: var(--code-font-size);
+  line-height: var(--code-line-height);
+  tab-size: 2;
+}
