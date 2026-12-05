@@ -80,6 +80,7 @@ export const MEDIA_PROVIDERS: MediaProvider[] = [
     supportsCustomModel: true,
     customModelPlaceholder: 'gpt-image-2 or dall-e-3',
   },
+  { id: 'atlascloud', label: 'Atlas Cloud', hint: 'FLUX / Seedance and any other model from the Atlas Cloud image + video catalogue', integrated: true, credentialsRequired: true, settingsVisible: true, defaultBaseUrl: 'https://api.atlascloud.ai', docsUrl: 'https://www.atlascloud.ai/docs', supportsCustomModel: true },
   { id: 'tavily', label: 'Tavily Search', hint: 'Agent-callable web research', integrated: true, defaultBaseUrl: 'https://api.tavily.com' },
   { id: 'stub', label: 'Stub (placeholder)', hint: 'Deterministic local placeholder bytes', integrated: true },
 ];
@@ -112,6 +113,12 @@ export const IMAGE_MODELS: MediaModel[] = [
   // `aihubmix-` prefix is stripped to the real wire name in media.ts.
   { id: 'aihubmix-gpt-image-1', label: 'gpt-image-1 (AIHubMix)', hint: 'AIHubMix · OpenAI gpt-image-1', provider: 'aihubmix', caps: ['t2i', 'i2i'] },
   { id: 'aihubmix-dall-e-3', label: 'dall-e-3 (AIHubMix)', hint: 'AIHubMix · OpenAI DALL·E 3', provider: 'aihubmix', caps: ['t2i'] },
+
+  // Atlas Cloud async image models. Ids carry an `atlascloud/` prefix that is
+  // stripped to the real wire name (e.g. black-forest-labs/flux-schnell) in the
+  // renderer; pass `atlascloud/<any image model>` for the rest of the catalogue.
+  { id: 'atlascloud/black-forest-labs/flux-schnell', label: 'flux-schnell (Atlas Cloud)', hint: 'Atlas Cloud · FLUX Schnell · fastest / cheapest', provider: 'atlascloud', caps: ['t2i'] },
+  { id: 'atlascloud/black-forest-labs/flux-2-pro/text-to-image', label: 'flux-2-pro (Atlas Cloud)', hint: 'Atlas Cloud · FLUX.2 Pro', provider: 'atlascloud', caps: ['t2i'] },
 
   { id: 'minimax-image-01', label: 'image-01', hint: 'MiniMax · text + image-to-image', provider: 'minimax', caps: ['t2i', 'i2i'] },
 
@@ -198,6 +205,8 @@ export const VIDEO_MODELS: MediaModel[] = [
   { id: 'kling-2.1-t2v-fal', label: 'kling-2.1 (fal)', hint: 'Fal · Kling 2.1 Pro text-to-video', provider: 'fal', caps: ['t2v'] },
   { id: 'sora-2', label: 'sora-2', hint: 'Fal · OpenAI Sora 2', provider: 'fal', caps: ['t2v'] },
   { id: 'sora-2-pro', label: 'sora-2-pro', hint: 'Fal · OpenAI Sora 2 Pro', provider: 'fal', caps: ['t2v'] },
+
+  { id: 'atlascloud/bytedance/seedance-2.5-flash/text-to-video', label: 'seedance-2.5-flash (Atlas Cloud)', hint: 'Atlas Cloud · Seedance 2.5 Flash text-to-video', provider: 'atlascloud', caps: ['t2v'] },
 
   { id: 'minimax-video-01', label: 'video-01', hint: 'MiniMax · Hailuo', provider: 'minimax', caps: ['t2v', 'i2v'] },
   { id: 'hyperframes-html', label: 'hyperframes-html', hint: 'HyperFrames · local HTML renderer', provider: 'hyperframes', caps: ['t2v'] },
