@@ -240,6 +240,7 @@ import {
   checkWindowsCmdShimCommandLineBudget,
   checkWindowsDirectExeCommandLineBudget,
   detectAgents,
+  fitTranscriptMessageToByteBudget,
   getAgentDef,
   isKnownModel,
   isKnownReasoningEffort,
@@ -13208,43 +13209,80 @@ export async function startServer({
         persistedStrategyFinalText = finalText.text;
       }
     }
-    const composedResult = strategyTaskAtStart
+    const legacyComposeInputs = !strategyTaskAtStart
+      ? {
+          formOverride: agentFormOverride,
+          daemonSystemPrompt: includeStableForPayload ? daemonSystemPrompt : '',
+          runtimeToolPrompt: includeStableForPayload ? runtimeToolPrompt : '',
+          researchCommandContract,
+          runContextPrompt,
+          connectedExternalMcpReference: mcpConnectedDirective,
+          browserUnavailableGuard: browserUsePromptGuard,
+          titleGenerationDirective: titleGenerationPrompt,
+          // This branch's per-turn directives ride in ahead of the system prompt,
+          // exactly where they sat in the pre-merge `clientInstructionParts` array.
+          // Each is keyed on this run's nonce, so they are unconditional while
+          // `systemPrompt` stays gated on the stable-slice decision.
+          clientSystemPrompt: [
+            hostProtocol.doneMarker,
+            hostProtocol.nextSteps,
+            hostProtocol.artifactFocus,
+            includeStableForPayload ? systemPrompt : '',
+          ]
+            .map((part) => (typeof part === 'string' ? part.trim() : ''))
+            .filter(Boolean)
+            .join('\n\n---\n\n'),
+          cwdReference: cwdHint,
+          linkedDirectoryReferences: linkedDirsHint,
+          echoGuard: agentEchoGuard,
+          requestOrStageText: userRequestPrompt,
+          projectAttachmentReferences: attachmentHint,
+          commentAttachmentReferences: commentHint,
+          imageReferences: promptImagePaths.map((p) => `@${p}`).join(' '),
+          strategyInputStage: null,
+        }
+      : null;
+    let effectiveUserRequestPrompt = userRequestPrompt;
+    let composedResult = strategyTaskAtStart
       ? {
           composedPrompt: persistedStrategyFinalText!,
           clientInstructionPrompt: '',
           instructionPrompt: '',
         }
-      : composeChatAgentTextPayload({
-      formOverride: agentFormOverride,
-      daemonSystemPrompt: includeStableForPayload ? daemonSystemPrompt : '',
-      runtimeToolPrompt: includeStableForPayload ? runtimeToolPrompt : '',
-      researchCommandContract,
-      runContextPrompt,
-      connectedExternalMcpReference: mcpConnectedDirective,
-      browserUnavailableGuard: browserUsePromptGuard,
-      titleGenerationDirective: titleGenerationPrompt,
-      // This branch's per-turn directives ride in ahead of the system prompt,
-      // exactly where they sat in the pre-merge `clientInstructionParts` array.
-      // Each is keyed on this run's nonce, so they are unconditional while
-      // `systemPrompt` stays gated on the stable-slice decision.
-      clientSystemPrompt: [
-        hostProtocol.doneMarker,
-        hostProtocol.nextSteps,
-        hostProtocol.artifactFocus,
-        includeStableForPayload ? systemPrompt : '',
-      ]
-        .map((part) => (typeof part === 'string' ? part.trim() : ''))
-        .filter(Boolean)
-        .join('\n\n---\n\n'),
-      cwdReference: cwdHint,
-      linkedDirectoryReferences: linkedDirsHint,
-      echoGuard: agentEchoGuard,
-      requestOrStageText: userRequestPrompt,
-      projectAttachmentReferences: attachmentHint,
-      commentAttachmentReferences: commentHint,
-      imageReferences: promptImagePaths.map((p) => `@${p}`).join(' '),
-      strategyInputStage: strategyTaskAtStart?.inputStage ?? null,
+      : composeChatAgentTextPayload(legacyComposeInputs!);
+    if (
+      !strategyTaskAtStart
+      && legacyComposeInputs
+      && typeof def.maxStdinPromptBytes === 'number'
+      && !agentResumePromptPolicy.skipTranscript
+    ) {
+      const composedBytes = Buffer.byteLength(composedResult.composedPrompt, 'utf8');
+      if (composedBytes > def.maxStdinPromptBytes) {
+        const excessBytes = composedBytes - def.maxStdinPromptBytes;
+        const targetRequestBytes = Math.max(
+          0,
+          Buffer.byteLength(effectiveUserRequestPrompt, 'utf8') - excessBytes - 64,
+        );
+        const trimmedMessage = fitTranscriptMessageToByteBudget(
+          typeof message === 'string' ? message : '',
+          typeof currentPrompt === 'string' ? currentPrompt : undefined,
+          targetRequestBytes,
+        );
+        effectiveUserRequestPrompt = composeChatUserRequestForAgent(
+          trimmedMessage,
+          currentPrompt,
+          {
+            skipTranscript: false,
+            previousTurnTaskList,
+            resumeContinuationOriginalRequest,
+          },
+        );
+        composedResult = composeChatAgentTextPayload({
+          ...legacyComposeInputs,
+          requestOrStageText: effectiveUserRequestPrompt,
         });
+      }
+    }
     const {
       composedPrompt: composed,
       clientInstructionPrompt,
@@ -13290,7 +13328,7 @@ export async function startServer({
             { kind: 'browserUsePromptGuard', content: browserUsePromptGuard },
             { kind: 'clientSystemPrompt', content: clientInstructionPrompt },
             { kind: 'echoGuard', content: ECHO_GUARD },
-            { kind: 'userRequest', content: userRequestPrompt },
+            { kind: 'userRequest', content: effectiveUserRequestPrompt },
             { kind: 'skillPrompt', content: promptTelemetryParts?.skillPrompt },
             {
               kind: 'designSystemPrompt',
