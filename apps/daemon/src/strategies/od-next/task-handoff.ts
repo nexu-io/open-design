@@ -7,6 +7,10 @@ import {
 } from '@open-design/contracts';
 import type Database from 'better-sqlite3';
 import { listMessages } from '../../db.js';
+import {
+  DEFAULT_MAX_PRIOR_TRANSCRIPT_BYTES,
+  fitPriorTranscriptToByteBudget,
+} from '../../runtimes/prompt-budget.js';
 import { getStrategyTaskExecution, getStrategyTaskExecutionByRunId, type StrategyTaskExecutionRecord } from '../task-store.js';
 import { LegacyBlockFilter } from './protocol.js';
 
@@ -124,7 +128,7 @@ export function strategyHandoffTranscript(db: Database.Database, task: StrategyT
         : content;
       return `${message.role}: ${historical}`;
     });
-  return [
+  const header = [
     'Historical task context. Use current instructions, not the retired machine protocol. '
       + 'The latest user message determines whether to continue, revise, or start different work. '
       + 'Reuse an existing actionable plan when asked to continue production; do not repeat planning. '
@@ -132,6 +136,10 @@ export function strategyHandoffTranscript(db: Database.Database, task: StrategyT
       + 'Inspect existing files before resuming interrupted work.',
     `Original user request:\n${original}`,
     `Previous host state: ${task.inputStage}/${task.outcome}.`,
-    ...messages,
   ].join('\n\n');
+  if (messages.length === 0) return header;
+  const headerBytes = Buffer.byteLength(header, 'utf8');
+  const messageBudget = Math.max(0, DEFAULT_MAX_PRIOR_TRANSCRIPT_BYTES - headerBytes - 2);
+  const boundedMessages = fitPriorTranscriptToByteBudget(messages.join('\n\n'), messageBudget);
+  return boundedMessages ? `${header}\n\n${boundedMessages}` : header;
 }

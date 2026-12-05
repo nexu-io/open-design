@@ -39,6 +39,10 @@ import {
   resolveResearchCommandContract,
 } from '../../runtimes/chat-prompt-inputs.js';
 import { renderRunContextPrompt } from '../../runtimes/chat-run-context.js';
+import {
+  DEFAULT_MAX_PRIOR_TRANSCRIPT_BYTES,
+  fitPriorTranscriptToByteBudget,
+} from '../../runtimes/prompt-budget.js';
 import type { RunWorkspaceScope } from '../../runtimes/project-amr-trace-env.js';
 import type { RuntimeAgentDef } from '../../runtimes/types.js';
 import {
@@ -343,48 +347,73 @@ export function createOdNextInitialPromptBundleService(
         'OD Next request Bundle requires a verified strategy recipe; refusing to compose an untyped payload.',
       );
     }
-    const result = composeChatAgentTextPayload({
-      formOverride,
-      daemonSystemPrompt: '',
-      runtimeToolPrompt,
-      researchCommandContract,
-      runContextPrompt,
-      connectedExternalMcpReference: renderConnectedExternalMcpDirective(connectedExternalMcp),
-      browserUnavailableGuard: renderBrowserUseUnavailablePrompt(browserUse),
-      titleGenerationDirective,
-      clientSystemPrompt: [
-        renderChatTurnHostProtocolInstructions(
-          stringValue(meta.doneKey) ?? '',
-          'od_next_request',
-          // Same run locale the Bundle's own system prompt was composed with
-          // (OPEND-2765): the follow-up suggestions are user-visible prose and
-          // must not fall back to English on a localized run.
-          stringValue(locale),
-        ).text,
-        typeof systemPrompt === 'string' ? systemPrompt : '',
-      ].filter(Boolean).join('\n\n---\n\n'),
-      cwdReference: '',
-      linkedDirectoryReferences: '',
-      echoGuard: OD_NEXT_BUNDLE_ECHO_GUARD_V2,
-      requestOrStageText: userPrompt,
-      projectAttachmentReferences: '',
-      commentAttachmentReferences: '',
-      imageReferences: '',
-      odNextRequestBundle: {
-        head: odNextBundleHead,
-        recipeIdentity: odNextRecipeIdentity,
-        runtimeFacts: odNextRuntimeFacts ?? '',
-        taskType: loadedTaskInputs.taskType,
-        attachments: loadedTaskInputs.attachmentFactsText,
-        taskConfiguration: loadedTaskInputs.taskConfigText,
-        stableContext: odNextStableContextPrompt ?? '',
-        priorTranscript: typeof priorTranscript === 'string' ? priorTranscript : '',
-        frozenSkillPackage: renderFrozenSkillRosterContext(frozenSkillPackage),
-        requestInputFacts: loadedTaskInputs.workspaceInputFactsText,
-        userSelectedSkills: resolveFrozenSkillBundleBodies(frozenSkillPackage),
-      },
-      strategyInputStage: 'request',
-    });
+    const rawPriorTranscript = typeof priorTranscript === 'string' ? priorTranscript : '';
+    let boundedPriorTranscript = fitPriorTranscriptToByteBudget(
+      rawPriorTranscript,
+      DEFAULT_MAX_PRIOR_TRANSCRIPT_BYTES,
+    );
+    const composeBundle = (priorText: string) =>
+      composeChatAgentTextPayload({
+        formOverride,
+        daemonSystemPrompt: '',
+        runtimeToolPrompt,
+        researchCommandContract,
+        runContextPrompt,
+        connectedExternalMcpReference: renderConnectedExternalMcpDirective(connectedExternalMcp),
+        browserUnavailableGuard: renderBrowserUseUnavailablePrompt(browserUse),
+        titleGenerationDirective,
+        clientSystemPrompt: [
+          renderChatTurnHostProtocolInstructions(
+            stringValue(meta.doneKey) ?? '',
+            'od_next_request',
+            // Same run locale the Bundle's own system prompt was composed with
+            // (OPEND-2765): the follow-up suggestions are user-visible prose and
+            // must not fall back to English on a localized run.
+            stringValue(locale),
+          ).text,
+          typeof systemPrompt === 'string' ? systemPrompt : '',
+        ].filter(Boolean).join('\n\n---\n\n'),
+        cwdReference: '',
+        linkedDirectoryReferences: '',
+        echoGuard: OD_NEXT_BUNDLE_ECHO_GUARD_V2,
+        requestOrStageText: userPrompt,
+        projectAttachmentReferences: '',
+        commentAttachmentReferences: '',
+        imageReferences: '',
+        odNextRequestBundle: {
+          head: odNextBundleHead,
+          recipeIdentity: odNextRecipeIdentity,
+          runtimeFacts: odNextRuntimeFacts ?? '',
+          taskType: loadedTaskInputs.taskType,
+          attachments: loadedTaskInputs.attachmentFactsText,
+          taskConfiguration: loadedTaskInputs.taskConfigText,
+          stableContext: odNextStableContextPrompt ?? '',
+          priorTranscript: priorText,
+          frozenSkillPackage: renderFrozenSkillRosterContext(frozenSkillPackage),
+          requestInputFacts: loadedTaskInputs.workspaceInputFactsText,
+          userSelectedSkills: resolveFrozenSkillBundleBodies(frozenSkillPackage),
+        },
+        strategyInputStage: 'request',
+      });
+    let result = composeBundle(boundedPriorTranscript);
+    const maxStdinPromptBytes = deps.getAgentDef(meta.agentId)?.maxStdinPromptBytes;
+    if (
+      typeof maxStdinPromptBytes === 'number'
+      && boundedPriorTranscript.length > 0
+      && Buffer.byteLength(result.composedPrompt, 'utf8') > maxStdinPromptBytes
+    ) {
+      const excessBytes =
+        Buffer.byteLength(result.composedPrompt, 'utf8') - maxStdinPromptBytes;
+      const targetPriorBytes = Math.max(
+        0,
+        Buffer.byteLength(boundedPriorTranscript, 'utf8') - excessBytes - 64,
+      );
+      boundedPriorTranscript = fitPriorTranscriptToByteBudget(
+        boundedPriorTranscript,
+        targetPriorBytes,
+      );
+      result = composeBundle(boundedPriorTranscript);
+    }
     return { text: result.composedPrompt };
   };
 }
