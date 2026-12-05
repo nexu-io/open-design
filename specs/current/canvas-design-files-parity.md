@@ -9,7 +9,7 @@ Canvas should read as a **layout view over the same design files**, not a parall
 | Area | Primary paths |
 |------|----------------|
 | Workspace tabs | `apps/web/src/components/FileWorkspace.tsx` |
-| Canvas UI | `apps/web/src/components/canvas/CanvasWorkspaceView.tsx`, `CanvasArtboardFrame.tsx`, `canvas-viewport.ts`, `canvas-inline-edit.ts` |
+| Canvas UI | `apps/web/src/components/canvas/CanvasWorkspaceView.tsx`, `CanvasArtboardFrame.tsx`, `canvas-viewport.ts` |
 | HTML viewer | `apps/web/src/components/FileViewer.tsx` |
 | Canvas API (web) | `apps/web/src/providers/canvas.ts` |
 | Canvas API (daemon) | `apps/daemon/src/routes/canvas.ts`, `apps/daemon/src/services/canvas-service.ts` |
@@ -30,9 +30,9 @@ Canvas should read as a **layout view over the same design files**, not a parall
 |---------|--------|
 | File tab | Full `FileViewer` toolbar + shell `chrome-action` (share/export) |
 | Canvas overview | `topBar` + floating `CanvasToolbarCapsule` (tools, presets, Ask AI) |
-| Canvas single-artboard detail | `singleDetailChrome` row + portaled `FileViewer` toolbar and file actions (`canvasArtboardDetailEmbed`) |
+| Canvas single-artboard detail | `singleDetailChrome` hosts the portaled `FileViewer` toolbar (manual edit included) and file actions (`canvasArtboardDetailEmbed`), plus canvas fill/fit/% zoom |
 
-Detail embed **hides** duplicate controls (manual-edit toggle, preview zoom %) and **re-homes** others (edit CTA on canvas row, fill/fit/% on canvas row). Same HTML file therefore **looks and behaves differently** than opening that file in its own tab.
+Detail embed portals the `FileViewer` toolbar. Manual edit uses that toolbar's `manual-edit-mode-toggle` only. Preview zoom % stays hidden. Fill/fit/% stay on the canvas row. Same HTML file therefore still differs on zoom.
 
 ### Selection and chat context
 
@@ -49,7 +49,7 @@ Detail embed **hides** duplicate controls (manual-edit toggle, preview zoom %) a
 
 ### Manual edit on canvas
 
-- Inline manual edit is **detail-only** via `canvas-inline-edit.ts` and `FileViewer` `manualEditEnterRequest` / `manualEditExitRequest` (`ce46d320c8`).
+- Inline manual edit is **detail-only**. The visible entry is the portaled `FileViewer` toggle `manual-edit-mode-toggle`. Escape still exits through `manualEditExitRequest`.
 
 ## Phase delivery
 
@@ -61,7 +61,7 @@ Detail embed **hides** duplicate controls (manual-edit toggle, preview zoom %) a
 
 **P0 regression checks**
 
-- `pnpm --filter @open-design/web exec vitest run tests/canvas-viewport.test.ts tests/canvas-inline-edit.test.ts`
+- `pnpm --filter @open-design/web exec vitest run tests/canvas-viewport.test.ts`
 - `pnpm --filter @open-design/web typecheck`
 - Manual: Canvas overview and single-artboard detail backgrounds match an open HTML file tab (light and dark).
 
@@ -79,7 +79,7 @@ Detail embed **hides** duplicate controls (manual-edit toggle, preview zoom %) a
 | Reload preview | ✓ | ✓ (in portaled toolbar) | ✓ |
 | Desktop / viewport presets | ✓ | ✓ | ✓ |
 | Comment / mark / inspect tools | ✓ | ✓ (toolbar) | ✓ |
-| Manual edit | Toolbar toggle | Canvas row + `requestSingleModeManualEdit*` | One obvious entry; behavior identical |
+| Manual edit | Toolbar toggle `manual-edit-mode-toggle` | Same toggle in the portaled toolbar. No canvas-row edit or exit button | ✓ one entry (`manual-edit-mode-toggle`) |
 | Preview zoom % menu | ✓ | Hidden; canvas fill/fit/% | **Decide**: unify on one model or document dual model with labels |
 | Share / export | `chrome-action` | Portaled to detail host | Same components and placement policy |
 | Present / deck / version / more menu | ✓ | Subset via toolbar more | Parity or explicit “N/A on canvas” |
@@ -91,7 +91,9 @@ Detail embed **hides** duplicate controls (manual-edit toggle, preview zoom %) a
 
 1. **Chrome policy doc in code** — short module comment or shared constant listing “detail embed defers to FileViewer for {…}”.
 2. **Zoom semantics** — either hide canvas fill/fit when embed shows preview zoom, or map % both ways; add Vitest for routing flags on `canvasArtboardDetailEmbed`.
-3. **Reduce `singleDetailChrome` duplication** — prefer one toolbar row owned by `FileViewer` with optional leading slot for “编辑页面” only if product insists; otherwise move edit into portaled toolbar with a single test id.
+3. **Reduce `singleDetailChrome` duplication** — **Done (manual edit).** Canvas-row edit/exit CTAs removed. Detail uses the portaled `FileViewer` `manual-edit-mode-toggle` (same test id as the file tab). Zoom fill/fit/% stays on the canvas row (slice 2).
+
+   Manual check. Open one HTML file in a file tab and the same path from canvas single-artboard detail. Both show one `manual-edit-mode-toggle`. Detail has no `canvas-detail-edit-btn` or `canvas-detail-exit-edit-btn`. Clicking the toggle enters and leaves manual edit the same way. Detail still shows fill/fit/% and does not show `.viewer-toolbar-zoom`.
 4. **Overview chrome** (optional P1.5) — `topBar` vs file workspace tabs; out of scope for strict “same file” parity but affects “canvas feels different”.
 
 **P1 acceptance**
@@ -99,7 +101,7 @@ Detail embed **hides** duplicate controls (manual-edit toggle, preview zoom %) a
 | Check | Type |
 |-------|------|
 | Matrix rows marked ✓ in target column for one fixture HTML opened both ways | Manual QA script in PR |
-| `FileViewer.canvas-manual-edit-request.test.tsx`, `canvas-inline-edit.test.ts`, `canvas-viewport.test.ts` green | CI / local Vitest |
+| `FileViewer.canvas-manual-edit-request.test.tsx`, `canvas-viewport.test.ts` green | CI / local Vitest |
 | `pnpm --filter @open-design/web typecheck` | CI / local |
 | No new duplicate zoom or edit entry in detail embed (grep / test ids) | Code review + optional RTL assertion |
 
@@ -172,3 +174,4 @@ P0 (done) → P1b slices (1→n PRs) → P2c → P2a → P2b → P2d (if approve
 | Date | Change |
 |------|--------|
 | 2026-12-06 | Initial audit and P0–P2 plan from canvas UX review |
+| 2026-12-06 | P1 manual-edit slice: one `manual-edit-mode-toggle` in canvas detail. Zoom semantics unchanged |
