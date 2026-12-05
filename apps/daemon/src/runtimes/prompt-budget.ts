@@ -248,3 +248,241 @@ export function checkWindowsDirectExeCommandLineBudget(
     limit: safeLimit,
   };
 }
+
+/**
+ * Default UTF-8 byte ceiling for `priorTranscript` across OD Next, handoff,
+ * and stateless CLI runs. Matches the web client's `MAX_TRANSCRIPT_TOTAL_BYTES`
+ * so direct API / MCP / handoff callers get the same protection.
+ */
+export const DEFAULT_MAX_PRIOR_TRANSCRIPT_BYTES = 24 * 1024;
+
+const MIN_USEFUL_PRIOR_TRANSCRIPT_BYTES = 160;
+const TRANSCRIPT_HEADING_SPLIT_RE =
+  /\n\n(?=(?:## (?:user|assistant|context warning)[ \t]*(?:\r?\n|$)))/;
+
+function utf8CodePointBytes(cp: number): number {
+  if (cp <= 0x7f) return 1;
+  if (cp <= 0x7ff) return 2;
+  if (cp <= 0xffff) return 3;
+  return 4;
+}
+
+function slicePrefixToUtf8Bytes(text: string, maxBytes: number): string {
+  if (maxBytes <= 0) return '';
+  let bytes = 0;
+  let end = 0;
+  while (end < text.length) {
+    const cp = text.codePointAt(end) ?? 0;
+    const stepBytes = utf8CodePointBytes(cp);
+    if (bytes + stepBytes > maxBytes) break;
+    bytes += stepBytes;
+    end += cp > 0xffff ? 2 : 1;
+  }
+  return text.slice(0, end);
+}
+
+function sliceSuffixToUtf8Bytes(text: string, maxBytes: number): string {
+  if (maxBytes <= 0) return '';
+  let bytes = 0;
+  let start = text.length;
+  while (start > 0) {
+    let charStart = start - 1;
+    const low = text.charCodeAt(charStart);
+    if (low >= 0xdc00 && low <= 0xdfff && charStart > 0) {
+      const high = text.charCodeAt(charStart - 1);
+      if (high >= 0xd800 && high <= 0xdbff) {
+        charStart -= 1;
+      }
+    }
+    const cp = text.codePointAt(charStart) ?? 0;
+    const stepBytes = utf8CodePointBytes(cp);
+    if (bytes + stepBytes > maxBytes) break;
+    bytes += stepBytes;
+    start = charStart;
+  }
+  return text.slice(start);
+}
+
+function splitTranscriptBlocks(text: string): string[] {
+  if (/(?:^|\n\n)## (?:user|assistant|context warning)[ \t]*(?:\r?\n|$)/.test(text)) {
+    return text.split(TRANSCRIPT_HEADING_SPLIT_RE).filter((block) => block.length > 0);
+  }
+  return text.split(/\n\n+/).filter((block) => block.length > 0);
+}
+
+function trimPriorBlockToUtf8Bytes(block: string, maxBytes: number): string {
+  const totalBytes = Buffer.byteLength(block, 'utf8');
+  if (totalBytes <= maxBytes) return block;
+  if (maxBytes <= 0) return '';
+
+  const newlineIndex = block.indexOf('\n');
+  const hasHeader =
+    newlineIndex >= 0 &&
+    /^(?:## (?:user|assistant|context warning)|(?:user|assistant):)/.test(block);
+  const header = hasHeader ? block.slice(0, newlineIndex + 1) : '';
+  const body = hasHeader ? block.slice(newlineIndex + 1) : block;
+  const headerBytes = Buffer.byteLength(header, 'utf8');
+  const bodyBudget = maxBytes - headerBytes;
+  if (bodyBudget <= 0) {
+    return slicePrefixToUtf8Bytes(block, maxBytes);
+  }
+
+  const probeMarker = `\n\n[OpenDesign truncated ${totalBytes} bytes from this prior message to stay within the prompt budget. Full content remains in persisted history.]\n\n`;
+  const markerReserve = Buffer.byteLength(probeMarker, 'utf8');
+  if (bodyBudget <= markerReserve + 64) {
+    const compactMarker = '\n\n[OpenDesign truncated prior message to stay within prompt budget.]';
+    const compactReserve = Buffer.byteLength(compactMarker, 'utf8');
+    if (bodyBudget <= compactReserve) {
+      return slicePrefixToUtf8Bytes(block, maxBytes);
+    }
+    return `${header}${slicePrefixToUtf8Bytes(body, bodyBudget - compactReserve)}${compactMarker}`;
+  }
+
+  const availableBodyBytes = bodyBudget - markerReserve;
+  const headBudget = Math.floor(availableBodyBytes * 0.65);
+  const tailBudget = availableBodyBytes - headBudget;
+  const head = slicePrefixToUtf8Bytes(body, headBudget);
+  const tail = sliceSuffixToUtf8Bytes(body, tailBudget);
+  const omittedBytes = Math.max(
+    1,
+    Buffer.byteLength(body, 'utf8') -
+      Buffer.byteLength(head, 'utf8') -
+      Buffer.byteLength(tail, 'utf8'),
+  );
+  const marker = `\n\n[OpenDesign truncated ${omittedBytes} bytes from this prior message to stay within the prompt budget. Full content remains in persisted history.]\n\n`;
+  return `${header}${head}${marker}${tail}`;
+}
+
+function omittedEarlierBlocksNotice(count: number): string {
+  return `[OpenDesign omitted ${count} earlier message${count === 1 ? '' : 's'} to stay within the prompt budget. Full history remains in persisted storage.]`;
+}
+
+/**
+ * Bound a rendered prior-conversation transcript to `maxBytes` UTF-8 bytes by
+ * pruning the oldest turns first and preserving the most recent turns.
+ *
+ * Returns `priorTranscript` byte-for-byte unchanged when it already fits.
+ */
+export function fitPriorTranscriptToByteBudget(
+  priorTranscript: string,
+  maxBytes: number,
+): string {
+  if (!priorTranscript) return '';
+  if (Buffer.byteLength(priorTranscript, 'utf8') <= maxBytes) {
+    return priorTranscript;
+  }
+  if (maxBytes < MIN_USEFUL_PRIOR_TRANSCRIPT_BYTES) {
+    return '';
+  }
+
+  const blocks = splitTranscriptBlocks(priorTranscript);
+  if (blocks.length === 0) return '';
+
+  const sepBytes = 2; // '\n\n'
+  const kept: string[] = [];
+  let keptBytes = 0;
+  let omittedCount = 0;
+
+  for (let i = blocks.length - 1; i >= 0; i -= 1) {
+    const block = blocks[i];
+    if (block === undefined) continue;
+    const blockBytes = Buffer.byteLength(block, 'utf8');
+    const noticeBytes =
+      i > 0 ? Buffer.byteLength(omittedEarlierBlocksNotice(i), 'utf8') + sepBytes : 0;
+    const extraSep = kept.length > 0 ? sepBytes : 0;
+
+    if (keptBytes + extraSep + blockBytes + noticeBytes <= maxBytes) {
+      kept.unshift(block);
+      keptBytes += extraSep + blockBytes;
+      continue;
+    }
+
+    if (kept.length === 0) {
+      const available = Math.max(0, maxBytes - noticeBytes);
+      if (available >= MIN_USEFUL_PRIOR_TRANSCRIPT_BYTES) {
+        kept.unshift(trimPriorBlockToUtf8Bytes(block, available));
+      } else if (i === 0) {
+        kept.unshift(trimPriorBlockToUtf8Bytes(block, maxBytes));
+      }
+      omittedCount = i;
+      break;
+    }
+
+    omittedCount = i + 1;
+    break;
+  }
+
+  if (omittedCount > 0) {
+    const notice = omittedEarlierBlocksNotice(omittedCount);
+    const noticeBytes = Buffer.byteLength(notice, 'utf8');
+    if (kept.length === 0) {
+      return noticeBytes <= maxBytes ? notice : '';
+    }
+    const candidate = `${notice}\n\n${kept.join('\n\n')}`;
+    if (Buffer.byteLength(candidate, 'utf8') <= maxBytes) {
+      return candidate;
+    }
+  }
+  return kept.join('\n\n');
+}
+
+/**
+ * Bound a combined `## user` / `## assistant` transcript message to `maxBytes`
+ * UTF-8 bytes while ALWAYS preserving the final `## user` turn verbatim.
+ *
+ * Used on the legacy stateless path (e.g. Antigravity) so an oversized history
+ * never pushes the latest user message past the CLI's tail-truncation ceiling.
+ */
+export function fitTranscriptMessageToByteBudget(
+  message: string,
+  currentPrompt: string | undefined,
+  maxBytes: number,
+): string {
+  if (!message) return '';
+  if (Buffer.byteLength(message, 'utf8') <= maxBytes) {
+    return message;
+  }
+
+  const hasFramedTurns =
+    /(?:^|\n\n)## (?:user|assistant|context warning)[ \t]*(?:\r?\n|$)/.test(message);
+  if (!hasFramedTurns) {
+    const trimmedCurrent = typeof currentPrompt === 'string' ? currentPrompt.trim() : '';
+    if (trimmedCurrent && trimmedCurrent !== message.trim()) {
+      return trimmedCurrent;
+    }
+    return message;
+  }
+
+  const blocks = message
+    .split(TRANSCRIPT_HEADING_SPLIT_RE)
+    .filter((block) => block.length > 0);
+  let latestUserBlockIndex = -1;
+  for (let i = blocks.length - 1; i >= 0; i -= 1) {
+    const candidate = blocks[i];
+    if (candidate !== undefined && /^## user[ \t]*(?:\r?\n|$)/.test(candidate)) {
+      latestUserBlockIndex = i;
+      break;
+    }
+  }
+  if (latestUserBlockIndex < 0) {
+    return fitPriorTranscriptToByteBudget(message, maxBytes);
+  }
+
+  const preservedTail = blocks.slice(latestUserBlockIndex).join('\n\n');
+  const priorBlocks = blocks.slice(0, latestUserBlockIndex);
+  if (priorBlocks.length === 0) {
+    return preservedTail;
+  }
+
+  const tailBytes = Buffer.byteLength(preservedTail, 'utf8');
+  const remainingForPrior = maxBytes - tailBytes - 2;
+  if (remainingForPrior < MIN_USEFUL_PRIOR_TRANSCRIPT_BYTES) {
+    return preservedTail;
+  }
+
+  const budgetedPrior = fitPriorTranscriptToByteBudget(
+    priorBlocks.join('\n\n'),
+    remainingForPrior,
+  );
+  return budgetedPrior ? `${budgetedPrior}\n\n${preservedTail}` : preservedTail;
+}

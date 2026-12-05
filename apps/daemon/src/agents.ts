@@ -19,9 +19,12 @@ export {
 } from './runtimes/env.js';
 export { buildLiveArtifactsMcpServersForAgent } from './runtimes/mcp.js';
 export {
+  DEFAULT_MAX_PRIOR_TRANSCRIPT_BYTES,
   checkPromptArgvBudget,
   checkWindowsCmdShimCommandLineBudget,
   checkWindowsDirectExeCommandLineBudget,
+  fitPriorTranscriptToByteBudget,
+  fitTranscriptMessageToByteBudget,
 } from './runtimes/prompt-budget.js';
 export {
   rememberLiveModels,

@@ -3,6 +3,11 @@ import {
   assert, checkPromptArgvBudget, checkWindowsCmdShimCommandLineBudget, checkWindowsDirectExeCommandLineBudget, claude, deepseek, deepseekMaxPromptArgBytes, grokBuild, kimi, vibe,
 } from './helpers/test-helpers.js';
 import type { TestAgentDef } from './helpers/test-helpers.js';
+import { antigravityAgentDef } from '../../src/runtimes/defs/antigravity.js';
+import {
+  fitPriorTranscriptToByteBudget,
+  fitTranscriptMessageToByteBudget,
+} from '../../src/runtimes/prompt-budget.js';
 
 // DeepSeek TUI's exec subcommand requires the prompt as a positional
 // argument (no `-` stdin sentinel; clap declares `prompt: String` as a
@@ -528,4 +533,58 @@ test('vibe fetchModels falls back to fallbackModels when detection fails', async
   const fallbackModel = vibe.fallbackModels[0];
   assert.ok(fallbackModel);
   assert.equal(fallbackModel.id, 'default');
+});
+
+test('antigravity declares maxStdinPromptBytes so oversized prior history never tail-truncates the latest user turn', () => {
+  assert.equal(typeof antigravityAgentDef.maxStdinPromptBytes, 'number');
+  assert.ok(
+    (antigravityAgentDef.maxStdinPromptBytes ?? 0) > 0 &&
+      (antigravityAgentDef.maxStdinPromptBytes ?? 0) <= 64 * 1024,
+  );
+});
+
+test('fitPriorTranscriptToByteBudget returns unchanged text when already within budget and prunes oldest turns first when over', () => {
+  const shortPrior = '## user\nhello\n\n## assistant\nworld';
+  assert.equal(fitPriorTranscriptToByteBudget(shortPrior, 4096), shortPrior);
+
+  const longPrior = [
+    `## user\nTURN_1_${'旧需求'.repeat(800)}`,
+    `## assistant\nTURN_2_${'旧分析'.repeat(800)}`,
+    `## user\nTURN_3_recent_question`,
+    `## assistant\nTURN_4_recent_answer`,
+  ].join('\n\n');
+
+  const fitted = fitPriorTranscriptToByteBudget(longPrior, 1024);
+  assert.ok(Buffer.byteLength(fitted, 'utf8') <= 1024);
+  assert.match(fitted, /\[OpenDesign omitted \d+ earlier messages?/);
+  assert.ok(!fitted.includes('TURN_1_'));
+  assert.ok(fitted.includes('TURN_3_recent_question'));
+  assert.ok(fitted.includes('TURN_4_recent_answer'));
+});
+
+test('fitPriorTranscriptToByteBudget trims a single oversized Chinese block without corrupting UTF-8', () => {
+  const hugeTurn = `## assistant\nHEAD_MARKER_${'中文设计稿分析'.repeat(1200)}_TAIL_MARKER`;
+  const fitted = fitPriorTranscriptToByteBudget(hugeTurn, 1024);
+  assert.ok(Buffer.byteLength(fitted, 'utf8') <= 1024);
+  assert.ok(fitted.includes('HEAD_MARKER_'));
+  assert.ok(fitted.includes('_TAIL_MARKER'));
+  assert.ok(!fitted.includes('\uFFFD'), 'UTF-8 slicing must never emit replacement chars');
+});
+
+test('fitTranscriptMessageToByteBudget always preserves the final ## user turn verbatim even under tight budgets', () => {
+  const latestUser = '1.以figma 这套调子走\n2.统一控件底板\n3.整体换血';
+  const transcript = [
+    `## user\nFIRST_${'早期消息'.repeat(1000)}`,
+    `## assistant\nFIGMA_LONG_${'设计稿拆解'.repeat(2000)}`,
+    `## user\n${latestUser}`,
+  ].join('\n\n');
+
+  const fitted = fitTranscriptMessageToByteBudget(transcript, latestUser, 2048);
+  assert.ok(Buffer.byteLength(fitted, 'utf8') <= 2048);
+  assert.ok(fitted.endsWith(`## user\n${latestUser}`));
+  assert.ok(!fitted.includes('FIRST_'));
+
+  // Even when budget is smaller than any prior context, the latest user turn survives intact.
+  const tight = fitTranscriptMessageToByteBudget(transcript, latestUser, 128);
+  assert.equal(tight, `## user\n${latestUser}`);
 });
