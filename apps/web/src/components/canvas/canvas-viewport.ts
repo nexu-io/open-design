@@ -884,6 +884,54 @@ export function shouldSyncViewportWindow(
 /**
  * Single-artboard focus mode zoom computation (`填满 | 适应 | 100%`).
  */
+/** Default zoom when opening an artboard in single (detail) view — fill the stage. */
+export function defaultSingleArtboardDetailZoomMode(): SingleFocusScaleMode {
+  return 'fill';
+}
+
+/** In-flow detail chrome row (`Edit` + `填满|适应|100%`), not the FileViewer toolbar. */
+export const CANVAS_DETAIL_CHROME_ROW_PX = 44;
+
+/** FileViewer toolbar stacked above the artboard-sized preview in fit mode. */
+export const CANVAS_DETAIL_VIEWER_TOOLBAR_PX = 52;
+
+export function computeSingleArtboardDetailScale(
+  mode: SingleFocusScaleMode,
+  stageWidth: number,
+  stageHeight: number,
+  artboardWidth: number,
+  artboardHeight: number,
+  explicitPercent = 100,
+): number {
+  const availHeight = Math.max(160, stageHeight - CANVAS_DETAIL_CHROME_ROW_PX);
+  if (mode === 'fit') {
+    return computeSingleFocusScale(
+      'fit',
+      stageWidth,
+      availHeight,
+      artboardWidth,
+      artboardHeight + CANVAS_DETAIL_VIEWER_TOOLBAR_PX,
+      explicitPercent,
+    );
+  }
+  return computeSingleFocusScale(
+    mode,
+    stageWidth,
+    availHeight,
+    artboardWidth,
+    artboardHeight,
+    explicitPercent,
+  );
+}
+
+export function computeSingleArtboardDetailFitLayoutMargin(
+  scale: number,
+  artboardHeight: number,
+): number {
+  if (scale >= 1) return 0;
+  return (artboardHeight + CANVAS_DETAIL_VIEWER_TOOLBAR_PX) * (scale - 1);
+}
+
 export function computeSingleFocusScale(
   mode: SingleFocusScaleMode,
   containerW: number,

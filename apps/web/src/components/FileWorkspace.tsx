@@ -3600,7 +3600,18 @@ export function FileWorkspace({
     [slideNavRequest, activeViewerFile?.name, slideNavDeliverableNonce],
   );
   const stableOpenFileReplacing = useStableHandler(openFileReplacing);
-  const renderFileViewer = (file: ProjectFile, workspaceActive: boolean) => (
+  const renderFileViewer = (
+    file: ProjectFile,
+    workspaceActive: boolean,
+    manualEditOverrides?: {
+      canvasArtboardDetailEmbed?: boolean;
+      canvasDetailViewerToolbarHost?: HTMLElement | null;
+      canvasDetailFileActionsHost?: HTMLElement | null;
+      manualEditEnterRequest?: { nonce: number } | null;
+      manualEditExitRequest?: { nonce: number } | null;
+      onManualEditActiveChange?: (active: boolean) => void;
+    },
+  ) => (
     <FileViewer
       projectId={projectId}
       projectKind={projectKind}
@@ -3659,6 +3670,12 @@ export function FileWorkspace({
       workspaceActive={workspaceActive}
       onRetainActivityChange={handleHtmlViewerRetainActivityChange}
       onManualEditExitHandlerChange={handleManualEditExitHandlerChange}
+      canvasArtboardDetailEmbed={manualEditOverrides?.canvasArtboardDetailEmbed ?? false}
+      canvasDetailViewerToolbarHost={manualEditOverrides?.canvasDetailViewerToolbarHost ?? null}
+      canvasDetailFileActionsHost={manualEditOverrides?.canvasDetailFileActionsHost ?? null}
+      manualEditEnterRequest={manualEditOverrides?.manualEditEnterRequest ?? null}
+      manualEditExitRequest={manualEditOverrides?.manualEditExitRequest ?? null}
+      onManualEditActiveChange={manualEditOverrides?.onManualEditActiveChange}
       manualEditEntryAllowed={
         protectedHtmlViewerFileNames.size === 0 || protectedHtmlViewerFileNames.has(file.name)
       }
@@ -4778,7 +4795,16 @@ export function FileWorkspace({
             onOpenFileAsTab={(fileName) => openFile(fileName, { forcePersist: true, allowTabInCanvas: true })}
             onSavePreviewComment={onSavePreviewComment}
             onSendBoardCommentAttachments={onSendBoardCommentAttachments}
-            renderFocusedFileViewer={(file) => renderFileViewer(file, true)}
+            renderArtboardFileViewer={(file, options) =>
+              renderFileViewer(file, options.workspaceActive, {
+                canvasArtboardDetailEmbed: options.canvasArtboardDetailEmbed,
+                canvasDetailViewerToolbarHost: options.canvasDetailViewerToolbarHost,
+                canvasDetailFileActionsHost: options.canvasDetailFileActionsHost,
+                manualEditEnterRequest: options.manualEditEnterRequest,
+                manualEditExitRequest: options.manualEditExitRequest,
+                onManualEditActiveChange: options.onManualEditActiveChange,
+              })
+            }
           />
         ) : isSideChatTabId(activeTab) && chatConfig && chatAgentsById ? (
           <SideChatTab

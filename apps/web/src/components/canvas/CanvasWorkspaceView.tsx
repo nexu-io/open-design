@@ -47,7 +47,9 @@ import {
   canvasToArtboardLocal,
   computeArtboardsBounds,
   computeFitTransform,
-  computeSingleFocusScale,
+  computeSingleArtboardDetailFitLayoutMargin,
+  computeSingleArtboardDetailScale,
+  defaultSingleArtboardDetailZoomMode,
   findArtboardContainingPoint,
   getViewportWorldRect,
   isArtboardInWorldRect,
@@ -64,7 +66,24 @@ import {
   CANVAS_LAYOUT_WORKER_THRESHOLD,
   computeProjectCanvasGridLayoutAsync,
 } from './canvas-layout-worker';
+import {
+  isCanvasArtboardInlineEditable,
+  shouldExitCanvasInlineEditOnEscape,
+  shouldShowCanvasArtboardDetailEditButton,
+  shouldShowCanvasArtboardDetailExitEditButton,
+} from './canvas-inline-edit';
 import styles from './CanvasWorkspaceView.module.css';
+
+export interface CanvasFileViewerRenderOptions {
+  artboardId: string;
+  workspaceActive: boolean;
+  canvasArtboardDetailEmbed: boolean;
+  canvasDetailViewerToolbarHost: HTMLElement | null;
+  canvasDetailFileActionsHost: HTMLElement | null;
+  manualEditEnterRequest: { nonce: number } | null;
+  manualEditExitRequest: { nonce: number } | null;
+  onManualEditActiveChange: (active: boolean) => void;
+}
 
 const EMPTY_ANNOTATIONS: readonly CanvasArtboardLocalAnnotation[] = [];
 const EMPTY_COMMENTS: readonly PreviewComment[] = [];
@@ -107,7 +126,10 @@ export interface CanvasWorkspaceViewProps {
     attachments: ChatCommentAttachment[],
     images?: File[],
   ) => Promise<CommentSendResult> | CommentSendResult;
-  renderFocusedFileViewer: (file: ProjectFile) => ReactNode;
+  renderArtboardFileViewer: (
+    file: ProjectFile,
+    options: CanvasFileViewerRenderOptions,
+  ) => ReactNode;
 }
 
 const SINGLE_PERCENT_OPTIONS = [50, 75, 100, 125, 150, 200] as const;
@@ -126,7 +148,7 @@ export function CanvasWorkspaceView({
   onOpenFileAsTab,
   onSavePreviewComment,
   onSendBoardCommentAttachments,
-  renderFocusedFileViewer,
+  renderArtboardFileViewer,
 }: CanvasWorkspaceViewProps) {
   const t = useT();
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -144,6 +166,9 @@ export function CanvasWorkspaceView({
   const [pickedElement, setPickedElement] = useState<CanvasPickedElement | null>(null);
   const [activeTool, setActiveTool] = useState<CanvasTool>('select');
   const [interactiveMode, setInteractiveMode] = useState(false);
+  const [singleModeEditEnterNonce, setSingleModeEditEnterNonce] = useState(0);
+  const [singleModeEditExitNonce, setSingleModeEditExitNonce] = useState(0);
+  const [singleDetailManualEditActive, setSingleDetailManualEditActive] = useState(false);
   const [spacePressed, setSpacePressed] = useState(false);
   const [panning, setPanning] = useState(false);
 
@@ -270,10 +295,18 @@ export function CanvasWorkspaceView({
   );
 
   // Single-artboard focus zoom bar (`填满 | 适应 | 100%`)
-  const [singleZoomMode, setSingleZoomMode] = useState<SingleFocusScaleMode>('fit');
+  const [singleZoomMode, setSingleZoomMode] = useState<SingleFocusScaleMode>(
+    defaultSingleArtboardDetailZoomMode(),
+  );
   const [singleZoomPercent, setSingleZoomPercent] = useState<number>(100);
   const [singleStageSize, setSingleStageSize] = useState({ width: 900, height: 700 });
   const [singlePercentMenuOpen, setSinglePercentMenuOpen] = useState(false);
+  const [canvasDetailViewerToolbarHost, setCanvasDetailViewerToolbarHost] = useState<HTMLElement | null>(
+    null,
+  );
+  const [canvasDetailFileActionsHost, setCanvasDetailFileActionsHost] = useState<HTMLElement | null>(
+    null,
+  );
 
   // Topbar / bottom-right dropdowns
   const [pageMenuOpen, setPageMenuOpen] = useState(false);
@@ -299,7 +332,28 @@ export function CanvasWorkspaceView({
     setAssetGridOffsets({});
     setAnnotations([]);
     setPendingComment(null);
+    setSingleDetailManualEditActive(false);
   }, [projectId]);
+
+  const requestSingleModeManualEditEnter = useCallback(() => {
+    setSingleModeEditEnterNonce((value) => value + 1);
+  }, []);
+
+  const requestSingleModeManualEditExit = useCallback(() => {
+    setSingleModeEditExitNonce((value) => value + 1);
+  }, []);
+
+  const handleDetailManualEditActiveChange = useCallback((active: boolean) => {
+    setSingleDetailManualEditActive(active);
+  }, []);
+
+  useEffect(() => {
+    if (viewMode !== 'single') {
+      setSingleDetailManualEditActive(false);
+      return;
+    }
+    singleStageRef.current?.focus({ preventScroll: true });
+  }, [viewMode, selectedArtboardId]);
 
   // Measure canvas stage viewport for fit-all and lazy culling
   useEffect(() => {
@@ -539,6 +593,23 @@ export function CanvasWorkspaceView({
     };
   }, [artboards, visibleArtboardIds, projectId, filesRefreshKey, workspaceContext, viewMode]);
 
+  const selectedResolvedArtboard = useMemo(
+    () => resolvedArtboards.find((entry) => entry.artboard.id === selectedArtboardId) ?? null,
+    [resolvedArtboards, selectedArtboardId],
+  );
+
+  const selectedArtboardInlineEditable = useMemo(
+    () =>
+      selectedResolvedArtboard
+        ? isCanvasArtboardInlineEditable({
+            readOnly,
+            isAssetGrid: selectedResolvedArtboard.isAssetGrid,
+            primaryFile: selectedResolvedArtboard.artboard.file,
+          })
+        : false,
+    [readOnly, selectedResolvedArtboard],
+  );
+
   // Keyboard shortcuts (Space to pan, single-letter tools, 0 to fit)
   useEffect(() => {
     const isTyping = (target: EventTarget | null) =>
@@ -546,6 +617,22 @@ export function CanvasWorkspaceView({
       && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        viewMode === 'single'
+        && e.code === 'Escape'
+        && shouldExitCanvasInlineEditOnEscape(singleDetailManualEditActive)
+      ) {
+        e.preventDefault();
+        requestSingleModeManualEditExit();
+        return;
+      }
+      if (viewMode === 'single') {
+        if (isTyping(e.target)) return;
+        if (e.key === 'Escape' && !singleDetailManualEditActive) {
+          setSinglePercentMenuOpen(false);
+        }
+        return;
+      }
       if (isTyping(e.target)) return;
       if (e.code === 'Space' && !e.repeat) {
         setSpacePressed(true);
@@ -599,7 +686,16 @@ export function CanvasWorkspaceView({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [applyCameraImmediate, artboards, stageSize.width, stageSize.height]);
+  }, [
+    applyCameraImmediate,
+    artboards,
+    readOnly,
+    requestSingleModeManualEditExit,
+    singleDetailManualEditActive,
+    stageSize.width,
+    stageSize.height,
+    viewMode,
+  ]);
 
   const fitAll = useCallback(() => {
     const bounds = computeArtboardsBounds(artboards);
@@ -934,17 +1030,51 @@ export function CanvasWorkspaceView({
     setExportMenuOpen(false);
   }, [projectId, projectName, workspaceContext]);
 
-  const handleFocusSingle = useCallback((artboardId: string) => {
+  const openArtboardDetail = useCallback((artboardId: string) => {
     setSelectedArtboardId(artboardId);
+    setInteractiveMode(false);
+    setPendingComment(null);
+    setPickedElement(null);
+    setZoomMenuOpen(false);
+    setSingleZoomMode(defaultSingleArtboardDetailZoomMode());
+    setSinglePercentMenuOpen(false);
+    setActiveTool('select');
     setViewMode('single');
   }, []);
 
+  const handleFocusSingle = useCallback(
+    (artboardId: string) => {
+      openArtboardDetail(artboardId);
+    },
+    [openArtboardDetail],
+  );
+
   const handleTextEditRequest = useCallback(
     (artboard: CanvasArtboard) => {
-      setSelectedArtboardId(artboard.id);
-      setViewMode('single');
+      openArtboardDetail(artboard.id);
     },
-    [],
+    [openArtboardDetail],
+  );
+
+  const buildFileViewerOptions = useCallback(
+    (
+      artboardId: string,
+      options: { enterNonce: number; exitNonce: number },
+    ): CanvasFileViewerRenderOptions => ({
+      artboardId,
+      workspaceActive: true,
+      canvasArtboardDetailEmbed: true,
+      canvasDetailViewerToolbarHost,
+      canvasDetailFileActionsHost,
+      manualEditEnterRequest: options.enterNonce > 0 ? { nonce: options.enterNonce } : null,
+      manualEditExitRequest: options.exitNonce > 0 ? { nonce: options.exitNonce } : null,
+      onManualEditActiveChange: handleDetailManualEditActiveChange,
+    }),
+    [
+      canvasDetailFileActionsHost,
+      canvasDetailViewerToolbarHost,
+      handleDetailManualEditActiveChange,
+    ],
   );
 
   const handleCommentClick = useCallback(
@@ -1092,11 +1222,10 @@ export function CanvasWorkspaceView({
 
   const handleFocusChildTile = useCallback(
     (artboardId: string, child: CanvasArtboardChild) => {
-      setSelectedArtboardId(artboardId);
       setSelectedTileFile(child.file);
-      setViewMode('single');
+      openArtboardDetail(artboardId);
     },
-    [],
+    [openArtboardDetail],
   );
 
   const focusedFile: ProjectFile | null = useMemo(() => {
@@ -1123,7 +1252,7 @@ export function CanvasWorkspaceView({
 
   const singleScale = useMemo(() => {
     if (!selectedArtboard) return 1;
-    return computeSingleFocusScale(
+    return computeSingleArtboardDetailScale(
       singleZoomMode,
       singleStageSize.width,
       singleStageSize.height,
@@ -1164,6 +1293,28 @@ export function CanvasWorkspaceView({
     [projectId, workspaceContext],
   );
 
+  const resolveProjectFile = useCallback(
+    (fileName: string): ProjectFile =>
+      files.find((f) => f.name === fileName)
+      ?? {
+        name: fileName,
+        kind: isImageFilePath(fileName) ? 'image' : 'html',
+        mime: isImageFilePath(fileName) ? 'image/png' : 'text/html',
+        size: 0,
+        mtime: Date.now(),
+      },
+    [files],
+  );
+
+  const renderArtboardDetailFileViewer = useCallback(
+    (artboardId: string, fileName: string, enterNonce: number, exitNonce: number) =>
+      renderArtboardFileViewer(
+        resolveProjectFile(fileName),
+        buildFileViewerOptions(artboardId, { enterNonce, exitNonce }),
+      ),
+    [buildFileViewerOptions, renderArtboardFileViewer, resolveProjectFile],
+  );
+
   const baseHref = `/api/projects/${encodeURIComponent(projectId)}/raw/`;
   const zoomPercent = Math.round(transform.scale * 100);
   const stageClass = `${styles.stage} ${
@@ -1177,7 +1328,11 @@ export function CanvasWorkspaceView({
   }`;
 
   return (
-    <div className={styles.root} data-testid="canvas-workspace-view">
+    <div
+      className={styles.root}
+      data-testid="canvas-workspace-view"
+      data-canvas-view-mode={viewMode}
+    >
       {/* Secondary Top Bar: Page / Artboard Switcher + [⊞ | □] + Play / Tweaks / Export */}
       <div className={styles.topBar}>
         <div className={styles.topBarLeft}>
@@ -1281,10 +1436,8 @@ export function CanvasWorkspaceView({
               aria-label={t('canvas.modeSingle')}
               aria-pressed={viewMode === 'single'}
               onClick={() => {
-                if (!selectedArtboardId && artboards[0]) {
-                  setSelectedArtboardId(artboards[0].id);
-                }
-                setViewMode('single');
+                const artboardId = selectedArtboardId ?? artboards[0]?.id;
+                if (artboardId) openArtboardDetail(artboardId);
               }}
             >
               <Icon name="artboard" size={14} />
@@ -1591,88 +1744,160 @@ export function CanvasWorkspaceView({
           </div>
         </div>
       ) : (
-        /* Single-Artboard Focus Mode (□) with floating `填满 | 适应 | 100%` bar */
-        <div ref={singleStageRef} className={styles.singleStage} data-testid="canvas-single-stage">
-          <div className={styles.singleFloatingZoomBar} role="group" aria-label={t('canvas.singleZoomControls')}>
-            <button
-              type="button"
-              className={`${styles.singleZoomBtn} ${
-                singleZoomMode === 'fill' ? styles.singleZoomBtnActive : ''
-              }`}
-              onClick={() => {
-                setSingleZoomMode('fill');
-                setSinglePercentMenuOpen(false);
-              }}
-            >
-              {t('canvas.zoomFill')}
-            </button>
-            <button
-              type="button"
-              className={`${styles.singleZoomBtn} ${
-                singleZoomMode === 'fit' ? styles.singleZoomBtnActive : ''
-              }`}
-              onClick={() => {
-                setSingleZoomMode('fit');
-                setSinglePercentMenuOpen(false);
-              }}
-            >
-              {t('canvas.zoomFit')}
-            </button>
-            <div className={styles.dropdownWrap}>
-              <button
-                type="button"
-                className={`${styles.singleZoomBtn} ${
-                  singleZoomMode === 'percent' ? styles.singleZoomBtnActive : ''
-                }`}
-                onClick={() => setSinglePercentMenuOpen((v) => !v)}
+        /* Single-Artboard Focus Mode (□) with in-flow chrome + full-stage FileViewer */
+        <div
+          ref={singleStageRef}
+          className={styles.singleStage}
+          data-testid="canvas-single-stage"
+          tabIndex={-1}
+        >
+          <div className={styles.singleDetailChrome} data-testid="canvas-detail-chrome">
+            <div className={styles.singleDetailToolbarRow}>
+              <div
+                className={styles.singleDetailEditCluster}
+                role="group"
+                aria-label={t('canvas.editArtboard')}
               >
-                {Math.round(singleScale * 100)}% ▾
-              </button>
-              {singlePercentMenuOpen ? (
-                <div className={`${styles.menuPopover} ${styles.menuPopoverRight}`} role="menu">
-                  {SINGLE_PERCENT_OPTIONS.map((pct) => (
-                    <button
-                      key={pct}
-                      type="button"
-                      className={`${styles.menuItem} ${
-                        singleZoomMode === 'percent' && singleZoomPercent === pct
-                          ? styles.menuItemActive
-                          : ''
-                      }`}
-                      onClick={() => {
-                        setSingleZoomMode('percent');
-                        setSingleZoomPercent(pct);
-                        setSinglePercentMenuOpen(false);
-                      }}
-                    >
-                      <span>{pct}%</span>
-                    </button>
-                  ))}
+                {shouldShowCanvasArtboardDetailEditButton({
+                  inArtboardDetail: true,
+                  readOnly,
+                  artboardEditable: selectedArtboardInlineEditable,
+                  manualEditActive: singleDetailManualEditActive,
+                }) ? (
+                  <button
+                    type="button"
+                    className="viewer-action"
+                    data-testid="canvas-detail-edit-btn"
+                    title={t('canvas.editArtboardDetailHint')}
+                    aria-label={t('canvas.editArtboardDetailHint')}
+                    onClick={() => requestSingleModeManualEditEnter()}
+                  >
+                    <Icon name="edit" size={14} />
+                    <span>{t('canvas.editArtboard')}</span>
+                  </button>
+                ) : null}
+                {shouldShowCanvasArtboardDetailExitEditButton({
+                  inArtboardDetail: true,
+                  manualEditActive: singleDetailManualEditActive,
+                }) ? (
+                  <button
+                    type="button"
+                    className="viewer-action active"
+                    data-testid="canvas-detail-exit-edit-btn"
+                    title={t('canvas.exitInlineEdit')}
+                    aria-label={t('canvas.exitInlineEdit')}
+                    onClick={() => requestSingleModeManualEditExit()}
+                  >
+                    <Icon name="close" size={14} />
+                    <span>{t('canvas.exitInlineEdit')}</span>
+                  </button>
+                ) : null}
+              </div>
+              <div
+                ref={setCanvasDetailViewerToolbarHost}
+                className={styles.singleDetailViewerToolbarSlot}
+                data-testid="canvas-detail-viewer-toolbar-host"
+              />
+              <div
+                className={`viewer-tabs ${styles.singleDetailZoomCluster}`}
+                role="group"
+                aria-label={t('canvas.singleZoomControls')}
+              >
+                <button
+                  type="button"
+                  className={`viewer-tab ${singleZoomMode === 'fill' ? 'active' : ''}`}
+                  data-testid="canvas-detail-zoom-fill"
+                  onClick={() => {
+                    setSingleZoomMode('fill');
+                    setSinglePercentMenuOpen(false);
+                  }}
+                >
+                  {t('canvas.zoomFill')}
+                </button>
+                <button
+                  type="button"
+                  className={`viewer-tab ${singleZoomMode === 'fit' ? 'active' : ''}`}
+                  data-testid="canvas-detail-zoom-fit"
+                  onClick={() => {
+                    setSingleZoomMode('fit');
+                    setSinglePercentMenuOpen(false);
+                  }}
+                >
+                  {t('canvas.zoomFit')}
+                </button>
+                <div className={styles.dropdownWrap}>
+                  <button
+                    type="button"
+                    className={`viewer-tab ${singleZoomMode === 'percent' ? 'active' : ''}`}
+                    data-testid="canvas-detail-zoom-percent"
+                    onClick={() => setSinglePercentMenuOpen((v) => !v)}
+                  >
+                    {Math.round(singleScale * 100)}% ▾
+                  </button>
+                  {singlePercentMenuOpen ? (
+                    <div className={`${styles.menuPopover} ${styles.menuPopoverRight}`} role="menu">
+                      {SINGLE_PERCENT_OPTIONS.map((pct) => (
+                        <button
+                          key={pct}
+                          type="button"
+                          className={`${styles.menuItem} ${
+                            singleZoomMode === 'percent' && singleZoomPercent === pct
+                              ? styles.menuItemActive
+                              : ''
+                          }`}
+                          onClick={() => {
+                            setSingleZoomMode('percent');
+                            setSingleZoomPercent(pct);
+                            setSinglePercentMenuOpen(false);
+                          }}
+                        >
+                          <span>{pct}%</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
-              ) : null}
+              </div>
+              <div
+                ref={setCanvasDetailFileActionsHost}
+                className={styles.singleDetailFileActionsSlot}
+                data-testid="canvas-detail-file-actions-host"
+              />
             </div>
           </div>
 
           {focusedFile && selectedArtboard ? (
-            singleZoomMode === 'fill' ? (
-              <div className={styles.singleViewerFullHost}>
-                {renderFocusedFileViewer(focusedFile)}
+            <div
+              className={
+                singleZoomMode === 'fill'
+                  ? styles.singleViewerScrollFill
+                  : styles.singleViewerScroll
+              }
+            >
+              <div
+                key={`${selectedArtboard.id}:${focusedFile.name}:${singleZoomMode}`}
+                className={styles.singleViewerFullHost}
+                style={
+                  singleZoomMode === 'fit' || singleZoomMode === 'percent'
+                    ? {
+                        transform: `scale(${singleScale})`,
+                        transformOrigin: 'top center',
+                        marginBottom: `${computeSingleArtboardDetailFitLayoutMargin(
+                          singleScale,
+                          selectedArtboard.height,
+                        )}px`,
+                      }
+                    : undefined
+                }
+              >
+                {renderArtboardDetailFileViewer(
+                  selectedArtboard.id,
+                  focusedFile.name,
+                  singleModeEditEnterNonce,
+                  singleModeEditExitNonce,
+                )}
               </div>
-            ) : (
-              <div className={styles.singleViewerScroll}>
-                <div
-                  className={styles.singleViewerScaledFrame}
-                  style={{
-                    width: `${selectedArtboard.width}px`,
-                    height: `${selectedArtboard.height}px`,
-                    transform: `scale(${singleScale})`,
-                    marginBottom: `${Math.max(0, selectedArtboard.height * (singleScale - 1))}px`,
-                  }}
-                >
-                  {renderFocusedFileViewer(focusedFile)}
-                </div>
-              </div>
-            )
+            </div>
           ) : (
             <div className={styles.emptyState}>
               <Icon name="artboard" size={28} />
@@ -1682,22 +1907,24 @@ export function CanvasWorkspaceView({
         </div>
       )}
 
-      {/* Floating Bottom Capsule Toolbar (shared across ⊞ Canvas and □ Single modes) */}
-      <CanvasToolbarCapsule
-        activeTool={activeTool}
-        viewMode={viewMode}
-        selectedArtboard={selectedArtboard}
-        pickedElement={pickedElement}
-        annotationCount={annotations.length}
-        readOnly={readOnly}
-        onSelectTool={(tool) => {
-          setActiveTool(tool);
-          if (tool !== 'select') setInteractiveMode(false);
-        }}
-        onClearAnnotations={() => setAnnotations([])}
-        onCreateArtboard={handleCreateArtboard}
-        onAskAi={handleAskAi}
-      />
+      {/* Overview-only floating tools — hidden in artboard detail to avoid stale canvas chrome */}
+      {viewMode === 'canvas' ? (
+        <CanvasToolbarCapsule
+          activeTool={activeTool}
+          viewMode={viewMode}
+          selectedArtboard={selectedArtboard}
+          pickedElement={pickedElement}
+          annotationCount={annotations.length}
+          readOnly={readOnly}
+          onSelectTool={(tool) => {
+            setActiveTool(tool);
+            if (tool !== 'select') setInteractiveMode(false);
+          }}
+          onClearAnnotations={() => setAnnotations([])}
+          onCreateArtboard={handleCreateArtboard}
+          onAskAi={handleAskAi}
+        />
+      ) : null}
     </div>
   );
 }

@@ -4797,6 +4797,7 @@ export interface Dict {
   'chat.artifact.publish': string;
   'chat.artifact.published': string;
   'chat.artifact.shareStatusUnknown': string;
+  'chat.artifact.sourceGroup': string;
   'chat.edge.paused': string;
   'chat.edge.reconnectCta': string;
   'chat.edge.reconnectDetail': string;
@@ -5976,6 +5977,10 @@ export interface Dict {
   'canvas.loadingArtboard': string;
   'canvas.enterInteractiveMode': string;
   'canvas.exitInteractiveMode': string;
+  'canvas.editArtboard': string;
+  'canvas.editArtboardDetailHint': string;
+  'canvas.editArtboardEnterShortcut': string;
+  'canvas.exitInlineEdit': string;
   'canvas.openAsFileTab': string;
   'canvas.export': string;
   'canvas.exportSelectedArtboard': string;

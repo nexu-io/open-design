@@ -229,6 +229,7 @@ import {
 import { fetchAppVersionInfo } from '../providers/registry';
 import { copyToClipboard } from '../lib/copy-to-clipboard';
 import { buildReactComponentSrcdoc } from '../runtime/react-component';
+import { shikiLangForPath } from '../runtime/code-lang';
 import { shouldConsumeSlideNav } from '../runtime/slide-nav';
 import { actionRequestKey, shouldConsumeActionRequest } from '../runtime/action-request';
 import { findHtmlEntriesReferencing } from '../runtime/jsx-module-refs';
@@ -285,6 +286,7 @@ import type {
   ProjectFile,
 } from '../types';
 import { Icon } from './Icon';
+import { HighlightedSource } from './HighlightedSource';
 import {
   canDeleteComment,
   canEditComment,
@@ -1813,6 +1815,12 @@ interface Props {
   // Bumped nonce asking a deck preview to flip to `slideIndex` (a queued chat
   // send for this file just started processing).
   slideNavRequest?: { slideIndex: number; nonce: number } | null;
+  /** Bumped nonce asking this HTML viewer to enter Manual Edit (canvas / automation). */
+  manualEditEnterRequest?: { nonce: number } | null;
+  /** Bumped nonce asking this HTML viewer to exit Manual Edit safely. */
+  manualEditExitRequest?: { nonce: number } | null;
+  /** Fires whenever Manual Edit mode toggles so hosts (e.g. canvas inline edit) can sync UI. */
+  onManualEditActiveChange?: (active: boolean) => void;
   // Read-only viewer of a team-shared project: the viewer can comment but not
   // edit, export, share, download, or send changes to Chat.
   viewerOnly?: boolean;
@@ -1834,6 +1842,10 @@ interface Props {
   ) => void;
   /** Prevent a second retained viewer from entering Manual Edit. */
   manualEditEntryAllowed?: boolean;
+  /** Canvas single-artboard detail: host supplies edit/zoom chrome and unified toolbar mounts. */
+  canvasArtboardDetailEmbed?: boolean;
+  canvasDetailViewerToolbarHost?: HTMLElement | null;
+  canvasDetailFileActionsHost?: HTMLElement | null;
 }
 
 function FileViewerLoadingSkeleton() {
@@ -1913,6 +1925,9 @@ export const FileViewer = memo(function FileViewer({
   shareRequest,
   downloadRequest,
   slideNavRequest,
+  manualEditEnterRequest = null,
+  manualEditExitRequest = null,
+  onManualEditActiveChange,
   viewerOnly = false,
   projectName,
   projectDir,
@@ -1925,6 +1940,9 @@ export const FileViewer = memo(function FileViewer({
   onRetainActivityChange,
   onManualEditExitHandlerChange,
   manualEditEntryAllowed = true,
+  canvasArtboardDetailEmbed = false,
+  canvasDetailViewerToolbarHost = null,
+  canvasDetailFileActionsHost = null,
 }: Props) {
   const t = useT();
   // Survives a temporary HtmlViewer unmount while workspace authority refreshes.
@@ -2024,6 +2042,9 @@ export const FileViewer = memo(function FileViewer({
         shareRequest={shareRequest}
         downloadRequest={downloadRequest}
         slideNavRequest={slideNavRequest}
+        manualEditEnterRequest={manualEditEnterRequest}
+        manualEditExitRequest={manualEditExitRequest}
+        onManualEditActiveChange={onManualEditActiveChange}
         viewerOnly={viewerOnly}
         projectName={projectName}
         projectDir={projectDir}
@@ -2036,6 +2057,9 @@ export const FileViewer = memo(function FileViewer({
         onRetainActivityChange={onRetainActivityChange}
         onManualEditExitHandlerChange={onManualEditExitHandlerChange}
         manualEditEntryAllowed={manualEditEntryAllowed}
+        canvasArtboardDetailEmbed={canvasArtboardDetailEmbed}
+        canvasDetailViewerToolbarHost={canvasDetailViewerToolbarHost}
+        canvasDetailFileActionsHost={canvasDetailFileActionsHost}
       />
     );
   }
@@ -7133,7 +7157,7 @@ function ReactComponentViewer({
             />
           </PreviewDrawOverlay>
         ) : (
-          <CodeWithLines text={source} />
+          <CodeWithLines text={source} fileName={file.name} />
         )}
       </div>
     </div>
@@ -7295,6 +7319,9 @@ function HtmlViewer({
   shareRequest,
   downloadRequest,
   slideNavRequest,
+  manualEditEnterRequest = null,
+  manualEditExitRequest = null,
+  onManualEditActiveChange,
   viewerOnly = false,
   projectName,
   projectDir,
@@ -7307,6 +7334,9 @@ function HtmlViewer({
   onRetainActivityChange,
   onManualEditExitHandlerChange,
   manualEditEntryAllowed = true,
+  canvasArtboardDetailEmbed = false,
+  canvasDetailViewerToolbarHost = null,
+  canvasDetailFileActionsHost = null,
 }: {
   projectId: string;
   projectKind: TrackingProjectKind;
@@ -7341,6 +7371,9 @@ function HtmlViewer({
   shareRequest?: { nonce: number; anchorId?: string } | null;
   downloadRequest?: { nonce: number; anchorId?: string } | null;
   slideNavRequest?: { slideIndex: number; nonce: number } | null;
+  manualEditEnterRequest?: { nonce: number } | null;
+  manualEditExitRequest?: { nonce: number } | null;
+  onManualEditActiveChange?: (active: boolean) => void;
   // Read-only viewer of a team-shared project: comment-only, no edit/export.
   viewerOnly?: boolean;
   projectName?: string;
@@ -7357,6 +7390,9 @@ function HtmlViewer({
     handler: (() => Promise<boolean>) | null,
   ) => void;
   manualEditEntryAllowed?: boolean;
+  canvasArtboardDetailEmbed?: boolean;
+  canvasDetailViewerToolbarHost?: HTMLElement | null;
+  canvasDetailFileActionsHost?: HTMLElement | null;
 }) {
   const { locale, t } = useI18n();
   const iframeKeepAlivePool = useIframeKeepAlivePool();
@@ -9992,9 +10028,13 @@ function HtmlViewer({
     () => (typeof document === 'undefined' ? null : resolveChromeActionsHost()),
   );
   useLayoutEffect(() => {
+    if (canvasArtboardDetailEmbed) {
+      setChromeActionsHost(null);
+      return;
+    }
     if (!workspaceActive || typeof document === 'undefined') return;
     setChromeActionsHost(resolveChromeActionsHost());
-  }, [workspaceActive]);
+  }, [canvasArtboardDetailEmbed, workspaceActive]);
 
   useEffect(() => {
     if (workspaceActive) return;
@@ -15589,6 +15629,51 @@ function HtmlViewer({
     void exitManualEditModeAfterFlush();
   }
 
+  useEffect(() => {
+    onManualEditActiveChange?.(manualEditMode);
+  }, [manualEditMode, onManualEditActiveChange]);
+
+  useEffect(() => {
+    const nonce = manualEditEnterRequest?.nonce;
+    if (nonce == null) return;
+    if (viewerOnly) return;
+    if (!manualEditEntryAllowed) return;
+    if (
+      !shouldConsumeActionRequest(
+        actionRequestKey('manual-edit-enter', projectId, file.name),
+        nonce,
+      )
+    ) {
+      return;
+    }
+    if (!manualEditMode) {
+      activateManualEditTool();
+    }
+  }, [
+    manualEditEnterRequest?.nonce,
+    manualEditEntryAllowed,
+    manualEditMode,
+    projectId,
+    file.name,
+    viewerOnly,
+  ]);
+
+  useEffect(() => {
+    const nonce = manualEditExitRequest?.nonce;
+    if (nonce == null) return;
+    if (
+      !shouldConsumeActionRequest(
+        actionRequestKey('manual-edit-exit', projectId, file.name),
+        nonce,
+      )
+    ) {
+      return;
+    }
+    if (manualEditMode) {
+      void requestManualEditSafeExitRef.current();
+    }
+  }, [manualEditExitRequest?.nonce, manualEditMode, projectId, file.name]);
+
   function queueCurrentDraft() {
     const note = commentDraft.trim();
     if (!note) return;
@@ -17287,7 +17372,14 @@ function HtmlViewer({
   ) : null;
 
   return (
-    <div ref={viewerRootRef} className={`viewer html-viewer${inTabPresent ? ' is-tab-present' : ''}${viewerOnly ? ' html-viewer--viewer-only' : ''}`}>
+    <div ref={viewerRootRef} className={`viewer html-viewer${inTabPresent ? ' is-tab-present' : ''}${viewerOnly ? ' html-viewer--viewer-only' : ''}${canvasArtboardDetailEmbed ? ' html-viewer--canvas-detail-embed' : ''}`}>
+      {((viewerToolbar: ReactNode) => {
+        if (canvasArtboardDetailEmbed) {
+          if (!workspaceActive || !canvasDetailViewerToolbarHost) return null;
+          return createPortal(viewerToolbar, canvasDetailViewerToolbarHost);
+        }
+        return viewerToolbar;
+      })(
       <div className="viewer-toolbar" style={workspaceActive ? undefined : { visibility: 'hidden' }}>
         <div className="viewer-toolbar-left">
           {showDeckThumbnailRail ? (
@@ -17455,22 +17547,26 @@ function HtmlViewer({
               >
                 <RemixIcon name="mark-pen-line" size={15} />
               </button>
-              <span className="viewer-toolbar-tool-divider" aria-hidden />
-              <button
-                className={`viewer-action viewer-action-icon od-tooltip${manualEditMode ? ' active' : ''}`}
-                type="button"
-                data-testid="manual-edit-mode-toggle"
-                data-tooltip={viewerOnly ? viewerOnlyDisabledTitle : t('fileViewer.edit')}
-                data-tooltip-placement="bottom"
-                disabled={viewerOnly || (!manualEditMode && !manualEditEntryAllowed)}
-                title={viewerOnly ? viewerOnlyDisabledTitle : t('fileViewer.edit')}
-                aria-label={t('fileViewer.edit')}
-                aria-pressed={manualEditMode}
-                onClick={activateManualEditTool}
-              >
-                <RemixIcon name="edit-line" size={15} />
-              </button>
-              <span className="viewer-toolbar-tool-divider" aria-hidden />
+              {canvasArtboardDetailEmbed ? null : (
+                <>
+                  <span className="viewer-toolbar-tool-divider" aria-hidden />
+                  <button
+                    className={`viewer-action viewer-action-icon od-tooltip${manualEditMode ? ' active' : ''}`}
+                    type="button"
+                    data-testid="manual-edit-mode-toggle"
+                    data-tooltip={viewerOnly ? viewerOnlyDisabledTitle : t('fileViewer.edit')}
+                    data-tooltip-placement="bottom"
+                    disabled={viewerOnly || (!manualEditMode && !manualEditEntryAllowed)}
+                    title={viewerOnly ? viewerOnlyDisabledTitle : t('fileViewer.edit')}
+                    aria-label={t('fileViewer.edit')}
+                    aria-pressed={manualEditMode}
+                    onClick={activateManualEditTool}
+                  >
+                    <RemixIcon name="edit-line" size={15} />
+                  </button>
+                  <span className="viewer-toolbar-tool-divider" aria-hidden />
+                </>
+              )}
               <button
                 ref={commentPanelToggleRef}
                 type="button"
@@ -17487,7 +17583,7 @@ function HtmlViewer({
                 <span className="viewer-comment-count" aria-hidden>{visibleSideComments.length}</span>
                 {!commentPanelOpen && hasUnreadSideComments ? <span data-testid="comment-unread-dot" aria-hidden style={{ background: 'var(--red)', borderRadius: '50%', height: 7, width: 7, position: 'absolute', right: 2, top: 2 }} /> : null}
               </button>
-              {source !== null && mode === 'preview' ? (
+              {!canvasArtboardDetailEmbed && source !== null && mode === 'preview' ? (
                 <div className="zoom-menu viewer-toolbar-zoom" ref={zoomMenuRef}>
                   <button
                     type="button"
@@ -17643,19 +17739,21 @@ function HtmlViewer({
                       <RemixIcon name="mark-pen-line" size={15} />
                       <span>{t('fileViewer.mark')}</span>
                     </button>
-                    <button
-                      type="button"
-                      className={`viewer-toolbar-more-item${manualEditMode ? ' active' : ''}`}
-                      role="menuitem"
-                      disabled={viewerOnly || (!manualEditMode && !manualEditEntryAllowed)}
-                      onClick={() => {
-                        activateManualEditTool();
-                        setToolbarMoreOpen(false);
-                      }}
-                    >
-                      <RemixIcon name="edit-line" size={15} />
-                      <span>{t('fileViewer.edit')}</span>
-                    </button>
+                    {canvasArtboardDetailEmbed ? null : (
+                      <button
+                        type="button"
+                        className={`viewer-toolbar-more-item${manualEditMode ? ' active' : ''}`}
+                        role="menuitem"
+                        disabled={viewerOnly || (!manualEditMode && !manualEditEntryAllowed)}
+                        onClick={() => {
+                          activateManualEditTool();
+                          setToolbarMoreOpen(false);
+                        }}
+                      >
+                        <RemixIcon name="edit-line" size={15} />
+                        <span>{t('fileViewer.edit')}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       className={`viewer-toolbar-more-item${boardMode && commentCreateMode ? ' active' : ''}`}
@@ -17668,7 +17766,7 @@ function HtmlViewer({
                       <RemixIcon name="message-3-line" size={15} />
                       <span>{t('chat.tabComments')} ({visibleSideComments.length})</span>
                     </button>
-                    {source !== null && mode === 'preview' ? (
+                    {!canvasArtboardDetailEmbed && source !== null && mode === 'preview' ? (
                       <>
                         <div className="viewer-toolbar-more-separator" role="separator" />
                         {[50, 75, 100, 125, 150, 200].map((level) => (
@@ -17698,8 +17796,21 @@ function HtmlViewer({
           </div>
         </div>
       </div>
-      {((filePrimaryActions: ReactNode) => (
-        chromeActionsHost
+      )}
+      {((filePrimaryActions: ReactNode) => {
+        if (canvasArtboardDetailEmbed) {
+          if (!workspaceActive || !canvasDetailFileActionsHost) return null;
+          return createPortal(
+            <div
+              data-od-file-actions-owner={file.name}
+              style={{ display: 'contents' }}
+            >
+              {filePrimaryActions}
+            </div>,
+            canvasDetailFileActionsHost,
+          );
+        }
+        return chromeActionsHost
           ? createPortal(
               <div
                 data-od-file-actions-owner={file.name}
@@ -17711,8 +17822,8 @@ function HtmlViewer({
             )
           : workspaceActive
             ? filePrimaryActions
-            : null
-      ))(<>
+            : null;
+      })(<>
           {showPresent ? (
             <div className="present-wrap chrome-present-wrap">
               <button
@@ -19818,7 +19929,7 @@ export function SvgViewer({
 }
 
 // Read-only fallback viewer for `text` / `code` files (JSON tokens, configs,
-// source dumps). It renders the file body through `CodeWithLines` / `<pre>` and
+// source dumps). It renders the file body through `CodeWithLines` and
 // owns no editable buffer, so there is no state in which a save could ever
 // apply. Its toolbar therefore exposes only reload + copy: a Save control here
 // would be permanently unreachable, not merely idle. Viewers that DO own an
@@ -19907,7 +20018,7 @@ function TextViewer({
         {text === null ? (
           <div className="viewer-empty">{t('fileViewer.loading')}</div>
         ) : displayText !== null && lineCount > 0 ? (
-          <CodeWithLines text={displayText} />
+          <CodeWithLines text={displayText} fileName={file.name} />
         ) : (
           <pre className="viewer-source">{displayText}</pre>
         )}
@@ -20766,18 +20877,8 @@ function markdownImageAlt(name: string): string {
     .trim() || 'image';
 }
 
-function CodeWithLines({ text }: { text: string }) {
-  const lines = text.split('\n');
-  // Trailing newline produces a phantom empty line — keep gutter aligned.
-  const gutter = lines.map((_, i) => `${i + 1}`).join('\n');
-  return (
-    <pre className="code-viewer">
-      <code className="gutter" aria-hidden>
-        {gutter}
-      </code>
-      <code className="lines">{text}</code>
-    </pre>
-  );
+function CodeWithLines({ text, fileName }: { text: string; fileName: string }) {
+  return <HighlightedSource text={text} lang={shikiLangForPath(fileName)} />;
 }
 
 function humanSize(bytes: number): string {

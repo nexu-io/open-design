@@ -15,7 +15,7 @@
 // 互不干扰;用户再点一次会拿到新的 `Date.now()` nonce,照常打开。
 const consumedActionNonces = new Map<string, number>();
 
-export type ActionRequestKind = 'share' | 'download';
+export type ActionRequestKind = 'share' | 'download' | 'manual-edit-enter' | 'manual-edit-exit';
 
 export function actionRequestKey(
   kind: ActionRequestKind,

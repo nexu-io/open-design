@@ -8,7 +8,10 @@ import {
   clampChildRectToArtboard,
   computeArtboardsBounds,
   computeFitTransform,
+  computeSingleArtboardDetailFitLayoutMargin,
+  computeSingleArtboardDetailScale,
   computeSingleFocusScale,
+  defaultSingleArtboardDetailZoomMode,
   findArtboardContainingPoint,
   getViewportWorldRect,
   getVisibleChildrenInArtboard,
@@ -29,6 +32,19 @@ import {
 } from '../src/components/canvas/artboard-inspect-bridge';
 
 describe('canvas viewport math', () => {
+  it('defaults artboard detail view to fill mode', () => {
+    expect(defaultSingleArtboardDetailZoomMode()).toBe('fill');
+  });
+
+  it('accounts for detail chrome and viewer toolbar when fitting an artboard in detail view', () => {
+    const naive = computeSingleFocusScale('fit', 1200, 900, 1280, 720, 100);
+    const detail = computeSingleArtboardDetailScale('fit', 1200, 900, 1280, 720, 100);
+    expect(detail).toBeLessThanOrEqual(naive);
+    expect(detail).toBeGreaterThan(0);
+    expect(computeSingleArtboardDetailFitLayoutMargin(0.5, 720)).toBeLessThan(0);
+    expect(computeSingleArtboardDetailFitLayoutMargin(1, 720)).toBe(0);
+  });
+
   it('keeps the canvas point under the cursor stationary when zooming around a pivot', () => {
     const initial = { x: 120, y: 80, scale: 0.5 };
     const pivotX = 420;

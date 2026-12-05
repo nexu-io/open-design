@@ -87,7 +87,7 @@ interface CanvasArtboardFrameProps {
   onDragMove: (artboardId: string, x: number, y: number, commit: boolean) => void;
   onResizeMove: (artboardId: string, width: number, height: number, commit: boolean) => void;
   onCommentClick: (artboard: CanvasArtboard, localX: number, localY: number) => void;
-  onTextEditRequest: (artboard: CanvasArtboard) => void;
+  onTextEditRequest: (artboard: CanvasArtboard, isAssetGrid: boolean) => void;
 }
 
 function formatTileBytes(bytes?: number): string {
@@ -432,7 +432,7 @@ export const CanvasArtboardFrame = memo(function CanvasArtboardFrame({
     }
     if (activeTool === 'text') {
       onSelect(artboard.id);
-      onTextEditRequest(artboard);
+      onTextEditRequest(artboard, isAssetGrid);
       return;
     }
     // Figma select-first mode: first click selects artboard, clicking while
