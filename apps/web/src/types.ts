@@ -130,7 +130,15 @@ export type ProjectWorkspaceTabId =
   | string
   | LiveArtifactTabId
   | SideChatTabId
-  | TerminalTabId;
+  | TerminalTabId
+  | CanvasTabId;
+
+export const CANVAS_TAB_ID = '__canvas__' as const;
+export type CanvasTabId = typeof CANVAS_TAB_ID;
+
+export function isCanvasTabId(tabId: string): tabId is CanvasTabId {
+  return tabId === CANVAS_TAB_ID;
+}
 
 export function liveArtifactTabId(artifactId: string): LiveArtifactTabId {
   return `live:${artifactId}`;

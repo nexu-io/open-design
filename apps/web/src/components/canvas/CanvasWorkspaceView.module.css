@@ -90,6 +90,8 @@
   justify-content: center;
   width: 26px;
   height: 24px;
+  padding: 0;
+  min-width: 0;
   border: none;
   border-radius: 6px;
   background: transparent;
@@ -98,6 +100,10 @@
   transition: background 180ms cubic-bezier(0.23, 1, 0.32, 1),
     color 180ms cubic-bezier(0.23, 1, 0.32, 1),
     box-shadow 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.viewSwitchBtn svg {
+  flex-shrink: 0;
 }
 
 .viewSwitchBtn:hover {
@@ -116,6 +122,8 @@
   justify-content: center;
   width: 28px;
   height: 28px;
+  padding: 0;
+  min-width: 0;
   border-radius: 7px;
   border: 1px solid transparent;
   background: transparent;
@@ -124,6 +132,10 @@
   transition: background 140ms cubic-bezier(0.23, 1, 0.32, 1),
     color 140ms cubic-bezier(0.23, 1, 0.32, 1),
     border-color 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.topIconBtn svg {
+  flex-shrink: 0;
 }
 
 .topIconBtn:hover {
@@ -138,29 +150,13 @@
 }
 
 .exportBtn {
-  display: inline-flex;
-  align-items: center;
   gap: 6px;
   height: 28px;
   padding: 0 11px;
+  border: 0;
   border-radius: 7px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface-primary-bg);
-  color: var(--surface-primary-fg);
   font-size: 12px;
   font-weight: 500;
-  cursor: pointer;
-  box-shadow: var(--surface-primary-shadow);
-  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1),
-    opacity 140ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.exportBtn:hover {
-  opacity: 0.92;
-}
-
-.exportBtn:active {
-  transform: scale(0.97);
 }
 
 /* ---- Popover menus ---- */
@@ -240,6 +236,7 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
+  contain: layout style paint;
   background-color: color-mix(in srgb, var(--bg) 92%, var(--text-strong) 4%);
   background-image: radial-gradient(
     circle,
@@ -248,6 +245,16 @@
   );
   background-size: 24px 24px;
   touch-action: none;
+}
+
+.stage[data-gesturing='true'] .artboardSurface,
+.stage[data-gesturing='true'] .assetTileCard,
+.stage[data-gesturing='true'] .artboardActions {
+  transition: none !important;
+}
+
+.stage[data-gesturing='true'] .artboardChildrenLayer {
+  pointer-events: none;
 }
 
 .stagePanning {
@@ -268,6 +275,7 @@
   left: 0;
   transform-origin: 0 0;
   will-change: transform;
+  backface-visibility: hidden;
 }
 
 /* ---- Artboard Frame ---- */
@@ -278,13 +286,14 @@
   left: 0;
   display: flex;
   flex-direction: column;
+  contain: layout style;
 }
 
 .artboardHeader {
   position: absolute;
   bottom: calc(100% + 10px);
   left: 0;
-  right: 0;
+  width: calc(100% / var(--canvas-header-scale, 1));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -293,6 +302,7 @@
   padding: 0 2px;
   cursor: grab;
   transform-origin: bottom left;
+  transform: scale(var(--canvas-header-scale, 1));
 }
 
 .artboardHeader:active {
@@ -357,6 +367,8 @@
   justify-content: center;
   width: 24px;
   height: 24px;
+  padding: 0;
+  min-width: 0;
   border: none;
   border-radius: 6px;
   background: transparent;
@@ -364,6 +376,10 @@
   cursor: pointer;
   transition: background 120ms cubic-bezier(0.23, 1, 0.32, 1),
     color 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.artboardActionBtn svg {
+  flex-shrink: 0;
 }
 
 .artboardActionBtn:hover {
@@ -378,12 +394,162 @@
   background: #ffffff;
   border-radius: 4px;
   overflow: hidden;
+  contain: strict;
   box-shadow: 0 0 0 1px var(--border-strong), 0 16px 42px -12px rgba(0, 0, 0, 0.24);
   transition: box-shadow 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .artboardSelected .artboardSurface {
   box-shadow: 0 0 0 2px var(--blue), 0 20px 48px -12px rgba(26, 116, 255, 0.26);
+}
+
+.artboardSurfaceAssetGrid {
+  background: var(--bg-panel);
+  border-radius: 10px;
+}
+
+.artboardChildrenLayer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  contain: strict;
+}
+
+.artboardChildNode {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  contain: strict;
+}
+
+.assetTileCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  text-align: left;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.assetTileCard:hover {
+  border-color: var(--blue);
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.25);
+}
+
+.assetTileCardSelected {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 45%, transparent);
+}
+
+.assetTileImageWrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--bg) 82%, var(--text-strong) 4%);
+  overflow: hidden;
+}
+
+.artboardChildImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  user-select: none;
+  pointer-events: none;
+}
+
+.assetTileCaption {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-panel);
+  font-size: 11.5px;
+  color: var(--text-strong);
+}
+
+.assetTileName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.assetTileMeta {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.assetTileFileBody {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 12px 14px;
+}
+
+.assetTileFileTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.assetTileBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--blue) 12%, transparent);
+  color: var(--blue);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.assetTileFileName {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-strong);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-all;
+}
+
+.artboardAnnotationSvg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 4;
 }
 
 .artboardIframe {
@@ -481,6 +647,8 @@
   position: absolute;
   width: 24px;
   height: 24px;
+  padding: 0;
+  min-width: 0;
   margin-left: -12px;
   margin-top: -12px;
   border-radius: 999px 999px 999px 4px;
@@ -628,6 +796,8 @@
   justify-content: center;
   width: 32px;
   height: 32px;
+  padding: 0;
+  min-width: 0;
   border: none;
   border-radius: 9px;
   background: transparent;
@@ -635,9 +805,14 @@
   cursor: pointer;
   font-size: 13px;
   font-weight: 600;
+  line-height: 1;
   transition: background 150ms cubic-bezier(0.23, 1, 0.32, 1),
     color 150ms cubic-bezier(0.23, 1, 0.32, 1),
     transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.capsuleToolBtn svg {
+  flex-shrink: 0;
 }
 
 .capsuleToolBtn:hover {
@@ -659,30 +834,13 @@
 }
 
 .askAiBtn {
-  display: inline-flex;
-  align-items: center;
   gap: 6px;
   height: 32px;
   padding: 0 12px;
+  border: 0;
   border-radius: 9px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface-primary-bg);
-  color: var(--surface-primary-fg);
   font-size: 12.5px;
   font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  box-shadow: var(--surface-primary-shadow);
-  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1),
-    opacity 140ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.askAiBtn:hover {
-  opacity: 0.92;
-}
-
-.askAiBtn:active {
-  transform: scale(0.97);
 }
 
 .askBadge {

@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type RefObject,
 } from 'react';
 import type { CanvasArtboard, PreviewComment } from '@open-design/contracts';
 import { useT } from '../../i18n';
@@ -12,9 +13,29 @@ import { Icon } from '../Icon';
 import { hasTweaksTemplate } from '../file-viewer-render-mode';
 import {
   buildCanvasArtboardSrcdoc,
+  normalizePickedElementToArtboard,
   type CanvasPickedElement,
 } from './artboard-inspect-bridge';
+import {
+  buildArtboardChildren,
+  getVisibleChildrenInArtboard,
+  type CanvasArtboardChild,
+  type CanvasAssetGridMeta,
+  type CanvasWorldRect,
+} from './canvas-viewport';
 import styles from './CanvasWorkspaceView.module.css';
+
+export interface CanvasArtboardLocalAnnotation {
+  id: string;
+  kind: 'draw' | 'rect' | 'ellipse';
+  /** Coordinates strictly relative to the parent artboard's (0, 0). */
+  points?: Array<{ x: number; y: number }>;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  artboardId?: string;
+}
 
 export type CanvasTool =
   | 'select'
@@ -30,7 +51,24 @@ interface CanvasArtboardFrameProps {
   artboard: CanvasArtboard;
   htmlSource: string | null;
   baseHref: string;
-  zoom: number;
+  /** Pages and images/scripts/fonts/files belonging to this artboard, rendered as child nodes inside its bounds. */
+  childNodes?: readonly CanvasArtboardChild[];
+  /** True when this artboard is a sectioned uniform-grid container of asset tiles. */
+  isAssetGrid?: boolean;
+  /** Uniform grid metadata for O(1) tile-level virtualization. */
+  gridMeta?: CanvasAssetGridMeta;
+  /** Visible world-space viewport rect (with overscan) for tile-level virtualization. */
+  viewportWorldRect?: CanvasWorldRect | null;
+  /** Currently selected child file path inside an asset-grid artboard. */
+  selectedChildFile?: string | null;
+  /** Resolve a project-relative image path to a browser-loadable URL. */
+  resolveAssetUrl?: (filePath: string) => string;
+  /** Artboard-local vector annotations owned by this artboard container. */
+  annotations?: readonly CanvasArtboardLocalAnnotation[];
+  /** Live zoom ref read imperatively on pointer gestures so zooming does not bust memo. */
+  zoomRef: RefObject<number>;
+  /** Scale used for SVG annotation stroke compensation (constant `1` when artboard has no annotations). */
+  annotationZoom: number;
   inViewport: boolean;
   selected: boolean;
   interactiveMode: boolean;
@@ -39,6 +77,8 @@ interface CanvasArtboardFrameProps {
   comments: readonly PreviewComment[];
   readOnly: boolean;
   onSelect: (artboardId: string) => void;
+  onSelectChildTile?: (artboardId: string, child: CanvasArtboardChild) => void;
+  onFocusChildTile?: (artboardId: string, child: CanvasArtboardChild) => void;
   onPickElement: (element: CanvasPickedElement | null) => void;
   onFocusSingle: (artboardId: string) => void;
   onExportArtboard: (artboard: CanvasArtboard) => void;
@@ -50,11 +90,163 @@ interface CanvasArtboardFrameProps {
   onTextEditRequest: (artboard: CanvasArtboard) => void;
 }
 
+function formatTileBytes(bytes?: number): string {
+  if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function iconForAssetChildKind(kind: CanvasArtboardChild['kind']) {
+  switch (kind) {
+    case 'script':
+      return 'file-code' as const;
+    case 'text':
+      return 'file-text' as const;
+    case 'font':
+      return 'file-text' as const;
+    case 'media':
+      return 'video-ai' as const;
+    case 'image':
+      return 'image' as const;
+    default:
+      return 'file' as const;
+  }
+}
+
+const EMPTY_ANNOTATIONS: readonly CanvasArtboardLocalAnnotation[] = [];
+
+interface CanvasAssetTileProps {
+  artboardId: string;
+  child: CanvasArtboardChild;
+  baseHref: string;
+  tileSelected: boolean;
+  activeTool: CanvasTool;
+  resolveAssetUrl?: (filePath: string) => string;
+  onSelect: (artboardId: string) => void;
+  onSelectChildTile?: (artboardId: string, child: CanvasArtboardChild) => void;
+  onFocusChildTile?: (artboardId: string, child: CanvasArtboardChild) => void;
+}
+
+const CanvasAssetTile = memo(function CanvasAssetTile({
+  artboardId,
+  child,
+  baseHref,
+  tileSelected,
+  activeTool,
+  resolveAssetUrl,
+  onSelect,
+  onSelectChildTile,
+  onFocusChildTile,
+}: CanvasAssetTileProps) {
+  const tileSizeLabel = formatTileBytes(child.size);
+  const handlePointerDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (
+      activeTool === 'hand'
+      || activeTool === 'draw'
+      || activeTool === 'rect'
+      || activeTool === 'ellipse'
+    ) {
+      return;
+    }
+    e.stopPropagation();
+  };
+
+  return (
+    <div
+      className={styles.artboardChildNode}
+      data-artboard-child-kind={child.kind}
+      data-parent-artboard-id={artboardId}
+      data-child-file={child.file}
+      style={{
+        transform: `translate3d(${child.x}px, ${child.y}px, 0)`,
+        width: `${child.width}px`,
+        height: `${child.height}px`,
+      }}
+    >
+      {child.kind === 'image' ? (
+        <button
+          type="button"
+          className={`${styles.assetTileCard} ${
+            tileSelected ? styles.assetTileCardSelected : ''
+          }`}
+          data-testid={`canvas-tile-${child.file}`}
+          title={child.file}
+          onPointerDown={handlePointerDown}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect(artboardId);
+            onSelectChildTile?.(artboardId, child);
+          }}
+          onDoubleClick={(e) => {
+            e.stopPropagation();
+            onFocusChildTile?.(artboardId, child);
+          }}
+        >
+          <div className={styles.assetTileImageWrap}>
+            <img
+              className={styles.artboardChildImage}
+              src={resolveAssetUrl ? resolveAssetUrl(child.file) : `${baseHref}${child.file}`}
+              alt={child.label}
+              loading="lazy"
+              decoding="async"
+              fetchPriority="low"
+              draggable={false}
+            />
+          </div>
+          <div className={styles.assetTileCaption}>
+            <span className={styles.assetTileName}>{child.label}</span>
+            {tileSizeLabel ? <span className={styles.assetTileMeta}>{tileSizeLabel}</span> : null}
+          </div>
+        </button>
+      ) : (
+        <button
+          type="button"
+          className={`${styles.assetTileCard} ${
+            tileSelected ? styles.assetTileCardSelected : ''
+          }`}
+          data-testid={`canvas-tile-${child.file}`}
+          title={child.file}
+          onPointerDown={handlePointerDown}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect(artboardId);
+            onSelectChildTile?.(artboardId, child);
+          }}
+          onDoubleClick={(e) => {
+            e.stopPropagation();
+            onFocusChildTile?.(artboardId, child);
+          }}
+        >
+          <div className={styles.assetTileFileBody}>
+            <div className={styles.assetTileFileTop}>
+              <span className={styles.assetTileBadge}>
+                <Icon name={iconForAssetChildKind(child.kind)} size={12} />
+                <span>{child.ext ?? child.kind.toUpperCase()}</span>
+              </span>
+              {tileSizeLabel ? <span className={styles.assetTileMeta}>{tileSizeLabel}</span> : null}
+            </div>
+            <span className={styles.assetTileFileName}>{child.label}</span>
+          </div>
+        </button>
+      )}
+    </div>
+  );
+});
+
 export const CanvasArtboardFrame = memo(function CanvasArtboardFrame({
   artboard,
   htmlSource,
   baseHref,
-  zoom,
+  childNodes,
+  isAssetGrid = false,
+  gridMeta,
+  viewportWorldRect = null,
+  selectedChildFile = null,
+  resolveAssetUrl,
+  annotations = EMPTY_ANNOTATIONS,
+  zoomRef,
+  annotationZoom,
   inViewport,
   selected,
   interactiveMode,
@@ -63,6 +255,8 @@ export const CanvasArtboardFrame = memo(function CanvasArtboardFrame({
   comments,
   readOnly,
   onSelect,
+  onSelectChildTile,
+  onFocusChildTile,
   onPickElement,
   onFocusSingle,
   onExportArtboard,
@@ -96,6 +290,16 @@ export const CanvasArtboardFrame = memo(function CanvasArtboardFrame({
     });
   }, [inViewport, htmlSource, artboard.id, baseHref]);
 
+  const resolvedChildren = useMemo<readonly CanvasArtboardChild[]>(
+    () => (childNodes && childNodes.length > 0 ? childNodes : buildArtboardChildren(artboard)),
+    [childNodes, artboard],
+  );
+
+  const visibleChildren = useMemo<readonly CanvasArtboardChild[]>(() => {
+    if (!inViewport) return [];
+    return getVisibleChildrenInArtboard(artboard, resolvedChildren, viewportWorldRect, gridMeta);
+  }, [artboard, gridMeta, inViewport, resolvedChildren, viewportWorldRect]);
+
   useEffect(() => {
     const onMessage = (ev: MessageEvent) => {
       if (!iframeRef.current || ev.source !== iframeRef.current.contentWindow) return;
@@ -108,7 +312,7 @@ export const CanvasArtboardFrame = memo(function CanvasArtboardFrame({
       if (data.type === 'od-canvas:element-hovered') {
         setHoveredElement(
           data.element
-            ? { ...data.element, file: artboard.file }
+            ? normalizePickedElementToArtboard(data.element, artboard)
             : null,
         );
         return;
@@ -116,14 +320,14 @@ export const CanvasArtboardFrame = memo(function CanvasArtboardFrame({
       if (data.type === 'od-canvas:element-picked') {
         onPickElement(
           data.element
-            ? { ...data.element, file: artboard.file }
+            ? normalizePickedElementToArtboard(data.element, artboard)
             : null,
         );
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [artboard.id, artboard.file, onPickElement]);
+  }, [artboard, onPickElement]);
 
   const handleHeaderPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (readOnly || editingTitle) return;
@@ -137,8 +341,9 @@ export const CanvasArtboardFrame = memo(function CanvasArtboardFrame({
     let moved = false;
 
     const onMove = (ev: PointerEvent) => {
-      const dx = (ev.clientX - startClientX) / zoom;
-      const dy = (ev.clientY - startClientY) / zoom;
+      const z = zoomRef.current || 1;
+      const dx = (ev.clientX - startClientX) / z;
+      const dy = (ev.clientY - startClientY) / z;
       if (Math.abs(dx) > 1 || Math.abs(dy) > 1) moved = true;
       onDragMove(artboard.id, Math.round(startX + dx), Math.round(startY + dy), false);
     };
@@ -146,8 +351,9 @@ export const CanvasArtboardFrame = memo(function CanvasArtboardFrame({
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       if (moved) {
-        const dx = (ev.clientX - startClientX) / zoom;
-        const dy = (ev.clientY - startClientY) / zoom;
+        const z = zoomRef.current || 1;
+        const dx = (ev.clientX - startClientX) / z;
+        const dy = (ev.clientY - startClientY) / z;
         onDragMove(artboard.id, Math.round(startX + dx), Math.round(startY + dy), true);
       }
     };
@@ -164,8 +370,9 @@ export const CanvasArtboardFrame = memo(function CanvasArtboardFrame({
     const startH = artboard.height;
 
     const onMove = (ev: PointerEvent) => {
-      const dw = (ev.clientX - startClientX) / zoom;
-      const dh = (ev.clientY - startClientY) / zoom;
+      const z = zoomRef.current || 1;
+      const dw = (ev.clientX - startClientX) / z;
+      const dh = (ev.clientY - startClientY) / z;
       onResizeMove(
         artboard.id,
         Math.max(200, Math.round(startW + dw)),
@@ -176,8 +383,9 @@ export const CanvasArtboardFrame = memo(function CanvasArtboardFrame({
     const onUp = (ev: PointerEvent) => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
-      const dw = (ev.clientX - startClientX) / zoom;
-      const dh = (ev.clientY - startClientY) / zoom;
+      const z = zoomRef.current || 1;
+      const dw = (ev.clientX - startClientX) / z;
+      const dh = (ev.clientY - startClientY) / z;
       onResizeMove(
         artboard.id,
         Math.max(200, Math.round(startW + dw)),
@@ -191,9 +399,10 @@ export const CanvasArtboardFrame = memo(function CanvasArtboardFrame({
 
   const localPointFromEvent = (e: ReactPointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
+    const z = zoomRef.current || 1;
     return {
-      x: Math.round((e.clientX - rect.left) / zoom),
-      y: Math.round((e.clientY - rect.top) / zoom),
+      x: Math.round((e.clientX - rect.left) / z),
+      y: Math.round((e.clientY - rect.top) / z),
     };
   };
 
@@ -255,14 +464,18 @@ export const CanvasArtboardFrame = memo(function CanvasArtboardFrame({
     }
   };
 
-  // Counter-scale header gently so labels stay legible even at 25%-40% zoom.
-  const headerScale = Math.min(2.2, Math.max(1, 1 / Math.max(zoom, 0.32)));
-  const showOverlay = !interactiveMode && activeTool !== 'hand';
+  // Asset-grid containers let users directly click/double-click individual tiles
+  // unless an annotation or comment tool is active.
+  const showOverlay = isAssetGrid
+    ? activeTool === 'comment' || activeTool === 'text'
+    : !interactiveMode && activeTool !== 'hand';
 
   return (
     <div
       className={`${styles.artboard} ${selected ? styles.artboardSelected : ''}`}
       data-testid={`canvas-artboard-${artboard.id}`}
+      data-artboard-container="true"
+      data-artboard-in-viewport={inViewport ? 'true' : 'false'}
       style={{
         transform: `translate3d(${artboard.x}px, ${artboard.y}px, 0)`,
         width: `${artboard.width}px`,
@@ -271,10 +484,6 @@ export const CanvasArtboardFrame = memo(function CanvasArtboardFrame({
     >
       <div
         className={styles.artboardHeader}
-        style={{
-          transform: `scale(${headerScale})`,
-          width: `${artboard.width / headerScale}px`,
-        }}
         onPointerDown={handleHeaderPointerDown}
       >
         <div className={styles.artboardTitleGroup}>
@@ -297,7 +506,7 @@ export const CanvasArtboardFrame = memo(function CanvasArtboardFrame({
             <span
               className={styles.artboardTitle}
               onDoubleClick={(e) => {
-                if (readOnly) return;
+                if (readOnly || isAssetGrid) return;
                 e.stopPropagation();
                 setEditingTitle(true);
               }}
@@ -341,19 +550,21 @@ export const CanvasArtboardFrame = memo(function CanvasArtboardFrame({
           >
             <Icon name="maximize" size={14} />
           </button>
-          <button
-            type="button"
-            className={styles.artboardActionBtn}
-            title={t('canvas.exportArtboard')}
-            aria-label={t('canvas.exportArtboard')}
-            onClick={(e) => {
-              e.stopPropagation();
-              onExportArtboard(artboard);
-            }}
-          >
-            <Icon name="download" size={14} />
-          </button>
-          {!readOnly ? (
+          {!isAssetGrid ? (
+            <button
+              type="button"
+              className={styles.artboardActionBtn}
+              title={t('canvas.exportArtboard')}
+              aria-label={t('canvas.exportArtboard')}
+              onClick={(e) => {
+                e.stopPropagation();
+                onExportArtboard(artboard);
+              }}
+            >
+              <Icon name="download" size={14} />
+            </button>
+          ) : null}
+          {!readOnly && !isAssetGrid ? (
             <button
               type="button"
               className={styles.artboardActionBtn}
@@ -370,20 +581,119 @@ export const CanvasArtboardFrame = memo(function CanvasArtboardFrame({
         </div>
       </div>
 
-      <div className={styles.artboardSurface}>
-        {srcDoc !== null ? (
-          <iframe
-            ref={iframeRef}
-            className={styles.artboardIframe}
-            title={artboard.title}
-            srcDoc={srcDoc}
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
-          />
-        ) : (
-          <div className={styles.artboardSkeleton} aria-label={t('canvas.loadingArtboard')}>
-            •••
-          </div>
-        )}
+      <div
+        className={`${styles.artboardSurface} ${
+          isAssetGrid ? styles.artboardSurfaceAssetGrid : ''
+        }`}
+      >
+        <div
+          className={styles.artboardChildrenLayer}
+          data-testid={`canvas-artboard-children-${artboard.id}`}
+        >
+          {visibleChildren.map((child) => {
+            if (child.kind === 'page') {
+              return (
+                <div
+                  key={child.id}
+                  className={styles.artboardChildNode}
+                  data-artboard-child-kind={child.kind}
+                  data-parent-artboard-id={artboard.id}
+                  data-child-file={child.file}
+                  style={{
+                    transform: `translate3d(${child.x}px, ${child.y}px, 0)`,
+                    width: `${child.width}px`,
+                    height: `${child.height}px`,
+                  }}
+                >
+                  {srcDoc !== null ? (
+                    <iframe
+                      ref={iframeRef}
+                      className={styles.artboardIframe}
+                      title={child.label}
+                      srcDoc={srcDoc}
+                      sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
+                    />
+                  ) : (
+                    <div className={styles.artboardSkeleton} aria-label={t('canvas.loadingArtboard')}>
+                      •••
+                    </div>
+                  )}
+                </div>
+              );
+            }
+            return (
+              <CanvasAssetTile
+                key={child.id}
+                artboardId={artboard.id}
+                child={child}
+                baseHref={baseHref}
+                tileSelected={selected && selectedChildFile === child.file}
+                activeTool={activeTool}
+                resolveAssetUrl={resolveAssetUrl}
+                onSelect={onSelect}
+                onSelectChildTile={onSelectChildTile}
+                onFocusChildTile={onFocusChildTile}
+              />
+            );
+          })}
+        </div>
+
+        {annotations.length > 0 ? (
+          <svg
+            className={styles.artboardAnnotationSvg}
+            viewBox={`0 0 ${artboard.width} ${artboard.height}`}
+            data-testid={`canvas-artboard-annotations-${artboard.id}`}
+          >
+            {annotations.map((ann) => {
+              if (ann.kind === 'draw' && ann.points && ann.points.length > 1) {
+                const d = ann.points
+                  .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`)
+                  .join(' ');
+                return (
+                  <path
+                    key={ann.id}
+                    d={d}
+                    fill="none"
+                    stroke="#1A74FF"
+                    strokeWidth={Math.max(2, 3 / annotationZoom)}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                );
+              }
+              if (ann.kind === 'rect') {
+                return (
+                  <rect
+                    key={ann.id}
+                    x={ann.x ?? 0}
+                    y={ann.y ?? 0}
+                    width={ann.width ?? 0}
+                    height={ann.height ?? 0}
+                    fill="rgba(26, 116, 255, 0.08)"
+                    stroke="#1A74FF"
+                    strokeWidth={Math.max(2, 2.5 / annotationZoom)}
+                    rx={6}
+                  />
+                );
+              }
+              if (ann.kind === 'ellipse') {
+                return (
+                  <ellipse
+                    key={ann.id}
+                    cx={(ann.x ?? 0) + (ann.width ?? 0) / 2}
+                    cy={(ann.y ?? 0) + (ann.height ?? 0) / 2}
+                    rx={(ann.width ?? 0) / 2}
+                    ry={(ann.height ?? 0) / 2}
+                    fill="rgba(26, 116, 255, 0.08)"
+                    stroke="#1A74FF"
+                    strokeWidth={Math.max(2, 2.5 / annotationZoom)}
+                  />
+                );
+              }
+              return null;
+            })}
+          </svg>
+        ) : null}
 
         {showOverlay ? (
           <div
@@ -434,8 +744,8 @@ export const CanvasArtboardFrame = memo(function CanvasArtboardFrame({
             type="button"
             className={styles.commentPin}
             style={{
-              left: `${Math.max(24, Math.min(artboard.width - 24, comment.xPct * artboard.width))}px`,
-              top: `${Math.max(24, Math.min(artboard.height - 24, comment.yPct * artboard.height))}px`,
+              left: `${Math.max(24, Math.min(artboard.width - 24, comment.position.x))}px`,
+              top: `${Math.max(24, Math.min(artboard.height - 24, comment.position.y))}px`,
             }}
             title={comment.note}
             onClick={(e) => {
@@ -443,12 +753,12 @@ export const CanvasArtboardFrame = memo(function CanvasArtboardFrame({
               onFocusSingle(artboard.id);
             }}
           >
-            {idx + 1}
+            {comment.pinSeq ?? idx + 1}
           </button>
         ))}
       </div>
 
-      {selected && !readOnly ? (
+      {selected && !readOnly && !isAssetGrid ? (
         <div
           className={styles.resizeHandleSE}
           title={t('canvas.resizeArtboard')}

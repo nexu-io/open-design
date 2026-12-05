@@ -9,8 +9,21 @@
  * frames with 4 corner anchors and attaches precise context to "Ask AI".
  */
 
+import {
+  findRealTagEnd,
+  HTML_TAG_PATTERNS,
+} from '@open-design/contracts/runtime/html-injection-points';
+import { clampChildRectToArtboard } from './canvas-viewport';
+
+export type CanvasPickedNodeKind = 'page' | 'image' | 'element';
+
 export interface CanvasPickedElement {
   artboardId: string;
+  /** Explicit parent container id so picked children never detach to world sibling space. */
+  parentArtboardId: string;
+  /** Coordinates in `rect` are strictly relative to the parent artboard's (0, 0). */
+  coordinateSpace: 'artboard-local';
+  nodeKind: CanvasPickedNodeKind;
   file: string;
   selector: string;
   label: string;
@@ -21,6 +34,33 @@ export interface CanvasPickedElement {
     y: number;
     width: number;
     height: number;
+  };
+}
+
+/**
+ * Normalize a bridge-reported element payload into the parent artboard's local
+ * coordinate frame and clamp its bounds inside `[0..width, 0..height]`.
+ */
+export function normalizePickedElementToArtboard(
+  raw: Omit<CanvasPickedElement, 'file' | 'parentArtboardId' | 'coordinateSpace' | 'nodeKind'> & {
+    parentArtboardId?: string;
+    coordinateSpace?: 'artboard-local';
+    nodeKind?: CanvasPickedNodeKind;
+  },
+  artboard: { id: string; file: string; width: number; height: number },
+): CanvasPickedElement {
+  const clamped = clampChildRectToArtboard(raw.rect, artboard);
+  return {
+    artboardId: artboard.id,
+    parentArtboardId: artboard.id,
+    coordinateSpace: 'artboard-local',
+    nodeKind: raw.nodeKind ?? 'element',
+    file: artboard.file,
+    selector: raw.selector,
+    label: raw.label,
+    text: raw.text,
+    htmlHint: raw.htmlHint,
+    rect: clamped,
   };
 }
 
@@ -73,20 +113,32 @@ export function buildCanvasArtboardSrcdoc(
     var rect = el.getBoundingClientRect();
     if (!rect || (rect.width < 1 && rect.height < 1)) return null;
     var tag = el.tagName.toLowerCase();
+    var nodeKind = (tag === 'img' || tag === 'picture' || tag === 'svg' || tag === 'canvas')
+      ? 'image'
+      : (tag === 'iframe' || tag === 'body' ? 'page' : 'element');
     var cls = el.classList && el.classList.length ? '.' + el.classList[0] : '';
     var text = (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 140);
     var htmlHint = (el.outerHTML || '').replace(/\\s+/g, ' ').trim().slice(0, 240);
+    var maxW = Math.max(1, window.innerWidth || Math.round(rect.right));
+    var maxH = Math.max(1, window.innerHeight || Math.round(rect.bottom));
+    var localX = Math.max(0, Math.min(maxW, Math.round(rect.left)));
+    var localY = Math.max(0, Math.min(maxH, Math.round(rect.top)));
+    var localW = Math.max(0, Math.min(maxW - localX, Math.round(rect.width)));
+    var localH = Math.max(0, Math.min(maxH - localY, Math.round(rect.height)));
     return {
       artboardId: ARTBOARD_ID,
+      parentArtboardId: ARTBOARD_ID,
+      coordinateSpace: 'artboard-local',
+      nodeKind: nodeKind,
       selector: buildSelector(el),
       label: el.id ? (tag + '#' + el.id) : (tag + cls),
       text: text,
       htmlHint: htmlHint,
       rect: {
-        x: Math.round(rect.left),
-        y: Math.round(rect.top),
-        width: Math.round(rect.width),
-        height: Math.round(rect.height)
+        x: localX,
+        y: localY,
+        width: localW,
+        height: localH
       }
     };
   }
@@ -124,11 +176,13 @@ export function buildCanvasArtboardSrcdoc(
 })();
 </script>`;
 
-  if (/<head[^>]*>/i.test(rawHtml)) {
-    return rawHtml.replace(/<head([^>]*)>/i, `<head$1>\n${bridge}`);
+  const headEnd = findRealTagEnd(rawHtml, HTML_TAG_PATTERNS.headOpen);
+  if (headEnd >= 0) {
+    return `${rawHtml.slice(0, headEnd)}\n${bridge}${rawHtml.slice(headEnd)}`;
   }
-  if (/<html[^>]*>/i.test(rawHtml)) {
-    return rawHtml.replace(/<html([^>]*)>/i, `<html$1><head>${bridge}</head>`);
+  const htmlEnd = findRealTagEnd(rawHtml, HTML_TAG_PATTERNS.htmlOpen);
+  if (htmlEnd >= 0) {
+    return `${rawHtml.slice(0, htmlEnd)}<head>${bridge}</head>${rawHtml.slice(htmlEnd)}`;
   }
   return `<!doctype html><html><head>${bridge}</head><body>${rawHtml}</body></html>`;
 }

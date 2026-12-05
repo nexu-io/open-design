@@ -209,7 +209,11 @@ import {
 } from '../runtime/amr-balance-branch';
 import { AmrBalanceDialog } from './AmrBalanceDialog';
 import { AmrConcurrencyDialog } from './AmrConcurrencyDialog';
-import { isMembershipConcurrencyLimitFailure } from '@open-design/contracts';
+import {
+  CANVAS_MANIFEST_FILENAME,
+  isMembershipConcurrencyLimitFailure,
+  shouldAutoOpenCanvas,
+} from '@open-design/contracts';
 import { AmrOwnerTopUpDialog } from './chat/AmrOwnerTopUpDialog';
 import { markHistoryReplayLanded, markLiveStreamDeltaLanded } from './chat/useCharReveal';
 import { workspaceAutoRechargeUrl, workspaceUpgradeUrl } from './EntryNavRail';
@@ -254,7 +258,7 @@ import {
   buildDesignSystemPackageAuditRepairPrompt,
   summarizeDesignSystemPackageAudit,
 } from '../runtime/design-system-package-audit';
-import { isLiveArtifactTabId, liveArtifactTabId } from '../types';
+import { CANVAS_TAB_ID, isCanvasTabId, isLiveArtifactTabId, liveArtifactTabId } from '../types';
 import { isDesignSystemWorkspacePrompt } from '../design-system-auto-prompt';
 import {
   createConversation,
@@ -5265,6 +5269,12 @@ export function ProjectView({
       hasAppliedInitialPrimaryOpenRef.current = true;
       return;
     }
+    if (shouldAutoOpenCanvas(projectFiles)) {
+      hasAppliedInitialPrimaryOpenRef.current = true;
+      lastHostRequestedOpenRef.current = CANVAS_TAB_ID;
+      persistTabsState({ tabs: [CANVAS_TAB_ID], active: CANVAS_TAB_ID });
+      return;
+    }
     const primaryFile = selectPrimaryProjectFile(
       projectFiles,
       refreshInitialHomeAttachmentFileNames(),
@@ -5983,6 +5993,7 @@ export function ProjectView({
       openTabsState.tabs.includes(openTabsState.active)
       || projectFileNames.has(openTabsState.active)
       || isLiveArtifactTabId(openTabsState.active)
+      || isCanvasTabId(openTabsState.active)
     )
       ? openTabsState.active
       : null;
@@ -10302,6 +10313,16 @@ export function ProjectView({
                   || controller.signal.aborted
                   || userTookOverPreviewRef.current
                 ) return;
+                if (
+                  !completionSelectedAutoOpen
+                  && (
+                    filePath === CANVAS_MANIFEST_FILENAME
+                    || filePath.endsWith(`/${CANVAS_MANIFEST_FILENAME}`)
+                  )
+                ) {
+                  requestOpenFile(CANVAS_TAB_ID);
+                  return;
+                }
                 const decision = decideAutoOpenAfterWrite(filePath, nextFiles, {
                   moduleFileNames,
                 });

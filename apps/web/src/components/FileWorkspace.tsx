@@ -89,7 +89,9 @@ import {
   type AppConfig,
   type ChatCommentAttachment,
   type Conversation,
+  CANVAS_TAB_ID,
   conversationIdFromSideChatTabId,
+  isCanvasTabId,
   isSideChatTabId,
   isTerminalTabId,
   terminalIdFromTabId,
@@ -145,6 +147,11 @@ import { TabLauncherMenu } from './workspace/TabLauncherMenu';
 import { buildLauncherActions, type LauncherContext } from './workspace/tab-launcher';
 import { SideChatTab, type ActiveConversationChatState } from './workspace/SideChatTab';
 import { TerminalViewer } from './workspace/TerminalViewer';
+import { CanvasWorkspaceView } from './canvas/CanvasWorkspaceView';
+import {
+  pruneResourceTabsForCanvas,
+  resolveWorkspaceOpenInCanvasMode,
+} from './canvas/canvas-viewport';
 import { CURATED_PLUGIN_IDS_BY_CHIP, curatedPluginPriority } from './plugins-home/curatedPriority';
 import {
   extractCategories,
@@ -2236,8 +2243,47 @@ export function FileWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slideNavRequest]);
 
-  function openFile(name: string, options?: { forcePersist?: boolean }) {
+  const [canvasFocusRequest, setCanvasFocusRequest] = useState<{ file: string; nonce: number } | null>(null);
+
+  function openCanvasTab() {
+    afterActiveManualEditSettles(() => {
+      setUploadError(null);
+      const currentTabs = tabsStateRef.current.tabs;
+      const nextTabs = pruneResourceTabsForCanvas(currentTabs);
+      commitTabsState(workspaceTabsState(nextTabs, CANVAS_TAB_ID, browserTabs));
+      setActiveTab(CANVAS_TAB_ID);
+    });
+  }
+
+  // When Canvas Mode is active (including after reload or restoring persisted
+  // tabs from a prior session), prune standalone project resource file tabs so
+  // the tab strip stays uncluttered while every resource lives on the Canvas.
+  useEffect(() => {
+    if (!isCanvasTabId(activeTab)) return;
+    const currentTabs = tabsStateRef.current.tabs;
+    const nextTabs = pruneResourceTabsForCanvas(currentTabs);
+    if (
+      nextTabs.length !== currentTabs.length
+      || nextTabs.some((tab, idx) => tab !== currentTabs[idx])
+    ) {
+      commitTabsState(workspaceTabsState(nextTabs, CANVAS_TAB_ID, browserTabs));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
+
+  function openFile(name: string, options?: { forcePersist?: boolean; allowTabInCanvas?: boolean }) {
     if (name === activeTab) return;
+    if (isCanvasTabId(name)) {
+      openCanvasTab();
+      return;
+    }
+    const canvasRoute = resolveWorkspaceOpenInCanvasMode(isCanvasTabId(activeTab), name, {
+      allowTabInCanvas: options?.allowTabInCanvas,
+    });
+    if (canvasRoute.action === 'canvas-focus' && canvasRoute.focusFile) {
+      setCanvasFocusRequest({ file: canvasRoute.focusFile, nonce: Date.now() });
+      return;
+    }
     afterActiveManualEditSettles(() => {
       setUploadError(null);
       // Read from the ref after the async edit flush so a concurrent tab update
@@ -2267,6 +2313,11 @@ export function FileWorkspace({
   // duplicated, which is what makes a re-open of something the turn already
   // surfaced mid-stream a no-op.
   function openFiles(names: readonly string[], focusName: string) {
+    const canvasRoute = resolveWorkspaceOpenInCanvasMode(isCanvasTabId(activeTab), focusName);
+    if (canvasRoute.action === 'canvas-focus' && canvasRoute.focusFile) {
+      setCanvasFocusRequest({ file: canvasRoute.focusFile, nonce: Date.now() });
+      return;
+    }
     afterActiveManualEditSettles(() => {
       setUploadError(null);
       const currentTabs = tabsStateRef.current.tabs;
@@ -3492,6 +3543,7 @@ export function FileWorkspace({
 
   const activeTabHasRenderableSurface =
     (activeTab === DESIGN_SYSTEM_TAB && Boolean(designSystemProject))
+    || isCanvasTabId(activeTab)
     || (isBrowserTabId(activeTab) && browserTabs.some((tab) => tab.id === activeTab))
     || isTerminalTabId(activeTab)
     || (isSideChatTabId(activeTab) && Boolean(chatConfig) && Boolean(chatAgentsById))
@@ -3648,6 +3700,14 @@ export function FileWorkspace({
         tabId: tab.id,
         ...(tab.title ? { title: tab.title } : {}),
         ...(url ? { url } : {}),
+      };
+    }
+    if (isCanvasTabId(activeTab)) {
+      return {
+        id: 'workspace:canvas',
+        kind: 'canvas',
+        label: t('canvas.tabTitle'),
+        tabId: activeTab,
       };
     }
     if (isTerminalTabId(activeTab)) {
@@ -3880,6 +3940,16 @@ export function FileWorkspace({
       }
 
       const name = entry.name;
+      if (isCanvasTabId(name)) {
+        push({
+          id: 'workspace:canvas',
+          kind: 'canvas',
+          label: t('canvas.tabTitle'),
+          tabId: name,
+        });
+        continue;
+      }
+
       if (isTerminalTabId(name)) {
         const terminalId = terminalIdFromTabId(name);
         const ordinal = terminalTabNames.indexOf(name) + 1;
@@ -4046,6 +4116,7 @@ export function FileWorkspace({
     createSketch: () => void startNewSketch(),
     createDocument: () => void createMarkdownDocument(),
     uploadDesignFiles: () => fileInputRef.current?.click(),
+    openCanvas: () => openCanvasTab(),
     // Terminal needs only the project id — spawn the PTY here and hand the
     // resulting session id back so the launcher opens a terminal:<id> tab.
     // Surface a toast when the daemon can't start one (e.g. node-pty not
@@ -4231,12 +4302,15 @@ export function FileWorkspace({
             const onDisk = visibleFiles.find((f) => f.name === name);
             const liveArtifact = liveArtifactEntries.find((entry) => entry.tabId === name);
             const kind = liveArtifact ? 'live-artifact' : onDisk?.kind ?? (isSketchName(name) ? 'sketch' : 'text');
+            const isCanvas = isCanvasTabId(name);
             const isTerminal = isTerminalTabId(name);
             const isSideChat = isSideChatTabId(name);
             // Terminal and side-chat tabs are not files: give them a friendly
             // label + glyph instead of the raw `terminal:<id>` / `chat:<id>` id.
             let label: string;
-            if (isTerminal) {
+            if (isCanvas) {
+              label = t('canvas.tabTitle');
+            } else if (isTerminal) {
               // Number multiple terminals so the tabs stay distinguishable.
               const ordinal = tabNames.filter(isTerminalTabId).indexOf(name) + 1;
               label =
@@ -4251,18 +4325,20 @@ export function FileWorkspace({
             } else {
               label = `${liveArtifact?.title ?? name}${dirtyMark}`;
             }
-            const iconNameOverride: IconName | undefined = isTerminal
-              ? 'terminal'
-              : isSideChat
-                ? 'comment'
-                : undefined;
+            const iconNameOverride: IconName | undefined = isCanvas
+              ? 'artboard'
+              : isTerminal
+                ? 'terminal'
+                : isSideChat
+                  ? 'comment'
+                  : undefined;
             const handlers = tabHandlersFor(name);
             // The sync badge only makes sense on a real design-file tab: a
             // terminal / side-chat tab has no on-disk content to sync, and a
             // live artifact is baked output, not the source file being pulled
             // or published.
             const tabSyncBadge =
-              fileSyncBadge && !isTerminal && !isSideChat && !liveArtifact
+              fileSyncBadge && !isCanvas && !isTerminal && !isSideChat && !liveArtifact
                 ? fileSyncBadge
                 : null;
             return (
@@ -4312,6 +4388,23 @@ export function FileWorkspace({
         {/* Pinned to the right for project/file actions; the tab launcher sits
             next to the file tabs so its spatial relationship stays clear. */}
         <div className="ws-tabs-actions">
+          {!initialMaterializationPending
+          && !isCanvasTabId(activeTab)
+          && (activeViewerFile?.kind === 'html'
+            || visibleFiles.some((f) => f.kind === 'html' || f.kind === 'image' || f.name === 'canvas.json')) ? (
+            <button
+              type="button"
+              className="icon-only ws-tab-add od-tooltip"
+              data-testid="workspace-switch-to-canvas"
+              title={t('canvas.switchToCanvas')}
+              data-tooltip={t('canvas.switchToCanvas')}
+              data-tooltip-placement="bottom"
+              aria-label={t('canvas.switchToCanvas')}
+              onClick={() => openCanvasTab()}
+            >
+              <Icon name="grid-4" size={15} />
+            </button>
+          ) : null}
           {!initialMaterializationPending && fileActionsBefore ? (
             <div className="ws-tabs-file-actions-before">{fileActionsBefore}</div>
           ) : null}
@@ -4671,6 +4764,22 @@ export function FileWorkspace({
           ) : (
             <div className="viewer-empty">{t('workspace.loadingSketch')}</div>
           )
+        ) : isCanvasTabId(activeTab) ? (
+          <CanvasWorkspaceView
+            projectId={projectId}
+            projectName={projectName}
+            files={visibleFiles}
+            filesRefreshKey={filesRefreshKey}
+            workspaceContext={workspaceContext}
+            previewComments={previewComments}
+            readOnly={viewerOnly}
+            focusRequest={canvasFocusRequest}
+            onRefreshFiles={refreshFilesWithoutResult}
+            onOpenFileAsTab={(fileName) => openFile(fileName, { forcePersist: true, allowTabInCanvas: true })}
+            onSavePreviewComment={onSavePreviewComment}
+            onSendBoardCommentAttachments={onSendBoardCommentAttachments}
+            renderFocusedFileViewer={(file) => renderFileViewer(file, true)}
+          />
         ) : isSideChatTabId(activeTab) && chatConfig && chatAgentsById ? (
           <SideChatTab
             key={`${projectId}:${activeTab}`}
@@ -7134,6 +7243,7 @@ function isPrimaryWorkspaceTab(
 ): boolean {
   if (
     isBrowserTabId(name)
+    || isCanvasTabId(name)
     || isTerminalTabId(name)
     || isSideChatTabId(name)
     || name === DESIGN_SYSTEM_TAB

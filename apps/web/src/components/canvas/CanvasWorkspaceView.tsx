@@ -1,4 +1,5 @@
 import {
+  startTransition,
   useCallback,
   useEffect,
   useMemo,
@@ -6,12 +7,12 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
-  type WheelEvent as ReactWheelEvent,
 } from 'react';
 import { Button } from '@open-design/components';
 import {
   DEFAULT_CANVAS_PAGE_ID,
   DEFAULT_CANVAS_PAGE_NAME,
+  deriveAutoCanvasManifest,
   type CanvasArtboard,
   type CanvasManifest,
   type ChatCommentAttachment,
@@ -34,31 +35,47 @@ import type { CommentSendResult } from '../comment-send-result';
 import { STAGE_ATTACHMENT_EVENT, type StageAttachmentEventDetail } from '../ChatComposer';
 import { Icon } from '../Icon';
 import type { CanvasPickedElement } from './artboard-inspect-bridge';
-import { CanvasArtboardFrame, type CanvasTool } from './CanvasArtboardFrame';
+import {
+  CanvasArtboardFrame,
+  type CanvasArtboardLocalAnnotation,
+  type CanvasTool,
+} from './CanvasArtboardFrame';
 import { CanvasToolbarCapsule } from './CanvasToolbarCapsule';
 import {
+  buildProjectCanvasGridLayout,
   CANVAS_ZOOM_PRESETS,
+  canvasToArtboardLocal,
   computeArtboardsBounds,
   computeFitTransform,
   computeSingleFocusScale,
-  isArtboardInViewport,
+  findArtboardContainingPoint,
+  getViewportWorldRect,
+  isArtboardInWorldRect,
+  isImageFilePath,
   screenToCanvas,
+  shouldSyncViewportWindow,
   zoomAroundPoint,
+  type CanvasArtboardChild,
+  type CanvasResolvedArtboard,
   type CanvasTransform,
   type SingleFocusScaleMode,
 } from './canvas-viewport';
+import {
+  CANVAS_LAYOUT_WORKER_THRESHOLD,
+  computeProjectCanvasGridLayoutAsync,
+} from './canvas-layout-worker';
 import styles from './CanvasWorkspaceView.module.css';
 
-interface CanvasAnnotation {
-  id: string;
-  kind: 'draw' | 'rect' | 'ellipse';
-  points?: Array<{ x: number; y: number }>;
-  x?: number;
-  y?: number;
-  width?: number;
-  height?: number;
-  artboardId?: string;
+const EMPTY_ANNOTATIONS: readonly CanvasArtboardLocalAnnotation[] = [];
+const EMPTY_COMMENTS: readonly PreviewComment[] = [];
+const VIEWPORT_OVERSCAN_PX = 480;
+const GESTURE_SETTLE_MS = 140;
+
+function computeHeaderCounterScale(scale: number): number {
+  return Math.min(2.2, Math.max(1, 1 / Math.max(scale, 0.32)));
 }
+
+type CanvasAnnotation = CanvasArtboardLocalAnnotation;
 
 interface PendingCommentAnchor {
   artboard: CanvasArtboard;
@@ -75,14 +92,17 @@ export interface CanvasWorkspaceViewProps {
   previewComments: PreviewComment[];
   readOnly: boolean;
   initialFocusFile?: string | null;
+  /** External request to focus/pan to a file on the canvas without spawning a separate workspace tab. */
+  focusRequest?: { file: string; nonce: number } | null;
   onRefreshFiles: () => void;
   onOpenFileAsTab: (fileName: string) => void;
-  onSavePreviewComment?: (input: {
-    target: PreviewCommentTarget;
-    note: string;
-    xPct: number;
-    yPct: number;
-  }) => Promise<unknown> | unknown;
+  onSavePreviewComment?: (
+    target: PreviewCommentTarget,
+    note: string,
+    attachAfterSave: boolean,
+    images?: File[],
+    commentId?: string,
+  ) => Promise<PreviewComment | null>;
   onSendBoardCommentAttachments?: (
     attachments: ChatCommentAttachment[],
     images?: File[],
@@ -101,6 +121,7 @@ export function CanvasWorkspaceView({
   previewComments,
   readOnly,
   initialFocusFile,
+  focusRequest,
   onRefreshFiles,
   onOpenFileAsTab,
   onSavePreviewComment,
@@ -109,6 +130,8 @@ export function CanvasWorkspaceView({
 }: CanvasWorkspaceViewProps) {
   const t = useT();
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const worldRef = useRef<HTMLDivElement | null>(null);
+  const zoomLabelRef = useRef<HTMLSpanElement | null>(null);
   const singleStageRef = useRef<HTMLDivElement | null>(null);
 
   const [manifest, setManifest] = useState<CanvasManifest | null>(null);
@@ -116,15 +139,135 @@ export function CanvasWorkspaceView({
   const [activePageId, setActivePageId] = useState<string>(DEFAULT_CANVAS_PAGE_ID);
   const [viewMode, setViewMode] = useState<'canvas' | 'single'>('canvas');
   const [selectedArtboardId, setSelectedArtboardId] = useState<string | null>(null);
+  const [selectedTileFile, setSelectedTileFile] = useState<string | null>(null);
+  const [assetGridOffsets, setAssetGridOffsets] = useState<Record<string, { x: number; y: number }>>({});
   const [pickedElement, setPickedElement] = useState<CanvasPickedElement | null>(null);
   const [activeTool, setActiveTool] = useState<CanvasTool>('select');
   const [interactiveMode, setInteractiveMode] = useState(false);
   const [spacePressed, setSpacePressed] = useState(false);
   const [panning, setPanning] = useState(false);
 
-  const [transform, setTransform] = useState<CanvasTransform>({ x: 48, y: 64, scale: 0.4 });
+  // Committed camera state drives virtualization windows, settled header
+  // counter-scaling, and zoom menu highlight. Live pan/zoom updates bypass
+  // React via `transformRef` + coalesced rAF writes to `worldRef.current`.
+  const initialTransform: CanvasTransform = { x: 48, y: 64, scale: 0.4 };
+  const [transform, setTransform] = useState<CanvasTransform>(initialTransform);
+  const transformRef = useRef<CanvasTransform>(initialTransform);
+  const committedTransformRef = useRef<CanvasTransform>(initialTransform);
+  const zoomRef = useRef<number>(initialTransform.scale);
+  const cameraRafRef = useRef<number | null>(null);
+  const gestureSettleTimerRef = useRef<number | null>(null);
+
   const [stageSize, setStageSize] = useState({ width: 1000, height: 700 });
+  const stageSizeRef = useRef(stageSize);
+  stageSizeRef.current = stageSize;
+  const stageOriginRef = useRef({ left: 0, top: 0 });
   const hasAutoFittedRef = useRef(false);
+
+  const applyCameraImmediate = useCallback(
+    (next: CanvasTransform, options?: { gesturing?: boolean; isZoom?: boolean }) => {
+      transformRef.current = next;
+      zoomRef.current = next.scale;
+
+      const writeDom = () => {
+        cameraRafRef.current = null;
+        const cur = transformRef.current;
+        const worldEl = worldRef.current;
+        if (worldEl) {
+          worldEl.style.transform = `translate3d(${cur.x}px, ${cur.y}px, 0) scale(${cur.scale})`;
+          if (!options?.gesturing) {
+            worldEl.style.setProperty(
+              '--canvas-header-scale',
+              computeHeaderCounterScale(cur.scale).toFixed(3),
+            );
+          }
+        }
+        const labelEl = zoomLabelRef.current;
+        if (labelEl) {
+          const text = `${Math.round(cur.scale * 100)}%`;
+          if (labelEl.textContent !== text) labelEl.textContent = text;
+        }
+      };
+
+      if (!options?.gesturing) {
+        if (cameraRafRef.current !== null) {
+          cancelAnimationFrame(cameraRafRef.current);
+          cameraRafRef.current = null;
+        }
+        if (gestureSettleTimerRef.current !== null) {
+          window.clearTimeout(gestureSettleTimerRef.current);
+          gestureSettleTimerRef.current = null;
+        }
+        if (stageRef.current?.dataset.gesturing) {
+          delete stageRef.current.dataset.gesturing;
+        }
+        writeDom();
+        committedTransformRef.current = next;
+        setTransform(next);
+        return;
+      }
+
+      // Active wheel/drag gesture: update GPU transform in coalesced rAF with
+      // ZERO React re-renders unless newly revealed offscreen tiles need streaming.
+      if (stageRef.current && stageRef.current.dataset.gesturing !== 'true') {
+        stageRef.current.dataset.gesturing = 'true';
+      }
+      if (cameraRafRef.current === null) {
+        cameraRafRef.current = requestAnimationFrame(writeDom);
+      }
+
+      // Zooming IN never reveals new tiles (everything visible is already mounted),
+      // so defer pruning offscreen tiles until gesture settles for flat 120 FPS.
+      // Zooming OUT or panning far streams newly revealed tiles via startTransition.
+      const committed = committedTransformRef.current;
+      const needsWindowSync = options.isZoom
+        ? next.scale < committed.scale * 0.65
+        : shouldSyncViewportWindow(
+            committed,
+            next,
+            stageSizeRef.current.width,
+            stageSizeRef.current.height,
+            VIEWPORT_OVERSCAN_PX * 0.6,
+            0.35,
+          );
+      if (needsWindowSync) {
+        committedTransformRef.current = next;
+        startTransition(() => {
+          setTransform(next);
+        });
+      }
+
+      if (gestureSettleTimerRef.current !== null) {
+        window.clearTimeout(gestureSettleTimerRef.current);
+      }
+      gestureSettleTimerRef.current = window.setTimeout(() => {
+        gestureSettleTimerRef.current = null;
+        if (stageRef.current?.dataset.gesturing) {
+          delete stageRef.current.dataset.gesturing;
+        }
+        const settled = transformRef.current;
+        if (worldRef.current) {
+          worldRef.current.style.setProperty(
+            '--canvas-header-scale',
+            computeHeaderCounterScale(settled.scale).toFixed(3),
+          );
+        }
+        committedTransformRef.current = settled;
+        startTransition(() => {
+          setTransform(settled);
+        });
+      }, GESTURE_SETTLE_MS);
+    },
+    [],
+  );
+
+  useEffect(
+    () => () => {
+      if (cameraRafRef.current !== null) cancelAnimationFrame(cameraRafRef.current);
+      if (gestureSettleTimerRef.current !== null) window.clearTimeout(gestureSettleTimerRef.current);
+    },
+    [],
+  );
 
   // Single-artboard focus zoom bar (`填满 | 适应 | 100%`)
   const [singleZoomMode, setSingleZoomMode] = useState<SingleFocusScaleMode>('fit');
@@ -152,6 +295,8 @@ export function CanvasWorkspaceView({
   useEffect(() => {
     hasAutoFittedRef.current = false;
     setPickedElement(null);
+    setSelectedTileFile(null);
+    setAssetGridOffsets({});
     setAnnotations([]);
     setPendingComment(null);
   }, [projectId]);
@@ -160,14 +305,24 @@ export function CanvasWorkspaceView({
   useEffect(() => {
     const el = stageRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
+    const syncOrigin = () => {
+      const box = el.getBoundingClientRect();
+      stageOriginRef.current = { left: box.left, top: box.top };
+    };
+    syncOrigin();
     const ro = new ResizeObserver((entries) => {
       const rect = entries[0]?.contentRect;
+      syncOrigin();
       if (rect && rect.width > 0 && rect.height > 0) {
         setStageSize({ width: rect.width, height: rect.height });
       }
     });
     ro.observe(el);
-    return () => ro.disconnect();
+    window.addEventListener('resize', syncOrigin);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', syncOrigin);
+    };
   }, [viewMode]);
 
   useEffect(() => {
@@ -183,7 +338,8 @@ export function CanvasWorkspaceView({
     return () => ro.disconnect();
   }, [viewMode]);
 
-  // Load canvas manifest from daemon
+  // Load canvas manifest from daemon, falling back to local auto-derivation if
+  // the daemon route is temporarily unreachable so pages/images still appear.
   const reloadCanvas = useCallback(async () => {
     try {
       const res = await fetchProjectCanvas(projectId, workspaceContext);
@@ -193,11 +349,14 @@ export function CanvasWorkspaceView({
         return res.manifest.pages[0]?.id ?? DEFAULT_CANVAS_PAGE_ID;
       });
     } catch {
-      // Keep existing manifest if background refresh transiently fails
+      setManifest((prev) => {
+        if (prev && prev.pages.some((p) => p.artboards.length > 0)) return prev;
+        return deriveAutoCanvasManifest(files);
+      });
     } finally {
       setLoading(false);
     }
-  }, [projectId, workspaceContext]);
+  }, [files, projectId, workspaceContext]);
 
   useEffect(() => {
     void reloadCanvas();
@@ -208,7 +367,89 @@ export function CanvasWorkspaceView({
     return manifest.pages.find((p) => p.id === activePageId) ?? manifest.pages[0] ?? null;
   }, [manifest, activePageId]);
 
-  const artboards = activePage?.artboards ?? [];
+  const manifestArtboards = activePage?.artboards ?? [];
+
+  const layoutLabels = useMemo(
+    () => ({
+      images: t('designFiles.sectionImages'),
+      scripts: t('designFiles.sectionScripts'),
+      texts: t('designFiles.kindText'),
+      fonts: 'Fonts',
+      media: t('designFiles.kindBinary'),
+      files: t('designFiles.sectionOther'),
+    }),
+    [t],
+  );
+
+  // Adaptive layout engine:
+  // - Small/medium projects (< 1,500 files): single-pass sync (<0.2ms, zero IPC overhead).
+  // - Large projects (>= 1,500 files): off-main-thread Web Worker so UI never blocks.
+  const [workerBaseLayout, setWorkerBaseLayout] = useState<CanvasResolvedArtboard[] | null>(null);
+  const useWorkerLayout = files.length >= CANVAS_LAYOUT_WORKER_THRESHOLD;
+
+  useEffect(() => {
+    if (!useWorkerLayout) {
+      setWorkerBaseLayout(null);
+      return;
+    }
+    let cancelled = false;
+    void computeProjectCanvasGridLayoutAsync(manifestArtboards, files, layoutLabels).then(
+      (layout) => {
+        if (!cancelled) setWorkerBaseLayout(layout);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [files, layoutLabels, manifestArtboards, useWorkerLayout]);
+
+  const baseResolvedArtboards = useMemo<CanvasResolvedArtboard[]>(() => {
+    if (useWorkerLayout) {
+      return workerBaseLayout ?? [];
+    }
+    return buildProjectCanvasGridLayout(manifestArtboards, files, layoutLabels);
+  }, [files, layoutLabels, manifestArtboards, useWorkerLayout, workerBaseLayout]);
+
+  const resolvedArtboards = useMemo<CanvasResolvedArtboard[]>(() => {
+    if (Object.keys(assetGridOffsets).length === 0) return baseResolvedArtboards;
+    return baseResolvedArtboards.map((entry) => {
+      const custom = assetGridOffsets[entry.artboard.id];
+      if (!entry.isAssetGrid || !custom) return entry;
+      return {
+        ...entry,
+        artboard: { ...entry.artboard, x: custom.x, y: custom.y },
+      };
+    });
+  }, [assetGridOffsets, baseResolvedArtboards]);
+
+  const artboards = useMemo(
+    () => resolvedArtboards.map((item) => item.artboard),
+    [resolvedArtboards],
+  );
+
+  // External focus request from FileWorkspace (when Canvas Mode suppresses new
+  // standalone file tabs and routes the resource onto the Canvas instead).
+  useEffect(() => {
+    if (!focusRequest?.file || resolvedArtboards.length === 0) return;
+    const match = resolvedArtboards.find(
+      (entry) =>
+        entry.artboard.file === focusRequest.file
+        || entry.children.some((child) => child.file === focusRequest.file),
+    );
+    if (!match) return;
+    setSelectedArtboardId(match.artboard.id);
+    setSelectedTileFile(focusRequest.file);
+    setViewMode('canvas');
+    if (stageSize.width > 0 && stageSize.height > 0) {
+      applyCameraImmediate(
+        computeFitTransform(
+          computeArtboardsBounds([match.artboard]),
+          stageSize.width,
+          stageSize.height,
+        ),
+      );
+    }
+  }, [applyCameraImmediate, focusRequest, resolvedArtboards, stageSize.height, stageSize.width]);
 
   // Sync selected artboard when artboards or initialFocusFile change
   useEffect(() => {
@@ -217,16 +458,21 @@ export function CanvasWorkspaceView({
       return;
     }
     if (initialFocusFile) {
-      const byFile = artboards.find((a) => a.file === initialFocusFile);
+      const byFile = resolvedArtboards.find(
+        (entry) =>
+          entry.artboard.file === initialFocusFile
+          || entry.children.some((c) => c.file === initialFocusFile),
+      );
       if (byFile) {
-        setSelectedArtboardId(byFile.id);
+        setSelectedArtboardId(byFile.artboard.id);
+        setSelectedTileFile(initialFocusFile);
         return;
       }
     }
     setSelectedArtboardId((prev) =>
       prev && artboards.some((a) => a.id === prev) ? prev : artboards[0]!.id,
     );
-  }, [artboards, initialFocusFile]);
+  }, [artboards, initialFocusFile, resolvedArtboards]);
 
   const selectedArtboard = useMemo(
     () => artboards.find((a) => a.id === selectedArtboardId) ?? artboards[0] ?? null,
@@ -238,35 +484,48 @@ export function CanvasWorkspaceView({
     if (hasAutoFittedRef.current) return;
     if (artboards.length === 0 || stageSize.width <= 0 || stageSize.height <= 0) return;
     const bounds = computeArtboardsBounds(artboards);
-    setTransform(computeFitTransform(bounds, stageSize.width, stageSize.height));
+    applyCameraImmediate(computeFitTransform(bounds, stageSize.width, stageSize.height));
     hasAutoFittedRef.current = true;
-  }, [artboards, stageSize.width, stageSize.height]);
+  }, [applyCameraImmediate, artboards, stageSize.width, stageSize.height]);
+
+  // Visible world-space viewport rect (with overscan) shared across artboard &
+  // tile-level spatial virtualization.
+  const viewportWorldRect = useMemo(
+    () => getViewportWorldRect(transform, stageSize.width, stageSize.height, VIEWPORT_OVERSCAN_PX),
+    [transform, stageSize.width, stageSize.height],
+  );
 
   // Compute which artboards are currently in viewport (with generous overscan)
   const visibleArtboardIds = useMemo(() => {
     const ids = new Set<string>();
     for (const ab of artboards) {
-      if (isArtboardInViewport(ab, transform, stageSize.width, stageSize.height, 360)) {
+      if (isArtboardInWorldRect(ab, viewportWorldRect)) {
         ids.add(ab.id);
       }
     }
     return ids;
-  }, [artboards, transform, stageSize.width, stageSize.height]);
+  }, [artboards, viewportWorldRect]);
 
-  // Fetch HTML source lazily for in-viewport artboards
+  // Fetch HTML source lazily for in-viewport page artboards
   useEffect(() => {
     if (viewMode !== 'canvas') return;
     let cancelled = false;
-    const filesToFetch = artboards
-      .filter((ab) => visibleArtboardIds.has(ab.id))
-      .map((ab) => ab.file);
+    const filesToFetch = resolvedArtboards
+      .filter(
+        (entry) =>
+          !entry.isAssetGrid
+          && visibleArtboardIds.has(entry.artboard.id)
+          && entry.artboard.file
+          && !isImageFilePath(entry.artboard.file),
+      )
+      .map((entry) => entry.artboard.file);
     if (filesToFetch.length === 0) return;
 
     void Promise.all(
       filesToFetch.map(async (filePath) => {
         try {
-          const text = await fetchProjectFileText(projectId, filePath, workspaceContext);
-          if (!cancelled) {
+          const text = await fetchProjectFileText(projectId, filePath, { workspaceContext });
+          if (!cancelled && text != null) {
             setHtmlByFile((prev) => (prev[filePath] === text ? prev : { ...prev, [filePath]: text }));
           }
         } catch {
@@ -317,7 +576,7 @@ export function CanvasWorkspaceView({
           break;
         case '0': {
           const bounds = computeArtboardsBounds(artboards);
-          setTransform(computeFitTransform(bounds, stageSize.width, stageSize.height));
+          applyCameraImmediate(computeFitTransform(bounds, stageSize.width, stageSize.height));
           break;
         }
         case 'escape':
@@ -340,48 +599,72 @@ export function CanvasWorkspaceView({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [artboards, stageSize.width, stageSize.height]);
+  }, [applyCameraImmediate, artboards, stageSize.width, stageSize.height]);
 
   const fitAll = useCallback(() => {
     const bounds = computeArtboardsBounds(artboards);
-    setTransform(computeFitTransform(bounds, stageSize.width, stageSize.height));
+    applyCameraImmediate(computeFitTransform(bounds, stageSize.width, stageSize.height));
     setZoomMenuOpen(false);
-  }, [artboards, stageSize.width, stageSize.height]);
+  }, [applyCameraImmediate, artboards, stageSize.width, stageSize.height]);
 
   const fitSelected = useCallback(() => {
     if (!selectedArtboard) return;
     const bounds = computeArtboardsBounds([selectedArtboard]);
-    setTransform(computeFitTransform(bounds, stageSize.width, stageSize.height));
+    applyCameraImmediate(computeFitTransform(bounds, stageSize.width, stageSize.height));
     setZoomMenuOpen(false);
-  }, [selectedArtboard, stageSize.width, stageSize.height]);
+  }, [applyCameraImmediate, selectedArtboard, stageSize.width, stageSize.height]);
 
   const setZoomPreset = useCallback(
     (scale: number) => {
-      setTransform((prev) =>
-        zoomAroundPoint(prev, scale, stageSize.width / 2, stageSize.height / 2),
+      applyCameraImmediate(
+        zoomAroundPoint(transformRef.current, scale, stageSize.width / 2, stageSize.height / 2),
       );
       setZoomMenuOpen(false);
     },
-    [stageSize.width, stageSize.height],
+    [applyCameraImmediate, stageSize.width, stageSize.height],
   );
 
-  // Wheel: Ctrl/Meta/pinch zooms around pointer; normal wheel pans smoothly
-  const handleStageWheel = (e: ReactWheelEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const rect = e.currentTarget.getBoundingClientRect();
-    const pointerX = e.clientX - rect.left;
-    const pointerY = e.clientY - rect.top;
-    if (e.ctrlKey || e.metaKey) {
-      const zoomFactor = Math.exp(-e.deltaY * 0.008);
-      setTransform((prev) => zoomAroundPoint(prev, prev.scale * zoomFactor, pointerX, pointerY));
-    } else {
-      setTransform((prev) => ({
-        ...prev,
-        x: prev.x - e.deltaX,
-        y: prev.y - e.deltaY,
-      }));
-    }
-  };
+  // Wheel: attach native `{ passive: false }` listener so Ctrl/Meta/pinch zoom
+  // and pan can cleanly preventDefault without passive-listener console errors,
+  // and route directly into the imperative rAF GPU camera pipeline with zero
+  // per-event layout reads (`getBoundingClientRect` is cached via ResizeObserver).
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || viewMode !== 'canvas') return;
+    const refreshOrigin = () => {
+      const box = el.getBoundingClientRect();
+      stageOriginRef.current = { left: box.left, top: box.top };
+    };
+    refreshOrigin();
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const cur = transformRef.current;
+      if (e.ctrlKey || e.metaKey) {
+        const pointerX = e.clientX - stageOriginRef.current.left;
+        const pointerY = e.clientY - stageOriginRef.current.top;
+        const zoomFactor = Math.exp(-e.deltaY * 0.008);
+        applyCameraImmediate(
+          zoomAroundPoint(cur, cur.scale * zoomFactor, pointerX, pointerY),
+          { gesturing: true, isZoom: true },
+        );
+      } else {
+        applyCameraImmediate(
+          {
+            scale: cur.scale,
+            x: cur.x - e.deltaX,
+            y: cur.y - e.deltaY,
+          },
+          { gesturing: true, isZoom: false },
+        );
+      }
+    };
+    el.addEventListener('pointerenter', refreshOrigin, { passive: true });
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      el.removeEventListener('pointerenter', refreshOrigin);
+      el.removeEventListener('wheel', onWheel);
+    };
+  }, [applyCameraImmediate, viewMode]);
 
   // Stage pointer-down: pan (hand/Space/middle-click) or draw/shape annotations
   const handleStagePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -396,17 +679,21 @@ export function CanvasWorkspaceView({
       setPanning(true);
       const startX = e.clientX;
       const startY = e.clientY;
-      const originX = transform.x;
-      const originY = transform.y;
+      const originX = transformRef.current.x;
+      const originY = transformRef.current.y;
       const onMove = (ev: PointerEvent) => {
-        setTransform((prev) => ({
-          ...prev,
-          x: originX + (ev.clientX - startX),
-          y: originY + (ev.clientY - startY),
-        }));
+        applyCameraImmediate(
+          {
+            scale: transformRef.current.scale,
+            x: originX + (ev.clientX - startX),
+            y: originY + (ev.clientY - startY),
+          },
+          { gesturing: true },
+        );
       };
       const onUp = () => {
         setPanning(false);
+        applyCameraImmediate(transformRef.current);
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
       };
@@ -417,14 +704,15 @@ export function CanvasWorkspaceView({
 
     if (activeTool === 'draw' || activeTool === 'rect' || activeTool === 'ellipse') {
       const rect = e.currentTarget.getBoundingClientRect();
-      const startPt = screenToCanvas(e.clientX - rect.left, e.clientY - rect.top, transform);
-      const hitArtboard = artboards.find(
-        (ab) =>
-          startPt.x >= ab.x
-          && startPt.x <= ab.x + ab.width
-          && startPt.y >= ab.y
-          && startPt.y <= ab.y + ab.height,
+      const startWorld = screenToCanvas(
+        e.clientX - rect.left,
+        e.clientY - rect.top,
+        transformRef.current,
       );
+      const hitArtboard = findArtboardContainingPoint(artboards, startWorld.x, startWorld.y);
+      const toLocal = (world: { x: number; y: number }) =>
+        hitArtboard ? canvasToArtboardLocal(world.x, world.y, hitArtboard) : world;
+      const startPt = toLocal(startWorld);
       const id = `ann-${Date.now()}`;
       const initial: CanvasAnnotation =
         activeTool === 'draw'
@@ -442,7 +730,12 @@ export function CanvasWorkspaceView({
       setDraftAnnotation(initial);
 
       const onMove = (ev: PointerEvent) => {
-        const pt = screenToCanvas(ev.clientX - rect.left, ev.clientY - rect.top, transform);
+        const worldPt = screenToCanvas(
+          ev.clientX - rect.left,
+          ev.clientY - rect.top,
+          transformRef.current,
+        );
+        const pt = toLocal(worldPt);
         if (activeTool === 'draw') {
           latest = { ...latest, points: [...(latest.points ?? []), pt] };
         } else {
@@ -483,6 +776,11 @@ export function CanvasWorkspaceView({
   // Artboard drag / resize / rename / create / delete handlers
   const handleArtboardDrag = useCallback(
     (artboardId: string, x: number, y: number, commit: boolean) => {
+      const entry = resolvedArtboards.find((item) => item.artboard.id === artboardId);
+      if (entry?.isAssetGrid) {
+        setAssetGridOffsets((prev) => ({ ...prev, [artboardId]: { x, y } }));
+        return;
+      }
       setManifest((prev) => {
         if (!prev) return prev;
         return {
@@ -501,7 +799,7 @@ export function CanvasWorkspaceView({
           .catch(() => {});
       }
     },
-    [projectId, readOnly, workspaceContext],
+    [projectId, readOnly, resolvedArtboards, workspaceContext],
   );
 
   const handleArtboardResize = useCallback(
@@ -553,20 +851,24 @@ export function CanvasWorkspaceView({
   const handleCreateArtboard = useCallback(
     async (input: { title: string; width: number; height: number; preset?: string }) => {
       if (readOnly) return;
-      const res = await createCanvasArtboard(
-        projectId,
-        {
-          pageId: activePage?.id,
-          title: input.title,
-          width: input.width,
-          height: input.height,
-          preset: input.preset,
-        },
-        workspaceContext,
-      );
-      setManifest(res.manifest);
-      setSelectedArtboardId(res.artboard.id);
-      onRefreshFiles();
+      try {
+        const res = await createCanvasArtboard(
+          projectId,
+          {
+            pageId: activePage?.id,
+            title: input.title,
+            width: input.width,
+            height: input.height,
+            preset: input.preset,
+          },
+          workspaceContext,
+        );
+        setManifest(res.manifest);
+        setSelectedArtboardId(res.artboard.id);
+        onRefreshFiles();
+      } catch (err) {
+        console.warn('[CanvasWorkspaceView] create artboard failed:', err);
+      }
     },
     [activePage?.id, onRefreshFiles, projectId, readOnly, workspaceContext],
   );
@@ -595,14 +897,18 @@ export function CanvasWorkspaceView({
         { id: nextPageId, name: `Page ${nextIdx}`, artboards: [] },
       ],
     };
-    const res = await saveProjectCanvas(
-      projectId,
-      { manifest: nextManifest, baseRevision: manifest.revision, mergeStrategy: 'merge-layout' },
-      workspaceContext,
-    );
-    setManifest(res.manifest);
-    setActivePageId(nextPageId);
-    setPageMenuOpen(false);
+    try {
+      const res = await saveProjectCanvas(
+        projectId,
+        { manifest: nextManifest, baseRevision: manifest.revision, mergeStrategy: 'merge-layout' },
+        workspaceContext,
+      );
+      setManifest(res.manifest);
+      setActivePageId(nextPageId);
+      setPageMenuOpen(false);
+    } catch (err) {
+      console.warn('[CanvasWorkspaceView] add page failed:', err);
+    }
   }, [manifest, projectId, readOnly, workspaceContext]);
 
   const handleExportSingleArtboard = useCallback(
@@ -620,7 +926,11 @@ export function CanvasWorkspaceView({
   );
 
   const handleExportAllArchive = useCallback(() => {
-    void downloadProjectArchive(projectId, projectName || projectId, workspaceContext);
+    void downloadProjectArchive({
+      projectId,
+      fallbackTitle: projectName || projectId,
+      workspaceContext,
+    });
     setExportMenuOpen(false);
   }, [projectId, projectName, workspaceContext]);
 
@@ -650,31 +960,39 @@ export function CanvasWorkspaceView({
     const note = commentDraft.trim();
     if (!note) return;
     const { artboard, localX, localY } = pendingComment;
-    const xPct = Math.max(0, Math.min(1, localX / Math.max(1, artboard.width)));
-    const yPct = Math.max(0, Math.min(1, localY / Math.max(1, artboard.height)));
+    const position = {
+      x: Math.round(localX),
+      y: Math.round(localY),
+      width: 24,
+      height: 24,
+    };
     const target: PreviewCommentTarget = {
       filePath: artboard.file,
-      elementId: `canvas:${artboard.id}:${localX},${localY}`,
+      elementId: `canvas:${artboard.id}:${Math.round(localX)},${Math.round(localY)}`,
       selector: pickedElement?.artboardId === artboard.id ? pickedElement.selector : 'body',
       label: pickedElement?.artboardId === artboard.id
         ? `${artboard.title} › ${pickedElement.label}`
         : `${artboard.title} (${artboard.width}×${artboard.height})`,
       text: pickedElement?.artboardId === artboard.id ? pickedElement.text : '',
+      position,
       htmlHint: pickedElement?.artboardId === artboard.id ? pickedElement.htmlHint : '',
     };
     if (onSavePreviewComment) {
-      await onSavePreviewComment({ target, note, xPct, yPct });
+      await onSavePreviewComment(target, note, false);
     } else if (onSendBoardCommentAttachments) {
       await onSendBoardCommentAttachments([
         {
           id: `canvas-cmt-${Date.now()}`,
+          order: 1,
           filePath: artboard.file,
+          elementId: target.elementId,
           label: target.label,
           selector: target.selector,
-          text: target.text,
+          comment: note,
+          currentText: target.text,
+          pagePosition: position,
           htmlHint: target.htmlHint,
-          note,
-          selectionKind: 'element',
+          selectionKind: pickedElement?.artboardId === artboard.id ? 'element' : 'visual',
         },
       ]);
     }
@@ -701,15 +1019,25 @@ export function CanvasWorkspaceView({
       if (targetArtboard && onSendBoardCommentAttachments && promptText.length > 0) {
         const attachment: ChatCommentAttachment = {
           id: `canvas-ask-${Date.now()}`,
+          order: 1,
           filePath: targetArtboard.file,
+          elementId: pickedElement?.selector || `canvas:${targetArtboard.id}`,
           label: pickedElement
             ? `${targetArtboard.title} › ${pickedElement.label}`
             : `${targetArtboard.title} (${targetArtboard.width}×${targetArtboard.height})`,
           selector: pickedElement?.selector || 'body',
-          text: pickedElement?.text || '',
+          comment: `${note}${annotationSummary}`,
+          currentText: pickedElement?.text || '',
+          pagePosition: pickedElement
+            ? {
+                x: pickedElement.rect.x,
+                y: pickedElement.rect.y,
+                width: pickedElement.rect.width,
+                height: pickedElement.rect.height,
+              }
+            : { x: 0, y: 0, width: targetArtboard.width, height: targetArtboard.height },
           htmlHint: pickedElement?.htmlHint || '',
-          note: `${note}${annotationSummary}`,
-          selectionKind: pickedElement ? 'element' : 'area',
+          selectionKind: pickedElement ? 'element' : 'visual',
         };
         void onSendBoardCommentAttachments([attachment]);
         setAnnotations([]);
@@ -725,7 +1053,7 @@ export function CanvasWorkspaceView({
                 {
                   name: targetArtboard.file,
                   path: targetArtboard.file,
-                  mime: 'text/html',
+                  kind: 'file',
                 },
               ],
             },
@@ -748,18 +1076,50 @@ export function CanvasWorkspaceView({
     return map;
   }, [previewComments]);
 
+  const handleSelectArtboard = useCallback((id: string) => {
+    setSelectedArtboardId(id);
+    setPickedElement((prev) => (prev && prev.artboardId !== id ? null : prev));
+  }, []);
+
+  const handleSelectChildTile = useCallback(
+    (artboardId: string, child: CanvasArtboardChild) => {
+      setSelectedArtboardId(artboardId);
+      setSelectedTileFile(child.file);
+      setPickedElement(null);
+    },
+    [],
+  );
+
+  const handleFocusChildTile = useCallback(
+    (artboardId: string, child: CanvasArtboardChild) => {
+      setSelectedArtboardId(artboardId);
+      setSelectedTileFile(child.file);
+      setViewMode('single');
+    },
+    [],
+  );
+
   const focusedFile: ProjectFile | null = useMemo(() => {
-    if (!selectedArtboard) return null;
+    const selectedResolved = resolvedArtboards.find((r) => r.artboard.id === selectedArtboard?.id);
+    const targetName =
+      (selectedTileFile && selectedResolved?.children.some((c) => c.file === selectedTileFile)
+        ? selectedTileFile
+        : null)
+      ?? selectedResolved?.children[0]?.file
+      ?? selectedArtboard?.file
+      ?? null;
+    if (!targetName) return null;
     return (
-      files.find((f) => f.name === selectedArtboard.file)
+      files.find((f) => f.name === targetName)
       ?? {
-        name: selectedArtboard.file,
-        kind: 'html',
+        name: targetName,
+        kind: isImageFilePath(targetName) ? 'image' : 'html',
+        mime: isImageFilePath(targetName) ? 'image/png' : 'text/html',
         size: 0,
         mtime: Date.now(),
       }
     );
-  }, [files, selectedArtboard]);
+  }, [files, resolvedArtboards, selectedArtboard, selectedTileFile]);
 
   const singleScale = useMemo(() => {
     if (!selectedArtboard) return 1;
@@ -782,6 +1142,27 @@ export function CanvasWorkspaceView({
   const allRenderAnnotations = draftAnnotation
     ? [...annotations, draftAnnotation]
     : annotations;
+
+  const annotationsByArtboard = useMemo(() => {
+    const map = new Map<string, CanvasAnnotation[]>();
+    for (const ann of allRenderAnnotations) {
+      if (!ann.artboardId) continue;
+      const list = map.get(ann.artboardId) ?? [];
+      list.push(ann);
+      map.set(ann.artboardId, list);
+    }
+    return map;
+  }, [allRenderAnnotations]);
+
+  const worldOnlyAnnotations = useMemo(
+    () => allRenderAnnotations.filter((ann) => !ann.artboardId),
+    [allRenderAnnotations],
+  );
+
+  const resolveAssetUrl = useCallback(
+    (filePath: string) => projectRawUrl(projectId, filePath, workspaceContext),
+    [projectId, workspaceContext],
+  );
 
   const baseHref = `/api/projects/${encodeURIComponent(projectId)}/raw/`;
   const zoomPercent = Math.round(transform.scale * 100);
@@ -936,8 +1317,8 @@ export function CanvasWorkspaceView({
           ) : null}
 
           <div className={styles.dropdownWrap}>
-            <button
-              type="button"
+            <Button
+              variant="primary"
               className={styles.exportBtn}
               data-testid="canvas-export-btn"
               onClick={() => {
@@ -947,7 +1328,7 @@ export function CanvasWorkspaceView({
             >
               <Icon name="download" size={13} />
               <span>{t('canvas.export')}</span>
-            </button>
+            </Button>
 
             {exportMenuOpen ? (
               <div className={`${styles.menuPopover} ${styles.menuPopoverRight}`} role="menu">
@@ -980,7 +1361,6 @@ export function CanvasWorkspaceView({
         <div
           ref={stageRef}
           className={stageClass}
-          onWheel={handleStageWheel}
           onPointerDown={handleStagePointerDown}
           onDoubleClick={(e) => {
             if (e.target === e.currentTarget) fitAll();
@@ -1011,47 +1391,64 @@ export function CanvasWorkspaceView({
             </div>
           ) : (
             <div
+              ref={worldRef}
               className={styles.world}
               style={{
-                transform: `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`,
+                transform: `translate3d(${transformRef.current.x}px, ${transformRef.current.y}px, 0) scale(${transformRef.current.scale})`,
+                ['--canvas-header-scale' as string]: computeHeaderCounterScale(transform.scale).toFixed(3),
               }}
             >
-              {artboards.map((artboard) => (
-                <CanvasArtboardFrame
-                  key={artboard.id}
-                  artboard={artboard}
-                  htmlSource={htmlByFile[artboard.file] ?? null}
-                  baseHref={baseHref}
-                  zoom={transform.scale}
-                  inViewport={visibleArtboardIds.has(artboard.id)}
-                  selected={artboard.id === selectedArtboard?.id}
-                  interactiveMode={interactiveMode}
-                  activeTool={activeTool}
-                  pickedElement={pickedElement}
-                  comments={commentsByFile.get(artboard.file) ?? []}
-                  readOnly={readOnly}
-                  onSelect={(id) => {
-                    setSelectedArtboardId(id);
-                    if (pickedElement && pickedElement.artboardId !== id) {
-                      setPickedElement(null);
+              {resolvedArtboards.map(({ artboard, children, isAssetGrid, gridMeta }) => {
+                const isSelected = artboard.id === selectedArtboard?.id;
+                const artboardAnnotations =
+                  annotationsByArtboard.get(artboard.id) ?? EMPTY_ANNOTATIONS;
+                const artboardComments = isAssetGrid
+                  ? EMPTY_COMMENTS
+                  : (commentsByFile.get(artboard.file) ?? EMPTY_COMMENTS);
+                return (
+                  <CanvasArtboardFrame
+                    key={artboard.id}
+                    artboard={artboard}
+                    htmlSource={isAssetGrid ? null : (htmlByFile[artboard.file] ?? null)}
+                    baseHref={baseHref}
+                    childNodes={children}
+                    isAssetGrid={isAssetGrid}
+                    gridMeta={gridMeta}
+                    viewportWorldRect={viewportWorldRect}
+                    selectedChildFile={isSelected ? selectedTileFile : null}
+                    resolveAssetUrl={resolveAssetUrl}
+                    annotations={artboardAnnotations}
+                    zoomRef={zoomRef}
+                    annotationZoom={artboardAnnotations.length > 0 ? transform.scale : 1}
+                    inViewport={visibleArtboardIds.has(artboard.id)}
+                    selected={isSelected}
+                    interactiveMode={interactiveMode}
+                    activeTool={activeTool}
+                    pickedElement={
+                      pickedElement?.artboardId === artboard.id ? pickedElement : null
                     }
-                  }}
-                  onPickElement={setPickedElement}
-                  onFocusSingle={handleFocusSingle}
-                  onExportArtboard={handleExportSingleArtboard}
-                  onRemoveArtboard={handleRemoveArtboard}
-                  onRenameArtboard={handleRenameArtboard}
-                  onDragMove={handleArtboardDrag}
-                  onResizeMove={handleArtboardResize}
-                  onCommentClick={handleCommentClick}
-                  onTextEditRequest={handleTextEditRequest}
-                />
-              ))}
+                    comments={artboardComments}
+                    readOnly={readOnly}
+                    onSelect={handleSelectArtboard}
+                    onSelectChildTile={handleSelectChildTile}
+                    onFocusChildTile={handleFocusChildTile}
+                    onPickElement={setPickedElement}
+                    onFocusSingle={handleFocusSingle}
+                    onExportArtboard={handleExportSingleArtboard}
+                    onRemoveArtboard={handleRemoveArtboard}
+                    onRenameArtboard={handleRenameArtboard}
+                    onDragMove={handleArtboardDrag}
+                    onResizeMove={handleArtboardResize}
+                    onCommentClick={handleCommentClick}
+                    onTextEditRequest={handleTextEditRequest}
+                  />
+                );
+              })}
 
-              {/* Canvas-space SVG Annotation Layer */}
-              {allRenderAnnotations.length > 0 ? (
+              {/* Free-canvas SVG Annotation Layer (only strokes drawn outside every artboard) */}
+              {worldOnlyAnnotations.length > 0 ? (
                 <svg className={styles.annotationSvg} width="1" height="1">
-                  {allRenderAnnotations.map((ann) => {
+                  {worldOnlyAnnotations.map((ann) => {
                     if (ann.kind === 'draw' && ann.points && ann.points.length > 1) {
                       const d = ann.points
                         .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`)
@@ -1159,7 +1556,7 @@ export function CanvasWorkspaceView({
               data-testid="canvas-zoom-pill"
               onClick={() => setZoomMenuOpen((v) => !v)}
             >
-              <span>{zoomPercent}%</span>
+              <span ref={zoomLabelRef}>{zoomPercent}%</span>
               <Icon name="chevron-down" size={12} />
             </button>
             {zoomMenuOpen ? (

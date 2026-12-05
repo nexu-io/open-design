@@ -54,6 +54,8 @@ export interface LauncherContext {
   createDocument?: () => void;
   /** Open the Design Files upload picker. */
   uploadDesignFiles?: () => void;
+  /** Open or focus the multi-artboard Canvas workspace tab. */
+  openCanvas?: () => void;
 }
 
 export interface LauncherAction {
@@ -87,6 +89,17 @@ export const ENABLE_BLANK_PAGE_WORKSPACE_ENTRYPOINT = false;
  */
 export function buildLauncherActions(ctx: LauncherContext): LauncherAction[] {
   const actions: LauncherAction[] = [];
+  if (ctx.openCanvas) {
+    actions.push({
+      id: 'open-canvas',
+      iconName: 'artboard',
+      labelKey: 'canvas.openCanvas',
+      descriptionKey: 'canvas.openCanvasDescription',
+      run: (runCtx) => {
+        runCtx.openCanvas?.();
+      },
+    });
+  }
   if (ENABLE_BLANK_PAGE_WORKSPACE_ENTRYPOINT && ctx.createPage) {
     actions.push({
       id: 'new-page',

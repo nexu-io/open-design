@@ -273,7 +273,11 @@ export function CanvasToolbarCapsule({
           aria-pressed={activeTool === 'text'}
           onClick={() => toolClick('text')}
         >
-          T
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 7V4h16v3" />
+            <path d="M9 20h6" />
+            <path d="M12 4v16" />
+          </svg>
         </button>
 
         {!readOnly ? (
@@ -285,7 +289,12 @@ export function CanvasToolbarCapsule({
             aria-pressed={presetOpen}
             onClick={() => toolClick('artboard')}
           >
-            #
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <line x1="4" y1="9" x2="20" y2="9" />
+              <line x1="4" y1="15" x2="20" y2="15" />
+              <line x1="10" y1="3" x2="8" y2="21" />
+              <line x1="16" y1="3" x2="14" y2="21" />
+            </svg>
           </button>
         ) : null}
 
@@ -341,8 +350,8 @@ export function CanvasToolbarCapsule({
 
         <span className={styles.capsuleDivider} aria-hidden="true" />
 
-        <button
-          type="button"
+        <Button
+          variant="primary"
           className={styles.askAiBtn}
           data-testid="canvas-ask-ai-btn"
           onClick={() => {
@@ -355,7 +364,7 @@ export function CanvasToolbarCapsule({
           {contextBadgeCount > 0 ? (
             <span className={styles.askBadge}>{contextBadgeCount}</span>
           ) : null}
-        </button>
+        </Button>
       </div>
     </div>
   );
