@@ -203,6 +203,14 @@ export type RuntimeAgentDef = {
   reasoningOptions?: RuntimeReasoningOption[];
   supportsImagePaths?: boolean;
   maxPromptArgBytes?: number;
+  // Soft ceiling on the UTF-8 byte size of a single composed prompt delivered
+  // via stdin (`promptViaStdin: true`). Set on adapters whose CLI or upstream
+  // transport tail-truncates oversized single-turn user messages (e.g.
+  // Antigravity's `agy --input-format stream-json`), which would otherwise
+  // chop off `<user_first_prompt>` / the latest `## user` turn at the tail.
+  // When set, prompt composition prunes oldest prior-transcript turns first so
+  // the latest user message stays intact within this budget.
+  maxStdinPromptBytes?: number;
   mcpDiscovery?: string;
   // How the daemon forwards the user's `.od/mcp-config.json` external MCP
   // servers to this runtime at spawn time. The shape of the injection
@@ -350,6 +358,7 @@ export type DetectedAgent = Omit<
   | 'versionProbeTimeoutMs'
   | 'versionPolicy'
   | 'maxPromptArgBytes'
+  | 'maxStdinPromptBytes'
   | 'encodeStdinPrompt'
   | 'env'
   // Runtime timeout fields are spawn-time-only hints consumed by chat-run

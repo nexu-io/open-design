@@ -813,6 +813,7 @@ function stripFns(
     versionPolicy,
     compatibilityProbe,
     maxPromptArgBytes,
+    maxStdinPromptBytes,
     encodeStdinPrompt,
     env,
     inactivityTimeoutMs,

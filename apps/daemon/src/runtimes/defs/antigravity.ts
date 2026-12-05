@@ -319,6 +319,13 @@ export const antigravityAgentDef = {
     return args;
   },
   promptViaStdin: true,
+  // `agy --input-format stream-json` delivers the entire composed prompt as
+  // one NDJSON `user` message and truncates oversized single messages from the
+  // tail — which sits on `<user_first_prompt>` / the latest `## user` turn and
+  // locks the conversation into repeated "your latest message was truncated"
+  // replies. Keep composed prompts within 48 KiB UTF-8 by pruning oldest prior
+  // transcript turns first while always preserving the latest user turn.
+  maxStdinPromptBytes: 48 * 1024,
   encodeStdinPrompt: encodeAntigravityStdinPrompt,
   streamFormat: 'json-event-stream',
   eventParser: 'antigravity',
