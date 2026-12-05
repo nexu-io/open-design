@@ -795,6 +795,40 @@ describe('streamViaDaemon', () => {
     expect(transcript).toContain('small answer');
   });
 
+  it('prunes oldest prior turns to stay within the UTF-8 total budget while preserving the latest user message verbatim', () => {
+    const latestUserReply =
+      '1.以figma 这套调子走，风格调性已经在上版验证过。\n2.figma 这套的入口也不统一，我希望这次能统一控件的底板\n3.整体换血';
+    const transcript = buildDaemonTranscript([
+      { id: '1', role: 'user', content: `OLDEST_TURN ${'旧需求'.repeat(3_500)}` },
+      { id: '2', role: 'assistant', content: `OLD_REPLY ${'旧回复'.repeat(3_500)}` },
+      { id: '3', role: 'user', content: '请分析这份 Figma 设计稿' },
+      { id: '4', role: 'assistant', content: `RECENT_FIGMA_ANALYSIS ${'设计分析'.repeat(1_000)}` },
+      { id: '5', role: 'user', content: latestUserReply },
+    ]);
+
+    expect(transcript).toContain('[OpenDesign omitted');
+    expect(transcript).not.toContain('OLDEST_TURN');
+    expect(transcript).toContain('RECENT_FIGMA_ANALYSIS');
+    expect(transcript.endsWith(`## user\n${latestUserReply}`)).toBe(true);
+    expect(Buffer.byteLength(transcript, 'utf8')).toBeLessThanOrEqual(
+      24 * 1024 + Buffer.byteLength(`## user\n${latestUserReply}`, 'utf8') + 16,
+    );
+  });
+
+  it('trims even a single huge Chinese prior assistant message so buildDaemonPriorTranscript stays within 24 KiB UTF-8', () => {
+    const hugeFigmaAnalysis = `FIGMA_HEAD_${'分析设计稿'.repeat(2_000)}_FIGMA_TAIL`;
+    const prior = buildDaemonPriorTranscript([
+      { id: '1', role: 'user', content: '看看这份 Figma 设计稿' },
+      { id: '2', role: 'assistant', content: hugeFigmaAnalysis },
+      { id: '3', role: 'user', content: '整体换血' },
+    ]);
+
+    expect(Buffer.byteLength(prior, 'utf8')).toBeLessThanOrEqual(24 * 1024);
+    expect(prior).toContain('FIGMA_HEAD_');
+    expect(prior).toContain('_FIGMA_TAIL');
+    expect(prior).not.toContain('整体换血');
+  });
+
   // Historical forms are context, not reusable UI templates or proof that the
   // user answered. Keep their information and let the agent decide what is
   // useful to ask next; this normalizer cannot erase native session history.

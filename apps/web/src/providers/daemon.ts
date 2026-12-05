@@ -125,6 +125,7 @@ function closeChatRunCorrelation(): void {
 }
 
 const MAX_TRANSCRIPT_MESSAGE_CHARS = 12_000;
+const MAX_TRANSCRIPT_TOTAL_BYTES = 24 * 1024;
 const LARGE_TOOL_RESULT_CHARS = 8_000;
 const HIGH_INPUT_TOKEN_WARNING_THRESHOLD = 200_000;
 const RUN_CREATE_AUTHORITY_RETRY_DELAYS_MS = [500, 1_000, 2_000] as const;
@@ -246,20 +247,175 @@ export function sanitizePriorAssistantTurnForTranscript(
   );
 }
 
-export function buildDaemonTranscript(history: ChatMessage[], targetAgentId?: string): string {
+function utf8CodePointBytes(cp: number): number {
+  if (cp <= 0x7f) return 1;
+  if (cp <= 0x7ff) return 2;
+  if (cp <= 0xffff) return 3;
+  return 4;
+}
+
+function utf8ByteLength(text: string): number {
+  let bytes = 0;
+  for (let i = 0; i < text.length; ) {
+    const cp = text.codePointAt(i) ?? 0;
+    bytes += utf8CodePointBytes(cp);
+    i += cp > 0xffff ? 2 : 1;
+  }
+  return bytes;
+}
+
+function slicePrefixToUtf8Bytes(text: string, maxBytes: number): string {
+  if (maxBytes <= 0) return '';
+  let bytes = 0;
+  let end = 0;
+  while (end < text.length) {
+    const cp = text.codePointAt(end) ?? 0;
+    const stepBytes = utf8CodePointBytes(cp);
+    if (bytes + stepBytes > maxBytes) break;
+    bytes += stepBytes;
+    end += cp > 0xffff ? 2 : 1;
+  }
+  return text.slice(0, end);
+}
+
+function sliceSuffixToUtf8Bytes(text: string, maxBytes: number): string {
+  if (maxBytes <= 0) return '';
+  let bytes = 0;
+  let start = text.length;
+  while (start > 0) {
+    let charStart = start - 1;
+    const low = text.charCodeAt(charStart);
+    if (low >= 0xdc00 && low <= 0xdfff && charStart > 0) {
+      const high = text.charCodeAt(charStart - 1);
+      if (high >= 0xd800 && high <= 0xdbff) {
+        charStart -= 1;
+      }
+    }
+    const cp = text.codePointAt(charStart) ?? 0;
+    const stepBytes = utf8CodePointBytes(cp);
+    if (bytes + stepBytes > maxBytes) break;
+    bytes += stepBytes;
+    start = charStart;
+  }
+  return text.slice(start);
+}
+
+function trimTranscriptBlockToUtf8Bytes(block: string, maxBytes: number): string {
+  const totalBytes = utf8ByteLength(block);
+  if (totalBytes <= maxBytes) return block;
+  const newlineIndex = block.indexOf('\n');
+  const header = newlineIndex >= 0 ? block.slice(0, newlineIndex + 1) : '';
+  const body = newlineIndex >= 0 ? block.slice(newlineIndex + 1) : block;
+  const headerBytes = utf8ByteLength(header);
+  const bodyBudget = maxBytes - headerBytes;
+  if (bodyBudget <= 0) {
+    return slicePrefixToUtf8Bytes(block, maxBytes);
+  }
+  const probeMarker = `\n\n[OpenDesign truncated ${totalBytes} bytes from this prior message to stay within the conversation context budget. Full content remains in persisted history.]\n\n`;
+  const markerReserve = utf8ByteLength(probeMarker);
+  if (bodyBudget <= markerReserve + 64) {
+    const compactMarker = '\n\n[OpenDesign truncated this prior message to stay within context budget.]';
+    const compactReserve = utf8ByteLength(compactMarker);
+    if (bodyBudget <= compactReserve) {
+      return slicePrefixToUtf8Bytes(block, maxBytes);
+    }
+    return `${header}${slicePrefixToUtf8Bytes(body, bodyBudget - compactReserve)}${compactMarker}`;
+  }
+  const availableBodyBytes = bodyBudget - markerReserve;
+  const headBudget = Math.floor(availableBodyBytes * 0.65);
+  const tailBudget = availableBodyBytes - headBudget;
+  const head = slicePrefixToUtf8Bytes(body, headBudget);
+  const tail = sliceSuffixToUtf8Bytes(body, tailBudget);
+  const omittedBytes = Math.max(1, utf8ByteLength(body) - utf8ByteLength(head) - utf8ByteLength(tail));
+  const marker = `\n\n[OpenDesign truncated ${omittedBytes} bytes from this prior message to stay within the conversation context budget. Full content remains in persisted history.]\n\n`;
+  return `${header}${head}${marker}${tail}`;
+}
+
+function omittedEarlierMessagesNotice(count: number): string {
+  return `[OpenDesign omitted ${count} earlier message${count === 1 ? '' : 's'} to stay within the conversation context budget. Full history remains in persisted storage.]`;
+}
+
+function budgetPriorTranscriptBlocks(blocks: string[], maxBytes: number): string {
+  if (blocks.length === 0) return '';
+  const joined = blocks.join('\n\n');
+  if (utf8ByteLength(joined) <= maxBytes) return joined;
+
+  const sepBytes = 2; // '\n\n'
+  const kept: string[] = [];
+  let keptBytes = 0;
+  let omittedCount = 0;
+
+  for (let i = blocks.length - 1; i >= 0; i -= 1) {
+    const block = blocks[i];
+    if (block === undefined) continue;
+    const blockBytes = utf8ByteLength(block);
+    const noticeBytes =
+      i > 0 ? utf8ByteLength(omittedEarlierMessagesNotice(i)) + sepBytes : 0;
+    const extraSep = kept.length > 0 ? sepBytes : 0;
+
+    if (keptBytes + extraSep + blockBytes + noticeBytes <= maxBytes) {
+      kept.unshift(block);
+      keptBytes += extraSep + blockBytes;
+      continue;
+    }
+
+    if (kept.length === 0) {
+      const available = Math.max(0, maxBytes - noticeBytes);
+      if (available > 0) {
+        kept.unshift(trimTranscriptBlockToUtf8Bytes(block, available));
+      }
+      omittedCount = i;
+      break;
+    }
+
+    omittedCount = i + 1;
+    break;
+  }
+
+  if (omittedCount > 0) {
+    kept.unshift(omittedEarlierMessagesNotice(omittedCount));
+  }
+  return kept.join('\n\n');
+}
+
+function formatDaemonTranscript(
+  history: ChatMessage[],
+  targetAgentId: string | undefined,
+  options: { preserveTrailingUserTurn: boolean },
+): string {
   const scopedHistory = scopeHistoryToAgent(history, targetAgentId);
-  const transcript = scopedHistory
-    .map((m) => {
-      const trimmed = m.content.trim();
-      const sanitized =
-        m.role === 'assistant'
-          ? sanitizePriorAssistantTurnForTranscript(trimmed, persistedArtifactFilesOf(m))
-          : trimmed;
-      return `## ${m.role}\n${escapeTranscriptRoleDelimiters(truncateForTranscript(sanitized))}`;
-    })
-    .join('\n\n');
+  const hasTrailingCurrentUserTurn =
+    options.preserveTrailingUserTurn &&
+    scopedHistory.length > 0 &&
+    scopedHistory[scopedHistory.length - 1]?.role === 'user';
+  const priorMessages = hasTrailingCurrentUserTurn
+    ? scopedHistory.slice(0, -1)
+    : scopedHistory;
+  const trailingUserMessage = hasTrailingCurrentUserTurn
+    ? scopedHistory[scopedHistory.length - 1]
+    : null;
+
+  const priorBlocks = priorMessages.map((m) => {
+    const trimmed = m.content.trim();
+    const sanitized =
+      m.role === 'assistant'
+        ? sanitizePriorAssistantTurnForTranscript(trimmed, persistedArtifactFilesOf(m))
+        : trimmed;
+    return `## ${m.role}\n${escapeTranscriptRoleDelimiters(truncateForTranscript(sanitized))}`;
+  });
+  const budgetedPrior = budgetPriorTranscriptBlocks(priorBlocks, MAX_TRANSCRIPT_TOTAL_BYTES);
+  const trailingBlock = trailingUserMessage
+    ? `## user\n${escapeTranscriptRoleDelimiters(trailingUserMessage.content.trim())}`
+    : '';
+  const transcript = [budgetedPrior, trailingBlock].filter(Boolean).join('\n\n');
   const warning = buildPriorRunContextWarning(scopedHistory);
   return warning ? `${warning}\n\n${transcript}` : transcript;
+}
+
+export function buildDaemonTranscript(history: ChatMessage[], targetAgentId?: string): string {
+  return formatDaemonTranscript(history, targetAgentId, {
+    preserveTrailingUserTurn: true,
+  });
 }
 
 /** Build only the turns before the latest user message without text subtraction. */
@@ -274,9 +430,10 @@ export function buildDaemonPriorTranscript(
       break;
     }
   }
-  return latestUserIndex < 0
-    ? buildDaemonTranscript(history, targetAgentId)
-    : buildDaemonTranscript(history.slice(0, latestUserIndex), targetAgentId);
+  const priorHistory = latestUserIndex < 0 ? history : history.slice(0, latestUserIndex);
+  return formatDaemonTranscript(priorHistory, targetAgentId, {
+    preserveTrailingUserTurn: false,
+  });
 }
 
 export interface DaemonStreamHandlers extends StreamHandlers {
