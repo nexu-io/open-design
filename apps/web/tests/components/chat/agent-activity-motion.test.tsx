@@ -5,7 +5,7 @@
  *  2. ToolDetail 搜索来源链接芯片(纯文本 + 域名徽标,零第三方 favicon 请求)
  *  3. SayText 壳内流式逐字化开 vs 非流式静态落定
  *  4. 单包直播 SSE(`agy` 类)首次挂载 ProseBlock 触发 planReveal vs 历史加载 / 设置页返回 0 `.rv`
- *  5. useThinkingFollow 140ms WAAPI 阻尼滑移跟随 + 176px liveViewport 三态半透遮罩视窗 + 用户上滚 / 触碰即时取消
+ *  5. useThinkingFollow 140ms WAAPI 阻尼滑移跟随 + 运行中执行记录完整可见、工具详情可展开
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -448,7 +448,7 @@ describe('Single-chunk live SSE ProseBlock mount reveal vs historical instant se
 
 /* ── 4. useThinkingFollow ~140ms 阻尼滑移跟随 + ExecutionShell 活动视口遮罩 ──── */
 
-describe('useThinkingFollow smooth WAAPI glide and live ExecutionShell masked viewport', () => {
+describe('useThinkingFollow smooth WAAPI glide and fully inspectable live ExecutionShell', () => {
   it('glides smoothly via ~140ms WAAPI translateY on content growth and cancels immediately on upward escape', () => {
     const waapi = installMockWaapi();
     const roCallbacks: Array<() => void> = [];
@@ -512,121 +512,73 @@ describe('useThinkingFollow smooth WAAPI glide and live ExecutionShell masked vi
     }
   });
 
-  it('caps live ExecutionShell viewport with overflow fade attribute, glides prior rows, settled vs live contrast, and removes cap on completion', () => {
-    const waapi = installMockWaapi();
-    const roCallbacks: Array<() => void> = [];
-    vi.stubGlobal('ResizeObserver', class {
-      constructor(cb: () => void) { roCallbacks.push(cb); }
-      observe(): void {}
-      disconnect(): void {}
+  it('keeps the live ExecutionShell fully inspectable so tool rows remain reachable', () => {
+    const makeRow = (i: number, pending: boolean): ToolRowData => ({
+      kind: 'tool',
+      id: `py-${i}`,
+      tool: 'read',
+      name: 'read_file',
+      title: `step_${i}.ts`,
+      rawTitle: false,
+      file: { path: `/project/step_${i}.ts`, label: `step_${i}.ts` },
+      pattern: null,
+      hits: null,
+      delta: null,
+      elapsedMs: pending ? 300 : 120,
+      pending,
+      failed: false,
+      failReason: null,
+      command: null,
+      input: { file_path: `/project/step_${i}.ts` },
+      terminal: `contents of step_${i}.ts`,
     });
 
-    try {
-      const makeRow = (i: number, pending: boolean): ToolRowData => ({
-        kind: 'tool',
-        id: `py-${i}`,
-        tool: 'exec',
-        name: 'Bash',
-        title: `python3 -c "import step_${i}"`,
-        rawTitle: true,
-        file: null,
-        pattern: null,
-        hits: null,
-        delta: null,
-        elapsedMs: pending ? 300 : 120,
-        pending,
-        failed: false,
-        failReason: null,
-        command: `python3 -c "\nimport step_${i}\n"`,
-        terminal: null,
-      });
+    const liveItems = Array.from({ length: 9 }, (_, i) => makeRow(i, i === 8));
+    const runningShell: ShellData = {
+      kind: 'shell',
+      id: 'shell-live',
+      status: 'running',
+      items: liveItems,
+      segments: [],
+      thinking: false,
+      stopped: false,
+      elapsedMs: 80_000,
+      quietMs: null,
+    };
 
-      const liveItems = Array.from({ length: 9 }, (_, i) => makeRow(i, i === 8));
-      const runningShell: ShellData = {
-        kind: 'shell',
-        id: 'shell-live',
-        status: 'running',
-        items: liveItems,
-        segments: [],
-        thinking: false,
-        stopped: false,
-        elapsedMs: 80_000,
-        quietMs: null,
-      };
+    const view = renderI18n(<ExecutionShell shell={runningShell} concluded={false} />);
+    const outerDetails = view.container.querySelector('details')!;
+    const outerBody = outerDetails.querySelector(':scope > div') as HTMLDivElement;
+    expect(outerBody.className).toMatch(/liveViewport/);
 
-      const view = renderI18n(<ExecutionShell shell={runningShell} concluded={false} />);
-      const outerDetails = view.container.querySelector('details')!;
-      const outerBody = outerDetails.querySelector(':scope > div') as HTMLDivElement;
-      expect(outerBody.className).toMatch(/liveViewport/);
+    // 前 8 行已完成挂 settled,第 9 行在途挂 live + entrance
+    const rowDetails = [...outerBody.querySelectorAll(':scope > details')];
+    expect(rowDetails).toHaveLength(9);
+    expect(rowDetails[0]?.className).toMatch(/settled/);
+    expect(rowDetails[0]?.className).not.toMatch(/live/);
+    expect(rowDetails[8]?.className).toMatch(/live/);
+    expect(rowDetails[8]?.className).toMatch(/entrance/);
 
-      // 前 8 行已完成挂 settled,第 9 行在途挂 live + entrance
-      const rowDetails = [...outerBody.querySelectorAll(':scope > details')];
-      expect(rowDetails).toHaveLength(9);
-      expect(rowDetails[0]?.className).toMatch(/settled/);
-      expect(rowDetails[0]?.className).not.toMatch(/live/);
-      expect(rowDetails[8]?.className).toMatch(/live/);
-      expect(rowDetails[8]?.className).toMatch(/entrance/);
+    // 中间的工具调用也能直接展开,不会因活动视口自动跳到底部而丢失。
+    const middle = rowDetails[4] as HTMLDetailsElement;
+    fireEvent.click(middle.querySelector('summary')!);
+    fireEvent(middle, new Event('toggle', { bubbles: false }));
+    expect(middle.open).toBe(true);
+    expect(middle.textContent).toContain('contents of step_4.ts');
 
-      const geom = { scrollHeight: 112, clientHeight: 176 };
-      Object.defineProperty(outerBody, 'scrollHeight', { get: () => geom.scrollHeight, configurable: true });
-      Object.defineProperty(outerBody, 'clientHeight', { get: () => geom.clientHeight, configurable: true });
-      outerBody.scrollTop = 0;
-      for (const cb of roCallbacks) cb();
-      // 短列表(未超出 176px 视口):不挂任何遮罩属性,首尾行 100% 清晰直出
-      expect(outerBody.getAttribute('data-mask-top')).toBeNull();
-      expect(outerBody.getAttribute('data-mask-bottom')).toBeNull();
-
-      // 溢出且自动贴底跟随:挂 data-mask-top="true",不挂 data-mask-bottom
-      geom.scrollHeight = 280;
-      for (const cb of roCallbacks) cb();
-      expect(outerBody.scrollTop).toBe(104);
-      expect(outerBody.getAttribute('data-mask-top')).toBe('true');
-      expect(outerBody.getAttribute('data-mask-bottom')).toBeNull();
-      waapi.animations.length = 0;
-
-      // 第 10 行进入:自动贴底 + 对前序可见行做 ~140ms 向上滑移(不碰新行的 entrance)
-      const nextItems = [
-        ...Array.from({ length: 9 }, (_, i) => makeRow(i, false)),
-        makeRow(9, true),
-      ];
-      geom.scrollHeight = 312;
-      view.rerender(<ExecutionShell shell={{ ...runningShell, items: nextItems }} concluded={false} />);
-      for (const cb of roCallbacks) cb();
-      expect(outerBody.scrollTop).toBe(136);
-      expect(waapi.animations.length).toBeGreaterThan(0);
-      expect(outerBody.getAttribute('data-mask-top')).toBe('true');
-      expect(outerBody.getAttribute('data-mask-bottom')).toBeNull();
-
-      // 用户上滚到中间段(0 < scrollTop < max):上下两端同时开启半透遮罩
-      outerBody.scrollTop = 52;
-      fireEvent.scroll(outerBody);
-      expect(outerBody.getAttribute('data-mask-top')).toBe('true');
-      expect(outerBody.getAttribute('data-mask-bottom')).toBe('true');
-
-      // 用户滚回最顶部(scrollTop === 0):顶部清晰直出,仅底部保留半透遮罩
-      outerBody.scrollTop = 0;
-      fireEvent.scroll(outerBody);
-      expect(outerBody.getAttribute('data-mask-top')).toBeNull();
-      expect(outerBody.getAttribute('data-mask-bottom')).toBe('true');
-
-      // 回合结束并由用户手动展开查看历史:移除 liveViewport 限高与全部遮罩属性
-      const doneShell: ShellData = {
-        ...runningShell,
-        status: 'done',
-        items: nextItems.map((r) => ({ ...r, pending: false })),
-      };
-      view.rerender(<ExecutionShell shell={doneShell} concluded />);
-      fireEvent.click(outerDetails.querySelector(':scope > summary')!);
-      const settledBody = outerDetails.querySelector(':scope > div') as HTMLDivElement;
-      expect(settledBody.className).not.toMatch(/liveViewport/);
-      expect(settledBody.getAttribute('data-mask-top')).toBeNull();
-      expect(settledBody.getAttribute('data-mask-bottom')).toBeNull();
-    } finally {
-      waapi.restore();
-    }
+    // 回合结束后仍然使用普通 body。
+    const doneShell: ShellData = {
+      ...runningShell,
+      status: 'done',
+      items: runningShell.items.map((r) => ({ ...r, pending: false })),
+    };
+    view.rerender(<ExecutionShell shell={doneShell} concluded />);
+    fireEvent.click(outerDetails.querySelector(':scope > summary')!);
+    const settledBody = outerDetails.querySelector(':scope > div') as HTMLDivElement;
+    expect(settledBody.className).not.toMatch(/liveViewport/);
   });
 
-  it('enforces zero ExecutionShell header divider, hidden horizontal/vertical scrollbars, and multi-stop mask rules', () => {
+  it('keeps the ExecutionShell header undivided and the live body unclipped', () => {
     const recordCss = readFileSync(
       resolve(__dirname, '../../../src/components/chat/primitives/record.module.css'),
       'utf8',
@@ -642,24 +594,15 @@ describe('useThinkingFollow smooth WAAPI glide and live ExecutionShell masked vi
     expect(flatBodyRule?.[1]).toMatch(/border-top:\s*0\b/);
     expect(flatBodyRule?.[1]).not.toMatch(/solid/);
 
-    // 2. 活动视口禁止横向溢出与横纵向拖拽滚动条,并吸收 -7px 行出血
+    // 2. 运行中的 body 只吸收 -7px 行出血,不再制造隐藏的第二个滚动窗口
     const viewportRule = /(?:\.liveViewport)+\s*\{([^}]*)\}/.exec(shellCss);
     expect(viewportRule).not.toBeNull();
-    expect(viewportRule?.[1]).toMatch(/max-height:\s*176px/);
+    expect(viewportRule?.[1]).not.toMatch(/max-height/);
     expect(viewportRule?.[1]).toMatch(/margin-inline:\s*-7px/);
     expect(viewportRule?.[1]).toMatch(/padding-inline:\s*7px/);
     expect(viewportRule?.[1]).toMatch(/overflow-x:\s*hidden/);
-    expect(viewportRule?.[1]).toMatch(/scrollbar-width:\s*none/);
-
-    const scrollbarRule = /\.liveViewport::-webkit-scrollbar\s*\{([^}]*)\}/.exec(shellCss);
-    expect(scrollbarRule).not.toBeNull();
-    expect(scrollbarRule?.[1]).toMatch(/display:\s*none/);
-    expect(scrollbarRule?.[1]).toMatch(/height:\s*0/);
-
-    // 3. 三档边缘感知多段半透遮罩同时声明 -webkit-mask-image 与 mask-image
-    expect(shellCss).toMatch(/(?:\.liveViewport)+\[data-mask-top='true'\]:not\(\[data-mask-bottom='true'\]\)\s*\{[^}]*-webkit-mask-image:/);
-    expect(shellCss).toMatch(/(?:\.liveViewport)+\[data-mask-top='true'\]\[data-mask-bottom='true'\]\s*\{[^}]*mask-image:/);
-    expect(shellCss).toMatch(/(?:\.liveViewport)+\[data-mask-bottom='true'\]:not\(\[data-mask-top='true'\]\)\s*\{[^}]*mask-image:/);
+    expect(viewportRule?.[1]).not.toMatch(/overflow-y/);
+    expect(viewportRule?.[1]).not.toMatch(/scrollbar-width/);
   });
 
   it('triggers SayText .rv reveal on single-chunk live flush even when next tool_use lands in the same batch', () => {

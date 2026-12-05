@@ -185,8 +185,6 @@ export function ExecutionShell({
    */
   const lifecycleOpen = (running && !concluded) || shell.stopped;
   const liveViewportActive = running && !concluded && !bodyOnly;
-  const shellBodyRef = useRef<HTMLDivElement>(null);
-  useThinkingFollow(shellBodyRef, liveViewportActive, { maskOverflow: true });
   const [open, setOpen] = useState(foldPreference?.current ?? lifecycleOpen);
   const [userToggled, setUserToggled] = useState(foldPreference?.current !== undefined);
   useEffect(() => {
@@ -394,7 +392,6 @@ export function ExecutionShell({
   return <Foldable summary={head} variant="flat" elapsed={elapsed ?? undefined}
     open={open} onToggle={onToggle} expandable={items.length > 0 || children != null}
     deferBody={deferCollapsedBodies} busy={running}
-    bodyRef={shellBodyRef}
     bodyClassName={liveViewportActive ? shellStyles.liveViewport : undefined}
     className={hasTodo ? `${styles.turnHead} ${styles.hasTodo}` : styles.turnHead}>{body}</Foldable>;
 }

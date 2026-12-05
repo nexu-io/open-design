@@ -57,29 +57,14 @@ const GLIDE_DURATION_MS = 140;
 const GLIDE_TIMING = 'cubic-bezier(0.23, 1, 0.32, 1)';
 const MULTI_CHILD_GLIDE_CAP = 12;
 
-export interface ThinkingFollowOptions {
-  /** 当滚动容器溢出时同步 `data-mask-top` / `data-mask-bottom`,供外层活动视口做半透遮罩裁切。 */
-  maskOverflow?: boolean;
-}
-
-function clearMaskAttributes(el: HTMLElement): void {
-  el.removeAttribute('data-mask-top');
-  el.removeAttribute('data-mask-bottom');
-}
-
 export function useThinkingFollow(
   ref: RefObject<HTMLElement | null>,
   active: boolean,
-  options?: ThinkingFollowOptions,
 ): void {
-  const maskOverflow = Boolean(options?.maskOverflow);
   useEffect(() => {
     const box = ref.current;
     if (!box) return;
-    if (!active) {
-      clearMaskAttributes(box);
-      return;
-    }
+    if (!active) return;
 
     /** 一进来就跟着 —— 思考刚开始写的时候用户还没表达过任何意图 */
     let intent: FollowIntent = { following: true, escaped: false };
@@ -93,23 +78,6 @@ export function useThinkingFollow(
       clientHeight: box.clientHeight,
     });
     let last = sample();
-
-    const syncOverflow = (): void => {
-      if (!maskOverflow) return;
-      const canScroll = box.scrollHeight > box.clientHeight + 1;
-      const maskTop = canScroll && box.scrollTop > 2;
-      const maskBottom = canScroll && box.scrollTop + box.clientHeight < box.scrollHeight - 2;
-      if (maskTop) {
-        box.setAttribute('data-mask-top', 'true');
-      } else {
-        box.removeAttribute('data-mask-top');
-      }
-      if (maskBottom) {
-        box.setAttribute('data-mask-bottom', 'true');
-      } else {
-        box.removeAttribute('data-mask-bottom');
-      }
-    };
 
     const cancelGlide = (): void => {
       if (glideAnims.length === 0) return;
@@ -199,9 +167,7 @@ export function useThinkingFollow(
      * 基线代表「上一次已知的几何」,和跟不跟随无关。
      */
     const onGeometry = (): void => {
-      syncOverflow();
       if (intent.following) stick(true);
-      syncOverflow();
       last = sample();
     };
 
@@ -210,7 +176,6 @@ export function useThinkingFollow(
       intent = nextFollowIntent(intent, last, next);
       last = next;
       if (!intent.following) cancelGlide();
-      syncOverflow();
     };
     const onWheel = (ev: WheelEvent): void => {
       if (ev.deltaY < 0) cancelGlide();
@@ -233,7 +198,6 @@ export function useThinkingFollow(
       cancelGlide();
       intent = { following: true, escaped: false };
       stick(false);
-      syncOverflow();
       last = sample();
     };
     fold?.addEventListener('toggle', onToggle);
@@ -265,14 +229,11 @@ export function useThinkingFollow(
       mutations = new MutationObserver(onGeometry);
       mutations.observe(box, { childList: true, subtree: true, characterData: true });
     }
-    syncOverflow();
     if (intent.following) stick(false);
-    syncOverflow();
     last = sample();
 
     return () => {
       cancelGlide();
-      clearMaskAttributes(box);
       box.removeEventListener('scroll', onScroll);
       box.removeEventListener('wheel', onWheel);
       box.removeEventListener('pointerdown', onUserTouch);
@@ -281,5 +242,5 @@ export function useThinkingFollow(
       observer?.disconnect();
       mutations?.disconnect();
     };
-  }, [ref, active, maskOverflow]);
+  }, [ref, active]);
 }
