@@ -1,4 +1,5 @@
 import { ReferralEntry } from './ReferralEntry';
+import { ENTRY_RAIL_NARROW_QUERY, isNarrowEntryRailViewport } from './entryRailBridge';
 import { openExternalUrl } from "../providers/registry";
 import { CodingPlanUsage } from './CodingPlanUsage';
 import { WorkspaceQuotaPopover } from './WorkspaceQuotaPopover';
@@ -693,19 +694,14 @@ function UpgradeSparkMark() {
  * rocket — has to know when the rail is off screen. jsdom has no matchMedia;
  * treat that as a wide window.
  */
-const RAIL_AUTO_COLLAPSE_QUERY = '(max-width: 1080px)';
 function useRailAutoCollapsed(): boolean {
   const subscribe = useCallback((onChange: () => void) => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => {};
-    const media = window.matchMedia(RAIL_AUTO_COLLAPSE_QUERY);
+    const media = window.matchMedia(ENTRY_RAIL_NARROW_QUERY);
     media.addEventListener('change', onChange);
     return () => media.removeEventListener('change', onChange);
   }, []);
-  const read = () =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia(RAIL_AUTO_COLLAPSE_QUERY).matches
-      : false;
-  return useSyncExternalStore(subscribe, read, () => false);
+  return useSyncExternalStore(subscribe, isNarrowEntryRailViewport, () => false);
 }
 
 function handleWorkspaceMenuKeyDown(event: ReactKeyboardEvent<HTMLDivElement>): void {

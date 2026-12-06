@@ -156,8 +156,8 @@ describe('entry layout materials (styles/home/entry-layout.css)', () => {
     expect(declarations(entryLayoutCss, '.entry:not(.entry--rail-open) .entry-main--scroll')).toMatch(
       /margin-left:\s*12px/,
     );
-    // Narrow-window auto-collapse keeps `.entry--rail-open`, so it needs its own
-    // copy of that gutter.
+    // Narrow-window overlay drawer keeps `.entry--rail-open`, so it needs its own
+    // copy of that gutter and renders the open rail as a fixed drawer + scrim.
     expect(
       declarationsInside(
         entryLayoutCss,
@@ -165,6 +165,21 @@ describe('entry layout materials (styles/home/entry-layout.css)', () => {
         '.entry-shell--no-header .entry.entry--rail-open .entry-main--scroll',
       ),
     ).toMatch(/margin-left:\s*12px/);
+    const narrowOpenRail = declarationsInside(
+      entryLayoutCss,
+      '@media (max-width: 1080px)',
+      '.entry--rail-open .entry-nav-rail',
+    );
+    expect(narrowOpenRail).toMatch(/position:\s*fixed/);
+    expect(narrowOpenRail).toMatch(/width:\s*min\(236px,\s*85vw\)/);
+    expect(narrowOpenRail).toMatch(/pointer-events:\s*auto/);
+    expect(
+      declarationsInside(
+        entryLayoutCss,
+        '@media (max-width: 1080px)',
+        '.entry--rail-open .entry-nav-rail__scrim',
+      ),
+    ).toMatch(/display:\s*block/);
   });
 
   it('degrades the content card to a solid surface without transparency / backdrop-filter', () => {

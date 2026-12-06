@@ -22,6 +22,15 @@ export const ENTRY_SEARCH_OPEN_EVENT = 'od:entry-search-open';
 // (the pinned toggle's `aria-expanded`).
 export const ENTRY_RAIL_STATE_EVENT = 'od:entry-rail-state';
 
+// Breakpoint where the docked entry rail switches to an overlay drawer
+// (must match `@media (max-width: 1080px)` in `home/entry-layout.css`).
+export const ENTRY_RAIL_NARROW_QUERY = '(max-width: 1080px)';
+
+export function isNarrowEntryRailViewport(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia(ENTRY_RAIL_NARROW_QUERY).matches;
+}
+
 export function readStoredRailOpen(): boolean {
   if (typeof window === 'undefined') return false;
   try {

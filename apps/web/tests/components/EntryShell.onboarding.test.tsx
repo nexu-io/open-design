@@ -441,6 +441,45 @@ describe('EntryShell route scroll isolation', () => {
     });
     expect(scrollContainer.scrollTop).toBe(0);
   });
+
+  it('starts collapsed on narrow viewports (<= 1080px) and closes on scrim, Escape, or nav click', async () => {
+    window.localStorage.setItem('od.entry.railOpen', 'true');
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+      matches: query === '(max-width: 1080px)',
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })));
+    try {
+      renderHome();
+      const entry = document.querySelector('.entry');
+      expect(entry?.classList.contains('entry--rail-open')).toBe(false);
+      expect(screen.queryByTestId('entry-rail-scrim')).toBeNull();
+
+      // Open via toggle event
+      fireEvent(window, new CustomEvent('od:entry-rail-toggle'));
+      expect(entry?.classList.contains('entry--rail-open')).toBe(true);
+      expect(screen.getByTestId('entry-rail-scrim')).toBeTruthy();
+
+      // Close via scrim click
+      fireEvent.click(screen.getByTestId('entry-rail-scrim'));
+      expect(entry?.classList.contains('entry--rail-open')).toBe(false);
+
+      // Re-open and close via Escape
+      fireEvent(window, new CustomEvent('od:entry-rail-toggle'));
+      expect(entry?.classList.contains('entry--rail-open')).toBe(true);
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(entry?.classList.contains('entry--rail-open')).toBe(false);
+
+      // Re-open and close via nav selection
+      fireEvent(window, new CustomEvent('od:entry-rail-toggle'));
+      expect(entry?.classList.contains('entry--rail-open')).toBe(true);
+      fireEvent.click(screen.getByTestId('entry-nav-design-systems'));
+      expect(entry?.classList.contains('entry--rail-open')).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe('EntryShell project reopen request priority', () => {
