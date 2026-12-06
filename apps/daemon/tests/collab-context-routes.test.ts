@@ -177,9 +177,11 @@ describe('independent billing preflight', () => {
     expect(display).not.toHaveBeenCalled();
     expect(legacy).not.toHaveBeenCalled();
   });
-  it('preserves upstream authorization failure and treats missing capability as unavailable', async () => {
-    const read = vi.fn().mockRejectedValueOnce(new Error('API request failed with status 403: forbidden')).mockResolvedValueOnce(null);
+  it('keeps sign-in, permission and unavailable funding responses distinct', async () => {
+    const read = vi.fn().mockRejectedValueOnce(new Error('API request failed with status 401'))
+      .mockRejectedValueOnce(new Error('API request failed with status 403')).mockResolvedValueOnce(null);
     const api = await startContextServer({ fetchBillingFundingCheck: read });
+    expect((await api.req('/api/workspace/billing/preflight?workspaceId=wm-1')).status).toBe(401);
     expect((await api.req('/api/workspace/billing/preflight?workspaceId=wm-1')).status).toBe(403);
     expect((await api.req('/api/workspace/billing/preflight?workspaceId=wm-1')).status).toBe(503);
     expect((await api.req('/api/workspace/billing/preflight')).status).toBe(400);

@@ -48,6 +48,7 @@ import {
   fetchVelaBillingFundingCheck,
   fetchVelaRequestConcurrency,
   isVelaWorkspaceAuthorizationError,
+  velaWorkspaceAuthorizationStatus,
   fetchVelaWorkspaceBillingProjection,
   fetchVelaBillingSummary,
   type VelaWorkspaceBillingProjection,
@@ -909,9 +910,8 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
       res.setHeader('Cache-Control', 'private, no-store');
       return res.json({ preflight });
     } catch (error) {
-      if (isVelaWorkspaceAuthorizationError(error)) {
-        return res.status(403).json({ error: 'workspace_not_authorized' });
-      }
+      const status = velaWorkspaceAuthorizationStatus(error);
+      if (status) return res.status(status).json({ error: status === 401 ? 'no_session' : 'workspace_not_authorized' });
       return res.status(503).json({ error: 'billing_preflight_unavailable' });
     }
   });

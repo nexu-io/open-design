@@ -46,6 +46,8 @@ export function mediaTaskErrorFromFailure(
     message,
     status: typeof err?.status === 'number' ? err.status : 400,
     ...(code ? { code } : {}),
+    ...(typeof err?.billingReason === 'string' ? { billingReason: err.billingReason } : {}),
+    ...(typeof err?.rechargeUrl === 'string' ? { rechargeUrl: err.rechargeUrl } : {}),
     ...(subject === 'prompt' || subject === 'input_image' || subject === 'output_image'
       ? { subject }
       : {}),

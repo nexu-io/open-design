@@ -15,6 +15,8 @@ export interface MediaTaskError {
   message: string;
   status?: number;
   code?: string;
+  billingReason?: string;
+  rechargeUrl?: string;
   /**
    * Optional hint about what a content-safety policy objected to, forwarded
    * only when the upstream supplier proved it. Absent means "not proven", not
@@ -399,6 +401,8 @@ function normalizeError(value: unknown): MediaTaskError | null {
   const error: MediaTaskError = { message };
   if (typeof obj.status === 'number') error.status = obj.status;
   if (typeof obj.code === 'string') error.code = obj.code;
+  if (typeof obj.billingReason === 'string') error.billingReason = obj.billingReason;
+  if (typeof obj.rechargeUrl === 'string') error.rechargeUrl = obj.rechargeUrl;
   if (isMediaTaskErrorSubject(obj.subject)) error.subject = obj.subject;
   // Only an explicit boolean survives: absent must stay absent, because
   // "the producer did not say" and "the producer said retrying is pointless"

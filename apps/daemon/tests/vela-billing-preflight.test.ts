@@ -75,6 +75,19 @@ describe('Vela billing preflight adapter', () => {
       'model',
     ]);
   });
+  it('preserves the Vela wallet decision without reinterpreting the visible balance', async () => {
+    const wallet = {
+      ...preview,
+      balanceUsd: '0.10',
+      fundingCheck: 'insufficient',
+      apiWalletEnabled: true,
+      taskCheck: 'insufficient',
+      billingAction: { reason: 'first_recharge_required', primaryAction: 'upgrade' },
+    };
+    const run = vi.fn(async () => JSON.stringify(wallet));
+    expect(await fetchVelaBillingFundingCheck('ws', 'model', { run })).toEqual(wallet);
+  });
+
   it('rejects mismatched identity, model and malformed quota evidence', () => {
     for (const change of [
       { workspaceId: 'other' },
@@ -354,6 +367,12 @@ describe('default CLI funding-check capability compatibility', () => {
     const run = vi.fn(async (_args: string[]) => { throw new Error('unknown command "funding-check" for "vela billing"'); });
     return { run, fetchMock };
   }
+
+  it('accepts a wallet task verdict on HTTP even without a legacy funding verdict', async () => {
+    const wallet = { ...preview, apiWalletEnabled: true, taskCheck: 'requires_recovery' };
+    apiCapability(wallet);
+    expect(await fetchVelaBillingFundingCheck('ws', 'model')).toEqual(wallet);
+  });
 
   it('recognizes an exit-zero parent help response as an absent capability', async () => {
     const { fetchMock } = apiCapability();

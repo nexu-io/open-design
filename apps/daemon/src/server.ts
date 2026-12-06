@@ -298,6 +298,7 @@ import { recoverAuthorizedTeamProjectPromotions } from './collab/team-mirror-pro
 import {
   amrAccountFailureDetails,
   classifyAmrAccountFailureSignal,
+  velaKeyBalanceError,
 } from './integrations/vela-errors.js';
 import { AMR_DEFAULT_MODEL_CATALOG_WAIT_MS, amrModelLoadingCache, amrRunModels } from './runtimes/amr-model-cache.js';
 import {
@@ -16220,6 +16221,15 @@ export async function startServer({
         agentStreamErrorObservedBeforeCancellation = true;
         run.runtimeFailureObservedBeforeCancellation = true;
         clearInactivityWatchdog();
+        if (def.id === 'byok-opencode' && byokProvider?.baseUrl && typeof ev.raw === 'string') {
+          const wallet = velaKeyBalanceError(byokProvider.baseUrl, ev.raw);
+          if (wallet) {
+            send('error', createSseErrorPayload('AMR_INSUFFICIENT_BALANCE', wallet.message, {
+              details: wallet.details, retryable: false,
+            }));
+            return;
+          }
+        }
         const authFailure = classifyAgentAuthFailure(agentId, failureText);
         if (authFailure?.status === 'missing') {
           send('error', createSseErrorPayload(

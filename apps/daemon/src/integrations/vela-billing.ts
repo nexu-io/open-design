@@ -218,9 +218,9 @@ async function fetchAuthenticatedFundingCheck(
     }
     if (!response.ok) return null;
     const preview = parseBillingPreflight(await response.text(), workspaceId, modelId);
-    // An advisory preview without the endpoint's explicit result is not proof
-    // of send-time funding. Never derive this field from wallet or DP values.
-    return preview?.fundingCheck === undefined ? null : preview;
+    // The wallet path uses taskCheck. Legacy previews need their explicit
+    // funding verdict so a display balance never authorizes a send.
+    return preview?.apiWalletEnabled === true || preview?.fundingCheck !== undefined ? preview : null;
   } catch (error) {
     if (isVelaWorkspaceAuthorizationError(error)) throw error;
     return null;
@@ -279,27 +279,20 @@ export interface VelaWorkspaceBillingProjection {
 
 /** The Go CLI preserves the backend status/code in its wrapped stderr text,
  * while injected/newer adapters may expose a string code directly. */
-export function isVelaWorkspaceAuthorizationError(error: unknown): boolean {
-  const code =
-    error && typeof error === 'object' && 'code' in error &&
-    typeof error.code === 'string'
-      ? error.code.trim().toLowerCase()
-      : '';
-  if (
-    code === 'workspace_not_authorized' ||
-    code === 'workspace_access_revoked' ||
-    code === 'auth_required' ||
-    code === 'forbidden'
-  ) {
-    return true;
-  }
+export function velaWorkspaceAuthorizationStatus(error: unknown): 401 | 403 | undefined {
+  const code = isObjectRecord(error) && typeof error.code === 'string'
+    ? error.code.trim().toLowerCase() : '';
   const message = error instanceof Error ? error.message : String(error ?? '');
-  return (
-    /api request failed with status (?:401|403)(?::|\b)/i.test(message) ||
-    /\b(?:workspace_not_authorized|workspace_access_revoked|auth_required)\b/i.test(
-      message,
-    )
-  );
+  const status = /api request failed with status (401|403)\b/i.exec(message)?.[1];
+  if (status) return status === '401' ? 401 : 403;
+  if (code === 'auth_required' || /\bauth_required\b/i.test(message)) return 401;
+  if (code === 'forbidden' || code === 'workspace_not_authorized' || code === 'workspace_access_revoked'
+    || /\b(?:workspace_not_authorized|workspace_access_revoked)\b/i.test(message)) return 403;
+  return undefined;
+}
+
+export function isVelaWorkspaceAuthorizationError(error: unknown): boolean {
+  return velaWorkspaceAuthorizationStatus(error) !== undefined;
 }
 
 /** Fetch Vela's account-scoped billing summary through the CLI 收口. */

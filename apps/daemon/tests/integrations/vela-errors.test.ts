@@ -6,6 +6,7 @@ import {
   classifyAmrAccountFailure,
   classifyAmrAccountFailureDetails,
   classifyAmrAccountFailureSignal,
+  velaKeyBalanceError,
 } from '../../src/integrations/vela-errors.js';
 
 describe('AMR account failure classification', () => {
@@ -75,6 +76,19 @@ describe('AMR account failure classification', () => {
       code: 'AMR_INSUFFICIENT_BALANCE',
       action: 'recharge',
       actionUrl: DEFAULT_AMR_RECHARGE_URL,
+    });
+  });
+
+  it('keeps the reason, destination and original message of a Vela wallet rejection', () => {
+    const rechargeUrl = 'https://open-design.ai/cloud/dashboard?billing=recharge&workspaceId=ws1';
+    const message = 'This model requires an API top-up. Retry with the same key.';
+    const failure = classifyAmrAccountFailureSignal({
+      details: { code: 'insufficient_balance', statusCode: 402, billingReason: 'model_funding_unavailable', rechargeUrl },
+      errorMessage: message,
+    });
+    expect(failure?.message).toBe(message);
+    expect(amrAccountFailureDetails(failure!)).toMatchObject({
+      status: 402, billingReason: 'model_funding_unavailable', rechargeUrl,
     });
   });
 
@@ -457,5 +471,44 @@ describe('AMR account failure classification', () => {
     ]) {
       expect(classifyAmrAccountFailure(text)).toBeNull();
     }
+  });
+});
+
+
+describe('manual Vela Key billing response', () => {
+  const link = 'https://amr-link.open-design.ai/v1';
+  const target = 'https://open-design.ai/cloud/dashboard?workspaceId=key-workspace&billing=recharge';
+  const message = 'Recharge the workspace belonging to this key.';
+  const frame = (rechargeUrl?: string) => JSON.stringify({
+    type: 'error',
+    error: { name: 'APIError', data: {
+      statusCode: 402,
+      responseBody: JSON.stringify({ error: { code: 'insufficient_balance', message,
+        details: { billing_reason: 'insufficient_balance', recharge_url: rechargeUrl } } }),
+    } },
+  });
+
+  it('uses the key endpoint and its workspace when the desktop is set to test', () => {
+    vi.stubEnv('OPEN_DESIGN_AMR_PROFILE', 'test');
+    try {
+      expect(velaKeyBalanceError(link, frame(target))).toEqual({
+        message, details: { kind: 'vela_key_balance', status: 402,
+          billingReason: 'insufficient_balance', rechargeUrl: target },
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it.each([undefined, 'https://example.org/cloud/dashboard?workspaceId=a&billing=recharge'])(
+    'retains the original message without offering a missing or foreign destination', (url) => {
+      const result = velaKeyBalanceError(link, frame(url));
+      expect(result?.message).toBe(message);
+      expect(result?.details).not.toHaveProperty('rechargeUrl');
+    },
+  );
+
+  it('preserves the existing third-party error path even for an identical response body', () => {
+    expect(velaKeyBalanceError('https://api.example.org/v1', frame(target))).toBeNull();
   });
 });
