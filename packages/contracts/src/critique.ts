@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Local mirror of SseTransportEvent from './sse/common'. Re-defining the
+ * Local mirror of SseTransportEvent from './sse/common.js'. Re-defining the
  * three-field interface avoids a cross-file relative import inside this leaf
  * module: the daemon walks this file via the './critique' subpath export
  * under NodeNext (which requires explicit '.js' extensions), while the web

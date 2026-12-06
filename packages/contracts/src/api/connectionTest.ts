@@ -2,7 +2,7 @@
 // translates each kind into user-facing copy; the daemon picks one per test
 // and returns it inside a JSON envelope (always HTTP 200 — see notes in the
 // daemon module for why).
-import type { AgentCliEnvPrefs } from './app-config';
+import type { AgentCliEnvPrefs } from './app-config.js';
 
 export type ConnectionTestKind =
   | 'success'

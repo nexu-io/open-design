@@ -6,6 +6,7 @@ import {
   normalizeDesktopSidecarMessage,
   normalizeNamespace,
   normalizeSidecarStamp,
+  normalizeSidecarStampCriteria,
   OPEN_DESIGN_SIDECAR_CONTRACT,
   SIDECAR_MESSAGES,
   SIDECAR_SOURCES,
@@ -58,6 +59,12 @@ describe("open-design sidecar contract", () => {
 
   it("rejects non-contract sidecar sources", () => {
     expect(() => normalizeSidecarStamp({ ...validStamp, source: "custom-script" })).toThrow();
+  });
+
+  it("normalizes empty/undefined stamp criteria cleanly and rejects whitespace-only values", () => {
+    expect(normalizeSidecarStampCriteria({})).toEqual({});
+    expect(normalizeSidecarStampCriteria({ namespace: undefined, app: APP_KEYS.WEB })).toEqual({ app: APP_KEYS.WEB });
+    expect(() => normalizeSidecarStampCriteria({ namespace: "   " })).toThrow();
   });
 
   it("validates daemon IPC messages", () => {
