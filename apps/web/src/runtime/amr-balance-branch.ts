@@ -141,6 +141,11 @@ export function withAmrFundingPlan(
   context: WorkspaceCollabContext | null | undefined,
   preflight: WorkspaceBillingPreflight | null | undefined,
 ): AmrBalanceBranch {
+  if (context && preflight?.apiWalletEnabled && preflight.workspaceId === context.workspaceId
+    && preflight.workspaceMemberId === context.workspaceMemberId && preflight.taskCheck === 'insufficient'
+    && preflight.billingAction?.reason === 'first_recharge_required' && preflight.billingAction.primaryAction === 'upgrade') {
+    return { ...branch, tier: 'below_max' };
+  }
   const tier = scopedFundingPlanTier(context, preflight);
   return tier ? { ...branch, tier: isMaxPlanTier(tier) ? 'max' : 'below_max' } : branch;
 }

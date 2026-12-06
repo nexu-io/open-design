@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../../src/App';
+import { requestAmrModelCatalog } from '../../src/runtime/amr-funding-feedback';
 import { navigate, type Route } from '../../src/router';
 import type { AppConfig } from '../../src/types';
 import { loadConfig, mergeDaemonConfig, fetchDaemonConfig } from '../../src/state/config';
@@ -355,6 +356,26 @@ describe('App AMR polling', () => {
     await waitFor(() => expect(screen.getByTestId('amr-model').textContent).toBe('free-a-flash'));
     expect(mockedFetchAmrModels).toHaveBeenLastCalledWith(a);
     expect(mockedFetchAmrModels).toHaveBeenCalledTimes(3);
+  });
+
+  it('reads the open picker and refreshes only a matching workspace and member after recovery', async () => {
+    const scope = workspaceContextFixture({ workspaceId: 'recharged', workspaceMemberId: 'current-member' });
+    vi.spyOn(workspaceContextModule, 'useWorkspaceContext').mockImplementation(() => ({ context: scope, loading: false }));
+    mockedFetchAmrModels.mockReset().mockResolvedValue({
+      source: 'remote', refreshing: false, models: [{ id: 'model', label: 'Model', enabled: true }],
+    });
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId('amr-model').textContent).toBe('model'));
+    vi.useFakeTimers();
+    await act(async () => { requestAmrModelCatalog({ ...scope, workspaceMemberId: 'other-member' }); });
+    await advanceTestClock(300);
+    expect(mockedFetchAmrModels).toHaveBeenCalledTimes(1);
+    await act(async () => { requestAmrModelCatalog(scope); });
+    await advanceTestClock(300);
+    expect(mockedFetchAmrModels).toHaveBeenLastCalledWith(scope, { refresh: true });
+    await act(async () => { requestAmrModelCatalog(); });
+    expect(mockedFetchAmrModels).toHaveBeenCalledTimes(3);
+    expect(mockedFetchAmrModels).toHaveBeenLastCalledWith(scope);
   });
 
   it('refreshes the same workspace model catalog when its authoritative billing snapshot upgrades', async () => {

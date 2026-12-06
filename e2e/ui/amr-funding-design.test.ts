@@ -175,12 +175,12 @@ for (const scenario of cases)
           : page.getByRole("dialog", { name: "团队额度不足" });
       await expect(modal).toBeVisible({ timeout: T.long });
       await testInfo.attach(scenario.id + "-initial-modal", {
-        body: await page.screenshot(),
+        body: await page.screenshot({ animations: "disabled" }),
         contentType: "image/png",
       });
       if (scenario.failure === "first-recharge") {
         await expect(modal.getByTestId("amr-balance-dialog-plans")).toContainText(/升级/);
-        await expect(modal.getByRole("button", { name: /充值/ })).toHaveCount(0);
+        await expect(modal).not.toContainText(/充值/);
         expect(runs.bodies).toHaveLength(0);
         let target: string | undefined;
         await page.route("**/api/amr/web-intent", async (route) => {

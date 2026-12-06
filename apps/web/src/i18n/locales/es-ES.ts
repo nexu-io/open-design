@@ -157,6 +157,8 @@ export const esES: Dict = {
   'chat.amrError.authMessage': 'Tu cuenta de OpenDesign Cloud aún no está autorizada. Autorízala y esta ejecución se reintentará automáticamente.',
   'chat.amrError.balanceMessage': 'Tu saldo de OpenDesign Cloud se ha agotado. Recarga para continuar esta ejecución.',
   'chat.amrError.authorizeCta': 'Autorizar y reintentar',
+  'chat.amrBalanceGate.modelFunding': "El modelo actual no tiene saldo disponible.",
+  'chat.velaKeyBillingReturn': 'Abre la facturación del espacio de trabajo al que pertenece esta clave de API. Cuando se abone la recarga, vuelve a intentarlo con la misma clave.',
   'chat.amrError.rechargeCta': 'Recargar',
   "chat.amrConcurrencyCard.available": "Concurrencia disponible",
   "chat.amrConcurrencyCard.full": "Agotada",

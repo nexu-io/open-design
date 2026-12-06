@@ -53,6 +53,28 @@ afterEach(() => {
 });
 
 describe('ChatPane media-task polling', () => {
+  it.each([
+    ['image', 'vela/example', 402, true],
+    ['video', 'vela/example', 402, true],
+    ['image', 'elsewhere/example', 402, false],
+    ['image', 'vela/example', 403, false],
+  ] as const)('handles a live %s %s task with status %s', async (surface, model, status, isWallet) => {
+    const error = { status, billingReason: 'model_funding_unavailable', rechargeUrl: 'https://example.com' };
+    registryMocks.fetchProjectMediaTasks.mockResolvedValue({ tasks: [
+      { taskId: 'current-task', runId: 'current-run', status: 'failed', surface, model, error },
+    ] });
+    const onMediaFundingFailure = vi.fn();
+    await act(async () => {
+      render(<ChatPane messages={[{ id: 'active', role: 'assistant', content: '', createdAt: 1, runId: 'current-run' }]}
+        streaming projectId="project-1" projectFiles={[]} error={null} onEnsureProject={async () => 'project-1'}
+        onSend={vi.fn()} onStop={vi.fn()} conversations={[]} activeConversationId="conversation-1"
+        onSelectConversation={vi.fn()} onDeleteConversation={vi.fn()} onMediaFundingFailure={onMediaFundingFailure} />);
+    });
+    expect(registryMocks.fetchProjectMediaTasks).toHaveBeenCalled();
+    if (isWallet) expect(onMediaFundingFailure).toHaveBeenCalledWith('active', 'example', error);
+    else expect(onMediaFundingFailure).not.toHaveBeenCalled();
+  });
+
   it('polls the latest streaming run before ACP emits its terminal media tool_use', async () => {
     registryMocks.fetchProjectMediaTasks.mockResolvedValue({
       tasks: [{

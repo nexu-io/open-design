@@ -157,6 +157,8 @@ export const de: Dict = {
   'chat.amrError.authMessage': 'Dein OpenDesign Cloud-Konto ist noch nicht autorisiert. Autorisiere es, und dieser Lauf wird automatisch wiederholt.',
   'chat.amrError.balanceMessage': 'Dein OpenDesign Cloud-Guthaben ist aufgebraucht. Lade auf, um diesen Lauf fortzusetzen.',
   'chat.amrError.authorizeCta': 'Autorisieren und wiederholen',
+  'chat.amrBalanceGate.modelFunding': "Das verfügbare Guthaben für dieses Modell reicht nicht aus.",
+  'chat.velaKeyBillingReturn': 'Öffne die Abrechnung im Workspace dieses API-Schlüssels. Versuche es nach der Gutschrift mit demselben Schlüssel erneut.',
   'chat.amrError.rechargeCta': 'Aufladen',
   "chat.amrConcurrencyCard.available": "Verfügbare parallele Anfragen",
   "chat.amrConcurrencyCard.full": "Ausgelastet",

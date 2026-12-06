@@ -160,6 +160,8 @@ export const zhTW: Dict = {
   "chat.amrError.balanceMessage":
     "OpenDesign Cloud 額度不足。儲值後即可繼續執行目前任務。",
   "chat.amrError.authorizeCta": "授權並重試",
+  'chat.amrBalanceGate.modelFunding': "目前模型的可用額度不足。",
+  'chat.velaKeyBillingReturn': '請前往此 API 金鑰所屬工作區的帳單頁加值，入帳後使用原金鑰重試。',
   "chat.amrError.rechargeCta": "儲值",
   "chat.amrConcurrencyCard.available": "可用並行",
   "chat.amrConcurrencyCard.full": "已用滿",

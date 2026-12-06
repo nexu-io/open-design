@@ -963,23 +963,25 @@ describe('Link request concurrency rejection preserves the original send', () =>
     }));
     renderProjectView({ project: { ...project(), pendingPrompt: null } as never });
     await waitFor(() => expect(screen.getByTestId('normal-send')).toBeEnabled());
-    let outcome: unknown;
-    await act(async () => { outcome = await chatPaneSpy.mock.calls.at(-1)![0].onSend('retained draft',
+    let outcome: Promise<unknown>;
+    act(() => { outcome = chatPaneSpy.mock.calls.at(-1)![0].onSend('retained draft',
       [{ path: 'brief.txt', name: 'brief.txt', kind: 'file' }], []); });
-    expect(outcome).toBe('restore-draft');
+    await waitFor(() => expect(preflightRead).toHaveBeenCalledOnce());
+    expect(screen.queryByTestId('amr-concurrency-dialog')).toBeNull();
+    // A cold client first distinguishes the old server from wallet rollout.
+    await act(async () => { pendingPreflights[0]!(new Response(JSON.stringify(preflight(tier === 'max' ? 'go' : 'max')))); });
+    await expect(outcome!).resolves.toBe('restore-draft');
     await waitFor(() => expect(preflightRead).toHaveBeenCalledTimes(2));
     expect(await screen.findByTestId('amr-concurrency-dialog')).toBeTruthy();
     // A Max Owner must never see a transient Pricing CTA before tier proof.
     expect(screen.queryByTestId('amr-concurrency-upgrade')).toBeNull();
-    // The second read is the fresh refusal-specific plan proof. An older
-    // funding read may finish later with an obsolete tier; it cannot replace it.
+    // The second read supplies the current plan for the legacy full-counter refusal.
     await act(async () => { pendingPreflights[1]!(new Response(JSON.stringify(preflight(tier)))); });
     if (upgrade) {
       await waitFor(() => expect(screen.queryByTestId('amr-concurrency-upgrade')).toBeTruthy());
     } else {
       expect(screen.queryByTestId('amr-concurrency-upgrade')).toBeNull();
     }
-    await act(async () => { pendingPreflights[0]!(new Response(JSON.stringify(preflight(tier === 'max' ? 'go' : 'max')))); });
     expect(screen.queryByTestId('amr-concurrency-upgrade') !== null).toBe(upgrade);
     expect(chatPaneSpy.mock.calls.at(-1)![0].amrConcurrencyCardEligible).toBe(upgrade);
     expect(mockedStreamViaDaemon).not.toHaveBeenCalled();
@@ -1298,6 +1300,39 @@ describe('Link request concurrency rejection preserves the original send', () =>
     expect(mockedStreamViaDaemon).toHaveBeenCalledTimes(1);
     await clickSendWhenReady();
     await waitFor(() => expect(mockedStreamViaDaemon).toHaveBeenCalledTimes(2));
+  });
+
+  it.each(['owner', 'member'] as const)('shows the original model-specific Link refusal for the %s', async (role) => {
+    const context = callerContext(role, 'team_pro');
+    workspaceScopeMocks.ambientContext = context;
+    const originalFetch = globalThis.fetch;
+    const preflightRead = vi.fn(async () => Response.json({ preflight: {
+      schemaVersion: 1, workspaceId: context.workspaceId, workspaceMemberId: context.workspaceMemberId,
+      modelId: null, generatedAt: new Date().toISOString(), apiWalletEnabled: true, taskCheck: 'requires_recovery',
+    } }));
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).includes('/billing/preflight?') ? preflightRead() : originalFetch(input, init)));
+    renderProjectView({ project: { ...project(), pendingPrompt: null } as never, amrProfile: 'prod' });
+    await clickSendWhenReady();
+    await waitFor(() => expect(mockedStreamViaDaemon).toHaveBeenCalledOnce());
+    const options = mockedStreamViaDaemon.mock.calls[0]![0];
+    const url = 'https://open-design.ai/cloud/dashboard?workspaceId=' + context.workspaceId + '&billing=recharge';
+    await act(async () => {
+      options.onRunCreated?.('model-refused');
+      await options.handlers.onError(Object.assign(new Error('No available funds for this model'), {
+        code: 'AMR_INSUFFICIENT_BALANCE',
+        details: { status: 402, billingReason: 'model_funding_unavailable', rechargeUrl: url },
+      }));
+    });
+    const dialog = await screen.findByTestId(role === 'owner' ? 'amr-balance-dialog' : 'amr-balance-owner-dialog');
+    expect(dialog).toHaveTextContent('chat.amrBalanceGate.modelFunding');
+    if (role === 'owner') {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'chat.amrError.rechargeCta' }));
+      expect(new URL(mockedWindowOpen.mock.calls.at(-1)![0]).searchParams.get('workspaceId')).toBe(context.workspaceId);
+    } else {
+      expect(within(dialog).queryByTestId('amr-balance-dialog-plans')).toBeNull();
+    }
+    expect(preflightRead).toHaveBeenCalledOnce();
   });
 
   it('RUN-014 Max Owner hides Pricing after Link refuses when the counter was unavailable', async () => {

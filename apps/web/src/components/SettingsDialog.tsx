@@ -1,3 +1,4 @@
+import { requestAmrModelCatalog } from '../runtime/amr-funding-feedback';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, Dispatch, SetStateAction } from 'react';
 import { Button, VisuallyHidden } from '@open-design/components';
@@ -4141,6 +4142,9 @@ export function SettingsDialog({
                   // vendors — every other agent's model list is one
                   // provider's own raw ids, which the company heuristic
                   // would otherwise split into misleading fake "companies".
+                  onClick={selected.id === 'amr' ? (event) => {
+                    if (event.currentTarget.getAttribute('aria-expanded') !== 'true') requestAmrModelCatalog();
+                  } : undefined}
                   groupByCompany={selected.id === 'amr'}
                   models={modelsForSelect!}
                   onChange={(nextValue) => {

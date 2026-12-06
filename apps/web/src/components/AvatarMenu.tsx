@@ -1,3 +1,4 @@
+import { requestAmrModelCatalog } from '../runtime/amr-funding-feedback';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { getResolvedDeviceId } from '../analytics/client';
@@ -136,6 +137,7 @@ export function AvatarMenu({
   // Toggle that reports the closed→open transition (for analytics) without
   // firing on close.
   function toggleOpen() {
+    if (!open && config.mode === 'daemon' && config.agentId === 'amr') requestAmrModelCatalog();
     setOpen((v) => {
       if (!v) onOpen?.();
       return !v;
