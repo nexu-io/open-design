@@ -168,6 +168,7 @@ test('[P0] @critical AMR insufficient-balance failures open a dialog and preserv
   const amr = await setupAmrWorkspace(page, {
     assistantText: 'AMR balance retry recovered.',
     failBalanceAtPromptOnce: true,
+    fundingCheck: 'available',
     profile,
     requireLoginConfig: false,
     selectedAgentId: 'amr',
@@ -963,7 +964,9 @@ test('[P0] after an AMR failure the user can switch to Codex and complete a fres
     });
   });
 
-  const amr = await setupAmrWorkspace(page, { failAuthAtPrompt: true, selectedAgentId: 'amr' });
+  const amr = await setupAmrWorkspace(page, {
+    failAuthAtPrompt: true, selectedAgentId: 'amr', fundingCheck: 'available',
+  });
 
   await gotoProject(page, amr.projectId);
   await sendPrompt(page, 'AMR auth failure before switch smoke');
