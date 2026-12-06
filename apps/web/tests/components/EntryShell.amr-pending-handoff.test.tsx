@@ -446,6 +446,7 @@ describe('OPEND-2614 · funded Home handoff precedes the remaining AMR sign-in g
         finish(response);
       });
       if (result === 'insufficient') await screen.findByTestId('amr-balance-dialog');
+      else if (result === 'forbidden') await screen.findByText('Access forbidden. Verify your account, region, or organization.');
       else await screen.findByText("Couldn't confirm your OpenDesign Cloud balance. Try sending again.");
       expect(h.onBeginProjectCreation).not.toHaveBeenCalled();
       expect(h.onCreateProject).not.toHaveBeenCalled();

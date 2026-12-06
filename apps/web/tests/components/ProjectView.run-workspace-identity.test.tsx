@@ -1743,6 +1743,16 @@ describe('a Home auto-send observes a project billing scope that settles after m
   });
 
   it('preflights and auto-sends with the latest settled Team billing scope', async () => {
+    const fundingRead = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), 'http://localhost');
+      if (url.pathname !== '/api/workspace/billing/preflight') return new Response('{}');
+      return Response.json({ preflight: {
+        schemaVersion: 1, workspaceId: TEAM_WORKSPACE, workspaceMemberId: TEAM_MEMBER,
+        modelId: url.searchParams.get('modelId'), generatedAt: new Date().toISOString(),
+        apiWalletEnabled: true, taskCheck: 'ready', fundingCheck: 'available',
+      } });
+    });
+    vi.stubGlobal('fetch', fundingRead);
     // Keep every prop that participates in `handleSend` or the auto-send effect
     // referentially stable across the rerender. The project billing scope is the
     // only dependency allowed to change in this regression.
@@ -1804,6 +1814,10 @@ describe('a Home auto-send observes a project billing scope that settles after m
       }, 'deepseek-v4-flash');
     });
     await waitFor(() => expect(mockedStreamViaDaemon).toHaveBeenCalled());
+    const reads = fundingRead.mock.calls.map(([input]) => new URL(String(input), 'http://localhost'))
+      .filter((url) => url.pathname === '/api/workspace/billing/preflight');
+    expect(reads.map((url) => [url.searchParams.get('workspaceId'), url.searchParams.get('modelId')]))
+      .toEqual([[TEAM_WORKSPACE, 'deepseek-v4-flash']]);
   });
 
   it('auto-sends a cold unbound local project through the account-scoped Cloud lane', async () => {
