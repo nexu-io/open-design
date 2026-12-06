@@ -213,7 +213,7 @@ OD는 네 개의 오픈소스 프로젝트의 어깨 위에 서 있습니다:
 | [`invoice`](skills/invoice/) | finance | 단일 페이지 인보이스 |
 | [`hr-onboarding`](skills/hr-onboarding/) | hr | 역할 온보딩 계획 |
 
-skill 추가는 폴더 하나면 됩니다. [`docs/skills-protocol.md`](docs/skills-protocol.md)에서 확장 프론트매터를 읽고, 기존 skill을 포크하고, daemon을 재시작하면 picker에 나타납니다. 카탈로그 엔드포인트는 `GET /api/skills`이며, 스킬별 시드 조립(template + 사이드 파일 references)은 `GET /api/skills/:id/example`에 있습니다.
+skill 추가는 폴더 하나면 됩니다. [`apps/daemon/src/skills.ts`](apps/daemon/src/skills.ts)에서 확장 프론트매터를 읽고, 기존 skill을 포크하고, daemon을 재시작하면 picker에 나타납니다. 카탈로그 엔드포인트는 `GET /api/skills`이며, 스킬별 시드 조립(template + 사이드 파일 references)은 `GET /api/skills/:id/example`에 있습니다.
 
 ## 6가지 핵심 아이디어
 
@@ -431,15 +431,6 @@ open-design/
 │   └── sync-design-systems.ts     ← 상위 awesome-design-md tarball 재가져오기
 │
 ├── docs/
-│   ├── spec.md                    ← 제품 스펙, 시나리오, 차별화
-│   ├── architecture.md            ← 토폴로지, 데이터 흐름, 컴포넌트
-│   ├── skills-protocol.md         ← 확장된 SKILL.md od: 프론트매터
-│   ├── agent-adapters.md          ← CLI별 감지 + 디스패치
-│   ├── modes.md                   ← prototype / deck / template / design-system
-│   ├── references.md              ← 장문 출처
-│   ├── roadmap.md                 ← 단계별 배포
-│   ├── schemas/                   ← JSON 스키마
-│   └── examples/                  ← 표준 아티팩트 예시
 │
 └── .od/                           ← 런타임 데이터, gitignore됨, 자동 생성
     ├── app.sqlite                 ← 프로젝트 / 대화 / 메시지 / 탭
@@ -665,7 +656,6 @@ daemon 부팅 시 `PATH`에서 자동 감지됩니다. 설정 필요 없음. 스
 | [`farion1231/cc-switch`](https://github.com/farion1231/cc-switch) | 여러 에이전트 CLI에 걸친 심링크 기반 skill 배포의 영감. |
 | [Claude Code skills][skill] | 원본 그대로 채택된 `SKILL.md` 규약 — 모든 Claude Code skill이 `skills/`에 드롭되면 daemon이 감지합니다. |
 
-각각에서 무엇을 채용하고 의도적으로 채용하지 않았는지에 대한 장문의 계보 작성 → [`docs/references.md`](docs/references.md).
 
 ## 로드맵
 
@@ -681,10 +671,10 @@ daemon 부팅 시 `PATH`에서 자동 감지됩니다. 설정 필요 없음. 스
 - [ ] AI 제안 트윅 패널 UX — 빌딩 블록([`tweaks` skill](skills/tweaks/))은 출시, 채팅 통합 패널은 미완
 - [ ] Vercel + 터널 배포 레시피(Topology B)
 - [ ] `DESIGN.md`로 프로젝트를 스캐폴딩하는 원클릭 `npx od init`
-- [ ] Skill 마켓플레이스(`od skills install <github-repo>`)와 `od skill add | list | remove | test` CLI 표면([`docs/skills-protocol.md`](docs/skills-protocol.md)에 초안 작성됨, 구현 미완)
+- [ ] Skill 마켓플레이스(`od skills install <github-repo>`)와 `od skill add | list | remove | test` CLI 표면
 - [x] `apps/packaged/`에서 패키지된 Electron 빌드 — macOS (Apple Silicon) 및 Windows (x64) 다운로드는 [open-design.ai](https://open-design.ai/)와 [GitHub 릴리스 페이지](https://github.com/nexu-io/open-design/releases)에서 제공
 
-단계별 배포 → [`docs/roadmap.md`](docs/roadmap.md).
+단계별 배포 → [`CHANGELOG.md`](CHANGELOG.md).
 
 ## 상태
 

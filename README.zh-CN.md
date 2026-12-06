@@ -213,7 +213,7 @@ OD 站在四个开源项目的肩膀上：
 | [`invoice`](skills/invoice/) | finance | 单页发票 |
 | [`hr-onboarding`](skills/hr-onboarding/) | hr | 岗位入职计划 |
 
-新增一个 skill 就是新增一个文件夹。读 [`docs/skills-protocol.md`](docs/skills-protocol.md) 了解扩展 frontmatter，fork 一个现有 skill，重启 daemon 即生效。目录拉取走 `GET /api/skills`；单个 skill 的种子拼装（template + 边角文件 references）走 `GET /api/skills/:id/example`。
+新增一个 skill 就是新增一个文件夹。读 [`apps/daemon/src/skills.ts`](apps/daemon/src/skills.ts) 了解扩展 frontmatter，fork 一个现有 skill，重启 daemon 即生效。目录拉取走 `GET /api/skills`；单个 skill 的种子拼装（template + 边角文件 references）走 `GET /api/skills/:id/example`。
 
 ## 六个底层设计
 
@@ -429,15 +429,6 @@ open-design/
 │   └── sync-design-systems.ts     ← 从上游 awesome-design-md tarball 重新导入
 │
 ├── docs/
-│   ├── spec.md                    ← 产品定义、场景、差异化
-│   ├── architecture.md            ← 拓扑、数据流、组件
-│   ├── skills-protocol.md         ← 扩展 SKILL.md 的 od: frontmatter
-│   ├── agent-adapters.md          ← 各 CLI 检测 + 派发
-│   ├── modes.md                   ← prototype / deck / template / design-system
-│   ├── references.md              ← 详尽的引用与师承
-│   ├── roadmap.md                 ← 分阶段交付
-│   ├── schemas/                   ← JSON schema
-│   └── examples/                  ← 标准 artifact 样例
 │
 └── .od/                           ← 运行时数据，已 gitignore，daemon 启动自建
     ├── app.sqlite                 ← 项目 / 对话 / 消息 / tab
@@ -663,7 +654,6 @@ Daemon 启动时从 `PATH` 自动检测，无需配置。流式分发逻辑在 [
 | [`farion1231/cc-switch`](https://github.com/farion1231/cc-switch) | 跨多个 agent CLI 的 symlink 式 skill 分发灵感来源。 |
 | [Claude Code skills][skill] | `SKILL.md` 规范原样采纳 —— 任何 Claude Code skill 丢进 `skills/` 都能被 daemon 识别。 |
 
-详尽的师承说明（每一项我们采纳了什么、刻意没采纳什么）在 [`docs/references.md`](docs/references.md)。
 
 ## Roadmap
 
@@ -679,10 +669,10 @@ Daemon 启动时从 `PATH` 自动检测，无需配置。流式分发逻辑在 [
 - [ ] AI 自吐 tweaks 面板 UX —— 尚未实现
 - [ ] Vercel + 隧道部署食谱（Topology B）
 - [ ] 一行 `npx od init` 脚手架带 `DESIGN.md`
-- [ ] Skill 市场（`od skills install <github-repo>`）和 `od skill add | list | remove | test` CLI 表面（在 [`docs/skills-protocol.md`](docs/skills-protocol.md) 里有草案，daemon 实现尚未跟上）
+- [ ] Skill 市场（`od skills install <github-repo>`）和 `od skill add | list | remove | test` CLI 表面
 - [x] `apps/packaged/` 出可分发 Electron 安装包 —— macOS（Apple Silicon）和 Windows（x64）下载已上线 [open-design.ai](https://open-design.ai/) 和 [GitHub releases 页面](https://github.com/nexu-io/open-design/releases)
 
-分阶段交付计划在 [`docs/roadmap.md`](docs/roadmap.md)。
+分阶段交付计划在 [`CHANGELOG.md`](CHANGELOG.md)。
 
 ## 项目状态
 

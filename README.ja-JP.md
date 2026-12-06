@@ -214,7 +214,7 @@ OD は 4 つのオープンソースプロジェクトの上に立っていま�
 | [`invoice`](skills/invoice/) | finance | 単一ページ請求書 |
 | [`hr-onboarding`](skills/hr-onboarding/) | hr | 職位オンボーディング計画 |
 
-Skill の追加はフォルダ 1 つで完了します。拡張 frontmatter の詳細は [`docs/skills-protocol.md`](docs/skills-protocol.md) を参照し、既存の Skill を fork して daemon を再起動すればピッカーに表示されます。カタログエンドポイントは `GET /api/skills`、個別 Skill の seed 組み立て（テンプレート + 副ファイル）は `GET /api/skills/:id/example` です。
+Skill の追加はフォルダ 1 つで完了します。拡張 frontmatter の詳細は [`apps/daemon/src/skills.ts`](apps/daemon/src/skills.ts) を参照し、既存の Skill を fork して daemon を再起動すればピッカーに表示されます。カタログエンドポイントは `GET /api/skills`、個別 Skill の seed 組み立て（テンプレート + 副ファイル）は `GET /api/skills/:id/example` です。
 
 ## 6 つの基本設計思想
 
@@ -430,15 +430,6 @@ open-design/
 │   └── sync-design-systems.ts     ← 上流 awesome-design-md tarball からの再インポート
 │
 ├── docs/
-│   ├── spec.md                    ← プロダクト定義、シナリオ、差別化
-│   ├── architecture.md            ← トポロジ、データフロー、コンポーネント
-│   ├── skills-protocol.md         ← SKILL.md 拡張 od: frontmatter
-│   ├── agent-adapters.md          ← CLI ごとの検出 + ディスパッチ
-│   ├── modes.md                   ← prototype / deck / template / design-system
-│   ├── references.md              ← 詳細な出典・系譜
-│   ├── roadmap.md                 ← フェーズ別デリバリー
-│   ├── schemas/                   ← JSON スキーマ
-│   └── examples/                  ← 標準 artifact サンプル
 │
 └── .od/                           ← ランタイムデータ、gitignore 済み、daemon 起動時に自動作成
     ├── app.sqlite                 ← プロジェクト / 会話 / メッセージ / タブ
@@ -664,7 +655,6 @@ Daemon 起動時に `PATH` から自動検出。設定不要。ストリーミ�
 | [`farion1231/cc-switch`](https://github.com/farion1231/cc-switch) | 複数エージェント CLI 間の symlink ベース Skill 配布のインスピレーション源。 |
 | [Claude Code skills][skill] | `SKILL.md` 規約をそのまま採用 — 任意の Claude Code Skill を `skills/` に入れれば daemon が認識。 |
 
-詳細な系譜（各プロジェクトから何を採用し、何を意図的に採用しなかったか）は [`docs/references.md`](docs/references.md) にあります。
 
 ## ロードマップ
 
@@ -680,10 +670,10 @@ Daemon 起動時に `PATH` から自動検出。設定不要。ストリーミ�
 - [ ] AI 出力 tweaks パネル UX — ビルディングブロック（[`tweaks` Skill](skills/tweaks/)）は出荷済み、チャット統合パネルは未完
 - [ ] Vercel + トンネルデプロイレシピ（Topology B）
 - [ ] ワンコマンド `npx od init` で `DESIGN.md` 付きプロジェクトをスキャフォールド
-- [ ] Skill マーケットプレイス（`od skills install <github-repo>`）と `od skill add | list | remove | test` CLI サーフェス（[`docs/skills-protocol.md`](docs/skills-protocol.md) にドラフトあり、daemon 実装は未着手）
+- [ ] Skill マーケットプレイス（`od skills install <github-repo>`）と `od skill add | list | remove | test` CLI サーフェス
 - [x] `apps/packaged/` からの配布可能 Electron ビルド — macOS（Apple Silicon）と Windows（x64）のダウンロードは [open-design.ai](https://open-design.ai/) および [GitHub リリースページ](https://github.com/nexu-io/open-design/releases) から
 
-フェーズ別デリバリー計画 → [`docs/roadmap.md`](docs/roadmap.md)。
+フェーズ別デリバリー計画 → [`CHANGELOG.md`](CHANGELOG.md)。
 
 ## プロジェクトの状態
 

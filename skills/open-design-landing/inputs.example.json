@@ -345,9 +345,9 @@
       ]},
       { "title": "Docs",    "links": [
         { "label": "Quickstart",     "href": "https://github.com/nexu-io/open-design/blob/main/QUICKSTART.md" },
-        { "label": "Architecture",   "href": "https://github.com/nexu-io/open-design/blob/main/docs/architecture.md" },
-        { "label": "Skill Protocol", "href": "https://github.com/nexu-io/open-design/blob/main/docs/skills-protocol.md" },
-        { "label": "Roadmap",        "href": "https://github.com/nexu-io/open-design/blob/main/docs/roadmap.md" }
+        { "label": "Overview",       "href": "https://github.com/nexu-io/open-design/blob/main/README.md" },
+        { "label": "Contributing",   "href": "https://github.com/nexu-io/open-design/blob/main/CONTRIBUTING.md" },
+        { "label": "Changelog",      "href": "https://github.com/nexu-io/open-design/blob/main/CHANGELOG.md" }
       ]}
     ],
     "mega": [

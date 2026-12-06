@@ -1,6 +1,6 @@
 # Design Systems
 
-Each subfolder is a portable design system in [`DESIGN.md`](../docs/spec.md)
+Each subfolder is a portable design system in [`DESIGN.md`](../README.md)
 format. Pick one in the top-bar **Design system** dropdown and every skill
 will read it as part of its system prompt.
 

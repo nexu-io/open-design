@@ -211,7 +211,7 @@ OD 站在四個開源專案的肩膀上：
 | [`invoice`](skills/invoice/) | finance | 單頁發票 |
 | [`hr-onboarding`](skills/hr-onboarding/) | hr | 崗位入職計畫 |
 
-新增一個 skill 就是新增一個資料夾。讀 [`docs/skills-protocol.md`](docs/skills-protocol.md) 瞭解擴充套件 frontmatter，fork 一個現有 skill，重啟 daemon 即生效。目錄拉取走 `GET /api/skills`；單個 skill 的種子拼裝（template + 邊角檔案 references）走 `GET /api/skills/:id/example`。
+新增一個 skill 就是新增一個資料夾。讀 [`apps/daemon/src/skills.ts`](apps/daemon/src/skills.ts) 瞭解擴充套件 frontmatter，fork 一個現有 skill，重啟 daemon 即生效。目錄拉取走 `GET /api/skills`；單個 skill 的種子拼裝（template + 邊角檔案 references）走 `GET /api/skills/:id/example`。
 
 ## 六個底層設計
 
@@ -496,15 +496,6 @@ open-design/
 │   └── sync-design-systems.ts     ← 從上游 awesome-design-md tarball 重新匯入
 │
 ├── docs/
-│   ├── spec.md                    ← 產品定義、場景、差異化
-│   ├── architecture.md            ← 拓撲、資料流、元件
-│   ├── skills-protocol.md         ← 擴充套件 SKILL.md 的 od: frontmatter
-│   ├── agent-adapters.md          ← 各 CLI 檢測 + 派發
-│   ├── modes.md                   ← prototype / deck / template / design-system
-│   ├── references.md              ← 詳盡的引用與師承
-│   ├── roadmap.md                 ← 分階段交付
-│   ├── schemas/                   ← JSON schema
-│   └── examples/                  ← 標準 artifact 樣例
 │
 └── .od/                           ← 執行時資料，已 gitignore，daemon 啟動自建
     ├── app.sqlite                 ← 專案 / 對話 / 訊息 / tab
@@ -730,7 +721,6 @@ Daemon 啟動時從 `PATH` 自動檢測，無需配置。流式分發邏輯在 [
 | [`farion1231/cc-switch`](https://github.com/farion1231/cc-switch) | 跨多個 agent CLI 的 symlink 式 skill 分發靈感來源。 |
 | [Claude Code skills][skill] | `SKILL.md` 規範原樣採納 —— 任何 Claude Code skill 丟進 `skills/` 都能被 daemon 識別。 |
 
-詳盡的師承說明（每一項我們採納了什麼、刻意沒採納什麼）在 [`docs/references.md`](docs/references.md)。
 
 ## Roadmap
 
@@ -746,10 +736,10 @@ Daemon 啟動時從 `PATH` 自動檢測，無需配置。流式分發邏輯在 [
 - [ ] AI 自吐 tweaks 面板 UX —— 基礎積木（[`tweaks` skill](skills/tweaks/)）已發，整合到 chat 的面板尚未完成
 - [ ] Vercel + 隧道部署食譜（Topology B）
 - [ ] 一行 `npx od init` 腳手架帶 `DESIGN.md`
-- [ ] Skill 市場（`od skills install <github-repo>`）和 `od skill add | list | remove | test` CLI 表面（在 [`docs/skills-protocol.md`](docs/skills-protocol.md) 裡有草案，daemon 實現尚未跟上）
+- [ ] Skill 市場（`od skills install <github-repo>`）和 `od skill add | list | remove | test` CLI 表面
 - [x] `apps/packaged/` 出可分發 Electron 安裝包 —— macOS（Apple Silicon）和 Windows（x64）下載已上線 [open-design.ai](https://open-design.ai/) 和 [GitHub releases 頁面](https://github.com/nexu-io/open-design/releases)
 
-分階段交付計畫在 [`docs/roadmap.md`](docs/roadmap.md)。
+分階段交付計畫在 [`CHANGELOG.md`](CHANGELOG.md)。
 
 ## 專案狀態
 

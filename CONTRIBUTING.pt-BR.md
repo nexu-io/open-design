@@ -93,7 +93,7 @@ od:
 Body is free-form Markdown describing the workflow the agent should follow…
 ```
 
-A gramática completa — inputs tipados, parâmetros de slider, gating de capacidades — vive em [`docs/skills-protocol.md`](docs/skills-protocol.md).
+A gramática completa — inputs tipados, parâmetros de slider, gating de capacidades — vive em [`apps/daemon/src/skills.ts`](apps/daemon/src/skills.ts).
 
 ### Barra para mergear uma nova skill
 
@@ -188,7 +188,7 @@ Plugar um novo agente (por exemplo, o CLI `foo-coder` de alguma loja nova) é um
 Barra para mergear:
 
 1. **Uma sessão real funciona end-to-end** com o novo agente — cole o log do daemon na descrição do PR mostrando que ele conseguiu streamar um artifact.
-2. **`docs/agent-adapters.md`** atualizado com as peculiaridades do CLI (precisa de arquivo de chave? aceita imagem? qual a flag não-interativa?).
+2. **`apps/daemon/src/agents.ts`** atualizado com as peculiaridades do CLI (precisa de arquivo de chave? aceita imagem? qual a flag não-interativa?).
 3. **A tabela "Supported coding agents" do README** ganha uma linha.
 
 ---
@@ -269,7 +269,7 @@ Para bugs da pilha de prompt ("o agente emitiu um hero com gradiente roxo, a bla
 ## Fazendo perguntas
 
 - Pergunta de arquitetura, pergunta de design, "isso é bug ou mau uso" → [GitHub Discussions](https://github.com/nexu-io/open-design/discussions) (preferido — pesquisável para o próximo).
-- "Como escrevo uma skill que faz X" → Abra uma discussion. Respondemos e transformamos a resposta em [`docs/skills-protocol.md`](docs/skills-protocol.md) se for um padrão faltante.
+- "Como escrevo uma skill que faz X" → Abra uma discussion. Respondemos e transformamos a resposta em [`apps/daemon/src/skills.ts`](apps/daemon/src/skills.ts) se for um padrão faltante.
 
 ---
 

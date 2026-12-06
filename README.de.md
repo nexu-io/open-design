@@ -213,7 +213,7 @@ Die visuell markanten Skills, die Sie wahrscheinlich zuerst ausführen. Jeder br
 | [`invoice`](skills/invoice/) | finance | Single-page invoice |
 | [`hr-onboarding`](skills/hr-onboarding/) | hr | Role onboarding plan |
 
-Einen Skill hinzuzufügen bedeutet: ein Ordner. Lesen Sie [`docs/skills-protocol.md`](docs/skills-protocol.md) für das erweiterte Frontmatter, forken Sie einen vorhandenen Skill, starten Sie den daemon neu, und er erscheint im Picker. Der Katalog-Endpunkt ist `GET /api/skills`; die Seed-Zusammenstellung pro Skill (Template + Side-File-Referenzen) liegt in `GET /api/skills/:id/example`.
+Einen Skill hinzuzufügen bedeutet: ein Ordner. Lesen Sie [`apps/daemon/src/skills.ts`](apps/daemon/src/skills.ts) für das erweiterte Frontmatter, forken Sie einen vorhandenen Skill, starten Sie den daemon neu, und er erscheint im Picker. Der Katalog-Endpunkt ist `GET /api/skills`; die Seed-Zusammenstellung pro Skill (Template + Side-File-Referenzen) liegt in `GET /api/skills/:id/example`.
 
 ## Sechs tragende Ideen
 
@@ -433,15 +433,6 @@ open-design/
 │   └── sync-design-systems.ts     ← re-import upstream awesome-design-md tarball
 │
 ├── docs/
-│   ├── spec.md                    ← product spec, scenarios, differentiation
-│   ├── architecture.md            ← topologies, data flow, components
-│   ├── skills-protocol.md         ← extended SKILL.md od: frontmatter
-│   ├── agent-adapters.md          ← per-CLI detection + dispatch
-│   ├── modes.md                   ← prototype / deck / template / design-system
-│   ├── references.md              ← long-form provenance
-│   ├── roadmap.md                 ← phased delivery
-│   ├── schemas/                   ← JSON schemas
-│   └── examples/                  ← canonical artifact examples
 │
 └── .od/                           ← runtime data, gitignored, auto-created
     ├── app.sqlite                 ← projects / conversations / messages / tabs
@@ -667,7 +658,6 @@ Jedes externe Projekt, aus dem dieses Repo etwas übernimmt. Jeder Link führt z
 | [`farion1231/cc-switch`](https://github.com/farion1231/cc-switch) | Inspiration für symlink-basierte Skill-Verteilung über mehrere Agent-CLIs. |
 | [Claude Code skills][skill] | Die `SKILL.md` Konvention wurde unverändert übernommen: Jeder Claude Code Skill kann in `skills/` gelegt werden und wird vom daemon gefunden. |
 
-Der ausführliche Provenienztext, was wir jeweils übernehmen und was bewusst nicht, steht in [`docs/references.md`](docs/references.md).
 
 ## Roadmap
 
@@ -683,10 +673,10 @@ Der ausführliche Provenienztext, was wir jeweils übernehmen und was bewusst ni
 - [ ] AI-emitted tweaks panel UX — building block ([`tweaks` skill](skills/tweaks/)) ships; chat-integrated panel still pending
 - [ ] Vercel + tunnel deployment recipe (Topology B)
 - [ ] One-command `npx od init` to scaffold a project with `DESIGN.md`
-- [ ] Skill marketplace (`od skills install <github-repo>`) and `od skill add | list | remove | test` CLI surface (drafted in [`docs/skills-protocol.md`](docs/skills-protocol.md), implementation pending)
+- [ ] Skill marketplace (`od skills install <github-repo>`) and `od skill add | list | remove | test` CLI surface
 - [x] Packaged Electron build out of `apps/packaged/` — macOS (Apple Silicon) und Windows (x64) Downloads auf [open-design.ai](https://open-design.ai/) und der [GitHub Releases-Seite](https://github.com/nexu-io/open-design/releases)
 
-Phased delivery → [`docs/roadmap.md`](docs/roadmap.md).
+Phased delivery → [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Status
 

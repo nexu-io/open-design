@@ -86,7 +86,7 @@ export interface OrchestratorResult {
  * Drives one Critique Theater run end-to-end:
  *   parse stdout -> collect events -> score per round -> persist -> emit SSE.
  *
- * @see specs/current/critique-theater.md § Wire protocol parser invariants
+ * @see packages/contracts/src/critique.ts § Wire protocol parser invariants
  *      and § Failure modes (recovery)
  */
 export async function runOrchestrator(

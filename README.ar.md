@@ -216,7 +216,7 @@
 | [`invoice`](skills/invoice/) | finance | فاتورة بصفحة واحدة |
 | [`hr-onboarding`](skills/hr-onboarding/) | hr | خطّة onboarding لدور وظيفي |
 
-إضافة skill جديدة = مجلّد واحد. اقرأ [`docs/skills-protocol.md`](docs/skills-protocol.md) لمعرفة الـ frontmatter الموسّع، fork لـ skill قائمة، أعد تشغيل الـ daemon، وستظهر في الـ picker. نقطة الكتالوج هي `GET /api/skills`؛ تجميع seed لكل skill (template + ملفات references) يقع على `GET /api/skills/:id/example`.
+إضافة skill جديدة = مجلّد واحد. اقرأ [`apps/daemon/src/skills.ts`](apps/daemon/src/skills.ts) لمعرفة الـ frontmatter الموسّع، fork لـ skill قائمة، أعد تشغيل الـ daemon، وستظهر في الـ picker. نقطة الكتالوج هي `GET /api/skills`؛ تجميع seed لكل skill (template + ملفات references) يقع على `GET /api/skills/:id/example`.
 
 ## ستّة أفكار حاملة
 
@@ -506,15 +506,6 @@ open-design/
 │   └── sync-design-systems.ts     ← re-import upstream awesome-design-md tarball
 │
 ├── docs/
-│   ├── spec.md                    ← product spec, scenarios, differentiation
-│   ├── architecture.md            ← topologies, data flow, components
-│   ├── skills-protocol.md         ← extended SKILL.md od: frontmatter
-│   ├── agent-adapters.md          ← per-CLI detection + dispatch
-│   ├── modes.md                   ← prototype / deck / template / design-system
-│   ├── references.md              ← long-form provenance
-│   ├── roadmap.md                 ← phased delivery
-│   ├── schemas/                   ← JSON schemas
-│   └── examples/                  ← canonical artifact examples
 │
 └── .od/                           ← runtime data, gitignored, auto-created
     ├── app.sqlite                 ← projects / conversations / messages / tabs
@@ -741,7 +732,6 @@ OD لا يقف عند الكود. نفس واجهة الـ chat التي تنت�
 | [`farion1231/cc-switch`](https://github.com/farion1231/cc-switch) | الإلهام لتوزيع skills قائم على symlink عبر CLI وكلاء متعدّدين. |
 | [Claude Code skills][skill] | اصطلاح `SKILL.md` متبنّى حرفياً — أيّ skill من Claude Code تُسقط في `skills/` ويلتقطها الـ daemon. |
 
-تدوينة provenance طويلة — ما نأخذه من كل واحد، وما نتعمّد عدم أخذه — في [`docs/references.md`](docs/references.md).
 
 ## Roadmap
 
@@ -757,10 +747,10 @@ OD لا يقف عند الكود. نفس واجهة الـ chat التي تنت�
 - [ ] UX لوحة tweaks يطلقها الذكاء — لم تُنفَّذ بعد
 - [ ] وصفة نشر Vercel + tunnel (Topology B)
 - [ ] أمر واحد `npx od init` لإنشاء مشروع بـ `DESIGN.md`
-- [ ] متجر skills (`od skills install <github-repo>`) وسطح CLI `od skill add | list | remove | test` (مسوَّد في [`docs/skills-protocol.md`](docs/skills-protocol.md)، التنفيذ معلَّق)
+- [ ] متجر skills (`od skills install <github-repo>`) وسطح CLI `od skill add | list | remove | test`
 - [x] حزمة Electron من `apps/packaged/` — تنزيلات macOS (Apple Silicon) و Windows (x64) على [open-design.ai](https://open-design.ai/) و [صفحة إصدارات GitHub](https://github.com/nexu-io/open-design/releases)
 
-تسليم بمراحل → [`docs/roadmap.md`](docs/roadmap.md).
+تسليم بمراحل → [`CHANGELOG.md`](CHANGELOG.md).
 
 ## الحالة
 

@@ -36,7 +36,7 @@
  * `openDatabase` opens SQLite. Doing it async would race the DB open
  * and either silently lose the migration or corrupt the new file.
  *
- * @see specs/current/spec.md (storage section)
+ * @see apps/daemon/src/db.ts (storage section)
  * @see https://github.com/nexu-io/open-design/issues/710
  */
 import * as fs from 'node:fs';

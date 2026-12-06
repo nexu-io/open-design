@@ -117,7 +117,7 @@ Body is free-form Markdown describing the workflow the agent should follow…
 ```
 
 La grammaire complète — typed inputs, paramètres de sliders, capability gating
-— se trouve dans [`docs/skills-protocol.md`](docs/skills-protocol.md).
+— se trouve dans [`apps/daemon/src/skills.ts`](apps/daemon/src/skills.ts).
 
 ### Critères de merge pour un nouveau Skill
 
@@ -262,7 +262,7 @@ Critères de merge :
 
 1. **Une vraie session fonctionne end-to-end** avec le nouvel agent. Collez le
    log daemon dans la description de la PR pour montrer qu'il a streamé un artifact.
-2. **`docs/agent-adapters.md`** documente les particularités de la CLI : fichier
+2. **`apps/daemon/src/agents.ts`** documente les particularités de la CLI : fichier
    de clé requis, support de l'image, flag non interactif, etc.
 3. **La table "Supported coding agents" du README** reçoit une ligne.
 
@@ -395,7 +395,7 @@ afin de voir si la violation vient du modèle ou du prompt.
   (préféré, car searchable pour la personne suivante).
 - "Comment écrire un Skill qui fait X ?" → ouvrez une discussion. Nous y
   répondrons et transformerons la réponse en ajout dans
-  [`docs/skills-protocol.md`](docs/skills-protocol.md) si c'est un pattern manquant.
+  [`apps/daemon/src/skills.ts`](apps/daemon/src/skills.ts) si c'est un pattern manquant.
 
 ---
 

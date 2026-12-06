@@ -214,7 +214,7 @@ OD стоїть на плечах чотирьох проектів з відк�
 | [`invoice`](skills/invoice/) | finance | Односторінковий рахунок-фактура |
 | [`hr-onboarding`](skills/hr-onboarding/) | hr | План онбордингу на посаду |
 
-Додавання навички займає одну папку. Прочитайте [`docs/skills-protocol.md`](docs/skills-protocol.md) про розширений frontmatter, скопіюйте існуючу навичку, перезапустіть демон, і вона з'явиться у виборі. Ендпоінт каталогу — `GET /api/skills`; збірка seed для кожної навички (шаблон + side-file посилання) живе на `GET /api/skills/:id/example`.
+Додавання навички займає одну папку. Прочитайте [`apps/daemon/src/skills.ts`](apps/daemon/src/skills.ts) про розширений frontmatter, скопіюйте існуючу навичку, перезапустіть демон, і вона з'явиться у виборі. Ендпоінт каталогу — `GET /api/skills`; збірка seed для кожної навички (шаблон + side-file посилання) живе на `GET /api/skills/:id/example`.
 
 ## Шість ключових ідей
 
@@ -435,15 +435,6 @@ open-design/
 │   └── sync-design-systems.ts     ← реімпорт upstream awesome-design-md tarball
 │
 ├── docs/
-│   ├── spec.md                    ← специфікація продукту, сценарії, диференціація
-│   ├── architecture.md            ← топології, потік даних, компоненти
-│   ├── skills-protocol.md         ← розширений SKILL.md od: frontmatter
-│   ├── agent-adapters.md          ← виявлення + диспетчеризація для кожного CLI
-│   ├── modes.md                   ← prototype / deck / template / design-system
-│   ├── references.md              ← довге походження
-│   ├── roadmap.md                 ← поетапна поставка
-│   ├── schemas/                   ← JSON-схеми
-│   └── examples/                  ← канонічні приклади артефактів
 │
 └── .od/                           ← дані під час виконання, ігноруються git, створюються автоматично
     ├── app.sqlite                 ← проекти / розмови / повідомлення / вкладки
@@ -670,7 +661,6 @@ OD не зупиняється на коді. Та сама поверхня ч�
 | [`farion1231/cc-switch`](https://github.com/farion1231/cc-switch) | Натхнення для розподілу навичок через symlink між кількома CLI агентів. |
 | [Навички Claude Code][skill] | Конвенція `SKILL.md`, прийнята дослівно — будь-яка навичка Claude Code додається у `skills/` і підхоплюється демоном. |
 
-Детальний опис походження — що ми беремо від кожного, що навмисно не беремо — живе у [`docs/references.md`](docs/references.md).
 
 ## Дорожня карта
 
@@ -686,10 +676,10 @@ OD не зупиняється на коді. Та сама поверхня ч�
 - [ ] UX панелі AI-налаштувань — ще не реалізовано
 - [ ] Рецепт розгортання Vercel + тунель (Топологія B)
 - [ ] Одна команда `npx od init` для скаффолдингу проекту з `DESIGN.md`
-- [ ] Маркетплейс навичок (`od skills install <github-repo>`) та CLI-поверхня `od skill add | list | remove | test` (задрафтовано в [`docs/skills-protocol.md`](docs/skills-protocol.md), реалізація очікує)
+- [ ] Маркетплейс навичок (`od skills install <github-repo>`) та CLI-поверхня `od skill add | list | remove | test`
 - [x] Пакетна збірка Electron з `apps/packaged/` — завантаження для macOS (Apple Silicon) і Windows (x64) на [open-design.ai](https://open-design.ai/) та на [сторінці релізів GitHub](https://github.com/nexu-io/open-design/releases)
 
-Поетапна поставка → [`docs/roadmap.md`](docs/roadmap.md).
+Поетапна поставка → [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Статус
 

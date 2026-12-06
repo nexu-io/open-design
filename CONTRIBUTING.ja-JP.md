@@ -93,7 +93,7 @@ od:
 本文はエージェントが従うべきワークフローを記述する自由形式の Markdown…
 ```
 
-型付き入力、スライダーパラメータ、ケイパビリティゲーティングの完全な文法は [`docs/skills-protocol.md`](docs/skills-protocol.md) にあります。
+型付き入力、スライダーパラメータ、ケイパビリティゲーティングの完全な文法は [`apps/daemon/src/skills.ts`](apps/daemon/src/skills.ts) にあります。
 
 ### 新しい Skill のマージ基準
 
@@ -188,7 +188,7 @@ design-systems/your-brand/
 マージ基準：
 
 1. **新しいエージェントで実際のセッションがエンドツーエンドで動作すること** — artifact がストリーミングされたことを示す daemon ログを PR の説明に貼り付けてください。
-2. **`docs/agent-adapters.md`** を CLI の特徴で更新（キーファイルは必要か？画像入力に対応しているか？非対話モードのフラグは何か？）。
+2. **`apps/daemon/src/agents.ts`** を CLI の特徴で更新（キーファイルは必要か？画像入力に対応しているか？非対話モードのフラグは何か？）。
 3. **README の「対応 Coding Agent」テーブル**に 1 行追加。
 
 ---
@@ -239,7 +239,7 @@ CLA は求めません。Apache-2.0 でカバーされます。あなたのコ�
 ## 質問する
 
 - アーキテクチャの質問、設計の質問、「これはバグか使い方の問題か」→ [GitHub Discussions](https://github.com/nexu-io/open-design/discussions)（推奨 — 次の人が検索できます）。
-- 「X をする Skill はどう書けばいい？」→ Discussion を作成してください。回答し、不足しているパターンであれば [`docs/skills-protocol.md`](docs/skills-protocol.md) に反映します。
+- 「X をする Skill はどう書けばいい？」→ Discussion を作成してください。回答し、不足しているパターンであれば [`apps/daemon/src/skills.ts`](apps/daemon/src/skills.ts) に反映します。
 
 ---
 

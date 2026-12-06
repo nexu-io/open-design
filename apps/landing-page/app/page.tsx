@@ -1171,18 +1171,18 @@ export default function Page() {
                     </a>
                   </li>
                   <li>
-                    <a href={REPO_DOCS('docs/architecture.md')} {...ext}>
-                      Architecture
+                    <a href={REPO_DOCS('README.md')} {...ext}>
+                      Overview
                     </a>
                   </li>
                   <li>
-                    <a href={REPO_DOCS('docs/skills-protocol.md')} {...ext}>
-                      Skill Protocol
+                    <a href={REPO_DOCS('CONTRIBUTING.md')} {...ext}>
+                      Contributing
                     </a>
                   </li>
                   <li>
-                    <a href={REPO_DOCS('docs/roadmap.md')} {...ext}>
-                      Roadmap
+                    <a href={REPO_DOCS('CHANGELOG.md')} {...ext}>
+                      Changelog
                     </a>
                   </li>
                 </ul>

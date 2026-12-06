@@ -92,7 +92,7 @@ od:
 正文是自由 Markdown，描述 agent 应该走的工作流……
 ```
 
-完整 grammar —— 类型化输入、滑块参数、能力 gating —— 在 [`docs/skills-protocol.md`](docs/skills-protocol.md)。
+完整 grammar —— 类型化输入、滑块参数、能力 gating —— 在 [`apps/daemon/src/skills.ts`](apps/daemon/src/skills.ts)。
 
 ### 合并新 skill 的硬线
 
@@ -187,7 +187,7 @@ design-systems/your-brand/
 合并硬线：
 
 1. **真的跑通一次端到端会话** —— 把 daemon 日志贴在 PR 描述里，证明它流出了一个 artifact。
-2. **更新 [`docs/agent-adapters.md`](docs/agent-adapters.md)**，写清楚这个 CLI 的怪癖（要不要 key 文件？支不支持图片输入？非交互模式的 flag 是什么？）。
+2. **更新 [`apps/daemon/src/agents.ts`](apps/daemon/src/agents.ts)**，写清楚这个 CLI 的怪癖（要不要 key 文件？支不支持图片输入？非交互模式的 flag 是什么？）。
 3. **README 的「Supported coding agents」表里加一行**。
 
 ---
@@ -260,7 +260,7 @@ node --experimental-strip-types scripts/sync-litellm-models.ts
 ## 提问
 
 - 架构问题、设计问题、「这是 bug 还是误用」 → 请用 [GitHub Discussions](https://github.com/nexu-io/open-design/discussions)（首选 —— 下一个人能搜到）。
-- 「我想写一个干 X 的 skill 怎么写」 → 开一个 discussion。我们会回答，且如果是缺失的模式，答案会被收进 [`docs/skills-protocol.md`](docs/skills-protocol.md)。
+- 「我想写一个干 X 的 skill 怎么写」 → 开一个 discussion。我们会回答，且如果是缺失的模式，答案会被收进 [`apps/daemon/src/skills.ts`](apps/daemon/src/skills.ts)。
 
 ---
 

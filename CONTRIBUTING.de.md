@@ -93,7 +93,7 @@ od:
 Body is free-form Markdown describing the workflow the agent should follow…
 ```
 
-Die vollständige Grammatik — typed inputs, Slider-Parameter, capability gating — steht in [`docs/skills-protocol.md`](docs/skills-protocol.md).
+Die vollständige Grammatik — typed inputs, Slider-Parameter, capability gating — steht in [`apps/daemon/src/skills.ts`](apps/daemon/src/skills.ts).
 
 ### Merge-Messlatte für einen neuen Skill
 
@@ -186,7 +186,7 @@ Der daemon erkennt sie im `PATH`, der Picker zeigt sie an und der Chat-Pfad funk
 Merge-Bar:
 
 1. **Eine echte Session läuft end-to-end** mit dem neuen Agent; fügen Sie den daemon log in die PR-Beschreibung ein.
-2. **`docs/agent-adapters.md`** dokumentiert die Eigenheiten der CLI.
+2. **`apps/daemon/src/agents.ts`** dokumentiert die Eigenheiten der CLI.
 3. **Die README-Tabelle "Unterstützte Code-Agenten"** erhält eine Zeile.
 
 ---
@@ -243,7 +243,7 @@ Für Prompt-Stack-Bugs fügen Sie die **vollständige Assistant Message** bei, d
 ## Fragen stellen
 
 - Architekturfrage, Designfrage, "Bug oder Fehlbenutzung?" → [GitHub Discussions](https://github.com/nexu-io/open-design/discussions) (bevorzugt, weil suchbar).
-- "Wie schreibe ich einen Skill für X?" → Discussion öffnen. Wir beantworten sie und übernehmen fehlende Muster in [`docs/skills-protocol.md`](docs/skills-protocol.md).
+- "Wie schreibe ich einen Skill für X?" → Discussion öffnen. Wir beantworten sie und übernehmen fehlende Muster in [`apps/daemon/src/skills.ts`](apps/daemon/src/skills.ts).
 
 ---
 

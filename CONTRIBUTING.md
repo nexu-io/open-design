@@ -93,7 +93,7 @@ od:
 Body is free-form Markdown describing the workflow the agent should follow…
 ```
 
-The full grammar — typed inputs, slider parameters, capability gating — lives in [`docs/skills-protocol.md`](docs/skills-protocol.md).
+The full grammar — typed inputs, slider parameters, capability gating — lives in [`apps/daemon/src/skills.ts`](apps/daemon/src/skills.ts).
 
 ### Bar for merging a new skill
 
@@ -188,7 +188,7 @@ That's it — daemon will detect it on `PATH`, the picker shows it, the chat pat
 Bar for merging:
 
 1. **A real session works end-to-end** with the new agent — paste the daemon log into the PR description showing it streamed an artifact through.
-2. **`docs/agent-adapters.md`** is updated with the CLI's quirks (does it require a key file? does it support image input? what's its non-interactive flag?).
+2. **`apps/daemon/src/agents.ts`** is updated with the CLI's quirks (does it require a key file? does it support image input? what's its non-interactive flag?).
 3. **The README's "Supported coding agents" table** gets one row.
 
 ---
@@ -269,7 +269,7 @@ For prompt-stack bugs ("the agent emitted a purple gradient hero, the slop black
 ## Asking questions
 
 - Architecture question, design question, "is this a bug or a misuse" → [GitHub Discussions](https://github.com/nexu-io/open-design/discussions) (preferred — searchable for the next person).
-- "How do I write a skill that does X" → Open a discussion. We'll answer it and turn the answer into [`docs/skills-protocol.md`](docs/skills-protocol.md) if it's a missing pattern.
+- "How do I write a skill that does X" → Open a discussion. We'll answer it and turn the answer into [`apps/daemon/src/skills.ts`](apps/daemon/src/skills.ts) if it's a missing pattern.
 
 ---
 
