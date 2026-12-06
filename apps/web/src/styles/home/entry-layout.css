@@ -308,6 +308,25 @@
     margin-left: 12px;
   }
 }
+
+@media (max-width: 480px) {
+  .workspace-tabs-strip:has(.workspace-tabs-rail-actions) {
+    min-width: 52px;
+  }
+  .workspace-tabs-rail-actions {
+    margin-left: 4px;
+  }
+  .workspace-chrome-account-actions {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-right: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .workspace-chrome-account-actions::-webkit-scrollbar {
+    display: none;
+  }
+}
 /* Topbar panel toggle — the single affordance left visible when the rail
    is collapsed. Sits at the left edge of the sticky topbar and is hidden
    once the rail is docked (the tabs bar's pinned Home toggle takes over). */

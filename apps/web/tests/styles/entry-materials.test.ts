@@ -180,6 +180,13 @@ describe('entry layout materials (styles/home/entry-layout.css)', () => {
         '.entry--rail-open .entry-nav-rail__scrim',
       ),
     ).toMatch(/display:\s*block/);
+    expect(
+      declarationsInside(
+        entryLayoutCss,
+        '@media (max-width: 480px)',
+        '.workspace-tabs-strip:has(.workspace-tabs-rail-actions)',
+      ),
+    ).toMatch(/min-width:\s*52px/);
   });
 
   it('degrades the content card to a solid surface without transparency / backdrop-filter', () => {
