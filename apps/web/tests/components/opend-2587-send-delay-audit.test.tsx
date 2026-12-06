@@ -343,8 +343,7 @@ describe('OPEND-2587 real composer and transcript during delayed local reception
     )).toBe(true));
     const requests = vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/api/workspace/billing/preflight?'));
     expect(new URL(String(requests[0]![0]), 'http://localhost').searchParams.get('workspaceId')).toBe(TEAM_WORKSPACE);
-    // Seats phase1 waits for this scoped verdict before provider admission.
-    // An unavailable result may still defer to the backend after it settles.
+    // Keep the pending send local until this workspace's preflight settles.
     expect(mockedStreamViaDaemon).not.toHaveBeenCalled();
     return (status = 200) => resolveBilling(new Response(JSON.stringify({ preflight: null }), { status }));
   }
@@ -403,9 +402,9 @@ describe('OPEND-2587 real composer and transcript during delayed local reception
     await releaseSignIn();
   });
 
-  it('admits the send once when an unavailable funding endpoint defers to the backend', async () => {
+  it('admits the send once when an older service has no funding endpoint', async () => {
     const releaseBilling = await sendWithDelayedBilling();
-    await act(async () => releaseBilling(503));
+    await act(async () => releaseBilling(404));
     await waitFor(() => expect(mockedStreamViaDaemon).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(composerText().trim()).toBe(''));
     expect(screen.queryByTestId('chat-send-pending')).not.toBeInTheDocument();
@@ -415,6 +414,16 @@ describe('OPEND-2587 real composer and transcript during delayed local reception
     expect(screen.getAllByTestId('user-message')).toHaveLength(1);
     expect(screen.queryByTestId('amr-balance-dialog')).not.toBeInTheDocument();
     expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).startsWith('/api/workspace/billing?'))).toBe(false);
+  });
+
+  it('restores the draft when the current funding endpoint is temporarily unavailable', async () => {
+    const releaseBilling = await sendWithDelayedBilling();
+    await act(async () => releaseBilling(503));
+    await waitFor(() => expect(composerText().trim()).toBe(PROMPT));
+    expect(screen.queryByTestId('chat-send-pending')).not.toBeInTheDocument();
+    expect(screen.getByTestId('chat-send')).toBeEnabled();
+    expect(screen.queryByTestId('amr-balance-dialog')).not.toBeInTheDocument();
+    expect(mockedStreamViaDaemon).not.toHaveBeenCalled();
   });
 
 });
