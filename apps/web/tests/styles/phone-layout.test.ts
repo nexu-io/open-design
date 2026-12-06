@@ -15,6 +15,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
+import { PROJECT_SINGLE_PANE_QUERY } from '../../src/components/projectSinglePaneViewport';
 import { ENTRY_RAIL_DRAWER_QUERY } from '../../src/components/useEntryRailDrawerViewport';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -53,14 +54,20 @@ function rule(block: string, selector: string): string {
 }
 
 describe('project split on phones', () => {
-  const block = mediaBlock(read('styles/shell.css'), '(max-width: 760px)', '.app > .split');
+  const block = mediaBlock(read('styles/shell.css'), PROJECT_SINGLE_PANE_QUERY, '.app > .split');
 
   it('is one column with the chat first and the workspace only in focus mode', () => {
+    expect(PROJECT_SINGLE_PANE_QUERY).toBe('(max-width: 760px)');
     expect(rule(block, '.app > .split')).toContain('grid-template-columns: minmax(0, 1fr)');
     expect(rule(block, '.app > .split')).toContain('grid-template-rows: minmax(0, 1fr) 0');
     expect(rule(block, '.app > .split.split-focus')).toContain('grid-template-rows: 0 minmax(0, 1fr)');
     expect(rule(block, '.app > .split > .workspace')).toContain('grid-row: 2');
     expect(rule(block, '.app > .split:not(.split-focus) > .workspace')).toContain('visibility: hidden');
+  });
+
+  it('keeps the full-screen workspace clear and labels the way back', () => {
+    expect(rule(block, 'body:has(.app > .split.split-focus) .chat-composer-fixed-layer')).toContain('display: none');
+    expect(rule(block, '.app > .split.split-focus .ws-focus-expand::after')).toContain('content: attr(aria-label)');
   });
 });
 

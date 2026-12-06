@@ -5,6 +5,7 @@ import { useLayoutEffect, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProjectView } from '../../src/components/ProjectView';
+import { PROJECT_SINGLE_PANE_QUERY } from '../../src/components/projectSinglePaneViewport';
 import { streamViaDaemon } from '../../src/providers/daemon';
 import type { DaemonStreamOptions } from '../../src/providers/daemon';
 import {
@@ -197,7 +198,9 @@ vi.mock('../../src/components/ChatPane', () => ({
     projectHeader,
     onCollapse,
     collapseControlLifted,
+    onRequestOpenFile,
   }: {
+    onRequestOpenFile?: (name: string) => void;
     onStop?: () => void;
     messages: ChatMessage[];
     onSend: (
@@ -238,6 +241,10 @@ vi.mock('../../src/components/ChatPane', () => ({
       </button>
       <button type="button" onClick={() => onStop?.()}>
         stop
+      </button>
+      {/* Stands in for an artifact card's open action in the chat. */}
+      <button type="button" data-testid="chat-open-file" onClick={() => onRequestOpenFile?.('index.html')}>
+        open index.html
       </button>
       {/* Mirrors the real ChatPane: when the collapse control is lifted into
           the tabs dock, the header slot renders nothing — otherwise two
@@ -591,6 +598,41 @@ describe('ProjectView API empty response handling', () => {
       expect(split?.classList.contains('split-focus')).toBe(false);
       expect(chatSlot).not.toHaveAttribute('aria-hidden');
     }
+  });
+
+  describe('opening a file from the chat', () => {
+    const originalMatchMedia = window.matchMedia;
+
+    function stubViewport(phone: boolean) {
+      window.matchMedia = ((query: string) => ({
+        matches: phone && query === PROJECT_SINGLE_PANE_QUERY,
+        media: query,
+        onchange: null,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        dispatchEvent: () => false,
+      })) as typeof window.matchMedia;
+    }
+
+    afterEach(() => {
+      window.matchMedia = originalMatchMedia;
+    });
+
+    it('shows the workspace on phones, where the chat covers it', async () => {
+      stubViewport(true);
+      renderProjectView();
+      fireEvent.click(await screen.findByTestId('chat-open-file'));
+      expect(document.querySelector('.split')?.classList.contains('split-focus')).toBe(true);
+    });
+
+    it('keeps the side-by-side layout on wide screens', async () => {
+      stubViewport(false);
+      renderProjectView();
+      fireEvent.click(await screen.findByTestId('chat-open-file'));
+      expect(document.querySelector('.split')?.classList.contains('split-focus')).toBe(false);
+    });
   });
 
   describe('a saved comment handed to a run that does not succeed', () => {

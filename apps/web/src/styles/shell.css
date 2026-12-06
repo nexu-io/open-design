@@ -2451,6 +2451,33 @@ a.avatar-item:visited {
     visibility: hidden;
     overflow: hidden;
   }
+  /* In the full-screen workspace the composer's fixed layer would float over
+     the top of the artifact; on a phone the chat is one tap away instead. */
+  body:has(.app > .split.split-focus) .chat-composer-fixed-layer {
+    display: none;
+  }
+  /* The way back to the chat: a labelled pill instead of a bare chevron,
+     reusing the button's own translated aria-label ("Show chat"). */
+  .app > .split.split-focus .ws-focus-expand {
+    width: auto;
+    min-width: 0;
+    height: 32px;
+    padding: 0 12px 0 8px;
+    gap: 4px;
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--text-strong);
+    color: var(--bg-panel);
+  }
+  .app > .split.split-focus .ws-focus-expand::after {
+    content: attr(aria-label);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
 }
 .split-chat-slot {
   grid-column: 1;

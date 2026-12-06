@@ -207,6 +207,7 @@ import {
 } from '../runtime/amr-balance-branch';
 import { AmrBalanceDialog } from './AmrBalanceDialog';
 import { AmrConcurrencyDialog } from './AmrConcurrencyDialog';
+import { matchesProjectSinglePaneViewport } from './projectSinglePaneViewport';
 import { isMembershipConcurrencyLimitFailure } from '@open-design/contracts';
 import { AmrOwnerTopUpDialog } from './chat/AmrOwnerTopUpDialog';
 import { markHistoryReplayLanded } from './chat/useCharReveal';
@@ -5193,6 +5194,15 @@ export function ProjectView({
     lastHostRequestedOpenRef.current = name;
     setOpenRequest({ name, nonce: Date.now() });
   }, []);
+
+  // A file the user opens from the chat (an artifact card, a tool card). On
+  // phones the chat and the workspace show one at a time (shell.css,
+  // PROJECT_SINGLE_PANE_QUERY), so the open must also bring the workspace up,
+  // or the file opens behind the chat with nothing visible.
+  const requestOpenFileFromChat = useCallback((name: string) => {
+    requestOpenFile(name);
+    if (name && matchesProjectSinglePaneViewport()) setWorkspaceFocused(true);
+  }, [requestOpenFile]);
 
   /**
    * Open a finished turn's artifacts together, with `focused` selected.
@@ -14906,7 +14916,7 @@ export function ProjectView({
               onUpdateQueuedSend={updateQueuedChatSend}
               onReorderQueuedSends={reorderCurrentConversationQueuedChatSends}
               onSendQueuedNow={sendQueuedChatSendNow}
-              onRequestOpenFile={requestOpenFile}
+              onRequestOpenFile={requestOpenFileFromChat}
               onRequestPluginDetails={handleOpenContextPluginDetails}
               onRequestDesignSystemDetails={handleOpenContextDesignSystemDetails}
               onRequestPluginFolderAgentAction={handlePluginFolderAgentAction}
