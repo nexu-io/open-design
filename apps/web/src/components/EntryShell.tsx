@@ -258,6 +258,7 @@ import {
   RAIL_OPEN_STORAGE_KEY,
   readStoredRailOpen,
 } from './entryRailBridge';
+import { useEntryRailDrawerViewport } from './useEntryRailDrawerViewport';
 import { resolveByokModelPreference } from './byok/validation';
 import onboardingWelcomeStyles from './OnboardingWelcome.module.css';
 import { AmrActivationHintText } from './AmrActivationHintText';
@@ -1342,6 +1343,33 @@ export function EntryShell({
   // home -> project -> home round trip (EntryShell unmounts on the project
   // route) and a reload, instead of snapping back to collapsed.
   const [railOpen, setRailOpen] = useState<boolean>(readStoredRailOpen);
+  // At or below 1080px the docked rail auto-collapses (entry-layout.css) and
+  // `railOpen` stays the untouched desktop preference, so widening restores
+  // it. There the toggle opens the rail as an overlay drawer instead: its own
+  // state, never persisted, closed on selection, backdrop tap, Escape and when
+  // the window widens. Without it the toggle did nothing on phones (#9798).
+  const railDrawerViewport = useEntryRailDrawerViewport();
+  const [railDrawerOpen, setRailDrawerOpen] = useState(false);
+  const railShown = railDrawerViewport ? railDrawerOpen : railOpen;
+  const toggleRail = useCallback(() => {
+    if (railDrawerViewport) setRailDrawerOpen((v) => !v);
+    else setRailOpen((v) => !v);
+  }, [railDrawerViewport]);
+  const closeRailDrawer = useCallback(() => setRailDrawerOpen(false), []);
+  useEffect(() => {
+    if (!railDrawerViewport) setRailDrawerOpen(false);
+  }, [railDrawerViewport]);
+  useEffect(() => {
+    setRailDrawerOpen(false);
+  }, [view]);
+  useEffect(() => {
+    if (!railDrawerOpen) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setRailDrawerOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [railDrawerOpen]);
   const [projectSearchOpen, setProjectSearchOpen] = useState(false);
 
   // ⌘K / Ctrl+K opens the project search palette — same as clicking the rail
@@ -1376,28 +1404,31 @@ export function EntryShell({
         (event.key === 'b' || event.key === 'B')
       ) {
         event.preventDefault();
-        setRailOpen((v) => !v);
+        toggleRail();
       }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  }, [toggleRail]);
   useEffect(() => {
     writeStoredRailOpen(railOpen);
-    // Broadcast the state so chrome outside this tree (the pinned Home tab's
-    // sidebar toggle) can mirror it via aria-expanded.
-    window.dispatchEvent(
-      new CustomEvent(ENTRY_RAIL_STATE_EVENT, { detail: { open: railOpen } }),
-    );
   }, [railOpen]);
+  useEffect(() => {
+    // Broadcast the state so chrome outside this tree (the pinned Home tab's
+    // sidebar toggle) can mirror it via aria-expanded — the drawer's state
+    // where the rail is a drawer, otherwise the docked rail's.
+    window.dispatchEvent(
+      new CustomEvent(ENTRY_RAIL_STATE_EVENT, { detail: { open: railShown } }),
+    );
+  }, [railShown]);
 
   // The pinned Home tab (WorkspaceTabsBar) carries a sidebar toggle; it lives
   // in a sibling tree, so the request arrives as a window event.
   useEffect(() => {
-    const onToggle = () => setRailOpen((v) => !v);
+    const onToggle = () => toggleRail();
     window.addEventListener(ENTRY_RAIL_TOGGLE_EVENT, onToggle);
     return () => window.removeEventListener(ENTRY_RAIL_TOGGLE_EVENT, onToggle);
-  }, []);
+  }, [toggleRail]);
   // Same story for the search button, which sits in that chrome row beside the
   // rail toggle (per product: 搜索和收起跟 home icon 一起放在顶部) while the
   // palette it opens is owned here.
@@ -2174,7 +2205,7 @@ export function EntryShell({
           onClose={() => setHomeConcurrencyBlock(null)} />
       ) : null}
       <div
-        className={`entry${railOpen ? ' entry--rail-open' : ''}`}
+        className={`entry${railShown ? ' entry--rail-open' : ''}${railDrawerViewport && railDrawerOpen ? ' entry--rail-drawer' : ''}`}
         // The team/local shell is a labeled Manus-style rail, so widen the rail
         // track (the base 56px icon-rail clips the labels + team affordances).
         style={{ ['--entry-rail-width' as string]: '236px' }}
@@ -2188,10 +2219,14 @@ export function EntryShell({
               area: 'nav',
               element: 'new_project_plus',
             });
+            closeRailDrawer();
             openNewProject();
           }}
-          onOpenSearch={() => setProjectSearchOpen(true)}
-          open={railOpen}
+          onOpenSearch={() => {
+            closeRailDrawer();
+            setProjectSearchOpen(true);
+          }}
+          open={railShown}
           inviteSlot={<HomeInviteTrigger signedOut={amrLoggedIn === false} context={railWorkspaceContext} />}
           topRightSlot={<>
             {topRightCampaignAudience || (homeCampaignHostsVisible && amrLoggedIn === true) ? (
@@ -2254,6 +2289,16 @@ export function EntryShell({
           workspaceQuotaStatus={amrRegistrationStatus}
           priorityAnnouncementMetricsConsent={config.telemetry?.metrics === true}
         />
+        {railDrawerViewport && railDrawerOpen ? (
+          // Tap-outside target for the drawer. Keyboard users close it with
+          // Escape or the same toggle, so the scrim stays out of the tab order.
+          <div
+            className="entry-rail-scrim"
+            data-testid="entry-rail-scrim"
+            aria-hidden="true"
+            onClick={closeRailDrawer}
+          />
+        ) : null}
         {projectSearchOpen ? (
           <ProjectSearchModal
             // Search spans personal drafts plus the shared workspace catalog.
