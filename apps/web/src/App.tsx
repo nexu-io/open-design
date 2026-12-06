@@ -1154,7 +1154,7 @@ function AppInner() {
   const [integrationInitialTab, setIntegrationInitialTab] = useState<IntegrationTab>('mcp');
   const [daemonLive, setDaemonLive] = useState(false);
   const [agentCatalog, setAgents] = useState<AgentInfo[]>([]);
-  const amrModelsRef = useRef<AmrModelsResponse | null>(null);
+  const [amrCatalog, setAmrCatalog] = useState<{ identity: string; result: AmrModelsResponse } | null>(null);
   const route = useRoute();
   const [projects, setProjects] = useState<Project[]>([]);
   const currentProjectListScope = projectListScopeKey(workspaceContext);
@@ -1290,21 +1290,14 @@ function AppInner() {
     requireScopedAmrCatalog,
     requireScopedAmrCatalog ? config.agentCliEnv?.amr ?? null : null,
   ]);
-  const amrCatalogScopeRef = useRef({ identity: amrCatalogIdentity, scoped: false });
-  if (amrCatalogScopeRef.current.identity !== amrCatalogIdentity) {
-    amrModelsRef.current = null;
-  }
-  amrCatalogScopeRef.current = {
-    identity: amrCatalogIdentity,
-    scoped: requireScopedAmrCatalog,
-  };
-  // Agent detection carries an ambient catalog. A selected Workspace may only
-  // expose the remote catalog requested for that exact principal.
-  const agents = useMemo(() => mergeAmrModelsIntoAgents(
-    agentCatalog,
-    amrModelsRef.current,
-    amrCatalogScopeRef.current.scoped,
-  ), [agentCatalog, amrCatalogIdentity]);
+  const amrModels = amrCatalog?.identity === amrCatalogIdentity ? amrCatalog.result : null;
+  const amrCatalogScopeRef = useRef({ identity: amrCatalogIdentity, scoped: requireScopedAmrCatalog, models: amrModels });
+  if (amrCatalog && amrCatalog.identity !== amrCatalogIdentity) setAmrCatalog(null);
+  amrCatalogScopeRef.current = { identity: amrCatalogIdentity, scoped: requireScopedAmrCatalog, models: amrModels };
+  // Keep agent detection intact while a project binding is loading. A bound
+  // project displays its verified catalog; an unbound one keeps its agent models.
+  const agents = useMemo(() => mergeAmrModelsIntoAgents(agentCatalog, amrModels, requireScopedAmrCatalog),
+    [agentCatalog, amrModels, requireScopedAmrCatalog]);
   const amrPollGenerationRef = useRef(0);
   const amrModelPlansByScopeRef = useRef(new Map<string, string>());
   const forceAmrModelRefreshForRef = useRef<string | null>(null);
@@ -2442,9 +2435,8 @@ function AppInner() {
       // A forced refresh first yields the generic preset while the scoped
       // remote list runs. Keep the last-good selected-scope catalog visible.
       if (result && Array.isArray(result.models) && result.models.length > 0
-        && !(result.source === 'preset' && amrModelsRef.current?.source === 'remote')) {
-        amrModelsRef.current = result;
-        setAgents((current) => mergeAmrModelsIntoAgents(current, result, amrCatalogScopeRef.current.scoped));
+        && !(result.source === 'preset' && amrCatalogScopeRef.current.models?.source === 'remote')) {
+        setAmrCatalog({ identity: issuedIdentity, result });
       }
       const shouldPollRefresh =
         // Transport failures can recover without another login or scope change.
@@ -2595,26 +2587,14 @@ function AppInner() {
         signal: effectAgentStreamAbort?.signal,
         onAgent: (agent) => {
           if (cancelled || !isCurrentAgentStreamRequest(agentRequestId)) return;
-          setAgents((current) =>
-            mergeAmrModelsIntoAgents(
-              upsertAgent(current, agent),
-              amrModelsRef.current,
-              amrCatalogScopeRef.current.scoped,
-            ),
-          );
+          setAgents((current) => upsertAgent(current, agent));
         },
       })
         .then((list) => {
           if (cancelled || !isCurrentAgentStreamRequest(agentRequestId)) return;
           setAgentsReady(true);
           reportAgentDetectDiagnostics(analytics.track, list);
-          setAgents(
-            mergeAmrModelsIntoAgents(
-              orderAgentsByRegistry(list),
-              amrModelsRef.current,
-              amrCatalogScopeRef.current.scoped,
-            ),
-          );
+          setAgents(orderAgentsByRegistry(list));
         })
         .catch((err) => {
           if (
@@ -3444,9 +3424,9 @@ function AppInner() {
         const amrEnvironmentChanged = JSON.stringify(current.agentCliEnv?.amr ?? {})
           !== JSON.stringify(nextConfig.agentCliEnv?.amr ?? {});
         if (amrEnvironmentChanged) {
-          amrModelsRef.current = null;
+          setAmrCatalog(null);
         } else if (amrCatalogScopeRef.current.scoped && (
-          amrModelsRef.current?.source !== 'remote' || amrModelsRef.current.models.length === 0
+          amrCatalogScopeRef.current.models?.source !== 'remote' || amrCatalogScopeRef.current.models.models.length === 0
         )) {
           // Clear a prior remote error for this exact scope once, then follow
           // its background refresh. Automatic agent probes omit agentCliEnv.
@@ -3463,20 +3443,14 @@ function AppInner() {
           signal: agentStreamAbortRef.current?.signal,
           onAgent: (agent) => {
             if (!isCurrentAgentStreamRequest(agentRequestId)) return;
-            setAgents((current) =>
-              mergeAmrModelsIntoAgents(
-                upsertAgent(current, agent),
-                amrModelsRef.current,
-                amrCatalogScopeRef.current.scoped,
-              ),
-            );
+            setAgents((current) => upsertAgent(current, agent));
           },
         });
         const ordered = orderAgentsByRegistry(next);
         reportAgentDetectDiagnostics(analytics.track, ordered);
         if (isCurrentAgentStreamRequest(agentRequestId)) {
           setAgentsReady(true);
-          setAgents(mergeAmrModelsIntoAgents(ordered, amrModelsRef.current, amrCatalogScopeRef.current.scoped));
+          setAgents(ordered);
           setAgentsLoading(false);
         }
         return ordered;
@@ -3571,7 +3545,7 @@ function AppInner() {
           }
           notifyWorkspaceContextRefresh();
         }
-        amrModelsRef.current = null;
+        setAmrCatalog(null);
         restartAmrPolling();
         void refreshAgents();
       });
