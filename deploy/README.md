@@ -92,6 +92,74 @@ The image intentionally does not bundle Claude/Codex/Gemini CLI binaries. Keep
 those outside the image, or build a separate private runtime layer if a server
 deployment needs local code-agent CLIs installed in the container.
 
+### Cookie sign-in proxies and artifact previews
+
+OpenDesign shows artifact previews and thumbnails in sandboxed iframes without
+`allow-same-origin`, so generated HTML cannot reach the app around it.
+Chromium-based browsers (Chrome, Edge) treat every request made from inside such
+a frame as cross-site and leave `SameSite=Lax` and `SameSite=Strict` cookies out
+of it. Lax is also what a cookie gets when it sets no `SameSite` attribute.
+
+If the proxy in front of the daemon signs users in with a session cookie (an SSO
+gate behind nginx `auth_request`, oauth2-proxy, Authelia and similar), the
+preview document itself still loads, but everything it references under
+`/api/projects/<projectId>/raw/` is rejected by the proxy: stylesheets, images,
+scripts, and links to other pages of the artifact. The symptoms:
+
+- previews are unstyled HTML with broken images in Chrome and Edge, while Safari
+  looks right (Safari still sends the cookie from these frames);
+- the browser console and the proxy log show `401` for `…/raw/…` requests that
+  carry no cookie and no `Referer`.
+
+This is fixed at the proxy, not in OpenDesign. Either:
+
+- issue the session cookie with `SameSite=None; Secure`. This is the simplest
+  change, but the cookie then also travels with ordinary cross-site requests, so
+  the proxy needs its own CSRF protection; or
+- keep the session cookie as it is and add a read-only copy for the files a
+  preview loads: same value, `SameSite=None; Secure; HttpOnly;
+  Path=/api/projects/`, accepted only for `GET` and `HEAD` on
+  `/api/projects/<projectId>/raw/`. The same path also serves `DELETE`, so do
+  not accept the copy for other methods.
+
+An nginx `auth_request` sketch of the second option, where `session` is the
+proxy's cookie and `/_auth` its check endpoint:
+
+```nginx
+# http {} level
+map "$cookie_session|$cookie_session_ro" $set_session_ro {
+    "~^([^|]+)\|\1$"  "";   # the copy is already current
+    "~^[^|]+\|"       "session_ro=$cookie_session; Path=/api/projects/; Secure; HttpOnly; SameSite=None";
+    default            "";
+}
+map $request_method $ro_method { GET 1; HEAD 1; default 0; }
+map "$ro_method|$cookie_session" $preview_session {
+    "1|"     $cookie_session_ro;   # GET/HEAD without the main cookie
+    default  $cookie_session;
+}
+
+# server {} level
+location / {
+    auth_request /_auth;
+    add_header Set-Cookie $set_session_ro;
+    proxy_pass http://127.0.0.1:7456;
+
+    location ~ "^/api/projects/[^/]+/raw/" {
+        auth_request /_auth_preview;
+        proxy_pass http://127.0.0.1:7456;
+    }
+}
+location = /_auth_preview {
+    internal;
+    proxy_pass http://127.0.0.1:4180/_auth;   # the same check endpoint
+    proxy_pass_request_body off;
+    proxy_set_header Content-Length "";
+    proxy_set_header Cookie "session=$preview_session";
+}
+```
+
+Clear `session_ro` wherever the proxy signs users out.
+
 ## Linux: mounting host agent CLIs
 
 On Linux you can mount host-installed agent CLIs (Claude Code, opencode, Codex,
