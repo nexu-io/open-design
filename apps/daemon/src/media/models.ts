@@ -127,6 +127,7 @@ export const IMAGE_MODELS: MediaModel[] = [
   { id: 'genmagic/google/gemini-nano-banana-2.1', label: 'Nano Banana 2.1 (GenMagic)', hint: 'GenMagic · Google', provider: 'genmagic', caps: ['t2i'] },
   { id: 'genmagic/black-forest-labs/flux.2-pro', label: 'FLUX.2 Pro (GenMagic)', hint: 'GenMagic · Black Forest Labs', provider: 'genmagic', caps: ['t2i'] },
   { id: 'genmagic/bytedance-seed/seedream-5-5', label: 'Seedream 5.5 (GenMagic)', hint: 'GenMagic · ByteDance Seed', provider: 'genmagic', caps: ['t2i'] },
+  { id: 'genmagic/openai/gpt-image-2', label: 'GPT Image 2 (GenMagic)', hint: 'GenMagic · OpenAI', provider: 'genmagic', caps: ['t2i'] },
 
   { id: 'openrouter/google/gemini-2.5-flash-image', label: 'gemini-flash-image (OR)', hint: 'OpenRouter · Gemini', provider: 'openrouter', caps: ['t2i'] },
   { id: 'openrouter/black-forest-labs/flux-1.1-pro', label: 'flux-1.1-pro (OR)', hint: 'OpenRouter · BFL', provider: 'openrouter', caps: ['t2i'] },

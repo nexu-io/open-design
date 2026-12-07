@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { generateMedia } from '../../src/media/index.js';
+import { findMediaModel } from '../../src/media/models.js';
 
 const PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2uoAAAAASUVORK5CYII=';
 const VIDEO_BASE64 = Buffer.from([0, 0, 0, 24, 102, 116, 121, 112]).toString('base64');
@@ -488,6 +489,48 @@ describe('OpenAI-compatible media providers', () => {
 
     expect(result.providerId).toBe('genmagic');
     expect(result.providerNote).toContain('genmagic/google/gemini-nano-banana-2.1');
+  });
+
+  it('routes GenMagic GPT Image 2 to GenMagic with the provider prefix stripped', async () => {
+    expect(findMediaModel('genmagic/openai/gpt-image-2')).toMatchObject({
+      id: 'genmagic/openai/gpt-image-2',
+      provider: 'genmagic',
+    });
+    // The unprefixed id stays ImageRouter's.
+    expect(findMediaModel('openai/gpt-image-2')?.provider).toBe('imagerouter');
+
+    process.env.OD_GENMAGIC_API_KEY = 'gm-test-key';
+
+    const fetchMock = vi.fn(async (input: unknown, init?: RequestInit) => {
+      expect(String(input)).toBe('https://genmagic.co/api/v1/images/generations');
+      expect(JSON.parse(String(init?.body))).toMatchObject({
+        prompt: 'A clean studio product shot',
+        model: 'openai/gpt-image-2',
+        response_format: 'b64_json',
+      });
+      return new Response(JSON.stringify({
+        data: [{ b64_json: PNG_BASE64 }],
+      }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      surface: 'image',
+      model: 'genmagic/openai/gpt-image-2',
+      prompt: 'A clean studio product shot',
+      aspect: '1:1',
+      output: 'genmagic-gpt-image-2.png',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result.providerId).toBe('genmagic');
+    expect(result.providerNote).toContain('genmagic/openai/gpt-image-2');
   });
 
   it('renders ImageRouter images through the OpenAI-compatible JSON endpoint', async () => {
