@@ -2,11 +2,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { mergeProxyAwareEnv, resolveSystemProxyEnv } from '@open-design/platform';
+import {
+  mergeProxyAwareEnv,
+  normalizeNoProxyForHttpx,
+  resolveSystemProxyEnv,
+} from '@open-design/platform';
 import { readAppConfigSync } from '../app-config.js';
 import { resolveProjectRelativePath } from '../home-expansion.js';
 import { expandConfiguredEnv } from './paths.js';
 import { resolveAmrOpenCodeExecutable } from './executables.js';
+import { getAgentDef } from './registry.js';
 import { applyAmrEndpointBinding, assertAmrBindingCredentials } from '../integrations/amr-endpoint-binding.js';
 import { amrVelaProfileEnv } from '../integrations/vela-profile.js';
 import { resolveProjectRootFromNestedModule } from '../project-root.js';
@@ -166,11 +171,11 @@ export function spawnEnvForAgent(
       const opencodeBin = resolveAmrOpenCodeExecutable(env);
       if (opencodeBin) env.VELA_OPENCODE_BIN = opencodeBin;
     }
-    return finalizeRuntimeEnv(env, sandboxRuntime);
+    return finalizeRuntimeEnv(agentId, env, sandboxRuntime);
   }
   if (agentId === 'claude') {
     applyClaudeTaskToolEnv(env);
-    return finalizeRuntimeEnv(env, sandboxRuntime);
+    return finalizeRuntimeEnv(agentId, env, sandboxRuntime);
   }
   if (agentId === 'codex') {
     // Name the rollout root the codex CLI is about to write into. Child
@@ -186,7 +191,7 @@ export function spawnEnvForAgent(
       const home = os.homedir();
       if (home) env.CODEX_HOME = path.join(home, '.codex');
     }
-    return finalizeRuntimeEnv(env, sandboxRuntime);
+    return finalizeRuntimeEnv(agentId, env, sandboxRuntime);
   }
   if (agentId === 'opencode' || agentId === 'byok-opencode') {
     stripKeysCaseInsensitive(env, [
@@ -206,7 +211,7 @@ export function spawnEnvForAgent(
     if (!env.OPENCODE_DISABLE_PROJECT_CONFIG?.trim()) {
       env.OPENCODE_DISABLE_PROJECT_CONFIG = 'true';
     }
-    return finalizeRuntimeEnv(env, sandboxRuntime);
+    return finalizeRuntimeEnv(agentId, env, sandboxRuntime);
   }
   if (agentId === 'mimo') {
     stripKeysCaseInsensitive(env, [
@@ -222,9 +227,9 @@ export function spawnEnvForAgent(
     if (!env.MIMOCODE_DISABLE_PROJECT_CONFIG?.trim()) {
       env.MIMOCODE_DISABLE_PROJECT_CONFIG = 'true';
     }
-    return finalizeRuntimeEnv(env, sandboxRuntime);
+    return finalizeRuntimeEnv(agentId, env, sandboxRuntime);
   }
-  return finalizeRuntimeEnv(env, sandboxRuntime);
+  return finalizeRuntimeEnv(agentId, env, sandboxRuntime);
 }
 
 export function openDesignAmrRunAttempt(input: {
@@ -339,12 +344,31 @@ function reapplySandboxRuntimeEnv(
 }
 
 function finalizeRuntimeEnv(
+  agentId: string,
   env: NodeJS.ProcessEnv,
   sandboxRuntime: SandboxRuntimeConfig | null,
 ): NodeJS.ProcessEnv {
   const finalizedEnv = reapplySandboxRuntimeEnv(env, sandboxRuntime);
   applyWindowsUserCacheEnv(finalizedEnv);
+  applyAgentNoProxyFormat(agentId, finalizedEnv);
   return finalizedEnv;
+}
+
+/**
+ * NO_PROXY reaches every agent in the form Node's env proxy needs, including
+ * bracketed IPv6 loopback and any IPv6 range from the OS bypass list. A
+ * Python CLI that reads it through httpx crashes on both (#7281), so its
+ * value is rewritten last, after every layer that can add tokens.
+ */
+function applyAgentNoProxyFormat(agentId: string, env: NodeJS.ProcessEnv): void {
+  if (getAgentDef(agentId)?.proxyEnvCompatibility !== 'httpx') return;
+  const noProxy = envValue(env, 'NO_PROXY');
+  if (noProxy === null) return;
+  const normalized = normalizeNoProxyForHttpx(noProxy);
+  stripKeysCaseInsensitive(env, ['NO_PROXY']);
+  if (normalized === null) return;
+  env.NO_PROXY = normalized;
+  if (process.platform !== 'win32') env.no_proxy = normalized;
 }
 
 function stripKeysCaseInsensitive(

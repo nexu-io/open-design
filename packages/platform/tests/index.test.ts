@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,6 +12,7 @@ import {
   createProcessStampArgs,
   mergeProxyAwareEnv,
   matchesStampedProcess,
+  normalizeNoProxyForHttpx,
   parseMacosScutilProxyOutput,
   parseWindowsInternetSettingsProxyOutput,
   pathContains,
@@ -341,6 +343,43 @@ HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settin
 
     expect(env.NO_PROXY).toBe("*");
     expect(env.no_proxy).toBe("*");
+  });
+
+  it("keeps the bracketed IPv6 loopback bypass that Node's env proxy needs", () => {
+    // Pins why NO_PROXY is composed in Node's format: Node only bypasses its
+    // env proxy for IPv6 loopback when the literal is bracketed. A bare `::1`
+    // sends the request to the (here unreachable) proxy instead (#7281).
+    const env = parseMacosScutilProxyOutput(`
+<dictionary> {
+  HTTPEnable : 1
+  HTTPPort : 1
+  HTTPProxy : 127.0.0.1
+}
+`);
+    const fetchIpv6Loopback = `
+      const http = require("node:http");
+      const server = http.createServer((_request, response) => response.end("ok"));
+      server.listen(0, "::1", async () => {
+        try {
+          const response = await fetch("http://[::1]:" + server.address().port);
+          if ((await response.text()) !== "ok") process.exitCode = 2;
+        } catch {
+          process.exitCode = 1;
+        } finally {
+          server.close();
+        }
+      });
+    `;
+    const result = spawnSync(process.execPath, ["-e", fetchIpv6Loopback], {
+      encoding: "utf8",
+      env: { ...process.env, HTTP_PROXY: env.HTTP_PROXY, NODE_USE_ENV_PROXY: "1", NO_PROXY: env.NO_PROXY },
+      timeout: 5_000,
+    });
+
+    expect(
+      result.status,
+      `Node sent an IPv6 loopback request through the proxy with NO_PROXY=${env.NO_PROXY}`,
+    ).toBe(0);
   });
 
   it("adds <local> to the macOS bypass list when simple hostnames are excluded", () => {
@@ -1248,5 +1287,35 @@ describe("wellKnownUserToolchainBins", () => {
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
+  });
+});
+
+describe("normalizeNoProxyForHttpx", () => {
+  it("unbrackets IPv6 literals and drops IPv6 ranges httpx cannot parse (#7281)", () => {
+    expect(
+      normalizeNoProxyForHttpx("fe80::/10,fc00::/7,[2001:db8::10],localhost,127.0.0.1,[::1]"),
+    ).toBe("2001:db8::10,localhost,127.0.0.1,::1");
+  });
+
+  it("drops a bracketed IPv6 range too", () => {
+    expect(normalizeNoProxyForHttpx("[fd00::]/8,localhost")).toBe("localhost");
+  });
+
+  it("keeps host names, domain suffixes, IPv4 addresses and IPv4 ranges unchanged", () => {
+    expect(normalizeNoProxyForHttpx("<local>,.corp,example.com,10.0.0.0/8,192.168.1.5")).toBe(
+      "<local>,.corp,example.com,10.0.0.0/8,192.168.1.5",
+    );
+  });
+
+  it("de-duplicates loopback once the brackets are gone", () => {
+    expect(normalizeNoProxyForHttpx("[::1], ::1 ,localhost")).toBe("::1,localhost");
+  });
+
+  it("preserves a wildcard bypass", () => {
+    expect(normalizeNoProxyForHttpx("fe80::/10,*")).toBe("*");
+  });
+
+  it("returns null when no token survives", () => {
+    expect(normalizeNoProxyForHttpx("fe80::/10, ,fc00::/7")).toBeNull();
   });
 });

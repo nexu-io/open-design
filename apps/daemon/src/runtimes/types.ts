@@ -195,6 +195,11 @@ export type RuntimeAgentDef = {
   encodeStdinPrompt?: (prompt: string) => string;
   eventParser?: string;
   env?: Record<string, string>;
+  // The HTTP client stack that reads this CLI's proxy variables, when it is
+  // not Node's. NO_PROXY is composed for Node's env proxy (bracketed IPv6
+  // loopback); 'httpx' marks a Python CLI that crashes on that form and on
+  // IPv6 ranges, so spawnEnvForAgent rewrites NO_PROXY for it (#7281).
+  proxyEnvCompatibility?: 'httpx';
   listModels?: RuntimeListModels;
   fetchModels?: (
     resolvedBin: string,
