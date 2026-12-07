@@ -41,6 +41,42 @@ afterEach(() => {
 });
 
 describe('AmrBalanceDialog', () => {
+  it.each([
+    { primaryAction: 'recharge', linkWorkspace: 'ws-1', label: 'Top up', billing: 'recharge' },
+    { primaryAction: 'upgrade', linkWorkspace: 'ws-1', label: 'Upgrade plan', billing: 'plan' },
+    { primaryAction: undefined, linkWorkspace: 'ws-1', label: null, billing: null },
+    { primaryAction: 'recharge', linkWorkspace: 'ws-other', label: null, billing: null },
+  ] as const)('resolves first-recharge action $primaryAction with a link for $linkWorkspace', ({
+    primaryAction, linkWorkspace, label, billing,
+  }) => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const context = workspaceContextFixture({
+      workspaceId: 'ws-1', workspaceMemberId: 'wm-1', role: 'owner',
+      permissions: buildWorkspacePermissions({ role: 'owner', lifecycleState: 'active' }),
+    });
+    render(<AmrBalanceDialog
+      reason="insufficient" balanceUsd="0" profile="prod" apiWalletEnabled
+      workspaceContext={context} fundingScope={context}
+      entrySource="chat_balance_gate_upgrade"
+      billingAction={{
+        reason: 'first_recharge_required', primaryAction,
+        rechargeUrl: `https://open-design.ai/cloud/dashboard?workspaceId=${linkWorkspace}&billing=recharge`,
+      }}
+      metricsConsent={false} installationId={null} onClose={vi.fn()} onResolved={vi.fn()}
+    />);
+
+    if (!label) {
+      expect(screen.queryByRole('button', { name: /top up|upgrade plan/i })).toBeNull();
+      return;
+    }
+    fireEvent.click(screen.getByRole('button', { name: label }));
+    expect(open).toHaveBeenCalledTimes(1);
+    const target = new URL(String(open.mock.calls[0]![0]));
+    expect(target.origin + target.pathname).toBe('https://open-design.ai/cloud/dashboard');
+    expect(target.searchParams.get('workspaceId')).toBe(context.workspaceId);
+    expect(target.searchParams.get('billing')).toBe(billing);
+  });
+
   it('shows four F07 benefits including free invitations and shared allowance', () => {
     render(<AmrBalanceDialog
       reason="insufficient"

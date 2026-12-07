@@ -157,9 +157,10 @@ export function AmrBalanceDialog({
   // A Max classification cannot fall back to selling the same plan. The
   // frozen funding dialog has no auto-recharge shortcut for any Owner.
   const walletAction = apiWalletEnabled && !signedOut;
-  const recharge = walletAction && billingAction?.reason !== 'first_recharge_required' && billingAction?.rechargeUrl
+  const firstRecharge = billingAction?.reason === 'first_recharge_required';
+  const walletUpgrade = walletAction && firstRecharge && billingAction.primaryAction === 'upgrade';
+  const recharge = walletAction && billingAction?.rechargeUrl && (!firstRecharge || billingAction.primaryAction === 'recharge')
     ? walletRechargeLink(billingAction.rechargeUrl, fundingScope?.workspaceId, profile, consoleOrigin) : null;
-  const walletUpgrade = billingAction?.reason === 'first_recharge_required' && billingAction.primaryAction === 'upgrade';
   const generic = walletAction && !walletUpgrade && !recharge;
   const upgradeUrl = generic ? null : recharge ?? (workspaceContextLoading || (!walletUpgrade && upgradeIntent === 'auto_recharge')
     ? null
