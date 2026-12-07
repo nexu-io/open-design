@@ -417,3 +417,214 @@ describe('formatDaemonError (shared error mapper)', () => {
     expect(text).toContain('409');
   });
 });
+
+describe('public MCP edit_file', () => {
+  afterEach(() => {
+    _resetMcpWorkspaceContextCacheForTests();
+    vi.unstubAllGlobals();
+    globalThis.fetch = originalFetch;
+  });
+
+  it('replaces a unique exact match while preserving surrounding bytes and literal $ sequences', async () => {
+    const base = nextBaseUrl();
+    const prefix = `<!--${'x'.repeat(32768)}-->\n`;
+    const originalHtml = `${prefix}<h1>Before</h1>\n`;
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/api/projects')) {
+        return new Response(
+          JSON.stringify({ projects: [{ id: 'project-1', name: 'Demo' }] }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith('/raw/page.html') && (!init || init.method === undefined || init.method === 'GET')) {
+        return new Response(originalHtml, {
+          status: 200,
+          headers: { 'content-type': 'text/html; charset=utf-8' },
+        });
+      }
+      return new Response(
+        JSON.stringify({ file: { name: 'page.html' } }),
+        { status: 200 },
+      );
+    });
+    vi.stubGlobal('fetch', withDirectory(fetchMock));
+
+    const result = await handleMcpToolCall(base, 'edit_file', {
+      project: 'Demo',
+      path: 'page.html',
+      oldText: '<h1>Before</h1>',
+      newText: '<h1>After $& $$</h1>',
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    const [writeUrl, writeInit] = fetchMock.mock.calls[2]!;
+    expect(writeUrl).toBe(`${base}/api/projects/project-1/files`);
+    expect(writeInit?.method).toBe('POST');
+    expect(JSON.parse(String(writeInit?.body))).toEqual({
+      name: 'page.html',
+      content: `${prefix}<h1>After $& $$</h1>\n`,
+      encoding: 'utf8',
+    });
+  });
+
+  it('allows empty newText to delete a matched snippet', async () => {
+    const base = nextBaseUrl();
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/api/projects')) {
+        return new Response(
+          JSON.stringify({ projects: [{ id: 'project-1', name: 'Demo' }] }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith('/raw/page.html') && (!init || init.method === undefined || init.method === 'GET')) {
+        return new Response('<p>keep</p><p>drop</p>', {
+          status: 200,
+          headers: { 'content-type': 'text/html' },
+        });
+      }
+      return new Response(JSON.stringify({ file: { name: 'page.html' } }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', withDirectory(fetchMock));
+
+    const result = await handleMcpToolCall(base, 'edit_file', {
+      project: 'Demo',
+      path: 'page.html',
+      oldText: '<p>drop</p>',
+      newText: '',
+    });
+
+    expect(result.isError).toBeUndefined();
+    const [, writeInit] = fetchMock.mock.calls[2]!;
+    expect(JSON.parse(String(writeInit?.body))).toEqual({
+      name: 'page.html',
+      content: '<p>keep</p>',
+      encoding: 'utf8',
+    });
+  });
+
+  it('leaves the file untouched and returns an error when oldText matches zero times', async () => {
+    const base = nextBaseUrl();
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/api/projects')) {
+        return new Response(
+          JSON.stringify({ projects: [{ id: 'project-1', name: 'Demo' }] }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith('/raw/page.html') && (!init || init.method === undefined || init.method === 'GET')) {
+        return new Response('<h1>Before</h1>', {
+          status: 200,
+          headers: { 'content-type': 'text/html' },
+        });
+      }
+      throw new Error('should not write when oldText is missing');
+    });
+    vi.stubGlobal('fetch', withDirectory(fetchMock));
+
+    const result = await handleMcpToolCall(base, 'edit_file', {
+      project: 'Demo',
+      path: 'page.html',
+      oldText: '<h1>Missing</h1>',
+      newText: '<h1>After</h1>',
+    });
+
+    expect(result).toMatchObject({ isError: true });
+    expect(firstText(result as { content: Array<{ text: string }> })).toContain('not found');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves the file untouched and returns an error when oldText matches multiple times', async () => {
+    const base = nextBaseUrl();
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/api/projects')) {
+        return new Response(
+          JSON.stringify({ projects: [{ id: 'project-1', name: 'Demo' }] }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith('/raw/page.html') && (!init || init.method === undefined || init.method === 'GET')) {
+        return new Response('<p>dup</p><p>dup</p>', {
+          status: 200,
+          headers: { 'content-type': 'text/html' },
+        });
+      }
+      throw new Error('should not write when oldText matches multiple times');
+    });
+    vi.stubGlobal('fetch', withDirectory(fetchMock));
+
+    const result = await handleMcpToolCall(base, 'edit_file', {
+      project: 'Demo',
+      path: 'page.html',
+      oldText: '<p>dup</p>',
+      newText: '<p>one</p>',
+    });
+
+    expect(result).toMatchObject({ isError: true });
+    expect(firstText(result as { content: Array<{ text: string }> })).toContain('multiple times');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects binary files without writing', async () => {
+    const base = nextBaseUrl();
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/api/projects')) {
+        return new Response(
+          JSON.stringify({ projects: [{ id: 'project-1', name: 'Demo' }] }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith('/raw/logo.png') && (!init || init.method === undefined || init.method === 'GET')) {
+        return new Response('png-bytes', {
+          status: 200,
+          headers: { 'content-type': 'image/png' },
+        });
+      }
+      throw new Error('should not write binary file');
+    });
+    vi.stubGlobal('fetch', withDirectory(fetchMock));
+
+    const result = await handleMcpToolCall(base, 'edit_file', {
+      project: 'Demo',
+      path: 'logo.png',
+      oldText: 'png',
+      newText: 'svg',
+    });
+
+    expect(result).toMatchObject({ isError: true });
+    expect(firstText(result as { content: Array<{ text: string }> })).toContain('only supports text files');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects invalid arguments or identical oldText/newText before reading or writing', async () => {
+    const base = nextBaseUrl();
+    const fetchMock = vi.fn(async () => {
+      throw new Error('should not reach network');
+    });
+    vi.stubGlobal('fetch', withDirectory(fetchMock));
+
+    const emptyOld = await handleMcpToolCall(base, 'edit_file', {
+      project: 'Demo',
+      path: 'page.html',
+      oldText: '',
+      newText: 'x',
+    });
+    expect(emptyOld).toMatchObject({ isError: true });
+
+    const missingNew = await handleMcpToolCall(base, 'edit_file', {
+      project: 'Demo',
+      path: 'page.html',
+      oldText: 'a',
+    });
+    expect(missingNew).toMatchObject({ isError: true });
+
+    const noopEdit = await handleMcpToolCall(base, 'edit_file', {
+      project: 'Demo',
+      path: 'page.html',
+      oldText: 'same',
+      newText: 'same',
+    });
+    expect(noopEdit).toMatchObject({ isError: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
