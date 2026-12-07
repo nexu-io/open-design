@@ -39,6 +39,7 @@ import {
 import { randomUUID } from 'node:crypto';
 
 import { postCreateArtifactRequest } from './artifacts/create.js';
+import { normalizePublicBaseUrl, publicBaseUrlFromEnv } from './mcp-install-info.js';
 import { resolveMcpWorkspaceContext } from './mcp-workspace-context.js';
 import {
   createLocalMcpBriefStore as createBriefStore,
@@ -2246,11 +2247,12 @@ async function handleMcpToolCall(
         const resolvedDir = typeof data?.resolvedDir === 'string' ? data.resolvedDir : null;
         const declaredEntry = project?.metadata?.entryFile ?? null;
         const entryFile = await resolveProjectEntry(baseUrl, id, declaredEntry, headers);
-        const previewUrl = rawPreviewUrl(baseUrl, id, entryFile);
-        // Build the studio deep link too — needs the project's
-        // default conversation, which we look up once. Cheap to skip
-        // when the daemon has no webBaseUrl configured.
-        const webBase = await getWebBaseUrl(baseUrl);
+        // Resolve the browser-facing bases once from client env or
+        // daemon install-info so both previewUrl and studioUrl honor a
+        // daemon-configured OD_PUBLIC_BASE_URL even when the IDE-spawned
+        // `od mcp` process does not inherit that env var.
+        const { webBaseUrl: webBase, previewBaseUrl } = await getLinkBaseUrls(baseUrl);
+        const previewUrl = rawPreviewUrl(previewBaseUrl, id, entryFile);
         const conversationId = webBase ? await getDefaultConversationId(baseUrl, id, headers) : null;
         const studioUrl = buildStudioUrl(webBase, id, conversationId, entryFile);
         return ok(
@@ -2694,7 +2696,7 @@ async function startRun(
   // outer agent has a URL to give the user right away. The daemon
   // returns conversationId in the response now that POST /api/runs
   // falls back to the project's default conversation for MCP callers.
-  const webBase = await getWebBaseUrl(baseUrl);
+  const { webBaseUrl: webBase } = await getLinkBaseUrls(baseUrl);
   const studioUrl = buildStudioUrl(webBase, id, created?.conversationId, null);
   return ok(
     withActiveEcho(
@@ -2746,7 +2748,7 @@ async function getRun(
     // eventsLogPath with a tail hint so the outer agent can watch live
     // progress in its own shell instead of cancelling because polling
     // shows nothing changing.
-    const webBase = await getWebBaseUrl(baseUrl);
+    const { webBaseUrl: webBase } = await getLinkBaseUrls(baseUrl);
     const studioUrl = buildStudioUrl(webBase, status.projectId, status.conversationId, null);
     const enriched: JsonObject = { ...status };
     if (studioUrl) enriched.studioUrl = studioUrl;
@@ -2784,12 +2786,12 @@ async function getRun(
       headers,
     );
   }
-  const [agentMessage, webBase] = await Promise.all([
+  const [agentMessage, { webBaseUrl: webBase, previewBaseUrl }] = await Promise.all([
     fetchRunAgentMessage(baseUrl, String(status.id ?? args.runId), headers),
-    getWebBaseUrl(baseUrl),
+    getLinkBaseUrls(baseUrl),
   ]);
   const previewUrl = entryFile
-    ? rawPreviewUrl(baseUrl, status.projectId, entryFile)
+    ? rawPreviewUrl(previewBaseUrl, status.projectId, entryFile)
     : null;
   const studioUrl = buildStudioUrl(webBase, status.projectId, status.conversationId, entryFile);
   const enriched: JsonObject = { ...status };
@@ -2852,40 +2854,38 @@ async function fetchRunAgentMessage(
   }
 }
 
-function publicBaseUrlFromEnv(env: NodeJS.ProcessEnv = process.env): string | null {
-  const raw = env.OD_PUBLIC_BASE_URL?.trim();
-  if (!raw || !URL.canParse(raw)) return null;
-  const parsed = new URL(raw);
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
-  if (parsed.username || parsed.password || parsed.search || parsed.hash) return null;
-  const pathname = parsed.pathname.replace(/\/+$/, '');
-  return `${parsed.origin}${pathname}`;
-}
+// Browser-facing link bases (studio deep links and raw preview URLs).
+// Explicit client-side `OD_PUBLIC_BASE_URL` takes highest precedence.
+// Otherwise query the daemon's `/api/mcp/install-info` on every delivery
+// lookup: the endpoint has a small cache keyed by the live web port and
+// public base URL, and advertises any daemon-configured `OD_PUBLIC_BASE_URL`
+// so independently launched IDE `od mcp` processes still emit public links.
+// Daemon API traffic itself always stays on `daemonBaseUrl`.
 
-// Studio deep links (browser-facing OD page that shows the file
-// preview alongside the conversation history for a run). Built from
-// the daemon's advertised webBaseUrl + project + conversation + entry
-// file. The webBaseUrl is exposed by /api/mcp/install-info. Read it for
-// every delivery lookup: the endpoint already has a small cache keyed by
-// the live packaged web port, while an additional MCP-process cache could
-// return a stale localhost URL immediately after the runtime rebinds.
-// Returns null when any required piece is missing — callers omit the field
-// rather than emit a half-built URL.
-
-async function getWebBaseUrl(daemonBaseUrl: string): Promise<string | null> {
-  const publicBase = publicBaseUrlFromEnv();
-  if (publicBase) return publicBase;
+async function getLinkBaseUrls(daemonBaseUrl: string): Promise<{
+  webBaseUrl: string | null;
+  previewBaseUrl: string;
+}> {
+  const envPublicBase = publicBaseUrlFromEnv();
+  if (envPublicBase) {
+    return { webBaseUrl: envPublicBase, previewBaseUrl: envPublicBase };
+  }
   try {
-    const data = await getJson<{ webBaseUrl?: string | null }>(
-      `${daemonBaseUrl}/api/mcp/install-info`,
-    );
-    const url =
-      typeof data?.webBaseUrl === 'string'
-        ? data.webBaseUrl.trim().replace(/\/+$/, '') || null
-        : null;
-    return url;
+    const data = await getJson<{
+      webBaseUrl?: string | null;
+      publicBaseUrl?: string | null;
+      env?: Record<string, unknown> | null;
+    }>(`${daemonBaseUrl}/api/mcp/install-info`);
+    const daemonPublicBase =
+      normalizePublicBaseUrl(data?.publicBaseUrl)
+      ?? normalizePublicBaseUrl(data?.env?.OD_PUBLIC_BASE_URL);
+    const advertisedWebBase = normalizePublicBaseUrl(data?.webBaseUrl);
+    return {
+      webBaseUrl: daemonPublicBase ?? advertisedWebBase,
+      previewBaseUrl: daemonPublicBase ?? daemonBaseUrl,
+    };
   } catch {
-    return null;
+    return { webBaseUrl: null, previewBaseUrl: daemonBaseUrl };
   }
 }
 
@@ -2975,7 +2975,7 @@ async function resolveProjectEntry(
 // UI). Returns null when there's no entry file. Pure: no I/O, so
 // get_project can call it from project data it already has.
 function rawPreviewUrl(baseUrl: string, projectId: string, entry: unknown): string | null {
-  return buildProjectRawFileUrl(publicBaseUrlFromEnv() ?? baseUrl, projectId, entry);
+  return buildProjectRawFileUrl(baseUrl, projectId, entry);
 }
 
 async function resolveLegacyRunEntry(
