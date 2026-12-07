@@ -46,9 +46,11 @@ function evaluate(code: string, modules: Record<string, unknown>, globals: Recor
 }
 
 type Kind = "visible" | "hidden" | "gone" | "duplicate" | "timeout";
-async function scenario(platform: "darwin" | "win32", channel: "stable" | "prerelease", kind: Kind) {
+async function scenario(platform: "darwin" | "win32", channel: "stable" | "prerelease", kind: Kind, openUrl?: string) {
   const root = await mkdtemp(join(tmpdir(), "od-entry-handoff-"));
   const trace: string[] = [];
+  const pendingOpenUrls: string[] = [];
+  let bootstrapArgs: readonly string[] = [];
   let alive = kind !== "gone";
   const armed = Promise.withResolvers<void>();
   const exited = Promise.withResolvers<boolean>();
@@ -87,10 +89,27 @@ async function scenario(platform: "darwin" | "win32", channel: "stable" | "prere
       },
       invokeSidecar: async () => { trace.push("show"); return { accepted: true }; },
       stopSidecar: async () => { quit(); return { remainingPids: [] }; },
-      bootstrapSidecarProcess: async () => { trace.push(`bootstrap:${alive}`); return false; },
+      bootstrapSidecarProcess: async (_stamp: unknown, _resources: unknown, options: { args: readonly string[] }) => {
+        bootstrapArgs = options.args;
+        trace.push(`bootstrap:${alive}`);
+        return false;
+      },
     },
-    "electron": { app: { commandLine: { appendSwitch() {} }, exit: (code: number) => trace.push(`exit:${code}`) } },
-    "@open-design/desktop/main": { async recordIncomingUpdateLifecycle() {}, applyOsLocaleSwitch() {}, applyLoopbackConnectionLimitSwitch() {} },
+    "electron": {
+      app: {
+        commandLine: { appendSwitch() {} },
+        exit: (code: number) => trace.push(`exit:${code}`),
+        async whenReady() {
+          if (openUrl != null) pendingOpenUrls.push(openUrl);
+        },
+      },
+    },
+    "@open-design/desktop/main": {
+      async recordIncomingUpdateLifecycle() {},
+      applyOsLocaleSwitch() {},
+      applyLoopbackConnectionLimitSwitch() {},
+      pendingInviteDeeplinks: () => [...pendingOpenUrls],
+    },
     "./config.js": { readPackagedConfig: async () => ({ namespace, appVersion: version }) },
     "./headless-runtime.js": { parsePackagedHeadlessRequest: () => ({ headless: false }), runPackagedMcpActionAgainstExistingDaemon: async () => false },
     "./paths.js": { resolvePackagedNamespacePaths: () => paths },
@@ -118,7 +137,7 @@ async function scenario(platform: "darwin" | "win32", channel: "stable" | "prere
     if (kind !== "timeout") quit();
     await running;
     const log = await readFile(join(paths.logsRoot, "launcher", "after-quit.log"), "utf8");
-    return { trace, log };
+    return { trace, log, bootstrapArgs };
   } finally {
     quit();
     await rm(root, { recursive: true, force: true });
@@ -151,4 +170,10 @@ describe.each(["darwin", "win32"] as const)("%s packaged update entry", platform
     expect(trace).not.toContain("show");
     expect(trace.some(event => /^(inspect|bootstrap|select)/.test(event))).toBe(false);
   });
+});
+
+it("passes the macOS launch Apple event to an unsupervised entry's successor", async () => {
+  const url = "opendesign://workspace/open";
+  const { bootstrapArgs } = await scenario("darwin", "stable", "gone", url);
+  expect(bootstrapArgs.filter(arg => arg.startsWith("opendesign://"))).toEqual([url]);
 });
