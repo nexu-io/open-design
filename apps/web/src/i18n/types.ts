@@ -2933,7 +2933,7 @@ export interface Dict {
   'inlineSwitcher.unlimitedBadge': string;
 
   // Project view / chat pane / composer
-  'project.backToProjects': string;
+  'project.backToHome': string;
   'project.brandReadyTitle': string;
   'project.brandReadyTitleGeneric': string;
   'project.brandReadyCta': string;

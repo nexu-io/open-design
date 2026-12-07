@@ -2694,6 +2694,35 @@ describe('App project creation routing', () => {
     expect(events[1]?.reason).toBe('open_unavailable');
   });
 
+  it('names Home as the destination of the missing-project exit', async () => {
+    window.history.replaceState(null, '', '/projects/project-gone');
+    mockedListProjects.mockResolvedValue([]);
+    mockedGetProject.mockResolvedValue(null);
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const pathname = new URL(String(input), 'http://d.local').pathname;
+      if (pathname.endsWith('/workspace/directory')) {
+        return new Response(JSON.stringify(workspaceDirectoryFixture([])));
+      }
+      if (pathname.includes('project-gone')) {
+        return new Response(JSON.stringify({ error: { code: 'PROJECT_NOT_FOUND' } }), { status: 404 });
+      }
+      return new Response('{}');
+    }));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    render(<App />);
+    for (let tick = 0; tick < 40 && !screen.queryByRole('alert'); tick++) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+    }
+    expect(screen.getByRole('alert').textContent).toContain('This project has been deleted or no longer exists.');
+
+    // The exit lands on Home since #3981, so its label must not promise the
+    // Projects list.
+    fireEvent.click(screen.getByRole('button', { name: 'Back to home' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(window.location.pathname).toBe('/');
+  });
+
   it('OPEND-3691 keeps the exact panel continuation above the project authorization remount', async () => {
     let member = 'wm-1';
     const project: Project = { id: 'project-shared', name: 'Team project', skillId: null,

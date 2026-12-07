@@ -2349,7 +2349,7 @@ export const zhTW: Dict = {
   "inlineSwitcher.openFullSettings": "開啟執行設定",
   "inlineSwitcher.customSuffix": "（自訂）",
   "inlineSwitcher.unlimitedBadge": "無限使用",
-  "project.backToProjects": "返回專案列表",
+  "project.backToHome": "返回主頁",
   "project.brandReadyTitle": "{name} 設計體系已就緒",
   "project.brandReadyTitleGeneric": "你的設計體系已就緒",
   "project.brandReadyCta": "在設計體系中預覽",

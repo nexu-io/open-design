@@ -2248,7 +2248,7 @@ export const th: Dict = {
   'inlineSwitcher.openFullSettings': 'เปิดการตั้งค่าการดำเนินการ',
   'inlineSwitcher.customSuffix': '(กำหนดเอง)',
   'inlineSwitcher.unlimitedBadge': 'ไม่จำกัด',
-  'project.backToProjects': 'กลับไปยังโปรเจกต์',
+  'project.backToHome': 'กลับไปยังหน้าแรก',
   'project.brandReadyTitle': 'ระบบดีไซน์ {name} พร้อมแล้ว',
   'project.brandReadyTitleGeneric': 'ระบบดีไซน์ของคุณพร้อมแล้ว',
   'project.brandReadyCta': 'ดูตัวอย่างใน ดีไซน์ซิสเต็ม',

@@ -2259,7 +2259,7 @@ export const ar: Dict = {
   'inlineSwitcher.openFullSettings': 'فتح إعدادات التنفيذ',
   'inlineSwitcher.customSuffix': '(مخصص)',
   'inlineSwitcher.unlimitedBadge': 'غير محدود',
-  'project.backToProjects': 'العودة للمشاريع',
+  'project.backToHome': 'العودة للرئيسية',
   'project.brandReadyTitle': 'نظام تصميم {name} جاهز',
   'project.brandReadyTitleGeneric': 'نظام التصميم جاهز',
   'project.brandReadyCta': 'معاينة في أنظمة التصميم',
