@@ -186,7 +186,15 @@ async function main(): Promise<void> {
     namespace,
     source: convergedArgvStamp?.source ?? SIDECAR_SOURCES.PACKAGED,
   };
+  // Launcher delegation and duplicate-instance handling can intentionally
+  // exit before the normal desktop startup section below. Start logging as
+  // soon as the namespace is known so a clean early exit is diagnosable.
+  await ensurePackagedNamespacePaths(initialPaths);
+  packagedLogger = createPackagedDesktopLogger(initialPaths);
+  attachPackagedDesktopProcessLogging({ logger: packagedLogger, paths: initialPaths, stamp: launchStamp });
+  packagedLogger.info("packaged launcher resolving runtime");
   if (await runPackagedMcpActionAgainstExistingDaemon(headlessRequest, launchStamp)) {
+    packagedLogger.info("packaged launcher completed action against existing daemon");
     app.exit(0);
     return;
   }
@@ -272,8 +280,13 @@ async function main(): Promise<void> {
     delegated,
     resume: handoffResume,
   });
+  packagedLogger.info("packaged launcher runtime resolved", {
+    payloadDesktopProcess: launcherRuntime.payloadDesktopProcess,
+    source: launcherRuntime.source,
+  });
   if (isPackagedPayloadDelegation(launcherRuntime)) markPackagedManagedOuter();
   if (await launchPackagedPayloadDesktop(launcherRuntime, deferredHeadless ? { extraArgs: ["--headless"] } : {})) {
+    packagedLogger.info("packaged launcher delegated to payload desktop");
     app.exit(0);
     return;
   }
@@ -320,7 +333,6 @@ async function main(): Promise<void> {
     packagedStartupTiming.mark("runtime_resolved");
   }
 
-  await ensurePackagedNamespacePaths(paths);
   const convergedStamp = launchStamp;
   registerSidecarProcess(convergedStamp, {
     dataRoot: paths.dataRoot,
@@ -333,8 +345,6 @@ async function main(): Promise<void> {
     console.warn("[attribution] failed to discover packaged download attribution", error);
     return null;
   });
-  packagedLogger = createPackagedDesktopLogger(paths);
-  attachPackagedDesktopProcessLogging({ logger: packagedLogger, paths, stamp: convergedStamp });
   const retireObsoleteInstalledOuter = createObsoleteInstalledOuterRetirement({
     currentExecutablePath: process.execPath,
     currentPid: process.pid,
