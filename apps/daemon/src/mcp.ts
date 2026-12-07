@@ -2468,41 +2468,20 @@ async function editFile(
     return errorResult('newText must differ from oldText. The file was left unchanged.');
   }
   const { id, resolved, active } = await resolveProjectArg(baseUrl, args.project, headers);
-  const rawUrl = projectRawFileUrl(baseUrl, id, args.path);
-  const rawResp = await fetch(rawUrl, headers ? { headers } : undefined);
-  if (!rawResp.ok) {
-    return errorResult(await formatDaemonError(rawResp, rawUrl));
-  }
-  const mime = ((rawResp.headers.get('content-type') || 'application/octet-stream').split(';')[0] ?? 'application/octet-stream').trim();
-  if (!isTextualMime(mime)) {
-    return errorResult(
-      `file at "${args.path}" has mime "${mime}"; edit_file only supports text files.`,
-    );
-  }
-  const existing = await rawResp.text();
-  const firstIdx = existing.indexOf(args.oldText);
-  if (firstIdx === -1) {
-    return errorResult(
-      `oldText not found in "${args.path}". The file was left unchanged.`,
-    );
-  }
-  if (existing.indexOf(args.oldText, firstIdx + 1) !== -1) {
-    return errorResult(
-      `oldText matched multiple times in "${args.path}". Provide more surrounding context so oldText matches uniquely; the file was left unchanged.`,
-    );
-  }
-  const updated =
-    existing.slice(0, firstIdx) + args.newText + existing.slice(firstIdx + args.oldText.length);
-  const writeUrl = `${baseUrl}/api/projects/${encodeURIComponent(id)}/files`;
-  const writeResp = await fetch(writeUrl, {
+  const url = `${baseUrl}/api/projects/${encodeURIComponent(id)}/files/edit`;
+  const resp = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify({ name: args.path, content: updated, encoding: 'utf8' }),
+    body: JSON.stringify({
+      path: args.path,
+      oldText: args.oldText,
+      newText: args.newText,
+    }),
   });
-  if (!writeResp.ok) {
-    return errorResult(await formatDaemonError(writeResp, writeUrl));
+  if (!resp.ok) {
+    return errorResult(await formatDaemonError(resp, url));
   }
-  const json = (await writeResp.json()) as JsonObject;
+  const json = (await resp.json()) as JsonObject;
   return ok(withActiveEcho(json, active, resolved));
 }
 
