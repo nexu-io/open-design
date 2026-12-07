@@ -15,6 +15,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import {
   CallToolRequestSchema,
   ListResourcesRequestSchema,
+  ListResourceTemplatesRequestSchema,
   ListToolsRequestSchema,
   ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
@@ -2023,6 +2024,12 @@ async function runMcpStdioImplementation(options: RunMcpOptions): Promise<void> 
   server.setRequestHandler(ListResourcesRequestSchema, withMcpActivity(async () => {
     return await _listMcpResources(daemonTarget);
   }));
+
+  // Advertising `resources` makes clients probe resources/templates/list too;
+  // there are no templated resources yet, so answer with an empty page.
+  server.setRequestHandler(ListResourceTemplatesRequestSchema, withMcpActivity(async () => ({
+    resourceTemplates: [],
+  })));
 
   server.setRequestHandler(ReadResourceRequestSchema, withMcpActivity(async (req) => {
     const uri = String(req.params?.uri ?? '');
