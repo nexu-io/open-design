@@ -305,6 +305,7 @@
      .entry-main--scroll` never matches at this width — and the card sat flush
      against the window edge while the right side kept its 12. */
   .entry-shell--no-header .entry.entry--rail-open .entry-main--scroll {
+    grid-column: 2;
     margin-left: 12px;
   }
 }
@@ -320,10 +321,15 @@
     flex: 0 1 auto;
     min-width: 0;
     margin-right: 6px;
-    overflow-x: auto;
-    scrollbar-width: none;
+    overflow: visible;
   }
-  .workspace-chrome-account-actions::-webkit-scrollbar {
+  .entry-top-right-cluster {
+    gap: 6px;
+  }
+}
+
+@media (max-width: 380px) {
+  .entry-top-right-cluster .entry-star-badge {
     display: none;
   }
 }
