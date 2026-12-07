@@ -479,19 +479,19 @@ describe('manual Vela Key billing response', () => {
   const link = 'https://amr-link.open-design.ai/v1';
   const target = 'https://open-design.ai/cloud/dashboard?workspaceId=key-workspace&billing=recharge';
   const message = 'Recharge the workspace belonging to this key.';
-  const frame = (rechargeUrl?: string) => JSON.stringify({
+  const frame = (rechargeUrl?: string, workspaceId?: string, errorMessage = message) => JSON.stringify({
     type: 'error',
     error: { name: 'APIError', data: {
       statusCode: 402,
-      responseBody: JSON.stringify({ error: { code: 'insufficient_balance', message,
-        details: { billing_reason: 'insufficient_balance', recharge_url: rechargeUrl } } }),
+      responseBody: JSON.stringify({ error: { code: 'insufficient_balance', message: errorMessage,
+        details: { billing_reason: 'insufficient_balance', recharge_url: rechargeUrl, workspace_id: workspaceId } } }),
     } },
   });
 
   it('uses the key endpoint and its workspace when the desktop is set to test', () => {
     vi.stubEnv('OPEN_DESIGN_AMR_PROFILE', 'test');
     try {
-      expect(velaKeyBalanceError(link, frame(target))).toEqual({
+      expect(velaKeyBalanceError(link, frame(target, 'key-workspace'))).toEqual({
         message, details: { kind: 'vela_key_balance', status: 402,
           billingReason: 'insufficient_balance', rechargeUrl: target },
       });
@@ -502,13 +502,23 @@ describe('manual Vela Key billing response', () => {
 
   it.each([undefined, 'https://example.org/cloud/dashboard?workspaceId=a&billing=recharge'])(
     'retains the original message without offering a missing or foreign destination', (url) => {
-      const result = velaKeyBalanceError(link, frame(url));
+      const result = velaKeyBalanceError(link, frame(url, 'key-workspace'));
       expect(result?.message).toBe(message);
       expect(result?.details).not.toHaveProperty('rechargeUrl');
     },
   );
 
+  it.each([
+    [target, undefined],
+    [target, 'another-workspace'],
+    [`${target}&workspaceId=another-workspace`, 'key-workspace'],
+  ])('keeps the 402 guidance without an unverified workspace action', (url, workspaceId) => {
+    expect(velaKeyBalanceError(link, frame(url, workspaceId, `${message} ${url}`))).toEqual({
+      message, details: { kind: 'vela_key_balance', status: 402, billingReason: 'insufficient_balance' },
+    });
+  });
+
   it('preserves the existing third-party error path even for an identical response body', () => {
-    expect(velaKeyBalanceError('https://api.example.org/v1', frame(target))).toBeNull();
+    expect(velaKeyBalanceError('https://api.example.org/v1', frame(target, 'key-workspace'))).toBeNull();
   });
 });
