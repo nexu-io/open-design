@@ -29,7 +29,6 @@ import { Icon } from './Icon';
 import { SocialShareGrid } from './SocialShareGrid';
 import { enterpriseUrl } from './enterpriseUrl';
 import { communityForLocale } from '../lib/community-links';
-import { FeishuIcon } from './chat/support-brand-icons';
 
 const X_URL = 'https://x.com/OpenDesignHQ';
 const THREADS_URL = 'https://www.threads.com/@opendesign.ai';
@@ -82,7 +81,7 @@ export function EntrySettingsMenu({
   const t = useT();
   const { locale, setLocale } = useI18n();
   const community = communityForLocale(locale);
-  const discordPresence = useDiscordPresence(community.platform === 'discord');
+  const discordPresence = useDiscordPresence(true);
   const [open, setOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
   const [openDesignShare, setOpenDesignShare] = useState<SocialShareResponse | null>(null);
@@ -331,15 +330,13 @@ export function EntrySettingsMenu({
               trackSettingsPopoverClick(analytics.track, {
                 page_name: pageName,
                 area: 'settings_popover',
-                element: community.platform === 'feishu' ? 'join_feishu' : 'join_discord',
+                element: 'join_discord',
               });
               setOpen(false);
             }}
           >
             <span className="entry-settings-menu__item-icon" aria-hidden>
-              {community.platform === 'feishu'
-                ? <FeishuIcon monochrome width={14} height={14} />
-                : <Icon name="discord" size={14} />}
+              <Icon name="discord" size={14} />
             </span>
             <span>{t('entry.communityLabel')}</span>
             {discordOnlineLabel ? (

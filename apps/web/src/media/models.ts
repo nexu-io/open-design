@@ -332,6 +332,9 @@ export const IMAGE_MODELS: MediaModel[] = [
   { id: 'vela/seedream-5.0', label: 'seedream-5.0 (Cloud)', hint: 'OpenDesign Cloud · managed image generation and editing', provider: 'vela', caps: ['t2i', 'i2i'] },
   { id: 'vela/seedream-5.0-pro', label: 'seedream-5.0-pro (Cloud)', hint: 'OpenDesign Cloud · high-quality managed image generation and editing', provider: 'vela', caps: ['t2i', 'i2i'] },
   { id: 'vela/seedream-5.5', label: 'seedream-5.5 (Cloud)', hint: 'OpenDesign Cloud · high-quality managed image generation and editing', provider: 'vela', caps: ['t2i', 'i2i'] },
+  { id: 'vela/gpt-image-2.6-flare', label: 'gpt-image-2.6-flare (Cloud)', hint: 'OpenDesign Cloud · managed image generation', provider: 'vela', caps: ['t2i', 'i2i'] },
+  { id: 'vela/gpt-image-2.6-sunburst', label: 'gpt-image-2.6-sunburst (Cloud)', hint: 'OpenDesign Cloud · managed image generation', provider: 'vela', caps: ['t2i', 'i2i'] },
+  { id: 'vela/seedream-5.0-flash', label: 'seedream-5.0-flash (Cloud)', hint: 'OpenDesign Cloud · fast managed image generation', provider: 'vela', caps: ['t2i', 'i2i'] },
   // OpenAI — fully integrated path.
   {
     id: 'gpt-image-2',
@@ -539,6 +542,9 @@ export const IMAGE_MODELS: MediaModel[] = [
  */
 export const VIDEO_MODELS: MediaModel[] = [
   { id: 'vela/doubao-seedance-2-0-260128', label: 'seedance-2.0 (Cloud)', hint: 'OpenDesign Cloud · managed text/image-to-video · 720p default', provider: 'vela', caps: ['t2v', 'i2v'] },
+  { id: 'vela/doubao-seedance-2-5-260628', label: 'seedance-2.5 (Cloud)', hint: 'OpenDesign Cloud · managed text/image-to-video · 720p default', provider: 'vela', caps: ['t2v', 'i2v'] },
+  { id: 'vela/doubao-seedance-2-5-flash-261115', label: 'seedance-2.5-flash (Cloud)', hint: 'OpenDesign Cloud · managed text/image-to-video · 720p default', provider: 'vela', caps: ['t2v', 'i2v'] },
+  { id: 'vela/wan-2.7', label: 'wan-2.7 (Cloud)', hint: 'OpenDesign Cloud · managed text/image-to-video · 720p default', provider: 'vela', caps: ['t2v', 'i2v'] },
   // Volcengine — Seedance 2.0 (integrated).
   {
     id: 'doubao-seedance-2-0-260128',
@@ -737,6 +743,7 @@ export function findProvider(id: MediaProviderId): MediaProvider | null {
  */
 export function mediaModelProviderId(id: string): MediaProviderId | undefined {
   if (id.startsWith('aihubmix-')) return 'aihubmix';
+  if (id.startsWith('vela/')) return 'vela';
   return findMediaModel(id)?.provider;
 }
 

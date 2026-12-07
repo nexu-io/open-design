@@ -3725,7 +3725,6 @@ export const th: Dict = {
   "chat.runError.actionBlocked.messagesUnavailable": "ขณะนี้ไม่สามารถอ่านเนื้อหาการสนทนาได้ โปรดลองอีกครั้ง หากยังไม่สำเร็จ โปรดติดต่อฝ่ายสนับสนุน",
   'chat.runError.actionBlocked.billing': "กำลังตรวจสอบว่าพื้นที่ทำงานใดเป็นผู้จ่ายสำหรับโปรเจกต์นี้ โปรดลองใหม่อีกสักครู่",
   'chat.runError.actionBlocked.busy': "บทสนทนานี้ยังมีงานที่กำลังทำงานอยู่ ลองใหม่ได้เมื่องานเสร็จ",
-  'chat.support.channel.feishu': "ชุมชน Feishu",
   'chat.support.channel.discord': "Discord",
   'chat.amrBalanceOwner.title': 'ยอดคงเหลือของทีมไม่เพียงพอ',
   'chat.amrBalanceOwner.message': 'ยอดคงเหลือของทีมไม่เพียงพอ โปรดติดต่อ Owner ของพื้นที่ทำงานเพื่อเติมเงินหรืออัปเกรดการสมัครใช้งาน',
