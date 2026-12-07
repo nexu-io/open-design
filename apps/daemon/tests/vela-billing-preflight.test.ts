@@ -29,6 +29,7 @@ import {
   fetchVelaBillingPreflight,
   fetchVelaRequestConcurrency,
   fetchVelaBillingFundingCheck,
+  VelaFundingCheckUnsupportedError,
   parseBillingPreflight,
 } from '../src/integrations/vela-billing.js';
 
@@ -161,7 +162,7 @@ describe('isolated Vela funding-check adapter', () => {
       expect.objectContaining({ timeoutMs: BILLING_PREFLIGHT_TIMEOUT_MS }),
     );
   });
-  it.each(['unknown command funding-check', 'API request failed with status 404', 'API request failed with status 503', 'timeout'])(
+  it.each(['unknown command funding-check', 'API request failed with status 503', 'timeout'])(
     'does not retry or fall back to legacy preflight on %s', async (message) => {
       const run = vi.fn(async (_args: string[]) => { throw new Error(message); });
       expect(await fetchVelaBillingFundingCheck('ws', 'model', { run })).toBeNull();
@@ -394,6 +395,17 @@ describe('default CLI funding-check capability compatibility', () => {
     expect(readVelaControlApiContextMock).not.toHaveBeenCalled();
   });
 
+  it.each([
+    new Error('API request failed with status 404'),
+    Object.assign(new Error('command exited 1'), { stderr: 'API request failed with status 404: Not Found' }),
+  ])('preserves a missing funding endpoint reported by the CLI', async (error) => {
+    const { fetchMock } = apiCapability();
+    const run = vi.fn().mockRejectedValue(error);
+    await expect(fetchVelaBillingFundingCheck('ws', 'model', { run })).rejects.toBeInstanceOf(VelaFundingCheckUnsupportedError);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it.each([401, 403])('preserves CLI authorization %s without trying another transport', async (status) => {
     const { fetchMock } = apiCapability();
     const run = vi.fn(async () => { throw new Error(`API request failed with status ${status}: forbidden`); });
@@ -403,7 +415,7 @@ describe('default CLI funding-check capability compatibility', () => {
     expect(readVelaControlApiContextMock).not.toHaveBeenCalled();
   });
 
-  it.each(['API request failed with status 404', 'API request failed with status 503', 'command timed out'])(
+  it.each(['API request failed with status 503', 'command timed out'])(
     'does not reinterpret CLI transport/server failure as missing capability: %s', async (message) => {
       const { fetchMock } = apiCapability();
       const run = vi.fn(async () => { throw new Error(message); });
@@ -421,8 +433,15 @@ describe('default CLI funding-check capability compatibility', () => {
     expect(readVelaControlApiContextMock).toHaveBeenCalledTimes(1);
   });
 
-  it.each([404, 503])('keeps unsupported/unavailable API %s unknown without using advisory funds', async (status) => {
-    const { run, fetchMock } = apiCapability({ error: 'unavailable' }, status);
+  it('reports a missing endpoint on the authenticated fallback for an old CLI', async () => {
+    const { run, fetchMock } = apiCapability(null, 404);
+    await expect(fetchVelaBillingFundingCheck('ws', 'model', { run })).rejects.toBeInstanceOf(VelaFundingCheckUnsupportedError);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps an API outage unknown without using advisory funds', async () => {
+    const { run, fetchMock } = apiCapability({ error: 'unavailable' }, 503);
     expect(await fetchVelaBillingFundingCheck('ws', 'model', { run })).toBeNull();
     expect(run).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -522,8 +541,8 @@ describe('direct authenticated send-time funding check', () => {
     expect(runVelaCommandMock).not.toHaveBeenCalled();
   });
 
-  it.each([404, 503])('keeps unavailable direct capability %s unknown without a second funding path', async (status) => {
-    const fetchMock = directApi({ error: 'unavailable' }, status);
+  it('keeps a direct API outage unknown without a second funding path', async () => {
+    const fetchMock = directApi({ error: 'unavailable' }, 503);
     expect(await fetchVelaBillingFundingCheck('ws', 'model', { configuredEnv })).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(runVelaCommandMock).not.toHaveBeenCalled();

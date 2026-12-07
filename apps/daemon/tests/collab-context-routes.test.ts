@@ -177,6 +177,29 @@ describe('independent billing preflight', () => {
     expect(display).not.toHaveBeenCalled();
     expect(legacy).not.toHaveBeenCalled();
   });
+  it.each([404, 503])('preserves upstream funding status %i for send-time clients', async (status) => {
+    const upstreamUrl = 'https://vela.example.test';
+    const api = await startContextServer({
+      configuredEnv: () => ({ VELA_API_URL: upstreamUrl, VELA_CONTROL_KEY: 'test-control' }),
+    });
+    const fetchDaemon = globalThis.fetch;
+    const fetchVela = vi.fn(async () => new Response(null, { status }));
+    const mock = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (input instanceof URL && input.origin === upstreamUrl) {
+        expect(input.pathname).toBe('/api/v1/workspaces/wm-1/billing/funding-check');
+        expect(input.searchParams.get('modelId')).toBe('model');
+        return fetchVela();
+      }
+      return fetchDaemon(input, init);
+    });
+    try {
+      const result = await api.req('/api/workspace/billing/preflight?workspaceId=wm-1&modelId=model');
+      expect(result.status).toBe(status);
+      expect(fetchVela).toHaveBeenCalledOnce();
+    } finally {
+      mock.mockRestore();
+    }
+  });
   it('keeps sign-in, permission and unavailable funding responses distinct', async () => {
     const read = vi.fn().mockRejectedValueOnce(new Error('API request failed with status 401'))
       .mockRejectedValueOnce(new Error('API request failed with status 403')).mockResolvedValueOnce(null);

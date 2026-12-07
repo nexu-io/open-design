@@ -45,6 +45,13 @@ export async function fetchVelaBillingPreflight(
   return fetchVelaFundingPreview('preflight', workspaceId, modelId, options);
 }
 
+/** The selected Vela server does not expose the optional send-time endpoint. */
+export class VelaFundingCheckUnsupportedError extends Error {
+  constructor() {
+    super('Vela funding-check endpoint returned 404');
+  }
+}
+
 /** Optional send-time hint; old CLIs use the same authenticated API capability. */
 export async function fetchVelaBillingFundingCheck(
   workspaceId: string,
@@ -156,8 +163,12 @@ async function fetchVelaFundingPreview(
     stdout = await resolveVelaBillingRunner(options)(args);
   } catch (error) {
     if (isVelaWorkspaceAuthorizationError(error)) throw error;
-    if (command === 'funding-check' && await isBillingCommandMissing(error, command, options)) {
-      return fetchAuthenticatedFundingCheck(workspaceId, modelId, options);
+    if (command === 'funding-check') {
+      const detail = `${velaCommandStderr(error)}\n${error instanceof Error ? error.message : String(error)}`;
+      if (/API request failed with status 404\b/i.test(detail)) throw new VelaFundingCheckUnsupportedError();
+      if (await isBillingCommandMissing(error, command, options)) {
+        return fetchAuthenticatedFundingCheck(workspaceId, modelId, options);
+      }
     }
     // Server, transport and unrecognized CLI failures carry no quota evidence.
     return null;
@@ -216,13 +227,14 @@ async function fetchAuthenticatedFundingCheck(
     if (response.status === 401 || response.status === 403) {
       throw new Error(`API request failed with status ${response.status}: workspace funding authorization rejected`);
     }
+    if (response.status === 404) throw new VelaFundingCheckUnsupportedError();
     if (!response.ok) return null;
     const preview = parseBillingPreflight(await response.text(), workspaceId, modelId);
     // The wallet path uses taskCheck. Legacy previews need their explicit
     // funding verdict so a display balance never authorizes a send.
     return preview?.apiWalletEnabled === true || preview?.fundingCheck !== undefined ? preview : null;
   } catch (error) {
-    if (isVelaWorkspaceAuthorizationError(error)) throw error;
+    if (error instanceof VelaFundingCheckUnsupportedError || isVelaWorkspaceAuthorizationError(error)) throw error;
     return null;
   }
 }

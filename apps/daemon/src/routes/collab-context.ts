@@ -46,6 +46,7 @@ import {
   fetchVelaBillingCatalog,
   fetchVelaBillingPreflight,
   fetchVelaBillingFundingCheck,
+  VelaFundingCheckUnsupportedError,
   fetchVelaRequestConcurrency,
   isVelaWorkspaceAuthorizationError,
   velaWorkspaceAuthorizationStatus,
@@ -901,15 +902,16 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
     if (!workspaceId || (modelId && modelId.length > 256)) {
       return res.status(400).json({ error: 'invalid_billing_scope' });
     }
+    res.setHeader('Cache-Control', 'private, no-store');
     try {
       const preflight = await (deps.fetchBillingFundingCheck ?? ((id, model) =>
         fetchVelaBillingFundingCheck(id, model, { configuredEnv: configuredEnv() })))(workspaceId, modelId);
       if (!preflight || preflight.workspaceId !== workspaceId || preflight.modelId !== modelId) {
         return res.status(503).json({ error: 'billing_preflight_unavailable' });
       }
-      res.setHeader('Cache-Control', 'private, no-store');
       return res.json({ preflight });
     } catch (error) {
+      if (error instanceof VelaFundingCheckUnsupportedError) return res.status(404).json({ error: 'billing_preflight_unsupported' });
       const status = velaWorkspaceAuthorizationStatus(error);
       if (status) return res.status(status).json({ error: status === 401 ? 'no_session' : 'workspace_not_authorized' });
       return res.status(503).json({ error: 'billing_preflight_unavailable' });
