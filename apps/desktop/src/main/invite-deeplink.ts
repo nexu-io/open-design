@@ -1,3 +1,4 @@
+import { takeLaunchOpenUrls } from "@open-design/launcher-proto";
 import { app } from "electron";
 import {
   INVITE_DEEPLINK_SCHEME,
@@ -34,20 +35,13 @@ const deeplinkDispatcher = createInviteDeeplinkDispatcher();
 let secondInstanceHandlerRegistered = false;
 
 /**
- * Attach the macOS `open-url` handler at import time rather than inside
- * {@link registerInviteDeeplink}: registration only happens late in bootstrap
- * (after `app.whenReady()`), while a cold start through the deeplink delivers
- * `open-url` well before that. The dispatcher queues until deps arrive, so
- * listening this early is what makes the cold-start hand-off work at all.
- *
- * Importing this module must nevertheless stay side-effect-safe outside
- * Electron: `apps/desktop/src/main/index.ts` re-exports pure helpers that unit
- * tests import directly, and in a plain Node process the `electron` entry
- * resolves to the binary-path shim that has no `app`. Attaching unconditionally
- * would turn every such import into a TypeError at module load.
+ * Take over from the synchronous packaged entry, which can receive the cold
+ * Apple event while Electron is still importing this module. Source runs have
+ * no entry buffer, and plain Node imports have no Electron app.
  */
 function attachOpenUrlListenerWhenHosted(): void {
-  if (typeof app?.on !== "function") return;
+  if (process.platform !== "darwin" || typeof app?.on !== "function") return;
+  for (const url of takeLaunchOpenUrls()) deeplinkDispatcher.dispatch(url);
   app.on("open-url", (event, url) => {
     event.preventDefault();
     deeplinkDispatcher.dispatch(url);
@@ -60,17 +54,22 @@ export function dispatchInviteDeeplink(url: string | null): void {
   deeplinkDispatcher.dispatch(url);
 }
 
+export function pendingInviteDeeplinks(): string[] {
+  return deeplinkDispatcher.pendingUrls();
+}
+
 /**
  * Register the `opendesign://` scheme and wire the OS deeplink events to
  * {@link continueInviteFromUrl}. macOS delivers via `open-url`; Windows/Linux via
  * a second-instance argv (requires the single-instance lock the app already
- * holds). A cold start through the deeplink carries it in the initial argv.
+ * holds). Explicit startup arguments can also carry a link on any platform.
+ * Call the returned function once the main window can be focused.
  *
  * Claiming the scheme with the OS is gated by
  * {@link planProtocolClientRegistration}; the dispatcher wiring below is not,
  * so a source/dev run still handles a deeplink handed to it directly.
  */
-export function registerInviteDeeplink(deps: InviteDeeplinkDeps): void {
+export function registerInviteDeeplink(deps: InviteDeeplinkDeps): () => void {
   const registration = planProtocolClientRegistration({
     isPackaged: app?.isPackaged === true,
     platform: process.platform,
@@ -83,8 +82,6 @@ export function registerInviteDeeplink(deps: InviteDeeplinkDeps): void {
       app.setAsDefaultProtocolClient(INVITE_DEEPLINK_SCHEME);
     }
   }
-  deeplinkDispatcher.setDeps(deps);
-
   if (!secondInstanceHandlerRegistered) {
     secondInstanceHandlerRegistered = true;
     app.on("second-instance", (_event, argv) => {
@@ -92,6 +89,11 @@ export function registerInviteDeeplink(deps: InviteDeeplinkDeps): void {
     });
   }
 
-  const initial = findDeeplinkArg(process.argv);
-  if (initial) void app.whenReady().then(() => deeplinkDispatcher.dispatch(initial));
+  const nativeUrls = new Set(pendingInviteDeeplinks());
+  for (const url of process.argv) {
+    if (url.startsWith(`${INVITE_DEEPLINK_SCHEME}://`) && !nativeUrls.has(url)) {
+      deeplinkDispatcher.dispatch(url);
+    }
+  }
+  return () => deeplinkDispatcher.setDeps(deps);
 }

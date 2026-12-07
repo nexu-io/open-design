@@ -700,6 +700,8 @@ export function selectLauncherRuntimeTarget(input: {
 export {
   LAUNCHER_HOST_CONTRACT_VERSION,
   LAUNCHER_HOST_KEY,
+  LAUNCH_OPEN_URLS_KEY,
+  takeLaunchOpenUrls,
   readLauncherHost,
   publishLauncherHost,
   type LauncherHostIdentity,

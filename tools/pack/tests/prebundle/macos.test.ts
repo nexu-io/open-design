@@ -1,10 +1,12 @@
+import { EventEmitter } from "node:events";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createContext, runInContext } from "node:vm";
 
 import { build } from "esbuild";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   MAC_DAEMON_PREBUNDLE_ESM_REQUIRE_BANNER,
@@ -265,6 +267,26 @@ describe("assertMacPrebundleMetafile", () => {
 });
 
 describe("renderMacPackagedMainEntry", () => {
+  it("captures an Apple event before asynchronous launcher selection starts", async () => {
+    const app = new EventEmitter();
+    const selectAppEntry = vi.fn(async () => null);
+    const context = createContext({
+      __dirname: ".",
+      process: { platform: "darwin", versions: { electron: "41.3.0" }, env: {} },
+      require: (module: string) => module === "electron" ? { app } : { selectAppEntry },
+    });
+    const entry = runInContext(renderMacPackagedMainEntry(true), context);
+    const event = { preventDefault: vi.fn() };
+    const url = "opendesign://workspace/open";
+
+    expect(selectAppEntry).not.toHaveBeenCalled();
+    app.emit("open-url", event, url);
+    expect(event.preventDefault).toHaveBeenCalledTimes(1);
+    expect(runInContext('globalThis[Symbol.for("open-design.launch-open-urls")]()', context)).toEqual([url]);
+    expect(app.listenerCount("open-url")).toBe(0);
+    await entry;
+  });
+
   it("renders the prebundled runtime entry shim", () => {
     expect(renderMacPackagedMainEntry(true)).toContain("./prebundled/packaged-main.mjs");
     expect(renderMacPackagedMainEntry(true)).not.toContain("@open-design/packaged");

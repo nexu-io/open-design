@@ -16,7 +16,8 @@ describe.each([
       await mkdir(join(root, "node_modules/.ignored"), {recursive:true});
       const record = join(root, "dialog.json");
       await writeFile(join(root, "node_modules/electron/index.js"),
-        `exports.dialog={showErrorBox:(...args)=>require('node:fs').writeFileSync(${JSON.stringify(record)},JSON.stringify(args))};`);
+        `exports.app = new (require("node:events").EventEmitter)();
+exports.dialog={showErrorBox:(...args)=>require('node:fs').writeFileSync(${JSON.stringify(record)},JSON.stringify(args))};`);
       // The host is a bundled bootstrap file, separate from the application
       // dependency whose import failure this boundary exercises. Node mode
       // deliberately has no host file and must bypass Electron hosting.

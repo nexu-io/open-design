@@ -1,3 +1,4 @@
+import { LAUNCH_OPEN_URLS_KEY } from "@open-design/launcher-proto";
 import { MAC_THIN_LAUNCHER_FILE } from "./thin-launcher.js";
 import { renderPackagedMainEntry } from "../launcher/packaged-entry.js";
 import { readFile } from "node:fs/promises";
@@ -161,13 +162,34 @@ export async function assertMacPrebundleMetafile(options: {
 
 export function renderMacPackagedMainEntry(usePrebundle: boolean): string {
   const bundledEntry = usePrebundle ? "./prebundled/packaged-main.mjs" : "@open-design/packaged";
+  // LaunchServices can deliver open-url during the asynchronous selection or
+  // import. Listen in CommonJS, before yielding, and hand the queue to desktop.
+  const capture = `let takeLaunchOpenUrls;
+if (process.platform === "darwin" && process.versions.electron && process.env.ELECTRON_RUN_AS_NODE !== "1") {
+  const { app } = require("electron");
+  const key = Symbol.for(${JSON.stringify(LAUNCH_OPEN_URLS_KEY)});
+  const urls = [];
+  const bufferOpenUrl = (event, url) => {
+    if (!url.startsWith("opendesign://")) return;
+    event.preventDefault();
+    urls.push(url);
+  };
+  app.on("open-url", bufferOpenUrl);
+  takeLaunchOpenUrls = globalThis[key] = () => {
+    app.removeListener("open-url", bufferOpenUrl);
+    delete globalThis[key];
+    return urls.splice(0);
+  };
+}
+`;
   const select = `Promise.resolve().then(() => {
     if (!process.versions.electron || process.env.ELECTRON_RUN_AS_NODE === "1") return { entry: ${JSON.stringify(bundledEntry)} };
     return require("./${MAC_THIN_LAUNCHER_FILE}").selectAppEntry({
     app: require("electron").app, appRoot: __dirname, bundledEntry: ${JSON.stringify(bundledEntry)}
     });
-  }).then(selected => selected == null ? undefined : import(selected.entry))`;
+  }).then(selected => selected == null ? undefined : import(selected.entry))
+    .finally(() => takeLaunchOpenUrls?.())`;
   // Keep the dependency-free recovery handler; never fall back after acquiring
   // the hosted lock or mutating its journal.
-  return renderPackagedMainEntry(usePrebundle).replace(`import(${JSON.stringify(bundledEntry)})`, select);
+  return capture + renderPackagedMainEntry(usePrebundle).replace(`import(${JSON.stringify(bundledEntry)})`, select);
 }

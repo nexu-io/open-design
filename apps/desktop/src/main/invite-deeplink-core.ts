@@ -152,6 +152,9 @@ export function createInviteDeeplinkDispatcher(
     pendingCount() {
       return pending.length;
     },
+    pendingUrls() {
+      return [...pending];
+    },
   };
 }
 

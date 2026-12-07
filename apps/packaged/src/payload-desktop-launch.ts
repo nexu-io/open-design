@@ -68,6 +68,7 @@ export async function launchPackagedPayloadDesktop(
     currentPid?: number;
     extraArgs?: readonly string[];
     forwardedArgs?: readonly string[];
+    openUrls?: () => readonly string[];
     recordFailedAttempt?: (runtime: PackagedLauncherRuntime) => Promise<void>;
     handoff?: typeof handoffCurrentSidecarGeneration;
     timeoutMs?: number;
@@ -82,7 +83,7 @@ export async function launchPackagedPayloadDesktop(
   await armPackagedLauncherRuntimeAttempt(runtime);
   try {
     await (options.handoff ?? handoffCurrentSidecarGeneration)({
-      args: plan.args,
+      args: [...plan.args, ...(options.openUrls?.() ?? []).filter(url => !plan.args.includes(url))],
       command: plan.command,
       cwd: plan.cwd,
       env: process.env,

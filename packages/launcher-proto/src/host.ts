@@ -3,6 +3,13 @@ import type { LauncherRuntimeDescriptor, LauncherVersionPointer } from "./index.
 /** Main-process-only contract. Its absence preserves the historical entry path. */
 export const LAUNCHER_HOST_CONTRACT_VERSION = 1 as const;
 export const LAUNCHER_HOST_KEY = Symbol.for("open-design.launcher-host");
+/** The synchronous macOS entry exposes its buffered Apple events until the desktop imports. */
+export const LAUNCH_OPEN_URLS_KEY = "open-design.launch-open-urls";
+
+export function takeLaunchOpenUrls(): string[] {
+  const take = (globalThis as Record<symbol, unknown>)[Symbol.for(LAUNCH_OPEN_URLS_KEY)];
+  return typeof take === "function" ? take() : [];
+}
 export type LauncherHostSelection = Readonly<{
   pointer: LauncherVersionPointer;
   reason: "active" | "active-delegated" | "last-successful";

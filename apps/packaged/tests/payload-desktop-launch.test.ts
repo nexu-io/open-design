@@ -151,6 +151,32 @@ describe("payload desktop delegation", () => {
     }
   });
 
+  it("forwards Apple events captured by the outer alongside explicit URL arguments", async () => {
+    const root = await mkdtemp(join(tmpdir(), "od-delegated-urls-"));
+    try {
+      const runtime = fakeRuntime(false);
+      const explicitUrl = "opendesign://workspace/open?source=argv";
+      const appleEventUrl = "opendesign://workspace/open?source=launch-services";
+      const handoff = vi.fn();
+      await launchPackagedPayloadDesktop({
+        ...runtime,
+        launcherPaths: {
+          attemptsPath: join(root, "attempt.json"),
+          channel: "beta",
+          namespace: "release-beta",
+        } as PackagedLauncherRuntime["launcherPaths"],
+      }, {
+        forwardedArgs: [explicitUrl],
+        openUrls: () => [explicitUrl, appleEventUrl],
+        handoff,
+      });
+      const args: string[] = handoff.mock.calls[0]?.[0]?.args;
+      expect(args.filter(arg => arg.startsWith("opendesign://"))).toEqual([explicitUrl, appleEventUrl]);
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
   it("does not pre-arm a rollback delegation", async () => {
     const root = await mkdtemp(join(tmpdir(), "od-delegated-rollback-"));
     try {

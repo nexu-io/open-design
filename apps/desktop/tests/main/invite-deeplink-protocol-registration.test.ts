@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Regression for OPEND-2352: a source/dev run used to claim the `opendesign://`
@@ -11,8 +12,11 @@ const electron = vi.hoisted(() => ({
   isPackaged: true,
   on: vi.fn(),
   setAsDefaultProtocolClient: vi.fn(),
-  whenReady: vi.fn(async () => undefined),
 }));
+
+const events = new EventEmitter();
+const realArgv = process.argv;
+const launchOpenUrlsKey = Symbol.for("open-design.launch-open-urls");
 
 vi.mock("electron", () => ({
   app: {
@@ -21,7 +25,7 @@ vi.mock("electron", () => ({
     },
     on: electron.on,
     setAsDefaultProtocolClient: electron.setAsDefaultProtocolClient,
-    whenReady: electron.whenReady,
+    whenReady: async () => undefined,
   },
 }));
 
@@ -47,12 +51,51 @@ async function registerOn(
 }
 
 beforeEach(() => {
-  electron.on.mockClear();
+  electron.on.mockReset().mockImplementation((event, listener) => events.on(event, listener));
   electron.setAsDefaultProtocolClient.mockClear();
 });
 
 afterEach(() => {
   Object.defineProperty(process, "platform", { configurable: true, value: realPlatform });
+  process.argv = realArgv;
+  events.removeAllListeners();
+  Reflect.deleteProperty(globalThis, launchOpenUrlsKey);
+});
+
+describe("macOS workspace open handoff", () => {
+  const url = "opendesign://workspace/open";
+
+  it.each(["before ready", "before reveal", "running", "argv"])(
+    "focuses exactly once for a link delivered %s",
+    async (delivery) => {
+      setPlatform("darwin");
+      process.argv = delivery === "argv" ? ["Open Design", url] : ["Open Design"];
+      vi.resetModules();
+      if (delivery === "before ready") {
+        // The synchronous CommonJS entry captured the Apple event before the
+        // desktop import and before Electron or its window became ready.
+        Reflect.set(globalThis, launchOpenUrlsKey, () => [url]);
+      }
+      const { registerInviteDeeplink } = await import("../../src/main/invite-deeplink.js");
+      const focus = vi.fn();
+      const onCompleted = vi.fn();
+      const reveal = registerInviteDeeplink({ resolveDaemonBaseUrl: async () => "http://daemon", focus, onCompleted });
+      const event = { preventDefault: vi.fn() };
+      if (delivery === "before reveal") events.emit("open-url", event, url);
+      expect(focus).not.toHaveBeenCalled();
+      expect(onCompleted).not.toHaveBeenCalled();
+
+      reveal();
+      if (delivery === "running") events.emit("open-url", event, url);
+      reveal();
+
+      expect(focus).toHaveBeenCalledTimes(1);
+      expect(onCompleted).toHaveBeenCalledExactlyOnceWith({ ok: true, reason: "workspace_open_focus" });
+      if (delivery === "before reveal" || delivery === "running") {
+        expect(event.preventDefault).toHaveBeenCalledTimes(1);
+      }
+    },
+  );
 });
 
 describe("registerInviteDeeplink protocol-client registration", () => {

@@ -49,6 +49,7 @@ import { createDesktopRuntime, type DesktopRuntime } from "./runtime.js";
 import { registerDesktopAuthWithDaemon } from "./register-desktop-auth.js";
 export { registerDesktopAuthWithDaemon } from "./register-desktop-auth.js";
 import { dispatchInviteDeeplink, registerInviteDeeplink } from "./invite-deeplink.js";
+export { pendingInviteDeeplinks } from "./invite-deeplink.js";
 import { focusDesktopForDeeplink } from "./deeplink-focus.js";
 import { setUpDesktopCrashReporter, writeDesktopGpuInfo } from "./crash-diagnostics.js";
 import { beginDesktopSession, clearReportedCrash, endDesktopSessionCleanly, markDesktopSessionRunning, recordDesktopHostEvent, recordDesktopSessionExit } from "./session-lifecycle.js";
@@ -1108,6 +1109,7 @@ async function runDesktopMainWithTiming(
   });
   disposeMenu = menuController.dispose;
 
+  const windowRevealed = Promise.withResolvers<void>();
   console.info("[open-design desktop] creating desktop runtime");
   startupTiming.mark("window_creating");
   desktop = await createDesktopRuntime({
@@ -1130,6 +1132,7 @@ async function runDesktopMainWithTiming(
     // fires, a crash is still a startup failure (covered by
     // packaged_runtime_failed), not a runtime abnormal exit.
     onRevealed: () => {
+      windowRevealed.resolve();
       startupTiming.mark("window_revealed");
       markDesktopSessionRunning({ stateFilePath: sessionStatePath });
     },
@@ -1173,6 +1176,15 @@ async function runDesktopMainWithTiming(
     desktop.openUpdateDialog({ source: "mac-app-menu" });
   }
   console.info("[open-design desktop] desktop runtime created");
+  const enableInviteDeeplinks = registerInviteDeeplink({
+    resolveDaemonBaseUrl: resolveDaemonBaseUrl(options),
+    focus: () => focusDesktopForDeeplink(desktop),
+    onCompleted: (outcome) => {
+      console.info("[open-design desktop] invite deeplink continuation completed", outcome);
+    },
+    protocolClientPath: options.inviteProtocolClientPath,
+  });
+  void windowRevealed.promise.then(enableInviteDeeplinks);
   options.onDesktopReady?.({
     dispatchInviteDeeplink,
     show: () => {
@@ -1207,15 +1219,6 @@ async function runDesktopMainWithTiming(
   );
   removeDiagnosticsIpc = registerDesktopDiagnosticsIpc({
     discoverDaemonBaseUrl: resolveDaemonBaseUrl(options),
-  });
-  // Route opendesign:// team-invite deeplinks to the daemon (desktop wake-up).
-  registerInviteDeeplink({
-    resolveDaemonBaseUrl: resolveDaemonBaseUrl(options),
-    focus: () => focusDesktopForDeeplink(desktop),
-    onCompleted: (outcome) => {
-      console.info("[open-design desktop] invite deeplink continuation completed", outcome);
-    },
-    protocolClientPath: options.inviteProtocolClientPath,
   });
   const discoverUpdaterAppConfigBaseUrl = resolveDaemonBaseUrl(options);
   updateScheduler = createDesktopUpdaterScheduler(updater, {

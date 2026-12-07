@@ -31,6 +31,7 @@ import {
   createSplashWindow,
   setSplashStage,
   createDesktopStartupTiming,
+  pendingInviteDeeplinks,
   type StartupTiming,
   type DesktopMainHandle,
 } from "@open-design/desktop/main";
@@ -117,6 +118,10 @@ function applyPackagedUpdaterEnv(updateMetadataUrl: string | null): void {
   if (updateMetadataUrl == null) return;
   if (process.env.OD_UPDATE_METADATA_URL != null && process.env.OD_UPDATE_METADATA_URL.length > 0) return;
   process.env.OD_UPDATE_METADATA_URL = updateMetadataUrl;
+}
+
+function initialDeeplinkUrl(): string | null {
+  return pendingInviteDeeplinks()[0] ?? findPackagedDeeplinkArg(process.argv);
 }
 
 async function main(): Promise<void> {
@@ -214,7 +219,7 @@ async function main(): Promise<void> {
     return;
   }
   const oppositeDesktop = await inspectExistingDesktopForLauncher(launchStamp, {
-    deeplinkUrl: findPackagedDeeplinkArg(process.argv),
+    deeplinkUrl: initialDeeplinkUrl(),
     logger: console,
     modes: [
       headlessRequest.headless ? SIDECAR_MODES.RUNTIME : "headless",
@@ -244,12 +249,19 @@ async function main(): Promise<void> {
     const command = await resolvePackagedElectronNodeCommand();
     if (command === process.execPath) throw new Error("hosted launcher requires a background Electron helper");
     await adoptSidecarProcess(launchStamp, generationResources, { command });
-  } else if (await bootstrapSidecarProcess(launchStamp, generationResources)) {
-    app.exit(0);
-    return;
+  } else {
+    // The older macOS entry can still respawn under a supervisor. Let Electron
+    // deliver the launch Apple event before snapshotting argv for that child.
+    if (process.platform === "darwin" && convergedArgvStamp == null) await app.whenReady();
+    const args = process.argv.slice(1);
+    args.push(...pendingInviteDeeplinks().filter(url => !args.includes(url)));
+    if (await bootstrapSidecarProcess(launchStamp, generationResources, { args })) {
+      app.exit(0);
+      return;
+    }
   }
   const existingDesktop = await inspectExistingDesktopForLauncher(launchStamp, {
-    deeplinkUrl: findPackagedDeeplinkArg(process.argv),
+    deeplinkUrl: initialDeeplinkUrl(),
     incomingVersion: namespaceConfig.appVersion,
     logger: console,
     paths: initialPaths,
@@ -273,7 +285,10 @@ async function main(): Promise<void> {
     resume: handoffResume,
   });
   if (isPackagedPayloadDelegation(launcherRuntime)) markPackagedManagedOuter();
-  if (await launchPackagedPayloadDesktop(launcherRuntime, deferredHeadless ? { extraArgs: ["--headless"] } : {})) {
+  if (await launchPackagedPayloadDesktop(launcherRuntime, {
+    extraArgs: deferredHeadless ? ["--headless"] : [],
+    openUrls: pendingInviteDeeplinks,
+  })) {
     app.exit(0);
     return;
   }
@@ -594,7 +609,8 @@ const electronReadyAtMs = performance.now();
     });
     if (launcherHost == null) {
       watchUserDesktopIntent(app, restoreDeferredDesktop);
-    } else if (pendingDesktopIntent) restoreDeferredDesktop();
+    }
+    if (pendingDesktopIntent || initialDeeplinkUrl() != null) restoreDeferredDesktop();
   }
 }
 
