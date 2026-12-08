@@ -70,7 +70,7 @@ export function placeHoverOverlay(
 		maxHeight:
 			placement === "below"
 				? Math.max(0, viewport.bottom - top - VIEWPORT_MARGIN)
-				: Math.min(maxHeight, Math.max(0, anchor.top - GAP - viewport.top - VIEWPORT_MARGIN)),
+				: Math.max(0, Math.min(maxHeight, anchor.top - GAP - viewport.top - VIEWPORT_MARGIN, viewport.bottom - top - VIEWPORT_MARGIN)),
 		placement,
 	});
 }

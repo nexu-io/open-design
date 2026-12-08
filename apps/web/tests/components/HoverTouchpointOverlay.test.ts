@@ -382,9 +382,9 @@ describe("HoverTouchpointOverlay interaction boundary", () => {
 				expect(result.placement).toBe(top === 0 ? "below" : "above");
 				expect(result.left).toBe(left === 0 ? 16 : 124);
 				expect(result.top).toBeGreaterThanOrEqual(16);
-				expect(result.top + Math.min(height, result.maxHeight)).toBeLessThanOrEqual(224);
+				expect(result.top + result.maxHeight).toBeLessThanOrEqual(224);
 				expect(result.maxWidth).toBe(288);
-				expect(result.maxHeight).toBe(top === 0 && height === 300 ? 208 : 192);
+				expect(result.maxHeight).toBe(top === 0 && height === 300 ? 208 : top === 216 && height === 100 ? 116 : 192);
 				if (height === 100) {
 					expect(top === 0 ? result.top - anchor.bottom : anchor.top - result.top - height).toBe(8);
 				}
@@ -402,7 +402,16 @@ describe("HoverTouchpointOverlay interaction boundary", () => {
 		expect(result).toMatchObject({ placement, top: layerTop });
 		expect(result.top).toBeGreaterThanOrEqual(viewport.top + 16);
 		expect(result.top + 275).toBeLessThanOrEqual(viewport.bottom - 16);
-		expect(result.maxHeight).toBeLessThanOrEqual(viewport.height - 32);
+		expect(result.top + result.maxHeight).toBeLessThanOrEqual(viewport.bottom - 16);
+	});
+
+	it("bounds the maximum possible height as well as the measured card when positioned above", () => {
+		const viewport = { left: 100, top: 100, right: 450, bottom: 400, width: 350, height: 300 };
+		const anchor = { left: 300, top: 390, right: 324, bottom: 414, width: 24, height: 24 };
+		const result = placeHoverOverlay(anchor, { width: 280, height: 160 }, viewport);
+		expect(result.placement).toBe("above");
+		expect(result.top + result.maxHeight).toBeLessThanOrEqual(viewport.bottom - 16);
+		expect(result.maxHeight).toBeGreaterThanOrEqual(160);
 	});
 
 	it("flips above and clamps to a narrow viewport without changing keyboard dismissal", async () => {
