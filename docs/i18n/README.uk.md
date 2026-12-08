@@ -247,7 +247,7 @@ OpenDesign — **перший спільний робочий простір і�
 
 - **macOS** (Apple Silicon · Intel x64) → [**open-design.ai**](https://open-design.ai/) або [GitHub Releases](https://github.com/nexu-io/open-design/releases)
 - **Windows** (x64) → [**open-design.ai**](https://open-design.ai/) або [GitHub Releases](https://github.com/nexu-io/open-design/releases)
-- **Linux** (AppImage, опціональна лінія) → [GitHub Releases](https://github.com/nexu-io/open-design/releases)
+- **Linux** → В офіційних випусках поки немає готового пакета для Linux. [Запускайте OpenDesign із вихідного коду](#-запуск-із-вихідного-коду). Роботу над випуском для Linux можна відстежувати в задачі [#4368](https://github.com/nexu-io/open-design/issues/4368).
 
 Після встановлення: застосунок автоматично виявляє кожен CLI кодувального агента у вашому `PATH`, завантажує 100+ функціональних навичок, окремий каталог шаблонів рендерингу та 151 пакет дизайн-систем і дозволяє ввести бриф у вікні входу.
 
@@ -535,7 +535,8 @@ pnpm guard && pnpm --filter @open-design/plugin-runtime typecheck
 - [x] API лінтингу артефактів + 5-вимірний шлюз самокритики перед видачею
 - [x] **0.8.0** — інфраструктура маркетплейсу плагінів (261 офіційний плагін, специфікація маніфесту, скрипти встановлення для кожного агента)
 - [x] **0.9.0** — OpenDesign Cloud (офіційний Model Router, вбудований у застосунок: нуль конфігурації, вхід в один клік)
-- [x] Упаковані збірки Electron — macOS (Apple Silicon + Intel) + Windows (x64) + Linux AppImage (опціональна лінія)
+- [x] Упаковані збірки Electron — macOS (Apple Silicon + Intel) + Windows (x64)
+- [ ] Публікація настільної версії для Linux (необов’язковий канал) — [#4368](https://github.com/nexu-io/open-design/issues/4368)
 - [ ] Хірургічні правки в режимі коментарів — частково випущено; надійне цільове патчування в розробці
 - [ ] UX панелі налаштувань, виданої ШІ — ще не реалізовано
 - [ ] `npx od init` для каркасування проєкту з `DESIGN.md`

@@ -247,7 +247,7 @@ OpenDesign を使う最も速い方法。Node も、pnpm も、クローンも�
 
 - **macOS**（Apple Silicon · Intel x64）→ [**open-design.ai**](https://open-design.ai/) または [GitHub Releases](https://github.com/nexu-io/open-design/releases)
 - **Windows**（x64）→ [**open-design.ai**](https://open-design.ai/) または [GitHub Releases](https://github.com/nexu-io/open-design/releases)
-- **Linux**（AppImage、オプションのレーン）→ [GitHub Releases](https://github.com/nexu-io/open-design/releases)
+- **Linux** → 現在、公式リリースではビルド済みの Linux パッケージを配布していません。[OpenDesign をソースから実行](#-ソースから実行)してください。Linux 版の公開作業は次の Issue で追跡しています：[#4368](https://github.com/nexu-io/open-design/issues/4368)。
 
 インストール後: アプリはあなたの `PATH` 上のすべてのコーディングエージェント CLI を自動検出し、100 種類以上の機能スキル、独立したレンダリングテンプレートカタログ、151 のデザインシステムパッケージを読み込み、エントリービューでブリーフを入力できるようにします。
 
@@ -535,7 +535,8 @@ pnpm guard && pnpm --filter @open-design/plugin-runtime typecheck
 - [x] アーティファクト lint API + 5 次元の自己批評による発行前ゲート
 - [x] **0.8.0** — プラグインマーケットプレイスのインフラ（261 の公式プラグイン、マニフェスト仕様、エージェントごとのインストールスクリプト）
 - [x] **0.9.0** — OpenDesign Cloud（アプリに組み込まれた公式 Model Router: 設定ゼロ、ワンクリックのサインイン）
-- [x] パッケージ化された Electron ビルド — macOS（Apple Silicon + Intel） + Windows（x64） + Linux AppImage（オプションのレーン）
+- [x] パッケージ化された Electron ビルド — macOS（Apple Silicon + Intel） + Windows（x64）
+- [ ] Linux デスクトップ版の公開（オプションのレーン） — [#4368](https://github.com/nexu-io/open-design/issues/4368)
 - [ ] コメントモードの外科的な編集 — 一部提供済み。信頼性の高いターゲット指定のパッチ適用は進行中
 - [ ] AI が発行する tweaks パネルの UX — 未実装
 - [ ] `npx od init` で `DESIGN.md` を備えたプロジェクトをスキャフォールド

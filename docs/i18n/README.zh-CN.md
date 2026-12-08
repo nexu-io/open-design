@@ -263,7 +263,7 @@ OpenDesign 是**首个协作式 AI 设计 Agent 工作台**。从需求描述出
 
 - **macOS**（Apple Silicon · Intel x64）→ [**open-design.ai**](https://open-design.ai/) 或 [GitHub Releases](https://github.com/nexu-io/open-design/releases)
 - **Windows**（x64）→ [**open-design.ai**](https://open-design.ai/) 或 [GitHub Releases](https://github.com/nexu-io/open-design/releases)
-- **Linux**（AppImage，可选通道）→ [GitHub Releases](https://github.com/nexu-io/open-design/releases)
+- **Linux** → 目前官方发行版尚未提供预构建的 Linux 安装包。请[从源码运行 OpenDesign](#-从源码运行)；Linux 发行进度见[#4368](https://github.com/nexu-io/open-design/issues/4368)。
 
 安装后：应用自动检测 `PATH` 上的所有编码 Agent CLI，加载 100+ 功能技能、独立渲染模板目录和 151 个设计系统包，打开后即可在入口视图中输入需求。
 
@@ -556,7 +556,8 @@ pnpm guard && pnpm --filter @open-design/plugin-runtime typecheck
 - [x] **0.11.0**——_The Bazaar_：在开放中构建——人人都可以挑选和贡献的插件与设计系统社区市场
 - [x] **0.12.0**——_品牌设计系统_：把你已经拥有的品牌变成可复用、可移植的 `DESIGN.md` 系统
 - [x] **0.13.0**——_Stay in Flow_：原生会话恢复、更快的模型选择、直接导出截图支撑的 PPTX / PDF
-- [x] 打包 Electron 构建——macOS（Apple Silicon + Intel）+ Windows（x64）+ Linux AppImage（可选通道）
+- [x] 打包 Electron 构建——macOS（Apple Silicon + Intel）+ Windows（x64）
+- [ ] 发布 Linux 桌面版（可选通道） — [#4368](https://github.com/nexu-io/open-design/issues/4368)
 - [ ] 评论模式精确编辑——部分已发布，可靠的定向补丁进行中
 - [ ] AI 输出的调参面板 UX——尚未实现
 - [ ] `npx od init` 脚手架创建带 `DESIGN.md` 的项目
