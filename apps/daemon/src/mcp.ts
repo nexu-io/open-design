@@ -135,7 +135,9 @@ const SAFE_MCP_DAEMON_RETRY_CALLS = new Set([
 // limit. Pages are keyset-ordered by path: the cursor records the last
 // path returned, so files created or deleted between calls never shift
 // a remaining path into the previous page (no skips, no repeats).
-const LIST_FILES_DEFAULT_LIMIT = 200;
+// A full-metadata entry is ~720 bytes on a real daemon, so the default
+// page stays around 36 KB; larger walks should pair limit with pathsOnly.
+const LIST_FILES_DEFAULT_LIMIT = 50;
 const LIST_FILES_MAX_LIMIT = 1000;
 
 function listFilesEntryPath(file: unknown): string | null {
@@ -204,10 +206,15 @@ export function shapeListFilesPage(payload: JsonObject, args: JsonObject): JsonO
 
   let limit = LIST_FILES_DEFAULT_LIMIT;
   if (hasLimit) {
-    if (typeof limitArg !== 'number' || !Number.isFinite(limitArg) || limitArg < 1) {
+    if (
+      typeof limitArg !== 'number'
+      || !Number.isFinite(limitArg)
+      || limitArg < 1
+      || limitArg > LIST_FILES_MAX_LIMIT
+    ) {
       throw new Error(`limit must be a number between 1 and ${LIST_FILES_MAX_LIMIT}.`);
     }
-    limit = Math.min(Math.floor(limitArg), LIST_FILES_MAX_LIMIT);
+    limit = Math.floor(limitArg);
   }
   const after = typeof cursorArg === 'string' && cursorArg.length > 0
     ? decodeListFilesCursor(cursorArg)
@@ -667,7 +674,7 @@ export const TOOL_DEFS = [
   {
     name: 'list_files',
     description:
-      'Project file metadata: name, path, mime, kind, size, mtime, optional artifactManifest. Pass since=<unix-ms> to cheap-poll for changes. For large projects pass limit (and then cursor=nextCursor) to page through files sorted by path, and pathsOnly=true to return just the paths.',
+      'Project file metadata: name, path, mime, kind, size, mtime, optional artifactManifest. Pass since=<unix-ms> to cheap-poll for changes. For large projects pass limit (and then cursor=nextCursor) to page through files sorted by path, and pathsOnly=true to return just the paths. For a large inventory prefer pathsOnly=true with a larger limit, then call get_file for the paths you need.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -678,7 +685,7 @@ export const TOOL_DEFS = [
         },
         limit: {
           type: 'number',
-          description: `Max files per page (1-${LIST_FILES_MAX_LIMIT}). When set (or when cursor is set), results are sorted by path and the response carries hasMore plus nextCursor while more files remain. Omit both limit and cursor to get every file in one response.`,
+          description: `Max files per page (1-${LIST_FILES_MAX_LIMIT}). When set (or when cursor is set), results are sorted by path and the response carries hasMore plus nextCursor while more files remain. Omit both limit and cursor to get every file in one response. Values outside 1-${LIST_FILES_MAX_LIMIT} are rejected. Full metadata is roughly 0.7 KB per file, so pair large limits with pathsOnly=true.`,
         },
         cursor: {
           type: 'string',

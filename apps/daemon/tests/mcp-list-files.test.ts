@@ -134,12 +134,22 @@ describe('shapeListFilesPage', () => {
     expect(shaped).toEqual({ paths: ['b.html', 'a.html'] });
   });
 
-  it('caps the page size at the hard maximum', () => {
-    const shaped = shapeListFilesPage(
-      { files: Array.from({ length: 1500 }, (_, i) => makeFile(`f-${String(i).padStart(4, '0')}`)) },
-      { limit: 5000, pathsOnly: true },
-    );
+  it('accepts the hard maximum and rejects a limit above it', () => {
+    const payload = { files: Array.from({ length: 1500 }, (_, i) => makeFile(`f-${String(i).padStart(4, '0')}`)) };
+    const shaped = shapeListFilesPage(payload, { limit: 1000, pathsOnly: true });
     expect((shaped.paths as string[]).length).toBe(1000);
     expect(shaped.hasMore).toBe(true);
+    expect(() => shapeListFilesPage(payload, { limit: 5000, pathsOnly: true })).toThrow(
+      /limit must be a number between 1 and 1000/,
+    );
+  });
+
+  it('uses a default page of 50 when only cursor is passed', () => {
+    const payload = { files: Array.from({ length: 120 }, (_, i) => makeFile(`f-${String(i).padStart(3, '0')}`)) };
+    const first = shapeListFilesPage(payload, { limit: 1 });
+    const second = shapeListFilesPage(payload, { cursor: first.nextCursor });
+    expect((second.files as FileEntry[]).length).toBe(50);
+    expect((second.files as FileEntry[])[0]?.path).toBe('f-001');
+    expect(second.hasMore).toBe(true);
   });
 });
