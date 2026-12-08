@@ -272,3 +272,20 @@ it("hiding suspends the quick clock watcher; returning observes a correction", a
   await step();
   expect(result.current.current).toBe(value);
 });
+
+it("a new valid decision replaces a suspended grant without carrying its recovery flag into offline fallback", async () => {
+  const response = pending();
+  const replacement = { campaign: "replacement" };
+  const load = vi.fn().mockReturnValueOnce(response.promise)
+    .mockResolvedValueOnce({ ...grant(), key: "new", value: replacement, offlineValidForMs: 120_000 })
+    .mockRejectedValueOnce(Object.assign(new Error("runtime unavailable"), { touchpointOfflineFallback: true, touchpointServerError: true }));
+  const { result } = renderHook(() => useTouchpointLifecycle({ enabled: true, identity: "A", load, offlineFallback: true }));
+  vi.setSystemTime(epoch + 3_600_000);
+  await act(async () => { response.resolve(grant()); });
+  expect(result.current.current).toBeNull();
+  await step(30_000);
+  expect(result.current.current).toBe(replacement);
+  await step(30_000);
+  expect(load).toHaveBeenCalledTimes(3);
+  expect(result.current.current).toBe(replacement);
+});

@@ -850,8 +850,7 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 					suspendClockLease(lease.current);
 					return;
 				}
-				clearTimeout(clockRecoveryTimer);
-			clockRecoveryTimer = undefined;
+				clearClockRecovery();
 				publish();
 				armExpiry();
 			} catch (error) {
