@@ -28,6 +28,11 @@ type ScriptBlock = {
 
 const SCRIPT_OPEN_RE = /<script\b[^>]*>/gi;
 const SCRIPT_CLOSE_RE = /<\/script\s*>/gi;
+// One definition of "a slide" and "its notes element" for both the reader
+// (`extractInlineSlideNotes`) and the writer (`syncInlineSlideNotes`), so what
+// the editor saves is exactly what it reads back.
+const SLIDE_SECTION_RE = /<section\b(?=[^>]*\bclass\s*=\s*(["'])[^"']*\bslide\b[^"']*\1)[^>]*>[\s\S]*?<\/section>/gi;
+const INLINE_NOTES_RE = /(<(aside|div)\b(?=[^>]*\bclass\s*=\s*(["'])[^"']*\bnotes\b[^"']*\3)[^>]*>)([\s\S]*?)(<\/\2>)/i;
 const SPEAKER_NOTES_ID_RE = /\bid\s*=\s*(?:"speaker-notes"|'speaker-notes'|speaker-notes)(?=[\s/>])/i;
 
 export function normalizeSpeakerNotes(notes: readonly string[], slideCount = 0): string[] {
@@ -60,6 +65,10 @@ export function removeSpeakerNotesFromHtml(source: string): string {
  * one before. Consuming the adjacent whitespace makes the two round-trip.
  */
 function removeSpeakerNotesBlockAndPadding(source: string): string {
+  return removeSpeakerNotesJsonBlockAndPadding(removeInlineSlideNotes(source));
+}
+
+function removeSpeakerNotesJsonBlockAndPadding(source: string): string {
   const block = findSpeakerNotesScriptBlock(source);
   if (!block) return source;
   let start = block.start;
@@ -86,8 +95,18 @@ export function sourcesDifferOnlyInSpeakerNotes(a: string, b: string): boolean {
   return removeSpeakerNotesBlockAndPadding(a) === removeSpeakerNotesBlockAndPadding(b);
 }
 
+/**
+ * Writes `notes` into the `#speaker-notes` JSON block AND, when the deck keeps
+ * notes inline, into each slide's own `.notes` element. The html-ppt deck
+ * runtime reads the inline element for its N overlay and S presenter window,
+ * so updating only the JSON left the deck showing the old text (#7524).
+ */
 export function upsertSpeakerNotesInHtml(source: string, notes: readonly string[]): string {
   const normalized = normalizeSpeakerNotes(notes);
+  return upsertSpeakerNotesJson(syncInlineSlideNotes(source, normalized), normalized);
+}
+
+function upsertSpeakerNotesJson(source: string, normalized: readonly string[]): string {
   const json = safeJsonForScript(normalized);
   const block = findSpeakerNotesScriptBlock(source);
   if (block) {
@@ -634,12 +653,46 @@ function findSpeakerNotesScriptBlock(source: string): ScriptBlock | null {
 }
 
 function extractInlineSlideNotes(source: string): string[] {
-  const slideBlocks = source.match(/<section\b(?=[^>]*\bclass\s*=\s*(["'])[^"']*\bslide\b[^"']*\1)[^>]*>[\s\S]*?<\/section>/gi) ?? [];
+  const slideBlocks = source.match(SLIDE_SECTION_RE) ?? [];
   const blocks = slideBlocks.length > 0 ? slideBlocks : [source];
   return blocks.map((block) => {
-    const noteMatch = /<(?:aside|div)\b(?=[^>]*\bclass\s*=\s*(["'])[^"']*\bnotes\b[^"']*\1)[^>]*>([\s\S]*?)<\/(?:aside|div)>/i.exec(block);
-    return noteMatch ? stripHtmlToText(noteMatch[2] ?? '') : '';
+    const noteMatch = INLINE_NOTES_RE.exec(block);
+    return noteMatch ? stripHtmlToText(noteMatch[4] ?? '') : '';
   });
+}
+
+const INLINE_NOTES_GLOBAL_RE = new RegExp(INLINE_NOTES_RE.source, 'gi');
+
+function removeInlineSlideNotes(source: string): string {
+  return source.replace(SLIDE_SECTION_RE, (block) => block.replace(INLINE_NOTES_GLOBAL_RE, ''));
+}
+
+/**
+ * Mirrors `notes` into per-slide `.notes` elements, but only for a deck that
+ * already keeps its notes inline — a JSON-only deck (deck-stage) is left alone.
+ * A slide whose note text already matches is not rewritten, so rich markup the
+ * model authored survives edits to other slides.
+ */
+function syncInlineSlideNotes(source: string, notes: readonly string[]): string {
+  const slides = source.match(SLIDE_SECTION_RE) ?? [];
+  if (!slides.some((block) => INLINE_NOTES_RE.test(block))) return source;
+  let index = 0;
+  return source.replace(SLIDE_SECTION_RE, (block) => {
+    const note = notes[index++] ?? '';
+    const match = INLINE_NOTES_RE.exec(block);
+    if (match) {
+      const [whole, open = '', , , inner = '', close = ''] = match;
+      if (stripHtmlToText(inner) === note.trim()) return block;
+      return `${block.slice(0, match.index)}${open}${noteToInlineHtml(note)}${close}${block.slice(match.index + whole.length)}`;
+    }
+    if (!note.trim()) return block;
+    const close = block.toLowerCase().lastIndexOf('</section>');
+    return `${block.slice(0, close)}<aside class="notes">${noteToInlineHtml(note)}</aside>${block.slice(close)}`;
+  });
+}
+
+function noteToInlineHtml(note: string): string {
+  return escapeHtml(note.trim()).replace(/\r\n?|\n/g, '<br>');
 }
 
 function stripHtmlToText(value: string): string {
