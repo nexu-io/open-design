@@ -1,4 +1,5 @@
 import { useState, type Ref } from 'react';
+import { useI18n, type Locale } from '../../i18n';
 import { API_KEY_PLACEHOLDERS, JA_API_KEY_PLACEHOLDERS } from '../../state/apiProtocols';
 import type { ApiProtocol } from '../../types';
 import { cleanByokApiKey } from './validation';
@@ -8,6 +9,7 @@ interface ByokKeyFieldProps {
   apiKeyConsoleLink: { host: string; url: string };
   apiProtocol: ApiProtocol;
   inputRef: Ref<HTMLInputElement>;
+  locale?: Locale;
   labels: {
     apiHint: string;
     apiKeyCleaned: string;
@@ -34,6 +36,7 @@ export function ByokKeyField({
   apiKeyConsoleLink,
   apiProtocol,
   inputRef,
+  locale,
   labels,
   requiresApiKey,
   showApiKeyInvalid,
@@ -43,6 +46,8 @@ export function ByokKeyField({
   onFocus,
   onToggleShowApiKey,
 }: ByokKeyFieldProps) {
+  const { locale: contextLocale } = useI18n();
+  const resolvedLocale = locale ?? contextLocale;
   const [apiKeyCleanedNotice, setApiKeyCleanedNotice] = useState(false);
   const fieldClassName =
     requiresApiKey && !apiKey.trim()
@@ -81,7 +86,7 @@ export function ByokKeyField({
             aria-label={labels.apiKey}
             type={showApiKey ? 'text' : 'password'}
             placeholder={
-              labels.hide === '非表示'
+              resolvedLocale === 'ja'
                 ? JA_API_KEY_PLACEHOLDERS[apiProtocol]
                 : API_KEY_PLACEHOLDERS[apiProtocol]
             }
