@@ -100,7 +100,7 @@ OpenDesign currently supports **19 languages** across different surfaces:
 | Language             | Code    | README | UI Dict | Core Docs | Status |
 | -------------------- | ------- | ------ | ------- | --------- | ------ |
 | English              | `en`    | ✅     | ✅      | ✅        | source |
-| العربية (Arabic)     | `ar`    | ✅     | ✅      | —         | active |
+| العربية (Arabic)     | `ar`    | ✅     | ✅      | ✅        | active |
 | Deutsch              | `de`    | ✅     | ✅      | ✅        | active |
 | Español              | `es-ES` | ✅     | ✅      | —         | active |
 | فارسی (Persian)      | `fa`    | —      | ✅      | —         | active |
