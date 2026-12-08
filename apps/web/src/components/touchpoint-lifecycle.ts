@@ -474,6 +474,7 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 		let timeout: ReturnType<typeof setTimeout> | undefined;
 		let expiryTimer: ReturnType<typeof setTimeout> | undefined;
 		let clockRecoveryTimer: ReturnType<typeof setTimeout> | undefined;
+		let clockRecoveryPending = false;
 		let boundaryTimer: ReturnType<typeof setTimeout> | undefined;
 		let retryTimer: ReturnType<typeof setTimeout> | undefined;
 		let heartbeatTimer: ReturnType<typeof setTimeout> | undefined;
@@ -511,11 +512,16 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 			request = null;
 			clearTimeout(timeout);
 		};
+		const clearClockRecovery = () => {
+			clearTimeout(clockRecoveryTimer);
+			clockRecoveryTimer = undefined;
+			clockRecoveryPending = false;
+		};
+		const canRecoverClock = () => !offline && !browserReportsOffline() && !inputs.current.pauseAutomaticRequests?.();
 		const revoke = () => {
 			cancelRequest();
 			clearTimeout(expiryTimer);
-			clearTimeout(clockRecoveryTimer);
-			clockRecoveryTimer = undefined;
+			clearClockRecovery();
 			clearTimeout(boundaryTimer);
 			clearTimeout(retryTimer);
 			lease.current = null;
@@ -523,35 +529,40 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 			publish();
 		};
 		/**
-		 * Keep a wall-only expiry off screen with its original clocks and window.
-		 * Observe correction without fetching or renewing. Monotonic expiry,
-		 * withdrawal, identity changes and cleanup retire it permanently. This
-		 * also recovers answers fenced before their first mount (OPEND-3378).
+		 * A wall-only expiry can recover only while the runtime is reachable.
+		 * Offline expiry remains final: a long sleep can halt performance.now()
+		 * while the wall clock crosses the schedule. Give online corrections one
+		 * quick check, then rely on the existing poll and resume events rather
+		 * than setting a 1Hz observer for the lifetime of an activity.
 		 */
-		const recoverClockLease = () => {
+		const recoverClockLease = (quickCheck = false) => {
 			clearTimeout(clockRecoveryTimer);
 			clockRecoveryTimer = undefined;
 			const held = revalidationLease;
-			if (stopped || !held) return;
+			if (stopped || !held || !clockRecoveryPending) return;
 			const remaining = held.validForMs - monotonicElapsed(held.start);
-			if (remaining <= 0) {
+			if (remaining <= 0 || !canRecoverClock()) {
 				revalidationLease = null;
-				// Suspension must preserve the ordinary offline expiry cleanup.
-				if (offlineFallback && offline) revalidateOnce();
+				clearClockRecovery();
 				return;
 			}
-			if (elapsed(held.start) < held.validForMs && !document.hidden) {
+			if (document.hidden) return;
+			if (elapsed(held.start) < held.validForMs) {
 				lease.current = { ...held, generation: generation.current };
 				revalidationLease = null;
+				clearClockRecovery();
 				status = "active";
 				publish();
 				armExpiry();
-			} else clockRecoveryTimer = setTimeout(recoverClockLease, Math.min(1_000, remaining));
+			} else if (quickCheck) {
+				clockRecoveryTimer = setTimeout(() => recoverClockLease(), Math.min(1_000, remaining));
+			}
 		};
 		const suspendClockLease = (held: NonNullable<typeof lease.current>) => {
 			revalidationLease = held;
 			revoke();
-			recoverClockLease();
+			clockRecoveryPending = true;
+			recoverClockLease(true);
 		};
 		/**
 		 * One request every {@link SERVER_FAULT_HEARTBEAT_MS}, for as long as
@@ -620,6 +631,7 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 			// set-aside lease too, and the retry that succeeded came back
 			// `{kind:"retain"}` with nothing left to restore.
 			let recoverable = lease.current ?? revalidationLease;
+			let extendedActiveLease = false;
 			if (offlineFallback && touchpointEntersOfflineFallback(error)) {
 				offline = true;
 				if (recoverable) {
@@ -627,7 +639,7 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 					if (held !== recoverable) {
 						if (recoverable === lease.current) {
 							lease.current = held;
-							armExpiry();
+							extendedActiveLease = true;
 						} else revalidationLease = held;
 						recoverable = held;
 					}
@@ -635,14 +647,18 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 				// Only an explicit device-offline signal can announce recovery reliably.
 				applyOfflineRecovery(browserReportsOffline() ? "announced" : "unannounced");
 			}
-			// C2: discard at monotonic expiry or withdrawal. Forward-only wall
-			// expiry suspends; backward adds no time; correction recovers.
-			if (touchpointWithdrawsDisplay(error) || !recoverable || monotonicElapsed(recoverable.start) >= recoverable.validForMs) {
+			// C2: discard at monotonic expiry, withdrawal, or elapsed expiry
+			// while offline. Only online wall-only expiry may suspend.
+			if (touchpointWithdrawsDisplay(error) || !recoverable ||
+				monotonicElapsed(recoverable.start) >= recoverable.validForMs ||
+				(!canRecoverClock() && (clockRecoveryPending || elapsed(recoverable.start) >= recoverable.validForMs))) {
 				revalidationLease = null;
 				status = "error";
 				revoke();
 			} else if (elapsed(recoverable.start) >= recoverable.validForMs) {
 				suspendClockLease(recoverable);
+			} else if (extendedActiveLease) {
+				armExpiry();
 			}
 			// Scheduled after any revoke above, which clears the retry timer: an
 			// authoritative withdrawal must not be retried back onto the screen.
@@ -686,7 +702,7 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 				// cannot extend; correction restores via the bounded watcher.
 				const remaining = current.validForMs - elapsed(current.start);
 				if (remaining <= 0) {
-					if (monotonicElapsed(current.start) < current.validForMs) {
+					if (canRecoverClock() && monotonicElapsed(current.start) < current.validForMs) {
 						suspendClockLease(current);
 						return;
 					}
@@ -749,20 +765,23 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 				offline = recovery !== null;
 				applyOfflineRecovery(recovery);
 				if (result.kind === "retain") {
-					// C5: retain extends neither clock. Forward expiry keeps the
-					// original grant aside; correction can recover before monotonic expiry.
+					// C5: retain extends neither clock. Only an online wall-only
+					// expiry can hold the original window for correction.
 					if (revalidationLease && elapsed(revalidationLease.start) >= revalidationLease.validForMs &&
 						monotonicElapsed(revalidationLease.start) < revalidationLease.validForMs) {
-						recoverClockLease();
+						clockRecoveryPending = true;
+						recoverClockLease(true);
 						return;
 					}
-					if (!lease.current && revalidationLease && elapsed(revalidationLease.start) < revalidationLease.validForMs) {
+					if (!lease.current && revalidationLease && elapsed(revalidationLease.start) < revalidationLease.validForMs &&
+						(!clockRecoveryPending || canRecoverClock())) {
 						lease.current = { ...revalidationLease, generation: generation.current };
 						status = "active";
 						publish();
 						armExpiry();
 					}
 					revalidationLease = null;
+					clearClockRecovery();
 					return;
 				}
 				if (result.kind === "clear") {
@@ -853,12 +872,14 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 		 */
 		const wake = () => {
 			if (stopped || ended) return;
-			const clockRecoveryPending = clockRecoveryTimer !== undefined;
+			const wasClockSuspended = clockRecoveryPending;
 			revalidationLease = lease.current ?? revalidationLease;
 			status = document.hidden ? status : "loading";
 			revoke();
-			if (revalidationLease && (clockRecoveryPending || elapsed(revalidationLease.start) >= revalidationLease.validForMs))
-				recoverClockLease();
+			if (revalidationLease && (wasClockSuspended || elapsed(revalidationLease.start) >= revalidationLease.validForMs)) {
+				clockRecoveryPending = true;
+				recoverClockLease(true);
+			}
 			if (!document.hidden) void refresh();
 		};
 		/**
@@ -898,7 +919,13 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 			if (stopped || ended) return;
 			if (document.hidden) {
 				cancelRequest();
+				clearTimeout(clockRecoveryTimer);
+				clockRecoveryTimer = undefined;
 				return;
+			}
+			if (clockRecoveryPending && !canRecoverClock()) {
+				revalidationLease = null;
+				clearClockRecovery();
 			}
 			const current = lease.current;
 			// C9: forward/sleep uncertainty hides first, backward cannot
@@ -908,10 +935,10 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 			// but it may not ask (OPEND-3436 AC3). `online` is what asks next.
 			if ((offlineFallback || stopOnFailure) && browserReportsOffline()) {
 				if (current && !live) {
-					// A wall-only expiry remains suspended; a proven monotonic
-					// expiry cannot be restored by any later clock correction.
-					if (monotonicElapsed(current.start) < current.validForMs) suspendClockLease(current);
-					else { revalidationLease = null; revoke(); }
+					// Offline elapsed expiry is final, even if wall time is
+					// corrected later: it may reflect sleep across the schedule.
+					revalidationLease = null;
+					revoke();
 				}
 				return;
 			}
@@ -923,24 +950,28 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 				// awaited, or the activity is on screen again for as long as the
 				// recovery takes; with no network that is the full request budget.
 				//
-				// True elapsed expiry is final. A wall-only expiry stays hidden
-				// until correction proves the original window still usable; no
-				// correction can override a received withdrawal or renew its clocks.
-				if (current && !live) {
-					if (monotonicElapsed(current.start) < current.validForMs) suspendClockLease(current);
-					else { revalidationLease = null; revoke(); }
-				}
+				// The offline/paused boundary is final, even for wall-only
+				// elapsed expiry: the daemon may have reclaimed the package.
+				if (current && !live) { revalidationLease = null; revoke(); }
 				revalidateOnce();
 				return;
 			}
 			if (live) void refresh();
 			else wake();
 		};
-		const cancelOnOffline = () => { cancelRequest(); stopServerFaultHeartbeat(); };
+		const cancelOnOffline = () => {
+			cancelRequest();
+			stopServerFaultHeartbeat();
+			if (clockRecoveryPending) {
+				revalidationLease = null;
+				clearClockRecovery();
+			}
+		};
 		void refresh();
 		// A tick is a question the network cannot answer while it is down, so the
 		// interval stands down and recovery is event-driven until it is back.
 		const interval = setInterval(() => {
+			if (clockRecoveryPending) recoverClockLease();
 			if (offline || inputs.current.pauseAutomaticRequests?.()) return;
 			void refresh();
 		}, POLL_MS);
