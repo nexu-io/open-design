@@ -295,18 +295,57 @@ function automationTemplatePrompt(template: ContractAutomationTemplate): string 
   ].join('\n');
 }
 
+const JA_BUILTIN_AUTOMATION_TEMPLATES: Record<
+  string,
+  { title: string; description: string }
+> = {
+  'ingest-source-memory-tree': {
+    title: '情報ソースをメモリツリーに取り込む',
+    description:
+      'アップロード、URL、リポジトリ、コネクター、成果物、チャットの情報をレビュー可能なメモリノードに変換します。',
+  },
+  'extract-design-system': {
+    title: 'デザインシステムを抽出',
+    description:
+      'ブランド資料、スクリーンショット、リポジトリ、コネクター、Web サイト、既存の成果物から DESIGN.md の下書きを作成します。',
+  },
+  'crystallize-run-into-skill': {
+    title: '成功した実行をスキル化',
+    description:
+      '完了した実行内容から SKILL.md の下書き、サンプル、追加テスト用プロンプトを生成します。',
+  },
+  'connector-digest-design-context': {
+    title: 'コネクターダイジェストをデザインコンテキストに反映',
+    description:
+      '信頼済みコネクターの更新情報をメモリとデザイン作業用コンテキストに取り込みます。',
+  },
+  'compress-project-context': {
+    title: 'プロジェクトコンテキストを圧縮',
+    description:
+      '肥大化したソース情報やメモリノードを、出典を保ったまま簡潔なコンテキストに要約します。',
+  },
+  'promote-artifact-style': {
+    title: '成果物のスタイルをデザインシステムに反映',
+    description:
+      '優れた成果物から再利用可能なビジュアルルールを抽出し、デザインシステムのバリアントとして提案します。',
+  },
+};
+
 function templateFromAutomationCatalog(
   template: ContractAutomationTemplate,
+  isJa: boolean,
 ): AutomationTemplate {
   const category = automationTemplateCategory(template);
+  const jaCopy = isJa ? JA_BUILTIN_AUTOMATION_TEMPLATES[template.id] : undefined;
+  const localizedTitle = jaCopy?.title ?? template.title;
   return {
     id: template.id,
     category,
     kind: 'routine',
     icon: automationTemplateIcon(category),
-    title: template.title,
-    description: template.description,
-    defaultName: template.title,
+    title: localizedTitle,
+    description: jaCopy?.description ?? template.description,
+    defaultName: localizedTitle,
     prompt: automationTemplatePrompt(template),
   };
 }
@@ -325,6 +364,7 @@ function buildAutomationTemplates(
   automationCatalog: ContractAutomationTemplate[],
   t: TranslateFn,
 ): AutomationTemplate[] {
+  const isJa = t('common.close') === '閉じる';
   const orbit = designTemplates
     .filter((skill) => skill.scenario === 'orbit')
     .map((skill) => templateFromSkill(skill, 'orbit'));
@@ -333,7 +373,7 @@ function buildAutomationTemplates(
     .map((skill) => templateFromSkill(skill, 'live-artifact'));
 
   return dedupeTemplates([
-    ...automationCatalog.map(templateFromAutomationCatalog),
+    ...automationCatalog.map((tpl) => templateFromAutomationCatalog(tpl, isJa)),
     ...(orbit.length > 0 ? orbit : [fallbackOrbitTemplate(t)]),
     ...(live.length > 0 ? live : [fallbackLiveTemplate(t)]),
     ...buildStaticTemplates(t),

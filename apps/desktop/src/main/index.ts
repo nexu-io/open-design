@@ -63,6 +63,7 @@ import {
   DEFAULT_DESKTOP_UPDATE_MENU_LABELS,
   deriveDesktopUpdateMenuItem,
   desktopUpdateMenuItemKey,
+  resolveDesktopUpdateMenuLabelsForLocale,
   type DesktopUpdateMenuLabels,
 } from "./update-menu.js";
 import {
@@ -460,12 +461,15 @@ function installDesktopMenu(
   runtime: SidecarRuntimeContext<LegacySidecarRuntimeLayout>,
   options: Pick<DesktopMainOptions, "discoverDaemonUrl" | "discoverWebUrl" | "amrEndpointBinding"> & {
     onOpenUpdateDialog?: () => void;
+    osLocale?: string;
     updater: DesktopUpdater;
   },
 ): DesktopMenuController {
   let developMenuVisible = false;
   let lastKnownAmrProfile: AmrEnvironmentProfile = "prod";
-  let updateMenuLabels = DEFAULT_DESKTOP_UPDATE_MENU_LABELS;
+  let updateMenuLabels =
+    resolveDesktopUpdateMenuLabelsForLocale(options.osLocale) ??
+    DEFAULT_DESKTOP_UPDATE_MENU_LABELS;
   let updateStatus = options.updater.snapshot();
   const developMenuAccelerator = process.platform === "darwin" ? "Command+Option+Shift+D" : "Control+Alt+Shift+D";
 
@@ -1097,6 +1101,7 @@ async function runDesktopMainWithTiming(
 
   const menuController = installDesktopMenu(runtime, {
     ...options,
+    osLocale,
     onOpenUpdateDialog: () => {
       if (desktop == null) {
         pendingUpdateDialogRequest = true;

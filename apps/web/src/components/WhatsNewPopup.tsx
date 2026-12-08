@@ -139,13 +139,9 @@ type CardModel = {
    * `useAppVersion()` until that resolves (see `statedAppVersion`).
    */
   documentVersion: string;
-  /** The release headline from the highlights document; labels the bullets. */
-  headline: string;
-  /** Release highlights, one row per line of the document's body. */
-  notes: string[];
+  /** Raw multi-locale highlight content so live language changes re-localize in place. */
+  rawContent: NonNullable<Awaited<ReturnType<typeof fetchWhatsNew>>>['content'] & object;
   cover: ReadyCover | null;
-  linkUrl: string;
-  ctaLabel: string | null;
 };
 
 // `active` reports whether Home is the active entry view. EntryShell keeps
@@ -179,23 +175,20 @@ export function WhatsNewPopup({ active }: { active: boolean }) {
         decisionMadeRef.current = true;
         return;
       }
-      const localized = localizedWhatsNewContent(info.content, locale);
+      const content = info.content;
       const nextCard: CardModel = {
         id: info.id,
         documentVersion: info.version,
-        headline: localized.title,
-        notes: whatsNewNotesFromBody(localized.body),
+        rawContent: content,
         cover: null,
-        linkUrl: localized.linkUrl ?? RELEASES_INDEX_URL,
-        ctaLabel: localized.ctaLabel,
       };
       const present = (cover: ReadyCover | null) => {
         if (cancelled) return;
         decisionMadeRef.current = true;
         setCard({ ...nextCard, cover });
       };
-      if (info.content.imageUrl) {
-        cancelCover = prepareCover(info.content.imageUrl, present);
+      if (content.imageUrl) {
+        cancelCover = prepareCover(content.imageUrl, present);
       } else {
         present(null);
       }
@@ -237,6 +230,9 @@ export function WhatsNewPopup({ active }: { active: boolean }) {
     setCard(null);
   }, [analytics.track, appVersion, card]);
 
+  const localized = card == null ? null : localizedWhatsNewContent(card.rawContent, locale);
+  const linkUrl = localized == null ? RELEASES_INDEX_URL : (localized.linkUrl ?? RELEASES_INDEX_URL);
+
   const openLink = useCallback(() => {
     if (card == null || appVersion == null) return;
     markWhatsNewSeen(card.id);
@@ -247,13 +243,17 @@ export function WhatsNewPopup({ active }: { active: boolean }) {
       action: 'open_link',
       app_version: appVersion,
     });
-    void openExternalUrl(card.linkUrl);
+    void openExternalUrl(linkUrl);
     setCard(null);
-  }, [analytics.track, appVersion, card]);
+  }, [analytics.track, appVersion, card, linkUrl]);
 
   // `appVersion == null` means neither the hook nor the document can name a
   // version yet; the dialog waits rather than titling itself with a guess.
-  if (!active || card == null || appVersion == null) return null;
+  if (!active || card == null || localized == null || appVersion == null) return null;
+
+  const headline = localized.title;
+  const notes = whatsNewNotesFromBody(localized.body);
+  const ctaLabel = localized.ctaLabel;
 
   const dialog = (
     <Dialog
@@ -269,9 +269,9 @@ export function WhatsNewPopup({ active }: { active: boolean }) {
         <h2 className={styles.title} id="whats-new-popup-title">
           {t('whatsNew.updatedTitle', { version: appVersion })}
         </h2>
-        <p className={styles.headline}>{card.headline}</p>
+        <p className={styles.headline}>{headline}</p>
         <ul className={styles.notes}>
-          {card.notes.map((note) => (
+          {notes.map((note) => (
             <li className={styles.note} data-testid="whats-new-note" key={note}>
               <span aria-hidden className={styles.noteDot} />
               {note}
@@ -289,7 +289,7 @@ export function WhatsNewPopup({ active }: { active: boolean }) {
           variant="primary"
           onClick={openLink}
         >
-          {card.ctaLabel ?? t('whatsNew.cta')}
+          {ctaLabel ?? t('whatsNew.cta')}
         </Button>
       </div>
     </Dialog>
