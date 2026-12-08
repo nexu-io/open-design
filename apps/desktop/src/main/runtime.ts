@@ -1,5 +1,6 @@
 import { classifyProcessExit } from "@open-design/contracts/analytics";
 import { attachDisplayRefresh } from "./display-refresh.js";
+import { windowsTitleBarOverlay, WINDOWS_WINDOW_CHROME_CSS } from "./windows-window-chrome.js";
 import { reportDesktopObservabilityEvent } from "./observability.js";
 import { execFile } from "node:child_process";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
@@ -1579,8 +1580,10 @@ function mapConsoleLevel(level: number): string {
 }
 
 async function applyWindowChromeCss(window: BrowserWindow): Promise<void> {
-  if (process.platform !== "darwin" || window.isDestroyed()) return;
-  await window.webContents.insertCSS(MAC_WINDOW_CHROME_CSS, { cssOrigin: "user" });
+  if (window.isDestroyed()) return;
+  const css = process.platform === "darwin" ? MAC_WINDOW_CHROME_CSS
+    : process.platform === "win32" ? WINDOWS_WINDOW_CHROME_CSS : null;
+  if (css) await window.webContents.insertCSS(css, { cssOrigin: "user" });
 }
 
 // Exported for unit tests in `apps/packaged/tests/desktop-url-allowlist.test.ts`
@@ -1662,11 +1665,10 @@ function installWindowChromeCssHook(window: BrowserWindow): void {
   window.on("leave-full-screen", () => void syncWindowFullscreenClass(window));
 }
 
-/** Mirrors the macOS fullscreen state onto <html> so the injected window
- *  chrome CSS can reposition the tab-strip home pill (the traffic lights
- *  disappear in fullscreen). */
+/** Mirrors fullscreen state onto <html> so caption controls reserve space
+ *  only while visible. */
 async function syncWindowFullscreenClass(window: BrowserWindow): Promise<void> {
-  if (process.platform !== "darwin" || window.isDestroyed()) return;
+  if ((process.platform !== "darwin" && process.platform !== "win32") || window.isDestroyed()) return;
   const flag = window.isFullScreen();
   try {
     await window.webContents.executeJavaScript(
@@ -2022,6 +2024,7 @@ async function showDirectoryPickerForSender(
 
 export async function createDesktopRuntime(options: DesktopRuntimeOptions): Promise<DesktopRuntime> {
   const preloadPath = options.preloadPath ?? join(dirname(fileURLToPath(import.meta.url)), "preload.cjs");
+  pinNativeAppearanceToLight();
   applyDockIcon();
   const inputTelemetryEnabled = process.env.OD_INPUT_TRIAL_CAPABILITY === '1';
 
@@ -2252,7 +2255,9 @@ export async function createDesktopRuntime(options: DesktopRuntimeOptions): Prom
   const windowTitle = options.windowTitle ?? "OpenDesign";
   const window = new BrowserWindow({
     height: 900,
-    icon: resolveDesktopIconPath(),
+    // The packaged Windows executable embeds the multi-resolution ICO. Do
+    // not override it with a single web PNG (or a missing prebundle path).
+    ...(process.platform === "win32" && app.isPackaged ? {} : { icon: resolveDesktopIconPath() }),
     // Below this size the project page's left/right split (chat
     // composer + designs panel + preview pane) overlaps and the top
     // navigation clips, so prevent Electron from honoring user drags
@@ -2267,6 +2272,10 @@ export async function createDesktopRuntime(options: DesktopRuntimeOptions): Prom
     title: windowTitle,
     autoHideMenuBar: true,
     ...MAC_WINDOW_CHROME,
+    ...(process.platform === "win32" ? {
+      titleBarStyle: "hidden" as const,
+      titleBarOverlay: windowsTitleBarOverlay(nativeTheme.shouldUseDarkColors),
+    } : {}),
     webPreferences: {
       additionalArguments: [...(osLocaleAdditionalArguments(options.osLocale) ?? []), ...(inputTelemetryEnabled ? ['--od-input-telemetry'] : [])],
       backgroundThrottling: false,
@@ -2303,6 +2312,13 @@ export async function createDesktopRuntime(options: DesktopRuntimeOptions): Prom
   app.once("before-quit", stopDisplayRefresh);
   window.once("closed", stopDisplayRefresh);
   installWindowChromeCssHook(window);
+  if (process.platform === "win32") {
+    const syncTitleBarOverlay = () => {
+      if (!window.isDestroyed()) window.setTitleBarOverlay(windowsTitleBarOverlay(nativeTheme.shouldUseDarkColors));
+    };
+    nativeTheme.on("updated", syncTitleBarOverlay);
+    window.once("closed", () => nativeTheme.removeListener("updated", syncTitleBarOverlay));
+  }
   showWindowButtons(window);
   attachDownloadSaveAsDialog(window);
   const previewFrameNameByRoutingId = new Map<string, string>();

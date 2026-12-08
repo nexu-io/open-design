@@ -29,6 +29,10 @@ describe("desktop BrowserWindow chrome options", () => {
     expect(mainAppWindowOptions()).toContain("autoHideMenuBar: true");
   });
 
+  test("uses the executable's multi-resolution icon on packaged Windows", () => {
+    expect(mainAppWindowOptions()).toContain('process.platform === "win32" && app.isPackaged ? {} : { icon: resolveDesktopIconPath() }');
+  });
+
   test("keeps macOS traffic-light controls clear of the web tab strip", () => {
     // Windowed: home pill 4px after the lights (12px inset + 52px span).
     expect(runtimeSource).toContain("--app-chrome-traffic-space: 64px !important;");
