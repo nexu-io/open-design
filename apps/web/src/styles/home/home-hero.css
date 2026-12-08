@@ -161,6 +161,10 @@
   color: #000;
   text-align: center;
 }
+:lang(ja) .home-hero__title {
+  font-family: var(--sans);
+  letter-spacing: -0.01em;
+}
 [data-theme="dark"] .home-hero__title {
   color: var(--text-strong);
 }

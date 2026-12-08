@@ -1,5 +1,5 @@
 import { useState, type Ref } from 'react';
-import { API_KEY_PLACEHOLDERS } from '../../state/apiProtocols';
+import { API_KEY_PLACEHOLDERS, JA_API_KEY_PLACEHOLDERS } from '../../state/apiProtocols';
 import type { ApiProtocol } from '../../types';
 import { cleanByokApiKey } from './validation';
 
@@ -80,7 +80,11 @@ export function ByokKeyField({
             ref={inputRef}
             aria-label={labels.apiKey}
             type={showApiKey ? 'text' : 'password'}
-            placeholder={API_KEY_PLACEHOLDERS[apiProtocol]}
+            placeholder={
+              labels.hide === '非表示'
+                ? JA_API_KEY_PLACEHOLDERS[apiProtocol]
+                : API_KEY_PLACEHOLDERS[apiProtocol]
+            }
             value={apiKey}
             aria-invalid={showApiKeyInvalid || undefined}
             onChange={(e) => handleChange(e.target.value)}
