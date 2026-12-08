@@ -202,6 +202,7 @@ import {
   type OptimisticProjectOwnershipWitnesses,
 } from '../collab/optimistic-project-ownership';
 import type { ModelCapabilityTag } from './modelCapabilityTags';
+import { formatAgentModelLabel } from './modelOptions';
 import { LanguageMenu } from './LanguageMenu';
 import { IntegrationsView, type IntegrationTab } from './IntegrationsView';
 import { InlineModelSwitcher } from './InlineModelSwitcher';
@@ -222,6 +223,7 @@ import { TasksView } from './TasksView';
 import {
   API_KEY_PLACEHOLDERS,
   API_PROTOCOL_TABS,
+  JA_API_KEY_PLACEHOLDERS,
   SUGGESTED_MODELS_BY_PROTOCOL,
 } from '../state/apiProtocols';
 import { defaultKnownProviderModel, KNOWN_PROVIDERS } from '../state/config';
@@ -3059,10 +3061,11 @@ function OnboardingView({
       label: provider.label,
     })),
   ];
+  const isJa = t('common.close') === '閉じる';
   const agentModelOptions =
     selectedAgent?.models?.map((model) => ({
       value: model.id,
-      label: model.label ?? model.id,
+      label: formatAgentModelLabel(model, isJa),
     })) ?? [];
   const fetchedProviderModels =
     activeProviderModelsCache[providerModelsInputKey] ?? [];
@@ -4344,6 +4347,12 @@ function OnboardingView({
           </div>
         </div>
       </div>
+      <footer className="onboarding-view__footer">
+        <LanguageMenu placement="up" align="start" />
+        <span>
+          © {new Date().getFullYear()} OpenDesign · {t('settings.onboardingCloudRights')}
+        </span>
+      </footer>
       {dshSetup ? (
         <DeepSeekHarnessSetupDialog
           busy={dshSetup.busy}
@@ -4543,6 +4552,7 @@ function OnboardingByokSetupPanel({
   onFetchModels: () => void;
 }) {
   const t = useT();
+  const isJa = t('common.close') === '閉じる';
   const running = testState.status === 'running';
   const fetchingModels = modelsState.status === 'running';
   const useDeploymentInput = apiProtocol === 'azure';
@@ -4607,7 +4617,11 @@ function OnboardingByokSetupPanel({
         <span className="onboarding-view__field-row">
           <input
             type={apiKeyVisible ? 'text' : 'password'}
-            placeholder={API_KEY_PLACEHOLDERS[apiProtocol]}
+            placeholder={
+              isJa
+                ? JA_API_KEY_PLACEHOLDERS[apiProtocol]
+                : API_KEY_PLACEHOLDERS[apiProtocol]
+            }
             value={apiKey}
             onChange={(event) => onApiKeyChange(event.target.value)}
           />
@@ -4623,7 +4637,12 @@ function OnboardingByokSetupPanel({
             type="url"
             inputMode="url"
             value={baseUrl}
-            placeholder={selectedProvider?.baseUrl ?? 'https://api.anthropic.com'}
+            placeholder={
+              selectedProvider?.baseUrl ||
+              (apiProtocol === 'azure'
+                ? 'https://<resource>.openai.azure.com'
+                : 'https://api.anthropic.com')
+            }
             onChange={(event) => onBaseUrlChange(event.target.value)}
           />
         </label>
