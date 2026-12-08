@@ -8,8 +8,8 @@ describe('Windows native caption overlay', () => {
   it('matches the renderer palette and tab strip height in both appearances', () => {
     const light = windowsTitleBarOverlay(false);
     const dark = windowsTitleBarOverlay(true);
-    expect(light).toEqual({ color: '#ffffff', symbolColor: '#202020', height: 44 });
-    expect(dark).toEqual({ color: '#202020', symbolColor: '#fafafa', height: 44 });
+    expect(light).toEqual({ color: '#f4f4f4', symbolColor: '#202020', height: 44 });
+    expect(dark).toEqual({ color: '#3f3f3f', symbolColor: '#fafafa', height: 44 });
   });
 
   it('uses the native overlay only on Windows and updates it with native appearance', () => {
@@ -18,5 +18,13 @@ describe('Windows native caption overlay', () => {
     expect(runtime).toContain('nativeTheme.removeListener("updated", syncTitleBarOverlay)');
     expect(WINDOWS_WINDOW_CHROME_CSS).toContain('env(titlebar-area-width, 100vw)');
     expect(WINDOWS_WINDOW_CHROME_CSS).toContain('html:not(.is-window-fullscreen)');
+    expect(WINDOWS_WINDOW_CHROME_CSS).toContain('env(titlebar-area-height, 44px)');
+    expect(WINDOWS_WINDOW_CHROME_CSS).toContain('background: color-mix(in srgb, var(--bg-panel) 50%, var(--bg-subtle))');
+  });
+
+  it('keeps rail buttons and popovers clickable in drag regions on both native platforms', () => {
+    expect(WINDOWS_WINDOW_CHROME_CSS).toMatch(/\.app-chrome-header button,[\s\S]*?\.workspace-tabs-popover \* \{\s*-webkit-app-region: no-drag;/);
+    expect(WINDOWS_WINDOW_CHROME_CSS).toContain('.modal-backdrop,');
+    expect(runtime).toContain('${WINDOW_CHROME_INTERACTION_CSS}');
   });
 });
