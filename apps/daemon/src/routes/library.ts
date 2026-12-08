@@ -45,6 +45,7 @@ import {
   writeFigmaSidecar,
 } from '../library.js';
 import { reconcileLibrary, type ReconcileLibraryResult } from '../library-sync.js';
+import { createLibraryThumbnail } from '../library-thumbnail.js';
 import { fetchExternalBrandAsset } from '../brands/safe-fetch.js';
 import { ensureProjectSubdir } from '../projects.js';
 import {
@@ -545,6 +546,16 @@ export function registerLibraryRoutes(app: Express, ctx: RegisterLibraryRoutesDe
     try {
       const info = await stat(abs);
       if (!info.isFile()) return sendApiError(res, 404, 'NOT_FOUND', 'asset bytes not available');
+      // A separate cache key for thumbnails; the default /raw path remains
+      // byte-for-byte identical for full-size previews, downloads and CLI.
+      if (req.query.thumbnail === '1' && asset.kind === 'image') {
+        const thumbnail = await createLibraryThumbnail(abs, asset.mime, info.size);
+        if (thumbnail) {
+          res.setHeader('Cache-Control', 'private, max-age=3600');
+          res.setHeader('Content-Type', 'image/webp');
+          return res.send(thumbnail);
+        }
+      }
       res.setHeader('Content-Type', asset.mime ?? 'application/octet-stream');
       res.setHeader('Content-Length', String(info.size));
       res.setHeader('Cache-Control', 'private, max-age=3600');

@@ -66,7 +66,7 @@ export const MAC_PREBUNDLE_POLICIES = {
     label: "packaged main",
   },
   daemonCli: {
-    externals: ["@ffmpeg-installer/ffmpeg", "@open-design/sidecar", "better-sqlite3", "blake3-wasm", "fsevents", "hyperframes", "gsap", "node-pty"],
+    externals: ["@ffmpeg-installer/ffmpeg", "@open-design/sidecar", "better-sqlite3", "blake3-wasm", "fsevents", "hyperframes", "gsap", "node-pty", "sharp"],
     forbiddenInputs: [
       "/node_modules/@open-design/daemon/",
       "/node_modules/@ffmpeg-installer/ffmpeg/",
@@ -78,6 +78,7 @@ export const MAC_PREBUNDLE_POLICIES = {
       "/node_modules/gsap/",
       "/node_modules/next/",
       "/node_modules/node-pty/",
+      "/node_modules/sharp/",
       "/node_modules/openai/",
       "/node_modules/react/",
       "/node_modules/react-dom/",
@@ -85,7 +86,7 @@ export const MAC_PREBUNDLE_POLICIES = {
     label: "daemon cli",
   },
   daemonSidecar: {
-    externals: ["@ffmpeg-installer/ffmpeg", "@open-design/sidecar", "better-sqlite3", "blake3-wasm", "fsevents", "hyperframes", "gsap", "node-pty"],
+    externals: ["@ffmpeg-installer/ffmpeg", "@open-design/sidecar", "better-sqlite3", "blake3-wasm", "fsevents", "hyperframes", "gsap", "node-pty", "sharp"],
     forbiddenInputs: [
       "/node_modules/@open-design/daemon/",
       "/node_modules/@ffmpeg-installer/ffmpeg/",
@@ -97,6 +98,7 @@ export const MAC_PREBUNDLE_POLICIES = {
       "/node_modules/gsap/",
       "/node_modules/next/",
       "/node_modules/node-pty/",
+      "/node_modules/sharp/",
       "/node_modules/openai/",
       "/node_modules/react/",
       "/node_modules/react-dom/",

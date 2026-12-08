@@ -15,7 +15,7 @@ import type { LibraryAsset } from '@open-design/contracts';
 import { Button, Input } from '@open-design/components';
 import { useT } from '../i18n';
 import { modalOverlay, modalContent } from '../motion';
-import { fetchLibraryAssets, libraryAssetRawUrl } from '../providers/registry';
+import { fetchLibraryAssets, libraryAssetRawUrl, libraryAssetThumbnailUrl } from '../providers/registry';
 import {
   KindIcon,
   assetTitle,
@@ -287,9 +287,8 @@ const PickerCard = memo(function PickerCard({ asset, selected, onToggle }: Picke
   );
 });
 
-// Kinds whose thumbnail pulls full bytes over the network (a grid cell loads
-// the original image/video). They mount lazily so opening the picker doesn't
-// fire one full-bytes request per asset; a kind glyph holds the box until the
+// Media thumbnails still need a network request. They mount lazily so opening
+// the picker doesn't fire one request per asset; a kind glyph holds the box until the
 // card scrolls in. `once: true` keeps it mounted after first reveal.
 const PICKER_LAZY_KINDS = new Set<string>(['image', 'video']);
 
@@ -321,8 +320,9 @@ function AssetThumb({ asset }: { asset: LibraryAsset }) {
             {asset.kind === 'image' ? (
               <img
                 ref={imgRef}
-                src={libraryAssetRawUrl(asset.id)}
+                src={libraryAssetThumbnailUrl(asset)}
                 alt=""
+                fetchPriority="low"
                 loading="lazy"
                 decoding="async"
                 className={styles.thumbImg}

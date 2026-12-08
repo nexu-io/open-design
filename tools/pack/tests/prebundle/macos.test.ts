@@ -81,6 +81,7 @@ describe("mac standalone prebundle policy", () => {
       "hyperframes",
       "gsap",
       "node-pty",
+      "sharp",
     ]);
     expect(MAC_PREBUNDLE_POLICIES.daemonSidecar.externals).toEqual([
       "@ffmpeg-installer/ffmpeg",
@@ -91,6 +92,7 @@ describe("mac standalone prebundle policy", () => {
       "hyperframes",
       "gsap",
       "node-pty",
+      "sharp",
     ]);
     expect(MAC_PREBUNDLE_POLICIES.webSidecar.externals).toEqual(["@open-design/sidecar"]);
     expect(MAC_DAEMON_PREBUNDLE_ESM_REQUIRE_BANNER).toContain("createRequire");

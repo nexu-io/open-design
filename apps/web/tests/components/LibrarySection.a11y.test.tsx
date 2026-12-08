@@ -14,6 +14,7 @@ vi.mock('../../src/providers/registry', () => ({
   fetchLibraryAssets: (...args: unknown[]) => fetchLibraryAssets(...(args as [])),
   fetchLibraryAsset: (...args: unknown[]) => fetchLibraryAsset(...(args as [])),
   libraryAssetRawUrl: (id: string) => `/raw/${id}`,
+  libraryAssetThumbnailUrl: (asset: LibraryAsset) => `/raw/${asset.id}`,
   applyLibraryAsset: vi.fn(),
   deleteLibraryAsset: vi.fn(),
   editLibraryAssetAsPage: vi.fn(),

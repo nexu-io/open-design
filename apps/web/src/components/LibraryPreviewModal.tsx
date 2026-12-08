@@ -18,13 +18,13 @@
 //
 // Copy is intentionally inline (not yet i18n-keyed), matching LibrarySection.
 
-import { type CSSProperties, useCallback, useEffect, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import type { LibraryAsset } from '@open-design/contracts';
 import { Button } from '@open-design/components';
 import { useT } from '../i18n';
-import { libraryAssetElementUrl, libraryAssetFigmaUrl, libraryAssetRawUrl } from '../providers/registry';
+import { libraryAssetElementUrl, libraryAssetFigmaUrl, libraryAssetRawUrl, libraryAssetThumbnailUrl } from '../providers/registry';
 import { modalOverlay, modalContent } from '../motion';
 import {
   KindIcon,
@@ -149,12 +149,57 @@ function UrlStage({ asset, rawUrl }: { asset: LibraryAsset; rawUrl: string }) {
   );
 }
 
+function ImageStage({ asset, rawUrl, title }: { asset: LibraryAsset; rawUrl: string; title: string }) {
+  const t = useT();
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [thumbReady, setThumbReady] = useState(false);
+  const thumbUrl = libraryAssetThumbnailUrl(asset);
+  const fullRef = useRef<HTMLImageElement>(null);
+  const thumbRef = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    if (fullRef.current?.complete && fullRef.current.naturalWidth > 0) setStatus('ready');
+    if (thumbRef.current?.complete && thumbRef.current.naturalWidth > 0) setThumbReady(true);
+  }, [rawUrl, thumbUrl]);
+  const showThumb = thumbUrl !== rawUrl && status !== 'ready';
+  return (
+    <div className={styles.imageStage}>
+      {showThumb ? (
+        <img
+          className={styles.stageImage}
+          ref={thumbRef}
+          src={thumbUrl}
+          alt=""
+          aria-hidden
+          width={asset.width}
+          height={asset.height}
+          decoding="async"
+          onLoad={() => setThumbReady(true)}
+          style={{ visibility: thumbReady ? 'visible' : 'hidden' }}
+        />
+      ) : null}
+      <img
+        className={styles.stageImage}
+        ref={fullRef}
+        src={rawUrl}
+        alt={title}
+        fetchPriority="high"
+        decoding="async"
+        onLoad={() => setStatus('ready')}
+        onError={() => setStatus('error')}
+        style={{ visibility: status === 'loading' || (status === 'error' && thumbReady) ? 'hidden' : 'visible' }}
+      />
+      {status === 'loading' && !thumbReady ? <span className={styles.stageNote} role="status">{t('library.loading')}</span> : null}
+      {status === 'error' ? <span className={styles.imageError} role="status">{t('fileViewer.previewUnavailable')}</span> : null}
+    </div>
+  );
+}
+
 function Stage({ asset }: { asset: LibraryAsset }) {
   const rawUrl = libraryAssetRawUrl(asset.id);
   const title = assetTitle(asset);
   switch (asset.kind) {
     case 'image':
-      return <img className={styles.stageImage} src={rawUrl} alt={title} />;
+      return <ImageStage asset={asset} rawUrl={rawUrl} title={title} />;
     case 'video':
       return <video className={styles.stageVideo} src={rawUrl} controls autoPlay loop playsInline />;
     case 'design-system':

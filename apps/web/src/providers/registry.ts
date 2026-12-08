@@ -3886,6 +3886,14 @@ export function libraryAssetRawUrl(id: string): string {
   return `/api/library/assets/${encodeURIComponent(id)}/raw`;
 }
 
+/** Small static raster for cards and the detail's interim preview. */
+export function libraryAssetThumbnailUrl(asset: LibraryAsset): string {
+  const raw = libraryAssetRawUrl(asset.id);
+  if (asset.kind !== 'image' || (asset.mime !== 'image/png' && asset.mime !== 'image/jpeg')) return raw;
+  if (asset.width && asset.height && Math.max(asset.width, asset.height) <= 512) return raw;
+  return `${raw}?thumbnail=1`;
+}
+
 /**
  * OD Figma capture download URL — only meaningful for clipper-captured `html`
  * assets whose `metadata.figmaCapture` marker is set. Importable via the OD

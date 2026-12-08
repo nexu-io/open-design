@@ -21,6 +21,7 @@ const fetchLibraryAssets = vi.fn(async (): Promise<LibraryAsset[]> => []);
 vi.mock('../../src/providers/registry', () => ({
   fetchLibraryAssets: (...args: unknown[]) => fetchLibraryAssets(...(args as [])),
   libraryAssetRawUrl: (id: string) => `/raw/${id}`,
+  libraryAssetThumbnailUrl: (asset: LibraryAsset) => `/raw/${asset.id}?thumbnail=1`,
 }));
 
 import { LibraryPicker } from '../../src/components/LibraryPicker';
@@ -107,7 +108,8 @@ describe('LibraryPicker lazy thumbnails', () => {
     await waitFor(() => {
       const img = document.querySelector('img');
       expect(img).not.toBeNull();
-      expect(img?.getAttribute('src')).toBe('/raw/solo');
+      expect(img?.getAttribute('src')).toBe('/raw/solo?thumbnail=1');
+      expect(img?.getAttribute('fetchpriority')).toBe('low');
       expect(img?.getAttribute('decoding')).toBe('async');
     });
   });

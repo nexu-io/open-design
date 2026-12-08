@@ -77,6 +77,7 @@ describe("win standalone prebundle policy", () => {
       "hyperframes",
       "gsap",
       "node-pty",
+      "sharp",
     ]);
     expect(WIN_PREBUNDLE_POLICIES.daemonSidecar.externals).toEqual([
       "@ffmpeg-installer/ffmpeg",
@@ -86,6 +87,7 @@ describe("win standalone prebundle policy", () => {
       "hyperframes",
       "gsap",
       "node-pty",
+      "sharp",
     ]);
     expect(WIN_PREBUNDLE_POLICIES.webSidecar.externals).toEqual(["@open-design/sidecar"]);
     expect(WIN_DAEMON_PREBUNDLE_ESM_REQUIRE_BANNER).toContain("createRequire");

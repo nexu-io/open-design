@@ -25,6 +25,7 @@ import {
   fetchLibraryAssets,
   fetchLibraryAssetAsFile,
   libraryAssetRawUrl,
+  libraryAssetThumbnailUrl,
   syncLibrary,
   type LibraryAssetQuery,
 } from '../providers/registry';
@@ -185,8 +186,9 @@ function MediaThumb({ asset }: { asset: LibraryAsset }) {
       <img
         ref={imgRef}
         className={styles.thumbImg}
-        src={rawUrl}
+        src={libraryAssetThumbnailUrl(asset)}
         alt={title}
+        fetchPriority="low"
         loading="lazy"
         decoding="async"
         data-loaded={flag}
@@ -244,7 +246,7 @@ function Thumb({ asset }: { asset: LibraryAsset }) {
 // lazily; cheap kinds (color swatch / text / url glyph) render immediately.
 const LAZY_THUMB_KINDS = new Set<string>(['image', 'video', 'design-system', 'html', 'font']);
 
-// Wraps {@link Thumb} so the heavy content (full-bytes `<img>`/`<video>`, the
+// Wraps {@link Thumb} so the heavy content (thumbnail `<img>` / original `<video>`, the
 // `<iframe>` html preview, or an injected `@font-face` specimen) only mounts
 // once the card scrolls near the viewport. Until then a faint kind glyph holds
 // the 4:3 box. `once: true` keeps it mounted after first reveal so scrolling

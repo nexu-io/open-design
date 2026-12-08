@@ -25,6 +25,7 @@ vi.mock('../../src/providers/registry', () => ({
   fetchLibraryAssets: (...args: unknown[]) => fetchLibraryAssets(...(args as [])),
   fetchLibraryAsset: (...args: unknown[]) => fetchLibraryAsset(...(args as [])),
   libraryAssetRawUrl: (id: string) => `/raw/${id}`,
+  libraryAssetThumbnailUrl: (asset: LibraryAsset) => `/raw/${asset.id}?thumbnail=1`,
   applyLibraryAsset: vi.fn(),
   deleteLibraryAsset: vi.fn(),
   editLibraryAssetAsPage: vi.fn(),
@@ -190,7 +191,8 @@ describe('LibrarySection lazy-mount contract', () => {
     await waitFor(() => {
       const img = document.querySelector('img');
       expect(img).not.toBeNull();
-      expect(img?.getAttribute('src')).toBe('/raw/img-1');
+      expect(img?.getAttribute('src')).toBe('/raw/img-1?thumbnail=1');
+      expect(img?.getAttribute('fetchpriority')).toBe('low');
     });
   });
 
