@@ -32,7 +32,8 @@ const SCRIPT_CLOSE_RE = /<\/script\s*>/gi;
 // (`extractInlineSlideNotes`) and the writer (`syncInlineSlideNotes`), so what
 // the editor saves is exactly what it reads back.
 const SLIDE_SECTION_RE = /<section\b(?=[^>]*\bclass\s*=\s*(["'])[^"']*\bslide\b[^"']*\1)[^>]*>[\s\S]*?<\/section>/gi;
-const INLINE_NOTES_RE = /(<(aside|div)\b(?=[^>]*\bclass\s*=\s*(["'])[^"']*\bnotes\b[^"']*\3)[^>]*>)([\s\S]*?)(<\/\2>)/i;
+const NOTES_OPEN_RE = /<(aside|div)\b([^>]*)>/gi;
+const NOTES_CLASS_TOKENS = new Set(['notes', 'speaker-notes']);
 const SPEAKER_NOTES_ID_RE = /\bid\s*=\s*(?:"speaker-notes"|'speaker-notes'|speaker-notes)(?=[\s/>])/i;
 
 export function normalizeSpeakerNotes(notes: readonly string[], slideCount = 0): string[] {
@@ -652,19 +653,56 @@ function findSpeakerNotesScriptBlock(source: string): ScriptBlock | null {
   return null;
 }
 
+type InlineNotesMatch = { start: number; openEnd: number; innerEnd: number; end: number };
+
+function hasNotesClassToken(attrs: string): boolean {
+  const cls = /\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+  const value = cls?.[1] ?? cls?.[2] ?? '';
+  return value.split(/\s+/).some((token) => NOTES_CLASS_TOKENS.has(token));
+}
+
+/**
+ * Locates the first notes element (`aside`/`div` carrying a whole `notes` or
+ * `speaker-notes` class token) at or after `from`, and walks same-name tags to
+ * find its balanced closing tag, so nested `<div>`s stay inside the note.
+ */
+function findInlineNotes(block: string, from = 0): InlineNotesMatch | null {
+  const open = new RegExp(NOTES_OPEN_RE.source, 'gi');
+  open.lastIndex = from;
+  for (let m = open.exec(block); m; m = open.exec(block)) {
+    if (!hasNotesClassToken(m[2] ?? '')) continue;
+    const name = (m[1] ?? '').toLowerCase();
+    const openEnd = m.index + m[0].length;
+    const tag = new RegExp(String.raw`<(/?)${name}\b[^>]*>`, 'gi');
+    tag.lastIndex = openEnd;
+    let depth = 1;
+    for (let t = tag.exec(block); t; t = tag.exec(block)) {
+      if (t[1]) depth -= 1;
+      else if (!t[0].endsWith('/>')) depth += 1;
+      if (depth === 0) return { start: m.index, openEnd, innerEnd: t.index, end: t.index + t[0].length };
+    }
+    return null;
+  }
+  return null;
+}
+
 function extractInlineSlideNotes(source: string): string[] {
   const slideBlocks = source.match(SLIDE_SECTION_RE) ?? [];
   const blocks = slideBlocks.length > 0 ? slideBlocks : [source];
   return blocks.map((block) => {
-    const noteMatch = INLINE_NOTES_RE.exec(block);
-    return noteMatch ? stripHtmlToText(noteMatch[4] ?? '') : '';
+    const found = findInlineNotes(block);
+    return found ? stripHtmlToText(block.slice(found.openEnd, found.innerEnd)) : '';
   });
 }
 
-const INLINE_NOTES_GLOBAL_RE = new RegExp(INLINE_NOTES_RE.source, 'gi');
-
 function removeInlineSlideNotes(source: string): string {
-  return source.replace(SLIDE_SECTION_RE, (block) => block.replace(INLINE_NOTES_GLOBAL_RE, ''));
+  return source.replace(SLIDE_SECTION_RE, (block) => {
+    let out = block;
+    for (let found = findInlineNotes(out); found; found = findInlineNotes(out, found.start)) {
+      out = out.slice(0, found.start) + out.slice(found.end);
+    }
+    return out;
+  });
 }
 
 /**
@@ -675,15 +713,14 @@ function removeInlineSlideNotes(source: string): string {
  */
 function syncInlineSlideNotes(source: string, notes: readonly string[]): string {
   const slides = source.match(SLIDE_SECTION_RE) ?? [];
-  if (!slides.some((block) => INLINE_NOTES_RE.test(block))) return source;
+  if (!slides.some((block) => findInlineNotes(block))) return source;
   let index = 0;
   return source.replace(SLIDE_SECTION_RE, (block) => {
     const note = notes[index++] ?? '';
-    const match = INLINE_NOTES_RE.exec(block);
-    if (match) {
-      const [whole, open = '', , , inner = '', close = ''] = match;
-      if (stripHtmlToText(inner) === note.trim()) return block;
-      return `${block.slice(0, match.index)}${open}${noteToInlineHtml(note)}${close}${block.slice(match.index + whole.length)}`;
+    const found = findInlineNotes(block);
+    if (found) {
+      if (stripHtmlToText(block.slice(found.openEnd, found.innerEnd)) === note.trim()) return block;
+      return `${block.slice(0, found.openEnd)}${noteToInlineHtml(note)}${block.slice(found.innerEnd)}`;
     }
     if (!note.trim()) return block;
     const close = block.toLowerCase().lastIndexOf('</section>');

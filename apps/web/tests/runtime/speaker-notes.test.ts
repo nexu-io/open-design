@@ -608,4 +608,38 @@ describe('speaker notes stay in sync across the JSON block and inline .notes', (
 
     expect(sourcesDifferOnlyInSpeakerNotes(saved, next)).toBe(false);
   });
+
+  it('writes to the real notes element, not a lookalike class such as notes-card', () => {
+    const deck =
+      '<section class="slide"><div class="notes-card">Visible content</div><aside class="notes">Old</aside></section>';
+    const next = upsertSpeakerNotesInHtml(deck, ['New']);
+
+    expect(next).toContain('<div class="notes-card">Visible content</div>');
+    expect(next).toContain('<aside class="notes">New</aside>');
+  });
+
+  it('treats the speaker-notes class alias as the notes element', () => {
+    const deck = '<section class="slide"><div class="speaker-notes">Old</div></section>';
+
+    expect(upsertSpeakerNotesInHtml(deck, ['New'])).toContain('<div class="speaker-notes">New</div>');
+  });
+
+  it('replaces the whole outer notes element when it contains nested same-tag markup', () => {
+    const deck =
+      '<section class="slide"><h1>T</h1><div class="notes"><div>First</div><p>Second private paragraph</p></div></section>';
+    const next = upsertSpeakerNotesInHtml(deck, ['Edited']);
+    const slide = new JSDOM(next).window.document.querySelector('.slide');
+
+    expect(slide?.querySelector('.notes')?.textContent).toBe('Edited');
+    expect(slide?.textContent).not.toContain('Second private paragraph');
+    expect(next).not.toContain('<p>Second');
+  });
+
+  it('reads nested notes as one note and strips them as a unit', () => {
+    const deck =
+      '<section class="slide"><div class="notes"><div>A</div><p>B</p></div></section>';
+
+    expect(extractSpeakerNotesFromHtml(deck, 1)).toEqual(['AB']);
+    expect(sourcesDifferOnlyInSpeakerNotes(deck, upsertSpeakerNotesInHtml(deck, ['Z']))).toBe(true);
+  });
 });
