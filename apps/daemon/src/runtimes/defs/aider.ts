@@ -58,6 +58,8 @@ export const aiderAgentDef = {
     },
     maxPromptArgBytes: 30_000,
     streamFormat: 'plain',
+    // Python CLI: proxy variables are read by httpx (#7281).
+    proxyEnvCompatibility: 'httpx',
     installUrl: 'https://aider.chat/docs/install.html',
     docsUrl: 'https://aider.chat',
 } satisfies RuntimeAgentDef;

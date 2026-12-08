@@ -22,6 +22,8 @@ export const kimiAgentDef = {
       }),
     buildArgs: () => ['acp'],
     streamFormat: 'acp-json-rpc',
+    // Python CLI: proxy variables are read by httpx (#7281).
+    proxyEnvCompatibility: 'httpx',
     mcpDiscovery: 'mature-acp',
     externalMcpInjection: 'acp-merge',
     // 0.37.0 replaced the stdio branch of Kimi's `session/new` MCP handler with

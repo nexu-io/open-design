@@ -286,6 +286,65 @@ test('spawnEnvForAgent resolves system proxy env for each default agent launch',
   }
 });
 
+// Regression (#7281): Python agents read NO_PROXY through httpx, which raises
+// InvalidURL while building its client on a bracketed IPv6 literal (`[::1]`,
+// the loopback bypass the daemon adds for Node agents) and on an IPv6 CIDR
+// range (`fe80::/10`, which TUN-mode proxy tools add to the macOS bypass
+// list). The agent then dies before its first request. Node agents need the
+// bracketed form to bypass IPv6 loopback, so only the httpx runtimes get the
+// rewrite.
+const MACOS_TUN_BYPASS_SCUTIL_OUTPUT = `
+<dictionary> {
+  ExceptionsList : <array> {
+    0 : fe80::/10
+    1 : fc00::/7
+    2 : 10.0.0.0/8
+    3 : [2001:db8::10]
+    4 : *.corp
+  }
+  HTTPEnable : 1
+  HTTPPort : 7890
+  HTTPProxy : 127.0.0.1
+}
+`;
+
+test('spawnEnvForAgent gives httpx-based agents a NO_PROXY httpx can parse (#7281)', () => {
+  const systemProxyEnv = platform.parseMacosScutilProxyOutput(MACOS_TUN_BYPASS_SCUTIL_OUTPUT);
+  for (const agentId of ['aider', 'hermes', 'kimi']) {
+    const env = spawnEnvForAgent(agentId, { PATH: '/usr/bin' }, {}, systemProxyEnv);
+
+    // IPv6 ranges dropped, IPv6 literals bare, IPv4 ranges and names kept.
+    assert.equal(env.NO_PROXY, '10.0.0.0/8,2001:db8::10,.corp,localhost,127.0.0.1,::1', agentId);
+    if (process.platform !== 'win32') assert.equal(env.no_proxy, env.NO_PROXY, agentId);
+    assert.equal(env.HTTP_PROXY, 'http://127.0.0.1:7890', agentId);
+  }
+});
+
+test('spawnEnvForAgent keeps the Node-compatible NO_PROXY for Node agents (#7281)', () => {
+  const systemProxyEnv = platform.parseMacosScutilProxyOutput(MACOS_TUN_BYPASS_SCUTIL_OUTPUT);
+  for (const agentId of ['claude', 'opencode']) {
+    const env = spawnEnvForAgent(agentId, { PATH: '/usr/bin' }, {}, systemProxyEnv);
+
+    assert.equal(
+      env.NO_PROXY,
+      'fe80::/10,fc00::/7,10.0.0.0/8,[2001:db8::10],.corp,localhost,127.0.0.1,[::1]',
+      agentId,
+    );
+  }
+});
+
+test('spawnEnvForAgent rewrites a user-configured NO_PROXY for httpx-based agents too (#7281)', () => {
+  const env = spawnEnvForAgent(
+    'kimi',
+    { PATH: '/usr/bin', HTTPS_PROXY: 'http://user-proxy:9000', no_proxy: 'localhost,[::1],fd00::/8' },
+    {},
+    {},
+  );
+
+  assert.equal(env.NO_PROXY, 'localhost,::1');
+  if (process.platform !== 'win32') assert.equal(env.no_proxy, 'localhost,::1');
+});
+
 test('spawnEnvForAgent lets explicit lowercase proxy env override system uppercase proxy env', () => {
   const env = spawnEnvForAgent(
     'opencode',

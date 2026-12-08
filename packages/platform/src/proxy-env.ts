@@ -11,6 +11,7 @@
  * proxy-config tools; owns no other sibling dependency.
  */
 import { execFileSync } from "node:child_process";
+import { isIP } from "node:net";
 
 export type SystemProxyCommandRunner = (command: string, args: string[]) => string;
 
@@ -168,6 +169,49 @@ function buildNoProxyValue(tokens: Iterable<string>): string | null {
 /** @internal Preserve a wildcard (`*`) NO_PROXY bypass verbatim, since it disables proxying entirely. */
 function preserveWildcardNoProxyValue(noProxy: string | null | undefined): string | undefined {
   return noProxy?.split(",").some((token) => token.trim() === "*") ? "*" : undefined;
+}
+
+/** @internal Rewrite one NO_PROXY token for httpx, or `null` when httpx cannot express it. */
+function httpxBypassToken(rawToken: string): string | null {
+  const token = rawToken.trim();
+  if (!token) return null;
+  const slashIndex = token.indexOf("/");
+  const host = slashIndex === -1 ? token : token.slice(0, slashIndex);
+  const address = host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
+  if (isIP(address) !== 6) return token;
+  return slashIndex === -1 ? address : null;
+}
+
+/**
+ * Rewrite a NO_PROXY value for agent runtimes whose proxy parser is Python's
+ * httpx.
+ *
+ * httpx turns every NO_PROXY token into a URL pattern while it builds a
+ * `trust_env` client, and raises `InvalidURL` on two shapes this module and
+ * the OS bypass list produce: a bracketed IPv6 literal (`[::1]`, the form
+ * Node's env proxy needs to bypass IPv6 loopback) and an IPv6 range
+ * (`fe80::/10`, which TUN-mode proxy tools add to the macOS bypass list).
+ * Either one stops the agent before its first request. httpx expects bare
+ * IPv6 literals and cannot match IPv6 ranges, so literals are unbracketed and
+ * ranges dropped. Host names, domain suffixes, IPv4 addresses and IPv4 ranges
+ * pass through unchanged, so the bypass policy for them is kept.
+ *
+ * @param noProxy - A comma-separated NO_PROXY value.
+ * @returns The httpx-safe value, or `null` when no token survives.
+ */
+export function normalizeNoProxyForHttpx(noProxy: string): string | null {
+  const wildcard = preserveWildcardNoProxyValue(noProxy);
+  if (wildcard) return wildcard;
+  const seen = new Set<string>();
+  const values: string[] = [];
+  for (const rawToken of noProxy.split(",")) {
+    const token = httpxBypassToken(rawToken);
+    if (token && !seen.has(token)) {
+      seen.add(token);
+      values.push(token);
+    }
+  }
+  return values.length > 0 ? values.join(",") : null;
 }
 
 /** @internal Ensure a proxy URL has a scheme, defaulting to the supplied scheme when only an authority is given. */
