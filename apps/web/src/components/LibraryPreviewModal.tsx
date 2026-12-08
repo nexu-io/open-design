@@ -186,7 +186,7 @@ function ImageStage({ asset, rawUrl, title }: { asset: LibraryAsset; rawUrl: str
         decoding="async"
         onLoad={() => setStatus('ready')}
         onError={() => setStatus('error')}
-        style={{ visibility: status === 'loading' || (status === 'error' && thumbReady) ? 'hidden' : 'visible' }}
+        style={{ visibility: status === 'ready' ? 'visible' : 'hidden' }}
       />
       {status === 'loading' && !thumbReady ? <span className={styles.stageNote} role="status">{t('library.loading')}</span> : null}
       {status === 'error' ? <span className={styles.imageError} role="status">{t('fileViewer.previewUnavailable')}</span> : null}

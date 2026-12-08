@@ -549,7 +549,7 @@ export function registerLibraryRoutes(app: Express, ctx: RegisterLibraryRoutesDe
       // A separate cache key for thumbnails; the default /raw path remains
       // byte-for-byte identical for full-size previews, downloads and CLI.
       if (req.query.thumbnail === '1' && asset.kind === 'image') {
-        const thumbnail = await createLibraryThumbnail(abs, asset.mime, info.size);
+        const thumbnail = await createLibraryThumbnail(abs, asset.mime, info.size, info.mtimeMs);
         if (thumbnail) {
           res.setHeader('Cache-Control', 'private, max-age=3600');
           res.setHeader('Content-Type', 'image/webp');

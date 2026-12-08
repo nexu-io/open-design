@@ -46,9 +46,26 @@ describe('Library image detail preview', () => {
     expect(libraryAssetThumbnailUrl({ ...asset, mime: 'image/svg+xml' })).toBe('/api/library/assets/png/raw');
   });
 
-  it('stops showing loading state if the original cannot be loaded', () => {
+  it('does not show broken image elements when both thumbnail and original fail', () => {
     render(<LibraryPreviewModal asset={asset} {...props} />);
-    fireEvent.error(document.querySelector('img[src="/api/library/assets/png/raw"]')!);
+    const raw = document.querySelector<HTMLImageElement>('img[src="/api/library/assets/png/raw"]')!;
+    const thumb = document.querySelector<HTMLImageElement>('img[src="/api/library/assets/png/raw?thumbnail=1"]')!;
+    fireEvent.error(thumb);
+    fireEvent.error(raw);
+    expect(raw.style.visibility).toBe('hidden');
+    expect(thumb.style.visibility).toBe('hidden');
     expect(screen.getByRole('status')).toHaveTextContent('Preview unavailable');
+  });
+
+  it('still reveals the original if the thumbnail fails', () => {
+    render(<LibraryPreviewModal asset={asset} {...props} />);
+    const raw = document.querySelector<HTMLImageElement>('img[src="/api/library/assets/png/raw"]')!;
+    const thumb = document.querySelector<HTMLImageElement>('img[src="/api/library/assets/png/raw?thumbnail=1"]')!;
+    fireEvent.error(thumb);
+    expect(screen.getByRole('status')).toHaveTextContent('Loading');
+    fireEvent.load(raw);
+    expect(raw.style.visibility).toBe('visible');
+    expect(thumb.isConnected).toBe(false);
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });
