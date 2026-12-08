@@ -17,7 +17,7 @@ import styles from "./HoverTouchpointOverlay.module.css";
 
 const ENTRY_PLACEMENT = "opend.home.hover-entry";
 const LAYER_PLACEMENT = "opend.home.hover-layer";
-const VIEWPORT_MARGIN = 8;
+const VIEWPORT_MARGIN = 16;
 const GAP = 8;
 const EMPTY_ACTION_IDS: ReadonlySet<string> = new Set();
 
@@ -52,13 +52,11 @@ export function placeHoverOverlay(
 			? "below"
 			: "above";
 	const height = Math.min(layer.height, maxHeight);
-	const top =
-		placement === "below"
-			? Math.min(
-					anchor.bottom + GAP,
-					viewport.bottom - height - VIEWPORT_MARGIN,
-				)
-			: Math.max(viewport.top + VIEWPORT_MARGIN, anchor.top - GAP - height);
+	const preferredTop = placement === "below" ? anchor.bottom + GAP : anchor.top - GAP - height;
+	const top = Math.max(
+		viewport.top + VIEWPORT_MARGIN,
+		Math.min(preferredTop, viewport.bottom - height - VIEWPORT_MARGIN),
+	);
 	return Object.freeze({
 		left: Math.max(
 			viewport.left + VIEWPORT_MARGIN,
@@ -72,7 +70,7 @@ export function placeHoverOverlay(
 		maxHeight:
 			placement === "below"
 				? Math.max(0, viewport.bottom - top - VIEWPORT_MARGIN)
-				: Math.max(0, anchor.top - GAP - viewport.top - VIEWPORT_MARGIN),
+				: Math.min(maxHeight, Math.max(0, anchor.top - GAP - viewport.top - VIEWPORT_MARGIN)),
 		placement,
 	});
 }

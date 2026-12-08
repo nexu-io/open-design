@@ -216,9 +216,9 @@ describe("visual investigation witnesses (not pixel reproductions)", () => {
 		const entry = document.querySelector("opend-touchpoint")!;
 		await act(async () => { fireEvent.pointerEnter(entry); });
 		const layer = screen.getByRole("dialog") as HTMLElement;
-		expect(layer.style.left).toBe("1432px");
+		expect(layer.style.left).toBe("1424px");
 		expect(layer.style.top).toBe("52px");
-		expect(layer.style.maxWidth).toBe("1904px");
+		expect(layer.style.maxWidth).toBe("1888px");
 		expect(layer.style.transform).toBe("");
 		expect(layer.style.getPropertyValue("zoom")).toBe("");
 	});

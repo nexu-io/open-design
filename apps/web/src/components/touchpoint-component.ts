@@ -270,6 +270,21 @@ const TouchpointElementBase: typeof HTMLElement =
 		? (class {} as typeof HTMLElement)
 		: HTMLElement;
 
+// Renderers may replace the shadow tree on mount or update. Keep the
+// placement's media sizing separate from the material's palette and type.
+function fitHoverMedia(root: ShadowRoot, placement: string) {
+	if (placement !== "opend.home.hover-entry" && placement !== "opend.home.hover-layer") return;
+	if (root.querySelector("style[data-vela-hover-layout]")) return;
+	const style = document.createElement("style");
+	style.dataset.velaHoverLayout = "";
+	style.textContent = `
+		:where(:host > :not(style)) { max-width: 100%; }
+		:where(img, svg, video, canvas) { max-width: 100%; height: auto; }
+		:where(img) { object-fit: contain; }
+	`;
+	root.prepend(style);
+}
+
 export class OpenDesignTouchpointElement extends TouchpointElementBase {
 	private generation = 0;
 	private disposed = true;
@@ -386,8 +401,11 @@ export class OpenDesignTouchpointElement extends TouchpointElementBase {
 					nextContext,
 					this.sdkLifecycle.sdk,
 				);
-				if (!this.isCurrent(generation))
+				if (!this.isCurrent(generation)) {
 					this.recordDiagnostic({ code: "component_update_expired" });
+				} else if (this.shadowRoot) {
+					fitHoverMedia(this.shadowRoot, nextContext.placementKey);
+				}
 			},
 			(code) => this.recordDiagnostic({ code }),
 		);
@@ -430,6 +448,7 @@ export class OpenDesignTouchpointElement extends TouchpointElementBase {
 				return;
 			}
 			adoptedLateMount = true;
+			fitHoverMedia(shadowRoot, context.placementKey);
 			this.module = component;
 			this.instance = instance;
 		} catch (error) {
