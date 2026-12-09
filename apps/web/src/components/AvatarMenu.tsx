@@ -633,14 +633,11 @@ export function AvatarMenu({
                               role="radio"
                               aria-checked={active}
                               aria-disabled={locked ? 'true' : undefined}
-                              /* Rows ellipsise to a shared prefix; the full
-                                 name must stay reachable on hover. A locked
-                                 row keeps its upgrade reason. */
-                              title={
-                                locked
-                                  ? t('settings.amrModelUpgradeHint')
-                                  : model.label
-                              }
+                              /* Rows ellipsise to a shared prefix; keep the
+                                 full name or the applicable reason on hover. */
+                              title={locked
+                                ? t(amrCanUpgrade ? 'settings.amrModelUpgradeHint' : 'chat.runError.title.modelUnavailable')
+                                : model.label}
                               className={`avatar-model-option${active ? ' is-active' : ''}${
                                 locked ? ' is-locked' : ''
                               }`}
