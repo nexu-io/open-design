@@ -262,7 +262,7 @@ describe('ChatPane — 报错卡的常驻动作', () => {
     expect(labels[labels.length - 1]).toBe('chat-error-retry');
   });
 
-  it('点〔联系支持〕开出联系支持弹窗,里面是飞书社群 + Discord 两行', () => {
+  it('点〔联系支持〕开出联系支持弹窗,里面只保留 Discord 渠道', () => {
     renderChat({ messages: [failedMessage({ code: 'AGENT_EXECUTION_FAILED' })] });
 
     expect(screen.queryByTestId('chat-support-dialog')).toBeNull();
@@ -273,7 +273,7 @@ describe('ChatPane — 报错卡的常驻动作', () => {
     const hrefs = Array.from(dialog.querySelectorAll('[data-support-channel]')).map((n) =>
       n.getAttribute('data-support-channel'),
     );
-    expect(hrefs).toEqual(['feishu', 'discord']);
+    expect(hrefs).toEqual(['discord']);
   });
 });
 

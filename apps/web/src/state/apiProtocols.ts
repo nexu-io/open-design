@@ -204,12 +204,23 @@ export const API_PROTOCOL_LABELS: Record<ApiProtocol, string> = {
 export const API_KEY_PLACEHOLDERS: Record<ApiProtocol, string> = {
   anthropic: 'sk-ant-...',
   openai: 'sk-...',
-  azure: 'azure key',
+  azure: 'Azure API key',
   google: 'AIza... or AQ....',
   ollama: 'Ollama API key',
   senseaudio: 'SenseAudio API key',
   aihubmix: 'sk-...',
   bedrock: 'AWS credentials',
+};
+
+export const JA_API_KEY_PLACEHOLDERS: Record<ApiProtocol, string> = {
+  anthropic: 'sk-ant-...',
+  openai: 'sk-...',
+  azure: 'Azure API キー',
+  google: 'AIza... または AQ....',
+  ollama: 'Ollama API キー',
+  senseaudio: 'SenseAudio API キー',
+  aihubmix: 'sk-...',
+  bedrock: 'AWS 認証情報',
 };
 
 // Default base URL the daemon assumes when the user leaves the field

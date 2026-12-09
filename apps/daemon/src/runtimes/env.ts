@@ -7,6 +7,7 @@ import { readAppConfigSync } from '../app-config.js';
 import { resolveProjectRelativePath } from '../home-expansion.js';
 import { expandConfiguredEnv } from './paths.js';
 import { resolveAmrOpenCodeExecutable } from './executables.js';
+import { prepareAmrMacKeychainLauncher } from './macos-isolated-keychain.js';
 import { applyAmrEndpointBinding, assertAmrBindingCredentials } from '../integrations/amr-endpoint-binding.js';
 import { amrVelaProfileEnv } from '../integrations/vela-profile.js';
 import { resolveProjectRootFromNestedModule } from '../project-root.js';
@@ -162,11 +163,19 @@ export function spawnEnvForAgent(
         'opencode-home',
       );
     }
-    if (!env.VELA_OPENCODE_BIN?.trim()) {
+    const explicitVelaOpenCodeBin = Boolean(env.VELA_OPENCODE_BIN?.trim());
+    if (!explicitVelaOpenCodeBin) {
       const opencodeBin = resolveAmrOpenCodeExecutable(env);
       if (opencodeBin) env.VELA_OPENCODE_BIN = opencodeBin;
     }
-    return finalizeRuntimeEnv(env, sandboxRuntime);
+    const finalized = finalizeRuntimeEnv(env, sandboxRuntime);
+    if (!explicitVelaOpenCodeBin && finalized.VELA_OPENCODE_BIN?.trim()) {
+      finalized.VELA_OPENCODE_BIN = prepareAmrMacKeychainLauncher(
+        finalized,
+        finalized.VELA_OPENCODE_BIN,
+      );
+    }
+    return finalized;
   }
   if (agentId === 'claude') {
     applyClaudeTaskToolEnv(env);

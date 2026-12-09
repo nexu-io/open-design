@@ -7,26 +7,19 @@
  * 与客户端社群入口共用地址,保持入群邀请一致。
  */
 import type { SupportChannel } from './SupportDialog';
-import { DiscordIcon, FeishuIcon } from './support-brand-icons';
+import { DiscordIcon } from './support-brand-icons';
 import type { Dict } from '../../i18n/types';
 
 import {
   COMMUNITY_DISCORD_URL as SUPPORT_DISCORD_URL,
-  COMMUNITY_FEISHU_URL as SUPPORT_FEISHU_URL,
 } from '../../lib/community-links';
 
-export { SUPPORT_DISCORD_URL, SUPPORT_FEISHU_URL };
+export { SUPPORT_DISCORD_URL };
 
 export function supportChannels(
   t: (key: keyof Dict) => string,
 ): SupportChannel[] {
   return [
-    {
-      id: 'feishu',
-      name: t('chat.support.channel.feishu'),
-      href: SUPPORT_FEISHU_URL,
-      icon: <FeishuIcon />,
-    },
     {
       id: 'discord',
       name: t('chat.support.channel.discord'),
