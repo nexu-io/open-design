@@ -3017,6 +3017,9 @@ export function ProjectView({
     intentGeneration: number; draft: RejectedComposerSend;
   } | null>(null);
   const latestRequestSendRef = useRef(new Map<string, string>());
+  const mediaFundingDraftRef = useRef<(NonNullable<typeof fundingRejectedComposerSend> & {
+    assistantId: string;
+  }) | null>(null);
   // Sign-in blocks and live gateway funding rejections share these dialogs.
   // `conversationId` remembers whose sign-in queue may resume. Funding
   // recovery leaves paused sends under explicit user control.
@@ -3872,6 +3875,15 @@ export function ProjectView({
   }, [project.id, requireManualStartAfterFundingRefusal]);
   const showMediaFundingFailure = useCallback((messageId: string, model: string, error: { status?: number; billingReason?: string; rechargeUrl?: string }) => {
     if (!activeConversationId) return;
+    const original = mediaFundingDraftRef.current;
+    if (original && original.assistantId === messageId && original.conversationId === activeConversationId
+      && original.authorityKey === projectRunAuthorityKey
+      && original.accountGeneration === currentWorkspaceAccountGeneration()
+      && original.intentGeneration === concurrencyIntentRef.current.generation
+      && original.draft.nonce === latestRequestSendRef.current.get(activeConversationId)) {
+      mediaFundingDraftRef.current = null;
+      setFundingRejectedComposerSend(original);
+    }
     showAmrFundingFailure({
       code: AMR_INSUFFICIENT_BALANCE_CODE, runKey: messageId, conversationId: activeConversationId,
       authorityKey: projectRunAuthorityKey, accountGeneration: currentWorkspaceAccountGeneration(),
@@ -9372,6 +9384,13 @@ export function ProjectView({
           : apiProtocolModelLabel(config.apiProtocol, config.model);
       const preTurnFileNames = projectFiles.map((f) => f.name);
       const assistantId = meta?.assistantMessageId ?? randomUUID();
+      mediaFundingDraftRef.current = amrGateApplies && meta?.composerOwnedDraft && !retryTarget
+        ? {
+            assistantId, conversationId: runConversationId, authorityKey: projectRunAuthorityKey,
+            accountGeneration: sendAccountGeneration, intentGeneration: sendIntentGeneration,
+            draft: { nonce: clientRequestId, text: prompt, attachments: effectiveAttachments, commentAttachments, meta },
+          }
+        : null;
       const assistantMsg: ChatMessage = {
         id: assistantId,
         role: 'assistant',

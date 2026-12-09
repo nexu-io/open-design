@@ -45,13 +45,15 @@ describe('AmrBalanceDialog', () => {
     { primaryAction: 'recharge', linkWorkspace: 'ws-1', label: 'Top up', billing: 'recharge' },
     { primaryAction: 'upgrade', linkWorkspace: 'ws-1', label: 'Upgrade plan', billing: 'plan' },
     { primaryAction: undefined, linkWorkspace: 'ws-1', label: null, billing: null },
+    { primaryAction: undefined, linkWorkspace: 'ws-1', label: 'Upgrade plan', billing: 'plan', planId: 'plus' },
     { primaryAction: 'recharge', linkWorkspace: 'ws-other', label: null, billing: null },
   ] as const)('resolves first-recharge action $primaryAction with a link for $linkWorkspace', ({
-    primaryAction, linkWorkspace, label, billing,
+    primaryAction, linkWorkspace, label, billing, ...tier
   }) => {
     const open = vi.spyOn(window, 'open').mockImplementation(() => null);
     const context = workspaceContextFixture({
       workspaceId: 'ws-1', workspaceMemberId: 'wm-1', role: 'owner',
+      planId: 'planId' in tier ? tier.planId : null,
       permissions: buildWorkspacePermissions({ role: 'owner', lifecycleState: 'active' }),
     });
     render(<AmrBalanceDialog

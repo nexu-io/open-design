@@ -1620,6 +1620,33 @@ describe('Link request concurrency rejection preserves the original send', () =>
     expect(mockedStreamViaDaemon).toHaveBeenCalledTimes(1);
   });
 
+  it('restores the member draft when the current image task reports a wallet 402', async () => {
+    realChatPane.enabled = true;
+    workspaceScopeMocks.ambientContext = callerContext('member', 'team_pro');
+    const fetch = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/media/tasks?')) {
+        return Promise.resolve(Response.json({ tasks: [{
+          taskId: 'image-rejected', runId: 'media-funding-run', surface: 'image', model: 'vela/image-model',
+          status: 'failed', startedAt: new Date().toISOString(), files: [],
+          error: { status: 402, message: 'First recharge required', billingReason: 'first_recharge_required' },
+        }] }));
+      }
+      return fetch(input, init);
+    }));
+    renderProjectView({ project: { ...project(), pendingPrompt: null } as never });
+    await flushMounts();
+    await typeAndSettle('Create the original image');
+    await waitFor(() => expect(screen.getByTestId('chat-send')).toBeEnabled());
+    fireEvent.click(screen.getByTestId('chat-send'));
+    await waitFor(() => expect(mockedStreamViaDaemon).toHaveBeenCalledOnce());
+    expect(composerText().trim()).toBe('');
+    await act(async () => mockedStreamViaDaemon.mock.calls[0]![0].onRunCreated?.('media-funding-run'));
+    await screen.findByTestId('amr-balance-owner-dialog');
+    await waitFor(() => expect(composerText()).toBe('Create the original image'));
+    expect(mockedStreamViaDaemon).toHaveBeenCalledOnce();
+  });
+
   it('VIEW-015 restores the original file draft after unknown preflight and a later structured funding refusal', async () => {
     realChatPane.enabled = true;
     workspaceScopeMocks.ambientContext = callerContext('member', 'team_pro');

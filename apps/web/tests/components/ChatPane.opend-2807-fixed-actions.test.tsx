@@ -108,6 +108,7 @@ it.each([true, false])('keeps manual Vela key recovery in the original workspace
     renderPane(message, { error: 'Payment required', errorSourceAssistantId: message.id, keyRecharge: withLink ? { url } : {} });
     const card = within(screen.getByTestId('chat-run-error-card'));
     expect(card.getByText(/Payment required/)).toBeVisible();
+    expect(card.getByText(/API 密钥所属工作区/)).toBeVisible();
     expect(card.queryByRole('button', { name: '切换到 OpenDesign Cloud' })).toBeNull();
     if (withLink) {
       fireEvent.click(card.getByRole('button', { name: '充值' }));
@@ -115,10 +116,19 @@ it.each([true, false])('keeps manual Vela key recovery in the original workspace
         expect.objectContaining({ body: JSON.stringify({ url }) })));
       expect(fetcher.mock.calls.map(([path]) => String(path))).not.toContain('/api/amr/web-intent');
     } else {
-      expect(card.getByText(/API 密钥所属工作区/)).toBeVisible();
       expect(card.queryByRole('button', { name: '充值' })).toBeNull();
     }
   } finally {
     fetcher.mockRestore();
   }
+});
+
+it('shows a third-party payment message without a Vela recharge action', () => {
+  const message = failedTurn('byok-opencode', errorEvent({
+    code: 'PROVIDER_PAYMENT_REQUIRED', detail: 'Add credits in the provider console.', retryable: false,
+  }));
+  renderPane(message, { error: 'Add credits in the provider console.', errorSourceAssistantId: message.id });
+  const card = within(screen.getByTestId('chat-run-error-card'));
+  expect(card.getByText('Add credits in the provider console.')).toBeVisible();
+  expect(card.queryByRole('button', { name: '充值' })).toBeNull();
 });

@@ -7,6 +7,7 @@ import {
   extractOpenCodeServiceFailure,
   readLatestOpenCodeLogTail,
   readOpenCodeServiceFailure,
+  readOpenCodePaymentFailure,
   resolveOpenCodeLogDir,
 } from '../../src/runtimes/opencode-log.js';
 
@@ -26,6 +27,20 @@ function fresh(): string {
 }
 
 describe('extractOpenCodeServiceFailure', () => {
+  it('returns a non-retryable provider payment error from a 402 log', () => {
+    const entry = 'ERROR service=llm error={"statusCode":402,"message":"Add credits to continue"}';
+    expect(extractOpenCodeServiceFailure(entry)).toEqual({
+      code: 'PROVIDER_PAYMENT_REQUIRED', statusCode: 402, retryable: false, message: 'Add credits to continue',
+    });
+  });
+
+  it('reads structured payment errors without treating other failures as payment problems', () => {
+    const error = (statusCode: number) => JSON.stringify({ error: { data: {
+      statusCode, responseBody: JSON.stringify({ error: { message: 'Add credits to continue' } }),
+    } } });
+    expect(readOpenCodePaymentFailure(error(402))).toBe('Add credits to continue');
+    expect(readOpenCodePaymentFailure(error(429))).toBeNull();
+  });
   it('classifies a 429 usage-limit line as RATE_LIMITED with the real message', () => {
     const failure = extractOpenCodeServiceFailure(USAGE_LIMIT_LINE);
     expect(failure).not.toBeNull();

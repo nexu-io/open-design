@@ -1819,14 +1819,25 @@ function AppInner() {
     const readCatalog = (event: Event) => {
       if (!amrModelContext) return;
       const scope = (event as CustomEvent<AmrBalanceGateScope | undefined>).detail;
-      if (!scope) restartAmrPolling();
-      else if (scope.workspaceId === amrModelContext.workspaceId && scope.workspaceMemberId === amrModelContext.workspaceMemberId) {
+      if (!scope || (scope.workspaceId === amrModelContext.workspaceId
+        && scope.workspaceMemberId === amrModelContext.workspaceMemberId)) {
+        queueAmrModelRefresh(amrCatalogIdentity);
+      }
+    };
+    const refreshOnReturn = () => {
+      if (document.visibilityState !== 'hidden' && amrModelContext && config.agentId === 'amr') {
         queueAmrModelRefresh(amrCatalogIdentity);
       }
     };
     window.addEventListener(AMR_MODEL_CATALOG_READ, readCatalog);
-    return () => window.removeEventListener(AMR_MODEL_CATALOG_READ, readCatalog);
-  }, [amrModelContext, amrCatalogIdentity, queueAmrModelRefresh, restartAmrPolling]);
+    window.addEventListener('focus', refreshOnReturn);
+    document.addEventListener('visibilitychange', refreshOnReturn);
+    return () => {
+      window.removeEventListener(AMR_MODEL_CATALOG_READ, readCatalog);
+      window.removeEventListener('focus', refreshOnReturn);
+      document.removeEventListener('visibilitychange', refreshOnReturn);
+    };
+  }, [amrModelContext, amrCatalogIdentity, config.agentId, queueAmrModelRefresh]);
 
   useEffect(() => {
     if (!amrModelBillingContext || !authoritativeModelPlan || !requireScopedAmrCatalog) return;
