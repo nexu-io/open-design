@@ -200,6 +200,9 @@ async function readAmrFundingObservation(
           && isCurrent() && generation === currentWorkspaceAccountGeneration()) {
           return { ...unknown, unsupported: true };
         }
+        // Older daemons can omit the route altogether. Project sends already
+        // let Link decide that case, but Home still requires the explicit marker.
+        return unknown;
       }
       return { ...unknown, notice };
     }

@@ -25,7 +25,7 @@ describe('independent AMR funding feedback', () => {
     const result = await readSendTimeAmrFundingEvidence(scope, 'model');
     expect(result.unsupported).toBe(unsupported);
     expect(result.preflight).toBeNull();
-    expect(Boolean(result.notice)).toBe(!unsupported);
+    expect(Boolean(result.notice)).toBe(status !== 404);
   });
   it('uses the dedicated read without fetching display billing or creating a run', async () => {
     const { scope, fetchMock } = fixture('insufficient');
