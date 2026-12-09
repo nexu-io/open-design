@@ -214,13 +214,32 @@ export function I18nProvider({ initial, children }: ProviderProps) {
 
   // Keep <html lang="…" dir="…"> in sync so screen readers and CSS hooks
   // pick the right language token and direction without each component
-  // having to set it itself.
+  // having to set it itself. Third-party canvases such as Excalidraw mutate
+  // `document.documentElement.lang` / `.dir` inside their internal
+  // `setLanguage()`, so observe those two attributes and restore the app's
+  // authoritative locale whenever an external script overwrites them.
   useEffect(() => {
-    if (typeof document !== 'undefined') {
-      const dir = isRtlLocale(locale) ? 'rtl' : 'ltr';
-      document.documentElement.setAttribute('lang', locale);
-      document.documentElement.setAttribute('dir', dir);
-    }
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    const dir = isRtlLocale(locale) ? 'rtl' : 'ltr';
+    const syncRootAttributes = () => {
+      if (root.getAttribute('lang') !== locale) {
+        root.setAttribute('lang', locale);
+      }
+      if (root.getAttribute('dir') !== dir) {
+        root.setAttribute('dir', dir);
+      }
+    };
+    syncRootAttributes();
+    if (typeof MutationObserver === 'undefined') return;
+    const observer = new MutationObserver(() => {
+      syncRootAttributes();
+    });
+    observer.observe(root, {
+      attributes: true,
+      attributeFilter: ['lang', 'dir'],
+    });
+    return () => observer.disconnect();
   }, [locale]);
 
   const setLocale = useCallback((next: Locale) => {

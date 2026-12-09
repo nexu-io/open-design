@@ -3258,6 +3258,7 @@ body[data-web-modal-scroll-lock] .entry-main--scroll {
 .onboarding-view {
   display: grid;
   grid-template-columns: 1fr;
+  grid-template-rows: 1fr auto;
   align-items: start;
   align-content: start;
   gap: 20px;
@@ -3289,6 +3290,7 @@ body[data-web-modal-scroll-lock] .entry-main--scroll {
 .onboarding-view.onboarding-view--cloud {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: 1fr;
   align-items: stretch;
   align-content: stretch;
   position: relative;
@@ -3600,6 +3602,44 @@ body[data-web-modal-scroll-lock] .entry-main--scroll {
 }
 
 .onboarding-cloud__footer .foot-pill:hover {
+  background: var(--bg-panel);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.onboarding-view__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(860px, 100%);
+  justify-self: center;
+  padding-top: 16px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.onboarding-view__footer > span {
+  opacity: 0.8;
+}
+
+.onboarding-view__footer .foot-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  min-height: 26px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+.onboarding-view__footer .foot-pill:hover {
   background: var(--bg-panel);
   border-color: var(--border-strong);
   color: var(--text);
