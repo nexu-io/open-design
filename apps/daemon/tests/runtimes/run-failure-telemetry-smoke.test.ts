@@ -1,5 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import { randomUUID } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path, { delimiter } from 'node:path';
@@ -61,6 +62,7 @@ describe('run failure telemetry smoke', () => {
   let binDir: string | null = null;
   let dataDirs: string[] = [];
   let ingestion: Awaited<ReturnType<typeof startLangfuseIngestion>> | null = null;
+  let posthogCollector: Awaited<ReturnType<typeof startPosthogCollector>> | null = null;
   let restoreSetTimeout: (() => void) | null = null;
 
   afterEach(async () => {
@@ -69,6 +71,8 @@ describe('run failure telemetry smoke', () => {
     await stopDaemon();
     await Promise.resolve(ingestion?.close());
     ingestion = null;
+    await Promise.resolve(posthogCollector?.close());
+    posthogCollector = null;
     if (binDir) await rm(binDir, { recursive: true, force: true });
     binDir = null;
     for (const root of dataDirs) await removeDataDir(root);
@@ -558,6 +562,99 @@ describe('run failure telemetry smoke', () => {
     const observed = await ingestion.waitForTaskRunObservation(run.id);
     expect(observed.span.body.output).toBe(bufferedContent);
   }, 60_000);
+
+  it('suppresses duplicate_run PostHog events and avoids fake network_error across repeated finalized message PUTs', async () => {
+    binDir = await mkdtemp(path.join(os.tmpdir(), 'od-run-duplicate-telemetry-bin-'));
+    await writeFakeClaude(binDir, 'claude-duplicate-put', 'simulated failure for duplicate PUT e2e');
+
+    ingestion = await startLangfuseIngestion();
+    posthogCollector = await startPosthogCollector();
+    process.env.LANGFUSE_PUBLIC_KEY = 'pk-test';
+    process.env.LANGFUSE_SECRET_KEY = 'sk-test';
+    process.env.LANGFUSE_BASE_URL = ingestion.url;
+    delete process.env.OPEN_DESIGN_TELEMETRY_RELAY_URL;
+    process.env.POSTHOG_KEY = 'phc_test_e2e_duplicate_run';
+    process.env.POSTHOG_HOST = posthogCollector.url;
+    process.env.OD_NEXT_STRATEGY_ROLLOUT = 'off';
+
+    started = await startIsolatedServer();
+    await putConfig(started.url, {
+      agentId: 'claude',
+      agentCliEnv: { claude: { CLAUDE_BIN: path.join(binDir, 'claude-duplicate-put') } },
+      telemetry: { metrics: true, content: true, artifactManifest: false },
+      privacyDecisionAt: Date.now(),
+      odNextStrategyMode: 'off',
+    });
+
+    const project = await createSmokeProject(started.url, 'duplicate_finalized_put');
+    const run = await startAndWaitForRun(started.url, project, {
+      caseId: 'duplicate_finalized_put',
+      agentId: 'claude',
+      message: 'od-duplicate-finalized-put-e2e',
+    });
+
+    const analyticsHeaders = {
+      'x-od-analytics-device-id': 'device-e2e-duplicate',
+      'x-od-analytics-session-id': 'session-e2e-duplicate',
+      'x-od-analytics-client-type': 'desktop',
+      'x-od-analytics-locale': 'zh-CN',
+      'x-od-analytics-request-id': 'req-e2e-duplicate',
+    };
+
+    // Simulate repeated finalized message PUTs for the same completed run.
+    for (let i = 0; i < 5; i += 1) {
+      await saveAssistantMessage(
+        started.url,
+        run,
+        { content: `finalized save #${i + 1}` },
+        true,
+        analyticsHeaders,
+      );
+    }
+
+    // Also verify run_not_found emits skipped/not_expected without fake network_error.
+    await saveAssistantMessage(
+      started.url,
+      {
+        ...run,
+        id: 'run-missing-e2e',
+        assistantMessageId: 'assistant-missing-e2e',
+      },
+      { content: 'missing run finalized save' },
+      true,
+      analyticsHeaders,
+    );
+
+    const trace = await ingestion.waitForSingleRunTrace(run.id);
+    expect(trace.body.id).toBe(run.id);
+
+    // Wait briefly for detached reporting & capture queueing, then stop daemon to flush PostHog.
+    await delay(300);
+    await stopDaemon();
+
+    const matchingTraces = ingestion.traces.filter((t) => t.body.id === run.id);
+    expect(matchingTraces).toHaveLength(1);
+
+    const reportEvents = posthogCollector.events.filter(
+      (ev) => ev.event === 'langfuse_report_result',
+    );
+    const runEvents = reportEvents.filter((ev) => ev.properties?.run_id === run.id);
+    expect(runEvents).toHaveLength(1);
+    expect(runEvents[0]?.properties?.langfuse_report_result).toBe('accepted');
+    expect(runEvents[0]?.properties?.langfuse_delivery_status).toBe('accepted');
+    expect(runEvents[0]?.properties?.langfuse_report_skip_reason).toBeUndefined();
+    expect(runEvents[0]?.properties?.langfuse_drop_reason).toBeUndefined();
+
+    const missingRunEvents = reportEvents.filter(
+      (ev) => ev.properties?.run_id === 'run-missing-e2e',
+    );
+    expect(missingRunEvents).toHaveLength(1);
+    expect(missingRunEvents[0]?.properties?.langfuse_report_result).toBe('skipped');
+    expect(missingRunEvents[0]?.properties?.langfuse_report_skip_reason).toBe('run_not_found');
+    expect(missingRunEvents[0]?.properties?.langfuse_expected).toBe(false);
+    expect(missingRunEvents[0]?.properties?.langfuse_delivery_status).toBe('not_expected');
+    expect(missingRunEvents[0]?.properties?.langfuse_drop_reason).toBeUndefined();
+  }, 60_000);
 });
 
 /**
@@ -594,6 +691,7 @@ function snapshotEnv(): Record<string, string | undefined> {
     LANGFUSE_BASE_URL: process.env.LANGFUSE_BASE_URL,
     OPEN_DESIGN_TELEMETRY_RELAY_URL: process.env.OPEN_DESIGN_TELEMETRY_RELAY_URL,
     POSTHOG_KEY: process.env.POSTHOG_KEY,
+    POSTHOG_HOST: process.env.POSTHOG_HOST,
     OD_CHAT_RUN_INACTIVITY_TIMEOUT_MS: process.env.OD_CHAT_RUN_INACTIVITY_TIMEOUT_MS,
     OD_DATA_DIR: process.env.OD_DATA_DIR,
     PATH: process.env.PATH,
@@ -906,12 +1004,13 @@ async function saveAssistantMessage(
   run: RunStatus,
   patch: Record<string, unknown> = {},
   telemetryFinalized = false,
+  extraHeaders: Record<string, string> = {},
 ): Promise<void> {
   const response = await fetch(
     `${url}/api/projects/${encodeURIComponent(run.projectId)}/conversations/${encodeURIComponent(run.conversationId)}/messages/${encodeURIComponent(run.assistantMessageId)}`,
     {
       method: 'PUT',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...extraHeaders },
       body: JSON.stringify({
         id: run.assistantMessageId,
         role: 'assistant',
@@ -939,4 +1038,51 @@ async function finalizeAssistantMessage(
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function startPosthogCollector(): Promise<{
+  url: string;
+  events: Array<{ event: string; properties?: Record<string, any> }>;
+  close: () => Promise<void>;
+}> {
+  const events: Array<{ event: string; properties?: Record<string, any> }> = [];
+  const server = await new Promise<Server>((resolve) => {
+    const srv = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on('data', (chunk) => {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      });
+      req.on('end', () => {
+        if (req.method === 'POST' && (req.url?.startsWith('/batch') || req.url?.startsWith('/capture'))) {
+          try {
+            const rawBuffer = Buffer.concat(chunks);
+            const raw = req.headers['content-encoding'] === 'gzip'
+              ? gunzipSync(rawBuffer).toString('utf8')
+              : rawBuffer.toString('utf8');
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed?.batch)) {
+              events.push(...parsed.batch);
+            } else if (parsed?.event) {
+              events.push(parsed);
+            }
+          } catch {
+            // ignore non-json payloads
+          }
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ status: 1 }));
+          return;
+        }
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ status: 1 }));
+      });
+    });
+    srv.listen(0, '127.0.0.1', () => resolve(srv));
+  });
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('missing posthog collector address');
+  return {
+    url: `http://127.0.0.1:${address.port}`,
+    events,
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
 }
