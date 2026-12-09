@@ -64,6 +64,7 @@ import {
   isResumableFailure,
   type RunEventForFailureClassification,
 } from '../src/run-failure-classification.js';
+import { decideSafeRunRetry } from '../src/run-retry-policy.js';
 
 function errorEvent(
   code: string,
@@ -1687,6 +1688,32 @@ describe('execution_failed close-reason refinement', () => {
       retryable: true,
       user_action: 'retry',
     });
+  });
+
+  it.each(['stream_error', 'fatal_rpc_error'] as const)('suppresses automatic but not manual retry for a Codex active writer after %s', (reason) => {
+    const message = 'codex app-server thread/resume (-32600): thread test-thread already has an active writer';
+    const failure = classifyForAgent('codex', 'AGENT_EXECUTION_FAILED', message, [
+      errorEvent('AGENT_EXECUTION_FAILED', message),
+      runtimeCloseEvent(reason),
+    ]);
+
+    expect(failure).toMatchObject({
+      failure_detail: reason,
+      retryable: true,
+      user_action: 'retry',
+    });
+    const input = {
+      result: 'failed',
+      failure: failure!,
+      attemptCount: 0,
+      failureContext: { agentId: 'codex', message },
+    } as const;
+    expect(decideSafeRunRetry(input))
+      .toMatchObject({ shouldRetry: false, retrySuppressedReason: 'not_retryable' });
+    expect(decideSafeRunRetry({
+      ...input,
+      failureContext: { agentId: 'codex', message: 'codex app-server thread/resume (-32600): startup failed' },
+    })).toMatchObject({ shouldRetry: true });
   });
 
   it('classifies an AMR membership concurrency limit before fatal close promotion', () => {
