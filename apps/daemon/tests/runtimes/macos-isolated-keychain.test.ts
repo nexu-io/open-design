@@ -16,8 +16,10 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import {
   MACOS_KEYCHAIN_DB_REL,
+  MACOS_KEYCHAIN_LOCK_REL,
   MACOS_KEYCHAIN_MARKER_REL,
   MACOS_KEYCHAIN_PREFERENCES_REL,
+  MACOS_KEYCHAIN_READY_REL,
   buildAmrMacKeychainLauncher,
   ensureMacOsIsolatedKeychain,
   prepareAmrMacKeychainLauncher,
@@ -341,7 +343,153 @@ exit "\${FAKE_OPENCODE_EXIT:-0}"
     }
     expect(existsSync(path.join(sessionHome, MACOS_KEYCHAIN_PREFERENCES_REL))).toBe(true);
     expect(existsSync(path.join(sessionHome, MACOS_KEYCHAIN_MARKER_REL))).toBe(true);
+    expect(existsSync(path.join(sessionHome, MACOS_KEYCHAIN_READY_REL))).toBe(true);
   });
+
+  posixTest(
+    'persists password before create-keychain and recovers from mid-sequence failures on retry',
+    () => {
+      for (const failCommand of ['set-keychain-settings', 'list-keychains'] as const) {
+        const root = makeTempDir(`od-kc-shell-retry-${failCommand}-`);
+        const logFile = path.join(root, 'security.log');
+        const failFlag = path.join(root, 'fail-once.flag');
+        writeFileSync(failFlag, failCommand);
+
+        const fakeSecurity = path.join(root, 'fake-security');
+        writeFileSync(
+          fakeSecurity,
+          `#!/bin/sh
+printf '%s\\n' "$*" >> '${logFile}'
+if [ "$1" = "create-keychain" ]; then
+  if [ ! -s "$HOME/Library/Keychains/.od-isolated-keychain" ]; then
+    echo "marker missing before create-keychain" >&2
+    exit 99
+  fi
+fi
+if [ -f '${failFlag}' ] && [ "$(cat '${failFlag}')" = "$1" ]; then
+  rm -f '${failFlag}'
+  exit 42
+fi
+case "$1" in
+  create-keychain)
+    for _a in "$@"; do _last="$_a"; done
+    : > "$_last"
+    ;;
+  default-keychain)
+    mkdir -p "$HOME/Library/Preferences"
+    : > "$HOME/Library/Preferences/com.apple.security.plist"
+    ;;
+esac
+exit 0
+`,
+          { mode: 0o700 },
+        );
+        chmodSync(fakeSecurity, 0o700);
+
+        const fakeOpenCode = path.join(root, 'fake-opencode');
+        writeFileSync(fakeOpenCode, '#!/bin/sh\nexit 0\n', { mode: 0o700 });
+        chmodSync(fakeOpenCode, 0o700);
+
+        const sessionRoot = path.join(root, '.amr', 'opencode-sessions');
+        const sessionHome = path.join(sessionRoot, 'retry-session');
+        mkdirSync(sessionHome, { recursive: true });
+
+        const launcher = path.join(root, 'launcher.sh');
+        writeFileSync(
+          launcher,
+          buildAmrMacKeychainLauncher({
+            opencodeBin: fakeOpenCode,
+            sessionRoots: [sessionRoot],
+            securityBin: fakeSecurity,
+          }),
+          { mode: 0o700 },
+        );
+        chmodSync(launcher, 0o700);
+
+        const first = spawnSync(launcher, [], {
+          env: { ...process.env, HOME: sessionHome },
+          encoding: 'utf8',
+        });
+        expect(first.status).toBe(0);
+        expect(first.stderr).toContain(
+          'OpenDesign: could not initialize isolated macOS session keychain',
+        );
+
+        const kcPath = path.join(sessionHome, MACOS_KEYCHAIN_DB_REL);
+        const prefPath = path.join(sessionHome, MACOS_KEYCHAIN_PREFERENCES_REL);
+        const markerPath = path.join(sessionHome, MACOS_KEYCHAIN_MARKER_REL);
+        const readyPath = path.join(sessionHome, MACOS_KEYCHAIN_READY_REL);
+        expect(existsSync(kcPath)).toBe(true);
+        expect(existsSync(markerPath)).toBe(true);
+        expect(existsSync(readyPath)).toBe(false);
+        expect(existsSync(prefPath)).toBe(failCommand === 'list-keychains');
+
+        const originalPassword = readFileSync(markerPath, 'utf8').trim();
+        expect(originalPassword.length).toBeGreaterThan(0);
+        const firstCalls = readFileSync(logFile, 'utf8').trim().split('\n');
+        expect(firstCalls).not.toContain(`unlock-keychain -p ${originalPassword} ${kcPath}`);
+
+        writeFileSync(logFile, '');
+        const second = spawnSync(launcher, [], {
+          env: { ...process.env, HOME: sessionHome },
+          encoding: 'utf8',
+        });
+        expect(second.status).toBe(0);
+        expect(second.stderr).toBe('');
+        expect(existsSync(readyPath)).toBe(true);
+        expect(readFileSync(markerPath, 'utf8').trim()).toBe(originalPassword);
+
+        const retryCalls = readFileSync(logFile, 'utf8').trim().split('\n');
+        expect(retryCalls).toEqual([
+          `set-keychain-settings ${kcPath}`,
+          `default-keychain -d user -s ${kcPath}`,
+          `list-keychains -d user -s ${kcPath}`,
+          `unlock-keychain -p ${originalPassword} ${kcPath}`,
+        ]);
+      }
+    },
+  );
+
+  posixTest(
+    'fails open without mutating when lock contention outlasts the retry window',
+    () => {
+      const root = makeTempDir('od-kc-shell-lock-timeout-');
+      const { logFile, fakeSecurity, fakeOpenCode } = setupFakeToolchain(root);
+      const sessionRoot = path.join(root, '.amr', 'opencode-sessions');
+      const sessionHome = path.join(sessionRoot, 'contended-session');
+      const lockPath = path.join(sessionHome, MACOS_KEYCHAIN_LOCK_REL);
+      mkdirSync(lockPath, { recursive: true, mode: 0o700 });
+
+      const launcher = path.join(root, 'launcher.sh');
+      writeFileSync(
+        launcher,
+        buildAmrMacKeychainLauncher({
+          opencodeBin: fakeOpenCode,
+          sessionRoots: [sessionRoot],
+          securityBin: fakeSecurity,
+        }),
+        { mode: 0o700 },
+      );
+      chmodSync(launcher, 0o700);
+
+      const res = spawnSync(launcher, ['run'], {
+        env: { ...process.env, HOME: sessionHome },
+        encoding: 'utf8',
+      });
+
+      expect(res.status).toBe(0);
+      expect(res.stdout).toContain('ARG=run');
+      expect(res.stderr).toContain(
+        'OpenDesign: could not initialize isolated macOS session keychain',
+      );
+      expect(existsSync(logFile)).toBe(false);
+      expect(existsSync(lockPath)).toBe(true);
+      expect(existsSync(path.join(sessionHome, MACOS_KEYCHAIN_MARKER_REL))).toBe(false);
+      expect(existsSync(path.join(sessionHome, MACOS_KEYCHAIN_DB_REL))).toBe(false);
+      expect(existsSync(path.join(sessionHome, MACOS_KEYCHAIN_PREFERENCES_REL))).toBe(false);
+      expect(existsSync(path.join(sessionHome, MACOS_KEYCHAIN_READY_REL))).toBe(false);
+    },
+  );
 });
 
 describe('ensureMacOsIsolatedKeychain', () => {
@@ -430,6 +578,96 @@ describe('ensureMacOsIsolatedKeychain', () => {
       }),
     ).toBe(false);
     expect(warn).toHaveBeenCalledOnce();
+  });
+
+  test('persists password before create-keychain and recovers from mid-sequence failures on retry', () => {
+    for (const failCommand of ['set-keychain-settings', 'list-keychains'] as const) {
+      const dir = makeTempDir(`od-kc-ensure-retry-${failCommand}-`);
+      const isolatedHome = path.join(dir, 'agent-home');
+      mkdirSync(isolatedHome, { recursive: true });
+      const kcPath = path.join(isolatedHome, MACOS_KEYCHAIN_DB_REL);
+      const prefPath = path.join(isolatedHome, MACOS_KEYCHAIN_PREFERENCES_REL);
+      const markerPath = path.join(isolatedHome, MACOS_KEYCHAIN_MARKER_REL);
+      const readyPath = path.join(isolatedHome, MACOS_KEYCHAIN_READY_REL);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      const calls: string[][] = [];
+      let shouldFail = true;
+      let passwordSeenAtCreate: string | null = null;
+
+      const execSecurity = (args: readonly string[]) => {
+        calls.push([...args]);
+        if (args[0] === 'create-keychain') {
+          expect(existsSync(markerPath)).toBe(true);
+          passwordSeenAtCreate = readFileSync(markerPath, 'utf8').trim();
+          expect(passwordSeenAtCreate).toBe(args[2]);
+          writeFileSync(args[args.length - 1]!, '');
+        } else if (args[0] === 'default-keychain') {
+          writeFileSync(prefPath, '');
+        }
+        if (shouldFail && args[0] === failCommand) {
+          shouldFail = false;
+          throw new Error(`injected failure at ${failCommand}`);
+        }
+      };
+
+      expect(
+        ensureMacOsIsolatedKeychain(isolatedHome, {
+          platform: 'darwin',
+          hostHome: '/Users/real-host',
+          execSecurity,
+        }),
+      ).toBe(false);
+      expect(warn).toHaveBeenCalledOnce();
+      expect(passwordSeenAtCreate).toMatch(/^[0-9a-f]{32}$/);
+      expect(existsSync(kcPath)).toBe(true);
+      expect(existsSync(markerPath)).toBe(true);
+      expect(existsSync(readyPath)).toBe(false);
+      expect(existsSync(prefPath)).toBe(failCommand === 'list-keychains');
+
+      calls.length = 0;
+      expect(
+        ensureMacOsIsolatedKeychain(isolatedHome, {
+          platform: 'darwin',
+          hostHome: '/Users/real-host',
+          execSecurity,
+        }),
+      ).toBe(true);
+      expect(existsSync(readyPath)).toBe(true);
+      expect(readFileSync(markerPath, 'utf8').trim()).toBe(passwordSeenAtCreate);
+      expect(calls).toEqual([
+        ['set-keychain-settings', kcPath],
+        ['default-keychain', '-d', 'user', '-s', kcPath],
+        ['list-keychains', '-d', 'user', '-s', kcPath],
+        ['unlock-keychain', '-p', passwordSeenAtCreate!, kcPath],
+      ]);
+      warn.mockRestore();
+    }
+  });
+
+  test('fails open without mutating when lock contention outlasts the retry window', () => {
+    const dir = makeTempDir('od-kc-ensure-lock-timeout-');
+    const isolatedHome = path.join(dir, 'agent-home');
+    const lockPath = path.join(isolatedHome, MACOS_KEYCHAIN_LOCK_REL);
+    mkdirSync(lockPath, { recursive: true, mode: 0o700 });
+    const execSecurity = vi.fn();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    expect(
+      ensureMacOsIsolatedKeychain(isolatedHome, {
+        platform: 'darwin',
+        hostHome: '/Users/real-host',
+        execSecurity,
+      }),
+    ).toBe(false);
+
+    expect(warn).toHaveBeenCalledOnce();
+    expect(execSecurity).not.toHaveBeenCalled();
+    expect(existsSync(lockPath)).toBe(true);
+    expect(existsSync(path.join(isolatedHome, MACOS_KEYCHAIN_MARKER_REL))).toBe(false);
+    expect(existsSync(path.join(isolatedHome, MACOS_KEYCHAIN_DB_REL))).toBe(false);
+    expect(existsSync(path.join(isolatedHome, MACOS_KEYCHAIN_PREFERENCES_REL))).toBe(false);
+    expect(existsSync(path.join(isolatedHome, MACOS_KEYCHAIN_READY_REL))).toBe(false);
   });
 });
 
