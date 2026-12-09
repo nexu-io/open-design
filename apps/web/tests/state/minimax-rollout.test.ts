@@ -6,7 +6,7 @@ import { DEFAULT_CONFIG, KNOWN_PROVIDERS, defaultKnownProviderModel, loadConfig,
 import { mergeProviderModelOptions } from '../../src/components/providerModelsCache';
 import { resolveByokModelPreference } from '../../src/components/byok/validation';
 
-const current = ['MiniMax-M3.1-Flash', 'MiniMax-M3'];
+const current = ['MiniMax-M3.1-Flash', 'MiniMax-M4', 'MiniMax-M3'];
 const options = (ids: string[]) => ids.map((id) => ({ id, label: id }));
 
 beforeEach(() => {
@@ -24,7 +24,7 @@ describe('MiniMax ordinary text choices', () => {
   it('exposes only current MiniMax models in built-in protocol and provider suggestions', () => {
     const lists = [...KNOWN_PROVIDERS.map((p) => p.preferredModels), ...Object.values(SUGGESTED_MODELS_BY_PROTOCOL)];
     for (const list of lists) {
-      expect(list.filter((id) => /minimax/i.test(id)).every((id) => /^minimax-m3(?:\.1-flash)?$/i.test(id))).toBe(true);
+      expect(list.filter((id) => /minimax/i.test(id)).every((id) => /^minimax-(?:m3(?:\.1-flash)?|m4)$/i.test(id))).toBe(true);
     }
   });
 
@@ -48,7 +48,7 @@ describe('MiniMax ordinary text choices', () => {
       });
     }
   });
-  it('defaults all four direct endpoints to Flash, followed only by M3', () => {
+  it('defaults all four direct endpoints to Flash, followed by M4 and M3', () => {
     const providers = KNOWN_PROVIDERS.filter((p) => p.label.startsWith('MiniMax'));
     expect(providers).toHaveLength(4);
     for (const provider of providers) {
@@ -60,7 +60,7 @@ describe('MiniMax ordinary text choices', () => {
 
   it('does not restore older text models from provider discovery', () => {
     expect(mergeProviderModelOptions(options([
-      'MiniMax-M2.7', 'MiniMax-M3', 'MiniMax-M2.5-highspeed',
+      'MiniMax-M2.7', 'MiniMax-M3', 'MiniMax-M4', 'MiniMax-M2.5-highspeed',
       'MiniMax-M3.1-Flash', 'MiniMax-Text-01',
     ]), current).map((m) => m.id)).toEqual(current);
   });

@@ -30,7 +30,7 @@ export function providerModelsCacheKey(
 export function isSuggestedTextModel(id: string): boolean {
   const model = id.trim().split('/').pop() ?? '';
   if (!/^minimax-(?:m\d|text)/i.test(model)) return true;
-  return /^minimax-m3(?:\.1-flash)?(?::free|-cloud)?$/i.test(model);
+  return /^minimax-(?:m4|m3(?:\.1-flash)?(?::free|-cloud)?)$/i.test(model);
 }
 
 export function mergeProviderModelOptions(
@@ -47,12 +47,11 @@ export function mergeProviderModelOptions(
   };
   for (const model of fetchedModels) add(model);
   for (const id of suggestedModelIds) add({ id, label: id });
-  // Keep other providers in their original order, but put Flash before M3
+  // Keep other providers in their original order, but put Flash, M4 and M3 in preference order
   // even when discovery returns M3 first. Preserve fetched labels/metadata.
-  const isMiniMax = (model: ProviderModelOption) => /(?:^|\/)minimax-m3/i.test(model.id);
-  const minimax = out.filter(isMiniMax).sort((a, b) =>
-    Number(/m3\.1-flash/i.test(b.id)) - Number(/m3\.1-flash/i.test(a.id)),
-  );
+  const isMiniMax = (model: ProviderModelOption) => /(?:^|\/)minimax-m[34]/i.test(model.id);
+  const rank = (id: string) => /m3\.1-flash/i.test(id) ? 0 : /minimax-m4$/i.test(id) ? 1 : 2;
+  const minimax = out.filter(isMiniMax).sort((a, b) => rank(a.id) - rank(b.id));
   let index = 0;
   return out.map((model) => isMiniMax(model) ? minimax[index++]! : model);
 }
