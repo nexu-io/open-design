@@ -71,7 +71,11 @@ else
   exit 1
 fi
 
-RUNTIME="${COMPOSE_CMD%% *}"
+# The container CLI for inspect/ps/rm/volume calls (not the compose wrapper).
+case "$COMPOSE_CMD" in
+  podman*) RUNTIME="podman" ;;
+  *)       RUNTIME="docker" ;;
+esac
 
 NON_INTERACTIVE=0
 KEEP_DATA=0
@@ -102,19 +106,42 @@ printf "${BOLD}  └────────────────────
 printf "\n"
 
 # ---------------------------------------------------------------------------
-# Find data volume (Compose prepends project name)
+# Ownership: only resources this deployment's Compose project created
 # ---------------------------------------------------------------------------
+# Compose labels every container and volume it creates with the project
+# name. A container or volume that merely shares a name (created by hand,
+# or by another project) carries no matching label and is never touched.
 CONTAINER_NAME="${COMPOSE_CONTAINER_NAME:-open-design}"
 VOLUME_BASE="${COMPOSE_VOLUME_NAME:-open_design_data}"
 PROJECT_NAME="${COMPOSE_PROJECT_NAME:-open-design}"
+PROJECT_LABEL="com.docker.compose.project"
+SERVICE_NAME="open-design"
 
+# IDs of this project's open-design containers, running or stopped.
+own_container_ids() {
+  $RUNTIME ps -aq \
+    --filter "label=${PROJECT_LABEL}=${PROJECT_NAME}" \
+    --filter "label=com.docker.compose.service=${SERVICE_NAME}" 2>/dev/null || true
+}
+
+# True when volume $1 exists and was created by this Compose project.
+is_own_volume() {
+  _owner="$($RUNTIME volume inspect -f "{{ index .Labels \"${PROJECT_LABEL}\" }}" "$1" 2>/dev/null)" || return 1
+  [ "$_owner" = "$PROJECT_NAME" ]
+}
+
+# Find data volume (Compose prepends project name)
 DATA_VOLUME=""
 for _vol in "${PROJECT_NAME}_${VOLUME_BASE}" "${VOLUME_BASE}"; do
-  if $RUNTIME volume inspect "$_vol" >/dev/null 2>&1; then
+  if is_own_volume "$_vol"; then
     DATA_VOLUME="$_vol"
     break
+  elif $RUNTIME volume inspect "$_vol" >/dev/null 2>&1; then
+    warn "Volume '${_vol}' was not created by this OpenDesign install (project ${PROJECT_NAME}); leaving it."
   fi
 done
+
+OWN_CONTAINERS="$(own_container_ids)"
 
 # ---------------------------------------------------------------------------
 # Backup user data
@@ -127,9 +154,10 @@ _do_backup() {
 
   step "Backing up user data to ${_dest}..."
 
-  # Try container cp first (works if container exists, running or stopped)
-  if $RUNTIME inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
-    $RUNTIME cp "$CONTAINER_NAME":/app/.od/. "$_dest/" 2>/dev/null
+  # Try container cp first (works if our container exists, running or stopped)
+  _own_id="$(printf '%s\n' "$OWN_CONTAINERS" | head -n 1)"
+  if [ -n "$_own_id" ]; then
+    $RUNTIME cp "$_own_id":/app/.od/. "$_dest/" 2>/dev/null || true
   fi
 
   # If container cp didn't work or container doesn't exist, use temp container
@@ -184,18 +212,32 @@ fi
 # ---------------------------------------------------------------------------
 # Stop and remove containers
 # ---------------------------------------------------------------------------
-if $COMPOSE_CMD "${COMPOSE_FILES[@]}" ps -q 2>/dev/null | grep -q .; then
-  step "Stopping containers..."
-  $COMPOSE_CMD "${COMPOSE_FILES[@]}" down
-  ok "Containers stopped."
+# `compose down` only acts on this project's containers, running or stopped,
+# and is a no-op when there are none.
+step "Stopping and removing containers..."
+if ! $COMPOSE_CMD "${COMPOSE_FILES[@]}" down; then
+  warn "compose down failed; removing this install's labelled containers directly."
+fi
+
+# Anything of ours that survived (e.g. a compose file that no longer matches)
+_leftover="$(own_container_ids)"
+if [ -n "$_leftover" ]; then
+  # shellcheck disable=SC2086 # one ID per word
+  $RUNTIME rm -f $_leftover >/dev/null 2>&1 || true
+fi
+
+if [ -n "$(own_container_ids)" ]; then
+  warn "Some containers of project ${PROJECT_NAME} could not be removed."
+elif [ -n "$OWN_CONTAINERS" ]; then
+  ok "Containers removed."
 else
-  # Try removing stopped container directly
-  if $RUNTIME inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
-    step "Removing stopped container..."
-    $RUNTIME rm -f "$CONTAINER_NAME" 2>/dev/null || true
-  else
-    step "No containers found."
-  fi
+  step "No containers found."
+fi
+
+# A same-named container without our labels belongs to someone else.
+if _named_owner="$($RUNTIME container inspect -f "{{ index .Config.Labels \"${PROJECT_LABEL}\" }}" "$CONTAINER_NAME" 2>/dev/null)" \
+  && [ "$_named_owner" != "$PROJECT_NAME" ]; then
+  warn "Container '${CONTAINER_NAME}' was not created by this OpenDesign install (project ${PROJECT_NAME}); leaving it."
 fi
 
 # Remove data volume (unless --keep-data)
@@ -223,7 +265,7 @@ fi
 printf "\n"
 printf "${BOLD}${GREEN}  ── Uninstall Complete ────────────────────────────${RESET}\n"
 printf "\n"
-if [ "$KEEP_DATA" = "1" ]; then
+if [ "$KEEP_DATA" = "1" ] && [ -n "$DATA_VOLUME" ]; then
   info "Data volume was preserved."
   step "Remove it manually: $RUNTIME volume rm $DATA_VOLUME"
 elif [ -n "$BACKUP_DIR" ] && [ -d "$BACKUP_DIR" ]; then

@@ -161,7 +161,7 @@ bash deploy/scripts/uninstall.sh --keep-data
 ```
 
 The uninstaller:
-1. Stops and removes containers (`docker compose down`), then removes persistent daemon storage separately.
+1. Stops and removes this deployment's containers (`docker compose down`), then removes persistent daemon storage separately. It only removes containers and volumes that this deployment's Compose project created: a container or volume that merely has the same name is left alone, with a warning.
 2. On Linux: disables and removes the systemd unit.
 3. Removes `deploy/.env`.
 
