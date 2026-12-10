@@ -11,6 +11,21 @@
 // and free of @open-design/sidecar-proto so it can be unit-tested
 // without booting the daemon.
 
+export function normalizePublicBaseUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || !URL.canParse(trimmed)) return null;
+  const parsed = new URL(trimmed);
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) return null;
+  const pathname = parsed.pathname.replace(/\/+$/, '');
+  return `${parsed.origin}${pathname}`;
+}
+
+export function publicBaseUrlFromEnv(env: NodeJS.ProcessEnv = process.env): string | null {
+  return normalizePublicBaseUrl(env.OD_PUBLIC_BASE_URL);
+}
+
 export interface BuildMcpInstallPayloadInputs {
   cliPath: string;
   cliExists: boolean;
@@ -35,6 +50,12 @@ export interface BuildMcpInstallPayloadInputs {
    *  and the chat history for the run. Null when the daemon was
    *  launched without a known web port (CLI-only / headless). */
   webBaseUrl?: string | null;
+  /** Optional validated public base URL configured on the daemon
+   *  (e.g. via `OD_PUBLIC_BASE_URL`). When valid, forwarded in `env`
+   *  and advertised as both `publicBaseUrl` and `webBaseUrl` so
+   *  independently launched MCP clients emit externally reachable
+   *  `studioUrl` and `previewUrl` links. */
+  publicBaseUrl?: string | null;
 }
 
 export interface McpInstallPayload {
@@ -46,6 +67,8 @@ export interface McpInstallPayload {
    *  known. MCP clients use this plus run/project context to build a
    *  studio deep link the outer agent can hand back to the user. */
   webBaseUrl: string | null;
+  /** Validated public base URL configured on the daemon, when set. */
+  publicBaseUrl: string | null;
   platform: NodeJS.Platform;
   cliExists: boolean;
   nodeExists: boolean;
@@ -72,12 +95,16 @@ export function buildMcpInstallPayload(
   // does not inherit the packaged app's environment. Without this,
   // `od mcp` falls back to `<cwd>/.od/...` which is the read-only
   // macOS app bundle for packaged installs and trips EPERM. Issue #848.
+  const publicBaseUrl = normalizePublicBaseUrl(inputs.publicBaseUrl);
   const env: Record<string, string> = {
     OD_DATA_DIR: inputs.dataDir,
     ...inputs.sidecarEnv,
   };
   if (inputs.electronAsNode) {
     env.ELECTRON_RUN_AS_NODE = '1';
+  }
+  if (publicBaseUrl) {
+    env.OD_PUBLIC_BASE_URL = publicBaseUrl;
   }
   // Sidecar mode: omit --daemon-url so the spawned `od mcp` discovers
   // the live URL through its inherited client on every spawn, surviving
@@ -91,15 +118,14 @@ export function buildMcpInstallPayload(
         '--daemon-url',
         `http://127.0.0.1:${inputs.port}`,
       ];
+  const rawWebBaseUrl = normalizePublicBaseUrl(inputs.webBaseUrl);
   return {
     command: inputs.execPath,
     args,
     env,
     daemonUrl: `http://127.0.0.1:${inputs.port}`,
-    webBaseUrl:
-      typeof inputs.webBaseUrl === 'string' && inputs.webBaseUrl.length > 0
-        ? inputs.webBaseUrl
-        : null,
+    webBaseUrl: publicBaseUrl ?? rawWebBaseUrl,
+    publicBaseUrl,
     // Surface platform so the install panel can localize path hints
     // (~/.cursor vs %USERPROFILE%\.cursor) and keyboard shortcuts
     // (Cmd vs Ctrl).

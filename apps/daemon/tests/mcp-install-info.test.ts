@@ -6,7 +6,7 @@ import express from 'express';
 import { SIDECAR_ENV } from '@open-design/sidecar-proto';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { isLocalSameOrigin } from '../src/origin-validation.js';
-import { buildMcpInstallPayload } from '../src/mcp-install-info.js';
+import { buildMcpInstallPayload, publicBaseUrlFromEnv } from '../src/mcp-install-info.js';
 
 // The install-info endpoint is a self-contained handler that resolves
 // absolute paths to node + cli.js so the Settings → MCP server panel
@@ -42,6 +42,7 @@ interface InstallInfoPayload {
   nodeExists: boolean;
   buildHint: string | null;
   webBaseUrl: string | null;
+  publicBaseUrl: string | null;
 }
 
 interface InstallInfoApp extends express.Express {
@@ -60,6 +61,7 @@ function makeInstallInfoApp({ cliPath, port, env = {}, sidecarEnv = {}, dataDir 
     t: number;
     payload: object;
     webPort: string | null;
+    publicBaseUrl: string | null;
   } | null = null;
   let resolveCalls = 0;
 
@@ -69,9 +71,11 @@ function makeInstallInfoApp({ cliPath, port, env = {}, sidecarEnv = {}, dataDir 
     }
     const now = Date.now();
     const webPort = env[SIDECAR_ENV.WEB_PORT] ?? null;
+    const publicBaseUrl = publicBaseUrlFromEnv(env);
     if (
       cache
       && cache.webPort === webPort
+      && cache.publicBaseUrl === publicBaseUrl
       && now - cache.t < TTL_MS
     ) {
       return res.json(cache.payload);
@@ -91,9 +95,11 @@ function makeInstallInfoApp({ cliPath, port, env = {}, sidecarEnv = {}, dataDir 
       if (value != null && value.length > 0) inheritedSidecarEnv[key] = value;
     }
     const webPortNum = webPort == null ? Number.NaN : Number(webPort);
-    const webBaseUrl = Number.isFinite(webPortNum) && webPortNum > 0
-      ? `http://127.0.0.1:${webPortNum}`
-      : null;
+    const webBaseUrl =
+      publicBaseUrl
+      ?? (Number.isFinite(webPortNum) && webPortNum > 0
+        ? `http://127.0.0.1:${webPortNum}`
+        : null);
     const payload = buildMcpInstallPayload({
       cliPath,
       cliExists: fs.existsSync(cliPath),
@@ -106,8 +112,9 @@ function makeInstallInfoApp({ cliPath, port, env = {}, sidecarEnv = {}, dataDir 
       isSidecarMode,
       sidecarEnv: inheritedSidecarEnv,
       webBaseUrl,
+      publicBaseUrl,
     });
-    cache = { t: now, payload, webPort };
+    cache = { t: now, payload, webPort, publicBaseUrl };
     res.json(payload);
   });
 
@@ -374,6 +381,32 @@ describe('GET /api/mcp/install-info', () => {
       expect(body.args).toContain('--daemon-url');
     } finally {
       await new Promise<void>((done) => server?.close(() => done()));
+    }
+  });
+
+  it('forwards and advertises validated OD_PUBLIC_BASE_URL in install-info and env', async () => {
+    const env: NodeJS.ProcessEnv = {
+      [SIDECAR_ENV.WEB_PORT]: '64248',
+      OD_PUBLIC_BASE_URL: 'https://studio.example.com/design///',
+    };
+    const { port, server } = await startHarness(cliPath, env, dataDir);
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/api/mcp/install-info`);
+      const body = await readInstallInfo(res);
+      expect(body.publicBaseUrl).toBe('https://studio.example.com/design');
+      expect(body.webBaseUrl).toBe('https://studio.example.com/design');
+      expect(body.env.OD_PUBLIC_BASE_URL).toBe('https://studio.example.com/design');
+
+      // Invalid OD_PUBLIC_BASE_URL is rejected and falls back to OD_WEB_PORT immediately.
+      env.OD_PUBLIC_BASE_URL = 'https://user:pass@studio.example.com/design';
+      const afterInvalid = await readInstallInfo(
+        await fetch(`http://127.0.0.1:${port}/api/mcp/install-info`),
+      );
+      expect(afterInvalid.publicBaseUrl).toBeNull();
+      expect(afterInvalid.webBaseUrl).toBe('http://127.0.0.1:64248');
+      expect(afterInvalid.env.OD_PUBLIC_BASE_URL).toBeUndefined();
+    } finally {
+      await new Promise<void>((done) => server.close(() => done()));
     }
   });
 });

@@ -1,7 +1,11 @@
 import type { Express } from 'express';
 import fs from 'node:fs';
 import { SIDECAR_ENV } from '@open-design/sidecar-proto';
-import { buildMcpInstallPayload, type McpInstallPayload } from './mcp-install-info.js';
+import {
+  buildMcpInstallPayload,
+  publicBaseUrlFromEnv,
+  type McpInstallPayload,
+} from './mcp-install-info.js';
 import { installCodexMcp, probeCodexInstall, refreshOwnedCodexMcp, uninstallCodexMcp } from './codex-cli.js';
 import { isManagedMcpBootstrapEnv } from './mcp-bootstrap.js';
 import { isCodexRegistrationOwnedBy, managedMcpRegistrationEnv } from './mcp-managed-registration.js';
@@ -34,6 +38,7 @@ export function registerMcpRoutes(app: Express, ctx: RegisterMcpRoutesDeps) {
     t: number;
     payload: object;
     webPort: string | null;
+    publicBaseUrl: string | null;
   } | null = null;
 
   // Resolve the install snippet for the current daemon. Shared by the
@@ -67,11 +72,14 @@ export function registerMcpRoutes(app: Express, ctx: RegisterMcpRoutesDeps) {
     // CLI-only / headless launches set neither and webBaseUrl falls
     // through as null — MCP clients then just omit the studio deep
     // link from their responses.
+    const publicBaseUrl = publicBaseUrlFromEnv();
     const webPortRaw = process.env[SIDECAR_ENV.WEB_PORT];
     const webPortNum = webPortRaw ? Number(webPortRaw) : Number.NaN;
-    const webBaseUrl = Number.isFinite(webPortNum) && webPortNum > 0
-      ? `http://127.0.0.1:${webPortNum}`
-      : null;
+    const webBaseUrl =
+      publicBaseUrl
+      ?? (Number.isFinite(webPortNum) && webPortNum > 0
+        ? `http://127.0.0.1:${webPortNum}`
+        : null);
     return buildMcpInstallPayload({
       cliPath,
       cliExists: fs.existsSync(cliPath),
@@ -90,6 +98,7 @@ export function registerMcpRoutes(app: Express, ctx: RegisterMcpRoutesDeps) {
       isSidecarMode,
       sidecarEnv,
       webBaseUrl,
+      publicBaseUrl,
     });
   }
 
@@ -99,15 +108,17 @@ export function registerMcpRoutes(app: Express, ctx: RegisterMcpRoutesDeps) {
     }
     const now = Date.now();
     const webPort = process.env[SIDECAR_ENV.WEB_PORT] ?? null;
+    const publicBaseUrl = publicBaseUrlFromEnv();
     if (
       installInfoCache
       && installInfoCache.webPort === webPort
+      && installInfoCache.publicBaseUrl === publicBaseUrl
       && now - installInfoCache.t < INSTALL_INFO_TTL_MS
     ) {
       return res.json(installInfoCache.payload);
     }
     const payload = computeInstallPayload();
-    installInfoCache = { t: now, payload, webPort };
+    installInfoCache = { t: now, payload, webPort, publicBaseUrl };
     res.json(payload);
   });
 
@@ -397,9 +408,9 @@ export function registerMcpRoutes(app: Express, ctx: RegisterMcpRoutesDeps) {
 }
 
 function getPublicBaseUrl(req: any) {
-  const env = process.env.OD_PUBLIC_BASE_URL;
-  if (env && /^https?:\/\//i.test(env)) {
-    return env.replace(/\/+$/u, '');
+  const env = publicBaseUrlFromEnv();
+  if (env) {
+    return env;
   }
   const proto = req.protocol || 'http';
   const host = req.get('host');
