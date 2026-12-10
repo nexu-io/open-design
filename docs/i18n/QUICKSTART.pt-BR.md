@@ -8,10 +8,14 @@ Rode o produto inteiro localmente.
 
 - **Node.js:** `~24` (Node 24.x). O repo força isso via `package.json#engines`.
 - **pnpm:** `10.33.x`. O repo fixa `pnpm@10.33.2` via `packageManager`; use Corepack para selecionar a versão fixada automaticamente.
-- **SO:** macOS, Linux e WSL2 são os caminhos principais. Windows nativo costuma funcionar para a maioria dos fluxos, mas WSL2 é a base mais segura.
+- **SO:** macOS, Linux e WSL2 são as principais opções. Se as CLIs de agente forem executadas no WSL2, siga o [guia de configuração do WSL2](../../docs/wsl-setup.md). O Windows nativo também é compatível. Para problemas comuns de configuração no PowerShell, veja o [guia de solução de problemas no Windows](../../docs/windows-troubleshooting.md).
 - **CLI de agente local (opcional):** O OpenDesign mantém um registro de runtimes locais, incluindo Claude Code, Codex, Devin for Terminal, OpenCode, Cursor Agent, Qwen, Qoder CLI, GitHub Copilot CLI e outros. A lista atual fica em [`apps/daemon/src/runtimes/registry.ts`](../../apps/daemon/src/runtimes/registry.ts). Sem nenhum instalado, use um runtime BYOK configurado em Settings.
 
-`nvm` / `fnm` são ferramentas opcionais de conveniência, não são parte obrigatória do setup do projeto. Se você usa um deles, instale/selecione o Node 24 antes de rodar pnpm:
+### CLI de agente local e PATH
+
+O daemon procura executáveis no **`PATH`** e nos diretórios mais comuns das ferramentas do usuário. Se você instalou uma CLI com **`npm install -g`** ou **Homebrew** e ela ainda aparece como *não instalada*, talvez o app tenha sido iniciado com um `PATH` que não inclui o diretório global `bin` do npm ou do Homebrew. Isso é comum no macOS quando o app é aberto fora de um shell de login. Confirme que o diretório do executável está no `PATH` do processo que executa o daemon. Depois, em **Modelos e provedores → CLI local**, clique em **Reescanear**.
+
+[`nvm`](https://github.com/nvm-sh/nvm) e [`fnm`](https://github.com/Schniz/fnm) são opcionais. Se você usa um deles, instale e selecione o Node 24 antes de rodar o pnpm:
 
 ```bash
 # nvm
@@ -326,7 +330,7 @@ open-design/
 
 ## Solução de problemas
 
-- **"no agents found on PATH"** — instale um dos runtimes locais registrados em [`apps/daemon/src/runtimes/registry.ts`](../../apps/daemon/src/runtimes/registry.ts), confirme que o executável está visível para o daemon e use **Rescan** em **Models & providers → Local CLI**. Ou configure um runtime BYOK em Settings.
+- **"no agents found on PATH"** — instale um dos runtimes locais registrados em [`apps/daemon/src/runtimes/registry.ts`](../../apps/daemon/src/runtimes/registry.ts), confirme que o executável está visível para o daemon e clique em **Reescanear** em **Modelos e provedores → CLI local**. Ou configure um runtime BYOK em Settings.
 - **daemon 500 em /api/chat** — confira o terminal do daemon para a tail de stderr; geralmente o CLI rejeitou os args. CLIs diferentes aceitam formatos de argv diferentes; veja a definição correspondente em `apps/daemon/src/runtimes/defs/` se precisar ajustar.
 - **geração de mídia diz que `OD_BIN` está faltando ou que a URL do daemon é `:0`** — rode as verificações do dispatcher de mídia acima. Não retome a sessão antiga do CLI; reabra o projeto pelo app OpenDesign para o daemon injetar variáveis `OD_*` novas.
 - **Codex carrega muito contexto de plugin** — suba o OpenDesign com `OD_CODEX_DISABLE_PLUGINS=1 pnpm tools-dev` para que processos Codex spawnados pelo daemon rodem com `--disable plugins`.
