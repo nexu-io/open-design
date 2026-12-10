@@ -2435,9 +2435,8 @@ export function createFinalizedMessageTelemetryReporter({
         analyticsContext: options.analyticsContext,
         conversationId: options.conversationId ?? saved.conversationId,
         delivery: {
-          langfuse_expected: true,
-          langfuse_delivery_status: 'failed',
-          langfuse_drop_reason: 'network_error',
+          langfuse_expected: false,
+          langfuse_delivery_status: 'not_expected',
         },
         projectId: options.projectId,
         reportTrigger: options.reportTrigger,
@@ -2449,23 +2448,9 @@ export function createFinalizedMessageTelemetryReporter({
       return;
     }
     const reportTrigger = options.reportTrigger ?? 'final_message';
+    // Normal idempotent deduplication for repeated finalized message writes:
+    // do not emit PostHog events (previously hardcoded failed/network_error).
     if (reportedRuns.has(run.id)) {
-      captureResult({
-        analyticsContext: options.analyticsContext,
-        conversationId: options.conversationId ?? saved.conversationId,
-        delivery: {
-          langfuse_expected: true,
-          langfuse_delivery_status: 'failed',
-          langfuse_drop_reason: 'network_error',
-        },
-        projectId: options.projectId,
-        reportTrigger: options.reportTrigger,
-        reportResult: 'skipped',
-        run,
-        runId: run.id,
-        skipReason: 'duplicate_run',
-        status: saved.runStatus,
-      });
       return;
     }
     let taskObservationMode = 'off';
@@ -2521,31 +2506,6 @@ export function createFinalizedMessageTelemetryReporter({
       || typeof existingDelivery?.finalizedAt === 'number'
     ) {
       reportedRuns.add(run.id);
-      const alreadyTerminal = typeof existingDelivery.finalizedAt === 'number';
-      captureResult({
-        analyticsContext: options.analyticsContext,
-        conversationId: options.conversationId ?? saved.conversationId,
-        delivery: {
-          langfuse_expected: alreadyTerminal
-            ? existingDelivery.status !== 'not_expected'
-            : true,
-          langfuse_delivery_status: alreadyTerminal
-            ? existingDelivery.status
-            : 'failed',
-          ...(alreadyTerminal && existingDelivery.dropReason
-            ? { langfuse_drop_reason: existingDelivery.dropReason }
-            : !alreadyTerminal
-              ? { langfuse_drop_reason: 'network_error' }
-              : {}),
-        },
-        projectId: options.projectId,
-        reportTrigger: options.reportTrigger,
-        reportResult: 'skipped',
-        run,
-        runId: run.id,
-        skipReason: 'duplicate_run',
-        status: saved.runStatus,
-      });
       return;
     }
     const deliveryAttempt = design.runs.beginTelemetryDelivery?.(run);
