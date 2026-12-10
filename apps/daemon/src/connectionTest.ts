@@ -38,6 +38,7 @@ import { attachAcpSession } from './agent-protocol/index.js';
 import { attachPiRpcSession } from './agent-protocol/index.js';
 import { attachDshProfileSession } from './agent-protocol/index.js';
 import { createClaudeStreamHandler } from './runtimes/claude-stream.js';
+import { agentCapabilities } from './runtimes/capabilities.js';
 import { diagnoseClaudeCliFailure } from './claude-diagnostics.js';
 import { createCopilotStreamHandler } from './copilot-stream.js';
 import { createJsonEventStreamHandler } from './runtimes/json-event-stream.js';
@@ -938,6 +939,12 @@ function smokeFailureDetail(sample: string): string {
     : 'Provider returned a 2xx response without assistant text';
 }
 
+// `gateway/model` (or `vendor/model`) ids are routing directives resolved by the
+// provider, not local model names that a server can substitute behind our back.
+function isProviderQualifiedModelId(model: string): boolean {
+  return /^[^/\s]+\/.+/.test(model.trim());
+}
+
 function inspectProviderCompletion(
   protocol: ConnectionTestProtocol,
   data: unknown,
@@ -954,6 +961,13 @@ function inspectProviderCompletion(
       // its gateway routes by model name and may echo a normalized id.
       (protocol === 'openai' || protocol === 'senseaudio') &&
       enforceResponseModel &&
+      // A provider-qualified id (`gateway/model`, e.g.
+      // `tokenrouter/deepseek/deepseek-v4.1-flash-1017-free`) is a routing
+      // directive: the gateway resolves it to an upstream id and echoes that
+      // upstream name. The `/v1/models` check above already proved the id is
+      // advertised, so a renamed echo here is expected rather than a
+      // substitution. Only bare, unqualified local ids need the strict match.
+      !isProviderQualifiedModelId(requestedModel) &&
       responseModel &&
       requestedModel &&
       responseModel !== requestedModel
@@ -1076,6 +1090,19 @@ function classifyProviderHttpFailure(
     redactedDetail,
   );
   if (override) return override;
+  if (status === 405) {
+    // The host answered, but not on this path. 405 bodies are usually just
+    // "Method Not Allowed", which tells a user nothing — and gateways commonly
+    // namespace protocols (Bifrost serves Anthropic only at
+    // /anthropic/v1/messages, so /v1/messages is 405 while /v1/models still
+    // lists models). Surface it as a Base URL diagnosis instead of `unknown`.
+    return {
+      kind: 'invalid_base_url',
+      detail:
+        'HTTP 405 Method Not Allowed from the provider: this Base URL path does not accept the API. '
+        + 'Gateways often namespace protocols (for example Anthropic under /anthropic/v1).',
+    };
+  }
   const kind = statusToKind(status, redactedDetail);
   const detail =
     redactedDetail ||
@@ -1317,6 +1344,14 @@ interface ProviderCallShape {
   retryBodyOnUnsupportedMaxTokens?: unknown;
 }
 
+const OPENCODE_V2_TO_V1_PROVIDER_PACKAGE: Record<string, string> = {
+  '@opencode/ai/providers/openai': '@ai-sdk/openai',
+  '@opencode/ai/providers/openai-compatible': '@ai-sdk/openai-compatible',
+  '@opencode/ai/providers/anthropic': '@ai-sdk/anthropic',
+  '@opencode/ai/providers/azure': '@ai-sdk/azure',
+  '@opencode/ai/providers/google': '@ai-sdk/google',
+};
+
 export function resolveOpenAIConnectionTestRunProviderPackage(
   input: Pick<ProviderTestRequest, 'protocol' | 'baseUrl' | 'apiKey' | 'apiVersion' | 'model'>,
 ): string | null {
@@ -1331,12 +1366,25 @@ export function resolveOpenAIConnectionTestRunProviderPackage(
     providerConfig,
     input.model,
   );
-  const providerEntries = byokConfig?.config.provider;
+  // OpenCode 2.x emits `providers` + `package`; 1.x emits `provider` + `npm`.
+  const config = byokConfig?.config as
+    | { provider?: Record<string, unknown>; providers?: Record<string, unknown> }
+    | undefined;
+  const providerEntries = config?.provider ?? config?.providers;
   if (!providerEntries || typeof providerEntries !== 'object') return null;
   const provider = (providerEntries as Record<string, unknown>)[BYOK_OPENCODE_PROVIDER_ID];
   if (!provider || typeof provider !== 'object') return null;
-  const npm = (provider as { npm?: unknown }).npm;
-  return typeof npm === 'string' ? npm : null;
+  const entry = provider as { npm?: unknown; package?: unknown };
+  const providerPackage =
+    typeof entry.npm === 'string'
+      ? entry.npm
+      : typeof entry.package === 'string'
+        ? entry.package
+        : null;
+  if (!providerPackage) return null;
+  // Normalize the 2.x namespace back to the 1.x package names so the caller
+  // keeps a single route table across both OpenCode schemas.
+  return OPENCODE_V2_TO_V1_PROVIDER_PACKAGE[providerPackage] ?? providerPackage;
 }
 
 function openAIChatCompletionsProviderCall(
@@ -2609,8 +2657,13 @@ async function testAgentConnectionInternal(
       // Connection tests should validate the adapter's core CLI path, not
       // fail on unrelated user-installed OpenCode plugins. `opencode run
       // --pure` keeps the smoke test isolated while regular chat runs retain
-      // the user's full plugin environment.
-      if ((input.agentId === 'opencode' || input.agentId === 'mimo') && !args.includes('--pure')) {
+      // the user's full plugin environment. OpenCode v2 removed `--pure`, so
+      // only pass it when the capability probe actually saw the flag.
+      if (
+        (input.agentId === 'opencode' || input.agentId === 'mimo') &&
+        agentCapabilities.get(input.agentId)?.pure === true &&
+        !args.includes('--pure')
+      ) {
         args.push('--pure');
       }
       if ((input.agentId === 'opencode' || input.agentId === 'mimo') && !args.includes('--title')) {

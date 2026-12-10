@@ -2,7 +2,9 @@ import { DEFAULT_MODEL_OPTION } from './shared.js';
 import {
   OPENCODE_PERMISSION_CAPABILITY,
   appendOpenCodePermissionBypass,
+  appendOpenCodeStandaloneServer,
   appendOpenCodeWorkspaceDir,
+  openCodeVersionCapabilities,
 } from '../opencode-permissions.js';
 import { getRememberedLiveModels } from '../models.js';
 import type { RuntimeAgentDef, RuntimeModelOption } from '../types.js';
@@ -112,6 +114,7 @@ export const opencodeAgentDef = {
     fallbackBins: ['opencode'],
     versionArgs: ['--version'],
     ...OPENCODE_PERMISSION_CAPABILITY,
+    versionCapabilities: openCodeVersionCapabilities,
     // `opencode models` prints `provider/model` per line. Real-world
     // `opencode models` calls can take >8s (network round-trip to the
     // provider registry), so the previous 8s budget timed out and fell back
@@ -119,7 +122,12 @@ export const opencodeAgentDef = {
     // 15s matches the listModels budget the rest of the agent defs use
     // (devin, hermes, kiro, kilo, kimi, trae-cli, vibe, reasonix).
     listModels: {
-      args: ['models', '--verbose'],
+      // `--verbose` adds each model's variant metadata, but 2.x removed the
+      // flag ("Unrecognized flag: --verbose in command opencode models"), so a
+      // static array either loses v1 variants or kills the v2 catalog. Pick by
+      // detected major; the caller also retries without any flag the installed
+      // build reports as unrecognized.
+      args: (caps) => (caps?.openCodeV2 ? ['models'] : ['models', '--verbose']),
       parse: parseOpenCodeModels,
       timeoutMs: 15_000,
     },
@@ -142,7 +150,12 @@ export const opencodeAgentDef = {
         'json',
       ];
       appendOpenCodePermissionBypass(args, 'opencode');
-      appendOpenCodeWorkspaceDir(args, runtimeContext.cwd);
+      // Regular runs receive the same run-scoped config (MCP servers,
+      // directory grants) as BYOK. Without `--standalone` a 2.x CLI reuses the
+      // user's background server, which never sees it, and the run silently
+      // loses its tools and permissions.
+      appendOpenCodeStandaloneServer(args, 'opencode');
+      appendOpenCodeWorkspaceDir(args, runtimeContext.cwd, 'opencode');
       // Capture-style resume: OpenCode mints its own session id (reported on
       // the stream as `sessionID`, e.g. `ses_...`). On a follow-up turn the
       // daemon continues that session with `-s <id>` instead of re-sending the

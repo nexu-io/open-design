@@ -517,6 +517,8 @@ import {
 import { readOpenCodeServiceFailure } from './runtimes/opencode-log.js';
 import { applyOpenCodeEventPlugin } from './runtimes/opencode-event-plugin.js';
 import { resolveOpenCodeEditBaseDirs } from './runtimes/opencode-permissions.js';
+import { createOpenCodeConfigHome, releaseOpenCodeConfigHome } from './runtimes/opencode-permissions.js';
+import { stripKeysCaseInsensitive } from './runtimes/env.js';
 import { createAgentStderrVisibilityFilter } from './amr-stderr-filter.js';
 import { createQoderStreamHandler } from './runtimes/qoder-stream.js';
 import { subscribe as subscribeFileEvents } from './project-watchers.js';
@@ -11771,6 +11773,22 @@ export async function startServer({
       );
     if (!def.bin)
       return failRun('AGENT_UNAVAILABLE', 'agent has no binary');
+    // The BYOK provider config schema and the launch argv both depend on the
+    // installed CLI's major version. Resolve the selected executable's version
+    // and capabilities *before* either is built: a run that arrives before
+    // background detection finishes otherwise reads an empty cache and emits
+    // the previous major's config while argv may already use the new dialect.
+    // Only BYOK needs this before the response: its provider config is built
+    // here, above the shared `buildArgs` probe further below. Regular runs get
+    // the same capability resolution immediately before `buildArgs`.
+    if (def.id === 'byok-opencode') {
+      const runtimeEnv = agentCliEnvForAgent(
+        readAppConfigSync(RUNTIME_DATA_DIR).agentCliEnv,
+        def.id,
+      );
+      await ensureDetectedRuntimeVersions(def.id, runtimeEnv).catch(() => null);
+      await ensureDetectedRuntimeCapabilities(def.id, runtimeEnv).catch(() => null);
+    }
     const byokOpenCodeProvider = def.id === 'byok-opencode'
       ? buildOpenCodeByokProviderConfig(
           byokProvider,
@@ -14430,6 +14448,17 @@ export async function startServer({
       def.id === 'antigravity'
         ? path.join(os.tmpdir(), `od-agy-${run.id}.log`)
         : undefined;
+    // A BYOK OpenCode run gets a private config home under the daemon data
+    // root. Allocated immediately before spawn and released once, on every
+    // path that can end the run after that point.
+    const openCodeConfigRoot = path.join(RUNTIME_DATA_DIR, 'agent-runtime', 'opencode', 'config-home');
+    let openCodeConfigHome: string | null = null;
+    const releaseOpenCodeConfigHomeOnce = () => {
+      const dir = openCodeConfigHome;
+      if (!dir) return;
+      openCodeConfigHome = null;
+      releaseOpenCodeConfigHome(dir);
+    };
     const promptFile = await preparePromptFileForAgent(def, composed, run.id);
     const cleanupPromptFile = () => {
       if (promptFile) promptFile.cleanup().catch(() => {});
@@ -15296,6 +15325,14 @@ export async function startServer({
           ? { OD_TASK_INPUT_DIR: odNextTaskInputSnapshot.projectionDir }
           : {}),
       }, agentLaunch);
+      if (def.id === 'opencode' || def.id === 'byok-opencode') {
+        // OpenCode 2.x prefers $PWD over the spawn cwd when deciding its
+        // workspace (packages/cli-rs/crates/local/src/paths.rs). A daemon
+        // launched from a shell inherits that shell's PWD, so pin it to the
+        // effective project directory; otherwise a run without `--dir` writes
+        // its deliverable into the daemon's directory.
+        env.PWD = effectiveCwd;
+      }
       // Build permissions after configured env expansion and launch overrides,
       // so the granted temp root matches the environment the child receives.
       if (isOpenCodeContent || isMiMoContent) {
@@ -15379,6 +15416,39 @@ export async function startServer({
         return;
       }
       spawnedAgentEnv = env;
+      if (def.id === 'byok-opencode') {
+        // A BYOK run's provider comes from the daemon, so the user's global
+        // OpenCode config can only change the run's behaviour or break it —
+        // and when it breaks, the error names THEIR file, which reads like an
+        // API-key problem. Allocate the private home only now: every earlier
+        // exit (cancellation during version/plugin setup, admission failure)
+        // must not leave a directory behind.
+        try {
+          const privateConfigHome = await createOpenCodeConfigHome(run.id, openCodeConfigRoot);
+          const inheritedConfigHome = env.XDG_CONFIG_HOME;
+          // `OPENCODE_CONFIG_DIR` is the CLI's own lever (honoured by 1.x and
+          // 2.x, verified with `opencode debug paths`); `XDG_CONFIG_HOME` keeps
+          // older builds that only follow the XDG base-directory spec out of
+          // the user's `~/.config/opencode` too.
+          env.OPENCODE_CONFIG_DIR = privateConfigHome;
+          env.XDG_CONFIG_HOME = privateConfigHome;
+          // An explicit OPENCODE_CONFIG would be merged on top of the private
+          // home and reintroduce the same coupling.
+          stripKeysCaseInsensitive(env, ['OPENCODE_CONFIG']);
+          openCodeConfigHome = privateConfigHome;
+          console.info('[opencode-byok] using a private config home', JSON.stringify({
+            privateConfigHome,
+            replacedConfigHome: inheritedConfigHome ?? null,
+            root: openCodeConfigRoot,
+          }));
+        } catch (error) {
+          // Isolation is a hardening step: if the directory cannot be created
+          // the run must still start, with the ambient config it always had.
+          console.warn('[opencode-byok] private config home unavailable', JSON.stringify({
+            reason: error instanceof Error ? error.message : String(error),
+          }));
+        }
+      }
       const invocation = createCommandInvocation({
         command: agentLaunch.launchPath,
         args,
@@ -15499,6 +15569,7 @@ export async function startServer({
         writePromptToChildStdin = def.promptViaStdin === true && !promptDeliveredAtSpawn;
       }
     } catch (err) {
+      releaseOpenCodeConfigHomeOnce();
       cleanupPromptFile();
       revokeToolToken('child_exit');
       unregisterChatAgentEventSink();
@@ -17959,6 +18030,7 @@ export async function startServer({
         if (agentLogFilePath) {
           fs.promises.unlink(agentLogFilePath).catch(() => {});
         }
+        releaseOpenCodeConfigHomeOnce();
         cleanupPromptFile();
       }
     });

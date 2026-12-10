@@ -5,8 +5,13 @@ import {
   BYOK_OPENCODE_API_KEY_ENV,
   BYOK_OPENCODE_PROVIDER_ID,
   buildOpenCodeByokProviderConfig,
+  openCodeUsesV2ProviderSchema,
   opencodeByokModelId,
 } from '../../src/runtimes/byok-opencode.js';
+import {
+  openCodeMajorVersion,
+  openCodeVersionCapabilities,
+} from '../../src/runtimes/opencode-permissions.js';
 import { byokOpenCodeAgentDef } from '../../src/runtimes/defs/byok-opencode.js';
 
 describe('byok-opencode runtime config', () => {
@@ -15,6 +20,10 @@ describe('byok-opencode runtime config', () => {
     expect(byokOpenCodeAgentDef.helpArgs).toEqual(['run', '--help']);
     expect(byokOpenCodeAgentDef.capabilityFlags).toEqual({
       '--dangerously-skip-permissions': 'skipPermissions',
+      '--auto': 'autoApprove',
+      '--dir': 'workspaceDir',
+      '--pure': 'pure',
+      '--standalone': 'standalone',
     });
     expect(byokOpenCodeAgentDef.buildArgs('', [], [], {})).toEqual([
       'run',
@@ -32,6 +41,117 @@ describe('byok-opencode runtime config', () => {
         '-m',
         'open-design-byok/gpt-5.5',
       ]);
+    } finally {
+      agentCapabilities.delete('byok-opencode');
+    }
+
+    // OpenCode 2.x: no --dir/--pure/--dangerously-skip-permissions, plus
+    // --standalone so the run-scoped provider config is not ignored by the
+    // user's background server.
+    agentCapabilities.set('byok-opencode', {
+      skipPermissions: false,
+      autoApprove: true,
+      workspaceDir: false,
+      pure: false,
+      standalone: true,
+    });
+    try {
+      expect(byokOpenCodeAgentDef.buildArgs('', [], [], { model: 'gpt-5.5' })).toEqual([
+        'run',
+        '--format',
+        'json',
+        '--standalone',
+        '--auto',
+        '-m',
+        'open-design-byok/gpt-5.5',
+      ]);
+    } finally {
+      agentCapabilities.delete('byok-opencode');
+    }
+  });
+
+  it('derives the v2 contract from the version alone when the help probe is unavailable', () => {
+    expect(openCodeMajorVersion('opencode v2.4.2')).toBe(2);
+    expect(openCodeMajorVersion('2.4.2')).toBe(2);
+    expect(openCodeMajorVersion('1.14.3')).toBe(1);
+    expect(openCodeMajorVersion('v2.5.0-beta.1')).toBe(2);
+    expect(openCodeMajorVersion(null)).toBeNull();
+    expect(openCodeMajorVersion('unknown')).toBeNull();
+
+    expect(openCodeVersionCapabilities('opencode v2.4.2')).toMatchObject({
+      openCodeV2: true,
+      autoApprove: true,
+      standalone: true,
+      skipPermissions: false,
+      workspaceDir: false,
+      pure: false,
+    });
+    expect(openCodeVersionCapabilities('1.14.3')).toEqual({ openCodeV2: false });
+    expect(openCodeVersionCapabilities(null)).toEqual({});
+  });
+
+  it('builds v2 args and config from version capabilities when `--help` never ran', () => {
+    // Exactly what detection now stores when the 5s `--help` probe misses.
+    agentCapabilities.set('byok-opencode', openCodeVersionCapabilities('opencode v2.4.2'));
+    try {
+      expect(byokOpenCodeAgentDef.buildArgs('', [], [], { model: 'arbitrary/name:with@chars' })).toEqual([
+        'run',
+        '--format',
+        'json',
+        '--standalone',
+        '--auto',
+        '-m',
+        'open-design-byok/arbitrary/name:with@chars',
+      ]);
+      const out = buildOpenCodeByokProviderConfig(
+        { protocol: 'openai', apiKey: 'test-key', baseUrl: 'http://127.0.0.1:8079/v1' },
+        'arbitrary/name:with@chars',
+      );
+      expect(out?.config).toMatchObject({
+        providers: {
+          [BYOK_OPENCODE_PROVIDER_ID]: {
+            package: '@opencode/ai/providers/openai-compatible',
+            models: {
+              'arbitrary/name:with@chars': {
+                capabilities: { input: ['text', 'image'], output: ['text'] },
+              },
+            },
+          },
+        },
+      });
+      expect(openCodeUsesV2ProviderSchema()).toBe(true);
+    } finally {
+      agentCapabilities.delete('byok-opencode');
+    }
+  });
+
+  it('emits the OpenCode 2.x providers schema when the CLI is standalone-capable', () => {
+    agentCapabilities.set('byok-opencode', { standalone: true });
+    try {
+      const out = buildOpenCodeByokProviderConfig(
+        { protocol: 'openai', apiKey: 'test-key', baseUrl: 'http://127.0.0.1:8079/v1' },
+        'tokenrouter/deepseek/deepseek-v4.1-flash-1017-free',
+      );
+
+      expect(out?.config).toMatchObject({
+        providers: {
+          [BYOK_OPENCODE_PROVIDER_ID]: {
+            name: 'OpenDesign BYOK',
+            package: '@opencode/ai/providers/openai-compatible',
+            settings: {
+              baseURL: 'http://127.0.0.1:8079/v1',
+              apiKey: `{env:${BYOK_OPENCODE_API_KEY_ENV}}`,
+            },
+            models: {
+              'tokenrouter/deepseek/deepseek-v4.1-flash-1017-free': {
+                capabilities: { tools: true, input: ['text', 'image'], output: ['text'] },
+              },
+            },
+          },
+        },
+      });
+      expect(JSON.stringify(out?.config)).not.toContain('test-key');
+      expect(out?.config).not.toHaveProperty('provider');
     } finally {
       agentCapabilities.delete('byok-opencode');
     }
