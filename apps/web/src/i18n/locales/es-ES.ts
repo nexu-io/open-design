@@ -1002,6 +1002,7 @@ export const esES: Dict = {
   'entry.navCollapse': 'Ocultar barra lateral',
   'entry.navNewProject': 'Nuevo proyecto',
   'entry.navHome': 'Inicio',
+  'entry.useInCloud': 'Usar en la nube',
   'entry.navProjects': 'Proyectos',
   'entry.navTasks': 'Automatizaciones',
   'entry.navPlugins': 'Plugins',

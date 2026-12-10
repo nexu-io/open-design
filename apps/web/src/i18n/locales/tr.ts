@@ -991,6 +991,7 @@ export const tr: Dict = {
   'entry.navCollapse': 'Kenar çubuğunu daralt',
   'entry.navNewProject': 'Yeni proje',
   'entry.navHome': 'Ana sayfa',
+  'entry.useInCloud': 'Bulutta kullan',
   'entry.navProjects': 'Projeler',
   'entry.navTasks': 'Otomasyonlar',
   'entry.navPlugins': 'Plugin\'ler',

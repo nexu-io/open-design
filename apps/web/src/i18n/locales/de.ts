@@ -1002,6 +1002,7 @@ export const de: Dict = {
   'entry.navCollapse': 'Seitenleiste ausblenden',
   'entry.navNewProject': 'Neues Projekt',
   'entry.navHome': 'Start',
+  'entry.useInCloud': 'In der Cloud nutzen',
   'entry.navProjects': 'Projekte',
   'entry.navTasks': 'Automatisierungen',
   'entry.navPlugins': 'Plugins',

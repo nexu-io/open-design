@@ -991,6 +991,7 @@ export const hu: Dict = {
   'entry.navCollapse': 'Oldalsáv összecsukása',
   'entry.navNewProject': 'Új projekt',
   'entry.navHome': 'Kezdőlap',
+  'entry.useInCloud': 'Használat a felhőben',
   'entry.navProjects': 'Projektek',
   'entry.navTasks': 'Automatizálások',
   'entry.navPlugins': 'Pluginok',

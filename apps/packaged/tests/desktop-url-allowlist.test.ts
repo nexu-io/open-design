@@ -83,6 +83,12 @@ describe('isAllowedChildWindowUrl (issue #911)', () => {
     expect(isAllowedChildWindowUrl('http://127.0.0.1:17579/api/foo')).toBe(false);
   });
 
+  it('routes the cloud entry to the system browser, not a child with the app preload', () => {
+    const cloudEntry = 'https://apps.open-design.ai/';
+    expect(isAllowedChildWindowUrl(cloudEntry)).toBe(false);
+    expect(isHttpUrl(cloudEntry)).toBe(true);
+  });
+
   it('does NOT allow potentially dangerous schemes', () => {
     // Security boundary: keep the allowlist narrow. `file://` could
     // be used to pop OS-level files, `javascript:` is an execution

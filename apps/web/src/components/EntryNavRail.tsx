@@ -72,6 +72,7 @@ import { resetCloudSignInTipDismissal } from './CloudSignInTip';
 import { SignOutConfirmDialog } from './SignOutConfirmDialog';
 import { notifyAmrLoginStatusChanged } from './amrLoginPolling';
 import { Icon } from './Icon';
+import { CloudEntryLink } from './CloudEntryLink';
 import { GITHUB_STARS_FALLBACK_LABEL, formatStars, useGithubStars } from './useGithubStars';
 import { PlanWordmark, planBadgeTierForWorkspace } from './PlanWordmark';
 import { MarqueeLabel } from './MarqueeLabel';
@@ -2460,6 +2461,7 @@ export function EntryNavRail({
         >
           <Icon name="home" size={16} />
         </NavButton>
+        <CloudEntryLink surface="home" />
         <NavButton
           active={view === 'community'}
           ariaLabel={communityLabel}

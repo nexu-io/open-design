@@ -991,6 +991,7 @@ export const uk: Dict = {
   'entry.navCollapse': 'Згорнути бічну панель',
   'entry.navNewProject': 'Новий проєкт',
   'entry.navHome': 'Головна',
+  'entry.useInCloud': 'Використовувати у хмарі',
   'entry.navProjects': 'Проєкти',
   'entry.navTasks': 'Автоматизації',
   'entry.navPlugins': 'Плагіни',

@@ -1002,6 +1002,7 @@ export const ar: Dict = {
   'entry.navCollapse': 'طي الشريط الجانبي',
   'entry.navNewProject': 'مشروع جديد',
   'entry.navHome': 'الرئيسية',
+  'entry.useInCloud': 'استخدام الخدمة السحابية',
   'entry.navProjects': 'المشاريع',
   'entry.navTasks': 'الأتمتة',
   'entry.navPlugins': 'الإضافات',

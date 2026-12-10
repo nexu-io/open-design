@@ -991,6 +991,7 @@ export const it: Dict = {
   'entry.navCollapse': 'Comprimi la barra laterale',
   'entry.navNewProject': 'Nuovo progetto',
   'entry.navHome': 'Home',
+  'entry.useInCloud': 'Usa nel cloud',
   'entry.navProjects': 'Progetti',
   'entry.navTasks': 'Automazioni',
   'entry.navPlugins': 'Plugin',

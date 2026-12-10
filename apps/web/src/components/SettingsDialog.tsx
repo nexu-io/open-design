@@ -67,6 +67,7 @@ import {
 } from '../utils/visibleAgents';
 import { ExportDiagnosticsRow } from './ExportDiagnosticsButton';
 import { Icon } from './Icon';
+import { CloudEntryLink } from './CloudEntryLink';
 import { LabsSection } from './LabsSection';
 import { LABS_EXPERIMENTS } from './labs-experiments';
 import { defaultAgentModelId, effectiveAgentModelChoice } from './agentModelSelection';
@@ -4384,6 +4385,7 @@ export function SettingsDialog({
                 </button>
               </div>
             ) : null}
+            {!welcome ? <CloudEntryLink surface="settings" /> : null}
             <button
               type="button"
               className={`settings-nav-item${activeSection === 'execution' ? ' active' : ''}`}

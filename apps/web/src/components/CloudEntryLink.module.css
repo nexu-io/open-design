@@ -1,0 +1,47 @@
+.link {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--brand) 42%, var(--border));
+  background: var(--brand-soft);
+  color: var(--brand-text);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  -webkit-app-region: no-drag;
+}
+
+.link:hover {
+  background: color-mix(in srgb, var(--brand) 18%, var(--brand-soft));
+  color: var(--brand-text);
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.link svg {
+  flex-shrink: 0;
+}
+
+.label {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.home {
+  padding: 8px 10px 8px 15px;
+  margin: 4px 0;
+}
+
+.settings {
+  padding: 8px 9px;
+  margin-block-end: 8px;
+}

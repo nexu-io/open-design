@@ -1002,6 +1002,7 @@ export const fa: Dict = {
   'entry.navCollapse': 'جمع کردن نوار کناری',
   'entry.navNewProject': 'پروژه جدید',
   'entry.navHome': 'خانه',
+  'entry.useInCloud': 'استفاده در فضای ابری',
   'entry.navProjects': 'پروژه‌ها',
   'entry.navTasks': 'خودکارسازی‌ها',
   'entry.navPlugins': 'افزونه‌ها',

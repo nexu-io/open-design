@@ -991,6 +991,7 @@ export const ru: Dict = {
   'entry.navCollapse': 'Свернуть боковую панель',
   'entry.navNewProject': 'Новый проект',
   'entry.navHome': 'Главная',
+  'entry.useInCloud': 'Использовать в облаке',
   'entry.navProjects': 'Проекты',
   'entry.navTasks': 'Автоматизации',
   'entry.navPlugins': 'Плагины',

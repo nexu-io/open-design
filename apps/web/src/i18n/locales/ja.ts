@@ -991,6 +991,7 @@ export const ja: Dict = {
   'entry.navCollapse': 'サイドバーを折りたたむ',
   'entry.navNewProject': '新規プロジェクト',
   'entry.navHome': 'ホーム',
+  'entry.useInCloud': 'クラウドで使う',
   'entry.navProjects': 'プロジェクト',
   'entry.navTasks': 'オートメーション',
   'entry.navPlugins': 'プラグイン',

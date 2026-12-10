@@ -991,6 +991,7 @@ export const id: Dict = {
   'entry.navCollapse': 'Tutup bilah sisi',
   'entry.navNewProject': 'Proyek baru',
   'entry.navHome': 'Beranda',
+  'entry.useInCloud': 'Gunakan di cloud',
   'entry.navProjects': 'Proyek',
   'entry.navTasks': 'Otomatisasi',
   'entry.navPlugins': 'Plugin',

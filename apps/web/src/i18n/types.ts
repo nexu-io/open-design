@@ -1334,6 +1334,7 @@ export interface Dict {
   'entry.navCollapse': string;
   'entry.navNewProject': string;
   'entry.navHome': string;
+  'entry.useInCloud': string;
   'entry.navProjects': string;
   'entry.navTasks': string;
   'entry.navPlugins': string;

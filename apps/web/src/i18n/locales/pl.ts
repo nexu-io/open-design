@@ -991,6 +991,7 @@ export const pl: Dict = {
   'entry.navCollapse': 'Zwiń pasek boczny',
   'entry.navNewProject': 'Nowy projekt',
   'entry.navHome': 'Strona główna',
+  'entry.useInCloud': 'Używaj w chmurze',
   'entry.navProjects': 'Projekty',
   'entry.navTasks': 'Automatyzacje',
   'entry.navPlugins': 'Wtyczki',

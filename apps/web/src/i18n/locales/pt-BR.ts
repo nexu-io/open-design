@@ -991,6 +991,7 @@ export const ptBR: Dict = {
   'entry.navCollapse': 'Recolher barra lateral',
   'entry.navNewProject': 'Novo projeto',
   'entry.navHome': 'Início',
+  'entry.useInCloud': 'Usar na nuvem',
   'entry.navProjects': 'Projetos',
   'entry.navTasks': 'Automações',
   'entry.navPlugins': 'Plugins',

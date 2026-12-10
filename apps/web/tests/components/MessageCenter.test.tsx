@@ -220,6 +220,42 @@ describe('MessageCenter', () => {
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url, init]) => String(url).includes('/release/read') && init?.method === 'POST')).toBe(true));
   });
 
+  it('opens an ordinary targeted cloud CTA and removes it when the server withdraws it', async () => {
+    const announcement: MessageCenterMessage = {
+      ...defaultMessages[0]!,
+      id: 'cloud-entry',
+      messageKey: 'cloud-entry-preview',
+      audienceType: 'targeted',
+      title: 'Try OpenDesign in the cloud',
+      body: 'Your local projects stay here.',
+      ctaLabel: 'Use in the cloud',
+      ctaUrl: 'https://apps.open-design.ai/',
+    };
+    let messages = [announcement];
+    mockFetch({
+      loggedIn: true,
+      onMessages: async () => Response.json({ messages, nextCursor: null, unreadCount: messages.length }),
+    });
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    renderMessageCenter();
+    const dialog = await openCenter();
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Use in the cloud' })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: /Try OpenDesign in the cloud/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Use in the cloud' }));
+    expect(open).toHaveBeenCalledWith('https://apps.open-design.ai/', '_blank', 'noopener,noreferrer');
+    await waitFor(() => expect(screen.queryByLabelText(/unread/)).toBeNull());
+
+    // Withdraw/expire server-side: next successful visibility-triggered sync
+    // replaces the old messages instead of preserving the expanded CTA.
+    messages = [];
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(within(dialog).queryByRole('button', { name: 'Use in the cloud' })).toBeNull());
+    expect(within(dialog).queryByText('Try OpenDesign in the cloud')).toBeNull();
+  });
+
   it('shows read and unread messages in one flat list without filter or bulk actions', async () => {
     renderMessageCenter();
     const dialog = await openCenter();
