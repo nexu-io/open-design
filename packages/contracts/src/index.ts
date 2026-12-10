@@ -29,6 +29,7 @@ export * from './api/comments.js';
 export * from './api/collab.js';
 export * from './api/share.js';
 export * from './api/project-sync.js';
+export * from './api/design-cloud.js';
 export * from './api/team-resources.js';
 export * from './api/touchpointOffline.js';
 export * from './api/touchpointTestRuntime.js';
