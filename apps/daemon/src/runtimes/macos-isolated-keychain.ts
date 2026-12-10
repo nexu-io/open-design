@@ -31,7 +31,12 @@ export const MACOS_KEYCHAIN_MARKER_REL = path.join(
   'Keychains',
   '.od-isolated-keychain',
 );
-const MACOS_KEYCHAIN_LOCK_REL = path.join(
+export const MACOS_KEYCHAIN_READY_REL = path.join(
+  'Library',
+  'Keychains',
+  '.od-isolated-keychain.ready',
+);
+export const MACOS_KEYCHAIN_LOCK_REL = path.join(
   'Library',
   'Keychains',
   '.od-keychain-init.lock',
@@ -180,8 +185,9 @@ case "\${HOME:-}" in
     _od_pref="$HOME/Library/Preferences/com.apple.security.plist"
     _od_kc="$HOME/Library/Keychains/od-session.keychain-db"
     _od_marker="$HOME/Library/Keychains/.od-isolated-keychain"
+    _od_ready="$HOME/Library/Keychains/.od-isolated-keychain.ready"
     _od_lock="$HOME/Library/Keychains/.od-keychain-init.lock"
-    if [ ! -e "$_od_pref" ] && [ ! -L "$_od_pref" ]; then
+    if [ ! -e "$_od_ready" ] && { { [ ! -e "$_od_pref" ] && [ ! -L "$_od_pref" ]; } || [ -f "$_od_marker" ]; }; then
       (
         umask 077
         /bin/mkdir -p "$HOME/Library/Preferences" "$HOME/Library/Keychains" || exit 1
@@ -192,14 +198,18 @@ case "\${HOME:-}" in
             _od_locked=1
             break
           fi
-          [ -e "$_od_pref" ] && break
+          [ -e "$_od_ready" ] && break
           _od_i=$((_od_i + 1))
           /bin/sleep 0.05
         done
         if [ "$_od_locked" -eq 1 ]; then
           trap '/bin/rmdir "$_od_lock" 2>/dev/null' EXIT INT TERM
+        elif [ -e "$_od_ready" ]; then
+          exit 0
+        else
+          exit 1
         fi
-        if [ ! -e "$_od_pref" ] && [ ! -L "$_od_pref" ]; then
+        if [ ! -e "$_od_ready" ] && { { [ ! -e "$_od_pref" ] && [ ! -L "$_od_pref" ]; } || [ -f "$_od_marker" ]; }; then
           _od_pw=""
           if [ -f "$_od_marker" ]; then
             IFS= read -r _od_pw < "$_od_marker" || _od_pw=""
@@ -207,6 +217,8 @@ case "\${HOME:-}" in
           if [ -z "$_od_pw" ]; then
             _od_pw="$(LC_ALL=C /usr/bin/od -An -tx1 -N16 /dev/urandom 2>/dev/null | /usr/bin/tr -d ' \\t\\n')"
             [ -n "$_od_pw" ] || _od_pw="od-isolated-session-keychain"
+            _od_tmp="$_od_marker.$$.tmp"
+            ( printf '%s\\n' "$_od_pw" > "$_od_tmp" && /bin/chmod 600 "$_od_tmp" && /bin/mv -f "$_od_tmp" "$_od_marker" ) || { /bin/rm -f "$_od_tmp" 2>/dev/null; exit 1; }
           fi
           if [ ! -e "$_od_kc" ]; then
             ${security} create-keychain -p "$_od_pw" "$_od_kc" </dev/null >/dev/null 2>&1 || exit 1
@@ -214,12 +226,12 @@ case "\${HOME:-}" in
           ${security} set-keychain-settings "$_od_kc" </dev/null >/dev/null 2>&1 || exit 1
           ${security} default-keychain -d user -s "$_od_kc" </dev/null >/dev/null 2>&1 || exit 1
           ${security} list-keychains -d user -s "$_od_kc" </dev/null >/dev/null 2>&1 || exit 1
-          printf '%s\\n' "$_od_pw" > "$_od_marker" || exit 1
-          /bin/chmod 600 "$_od_marker" 2>/dev/null || true
+          : > "$_od_ready" || exit 1
+          /bin/chmod 600 "$_od_ready" 2>/dev/null || true
         fi
       ) || printf '%s\\n' 'OpenDesign: could not initialize isolated macOS session keychain' >&2
     fi
-    if [ -f "$_od_marker" ] && [ -f "$_od_kc" ]; then
+    if [ -f "$_od_ready" ] && [ -f "$_od_marker" ] && [ -f "$_od_kc" ]; then
       _od_pw=""
       IFS= read -r _od_pw < "$_od_marker" || _od_pw=""
       if [ -n "$_od_pw" ]; then
@@ -336,6 +348,30 @@ function readIsolatedKeychainPassword(markerPath: string): string | null {
   }
 }
 
+function writeIsolatedKeychainPassword(
+  markerPath: string,
+  password: string,
+): void {
+  const temporary = `${markerPath}.${process.pid}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(temporary, `${password}\n`, { flag: 'wx', mode: 0o600 });
+    chmodSync(temporary, 0o600);
+    renameSync(temporary, markerPath);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+}
+
+function needsIsolatedKeychainInit(
+  readyPath: string,
+  prefPath: string,
+  markerPath: string,
+): boolean {
+  if (hasPathEntry(readyPath)) return false;
+  if (hasPathEntry(prefPath) && !hasPathEntry(markerPath)) return false;
+  return true;
+}
+
 /**
  * Provision (and unlock on every call) an empty macOS Keychain inside an
  * isolated daemon-managed `HOME` such as `OD_SANDBOX_MODE`'s `agent-home`.
@@ -371,11 +407,12 @@ export function ensureMacOsIsolatedKeychain(
   const prefPath = path.join(normalizedHome, MACOS_KEYCHAIN_PREFERENCES_REL);
   const keychainPath = path.join(normalizedHome, MACOS_KEYCHAIN_DB_REL);
   const markerPath = path.join(normalizedHome, MACOS_KEYCHAIN_MARKER_REL);
+  const readyPath = path.join(normalizedHome, MACOS_KEYCHAIN_READY_REL);
   const lockDir = path.join(normalizedHome, MACOS_KEYCHAIN_LOCK_REL);
   const childEnv: NodeJS.ProcessEnv = { ...process.env, HOME: normalizedHome };
 
   try {
-    if (!hasPathEntry(prefPath)) {
+    if (needsIsolatedKeychainInit(readyPath, prefPath, markerPath)) {
       mkdirSync(path.dirname(prefPath), { recursive: true, mode: 0o700 });
       mkdirSync(path.dirname(keychainPath), { recursive: true, mode: 0o700 });
 
@@ -387,7 +424,9 @@ export function ensureMacOsIsolatedKeychain(
           break;
         } catch (error) {
           if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-          if (hasPathEntry(prefPath)) break;
+          if (!needsIsolatedKeychainInit(readyPath, prefPath, markerPath)) {
+            break;
+          }
           try {
             const ageMs = Date.now() - statSync(lockDir).mtimeMs;
             if (ageMs > STALE_LOCK_MS) {
@@ -401,31 +440,40 @@ export function ensureMacOsIsolatedKeychain(
         }
       }
 
-      try {
-        if (!hasPathEntry(prefPath)) {
-          const password =
-            readIsolatedKeychainPassword(markerPath) ??
-            randomBytes(16).toString('hex');
-          if (!existsSync(keychainPath)) {
+      if (!locked) {
+        if (needsIsolatedKeychainInit(readyPath, prefPath, markerPath)) {
+          console.warn(
+            'OpenDesign: timed out waiting for isolated macOS keychain lock',
+          );
+          return false;
+        }
+      } else {
+        try {
+          if (needsIsolatedKeychainInit(readyPath, prefPath, markerPath)) {
+            let password = readIsolatedKeychainPassword(markerPath);
+            if (!password) {
+              password = randomBytes(16).toString('hex');
+              writeIsolatedKeychainPassword(markerPath, password);
+            }
+            if (!existsSync(keychainPath)) {
+              runSecurity(
+                ['create-keychain', '-p', password, keychainPath],
+                childEnv,
+              );
+            }
+            runSecurity(['set-keychain-settings', keychainPath], childEnv);
             runSecurity(
-              ['create-keychain', '-p', password, keychainPath],
+              ['default-keychain', '-d', 'user', '-s', keychainPath],
               childEnv,
             );
+            runSecurity(
+              ['list-keychains', '-d', 'user', '-s', keychainPath],
+              childEnv,
+            );
+            writeFileSync(readyPath, '', { mode: 0o600 });
+            chmodSync(readyPath, 0o600);
           }
-          runSecurity(['set-keychain-settings', keychainPath], childEnv);
-          runSecurity(
-            ['default-keychain', '-d', 'user', '-s', keychainPath],
-            childEnv,
-          );
-          runSecurity(
-            ['list-keychains', '-d', 'user', '-s', keychainPath],
-            childEnv,
-          );
-          writeFileSync(markerPath, `${password}\n`, { mode: 0o600 });
-          chmodSync(markerPath, 0o600);
-        }
-      } finally {
-        if (locked) {
+        } finally {
           try {
             rmdirSync(lockDir);
           } catch {
@@ -435,9 +483,11 @@ export function ensureMacOsIsolatedKeychain(
       }
     }
 
-    const password = readIsolatedKeychainPassword(markerPath);
-    if (password && existsSync(keychainPath)) {
-      runSecurity(['unlock-keychain', '-p', password, keychainPath], childEnv);
+    if (existsSync(readyPath)) {
+      const password = readIsolatedKeychainPassword(markerPath);
+      if (password && existsSync(keychainPath)) {
+        runSecurity(['unlock-keychain', '-p', password, keychainPath], childEnv);
+      }
     }
     return true;
   } catch (error) {
