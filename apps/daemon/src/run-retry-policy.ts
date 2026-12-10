@@ -74,6 +74,7 @@ export interface RunRetrySideEffectState {
 export interface RunRetryPolicyInput {
   result: TrackingRunResult;
   failure?: RunRetryFailureSignal;
+  failureContext?: { agentId?: string | null; message?: string | null };
   attemptCount: number;
   maxAttempts?: number;
   sideEffects?: RunRetrySideEffectState;
@@ -265,6 +266,18 @@ export function decideSafeRunRetry(
     failure.failure_stage,
   );
   if (transientReason === 'non_retryable_category') return suppress(transientReason);
+  // A Codex app-server resume RPC refused by an active writer is not repaired
+  // by restarting our own attempt. Keep the error and the option to try
+  // manually later, when the writer has released the thread.
+  const { agentId, message } = input.failureContext ?? {};
+  if (
+    agentId === 'codex' &&
+    failure.failure_category === 'process_exit' &&
+    (failure.failure_detail === 'stream_error' || failure.failure_detail === 'fatal_rpc_error') &&
+    /^codex app-server thread\/resume \(-32600\): thread \S+ already has an active writer\b/i.test(message ?? '')
+  ) {
+    return suppress('not_retryable');
+  }
   if (!failure?.retryable) return suppress('not_retryable');
   if (transientReason) return suppress(transientReason);
   if (attemptCount >= retryMaxAttempts) return suppress('attempt_limit_reached');
