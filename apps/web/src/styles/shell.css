@@ -2418,6 +2418,67 @@ a.avatar-item:visited {
     --project-chat-panel-width 140ms cubic-bezier(0.23, 1, 0.32, 1),
     --project-chat-handle-width 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
+/* Phones: the chat column keeps its desktop width (the panel is clamped to
+   ~345-460px), which left the workspace a ~40px strip. Desktop auto-fit then
+   zoomed the preview to ~10% and laid the artifact out ~10x larger to fill
+   it, and iOS Safari ran out of memory and reloaded the tab ("A problem
+   repeatedly occurred"). Below 760px show one pane at a time, full width:
+   the chat by default, the workspace in focus mode (the chat header's
+   collapse button; the project back button returns to the chat). */
+@media (max-width: 760px) {
+  .app > .split {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 0;
+  }
+  .app > .split.split-focus {
+    grid-template-rows: 0 minmax(0, 1fr);
+  }
+  .app > .split > .split-chat-slot {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .app > .split > .split-resize-handle,
+  .app > .split > .split-edit-divider {
+    display: none;
+  }
+  .app > .split > .workspace {
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
+    min-height: 0;
+  }
+  .app > .split:not(.split-focus) > .workspace {
+    visibility: hidden;
+    overflow: hidden;
+  }
+  /* In the full-screen workspace the composer's fixed layer would float over
+     the top of the artifact; on a phone the chat is one tap away instead. */
+  body:has(.app > .split.split-focus) .chat-composer-fixed-layer {
+    display: none;
+  }
+  /* The way back to the chat: a labelled pill instead of a bare chevron,
+     reusing the button's own translated aria-label ("Show chat"). */
+  .app > .split.split-focus .ws-focus-expand {
+    width: auto;
+    min-width: 0;
+    height: 32px;
+    padding: 0 12px 0 8px;
+    gap: 4px;
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--text-strong);
+    color: var(--bg-panel);
+  }
+  .app > .split.split-focus .ws-focus-expand::after {
+    content: attr(aria-label);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}
 .split-chat-slot {
   grid-column: 1;
   position: relative;
