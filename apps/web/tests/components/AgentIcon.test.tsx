@@ -41,6 +41,23 @@ describe('AgentIcon', () => {
     expect(markup).not.toContain('agent-icon-mono');
   });
 
+  it('renders the Junie SVG as a color-baked green mark on a transparent background', () => {
+    const junieSvg = readFileSync(
+      new URL('../../public/agent-icons/junie.svg', import.meta.url),
+      'utf8',
+    );
+
+    expect(junieSvg).toMatch(/^<svg\b/);
+    expect(junieSvg).toContain('fill="#48E054"');
+    expect(junieSvg).not.toContain('<rect');
+
+    const markup = renderToStaticMarkup(<AgentIcon id="junie" size={24} />);
+    expect(markup).toContain('src="/agent-icons/junie.svg"');
+    expect(markup).toContain('class="agent-icon"');
+    expect(markup).not.toContain('agent-icon-mono');
+    expect(markup).not.toContain('agent-icon-fallback');
+  });
+
   it('renders Devin as a PNG (Cognition does not publish an SVG mark)', () => {
     const markup = renderToStaticMarkup(<AgentIcon id="devin" size={24} />);
 

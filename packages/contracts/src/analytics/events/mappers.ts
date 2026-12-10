@@ -228,6 +228,8 @@ export function agentIdToTracking(agentId: string | null | undefined): TrackingC
       return 'pi';
     case 'kilo':
       return 'kilo';
+    case 'junie':
+      return 'junie';
     case 'kiro':
       return 'kiro';
     case 'vibe':
