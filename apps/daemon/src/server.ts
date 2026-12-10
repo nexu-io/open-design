@@ -331,6 +331,7 @@ import {
   readCurrentAppVersionInfo,
   UNKNOWN_APP_VERSION,
 } from './app-version.js';
+import { instanceNameFromEnv } from './instance-name.js';
 import {
   findSkillById,
   listSkills,
@@ -3229,6 +3230,9 @@ export async function startServer({
   let resolvedPort = port;
   let daemonShuttingDown = false;
   const extraAllowedOrigins = configuredAllowedOrigins();
+  // Read once per daemon start: the instance name is installation config, so
+  // changing it means restarting the daemon, the same as OD_ALLOWED_ORIGINS.
+  const instanceName = instanceNameFromEnv();
   const workspaceAuthorityCacheMode = resolveWorkspaceAuthorityCacheMode(
     process.env.OD_WORKSPACE_AUTHORITY_CACHE_MODE,
   );
@@ -8829,6 +8833,9 @@ export async function startServer({
         ...version,
         capabilities: { slideRenderer: typeof desktopSlideRenderer === 'function' },
       },
+      // Optional display name of this installation (OD_INSTANCE_NAME). The web
+      // uses it for the tab title and the shell label; null keeps OpenDesign.
+      instance: { name: instanceName },
     });
   });
 

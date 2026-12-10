@@ -1,6 +1,7 @@
 import { ReferralEntry } from './ReferralEntry';
 import { openExternalUrl } from "../providers/registry";
 import { CodingPlanUsage } from './CodingPlanUsage';
+import { useInstanceName } from '../state/instance-name';
 import { WorkspaceQuotaPopover } from './WorkspaceQuotaPopover';
 import { workspaceQuotaView } from '../collab/workspace-quota-view';
 import planCardStyles from './PersonalPlanCard.module.css';
@@ -2007,6 +2008,7 @@ export function EntryNavRail({
 }: Props) {
   const { t } = useI18n();
   const analytics = useAnalytics();
+  const instanceName = useInstanceName();
   const analyticsPage = entryViewToTracking(view);
   const workspaceDimensions = workspaceAnalyticsDimensions(context);
   // Portal target for the account module, which `EntryTopRightCluster` owns
@@ -2443,6 +2445,23 @@ export function EntryNavRail({
                 </div>
               </>
             ) : null}
+          </div>
+        ) : null}
+
+        {!context && instanceName ? (
+          // Signed out there is no workspace switcher, so the slot it would
+          // hold names the installation instead (#9730): the optional
+          // OD_INSTANCE_NAME a self-hosted daemon reports. Plain text, not a
+          // control; nothing renders when no name is configured.
+          <div
+            className={`entry-nav-rail__team ${styles.instanceIdentity}`}
+            data-testid="entry-nav-instance-name"
+            title={instanceName}
+          >
+            <span className="entry-nav-rail__team-avatar" aria-hidden>
+              {Array.from(instanceName)[0]?.toUpperCase() || '·'}
+            </span>
+            <span className="entry-nav-rail__team-name">{instanceName}</span>
           </div>
         ) : null}
 
