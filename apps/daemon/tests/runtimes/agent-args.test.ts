@@ -441,12 +441,9 @@ test('pi fetchModels reads the model table from stdout', async () => {
 });
 
 test('pi fallback models are pinned to current, provider-qualified ids', () => {
-  // These are what the model picker shows when `pi --list-models` times out
-  // (Windows cold starts). pi 1.9.0 ranks fuzzy `--model` matches and takes
-  // the lowest-ranked hit, so a fallback id that no longer exists — an older
-  // `o4-mini`, say — silently resolves to a different, cheaper model instead
-  // of failing. Pin the roster so editing it is a deliberate act, and keep a
-  // readable label on each so the degraded picker is not a wall of ids.
+  // The picker shows these hints when `pi --list-models` fails or times out.
+  // Pin the reviewed roster: a stale provider-qualified hint can resolve to
+  // a model on another provider. Keep a readable label on each hint.
   const fallbacks = pi.fallbackModels ?? [];
   assert.deepEqual(
     fallbacks.map((model) => model.id),

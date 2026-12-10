@@ -29,10 +29,9 @@ export const piAgentDef = {
     // Fallback models — the most commonly used providers/models when
     // `pi --list-models` fails or times out. Provider-native ids only, taken
     // from pi 1.9.0's bundled catalog (`anthropic`/`google` models appear in
-    // `--list-models` only once that provider has a login). Since 1.9.0 pi
-    // ranks `--model` fuzzy matches and takes the lowest-ranked hit, so an id
-    // that no longer exists silently resolves to a *different* model instead
-    // of failing — keep these exact and re-verify them on each pi release.
+    // `--list-models` only once that provider has a login). Pi can interpret a
+    // stale provider-qualified `--model` value as another provider's literal
+    // model ID, so verify these hints against the bundled catalog when updating them.
     fallbackModels: [
       DEFAULT_MODEL_OPTION,
       {
