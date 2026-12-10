@@ -505,6 +505,12 @@ vi.mock('../../src/components/ChatPane', () => ({
             )
             .join('\n')}
         </output>
+        <output data-testid="assistant-identity">
+          {(messages ?? [])
+            .filter((message) => message.role === 'assistant')
+            .map((message) => `${message.agentId ?? ''}|${message.agentName ?? ''}`)
+            .join('\n')}
+        </output>
         <output data-testid="user-messages">
           {(messages ?? [])
             .filter((message) => message.role === 'user')
@@ -1136,6 +1142,115 @@ describe('ProjectView conversation run isolation', () => {
       );
     },
   );
+
+  it.each([
+    {
+      label: 'a profile that inherits BYOK OpenCode',
+      byokProvider: 'opencode' as const,
+      expectsByok: true,
+    },
+    {
+      label: 'a profile on another runtime',
+      byokProvider: undefined,
+      expectsByok: false,
+    },
+  ])('sends the selected local profile id with the right provider for $label', async ({ byokProvider, expectsByok }) => {
+    conversationAMessages = [];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
+    const profileConfig: AppConfig = {
+      ...config,
+      mode: 'daemon',
+      agentId: 'team-profile',
+      apiProtocol: 'openai',
+      apiKey: 'sk-test',
+      baseUrl: 'https://llm.example.test/v1',
+      model: 'example-model',
+    };
+    const profileAgents: AgentInfo[] = [{
+      id: 'team-profile',
+      name: 'Team profile',
+      bin: 'opencode',
+      available: true,
+      models: [],
+      ...(byokProvider ? { byokProvider } : {}),
+    }];
+
+    renderProjectView(profileConfig, project, profileAgents);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('active-conversation').textContent).toBe('conv-a'),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('send-message')).toHaveProperty('disabled', false),
+    );
+    fireEvent.click(screen.getByTestId('send-message'));
+
+    await waitFor(() => expect(streamViaDaemon).toHaveBeenCalledTimes(1));
+    const request = vi.mocked(streamViaDaemon).mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(request.agentId).toBe('team-profile');
+    if (expectsByok) {
+      expect(request.model).toBe('example-model');
+      expect(request.byokProvider).toMatchObject({
+        protocol: 'openai',
+        baseUrl: 'https://llm.example.test/v1',
+        model: 'example-model',
+      });
+    } else {
+      expect(request).not.toHaveProperty('byokProvider');
+    }
+    // History keeps the profile's own id and label, not the base runtime's.
+    await waitFor(() => {
+      const [agentId, agentName] = (screen.getByTestId('assistant-identity').textContent ?? '')
+        .split('\n')
+        .at(-1)!
+        .split('|');
+      expect(agentId).toBe('team-profile');
+      expect(agentName).toContain('Team profile');
+    });
+  });
+
+  it('waits for a BYOK profile to reach the agent catalog before choosing the payload', async () => {
+    conversationAMessages = [];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
+    const profileConfig: AppConfig = {
+      ...config,
+      mode: 'daemon',
+      agentId: 'team-profile',
+      apiProtocol: 'openai',
+      apiKey: 'sk-test',
+      baseUrl: 'https://llm.example.test/v1',
+      model: 'example-model',
+    };
+    const profile: AgentInfo = {
+      id: 'team-profile',
+      name: 'Team profile',
+      bin: 'opencode',
+      available: true,
+      models: [],
+      byokProvider: 'opencode',
+    };
+
+    // Reload state: the saved selection is a profile the catalog has not
+    // reported yet.
+    const view = renderProjectView(profileConfig, project, [], {}, { agentsLoading: true });
+    await waitFor(() =>
+      expect(screen.getByTestId('active-conversation').textContent).toBe('conv-a'),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('send-message')).toHaveProperty('disabled', false),
+    );
+    fireEvent.click(screen.getByTestId('send-message'));
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(streamViaDaemon).not.toHaveBeenCalled();
+
+    view.rerender(projectViewElement(profileConfig, project, [profile], {}, { agentsLoading: false }));
+
+    await waitFor(() => expect(streamViaDaemon).toHaveBeenCalledTimes(1));
+    const request = vi.mocked(streamViaDaemon).mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(request.agentId).toBe('team-profile');
+    expect(request.model).toBe('example-model');
+    expect(request.byokProvider).toMatchObject({ protocol: 'openai', model: 'example-model' });
+  });
 
   it('preserves the configured system notification for a background completion', async () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(false);
@@ -4332,8 +4447,9 @@ function renderProjectView(
       continuation: Omit<AmrAuthRetryContinuation, 'accountIdAtArm' | 'createdAtMs'>,
     ) => void;
   } = {},
+  viewProps: { agentsLoading?: boolean } = {},
 ) {
-  return render(projectViewElement(renderConfig, renderProject, renderAgents, handlers));
+  return render(projectViewElement(renderConfig, renderProject, renderAgents, handlers, viewProps));
 }
 
 function projectViewElement(
@@ -4353,6 +4469,7 @@ function projectViewElement(
       continuation: Omit<AmrAuthRetryContinuation, 'accountIdAtArm' | 'createdAtMs'>,
     ) => void;
   } = {},
+  viewProps: { agentsLoading?: boolean } = {},
 ) {
   return (
     <ProjectView
@@ -4360,6 +4477,7 @@ function projectViewElement(
       routeFileName={null}
       config={renderConfig}
       agents={renderAgents}
+      agentsLoading={viewProps.agentsLoading}
       skills={[]}
       designTemplates={[]}
       designSystems={[]}

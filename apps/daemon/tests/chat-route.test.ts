@@ -30,6 +30,7 @@ import { skillCwdAliasSegment } from '../src/cwd-aliases.js';
 import { amrModelLoadingCache } from '../src/runtimes/amr-model-cache.js';
 import { resetLiveModelsForTests } from '../src/runtimes/models.js';
 import { getAgentDef } from '../src/agents.js';
+import { AGENT_DEFS, readLocalAgentProfileDefs } from '../src/runtimes/registry.js';
 import { readAppConfig, writeAppConfig } from '../src/app-config.js';
 import { readMemoryConfig, writeMemoryConfig } from '../src/memory.js';
 import {
@@ -1093,6 +1094,235 @@ process.stdin.on('end', () => {
         expect(rawConfig).not.toContain('sk-test-byok');
       },
     );
+  });
+
+  it('runs BYOK OpenCode through a named local profile with the same provider config', async () => {
+    if (!process.env.OD_DATA_DIR) {
+      throw new Error('OD_DATA_DIR is required for BYOK OpenCode config tests');
+    }
+
+    const markerDir = await fsp.mkdtemp(join(tmpdir(), 'od-byok-opencode-profile-'));
+    tempDirs.push(markerDir);
+    const profilesFile = join(markerDir, 'agents.local.json');
+    await fsp.writeFile(profilesFile, JSON.stringify({
+      agents: [
+        { id: 'team-byok', name: 'Team BYOK', baseAgent: 'byok-opencode' },
+        { id: 'opencode-plain-profile', name: 'Plain OpenCode', baseAgent: 'opencode' },
+      ],
+    }));
+    const previousProfilesConfig = process.env.OD_AGENT_PROFILES_CONFIG;
+    process.env.OD_AGENT_PROFILES_CONFIG = profilesFile;
+    const profiles = readLocalAgentProfileDefs();
+    if (previousProfilesConfig === undefined) delete process.env.OD_AGENT_PROFILES_CONFIG;
+    else process.env.OD_AGENT_PROFILES_CONFIG = previousProfilesConfig;
+    expect(profiles.map((profile) => profile.id)).toEqual([
+      'team-byok',
+      'opencode-plain-profile',
+    ]);
+    AGENT_DEFS.push(...profiles);
+
+    const byokProvider = {
+      protocol: 'openai',
+      apiKey: 'sk-test-profile',
+      baseUrl: 'https://llm.example.test/v1',
+      model: 'example-model',
+      requiresApiKey: true,
+    };
+    const runOnce = async (agentId: string, label: string) => {
+      const projectId = `proj-${randomUUID()}`;
+      const createProjectResponse = await fetch(`${baseUrl}/api/projects`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: projectId, name: `BYOK profile fixture ${label}` }),
+      });
+      expect(createProjectResponse.ok).toBe(true);
+      const configFile = join(markerDir, `${label}-config.json`);
+      const keyFile = join(markerDir, `${label}-key.txt`);
+      const argsFile = join(markerDir, `${label}-args.json`);
+      await withFakeAgent(
+        'opencode',
+        `
+const fs = require('node:fs');
+process.stdin.resume();
+process.stdin.on('end', () => {
+  fs.writeFileSync(${JSON.stringify(configFile)}, process.env.OPENCODE_CONFIG_CONTENT || '');
+  fs.writeFileSync(${JSON.stringify(keyFile)}, process.env.OPEN_DESIGN_BYOK_API_KEY || '');
+  fs.writeFileSync(${JSON.stringify(argsFile)}, JSON.stringify(process.argv.slice(2)));
+  console.log(JSON.stringify({ type: 'step_start' }));
+  console.log(JSON.stringify({ type: 'text', part: { text: ${JSON.stringify(`${label}-ok`)} } }));
+  console.log(JSON.stringify({ type: 'step_finish', part: { tokens: { input: 1, output: 1 } } }));
+  process.exit(0);
+});
+`,
+        async () => {
+          const response = await fetch(`${baseUrl}/api/chat`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              agentId,
+              projectId,
+              message: 'hello',
+              model: 'example-model',
+              byokProvider,
+            }),
+          });
+          const body = await response.text();
+          expect(response.ok).toBe(true);
+          expect(body).toContain(`${label}-ok`);
+        },
+      );
+      const rawConfig = await fsp.readFile(configFile, 'utf8');
+      return {
+        rawConfig,
+        config: JSON.parse(rawConfig || '{}') as {
+          provider?: Record<string, {
+            npm?: string;
+            options?: Record<string, unknown>;
+            models?: Record<string, { limit?: { context?: number; output?: number } }>;
+          }>;
+        },
+        key: await fsp.readFile(keyFile, 'utf8'),
+        args: JSON.parse(await fsp.readFile(argsFile, 'utf8')) as string[],
+      };
+    };
+
+    // Three sequential fake OpenCode runs, each paying the CLI version probe,
+    // hence the longer timeout on this test.
+    try {
+      const builtIn = await runOnce('byok-opencode', 'built-in');
+      const profile = await runOnce('team-byok', 'profile');
+      const otherRuntime = await runOnce('opencode-plain-profile', 'other-runtime');
+
+      for (const run of [builtIn, profile]) {
+        expect(run.key).toBe('sk-test-profile');
+        expect(run.args).toContain('open-design-byok/example-model');
+        expect(run.config.provider?.['open-design-byok']).toMatchObject({
+          npm: '@ai-sdk/openai-compatible',
+          options: {
+            baseURL: 'https://llm.example.test/v1',
+            apiKey: '{env:OPEN_DESIGN_BYOK_API_KEY}',
+          },
+        });
+        expect(run.rawConfig).not.toContain('sk-test-profile');
+      }
+      expect(profile.config.provider).toEqual(builtIn.config.provider);
+
+      // A profile on the plain OpenCode runtime keeps its own launch path:
+      // no BYOK provider entry, no BYOK key, no BYOK model id.
+      expect(otherRuntime.key).toBe('');
+      expect(otherRuntime.rawConfig).not.toContain('open-design-byok');
+      expect(otherRuntime.args).not.toContain('open-design-byok/example-model');
+    } finally {
+      for (const profile of profiles) {
+        const index = AGENT_DEFS.indexOf(profile);
+        if (index >= 0) AGENT_DEFS.splice(index, 1);
+      }
+    }
+  }, 90_000);
+
+  it('launches a profile on a non-OpenCode runtime with its base runtime env', async () => {
+    const markerDir = await fsp.mkdtemp(join(tmpdir(), 'od-claude-profile-env-'));
+    tempDirs.push(markerDir);
+    const profilesFile = join(markerDir, 'agents.local.json');
+    await fsp.writeFile(profilesFile, JSON.stringify([
+      { id: 'team-claude', name: 'Team Claude', baseAgent: 'claude' },
+    ]));
+    const previousProfilesConfig = process.env.OD_AGENT_PROFILES_CONFIG;
+    process.env.OD_AGENT_PROFILES_CONFIG = profilesFile;
+    const profiles = readLocalAgentProfileDefs();
+    if (previousProfilesConfig === undefined) delete process.env.OD_AGENT_PROFILES_CONFIG;
+    else process.env.OD_AGENT_PROFILES_CONFIG = previousProfilesConfig;
+    expect(profiles).toHaveLength(1);
+    AGENT_DEFS.push(...profiles);
+    const previousTodoTools = process.env.CLAUDE_CODE_ENABLE_TODO_TOOLS;
+    delete process.env.CLAUDE_CODE_ENABLE_TODO_TOOLS;
+    const envFile = join(markerDir, 'claude-env.json');
+
+    try {
+      await withFakeAgent(
+        'claude',
+        `
+const fs = require('node:fs');
+fs.writeFileSync(${JSON.stringify(envFile)}, JSON.stringify({
+  todoTools: process.env.CLAUDE_CODE_ENABLE_TODO_TOOLS ?? null,
+  byokKey: process.env.OPEN_DESIGN_BYOK_API_KEY ?? null,
+}));
+process.exit(1);
+`,
+        async () => {
+          const createResponse = await fetch(`${baseUrl}/api/runs`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ agentId: 'team-claude', message: 'hello' }),
+          });
+          expect(createResponse.status).toBe(202);
+          const { runId } = await createResponse.json() as { runId: string };
+          const statusBody = await waitForRunStatus(baseUrl, runId) as {
+            status: string;
+            agentId?: string;
+          };
+          // The run is owned by the profile id, not the base runtime.
+          expect(statusBody.agentId).toBe('team-claude');
+        },
+      );
+      // The spawn env is the Claude one: the todo-tool flag the daemon sets for
+      // `claude` reaches the profile's child too.
+      expect(JSON.parse(await fsp.readFile(envFile, 'utf8'))).toEqual({
+        todoTools: '1',
+        byokKey: null,
+      });
+    } finally {
+      if (previousTodoTools === undefined) delete process.env.CLAUDE_CODE_ENABLE_TODO_TOOLS;
+      else process.env.CLAUDE_CODE_ENABLE_TODO_TOOLS = previousTodoTools;
+      for (const profile of profiles) {
+        const index = AGENT_DEFS.indexOf(profile);
+        if (index >= 0) AGENT_DEFS.splice(index, 1);
+      }
+    }
+  });
+
+  it('rejects a BYOK OpenCode profile run without a provider config', async () => {
+    const markerDir = await fsp.mkdtemp(join(tmpdir(), 'od-byok-opencode-profile-required-'));
+    tempDirs.push(markerDir);
+    const profilesFile = join(markerDir, 'agents.local.json');
+    await fsp.writeFile(profilesFile, JSON.stringify([
+      { id: 'opencode-byok-required', baseAgent: 'byok-opencode' },
+    ]));
+    const previousProfilesConfig = process.env.OD_AGENT_PROFILES_CONFIG;
+    process.env.OD_AGENT_PROFILES_CONFIG = profilesFile;
+    const profiles = readLocalAgentProfileDefs();
+    if (previousProfilesConfig === undefined) delete process.env.OD_AGENT_PROFILES_CONFIG;
+    else process.env.OD_AGENT_PROFILES_CONFIG = previousProfilesConfig;
+    expect(profiles).toHaveLength(1);
+    AGENT_DEFS.push(...profiles);
+
+    const projectId = `proj-${randomUUID()}`;
+    try {
+      const createProjectResponse = await fetch(`${baseUrl}/api/projects`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: projectId, name: 'BYOK profile validation fixture' }),
+      });
+      expect(createProjectResponse.ok).toBe(true);
+      const response = await fetch(`${baseUrl}/api/runs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          agentId: 'opencode-byok-required',
+          projectId,
+          message: 'hello',
+          model: 'example-model',
+        }),
+      });
+      expect(response.status).toBe(400);
+      const body = await response.json() as { error?: { code?: string } };
+      expect(body.error?.code).toBe('VALIDATION_FAILED');
+    } finally {
+      for (const profile of profiles) {
+        const index = AGENT_DEFS.indexOf(profile);
+        if (index >= 0) AGENT_DEFS.splice(index, 1);
+      }
+    }
   });
 
   it('strips inherited OpenCode server auth env before spawning the opencode CLI', async () => {

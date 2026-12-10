@@ -157,6 +157,14 @@ export interface AgentInfo {
    */
   supportsCustomModel?: boolean;
   /**
+   * Set when the runtime takes a per-run BYOK provider configuration from the
+   * client. `'opencode'` is the built-in `byok-opencode` agent and any local
+   * profile that extends it. Clients read this instead of comparing agent ids
+   * to decide whether a run needs the BYOK preflight and a `byokProvider`
+   * payload. Undefined means the runtime brings its own credentials.
+   */
+  byokProvider?: 'opencode';
+  /**
    * How the daemon writes the composed prompt to this runtime's stdin. Mirrors
    * `RuntimeAgentDef.promptInputFormat` in the daemon (same precedent as
    * `externalMcpInjection` above). `'text'` writes the prompt and closes stdin
