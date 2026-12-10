@@ -9,7 +9,8 @@ import {
 } from './helpers/test-helpers.js';
 import { isCursorAuthFailureText } from '../../src/runtimes/auth.js';
 import { agentCapabilities } from '../../src/runtimes/capabilities.js';
-import { getRememberedLiveModels } from '../../src/runtimes/models.js';
+import { ensureDetectedRuntimeCapabilities } from '../../src/runtimes/detection.js';
+import { getRememberedLiveModels, rememberLiveModels } from '../../src/runtimes/models.js';
 
 const fsTest = process.platform === 'win32' ? test.skip : test;
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
@@ -1653,4 +1654,149 @@ test('spawnEnvForAgent expands a ~-prefixed PI_CODING_AGENT_DIR like the other c
   );
 
   assert.equal(env.PI_CODING_AGENT_DIR, join(homedir(), '.pi-isolated', 'agent'));
+});
+
+function writeFakeOpenCodeProbeCli(dir: string, scriptBody: string): string {
+  const scriptPath = join(dir, 'opencode-probe-fixture.cjs');
+  writeFileSync(scriptPath, scriptBody, 'utf8');
+  const bin = join(dir, process.platform === 'win32' ? 'opencode.cmd' : 'opencode');
+  if (process.platform === 'win32') {
+    writeFileSync(bin, `@echo off\r\n"${process.execPath}" "${scriptPath}" %*\r\n`, 'utf8');
+  } else {
+    writeFileSync(bin, `#!/bin/sh\nexec "${process.execPath}" "${scriptPath}" "$@"\n`, 'utf8');
+    chmodSync(bin, 0o755);
+  }
+  return bin;
+}
+
+test('ensureDetectedRuntimeCapabilities preserves OpenCode 2.x capabilities when run --help fails', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'od-opencode-help-fail-2x-'));
+  const previousCaps = agentCapabilities.get('opencode');
+  agentCapabilities.delete('opencode');
+  try {
+    await withEnvSnapshot(['PATH', 'OD_AGENT_HOME', 'OPENCODE_BIN'], async () => {
+      const bin = writeFakeOpenCodeProbeCli(
+        dir,
+        `
+const args = process.argv.slice(2);
+if (args[0] === '--version') {
+  console.log('opencode v2.4.2');
+  process.exit(0);
+}
+if (args[0] === 'run' && args.includes('--help')) {
+  process.exit(1);
+}
+process.exit(1);
+`,
+      );
+      process.env.PATH = '';
+      process.env.OD_AGENT_HOME = dir;
+
+      const expected = {
+        skipPermissions: false,
+        autoApprove: true,
+        workspaceDir: false,
+        variantFlag: false,
+        pureMode: false,
+        standalone: true,
+      };
+      const caps = await ensureDetectedRuntimeCapabilities('opencode', { OPENCODE_BIN: bin });
+      assert.deepEqual(caps, expected);
+      assert.deepEqual(agentCapabilities.get('opencode'), expected);
+      assert.deepEqual(
+        opencode.buildArgs('', [], [], {}, { cwd: '/projects/p1' }),
+        ['run', '--format', 'json', '--auto', '--standalone'],
+      );
+    });
+  } finally {
+    if (previousCaps === undefined) agentCapabilities.delete('opencode');
+    else agentCapabilities.set('opencode', previousCaps);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('detectAgents keeps OpenCode 2.x capabilities and live models when run --help fails', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'od-opencode-detect-help-fail-2x-'));
+  const previousCaps = agentCapabilities.get('opencode');
+  const previousModels = getRememberedLiveModels('opencode');
+  agentCapabilities.delete('opencode');
+  try {
+    await withEnvSnapshot(['PATH', 'OD_AGENT_HOME', 'OPENCODE_BIN'], async () => {
+      const bin = writeFakeOpenCodeProbeCli(
+        dir,
+        `
+const args = process.argv.slice(2);
+if (args[0] === '--version') {
+  console.log('opencode v2.4.2');
+  process.exit(0);
+}
+if (args[0] === 'run' && args.includes('--help')) {
+  process.exit(1);
+}
+if (args[0] === 'models') {
+  if (args.includes('--verbose')) {
+    console.error('Unrecognized flag: --verbose in command opencode models');
+    process.exit(1);
+  }
+  console.log('openai/gpt-5');
+  process.exit(0);
+}
+if (args[0] === 'api' && args[1] === 'GET' && args[2] === '/api/model') {
+  console.log('[]');
+  process.exit(0);
+}
+process.exit(1);
+`,
+      );
+      process.env.PATH = '';
+      process.env.OD_AGENT_HOME = dir;
+
+      const agents = await detectAgents({ opencode: { OPENCODE_BIN: bin } });
+      const detected = agents.find((agent) => agent.id === 'opencode');
+      assert.equal(detected?.available, true);
+      assert.equal(detected?.modelsSource, 'live');
+      assert.ok(detected?.models.some((model) => model.id === 'openai/gpt-5'));
+      assert.equal(agentCapabilities.get('opencode')?.autoApprove, true);
+      assert.equal(agentCapabilities.get('opencode')?.standalone, true);
+    });
+  } finally {
+    rememberLiveModels('opencode', previousModels);
+    if (previousCaps === undefined) agentCapabilities.delete('opencode');
+    else agentCapabilities.set('opencode', previousCaps);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('ensureDetectedRuntimeCapabilities does not cache an empty map when OpenCode 1.x run --help fails', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'od-opencode-help-fail-1x-'));
+  const previousCaps = agentCapabilities.get('opencode');
+  agentCapabilities.delete('opencode');
+  try {
+    await withEnvSnapshot(['PATH', 'OD_AGENT_HOME', 'OPENCODE_BIN'], async () => {
+      const bin = writeFakeOpenCodeProbeCli(
+        dir,
+        `
+const args = process.argv.slice(2);
+if (args[0] === '--version') {
+  console.log('1.18.18');
+  process.exit(0);
+}
+if (args[0] === 'run' && args.includes('--help')) {
+  process.exit(1);
+}
+process.exit(1);
+`,
+      );
+      process.env.PATH = '';
+      process.env.OD_AGENT_HOME = dir;
+
+      const caps = await ensureDetectedRuntimeCapabilities('opencode', { OPENCODE_BIN: bin });
+      assert.equal(caps, null);
+      assert.equal(agentCapabilities.get('opencode'), undefined);
+    });
+  } finally {
+    if (previousCaps === undefined) agentCapabilities.delete('opencode');
+    else agentCapabilities.set('opencode', previousCaps);
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
