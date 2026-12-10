@@ -289,3 +289,49 @@ it("a new valid decision replaces a suspended grant without carrying its recover
   expect(load).toHaveBeenCalledTimes(3);
   expect(result.current.current).toBe(replacement);
 });
+
+describe("clock recovery entering production offline fallback", () => {
+  const offlineFailure = () => Object.assign(new Error("runtime unavailable"), { touchpointOfflineFallback: true });
+
+  it("keeps a set-aside grant corrected before a failed revalidation for the next live retain", async () => {
+    const request = pending();
+    const load = vi.fn().mockResolvedValueOnce(grant()).mockReturnValueOnce(request.promise).mockResolvedValue({ kind: "retain" });
+    const { result } = renderHook(() => useTouchpointLifecycle({ enabled: true, identity: "A", offlineFallback: true, load }));
+    await step();
+    vi.setSystemTime(epoch + 3_600_000);
+    event();
+    expect(result.current.current).toBeNull();
+    vi.setSystemTime(epoch);
+    await act(async () => { request.reject(offlineFailure()); });
+    expect(result.current.current).toBeNull();
+    event();
+    await step();
+    expect(load).toHaveBeenCalledTimes(3);
+    expect(result.current.current).toBe(value);
+  });
+
+  it.each([false, true])("keeps a set-aside grant through its offline schedule only (expire before revalidation: %s)", async (expire) => {
+    const request = pending();
+    const load = vi.fn().mockResolvedValueOnce({ ...grant(), offlineValidForMs: 120_000 })
+      .mockReturnValueOnce(request.promise).mockResolvedValue({ kind: "retain" });
+    const { result } = renderHook(() => useTouchpointLifecycle({ enabled: true, identity: "A", offlineFallback: true, load }));
+    await step();
+    vi.setSystemTime(epoch + 70_000);
+    event();
+    expect(result.current.current).toBeNull();
+    await act(async () => { request.reject(offlineFailure()); });
+    expect(result.current.current).toBeNull();
+    if (expire) {
+      vi.setSystemTime(epoch + 120_000);
+      // Observe expiry while the browser is offline, then correct the clock.
+      vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+      event();
+      vi.setSystemTime(epoch + 70_000);
+      vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+    }
+    event();
+    await step();
+    expect(load).toHaveBeenCalledTimes(3);
+    expect(result.current.current).toBe(expire ? null : value);
+  });
+});

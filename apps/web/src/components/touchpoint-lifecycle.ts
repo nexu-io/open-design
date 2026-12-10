@@ -518,6 +518,14 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 			clockRecoveryPending = false;
 		};
 		const canRecoverClock = () => !offline && !browserReportsOffline() && !inputs.current.pauseAutomaticRequests?.();
+		// A set-aside lease that survives a failed request is not eligible
+		// for clock recovery once its own offline window has elapsed.
+		const retireExpiredOfflineRevalidation = () => {
+			if (!canRecoverClock() && revalidationLease && elapsed(revalidationLease.start) >= revalidationLease.validForMs) {
+				revalidationLease = null;
+				clearClockRecovery();
+			}
+		};
 		const revoke = () => {
 			cancelRequest();
 			clearTimeout(expiryTimer);
@@ -651,14 +659,18 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 			// while offline. Only online wall-only expiry may suspend.
 			if (touchpointWithdrawsDisplay(error) || !recoverable ||
 				monotonicElapsed(recoverable.start) >= recoverable.validForMs ||
-				(!canRecoverClock() && (clockRecoveryPending || elapsed(recoverable.start) >= recoverable.validForMs))) {
+				(!canRecoverClock() && elapsed(recoverable.start) >= recoverable.validForMs)) {
 				revalidationLease = null;
 				status = "error";
 				revoke();
 			} else if (elapsed(recoverable.start) >= recoverable.validForMs) {
 				suspendClockLease(recoverable);
-			} else if (extendedActiveLease) {
-				armExpiry();
+			} else {
+				// The lease is still within both clocks (possibly extended
+				// through its schedule). Retain it for a live answer, not
+				// the online-only clock correction watcher.
+				if (!canRecoverClock()) clearClockRecovery();
+				if (extendedActiveLease) armExpiry();
 			}
 			// Scheduled after any revoke above, which clears the retry timer: an
 			// authoritative withdrawal must not be retried back onto the screen.
@@ -725,6 +737,7 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 		 */
 		const refresh = async (retrying = false) => {
 			if (stopped || ended || request || document.hidden || (stopOnFailure && browserReportsOffline())) return;
+			retireExpiredOfflineRevalidation();
 			if (!retrying) {
 				retryIndex = 0;
 				cycleStart = clock();
@@ -762,6 +775,7 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 				// way at all to learn about a withdrawal — over a connection that
 				// was working the entire time.
 				const recovery = offlineFallback && result.kind === "decision" ? result.offlineRecovery ?? null : null;
+				retireExpiredOfflineRevalidation();
 				offline = recovery !== null;
 				applyOfflineRecovery(recovery);
 				if (result.kind === "retain") {
@@ -926,6 +940,7 @@ export function useTouchpointLifecycle<T>({ enabled, identity, load, onError, of
 				revalidationLease = null;
 				clearClockRecovery();
 			}
+			retireExpiredOfflineRevalidation();
 			const current = lease.current;
 			// C9: forward/sleep uncertainty hides first, backward cannot
 			// extend, correction recovers only the original monotonic-live grant.
