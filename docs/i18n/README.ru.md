@@ -247,7 +247,7 @@ OpenDesign — **первое совместное рабочее простра
 
 - **macOS** (Apple Silicon · Intel x64) → [**open-design.ai**](https://open-design.ai/?utm_source=github&utm_medium=referral&utm_content=readme_download_macos) или [GitHub Releases](https://github.com/nexu-io/open-design/releases)
 - **Windows** (x64) → [**open-design.ai**](https://open-design.ai/?utm_source=github&utm_medium=referral&utm_content=readme_download_windows) или [GitHub Releases](https://github.com/nexu-io/open-design/releases)
-- **Linux** (AppImage, опциональная линия) → [GitHub Releases](https://github.com/nexu-io/open-design/releases)
+- **Linux** → В официальных релизах пока нет готового пакета для Linux. [Запустите OpenDesign из исходников](#-запуск-из-исходников). Работа над выпуском для Linux отслеживается в задаче [#4368](https://github.com/nexu-io/open-design/issues/4368).
 
 После установки: приложение автоматически обнаруживает каждый CLI кодинг-агента в вашем `PATH`, загружает 100+ функциональных навыков, отдельный каталог шаблонов рендеринга и 151 пакет дизайн-систем и позволяет вам ввести бриф на экране входа.
 
@@ -550,7 +550,8 @@ pnpm guard && pnpm --filter @open-design/plugin-runtime typecheck
 - [x] **0.11.0** — _The Bazaar_: разработка в открытую — community-маркетплейс плагинов и дизайн-систем, которые можно выбирать и пополнять
 - [x] **0.12.0** — _Brand-backed Design System_: превращайте уже существующий бренд в переиспользуемую переносимую систему `DESIGN.md`
 - [x] **0.13.0** — _Stay in Flow_: нативное возобновление сессий, более быстрый выбор модели и экспорт сразу в PPTX / PDF со скриншотами
-- [x] Упакованные сборки Electron — macOS (Apple Silicon + Intel) + Windows (x64) + Linux AppImage (опциональная линия)
+- [x] Упакованные сборки Electron — macOS (Apple Silicon + Intel) + Windows (x64)
+- [ ] Публикация настольной версии для Linux (необязательный этап) — [#4368](https://github.com/nexu-io/open-design/issues/4368)
 - [ ] Хирургические правки в режиме комментариев — частично выпущено; надёжное точечное патчинг в процессе
 - [ ] UX панели настроек, выдаваемой ИИ — ещё не реализовано
 - [ ] `npx od init` для создания каркаса проекта с `DESIGN.md`

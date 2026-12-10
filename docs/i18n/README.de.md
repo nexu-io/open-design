@@ -247,7 +247,7 @@ Der schnellste Weg, OpenDesign zu nutzen. Kein Node, kein pnpm, kein Klonen.
 
 - **macOS** (Apple Silicon · Intel x64) → [**open-design.ai**](https://open-design.ai/) oder [GitHub Releases](https://github.com/nexu-io/open-design/releases)
 - **Windows** (x64) → [**open-design.ai**](https://open-design.ai/) oder [GitHub Releases](https://github.com/nexu-io/open-design/releases)
-- **Linux** (AppImage, optionale Spur) → [GitHub Releases](https://github.com/nexu-io/open-design/releases)
+- **Linux** → In den offiziellen Releases gibt es derzeit kein vorgefertigtes Linux-Paket. [OpenDesign aus dem Quellcode ausführen](#-aus-dem-quellcode-ausführen). Die Veröffentlichung für Linux wird in diesem Issue verfolgt: [#4368](https://github.com/nexu-io/open-design/issues/4368).
 
 Nach der Installation erkennt die App jedes Coding-Agent-CLI in deinem `PATH` und lädt 100+ funktionale Skills, den separaten Rendering-Vorlagenkatalog und 151 Designsystem-Pakete.
 
@@ -536,7 +536,8 @@ Vollständige Architektur → [`docs/architecture.md`](../../docs/architecture.m
 - [x] Artefakt-Lint-API + 5-dimensionales Selbstkritik-Pre-Emit-Gate
 - [x] **0.8.0** — Plugin-Marktplatz-Infrastruktur (261 offizielle Plugins, Manifest-Spezifikation, Installationsskripte pro Agent)
 - [x] **0.9.0** — OpenDesign Cloud (offizieller Model Router in die App integriert: keine Konfiguration, Ein-Klick-Anmeldung)
-- [x] Gepackte Electron-Builds — macOS (Apple Silicon + Intel) + Windows (x64) + Linux-AppImage (optionale Spur)
+- [x] Gepackte Electron-Builds — macOS (Apple Silicon + Intel) + Windows (x64)
+- [ ] Veröffentlichung der Linux-Desktopversion (optionale Spur) — [#4368](https://github.com/nexu-io/open-design/issues/4368)
 - [ ] Kommentar-Modus für chirurgische Bearbeitungen — teilweise ausgeliefert; zuverlässiges gezieltes Patchen in Arbeit
 - [ ] KI-ausgegebenes Tweaks-Panel-UX — noch nicht implementiert
 - [ ] `npx od init` zum Scaffolden eines Projekts mit `DESIGN.md`

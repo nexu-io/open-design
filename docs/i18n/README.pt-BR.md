@@ -247,7 +247,7 @@ A forma mais rápida de usar o OpenDesign. Sem Node, sem pnpm, sem clone.
 
 - **macOS** (Apple Silicon · Intel x64) → [**open-design.ai**](https://open-design.ai/) ou [GitHub Releases](https://github.com/nexu-io/open-design/releases)
 - **Windows** (x64) → [**open-design.ai**](https://open-design.ai/) ou [GitHub Releases](https://github.com/nexu-io/open-design/releases)
-- **Linux** (AppImage, trilha opcional) → [GitHub Releases](https://github.com/nexu-io/open-design/releases)
+- **Linux** → Os lançamentos oficiais ainda não incluem um pacote pré-compilado para Linux. [Rode o OpenDesign a partir do código-fonte](#-rode-a-partir-do-código-fonte). O trabalho para publicar uma versão para Linux é acompanhado em [#4368](https://github.com/nexu-io/open-design/issues/4368).
 
 Após instalar: o app detecta automaticamente cada CLI de coding agent no seu `PATH`, carrega mais de 100 skills funcionais, o catálogo separado de templates de renderização e 151 pacotes de design systems e permite que você digite um briefing na tela de entrada.
 
@@ -535,7 +535,8 @@ Arquitetura completa → [`docs/architecture.md`](../../docs/architecture.md). P
 - [x] API de lint de artefatos + gate de autocrítica em 5 dimensões antes da emissão
 - [x] **0.8.0** — infraestrutura do marketplace de plugins (261 plugins oficiais, spec de manifesto, scripts de instalação por agente)
 - [x] **0.9.0** — OpenDesign Cloud (Model Router oficial embutido no app: zero configuração, login de um clique)
-- [x] Builds Electron empacotados — macOS (Apple Silicon + Intel) + Windows (x64) + Linux AppImage (trilha opcional)
+- [x] Builds Electron empacotados — macOS (Apple Silicon + Intel) + Windows (x64)
+- [ ] Publicação da versão desktop para Linux (trilha opcional) — [#4368](https://github.com/nexu-io/open-design/issues/4368)
 - [ ] Edições cirúrgicas em modo comentário — parcialmente entregue; patching direcionado e confiável em andamento
 - [ ] UX do painel de tweaks emitido por IA — ainda não implementado
 - [ ] `npx od init` para fazer scaffold de um projeto com `DESIGN.md`

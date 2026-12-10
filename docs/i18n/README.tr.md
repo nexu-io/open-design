@@ -247,7 +247,7 @@ OpenDesign'ı kullanmanın en hızlı yolu. Node yok, pnpm yok, klonlama yok.
 
 - **macOS** (Apple Silicon · Intel x64) → [**open-design.ai**](https://open-design.ai/) veya [GitHub Releases](https://github.com/nexu-io/open-design/releases)
 - **Windows** (x64) → [**open-design.ai**](https://open-design.ai/) veya [GitHub Releases](https://github.com/nexu-io/open-design/releases)
-- **Linux** (AppImage, isteğe bağlı hat) → [GitHub Releases](https://github.com/nexu-io/open-design/releases)
+- **Linux** → Resmî sürümlerde şu anda önceden derlenmiş bir Linux paketi yayımlanmıyor. [OpenDesign’ı kaynak koddan çalıştırın](#-kaynaktan-çalıştırın). Linux sürümünün yayımlanması şu kayıttan izleniyor: [#4368](https://github.com/nexu-io/open-design/issues/4368).
 
 Kurulumdan sonra: uygulama `PATH`'inizdeki her kodlama ajanı CLI'sini otomatik algılar, 100+ işlevsel beceriyi, ayrı render şablonu kataloğunu ve 151 tasarım sistemi paketini yükler ve giriş görünümünde bir özet yazmanıza olanak tanır.
 
@@ -535,7 +535,8 @@ Tam mimari → [`docs/architecture.md`](../../docs/architecture.md). Beceri prot
 - [x] Artifact lint API'si + 5 boyutlu öz-eleştiri ön-yayın kapısı
 - [x] **0.8.0** — eklenti pazar yeri altyapısı (261 resmî eklenti, manifest spesifikasyonu, ajan başına kurulum betikleri)
 - [x] **0.9.0** — OpenDesign Cloud (uygulamaya gömülü resmî Model Router: sıfır yapılandırma, tek tıkla oturum açma)
-- [x] Paketlenmiş Electron derlemeleri — macOS (Apple Silicon + Intel) + Windows (x64) + Linux AppImage (isteğe bağlı hat)
+- [x] Paketlenmiş Electron derlemeleri — macOS (Apple Silicon + Intel) + Windows (x64)
+- [ ] Linux masaüstü sürümünün yayımlanması (isteğe bağlı kanal) — [#4368](https://github.com/nexu-io/open-design/issues/4368)
 - [ ] Yorum modu cerrahi düzenlemeler — kısmen sunuldu; güvenilir hedefli yamalama devam ediyor
 - [ ] AI tarafından yayılan ayar paneli UX'i — henüz uygulanmadı
 - [ ] `DESIGN.md` ile bir projeyi iskeletlemek için `npx od init`

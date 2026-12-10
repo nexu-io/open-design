@@ -249,7 +249,7 @@ OpenDesign **أول مساحة عمل تعاونية لوكلاء التصميم
 
 - **macOS** (Apple Silicon · Intel x64) ← [**open-design.ai**](https://open-design.ai/) أو [إصدارات GitHub](https://github.com/nexu-io/open-design/releases)
 - **Windows** (x64) ← [**open-design.ai**](https://open-design.ai/) أو [إصدارات GitHub](https://github.com/nexu-io/open-design/releases)
-- **Linux** (AppImage، مسار اختياري) ← [إصدارات GitHub](https://github.com/nexu-io/open-design/releases)
+- **Linux** → لا تتوفر حزمة Linux جاهزة في الإصدارات الرسمية حاليًا. يمكنك [تشغيل OpenDesign من المصدر](#-التشغيل-من-المصدر)؛ يجري تتبّع نشر إصدار Linux في [#4368](https://github.com/nexu-io/open-design/issues/4368).
 
 بعد التثبيت: يكتشف التطبيق تلقائيًا كل واجهة CLI لوكلاء البرمجة في `PATH` لديك، ويحمّل أكثر من 100 مهارة وظيفية وكتالوج قوالب التصيير المنفصل و151 حزمة نظام تصميم، ويتيح لك كتابة موجز في واجهة الدخول.
 
@@ -537,7 +537,8 @@ pnpm guard && pnpm --filter @open-design/plugin-runtime typecheck
 - [x] واجهة API لفحص المخرجات + بوابة نقد ذاتي بخمسة أبعاد قبل الإصدار
 - [x] **0.8.0** — بنية تحتية لسوق الإضافات (261 إضافة رسمية، مواصفة البيان، سكربتات تثبيت لكل وكيل)
 - [x] **0.9.0** — OpenDesign Cloud (Model Router الرسمي مدمج في التطبيق: بلا إعداد، تسجيل دخول بنقرة واحدة)
-- [x] إصدارات Electron مجمَّعة — macOS (Apple Silicon + Intel) + Windows (x64) + Linux AppImage (مسار اختياري)
+- [x] إصدارات Electron مجمَّعة — macOS (Apple Silicon + Intel) + Windows (x64)
+- [ ] نشر إصدار سطح المكتب لنظام Linux (مسار اختياري) — [#4368](https://github.com/nexu-io/open-design/issues/4368)
 - [ ] تعديلات جراحية في وضع التعليق — مشحونة جزئيًا؛ الترقيع المستهدف الموثوق قيد التنفيذ
 - [ ] تجربة استخدام لوحة تعديلات يصدرها الذكاء الاصطناعي — لم تُنفَّذ بعد
 - [ ] `npx od init` لتهيئة مشروع بملف `DESIGN.md`
