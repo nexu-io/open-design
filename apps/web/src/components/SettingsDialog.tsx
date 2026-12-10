@@ -5705,7 +5705,7 @@ export function SettingsDialog({
                   min={MIN_MAX_TOKENS}
                   max={MAX_MAX_TOKENS}
                   step={1}
-                  placeholder={String(modelMaxTokensDefault(cfg.model))}
+                  placeholder={String(modelMaxTokensDefault(cfg.model, cfg.discoveredModelMaxTokens))}
                   value={maxTokensInput}
                   onChange={(e) => updateMaxTokensInput(e.target.value)}
                   onBlur={() => setMaxTokensInput(cfg.maxTokens == null ? '' : String(cfg.maxTokens))}
@@ -5787,6 +5787,9 @@ export function SettingsDialog({
                 onModelSelect={(nextValue) => {
                   apiModelUserSelectedRef.current = true;
                   setApiModelCustomEditing(false);
+                  const discovered = apiModelOptions.find((m) => m.id === nextValue)
+                    ?.metadata?.maxOutputTokens;
+                  setCfg((c) => ({ ...c, discoveredModelMaxTokens: discovered }));
                   updateApiConfig({ model: nextValue });
                 }}
               />
