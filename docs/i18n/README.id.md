@@ -122,7 +122,7 @@ Tinjau dan sempurnakan proyek yang dihasilkan, lalu gunakan kembali untuk rilis,
 | [Trae](https://www.trae.ai/) | ✅ Didukung | `od mcp install trae` |
 | [Kimi CLI](https://github.com/MoonshotAI/kimi-cli) | ✅ Didukung | `od mcp install kimi` |
 | [Kiro](https://kiro.dev) | ✅ Didukung | `od mcp install kiro` |
-| [Pi Agent](https://github.com/badlogic/pi-mono) | ✅ Didukung | `od mcp install pi` |
+| [Pi Agent](https://github.com/earendil-works/pi) | ✅ Didukung | `od mcp install pi` |
 | [Mistral Vibe CLI](https://github.com/mistralai/mistral-vibe) | ✅ Didukung | `od mcp install vibe` |
 | [Hermes Agent](https://github.com/nousresearch/hermes-agent) | ✅ Didukung | `od mcp install hermes` |
 

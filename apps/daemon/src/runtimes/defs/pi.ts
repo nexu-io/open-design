@@ -27,20 +27,26 @@ export const piAgentDef = {
       }
     },
     // Fallback models — the most commonly used providers/models when
-    // `pi --list-models` fails or times out.
+    // `pi --list-models` fails or times out. Provider-native ids only, taken
+    // from pi 1.9.0's bundled catalog (`anthropic`/`google` models appear in
+    // `--list-models` only once that provider has a login). Pi can interpret a
+    // stale provider-qualified `--model` value as another provider's literal
+    // model ID, so verify these hints against the bundled catalog when updating them.
     fallbackModels: [
       DEFAULT_MODEL_OPTION,
       {
-        id: 'anthropic/claude-sonnet-4-5',
-        label: 'Claude Sonnet 4.5 (anthropic)',
+        id: 'anthropic/claude-sonnet-5',
+        label: 'Claude Sonnet 5 (anthropic)',
       },
-      { id: 'anthropic/claude-opus-4-5', label: 'Claude Opus 4.5 (anthropic)' },
-      { id: 'openai/gpt-5', label: 'GPT-5 (openai)' },
-      { id: 'openai/o4-mini', label: 'o4-mini (openai)' },
-      { id: 'google/gemini-2.5-pro', label: 'Gemini 2.5 Pro (google)' },
-      { id: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash (google)' },
+      { id: 'anthropic/claude-opus-5', label: 'Claude Opus 5 (anthropic)' },
+      { id: 'openai/gpt-6.2-sol', label: 'GPT-6.2 Sol (openai)' },
+      { id: 'google/gemini-pro-latest', label: 'Gemini Pro (google)' },
+      { id: 'deepseek/deepseek-v4-pro', label: 'DeepSeek V4 Pro (deepseek)' },
     ],
-    // Thinking level presets mapped to pi's --thinking flag.
+    // Thinking level presets mapped to pi's --thinking flag. Must stay in
+    // lockstep with pi's VALID_THINKING_LEVELS (off … xhigh, max since pi
+    // 1.7.0 and unchanged through 1.9.0); pi clamps the level to the
+    // model's capabilities upstream.
     reasoningOptions: [
       { id: 'default', label: 'Default' },
       { id: 'off', label: 'Off' },
@@ -49,6 +55,7 @@ export const piAgentDef = {
       { id: 'medium', label: 'Medium' },
       { id: 'high', label: 'High' },
       { id: 'xhigh', label: 'XHigh' },
+      { id: 'max', label: 'Max' },
     ],
     // pi's RPC mode drives the entire conversation over stdio JSON-RPC.
     // The daemon sends a `prompt` command and pi streams back typed events.
