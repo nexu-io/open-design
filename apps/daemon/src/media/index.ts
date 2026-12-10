@@ -197,6 +197,7 @@ const NANOBANANA_DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com';
 const NANOBANANA_DEFAULT_MODEL = 'gemini-3.1-flash-image-preview';
 const NANOBANANA_DEFAULT_IMAGE_SIZE = '1K';
 const IMAGEROUTER_DEFAULT_BASE_URL = 'https://api.imagerouter.io/v1/openai';
+const GENMAGIC_DEFAULT_BASE_URL = 'https://genmagic.co/api/v1';
 const CUSTOM_IMAGE_MODEL_ID = 'custom-image';
 const DEFAULT_OUTPUT_BY_SURFACE = {
   image: 'image.png',
@@ -713,6 +714,11 @@ export async function generateMedia(args: {
       bytes = result.bytes;
       providerNote = result.providerNote;
       suggestedExt = result.suggestedExt;
+    } else if (def.provider === 'genmagic' && surface === 'image') {
+      const result = await renderGenMagicImage(ctx, credentials);
+      bytes = result.bytes;
+      providerNote = result.providerNote;
+      suggestedExt = result.suggestedExt;
     } else if (def.provider === 'imagerouter' && surface === 'image') {
       const result = await renderImageRouterImage(ctx, credentials);
       bytes = result.bytes;
@@ -1057,6 +1063,41 @@ async function renderOpenAIImage(ctx: MediaContext, credentials: ProviderConfig)
     bytes,
     providerNote: `${tag}/${ctx.wireModel} · ${ctx.aspect} · ${bytes.length} bytes`,
     suggestedExt: '.png',
+  };
+}
+
+async function renderGenMagicImage(ctx: MediaContext, credentials: ProviderConfig): Promise<RenderResult> {
+  if (!credentials.apiKey) {
+    throw new Error(
+      `no GenMagic API key — configure it in ${SETTINGS_MEDIA_PROVIDERS_PATH} or set OD_GENMAGIC_API_KEY`,
+    );
+  }
+  const baseUrl = (credentials.baseUrl || GENMAGIC_DEFAULT_BASE_URL).trim();
+  const wireModel = (credentials.model || ctx.wireModel).trim().replace(/^genmagic\//, '');
+  const url = buildOpenAIImageUrl(baseUrl, false);
+  const size = imageRouterSizeFor(ctx.aspect, 'image');
+  const body: Record<string, unknown> = {
+    prompt: ctx.prompt || 'A high-quality reference image.',
+    model: wireModel,
+    size,
+    response_format: 'b64_json',
+  };
+
+  const resp = await fetch(url, withMediaRequestInit(ctx, {
+    method: 'POST',
+    headers: {
+      'authorization': `Bearer ${credentials.apiKey}`,
+      'content-type': 'application/json',
+      'x-genmagic-client': 'open-design/1.0',
+    },
+    body: JSON.stringify(body),
+  }));
+  const data = await parseOpenAICompatibleJson(resp, 'genmagic image');
+  const bytes = await bytesFromOpenAICompatibleData(data, 'genmagic image', ctx.requestInit);
+  return {
+    bytes,
+    providerNote: `genmagic/${wireModel} · ${size} · ${bytes.length} bytes`,
+    suggestedExt: sniffImageExt(bytes),
   };
 }
 
