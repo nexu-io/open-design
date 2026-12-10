@@ -118,7 +118,7 @@
     },
     {
       "id": "web-sources",
-      "match": { "prefixes": ["apps/web/", "packages/release/", "packages/components/", "packages/contracts/", "packages/host/", "packages/platform/", "packages/sidecar/", "packages/sidecar-proto/"] },
+      "match": { "prefixes": ["apps/web/", "packages/release/", "packages/components/", "packages/design-renderer/", "packages/contracts/", "packages/host/", "packages/platform/", "packages/sidecar/", "packages/sidecar-proto/"] },
       "effects": ["web_tests_required"], "confidence": "medium"
     },
     {
@@ -160,7 +160,7 @@
     {
       "id": "tools-pack-sources",
       "match": {
-        "prefixes": ["tools/pack/", "apps/packaged/", "apps/desktop/", "packages/release/", "packages/components/", "packages/host/", "packages/platform/", "packages/sidecar/", "packages/sidecar-proto/"],
+        "prefixes": ["tools/pack/", "apps/packaged/", "apps/desktop/", "packages/release/", "packages/components/", "packages/design-renderer/", "packages/host/", "packages/platform/", "packages/sidecar/", "packages/sidecar-proto/"],
         "exclude": ["match://packaged-leaf"]
       },
       "effects": ["tools_pack_tests_required"], "confidence": "medium"
@@ -182,7 +182,7 @@
     {
       "id": "ui-p0-surface",
       "match": {
-        "prefixes": ["apps/web/", "apps/daemon/", "packages/release/", "packages/components/", "packages/contracts/", "packages/host/", "packages/platform/", "packages/sidecar/", "packages/sidecar-proto/", "e2e/ui/", "e2e/lib/", "e2e/resources/", "e2e/scripts/", ".github/actions/setup-playwright/", ".github/actions/setup-workspace/"],
+        "prefixes": ["apps/web/", "apps/daemon/", "packages/release/", "packages/components/", "packages/design-renderer/", "packages/contracts/", "packages/host/", "packages/platform/", "packages/sidecar/", "packages/sidecar-proto/", "e2e/ui/", "e2e/lib/", "e2e/resources/", "e2e/scripts/", ".github/actions/setup-playwright/", ".github/actions/setup-workspace/"],
         "exact": ["e2e/package.json", "e2e/playwright.config.ts", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".github/workflows/ci.yml", ".github/workflows/ui-extended-main.yml"],
         "exclude": ["match://daemon-core"]
       },
@@ -191,7 +191,7 @@
     {
       "id": "visual-surface",
       "match": {
-        "prefixes": ["apps/web/", "e2e/lib/playwright/", ".github/actions/setup-playwright/", ".github/actions/setup-workspace/"],
+        "prefixes": ["apps/web/", "packages/design-renderer/", "e2e/lib/playwright/", ".github/actions/setup-playwright/", ".github/actions/setup-workspace/"],
         "exact": ["e2e/package.json", "e2e/playwright.visual.config.ts", "e2e/scripts/playwright.ts", "e2e/scripts/visual-report.ts", "pnpm-lock.yaml", ".github/scripts/handoff.py", ".github/workflows/ci.yml", ".github/workflows/comment.atom.yml", ".github/workflows/report.atom.yml", ".github/workflows/visual-baseline.yml"],
         "regexes": ["^e2e/ui/visual-[^/]+\\.test\\.ts$"]
       },

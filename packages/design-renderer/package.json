@@ -1,0 +1,42 @@
+{
+  "name": "@open-design/design-renderer",
+  "version": "0.27.4",
+  "private": true,
+  "type": "module",
+  "description": "Browser artifact renderer shared by OpenDesign hosts.",
+  "files": [
+    "src"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./srcdoc": "./src/srcdoc.ts",
+    "./react-component": "./src/react-component.ts",
+    "./types": "./src/types.ts",
+    "./manifest": "./src/manifest.ts",
+    "./markdown": "./src/markdown.ts",
+    "./renderer-registry": "./src/renderer-registry.ts",
+    "./manual-edit-bridge": "./src/manual-edit-bridge.ts",
+    "./preview-storage-bridge": "./src/preview-storage-bridge.ts",
+    "./font-stylesheets": "./src/font-stylesheets.ts",
+    "./frame": "./src/frame.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@open-design/contracts": "workspace:*",
+    "micromark": "4.0.2",
+    "micromark-extension-gfm": "3.0.0"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1 || ^19.0.0"
+  },
+  "devDependencies": {
+    "@typescript/native": "npm:typescript@7.0.2",
+    "@types/react": "18.3.28",
+    "react": "18.3.1"
+  },
+  "engines": {
+    "node": "~24"
+  }
+}

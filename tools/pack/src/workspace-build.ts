@@ -11,6 +11,7 @@ import { processWebSourcemaps } from "./web-sourcemaps.js";
 export const WORKSPACE_BUILD_PACKAGES = [
   { directory: "packages/release", name: "@open-design/release" },
   { directory: "packages/components", name: "@open-design/components" },
+  { directory: "packages/design-renderer", name: "@open-design/design-renderer" },
   { directory: "packages/contracts", name: "@open-design/contracts" },
   { directory: "packages/registry-protocol", name: "@open-design/registry-protocol" },
   { directory: "packages/sidecar-proto", name: "@open-design/sidecar-proto" },
@@ -47,7 +48,7 @@ export const WORKSPACE_BUILD_COMMANDS = [
   { args: ["--filter", "@open-design/packaged", "run", "build"] },
 ] as const;
 
-export const WORKSPACE_BUILD_CACHE_SCHEMA_VERSION = 12;
+export const WORKSPACE_BUILD_CACHE_SCHEMA_VERSION = 13;
 
 /**
  * V8 old-space ceiling (MB) for the packaged closure build, the stage that runs

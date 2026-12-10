@@ -106,6 +106,14 @@
       "types": "./dist/runtime/html-injection-points.d.ts",
       "default": "./dist/runtime/html-injection-points.mjs"
     },
+    "./runtime/annotated-selector": {
+      "types": "./dist/runtime/annotated-selector.d.ts",
+      "default": "./dist/runtime/annotated-selector.mjs"
+    },
+    "./runtime/comment-identity-helpers": {
+      "types": "./dist/runtime/comment-identity-helpers.d.ts",
+      "default": "./dist/runtime/comment-identity-helpers.mjs"
+    },
     "./runtime/motion-source-player": {
       "types": "./dist/runtime/motion-source-player.d.ts",
       "default": "./dist/runtime/motion-source-player.mjs"

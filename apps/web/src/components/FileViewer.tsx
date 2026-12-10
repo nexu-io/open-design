@@ -226,6 +226,7 @@ import {
 import { fetchAppVersionInfo } from '../providers/registry';
 import { copyToClipboard } from '../lib/copy-to-clipboard';
 import { buildReactComponentSrcdoc } from '../runtime/react-component';
+import { HTML_PREVIEW_SANDBOX, SandboxedPreviewFrame } from '@open-design/design-renderer/frame';
 import { shouldConsumeSlideNav } from '../runtime/slide-nav';
 import { actionRequestKey, shouldConsumeActionRequest } from '../runtime/action-request';
 import { findHtmlEntriesReferencing } from '../runtime/jsx-module-refs';
@@ -434,9 +435,6 @@ type DeployResultCard = {
   message?: string;
 };
 const MAX_BRIDGE_COORDINATE = 1_000_000;
-// Client-side prototype forms need submit events in every interactive preview.
-// The ordinary sandbox retains its opaque origin and cannot access host APIs.
-const HTML_PREVIEW_SANDBOX = 'allow-scripts allow-forms allow-downloads';
 // Powered-preview iframe attributes. `allow-same-origin` is what makes real
 // Workers / Web Storage / SharedArrayBuffer possible; it is safe here because
 // the powered iframe loads from the daemon's preview-only loopback host, which
@@ -7145,10 +7143,9 @@ function ReactComponentViewer({
           <div className="viewer-empty">{t('fileViewer.loading')}</div>
         ) : mode === 'preview' ? (
           <PreviewDrawOverlay>
-            <iframe
+            <SandboxedPreviewFrame
               data-testid="react-component-preview-frame"
               title={file.name}
-              sandbox={HTML_PREVIEW_SANDBOX}
               srcDoc={srcDoc}
               style={{ width: '100%', height: '100%', border: 0 }}
             />
@@ -18280,7 +18277,7 @@ function HtmlViewer({
                           }}
                         />
                       )}
-                      <iframe
+                      <SandboxedPreviewFrame
                         key={usesPersistentSrcDocTransport
                           ? `${srcDocPreviewFrameName}:persistent:${srcDocTransportResetKey}`
                           : srcDocTransportResetKey}
@@ -18298,7 +18295,6 @@ function HtmlViewer({
                         aria-hidden={workspaceActive && mode === 'preview' && !useUrlLoadPreview ? undefined : true}
                         tabIndex={workspaceActive && mode === 'preview' && !useUrlLoadPreview ? 0 : -1}
                         title={file.name}
-                        sandbox={HTML_PREVIEW_SANDBOX}
                         src={srcDocTransportUrl ?? 'about:blank'}
                         srcDoc={srcDocTransportUrl ? undefined : srcDocTransportContent}
                         onLoad={() => {

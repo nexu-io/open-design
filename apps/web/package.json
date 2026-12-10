@@ -35,6 +35,7 @@
     "@lexical/utils": "0.36.2",
     "@open-design/components": "workspace:*",
     "@open-design/contracts": "workspace:*",
+    "@open-design/design-renderer": "workspace:*",
     "@open-design/host": "workspace:*",
     "@open-design/platform": "workspace:*",
     "@open-design/sidecar": "workspace:*",

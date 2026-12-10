@@ -253,6 +253,7 @@ describe("workload convergence", () => {
       success: { "E2E Vitest": ["Prebuild workspace type declarations", "E2E Vitest"] },
     });
     expect(config.workflows.ci.matrices.daemon).toHaveLength(4);
+    expect(config.suites.web).toContain("packages/design-renderer/");
     expect(config.workflows.ci.matrices.web).toHaveLength(2);
     expect(config.workflows.ci.matrices.ui_p0).toHaveLength(6);
   });

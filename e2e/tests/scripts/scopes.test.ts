@@ -109,6 +109,10 @@ describe("workflow scope planner", () => {
       scopes: { web_tests_required: true, ui_p0_validation_required: true, visual_validation_required: true },
       enabled: { web_workspace_1: true, web_workspace_2: true, e2e_vitest: true, ui_p0_entry_settings: true, playwright_visual: true },
     });
+    expect(plan("pr", ["packages/design-renderer/src/srcdoc.ts"])).toMatchObject({
+      scopes: { web_tests_required: true, tools_pack_tests_required: true, ui_p0_validation_required: true, visual_validation_required: true },
+      enabled: { web_workspace_1: true, web_workspace_2: true, e2e_vitest: true, ui_p0_entry_settings: true, playwright_visual: true },
+    });
     expect(plan("pr", ["apps/desktop/src/main.ts"])).toMatchObject({
       scopes: { tools_dev_tests_required: true, tools_pack_tests_required: true },
       enabled: { windows_tools_pack_payload_tests: false, ui_p0_entry_settings: false, playwright_critical: false },
