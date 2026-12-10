@@ -1078,11 +1078,6 @@ export function resolveSettingsAutosavePayload(
   intent: { commitClearedActiveApiKey?: boolean } = {},
 ): AppConfig {
   if (draft.mode !== 'api') return draft;
-  if (byokPreflightBlockReason(draft) === null) {
-    if (!draft.byokPendingProviderKey) return draft;
-    return { ...draft, byokPendingProviderKey: undefined };
-  }
-
   const draftKey = byokProviderKeyForConfig(draft);
   const clearsActiveApiKey =
     intent.commitClearedActiveApiKey === true
@@ -1090,9 +1085,12 @@ export function resolveSettingsAutosavePayload(
     && draftKey === byokProviderKeyForConfig(active)
     && active.apiKey.trim() !== ''
     && draft.apiKey.trim() === '';
-  if (clearsActiveApiKey) {
-    if (!draft.byokPendingProviderKey) return draft;
-    return { ...draft, byokPendingProviderKey: undefined };
+  if (clearsActiveApiKey || byokPreflightBlockReason(draft) === null) {
+    if (!draft.byokPendingProviderKey && !draft.byokProviderConfigDrafts?.[draftKey]) return draft;
+    // The top-level configuration now owns this provider, including a
+    // deliberately empty key. Retain drafts only for the other providers.
+    const { [draftKey]: _committed, ...remainingDrafts } = draft.byokProviderConfigDrafts ?? {};
+    return { ...draft, byokProviderConfigDrafts: remainingDrafts, byokPendingProviderKey: undefined };
   }
 
   const withCurrentDraft = persistByokProviderConfigDraft(
@@ -1129,24 +1127,12 @@ function apiProtocolFromProviderDraftKey(draftKey: string): ApiProtocol | null {
 }
 
 function restorePendingByokProviderDraft(config: AppConfig): AppConfig {
-  const currentDraftKey = byokProviderKeyForConfig(config);
-  const candidateKeys = config.byokPendingProviderKey
-    ? [config.byokPendingProviderKey, currentDraftKey]
-    : [currentDraftKey];
-  for (const draftKey of candidateKeys) {
-    const draft = config.byokProviderConfigDrafts?.[draftKey];
-    const protocol = apiProtocolFromProviderDraftKey(draftKey);
-    if (!draft || !protocol) continue;
-    return applyApiProtocolConfig(
-      {
-        ...config,
-        maxTokens: draft.maxTokens,
-      },
-      protocol,
-      draft.apiConfig,
-    );
-  }
-  return config;
+  const draftKey = config.byokPendingProviderKey;
+  if (!draftKey) return config;
+  const draft = config.byokProviderConfigDrafts?.[draftKey];
+  const protocol = apiProtocolFromProviderDraftKey(draftKey);
+  if (!draft || !protocol) return config;
+  return applyApiProtocolConfig({ ...config, maxTokens: draft.maxTokens }, protocol, draft.apiConfig);
 }
 
 function applyApiProtocolConfig(
@@ -2330,7 +2316,7 @@ export function SettingsDialog({
         applyDraftUiState(undefined);
         return updateCurrentApiProtocolConfig(switchedWithCurrentDraft, {
           apiProviderBaseUrl: null,
-          ...(providerChanged ? { model: '' } : {}),
+          ...(providerChanged ? { model: '', apiKey: '', baseUrl: '' } : {}),
         });
       }
       applyDraftUiState(undefined);
@@ -5593,22 +5579,14 @@ export function SettingsDialog({
                   customProviderLabel={t('settings.customProvider')}
                   providers={protocolProviders}
                   selectedProviderIndex={selectedProviderIndex}
-                  onCustomProviderSelect={() => {
-                    setApiModelCustomEditing(false);
-                    updateApiConfig({
-                      baseUrl: '',
-                      model: '',
-                      apiProviderBaseUrl: null,
-                    });
-                  }}
-                  onProviderSelect={(p) => {
-                    setApiModelCustomEditing(false);
-                    updateApiConfig({
-                      baseUrl: p.baseUrl,
-                      model: defaultKnownProviderModel(p),
-                      apiProviderBaseUrl: p.baseUrl,
-                    });
-                  }}
+                  onCustomProviderSelect={() => setByokProvider(customByokProvider)}
+                  onProviderSelect={(provider) => setByokProvider({
+                    id: provider.baseUrl,
+                    title: provider.label,
+                    protocol: provider.protocol,
+                    baseUrl: provider.baseUrl,
+                    preferredModels: provider.preferredModels,
+                  })}
                 />
               ) : null}
               <ByokKeyField
