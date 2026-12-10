@@ -160,6 +160,9 @@ const MEDIA_FAILURE_NEXT_STEP_BY_CODE: Readonly<Record<string, MediaFailureNextS
   // The run allows media but not THIS model — another allowed one exists.
   MEDIA_MODEL_DENIED: 'switch-model',
   MEDIA_MODEL_UNAVAILABLE: 'switch-model',
+  // The operator turned off OpenDesign-managed media (#9729); a provider
+  // configured with the operator's own key still works.
+  MANAGED_CLOUD_DISABLED: 'switch-model',
   // No renderer is wired for the selected model: a Settings problem, whether
   // the fix is a key or a different provider entry.
   STUB_PROVIDER_DISABLED: 'open-settings',

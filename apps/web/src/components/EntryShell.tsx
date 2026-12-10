@@ -109,6 +109,7 @@ import {
   RailAccountRecoveryTip,
   RailAccountSyncTip,
 } from './CloudSignInTip';
+import { useManagedCloudDisabled } from './use-managed-cloud-disabled';
 import {
   resolveEntryRailAccountFooterState,
   requiresAmrReauthentication,
@@ -743,6 +744,8 @@ export function EntryShell({
       usesOpenDesignCloud
       && requiresAmrReauthentication(amrSessionState, workspaceContextState.failure)
     );
+  // #9729: no managed sign-in card when the operator turned managed cloud off.
+  const managedCloudFooterDisabled = useManagedCloudDisabled();
   useEffect(() => {
     // The entry shell is an authenticated surface. Both an explicit signed-out
     // status and a definitive credential rejection return to the existing
@@ -757,7 +760,7 @@ export function EntryShell({
     accountFooterNotice = <RailAccountSyncTip />;
   } else if (accountFooterState === 'recovering') {
     accountFooterNotice = <RailAccountRecoveryTip />;
-  } else if (accountFooterState === 'sign-in') {
+  } else if (accountFooterState === 'sign-in' && !managedCloudFooterDisabled) {
     accountFooterNotice = <CloudSignInTip />;
   }
   const workspaceContextRef = useRef(workspaceContext);
@@ -919,7 +922,9 @@ export function EntryShell({
     loggedIn: amrLoggedIn,
     now: deepSeekCampaignVisibility.now,
   });
-  const deepSeekV4FlashCampaignAudience = goPlanSunsetMessagePending
+  // #9729: the campaign promotes the managed model, so it stays hidden when
+  // the operator turned managed cloud agents off.
+  const deepSeekV4FlashCampaignAudience = goPlanSunsetMessagePending || managedCloudFooterDisabled
     ? 'unknown'
     : resolvedDeepSeekV4FlashCampaignAudience;
   const topRightCampaignAudience =
@@ -2638,6 +2643,9 @@ function OnboardingView({
   // cloud landing uses this to avoid flashing "Sign in" before flipping to
   // "Continue" for already-authenticated users.
   const [amrStatusResolved, setAmrStatusResolved] = useState(false);
+  // The operator turned managed cloud agents off (#9729): onboarding drops the
+  // managed sign-in and leaves the local CLI and API key paths.
+  const managedCloudDisabled = useManagedCloudDisabled();
   const [amrLoginPending, setAmrLoginPending] = useState(false);
   const [amrLoginCancelPending, setAmrLoginCancelPending] = useState(false);
   const passiveReauthCompletedRef = useRef(false);
@@ -4071,6 +4079,7 @@ function OnboardingView({
             <img className={onboardingWelcomeStyles.logo} src="/auth-symbol.svg" alt="OpenDesign" />
             <h1 className="onboarding-cloud__title">{t('settings.onboardingCloudTitle')}</h1>
             <p className="onboarding-cloud__body">{t('settings.onboardingCloudBody')}</p>
+            {managedCloudDisabled ? null : (
             <div className={onboardingWelcomeStyles.signInAction}>
               {!amrSignedIn && !amrStatusResolving && !cloudBusy ? (
                 <span className={onboardingWelcomeStyles.creditCorner}>
@@ -4165,6 +4174,7 @@ function OnboardingView({
                 </button>
               ) : null}
             </div>
+            )}
             {cloudBusy ? null : (
               <div className={onboardingWelcomeStyles.belowAction}>
                 <div

@@ -47,10 +47,14 @@ import {
   IMAGE_MODELS,
   MEDIA_ASPECTS,
   type MediaModel,
+  isManagedCloudMediaModel,
+  preferredOfferedModelId,
   velaImageModelOptions,
   VIDEO_LENGTHS_SEC,
   VIDEO_MODELS,
+  withoutManagedCloudMedia,
 } from '../media/models';
+import { useManagedCloudDisabled } from './use-managed-cloud-disabled';
 import {
   mergeAihubmixModels,
   useAIHubMixImageModels,
@@ -652,6 +656,32 @@ export function NewProjectPanel({
       setVideoModel('hyperframes-html');
     }
   }, [effectiveVideoModel, videoModel]);
+
+  // #9729: with managed cloud agents turned off the daemon refuses managed
+  // media models. A default, template pick or earlier choice that still names
+  // one moves to an offered model, so a new project never starts on a model
+  // the generation guard rejects.
+  const managedCloudDisabled = useManagedCloudDisabled();
+  useEffect(() => {
+    if (!managedCloudDisabled) return;
+    const current = IMAGE_MODELS.find((model) => model.id === imageModel);
+    if (current && isManagedCloudMediaModel(current)) {
+      handleImageModel(preferredOfferedModelId(
+        withoutManagedCloudMedia(supportedModels('image', IMAGE_MODELS), true),
+        DEFAULT_IMAGE_MODEL,
+      ));
+    }
+    const currentVideo = VIDEO_MODELS.find((model) => model.id === videoModel);
+    if (currentVideo && isManagedCloudMediaModel(currentVideo)) {
+      setVideoModel(preferredOfferedModelId(
+        withoutManagedCloudMedia(supportedModels('video', VIDEO_MODELS), true),
+        DEFAULT_VIDEO_MODEL,
+      ));
+    }
+    // handleImageModel is a plain function re-created each render; the
+    // selection and the policy are what this reacts to.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [managedCloudDisabled, imageModel, videoModel]);
 
   const canCreate =
     !loading && (tab !== 'template' || templateId != null);
@@ -2719,6 +2749,7 @@ function MediaProjectOptions(props:
   const aihubmixImageModels = useAIHubMixImageModels();
   const aihubmixVideoModels = useAIHubMixVideoModels();
   const aihubmixAudioModels = useAIHubMixAudioModels();
+  const managedCloudDisabled = useManagedCloudDisabled();
 
   if (props.surface === 'image') {
     const velaOptions = velaImageModelOptions(props.imageModel);
@@ -2728,7 +2759,10 @@ function MediaProjectOptions(props:
       <div className="newproj-media-options">
         <MediaModelCards
           label={t('newproj.modelLabel')}
-          models={supportedModels('image', mergeAihubmixModels(mergeVelaModels(IMAGE_MODELS, velaModels?.image ?? null), aihubmixImageModels))}
+          models={withoutManagedCloudMedia(
+            supportedModels('image', mergeAihubmixModels(mergeVelaModels(IMAGE_MODELS, velaModels?.image ?? null), aihubmixImageModels)),
+            managedCloudDisabled,
+          )}
           mediaProviders={props.mediaProviders}
           value={props.imageModel}
           onChange={props.onImageModel}
@@ -2770,7 +2804,10 @@ function MediaProjectOptions(props:
       <div className="newproj-media-options">
         <MediaModelCards
           label={t('newproj.modelLabel')}
-          models={supportedModels('video', mergeAihubmixModels(mergeVelaModels(VIDEO_MODELS, velaModels?.video ?? null), aihubmixVideoModels))}
+          models={withoutManagedCloudMedia(
+            supportedModels('video', mergeAihubmixModels(mergeVelaModels(VIDEO_MODELS, velaModels?.video ?? null), aihubmixVideoModels)),
+            managedCloudDisabled,
+          )}
           mediaProviders={props.mediaProviders}
           value={props.videoModel}
           preferredFallbackModelId="hyperframes-html"

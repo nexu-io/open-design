@@ -847,6 +847,29 @@ describe('connector memory extraction', () => {
     });
   });
 
+  it('does not hand same-as-chat extraction to a managed agent the operator disabled', async () => {
+    await writeMemoryConfig(dataDir, { extraction: null });
+    vi.stubEnv('OD_DISABLE_MANAGED_CLOUD', 'agents');
+    const localCliRunner = vi.fn(async () => JSON.stringify({ entries: [] }));
+    try {
+      const result = await suggestMemoryFromConnectors(dataDir, {
+        projectsRoot: process.cwd(),
+        projectRoot: process.cwd(),
+        connectorIds: ['notion'],
+        chatAgentId: 'amr',
+        chatModel: 'default',
+        service: createNotionService(),
+        localCliRunner,
+      });
+
+      expect(localCliRunner).not.toHaveBeenCalled();
+      expect(globalThis.fetch).not.toHaveBeenCalled();
+      expect(result.suggestions).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('uses OpenCode Local CLI for same-as-chat connector suggestions', async () => {
     await writeMemoryConfig(dataDir, { extraction: null });
     const localCliRunner = vi.fn(async () => JSON.stringify({

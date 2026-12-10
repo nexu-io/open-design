@@ -204,6 +204,26 @@ describe('MessageCenter', () => {
     expect(screen.queryByText('Check failed. Please retry.')).toBeNull();
   });
 
+  it('falls back to the public feed when the operator disabled managed cloud agents', async () => {
+    mockFetch({
+      onStatus: async () => Response.json(
+        { error: { code: 'MANAGED_CLOUD_DISABLED', message: 'disabled by the administrator' } },
+        { status: 403 },
+      ),
+    });
+
+    renderMessageCenter();
+    const dialog = await openCenter();
+
+    expect(within(dialog).getByText('OpenDesign 0.14 is available')).toBeTruthy();
+    expect(
+      vi.mocked(fetch).mock.calls.some(([url]) =>
+        String(url).includes('/api/integrations/vela/message-center-public/messages?'),
+      ),
+    ).toBe(true);
+    expect(screen.queryByText('Check failed. Please retry.')).toBeNull();
+  });
+
   it('keeps anonymous read state locally and restores it', async () => {
     renderMessageCenter();
     await openCenter();

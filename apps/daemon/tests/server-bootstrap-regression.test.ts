@@ -3,7 +3,7 @@ import express from 'express';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
   isStaticSpaFallbackRequest,
@@ -596,5 +596,69 @@ describe('daemon data dir resolver', () => {
       /OD_DATA_DIR is required/,
     );
     expect(resolveDataDir('relative-data', '/tmp/open-design-test')).toBe('/tmp/open-design-test/relative-data');
+  });
+});
+
+describe('managed cloud opt-out (#9729)', () => {
+  it('drops managed media from the catalogue and refuses the AMR status read', async () => {
+    const before = await (await fetch(`${baseUrl}/api/media/models`)).json() as {
+      providers: Array<{ id: string }>;
+      image: Array<{ provider: string }>;
+    };
+    expect(before.providers.some((provider) => provider.id === 'vela')).toBe(true);
+
+    vi.stubEnv('OD_DISABLE_MANAGED_CLOUD', 'agents');
+    try {
+      const after = await (await fetch(`${baseUrl}/api/media/models`)).json() as {
+        providers: Array<{ id: string }>;
+        image: Array<{ provider: string }>;
+        video: Array<{ provider: string }>;
+      };
+      expect(after.providers.map((provider) => provider.id)).not.toContain('vela');
+      expect(after.image.some((model) => model.provider === 'vela')).toBe(false);
+      expect(after.video.some((model) => model.provider === 'vela')).toBe(false);
+      expect(after.image.length).toBeGreaterThan(0);
+
+      const cloud = await fetch(`${baseUrl}/api/media/models?cloud=true&projectId=p1`);
+      expect(cloud.status).toBe(403);
+      expect(await cloud.json()).toMatchObject({ error: { code: 'MANAGED_CLOUD_DISABLED' } });
+
+      const status = await fetch(`${baseUrl}/api/integrations/vela/status`);
+      expect(status.status).toBe(403);
+      expect(await status.json()).toMatchObject({ error: { code: 'MANAGED_CLOUD_DISABLED' } });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('refuses a managed agent connection test without launching its CLI', async () => {
+    const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'od-managed-cli-'));
+    const marker = path.join(binDir, 'launched');
+    const fakeVela = path.join(binDir, 'vela');
+    fs.writeFileSync(fakeVela, `#!/bin/sh\necho launched > "${marker}"\nexit 1\n`);
+    fs.chmodSync(fakeVela, 0o755);
+    const request = () => fetch(`${baseUrl}/api/test/connection`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ mode: 'agent', agentId: 'amr', agentCliEnv: { amr: { VELA_BIN: fakeVela } } }),
+    });
+    try {
+      vi.stubEnv('OD_DISABLE_MANAGED_CLOUD', 'agents');
+      try {
+        const refused = await request();
+        expect(refused.status).toBe(403);
+        expect(await refused.json()).toMatchObject({ error: { code: 'MANAGED_CLOUD_DISABLED' } });
+        expect(fs.existsSync(marker)).toBe(false);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+
+      // Control: the same request without the opt-out does launch the CLI,
+      // so the assertion above is about the policy and not the fixture.
+      await (await request()).text();
+      expect(fs.existsSync(marker)).toBe(true);
+    } finally {
+      fs.rmSync(binDir, { recursive: true, force: true });
+    }
   });
 });
