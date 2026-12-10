@@ -258,6 +258,7 @@ import {
   ENTRY_RAIL_TOGGLE_EVENT,
   ENTRY_SEARCH_OPEN_EVENT,
   RAIL_OPEN_STORAGE_KEY,
+  isNarrowEntryRailViewport,
   readStoredRailOpen,
 } from './entryRailBridge';
 import { resolveByokModelPreference } from './byok/validation';
@@ -1343,14 +1344,24 @@ export function EntryShell({
   // Its open/collapsed state is persisted (localStorage) so it survives a
   // home -> project -> home round trip (EntryShell unmounts on the project
   // route) and a reload, instead of snapping back to collapsed.
-  const [railOpen, setRailOpen] = useState<boolean>(readStoredRailOpen);
+  const [railOpen, setRailOpen] = useState<boolean>(() =>
+    isNarrowEntryRailViewport() ? false : readStoredRailOpen(),
+  );
   const [projectSearchOpen, setProjectSearchOpen] = useState(false);
+
+  const closeRailIfNarrow = useCallback(() => {
+    if (isNarrowEntryRailViewport()) setRailOpen(false);
+  }, []);
 
   // ⌘K / Ctrl+K opens the project search palette — same as clicking the rail
   // search box. ⌘B / Ctrl+B toggles the nav rail — same as the pinned Home
-  // tab's sidebar toggle.
+  // tab's sidebar toggle. Escape dismisses the narrow-viewport overlay drawer.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && isNarrowEntryRailViewport()) {
+        setRailOpen(false);
+        return;
+      }
       const target = event.target;
       if (
         event.isComposing
@@ -1460,6 +1471,7 @@ export function EntryShell({
         element: navElement,
       });
     }
+    closeRailIfNarrow();
     navigate({ kind: 'home', view: next });
   }
 
@@ -2190,9 +2202,13 @@ export function EntryShell({
               area: 'nav',
               element: 'new_project_plus',
             });
+            closeRailIfNarrow();
             openNewProject();
           }}
-          onOpenSearch={() => setProjectSearchOpen(true)}
+          onOpenSearch={() => {
+            closeRailIfNarrow();
+            setProjectSearchOpen(true);
+          }}
           open={railOpen}
           inviteSlot={<HomeInviteTrigger signedOut={amrLoggedIn === false} context={railWorkspaceContext} />}
           topRightSlot={<>
@@ -2223,9 +2239,15 @@ export function EntryShell({
           billing={workspaceBilling}
           billingResponse={workspaceBillingResponse}
           balanceUsd={workspaceBalanceUsd}
-          onOpenSettings={onOpenSettings}
+          onOpenSettings={() => {
+            closeRailIfNarrow();
+            onOpenSettings();
+          }}
           onInvite={() => changeView('members')}
-          onSignInCloud={() => navigate({ kind: 'home', view: 'onboarding' })}
+          onSignInCloud={() => {
+            closeRailIfNarrow();
+            navigate({ kind: 'home', view: 'onboarding' });
+          }}
           onSignedOut={onSignedOut}
           updaterSlot={updaterSlot}
           // A loading or unavailable workspace read is not proof of sign-out.
@@ -2256,6 +2278,15 @@ export function EntryShell({
           workspaceQuotaStatus={amrRegistrationStatus}
           priorityAnnouncementMetricsConsent={config.telemetry?.metrics === true}
         />
+        {railOpen ? (
+          <button
+            type="button"
+            className="entry-nav-rail__scrim"
+            aria-label={t('entry.navCollapse')}
+            data-testid="entry-rail-scrim"
+            onClick={() => setRailOpen(false)}
+          />
+        ) : null}
         {projectSearchOpen ? (
           <ProjectSearchModal
             // Search spans personal drafts plus the shared workspace catalog.
