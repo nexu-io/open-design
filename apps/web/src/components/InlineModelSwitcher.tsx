@@ -90,6 +90,8 @@ import {
   normalizeAgentModelChoice,
 } from './agentModelSelection';
 import {
+  disambiguateModelLabels,
+  modelOptionTitle,
   modelVersionLabel,
   orderModelOptionsByAvailability,
   SearchableModelSelect,
@@ -1099,8 +1101,10 @@ export function InlineModelSwitcher({
     () => apiModelOptions.map((model) => model.id),
     [apiModelOptions],
   );
+  // The BYOK select shows only the label (text and hover title), so keep two
+  // ids that share a gateway display name apart.
   const apiModelChoices = useMemo(
-    () => apiModelOptions.map((model) => ({ ...model, label: model.label })),
+    () => disambiguateModelLabels(apiModelOptions),
     [apiModelOptions],
   );
 
@@ -1476,7 +1480,7 @@ export function InlineModelSwitcher({
                           /* A long catalog ellipsises these rows and many
                              share a prefix, so the full model name must stay
                              readable on hover. A locked row keeps its reason. */
-                          title={lockedHint ?? m.label}
+                          title={lockedHint ?? modelOptionTitle(m)}
                           className={
                             'inline-switcher__agent' +
                             (active ? ' is-active' : '') +

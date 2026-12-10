@@ -57,7 +57,15 @@ export function buildFinalizeRequest(
     apiKey,
     ...(baseUrl ? { baseUrl } : {}),
     model,
-    maxTokens: effectiveMaxTokens(config),
+    // Resolve the default for the exact protocol, endpoint and model this
+    // request carries, which can come from apiProtocolConfigs rather than
+    // the top-level fields.
+    maxTokens: effectiveMaxTokens({
+      maxTokens: config.maxTokens,
+      model,
+      apiProtocol: protocol,
+      baseUrl,
+    }),
     ...(protocol === 'azure' && apiVersion ? { apiVersion } : {}),
   };
 }
