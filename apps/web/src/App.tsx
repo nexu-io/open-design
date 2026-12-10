@@ -6034,7 +6034,7 @@ function AppInner() {
             >
               {canRetry
                 ? t('promptTemplates.retry')
-                : t('project.backToProjects')}
+                : t('project.backToHome')}
             </Button>
           </div>
         </div>

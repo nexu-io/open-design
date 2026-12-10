@@ -2248,7 +2248,7 @@ export const ru: Dict = {
   'inlineSwitcher.openFullSettings': 'Открыть настройки выполнения',
   'inlineSwitcher.customSuffix': '(пользовательская)',
   'inlineSwitcher.unlimitedBadge': 'Безлимит',
-  'project.backToProjects': 'Назад к проектам',
+  'project.backToHome': 'Назад на главную',
   'project.brandReadyTitle': 'Дизайн-система {name} готова',
   'project.brandReadyTitleGeneric': 'Ваша дизайн-система готова',
   'project.brandReadyCta': 'Просмотреть в Дизайн-системах',

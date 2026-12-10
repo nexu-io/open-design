@@ -2248,7 +2248,7 @@ export const uk: Dict = {
   'inlineSwitcher.openFullSettings': 'Відкрити налаштування виконання',
   'inlineSwitcher.customSuffix': '(власна)',
   'inlineSwitcher.unlimitedBadge': 'Безліміт',
-  'project.backToProjects': 'Назад до проектів',
+  'project.backToHome': 'Назад на головну',
   'project.brandReadyTitle': 'Дизайн-система {name} готова',
   'project.brandReadyTitleGeneric': 'Ваша дизайн-система готова',
   'project.brandReadyCta': 'Переглянути в Дизайн-системах',

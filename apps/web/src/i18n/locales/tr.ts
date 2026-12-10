@@ -2248,7 +2248,7 @@ export const tr: Dict = {
   'inlineSwitcher.openFullSettings': 'Yürütme ayarlarını aç',
   'inlineSwitcher.customSuffix': '(özel)',
   'inlineSwitcher.unlimitedBadge': 'Sınırsız',
-  'project.backToProjects': 'Projelere dön',
+  'project.backToHome': 'Ana sayfaya dön',
   'project.brandReadyTitle': '{name} tasarım sistemi hazır',
   'project.brandReadyTitleGeneric': 'Tasarım sisteminiz hazır',
   'project.brandReadyCta': 'Tasarım sistemlerinde önizle',

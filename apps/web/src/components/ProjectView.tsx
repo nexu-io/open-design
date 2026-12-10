@@ -15091,7 +15091,7 @@ export function ProjectView({
               onBack={onBack}
               onCollapse={() => setWorkspaceFocused(true)}
               collapseControlLifted={!workspaceFocused}
-              backLabel={t('project.backToProjects')}
+              backLabel={t('project.backToHome')}
               composerFooterAccessory={executionControls}
               designSystemPicker={(
                 <DesignSystemPicker

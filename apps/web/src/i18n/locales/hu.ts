@@ -2248,7 +2248,7 @@ export const hu: Dict = {
   'inlineSwitcher.openFullSettings': 'Végrehajtási beállítások megnyitása',
   'inlineSwitcher.customSuffix': '(egyedi)',
   'inlineSwitcher.unlimitedBadge': 'Korlátlan',
-  'project.backToProjects': 'Vissza a projektekhez',
+  'project.backToHome': 'Vissza a kezdőlapra',
   'project.brandReadyTitle': 'A(z) {name} dizájnrendszer kész',
   'project.brandReadyTitleGeneric': 'A dizájnrendszered kész',
   'project.brandReadyCta': 'Megtekintés a Tervezőrendszerekben',

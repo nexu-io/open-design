@@ -2248,7 +2248,7 @@ export const ko: Dict = {
   'inlineSwitcher.openFullSettings': '실행 설정 열기',
   'inlineSwitcher.customSuffix': '(직접 입력)',
   'inlineSwitcher.unlimitedBadge': '무제한',
-  'project.backToProjects': '프로젝트 목록으로 돌아가기',
+  'project.backToHome': '홈으로 돌아가기',
   'project.brandReadyTitle': '{name} 디자인 시스템이 준비되었습니다',
   'project.brandReadyTitleGeneric': '디자인 시스템이 준비되었습니다',
   'project.brandReadyCta': '디자인 시스템에서 미리보기',

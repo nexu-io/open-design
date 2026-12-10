@@ -23,7 +23,7 @@ export function AppChromeHeader({
   showTrafficSpace = true,
 }: Props) {
   const t = useT();
-  const resolvedBackLabel = backLabel ?? t('project.backToProjects');
+  const resolvedBackLabel = backLabel ?? t('project.backToHome');
 
   return (
     <header className="app-chrome-header">

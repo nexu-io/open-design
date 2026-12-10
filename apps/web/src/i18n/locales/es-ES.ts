@@ -2259,7 +2259,7 @@ export const esES: Dict = {
   'inlineSwitcher.openFullSettings': 'Abrir ajustes de ejecución',
   'inlineSwitcher.customSuffix': '(personalizado)',
   'inlineSwitcher.unlimitedBadge': 'Ilimitado',
-  'project.backToProjects': 'Volver a los proyectos',
+  'project.backToHome': 'Volver al inicio',
   'project.brandReadyTitle': 'El sistema de diseño {name} está listo',
   'project.brandReadyTitleGeneric': 'Tu sistema de diseño está listo',
   'project.brandReadyCta': 'Ver en Sistemas de diseño',

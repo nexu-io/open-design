@@ -2259,7 +2259,7 @@ export const fa: Dict = {
   'inlineSwitcher.openFullSettings': 'باز کردن تنظیمات اجرا',
   'inlineSwitcher.customSuffix': '(سفارشی)',
   'inlineSwitcher.unlimitedBadge': 'نامحدود',
-  'project.backToProjects': 'بازگشت به پروژه‌ها',
+  'project.backToHome': 'بازگشت به خانه',
   'project.brandReadyTitle': 'سیستم طراحی {name} آماده است',
   'project.brandReadyTitleGeneric': 'سیستم طراحی شما آماده است',
   'project.brandReadyCta': 'پیش‌نمایش در سیستم‌های طراحی',

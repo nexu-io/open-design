@@ -2248,7 +2248,7 @@ export const id: Dict = {
   'inlineSwitcher.openFullSettings': 'Buka pengaturan eksekusi',
   'inlineSwitcher.customSuffix': '(kustom)',
   'inlineSwitcher.unlimitedBadge': 'Tanpa batas',
-  'project.backToProjects': 'Kembali ke proyek',
+  'project.backToHome': 'Kembali ke beranda',
   'project.brandReadyTitle': 'Sistem desain {name} sudah siap',
   'project.brandReadyTitleGeneric': 'Sistem desain Anda sudah siap',
   'project.brandReadyCta': 'Pratinjau di Sistem desain',

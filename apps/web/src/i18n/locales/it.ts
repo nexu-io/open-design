@@ -2248,7 +2248,7 @@ export const it: Dict = {
   'inlineSwitcher.openFullSettings': 'Apri impostazioni di esecuzione',
   'inlineSwitcher.customSuffix': '(personalizzato)',
   'inlineSwitcher.unlimitedBadge': 'Illimitato',
-  'project.backToProjects': 'Torna ai progetti',
+  'project.backToHome': 'Torna alla home',
   'project.brandReadyTitle': 'Il design system {name} è pronto',
   'project.brandReadyTitleGeneric': 'Il tuo design system è pronto',
   'project.brandReadyCta': 'Anteprima in Design system',

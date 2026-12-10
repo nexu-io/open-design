@@ -2248,7 +2248,7 @@ export const ptBR: Dict = {
   'inlineSwitcher.openFullSettings': 'Abrir configurações de execução',
   'inlineSwitcher.customSuffix': '(personalizado)',
   'inlineSwitcher.unlimitedBadge': 'Ilimitado',
-  'project.backToProjects': 'Voltar aos projetos',
+  'project.backToHome': 'Voltar ao início',
   'project.brandReadyTitle': 'O design system {name} está pronto',
   'project.brandReadyTitleGeneric': 'Seu design system está pronto',
   'project.brandReadyCta': 'Visualizar em Design systems',
