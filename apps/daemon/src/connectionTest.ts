@@ -82,6 +82,7 @@ import {
   type ProviderTestRequest,
 } from '@open-design/contracts/api/connectionTest';
 import { googleGenerateContentUrl } from './integrations/google-models.js';
+import { appendVersionedApiPath } from './integrations/provider-endpoint.js';
 import { readVelaCredentialRevision, resolveAmrProfile } from './integrations/vela.js';
 import { amrModelLoadingCache } from './runtimes/amr-model-cache.js';
 import { buildAmrModelCacheKey } from './runtimes/amr-model-probe.js';
@@ -876,15 +877,6 @@ export function redactSecrets(
 
 type ProviderConnectionInput = ProviderTestRequest & { signal?: AbortSignal };
 type AgentConnectionInput = AgentTestRequest & { signal?: AbortSignal };
-
-function appendVersionedApiPath(baseUrl: string, suffix: string): string {
-  const url = new URL(baseUrl);
-  const pathname = url.pathname.replace(/\/+$/, '');
-  url.pathname = /\/v\d+(\/|$)/.test(pathname)
-    ? `${pathname}${suffix}`
-    : `${pathname}/v1${suffix}`;
-  return url.toString();
-}
 
 function truncateSample(text: unknown): string {
   if (typeof text !== 'string') return '';
