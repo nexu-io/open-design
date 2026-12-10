@@ -14,6 +14,19 @@ function fixture(result: 'available' | 'insufficient' | 'unknown' | undefined) {
 
 afterEach(() => { invalidateAmrFundingFeedback(); vi.unstubAllGlobals(); vi.useRealTimers(); resetWorkspaceAccountGeneration(); });
 describe('independent AMR funding feedback', () => {
+  it.each([
+    [404, 'billing_preflight_unsupported', true],
+    [404, 'not_found', undefined],
+    [503, 'billing_preflight_unavailable', undefined],
+    [403, 'workspace_not_authorized', undefined],
+  ] as const)('recognizes only the explicit legacy response (%s %s)', async (status, error, unsupported) => {
+    const { scope, fetchMock } = fixture('available');
+    fetchMock.mockResolvedValueOnce(Response.json({ error }, { status }));
+    const result = await readSendTimeAmrFundingEvidence(scope, 'model');
+    expect(result.unsupported).toBe(unsupported);
+    expect(result.preflight).toBeNull();
+    expect(Boolean(result.notice)).toBe(status !== 404);
+  });
   it('uses the dedicated read without fetching display billing or creating a run', async () => {
     const { scope, fetchMock } = fixture('insufficient');
     expect(await checkAmrFundingFeedback(scope, 'model')).toBe('insufficient');

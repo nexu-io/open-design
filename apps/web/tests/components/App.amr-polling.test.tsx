@@ -374,8 +374,9 @@ describe('App AMR polling', () => {
     await advanceTestClock(300);
     expect(mockedFetchAmrModels).toHaveBeenLastCalledWith(scope, { refresh: true });
     await act(async () => { requestAmrModelCatalog(); });
+    await advanceTestClock(300);
     expect(mockedFetchAmrModels).toHaveBeenCalledTimes(3);
-    expect(mockedFetchAmrModels).toHaveBeenLastCalledWith(scope);
+    expect(mockedFetchAmrModels).toHaveBeenLastCalledWith(scope, { refresh: true });
   });
 
   it('refreshes the same workspace model catalog when its authoritative billing snapshot upgrades', async () => {

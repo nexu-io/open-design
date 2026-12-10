@@ -1744,24 +1744,27 @@ export function EntryShell({
       if (scope) {
         const evidence = await fundingEvidence!;
         if (!fundingIsCurrent()) return 'blocked' as const;
-        if (evidence.kind === 'unknown' || !evidence.preflight) throw new Error(t(evidence.notice ?? 'home.amrGateUnavailable'));
-        fundingPreflight = evidence.preflight;
-        if (evidence.kind === 'insufficient') {
+        const preflight = evidence.preflight;
+        if (!evidence.unsupported && (evidence.kind === 'unknown' || !preflight)) {
+          throw new Error(t(evidence.notice ?? 'home.amrGateUnavailable'));
+        }
+        fundingPreflight = preflight;
+        if (preflight && evidence.kind === 'insufficient') {
           cachedBlock = {
             status: 'available', profile: amrProfile ?? 'default', user: null,
-            balanceUsd: evidence.preflight.balanceUsd, updatedAt: evidence.preflight.generatedAt,
+            balanceUsd: preflight.balanceUsd, updatedAt: preflight.generatedAt,
             fetchedAt: new Date().toISOString(), stale: false, source: 'daemon_cache',
           };
-        } else {
-          retireHomeAmrFundingBlock(scope, amrModelId ?? null, evidence.preflight);
+        } else if (preflight) {
+          retireHomeAmrFundingBlock(scope, amrModelId ?? null, preflight);
         }
       }
       if (cachedBlock) {
         if (!await showFundingBlock(cachedBlock, fundingPreflight!)) return 'blocked' as const;
       }
     }
-    // A scoped AMR Home send reaches this point only after fresh funds proof;
-    // other local creation/legacy paths keep their existing handoff. Everything
+    // A scoped AMR Home send uses fresh funding proof when supported. Older
+    // servers still use the existing balance gate and Link admission. Everything
     // below runs behind that frame —
     // this shell is unmounted the moment the hand-off navigates, so nothing
     // after this line may rely on this instance's state or DOM. App owns the

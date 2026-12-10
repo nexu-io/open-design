@@ -359,17 +359,25 @@ export function velaKeyBalanceError(baseUrl: string, raw: string) {
     if (error?.code !== 'insufficient_balance' && error?.type !== 'insufficient_balance') return null;
     const details = error.details;
     const dashboard = new URL(consoleBase.replace(/\/+$/, '') + '/dashboard');
-    const returnedUrl = typeof details?.recharge_url === 'string' ? URL.parse(details.recharge_url) : null;
-    const workspace = returnedUrl?.searchParams.get('workspaceId');
-    const validTarget = workspace && returnedUrl && !returnedUrl.username && !returnedUrl.password
+    const rechargeUrl = typeof details?.recharge_url === 'string' ? details.recharge_url : '';
+    const returnedUrl = URL.parse(rechargeUrl);
+    // Link reports the Key's authenticated workspace separately from the destination.
+    const workspaceId = typeof details?.workspace_id === 'string' ? details.workspace_id : '';
+    const targetWorkspaceIds = returnedUrl?.searchParams.getAll('workspaceId');
+    const validTarget = workspaceId && targetWorkspaceIds?.length === 1 && targetWorkspaceIds[0] === workspaceId
+      && returnedUrl && !returnedUrl.username && !returnedUrl.password
       && returnedUrl.origin === dashboard.origin && returnedUrl.pathname === dashboard.pathname
       && returnedUrl.searchParams.get('billing') === 'recharge';
     if (validTarget) {
-      dashboard.searchParams.set('workspaceId', workspace);
+      dashboard.searchParams.set('workspaceId', workspaceId);
       dashboard.searchParams.set('billing', 'recharge');
     }
+    const originalMessage = typeof error.message === 'string' ? error.message : String(data.message || 'Insufficient balance');
+    const message = !validTarget && rechargeUrl
+      ? originalMessage.replaceAll(rechargeUrl, '').trim() || 'Insufficient balance'
+      : originalMessage;
     return {
-      message: typeof error.message === 'string' ? error.message : String(data.message || 'Insufficient balance'),
+      message,
       details: {
         kind: 'vela_key_balance', status: 402,
         ...(typeof details?.billing_reason === 'string' ? { billingReason: details.billing_reason } : {}),

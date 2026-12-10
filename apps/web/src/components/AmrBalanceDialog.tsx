@@ -15,6 +15,7 @@ import {
   attributedAmrUrl,
   recordAmrEntry,
 } from '../analytics/amr-attribution';
+import { resolvePlanTier } from '../collab/team-plan';
 import { useWorkspaceBilling, useWorkspaceContext } from '../collab/useWorkspaceContext';
 import { amrConsoleUrlForProfile, amrWorkspaceUrl } from '../runtime/amr-guidance';
 import { workspaceUpgradeUrl } from './EntryNavRail';
@@ -158,7 +159,11 @@ export function AmrBalanceDialog({
   // frozen funding dialog has no auto-recharge shortcut for any Owner.
   const walletAction = apiWalletEnabled && !signedOut;
   const firstRecharge = billingAction?.reason === 'first_recharge_required';
-  const walletUpgrade = walletAction && firstRecharge && billingAction.primaryAction === 'upgrade';
+  const legacyPlusUpgrade = workspaceContext?.workspaceId === fundingScope?.workspaceId
+    && resolvePlanTier({ context: workspaceContext }) === 'plus'
+    && billingAction?.primaryAction === undefined;
+  const walletUpgrade = walletAction && firstRecharge
+    && (billingAction.primaryAction === 'upgrade' || legacyPlusUpgrade);
   const recharge = walletAction && billingAction?.rechargeUrl && (!firstRecharge || billingAction.primaryAction === 'recharge')
     ? walletRechargeLink(billingAction.rechargeUrl, fundingScope?.workspaceId, profile, consoleOrigin) : null;
   const generic = walletAction && !walletUpgrade && !recharge;

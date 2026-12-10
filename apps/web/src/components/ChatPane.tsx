@@ -2513,7 +2513,10 @@ export function ChatPane({
   const failedKey = keyRecharge && errorSourceAssistantId === retryAssistant?.id ? keyRecharge : undefined;
   const displayError = (() => {
     if (accessErrorCopy) return t(accessErrorCopy.messageKey);
-    if (failedKey) return [currentGlobalError, !failedKey.url && t('chat.velaKeyBillingReturn')].filter(Boolean).join(' ');
+    if (failedKey) return [currentGlobalError, t('chat.velaKeyBillingReturn')].filter(Boolean).join(' ');
+    if (failedRunErrorEvent?.code === 'PROVIDER_PAYMENT_REQUIRED') {
+      return failedRunErrorEvent.detail || t(RUN_FAILURE_FALLBACK_MESSAGE_KEY);
+    }
     switch (cardDescription.render) {
       case 'none': return null;
       case 'mapped': return t(cardDescription.messageKey, runFailureCopyVars);

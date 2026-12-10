@@ -9,6 +9,7 @@ export interface FundingEvidence {
   kind: FundingFeedback;
   preflight: WorkspaceBillingPreflight | null;
   notice?: FundingNotice;
+  unsupported?: true;
 }
 
 function classifyPreflight(preflight: WorkspaceBillingPreflight): FundingEvidence {
@@ -193,7 +194,17 @@ async function readAmrFundingObservation(
     if (!response.ok) {
       const notice = response.status === 401 ? 'chat.runError.title.signInRequired.amr'
         : response.status === 403 ? 'settings.testForbidden' : 'home.amrGateUnavailable';
-      return response.status === 404 ? unknown : { ...unknown, notice };
+      if (response.status === 404) {
+        const body = await response.json().catch(() => null) as { error?: string } | null;
+        if (body?.error === 'billing_preflight_unsupported'
+          && isCurrent() && generation === currentWorkspaceAccountGeneration()) {
+          return { ...unknown, unsupported: true };
+        }
+        // Older daemons can omit the route altogether. Project sends already
+        // let Link decide that case, but Home still requires the explicit marker.
+        return unknown;
+      }
+      return { ...unknown, notice };
     }
     const { preflight } = await response.json() as WorkspaceBillingPreflightResponse;
     const age = Date.now() - Date.parse(preflight?.generatedAt);
