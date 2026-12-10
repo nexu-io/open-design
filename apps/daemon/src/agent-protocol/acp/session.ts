@@ -137,6 +137,7 @@ export interface AttachAcpSessionOptions {
   clientVersion?: string;
   stageTimeoutMs?: number;
   executionProfile?: ExecutionProfile;
+  modelViaArgs?: boolean;
   modelUnavailableErrorCode?: 'AMR_MODEL_UNAVAILABLE';
   // AMR only: the catalog default to switch to, once, when the agent rejects
   // the selected model (for example one that left the catalog). The agent's
@@ -213,6 +214,7 @@ export function attachAcpSession({
   stageTimeoutMs = DEFAULT_STAGE_TIMEOUT_MS,
   executionProfile = 'filesystem',
   modelUnavailableErrorCode,
+  modelViaArgs = false,
   fallbackModel,
   completePromptOnTurnEnd = false,
   resumeSessionId,
@@ -1438,11 +1440,12 @@ export function attachAcpSession({
       if (sessionId) onSessionInit?.();
       const modelConfig = findModelConfigOption(result.configOptions);
       modelConfigId = modelConfig?.configId ?? null;
-      activeModel = currentModelFromSessionResult(result);
+      activeModel = currentModelFromSessionResult(result)
+        ?? (modelViaArgs && model && model !== 'default' ? model : null);
       if (sessionId && activeModel) {
         send('agent', { type: 'status', label: 'model', model: activeModel });
       }
-      if (sessionId && model && model !== 'default') {
+      if (sessionId && model && model !== 'default' && !modelViaArgs) {
         requestModelSelection(model);
         return;
       }

@@ -142,7 +142,7 @@ definitions currently group by transport as follows:
 | `json-event-stream` | `codex`, `cursor-agent`, `opencode`, `mimo`, `byok-opencode` |
 | `copilot-stream-json` | `copilot` |
 | `qoder-stream-json` | `qoder` |
-| `acp-json-rpc` | `amr` (Vela), `devin`, `hermes`, `kimi`, `kiro`, `kilo`, `reasonix`, `trae-cli`, `vibe` |
+| `acp-json-rpc` | `amr` (Vela), `devin`, `freehand`, `hermes`, `kimi`, `kiro`, `kilo`, `reasonix`, `trae-cli`, `vibe` |
 | `pi-rpc` | `pi` |
 | `dsh-profile-jsonl` | `deepseek-harness` |
 | `plain` | `aider`, `antigravity`, `atomcode`, `deepseek`, `grok-build`, `qwen` |
@@ -151,6 +151,13 @@ definitions currently group by transport as follows:
 additional local executable. User-defined local profiles may extend the base
 registry at runtime. Gemini remains available as a BYOK provider and MCP client
 target, but its local generation runtime was retired and is not an adapter id.
+
+Freehand uses its CLI configuration for the default model and offers discovered
+OpenAI Responses models as separate choices. The agent runs via `freehand acp`
+and accepts a selected model through launch arguments. Set
+`OD_FREEHAND_LATEST_GPT_ONLY=1` in the OpenDesign daemon environment to limit GPT
+choices to the newest available version of each family: Sol, Astra, Terra, and
+Luna. Other OpenAI Responses choices are hidden when this setting is enabled.
 
 ## 4. Skill composition and staging
 
