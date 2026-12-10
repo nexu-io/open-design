@@ -40,8 +40,13 @@ export function useProjectDeleteFlow(input: {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const accountGeneration = currentWorkspaceAccountGeneration();
   const { history, status } = useProjectShareHistoryState(target && workspaceContext ? target.id : undefined, workspaceContext, 'delete-confirmation');
-  const shareReadStatus = target && !workspaceContext ? 'error' : status;
-  const activeShareCount = history ? history.publications.filter(publication => publication.status === 'active').length : null;
+  // Without a workspace identity there is no publication principal (share-state
+  // answers 409), so zero links are visible; the daemon still stops any before deleting.
+  const withoutWorkspace = !!target && !workspaceContext;
+  const shareReadStatus = withoutWorkspace ? 'ready' : status;
+  const activeShareCount = history
+    ? history.publications.filter(publication => publication.status === 'active').length
+    : withoutWorkspace ? 0 : null;
 
   const request = useCallback((project: Project) => {
     setFailed(false);
