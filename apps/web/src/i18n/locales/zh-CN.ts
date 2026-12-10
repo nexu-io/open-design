@@ -610,6 +610,7 @@ export const zhCN: Dict = {
   "settings.testMissingFields": "请填写 {fields} 后再测试连接。",
   "settings.testSuccessApi": "已连接。{ms} 毫秒响应 — '{sample}'",
   "settings.testSuccessCli": "{agentName} 在 {ms} 毫秒内响应 — '{sample}'",
+  "settings.instanceProviderUnavailable": "此实例配置的服务提供商不可用。",
   "settings.testAuthFailed": "鉴权失败，请检查 API 密钥。",
   "settings.testForbidden": "访问被拒绝。请检查账号、地区或组织。",
   "settings.testNotFoundModel": "未在此端点找到模型 '{model}'。",

@@ -622,6 +622,7 @@ export const tr: Dict = {
   'settings.testMissingFields': 'Bağlantıyı test etmek için {fields} alanını doldurun.',
   'settings.testSuccessApi': 'Bağlandı. {ms} ms içinde yanıtladı — \'{sample}\'',
   'settings.testSuccessCli': '{agentName}, {ms} ms içinde yanıtladı — \'{sample}\'',
+  'settings.instanceProviderUnavailable': 'Bu örnek için yapılandırılan sağlayıcı kullanılamıyor.',
   'settings.testAuthFailed': 'Kimlik doğrulama başarısız. API anahtarınızı kontrol edin.',
   'settings.testForbidden': 'Erişim yasak. Hesabı, bölgeyi veya kuruluşu doğrulayın.',
   'settings.testNotFoundModel': 'Bu uçta \'{model}\' modeli bulunamadı.',

@@ -1,3 +1,5 @@
+import { providerFailureMessage } from './byok/providerFailureMessage';
+import { InstanceProviderSettings } from './byok/InstanceProviderSettings';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, Dispatch, SetStateAction } from 'react';
 import { Button, VisuallyHidden } from '@open-design/components';
@@ -1104,6 +1106,7 @@ export function resolveSettingsAutosavePayload(
     ...withCurrentDraft,
     byokPendingProviderKey: draftKey,
     mode: active.mode,
+    instanceProvider: active.instanceProvider,
     apiKey: active.apiKey,
     apiProtocol: active.apiProtocol,
     apiVersion: active.apiVersion,
@@ -2227,7 +2230,7 @@ export function SettingsDialog({
         });
       }
       if (mode === 'api' && c.mode !== 'api') {
-        return restorePendingByokProviderDraft({ ...c, mode });
+        return restorePendingByokProviderDraft({ ...c, mode, instanceProvider: undefined });
       }
       return { ...c, mode };
     });
@@ -3007,27 +3010,9 @@ export function SettingsDialog({
       }
       return result.detail ? `${successMessage} ${result.detail}` : successMessage;
     }
+    const providerFailure = providerFailureMessage(t, result, testedModel);
+    if (providerFailure) return providerFailure;
     switch (result.kind) {
-      case 'auth_failed':
-        return t('settings.testAuthFailed');
-      case 'forbidden':
-        return t('settings.testForbidden');
-      case 'not_found_model':
-        return t('settings.testNotFoundModel', { model: testedModel });
-      case 'invalid_model_id':
-        return t('settings.testInvalidModelId', { model: testedModel });
-      case 'invalid_base_url':
-        return t('settings.testInvalidBaseUrl');
-      case 'rate_limited':
-        return t('settings.testRateLimited');
-      case 'upstream_unavailable': {
-        const baseMessage = t('settings.testUpstream', {
-          status: result.status ?? 0,
-        });
-        return result.detail ? `${baseMessage} ${result.detail}` : baseMessage;
-      }
-      case 'timeout':
-        return t('settings.testTimeout', { ms });
       case 'agent_not_installed':
         return t('settings.testAgentMissing', { agentName });
       case 'agent_auth_required':
@@ -4577,6 +4562,12 @@ export function SettingsDialog({
                   />
                 </div>
               ) : null}
+              <InstanceProviderSettings
+                selected={cfg.mode === 'daemon' && cfg.agentId === 'byok-opencode' && Boolean(cfg.instanceProvider)}
+                onSelect={(provider) => setCfg((current) => provider
+                  ? { ...current, mode: 'daemon', agentId: 'byok-opencode', instanceProvider: provider }
+                  : { ...current, instanceProvider: undefined })}
+              />
               {cfg.mode === 'api' ? (
                 <div
                   className="protocol-chips protocol-chips--providers"

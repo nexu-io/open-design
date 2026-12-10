@@ -622,6 +622,7 @@ export const hu: Dict = {
   'settings.testMissingFields': 'Töltse ki a következőt a kapcsolat teszteléséhez: {fields}.',
   'settings.testSuccessApi': 'Csatlakozva. Válasz {ms} ms alatt — \'{sample}\'',
   'settings.testSuccessCli': '{agentName} {ms} ms alatt válaszolt — \'{sample}\'',
+  'settings.instanceProviderUnavailable': 'A példányhoz beállított szolgáltató nem érhető el.',
   'settings.testAuthFailed': 'A hitelesítés sikertelen. Ellenőrizd az API kulcsot.',
   'settings.testForbidden': 'A hozzáférés tiltott. Ellenőrizd a fiókot, régiót vagy szervezetet.',
   'settings.testNotFoundModel': 'A(z) \'{model}\' modell nem található ezen a végponton.',

@@ -622,6 +622,7 @@ export const id: Dict = {
   'settings.testMissingFields': 'Isi {fields} untuk menguji koneksi.',
   'settings.testSuccessApi': 'Tersambung. Membalas dalam {ms} md — \'{sample}\'',
   'settings.testSuccessCli': '{agentName} membalas dalam {ms} md — \'{sample}\'',
+  'settings.instanceProviderUnavailable': 'Penyedia yang dikonfigurasi untuk instans ini tidak tersedia.',
   'settings.testAuthFailed': 'Autentikasi gagal. Periksa API key kamu.',
   'settings.testForbidden': 'Akses ditolak. Verifikasi akun, wilayah, atau organisasi kamu.',
   'settings.testNotFoundModel': 'Model \'{model}\' tidak ditemukan di endpoint ini.',

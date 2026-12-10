@@ -622,6 +622,7 @@ export const ar: Dict = {
   'settings.testMissingFields': 'املأ {fields} لاختبار الاتصال.',
   'settings.testSuccessApi': 'تم الاتصال. رد خلال {ms} مللي ثانية — \'{sample}\'',
   'settings.testSuccessCli': 'رد {agentName} خلال {ms} مللي ثانية — \'{sample}\'',
+  'settings.instanceProviderUnavailable': 'موفّر الخدمة الذي أعدّه المسؤول غير متاح.',
   'settings.testAuthFailed': 'فشلت المصادقة. تحقق من مفتاح الـ API.',
   'settings.testForbidden': 'الوصول ممنوع. تحقق من الحساب أو المنطقة أو المؤسسة.',
   'settings.testNotFoundModel': 'لم يتم العثور على النموذج \'{model}\' في هذه النقطة.',

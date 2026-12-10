@@ -614,6 +614,7 @@ export const zhTW: Dict = {
   "settings.testMissingFields": "填寫 {fields} 以測試連線。",
   "settings.testSuccessApi": "已連線。{ms} 毫秒回應 — '{sample}'",
   "settings.testSuccessCli": "{agentName} 在 {ms} 毫秒內回應 — '{sample}'",
+  "settings.instanceProviderUnavailable": "此執行個體設定的服務提供者無法使用。",
   "settings.testAuthFailed": "驗證失敗，請檢查 API 金鑰。",
   "settings.testForbidden": "存取被拒絕，請確認帳戶、地區或組織。",
   "settings.testNotFoundModel": "此端點找不到模型 '{model}'。",

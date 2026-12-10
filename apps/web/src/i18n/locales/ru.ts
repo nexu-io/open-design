@@ -622,6 +622,7 @@ export const ru: Dict = {
   'settings.testMissingFields': 'Заполните {fields}, чтобы проверить подключение.',
   'settings.testSuccessApi': 'Подключено. Ответ за {ms} мс — \'{sample}\'',
   'settings.testSuccessCli': '{agentName} ответил за {ms} мс — \'{sample}\'',
+  'settings.instanceProviderUnavailable': 'Провайдер, настроенный для этого экземпляра, недоступен.',
   'settings.testAuthFailed': 'Сбой аутентификации. Проверьте ключ API.',
   'settings.testForbidden': 'Доступ запрещен. Проверьте учетную запись, регион или организацию.',
   'settings.testNotFoundModel': 'Модель \'{model}\' не найдена на этом эндпойнте.',

@@ -1,3 +1,4 @@
+import { readInstanceProvider } from '../integrations/instance-provider.js';
 import type { ByokChatProviderConfig } from '@open-design/contracts';
 
 export const BYOK_OPENCODE_AGENT_ID = 'byok-opencode';
@@ -37,6 +38,17 @@ export function opencodeByokModelId(model: string | null | undefined): string | 
   if (!trimmed || trimmed.toLowerCase() === 'default') return null;
   if (trimmed.startsWith(`${BYOK_OPENCODE_PROVIDER_ID}/`)) return trimmed;
   return `${BYOK_OPENCODE_PROVIDER_ID}/${trimmed}`;
+}
+
+export async function resolveOpenCodeByokProviderConfig(
+  provider: ByokChatProviderConfig | null | undefined,
+  model: string | null | undefined,
+): Promise<(OpenCodeByokProviderConfig & { instanceProvider?: ByokChatProviderConfig }) | null> {
+  if (provider?.credentialSource !== 'instance') return buildOpenCodeByokProviderConfig(provider, model);
+  const instance = await readInstanceProvider();
+  if (!instance) return null;
+  const runtime = buildOpenCodeByokProviderConfig(instance.provider, instance.info.model);
+  return runtime && { ...runtime, instanceProvider: instance.provider };
 }
 
 export function buildOpenCodeByokProviderConfig(
@@ -130,7 +142,7 @@ function requiresApiKey(
   baseUrl: string,
 ): boolean {
   const protocol = provider.protocol;
-  if (provider.requiresApiKey === false) return false;
+  if (typeof provider.requiresApiKey === 'boolean') return provider.requiresApiKey;
   return protocol !== 'ollama' || !isLocalOllamaBaseUrl(baseUrl);
 }
 

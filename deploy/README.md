@@ -281,3 +281,33 @@ as a non-loopback peer. This is expected: keep the default bridge configuration
 and complete the browser's native sign-in prompt with username `open-design` and
 the `OD_API_TOKEN` value from `.env`. Host networking is no longer required for
 the web UI authentication path.
+
+### Optional instance BYOK provider
+
+Operators can offer a ready-to-use inference endpoint in Settings → Models & providers.
+Set all five variables on the daemon process. In Docker, pass them to the daemon service
+and mount the key file read-only at the path visible inside the container.
+For a private network gateway, model discovery and connection tests honor the
+existing operator allowlist, `OD_ALLOWED_INTERNAL_HOSTS`.
+
+| Variable | Value |
+| --- | --- |
+| `OD_INSTANCE_PROVIDER_LABEL` | Display name |
+| `OD_INSTANCE_PROVIDER_PROTOCOL` | `openai`, `anthropic`, `azure`, `google`, `ollama`, `senseaudio` or `aihubmix` |
+| `OD_INSTANCE_PROVIDER_BASE_URL` | Provider API base URL |
+| `OD_INSTANCE_PROVIDER_MODEL` | Default model ID or deployment |
+| `OD_INSTANCE_PROVIDER_KEY_FILE` | Absolute path to a file containing the API key |
+
+Settings shows the endpoint, model and last four key characters. Select the checkbox
+to use it with BYOK OpenCode. Deselect it or select a personal provider to use
+your own credentials. Missing or incomplete configuration hides the option.
+The daemon reads the file again for discovery, connection tests and each run,
+so the operator can rotate the key without editing user profiles. When memory
+extraction uses “Same as chat”, it uses the provider and model selected for that run.
+
+Use `od config instance-provider --json` to inspect the public configuration,
+`od config instance-provider models --json` to list models and
+`od config instance-provider test --json` to test the connection.
+Start a run with `od run start --project <id> --byok-instance --prompt-file <file>`.
+The credential is available to the spawned OpenCode process, as for personal BYOK
+runs. Use a gateway credential scoped for the users and agent processes of this instance.
