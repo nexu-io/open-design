@@ -89,9 +89,9 @@ export function buildAcpSessionNewParams(cwd: string, { mcpServers, envFormat = 
 /**
  * Assembles the `prompt` array for a `session/prompt` ACP call. Always
  * includes a leading `{ type: 'text', text: prompt }` block, followed by
- * one `{ type: 'resource_link', uri: resourcePath }` block per non-empty
- * attachment path. Empty and non-string paths are skipped. Duplicate paths
- * retain their caller-provided order for ordinary ACP compatibility.
+ * one `{ type: 'resource_link', uri: resourcePath, name: path.basename(resourcePath) }`
+ * block per non-empty attachment path. Empty and non-string paths are skipped.
+ * Duplicate paths retain their caller-provided order for ordinary ACP compatibility.
  *
  * @param prompt - The text prompt to send as the first block.
  * @param resourcePaths - Optional file/image attachment paths to append.
@@ -101,7 +101,11 @@ export function buildPromptBlocks(prompt: string, resourcePaths: string[]): Arra
   const blocks: Array<Record<string, string>> = [{ type: 'text', text: prompt }];
   for (const resourcePath of resourcePaths) {
     if (typeof resourcePath !== 'string' || resourcePath.trim().length === 0) continue;
-    blocks.push({ type: 'resource_link', uri: resourcePath });
+    blocks.push({
+      type: 'resource_link',
+      uri: resourcePath,
+      name: path.basename(resourcePath.trim()) || resourcePath.trim(),
+    });
   }
   return blocks;
 }
