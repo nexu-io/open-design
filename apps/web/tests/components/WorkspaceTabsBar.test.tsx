@@ -2250,4 +2250,16 @@ describe('WorkspaceTabsBar dock dropdown project actions', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => expect(rename).toHaveBeenCalledWith(project.id, 'Renamed project'));
   });
+
+  it('hides sidebar collapse and search chrome while onboarding is active', () => {
+    const onboardingRoute: Route = { kind: 'home', view: 'onboarding' };
+    const { container } = render(
+      <WorkspaceTabsBar
+        route={onboardingRoute}
+        projects={[]}
+      />,
+    );
+    expect(container.querySelector('.entry-rail-collapse')).toBeNull();
+    expect(container.querySelector('.entry-nav-search')).toBeNull();
+  });
 });
