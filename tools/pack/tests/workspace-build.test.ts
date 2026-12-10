@@ -21,6 +21,7 @@ import {
 const PACKAGE_DIRS = [
   "packages/release",
   "packages/components",
+  "packages/design-renderer",
   "packages/contracts",
   "packages/registry-protocol",
   "packages/sidecar-proto",

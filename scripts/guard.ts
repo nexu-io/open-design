@@ -340,7 +340,7 @@ function isAllowedDependencySpec(spec: string): boolean {
   return spec === "workspace:*" || exactVersionPattern.test(spec) || exactNpmAliasPattern.test(spec);
 }
 
-// Manifests published for an EXTERNAL host to load as a plugin, where
+// Manifests consumed by an EXTERNAL host (plugin or browser renderer), where
 // `peerDependencies` describes packages the host supplies rather than
 // anything this repository installs or can pin.
 //
@@ -355,7 +355,10 @@ function isAllowedDependencySpec(spec: string): boolean {
 // This exemption covers `peerDependencies` only. `dependencies` and
 // `devDependencies` in these manifests are still installed by us and still
 // have to be exact.
-const externalHostPluginManifests = new Set(["packages/dsh-runtime/package.json"]);
+const externalHostPluginManifests = new Set([
+  "packages/dsh-runtime/package.json",
+  "packages/design-renderer/package.json",
+]);
 
 function isExternalHostPeerSpec(filePath: string, fieldPath: string): boolean {
   return (
