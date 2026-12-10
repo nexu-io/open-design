@@ -129,6 +129,119 @@ const SAFE_MCP_DAEMON_RETRY_CALLS = new Set([
   'search_files',
 ]);
 
+// list_files pagination (#9777). The daemon route returns the whole
+// inventory; the MCP layer bounds each tool response so an initial
+// listing of a large project cannot blow past a client's tool-output
+// limit. Pages are keyset-ordered by path: the cursor records the last
+// path returned, so files created or deleted between calls never shift
+// a remaining path into the previous page (no skips, no repeats).
+// A full-metadata entry is ~720 bytes on a real daemon, so the default
+// page stays around 36 KB; larger walks should pair limit with pathsOnly.
+const LIST_FILES_DEFAULT_LIMIT = 50;
+const LIST_FILES_MAX_LIMIT = 1000;
+
+function listFilesEntryPath(file: unknown): string | null {
+  if (!file || typeof file !== 'object') return null;
+  const entry = file as JsonObject;
+  if (typeof entry.path === 'string' && entry.path.length > 0) return entry.path;
+  if (typeof entry.name === 'string' && entry.name.length > 0) return entry.name;
+  return null;
+}
+
+function encodeListFilesCursor(afterPath: string): string {
+  return Buffer.from(JSON.stringify({ v: 1, after: afterPath }), 'utf8').toString('base64url');
+}
+
+function decodeListFilesCursor(cursor: string): string {
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+    if (
+      parsed
+      && typeof parsed === 'object'
+      && (parsed as JsonObject).v === 1
+      && typeof (parsed as JsonObject).after === 'string'
+    ) {
+      return (parsed as JsonObject).after as string;
+    }
+  } catch {
+    // fall through to the shared error below
+  }
+  throw new Error(
+    'cursor is invalid. Pass the nextCursor value from a previous list_files response, or omit cursor to start from the first page.',
+  );
+}
+
+function comparePaths(a: string, b: string): number {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+}
+
+/**
+ * Shapes a daemon `/files` payload into a list_files tool response.
+ * Without `limit`/`cursor` the full inventory is returned unchanged
+ * (optionally reduced to `paths`). With either, files are sorted by
+ * path and only one bounded page is returned, plus `hasMore`, `total`,
+ * and — while files remain — an opaque `nextCursor`.
+ */
+export function shapeListFilesPage(payload: JsonObject, args: JsonObject): JsonObject {
+  const pathsOnly = args.pathsOnly === true;
+  const cursorArg = args.cursor;
+  const limitArg = args.limit;
+  if (cursorArg !== undefined && cursorArg !== null && typeof cursorArg !== 'string') {
+    throw new Error('cursor must be a string (the nextCursor from a previous list_files response).');
+  }
+  const hasCursor = typeof cursorArg === 'string' && cursorArg.length > 0;
+  const hasLimit = limitArg !== undefined && limitArg !== null;
+  const { files: rawFiles, ...rest } = payload;
+  const files: unknown[] = Array.isArray(rawFiles) ? rawFiles : [];
+
+  if (!hasCursor && !hasLimit) {
+    if (!pathsOnly) return payload;
+    return {
+      ...rest,
+      paths: files.map(listFilesEntryPath).filter((p): p is string => p !== null),
+    };
+  }
+
+  let limit = LIST_FILES_DEFAULT_LIMIT;
+  if (hasLimit) {
+    if (
+      typeof limitArg !== 'number'
+      || !Number.isFinite(limitArg)
+      || limitArg < 1
+      || limitArg > LIST_FILES_MAX_LIMIT
+    ) {
+      throw new Error(`limit must be a number between 1 and ${LIST_FILES_MAX_LIMIT}.`);
+    }
+    limit = Math.floor(limitArg);
+  }
+  const after = typeof cursorArg === 'string' && cursorArg.length > 0
+    ? decodeListFilesCursor(cursorArg)
+    : null;
+
+  const entries = files
+    .map((file) => ({ file, path: listFilesEntryPath(file) }))
+    .filter((entry): entry is { file: unknown; path: string } => entry.path !== null)
+    .sort((a, b) => comparePaths(a.path, b.path));
+  const remaining = after === null
+    ? entries
+    : entries.filter((entry) => comparePaths(entry.path, after) > 0);
+  const page = remaining.slice(0, limit);
+  const hasMore = remaining.length > page.length;
+  const last = page.at(-1);
+
+  return {
+    ...rest,
+    ...(pathsOnly
+      ? { paths: page.map((entry) => entry.path) }
+      : { files: page.map((entry) => entry.file) }),
+    total: entries.length,
+    hasMore,
+    ...(hasMore && last ? { nextCursor: encodeListFilesCursor(last.path) } : {}),
+  };
+}
+
 function normalizeDaemonUrl(value: string | URL): string {
   return String(value).replace(/\/$/, '');
 }
@@ -561,7 +674,7 @@ export const TOOL_DEFS = [
   {
     name: 'list_files',
     description:
-      'Project file metadata: name, path, mime, kind, size, mtime, optional artifactManifest. Pass since=<unix-ms> to cheap-poll for changes.',
+      'Project file metadata: name, path, mime, kind, size, mtime, optional artifactManifest. Pass since=<unix-ms> to cheap-poll for changes. For large projects pass limit (and then cursor=nextCursor) to page through files sorted by path, and pathsOnly=true to return just the paths. For a large inventory prefer pathsOnly=true with a larger limit, then call get_file for the paths you need.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -569,6 +682,18 @@ export const TOOL_DEFS = [
         since: {
           type: 'number',
           description: 'Unix-ms; only return files with mtime > since.',
+        },
+        limit: {
+          type: 'number',
+          description: `Max files per page (1-${LIST_FILES_MAX_LIMIT}). When set (or when cursor is set), results are sorted by path and the response carries hasMore plus nextCursor while more files remain. Omit both limit and cursor to get every file in one response. Values outside 1-${LIST_FILES_MAX_LIMIT} are rejected. Full metadata is roughly 0.7 KB per file, so pair large limits with pathsOnly=true.`,
+        },
+        cursor: {
+          type: 'string',
+          description: `Opaque nextCursor from a previous list_files page. Resumes after the last path of that page, so files added or removed in between never cause a remaining path to be skipped or repeated. Page size defaults to ${LIST_FILES_DEFAULT_LIMIT} when limit is omitted.`,
+        },
+        pathsOnly: {
+          type: 'boolean',
+          description: 'Return `paths: string[]` instead of full file metadata (no mime, mtime, or artifactManifest).',
         },
       },
       additionalProperties: false,
@@ -2291,7 +2416,8 @@ async function handleMcpToolCall(
         if (typeof args.since === 'number' && Number.isFinite(args.since)) params.set('since', String(args.since));
         const qs = params.toString();
         const url = `${baseUrl}/api/projects/${encodeURIComponent(id)}/files${qs ? `?${qs}` : ''}`;
-        return ok(withActiveEcho(await getJson(url, headers), active, resolved));
+        const page = shapeListFilesPage(await getJson<JsonObject>(url, headers), args);
+        return ok(withActiveEcho(page, active, resolved));
       }
       case 'get_file': {
         const { id, resolved, active } = await resolveProjectArg(baseUrl, args.project, headers);
