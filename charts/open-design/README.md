@@ -21,14 +21,18 @@ These commands deploy an OpenDesign application on the Kubernetes cluster in the
 
 ### Architecture and Configuration Notes
 
-#### SQLite State & Concurrency Limitations
-The current OpenDesign runtime stores state in local files and SQLite. Before
-documenting or changing persistent daemon storage, you MUST read root
-[`AGENTS.md`](../../AGENTS.md) → **Daemon data directory contract**. This chart
-README MUST NOT restate it. Because SQLite does not support concurrent writes
-from multiple network replicas, **this chart is strictly limited to 1 replica**.
+#### Workspace Storage and Concurrency
+Keep `replicaCount: 1` and leave Horizontal Pod Autoscaling (HPA) disabled.
+OpenDesign writes project files as well as SQLite data. File updates are
+coordinated within one daemon, so a shared volume or an external database alone
+does not make multiple writers safe. Give each independent release its own
+volume and avoid sharing writable imported folders between running instances.
 
-Horizontal Pod Autoscaling (HPA) is disabled by default. Do not enable HPA or scale the deployment beyond `replicas: 1` unless you have modified the application to externalize the state to a standalone database.
+The chart uses `Recreate` for Deployment updates,
+which stops the old Pod before starting its replacement. Expect a brief
+interruption during upgrades. See the
+[daemon data directory contract](../../AGENTS.md#daemon-data-directory-contract)
+before changing storage settings.
 
 #### Server-Sent Events (SSE) and Ingress
 OpenDesign relies on Server-Sent Events (SSE) for real-time streaming. If you enable the Ingress resource, it is critical to disable reverse-proxy buffering. If you are using the NGINX Ingress Controller, this chart automatically applies the required annotations by default:
