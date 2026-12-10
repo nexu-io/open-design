@@ -1192,6 +1192,7 @@ export const id: Dict = {
   'homeWorkingDir.hint': 'Izinkan agen membaca folder lokal ini (tidak diimpor ke Design Files)',
   'homeWorkingDir.missing': 'Folder kerja ini sudah tidak ada — pilih yang lain',
   'homeWorkingDir.applyFailed': 'Tidak dapat mengatur direktori kerja — folder mungkin sudah tidak ada',
+  'homeWorkingDir.applyFailedWithReason': 'Unable to set the working directory: {reason}',
   'workingDirPicker.title': 'Folder',
   'workingDirPicker.homeTitle': 'Disimpan di penyimpanan lokal — klik untuk memilih folder',
   'workingDirPicker.processing': 'Memproses…',
