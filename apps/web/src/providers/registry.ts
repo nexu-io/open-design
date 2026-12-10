@@ -11,6 +11,11 @@ import {
 import { boundedRequestErrorCode } from '../analytics/workspace';
 import { publishReceiptObservation } from '@open-design/contracts/analytics';
 import type {
+  SkillCatalogInstallRequest,
+  SkillCatalogInstallResponse,
+  SkillCatalogListResponse,
+  SkillCatalogPreview,
+  SkillCatalogPreviewResponse,
   ConnectorAuthConfigPrepareResponse,
   ConnectorDetail,
   ConnectorConnectResponse,
@@ -3797,6 +3802,56 @@ export async function installSkill(
     if (!resp.ok) return { error: await readSkillOperationError(resp) };
     const json = await resp.json();
     return json as InstallSkillResponse;
+  } catch {
+    return { error: { code: 'network_error', message: 'Network error' } };
+  }
+}
+
+// Skill catalogs configured by the instance owner (`skillCatalogs` setting or
+// OD_SKILL_CATALOGS). Browsing never takes a source from the client: preview
+// and install address an entry by catalog id + entry id only.
+export async function fetchSkillCatalogs(
+  options: { refresh?: boolean } = {},
+): Promise<SkillCatalogListResponse | { error: SkillImportError }> {
+  try {
+    const resp = await fetch(`/api/skills/catalog${options.refresh ? '?refresh=1' : ''}`);
+    if (!resp.ok) return { error: await readSkillOperationError(resp) };
+    return (await resp.json()) as SkillCatalogListResponse;
+  } catch {
+    return { error: { code: 'network_error', message: 'Network error' } };
+  }
+}
+
+export async function fetchSkillCatalogPreview(
+  catalogId: string,
+  entryId: string,
+): Promise<{ preview: SkillCatalogPreview } | { error: SkillImportError }> {
+  try {
+    const resp = await fetch(
+      `/api/skills/catalog/${encodeURIComponent(catalogId)}/${encodeURIComponent(entryId)}`,
+    );
+    if (!resp.ok) return { error: await readSkillOperationError(resp) };
+    return (await resp.json()) as SkillCatalogPreviewResponse;
+  } catch {
+    return { error: { code: 'network_error', message: 'Network error' } };
+  }
+}
+
+export async function installSkillFromCatalog(
+  input: SkillCatalogInstallRequest,
+  workspaceContext?: WorkspaceCollabContext | null,
+): Promise<SkillCatalogInstallResponse | { error: SkillImportError }> {
+  try {
+    const resp = await fetch('/api/skills/catalog/install', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(workspaceContext ? workspaceProjectHeaders(workspaceContext) : {}),
+      },
+      body: JSON.stringify(input),
+    });
+    if (!resp.ok) return { error: await readSkillOperationError(resp) };
+    return (await resp.json()) as SkillCatalogInstallResponse;
   } catch {
     return { error: { code: 'network_error', message: 'Network error' } };
   }
