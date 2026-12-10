@@ -1545,10 +1545,10 @@ export function EntryShell({
         // blank/no-name path use) so `canAutoRenameProjectFromPrompt` stays
         // eligible once the user's first in-project prompt or the agent's
         // own generated title arrives. Without this the project is stuck at
-        // "未命名" forever: this rail (the Drafts / All-projects empty-state
-        // "创建" button) is the only reachable way to open a truly metadata-
-        // less blank project, and every other create path already tags its
-        // fallback name with a `nameSource` the rename gate recognizes.
+        // "未命名" forever: the Drafts / All-projects empty-state CTA and the
+        // All projects toolbar button are the reachable ways to open a truly
+        // metadata-less blank project, and every other create path already
+        // tags its fallback name with a `nameSource` the rename gate recognizes.
         metadata: { kind: 'other', nameSource: 'generated' },
       }),
     ).catch((err) => {
@@ -2541,6 +2541,7 @@ export function EntryShell({
                     onDelete={onDeleteProject}
                     onDuplicate={onDuplicateProject}
                     onRename={onRenameProject}
+                    onNewProject={() => startBlankProjectFromRail()}
                     canAssignInviteRoles={workspaceContext?.permissions.canInviteMembers === true}
                     canManageProjectCollection={workspaceContext?.permissions.canShareProjects === true}
                   />

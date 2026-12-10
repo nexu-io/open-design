@@ -861,6 +861,36 @@ describe('EntryShell blank-project creation tags nameSource', () => {
       }),
     );
   });
+
+  it('keeps the All projects "New project" button once a project exists', async () => {
+    const existing = {
+      id: 'existing-project',
+      name: 'Existing project',
+      skillId: null,
+      designSystemId: null,
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    // /drafts is the All projects nav item (entry.navDrafts). The legacy
+    // /all-projects deep link opens the Team projects tab, which would hide
+    // this local row.
+    const props = renderAt('/drafts', { projects: [existing] });
+
+    const strip = await screen.findByTestId('recent-projects-strip');
+    expect(within(strip).getByText('Existing project')).toBeTruthy();
+    expect(screen.queryByText('Create a project here first. It stays private until you move it into the team space.')).toBeNull();
+
+    const cta = within(strip).getByRole('button', { name: 'New project' });
+    fireEvent.click(cta);
+
+    expect(props.onCreateProject).toHaveBeenCalledTimes(1);
+    expect(props.onCreateProject).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Untitled',
+        metadata: expect.objectContaining({ nameSource: 'generated' }),
+      }),
+    );
+  });
 });
 
 
