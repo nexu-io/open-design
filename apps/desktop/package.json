@@ -16,7 +16,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run -c vitest.config.ts",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.tests.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.tests.json --noEmit",
+    "migration-demo:build": "tsc -p tsconfig.migration-demo.json && node .tmp/migration-demo/build.js"
   },
   "dependencies": {
     "@open-design/contracts": "workspace:*",

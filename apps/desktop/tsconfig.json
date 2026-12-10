@@ -17,5 +17,6 @@
     "target": "ES2024",
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "src/**/*.cts"]
+  "include": ["src/**/*.ts", "src/**/*.cts"],
+  "exclude": ["src/migration-demo/**"]
 }

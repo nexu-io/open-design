@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "./src/migration-demo",
+    "outDir": "./.tmp/migration-demo",
+    "declaration": false,
+    "declarationMap": false
+  },
+  "include": ["src/migration-demo/**/*.ts", "src/migration-demo/**/*.cts"],
+  "exclude": []
+}
