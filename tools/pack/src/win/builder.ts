@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { hashJson, hashPath, type CacheNode, ToolPackCache } from "../cache/index.js";
 import type { ToolPackConfig } from "../config/index.js";
 import { domToPptxBundleResource } from "../dom-to-pptx-resource.js";
+import { assertWinElectronNativeModuleLoad } from "./app.js";
 import {
   assertNodePtyRuntime,
   validateNodePtyRuntime,
@@ -72,7 +73,7 @@ import type {
 
 const execFileAsync = promisify(execFile);
 const WIN_ARCHIVE_CACHE_VERSION = 4;
-const WIN_ELECTRON_BUILDER_DIR_CACHE_VERSION = 9;
+const WIN_ELECTRON_BUILDER_DIR_CACHE_VERSION = 10;
 const WIN_NSIS_BASE_PAYLOAD_INPUT_HASH_CACHE_VERSION = 2;
 
 async function hashWinNsisInstallerImplementation(config: ToolPackConfig): Promise<string> {
@@ -439,12 +440,30 @@ async function validateWinUnpackedNodePtyRuntime(unpackedRoot: string): Promise<
   });
 }
 
+async function validateWinUnpackedNativeRuntime(unpackedRoot: string): Promise<string | null> {
+  try {
+    await assertWinElectronNativeModuleLoad(
+      winUnpackedAppRoot(unpackedRoot),
+      join(unpackedRoot, `${PRODUCT_NAME}.exe`),
+    );
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
 async function assertWinUnpackedNodePtyRuntime(unpackedRoot: string): Promise<void> {
   await assertNodePtyRuntime({
     appRoot: winUnpackedAppRoot(unpackedRoot),
     arch: "x64",
     platform: "win32",
   });
+}
+
+async function assertWinUnpackedRuntime(unpackedRoot: string): Promise<void> {
+  const nativeValidationError = await validateWinUnpackedNativeRuntime(unpackedRoot);
+  if (nativeValidationError != null) throw new Error(nativeValidationError);
+  await assertWinUnpackedNodePtyRuntime(unpackedRoot);
 }
 
 export async function materializeCachedUnpackedForInstaller(
@@ -590,6 +609,10 @@ export async function runElectronBuilder(
         join(entryRoot, "builder", "win-unpacked"),
       );
       if (validationError != null) return { reason: validationError };
+      const nativeValidationError = await validateWinUnpackedNativeRuntime(
+        join(entryRoot, "builder", "win-unpacked"),
+      );
+      if (nativeValidationError != null) return { reason: nativeValidationError };
       try { await assertSidecarRuntime(join(entryRoot, "builder", "win-unpacked")); }
       catch (error) { return { reason: String(error) }; }
       return null;
@@ -601,7 +624,7 @@ export async function runElectronBuilder(
         { ...createCacheLocalWinPaths(paths, entryRoot), resourceRoot: resourceTree.resourceRoot },
         packagedAppRoot,
       );
-      await assertWinUnpackedNodePtyRuntime(join(entryRoot, "builder", "win-unpacked"));
+      await assertWinUnpackedRuntime(join(entryRoot, "builder", "win-unpacked"));
       await assertSidecarRuntime(join(entryRoot, "builder", "win-unpacked"));
       return { packagedAppKey, packagedVersion };
     },
@@ -627,7 +650,7 @@ export async function runElectronBuilder(
                 packagedAppRoot,
               );
               segments.push(...rawSegments);
-              await assertWinUnpackedNodePtyRuntime(join(entryRoot, "builder", "win-unpacked"));
+              await assertWinUnpackedRuntime(join(entryRoot, "builder", "win-unpacked"));
               await assertSidecarRuntime(join(entryRoot, "builder", "win-unpacked"));
             });
             return { packagedAppKey, packagedVersion };
@@ -641,7 +664,7 @@ export async function runElectronBuilder(
   const cachedUnpackedRoot = join(cachedBuilderRoot, "win-unpacked");
   const cachedExecutablePath = join(cachedUnpackedRoot, `${PRODUCT_NAME}.exe`);
   await runSegment("electron-builder-dir:validate-node-pty-runtime", async () => {
-    await assertWinUnpackedNodePtyRuntime(cachedUnpackedRoot);
+    await assertWinUnpackedRuntime(cachedUnpackedRoot);
     await assertSidecarRuntime(cachedUnpackedRoot);
   });
   await runSegment("electron-builder-dir:prepare-namespace", async () => {

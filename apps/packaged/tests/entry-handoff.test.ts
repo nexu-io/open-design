@@ -94,7 +94,16 @@ async function scenario(platform: "darwin" | "win32", channel: "stable" | "prere
     "./config.js": { readPackagedConfig: async () => ({ namespace, appVersion: version }) },
     "./headless-runtime.js": { parsePackagedHeadlessRequest: () => ({ headless: false }), runPackagedMcpActionAgainstExistingDaemon: async () => false },
     "./paths.js": { resolvePackagedNamespacePaths: () => paths },
-    "./launch.js": { createPackagedSecondInstanceHandoff: () => ({}) },
+    "./launch.js": {
+      createPackagedSecondInstanceHandoff: () => ({}),
+      ensurePackagedNamespacePaths: async (resolvedPaths: typeof paths) => {
+        expect(resolvedPaths).toBe(paths);
+      },
+    },
+    "./logging.js": {
+      createPackagedDesktopLogger: () => ({ info: () => { trace.push("desktop-log"); } }),
+      attachPackagedDesktopProcessLogging: () => {},
+    },
     "./payload-desktop-launch.js": { findPackagedDeeplinkArg: () => null },
     "./launcher-runtime.js": { resolvePackagedLauncherRuntime: async (_config: unknown, _paths: unknown, options: { delegated: unknown }) => {
       expect(alive).toBe(false);
@@ -141,6 +150,7 @@ describe.each(["darwin", "win32"] as const)("%s packaged update entry", platform
     const { trace } = await scenario(platform, "stable", "duplicate");
     expect(trace).toContain("show");
     expect(trace).toContain("exit:0");
+    expect(trace.slice(0, trace.indexOf("exit:0"))).toContain("desktop-log");
     expect(trace).not.toContain("wait-armed");
     expect(trace).not.toContain("select");
   });
