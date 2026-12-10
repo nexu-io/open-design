@@ -237,10 +237,16 @@ describe('MessageCenter', () => {
       onMessages: async () => Response.json({ messages, nextCursor: null, unreadCount: messages.length }),
     });
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
-    renderMessageCenter();
+    const onPendingChange = vi.fn();
+    render(
+      <I18nProvider initial="en">
+        <MessageCenter priorityAnnouncementActive onPriorityAnnouncementPendingChange={onPendingChange} />
+      </I18nProvider>,
+    );
     const dialog = await openCenter();
 
     expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(onPendingChange).not.toHaveBeenCalledWith(true);
     expect(within(dialog).queryByRole('button', { name: 'Use in the cloud' })).toBeNull();
     fireEvent.click(within(dialog).getByRole('button', { name: /Try OpenDesign in the cloud/ }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Use in the cloud' }));

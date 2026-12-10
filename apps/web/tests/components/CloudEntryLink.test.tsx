@@ -28,6 +28,7 @@ function expectExternalEntry(testId: string) {
   expect(link.getAttribute('target')).toBe('_blank');
   expect(link.getAttribute('rel')?.split(' ')).toEqual(['noopener', 'noreferrer']);
   expect(link.textContent?.trim()).toBe('在云端使用');
+  expect(link.getAttribute('aria-label')).toBe('在云端使用 (在外部打开)');
 
   // The global first-party link bridge is for the marketing site, not the
   // cloud app. This must remain a normal _blank navigation so the Electron
@@ -94,6 +95,44 @@ describe('optional cloud entry', () => {
       expect(onOpenSettings).toHaveBeenCalledOnce();
     },
   );
+
+  it('keeps the link inert when the Home rail is collapsed', () => {
+    render(
+      <I18nProvider initial="zh-CN">
+        <EntryNavRail
+          view="home"
+          open={false}
+          context={null}
+          billing={null}
+          onViewChange={vi.fn()}
+          onNewProject={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+    const rail = screen.getByTestId('home-cloud-entry').closest('nav');
+    expect(rail?.hasAttribute('inert')).toBe(true);
+    expect(rail?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('does not add an external entry to the welcome flow', () => {
+    render(
+      <I18nProvider initial="zh-CN">
+        <SettingsDialog
+          welcome
+          initial={{ ...DEFAULT_CONFIG }}
+          agents={[]}
+          daemonLive
+          appVersionInfo={null}
+          initialSection="general"
+          onPersist={vi.fn()}
+          onPersistComposioKey={vi.fn()}
+          onClose={vi.fn()}
+          onRefreshAgents={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.queryByTestId('settings-cloud-entry')).toBeNull();
+  });
 
   it.each(['page', 'modal'] as const)('opens outside Settings (%s)', (presentation) => {
     const onPersist = vi.fn();
