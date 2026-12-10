@@ -164,6 +164,7 @@ import {
   type UpdaterRestartSafety,
 } from '../lib/updater';
 import { PetSettings } from './pet/PetSettings';
+import { AppearanceSection } from './AppearanceSection';
 import { McpClientSection } from './McpClientSection';
 import { DesignSystemsSection } from './DesignSystemsSection';
 import { PrivacySection } from './PrivacySection';
@@ -212,6 +213,7 @@ import {
   applyAppearanceToDocument,
   resolveAccentColor,
 } from '../state/appearance';
+import { getAppTheme, resolveAppTheme } from '../state/theme-registry';
 import { isAutosaveDraftOnlyChange } from '../App';
 import {
   FAILURE_SOUNDS,
@@ -253,12 +255,15 @@ export type SettingsSection =
 
 // Maps a requested section token onto the section that actually owns a nav
 // item. Only tokens whose content is *folded into* another section belong
-// here: language / appearance / notifications / pet / projectLocations /
-// critiqueTheater all render inside General, so a deep link to any of them
-// must land on General and highlight the General nav item. `pet` joined that
-// list when #5517's General page absorbed the pet picker — the composer's
-// "pet settings" entry point (App.openPetSettings) has no other destination,
-// so leaving it unmapped would deep-link into a section that renders nothing.
+// here: language / notifications / pet / projectLocations / critiqueTheater
+// all render inside General, so a deep link to any of them must land on
+// General and highlight the General nav item. `pet` joined that list when
+// #5517's General page absorbed the pet picker — the composer's "pet settings"
+// entry point (App.openPetSettings) has no other destination, so leaving it
+// unmapped would deep-link into a section that renders nothing.
+//
+// `appearance` owns its own nav item and render block, so it must NOT be
+// folded here.
 //
 // Sections that keep their own render block but no longer have a nav item
 // (workspace, mcpClient, composio, designSystems) must NOT be listed: they
@@ -270,7 +275,6 @@ export type SettingsSection =
 function normalizeSettingsSection(section: SettingsSection): SettingsSection {
   switch (section) {
     case 'language':
-    case 'appearance':
     case 'notifications':
     case 'pet':
     case 'projectLocations':
@@ -1551,8 +1555,11 @@ export function SettingsDialog({
     ReadonlySet<string>
   >(() => new Set());
   const previousInitialRef = useRef(initial);
-  // Accent only — the theme is a constant now that the app ships light-only.
+  // Appearance preview baseline: the live document keeps the saved theme and
+  // accent until the user picks another one in this dialog, and closing
+  // Settings (or discarding a draft) restores this snapshot.
   const lastSavedAppearanceRef = useRef({
+    theme: resolveAppTheme(initial.theme),
     accentColor: resolveAccentColor(initial.accentColor),
   });
 
@@ -1568,9 +1575,10 @@ export function SettingsDialog({
 
   useEffect(() => {
     lastSavedAppearanceRef.current = {
+      theme: resolveAppTheme(initial.theme),
       accentColor: resolveAccentColor(initial.accentColor),
     };
-  }, [initial.accentColor]);
+  }, [initial.theme, initial.accentColor]);
 
   useEffect(() => {
     const previousInitial = previousInitialRef.current;
@@ -1631,6 +1639,15 @@ export function SettingsDialog({
       applyAppearanceToDocument(lastSavedAppearanceRef.current);
     };
   }, []);
+  // Apply the draft appearance immediately so picking a theme previews it
+  // before autosave lands. The cleanup above restores the last persisted
+  // snapshot when the dialog closes.
+  useLayoutEffect(() => {
+    applyAppearanceToDocument({
+      theme: cfg.theme,
+      accentColor: cfg.accentColor,
+    });
+  }, [cfg.theme, cfg.accentColor]);
   const [showApiKey, setShowApiKey] = useState(false);
   const byokProviderFormDraftsRef = useRef<Record<string, ByokProviderFormDraft>>({});
   const lastCustomByokProviderDraftKeysRef = useRef<Partial<Record<ApiProtocol, string>>>(
@@ -3374,6 +3391,7 @@ export function SettingsDialog({
             committedClearedByokProviderKeyRef.current = null;
           }
           lastSavedAppearanceRef.current = {
+            theme: resolveAppTheme(persistedSnapshot.theme),
             accentColor: resolveAccentColor(persistedSnapshot.accentColor),
           };
           // If a newer edit landed while the request was in flight,
@@ -3931,11 +3949,7 @@ export function SettingsDialog({
     integrations: { title: t('settings.mcpServerTitle'), subtitle: t('settings.mcpServerHint') },
     mcpClient: { title: t('settings.externalMcpTitle'), subtitle: t('settings.externalMcpHint') },
     language: { title: t('settings.language'), subtitle: t('settings.languageHint') },
-    // The theme setting is gone (the app ships light-only), so `appearance` has
-    // no copy of its own. It survives only as a legacy deep-link token that
-    // `normalizeSettingsSection` folds into General, so this entry can never be
-    // the active header — it exists to keep the Record exhaustive.
-    appearance: { title: t('settings.general'), subtitle: t('settings.generalHint') },
+    appearance: { title: t('settings.appearance'), subtitle: t('settings.appearanceHint') },
     critiqueTheater: {
       title: t('critiqueTheater.settingsNav'),
       subtitle: t('critiqueTheater.settingsNavHint'),
@@ -4405,6 +4419,18 @@ export function SettingsDialog({
               <span>
                 <strong>{t('settings.general')}</strong>
                 <small>{t('settings.generalHint')}</small>
+              </span>
+            </button>
+            <button
+              type="button"
+              className={`settings-nav-item${activeSection === 'appearance' ? ' active' : ''}`}
+              onClick={() => setActiveSection('appearance')}
+              data-testid="settings-nav-appearance"
+            >
+              <Icon name="palette" size={18} />
+              <span>
+                <strong>{t('settings.appearance')}</strong>
+                <small>{t('settings.appearanceHint')}</small>
               </span>
             </button>
             {hasLabsExperiments ? (
@@ -5982,10 +6008,10 @@ export function SettingsDialog({
 
           {/* General is one scrollable page of `settings-general-block`
               sections, per #5517. Every token that used to address a piece of
-              it (language / appearance / notifications / pet /
-              projectLocations / critiqueTheater) is folded into 'general' by
+              it (language / notifications / pet / projectLocations /
+              critiqueTheater) is folded into 'general' by
               normalizeSettingsSection, so this single guard covers them all —
-              there is no longer a standalone render block for any of them. */}
+              appearance owns its own section below. */}
           {activeSection === 'general' ? (
             <section className="settings-section settings-general-section">
               <div className="settings-general-block">
@@ -6048,6 +6074,19 @@ export function SettingsDialog({
                 />
               </div>
             </section>
+          ) : null}
+
+          {activeSection === 'appearance' ? (
+            <AppearanceSection
+              theme={resolveAppTheme(cfg.theme)}
+              onThemeChange={(theme) =>
+                setCfg((current) => ({
+                  ...current,
+                  theme,
+                  accentColor: getAppTheme(theme).accent,
+                }))
+              }
+            />
           ) : null}
 
           {activeSection === 'labs' ? (

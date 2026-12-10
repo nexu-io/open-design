@@ -1871,9 +1871,8 @@ body[data-web-modal-scroll-lock] .entry-main--scroll {
      pseudo scrolls away with the content, and `::before` is already taken by
      the top scroll-fade band above. */
   margin: 0 12px 12px 0;
-  --entry-content-surface: rgba(255, 255, 255, 0.85);
   --entry-content-ring: var(--glass-refract-ring-edge);
-  background: var(--entry-content-surface);
+  background: var(--entry-content-surface, rgba(255, 255, 255, 0.85));
   -webkit-backdrop-filter: var(--material-thin-backdrop);
   backdrop-filter: var(--material-thin-backdrop);
   border-radius: 16px;

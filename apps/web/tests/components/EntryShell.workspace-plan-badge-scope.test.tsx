@@ -165,7 +165,7 @@ function config(): AppConfig {
     model: '',
     skillId: null,
     designSystemId: null,
-    theme: 'system',
+    theme: 'light',
   };
 }
 
