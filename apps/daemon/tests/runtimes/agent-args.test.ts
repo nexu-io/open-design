@@ -391,7 +391,7 @@ test('pi args use rpc mode without --no-session and append model/thinking option
   ]);
 
   // `max` is in pi's VALID_THINKING_LEVELS alongside off…xhigh (verified
-  // against pi 1.7.0 and 1.8.0; the roster is unchanged between them). The
+  // against pi 1.7.0 through 1.9.0; the roster is unchanged across them). The
   // daemon passes the value through unchanged, so the Settings picker must
   // offer it and buildArgs must forward it rather than drop it.
   assert.deepEqual(
@@ -437,6 +437,38 @@ test('pi fetchModels reads the model table from stdout', async () => {
     ]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('pi fallback models are pinned to current, provider-qualified ids', () => {
+  // These are what the model picker shows when `pi --list-models` times out
+  // (Windows cold starts). pi 1.9.0 ranks fuzzy `--model` matches and takes
+  // the lowest-ranked hit, so a fallback id that no longer exists — an older
+  // `o4-mini`, say — silently resolves to a different, cheaper model instead
+  // of failing. Pin the roster so editing it is a deliberate act, and keep a
+  // readable label on each so the degraded picker is not a wall of ids.
+  const fallbacks = pi.fallbackModels ?? [];
+  assert.deepEqual(
+    fallbacks.map((model) => model.id),
+    [
+      'default',
+      'anthropic/claude-sonnet-5',
+      'anthropic/claude-opus-5',
+      'openai/gpt-6.2-sol',
+      'google/gemini-pro-latest',
+      'deepseek/deepseek-v4-pro',
+    ],
+  );
+  for (const model of fallbacks.slice(1)) {
+    assert.match(
+      model.id,
+      /^[a-z0-9-]+\/[A-Za-z0-9._-]+$/u,
+      `pi fallback ${model.id} must be provider-qualified`,
+    );
+    assert.ok(
+      model.label && model.label.length > 0,
+      `pi fallback ${model.id} needs a label`,
+    );
   }
 });
 
