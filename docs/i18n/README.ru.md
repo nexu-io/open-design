@@ -108,6 +108,7 @@ OpenDesign — **первое совместное рабочее простра
 | [Trae](https://www.trae.ai/) | ✅ Поддерживается | `od mcp install trae` |
 | [Kimi CLI](https://github.com/MoonshotAI/kimi-cli) | ✅ Поддерживается | `od mcp install kimi` |
 | [Kiro](https://kiro.dev) | ✅ Поддерживается | `od mcp install kiro` |
+| [Factory Droid](https://docs.factory.ai/cli/configuration/mcp) | ✅ Поддерживается | `od mcp install droid` |
 | [Pi Agent](https://github.com/badlogic/pi-mono) | ✅ Поддерживается | `od mcp install pi` |
 | [Mistral Vibe CLI](https://github.com/mistralai/mistral-vibe) | ✅ Поддерживается | `od mcp install vibe` |
 | [Hermes Agent](https://github.com/nousresearch/hermes-agent) | ✅ Поддерживается | `od mcp install hermes` |

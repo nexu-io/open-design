@@ -108,6 +108,7 @@ Dieser Ablauf ist offen und erweiterbar. OpenDesign steht unter der Apache-2.0-L
 | [Trae](https://www.trae.ai/) | ✅ Unterstützt | `od mcp install trae` |
 | [Kimi CLI](https://github.com/MoonshotAI/kimi-cli) | ✅ Unterstützt | `od mcp install kimi` |
 | [Kiro](https://kiro.dev) | ✅ Unterstützt | `od mcp install kiro` |
+| [Factory Droid](https://docs.factory.ai/cli/configuration/mcp) | ✅ Unterstützt | `od mcp install droid` |
 | [Pi Agent](https://github.com/badlogic/pi-mono) | ✅ Unterstützt | `od mcp install pi` |
 | [Mistral Vibe CLI](https://github.com/mistralai/mistral-vibe) | ✅ Unterstützt | `od mcp install vibe` |
 | [Hermes Agent](https://github.com/nousresearch/hermes-agent) | ✅ Unterstützt | `od mcp install hermes` |
