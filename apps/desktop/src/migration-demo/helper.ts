@@ -4,8 +4,10 @@ import { createWriteStream, existsSync, lstatSync, mkdirSync, realpathSync, read
 import { basename, dirname, join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { atomicJson, bundleExecutable, hash, journalPhase, nextId, oldId, readJson, selectedBytes, syncDirectory, validateFixture, verifyBundle, type Consent, type FixtureConfig, type Journal, type Paths, type ProjectManifest } from "./fixture.js";
+import { atomicJson, bundleExecutable, hash, journalPhase, nextId, oldId, readJson, selectedBytes, syncDirectory, validateFixture, verifyBundle, type Consent, type FixtureConfig, type Journal, type Paths, type ProjectPreview } from "./fixture.js";
 import { awaitCondition, CloudJob, receiptMatches, type ReadyReceipt } from "./cloud.js";
+
+class StayOnOldSelection extends Error {}
 
 interface Entrances {
   dock: { path: string; owner: string };
@@ -324,7 +326,7 @@ async function main() {
     return;
   }
   if (action === "preview") {
-    console.log(JSON.stringify(readJson<ProjectManifest[]>(paths.preview)));
+    console.log(JSON.stringify(readJson<ProjectPreview>(paths.preview)));
     return;
   }
   await withLock(paths, async () => {
@@ -332,9 +334,10 @@ async function main() {
       // Same frozen manifest as the activity UI. Explicit --confirm required,
       // and no IDs means upgrade only.
       if (arg !== "--confirm" || existsSync(paths.journal) || new Set(rest).size !== rest.length) throw new Error("Explicit consent required");
-      const preview = readJson<ProjectManifest[]>(paths.preview);
-      if (!rest.every(id => preview.some(p => p.sourceProjectId === id))) throw new Error("Unknown project");
-      const projects = preview.filter(p => rest.includes(p.sourceProjectId));
+      const preview = readJson<ProjectPreview>(paths.preview);
+      if (rest.some(id => preview.stayOnOld.some(p => p.sourceProjectId === id))) throw new StayOnOldSelection();
+      if (!rest.every(id => preview.projects.some(p => p.sourceProjectId === id))) throw new Error("Unknown project");
+      const projects = preview.projects.filter(p => rest.includes(p.sourceProjectId));
       const consent: Consent = { jobId: randomUUID(), projects, manifestHash: hash("sha256", JSON.stringify(projects)) };
       atomicJson(paths.consent, consent);
       await migrate(paths, consent);
@@ -357,5 +360,10 @@ async function main() {
 }
 
 if (basename(process.argv[1] ?? "") === "helper.js") {
-  void main().catch(() => { process.exitCode = 1; console.error("Migration helper failed. Read the disposable transaction journal."); });
+  void main().catch(error => {
+    process.exitCode = 1;
+    console.error(error instanceof StayOnOldSelection
+      ? "Selected project cannot be migrated. Continue using the old client; see preview for the reason."
+      : "Migration helper failed. Read the disposable transaction journal if one exists.");
+  });
 }

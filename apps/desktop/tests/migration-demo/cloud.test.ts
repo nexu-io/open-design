@@ -57,6 +57,15 @@ describe("isolated migration cloud contract", () => {
     expect(receiptMatches({ ...expected, projects: [{ sourceProjectId: "poster", projectId: "other" }] }, expected)).toBe(false);
   });
 
+  it("reports a classified stay-on-old outcome without exposing arbitrary error bodies", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+      details: { outcome: "stay_on_old", reason: "INVALID_MEDIA" }, error: "ignored body",
+    }, { status: 409 })));
+    await expect(new CloudJob(consent, "test").finalize({
+      state: "authorized", userId: "u", workspaceId: "w", projects: [],
+    })).rejects.toThrow("Keep using the old client: INVALID_MEDIA");
+  });
+
   it("does not propagate response bodies with potential credentials", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("untrusted response text", { status: 403 })));
     await expect(new CloudJob(consent, "test").begin()).rejects.toThrow("Local migration service request failed (403)");

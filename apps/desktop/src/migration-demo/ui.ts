@@ -4,7 +4,8 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { atomicJson, hash, readJson, samples, unsupported, validateFixture, type Consent, type FixtureConfig, type Journal, type ProjectManifest } from "./fixture.js";
+import { reasonLabels } from "./preflight.js";
+import { atomicJson, hash, readJson, samples, validateFixture, type Consent, type FixtureConfig, type Journal, type ProjectPreview } from "./fixture.js";
 
 // This activity UI is built only by the explicit demo bundle builder. It is
 // intentionally not reachable from the normal packaged/dev application entry.
@@ -47,7 +48,7 @@ dialog h2{margin:0 0 10px}dialog p{line-height:1.5}.check{display:flex;padding:1
 <dialog id="consent"><h2>升级到 Open Design Next</h2><p>将替换此隔离安装的原位置，保留旧版程序与项目。目标账号由 Next 本机测试会话确认；不会复制旧 token、cookie、钥匙串。</p>
 <p><b>选择上传范围（默认不选）</b></p><div id="selection"></div>
 <p class="muted">仅上传下列所选项目的单个 index.html 合成文件（ZIP），用于云端导入。在本地测试云保存，恢复不删除云副本。</p>
-<div class="notice">本地 agent 工作区不兼容，留在旧版。可从独立恢复助手回到旧版。</div>
+<div class="notice">未通过兼容性检查的项目不会上传，继续使用旧版编辑。可从独立恢复助手回到旧版。</div>
 <div class="actions"><button id="cancel">继续旧版</button><button id="only">仅升级、不上传</button><button id="confirm" class="primary" disabled>确认升级并上传</button></div></dialog>
 <script>
 const api=window.migrationDemo, by=id=>document.getElementById(id);
@@ -55,7 +56,7 @@ let items=[], busy=false;
 const labels={confirmed:'已确认范围',downloading:'后台下载 Next…',verified:'SHA512 与签名校验通过', 'awaiting-account':'Next 正在确认账号…','account-confirmed':'目标账号已确认','cloud-ready':'所选云项目验证完成','close-old':'关闭旧版，准备原位替换…','backup-intent':'写入恢复点…','backup-created':'旧版备份已保留','bundle-replaced':'原应用位置已替换','entrances-replaced':'模拟入口登记已更新','next-started':'等待 Next 首启回执…',committed:'迁移成功',restored:'已恢复旧版，本地项目保留',failed:'迁移失败，正在恢复…',restoring:'恢复旧版…'};
 function text(tag,value,cls){const node=document.createElement(tag);node.textContent=value;if(cls)node.className=cls;return node}
 async function boot(){const data=await api.bootstrap();items=data.projects;
-  for(const p of [...items,data.unsupported]) {const row=text('div','','card');row.append(text('div',p.title.slice(0,1),'tile'));const col=text('div','','grow');col.append(text('div',p.title,'name'),text('div',p.bytes!==undefined?'兼容 · index.html · '+p.bytes+' B ZIP':p.reason,'muted'));row.append(col);const open=text('button','打开');open.onclick=async()=>{by('project').textContent=await api.project(p.sourceProjectId||p.id);by('project').classList.remove('hidden');setTimeout(()=>api.capture('project'),150)};row.append(open);by('projects').append(row);}
+  for(const p of [...items,...data.stayOnOld]) {const row=text('div','','card');row.append(text('div',p.title.slice(0,1),'tile'));const col=text('div','','grow');col.append(text('div',p.title,'name'),text('div',p.bytes!==undefined?'兼容 · index.html · '+p.bytes+' B ZIP':'留在旧版 · '+p.reason,'muted'));row.append(col);const open=text('button','打开');open.onclick=async()=>{by('project').textContent=await api.project(p.sourceProjectId||p.id);by('project').classList.remove('hidden');setTimeout(()=>api.capture('project'),150)};row.append(open);by('projects').append(row);}
   for(const p of items){const row=text('label','','check');const cb=document.createElement('input');cb.type='checkbox';cb.value=p.sourceProjectId;cb.onchange=()=>by('confirm').disabled=!document.querySelector('input:checked');row.append(cb,text('span',p.title+' · index.html · '+p.bytes+' B ZIP'));by('selection').append(row)}
   await refresh();setTimeout(()=>api.capture('overview'),300);
 }
@@ -70,7 +71,8 @@ boot();setInterval(refresh,500);
 </script></body></html>`;
 
 app.whenReady().then(() => {
-  const snapshot = readJson<ProjectManifest[]>(paths.preview);
+  const preview = readJson<ProjectPreview>(paths.preview);
+  const snapshot = preview.projects;
   const index = join(paths.oldData, "migration-demo.html");
   writeFileSync(index, markup, { mode: 0o600 });
   const window = new BrowserWindow({
@@ -91,7 +93,7 @@ app.whenReady().then(() => {
   let launchFailure = false;
   ipcMain.handle("migration-demo:bootstrap", event => {
     assertSender(event);
-    return { projects: snapshot, unsupported };
+    return { projects: snapshot, stayOnOld: preview.stayOnOld.map(p => ({ ...p, reason: reasonLabels[p.reason] })) };
   });
   ipcMain.handle("migration-demo:cancel", event => {
     assertSender(event);
@@ -109,7 +111,6 @@ app.whenReady().then(() => {
   });
   ipcMain.handle("migration-demo:project", (event, id: string) => {
     assertSender(event);
-    if (id === unsupported.id) return readFileSync(join(paths.projects, unsupported.id, "notes.txt"), "utf8");
     const sample = samples.find(s => s.id === id);
     if (!sample) throw new Error("Unknown fixture project");
     return readFileSync(join(paths.projects, sample.id, sample.file), "utf8");

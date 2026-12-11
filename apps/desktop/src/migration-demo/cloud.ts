@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { reasonLabels, type Reason } from "./preflight.js";
 import { hash, origin, selectedBytes, type Consent, type Paths, type ProjectManifest } from "./fixture.js";
 
 interface Status {
@@ -44,7 +45,14 @@ export class CloudJob {
       signal: AbortSignal.timeout(ticket ? 120_000 : 10_000),
     });
     // Never log response bodies, headers, ticket or verifier.
-    if (!response.ok) throw new Error("Local migration service request failed (" + response.status + ")");
+    if (!response.ok) {
+      const body: unknown = await response.json().catch(() => null);
+      const details = body && typeof body === "object" ? (body as { details?: { outcome?: unknown; reason?: unknown } }).details : undefined;
+      if (details?.outcome === "stay_on_old" && typeof details.reason === "string" && Object.hasOwn(reasonLabels, details.reason)) {
+        throw new Error("Keep using the old client: " + (details.reason as Reason));
+      }
+      throw new Error("Local migration service request failed (" + response.status + ")");
+    }
     return await response.json() as T;
   }
 

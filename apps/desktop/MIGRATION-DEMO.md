@@ -9,23 +9,41 @@ generated sample projects. It is not a production migration integration.
 
 1. Start a **local** Motion migration-demo receiver on
    `http://127.0.0.1:4173` with its isolated synthetic database and build its
-   local Next arm64 signed demo ZIP.
+   local Next arm64 signed demo ZIP. Set `MOTION_MIGRATION_DEMO_FFMPEG` for the demo receiver to the
+   pinned local FFmpeg executable. The receiver fails closed if media
+   cannot be decoded.
 2. Serve only that ZIP on a loopback HTTP endpoint. Pin its SHA512 hex digest
    (obtain it from the verified local build, not the download response).
-3. In the repository run:
+3. In the matching **Next demo source checkout**, use the pinned Node and
+   installed esbuild dependency to bundle the offline checker (choose a fresh
+   disposable output directory):
+
+   ```sh
+   node_modules/.bin/esbuild scripts/migration-demo-preflight.ts \
+     --bundle --platform=node --target=node24 --format=cjs \
+     --outfile="$CHECKER"
+   ```
+
+   Use local verified absolute paths and SHA256 digests for the checker and
+   the pinned FFmpeg executable. No checker is downloaded at runtime. Then
+   in the old repository run:
 
    ```sh
    pnpm --filter @open-design/desktop migration-demo:build \
-     http://127.0.0.1:43520/next.zip "$NEXT_SHA512"
+     http://127.0.0.1:43520/next.zip "$NEXT_SHA512" \
+     "$CHECKER" "$CHECKER_SHA256" "$FFMPEG" "$FFMPEG_SHA256"
    ```
 
    The final line prints a new disposable root. Both the fake installed slot
    and separate recovery program are under this root; the Next demo profile
    is a second newly created OS temporary directory.
 4. Run the root's `Open Current.command`. In the activity choose one or
-   both compatible projects or select **upgrade only**. Before confirmation,
+   both eligible projects or explicitly select **upgrade only**. Design,
+   Deck, Game, local-only and missing-resource fixtures show a stay-on-old
+   reason and cannot be selected. Before confirmation,
    the synthetic ZIP manifests have already been generated in the fixture;
-   no project contents leave the process before consent.
+   the checker inspects frozen ZIP bytes offline before selection and again
+   before upload. No project contents leave the process before consent.
 5. The helper downloads and verifies the Next ZIP, pairs the independently
    launched Next session against the local server (mock dev identity through
    Next's auth handoff), uploads only the confirmed ZIPs, waits for the cloud
@@ -37,7 +55,8 @@ generated sample projects. It is not a production migration integration.
    and reopen the old window. The original project files remain intact, and
    restoring does not delete any cloud copies.
 
-The separate Node helper also supports machine-readable `preview ROOT`, and
+The separate Node helper also supports machine-readable `preview ROOT`
+(returning `projects` and `stayOnOld`), and
 `confirm ROOT --confirm [project IDs]` (no IDs means upgrade only; close the
 old window first), `cancel ROOT`, `open-current ROOT` and `restore ROOT`.
 Invoke it as `node "$ROOT/helper.js" <command> "$ROOT" ...`.
@@ -64,6 +83,9 @@ Invoke it as `node "$ROOT/helper.js" <command> "$ROOT" ...`.
 - One fixture supports one consent transaction. Use a newly built fixture to
   repeat a flow. A server job may remain after interruption; its upload tickets
   expire and recovery does not remove already-imported copies.
+- The checker supports a conservative native Motion subset and never
+  executes project scripts. The independent receiver verifies exact frozen
+  bytes and enforces the same gate before writing a cloud copy.
 - Production work still needs the real old client activity, daemon API and
   `od` CLI integration, real project eligibility/export, system association
   migration, process/update coordination, trusted release metadata, durable

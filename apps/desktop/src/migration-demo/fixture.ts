@@ -3,15 +3,26 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync, lstatSync, mkdirSync, openSync, closeSync, fsyncSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { classifyFrozenArchive, type PreflightTool, type Reason, type SourceKind } from "./preflight.js";
 
 export const oldId = "io.open-design.desktop.migration-demo";
 export const nextId = "io.nexu.openmotion.desktop.migration-demo";
 export const origin = "http://127.0.0.1:4173";
-export const samples = [
-  { id: "poster", title: "Launch poster", file: "index.html", html: "<!doctype html><html><body><div id=\"composition\" data-composition-id=\"poster\" data-width=\"1280\" data-height=\"720\" data-start=\"0\" data-duration=\"5\"><h1>Launch poster</h1></div></body></html>" },
-  { id: "story", title: "Product story", file: "index.html", html: "<!doctype html><html><body><div id=\"composition\" data-composition-id=\"story\" data-width=\"1280\" data-height=\"720\" data-start=\"0\" data-duration=\"5\"><h1>Product story</h1></div></body></html>" },
-] as const;
-export const unsupported = { id: "local-only", title: "Local agent workspace", reason: "Local-only workflow; incompatible with cloud import" };
+interface Sample { id: string; title: string; file: string; html: string; kind: SourceKind }
+const motion = (id: string, body: string) =>
+  '<!doctype html><html><body><div id="composition" data-composition-id="' + id +
+  '" data-width="1280" data-height="720" data-start="0" data-duration="5" data-no-timeline>' +
+  body + '</div></body></html>';
+const timed = (title: string) => '<div id="title" class="clip" data-start="0" data-duration="5" data-track-index="0">' + title + '</div>';
+export const samples: readonly Sample[] = [
+  { id: "poster", title: "Launch poster", file: "index.html", html: motion("poster", timed("Launch poster")), kind: "motion" },
+  { id: "story", title: "Product story", file: "index.html", html: motion("story", timed("Product story")), kind: "motion" },
+  { id: "broken-motion", title: "Missing image", file: "index.html", html: motion("broken", '<img id="image" src="missing.png" data-start="0" data-duration="5" data-track-index="0">'), kind: "motion" },
+  { id: "design", title: "Design prototype", file: "index.html", html: "<!doctype html><html><body><h1>Design prototype</h1></body></html>", kind: "unsupported" },
+  { id: "deck", title: "Design deck", file: "index.html", html: "<!doctype html><html><body><section>Slide</section></body></html>", kind: "unsupported" },
+  { id: "game", title: "Game project", file: "index.html", html: "<!doctype html><html><body><h1>Game project</h1></body></html>", kind: "unsupported" },
+  { id: "local-only", title: "Local agent workspace", file: "notes.txt", html: "Synthetic local-only project; never uploaded.\n", kind: "unsupported" },
+];
 
 export interface FixtureConfig {
   schema: 1;
@@ -21,6 +32,8 @@ export interface FixtureConfig {
   node: string;
   nextProfile: string;
   cloudOrigin: string;
+  preflightSha256: string;
+  ffmpegSha256: string;
 }
 
 export interface ProjectManifest {
@@ -29,6 +42,9 @@ export interface ProjectManifest {
   archiveSha256: string;
   bytes: number;
 }
+
+export interface StayOnOldProject { sourceProjectId: string; title: string; reason: Reason }
+export interface ProjectPreview { projects: ProjectManifest[]; stayOnOld: StayOnOldProject[] }
 
 export interface Consent {
   jobId: string;
@@ -93,6 +109,8 @@ export function fixturePaths(root: string) {
     consent: join(root, "consent.json"),
     cancel: join(root, "cancel-request"),
     helper: join(root, "helper.js"),
+    checker: join(root, "source-preflight.cjs"),
+    ffmpeg: join(root, "preflight-ffmpeg"),
     lock: join(root, "helper.lock"),
     oldData: join(root, "old-profile"),
     nextHome: join(root, "next-home"),
@@ -121,7 +139,7 @@ export function validateFixture(root: string): Paths {
     if (lstatSync(path).uid !== process.getuid?.()) throw new Error("Fixture ownership mismatch");
   }
   const config = readJson<FixtureConfig>(paths.config);
-  if (config.schema !== 1 || !/^[0-9a-f]{128}$/.test(config.sha512)) throw new Error("Malformed fixture config");
+  if (config.schema !== 1 || !/^[0-9a-f]{128}$/.test(config.sha512) || !/^[a-f0-9]{64}$/.test(config.preflightSha256) || !/^[a-f0-9]{64}$/.test(config.ffmpegSha256)) throw new Error("Malformed fixture config");
   const cloud = new URL(config.cloudOrigin);
   if (cloud.protocol !== "http:" || cloud.hostname !== "127.0.0.1" || cloud.origin !== config.cloudOrigin) throw new Error("Cloud must be loopback");
   const url = new URL(config.artifactUrl);
@@ -152,22 +170,41 @@ export function verifyBundle(bundle: string, expectedId: string): string {
   return full;
 }
 
-export function snapshotProjects(paths: Paths): ProjectManifest[] {
-  return samples.map(sample => {
+function tool(paths: Paths): PreflightTool {
+  const cfg = readJson<FixtureConfig>(paths.config);
+  return { node: cfg.node, checker: paths.checker, checkerSha256: cfg.preflightSha256, ffmpeg: paths.ffmpeg, ffmpegSha256: cfg.ffmpegSha256 };
+}
+
+export function snapshotProjects(paths: Paths): ProjectPreview {
+  const preview: ProjectPreview = { projects: [], stayOnOld: [] };
+  for (const sample of samples) {
     const source = join(paths.projects, sample.id, sample.file);
-    const expected = Buffer.from(sample.html);
-    if (realpathSync(source) !== source || !readFileSync(source).equals(expected)) throw new Error("Synthetic source modified; rebuild fixture");
-    const archive = join(paths.exports, sample.id + ".zip");
-    // ZIP only the explicitly allowlisted synthetic file (never walk a real tree).
-    execFileSync("/usr/bin/zip", ["-q", "-X", archive, sample.file], { cwd: dirname(source) });
-    const data = readFileSync(archive);
-    return { sourceProjectId: sample.id, title: sample.title, archiveSha256: hash("sha256", data), bytes: data.length };
-  });
+    try {
+      const expected = Buffer.from(sample.html);
+      if (realpathSync(source) !== source || !readFileSync(source).equals(expected)) {
+        preview.stayOnOld.push({ sourceProjectId: sample.id, title: sample.title, reason: "ARCHIVE_MISMATCH" });
+        continue;
+      }
+      const archive = join(paths.exports, sample.id + ".zip");
+      // Export only the explicitly allowlisted synthetic file.
+      execFileSync("/usr/bin/zip", ["-q", "-X", archive, sample.file], { cwd: dirname(source) });
+      const data = readFileSync(archive);
+      const spec = { sourceProjectId: sample.id, title: sample.title, archiveSha256: hash("sha256", data), bytes: data.length };
+      const result = classifyFrozenArchive(tool(paths), spec, data, sample.kind);
+      if (result.outcome === "eligible") preview.projects.push(spec);
+      else preview.stayOnOld.push({ sourceProjectId: sample.id, title: sample.title, reason: result.reason });
+    } catch {
+      preview.stayOnOld.push({ sourceProjectId: sample.id, title: sample.title, reason: "PREFLIGHT_UNAVAILABLE" });
+    }
+  }
+  return preview;
 }
 
 export function selectedBytes(paths: Paths, project: ProjectManifest): Buffer {
   const sample = samples.find(x => x.id === project.sourceProjectId);
-  if (!sample || sample.title !== project.title) throw new Error("Non-fixture project");
+  if (!sample || sample.kind !== "motion" || sample.title !== project.title) throw new Error("Non-fixture project");
+  const source = join(paths.projects, sample.id, sample.file);
+  if (realpathSync(source) !== source || !readFileSync(source).equals(Buffer.from(sample.html))) throw new Error("Synthetic source changed after consent");
   const archive = join(paths.exports, sample.id + ".zip");
   if (realpathSync(archive) !== archive) throw new Error("Unsafe archive");
   const bytes = readFileSync(archive);
@@ -177,6 +214,8 @@ export function selectedBytes(paths: Paths, project: ProjectManifest): Buffer {
   if (entries !== sample.file || !execFileSync("/usr/bin/unzip", ["-p", archive, sample.file]).equals(Buffer.from(sample.html))) {
     throw new Error("Archive contains data outside the synthetic fixture");
   }
+  const result = classifyFrozenArchive(tool(paths), project, bytes, sample.kind);
+  if (result.outcome !== "eligible") throw new Error("Preflight rejected project; stay on old: " + result.reason);
   return bytes;
 }
 
@@ -193,6 +232,4 @@ export function prepareDirectories(paths: Paths): void {
     mkdirSync(dir, { mode: 0o700 });
     writeFileSync(join(dir, sample.file), sample.html, { mode: 0o600 });
   }
-  mkdirSync(join(paths.projects, unsupported.id), { mode: 0o700 });
-  writeFileSync(join(paths.projects, unsupported.id, "notes.txt"), "Synthetic local-only project; never uploaded.\n");
 }
