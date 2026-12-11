@@ -75,7 +75,7 @@ new slot outside the active directory, reverses the recorded entrance writes
 and verifies original link bytes and registry values before reopening old.
 It can resume a partial restore or a rename completed just before its phase
 write. It does not delete any local project or contact a cloud service.
-The native mutex is a fail-closed directory lock: after a hard helper kill,
+The helper uses a fail-closed directory lock: after a hard helper kill,
 verify that **both** helper and child installer/native bridge are stopped
 before manually removing only the fixture's `helper.lock` and invoking restore.
 Do not steal a live lock or use this procedure against a real install.
