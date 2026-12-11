@@ -69,6 +69,7 @@ function Canonical-Reg($value) {
 function Write-Reg($path, $value, $expected) {
   if ((Canonical-Reg (Read-Reg $path)) -cne (Canonical-Reg $expected)) { throw 'Registry owner changed before write' }
   $cu.DeleteSubKeyTree($path, $false)
+  $cu.Flush()
   if ($null -eq $value) { return }
   foreach ($entry in $value.keys) {
     $target = if ($entry.path -eq '') { $path } else { "$path\$($entry.path)" }
@@ -87,6 +88,9 @@ function Link-Path($id) {
   $folder = if ($id -eq 'startMenu') { 'Programs' } else { 'Desktop' }
   $dir = $shell.SpecialFolders.Item($folder)
   if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw 'Shortcut directory unavailable' }
+  # Only the clean same-volume test layout is supported, not redirected
+  # corporate/OneDrive folders. Keep temporary links outside Shell discovery.
+  if ([IO.Path]::GetPathRoot($dir) -ine [IO.Path]::GetPathRoot($root.FullName)) { throw 'Shortcut volume differs from fixture' }
   return Join-Path $dir 'Open Design Migration PoC.lnk'
 }
 function Read-Link($path) {
@@ -108,7 +112,7 @@ function Write-Link($path, $value, $expected) {
     if ($null -ne $prior) { [IO.File]::Delete($path) }
     return
   }
-  $temp = Join-Path ([IO.Path]::GetDirectoryName($path)) ("OD-Inplace-" + [Guid]::NewGuid().ToString() + '.lnk')
+  $temp = Join-Path $root.FullName ("shortcut-" + [Guid]::NewGuid().ToString() + '.lnk')
   try {
     if ($value.bytes) { [IO.File]::WriteAllBytes($temp, [Convert]::FromBase64String($value.bytes)) }
     else {
