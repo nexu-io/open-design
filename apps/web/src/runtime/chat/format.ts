@@ -9,12 +9,16 @@
 /** 调用与结果同批到达时算出来的差值,不是真耗时 */
 export const UNKNOWN_ELAPSED_BELOW_MS = 100;
 
+function roundedMinuteParts(ms: number): { m: number; s: number } {
+  const totalSeconds = Math.round(ms / 1000);
+  return { m: Math.floor(totalSeconds / 60), s: totalSeconds % 60 };
+}
+
 /** 工具行、任务步骤:0.4s / 18.2s / 1m 12s */
 export function formatElapsed(ms: number | null | undefined): string | null {
   if (ms == null || !(ms >= 0)) return null;
   if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
-  const m = Math.floor(ms / 60_000);
-  const s = Math.round((ms % 60_000) / 1000);
+  const { m, s } = roundedMinuteParts(ms);
   return `${m}m ${s}s`;
 }
 
@@ -46,11 +50,8 @@ export function shellElapsedParts(ms: number | null | undefined): ShellElapsedPa
   if (ms < 1000) return { kind: 'seconds', n: '0' };
   if (ms < 10_000) return { kind: 'seconds', n: (ms / 1000).toFixed(1) };
   if (ms < 60_000) return { kind: 'seconds', n: String(Math.round(ms / 1000)) };
-  return {
-    kind: 'minutes',
-    m: String(Math.floor(ms / 60_000)),
-    s: String(Math.round((ms % 60_000) / 1000)),
-  };
+  const { m, s } = roundedMinuteParts(ms);
+  return { kind: 'minutes', m: String(m), s: String(s) };
 }
 
 /**
