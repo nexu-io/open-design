@@ -56,8 +56,14 @@ function parts(path: string): string[] | null {
   } catch { return null; }
 }
 
+function literalParts(path: string): string[] | null {
+  if (!path || path.length > 1024) return null;
+  const segments = path.split('/');
+  return segments.every(part => safePart.test(part) && !part.endsWith('.') && part !== '.' && part !== '..') ? segments : null;
+}
+
 function projectFile(path: string): boolean {
-  const segments = parts(path);
+  const segments = literalParts(path);
   return Boolean(segments?.length && fileExtension.test(segments.at(-1)!) && segments.length <= 8);
 }
 
@@ -154,7 +160,7 @@ async function mutationBody(route: Route, req: IncomingMessage): Promise<{ body?
     const form = await new Response(bytes, { headers: { 'content-type': contentType } }).formData().catch(() => { throw new HttpError(400); });
     const out = new FormData();
     const dir = form.get('dir');
-    if (dir !== null && (typeof dir !== 'string' || !parts(dir))) throw new HttpError(400);
+    if (dir !== null && (typeof dir !== 'string' || !literalParts(dir))) throw new HttpError(400);
     if (dir) out.append('dir', dir);
     let count = 0;
     for (const [key, value] of form) {
@@ -190,16 +196,22 @@ async function mutationBody(route: Route, req: IncomingMessage): Promise<{ body?
       output = { name: name(input.name) };
       break;
     case 'tabs': {
-      onlyKeys(input, ['tabs', 'active', 'browserTabs']);
+      onlyKeys(input, ['tabs', 'active', 'browserTabs', 'hasSavedState', 'updatedAt']);
       const tabs = input.tabs ?? [];
-      if (!Array.isArray(tabs) || tabs.length > 20 || tabs.some(tab => typeof tab !== 'string' || !projectFile(tab)) ||
+      if ((input.hasSavedState !== undefined && typeof input.hasSavedState !== 'boolean') ||
+        (input.updatedAt !== undefined && (typeof input.updatedAt !== 'number' || !Number.isFinite(input.updatedAt))) ||
+        !Array.isArray(tabs) || tabs.length > 20 || tabs.some(tab => typeof tab !== 'string' || !projectFile(tab)) ||
         (input.active != null && (typeof input.active !== 'string' || !projectFile(input.active))) ||
         (input.browserTabs !== undefined && (!Array.isArray(input.browserTabs) || input.browserTabs.length))) throw new HttpError(400);
       output = { tabs, active: input.active ?? null, browserTabs: [] };
       break;
     }
     case 'write-file':
-      onlyKeys(input, ['name', 'content', 'encoding']);
+      onlyKeys(input, ['name', 'content', 'encoding', 'versionSource', 'versionLabel', 'versionPrompt', 'parentVersionId']);
+      for (const key of ['versionSource', 'versionLabel', 'versionPrompt', 'parentVersionId']) {
+        const value = input[key];
+        if (value != null && (typeof value !== 'string' || value.length > 1000)) throw new HttpError(400);
+      }
       if (typeof input.name !== 'string' || !projectFile(input.name) ||
         typeof input.content !== 'string' || Buffer.byteLength(input.content) > maxFile ||
         (input.encoding !== undefined && input.encoding !== 'utf8')) throw new HttpError(400);
@@ -266,6 +278,7 @@ export async function createTestService(options: TestServiceOptions) {
         const segments = parts(url.slice(framePrefix.length).split('?')[0]!);
         if (!segments || segments.length < 2 || !/^[a-f0-9]{64}$/.test(segments[0]!)) return reply(404);
         const revision = resolve(root, segments[0]!);
+        if (await realpath(revision).catch(() => null) !== revision) return reply(404);
         const file = await realpath(resolve(revision, ...segments.slice(1))).catch(() => null);
         if (!file || !file.startsWith(revision + sep) || !(await stat(file)).isFile()) return reply(404);
         const type = mime[extname(file).toLowerCase()] ?? 'application/octet-stream';
@@ -292,6 +305,10 @@ export async function createTestService(options: TestServiceOptions) {
       // The daemon's own origin checks remain in place. The only browser
       // identity which reaches it is the already-admitted Test origin.
       if (req.headers.origin) headers.set('origin', req.headers.origin);
+      if (route.kind === 'renew') {
+        if (req.headers['x-od-preview-scope-renewal'] !== '1') return reply(403);
+        headers.set('x-od-preview-scope-renewal', '1');
+      }
       if (route.kind !== 'read') {
         if (writing) return reply(429);
         writing = mutation = true;
@@ -324,7 +341,7 @@ export async function createTestService(options: TestServiceOptions) {
       response.set('Cache-Control', 'no-store');
       response.set('X-Content-Type-Options', 'nosniff');
       if (activeContent.test(response.get('Content-Type') ?? '')) {
-        response.set('Content-Security-Policy', "sandbox allow-scripts allow-forms allow-downloads; default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; form-action 'none'");
+        response.set('Content-Security-Policy', "sandbox allow-scripts allow-forms allow-downloads; default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'");
       }
       res.writeHead(result.status, Object.fromEntries(response));
       if (result.body) await pipeline(Readable.fromWeb(result.body as unknown as import('node:stream/web').ReadableStream), res);
@@ -337,7 +354,7 @@ export async function createTestService(options: TestServiceOptions) {
       if (acquired) inFlight--;
     }
   });
-  const health = createServer(async (req, res) => {
+  const health = createServer({ requestTimeout: 5000, headersTimeout: 3000 }, async (req, res) => {
     const ok = req.method === 'GET' && req.url === '/readyz' && await ready();
     res.writeHead(ok ? 200 : 503, { 'Cache-Control': 'no-store' }).end(ok ? 'ready' : 'not ready');
   });

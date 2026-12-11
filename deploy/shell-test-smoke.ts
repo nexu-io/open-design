@@ -37,6 +37,10 @@ assert((await raw.text()).includes('Synthetic Test validation'));
 const mint = await request(project + '/preview-url?file=page.html');
 assert(mint.ok);
 const scope = await mint.json();
+const scopePath = scope.url.slice(0, scope.url.lastIndexOf('/'));
+assert((await request(scopePath + '/renew', { method: 'POST', headers: { 'x-od-preview-scope-renewal': '1' } })).ok);
+assert((await request(project + '/tabs', { method: 'PUT', headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ tabs: ['page.html'], active: 'page.html', browserTabs: [], hasSavedState: true, updatedAt: Date.now() }) })).ok);
 const css = await request(scope.url.replace(/page\.html$/, 'theme.css'), { headers: { Origin: 'null' } });
 assert(css.ok && (await css.text()).includes('#eff6e9'));
 assert.equal((await request('/api/app-config', { method: 'PUT', body: '{}' })).status, 404);

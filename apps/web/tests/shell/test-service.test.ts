@@ -97,6 +97,35 @@ describe('fixed Test service policy', () => {
     expect(response.headers.get('x-content-type-options')).toBe('nosniff');
   });
 
+  it('preserves the daemon preview-renewal contract without forwarding extra headers', async () => {
+    const path = api + '/projects/' + id + '/preview/scope-test/renew';
+    expect((await fetch(serviceUrl + path, { method: 'POST', headers: originHeaders })).status).toBe(403);
+    const response = await fetch(serviceUrl + path, { method: 'POST', headers: { ...originHeaders, 'x-od-preview-scope-renewal': '1' } });
+    expect(response.status).toBe(200);
+    expect(daemonCalls.at(-1)?.headers['x-od-preview-scope-renewal']).toBe('1');
+  });
+
+  it('accepts real tab state and file editing metadata but reconstructs only synthetic values', async () => {
+    const path = api + '/projects/' + id;
+    const tabs = await fetch(serviceUrl + path + '/tabs', {
+      method: 'PUT', headers: { ...originHeaders, 'content-type': 'application/json' },
+      body: JSON.stringify({ tabs: ['index.html'], active: 'index.html', browserTabs: [], hasSavedState: true, updatedAt: 123 }),
+    });
+    expect(tabs.status).toBe(200);
+    expect(JSON.parse(daemonCalls.at(-1)!.body)).toEqual({ tabs: ['index.html'], active: 'index.html', browserTabs: [] });
+    const save = await fetch(serviceUrl + path + '/files', {
+      method: 'POST', headers: { ...originHeaders, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'page.html', content: '<h1>synthetic</h1>', versionSource: 'manual', versionLabel: 'edit' }),
+    });
+    expect(save.status).toBe(200);
+    expect(JSON.parse(daemonCalls.at(-1)!.body)).toEqual({ name: 'page.html', content: '<h1>synthetic</h1>', encoding: 'utf8' });
+    const invalid = await fetch(serviceUrl + path + '/files', {
+      method: 'POST', headers: { ...originHeaders, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'not%20literal.html', content: 'synthetic' }),
+    });
+    expect(invalid.status).toBe(400);
+  });
+
   it('serves only retained trusted frame files with a bounded CSP', async () => {
     const response = await fetch(serviceUrl + '/api/design/__od_frame/' + revision + '/index.html', { headers: originHeaders });
     expect(response.status).toBe(200);

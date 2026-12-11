@@ -61,7 +61,7 @@ function stop(code: number) {
   service.server.close();
   service.health.close();
   daemon.kill('SIGTERM');
-  const timeout = setTimeout(() => process.exit(code), 5000);
+  const timeout = setTimeout(() => { daemon.kill('SIGKILL'); process.exit(code); }, 5000);
   timeout.unref();
 }
 daemon.on('error', () => stop(1));
