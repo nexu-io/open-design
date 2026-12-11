@@ -42,7 +42,10 @@ import {
 import {
   applyPlugin,
   createProject,
+  deleteProject,
   duplicatePluginAsProject,
+  getProject,
+  listConversations,
   listPlugins,
   listPluginsFresh,
   pluginCatalogCacheKey,
@@ -80,6 +83,7 @@ import { mergeVelaModels, useVelaMediaModels } from '../media/vela-models';
 import {
   daemonIsLive,
   dirExists,
+  fetchProjectFiles,
   fetchRecentLinkedDirs,
   openFolderDialog,
   pushRecentLinkedDir,
@@ -817,6 +821,14 @@ export function HomeView({
     return () => window.removeEventListener(HOME_COMPOSER_ATTACHMENTS_EVENT, onAttachmentsHandedBack);
   }, [ownsComposerDraft]);
   const [figmaModalOpen, setFigmaModalOpen] = useState(false);
+  // The bare project this Home opened for a Figma import, captured with the
+  // exact write authority and updatedAt it was created under. `onImportFailed`
+  // uses it to remove only that project, and only while it is still empty.
+  const figmaImportAttemptRef = useRef<{
+    projectId: string;
+    updatedAt: number;
+    workspaceContext: WorkspaceCollabContext | null;
+  } | null>(null);
   const examplePromptInfoRef = useRef<ExamplePromptInfo | null>(null);
   const handleExamplePromptStatusChange = useCallback((info: ExamplePromptInfo | null) => {
     examplePromptInfoRef.current = info;
@@ -3373,47 +3385,94 @@ export function HomeView({
         ) : null}
         {figmaModalOpen ? (
           <FigmaImportModal
-            onClose={() => setFigmaModalOpen(false)}
+            onClose={() => {
+              figmaImportAttemptRef.current = null;
+              setFigmaModalOpen(false);
+            }}
             workspaceContext={workspaceContext}
             resolveProjectId={async () => {
               // The homepage has no project yet; create a bare one to decode
               // the Figma file into, then navigate into it.
+              figmaImportAttemptRef.current = null;
               try {
+                const writeContext = resolvedWorkspaceContextForWrite(workspaceContextState);
                 const { project } = await createProject({
                   name: 'Imported from Figma',
                   skillId: null,
                   designSystemId: null,
-                  workspaceContext: resolvedWorkspaceContextForWrite(workspaceContextState),
+                  workspaceContext: writeContext,
                 });
+                figmaImportAttemptRef.current = {
+                  projectId: project.id,
+                  updatedAt: project.updatedAt,
+                  workspaceContext: writeContext,
+                };
                 return project.id;
               } catch {
                 return null;
               }
             }}
+            onImportFailed={async (projectId) => {
+              const created = figmaImportAttemptRef.current;
+              // Never remove a project this import did not create: a chat
+              // surface may import into an existing project, and a second
+              // failure must not re-delete one already handled.
+              if (!created || created.projectId !== projectId) return null;
+              figmaImportAttemptRef.current = null;
+              try {
+                const [current, conversations, files] = await Promise.all([
+                  getProject(projectId, created.workspaceContext),
+                  listConversations(projectId, {
+                    workspaceContext: created.workspaceContext,
+                    throwOnError: true,
+                  }),
+                  fetchProjectFiles(projectId, {
+                    workspaceContext: created.workspaceContext,
+                    fresh: true,
+                    requireAuthoritative: true,
+                  }),
+                ]);
+                if (!current) {
+                  return 'Could not confirm whether the empty project created for this import was removed; it may remain in your projects.';
+                }
+                const acquiredOtherWork =
+                  current.updatedAt !== created.updatedAt
+                  || current.lastUserQueryAt != null
+                  || Boolean(current.pendingPrompt?.trim())
+                  || conversations.some((c) => (c.messageCount ?? 0) > 0 || Boolean(c.latestRun))
+                  || files.length > 0;
+                // Cleanup is best-effort and must never discard work the user
+                // or a running agent put into the project in the meantime.
+                if (acquiredOtherWork) {
+                  return 'The project created for this import was kept because it now contains other work.';
+                }
+                await deleteProject(projectId, created.workspaceContext);
+                return null;
+              } catch {
+                return 'Could not remove the empty project created for this import; it may remain in your projects.';
+              }
+            }}
             onImported={(result, projectId) => {
+              figmaImportAttemptRef.current = null;
               void (async () => {
                 await patchProject(projectId, { pendingPrompt: result.suggestedPrompt }, workspaceContext);
                 setFigmaModalOpen(false);
                 onOpenProject(projectId);
               })();
             }}
-            onFigmaUrl={(url, notes) => {
-              void (async () => {
-                const reshapePrompt = `Migrate the Figma file at ${url} into a responsive webpage using its design system.${notes ? ` ${notes}` : ''}`;
-                try {
-                  const { project } = await createProject({
-                    name: 'Imported from Figma',
-                    skillId: null,
-                    designSystemId: null,
-                    pendingPrompt: reshapePrompt,
-                    workspaceContext: resolvedWorkspaceContextForWrite(workspaceContextState),
-                  });
-                  setFigmaModalOpen(false);
-                  onOpenProject(project.id);
-                } catch {
-                  setFigmaModalOpen(false);
-                }
-              })();
+            onFigmaUrl={async (url, notes) => {
+              const reshapePrompt = `Migrate the Figma file at ${url} into a responsive webpage using its design system.${notes ? ` ${notes}` : ''}`;
+              // No local catch: a rejected create keeps the modal open with
+              // the user's URL + notes so the failure stays actionable.
+              const { project } = await createProject({
+                name: 'Imported from Figma',
+                skillId: null,
+                designSystemId: null,
+                pendingPrompt: reshapePrompt,
+                workspaceContext: resolvedWorkspaceContextForWrite(workspaceContextState),
+              });
+              setFigmaModalOpen(false);
+              onOpenProject(project.id);
             }}
           />
         ) : null}
