@@ -14,6 +14,19 @@ function fixture(result: 'available' | 'insufficient' | 'unknown' | undefined) {
 
 afterEach(() => { invalidateAmrFundingFeedback(); vi.unstubAllGlobals(); vi.useRealTimers(); resetWorkspaceAccountGeneration(); });
 describe('independent AMR funding feedback', () => {
+  it.each([
+    [404, 'billing_preflight_unsupported', true],
+    [404, 'not_found', undefined],
+    [503, 'billing_preflight_unavailable', undefined],
+    [403, 'workspace_not_authorized', undefined],
+  ] as const)('recognizes only the explicit legacy response (%s %s)', async (status, error, unsupported) => {
+    const { scope, fetchMock } = fixture('available');
+    fetchMock.mockResolvedValueOnce(Response.json({ error }, { status }));
+    const result = await readSendTimeAmrFundingEvidence(scope, 'model');
+    expect(result.unsupported).toBe(unsupported);
+    expect(result.preflight).toBeNull();
+    expect(Boolean(result.notice)).toBe(status !== 404);
+  });
   it('uses the dedicated read without fetching display billing or creating a run', async () => {
     const { scope, fetchMock } = fixture('insufficient');
     expect(await checkAmrFundingFeedback(scope, 'model')).toBe('insufficient');
@@ -297,7 +310,9 @@ describe('Home uncached funding evidence before handoff', () => {
     if (change === 'stale') preflight.generatedAt = new Date(Date.now() - 31_000).toISOString();
     if (change === 'missing') fetchMock.mockResolvedValue(new Response('{}'));
     if (change === 'offline') fetchMock.mockRejectedValue(new Error('offline'));
-    expect(await readFreshAmrFundingEvidence(scope, 'model')).toEqual({ kind: 'unknown', preflight: null });
+    expect(await readFreshAmrFundingEvidence(scope, 'model')).toEqual({
+      kind: 'unknown', preflight: null, ...(change === 'offline' ? { notice: 'home.amrGateUnavailable' } : {}),
+    });
   });
   it('cancels a response if the route/model/draft owner is no longer current', async () => {
     const { scope, preflight, fetchMock } = fixture('available');
@@ -394,7 +409,9 @@ describe('explicit Send funding observations', () => {
       if (change === 'unknown') preflight.fundingCheck = 'unknown';
       const result = readSendTimeAmrFundingEvidence(scope, 'model');
       invalidateAmrFundingFeedback();
-      expect(await result).toEqual({ kind: 'unknown', preflight: null });
+      const notice = change === 'forbidden' ? 'settings.testForbidden'
+        : change === 'timeout' || change === 'offline' ? 'home.amrGateUnavailable' : undefined;
+      expect(await result).toEqual({ kind: 'unknown', preflight: null, ...(notice ? { notice } : {}) });
     },
   );
   it.each(['account', 'route-or-model'] as const)('discards Send after its %s identity changes', async (change) => {
@@ -407,5 +424,31 @@ describe('explicit Send funding observations', () => {
     else current = false;
     finish(new Response(JSON.stringify({ preflight })));
     expect(await result).toEqual({ kind: 'unknown', preflight: null });
+  });
+});
+
+describe('wallet preflight', () => {
+  it.each(['member', 'model', 'workspace', 'stale'])('asks for retry on a mismatched %s wallet decision', async (mismatch) => {
+    const { scope, preflight } = fixture('available');
+    Object.assign(preflight, { apiWalletEnabled: true, taskCheck: 'ready' });
+    if (mismatch === 'member') preflight.workspaceMemberId = 'other';
+    if (mismatch === 'model') preflight.modelId = 'other';
+    if (mismatch === 'workspace') preflight.workspaceId = 'other';
+    if (mismatch === 'stale') preflight.generatedAt = new Date(Date.now() - 60_000).toISOString();
+    expect(await readSendTimeAmrFundingEvidence(scope, 'model')).toEqual({
+      kind: 'unknown', preflight: null, notice: 'home.amrGateUnavailable',
+    });
+  });
+
+  it.each([
+    ['ready', 'available'], ['requires_recovery', 'available'], ['insufficient', 'insufficient'],
+    ['model_denied', 'unknown'], ['task_limit', 'unknown'], ['unknown', 'unknown'], ['future-state', 'unknown'], [undefined, 'unknown'],
+  ])('uses taskCheck %s even when fundingCheck conflicts', async (taskCheck, expected) => {
+    const { scope, preflight } = fixture(expected === 'available' ? 'insufficient' : 'available');
+    Object.assign(preflight, { apiWalletEnabled: true, taskCheck });
+    const result = await checkAmrFundingEvidence(scope, 'model');
+    expect(result.kind).toBe(expected);
+    expect(result.preflight).toEqual(preflight);
+    if (expected === 'unknown') expect(result.notice).toBeTruthy();
   });
 });

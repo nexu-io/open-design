@@ -157,6 +157,8 @@ export const id: Dict = {
   'chat.amrError.authMessage': 'Akun OpenDesign Cloud Anda belum diotorisasi. Otorisasi sekarang dan proses ini akan dicoba ulang otomatis.',
   'chat.amrError.balanceMessage': 'Saldo OpenDesign Cloud Anda habis. Isi ulang untuk melanjutkan proses ini.',
   'chat.amrError.authorizeCta': 'Otorisasi & coba lagi',
+  'chat.amrBalanceGate.modelFunding': "Saldo yang tersedia untuk model ini tidak mencukupi.",
+  'chat.velaKeyBillingReturn': 'Buka penagihan di ruang kerja pemilik kunci API ini. Setelah saldo bertambah, coba lagi dengan kunci yang sama.',
   'chat.amrError.rechargeCta': 'Isi ulang',
   "chat.amrConcurrencyCard.available": "Konkurensi tersedia",
   "chat.amrConcurrencyCard.full": "Penuh",

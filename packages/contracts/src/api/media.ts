@@ -93,6 +93,8 @@ export interface ProjectMediaTaskError {
   message: string;
   status?: number;
   code?: string;
+  billingReason?: string;
+  rechargeUrl?: string;
   subject?: 'prompt' | 'input_image' | 'output_image';
   retryable?: boolean;
   /**

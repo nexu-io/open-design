@@ -157,6 +157,8 @@ export const ko: Dict = {
   'chat.amrError.authMessage': 'OpenDesign Cloud 계정이 아직 인증되지 않았습니다. 인증하면 이 작업이 자동으로 재시도됩니다.',
   'chat.amrError.balanceMessage': 'OpenDesign Cloud 잔액이 부족합니다. 충전하여 이 작업을 계속 진행하세요.',
   'chat.amrError.authorizeCta': '인증하고 재시도',
+  'chat.amrBalanceGate.modelFunding': "현재 모델에 사용할 수 있는 크레딧이 부족합니다.",
+  'chat.velaKeyBillingReturn': '이 API 키가 속한 워크스페이스의 결제 페이지에서 충전한 뒤, 잔액이 반영되면 같은 키로 다시 시도하세요.',
   'chat.amrError.rechargeCta': '충전',
   "chat.amrConcurrencyCard.available": "사용 가능한 동시 요청",
   "chat.amrConcurrencyCard.full": "한도 도달",

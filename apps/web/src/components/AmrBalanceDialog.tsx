@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, Dialog } from '@open-design/components';
 import type { WorkspaceJourneySurfaceProps } from '@open-design/contracts/analytics';
-import type { WorkspaceCollabContext } from '@open-design/contracts';
+import type { WorkspaceBillingPreflight, WorkspaceCollabContext } from '@open-design/contracts';
 import { useT } from '../i18n';
 import { useAnalytics } from '../analytics/provider';
 import { getResolvedDeviceId } from '../analytics/client';
@@ -15,13 +15,16 @@ import {
   attributedAmrUrl,
   recordAmrEntry,
 } from '../analytics/amr-attribution';
+import { resolvePlanTier } from '../collab/team-plan';
 import { useWorkspaceBilling, useWorkspaceContext } from '../collab/useWorkspaceContext';
+import { amrConsoleUrlForProfile, amrWorkspaceUrl } from '../runtime/amr-guidance';
 import { workspaceUpgradeUrl } from './EntryNavRail';
 import {
   amrBalanceGateScopeForWorkspaceContext,
   hasAmrFundingRecovered,
   type AmrBalanceGateScope,
 } from '../runtime/amr-balance-gate';
+import { readFreshAmrFundingEvidence, requestAmrModelCatalog } from '../runtime/amr-funding-feedback';
 import { AmrLoginPill } from './AmrLoginPill';
 import { Icon } from './Icon';
 import styles from './AmrBalanceDialog.module.css';
@@ -37,6 +40,8 @@ interface Props {
   reason: 'insufficient' | 'signed_out';
   /** Funding recovery may dismiss the prompt without authorizing a send. */
   manualSendOnRecovery?: boolean;
+  apiWalletEnabled?: boolean;
+  billingAction?: WorkspaceBillingPreflight['billingAction'];
   /** When the caller observed the funding refusal, independent of recovery behavior. */
   stage?: WorkspaceJourneySurfaceProps['stage'];
   projectId?: string;
@@ -106,6 +111,8 @@ interface Props {
 export function AmrBalanceDialog({
   reason,
   manualSendOnRecovery = false,
+  apiWalletEnabled,
+  billingAction,
   stage = 'unknown',
   projectId,
   conversationId,
@@ -150,12 +157,22 @@ export function AmrBalanceDialog({
   const close = () => { journey.click('close'); onClose(); };
   // A Max classification cannot fall back to selling the same plan. The
   // frozen funding dialog has no auto-recharge shortcut for any Owner.
-  const upgradeUrl = workspaceContextLoading || upgradeIntent === 'auto_recharge'
+  const walletAction = apiWalletEnabled && !signedOut;
+  const firstRecharge = billingAction?.reason === 'first_recharge_required';
+  const legacyPlusUpgrade = workspaceContext?.workspaceId === fundingScope?.workspaceId
+    && resolvePlanTier({ context: workspaceContext }) === 'plus'
+    && billingAction?.primaryAction === undefined;
+  const walletUpgrade = walletAction && firstRecharge
+    && (billingAction.primaryAction === 'upgrade' || legacyPlusUpgrade);
+  const recharge = walletAction && billingAction?.rechargeUrl && (!firstRecharge || billingAction.primaryAction === 'recharge')
+    ? walletRechargeLink(billingAction.rechargeUrl, fundingScope?.workspaceId, profile, consoleOrigin) : null;
+  const generic = walletAction && !walletUpgrade && !recharge;
+  const upgradeUrl = generic ? null : recharge ?? (workspaceContextLoading || (!walletUpgrade && upgradeIntent === 'auto_recharge')
     ? null
     : workspaceUpgradeUrl(workspaceContext, workspaceBilling, {
         fallbackProfile: profile,
         consoleOrigin,
-      });
+      }));
   const resolvedRef = useRef(false);
   const resolveOnce = () => {
     if (resolvedRef.current) return;
@@ -200,9 +217,13 @@ export function AmrBalanceDialog({
       }
       inFlight = true;
       try {
-        const recovered = await hasAmrFundingRecovered(fundingScope ?? amrBalanceGateScopeForWorkspaceContext(workspaceContext), modelId);
+        const scope = fundingScope ?? amrBalanceGateScopeForWorkspaceContext(workspaceContext);
+        const recovered = apiWalletEnabled && scope
+          ? (await readFreshAmrFundingEvidence(scope, modelId ?? null)).preflight?.taskCheck === 'ready'
+          : await hasAmrFundingRecovered(scope, modelId);
         if (cancelled) return;
         if (recovered) {
+          if (scope && apiWalletEnabled) requestAmrModelCatalog(scope);
           report('recovered');
           resolveOnce();
           return;
@@ -214,16 +235,18 @@ export function AmrBalanceDialog({
         inFlight = false;
       }
     };
+    window.addEventListener('focus', tick);
     const interval = setInterval(() => void tick(), WALLET_WATCH_INTERVAL_MS);
     const timeout = setTimeout(stopWatching, WALLET_WATCH_TIMEOUT_MS);
     return () => {
       cancelled = true;
+      window.removeEventListener('focus', tick);
       clearInterval(interval);
       clearTimeout(timeout);
     };
     // resolveOnce is stable via ref; onResolved changes don't re-arm the watch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [watchingWallet, workspaceContext?.workspaceId, workspaceContext?.workspaceMemberId, fundingScope?.workspaceId, fundingScope?.workspaceMemberId, modelId, projectId, conversationId, journey.id]);
+  }, [watchingWallet, apiWalletEnabled, workspaceContext?.workspaceId, workspaceContext?.workspaceMemberId, fundingScope?.workspaceId, fundingScope?.workspaceMemberId, modelId, projectId, conversationId, journey.id]);
   const openUpgrade = () => {
     if (!upgradeUrl) return;
     setWatchingWallet(true);
@@ -280,14 +303,16 @@ export function AmrBalanceDialog({
       <h2 className={styles.title}>
         {signedOut ? t('chat.amrBalanceGate.signedOutTitle') : t('chat.amrBalanceGate.title')}
       </h2>
-      <p className={styles.message}>
+      {!walletUpgrade && <p className={styles.message}>
         {/* Product copy S04 / S06 (OPEND-2849): the insufficient variant no
             longer quotes the balance — the finalized sentence has no amount. */}
         {signedOut
           ? t('chat.amrBalanceGate.signedOutMessage')
+          : walletAction && billingAction?.reason === 'model_funding_unavailable' ? t('chat.amrBalanceGate.modelFunding')
+          : walletAction && !walletUpgrade ? t('chat.amrError.balanceMessage')
           : t('chat.amrBalanceGate.message')}
-      </p>
-      <div className={styles.benefitsCard}>
+      </p>}
+      {!generic && !recharge && <div className={styles.benefitsCard}>
         <span className={styles.benefitsTitle}>
           {t('chat.amrBalanceGate.benefitsTitle')}
         </span>
@@ -301,7 +326,7 @@ export function AmrBalanceDialog({
             </li>
           ))}
         </ul>
-      </div>
+      </div>}
       {/* Dismissal first in DOM so it lands on the left of the row and focus
           order matches the reading order; the CTA follows on the right. */}
       <div className={styles.actions}>
@@ -330,7 +355,7 @@ export function AmrBalanceDialog({
             onClick={openUpgrade}
             data-testid="amr-balance-dialog-plans"
           >
-            {t('chat.amrBalanceGate.plansCta')}
+            {t(recharge ? 'chat.amrError.rechargeCta' : 'chat.amrBalanceGate.plansCta')}
           </Button>
         ) : null}
       </div>
@@ -343,4 +368,15 @@ export function AmrBalanceDialog({
   );
   if (typeof document === 'undefined') return dialog;
   return createPortal(dialog, document.body);
+}
+
+function walletRechargeLink(value: string, workspaceId: string | undefined, profile: string | null, consoleOrigin?: string | null): string | null {
+  if (!workspaceId) return null;
+  const expected = amrWorkspaceUrl(amrConsoleUrlForProfile(profile, consoleOrigin), workspaceId, 'recharge');
+  if (!expected || !URL.canParse(value)) return null;
+  const source = new URL(value);
+  const target = new URL(expected);
+  return source.origin === target.origin && source.pathname === target.pathname
+    && source.searchParams.get('workspaceId') === workspaceId && source.searchParams.get('billing') === 'recharge'
+    ? target.toString() : null;
 }

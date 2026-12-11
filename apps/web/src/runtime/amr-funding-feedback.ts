@@ -3,7 +3,32 @@ import { currentWorkspaceAccountGeneration } from '../collab/workspace-identity'
 import type { AmrBalanceGateScope } from './amr-balance-gate';
 
 type FundingFeedback = 'available' | 'insufficient' | 'unknown';
-interface FundingEvidence { kind: FundingFeedback; preflight: WorkspaceBillingPreflight | null }
+type FundingNotice = 'home.amrGateUnavailable' | 'chat.runError.title.signInRequired.amr'
+  | 'settings.testForbidden' | 'chat.runError.modelUnavailableMessage' | 'chat.runError.title.membershipConcurrencyLimit';
+export interface FundingEvidence {
+  kind: FundingFeedback;
+  preflight: WorkspaceBillingPreflight | null;
+  notice?: FundingNotice;
+  unsupported?: true;
+}
+
+function classifyPreflight(preflight: WorkspaceBillingPreflight): FundingEvidence {
+  if (preflight.apiWalletEnabled === true) {
+    switch (preflight.taskCheck) {
+      case 'ready':
+      case 'requires_recovery': return { kind: 'available', preflight };
+      case 'insufficient': return { kind: 'insufficient', preflight };
+      case 'model_denied': return { kind: 'unknown', preflight, notice: 'chat.runError.modelUnavailableMessage' };
+      case 'task_limit': return { kind: 'unknown', preflight, notice: 'chat.runError.title.membershipConcurrencyLimit' };
+      default: return { kind: 'unknown', preflight, notice: 'home.amrGateUnavailable' };
+    }
+  }
+  if (preflight.fundingCheck === 'available' || preflight.fundingCheck === 'insufficient') {
+    return { kind: preflight.fundingCheck, preflight };
+  }
+  return { kind: 'unknown', preflight: null };
+}
+
 const pending = new Map<string, { generation: number; promise: Promise<FundingEvidence> }>();
 let positive: { key: string; expiresAt: number; preflight: WorkspaceBillingPreflight } | null = null;
 const homeBlocks = new Map<string, AmrWalletSnapshot>();
@@ -26,6 +51,16 @@ function fundingKey(scope: AmrBalanceGateScope, modelId: string | null): string 
     blockAccountGeneration = accountGeneration;
   }
   return JSON.stringify([accountGeneration, scope.workspaceType, scope.workspaceId, scope.workspaceMemberId, modelId]);
+}
+
+/** A recent successful v1-only read identifies older servers whose full counter
+ * is still authoritative. Newer servers publish the rollout on each preflight. */
+export function hasLegacyAmrPreflight(scope: AmrBalanceGateScope | undefined, model: string | null): boolean {
+  if (!scope) return true;
+  const key = fundingKey(scope, model);
+  const preflight = positive?.key === key && positive.expiresAt > Date.now() ? positive.preflight
+    : recentHomeAmrFundingInsufficiency(scope, model);
+  return !!preflight && preflight.apiWalletEnabled === undefined;
 }
 
 /** A confirmed insufficiency holds Home until the same principal/model is
@@ -91,7 +126,7 @@ export function retireHomeAmrFundingBlock(
   const age = Date.now() - Date.parse(preflight.generatedAt);
   if (preflight.schemaVersion !== 1 || preflight.workspaceId !== scope.workspaceId
     || preflight.workspaceMemberId !== scope.workspaceMemberId || preflight.modelId !== modelId
-    || preflight.fundingCheck !== 'available' || !Number.isFinite(age) || age < -5_000 || age > 30_000) return false;
+    || (preflight.apiWalletEnabled ? preflight.taskCheck !== 'ready' : preflight.fundingCheck !== 'available') || !Number.isFinite(age) || age < -5_000 || age > 30_000) return false;
   const key = fundingKey(scope, modelId);
   homeBlocks.delete(key);
   recentHomeInsufficiency.delete(key);
@@ -156,20 +191,32 @@ async function readAmrFundingObservation(
     const response = await fetch(`/api/workspace/billing/preflight?${query}`, {
       cache: 'no-store', signal: AbortSignal.timeout(5_000),
     });
-    if (!response.ok) return unknown;
+    if (!response.ok) {
+      const notice = response.status === 401 ? 'chat.runError.title.signInRequired.amr'
+        : response.status === 403 ? 'settings.testForbidden' : 'home.amrGateUnavailable';
+      if (response.status === 404) {
+        const body = await response.json().catch(() => null) as { error?: string } | null;
+        if (body?.error === 'billing_preflight_unsupported'
+          && isCurrent() && generation === currentWorkspaceAccountGeneration()) {
+          return { ...unknown, unsupported: true };
+        }
+        // Older daemons can omit the route altogether. Project sends already
+        // let Link decide that case, but Home still requires the explicit marker.
+        return unknown;
+      }
+      return { ...unknown, notice };
+    }
     const { preflight } = await response.json() as WorkspaceBillingPreflightResponse;
     const age = Date.now() - Date.parse(preflight?.generatedAt);
-    if (!isCurrent() || generation !== currentWorkspaceAccountGeneration()
-      || !preflight
-      || preflight.schemaVersion !== 1 || preflight.workspaceId !== scope.workspaceId
+    if (!isCurrent() || generation !== currentWorkspaceAccountGeneration() || !preflight) return unknown;
+    if (preflight.schemaVersion !== 1 || preflight.workspaceId !== scope.workspaceId
       || preflight.workspaceMemberId !== scope.workspaceMemberId || preflight.modelId !== modelId
-      || !Number.isFinite(age) || age < -5_000 || age > 30_000) return unknown;
-    if (preflight.fundingCheck === 'available' || preflight.fundingCheck === 'insufficient') {
-      return { kind: preflight.fundingCheck, preflight };
+      || !Number.isFinite(age) || age < -5_000 || age > 30_000) {
+      return preflight.apiWalletEnabled ? { ...unknown, notice: 'home.amrGateUnavailable' } : unknown;
     }
-    return unknown;
+    return classifyPreflight(preflight);
   } catch {
-    return unknown;
+    return { ...unknown, notice: 'home.amrGateUnavailable' };
   }
 }
 
@@ -199,15 +246,16 @@ export function checkAmrFundingEvidence(
       const evidence = await readFreshAmrFundingEvidence(scope, modelId, () =>
         isCurrent() && generation === currentWorkspaceAccountGeneration() && requestGeneration === cacheGeneration);
       const preflight = evidence.preflight;
-      if (!preflight) return unknown;
-      if (preflight.fundingCheck === 'available') {
+      if (!preflight) return evidence;
+      if (evidence.kind === 'available') {
         homeBlocks.delete(key);
         recentHomeInsufficiency.delete(key);
         presentedHomeInsufficiency.delete(key);
-        positive = { key, expiresAt: Date.now() + 5_000, preflight };
+        positive = preflight.taskCheck === 'requires_recovery' && preflight.apiWalletEnabled ? null
+          : { key, expiresAt: Date.now() + 5_000, preflight };
         return evidence;
       }
-      if (preflight.fundingCheck === 'insufficient') {
+      if (evidence.kind === 'insufficient') {
         const balance = preflight.balanceUsd?.trim();
         if (balance && Number.isFinite(Number(balance)) && Number(balance) <= 0) {
           recentHomeInsufficiency.set(key, { preflight, observedAt: Date.now() });
@@ -219,7 +267,7 @@ export function checkAmrFundingEvidence(
         }
         return evidence;
       }
-      return unknown;
+      return evidence;
     } catch {
       return unknown;
     }
@@ -236,4 +284,12 @@ export function checkAmrFundingFeedback(
   isCurrent: () => boolean = () => true,
 ): Promise<FundingFeedback> {
   return checkAmrFundingEvidence(scope, modelId, isCurrent).then((evidence) => evidence.kind);
+}
+
+/** Only an explicit return-to-ready refreshes the remote catalog. Opening a
+ * picker can re-read the current principal's already available list. */
+export const AMR_MODEL_CATALOG_READ = 'od:amr-model-catalog-read';
+
+export function requestAmrModelCatalog(scope?: AmrBalanceGateScope): void {
+  window.dispatchEvent(new CustomEvent(AMR_MODEL_CATALOG_READ, { detail: scope }));
 }

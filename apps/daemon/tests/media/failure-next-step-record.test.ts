@@ -8,7 +8,7 @@ import {
   updateMediaTask,
 } from '../../src/media/tasks.js';
 import { mediaTaskErrorFromFailure } from '../../src/routes/media.js';
-import { VelaMediaError, renderVelaImage } from '../../src/media/vela.js';
+import { VelaMediaError, renderVelaImage, renderVelaVideo } from '../../src/media/vela.js';
 
 /** Shape of `StubProviderDisabledError` (apps/daemon/src/media/index.ts), which is module-private. */
 function stubProviderDisabled(model: string): Error {
@@ -150,6 +150,33 @@ describe('recorded media failures carry a next step', () => {
       });
     },
   );
+
+  it.each(['image', 'video'] as const)('persists a rejected %s submission without submitting again', async (kind) => {
+    const rechargeUrl = 'https://open-design.ai/cloud/dashboard?billing=recharge&workspaceId=ws';
+    const message = 'Top up this workspace and retry with the same key.';
+    const error = {
+      code: 'insufficient_balance',
+      message,
+      billingReason: 'first_recharge_required',
+      statusCode: 402,
+      rechargeUrl,
+    };
+    const run = vi.fn().mockImplementation(async (args: string[]) => {
+      if (args[0] === 'media') return JSON.stringify({ models: [{ kind, model: 'demo' }] });
+      throw Object.assign(new Error('submission refused'), { stdout: JSON.stringify({ error }) });
+    });
+    const input = {
+      aspect: undefined, imageRefs: [], model: 'vela/demo', prompt: 'a fixture',
+      quality: undefined, resolution: undefined, wireModel: 'demo', workspaceId: 'ws',
+    };
+    const result = kind === 'image'
+      ? renderVelaImage(input, run)
+      : renderVelaVideo({ ...input, length: undefined, onProgress: undefined }, run);
+    const failure: unknown = await result.catch((err: unknown) => err);
+    expect(roundTrip(failure)).toMatchObject({ message, status: 402, billingReason: error.billingReason,
+      rechargeUrl, nextStep: 'add-credit' });
+    expect(run.mock.calls.filter(([args]) => args[0] === kind)).toHaveLength(1);
+  });
 
   it('never persists an unknown value smuggled through the JSON column', () => {
     const db = freshDb();

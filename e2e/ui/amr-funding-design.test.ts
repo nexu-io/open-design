@@ -15,6 +15,7 @@ import {
 } from "@/playwright/amr";
 import { T } from "@/timeouts";
 const cases = [
+  { id: "A01-wallet", tier: "free", role: "owner", failure: "first-recharge" },
   { id: "F07", tier: "pro", role: "owner", failure: "funding" },
   { id: "F10", tier: "pro", role: "member", failure: "funding" },
   { id: "RUN-004-Free-Owner", tier: "free", role: "owner", failure: "funding" },
@@ -102,6 +103,7 @@ for (const scenario of cases)
             },
           }),
       );
+      let fundsReady = false;
       await page.route("**/api/workspace/billing/preflight?**", (route) =>
         route.fulfill({
           json: {
@@ -111,10 +113,17 @@ for (const scenario of cases)
               workspaceMemberId: context.workspaceMemberId,
               modelId: "glm-5",
               generatedAt: new Date().toISOString(),
-              balanceUsd: "0",
+              balanceUsd: scenario.failure === "first-recharge" ? "0.10" : "0",
               funding: "wallet",
               fundingCheck:
-                scenario.failure === "funding" ? "insufficient" : "available",
+                scenario.failure === "signedout" || fundsReady ? "available" : "insufficient",
+              ...(scenario.failure === "first-recharge" ? {
+                apiWalletEnabled: true,
+                taskCheck: fundsReady ? "ready" : "insufficient",
+                ...(fundsReady ? {} : {
+                  billingAction: { reason: "first_recharge_required", primaryAction: "upgrade" },
+                }),
+              } : {}),
               modelCovered: false,
               codingPlan: {
                 workspaceId: context.workspaceId,
@@ -166,9 +175,33 @@ for (const scenario of cases)
           : page.getByRole("dialog", { name: "团队额度不足" });
       await expect(modal).toBeVisible({ timeout: T.long });
       await testInfo.attach(scenario.id + "-initial-modal", {
-        body: await page.screenshot(),
+        body: await page.screenshot({ animations: "disabled" }),
         contentType: "image/png",
       });
+      if (scenario.failure === "first-recharge") {
+        await expect(modal.getByTestId("amr-balance-dialog-plans")).toContainText(/升级/);
+        await expect(modal).not.toContainText(/充值/);
+        expect(runs.bodies).toHaveLength(0);
+        let target: string | undefined;
+        await page.route("**/api/amr/web-intent", async (route) => {
+          target = route.request().postDataJSON().target;
+          await route.fulfill({ json: { url: "https://example.invalid/fixture-checkout" } });
+        });
+        await page.route("**/api/system/open-external", (route) => route.fulfill({ json: { ok: true } }));
+        await modal.getByTestId("amr-balance-dialog-plans").click();
+        await expect.poll(() => target).toBeTruthy();
+        const destination = new URL(target!, "https://example.invalid");
+        expect(destination.searchParams.get("workspaceId")).toBe(context.workspaceId);
+        expect(destination.searchParams.get("billing")).toBe("plan");
+        fundsReady = true;
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        await expect(modal).toHaveCount(0, { timeout: T.long });
+        await expect(input).toHaveText(scenario.id + " original draft");
+        expect(runs.bodies).toHaveLength(0);
+        await page.getByTestId("chat-send").click();
+        await expect.poll(() => runs.bodies.length).toBe(1);
+        return;
+      }
       await testInfo.attach(scenario.id + "-initial-focus", {
         body: JSON.stringify(
           await modal.evaluate((element) => ({

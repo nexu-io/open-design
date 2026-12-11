@@ -157,6 +157,8 @@ export const fr: Dict = {
   'chat.amrError.authMessage': 'Votre compte OpenDesign Cloud n\'est pas encore autorisé. Autorisez-le et cette exécution sera relancée automatiquement.',
   'chat.amrError.balanceMessage': 'Votre solde OpenDesign Cloud est épuisé. Rechargez pour poursuivre cette exécution.',
   'chat.amrError.authorizeCta': 'Autoriser et relancer',
+  'chat.amrBalanceGate.modelFunding': "Le crédit disponible pour ce modèle est insuffisant.",
+  'chat.velaKeyBillingReturn': 'Ouvrez la facturation de l’espace de travail associé à cette clé API. Une fois le crédit ajouté, réessayez avec la même clé.',
   'chat.amrError.rechargeCta': 'Recharger',
   "chat.amrConcurrencyCard.available": "Requêtes simultanées disponibles",
   "chat.amrConcurrencyCard.full": "Complet",

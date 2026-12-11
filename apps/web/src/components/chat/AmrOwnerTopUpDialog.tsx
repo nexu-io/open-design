@@ -22,13 +22,14 @@ export interface AmrOwnerTopUpDialogProps {
   workspaceContext?: WorkspaceCollabContext | null;
   /** Retained for locales whose approved copy includes the Owner name. */
   ownerName?: string | null;
+  modelFundingUnavailable?: boolean;
   /** Catalogue presentation, without a portal or modal focus ownership. */
   inline?: boolean;
 }
 
 const OWNER_NAME_SLOT = '\u0000';
 
-export function AmrOwnerTopUpDialog({ onClose, ownerName, inline, pageName = 'chat_panel', stage = 'unknown', workspaceContext: contextOverride }: AmrOwnerTopUpDialogProps): ReactElement | null {
+export function AmrOwnerTopUpDialog({ onClose, ownerName, modelFundingUnavailable, inline, pageName = 'chat_panel', stage = 'unknown', workspaceContext: contextOverride }: AmrOwnerTopUpDialogProps): ReactElement | null {
   const t = useT();
   const ambient = useWorkspaceContext();
   const context = contextOverride === undefined ? ambient.context : contextOverride;
@@ -57,6 +58,7 @@ export function AmrOwnerTopUpDialog({ onClose, ownerName, inline, pageName = 'ch
     </Button>}
     <h2 id={titleId} className={inline ? styles.title : frame.title}>{t('chat.amrBalanceOwner.title')}</h2>
     <p id={messageId} className={inline ? styles.message : `${frame.message} ${frame.memberMessage}`}>
+      {modelFundingUnavailable && <>{t('chat.amrBalanceGate.modelFunding')}{' '}</>}
       {beforeName}
       {afterName === undefined ? null : <><strong className={styles.ownerName}>{name}</strong>{afterName}</>}
     </p>

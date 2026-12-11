@@ -157,6 +157,8 @@ export const ar: Dict = {
   'chat.amrError.authMessage': 'حساب OpenDesign Cloud الخاص بك لم يتم تفويضه بعد. فوِّضه وستُعاد محاولة هذه المهمة تلقائيًا.',
   'chat.amrError.balanceMessage': 'نفد رصيد OpenDesign Cloud الخاص بك. اشحن للاستمرار في هذه المهمة.',
   'chat.amrError.authorizeCta': 'تفويض وإعادة المحاولة',
+  'chat.amrBalanceGate.modelFunding': "الرصيد المتاح للنموذج الحالي غير كافٍ.",
+  'chat.velaKeyBillingReturn': 'افتح صفحة الفوترة في مساحة العمل التي تملك مفتاح API هذا. بعد إضافة الرصيد، أعد المحاولة باستخدام المفتاح نفسه.',
   'chat.amrError.rechargeCta': 'شحن',
   "chat.amrConcurrencyCard.available": "التزامن المتاح",
   "chat.amrConcurrencyCard.full": "ممتلئ",

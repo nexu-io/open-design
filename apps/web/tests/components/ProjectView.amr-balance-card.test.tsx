@@ -824,7 +824,7 @@ describe('余额判定的呈现:拦截出卡加弹窗,让位只出卡', () => {
     expect(mockedStreamViaDaemon).not.toHaveBeenCalled();
   });
 
-  it.each(['unknown', 'unavailable'] as const)('keeps backend admission when preflight is %s rather than inventing a financial refusal', async (funding) => {
+  it.each(['unknown', 'unavailable'] as const)('handles legacy unknown and service unavailability independently (%s)', async (funding) => {
     workspaceScopeMocks.projectScope = resolvedTeamScope(CALLER_CONTEXT);
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
@@ -839,7 +839,8 @@ describe('余额判定的呈现:拦截出卡加弹窗,让位只出卡', () => {
     renderProjectView({ project: { ...project(), pendingPrompt: null } as never });
     await waitFor(() => expect(screen.getByTestId('normal-send')).not.toBeDisabled());
     await act(async () => { await chatPaneSpy.mock.calls.at(-1)![0].onSend('backend decides', [], []); });
-    expect(mockedStreamViaDaemon).toHaveBeenCalledTimes(1);
+    expect(mockedStreamViaDaemon).toHaveBeenCalledTimes(funding === 'unavailable' ? 0 : 1);
+    if (funding === 'unavailable') expect(chatPaneSpy.mock.calls.at(-1)![0].error).toBe('home.amrGateUnavailable');
   });
 
   it('does not POST /api/runs on a real transport path until a fresh manual retry is funded; backend rejection remains authoritative', async () => {
