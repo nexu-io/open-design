@@ -214,6 +214,61 @@ describe('chat run service shutdown', () => {
     });
   });
 
+  it.each([
+    ['succeeded', false, 'selected-model'],
+    ['succeeded', true, 'reported-model'],
+    ['failed', false, undefined],
+    ['canceled', false, undefined],
+  ] as const)('reports ACP fallback evidence for %s (usage: %s)', (status, hasUsage, expectedModel) => {
+    const runs = createRuns();
+    const run = runs.create({
+      projectId: 'project-1',
+      conversationId: 'conv-1',
+      agentId: 'amr',
+    }) as any;
+    run.model = 'requested-model';
+    runs.emit(run, 'agent', {
+      type: 'status',
+      label: 'model_fallback',
+      requestedModel: 'requested-model',
+      model: 'selected-model',
+    });
+    if (hasUsage) {
+      runs.emit(run, 'agent', {
+        type: 'usage',
+        model: 'reported-model',
+        usage: { input_tokens: 10, output_tokens: 2 },
+      });
+    }
+    runs.finish(run, status, status === 'succeeded' ? 0 : 1, null);
+
+    const { environment } = runs.statusBody(run).executionDiagnostics!;
+    expect(environment.requestedModel).toMatchObject({ state: 'available', value: 'requested-model' });
+    expect(environment.resolvedModel).toMatchObject(expectedModel
+      ? { state: 'available', value: expectedModel }
+      : { state: 'not_collected', missingReason: 'resolved_model_not_reported' });
+  });
+
+  it.each(['run_resume_attempted', 'run_retry_attempted'] as const)(
+    'does not attribute a prior attempt’s fallback after %s',
+    (event) => {
+      const runs = createRuns();
+      const run = runs.create({
+        projectId: 'project-1',
+        conversationId: 'conv-1',
+        agentId: 'amr',
+      });
+      runs.emit(run, 'agent', { type: 'status', label: 'model_fallback', model: 'previous-attempt' });
+      runs.emit(run, event, {});
+      runs.finish(run, 'succeeded', 0, null);
+
+      expect(runs.statusBody(run).executionDiagnostics?.environment.resolvedModel).toMatchObject({
+        state: 'not_collected',
+        missingReason: 'resolved_model_not_reported',
+      });
+    },
+  );
+
   it('keeps lifecycle attribution ahead of the usage fallback', () => {
     const runs = createRuns();
     const run = runs.create({
