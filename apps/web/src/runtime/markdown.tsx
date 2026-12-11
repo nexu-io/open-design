@@ -1,3 +1,4 @@
+import { hostedResourceUrl } from '../platform/hosted-runtime';
 /**
  * A pocket-sized markdown renderer for assistant chat messages.
  *
@@ -638,7 +639,7 @@ function renderInline(text: string, options?: RenderMarkdownOptions): ReactNode 
           <img
             key={key++}
             className="md-image"
-            src={src}
+            src={hostedResourceUrl(src)}
             alt={alt}
             loading="lazy"
             referrerPolicy="no-referrer"

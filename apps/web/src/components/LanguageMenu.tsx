@@ -19,7 +19,7 @@ export function LanguageMenu({
   placement?: 'up' | 'down';
   align?: 'start' | 'end';
 } = {}) {
-  const { locale, setLocale } = useI18n();
+  const { locale, setLocale, availableLocales = LOCALES } = useI18n();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
@@ -78,7 +78,7 @@ export function LanguageMenu({
               animate="visible"
               style={{ display: 'contents' }}
             >
-              {LOCALES.map((code) => {
+              {availableLocales.map((code) => {
                 const active = locale === code;
                 return (
                   <motion.button

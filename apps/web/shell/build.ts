@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -7,6 +7,7 @@ import ts from 'typescript';
 import { build, type Plugin } from 'vite';
 import { validateManifest } from '@opendesignai/contracts';
 import manifest from './open-design.json' with { type: 'json' };
+import { workbenchPrefixes } from './paths';
 
 const web = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const output = resolve(web, '../../.tmp/od-platform-shell');
@@ -31,7 +32,15 @@ function publicAssetUrls(): Plugin {
       const visit = (node: ts.Node) => {
         const literal = ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node);
         const dynamic = ts.isTemplateExpression(node);
-        if ((literal || dynamic) && assetPath(dynamic ? node.head.text : node.text, dynamic)) {
+        const parent = node.parent;
+        const name = parent && 'name' in parent ? parent.name : undefined;
+        const syntaxOnly = parent && (
+          name === node || ts.isLiteralTypeNode(parent) || ts.isImportDeclaration(parent)
+          || ts.isExportDeclaration(parent) || ts.isEnumMember(parent) || ts.isCaseClause(parent)
+          || (ts.isBindingElement(parent) && parent.propertyName === node)
+          || (ts.isCallExpression(parent) && parent.expression.kind === ts.SyntaxKind.ImportKeyword)
+        );
+        if ((literal || dynamic) && !syntaxOnly && assetPath(dynamic ? node.head.text : node.text, dynamic)) {
           const start = node.getStart(source);
           const end = node.getEnd();
           const expression = `__odAsset(${ts.isJsxAttribute(node.parent) ? JSON.stringify((node as ts.StringLiteral).text) : code.slice(start, end)})`;
@@ -58,8 +67,11 @@ const peers = {
   react: '^19.2.0',
   'react-dom': '^19.2.0',
 };
+workbenchPrefixes('/design', process.env.OD_SHELL_API_PREFIX, process.env.OD_SHELL_ASSET_PREFIX);
 const problems = validateManifest(manifest);
 if (problems.length) throw new Error(JSON.stringify(problems));
+await mkdir(output, { recursive: true });
+const frameRoot = await mkdtemp(resolve(output, '.frame-build-'));
 await build({
   configFile: false, root: web, base: './', publicDir: publicRoot,
   plugins: [publicAssetUrls()],
@@ -67,19 +79,21 @@ await build({
   esbuild: { jsx: 'automatic' },
   define: { 'process.env.NODE_ENV': JSON.stringify('production'), 'process.env.NEXT_PUBLIC_CMS_HOST_RELEASE': 'undefined' },
   build: {
-    outDir: resolve(output, 'frame'), emptyOutDir: true,
+    outDir: frameRoot, emptyOutDir: true,
     rollupOptions: { input: resolve(web, 'shell/frame.html') },
   },
 });
 // Vite retains HTML input's directory; relocate the document, not its assets.
-const from = resolve(output, 'frame/shell/frame.html');
+const from = resolve(frameRoot, 'shell/frame.html');
 const html = await readFile(from, 'utf8');
-await writeFile(resolve(output, 'frame/index.html'), html.replaceAll('../assets/', './assets/'));
-await rm(resolve(output, 'frame/shell'), { recursive: true });
+await writeFile(resolve(frameRoot, 'index.html'), html.replaceAll('../assets/', './assets/'));
+await rm(resolve(frameRoot, 'shell'), { recursive: true });
+// The workbench cannot install a browser-wide service worker in shell mode.
+const serviceWorker = resolve(frameRoot, 'od-notifications-sw.js');
+if (existsSync(serviceWorker)) await unlink(serviceWorker);
 
 // Bind the small host module to the independently served frame graph. Retain
 // this graph for as long as an immutable App release can refer to its digest.
-const frameRoot = resolve(output, 'frame');
 const files = (await readdir(frameRoot, { recursive: true, withFileTypes: true }))
   .filter(entry => entry.isFile())
   .map(entry => resolve(entry.parentPath, entry.name))
@@ -90,7 +104,14 @@ for (const file of files) {
   hash.update(createHash('sha256').update(await readFile(file)).digest('hex')).update('\0');
 }
 const frameRevision = hash.digest('hex');
-await writeFile(resolve(output, 'frame-release.json'), JSON.stringify({ revision: frameRevision }, null, 2) + '\n');
+await mkdir(resolve(output, 'frames'), { recursive: true });
+const retainedFrame = resolve(output, 'frames', frameRevision);
+if (existsSync(retainedFrame)) {
+  // Identical content-addressed output need not replace retained bytes.
+  await rm(frameRoot, { recursive: true });
+} else {
+  await rename(frameRoot, retainedFrame);
+}
 await build({
   configFile: false, root: web, base: './', publicDir: false,
   define: {
@@ -117,3 +138,4 @@ await writeFile(resolve(product, '.vite/design.json'), JSON.stringify({ manifest
   '@opendesignai/shell-sdk': peers['@opendesignai/shell-sdk'],
   react: peers.react, 'react-dom/client': peers['react-dom'],
 } }) + '\n');
+await writeFile(resolve(output, 'frame-release.json'), JSON.stringify({ revision: frameRevision }, null, 2) + '\n');

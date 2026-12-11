@@ -30,8 +30,9 @@ async function start() {
       }
       root.style.setProperty('--sans', 'var(--od-font-sans, "Albert Sans", sans-serif)');
     }, [snapshot.tokens]);
+    const availableLocales = [...new Set(snapshot.locales.map(code => resolveSystemLocale([code])).filter(code => code !== null))];
     return (
-      <I18nProvider controlledLocale={resolveSystemLocale([snapshot.locale]) ?? 'en'} onLocaleChange={host.setLocale}>
+      <I18nProvider availableLocales={availableLocales} controlledLocale={resolveSystemLocale([snapshot.locale]) ?? 'en'} onLocaleChange={host.setLocale}>
         <HostedAnalyticsProvider host={host}>
           {snapshot.account.state === 'reauth-required' && (
             <div role="status" style={{ padding: '6px 12px', background: 'var(--bg-subtle)' }}>

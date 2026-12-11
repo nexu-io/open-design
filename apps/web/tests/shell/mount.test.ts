@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { webcrypto } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { assertContract, checkProduct, createFakeHost } from '@opendesignai/contracts/testing';
 import { mount } from '../../shell/App';
@@ -74,20 +75,24 @@ describe('OpenDesign shell product', () => {
   });
 
   it.each([false, true])('reports daemon 401 only for a shared session authority (%s)', async (shared) => {
-    const host = createFakeHost({ product: 'design', env: { features: { platformSession: shared } } });
+    const host = createFakeHost({
+      product: 'design', env: { features: { platformSession: shared } },
+      state: { account: { state: 'signed-in', user: { id: 'fixture' } } },
+    });
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(null, { status: 401 }));
     vi.stubGlobal('fetch', fetchMock);
     const el = document.createElement('div');
     document.body.append(el);
     const handle = await mount(el, host.context());
     try {
+      await vi.waitFor(() => expect(el.querySelector('iframe')).not.toBeNull());
       const frame = el.querySelector<WorkbenchFrameElement>('iframe')!;
       const connection = frame.connectWorkbench!(frame.contentWindow!);
       expect((await connection.fetch('/api/design/api/health')).status).toBe(401);
       const signal = fetchMock.mock.calls[0]?.[1]?.signal;
       expect(signal?.aborted).toBe(false);
       await vi.waitFor(() => {
-        expect(host.calls.some(call => call.capability === 'session@1' && call.method === 'reportAuthFailure')).toBe(shared);
+        expect(host.calls.some(call => call.kind === 'invoke' && call.capability === 'session@1' && call.method === 'reportAuthFailure')).toBe(shared);
       });
       await handle.unmount();
       expect(signal?.aborted).toBe(true);
@@ -96,6 +101,88 @@ describe('OpenDesign shell product', () => {
       await handle.unmount();
       el.remove();
       vi.unstubAllGlobals();
+    }
+  });
+
+  it('revokes the frame and partitions storage on shared account/workspace changes', async () => {
+    vi.stubGlobal('crypto', webcrypto);
+    const firstAccount = { state: 'signed-in' as const, user: { id: 'fixture-a' } };
+    const host = createFakeHost({
+      product: 'design', env: { features: { platformSession: true } },
+      state: { account: firstAccount },
+    });
+    const el = document.createElement('div');
+    document.body.append(el);
+    const handle = await mount(el, host.context());
+    const connected = async () => {
+      await vi.waitFor(() => expect(el.querySelector<WorkbenchFrameElement>('iframe')?.connectWorkbench).toBeTypeOf('function'));
+      const frame = el.querySelector<WorkbenchFrameElement>('iframe')!;
+      return { frame, bridge: frame.connectWorkbench!(frame.contentWindow!) };
+    };
+    try {
+      const old = await connected();
+      await old.bridge.storage.write('local', 'account-a-value');
+      expect(await old.bridge.storage.read('local')).toBe('account-a-value');
+      host.emit('session@1', 'accountChanged', { state: 'signed-in', user: { id: 'fixture-b' } });
+      const replacement = await connected();
+      expect(replacement.frame).not.toBe(old.frame);
+      expect(old.frame.isConnected).toBe(false);
+      expect(await replacement.bridge.storage.read('local')).toBeNull();
+      expect(await old.bridge.navigate('/projects')).toBe(false);
+      await expect(old.bridge.fetch('/api/design/api/health')).rejects.toThrow();
+      host.emit('session@1', 'accountChanged', { state: 'signed-out' });
+      await vi.waitFor(() => expect(el.querySelector('iframe')).toBeNull());
+      expect(el.textContent).toContain('Sign in');
+      host.emit('session@1', 'accountChanged', firstAccount);
+      const returned = await connected();
+      expect(await returned.bridge.storage.read('local')).toBe('account-a-value');
+    } finally {
+      await handle.unmount();
+      el.remove();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('serializes navigation and never grants a wildcard approval after a no-op Back', async () => {
+    const previous = location.pathname;
+    history.replaceState({ idx: 0 }, '', '/design');
+    let busy = false;
+    const host = createFakeHost({
+      product: 'design',
+      handlers: { 'chrome@1': {
+        navigate: ({ to }) => {
+          if (!busy) {
+            busy = true;
+            window.setTimeout(() => {
+              history.pushState({ idx: 1 }, '', String(to));
+              busy = false;
+              window.dispatchEvent(new PopStateEvent('popstate'));
+            }, 15);
+          }
+          return { ok: true, data: null };
+        },
+      } },
+    });
+    const el = document.createElement('div');
+    document.body.append(el);
+    const handle = await mount(el, host.context());
+    try {
+      const frame = el.querySelector<WorkbenchFrameElement>('iframe')!;
+      const bridge = frame.connectWorkbench!(frame.contentWindow!);
+      expect(await bridge.back('/')).toBe(true);
+      const guard = vi.fn(async () => false);
+      bridge.setLeaveGuard(guard);
+      history.pushState({ idx: 1 }, '', '/design/projects');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      await vi.waitFor(() => expect(location.pathname).toBe('/design'));
+      expect(guard).toHaveBeenCalledTimes(1);
+      bridge.setLeaveGuard(null);
+      expect(await Promise.all([bridge.navigate('/projects'), bridge.navigate('/design-systems')])).toEqual([true, true]);
+      expect(bridge.snapshot().href).toBe('/design-systems');
+    } finally {
+      await handle.unmount();
+      el.remove();
+      history.replaceState(null, '', previous);
     }
   });
 

@@ -42,7 +42,7 @@ export async function connectFrame(): Promise<WorkbenchHost> {
   const origin = window.location.origin;
   const destination = (input: string): { url: string; product: boolean } => {
     const url = new URL(input, document.baseURI);
-    if (url.origin !== origin) return { url: url.href, product: false };
+    if (!['http:', 'https:'].includes(url.protocol) || url.origin !== origin) return { url: url.href, product: false };
     if (url.pathname.startsWith(host.assetPrefix)) return { url: url.href, product: false };
     const mapped = hostedResourceUrl(url.pathname + url.search + url.hash);
     if (mapped.startsWith(host.apiPrefix + '/')) return { url: new URL(mapped, origin).href, product: true };

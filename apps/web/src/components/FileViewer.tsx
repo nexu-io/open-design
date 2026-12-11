@@ -1,3 +1,4 @@
+import { legacyResourcePath, workbenchHost } from '../platform/hosted-runtime';
 import { validateCommentSaveTarget } from '../comments/validate-save-target';
 import { previewStorageKey, readPreviewStorage, savePreviewStorageMessage } from '../runtime/preview-storage';
 import { commentSelectorsMatch, commentUsesIdentity, ownerCommentNeedsLocation, resolveOwnerCommentAnchor } from '../comments/owner-anchor';
@@ -9525,8 +9526,11 @@ function HtmlViewer({
   // Opt back into the legacy inline-asset srcDoc path via `?forceInline=1`
   // on the host page. Lets users escape-hatch around the URL-load default
   // for non-deck HTML that depends on the in-iframe localStorage shim.
+  // Hosted OD also uses this transport: daemon URL-loaded HTML contains
+  // a root-relative preview base, which cannot address a namespaced gateway.
+  // The srcDoc pipeline obtains a scoped, prefix-aware base from the web client.
   const forceInline = useMemo(
-    () => (typeof window === 'undefined' ? false : parseForceInline(window.location.search)),
+    () => workbenchHost() !== undefined || (typeof window === 'undefined' ? false : parseForceInline(window.location.search)),
     [],
   );
   const [activeCommentTarget, setActiveCommentTarget] = useState<PreviewCommentSnapshot | null>(null);
@@ -10869,7 +10873,7 @@ function HtmlViewer({
       let matchesProject = false;
       try {
         const parsed = new URL(data.href, window.location.href);
-        matchesProject = parsed.pathname.startsWith(
+        matchesProject = legacyResourcePath(parsed.pathname).startsWith(
           `/api/projects/${encodeURIComponent(projectId)}/preview/`,
         );
       } catch { /* invalid preview base */ }

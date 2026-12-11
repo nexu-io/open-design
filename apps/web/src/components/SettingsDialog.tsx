@@ -1531,7 +1531,7 @@ export function SettingsDialog({
   onProviderModelsCacheChange,
   onDraftChange,
 }: Props) {
-  const { t, locale, setLocale } = useI18n();
+  const { t, locale, setLocale, availableLocales = LOCALES } = useI18n();
   const analytics = useAnalytics();
   // Backfill the fixed-origin base URL on mount too, so a config persisted with
   // an empty baseUrl (e.g. selected AIHubMix before this resolution existed)
@@ -6008,7 +6008,7 @@ export function SettingsDialog({
                         setLocale(next);
                       }}
                     >
-                      {LOCALES.map((code) => (
+                      {availableLocales.map((code) => (
                         <option key={code} value={code}>
                           {LOCALE_LABEL[code]} · {code}
                         </option>

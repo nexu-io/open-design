@@ -26,7 +26,9 @@ new backend and not a replacement for the desktop application.
   navigation through chrome, and publishes new UI routes only after the
   shell's URL changes. Browser Back/Forward and shell navigation share the
   same authority. The existing protected-edit guard is connected to the
-  shell leave flow.
+  shell leave flow. Current platform same-product chrome navigation does
+  not preserve replace-vs-push semantics; guard rejection restores the
+  accepted URL, but can add a history entry until platform support changes.
 - Shell locale is authoritative; OD follows it and requests changes through
   `i18n@1`. The frame reads shared font/semantic token values from the host.
   OD retains its light palette until its team can migrate its full token
@@ -38,11 +40,17 @@ new backend and not a replacement for the desktop application.
   OD daemon-side telemetry and existing account/account-billing behavior
   remain separate. A shell session is not a daemon credential or a claim
   of project ownership. Set `features.platformSession` only after the
-  service actually shares the shell's session authority.
+  service actually shares the shell's session authority. When enabled, the
+  product is gated on a signed-in user, revokes the old frame and aborts its
+  fetches on account/workspace/role changes, and partitions the scoped
+  preference cache by that identity. The daemon must still authorize each
+  request; this is client-side lifecycle isolation only.
 - Hosted fetch, native EventSource, beacon and resource URLs map the
   daemon's existing `/api/*`, `/artifacts/*`, `/frames/*` paths into the
   product API namespace. The standalone path remains unchanged. First-party
-  public assets are rewritten by the hosted build only; shell routes outside
+  public assets are rewritten by the hosted build only. Hosted ordinary HTML
+  previews use the existing srcDoc transport with a scoped, prefixed asset base
+  (the daemon's URL-loaded HTML base is root-relative). Shell routes outside
   this product are not daemon endpoints.
 
 ## Build and deliver
@@ -55,14 +63,15 @@ Output is under the repo's ignored `.tmp/od-platform-shell/` directory,
 separate from Next and packaged sidecar output:
 
 - `product/App.js`, `product/open-design.json`, `product/package.json`:
-  the platform package / mount module. Contracts and SDK remain external
+  the platform package / mount module. React/renderer, contracts and SDK remain external
   shared dependencies. `product/.vite/{manifest,design}.json` are inputs
   to od-platform's existing additional-App release packer.
-- `frame/`: independent browser bundle, HTML and public resources.
+- `frames/<digest>/`: independent browser bundle, HTML and public resources.
   `frame-release.json` contains its content digest. The mount is bound to
   that digest; publish this directory under the asset base plus the digest
   **before** publishing/activating the corresponding product module. Retain
   older frame graphs while their immutable app releases remain reachable.
+  Local builds also retain prior digest directories.
   Do not mix these CSS/React assets into the shell's release graph.
 
 The default public contract is derived from the mount basename:
@@ -73,14 +82,20 @@ No apps host is embedded. For a different future URL layout, specify
 `OD_SHELL_API_PREFIX` and/or `OD_SHELL_ASSET_PREFIX` at build time as
 absolute same-origin paths without a trailing slash. The asset override
 is a base path, not a digest or a full URL. The platform must route those
-paths in that environment; the sub-app does not implement the platform's
+paths in that environment; file-shaped product document deep links require
+the gateway support for HTML document fallback under enabled product paths; the sub-app does not implement the platform's
 future public URL migration.
 
 The product service must serve the trusted frame graph at the asset path;
 strip the product API prefix when forwarding the existing daemon-resource
 paths (including streaming, uploads, URL-loaded assets and previews).
 The service is responsible for authentication, per-user isolation and
-authorization; the browser adapter must not replace those checks. See the
+authorization; the browser adapter must not replace those checks. Do not
+publish arbitrary daemon-served HTML/SVG/XML documents as trusted shell-origin
+pages. Serve user content on an isolated preview origin or add response-level
+sandboxing (including direct navigations); the local fixture enforces this
+for active daemon responses and only permits opaque-origin capability-scoped
+read requests. See the
 platform's additional-App delivery procedure in `docs/motion-release.md`.
 No platform registry or production environment is enabled by this change.
 

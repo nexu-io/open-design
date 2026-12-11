@@ -1,3 +1,4 @@
+import { hostedResourceUrl } from '../platform/hosted-runtime';
 import type { CSSProperties } from "react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Dialog, DialogDescription, DialogFooter, DialogTitle } from "@open-design/components";
@@ -1470,7 +1471,7 @@ function ProjectBrandCover({
 }) {
 	const sources = useMemo(() => {
 		const list: string[] = [];
-		if (brandId) list.push(`/api/brands/${encodeURIComponent(brandId)}/logo`);
+		if (brandId) list.push(hostedResourceUrl(`/api/brands/${encodeURIComponent(brandId)}/logo`));
 		if (host) {
 			list.push(
 				`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128`,

@@ -8,6 +8,7 @@ import type { SessionAccount, JsonObject } from '@opendesignai/contracts';
 export interface WorkbenchSnapshot {
   href: string;
   locale: string;
+  locales: string[];
   account: SessionAccount;
   tokens: Record<string, string>;
 }
@@ -43,10 +44,6 @@ export function installWorkbenchHost(host: WorkbenchHost): void {
 
 export function workbenchHost(): WorkbenchHost | undefined {
   return runtime;
-}
-
-export function workbenchHref(): string {
-  return runtime ? runtime.snapshot().href : window.location.href;
 }
 
 export function workbenchPathname(): string {

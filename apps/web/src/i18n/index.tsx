@@ -166,6 +166,7 @@ export function detectInitialLocale(): Locale {
 
 interface I18nContextValue {
   locale: Locale;
+  availableLocales?: readonly Locale[];
   setLocale: (next: Locale) => void;
   t: (key: DictKey, vars?: Record<string, string | number>) => string;
 }
@@ -195,6 +196,7 @@ const FALLBACK_I18N: I18nContextValue = {
 interface ProviderProps {
   initial?: Locale;
   controlledLocale?: Locale;
+  availableLocales?: readonly Locale[];
   onLocaleChange?: (locale: Locale) => void;
   children: ReactNode;
 }
@@ -211,7 +213,7 @@ export function isRtlLocale(locale: Locale): boolean {
   return RTL_LOCALES.includes(locale);
 }
 
-export function I18nProvider({ initial, controlledLocale, onLocaleChange, children }: ProviderProps) {
+export function I18nProvider({ initial, controlledLocale, availableLocales, onLocaleChange, children }: ProviderProps) {
   const [localLocale, setLocaleState] = useState<Locale>(() => initial ?? detectInitialLocale());
   const locale = controlledLocale ?? localLocale;
 
@@ -272,8 +274,8 @@ export function I18nProvider({ initial, controlledLocale, onLocaleChange, childr
   );
 
   const value = useMemo<I18nContextValue>(
-    () => ({ locale, setLocale, t }),
-    [locale, setLocale, t],
+    () => ({ locale, availableLocales, setLocale, t }),
+    [locale, availableLocales, setLocale, t],
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

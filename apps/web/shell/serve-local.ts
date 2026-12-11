@@ -4,7 +4,7 @@
  * This fixture is NOT a public reverse proxy or a shared Test service.
  */
 import { createReadStream } from 'node:fs';
-import { readFile, realpath, stat } from 'node:fs/promises';
+import { realpath, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { dirname, extname, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
@@ -34,11 +34,9 @@ const port = Number(values.port);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Specify a local fixture port');
 
 const output = resolve(dirname(fileURLToPath(import.meta.url)), '../../../.tmp/od-platform-shell');
-const root = await realpath(resolve(output, 'frame'));
-const { revision } = JSON.parse(await readFile(resolve(output, 'frame-release.json'), 'utf8'));
-if (!/^[a-f0-9]{64}$/.test(revision)) throw new Error('Invalid frame release');
+const framesRoot = await realpath(resolve(output, 'frames'));
 const api = productApiPrefix('design');
-const assets = api + '/__od_frame/' + revision + '/';
+const assets = api + '/__od_frame/';
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -61,14 +59,24 @@ createServer(async (request, response) => {
     // Route only traffic from the separately running local gateway. Do not
     // forward shared shell cookies or credentials to the local daemon.
     if (request.headers.host !== `127.0.0.1:${port}`
-      || request.headers['x-forwarded-host'] !== shell.host
-      || (request.headers.origin && request.headers.origin !== shell.origin)
-      || request.headers['sec-fetch-site'] === 'cross-site') return reject(403);
+      || request.headers['x-forwarded-host'] !== shell.host) return reject(403);
     const url = new URL(request.url ?? '/', shell.origin);
     if (url.origin !== shell.origin) return reject(400);
+    const pathname = url.pathname.startsWith(api + '/') ? url.pathname.slice(api.length) : '';
+    // Existing daemon preview capabilities grant bounded asset reads to
+    // sandboxed documents; their opaque origin is not a general API session.
+    const previewRead = /^(?:GET|HEAD|OPTIONS)$/.test(request.method ?? '')
+      && /^\/api\/projects\/[^/]+\/preview\/[A-Za-z0-9_-]{8,128}\/.+/.test(pathname);
+    const opaquePreview = previewRead && (!request.headers.origin || request.headers.origin === 'null');
+    if ((request.headers.origin && request.headers.origin !== shell.origin && !opaquePreview)
+      || (request.headers['sec-fetch-site'] === 'cross-site' && !opaquePreview)) return reject(403);
     if (url.pathname.startsWith(assets)) {
       if (request.method !== 'GET' && request.method !== 'HEAD') return reject(405);
-      const relative = decodeURIComponent(url.pathname.slice(assets.length));
+      const [revision, ...segments] = url.pathname.slice(assets.length).split('/');
+      if (!revision || !/^[a-f0-9]{64}$/.test(revision) || !segments.length) return reject(404);
+      const root = await realpath(resolve(framesRoot, revision)).catch(() => null);
+      if (!root || root !== resolve(framesRoot, revision)) return reject(404);
+      const relative = decodeURIComponent(segments.join('/'));
       const file = await realpath(resolve(root, relative)).catch(() => null);
       if (!file || !file.startsWith(root + sep) || !(await stat(file)).isFile()) return reject(404);
       const mime = MIME[extname(file).toLowerCase()] || 'application/octet-stream';
@@ -83,7 +91,6 @@ createServer(async (request, response) => {
       await pipeline(createReadStream(file), response);
       return;
     }
-    const pathname = url.pathname.startsWith(api + '/') ? url.pathname.slice(api.length) : '';
     if (!/^\/(?:api|artifacts|frames)(?:\/|$)/.test(pathname)) return reject(404);
     const method = request.method ?? 'GET';
     const headers = new Headers();
@@ -99,6 +106,14 @@ createServer(async (request, response) => {
     const outputHeaders = new Headers(upstream.headers);
     for (const header of ['set-cookie', 'content-encoding', 'content-length', 'transfer-encoding', 'connection']) outputHeaders.delete(header);
     outputHeaders.set('Cache-Control', 'no-store');
+    outputHeaders.set('X-Content-Type-Options', 'nosniff');
+    // The shared origin is trusted only for the frame graph served above.
+    // A navigable daemon response can contain user-authored active content.
+    // Keep it opaque even when a user opens the raw URL directly, not only
+    // when FileViewer embeds it inside its existing sandbox.
+    if (/^(?:text\/html|application\/xhtml\+xml|image\/svg\+xml|application\/xml|text\/xml)(?:;|$)/i.test(outputHeaders.get('Content-Type') ?? '')) {
+      outputHeaders.append('Content-Security-Policy', "sandbox allow-scripts allow-forms allow-downloads; connect-src 'none'; object-src 'none'");
+    }
     response.writeHead(upstream.status, Object.fromEntries(outputHeaders));
     if (upstream.body) await pipeline(Readable.fromWeb(upstream.body as unknown as import('node:stream/web').ReadableStream), response);
     else response.end();
