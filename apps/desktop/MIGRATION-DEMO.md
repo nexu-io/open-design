@@ -31,6 +31,9 @@ generated sample projects. It is not a production migration integration.
    Next's auth handoff), uploads only the confirmed ZIPs, waits for the cloud
    receipt, closes the old demo window, and replaces the fake slot. Next
    starts from that exact slot and the helper validates its readiness receipt.
+   The local preference-aware Next demo additionally applies a narrow
+   locale/theme projection to its own disposable Studio profile before
+   readiness. Use the matching demo package, not an older demo ZIP.
 6. Close Next and use `Open Current.command` to reopen it with its separate
    demo profile. Run `Restore Old.command` to stop the fixture Next process,
    restore the original verified old bundle and simulated entrance registry,
@@ -57,6 +60,22 @@ Invoke it as `node "$ROOT/helper.js" <command> "$ROOT" ...`.
   `entrances.json`. The demo's original shortcut is `Open Current.command`.
   It does not change the real Dock, LaunchServices defaults, Finder aliases,
   file associations, login items, application registrations, or updater.
+  The helper reads the signed disposable installed bundle's
+  `CFBundleURLTypes` before any network request. It accepts an absent list or
+  the supported declared schemes (historical `opendesign`, and the explicitly
+  declared `od` demo control). It replaces only those exact owners and leaves
+  unrelated modeled associations untouched. A malformed/unsupported plist or
+  mismatched ownership yields a durable `stayed-old` outcome before download
+  or upload. Rechecks guard against registry changes before commit; recovery
+  only compensates the exact recorded write, never clobbering another owner.
+  This does not implement real protocol registration/handling.
+- The synthetic old preference projection uses the historical locale and
+  config storage keys; only a supported locale and light/dark/system theme
+  can be applied locally in the new profile. Unsupported values stay at new
+  defaults. The separate local receipt is checked before takeover commits.
+  No old mixed config, token, identity, path, DB, history or profile is copied
+  or added to the cloud manifest. Project files remain opt-in only, and an
+  upgrade-only confirmation sends an empty project scope.
 - The local ZIP is pinned and the code signature and arm64 app identity are
   verified. Ad-hoc demo signing is not a Developer ID / notarization trust
   chain. The helper is an independent local Node program, not a signed

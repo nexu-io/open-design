@@ -46,13 +46,13 @@ dialog h2{margin:0 0 10px}dialog p{line-height:1.5}.check{display:flex;padding:1
 </main>
 <dialog id="consent"><h2>升级到 Open Design Next</h2><p>将替换此隔离安装的原位置，保留旧版程序与项目。目标账号由 Next 本机测试会话确认；不会复制旧 token、cookie、钥匙串。</p>
 <p><b>选择上传范围（默认不选）</b></p><div id="selection"></div>
-<p class="muted">仅上传下列所选项目的单个 index.html 合成文件（ZIP），用于云端导入。在本地测试云保存，恢复不删除云副本。</p>
+<p class="muted">仅上传下列所选项目的单个 index.html 合成文件（ZIP），用于云端导入。在本地测试云保存，恢复不删除云副本。安全的语言和主题偏好仅在新端本机应用，不随项目上传。</p>
 <div class="notice">本地 agent 工作区不兼容，留在旧版。可从独立恢复助手回到旧版。</div>
 <div class="actions"><button id="cancel">继续旧版</button><button id="only">仅升级、不上传</button><button id="confirm" class="primary" disabled>确认升级并上传</button></div></dialog>
 <script>
 const api=window.migrationDemo, by=id=>document.getElementById(id);
 let items=[], busy=false;
-const labels={confirmed:'已确认范围',downloading:'后台下载 Next…',verified:'SHA512 与签名校验通过', 'awaiting-account':'Next 正在确认账号…','account-confirmed':'目标账号已确认','cloud-ready':'所选云项目验证完成','close-old':'关闭旧版，准备原位替换…','backup-intent':'写入恢复点…','backup-created':'旧版备份已保留','bundle-replaced':'原应用位置已替换','entrances-replaced':'模拟入口登记已更新','next-started':'等待 Next 首启回执…',committed:'迁移成功',restored:'已恢复旧版，本地项目保留',failed:'迁移失败，正在恢复…',restoring:'恢复旧版…'};
+const labels={preflight:'检查旧版安装入口…','stayed-old':'入口或本地预检未通过，继续旧版（未上传）',confirmed:'已确认范围',downloading:'后台下载 Next…',verified:'SHA512 与签名校验通过', 'awaiting-account':'Next 正在确认账号…','account-confirmed':'目标账号已确认','cloud-ready':'所选云项目验证完成','close-old':'关闭旧版，准备原位替换…','backup-intent':'写入恢复点…','backup-created':'旧版备份已保留','bundle-replaced':'原应用位置已替换','entrances-intent':'检查更新入口…','entrances-replaced':'模拟入口登记已更新','next-started':'等待 Next 首启回执…',committed:'迁移成功',restored:'已恢复旧版，本地项目保留',failed:'迁移失败，正在恢复…',restoring:'恢复旧版…'};
 function text(tag,value,cls){const node=document.createElement(tag);node.textContent=value;if(cls)node.className=cls;return node}
 async function boot(){const data=await api.bootstrap();items=data.projects;
   for(const p of [...items,data.unsupported]) {const row=text('div','','card');row.append(text('div',p.title.slice(0,1),'tile'));const col=text('div','','grow');col.append(text('div',p.title,'name'),text('div',p.bytes!==undefined?'兼容 · index.html · '+p.bytes+' B ZIP':p.reason,'muted'));row.append(col);const open=text('button','打开');open.onclick=async()=>{by('project').textContent=await api.project(p.sourceProjectId||p.id);by('project').classList.remove('hidden');setTimeout(()=>api.capture('project'),150)};row.append(open);by('projects').append(row);}

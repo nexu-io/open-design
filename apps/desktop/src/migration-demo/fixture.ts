@@ -3,6 +3,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync, lstatSync, mkdirSync, openSync, closeSync, fsyncSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import type { EntrancePlan } from "./entrances.js";
+import type { LocalPreferences } from "./preferences.js";
 
 export const oldId = "io.open-design.desktop.migration-demo";
 export const nextId = "io.nexu.openmotion.desktop.migration-demo";
@@ -44,6 +46,9 @@ export interface Journal {
   oldPid?: number;
   error?: string;
   receipt?: unknown;
+  entrancePlan?: EntrancePlan;
+  entranceWriteIntent?: boolean;
+  localPreferences?: LocalPreferences;
 }
 
 export const hash = (algorithm: "sha256" | "sha512", contents: string | Buffer) => createHash(algorithm).update(contents).digest("hex");
@@ -75,6 +80,7 @@ export function syncDirectory(path: string): void {
 }
 
 export function fixturePaths(root: string) {
+  const nextData = readJson<FixtureConfig>(join(root, "fixture.json")).nextProfile;
   return {
     root,
     config: join(root, "fixture.json"),
@@ -95,8 +101,11 @@ export function fixturePaths(root: string) {
     helper: join(root, "helper.js"),
     lock: join(root, "helper.lock"),
     oldData: join(root, "old-profile"),
+    preferenceSource: join(root, "old-profile", "migration-preferences-source.json"),
+    localPreferences: join(root, "migration-local-preferences.json"),
     nextHome: join(root, "next-home"),
-    nextData: readJson<FixtureConfig>(join(root, "fixture.json")).nextProfile,
+    nextData,
+    localPreferencesReceipt: join(nextData, "migration-preferences-receipt.json"),
   };
 }
 
@@ -195,4 +204,9 @@ export function prepareDirectories(paths: Paths): void {
   }
   mkdirSync(join(paths.projects, unsupported.id), { mode: 0o700 });
   writeFileSync(join(paths.projects, unsupported.id, "notes.txt"), "Synthetic local-only project; never uploaded.\n");
+  atomicJson(paths.preferenceSource, {
+    "open-design:locale": "en",
+    "open-design:locale-source": "manual",
+    "open-design:config": JSON.stringify({ theme: "light", recentLinkedDirs: ["SYNTHETIC_EXCLUDED_PATH"] }),
+  });
 }

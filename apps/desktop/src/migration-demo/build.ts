@@ -50,12 +50,18 @@ mkdirSync(resource);
 const from = dirname(fileURLToPath(import.meta.url));
 for (const name of ["ui.js", "fixture.js", "preload.cjs"]) cpSync(join(from, name), join(resource, name));
 writeFileSync(join(resource, "package.json"), JSON.stringify({ name: "open-design-migration-demo", type: "module", main: "ui.js", version: "0.27.4" }));
-for (const name of ["helper.js", "fixture.js", "cloud.js"]) cpSync(join(from, name), join(root, name));
+for (const name of ["helper.js", "fixture.js", "cloud.js", "entrances.js", "preferences.js"]) cpSync(join(from, name), join(root, name));
 writeFileSync(join(root, "package.json"), JSON.stringify({ type: "module" }));
 const plist = join(paths.active, "Contents", "Info.plist");
 for (const [key, value] of Object.entries({ CFBundleIdentifier: oldId, CFBundleName: "Open Design Demo", CFBundleDisplayName: "Open Design Demo" })) {
   execFileSync("/usr/libexec/PlistBuddy", ["-c", "Set :" + key + " " + value, plist]);
 }
+// The original demo control explicitly declares od. Historical fixture
+// runners replace this declaration with the verified representative plist
+// (none or opendesign) on a disposable copy, then sign that copy.
+execFileSync("/usr/bin/plutil", ["-replace", "CFBundleURLTypes", "-json", JSON.stringify([
+  { CFBundleURLName: "Migration demo control", CFBundleURLSchemes: ["od"] },
+]), plist]);
 execFileSync("/usr/bin/codesign", ["--force", "--deep", "--sign", "-", paths.active], { stdio: "pipe" });
 verifyBundle(paths.active, oldId);
 atomicJson(paths.registry, {

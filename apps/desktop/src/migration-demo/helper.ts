@@ -6,26 +6,8 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { atomicJson, bundleExecutable, hash, journalPhase, nextId, oldId, readJson, selectedBytes, syncDirectory, validateFixture, verifyBundle, type Consent, type FixtureConfig, type Journal, type Paths, type ProjectManifest } from "./fixture.js";
 import { awaitCondition, CloudJob, receiptMatches, type ReadyReceipt } from "./cloud.js";
-
-interface Entrances {
-  dock: { path: string; owner: string };
-  shortcut: { path: string; owner: string };
-  protocols: Record<string, string>;
-}
-
-function swapEntrances(paths: Paths): void {
-  const prior = readJson<Entrances>(paths.registryBackup);
-  const next: Entrances = {
-    dock: { ...prior.dock, owner: nextId },
-    shortcut: { ...prior.shortcut, owner: nextId },
-    protocols: { ...prior.protocols, od: nextId, openmotion: nextId },
-  };
-  if (prior.dock.path !== paths.active || prior.shortcut.path !== paths.active || prior.protocols.od !== oldId || prior.protocols.openmotion) {
-    throw new Error("Fixture entrance conflict");
-  }
-  atomicJson(paths.registry, next);
-  if (JSON.stringify(readJson(paths.registry)) !== JSON.stringify(next)) throw new Error("Fixture entrance verification failed");
-}
+import { assertEntrancePlan, planEntrances, restoreEntrances, swapEntrances } from "./entrances.js";
+import { snapshotLocalPreferences, validLocalPreferences, verifyLocalPreferencesReceipt, type LocalPreferences } from "./preferences.js";
 
 function syncRename(from: string, to: string): void {
   if (existsSync(to)) throw new Error("Unexpected occupied bundle path");
@@ -76,13 +58,18 @@ function minimalEnv(paths: Paths) {
     MOTION_MIGRATION_DEMO: "1", MOTION_MIGRATION_DEMO_AUTH: "mock", MOTION_DESKTOP_CHANNEL: "dev" };
 }
 
-function launchNext(paths: Paths, bundle: string, jobId: string, receipt: string, phase: "pair" | "activate", cloudOrigin: string): ChildProcess {
+function launchNext(paths: Paths, bundle: string, jobId: string, receipt: string, phase: "pair" | "activate", cloudOrigin: string, preferences?: LocalPreferences): ChildProcess {
   const executable = verifyBundle(bundle, nextId);
   if (realpathSync(dirname(receipt)) !== paths.nextData) throw new Error("Unsafe receipt path");
+  if (preferences !== undefined && !validLocalPreferences(preferences)) throw new Error("Invalid local preference handoff");
+  const env: NodeJS.ProcessEnv = minimalEnv(paths);
+  // Local launch handoff only. Neither these values nor the old config are
+  // added to the cloud manifest, archive, identity or receipt.
+  if (phase === "activate" && preferences !== undefined) env.MOTION_MIGRATION_DEMO_PREFERENCES = JSON.stringify(preferences);
   const child = spawn(executable, [
     "--studio-url=" + cloudOrigin, "--migration-demo-job=" + jobId,
     "--migration-demo-user-data=" + paths.nextData, "--migration-demo-receipt=" + receipt, "--migration-demo-phase=" + phase,
-  ], { env: minimalEnv(paths), cwd: paths.root, detached: true, stdio: ["ignore", "ignore", "ignore"] });
+  ], { env, cwd: paths.root, detached: true, stdio: ["ignore", "ignore", "ignore"] });
   child.on("error", () => { /* readiness/process exit will fail closed */ });
   return child;
 }
@@ -192,7 +179,13 @@ export async function restore(paths: Paths, journal: Journal, reopen = true): Pr
     syncRename(paths.backup, paths.active);
   }
   verifyBundle(paths.active, oldId);
-  if (existsSync(paths.registryBackup)) atomicJson(paths.registry, readJson(paths.registryBackup));
+  // A preflight or later conflict before writing ownership must never
+  // overwrite another owner's changes. Once intent is durable, compensate
+  // only the exact planned state (or verify it was never replaced).
+  if (journal.entranceWriteIntent) {
+    if (!journal.entrancePlan) throw new Error("Missing fixture entrance recovery plan");
+    restoreEntrances(paths, journal.entrancePlan);
+  }
   delete journal.nextPid;
   journalPhase(paths, journal, "restored");
   if (reopen && !wasOldOpen) launchOld(paths);
@@ -203,19 +196,35 @@ export async function migrate(paths: Paths, consent: Consent, oldPid?: number): 
   if (!/^[0-9a-f-]{36}$/.test(consent.jobId) || hash("sha256", JSON.stringify(consent.projects)) !== consent.manifestHash ||
       new Set(consent.projects.map(p => p.sourceProjectId)).size !== consent.projects.length) throw new Error("Invalid consent manifest");
   const config = readJson<FixtureConfig>(paths.config);
-  const currentExecutable = verifyBundle(paths.active, oldId);
-  if (oldPid == null && processesUsing(currentExecutable).length) throw new Error("Close the old fixture before CLI migration");
-  const journal: Journal = { consent, phase: "confirmed", history: [], oldPid };
-  journalPhase(paths, journal, "confirmed");
+  const journal: Journal = { consent, phase: "preflight", history: [], oldPid };
+  journalPhase(paths, journal, "preflight");
+  let entrancePlan: NonNullable<Journal["entrancePlan"]>;
+  let preferences: LocalPreferences;
+  try {
+    const currentExecutable = verifyBundle(paths.active, oldId);
+    if (oldPid == null && processesUsing(currentExecutable).length) throw new Error("Close the old fixture before CLI migration");
+    // Read the installed, verified bundle rather than a version threshold or
+    // a guessed scheme. No network or entry mutation precedes this gate.
+    entrancePlan = planEntrances(paths);
+    preferences = snapshotLocalPreferences(paths);
+    atomicJson(paths.registryBackup, entrancePlan.before);
+    journal.entrancePlan = entrancePlan;
+    journal.localPreferences = preferences;
+    journalPhase(paths, journal, "confirmed");
+  } catch (error) {
+    journal.error = "Preflight failed; stay on old version: " + (error instanceof Error ? error.message : "invalid fixture");
+    journalPhase(paths, journal, "stayed-old");
+    throw new Error("Preflight failed; stay on old version");
+  }
   const cloud = new CloudJob(consent, config.installationId, config.cloudOrigin);
   let started = false;
   try {
     consent.projects.forEach(p => selectedBytes(paths, p));
-    atomicJson(paths.registryBackup, readJson(paths.registry));
     journalPhase(paths, journal, "downloading");
     const staged = await stage(paths, config);
     checkCanceled(paths);
     journalPhase(paths, journal, "verified");
+    assertEntrancePlan(paths, entrancePlan);
     await cloud.begin();
     started = true;
     journalPhase(paths, journal, "awaiting-account");
@@ -235,6 +244,7 @@ export async function migrate(paths: Paths, consent: Consent, oldPid?: number): 
       return undefined;
     }, 30_000);
     delete journal.nextPid;
+    assertEntrancePlan(paths, entrancePlan);
     for (const p of consent.projects) {
       checkCanceled(paths);
       journalPhase(paths, journal, "importing:" + p.sourceProjectId);
@@ -249,18 +259,22 @@ export async function migrate(paths: Paths, consent: Consent, oldPid?: number): 
     // Ask fixture UI to close; CLI flow requires the old slot not running.
     journalPhase(paths, journal, "close-old");
     if (oldPid != null) await awaitCondition(async () => alive(oldPid) ? undefined : true, 30_000);
+    assertEntrancePlan(paths, entrancePlan);
     journalPhase(paths, journal, "backup-intent");
     syncRename(paths.active, paths.backup);
     journalPhase(paths, journal, "backup-created");
     syncRename(staged, paths.active);
     journalPhase(paths, journal, "bundle-replaced");
-    swapEntrances(paths);
+    journal.entranceWriteIntent = true;
+    journalPhase(paths, journal, "entrances-intent");
+    swapEntrances(paths, entrancePlan);
     journalPhase(paths, journal, "entrances-replaced");
     const finalReceipt = join(paths.nextData, "migration-receipt.json");
-    const child = launchNext(paths, paths.active, consent.jobId, finalReceipt, "activate", config.cloudOrigin);
+    const child = launchNext(paths, paths.active, consent.jobId, finalReceipt, "activate", config.cloudOrigin, preferences);
     journal.nextPid = child.pid;
     journalPhase(paths, journal, "next-started");
     await waitReceipt(child, finalReceipt, expected);
+    verifyLocalPreferencesReceipt(paths, consent.jobId, preferences);
     journalPhase(paths, journal, "committed");
     child.unref();
   } catch (error) {
@@ -288,7 +302,7 @@ export async function withLock<T>(paths: Paths, action: () => Promise<T>): Promi
 async function openCurrent(paths: Paths) {
   if (!existsSync(paths.journal)) return launchOld(paths);
   const journal = readJson<Journal>(paths.journal);
-  if (journal.phase === "restored") return launchOld(paths);
+  if (journal.phase === "restored" || journal.phase === "stayed-old") return launchOld(paths);
   if (journal.phase !== "committed") {
     // Reopening after a helper crash is also an opportunity to recover.
     return await restore(paths, journal);
@@ -299,11 +313,12 @@ async function openCurrent(paths: Paths) {
   rmSync(receipt, { force: true });
   const config = readJson<FixtureConfig>(paths.config);
   const expected = journal.receipt as ReadyReceipt;
-  const child = launchNext(paths, paths.active, journal.consent.jobId, receipt, "activate", config.cloudOrigin);
+  const child = launchNext(paths, paths.active, journal.consent.jobId, receipt, "activate", config.cloudOrigin, journal.localPreferences);
   journal.nextPid = child.pid;
   journalPhase(paths, journal, "reopening-next");
   try {
     await waitReceipt(child, receipt, expected);
+    if (journal.localPreferences !== undefined) verifyLocalPreferencesReceipt(paths, journal.consent.jobId, journal.localPreferences);
     journalPhase(paths, journal, "committed");
     child.unref();
   } catch {
@@ -346,7 +361,11 @@ async function main() {
       }
       await migrate(paths, consent, pid);
     } else if (action === "restore") {
-      if (existsSync(paths.journal)) await restore(paths, readJson<Journal>(paths.journal));
+      if (existsSync(paths.journal)) {
+        const journal = readJson<Journal>(paths.journal);
+        if (journal.phase === "stayed-old") launchOld(paths);
+        else await restore(paths, journal);
+      }
       else launchOld(paths);
     } else if (action === "open-current") {
       await openCurrent(paths);
@@ -357,5 +376,10 @@ async function main() {
 }
 
 if (basename(process.argv[1] ?? "") === "helper.js") {
-  void main().catch(() => { process.exitCode = 1; console.error("Migration helper failed. Read the disposable transaction journal."); });
+  void main().catch((error: unknown) => {
+    process.exitCode = 1;
+    console.error(error instanceof Error && error.message === "Preflight failed; stay on old version"
+      ? "Preflight failed; stay on old version. Read the disposable transaction journal."
+      : "Migration helper failed. Read the disposable transaction journal.");
+  });
 }
