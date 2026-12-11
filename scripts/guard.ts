@@ -26,6 +26,7 @@ import { checkWhatsNewDocument } from "./check-whats-new-document.ts";
 import { checkWhatsNewPublishWorkflow } from "./check-whats-new-publish-workflow.ts";
 import { collectCssHardcodedColorMatches, cssWideAndSpecialColorKeywords, realNamedColors } from "./style-policy.ts";
 import { checkScriptsLibraryArchitecture } from "./lib/guard/architecture.ts";
+import { findDirectoriesWithoutTrackedFiles } from "./lib/git-tracked-files.ts";
 import { runGuardChecks, type GuardCheck, type GuardContext } from "./lib/guard/core.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
@@ -1059,13 +1060,24 @@ const toolsRootAllowlist = new Map<string, "directory" | "file">([
   ["serve", "directory"],
 ]);
 
-async function checkToolsLayout(): Promise<boolean> {
-  const toolsRoot = path.join(repoRoot, "tools");
+export async function checkToolsLayout(root: string = repoRoot): Promise<boolean> {
+  const toolsRoot = path.join(root, "tools");
   const entries = await readdir(toolsRoot, { withFileTypes: true });
+  // A leftover directory with no tracked file is not a tools boundary. Skip it
+  // unless the allowlist requires it, and name it so the leftover stays visible.
+  const untracked = await findDirectoriesWithoutTrackedFiles(
+    toolsRoot,
+    entries.filter((entry) => entry.isDirectory() && !toolsRootAllowlist.has(entry.name)).map((entry) => entry.name),
+  );
+  const skipped: string[] = [];
   const seen = new Set<string>();
   const violations: string[] = [];
 
   for (const entry of entries) {
+    if (entry.isDirectory() && untracked.has(entry.name)) {
+      skipped.push(`tools/${entry.name}/`);
+      continue;
+    }
     const expected = toolsRootAllowlist.get(entry.name);
     const repositoryPath = `tools/${entry.name}${entry.isDirectory() ? "/" : ""}`;
 
@@ -1095,7 +1107,10 @@ async function checkToolsLayout(): Promise<boolean> {
     return false;
   }
 
-  console.log("Tools layout check passed: tools/ top-level entries match the active boundary allowlist.");
+  console.log(
+    "Tools layout check passed: tools/ top-level entries match the active boundary allowlist."
+      + (skipped.length > 0 ? ` Skipped untracked leftover directories: ${skipped.join(", ")}.` : ""),
+  );
   return true;
 }
 
@@ -1528,7 +1543,7 @@ const checks: GuardCheck[] = [
   { name: "web test layout", run: checkWebTestLayout },
   { name: "web import isolation", run: checkWebImportIsolation },
   { name: "run start choke point", run: checkRunStartChokePoint },
-  { name: "tools layout", run: checkToolsLayout },
+  { name: "tools layout", run: (context) => checkToolsLayout(context.repoRoot) },
   { name: "style policy", run: checkStylePolicy },
   { name: "craft references", run: checkCraftReferences },
   { name: "what's new document", run: ({ repoRoot: root }) => checkWhatsNewDocument(root) },
