@@ -906,8 +906,8 @@ importers:
         version: 4.22.3
     optionalDependencies:
       '@powerformer/vela-cli':
-        specifier: 0.1.14
-        version: 0.1.14
+        specifier: 0.1.15
+        version: 0.1.15
 
   tools/pack:
     dependencies:
@@ -965,8 +965,8 @@ importers:
         version: 4.1.6(@opentelemetry/api@1.9.1)(@types/node@24.12.2)(jsdom@29.1.1)(vite@7.3.3(@types/node@24.12.2)(jiti@2.6.1)(lightningcss@1.32.0)(tsx@4.22.3)(yaml@2.9.0))
     optionalDependencies:
       '@powerformer/vela-cli':
-        specifier: 0.1.14
-        version: 0.1.14
+        specifier: 0.1.15
+        version: 0.1.15
 
   tools/release:
     dependencies:
@@ -2664,33 +2664,33 @@ packages:
   '@posthog/types@1.374.2':
     resolution: {integrity: sha512-ZghQSFMi+HFJNPvPjBoyY/jWQ+q6mSQVtWQxOHMSbBidUZjsyYbxYxBFbHy2qWLNe4mEpX+Wqir2Q4I/4AVvJQ==}
 
-  '@powerformer/vela-cli-darwin-arm64@0.1.14':
-    resolution: {integrity: sha512-+KLJHujIgCNdK19tpXlODKcGCIdey9OQ1SH5mTG0PuvLPRUZSAzE3A18YYhePrvG9mnnuxKLX//O3jQguSMu1w==}
+  '@powerformer/vela-cli-darwin-arm64@0.1.15':
+    resolution: {integrity: sha512-OzSiqH9VUoFYQqV+5XVITp8dQ94iInvv/er00q2512RK6X+Ik57G+pzxMWTaLx2M8l7PKWskEds06K4pt96Rdg==}
     cpu: [arm64]
     os: [darwin]
 
-  '@powerformer/vela-cli-darwin-x64@0.1.14':
-    resolution: {integrity: sha512-U1KZrRyGKstZ0ycragDCC4w7tVfohHMg7d6EpqdEq12sYySwvn5bEoQHdc4JPLveYqrghtXKJ7oaEZIK52hvMA==}
+  '@powerformer/vela-cli-darwin-x64@0.1.15':
+    resolution: {integrity: sha512-AWicvGsZj5p8LHNRNMxvNbLTorkHWxAbg7OUb3Psz9Lbe+rzwO//Yw+YJDucPACj4/QISFPVMVkOQTjpCSS4kQ==}
     cpu: [x64]
     os: [darwin]
 
-  '@powerformer/vela-cli-linux-arm64@0.1.14':
-    resolution: {integrity: sha512-TOFn+kiG13VTCB59VKjpSPvobtmu98zIA4UhHdst5RVlGBzEWqoJ/C70IWECE5cn4b9GmoWh1HSEiB317goHyQ==}
+  '@powerformer/vela-cli-linux-arm64@0.1.15':
+    resolution: {integrity: sha512-Lj1v+027JqyHdIqB4nL1K5siLsNPnrhiMeNDYWHb6Klel0HNNfRQmcnp4EM2w0T6WP91BYe0PofZqanX/AsH+g==}
     cpu: [arm64]
     os: [linux]
 
-  '@powerformer/vela-cli-linux-x64@0.1.14':
-    resolution: {integrity: sha512-ieIeBh0xRzVMSdG+mIiYquCIq/zrzuTM164KGdhxlsgx4Y8eRTrgAW0AM7YddGMxoyf3+mu2QlSt1Kvq3BYcRg==}
+  '@powerformer/vela-cli-linux-x64@0.1.15':
+    resolution: {integrity: sha512-M0pWAEgVSkueLsI1JzmcJgCyA1elga15RE6Z9aGZg2lAg16W7YmCBOh2L3KCtPrmH50Aqfj/jwA0Lb2HNDpHFA==}
     cpu: [x64]
     os: [linux]
 
-  '@powerformer/vela-cli-win32-x64@0.1.14':
-    resolution: {integrity: sha512-EcV2Vt8/yl180VYa/KSLjr7tYahHjUlbqTkQ51WQngxaT0uefxRmzzpawar4yKVTMgPkWctBi+zdHv2wjMFavg==}
+  '@powerformer/vela-cli-win32-x64@0.1.15':
+    resolution: {integrity: sha512-YRFZgDbVxys7agzOeCM8ayGit1jc+vtUEpH2b7qOErd7b2GUPrgvjGwfumyoC71pD8S5oJUNn08qBCg8ltkB5w==}
     cpu: [x64]
     os: [win32]
 
-  '@powerformer/vela-cli@0.1.14':
-    resolution: {integrity: sha512-u0e+ozNg+ZqVSnVRV9lO1nnOwVjjPwAvnKqDdtefB2MueqRELf6u3oYnD86kT1rSDXHIwno9fDhS3UnKja0r4Q==}
+  '@powerformer/vela-cli@0.1.15':
+    resolution: {integrity: sha512-dJCVJpPFfBjiJPHYH+Hvlhi4lvp5ReUx30TeD6eiZ24sk2Xiuy6Kr45t8nOzqeszc2wxjgB1SvHj/TTKtuL6sw==}
     hasBin: true
 
   '@preact/signals-core@1.14.2':
@@ -8504,28 +8504,28 @@ snapshots:
 
   '@posthog/types@1.374.2': {}
 
-  '@powerformer/vela-cli-darwin-arm64@0.1.14':
+  '@powerformer/vela-cli-darwin-arm64@0.1.15':
     optional: true
 
-  '@powerformer/vela-cli-darwin-x64@0.1.14':
+  '@powerformer/vela-cli-darwin-x64@0.1.15':
     optional: true
 
-  '@powerformer/vela-cli-linux-arm64@0.1.14':
+  '@powerformer/vela-cli-linux-arm64@0.1.15':
     optional: true
 
-  '@powerformer/vela-cli-linux-x64@0.1.14':
+  '@powerformer/vela-cli-linux-x64@0.1.15':
     optional: true
 
-  '@powerformer/vela-cli-win32-x64@0.1.14':
+  '@powerformer/vela-cli-win32-x64@0.1.15':
     optional: true
 
-  '@powerformer/vela-cli@0.1.14':
+  '@powerformer/vela-cli@0.1.15':
     optionalDependencies:
-      '@powerformer/vela-cli-darwin-arm64': 0.1.14
-      '@powerformer/vela-cli-darwin-x64': 0.1.14
-      '@powerformer/vela-cli-linux-arm64': 0.1.14
-      '@powerformer/vela-cli-linux-x64': 0.1.14
-      '@powerformer/vela-cli-win32-x64': 0.1.14
+      '@powerformer/vela-cli-darwin-arm64': 0.1.15
+      '@powerformer/vela-cli-darwin-x64': 0.1.15
+      '@powerformer/vela-cli-linux-arm64': 0.1.15
+      '@powerformer/vela-cli-linux-x64': 0.1.15
+      '@powerformer/vela-cli-win32-x64': 0.1.15
     optional: true
 
   '@preact/signals-core@1.14.2': {}
