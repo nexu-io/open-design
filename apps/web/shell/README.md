@@ -150,3 +150,25 @@ The platform manifest/mount contract tests run with
    storage/analytics schemas and product-specific settings. Validate the
    full feature matrix and the later /studio routing contract before
    enabling the product for shared users.
+
+## Restricted fixed Test rehearsal
+
+The separate `deploy/Dockerfile.shell-test` is for a synthetic workspace
+behind an approved fixed Test gateway and Cloudflare Access only. It runs
+the real loopback daemon and a deliberately narrow product-facing service,
+not the local reverse-proxy fixture. No provider or personal credentials
+are supplied. The deployment must supply an explicit isolated data root
+as defined in the root AGENTS.md daemon data directory contract, enforce
+the non-root/read-only container policy and deny external egress. Its
+project/file operations are limited to small disposable synthetic content;
+agent runs, imports, deployment, account, and credential configuration are
+not available. Do not put real content in this workspace.
+
+The Test image and immutable mount graphs are built from reviewed source
+by the platform's fixed Test publication workflow. Retain the frame
+graphs referenced by both candidate and approved fallback releases. The
+service has a separate readiness port. An isolated container smoke test
+is provided in `deploy/shell-test-smoke.ts`. Keep the Design registry
+opt-in disabled until the service, approved release pointer, remote shell
+and Access admission are verified. This is not a hosted production OD
+backend or an authorization/multi-tenant migration.
