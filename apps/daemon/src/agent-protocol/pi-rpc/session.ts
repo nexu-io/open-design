@@ -39,7 +39,20 @@ export type PiRpcSession = {
   completionShutdownRequested(): boolean;
   abort(): void;
   getLastSessionPath(): string | null;
+  /** `provider/id` of the model Pi resolved for the prompt, once it reported it; null before that or when it never did. */
+  getResolvedModel(): string | null;
 };
+/**
+ * Pi resolves `--model` at startup (exact id, fuzzy match, or another
+ * provider's literal id), and the same id can exist on several providers, so
+ * the only unambiguous record of what ran is `provider/id`.
+ */
+function formatResolvedModel(model: unknown): string | null {
+  const record = getRecord(model);
+  const provider = typeof record?.provider === 'string' ? record.provider.trim() : '';
+  const id = typeof record?.id === 'string' ? record.id.trim() : '';
+  return provider && id ? `${provider}/${id}` : null;
+}
 // Image forwarding budgets to prevent large synchronous base64 work.
 /** Maximum number of images forwarded per prompt turn. */
 export const MAX_IMAGE_COUNT = 10;
@@ -206,6 +219,7 @@ export function attachPiRpcSession({
   const sentFirstToken = { value: false };
   let capturedSessionPath: string | null = null;
   let reportedSessionPath: string | null = null;
+  let resolvedModel: string | null = null;
   let promptCompleted = false;
   let agentErrorObserved = false;
   let completionShutdownRequested = false;
@@ -333,10 +347,16 @@ export function attachPiRpcSession({
     // agent_end in the same stdout batch. It never delays or fails generation.
     if (raw.type === 'response' && sessionStateRpcId !== null && raw.id === sessionStateRpcId) {
       sessionStateRpcId = null;
-      const sessionFile = getRecord(raw.data)?.sessionFile;
+      const state = getRecord(raw.data);
+      const sessionFile = state?.sessionFile;
       if (raw.success === true && typeof sessionFile === 'string' && sessionFile.trim()) {
         reportedSessionPath = sessionFile;
         if (promptCompleted) capturedSessionPath = sessionFile;
+      }
+      // Pi fixes the model when it accepts the prompt, so unlike the session
+      // file this is final as soon as it is reported.
+      if (raw.success === true) {
+        resolvedModel = formatResolvedModel(state?.model) ?? resolvedModel;
       }
       return;
     }
@@ -446,6 +466,9 @@ export function attachPiRpcSession({
     },
     getLastSessionPath() {
       return capturedSessionPath;
+    },
+    getResolvedModel() {
+      return resolvedModel;
     },
     abort() {
       // Send RPC abort so pi can clean up gracefully (flush logs,
