@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "selected": {
+    "sourceProjectId": "poster",
+    "title": "Launch poster",
+    "archive": {
+      "index.html": "<!doctype html><html><body><div id=\"composition\" data-composition-id=\"poster\" data-width=\"1280\" data-height=\"720\" data-start=\"0\" data-duration=\"5\"><h1>Launch poster</h1></div></body></html>"
+    }
+  },
+  "excluded": [
+    {"id": "E01-config", "path": "old-profile/app-config.json", "content": "{\"agentCliEnv\":\"SYNTHETIC_EXCLUDED_CONFIG\",\"recentLinkedDirs\":[\"/synthetic/user/linked\"]}"},
+    {"id": "E02-sqlite", "path": "old-profile/app.sqlite", "content": "SYNTHETIC_EXCLUDED_SQLITE_NOT_A_DATABASE"},
+    {"id": "E03-wal", "path": "old-profile/app.sqlite-wal", "content": "SYNTHETIC_EXCLUDED_WAL_NOT_A_WAL"},
+    {"id": "E04-shm", "path": "old-profile/app.sqlite-shm", "content": "SYNTHETIC_EXCLUDED_SHM_NOT_A_SHM"},
+    {"id": "E05-media-config", "path": "old-profile/media-config.json", "content": "SYNTHETIC_EXCLUDED_MEDIA_CONFIG"},
+    {"id": "E06-mcp-config", "path": "old-profile/mcp-config.json", "content": "SYNTHETIC_EXCLUDED_MCP_CONFIG"},
+    {"id": "E07-mcp-tokens", "path": "old-profile/mcp-tokens.json", "content": "SYNTHETIC_EXCLUDED_MCP_TOKEN_MARKER"},
+    {"id": "E08-mcp-oauth", "path": "old-profile/mcp-oauth-clients.json", "content": "SYNTHETIC_EXCLUDED_MCP_OAUTH_MARKER"},
+    {"id": "E09-connector", "path": "old-profile/connectors/credentials.json", "content": "SYNTHETIC_EXCLUDED_CONNECTOR_MARKER"},
+    {"id": "E10-xai", "path": "old-profile/xai-tokens.json", "content": "SYNTHETIC_EXCLUDED_XAI_MARKER"},
+    {"id": "E11-agent-auth", "path": "old-profile/agent-runtime/amr/config.json", "content": "SYNTHETIC_EXCLUDED_AGENT_AUTH"},
+    {"id": "E12-browser-session", "path": "old-profile/session/Cookies", "content": "SYNTHETIC_EXCLUDED_COOKIE_NOT_A_DATABASE"},
+    {"id": "E13-memory", "path": "old-profile/memory/MEMORY.md", "content": "SYNTHETIC_EXCLUDED_MEMORY"},
+    {"id": "E14-run", "path": "old-profile/runs/sample/events.jsonl", "content": "{\"message\":\"SYNTHETIC_EXCLUDED_RUN\"}\n"},
+    {"id": "E15-log", "path": "old-profile/logs/latest.log", "content": "SYNTHETIC_EXCLUDED_LOG /synthetic/user/path"},
+    {"id": "E16-cache", "path": "old-profile/plugin-asset-cache/cache.bin", "content": "SYNTHETIC_EXCLUDED_CACHE"},
+    {"id": "E17-telemetry", "path": "old-profile/telemetry/outbox.sqlite", "content": "SYNTHETIC_EXCLUDED_OUTBOX_NOT_A_DATABASE"},
+    {"id": "E18-project-env", "path": "projects/poster/.env", "content": "SYNTHETIC_EXCLUDED_ENV_MARKER"},
+    {"id": "E19-project-vcs", "path": "projects/poster/.git/config", "content": "SYNTHETIC_EXCLUDED_VCS"},
+    {"id": "E20-project-history", "path": "projects/poster/.file-versions/sample/manifest.json", "content": "SYNTHETIC_EXCLUDED_HISTORY"},
+    {"id": "E21-project-path", "path": "projects/poster/.open-design/project.json", "content": "{\"baseDir\":\"/synthetic/user/source\",\"marker\":\"SYNTHETIC_EXCLUDED_PATH\"}"},
+    {"id": "E22-linked", "path": "linked-folder/notes.txt", "content": "SYNTHETIC_EXCLUDED_LINKED_FOLDER"},
+    {"id": "E23-draft", "path": "old-profile/Local Storage/draft.txt", "content": "SYNTHETIC_EXCLUDED_DRAFT"},
+    {"id": "E24-live", "path": "projects/poster/.live-artifacts/sample/data.json", "content": "SYNTHETIC_EXCLUDED_LIVE_DATA"},
+    {"id": "E25-project-mcp", "path": "projects/poster/.mcp.json", "content": "SYNTHETIC_EXCLUDED_PROJECT_MCP_MARKER"}
+  ],
+  "otherProjects": ["story", "local-only"],
+  "pendingAcceptance": [
+    {"id": "X04", "side": "old", "reason": "Real SQLite/WAL consistent snapshot, external-folder consent and mixed sensitive content review are not implemented in the fixture-only exporter."},
+    {"id": "X05", "side": "old", "reason": "Consent-scoped export cleanup and protected backup expiry require approved retention policy and a production recovery implementation."},
+    {"id": "U01-target", "side": "both", "reason": "Final upload consent must bind the verified target account and workspace before any project manifest leaves the device; the demo pairs after begin."},
+    {"id": "U04", "side": "next", "reason": "Receiver cannot establish semantic consent or detect all secrets embedded in otherwise supported project content."},
+    {"id": "R04", "side": "next", "reason": "Separate real accounts, shared-copy preservation, and concurrent membership revocation require isolated multi-identity acceptance."},
+    {"id": "D03", "side": "next", "reason": "Logical project deletion is not physical erasure of CAS, archive exports, logs, backups and all receipts."},
+    {"id": "T02", "side": "next", "reason": "Migration job, staging, ledger and receipt cleanup after approved retention is not implemented."},
+    {"id": "T03", "side": "next", "reason": "Restore from backup must respect deletion tombstones without resurrecting cloud data; no retention policy or backup exercise exists."}
+  ]
+}
