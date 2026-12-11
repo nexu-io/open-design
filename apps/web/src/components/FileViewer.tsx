@@ -9529,9 +9529,10 @@ function HtmlViewer({
   // Hosted OD also uses this transport: daemon URL-loaded HTML contains
   // a root-relative preview base, which cannot address a namespaced gateway.
   // The srcDoc pipeline obtains a scoped, prefix-aware base from the web client.
+  const shellHostedPreview = workbenchHost() !== undefined;
   const forceInline = useMemo(
-    () => workbenchHost() !== undefined || (typeof window === 'undefined' ? false : parseForceInline(window.location.search)),
-    [],
+    () => shellHostedPreview || (typeof window === 'undefined' ? false : parseForceInline(window.location.search)),
+    [shellHostedPreview],
   );
   const [activeCommentTarget, setActiveCommentTarget] = useState<PreviewCommentSnapshot | null>(null);
   const [hoveredCommentTarget, setHoveredCommentTarget] = useState<PreviewCommentSnapshot | null>(null);
@@ -10818,9 +10819,8 @@ function HtmlViewer({
   );
   useEffect(() => {
     if (
-      workspaceContext?.workspaceType !== 'team'
-      ||
-      useUrlLoadPreview
+      (!shellHostedPreview && workspaceContext?.workspaceType !== 'team')
+      || useUrlLoadPreview
       || authoredSrcDocBase !== false
       || effectiveScopedSrcDocPreviewBase
       || !workspaceActive
@@ -10844,6 +10844,7 @@ function HtmlViewer({
     file.name,
     projectId,
     projectResourceReadBlocked,
+    shellHostedPreview,
     srcDocPreviewBaseIdentity,
     useUrlLoadPreview,
     workspaceActive,
@@ -11296,6 +11297,7 @@ function HtmlViewer({
     usePoweredPreview,
   ]);
 
+  const useHostedCapability = shellHostedPreview && authoredSrcDocBase === false;
   useEffect(() => {
     setInlinedSource(null);
     if (useUrlLoadPreview) return;
@@ -11316,6 +11318,16 @@ function HtmlViewer({
     // document (the effect re-runs when the set lands).
     if ((projectRootAssetRefs || scopedRelativeAssetRefs) && projectFilePathSet === null) return;
     if (!relativeProjectAssetRefs && !projectRootAssetRefs) return;
+    // Hosted opaque-origin preview requests may read the existing scoped
+    // capability, but must not depend on a raw API call without shell auth.
+    // Preserve relative asset URLs (including CSS chunks and nested imports)
+    // under that capability rather than materializing them as raw URLs.
+    if (useHostedCapability) {
+      setInlinedSource(projectFilePathSet
+        ? normalizeRootRelativeProjectAssetRefs(assetInliningSource, file.name, projectFilePathSet)
+        : assetInliningSource);
+      return;
+    }
     let cancelled = false;
     void inlineRelativeAssets(
       assetInliningSource,
@@ -11332,6 +11344,7 @@ function HtmlViewer({
     };
   }, [
     assetInliningSource,
+    useHostedCapability,
     projectId,
     file.name,
     reloadKey,
@@ -11344,15 +11357,18 @@ function HtmlViewer({
     workspaceScopedSharedAssets,
   ]);
 
+  const hostedScopePending = shellHostedPreview && authoredSrcDocBase !== true
+    && (!effectiveScopedSrcDocPreviewBase || (projectRootAssetRefs && inlinedSource === null));
+  const readyPreviewSource = hostedScopePending ? null : previewSource;
   const srcDocBaseSeedHref = effectiveScopedSrcDocPreviewBase?.href
-    ?? previewRuntimeUrl(projectRawUrl(projectId, baseDirFor(file.name), workspaceContext));
+    ?? (hostedScopePending ? '' : previewRuntimeUrl(projectRawUrl(projectId, baseDirFor(file.name), workspaceContext)));
   const srcDocBaseSelectionIdentity = [
     srcDocPreviewBaseIdentity,
     sourceSnapshotRefreshKey,
     reloadKey,
     transportPreviewMeasurementDocumentEpoch,
     effectiveDeck ? 'deck' : 'html',
-    previewSource === null ? 'pending' : previewSourceFingerprint(previewSource),
+    readyPreviewSource === null ? 'pending' : previewSourceFingerprint(readyPreviewSource),
     srcDocBaseSeedHref,
   ].join('\0');
   const srcDocBaseSelectionRef = useRef({ identity: '', href: srcDocBaseSeedHref });
@@ -11384,15 +11400,16 @@ function HtmlViewer({
   const previewStorageScopeKey = previewStorageKey(sourceAuthorizationScopeKey, projectId, file.name);
   const candidateSrcDocTransport = useMemo(
     () => {
-      const sourceFingerprint = previewSource === null
+      const sourceFingerprint = readyPreviewSource === null
         ? null
-        : previewSourceFingerprint(previewSource);
+        : previewSourceFingerprint(readyPreviewSource);
       const cached = htmlPreviewSrcDocTransportState.get(srcDocTransportIdentity);
       // A remount can begin before its source fetch resolves. Reuse the last
       // complete transport for this exact file revision so React reattaches
       // the parked iframe without changing a single srcdoc byte.
       if (
         cached
+        && !hostedScopePending
         && (sourceFingerprint === null || cached.sourceFingerprint === sourceFingerprint)
       ) {
         cacheSrcDocTransport(srcDocTransportIdentity, cached);
@@ -11402,7 +11419,7 @@ function HtmlViewer({
       const entry: SrcDocTransportCacheEntry = {
         sourceFingerprint: sourceFingerprint ?? '',
         generation,
-        srcDoc: previewSource ? buildSrcdoc(previewSource, {
+        srcDoc: readyPreviewSource ? buildSrcdoc(readyPreviewSource, {
           motionPreview: true,
           previewStorage: Boolean(previewStorageScopeKey),
           deck: effectiveDeck,
@@ -11435,7 +11452,8 @@ function HtmlViewer({
       return entry;
     },
     [
-      previewSource,
+      readyPreviewSource,
+      hostedScopePending,
       effectiveDeck,
       srcDocTransportIdentity,
       previewStorageScopeKey,
@@ -18373,7 +18391,7 @@ function HtmlViewer({
                           <CenteredLoader label={t('fileViewer.loading')} />
                         </div>
                       ) : null}
-                      {!useUrlLoadPreview && previewSource === null ? (
+                      {!useUrlLoadPreview && readyPreviewSource === null ? (
                         // srcDoc-path twin of the cover above: while the
                         // preview content is still PENDING — the scoped-asset
                         // rewrite waiting on the project file list (deck on a

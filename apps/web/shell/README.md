@@ -50,7 +50,9 @@ new backend and not a replacement for the desktop application.
   product API namespace. The standalone path remains unchanged. First-party
   public assets are rewritten by the hosted build only. Hosted ordinary HTML
   previews use the existing srcDoc transport with a scoped, prefixed asset base
-  (the daemon's URL-loaded HTML base is root-relative). Shell routes outside
+  (the daemon's URL-loaded HTML base is root-relative). Personal and shared
+  previews wait for that existing capability before rendering relative assets;
+  this avoids unauthenticated browser-owned raw asset reads. Shell routes outside
   this product are not daemon endpoints.
 
 ## Build and deliver
