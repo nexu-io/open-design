@@ -57,9 +57,13 @@ function Read-Reg($path) {
 function Canonical-Reg($value) {
   if ($null -eq $value) { return 'null' }
   $keys = @()
-  foreach ($k in ($value.keys | Sort-Object path)) {
+  # Read-Reg returns hashtables; the request is a PSCustomObject. Avoid
+  # confusing the serialized fields 'keys'/'values' with IDictionary members.
+  $tree = if ($value -is [System.Collections.IDictionary]) { $value['keys'] } else { $value.keys }
+  foreach ($k in ($tree | Sort-Object path)) {
     $values = @()
-    foreach ($v in ($k.values | Sort-Object name)) {
+    $items = if ($k -is [System.Collections.IDictionary]) { $k['values'] } else { $k.values }
+    foreach ($v in ($items | Sort-Object name)) {
       $values += [ordered]@{name=$v.name.ToLowerInvariant(); kind=$v.kind; data=$v.data}
     }
     $keys += [ordered]@{path=$k.path.ToLowerInvariant(); values=$values}

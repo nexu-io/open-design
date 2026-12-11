@@ -174,6 +174,15 @@ describe("Windows in-place fixture: transaction and offline restore", () => {
     verifyFiles(f.paths.backup, oldFiles);
   });
 
+  it("recovers independently even if Next's executable is damaged or missing", () => {
+    const f = makeFixture();
+    f.migrate();
+    rmSync(join(f.paths.active, identity.next.exe));
+    f.recover();
+    f.checkOld();
+    expect(existsSync(join(f.paths.retained, identity.next.exe))).toBe(false);
+  });
+
   it("checks the backup before moving a current installation", () => {
     const f = makeFixture();
     f.migrate();
