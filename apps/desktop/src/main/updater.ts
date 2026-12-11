@@ -493,6 +493,10 @@ export function createDesktopUpdater(
   let state: DesktopUpdateState = DESKTOP_UPDATE_STATES.IDLE;
   let error: DesktopUpdateErrorSnapshot | undefined;
   let operation: Promise<unknown> = Promise.resolve();
+  // Bumped when a manual cache clear finishes. An install requested before
+  // that point targeted the package the clear deleted, so it must not report
+  // that package as missing.
+  let cacheClearGeneration = 0;
   let restoreStatePromise: Promise<DesktopUpdateStatusSnapshot | null> | null = null;
   let storeStateRestored = false;
   const sessionId = `${now().toISOString()}-${processPid}`;
@@ -1455,7 +1459,13 @@ export function createDesktopUpdater(
 
   return {
     checkForUpdates: (options) => serialized(() => checkForCandidate(options)),
-    clearCache: () => serialized(clearCacheAndResetState),
+    clearCache: () => serialized(async () => {
+      try {
+        return await clearCacheAndResetState();
+      } finally {
+        cacheClearGeneration += 1;
+      }
+    }),
     config,
     downloadUpdate: () => serialized(downloadUpdate),
     handle(action) {
@@ -1472,7 +1482,16 @@ export function createDesktopUpdater(
           return this.installUpdate();
       }
     },
-    installUpdate: (options) => serialized(() => installUpdate(options)),
+    installUpdate: (options) => {
+      const requestedGeneration = cacheClearGeneration;
+      return serialized(async () => {
+        if (requestedGeneration !== cacheClearGeneration) {
+          logUpdateEvent("install-superseded-by-cache-clear");
+          return snapshot();
+        }
+        return await installUpdate(options);
+      });
+    },
     recordLifecycle: (event) => recordUpdateLifecycle(installResult != null ? observationHandle : null, event),
     shouldAutoCheck: () => config.enabled && config.autoCheck,
     snapshot,
