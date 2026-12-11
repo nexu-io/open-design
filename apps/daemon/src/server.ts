@@ -16995,8 +16995,9 @@ export async function startServer({
       unregisterChatAgentEventSink();
       // Pi resolves `--model` at startup (exact id, fuzzy match, or another
       // provider's literal id), which can differ from what was requested.
-      // Record what it resolved so diagnostics and analytics name the model
-      // that actually ran, as the AMR preflight does.
+      // Record what it resolved so the run's diagnostics name the model that
+      // actually ran, as the AMR preflight does; analytics keep reading it
+      // only when the request pinned no explicit model.
       if (def.streamFormat === 'pi-rpc' && acpSession && 'getResolvedModel' in acpSession) {
         run.resolvedModelId = acpSession.getResolvedModel() ?? run.resolvedModelId;
       }
