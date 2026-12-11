@@ -108,6 +108,7 @@ Bu iş akışı açık ve genişletilebilir. OpenDesign, Apache 2.0 lisansıyla 
 | [Trae](https://www.trae.ai/) | ✅ Destekleniyor | `od mcp install trae` |
 | [Kimi CLI](https://github.com/MoonshotAI/kimi-cli) | ✅ Destekleniyor | `od mcp install kimi` |
 | [Kiro](https://kiro.dev) | ✅ Destekleniyor | `od mcp install kiro` |
+| [Factory Droid](https://docs.factory.ai/cli/configuration/mcp) | ✅ Destekleniyor | `od mcp install droid` |
 | [Pi Agent](https://github.com/badlogic/pi-mono) | ✅ Destekleniyor | `od mcp install pi` |
 | [Mistral Vibe CLI](https://github.com/mistralai/mistral-vibe) | ✅ Destekleniyor | `od mcp install vibe` |
 | [Hermes Agent](https://github.com/nousresearch/hermes-agent) | ✅ Destekleniyor | `od mcp install hermes` |
