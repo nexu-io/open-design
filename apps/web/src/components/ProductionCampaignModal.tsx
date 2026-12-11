@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { useI18n } from "../i18n";
 import { getOpenDesignHost } from "@open-design/host";
 import { openExternalUrl } from "../providers/registry";
+import { navigateCampaignTarget } from './touchpoint-navigation';
 import {
 	touchpointStaticActionsMatch,
 	type TouchpointStaticAction,
@@ -185,8 +186,7 @@ export async function dispatchProductionCampaignAction(
 		if (action.target.kind === "https")
 			navigated = await openExternalUrl(action.target.url);
 		else if (internalTarget) {
-			window.location.assign(internalTarget.href);
-			navigated = true;
+			navigated = await navigateCampaignTarget({ kind: 'internal', href: internalTarget.href });
 		}
 	} catch {
 		navigated = false;

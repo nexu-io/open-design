@@ -1,3 +1,4 @@
+import { hostedResourceUrl } from '../platform/hosted-runtime';
 import {
   useEffect,
   useRef,
@@ -32,7 +33,7 @@ function composioLogoUrl(
 ): string | null {
   const slug = composioLogoSlug(connector);
   if (!slug) return null;
-  return `/api/connectors/logos/${encodeURIComponent(slug)}?theme=${theme}`;
+  return hostedResourceUrl(`/api/connectors/logos/${encodeURIComponent(slug)}?theme=${theme}`);
 }
 
 /**

@@ -1,3 +1,4 @@
+import { hostedResourceUrl, legacyResourcePath, workbenchHost } from '../platform/hosted-runtime';
 import { prepareAmrWebUrl } from "./amr-web-intent";
 import {
   PUBLIC_FILE_MANUAL_REVOKE_REQUIRED,
@@ -457,7 +458,7 @@ export function codexPetSpritesheetUrl(pet: CodexPetSummary): string {
   // The daemon stamps an absolute path-prefix in `spritesheetUrl`; if
   // that prefix is empty (default), it is already a same-origin path
   // we can hand to <img src> or fetch() as-is.
-  return pet.spritesheetUrl;
+  return hostedResourceUrl(pet.spritesheetUrl);
 }
 
 // Body for POST /api/skills/import. Mirrors the contracts type but is
@@ -1457,6 +1458,17 @@ export async function openExternalUrl(url: string): Promise<boolean> {
     const opened = await openHostExternalUrl(targetUrl);
     if (opened.ok) return true;
   }
+  // A shell-hosted workbench must never ask the daemon to open a native
+  // desktop window. Keep outbound links in the browser.
+  if (workbenchHost()) {
+    const link = document.createElement('a');
+    link.href = targetUrl;
+    if (!['https:', 'http:'].includes(link.protocol)) return false;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.click();
+    return true;
+  }
   try {
     const resp = await fetch('/api/system/open-external', {
       method: 'POST',
@@ -1609,7 +1621,7 @@ function openConnectorAuthRedirect(authWindow: Window | null, redirectUrl: strin
     }
   }
   const opened = window.open(safeUrl, '_blank');
-  if (!opened) window.location.assign(safeUrl);
+  if (!opened && !workbenchHost()) window.location.assign(safeUrl);
 }
 
 function connectorAuthPage(authWindow: Window, title: string, body: string, maxWidth: number): HTMLElement {
@@ -2691,7 +2703,7 @@ function previewCapabilityHref(pathname: string): string {
   const runtimeHref = typeof globalThis.location?.href === 'string'
     ? globalThis.location.href
     : 'http://open-design.local/';
-  return new URL(pathname, runtimeHref).href;
+  return new URL(hostedResourceUrl(pathname), runtimeHref).href;
 }
 
 export async function fetchProjectPreviewBaseHref(
@@ -2736,11 +2748,12 @@ export async function renewProjectPreviewBaseScope(
 ): Promise<number | null> {
   try {
     const parsed = new URL(href, 'http://open-design.local');
+    const pathname = legacyResourcePath(parsed.pathname);
     const expectedPrefix = `/api/projects/${encodeURIComponent(projectId)}/preview/`;
-    if (!parsed.pathname.startsWith(expectedPrefix)) return null;
-    const scopeEnd = parsed.pathname.indexOf('/', expectedPrefix.length);
+    if (!pathname.startsWith(expectedPrefix)) return null;
+    const scopeEnd = pathname.indexOf('/', expectedPrefix.length);
     if (scopeEnd <= expectedPrefix.length) return null;
-    const scope = parsed.pathname.slice(expectedPrefix.length, scopeEnd);
+    const scope = pathname.slice(expectedPrefix.length, scopeEnd);
     if (!/^[A-Za-z0-9_-]{8,128}$/u.test(scope)) return null;
     const response = await fetch(
       `${expectedPrefix}${encodeURIComponent(scope)}/renew`,
@@ -3883,7 +3896,7 @@ import { LIBRARY_UPLOAD_MAX_BYTES, isLibraryUploadMimeAllowed } from '@open-desi
 
 /** Raw bytes URL for a library asset (image src / download href). */
 export function libraryAssetRawUrl(id: string): string {
-  return `/api/library/assets/${encodeURIComponent(id)}/raw`;
+  return hostedResourceUrl(`/api/library/assets/${encodeURIComponent(id)}/raw`);
 }
 
 /**
@@ -3892,7 +3905,7 @@ export function libraryAssetRawUrl(id: string): string {
  * Figma plugin.
  */
 export function libraryAssetFigmaUrl(id: string): string {
-  return `/api/library/assets/${encodeURIComponent(id)}/figma`;
+  return hostedResourceUrl(`/api/library/assets/${encodeURIComponent(id)}/figma`);
 }
 
 /**
@@ -3901,7 +3914,7 @@ export function libraryAssetFigmaUrl(id: string): string {
  * `outerHTML` as `text/html`.
  */
 export function libraryAssetElementUrl(id: string): string {
-  return `/api/library/assets/${encodeURIComponent(id)}/element`;
+  return hostedResourceUrl(`/api/library/assets/${encodeURIComponent(id)}/element`);
 }
 
 export interface LibraryAssetQuery {

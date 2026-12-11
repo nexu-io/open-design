@@ -194,6 +194,8 @@ const FALLBACK_I18N: I18nContextValue = {
 
 interface ProviderProps {
   initial?: Locale;
+  controlledLocale?: Locale;
+  onLocaleChange?: (locale: Locale) => void;
   children: ReactNode;
 }
 
@@ -209,8 +211,9 @@ export function isRtlLocale(locale: Locale): boolean {
   return RTL_LOCALES.includes(locale);
 }
 
-export function I18nProvider({ initial, children }: ProviderProps) {
-  const [locale, setLocaleState] = useState<Locale>(() => initial ?? detectInitialLocale());
+export function I18nProvider({ initial, controlledLocale, onLocaleChange, children }: ProviderProps) {
+  const [localLocale, setLocaleState] = useState<Locale>(() => initial ?? detectInitialLocale());
+  const locale = controlledLocale ?? localLocale;
 
   // Keep <html lang="…" dir="…"> in sync so screen readers and CSS hooks
   // pick the right language token and direction without each component
@@ -243,6 +246,7 @@ export function I18nProvider({ initial, children }: ProviderProps) {
   }, [locale]);
 
   const setLocale = useCallback((next: Locale) => {
+    if (onLocaleChange) { onLocaleChange(next); return; }
     setLocaleState(next);
     try {
       window.localStorage.setItem(LS_KEY, next);
@@ -252,7 +256,7 @@ export function I18nProvider({ initial, children }: ProviderProps) {
     } catch {
       /* ignore */
     }
-  }, []);
+  }, [onLocaleChange]);
 
   const t = useCallback(
     (key: DictKey, vars?: Record<string, string | number>): string => {

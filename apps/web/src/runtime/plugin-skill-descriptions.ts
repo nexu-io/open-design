@@ -1,3 +1,4 @@
+import { hostedResourceUrl } from '../platform/hosted-runtime';
 export interface PluginSkillDescriptionSource {
   key: string;
   assetPath: string | null;
@@ -24,7 +25,7 @@ export function normalizePluginSkillAssetPath(path: string | undefined): string 
 
 function pluginAssetUrl(pluginId: string, assetPath: string): string {
   const encodedPath = assetPath.split('/').map(encodeURIComponent).join('/');
-  return `/api/plugins/${encodeURIComponent(pluginId)}/asset/${encodedPath}`;
+  return hostedResourceUrl(`/api/plugins/${encodeURIComponent(pluginId)}/asset/${encodedPath}`);
 }
 
 function firstMarkdownParagraph(markdown: string): string {

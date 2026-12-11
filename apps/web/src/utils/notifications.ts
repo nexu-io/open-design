@@ -1,3 +1,4 @@
+import { workbenchHost } from '../platform/hosted-runtime';
 import { isOpenDesignHostAvailable, showHostWindow } from '@open-design/host';
 import type { Dict } from '../i18n/types';
 import type { NotificationsConfig } from '../types';
@@ -286,7 +287,7 @@ function notificationOptionsFor(
 async function showViaServiceWorker(
   opts: CompletionNotificationOpts,
 ): Promise<CompletionNotificationResult | null> {
-  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
+  if (workbenchHost() || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
   try {
     const registration = await navigator.serviceWorker.register(SERVICE_WORKER_URL);
     const readyRegistration = await navigator.serviceWorker.ready.catch(() => registration);

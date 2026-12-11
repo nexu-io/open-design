@@ -1,3 +1,4 @@
+import { workbenchHost } from '../platform/hosted-runtime';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Button, Textarea } from '@open-design/components';
 import type {
@@ -4285,7 +4286,7 @@ function getDisplayableGithubAccountLabel(connector: ConnectorDetail | null): st
 function openConnectorAuthorizationUrl(url: string | null): void {
   if (!url) return;
   const opened = window.open(url, '_blank');
-  if (!opened) window.location.assign(url);
+  if (!opened && !workbenchHost()) window.location.assign(url);
 }
 
 function formatDateTime(value: string): string {
