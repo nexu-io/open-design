@@ -47,6 +47,20 @@ describe('buildInlineMentionParts', () => {
     ]);
   });
 
+  it.each(['🧪-report.md', 'photo-🌻.png', 'résumé.md'])(
+    'restores a known file mention for %s without treating it as unknown',
+    (filename) => {
+      const entity: InlineMentionEntity = { id: filename, kind: 'file', label: filename };
+      const token = `@${filename}`;
+
+      expect(buildInlineMentionParts(`Review ${token} now`, [entity], { highlightUnknown: false })).toEqual([
+        { kind: 'text', text: 'Review ' },
+        { kind: 'mention', text: token, entity: { ...entity, token } },
+        { kind: 'text', text: ' now' },
+      ]);
+    },
+  );
+
   it('reuses the normalized mention index across draft updates', () => {
     let tokenReads = 0;
     const entities: InlineMentionEntity[] = Array.from({ length: 1_000 }, (_, index) => ({
