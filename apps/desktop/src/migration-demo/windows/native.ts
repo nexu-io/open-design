@@ -35,18 +35,18 @@ function validatedRoot(input: string) {
 
 class NativeHost implements WindowsHost {
   constructor(private root: string, private artifacts: Artifacts) {}
-  private call<T>(action: string, id?: EntryId, value?: Entry, expected?: Entry): T {
+  private call<T>(action: string, id?: EntryId, value?: Entry, expected?: Entry, mode?: "forward" | "restore"): T {
     // Fixed script only; data passed via stdin. Do not bypass execution policy.
     const systemRoot = process.env.SystemRoot;
     if (!systemRoot) throw new Error("Missing Windows system root");
     const powershell = join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
     const result = execFileSync(powershell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-File", bridge], {
-      input: JSON.stringify({ action, id, value, expected, root: this.root }), encoding: "utf8", timeout: 30_000, windowsHide: true,
+      input: JSON.stringify({ action, id, value, expected, mode, root: this.root, tempRoot: trueTemp() }), encoding: "utf8", timeout: 30_000, windowsHide: true,
     });
     return JSON.parse(result) as T;
   }
   read(id: EntryId): Entry { return this.call("read", id); }
-  write(id: EntryId, value: Entry, expected: Entry): void { this.call("write", id, value, expected); }
+  write(id: EntryId, value: Entry, expected: Entry, mode: "forward" | "restore"): void { this.call("write", id, value, expected, mode); }
   assertEligible(): void { this.call("eligible"); }
   assertIdle(): void { this.call("idle"); }
   installStage(version: Version, target: string): void {
@@ -92,7 +92,7 @@ function init(artifactDir: string, desktop: boolean) {
   const entries = plannedEntries(paths.active, "old", true, desktop);
   // Initial fixture creation only; on failure use the disposable VM snapshot.
   for (const id of entryIds) {
-    if (entries[id] !== null) host.write(id, entries[id], null);
+    if (entries[id] !== null) host.write(id, entries[id], null, "forward");
     if (!sameEntry(host.read(id), entries[id])) throw new Error("Fixture initial readback failed: " + id);
   }
   writeFileSync(join(root, "local-project.txt"), "Synthetic project; no upload or cloud login.\n", { flag: "wx" });

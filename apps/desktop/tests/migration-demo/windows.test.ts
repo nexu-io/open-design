@@ -23,6 +23,7 @@ class SimulatedWindows implements WindowsHost {
   badStage = false;
   busy = false;
   conflict = false;
+  conflictDuringProtocolWrite = false;
   failRestore = false;
   constructor(readonly root: string) {
     mkdirSync(join(root, "HKCU"));
@@ -46,9 +47,16 @@ class SimulatedWindows implements WindowsHost {
     if ("bytes" in value && value.bytes) writeFileSync(this.entryPath(id), Buffer.from(value.bytes, "base64"));
     else writeFileSync(this.entryPath(id), JSON.stringify(value, null, 2) + "\n");
   }
-  write(id: EntryId, value: Entry, expected: Entry): void {
+  write(id: EntryId, value: Entry, expected: Entry, mode: "forward" | "restore"): void {
     if (!sameEntry(this.read(id), expected)) throw new Error("owner changed before write");
     this.writes.push(id);
+    if (mode === "forward" && id === "nextProtocol" && this.conflictDuringProtocolWrite) {
+      this.conflict = true;
+      throw new Error("machine default conflict during registration");
+    }
+    if (mode === "forward" && this.conflict && (id === "oldProtocol" || id === "nextProtocol")) {
+      throw new Error("machine default conflict");
+    }
     if (this.failWrite === id) {
       this.failWrite = undefined;
       // Simulate partial registry writes and abrupt loss of a shortcut.
@@ -163,6 +171,23 @@ describe("Windows in-place fixture: transaction and offline restore", () => {
     expect(existsSync(f.paths.journal)).toBe(false);
     expect(f.host.writes).toEqual([]);
     verifyFiles(f.paths.active, oldFiles);
+  });
+
+  it("compensates the owned HKCU entries when a protected/machine default appears mid-commit", () => {
+    const f = makeFixture();
+    f.host.conflictDuringProtocolWrite = true;
+    expect(f.migrate).toThrow("machine default conflict during registration");
+    expect(f.host.conflict).toBe(true); // external default is untouched
+    f.checkOld();
+  });
+
+  it("can restore after commit when a protected/machine default appears, without changing it", () => {
+    const f = makeFixture();
+    f.migrate();
+    f.host.conflict = true;
+    f.recover();
+    expect(f.host.conflict).toBe(true);
+    f.checkOld();
   });
 
   it("does not overwrite a foreign owner after commit", () => {

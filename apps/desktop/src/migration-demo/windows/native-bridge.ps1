@@ -4,10 +4,12 @@ $ErrorActionPreference = 'Stop'
 [Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $request = ConvertFrom-Json ([Console]::In.ReadToEnd())
+# Node already resolves and validates the OS temp directory (including a
+# possible junction); do not independently select a different TEMP/TMP.
 $root = Get-Item -LiteralPath $request.root -Force
 if (!$root.PSIsContainer -or $root.Name -notmatch '^od-inplace-win-poc-[A-Za-z0-9]+$' -or
     ($root.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
-    $root.Parent.FullName -ine (Get-Item -LiteralPath ([IO.Path]::GetTempPath())).FullName -or
+    $root.Parent.FullName -ine $request.tempRoot -or
     !(Test-Path -LiteralPath (Join-Path $root.FullName 'fixture.json') -PathType Leaf)) { throw 'Not a disposable fixture' }
 $registry = @{
   oldUninstall = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\OD-Inplace-Windows-PoC'
@@ -18,17 +20,19 @@ $registry = @{
   nextProtocol = 'Software\Classes\openmotion'
 }
 $cu = [Microsoft.Win32.RegistryKey]::OpenBaseKey('CurrentUser', 'Registry64')
-function Assert-ProtocolAvailable {
+function Assert-ProtocolAvailable($schemes) {
   # Never steal another user's/machine's registered handler. For HKCU the
   # transaction separately checks and snapshots the exact tree before writing.
   foreach ($view in @('Registry64', 'Registry32')) {
     $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', $view)
     try {
-      foreach ($scheme in @('openmotion','od-inplace-poc')) {
+      foreach ($scheme in $schemes) {
         $key = $machine.OpenSubKey("Software\Classes\$scheme")
         if ($null -ne $key) { $key.Close(); throw 'Machine protocol already registered' }
-        $key = $cu.OpenSubKey("Software\Microsoft\Windows\Shell\Associations\UrlAssociations\$scheme\UserChoice")
-        if ($null -ne $key) { $key.Close(); throw 'Existing user protocol choice' }
+        foreach ($choice in @('UserChoice','UserChoiceLatest')) {
+          $key = $cu.OpenSubKey("Software\Microsoft\Windows\Shell\Associations\UrlAssociations\$scheme\$choice")
+          if ($null -ne $key) { $key.Close(); throw 'Existing user protocol choice' }
+        }
       }
     } finally { $machine.Close() }
   }
@@ -38,9 +42,9 @@ function Get-RegTree($key, $relative) {
   foreach ($name in $key.GetValueNames()) {
     $kind = $key.GetValueKind($name).ToString()
     if ($kind -notin @('String','DWord')) { throw 'Unsupported registry value type' }
-    $values += @{name=$name; kind=$kind; data=$key.GetValue($name)}
+    $values += [pscustomobject]@{name=$name; kind=$kind; data=$key.GetValue($name)}
   }
-  @{path=$relative; values=$values}
+  [pscustomobject]@{path=$relative; values=$values}
   foreach ($child in $key.GetSubKeyNames()) {
     $sub = $key.OpenSubKey($child)
     try {
@@ -52,18 +56,16 @@ function Get-RegTree($key, $relative) {
 function Read-Reg($path) {
   $key = $cu.OpenSubKey($path)
   if ($null -eq $key) { return $null }
-  try { return @{keys=@(Get-RegTree $key '')} } finally { $key.Close() }
+  try { return [pscustomobject]@{keys=@(Get-RegTree $key '')} } finally { $key.Close() }
 }
 function Canonical-Reg($value) {
   if ($null -eq $value) { return 'null' }
   $keys = @()
-  # Read-Reg returns hashtables; the request is a PSCustomObject. Avoid
-  # confusing the serialized fields 'keys'/'values' with IDictionary members.
-  $tree = if ($value -is [System.Collections.IDictionary]) { $value['keys'] } else { $value.keys }
-  foreach ($k in ($tree | Sort-Object path)) {
+  # Both actual and expected records are PSCustomObjects. Use explicit
+  # property expressions so enumeration order cannot affect Windows PS 5.1.
+  foreach ($k in ($value.keys | Sort-Object -Property { $_.path.ToLowerInvariant() })) {
     $values = @()
-    $items = if ($k -is [System.Collections.IDictionary]) { $k['values'] } else { $k.values }
-    foreach ($v in ($items | Sort-Object name)) {
+    foreach ($v in ($k.values | Sort-Object -Property { $_.name.ToLowerInvariant() })) {
       $values += [ordered]@{name=$v.name.ToLowerInvariant(); kind=$v.kind; data=$v.data}
     }
     $keys += [ordered]@{path=$k.path.ToLowerInvariant(); values=$values}
@@ -98,8 +100,8 @@ function Link-Path($id) {
   return Join-Path $dir 'Open Design Migration PoC.lnk'
 }
 function Read-Link($path) {
-  if (!(Test-Path -LiteralPath $path)) { return $null }
-  $info = Get-Item -LiteralPath $path -Force
+  try { $info = Get-Item -LiteralPath $path -Force -ErrorAction Stop }
+  catch [System.Management.Automation.ItemNotFoundException] { return $null }
   if ($info.PSIsContainer -or ($info.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Unsafe shortcut' }
   $link = $shell.CreateShortcut($path)
   return @{
@@ -134,7 +136,7 @@ function Write-Link($path, $value, $expected) {
 }
 try {
   $result = $null
-  if ($request.action -eq 'eligible') { Assert-ProtocolAvailable }
+  if ($request.action -eq 'eligible') { Assert-ProtocolAvailable @('openmotion','od-inplace-poc') }
   elseif ($request.action -eq 'idle') {
     # Stubs have no background processes. Fail closed, never kill by name.
     if (Get-Process -Name 'Open Design Migration PoC','OpenMotion Migration PoC','Uninstall Old PoC','Uninstall Next PoC' -ErrorAction SilentlyContinue) { throw 'Close the fixture app first' }
@@ -142,7 +144,13 @@ try {
   elseif ($registry.ContainsKey($request.id)) {
     if ($request.action -eq 'read') { $result = Read-Reg $registry[$request.id] }
     elseif ($request.action -eq 'write') {
-      if ($request.id -in @('oldProtocol','nextProtocol') -and $null -ne $request.value) { Assert-ProtocolAvailable }
+      if ($request.mode -notin @('forward','restore')) { throw 'Unknown write mode' }
+      # Restore only compensates the owned HKCU tree with compare-before-write;
+      # an unrelated machine/default registration must not block that cleanup.
+      if ($request.mode -eq 'forward' -and $null -ne $request.value) {
+        if ($request.id -eq 'oldProtocol') { Assert-ProtocolAvailable @('od-inplace-poc') }
+        if ($request.id -eq 'nextProtocol') { Assert-ProtocolAvailable @('openmotion') }
+      }
       Write-Reg $registry[$request.id] $request.value $request.expected
     } else { throw 'Unknown registry operation' }
   }
@@ -150,8 +158,14 @@ try {
     $shell = New-Object -ComObject WScript.Shell
     $path = Link-Path $request.id
     if ($request.action -eq 'read') { $result = Read-Link $path }
-    elseif ($request.action -eq 'write') { Write-Link $path $request.value $request.expected }
+    elseif ($request.action -eq 'write') {
+      if ($request.mode -notin @('forward','restore')) { throw 'Unknown write mode' }
+      Write-Link $path $request.value $request.expected
+    }
     else { throw 'Unknown shortcut operation' }
   } else { throw 'Unknown fixture operation' }
-  ConvertTo-Json -InputObject $result -Depth 20 -Compress
+  # Windows PowerShell 5.1 may emit nothing for a top-level null. The
+  # native caller expects one valid JSON response for every operation.
+  if ($null -eq $result) { [Console]::WriteLine('null') }
+  else { [Console]::WriteLine((ConvertTo-Json -InputObject $result -Depth 20 -Compress)) }
 } finally { $cu.Close() }

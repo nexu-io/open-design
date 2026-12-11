@@ -7,7 +7,7 @@ export type Digests = Record<string, string>;
 export interface WindowsHost {
   // Native adapter operates only on the fixed, isolated PoC entrance IDs.
   read(id: EntryId): Entry;
-  write(id: EntryId, value: Entry, expected: Entry): void;
+  write(id: EntryId, value: Entry, expected: Entry, mode: "forward" | "restore"): void;
   assertEligible(): void;
   assertIdle(): void;
   installStage(version: "old" | "next", target: string): void;
@@ -89,7 +89,9 @@ export function withLock<T>(paths: Paths, action: () => T): T {
 
 function restoreLocked(paths: Paths, host: WindowsHost, journal: Journal, reopen: boolean) {
   host.assertIdle();
-  host.assertEligible();
+  // Eligibility is a forward-only gate. If a protected default/machine
+  // handler appeared mid-commit, compensate our own HKCU entries without
+  // touching that external state. Actual foreign HKCU owners still block.
   // Check all touched entrances before moving files. Never overwrite a new
   // foreign owner (e.g. another openmotion registration) during compensation.
   for (const id of journal.intents) {
@@ -106,7 +108,7 @@ function restoreLocked(paths: Paths, host: WindowsHost, journal: Journal, reopen
     phase(paths, journal, "restore-intent:" + id);
     const current = host.read(id);
     if (!recoverableEntry(current, journal.before[id], journal.after[id])) throw new Error("Entrance owner changed: " + id);
-    if (!sameEntry(current, journal.before[id])) host.write(id, journal.before[id], current);
+    if (!sameEntry(current, journal.before[id])) host.write(id, journal.before[id], current, "restore");
     if (!sameEntry(host.read(id), journal.before[id])) throw new Error("Restore readback mismatch: " + id);
     phase(paths, journal, "restore-done:" + id);
   }
@@ -170,7 +172,7 @@ export function takeover(paths: Paths, host: WindowsHost, windowsSlot: string, o
         if (!sameEntry(current, before[id])) throw new Error("Entrance changed: " + id);
         journal.intents.push(id);
         phase(paths, journal, "write-intent:" + id);
-        host.write(id, after[id], current);
+        host.write(id, after[id], current, "forward");
         if (!sameEntry(host.read(id), after[id])) throw new Error("Entrance readback mismatch: " + id);
         phase(paths, journal, "write-done:" + id);
       }

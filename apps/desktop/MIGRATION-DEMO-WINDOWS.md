@@ -93,4 +93,6 @@ SmartScreen/MOTW, uninstall/repair, custom installation paths and N→N+1
 updates are not established by compilation or simulated tests. The journal is
 file-synced and atomically renamed; Win32 directory flush and OS-wide updater/
 installer arbitration are production work. The PoC deliberately stops on
-unknown ownership or a protected choice; it never writes UserChoice.
+unknown HKCU ownership or a protected choice during forward takeover. Restore
+compensates only our own entries even if external machine/default registrations
+appear later; it never modifies UserChoice, UserChoiceLatest, or HKLM.
