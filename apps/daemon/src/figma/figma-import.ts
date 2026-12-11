@@ -20,6 +20,7 @@ import {
   type FigmaNode,
 } from '../plugins/atoms/figma-extract.js';
 import { decodeFigFile } from './fig-decode.js';
+import { decodePenFile, type PenVariable } from './pen-decode.js';
 
 export interface FigmaImportOptions {
   /** Absolute staging root; the snapshot lands under `<cwd>/<subdir>/`. */
@@ -38,6 +39,7 @@ const DEFAULT_SUBDIR = 'figma';
 const DEFAULT_ASSET_MAX = 12 * 1024 * 1024;
 const MAX_CONTEXT_COLORS = 24;
 const MAX_CONTEXT_COMPONENTS = 30;
+const MAX_CONTEXT_VARIABLES = 60;
 
 /**
  * Decode `.fig` bytes fully offline and write the canonical snapshot.
@@ -48,21 +50,97 @@ export async function importFigmaFromBytes(
   bytes: Uint8Array,
   opts: FigmaImportOptions,
 ): Promise<FigmaImportResult> {
+  const decoded = await decodeFigFile(bytes);
+  return await writeDesignSnapshot(decoded, opts, {
+    format: FORMATS.fig,
+    unsupported: [],
+    meta: { container: decoded.source, figMeta: decoded.meta ?? null },
+  });
+}
+
+/**
+ * Parse a Pencil `.pen` document (plain JSON) and write the same snapshot a
+ * `.fig` import writes. The original document is kept as `source.pen`, since
+ * flex layout and other properties without a REST equivalent live only there,
+ * and every variable is written to `variables.json`.
+ */
+export async function importPenFromBytes(
+  bytes: Uint8Array,
+  opts: FigmaImportOptions,
+): Promise<FigmaImportResult> {
+  const pen = decodePenFile(bytes);
+  return await writeDesignSnapshot(
+    { ...pen, images: new Map(), thumbnail: null },
+    { ...opts, label: opts.label ?? 'pencil-import' },
+    {
+      format: FORMATS.pen,
+      unsupported: pen.unsupportedNodes,
+      variables: pen.variables,
+      sourceFile: { name: 'source.pen', bytes },
+      meta: { penVersion: pen.version },
+    },
+  );
+}
+
+interface SnapshotFormat {
+  inventorySource: FigmaInventory['source'];
+  metaSource: string;
+  /** Title prefix in DESIGN-context.md and the noun in the suggested prompt. */
+  kind: string;
+  extension: string;
+}
+
+const FORMATS = {
+  fig: { inventorySource: 'fig-file', metaSource: 'offline-fig', kind: 'Figma', extension: '.fig' },
+  pen: { inventorySource: 'pen-file', metaSource: 'offline-pen', kind: 'Pencil', extension: '.pen' },
+} satisfies Record<string, SnapshotFormat>;
+
+interface DecodedDesign {
+  document: FigmaApiNode | null;
+  images: Map<string, Uint8Array>;
+  thumbnail: Uint8Array | null;
+  fonts: Array<{ family: string; styles: string[] }>;
+  warnings: string[];
+  decoded: boolean;
+  nodeCount: number;
+}
+
+interface SnapshotExtras {
+  format: SnapshotFormat;
+  unsupported: Array<{ id: string; type: string; reason: string }>;
+  variables?: PenVariable[];
+  sourceFile?: { name: string; bytes: Uint8Array };
+  meta: Record<string, unknown>;
+}
+
+async function writeDesignSnapshot(
+  decoded: DecodedDesign,
+  opts: FigmaImportOptions,
+  extras: SnapshotExtras,
+): Promise<FigmaImportResult> {
   const cwd = path.resolve(opts.cwd);
   const subdir = opts.subdir ?? DEFAULT_SUBDIR;
   const label = opts.label ?? 'figma-import';
   const assetMaxBytes = opts.assetMaxBytes ?? DEFAULT_ASSET_MAX;
-
-  const decoded = await decodeFigFile(bytes);
+  const { format } = extras;
 
   // Flatten the rebuilt document with the shared walker so the offline tree
   // and the REST tree are byte-for-byte the same shape on disk.
   const tree: FigmaNode[] = [];
-  const unsupported: Array<{ id: string; type: string; reason: string }> = [];
+  const unsupported = [...extras.unsupported];
   if (decoded.document) {
     walkNode(decoded.document, undefined, tree, unsupported);
   }
   const tokens = liftTokens(tree);
+  // Named color variables become named color tokens, so the generated design
+  // system keeps the author's names instead of only raw values.
+  for (const variable of extras.variables ?? []) {
+    if (variable.type !== 'color' || typeof variable.value !== 'string') continue;
+    const value = variable.value.toLowerCase();
+    const existing = tokens.colors.find((token) => token.value.toLowerCase() === value);
+    if (existing) existing.name = variable.name;
+    else tokens.colors.push({ kind: 'color', value, name: variable.name, sources: [`variable:${variable.name}`], usage: [] });
+  }
 
   const figmaDir = path.join(cwd, subdir);
   const assetsDir = path.join(figmaDir, 'assets');
@@ -75,6 +153,15 @@ export async function importFigmaFromBytes(
   written.push(rel(path.join(figmaDir, 'tree.json')));
   await writeJson(path.join(figmaDir, 'tokens.json'), tokens);
   written.push(rel(path.join(figmaDir, 'tokens.json')));
+  if (extras.variables) {
+    await writeJson(path.join(figmaDir, 'variables.json'), extras.variables);
+    written.push(rel(path.join(figmaDir, 'variables.json')));
+  }
+  if (extras.sourceFile) {
+    const file = path.join(figmaDir, extras.sourceFile.name);
+    await fsp.writeFile(file, extras.sourceFile.bytes);
+    written.push(rel(file));
+  }
 
   // Embedded assets (the ZIP `images/` blobs). Even unreferenced ones are
   // useful to the agent, so we lift them all up to the cap.
@@ -97,26 +184,28 @@ export async function importFigmaFromBytes(
     written.push(thumbnailPath);
   }
 
-  const inventory = buildInventory(decoded, tree, tokens, assetCount);
+  const inventory = buildInventory(decoded, tree, tokens, assetCount, format.inventorySource);
 
-  const contextMd = renderDesignContext({ label, inventory, tree, tokens, thumbnailPath, notes: opts.notes });
+  const contextMd = renderDesignContext({
+    label, inventory, tree, tokens, thumbnailPath, notes: opts.notes, format,
+    variables: extras.variables, sourcePath: extras.sourceFile ? `${subdir}/${extras.sourceFile.name}` : undefined,
+  });
   const contextFile = path.join(figmaDir, 'DESIGN-context.md');
   await fsp.writeFile(contextFile, contextMd, 'utf8');
   const contextPath = rel(contextFile);
   written.push(contextPath);
 
   const meta = {
-    source: 'offline-fig' as const,
+    source: format.metaSource,
     label,
     decoded: decoded.decoded,
-    container: decoded.source,
+    ...extras.meta,
     nodeCount: decoded.nodeCount,
     assetCount,
     hasThumbnail: Boolean(thumbnailPath),
     fonts: decoded.fonts,
     unsupportedNodes: unsupported,
     warnings: decoded.warnings,
-    figMeta: decoded.meta ?? null,
     exportedAt: new Date().toISOString(),
   };
   await writeJson(path.join(figmaDir, 'meta.json'), meta);
@@ -127,7 +216,7 @@ export async function importFigmaFromBytes(
     files: written,
     inventory,
     contextPath,
-    suggestedPrompt: buildSuggestedPrompt(label, inventory, contextPath, thumbnailPath, opts.notes),
+    suggestedPrompt: buildSuggestedPrompt(format, label, inventory, contextPath, thumbnailPath, opts.notes),
     label,
   };
   if (thumbnailPath) result.thumbnailPath = thumbnailPath;
@@ -139,10 +228,11 @@ export async function importFigmaFromBytes(
 // ---------------------------------------------------------------------------
 
 function buildInventory(
-  decoded: Awaited<ReturnType<typeof decodeFigFile>>,
+  decoded: DecodedDesign,
   tree: FigmaNode[],
   tokens: ReturnType<typeof liftTokens>,
   assetCount: number,
+  source: FigmaInventory['source'],
 ): FigmaInventory {
   let pageCount = 0;
   let frameCount = 0;
@@ -155,7 +245,7 @@ function buildInventory(
   const colors = tokens.colors.map((c) => c.value).slice(0, MAX_CONTEXT_COLORS);
   return {
     decoded: decoded.decoded,
-    source: 'fig-file',
+    source,
     nodeCount: decoded.nodeCount,
     pageCount,
     frameCount,
@@ -175,12 +265,15 @@ interface ContextArgs {
   tokens: ReturnType<typeof liftTokens>;
   thumbnailPath?: string | undefined;
   notes?: string | undefined;
+  format: SnapshotFormat;
+  variables?: PenVariable[] | undefined;
+  sourcePath?: string | undefined;
 }
 
 const COMPONENT_NAME_RE = /(button|card|modal|dialog|input|nav|tab|menu|toast|badge|avatar|table|list|toolbar|sidebar|header|footer|chip|tooltip|dropdown|accordion|banner|hero|form|field)/i;
 
 function renderDesignContext(args: ContextArgs): string {
-  const { label, inventory, tree, tokens, thumbnailPath, notes } = args;
+  const { label, inventory, tree, tokens, thumbnailPath, notes, format, variables, sourcePath } = args;
   const componentNames = Array.from(
     new Set(tree.filter((n) => COMPONENT_NAME_RE.test(n.name)).map((n) => n.name.trim())),
   ).slice(0, MAX_CONTEXT_COMPONENTS);
@@ -188,16 +281,18 @@ function renderDesignContext(args: ContextArgs): string {
   const colors = tokens.colors.slice(0, MAX_CONTEXT_COLORS).map((c) => `- \`${c.value}\`${c.name ? ` — ${c.name}` : ''}`);
 
   const lines: string[] = [
-    `# Figma import: ${label}`,
+    `# ${format.kind} import: ${label}`,
     '',
     inventory.decoded
-      ? 'Decoded fully offline from the `.fig` (no Figma account). This is the binding visual contract for anything built from it — use the real tokens, type, spacing, and assets below rather than re-inventing them.'
+      ? `Decoded fully offline from the \`${format.extension}\`${format.extension === '.fig' ? ' (no Figma account)' : ''}. This is the binding visual contract for anything built from it — use the real tokens, type, spacing, and assets below rather than re-inventing them.`
       : 'Only the embedded assets and preview could be recovered from this `.fig` (the node tree did not decode). Build from the thumbnail and assets, and ask for a fresh export or a screenshot if more fidelity is needed.',
     '',
     '## Snapshot',
     '',
     `- Tree: \`figma/tree.json\` (${inventory.nodeCount} nodes)`,
     `- Tokens: \`figma/tokens.json\``,
+    ...(variables ? [`- Variables: \`figma/variables.json\` (${variables.length})`] : []),
+    ...(sourcePath ? [`- Source: \`${sourcePath}\` — the original document; read it for flex layout (gap, padding, alignment) and properties the tree omits`] : []),
     `- Assets: \`figma/assets/\` (${inventory.assetCount} files)`,
     thumbnailPath ? `- Preview: \`${thumbnailPath}\` — treat as visual ground truth` : '- Preview: none shipped in this file',
     '',
@@ -215,6 +310,12 @@ function renderDesignContext(args: ContextArgs): string {
     '',
     colors.length ? colors.join('\n') : '_No color tokens lifted._',
     '',
+    ...(variables && variables.length ? [
+      '## Variables',
+      '',
+      ...variables.slice(0, MAX_CONTEXT_VARIABLES).map((v) => `- \`${v.name}\` (${v.type}) = \`${JSON.stringify(v.value)}\`${v.themed ? ' — themed' : ''}`),
+      '',
+    ] : []),
     '## Type',
     '',
     fonts.length ? fonts.join('\n') : '_No fonts referenced._',
@@ -230,6 +331,7 @@ function renderDesignContext(args: ContextArgs): string {
 }
 
 function buildSuggestedPrompt(
+  format: SnapshotFormat,
   label: string,
   inventory: FigmaInventory,
   contextPath: string,
@@ -237,7 +339,7 @@ function buildSuggestedPrompt(
   notes: string | undefined,
 ): string {
   const parts: string[] = [
-    `I imported the Figma file "${label}". The decoded design snapshot is in \`${path.dirname(contextPath)}/\` — read \`${contextPath}\` first for the inventory, tokens, and components.`,
+    `I imported the ${format.kind} file "${label}". The decoded design snapshot is in \`${path.dirname(contextPath)}/\` — read \`${contextPath}\` first for the inventory, tokens, and components.`,
     thumbnailPath
       ? `Use \`${thumbnailPath}\` as the visual ground truth and \`figma/assets/\` for any embedded logos/icons (don't redraw them).`
       : '',

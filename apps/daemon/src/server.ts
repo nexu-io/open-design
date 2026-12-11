@@ -520,7 +520,8 @@ import { resolveOpenCodeEditBaseDirs } from './runtimes/opencode-permissions.js'
 import { createAgentStderrVisibilityFilter } from './amr-stderr-filter.js';
 import { createQoderStreamHandler } from './runtimes/qoder-stream.js';
 import { subscribe as subscribeFileEvents } from './project-watchers.js';
-import { importFigmaFromBytes } from './figma/figma-import.js';
+import { importFigmaFromBytes, importPenFromBytes } from './figma/figma-import.js';
+import { isPenDocument } from './figma/pen-decode.js';
 import { renderDesignSystemPreview } from './design-systems/preview.js';
 import { renderDesignSystemShowcase } from './design-systems/showcase.js';
 import { createChatRunService } from './runtimes/runs.js';
@@ -9324,11 +9325,9 @@ export async function startServer({
 
         const projectRoot = resolveProjectDir(PROJECTS_DIR, req.params.id, project.metadata);
         const notes = typeof body.notes === 'string' ? body.notes : undefined;
-        const result = await importFigmaFromBytes(req.file.buffer, {
-          cwd: projectRoot,
-          label: decodeMultipartFilename(req.file.originalname || 'figma-import.fig'),
-          notes,
-        });
+        const label = decodeMultipartFilename(req.file.originalname || 'figma-import.fig');
+        const importBytes = isPenDocument(req.file.buffer, label) ? importPenFromBytes : importFigmaFromBytes;
+        const result = await importBytes(req.file.buffer, { cwd: projectRoot, label, notes });
         return res.json(result);
       } catch (caught) {
         return sendApiError(
