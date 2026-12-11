@@ -3667,6 +3667,10 @@ export const zhCN: Dict = {
   "fileViewer.exportFailedTitle": "导出失败",
   "fileViewer.exportFailedDescription": "本次导出未完成，请重新尝试。",
   "fileViewer.exportDone": "导出完成",
+  "fileViewer.exportDownloadStarted": "下载已开始：{filename}",
+  "fileViewer.exportSaved": "已保存：{filename}",
+  "fileViewer.exportPdfOpened": "已打开打印/导出窗口",
+  "fileViewer.exportPdfOpenedDetails": "请在该窗口中选择“另存为 PDF”以完成导出 — 在此之前不会保存任何内容。",
   "fileViewer.exportImageFailed":
     "图片捕获失败，请重试或使用浏览器的截图工具。",
   "fileViewer.exportImageModalSubtitle":

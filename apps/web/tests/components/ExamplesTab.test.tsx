@@ -23,6 +23,8 @@ vi.mock('../../src/runtime/exports', () => ({
   exportAsHtml: vi.fn(),
   exportAsPdf: vi.fn(),
   exportAsZip: vi.fn(),
+  // Faithful for the slug-safe titles these tests use ('live-dashboard').
+  safeFilename: (name: string, fallback: string) => name || fallback,
   openSandboxedPreviewInNewTab: vi.fn(),
 }));
 

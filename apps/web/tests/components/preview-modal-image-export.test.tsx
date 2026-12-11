@@ -25,6 +25,9 @@ vi.mock('../../src/runtime/exports', () => ({
   exportAsZip: vi.fn(),
   openSandboxedPreviewInNewTab: vi.fn(),
   requestPreviewSnapshot: requestPreviewSnapshotMock,
+  // Faithful for the slug-safe titles these tests use ('Sample' → 'Sample').
+  safeFilename: (name: string, fallback: string) =>
+    (name || fallback).replace(/[^\w.\-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || fallback,
 }));
 
 const baseProps = {

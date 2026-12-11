@@ -6,8 +6,17 @@ import {
   localizeSkillPrompt,
 } from '../i18n/content';
 import type { Dict } from '../i18n/types';
+import { createPortal } from 'react-dom';
 import { fetchSkillExample } from '../providers/registry';
-import { exportAsHtml, exportAsPdf, exportAsZip } from '../runtime/exports';
+import { exportAsHtml, exportAsPdf, exportAsZip, safeFilename } from '../runtime/exports';
+import {
+  exportDownloadStartedToast,
+  exportPdfOpenedToast,
+  exportPreparingToast,
+  exportSavedToast,
+  type ExportFeedbackToastState,
+} from './export-feedback-toast';
+import { TopStackedToast } from './share/TopStackedToast';
 import { buildSrcdoc } from '../runtime/srcdoc';
 import type { SkillSummary, Surface } from '../types';
 import { Icon } from './Icon';
@@ -527,6 +536,10 @@ function ExampleCard({
   const { locale, t } = useI18n();
   const [hovered, setHovered] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  // Success/preparing feedback for the share-menu exports below (#1236):
+  // these used to complete silently. See ./export-feedback-toast for the
+  // copy rules shared with PreviewModal.
+  const [exportToast, setExportToast] = useState<ExportFeedbackToastState | null>(null);
   const [intersected, setIntersected] = useState(false);
   const shareRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -696,9 +709,24 @@ function ExampleCard({
                   type="button"
                   className="share-menu-item"
                   role="menuitem"
-                  onClick={() => {
+                  onClick={async () => {
                     setShareOpen(false);
-                    exportAsPdf(html, exportTitle, { deck: isDeck });
+                    if (!html) return;
+                    setExportToast(exportPreparingToast(t));
+                    try {
+                      await exportAsPdf(html, exportTitle, { deck: isDeck });
+                      // The export hands the user a print/export window;
+                      // nothing is saved until they save from it, so the
+                      // toast says exactly that.
+                      setExportToast(exportPdfOpenedToast(t));
+                    } catch (error) {
+                      console.warn('[ExamplesTab] PDF export failed:', error);
+                      setExportToast({
+                        message: t('fileViewer.exportFailedTitle'),
+                        details: t('fileViewer.exportFailedDescription'),
+                        tone: 'error',
+                      });
+                    }
                   }}
                 >
                   <span className="share-menu-icon">📄</span>
@@ -715,10 +743,21 @@ function ExampleCard({
                   role="menuitem"
                   onClick={async () => {
                     setShareOpen(false);
+                    if (!html) return;
+                    setExportToast(exportPreparingToast(t));
                     try {
-                      await exportAsZip(html, exportTitle);
+                      const result = await exportAsZip(html, exportTitle);
+                      const filename = `${safeFilename(exportTitle, 'artifact')}.zip`;
+                      if (result === 'cancelled') {
+                        setExportToast(null);
+                      } else if (result === 'desktop') {
+                        setExportToast(exportSavedToast(t, filename));
+                      } else {
+                        setExportToast(exportDownloadStartedToast(t, filename));
+                      }
                     } catch (error) {
                       console.warn('[ExamplesTab] ZIP export failed:', error);
+                      setExportToast(null);
                       alert(`${t('fileViewer.exportFailedTitle')}\n${t('fileViewer.exportFailedDescription')}`);
                     }
                   }}
@@ -732,7 +771,23 @@ function ExampleCard({
                   role="menuitem"
                   onClick={() => {
                     setShareOpen(false);
-                    exportAsHtml(html, exportTitle);
+                    if (!html) return;
+                    try {
+                      exportAsHtml(html, exportTitle);
+                      setExportToast(
+                        exportDownloadStartedToast(
+                          t,
+                          `${safeFilename(exportTitle, 'artifact')}.html`,
+                        ),
+                      );
+                    } catch (error) {
+                      console.warn('[ExamplesTab] HTML export failed:', error);
+                      setExportToast({
+                        message: t('fileViewer.exportFailedTitle'),
+                        details: t('fileViewer.exportFailedDescription'),
+                        tone: 'error',
+                      });
+                    }
                   }}
                 >
                   <span className="share-menu-icon">🌐</span>
@@ -743,6 +798,19 @@ function ExampleCard({
           </div>
         </div>
       </div>
+      {exportToast
+        ? createPortal(
+            <TopStackedToast
+              message={exportToast.message}
+              details={exportToast.details}
+              tone={exportToast.tone}
+              role={exportToast.tone === 'error' ? 'alert' : 'status'}
+              ttlMs={exportToast.tone === 'loading' ? 60000 : 4000}
+              onDismiss={exportToast.tone === 'loading' ? undefined : () => setExportToast(null)}
+            />,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

@@ -41,7 +41,10 @@ export { isOpenDesignHostAvailable } from '@open-design/host';
 const DESIGN_HANDOFF_FILENAME = 'DESIGN-HANDOFF.md';
 const DESIGN_MANIFEST_FILENAME = 'DESIGN-MANIFEST.json';
 
-function safeFilename(name: string, fallback: string): string {
+// Exported so export callers (share menus) can name the exact file an
+// export will produce in their success feedback (issue #1236) instead of
+// re-implementing the slug rules and drifting from the real filename.
+export function safeFilename(name: string, fallback: string): string {
   const slug = (name || fallback)
     .replace(/[^\w.\-]+/g, '-')
     .replace(/^-+|-+$/g, '')

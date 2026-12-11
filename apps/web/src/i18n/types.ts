@@ -4433,6 +4433,10 @@ export interface Dict {
   'fileViewer.exportFailedTitle': string;
   'fileViewer.exportFailedDescription': string;
   'fileViewer.exportDone': string;
+  'fileViewer.exportDownloadStarted': string;
+  'fileViewer.exportSaved': string;
+  'fileViewer.exportPdfOpened': string;
+  'fileViewer.exportPdfOpenedDetails': string;
   'fileViewer.exportImageFailed': string;
   'fileViewer.exportImageModalSubtitle': string;
   'fileViewer.exportImageFormatLabel': string;
