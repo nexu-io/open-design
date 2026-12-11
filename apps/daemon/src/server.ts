@@ -16993,6 +16993,13 @@ export async function startServer({
       }
       revokeToolToken('child_exit');
       unregisterChatAgentEventSink();
+      // Pi resolves `--model` at startup (exact id, fuzzy match, or another
+      // provider's literal id), which can differ from what was requested.
+      // Record what it resolved so diagnostics and analytics name the model
+      // that actually ran, as the AMR preflight does.
+      if (def.streamFormat === 'pi-rpc' && acpSession && 'getResolvedModel' in acpSession) {
+        run.resolvedModelId = acpSession.getResolvedModel() ?? run.resolvedModelId;
+      }
       if (run.pendingTerminalFinish) return;
       if (acpSession) beginAcpAttemptTermination('acp_child_close');
       if (

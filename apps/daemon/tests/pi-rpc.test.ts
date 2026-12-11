@@ -1233,13 +1233,45 @@ test('attachPiRpcSession captures the native sessionFile reported by its own get
   const state = parseJsonRecord(stateChunk.toString().trim());
   assert.equal(state.type, 'get_state');
   feedStdoutLines(child, [
-    { type: 'response', id: (state.id as number) + 1, success: true, data: { sessionFile: '/other/session.jsonl' } },
-    { type: 'response', id: state.id, success: true, data: { sessionFile: '/agent-home/sessions/current.jsonl' } },
+    { type: 'response', id: (state.id as number) + 1, success: true, data: { sessionFile: '/other/session.jsonl', model: { provider: 'openrouter', id: 'claude-sonnet-5' } } },
+    { type: 'response', id: state.id, success: true, data: { sessionFile: '/agent-home/sessions/current.jsonl', model: { provider: 'anthropic', id: 'claude-sonnet-5' } } },
   ]);
   assert.equal(session.getLastSessionPath(), null, 'do not publish a handle before the turn completes');
+  // Pi fixes the model when it accepts the prompt, so unlike the session file
+  // the resolved model is final as soon as Pi reports it.
+  assert.equal(session.getResolvedModel(), 'anthropic/claude-sonnet-5', 'only the reply to this session\'s get_state counts');
   feedStdoutLines(child, [{ type: 'agent_end' }]);
   assert.equal(session.getLastSessionPath(), '/agent-home/sessions/current.jsonl');
+  assert.equal(session.getResolvedModel(), 'anthropic/claude-sonnet-5', 'agent_end keeps the resolved model');
   closeStdout(child);
+});
+
+test('attachPiRpcSession reports no resolved model until get_state names a whole one', () => {
+  const replies: Array<JsonRecord | undefined> = [
+    undefined, // unanswered: older runtime or closed pipe
+    { type: 'response', success: false, error: 'unsupported' },
+    { type: 'response', success: true, data: { sessionFile: '/agent-home/sessions/current.jsonl' } },
+    { type: 'response', success: true, data: { model: { provider: 'anthropic' } } },
+    { type: 'response', success: true, data: { model: { id: 'claude-sonnet-5' } } },
+  ];
+  for (const reply of replies) {
+    const child = createMockChild();
+    const session = attachPiRpcSession({
+      child: child as unknown as ChildProcess,
+      prompt: 'test',
+      send: () => {},
+    });
+    assert.equal(session.getResolvedModel(), null, 'nothing is resolved before Pi answers');
+    const prompt = parseJsonRecord(child.stdin.read().toString().trim());
+    feedStdoutLines(child, [{ type: 'response', id: prompt.id, success: true }]);
+    const state = parseJsonRecord(child.stdin.read().toString().trim());
+    assert.equal(state.type, 'get_state');
+    if (reply) feedStdoutLines(child, [{ ...reply, id: state.id }]);
+    feedStdoutLines(child, [{ type: 'agent_end' }]);
+    assert.equal(session.getResolvedModel(), null, `no model from ${JSON.stringify(reply)}`);
+    assert.equal(session.hasFatalError(), false, 'a missing model never fails the run');
+    closeStdout(child);
+  }
 });
 
 test('attachPiRpcSession keeps generation non-blocking when get_state is unsupported or unanswered', () => {
