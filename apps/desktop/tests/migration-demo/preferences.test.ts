@@ -34,7 +34,8 @@ describe("local MIG preference projection", () => {
   it("leaves unsupported, auto-detected and invalid preferences at new defaults", () => {
     expect(projectLocalPreferences({ "open-design:locale": "zh-TW", "open-design:config": '{"theme":"invalid"}' })).toEqual({});
     expect(projectLocalPreferences({ "open-design:locale": "en", "open-design:locale-source": "auto" })).toEqual({});
-    expect(projectLocalPreferences({ "open-design:locale": "ja", "open-design:config": "bad JSON" })).toEqual({ locale: "ja" });
+    expect(projectLocalPreferences({ "open-design:locale": "ja", "open-design:config": "bad JSON" })).toEqual({});
+    expect(projectLocalPreferences({ "open-design:locale": "ja", legacyStoredLocale: true, "open-design:config": "bad JSON" })).toEqual({ locale: "ja" });
   });
   it("rejects a symlinked source and requires the exact separate receipt", () => {
     const paths = makeFixture();

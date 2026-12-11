@@ -183,8 +183,19 @@ export async function restore(paths: Paths, journal: Journal, reopen = true): Pr
   // overwrite another owner's changes. Once intent is durable, compensate
   // only the exact planned state (or verify it was never replaced).
   if (journal.entranceWriteIntent) {
-    if (!journal.entrancePlan) throw new Error("Missing fixture entrance recovery plan");
-    restoreEntrances(paths, journal.entrancePlan);
+    try {
+      if (!journal.entrancePlan) throw new Error("Missing fixture entrance recovery plan");
+      restoreEntrances(paths, journal.entrancePlan);
+    } catch {
+      // The signed old bundle is already back. Keep the unknown external
+      // owner untouched and allow the direct old shortcut to reopen rather
+      // than wedging this fixture forever in "restoring".
+      delete journal.nextPid;
+      journal.error = "Old bundle restored; fixture entrance conflict requires review. Registry was not overwritten.";
+      journalPhase(paths, journal, "restored-entrance-conflict");
+      if (reopen && !wasOldOpen) launchOld(paths);
+      throw new Error("Old bundle restored; entrance conflict requires review");
+    }
   }
   delete journal.nextPid;
   journalPhase(paths, journal, "restored");
@@ -265,9 +276,13 @@ export async function migrate(paths: Paths, consent: Consent, oldPid?: number): 
     journalPhase(paths, journal, "backup-created");
     syncRename(staged, paths.active);
     journalPhase(paths, journal, "bundle-replaced");
-    journal.entranceWriteIntent = true;
-    journalPhase(paths, journal, "entrances-intent");
-    swapEntrances(paths, entrancePlan);
+    swapEntrances(paths, entrancePlan, () => {
+      journal.entranceWriteIntent = true;
+      journalPhase(paths, journal, "entrances-intent");
+    }, () => {
+      delete journal.entranceWriteIntent;
+      journalPhase(paths, journal, "entrances-conflict-before-write");
+    });
     journalPhase(paths, journal, "entrances-replaced");
     const finalReceipt = join(paths.nextData, "migration-receipt.json");
     const child = launchNext(paths, paths.active, consent.jobId, finalReceipt, "activate", config.cloudOrigin, preferences);
@@ -302,7 +317,7 @@ export async function withLock<T>(paths: Paths, action: () => Promise<T>): Promi
 async function openCurrent(paths: Paths) {
   if (!existsSync(paths.journal)) return launchOld(paths);
   const journal = readJson<Journal>(paths.journal);
-  if (journal.phase === "restored" || journal.phase === "stayed-old") return launchOld(paths);
+  if (["restored", "restored-entrance-conflict", "stayed-old"].includes(journal.phase)) return launchOld(paths);
   if (journal.phase !== "committed") {
     // Reopening after a helper crash is also an opportunity to recover.
     return await restore(paths, journal);
@@ -363,7 +378,7 @@ async function main() {
     } else if (action === "restore") {
       if (existsSync(paths.journal)) {
         const journal = readJson<Journal>(paths.journal);
-        if (journal.phase === "stayed-old") launchOld(paths);
+        if (journal.phase === "stayed-old" || journal.phase === "restored-entrance-conflict") launchOld(paths);
         else await restore(paths, journal);
       }
       else launchOld(paths);

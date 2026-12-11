@@ -68,10 +68,17 @@ Invoke it as `node "$ROOT/helper.js" <command> "$ROOT" ...`.
   mismatched ownership yields a durable `stayed-old` outcome before download
   or upload. Rechecks guard against registry changes before commit; recovery
   only compensates the exact recorded write, never clobbering another owner.
+  A conflict while recording write intent clears the intent before recovery
+  if no registry write occurred. If the registry has changed after a write,
+  the old signed bundle is restored and the registry is left untouched with
+  an explicit `restored-entrance-conflict` outcome; the direct fixture
+  shortcut can still open the old bundle.
   This does not implement real protocol registration/handling.
 - The synthetic old preference projection uses the historical locale and
   config storage keys; only a supported locale and light/dark/system theme
-  can be applied locally in the new profile. Unsupported values stay at new
+  can be applied locally in the new profile. Untagged locale is accepted
+  only from the explicitly identified pre-source-marker fixture schema;
+  newer automatic/untagged or unsupported values stay at new
   defaults. The separate local receipt is checked before takeover commits.
   No old mixed config, token, identity, path, DB, history or profile is copied
   or added to the cloud manifest. Project files remain opt-in only, and an

@@ -17,7 +17,11 @@ export function projectLocalPreferences(value: unknown): LocalPreferences {
   const rawLocale = value["open-design:locale"];
   const source = value["open-design:locale-source"];
   const locale = rawLocale === "es-ES" ? "es" : rawLocale;
-  if ((source === undefined || source === "manual") && typeof locale === "string" && locales.includes(locale as typeof locales[number])) {
+  // Untagged values are authoritative only in the pre-source-marker
+  // historical fixtures. The adapter explicitly records that old schema;
+  // newer untagged/auto-detected caches must not pin a new language.
+  if ((source === "manual" || (source === undefined && value.legacyStoredLocale === true)) &&
+      typeof locale === "string" && locales.includes(locale as typeof locales[number])) {
     result.locale = locale as typeof locales[number];
   }
   const rawConfig = value["open-design:config"];
@@ -56,8 +60,11 @@ export function validLocalPreferences(value: unknown): value is LocalPreferences
 
 export function verifyLocalPreferencesReceipt(paths: Paths, jobId: string, expected: LocalPreferences): void {
   const receipt = paths.localPreferencesReceipt;
-  if (!lstatSync(receipt).isFile() || realpathSync(receipt) !== receipt) throw new Error("Unsafe local preference receipt");
-  const value = readJson<unknown>(receipt);
+  const stat = lstatSync(receipt);
+  if (!stat.isFile() || realpathSync(receipt) !== receipt || stat.uid !== process.getuid?.() || stat.size > 4096) throw new Error("Unsafe local preference receipt");
+  let value: unknown;
+  try { value = readJson<unknown>(receipt); }
+  catch { throw new Error("Malformed local preference receipt"); }
   if (!record(value) || Object.keys(value).sort().join(",") !== "jobId,preferences,state" ||
       value.jobId !== jobId || value.state !== "applied" || !validLocalPreferences(value.preferences) ||
       value.preferences.locale !== expected.locale || value.preferences.theme !== expected.theme) {

@@ -36,7 +36,7 @@ describe.skipIf(process.platform !== "darwin")("installed protocol declarations 
       expect(plan.after.protocols).not.toHaveProperty("openmotion");
       atomicJson(paths.registryBackup, plan.before);
       renameSync(paths.active, paths.backup);
-      swapEntrances(paths, plan);
+      swapEntrances(paths, plan, () => {}, () => {});
       expect(JSON.parse(readFileSync(paths.registry, "utf8"))).toEqual(plan.after);
       renameSync(paths.backup, paths.active);
       restoreEntrances(paths, plan);
@@ -79,6 +79,20 @@ describe.skipIf(process.platform !== "darwin")("installed protocol declarations 
     atomicJson(paths.registry, changed);
     expect(() => assertEntrancePlan(paths, plan)).toThrow();
     expect(() => restoreEntrances(paths, plan)).toThrow("will not overwrite");
+    expect(JSON.parse(readFileSync(paths.registry, "utf8"))).toEqual(changed);
+  });
+
+  it("clears the write intent if ownership changes while recording it", () => {
+    const { paths, before } = fixture([{ CFBundleURLSchemes: ["opendesign"] }], { opendesign: oldId });
+    const plan = planEntrances(paths);
+    renameSync(paths.active, paths.backup);
+    const changed = { ...before, protocols: { opendesign: "someone.else" } };
+    let intent = false;
+    expect(() => swapEntrances(paths, plan, () => {
+      intent = true;
+      atomicJson(paths.registry, changed);
+    }, () => { intent = false; })).toThrow("changed before replacement");
+    expect(intent).toBe(false);
     expect(JSON.parse(readFileSync(paths.registry, "utf8"))).toEqual(changed);
   });
 });

@@ -65,9 +65,7 @@ function readEntrances(file: string): Entrances {
 
 const equal = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-export function planEntrances(paths: Paths): EntrancePlan {
-  const schemes = readDeclaredSchemes(paths.active);
-  const before = readEntrances(paths.registry);
+function derivePlan(paths: Paths, schemes: string[], before: Entrances): EntrancePlan {
   if ([before.dock, before.shortcut].some(entry => entry.path !== paths.active || entry.owner !== oldId)) {
     throw new Error("Original slot entrance is not owned by the old fixture");
   }
@@ -85,21 +83,38 @@ export function planEntrances(paths: Paths): EntrancePlan {
   return { schemes, before, after };
 }
 
+export function planEntrances(paths: Paths): EntrancePlan {
+  return derivePlan(paths, readDeclaredSchemes(paths.active), readEntrances(paths.registry));
+}
+
 export function assertEntrancePlan(paths: Paths, expected: EntrancePlan): void {
   if (!equal(planEntrances(paths), expected)) throw new Error("Fixture entrance ownership changed after preflight");
 }
 
-export function swapEntrances(paths: Paths, plan: EntrancePlan): void {
+function assertSwapReady(paths: Paths, plan: EntrancePlan): void {
   if (!equal(readDeclaredSchemes(paths.backup), plan.schemes) || !equal(readEntrances(paths.registry), plan.before)) {
     throw new Error("Fixture entrance ownership changed before replacement");
   }
+}
+
+export function swapEntrances(paths: Paths, plan: EntrancePlan, recordIntent: () => void, clearIntent: () => void): void {
+  assertSwapReady(paths, plan);
+  recordIntent();
+  // The journal fsync itself creates a window for an external modification.
+  // If the second check fails, we have *not written* the registry, so record
+  // that fact before recovery. Once atomicJson begins, retain intent even on
+  // error: recovery must inspect the actual before/after state.
+  try { assertSwapReady(paths, plan); }
+  catch (error) { clearIntent(); throw error; }
   atomicJson(paths.registry, plan.after);
   if (!equal(readEntrances(paths.registry), plan.after)) throw new Error("Fixture entrance verification failed");
 }
 
 export function restoreEntrances(paths: Paths, plan: EntrancePlan): void {
   const prior = readEntrances(paths.registryBackup);
-  if (!equal(prior, plan.before) || !equal(readDeclaredSchemes(paths.active), plan.schemes)) {
+  const schemes = readDeclaredSchemes(paths.active);
+  if (!equal(prior, plan.before) || !equal(schemes, plan.schemes) ||
+      !equal(derivePlan(paths, schemes, prior), plan)) {
     throw new Error("Fixture entrance recovery snapshot mismatch");
   }
   const current = readEntrances(paths.registry);

@@ -143,6 +143,7 @@ export function validateFixture(root: string): Paths {
 export function bundleExecutable(bundle: string, expectedId: string): string {
   if (!lstatSync(bundle).isDirectory() || realpathSync(bundle) !== bundle) throw new Error("Unsafe bundle");
   const plist = join(bundle, "Contents", "Info.plist");
+  if (!lstatSync(plist).isFile() || realpathSync(plist) !== plist) throw new Error("Unsafe bundle Info.plist");
   const read = (key: string) => execFileSync("/usr/libexec/PlistBuddy", ["-c", "Print :" + key, plist], { encoding: "utf8" }).trim();
   if (read("CFBundleIdentifier") !== expectedId) throw new Error("Unexpected bundle identity");
   const executable = read("CFBundleExecutable");
