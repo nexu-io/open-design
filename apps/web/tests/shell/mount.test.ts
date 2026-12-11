@@ -52,6 +52,10 @@ describe('OpenDesign shell product', () => {
       await vi.waitFor(() => expect(bridge.snapshot().account.state).toBe('signed-in'));
       const listener = vi.fn();
       const off = bridge.subscribe(listener);
+      host.emit('session@1', 'accountChanged', { state: 'signed-out' });
+      expect(bridge.snapshot().account.state).toBe('signed-out');
+      host.emit('i18n@1', 'localeChanged', { locale: 'zh-CN' });
+      expect(bridge.snapshot().locale).toBe('zh-CN');
       expect(await bridge.navigate('/design-systems')).toBe(true);
       expect(location.pathname).toBe('/studio/design/design-systems');
       expect(bridge.snapshot().href).toBe('/design-systems');
@@ -60,11 +64,38 @@ describe('OpenDesign shell product', () => {
       await expect(bridge.fetch('https://foreign.invalid/studio/api/design/api/health')).rejects.toThrow();
       await handle.unmount();
       expect(el.childElementCount).toBe(0);
+      expect(host.activeSubscriptions()).toBe(0);
       expect(() => connect(window)).toThrow();
     } finally {
       await handle.unmount();
       el.remove();
       history.replaceState(null, '', oldPath);
+    }
+  });
+
+  it.each([false, true])('reports daemon 401 only for a shared session authority (%s)', async (shared) => {
+    const host = createFakeHost({ product: 'design', env: { features: { platformSession: shared } } });
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(null, { status: 401 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const el = document.createElement('div');
+    document.body.append(el);
+    const handle = await mount(el, host.context());
+    try {
+      const frame = el.querySelector<WorkbenchFrameElement>('iframe')!;
+      const connection = frame.connectWorkbench!(frame.contentWindow!);
+      expect((await connection.fetch('/api/design/api/health')).status).toBe(401);
+      const signal = fetchMock.mock.calls[0]?.[1]?.signal;
+      expect(signal?.aborted).toBe(false);
+      await vi.waitFor(() => {
+        expect(host.calls.some(call => call.capability === 'session@1' && call.method === 'reportAuthFailure')).toBe(shared);
+      });
+      await handle.unmount();
+      expect(signal?.aborted).toBe(true);
+      await expect(connection.fetch('/api/design/api/health')).rejects.toThrow();
+    } finally {
+      await handle.unmount();
+      el.remove();
+      vi.unstubAllGlobals();
     }
   });
 
@@ -81,5 +112,6 @@ describe('OpenDesign shell product', () => {
     expect(insideProduct('/studio/design', '/studio/designer')).toBeNull();
     expect(shellHref('/studio/design', '/projects')).toBe('/studio/design/projects');
     expect(() => shellHref('/studio/design', '//other.invalid')).toThrow();
+    expect(() => shellHref('/studio/design', '/%2e%2e/settings')).toThrow();
   });
 });
