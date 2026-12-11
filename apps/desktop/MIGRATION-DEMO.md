@@ -68,3 +68,6 @@ Invoke it as `node "$ROOT/helper.js" <command> "$ROOT" ...`.
   `od` CLI integration, real project eligibility/export, system association
   migration, process/update coordination, trusted release metadata, durable
   scoped authorization/retry, and per-platform installer/recovery acceptance.
+
+For the separate unsigned Windows install-transaction fixture and cross-build
+instructions, see [MIGRATION-DEMO-WINDOWS.md](MIGRATION-DEMO-WINDOWS.md).
