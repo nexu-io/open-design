@@ -237,6 +237,26 @@ describe('codex permission profile (issue #9712)', () => {
     });
   });
 
+  describe('explicit run selection', () => {
+    it('lets the run selection override the process environment', () => {
+      vi.stubEnv(CODEX_PERMISSION_PROFILE_ENV_VAR, 'process-env-profile');
+      const { child } = harness({ permissionProfile: 'saved-profile' });
+      answerInitialize(child);
+      const params = paramsOf(child.sent('thread/start'));
+      expect(params.permissions).toBe('saved-profile');
+      expect('sandbox' in params).toBe(false);
+    });
+
+    it('lets an explicit null mask the process environment', () => {
+      vi.stubEnv(CODEX_PERMISSION_PROFILE_ENV_VAR, 'process-env-profile');
+      const { child } = harness({ permissionProfile: null });
+      answerInitialize(child);
+      const params = paramsOf(child.sent('thread/start'));
+      expect(params.sandbox).toBe('workspace-write');
+      expect('permissions' in params).toBe(false);
+    });
+  });
+
   describe('server version floor', () => {
     // rust-v0.131.0 is the first release whose `permissions` deserializer
     // accepts a bare string; below it the field is object-only or absent.

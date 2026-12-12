@@ -781,6 +781,8 @@ export const uk: Dict = {
   'settings.cliEnvCodexBin': 'Шлях до виконуваного файлу Codex',
   'settings.cliEnvCodexBaseUrl': 'Base URL проксі Codex/OpenAI',
   'settings.cliEnvCodexApiKey': 'API key Codex/OpenAI CLI',
+  'settings.cliEnvCodexPermissionProfile': 'Профіль дозволів Codex',
+  'settings.cliEnvCodexPermissionProfileHint': 'Потрібен Codex 0.131.0 або новіший. Профіль замінює для цих запусків режим пісочниці, доступ до мережі та доступні для запису корені; залиште порожнім, щоб зберегти попередню пісочницю.',
   'settings.modelCustom': 'Власна (введіть нижче)…',
   'settings.modelCustomLabel': 'Власне ID моделі',
   'settings.modelCustomPlaceholder': 'напр. anthropic/claude-sonnet-4-6',

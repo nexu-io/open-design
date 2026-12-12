@@ -781,6 +781,8 @@ export const id: Dict = {
   'settings.cliEnvCodexBin': 'Path executable Codex',
   'settings.cliEnvCodexBaseUrl': 'Base URL proxy Codex/OpenAI',
   'settings.cliEnvCodexApiKey': 'API key Codex/OpenAI CLI',
+  'settings.cliEnvCodexPermissionProfile': 'Profil izin Codex',
+  'settings.cliEnvCodexPermissionProfileHint': 'Membutuhkan Codex 0.131.0 atau yang lebih baru. Menetapkan profil menggantikan mode sandbox, akses jaringan, dan root yang dapat ditulis untuk proses ini; biarkan kosong untuk mempertahankan sandbox lama.',
   'settings.modelCustom': 'Kustom (isi di bawah)...',
   'settings.modelCustomLabel': 'ID model kustom',
   'settings.modelCustomPlaceholder': 'mis. anthropic/claude-sonnet-4-6',

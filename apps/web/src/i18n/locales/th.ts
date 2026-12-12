@@ -781,6 +781,8 @@ export const th: Dict = {
   'settings.cliEnvCodexBin': 'เส้นทางไฟล์เรียกทำงาน Codex',
   'settings.cliEnvCodexBaseUrl': 'Base URL พร็อกซีของ Codex/OpenAI',
   'settings.cliEnvCodexApiKey': 'Codex/OpenAI CLI API key',
+  'settings.cliEnvCodexPermissionProfile': 'โปรไฟล์สิทธิ์ของ Codex',
+  'settings.cliEnvCodexPermissionProfileHint': 'ต้องใช้ Codex 0.131.0 หรือใหม่กว่า การตั้งค่าโปรไฟล์จะแทนที่โหมด sandbox การเข้าถึงเครือข่าย และไดเรกทอรีรากที่เขียนได้สำหรับการรันเหล่านี้ เว้นว่างไว้เพื่อใช้ sandbox แบบเดิม',
   'settings.modelCustom': 'กำหนดเอง (พิมพ์ด้านล่าง)…',
   'settings.modelCustomLabel': 'ID โมเดลที่กำหนดเอง',
   'settings.modelCustomPlaceholder': 'เช่น anthropic/claude-sonnet-4-6',

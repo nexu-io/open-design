@@ -781,6 +781,8 @@ export const ar: Dict = {
   'settings.cliEnvCodexBin': 'مسار ملف Codex التنفيذي',
   'settings.cliEnvCodexBaseUrl': 'Base URL لوكيل Codex/OpenAI',
   'settings.cliEnvCodexApiKey': 'مفتاح API لـ Codex/OpenAI CLI',
+  'settings.cliEnvCodexPermissionProfile': 'ملف أذونات Codex',
+  'settings.cliEnvCodexPermissionProfileHint': 'يتطلب Codex 0.131.0 أو أحدث. تعيين ملف تعريف يستبدل وضع العزل (sandbox) والوصول إلى الشبكة وجذور الكتابة لهذه التشغيلات؛ اتركه فارغًا للاحتفاظ بوضع العزل القديم.',
   'settings.modelCustom': 'مخصص (اكتب أدناه)...',
   'settings.modelCustomLabel': 'معرف النموذج المخصص',
   'settings.modelCustomPlaceholder': 'مثلاً: anthropic/claude-sonnet-4-6',

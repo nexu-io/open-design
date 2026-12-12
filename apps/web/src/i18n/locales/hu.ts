@@ -781,6 +781,8 @@ export const hu: Dict = {
   'settings.cliEnvCodexBin': 'Codex futtatható fájl elérési útja',
   'settings.cliEnvCodexBaseUrl': 'Codex/OpenAI proxy Base URL',
   'settings.cliEnvCodexApiKey': 'Codex/OpenAI CLI API-kulcs',
+  'settings.cliEnvCodexPermissionProfile': 'Codex engedélyprofil',
+  'settings.cliEnvCodexPermissionProfileHint': 'A Codex 0.131.0 vagy újabb verziója szükséges. A profil beállítása ezeknél a futtatásoknál lecseréli a sandbox módot, a hálózati hozzáférést és az írható gyökérkönyvtárakat; hagyja üresen a korábbi sandbox megtartásához.',
   'settings.modelCustom': 'Egyedi (gépeld be alább)…',
   'settings.modelCustomLabel': 'Egyedi modell-id',
   'settings.modelCustomPlaceholder': 'pl. anthropic/claude-sonnet-4-6',

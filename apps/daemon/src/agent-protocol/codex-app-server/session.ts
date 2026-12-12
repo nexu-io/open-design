@@ -102,6 +102,8 @@ export interface CodexAppServerSessionOptions {
   reasoning?: string | null;
   serviceTier?: string | null;
   sandboxMode: CodexSandboxMode;
+  /** Explicit run selection, already resolved from saved config and the child environment. */
+  permissionProfile?: string | null;
   resumeSessionId?: string | null;
   /** Internal daemon policy; never infer ownership from a thread title. */
   manageThreadVisibility?: boolean;
@@ -185,10 +187,13 @@ function supportsPermissionProfiles(userAgent: unknown): boolean {
 export function attachCodexAppServerSession(
   opts: CodexAppServerSessionOptions,
 ): CodexAppServerSession {
-  // Read per session, not at module load, so an operator (and a test) can flip
-  // the switch without restarting anything that imported this module. Unset
-  // means the thread keeps the legacy `sandbox` field it has always sent.
-  const permissionProfile = codexPermissionProfile();
+  // The daemon passes the selection resolved from this run's effective child
+  // environment, so saved app config reaches app-server instead of being
+  // stranded on the spawned process. Direct env-only users retain the legacy
+  // fallback. An explicit null masks the daemon environment and means unset.
+  const permissionProfile = opts.permissionProfile === undefined
+    ? codexPermissionProfile()
+    : chosen(opts.permissionProfile);
   const {
     child,
     prompt,
