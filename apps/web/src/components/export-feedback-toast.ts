@@ -76,14 +76,19 @@ export function exportPdfOpenedToast(t: ExportFeedbackTranslate): ExportFeedback
  * browser export downloads the PDF, the desktop host saves it through its own
  * dialog, the last-resort fallback opens a print/export window, and a failure
  * produced nothing at all.
+ *
+ * The desktop ending returns `null` (clear the toast): the native Save dialog
+ * is the user's feedback, and the `od:print-pdf` bridge resolves the same way
+ * whether the user saved or cancelled, under whatever name they typed, so any
+ * "Saved: <file>" line could be false.
  */
 export function exportPdfOutcomeToast(
   t: ExportFeedbackTranslate,
   outcome: PdfExportOutcome,
   filename: string,
-): ExportFeedbackToastState {
+): ExportFeedbackToastState | null {
   if (outcome === 'download') return exportDownloadStartedToast(t, filename);
-  if (outcome === 'desktop') return exportSavedToast(t, filename);
+  if (outcome === 'desktop') return null;
   if (outcome === 'print-window') return exportPdfOpenedToast(t);
   return {
     message: t('fileViewer.exportFailedTitle'),

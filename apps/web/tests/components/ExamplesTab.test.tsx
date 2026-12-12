@@ -410,7 +410,6 @@ describe('ExamplesTab', () => {
   // that never opened — and a failure must never read as success.
   it.each([
     { outcome: 'download', expected: 'Download started: live-dashboard.pdf' },
-    { outcome: 'desktop', expected: 'Saved: live-dashboard.pdf' },
     { outcome: 'print-window', expected: 'Print/export window opened' },
   ] as const)('reports the $outcome PDF export outcome in the card share menu', async ({ outcome, expected }) => {
     vi.mocked(exportAsPdf).mockResolvedValueOnce(outcome);
@@ -425,6 +424,23 @@ describe('ExamplesTab', () => {
     fireEvent.click(within(card).getByRole('menuitem', { name: /Export as PDF/i }));
 
     expect(await screen.findByText(expected)).toBeTruthy();
+  });
+
+  it('claims nothing after a desktop PDF export, whose dialog may have been cancelled', async () => {
+    vi.mocked(exportAsPdf).mockResolvedValueOnce('desktop');
+    renderExamples();
+
+    const card = screen.getByTestId('example-card-live-dashboard');
+    fireEvent.mouseEnter(card);
+    const shareButton = within(card).getByRole('button', { name: 'Share ▾' }) as HTMLButtonElement;
+    await waitFor(() => expect(shareButton.disabled).toBe(false));
+
+    fireEvent.click(shareButton);
+    fireEvent.click(within(card).getByRole('menuitem', { name: /Export as PDF/i }));
+
+    await waitFor(() => expect(vi.mocked(exportAsPdf)).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByText('Exporting…')).toBeNull());
+    expect(screen.queryByText(/Download started|Saved:|Print\/export window opened/)).toBeNull();
   });
 
   it('shows an error when the card PDF export produced nothing', async () => {

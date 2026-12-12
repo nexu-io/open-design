@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PreviewModal } from '../../src/components/PreviewModal';
 
@@ -126,15 +126,18 @@ describe('PreviewModal export feedback (#1236)', () => {
     expect(screen.queryByText('Print/export window opened')).toBeNull();
   });
 
-  it('reports a save when the desktop host wrote the PDF through its own dialog', async () => {
+  it('claims nothing after a desktop PDF export, whose native dialog may have been cancelled', async () => {
+    // The `od:print-pdf` bridge resolves identically for save and cancel,
+    // so the only honest feedback is the native dialog itself.
     exportAsPdfMock.mockResolvedValueOnce('desktop');
     render(<PreviewModal {...baseProps} onClose={() => {}} />);
 
     openShareMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: /export as pdf/i }));
 
-    expect(await screen.findByText('Saved: main.pdf')).toBeTruthy();
-    expect(screen.queryByText('Print/export window opened')).toBeNull();
+    await waitFor(() => expect(exportAsPdfMock).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByText('Exporting…')).toBeNull());
+    expect(screen.queryByText(/Download started|Saved:|Print\/export window opened/)).toBeNull();
   });
 
   it('shows an error, not success, when the PDF export produced nothing', async () => {
