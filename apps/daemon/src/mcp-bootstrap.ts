@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
-import { isAbsolute } from "node:path";
+import { existsSync } from "node:fs";
+import { dirname, isAbsolute, join } from "node:path";
 
 import { SidecarFactory } from "@open-design/sidecar";
 import {
@@ -34,6 +35,7 @@ export interface PlanMcpDaemonBootstrapOptions {
   daemonReachable: boolean;
   env: NodeJS.ProcessEnv;
   explicitDaemonUrl: boolean;
+  platform?: NodeJS.Platform;
 }
 
 export function planMcpDaemonBootstrap(
@@ -61,6 +63,20 @@ export function planMcpDaemonBootstrap(
   delete env.OD_DAEMON_URL;
   for (const key of Object.keys(env)) {
     if (key.startsWith("OD_SIDECAR_")) delete env[key];
+  }
+  if ((options.platform ?? process.platform) === "linux") {
+    // The MCP client may run in a systemd scope. Stopping it kills every
+    // process inside, and an Electron browser process aborts when that takes
+    // its GPU process first, so run the installed app's Node entry instead.
+    const entry = join(dirname(command), MCP_BOOTSTRAP_CONTRACT.LINUX_HEADLESS_ENTRY);
+    if (existsSync(entry)) {
+      return {
+        action: "spawn",
+        args: [entry, ...args],
+        command,
+        env: { ...env, ELECTRON_RUN_AS_NODE: "1" },
+      };
+    }
   }
   return { action: "spawn", args, command, env };
 }

@@ -52,6 +52,11 @@ export const MCP_BOOTSTRAP_CONTRACT = Object.freeze({
    * the daemon because the MCP process may not share its TMPDIR.
    */
   DISCOVERY_ENV: "OD_MCP_DISCOVERY",
+  /**
+   * Node entry of the headless runtime, relative to the directory of an
+   * installed Linux app binary. Apps without it are launched as registered.
+   */
+  LINUX_HEADLESS_ENTRY: "resources/app/node_modules/@open-design/packaged/dist/linux-headless.mjs",
 } as const);
 
 export const SIDECAR_RUNTIME_ENV = Object.freeze({

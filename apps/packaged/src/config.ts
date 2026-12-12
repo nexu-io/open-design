@@ -1,5 +1,6 @@
 import { readLauncherHost } from "@open-design/launcher-proto";
 import { access, readFile } from "node:fs/promises";
+import { userInfo } from "node:os";
 import { join, resolve } from "node:path";
 
 import { type AmrEndpointBinding, parseAmrEndpointBinding } from "@open-design/contracts";
@@ -10,9 +11,37 @@ import { SIDECAR_DEFAULTS, normalizeNamespace } from "@open-design/sidecar-proto
 // headless entry, which runs in a plain Node process without the electron
 // dependency on disk. Top-level `import { app } from "electron"` would crash
 // headless at module-load with ERR_MODULE_NOT_FOUND.
-async function loadElectronApp() {
+async function loadElectronApp(): Promise<PackagedApp> {
   const electron = await import("electron");
   return electron.app;
+}
+
+/** The part of Electron's `app` that locates the config and the data root. */
+export type PackagedApp = {
+  getAppPath(): string;
+  getPath(name: "userData"): string;
+};
+
+/** Electron's default `userData` on Linux, which holds the user's data root. */
+export function resolveLinuxUserDataRoot(
+  productName: string,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  const configHome = env.XDG_CONFIG_HOME || join(env.HOME || userInfo().homedir, ".config");
+  return join(configHome, productName);
+}
+
+/** `loadElectronApp` for the app binary in Node mode, where `app` is missing. */
+export async function loadLinuxNodeApp(): Promise<PackagedApp> {
+  const appPath = join(process.resourcesPath, "app");
+  const manifest = JSON.parse(await readFile(join(appPath, "package.json"), "utf8")) as {
+    name: string;
+    productName?: string;
+  };
+  return {
+    getAppPath: () => appPath,
+    getPath: () => resolveLinuxUserDataRoot(manifest.productName ?? manifest.name),
+  };
 }
 
 /** The host's code resources may differ from its installed executable. */
@@ -103,7 +132,7 @@ function resolveDefaultConfigPath(): string {
   return join(packagedResourcesPath(), "open-design-config.json");
 }
 
-async function readRawPackagedConfig(): Promise<RawPackagedConfig> {
+async function readRawPackagedConfig(loadApp: () => Promise<PackagedApp>): Promise<RawPackagedConfig> {
   // A tools-pack cold start may still name the installed outer's config.
   // Hosted payload code must read its own version/resources, with only the
   // namespace root frozen by the host.
@@ -114,7 +143,7 @@ async function readRawPackagedConfig(): Promise<RawPackagedConfig> {
     return config;
   }
 
-  const electronApp = await loadElectronApp();
+  const electronApp = await loadApp();
   return (
     (await readJsonIfExists(resolveDefaultConfigPath())) ??
     (await readJsonIfExists(join(electronApp.getAppPath(), "open-design-config.json"))) ??
@@ -194,13 +223,15 @@ async function resolvePackagedRelativeEntry(value: string | undefined): Promise<
   return entry;
 }
 
-export async function readPackagedConfig(): Promise<PackagedConfig> {
-  const raw = await readRawPackagedConfig();
+export async function readPackagedConfig(
+  loadApp: () => Promise<PackagedApp> = loadElectronApp,
+): Promise<PackagedConfig> {
+  const raw = await readRawPackagedConfig(loadApp);
   const amrEndpointBinding = parseAmrEndpointBinding(raw.amrEndpointBinding);
   const namespace = normalizeNamespace(
     process.env[PACKAGED_NAMESPACE_ENV] ?? raw.namespace ?? SIDECAR_DEFAULTS.namespace,
   );
-  const electronApp = await loadElectronApp();
+  const electronApp = await loadApp();
   const namespaceBaseRoot = readLauncherHost()?.namespaceBaseRoot ?? resolvePackagedNamespaceBaseRoot(
     raw.namespaceBaseRoot,
     electronApp.getPath("userData"),
