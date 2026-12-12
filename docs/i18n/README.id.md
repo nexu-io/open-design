@@ -691,7 +691,7 @@ Aturan maintainer, kriteria promosi, dan protokol keluar → [`MAINTAINERS.md`](
 Terima kasih kepada semua yang telah ikut serta — kode, dokumen, masukan, issue yang tajam, skill baru, design system baru.
 
 <a href="https://github.com/nexu-io/open-design/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=nexu-io/open-design&max=500&columns=20&anon=1&cache_bust=2026-08-04" alt="Kontributor OpenDesign" />
+  <img src="https://contrib.rocks/image?repo=nexu-io/open-design&max=500&columns=20&anon=1&cache_bust=2026-12-12" alt="Kontributor OpenDesign" />
 </a>
 
 ---
@@ -716,9 +716,9 @@ Jika ini menghemat tiga puluh menit Anda, beri ★. Bintang tidak membayar sewa 
 
 <a href="https://star-history.dera.page/#nexu-io/open-design&Date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=nexu-io/open-design&type=Date&theme=dark&cache_bust=2026-08-04" />
-    <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=nexu-io/open-design&type=Date&cache_bust=2026-08-04" />
-    <img alt="Riwayat bintang OpenDesign" src="https://star-history.dera.page/svg?repos=nexu-io/open-design&type=Date&cache_bust=2026-08-04" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=nexu-io/open-design&type=Date&theme=dark&cache_bust=2026-12-12" />
+    <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=nexu-io/open-design&type=Date&cache_bust=2026-12-12" />
+    <img alt="Riwayat bintang OpenDesign" src="https://star-history.dera.page/svg?repos=nexu-io/open-design&type=Date&cache_bust=2026-12-12" />
   </picture>
 </a>
 
