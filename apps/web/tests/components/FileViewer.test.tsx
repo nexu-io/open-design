@@ -76,11 +76,13 @@ import {
   commentPreviewCanvasSize,
   computeReorderedSortKey,
   desktopPreviewAutoFitZoomPercent,
+  deckThumbnailRenderViewportSize,
   desktopPreviewDocumentContentWidth,
   deckKeyboardShortcutForEvent,
   effectivePreviewScale,
   fileVersionPreviewOptions,
   manualEditHistoryStyleSnapshot,
+  manualEditPreviewShellStyle,
   parseInspectOverridesFromSource,
   previewOverlayTransform,
   previewMeasurementFrameIsUsable,
@@ -1172,6 +1174,32 @@ describe('FileViewer preview scale', () => {
       height: '100%',
       transform: 'scale(0.5)',
     });
+  });
+
+  it('keeps a deck optically zoomed when Edit freezes the viewport (#5805)', () => {
+    expect(manualEditPreviewShellStyle('desktop', 0.5, 800, { isDeck: true })).toMatchObject({
+      width: '100%',
+      height: '100%',
+      transform: 'scale(0.5)',
+    });
+    // HTML previews still freeze the reflow box so entering Edit does not
+    // relayout the document under a different viewport.
+    expect(manualEditPreviewShellStyle('desktop', 0.5, 800)).toMatchObject({
+      width: '1600px',
+      height: '200%',
+      transform: 'scale(0.5)',
+    });
+  });
+
+  it('renders deck rail thumbnails at the main iframe viewport (#5805)', () => {
+    expect(deckThumbnailRenderViewportSize('desktop', 0.5, { width: 800, height: 600 }, true))
+      .toEqual({ width: 800, height: 600 });
+    // Non-deck HTML previews expand the iframe box by 1/scale, so the rail
+    // keeps dividing there.
+    expect(deckThumbnailRenderViewportSize('desktop', 0.5, { width: 800, height: 600 }, false))
+      .toEqual({ width: 1600, height: 1200 });
+    expect(deckThumbnailRenderViewportSize('tablet', 0.5, { width: 800, height: 600 }, true))
+      .toEqual({ width: 820, height: 1180 });
   });
 
   it('preserves inverse-percentage reflow for rendered non-deck desktop HTML zoom', () => {
