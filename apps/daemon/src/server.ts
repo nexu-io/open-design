@@ -497,6 +497,7 @@ import { createJsonEventStreamHandler } from './runtimes/json-event-stream.js';
 import {
   CODEX_APP_SERVER_STREAM_FORMAT,
   applyCodexTransportOverride,
+  codexPermissionProfile,
   codexResolvedSandboxMode,
 } from './runtimes/defs/codex.js';
 import { attachCodexAppServerSession } from './agent-protocol/codex-app-server/session.js';
@@ -16825,6 +16826,9 @@ export async function startServer({
         reasoning: safeReasoning,
         serviceTier: safeServiceTier,
         sandboxMode: codexResolvedSandboxMode(),
+        // Resolve from the exact effective child env: saved agentCliEnv has
+        // already overridden the inherited daemon env in spawnEnvForAgent.
+        permissionProfile: codexPermissionProfile(spawnedAgentEnv),
         manageThreadVisibility: true,
         // This handle came from our captured agent_sessions record (or a
         // same-run daemon continuation), never from the public chat payload.

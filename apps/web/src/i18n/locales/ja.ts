@@ -781,6 +781,8 @@ export const ja: Dict = {
   'settings.cliEnvCodexBin': 'Codex 実行ファイルのパス',
   'settings.cliEnvCodexBaseUrl': 'Codex/OpenAI プロキシの Base URL',
   'settings.cliEnvCodexApiKey': "Codex / OpenAI CLI API キー",
+  'settings.cliEnvCodexPermissionProfile': 'Codex 権限プロファイル',
+  'settings.cliEnvCodexPermissionProfileHint': 'Codex 0.131.0 以降が必要です。プロファイルを設定すると、この実行の sandbox モード、ネットワークアクセス、書き込み可能なルートが置き換わります。空欄のままにすると従来の sandbox を使用します。',
   'settings.modelCustom': 'カスタム（下に入力）…',
   'settings.modelCustomLabel': 'カスタムモデル ID',
   'settings.modelCustomPlaceholder': '例: anthropic/claude-sonnet-4-6',

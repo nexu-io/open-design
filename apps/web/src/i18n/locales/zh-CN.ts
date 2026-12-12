@@ -781,6 +781,9 @@ export const zhCN: Dict = {
   "settings.cliEnvCodexBin": "Codex 可执行文件路径",
   "settings.cliEnvCodexBaseUrl": "Codex/OpenAI proxy base URL",
   "settings.cliEnvCodexApiKey": "Codex/OpenAI CLI API key",
+  "settings.cliEnvCodexPermissionProfile": "Codex 权限配置",
+  "settings.cliEnvCodexPermissionProfileHint":
+    "需要 Codex 0.131.0 或更高版本。设置配置后会替换这些运行的沙箱模式、网络访问和可写根目录；留空则继续使用旧版沙盒。",
   "settings.modelCustom": "自定义（在下方填写）…",
   "settings.modelCustomLabel": "自定义模型 id",
   "settings.modelCustomPlaceholder": "例如 anthropic/claude-sonnet-4-6",

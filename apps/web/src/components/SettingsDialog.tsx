@@ -947,6 +947,13 @@ const AGENT_CLI_ENV_FIELDS = [
     placeholder: 'Paste OPENAI_API_KEY',
     secret: true,
   },
+  {
+    agentId: 'codex',
+    envKey: 'OD_CODEX_PERMISSION_PROFILE',
+    labelKey: 'settings.cliEnvCodexPermissionProfile',
+    hintKey: 'settings.cliEnvCodexPermissionProfileHint',
+    placeholder: ':read-only',
+  },
 ] as const;
 
 function defaultApiProtocolConfig(protocol: ApiProtocol): ApiProtocolConfig {
@@ -5457,44 +5464,61 @@ export function SettingsDialog({
                     <div className="agent-cli-env-body">
                       <p className="hint">{t('settings.cliEnvHint')}</p>
                       <div className="agent-cli-env-grid">
-                        {cliEnvFields.map((field) => (
-                          <label
-                            className="field"
-                            key={`${field.agentId}:${field.envKey}`}
-                          >
-                            <span className="field-label">
-                              {t(field.labelKey)}
-                              {'labelSuffix' in field
-                                ? ` (${field.labelSuffix})`
-                                : ''}
-                            </span>
-                            <input
-                              type={
-                                'secret' in field && field.secret
-                                  ? 'password'
-                                  : 'text'
-                              }
-                              value={
-                                cfg.agentCliEnv?.[field.agentId]?.[
-                                  field.envKey
-                                ] ?? ''
-                              }
-                              placeholder={field.placeholder}
-                              spellCheck={false}
-                              autoComplete="off"
-                              onChange={(e) =>
-                                setCfg((c) =>
-                                  updateAgentCliEnvValue(
-                                    c,
-                                    field.agentId,
-                                    field.envKey,
-                                    e.target.value,
-                                  ),
-                                )
-                              }
-                            />
-                          </label>
-                        ))}
+                        {cliEnvFields.map((field) => {
+                          const fieldId = `settings-cli-env-${field.agentId}-${field.envKey.toLowerCase()}`;
+                          const hint =
+                            'hintKey' in field ? t(field.hintKey) : null;
+                          return (
+                            <div
+                              className="field"
+                              key={`${field.agentId}:${field.envKey}`}
+                            >
+                              <label
+                                className="field-label"
+                                htmlFor={fieldId}
+                              >
+                                {t(field.labelKey)}
+                                {'labelSuffix' in field
+                                  ? ` (${field.labelSuffix})`
+                                  : ''}
+                              </label>
+                              <input
+                                id={fieldId}
+                                type={
+                                  'secret' in field && field.secret
+                                    ? 'password'
+                                    : 'text'
+                                }
+                                value={
+                                  cfg.agentCliEnv?.[field.agentId]?.[
+                                    field.envKey
+                                  ] ?? ''
+                                }
+                                placeholder={field.placeholder}
+                                spellCheck={false}
+                                autoComplete="off"
+                                aria-describedby={
+                                  hint ? `${fieldId}-hint` : undefined
+                                }
+                                onChange={(e) =>
+                                  setCfg((c) =>
+                                    updateAgentCliEnvValue(
+                                      c,
+                                      field.agentId,
+                                      field.envKey,
+                                      e.target.value,
+                                    ),
+                                  )
+                                }
+                              />
+                              {hint ? (
+                                <p className="hint" id={`${fieldId}-hint`}>
+                                  {hint}
+                                </p>
+                              ) : null}
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   </details>

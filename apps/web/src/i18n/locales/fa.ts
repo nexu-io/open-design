@@ -781,6 +781,8 @@ export const fa: Dict = {
   'settings.cliEnvCodexBin': 'مسیر فایل اجرایی Codex',
   'settings.cliEnvCodexBaseUrl': 'Base URL پراکسی Codex/OpenAI',
   'settings.cliEnvCodexApiKey': 'API key برای Codex/OpenAI CLI',
+  'settings.cliEnvCodexPermissionProfile': 'نمایه مجوزهای Codex',
+  'settings.cliEnvCodexPermissionProfileHint': 'به Codex 0.131.0 یا جدیدتر نیاز دارد. تنظیم نمایه، حالت sandbox، دسترسی شبکه و ریشه‌های قابل نوشتن را برای این اجراها جایگزین می‌کند؛ برای حفظ sandbox قدیمی خالی بگذارید.',
   'settings.modelCustom': 'سفارشی (در زیر تایپ کنید)…',
   'settings.modelCustomLabel': 'شناسه مدل سفارشی',
   'settings.modelCustomPlaceholder': 'مثلاً anthropic/claude-sonnet-4-6',

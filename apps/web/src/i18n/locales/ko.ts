@@ -781,6 +781,8 @@ export const ko: Dict = {
   'settings.cliEnvCodexBin': 'Codex 실행 파일 경로',
   'settings.cliEnvCodexBaseUrl': 'Codex/OpenAI 프록시 Base URL',
   'settings.cliEnvCodexApiKey': 'Codex/OpenAI CLI API key',
+  'settings.cliEnvCodexPermissionProfile': 'Codex 권한 프로필',
+  'settings.cliEnvCodexPermissionProfileHint': 'Codex 0.131.0 이상이 필요합니다. 프로필을 설정하면 이 실행의 샌드박스 모드, 네트워크 액세스, 쓰기 가능한 루트가 대체됩니다. 비워 두면 기존 샌드박스를 유지합니다.',
   'settings.modelCustom': '직접 입력…',
   'settings.modelCustomLabel': '사용자 지정 모델 ID',
   'settings.modelCustomPlaceholder': '예: anthropic/claude-sonnet-4-6',

@@ -781,6 +781,8 @@ export const pl: Dict = {
   'settings.cliEnvCodexBin': 'Ścieżka pliku wykonywalnego Codex',
   'settings.cliEnvCodexBaseUrl': 'Base URL serwera proxy Codex/OpenAI',
   'settings.cliEnvCodexApiKey': 'Codex/OpenAI CLI API key',
+  'settings.cliEnvCodexPermissionProfile': 'Profil uprawnień Codex',
+  'settings.cliEnvCodexPermissionProfileHint': 'Wymaga Codex 0.131.0 lub nowszego. Ustawienie profilu zastępuje dla tych uruchomień tryb piaskownicy, dostęp do sieci i katalogi główne z prawem zapisu; pozostaw puste, aby zachować dotychczasową piaskownicę.',
   'settings.modelCustom': 'Własny (wpisz poniżej)…',
   'settings.modelCustomLabel': 'Własne ID modelu',
   'settings.modelCustomPlaceholder': 'np. anthropic/claude-sonnet-4-6',

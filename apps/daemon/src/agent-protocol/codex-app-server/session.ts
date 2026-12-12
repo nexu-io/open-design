@@ -39,10 +39,42 @@
  */
 import { createCodexAppServerNormalizer } from './normalize.js';
 import { codexHistoryCapabilities } from './thread-cleanup.js';
+import {
+  CODEX_PERMISSION_PROFILE_ENV_VAR,
+  codexPermissionProfile,
+} from '../../runtimes/defs/codex.js';
 
 type JsonObject = Record<string, unknown>;
 
 export type CodexSandboxMode = 'read-only' | 'workspace-write' | 'danger-full-access';
+
+/**
+ * Lowest codex release whose app-server accepts a BARE STRING in the
+ * experimental `permissions` field of `thread/start` / `thread/resume`.
+ *
+ * Measured by reading `app-server-protocol/src/protocol/v2/thread.rs` at each
+ * tag, not by reading a changelog:
+ *
+ *   rust-v0.128.0  no `permissions` field at all.
+ *   rust-v0.129.0  `permissions: PermissionProfileSelectionParams`, but the
+ *                  only wire form is `{"type":"profile","id":…}`.
+ *   rust-v0.130.0  same object-only wire form.
+ *   rust-v0.131.0  deserializer accepts a bare string (`Wire::Id(String)`).
+ *   rust-v0.133.0+ the field is literally `Option<String>`.
+ *
+ * The field is experimental at every one of those tags
+ * (`#[experimental("thread/start.permissions")]`), so it is only readable when
+ * this session opts into `capabilities.experimentalApi`, and it REPLACES
+ * `sandbox`: the handler rejects a request carrying both with
+ * `-32600 "`permissions` cannot be combined with `sandbox`"`.
+ *
+ * Below this floor the daemon must not send the field. `ThreadStartParams` has
+ * no `deny_unknown_fields`, so an older server would silently drop it and run
+ * the turn under whatever legacy sandbox its own config resolves — an operator
+ * who asked for a profile would get a boundary they never selected. Refusing
+ * the run is the only honest outcome there.
+ */
+const PERMISSION_PROFILE_MIN_MINOR = 131;
 
 const closedThreadProof = Symbol('closed owned Codex thread');
 
@@ -70,6 +102,8 @@ export interface CodexAppServerSessionOptions {
   reasoning?: string | null;
   serviceTier?: string | null;
   sandboxMode: CodexSandboxMode;
+  /** Explicit run selection, already resolved from saved config and the child environment. */
+  permissionProfile?: string | null;
   resumeSessionId?: string | null;
   /** Internal daemon policy; never infer ownership from a thread title. */
   manageThreadVisibility?: boolean;
@@ -142,9 +176,24 @@ function supportsPatchStreaming(userAgent: unknown): boolean {
   return Number(match[1]) > 0 || Number(match[2]) >= 123;
 }
 
+/** Same version read as `supportsPatchStreaming`; see PERMISSION_PROFILE_MIN_MINOR. */
+function supportsPermissionProfiles(userAgent: unknown): boolean {
+  if (typeof userAgent !== 'string') return false;
+  const match = /^[^/\s]+\/(\d+)\.(\d+)\.(\d+)(?:\+[\w.-]+)?(?:\s|$)/u.exec(userAgent);
+  if (!match) return false;
+  return Number(match[1]) > 0 || Number(match[2]) >= PERMISSION_PROFILE_MIN_MINOR;
+}
+
 export function attachCodexAppServerSession(
   opts: CodexAppServerSessionOptions,
 ): CodexAppServerSession {
+  // The daemon passes the selection resolved from this run's effective child
+  // environment, so saved app config reaches app-server instead of being
+  // stranded on the spawned process. Direct env-only users retain the legacy
+  // fallback. An explicit null masks the daemon environment and means unset.
+  const permissionProfile = opts.permissionProfile === undefined
+    ? codexPermissionProfile()
+    : chosen(opts.permissionProfile);
   const {
     child,
     prompt,
@@ -269,10 +318,38 @@ export function attachCodexAppServerSession(
     );
   }
 
+  /**
+   * Report what codex actually enforced, for the run that asked for a profile.
+   *
+   * `thread/start` and `thread/resume` answer with the legacy `sandbox`
+   * projection plus `activePermissionProfile`, the id of the profile those
+   * permissions came from. That is the only in-band proof that the named
+   * profile won over a `sandbox_mode` sitting in the user's config, so it is
+   * emitted on the diagnostic channel — never on a visible one, and never on a
+   * run that did not opt in. Paths are deliberately not forwarded: the policy
+   * TYPE and the profile id are what a run detail view needs.
+   */
+  function reportPermissionState(result: JsonObject): void {
+    if (!permissionProfile) return;
+    const sandbox = isRecord(result.sandbox) ? result.sandbox : null;
+    const active = isRecord(result.activePermissionProfile) ? result.activePermissionProfile : null;
+    onAgentEvent({
+      type: 'diagnostic',
+      name: 'codex_permission_profile',
+      requested: permissionProfile,
+      ...(typeof sandbox?.type === 'string' ? { sandboxType: sandbox.type } : {}),
+      ...(typeof active?.id === 'string' ? { activeProfile: active.id } : {}),
+      ...(typeof active?.extends === 'string' ? { activeProfileExtends: active.extends } : {}),
+    });
+  }
+
   function openThread(): void {
     const shared: JsonObject = {
       cwd,
-      sandbox: sandboxMode,
+      // `permissions` and `sandbox` are mutually exclusive upstream — the
+      // handler rejects both with `-32600`. A profile selection therefore
+      // REPLACES the sandbox field rather than travelling beside it.
+      ...(permissionProfile ? { permissions: permissionProfile } : { sandbox: sandboxMode }),
       approvalPolicy: APPROVAL_POLICY_NEVER,
       ...(patchStreaming ? { config: { 'features.apply_patch_streaming_events': true } } : {}),
     };
@@ -281,6 +358,7 @@ export function attachCodexAppServerSession(
       const id = typeof thread?.id === 'string' ? thread.id : null;
       if (id) {
         threadId = id;
+        reportPermissionState(result);
         canArchiveSafely = opts.manageThreadVisibility === true
           && (protectsLegacyHistory || (supportsPaginatedHistory && thread?.historyMode === 'paginated'));
         if (canArchiveSafely && ownsThread && id.trim()
@@ -461,7 +539,14 @@ export function attachCodexAppServerSession(
         title: 'Open Design',
         version: opts.clientVersion ?? '0.0.0',
       },
-      capabilities: { experimentalApi: opts.manageThreadVisibility === true, requestAttestation: false },
+      // `permissions` is an experimental field at every release that has it,
+      // so a profile selection has to opt in even when thread visibility does
+      // not. Without the capability the server answers
+      // `-32600 thread/start.permissions requires experimentalApi capability`.
+      capabilities: {
+        experimentalApi: opts.manageThreadVisibility === true || permissionProfile !== null,
+        requestAttestation: false,
+      },
     },
     (result) => {
       // Verified with the official 0.146.0 and 0.153.4 binaries: paginated
@@ -472,6 +557,18 @@ export function attachCodexAppServerSession(
       supportsPaginatedHistory = opts.manageThreadVisibility === true && capabilities.paginated;
       protectsLegacyHistory = opts.manageThreadVisibility === true && capabilities.legacy;
       patchStreaming = supportsPatchStreaming(result.userAgent);
+      // Fail closed, not back to `sandbox`: an older server ignores the unknown
+      // `permissions` key instead of rejecting it, so falling through here
+      // would run the turn under a boundary the operator did not select.
+      if (permissionProfile && !supportsPermissionProfiles(result.userAgent)) {
+        reportFatal(
+          `codex app-server ${typeof result.userAgent === 'string' ? result.userAgent : 'unknown version'} `
+          + `does not accept permission profiles; ${CODEX_PERMISSION_PROFILE_ENV_VAR} needs codex `
+          + `0.${PERMISSION_PROFILE_MIN_MINOR}.0 or newer`,
+        );
+        shutdown();
+        return;
+      }
       notify('initialized', {});
       openThread();
     },
