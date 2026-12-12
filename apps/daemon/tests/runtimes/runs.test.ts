@@ -249,6 +249,45 @@ describe('chat run service shutdown', () => {
       : { state: 'not_collected', missingReason: 'resolved_model_not_reported' });
   });
 
+  it.each([
+    ['a second prompt', 'waiting_for_first_output'],
+    ['a second prompt with a fresh selection', 'second-selection'],
+  ] as const)('does not carry a fallback selection across %s', (_label, mode) => {
+    const runs = createRuns();
+    const run = runs.create({
+      projectId: 'project-1',
+      conversationId: 'conv-1',
+      agentId: 'amr',
+    }) as any;
+    run.model = 'requested-model';
+    // Prompt 1 selected a fallback model.
+    runs.emit(run, 'agent', {
+      type: 'status',
+      label: 'model_fallback',
+      requestedModel: 'requested-model',
+      model: 'first-prompt-fallback',
+    });
+    runs.emit(run, 'agent', { type: 'status', label: 'waiting_for_first_output', elapsedMs: 1 });
+    // Prompt 2 of the same logical run. The ACP session emits the selection
+    // before sending the prompt, so its boundary arrives after it.
+    if (mode === 'second-selection') {
+      runs.emit(run, 'agent', {
+        type: 'status',
+        label: 'model_fallback',
+        requestedModel: 'requested-model',
+        model: 'second-prompt-fallback',
+      });
+    }
+    runs.emit(run, 'agent', { type: 'status', label: 'waiting_for_first_output', elapsedMs: 2 });
+    runs.finish(run, 'succeeded', 0, null);
+
+    expect(runs.statusBody(run).executionDiagnostics?.environment.resolvedModel).toMatchObject(
+      mode === 'second-selection'
+        ? { state: 'available', value: 'second-prompt-fallback' }
+        : { state: 'not_collected', missingReason: 'resolved_model_not_reported' },
+    );
+  });
+
   it.each(['run_resume_attempted', 'run_retry_attempted'] as const)(
     'does not attribute a prior attempt’s fallback after %s',
     (event) => {

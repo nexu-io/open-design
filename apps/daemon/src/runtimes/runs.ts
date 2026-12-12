@@ -264,6 +264,7 @@ function summarizeAssistantMessageEvents(events) {
   let usageProvider;
   let usageModel;
   let selectedFallbackModel;
+  let pendingPromptBoundary = false;
   let fallbackOrdinal = 0;
   const countErrorClass = (value) => {
     if (value === 'rate_limited') rateLimitedCount += 1;
@@ -271,9 +272,16 @@ function summarizeAssistantMessageEvents(events) {
     else if (value === 'upstream_error') upstreamErrorCount += 1;
   };
   for (const record of events) {
-    // Logical runs keep prior event history across execution attempts.
+    // Logical runs keep prior event history across execution attempts and
+    // across the several prompts one ACP session sends. A selection belongs
+    // to the prompt it was made for, so anything that starts a new attempt or
+    // a new prompt drops the previous selection. `waiting_for_first_output`
+    // is emitted after each prompt is sent, and is already the prompt
+    // boundary other modules key on (run-lifecycle-analytics,
+    // run-failure-evidence).
     if (record?.event === 'run_resume_attempted' || record?.event === 'run_retry_attempted') {
       selectedFallbackModel = undefined;
+      pendingPromptBoundary = false;
       continue;
     }
     if (record?.event !== 'agent' || !record.data || typeof record.data !== 'object') continue;
@@ -287,7 +295,18 @@ function summarizeAssistantMessageEvents(events) {
       }
       continue;
     }
+    // A prompt boundary is observed after the prompt is sent, so the selection
+    // made for it is still in force; the *next* prompt's boundary clears it.
+    if (data.type === 'status' && data.label === 'waiting_for_first_output') {
+      if (pendingPromptBoundary) selectedFallbackModel = undefined;
+      pendingPromptBoundary = true;
+      continue;
+    }
+    // A fresh selection supersedes the boundary it was made for: the ACP
+    // session emits the selection and then sends the prompt, so this
+    // selection belongs to the prompt whose boundary has not arrived yet.
     if (data.type === 'status' && data.label === 'model_fallback') {
+      pendingPromptBoundary = false;
       if (typeof data.model === 'string' && data.model.trim()) {
         selectedFallbackModel = data.model.trim();
       }
