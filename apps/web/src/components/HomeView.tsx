@@ -42,10 +42,7 @@ import {
 import {
   applyPlugin,
   createProject,
-  deleteProject,
   duplicatePluginAsProject,
-  getProject,
-  listConversations,
   listPlugins,
   listPluginsFresh,
   pluginCatalogCacheKey,
@@ -83,7 +80,6 @@ import { mergeVelaModels, useVelaMediaModels } from '../media/vela-models';
 import {
   daemonIsLive,
   dirExists,
-  fetchProjectFiles,
   fetchRecentLinkedDirs,
   openFolderDialog,
   pushRecentLinkedDir,
@@ -821,14 +817,6 @@ export function HomeView({
     return () => window.removeEventListener(HOME_COMPOSER_ATTACHMENTS_EVENT, onAttachmentsHandedBack);
   }, [ownsComposerDraft]);
   const [figmaModalOpen, setFigmaModalOpen] = useState(false);
-  // The bare project this Home opened for a Figma import, captured with the
-  // exact write authority and updatedAt it was created under. `onImportFailed`
-  // uses it to remove only that project, and only while it is still empty.
-  const figmaImportAttemptRef = useRef<{
-    projectId: string;
-    updatedAt: number;
-    workspaceContext: WorkspaceCollabContext | null;
-  } | null>(null);
   const examplePromptInfoRef = useRef<ExamplePromptInfo | null>(null);
   const handleExamplePromptStatusChange = useCallback((info: ExamplePromptInfo | null) => {
     examplePromptInfoRef.current = info;
@@ -3390,7 +3378,6 @@ export function HomeView({
             resolveProjectId={async () => {
               // The homepage has no project yet; create a bare one to decode
               // the Figma file into, then navigate into it.
-              figmaImportAttemptRef.current = null;
               try {
                 const writeContext = resolvedWorkspaceContextForWrite(workspaceContextState);
                 const { project } = await createProject({
@@ -3399,50 +3386,12 @@ export function HomeView({
                   designSystemId: null,
                   workspaceContext: writeContext,
                 });
-                figmaImportAttemptRef.current = {
-                  projectId: project.id,
-                  updatedAt: project.updatedAt,
-                  workspaceContext: writeContext,
-                };
                 return project.id;
               } catch {
                 return null;
               }
             }}
-            onImportFailed={async (projectId) => {
-              const created = figmaImportAttemptRef.current;
-              // Only ever remove the project THIS import created, and only
-              // once: a chat surface imports into an existing project and
-              // never passes this hook, and a second failure must not re-run.
-              if (!created || created.projectId !== projectId) return null;
-              figmaImportAttemptRef.current = null;
-              const context = created.workspaceContext;
-              try {
-                // Every read must be authoritative: a failed or stale read is
-                // not evidence that the project is still empty.
-                const [current, conversations, files] = await Promise.all([
-                  getProject(projectId, context),
-                  listConversations(projectId, { workspaceContext: context, throwOnError: true }),
-                  fetchProjectFiles(projectId, {
-                    workspaceContext: context,
-                    fresh: true,
-                    requireAuthoritative: true,
-                  }),
-                ]);
-                if (!current) return t('figmaImport.projectUnconfirmed');
-                const hasOtherWork =
-                  current.updatedAt !== created.updatedAt
-                  || current.lastUserQueryAt != null
-                  || Boolean(current.pendingPrompt?.trim())
-                  || conversations.some((c) => (c.messageCount ?? 0) > 0 || Boolean(c.latestRun))
-                  || files.length > 0;
-                if (hasOtherWork) return t('figmaImport.projectKept');
-                await deleteProject(projectId, context);
-                return null;
-              } catch {
-                return t('figmaImport.projectCleanupFailed');
-              }
-            }}
+            projectCreatedForImport
             onImported={(result, projectId) => {
               void (async () => {
                 await patchProject(projectId, { pendingPrompt: result.suggestedPrompt }, workspaceContext);

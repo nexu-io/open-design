@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 
 // Import from Figma on Home creates a bare project before it can decode a
-// `.fig`. These cases pin the two failure contracts that matter:
+// `.fig`. These cases pin the failure contracts that matter:
 //   * a rejected Figma-URL create keeps the modal open with the URL + notes;
-//   * a failed `.fig` decode removes the empty project it just created — and
-//     only that project, and only while nothing else landed in it — and says
-//     so honestly when that could not be confirmed.
+//   * a failed `.fig` decode always keeps the project and never inspects or
+//     deletes it in the background.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -59,7 +58,7 @@ vi.mock('../../src/providers/registry', async (importOriginal) => {
   return { ...actual, importProjectFigma: vi.fn(), fetchProjectFiles: vi.fn() };
 });
 
-import type { Conversation, Project, ProjectFile, WorkspaceCollabContext } from '@open-design/contracts';
+import type { Conversation, Project, WorkspaceCollabContext } from '@open-design/contracts';
 import { HomeView } from '../../src/components/HomeView';
 import { I18nProvider } from '../../src/i18n';
 import { writeHomeGuideStage } from '../../src/components/home-hero/firstRunGuide';
@@ -68,9 +67,15 @@ import { fetchProjectFiles, importProjectFigma } from '../../src/providers/regis
 
 const CREATED_AT = 1_700_000_000_000;
 const IMPORT_ERROR = 'The .fig file could not be decoded.';
-const KEPT_NOTICE = 'kept because it now contains other work';
-const UNCONFIRMED_NOTICE = 'Could not confirm whether the empty project';
-const CLEANUP_FAILED_NOTICE = 'it may remain in your projects';
+
+// The web app's TypeScript lib is ES2022, which predates Promise.withResolvers
+// (same pattern as FigmaImportModal.failure-handling.test.tsx).
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => { resolve = res; });
+  return { promise, resolve };
+}
+const KEPT_NOTICE = 'The project created for this import was kept. You can delete it from Projects.';
 
 const onOpenProject = vi.fn();
 
@@ -91,21 +96,6 @@ function projectFixture(overrides: Partial<Project> = {}): Project {
     updatedAt: CREATED_AT,
     ...overrides,
   };
-}
-
-function conversationFixture(overrides: Partial<Conversation> = {}): Conversation {
-  return {
-    id: 'conversation-figma',
-    projectId: 'project-figma',
-    title: null,
-    createdAt: CREATED_AT,
-    updatedAt: CREATED_AT,
-    ...overrides,
-  };
-}
-
-function projectFileFixture(): ProjectFile {
-  return { name: 'index.html', size: 42, mtime: CREATED_AT, kind: 'html', mime: 'text/html' };
 }
 
 function renderHome() {
@@ -200,89 +190,49 @@ describe('HomeView Figma import failure handling', () => {
     expect(screen.queryByText(/Could not start the Figma import/)).toBeNull();
   });
 
-  it('removes the empty project a failed .fig decode created, under the exact write context', async () => {
-    renderHome();
-    attachFigAndSubmit(await openFigmaModal());
-
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain(IMPORT_ERROR);
-    expect(alert.textContent).not.toContain(CLEANUP_FAILED_NOTICE);
-    expect(screen.getByRole('dialog', { name: 'Import from Figma' })).toBeTruthy();
-
-    expect(deleteProject).toHaveBeenCalledTimes(1);
-    const writeContext = vi.mocked(createProject).mock.calls[0]?.[0].workspaceContext;
-    expect(writeContext).toMatchObject({
-      workspaceId: 'workspace-figma',
-      workspaceMemberId: 'member-figma',
-    });
-    expect(vi.mocked(deleteProject).mock.calls[0]).toEqual(['project-figma', writeContext]);
-    expect(vi.mocked(getProject).mock.calls[0]).toEqual(['project-figma', writeContext]);
-  });
-
-  it.each([
-    {
-      label: 'a newer updatedAt',
-      current: { updatedAt: CREATED_AT + 60_000 },
-      conversations: [] as Conversation[],
-      files: [] as ProjectFile[],
-    },
-    {
-      label: 'a sent message',
-      current: { lastUserQueryAt: CREATED_AT + 1 },
-      conversations: [conversationFixture({ messageCount: 1 })],
-      files: [] as ProjectFile[],
-    },
-    {
-      label: 'a project file',
-      current: {},
-      conversations: [] as Conversation[],
-      files: [projectFileFixture()],
-    },
-  ])('keeps the created project when it acquired other work: $label', async ({ current, conversations, files }) => {
-    vi.mocked(getProject).mockResolvedValue(projectFixture(current));
-    vi.mocked(listConversations).mockResolvedValue(conversations);
-    vi.mocked(fetchProjectFiles).mockResolvedValue(files);
-
+  it('keeps the created project after a failed .fig decode without background reads or deletion', async () => {
     renderHome();
     attachFigAndSubmit(await openFigmaModal());
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain(IMPORT_ERROR);
     expect(alert.textContent).toContain(KEPT_NOTICE);
+    expect(screen.getByRole('dialog', { name: 'Import from Figma' })).toBeTruthy();
     expect(deleteProject).not.toHaveBeenCalled();
+    expect(getProject).not.toHaveBeenCalled();
+    expect(listConversations).not.toHaveBeenCalled();
+    expect(fetchProjectFiles).not.toHaveBeenCalled();
   });
 
-  it('says so instead of deleting when the created project cannot be confirmed', async () => {
-    vi.mocked(getProject).mockResolvedValue(null);
+  it('does not delete when project state changes after the failure while stale reads are in flight', async () => {
+    const conversationsRead = deferred<Conversation[]>();
+    // The old cleanup captured this snapshot before the user added work. Under
+    // the new contract no such read is issued at all, but the mock must be
+    // present so the old implementation's stale read is observable.
+    let projectState = projectFixture();
+    vi.mocked(getProject).mockImplementation(async () => projectState);
+    vi.mocked(listConversations).mockReturnValue(conversationsRead.promise);
+    vi.mocked(fetchProjectFiles).mockResolvedValue([]);
 
     renderHome();
     attachFigAndSubmit(await openFigmaModal());
+    await waitFor(() => expect(importProjectFigma).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // Simulate new work landing after the decode failed and after any stale
+    // project snapshot was taken. No filtered inventory can authorize deletion.
+    projectState = projectFixture({
+      updatedAt: CREATED_AT + 60_000,
+      lastUserQueryAt: CREATED_AT + 1,
+    });
+    conversationsRead.resolve([]);
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain(IMPORT_ERROR);
-    expect(alert.textContent).toContain(UNCONFIRMED_NOTICE);
+    expect(alert.textContent).toContain(KEPT_NOTICE);
     expect(deleteProject).not.toHaveBeenCalled();
-  });
-
-  it('says so when removing the created project fails', async () => {
-    vi.mocked(deleteProject).mockRejectedValue(new Error('delete failed'));
-
-    renderHome();
-    attachFigAndSubmit(await openFigmaModal());
-
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain(IMPORT_ERROR);
-    expect(alert.textContent).toContain(CLEANUP_FAILED_NOTICE);
-  });
-
-  it('never deletes when the files read could not be authoritative', async () => {
-    vi.mocked(fetchProjectFiles).mockRejectedValue(new Error('files request failed (503)'));
-
-    renderHome();
-    attachFigAndSubmit(await openFigmaModal());
-
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain(CLEANUP_FAILED_NOTICE);
-    expect(deleteProject).not.toHaveBeenCalled();
+    expect(getProject).not.toHaveBeenCalled();
+    expect(listConversations).not.toHaveBeenCalled();
+    expect(fetchProjectFiles).not.toHaveBeenCalled();
   });
 });

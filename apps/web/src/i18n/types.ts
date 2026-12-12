@@ -196,8 +196,6 @@ export interface Dict {
   'figmaImport.urlFailedDetail': string;
   'figmaImport.urlKept': string;
   'figmaImport.projectKept': string;
-  'figmaImport.projectUnconfirmed': string;
-  'figmaImport.projectCleanupFailed': string;
   'designFiles.library.label': string;
   'designFiles.library.title': string;
   'libraryPicker.title': string;

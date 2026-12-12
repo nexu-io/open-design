@@ -31,10 +31,10 @@ interface Props {
   workspaceContext?: WorkspaceCollabContext | null;
   /** Fired after a successful `.fig` import with the snapshot + project id. */
   onImported: (result: FigmaImportResult, projectId: string) => void;
-  /** Fired when `importProjectFigma` fails after a project id was resolved, so
-   *  a host that created a project just for this import can remove it. Return a
-   *  sentence to append to the error, or null when there is nothing to add. */
-  onImportFailed?: (projectId: string) => Promise<string | null>;
+  /** True when the host created a project just for this import; on a decode
+   *  failure the error says that project was kept (deletion stays in the
+   *  existing Projects UI). Omit for imports into an existing project. */
+  projectCreatedForImport?: boolean;
   /** Fired when the user submits a Figma URL instead of a file; omit to hide
    *  the URL tab. May be async; a rejection keeps the modal open. */
   onFigmaUrl?: (url: string, notes: string) => void | Promise<void>;
@@ -62,7 +62,7 @@ export function FigmaImportModal({
   resolveProjectId,
   workspaceContext = null,
   onImported,
-  onImportFailed,
+  projectCreatedForImport = false,
   onFigmaUrl,
 }: Props) {
   const t = useT();
@@ -120,18 +120,15 @@ export function FigmaImportModal({
       );
 
       if (!outcome.ok) {
-        // The host may have created a project just for this import; let it
-        // clean that up, and say so honestly when that could not be confirmed.
-        let notice: string | null = null;
-        if (onImportFailed) {
-          try {
-            notice = await onImportFailed(projectId);
-          } catch {
-            notice = t('figmaImport.projectCleanupFailed');
-          }
-        }
+        // A failed import never deletes anything on its own. When the host
+        // created a project just for this import, say it was kept so the user
+        // can remove it through the regular Projects UI.
         setStatus('error');
-        setError(notice ? `${sentence(outcome.error)} ${notice}` : outcome.error);
+        setError(
+          projectCreatedForImport
+            ? `${sentence(outcome.error)} ${t('figmaImport.projectKept')}`
+            : outcome.error,
+        );
         return;
       }
 
@@ -142,7 +139,7 @@ export function FigmaImportModal({
     } finally {
       inFlightRef.current = false;
     }
-  }, [file, notes, onImported, onImportFailed, resolveProjectId, t, workspaceContext]);
+  }, [file, notes, onImported, projectCreatedForImport, resolveProjectId, t, workspaceContext]);
 
   const submitUrl = useCallback(async () => {
     if (inFlightRef.current) return;

@@ -151,36 +151,14 @@ it('imports a .fig once under a rapid double click', async () => {
   await waitFor(() => expect(onImported).toHaveBeenCalledWith(importedResult, 'project-a'));
 });
 
-it('lets the host clean up after a .fig decode failure and reports what it says', async () => {
+it('reports that a project created for a failed .fig import was kept', async () => {
   vi.mocked(importProjectFigma).mockResolvedValue({ ok: false, error: 'Asset bundle is corrupt.' });
-  const onImportFailed = vi.fn().mockResolvedValue('Removed the empty project.');
   render(
     <FigmaImportModal
       onClose={vi.fn()}
       resolveProjectId={async () => 'project-a'}
       onImported={vi.fn()}
-      onImportFailed={onImportFailed}
-    />,
-  );
-
-  chooseFigFile();
-  fireEvent.click(screen.getByRole('button', { name: 'Import & build' }));
-
-  const alert = await screen.findByRole('alert');
-  expect(onImportFailed).toHaveBeenCalledWith('project-a');
-  expect(alert.textContent).toContain('Asset bundle is corrupt.');
-  expect(alert.textContent).toContain('Removed the empty project.');
-});
-
-it('says the empty project may remain when the host cleanup itself fails', async () => {
-  vi.mocked(importProjectFigma).mockResolvedValue({ ok: false, error: 'Asset bundle is corrupt.' });
-  const onImportFailed = vi.fn().mockRejectedValue(new Error('cleanup endpoint unavailable'));
-  render(
-    <FigmaImportModal
-      onClose={vi.fn()}
-      resolveProjectId={async () => 'project-a'}
-      onImported={vi.fn()}
-      onImportFailed={onImportFailed}
+      projectCreatedForImport
     />,
   );
 
@@ -189,7 +167,7 @@ it('says the empty project may remain when the host cleanup itself fails', async
 
   const alert = await screen.findByRole('alert');
   expect(alert.textContent).toContain('Asset bundle is corrupt.');
-  expect(alert.textContent).toContain('it may remain in your projects');
+  expect(alert.textContent).toContain('The project created for this import was kept. You can delete it from Projects.');
 });
 
 it('reports only the decode error for a host that imports into an existing project', async () => {
