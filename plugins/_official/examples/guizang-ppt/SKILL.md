@@ -295,7 +295,7 @@ Modify based on user feedback: the template's CSS is highly parameterized, and 9
 ## Resource file tour
 
 ```
-magazine-web-ppt/
+guizang-ppt/
 ├── SKILL.md              ← you are reading this
 ├── assets/
 │   ├── template.html     ← the complete runnable template (seed file)

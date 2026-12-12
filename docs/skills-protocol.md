@@ -29,7 +29,7 @@ Every skill is a directory containing at minimum a `SKILL.md`:
 
 ```yaml
 ---
-name: magazine-web-ppt
+name: guizang-ppt
 zh_name: "杂志风网页 PPT"
 en_name: "Magazine Web PPT"
 description: |
@@ -56,7 +56,7 @@ Skills can declare additional front-matter fields to unlock OD-specific UI. All 
 
 ```yaml
 ---
-name: magazine-web-ppt
+name: guizang-ppt
 description: …
 triggers: […]
 
