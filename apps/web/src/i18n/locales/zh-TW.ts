@@ -3676,6 +3676,10 @@ export const zhTW: Dict = {
   "fileViewer.exportFailedTitle": "匯出失敗",
   "fileViewer.exportFailedDescription": "本次匯出未完成，請重新嘗試。",
   "fileViewer.exportDone": "匯出完成",
+  "fileViewer.exportDownloadStarted": "下載已開始：{filename}",
+  "fileViewer.exportSaved": "已儲存：{filename}",
+  "fileViewer.exportPdfOpened": "已開啟列印/匯出視窗",
+  "fileViewer.exportPdfOpenedDetails": "請在該視窗中選擇「另存為 PDF」以完成匯出 — 在此之前不會儲存任何內容。",
   "fileViewer.exportImageFailed":
     "圖片擷取失敗，請重試或使用瀏覽器的截圖工具。",
   "fileViewer.exportImageModalSubtitle":

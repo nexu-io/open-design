@@ -2,6 +2,7 @@ import { lockWebModalScroll } from './modal-scroll-lock';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useT } from '../i18n';
 import { copyToClipboard } from '../lib/copy-to-clipboard';
+import { createPortal } from 'react-dom';
 import {
   exportAsHtml,
   exportAsImage,
@@ -10,7 +11,16 @@ import {
   captureHostIframeSnapshot,
   openSandboxedPreviewInNewTab,
   requestPreviewSnapshot,
+  safeFilename,
 } from '../runtime/exports';
+import {
+  exportDownloadStartedToast,
+  exportPdfOutcomeToast,
+  exportPreparingToast,
+  exportSavedToast,
+  type ExportFeedbackToastState,
+} from './export-feedback-toast';
+import { TopStackedToast } from './share/TopStackedToast';
 import { buildSrcdoc } from '../runtime/srcdoc';
 import { Icon } from './Icon';
 
@@ -265,6 +275,10 @@ export function PreviewModal({
     : views[0]?.id ?? '';
   const [activeId, setActiveId] = useState<string>(initial);
   const [templateShareOpen, setTemplateShareOpen] = useState(false);
+  // Success/preparing feedback for the share-menu exports below (#1236):
+  // these used to complete silently. Same Toast surface FileViewer uses
+  // for its share exports; see ./export-feedback-toast for the copy rules.
+  const [exportToast, setExportToast] = useState<ExportFeedbackToastState | null>(null);
   const [primaryMenuOpen, setPrimaryMenuOpen] = useState(false);
   const [copyShareFeedback, setCopyShareFeedback] = useState<{
     key: string;
@@ -820,11 +834,32 @@ export function PreviewModal({
                             type="button"
                             className="share-menu-item"
                             role="menuitem"
-                            onClick={() => {
+                            onClick={async () => {
                               onSharePopoverItemClick?.('pdf');
                               setTemplateShareOpen(false);
-                              if (activeHtml) {
-                                exportAsPdf(activeHtml, exportTitle, { deck: activeDeck });
+                              if (!activeHtml) return;
+                              setExportToast(exportPreparingToast(t));
+                              try {
+                                const outcome = await exportAsPdf(activeHtml, exportTitle, {
+                                  deck: activeDeck,
+                                });
+                                // The exporter can download the PDF, save it
+                                // natively, open a print window, or fail —
+                                // announce the one that actually happened.
+                                setExportToast(
+                                  exportPdfOutcomeToast(
+                                    t,
+                                    outcome,
+                                    `${safeFilename(exportTitle, 'artifact')}.pdf`,
+                                  ),
+                                );
+                              } catch (error) {
+                                console.warn('[PreviewModal] PDF export failed:', error);
+                                setExportToast({
+                                  message: t('fileViewer.exportFailedTitle'),
+                                  details: t('fileViewer.exportFailedDescription'),
+                                  tone: 'error',
+                                });
                               }
                             }}
                           >
@@ -841,10 +876,20 @@ export function PreviewModal({
                               onSharePopoverItemClick?.('zip');
                               setTemplateShareOpen(false);
                               if (!activeHtml) return;
+                              setExportToast(exportPreparingToast(t));
                               try {
-                                await exportAsZip(activeHtml, exportTitle);
+                                const result = await exportAsZip(activeHtml, exportTitle);
+                                const filename = `${safeFilename(exportTitle, 'artifact')}.zip`;
+                                if (result === 'cancelled') {
+                                  setExportToast(null);
+                                } else if (result === 'desktop') {
+                                  setExportToast(exportSavedToast(t, filename));
+                                } else {
+                                  setExportToast(exportDownloadStartedToast(t, filename));
+                                }
                               } catch (error) {
                                 console.warn('[PreviewModal] ZIP export failed:', error);
+                                setExportToast(null);
                                 alert(`${t('fileViewer.exportFailedTitle')}\n${t('fileViewer.exportFailedDescription')}`);
                               }
                             }}
@@ -861,7 +906,23 @@ export function PreviewModal({
                             onClick={() => {
                               onSharePopoverItemClick?.('html');
                               setTemplateShareOpen(false);
-                              if (activeHtml) exportAsHtml(activeHtml, exportTitle);
+                              if (!activeHtml) return;
+                              try {
+                                exportAsHtml(activeHtml, exportTitle);
+                                setExportToast(
+                                  exportDownloadStartedToast(
+                                    t,
+                                    `${safeFilename(exportTitle, 'artifact')}.html`,
+                                  ),
+                                );
+                              } catch (error) {
+                                console.warn('[PreviewModal] HTML export failed:', error);
+                                setExportToast({
+                                  message: t('fileViewer.exportFailedTitle'),
+                                  details: t('fileViewer.exportFailedDescription'),
+                                  tone: 'error',
+                                });
+                              }
                             }}
                           >
                             <span className="share-menu-icon">
@@ -884,6 +945,12 @@ export function PreviewModal({
                               try {
                                 if (snap) {
                                   exportAsImage(snap.dataUrl, exportTitle);
+                                  setExportToast(
+                                    exportDownloadStartedToast(
+                                      t,
+                                      `${safeFilename(exportTitle, 'artifact')}.png`,
+                                    ),
+                                  );
                                 } else {
                                   console.warn('[PreviewModal] snapshot capture returned null');
                                   alert(t('common.exportImageFailed'));
@@ -1095,6 +1162,19 @@ export function PreviewModal({
           ) : null}
         </div>
       </div>
+      {exportToast
+        ? createPortal(
+            <TopStackedToast
+              message={exportToast.message}
+              details={exportToast.details}
+              tone={exportToast.tone}
+              role={exportToast.tone === 'error' ? 'alert' : 'status'}
+              ttlMs={exportToast.tone === 'loading' ? 60000 : 4000}
+              onDismiss={exportToast.tone === 'loading' ? undefined : () => setExportToast(null)}
+            />,
+            document.body,
+          )
+        : null}
     </div>
   );
 }
