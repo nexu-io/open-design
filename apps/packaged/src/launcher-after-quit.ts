@@ -31,7 +31,7 @@ function packagedSidecarSourcesFor(stamp: SidecarStamp): readonly SidecarStamp["
 
 export type LauncherExistingDesktopGateResult =
   | { action: "continue"; reason: "headless-owner" | "inspect-failed" | "not-running" | "stale-sidecar" | "superseded-version" }
-  | { action: "exit"; reason: "existing-focused" | "existing-focus-failed" | "existing-headless" };
+  | { action: "exit"; reason: "existing-focused" | "existing-focus-failed" | "existing-headless" | "existing-runtime" };
 
 type ExistingDesktopOwnerInspection = {
   lastError: unknown;
@@ -251,6 +251,27 @@ export async function inspectExistingDesktopForLauncher(
     return { action: "continue", reason: "inspect-failed" };
   }
   const { stamp: inspectedStamp, status } = ownerInspection.running;
+
+  // A headless launch (an MCP client asking for a background runtime) never
+  // owns the desktop lifecycle, so it must leave a windowed owner untouched.
+  //
+  // The restarts below exist for the opposite direction: a user opening the app
+  // replaces a windowless headless owner. Reached from a headless bootstrap they
+  // destroy the desktop the user is looking at, because `windowVisible` is false
+  // for a windowed desktop that is minimized, still behind the startup splash, or
+  // inside the display-scale re-show's hide/show pair — and the gate read that as
+  // "headless owner" (issue #9552). The MCP registration addresses this owner's
+  // own daemon, so there is nothing to replace: exit and let the client keep
+  // using the running runtime. Peer probing is skipped as well, since a busy
+  // daemon must not turn a background bootstrap into a restart.
+  if (stamp.mode === HEADLESS_SIDECAR_MODE && inspectedStamp.mode !== HEADLESS_SIDECAR_MODE) {
+    const pid = typeof status.pid === "number" ? status.pid : null;
+    await writeLauncherAfterQuitLog(
+      options.paths,
+      `inspect-found-existing namespace=${namespace} action=reuse reason=existing-runtime pid=${pid ?? "unknown"}`,
+    );
+    return { action: "exit", reason: "existing-runtime" };
+  }
 
   const staleSidecars: AppKey[] = [];
   for (const app of [APP_KEYS.DAEMON, APP_KEYS.WEB]) {
