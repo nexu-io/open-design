@@ -237,6 +237,33 @@ export function resolveModelForAgent(
   return resolveDefaultModelFromOptions(fallbacks) ?? resolved;
 }
 
+// `agentId` and `agentModels` are persisted independently, so a write can leave
+// the pair inconsistent: the selected agent has no entry (or an empty one) in
+// `agentModels`. The run then fails as MODEL_UNAVAILABLE even though the agent
+// itself is fine, and the error names a model problem rather than the missing
+// configuration. Keep only the entry for the selected agent so the two always
+// describe the same runtime; an agent that is not selected has no model to
+// remember. Never invents a model: dropping the stale entry lets the resolver
+// fall back to that agent's own catalog/default instead of another agent's pick.
+export function reconcileAgentModelPrefs<
+  T extends { agentId?: string | null; agentModels?: Record<string, unknown> | null },
+>(prefs: T): T {
+  const agentId = typeof prefs.agentId === 'string' && prefs.agentId ? prefs.agentId : null;
+  const agentModels = prefs.agentModels;
+  if (!agentId || !agentModels) return prefs;
+  const selected = agentModels[agentId];
+  const hasSelectedEntry =
+    selected != null && typeof selected === 'object' && Object.keys(selected).length > 0;
+  if (hasSelectedEntry && Object.keys(agentModels).length === 1) return prefs;
+  const next = { ...prefs };
+  if (hasSelectedEntry) {
+    next.agentModels = { [agentId]: selected };
+  } else {
+    delete next.agentModels;
+  }
+  return next;
+}
+
 // Permit user-typed model ids that didn't appear in either the live
 // listing or the static fallback (e.g. the user is on a brand-new model
 // the CLI's `models` command hasn't surfaced yet). The CLI gets the value
