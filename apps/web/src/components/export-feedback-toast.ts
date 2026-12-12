@@ -10,8 +10,10 @@
 //   - once a download actually triggers, the toast names the file:
 //     "Download started: <filename>" (or "Saved: <filename>" when the
 //     desktop host acknowledged a native save);
-//   - PDF copy must NOT claim a saved file — the export hands the user a
-//     print/export window, so the toast says exactly that;
+//   - PDF copy must match what the exporter actually did (see
+//     `exportPdfOutcomeToast`): most browser exports download the PDF
+//     directly and only the last-resort fallback opens a print/export
+//     window — neither may be announced as the other;
 //   - a cancelled native save clears the toast silently (the caller
 //     handles that by setting its toast state back to null).
 //
@@ -21,6 +23,7 @@
 // separate follow-up.
 
 import type { Dict } from '../i18n/types';
+import type { PdfExportOutcome } from '../runtime/exports';
 
 type ExportFeedbackTranslate = (
   key: keyof Dict,
@@ -64,5 +67,27 @@ export function exportPdfOpenedToast(t: ExportFeedbackTranslate): ExportFeedback
     message: t('fileViewer.exportPdfOpened'),
     details: t('fileViewer.exportPdfOpenedDetails'),
     tone: 'success',
+  };
+}
+
+/**
+ * Feedback for a finished `exportAsPdf()` call. The exporter can end in four
+ * different ways, and each one has to be announced as what it is: the normal
+ * browser export downloads the PDF, the desktop host saves it through its own
+ * dialog, the last-resort fallback opens a print/export window, and a failure
+ * produced nothing at all.
+ */
+export function exportPdfOutcomeToast(
+  t: ExportFeedbackTranslate,
+  outcome: PdfExportOutcome,
+  filename: string,
+): ExportFeedbackToastState {
+  if (outcome === 'download') return exportDownloadStartedToast(t, filename);
+  if (outcome === 'desktop') return exportSavedToast(t, filename);
+  if (outcome === 'print-window') return exportPdfOpenedToast(t);
+  return {
+    message: t('fileViewer.exportFailedTitle'),
+    details: t('fileViewer.exportFailedDescription'),
+    tone: 'error',
   };
 }

@@ -15,7 +15,7 @@ import {
 } from '../runtime/exports';
 import {
   exportDownloadStartedToast,
-  exportPdfOpenedToast,
+  exportPdfOutcomeToast,
   exportPreparingToast,
   exportSavedToast,
   type ExportFeedbackToastState,
@@ -840,11 +840,19 @@ export function PreviewModal({
                               if (!activeHtml) return;
                               setExportToast(exportPreparingToast(t));
                               try {
-                                await exportAsPdf(activeHtml, exportTitle, { deck: activeDeck });
-                                // The export hands the user a print/export
-                                // window; nothing is saved until they save
-                                // from it, so the toast says exactly that.
-                                setExportToast(exportPdfOpenedToast(t));
+                                const outcome = await exportAsPdf(activeHtml, exportTitle, {
+                                  deck: activeDeck,
+                                });
+                                // The exporter can download the PDF, save it
+                                // natively, open a print window, or fail —
+                                // announce the one that actually happened.
+                                setExportToast(
+                                  exportPdfOutcomeToast(
+                                    t,
+                                    outcome,
+                                    `${safeFilename(exportTitle, 'artifact')}.pdf`,
+                                  ),
+                                );
                               } catch (error) {
                                 console.warn('[PreviewModal] PDF export failed:', error);
                                 setExportToast({

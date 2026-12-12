@@ -403,4 +403,44 @@ describe('ExamplesTab', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'live-dashboard preview' })).toBeNull();
   });
+
+  // The PDF share item must describe what the exporter actually did: the
+  // browser path downloads the PDF and the desktop host saves it natively, so
+  // announcing a print window for either sends the user looking for a window
+  // that never opened — and a failure must never read as success.
+  it.each([
+    { outcome: 'download', expected: 'Download started: live-dashboard.pdf' },
+    { outcome: 'desktop', expected: 'Saved: live-dashboard.pdf' },
+    { outcome: 'print-window', expected: 'Print/export window opened' },
+  ] as const)('reports the $outcome PDF export outcome in the card share menu', async ({ outcome, expected }) => {
+    vi.mocked(exportAsPdf).mockResolvedValueOnce(outcome);
+    renderExamples();
+
+    const card = screen.getByTestId('example-card-live-dashboard');
+    fireEvent.mouseEnter(card);
+    const shareButton = within(card).getByRole('button', { name: 'Share ▾' }) as HTMLButtonElement;
+    await waitFor(() => expect(shareButton.disabled).toBe(false));
+
+    fireEvent.click(shareButton);
+    fireEvent.click(within(card).getByRole('menuitem', { name: /Export as PDF/i }));
+
+    expect(await screen.findByText(expected)).toBeTruthy();
+  });
+
+  it('shows an error when the card PDF export produced nothing', async () => {
+    vi.mocked(exportAsPdf).mockResolvedValueOnce('failed');
+    renderExamples();
+
+    const card = screen.getByTestId('example-card-live-dashboard');
+    fireEvent.mouseEnter(card);
+    const shareButton = within(card).getByRole('button', { name: 'Share ▾' }) as HTMLButtonElement;
+    await waitFor(() => expect(shareButton.disabled).toBe(false));
+
+    fireEvent.click(shareButton);
+    fireEvent.click(within(card).getByRole('menuitem', { name: /Export as PDF/i }));
+
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByText('Export failed')).toBeTruthy();
+    expect(screen.queryByText(/Download started|Saved:|Print\/export window opened/)).toBeNull();
+  });
 });

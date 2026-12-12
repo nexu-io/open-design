@@ -11,7 +11,7 @@ import { fetchSkillExample } from '../providers/registry';
 import { exportAsHtml, exportAsPdf, exportAsZip, safeFilename } from '../runtime/exports';
 import {
   exportDownloadStartedToast,
-  exportPdfOpenedToast,
+  exportPdfOutcomeToast,
   exportPreparingToast,
   exportSavedToast,
   type ExportFeedbackToastState,
@@ -714,11 +714,17 @@ function ExampleCard({
                     if (!html) return;
                     setExportToast(exportPreparingToast(t));
                     try {
-                      await exportAsPdf(html, exportTitle, { deck: isDeck });
-                      // The export hands the user a print/export window;
-                      // nothing is saved until they save from it, so the
-                      // toast says exactly that.
-                      setExportToast(exportPdfOpenedToast(t));
+                      const outcome = await exportAsPdf(html, exportTitle, { deck: isDeck });
+                      // The exporter can download the PDF, save it natively,
+                      // open a print window, or fail — announce the one that
+                      // actually happened.
+                      setExportToast(
+                        exportPdfOutcomeToast(
+                          t,
+                          outcome,
+                          `${safeFilename(exportTitle, 'artifact')}.pdf`,
+                        ),
+                      );
                     } catch (error) {
                       console.warn('[ExamplesTab] PDF export failed:', error);
                       setExportToast({
