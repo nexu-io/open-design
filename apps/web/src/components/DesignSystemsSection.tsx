@@ -9,6 +9,7 @@ import {
   importLocalDesignSystem,
   importShadcnDesignSystem,
   updateDesignSystemDraft,
+  type SkillImportError,
 } from '../providers/registry';
 import { DesignSystemPreviewModal } from './DesignSystemPreviewModal';
 import { Icon } from './Icon';
@@ -34,6 +35,17 @@ interface Props {
   onDesignSystemsChanged?: (affectedDesignSystemId?: string) => void;
   onDesignSystemImportRebuildJob?: (designSystemId: string, job: DesignSystemGenerationJob) => void;
 }
+
+// Daemon design-system import failures carry a stable machine-readable
+// code (LocalDesignSystemImportError: 'BAD_REQUEST' | 'INTERNAL_ERROR')
+// alongside an English message. Map the known codes to localized copy so
+// non-English UIs never render the raw daemon English as the primary
+// error; the raw message stays available as secondary detail below.
+// Unknown codes fall back to the raw message.
+const IMPORT_ERROR_KEYS = {
+  BAD_REQUEST: 'settings.designSystemsImportErrorInvalid',
+  INTERNAL_ERROR: 'settings.designSystemsImportErrorInternal',
+} as const;
 
 function toggleCraftSlug(current: string[], slug: string, enabled: boolean): string[] {
   const next = new Set(current);
@@ -73,7 +85,7 @@ export function DesignSystemsSection({
   const [importMessage, setImportMessage] = useState<string | null>(null);
   const [importedDesignSystem, setImportedDesignSystem] = useState<DesignSystemSummary | null>(null);
   const [highlightedDesignSystemId, setHighlightedDesignSystemId] = useState<string | null>(null);
-  const [importError, setImportError] = useState<string | null>(null);
+  const [importError, setImportError] = useState<SkillImportError | null>(null);
   const { context: workspaceContext } = useWorkspaceContext();
   const workspaceIdentity = workspaceIdentityCacheKey(workspaceContext);
 
@@ -253,7 +265,7 @@ export function DesignSystemsSection({
           : await importLocalDesignSystem({ baseDir: importTarget, ...importOptions });
     setImporting(false);
     if ('error' in result) {
-      setImportError(result.error.message);
+      setImportError(result.error);
       return;
     }
     setDesignSystems((current) => {
@@ -289,6 +301,23 @@ export function DesignSystemsSection({
       return next;
     });
   }
+
+  const importErrorKey =
+    importError?.code && importError.code in IMPORT_ERROR_KEYS
+      ? IMPORT_ERROR_KEYS[importError.code as keyof typeof IMPORT_ERROR_KEYS]
+      : undefined;
+  const importErrorSummary = importError
+    ? importErrorKey
+      ? t(importErrorKey)
+      : importError.message
+    : null;
+  // The raw daemon message (path / URL detail) is only useful as secondary
+  // diagnostics once the primary line is localized; when the raw message IS
+  // the summary (unknown code) there is nothing extra to disclose.
+  const importErrorDetail =
+    importError && importErrorKey && importError.message !== importErrorSummary
+      ? importError.message
+      : null;
 
   return (
     <section className="settings-section settings-design-systems">
@@ -465,7 +494,17 @@ export function DesignSystemsSection({
                 </div>
               </div>
             </div>
-            {importError ? <p className="library-install-error">{importError}</p> : null}
+            {importError ? (
+              <div className="library-install-error">
+                <span>{importErrorSummary}</span>
+                {importErrorDetail ? (
+                  <details className="library-install-error-details">
+                    <summary>{t('settings.designSystemsImportErrorDetails')}</summary>
+                    <span>{importErrorDetail}</span>
+                  </details>
+                ) : null}
+              </div>
+            ) : null}
             {importMessage ? (
               <p className="library-install-status">
                 <span>{t('settings.designSystemsImportedStatus', { title: importMessage })}</span>

@@ -8,7 +8,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DesignSystemSummary } from '@open-design/contracts';
 
 import { DesignSystemsSection } from '../../src/components/DesignSystemsSection';
-import { fetchDesignSystems, updateDesignSystemDraft } from '../../src/providers/registry';
+import { I18nProvider } from '../../src/i18n';
+import {
+  fetchDesignSystems,
+  importLocalDesignSystem,
+  updateDesignSystemDraft,
+} from '../../src/providers/registry';
 import type { AppConfig } from '../../src/types';
 
 const memoryCss = readFileSync(resolve(process.cwd(), 'src/styles/viewer/memory.css'), 'utf8');
@@ -63,6 +68,9 @@ vi.mock('../../src/providers/registry', async () => {
     ...actual,
     fetchDesignSystems: vi.fn(async () => [editable, builtIn]),
     updateDesignSystemDraft: vi.fn(async () => ({ ...editable, title: 'Acme v2', body: '' })),
+    importLocalDesignSystem: vi.fn(async () => ({
+      error: { code: 'BAD_REQUEST', message: 'local project path must be absolute' },
+    })),
   };
 });
 
@@ -171,6 +179,73 @@ describe('DesignSystemsSection rename (issue #2811)', () => {
     render(<DesignSystemsSection cfg={cfg} setCfg={() => {}} />);
     await screen.findByText('Linear');
     expect(screen.queryByRole('button', { name: /Rename Linear/i })).toBeNull();
+  });
+
+  it('localizes a BAD_REQUEST import error in a Chinese UI and keeps the raw detail secondary (issue #2686)', async () => {
+    render(
+      <I18nProvider initial="zh-CN">
+        <DesignSystemsSection cfg={cfg} setCfg={() => {}} />
+      </I18nProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /添加设计系统/ }));
+    fireEvent.change(screen.getByPlaceholderText('/path/to/project'), {
+      target: { value: 'relative/path' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /从项目导入/ }));
+
+    // The primary error line is the localized string, not the daemon's
+    // raw English message.
+    const summary = await screen.findByText('导入失败：请求无效。请检查路径或 URL 后重试。');
+    const errorBox = summary.closest('.library-install-error');
+    expect(errorBox).toBeTruthy();
+    expect(errorBox!.querySelector(':scope > span')).toBe(summary);
+
+    // The raw daemon detail stays available, but only inside the
+    // secondary <details> disclosure (never nested in a <p>).
+    const details = errorBox!.querySelector('details');
+    expect(details).toBeTruthy();
+    expect(details!.closest('p')).toBeNull();
+    expect(details!.textContent).toContain('local project path must be absolute');
+  });
+
+  it('localizes an INTERNAL_ERROR import error in a Chinese UI (issue #2686)', async () => {
+    vi.mocked(importLocalDesignSystem).mockResolvedValueOnce({
+      error: { code: 'INTERNAL_ERROR', message: 'could not allocate design system id' },
+    });
+    render(
+      <I18nProvider initial="zh-CN">
+        <DesignSystemsSection cfg={cfg} setCfg={() => {}} />
+      </I18nProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /添加设计系统/ }));
+    fireEvent.change(screen.getByPlaceholderText('/path/to/project'), {
+      target: { value: '/abs/path' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /从项目导入/ }));
+
+    await screen.findByText('导入失败：发生内部错误。请重试。');
+    const details = document.querySelector('.library-install-error details');
+    expect(details).toBeTruthy();
+    expect(details!.textContent).toContain('could not allocate design system id');
+  });
+
+  it('falls back to the raw daemon message for unknown import error codes (issue #2686)', async () => {
+    vi.mocked(importLocalDesignSystem).mockResolvedValueOnce({
+      error: { code: 'UNRECOGNIZED_CODE', message: 'short and stout' },
+    });
+    render(<DesignSystemsSection cfg={cfg} setCfg={() => {}} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Add design system/ }));
+    fireEvent.change(screen.getByPlaceholderText('/path/to/project'), {
+      target: { value: '/abs/path' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Import from project/ }));
+
+    await screen.findByText('short and stout');
+    // The raw message is already the summary, so no disclosure is rendered.
+    expect(document.querySelector('.library-install-error details')).toBeNull();
   });
 
   it('keeps segmented control columns in sync with rendered buttons', async () => {
