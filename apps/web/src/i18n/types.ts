@@ -781,6 +781,11 @@ export interface Dict {
   'settings.skillsNoFiles': string;
   'settings.skillsNameRequired': string;
   'settings.skillsBodyRequired': string;
+  'settings.skillsOperationErrorInvalid': string;
+  'settings.skillsOperationErrorConflict': string;
+  'settings.skillsOperationErrorNotFound': string;
+  'settings.skillsOperationErrorInternal': string;
+  'settings.skillsOperationErrorDetails': string;
   'settings.designSystems': string;
   'settings.designSystemsHint': string;
   'settings.designSystemsInstalled': string;

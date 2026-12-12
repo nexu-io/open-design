@@ -49,6 +49,10 @@ function renderSkillsSection(
     onSkillsRefresh?: () => void | Promise<void>;
     onSkillsChanged?: (id?: string) => void;
     filesById?: Record<string, Array<{ path: string; kind: 'file' | 'directory'; size: number | null }>>;
+    /** Daemon failure envelope for POST /api/skills/import. */
+    importFailure?: { status: number; body: unknown };
+    /** Daemon failure envelope for PUT /api/skills/:id. */
+    updateFailure?: { status: number; body: unknown };
   },
 ) {
   const setCfg = vi.fn();
@@ -56,6 +60,11 @@ function renderSkillsSection(
   const onSkillsChanged = options?.onSkillsChanged;
   let catalog = [...skills];
   const filesById = options?.filesById ?? {};
+  const failureResponse = (failure: { status: number; body: unknown }) =>
+    new Response(JSON.stringify(failure.body), {
+      status: failure.status,
+      headers: { 'content-type': 'application/json' },
+    });
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = input.toString();
     if (url === '/api/skills' && (!init || init.method === undefined)) {
@@ -65,6 +74,7 @@ function renderSkillsSection(
       });
     }
     if (url === '/api/skills/import' && init?.method === 'POST') {
+      if (options?.importFailure) return failureResponse(options.importFailure);
       const payload = init.body
         ? (JSON.parse(init.body as string) as { name?: string; description?: string; body?: string; triggers?: string[] })
         : {};
@@ -95,6 +105,7 @@ function renderSkillsSection(
       });
     }
     if (url.startsWith('/api/skills/') && init?.method === 'PUT') {
+      if (options?.updateFailure) return failureResponse(options.updateFailure);
       const id = decodeURIComponent(url.split('/').pop() ?? '');
       const payload = init.body
         ? (JSON.parse(init.body as string) as { name?: string; description?: string; body?: string; triggers?: string[] })
@@ -589,6 +600,109 @@ describe('SkillsSection', () => {
 
     await waitFor(() => {
       expect(onSkillsChanged).toHaveBeenCalledWith('user-skill');
+    });
+  });
+
+  // Issue #9887: Settings → Skills rendered the daemon's raw English
+  // `error.message` even in a non-English UI. The daemon already sends a
+  // stable machine-readable code (`SkillImportError`: BAD_REQUEST /
+  // CONFLICT / NOT_FOUND / INTERNAL_ERROR) and the registry preserves it, so
+  // the form must lead with localized copy and keep the raw daemon message as
+  // secondary detail only.
+  describe('skill operation errors (issue #9887)', () => {
+    it('localizes a CONFLICT import error in a Chinese UI and keeps the raw detail secondary', async () => {
+      const rawMessage = 'a user skill with slug "my-skill" already exists';
+      renderSkillsSection([], {
+        locale: 'zh-CN',
+        importFailure: {
+          status: 409,
+          body: { error: { code: 'CONFLICT', message: rawMessage } },
+        },
+      });
+
+      fireEvent.click(await screen.findByTestId('skills-new'));
+      const form = await screen.findByTestId('skills-create-form');
+      fireEvent.change(within(form).getByPlaceholderText('my-skill'), {
+        target: { value: 'my-skill' },
+      });
+      fireEvent.change(within(form).getAllByRole('textbox').at(-1)!, {
+        target: { value: '# My skill\n\nDo the thing.' },
+      });
+      fireEvent.click(within(form).getByTestId('skills-save'));
+
+      const summary = await within(form).findByText(
+        zhCN['settings.skillsOperationErrorConflict'],
+      );
+      const errorBox = summary.closest('.library-import-error');
+      expect(errorBox).toBeTruthy();
+      // The primary line is the localized string, not the daemon's raw
+      // English message.
+      expect(errorBox!.querySelector(':scope > span')).toBe(summary);
+
+      // The raw daemon detail stays available, but only inside the secondary
+      // disclosure.
+      const details = errorBox!.querySelector('details');
+      expect(details).toBeTruthy();
+      expect(details!.querySelector('summary')!.textContent).toBe(
+        zhCN['settings.skillsOperationErrorDetails'],
+      );
+      expect(details!.textContent).toContain(rawMessage);
+    });
+
+    it('localizes a BAD_REQUEST update error in a Chinese UI', async () => {
+      const rawMessage = 'skill body required';
+      renderSkillsSection(
+        [makeSkill({ id: 'user-skill', name: 'User skill', source: 'user' })],
+        {
+          locale: 'zh-CN',
+          updateFailure: {
+            status: 400,
+            body: { error: { code: 'BAD_REQUEST', message: rawMessage } },
+          },
+        },
+      );
+
+      const row = await screen.findByTestId('skill-row-user-skill');
+      fireEvent.click(within(row).getByTestId('skills-edit'));
+      const form = await within(row).findByTestId('skills-edit-form');
+      fireEvent.change(within(form).getAllByRole('textbox').at(-1)!, {
+        target: { value: 'A fresh body.' },
+      });
+      fireEvent.click(within(form).getByTestId('skills-save'));
+
+      const summary = await within(form).findByText(
+        zhCN['settings.skillsOperationErrorInvalid'],
+      );
+      const errorBox = summary.closest('.library-import-error');
+      expect(errorBox!.querySelector(':scope > span')).toBe(summary);
+      expect(errorBox!.querySelector('details')!.textContent).toContain(rawMessage);
+    });
+
+    it('falls back to the raw daemon message for unknown error codes', async () => {
+      renderSkillsSection(
+        [makeSkill({ id: 'user-skill', name: 'User skill', source: 'user' })],
+        {
+          locale: 'zh-CN',
+          updateFailure: {
+            status: 500,
+            body: { error: { code: 'UNRECOGNIZED_CODE', message: 'short and stout' } },
+          },
+        },
+      );
+
+      const row = await screen.findByTestId('skill-row-user-skill');
+      fireEvent.click(within(row).getByTestId('skills-edit'));
+      const form = await within(row).findByTestId('skills-edit-form');
+      fireEvent.change(within(form).getAllByRole('textbox').at(-1)!, {
+        target: { value: 'A fresh body.' },
+      });
+      fireEvent.click(within(form).getByTestId('skills-save'));
+
+      const summary = await within(form).findByText('short and stout');
+      const errorBox = summary.closest('.library-import-error');
+      expect(errorBox!.querySelector(':scope > span')).toBe(summary);
+      // The raw message is already the summary, so no disclosure is rendered.
+      expect(errorBox!.querySelector('details')).toBeNull();
     });
   });
 

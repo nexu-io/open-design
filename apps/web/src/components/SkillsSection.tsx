@@ -18,6 +18,7 @@ import {
   importSkill,
   updateSkill,
   type SkillFileEntry,
+  type SkillImportError,
 } from '../providers/registry';
 import {
   beginWorkspaceScopedRead,
@@ -79,6 +80,25 @@ const EMPTY_DRAFT: DraftState = {
   triggers: '',
   body: '',
 };
+
+// Daemon skill-operation failures (import / update / delete) carry a stable
+// machine-readable code alongside an English message. Map the known codes to
+// localized copy so non-English UIs never render the raw daemon English as the
+// primary error; the raw message stays available as secondary detail below.
+// Unknown codes fall back to the raw message.
+const OPERATION_ERROR_KEYS = {
+  BAD_REQUEST: 'settings.skillsOperationErrorInvalid',
+  CONFLICT: 'settings.skillsOperationErrorConflict',
+  NOT_FOUND: 'settings.skillsOperationErrorNotFound',
+  INTERNAL_ERROR: 'settings.skillsOperationErrorInternal',
+} as const;
+
+// A draft error is either copy this component already localized (client-side
+// validation) or a daemon skill-operation failure, which still carries the
+// code the localized copy is chosen from.
+type DraftError =
+  | { kind: 'message'; text: string }
+  | { kind: 'operation'; error: SkillImportError };
 
 function summaryToDraft(skill: SkillSummary, body: string): DraftState {
   return {
@@ -166,7 +186,7 @@ export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }:
   // (we drop it only on Save / Cancel).
   const [draft, setDraft] = useState<DraftState>(EMPTY_DRAFT);
   const [draftIdentity, setDraftIdentity] = useState<string | null>(null);
-  const [draftError, setDraftError] = useState<string | null>(null);
+  const [draftError, setDraftError] = useState<DraftError | null>(null);
   const [draftSaving, setDraftSaving] = useState(false);
 
   // Inline delete confirmation — replaces the old window.confirm() call.
@@ -488,11 +508,11 @@ export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }:
     const name = draft.name.trim();
     const body = draft.body.trim();
     if (!name) {
-      setDraftError(t('settings.skillsNameRequired'));
+      setDraftError({ kind: 'message', text: t('settings.skillsNameRequired') });
       return;
     }
     if (!body) {
-      setDraftError(t('settings.skillsBodyRequired'));
+      setDraftError({ kind: 'message', text: t('settings.skillsBodyRequired') });
       return;
     }
     const triggers = parseTriggers(draft.triggers);
@@ -517,7 +537,7 @@ export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }:
     ) return;
     setDraftSaving(false);
     if ('error' in result) {
-      setDraftError(result.error.message);
+      setDraftError({ kind: 'operation', error: result.error });
       return;
     }
     const updated = result.skill;
@@ -590,7 +610,7 @@ export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }:
         || workspaceCatalogIdentityRef.current !== issuedIdentity
       ) return;
       if ('error' in result) {
-        setDraftError(result.error.message);
+        setDraftError({ kind: 'operation', error: result.error });
         return;
       }
       setConfirmDeleteId(null);
@@ -813,7 +833,7 @@ interface SkillRowProps {
   confirmDelete: boolean;
   confirmBuiltInEdit: boolean;
   draft: DraftState | null;
-  draftError: string | null;
+  draftError: DraftError | null;
   draftSaving: boolean;
   setDraft: Dispatch<SetStateAction<DraftState>>;
   onToggleExpanded: () => void;
@@ -1070,7 +1090,7 @@ interface SkillDraftFormProps {
   subheading: string | null;
   draft: DraftState;
   setDraft: Dispatch<SetStateAction<DraftState>>;
-  error: string | null;
+  error: DraftError | null;
   saving: boolean;
   isEdit: boolean;
   /** Editing a built-in skill: the submit reads "Save as user override". */
@@ -1092,6 +1112,26 @@ function SkillDraftForm({
   onSubmit,
 }: SkillDraftFormProps) {
   const t = useT();
+  const operationError = error?.kind === 'operation' ? error.error : null;
+  const operationErrorKey =
+    operationError?.code && Object.hasOwn(OPERATION_ERROR_KEYS, operationError.code)
+      ? OPERATION_ERROR_KEYS[operationError.code as keyof typeof OPERATION_ERROR_KEYS]
+      : undefined;
+  const errorSummary = !error
+    ? null
+    : error.kind === 'message'
+      ? error.text
+      : operationErrorKey
+        ? t(operationErrorKey)
+        : error.error.message;
+  // The raw daemon message (which slug collided, which path failed, ...) is
+  // only useful as secondary diagnostics once the primary line is localized;
+  // when the raw message IS the summary (unknown code) there is nothing extra
+  // to disclose.
+  const errorDetail =
+    operationError && operationErrorKey && operationError.message !== errorSummary
+      ? operationError.message
+      : null;
   return (
     <div
       className="skills-draft library-import-form"
@@ -1148,7 +1188,13 @@ function SkillDraftForm({
       </label>
       {error ? (
         <div className="library-import-error" role="alert">
-          {error}
+          <span>{errorSummary}</span>
+          {errorDetail ? (
+            <details>
+              <summary>{t('settings.skillsOperationErrorDetails')}</summary>
+              <span>{errorDetail}</span>
+            </details>
+          ) : null}
         </div>
       ) : null}
       <div className="library-import-actions">
