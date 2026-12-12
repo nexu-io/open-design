@@ -2672,3 +2672,49 @@ it.each([
   expect(props.onAgentChange).not.toHaveBeenCalled();
   expect(props.onCompleteOnboarding).not.toHaveBeenCalled();
 });
+
+describe('EntryShell onboarding Local CLI scan reuse', () => {
+  async function openLocalSetup() {
+    fireEvent.click(await screen.findByRole('button', { name: /^Local AI$/ }));
+    expect(await screen.findByText('Local CLI')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /Claude Code/ })).toBeTruthy();
+  }
+
+  it('reuses the completed scan when re-entering the Local runtime (#2646)', async () => {
+    globalThis.fetch = vi.fn(async () => jsonResponse({})) as typeof fetch;
+    const props = renderOnboarding();
+
+    await openLocalSetup();
+    // The first Local selection runs the scan exactly once.
+    expect(trackedEvents('onboarding_runtime_scan_result')).toHaveLength(1);
+
+    // Back to the welcome screen, then choose Local again.
+    fireEvent.click(screen.getByRole('button', { name: /^Back$/ }));
+    await openLocalSetup();
+
+    // The completed scan is reused: no second scan ran, detection was never
+    // re-requested, and the panel is not back in its scanning state.
+    expect(trackedEvents('onboarding_runtime_scan_result')).toHaveLength(1);
+    expect(props.onRefreshAgents).not.toHaveBeenCalled();
+    expect(screen.queryByText('Scanning...')).toBeNull();
+  });
+
+  it('still re-runs detection from the explicit Rescan button (#2646)', async () => {
+    globalThis.fetch = vi.fn(async () => jsonResponse({})) as typeof fetch;
+    const props = renderOnboarding();
+
+    await openLocalSetup();
+    expect(trackedEvents('onboarding_runtime_scan_result')).toHaveLength(1);
+    expect(props.onRefreshAgents).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /Rescan/ }));
+
+    // Rescan is the user-triggered path: it must force a fresh detection.
+    await waitFor(() => {
+      expect(props.onRefreshAgents).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(trackedEvents('onboarding_runtime_scan_result')).toHaveLength(2);
+    });
+  });
+});
