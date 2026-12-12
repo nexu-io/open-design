@@ -4184,7 +4184,14 @@ function OnboardingView({
                             runtime_type: 'local_cli',
                           });
                           setRuntime('local');
-                          void scanCliAgents({ preferExisting: true });
+                          // Re-entering Local must not restart the CLI scan:
+                          // a completed or in-progress scan keeps its results
+                          // (issue #2646). Only the first selection (status
+                          // 'idle') starts one; the explicit Rescan button in
+                          // the setup panel remains the way to re-run it.
+                          if (cliScanStatus === 'idle') {
+                            void scanCliAgents({ preferExisting: true });
+                          }
                           setStep(2);
                         }}
                       >
