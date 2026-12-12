@@ -546,6 +546,14 @@ external-directory flags can widen a CLI's reach.
   `OD_CODEX_SANDBOX=danger-full-access` operator override uses
   `danger-full-access` because the workspace-write path cannot support the
   required shell execution there.
+- `OD_CODEX_PERMISSION_PROFILE=<id>` (app-server transport only) sends Codex's
+  experimental `permissions` field with that profile id instead of `sandbox`,
+  so a profile from the user's Codex config (or a built-in such as
+  `:read-only`) applies, including read-deny filesystem rules that the legacy
+  sandbox modes cannot express. The profile then also decides network access
+  and writable roots. It requires Codex **0.131.0** or newer; an older
+  server fails the run rather than silently ignoring the profile. Unset keeps
+  the `sandbox` behavior above.
 
 Provider/org policy and any sandbox internal to the CLI still apply, but users
 must treat these runs as trusted agent execution with the authority shown by
