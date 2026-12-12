@@ -39,7 +39,7 @@ pnpm --filter @open-design/web build  # 需要时构建 web package
 
 要求 Node `~24` 和 pnpm `10.33.x`。`nvm` / `fnm` 是可选路径；如果你习惯用它们，先执行 `nvm install 24 && nvm use 24` 或 `fnm install 24 && fnm use 24`。macOS、Linux、WSL2 是主要路径。Windows 原生已支持；常见的安装与配置坑请参见 [`docs/windows-troubleshooting.md`](../../docs/windows-troubleshooting.md)。
 
-开发 OpenDesign 本身不需要在 `PATH` 中安装代理 CLI。若要在不使用代理 CLI 的情况下生成设计，请在设置中配置并选择一个 BYOK 提供商。
+开发 OpenDesign 本身不需要在 `PATH` 中安装代理 CLI。若要在不使用代理 CLI 的情况下生成设计，请使用在设置中配置的 BYOK 提供商。
 
 ---
 

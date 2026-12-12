@@ -39,7 +39,7 @@ pnpm --filter @open-design/web build  # 必要に応じて web パッケージ�
 
 Node `~24` と pnpm `10.33.x` が必要です。`nvm` / `fnm` はオプション。使用する場合は `nvm install 24 && nvm use 24` または `fnm install 24 && fnm use 24` を実行してください。macOS、Linux、WSL2 が主要プラットフォームです。Windows ネイティブもサポートされています — 一般的なセットアップ時の落とし穴については [`docs/windows-troubleshooting.md`](../../docs/windows-troubleshooting.md) を参照してください。
 
-OpenDesign の開発にエージェント CLI を `PATH` に追加する必要はありません。エージェント CLI を使わずにデザインを生成するには、設定で BYOK プロバイダーを構成し、選択してください。
+OpenDesign の開発にエージェント CLI を `PATH` に追加する必要はありません。エージェント CLI を使わずにデザインを生成するには、設定で構成した BYOK プロバイダーを使用してください。
 
 ---
 
