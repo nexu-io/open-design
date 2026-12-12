@@ -1477,6 +1477,7 @@ async function spawnVelaLoginAttempt(
       stdio: ['pipe', 'pipe', 'pipe'],
       env,
       detached: false,
+      windowsHide: true,
       windowsVerbatimArguments: invocation.windowsVerbatimArguments,
     });
   } catch (error) {
