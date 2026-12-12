@@ -3690,8 +3690,6 @@ export const pl: Dict = {
   'assistant.feedbackNegative': 'Niepomocne',
   'assistant.feedbackReasonTitle': 'Powiedz nam dlaczego',
   "assistant.feedbackReasonTitleNegative": "Co poszło nie tak?",
-  "assistant.feedbackDiscordNegative": "Podziel się szczegółami na {discord}, żeby zespół zrozumiał problem i mógł się nim zająć.",
-  "assistant.feedbackDiscordPositive": "Pokaż społeczności {discord}, co zrobiłeś, albo wrzuć zrzut ekranu i napisz, co zadziałało.",
   'assistant.feedbackReasonPositiveMatched': 'Zrozumiał moją prośbę',
   'assistant.feedbackReasonPositiveVisual': 'Wygląda dobrze',
   'assistant.feedbackReasonPositiveUseful': 'Przydatna struktura',

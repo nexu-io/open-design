@@ -3690,8 +3690,6 @@ export const ko: Dict = {
   'assistant.feedbackNegative': '도움 안 됨',
   'assistant.feedbackReasonTitle': '이유를 알려주세요',
   "assistant.feedbackReasonTitleNegative": "무엇이 잘못됐나요?",
-  "assistant.feedbackDiscordNegative": "{discord}에 상황을 더 알려주시면 팀이 원인을 파악하고 바로 이어서 확인할 수 있어요.",
-  "assistant.feedbackDiscordPositive": "만든 결과물을 {discord} 커뮤니티에 공유하거나, 스크린샷과 함께 좋았던 점을 알려주세요.",
   'assistant.feedbackReasonPositiveMatched': '내 요청을 이해함',
   'assistant.feedbackReasonPositiveVisual': '좋아 보임',
   'assistant.feedbackReasonPositiveUseful': '유용한 구조',

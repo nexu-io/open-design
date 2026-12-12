@@ -4645,9 +4645,6 @@ export interface Dict {
   'assistant.feedbackReasonTitle': string;
   /** 点踩那一路的问句(交付稿第 40 格写的是「哪里不对?」);点赞仍用上面那条中性文案 */
   'assistant.feedbackReasonTitleNegative': string;
-  /** 社区入口那一句。`{discord}` 会被替换成可点的 Discord 链接 */
-  'assistant.feedbackDiscordNegative': string;
-  'assistant.feedbackDiscordPositive': string;
   'assistant.feedbackReasonPositiveMatched': string;
   'assistant.feedbackReasonPositiveVisual': string;
   'assistant.feedbackReasonPositiveUseful': string;

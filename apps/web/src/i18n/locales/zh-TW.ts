@@ -3892,8 +3892,6 @@ export const zhTW: Dict = {
   "assistant.feedbackNegative": "沒幫助",
   "assistant.feedbackReasonTitle": "選擇原因",
   "assistant.feedbackReasonTitleNegative": "哪裡不對?",
-  "assistant.feedbackDiscordNegative": "到 {discord} 說說具體情況,團隊才能弄清哪裡出了問題並跟進。",
-  "assistant.feedbackDiscordPositive": "到 {discord} 社群曬曬你做的東西,或者發張截圖說說哪裡好用。",
   "assistant.feedbackReasonPositiveMatched": "理解了我的需求",
   "assistant.feedbackReasonPositiveVisual": "視覺效果滿意",
   "assistant.feedbackReasonPositiveUseful": "結構有幫助",

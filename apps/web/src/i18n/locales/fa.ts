@@ -3701,8 +3701,6 @@ export const fa: Dict = {
   'assistant.feedbackNegative': 'غیرمفید',
   'assistant.feedbackReasonTitle': 'دلیلش را به ما بگویید',
   "assistant.feedbackReasonTitleNegative": "چه چیزی اشتباه بود؟",
-  "assistant.feedbackDiscordNegative": "در {discord} جزئیات بیشتری بگذارید تا تیم بفهمد چه اشتباهی رخ داده و پیگیری کند.",
-  "assistant.feedbackDiscordPositive": "ساخته\u200cتان را با جامعهٔ {discord} به اشتراک بگذارید، یا اسکرین\u200cشاتی بفرستید و بگویید چه چیزی خوب کار کرد.",
   'assistant.feedbackReasonPositiveMatched': 'درخواست من را متوجه شد',
   'assistant.feedbackReasonPositiveVisual': 'خوب به نظر می‌رسد',
   'assistant.feedbackReasonPositiveUseful': 'ساختار کارآمد',
