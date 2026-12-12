@@ -379,7 +379,11 @@ export function attachCodexAppServerSession(
         startTurn();
         return;
       }
+      // No thread means no turn: the server stays alive waiting for another
+      // request, so an un-shutdown session would hold the run in `running`
+      // with nothing left to complete it.
       reportFatal('codex app-server returned no thread id');
+      shutdown();
     };
     if (resumeSessionId) {
       request(
@@ -389,6 +393,7 @@ export function attachCodexAppServerSession(
           const message = rpcErrorText('thread/resume', error);
           if (opts.manageThreadVisibility !== true || !ownsThread || !/\bis archived\b/u.test(message)) {
             reportFatal(message);
+            shutdown();
             return;
           }
           archiveTimer = setTimeout(() => {
@@ -411,7 +416,20 @@ export function attachCodexAppServerSession(
       );
       return;
     }
-    request('thread/start', supportsPaginatedHistory ? { ...shared, historyMode: 'paginated' } : shared, onThread);
+    request(
+      'thread/start',
+      supportsPaginatedHistory ? { ...shared, historyMode: 'paginated' } : shared,
+      onThread,
+      undefined,
+      (error) => {
+        // A rejected thread open is terminal. `request` without an onError
+        // would only emit the agent error, leaving the app-server listening on
+        // an open stdin with no turn to end — the run never reaches a terminal
+        // state. Report first so the failure detail survives, then close stdin.
+        reportFatal(rpcErrorText('thread/start', error));
+        shutdown();
+      },
+    );
   }
 
   /** Emit the thread id on the session-capture channel, at most once. */

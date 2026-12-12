@@ -355,4 +355,24 @@ describe('codex permission profile (issue #9712)', () => {
       expect(paramsOf(child.sent('turn/start')).threadId).toBe('th-1');
     });
   });
+
+  describe('fatal thread-open rejection', () => {
+    it('ends the session when thread/start rejects the profile with -32600', () => {
+      const { child, agentEvents } = harness({ permissionProfile: 'project-edit' });
+      answerInitialize(child);
+      // A profile the server cannot honour comes back as `-32600`. Reporting it
+      // is not enough: without a shutdown the app-server keeps listening on an
+      // open stdin, no turn ever starts, and the run sits in `running` forever.
+      child.say({
+        jsonrpc: '2.0',
+        id: child.sent('thread/start')?.id,
+        error: { code: -32600, message: 'unknown permission profile: project-edit' },
+      });
+      const error = agentEvents.find((e) => e.type === 'error');
+      expect(String(error?.message)).toContain('thread/start');
+      expect(String(error?.message)).toContain('-32600');
+      expect(child.sent('turn/start')).toBeUndefined();
+      expect(child.stdinEnded).toBe(1);
+    });
+  });
 });
