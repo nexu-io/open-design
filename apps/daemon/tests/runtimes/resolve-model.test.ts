@@ -20,6 +20,7 @@ import {
   rememberLiveModels,
   resolveDefaultModelFromOptions,
   resolveModelForAgent,
+  reconcileAgentModelPrefs,
 } from '../../src/runtimes/models.js';
 import type { RuntimeAgentDef } from '../../src/runtimes/types.js';
 
@@ -200,5 +201,52 @@ describe('resolveModelForAgent', () => {
     expect(
       resolveModelForAgent(def, 'gpt-5.4-fast', { VELA_DEFAULT_MODEL: 'gpt-5.5' }),
     ).toBe('gpt-5.4-fast');
+  });
+});
+
+describe('reconcileAgentModelPrefs', () => {
+  it('leaves a consistent (agentId, agentModels) pair untouched', () => {
+    const prefs = {
+      agentId: 'claude',
+      agentModels: { claude: { model: 'claude-opus-5' } },
+    };
+    expect(reconcileAgentModelPrefs(prefs)).toEqual(prefs);
+  });
+
+  it('drops an agentModels entry for an agent the config no longer selects', () => {
+    const prefs = {
+      agentId: 'claude',
+      agentModels: {
+        claude: { model: 'claude-opus-5' },
+        opencode: { model: 'glm-5.1' },
+      },
+    };
+    expect(reconcileAgentModelPrefs(prefs)).toEqual({
+      agentId: 'claude',
+      agentModels: { claude: { model: 'claude-opus-5' } },
+    });
+  });
+
+  it('clears agentModels entirely when no entry matches the selected agent', () => {
+    expect(
+      reconcileAgentModelPrefs({ agentId: 'amr', agentModels: { opencode: { model: 'glm-5.1' } } }),
+    ).toEqual({ agentId: 'amr' });
+  });
+
+  it('is a no-op when nothing is selected or nothing is configured', () => {
+    expect(reconcileAgentModelPrefs({ agentModels: { amr: { model: 'x' } } })).toEqual({
+      agentModels: { amr: { model: 'x' } },
+    });
+    expect(reconcileAgentModelPrefs({ agentId: 'amr' })).toEqual({ agentId: 'amr' });
+    expect(reconcileAgentModelPrefs({ agentId: null, agentModels: null })).toEqual({
+      agentId: null,
+      agentModels: null,
+    });
+  });
+
+  it('treats an empty agentModels entry as not configured for the selected agent', () => {
+    expect(
+      reconcileAgentModelPrefs({ agentId: 'amr', agentModels: { amr: {} } }),
+    ).toEqual({ agentId: 'amr' });
   });
 });

@@ -476,6 +476,30 @@ describe('app-config', () => {
       expect(cfg.agentModels).toBeUndefined();
     });
 
+    it('keeps agentModels consistent with the selected agent', async () => {
+      await writeAppConfig(dataDir, {
+        agentId: 'opencode',
+        agentModels: { opencode: { model: 'glm-5.1' } },
+      });
+      // A later partial write moves the selection without touching agentModels.
+      await writeAppConfig(dataDir, { agentId: 'amr' });
+      const cfg = await readAppConfig(dataDir);
+      expect(cfg.agentId).toBe('amr');
+      expect(cfg.agentModels).toBeUndefined();
+    });
+
+    it('drops agentModels entries for agents that are not selected', async () => {
+      await writeFile(path.join(dataDir, 'app-config.json'), JSON.stringify({
+        agentId: 'claude',
+        agentModels: {
+          claude: { model: 'claude-opus-5' },
+          opencode: { model: 'glm-5.1' },
+        },
+      }));
+      const cfg = await readAppConfig(dataDir);
+      expect(cfg.agentModels).toEqual({ claude: { model: 'claude-opus-5' } });
+    });
+
     it('clears retired Gemini agent preferences from stored config', async () => {
       await writeFile(path.join(dataDir, 'app-config.json'), JSON.stringify({
         agentId: 'gemini',
