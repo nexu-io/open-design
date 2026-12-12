@@ -72,8 +72,8 @@ production build (`next build`). That step can fail or hang when the host runs
 out of memory, which is easy to hit on the same small VPS that runs the
 finished container comfortably.
 
-- **Running a prebuilt image:** small VPS is acceptable; the default Compose
-  memory limit is `384m`.
+- **Running a prebuilt image:** a small VPS is fine — the runtime caps above
+  are the whole sizing story.
 - **Building the image from source:** a 1 GB VPS is not recommended, because
   the Next.js production build can exhaust memory. Use a build host with at
   least 4 GB of RAM, preferably 8 GB. If the runtime server must stay small,
