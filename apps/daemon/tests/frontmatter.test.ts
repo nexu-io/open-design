@@ -107,4 +107,13 @@ describe('parseFrontmatter block sequences and arrays', () => {
   it('preserves relative indentation inside a block scalar', () => {
     expect(data('text: |\n  a\n    b').text).toBe('a\n  b');
   });
+
+  it.each(['>', '>-'])('folds wrapped lines in %s but keeps paragraphs and indented text', (style) => {
+    const src = `text: ${style}\n  first\n  second\n  third\n\n  next\n    indented\n  last`;
+    expect(data(src).text).toBe('first second third\nnext\n  indented\nlast');
+  });
+
+  it.each(['|', '|-'])('keeps line breaks in %s', (style) => {
+    expect(data(`text: ${style}\n  first\n  second\n\n  next`).text).toBe('first\nsecond\n\nnext');
+  });
 });
