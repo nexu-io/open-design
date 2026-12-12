@@ -3690,8 +3690,6 @@ export const id: Dict = {
   'assistant.feedbackNegative': 'Tidak membantu',
   'assistant.feedbackReasonTitle': 'Tell us why',
   "assistant.feedbackReasonTitleNegative": "Apa yang salah?",
-  "assistant.feedbackDiscordNegative": "Bagikan konteks lebih lanjut di {discord} agar tim bisa memahami masalahnya dan menindaklanjuti.",
-  "assistant.feedbackDiscordPositive": "Bagikan karyamu ke komunitas {discord}, atau kirim tangkapan layar dan ceritakan apa yang berhasil.",
   'assistant.feedbackReasonPositiveMatched': 'Understood my request',
   'assistant.feedbackReasonPositiveVisual': 'Looks good',
   'assistant.feedbackReasonPositiveUseful': 'Useful structure',

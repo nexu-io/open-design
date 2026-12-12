@@ -3690,8 +3690,6 @@ export const hu: Dict = {
   'assistant.feedbackNegative': 'Nem hasznos',
   'assistant.feedbackReasonTitle': 'Mondd el, miért',
   "assistant.feedbackReasonTitleNegative": "Mi a gond?",
-  "assistant.feedbackDiscordNegative": "Oszd meg a részleteket a {discord} közösségben, hogy a csapat megértse a hibát és utána tudjon járni.",
-  "assistant.feedbackDiscordPositive": "Mutasd meg, mit készítettél a {discord} közösségnek, vagy küldj képernyőképet és írd meg, mi sikerült jól.",
   'assistant.feedbackReasonPositiveMatched': 'Megértette a kérésemet',
   'assistant.feedbackReasonPositiveVisual': 'Jól néz ki',
   'assistant.feedbackReasonPositiveUseful': 'Hasznos struktúra',

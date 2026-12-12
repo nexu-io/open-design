@@ -3690,8 +3690,6 @@ export const tr: Dict = {
   'assistant.feedbackNegative': 'Yararlı değil',
   'assistant.feedbackReasonTitle': 'Nedenini bize bildirin',
   "assistant.feedbackReasonTitleNegative": "Sorun neydi?",
-  "assistant.feedbackDiscordNegative": "Ekibin neyin ters gittiğini anlayıp takip edebilmesi için {discord} üzerinden daha fazla ayrıntı paylaş.",
-  "assistant.feedbackDiscordPositive": "Yaptığını {discord} topluluğuyla paylaş ya da bir ekran görüntüsü gönderip neyin iyi gittiğini anlat.",
   'assistant.feedbackReasonPositiveMatched': 'İsteğimi anladı',
   'assistant.feedbackReasonPositiveVisual': 'İyi görünüyor',
   'assistant.feedbackReasonPositiveUseful': 'Kullanışlı yapı',

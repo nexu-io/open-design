@@ -3690,8 +3690,6 @@ export const th: Dict = {
   'assistant.feedbackNegative': 'ไม่มีประโยชน์',
   'assistant.feedbackReasonTitle': 'บอกเราว่าทำไม',
   "assistant.feedbackReasonTitleNegative": "มีอะไรผิดพลาด?",
-  "assistant.feedbackDiscordNegative": "เล่ารายละเอียดเพิ่มเติมใน {discord} เพื่อให้ทีมเข้าใจปัญหาและตามต่อได้",
-  "assistant.feedbackDiscordPositive": "แชร์สิ่งที่คุณทำกับชุมชน {discord} หรือส่งภาพหน้าจอมาเล่าว่าอะไรเวิร์ก",
   'assistant.feedbackReasonPositiveMatched': 'เข้าใจคำขอของฉัน',
   'assistant.feedbackReasonPositiveVisual': 'ดูดี',
   'assistant.feedbackReasonPositiveUseful': 'โครงสร้างมีประโยชน์',

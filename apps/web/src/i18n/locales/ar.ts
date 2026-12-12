@@ -3701,8 +3701,6 @@ export const ar: Dict = {
   'assistant.feedbackNegative': 'غير مفيد',
   'assistant.feedbackReasonTitle': 'أخبرنا بالسبب',
   "assistant.feedbackReasonTitleNegative": "ما الخطأ؟",
-  "assistant.feedbackDiscordNegative": "شارك المزيد من السياق في {discord} ليتمكن الفريق من فهم الخطأ ومتابعته مباشرة.",
-  "assistant.feedbackDiscordPositive": "شارك ما صنعته مع مجتمع {discord}، أو أرفق لقطة شاشة وأخبرنا بما نجح.",
   'assistant.feedbackReasonPositiveMatched': 'فهم طلبي',
   'assistant.feedbackReasonPositiveVisual': 'يبدو جيدًا',
   'assistant.feedbackReasonPositiveUseful': 'بنية مفيدة',

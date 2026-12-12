@@ -3690,8 +3690,6 @@ export const ja: Dict = {
   'assistant.feedbackNegative': '役に立たなかった',
   'assistant.feedbackReasonTitle': '理由をお聞かせください',
   "assistant.feedbackReasonTitleNegative": "どこが問題でしたか?",
-  "assistant.feedbackDiscordNegative": "{discord} で詳しい状況を共有してください。チームが原因を把握して直接フォローできます。",
-  "assistant.feedbackDiscordPositive": "作ったものを {discord} コミュニティで共有するか、スクリーンショットと一緒に良かった点を教えてください。",
   'assistant.feedbackReasonPositiveMatched': '要望どおりだった',
   'assistant.feedbackReasonPositiveVisual': '見た目が良い',
   'assistant.feedbackReasonPositiveUseful': '構造が役立つ',

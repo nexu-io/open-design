@@ -3882,8 +3882,6 @@ export const zhCN: Dict = {
   "assistant.feedbackNegative": "没帮助",
   "assistant.feedbackReasonTitle": "选择原因",
   "assistant.feedbackReasonTitleNegative": "哪里不对?",
-  "assistant.feedbackDiscordNegative": "到 {discord} 说说具体情况,团队才能弄清哪里出了问题并跟进。",
-  "assistant.feedbackDiscordPositive": "到 {discord} 社区晒晒你做的东西,或者发张截图说说哪里好用。",
   "assistant.feedbackReasonPositiveMatched": "理解了我的需求",
   "assistant.feedbackReasonPositiveVisual": "视觉效果满意",
   "assistant.feedbackReasonPositiveUseful": "结构有帮助",
