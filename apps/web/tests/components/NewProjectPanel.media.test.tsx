@@ -75,6 +75,120 @@ describe('NewProjectPanel media provider badges', () => {
     expect(screen.queryByTestId('model-picker-option-gpt-image-2')).toBeNull();
   });
 
+  it('offers configured Fal image models and saves the selected model ID', () => {
+    // Fal is integrated daemon-side (renderFalImage) and the only provider the
+    // user configured here. Its catalogue must be selectable so an image
+    // project can be routed to Fal instead of the unavailable Cloud binary.
+    const onCreate = vi.fn();
+    render(
+      <NewProjectPanel
+        skills={[]}
+        designSystems={[]}
+        defaultDesignSystemId={null}
+        templates={[]}
+        onDeleteTemplate={vi.fn()}
+        promptTemplates={[]}
+        onCreate={onCreate}
+        mediaProviders={{
+          fal: {
+            apiKey: '',
+            apiKeyConfigured: true,
+            apiKeyTail: '1234',
+            baseUrl: 'https://fal.run',
+          },
+        }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Media' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Image' }));
+    fireEvent.click(screen.getByTestId('model-picker-trigger'));
+
+    const falGroup = screen.getByText('Fal.ai').closest('.ds-picker-group');
+    expect(falGroup?.textContent).toContain('Configured');
+    // Configuring a provider makes its models selectable; it must not move the
+    // managed default, which the maintainers deliberately kept (#7601 review).
+    expect(screen.getByTestId('model-picker-option-vela/gpt-image-2')).toBeDefined();
+    fireEvent.click(screen.getByTestId('model-picker-option-flux-pro-ultra'));
+    fireEvent.change(screen.getByTestId('new-project-name'), {
+      target: { value: 'Fal image' },
+    });
+    fireEvent.click(screen.getByTestId('create-project'));
+
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({
+          kind: 'image',
+          imageModel: 'flux-pro-ultra',
+        }),
+      }),
+    );
+  });
+
+  it('still defaults an untouched image project to the managed Cloud route when Fal is configured', async () => {
+    const onCreate = vi.fn();
+    render(
+      <NewProjectPanel
+        skills={[]}
+        designSystems={[]}
+        defaultDesignSystemId={null}
+        templates={[]}
+        onDeleteTemplate={vi.fn()}
+        promptTemplates={[]}
+        onCreate={onCreate}
+        mediaProviders={{
+          fal: {
+            apiKey: '',
+            apiKeyConfigured: true,
+            apiKeyTail: '1234',
+            baseUrl: 'https://fal.run',
+          },
+        }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Media' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Image' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('model-picker-trigger').textContent).toContain('gpt-image-2 (Cloud)');
+    });
+    fireEvent.change(screen.getByTestId('new-project-name'), {
+      target: { value: 'Untouched Fal image' },
+    });
+    fireEvent.click(screen.getByTestId('create-project'));
+
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({
+          kind: 'image',
+          imageModel: 'vela/gpt-image-2',
+        }),
+      }),
+    );
+  });
+
+  it('keeps Fal image models out of the picker until Fal is configured', () => {
+    render(
+      <NewProjectPanel
+        skills={[]}
+        designSystems={[]}
+        defaultDesignSystemId={null}
+        templates={[]}
+        onDeleteTemplate={vi.fn()}
+        promptTemplates={[]}
+        onCreate={vi.fn()}
+        mediaProviders={{}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Media' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Image' }));
+    fireEvent.click(screen.getByTestId('model-picker-trigger'));
+
+    expect(screen.queryByText('Fal.ai')).toBeNull();
+    expect(screen.queryByTestId('model-picker-option-flux-pro-ultra')).toBeNull();
+  });
+
   it('uses Vela as the default image provider without media API credentials', async () => {
     const onCreate = vi.fn();
     render(
