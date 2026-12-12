@@ -34,6 +34,52 @@ export interface PackagedMcpBootstrapLaunch {
   command: string;
 }
 
+/**
+ * Chromium switches that keep a Linux headless bootstrap off the display
+ * server entirely (issue #9812).
+ *
+ * `--headless` is OpenDesign's own launch flag, not Chromium's: the packaged
+ * Electron entry parses it (`parsePackagedHeadlessRequest`) and then runs a
+ * windowless sidecar runtime that creates no `BrowserWindow`. Electron itself
+ * still initializes an Ozone platform and spawns GPU children before any of
+ * that JavaScript runs, so on a host with no `DISPLAY` and no
+ * `WAYLAND_DISPLAY` the launch either dies in `ui/aura/env.cc` or leaves GPU
+ * children failing `eglInitialize` against an X display that is not there —
+ * which is what later surfaces as `GPU process isn't usable. Goodbye.` and a
+ * `SIGTRAP` during shutdown.
+ *
+ * `--ozone-platform=headless` selects a platform that needs no display, and
+ * `--disable-gpu` stops the GPU children from being spawned at all. Together
+ * they leave no display-dependent graphics to initialize. Neither switch
+ * touches the sandbox.
+ *
+ * These MUST be argv, not `app.commandLine.appendSwitch` / `appendArgument` /
+ * an `ELECTRON_OZONE_PLATFORM_HINT` assignment: Ozone platform selection is
+ * consumed before the main script's JavaScript can influence it. Measured
+ * against the Electron 41.3.0 binary this package pins, on a host with both
+ * display variables unset:
+ *
+ *   argv `["--headless"]`                                   exit 139
+ *   `appendSwitch("ozone-platform", "headless")`            exit 139
+ *   `appendArgument("--ozone-platform=headless")`           exit 139
+ *   `process.env.ELECTRON_OZONE_PLATFORM_HINT = "headless"`  exit 139
+ *   argv `["--headless", "--ozone-platform-hint=headless"]`  exit 139
+ *   argv `["--headless", "--ozone-platform=headless"]`      exit 0, EGL errors
+ *   argv `["--headless", "--ozone-platform=headless",
+ *          "--disable-gpu"]`                                exit 0, no stderr
+ *
+ * The pair is also inert when a display IS available (measured: clean exit,
+ * no stderr), and this argv is only ever published as a headless MCP
+ * bootstrap registration — a desktop launch never reads it. The display state
+ * that matters belongs to the MCP session that later spawns the bootstrap,
+ * not to the daemon that writes the registration, so it cannot be gated on
+ * "no display available" at registration time without reproducing the bug.
+ */
+export const PACKAGED_LINUX_HEADLESS_DISPLAY_ARGS = [
+  "--ozone-platform=headless",
+  "--disable-gpu",
+] as const;
+
 export interface PackagedHeadlessRequest {
   headless: boolean;
   mcpInstallAgent: "codex" | null;
@@ -164,7 +210,9 @@ function resolveUnmanagedMcpBootstrapLaunch(options: {
   }
   return {
     command: options.installedLaunchPath ?? currentExecutablePath,
-    args: ["--headless"],
+    args: platform === "linux"
+      ? ["--headless", ...PACKAGED_LINUX_HEADLESS_DISPLAY_ARGS]
+      : ["--headless"],
   };
 }
 

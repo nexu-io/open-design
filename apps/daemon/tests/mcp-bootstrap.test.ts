@@ -54,6 +54,29 @@ describe("planMcpDaemonBootstrap", () => {
     expect(plan.env.OD_DATA_DIR).toBe("/tmp/open-design-data");
   });
 
+  // Issue #9812: the Linux registration carries the Chromium switches that keep
+  // the spawned headless Electron off a display server. The daemon must spawn
+  // that argv verbatim — it is the only place the switches reach Electron.
+  it("spawns the registered display-free Linux bootstrap argv verbatim", () => {
+    const plan = planMcpDaemonBootstrap({
+      daemonReachable: false,
+      explicitDaemonUrl: false,
+      env: {
+        OD_MCP_BOOTSTRAP_COMMAND: "/opt/open-design/open-design",
+        OD_MCP_BOOTSTRAP_ARGS:
+          '["--headless","--ozone-platform=headless","--disable-gpu"]',
+      },
+    });
+
+    expect(plan).toMatchObject({
+      action: "spawn",
+      command: "/opt/open-design/open-design",
+      args: ["--headless", "--ozone-platform=headless", "--disable-gpu"],
+    });
+    if (plan.action !== "spawn") throw new Error("expected spawn plan");
+    expect(plan.args).not.toContain("--no-sandbox");
+  });
+
   it("refuses a relative or non-headless bootstrap command", () => {
     expect(planMcpDaemonBootstrap({
       daemonReachable: false,
