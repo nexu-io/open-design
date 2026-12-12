@@ -18,6 +18,7 @@ import {
   importSkill,
   updateSkill,
   type SkillFileEntry,
+  type SkillImportError,
 } from '../providers/registry';
 import {
   beginWorkspaceScopedRead,
@@ -104,6 +105,21 @@ function skillMatchesSearch(skill: SkillSummary, q: string, locale: Locale): boo
   return hay.toLowerCase().includes(q);
 }
 
+// Daemon skill operations fail with a stable machine-readable code
+// (SkillImportError: 'BAD_REQUEST' | 'CONFLICT' | 'NOT_FOUND' |
+// 'INTERNAL_ERROR', plus the client-side 'network_error' raised when the
+// request never reaches the daemon) alongside an English message. Map the
+// known codes to localized copy so non-English UIs never render the raw
+// daemon English as the primary error; the raw message stays available as
+// secondary detail below. Unknown codes fall back to the raw message.
+const SKILL_ERROR_KEYS = {
+  BAD_REQUEST: 'settings.skillsOperationErrorInvalid',
+  CONFLICT: 'settings.skillsOperationErrorConflict',
+  NOT_FOUND: 'settings.skillsOperationErrorNotFound',
+  INTERNAL_ERROR: 'settings.skillsOperationErrorInternal',
+  network_error: 'settings.skillsOperationErrorNetwork',
+} as const;
+
 export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }: Props) {
   const { locale, t } = useI18n();
   const workspaceContextState = useWorkspaceContext();
@@ -166,7 +182,7 @@ export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }:
   // (we drop it only on Save / Cancel).
   const [draft, setDraft] = useState<DraftState>(EMPTY_DRAFT);
   const [draftIdentity, setDraftIdentity] = useState<string | null>(null);
-  const [draftError, setDraftError] = useState<string | null>(null);
+  const [draftError, setDraftError] = useState<SkillImportError | null>(null);
   const [draftSaving, setDraftSaving] = useState(false);
 
   // Inline delete confirmation — replaces the old window.confirm() call.
@@ -488,11 +504,11 @@ export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }:
     const name = draft.name.trim();
     const body = draft.body.trim();
     if (!name) {
-      setDraftError(t('settings.skillsNameRequired'));
+      setDraftError({ message: t('settings.skillsNameRequired') });
       return;
     }
     if (!body) {
-      setDraftError(t('settings.skillsBodyRequired'));
+      setDraftError({ message: t('settings.skillsBodyRequired') });
       return;
     }
     const triggers = parseTriggers(draft.triggers);
@@ -517,7 +533,7 @@ export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }:
     ) return;
     setDraftSaving(false);
     if ('error' in result) {
-      setDraftError(result.error.message);
+      setDraftError(result.error);
       return;
     }
     const updated = result.skill;
@@ -590,7 +606,7 @@ export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }:
         || workspaceCatalogIdentityRef.current !== issuedIdentity
       ) return;
       if ('error' in result) {
-        setDraftError(result.error.message);
+        setDraftError(result.error);
         return;
       }
       setConfirmDeleteId(null);
@@ -652,6 +668,23 @@ export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }:
     },
     [setCfg],
   );
+
+  const draftErrorKey =
+    draftError?.code && Object.hasOwn(SKILL_ERROR_KEYS, draftError.code)
+      ? SKILL_ERROR_KEYS[draftError.code as keyof typeof SKILL_ERROR_KEYS]
+      : undefined;
+  const draftErrorSummary = draftError
+    ? draftErrorKey
+      ? t(draftErrorKey)
+      : draftError.message
+    : null;
+  // The raw daemon message (skill name / path detail) is only useful as
+  // secondary diagnostics once the primary line is localized; when the raw
+  // message IS the summary (unknown code) there is nothing extra to disclose.
+  const draftErrorDetail =
+    draftError && draftErrorKey && draftError.message !== draftErrorSummary
+      ? draftError.message
+      : null;
 
   return (
     <section className="settings-section settings-skills">
@@ -747,7 +780,8 @@ export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }:
           subheading={null}
           draft={draft}
           setDraft={setDraft}
-          error={draftError}
+          error={draftErrorSummary}
+          errorDetail={draftErrorDetail}
           saving={draftSaving}
           isEdit={false}
           onCancel={cancelDraft}
@@ -779,7 +813,8 @@ export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }:
                 confirmDelete={confirmDeleteId === skill.id}
                 confirmBuiltInEdit={confirmBuiltInEditId === skill.id}
                 draft={isEditing ? draft : null}
-                draftError={isEditing ? draftError : null}
+                draftError={isEditing ? draftErrorSummary : null}
+                draftErrorDetail={isEditing ? draftErrorDetail : null}
                 draftSaving={isEditing && draftSaving}
                 setDraft={setDraft}
                 onToggleExpanded={() => toggleExpanded(skill.id)}
@@ -814,6 +849,7 @@ interface SkillRowProps {
   confirmBuiltInEdit: boolean;
   draft: DraftState | null;
   draftError: string | null;
+  draftErrorDetail: string | null;
   draftSaving: boolean;
   setDraft: Dispatch<SetStateAction<DraftState>>;
   onToggleExpanded: () => void;
@@ -841,6 +877,7 @@ function SkillRow({
   confirmBuiltInEdit,
   draft,
   draftError,
+  draftErrorDetail,
   draftSaving,
   setDraft,
   onToggleExpanded,
@@ -1054,6 +1091,7 @@ function SkillRow({
           draft={draft}
           setDraft={setDraft}
           error={draftError}
+          errorDetail={draftErrorDetail}
           saving={draftSaving}
           isEdit
           isBuiltInOverride={isBuiltIn}
@@ -1071,6 +1109,7 @@ interface SkillDraftFormProps {
   draft: DraftState;
   setDraft: Dispatch<SetStateAction<DraftState>>;
   error: string | null;
+  errorDetail?: string | null;
   saving: boolean;
   isEdit: boolean;
   /** Editing a built-in skill: the submit reads "Save as user override". */
@@ -1085,6 +1124,7 @@ function SkillDraftForm({
   draft,
   setDraft,
   error,
+  errorDetail,
   saving,
   isEdit,
   isBuiltInOverride = false,
@@ -1148,7 +1188,13 @@ function SkillDraftForm({
       </label>
       {error ? (
         <div className="library-import-error" role="alert">
-          {error}
+          <span>{error}</span>
+          {errorDetail ? (
+            <details className="library-import-error-details">
+              <summary>{t('settings.skillsOperationErrorDetails')}</summary>
+              <span>{errorDetail}</span>
+            </details>
+          ) : null}
         </div>
       ) : null}
       <div className="library-import-actions">
