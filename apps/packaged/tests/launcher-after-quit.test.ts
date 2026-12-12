@@ -138,6 +138,81 @@ describe("inspectExistingDesktopForLauncher", () => {
     }
   });
 
+  // Issue #9552: an MCP client that cannot reach the daemon spawns the
+  // registered `<app> --headless` bootstrap. That launch must never retire the
+  // windowed desktop it finds, even though `windowVisible` is false for a
+  // desktop that is minimized, behind the startup splash, or mid re-show.
+  it("leaves a windowless-looking windowed desktop alone for a headless bootstrap", async () => {
+    const root = await mkdtemp(join(tmpdir(), "od-launcher-headless-bootstrap-"));
+    const getStatus = vi.fn(async (target: SidecarStamp) => {
+      if (target.mode !== "runtime") throw new Error("no headless owner");
+      return target.app === APP_KEYS.DESKTOP
+        ? { pid: 4242, state: "running", updatedAt: new Date().toISOString(), windowVisible: false }
+        : { state: "running", url: "http://127.0.0.1:1234" };
+    });
+    const stop = vi.fn(async () => sidecarStop(4242));
+    const invoke = vi.fn(async () => ({ accepted: true }));
+    try {
+      await expect(inspectExistingDesktopForLauncher({ ...stamp(), mode: "headless" }, {
+        getStatus: getStatus as never,
+        invoke: invoke as never,
+        modes: ["runtime", "headless"],
+        paths: fakePaths(root),
+        stopSidecar: stop,
+      })).resolves.toEqual({ action: "exit", reason: "existing-runtime" });
+      expect(stop).not.toHaveBeenCalled();
+      expect(invoke).not.toHaveBeenCalled();
+      expect(await readFile(join(root, "logs", "launcher", "after-quit.log"), "utf8"))
+        .toContain("action=reuse reason=existing-runtime");
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
+  it("does not let a busy daemon peer turn a headless bootstrap into a restart", async () => {
+    const root = await mkdtemp(join(tmpdir(), "od-launcher-headless-bootstrap-busy-"));
+    const getStatus = vi.fn(async (target: SidecarStamp) => {
+      if (target.mode !== "runtime") throw new Error("no headless owner");
+      if (target.app === APP_KEYS.DESKTOP) {
+        return { pid: 4242, state: "running", updatedAt: new Date().toISOString(), windowVisible: true };
+      }
+      throw new Error("IPC request timed out");
+    });
+    const stop = vi.fn(async () => sidecarStop(4242));
+    try {
+      await expect(inspectExistingDesktopForLauncher({ ...stamp(), mode: "headless" }, {
+        getStatus: getStatus as never,
+        modes: ["runtime", "headless"],
+        paths: fakePaths(root),
+        stopSidecar: stop,
+      })).resolves.toEqual({ action: "exit", reason: "existing-runtime" });
+      expect(stop).not.toHaveBeenCalled();
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
+  it("still replaces a headless owner when the user opens the app", async () => {
+    const root = await mkdtemp(join(tmpdir(), "od-launcher-gui-replaces-headless-"));
+    const getStatus = vi.fn(async (target: SidecarStamp) => {
+      if (target.mode !== "headless") throw new Error("no runtime desktop");
+      return target.app === APP_KEYS.DESKTOP
+        ? { pid: 4321, state: "running", updatedAt: new Date().toISOString(), windowVisible: false }
+        : { state: "running", url: "http://127.0.0.1:1234" };
+    });
+    const stop = vi.fn(async () => sidecarStop(4321));
+    try {
+      await expect(inspectExistingDesktopForLauncher(stamp(), {
+        getStatus: getStatus as never,
+        paths: fakePaths(root),
+        stopSidecar: stop,
+      })).resolves.toEqual({ action: "continue", reason: "headless-owner" });
+      expect(stop).toHaveBeenCalledWith({ ...stamp(), mode: "headless" });
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
   it("asks a restorable headless owner to become the desktop instead of restarting it", async () => {
     const root = await mkdtemp(join(tmpdir(), "od-launcher-restorable-headless-"));
     const deeplink = "opendesign://workspace/open";
