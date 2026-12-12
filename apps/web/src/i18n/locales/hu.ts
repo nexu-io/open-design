@@ -1,6 +1,13 @@
 import type { Dict } from '../types';
 
 export const hu: Dict = {
+  'figmaImport.creating': 'Létrehozás…',
+  'figmaImport.urlFailed': 'A Figma-importálás nem indítható el',
+  'figmaImport.urlFailedDetail': 'A Figma-importálás nem indítható el: {detail}',
+  'figmaImport.urlKept': 'A Figma URL-ed és a jegyzeteid megmaradtak — javítsd a problémát, és próbáld újra.',
+  'figmaImport.projectKept': 'Az importáláshoz létrehozott projekt megmaradt, mert most már más munkát is tartalmaz.',
+  'figmaImport.projectUnconfirmed': 'Nem sikerült megerősíteni, hogy az importáláshoz létrehozott üres projekt törölve lett-e; előfordulhat, hogy a projektjeid között marad.',
+  'figmaImport.projectCleanupFailed': 'Nem sikerült törölni az importáláshoz létrehozott üres projektet; előfordulhat, hogy a projektjeid között marad.',
   "referral.notice.label": "Visszaállítási kártya értesítés",
   "referral.notice.registered": "Szerezz egy visszaállítási kártyát az első előfizetéseddel 48 órán belül",
   "referral.notice.pending": "Az első előfizetés elkészült. A kártya kiadásra vár.",

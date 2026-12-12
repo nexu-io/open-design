@@ -1,6 +1,13 @@
 import type { Dict } from '../types';
 
 export const de: Dict = {
+  'figmaImport.creating': 'Wird erstellt…',
+  'figmaImport.urlFailed': 'Der Figma-Import konnte nicht gestartet werden',
+  'figmaImport.urlFailedDetail': 'Der Figma-Import konnte nicht gestartet werden: {detail}',
+  'figmaImport.urlKept': 'Deine Figma-URL und deine Notizen wurden behalten — behebe das Problem und versuche es erneut.',
+  'figmaImport.projectKept': 'Das für diesen Import erstellte Projekt wurde behalten, weil es jetzt andere Inhalte enthält.',
+  'figmaImport.projectUnconfirmed': 'Es konnte nicht bestätigt werden, ob das für diesen Import erstellte leere Projekt entfernt wurde; es ist möglicherweise noch in deinen Projekten vorhanden.',
+  'figmaImport.projectCleanupFailed': 'Das für diesen Import erstellte leere Projekt konnte nicht entfernt werden; es ist möglicherweise noch in deinen Projekten vorhanden.',
   "referral.notice.label": "Reset-Karten-Hinweis",
   "referral.notice.registered": "Erhalte eine Reset-Karte mit deinem ersten Abo innerhalb von 48 Stunden",
   "referral.notice.pending": "Dein erstes Abo ist abgeschlossen. Die Reset-Karte wird ausgestellt.",

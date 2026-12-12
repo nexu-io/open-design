@@ -3385,10 +3385,7 @@ export function HomeView({
         ) : null}
         {figmaModalOpen ? (
           <FigmaImportModal
-            onClose={() => {
-              figmaImportAttemptRef.current = null;
-              setFigmaModalOpen(false);
-            }}
+            onClose={() => setFigmaModalOpen(false)}
             workspaceContext={workspaceContext}
             resolveProjectId={async () => {
               // The homepage has no project yet; create a bare one to decode
@@ -3414,46 +3411,39 @@ export function HomeView({
             }}
             onImportFailed={async (projectId) => {
               const created = figmaImportAttemptRef.current;
-              // Never remove a project this import did not create: a chat
-              // surface may import into an existing project, and a second
-              // failure must not re-delete one already handled.
+              // Only ever remove the project THIS import created, and only
+              // once: a chat surface imports into an existing project and
+              // never passes this hook, and a second failure must not re-run.
               if (!created || created.projectId !== projectId) return null;
               figmaImportAttemptRef.current = null;
+              const context = created.workspaceContext;
               try {
+                // Every read must be authoritative: a failed or stale read is
+                // not evidence that the project is still empty.
                 const [current, conversations, files] = await Promise.all([
-                  getProject(projectId, created.workspaceContext),
-                  listConversations(projectId, {
-                    workspaceContext: created.workspaceContext,
-                    throwOnError: true,
-                  }),
+                  getProject(projectId, context),
+                  listConversations(projectId, { workspaceContext: context, throwOnError: true }),
                   fetchProjectFiles(projectId, {
-                    workspaceContext: created.workspaceContext,
+                    workspaceContext: context,
                     fresh: true,
                     requireAuthoritative: true,
                   }),
                 ]);
-                if (!current) {
-                  return 'Could not confirm whether the empty project created for this import was removed; it may remain in your projects.';
-                }
-                const acquiredOtherWork =
+                if (!current) return t('figmaImport.projectUnconfirmed');
+                const hasOtherWork =
                   current.updatedAt !== created.updatedAt
                   || current.lastUserQueryAt != null
                   || Boolean(current.pendingPrompt?.trim())
                   || conversations.some((c) => (c.messageCount ?? 0) > 0 || Boolean(c.latestRun))
                   || files.length > 0;
-                // Cleanup is best-effort and must never discard work the user
-                // or a running agent put into the project in the meantime.
-                if (acquiredOtherWork) {
-                  return 'The project created for this import was kept because it now contains other work.';
-                }
-                await deleteProject(projectId, created.workspaceContext);
+                if (hasOtherWork) return t('figmaImport.projectKept');
+                await deleteProject(projectId, context);
                 return null;
               } catch {
-                return 'Could not remove the empty project created for this import; it may remain in your projects.';
+                return t('figmaImport.projectCleanupFailed');
               }
             }}
             onImported={(result, projectId) => {
-              figmaImportAttemptRef.current = null;
               void (async () => {
                 await patchProject(projectId, { pendingPrompt: result.suggestedPrompt }, workspaceContext);
                 setFigmaModalOpen(false);

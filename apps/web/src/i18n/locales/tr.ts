@@ -1,6 +1,13 @@
 import type { Dict } from '../types';
 
 export const tr: Dict = {
+  'figmaImport.creating': 'Oluşturuluyor…',
+  'figmaImport.urlFailed': 'Figma içe aktarımı başlatılamadı',
+  'figmaImport.urlFailedDetail': 'Figma içe aktarımı başlatılamadı: {detail}',
+  'figmaImport.urlKept': 'Figma URL adresiniz ve notlarınız korundu — sorunu düzeltip yeniden deneyin.',
+  'figmaImport.projectKept': 'Bu içe aktarım için oluşturulan proje, artık başka çalışmalar içerdiği için korundu.',
+  'figmaImport.projectUnconfirmed': 'Bu içe aktarım için oluşturulan boş projenin silinip silinmediği doğrulanamadı; projelerinizde kalmış olabilir.',
+  'figmaImport.projectCleanupFailed': 'Bu içe aktarım için oluşturulan boş proje kaldırılamadı; projelerinizde kalmış olabilir.',
   "referral.notice.label": "Sıfırlama kartı bildirimi",
   "referral.notice.registered": "48 saat içinde ilk aboneliğinizle bir sıfırlama kartı kazanın",
   "referral.notice.pending": "İlk aboneliğiniz tamamlandı. Kartın verilmesi bekleniyor.",

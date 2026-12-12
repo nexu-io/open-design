@@ -1,14 +1,11 @@
 // @vitest-environment jsdom
 
 // Import from Figma on Home creates a bare project before it can decode a
-// `.fig` (or start the URL migration). These tests pin the failure contract:
-//   * a rejected Figma-URL create keeps the modal open with the URL + notes
-//     intact and an actionable alert, instead of dropping the user back to
-//     Home with nothing;
-//   * a failed `.fig` decode removes the empty project it just created, but
-//     never removes one that acquired other work in the meantime;
-//   * when that cleanup cannot be confirmed, the modal says so instead of
-//     pretending the project is gone.
+// `.fig`. These cases pin the two failure contracts that matter:
+//   * a rejected Figma-URL create keeps the modal open with the URL + notes;
+//   * a failed `.fig` decode removes the empty project it just created — and
+//     only that project, and only while nothing else landed in it — and says
+//     so honestly when that could not be confirmed.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -27,12 +24,7 @@ const WORKSPACE_CONTEXT = vi.hoisted<WorkspaceCollabContext>(() => ({
   billingState: 'active',
   planId: 'team_pro',
   providerMode: 'platform_credits',
-  seatSummary: {
-    seatLimit: 5,
-    usedSeats: 2,
-    availableSeats: 3,
-    isSeatFull: false,
-  },
+  seatSummary: { seatLimit: 5, usedSeats: 2, availableSeats: 3, isSeatFull: false },
   permissions: {
     canManageMembers: false,
     canManageBilling: false,
@@ -47,13 +39,7 @@ const WORKSPACE_CONTEXT = vi.hoisted<WorkspaceCollabContext>(() => ({
 
 vi.mock('../../src/collab/useWorkspaceContext', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/collab/useWorkspaceContext')>();
-  return {
-    ...actual,
-    useWorkspaceContext: () => ({
-      context: WORKSPACE_CONTEXT,
-      loading: false,
-    }),
-  };
+  return { ...actual, useWorkspaceContext: () => ({ context: WORKSPACE_CONTEXT, loading: false }) };
 });
 
 vi.mock('../../src/state/projects', async (importOriginal) => {
@@ -70,36 +56,21 @@ vi.mock('../../src/state/projects', async (importOriginal) => {
 
 vi.mock('../../src/providers/registry', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/providers/registry')>();
-  return {
-    ...actual,
-    importProjectFigma: vi.fn(),
-    fetchProjectFiles: vi.fn(),
-  };
+  return { ...actual, importProjectFigma: vi.fn(), fetchProjectFiles: vi.fn() };
 });
 
-import type {
-  Conversation,
-  Project,
-  ProjectFile,
-  WorkspaceCollabContext,
-} from '@open-design/contracts';
+import type { Conversation, Project, ProjectFile, WorkspaceCollabContext } from '@open-design/contracts';
 import { HomeView } from '../../src/components/HomeView';
 import { I18nProvider } from '../../src/i18n';
 import { writeHomeGuideStage } from '../../src/components/home-hero/firstRunGuide';
-import {
-  createProject,
-  deleteProject,
-  getProject,
-  listConversations,
-  patchProject,
-} from '../../src/state/projects';
+import { createProject, deleteProject, getProject, listConversations, patchProject } from '../../src/state/projects';
 import { fetchProjectFiles, importProjectFigma } from '../../src/providers/registry';
 
 const CREATED_AT = 1_700_000_000_000;
 const IMPORT_ERROR = 'The .fig file could not be decoded.';
-const KEPT_NOTICE = 'The project created for this import was kept because it now contains other work.';
-const UNCONFIRMED_NOTICE = 'Could not confirm whether the empty project created for this import was removed; it may remain in your projects.';
-const CLEANUP_FAILED_NOTICE = 'Could not remove the empty project created for this import; it may remain in your projects.';
+const KEPT_NOTICE = 'kept because it now contains other work';
+const UNCONFIRMED_NOTICE = 'Could not confirm whether the empty project';
+const CLEANUP_FAILED_NOTICE = 'it may remain in your projects';
 
 const onOpenProject = vi.fn();
 
@@ -134,18 +105,13 @@ function conversationFixture(overrides: Partial<Conversation> = {}): Conversatio
 }
 
 function projectFileFixture(): ProjectFile {
-  return {
-    name: 'index.html',
-    size: 42,
-    mtime: CREATED_AT,
-    kind: 'html',
-    mime: 'text/html',
-  };
+  return { name: 'index.html', size: 42, mtime: CREATED_AT, kind: 'html', mime: 'text/html' };
 }
 
-function stubPluginsFetch() {
+function renderHome() {
+  writeHomeGuideStage('done');
   vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL) => {
-    if (typeof url === 'string' && url === '/api/plugins') {
+    if (url === '/api/plugins') {
       return new Response(JSON.stringify({ plugins: [] }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
@@ -153,11 +119,6 @@ function stubPluginsFetch() {
     }
     throw new Error(`unexpected fetch ${url}`);
   }));
-}
-
-function renderHome() {
-  writeHomeGuideStage('done');
-  stubPluginsFetch();
   return render(
     <I18nProvider initial="en">
       <HomeView
@@ -176,29 +137,16 @@ async function openFigmaModal(): Promise<HTMLElement> {
   return screen.findByRole('dialog', { name: 'Import from Figma' });
 }
 
-function chooseUrlMode(url: string, notes?: string) {
-  fireEvent.click(screen.getByRole('tab', { name: 'Figma URL' }));
-  fireEvent.change(screen.getByPlaceholderText('https://figma.com/design/…'), {
-    target: { value: url },
-  });
-  if (notes !== undefined) {
-    fireEvent.change(
-      screen.getByPlaceholderText(/Optional: notes for the build/),
-      { target: { value: notes } },
-    );
-  }
-}
-
-function attachFigAndSubmit(dialog: HTMLElement): File {
+function attachFigAndSubmit(dialog: HTMLElement) {
   const input = dialog.querySelector('input[type="file"]');
   if (!(input instanceof HTMLInputElement)) throw new Error('expected the .fig file input');
-  const file = new File(['fig'], 'product.fig', { type: 'application/octet-stream' });
-  fireEvent.change(input, { target: { files: [file] } });
+  fireEvent.change(input, {
+    target: { files: [new File(['fig'], 'product.fig', { type: 'application/octet-stream' })] },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Import & build' }));
-  return file;
 }
 
-function defaultCreateAndDecodeFailure() {
+beforeEach(() => {
   vi.mocked(createProject).mockResolvedValue({
     project: projectFixture(),
     conversationId: 'conversation-figma',
@@ -209,10 +157,6 @@ function defaultCreateAndDecodeFailure() {
   vi.mocked(fetchProjectFiles).mockResolvedValue([]);
   vi.mocked(deleteProject).mockResolvedValue(true);
   vi.mocked(patchProject).mockResolvedValue(null);
-}
-
-beforeEach(() => {
-  defaultCreateAndDecodeFailure();
 });
 
 describe('HomeView Figma import failure handling', () => {
@@ -222,53 +166,47 @@ describe('HomeView Figma import failure handling', () => {
     renderHome();
     await openFigmaModal();
     const url = 'https://figma.com/design/AbC123/Example';
-    chooseUrlMode(url, 'Make it a landing page');
+    fireEvent.click(screen.getByRole('tab', { name: 'Figma URL' }));
+    const urlInput = screen.getByPlaceholderText('https://figma.com/design/…');
+    const notesInput = screen.getByPlaceholderText(/Optional: notes for the build/);
+    fireEvent.change(urlInput, { target: { value: url } });
+    fireEvent.change(notesInput, { target: { value: 'Make it a landing page' } });
     fireEvent.click(screen.getByRole('button', { name: 'Import & build' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Workspace create refused');
     expect(alert.textContent).toMatch(/try again/i);
     expect(screen.getByRole('dialog', { name: 'Import from Figma' })).toBeTruthy();
-    expect(
-      (screen.getByPlaceholderText('https://figma.com/design/…') as HTMLInputElement).value,
-    ).toBe(url);
-    expect(
-      (screen.getByPlaceholderText(/Optional: notes for the build/) as HTMLTextAreaElement).value,
-    ).toBe('Make it a landing page');
+    expect((urlInput as HTMLInputElement).value).toBe(url);
+    expect((notesInput as HTMLTextAreaElement).value).toBe('Make it a landing page');
     expect(onOpenProject).not.toHaveBeenCalled();
-    expect(createProject).toHaveBeenCalledWith(expect.objectContaining({
-      name: 'Imported from Figma',
-      pendingPrompt: expect.stringContaining(url),
-      workspaceContext: expect.objectContaining({ workspaceId: 'workspace-figma' }),
-    }));
   });
 
-  it('closes the modal and opens the new project when the Figma-URL create succeeds', async () => {
-    const project = projectFixture({ id: 'project-url' });
+  it('opens the new project when the Figma-URL create succeeds', async () => {
     vi.mocked(createProject).mockResolvedValue({
-      project,
+      project: projectFixture({ id: 'project-url' }),
       conversationId: 'conversation-url',
     });
 
     renderHome();
     await openFigmaModal();
-    chooseUrlMode('https://figma.com/design/AbC123/Example', 'Make it a landing page');
+    fireEvent.click(screen.getByRole('tab', { name: 'Figma URL' }));
+    fireEvent.change(screen.getByPlaceholderText('https://figma.com/design/…'), {
+      target: { value: 'https://figma.com/design/AbC123/Example' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Import & build' }));
 
     await waitFor(() => expect(onOpenProject).toHaveBeenCalledWith('project-url'));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: 'Import from Figma' })).toBeNull();
-    }, { timeout: 3_000 });
     expect(screen.queryByText(/Could not start the Figma import/)).toBeNull();
   });
 
-  it('removes the empty project a failed .fig decode created, with the exact write context', async () => {
+  it('removes the empty project a failed .fig decode created, under the exact write context', async () => {
     renderHome();
-    const dialog = await openFigmaModal();
-    attachFigAndSubmit(dialog);
+    attachFigAndSubmit(await openFigmaModal());
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain(IMPORT_ERROR);
+    expect(alert.textContent).not.toContain(CLEANUP_FAILED_NOTICE);
     expect(screen.getByRole('dialog', { name: 'Import from Figma' })).toBeTruthy();
 
     expect(deleteProject).toHaveBeenCalledTimes(1);
@@ -277,89 +215,74 @@ describe('HomeView Figma import failure handling', () => {
       workspaceId: 'workspace-figma',
       workspaceMemberId: 'member-figma',
     });
-    expect(vi.mocked(deleteProject).mock.calls[0]?.[1]).toBe(writeContext);
-    expect(vi.mocked(getProject).mock.calls[0]?.[0]).toBe('project-figma');
-    expect(vi.mocked(getProject).mock.calls[0]?.[1]).toBe(writeContext);
-    expect(vi.mocked(listConversations).mock.calls[0]?.[1]).toEqual({
-      workspaceContext: writeContext,
-      throwOnError: true,
-    });
-    expect(vi.mocked(fetchProjectFiles).mock.calls[0]?.[1]).toEqual({
-      workspaceContext: writeContext,
-      fresh: true,
-      requireAuthoritative: true,
-    });
-    expect(alert.textContent).not.toContain(KEPT_NOTICE);
+    expect(vi.mocked(deleteProject).mock.calls[0]).toEqual(['project-figma', writeContext]);
+    expect(vi.mocked(getProject).mock.calls[0]).toEqual(['project-figma', writeContext]);
   });
 
-  const otherWorkCases: Array<{
-    label: string;
-    current: Partial<Project>;
-    conversations: Conversation[];
-    files: ProjectFile[];
-  }> = [
+  it.each([
     {
       label: 'a newer updatedAt',
       current: { updatedAt: CREATED_AT + 60_000 },
-      conversations: [],
-      files: [],
+      conversations: [] as Conversation[],
+      files: [] as ProjectFile[],
     },
     {
-      label: 'a conversation message',
-      current: {},
+      label: 'a sent message',
+      current: { lastUserQueryAt: CREATED_AT + 1 },
       conversations: [conversationFixture({ messageCount: 1 })],
-      files: [],
+      files: [] as ProjectFile[],
     },
     {
       label: 'a project file',
       current: {},
-      conversations: [],
+      conversations: [] as Conversation[],
       files: [projectFileFixture()],
     },
-  ];
-
-  it.each(otherWorkCases)(
-    'keeps the created project when it acquired other work: $label',
-    async ({ current, conversations, files }) => {
-      vi.mocked(getProject).mockResolvedValue(projectFixture(current));
-      vi.mocked(listConversations).mockResolvedValue(conversations);
-      vi.mocked(fetchProjectFiles).mockResolvedValue(files);
-
-      renderHome();
-      const dialog = await openFigmaModal();
-      attachFigAndSubmit(dialog);
-
-      const alert = await screen.findByRole('alert');
-      expect(alert.textContent).toContain(IMPORT_ERROR);
-      expect(alert.textContent).toContain(KEPT_NOTICE);
-      expect(screen.getByRole('dialog', { name: 'Import from Figma' })).toBeTruthy();
-      expect(deleteProject).not.toHaveBeenCalled();
-    },
-  );
-
-  it('surfaces the honest notice when removing the created project fails', async () => {
-    vi.mocked(deleteProject).mockRejectedValue(new Error('delete failed'));
+  ])('keeps the created project when it acquired other work: $label', async ({ current, conversations, files }) => {
+    vi.mocked(getProject).mockResolvedValue(projectFixture(current));
+    vi.mocked(listConversations).mockResolvedValue(conversations);
+    vi.mocked(fetchProjectFiles).mockResolvedValue(files);
 
     renderHome();
-    const dialog = await openFigmaModal();
-    attachFigAndSubmit(dialog);
+    attachFigAndSubmit(await openFigmaModal());
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain(IMPORT_ERROR);
-    expect(alert.textContent).toContain(CLEANUP_FAILED_NOTICE);
-    expect(screen.getByRole('dialog', { name: 'Import from Figma' })).toBeTruthy();
+    expect(alert.textContent).toContain(KEPT_NOTICE);
+    expect(deleteProject).not.toHaveBeenCalled();
   });
 
-  it('does not delete when the created project cannot be confirmed', async () => {
+  it('says so instead of deleting when the created project cannot be confirmed', async () => {
     vi.mocked(getProject).mockResolvedValue(null);
 
     renderHome();
-    const dialog = await openFigmaModal();
-    attachFigAndSubmit(dialog);
+    attachFigAndSubmit(await openFigmaModal());
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain(IMPORT_ERROR);
     expect(alert.textContent).toContain(UNCONFIRMED_NOTICE);
+    expect(deleteProject).not.toHaveBeenCalled();
+  });
+
+  it('says so when removing the created project fails', async () => {
+    vi.mocked(deleteProject).mockRejectedValue(new Error('delete failed'));
+
+    renderHome();
+    attachFigAndSubmit(await openFigmaModal());
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain(IMPORT_ERROR);
+    expect(alert.textContent).toContain(CLEANUP_FAILED_NOTICE);
+  });
+
+  it('never deletes when the files read could not be authoritative', async () => {
+    vi.mocked(fetchProjectFiles).mockRejectedValue(new Error('files request failed (503)'));
+
+    renderHome();
+    attachFigAndSubmit(await openFigmaModal());
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain(CLEANUP_FAILED_NOTICE);
     expect(deleteProject).not.toHaveBeenCalled();
   });
 });

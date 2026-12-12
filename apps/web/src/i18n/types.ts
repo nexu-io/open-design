@@ -191,6 +191,13 @@ export interface Dict {
   'chat.figmaHelp.step2': string;
   'chat.figmaHelp.step3': string;
   'chat.figmaHelp.note': string;
+  'figmaImport.creating': string;
+  'figmaImport.urlFailed': string;
+  'figmaImport.urlFailedDetail': string;
+  'figmaImport.urlKept': string;
+  'figmaImport.projectKept': string;
+  'figmaImport.projectUnconfirmed': string;
+  'figmaImport.projectCleanupFailed': string;
   'designFiles.library.label': string;
   'designFiles.library.title': string;
   'libraryPicker.title': string;

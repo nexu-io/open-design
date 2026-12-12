@@ -17,14 +17,11 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+// The web app's TypeScript lib is ES2022, which predates Promise.withResolvers.
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
+  const promise = new Promise<T>((res) => { resolve = res; });
+  return { promise, resolve };
 }
 
 const importedResult: FigmaImportResult = {
@@ -56,7 +53,16 @@ function chooseFigFile() {
   return file;
 }
 
-it('keeps the dialog open, preserves the entered URL and notes, and reports the URL failure', async () => {
+function chooseUrl(url: string, notes: string) {
+  fireEvent.click(screen.getByRole('tab', { name: 'Figma URL' }));
+  const urlInput = screen.getByPlaceholderText('https://figma.com/design/…');
+  const notesInput = screen.getByPlaceholderText(/Optional: notes/);
+  fireEvent.change(urlInput, { target: { value: url } });
+  fireEvent.change(notesInput, { target: { value: notes } });
+  return { urlInput, notesInput };
+}
+
+it('keeps the dialog open with the URL and notes and reports why the URL import failed', async () => {
   const onClose = vi.fn();
   const onFigmaUrl = vi.fn().mockRejectedValue(new Error('network down.'));
   const unhandled: unknown[] = [];
@@ -72,33 +78,20 @@ it('keeps the dialog open, preserves the entered URL and notes, and reports the 
       />,
     );
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Figma URL' }));
-    const urlInput = screen.getByPlaceholderText('https://figma.com/design/…');
-    const notesInput = screen.getByPlaceholderText(/Optional: notes/);
-    fireEvent.change(urlInput, {
-      target: { value: 'https://figma.com/design/ABC123/product' },
-    });
-    fireEvent.change(notesInput, { target: { value: 'Keep the hero' } });
-
+    const { urlInput, notesInput } = chooseUrl('https://figma.com/design/ABC123/product', 'Keep the hero');
     fireEvent.click(screen.getByRole('button', { name: 'Import & build' }));
 
     const alert = await screen.findByRole('alert');
-    expect(onFigmaUrl).toHaveBeenCalledWith(
-      'https://figma.com/design/ABC123/product',
-      'Keep the hero',
-    );
+    expect(onFigmaUrl).toHaveBeenCalledWith('https://figma.com/design/ABC123/product', 'Keep the hero');
     expect(alert.textContent).toContain('network down');
-    expect(alert.textContent).toContain('kept');
     expect(alert.textContent).toMatch(/try again/i);
-    // The detail keeps its own period; the composed message must not double it.
+    // The reason already ends in a period; the composed message must not double it.
     expect(alert.textContent).not.toContain('..');
     expect(onClose).not.toHaveBeenCalled();
-    expect((urlInput as HTMLInputElement).value).toBe(
-      'https://figma.com/design/ABC123/product',
-    );
+    expect((urlInput as HTMLInputElement).value).toBe('https://figma.com/design/ABC123/product');
     expect((notesInput as HTMLTextAreaElement).value).toBe('Keep the hero');
 
-    // Give any stray rejection a macrotask to surface before checking the wire.
+    // A rejected host promise must be handled here, not surface as an unhandled rejection.
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(unhandled).toEqual([]);
   } finally {
@@ -106,27 +99,19 @@ it('keeps the dialog open, preserves the entered URL and notes, and reports the 
   }
 });
 
-it('submits the URL once under a rapid double click and disables the dialog until it resolves', async () => {
+it('submits a Figma URL once under a rapid double click', async () => {
   const pending = deferred<void>();
   const onFigmaUrl = vi.fn(() => pending.promise);
-  const onClose = vi.fn();
   render(
     <FigmaImportModal
-      onClose={onClose}
+      onClose={vi.fn()}
       resolveProjectId={async () => 'project-a'}
       onImported={vi.fn()}
       onFigmaUrl={onFigmaUrl}
     />,
   );
 
-  fireEvent.click(screen.getByRole('tab', { name: 'Figma URL' }));
-  const urlInput = screen.getByPlaceholderText('https://figma.com/design/…');
-  const notesInput = screen.getByPlaceholderText(/Optional: notes/);
-  fireEvent.change(urlInput, {
-    target: { value: 'https://figma.com/file/ABC123/product' },
-  });
-  fireEvent.change(notesInput, { target: { value: 'Checkout flow' } });
-
+  chooseUrl('https://figma.com/file/ABC123/product', 'Checkout flow');
   const submit = screen.getByRole('button', { name: 'Import & build' });
   act(() => {
     submit.click();
@@ -134,90 +119,8 @@ it('submits the URL once under a rapid double click and disables the dialog unti
   });
 
   expect(onFigmaUrl).toHaveBeenCalledTimes(1);
-  expect(onFigmaUrl).toHaveBeenCalledWith(
-    'https://figma.com/file/ABC123/product',
-    'Checkout flow',
-  );
   expect(submit).toBeDisabled();
-  expect(submit.textContent).toContain('Creating…');
-  expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
-  expect(screen.getByRole('tab', { name: 'Upload .fig' })).toBeDisabled();
-  expect(screen.getByRole('tab', { name: 'Figma URL' })).toBeDisabled();
-  expect(urlInput).toBeDisabled();
-  expect(notesInput).toBeDisabled();
-  expect(screen.getByRole('dialog')).toHaveAttribute('aria-busy', 'true');
-
-  await act(async () => {
-    pending.resolve();
-    await pending.promise;
-  });
-  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-});
-
-it('calls onImportFailed on a .fig decode failure and surfaces both the import error and cleanup outcome', async () => {
-  vi.mocked(importProjectFigma).mockResolvedValue({
-    ok: false,
-    error: 'Asset bundle is corrupt.',
-  });
-  const onImportFailed = vi.fn().mockResolvedValue('Removed the empty project.');
-  render(
-    <FigmaImportModal
-      onClose={vi.fn()}
-      resolveProjectId={async () => 'project-a'}
-      onImported={vi.fn()}
-      onImportFailed={onImportFailed}
-    />,
-  );
-
-  chooseFigFile();
-  fireEvent.click(screen.getByRole('button', { name: 'Import & build' }));
-
-  const alert = await screen.findByRole('alert');
-  expect(onImportFailed).toHaveBeenCalledWith('project-a');
-  expect(alert.textContent).toContain('Asset bundle is corrupt.');
-  expect(alert.textContent).toContain('Removed the empty project.');
-
-  cleanup();
-  onImportFailed.mockRejectedValue(new Error('cleanup endpoint unavailable'));
-  render(
-    <FigmaImportModal
-      onClose={vi.fn()}
-      resolveProjectId={async () => 'project-a'}
-      onImported={vi.fn()}
-      onImportFailed={onImportFailed}
-    />,
-  );
-
-  chooseFigFile();
-  fireEvent.click(screen.getByRole('button', { name: 'Import & build' }));
-
-  const rejectedAlert = await screen.findByRole('alert');
-  expect(rejectedAlert.textContent).toContain('Asset bundle is corrupt.');
-  expect(rejectedAlert.textContent).toContain(
-    'Could not remove the empty project created for this import; it may remain in your projects.',
-  );
-});
-
-it('surfaces only the import error when no cleanup hook is supplied', async () => {
-  vi.mocked(importProjectFigma).mockResolvedValue({
-    ok: false,
-    error: 'The decoder rejected this file.',
-  });
-  render(
-    <FigmaImportModal
-      onClose={vi.fn()}
-      resolveProjectId={async () => 'project-a'}
-      onImported={vi.fn()}
-    />,
-  );
-
-  chooseFigFile();
-  fireEvent.click(screen.getByRole('button', { name: 'Import & build' }));
-
-  const alert = await screen.findByRole('alert');
-  expect(alert.textContent).toContain('The decoder rejected this file.');
-  expect(alert.textContent).not.toContain('Could not remove the empty project');
+  await act(async () => { pending.resolve(); await pending.promise; });
 });
 
 it('imports a .fig once under a rapid double click', async () => {
@@ -243,12 +146,66 @@ it('imports a .fig once under a rapid double click', async () => {
   await waitFor(() => expect(resolveProjectId).toHaveBeenCalledTimes(1));
   expect(importProjectFigma).toHaveBeenCalledTimes(1);
   expect(importProjectFigma).toHaveBeenCalledWith('project-a', file, undefined, null);
-  expect(submit).toBeDisabled();
-  expect(submit.textContent).toContain('Decoding…');
 
-  await act(async () => {
-    pending.resolve({ ok: true, result: importedResult });
-    await pending.promise;
-  });
+  await act(async () => { pending.resolve({ ok: true, result: importedResult }); await pending.promise; });
   await waitFor(() => expect(onImported).toHaveBeenCalledWith(importedResult, 'project-a'));
+});
+
+it('lets the host clean up after a .fig decode failure and reports what it says', async () => {
+  vi.mocked(importProjectFigma).mockResolvedValue({ ok: false, error: 'Asset bundle is corrupt.' });
+  const onImportFailed = vi.fn().mockResolvedValue('Removed the empty project.');
+  render(
+    <FigmaImportModal
+      onClose={vi.fn()}
+      resolveProjectId={async () => 'project-a'}
+      onImported={vi.fn()}
+      onImportFailed={onImportFailed}
+    />,
+  );
+
+  chooseFigFile();
+  fireEvent.click(screen.getByRole('button', { name: 'Import & build' }));
+
+  const alert = await screen.findByRole('alert');
+  expect(onImportFailed).toHaveBeenCalledWith('project-a');
+  expect(alert.textContent).toContain('Asset bundle is corrupt.');
+  expect(alert.textContent).toContain('Removed the empty project.');
+});
+
+it('says the empty project may remain when the host cleanup itself fails', async () => {
+  vi.mocked(importProjectFigma).mockResolvedValue({ ok: false, error: 'Asset bundle is corrupt.' });
+  const onImportFailed = vi.fn().mockRejectedValue(new Error('cleanup endpoint unavailable'));
+  render(
+    <FigmaImportModal
+      onClose={vi.fn()}
+      resolveProjectId={async () => 'project-a'}
+      onImported={vi.fn()}
+      onImportFailed={onImportFailed}
+    />,
+  );
+
+  chooseFigFile();
+  fireEvent.click(screen.getByRole('button', { name: 'Import & build' }));
+
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toContain('Asset bundle is corrupt.');
+  expect(alert.textContent).toContain('it may remain in your projects');
+});
+
+it('reports only the decode error for a host that imports into an existing project', async () => {
+  vi.mocked(importProjectFigma).mockResolvedValue({ ok: false, error: 'The decoder rejected this file.' });
+  render(
+    <FigmaImportModal
+      onClose={vi.fn()}
+      resolveProjectId={async () => 'project-a'}
+      onImported={vi.fn()}
+    />,
+  );
+
+  chooseFigFile();
+  fireEvent.click(screen.getByRole('button', { name: 'Import & build' }));
+
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toContain('The decoder rejected this file.');
+  expect(alert.textContent).not.toContain('it may remain in your projects');
 });

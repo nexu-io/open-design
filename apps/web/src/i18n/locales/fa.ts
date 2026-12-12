@@ -1,6 +1,13 @@
 import type { Dict } from '../types';
 
 export const fa: Dict = {
+  'figmaImport.creating': 'در حال ایجاد…',
+  'figmaImport.urlFailed': 'شروع درون‌ریزی Figma ممکن نشد',
+  'figmaImport.urlFailedDetail': 'شروع درون‌ریزی Figma ممکن نشد: {detail}',
+  'figmaImport.urlKept': 'پیوند Figma و یادداشت‌های شما حفظ شد — مشکل را برطرف کنید و دوباره تلاش کنید.',
+  'figmaImport.projectKept': 'پروژه‌ای که برای این درون‌ریزی ساخته شد حفظ شد، زیرا اکنون کارهای دیگری در آن وجود دارد.',
+  'figmaImport.projectUnconfirmed': 'تأیید حذف پروژه خالی ساخته‌شده برای این درون‌ریزی ممکن نشد؛ ممکن است در پروژه‌های شما باقی بماند.',
+  'figmaImport.projectCleanupFailed': 'حذف پروژه خالی ساخته‌شده برای این درون‌ریزی ممکن نشد؛ ممکن است در پروژه‌های شما باقی بماند.',
   "referral.notice.label": "اعلان کارت بازنشانی",
   "referral.notice.registered": "با اولین اشتراک خود در ۴۸ ساعت، یک کارت بازنشانی دریافت کنید",
   "referral.notice.pending": "اولین اشتراک شما تکمیل شد و کارت در انتظار صدور است.",
