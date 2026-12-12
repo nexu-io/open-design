@@ -39,7 +39,7 @@ pnpm --filter @open-design/web build  # Web-Paket bei Bedarf bauen
 
 Node `~24` und pnpm `10.33.x` sind erforderlich. `nvm` / `fnm` sind optional; nutzen Sie `nvm install 24 && nvm use 24` oder `fnm install 24 && fnm use 24`, wenn Sie Node so verwalten. macOS, Linux und WSL2 sind die primären Pfade. Windows nativ wird unterstützt; siehe [`docs/windows-troubleshooting.md`](../../docs/windows-troubleshooting.md) für die häufigsten Setup-Stolpersteine.
 
-Sie brauchen keine Agent-CLI im `PATH`, um OD selbst zu entwickeln. Der daemon meldet dann "no agents found" und fällt auf den **Anthropic API · BYOK** Pfad zurück, der oft die schnellste Dev-Schleife ist.
+Für die Entwicklung von OpenDesign ist keine Agent-CLI im `PATH` erforderlich. Um ohne Agent-CLI Entwürfe zu erstellen, verwenden Sie einen in den Einstellungen konfigurierten BYOK-Anbieter.
 
 ---
 
