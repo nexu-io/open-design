@@ -1125,6 +1125,90 @@ describe('FileViewer preview scale', () => {
     ).toBe(150);
   });
 
+  it('scales the rendered desktop deck shell when zooming in and out (#5805)', () => {
+    const file = baseFile({
+      name: 'deck-zoom.html',
+      path: 'deck-zoom.html',
+      mime: 'text/html',
+      kind: 'html',
+      artifactManifest: {
+        version: 1,
+        kind: 'deck',
+        title: 'Deck zoom',
+        entry: 'deck-zoom.html',
+        renderer: 'deck-html',
+        exports: ['html'],
+      },
+    });
+    const { container } = render(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={file}
+        isDeck
+        liveHtml='<html><body><section class="slide">one</section><section class="slide">two</section></body></html>'
+      />,
+    );
+    const shell = container.querySelector<HTMLElement>('.comment-frame-clip > div');
+    expect(shell).not.toBeNull();
+    expect(shell!.style).toMatchObject({
+      width: '100%',
+      height: '100%',
+      transform: 'scale(1)',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '100%' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '150%' }));
+    expect(shell!.style).toMatchObject({
+      width: '100%',
+      height: '100%',
+      transform: 'scale(1.5)',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '150%' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '50%' }));
+    expect(shell!.style).toMatchObject({
+      width: '100%',
+      height: '100%',
+      transform: 'scale(0.5)',
+    });
+  });
+
+  it('preserves inverse-percentage reflow for rendered non-deck desktop HTML zoom', () => {
+    const file = baseFile({
+      name: 'html-zoom.html',
+      path: 'html-zoom.html',
+      mime: 'text/html',
+      kind: 'html',
+    });
+    const { container } = render(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={file}
+        liveHtml='<html><body><main>HTML preview</main></body></html>'
+      />,
+    );
+    const shell = container.querySelector<HTMLElement>('.comment-frame-clip > div');
+    expect(shell).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '100%' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '150%' }));
+    expect(shell!.style).toMatchObject({
+      width: `${100 / 1.5}%`,
+      height: `${100 / 1.5}%`,
+      transform: 'scale(1.5)',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '150%' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '50%' }));
+    expect(shell!.style).toMatchObject({
+      width: '200%',
+      height: '200%',
+      transform: 'scale(0.5)',
+    });
+  });
+
   it('measures desktop preview document content width from real iframe layout', () => {
     const doc = document.implementation.createHTMLDocument('preview');
     Object.defineProperty(doc.documentElement, 'scrollWidth', { configurable: true, value: 960 });

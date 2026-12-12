@@ -1436,8 +1436,25 @@ export function previewOverlayTransform(
 function previewScaleShellStyle(
   viewport: PreviewViewportId,
   previewScale: number,
+  options?: { isDeck?: boolean },
 ): CSSProperties & Record<string, string | number> {
   if (viewport === 'desktop') {
+    // Decks render on a fixed slide canvas and zoom is optical-only, so the
+    // shell keeps the full canvas size and `transform: scale()` actually
+    // scales it. The `${100 / scale}%` inverse below would cancel the scale
+    // out algebraically and leave the slide visually stuck at 100% (#5805);
+    // the `.comment-frame-clip` wrapper already clips zoom-in overflow.
+    if (options?.isDeck) {
+      return {
+        width: '100%',
+        height: '100%',
+        transform: `scale(${previewScale})`,
+        transformOrigin: '0 0',
+      };
+    }
+    // Non-deck HTML previews keep the inverse-percentage shell: the layout box
+    // grows by 1/scale so content reflows, then `scale()` shrinks it back to
+    // fit the clip (browser-zoom semantics for the #5751 auto-fit flow).
     return {
       width: `${100 / previewScale}%`,
       height: `${100 / previewScale}%`,
@@ -18158,7 +18175,7 @@ function HtmlViewer({
                   style={
                     manualEditMode
                       ? manualEditPreviewShellStyle(previewViewport, previewScale, manualEditViewportWidth)
-                      : previewScaleShellStyle(previewViewport, previewScale)
+                      : previewScaleShellStyle(previewViewport, previewScale, { isDeck: effectiveDeck })
                   }
                 >
                   <PreviewDrawOverlay
