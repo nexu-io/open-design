@@ -1,6 +1,11 @@
 import type { Dict } from '../types';
 
 export const th: Dict = {
+  'figmaImport.creating': 'กำลังสร้าง…',
+  'figmaImport.urlFailed': 'ไม่สามารถเริ่มการนำเข้าจาก Figma ได้',
+  'figmaImport.urlFailedDetail': 'ไม่สามารถเริ่มการนำเข้าจาก Figma ได้: {detail}',
+  'figmaImport.urlKept': 'URL Figma และบันทึกของคุณถูกเก็บไว้แล้ว — แก้ไขปัญหาแล้วลองใหม่อีกครั้ง',
+  'figmaImport.projectKept': 'โปรเจกต์ที่สร้างสำหรับการนำเข้านี้ถูกเก็บไว้ คุณสามารถลบได้จากหน้าโปรเจกต์',
   "referral.notice.label": "การแจ้งเตือนการ์ดรีเซ็ต",
   "referral.notice.registered": "รับการ์ดรีเซ็ตเมื่อสมัครสมาชิกครั้งแรกภายใน 48 ชั่วโมง",
   "referral.notice.pending": "การสมัครครั้งแรกเสร็จสมบูรณ์ กำลังรอรับการ์ด",

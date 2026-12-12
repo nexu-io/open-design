@@ -1,6 +1,11 @@
 import type { Dict } from '../types';
 
 export const ja: Dict = {
+  'figmaImport.creating': '作成中…',
+  'figmaImport.urlFailed': 'Figma インポートを開始できませんでした',
+  'figmaImport.urlFailedDetail': 'Figma インポートを開始できませんでした: {detail}',
+  'figmaImport.urlKept': 'Figma の URL とメモは保持されました。問題を修正してもう一度お試しください。',
+  'figmaImport.projectKept': 'このインポート用に作成されたプロジェクトは保持されました。プロジェクト画面から削除できます。',
   "referral.notice.label": "利用枠リセット特典のご案内",
   "referral.notice.registered": "48 時間以内に初回プランを契約すると、利用枠リセット特典を 1 回分獲得できます",
   "referral.notice.pending": "初回プランの契約が完了しました。特典の付与までしばらくお待ちください。",

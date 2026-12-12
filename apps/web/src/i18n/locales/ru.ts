@@ -1,6 +1,11 @@
 import type { Dict } from '../types';
 
 export const ru: Dict = {
+  'figmaImport.creating': 'Создание…',
+  'figmaImport.urlFailed': 'Не удалось запустить импорт из Figma',
+  'figmaImport.urlFailedDetail': 'Не удалось запустить импорт из Figma: {detail}',
+  'figmaImport.urlKept': 'Ваш URL Figma и заметки сохранены — устраните проблему и попробуйте снова.',
+  'figmaImport.projectKept': 'Проект, созданный для этого импорта, сохранён. Вы можете удалить его в разделе «Проекты».',
   "referral.notice.label": "Уведомление о карте сброса",
   "referral.notice.registered": "Получите карту сброса при первой подписке в течение 48 часов",
   "referral.notice.pending": "Первая подписка оформлена. Карта ожидает выдачи.",

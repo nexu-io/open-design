@@ -1,6 +1,11 @@
 import type { Dict } from "../types";
 
 export const zhCN: Dict = {
+  "figmaImport.creating": "正在创建…",
+  "figmaImport.urlFailed": "无法开始 Figma 导入",
+  "figmaImport.urlFailedDetail": "无法开始 Figma 导入：{detail}",
+  "figmaImport.urlKept": "你的 Figma 链接和备注已保留，请修复问题后重试。",
+  "figmaImport.projectKept": "为本次导入创建的项目已保留。你可以在项目界面中将其删除。",
   "referral.notice.label": "邀请重置卡提示",
   "referral.notice.registered": "送你一张重置卡，48 小时内首次订阅即可领取",
   "referral.notice.pending": "首次订阅已完成，重置卡正在等待到账。",

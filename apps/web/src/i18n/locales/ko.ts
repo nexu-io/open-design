@@ -1,6 +1,11 @@
 import type { Dict } from '../types';
 
 export const ko: Dict = {
+  'figmaImport.creating': '생성 중…',
+  'figmaImport.urlFailed': 'Figma 가져오기를 시작할 수 없습니다',
+  'figmaImport.urlFailedDetail': 'Figma 가져오기를 시작할 수 없습니다: {detail}',
+  'figmaImport.urlKept': 'Figma URL과 메모는 유지되었습니다. 문제를 해결한 뒤 다시 시도하세요.',
+  'figmaImport.projectKept': '이 가져오기를 위해 생성된 프로젝트는 유지되었습니다. 프로젝트 화면에서 삭제할 수 있습니다.',
   "referral.notice.label": "리셋 카드 초대 알림",
   "referral.notice.registered": "48시간 이내에 처음 구독하면 리셋 카드 1장을 받을 수 있습니다",
   "referral.notice.pending": "첫 구독이 완료되었습니다. 카드 지급을 기다리고 있습니다.",
