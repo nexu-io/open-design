@@ -303,7 +303,7 @@ export function DesignSystemsSection({
   }
 
   const importErrorKey =
-    importError?.code && importError.code in IMPORT_ERROR_KEYS
+    importError?.code && Object.hasOwn(IMPORT_ERROR_KEYS, importError.code)
       ? IMPORT_ERROR_KEYS[importError.code as keyof typeof IMPORT_ERROR_KEYS]
       : undefined;
   const importErrorSummary = importError
