@@ -70,10 +70,11 @@ From the repository root:
 
 3. Open `.env` in your editor, find `OD_API_TOKEN=`, and paste the generated token there.
 
-Then start the service:
+Then pull the published image and start the service from it:
 
 ```bash
-docker compose up -d
+docker compose pull
+docker compose up -d --no-build
 ```
 
 Open the app in your browser:
@@ -83,6 +84,8 @@ http://127.0.0.1:7456
 ```
 
 The first startup may take a few seconds while Docker pulls the latest image.
+
+These commands use the published image only. If the pull fails with an authentication or access-denied error, or you want to build an image locally instead, see [`deploy/README.md`](deploy/README.md).
 
 ---
 
@@ -110,7 +113,7 @@ docker compose down
 
 ```bash
 docker compose pull
-docker compose up -d
+docker compose up -d --no-build
 ```
 
 ### Remove all local app data
