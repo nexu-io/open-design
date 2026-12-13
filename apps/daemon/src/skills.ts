@@ -28,7 +28,6 @@ type SqliteDb = Database.Database;
 export const SKILL_ID_ALIASES = Object.freeze({
   "editorial-collage": "open-design-landing",
   "editorial-collage-deck": "open-design-landing-deck",
-  "taste-skill": "design-taste-frontend",
   "taste-skill-v1": "design-taste-frontend-v1",
   "brutalist-skill": "industrial-brutalist-ui",
   "gpt-tasteskill": "gpt-taste",
@@ -38,6 +37,7 @@ export const SKILL_ID_ALIASES = Object.freeze({
   "redesign-skill": "redesign-existing-projects",
   "soft-skill": "high-end-visual-design",
   "stitch-skill": "stitch-design-taste",
+  "taste-skill": "design-taste-frontend",
 });
 
 type SkillMode = "utility" | "image" | "video" | "audio" | "deck" | "design-system" | "template" | "prototype";

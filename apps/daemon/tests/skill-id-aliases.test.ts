@@ -106,13 +106,6 @@ describe('resolveSkillId', () => {
     );
   });
 
-  it('forwards skills/ folder ids to their declared canonical names', () => {
-    for (const [folderId, declaredName] of FOLDER_ID_ALIASES) {
-      expect(resolveSkillId(folderId)).toBe(declaredName);
-      expect(resolveSkillId(declaredName)).toBe(declaredName);
-    }
-  });
-
   it('passes non-aliased ids through unchanged', () => {
     expect(resolveSkillId('simple-deck')).toBe('simple-deck');
     expect(resolveSkillId('totally-unknown')).toBe('totally-unknown');
@@ -122,6 +115,13 @@ describe('resolveSkillId', () => {
     expect(resolveSkillId('')).toBe('');
     expect(resolveSkillId(undefined)).toBeUndefined();
     expect(resolveSkillId(null)).toBeNull();
+  });
+
+  it('forwards skills/ folder ids to their declared canonical names', () => {
+    for (const [folderId, declaredName] of FOLDER_ID_ALIASES) {
+      expect(resolveSkillId(folderId)).toBe(declaredName);
+      expect(resolveSkillId(declaredName)).toBe(declaredName);
+    }
   });
 });
 
@@ -141,13 +141,6 @@ describe('findSkillById', () => {
     expect(skill.id).toBe('open-design-landing-deck');
   });
 
-  it('resolves projects saved with a skills/ folder id to the declared skill', async () => {
-    const skills = await listSkills(skillsRoot);
-    for (const [folderId, declaredName] of FOLDER_ID_ALIASES) {
-      expect(findSkillById(skills, folderId)?.id).toBe(declaredName);
-    }
-  });
-
   it('still resolves current ids exactly', async () => {
     const skills = await listSkills(skillsRoot);
     expect(findSkillById(skills, 'open-design-landing')?.id).toBe(
@@ -161,5 +154,12 @@ describe('findSkillById', () => {
     expect(findSkillById(skills, 'definitely-not-a-skill')).toBeUndefined();
     expect(findSkillById(skills, '')).toBeUndefined();
     expect(findSkillById(null, 'open-design-landing')).toBeUndefined();
+  });
+
+  it('resolves projects saved with a skills/ folder id to the declared skill', async () => {
+    const skills = await listSkills(skillsRoot);
+    for (const [folderId, declaredName] of FOLDER_ID_ALIASES) {
+      expect(findSkillById(skills, folderId)?.id).toBe(declaredName);
+    }
   });
 });
