@@ -624,17 +624,7 @@ export async function deleteSkill(
       method: 'DELETE',
       ...(workspaceContext ? { headers: workspaceProjectHeaders(workspaceContext) } : {}),
     });
-    if (!resp.ok) {
-      const payload = (await resp.json().catch(() => null)) as
-        | { error?: SkillImportError }
-        | null;
-      return {
-        error: {
-          code: payload?.error?.code,
-          message: payload?.error?.message ?? `Delete failed (${resp.status}).`,
-        },
-      };
-    }
+    if (!resp.ok) return { error: await readSkillOperationError(resp) };
     return { ok: true };
   } catch (err) {
     return {
@@ -3816,8 +3806,7 @@ export async function uninstallSkill(
       method: 'DELETE',
       ...(workspaceContext ? { headers: workspaceProjectHeaders(workspaceContext) } : {}),
     });
-    const json = await resp.json();
-    if (!resp.ok) return { error: json.error ?? 'Uninstall failed' };
+    if (!resp.ok) return { error: (await readSkillOperationError(resp)).message };
     return { ok: true };
   } catch {
     return { error: 'Network error' };

@@ -8,6 +8,7 @@ import {
   localizeSkillName,
 } from '../i18n/content';
 import { Icon } from './Icon';
+import styles from './SkillsSection.module.css';
 import type { AppConfig } from '../types';
 import type { SkillSummary } from '@open-design/contracts';
 import {
@@ -120,6 +121,31 @@ const SKILL_ERROR_KEYS = {
   network_error: 'settings.skillsOperationErrorNetwork',
 } as const;
 
+type SkillErrorKey = (typeof SKILL_ERROR_KEYS)[keyof typeof SKILL_ERROR_KEYS];
+
+interface SkillErrorView {
+  summary: string;
+  detail: string | null;
+}
+
+function describeSkillError(
+  error: SkillImportError,
+  t: (key: SkillErrorKey) => string,
+): SkillErrorView {
+  const key =
+    error.code && Object.hasOwn(SKILL_ERROR_KEYS, error.code)
+      ? SKILL_ERROR_KEYS[error.code as keyof typeof SKILL_ERROR_KEYS]
+      : undefined;
+  const summary = key ? t(key) : error.message;
+  // The raw daemon message (skill name / path detail) is only useful as
+  // secondary diagnostics once the primary line is localized; when the raw
+  // message IS the summary (unknown code) there is nothing extra to disclose.
+  return {
+    summary,
+    detail: key && error.message !== summary ? error.message : null,
+  };
+}
+
 export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }: Props) {
   const { locale, t } = useI18n();
   const workspaceContextState = useWorkspaceContext();
@@ -189,6 +215,11 @@ export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }:
   // Only one skill can be in the 'confirm pending' state at a time; the
   // user clicks once to arm, twice to commit.
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  // A failed delete is reported on the armed row itself: the common
+  // arm → confirm flow has no draft form open to carry the error.
+  const [deleteError, setDeleteError] = useState<
+    { id: string; error: SkillImportError } | null
+  >(null);
   // Editing a built-in skill writes a user-owned shadow copy and hides
   // the built-in entry from the list. Arm an inline confirmation first
   // so the listing change doesn't feel like a silent conversion (#1378).
@@ -212,6 +243,7 @@ export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }:
     setDraftError(null);
     setDraftSaving(false);
     setConfirmDeleteId(null);
+    setDeleteError(null);
     setConfirmBuiltInEditId(null);
   }, [workspaceCatalogIdentity]);
 
@@ -589,10 +621,12 @@ export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }:
 
   const armDelete = useCallback((id: string) => {
     setConfirmDeleteId(id);
+    setDeleteError(null);
   }, []);
 
   const cancelDelete = useCallback(() => {
     setConfirmDeleteId(null);
+    setDeleteError(null);
   }, []);
 
   const commitDelete = useCallback(
@@ -606,10 +640,11 @@ export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }:
         || workspaceCatalogIdentityRef.current !== issuedIdentity
       ) return;
       if ('error' in result) {
-        setDraftError(result.error);
+        setDeleteError({ id, error: result.error });
         return;
       }
       setConfirmDeleteId(null);
+      setDeleteError(null);
       await refresh();
       if (
         currentWorkspaceAccountGeneration() !== issuedGeneration
@@ -669,22 +704,12 @@ export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }:
     [setCfg],
   );
 
-  const draftErrorKey =
-    draftError?.code && Object.hasOwn(SKILL_ERROR_KEYS, draftError.code)
-      ? SKILL_ERROR_KEYS[draftError.code as keyof typeof SKILL_ERROR_KEYS]
-      : undefined;
-  const draftErrorSummary = draftError
-    ? draftErrorKey
-      ? t(draftErrorKey)
-      : draftError.message
+  const draftErrorView = draftError ? describeSkillError(draftError, t) : null;
+  const draftErrorSummary = draftErrorView?.summary ?? null;
+  const draftErrorDetail = draftErrorView?.detail ?? null;
+  const deleteErrorView = deleteError
+    ? { id: deleteError.id, ...describeSkillError(deleteError.error, t) }
     : null;
-  // The raw daemon message (skill name / path detail) is only useful as
-  // secondary diagnostics once the primary line is localized; when the raw
-  // message IS the summary (unknown code) there is nothing extra to disclose.
-  const draftErrorDetail =
-    draftError && draftErrorKey && draftError.message !== draftErrorSummary
-      ? draftError.message
-      : null;
 
   return (
     <section className="settings-section settings-skills">
@@ -811,6 +836,9 @@ export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }:
                 files={filesById[skill.id] ?? null}
                 filesLoading={filesLoadingId === skill.id}
                 confirmDelete={confirmDeleteId === skill.id}
+                deleteError={
+                  deleteErrorView?.id === skill.id ? deleteErrorView : null
+                }
                 confirmBuiltInEdit={confirmBuiltInEditId === skill.id}
                 draft={isEditing ? draft : null}
                 draftError={isEditing ? draftErrorSummary : null}
@@ -846,6 +874,7 @@ interface SkillRowProps {
   files: SkillFileEntry[] | null;
   filesLoading: boolean;
   confirmDelete: boolean;
+  deleteError: SkillErrorView | null;
   confirmBuiltInEdit: boolean;
   draft: DraftState | null;
   draftError: string | null;
@@ -874,6 +903,7 @@ function SkillRow({
   files,
   filesLoading,
   confirmDelete,
+  deleteError,
   confirmBuiltInEdit,
   draft,
   draftError,
@@ -1010,6 +1040,14 @@ function SkillRow({
         </div>
       </div>
 
+      {deleteError ? (
+        <SkillOperationError
+          className={styles.rowError}
+          summary={deleteError.summary}
+          detail={deleteError.detail}
+        />
+      ) : null}
+
       {confirmBuiltInEdit ? (
         <div
           className="skills-edit-builtin-warning"
@@ -1103,6 +1141,28 @@ function SkillRow({
   );
 }
 
+function SkillOperationError({
+  summary,
+  detail,
+  className,
+}: SkillErrorView & { className?: string }) {
+  const t = useT();
+  return (
+    <div
+      className={className ? `library-import-error ${className}` : 'library-import-error'}
+      role="alert"
+    >
+      <span>{summary}</span>
+      {detail ? (
+        <details className="library-import-error-details">
+          <summary>{t('settings.skillsOperationErrorDetails')}</summary>
+          <span>{detail}</span>
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
 interface SkillDraftFormProps {
   heading: string;
   subheading: string | null;
@@ -1186,17 +1246,7 @@ function SkillDraftForm({
           placeholder={'# My skill\n\n1. Explain the workflow.\n2. Describe the inputs and outputs.'}
         />
       </label>
-      {error ? (
-        <div className="library-import-error" role="alert">
-          <span>{error}</span>
-          {errorDetail ? (
-            <details className="library-import-error-details">
-              <summary>{t('settings.skillsOperationErrorDetails')}</summary>
-              <span>{errorDetail}</span>
-            </details>
-          ) : null}
-        </div>
-      ) : null}
+      {error ? <SkillOperationError summary={error} detail={errorDetail ?? null} /> : null}
       <div className="library-import-actions">
         <button
           type="button"
