@@ -161,6 +161,40 @@ describe('sourceLooksLikeNavigableDeck', () => {
       '<section data-screen-label="02 Agenda">B</section></main>',
     )).toBe(true);
   });
+
+  it('requires structured deck markup rather than a bare .slide class', () => {
+    expect(sourceLooksLikeNavigableDeck(
+      '<section class="slide">One</section><section class="slide">Two</section>',
+    )).toBe(false);
+    expect(sourceLooksLikeNavigableDeck(
+      '<div class="deck"><section class="slide">One</section><section class="slide">Two</section></div>',
+    )).toBe(true);
+  });
+
+  it('keeps a bare .slide collection navigable when it ships its own key navigation', () => {
+    // Shipped decks carry no .deck wrapper, data-title, or numbered
+    // data-screen-label sections; their own arrow-key handler is what makes
+    // the host controls work instead of dead chrome.
+    expect(sourceLooksLikeNavigableDeck(
+      '<main><header class="toolbar"><button id="prevBtn">Prev</button></header>' +
+      '<section class="slides">' +
+      '<article class="slide s1 active">One</article>' +
+      '<article class="slide s2">Two</article>' +
+      '</section></main>' +
+      '<script>document.addEventListener("keydown", (event) => {' +
+      ' if (event.key === "ArrowRight") show(idx + 1); });</script>',
+    )).toBe(true);
+    // Same markup without any authored navigation stays an ordinary page.
+    expect(sourceLooksLikeNavigableDeck(
+      '<section class="slide">One</section><section class="slide">Two</section>' +
+      '<script>document.addEventListener("keydown", () => {});</script>',
+    )).toBe(false);
+    // One slide is not a collection.
+    expect(sourceLooksLikeNavigableDeck(
+      '<section class="slide">One</section>' +
+      '<script>document.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") go(1); });</script>',
+    )).toBe(false);
+  });
 });
 
 describe('isUsablePrintSize (#4458)', () => {

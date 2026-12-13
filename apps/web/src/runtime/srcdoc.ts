@@ -3125,7 +3125,7 @@ function injectDeckKeydownRegistryHook(doc: string): string {
 // from triggering probes, mirroring how odMaybeHandlesSlideMessages screens
 // message listeners. This scan only sees inline bytes; keyboard runtimes in
 // external scripts are caught at runtime by injectDeckKeydownRegistryHook.
-function detectArtifactKeyboardNavigation(artifactHtml: string): boolean {
+export function detectArtifactKeyboardNavigation(artifactHtml: string): boolean {
   const registersKeydown =
     /addEventListener\s*\(\s*['"]keydown['"]/i.test(artifactHtml) ||
     /\bonkeydown\b/i.test(artifactHtml);

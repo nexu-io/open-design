@@ -16,7 +16,11 @@ import {
   HTML_TAG_PATTERNS,
 } from '@open-design/contracts/runtime/html-injection-points';
 
-import { buildSrcdoc, type SrcdocOptions } from './srcdoc';
+import {
+  buildSrcdoc,
+  detectArtifactKeyboardNavigation,
+  type SrcdocOptions,
+} from './srcdoc';
 import { buildReactComponentSrcdoc } from './react-component';
 import { buildZip } from './zip';
 import { isDaemonProxyConnectionFailure } from './daemon-proxy-failure';
@@ -1094,16 +1098,35 @@ export function sourceLooksLikeExportableDeck(source: string | null | undefined)
   return sourceLooksLikeStructuredDeck(source) || /\bdata-screen-label\s*=/i.test(source);
 }
 
+// A bare `.slide` collection is not deck evidence on its own: carousels and
+// testimonial pages use the same token. It IS a navigable deck when the
+// artifact ships its own keyboard slide navigation — the same signal the deck
+// bridge uses to decide it can drive the deck by keys — because the host
+// controls then have a real navigation path instead of dead chrome. Shipped
+// decks that carry no `.deck` wrapper, `data-title`, or numbered
+// `data-screen-label` sections (e.g. `skills/digits-fintech-swiss-template`,
+// `design-templates/simple-deck`) are exactly this shape.
+function sourceHasAuthoredSlideKeyNavigation(source: string): boolean {
+  if (!detectArtifactKeyboardNavigation(source)) return false;
+  const markup = source
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '');
+  const slides = markup.match(/class\s*=\s*['"](?:[^'"]*\s)?slide(?:\s|['"])/gi);
+  return (slides?.length ?? 0) > 1;
+}
+
 /**
  * Viewer navigation needs stronger evidence than export. `data-screen-label`
- * is shared with ordinary prototype annotations, so only explicit deck
- * structure or a numbered sibling collection of legacy slide sections may
- * turn the live preview into deck mode.
+ * is shared with ordinary prototype annotations and a bare `.slide` class with
+ * carousels, so only explicit deck structure, a numbered sibling collection of
+ * legacy slide sections, or a `.slide` collection that ships its own keyboard
+ * navigation may turn the live preview into deck mode.
  */
 export function sourceLooksLikeNavigableDeck(source: string | null | undefined): boolean {
   if (!source) return false;
   if (sourceLooksLikeStructuredDeck(source)) return true;
-  return sourceHasLegacyDeckScreenSlides(source);
+  if (sourceHasLegacyDeckScreenSlides(source)) return true;
+  return sourceHasAuthoredSlideKeyNavigation(source);
 }
 
 // Decides how a current-slide / whole-deck / page image capture should run.
