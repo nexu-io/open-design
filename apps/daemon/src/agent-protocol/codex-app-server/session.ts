@@ -408,7 +408,21 @@ export function attachCodexAppServerSession(
           request('thread/unarchive', { threadId: resumeSessionId }, () => {
             clearTimeout(archiveTimer);
             archiveTimer = undefined;
-            request('thread/resume', { ...shared, threadId: resumeSessionId }, onThread);
+            // Every OD-owned thread is archived when its turn ends, so from
+            // turn two on this retry — not the first resume — is the request
+            // the session normally makes. A rejection here is terminal for the
+            // same reason a rejected first resume is: no turn will follow. It
+            // must not unarchive again, or an `is archived` reply would loop.
+            request(
+              'thread/resume',
+              { ...shared, threadId: resumeSessionId },
+              onThread,
+              undefined,
+              (error) => {
+                reportFatal(rpcErrorText('thread/resume', error));
+                shutdown();
+              },
+            );
           }, undefined, (unarchiveError) => {
             onAgentEvent({ type: 'diagnostic', name: 'codex_thread_unarchive_failed',
               message: rpcErrorText('thread/unarchive', unarchiveError) });

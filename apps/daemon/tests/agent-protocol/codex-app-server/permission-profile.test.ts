@@ -385,6 +385,40 @@ describe('codex permission profile (issue #9712)', () => {
  * JSON-RPC error the server would send and watches for the stdin EOF.
  */
 describe('rejections that leave no turn to complete', () => {
+  it('ends the run when the retried resume rejects after thread/unarchive', () => {
+    const { child, agentEvents, session } = harness({
+      resumeSessionId: 'th-prev',
+      resumeSessionOwned: true,
+      manageThreadVisibility: true,
+    });
+    answerInitialize(child);
+    // Turn end archives every OD-owned thread, so from turn two on this
+    // rejection — and the retried resume after unarchive — is the common path.
+    const firstResume = child.frames().filter((f) => f.method === 'thread/resume')[0];
+    child.say({
+      jsonrpc: '2.0',
+      id: firstResume?.id,
+      error: { code: -32000, message: 'thread th-prev is archived' },
+    });
+    child.say({ jsonrpc: '2.0', id: child.sent('thread/unarchive')?.id, result: {} });
+    const resumes = child.frames().filter((f) => f.method === 'thread/resume');
+    expect(resumes).toHaveLength(2);
+    child.say({
+      jsonrpc: '2.0',
+      id: resumes[1]?.id,
+      error: { code: -32600, message: 'no rollout found for thread th-prev' },
+    });
+    // The retry's rejection must be terminal, not another unarchive attempt.
+    expect(child.frames().filter((f) => f.method === 'thread/resume')).toHaveLength(2);
+    expect(child.frames().filter((f) => f.method === 'thread/unarchive')).toHaveLength(1);
+    expect(child.sent('turn/start')).toBeUndefined();
+    const error = agentEvents.find((e) => e.type === 'error');
+    expect(String(error?.message)).toContain('thread/resume');
+    expect(String(error?.message)).toContain('-32600');
+    expect(child.stdinEnded).toBe(1);
+    expect(session.completedSuccessfully()).toBe(false);
+  });
+
   it('ends the run when turn/start is rejected', () => {
     const { child, agentEvents, session } = harness();
     answerInitialize(child);
