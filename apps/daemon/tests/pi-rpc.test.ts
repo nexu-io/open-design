@@ -43,6 +43,24 @@ test('parsePiModels returns null for empty input', () => {
   assert.equal(parsePiModels(undefined), null);
 });
 
+test('parsePiModels uses fallback when Pi prints login guidance with spaces in the install path', () => {
+  const input =
+    'No models available. Use /login to log into a provider via OAuth or API key. See:\n' +
+    '  /opt/Pi Install/docs/providers.md\n' +
+    '  /opt/Pi Install/docs/models.md\n';
+
+  assert.equal(parsePiModels(input), null);
+});
+
+test('parsePiModels ignores startup text before the model table', () => {
+  const input =
+    'Loading provider configuration\n' +
+    'provider         model                  context  max-out  thinking  images\n' +
+    'openai           gpt-6.3-astra          1M       128K      yes       yes\n';
+
+  assert.deepEqual(parsePiModels(input)?.map(({ id }) => id), ['default', 'openai/gpt-6.3-astra']);
+});
+
 test('parsePiModels returns null for header-only input (no model rows)', () => {
   const input =
     'provider         model                  context  max-out  thinking  images\n';
