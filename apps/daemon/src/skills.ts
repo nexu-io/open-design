@@ -29,6 +29,15 @@ export const SKILL_ID_ALIASES = Object.freeze({
   "editorial-collage": "open-design-landing",
   "editorial-collage-deck": "open-design-landing-deck",
   "taste-skill": "design-taste-frontend",
+  "taste-skill-v1": "design-taste-frontend-v1",
+  "brutalist-skill": "industrial-brutalist-ui",
+  "gpt-tasteskill": "gpt-taste",
+  "image-to-code-skill": "image-to-code",
+  "minimalist-skill": "minimalist-ui",
+  "output-skill": "full-output-enforcement",
+  "redesign-skill": "redesign-existing-projects",
+  "soft-skill": "high-end-visual-design",
+  "stitch-skill": "stitch-design-taste",
 });
 
 type SkillMode = "utility" | "image" | "video" | "audio" | "deck" | "design-system" | "template" | "prototype";
