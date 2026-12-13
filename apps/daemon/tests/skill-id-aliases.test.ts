@@ -83,16 +83,16 @@ describe('SKILL_ID_ALIASES', () => {
 });
 
 describe('resolveSkillId', () => {
+  it('forwards the deprecated html-ppt-presenter-mode id to its canonical replacement', () => {
+    expect(resolveSkillId('html-ppt-presenter-mode')).toBe(
+      'html-ppt-presenter-mode-reveal',
+    );
+  });
+
   it('forwards deprecated ids to their canonical replacement', () => {
     expect(resolveSkillId('editorial-collage')).toBe('open-design-landing');
     expect(resolveSkillId('editorial-collage-deck')).toBe(
       'open-design-landing-deck',
-    );
-  });
-
-  it('forwards the deprecated html-ppt-presenter-mode id to its canonical replacement', () => {
-    expect(resolveSkillId('html-ppt-presenter-mode')).toBe(
-      'html-ppt-presenter-mode-reveal',
     );
   });
 
