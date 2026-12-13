@@ -21,7 +21,9 @@ import {
 // folder name. A stored id equal to the folder name (the id a user or a
 // filesystem-shaped integration would naturally record) only resolves
 // through SKILL_ID_ALIASES, following the taste-skill precedent.
-const FOLDER_ID_ALIASES: ReadonlyArray<readonly [string, string]> = [
+const FOLDER_ID_ALIASES: ReadonlyArray<
+  readonly [keyof typeof SKILL_ID_ALIASES, string]
+> = [
   ['taste-skill-v1', 'design-taste-frontend-v1'],
   ['brutalist-skill', 'industrial-brutalist-ui'],
   ['gpt-tasteskill', 'gpt-taste'],
