@@ -376,3 +376,28 @@ describe('codex permission profile (issue #9712)', () => {
     });
   });
 });
+
+/**
+ * A rejection that leaves no turn to complete must end the run. `request`'s
+ * default error path only emits an agent event, and the app-server — unlike
+ * `codex exec` — keeps listening on an open stdin, so the run would stay
+ * `running` forever with nothing that can finish it. Each case feeds the real
+ * JSON-RPC error the server would send and watches for the stdin EOF.
+ */
+describe('rejections that leave no turn to complete', () => {
+  it('ends the run when turn/start is rejected', () => {
+    const { child, agentEvents, session } = harness();
+    answerInitialize(child);
+    answerThread(child);
+    child.say({
+      jsonrpc: '2.0',
+      id: child.sent('turn/start')?.id,
+      error: { code: -32602, message: 'unsupported service tier' },
+    });
+    const error = agentEvents.find((e) => e.type === 'error');
+    expect(String(error?.message)).toContain('turn/start');
+    expect(String(error?.message)).toContain('-32602');
+    expect(child.stdinEnded).toBe(1);
+    expect(session.completedSuccessfully()).toBe(false);
+  });
+});

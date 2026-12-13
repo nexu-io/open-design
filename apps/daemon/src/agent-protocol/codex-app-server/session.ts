@@ -315,6 +315,11 @@ export function attachCodexAppServerSession(
         // as the `turn/completed` notification.
       },
       () => onPromptSendEnd?.(),
+      (error) => {
+        // A rejected turn has nothing left that could complete the run.
+        reportFatal(rpcErrorText('turn/start', error));
+        shutdown();
+      },
     );
   }
 
