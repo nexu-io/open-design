@@ -2,6 +2,7 @@ import type { Express } from 'express';
 import type { RouteDeps } from '../server-context.js';
 import type { createTerminalService } from '../terminals.js';
 import type { AuthorizeProjectRequest } from '../collab/project-request-authority.js';
+import { isNodePtyUnavailableError, NODE_PTY_REMEDY } from '../services/node-pty.js';
 
 export interface RegisterTerminalRoutesDeps
   extends RouteDeps<'db' | 'http' | 'paths' | 'projectStore' | 'projectFiles'> {
@@ -71,10 +72,16 @@ export function registerTerminalRoutes(app: Express, ctx: RegisterTerminalRoutes
         shell: typeof body.shell === 'string' ? body.shell : null,
       });
       res.json({ terminal: terminals.statusBody(session) });
-    } catch (err: any) {
+    } catch (err: unknown) {
       // The most common failure is a missing/uncompiled node-pty native
-      // addon — surface it as a 500 with the underlying message so the
-      // operator knows to re-run `pnpm install`.
+      // addon: answer with the loader's own reason plus the rebuild remedy so
+      // the caller can tell the operator what to do.
+      if (isNodePtyUnavailableError(err)) {
+        return sendApiError(res, 500, 'TERMINAL_SPAWN_FAILED', `${err.message}. ${NODE_PTY_REMEDY}`, {
+          details: { reason: err.code, cause: err.reason, remedy: NODE_PTY_REMEDY },
+          retryable: false,
+        });
+      }
       sendApiError(res, 500, 'TERMINAL_SPAWN_FAILED', err instanceof Error ? err.message : String(err));
     }
   });
