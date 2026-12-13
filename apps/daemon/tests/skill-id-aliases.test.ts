@@ -38,6 +38,17 @@ beforeAll(async () => {
     '---\nname: open-design-landing-deck\ndescription: Atelier Zero deck.\n---\n\nbody\n',
     'utf8',
   );
+  // The html-ppt-presenter-mode-reveal skill, whose SKILL.md frontmatter
+  // used to declare the shorter `html-ppt-presenter-mode` id even though
+  // the folder (and therefore the stored id) carries the `-reveal` suffix.
+  await mkdir(path.join(skillsRoot, 'html-ppt-presenter-mode-reveal'), {
+    recursive: true,
+  });
+  await writeFile(
+    path.join(skillsRoot, 'html-ppt-presenter-mode-reveal', 'SKILL.md'),
+    '---\nname: html-ppt-presenter-mode-reveal\ndescription: Presenter mode deck.\n---\n\nbody\n',
+    'utf8',
+  );
   // An untouched skill so we can prove the helper still resolves
   // non-aliased ids and does not match by accident.
   await mkdir(path.join(skillsRoot, 'simple-deck'), { recursive: true });
@@ -60,6 +71,12 @@ describe('SKILL_ID_ALIASES', () => {
     );
   });
 
+  it('maps the html-ppt-presenter-mode rename to its current canonical id', () => {
+    expect(SKILL_ID_ALIASES['html-ppt-presenter-mode']).toBe(
+      'html-ppt-presenter-mode-reveal',
+    );
+  });
+
   it('is frozen so callers cannot mutate the deprecation list at runtime', () => {
     expect(Object.isFrozen(SKILL_ID_ALIASES)).toBe(true);
   });
@@ -70,6 +87,12 @@ describe('resolveSkillId', () => {
     expect(resolveSkillId('editorial-collage')).toBe('open-design-landing');
     expect(resolveSkillId('editorial-collage-deck')).toBe(
       'open-design-landing-deck',
+    );
+  });
+
+  it('forwards the deprecated html-ppt-presenter-mode id to its canonical replacement', () => {
+    expect(resolveSkillId('html-ppt-presenter-mode')).toBe(
+      'html-ppt-presenter-mode-reveal',
     );
   });
 
@@ -99,6 +122,14 @@ describe('findSkillById', () => {
     const skill = findSkillById(skills, 'editorial-collage-deck');
     if (!skill) throw new Error('editorial-collage-deck skill not found');
     expect(skill.id).toBe('open-design-landing-deck');
+  });
+
+  it('resolves a project saved with the old html-ppt-presenter-mode id to the renamed skill', async () => {
+    const skills = await listSkills(skillsRoot);
+    const skill = findSkillById(skills, 'html-ppt-presenter-mode');
+    if (!skill) throw new Error('html-ppt-presenter-mode skill not found');
+    expect(skill.id).toBe('html-ppt-presenter-mode-reveal');
+    expect(skill.body).toContain('body');
   });
 
   it('still resolves current ids exactly', async () => {
