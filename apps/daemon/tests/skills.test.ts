@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 import { skillCwdAliasSegment, SKILLS_CWD_ALIAS } from '../src/cwd-aliases.js';
 import {
   deleteUserSkill,
+  findSkillById,
   importUserSkill,
   listSkillFiles,
   listSkills,
@@ -557,6 +558,47 @@ describe('listSkills multi-root + source tagging', () => {
 
     rmSync(userRoot, { recursive: true, force: true });
     rmSync(builtInRoot, { recursive: true, force: true });
+  });
+
+  it('resolves a stored soft-skill id to skills/soft-skill until a user install of the same name shadows it', async () => {
+    // skills/soft-skill declares `name: high-end-visual-design`, and so does
+    // the community plugin below. plugins/community is not a skill root, so
+    // the soft-skill alias lands on the shipped folder; installing that
+    // plugin's SKILL.md into the user root (root 0) makes the user copy win.
+    const communitySkill = path.join(
+      repoRoot,
+      'plugins',
+      'community',
+      'agent-skill-principal-ui-ux-architect-motion-choreographer-awwwards-tier-mqu4mbbj',
+      'SKILL.md',
+    );
+    const userRoot = fresh();
+    try {
+      const shipped = findSkillById(
+        await listSkills([userRoot, skillsRoot]),
+        'soft-skill',
+      );
+      expect(shipped?.id).toBe('high-end-visual-design');
+      expect(shipped?.dir).toBe(path.join(skillsRoot, 'soft-skill'));
+      expect(shipped?.source).toBe('built-in');
+      expect(shipped?.body).not.toContain('## Provenance');
+
+      mkdirSync(path.join(userRoot, 'high-end-visual-design'));
+      copyFileSync(
+        communitySkill,
+        path.join(userRoot, 'high-end-visual-design', 'SKILL.md'),
+      );
+      const shadowed = findSkillById(
+        await listSkills([userRoot, skillsRoot]),
+        'soft-skill',
+      );
+      expect(shadowed?.id).toBe('high-end-visual-design');
+      expect(shadowed?.dir).toBe(path.join(userRoot, 'high-end-visual-design'));
+      expect(shadowed?.source).toBe('user');
+      expect(shadowed?.body).toContain('## Provenance');
+    } finally {
+      rmSync(userRoot, { recursive: true, force: true });
+    }
   });
 });
 
