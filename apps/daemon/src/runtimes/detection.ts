@@ -9,7 +9,7 @@ import {
 } from './models.js';
 import { applyAgentLaunchEnv, resolveAgentLaunch } from './launch.js';
 import { spawnEnvForAgent } from './env.js';
-import { probeAgentAuthStatus } from './auth.js';
+import { deepseekHarnessAuthGuidance, probeAgentAuthStatus, type AgentAuthProbeResult } from './auth.js';
 import { agentCapabilities } from './capabilities.js';
 import { installMetaForAgent } from './metadata.js';
 import {
@@ -39,6 +39,7 @@ import type {
 type FetchedRuntimeModels = {
   models: RuntimeModelOption[];
   source: RuntimeModelSource;
+  auth?: AgentAuthProbeResult;
 };
 
 export interface DetectedRuntimeVersions {
@@ -224,7 +225,7 @@ async function fetchModels(
     return { models: def.fallbackModels, source: 'fallback' };
   }
   try {
-    const { stdout } = await execAgentFile(resolvedBin, def.listModels.args, {
+    const { stdout, stderr } = await execAgentFile(resolvedBin, def.listModels.args, {
       env,
       timeout: def.listModels.timeoutMs ?? 5000,
       // Models lists from popular CLIs (e.g. opencode) easily exceed the
@@ -233,6 +234,21 @@ async function fetchModels(
       maxBuffer: 8 * 1024 * 1024,
     });
     const parsed = def.listModels.parse(String(stdout));
+    // DSH hides unconfigured routes from discovery. Its companion also skips
+    // providers that threw, so don't diagnose a missing key after a listing
+    // error or when the launching environment already supplies a key.
+    if (
+      def.id === 'deepseek-harness'
+      && parsed?.length === 0
+      && !env.DEEPSEEK_API_KEY?.trim()
+      && !String(stderr).includes('open-design-runtime: could not list models for provider')
+    ) {
+      return {
+        models: def.fallbackModels,
+        source: 'fallback',
+        auth: { status: 'missing', message: deepseekHarnessAuthGuidance() },
+      };
+    }
     // Empty / null parse result means the CLI didn't actually return a
     // usable list (e.g. cursor-agent's "No models available"); fall back
     // to the static hint so the picker isn't stuck on Default-only.
@@ -719,7 +735,7 @@ async function probe(
   // so a single agent's detection wall is max(help, models, auth) ≈ 5s rather
   // than the sum ≈ 15s. `--help` capabilities are cached on `agentCapabilities`
   // for buildArgs to consult.
-  const [helpCaps, hiddenCaps, modelResult, auth, amrOpenCodeVersion] =
+  const [helpCaps, hiddenCaps, modelResult, probedAuth, amrOpenCodeVersion] =
     await Promise.all([
       probeCapabilities(def, launch.launchPath, probeEnv),
       probeHiddenCapabilityFlags(def, launch.launchPath, probeEnv),
@@ -738,6 +754,7 @@ async function probe(
   if (caps) {
     agentCapabilities.set(def.id, caps);
   }
+  const auth = probedAuth ?? surfacedModelResult.auth;
   const authDiagnostic = auth ? buildAuthDiagnostic(def, auth) : null;
   const runtimeVersions: DetectedRuntimeVersions = {
     invocable: true,
