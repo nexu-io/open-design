@@ -2587,6 +2587,18 @@ export function EntryShell({
   );
 }
 
+/**
+ * Whether the Local setup panel can offer an agent.
+ *
+ * The scan, the panel list, and the pending-scan reconciliation have to agree
+ * on this: an available CLI, or a harness that is installed but still needs its
+ * companion set up — the panel's only entry point to that setup dialog. AMR is
+ * offered on the welcome step instead, so it is excluded.
+ */
+function isOnboardingCliCandidate(agent: AgentInfo): boolean {
+  return agent.id !== 'amr' && (agent.available || deepSeekHarnessNeedsSetup(agent));
+}
+
 function OnboardingView({
   autoCloudSignInRequested = false,
   onAutoCloudSignInConsumed,
@@ -2757,9 +2769,7 @@ function OnboardingView({
         (apiProtocol === 'azure' && provider.baseUrl === '' && Boolean(config.baseUrl?.trim()))
       ),
   ) ?? null;
-  const candidateCliAgents = agents.filter(
-    (agent) => agent.id !== 'amr' && (agent.available || deepSeekHarnessNeedsSetup(agent)),
-  );
+  const candidateCliAgents = agents.filter(isOnboardingCliCandidate);
   const visibleAgents = candidateCliAgents.filter((agent) => visibleAgentIds.includes(agent.id));
   const amrSignedIn = isAmrSessionAuthenticated(amrStatus);
   const amrLoginBusy = amrLoginPending || amrStatus?.loginInFlight === true;
@@ -2857,12 +2867,11 @@ function OnboardingView({
     if (runtime !== 'local') return;
     const scanToken = cliScanTokenRef.current;
     if (cliRefreshPendingTokenRef.current === scanToken) return;
-    const currentAvailableAgents = agents.filter(
-      (agent) => agent.available && agent.id !== 'amr',
-    );
+    const currentCandidateAgents = agents.filter(isOnboardingCliCandidate);
+    const currentAvailableAgents = currentCandidateAgents.filter((agent) => agent.available);
     if (currentAvailableAgents.length > 0) {
       const selectedCliAgent = selectDefaultCliAgent(currentAvailableAgents);
-      showCliAgents(scanToken, currentAvailableAgents, { stagger: false });
+      showCliAgents(scanToken, currentCandidateAgents, { stagger: false });
       setCliScanStatus('done');
       emitPendingCliScanResult(scanToken, {
         result: 'success',
@@ -2871,6 +2880,13 @@ function OnboardingView({
         selectedCliId: selectedCliAgent ? agentIdToTracking(selectedCliAgent.id) : undefined,
       });
       return;
+    }
+    if (currentCandidateAgents.length > 0) {
+      // Nothing runnable was found, but a candidate that only needs its
+      // companion set up still has to be listed: re-entering Local reuses the
+      // pending scan instead of restarting it (#2646), so this reconciliation
+      // is the only thing that can hand that candidate to the panel.
+      showCliAgents(scanToken, currentCandidateAgents, { stagger: false });
     }
     if (!agentsLoading && cliScanStatus === 'scanning') {
       setCliScanStatus('done');
@@ -3719,9 +3735,7 @@ function OnboardingView({
 
   async function scanCliAgents(options: { preferExisting?: boolean } = {}) {
     const scanToken = beginCliScan({ clearVisible: !options.preferExisting });
-    const currentCandidateAgents = agents.filter(
-      (agent) => agent.id !== 'amr' && (agent.available || deepSeekHarnessNeedsSetup(agent)),
-    );
+    const currentCandidateAgents = agents.filter(isOnboardingCliCandidate);
     const currentAvailableAgents = currentCandidateAgents.filter((agent) => agent.available);
     if (options.preferExisting && currentCandidateAgents.length > 0) {
       const selectedCliAgent = selectDefaultCliAgent(currentAvailableAgents);
@@ -3745,9 +3759,7 @@ function OnboardingView({
       if (cliScanTokenRef.current !== scanToken) return;
       cliRefreshPendingTokenRef.current = null;
       const availableAgents = nextAgents.filter((agent) => agent.available && agent.id !== 'amr');
-      const candidateAgents = nextAgents.filter(
-        (agent) => agent.id !== 'amr' && (agent.available || deepSeekHarnessNeedsSetup(agent)),
-      );
+      const candidateAgents = nextAgents.filter(isOnboardingCliCandidate);
       const selectedCliAgent = selectDefaultCliAgent(availableAgents);
       // Scan-result semantics: zero available CLIs is a `failed` outcome
       // because the user's runtime path is blocked, even though the
@@ -3873,9 +3885,7 @@ function OnboardingView({
       if (!installed) throw new Error(t('settings.dshSetupRequired'));
       showCliAgents(
         cliScanTokenRef.current,
-        nextAgents.filter(
-          (agent) => agent.id !== 'amr' && (agent.available || deepSeekHarnessNeedsSetup(agent)),
-        ),
+        nextAgents.filter(isOnboardingCliCandidate),
         { stagger: false },
       );
       onModeChange('daemon');
