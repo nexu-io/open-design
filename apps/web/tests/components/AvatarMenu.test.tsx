@@ -833,7 +833,9 @@ describe('AvatarMenu', () => {
     await waitFor(() =>
       expect(screen.getByRole('radio', { name: /Paid model/i })).toBeTruthy());
     await act(async () => { await Promise.resolve(); });
-    fireEvent.click(screen.getByRole('radio', { name: /Paid model/i }));
+    const row = screen.getByRole('radio', { name: /Paid model/i });
+    expect(row).toHaveAttribute('title', 'chat.runError.title.modelUnavailable');
+    fireEvent.click(row);
     await act(async () => { await Promise.resolve(); });
 
     expect(onAgentModelChange).not.toHaveBeenCalled();

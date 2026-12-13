@@ -1452,7 +1452,12 @@ export async function openExternalUrl(url: string): Promise<boolean> {
   try { accountUrl = await prepareAmrWebUrl(url); }
   catch { window.dispatchEvent(new Event('amr-web-intent-error')); return false; }
   const bridgedUrl = await bridgeFirstPartyUrl(accountUrl);
-  const targetUrl = bridgedUrl ?? accountUrl;
+  return openExternalTarget(bridgedUrl ?? accountUrl);
+}
+
+/** Opens a resolved target verbatim. A manually supplied Vela key may belong
+ * to a different environment/account than the desktop login. */
+export async function openExternalTarget(targetUrl: string): Promise<boolean> {
   if (isOpenDesignHostAvailable()) {
     const opened = await openHostExternalUrl(targetUrl);
     if (opened.ok) return true;

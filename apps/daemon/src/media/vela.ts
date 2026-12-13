@@ -572,6 +572,9 @@ const VELA_SAFETY_SUBJECTS: readonly string[] = [
  */
 export class VelaMediaError extends Error {
   readonly code: string;
+  readonly status?: number;
+  readonly billingReason?: string;
+  readonly rechargeUrl?: string;
   readonly subject: VelaSafetySubject | undefined;
   readonly retryable: boolean | undefined;
 
@@ -579,6 +582,9 @@ export class VelaMediaError extends Error {
     message: string,
     detail: {
       code: string;
+      status?: number;
+      billingReason?: string;
+      rechargeUrl?: string;
       subject?: VelaSafetySubject | undefined;
       retryable?: boolean | undefined;
     },
@@ -586,6 +592,9 @@ export class VelaMediaError extends Error {
     super(message);
     this.name = 'VelaMediaError';
     this.code = detail.code;
+    if (detail.status !== undefined) this.status = detail.status;
+    if (detail.billingReason) this.billingReason = detail.billingReason;
+    if (detail.rechargeUrl) this.rechargeUrl = detail.rechargeUrl;
     this.subject = detail.subject;
     this.retryable = detail.retryable;
   }
@@ -636,6 +645,9 @@ export function velaMediaErrorFromFailure(
     typeof parsed.error.retryable === 'boolean' ? parsed.error.retryable : undefined;
   return new VelaMediaError(message ?? `Vela ${label} failed with ${code}`, {
     code,
+    ...(typeof parsed.error.statusCode === 'number' ? { status: parsed.error.statusCode } : {}),
+    ...(typeof parsed.error.billingReason === 'string' ? { billingReason: parsed.error.billingReason } : {}),
+    ...(typeof parsed.error.rechargeUrl === 'string' ? { rechargeUrl: parsed.error.rechargeUrl } : {}),
     subject: safetySubject(parsed.error.subject),
     retryable,
   });
@@ -752,6 +764,8 @@ export async function renderVelaVideo(
     const submitStdout = await runCommand(submitArgs, {
       ...velaWorkspaceCommandOptions(input.workspaceId),
       timeoutMs: VELA_VIDEO_SUBMIT_TIMEOUT_MS,
+    }).catch((error: unknown) => {
+      throw velaMediaErrorFromFailure(error, 'video gen') ?? error;
     });
     const submitted = parseJsonObject(submitStdout, 'video gen');
     const taskId = nonEmptyString(submitted.task_id);

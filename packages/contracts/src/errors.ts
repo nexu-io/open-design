@@ -13,6 +13,7 @@ export const API_ERROR_CODES = [
   'VALIDATION_FAILED',
   'AGENT_UNAVAILABLE',
   'AGENT_AUTH_REQUIRED',
+  'PROVIDER_PAYMENT_REQUIRED',
   'AGENT_EXECUTION_FAILED',
   // The agent's connection to its model provider was established and then
   // dropped or kept resetting mid-response (e.g. "socket connection was closed

@@ -157,6 +157,8 @@ export const ja: Dict = {
   'chat.amrError.authMessage': 'OpenDesign Cloud アカウントがまだ認可されていません。認可するとこのタスクは自動で再試行されます。',
   'chat.amrError.balanceMessage': 'OpenDesign Cloud の残高が不足しています。チャージしてこのタスクを続行してください。',
   'chat.amrError.authorizeCta': '認可して再試行',
+  'chat.amrBalanceGate.modelFunding': "現在のモデルで利用できるクレジットが不足しています。",
+  'chat.velaKeyBillingReturn': 'この API キーが属するワークスペースの請求ページでチャージし、入金後に同じキーで再試行してください。',
   'chat.amrError.rechargeCta': 'チャージ',
   "chat.amrConcurrencyCard.available": "利用可能な同時実行数",
   "chat.amrConcurrencyCard.full": "上限に到達",
