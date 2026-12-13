@@ -2948,6 +2948,8 @@ export const ru: Dict = {
   'preview.errorTitle': 'Не удалось загрузить этот пример.',
   'preview.errorBody': 'Не удалось получить HTML примера. Убедитесь, что OpenDesign запущен, и повторите попытку.',
   'preview.retry': 'Повторить',
+  'preview.videoLoadFailed': 'Не удалось загрузить видео «{name}».',
+  'preview.audioLoadFailed': 'Не удалось загрузить аудио «{name}».',
   'preview.unavailableTitle': 'Для {noun} нет встроенного предпросмотра.',
   'preview.unavailableBody': 'Запустите запрос в чате, чтобы сгенерировать {kind}-вывод.',
   'preview.nounSkill': 'этого навыка',

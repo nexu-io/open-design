@@ -3148,6 +3148,8 @@ export const zhCN: Dict = {
   "preview.errorBody":
     "示例 HTML 加载失败。请确认 OpenDesign 正在运行后重试。",
   "preview.retry": "重试",
+  "preview.videoLoadFailed": "无法加载视频“{name}”。",
+  "preview.audioLoadFailed": "无法加载音频“{name}”。",
   "preview.unavailableTitle": "{noun}暂未附带预览样例。",
   "preview.unavailableBody": "请在对话中运行此 Prompt 来生成 {kind} 产物。",
   "preview.nounSkill": "此技能",

@@ -2948,6 +2948,8 @@ export const uk: Dict = {
   'preview.errorTitle': 'Не вдалося завантажити цей приклад.',
   'preview.errorBody': 'Не вдалося отримати HTML прикладу. Переконайтеся, що OpenDesign запущено, і повторіть спробу.',
   'preview.retry': 'Повторити',
+  'preview.videoLoadFailed': 'Не вдалося завантажити відео «{name}».',
+  'preview.audioLoadFailed': 'Не вдалося завантажити аудіо «{name}».',
   'preview.unavailableTitle': 'Для {noun} немає вбудованого попереднього перегляду.',
   'preview.unavailableBody': 'Запустіть підказку в чаті, щоб згенерувати {kind}-вивід.',
   'preview.nounSkill': 'цієї навички',
