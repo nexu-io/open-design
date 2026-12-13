@@ -1,3 +1,4 @@
+import { requestAmrModelCatalog } from '../runtime/amr-funding-feedback';
 import { openExternalUrl } from "../providers/registry";
 // InlineModelSwitcher — top-bar chip exposing CLI/BYOK + model picker.
 //
@@ -1164,6 +1165,7 @@ export function InlineModelSwitcher({
 
   const handleChipClick = useCallback(() => {
     const nextOpen = !open;
+    if (nextOpen && config.mode === 'daemon' && currentAgentId === 'amr') requestAmrModelCatalog();
     if (nextOpen && showAmrReminder) {
       setShowAmrReminderInPopover(true);
       setAmrReminderSeen(true);
@@ -1172,7 +1174,7 @@ export function InlineModelSwitcher({
       setShowAmrReminderInPopover(false);
     }
     setOpen(nextOpen);
-  }, [open, showAmrReminder]);
+  }, [open, showAmrReminder, config.mode, currentAgentId]);
 
   useEffect(() => {
     if (!open || config.mode !== 'daemon' || config.agentId === 'amr') {

@@ -296,6 +296,7 @@ export async function hasAmrFundingRecovered(
   }).catch(() => null);
   if (!snapshot) return false;
   if (snapshot.preflight) {
+    if (snapshot.preflight.apiWalletEnabled) return snapshot.preflight.taskCheck === 'ready';
     const { funding, modelCovered, codingPlan } = snapshot.preflight;
     return funding === 'wallet' || Boolean(
       funding === 'coding_plan' && modelCovered === true && codingPlan?.eligible &&

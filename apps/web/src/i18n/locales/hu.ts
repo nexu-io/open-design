@@ -157,6 +157,8 @@ export const hu: Dict = {
   'chat.amrError.authMessage': 'Az OpenDesign Cloud-fiókod még nincs engedélyezve. Engedélyezd, és ez a futtatás automatikusan újraindul.',
   'chat.amrError.balanceMessage': 'Az OpenDesign Cloud-egyenleged elfogyott. Tölts fel a futtatás folytatásához.',
   'chat.amrError.authorizeCta': 'Engedélyezés és újrapróbálkozás',
+  'chat.amrBalanceGate.modelFunding': "A jelenlegi modellhez nincs elegendő keret.",
+  'chat.velaKeyBillingReturn': 'Nyisd meg a számlázást az API-kulcshoz tartozó munkaterületen. A feltöltés jóváírása után próbáld újra ugyanazzal a kulccsal.',
   'chat.amrError.rechargeCta': 'Feltöltés',
   "chat.amrConcurrencyCard.available": "Elérhető párhuzamos kérések",
   "chat.amrConcurrencyCard.full": "Betelt",

@@ -27,7 +27,7 @@ import { resolveAgentLaunch } from '../runtimes/launch.js';
 import { spawnEnvForAgent } from '../runtimes/env.js';
 import { getAgentDef } from '../runtimes/registry.js';
 import { resolveAmrProfile } from './vela-profile.js';
-import { resolveEffectiveVelaConsoleOrigin } from './vela-console-origin.js';
+import { DEFAULT_VELA_LINK_URLS, resolveEffectiveVelaConsoleOrigin } from './vela-console-origin.js';
 
 export { resolveAmrProfile } from './vela-profile.js';
 
@@ -840,13 +840,7 @@ export function readVelaRuntimeLinkContext(
   if (!runtimeKey) return null;
   // These are the CLI's built-in Link profiles, used only when neither the
   // explicit environment nor the selected saved profile provides an endpoint.
-  const defaultLinkUrls = {
-    prod: 'https://amr-link.open-design.ai',
-    test: 'https://vela-link.powerformer.net',
-    'feature-test': 'https://amr-feature-link.powerformer.net',
-    local: 'http://localhost:18081',
-  };
-  const linkUrl = envLinkUrl || snapshot?.stored?.linkUrl?.trim() || defaultLinkUrls[profile];
+  const linkUrl = envLinkUrl || snapshot?.stored?.linkUrl?.trim() || DEFAULT_VELA_LINK_URLS[profile];
   try {
     const url = new URL(linkUrl);
     if (!['http:', 'https:'].includes(url.protocol) || !url.hostname || url.username || url.password) return null;
