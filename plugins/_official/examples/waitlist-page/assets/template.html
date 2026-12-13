@@ -189,6 +189,11 @@
       opacity: 0.85;
     }
 
+    .form-row button:disabled {
+      opacity: 0.6;
+      cursor: progress;
+    }
+
     .success-msg {
       display: none;
       margin-top: 16px;
@@ -198,6 +203,24 @@
     }
 
     .success-msg.visible {
+      display: block;
+    }
+
+    .error-msg {
+      display: none;
+      max-width: 560px;
+      margin-top: 12px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.5;
+      color: var(--fg);
+      border: 1.5px solid var(--input-border);
+      border-radius: 3px;
+      text-align: left;
+    }
+
+    .error-msg.visible {
       display: block;
     }
 
@@ -347,12 +370,13 @@
     <h1 class="headline" data-od-id="headline">{{PRODUCT_NAME}}<br>is launching</h1>
     <p class="subtext" data-od-id="tagline">{{TAGLINE}}</p>
 
-    <form class="form-row" id="waitlist-form" data-od-id="form">
+    <form class="form-row" id="waitlist-form" data-endpoint="{{FORM_ENDPOINT}}" data-od-id="form">
       <input type="text" name="firstname" placeholder="First name">
       <input type="email" name="email" placeholder="Work email" required>
       <button type="submit">Join Waitlist</button>
     </form>
     <p class="success-msg" id="success-msg" role="status">You're on the list. We'll be in touch.</p>
+    <p class="error-msg" id="error-msg" role="alert"></p>
   </section>
 
   <!-- Decorative section -->
@@ -442,15 +466,70 @@
   </div>
 
   <script>
-    document.getElementById('waitlist-form').addEventListener('submit', function(e) {
-      e.preventDefault();
-      if (!this.checkValidity()) {
-        this.reportValidity();
-        return;
+    (function () {
+      var form = document.getElementById('waitlist-form');
+      var submit = form.querySelector('button[type="submit"]');
+      var success = document.getElementById('success-msg');
+      var error = document.getElementById('error-msg');
+      var idleLabel = submit.textContent;
+
+      function showError(message) {
+        error.textContent = message;
+        error.classList.add('visible');
       }
-      this.style.display = 'none';
-      document.getElementById('success-msg').classList.add('visible');
-    });
+
+      form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (!form.checkValidity()) {
+          form.reportValidity();
+          return;
+        }
+        if (submit.disabled) return;
+
+        var formEndpoint = (form.dataset.endpoint || '').trim();
+        if (!formEndpoint) {
+          showError('This form is not connected yet. Add an HTTPS form endpoint and try again.');
+          return;
+        }
+        if (!/^https:\/\//i.test(formEndpoint)) {
+          showError('This form endpoint must be an HTTPS URL.');
+          return;
+        }
+
+        error.textContent = '';
+        error.classList.remove('visible');
+        submit.disabled = true;
+        submit.textContent = 'Joining…';
+
+        var data = new FormData(form);
+        var payload = {
+          email: String(data.get('email') || ''),
+          firstname: String(data.get('firstname') || '')
+        };
+
+        try {
+          var response = await fetch(formEndpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify(payload)
+          });
+          if (!response.ok) {
+            showError('We could not add you right now (error ' + response.status + '). Please try again.');
+            return;
+          }
+          form.style.display = 'none';
+          success.classList.add('visible');
+        } catch (networkError) {
+          showError('Network error. Check your connection and try again.');
+        } finally {
+          submit.disabled = false;
+          submit.textContent = idleLabel;
+        }
+      });
+    })();
   </script>
 
 </body>

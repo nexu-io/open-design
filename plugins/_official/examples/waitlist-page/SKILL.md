@@ -28,6 +28,10 @@ od:
     - name: tagline
       type: string
       required: true
+    - name: form_endpoint
+      type: string
+      description: "Absolute HTTPS URL that accepts a POST with JSON body { email, firstname } and returns 2xx on success. Must be CORS-enabled for the page origin. The page sends the request with fetch(); only a 2xx response counts as success."
+      required: true
     - name: bg_expression
       type: string
       description: "CSS color expression for background (e.g., '#FDE8DF' or 'rgba(...)')."
@@ -126,6 +130,7 @@ Pre-launch pages are your first handshake with future users. This skill builds a
    - **Color expression tokens** (`{{BG_EXPRESSION}}`, `{{FG_EXPRESSION}}`, `{{ACCENT_EXPRESSION}}`, `{{DECO_EXPRESSION}}`, `{{STRIPE_EXPRESSION}}`, `{{SUCCESS_EXPRESSION}}`, `{{BORDER_EXPRESSION}}`, `{{BTN_LABEL_EXPRESSION}}`, `{{TICKER_BG_EXPRESSION}}`, `{{TICKER_FG_EXPRESSION}}`, `{{DECO_STROKE_EXPRESSION}}`, `{{LOGO_SHADOW_EXPRESSION}}`, `{{LOGO_FG_EXPRESSION}}`): Must strictly adhere to an explicit color grammar (`#hex`, `rgb`/`rgba`, `hsl`/`hsla`, `oklch`, or `color-mix()` using only local variables). Hard reject any input containing `;`, `{}`, `<`, `>`, comments (`/*`), `@`, `url(`, or external refs to prevent CSS injection. Do not wrap in `#` or add extra quotes. Examples: `rgba(196, 169, 154, 0.38)`, `color-mix(in srgb, var(--fg) 38%, transparent)`, `#FDE8DF`. Insert as-is into `:root` CSS variables. Derive `--success` from DESIGN.md if present; otherwise use the allowed fallback `#2D6A4F` only.
    - **Font name tokens** (`{{DISPLAY_FONT_CSS}}`, `{{BODY_FONT_CSS}}`): These are CSS font-family values, already quoted if they contain spaces (e.g., `'DM Sans'`, `Syne`). Insert as-is into `--font-display` and `--font-body` declarations; do NOT add extra quotes.
    - **Font URL tokens** (`{{DISPLAY_FONT_URL}}`, `{{BODY_FONT_URL}}`): Spaces must be encoded as `+` for the Google Fonts URL (e.g., `DM+Sans`, `IBM+Plex+Serif`). Validate the URL is well-formed before insertion.
+   - **Endpoint token** (`{{FORM_ENDPOINT}}`): Must be an absolute `https://` URL that accepts `POST` JSON `{ email, firstname }`. Reject anything containing `"`, `'`, `<`, `>`, backtick, whitespace, control characters, or a non-HTTPS scheme. Insert only into the `data-endpoint` attribute (`data-endpoint="{{FORM_ENDPOINT}}"`); escape `&` as `&amp;` inside the attribute. `form_endpoint` is required: a page emitted as the project's output must carry a real, validated HTTPS endpoint. The template's blank-endpoint check is a fail-closed guard, not an allowed input — if the attribute is blank (for example a copy that was never connected), submitting shows the readable error, keeps the form usable, never calls `fetch`, and never fakes success.
 3. **Verify token mapping rules** — All color tokens are now in CSS variables:
    - `--bg` = `{{BG_EXPRESSION}}` (e.g., `#FDE8DF`)
    - `--fg` = `{{FG_EXPRESSION}}` (e.g., `#1A1410`)
@@ -153,14 +158,19 @@ Pre-launch pages are your first handshake with future users. This skill builds a
    - No countdown timer, no fake social proof, no emoji
    - No horizontal scroll at 375px
    - Email input has `type="email"` and `required`; first name has no `required`
-   - Form does NOT use `novalidate`; JS uses `checkValidity()` guard
-   - Success message has `role="status"` or `aria-live="polite"`
+   - Form does NOT use `novalidate`; JS uses `checkValidity()` guard before sending
+   - `data-endpoint` carries the validated `form_endpoint`; JS POSTs JSON `{ email, firstname }` with `Content-Type: application/json` and `Accept: application/json`
+   - Only a 2xx response hides the form and reveals success; non-2xx, network failure, or an empty endpoint shows a readable error and keeps the form usable
+   - Success message has `role="status"` or `aria-live="polite"`; error message has `role="alert"` or `aria-live="assertive"`
+   - Submit button is disabled while the request is in flight and restored when it settles
    - All colors from DESIGN.md or allowed fallback; **no invented hex values**
    - All user text is HTML-escaped; color tokens adhere to strict grammar; fonts are URL-encoded
    - **Pass P0 or do not emit.** If any P0 gate fails, ask the user or fix the token mappings and try again.
 6. **Verify P1 gates** for quality submission (recommended):
    - Hover and active states on submit button
    - Form validation with clear feedback
+   - Endpoint errors are recoverable without a reload
+   - Submit button has a visible disabled/in-flight state
    - Ticker animation respects `prefers-reduced-motion: reduce`
    - All interactive elements have visible focus styles (input:focus includes `outline`)
    - Tab/Enter keyboard support
@@ -189,13 +199,16 @@ This skill enforces a hardened, template-based workflow to ensure compliance. **
 - Content integrity: Headline and copy tie directly to `product_name` and `tagline` inputs—no filler copy.
 - Mobile fit: No horizontal scroll at 375px. Email input and submit button are fully visible (no clipping) at 375×667 and 390×844. Vertical overflow is scrollable, not hidden.
 - Typographic discipline: Display + body fonts only (2-font rule). Consistent sizing across sections.
-- Form structure: Two fields (first name optional, email required), `checkValidity()` guard, success message with `role="status"`.
+- Form structure: Two fields (first name optional, email required), `checkValidity()` guard, success message with `role="status"`, error message with `role="alert"`.
+- Real submission: `form_endpoint` is an HTTPS URL in `data-endpoint`; JS POSTs JSON `{ email, firstname }`; only 2xx hides the form and shows success. Non-2xx, network failure, or an empty endpoint shows a readable error and keeps the form available.
+- Submission lock: the submit button is disabled while the request is in flight and restored afterwards; no optimistic success.
 - Token escaping: All user-supplied text HTML-escaped; color tokens adhere to strict grammar and contain no unsafe characters (`;`, `{}`, `<`, `>`, `/*`, `@`, `url(`); font names are URL-encoded; `{{LOGO_MARK}}` is escaped text initials or strictly sanitized inline SVG (no scripts, no event handlers, no foreignObject, no external hrefs).
 
 **P1 gates (should pass for quality submission):**
 - Hero section visually distinct and above-the-fold.
 - Email submit button has hover and active states.
 - Form validation provides clear feedback.
+- Submission errors are recoverable (form remains usable, retry possible without reload).
 - Page scrollable (not clipped) at all mobile viewports; CTA visible without scroll.
 - Ticker animation paused/removed under `prefers-reduced-motion: reduce`.
 - All interactive elements have visible focus styles (outline, not just outline:none).
