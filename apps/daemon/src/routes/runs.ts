@@ -1550,6 +1550,26 @@ export function registerRunRoutes(app: Express, ctx: RegisterRunRoutesDeps) {
       if (!prepared.ok) return;
       preparedWorkspaceScope = prepared.workspaceScope;
     }
+    // Resolve the project row before any plugin snapshot is resolved: creating
+    // a snapshot for an unknown project inserts an `applied_plugin_snapshots`
+    // row whose foreign key references `projects(id)`, which fails as a 500
+    // instead of the 404 the id deserves.
+    let runProject: ProjectRecord | null = null;
+    if (typeof requestBody.projectId === 'string' && requestBody.projectId) {
+      try {
+        runProject = toProjectRecord(getProject(db, requestBody.projectId));
+        assertSandboxProjectRootAvailable(runProject?.metadata);
+      } catch (err) {
+        if (err instanceof SandboxImportedProjectError) {
+          return sendApiError(res, 400, 'BAD_REQUEST', err.message);
+        }
+        throw err;
+      }
+      if (!runProject) {
+        // A run for an unknown project writes into a directory no row references.
+        return sendApiError(res, 404, 'PROJECT_NOT_FOUND', 'project not found');
+      }
+    }
     let resolvedSnapshot: SuccessfulRunSnapshotResolution | null = null;
     let strategyRolloutDecision: OdNextRolloutDecision | null = null;
     let resolveAutomaticOrdinaryFallback: (() => ResolveSnapshotResult) | null = null;
@@ -1952,18 +1972,6 @@ export function registerRunRoutes(app: Express, ctx: RegisterRunRoutesDeps) {
       // same logical request, so it reports the decision that request already
       // made rather than making a fresh one.
       meta.strategyRolloutDecision = idempotentStrategyRetry.strategyRolloutDecision;
-    }
-    let runProject: ProjectRecord | null = null;
-    if (typeof meta.projectId === 'string' && meta.projectId) {
-      try {
-        runProject = toProjectRecord(getProject(db, meta.projectId));
-        assertSandboxProjectRootAvailable(runProject?.metadata);
-      } catch (err) {
-        if (err instanceof SandboxImportedProjectError) {
-          return sendApiError(res, 400, 'BAD_REQUEST', err.message);
-        }
-        throw err;
-      }
     }
     if (typeof meta.agentId !== 'string' || !meta.agentId) {
       try {
