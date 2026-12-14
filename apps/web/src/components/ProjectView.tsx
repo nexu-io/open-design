@@ -9624,6 +9624,9 @@ export function ProjectView({
           }
           if (streamingConversationIdRef.current !== runConversationId) return false;
           if (funding.notice && gate.kind !== 'hard') {
+            // Retraction makes the conversation idle. Keep the rejected payload
+            // queued without authorizing another automatic preflight.
+            if (meta?.queueDrain) requireManualStartAfterFundingRefusal(gateConversationId);
             setError(t(funding.notice));
             retractPaintedTurn();
             if (meta?.composerOwnedDraft) amrGateBlockedRequestRef.current = clientRequestId;
