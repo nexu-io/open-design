@@ -93,6 +93,13 @@
  *   FAKE_VELA_MODELS             – newline-separated `vela models` stdout
  *   FAKE_VELA_MODEL_PRESET_JSON  – JSON stdout for `model preset --format json`
  *   FAKE_VELA_MODEL_LIST_JSON    – JSON stdout for `model list --all --format json`
+ *   FAKE_VELA_MODEL_LIST_DELAY_MS – delay that remote `model list` answer, so a
+ *                                   run can start before the per-user catalog
+ *   FAKE_VELA_LOG_SET_MODEL_REQUEST – when '1', log every requested set_model id,
+ *                                   including ones rejected below
+ *   FAKE_VELA_ALLOWED_MODELS     – comma-separated ids the caller's plan allows;
+ *                                   session/set_model rejects any other id the
+ *                                   way vela does against its per-user catalog
  *   FAKE_VELA_REQUIRE_SET_MODEL  – strict gate (default on); set to '0' to
  *                                   accept session/prompt without prior
  *                                   session/set_model (legacy behaviour)
@@ -342,6 +349,14 @@ function handleMessage(msg) {
         return;
       }
       const next = typeof params?.modelId === 'string' ? params.modelId.trim() : '';
+      if (env.FAKE_VELA_LOG_SET_MODEL_REQUEST === '1') {
+        logInvocation(`set_model_request:${next || '<empty>'}`);
+      }
+      const allowed = (env.FAKE_VELA_ALLOWED_MODELS || '').split(',').map((m) => m.trim()).filter(Boolean);
+      if (allowed.length > 0 && !allowed.includes(next)) {
+        writeError(id, 'session/set_model modelId is not available', -32602);
+        return;
+      }
       const sessionId = typeof params?.sessionId === 'string' ? params.sessionId : SESSION_ID;
       if (unavailableModels.has(next)) {
         if (env.FAKE_VELA_LOG_SET_MODEL === '1') logInvocation(`set_model_rejected:${next}`);
@@ -503,6 +518,8 @@ stdin.on('data', (chunk) => {
 
 stdin.on('end', () => {
   if (argv[2] === 'login') return;
+  // A delayed `model list` finishes on its own timer.
+  if (argv[2] === 'model') return;
   stdout.end();
   // Mirror real ACP runtimes that exit on EOF so the host's child.on('close')
   // fires promptly and the chat run can finalize.
@@ -518,6 +535,8 @@ stdin.on('end', () => {
 // handler above ignores login mode so delayed login tests can keep this
 // process alive without opening the ACP stdio bridge.
 function loginAndExit() {
+  const completionReceipt = argv.includes('--completion-receipt=stdin-v1');
+  if (completionReceipt) stdout.write('OPEN_DESIGN_AMR_AUTH_COMPLETION\tstdin-v1\n');
   const logLoginLifecycle = (event) => {
     if (!env.FAKE_VELA_LOGIN_INVOCATION_LOG) return;
     appendFileSync(env.FAKE_VELA_LOGIN_INVOCATION_LOG, `${JSON.stringify({
@@ -633,6 +652,7 @@ function loginAndExit() {
       profiles: {
         [profileName]: {
           controlKey: 'fake-control-key-0000000000000000000000',
+          controlKeyId: 'fake-control-key-id',
           runtimeKey: 'fake-runtime-key-0000000000000000000000',
           apiUrl:
             profileName === 'local' ? 'http://localhost:18080' : '',
@@ -648,6 +668,15 @@ function loginAndExit() {
       },
     };
     writeFileSync(file, JSON.stringify(payload, null, 2), 'utf8');
+    if (completionReceipt) {
+      stdout.write('OPEN_DESIGN_AMR_AUTH_COMPLETION\tcredentials_persisted\n');
+      stdin.once('data', (data) => {
+        if (String(data).trim() !== 'credentials_accepted') exit(1);
+        stdout.write(`Login successful for ${userEmail}.\n`);
+        exit(0);
+      });
+      return;
+    }
     stdout.write(`Login successful for ${userEmail}.\n`);
     exit(0);
   };
@@ -725,6 +754,10 @@ if (argv[2] === 'billing' && argv[3] === 'summary') {
     stderr.write('Error: unknown command "billing" for "vela"\n');
     exit(1);
   }
+  if (env.FAKE_VELA_BILLING_STDERR) {
+    stderr.write(`${env.FAKE_VELA_BILLING_STDERR}\n`);
+    exit(1);
+  }
   const delayMs = Number(env.FAKE_VELA_BILLING_DELAY_MS) || 0;
   const finishBilling = () => {
     const tier = env.FAKE_VELA_BILLING_TIER;
@@ -754,7 +787,10 @@ if (argv[2] === 'model' && argv.includes('--format') && argv.includes('json')) {
     exit(0);
   }
   if (argv[3] === 'list') {
-    stdout.write(`${env.FAKE_VELA_MODEL_LIST_JSON || DEFAULT_MODEL_LIST_JSON}\n`);
-    exit(0);
+    const delayMs = Number(env.FAKE_VELA_MODEL_LIST_DELAY_MS) || 0;
+    setTimeout(() => {
+      stdout.write(`${env.FAKE_VELA_MODEL_LIST_JSON || DEFAULT_MODEL_LIST_JSON}\n`);
+      exit(0);
+    }, delayMs);
   }
 }

@@ -1,3 +1,4 @@
+import { lockWebModalScroll } from './modal-scroll-lock';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useT } from '../i18n';
 import { copyToClipboard } from '../lib/copy-to-clipboard';
@@ -382,13 +383,7 @@ export function PreviewModal({
   }, [primaryMenuOpen]);
 
   // Lock body scroll while open.
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, []);
+  useEffect(() => lockWebModalScroll(), []);
 
   // Track the iframe stage size so we can render the document at a fixed
   // logical width and visually scale it down to fit. Without this, opening
@@ -607,7 +602,11 @@ export function PreviewModal({
                       disabled={primaryAction.disabled || primaryAction.busy}
                       aria-haspopup="menu"
                       aria-expanded={primaryMenuOpen}
-                      aria-label={`More ways to ${primaryAction.label}`}
+                      aria-label={
+                        t('common.close') === '閉じる'
+                          ? `その他の使い方：${primaryAction.label}`
+                          : `More ways to ${primaryAction.label}`
+                      }
                       {...(primaryAction.testId
                         ? { 'data-testid': `${primaryAction.testId}-menu` }
                         : {})}
@@ -838,10 +837,16 @@ export function PreviewModal({
                             type="button"
                             className="share-menu-item"
                             role="menuitem"
-                            onClick={() => {
+                            onClick={async () => {
                               onSharePopoverItemClick?.('zip');
                               setTemplateShareOpen(false);
-                              if (activeHtml) exportAsZip(activeHtml, exportTitle);
+                              if (!activeHtml) return;
+                              try {
+                                await exportAsZip(activeHtml, exportTitle);
+                              } catch (error) {
+                                console.warn('[PreviewModal] ZIP export failed:', error);
+                                alert(`${t('fileViewer.exportFailedTitle')}\n${t('fileViewer.exportFailedDescription')}`);
+                              }
                             }}
                           >
                             <span className="share-menu-icon">

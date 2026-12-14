@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { Button, Dialog } from '@open-design/components';
 import { useI18n } from '../i18n';
@@ -51,6 +51,86 @@ function statedAppVersion(hookVersion: string, documentVersion: string): string 
   return null;
 }
 
+const COVER_WAIT_MS = 2500;
+type ReadyCover = { url: string; width: number; height: number; image: HTMLImageElement };
+
+// Resolve once, including failure/timeout. The caller owns cancellation when
+// Home is left or this request is superseded; a late load/decode cannot repaint.
+function prepareCover(url: string, done: (cover: ReadyCover | null) => void): () => void {
+  const image = new Image();
+  let settled = false;
+  const detach = () => {
+    clearTimeout(timer);
+    image.onload = null;
+    image.onerror = null;
+  };
+  const finish = (cover: ReadyCover | null) => {
+    if (settled) return;
+    settled = true;
+    detach();
+    done(cover);
+  };
+  const timer = setTimeout(() => finish(null), COVER_WAIT_MS);
+  image.onerror = () => finish(null);
+  image.onload = () => {
+    if (settled) return;
+    // A load event alone does not mean the browser can paint the image yet.
+    void (async () => {
+      try {
+        await image.decode();
+        finish(image.naturalWidth > 0 && image.naturalHeight > 0
+          ? { url, width: image.naturalWidth, height: image.naturalHeight, image }
+          : null);
+      } catch {
+        finish(null);
+      }
+    })();
+  };
+  image.src = url;
+  return () => {
+    settled = true;
+    detach();
+  };
+}
+
+// Mount the already-decoded HTMLImageElement directly before first paint so a
+// second <img> element cannot trigger a re-fetch under DevTools "Disable cache"
+// or short cache headers. Falls back to a plain <img> when tests stub Image
+// with a non-DOM mock.
+function DecodedCover({ cover }: { cover: ReadyCover }) {
+  const isDomImage = typeof HTMLImageElement !== 'undefined' && cover.image instanceof HTMLImageElement;
+  const slotRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (!isDomImage || slotRef.current == null) return;
+    const img = cover.image;
+    img.alt = '';
+    img.className = styles.cover ?? '';
+    img.dataset.testid = 'whats-new-cover';
+    img.width = cover.width;
+    img.height = cover.height;
+    slotRef.current.replaceChildren(img);
+    return () => {
+      img.remove();
+    };
+  }, [cover, isDomImage]);
+
+  if (isDomImage) {
+    return <div ref={slotRef} style={{ display: 'contents' }} />;
+  }
+
+  return (
+    <img
+      alt=""
+      className={styles.cover}
+      data-testid="whats-new-cover"
+      src={cover.url}
+      width={cover.width}
+      height={cover.height}
+    />
+  );
+}
+
 type CardModel = {
   /** Highlight identity — recorded as "seen" so the dialog shows once per id. */
   id: string;
@@ -59,13 +139,9 @@ type CardModel = {
    * `useAppVersion()` until that resolves (see `statedAppVersion`).
    */
   documentVersion: string;
-  /** The release headline from the highlights document; labels the bullets. */
-  headline: string;
-  /** Release highlights, one row per line of the document's body. */
-  notes: string[];
-  imageUrl: string | null;
-  linkUrl: string;
-  ctaLabel: string | null;
+  /** Raw multi-locale highlight content so live language changes re-localize in place. */
+  rawContent: NonNullable<Awaited<ReturnType<typeof fetchWhatsNew>>>['content'] & object;
+  cover: ReadyCover | null;
 };
 
 // `active` reports whether Home is the active entry view. EntryShell keeps
@@ -88,27 +164,38 @@ export function WhatsNewPopup({ active }: { active: boolean }) {
   useEffect(() => {
     if (!active || decisionMadeRef.current) return;
     let cancelled = false;
+    let cancelCover: (() => void) | undefined;
     void fetchWhatsNew().then((info) => {
       // `cancelled` guards state updates after this effect invocation is torn
       // down; it does NOT re-arm the fetch, so a superseded fetch simply drops
       // and the surviving one records the decision.
       if (cancelled || info == null) return;
-      decisionMadeRef.current = true;
       const decision = resolveWhatsNewPrompt(info, readLastSeenWhatsNewId());
-      if (decision !== 'show' || info.id == null || info.content == null) return;
-      const localized = localizedWhatsNewContent(info.content, locale);
-      setCard({
+      if (decision !== 'show' || info.id == null || info.content == null) {
+        decisionMadeRef.current = true;
+        return;
+      }
+      const content = info.content;
+      const nextCard: CardModel = {
         id: info.id,
         documentVersion: info.version,
-        headline: localized.title,
-        notes: whatsNewNotesFromBody(localized.body),
-        imageUrl: info.content.imageUrl ?? null,
-        linkUrl: localized.linkUrl ?? RELEASES_INDEX_URL,
-        ctaLabel: localized.ctaLabel,
-      });
+        rawContent: content,
+        cover: null,
+      };
+      const present = (cover: ReadyCover | null) => {
+        if (cancelled) return;
+        decisionMadeRef.current = true;
+        setCard({ ...nextCard, cover });
+      };
+      if (content.imageUrl) {
+        cancelCover = prepareCover(content.imageUrl, present);
+      } else {
+        present(null);
+      }
     });
     return () => {
       cancelled = true;
+      cancelCover?.();
     };
     // The dialog resolves once per Home activation; live locale switches keep
     // the copy it resolved with rather than refetching mid-display.
@@ -143,6 +230,9 @@ export function WhatsNewPopup({ active }: { active: boolean }) {
     setCard(null);
   }, [analytics.track, appVersion, card]);
 
+  const localized = card == null ? null : localizedWhatsNewContent(card.rawContent, locale);
+  const linkUrl = localized == null ? RELEASES_INDEX_URL : (localized.linkUrl ?? RELEASES_INDEX_URL);
+
   const openLink = useCallback(() => {
     if (card == null || appVersion == null) return;
     markWhatsNewSeen(card.id);
@@ -153,13 +243,17 @@ export function WhatsNewPopup({ active }: { active: boolean }) {
       action: 'open_link',
       app_version: appVersion,
     });
-    void openExternalUrl(card.linkUrl);
+    void openExternalUrl(linkUrl);
     setCard(null);
-  }, [analytics.track, appVersion, card]);
+  }, [analytics.track, appVersion, card, linkUrl]);
 
   // `appVersion == null` means neither the hook nor the document can name a
   // version yet; the dialog waits rather than titling itself with a guess.
-  if (!active || card == null || appVersion == null) return null;
+  if (!active || card == null || localized == null || appVersion == null) return null;
+
+  const headline = localized.title;
+  const notes = whatsNewNotesFromBody(localized.body);
+  const ctaLabel = localized.ctaLabel;
 
   const dialog = (
     <Dialog
@@ -170,16 +264,14 @@ export function WhatsNewPopup({ active }: { active: boolean }) {
       data-testid="whats-new-popup"
       onClose={dismiss}
     >
-      {card.imageUrl != null ? (
-        <img alt="" className={styles.cover} data-testid="whats-new-cover" src={card.imageUrl} />
-      ) : null}
+      {card.cover != null ? <DecodedCover cover={card.cover} /> : null}
       <div className={styles.content}>
         <h2 className={styles.title} id="whats-new-popup-title">
           {t('whatsNew.updatedTitle', { version: appVersion })}
         </h2>
-        <p className={styles.headline}>{card.headline}</p>
+        <p className={styles.headline}>{headline}</p>
         <ul className={styles.notes}>
-          {card.notes.map((note) => (
+          {notes.map((note) => (
             <li className={styles.note} data-testid="whats-new-note" key={note}>
               <span aria-hidden className={styles.noteDot} />
               {note}
@@ -197,7 +289,7 @@ export function WhatsNewPopup({ active }: { active: boolean }) {
           variant="primary"
           onClick={openLink}
         >
-          {card.ctaLabel ?? t('whatsNew.cta')}
+          {ctaLabel ?? t('whatsNew.cta')}
         </Button>
       </div>
     </Dialog>

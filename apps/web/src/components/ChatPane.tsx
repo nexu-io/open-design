@@ -1,8 +1,11 @@
+import { openExternalTarget, openExternalUrl } from "../providers/registry";
+import { withTaskPresentation, newerTaskDisplay, type PresentedChatMessage } from '../runtime/chat/task-presentation';
 import { reportExperienceEvent } from '../observability/experience-diagnostics';
 import { conversationMetaLabel } from '../runtime/chat/conversation-time';
 export { conversationMetaLabel } from '../runtime/chat/conversation-time';
 import { QuoteBar } from './chat/QuoteBar';
 import { chatLogSelfResizeObserveDisabled } from '../runtime/chat-scroll-experiments';
+import { releaseChatScrollTakeover } from '../runtime/chat-scroll-takeover';
 import { shouldShowJumpToLatest } from '../runtime/chat/jump-to-latest';
 import {
   distanceFromBottom,
@@ -52,6 +55,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { ChatHistoryGlyph } from './chat/ChatHistoryGlyph';
 import historyStyles from './chat/ConversationHistoryDock.module.css';
 import { hasOdCard, OD_NEXT_STRATEGY_ID, type ProjectMediaTask } from '@open-design/contracts';
 import { useAnalytics } from '../analytics/provider';
@@ -138,6 +142,7 @@ import {
 import { Reconnect } from './chat/Reconnect';
 import { UserStatusCard } from './chat/UserStatusCard';
 import type { ChatReconnectView } from '../runtime/chat/reconnect-state';
+import { projectTurnAwaitingRunRecord } from '../runtime/chat/pending-disconnect';
 import { TodoCard } from './ToolCard';
 import type { BrandBrowserAssistConfirm } from './OdCard';
 import {
@@ -171,9 +176,11 @@ import {
 import {
   ChatComposer,
   type ChatComposerHandle,
+  type RejectedComposerSend,
   type ChatSendOutcome,
   type ChatSendMeta,
 } from './ChatComposer';
+import { attachmentLocalPreviewUrl } from '../runtime/chat/creation-handoff';
 import type { PendingUpload } from '../runtime/chat/staged-attachment';
 import type { PlaceholderScenario } from './home-hero/placeholderScenarios';
 import { listDesignArtifactCandidates } from './design-files/designArtifacts';
@@ -810,6 +817,12 @@ interface Props {
    * OPEND-2849)。宿主读不出时按 `owner` 说 —— 那是今天的默认身份。
    */
   amrBalanceAudience?: 'owner' | 'member';
+  /** Frozen r506 F12/F15 card for a refused Link request before a run exists. */
+  amrConcurrencyCardAudience?: 'owner' | 'member' | null;
+  /** Owner needs scoped proof of an upgrade path; members can contact the owner. */
+  amrConcurrencyCardEligible?: boolean;
+  /** Opens the matching F04/F06 explanation; it never resends the draft. */
+  onAmrConcurrencyUpgrade?: () => void;
   /**
    * **失败之后的那次钱包补查已经落地,而且没读出数字。**
    *
@@ -830,7 +843,9 @@ interface Props {
    * 判据握在 ProjectView / EntryShell 手里 —— 它们才知道这一次要付钱的是哪个
    * 工作区、这个人有没有账单权限。聊天面板不该自己去猜。
    */
-  onAmrBalanceUpgrade?: () => void;
+  onAmrBalanceUpgrade?: (messageId?: string) => void;
+  onMediaFundingFailure?: (messageId: string, model: string, error: NonNullable<ProjectMediaTask['error']>) => void;
+  keyRecharge?: { url?: string };
   showByokRecoveryAction?: boolean;
   onSwitchToLocalCli?: () => void;
   onOpenAmrSettings?: () => void;
@@ -889,6 +904,8 @@ interface Props {
   // Bumped by the parent to push a draft into the composer (used by the
   // "Import repo" CTA). The nonce lets the same text fire more than once.
   composerDraftSignal?: { text: string; nonce: number };
+  rejectedComposerSend?: RejectedComposerSend;
+  onRejectedComposerSendRestored?: (nonce: string, restored: boolean) => void;
   // Optional pet wiring forwarded straight through to ChatComposer's
   // /pet button. When omitted the composer hides the button entirely.
   petConfig?: AppConfig['pet'];
@@ -978,13 +995,6 @@ interface Props {
   // switcher above the card (OPEND-3128 / OPEND-3258). Otherwise the control
   // renders in a title-less row at the top of the card.
   historyPortalTarget?: HTMLElement | null;
-  /**
-   * The pane is laid out but parked out of sight under the creation hand-off
-   * card (ProjectView `creationHandoff`, OPEND-2170). The composer normally
-   * portals into a body-level fixed layer that `visibility: hidden` on the
-   * pane cannot reach, so the layer hides itself on this flag.
-   */
-  composerLayerHidden?: boolean;
   designSystemPicker?: ReactNode;
   config?: AppConfig;
 }
@@ -1037,6 +1047,11 @@ interface QueuedSendUpdate {
   meta?: ChatSendMeta;
 }
 
+interface FoldedChatMessage extends ChatMessage {
+  /** View-only ownership of physical messages merged into this row. */
+  foldedMessageIds?: string[];
+}
+
 /**
  * Fold an OD Next logical task into ONE conversation turn.
  *
@@ -1058,21 +1073,31 @@ interface QueuedSendUpdate {
  * stamped onto the `done_key` it already emits — the very event the renderer
  * uses to find the boundary — before its events are appended.
  */
-export function foldStrategyTaskTurns(messages: ChatMessage[]): ChatMessage[] {
+export function foldStrategyTaskTurns(messages: ChatMessage[]): FoldedChatMessage[] {
   if (!messages.some((message) => (message.strategyTaskRunIndex ?? 0) > 0)) {
     return messages;
   }
-  const folded: ChatMessage[] = [];
+  const folded: FoldedChatMessage[] = [];
   const turnHeadIndexByTask = new Map<string, number>();
+  /*
+   * Tasks that saw a user message since their last Run — the next Run of such
+   * a task started from the user's reply (a submitted question form), not from
+   * the daemon auto-continuing. See `done_key.afterUserReply`.
+   */
+  const repliedTasks = new Set<string>();
   for (const message of messages) {
     const taskId = message.strategyTaskExecutionId;
     const runIndex = message.strategyTaskRunIndex ?? 0;
+    if (message.role === 'user') {
+      for (const id of turnHeadIndexByTask.keys()) repliedTasks.add(id);
+    }
     if (message.role !== 'assistant' || !taskId) {
       folded.push(message);
       continue;
     }
     if (runIndex === 0 || !turnHeadIndexByTask.has(taskId)) {
       turnHeadIndexByTask.set(taskId, folded.length);
+      repliedTasks.delete(taskId);
       folded.push({ ...message, events: stampRunSpan(message) });
       continue;
     }
@@ -1089,6 +1114,7 @@ export function foldStrategyTaskTurns(messages: ChatMessage[]): ChatMessage[] {
       folded.push(message);
       continue;
     }
+    const afterUserReply = repliedTasks.delete(taskId);
     const headIndex = turnHeadIndexByTask.get(taskId)!;
     const head = folded[headIndex]!;
     const headContent = head.content ?? '';
@@ -1096,10 +1122,11 @@ export function foldStrategyTaskTurns(messages: ChatMessage[]): ChatMessage[] {
     const separator = headContent && tailContent && !headContent.endsWith('\n') ? '\n\n' : '';
     folded[headIndex] = {
       ...head,
+      foldedMessageIds: [...(head.foldedMessageIds ?? [head.id]), message.id],
       content: tailContent
         ? `${headContent}${separator}${tailContent}`
         : headContent,
-      events: [...(head.events ?? []), ...stampRunSpan(message)],
+      events: [...(head.events ?? []), ...stampRunSpan(message, afterUserReply)],
       // Preserve the final physical Run's scope for completion checks while
       // retaining the full history for display. Live rows may already contain
       // predecessors, tracked by these same offsets in ProjectView.
@@ -1108,15 +1135,17 @@ export function foldStrategyTaskTurns(messages: ChatMessage[]): ChatMessage[] {
       strategyTaskPrefixEventCount: (head.events?.length ?? 0)
         + (message.strategyTaskPrefixEventCount ?? 0),
       producedFiles: [...(head.producedFiles ?? []), ...(message.producedFiles ?? [])],
+      artifactRefs: [...new Map([
+        ...(head.artifactRefs ?? []), ...(message.artifactRefs ?? []),
+      ].map((ref) => [ref.label, ref])).values()],
       // The turn's status is the latest Run's: the earlier Runs finishing is an
       // internal step, not the turn ending.
       runId: message.runId ?? head.runId,
       runStatus: message.runStatus ?? head.runStatus,
-      // Likewise the task verdict: only the final Run of the chain carries it,
-      // and the folded turn is what the pinned todo card reads.
-      ...(message.strategyTaskDelivered
-        ? { strategyTaskDelivered: message.strategyTaskDelivered }
-        : {}),
+      taskDisplay: newerTaskDisplay(head.taskDisplay, message.taskDisplay),
+      // Completion belongs to the final physical Run, including false or
+      // absent legacy values. Never inherit the planning Run's verdict.
+      strategyTaskDelivered: message.strategyTaskDelivered,
       ...(message.endedAt ? { endedAt: message.endedAt } : {}),
       ...(message.resultDeliveryState
         ? { resultDeliveryState: message.resultDeliveryState }
@@ -1138,16 +1167,20 @@ export function foldStrategyTaskTurns(messages: ChatMessage[]): ChatMessage[] {
  * existed has no marker to stamp. Both simply keep today's behaviour — the
  * renderer treats an absent span as "unknown" and falls back to the turn's.
  */
-function stampRunSpan(message: ChatMessage): NonNullable<ChatMessage['events']> {
+function stampRunSpan(
+  message: ChatMessage,
+  afterUserReply = false,
+): NonNullable<ChatMessage['events']> {
   const events = message.events ?? [];
   const startedAt = message.startedAt ?? message.createdAt;
-  if (startedAt == null && message.endedAt == null) return events;
+  if (startedAt == null && message.endedAt == null && !afterUserReply) return events;
   return events.map((event) => (
     event.kind === 'done_key'
       ? {
         ...event,
         ...(startedAt != null ? { runStartedAt: startedAt } : {}),
         ...(message.endedAt != null ? { runEndedAt: message.endedAt } : {}),
+        ...(afterUserReply ? { afterUserReply: true } : {}),
       }
       : event
   ));
@@ -1244,7 +1277,7 @@ function mediaTaskRunKey(
    * before a media command appears so polling can discover that task.
    */
   if (includeLatestAssistantRun) {
-    const latestRunId = latestAssistantRunId(messages);
+    const latestRunId = latestAssistantWithRun(messages)?.runId;
     if (latestRunId) runIds.add(latestRunId);
   }
   return [...runIds].sort().join(',');
@@ -1266,10 +1299,10 @@ function sameMediaTasks(a: ProjectMediaTask[], b: ProjectMediaTask[]): boolean {
   });
 }
 
-function latestAssistantRunId(messages: ChatMessage[]): string | undefined {
+function latestAssistantWithRun(messages: ChatMessage[]): ChatMessage | undefined {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index];
-    if (message?.role === 'assistant') return message.runId;
+    if (message?.role === 'assistant') return message;
   }
   return undefined;
 }
@@ -1306,15 +1339,6 @@ const HEAD_GLYPH = {
   strokeLinejoin: 'round',
   'aria-hidden': true,
 } as const;
-
-/** Filled discuss-line glyph (Demo #8113), sized like the other head icons. */
-function ChatHistoryGlyph(): ReactElement {
-  return (
-    <svg width={16} height={16} viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true">
-      <path d="M14 22.5L11.2 19H6C5.44772 19 5 18.5523 5 18V7.10256C5 6.55028 5.44772 6.10256 6 6.10256H22C22.5523 6.10256 23 6.55028 23 7.10256V18C23 18.5523 22.5523 19 22 19H16.8L14 22.5ZM15.8387 17H21V8.10256H7V17H11.2H12.1613L14 19.2984L15.8387 17ZM2 2H19V4H3V15H1V3C1 2.44772 1.44772 2 2 2Z" />
-    </svg>
-  );
-}
 
 /** 描边十字(`src/body-scene.html:8`)—— 一条 path 走两笔,和稿子同形 */
 function NewSessionGlyph(): ReactElement {
@@ -1403,8 +1427,12 @@ export function ChatPane({
   amrBalanceCardUsd = null,
   amrBalanceCardAnchorMessageId = null,
   amrBalanceAudience = 'owner',
+  amrConcurrencyCardAudience = null,
+  amrConcurrencyCardEligible = true,
+  onAmrConcurrencyUpgrade,
   amrBalanceCardUnavailable = false,
   onAmrBalanceUpgrade,
+  onMediaFundingFailure, keyRecharge,
   onOpenAmrSettings,
   onSwitchToAmrAndRetry,
   onOpenMcpSettings,
@@ -1426,6 +1454,8 @@ export function ChatPane({
   onCreateDesignSystemFromProject,
   createDesignSystemFromProjectBusy,
   composerDraftSignal,
+  rejectedComposerSend,
+  onRejectedComposerSendRestored,
   petConfig,
   onAdoptPet,
   onTogglePet,
@@ -1464,17 +1494,25 @@ export function ChatPane({
   collapseControlLifted,
   backLabel,
   historyPortalTarget,
-  composerLayerHidden = false,
   designSystemPicker,
   config,
 }: Props) {
   const { workspaceContext } = useProjectCollabContext();
   const { t, locale } = useI18n();
   const analytics = useAnalytics();
+  const previousTaskPresentation = useRef<PresentedChatMessage[]>([]);
   const displayMessages = useMemo(
-    () => foldStrategyTaskTurns(
-      messages.filter((message) => !shouldHideEmptyBrandAssistantMessage(message, projectMetadata)),
-    ),
+    () => {
+      const presented = withTaskPresentation(foldStrategyTaskTurns(
+        messages
+          .filter((message) => !shouldHideEmptyBrandAssistantMessage(message, projectMetadata))
+          // A lost stream has no Run verdict yet. Project it before task
+          // aggregation so the merged process does not freeze as failed.
+          .map(projectTurnAwaitingRunRecord),
+      ), previousTaskPresentation.current);
+      previousTaskPresentation.current = presented;
+      return presented;
+    },
     [messages, projectMetadata],
   );
   /**
@@ -1523,11 +1561,12 @@ export function ChatPane({
     () => mediaTaskRunKey(displayMessages, streaming),
     [displayMessages, streaming],
   );
-  const liveMediaRun = useMemo(() => {
-    if (!streaming || !trackedMediaRunKey) return false;
-    const runId = latestAssistantRunId(displayMessages);
-    return Boolean(runId && trackedMediaRunKey.split(',').includes(runId));
-  }, [displayMessages, streaming, trackedMediaRunKey]);
+  const latestMediaMessage = latestAssistantWithRun(displayMessages);
+  const lastLiveMediaRunRef = useRef<string | null>(null);
+  if (streaming && latestMediaMessage?.runId) lastLiveMediaRunRef.current = latestMediaMessage.runId;
+  const liveMediaRunId = latestMediaMessage?.runId === lastLiveMediaRunRef.current ? latestMediaMessage.runId : null;
+  const liveMediaMessageId = liveMediaRunId ? latestMediaMessage?.id : null;
+  const liveMediaRun = streaming && !!liveMediaRunId && trackedMediaRunKey.split(',').includes(liveMediaRunId);
   const [projectMediaTasks, setProjectMediaTasks] = useState<ProjectMediaTask[]>([]);
   /*
    * Runs whose media work this pane actually watched happen. Only those have a
@@ -1549,6 +1588,12 @@ export function ChatPane({
       try {
         const response = await fetchProjectMediaTasks(projectId, workspaceContext);
         if (canceled) return;
+        if (liveMediaMessageId && liveMediaRunId && onMediaFundingFailure) {
+          const refused = response.tasks.find((task) => task.runId === liveMediaRunId && task.status === 'failed'
+            && (task.surface === 'image' || task.surface === 'video') && task.model?.startsWith('vela/')
+            && task.error?.status === 402);
+          if (refused?.model && refused.error) onMediaFundingFailure(liveMediaMessageId, refused.model.slice('vela/'.length), refused.error);
+        }
         const relevant = response.tasks
           .filter((task) => task.surface === 'image' && task.runId && trackedRunIds.has(task.runId))
           .sort(byMediaTaskCreationOrder);
@@ -1610,7 +1655,7 @@ export function ChatPane({
       canceled = true;
       if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [liveMediaRun, projectId, trackedMediaRunKey, workspaceContext]);
+  }, [liveMediaRun, liveMediaRunId, liveMediaMessageId, onMediaFundingFailure, projectId, trackedMediaRunKey, workspaceContext]);
   const mediaTasksByRunId = useMemo(() => {
     const grouped = new Map<string, ProjectMediaTask[]>();
     for (const task of projectMediaTasks) {
@@ -2000,7 +2045,14 @@ export function ChatPane({
   const [scrolledFromBottom, setScrolledFromBottom] = useState(false);
   // SDF liquid-glass refraction on the jump pill (frosted fallback via CSS).
   const jumpBtnGlassRef = useLiquidGlass<HTMLButtonElement>({ strength: 0.2 });
-  const [composerPortalTarget, setComposerPortalTarget] = useState<HTMLElement | null>(null);
+  // Resolved in the initializer, not in an effect: with the target known at
+  // mount, the layout effects below measure the slot and portal the composer
+  // before the first paint. Resolving it after paint drew the composer in-flow
+  // for one frame first — 12px lower and with the in-flow send button — on
+  // every mount of this pane (OPEND-3334).
+  const [composerPortalTarget] = useState<HTMLElement | null>(() =>
+    typeof document === 'undefined' ? null : document.body,
+  );
   const [composerPortalRect, setComposerPortalRect] = useState<{
     left: number;
     width: number;
@@ -2240,12 +2292,8 @@ export function ChatPane({
     }
     if (onConsumeAmrAuthRetryContinuation(amrAuthRetryContinuation)) {
       amrAuthRetrySignedOutWitnessRef.current = null;
-      onRetry(
-        retryAssistant,
-        retryAssistant.agentId === 'amr'
-          ? 'authorize_and_retry'
-          : 'switch_runtime_retry',
-      );
+      // Authentication restores the conversation, not execution permission.
+      // The user retries explicitly once the account and Workspace are ready.
     }
   }, [
     activeConversationId,
@@ -2432,9 +2480,9 @@ export function ChatPane({
    * 这一轮**确实到了终态失败**。
    *
    * `retryAssistant` 本身就是这个判据:它走
-   * `isRetryableAssistantTerminalFailure`,既认进程级 `runStatus:'failed'`,
-   * 也认「进程成了、东西没交出来」的 `no_result` / `delivery_failed` ——
-   * 恢复入口这一族本来就共用它当锚点,兜底卡没有理由另立一套。
+   * `isRetryableAssistantTerminalFailure`,只认运行记录的 `runStatus:'failed'`
+   * (P0-24:产物有没有交出来不改变本轮状态)—— 恢复入口这一族本来就共用它当锚点,
+   * 兜底卡没有理由另立一套。
    */
   const turnEndedInTerminalFailure = !!retryAssistant && !failedTurnIsAnEmptyResponse;
   const cardDescription = resolveRunErrorCardDescription({
@@ -2462,8 +2510,13 @@ export function ChatPane({
     }
     return null;
   })();
+  const failedKey = keyRecharge && errorSourceAssistantId === retryAssistant?.id ? keyRecharge : undefined;
   const displayError = (() => {
     if (accessErrorCopy) return t(accessErrorCopy.messageKey);
+    if (failedKey) return [currentGlobalError, t('chat.velaKeyBillingReturn')].filter(Boolean).join(' ');
+    if (failedRunErrorEvent?.code === 'PROVIDER_PAYMENT_REQUIRED') {
+      return failedRunErrorEvent.detail || t(RUN_FAILURE_FALLBACK_MESSAGE_KEY);
+    }
     switch (cardDescription.render) {
       case 'none': return null;
       case 'mapped': return t(cardDescription.messageKey, runFailureCopyVars);
@@ -2483,6 +2536,12 @@ export function ChatPane({
   const displayErrorTitle = accessErrorCopy
     ? t(accessErrorCopy.titleKey)
     : t(runFailureUi?.titleKey ?? 'chat.runError.title.generic', runFailureCopyVars);
+  const frozenConcurrencyCardAudience = amrConcurrencyCardEligible
+    ? (amrConcurrencyCardAudience
+      ?? (!accessErrorCopy && displayError && retryAssistant?.agentId === 'amr'
+        && runFailureUi?.titleKey === 'chat.runError.title.membershipConcurrencyLimit'
+        ? amrBalanceAudience : null))
+    : null;
   /*
    * 这张顶层报错卡代表**哪一轮**。
    *
@@ -2504,7 +2563,7 @@ export function ChatPane({
   const failedRunUsesCloud = retryAssistant?.agentId === 'amr';
   const showCloudRetry = Boolean(retryAssistant && failedRunUsesCloud && onRetry);
   const showCloudSwitchCta = Boolean(
-    retryAssistant && !failedRunUsesCloud
+    retryAssistant && !failedRunUsesCloud && !failedKey
     && (onSwitchToAmrAndRetry || onOpenAmrSettings),
   );
   const [supportDialogOpen, setSupportDialogOpen] = useState(false);
@@ -2518,11 +2577,8 @@ export function ChatPane({
       resolvedDeviceId: getResolvedDeviceId(),
       installationId: config?.installationId,
     });
-    window.open(
-      attributedAmrUrl(amrPlansUrlForProfile(amrProfile), attribution, deviceId),
-      '_blank',
-      'noopener,noreferrer',
-    );
+    void openExternalUrl(
+      attributedAmrUrl(amrPlansUrlForProfile(amrProfile), attribution, deviceId));
   }, [amrProfile, analytics.track, config?.installationId, config?.telemetry?.metrics]);
   const visibleRecoveryActionTypes = useMemo(() => {
     const actions: TrackingRunRecoveryActionType[] = [];
@@ -2736,6 +2792,25 @@ export function ChatPane({
     resetWheelWitness();
   }, [activeConversationId]);
 
+  /*
+   * 换会话 = 把滚动自愈(踢一帧 / 观察一格 / JS 接管)从这个节点上解下来。
+   *
+   * `.chat-log` 这个 div 不带 conversation key,换会话时 React 复用同一个 DOM 节点,
+   * 所以滚动冻结探针和接管模块在节点层面看不到任何「会话变了」的信号:上一条会话
+   * 里判出来的冻结会一直接管下一条**健康**会话的滚轮和键盘;探针又是「一块 surface
+   * 只报一次」,新会话真冻结了也再发不出信号。这一行两件事一起做:接管解除,探针
+   * 在下一个 scroll 事件上重新挂一块新 surface(新 probe_id、新的上报额度)。
+   * cleanup 里再调一次:面板卸载(切标签页、换路由)会把节点直接拿走而不换会话,
+   * 探针要到下一个 scroll 事件才会发现节点没了 —— 一个不存在的节点永远不会发。
+   * 判据:`tests/components/ChatPane.scroll-takeover-release.test.tsx`。
+   */
+  useEffect(() => {
+    releaseChatScrollTakeover();
+    return () => {
+      releaseChatScrollTakeover();
+    };
+  }, [activeConversationId]);
+
   // ChatComposer's internal `seededRef` latches after the first
   // non-empty `initialDraft`, so a parent setting `initialDraft` back
   // to `undefined` will not flow into the composer's draft state. When
@@ -2763,6 +2838,16 @@ export function ChatPane({
     lastDraftSignalNonceRef.current = composerDraftSignal.nonce;
     composerRef.current?.setDraft(composerDraftSignal.text);
   }, [composerDraftSignal]);
+
+  const lastRejectedSendRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!rejectedComposerSend || lastRejectedSendRef.current === rejectedComposerSend.nonce) return;
+    lastRejectedSendRef.current = rejectedComposerSend.nonce;
+    const restored = composerRef.current?.restoreDraft({
+      ...rejectedComposerSend, quotes: rejectedComposerSend.meta?.quotes ?? [], onlyIfEmpty: true,
+    }) === true;
+    onRejectedComposerSendRestored?.(rejectedComposerSend.nonce, restored);
+  }, [rejectedComposerSend, onRejectedComposerSendRestored]);
 
   // Library "optimize design system" hand-off: when the user pushed selected
   // assets into this project's design system from the Library, pre-fill the
@@ -3974,11 +4059,6 @@ export function ChatPane({
     syncFollowState();
   }
 
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    setComposerPortalTarget(document.body);
-  }, []);
-
   useLayoutEffect(() => {
     if (tab !== 'chat') {
       setComposerPortalRect(null);
@@ -4518,7 +4598,10 @@ export function ChatPane({
                   }}
                   highlightedUserMessageId={chatRailHighlightedMessageId}
                 />
-                {displayError ? (
+                {frozenConcurrencyCardAudience ? (
+                  <UpgradeCard balanceUsd={0} concurrencyAudience={frozenConcurrencyCardAudience}
+                    onUpgrade={onAmrConcurrencyUpgrade} />
+                ) : displayError ? (
                   /*
                    * 报错卡(稿子组件 19)。终于接回产品 —— 之前 `RunErrorCard` 抽出来了
                    * 却只有验收陈列页在用,产品这一格仍是 `UserActionCard`:
@@ -4560,6 +4643,11 @@ export function ChatPane({
                           >
                             <Icon name="refresh" size={11} />
                             {t(retryLabelKey)}
+                          </RunErrorCardAction>
+                        ) : null}
+                        {failedKey?.url && !accessErrorCopy ? (
+                          <RunErrorCardAction type="button" variant="primary" onClick={() => void openExternalTarget(failedKey.url!)}>
+                            {t('chat.amrError.rechargeCta')}
                           </RunErrorCardAction>
                         ) : null}
                         {showCloudSwitchCta ? (
@@ -4766,7 +4854,6 @@ export function ChatPane({
                    */
                   <div
                     {...chatSeam('chat-composer-fixed-layer')}
-                    data-composer-layer-hidden={composerLayerHidden ? '' : undefined}
                     ref={composerLayerRef}
                     data-chat-panel-top={composerPortalRect.top}
                     style={{
@@ -5298,7 +5385,7 @@ function ChatRows({
   /** 那一轮的卡在余额归零时按谁在看说话(S15),见 `ChatPane.amrBalanceAudience`。 */
   lowBalanceTurnCardAudience?: 'owner' | 'member';
   /** 升级卡那颗按钮。落点由宿主决定,和流水末尾那张同一个 handler。 */
-  onLowBalanceTurnCardUpgrade?: () => void;
+  onLowBalanceTurnCardUpgrade?: (messageId?: string) => void;
   onResendUserMessage?: (message: ChatMessage) => void;
   /** 生图失败格的「重试」—— 见 ChatPane 的 handleRetryImage(D59) */
   onRetryImage?: (row: { total: number; done: number; failed: number }, index: number) => void;
@@ -5382,6 +5469,8 @@ function ChatRows({
     () => previousTodosByAssistantMessageId(messages),
     [messages],
   );
+  const taskRecordContext = useMemo(() => ({mediaTasksByRunId,previousTodosByMessageId}),
+    [mediaTasksByRunId,previousTodosByMessageId]);
   const assistantRoleByMessageId = useMemo(() => {
     const byMessageId = new Map<string, boolean>();
     let previousAssistantIdentity: string | null = null;
@@ -5439,6 +5528,8 @@ function ChatRows({
     const assistantRow = (
       <AssistantMessage
         message={m}
+        taskPresentation={(m as PresentedChatMessage).taskPresentation}
+        taskRecordContext={(m as PresentedChatMessage).taskPresentation?.owner ? taskRecordContext : undefined}
         streaming={messageStreaming}
         projectId={projectId}
         projectKind={projectKindForTracking}
@@ -5551,7 +5642,7 @@ function ChatRows({
         {assistantRow}
         <UpgradeCard
           balanceUsd={turnBalanceUsd}
-          onUpgrade={onLowBalanceTurnCardUpgrade}
+          onUpgrade={onLowBalanceTurnCardUpgrade ? () => onLowBalanceTurnCardUpgrade(m.id) : undefined}
           pausedAudience={lowBalanceTurnCardAudience}
         />
       </>
@@ -6426,19 +6517,21 @@ function isFinishedTurn(message: ChatMessage): boolean {
 function archiveLowBalanceTurnCard(
   archive: Map<string, number>,
   input: {
-    messages: ChatMessage[];
+    messages: FoldedChatMessage[];
     anchorMessageId: string | null | undefined;
     balanceUsd: number | null | undefined;
   },
 ): void {
   const { anchorMessageId, balanceUsd } = input;
   if (!anchorMessageId || balanceUsd == null) return;
-  const anchor = input.messages.find((message) => message.id === anchorMessageId);
+  const anchor = input.messages.find((message) =>
+    message.id === anchorMessageId || message.foldedMessageIds?.includes(anchorMessageId),
+  );
   // 锚点不在这条会话里 = 切走了 / 那一轮被收回了。既然挂不上去,就不画 ——
   // 退回流水末尾会把一份别的会话的读数扣在这条会话的最后一轮头上。
   if (!anchor || anchor.role !== 'assistant') return;
   if (!isFinishedTurn(anchor)) return;
-  archive.set(anchorMessageId, balanceUsd);
+  archive.set(anchor.id, balanceUsd);
 }
 
 /**
@@ -6932,7 +7025,9 @@ const UserMessage = memo(UserMessageImpl);
           const openable = !!onRequestOpenFile;
           const handleOpen = openable ? () => onRequestOpenFile?.(openName) : undefined;
           const label = openable ? t('chat.openFile', { name: baseName }) : a.path;
-          return a.kind === 'image' && projectId ? (
+          // A staged file that is not in the project yet previews itself.
+          const localPreviewUrl = attachmentLocalPreviewUrl(a);
+          return a.kind === 'image' && (projectId || localPreviewUrl) ? (
             <button
               type="button"
               key={a.path}
@@ -6945,7 +7040,7 @@ const UserMessage = memo(UserMessageImpl);
               <span className="msg-att-ph">
                 <img
                   className="msg-att-mini"
-                  src={projectRawUrl(projectId, a.path, workspaceContext)}
+                  src={localPreviewUrl ?? projectRawUrl(projectId ?? '', a.path, workspaceContext)}
                   alt=""
                 />
               </span>

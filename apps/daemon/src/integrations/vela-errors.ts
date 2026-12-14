@@ -1,6 +1,7 @@
 import {
   DEFAULT_VELA_CONSOLE_ORIGIN,
   resolveEffectiveVelaConsoleOrigin,
+  velaConsoleForLink,
 } from './vela-console-origin.js';
 
 type EnvMap = NodeJS.ProcessEnv | Record<string, string | undefined>;
@@ -15,6 +16,9 @@ export interface AmrAccountFailure {
   message: string;
   action: 'relogin' | 'recharge' | 'upgrade';
   actionUrl?: string;
+  billingReason?: string;
+  rechargeUrl?: string;
+  status?: number;
 }
 
 export interface AmrAccountFailureSignal {
@@ -209,7 +213,11 @@ export function classifyAmrAccountFailureDetails(
     typeof details.accountAction === 'string' ? details.accountAction.toLowerCase() : '';
 
   if (code === 'insufficient_balance' || accountAction === 'recharge') {
-    return insufficientBalanceFailure(configuredEnv);
+    const failure = insufficientBalanceFailure(configuredEnv);
+    if (typeof details.billingReason === 'string') failure.billingReason = details.billingReason;
+    if (typeof details.rechargeUrl === 'string') failure.rechargeUrl = details.rechargeUrl;
+    if (typeof details.statusCode === 'number') failure.status = details.statusCode;
+    return failure;
   }
 
   if (code === 'tier_model_not_entitled') {
@@ -248,7 +256,12 @@ export function classifyAmrAccountFailureSignal(
   configuredEnv: EnvMap = {},
 ): AmrAccountFailure | null {
   const structured = classifyAmrAccountFailureDetails(signal.details, configuredEnv);
-  if (structured) return structured;
+  if (structured) {
+    if (structured.billingReason || structured.rechargeUrl || structured.status === 402) {
+      structured.message = stringPart(signal.errorMessage) || stringPart(signal.message) || structured.message;
+    }
+    return structured;
+  }
 
   const primaryText = [
     stringPart(signal.message),
@@ -328,5 +341,50 @@ export function amrAccountFailureDetails(failure: AmrAccountFailure) {
     kind: 'amr_account',
     action: failure.action,
     ...(failure.actionUrl ? { actionUrl: failure.actionUrl } : {}),
+    ...(failure.billingReason ? { billingReason: failure.billingReason } : {}),
+    ...(failure.rechargeUrl ? { rechargeUrl: failure.rechargeUrl } : {}),
+    ...(failure.status !== undefined ? { status: failure.status } : {}),
   };
+}
+
+
+/** OpenCode's APIError carries the original provider response in data.responseBody. */
+export function velaKeyBalanceError(baseUrl: string, raw: string) {
+  const consoleBase = velaConsoleForLink(baseUrl);
+  if (!consoleBase) return null;
+  try {
+    const data = JSON.parse(raw)?.error?.data;
+    if (data?.statusCode !== 402) return null;
+    const error = JSON.parse(data.responseBody)?.error;
+    if (error?.code !== 'insufficient_balance' && error?.type !== 'insufficient_balance') return null;
+    const details = error.details;
+    const dashboard = new URL(consoleBase.replace(/\/+$/, '') + '/dashboard');
+    const rechargeUrl = typeof details?.recharge_url === 'string' ? details.recharge_url : '';
+    const returnedUrl = URL.parse(rechargeUrl);
+    // Link reports the Key's authenticated workspace separately from the destination.
+    const workspaceId = typeof details?.workspace_id === 'string' ? details.workspace_id : '';
+    const targetWorkspaceIds = returnedUrl?.searchParams.getAll('workspaceId');
+    const validTarget = workspaceId && targetWorkspaceIds?.length === 1 && targetWorkspaceIds[0] === workspaceId
+      && returnedUrl && !returnedUrl.username && !returnedUrl.password
+      && returnedUrl.origin === dashboard.origin && returnedUrl.pathname === dashboard.pathname
+      && returnedUrl.searchParams.get('billing') === 'recharge';
+    if (validTarget) {
+      dashboard.searchParams.set('workspaceId', workspaceId);
+      dashboard.searchParams.set('billing', 'recharge');
+    }
+    const originalMessage = typeof error.message === 'string' ? error.message : String(data.message || 'Insufficient balance');
+    const message = !validTarget && rechargeUrl
+      ? originalMessage.replaceAll(rechargeUrl, '').trim() || 'Insufficient balance'
+      : originalMessage;
+    return {
+      message,
+      details: {
+        kind: 'vela_key_balance', status: 402,
+        ...(typeof details?.billing_reason === 'string' ? { billingReason: details.billing_reason } : {}),
+        ...(validTarget ? { rechargeUrl: dashboard.href } : {}),
+      },
+    };
+  } catch {
+    return null;
+  }
 }

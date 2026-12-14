@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EntrySettingsMenu } from '../../src/components/EntrySettingsMenu';
-import { I18nProvider } from '../../src/i18n';
+import { I18nProvider, type Locale } from '../../src/i18n';
 import type { AppConfig } from '../../src/types';
+
+const { track } = vi.hoisted(() => ({ track: vi.fn() }));
 
 vi.mock('../../src/analytics/provider', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/analytics/provider')>();
-  return { ...actual, useAnalytics: () => ({ track: vi.fn() }) };
+  return { ...actual, useAnalytics: () => ({ track }) };
 });
 
 const originalFetch = globalThis.fetch;
@@ -36,9 +38,9 @@ function baseConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   } as AppConfig;
 }
 
-function renderMenu() {
+function renderMenu(locale: Locale = 'en') {
   return render(
-    <I18nProvider initial="en">
+    <I18nProvider initial={locale}>
       <EntrySettingsMenu
         config={baseConfig()}
         onOpenSettings={vi.fn()}
@@ -48,6 +50,7 @@ function renderMenu() {
 }
 
 beforeEach(() => {
+  track.mockClear();
   globalThis.fetch = vi.fn(async () => jsonResponse({})) as typeof fetch;
 });
 
@@ -58,6 +61,39 @@ afterEach(() => {
 });
 
 describe('EntrySettingsMenu language picker a11y', () => {
+  it.each(['zh-CN', 'zh-TW'] as const)('%s offers Discord with presence counts and join_discord tracking', async (locale) => {
+    globalThis.fetch = vi.fn(async () => jsonResponse({ onlineCount: 123, memberCount: 456 })) as typeof fetch;
+    renderMenu(locale);
+    fireEvent.click(screen.getByTestId('entry-settings-menu-trigger'));
+    const link = screen.getByRole('menuitem', { name: /加入 Discord/ });
+    expect(link.getAttribute('href')).toBe('https://discord.gg/mHAjSMV6gz');
+    expect(link.getAttribute('data-community-platform')).toBe('discord');
+    await screen.findByText(locale === 'zh-CN' ? '123 在线' : '123 在線');
+    fireEvent.click(link);
+    expect(track).toHaveBeenCalledWith('ui_click', expect.objectContaining({ element: 'join_discord', area: 'settings_popover' }), undefined);
+    expect(track.mock.calls.filter(([, props]) => props?.element === 'join_discord')).toHaveLength(1);
+  });
+
+  it('keeps Discord when changing English to Chinese and back', async () => {
+    globalThis.fetch = vi.fn(async () => jsonResponse({ onlineCount: 123, memberCount: 456 })) as typeof fetch;
+    renderMenu();
+    fireEvent.click(screen.getByTestId('entry-settings-menu-trigger'));
+    await screen.findByText('123 online');
+    expect(screen.getByRole('menuitem', { name: /Join Discord/ }).getAttribute('href')).toBe('https://discord.gg/mHAjSMV6gz');
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'English' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: '简体中文' }));
+    fireEvent.click(screen.getByTestId('entry-settings-menu-trigger'));
+    expect(screen.getByRole('menuitem', { name: /加入 Discord/ }).getAttribute('data-community-platform')).toBe('discord');
+    await screen.findByText('123 在线');
+
+    fireEvent.click(screen.getByRole('menuitem', { name: '简体中文' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'English' }));
+    fireEvent.click(screen.getByTestId('entry-settings-menu-trigger'));
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: /Join Discord/ }).getAttribute('data-community-platform')).toBe('discord'));
+    expect(screen.getByText('123 online')).not.toBeNull();
+  });
+
   it('keeps one consistent menu model and hides the collapsed locale list from a11y/focus', () => {
     const { container } = renderMenu();
     fireEvent.click(screen.getByTestId('entry-settings-menu-trigger'));

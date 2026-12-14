@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EntryNavRail, resetWorkspaceDirectoryCache } from '../../src/components/EntryNavRail';
 import { WORKSPACE_CHROME_ACCOUNT_ACTIONS_ID } from '../../src/components/workspaceChromeActions';
 import { resetProjectRunStatusStore } from '../../src/hooks/useProjectRunStatuses';
-import { I18nProvider } from '../../src/i18n';
+import { I18nProvider, type Locale } from '../../src/i18n';
 
 const SOCIAL_LINKS = [
   { href: 'https://discord.gg/mHAjSMV6gz', label: 'Join our Discord for free credits' },
@@ -52,9 +52,9 @@ function stubFetch() {
   );
 }
 
-function renderRail(context: WorkspaceCollabContext | null) {
+function renderRail(context: WorkspaceCollabContext | null, locale: Locale = 'en') {
   return render(
-    <I18nProvider initial="en">
+    <I18nProvider initial={locale}>
       <EntryNavRail
         view="home"
         onViewChange={() => {}}
@@ -118,6 +118,21 @@ function expectIconOnlySocialRow(row: HTMLElement) {
 }
 
 describe('OPEND-3180 — icon-only social links at the rail foot', () => {
+  it.each(['zh-CN', 'zh-TW'] as const)('%s uses the Discord icon and invitation in both account states', async (locale) => {
+    for (const context of [null, teamContext()]) {
+      const view = renderRail(context, locale);
+      await act(async () => {});
+      const link = screen.getByTestId('entry-nav-rail-discord');
+      expect(link.getAttribute('href')).toBe('https://discord.gg/mHAjSMV6gz');
+      expect(link.getAttribute('aria-label')).toBe('加入 OpenDesign Discord');
+      expect(link.getAttribute('data-tooltip')).toBe(link.getAttribute('aria-label'));
+      expect(link.getAttribute('data-community-platform')).toBe('discord');
+      expect(link.querySelector('svg')).not.toBeNull();
+      expect(visibleText(link)).toBe('');
+      view.unmount();
+    }
+  });
+
   it('signed in: the account dock shows Discord / X / mail as icons with tooltips', async () => {
     renderRail(teamContext());
     await act(async () => {});

@@ -1,3 +1,4 @@
+import { requestAmrModelCatalog } from '../runtime/amr-funding-feedback';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, Dispatch, SetStateAction } from 'react';
 import { Button, VisuallyHidden } from '@open-design/components';
@@ -68,6 +69,7 @@ import {
 import { ExportDiagnosticsRow } from './ExportDiagnosticsButton';
 import { Icon } from './Icon';
 import { LabsSection } from './LabsSection';
+import { LABS_EXPERIMENTS } from './labs-experiments';
 import { defaultAgentModelId, effectiveAgentModelChoice } from './agentModelSelection';
 import {
   CUSTOM_MODEL_SENTINEL,
@@ -1637,7 +1639,11 @@ export function SettingsDialog({
       ? { [initial.apiProtocol ?? 'anthropic']: byokProviderKeyForConfig(initial) }
       : {},
   );
-  const [activeSection, setActiveSection] = useState<SettingsSection>(() => normalizeSettingsSection(initialSection));
+  const labsExperiments = LABS_EXPERIMENTS;
+  const hasLabsExperiments = labsExperiments.length > 0;
+  const [requestedSection, setActiveSection] = useState<SettingsSection>(() => normalizeSettingsSection(initialSection));
+  // Resolve synchronously so headings, content and analytics never see an empty Labs page.
+  const activeSection = requestedSection === 'labs' && !hasLabsExperiments ? 'general' : requestedSection;
   // Workspace region gating (E-frontend, D4.3). One shared read of the workspace
   // context; the Workspace section only renders for a team workspace whose
   // viewer may see workspace settings. Gate on the folded permission bits,
@@ -2060,6 +2066,12 @@ export function SettingsDialog({
   useEffect(() => {
     setActiveSection(normalizeSettingsSection(initialSection));
   }, [initialSection]);
+
+  useEffect(() => {
+    if (!hasLabsExperiments && requestedSection === 'labs') {
+      setActiveSection((current) => current === 'labs' ? 'general' : current);
+    }
+  }, [hasLabsExperiments, requestedSection]);
 
   // settings_view — fires whenever the active section changes (and once on
   // mount). Keying the fire on a section+section-string lets us dedupe
@@ -4130,6 +4142,9 @@ export function SettingsDialog({
                   // vendors — every other agent's model list is one
                   // provider's own raw ids, which the company heuristic
                   // would otherwise split into misleading fake "companies".
+                  onClick={selected.id === 'amr' ? (event) => {
+                    if (event.currentTarget.getAttribute('aria-expanded') !== 'true') requestAmrModelCatalog();
+                  } : undefined}
                   groupByCompany={selected.id === 'amr'}
                   models={modelsForSelect!}
                   onChange={(nextValue) => {
@@ -4396,17 +4411,19 @@ export function SettingsDialog({
                 <small>{t('settings.generalHint')}</small>
               </span>
             </button>
-            <button
-              type="button"
-              className={`settings-nav-item${activeSection === 'labs' ? ' active' : ''}`}
-              onClick={() => setActiveSection('labs')}
-            >
-              <Icon name="sparkles" size={18} />
-              <span>
-                <strong>{t('labs.title')}</strong>
-                <small>{t('labs.navHint')}</small>
-              </span>
-            </button>
+            {hasLabsExperiments ? (
+              <button
+                type="button"
+                className={`settings-nav-item${activeSection === 'labs' ? ' active' : ''}`}
+                onClick={() => setActiveSection('labs')}
+              >
+                <Icon name="sparkles" size={18} />
+                <span>
+                  <strong>{t('labs.title')}</strong>
+                  <small>{t('labs.navHint')}</small>
+                </span>
+              </button>
+            ) : null}
             <button
               type="button"
               className={`settings-nav-item${activeSection === 'instructions' ? ' active' : ''}`}
@@ -5072,6 +5089,7 @@ export function SettingsDialog({
                                         hideSignedOutStatus
                                         hideSignedInStatus
                                         initialStatus={amrCardStatus}
+                                        workspaceId={workspaceContext?.workspaceId}
                                         skipInitialRefresh
                                         signInLabel={t('entry.cloudCreditsCta')}
                                         signInIcon="log-in"
@@ -6037,7 +6055,7 @@ export function SettingsDialog({
           ) : null}
 
           {activeSection === 'labs' ? (
-            <LabsSection autosave={labsAutosave} />
+            <LabsSection experiments={labsExperiments} autosave={labsAutosave} />
           ) : null}
 
           {activeSection === 'designSystems' ? (
