@@ -1,0 +1,14 @@
+{
+  "expectedHeading": "Product preview",
+  "fixture": "https://preview.example.test/product-preview",
+  "public": {
+    "status": 200,
+    "finalOrigin": "https://preview.example.test",
+    "outcome": "ready"
+  },
+  "signIn": {
+    "status": 200,
+    "finalOrigin": "https://preview.example.test",
+    "outcome": "sign-in-required"
+  }
+}
