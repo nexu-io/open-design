@@ -1,3 +1,4 @@
+import { runSseEventToPersistedAgentEvent } from '../../src/runtimes/chat-run-messages.js';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -486,6 +487,16 @@ describe('manual Vela Key billing response', () => {
       responseBody: JSON.stringify({ error: { code: 'insufficient_balance', message: errorMessage,
         details: { billing_reason: 'insufficient_balance', recharge_url: rechargeUrl, workspace_id: workspaceId } } }),
     } },
+  });
+
+  it('persists only the validated recharge action for a manual key failure', () => {
+    for (const url of [target, 'https://example.org/dashboard?workspaceId=key-workspace&billing=recharge']) {
+      const wallet = velaKeyBalanceError(link, frame(url, 'key-workspace'));
+      const code = 'AMR_INSUFFICIENT_BALANCE';
+      expect(runSseEventToPersistedAgentEvent('error', { error: { code, ...wallet } })).toEqual({
+        kind: 'status', label: 'error', code, detail: message, keyRecharge: url === target ? { url } : {},
+      });
+    }
   });
 
   it('uses the key endpoint and its workspace when the desktop is set to test', () => {

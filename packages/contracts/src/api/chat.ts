@@ -1044,6 +1044,20 @@ export interface AgentEventPayloadTruncation {
   originalBytes: number;
 }
 
+export interface KeyRecharge {
+  /** Absent when the daemon could not verify a dashboard for the key's workspace. */
+  url?: string;
+}
+
+/** Only carry the manual-key recovery action, never the provider's raw error details. */
+export function keyRechargeFromError(error: { code?: unknown; details?: unknown }): KeyRecharge | undefined {
+  const details = error.details;
+  if (error.code !== 'AMR_INSUFFICIENT_BALANCE' || !details || typeof details !== 'object'
+    || !('kind' in details) || details.kind !== 'vela_key_balance'
+    || !('status' in details) || details.status !== 402) return undefined;
+  return 'rechargeUrl' in details && typeof details.rechargeUrl === 'string' ? { url: details.rechargeUrl } : {};
+}
+
 export type PersistedAgentEvent =
   // `code` carries the structured API error code for `label: 'error'`
   // status events (e.g. AGENT_AUTH_REQUIRED, RATE_LIMITED). Clients use it to
@@ -1075,6 +1089,7 @@ export type PersistedAgentEvent =
        * Absent when the run wrote no stderr.
        */
       stderrTail?: string;
+      keyRecharge?: KeyRecharge;
       /**
        * `code: 'AMR_INSUFFICIENT_BALANCE'` only. The USD wallet balance read
        * for the turn this error ended — **the reading, archived**, not a live

@@ -156,6 +156,7 @@ import {
 } from './amrLoginPolling';
 import {
   amrPlansUrlForProfile,
+  restoredKeyRechargeUrl,
   daemonFailureVerdictFrom,
   failureCardHandedToAmrBalanceCard,
   formatModelWindowRetryAt,
@@ -2510,10 +2511,14 @@ export function ChatPane({
     }
     return null;
   })();
-  const failedKey = keyRecharge && errorSourceAssistantId === retryAssistant?.id ? keyRecharge : undefined;
+  const savedKey = failedRunErrorEvent?.code === 'AMR_INSUFFICIENT_BALANCE'
+    && retryAssistant?.agentId === 'byok-opencode' ? failedRunErrorEvent.keyRecharge : undefined;
+  const failedKey = keyRecharge && errorSourceAssistantId === retryAssistant?.id
+    ? keyRecharge
+    : savedKey ? { url: restoredKeyRechargeUrl(savedKey.url) } : undefined;
   const displayError = (() => {
     if (accessErrorCopy) return t(accessErrorCopy.messageKey);
-    if (failedKey) return [currentGlobalError, t('chat.velaKeyBillingReturn')].filter(Boolean).join(' ');
+    if (failedKey) return [currentGlobalError ?? failedRunErrorEvent?.detail, t('chat.velaKeyBillingReturn')].filter(Boolean).join(' ');
     if (failedRunErrorEvent?.code === 'PROVIDER_PAYMENT_REQUIRED') {
       return failedRunErrorEvent.detail || t(RUN_FAILURE_FALLBACK_MESSAGE_KEY);
     }

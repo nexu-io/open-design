@@ -1,6 +1,6 @@
 import { performance } from 'node:perf_hooks';
 import type Database from 'better-sqlite3';
-import type { PersistedAgentEvent } from '@open-design/contracts';
+import { keyRechargeFromError, type PersistedAgentEvent } from '@open-design/contracts';
 import { MAX_ARTIFACT_FOCUS_SHOW, MAX_NEXT_STEP_SUGGESTIONS } from '@open-design/contracts';
 import type { RunFinishedProps } from '@open-design/contracts/analytics';
 import {
@@ -476,6 +476,7 @@ function unboundedPersistedAgentEvent(
         : '';
     // The stderr tail rides along so a reloaded conversation shows the same
     // original cause the live stream did (see withFailureStderrTail).
+    const keyRecharge = keyRechargeFromError(error);
     const stderrTail = typeof record.stderrTail === 'string' ? record.stderrTail.trim() : '';
     return {
       kind: 'status',
@@ -483,6 +484,7 @@ function unboundedPersistedAgentEvent(
       ...(message ? { detail: message } : {}),
       ...(typeof error.code === 'string' ? { code: error.code } : {}),
       ...(stderrTail ? { stderrTail } : {}),
+      ...(keyRecharge ? { keyRecharge } : {}),
     };
   }
   if (event !== 'agent') return null;
