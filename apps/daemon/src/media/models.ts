@@ -80,7 +80,7 @@ export const MEDIA_PROVIDERS: MediaProvider[] = [
     supportsCustomModel: true,
     customModelPlaceholder: 'gpt-image-2 or dall-e-3',
   },
-  { id: 'atlascloud', label: 'Atlas Cloud', hint: 'FLUX / Seedance and any other model from the Atlas Cloud image + video catalogue', integrated: true, credentialsRequired: true, settingsVisible: true, defaultBaseUrl: 'https://api.atlascloud.ai', docsUrl: 'https://www.atlascloud.ai/docs', supportsCustomModel: true },
+  { id: 'atlascloud', label: 'Atlas Cloud', hint: 'FLUX / Seedance and any other model from the Atlas Cloud image + video catalogue', integrated: true, credentialsRequired: true, settingsVisible: true, defaultBaseUrl: 'https://api.atlascloud.ai', docsUrl: 'https://www.atlascloud.ai/docs?utm_source=github&utm_medium=link&utm_campaign=open-design', supportsCustomModel: true },
   { id: 'tavily', label: 'Tavily Search', hint: 'Agent-callable web research', integrated: true, defaultBaseUrl: 'https://api.tavily.com' },
   { id: 'stub', label: 'Stub (placeholder)', hint: 'Deterministic local placeholder bytes', integrated: true },
 ];

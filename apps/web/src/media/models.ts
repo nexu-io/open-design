@@ -279,7 +279,7 @@ export const MEDIA_PROVIDERS: MediaProvider[] = [
     credentialsRequired: true,
     settingsVisible: true,
     defaultBaseUrl: 'https://api.atlascloud.ai',
-    docsUrl: 'https://www.atlascloud.ai/docs',
+    docsUrl: 'https://www.atlascloud.ai/docs?utm_source=github&utm_medium=link&utm_campaign=open-design',
     supportsCustomModel: true,
     customModelPlaceholder: 'atlascloud/black-forest-labs/flux-dev',
   },
