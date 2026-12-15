@@ -1,0 +1,16 @@
+.git
+.github
+.DS_Store
+**/node_modules
+**/dist
+**/.next
+**/.tmp
+**/.od
+**/.ocd
+**/coverage
+**/.env*
+**/*.log
+**/*.tsbuildinfo
+**/.claude-sessions
+**/.cursor
+**/.task

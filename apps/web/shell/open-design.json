@@ -1,0 +1,18 @@
+{
+  "specVersion": "1",
+  "name": "design",
+  "title": "OpenDesign",
+  "version": "0.27.4",
+  "od": {
+    "kind": "product",
+    "capabilities": ["session@1", "chrome@1", "i18n@1", "tracking@1", "storage@1"],
+    "app": {
+      "mount": { "expose": "./App", "version": "1" },
+      "nav": [
+        { "path": "/", "label": "Design Studio", "label_i18n": { "zh-CN": "设计工作室" } },
+        { "path": "/projects", "label": "Projects", "label_i18n": { "zh-CN": "项目" } },
+        { "path": "/design-systems", "label": "Design systems", "label_i18n": { "zh-CN": "设计系统" } }
+      ]
+    }
+  }
+}

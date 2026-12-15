@@ -1,3 +1,4 @@
+import { workbenchHost } from '../platform/hosted-runtime';
 import { openExternalUrl } from "../providers/registry";
 import type { TouchpointStaticAction } from "./touchpoint-static-actions";
 
@@ -52,6 +53,12 @@ export async function navigateCampaignTarget(
 ): Promise<boolean> {
   if (target.kind === "https") {
     try { return await openExternalUrl(target.href); } catch { return false; }
+  }
+  const host = workbenchHost();
+  if (host) {
+    const url = new URL(target.href);
+    return url.origin === window.location.origin
+      && await host.navigate(url.pathname + url.search + url.hash);
   }
 	window.location.assign(target.href);
 	return true;

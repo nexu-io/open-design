@@ -25,7 +25,9 @@
     "build": "next build && tsc -b --noEmit",
     "build:sidecar": "tsc -p tsconfig.sidecar.json",
     "typecheck": "next typegen && tsc -b --noEmit",
-    "test": "vitest run -c vitest.config.ts --maxWorkers=2"
+    "test": "vitest run -c vitest.config.ts --maxWorkers=2",
+    "build:shell": "tsx shell/build.ts",
+    "shell:serve-local": "tsx shell/serve-local.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.32.1",
@@ -39,6 +41,8 @@
     "@open-design/platform": "workspace:*",
     "@open-design/sidecar": "workspace:*",
     "@open-design/sidecar-proto": "workspace:*",
+    "@opendesignai/contracts": "0.1.0-alpha.2",
+    "@opendesignai/shell-sdk": "0.1.0-alpha.2",
     "@xterm/addon-fit": "0.10.0",
     "@xterm/xterm": "5.5.0",
     "dompurify": "3.4.2",
@@ -72,7 +76,9 @@
     "jsdom": "29.1.1",
     "postcss": "8.5.15",
     "tailwindcss": "4.3.0",
+    "tsx": "4.22.3",
     "typescript": "npm:@typescript/typescript6@6.0.2",
+    "vite": "7.3.3",
     "vitest": "4.1.6"
   },
   "engines": {

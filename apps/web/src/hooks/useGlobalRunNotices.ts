@@ -1,3 +1,4 @@
+import { workbenchPathname } from '../platform/hosted-runtime';
 /**
  * Global system notifications for turns that end anywhere on this machine
  * (P0-24 N10, 推测项 A-06).
@@ -67,7 +68,7 @@ export function useGlobalRunNotices(options: UseGlobalRunNoticesOptions): void {
     const announce = (notice: RunNotice) => {
       const { notifications, t, workspaceContext } = latest.current;
       if (!notifications.desktopEnabled) return;
-      const route = parseRoute(window.location.pathname);
+      const route = parseRoute(workbenchPathname());
       const viewer = {
         focused: document.hasFocus(),
         projectId: route.kind === 'project' ? route.projectId : null,

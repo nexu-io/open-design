@@ -1,0 +1,39 @@
+# Fixed Test synthetic workspace only. The standalone image is unchanged.
+# Build from a clean git archive and a verified fallback frame graph.
+ARG NODE_IMAGE=docker.io/library/node:24-bookworm-slim
+FROM ${NODE_IMAGE} AS build
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ git ca-certificates && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY . .
+ENV CI=true
+RUN corepack enable && corepack prepare pnpm@10.33.2 --activate && pnpm install --frozen-lockfile
+RUN pnpm --filter '@open-design/daemon...' --workspace-concurrency=4 --if-present run build && \
+    pnpm --filter '@open-design/web^...' --workspace-concurrency=4 --if-present run build && \
+    pnpm --filter @open-design/web build:shell && \
+    pnpm --filter @open-design/web exec tsc -p shell/tsconfig.test-service.json && \
+    pnpm --filter @open-design/daemon deploy --legacy --prod /app/deploy/daemon
+# CI supplies the previously validated immutable frame graph beside the
+# pinned source archive. A normal first build need not have a fallback here.
+RUN if [ -d fallback-frames ]; then cp -an fallback-frames/. .tmp/od-platform-shell/frames/; fi && \
+    chmod -R a+rX .tmp/od-platform-shell
+
+FROM ${NODE_IMAGE}
+RUN apt-get update && apt-get install -y --no-install-recommends tini bash ca-certificates && rm -rf /var/lib/apt/lists/* && \
+    groupadd -g 1001 od-test && useradd -u 1001 -g 1001 -M -s /usr/sbin/nologin od-test
+WORKDIR /app
+COPY --from=build /app/package.json ./package.json
+COPY --from=build /app/deploy/daemon ./apps/daemon
+COPY --from=build /app/.tmp/od-platform-shell ./.tmp/od-platform-shell
+COPY --from=build /app/skills ./skills
+COPY --from=build /app/design-systems ./design-systems
+COPY --from=build /app/craft ./craft
+COPY --from=build /app/prompt-templates ./prompt-templates
+COPY --from=build /app/data ./data
+COPY --from=build /app/assets ./assets
+COPY --from=build /app/plugins/_official ./plugins/_official
+COPY --from=build /app/mocks ./mocks
+ENV NODE_ENV=production
+USER 1001:1001
+EXPOSE 4173 8081
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["node", ".tmp/od-platform-shell/service/start-test-service.js"]

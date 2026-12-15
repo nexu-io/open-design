@@ -166,6 +166,7 @@ export function detectInitialLocale(): Locale {
 
 interface I18nContextValue {
   locale: Locale;
+  availableLocales?: readonly Locale[];
   setLocale: (next: Locale) => void;
   t: (key: DictKey, vars?: Record<string, string | number>) => string;
 }
@@ -194,6 +195,9 @@ const FALLBACK_I18N: I18nContextValue = {
 
 interface ProviderProps {
   initial?: Locale;
+  controlledLocale?: Locale;
+  availableLocales?: readonly Locale[];
+  onLocaleChange?: (locale: Locale) => void;
   children: ReactNode;
 }
 
@@ -209,8 +213,9 @@ export function isRtlLocale(locale: Locale): boolean {
   return RTL_LOCALES.includes(locale);
 }
 
-export function I18nProvider({ initial, children }: ProviderProps) {
-  const [locale, setLocaleState] = useState<Locale>(() => initial ?? detectInitialLocale());
+export function I18nProvider({ initial, controlledLocale, availableLocales, onLocaleChange, children }: ProviderProps) {
+  const [localLocale, setLocaleState] = useState<Locale>(() => initial ?? detectInitialLocale());
+  const locale = controlledLocale ?? localLocale;
 
   // Keep <html lang="…" dir="…"> in sync so screen readers and CSS hooks
   // pick the right language token and direction without each component
@@ -243,6 +248,7 @@ export function I18nProvider({ initial, children }: ProviderProps) {
   }, [locale]);
 
   const setLocale = useCallback((next: Locale) => {
+    if (onLocaleChange) { onLocaleChange(next); return; }
     setLocaleState(next);
     try {
       window.localStorage.setItem(LS_KEY, next);
@@ -252,7 +258,7 @@ export function I18nProvider({ initial, children }: ProviderProps) {
     } catch {
       /* ignore */
     }
-  }, []);
+  }, [onLocaleChange]);
 
   const t = useCallback(
     (key: DictKey, vars?: Record<string, string | number>): string => {
@@ -268,8 +274,8 @@ export function I18nProvider({ initial, children }: ProviderProps) {
   );
 
   const value = useMemo<I18nContextValue>(
-    () => ({ locale, setLocale, t }),
-    [locale, setLocale, t],
+    () => ({ locale, availableLocales, setLocale, t }),
+    [locale, availableLocales, setLocale, t],
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

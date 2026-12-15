@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "module": "NodeNext",
+    "target": "ES2022",
+    "types": ["node"],
+    "strict": true,
+    "skipLibCheck": true,
+    "noUncheckedIndexedAccess": true,
+    "outDir": "../../../.tmp/od-platform-shell/service"
+  },
+  "files": ["test-service.ts", "start-test-service.ts"]
+}

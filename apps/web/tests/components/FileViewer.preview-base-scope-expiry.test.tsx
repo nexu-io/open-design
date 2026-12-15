@@ -34,6 +34,7 @@ import {
 } from '../../src/collab/collab-context';
 import { FileViewer } from '../../src/components/FileViewer';
 import type { ProjectFile } from '../../src/types';
+import * as hostedRuntime from '../../src/platform/hosted-runtime';
 
 const START_TIME = new Date('2026-08-20T10:00:00Z').getTime();
 // Daemon-side PROJECT_PREVIEW_SCOPE_TTL_MS (apps/daemon/src/server.ts).
@@ -152,14 +153,16 @@ function deckHtml(label: string): string {
  * Fetch stub that mints a fresh scope id per `/preview-url` call, so the test
  * can tell a re-mint (scope-2) apart from a reused stale base (scope-1).
  */
-function stubFetch(html: () => string) {
+function stubFetch(html: () => string, mintGate?: Promise<void>) {
   const state = { mintCount: 0, renewCount: 0, failRenewal: false };
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
-    const url = typeof input === 'string'
+    const requestUrl = typeof input === 'string'
       ? input
       : input instanceof Request ? input.url : String(input);
+    const url = requestUrl.replace(/^\/studio\/api\/design\//, '/');
     if (url.startsWith(PREVIEW_URL_ROUTE)) {
       state.mintCount += 1;
+      await mintGate;
       return new Response(
         JSON.stringify({
           url: `/api/projects/project-1/preview/scope-000${state.mintCount}/deck.html`,
@@ -218,6 +221,31 @@ function verifySrcDocTransport(frame: HTMLIFrameElement) {
 }
 
 describe('FileViewer srcDoc preview base expiry', () => {
+  it('waits for a gateway-prefixed preview capability for hosted personal HTML', async () => {
+    vi.spyOn(hostedRuntime, 'workbenchHost').mockReturnValue({} as hostedRuntime.WorkbenchHost);
+    vi.spyOn(hostedRuntime, 'hostedResourceUrl').mockImplementation((path) =>
+      path.startsWith('/api/') ? '/studio/api/design' + path : path);
+    let releaseMint!: () => void;
+    const gate = new Promise<void>((resolve) => { releaseMint = resolve; });
+    const html = '<html><head><link rel="stylesheet" href="./theme.css"></head><body>Hosted preview</body></html>';
+    const state = stubFetch(() => html, gate);
+
+    render(<FileViewer projectId="project-1" projectKind="prototype" file={htmlFile()} />);
+
+    await waitFor(() => expect(state.mintCount).toBe(1));
+    const pending = screen.queryByTestId('artifact-preview-frame') as HTMLIFrameElement | null;
+    expect(pending?.srcdoc ?? '').not.toContain('Hosted preview');
+    expect(pending?.srcdoc ?? '').not.toContain('/raw/');
+
+    await act(async () => releaseMint());
+    await waitFor(() => {
+      expect(srcDocBaseHref()).toBe('http://localhost:3000/studio/api/design/api/projects/project-1/preview/scope-0001/');
+      const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      expect(frame.srcdoc).toContain('Hosted preview');
+      expect(frame.srcdoc).toContain('href="./theme.css"');
+    });
+  });
+
   it('renews the active scope without changing the iframe node or srcdoc bytes', async () => {
     let body = deckHtml('version-one');
     const fetchState = stubFetch(() => body);

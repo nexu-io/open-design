@@ -1,4 +1,6 @@
 'use client';
+import type { WorkbenchHost } from '../platform/hosted-runtime';
+
 
 import {
   createContext,
@@ -406,6 +408,22 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
     [track, identity, locale, appVersion],
   );
 
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/** The platform owns analytics identity and consent for hosted UI.
+ * Event payload migration is intentionally separate from the legacy schema. */
+export function HostedAnalyticsProvider({ host, children }: { host: WorkbenchHost; children: ReactNode }) {
+  const value = useMemo<AnalyticsContextValue>(() => ({
+    track: (event) => host.track(event, {}),
+    setConsent: () => undefined,
+    setIdentity: () => undefined,
+    setConfigureGlobals: () => undefined,
+    setUserId: () => undefined,
+    anonymousId: randomUUID(),
+    sessionId: randomUUID(),
+    newRequestId: () => randomUUID(),
+  }), [host]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

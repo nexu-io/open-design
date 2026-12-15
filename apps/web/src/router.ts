@@ -4,6 +4,7 @@
 // that in the URL is the simplest way to make it deep-linkable.
 
 import { useSyncExternalStore } from 'react';
+import { workbenchHost, workbenchPathname } from './platform/hosted-runtime';
 import { navigationTiming, navigationPage, observeNavigation } from './observability/navigation-timing';
 import { LIBRARY_UI_VISIBLE } from './features/libraryUi';
 
@@ -264,9 +265,11 @@ let approvedHistoryTraversal: ApprovedHistoryTraversal | null = null;
 
 export function registerNavigationGuard(guard: NavigationGuard): () => void {
   navigationGuards.add(guard);
+  workbenchHost()?.setLeaveGuard(navigationGuardsAllow);
   ensurePopstateCoordinator();
   return () => {
     navigationGuards.delete(guard);
+    if (navigationGuards.size === 0) workbenchHost()?.setLeaveGuard(null);
     maybeRemovePopstateCoordinator();
   };
 }
@@ -344,8 +347,16 @@ function notifyRouteSubscribers(): void {
   for (const subscriber of [...routeSubscribers]) subscriber();
 }
 
+let hostedRouteUnsubscribe: (() => void) | undefined;
+
 function ensurePopstateCoordinator(): void {
   if (popstateListenerInstalled) return;
+  const host = workbenchHost();
+  if (host) {
+    hostedRouteUnsubscribe = host.subscribe(() => notifyRouteSubscribers());
+    popstateListenerInstalled = true;
+    return;
+  }
   acceptedHistoryLocation = readHistoryLocation();
   window.addEventListener('popstate', handlePopstate);
   popstateListenerInstalled = true;
@@ -353,6 +364,8 @@ function ensurePopstateCoordinator(): void {
 
 function maybeRemovePopstateCoordinator(): void {
   if (!popstateListenerInstalled || navigationGuards.size > 0 || routeSubscribers.size > 0) return;
+  hostedRouteUnsubscribe?.();
+  hostedRouteUnsubscribe = undefined;
   window.removeEventListener('popstate', handlePopstate);
   popstateListenerInstalled = false;
   acceptedHistoryLocation = null;
@@ -440,7 +453,15 @@ interface NavigationOptions {
 
 function commitNavigation(route: Route, opts: NavigationOptions = {}): void {
   const target = buildPath(route);
-  if (target === window.location.pathname) { observeNavigation(() => opts.onCancel?.('same_route')); return; }
+  if (target === workbenchPathname()) { observeNavigation(() => opts.onCancel?.('same_route')); return; }
+  const host = workbenchHost();
+  if (host) {
+    void host.navigate(target, opts.replace).then(ok => {
+      if (ok) opts.onCommit?.();
+      else opts.onCancel?.('guard_rejected');
+    }).catch(() => opts.onCancel?.('guard_rejected'));
+    return;
+  }
   const index = readHistoryIndex();
   // `replace` keeps the current depth (it swaps the entry in place); a push
   // adds one level so the entry we are leaving becomes the "previous layer".
@@ -482,6 +503,11 @@ export function navigate(route: Route, opts: NavigationOptions = {}): void {
 export function goBack(fallback: Route): void {
   const timingOrigin = { at: performance.now(), iso: new Date().toISOString() };
   runGuardedNavigation((sequence) => {
+    const host = workbenchHost();
+    if (host) {
+      void host.back(buildPath(fallback));
+      return;
+    }
     const index = readHistoryIndex();
     if (index > 0) {
       approvedHistoryTraversal = { expectedIndex: index - 1, sequence, timingOrigin };
@@ -499,7 +525,7 @@ function getRouteSnapshot(): Route {
   // Native Back/Forward mutates window.location before its asynchronous guard
   // resolves. Keep render-time reads on the last accepted route until the
   // coordinator explicitly publishes the traversal.
-  const pathname = acceptedHistoryLocation?.pathname ?? window.location.pathname;
+  const pathname = acceptedHistoryLocation?.pathname ?? workbenchPathname();
   if (cachedPathname !== pathname || cachedRoute === null) {
     cachedPathname = pathname;
     cachedRoute = parseRoute(pathname);

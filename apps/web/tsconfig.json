@@ -39,7 +39,8 @@
     "sidecar/**/*",
     "src/**/*",
     "tests/**/*",
-    ".next/types/**/*.ts"
+    ".next/types/**/*.ts",
+    "shell/**/*"
   ],
   "exclude": [
     "node_modules"
