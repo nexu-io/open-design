@@ -1,3 +1,5 @@
+import { isAbsolute } from 'node:path';
+
 import { DEFAULT_MODEL_OPTION } from './shared.js';
 import {
   OPENCODE_PERMISSION_CAPABILITY,
@@ -135,7 +137,7 @@ export const opencodeAgentDef = {
     // avoid Windows `spawn ENAMETOOLONG` while preserving OpenCode's
     // structured stream. A literal `-` is parsed as a positional message by
     // OpenCode 1.14.x and can surface as "Session not found".
-    buildArgs: (_prompt, _imagePaths, _extra, options = {}, runtimeContext = {}) => {
+    buildArgs: (_prompt, imagePaths, _extra, options = {}, runtimeContext = {}) => {
       const args = [
         'run',
         '--format',
@@ -162,6 +164,10 @@ export const opencodeAgentDef = {
       }
       if (supportsOpenCodeVariant(options.model, options.reasoning)) {
         args.push('--variant', options.reasoning);
+      }
+      // Keep the prompt on stdin so the variadic --file option receives only paths.
+      for (const imagePath of imagePaths ?? []) {
+        if (isAbsolute(imagePath)) args.push('--file', imagePath);
       }
       return args;
     },
