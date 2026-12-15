@@ -13,11 +13,18 @@ services:
       NODE_OPTIONS: ${NODE_OPTIONS:---max-old-space-size=192}
       OD_BIND_HOST: 0.0.0.0
       OD_ALLOWED_ORIGINS: ${OPEN_DESIGN_ALLOWED_ORIGINS:-}
+      OD_ALLOWED_INTERNAL_HOSTS: ${OD_ALLOWED_INTERNAL_HOSTS:-}
       OD_PORT: 7456
       OD_WEB_PORT: ${OPEN_DESIGN_PORT:-7456}
       OD_API_TOKEN: ${OD_API_TOKEN:-}
       OD_DISABLE_API_AUTH: ${OPEN_DESIGN_DISABLE_API_AUTH:-}
       OD_CODEX_SANDBOX: ${OD_CODEX_SANDBOX:-}
+      OD_CONNECTION_TEST_PROVIDER_TIMEOUT_MS: ${OD_CONNECTION_TEST_PROVIDER_TIMEOUT_MS:-120000}
+      HOME: /app/.od/home
+      XDG_DATA_HOME: /app/.od/opencode-data
+      XDG_CACHE_HOME: /app/.od/opencode-cache
+      XDG_CONFIG_HOME: /app/.od/opencode-config
+      OPENCODE_BIN: /app/.od/bin/opencode-cli
     ports:
       - "127.0.0.1:${OPEN_DESIGN_PORT:-7456}:7456"
     volumes:
@@ -27,7 +34,7 @@ services:
       - /tmp
     security_opt:
       - no-new-privileges:true
-    mem_limit: ${OPEN_DESIGN_MEM_LIMIT:-384m}
+    mem_limit: ${OPEN_DESIGN_MEM_LIMIT:-2g}
     pids_limit: 256
     healthcheck:
       test:
