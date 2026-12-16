@@ -1,0 +1,199 @@
+import { createHash, randomUUID } from 'node:crypto';
+import {
+  computeProjectCapabilities, normalizeVisibility, type AuthorizeDesign,
+  type DesignAuthContext, type ProjectVisibility,
+} from '../contracts/auth.js';
+import { CloudError } from '../contracts/errors.js';
+import type { DesignProjectRecord, DesignVersionRecord, ManifestFileEntry, TransactionalDb } from '../db/types.js';
+import { mapShelfErrorToCloudError, type ShelfClient, type ShelfFile } from '../shelf/client.js';
+import { listTemplates, type CatalogDeps } from './templates.js';
+
+export interface CollabDeps extends CatalogDeps {
+  db: TransactionalDb;
+  authorizeDesign: AuthorizeDesign;
+  shelf: Pick<ShelfClient, 'createProject'>;
+  resolveDisplayName?: (ctx: DesignAuthContext) => string | Promise<string>;
+}
+
+export interface ProjectRef {
+  workspaceId: string;
+  projectId: string;
+}
+
+type Visibility = ProjectVisibility | 'workspace';
+
+function visibilityFor(ctx: DesignAuthContext, value?: Visibility) {
+  if (value !== undefined && value !== 'private' && value !== 'team' && value !== 'workspace') {
+    throw new CloudError('INVALID_ARGUMENT', 'Invalid visibility');
+  }
+  return ctx.workspaceType === 'personal' ? 'private' : normalizeVisibility(value ?? 'team');
+}
+
+function access(row: DesignProjectRecord) {
+  return {
+    projectId: row.project_id, workspaceId: row.workspace_id, ownerMemberId: row.owner_member_id,
+    visibility: row.visibility, projectMode: row.project_mode,
+  };
+}
+
+function metadata(ctx: DesignAuthContext, row: DesignProjectRecord) {
+  const project = access(row);
+  return {
+    ...project, isOwner: ctx.workspaceMemberId === row.owner_member_id,
+    capabilities: computeProjectCapabilities(ctx, project),
+    title: row.title, description: row.description, templateId: row.template_id, entryPath: row.entry_path,
+    headRevision: row.head_revision, currentVersionId: row.current_version_id,
+    createdAt: row.created_at, updatedAt: row.updated_at,
+  };
+}
+
+function missingProject(): never {
+  throw new CloudError('PROJECT_NOT_FOUND', 'Project not found');
+}
+
+async function loadProject({ db }: CollabDeps, input: ProjectRef) {
+  const { rows } = await db.query<DesignProjectRecord>(
+    'SELECT * FROM design_projects WHERE workspace_id = $1 AND project_id = $2 AND deleted_at IS NULL',
+    [input.workspaceId, input.projectId],
+  );
+  return rows[0] ?? missingProject();
+}
+
+export async function readProject(deps: CollabDeps, input: ProjectRef) {
+  const row = await loadProject(deps, input);
+  const project = access(row);
+  try {
+    const { context } = await deps.authorizeDesign({
+      operation: 'project.read', workspaceId: row.workspace_id, project,
+    });
+    return { row, project, context };
+  } catch (error) {
+    if (error instanceof CloudError && error.status === 403) missingProject();
+    throw error;
+  }
+}
+
+async function version({ db }: CollabDeps, row: DesignProjectRecord, id = row.current_version_id) {
+  const { rows } = await db.query<DesignVersionRecord>(
+    'SELECT * FROM design_project_versions WHERE project_id = $1 AND version_id = $2',
+    [row.project_id, id],
+  );
+  if (!rows[0]) throw new CloudError('VERSION_NOT_FOUND', 'Version not found');
+  return rows[0];
+}
+
+export async function listWorkspaceProjects(deps: CollabDeps, { workspaceId }: { workspaceId: string }) {
+  const { context } = await deps.authorizeDesign({ operation: 'workspace.read', workspaceId });
+  const { rows } = await deps.db.query<DesignProjectRecord>(
+    `SELECT * FROM design_projects WHERE workspace_id = $1 AND deleted_at IS NULL
+       AND (owner_member_id = $2 OR visibility = 'team') ORDER BY updated_at DESC`,
+    [context.workspaceId, context.workspaceMemberId],
+  );
+  return rows.map(row => metadata(context, row));
+}
+
+export async function getProjectDetail(deps: CollabDeps, input: ProjectRef) {
+  const { context, row } = await readProject(deps, input);
+  const current = await version(deps, row);
+  return { ...metadata(context, row), filesManifest: current.files_manifest };
+}
+
+export async function updateProjectVisibility(deps: CollabDeps, input: ProjectRef & { visibility: Visibility }) {
+  const { row, project } = await readProject(deps, input);
+  const { context } = await deps.authorizeDesign({
+    operation: 'project.write', workspaceId: row.workspace_id, project,
+  });
+  if (input.visibility === undefined) throw new CloudError('INVALID_ARGUMENT', 'Visibility required');
+  const { rows } = await deps.db.query<DesignProjectRecord>(
+    `UPDATE design_projects SET visibility = $1, updated_at = NOW()
+     WHERE project_id = $2 AND workspace_id = $3 AND owner_member_id = $4
+       AND project_mode = 'editable' AND deleted_at IS NULL RETURNING *`,
+    [visibilityFor(context, input.visibility), row.project_id, context.workspaceId, context.workspaceMemberId],
+  );
+  return metadata(context, rows[0] ?? missingProject());
+}
+
+type Seed = { templateId: string; files: ShelfFile[] } |
+  { projectId: string; workspaceId: string; revision: string; historical: boolean; manifest: ManifestFileEntry[] };
+
+async function create(deps: CollabDeps, ctx: DesignAuthContext, input: {
+  requestId: string; title: string; entryPath: string; visibility: ProjectVisibility; seed: Seed;
+}) {
+  const { requestId, title, entryPath, visibility, seed } = input;
+  const projectId = randomUUID();
+  const versionId = randomUUID();
+  const scopePath = `workspaces/${ctx.workspaceId}/design/${projectId}`;
+  const fork = 'manifest' in seed;
+  const manifest = fork ? seed.manifest : seed.files.map(({ path, data, contentType }) => ({
+    path, ...(contentType && { contentType }), sizeBytes: Buffer.byteLength(data),
+    blobSha256: createHash('sha256').update(data).digest('hex'),
+  }));
+  const payload = fork ? {
+    wireFiles: manifest.map(({ path, blobSha256, contentType }) => ({
+      path, blobSha256, ...(contentType && { contentType }),
+    })),
+  } : { files: seed.files };
+  let shelf;
+  try {
+    shelf = await deps.shelf.createProject({ requestId, title, scopePath, ...payload });
+  } catch (error) {
+    throw mapShelfErrorToCloudError(error, { historicalRevision: fork && seed.historical });
+  }
+
+  return deps.db.withTransaction(async tx => {
+    const { rows } = await tx.query<DesignProjectRecord>(
+      `INSERT INTO design_projects
+        (project_id, workspace_id, owner_app_user_id, owner_member_id, visibility, title, template_id,
+         entry_path, shelf_project_id, shelf_scope_path, head_revision, current_version_id,
+         forked_from_project_id, forked_from_workspace_id, forked_from_revision)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
+      [projectId, ctx.workspaceId, ctx.appUserId, ctx.workspaceMemberId, visibility, title,
+        fork ? null : seed.templateId, entryPath, shelf.projectId, scopePath, shelf.revision, versionId,
+        fork ? seed.projectId : null, fork ? seed.workspaceId : null, fork ? seed.revision : null],
+    );
+    await tx.query(
+      `INSERT INTO design_project_versions
+        (version_id, project_id, shelf_revision, source, request_id, created_by_app_user_id,
+         created_by_member_id, files_manifest) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [versionId, projectId, shelf.revision, fork ? 'fork' : 'init', requestId, ctx.appUserId,
+        ctx.workspaceMemberId, JSON.stringify(manifest)],
+    );
+    return { ...metadata(ctx, rows[0]!), filesManifest: manifest };
+  });
+}
+
+export async function createProjectFromTemplate(deps: CollabDeps, input: {
+  workspaceId: string; templateId: string; requestId: string; title?: string; visibility?: Visibility;
+}) {
+  const { context } = await deps.authorizeDesign({ operation: 'project.create', workspaceId: input.workspaceId });
+  const template = (await listTemplates(deps)).find(t => t.templateId === input.templateId);
+  if (!template) throw new CloudError('NOT_FOUND', 'Template not found');
+  return create(deps, context, {
+    title: input.title ?? template.title, requestId: input.requestId, entryPath: template.entryPath,
+    visibility: visibilityFor(context, input.visibility),
+    seed: {
+      templateId: template.templateId,
+      files: template.files.map(({ path, content, contentType }) => ({ path, data: content, contentType })),
+    },
+  });
+}
+
+export async function forkProject(deps: CollabDeps, input: ProjectRef & {
+  destinationWorkspaceId?: string; sourceVersionId?: string; title?: string; requestId: string;
+}) {
+  const row = await loadProject(deps, input);
+  const targetWorkspaceId = input.destinationWorkspaceId ?? input.workspaceId;
+  const { targetContext } = await deps.authorizeDesign({
+    operation: 'project.fork', workspaceId: row.workspace_id, project: access(row), targetWorkspaceId,
+  });
+  if (!targetContext) throw new CloudError('WORKSPACE_FORBIDDEN', 'Missing destination grant');
+  const source = await version(deps, row, input.sourceVersionId);
+  return create(deps, targetContext, {
+    title: input.title ?? row.title + ' (fork)', requestId: input.requestId, entryPath: row.entry_path,
+    visibility: visibilityFor(targetContext),
+    seed: {
+      projectId: row.project_id, workspaceId: row.workspace_id, revision: source.shelf_revision,
+      manifest: source.files_manifest, historical: source.version_id !== row.current_version_id,
+    },
+  });
+}
