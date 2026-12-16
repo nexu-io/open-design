@@ -15,6 +15,7 @@ import { readiness, type Probes } from './health.js';
 import { previewGuard } from './preview-guard.js';
 import { handlePublicationRequest, handlePublicShareRequest } from './share/http.js';
 import type { ShelfClient } from './shelf/client.js';
+import { listProjectVersions, streamProjectFile } from './write/reads.js';
 import { handleWriteRequest } from './write/http.js';
 
 export interface DesignRuntime extends CatalogDeps {
@@ -217,6 +218,15 @@ export function createApp(
         const browser = await auth?.browserWorkspace(req);
         const authorize = await design.bindAuthorize(req, browser);
         const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+
+        const read = get && /^\/api\/design\/projects\/([^/]+)\/(versions|file)$/.exec(path);
+        if (read) {
+          const ref = { projectId: decodeSegment(read[1]!), workspaceId: resolveWorkspaceId(url, req) };
+          const deps = { db: design.db, shelf: design.shelf, authorizeDesign: authorize };
+          if (read[2] === 'versions') return send(200, await listProjectVersions(deps, ref, url.searchParams));
+          await streamProjectFile(deps, ref, url.searchParams, res);
+          return;
+        }
 
         if (/^\/api\/design\/projects\/[^/]+\/export$/.test(path) && get) {
           const workspaceId = resolveWorkspaceId(url, req);
