@@ -2,7 +2,10 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
+import express from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAnalyticsService } from '../src/analytics.js';
+import { readAppConfig, writeAppConfig } from '../src/app-config.js';
 import {
   cancelVelaLogin,
   isVelaLoginSupervisorSettled,
@@ -11,6 +14,9 @@ import {
   readVelaLoginStatus,
   spawnVelaLoginWithFallback,
 } from '../src/integrations/vela.js';
+import { isLocalSameOrigin } from '../src/origin-validation.js';
+import { registerAttributionRoutes } from '../src/routes/attribution.js';
+import { requestExpress } from './helpers/express-request.js';
 
 // `vela login` is a device-authorization flow: it prints the activation URL and
 // user code to stdout BEFORE it best-effort opens the browser, and warns on
@@ -113,6 +119,42 @@ describe('Vela login acquisition passthrough', () => {
     OPEN_DESIGN_AMR_UTM_CONTENT: '/:hero',
     OPEN_DESIGN_AMR_UTM_TERM: 'desktop editor',
   };
+  const cliEnv = {
+    OPEN_DESIGN_AMR_DOWNLOAD_TOKEN: 'odtoken_cli_first',
+    OPEN_DESIGN_AMR_LANDING_PAGE: 'open-design.ai/install/cli',
+    OPEN_DESIGN_AMR_INSTALL_SOURCE: 'CLI downloads',
+    OPEN_DESIGN_AMR_INSTALL_COMMAND: 'npm:global',
+    OPEN_DESIGN_AMR_UTM_SOURCE: 'community',
+    OPEN_DESIGN_AMR_UTM_MEDIUM: 'referral',
+    OPEN_DESIGN_AMR_UTM_CAMPAIGN: 'cli-launch',
+    OPEN_DESIGN_AMR_UTM_CONTENT: '/:cli',
+    OPEN_DESIGN_AMR_UTM_TERM: 'command line',
+  };
+  const activationQuery = { deviceId: 'fixture-device', locale: 'zh-CN' };
+  const cliQuery = {
+    ...activationQuery,
+    od_download_token: 'odtoken_cli_first',
+    od_landing_page: 'open-design.ai/install/cli',
+    od_install_source: 'CLI downloads',
+    od_install_command: 'npm:global',
+    utm_source: 'community',
+    utm_medium: 'referral',
+    utm_campaign: 'cli-launch',
+    utm_content: '/:cli',
+    utm_term: 'command line',
+  };
+  const desktopQuery = {
+    ...activationQuery,
+    od_download_token: 'odtoken_desktop_first',
+    od_landing_page: 'open-design.ai/download/desktop',
+    od_install_source: 'Desktop download',
+    od_install_command: 'desktop_installer_macos',
+    utm_source: 'newsletter',
+    utm_medium: 'email',
+    utm_campaign: 'desktop-launch',
+    utm_content: '/:hero',
+    utm_term: 'desktop editor',
+  };
 
   let root: string;
   let home: string;
@@ -130,14 +172,19 @@ describe('Vela login acquisition passthrough', () => {
   });
 
   afterEach(async () => {
-    cancelVelaLogin();
     try {
-      await vi.waitFor(() => expect(isVelaLoginSupervisorSettled()).toBe(true));
+      await stopLogin();
     } finally {
+      vi.useRealTimers();
       vi.unstubAllEnvs();
       await rm(root, { recursive: true, force: true });
     }
   });
+
+  async function stopLogin() {
+    cancelVelaLogin();
+    await vi.waitFor(() => expect(isVelaLoginSupervisorSettled()).toBe(true));
+  }
 
   async function writeReceipt(parts: string[], raw: string) {
     const file = join(home, ...parts);
@@ -199,19 +246,7 @@ process.stdin.resume();
     const { env, url } = await startLogin(pathname);
 
     expect(env).toEqual(desktopEnv);
-    expect(Object.fromEntries(url.searchParams)).toEqual({
-      deviceId: 'fixture-device',
-      locale: 'zh-CN',
-      od_download_token: 'odtoken_desktop_first',
-      od_landing_page: 'open-design.ai/download/desktop',
-      od_install_source: 'Desktop download',
-      od_install_command: 'desktop_installer_macos',
-      utm_source: 'newsletter',
-      utm_medium: 'email',
-      utm_campaign: 'desktop-launch',
-      utm_content: '/:hero',
-      utm_term: 'desktop editor',
-    });
+    expect(Object.fromEntries(url.searchParams)).toEqual(desktopQuery);
   });
 
   it.each([
@@ -228,30 +263,93 @@ process.stdin.resume();
 
     const { env, url } = await startLogin('/cli/activate');
 
-    expect.soft(env).toEqual({
-      OPEN_DESIGN_AMR_DOWNLOAD_TOKEN: 'odtoken_cli_first',
-      OPEN_DESIGN_AMR_LANDING_PAGE: 'open-design.ai/install/cli',
-      OPEN_DESIGN_AMR_INSTALL_SOURCE: 'CLI downloads',
-      OPEN_DESIGN_AMR_INSTALL_COMMAND: 'npm:global',
-      OPEN_DESIGN_AMR_UTM_SOURCE: 'community',
-      OPEN_DESIGN_AMR_UTM_MEDIUM: 'referral',
-      OPEN_DESIGN_AMR_UTM_CAMPAIGN: 'cli-launch',
-      OPEN_DESIGN_AMR_UTM_CONTENT: '/:cli',
-      OPEN_DESIGN_AMR_UTM_TERM: 'command line',
+    expect.soft(env).toEqual(cliEnv);
+    expect(Object.fromEntries(url.searchParams)).toEqual(cliQuery);
+  });
+
+  it('drops desktop and external CLI attribution after identity rotation and forwards new touches', async () => {
+    const capturedAt = '2026-07-10T00:00:00.000Z';
+    const acquisitionResetAt = '2026-07-10T00:00:00.001Z';
+    const newCapturedAt = '2026-07-10T00:00:00.002Z';
+    const originalReceipt = JSON.stringify({ ...cli, capturedAt });
+    const receiptAtCutoff = JSON.stringify({ ...cli, capturedAt: acquisitionResetAt });
+    const newDesktopToken = 'odtoken_desktop_after_reset';
+    const newDesktopPage = 'open-design.ai/download/after-reset';
+    const ledgerResponse = (landingPage: string) => Response.json({
+      status: 'consumed',
+      webDistinctId: 'fixture-browser',
+      properties: {
+        od_landing_page: landingPage,
+        od_page_name: desktop.pageName,
+        od_utm_source: desktop.utmSource,
+        od_utm_medium: desktop.utmMedium,
+        od_utm_campaign: desktop.utmCampaign,
+        od_utm_content: desktop.utmContent,
+        od_utm_term: desktop.utmTerm,
+      },
     });
-    expect(Object.fromEntries(url.searchParams)).toEqual({
-      deviceId: 'fixture-device',
-      locale: 'zh-CN',
-      od_download_token: 'odtoken_cli_first',
-      od_landing_page: 'open-design.ai/install/cli',
-      od_install_source: 'CLI downloads',
-      od_install_command: 'npm:global',
-      utm_source: 'community',
-      utm_medium: 'referral',
-      utm_campaign: 'cli-launch',
-      utm_content: '/:cli',
-      utm_term: 'command line',
+    const app = express();
+    const origin = 'http://127.0.0.1:17000';
+    registerAttributionRoutes(app, {
+      analytics: createAnalyticsService({ dataDir, env: {} }),
+      appConfig: { readAppConfig },
+      http: { isLocalSameOrigin, resolvedPortRef: { current: 17000 } },
+      paths: { RUNTIME_DATA_DIR: dataDir },
+      env: { HOME: home, OD_ATTRIBUTION_LEDGER_URL: 'https://ledger.test/api/attribution' },
+      fetchImpl: vi.fn<typeof fetch>()
+        .mockResolvedValueOnce(ledgerResponse(desktop.landingPage))
+        .mockResolvedValueOnce(ledgerResponse(newDesktopPage)),
     });
+    const claim = async (token: string) => {
+      const response = await requestExpress(app, `${origin}/api/attribution/claim`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token, source: desktop.downloadSource, platform: 'macos' }),
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ status: 'claimed', merged: true });
+    };
+
+    vi.setSystemTime(new Date(capturedAt));
+    await writeReceipt(openDesignReceipt, originalReceipt);
+    await writeAppConfig(dataDir, { installationId: 'before-delete', telemetry: { metrics: true } });
+    await claim(desktop.token);
+    expect(JSON.parse(await readFile(installationFile, 'utf8'))).toEqual({
+      installationId: 'before-delete',
+      acquisitionAttribution: { ...desktop, capturedAt },
+      attributionClaimedAt: capturedAt,
+      attributionClaimResultAt: capturedAt,
+    });
+
+    vi.setSystemTime(new Date(acquisitionResetAt));
+    await writeReceipt(velaReceipt, receiptAtCutoff);
+    await writeAppConfig(dataDir, { installationId: 'after-delete' });
+    expect(JSON.parse(await readFile(installationFile, 'utf8'))).toEqual({
+      installationId: 'after-delete', acquisitionResetAt,
+    });
+    const resetLogin = await startLogin('/cloud/cli/activate');
+    expect(resetLogin.env).toEqual({});
+    expect(Object.fromEntries(resetLogin.url.searchParams)).toEqual(activationQuery);
+    await stopLogin();
+
+    vi.setSystemTime(new Date(newCapturedAt));
+    const freshReceipt = JSON.stringify({ ...cli, downloadToken: 'odtoken_cli_after_reset', capturedAt: newCapturedAt });
+    await writeReceipt(velaReceipt, freshReceipt);
+    const cliLogin = await startLogin('/cloud/cli/activate');
+    expect(cliLogin.env).toEqual({ ...cliEnv, OPEN_DESIGN_AMR_DOWNLOAD_TOKEN: 'odtoken_cli_after_reset' });
+    expect(Object.fromEntries(cliLogin.url.searchParams)).toEqual({ ...cliQuery, od_download_token: 'odtoken_cli_after_reset' });
+    await stopLogin();
+
+    await claim(newDesktopToken);
+    const desktopLogin = await startLogin('/cloud/cli/activate');
+    expect(desktopLogin.env).toEqual({
+      ...desktopEnv, OPEN_DESIGN_AMR_DOWNLOAD_TOKEN: newDesktopToken, OPEN_DESIGN_AMR_LANDING_PAGE: newDesktopPage,
+    });
+    expect(Object.fromEntries(desktopLogin.url.searchParams)).toEqual({
+      ...desktopQuery, od_download_token: newDesktopToken, od_landing_page: newDesktopPage,
+    });
+    expect(await readFile(join(home, ...openDesignReceipt), 'utf8')).toBe(originalReceipt);
+    expect(await readFile(join(home, ...velaReceipt), 'utf8')).toBe(freshReceipt);
   });
 
   it.each(['expired', 'malformed JSON', 'unsupported version', 'missing'] as const)('reaches activation with receipt state %s and no acquisition variables', async (problem) => {

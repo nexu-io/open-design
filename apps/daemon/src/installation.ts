@@ -46,7 +46,8 @@ import { dirname, join } from 'node:path';
  */
 export interface InstallationFile {
   installationId?: string;
-  acquisitionAttribution?: AcquisitionAttribution;
+  acquisitionAttribution?: AcquisitionAttribution | null;
+  acquisitionResetAt?: string;
   pendingAttribution?: PendingAttribution;
   attributionClaimedAt?: string;
   attributionClaimResultAt?: string;
@@ -148,7 +149,7 @@ export function acquisitionFromDownload(
 }
 
 function mergeAcquisitionAttribution(
-  existing: AcquisitionAttribution | undefined,
+  existing: AcquisitionAttribution | null | undefined,
   incoming: AcquisitionAttribution,
 ): AcquisitionAttribution {
   if (!existing || (!existing.token && !existing.landingPage)) return incoming;
@@ -164,6 +165,20 @@ function acquisitionReceiptPaths(home: string): [string, string] {
     join(home, '.open-design', ACQUISITION_RECEIPT_FILE),
     join(home, '.config', 'vela', ACQUISITION_RECEIPT_FILE),
   ];
+}
+
+function parseAcquisitionResetAt(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+  if (!iso.test(value) || !Number.isFinite(Date.parse(value))) return undefined;
+  // Date.parse can normalize an impossible date into the following month.
+  const date = value.slice(0, 10);
+  return new Date(date).toISOString().startsWith(date) ? value : undefined;
+}
+
+export function isAcquisitionReset(installation: InstallationFile, capturedAt: string): boolean {
+  return installation.acquisitionResetAt !== undefined
+    && Date.parse(capturedAt) <= Date.parse(installation.acquisitionResetAt);
 }
 
 function readAcquisitionReceipt(file: string, now: number): AcquisitionAttribution | undefined {
@@ -187,12 +202,13 @@ export function readAcquisitionAttribution(
   installationDir: string | undefined,
   env: NodeJS.ProcessEnv = process.env,
 ): AcquisitionAttribution | undefined {
-  const installed = installationDir ? readInstallationFileSync(installationDir).acquisitionAttribution : undefined;
+  const installation = installationDir ? readInstallationFileSync(installationDir) : {};
+  const installed = installation.acquisitionAttribution ?? undefined;
   try {
     const now = Date.now();
     for (const file of acquisitionReceiptPaths(attributionHome(env))) {
       const receipt = readAcquisitionReceipt(file, now);
-      if (!receipt) continue;
+      if (!receipt || isAcquisitionReset(installation, receipt.capturedAt)) continue;
       if (!installed?.token) return { ...installed, ...receipt };
       if (receipt.token && receipt.token !== installed.token) return installed;
       return { ...receipt, ...installed };
@@ -201,30 +217,6 @@ export function readAcquisitionAttribution(
     // The installation record is still available if receipt lookup fails.
   }
   return installed;
-}
-
-export async function mirrorAcquisitionReceipt(
-  acquisition: AcquisitionAttribution,
-  env: NodeJS.ProcessEnv = process.env,
-  now = Date.now(),
-): Promise<void> {
-  try {
-    const [file] = acquisitionReceiptPaths(attributionHome(env));
-    await serializeWrite(file, async () => {
-      const existing = readAcquisitionReceipt(file, now);
-      const next = mergeAcquisitionAttribution(existing, acquisition);
-      if (next !== existing) {
-        await writeJsonFile(file, {
-          v: 1,
-          ...next,
-          downloadToken: next.token,
-          installSource: next.installSource ?? next.pageName,
-        });
-      }
-    });
-  } catch {
-    // The channel-root installation file remains available to desktop login.
-  }
 }
 
 function attributionHome(env: NodeJS.ProcessEnv): string {
@@ -255,6 +247,8 @@ function parseInstallationFile(raw: string): InstallationFile {
   if (pending) out.pendingAttribution = pending;
   const acquisition = parseAcquisitionAttribution(obj.acquisitionAttribution);
   if (acquisition) out.acquisitionAttribution = acquisition;
+  const resetAt = parseAcquisitionResetAt(obj.acquisitionResetAt);
+  if (resetAt) out.acquisitionResetAt = resetAt;
   if (typeof obj.attributionClaimedAt === 'string' && obj.attributionClaimedAt.length > 0) {
     out.attributionClaimedAt = obj.attributionClaimedAt;
   }
@@ -308,7 +302,7 @@ export function readInstallationFileSync(
   }
 }
 
-// Serialize read/modify/write operations on each attribution or installation file.
+// Serialize read/modify/write operations on each installation file.
 const writeLocks = new Map<string, Promise<unknown>>();
 
 /**
@@ -327,9 +321,10 @@ const writeLocks = new Map<string, Promise<unknown>>();
  */
 export type InstallationFilePatch = {
   installationId?: string | null;
-  acquisitionAttribution?: AcquisitionAttribution;
+  acquisitionAttribution?: AcquisitionAttribution | null;
+  acquisitionResetAt?: string | null;
   pendingAttribution?: PendingAttribution | null;
-  clearPendingAttributionToken?: string;
+  completedAttribution?: PendingAttribution;
   attributionClaimedAt?: string | null;
   attributionClaimResultAt?: string | null;
 };
@@ -359,9 +354,18 @@ async function doWrite(
   patch: InstallationFilePatch,
 ): Promise<InstallationFile> {
   const existing = await readInstallationFile(installationDir);
+  // A ledger request may finish after the identity that started it was reset.
+  // Check inside the write lock so a late response cannot restore old state.
+  const claim = patch.acquisitionAttribution ?? patch.pendingAttribution ?? patch.completedAttribution;
+  if (claim && isAcquisitionReset(existing, claim.capturedAt)) return existing;
   const next: InstallationFile = { ...existing };
+  const resetAt = parseAcquisitionResetAt(patch.acquisitionResetAt);
+  if (patch.acquisitionResetAt === null) delete next.acquisitionResetAt;
+  else if (resetAt) next.acquisitionResetAt = resetAt;
   const acquisition = parseAcquisitionAttribution(patch.acquisitionAttribution);
-  if (acquisition) {
+  if (patch.acquisitionAttribution === null) {
+    delete next.acquisitionAttribution;
+  } else if (acquisition) {
     next.acquisitionAttribution = mergeAcquisitionAttribution(existing.acquisitionAttribution, acquisition);
   }
   if (Object.prototype.hasOwnProperty.call(patch, 'installationId')) {
@@ -378,7 +382,7 @@ async function doWrite(
       delete next.pendingAttribution;
     }
   }
-  if (next.pendingAttribution && next.pendingAttribution.token === patch.clearPendingAttributionToken) {
+  if (next.pendingAttribution && next.pendingAttribution.token === patch.completedAttribution?.token) {
     delete next.pendingAttribution;
   }
   if (Object.prototype.hasOwnProperty.call(patch, 'attributionClaimedAt')) {

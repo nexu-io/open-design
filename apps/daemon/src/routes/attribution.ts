@@ -8,7 +8,7 @@ import type { AnalyticsService } from '../analytics.js';
 import type { AppConfigPrefs } from '../app-config.js';
 import {
   acquisitionFromDownload,
-  mirrorAcquisitionReceipt,
+  isAcquisitionReset,
   readInstallationFile,
   resolveInstallationDir,
   writeInstallationFile,
@@ -112,26 +112,15 @@ export function createAttributionService(deps: Omit<RegisterAttributionRoutesDep
     },
   };
 
-  async function persistDownloadAttribution(
-    attribution: PendingAttribution,
-    options: { newClaim?: boolean; properties?: Record<string, unknown> },
-  ) {
-    const installation = await writeInstallationFile(installationDir, {
-      acquisitionAttribution: acquisitionFromDownload(attribution, options.properties),
-      ...(options.newClaim ? { pendingAttribution: attribution } : {}),
-    });
-    const { acquisitionAttribution } = installation;
-    if (acquisitionAttribution?.token === attribution.token) {
-      await mirrorAcquisitionReceipt(acquisitionAttribution, env, now().getTime());
-    }
-    return installation;
-  }
-
   async function processAttribution(
     attribution: PendingAttribution,
     options: { newClaim: boolean },
   ): Promise<AttributionClaimResponse> {
-    const installation = await persistDownloadAttribution(attribution, options);
+    const installation = await writeInstallationFile(installationDir, {
+      acquisitionAttribution: acquisitionFromDownload(attribution),
+      ...(options.newClaim ? { pendingAttribution: attribution } : {}),
+    });
+    if (isAcquisitionReset(installation, attribution.capturedAt)) return response('invalid');
     const appConfig = await deps.appConfig.readAppConfig(dataDir);
     const installationId = cleanString(appConfig.installationId) ?? cleanString(installation.installationId);
     if (appConfig.telemetry?.metrics !== true) {
@@ -155,7 +144,7 @@ export function createAttributionService(deps: Omit<RegisterAttributionRoutesDep
     if (ledger.status === 'not_found') {
       await writeInstallationFile(installationDir, {
         attributionClaimResultAt: now().toISOString(),
-        clearPendingAttributionToken: attribution.token,
+        completedAttribution: attribution,
       });
       const result = response('not_found');
       await captureClaimResult(result, attribution.source, attribution.platform, installationId);
@@ -170,7 +159,7 @@ export function createAttributionService(deps: Omit<RegisterAttributionRoutesDep
       });
       await writeInstallationFile(installationDir, {
         attributionClaimResultAt: now().toISOString(),
-        clearPendingAttributionToken: attribution.token,
+        completedAttribution: attribution,
       });
       const result = response('shared_installer', { found: true });
       await captureClaimResult(result, attribution.source, attribution.platform, installationId);
@@ -179,9 +168,12 @@ export function createAttributionService(deps: Omit<RegisterAttributionRoutesDep
     if (!ledger.webDistinctId) {
       return response('pending_ledger', { found: true, pending: true });
     }
-    if (ledger.properties) {
-      await persistDownloadAttribution(attribution, { properties: ledger.properties });
-    }
+    const current = ledger.properties
+      ? await writeInstallationFile(installationDir, {
+          acquisitionAttribution: acquisitionFromDownload(attribution, ledger.properties),
+        })
+      : await readInstallationFile(installationDir);
+    if (isAcquisitionReset(current, attribution.capturedAt)) return response('invalid');
     await deps.analytics.mergeAnonymousPerson({
       anonymousDistinctId: ledger.webDistinctId,
       distinctId: installationId,
@@ -196,7 +188,7 @@ export function createAttributionService(deps: Omit<RegisterAttributionRoutesDep
     await writeInstallationFile(installationDir, {
       attributionClaimedAt: now().toISOString(),
       attributionClaimResultAt: now().toISOString(),
-      clearPendingAttributionToken: attribution.token,
+      completedAttribution: attribution,
     });
     const result = response(ledger.status === 'already_consumed_same' ? 'already_claimed' : 'claimed', {
       found: true,

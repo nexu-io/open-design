@@ -1,19 +1,17 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { IncomingMessage, ServerResponse } from 'node:http';
-import type { Socket } from 'node:net';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Duplex } from 'node:stream';
 
 import express from 'express';
 import type { AttributionClaimResponse } from '@open-design/contracts';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AnalyticsService } from '../src/analytics.js';
 import { isLocalSameOrigin } from '../src/origin-validation.js';
 import { createAttributionService, registerAttributionRoutes } from '../src/routes/attribution.js';
 import { readInstallationFile, writeInstallationFile } from '../src/installation.js';
 import { readAppConfig, type AppConfigPrefs, writeAppConfig } from '../src/app-config.js';
+import { requestExpress } from './helpers/express-request.js';
 
 function analyticsStub(): AnalyticsService {
   return {
@@ -25,18 +23,26 @@ function analyticsStub(): AnalyticsService {
   };
 }
 
-async function withTempData<T>(fn: (dataDir: string) => Promise<T>): Promise<T> {
-  const dataDir = await mkdtemp(join(tmpdir(), 'od-attribution-'));
-  vi.stubEnv('OD_INSTALLATION_DIR', dataDir);
+async function withTempData<T>(fn: (dataDir: string, home: string, installDir: string) => Promise<T>): Promise<T> {
+  const root = await mkdtemp(join(tmpdir(), 'od-attribution-'));
+  const dataDir = join(root, 'data');
+  const home = join(root, 'home');
+  const installDir = join(root, 'channel');
+  vi.stubEnv('OD_INSTALLATION_DIR', installDir);
+  vi.stubEnv('HOME', home);
+  vi.stubEnv('USERPROFILE', home);
   try {
-    return await fn(dataDir);
+    await mkdir(dataDir);
+    await mkdir(home);
+    return await fn(dataDir, home, installDir);
   } finally {
     vi.unstubAllEnvs();
-    await rm(dataDir, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true });
   }
 }
 
 const capturedAt = '2026-07-10T00:00:00.000Z';
+const optOutAt = '2026-07-09T23:59:59.000Z';
 const ledgerUrl = 'https://ledger.test/api/attribution';
 const landingPage = 'open-design.ai/download/desktop';
 const fullUtm = {
@@ -60,88 +66,66 @@ function consumedLedger(properties: Record<string, unknown> = {}): Response {
   return Response.json({ status: 'consumed', webDistinctId: 'web-anon-1', properties });
 }
 
-function claimRoute(dataDir: string, analytics: AnalyticsService, fetchImpl: typeof fetch) {
+function claimRoute(dataDir: string, home: string, analytics: AnalyticsService, fetchImpl: typeof fetch) {
   const app = express();
   const service = registerAttributionRoutes(app, {
     analytics,
     appConfig: { readAppConfig },
-    env: { HOME: dataDir, OD_ATTRIBUTION_LEDGER_URL: ledgerUrl },
+    env: { HOME: home, OD_ATTRIBUTION_LEDGER_URL: ledgerUrl },
     fetchImpl,
     http: { isLocalSameOrigin, resolvedPortRef: { current: 17000 } },
     paths: { RUNTIME_DATA_DIR: dataDir },
-    now: () => new Date(capturedAt),
   });
   return { app, service };
 }
 
-// Exercise the production Express JSON parser and route without a listening socket.
-function postClaim(app: express.Express, body: object): Promise<AttributionClaimResponse> {
-  const payload = Buffer.from(JSON.stringify(body));
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    const socket = new Duplex({
-      read() {},
-      write(chunk, _encoding, done) {
-        chunks.push(Buffer.from(chunk));
-        done();
-      },
-    }) as Socket;
-    const req = new IncomingMessage(socket);
-    req.method = 'POST';
-    req.url = '/api/attribution/claim';
-    req.headers = {
-      host: '127.0.0.1:17000',
-      'content-type': 'application/json',
-      'content-length': String(payload.byteLength),
-    };
-    const res = new ServerResponse(req);
-    res.assignSocket(socket);
-    res.once('finish', () => {
-      try {
-        const wire = Buffer.concat(chunks).toString('utf8');
-        expect(res.statusCode).toBe(200);
-        resolve(JSON.parse(wire.slice(wire.indexOf('\r\n\r\n') + 4)));
-      } catch (error) {
-        reject(error);
-      } finally {
-        socket.destroy();
-      }
-    });
-    res.once('error', reject);
-    app(req, res);
-    req.push(payload);
-    req.complete = true;
-    req.push(null);
+async function postClaim(app: express.Express, body: object): Promise<AttributionClaimResponse> {
+  const res = await requestExpress(app, 'http://127.0.0.1:17000/api/attribution/claim', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
   });
+  expect(res.status).toBe(200);
+  return res.json() as Promise<AttributionClaimResponse>;
 }
 
 function readJson(...parts: string[]): Promise<unknown> {
   return readFile(join(...parts), 'utf8').then((raw) => JSON.parse(raw));
 }
 
+async function expectNoHomeReceipt(home: string) {
+  await expect(readFile(join(home, '.open-design', 'install-attribution.json'), 'utf8'))
+    .rejects.toMatchObject({ code: 'ENOENT' });
+}
+
 describe('POST /api/attribution/claim', () => {
+  beforeEach(() => { vi.setSystemTime(new Date(capturedAt)); });
+  afterEach(() => { vi.useRealTimers(); });
+
   it.each([
     { platform: 'macos', source: 'mac_where_froms', installCommand: 'desktop_installer_macos' },
     { platform: 'windows', source: 'windows_zone_identifier', installCommand: 'desktop_installer_windows' },
   ])('persists $platform acquisition locally with metrics disabled without merging', async ({ platform, source, installCommand }) => {
-    await withTempData(async (dataDir) => {
+    await withTempData(async (dataDir, home, installDir) => {
+      vi.setSystemTime(new Date(optOutAt));
       await writeAppConfig(dataDir, {
         installationId: 'install-before-consent',
         telemetry: { metrics: false },
       });
+      vi.setSystemTime(new Date(capturedAt));
       const analytics = analyticsStub();
       const fetchImpl = vi.fn<typeof fetch>(async () => consumedLedger());
-      const { app } = claimRoute(dataDir, analytics, fetchImpl);
+      const { app } = claimRoute(dataDir, home, analytics, fetchImpl);
       const token = 'odtoken_before_consent';
       const acquisition = { token, downloadSource: source, installCommand, capturedAt };
 
       const result = await postClaim(app, { source, token, platform });
 
-      expect(await readJson(dataDir, '.open-design', 'install-attribution.json')).toEqual({
-        v: 1, ...acquisition, downloadToken: token,
-      });
-      expect.soft(await readJson(dataDir, 'installation.json')).toEqual({
+      await expectNoHomeReceipt(home);
+      await expect(readFile(join(dataDir, 'installation.json'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+      expect.soft(await readJson(installDir, 'installation.json')).toEqual({
         installationId: 'install-before-consent',
+        acquisitionResetAt: optOutAt,
         pendingAttribution: { token, source, platform, capturedAt },
         acquisitionAttribution: acquisition,
       });
@@ -153,13 +137,13 @@ describe('POST /api/attribution/claim', () => {
   });
 
   it('claims and merges with the default metrics setting for an empty app config', async () => {
-    await withTempData(async (dataDir) => {
+    await withTempData(async (dataDir, home, installDir) => {
       const installationId = 'install-default-metrics';
       await writeFile(join(dataDir, 'app-config.json'), '{}', 'utf8');
-      await writeInstallationFile(dataDir, { installationId });
+      await writeInstallationFile(installDir, { installationId });
       const analytics = analyticsStub();
       const fetchImpl = vi.fn<typeof fetch>(async () => consumedLedger());
-      const { app } = claimRoute(dataDir, analytics, fetchImpl);
+      const { app } = claimRoute(dataDir, home, analytics, fetchImpl);
 
       await expect(postClaim(app, macClaim)).resolves.toEqual({
         ok: true, status: 'claimed', found: true, pending: false, merged: true,
@@ -185,15 +169,13 @@ describe('POST /api/attribution/claim', () => {
       const acquisition = {
         token: macClaim.token, downloadSource: macClaim.source, installCommand: 'desktop_installer_macos', capturedAt,
       };
-      expect(await readJson(dataDir, 'installation.json')).toEqual({
+      expect(await readJson(installDir, 'installation.json')).toEqual({
         installationId,
         acquisitionAttribution: acquisition,
         attributionClaimedAt: capturedAt,
         attributionClaimResultAt: capturedAt,
       });
-      expect(await readJson(dataDir, '.open-design', 'install-attribution.json')).toEqual({
-        v: 1, ...acquisition, downloadToken: macClaim.token,
-      });
+      await expectNoHomeReceipt(home);
       expect(await readJson(dataDir, 'app-config.json')).toEqual({});
     });
   });
@@ -202,13 +184,15 @@ describe('POST /api/attribution/claim', () => {
     ['od_landing_page', 'https://open-design.ai/download/desktop?token=secret#hash'],
     ['od_landing_url', 'https://open-design.ai/download/desktop?token=secret#hash'],
     ['od_landing_url', 'https://user:pass@open-design.ai/download/desktop?token=secret#hash'],
-  ])('enriches both files after consent from %s (%s)', async (ledgerField, rawLanding) => {
-    await withTempData(async (dataDir) => {
+  ])('enriches installation state after consent from %s (%s)', async (ledgerField, rawLanding) => {
+    await withTempData(async (dataDir, home, installDir) => {
+      vi.setSystemTime(new Date(optOutAt));
       await writeAppConfig(dataDir, { installationId: 'install-enrichment', telemetry: { metrics: false } });
+      vi.setSystemTime(new Date(capturedAt));
       const analytics = analyticsStub();
       const properties = { ...ledgerProperties, [ledgerField]: rawLanding };
       const fetchImpl = vi.fn<typeof fetch>(async () => consumedLedger(properties));
-      const { app, service } = claimRoute(dataDir, analytics, fetchImpl);
+      const { app, service } = claimRoute(dataDir, home, analytics, fetchImpl);
       const initial = {
         token: macClaim.token,
         downloadSource: macClaim.source,
@@ -216,15 +200,15 @@ describe('POST /api/attribution/claim', () => {
         capturedAt,
       };
       await expect(postClaim(app, macClaim)).resolves.toMatchObject({ status: 'pending_consent' });
+      await expectNoHomeReceipt(home);
       await expect(postClaim(app, { ...macClaim, token: 'odtoken_competing' })).resolves.toMatchObject({ status: 'pending_consent' });
-      expect(await readJson(dataDir, 'installation.json')).toEqual({
+      expect(await readJson(installDir, 'installation.json')).toEqual({
         installationId: 'install-enrichment',
+        acquisitionResetAt: optOutAt,
         pendingAttribution: { ...macClaim, capturedAt },
         acquisitionAttribution: initial,
       });
-      expect(await readJson(dataDir, '.open-design', 'install-attribution.json')).toEqual({
-        v: 1, ...initial, downloadToken: macClaim.token,
-      });
+      await expectNoHomeReceipt(home);
 
       await writeAppConfig(dataDir, { telemetry: { metrics: true } });
       await expect(service.processPending()).resolves.toMatchObject({ status: 'claimed', pending: false, merged: true });
@@ -237,23 +221,71 @@ describe('POST /api/attribution/claim', () => {
       }));
 
       const enriched = { ...initial, landingPage, pageName: 'Desktop download', ...fullUtm };
-      expect.soft(await readJson(dataDir, 'installation.json')).toEqual({
+      expect.soft(await readJson(installDir, 'installation.json')).toEqual({
         installationId: 'install-enrichment',
+        acquisitionResetAt: optOutAt,
         attributionClaimedAt: capturedAt,
         attributionClaimResultAt: capturedAt,
         acquisitionAttribution: enriched,
       });
-      expect(await readJson(dataDir, '.open-design', 'install-attribution.json')).toEqual({
-        v: 1, ...enriched, downloadToken: macClaim.token, installSource: 'Desktop download',
+      await expectNoHomeReceipt(home);
+    });
+  });
+
+  it('does not restore or merge attribution when a ledger response arrives after identity rotation', async () => {
+    await withTempData(async (dataDir, home, installDir) => {
+      const oldId = 'install-before-rotation';
+      const newId = 'install-after-rotation';
+      await writeAppConfig(dataDir, { installationId: oldId, telemetry: { metrics: true } });
+      const analytics = analyticsStub();
+      let markLedgerStarted!: () => void;
+      const ledgerStarted = new Promise<void>((resolve) => { markLedgerStarted = resolve; });
+      let releaseLedgerResponse!: (response: Response) => void;
+      const ledgerResponse = new Promise<Response>((resolve) => { releaseLedgerResponse = resolve; });
+      const fetchImpl = vi.fn<typeof fetch>(() => {
+        markLedgerStarted();
+        return ledgerResponse;
       });
+      const { app } = claimRoute(dataDir, home, analytics, fetchImpl);
+      const claim = postClaim(app, macClaim);
+      const acquisitionResetAt = '2026-07-10T00:00:01.000Z';
+      const resetState = { installationId: newId, acquisitionResetAt };
+      try {
+        await Promise.race([
+          ledgerStarted,
+          claim.then((result) => { throw new Error(`Claim finished before reaching the ledger: ${result.status}`); }),
+        ]);
+        expect(fetchImpl).toHaveBeenCalledExactlyOnceWith(`${ledgerUrl}/consume`, expect.objectContaining({
+          method: 'POST', body: JSON.stringify({ installationId: oldId, token: macClaim.token }),
+        }));
+        expect(await readJson(installDir, 'installation.json')).toMatchObject({
+          installationId: oldId,
+          pendingAttribution: { ...macClaim, capturedAt },
+          acquisitionAttribution: { token: macClaim.token, capturedAt },
+        });
+        await expectNoHomeReceipt(home);
+
+        vi.setSystemTime(new Date(acquisitionResetAt));
+        await writeAppConfig(dataDir, { installationId: newId });
+        expect(await readJson(installDir, 'installation.json')).toEqual(resetState);
+      } finally {
+        releaseLedgerResponse(consumedLedger({ ...ledgerProperties, od_landing_page: landingPage }));
+        await claim;
+      }
+
+      await expect(claim).resolves.toMatchObject({ status: 'invalid', merged: false, pending: false });
+      expect(await readJson(installDir, 'installation.json')).toEqual(resetState);
+      expect(analytics.mergeAnonymousPerson).not.toHaveBeenCalled();
+      expect(analytics.captureSafety).not.toHaveBeenCalled();
+      await expectNoHomeReceipt(home);
     });
   });
 });
 
 describe('download attribution service', () => {
   it('does not claim pre-delete attribution after metrics are re-enabled', async () => {
-    await withTempData(async (dataDir) => {
-      await writeInstallationFile(dataDir, {
+    await withTempData(async (dataDir, home, installDir) => {
+      await writeInstallationFile(installDir, {
         installationId: 'install-before-delete',
         pendingAttribution: {
           token: 'odtoken_predelete',
@@ -267,7 +299,9 @@ describe('download attribution service', () => {
         installationId: 'install-after-delete',
         telemetry: { metrics: false },
       });
-      expect(await readInstallationFile(dataDir)).toEqual({ installationId: 'install-after-delete' });
+      expect(await readInstallationFile(installDir)).toEqual({
+        installationId: 'install-after-delete', acquisitionResetAt: expect.any(String),
+      });
 
       await writeAppConfig(dataDir, { telemetry: { metrics: true } });
       const analytics = analyticsStub();
@@ -275,7 +309,7 @@ describe('download attribution service', () => {
       const service = createAttributionService({
         analytics,
         appConfig: { readAppConfig },
-        env: { HOME: dataDir, OD_ATTRIBUTION_LEDGER_URL: ledgerUrl },
+        env: { HOME: home, OD_ATTRIBUTION_LEDGER_URL: ledgerUrl },
         fetchImpl: fetchImpl as unknown as typeof fetch,
         paths: { RUNTIME_DATA_DIR: dataDir },
       });
@@ -287,8 +321,8 @@ describe('download attribution service', () => {
   });
 
   it('consumes a pending token and merges the landing person after consent', async () => {
-    await withTempData(async (dataDir) => {
-      await writeInstallationFile(dataDir, {
+    await withTempData(async (dataDir, home, installDir) => {
+      await writeInstallationFile(installDir, {
         installationId: 'install-123',
         pendingAttribution: {
           token: 'odtoken_abcdef',
@@ -305,7 +339,7 @@ describe('download attribution service', () => {
       const service = createAttributionService({
         analytics,
         appConfig: { readAppConfig: async () => ({ installationId: 'install-123', telemetry: { metrics: true } }) },
-        env: { HOME: dataDir, OD_ATTRIBUTION_LEDGER_URL: ledgerUrl },
+        env: { HOME: home, OD_ATTRIBUTION_LEDGER_URL: ledgerUrl },
         fetchImpl: fetchImpl as unknown as typeof fetch,
         paths: { RUNTIME_DATA_DIR: dataDir },
         now: () => new Date('2026-07-10T00:01:00.000Z'),
@@ -322,15 +356,15 @@ describe('download attribution service', () => {
         anonymousDistinctId: 'web-anon-1',
         distinctId: 'install-123',
       }));
-      const installation = await readInstallationFile(dataDir);
+      const installation = await readInstallationFile(installDir);
       expect(installation.pendingAttribution).toBeUndefined();
       expect(installation.attributionClaimedAt).toBe('2026-07-10T00:01:00.000Z');
     });
   });
 
   it('rejects a token already consumed by another installation as a shared installer', async () => {
-    await withTempData(async (dataDir) => {
-      await writeInstallationFile(dataDir, {
+    await withTempData(async (dataDir, home, installDir) => {
+      await writeInstallationFile(installDir, {
         installationId: 'install-123',
         pendingAttribution: {
           token: 'odtoken_shared',
@@ -342,7 +376,7 @@ describe('download attribution service', () => {
       const service = createAttributionService({
         analytics,
         appConfig: { readAppConfig: async (): Promise<AppConfigPrefs> => ({ installationId: 'install-123', telemetry: { metrics: true } }) },
-        env: { HOME: dataDir, OD_ATTRIBUTION_LEDGER_URL: ledgerUrl },
+        env: { HOME: home, OD_ATTRIBUTION_LEDGER_URL: ledgerUrl },
         fetchImpl: vi.fn(async () => new Response(JSON.stringify({ status: 'already_consumed_other' }), { status: 200 })) as unknown as typeof fetch,
         paths: { RUNTIME_DATA_DIR: dataDir },
       });
@@ -359,14 +393,14 @@ describe('download attribution service', () => {
   });
 
   it('mints a first-party browser bridge only with metrics consent and a ledger secret', async () => {
-    await withTempData(async (dataDir) => {
+    await withTempData(async (dataDir, home) => {
       const fetchImpl = vi.fn(async () => new Response(JSON.stringify({
         url: 'https://open-design.ai/clipper?od_bridge=odbr_12345678',
       }), { status: 200 }));
       const service = createAttributionService({
         analytics: analyticsStub(),
         appConfig: { readAppConfig: async () => ({ installationId: 'install-123', telemetry: { metrics: true } }) },
-        env: { HOME: dataDir, OD_ATTRIBUTION_LEDGER_URL: ledgerUrl, OD_ATTRIBUTION_LEDGER_TOKEN: 'secret' },
+        env: { HOME: home, OD_ATTRIBUTION_LEDGER_URL: ledgerUrl, OD_ATTRIBUTION_LEDGER_TOKEN: 'secret' },
         fetchImpl: fetchImpl as unknown as typeof fetch,
         paths: { RUNTIME_DATA_DIR: dataDir },
       });
@@ -383,7 +417,7 @@ describe('download attribution service', () => {
   });
 
   it('replays an idempotent merge when the same-installation ledger retry carries the recovered browser identity', async () => {
-    await withTempData(async (dataDir) => {
+    await withTempData(async (dataDir, home) => {
       const analytics = analyticsStub();
       const fetchImpl = vi.fn()
         .mockResolvedValueOnce(new Response(JSON.stringify({ status: 'consumed', webDistinctId: 'web-1' }), { status: 200 }))
@@ -391,7 +425,7 @@ describe('download attribution service', () => {
       const service = createAttributionService({
         analytics,
         appConfig: { readAppConfig: async () => ({ installationId: 'install-123', telemetry: { metrics: true } }) },
-        env: { HOME: dataDir, OD_ATTRIBUTION_LEDGER_URL: ledgerUrl },
+        env: { HOME: home, OD_ATTRIBUTION_LEDGER_URL: ledgerUrl },
         fetchImpl: fetchImpl as unknown as typeof fetch,
         paths: { RUNTIME_DATA_DIR: dataDir },
       });
@@ -404,8 +438,8 @@ describe('download attribution service', () => {
   });
 
   it('merges a pending token when its first visible ledger response is already_consumed_same', async () => {
-    await withTempData(async (dataDir) => {
-      await writeInstallationFile(dataDir, {
+    await withTempData(async (dataDir, home, installDir) => {
+      await writeInstallationFile(installDir, {
         installationId: 'install-recovered',
         pendingAttribution: {
           token: 'odtoken_recovered', source: 'mac_where_froms', capturedAt: '2026-07-10T00:00:00.000Z',
@@ -415,7 +449,7 @@ describe('download attribution service', () => {
       const service = createAttributionService({
         analytics,
         appConfig: { readAppConfig: async () => ({ installationId: 'install-recovered', telemetry: { metrics: true } }) },
-        env: { HOME: dataDir, OD_ATTRIBUTION_LEDGER_URL: ledgerUrl },
+        env: { HOME: home, OD_ATTRIBUTION_LEDGER_URL: ledgerUrl },
         fetchImpl: vi.fn(async () => new Response(JSON.stringify({
           status: 'already_consumed_same', webDistinctId: 'web-recovered', properties: { od_utm_source: 'retry' },
         }), { status: 200 })) as unknown as typeof fetch,
@@ -426,7 +460,7 @@ describe('download attribution service', () => {
       expect(analytics.mergeAnonymousPerson).toHaveBeenCalledWith(expect.objectContaining({
         anonymousDistinctId: 'web-recovered', distinctId: 'install-recovered',
       }));
-      expect((await readInstallationFile(dataDir)).pendingAttribution).toBeUndefined();
+      expect((await readInstallationFile(installDir)).pendingAttribution).toBeUndefined();
     });
   });
 });
