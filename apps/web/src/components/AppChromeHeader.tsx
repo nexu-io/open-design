@@ -1,8 +1,61 @@
-import type { ReactNode } from 'react';
-import { useT } from '../i18n';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useI18n, useT } from '../i18n';
+import { cloudLabels } from '../collab/cloud-labels';
+import styles from '../collab/CloudActions.module.css';
+import type { DesignCloudClient, DesignProjectDetail } from '../providers/design-cloud-client';
 import { RemixIcon } from './RemixIcon';
 
+export interface CloudForkProps {
+  client: Pick<DesignCloudClient, 'forkProject'>;
+  projectId: string;
+  sourceVersionId?: string | null;
+  canFork: boolean;
+  canWrite: boolean;
+  onForkSuccess: (copy: DesignProjectDetail) => void;
+}
+
+export function CloudForkAction({ client, projectId, sourceVersionId, canFork, canWrite, onForkSuccess }: CloudForkProps) {
+  const { locale } = useI18n();
+  const busy = useRef(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  if (!canFork) return null;
+
+  async function fork() {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    setError('');
+    try {
+      const copy = await client.forkProject(projectId, {
+        requestId: crypto.randomUUID(),
+        ...(sourceVersionId && { sourceVersionId }),
+      });
+      if (mounted.current) onForkSuccess(copy);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+
+  return <>
+    <button type="button" className={styles.action} data-testid="cloud-fork-project-cta"
+      data-prominent={!canWrite} disabled={pending} aria-busy={pending} onClick={fork}>
+      {cloudLabels[locale][0]}{pending && '…'}
+    </button>
+    {error && <span className={styles.error} role="alert">{error}</span>}
+  </>;
+}
+
 interface Props {
+  fork?: CloudForkProps;
   actions?: ReactNode;
   children?: ReactNode;
   fileActionsBefore?: ReactNode;
@@ -15,6 +68,7 @@ export const APP_CHROME_FILE_ACTIONS_ID = 'app-chrome-file-actions';
 export const APP_CHROME_FILE_ACTIONS_SELECTOR = '[data-app-chrome-file-actions="true"]';
 
 export function AppChromeHeader({
+  fork,
   actions,
   children,
   fileActionsBefore,
@@ -49,6 +103,7 @@ export function AppChromeHeader({
         className="app-chrome-file-actions"
         data-app-chrome-file-actions="true"
       />
+      {fork && <CloudForkAction key={fork.projectId} {...fork} />}
       {actions ? <div className="app-chrome-actions">{actions}</div> : null}
     </header>
   );
