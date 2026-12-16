@@ -372,6 +372,39 @@ describe('API proxy routes', () => {
     expect(String(fetchMock.mock.calls[0]![0])).toBe(expected);
   });
 
+  it.each([
+    ['https://openrouter.ai/api/v1', true],
+    ['https://api.deepinfra.com/v1/openai', false],
+  ])('sends OpenRouter attribution headers only to openrouter.ai (%s)', async (input, expectAttribution) => {
+    const fetchMock = vi.fn((req: FetchInput, init?: FetchInit) => {
+      const url = String(req);
+      if (url.startsWith(baseUrl)) return realFetch(req, init);
+      return Promise.resolve(sseResponse('data: [DONE]\n\n'));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await realFetch(`${baseUrl}/api/proxy/openai/stream`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        baseUrl: input,
+        apiKey: 'sk-test',
+        model: 'm',
+        messages: [{ role: 'user', content: 'hello' }],
+      }),
+    });
+
+    const headers = new Headers(fetchMock.mock.calls[0]![1]?.headers as ConstructorParameters<typeof Headers>[0]);
+    if (expectAttribution) {
+      expect(headers.get('HTTP-Referer')).toBe('https://open-design.ai');
+      expect(headers.get('X-OpenRouter-Title')).toBe('OpenDesign');
+    } else {
+      expect(headers.get('HTTP-Referer')).toBeNull();
+      expect(headers.get('X-OpenRouter-Title')).toBeNull();
+    }
+    expect(headers.get('X-Title')).toBeNull();
+  });
+
   // The Anthropic proxy goes through the same `appendVersionedApiPath`
   // helper, but its preset table includes Anthropic-compatible gateways
   // mounted at non-versioned sub-paths (DeepSeek `/anthropic`, MiniMax
