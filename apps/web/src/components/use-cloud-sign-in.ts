@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   cancelVelaLogin,
   fetchVelaLoginStatus,
+  startBrowserOidcLoginIfSupported,
   startVelaLogin,
   type VelaLoginStatus,
 } from '../providers/daemon';
@@ -58,6 +59,7 @@ export function useCloudSignIn({ onLoginSuccess }: { onLoginSuccess?: () => void
       return;
     }
     if (!current) { setState('error'); return; }
+    if (startBrowserOidcLoginIfSupported(current)) return;
     const result = current.loginInFlight ? { ok: true, alreadyRunning: true } : await startVelaLogin();
     if (cancelledRef.current || !mountedRef.current || generation !== pollGeneration.current) return;
     if (!result.ok && !result.alreadyRunning) {

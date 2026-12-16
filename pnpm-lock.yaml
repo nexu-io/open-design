@@ -84,6 +84,9 @@ importers:
       ioredis:
         specifier: 5.10.0
         version: 5.10.0
+      jose:
+        specifier: 6.2.3
+        version: 6.2.3
       pg:
         specifier: 8.20.0
         version: 8.20.0

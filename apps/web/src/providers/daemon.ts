@@ -1303,7 +1303,17 @@ export interface VelaLiveAccount {
   balanceUsd?: string | null;
 }
 
+export function startBrowserOidcLoginIfSupported(status: VelaLoginStatus | null): boolean {
+  if (status?.authFlow !== 'browser_oidc') return false;
+  const { pathname, search, hash } = window.location;
+  const returnTo = encodeURIComponent(pathname + search + hash);
+  window.location.assign(`${status.loginUrl || '/auth/login'}?returnTo=${returnTo}`);
+  return true;
+}
+
 export interface VelaLoginStatus {
+  authFlow?: 'device_cli' | 'browser_oidc';
+  loginUrl?: string;
   loginError?: string;
   /** One-time AMR new-registration claim persisted by the CLI. */
   registrationInvite?: { accountId: string; deviceAuthorizationId: string };
