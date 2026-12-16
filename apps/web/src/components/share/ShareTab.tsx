@@ -590,10 +590,17 @@ export interface CloudShareProps {
 
 type LegacyProps = Parameters<typeof LegacyShareTab>[0];
 
-export function ShareTab({ cloudShare, ...props }: LegacyProps & { cloudShare?: CloudShareProps }) {
-  return cloudShare
-    ? <CloudSharePanel key={cloudShare.projectId} {...cloudShare} t={props.t} copyShareLink={props.copyShareLink} />
-    : <LegacyShareTab {...props} />;
+type CloudTabProps = Pick<LegacyProps, 't' | 'copyShareLink'> & { cloudShare: CloudShareProps };
+
+export function ShareTab(props: CloudTabProps): React.JSX.Element;
+export function ShareTab(props: LegacyProps & { cloudShare?: CloudShareProps }): React.JSX.Element;
+export function ShareTab(props: (LegacyProps & { cloudShare?: CloudShareProps }) | CloudTabProps) {
+  if (props.cloudShare) {
+    return <CloudSharePanel key={props.cloudShare.projectId} {...props.cloudShare}
+      t={props.t} copyShareLink={props.copyShareLink} />;
+  }
+  if ('menuOrigin' in props) return <LegacyShareTab {...props} />;
+  throw new Error('Missing share tab context');
 }
 
 type Command = 'publishProject' | 'updatePublication' | 'rotatePublication' | 'stopPublication' | 'resumePublication';

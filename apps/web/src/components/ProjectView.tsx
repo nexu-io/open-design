@@ -1,3 +1,6 @@
+import { AppChromeHeader } from './AppChromeHeader';
+import type { CloudEditorProps } from './FileViewer';
+import editorStyles from './cloud/CloudEditor.module.css';
 import { openExternalUrl } from "../providers/registry";
 import { homeAutoSendIdentity, stableIdentityDigest, type HomeRequestConcurrencyRejection } from '../runtime/home-auto-send-identity';
 import { withLiveArtifactDeliveries } from '../runtime/live-artifact-delivery';
@@ -2178,6 +2181,27 @@ export function reconcileProjectDetail(
     return routedProject;
   }
   return authoritativeName ? { ...detail, name: authoritativeName } : detail;
+}
+
+// The standalone browser lane has no daemon conversations or local project stores.
+export function CloudProjectView({ viewer: Viewer, projectAuthorizationKey, ...props }: Omit<CloudEditorProps, 'comments'> & {
+  projectAuthorizationKey: string;
+  viewer: React.ComponentType<CloudEditorProps>;
+}) {
+  const { client, project, onForkSuccess } = props.cloud;
+  const { projectId, capabilities, currentVersionId } = project;
+  const comments = useCloudComments({
+    client, projectId, canComment: capabilities.canComment, authorityKey: projectAuthorizationKey,
+  });
+  return <main className={editorStyles.workspace}>
+    <AppChromeHeader showTrafficSpace={false} onBack={() => navigate({ kind: 'home', view: 'projects' })}
+      fork={{ client, projectId, sourceVersionId: currentVersionId, canFork: capabilities.canFork,
+        canWrite: !cloudProjectAccess(project).viewerOnly, onForkSuccess }}
+      actions={<CloudProjectActions {...props.cloud} header comments={comments} />}>
+      <strong dir="auto">{project.title}</strong>
+    </AppChromeHeader>
+    <Viewer {...props} comments={comments} />
+  </main>;
 }
 
 export function ProjectView({
