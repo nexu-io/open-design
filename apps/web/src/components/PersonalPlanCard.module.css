@@ -24,6 +24,9 @@
   font-weight: 500;
   line-height: 18px;
 }
+:global(:lang(ja)) .card:global(.entry-nav-rail__menu-credits) {
+  font-family: var(--sans);
+}
 .card :global(.entry-nav-rail__menu-credits-head) {
   display: flex;
   align-items: center;

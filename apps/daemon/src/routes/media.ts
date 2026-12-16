@@ -15,8 +15,8 @@ import type {
 import type { AnalyticsContext } from '../analytics.js';
 import { defaultMediaExecutionPolicy, mediaPolicyDenial } from '../media/policy.js';
 import { formatMediaTaskDiagnostic } from '../media/diagnostics.js';
-import { findMediaModel, type MediaModel } from '../media/models.js';
-import { fetchVelaImageModels, fetchVelaVideoModels } from '../media/vela.js';
+import { findMediaModel } from '../media/models.js';
+import { fetchVelaMediaCatalogue } from '../media/vela.js';
 import type { CloudVideoModelsResponse } from '@open-design/contracts';
 import type { ImageGenerationRequestSummary } from '../media/image-generation-retry.js';
 import type { RouteDeps } from '../server-context.js';
@@ -699,14 +699,10 @@ export function registerMediaRoutes(app: Express, ctx: RegisterMediaRoutesDeps) 
       } else if (!await ctx.authorizeProjectRequest(req, res, projectId, { mode: 'read' })) return;
       try {
         const workspaceId = getWorkspaceProjectByProjectId(db, projectId)?.workspaceId?.trim() || undefined;
-        const [available, imageModels] = await Promise.all([
-          fetchVelaVideoModels(workspaceId),
-          fetchVelaImageModels(workspaceId),
-        ]);
+        const { image, video } = await fetchVelaMediaCatalogue({ workspaceId });
         const catalogue: CloudVideoModelsResponse = {
-          video: VIDEO_MODELS.filter((model: MediaModel) => model.provider === 'vela'
-            && available.includes(model.id.replace(/^vela\//, ''))),
-          image: imageModels,
+          video,
+          image,
           source: 'account_workspace_catalogue',
         };
         return res.json(catalogue);
@@ -723,6 +719,32 @@ export function registerMediaRoutes(app: Express, ctx: RegisterMediaRoutesDeps) 
       videoLengthsSec: VIDEO_LENGTHS_SEC,
       audioDurationsSec: AUDIO_DURATIONS_SEC,
     });
+  });
+
+  app.get('/api/media/providers/vela/models', async (req, res) => {
+    if (!isLocalSameOrigin(req, getResolvedPort())) {
+      return res.status(403).json({ error: 'cross-origin request rejected' });
+    }
+    const workspaceId =
+      typeof req.query.workspaceId === 'string' && req.query.workspaceId.trim()
+        ? req.query.workspaceId.trim()
+        : undefined;
+    const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+    try {
+      const { image, video } = await fetchVelaMediaCatalogue({ workspaceId, forceRefresh });
+      return res.json({
+        ok: true,
+        image,
+        video,
+        source: 'account_workspace_catalogue',
+      });
+    } catch {
+      return res.status(503).json({
+        ok: false,
+        error: 'MEDIA_CATALOG_UNAVAILABLE',
+        detail: 'Cloud media availability could not be verified.',
+      });
+    }
   });
 
   // Live AIHubMix media catalogue. The static IMAGE_MODELS registry only

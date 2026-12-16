@@ -273,6 +273,10 @@
   box-shadow: var(--frozen-limit-shadow, var(--shadow-lg));
 }
 
+:global(:lang(ja)) .frozenPanel.frozenPanel {
+  font-family: var(--sans);
+}
+
 :global([data-theme="light"]) .frozenPanel {
   --accent: #353535;
   --accent-hover: #202020;

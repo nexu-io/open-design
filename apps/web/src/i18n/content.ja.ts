@@ -998,7 +998,7 @@ export const JA_DESIGN_SYSTEM_SUMMARIES: Record<string, string> = {
   'huggingface': 'MLコミュニティハブ。明るいイエローのアクセント、等幅フォントのアイデンティティ、陽気で高密度。',
   'ibm': 'エンタープライズテクノロジー。Carbonデザインシステム、構造化されたブルーパレット。',
   'intercom': 'カスタマーメッセージング。親しみやすいブルーパレット、会話型UIパターン。',
-  'kami': 'エディトリアルな紙のシステム：温かみのある羊皮紙調のキャンバス、インクブルーのアクセント、セリフ主導の階層構造。履歴書、ワンページャー、ホワイトペーパー、ポートフォリオ、スライドデッキなど、UIというより高品質な印刷物のように感じられるべきものすべてのために設計。デフォルトで多言語対応',
+  'kami': 'エディトリアルな紙のシステム：温かみのある羊皮紙調のキャンバス、インクブルーのアクセント、セリフ主導の階層構造。履歴書、ワンページャー、ホワイトペーパー、ポートフォリオ、スライドデッキなど、UIというより高品質な印刷物のように感じられるべきものすべてのために設計。デフォルトで多言語対応。',
   'kraken': '暗号資産トレーディング。パープルをアクセントにしたダークUI、データ密度の高いダッシュボード。',
   'lamborghini': 'スーパーカーブランド。真の黒い面、ゴールドのアクセント、ドラマチックな大文字タイポグラフィ。',
   'levels': '摩擦を取り除き、明快さ・信頼・スピードによってユーザーを行動へと導く、コンバージョン重視のデザイン。',
@@ -1346,7 +1346,7 @@ export const JA_PROMPT_TEMPLATE_COPY: Record<string, Partial<Pick<PromptTemplate
   'profile-avatar-elegant-fantasy-girl-in-violet-garden': {
     title: 'プロフィール / アバター - 紫の庭園の優雅なファンタジー少女',
     summary:
-      'このプロンプトは、艶やかにスタイリングされた髪、華麗な紫黒の衣装、花で満たされた魔法の庭園を背景にした、優雅な女性の洗練されたアニメ風ファンタジーポートレートを生成します。キャラクターに最適',
+      '艶やかにスタイリングされた髪、華麗な紫黒の衣装、花々が咲き誇る幻想的な庭園を背景にした、優雅な女性のアニメ風ファンタジーポートレートを生成します。キャラクターアイコンやプロフィール画像に最適です。',
   },
   'profile-avatar-ethereal-blue-haired-fantasy-portrait': {
     title: 'プロフィール / アバター - 幻想的な青髪のファンタジーポートレート',
@@ -1366,7 +1366,7 @@ export const JA_PROMPT_TEMPLATE_COPY: Record<string, Partial<Pick<PromptTemplate
   'profile-avatar-lavender-fantasy-mage-portrait': {
     title: 'プロフィール / アバター - ラベンダーのファンタジー魔法使いポートレート',
     summary:
-      'このプロンプトは、艶やかなブロンドの髪、紫の花、華麗なクリスタルの衣装をまとった優雅な魔法使いの姫の洗練されたアニメ風ファンタジーポートレートを生成します。キャラクターアートや魔法のイラストに最適',
+      '艶やかなブロンドの髪、紫の花飾り、華麗なクリスタルの衣装をまとった優雅な魔法使いのアニメ風ファンタジーポートレートを生成します。キャラクターアートやファンタジーイラストに最適です。',
   },
   'profile-avatar-monochrome-studio-portrait': {
     title: 'プロフィール / アバター - モノクロのスタジオポートレート',
@@ -1556,7 +1556,7 @@ export const JA_PROMPT_TEMPLATE_COPY: Record<string, Partial<Pick<PromptTemplate
   'cinematic-street-racing-sequence-for-seedance-2': {
     title: 'Seedance 2 向けのシネマティックなストリートレースシーケンス',
     summary:
-      '夜のシネマティックなストリートレースシーケンスを生成するために Seedance 2 向けに設計された、ドライバーの集中、ダイナミックなカメラワーク、爆発的な加速に焦点を当てた、詳細でマルチショットのプロンプト。構造',
+      '夜のシネマティックなストリートレース映像を生成する Seedance 2 向けのマルチショットプロンプトです。ドライバーの集中した表情、ダイナミックなカメラワーク、爆発的な加速感をタイムコードに沿って構成します。',
   },
   'cinematic-vampire-alley-fight-sequence': {
     title: 'シネマティックな吸血鬼の路地戦闘シーケンス',
@@ -1681,7 +1681,7 @@ export const JA_PROMPT_TEMPLATE_COPY: Record<string, Partial<Pick<PromptTemplate
   'live-action-anime-adaptation-water-vs-thunder-breathing-duel': {
     title: '実写アニメ化: 水の呼吸 vs 雷の呼吸の決闘',
     summary:
-      'アニメ風の決闘を実写化するための、非常に詳細な15秒のプロンプト。「水の呼吸」(青い水の龍) 対「雷の呼吸」(黄金の稲妻) をフィーチャーしています。p',
+      'アニメ風の剣戟対決を実写映像化するための詳細な 15 秒プロンプトです。「水の呼吸」（青い水龍）と「雷の呼吸」（黄金の稲妻）が激突するダイナミックな演出を描きます。',
   },
   'luxury-supercar-cinematic-narrative': {
     title: '高級スーパーカーのシネマティックなナラティブ',
@@ -1709,14 +1709,14 @@ export const JA_PROMPT_TEMPLATE_COPY: Record<string, Partial<Pick<PromptTemplate
       '80〜90年代の香港武侠映画の美学を再現する、複数パートから成る複雑な動画プロンプト。スタイライズされたショットで、猫から人間へのキャラクター変身を描く。',
   },
   'seedance-2-0-15-second-cinematic-japanese-romance-short-film': {
-    title: 'Seedance 2.0：15秒のシネマティックな日本の恋愛ショートフィルム',
+    title: 'Seedance 2.0：15秒のシネマティックな日本の青春恋愛ショートフィルム',
     summary:
-      'シネマティックで超リアルな日本の高校純愛ショートフィルムを生成するために設計された、Seedance 2.0向けの詳細な15秒マルチシーンプロンプト。プロンプトはシーン設定（誰もいない',
+      'シネマティックでリアルな日本の高校青春恋愛ショートフィルムを生成する、Seedance 2.0 向けの 15 秒マルチシーンプロンプトです。放課後の誰もいない教室の光や繊細な視線、カメラワークを丁寧に指定します。',
   },
   'seedance-2-0-80-year-old-rapper-mv': {
-    title: 'Seedance 2.0：80歳のラッパーのMV',
+    title: 'Seedance 2.0：80歳ラッパーのストリートMV',
     summary:
-      '80歳の女性を主役にした16:9横型ストリートラップミュージックビデオ（MV）を生成するための、Seedance 2.0向けの詳細な15秒プロンプト。プロンプトはスタイル（ネオンパープル/ブルーのクールトーン、exp',
+      '80 歳の女性を主役にした 16:9 横型ストリートラップ MV を生成する、Seedance 2.0 向けの 15 秒プロンプトです。ネオンパープルとブルーのクールな色彩設計、表現力豊かなリップシンクとカメラワークを指定します。',
   },
   'sequence-and-movement-instruction-for-martial-arts-video': {
     title: '武術動画のためのシーケンスと動作の指示',

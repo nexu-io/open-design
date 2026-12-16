@@ -298,6 +298,7 @@ import { recoverAuthorizedTeamProjectPromotions } from './collab/team-mirror-pro
 import {
   amrAccountFailureDetails,
   classifyAmrAccountFailureSignal,
+  velaKeyBalanceError,
 } from './integrations/vela-errors.js';
 import { AMR_DEFAULT_MODEL_CATALOG_WAIT_MS, amrModelLoadingCache, amrRunModels } from './runtimes/amr-model-cache.js';
 import {
@@ -514,7 +515,7 @@ import {
   cursorAuthGuidance,
   normalizeDeepSeekHarnessFailure,
 } from './runtimes/auth.js';
-import { readOpenCodeServiceFailure } from './runtimes/opencode-log.js';
+import { readOpenCodePaymentFailure, readOpenCodeServiceFailure } from './runtimes/opencode-log.js';
 import { applyOpenCodeEventPlugin } from './runtimes/opencode-event-plugin.js';
 import { resolveOpenCodeEditBaseDirs } from './runtimes/opencode-permissions.js';
 import { createAgentStderrVisibilityFilter } from './amr-stderr-filter.js';
@@ -14881,11 +14882,11 @@ export async function startServer({
       // generic stall message. Bound to this run via `since` so a stale or
       // concurrent session's error can't be misattributed. See issue #982.
       let stallPayload = null;
-      if (agentId === 'opencode') {
+      if (agentId === 'opencode' || agentId === 'byok-opencode') {
         const logFailure = readOpenCodeServiceFailure(spawnedAgentEnv, {
           since: run.createdAt,
         });
-        if (logFailure) {
+        if (logFailure && (agentId === 'opencode' || logFailure.code === 'PROVIDER_PAYMENT_REQUIRED')) {
           stallPayload = createSseErrorPayload(
             logFailure.code,
             logFailure.message,
@@ -16220,6 +16221,22 @@ export async function startServer({
         agentStreamErrorObservedBeforeCancellation = true;
         run.runtimeFailureObservedBeforeCancellation = true;
         clearInactivityWatchdog();
+        if (def.id === 'byok-opencode' && byokProvider?.baseUrl && typeof ev.raw === 'string') {
+          const wallet = velaKeyBalanceError(byokProvider.baseUrl, ev.raw);
+          if (wallet) {
+            send('error', createSseErrorPayload('AMR_INSUFFICIENT_BALANCE', wallet.message, {
+              details: wallet.details, retryable: false,
+            }));
+            return;
+          }
+          const providerPaymentFailure = readOpenCodePaymentFailure(ev.raw);
+          if (providerPaymentFailure) {
+            send('error', createSseErrorPayload('PROVIDER_PAYMENT_REQUIRED', providerPaymentFailure, {
+              retryable: false,
+            }));
+            return;
+          }
+        }
         const authFailure = classifyAgentAuthFailure(agentId, failureText);
         if (authFailure?.status === 'missing') {
           send('error', createSseErrorPayload(
@@ -17382,10 +17399,10 @@ export async function startServer({
           // so recover it before falling back to the generic rewrite.
           // See issue #982.
           const openCodeFailure =
-            def.id === 'opencode'
+            def.id === 'opencode' || def.id === 'byok-opencode'
               ? readOpenCodeServiceFailure(spawnedAgentEnv, { since: run.createdAt })
               : null;
-          if (openCodeFailure) {
+          if (openCodeFailure && (def.id === 'opencode' || openCodeFailure.code === 'PROVIDER_PAYMENT_REQUIRED')) {
             send('error', createSseErrorPayload(
               openCodeFailure.code,
               openCodeFailure.message,

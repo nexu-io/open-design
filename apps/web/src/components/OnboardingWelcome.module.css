@@ -82,9 +82,9 @@
   align-items: center;
   justify-content: center;
   position: absolute;
-  inset-block-start: 10px;
-  inset-inline-end: -24px;
-  width: 112px;
+  inset-block-start: 13px;
+  inset-inline-end: -27px;
+  width: 124px;
   height: 22px;
   transform: rotate(40deg);
   margin: 0;
@@ -102,10 +102,15 @@
 }
 
 .creditLabel {
-  max-width: 68px;
+  max-width: 84px;
   text-align: center;
   line-height: 1.05;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+}
+
+:global(:lang(ja)) .creditLabel {
+  font-size: 9.5px;
+  letter-spacing: -0.02em;
 }
 
 .credits:focus-visible {

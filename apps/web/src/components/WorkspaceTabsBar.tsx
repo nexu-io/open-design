@@ -2635,7 +2635,7 @@ export function WorkspaceTabsBar({
             targets live in EntryShell's tree, so the clicks travel as window
             events (see entryRailBridge). The classes are the rail's own, so
             the controls keep their look. */}
-        {!tabsDockEl && !settingsPageChrome ? (
+        {!tabsDockEl && !settingsPageChrome && !onboardingActive ? (
           <div className="entry-nav-rail__search-row workspace-tabs-rail-actions">
             <button
               type="button"

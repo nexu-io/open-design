@@ -157,6 +157,8 @@ export const fa: Dict = {
   'chat.amrError.authMessage': 'حساب OpenDesign Cloud شما هنوز مجاز نشده است. آن را مجاز کنید تا این اجرا به‌طور خودکار دوباره انجام شود.',
   'chat.amrError.balanceMessage': 'موجودی OpenDesign Cloud شما تمام شده است. برای ادامه این اجرا شارژ کنید.',
   'chat.amrError.authorizeCta': 'اعطای دسترسی و تلاش مجدد',
+  'chat.amrBalanceGate.modelFunding': "اعتبار در دسترس برای مدل فعلی کافی نیست.",
+  'chat.velaKeyBillingReturn': 'بخش صورت‌حساب فضای کاری مالک این کلید API را باز کنید. پس از اضافه شدن اعتبار، با همان کلید دوباره تلاش کنید.',
   'chat.amrError.rechargeCta': 'شارژ',
   "chat.amrConcurrencyCard.available": "هم‌زمانی در دسترس",
   "chat.amrConcurrencyCard.full": "تکمیل",

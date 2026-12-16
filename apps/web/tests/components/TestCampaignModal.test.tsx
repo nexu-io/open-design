@@ -347,7 +347,7 @@ describe("CMS modal host cleanup", () => {
 });
 
 describe("TestCampaignModal host guards", () => {
-	it("reopens only after an explicit Test replay and never clears impression history", async () => {
+	it("keeps a recorded Test activity closed without a replay button or clearing impression history", async () => {
 		const subject = "explicit-test-replay";
 		const key = `touchpoint-displayed:v1:${subject}:activity-1`;
 		localStorage.setItem(key, "1");
@@ -356,17 +356,33 @@ describe("TestCampaignModal host guards", () => {
 		const decision = runtime() as TestDecision;
 		authorizeMount(decision);
 		render(<ProductionCampaignModal authenticated sessionSubject={subject} />);
-		expect(screen.queryByRole("dialog")).toBeNull();
-		fireEvent.click(screen.getByRole("button", { name: "Reopen test activity" }));
-		await screen.findByRole("dialog");
-		fireEvent.keyDown(document, { key: "Escape" });
-		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-		expect(localStorage.getItem(key)).toBe("1");
-		fireEvent.click(screen.getByRole("button", { name: "Reopen test activity" }));
-		await screen.findByRole("dialog");
-		act(() => clearTestRuntimeSession());
 		expect(screen.queryByRole("button", { name: "Reopen test activity" })).toBeNull();
 		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(localStorage.getItem(key)).toBe("1");
+		localStorage.removeItem(key);
+	});
+
+	it("shows an authorized Test activity once and never offers replay after closing or remounting", async () => {
+		const subject = "no-home-test-replay";
+		const key = `touchpoint-displayed:v1:${subject}:activity-1`;
+		localStorage.removeItem(key);
+		vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue({ length: 1 } as DOMRectList);
+		vi.spyOn(touchpointComponent, "verifyWebTouchpoint").mockResolvedValue({
+			entryUrl: "blob:test-campaign", resourceUrls: new Map(), dispose: vi.fn(),
+		} as never);
+		vi.spyOn(OpenDesignTouchpointElement.prototype, "mount").mockResolvedValue();
+		authorizeMount(runtime() as TestDecision);
+		const view = render(<ProductionCampaignModal authenticated sessionSubject={subject} />);
+		await screen.findByRole("dialog");
+		await waitFor(() => expect(localStorage.getItem(key)).toBe("1"));
+		fireEvent.keyDown(document, { key: "Escape" });
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(screen.queryByRole("button", { name: "Reopen test activity" })).toBeNull();
+		view.unmount();
+		render(<ProductionCampaignModal authenticated sessionSubject={subject} />);
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(screen.queryByRole("button", { name: "Reopen test activity" })).toBeNull();
+		expect(localStorage.getItem(key)).toBe("1");
 		localStorage.removeItem(key);
 	});
 

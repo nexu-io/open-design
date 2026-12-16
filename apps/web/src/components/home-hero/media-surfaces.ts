@@ -53,20 +53,23 @@ export function buildHomeMediaComposer(
     elevenLabsVoiceWarning?: string | null;
     elevenLabsVoicesLoading?: boolean;
     imageModels?: MediaModel[];
+    videoModels?: MediaModel[];
   } = {},
 ): HomeMediaComposerState {
   const imageModels = options.imageModels ?? IMAGE_MODELS;
+  const videoModels = options.videoModels ?? VIDEO_MODELS;
   const inputs = normalizeHomeMediaInputs(
     surface,
     {
-      ...defaultInputsForSurface(surface, promptTemplates),
+      ...defaultInputsForSurface(surface, promptTemplates, imageModels, videoModels),
       ...seedInputs,
     },
     promptTemplates,
     voiceOptions,
     imageModels,
+    videoModels,
   );
-  const fields = fieldsForSurface(surface, inputs, voiceOptions, options, imageModels);
+  const fields = fieldsForSurface(surface, inputs, voiceOptions, options, imageModels, videoModels);
   const editableFieldNames = fields.map((field) => field.name);
   const queryTemplate = queryTemplateForSurface(surface, inputs);
   return {
@@ -85,6 +88,7 @@ export function normalizeHomeMediaInputs(
   promptTemplates: PromptTemplateSummary[] = [],
   voiceOptions: Array<{ voiceId: string; name: string }> = [],
   imageModels: MediaModel[] = IMAGE_MODELS,
+  videoModels: MediaModel[] = VIDEO_MODELS,
 ): Record<string, unknown> {
   if (surface === 'image') {
     const ratio = validOption(stringValue(raw.ratio) || stringValue(raw.aspect), MEDIA_ASPECTS, '16:9');
@@ -95,13 +99,19 @@ export function normalizeHomeMediaInputs(
       aspect: ratio,
       template: validTemplateId(surface, stringValue(raw.template), promptTemplates),
       designSystem: stringValue(raw.designSystem) || 'the active project design system',
-      model: validOption(stringValue(raw.model), imageModels.map((m) => m.id), DEFAULT_IMAGE_MODEL),
+      model: validOption(stringValue(raw.model), imageModels.map((m) => m.id), imageModels.find((m) => m.default)?.id ?? DEFAULT_IMAGE_MODEL),
       ratio,
       resolution: validOption(stringValue(raw.resolution), MEDIA_RESOLUTIONS, DEFAULT_MEDIA_RESOLUTION),
     };
   }
   if (surface === 'video') {
     const ratio = validOption(stringValue(raw.ratio) || stringValue(raw.aspect), MEDIA_ASPECTS, '16:9');
+    const nonHyperframesVideos = videoModels.filter((m) => m.id !== 'hyperframes-html');
+    const fallbackVideoModel =
+      nonHyperframesVideos.find((m) => m.id === DEFAULT_VIDEO_MODEL)?.id
+      ?? nonHyperframesVideos.find((m) => m.default)?.id
+      ?? nonHyperframesVideos[0]?.id
+      ?? DEFAULT_VIDEO_MODEL;
     return {
       mediaKind: 'video',
       subject: stringValue(raw.subject) || 'a premium product launch moment',
@@ -111,10 +121,8 @@ export function normalizeHomeMediaInputs(
       designSystem: stringValue(raw.designSystem) || 'the active project design system',
       model: validOption(
         stringValue(raw.model),
-        VIDEO_MODELS.filter((m) => m.id !== 'hyperframes-html').map((m) => m.id),
-        DEFAULT_VIDEO_MODEL === 'hyperframes-html'
-          ? VIDEO_MODELS.find((m) => m.id !== 'hyperframes-html')?.id ?? DEFAULT_VIDEO_MODEL
-          : DEFAULT_VIDEO_MODEL,
+        nonHyperframesVideos.map((m) => m.id),
+        fallbackVideoModel,
       ),
       ratio,
       duration: validNumber(raw.duration, VIDEO_LENGTHS_SEC, 5),
@@ -237,6 +245,7 @@ function fieldsForSurface(
   voiceOptions: Array<{ voiceId: string; name: string }>,
   options: { elevenLabsVoiceWarning?: string | null; elevenLabsVoicesLoading?: boolean },
   imageModels: MediaModel[] = IMAGE_MODELS,
+  videoModels: MediaModel[] = VIDEO_MODELS,
 ): InputFieldSpec[] {
   if (surface === 'image') {
     return [
@@ -247,9 +256,10 @@ function fieldsForSurface(
     ];
   }
   if (surface === 'video') {
+    const nonHyperframesVideos = videoModels.filter((m) => m.id !== 'hyperframes-html');
     return [
       stringField('designSystem', 'Design system', 'Design system'),
-      selectField('model', 'Model', VIDEO_MODELS.filter((m) => m.id !== 'hyperframes-html').map((m) => m.id), modelLabels(VIDEO_MODELS)),
+      selectField('model', 'Model', nonHyperframesVideos.map((m) => m.id), modelLabels(nonHyperframesVideos)),
       selectField('ratio', 'Ratio', MEDIA_ASPECTS),
       selectField('duration', 'Duration', VIDEO_LENGTHS_SEC.map(String), secondsLabels(VIDEO_LENGTHS_SEC)),
       selectField('resolution', 'Resolution', MEDIA_RESOLUTIONS, MEDIA_RESOLUTION_LABELS),
@@ -311,23 +321,29 @@ function queryTemplateForSurface(surface: HomeComposerMediaSurface, inputs: Reco
 function defaultInputsForSurface(
   surface: HomeComposerMediaSurface,
   promptTemplates: PromptTemplateSummary[],
+  imageModels: MediaModel[] = IMAGE_MODELS,
+  videoModels: MediaModel[] = VIDEO_MODELS,
 ): Record<string, unknown> {
   if (surface === 'image') {
     return {
       template: firstTemplateId(surface, promptTemplates),
       designSystem: 'the active project design system',
-      model: DEFAULT_IMAGE_MODEL,
+      model: imageModels.find((m) => m.default)?.id ?? DEFAULT_IMAGE_MODEL,
       ratio: '16:9',
       resolution: DEFAULT_MEDIA_RESOLUTION,
     };
   }
   if (surface === 'video') {
+    const nonHyperframesVideos = videoModels.filter((m) => m.id !== 'hyperframes-html');
+    const fallbackVideoModel =
+      nonHyperframesVideos.find((m) => m.id === DEFAULT_VIDEO_MODEL)?.id
+      ?? nonHyperframesVideos.find((m) => m.default)?.id
+      ?? nonHyperframesVideos[0]?.id
+      ?? DEFAULT_VIDEO_MODEL;
     return {
       template: firstTemplateId(surface, promptTemplates),
       designSystem: 'the active project design system',
-      model: DEFAULT_VIDEO_MODEL === 'hyperframes-html'
-        ? VIDEO_MODELS.find((m) => m.id !== 'hyperframes-html')?.id ?? DEFAULT_VIDEO_MODEL
-        : DEFAULT_VIDEO_MODEL,
+      model: fallbackVideoModel,
       ratio: '16:9',
       duration: 5,
       resolution: DEFAULT_MEDIA_RESOLUTION,

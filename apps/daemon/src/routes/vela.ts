@@ -1030,10 +1030,7 @@ function proxyTouchpointRuntimeRequest(
         const decision = parsed as Record<string, unknown>;
         if (decision.contentOmitted !== true) {
           contentCache.remember(contentKey, decision, ticket, requestElapsed());
-          finishOperation();
-          res.status(200);
-          res.setHeader('content-type', upstreamRes.headers['content-type'] ?? 'application/json');
-          res.end(decoded);
+          echo();
           return;
         }
         // `held` is the pair this attempt offered upstream. Upstream only trims

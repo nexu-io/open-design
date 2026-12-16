@@ -17,7 +17,7 @@ export const referralEntryCopy: Record<string, readonly [string, string]> = {
   fr: ['Partager OpenDesign', 'Cartes reset offertes'],
   ko: ['OpenDesign 공유', '초대로 초기화 카드'],
   de: ['OpenDesign teilen', 'Reset-Karten erhalten'],
-  ja: ['OpenDesignを共有', '紹介でリセットカード'],
+  ja: ['友達を招待して特典獲得', '利用枠リセット特典をプレゼント'],
 };
 export function getReferralEntryCopy(locale: string): readonly [string, string] {
   return referralEntryCopy[locale] ?? referralEntryCopy[locale.split('-')[0] ?? ''] ?? ['Share OpenDesign', 'Earn reset cards'];

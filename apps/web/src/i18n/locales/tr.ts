@@ -157,6 +157,8 @@ export const tr: Dict = {
   'chat.amrError.authMessage': 'OpenDesign Cloud hesabınız henüz yetkilendirilmedi. Yetkilendirin ve bu çalıştırma otomatik olarak yeniden denensin.',
   'chat.amrError.balanceMessage': 'OpenDesign Cloud bakiyeniz bitti. Çalıştırmaya devam etmek için bakiye yükleyin.',
   'chat.amrError.authorizeCta': 'Yetkilendir ve yeniden dene',
+  'chat.amrBalanceGate.modelFunding': "Bu model için kullanılabilir bakiye yetersiz.",
+  'chat.velaKeyBillingReturn': 'Bu API anahtarının ait olduğu çalışma alanında faturalandırmayı açın. Yükleme hesaba geçince aynı anahtarla tekrar deneyin.',
   'chat.amrError.rechargeCta': 'Bakiye yükle',
   "chat.amrConcurrencyCard.available": "Kullanılabilir eşzamanlı istek",
   "chat.amrConcurrencyCard.full": "Dolu",

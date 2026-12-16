@@ -157,6 +157,8 @@ export const th: Dict = {
   'chat.amrError.authMessage': 'บัญชี OpenDesign Cloud ของคุณยังไม่ได้รับอนุญาต ให้สิทธิ์แล้วงานนี้จะถูกลองใหม่โดยอัตโนมัติ',
   'chat.amrError.balanceMessage': 'ยอดเงิน OpenDesign Cloud ของคุณหมดแล้ว เติมเงินเพื่อดำเนินงานนี้ต่อ',
   'chat.amrError.authorizeCta': 'ให้สิทธิ์และลองใหม่',
+  'chat.amrBalanceGate.modelFunding': "วงเงินที่ใช้ได้สำหรับโมเดลนี้ไม่เพียงพอ",
+  'chat.velaKeyBillingReturn': 'เปิดหน้าการเรียกเก็บเงินของพื้นที่ทำงานที่เป็นเจ้าของคีย์ API นี้ เมื่อยอดเงินเข้าบัญชีแล้วให้ลองอีกครั้งด้วยคีย์เดิม',
   'chat.amrError.rechargeCta': 'เติมเงิน',
   "chat.amrConcurrencyCard.available": "จำนวนคำขอพร้อมกันที่ใช้ได้",
   "chat.amrConcurrencyCard.full": "เต็มแล้ว",

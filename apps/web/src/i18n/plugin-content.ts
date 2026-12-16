@@ -193,6 +193,72 @@ const ZH_PLUGIN_CHROME: Partial<Record<PluginChromeKey, string>> = {
   workflowHint: '流水线阶段会按顺序运行；阶段内的 atoms 默认顺序执行，除非该阶段设置了重复。',
 };
 
+const JA_PLUGIN_CHROME: Partial<Record<PluginChromeKey, string>> = {
+  about: '概要',
+  applying: '適用中…',
+  assets: 'アセット',
+  atoms: 'Atoms',
+  author: '作成者',
+  by: '作成者',
+  capabilities: '権限・機能',
+  capabilitiesHint: 'このプラグインの適用時に要求される権限です。',
+  claudePlugins: 'Claude プラグイン',
+  closeDetails: '詳細を閉じる',
+  closeEsc: '閉じる（Esc）',
+  connectors: 'コネクター',
+  contextBundles: 'コンテキストバンドル',
+  contextBundlesHint:
+    '適用時に読み込まれるスキル、デザインシステム、MCP サーバーなどの参照リソースです。',
+  contribute: 'コントリビュート',
+  copy: 'コピー',
+  copied: 'コピーしました',
+  craft: '制作ルール',
+  defaultPrefix: 'デフォルト：',
+  designSpecOnly:
+    'このプラグインにはデザイン仕様のみが含まれています。「プラグイン情報」から DESIGN.md を確認してください。',
+  designSystem: 'デザインシステム',
+  details: '詳細',
+  detailsAria: '{title} の詳細',
+  developerDetails: '開発者向け情報',
+  examplePrefix: '例：',
+  exampleQuery: 'サンプルプロンプト',
+  exampleQueryHint: 'このプラグインを適用すると、プロンプト入力欄に挿入されます。',
+  genuiSurfaces: 'GenUI サーフェス',
+  genuiSurfacesHint: '実行中に表示される対話型プロンプト UI です。',
+  homepage: 'ホームページ',
+  image: '画像',
+  inputs: '入力パラメータ',
+  inputsHint: '適用時にサンプルプロンプトへ差し込まれる変数です。',
+  installed: 'インストール日時',
+  license: 'ライセンス',
+  marketplaceId: 'マーケットプレイス ID',
+  mcpServers: 'MCP サーバー',
+  moreWaysTo: 'その他の使い方：{label}',
+  onFailurePrefix: '失敗時：',
+  openContributePage: 'コントリビュートページを開く',
+  openIssueOnGithub: 'GitHub で Issue を作成',
+  optional: '任意',
+  origin: '提供元',
+  path: 'パス',
+  persistsAt: '保存先：',
+  pinnedRef: '固定参照',
+  pluginInfo: 'プラグイン情報',
+  primary: 'メイン',
+  repeat: '繰り返し',
+  required: '必須',
+  source: 'ソース',
+  spec: '仕様',
+  skills: 'スキル',
+  trust: '信頼度',
+  untilPrefix: '終了条件：',
+  version: 'バージョン',
+  video: '動画',
+  audio: '音声',
+  workflow: 'ワークフロー',
+  workflowHint:
+    'パイプラインの各ステージは順番に実行されます。ステージ内の Atoms は繰り返し設定がない限り順次実行されます。',
+};
+
 const ZH_INPUT_LABELS: Record<string, string> = {
   'Artifact kind': '产物类型',
   Fidelity: '保真度',
@@ -294,11 +360,121 @@ const ZH_PLACEHOLDERS: Record<string, string> = {
   'Loading configured ElevenLabs voices...': '正在加载已配置的 ElevenLabs 声音...',
 };
 
+const JA_INPUT_LABELS: Record<string, string> = {
+  'Artifact kind': '成果物の種類',
+  Fidelity: '完成度',
+  Audience: 'ターゲット層',
+  'Design system': 'デザインシステム',
+  Template: 'テンプレート',
+  'Deck type': 'スライドの種類',
+  Topic: 'テーマ',
+  'Slide count': 'スライド枚数',
+  'Speaker notes': 'スピーカーノート',
+  'Media kind': 'メディア種別',
+  Model: 'モデル',
+  Ratio: '比率',
+  Subject: '被写体・テーマ',
+  Style: 'スタイル',
+  Aspect: 'アスペクト比',
+  'Aspect ratio': 'アスペクト比',
+  Format: 'フォーマット',
+  Duration: '長さ',
+  Prompt: 'プロンプト',
+  Text: 'テキスト',
+  'Audio type': '音声の種類',
+  Voice: 'ボイス',
+  'Audio/captions': '音声 / 字幕',
+  Product: 'プロダクト',
+  'Motion style': 'モーションスタイル',
+};
+
+const JA_DISPLAY_VALUES: Record<string, string> = {
+  'Select…': '選択してください…',
+  'Choose file…': 'ファイルを選択…',
+  image: '画像',
+  video: '動画',
+  audio: '音声',
+  'web prototype': 'Web プロトタイプ',
+  wireframe: 'ワイヤーフレーム',
+  'high-fidelity': '高精細（ハイファイ）',
+  'product evaluators': 'プロダクト評価者',
+  'the active project design system': '現在のプロジェクトのデザインシステム',
+  'the bundled web prototype seed': '内蔵の Web プロトタイプテンプレート',
+  'pitch deck': 'ピッチデック',
+  'product overview': '製品概要スライド',
+  'study deck': '学習用スライド',
+  'strategy deck': '戦略提案スライド',
+  'sales deck': '営業提案スライド',
+  "the user's brief": 'ユーザーの要件概要',
+  'decision makers': '意思決定者',
+  'include speaker notes': 'スピーカーノートを含める',
+  'no speaker notes': 'スピーカーノートなし',
+  'a polished product concept': '洗練されたプロダクトコンセプト',
+  'a short product reveal': '短いプロダクト紹介ムービー',
+  'an HTML-driven motion composition': 'HTML ベースのモーション構成',
+  'a concise audio identity for a product': 'プロダクトの簡潔なサウンドロゴ',
+  'a crisp product notification sound': 'クリアなプロダクト通知音',
+  'cinematic, high-quality, on-brand': 'シネマティック・高品質・ブランド準拠',
+  'polished, kinetic, on-brand': '洗練・ダイナミック・ブランド準拠',
+  'clear, polished, modern': 'クリア・洗練・モダン',
+  speech: '音声読み上げ',
+  sfx: '効果音',
+  Speech: '音声読み上げ',
+  'Sound effect': '効果音',
+  'No template': 'テンプレートなし',
+  'product reveal': 'プロダクト紹介',
+  'captioned short': '字幕付きショート動画',
+  'logo outro': 'ロゴアウトロ',
+  'audio-reactive visual': 'オーディオリアクティブ映像',
+  'scene transition sequence': 'シーントランジション構成',
+  'minimal premium motion': 'ミニマルで上質なモーション',
+  'no audio or captions unless requested': '指定がない限り音声・字幕なし',
+  '5 seconds': '5 秒',
+  '3s': '3 秒',
+  '5s': '5 秒',
+  '8s': '8 秒',
+  '10s': '10 秒',
+  '15s': '15 秒',
+  '30s': '30 秒',
+  '60s': '60 秒',
+  '120s': '120 秒',
+  'minimal reveal': 'ミニマルリビール',
+  'kinetic typography': 'キネティックタイポグラフィ',
+  'data pulse': 'データパルス',
+};
+
+const JA_PLACEHOLDERS: Record<string, string> = {
+  'SaaS landing page': 'SaaS ランディングページ',
+  'startup founders evaluating an AI CRM': 'AI CRM を検討中のスタートアップ創業者',
+  'OpenAI, Linear, shadcn, or custom brand notes':
+    'OpenAI、Linear、shadcn、またはカスタムブランドの指定',
+  'marketing homepage, dashboard, docs page':
+    'マーケティング LP、ダッシュボード、ドキュメントサイト',
+  'AI operations platform for modern support teams':
+    'モダンなサポートチーム向けの AI オペレーション基盤',
+  'Series A investors': 'シリーズ A 投資家',
+  'Swiss, Linear, editorial, or active project design system':
+    'Swiss、Linear、エディトリアル風、または現在のデザインシステム',
+  'A neon-lit dashboard with floating glass cards':
+    'ネオンに照らされた、ガラス調カードが浮かぶダッシュボード',
+  'cinematic, soft volumetric light': 'シネマティック、柔らかなボリューメトリックライト',
+  'a premium AI note-taking app': '上質な AI ノートアプリ',
+  'minimal premium, soft side light, restrained motion':
+    'ミニマルで上質、柔らかなサイドライト、抑制の効いたモーション',
+  'muted, TTS narration, captions from transcript':
+    'ミュート、TTS ナレーション、書き起こしからの字幕生成',
+  'Describe the sound effect': '効果音のイメージを入力してください',
+  'Text to turn into audio': '音声に変換するテキストを入力してください',
+  'Loading configured ElevenLabs voices...': '設定済みの ElevenLabs ボイスを読み込み中...',
+};
+
 export function localizePluginInputLabel(locale: Locale, field: InputFieldSpec): string {
   const translated = resolveLocalizedText(field.label_i18n, locale);
   if (translated) return translated;
   const label = field.label ?? field.name;
-  return locale === 'zh-CN' ? ZH_INPUT_LABELS[label] ?? label : label;
+  if (locale === 'zh-CN') return ZH_INPUT_LABELS[label] ?? label;
+  if (locale === 'ja') return JA_INPUT_LABELS[label] ?? label;
+  return label;
 }
 
 export function localizePluginPlaceholder(
@@ -307,14 +483,21 @@ export function localizePluginPlaceholder(
   fallback: string = '',
 ): string {
   const placeholder = value ?? fallback;
-  if (locale !== 'zh-CN') return placeholder;
-  return ZH_PLACEHOLDERS[placeholder] ?? ZH_DISPLAY_VALUES[placeholder] ?? placeholder;
+  if (locale === 'zh-CN') {
+    return ZH_PLACEHOLDERS[placeholder] ?? ZH_DISPLAY_VALUES[placeholder] ?? placeholder;
+  }
+  if (locale === 'ja') {
+    return JA_PLACEHOLDERS[placeholder] ?? JA_DISPLAY_VALUES[placeholder] ?? placeholder;
+  }
+  return placeholder;
 }
 
 export function localizePluginDisplayValue(locale: Locale, value: unknown): string {
   if (value === undefined || value === null) return '';
   const text = String(value);
-  return locale === 'zh-CN' ? ZH_DISPLAY_VALUES[text] ?? text : text;
+  if (locale === 'zh-CN') return ZH_DISPLAY_VALUES[text] ?? text;
+  if (locale === 'ja') return JA_DISPLAY_VALUES[text] ?? text;
+  return text;
 }
 
 export function localizePluginChrome(
@@ -325,7 +508,9 @@ export function localizePluginChrome(
   const phrase =
     locale === 'zh-CN'
       ? ZH_PLUGIN_CHROME[key] ?? EN_PLUGIN_CHROME[key]
-      : EN_PLUGIN_CHROME[key];
+      : locale === 'ja'
+        ? JA_PLUGIN_CHROME[key] ?? EN_PLUGIN_CHROME[key]
+        : EN_PLUGIN_CHROME[key];
   return phrase.replace(/\{(\w+)\}/g, (match, name) =>
     Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match,
   );

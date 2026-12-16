@@ -3,9 +3,11 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NewProjectPanel } from '../../src/components/NewProjectPanel';
+import { resetVelaMediaModelsCacheForTests } from '../../src/media/vela-models';
 
 describe('NewProjectPanel media provider badges', () => {
   beforeEach(() => {
+    resetVelaMediaModelsCacheForTests();
     vi.stubGlobal('ResizeObserver', class {
       observe() {}
       disconnect() {}
@@ -380,5 +382,204 @@ describe('NewProjectPanel media provider badges', () => {
       }),
     );
     expect(onCreate.mock.calls[0]?.[0]?.metadata).not.toHaveProperty('imageQuality');
+  });
+
+  it('offers live dynamic Vela video models in the Video tab and saves the selected model ID', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/media/providers/vela/models')) {
+        return new Response(JSON.stringify({
+          ok: true,
+          image: [
+            { id: 'vela/gpt-image-2', label: 'gpt-image-2 (Cloud)', hint: 'Cloud', provider: 'vela', caps: ['t2i', 'i2i'], default: true },
+          ],
+          video: [
+            { id: 'vela/magi-2', label: 'Magi-2 (Cloud)', hint: 'OpenDesign Cloud · dynamic video', provider: 'vela', caps: ['t2v', 'i2v'] },
+          ],
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({}), { status: 404 });
+    }));
+    const onCreate = vi.fn();
+
+    render(
+      <NewProjectPanel
+        skills={[]}
+        designSystems={[]}
+        defaultDesignSystemId={null}
+        templates={[]}
+        onDeleteTemplate={vi.fn()}
+        promptTemplates={[]}
+        onCreate={onCreate}
+        mediaProviders={{}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Media' }));
+    fireEvent.click(screen.getByTestId('new-project-media-surface-video'));
+    fireEvent.click(screen.getByTestId('model-picker-trigger'));
+    await waitFor(() => {
+      expect(screen.getByTestId('model-picker-option-vela/magi-2')).toBeDefined();
+    });
+    expect(screen.queryByTestId('model-picker-option-vela/doubao-seedance-2-0-260128')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('model-picker-option-vela/magi-2'));
+    fireEvent.change(screen.getByTestId('new-project-name'), {
+      target: { value: 'Dynamic Cloud video' },
+    });
+    fireEvent.click(screen.getByTestId('create-project'));
+
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({
+          kind: 'video',
+          videoModel: 'vela/magi-2',
+        }),
+      }),
+    );
+  });
+
+  it('preserves hyperframes-html as the default video model when the hyperframes skill is present', async () => {
+    const onCreate = vi.fn();
+    render(
+      <NewProjectPanel
+        skills={[
+          {
+            id: 'hyperframes',
+            name: 'HyperFrames',
+            description: 'HTML motion video',
+            mode: 'video',
+            surface: 'video',
+            previewType: 'video',
+            designSystemRequired: false,
+            defaultFor: ['video'],
+            triggers: [],
+            upstream: null,
+            hasBody: true,
+            examplePrompt: 'Create a video',
+            aggregatesExamples: false,
+          },
+        ]}
+        designSystems={[]}
+        defaultDesignSystemId={null}
+        templates={[]}
+        onDeleteTemplate={vi.fn()}
+        promptTemplates={[]}
+        onCreate={onCreate}
+        mediaProviders={{}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Media' }));
+    fireEvent.click(screen.getByTestId('new-project-media-surface-video'));
+    fireEvent.change(screen.getByTestId('new-project-name'), {
+      target: { value: 'Video automation smoke' },
+    });
+    fireEvent.click(screen.getByTestId('create-project'));
+
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({
+          kind: 'video',
+          videoModel: 'hyperframes-html',
+        }),
+      }),
+    );
+  });
+
+  it('defaults to hyperframes-html on the Video surface even when hyperframes lacks defaultFor video', async () => {
+    const onCreate = vi.fn();
+    render(
+      <NewProjectPanel
+        skills={[
+          {
+            id: 'hyperframes',
+            name: 'HyperFrames',
+            description: 'HTML motion video',
+            mode: 'video',
+            surface: 'video',
+            previewType: 'html',
+            designSystemRequired: false,
+            defaultFor: [],
+            triggers: [],
+            upstream: null,
+            hasBody: true,
+            examplePrompt: 'Create a video',
+            aggregatesExamples: false,
+          },
+          {
+            id: 'video-shortform',
+            name: 'Shortform Video',
+            description: 'Shortform video',
+            mode: 'video',
+            surface: 'video',
+            previewType: 'video',
+            designSystemRequired: false,
+            defaultFor: [],
+            triggers: [],
+            upstream: null,
+            hasBody: true,
+            examplePrompt: 'Create a short video',
+            aggregatesExamples: false,
+          },
+        ]}
+        designSystems={[]}
+        defaultDesignSystemId={null}
+        templates={[]}
+        onDeleteTemplate={vi.fn()}
+        promptTemplates={[]}
+        onCreate={onCreate}
+        mediaProviders={{}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Media' }));
+    fireEvent.click(screen.getByTestId('new-project-media-surface-video'));
+    fireEvent.change(screen.getByTestId('new-project-name'), {
+      target: { value: 'Video automation smoke' },
+    });
+    fireEvent.click(screen.getByTestId('create-project'));
+
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        skillId: 'hyperframes',
+        metadata: expect.objectContaining({
+          kind: 'video',
+          videoModel: 'hyperframes-html',
+        }),
+      }),
+    );
+  });
+
+  it('defaults to hyperframes-html when skills are empty and no BYOK video providers are configured', async () => {
+    const onCreate = vi.fn();
+    render(
+      <NewProjectPanel
+        skills={[]}
+        designSystems={[]}
+        defaultDesignSystemId={null}
+        templates={[]}
+        onDeleteTemplate={vi.fn()}
+        promptTemplates={[]}
+        onCreate={onCreate}
+        mediaProviders={{}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Media' }));
+    fireEvent.click(screen.getByTestId('new-project-media-surface-video'));
+    fireEvent.change(screen.getByTestId('new-project-name'), {
+      target: { value: 'Video smoke empty skills' },
+    });
+    fireEvent.click(screen.getByTestId('create-project'));
+
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({
+          kind: 'video',
+          videoModel: 'hyperframes-html',
+        }),
+      }),
+    );
   });
 });

@@ -1,5 +1,5 @@
 import type { AmrBalanceGateScope } from '../runtime/amr-balance-gate';
-import type { AmrWalletSnapshot } from '@open-design/contracts';
+import type { AmrWalletSnapshot, WorkspaceBillingPreflight } from '@open-design/contracts';
 
 import { AmrBalanceDialog } from './AmrBalanceDialog';
 import { AmrOwnerTopUpDialog } from './chat/AmrOwnerTopUpDialog';
@@ -13,6 +13,8 @@ export interface HomeAmrBalanceGateBlock {
   reason: 'insufficient' | 'signed_out';
   modelId?: string | null;
   fundingScope?: AmrBalanceGateScope;
+  apiWalletEnabled?: boolean;
+  billingAction?: WorkspaceBillingPreflight['billingAction'];
   /**
    * 哪一张弹窗 —— 身份的分支(规格 §6.V)。
    *
@@ -51,13 +53,17 @@ export function HomeAmrBalanceGateDialogs({ block, runtimeProfile, consoleOrigin
      * 主按钮取自 `workspaceUpgradeUrl` —— 对这类成员返回 `null`,于是
      * 弹窗上只剩一颗「暂不需要」(§6.Y)。这张弹窗至少给得出一条路。
      */
-    return <AmrOwnerTopUpDialog pageName="home" stage="before_run" onClose={() => block.resolve('dismiss')} />;
+    return <AmrOwnerTopUpDialog
+      modelFundingUnavailable={block.apiWalletEnabled && block.billingAction?.reason === 'model_funding_unavailable'}
+      pageName="home" stage="before_run" onClose={() => block.resolve('dismiss')} />;
   }
   return (
     <AmrBalanceDialog
       reason={block.reason}
       stage="before_run"
       manualSendOnRecovery={block.reason === 'insufficient'}
+      apiWalletEnabled={block.apiWalletEnabled}
+      billingAction={block.billingAction}
       modelId={block.modelId}
       fundingScope={block.fundingScope}
       balanceUsd={block.snapshot.balanceUsd}

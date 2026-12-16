@@ -2969,6 +2969,8 @@ export interface Dict {
   'chat.amrError.authMessage': string;
   'chat.amrError.balanceMessage': string;
   'chat.amrError.authorizeCta': string;
+  'chat.amrBalanceGate.modelFunding': string;
+  'chat.velaKeyBillingReturn': string;
   'chat.amrError.rechargeCta': string;
   'chat.amrConcurrencyGate.title': string;
   'chat.amrConcurrencyGate.message': string;

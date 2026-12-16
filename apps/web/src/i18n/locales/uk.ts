@@ -157,6 +157,8 @@ export const uk: Dict = {
   'chat.amrError.authMessage': 'Ваш обліковий запис OpenDesign Cloud ще не авторизовано. Авторизуйте, і це виконання буде повторено автоматично.',
   'chat.amrError.balanceMessage': 'Баланс OpenDesign Cloud вичерпано. Поповніть, щоб продовжити це виконання.',
   'chat.amrError.authorizeCta': 'Авторизувати та повторити',
+  'chat.amrBalanceGate.modelFunding': "Для цієї моделі недостатньо доступних коштів.",
+  'chat.velaKeyBillingReturn': 'Відкрийте розділ оплати в робочому просторі, якому належить цей API-ключ. Після зарахування коштів повторіть спробу з тим самим ключем.',
   'chat.amrError.rechargeCta': 'Поповнити',
   "chat.amrConcurrencyCard.available": "Доступні паралельні запити",
   "chat.amrConcurrencyCard.full": "Ліміт вичерпано",
