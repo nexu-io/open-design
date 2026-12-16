@@ -1,5 +1,5 @@
 // Client-side export helpers used by the Share menu in the HTML viewer.
-// Export formats run entirely in the browser:
+// Local browser exports:
 //   - PDF  : open the artifact in a popup window and trigger window.print().
 //            The user picks "Save as PDF" from the system print dialog.
 //   - HTML : download the artifact as a single .html file via a Blob URL.
@@ -16,6 +16,11 @@ import {
   HTML_TAG_PATTERNS,
 } from '@open-design/contracts/runtime/html-injection-points';
 
+import type {
+  DesignCloudClient,
+  DesignExportOptions,
+  DesignProjectCapabilities,
+} from '../providers/design-cloud-client';
 import { buildSrcdoc, type SrcdocOptions } from './srcdoc';
 import { buildReactComponentSrcdoc } from './react-component';
 import { buildZip } from './zip';
@@ -54,8 +59,11 @@ function triggerHrefDownload(href: string, filename: string): void {
   a.href = href;
   a.download = filename;
   document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
+  try {
+    a.click();
+  } finally {
+    document.body.removeChild(a);
+  }
 }
 
 // Pulls the attachment filename out of a Content-Disposition header,
@@ -116,13 +124,62 @@ export function exportAsHtml(html: string, title: string): void {
   triggerDownload(blob, `${safeFilename(title, 'artifact')}.html`);
 }
 
-export async function exportProjectAsHtml(opts: {
+type ExportCapabilities = Pick<DesignProjectCapabilities, 'canExport'>;
+
+export interface CloudExportMenuItem {
+  format: DesignExportOptions['format'] | 'pptx' | 'pdf';
+  visible: boolean;
+  enabled: boolean;
+  disabledReason: 'permission-denied' | 'unsupported-in-cloud' | null;
+}
+
+// An allowlist keeps legacy entries (including HyperFrames) out of cloud menus.
+export function cloudExportMenuItems(capabilities?: ExportCapabilities | null): CloudExportMenuItem[] {
+  const enabled = capabilities?.canExport === true;
+  return (['html', 'zip', 'pptx', 'pdf'] as const).map((format) => {
+    if (format === 'pptx' || format === 'pdf') {
+      return { format, visible: true, enabled: false, disabledReason: 'unsupported-in-cloud' };
+    }
+    return { format, visible: true, enabled, disabledReason: enabled ? null : 'permission-denied' };
+  });
+}
+
+interface ProjectExportOptions {
   projectId: string;
   filePath: string;
   fallbackTitle: string;
   versionId?: string;
   workspaceContext?: WorkspaceCollabContext | null;
-}): Promise<DownloadExportResult> {
+  cloudClient?: Pick<DesignCloudClient, 'downloadExport'> | null;
+  capabilities?: ExportCapabilities | null;
+}
+
+function cloudExportFilename(response: Response, opts: ProjectExportOptions, format: DesignExportOptions['format']) {
+  const header = response.headers.get('content-disposition') ?? '';
+  const supplied = filenameFromContentDisposition(response)
+    ?? /(?:^|;)\s*filename\s*=\s*([^";\s]+)/i.exec(header)?.[1];
+  const clean = (value: string) => value
+    .replace(/[\u0000-\u001f\u007f<>:"/\\|?*\u202a-\u202e\u2066-\u2069]+/g, '-')
+    .replace(/^[.\s-]+|[.\s-]+$/g, '');
+  const name = clean(supplied ?? '') || clean(opts.fallbackTitle) || clean(opts.projectId) || 'project';
+  const base = name.replace(format === 'html' ? /\.html?$/i : /\.zip$/i, '');
+  return base + '.' + format;
+}
+
+async function downloadCloudExport(
+  client: Pick<DesignCloudClient, 'downloadExport'>,
+  opts: ProjectExportOptions,
+  format: DesignExportOptions['format'],
+): Promise<DownloadExportResult> {
+  if (opts.capabilities?.canExport !== true) throw new Error('Export permission denied');
+  const response = await client.downloadExport(opts.projectId, {
+    format, versionId: opts.versionId, entryPath: opts.filePath,
+  });
+  return saveExportDownload(await response.blob(), cloudExportFilename(response, opts, format));
+}
+
+export async function exportProjectAsHtml(opts: ProjectExportOptions): Promise<DownloadExportResult> {
+  if (opts.cloudClient) return downloadCloudExport(opts.cloudClient, opts, 'html');
   const url = `/api/projects/${encodeURIComponent(opts.projectId)}/export/html`;
   const resp = await fetch(url, {
     method: 'POST',
@@ -897,14 +954,11 @@ export function exportReactComponentAsZip(
 // directory we scope the archive to that directory, otherwise we ask the
 // daemon for the whole project. Falls back to the in-memory single-file
 // ZIP on any failure so the action never silently no-ops.
-export async function exportProjectAsZip(opts: {
-  projectId: string;
-  filePath: string;
+export async function exportProjectAsZip(opts: ProjectExportOptions & {
   fallbackHtml: string;
-  fallbackTitle: string;
-  versionId?: string;
-  workspaceContext?: WorkspaceCollabContext | null;
 }): Promise<DownloadExportResult> {
+  // Never turn a cloud authorization or version failure into a local archive.
+  if (opts.cloudClient) return downloadCloudExport(opts.cloudClient, opts, 'zip');
   if (opts.versionId) {
     const segments = opts.filePath
       .split('/')
