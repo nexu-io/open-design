@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import { createHash, createHmac } from 'node:crypto';
+import { once } from 'node:events';
+import { createServer, type IncomingHttpHeaders, type RequestListener } from 'node:http';
+import test, { type TestContext } from 'node:test';
+import { corsOrigins, initS3 } from '../src/db/init-s3.js';
+import { createProbes } from '../src/health.js';
+import { createS3Client, s3Options } from '../src/storage/s3.js';
+
+const credentials = { S3_ACCESS_KEY_ID: 'access', S3_SECRET_ACCESS_KEY: 'secret' };
+async function serve(t: TestContext, handler: RequestListener) {
+  const server = createServer(handler).listen(0, '127.0.0.1');
+  t.after(() => { server.close(); });
+  await once(server, 'listening');
+  const address = server.address();
+  assert(address && typeof address === 'object');
+  return 'http://127.0.0.1:' + address.port;
+}
+
+// Reconstruct the canonical request from what the server actually received.
+function verify(method: string, url: URL, headers: IncomingHttpHeaders = {}, body = '') {
+  const auth = headers.authorization;
+  const query = url.searchParams;
+  const date = String(headers['x-amz-date'] ?? query.get('X-Amz-Date'));
+  const scope = date.slice(0, 8) + '/us-east-1/s3/aws4_request';
+  const signed = auth?.match(/SignedHeaders=([^,]+)/)?.[1] ?? 'host';
+  const signature = auth?.split('Signature=')[1] ?? query.get('X-Amz-Signature');
+  const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+  if (auth) {
+    assert.equal(headers['x-amz-content-sha256'], sha(body));
+    assert(auth.includes('Credential=access/' + scope));
+  } else {
+    assert.equal(query.get('X-Amz-Credential'), 'access/' + scope);
+    assert.equal(query.get('X-Amz-SignedHeaders'), 'host');
+  }
+  query.delete('X-Amz-Signature');
+  query.sort();
+  const fields = signed.split(';').map(h => h + ':' + (h === 'host' ? url.host : headers[h])).join('\n');
+  const canonical = [method, url.pathname, query.toString(), fields, '', signed, auth ? sha(body) : 'UNSIGNED-PAYLOAD'].join('\n');
+  let key: Buffer = Buffer.from('AWS4secret');
+  for (const part of scope.split('/')) key = createHmac('sha256', key).update(part).digest();
+  const input = ['AWS4-HMAC-SHA256', date, scope, sha(canonical)].join('\n');
+  assert.equal(signature, createHmac('sha256', key).update(input).digest('hex'));
+}
+
+test('init creates a missing bucket, signs CORS with MD5, and probes the internal endpoint', async t => {
+  const requests: string[] = [];
+  let exists = false;
+  let xml = '';
+  const endpoint = await serve(t, async (req, res) => {
+    requests.push(req.method + ' ' + req.url);
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    verify(req.method!, new URL(req.url!, 'http://' + req.headers.host), req.headers, body);
+    if (body) {
+      xml = body;
+      assert.equal(req.headers['content-md5'], createHash('md5').update(xml).digest('base64'));
+    } else if (req.method === 'PUT') exists = true;
+    res.writeHead(exists ? 204 : 404).end();
+  });
+  const env = { ...credentials, S3_ENDPOINT: endpoint, PREVIEW_PUBLIC_ORIGIN: 'https://preview.example',
+    S3_CORS_ALLOWED_ORIGINS: ' https://PREVIEW.example:443/,ftp://bad, https://a.test,invalid,https://a.test/path' };
+  assert.deepEqual(corsOrigins(env), ['http://127.0.0.1:4173', 'https://preview.example', 'https://a.test']);
+  await initS3(env);
+  await initS3({ ...env, S3_SKIP_CORS: 'true' });
+  await createProbes(env).storage!(AbortSignal.timeout(1000));
+  assert.deepEqual(requests, ['HEAD /opendesign', 'PUT /opendesign', 'PUT /opendesign?cors=', 'HEAD /opendesign', 'HEAD /opendesign']);
+  for (const [tag, values] of Object.entries({
+    AllowedOrigin: corsOrigins(env), AllowedMethod: ['GET', 'HEAD', 'PUT'],
+    AllowedHeader: ['Range', 'If-None-Match', 'If-Match', 'Content-Type', 'Content-Length'],
+    ExposeHeader: ['Content-Range', 'Content-Length', 'Accept-Ranges', 'ETag', 'Content-Type'], MaxAgeSeconds: ['3600'],
+  })) {
+    assert.deepEqual([...xml.matchAll(new RegExp('<' + tag + '>(.*?)</' + tag + '>', 'g'))].map(m => m[1]), values);
+  }
+});
+
+test('only creates after 404 and only accepts owned bucket conflicts', async t => {
+  let status = 404;
+  let code = 'BucketAlreadyOwnedByYou';
+  let puts = 0;
+  const endpoint = await serve(t, (req, res) => {
+    if (req.method === 'HEAD') return res.writeHead(status).end();
+    puts++;
+    res.writeHead(409).end('<Error><Code>' + code + '</Code></Error>');
+  });
+  const env = { ...credentials, S3_ENDPOINT: endpoint, S3_SKIP_CORS: 'true' };
+  await initS3(env);
+  code = 'BucketAlreadyExists';
+  await assert.rejects(initS3(env), /409/);
+  status = 403;
+  await assert.rejects(initS3(env), /403/);
+  assert.equal(puts, 2);
+});
+
+test('public PUT and GET signatures cover the public host, addressing style and escaped bytes', () => {
+  for (const style of ['true', 'false']) {
+    const client = createS3Client(s3Options({ ...credentials, S3_FORCE_PATH_STYLE: style,
+      S3_ENDPOINT: 'http://rustfs:9000', S3_PUBLIC_ENDPOINT: 'https://s3.example:8443' }));
+    const key = "a/文 +!'()*%";
+    for (const method of ['GET', 'PUT']) {
+      const url = new URL(method === 'GET' ? client.presignGetObject(key, 60) : client.presignPutObject(key, 60));
+      assert.equal(url.host, (style === 'false' ? 'opendesign.' : '') + 's3.example:8443');
+      assert.equal(url.pathname, (style === 'true' ? '/opendesign' : '') + '/a/%E6%96%87%20%2B%21%27%28%29%2A%25');
+      assert.equal(url.searchParams.get('X-Amz-Expires'), '60');
+      verify(method, url);
+    }
+    assert.throws(() => client.presignPutObject('../bad'));
+    assert.throws(() => client.presignGetObject(key, 604801));
+  }
+});
+
+test('signed internal HEAD and GET stream objects and distinguish missing keys', async t => {
+  const endpoint = await serve(t, (req, res) => {
+    verify(req.method!, new URL(req.url!, 'http://' + req.headers.host), req.headers);
+    if (req.url !== '/opendesign/a%20b') return res.writeHead(404).end();
+    res.writeHead(200, { 'Content-Length': 3, ETag: '"abc"' }).end('abc');
+  });
+  const client = createS3Client(s3Options({ ...credentials, S3_ENDPOINT: endpoint, S3_PUBLIC_ENDPOINT: 'https://public.example' }));
+  assert.equal(await client.headObject('missing'), null);
+  assert.deepEqual(await client.headObject('a b'), { sizeBytes: 3, etag: '"abc"' });
+  assert.equal(await new Response(await client.getObject('a b')).text(), 'abc');
+});

@@ -7,12 +7,14 @@ import {
   ARCHIVE_QUOTAS, checkFileSize, invalid, validateArchiveManifest, validateArchivePath,
   validateContentType, validateDigest, type ArchiveQuotas,
 } from './policy.js';
+import type { createS3Client } from '../storage/s3.js';
 import type { ArchiveUploadTokenStore } from './tokens.js';
 
 export interface ArchiveDependencies {
   authorize: AuthorizeDesign;
   db: TransactionalDb;
   shelf: Pick<ShelfClient, 'headBlob' | 'uploadBlob' | 'createProject' | 'listFiles'>;
+  storage?: Pick<ReturnType<typeof createS3Client>, 'presignPutObject' | 'headObject' | 'getObject'>;
   quotas?: Partial<ArchiveQuotas>;
   tokenStore?: ArchiveUploadTokenStore;
   requireUploadToken?: boolean;
@@ -86,6 +88,12 @@ function replay(sourceArchiveKey: string, project: DesignProjectRecord) {
   return { status: 'already_imported' as const, sourceArchiveKey, project, missingBlobSha256s: [] };
 }
 
+// Staging is scoped to the importing member. Shelf remains the authoritative CAS.
+function stagingKey(context: DesignAuthContext, sha256: string) {
+  const scope = [context.workspaceId, context.workspaceMemberId, context.appUserId];
+  return 'archives/' + createHash('sha256').update(JSON.stringify(scope)).digest('hex') + '/' + sha256;
+}
+
 export async function negotiateArchiveImport(deps: ArchiveDependencies, input: ArchiveManifestInput) {
   const { context, files, sourceArchiveKey } = await prepare(deps, input);
   const project = await existing(deps.db, context, sourceArchiveKey);
@@ -100,13 +108,22 @@ export async function negotiateArchiveImport(deps: ArchiveDependencies, input: A
     missingBlobSha256s.push(...batch.filter((_, index) => !found[index]));
   }
   const status = missingBlobSha256s.length ? 'upload_required' as const : 'ready_to_finalize' as const;
-  return { status, sourceArchiveKey, missingBlobSha256s };
+  const storage = deps.storage;
+  const uploadUrls = storage && Object.fromEntries(missingBlobSha256s.map(sha =>
+    [sha, storage.presignPutObject(stagingKey(context, sha))]));
+  return { status, sourceArchiveKey, missingBlobSha256s, ...(uploadUrls && { uploadUrls }) };
 }
 
 export async function uploadArchiveBlob(deps: ArchiveDependencies, input: ArchiveBlobInput) {
   const { quotas, checkToken } = await access(deps, input);
   const sha256 = validateDigest(input.sha256);
-  const { body, contentType } = input;
+  return storeBlob(deps, sha256, input, quotas, checkToken);
+}
+
+async function storeBlob(
+  deps: ArchiveDependencies, sha256: string, { body, contentType }: Pick<ArchiveBlobInput, 'body' | 'contentType'>,
+  quotas: ArchiveQuotas, checkToken: () => void, expectedSize?: number,
+) {
   validateContentType(contentType);
   const hash = createHash('sha256');
   const chunks: Buffer[] = [];
@@ -114,11 +131,13 @@ export async function uploadArchiveBlob(deps: ArchiveDependencies, input: Archiv
   for await (const chunk of body instanceof Uint8Array ? [body] : body) {
     sizeBytes += chunk.byteLength;
     checkFileSize(sizeBytes, quotas);
+    if (expectedSize !== undefined && sizeBytes > expectedSize) invalid('Archive blob size mismatch');
     if (!chunk.byteLength) continue;
     hash.update(chunk);
     chunks.push(Buffer.from(chunk));
   }
   checkToken();
+  if (expectedSize !== undefined && sizeBytes !== expectedSize) invalid('Archive blob size mismatch');
   if (hash.digest('hex') !== sha256) invalid('Archive blob SHA-256 mismatch');
   try {
     await deps.shelf.uploadBlob({ sha256, body: Buffer.concat(chunks, sizeBytes), ...(contentType && { contentType }) });
@@ -153,6 +172,21 @@ export async function finalizeArchiveImport(deps: ArchiveDependencies, input: Fi
   checkToken();
   let created;
   try {
+    if (deps.storage) {
+      const seen = new Set<string>();
+      for (const { blobSha256: sha256, sizeBytes, contentType } of files) {
+        if (seen.has(sha256)) continue;
+        seen.add(sha256);
+        checkToken();
+        if (await shelf.headBlob({ sha256 })) continue;
+        const key = stagingKey(context, sha256);
+        const metadata = await deps.storage.headObject(key);
+        if (!metadata) throw new CloudError('CONFLICT', 'Missing uploaded archive blobs');
+        if (metadata.sizeBytes !== sizeBytes) invalid('Archive blob size mismatch');
+        const body = await deps.storage.getObject(key);
+        await storeBlob(deps, sha256, { body, ...(contentType && { contentType }) }, quotas, checkToken, sizeBytes);
+      }
+    }
     created = await shelf.createProject({ requestId, title, scopePath, wireFiles });
     // HEAD only indicates presence. Verify actual CAS sizes before recording the import.
     const stored: ManifestFileEntry[] = [];

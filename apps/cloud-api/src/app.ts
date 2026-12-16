@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import {
-  handleArchiveRequest, type ArchiveQuotas, type ArchiveUploadTokenStore,
+  handleArchiveRequest, type ArchiveDependencies, type ArchiveQuotas, type ArchiveUploadTokenStore,
 } from './archive/index.js';
 import { createCollabHandlers, type CatalogDeps } from './collab/index.js';
 import type { AuthorizeDesign, DesignAuthContext } from './contracts/auth.js';
@@ -20,6 +20,7 @@ export interface DesignRuntime extends CatalogDeps {
   resolveDisplayName?: (ctx: DesignAuthContext) => string | Promise<string>;
   tokenStore?: ArchiveUploadTokenStore;
   requireUploadToken?: boolean;
+  archiveStorage?: ArchiveDependencies['storage'];
   archiveQuotas?: Partial<ArchiveQuotas>;
   appPublicOrigin?: string;
 }
@@ -227,6 +228,7 @@ export function createApp(origin: string | undefined, probes: Probes, design?: D
           authorize,
           db: design.db,
           shelf: design.shelf,
+          ...(design.archiveStorage && { storage: design.archiveStorage }),
           ...(design.tokenStore && { tokenStore: design.tokenStore }),
           ...(design.requireUploadToken !== undefined && { requireUploadToken: design.requireUploadToken }),
           ...(design.archiveQuotas && { quotas: design.archiveQuotas }),

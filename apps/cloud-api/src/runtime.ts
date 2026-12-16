@@ -1,0 +1,176 @@
+import { timingSafeEqual } from 'node:crypto';
+import type { IncomingMessage } from 'node:http';
+import { Pool } from 'pg';
+import type { DesignRuntime } from './app.js';
+import {
+  adaptContractAAuthorizer, type DesignAuthContext, type DesignOperation,
+} from './contracts/auth.js';
+import { CloudError } from './contracts/errors.js';
+import { createPgDatabase } from './db/types.js';
+import { ShelfClient } from './shelf/client.js';
+import { createS3Client, s3Options } from './storage/s3.js';
+
+export const createPgDesignDatabase = createPgDatabase;
+
+const reads = new Set<DesignOperation>(['workspace.read', 'project.read', 'project.preview', 'project.export']);
+const edits = new Set<DesignOperation>([
+  'project.create', 'project.write', 'project.fork', 'project.comment', 'project.publish',
+]);
+
+function unauthorized(): never {
+  throw new CloudError('UNAUTHORIZED', 'Authentication required');
+}
+
+function forbidden(): never {
+  throw new CloudError('FORBIDDEN', 'Access denied');
+}
+
+function field(value: unknown) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+type Lookup = (workspaceId: string) => DesignAuthContext;
+
+function actor(user: string, workspace: string, role: string, member = user, membership?: Record<string, unknown>): Lookup {
+  if (!user || !member || !['owner', 'admin', 'member', 'editor', 'viewer'].includes(role)) forbidden();
+  const access = membership?.effectiveWriteAccess;
+  return workspaceId => {
+    if (!workspaceId || workspace && workspace !== workspaceId) forbidden();
+    return {
+      appUserId: user, workspaceId, workspaceMemberId: member,
+      workspaceType: membership?.workspaceType === 'personal' ? 'personal' : 'team',
+      role: role === 'owner' || role === 'admin' ? role : 'member',
+      effectiveWriteAccess: role === 'viewer' || (access !== undefined && access !== 'writable') ? 'read_only' : 'writable',
+      membershipVersion: field(membership?.membershipVersion) || null,
+    };
+  };
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+function sessionLookup(data: unknown): Lookup {
+  const result = record(data);
+  const user = field(record(result.user).id);
+  if (!user || result.session === null) unauthorized();
+  const session = record(result.session);
+  if (session.userId !== undefined && session.userId !== user) unauthorized();
+  if (session.expiresAt !== undefined && !(Date.parse(field(session.expiresAt)) > Date.now())) unauthorized();
+  // Only workspace records use id as a workspace ID. Session and membership IDs are unrelated.
+  const memberships = result.memberships ?? session.memberships;
+  let scopes: Record<string, unknown>[];
+  if (memberships !== undefined) {
+    if (!Array.isArray(memberships)) forbidden();
+    scopes = memberships.map(record);
+  } else if (result.membership || session.membership) {
+    scopes = [record(result.membership ?? session.membership)];
+  } else if (result.workspaces || result.workspace) {
+    const workspaces = result.workspaces ?? [result.workspace];
+    if (!Array.isArray(workspaces)) forbidden();
+    scopes = workspaces.map(record).map(w => ({ ...w, workspaceId: w.workspaceId ?? w.id }));
+  } else {
+    scopes = [session];
+  }
+  return workspaceId => {
+    const membership = scopes.find(m => (m.workspaceId ?? m.activeWorkspaceId) === workspaceId);
+    if (!membership || (membership.userId !== undefined && membership.userId !== user)) forbidden();
+    if (membership.status !== undefined && membership.status !== 'active') forbidden();
+    const role = field(membership.workspaceRole ?? membership.role);
+    return actor(user, workspaceId, role, field(membership.workspaceMemberId ?? membership.memberId) || user, membership)(workspaceId);
+  };
+}
+
+async function authenticate(env: NodeJS.ProcessEnv, req: IncomingMessage): Promise<Lookup> {
+  const { cookie, authorization } = req.headers;
+  const secret = env.OPENDESIGN_INTERNAL_API_TOKEN;
+  const supplied = field(req.headers['x-internal-api-token']) || authorization?.match(/^Bearer (.+)$/i)?.[1];
+  if (secret && supplied && Buffer.byteLength(supplied) === Buffer.byteLength(secret) &&
+      timingSafeEqual(Buffer.from(supplied), Buffer.from(secret))) {
+    const user = field(req.headers['x-od-user-id']);
+    const workspace = field(req.headers['x-od-workspace-id']);
+    const role = field(req.headers['x-od-workspace-role']);
+    if (!user || !workspace || !role) unauthorized();
+    return actor(user, workspace, role, field(req.headers['x-od-workspace-member-id']) || user);
+  }
+  if ((!cookie && !authorization) || !env.AMR_API_INTERNAL_URL) unauthorized();
+  const path = env.AMR_AUTH_VERIFY_PATH || '/api/auth/get-session';
+  const url = env.AMR_API_INTERNAL_URL.replace(/\/+$/, '') + '/' + path.replace(/^\/+/, '');
+  const response = await fetch(url, {
+    headers: { ...(cookie && { cookie }), ...(authorization && { authorization }) },
+    redirect: 'error', signal: AbortSignal.timeout(5000),
+  }).catch(unauthorized);
+  if (!response.ok) {
+    await response.body?.cancel();
+    if (response.status === 403) forbidden();
+    unauthorized();
+  }
+  return sessionLookup(await response.json().catch(unauthorized));
+}
+
+function devActor(req: IncomingMessage) {
+  const headers = req.headers;
+  if (headers['x-dev-unauthenticated'] === '1') unauthorized();
+  if (headers['x-dev-auth'] === 'deny') forbidden();
+  const role = headers['x-dev-role'] ?? 'owner';
+  if (role !== 'owner' && role !== 'editor' && role !== 'viewer') forbidden();
+  return actor(field(headers['x-dev-user-id']) || 'user_dev_lane', field(headers['x-dev-workspace-id']), role);
+}
+
+export function createRuntimeAuthorizer(env: NodeJS.ProcessEnv): DesignRuntime['bindAuthorize'] {
+  const mode = env.AUTH_MODE || 'oidc';
+  if (mode === 'dev') {
+    const origin = URL.parse(env.APP_PUBLIC_ORIGIN || 'http://127.0.0.1:4173');
+    const host = origin?.hostname.replace(/\.+$/, '');
+    if (env.ALLOW_INSECURE_DEV_AUTH !== 'true' || !host || !origin || !['https:', 'http:'].includes(origin.protocol) ||
+        origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash ||
+        host === 'open-design-cloud.powerformer.net' || host === 'open-design.ai' || host.endsWith('.open-design.ai')) {
+      throw new Error('AUTH_MODE=dev requires ALLOW_INSECURE_DEV_AUTH=true and an unprotected APP_PUBLIC_ORIGIN');
+    }
+  } else if (mode !== 'oidc') throw new Error('Invalid AUTH_MODE');
+
+  return async req => {
+    const lookup = mode === 'dev' ? devActor(req) : await authenticate(env, req);
+    return async input => {
+      const { project, operation } = input;
+      // The bridge maps share.stop to workspace.read, so check the original action here.
+      return adaptContractAAuthorizer(async request => {
+        const context = lookup(request.workspaceId);
+        const member = context.workspaceMemberId;
+        if (request.expectedMemberId !== undefined && request.expectedMemberId !== member) forbidden();
+        if (project?.workspaceId !== undefined && project.workspaceId !== context.workspaceId) forbidden();
+        const owns = project?.ownerMemberId === member;
+        if (project && !owns && project.visibility !== 'team' && operation !== 'share.stop') forbidden();
+        if (!reads.has(operation)) {
+          if (context.effectiveWriteAccess !== 'writable') forbidden();
+          if (context.role !== 'owner' && !edits.has(operation)) forbidden();
+          if (mode !== 'dev' && project && !owns && !['project.comment', 'project.fork', 'share.stop'].includes(operation)) {
+            forbidden();
+          }
+        }
+        const destination = 'destinationWorkspaceId' in request ? lookup(request.destinationWorkspaceId) : null;
+        if (destination && destination.effectiveWriteAccess !== 'writable') forbidden();
+        return { context, request, destination, billing: null };
+      })(input);
+    };
+  };
+}
+
+export function createRuntimeFromEnv(env: NodeJS.ProcessEnv): { design?: DesignRuntime; close(): Promise<void> } {
+  const bindAuthorize = createRuntimeAuthorizer(env);
+  const baseUrl = env.SHELF_BASE_URL || env.SHELF_INTERNAL_URL;
+  if (!env.DATABASE_URL || !baseUrl) return { async close() {} };
+  const token = env.SHELF_SERVICE_TOKEN || env.APP_SHELF_SERVICE_TOKEN;
+  const archiveStorage = env.S3_ENDPOINT || env.S3_BUCKET ? createS3Client(s3Options(env)) : undefined;
+  const pool = new Pool({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 10000 });
+  pool.on('error', () => console.error('PostgreSQL pool connection lost'));
+  return {
+    design: {
+      db: createPgDesignDatabase(pool), bindAuthorize,
+      shelf: new ShelfClient({ baseUrl, ...(token && { token }) }),
+      ...(archiveStorage && { archiveStorage }),
+      appPublicOrigin: env.APP_PUBLIC_ORIGIN || 'http://127.0.0.1:4173',
+    },
+    close: () => pool.end(),
+  };
+}
