@@ -3727,6 +3727,7 @@ export const ja: Dict = {
   "chat.runError.actionBlocked.messagesUnavailable": "現在、会話の内容を読み取れません。もう一度お試しください。再び失敗する場合は、サポートにお問い合わせください。",
   'chat.runError.actionBlocked.billing': "このプロジェクトの費用を負担するワークスペースを確認しています。しばらくしてからお試しください。",
   'chat.runError.actionBlocked.busy': "この会話ではまだ実行中のタスクがあります。終了後に再試行できます。",
+  'chat.support.channel.feishu': "Feishu コミュニティ",
   'chat.support.channel.discord': "Discord",
   'chat.amrBalanceOwner.title': 'チームの残高が不足しています',
   'chat.amrBalanceOwner.message': 'チームの残高が不足しています。ワークスペースのオーナーにチャージまたはサブスクリプションのアップグレードを依頼してください。',
