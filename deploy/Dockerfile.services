@@ -1,0 +1,41 @@
+# Build with --platform linux/amd64 --target api from the workspace root.
+FROM node:24-bookworm-slim AS base
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates tini \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM base AS deps
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY apps/cloud-api/package.json apps/cloud-api/
+RUN corepack enable
+# The secret contains the internal registry URL. Keep public packages on npm.
+RUN --mount=type=secret,id=npm_registry --mount=type=tmpfs,target=/run/config \
+    set -eu; \
+    if [ -f /run/secrets/npm_registry ]; then \
+      printf '@powerformer-internal:registry=%s\n' "$(cat /run/secrets/npm_registry)" > /run/config/npmrc; \
+      export NPM_CONFIG_USERCONFIG=/run/config/npmrc; \
+    fi; \
+    pnpm --filter @open-design/cloud-api install --ignore-scripts --frozen-lockfile
+
+FROM deps AS build
+COPY apps/cloud-api/tsconfig.json apps/cloud-api/
+COPY apps/cloud-api/src apps/cloud-api/src
+RUN pnpm --filter @open-design/cloud-api build
+
+FROM deps AS production
+# A second install over the build tree leaves dev packages in pnpm's virtual store.
+RUN rm -rf node_modules apps/cloud-api/node_modules && \
+    pnpm --filter @open-design/cloud-api install --offline --prod --ignore-scripts --frozen-lockfile
+
+FROM base AS api
+ENV NODE_ENV=production HOME=/tmp TMPDIR=/tmp
+COPY --from=production /app/node_modules ./node_modules
+COPY --from=production /app/apps/cloud-api/node_modules apps/cloud-api/node_modules
+COPY --from=build /app/apps/cloud-api/dist apps/cloud-api/dist
+COPY apps/cloud-api/package.json apps/cloud-api/
+COPY apps/cloud-api/migrations apps/cloud-api/migrations
+USER 1000:1000
+EXPOSE 4173
+HEALTHCHECK --interval=30s --timeout=5s CMD ["node", "-e", "fetch('http://127.0.0.1:4173/api/health/live').then(r => process.exit(r.ok ? 0 : 1))"]
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["node", "apps/cloud-api/dist/server.js"]
