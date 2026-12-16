@@ -1,25 +1,24 @@
 import { createHash, createHmac } from 'node:crypto';
+import { credentialSource, type CredentialSource } from './credentials.js';
 
-export interface S3Options {
+export type S3Options = CredentialSource & {
   endpoint: string;
   publicEndpoint?: string;
   bucket: string;
   region: string;
-  accessKeyId: string;
-  secretAccessKey: string;
   forcePathStyle?: boolean;
   skipCors?: boolean;
-}
+};
 
 export function s3Options(env: NodeJS.ProcessEnv): S3Options {
-  const region = env.S3_REGION || 'us-east-1';
-  if (!env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY) throw new Error('Missing S3 credentials');
+  const region = env.S3_REGION || env.AWS_REGION || 'us-east-1';
   return {
     region, bucket: env.S3_BUCKET || 'opendesign',
     endpoint: env.S3_ENDPOINT || `https://s3.${region}.amazonaws.com`,
     ...(env.S3_PUBLIC_ENDPOINT && { publicEndpoint: env.S3_PUBLIC_ENDPOINT }),
-    accessKeyId: env.S3_ACCESS_KEY_ID, secretAccessKey: env.S3_SECRET_ACCESS_KEY,
-    forcePathStyle: env.S3_FORCE_PATH_STYLE !== 'false', skipCors: env.S3_SKIP_CORS === 'true',
+    ...credentialSource(env, region),
+    forcePathStyle: env.S3_ENDPOINT ? env.S3_FORCE_PATH_STYLE !== 'false' : env.S3_FORCE_PATH_STYLE === 'true',
+    skipCors: env.S3_SKIP_CORS === 'true',
   };
 }
 
@@ -47,7 +46,7 @@ function corsXml(origins: readonly string[]) {
 }
 
 export function createS3Client(options: S3Options, now = () => new Date()) {
-  const { bucket, region, accessKeyId, secretAccessKey, endpoint, publicEndpoint } = options;
+  const { bucket, region, endpoint, publicEndpoint } = options;
   if (!/^[a-z0-9][a-z0-9.-]*[a-z0-9]$/.test(bucket) || bucket.includes('..')) throw new Error('Invalid S3 bucket');
 
   function bucketUrl(base: string) {
@@ -68,13 +67,15 @@ export function createS3Client(options: S3Options, now = () => new Date()) {
   const internal = bucketUrl(endpoint);
   const external = bucketUrl(publicEndpoint ?? endpoint);
 
-  function sign(method: string, key: string | undefined, body = '', expires?: number) {
+  async function sign(method: string, key: string | undefined, body = '', expires?: number) {
     const url = new URL(expires === undefined ? internal : external);
     if (key !== undefined) {
       const parts = key.split('/');
       if (!key || parts.some(p => p === '.' || p === '..')) throw new Error('Invalid S3 key');
       url.pathname = url.pathname.replace(/\/$/, '') + '/' + parts.map(encode).join('/');
     }
+    const { accessKeyId, secretAccessKey, sessionToken } = 'resolveCredentials' in options
+      ? await options.resolveCredentials(now()) : options;
     const date = now().toISOString().replace(/[-:]|\.\d{3}/g, '');
     const day = date.slice(0, 8);
     const scope = day + '/' + region + '/s3/aws4_request';
@@ -85,11 +86,13 @@ export function createS3Client(options: S3Options, now = () => new Date()) {
     if (expires !== undefined) {
       if (!Number.isInteger(expires) || expires < 1 || expires > 604800) throw new Error('Invalid S3 expiry');
       url.search = `X-Amz-Algorithm=${algorithm}&X-Amz-Credential=${encode(credential)}` +
-        `&X-Amz-Date=${date}&X-Amz-Expires=${expires}&X-Amz-SignedHeaders=host`;
+        `&X-Amz-Date=${date}&X-Amz-Expires=${expires}` +
+        (sessionToken ? `&X-Amz-Security-Token=${encode(sessionToken)}` : '') + '&X-Amz-SignedHeaders=host';
     } else {
       payload = hash(body);
       headers['x-amz-content-sha256'] = payload;
       headers['x-amz-date'] = date;
+      if (sessionToken) headers['x-amz-security-token'] = sessionToken;
       if (body) {
         url.search = 'cors=';
         headers['content-md5'] = createHash('md5').update(body).digest('base64');
@@ -110,7 +113,7 @@ export function createS3Client(options: S3Options, now = () => new Date()) {
   }
 
   async function request(method: string, key?: string, body?: string, signal = AbortSignal.timeout(30000)) {
-    const { url, headers } = sign(method, key, body);
+    const { url, headers } = await sign(method, key, body);
     const response = await fetch(url, { method, headers, redirect: 'error', signal, ...(body && { body }) });
     if (method === 'HEAD' && response.status === 404) return null;
     if (!response.ok) {
@@ -132,8 +135,8 @@ export function createS3Client(options: S3Options, now = () => new Date()) {
       if (!await request('HEAD')) await request('PUT');
       if (!options.skipCors) await request('PUT', undefined, corsXml(origins));
     },
-    presignPutObject: (key: string, expires = 900) => sign('PUT', key, '', expires).url.href,
-    presignGetObject: (key: string, expires = 900) => sign('GET', key, '', expires).url.href,
+    presignPutObject: async (key: string, expires = 900) => (await sign('PUT', key, '', expires)).url.href,
+    presignGetObject: async (key: string, expires = 900) => (await sign('GET', key, '', expires)).url.href,
     async headObject(key: string) {
       const response = await request('HEAD', key);
       return response && { sizeBytes: Number(response.headers.get('content-length') ?? NaN), etag: response.headers.get('etag') };

@@ -11,7 +11,8 @@ export type Probes = Record<'postgres' | 'redis' | 'storage', Probe | undefined>
 
 export function createProbes(env: NodeJS.ProcessEnv): Probes {
   const { DATABASE_URL, REDIS_URL, REDIS_HOST, REDIS_PASSWORD, S3_BUCKET, S3_REGION } = env;
-  const custom = env.S3_ENDPOINT || (S3_BUCKET && env.S3_ACCESS_KEY_ID) ? createS3Client(s3Options(env)) : undefined;
+  const configured = env.S3_ENDPOINT || (S3_BUCKET && (env.S3_ACCESS_KEY_ID || env.AWS_ACCESS_KEY_ID || env.AWS_ROLE_ARN));
+  const custom = configured ? createS3Client(s3Options(env)) : undefined;
   const s3 = !custom && S3_BUCKET && S3_REGION ? new S3Client({ region: S3_REGION, maxAttempts: 1 }) : undefined;
   return {
     postgres: DATABASE_URL ? async () => {

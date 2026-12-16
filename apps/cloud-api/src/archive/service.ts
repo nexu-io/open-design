@@ -109,8 +109,8 @@ export async function negotiateArchiveImport(deps: ArchiveDependencies, input: A
   }
   const status = missingBlobSha256s.length ? 'upload_required' as const : 'ready_to_finalize' as const;
   const storage = deps.storage;
-  const uploadUrls = storage && Object.fromEntries(missingBlobSha256s.map(sha =>
-    [sha, storage.presignPutObject(stagingKey(context, sha))]));
+  const uploadUrls = storage && Object.fromEntries(await Promise.all(missingBlobSha256s.map(async sha =>
+    [sha, await storage.presignPutObject(stagingKey(context, sha))] as const)));
   return { status, sourceArchiveKey, missingBlobSha256s, ...(uploadUrls && { uploadUrls }) };
 }
 
