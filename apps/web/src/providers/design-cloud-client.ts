@@ -148,6 +148,11 @@ export interface DesignPublicationInput {
   versionId?: string;
 }
 
+export interface DesignProjectFileOptions {
+  versionId?: string;
+  signal?: AbortSignal;
+}
+
 export interface DesignExportOptions {
   format: 'html' | 'zip';
   versionId?: string;
@@ -260,6 +265,16 @@ export function createDesignCloudClient(workspaceId: string) {
     });
     return result.publication;
   };
+  function fileUrl(id: string, filePath: string, versionId?: string) {
+    const query = new URLSearchParams({ workspaceId, filePath });
+    if (versionId !== undefined) query.set('versionId', versionId);
+    return project(id) + '/file?' + query;
+  }
+
+  function readProjectFile(id: string, filePath: string, options: DesignProjectFileOptions = {}) {
+    return request(fileUrl(id, filePath, options.versionId), 'GET', undefined, options.signal);
+  }
+
   function exportPath(id: string, { format, versionId, entryPath }: DesignExportOptions) {
     const query = new URLSearchParams({ workspaceId, format });
     if (versionId !== undefined) query.set('versionId', versionId);
@@ -282,8 +297,17 @@ export function createDesignCloudClient(workspaceId: string) {
       json<DesignSnapshotResult>(project(id) + '/snapshot', 'POST', { ...input, workspaceId }),
     getProjectState: (id: string, signal?: AbortSignal) =>
       json<DesignProjectState>(scoped(project(id) + '/state'), 'GET', undefined, signal),
-    // Requires the versions collection route, absent from the initial cloud deployment.
-    listVersions: (id: string) => json<DesignVersionRecord[]>(scoped(project(id) + '/versions')),
+    listVersions(id: string, { limit, signal }: { limit?: number; signal?: AbortSignal } = {}) {
+      const query = new URLSearchParams({ workspaceId });
+      if (limit !== undefined) query.set('limit', String(limit));
+      return json<DesignVersionRecord[]>(project(id) + '/versions?' + query, 'GET', undefined, signal);
+    },
+    buildProjectFileUrl: (id: string, filePath: string, options: { versionId?: string } = {}) =>
+      (workbenchHost()?.apiPrefix ?? '') + fileUrl(id, filePath, options.versionId),
+    readProjectFile,
+    async readProjectFileText(id: string, filePath: string, options?: DesignProjectFileOptions) {
+      return (await readProjectFile(id, filePath, options)).text();
+    },
     restoreVersion: (id: string, versionId: string, input: DesignRestoreInput) =>
       json<DesignSnapshotResult>(project(id) + '/versions/' + segment(versionId) + '/restore',
         'POST', { ...input, workspaceId }),

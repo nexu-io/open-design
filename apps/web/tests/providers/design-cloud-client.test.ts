@@ -89,6 +89,10 @@ describe('cloud runtime', () => {
     send.mockResolvedValueOnce(Response.json([]));
     await client.listProjects();
     check('/api/design' + projects);
+    expect(client.buildProjectFileUrl(id, 'a')).toBe('/api/design' + project + '/file' + scope + '&filePath=a');
+    send.mockResolvedValueOnce(new Response('content'));
+    expect(await client.readProjectFileText(id, 'a')).toBe('content');
+    check(client.buildProjectFileUrl(id, 'a'));
     expect(client.buildExportUrl(id, { format: 'zip' })).toBe('/api/design' + project + '/export' + scope + '&format=zip');
   });
 });
@@ -147,9 +151,39 @@ describe('workspace and project requests', () => {
     expect(send.mock.calls[0]).toEqual(send.mock.calls[1]);
   });
 
-  it('surfaces an unavailable version collection rather than showing empty history', async () => {
-    send.mockResolvedValueOnce(Response.json({ error: 'NOT_FOUND' }, { status: 404 }));
-    await expect(client.listVersions(id)).rejects.toMatchObject({ code: 'NOT_FOUND', status: 404 });
+  it('forwards version limits and cancellation and preserves revision precision', async () => {
+    const { signal } = new AbortController();
+    const versions = [{ version_id: 'v1', shelf_revision: '9007199254740993' }];
+    send.mockResolvedValueOnce(Response.json(versions));
+    expect(await client.listVersions(id, { limit: 10, signal })).toEqual(versions);
+    check(project + '/versions' + scope + '&limit=10');
+    expect(send.mock.lastCall?.[1]?.signal).toBe(signal);
+  });
+
+  it('encodes pinned file URLs and returns the untouched binary response', async () => {
+    const { signal } = new AbortController();
+    const path = 'assets/海 & #.png';
+    const versionId = 'v/?+';
+    const url = project + '/file' + scope + '&filePath=assets%2F%E6%B5%B7+%26+%23.png&versionId=v%2F%3F%2B';
+    expect(client.buildProjectFileUrl(id, path, { versionId })).toBe(url);
+    const response = new Response(Uint8Array.of(0, 255), { headers: { 'X-Design-Revision': '42' } });
+    send.mockResolvedValueOnce(response);
+    expect(await client.readProjectFile(id, path, { versionId, signal })).toBe(response);
+    expect(response.bodyUsed).toBe(false);
+    check(url);
+    expect(send.mock.lastCall?.[1]?.signal).toBe(signal);
+  });
+
+  it('decodes head text and propagates historical file failures', async () => {
+    const { signal } = new AbortController();
+    send.mockResolvedValueOnce(new Response('项目'))
+      .mockResolvedValueOnce(Response.json({ error: { code: 'REVISION_GC_PURGED', message: 'Gone' } }, { status: 410 }));
+    expect(await client.readProjectFileText(id, 'index.html', { signal })).toBe('项目');
+    check(project + '/file' + scope + '&filePath=index.html');
+    expect(send.mock.lastCall?.[1]?.signal).toBe(signal);
+    await expect(client.readProjectFileText(id, 'index.html', { versionId: 'v1' }))
+      .rejects.toMatchObject({ code: 'REVISION_GC_PURGED', status: 410 });
+    check(project + '/file' + scope + '&filePath=index.html&versionId=v1');
   });
 
   it('leaves the download stream untouched and forwards cancellation', async () => {
