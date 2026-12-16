@@ -1,0 +1,92 @@
+import { DesignAccessError, validId, type DesignAuthority } from './design-authorize.js';
+
+interface AmrOptions {
+  /** Trusted server configuration. Never take either value from browser headers. */
+  origin: string;
+  internalToken: string;
+  fetcher?: typeof fetch;
+}
+
+function object(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown> : {};
+}
+
+/** Read-only AMR calls. Pricing, actual funding decisions and settlement stay upstream. */
+export function createAmrAuthority({ origin, internalToken, fetcher = fetch }: AmrOptions): DesignAuthority {
+  const base = new URL(origin);
+  if (!['https:', 'http:'].includes(base.protocol) || base.username || base.password ||
+      base.pathname !== '/' || base.search || base.hash || !internalToken.trim()) {
+    throw new Error('Invalid AMR service configuration');
+  }
+
+  async function read(url: URL, headers: Record<string, string>, billing = false) {
+    try {
+      const response = await fetcher(url, {
+        method: 'GET', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(5000),
+        headers: { ...headers, 'x-internal-token': internalToken, accept: 'application/json' },
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        if (response.status === 403 || (!billing && response.status === 404)) {
+          throw new DesignAccessError('WORKSPACE_FORBIDDEN', 'Workspace access denied');
+        }
+        if (billing && response.status === 429) {
+          throw new DesignAccessError('SERVICE_UNAVAILABLE', 'Billing rate limited', 429);
+        }
+        if (billing && response.status === 402) {
+          throw new DesignAccessError('QUOTA_EXCEEDED', 'Funding declined', 402);
+        }
+        throw new Error('Upstream unavailable');
+      }
+      return object(await response.json());
+    } catch (error) {
+      if (error instanceof DesignAccessError) throw error;
+      throw new DesignAccessError(billing ? 'SERVICE_UNAVAILABLE' : 'AUTH_UNAVAILABLE', 'AMR check unavailable');
+    }
+  }
+
+  return {
+    async membership(actor, workspaceId) {
+      const url = new URL('/api/internal/identity/' + encodeURIComponent(actor.authUserId), base);
+      url.searchParams.set('workspaceId', workspaceId);
+      const data = await read(url, {});
+      const ws = object(data.workspace);
+      const { workspaceType, workspaceMemberId, role, lifecycleState, effectiveWriteAccess } = ws;
+      if (data.active !== true || data.status !== 'active' || data.accessRevokedAt != null ||
+          data.authUserId !== actor.authUserId || data.appUserId !== actor.appUserId ||
+          ws.workspaceId !== workspaceId || !validId(workspaceMemberId) ||
+          (role !== 'owner' && role !== 'admin' && role !== 'member') ||
+          (workspaceType !== 'team' && workspaceType !== 'personal') ||
+          (lifecycleState !== 'active' && lifecycleState !== 'billing_past_due' && lifecycleState !== 'locked')) {
+        throw new DesignAccessError('WORKSPACE_FORBIDDEN', 'Current membership required');
+      }
+      return {
+        workspaceId, workspaceMemberId, workspaceType, role, appUserId: actor.appUserId, membershipVersion: null,
+        effectiveWriteAccess: lifecycleState === 'locked' ? 'read_only'
+          : effectiveWriteAccess === 'writable' || effectiveWriteAccess === 'read_only' ? effectiveWriteAccess : 'unknown',
+      };
+    },
+
+    async preflight(actor, scope) {
+      if (scope.appUserId !== actor.appUserId || scope.workspaceId !== actor.workspaceId) {
+        throw new DesignAccessError('WORKSPACE_FORBIDDEN', 'Billing scope mismatch');
+      }
+      const url = new URL('/api/internal/billing/summary/' + encodeURIComponent(scope.appUserId), base);
+      const summary = await read(url, {
+        'x-opendesign-user-id': actor.authUserId,
+        'x-vela-workspace-id': scope.workspaceId,
+        'x-workspace-team-id': scope.workspaceId,
+        'x-workspace-member-id': scope.workspaceMemberId,
+      }, true);
+      const amount = summary.totalAvailableCreditsUsd ?? summary.balanceUsd ?? object(summary.wallet).balanceUsd;
+      if (summary.unavailable === true || (summary.appUserId !== undefined && summary.appUserId !== scope.appUserId) ||
+          (summary.workspaceId !== undefined && summary.workspaceId !== scope.workspaceId) ||
+          (summary.workspaceMemberId !== undefined && summary.workspaceMemberId !== scope.workspaceMemberId) ||
+          !(typeof amount === 'number' || (typeof amount === 'string' && amount.trim())) ||
+          !Number.isFinite(Number(amount))) {
+        throw new DesignAccessError('SERVICE_UNAVAILABLE', 'Workspace billing unavailable');
+      }
+    },
+  };
+}
