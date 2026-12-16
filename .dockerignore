@@ -6,11 +6,11 @@
 .task
 .od
 .ocd
-node_modules
-dist
+**/node_modules
+**/dist
 coverage
 *.log
-tsconfig.tsbuildinfo
+**/*.tsbuildinfo
 deploy/*.env
 deploy/.env
 deploy/**/*.tar
@@ -18,3 +18,6 @@ deploy/**/*.tgz
 deploy/**/*.zip
 docs
 story
+apps/web/.next
+apps/web/out
+apps/web/.env*

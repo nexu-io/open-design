@@ -14,11 +14,12 @@ import { createMockAuthorizeDesign } from './helpers/fake-auth.js';
 import { createMemoryShelf } from './helpers/memory-shelf.js';
 
 test('default migrations apply design core once with external identities and scoped uniqueness', async () => {
-  const sql = await readFile(new URL('../migrations/0002_design_core.sql', import.meta.url), 'utf8');
+  const sql = await readFile(new URL('../migrations/0003_design_core.sql', import.meta.url), 'utf8');
   const versions = new Set<string>();
   const statements: string[] = [];
   const query = async (text: string, values: string[]) => {
     if (text.startsWith('INSERT INTO')) {
+      if (values[1] && !versions.has(values[1])) return { rowCount: 0 };
       const before = versions.size;
       return { rowCount: versions.add(values[0]!).size - before };
     }
@@ -27,7 +28,7 @@ test('default migrations apply design core once with external identities and sco
   const db = { query: query as Client['query'] };
   await migrate(db);
   await migrate(db);
-  assert.deepEqual([...versions], ['0001_init.sql', '0002_design_core.sql']);
+  assert.deepEqual([...versions], ['0001_init.sql', '0002_auth_sessions.sql', '0003_design_core.sql']);
   assert.equal(statements.filter(s => s === sql).length, 1);
   for (const [table, key] of Object.entries({
     projects: 'project', project_versions: 'version', project_comments: 'comment', publications: 'publication',

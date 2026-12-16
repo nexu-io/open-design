@@ -234,6 +234,7 @@ import { invalidateProjectFilesCache } from '../providers/registry';
 import {
   cancelVelaLogin,
   fetchVelaLoginStatus,
+  startBrowserOidcLoginIfSupported,
   startVelaLogin,
   type VelaLoginStatus,
 } from '../providers/daemon';
@@ -748,10 +749,11 @@ export function EntryShell({
     // status and a definitive credential rejection return to the existing
     // Cloud identity gate. Passive reauthentication preserves the saved model
     // source and Home's locally persisted, not-yet-sent draft.
+    if (amrRegistrationStatus?.authFlow === 'browser_oidc') return;
     const selectedCloudIdentityRejected = usesOpenDesignCloud && amrLoggedIn === false;
     if ((!selectedCloudIdentityRejected && !amrAuthRequired) || view === 'onboarding') return;
     navigate({ kind: 'home', view: 'onboarding' }, { replace: true });
-  }, [amrAuthRequired, amrLoggedIn, usesOpenDesignCloud, view]);
+  }, [amrAuthRequired, amrLoggedIn, amrRegistrationStatus?.authFlow, usesOpenDesignCloud, view]);
   let accountFooterNotice: ReactNode = null;
   if (accountFooterState === 'syncing') {
     accountFooterNotice = <RailAccountSyncTip />;
@@ -3481,6 +3483,7 @@ function OnboardingView({
         continueAfterCloudSignIn();
         return;
       }
+      if (startBrowserOidcLoginIfSupported(currentStatus)) return;
       if (amrLoginPollCancelledRef.current) return;
       const provisionalAuthAttemptId = beginAmrAuthTracking(
         attribution,

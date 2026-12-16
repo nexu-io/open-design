@@ -21,7 +21,7 @@ const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as {
 
 function database() {
   const sqlite = new DatabaseSync(':memory:');
-  const schema = readFileSync(new URL('../migrations/0002_design_core.sql', import.meta.url), 'utf8');
+  const schema = readFileSync(new URL('../migrations/0003_design_core.sql', import.meta.url), 'utf8');
   sqlite.exec(schema.replaceAll('::jsonb', '').replaceAll('NOW()', 'CURRENT_TIMESTAMP'));
   const db: TransactionalDb = {
     async query<R extends QueryResultRow>(sql: string, values: readonly unknown[] = []) {

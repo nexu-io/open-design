@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { resolve } from 'node:path';
 import {
   handleArchiveRequest, type ArchiveDependencies, type ArchiveQuotas, type ArchiveUploadTokenStore,
 } from './archive/index.js';
@@ -7,6 +8,9 @@ import type { AuthorizeDesign, DesignAuthContext } from './contracts/auth.js';
 import { CloudError } from './contracts/errors.js';
 import type { TransactionalDb } from './db/types.js';
 import { handleProjectExport } from './export/http.js';
+import { AuthError } from './auth/common.js';
+import { authRoutes, type BrowserWorkspaceLookup } from './auth/routes.js';
+import { serveWeb } from './static-web.js';
 import { readiness, type Probes } from './health.js';
 import { previewGuard } from './preview-guard.js';
 import { handlePublicationRequest, handlePublicShareRequest } from './share/http.js';
@@ -16,7 +20,7 @@ import { handleWriteRequest } from './write/http.js';
 export interface DesignRuntime extends CatalogDeps {
   db: TransactionalDb;
   shelf: ShelfClient;
-  bindAuthorize: (req: IncomingMessage) => AuthorizeDesign | Promise<AuthorizeDesign>;
+  bindAuthorize: (req: IncomingMessage, browser?: BrowserWorkspaceLookup) => AuthorizeDesign | Promise<AuthorizeDesign>;
   resolveDisplayName?: (ctx: DesignAuthContext) => string | Promise<string>;
   tokenStore?: ArchiveUploadTokenStore;
   requireUploadToken?: boolean;
@@ -168,9 +172,17 @@ async function dispatchCollab(
   return false;
 }
 
-export function createApp(origin: string | undefined, probes: Probes, design?: DesignRuntime) {
+export function createApp(
+  origin: string | undefined,
+  probes: Probes,
+  designOrWebDir?: DesignRuntime | string,
+  auth = process.env.AUTH_MODE === 'oidc' ? authRoutes(process.env) : undefined,
+) {
+  const design = typeof designOrWebDir === 'string' ? undefined : designOrWebDir;
+  const webDistDir = typeof designOrWebDir === 'string' ? designOrWebDir
+    : process.env.WEB_DIST_DIR ?? resolve(import.meta.dirname, '../../web/out');
   const isPreview = previewGuard(origin);
-  return createServer(async (req, res) => {
+  const server = createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const send = (status: number, body: object) => {
       res.statusCode = status;
@@ -200,13 +212,10 @@ export function createApp(origin: string | undefined, probes: Probes, design?: D
       const result = await readiness(probes);
       return send(result.ok ? 200 : 503, result);
     }
-    if (get && path === '/') {
-      return send(200, { service: 'OpenDesign Cloud Fixed Test', status: 'running' });
-    }
-
     if (design && (path.startsWith('/api/design/') || path.startsWith('/api/workspaces/'))) {
       try {
-        const authorize = await design.bindAuthorize(req);
+        const browser = await auth?.browserWorkspace(req);
+        const authorize = await design.bindAuthorize(req, browser);
         const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
 
         if (/^\/api\/design\/projects\/[^/]+\/export$/.test(path) && get) {
@@ -260,8 +269,10 @@ export function createApp(origin: string | undefined, probes: Probes, design?: D
         }
 
         if (await dispatchCollab(req, res, url, design, authorize)) return;
+        return send(404, { error: 'NOT_FOUND' });
       } catch (error) {
         if (!res.headersSent) {
+          if (error instanceof AuthError) return send(error.status, { error: error.message });
           const failure = error instanceof CloudError
             ? error
             : new CloudError('SERVICE_UNAVAILABLE', 'Design service unavailable');
@@ -272,6 +283,35 @@ export function createApp(origin: string | undefined, probes: Probes, design?: D
       }
     }
 
+    if (auth && path && (path.startsWith('/auth/') || path.startsWith('/api/'))) {
+      try {
+        return await auth.handle(req, res, path, send);
+      } catch (error) {
+        if (res.headersSent) return res.destroy();
+        if (error instanceof AuthError) return send(error.status, { error: error.message });
+        // Upstream and database errors may contain credentials or response bodies.
+        console.error('Authentication dependency failed');
+        return send(503, { error: 'AUTH_UNAVAILABLE' });
+      }
+    }
+    try {
+      const status = await serveWeb(req, res, path ?? '', webDistDir);
+      if (status === 200) return;
+      if (status === 400) return send(400, { error: 'BAD_REQUEST' });
+      if (status === 'unavailable' && get && path === '/') {
+        return send(200, { service: 'OpenDesign Cloud Fixed Test', status: 'running' });
+      }
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ERR_STREAM_PREMATURE_CLOSE') return;
+      console.error('Static frontend request failed', error);
+      if (res.headersSent) return res.destroy();
+      return send(500, { error: 'INTERNAL_ERROR' });
+    }
+
     send(404, { error: 'NOT_FOUND' });
   });
+  server.once('close', () => {
+    void auth?.close().catch(() => console.error('Session database shutdown failed'));
+  });
+  return server;
 }

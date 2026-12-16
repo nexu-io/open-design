@@ -28,7 +28,7 @@ function database(t: TestContext): TransactionalDb {
   const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite');
   const sql = new DatabaseSync(':memory:');
   t.after(() => sql.close());
-  sql.exec(readFileSync(new URL('../migrations/0002_design_core.sql', import.meta.url), 'utf8')
+  sql.exec(readFileSync(new URL('../migrations/0003_design_core.sql', import.meta.url), 'utf8')
     .replaceAll('::jsonb', '').replaceAll('NOW()', 'CURRENT_TIMESTAMP'));
   return {
     async query<R extends QueryResultRow>(text: string, values: readonly unknown[] = []) {

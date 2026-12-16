@@ -23,7 +23,7 @@ function createSqlitePgDb(t: TestContext): TransactionalDb {
   t.after(() => sql.close());
   sql.exec('PRAGMA foreign_keys = ON;');
   sql.exec(
-    readFileSync(new URL('../migrations/0002_design_core.sql', import.meta.url), 'utf8')
+    readFileSync(new URL('../migrations/0003_design_core.sql', import.meta.url), 'utf8')
       .replaceAll('TIMESTAMPTZ', 'TEXT')
       .replaceAll('JSONB', 'TEXT')
       .replaceAll('::jsonb', '')

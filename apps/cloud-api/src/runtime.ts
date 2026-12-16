@@ -2,6 +2,8 @@ import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import { Pool } from 'pg';
 import type { DesignRuntime } from './app.js';
+import { AuthError } from './auth/common.js';
+import type { BrowserWorkspaceLookup } from './auth/routes.js';
 import {
   adaptContractAAuthorizer, type DesignAuthContext, type DesignOperation,
 } from './contracts/auth.js';
@@ -81,6 +83,24 @@ function sessionLookup(data: unknown): Lookup {
   };
 }
 
+function browserLookup(resolve: BrowserWorkspaceLookup) {
+  return async (workspaceId: string): Promise<DesignAuthContext> => {
+    if (!workspaceId) forbidden();
+    const identity = await resolve(workspaceId).catch(error => {
+      if (error instanceof AuthError && error.status === 401) unauthorized();
+      if (error instanceof AuthError && error.status === 403) forbidden();
+      throw new CloudError('AUTH_UNAVAILABLE', 'Cannot verify workspace membership');
+    });
+    const workspace = identity.workspace;
+    if (!workspace || workspace.workspaceId !== workspaceId || workspace.lifecycleState === 'deleted') forbidden();
+    const { workspaceMemberId, workspaceType, role, effectiveWriteAccess, lifecycleState } = workspace;
+    return {
+      appUserId: identity.appUserId, workspaceId, workspaceMemberId, workspaceType, role, membershipVersion: null,
+      effectiveWriteAccess: lifecycleState === 'active' ? effectiveWriteAccess : 'read_only',
+    };
+  };
+}
+
 async function authenticate(env: NodeJS.ProcessEnv, req: IncomingMessage): Promise<Lookup> {
   const { cookie, authorization } = req.headers;
   const secret = env.OPENDESIGN_INTERNAL_API_TOKEN;
@@ -129,13 +149,13 @@ export function createRuntimeAuthorizer(env: NodeJS.ProcessEnv): DesignRuntime['
     }
   } else if (mode !== 'oidc') throw new Error('Invalid AUTH_MODE');
 
-  return async req => {
-    const lookup = mode === 'dev' ? devActor(req) : await authenticate(env, req);
+  return async (req, browser) => {
+    const lookup = mode === 'dev' ? devActor(req) : browser ? browserLookup(browser) : await authenticate(env, req);
     return async input => {
       const { project, operation } = input;
       // The bridge maps share.stop to workspace.read, so check the original action here.
       return adaptContractAAuthorizer(async request => {
-        const context = lookup(request.workspaceId);
+        const context = await lookup(request.workspaceId);
         const member = context.workspaceMemberId;
         if (request.expectedMemberId !== undefined && request.expectedMemberId !== member) forbidden();
         if (project?.workspaceId !== undefined && project.workspaceId !== context.workspaceId) forbidden();
@@ -148,7 +168,7 @@ export function createRuntimeAuthorizer(env: NodeJS.ProcessEnv): DesignRuntime['
             forbidden();
           }
         }
-        const destination = 'destinationWorkspaceId' in request ? lookup(request.destinationWorkspaceId) : null;
+        const destination = 'destinationWorkspaceId' in request ? await lookup(request.destinationWorkspaceId) : null;
         if (destination && destination.effectiveWriteAccess !== 'writable') forbidden();
         return { context, request, destination, billing: null };
       })(input);
