@@ -101,7 +101,7 @@ async function fixture(t: TestContext) {
     const data = Buffer.concat(chunks);
     if (path !== api) {
       assert.equal(res.headers['set-cookie'], undefined);
-      assert.equal(res.headers['cache-control'], 'no-store');
+      assert.match(String(res.headers['cache-control']), /(?:^|,\s*)no-store(?:,|$)/);
       assert.equal(res.headers['referrer-policy'], 'no-referrer');
       assert.equal(res.headers['x-content-type-options'], 'nosniff');
       assert.doesNotMatch(data.toString() + JSON.stringify(res.headers),
@@ -235,6 +235,33 @@ test('project move rolls back atomically and requires fresh publication in desti
   assert.equal(next.generation, 2);
   assert.equal((await call(viewer)).status, 404);
   assert.equal((await call('/s/' + next.publicToken)).status, 200);
+});
+
+test('preview HTML preserves Shelf validators and byte lengths across GET, HEAD, range and revalidation', async t => {
+  const { action, call } = await fixture(t);
+  const { publicToken } = await action('publish');
+  const path = '/p/' + publicToken + '/v1/index.html';
+  const get = await call(path, 'GET', { 'accept-encoding': 'br, gzip' });
+  assert.equal(get.status, 200);
+  const etag = get.headers.etag!;
+  assert.match(etag, /^"sha256:[a-f0-9]{64}"$/);
+  assert.equal(get.headers['content-length'], String(get.data.length));
+  const head = await call(path, 'HEAD');
+  assert.equal(head.status, 200);
+  assert.equal(head.headers['content-length'], String(get.data.length));
+  assert.equal(head.data.length, 0);
+  const range = await call(path, 'GET', { range: 'bytes=0-7' });
+  assert.equal(range.status, 206);
+  assert.equal(range.headers['content-length'], '8');
+  assert.deepEqual(range.data, get.data.subarray(0, 8));
+  const conditional = await call(path, 'GET', { 'if-none-match': etag });
+  assert.equal(conditional.status, 304);
+  assert.equal(conditional.data.length, 0);
+  for (const response of [get, head, range, conditional]) {
+    assert.equal(response.headers.etag, etag);
+    assert.equal(response.headers['cache-control'], 'private, no-store, no-transform');
+  }
+  assert.equal((await call('/s/' + publicToken)).headers['cache-control'], 'no-store');
 });
 
 test('isolated viewer escapes HTML, restricts framing and streams pinned binary ranges', async t => {

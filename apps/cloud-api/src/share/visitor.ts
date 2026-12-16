@@ -66,6 +66,8 @@ async function asset(req: IncomingMessage, res: ServerResponse, shelf: VisitorDe
   const path = decodePath(raw);
   const file = row.files_manifest.find(item => item.path === path);
   if (!path || !file) return fail(res, 404, 'NOT_FOUND');
+  // Keep the edge representation consistent with Shelf's validator and byte ranges.
+  res.setHeader('Cache-Control', 'private, no-store, no-transform');
   // Also sandbox direct navigations to user-authored HTML on the shared preview host.
   res.setHeader('Content-Security-Policy', `frame-ancestors ${origin}; object-src 'none'; base-uri 'none'; ` +
     "form-action 'none'; default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https: blob:; " +

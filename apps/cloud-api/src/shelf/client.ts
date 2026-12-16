@@ -100,17 +100,25 @@ function endpoint(project: Project, suffix: string, params: Record<string, unkno
   return '/projects/' + identifier(project.projectId) + suffix + (query.size ? '?' + query : '');
 }
 
+// Only metadata becomes a CAS key. HTTP ETag and If-None-Match must round-trip verbatim.
+function shelfDigest(value: string) {
+  const tag = value.trim();
+  const opaque = /^(?:W\/)?"([^"]+)"$/.exec(tag)?.[1] ?? tag;
+  const hex = /^(?:sha256:)?([a-f0-9]{64})$/i.exec(opaque)?.[1];
+  if (!hex) throw new ShelfError(502, 'invalid_response', 'Invalid Shelf SHA-256 metadata');
+  return hex.toLowerCase();
+}
+
 function normalizeManifestEntry(raw: unknown): ManifestFileEntry {
   if (!raw || typeof raw !== 'object') throw new ShelfError(502, 'invalid_response', 'Invalid file metadata');
   const item = raw as Record<string, unknown>;
   if (typeof item.path !== 'string') throw new ShelfError(502, 'invalid_response', 'Missing file path');
   const contentType = typeof item.contentType === 'string' ? item.contentType : undefined;
   if (typeof item.blobSha256 === 'string' && typeof item.sizeBytes === 'number') {
-    return { path: item.path, blobSha256: digest(item.blobSha256), sizeBytes: item.sizeBytes, ...(contentType && { contentType }) };
+    return { path: item.path, blobSha256: shelfDigest(item.blobSha256), sizeBytes: item.sizeBytes, ...(contentType && { contentType }) };
   }
   if (typeof item.etag === 'string' && typeof item.size === 'number') {
-    const sha = item.etag.replace(/^W\//, '').replace(/^"|"$/g, '');
-    return { path: item.path, blobSha256: digest(sha), sizeBytes: item.size, ...(contentType && { contentType }) };
+    return { path: item.path, blobSha256: shelfDigest(item.etag), sizeBytes: item.size, ...(contentType && { contentType }) };
   }
   throw new ShelfError(502, 'invalid_response', 'Unrecognized Shelf file metadata');
 }

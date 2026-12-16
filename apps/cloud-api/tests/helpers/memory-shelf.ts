@@ -79,7 +79,7 @@ export function createMemoryShelf() {
       projects.set(projectId, history);
       purgeRevision(projectId, String(history.head - 100));
       const toWireMeta = (f: ManifestFileEntry) => ({
-        path: f.path, size: f.sizeBytes, etag: '"' + f.blobSha256 + '"',
+        path: f.path, size: f.sizeBytes, etag: '"sha256:' + f.blobSha256 + '"',
         ...(f.contentType && { contentType: f.contentType }),
       });
       const result = id
@@ -95,7 +95,7 @@ export function createMemoryShelf() {
     const snapshot = history.revisions.get(revision);
     if (!snapshot) return missing();
     const toWireMeta = (f: ManifestFileEntry) => ({
-      path: f.path, size: f.sizeBytes, etag: '"' + f.blobSha256 + '"',
+      path: f.path, size: f.sizeBytes, etag: '"sha256:' + f.blobSha256 + '"',
       ...(f.contentType && { contentType: f.contentType }),
     });
     if (action === 'files') {
@@ -118,7 +118,7 @@ export function createMemoryShelf() {
     if (pathname.endsWith('/metadata')) return Response.json(toWireMeta(file));
     const data = blobs.get(file.blobSha256);
     if (!data) return missing();
-    const etag = '"' + file.blobSha256 + '"';
+    const etag = '"sha256:' + file.blobSha256 + '"';
     const headers = new Headers({ etag, 'X-Shelf-Revision': revision });
     if (request.headers.get('If-None-Match') === etag) return new Response(null, { status: 304, headers });
     const range = request.headers.get('Range');
