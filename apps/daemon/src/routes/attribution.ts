@@ -7,6 +7,8 @@ import {
 import type { AnalyticsService } from '../analytics.js';
 import type { AppConfigPrefs } from '../app-config.js';
 import {
+  acquisitionFromDownload,
+  mirrorAcquisitionReceipt,
   readInstallationFile,
   resolveInstallationDir,
   writeInstallationFile,
@@ -78,12 +80,12 @@ export function createAttributionService(deps: Omit<RegisterAttributionRoutesDep
         ...(input.rawUrl ? { rawUrl: input.rawUrl } : {}),
         ...(input.platform ? { platform: input.platform } : {}),
       };
-      return processAttribution(pending, { persistBeforeReturn: true });
+      return processAttribution(pending, { newClaim: true });
     },
     async processPending() {
       const installation = await readInstallationFile(installationDir);
       if (!installation.pendingAttribution) return null;
-      return processAttribution(installation.pendingAttribution, { persistBeforeReturn: false });
+      return processAttribution(installation.pendingAttribution, { newClaim: false });
     },
     async bridgeUrl(url) {
       const target = trustedFirstPartyUrl(url);
@@ -110,19 +112,32 @@ export function createAttributionService(deps: Omit<RegisterAttributionRoutesDep
     },
   };
 
+  async function persistDownloadAttribution(
+    attribution: PendingAttribution,
+    options: { newClaim?: boolean; properties?: Record<string, unknown> },
+  ) {
+    const installation = await writeInstallationFile(installationDir, {
+      acquisitionAttribution: acquisitionFromDownload(attribution, options.properties),
+      ...(options.newClaim ? { pendingAttribution: attribution } : {}),
+    });
+    const { acquisitionAttribution } = installation;
+    if (acquisitionAttribution?.token === attribution.token) {
+      await mirrorAcquisitionReceipt(acquisitionAttribution, env, now().getTime());
+    }
+    return installation;
+  }
+
   async function processAttribution(
     attribution: PendingAttribution,
-    options: { persistBeforeReturn: boolean },
+    options: { newClaim: boolean },
   ): Promise<AttributionClaimResponse> {
+    const installation = await persistDownloadAttribution(attribution, options);
     const appConfig = await deps.appConfig.readAppConfig(dataDir);
-    const installation = await readInstallationFile(installationDir);
     const installationId = cleanString(appConfig.installationId) ?? cleanString(installation.installationId);
     if (appConfig.telemetry?.metrics !== true) {
-      await persistPendingIfNeeded(attribution, options.persistBeforeReturn);
       return response('pending_consent', { found: true, pending: true });
     }
     if (!installationId) {
-      await persistPendingIfNeeded(attribution, options.persistBeforeReturn);
       return response('pending_installation_id', { found: true, pending: true });
     }
 
@@ -133,7 +148,6 @@ export function createAttributionService(deps: Omit<RegisterAttributionRoutesDep
       token: attribution.token,
     });
     if (!ledger) {
-      await persistPendingIfNeeded(attribution, true);
       const result = response('pending_ledger', { found: true, pending: true });
       await captureClaimResult(result, attribution.source, attribution.platform, installationId);
       return result;
@@ -141,7 +155,7 @@ export function createAttributionService(deps: Omit<RegisterAttributionRoutesDep
     if (ledger.status === 'not_found') {
       await writeInstallationFile(installationDir, {
         attributionClaimResultAt: now().toISOString(),
-        pendingAttribution: null,
+        clearPendingAttributionToken: attribution.token,
       });
       const result = response('not_found');
       await captureClaimResult(result, attribution.source, attribution.platform, installationId);
@@ -156,15 +170,17 @@ export function createAttributionService(deps: Omit<RegisterAttributionRoutesDep
       });
       await writeInstallationFile(installationDir, {
         attributionClaimResultAt: now().toISOString(),
-        pendingAttribution: null,
+        clearPendingAttributionToken: attribution.token,
       });
       const result = response('shared_installer', { found: true });
       await captureClaimResult(result, attribution.source, attribution.platform, installationId);
       return result;
     }
     if (!ledger.webDistinctId) {
-      await persistPendingIfNeeded(attribution, true);
       return response('pending_ledger', { found: true, pending: true });
+    }
+    if (ledger.properties) {
+      await persistDownloadAttribution(attribution, { properties: ledger.properties });
     }
     await deps.analytics.mergeAnonymousPerson({
       anonymousDistinctId: ledger.webDistinctId,
@@ -180,7 +196,7 @@ export function createAttributionService(deps: Omit<RegisterAttributionRoutesDep
     await writeInstallationFile(installationDir, {
       attributionClaimedAt: now().toISOString(),
       attributionClaimResultAt: now().toISOString(),
-      pendingAttribution: null,
+      clearPendingAttributionToken: attribution.token,
     });
     const result = response(ledger.status === 'already_consumed_same' ? 'already_claimed' : 'claimed', {
       found: true,
@@ -203,14 +219,6 @@ export function createAttributionService(deps: Omit<RegisterAttributionRoutesDep
       properties: { found: result.found, merged: result.merged, source, platform: platform ?? 'unknown', status: result.status },
       insertId: `attribution-claim-result-${Date.now()}`,
     });
-  }
-
-  async function persistPendingIfNeeded(
-    attribution: PendingAttribution,
-    shouldPersist: boolean,
-  ): Promise<void> {
-    if (!shouldPersist) return;
-    await writeInstallationFile(installationDir, { pendingAttribution: attribution });
   }
 
   return service;

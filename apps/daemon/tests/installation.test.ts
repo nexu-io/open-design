@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { readAppConfig, writeAppConfig } from '../src/app-config.js';
 import {
+  mirrorAcquisitionReceipt,
   readInstallationFile,
   writeInstallationFile,
 } from '../src/installation.js';
@@ -149,5 +150,54 @@ describe('installation.json migration', () => {
     await writeAppConfig(dataDir, { installationId: 'new' });
     const persisted = await readInstallationFile(installDir);
     expect(persisted.installationId).toBe('new');
+  });
+});
+
+describe('installation acquisition first touch', () => {
+  const capturedAt = '2026-07-10T00:00:00.000Z';
+  const first = {
+    token: 'odtoken_first',
+    landingPage: 'open-design.ai/download/desktop',
+    utmSource: 'newsletter',
+    capturedAt,
+  };
+
+  it.each([
+    {
+      update: 'an empty token and landing page',
+      incoming: { token: '', landingPage: '' },
+      expected: first,
+    },
+    {
+      update: 'empty values for the same token',
+      incoming: { token: first.token, landingPage: '', utmSource: '' },
+      expected: first,
+    },
+    {
+      update: 'a different token and landing page',
+      incoming: { token: 'odtoken_other', landingPage: 'open-design.ai/other', utmMedium: 'other' },
+      expected: first,
+    },
+    {
+      update: 'new values for the same token',
+      incoming: { token: first.token, landingPage: 'open-design.ai/other', utmSource: 'other', utmContent: '/:hero' },
+      expected: { ...first, utmContent: '/:hero' },
+    },
+  ])('preserves the first touch in both files when given $update', async ({ incoming, expected }) => {
+    const home = join(rootDir, 'home');
+    const now = Date.parse(capturedAt);
+    await writeInstallationFile(installDir, { acquisitionAttribution: first });
+    await mirrorAcquisitionReceipt(first, { HOME: home }, now);
+
+    const later = { capturedAt: '2026-07-10T00:01:00.000Z', ...incoming };
+    await writeInstallationFile(installDir, { acquisitionAttribution: later });
+    await mirrorAcquisitionReceipt(later, { HOME: home }, Date.parse(later.capturedAt));
+
+    expect(JSON.parse(await readFile(join(installDir, 'installation.json'), 'utf8'))).toEqual({
+      acquisitionAttribution: expected,
+    });
+    expect(JSON.parse(await readFile(join(home, '.open-design', 'install-attribution.json'), 'utf8'))).toEqual({
+      v: 1, ...expected, downloadToken: first.token,
+    });
   });
 });

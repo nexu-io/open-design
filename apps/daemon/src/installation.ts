@@ -33,8 +33,10 @@
 // (where it sits next to app-config.json and behaves like the legacy
 // path — fine for dev because dev doesn't have namespace churn).
 
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 /**
@@ -44,6 +46,7 @@ import { dirname, join } from 'node:path';
  */
 export interface InstallationFile {
   installationId?: string;
+  acquisitionAttribution?: AcquisitionAttribution;
   pendingAttribution?: PendingAttribution;
   attributionClaimedAt?: string;
   attributionClaimResultAt?: string;
@@ -55,6 +58,177 @@ export interface PendingAttribution {
   capturedAt: string;
   rawUrl?: string;
   platform?: string;
+}
+
+export interface AcquisitionAttribution {
+  token?: string;
+  downloadSource?: string;
+  landingPage?: string;
+  pageName?: string;
+  referrer?: string;
+  installSource?: string;
+  installCommand?: string;
+  utmSource?: string;
+  utmMedium?: string;
+  utmCampaign?: string;
+  utmContent?: string;
+  utmTerm?: string;
+  capturedAt: string;
+}
+
+const ACQUISITION_RECEIPT_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
+const ACQUISITION_RECEIPT_FILE = 'install-attribution.json';
+const ACQUISITION_LABELS = [
+  'downloadSource', 'pageName', 'installSource', 'utmSource', 'utmMedium', 'utmCampaign', 'utmContent', 'utmTerm',
+] as const;
+
+export function cleanAttributionValue(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const cleaned = value.replace(/\p{Cc}/gu, '').trim();
+  return cleaned && Buffer.byteLength(cleaned, 'utf8') <= 256 ? cleaned : undefined;
+}
+
+function cleanAcquisitionUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const raw = value.trim();
+  // Accept an HTTP URL or a previously sanitized host + pathname.
+  if (!/^https?:\/\//i.test(raw) && !/^[\w-]+(?:\.[\w-]+)+(?:[:/?#]|$)/.test(raw)) return undefined;
+  try {
+    const url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+    if (!url.hostname.includes('.')) return undefined;
+    return cleanAttributionValue(`${url.host}${url.pathname}`);
+  } catch {
+    return undefined;
+  }
+}
+
+function parseAcquisitionAttribution(raw: unknown): AcquisitionAttribution | undefined {
+  if (raw == null || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  const capturedAt = cleanAttributionValue(obj.capturedAt);
+  if (!capturedAt || !Number.isFinite(Date.parse(capturedAt))) return undefined;
+  const result: AcquisitionAttribution = { capturedAt };
+  const token = cleanAttributionValue(obj.token);
+  if (token && /^[A-Za-z0-9_-]{8,160}$/.test(token)) result.token = token;
+  const landingPage = cleanAcquisitionUrl(obj.landingPage);
+  if (landingPage) result.landingPage = landingPage;
+  const referrer = cleanAcquisitionUrl(obj.referrer);
+  if (referrer) result.referrer = referrer;
+  const installCommand = cleanAttributionValue(obj.installCommand);
+  if (installCommand && /^[A-Za-z0-9][\w.-]*(?::[\w.-]+)?$/.test(installCommand)) result.installCommand = installCommand;
+  for (const key of ACQUISITION_LABELS) {
+    const value = cleanAttributionValue(obj[key]);
+    if (value) result[key] = value;
+  }
+  return Object.keys(result).length > 1 ? result : undefined;
+}
+
+export function acquisitionFromDownload(
+  download: PendingAttribution,
+  properties?: Record<string, unknown>,
+): AcquisitionAttribution {
+  const platform = download.platform;
+  const installCommand = platform === 'macos' || platform === 'windows' || platform === 'linux'
+    ? `desktop_installer_${platform}`
+    : undefined;
+  return parseAcquisitionAttribution({
+    token: download.token,
+    downloadSource: download.source,
+    capturedAt: download.capturedAt,
+    installCommand,
+    landingPage: cleanAcquisitionUrl(properties?.od_landing_page) ?? cleanAcquisitionUrl(properties?.od_landing_url),
+    pageName: properties?.od_page_name,
+    referrer: properties?.od_referrer,
+    utmSource: properties?.od_utm_source,
+    utmMedium: properties?.od_utm_medium,
+    utmCampaign: properties?.od_utm_campaign,
+    utmContent: properties?.od_utm_content,
+    utmTerm: properties?.od_utm_term,
+  }) ?? { capturedAt: download.capturedAt };
+}
+
+function mergeAcquisitionAttribution(
+  existing: AcquisitionAttribution | undefined,
+  incoming: AcquisitionAttribution,
+): AcquisitionAttribution {
+  if (!existing || (!existing.token && !existing.landingPage)) return incoming;
+  const sameTouch = existing.token
+    ? existing.token === incoming.token
+    : !incoming.token && existing.landingPage === incoming.landingPage;
+  // Ledger enrichment for the same download can fill fields that arrived later.
+  return sameTouch ? { ...incoming, ...existing } : existing;
+}
+
+function acquisitionReceiptPaths(home: string): [string, string] {
+  return [
+    join(home, '.open-design', ACQUISITION_RECEIPT_FILE),
+    join(home, '.config', 'vela', ACQUISITION_RECEIPT_FILE),
+  ];
+}
+
+function readAcquisitionReceipt(file: string, now: number): AcquisitionAttribution | undefined {
+  try {
+    const raw = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown> | null;
+    if (raw?.v !== 1) return undefined;
+    const acquisition = parseAcquisitionAttribution({
+      ...raw,
+      token: raw.token ?? raw.downloadToken,
+      landingPage: raw.landingPage ?? raw.sourcePage,
+    });
+    if (!acquisition) return undefined;
+    const age = now - Date.parse(acquisition.capturedAt);
+    return age >= 0 && age <= ACQUISITION_RECEIPT_MAX_AGE ? acquisition : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function readAcquisitionAttribution(
+  installationDir: string | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+): AcquisitionAttribution | undefined {
+  const installed = installationDir ? readInstallationFileSync(installationDir).acquisitionAttribution : undefined;
+  try {
+    const now = Date.now();
+    for (const file of acquisitionReceiptPaths(attributionHome(env))) {
+      const receipt = readAcquisitionReceipt(file, now);
+      if (!receipt) continue;
+      if (!installed?.token) return { ...installed, ...receipt };
+      if (receipt.token && receipt.token !== installed.token) return installed;
+      return { ...receipt, ...installed };
+    }
+  } catch {
+    // The installation record is still available if receipt lookup fails.
+  }
+  return installed;
+}
+
+export async function mirrorAcquisitionReceipt(
+  acquisition: AcquisitionAttribution,
+  env: NodeJS.ProcessEnv = process.env,
+  now = Date.now(),
+): Promise<void> {
+  try {
+    const [file] = acquisitionReceiptPaths(attributionHome(env));
+    await serializeWrite(file, async () => {
+      const existing = readAcquisitionReceipt(file, now);
+      const next = mergeAcquisitionAttribution(existing, acquisition);
+      if (next !== existing) {
+        await writeJsonFile(file, {
+          v: 1,
+          ...next,
+          downloadToken: next.token,
+          installSource: next.installSource ?? next.pageName,
+        });
+      }
+    });
+  } catch {
+    // The channel-root installation file remains available to desktop login.
+  }
+}
+
+function attributionHome(env: NodeJS.ProcessEnv): string {
+  return env.HOME || env.USERPROFILE || homedir();
 }
 
 export function resolveInstallationDir(dataDir: string): string {
@@ -79,6 +253,8 @@ function parseInstallationFile(raw: string): InstallationFile {
   }
   const pending = parsePendingAttribution(obj.pendingAttribution);
   if (pending) out.pendingAttribution = pending;
+  const acquisition = parseAcquisitionAttribution(obj.acquisitionAttribution);
+  if (acquisition) out.acquisitionAttribution = acquisition;
   if (typeof obj.attributionClaimedAt === 'string' && obj.attributionClaimedAt.length > 0) {
     out.attributionClaimedAt = obj.attributionClaimedAt;
   }
@@ -132,8 +308,7 @@ export function readInstallationFileSync(
   }
 }
 
-// Serialize writes to the same installationDir so concurrent persists
-// can't truncate each other. Mirrors the writeAppConfig lock strategy.
+// Serialize read/modify/write operations on each attribution or installation file.
 const writeLocks = new Map<string, Promise<unknown>>();
 
 /**
@@ -147,34 +322,48 @@ const writeLocks = new Map<string, Promise<unknown>>();
  *   - field present with a non-empty string  → assign the new value
  *   - field present with null / empty string → delete the field on disk
  *   - field absent                           → leave the existing value alone
+ * The oldest pending claim is retained until it reaches a terminal result.
+ * A result for another token cannot clear it.
  */
 export type InstallationFilePatch = {
   installationId?: string | null;
+  acquisitionAttribution?: AcquisitionAttribution;
   pendingAttribution?: PendingAttribution | null;
+  clearPendingAttributionToken?: string;
   attributionClaimedAt?: string | null;
   attributionClaimResultAt?: string | null;
 };
 
-export async function writeInstallationFile(
+export function writeInstallationFile(
   installationDir: string,
   patch: InstallationFilePatch,
 ): Promise<InstallationFile> {
-  const prev = writeLocks.get(installationDir) ?? Promise.resolve();
-  const task = prev.catch(() => undefined).then(() => doWrite(installationDir, patch));
-  writeLocks.set(installationDir, task);
+  const file = installationFilePath(installationDir);
+  return serializeWrite(file, () => doWrite(installationDir, file, patch));
+}
+
+async function serializeWrite<T>(file: string, write: () => Promise<T>): Promise<T> {
+  const prev = writeLocks.get(file) ?? Promise.resolve();
+  const task = prev.catch(() => undefined).then(write);
+  writeLocks.set(file, task);
   try {
     return await task;
   } finally {
-    if (writeLocks.get(installationDir) === task) writeLocks.delete(installationDir);
+    if (writeLocks.get(file) === task) writeLocks.delete(file);
   }
 }
 
 async function doWrite(
   installationDir: string,
+  file: string,
   patch: InstallationFilePatch,
 ): Promise<InstallationFile> {
   const existing = await readInstallationFile(installationDir);
   const next: InstallationFile = { ...existing };
+  const acquisition = parseAcquisitionAttribution(patch.acquisitionAttribution);
+  if (acquisition) {
+    next.acquisitionAttribution = mergeAcquisitionAttribution(existing.acquisitionAttribution, acquisition);
+  }
   if (Object.prototype.hasOwnProperty.call(patch, 'installationId')) {
     if (typeof patch.installationId === 'string' && patch.installationId.length > 0) {
       next.installationId = patch.installationId;
@@ -184,10 +373,13 @@ async function doWrite(
   }
   if (Object.prototype.hasOwnProperty.call(patch, 'pendingAttribution')) {
     if (patch.pendingAttribution) {
-      next.pendingAttribution = patch.pendingAttribution;
+      next.pendingAttribution ??= patch.pendingAttribution;
     } else {
       delete next.pendingAttribution;
     }
+  }
+  if (next.pendingAttribution && next.pendingAttribution.token === patch.clearPendingAttributionToken) {
+    delete next.pendingAttribution;
   }
   if (Object.prototype.hasOwnProperty.call(patch, 'attributionClaimedAt')) {
     if (typeof patch.attributionClaimedAt === 'string' && patch.attributionClaimedAt.length > 0) {
@@ -203,15 +395,18 @@ async function doWrite(
       delete next.attributionClaimResultAt;
     }
   }
-  await mkdir(dirname(installationFilePath(installationDir)), { recursive: true });
-  // The file is small, the user only writes it on consent + delete-my-data
-  // flows. We deliberately don't use a temp-file + rename dance: a partial
-  // write here just means `readInstallationFile` falls back to app-config.json,
-  // which is the same fallback we use when the file simply doesn't exist yet.
-  await writeFile(
-    installationFilePath(installationDir),
-    JSON.stringify(next, null, 2) + '\n',
-    'utf8',
-  );
+  await writeJsonFile(file, next);
   return next;
+}
+
+async function writeJsonFile(file: string, value: object): Promise<void> {
+  await mkdir(dirname(file), { recursive: true });
+  const temp = `${file}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(temp, JSON.stringify(value, null, 2) + '\n', { encoding: 'utf8', mode: 0o600 });
+    await rename(temp, file);
+  } catch (error) {
+    await rm(temp, { force: true }).catch(() => undefined);
+    throw error;
+  }
 }

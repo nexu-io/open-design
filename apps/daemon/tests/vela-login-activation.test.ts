@@ -1,7 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  cancelVelaLogin,
+  isVelaLoginSupervisorSettled,
   parseVelaAuthAttemptId,
   parseVelaLoginActivation,
+  readVelaLoginStatus,
+  spawnVelaLoginWithFallback,
 } from '../src/integrations/vela.js';
 
 // `vela login` is a device-authorization flow: it prints the activation URL and
@@ -62,5 +70,204 @@ describe('parseVelaAuthAttemptId', () => {
     expect(parseVelaAuthAttemptId({
       authAttemptId: '936DA01F-9ABD-4D9D-80C7-02AF85C822A8',
     })).toBeNull();
+  });
+});
+
+describe('Vela login acquisition passthrough', () => {
+  const receiptMaxAge = 30 * 24 * 60 * 60 * 1000;
+  const fiveMinutes = 5 * 60 * 1000;
+  const openDesignReceipt = ['.open-design', 'install-attribution.json'];
+  const velaReceipt = ['.config', 'vela', 'install-attribution.json'];
+  const desktop = {
+    token: 'odtoken_desktop_first',
+    landingPage: 'open-design.ai/download/desktop',
+    pageName: 'Desktop download',
+    downloadSource: 'mac_where_froms',
+    installCommand: 'desktop_installer_macos',
+    utmSource: 'newsletter',
+    utmMedium: 'email',
+    utmCampaign: 'desktop-launch',
+    utmContent: '/:hero',
+    utmTerm: 'desktop editor',
+  };
+  const cli = {
+    v: 1,
+    downloadToken: 'odtoken_cli_first',
+    sourcePage: 'https://open-design.ai/install/cli?token=secret#hash',
+    installSource: 'CLI downloads',
+    installCommand: 'npm:global',
+    utmSource: 'community',
+    utmMedium: 'referral',
+    utmCampaign: 'cli-launch',
+    utmContent: '/:cli',
+    utmTerm: 'command line',
+  };
+  const desktopEnv = {
+    OPEN_DESIGN_AMR_DOWNLOAD_TOKEN: 'odtoken_desktop_first',
+    OPEN_DESIGN_AMR_LANDING_PAGE: 'open-design.ai/download/desktop',
+    OPEN_DESIGN_AMR_INSTALL_SOURCE: 'Desktop download',
+    OPEN_DESIGN_AMR_INSTALL_COMMAND: 'desktop_installer_macos',
+    OPEN_DESIGN_AMR_UTM_SOURCE: 'newsletter',
+    OPEN_DESIGN_AMR_UTM_MEDIUM: 'email',
+    OPEN_DESIGN_AMR_UTM_CAMPAIGN: 'desktop-launch',
+    OPEN_DESIGN_AMR_UTM_CONTENT: '/:hero',
+    OPEN_DESIGN_AMR_UTM_TERM: 'desktop editor',
+  };
+
+  let root: string;
+  let home: string;
+  let dataDir: string;
+  let installationFile: string;
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'od-vela-activation-'));
+    home = join(root, 'home');
+    dataDir = join(root, 'namespace');
+    const installDir = join(root, 'channel');
+    installationFile = join(installDir, 'installation.json');
+    await mkdir(installDir, { recursive: true });
+    vi.stubEnv('OD_INSTALLATION_DIR', installDir);
+  });
+
+  afterEach(async () => {
+    cancelVelaLogin();
+    try {
+      await vi.waitFor(() => expect(isVelaLoginSupervisorSettled()).toBe(true));
+    } finally {
+      vi.unstubAllEnvs();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  async function writeReceipt(parts: string[], raw: string) {
+    const file = join(home, ...parts);
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, raw, 'utf8');
+  }
+
+  async function startLogin(pathname: string, inheritedEnv: NodeJS.ProcessEnv = {}) {
+    const activationUrl = `https://fake-vela.example${pathname}?deviceId=fixture-device&locale=zh-CN`;
+    const captureFile = join(root, 'child-login.json');
+    const fixture = join(root, 'vela.mjs');
+    // Capture the actual OS child environment and let the daemon parse stdout.
+    await writeFile(fixture, `#!/usr/bin/env node
+import { writeFileSync } from 'node:fs';
+const args = process.argv.slice(2);
+if (args[0] !== 'login') process.exit(2);
+const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+  /^OPEN_DESIGN_AMR_(?:DOWNLOAD_TOKEN|LANDING_PAGE|INSTALL_|UTM_)/.test(key)));
+writeFileSync(${JSON.stringify(captureFile)}, JSON.stringify({ args, env }));
+console.log(${JSON.stringify(`Open this URL to continue:\n${activationUrl}\n\nCode: FIXTURE-CODE`)});
+process.stdin.resume();
+`, { mode: 0o700 });
+    let bin = fixture;
+    if (process.platform === 'win32') {
+      bin = join(root, 'vela.cmd');
+      await writeFile(bin, `@"${process.execPath}" "${fixture}" %*\r\n`);
+    }
+
+    const baseEnv = {
+      HOME: home,
+      USERPROFILE: home,
+      PATH: process.env.PATH,
+      SystemRoot: process.env.SystemRoot,
+      OPEN_DESIGN_AMR_PROFILE: 'local',
+      ...inheritedEnv,
+    };
+    await spawnVelaLoginWithFallback({
+      baseEnv,
+      configuredEnv: { VELA_BIN: bin },
+      dataDir,
+      proxyApiUrl: 'http://127.0.0.1:17000/api/integrations/vela/api-proxy',
+      waitForActivation: true,
+    });
+    const login = readVelaLoginStatus(baseEnv);
+    expect(login).toMatchObject({ loggedIn: false, loginInFlight: true, profile: 'local', userCode: 'FIXTURE-CODE' });
+    const url = new URL(login.activationUrl!);
+    expect(url.origin).toBe('https://fake-vela.example');
+    expect(url.pathname).toBe(pathname);
+    const { args, env } = JSON.parse(await readFile(captureFile, 'utf8'));
+    expect(args[0]).toBe('login');
+    return { env, url };
+  }
+
+  it.each(['/cli/activate', '/cloud/cli/activate'])('forwards all desktop properties to the child and %s URL', async (pathname) => {
+    const capturedAt = new Date().toISOString();
+    await writeFile(installationFile, JSON.stringify({ acquisitionAttribution: { ...desktop, capturedAt } }));
+    await writeReceipt(openDesignReceipt, JSON.stringify({ ...cli, capturedAt }));
+
+    const { env, url } = await startLogin(pathname);
+
+    expect(env).toEqual(desktopEnv);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      deviceId: 'fixture-device',
+      locale: 'zh-CN',
+      od_download_token: 'odtoken_desktop_first',
+      od_landing_page: 'open-design.ai/download/desktop',
+      od_install_source: 'Desktop download',
+      od_install_command: 'desktop_installer_macos',
+      utm_source: 'newsletter',
+      utm_medium: 'email',
+      utm_campaign: 'desktop-launch',
+      utm_content: '/:hero',
+      utm_term: 'desktop editor',
+    });
+  });
+
+  it.each([
+    { receipt: '.open-design', parts: openDesignReceipt, tokenless: false },
+    { receipt: '.config/vela', parts: velaReceipt, tokenless: false },
+    { receipt: '.config/vela', parts: velaReceipt, tokenless: true },
+  ])('forwards the fresh CLI receipt from $receipt (tokenless desktop attribution: $tokenless)', async ({ parts, tokenless }) => {
+    const capturedAt = new Date(Date.now() - receiptMaxAge + fiveMinutes).toISOString();
+    await writeFile(installationFile, JSON.stringify({
+      installationId: 'local-installation-id',
+      ...(tokenless ? { acquisitionAttribution: { landingPage: desktop.landingPage, capturedAt } } : {}),
+    }));
+    await writeReceipt(parts, JSON.stringify({ ...cli, capturedAt }));
+
+    const { env, url } = await startLogin('/cli/activate');
+
+    expect.soft(env).toEqual({
+      OPEN_DESIGN_AMR_DOWNLOAD_TOKEN: 'odtoken_cli_first',
+      OPEN_DESIGN_AMR_LANDING_PAGE: 'open-design.ai/install/cli',
+      OPEN_DESIGN_AMR_INSTALL_SOURCE: 'CLI downloads',
+      OPEN_DESIGN_AMR_INSTALL_COMMAND: 'npm:global',
+      OPEN_DESIGN_AMR_UTM_SOURCE: 'community',
+      OPEN_DESIGN_AMR_UTM_MEDIUM: 'referral',
+      OPEN_DESIGN_AMR_UTM_CAMPAIGN: 'cli-launch',
+      OPEN_DESIGN_AMR_UTM_CONTENT: '/:cli',
+      OPEN_DESIGN_AMR_UTM_TERM: 'command line',
+    });
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      deviceId: 'fixture-device',
+      locale: 'zh-CN',
+      od_download_token: 'odtoken_cli_first',
+      od_landing_page: 'open-design.ai/install/cli',
+      od_install_source: 'CLI downloads',
+      od_install_command: 'npm:global',
+      utm_source: 'community',
+      utm_medium: 'referral',
+      utm_campaign: 'cli-launch',
+      utm_content: '/:cli',
+      utm_term: 'command line',
+    });
+  });
+
+  it.each(['expired', 'malformed JSON', 'unsupported version', 'missing'] as const)('reaches activation with receipt state %s and no acquisition variables', async (problem) => {
+    const capturedAt = new Date(Date.now() - (problem === 'expired' ? receiptMaxAge + fiveMinutes : fiveMinutes)).toISOString();
+    await writeFile(installationFile, JSON.stringify({ installationId: 'local-installation-id' }));
+    if (problem !== 'missing') {
+      const raw = problem === 'malformed JSON'
+        ? '{"v":1,"downloadToken":'
+        : JSON.stringify({ ...cli, v: problem === 'unsupported version' ? 2 : 1, capturedAt });
+      for (const parts of [openDesignReceipt, velaReceipt]) await writeReceipt(parts, raw);
+    }
+    const pollutedEnv = Object.fromEntries(Object.keys(desktopEnv).map((key) => [key, 'undefined']));
+
+    const { env, url } = await startLogin('/cloud/cli/activate', pollutedEnv);
+
+    expect(env).toEqual({});
+    expect(url.href).toBe('https://fake-vela.example/cloud/cli/activate?deviceId=fixture-device&locale=zh-CN');
   });
 });
