@@ -13,6 +13,8 @@
  */
 
 export interface CommentAuthorityComment {
+  /** Signed cloud rows override local owner and member heuristics. */
+  cloudCanManage?: boolean;
   /** The author's workspaceMemberId. Absent on legacy, off-team, and external rows. */
   authorMemberId?: string | undefined;
   /**
@@ -92,6 +94,7 @@ export function canEditComment(
   comment: CommentAuthorityComment | null | undefined,
   context: CommentAuthorityContext,
 ): boolean {
+  if (comment?.cloudCanManage !== undefined) return comment.cloudCanManage === true;
   return commentAuthoredByViewer(comment, context);
 }
 
@@ -100,6 +103,7 @@ export function canDeleteComment(
   comment: CommentAuthorityComment | null | undefined,
   context: CommentAuthorityContext,
 ): boolean {
+  if (comment?.cloudCanManage !== undefined) return comment.cloudCanManage === true;
   return commentAuthoredByViewer(comment, context) || viewerIsProjectOwner(context);
 }
 
@@ -108,5 +112,6 @@ export function canSendCommentToAgent(
   comment: CommentAuthorityComment | null | undefined,
   context: CommentAuthorityContext,
 ): boolean {
+  if (comment?.cloudCanManage !== undefined) return false;
   return commentAuthoredByViewer(comment, context) || viewerIsProjectOwner(context);
 }
