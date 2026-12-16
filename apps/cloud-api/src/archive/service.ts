@@ -1,0 +1,223 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { computeProjectCapabilities, normalizeVisibility, type AuthorizeDesign, type DesignAuthContext } from '../contracts/auth.js';
+import { CloudError } from '../contracts/errors.js';
+import type { DesignProjectRecord, ManifestFileEntry, TransactionalDb } from '../db/types.js';
+import { mapShelfErrorToCloudError, ShelfError, type ShelfClient } from '../shelf/client.js';
+import {
+  ARCHIVE_QUOTAS, checkFileSize, invalid, validateArchiveManifest, validateArchivePath,
+  validateContentType, validateDigest, type ArchiveQuotas,
+} from './policy.js';
+import type { ArchiveUploadTokenStore } from './tokens.js';
+
+export interface ArchiveDependencies {
+  authorize: AuthorizeDesign;
+  db: TransactionalDb;
+  shelf: Pick<ShelfClient, 'headBlob' | 'uploadBlob' | 'createProject' | 'listFiles'>;
+  quotas?: Partial<ArchiveQuotas>;
+  tokenStore?: ArchiveUploadTokenStore;
+  requireUploadToken?: boolean;
+}
+
+interface ArchiveAccess {
+  workspaceId: string;
+  uploadToken?: string;
+}
+
+export interface ArchiveManifestInput extends ArchiveAccess {
+  sourceProjectId: string;
+  files: readonly ManifestFileEntry[];
+}
+
+export interface FinalizeArchiveInput extends ArchiveManifestInput {
+  title: string;
+  entryPath?: string;
+  projectMode?: 'editable' | 'archived';
+  visibility?: 'private' | 'team' | 'workspace';
+}
+
+export interface ArchiveBlobInput extends ArchiveAccess {
+  sha256: string;
+  body: ReadableStream<Uint8Array> | AsyncIterable<Uint8Array> | Uint8Array;
+  contentType?: string;
+}
+
+export function computeArchiveManifestHash(files: readonly ManifestFileEntry[]) {
+  const canonical = [...files].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
+    .map(f => [f.path, validateDigest(f.blobSha256), f.sizeBytes, f.contentType ?? null]);
+  return createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
+}
+
+export function buildSourceArchiveKey(sourceProjectId: string, manifestSha256: string) {
+  if (typeof sourceProjectId !== 'string' || !sourceProjectId.trim() || /\p{Cc}/u.test(sourceProjectId)) {
+    invalid('Invalid source project ID');
+  }
+  return sourceProjectId + ':' + validateDigest(manifestSha256);
+}
+
+async function access(deps: ArchiveDependencies, { workspaceId, uploadToken }: ArchiveAccess) {
+  const { context } = await deps.authorize({ operation: 'project.create', workspaceId });
+  function checkToken() {
+    if (uploadToken !== undefined || (deps.requireUploadToken ?? !!deps.tokenStore)) {
+      if (!deps.tokenStore || !uploadToken) throw new CloudError('UNAUTHORIZED', 'Archive upload token required');
+      deps.tokenStore.verifyToken(uploadToken, context);
+    }
+  }
+  checkToken();
+  return { context, checkToken, quotas: { ...ARCHIVE_QUOTAS, ...deps.quotas } };
+}
+
+async function existing(db: TransactionalDb, ctx: DesignAuthContext, key: string) {
+  const result = await db.query<DesignProjectRecord>(
+    `SELECT * FROM design_projects WHERE workspace_id = $1 AND owner_member_id = $2
+     AND source_archive_key = $3 AND deleted_at IS NULL`,
+    [ctx.workspaceId, ctx.workspaceMemberId, key],
+  );
+  return result.rows[0];
+}
+
+async function prepare(deps: ArchiveDependencies, input: ArchiveManifestInput) {
+  const auth = await access(deps, input);
+  const files = validateArchiveManifest(input.files, auth.quotas);
+  const sourceArchiveKey = buildSourceArchiveKey(input.sourceProjectId, computeArchiveManifestHash(files));
+  return { ...auth, sourceArchiveKey, files };
+}
+
+function replay(sourceArchiveKey: string, project: DesignProjectRecord) {
+  return { status: 'already_imported' as const, sourceArchiveKey, project, missingBlobSha256s: [] };
+}
+
+export async function negotiateArchiveImport(deps: ArchiveDependencies, input: ArchiveManifestInput) {
+  const { context, files, sourceArchiveKey } = await prepare(deps, input);
+  const project = await existing(deps.db, context, sourceArchiveKey);
+  if (project) return replay(sourceArchiveKey, project);
+  const hashes = [...new Set(files.map(f => f.blobSha256))];
+  const missingBlobSha256s: string[] = [];
+  // Bound concurrent requests even for a full 2,000-file manifest.
+  for (let i = 0; i < hashes.length; i += 16) {
+    const batch = hashes.slice(i, i + 16);
+    const found = await Promise.all(batch.map(sha256 => deps.shelf.headBlob({ sha256 })))
+      .catch(error => { throw mapShelfErrorToCloudError(error); });
+    missingBlobSha256s.push(...batch.filter((_, index) => !found[index]));
+  }
+  const status = missingBlobSha256s.length ? 'upload_required' as const : 'ready_to_finalize' as const;
+  return { status, sourceArchiveKey, missingBlobSha256s };
+}
+
+export async function uploadArchiveBlob(deps: ArchiveDependencies, input: ArchiveBlobInput) {
+  const { quotas, checkToken } = await access(deps, input);
+  const sha256 = validateDigest(input.sha256);
+  const { body, contentType } = input;
+  validateContentType(contentType);
+  const hash = createHash('sha256');
+  const chunks: Buffer[] = [];
+  let sizeBytes = 0;
+  for await (const chunk of body instanceof Uint8Array ? [body] : body) {
+    sizeBytes += chunk.byteLength;
+    checkFileSize(sizeBytes, quotas);
+    if (!chunk.byteLength) continue;
+    hash.update(chunk);
+    chunks.push(Buffer.from(chunk));
+  }
+  checkToken();
+  if (hash.digest('hex') !== sha256) invalid('Archive blob SHA-256 mismatch');
+  try {
+    await deps.shelf.uploadBlob({ sha256, body: Buffer.concat(chunks, sizeBytes), ...(contentType && { contentType }) });
+  } catch (error) {
+    throw mapShelfErrorToCloudError(error);
+  }
+  return { sha256, sizeBytes };
+}
+
+export async function finalizeArchiveImport(deps: ArchiveDependencies, input: FinalizeArchiveInput) {
+  const { context, files, sourceArchiveKey, quotas, checkToken } = await prepare(deps, input);
+  const entryPath = input.entryPath ?? 'index.html';
+  validateArchivePath(entryPath);
+  if (!files.some(file => file.path === entryPath)) invalid('Entry path missing from archive');
+  const projectMode = input.projectMode ?? 'editable';
+  const visibility = normalizeVisibility(input.visibility ?? 'private');
+  const { title } = input;
+  if (typeof title !== 'string' || !title.trim() || title.includes('\0') ||
+      (projectMode !== 'editable' && projectMode !== 'archived') ||
+      (visibility !== 'private' && visibility !== 'team')) invalid('Invalid project metadata');
+
+  const { db, shelf } = deps;
+  const previous = await existing(db, context, sourceArchiveKey);
+  if (previous) return replay(sourceArchiveKey, previous);
+  const { workspaceId, workspaceMemberId, appUserId } = context;
+  const projectId = randomUUID();
+  const versionId = randomUUID();
+  const requestId = randomUUID();
+  const scopePath = `workspaces/${workspaceId}/projects/${projectId}`;
+  const wireFiles = files.map(({ path, blobSha256, contentType }) =>
+    ({ path, blobSha256, ...(contentType && { contentType }) }));
+  checkToken();
+  let created;
+  try {
+    created = await shelf.createProject({ requestId, title, scopePath, wireFiles });
+    // HEAD only indicates presence. Verify actual CAS sizes before recording the import.
+    const stored: ManifestFileEntry[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await shelf.listFiles({ ...created, recursive: true, ...(cursor && { cursor }) });
+      stored.push(...page.files);
+      cursor = page.nextCursor;
+    } while (cursor);
+    validateArchiveManifest(stored, quotas);
+    const sizes = new Map(stored.map(file => [file.blobSha256, file.sizeBytes]));
+    if (files.some(file => sizes.get(file.blobSha256) !== file.sizeBytes)) invalid('Archive blob size mismatch');
+  } catch (error) {
+    if (error instanceof ShelfError && error.status === 404) {
+      throw new CloudError('CONFLICT', 'Missing uploaded archive blobs');
+    }
+    throw mapShelfErrorToCloudError(error);
+  }
+
+  const { projectId: shelfId, revision } = created;
+  try {
+    const project = await db.withTransaction(async tx => {
+      checkToken();
+      const result = await tx.query<DesignProjectRecord>(
+        `INSERT INTO design_projects
+         (project_id, workspace_id, owner_app_user_id, owner_member_id, visibility, project_mode,
+          title, entry_path, shelf_project_id, shelf_scope_path, head_revision, current_version_id, source_archive_key)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+        [projectId, workspaceId, appUserId, workspaceMemberId, visibility, projectMode, title,
+          entryPath, shelfId, scopePath, revision, versionId, sourceArchiveKey],
+      );
+      await tx.query(
+        `INSERT INTO design_project_versions
+         (version_id, project_id, shelf_revision, source, request_id, created_by_app_user_id,
+          created_by_member_id, files_manifest) VALUES ($1,$2,$3,'import',$4,$5,$6,$7::jsonb)`,
+        [versionId, projectId, revision, requestId, appUserId, workspaceMemberId, JSON.stringify(files)],
+      );
+      checkToken();
+      return result.rows[0]!;
+    });
+    return { status: 'imported' as const, sourceArchiveKey, project };
+  } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === '23505') {
+      const winner = await existing(db, context, sourceArchiveKey);
+      if (winner) return replay(sourceArchiveKey, winner);
+    }
+    throw error;
+  }
+}
+
+export async function deleteImportedCloudProject(deps: ArchiveDependencies, input: { workspaceId: string; projectId: string }) {
+  const { workspaceId, projectId } = input;
+  const { context } = await deps.authorize({ operation: 'workspace.read', workspaceId });
+  const ids = [workspaceId, projectId];
+  const where = 'workspace_id = $1 AND project_id = $2 AND source_archive_key IS NOT NULL AND deleted_at IS NULL';
+  const { rows: [project] } = await deps.db.query<DesignProjectRecord>('SELECT * FROM design_projects WHERE ' + where, ids);
+  if (!project) throw new CloudError('PROJECT_NOT_FOUND', 'Imported project not found');
+  const caps = computeProjectCapabilities(context, {
+    ownerMemberId: project.owner_member_id, visibility: project.visibility, projectMode: project.project_mode,
+  });
+  if (!caps.canManageProject) throw new CloudError('FORBIDDEN', 'Cannot delete imported project');
+  const result = await deps.db.query(
+    'UPDATE design_projects SET deleted_at = NOW() WHERE ' + where + ' AND owner_member_id = $3',
+    [...ids, context.workspaceMemberId],
+  );
+  if (!result.rowCount) throw new CloudError('PROJECT_NOT_FOUND', 'Imported project not found');
+  return { deleted: true, projectId };
+}
