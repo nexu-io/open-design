@@ -2526,6 +2526,13 @@ function AppInner() {
     const usesOpenDesignCloud =
       config.mode === 'daemon'
       && config.agentId === AMR_AGENT_ID;
+    if (amrLoginStatus?.authFlow === 'browser_oidc') {
+      // The status read and the first-run config read can finish in either order.
+      if (route.kind === 'home' && route.view === 'onboarding') {
+        navigate({ kind: 'home', view: 'home' }, { replace: true });
+      }
+      return;
+    }
     const cloudIdentityRejected =
       workspaceContextState.failure === 'reauth-required'
       || (
@@ -2796,7 +2803,8 @@ function AppInner() {
         // banner keys off `privacyDecisionAt`. They may coexist on the
         // first launch; the banner sits above the modal layer so it
         // stays actionable regardless of the active view.
-        if (shouldRouteToFirstRunOnboarding(next, workbenchPathname())) {
+        if (amrLoginStatusRef.current?.authFlow !== 'browser_oidc'
+          && shouldRouteToFirstRunOnboarding(next, workbenchPathname())) {
           navigate({ kind: 'home', view: 'onboarding' }, { replace: true });
         }
         setDaemonConfigLoaded(true);
@@ -5733,6 +5741,11 @@ function AppInner() {
 
   const handleActiveCloudSignOut = useCallback(async () => {
     loginReturnRouteRef.current = null;
+    if (amrLoginStatusRef.current?.authFlow === 'browser_oidc') {
+      // Discard all account-scoped state and bootstrap the anonymous rail.
+      window.location.replace('/');
+      return;
+    }
     const next = resetExecutionConfigAfterSignOut(latestPersistedConfigRef.current);
     latestPersistedConfigRef.current = next;
     saveConfig(next);

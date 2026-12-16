@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react
 import {
   cancelVelaLogin,
   fetchVelaLoginStatus,
+  startBrowserOidcLoginIfSupported,
   startVelaLogin,
   velaLogout,
   type VelaLoginStatus,
@@ -561,6 +562,7 @@ export function AmrLoginPill({
         setErrorMessage(current ? null : t('settings.amrLoginErrorCompact'));
         return;
       }
+      if (startBrowserOidcLoginIfSupported(current)) return;
       if (current.loginInFlight) {
         setPending('login');
         startPolling(Date.now(), current.authAttemptId ?? null);

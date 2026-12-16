@@ -63,6 +63,7 @@ import {
   fetchAmrWalletSnapshot,
   fetchVelaLoginStatus,
   formatVelaBalanceUsd,
+  startBrowserOidcLoginIfSupported,
   startVelaLogin,
   type VelaLoginStatus,
 } from '../providers/daemon';
@@ -567,6 +568,7 @@ export function InlineModelSwitcher({
       );
       const latest = await refreshAmrStatus();
       if (isAmrSessionAuthenticated(latest)) return;
+      if (startBrowserOidcLoginIfSupported(latest)) return;
       await handleAmrSignIn(attribution);
     },
     [
@@ -1703,6 +1705,7 @@ export function InlineModelSwitcher({
                           new Date(),
                           { metricsConsent: config.telemetry?.metrics === true },
                         );
+                        if (startBrowserOidcLoginIfSupported(amrStatus)) return;
                         void handleAmrSignIn(attribution);
                       }}
                     >

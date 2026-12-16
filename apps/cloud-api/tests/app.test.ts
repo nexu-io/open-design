@@ -80,7 +80,7 @@ test('preview allows only GET liveness, never dispatches probes or emits cookies
   assert.equal(head.headers['cache-control'], 'no-store');
   assert.equal(head.headers['set-cookie'], undefined);
   assert.equal(head.body, '');
-  for (const path of ['/', '/_next/static/app.js', '/%ZZ', '/api/projects', '/api/health/ready', '/api/health/live']) {
+  for (const path of ['/', '/auth/login', '/auth/callback', '/api/integrations/vela/status', '/_next/static/app.js', '/%ZZ', '/api/projects', '/api/health/ready', '/api/health/live']) {
     const res = await get(path, host, path.endsWith('live') ? 'POST' : 'GET');
     assert.equal(res.status, 403);
     assert.deepEqual(res.body, { error: 'PREVIEW_ORIGIN_ISOLATED' });
@@ -163,7 +163,7 @@ test('never rewrites reserved paths or missing assets to HTML', async (t) => {
   const dir = await fixture(t);
   await writeFile(join(dir, 'api'), 'private');
   const get = await start(t, allGreen, dir);
-  for (const path of ['/api', '/api/projects', '/%61pi/projects', '/artifacts', '/artifacts/a',
+  for (const path of ['/auth', '/auth/unknown', '/%61uth/login', '/api', '/api/projects', '/%61pi/projects', '/artifacts', '/artifacts/a',
     '/frames', '/frames/foo', '/_next', '/_next/chunk', '/_next/static/missing.js', '/missing.png']) {
     const res = await get(path);
     assert.equal(res.status, 404, path);
