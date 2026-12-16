@@ -1,7 +1,10 @@
 # cloud/main · Design Studio 上云联调
 
-OD 团队在 `cloud/main` 上开发 Design Studio 的壳接入。分支从 `main` 切出，首次合入
-`heggria/od-platform-shell`，保留原提交。后续用 merge 同步 `origin/main`，以主线独立版行为为回归基准。
+`cloud/main` 是 OpenDesign 上云专用的长期主干，独立演进，不需要从 `main` 同步代码。
+上云开发请从 `cloud/main` 创建分支，通过 PR 合回 `cloud/main`。
+
+该分支最初从 `main` 切出，首次合入 `heggria/od-platform-shell`，保留原提交。
+
 同一套 Web 客户端既可以由 Next.js 独立运行，也可以通过 `./App` 挂载到 od-platform 的
 `design` 产品位。壳接管导航、语言和会话，独立版继续使用自己的路由和资源路径。
 
