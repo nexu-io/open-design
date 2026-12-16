@@ -1,6 +1,25 @@
 import { hostedResourceUrl } from '../platform/hosted-runtime';
 import type { WorkspaceCollabContext } from '@open-design/contracts';
 
+// Login status and context arrive independently. Use the context's server marker
+// even before login status has settled, so the first click is tab-local too.
+export function isBrowserWorkspace(context?: WorkspaceCollabContext | null): boolean {
+  return !!context && 'authFlow' in context && context.authFlow === 'browser_oidc';
+}
+
+/** Send only the tab's selected principal to cloud APIs. Permissions are server-owned. */
+export function workspaceScopeHeaders(
+  scope: Pick<WorkspaceCollabContext, 'workspaceId' | 'workspaceMemberId'>,
+): Record<string, string> {
+  if (!scope.workspaceId.trim() || !scope.workspaceMemberId.trim()) {
+    throw new Error('Missing workspace identity');
+  }
+  return {
+    'x-od-workspace-id': scope.workspaceId,
+    'x-od-workspace-member-id': scope.workspaceMemberId,
+  };
+}
+
 /**
  * The complete workspace identity carried by workspace-aware web requests.
  *
@@ -9,9 +28,8 @@ import type { WorkspaceCollabContext } from '@open-design/contracts';
  */
 export function workspaceProjectHeaders(context: WorkspaceCollabContext): HeadersInit {
   return {
-    'x-od-workspace-id': context.workspaceId,
+    ...workspaceScopeHeaders(context),
     'x-od-workspace-type': context.workspaceType,
-    'x-od-workspace-member-id': context.workspaceMemberId,
     'x-od-workspace-role': context.role,
     'x-od-workspace-lifecycle-state': context.lifecycleState,
     'x-od-workspace-member-status': context.memberStatus,

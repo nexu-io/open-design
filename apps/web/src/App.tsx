@@ -2245,6 +2245,11 @@ function AppInner() {
     if (accountChangedWhileAuthorizing && pendingRetry) {
       clearAmrAuthRetryContinuation(pendingRetry);
     }
+    if (previousStatus?.authFlow === 'browser_oidc' && status.authFlow === 'browser_oidc'
+      && (previousStatus.user?.id !== status.user?.id || previousStatus.credentialRevision !== status.credentialRevision)) {
+      // Another tab may have replaced our OIDC cookie while this one was asleep.
+      notifyWorkspaceContextRefresh();
+    }
     amrLoginStatusRef.current = status;
     setAmrLoginStatus(status);
     const currentRoute = routeRef.current;

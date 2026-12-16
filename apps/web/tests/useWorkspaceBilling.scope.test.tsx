@@ -406,6 +406,12 @@ describe('useWorkspaceBilling explicit scope', () => {
       expect(hook.result.current?.workspaceSnapshot?.billing.planId).toBe('team_pro');
     });
 
+    expect(fetch).toHaveBeenCalledWith('/api/workspace/billing?scope=workspace&workspaceId=workspace-a',
+      expect.objectContaining({ headers: expect.objectContaining({
+        'x-od-workspace-id': 'workspace-a',
+        'x-od-workspace-member-id': 'member-workspace-a',
+      }) }));
+
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1_001);
     });

@@ -1,3 +1,5 @@
+import { isBrowserWorkspace } from '../collab/workspace-identity';
+import { openBrowserMembersConsole, requestWorkspaceSelection } from '../collab/browser-workspace';
 import { ReferralEntry } from './ReferralEntry';
 import { openExternalUrl } from "../providers/registry";
 import { CodingPlanUsage } from './CodingPlanUsage';
@@ -98,6 +100,7 @@ import { communityForLocale } from '../lib/community-links';
 import { useDismissOnOutsideInteraction } from '../hooks/useDismissOnOutsideInteraction';
 import {
   beginWorkspaceScopedRead,
+  currentWorkspaceContextRequestToken,
   notifyTeamProjectsChanged,
   notifyWorkspaceBillingRefresh,
   notifyWorkspaceContextRefresh,
@@ -1297,7 +1300,7 @@ export function EntryTopRightCluster({
   // dashboard from the workspace id alone, exactly as EntryShell and the
   // campaign badge already build their plans links.
   const accountBillingUrl =
-    billingConsoleUrl ?? amrConsoleUrlForWorkspace(undefined, context?.workspaceId);
+    billingConsoleUrl ?? (isBrowserWorkspace(context) ? null : amrConsoleUrlForWorkspace(undefined, context?.workspaceId));
   // Where the card's 「管理」 goes for a tier with nothing left to buy: the same
   // workspace-scoped console the wallet row opens, asked to open its
   // auto-recharge settings on arrival. Topping up IS the action for a top-tier
@@ -1645,8 +1648,10 @@ export function EntryTopRightCluster({
                           {...externalLinkProps}
                           data-testid="entry-account-billing"
                           onClick={(event) => {
-                            event.preventDefault();
-                            void openExternalUrl(accountBillingUrl);
+                            if (!isBrowserWorkspace(context)) {
+                              event.preventDefault();
+                              void openExternalUrl(accountBillingUrl);
+                            }
                             trackAccountAction('billing');
                             closeAccountMenu();
                           }}
@@ -2021,6 +2026,7 @@ export function EntryNavRail({
   const isHome = view === 'home';
 
   const isTeam = Boolean(context) && context!.workspaceType === 'team';
+  const browserWorkspace = isBrowserWorkspace(context);
   const canAccessInviteFlow = canAccessWorkspaceInviteFlow(context);
   const workspaceSettingsUrl = context?.workspaceSettingsUrl?.trim() || null;
 
@@ -2150,14 +2156,8 @@ export function EntryNavRail({
     });
     setWorkspaceSwitchingId(workspaceId);
     try {
-      const response = await fetch('/api/workspace/active', {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          workspaceId,
-          workspaceMemberId: selected.workspaceMemberId,
-        }),
-      });
+      const generation = browserWorkspace ? currentWorkspaceContextRequestToken() : null;
+      const response = await requestWorkspaceSelection(selected, browserWorkspace);
       if (!response.ok) {
         trackWorkspaceSwitchResult(analytics.track, {
           page_name: analyticsPage,
@@ -2171,6 +2171,11 @@ export function EntryNavRail({
         return;
       }
       const body = (await response.json()) as WorkspaceActiveResponse;
+      if (browserWorkspace && generation !== currentWorkspaceContextRequestToken()) return;
+      if (browserWorkspace && (!isBrowserWorkspace(body.context)
+        || body.context?.workspaceId !== selected.workspaceId
+        || body.context.workspaceMemberId !== selected.workspaceMemberId
+        || body.context.memberStatus !== 'active')) throw new Error('Workspace identity mismatch');
       trackWorkspaceSwitchResult(analytics.track, {
         page_name: analyticsPage,
         area: 'workspace_switcher',
@@ -2382,6 +2387,12 @@ export function EntryNavRail({
                     data-testid="workspace-switcher-actions"
                   >
                     <div className="entry-nav-rail__menu-divider" />
+                    {browserWorkspace && isTeam && context?.permissions.canManageMembers ? (
+                      <button type="button" className="entry-nav-rail__menu-item" role="menuitem"
+                        onClick={() => { setTeamOpen(false); void openBrowserMembersConsole(context); }}>
+                        <Icon name="users" size={15} /> {t('entry.navMembers')}
+                      </button>
+                    ) : null}
                     {canAccessInviteFlow && inviteTarget.kind !== 'unavailable' ? (
                       <button
                         type="button"
@@ -2395,7 +2406,9 @@ export function EntryNavRail({
                             ...workspaceDimensions,
                           });
                           setTeamOpen(false);
-                          if (inviteTarget.kind === 'vela') {
+                          if (browserWorkspace && context) {
+                            void openBrowserMembersConsole(context);
+                          } else if (inviteTarget.kind === 'vela') {
                             void openExternalUrl(inviteTarget.url);
                           } else if (inviteTarget.kind === 'local') {
                             setInviteOpen(true);
@@ -2425,8 +2438,10 @@ export function EntryNavRail({
                         {...externalLinkProps}
                         data-testid="entry-nav-create-team"
                         onClick={(event) => {
-                          event.preventDefault();
-                          void openExternalUrl(teamConsoleUrl(workspaceSettingsUrl, 'create-team'));
+                          if (!browserWorkspace) {
+                            event.preventDefault();
+                            void openExternalUrl(teamConsoleUrl(workspaceSettingsUrl, 'create-team'));
+                          }
                           trackWorkspaceSwitcherClick(analytics.track, {
                             page_name: analyticsPage,
                             area: 'workspace_switcher',

@@ -1,3 +1,4 @@
+import { requestWorkspaceSelection } from '../collab/browser-workspace';
 import { useWorkspaceJourney } from '../analytics/use-workspace-journey';
 import { Button } from '@open-design/components';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -33,16 +34,13 @@ export function WorkspaceRemovalBoundary({ children }: { children: ReactNode }) 
     try {
       const directory = await readWorkspaceDirectoryForCurrentGeneration({ fresh: true });
       if (currentWorkspaceRemoval() !== captured) return;
-      const defaults = directory.items.filter(item => item.isDefault === true
+      const defaults = directory.items.filter(item => (captured.browser ? item.workspaceType === 'personal' : item.isDefault === true)
         && item.memberStatus === 'active'
         && ['active', 'billing_past_due'].includes(item.lifecycleState)
         && item.workspaceId !== captured.workspaceId);
       if (defaults.length !== 1) throw new Error('Verified default workspace unavailable');
       const target = defaults[0]!;
-      const response = await fetch('/api/workspace/active', {
-        method: 'PUT', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ workspaceId: target.workspaceId, workspaceMemberId: target.workspaceMemberId }),
-      });
+      const response = await requestWorkspaceSelection(target, captured.browser === true);
       if (!response.ok) throw new Error('Workspace recovery failed');
       const { context } = await response.json() as WorkspaceActiveResponse;
       if (currentWorkspaceRemoval() !== captured) return;
