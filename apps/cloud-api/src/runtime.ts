@@ -5,7 +5,7 @@ import type { DesignRuntime } from './app.js';
 import { AuthError } from './auth/common.js';
 import type { BrowserWorkspaceLookup } from './auth/routes.js';
 import {
-  adaptContractAAuthorizer, type DesignAuthContext, type DesignOperation,
+  adaptContractAAuthorizer, canModerateComments, type DesignAuthContext, type DesignOperation,
 } from './contracts/auth.js';
 import { CloudError } from './contracts/errors.js';
 import { createPgDatabase } from './db/types.js';
@@ -161,7 +161,9 @@ export function createRuntimeAuthorizer(env: NodeJS.ProcessEnv): DesignRuntime['
         if (project?.workspaceId !== undefined && project.workspaceId !== context.workspaceId) forbidden();
         const owns = project?.ownerMemberId === member;
         if (project && !owns && project.visibility !== 'team' && operation !== 'share.stop') forbidden();
-        if (!reads.has(operation)) {
+        if (operation === 'comment.manage') {
+          if (!project || !canModerateComments(context, project)) forbidden();
+        } else if (!reads.has(operation)) {
           if (context.effectiveWriteAccess !== 'writable') forbidden();
           if (context.role !== 'owner' && !edits.has(operation)) forbidden();
           if (mode !== 'dev' && project && !owns && !['project.comment', 'project.fork', 'share.stop'].includes(operation)) {
