@@ -25,7 +25,6 @@ import type { OdNextRolloutMode } from '@open-design/contracts';
 
 import { amrSettingsBindingConflict, stripAmrEndpointOverrides } from './integrations/amr-endpoint-binding.js';
 import { expandHomePrefix } from './home-expansion.js';
-import { reconcileAgentModelPrefs } from './runtimes/models.js';
 
 import {
   readInstallationFile,
@@ -717,9 +716,7 @@ function filterAllowedKeys(obj: Record<string, unknown>): AppConfigPrefs {
       applyConfigValue(result, key as keyof AppConfigPrefs, obj[key]);
     }
   }
-  return reconcileAgentModelPrefs(
-    normalizeRetiredAgentPrefs(normalizeAgentCliEnvPrefs(result as AppConfigPrefs)),
-  );
+  return normalizeRetiredAgentPrefs(normalizeAgentCliEnvPrefs(result as AppConfigPrefs));
 }
 
 // Fill in telemetry defaults when the saved config has no `telemetry`
@@ -964,9 +961,7 @@ async function doWrite(
     ? inferAgentCliEnvIntentForExplicitEnvWrite(next as AppConfigPrefs)
     : next as AppConfigPrefs;
   const normalizedNext = normalizeAgentCliEnvPrefs(nextWithInferredIntent);
-  const normalizedNextWithoutRetiredAgents = reconcileAgentModelPrefs(
-    normalizeRetiredAgentPrefs(normalizedNext),
-  );
+  const normalizedNextWithoutRetiredAgents = normalizeRetiredAgentPrefs(normalizedNext);
   const file = configFile(dataDir);
   await mkdir(path.dirname(file), { recursive: true });
   const tmp = file + '.' + randomBytes(4).toString('hex') + '.tmp';

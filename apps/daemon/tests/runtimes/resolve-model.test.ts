@@ -20,7 +20,7 @@ import {
   rememberLiveModels,
   resolveDefaultModelFromOptions,
   resolveModelForAgent,
-  reconcileAgentModelPrefs,
+  selectedAgentModelPrefs,
 } from '../../src/runtimes/models.js';
 import type { RuntimeAgentDef } from '../../src/runtimes/types.js';
 
@@ -204,49 +204,55 @@ describe('resolveModelForAgent', () => {
   });
 });
 
-describe('reconcileAgentModelPrefs', () => {
-  it('leaves a consistent (agentId, agentModels) pair untouched', () => {
-    const prefs = {
-      agentId: 'claude',
-      agentModels: { claude: { model: 'claude-opus-5' } },
+describe('selectedAgentModelPrefs', () => {
+  it('returns the selected agent own saved preferences', () => {
+    const agentModels = {
+      claude: { model: 'claude-opus-5', reasoning: 'high' },
+      codex: { model: 'gpt-5-codex' },
     };
-    expect(reconcileAgentModelPrefs(prefs)).toEqual(prefs);
+    expect(selectedAgentModelPrefs(agentModels, 'claude')).toEqual({
+      model: 'claude-opus-5',
+      reasoning: 'high',
+    });
   });
 
-  it('drops an agentModels entry for an agent the config no longer selects', () => {
-    const prefs = {
-      agentId: 'claude',
-      agentModels: {
-        claude: { model: 'claude-opus-5' },
-        opencode: { model: 'glm-5.1' },
-      },
+  it('never falls back to another agent saved model', () => {
+    // The bug: agentId moved to amr while agentModels only had opencode.
+    expect(
+      selectedAgentModelPrefs({ opencode: { model: 'glm-5.1' } }, 'amr'),
+    ).toEqual({});
+  });
+
+  it('treats an empty entry as not configured', () => {
+    expect(selectedAgentModelPrefs({ amr: {} }, 'amr')).toEqual({});
+  });
+
+  it('is empty when nothing is selected or nothing is saved', () => {
+    expect(selectedAgentModelPrefs({ amr: { model: 'x' } }, null)).toEqual({});
+    expect(selectedAgentModelPrefs(undefined, 'amr')).toEqual({});
+    expect(selectedAgentModelPrefs(null, 'amr')).toEqual({});
+  });
+
+  it('does not mutate the stored map, so other runtimes keep their preferences', () => {
+    const agentModels = {
+      claude: { model: 'claude-opus-5' },
+      codex: { model: 'gpt-5-codex', serviceTier: 'priority' },
     };
-    expect(reconcileAgentModelPrefs(prefs)).toEqual({
-      agentId: 'claude',
-      agentModels: { claude: { model: 'claude-opus-5' } },
+    const snapshot = JSON.parse(JSON.stringify(agentModels));
+    selectedAgentModelPrefs(agentModels, 'claude');
+    expect(agentModels).toEqual(snapshot);
+    // A routine can select codex independently of the global agent.
+    expect(selectedAgentModelPrefs(agentModels, 'codex')).toEqual({
+      model: 'gpt-5-codex',
+      serviceTier: 'priority',
     });
   });
 
-  it('clears agentModels entirely when no entry matches the selected agent', () => {
-    expect(
-      reconcileAgentModelPrefs({ agentId: 'amr', agentModels: { opencode: { model: 'glm-5.1' } } }),
-    ).toEqual({ agentId: 'amr' });
-  });
-
-  it('is a no-op when nothing is selected or nothing is configured', () => {
-    expect(reconcileAgentModelPrefs({ agentModels: { amr: { model: 'x' } } })).toEqual({
-      agentModels: { amr: { model: 'x' } },
+  it('keeps a preference stable when switching away and back', () => {
+    const agentModels = { claude: { model: 'claude-opus-5' } };
+    expect(selectedAgentModelPrefs(agentModels, 'codex')).toEqual({});
+    expect(selectedAgentModelPrefs(agentModels, 'claude')).toEqual({
+      model: 'claude-opus-5',
     });
-    expect(reconcileAgentModelPrefs({ agentId: 'amr' })).toEqual({ agentId: 'amr' });
-    expect(reconcileAgentModelPrefs({ agentId: null, agentModels: null })).toEqual({
-      agentId: null,
-      agentModels: null,
-    });
-  });
-
-  it('treats an empty agentModels entry as not configured for the selected agent', () => {
-    expect(
-      reconcileAgentModelPrefs({ agentId: 'amr', agentModels: { amr: {} } }),
-    ).toEqual({ agentId: 'amr' });
   });
 });
