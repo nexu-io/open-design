@@ -121,6 +121,11 @@ async function append({ db, authorize }: WriteDeps, input: WriteInput, change: A
       throw new CloudError('FORBIDDEN', 'Project is not editable by this member');
     }
 
+    await authorize({
+      operation: change.source === 'restore' ? 'project.restoreVersion' : 'project.write',
+      workspaceId, project: access(row), db: tx, expectedMemberId: context.workspaceMemberId,
+    });
+
     // Request identity wins even if a later write has advanced the head.
     const prior = await tx.query<DesignVersionRecord>(
       'SELECT * FROM design_project_versions WHERE project_id = $1 AND request_id = $2', [projectId, requestId]);

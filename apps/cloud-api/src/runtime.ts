@@ -1,14 +1,14 @@
+import { createDesignIntegration } from './auth/integration.js';
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import { Pool } from 'pg';
 import type { DesignRuntime } from './app.js';
-import { AuthError } from './auth/common.js';
-import type { BrowserWorkspaceLookup } from './auth/routes.js';
+import { browserAuthorizer } from './auth/runtime-authorizer.js';
 import {
   adaptContractAAuthorizer, type DesignAuthContext, type DesignOperation,
 } from './contracts/auth.js';
 import { CloudError } from './contracts/errors.js';
-import { createPgDatabase } from './db/types.js';
+import { createPgDatabase, type Queryable } from './db/types.js';
 import { ShelfClient } from './shelf/client.js';
 import { createS3Client, s3Options } from './storage/s3.js';
 
@@ -83,24 +83,6 @@ function sessionLookup(data: unknown): Lookup {
   };
 }
 
-function browserLookup(resolve: BrowserWorkspaceLookup) {
-  return async (workspaceId: string): Promise<DesignAuthContext> => {
-    if (!workspaceId) forbidden();
-    const identity = await resolve(workspaceId).catch(error => {
-      if (error instanceof AuthError && error.status === 401) unauthorized();
-      if (error instanceof AuthError && error.status === 403) forbidden();
-      throw new CloudError('AUTH_UNAVAILABLE', 'Cannot verify workspace membership');
-    });
-    const workspace = identity.workspace;
-    if (!workspace || workspace.workspaceId !== workspaceId || workspace.lifecycleState === 'deleted') forbidden();
-    const { workspaceMemberId, workspaceType, role, effectiveWriteAccess, lifecycleState } = workspace;
-    return {
-      appUserId: identity.appUserId, workspaceId, workspaceMemberId, workspaceType, role, membershipVersion: null,
-      effectiveWriteAccess: lifecycleState === 'active' ? effectiveWriteAccess : 'read_only',
-    };
-  };
-}
-
 async function authenticate(env: NodeJS.ProcessEnv, req: IncomingMessage): Promise<Lookup> {
   const { cookie, authorization } = req.headers;
   const secret = env.OPENDESIGN_INTERNAL_API_TOKEN;
@@ -137,7 +119,7 @@ function devActor(req: IncomingMessage) {
   return actor(field(headers['x-dev-user-id']) || 'user_dev_lane', field(headers['x-dev-workspace-id']), role);
 }
 
-export function createRuntimeAuthorizer(env: NodeJS.ProcessEnv): DesignRuntime['bindAuthorize'] {
+function authMode(env: NodeJS.ProcessEnv) {
   const mode = env.AUTH_MODE || 'oidc';
   if (mode === 'dev') {
     const origin = URL.parse(env.APP_PUBLIC_ORIGIN || 'http://127.0.0.1:4173');
@@ -149,10 +131,21 @@ export function createRuntimeAuthorizer(env: NodeJS.ProcessEnv): DesignRuntime['
     }
   } else if (mode !== 'oidc') throw new Error('Invalid AUTH_MODE');
 
+  return mode;
+}
+
+export function createRuntimeAuthorizer(env: NodeJS.ProcessEnv, db?: Queryable): DesignRuntime['bindAuthorize'] {
+  return bindRuntime(env, authMode(env), db);
+}
+
+function bindRuntime(env: NodeJS.ProcessEnv, mode: 'dev' | 'oidc', db?: Queryable): DesignRuntime['bindAuthorize'] {
   return async (req, browser) => {
-    const lookup = mode === 'dev' ? devActor(req) : browser ? browserLookup(browser) : await authenticate(env, req);
+    if (mode === 'oidc' && browser) return browserAuthorizer(browser, env, db);
+    const lookup = mode === 'dev' ? devActor(req) : await authenticate(env, req);
     return async input => {
       const { project, operation } = input;
+      // A move needs current AMR memberships on both sides. A header projection is insufficient.
+      if (operation === 'project.move') forbidden();
       // The bridge maps share.stop to workspace.read, so check the original action here.
       return adaptContractAAuthorizer(async request => {
         const context = await lookup(request.workspaceId);
@@ -177,16 +170,18 @@ export function createRuntimeAuthorizer(env: NodeJS.ProcessEnv): DesignRuntime['
 }
 
 export function createRuntimeFromEnv(env: NodeJS.ProcessEnv): { design?: DesignRuntime; close(): Promise<void> } {
-  const bindAuthorize = createRuntimeAuthorizer(env);
+  const mode = authMode(env);
   const baseUrl = env.SHELF_BASE_URL || env.SHELF_INTERNAL_URL;
   if (!env.DATABASE_URL || !baseUrl) return { async close() {} };
   const token = env.SHELF_SERVICE_TOKEN || env.APP_SHELF_SERVICE_TOKEN;
   const archiveStorage = env.S3_ENDPOINT || env.S3_BUCKET ? createS3Client(s3Options(env)) : undefined;
   const pool = new Pool({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 10000 });
   pool.on('error', () => console.error('PostgreSQL pool connection lost'));
+  const db = createPgDesignDatabase(pool);
   return {
     design: {
-      db: createPgDesignDatabase(pool), bindAuthorize,
+      db, bindAuthorize: bindRuntime(env, mode, db),
+      ...(mode === 'oidc' && { integration: createDesignIntegration(env, db) }),
       shelf: new ShelfClient({ baseUrl, ...(token && { token }) }),
       ...(archiveStorage && { archiveStorage }),
       appPublicOrigin: env.APP_PUBLIC_ORIGIN || 'http://127.0.0.1:4173',

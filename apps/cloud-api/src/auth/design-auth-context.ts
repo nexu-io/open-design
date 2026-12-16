@@ -13,7 +13,7 @@ export interface DesignAuthContext {
   readonly membershipVersion: string | null;
 }
 
-type DesignOperation =
+export type DesignOperation =
   | { action: 'workspace.read' | 'project.create' | 'invite.manage' | 'billing.manage' }
   | { action: 'invite.send'; role: 'member' | 'admin' }
   | { action: 'member.remove' | 'member.changeRole'; targetMemberId: string }

@@ -65,6 +65,7 @@ test('preflight pins user, workspace, member and request across retries without 
   assert.equal(grant.destination, null);
   assert.equal(calls.length, 2);
   assert.equal(calls[0]!.url, 'https://amr.invalid/api/internal/identity/signed-in?workspaceId=team');
+  assert.equal(new URL(calls[1]!.url).searchParams.get('workspaceId'), 'team');
   assert.equal(calls[1]!.headers.get('x-vela-workspace-id'), 'team');
   assert.equal(calls[1]!.headers.get('x-workspace-member-id'), 'tm');
   for (const call of calls) {
@@ -161,6 +162,8 @@ test('failed, missing or cross-workspace billing responses never produce a grant
   for (const summary of [
     {}, { balanceUsd: 'invalid' }, { balanceUsd: '10', workspaceId: 'other' },
     { balanceUsd: '10', appUserId: 'peer' }, { balanceUsd: '10', unavailable: true },
+    { balanceUsd: '10', workspaceMemberId: 'older' }, { balanceUsd: '10', billingScopeVersion: 1 },
+    { balanceUsd: '0x10' },
   ]) {
     state.summary = summary;
     await reject(authorize(start), 'SERVICE_UNAVAILABLE');

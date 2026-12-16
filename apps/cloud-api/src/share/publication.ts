@@ -42,7 +42,7 @@ async function authorizedProject(
     throw new CloudError('PROJECT_NOT_FOUND', 'Project not found');
   }
   await authorize({
-    operation, workspaceId: p.workspace_id,
+    operation, workspaceId: p.workspace_id, db: tx,
     project: {
       projectId: id, workspaceId: p.workspace_id, ownerMemberId: p.owner_member_id,
       visibility: p.visibility, projectMode: p.project_mode,
@@ -125,7 +125,6 @@ export async function managePublication(deps: PublicationDependencies, command: 
       const snapshot = await deps.shelf.createProject({
         requestId: `${requestId}:pub-gen-${generation}`,
         title: `${p.title} (published v${generation})`,
-        scopePath: `publications/${projectId}/v${generation}`,
         wireFiles: files.map(({ path, blobSha256, contentType }) =>
           ({ path, blobSha256, ...(contentType && { contentType }) })),
       }).catch(error => { throw mapShelfErrorToCloudError(error, { historicalRevision: true }); });

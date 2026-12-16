@@ -1,0 +1,192 @@
+import { CloudError } from '../contracts/errors.js';
+import { httpUrl } from './common.js';
+import type { DesignAuthContext, DesignBillingScope } from './design-auth-context.js';
+import { validId } from './design-authorize.js';
+
+const grants = '/api/internal/pilot/authorizations';
+const media = {
+  image: 'images/generations', image_edits: 'images/edits', video: 'videos/tasks',
+  audio_speech: 'audio/speech', audio_music: 'audio/music', audio_sound_effects: 'audio/sound-effects',
+  '3d_generations': '3d/tasks', world_generations: 'worlds/tasks',
+} as const;
+
+export interface DesignPilotGrant {
+  readonly id: string;
+  readonly actor: string;
+  readonly workspace: string;
+  readonly token: string;
+  readonly expires: string;
+  readonly scope: DesignBillingScope;
+}
+
+export interface DesignMediaInput {
+  readonly operation: keyof typeof media;
+  readonly payload: Readonly<Record<string, unknown>>;
+}
+
+export interface DesignMediaTask {
+  readonly taskId: string;
+  readonly operation: DesignMediaInput['operation'];
+  readonly scope: DesignBillingScope;
+}
+
+export interface DesignMetering {
+  issuePilotGrant(scope: DesignBillingScope): Promise<DesignPilotGrant>;
+  renewPilotGrant(scope: DesignBillingScope, grant: DesignPilotGrant): Promise<DesignPilotGrant>;
+  revokePilotGrant(grant: DesignPilotGrant): Promise<void>;
+  submitMedia(scope: DesignBillingScope, actor: DesignAuthContext & { authUserId: string },
+    input: DesignMediaInput, beforeRetry?: () => Promise<DesignBillingScope>): Promise<DesignMediaTask>;
+}
+
+interface Options {
+  origin: string;
+  internalToken: string;
+  serviceToken?: string;
+  fetcher?: typeof fetch;
+}
+
+const reservedMediaField = /^(?:(?:workspace|team|member|workspaceMember|user|appUser|authUser|request|project|actor)(?:id)?|idempotencyKey|role|authorization)$/i;
+const pilotId = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+const grantToken = (value: unknown): value is string => typeof value === 'string' && /^amr-grant-[A-Za-z0-9_-]{43}$/.test(value);
+
+function pin({ appUserId, workspaceId, workspaceMemberId, requestId }: DesignBillingScope) {
+  if (![appUserId, workspaceId, workspaceMemberId, requestId].every(validId)) {
+    throw new CloudError('INVALID_ARGUMENT', 'Missing billing context');
+  }
+  return Object.freeze({ appUserId, workspaceId, workspaceMemberId, requestId });
+}
+
+function unavailable(retryable: boolean) {
+  return new CloudError('SERVICE_UNAVAILABLE', 'AMR request outcome unavailable', {
+    retryable, details: { outcome: 'unknown' },
+  });
+}
+
+function forbidden(): never {
+  throw new CloudError('WORKSPACE_FORBIDDEN', 'AMR billing context mismatch');
+}
+
+function expiration(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(value)
+    && Date.parse(value) > Date.now();
+}
+
+/** Server-only. Call after Contract A approval. Never pass grants or internal headers to a browser. */
+export function createDesignMetering({ origin, internalToken, serviceToken, fetcher = fetch }: Options): DesignMetering {
+  const base = httpUrl(origin);
+  if (base.pathname !== '/' || base.search || base.hash || !internalToken.trim()) {
+    throw new Error('Invalid AMR metering configuration');
+  }
+
+  async function request(path: string, headers: Record<string, string>, body: string, expected: number,
+    beforeRetry?: () => Promise<void>): Promise<Record<string, unknown>> {
+    const retryMedia = expected === 202;
+    // Only media creation has an upstream idempotency contract. Reuse the exact serialized request.
+    for (let attempt = 0; ; attempt++) {
+      if (attempt > 0 && beforeRetry) await beforeRetry();
+      const replay = beforeRetry && attempt === 0;
+      let response: Response;
+      try {
+        response = await fetcher(new URL(path, base), {
+          method: expected === 204 ? 'DELETE' : 'POST', body, redirect: 'error', cache: 'no-store',
+          headers: { 'content-type': 'application/json', ...headers },
+          signal: AbortSignal.timeout(retryMedia ? 30_000 : 5_000),
+        });
+      } catch {
+        if (replay) continue;
+        throw unavailable(retryMedia);
+      }
+      const status = response.status;
+      if (status === expected && status === 204) return {};
+      if (status !== expected && status !== 409) {
+        await response.body?.cancel().catch(() => {});
+        if (status === 401 || status === 403) forbidden();
+        if (status === 402) throw new CloudError('QUOTA_EXCEEDED', 'Funding declined', { status });
+        if (status === 429) throw new CloudError('SERVICE_UNAVAILABLE', 'AMR rate limited', { status });
+        if (status === 400 || status === 422) throw new CloudError('INVALID_ARGUMENT', 'AMR rejected the request');
+        if (status === 404) throw new CloudError('NOT_FOUND', 'AMR resource unavailable');
+        if (replay && [502, 503, 504].includes(status)) continue;
+        throw unavailable(retryMedia && status >= 500);
+      }
+      const data = await response.json().catch(() => null);
+      if (status === 409) {
+        const pending = retryMedia && ['request_in_progress', 'output_recovery_pending'].includes(data?.error);
+        throw new CloudError('CONFLICT', 'AMR request conflict', {
+          retryable: pending, ...(data?.error === 'request_state_unknown' && { details: { outcome: 'unknown' } }),
+        });
+      }
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw unavailable(false);
+      return data;
+    }
+  }
+
+  function pilotHeaders() {
+    if (!serviceToken || Buffer.byteLength(serviceToken.trim()) < 32) {
+      throw new CloudError('SERVICE_UNAVAILABLE', 'Pilot credentials unavailable', { retryable: false });
+    }
+    return { 'x-opengame-service-token': serviceToken };
+  }
+  async function revoke({ id, actor }: Pick<DesignPilotGrant, 'id' | 'actor'>) {
+    if (!pilotId(id) || !pilotId(actor)) forbidden();
+    await request(`${grants}/${id}`, pilotHeaders(), JSON.stringify({ actor }), 204);
+  }
+
+  return {
+    async issuePilotGrant(input) {
+      const scope = pin(input);
+      const { appUserId: actor, workspaceId: workspace } = scope;
+      if (!pilotId(actor) || !pilotId(workspace)) forbidden();
+      const data = await request(grants, pilotHeaders(), JSON.stringify({ actor, workspace }), 201);
+      const { id, token, expires } = data;
+      if (!pilotId(id) || !grantToken(token) || !expiration(expires) || data.actor !== actor || data.workspace !== workspace) {
+        if (pilotId(id) && pilotId(data.actor)) await revoke({ id, actor: data.actor }).catch(() => {});
+        throw unavailable(false);
+      }
+      return Object.freeze({ id, actor, workspace, token, expires, scope });
+    },
+
+    async renewPilotGrant(input, grant) {
+      const scope = pin(input);
+      const { id, actor, workspace, token } = grant;
+      if (!pilotId(id) || !pilotId(actor) || !pilotId(workspace) || !grantToken(token) ||
+          actor !== scope.appUserId || workspace !== scope.workspaceId ||
+          grant.scope.appUserId !== actor || grant.scope.workspaceId !== workspace ||
+          grant.scope.workspaceMemberId !== scope.workspaceMemberId || grant.scope.requestId !== scope.requestId) forbidden();
+      const data = await request(`${grants}/${id}/renew`, pilotHeaders(), JSON.stringify({ actor }), 200);
+      if (data.id !== id || data.actor !== actor || data.workspace !== workspace || !expiration(data.expires)) {
+        throw unavailable(false);
+      }
+      return Object.freeze({ id, actor, workspace, token, expires: data.expires, scope });
+    },
+
+    revokePilotGrant: revoke,
+
+    async submitMedia(input, actor, { operation, payload }, beforeRetry) {
+      const scope = pin(input);
+      if (actor.appUserId !== scope.appUserId || actor.workspaceId !== scope.workspaceId ||
+          actor.workspaceMemberId !== scope.workspaceMemberId || actor.effectiveWriteAccess !== 'writable' ||
+          !['owner', 'admin', 'member'].includes(actor.role) || !validId(actor.authUserId)) forbidden();
+      if (typeof operation !== 'string' || !Object.hasOwn(media, operation) || !payload || typeof payload !== 'object' || Array.isArray(payload) ||
+          !/^[\x20-\x7e]{1,128}$/.test(scope.requestId) ||
+          Object.keys(payload).some(key => reservedMediaField.test(key.replaceAll('_', '')))) {
+        throw new CloudError('INVALID_ARGUMENT', 'Invalid media request');
+      }
+      const data = await request('/api/v1/media/' + media[operation], {
+        'x-internal-token': internalToken, 'x-opendesign-user-id': actor.authUserId,
+        'x-workspace-team-id': scope.workspaceId, 'x-vela-workspace-id': scope.workspaceId,
+        'x-workspace-member-id': scope.workspaceMemberId, 'x-workspace-role': actor.role,
+        'Idempotency-Key': scope.requestId,
+      }, JSON.stringify(payload), 202, beforeRetry && (async () => {
+        const current = await beforeRetry();
+        if (current.appUserId !== scope.appUserId || current.workspaceId !== scope.workspaceId ||
+            current.workspaceMemberId !== scope.workspaceMemberId || current.requestId !== scope.requestId) forbidden();
+      }));
+      if (!validId(data.task_id) || !/^[A-Za-z0-9_-]{1,180}$/.test(data.task_id) || data.status !== 'queued' ||
+          (data.appUserId !== undefined && data.appUserId !== scope.appUserId) ||
+          (data.workspaceMemberId !== undefined && data.workspaceMemberId !== scope.workspaceMemberId) ||
+          (data.workspaceId !== undefined && data.workspaceId !== scope.workspaceId) ||
+          (data.workspace_id !== undefined && data.workspace_id !== scope.workspaceId)) throw unavailable(false);
+      return Object.freeze({ taskId: data.task_id, operation, scope });
+    },
+  };
+}

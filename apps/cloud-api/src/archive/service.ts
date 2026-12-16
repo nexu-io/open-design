@@ -1,3 +1,4 @@
+import { stopPublicationOnProjectMove } from '../share/publication.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { computeProjectCapabilities, normalizeVisibility, type AuthorizeDesign, type DesignAuthContext } from '../contracts/auth.js';
 import { CloudError } from '../contracts/errors.js';
@@ -166,7 +167,8 @@ export async function finalizeArchiveImport(deps: ArchiveDependencies, input: Fi
   const projectId = randomUUID();
   const versionId = randomUUID();
   const requestId = randomUUID();
-  const scopePath = `workspaces/${workspaceId}/projects/${projectId}`;
+  // Legacy metadata column is non-null. Shelf must allocate an unscoped project.
+  const scopePath = '';
   const wireFiles = files.map(({ path, blobSha256, contentType }) =>
     ({ path, blobSha256, ...(contentType && { contentType }) }));
   checkToken();
@@ -187,7 +189,7 @@ export async function finalizeArchiveImport(deps: ArchiveDependencies, input: Fi
         await storeBlob(deps, sha256, { body, ...(contentType && { contentType }) }, quotas, checkToken, sizeBytes);
       }
     }
-    created = await shelf.createProject({ requestId, title, scopePath, wireFiles });
+    created = await shelf.createProject({ requestId, title, wireFiles });
     // HEAD only indicates presence. Verify actual CAS sizes before recording the import.
     const stored: ManifestFileEntry[] = [];
     let cursor: string | undefined;
@@ -210,6 +212,7 @@ export async function finalizeArchiveImport(deps: ArchiveDependencies, input: Fi
   try {
     const project = await db.withTransaction(async tx => {
       checkToken();
+      await deps.authorize({ operation: 'project.create', workspaceId, expectedMemberId: workspaceMemberId, db: tx });
       const result = await tx.query<DesignProjectRecord>(
         `INSERT INTO design_projects
          (project_id, workspace_id, owner_app_user_id, owner_member_id, visibility, project_mode,
@@ -242,16 +245,23 @@ export async function deleteImportedCloudProject(deps: ArchiveDependencies, inpu
   const { context } = await deps.authorize({ operation: 'workspace.read', workspaceId });
   const ids = [workspaceId, projectId];
   const where = 'workspace_id = $1 AND project_id = $2 AND source_archive_key IS NOT NULL AND deleted_at IS NULL';
-  const { rows: [project] } = await deps.db.query<DesignProjectRecord>('SELECT * FROM design_projects WHERE ' + where, ids);
-  if (!project) throw new CloudError('PROJECT_NOT_FOUND', 'Imported project not found');
-  const caps = computeProjectCapabilities(context, {
-    ownerMemberId: project.owner_member_id, visibility: project.visibility, projectMode: project.project_mode,
+  return deps.db.withTransaction(async tx => {
+    const { rows: [project] } = await tx.query<DesignProjectRecord>(
+      'SELECT * FROM design_projects WHERE ' + where + ' FOR UPDATE', ids);
+    if (!project) throw new CloudError('PROJECT_NOT_FOUND', 'Imported project not found');
+    const { context: live } = await deps.authorize({
+      operation: 'workspace.read', workspaceId, expectedMemberId: context.workspaceMemberId, db: tx,
+    });
+    if (live.appUserId !== context.appUserId || live.appUserId !== project.owner_app_user_id ||
+        live.workspaceMemberId !== context.workspaceMemberId || !computeProjectCapabilities(live, {
+          ownerMemberId: project.owner_member_id, visibility: project.visibility, projectMode: project.project_mode,
+        }).canManageProject) throw new CloudError('FORBIDDEN', 'Cannot delete imported project');
+    await stopPublicationOnProjectMove(tx, projectId);
+    const result = await tx.query(
+      'UPDATE design_projects SET deleted_at = NOW() WHERE ' + where + ' AND owner_member_id = $3',
+      [...ids, live.workspaceMemberId],
+    );
+    if (!result.rowCount) throw new CloudError('PROJECT_NOT_FOUND', 'Imported project not found');
+    return { deleted: true, projectId };
   });
-  if (!caps.canManageProject) throw new CloudError('FORBIDDEN', 'Cannot delete imported project');
-  const result = await deps.db.query(
-    'UPDATE design_projects SET deleted_at = NOW() WHERE ' + where + ' AND owner_member_id = $3',
-    [...ids, context.workspaceMemberId],
-  );
-  if (!result.rowCount) throw new CloudError('PROJECT_NOT_FOUND', 'Imported project not found');
-  return { deleted: true, projectId };
 }

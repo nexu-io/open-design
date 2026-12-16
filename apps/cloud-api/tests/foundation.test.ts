@@ -28,7 +28,7 @@ test('default migrations apply design core once with external identities and sco
   const db = { query: query as Client['query'] };
   await migrate(db);
   await migrate(db);
-  assert.deepEqual([...versions], ['0001_init.sql', '0002_auth_sessions.sql', '0003_design_core.sql']);
+  assert.deepEqual([...versions], ['0001_init.sql', '0002_auth_sessions.sql', '0003_design_core.sql', '0004_design_project_moves.sql']);
   assert.equal(statements.filter(s => s === sql).length, 1);
   for (const [table, key] of Object.entries({
     projects: 'project', project_versions: 'version', project_comments: 'comment', publications: 'publication',
@@ -133,7 +133,7 @@ test('comment management and dual workspace fork/move authorization', async () =
   }
 });
 
-const create = { requestId: 'init', title: 'Design', scopePath: 'workspace/member' };
+const create = { requestId: 'init', title: 'Design' };
 const file = { path: 'a.txt', data: 'hello', contentType: 'text/plain' };
 const sha256 = createHash('sha256').update(file.data).digest('hex');
 
@@ -195,7 +195,7 @@ test('HTTP Shelf wire format, CAS, streaming and error translation', { timeout: 
   assert.equal(calls[1]!.headers['x-content-sha256'], sha256);
   assert.equal(calls[2]!.headers['idempotency-key'], 'init');
   assert.deepEqual(JSON.parse(calls[2]!.body), {
-    title: create.title, scopePath: create.scopePath, files: [{ path: file.path, blobSha256: sha256, contentType: file.contentType }],
+    title: create.title, files: [{ path: file.path, blobSha256: sha256, contentType: file.contentType }],
   });
   const commit = { projectId, requestId: 'edit', baseRevision: '1', deletes: ['old'],
     puts: [{ path: 'new', data: 'a' }], wirePuts: [{ path: 'copy', blobSha256: sha256 }] };

@@ -4,7 +4,7 @@ import {
   type DesignAuthContext, type ProjectVisibility,
 } from '../contracts/auth.js';
 import { CloudError } from '../contracts/errors.js';
-import type { DesignProjectRecord, DesignVersionRecord, ManifestFileEntry, TransactionalDb } from '../db/types.js';
+import type { DesignProjectRecord, DesignVersionRecord, ManifestFileEntry, Queryable, TransactionalDb } from '../db/types.js';
 import { mapShelfErrorToCloudError, type ShelfClient, type ShelfFile } from '../shelf/client.js';
 import { listTemplates, type CatalogDeps } from './templates.js';
 
@@ -51,20 +51,21 @@ function missingProject(): never {
   throw new CloudError('PROJECT_NOT_FOUND', 'Project not found');
 }
 
-async function loadProject({ db }: CollabDeps, input: ProjectRef) {
-  const { rows } = await db.query<DesignProjectRecord>(
-    'SELECT * FROM design_projects WHERE workspace_id = $1 AND project_id = $2 AND deleted_at IS NULL',
+async function loadProject({ db }: CollabDeps, input: ProjectRef, tx?: Queryable) {
+  const { rows } = await (tx ?? db).query<DesignProjectRecord>(
+    'SELECT * FROM design_projects WHERE workspace_id = $1 AND project_id = $2 AND deleted_at IS NULL' +
+      (tx ? ' FOR SHARE' : ''),
     [input.workspaceId, input.projectId],
   );
   return rows[0] ?? missingProject();
 }
 
-export async function readProject(deps: CollabDeps, input: ProjectRef) {
-  const row = await loadProject(deps, input);
+export async function readProject(deps: CollabDeps, input: ProjectRef, tx?: Queryable) {
+  const row = await loadProject(deps, input, tx);
   const project = access(row);
   try {
     const { context } = await deps.authorizeDesign({
-      operation: 'project.read', workspaceId: row.workspace_id, project,
+      operation: 'project.read', workspaceId: row.workspace_id, project, ...(tx && { db: tx }),
     });
     return { row, project, context };
   } catch (error) {
@@ -86,7 +87,7 @@ export async function listWorkspaceProjects(deps: CollabDeps, { workspaceId }: {
   const { context } = await deps.authorizeDesign({ operation: 'workspace.read', workspaceId });
   const { rows } = await deps.db.query<DesignProjectRecord>(
     `SELECT * FROM design_projects WHERE workspace_id = $1 AND deleted_at IS NULL
-       AND (owner_member_id = $2 OR visibility = 'team') ORDER BY updated_at DESC`,
+       AND (owner_member_id = $2${context.workspaceType === 'team' ? " OR visibility = 'team'" : ''}) ORDER BY updated_at DESC`,
     [context.workspaceId, context.workspaceMemberId],
   );
   return rows.map(row => metadata(context, row));
@@ -114,7 +115,7 @@ export async function updateProjectVisibility(deps: CollabDeps, input: ProjectRe
 }
 
 type Seed = { templateId: string; files: ShelfFile[] } |
-  { projectId: string; workspaceId: string; revision: string; historical: boolean; manifest: ManifestFileEntry[] };
+  { projectId: string; workspaceId: string; sourceMemberId: string; revision: string; historical: boolean; manifest: ManifestFileEntry[] };
 
 async function create(deps: CollabDeps, ctx: DesignAuthContext, input: {
   requestId: string; title: string; entryPath: string; visibility: ProjectVisibility; seed: Seed;
@@ -122,7 +123,8 @@ async function create(deps: CollabDeps, ctx: DesignAuthContext, input: {
   const { requestId, title, entryPath, visibility, seed } = input;
   const projectId = randomUUID();
   const versionId = randomUUID();
-  const scopePath = `workspaces/${ctx.workspaceId}/design/${projectId}`;
+  // Legacy metadata column is non-null. Shelf must allocate an unscoped project.
+  const scopePath = '';
   const fork = 'manifest' in seed;
   const manifest = fork ? seed.manifest : seed.files.map(({ path, data, contentType }) => ({
     path, ...(contentType && { contentType }), sizeBytes: Buffer.byteLength(data),
@@ -135,12 +137,28 @@ async function create(deps: CollabDeps, ctx: DesignAuthContext, input: {
   } : { files: seed.files };
   let shelf;
   try {
-    shelf = await deps.shelf.createProject({ requestId, title, scopePath, ...payload });
+    shelf = await deps.shelf.createProject({ requestId, title, ...payload });
   } catch (error) {
     throw mapShelfErrorToCloudError(error, { historicalRevision: fork && seed.historical });
   }
 
   return deps.db.withTransaction(async tx => {
+    // Staging can take long enough for membership or project visibility to change.
+    if (fork) {
+      const row = await loadProject(deps, seed, tx);
+      const { targetContext } = await deps.authorizeDesign({
+        db: tx, operation: 'project.fork', workspaceId: seed.workspaceId, project: access(row),
+        targetWorkspaceId: ctx.workspaceId, expectedMemberId: seed.sourceMemberId,
+      });
+      if (!targetContext || targetContext.workspaceMemberId !== ctx.workspaceMemberId ||
+          targetContext.appUserId !== ctx.appUserId || targetContext.workspaceId !== ctx.workspaceId) {
+        throw new CloudError('WORKSPACE_FORBIDDEN', 'Fork destination changed');
+      }
+    } else {
+      await deps.authorizeDesign({
+        db: tx, operation: 'project.create', workspaceId: ctx.workspaceId, expectedMemberId: ctx.workspaceMemberId,
+      });
+    }
     const { rows } = await tx.query<DesignProjectRecord>(
       `INSERT INTO design_projects
         (project_id, workspace_id, owner_app_user_id, owner_member_id, visibility, title, template_id,
@@ -183,7 +201,7 @@ export async function forkProject(deps: CollabDeps, input: ProjectRef & {
 }) {
   const row = await loadProject(deps, input);
   const targetWorkspaceId = input.destinationWorkspaceId ?? input.workspaceId;
-  const { targetContext } = await deps.authorizeDesign({
+  const { context, targetContext } = await deps.authorizeDesign({
     operation: 'project.fork', workspaceId: row.workspace_id, project: access(row), targetWorkspaceId,
   });
   if (!targetContext) throw new CloudError('WORKSPACE_FORBIDDEN', 'Missing destination grant');
@@ -192,7 +210,8 @@ export async function forkProject(deps: CollabDeps, input: ProjectRef & {
     title: input.title ?? row.title + ' (fork)', requestId: input.requestId, entryPath: row.entry_path,
     visibility: visibilityFor(targetContext),
     seed: {
-      projectId: row.project_id, workspaceId: row.workspace_id, revision: source.shelf_revision,
+      projectId: row.project_id, workspaceId: row.workspace_id, sourceMemberId: context.workspaceMemberId,
+      revision: source.shelf_revision,
       manifest: source.files_manifest, historical: source.version_id !== row.current_version_id,
     },
   });

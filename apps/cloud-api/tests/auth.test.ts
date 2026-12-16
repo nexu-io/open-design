@@ -86,6 +86,10 @@ async function fixture(t: TestContext, design?: DesignRuntime) {
       state.idToken = await jwt.sign(Buffer.from(bad === 'signature' ? 'wrong' : secret));
       return Response.json({ id_token: state.idToken });
     }
+    if (url.pathname === '/api/internal/billing/summary/canonical') {
+      assert.equal(url.searchParams.get('workspaceId'), 'w0');
+      return Response.json({}, { status: 503 });
+    }
     assert.equal(url.origin + url.pathname, 'https://internal.test/api/internal/identity/a%2Fb');
     assert.equal(new Headers(init.headers).get('x-internal-token'), 'private-header');
     const id = url.searchParams.get('workspaceId') ?? 'w0';
@@ -180,6 +184,8 @@ test('anonymous contracts and browser login, canonical membership, switching and
   const switched = (await active('w1', 'm-w1')).data;
   assert.equal(switched.activeWorkspaceId, 'w1');
   assert.equal(switched.context.teamName, 'Workspace 1');
+  assert.equal(switched.context.authFlow, 'browser_oidc');
+  assert.equal(switched.context.workspaceSettingsUrl, 'https://console.test/settings?workspaceId=w1');
   assert.equal(switched.context.permissions.canWriteSyncedFiles, false);
   assert.equal(switched.context.workspaceMemberId, first.items[1].workspaceMemberId);
   assert.deepEqual((await request('/api/workspace/context', cookie)).data.context, switched.context);
@@ -253,16 +259,19 @@ test('browser session authorizes design and archive routes against canonical AMR
   assert.equal((await request('/auth/session', cookie)).data.authenticated, true);
   assert.equal((await request('/api/design/templates', cookie)).status, 200);
   const spoof = { 'x-od-workspace-role': 'owner', 'x-od-workspace-member-id': 'spoofed' };
-  assert.equal((await request(projects, cookie, 'GET', undefined, spoof)).status, 200);
+  assert.equal((await request(projects, cookie, 'GET', undefined, spoof)).status, 403);
+  assert.equal((await request(projects, cookie, 'GET', undefined, { 'x-od-workspace-id': 'w2' })).status, 403);
+  assert.equal((await request(projects, cookie, 'GET', undefined, {
+    'x-od-workspace-role': 'owner', 'x-od-workspace-member-id': 'm-w3',
+  })).status, 200);
   assert.deepEqual(queries, [['w3', 'm-w3']]);
   assert.equal((await request('/api/design/workspaces/other/projects', cookie)).status, 403);
   const archive = (ws: string) => '/api/workspaces/' + ws + '/archives/negotiate';
   const manifest = { sourceProjectId: 'desktop', files: [
     { path: 'index.html', blobSha256: 'a'.repeat(64), sizeBytes: 10 },
   ] };
-  for (const ws of ['w1', 'w2']) {
-    assert.equal((await request(archive(ws), cookie, 'POST', manifest, spoof)).status, 403);
-  }
+  assert.equal((await request(archive('w1'), cookie, 'POST', manifest, { origin })).status, 503);
+  assert.equal((await request(archive('w2'), cookie, 'POST', manifest, { origin })).status, 403);
   assert.equal((await request(archive('w3'), cookie, 'POST', manifest, { origin: 'https://other.test' })).status, 403);
   const result = await request(archive('w3'), cookie, 'POST', manifest, { origin });
   assert.equal(result.status, 200);

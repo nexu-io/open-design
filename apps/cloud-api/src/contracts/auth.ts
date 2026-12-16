@@ -1,29 +1,23 @@
+import type {
+  AuthorizeDesign as ContractAAuthorizeDesign, DesignAccessRequest as ContractADesignAccessRequest,
+  DesignAuthContext as ContractAContext, DesignOperation as ContractADesignOperation,
+} from '../auth/design-auth-context.js';
+export type { ContractAAuthorizeDesign, ContractADesignAccessRequest, ContractADesignOperation };
+export type {
+  AmrWorkspaceRole, EffectiveWriteAccess, DesignAccessGrant as ContractADesignAccessGrant,
+} from '../auth/design-auth-context.js';
+import type { Queryable } from '../db/types.js';
 import { CloudError } from './errors.js';
 
-export type AmrWorkspaceRole = 'owner' | 'admin' | 'member';
-export type EffectiveWriteAccess = 'writable' | 'read_only' | 'unknown';
 export type ProjectVisibility = 'private' | 'team';
 
 export function normalizeVisibility(input: ProjectVisibility | 'workspace'): ProjectVisibility {
   return input === 'workspace' ? 'team' : input;
 }
 
-export interface DesignAuthContext {
-  appUserId: string;
-  workspaceId: string;
-  workspaceMemberId: string;
-  workspaceType: 'personal' | 'team';
-  role: AmrWorkspaceRole;
-  effectiveWriteAccess: EffectiveWriteAccess;
-  membershipVersion: string | null;
-}
-
-export type DesignOperation =
-  | 'workspace.read' | 'project.create' | 'invite.manage' | 'billing.manage'
-  | 'invite.send' | 'member.remove' | 'member.changeRole'
-  | 'project.read' | 'project.preview' | 'project.export' | 'project.comment'
-  | 'project.write' | 'project.publish' | 'project.restoreVersion' | 'share.stop'
-  | 'comment.manage' | 'project.fork' | 'project.move' | 'pilot.start' | 'media.generate';
+// Storage fixtures mutate membership state between operations. Grants remain read-only.
+export type DesignAuthContext = { -readonly [K in keyof ContractAContext]: ContractAContext[K] };
+export type DesignOperation = ContractADesignOperation['action'] | 'share.stop';
 
 export interface ProjectAccess {
   ownerMemberId: string;
@@ -32,6 +26,10 @@ export interface ProjectAccess {
 }
 
 export interface DesignAccessRequest {
+  /** Set by storage handlers only when rechecking under a transaction lock. */
+  db?: Queryable;
+  /** Original workspace for the destination check of a move receipt. */
+  sourceWorkspaceId?: string;
   operation: DesignOperation;
   workspaceId: string;
   project?: ProjectAccess & { projectId?: string; workspaceId?: string };
@@ -56,36 +54,6 @@ export interface DesignAccessGrant {
 }
 
 export type AuthorizeDesign = (request: DesignAccessRequest) => Promise<DesignAccessGrant>;
-
-/** Exact Domain 2 Contract A v1 request/grant types (`src/auth/design-auth-context.ts`). */
-export type ContractADesignOperation =
-  | { action: 'workspace.read' | 'project.create' | 'invite.manage' | 'billing.manage' }
-  | { action: 'invite.send'; role: 'member' | 'admin' }
-  | { action: 'member.remove' | 'member.changeRole'; targetMemberId: string }
-  | { action: 'project.read' | 'project.preview' | 'project.export' | 'project.comment'
-      | 'project.write' | 'project.publish' | 'project.restoreVersion'; projectId: string }
-  | { action: 'comment.manage'; projectId: string; commentId: string }
-  | { action: 'project.fork' | 'project.move'; projectId: string; destinationWorkspaceId: string }
-  | { action: 'pilot.start' | 'media.generate'; projectId: string | null; requestId: string };
-
-export type ContractADesignAccessRequest = Readonly<ContractADesignOperation & {
-  workspaceId: string;
-  expectedMemberId?: string;
-}>;
-
-export interface ContractADesignAccessGrant {
-  readonly context: DesignAuthContext;
-  readonly request: ContractADesignAccessRequest;
-  readonly destination: DesignAuthContext | null;
-  readonly billing: {
-    readonly appUserId: string;
-    readonly workspaceId: string;
-    readonly workspaceMemberId: string;
-    readonly requestId: string;
-  } | null;
-}
-
-export type ContractAAuthorizeDesign = (request: ContractADesignAccessRequest) => Promise<ContractADesignAccessGrant>;
 
 /** Bridge Domain 2's Contract A v1 `AuthorizeDesign` into Domain 3's storage & delivery services. */
 export function adaptContractAAuthorizer(upstream: ContractAAuthorizeDesign): AuthorizeDesign {

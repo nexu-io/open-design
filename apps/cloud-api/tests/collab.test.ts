@@ -1,62 +1,21 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import {
   createCollabHandlers, createComment, createProjectFromTemplate, deleteComment, forkProject,
   getProjectDetail, listComments, listTemplates, listWorkspaceProjects, updateComment, updateProjectVisibility,
 } from '../src/collab/index.js';
 import type { DesignAuthContext } from '../src/contracts/auth.js';
-import type { QueryResultRow, TransactionalDb } from '../src/db/types.js';
+import { createSqlitePgDb } from './helpers/design-db.js';
 import { createMockAuthorizeDesign } from './helpers/fake-auth.js';
 import { createMemoryShelf } from './helpers/memory-shelf.js';
-
-// Runtime is Node 24, but the package pins Node 20 declarations.
-const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as {
-  DatabaseSync: new (path: string) => {
-    exec(sql: string): void;
-    prepare(sql: string): { all(values: Record<string, unknown>): QueryResultRow[] };
-  };
-};
-
-function database() {
-  const sqlite = new DatabaseSync(':memory:');
-  const schema = readFileSync(new URL('../migrations/0003_design_core.sql', import.meta.url), 'utf8');
-  sqlite.exec(schema.replaceAll('::jsonb', '').replaceAll('NOW()', 'CURRENT_TIMESTAMP'));
-  const db: TransactionalDb = {
-    async query<R extends QueryResultRow>(sql: string, values: readonly unknown[] = []) {
-      const params = Object.fromEntries(values.map((v, i) => ['$' + (i + 1), v]));
-      const rows = sqlite.prepare(sql.replaceAll('NOW()', 'CURRENT_TIMESTAMP')).all(params);
-      for (const row of rows) {
-        for (const key of ['files_manifest', 'anchor']) if (key in row) row[key] = JSON.parse(row[key]);
-        for (const key of ['head_revision', 'shelf_revision', 'forked_from_revision']) {
-          if (row[key] != null) row[key] = String(row[key]);
-        }
-      }
-      return { rows: rows as R[], rowCount: rows.length };
-    },
-    async withTransaction(fn) {
-      sqlite.exec('BEGIN');
-      try {
-        const result = await fn(db);
-        sqlite.exec('COMMIT');
-        return result;
-      } catch (error) {
-        sqlite.exec('ROLLBACK');
-        throw error;
-      }
-    },
-  };
-  return db;
-}
 
 const workspaceId = 'amr-team';
 const starter = { workspaceId, templateId: 'portfolio', requestId: 'init' };
 const forbidden = { code: 'FORBIDDEN', status: 403 };
 const hidden = { code: 'PROJECT_NOT_FOUND', status: 404 };
 
-function fixture() {
-  const db = database();
+function fixture(t: TestContext) {
+  const db = createSqlitePgDb(t);
   const shelf = createMemoryShelf();
   function member(id: string): DesignAuthContext {
     return {
@@ -77,8 +36,8 @@ function fixture() {
   return { owner: as(member('alice')), bob: as(peer, personal), peer, personal, other: as(member('eve')), db, shelf };
 }
 
-test('catalog is independent of workspaces and supports a host-provided starter', async () => {
-  const { owner, peer, bob, shelf, db } = fixture();
+test('catalog is independent of workspaces and supports a host-provided starter', async t => {
+  const { owner, peer, bob, shelf, db } = fixture(t);
   assert.ok((await listTemplates()).length >= 2);
   const deps = { ...owner, loadTemplates: async () => [{
     templateId: 'custom', title: 'Demo', entryPath: 'demo.html',
@@ -96,7 +55,7 @@ test('catalog is independent of workspaces and supports a host-provided starter'
   assert.equal(project.visibility, 'team');
   assert.equal(project.filesManifest[0]?.sizeBytes, 6);
   const row = (await db.query('SELECT * FROM design_projects')).rows[0]!;
-  assert.equal(row.shelf_scope_path, 'workspaces/amr-team/design/' + project.projectId);
+  assert.equal(row.shelf_scope_path, '');
   assert.equal(row.owner_app_user_id, 'alice');
   assert.equal(row.owner_member_id, 'member-alice');
   const version = (await db.query('SELECT * FROM design_project_versions')).rows[0]!;
@@ -106,8 +65,8 @@ test('catalog is independent of workspaces and supports a host-provided starter'
   assert.deepEqual(version.files_manifest, (await shelf.listFiles({ projectId: row.shelf_project_id })).files);
 });
 
-test('visibility is workspace scoped, including for admins and team owners', async () => {
-  const { owner, bob, peer, personal, db } = fixture();
+test('visibility is workspace scoped, including for admins and team owners', async t => {
+  const { owner, bob, peer, personal, db } = fixture(t);
   const project = await createProjectFromTemplate(owner, starter);
   assert.equal(project.visibility, 'team');
   const [shared] = await listWorkspaceProjects(bob, { workspaceId });
@@ -136,8 +95,8 @@ test('visibility is workspace scoped, including for admins and team owners', asy
   assert.deepEqual(await listWorkspaceProjects(owner, { workspaceId }), []);
 });
 
-test('comment identity and management depend on the authenticated author and current workspace access', async () => {
-  const { owner, bob, peer, other, db } = fixture();
+test('comment identity and management depend on the authenticated author and current workspace access', async t => {
+  const { owner, bob, peer, other, db } = fixture(t);
   const project = await createProjectFromTemplate(owner, starter);
   const first = await createComment(owner, { ...project, body: 'First' });
   await db.query("UPDATE design_project_comments SET created_at = '2000-01-01'");
@@ -184,7 +143,7 @@ async function advance({ db, shelf }: ReturnType<typeof fixture>) {
 }
 
 test('historical fork uses a single CAS create and survives source GC without inheriting related data', async t => {
-  const f = fixture();
+  const f = fixture(t);
   const { owner, bob, peer, personal, db, shelf } = f;
   const source = await createProjectFromTemplate(owner, starter);
   await createComment(owner, { ...source, body: 'source only' });
@@ -214,7 +173,7 @@ test('historical fork uses a single CAS create and survives source GC without in
   assert.equal(create.mock.callCount(), 1);
   assert.ok(reads.every(spy => spy.mock.callCount() === 0));
   assert.deepEqual(create.mock.calls[0]!.arguments[0], {
-    requestId: 'fork', title: fork.title, scopePath: 'workspaces/personal-bob/design/' + fork.projectId,
+    requestId: 'fork', title: fork.title,
     wireFiles: source.filesManifest.map(({ path, blobSha256, contentType }) => ({ path, blobSha256, contentType })),
   });
   assert.equal(fork.visibility, 'private');
@@ -250,8 +209,8 @@ test('historical fork uses a single CAS create and survives source GC without in
   assert.deepEqual(back.filesManifest, source.filesManifest);
 });
 
-test('GC of the last reference maps a historical Shelf 404 to 410', async () => {
-  const f = fixture();
+test('GC of the last reference maps a historical Shelf 404 to 410', async t => {
+  const f = fixture(t);
   const source = await createProjectFromTemplate(f.owner, starter);
   const id = await advance(f);
   f.shelf.purgeRevision(id, '1');
@@ -262,8 +221,8 @@ test('GC of the last reference maps a historical Shelf 404 to 410', async () => 
   assert.deepEqual(current.filesManifest, (await f.shelf.listFiles({ projectId: id })).files);
 });
 
-test('HTTP handlers bind workspace and identity independently of JSON input', async () => {
-  const { bob, personal } = fixture();
+test('HTTP handlers bind workspace and identity independently of JSON input', async t => {
+  const { bob, personal } = fixture(t);
   const api = createCollabHandlers(bob);
   assert.equal((await api.listTemplates()).status, 200);
   assert.equal((await api.createProjectFromTemplate(workspaceId, {})).status, 400);
@@ -281,8 +240,8 @@ test('HTTP handlers bind workspace and identity independently of JSON input', as
   assert.equal((await missing.json()).error.code, 'PROJECT_NOT_FOUND');
 });
 
-test('failed initial version insert rolls back the project row', async () => {
-  const { db, owner } = fixture();
+test('failed initial version insert rolls back the project row', async t => {
+  const { db, owner } = fixture(t);
   await db.query(`CREATE TRIGGER reject_version BEFORE INSERT ON design_project_versions
     BEGIN SELECT RAISE(ABORT, 'version failed'); END`);
   await assert.rejects(createProjectFromTemplate(owner, starter), /version failed/);

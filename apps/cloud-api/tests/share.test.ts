@@ -135,7 +135,7 @@ test('frozen blob references survive source edits and rolling GC, then update re
   assert.equal(create.mock.callCount(), 1);
   assert.equal(read.mock.callCount(), 0);
   const input = create.mock.calls[0]!.arguments[0];
-  assert.equal(input.scopePath, 'publications/design-secret/v1');
+  assert.equal('scopePath' in input, false);
   assert.match(input.requestId, /:pub-gen-1$/);
   assert.equal(input.files, undefined);
   assert.equal(input.wireFiles?.length, 3);

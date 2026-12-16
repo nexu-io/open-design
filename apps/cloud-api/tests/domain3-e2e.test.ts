@@ -1,165 +1,19 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { readFileSync } from 'node:fs';
 import { request, type IncomingMessage } from 'node:http';
-import { createRequire } from 'node:module';
-import { test, type TestContext } from 'node:test';
+import { test } from 'node:test';
 import { createApp } from '../src/app.js';
 import { createMemoryUploadTokenStore } from '../src/archive/index.js';
 import {
   adaptContractAAuthorizer,
-  type ContractAAuthorizeDesign,
-  type ContractADesignAccessRequest,
   type DesignAuthContext,
 } from '../src/contracts/auth.js';
 import { CloudError } from '../src/contracts/errors.js';
-import type { DesignProjectRecord, QueryResultRow, TransactionalDb } from '../src/db/types.js';
+import { createDesignAuthorize, DesignAccessError, withAccessErrors } from '../src/auth/design-authorize.js';
+import { createProjectAccess } from '../src/auth/project-access.js';
+import { createSqlitePgDb } from './helpers/design-db.js';
 import { createMemoryShelf } from './helpers/memory-shelf.js';
-
-function createSqlitePgDb(t: TestContext): TransactionalDb {
-  const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite');
-  const sql = new DatabaseSync(':memory:');
-  t.after(() => sql.close());
-  sql.exec('PRAGMA foreign_keys = ON;');
-  sql.exec(
-    readFileSync(new URL('../migrations/0003_design_core.sql', import.meta.url), 'utf8')
-      .replaceAll('TIMESTAMPTZ', 'TEXT')
-      .replaceAll('JSONB', 'TEXT')
-      .replaceAll('::jsonb', '')
-      .replaceAll('NOW()', 'CURRENT_TIMESTAMP'),
-  );
-
-  const dateCols = new Set(['created_at', 'updated_at', 'deleted_at', 'published_at', 'stopped_at']);
-  const jsonCols = new Set(['files_manifest', 'anchor']);
-  const bigintCols = new Set(['head_revision', 'shelf_revision', 'source_revision', 'forked_from_revision']);
-
-  const adapter: TransactionalDb = {
-    async query<R extends QueryResultRow>(text: string, values: readonly unknown[] = []) {
-      const args: unknown[] = [];
-      const statement = text
-        .replace(/\s+FOR\s+(UPDATE|SHARE)\b/gi, '')
-        .replaceAll('::jsonb', '')
-        .replaceAll('NOW()', 'CURRENT_TIMESTAMP')
-        .replace(/\$(\d+)/g, (_, n) => {
-          const val = values[Number(n) - 1];
-          args.push(val instanceof Date ? val.toISOString() : val ?? null);
-          return '?';
-        });
-      const returnsRows = /^\s*SELECT\b|\bRETURNING\b/i.test(statement);
-      const stmt = sql.prepare(statement);
-      if (!returnsRows) {
-        const info = stmt.run(...args);
-        return { rows: [] as R[], rowCount: Number(info.changes ?? 0) };
-      }
-      const rawRows = stmt.all(...args) as Record<string, unknown>[];
-      const rows = rawRows.map(raw => {
-        const row: Record<string, unknown> = { ...raw };
-        for (const [k, v] of Object.entries(row)) {
-          if (v === null || v === undefined) continue;
-          if (jsonCols.has(k) && typeof v === 'string') row[k] = JSON.parse(v);
-          else if (dateCols.has(k) && typeof v === 'string') row[k] = new Date(v.endsWith('Z') ? v : v + 'Z');
-          else if (bigintCols.has(k)) row[k] = String(v);
-        }
-        return row;
-      });
-      return { rows: rows as R[], rowCount: rows.length };
-    },
-    async withTransaction(fn) {
-      sql.exec('BEGIN');
-      try {
-        const result = await fn(adapter);
-        sql.exec('COMMIT');
-        return result;
-      } catch (error) {
-        try { sql.exec('ROLLBACK'); } catch { /* already rolled back */ }
-        if (error instanceof Error && /UNIQUE constraint failed/i.test(error.message)) {
-          throw Object.assign(error, { code: '23505' });
-        }
-        throw error;
-      }
-    },
-  };
-  return adapter;
-}
-
-/** Authentic Contract A v1 authorizer matching Domain 2's `src/auth/design-auth-context.ts` wire contract. */
-function createLiveContractAAuthorizer(
-  db: TransactionalDb,
-  getActorId: () => string | null,
-  getMemberships: () => readonly DesignAuthContext[],
-): ContractAAuthorizeDesign {
-  return async (request: ContractADesignAccessRequest) => {
-    const actorId = getActorId();
-    if (!actorId) throw new CloudError('UNAUTHORIZED', 'Authentication required');
-    const memberships = getMemberships();
-    const findMember = (wsId: string) => {
-      const m = memberships.find(item => item.appUserId === actorId && item.workspaceId === wsId);
-      if (!m) throw new CloudError('WORKSPACE_FORBIDDEN', 'Workspace membership required');
-      return m;
-    };
-    const ctx = findMember(request.workspaceId);
-    if (request.expectedMemberId && request.expectedMemberId !== ctx.workspaceMemberId) {
-      throw new CloudError('WORKSPACE_FORBIDDEN', 'Membership changed');
-    }
-
-    const requireWritable = (target: DesignAuthContext) => {
-      if (target.effectiveWriteAccess === 'read_only') throw new CloudError('FORBIDDEN', 'Workspace is read-only');
-      if (target.effectiveWriteAccess !== 'writable') throw new CloudError('AUTH_UNAVAILABLE', 'Write access unknown');
-    };
-
-    if ('projectId' in request && request.projectId !== null) {
-      if (!request.projectId.trim()) throw new CloudError('INVALID_ARGUMENT', 'projectId required');
-      const { rows: [proj] } = await db.query<DesignProjectRecord>(
-        'SELECT * FROM design_projects WHERE project_id = $1 AND deleted_at IS NULL',
-        [request.projectId],
-      );
-      const isOwner = proj?.owner_member_id === ctx.workspaceMemberId;
-      if (!proj || proj.workspace_id !== ctx.workspaceId || (!isOwner && proj.visibility !== 'team')) {
-        throw new CloudError('PROJECT_NOT_FOUND', 'Project unavailable');
-      }
-      if (request.action === 'comment.manage') {
-        const { rows: [comment] } = await db.query<{ author_member_id: string }>(
-          'SELECT author_member_id FROM design_project_comments WHERE project_id = $1 AND comment_id = $2',
-          [request.projectId, request.commentId],
-        );
-        if (!comment) throw new CloudError('NOT_FOUND', 'Comment unavailable');
-        if (comment.author_member_id !== ctx.workspaceMemberId && !isOwner) {
-          throw new CloudError('FORBIDDEN', 'Owner or comment author required');
-        }
-      } else if (
-        ['project.write', 'project.publish', 'project.restoreVersion', 'project.move'].includes(request.action) &&
-        !isOwner
-      ) {
-        throw new CloudError('FORBIDDEN', 'Project owner required');
-      }
-    }
-
-    if (!['workspace.read', 'project.read', 'project.preview', 'project.export', 'billing.manage'].includes(request.action)) {
-      requireWritable(ctx);
-    }
-
-    let destination: DesignAuthContext | null = null;
-    if (request.action === 'project.fork' || request.action === 'project.move') {
-      destination = findMember(request.destinationWorkspaceId);
-      requireWritable(destination);
-    }
-
-    return {
-      context: ctx,
-      request,
-      destination,
-      billing: request.action === 'pilot.start' || request.action === 'media.generate'
-        ? {
-            appUserId: ctx.appUserId,
-            workspaceId: ctx.workspaceId,
-            workspaceMemberId: ctx.workspaceMemberId,
-            requestId: request.requestId,
-          }
-        : null,
-    };
-  };
-}
 
 test('Domain 3 full closed-loop E2E over createApp + Contract A v1 bridge + real Shelf wire format', async t => {
   const db = createSqlitePgDb(t);
@@ -195,9 +49,22 @@ test('Domain 3 full closed-loop E2E over createApp + Contract A v1 bridge + real
       bindAuthorize: req => {
         authBindings++;
         const actor = typeof req.headers['x-test-user'] === 'string' ? req.headers['x-test-user'] : null;
-        return adaptContractAAuthorizer(
-          createLiveContractAAuthorizer(db, () => actor, () => memberships),
-        );
+        if (!actor) throw new CloudError('UNAUTHORIZED', 'Authentication required');
+        return input => {
+          const check = createDesignAuthorize({
+            authUserId: actor, appUserId: actor, workspaceId: input.workspaceId, allows: () => true,
+          }, {
+            async membership(principal, workspaceId) {
+              const member = memberships.find(row =>
+                row.appUserId === principal.appUserId && row.workspaceId === workspaceId);
+              if (!member) throw new DesignAccessError('WORKSPACE_FORBIDDEN', 'Workspace membership required');
+              return member;
+            },
+            async preflight() { throw new Error('Unexpected billable action'); },
+          }, createProjectAccess(input.db ?? db));
+          return adaptContractAAuthorizer(withAccessErrors(check, error =>
+            new CloudError(error.code, error.message, { status: error.status })))(input);
+        };
       },
     },
   );

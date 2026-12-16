@@ -47,6 +47,7 @@ function memoryDb() {
         versions.push({ id: args[0], project: args[1], revision: args[2], files: JSON.parse(String(args[6])) });
         return rows([]);
       }
+      if (sql.startsWith('UPDATE design_publications')) return rows([]);
       assert.match(sql, /deleted_at IS NULL/);
       const active = projects.filter(p => p.workspace_id === args[0] && !p.deleted_at && p.source_archive_key);
       if (sql.includes('source_archive_key = $3')) {
@@ -109,9 +110,10 @@ test('canonical manifest hash, unique CAS probes, zero-copy finalize and replay'
   const { project } = await finalizeArchiveImport(deps, manifest);
   assert.equal(project.project_mode, 'editable');
   assert.equal(project.visibility, 'private');
-  assert.equal(project.shelf_scope_path, 'workspaces/ws/projects/' + project.project_id);
+  assert.equal(project.shelf_scope_path, '');
   assert.deepEqual(versions, [{ id: project.current_version_id, project: project.project_id, revision: '1', files }]);
   const request = create.mock.calls.at(-1)!.arguments[0];
+  assert.equal('scopePath' in request, false);
   assert.equal(request.files, undefined);
   assert.deepEqual(request.wireFiles, files.map(({ path, blobSha256, contentType }) => ({ path, blobSha256, contentType })));
   assert.equal((await negotiateArchiveImport(deps, manifest)).status, 'already_imported');
