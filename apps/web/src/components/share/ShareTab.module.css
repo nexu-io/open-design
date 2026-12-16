@@ -284,3 +284,27 @@ p.publishHint {
    (2026 refactor: item 2) — used here for both a failed publish and the
    S7/S15 pre-check "file too large" block; legacy renderer and deployment
    errors keep their own styles. */
+
+.cloud {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.panel.cloud > button {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: var(--share-control-h);
+  white-space: normal;
+}
+
+.cloud [role="alert"] {
+  color: var(--share-error);
+}
+
+.cloud .publishedUrl {
+  direction: ltr;
+  text-align: left;
+}
