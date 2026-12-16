@@ -117,7 +117,11 @@ export const IMAGE_MODELS: MediaModel[] = [
 
   { id: 'grok-imagine-image', label: 'grok-imagine-image', hint: 'xAI · 2K text-to-image', provider: 'grok', caps: ['t2i'] },
 
-  { id: 'gemini-3.1-flash-image-preview', label: 'nano-banana-2', hint: 'Nano Banana · text-to-image', provider: 'nanobanana', caps: ['t2i'] },
+  { id: 'gemini-3.1-flash-image-preview', label: 'nano-banana-2', hint: 'Nano Banana · text-to-image + edit', provider: 'nanobanana', caps: ['t2i', 'i2i'] },
+  // Nano Banana Pro runs on the same generateContent API as nano-banana-2, so
+  // it routes through the integrated Nano Banana provider (the `google`
+  // provider below is not integrated and could never dispatch it).
+  { id: 'gemini-3-pro-image-preview', label: 'nano-banana-pro', hint: 'Nano Banana Pro · text-to-image + edit, up to 4K', provider: 'nanobanana', caps: ['t2i', 'i2i'] },
 
   { id: 'openai/gpt-image-2', label: 'openai/gpt-image-2', hint: 'ImageRouter · routed GPT Image', provider: 'imagerouter', caps: ['t2i'] },
   { id: 'openai/gpt-image-1.5', label: 'openai/gpt-image-1.5', hint: 'ImageRouter · routed GPT Image', provider: 'imagerouter', caps: ['t2i'] },
@@ -137,7 +141,6 @@ export const IMAGE_MODELS: MediaModel[] = [
 
   { id: 'imagen-4', label: 'imagen-4', hint: 'Google · latest', provider: 'google', caps: ['t2i'] },
   { id: 'imagen-3', label: 'imagen-3', hint: 'Google', provider: 'google', caps: ['t2i'] },
-  { id: 'gemini-3-pro-image-preview', label: 'gemini-3-pro-image', hint: 'Google · Nano Banana Pro', provider: 'google', caps: ['t2i', 'i2i'] },
 
   { id: 'ideogram-v2', label: 'ideogram-v2', hint: 'Replicate · typography', provider: 'replicate', caps: ['t2i'] },
   { id: 'sdxl', label: 'stable-diffusion-xl', hint: 'Replicate · SDXL', provider: 'replicate', caps: ['t2i'] },

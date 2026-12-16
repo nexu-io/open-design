@@ -2752,9 +2752,10 @@ Common options:
                             (gpt-image-2 accepts low|medium|high). Omit to let the
                             model's own default tier decide — tiers are priced
                             differently, so this is a billing choice.
-  --resolution <res>        OpenDesign Cloud images only: published output resolution
-                            (e.g. 1K, 2K). Must name a resolution the model publishes
-                            for --aspect. Omit to use the model's default profile.
+  --resolution <res>        OpenDesign Cloud and Nano Banana images: output resolution
+                            (e.g. 1K, 2K; Nano Banana also 4K). OpenDesign Cloud needs a
+                            resolution the model publishes for --aspect. Omit to use the
+                            model's default profile.
   --length <seconds>        Video length.
   --duration <seconds>      Audio duration.
   --prompt-influence <0-1>  ElevenLabs SFX prompt adherence. Higher values follow the prompt more closely.
