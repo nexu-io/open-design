@@ -198,6 +198,35 @@ describe('不吞用户的字', () => {
     assert.equal(feed(s, ['<artifact name="a.html">正文</artifact>']).visible, '<artifact name="a.html">正文</artifact>');
   });
 
+  test('`<od-nextjs>` / `<od-next-step>` / `<od-next-item />` 只是名字前缀相同,不是标记', () => {
+    for (const snippet of [
+      '路由写法是 <od-nextjs>const ok = true;</od-nextjs>，直接可用。',
+      '先渲染 <od-next-step>，再进入下一步。',
+      '组件用法：\n<od-next-item />\n收工。',
+    ]) {
+      const { s, seen } = make();
+      const { visible } = feed(s, [snippet]);
+      assert.equal(visible, snippet);
+      assert.deepEqual(seen, []);
+    }
+  });
+
+  test('名字前缀相同的标签任意切开都不吞字,也不影响后面的真标记', () => {
+    const text = `看看 <od-next-step> 和 <od-next_item />\n${SELF_CLOSING}`;
+    for (const chunks of everyCut(text)) {
+      const { s, seen } = make();
+      const { visible } = feed(s, chunks);
+      assert.equal(visible, '看看 <od-next-step> 和 <od-next_item />\n', `切点 ${JSON.stringify(chunks)}`);
+      assert.equal(visible.includes('<od-next key='), false, `真标记漏出: ${JSON.stringify(chunks)}`);
+      assert.deepEqual(seen, [['再加一页订单列表', '把商品卡换成两列布局', '补一套深色模式']]);
+    }
+  });
+
+  test('流在 `<od-nextjs` 这种已排除标记的名字处结束时原样吐回', () => {
+    const { s } = make();
+    assert.equal(feed(s, ['未完成的名字 <od-nextjs']).visible, '未完成的名字 <od-nextjs');
+  });
+
   test('开了标记却一直没闭合:标签不上屏,里面的字要还回来', () => {
     const { s, seen } = make();
     const { visible, frames } = feed(s, [`好了。<od-next key="${KEY}">\n这段其实是正文`]);
