@@ -1,0 +1,256 @@
+import {
+  DesignCloudApiError,
+  type DesignCloudClient,
+  type DesignProjectDetail,
+  type DesignProjectFileOptions,
+  type DesignProjectState,
+  type DesignSnapshotInput,
+  type DesignSnapshotResult,
+} from './design-cloud-client';
+
+type ProjectClient = Pick<DesignCloudClient,
+  'getProject' | 'getProjectState' | 'readProjectFile' | 'readProjectFileText' |
+  'buildProjectFileUrl' | 'listVersions' | 'saveSnapshot' | 'restoreVersion'>;
+type ProjectMode = DesignProjectDetail['projectMode'];
+type RemoteState = DesignProjectState & { projectMode?: ProjectMode };
+type Draft = Omit<DesignSnapshotInput, 'expectedRevision' | 'requestId'> & {
+  expectedRevision?: string | number;
+  requestId?: string;
+};
+
+export interface DesignCloudConflict {
+  expectedRevision: string;
+  remoteHeadRevision: string | null;
+  remoteState: RemoteState | null;
+  error: DesignCloudApiError;
+}
+
+export interface DesignCloudSessionState {
+  /** Last loaded manifest. Compare its revision with headRevision before using it. */
+  project: DesignProjectDetail | null;
+  headRevision: string | null;
+  currentVersionId: string | null;
+  remoteHeadRevision: string | null;
+  projectMode: ProjectMode | null;
+  capabilities: DesignProjectState['capabilities'] | null;
+  hasUnsavedChanges: boolean;
+  conflict: DesignCloudConflict | null;
+  busy: DesignCloudApiError | null;
+}
+
+export interface DesignCloudControllerOptions {
+  client: ProjectClient;
+  projectId: string;
+  pollIntervalMs?: number;
+  onSaved?: (result: DesignSnapshotResult) => void;
+  onRestored?: (result: DesignSnapshotResult) => void;
+  onConflict?: (conflict: DesignCloudConflict) => void;
+  onRemoteRevisionChange?: (change: {
+    previousRevision: string;
+    nextState: RemoteState;
+    hasUnsavedChanges: boolean;
+  }) => void;
+  onStateChange?: (state: DesignCloudSessionState) => void;
+  onPollError?: (error: unknown) => void;
+}
+
+/** One controller per authorized workspace/project lifetime. Draft bytes stay in the editor. */
+export function createDesignCloudProjectController(options: DesignCloudControllerOptions) {
+  const { client, projectId, pollIntervalMs = 2500 } = options;
+  let state: DesignCloudSessionState = {
+    project: null, headRevision: null, currentVersionId: null, remoteHeadRevision: null,
+    projectMode: null, capabilities: null, hasUnsavedChanges: false, conflict: null, busy: null,
+  };
+  let disposed = false;
+  let mutating = false;
+  let edits = 0;
+  let retry: { key: string; requestId: string } | undefined;
+  let initializing: Promise<DesignCloudSessionState> | undefined;
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let poll: { controller: AbortController; promise: Promise<void> } | undefined;
+
+  function update(patch: Partial<DesignCloudSessionState>) {
+    if (disposed) return;
+    state = { ...state, ...patch };
+    options.onStateChange?.(state);
+  }
+
+  function initialize() {
+    if (disposed) return Promise.reject(new Error('Project session disposed'));
+    if (state.project) return Promise.resolve(state);
+    initializing ??= Promise.all([client.getProject(projectId), client.getProjectState(projectId)])
+      .then(([project, remote]) => {
+        update({
+          project, projectMode: project.projectMode, headRevision: project.headRevision,
+          currentVersionId: project.currentVersionId, remoteHeadRevision: project.headRevision,
+          capabilities: project.capabilities,
+        });
+        applyRemote(remote);
+        return state;
+      }).finally(() => { initializing = undefined; });
+    return initializing;
+  }
+
+  function applyRemote(nextState: RemoteState) {
+    const { headRevision: previousRevision, hasUnsavedChanges, remoteHeadRevision } = state;
+    if (disposed || !previousRevision || !remoteHeadRevision) return;
+    if (BigInt(nextState.headRevision) < BigInt(remoteHeadRevision)) return;
+    const changed = previousRevision !== nextState.headRevision;
+    const notify = changed && (!hasUnsavedChanges || remoteHeadRevision !== nextState.headRevision);
+    const projectMode = nextState.projectMode ?? state.projectMode;
+    const keys = Object.keys(nextState.capabilities) as (keyof DesignProjectState['capabilities'])[];
+    // Avoid a React update every 2.5 seconds when the editor state is unchanged.
+    if (!notify && nextState.headRevision === remoteHeadRevision && projectMode === state.projectMode &&
+        (hasUnsavedChanges || nextState.currentVersionId === state.currentVersionId) &&
+        keys.every(key => state.capabilities?.[key] === nextState.capabilities[key])) return;
+    update({
+      capabilities: nextState.capabilities, projectMode,
+      remoteHeadRevision: nextState.headRevision,
+      ...(!hasUnsavedChanges && {
+        headRevision: nextState.headRevision, currentVersionId: nextState.currentVersionId,
+      }),
+    });
+    if (notify) options.onRemoteRevisionChange?.({ previousRevision, nextState, hasUnsavedChanges });
+  }
+
+  function cancelPoll() {
+    poll?.controller.abort();
+    poll = undefined;
+  }
+
+  function pollNow(): Promise<void> {
+    if (disposed || mutating || !state.project) return Promise.resolve();
+    if (poll) return poll.promise;
+    const controller = new AbortController();
+    const promise = client.getProjectState(projectId, controller.signal)
+      .then(remote => { if (!controller.signal.aborted) applyRemote(remote); })
+      .catch(error => { if (!controller.signal.aborted) options.onPollError?.(error); })
+      .finally(() => { if (poll?.controller === controller) poll = undefined; });
+    poll = { controller, promise };
+    return promise;
+  }
+
+  function tick() {
+    if (typeof document === 'undefined' || document.visibilityState !== 'hidden') void pollNow();
+  }
+
+  function startPolling() {
+    if (disposed || timer !== undefined) return;
+    timer = setInterval(tick, pollIntervalMs);
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', tick);
+  }
+
+  function stopPolling() {
+    clearInterval(timer);
+    timer = undefined;
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', tick);
+    cancelPoll();
+  }
+
+  function setDirty(dirty: boolean) {
+    // A second edit can arrive while the first save is awaiting its response.
+    if (dirty) edits++;
+    else retry = undefined;
+    update({ hasUnsavedChanges: dirty, ...(!dirty && { conflict: null, busy: null }) });
+  }
+
+  async function recordConflict(expectedRevision: string, error: DesignCloudApiError) {
+    let remoteState: RemoteState | null = null;
+    try { remoteState = await client.getProjectState(projectId); } catch { /* Keep the original 409. */ }
+    if (disposed) return;
+    const hint = error.details?.headRevision;
+    const remoteHeadRevision = remoteState?.headRevision ?? (typeof hint === 'string' ? hint : null);
+    const conflict = { expectedRevision, remoteHeadRevision, remoteState, error };
+    update({
+      conflict, busy: null, remoteHeadRevision: remoteHeadRevision ?? state.remoteHeadRevision,
+      capabilities: remoteState?.capabilities ?? state.capabilities,
+      projectMode: remoteState?.projectMode ?? state.projectMode,
+    });
+    options.onConflict?.(conflict);
+  }
+
+  async function mutate(
+    write: () => Promise<DesignSnapshotResult>,
+    onSuccess: DesignCloudControllerOptions['onSaved'],
+    save?: DesignSnapshotInput,
+  ) {
+    if (disposed || !state.project) throw new Error('Project session is not active');
+    if (mutating) throw new Error('Project mutation already in progress');
+    mutating = true;
+    cancelPoll();
+    const startedAt = edits;
+    let result: DesignSnapshotResult;
+    try {
+      result = await write();
+    } catch (error) {
+      if (!disposed && error instanceof DesignCloudApiError) {
+        if (error.status === 409 && save) {
+          retry = undefined;
+          await recordConflict(String(save.expectedRevision), error);
+        } else if (error.status === 423) {
+          update({ busy: error });
+        } else if (save && !error.retryable && !error.applied) {
+          retry = undefined;
+        }
+      }
+      throw error;
+    } finally {
+      mutating = false;
+    }
+    if (!disposed) {
+      retry = undefined;
+      const { revision, versionId, version } = result;
+      update({
+        headRevision: revision, remoteHeadRevision: revision, currentVersionId: versionId,
+        project: {
+          ...state.project, headRevision: revision, currentVersionId: versionId,
+          filesManifest: version.files_manifest, updatedAt: version.created_at,
+        },
+        hasUnsavedChanges: startedAt !== edits && state.hasUnsavedChanges,
+        conflict: null, busy: null,
+      });
+      onSuccess?.(result);
+      void pollNow();
+    }
+    return result;
+  }
+
+  async function saveSnapshot(draft: Draft) {
+    if (disposed || !state.headRevision || mutating) throw new Error('Project session cannot save now');
+    const { requestId, expectedRevision = state.headRevision, ...changes } = draft;
+    // A changed payload or base is a different operation, even after a lost response.
+    const key = JSON.stringify({ expectedRevision: String(expectedRevision), ...changes }, (_, value) =>
+      value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.fromEntries(Object.keys(value).sort().map(name => [name, value[name]]))
+        : value);
+    const id = requestId ?? (retry?.key === key ? retry.requestId : crypto.randomUUID());
+    retry = { key, requestId: id };
+    const input = { ...changes, expectedRevision, requestId: id };
+    return mutate(() => client.saveSnapshot(projectId, input), options.onSaved, input);
+  }
+
+  function restoreVersion(versionId: string, opts: { requestId?: string; message?: string } = {}) {
+    return mutate(() => client.restoreVersion(projectId, versionId, {
+      requestId: opts.requestId ?? crypto.randomUUID(),
+      // Contract B persists the editor's restore message as the version label.
+      ...(opts.message !== undefined && { label: opts.message }),
+    }), options.onRestored);
+  }
+
+  return {
+    initialize, setDirty, saveSnapshot, restoreVersion, startPolling, stopPolling, pollNow,
+    getState: () => state,
+    get hasUnsavedChanges() { return state.hasUnsavedChanges; },
+    readFile: (path: string, opts?: DesignProjectFileOptions) => client.readProjectFile(projectId, path, opts),
+    readFileText: (path: string, opts?: DesignProjectFileOptions) => client.readProjectFileText(projectId, path, opts),
+    buildFileUrl: (path: string, opts?: { versionId?: string }) => client.buildProjectFileUrl(projectId, path, opts),
+    listVersions: (opts?: { limit?: number; signal?: AbortSignal }) => client.listVersions(projectId, opts),
+    dispose() {
+      disposed = true;
+      stopPolling();
+      retry = undefined;
+    },
+  };
+}
+
+export type DesignCloudProjectController = ReturnType<typeof createDesignCloudProjectController>;
