@@ -27,6 +27,31 @@ FROM deps AS production
 RUN rm -rf node_modules apps/cloud-api/node_modules && \
     pnpm --filter @open-design/cloud-api install --offline --prod --ignore-scripts --frozen-lockfile
 
+# Keep the frontend toolchain and its virtual store out of the API image.
+FROM base AS web
+ENV CI=true NEXT_TELEMETRY_DISABLED=1
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY apps/web/package.json apps/web/
+COPY packages/components/package.json packages/components/
+COPY packages/contracts/package.json packages/contracts/
+COPY packages/host/package.json packages/host/
+COPY packages/platform/package.json packages/platform/
+COPY packages/release/package.json packages/release/
+COPY packages/sidecar/package.json packages/sidecar/
+COPY packages/sidecar-proto/package.json packages/sidecar-proto/
+# Linux prebuilt optional packages supply esbuild and sharp. Skip desktop bootstrap.
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
+    corepack enable && pnpm --filter '@open-design/web...' --filter '!open-design' install --ignore-scripts --frozen-lockfile
+COPY packages packages
+COPY apps/web apps/web
+# The web build typechecks tests that import this manifest.
+COPY plugins/_official/scenarios/od-new-generation/open-design.json plugins/_official/scenarios/od-new-generation/
+RUN pnpm --filter '@open-design/web^...' --workspace-concurrency=4 --if-present run build && \
+    NODE_ENV=production NODE_OPTIONS="--max-old-space-size=4096" pnpm --filter @open-design/web build && \
+    test -s apps/web/out/index.html && \
+    find apps/web/out -type f -name '*.map' -delete && \
+    chmod -R a+rX apps/web/out
+
 FROM base AS api
 ENV NODE_ENV=production HOME=/tmp TMPDIR=/tmp
 COPY --from=production /app/node_modules ./node_modules
@@ -34,6 +59,7 @@ COPY --from=production /app/apps/cloud-api/node_modules apps/cloud-api/node_modu
 COPY --from=build /app/apps/cloud-api/dist apps/cloud-api/dist
 COPY apps/cloud-api/package.json apps/cloud-api/
 COPY apps/cloud-api/migrations apps/cloud-api/migrations
+COPY --from=web /app/apps/web/out apps/web/out
 USER 1000:1000
 EXPOSE 4173
 HEALTHCHECK --interval=30s --timeout=5s CMD ["node", "-e", "fetch('http://127.0.0.1:4173/api/health/live').then(r => process.exit(r.ok ? 0 : 1))"]

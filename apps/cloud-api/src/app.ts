@@ -1,8 +1,14 @@
 import { createServer } from 'node:http';
+import { resolve } from 'node:path';
+import { serveWeb } from './static-web.js';
 import { readiness, type Probes } from './health.js';
 import { previewGuard } from './preview-guard.js';
 
-export function createApp(origin: string | undefined, probes: Probes) {
+export function createApp(
+  origin: string | undefined,
+  probes: Probes,
+  webDistDir = process.env.WEB_DIST_DIR ?? resolve(import.meta.dirname, '../../web/out'),
+) {
   const isPreview = previewGuard(origin);
   return createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -25,8 +31,18 @@ export function createApp(origin: string | undefined, probes: Probes) {
       const result = await readiness(probes);
       return send(result.ok ? 200 : 503, result);
     }
-    if (get && path === '/') {
-      return send(200, { service: 'OpenDesign Cloud Fixed Test', status: 'running' });
+    try {
+      const status = await serveWeb(req, res, path ?? '', webDistDir);
+      if (status === 200) return;
+      if (status === 400) return send(400, { error: 'BAD_REQUEST' });
+      if (status === 'unavailable' && get && path === '/') {
+        return send(200, { service: 'OpenDesign Cloud Fixed Test', status: 'running' });
+      }
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ERR_STREAM_PREMATURE_CLOSE') return;
+      console.error('Static frontend request failed', error);
+      if (res.headersSent) return res.destroy();
+      return send(500, { error: 'INTERNAL_ERROR' });
     }
     send(404, { error: 'NOT_FOUND' });
   });
