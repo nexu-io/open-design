@@ -7,7 +7,7 @@ import { cloudProjectAccess, type CloudProjectContext } from './cloud-project';
 import { cloudLabels } from './cloud-labels';
 import styles from './CloudActions.module.css';
 
-export function CloudProjectActions({ client, project, onForkSuccess, onVisibilityChange, comments }: CloudProjectContext & { comments: CloudCommentController }) {
+export function CloudProjectActions({ client, project, onForkSuccess, onVisibilityChange, comments, header = false }: CloudProjectContext & { header?: boolean; comments: CloudCommentController }) {
   const { locale, t } = useI18n();
   const { projectId, currentVersionId } = project;
   const access = cloudProjectAccess(project);
@@ -36,16 +36,16 @@ export function CloudProjectActions({ client, project, onForkSuccess, onVisibili
 
   return <>
     {access.canManageProject && <button type="button" className={styles.action} disabled={pending}
-      role="switch" aria-checked={visibility === 'team'} aria-label={t('settings.workspaceTeamSpace')}
+      role="switch" aria-checked={visibility === 'team'} aria-label={t('pluginsView.tab.team')}
       onClick={toggleVisibility}>
-      {visibility === 'team' ? t('settings.workspaceTeamSpace') : cloudLabels[locale][1]}
+      {visibility === 'team' ? t('pluginsView.tab.team') : cloudLabels[locale][1]}
     </button>}
     {error && <span role="alert" className={styles.error}>{error}</span>}
     <CloudComments {...comments} />
-    {access.canExport && <a className={styles.action} download href={client.buildExportUrl(projectId, {
+    {!header && access.canExport && <a className={styles.action} download href={client.buildExportUrl(projectId, {
       format: 'zip', ...(currentVersionId && { versionId: currentVersionId }),
     })}>{t('common.exportZip')}</a>}
-    <CloudForkAction client={client} projectId={projectId} sourceVersionId={currentVersionId}
-      canFork={access.canFork} canWrite={!access.viewerOnly} onForkSuccess={onForkSuccess} />
+    {!header && <CloudForkAction client={client} projectId={projectId} sourceVersionId={currentVersionId}
+      canFork={access.canFork} canWrite={!access.viewerOnly} onForkSuccess={onForkSuccess} />}
   </>;
 }
