@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { computeProjectCapabilities, type DesignAuthContext, type ProjectAccess } from '../contracts/auth.js';
+import { canModerateComments, computeProjectCapabilities, type DesignAuthContext, type ProjectAccess } from '../contracts/auth.js';
 import { CloudError } from '../contracts/errors.js';
 import type { DesignCommentRecord } from '../db/types.js';
 import { readProject, type CollabDeps, type ProjectRef } from './projects.js';
@@ -11,15 +11,21 @@ function required(row?: DesignCommentRecord) {
   return row;
 }
 
+function managementOperation(ctx: DesignAuthContext, project: ProjectAccess, row: DesignCommentRecord) {
+  if (row.author_app_user_id === ctx.appUserId) {
+    return computeProjectCapabilities(ctx, project).canComment ? 'project.comment' : null;
+  }
+  return canModerateComments(ctx, project) ? 'comment.manage' : null;
+}
+
 function comment(ctx: DesignAuthContext, project: ProjectAccess, row: DesignCommentRecord) {
-  const caps = computeProjectCapabilities(ctx, project);
   return {
     projectId: row.project_id, commentId: row.comment_id,
     authorMemberId: row.author_member_id, authorAppUserId: row.author_app_user_id,
     authorDisplayName: row.author_display_name, filePath: row.file_path, anchor: row.anchor,
     body: row.body, status: row.status, shelfRevision: row.shelf_revision,
     createdAt: row.created_at, updatedAt: row.updated_at,
-    canManage: caps.canComment && (row.author_member_id === ctx.workspaceMemberId || caps.canManageProject),
+    canManage: managementOperation(ctx, project, row) !== null,
   };
 }
 
@@ -56,16 +62,19 @@ export async function createComment(deps: CollabDeps, input: ProjectRef & {
 }
 
 async function manage(deps: CollabDeps, input: CommentRef) {
-  const { project } = await readProject(deps, input);
+  const { project, context: actor } = await readProject(deps, input);
   const { rows } = await deps.db.query<DesignCommentRecord>(
     'SELECT * FROM design_project_comments WHERE project_id = $1 AND comment_id = $2',
     [project.projectId, input.commentId],
   );
+  const row = required(rows[0]);
+  const operation = managementOperation(actor, project, row);
+  if (!operation) throw new CloudError('FORBIDDEN', 'Cannot manage this comment');
   const { context } = await deps.authorizeDesign({
-    operation: 'comment.manage', workspaceId: project.workspaceId, project,
-    commentId: input.commentId,
-    commentAuthorMemberId: required(rows[0]).author_member_id,
+    operation, workspaceId: project.workspaceId, project, expectedMemberId: actor.workspaceMemberId,
+    ...(operation === 'comment.manage' && { commentId: input.commentId, commentAuthorMemberId: row.author_member_id }),
   });
+  if (context.appUserId !== actor.appUserId) throw new CloudError('FORBIDDEN', 'Comment actor changed');
   return { context, project };
 }
 
