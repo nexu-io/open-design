@@ -61,3 +61,31 @@ test('Postgres migration, hashed persistent sessions, expiry and revocation', { 
     await db.end();
   }
 });
+
+test('existing Domain 3 lanes adopt the new migration number without rebuilding design tables', { skip: !database }, async () => {
+  const schema = 'test_' + randomUUID().replaceAll('-', '');
+  const db = new Client({ connectionString: database! });
+  await db.connect();
+  try {
+    await db.query('CREATE SCHEMA ' + schema);
+    await db.query('SET search_path TO ' + schema);
+    await db.query(await readFile(new URL('../migrations/0003_design_core.sql', import.meta.url), 'utf8'));
+    await db.query(`CREATE TABLE opendesign_schema_migrations (
+      version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`);
+    await db.query("INSERT INTO opendesign_schema_migrations (version) VALUES ('0002_design_core.sql')");
+    const table = "SELECT 'design_projects'::regclass::oid AS id";
+    const before = (await db.query(table)).rows;
+    await migrate(db);
+    await migrate(db);
+    assert.deepEqual((await db.query(table)).rows, before);
+    assert.equal((await db.query('SELECT * FROM design_auth_sessions')).rowCount, 0);
+    const history = await db.query('SELECT version FROM opendesign_schema_migrations ORDER BY version');
+    assert.deepEqual(history.rows.map(row => row.version), [
+      '0001_init.sql', '0002_auth_sessions.sql', '0002_design_core.sql', '0003_design_core.sql',
+    ]);
+  } finally {
+    await db.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE');
+    await db.end();
+  }
+});

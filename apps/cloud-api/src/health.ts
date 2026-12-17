@@ -1,4 +1,5 @@
 import { HeadBucketCommand, S3Client } from '@aws-sdk/client-s3';
+import { createS3Client, s3Options } from './storage/s3.js';
 import { Redis } from 'ioredis';
 import { Client } from 'pg';
 import { readFileSync } from 'node:fs';
@@ -10,7 +11,9 @@ export type Probes = Record<'postgres' | 'redis' | 'storage', Probe | undefined>
 
 export function createProbes(env: NodeJS.ProcessEnv): Probes {
   const { DATABASE_URL, REDIS_URL, REDIS_HOST, REDIS_PASSWORD, S3_BUCKET, S3_REGION } = env;
-  const s3 = S3_BUCKET && S3_REGION ? new S3Client({ region: S3_REGION, maxAttempts: 1 }) : undefined;
+  const configured = env.S3_ENDPOINT || (S3_BUCKET && (env.S3_ACCESS_KEY_ID || env.AWS_ACCESS_KEY_ID || env.AWS_ROLE_ARN));
+  const custom = configured ? createS3Client(s3Options(env)) : undefined;
+  const s3 = !custom && S3_BUCKET && S3_REGION ? new S3Client({ region: S3_REGION, maxAttempts: 1 }) : undefined;
   return {
     postgres: DATABASE_URL ? async () => {
       const client = new Client({
@@ -41,7 +44,9 @@ export function createProbes(env: NodeJS.ProcessEnv): Probes {
         redis.disconnect();
       }
     } : undefined,
-    storage: s3 && S3_BUCKET ? async (signal) => {
+    storage: custom ? async signal => {
+      if (!await custom.headBucket(signal)) throw new Error('Missing storage bucket');
+    } : s3 && S3_BUCKET ? async (signal) => {
       await s3.send(new HeadBucketCommand({ Bucket: S3_BUCKET }), { abortSignal: signal });
     } : undefined,
   };

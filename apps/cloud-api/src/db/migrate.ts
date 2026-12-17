@@ -14,6 +14,15 @@ export async function migrate(db: Pick<Client, 'query'>, dir = directory) {
   for (const version of files) {
     await db.query('BEGIN');
     try {
+      // Earlier Domain 3 lanes applied this non-idempotent DDL before auth landed on cloud/main.
+      // Keep the old receipt for older images and copy it to the new filename.
+      if (version === '0003_design_core.sql') {
+        await db.query(
+          'INSERT INTO opendesign_schema_migrations (version, applied_at) ' +
+          'SELECT $1, applied_at FROM opendesign_schema_migrations WHERE version = $2 ON CONFLICT DO NOTHING',
+          [version, '0002_design_core.sql'],
+        );
+      }
       const result = await db.query(
         'INSERT INTO opendesign_schema_migrations (version) VALUES ($1) ON CONFLICT DO NOTHING',
         [version],

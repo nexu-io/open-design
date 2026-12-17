@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { AuthError, httpUrl, required } from './common.js';
-import { amr, context } from './identity.js';
+import { amr, context, type Identity } from './identity.js';
 import { oidc } from './oidc.js';
 import { postgresSessions, sessionTtl } from './session.js';
 import { txTtl } from './transactions.js';
@@ -39,6 +39,8 @@ const browser = { authFlow: 'browser_oidc', loginUrl: '/auth/login' };
 const reads = new Set(['/auth/me', '/auth/session', vela + '/status', vela + '/wallet',
   '/api/workspace/context', '/api/workspace/directory']);
 
+export type BrowserWorkspaceLookup = (workspaceId: string) => Promise<Identity>;
+
 export function authRoutes(env: NodeJS.ProcessEnv, sessions = postgresSessions(env)) {
   const origin = httpUrl(required(env.APP_PUBLIC_ORIGIN, 'APP_PUBLIC_ORIGIN')).origin;
   const consoleOrigin = env.OPENDESIGN_CONSOLE_URL && httpUrl(env.OPENDESIGN_CONSOLE_URL).origin;
@@ -46,6 +48,29 @@ export function authRoutes(env: NodeJS.ProcessEnv, sessions = postgresSessions(e
   const provider = oidc(env);
   const identity = amr(env);
   const secure = origin.startsWith('https:') ? '; Secure' : '';
+
+  async function readSession(token: string | undefined) {
+    return token && /^[\w-]{43}$/.test(token) ? await sessions.read(token) : null;
+  }
+
+  // Keep the host-only cookie local. Check canonical AMR membership for both ends of a fork.
+  async function browserWorkspace(req: IncomingMessage): Promise<BrowserWorkspaceLookup | undefined> {
+    const token = cookie(req, 'od_session');
+    if (token === undefined) return undefined;
+    if (req.method !== 'GET' && req.method !== 'HEAD') checkOrigin(req, origin);
+    const session = await readSession(token);
+    if (!session) throw new AuthError(401, 'UNAUTHORIZED');
+    const resolve = async (workspaceId?: string) => {
+      const current = await identity.lookup(session.authUserId, workspaceId, false);
+      if (!current || current.appUserId !== session.appUserId) {
+        await sessions.revoke(session.id);
+        throw new AuthError(401, 'UNAUTHORIZED');
+      }
+      return current;
+    };
+    const current = await resolve();
+    return async workspaceId => current.workspace?.workspaceId === workspaceId ? current : resolve(workspaceId);
+  }
 
   async function handle(req: IncomingMessage, res: ServerResponse, path: string,
     send: (status: number, value: object) => void) {
@@ -81,8 +106,7 @@ export function authRoutes(env: NodeJS.ProcessEnv, sessions = postgresSessions(e
     const select = req.method === 'PUT' && path === '/api/workspace/active';
     if (!logout && !select && !(get && reads.has(path))) return send(404, { error: 'NOT_FOUND' });
     if (select || (logout && post)) checkOrigin(req, origin);
-    const token = cookie(req, 'od_session');
-    const session = token && /^[\w-]{43}$/.test(token) ? await sessions.read(token) : null;
+    const session = await readSession(cookie(req, 'od_session'));
     if (logout) {
       const web = path === vela + '/logout';
       if (web) {
@@ -159,6 +183,7 @@ export function authRoutes(env: NodeJS.ProcessEnv, sessions = postgresSessions(e
 
   return {
     handle,
+    browserWorkspace,
     close() {
       provider.close();
       return sessions.close();

@@ -3,7 +3,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { test, type TestContext } from 'node:test';
 import { SignJWT } from 'jose';
-import { createApp } from '../src/app.js';
+import { createApp, type DesignRuntime } from '../src/app.js';
+import { createRuntimeAuthorizer } from '../src/runtime.js';
+import { createMemoryShelf } from './helpers/memory-shelf.js';
 import { authRoutes } from '../src/auth/routes.js';
 import { randomToken } from '../src/auth/common.js';
 import type { Sessions, Session } from '../src/auth/session.js';
@@ -39,9 +41,9 @@ function mockSessions(): Sessions {
   };
 }
 
-async function fixture(t: TestContext) {
+async function fixture(t: TestContext, design?: DesignRuntime) {
   const app = createApp('https://preview.test', { postgres: undefined, redis: undefined, storage: undefined },
-    undefined, authRoutes(env, mockSessions()));
+    design, authRoutes(env, mockSessions()));
   app.listen(0, '127.0.0.1');
   await once(app, 'listening');
   t.after(() => { app.close(); });
@@ -231,4 +233,44 @@ test('unsafe redirects fall back to root, logout and AMR deactivation invalidate
   assert.equal((await request(vela + '/status', cookie)).data.sessionState, 'signed_out');
   state.inactive = false;
   assert.equal((await request('/auth/session', cookie)).data.authenticated, false);
+});
+
+test('browser session authorizes design and archive routes against canonical AMR workspaces', async t => {
+  const queries: (readonly unknown[])[] = [];
+  const { signIn, request, state } = await fixture(t, {
+    bindAuthorize: createRuntimeAuthorizer(env), shelf: createMemoryShelf(),
+    db: {
+      async query(_sql, args) {
+        queries.push(args ?? []);
+        return { rows: [], rowCount: 0 };
+      },
+      async withTransaction() { throw new Error('Unexpected write'); },
+    },
+  });
+  const projects = '/api/design/workspaces/w3/projects';
+  assert.equal((await request(projects)).status, 401);
+  const { cookie } = await signIn();
+  assert.equal((await request('/auth/session', cookie)).data.authenticated, true);
+  assert.equal((await request('/api/design/templates', cookie)).status, 200);
+  const spoof = { 'x-od-workspace-role': 'owner', 'x-od-workspace-member-id': 'spoofed' };
+  assert.equal((await request(projects, cookie, 'GET', undefined, spoof)).status, 200);
+  assert.deepEqual(queries, [['w3', 'm-w3']]);
+  assert.equal((await request('/api/design/workspaces/other/projects', cookie)).status, 403);
+  const archive = (ws: string) => '/api/workspaces/' + ws + '/archives/negotiate';
+  const manifest = { sourceProjectId: 'desktop', files: [
+    { path: 'index.html', blobSha256: 'a'.repeat(64), sizeBytes: 10 },
+  ] };
+  for (const ws of ['w1', 'w2']) {
+    assert.equal((await request(archive(ws), cookie, 'POST', manifest, spoof)).status, 403);
+  }
+  assert.equal((await request(archive('w3'), cookie, 'POST', manifest, { origin: 'https://other.test' })).status, 403);
+  const result = await request(archive('w3'), cookie, 'POST', manifest, { origin });
+  assert.equal(result.status, 200);
+  assert.equal(result.data.status, 'upload_required');
+  assert.deepEqual(queries[1]?.slice(0, 2), ['w3', 'm-w3']);
+  state.inactive = true;
+  assert.equal((await request(projects, cookie)).status, 401);
+  state.inactive = false;
+  assert.equal((await request(projects, cookie)).status, 401);
+  assert.equal(queries.length, 2);
 });
