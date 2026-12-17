@@ -429,6 +429,7 @@ const SUBCOMMAND_MAP = {
   workspace: runWorkspace,
   'cloud-migration': runCloudMigration,
   pilot: runCloudPilot,
+  'design-entry': async args => (await import('./cloud-mcp-entry/cli.js')).runDesignEntry(args),
   automation: runAutomation,
   automations: runAutomation,
   memory: runMemory,
