@@ -339,3 +339,21 @@ test('failed initial version insert rolls back the project row', async t => {
   assert.deepEqual(await listWorkspaceProjects(owner, { workspaceId }), []);
   assert.equal((await db.query('SELECT * FROM design_project_versions')).rowCount, 0);
 });
+
+test('lost template and fork replies recover only the original authorized project', async t => {
+  const { owner, bob, db } = fixture(t);
+  const project = await createProjectFromTemplate(owner, starter);
+  assert.deepEqual(await createProjectFromTemplate(owner, starter), project);
+  const conflict = { code: 'CONFLICT' };
+  await assert.rejects(createProjectFromTemplate(bob, starter), conflict);
+  await assert.rejects(createProjectFromTemplate(owner, { ...starter, title: 'changed' }), conflict);
+  const input = { workspaceId, projectId: project.projectId, requestId: 'retry-fork' };
+  const copy = await forkProject(bob, input);
+  assert.deepEqual(await forkProject(bob, input), copy);
+  await assert.rejects(forkProject(owner, input), conflict);
+  await assert.rejects(forkProject(bob, { ...input, projectId: copy.projectId }), conflict);
+  await db.query('UPDATE design_projects SET deleted_at = NOW() WHERE project_id = $1', [copy.projectId]);
+  await assert.rejects(forkProject(bob, input), conflict);
+  assert.equal((await db.query('SELECT * FROM design_projects')).rowCount, 2);
+  assert.equal((await db.query('SELECT * FROM design_project_versions')).rowCount, 2);
+});

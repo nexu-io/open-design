@@ -165,11 +165,35 @@ async function create(deps: CollabDeps, ctx: DesignAuthContext, input: {
         (project_id, workspace_id, owner_app_user_id, owner_member_id, visibility, title, template_id,
          entry_path, shelf_project_id, shelf_scope_path, head_revision, current_version_id,
          forked_from_project_id, forked_from_workspace_id, forked_from_revision)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+       ON CONFLICT (shelf_project_id) DO NOTHING RETURNING *`,
       [projectId, ctx.workspaceId, ctx.appUserId, ctx.workspaceMemberId, visibility, title,
         fork ? null : seed.templateId, entryPath, shelf.projectId, scopePath, shelf.revision, versionId,
         fork ? seed.projectId : null, fork ? seed.workspaceId : null, fork ? seed.revision : null],
     );
+    if (!rows.length) {
+      // A concurrent creator may have just committed. Use a fresh statement after ON CONFLICT
+      // so the winning project and its initial version are both visible at READ COMMITTED.
+      const { rows: [prior] } = await tx.query<DesignProjectRecord & { files_manifest: ManifestFileEntry[] }>(
+        `SELECT p.*, current_version.files_manifest FROM design_projects p
+         JOIN design_project_versions receipt ON receipt.project_id = p.project_id
+         JOIN design_project_versions current_version ON current_version.project_id = p.project_id
+           AND current_version.version_id = p.current_version_id
+         WHERE p.shelf_project_id = $1 AND p.workspace_id = $2 AND p.deleted_at IS NULL
+           AND p.owner_app_user_id = $3 AND p.owner_member_id = $4 AND p.project_mode = 'editable'
+           AND receipt.created_by_app_user_id = $3 AND receipt.created_by_member_id = $4
+           AND receipt.request_id = $5 AND receipt.source = $6 AND receipt.shelf_revision = $7
+         FOR SHARE`,
+        [shelf.projectId, ctx.workspaceId, ctx.appUserId, ctx.workspaceMemberId, requestId,
+          fork ? 'fork' : 'init', shelf.revision],
+      );
+      if (!prior || prior.title !== title || prior.visibility !== visibility || prior.entry_path !== entryPath ||
+          (fork ? prior.forked_from_project_id !== seed.projectId || prior.forked_from_workspace_id !== seed.workspaceId ||
+            prior.forked_from_revision !== seed.revision : prior.template_id !== seed.templateId)) {
+        throw new CloudError('CONFLICT', 'Project creation request does not match');
+      }
+      return { ...metadata(ctx, prior), filesManifest: prior.files_manifest };
+    }
     await tx.query(
       `INSERT INTO design_project_versions
         (version_id, project_id, shelf_revision, source, request_id, created_by_app_user_id,

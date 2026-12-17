@@ -341,3 +341,37 @@ test('the worker keeps its original OIDC membership and stops before owner trans
       await admin.end();
     }
   });
+
+test('concurrent project creation and fork retries share a single PostgreSQL receipt',
+  { skip: !database }, async t => {
+    const schema = 'replay_' + randomUUID().replaceAll('-', '');
+    const admin = new Client({ connectionString: database! });
+    await admin.connect();
+    await admin.query('CREATE SCHEMA ' + schema);
+    const url = new URL(database!);
+    url.searchParams.set('options', '-c search_path=' + schema);
+    const pool = new Pool({ connectionString: url.href });
+    try {
+      await admin.query('SET search_path TO ' + schema);
+      await migrate(admin);
+      const { path, call } = await browser(t, createPgDatabase(pool));
+      for (const [endpoint, body] of [
+        ['/api/design/workspaces/team/projects', { templateId: 'blank', requestId: 'same-create' }],
+        [path + '/fork', { workspaceId: 'team', requestId: 'same-fork' }],
+      ] as const) {
+        const results = await Promise.all([call(endpoint, body), call(endpoint, body)]);
+        const receipts = await Promise.all(results.map(async response => {
+          assert.equal(response.status, 201);
+          return response.json();
+        }));
+        assert.ok(receipts[0].projectId);
+        assert.deepEqual(receipts[0], receipts[1]);
+      }
+      assert.equal((await admin.query('SELECT project_id FROM design_projects')).rowCount, 3);
+      assert.equal((await admin.query('SELECT version_id FROM design_project_versions')).rowCount, 3);
+    } finally {
+      await pool.end();
+      await admin.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE');
+      await admin.end();
+    }
+  });
