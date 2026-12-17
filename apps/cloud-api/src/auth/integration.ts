@@ -32,7 +32,7 @@ export function createDesignIntegration(env: NodeJS.ProcessEnv, db: Transactiona
 
   async function onMemberChange(event: MemberChange) {
     // AMR already applied the change. Never encourage the caller to replay a completed removal.
-    if (mcpCredentials) {
+    if (mcpCredentials && event.memberChange === 'removed') {
       await revokeMemberCredentials(db, event.workspaceId, event.memberId, event.appUserId)
         .catch(() => console.warn('MCP credential revocation needs reconciliation'));
     }

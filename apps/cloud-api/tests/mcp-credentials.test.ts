@@ -3,10 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { test, type TestContext } from 'node:test';
 import { Client, Pool } from 'pg';
 import { digest, randomToken } from '../src/auth/common.js';
-import type { DesignAuthority } from '../src/auth/design-authorize.js';
+import { DesignAccessError, type DesignAuthority } from '../src/auth/design-authorize.js';
 import type { Identity } from '../src/auth/identity.js';
 import { createDesignIntegration } from '../src/auth/integration.js';
-import { createMcpCredentials } from '../src/auth/mcp-credentials.js';
+import { createMcpCredentials, revokeMemberCredentials } from '../src/auth/mcp-credentials.js';
 import { createProjectAccess } from '../src/auth/project-access.js';
 import { bindDesignTool } from '../src/auth/tools.js';
 import type { DesignAuthContext } from '../src/contracts/auth.js';
@@ -78,7 +78,7 @@ async function database(t: TestContext) {
     visibility, title, shelf_project_id, shelf_scope_path, head_revision)
     VALUES ('p','team','member','user','team','Title','shelf','','1'),
            ('q','team','member','user','team','Title','second','','1')`);
-  return setup(createPgDatabase(pool));
+  return { ...setup(createPgDatabase(pool)), databaseUrl: url.href };
 }
 
 const unused: TransactionalDb = { query: denied, withTransaction: denied };
@@ -128,7 +128,7 @@ test('detached resolver rechecks the original member and tool ceiling without a 
     ...unused,
     async query<R extends QueryResultRow>(sql: string) {
       const rows = sql.includes('FROM design_mcp_credentials')
-        ? revoked ? [] : [{ ...row, owned: true }]
+        ? revoked ? [] : [{ ...row, present: true, owned: true, editable: true }]
         : [{ ownerMemberId: 'member', mode: 'editable', visibility: 'private' }];
       return { rows: rows as unknown as R[], rowCount: rows.length };
     },
@@ -238,7 +238,7 @@ test('after enumeration, AMR failures propagate, rejoin and project changes deny
   current.effectiveWriteAccess = 'read_only';
   await assert.rejects(edit.run(denied), { status: 403 });
   current.effectiveWriteAccess = 'writable';
-  await assert.rejects(edit.run(denied), unauthorized);
+  assert.equal(await edit.run(async grant => grant.context.effectiveWriteAccess), 'writable');
   await service.authenticate(bearer);
   const second = await issue();
   current.workspaceMemberId = 'rejoined';
@@ -252,6 +252,7 @@ test('after enumeration, AMR failures propagate, rejoin and project changes deny
   await assert.rejects(archived.edit.run(denied), { status: 403 });
   await db.query("UPDATE design_projects SET workspace_id='personal'");
   await assert.rejects(service.authenticate(moved.bearer), { status: 404 });
+  await assert.rejects(service.authenticate(moved.bearer), unauthorized);
 });
 
 test('publication compares all fields and rejects read-only, rotated and expired credentials', pg, async t => {
@@ -274,16 +275,23 @@ test('publication compares all fields and rejects read-only, rotated and expired
   await assert.rejects(publish(next.binding), unauthorized);
 });
 
-test('confirmed member changes invalidate only the original member’s live PATs', pg, async t => {
+test('only removal invalidates all PATs of the original member, once and in ID order', pg, async t => {
   const { db, issue, service } = await database(t);
   const { onMemberChange } = createDesignIntegration({ ...env, DESIGN_EXTERNAL_MCP_ENABLED: 'true' }, db);
   const { bearer } = await issue();
-  const event = { workspaceId: 'team', memberId: 'member', memberChange: 'updated', appUserId: 'user' } as const;
+  await issue(read);
+  const event = { workspaceId: 'team', memberId: 'member', memberChange: 'removed', appUserId: 'user' } as const;
+  const warnings: unknown[][] = [];
+  t.mock.method(console, 'warn', (...args: unknown[]) => warnings.push(args));
   await onMemberChange({ ...event, memberId: 'other' });
   await onMemberChange({ ...event, workspaceId: 'personal' });
+  await onMemberChange({ ...event, memberChange: 'updated' });
   await service.authenticate(bearer);
-  await onMemberChange(event);
+  await Promise.all([onMemberChange(event), onMemberChange(event)]);
   await assert.rejects(service.authenticate(bearer), unauthorized);
+  const { rows } = await db.query('SELECT credential_revision FROM design_mcp_credentials');
+  assert.deepEqual(rows.map(row => row.credential_revision), ['2', '2']);
+  assert.ok(warnings.every(([message]) => message === 'Project transfer requires confirmed owner information'));
 });
 
 // Observe a real lock wait before releasing the holder. Race against completion so a missing
@@ -355,4 +363,149 @@ test('a scope change fences the original bearer and all continuations', pg, asyn
   await assert.rejects(service.authenticate(bearer), unauthorized);
   assert.equal(await service.resolveCredential(token.credentialId, 'team', 'mcp'), null);
   await assert.rejects(db.withTransaction(tx => service.lockForPublication(tx, binding)), unauthorized);
+});
+
+test('member removal orders row locks before updating any credentials', async () => {
+  const statements: string[] = [];
+  const db: TransactionalDb = {
+    ...unused, withTransaction: fn => fn({
+      async query(sql) { statements.push(sql); return { rowCount: 0, rows: [] }; },
+    }),
+  };
+  await revokeMemberCredentials(db, 'team', 'member', 'user');
+  assert.match(statements.join(' '), /ORDER BY credential_id\s+FOR UPDATE/i);
+});
+
+test('billing freezes, locked workspaces and archived projects preserve reads and allow recovery', pg, async t => {
+  const { db, issue } = await database(t);
+  const { binding, bearer, token } = await issue();
+  const identity = await manager.browser('team');
+  const workspace = identity.workspace!;
+  let lookups = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    lookups++;
+    return Response.json({ ...identity, active: true, status: 'active' });
+  });
+  const { mcpCredentials: service, bindTool } = createDesignIntegration({ ...env, DESIGN_EXTERNAL_MCP_ENABLED: 'true' }, db);
+  assert.ok(service);
+  const writer = bindTool(binding, service.resolveCredential);
+  const readers = (['design_get_state', 'design_read_entry'] as const).map(tool =>
+    bindTool({ ...binding, action: 'project.read', tool }, service.resolveCredential));
+  for (const reason of ['billing_past_due', 'locked', 'archived'] as const) {
+    workspace.lifecycleState = reason === 'archived' ? 'active' : reason;
+    workspace.effectiveWriteAccess = reason === 'billing_past_due' ? 'read_only' : 'writable';
+    if (reason === 'archived') await db.query("UPDATE design_projects SET project_mode = 'archived'");
+    lookups = 0;
+    assert.equal((await service.authenticate(bearer)).credentialRevision, binding.credentialRevision);
+    for (const reader of readers) assert.equal(await reader.visible(), true);
+    assert.equal(await writer.visible(), false);
+    assert.equal(lookups, 6);
+    for (const reader of readers) assert.equal(await reader.run(async g => g.request.action), 'project.read');
+    await assert.rejects(writer.run(denied), { status: 403 });
+    const principal = await service.resolveCredential(token.credentialId, 'team', 'mcp');
+    assert.equal(principal?.allows({ action: 'project.write', projectId: 'p', workspaceId: 'team', expectedMemberId: 'member' }), false);
+    assert.deepEqual(await service.list(manager, read), { tokens: [token] });
+    workspace.lifecycleState = 'active';
+    workspace.effectiveWriteAccess = 'writable';
+    await db.query("UPDATE design_projects SET project_mode = 'editable'");
+    assert.equal((await service.authenticate(bearer)).credentialRevision, binding.credentialRevision);
+    assert.equal(await writer.run(async g => g.request.action), 'project.write');
+  }
+});
+
+test('soft deletion revokes a checked PAT and hard deletion cascades through the project index', pg, async t => {
+  const { db, issue, service } = await database(t);
+  const { bearer } = await issue();
+  await issue(read);
+  await db.query("UPDATE design_projects SET deleted_at = NOW() WHERE project_id = 'p'");
+  await assert.rejects(service.authenticate(bearer), { code: 'PROJECT_NOT_FOUND' });
+  await assert.rejects(service.authenticate(bearer), unauthorized);
+  await db.query("DELETE FROM design_projects WHERE project_id = 'p'");
+  assert.equal((await db.query('SELECT 1 FROM design_mcp_credentials')).rowCount, 0);
+  const { rows } = await db.query(`SELECT indexdef FROM pg_indexes
+    WHERE schemaname = current_schema() AND tablename = 'design_mcp_credentials'`);
+  assert.ok(rows.some(row => row.indexdef.includes('(project_id)')));
+});
+
+test('loss of ownership denies access without treating it as project deletion', pg, async t => {
+  const { db, issue, service } = await database(t);
+  const { bearer } = await issue();
+  for (const visibility of ['private', 'team']) {
+    await db.query("UPDATE design_projects SET owner_member_id='other', visibility=$1", [visibility]);
+    await assert.rejects(service.authenticate(bearer), { status: 404 });
+    assert.equal((await db.query('SELECT revoked_at FROM design_mcp_credentials')).rows[0]?.revoked_at, null);
+  }
+});
+
+test('failed automatic cleanup preserves the original denial and never logs the database error', pg, async t => {
+  const { db, issue } = await database(t);
+  const { bearer } = await issue();
+  const warnings: unknown[][] = [];
+  t.mock.method(console, 'warn', (...args: unknown[]) => warnings.push(args));
+  const broken = setup({ ...db, async withTransaction() { throw new Error('private detail'); } });
+  for (const code of ['UNAUTHORIZED', 'WORKSPACE_FORBIDDEN'] as const) {
+    broken.authority.membership = async () => { throw new DesignAccessError(code, 'private response'); };
+    await assert.rejects(broken.service.authenticate(bearer), { code });
+  }
+  await db.query("UPDATE design_projects SET deleted_at = NOW()");
+  await assert.rejects(setup(broken.db).service.authenticate(bearer), { code: 'PROJECT_NOT_FOUND', status: 404 });
+  assert.deepEqual(warnings, Array(3).fill(['MCP credential revocation needs reconciliation']));
+});
+
+test('a real PAT lock timeout preserves membership denial and leaves explicit revocation retryable', pg, async t => {
+  const { db, issue, current, service } = await database(t);
+  const { token, bearer } = await issue();
+  const warnings: unknown[][] = [];
+  t.mock.method(console, 'warn', (...args: unknown[]) => warnings.push(args));
+  current.workspaceMemberId = 'rejoined';
+  await db.withTransaction(async tx => {
+    await tx.query('SELECT credential_id FROM design_mcp_credentials FOR UPDATE');
+    await Promise.all([
+      assert.rejects(service.authenticate(bearer), { code: 'WORKSPACE_FORBIDDEN', status: 403 }),
+      assert.rejects(service.revoke(manager, token), { code: 'SERVICE_UNAVAILABLE', status: 503 }),
+    ]);
+  });
+  assert.deepEqual(warnings, [['MCP credential revocation needs reconciliation']]);
+  assert.ok((await service.revoke(manager, token)).token.revokedAt);
+});
+
+test('member removal warns on failed PAT cleanup and continues the existing project transfer', pg, async t => {
+  const { db, issue } = await database(t);
+  await issue();
+  const warnings: unknown[][] = [];
+  t.mock.method(console, 'warn', (...args: unknown[]) => warnings.push(args));
+  let attempts = 0;
+  const { onMemberChange } = createDesignIntegration({ ...env, DESIGN_EXTERNAL_MCP_ENABLED: 'true' }, {
+    ...db, async withTransaction(fn) {
+      if (++attempts === 1) throw new Error('private storage detail');
+      return db.withTransaction(fn);
+    },
+  });
+  await onMemberChange({ workspaceId: 'team', memberId: 'member', memberChange: 'removed', appUserId: 'user',
+    ownerMemberId: 'new-owner', ownerAppUserId: 'new-user' });
+  assert.deepEqual(warnings, [['MCP credential revocation needs reconciliation']]);
+  const { rows } = await db.query("SELECT owner_member_id FROM design_projects WHERE project_id='p'");
+  assert.equal(rows[0]?.owner_member_id, 'new-owner');
+});
+
+test('runtime releases the caller transaction before persisting automatic revocation', pg, async t => {
+  const { db, issue, databaseUrl } = await database(t);
+  const { token, binding } = await issue();
+  const identity = await manager.browser('team');
+  identity.workspace!.workspaceMemberId = 'rejoined';
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ ...identity, active: true, status: 'active' }));
+  const runtime = createRuntimeFromEnv({ ...env, DESIGN_EXTERNAL_MCP_ENABLED: 'true',
+    DATABASE_URL: databaseUrl, SHELF_BASE_URL: 'https://shelf.test' });
+  t.after(runtime.close);
+  const design = runtime.design!;
+  const service = design.integration!.mcpCredentials!;
+  const readPat = 'SELECT revoked_at FROM design_mcp_credentials';
+  await assert.rejects(design.db.withTransaction(async tx => {
+    await assert.rejects(service.resolveCredential(token.credentialId, 'team', 'mcp'), { status: 403 });
+    assert.equal((await tx.query(readPat)).rows[0]?.revoked_at, null);
+    assert.equal(await service.resolveCredential(token.credentialId, 'team', 'mcp'), null);
+    await assert.rejects(service.lockForPublication(tx, binding), unauthorized);
+    throw new Error('caller rollback');
+  }), /caller rollback/);
+  assert.ok((await db.query(readPat)).rows[0]?.revoked_at);
 });

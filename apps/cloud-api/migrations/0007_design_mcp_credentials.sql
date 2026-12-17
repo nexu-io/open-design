@@ -15,6 +15,7 @@ CREATE TABLE design_mcp_credentials (
   CHECK (expires_at = created_at + INTERVAL '1 hour')
 );
 
+CREATE INDEX design_mcp_credentials_project ON design_mcp_credentials (project_id);
 CREATE INDEX design_mcp_credentials_owner ON design_mcp_credentials
   (workspace_id, workspace_member_id, app_user_id, auth_user_id, project_id, created_at DESC);
 

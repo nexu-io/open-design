@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import type {
   DesignMcpCreateTokenRequest, DesignMcpCreateTokenResponse, DesignMcpListTokensRequest,
@@ -6,7 +7,7 @@ import type {
 import type { McpBinding, McpSubject } from '../contracts/external-mcp.js';
 import type { Queryable, TransactionalDb } from '../db/types.js';
 import { AuthError, digest, randomToken } from './common.js';
-import type { DesignAccessRequest } from './design-auth-context.js';
+import type { DesignAccessRequest, DesignAuthContext } from './design-auth-context.js';
 import { createDesignAuthorize, DesignAccessError, validId, type DesignAuthority, type DesignResources } from './design-authorize.js';
 import type { BrowserWorkspaceLookup } from './routes.js';
 import type { DesignToolHost } from './tools.js';
@@ -81,10 +82,45 @@ async function withRevocationLock<T>(db: TransactionalDb, fn: (tx: Queryable) =>
   });
 }
 
-/** Confirmed AMR changes invalidate continuations even if the user later regains access. */
+// The resolver has no tx argument. Scope reads to the current runtime transaction and flush
+// revocations only after its client is released, including on rollback. Never cache grants.
+const transactions = new AsyncLocalStorage<{
+  db: TransactionalDb; tx: Queryable; pending: Set<string>; active: boolean;
+}>();
+
+async function invalidate(db: TransactionalDb, id: string) {
+  await withRevocationLock(db, tx => tx.query(`${revoke} WHERE credential_id = $1 AND ${active}`, [id]))
+    .catch(() => console.warn('MCP credential revocation needs reconciliation'));
+}
+
+export function withMcpRevocations(db: TransactionalDb): TransactionalDb {
+  return {
+    query: db.query.bind(db),
+    async withTransaction(fn) {
+      const pending = new Set<string>();
+      try {
+        return await db.withTransaction(async tx => {
+          const state = { db, tx, pending, active: true };
+          try {
+            return await transactions.run(state, fn, tx);
+          } finally {
+            state.active = false;
+          }
+        });
+      } finally {
+        for (const id of pending) await invalidate(db, id);
+      }
+    },
+  };
+}
+
+/** Only confirmed removals invalidate all of a member's credentials. */
 export async function revokeMemberCredentials(db: TransactionalDb, workspaceId: string, memberId: string, appUserId: string) {
-  await withRevocationLock(db, tx => tx.query(`${revoke} WHERE workspace_id = $1 AND workspace_member_id = $2
-    AND app_user_id = $3 AND revoked_at IS NULL AND expires_at > clock_timestamp()`, [workspaceId, memberId, appUserId]));
+  await withRevocationLock(db, tx => tx.query(`${revoke} WHERE credential_id IN (
+    SELECT credential_id FROM design_mcp_credentials WHERE workspace_id = $1 AND workspace_member_id = $2
+      AND app_user_id = $3 AND revoked_at IS NULL AND expires_at > clock_timestamp()
+    ORDER BY credential_id FOR UPDATE
+  )`, [workspaceId, memberId, appUserId]));
 }
 
 export function createMcpCredentials({ db, authority, resources }: {
@@ -122,28 +158,47 @@ export function createMcpCredentials({ db, authority, resources }: {
   }
 
   async function live(filter: 'token_sha256 = $1' | 'credential_id = $1 AND workspace_id = $2', params: string[]) {
-    const { rows: [row] } = await db.query<Credential>(`SELECT credential_id AS "credentialId",
+    const state = transactions.getStore();
+    const current = state?.active && state.db === db ? state : undefined;
+    const reader = current?.tx ?? db;
+    const { rows: [row] } = await reader.query<Credential>(`SELECT credential_id AS "credentialId",
       credential_revision AS "credentialRevision", auth_user_id AS "authUserId", app_user_id AS "appUserId",
       workspace_id AS "workspaceId", workspace_member_id AS "workspaceMemberId", project_id AS "projectId",
       can_write AS "canWrite" FROM design_mcp_credentials WHERE ${filter} AND ${active}`, params);
-    if (!row) return null;
+    if (!row || current?.pending.has(row.credentialId)) return null;
+    const { authUserId, appUserId, workspaceId, workspaceMemberId } = row;
+    const revokeAfterDenial = () => {
+      if (current?.active) current.pending.add(row.credentialId);
+      else return invalidate(db, row.credentialId);
+    };
+    let member: DesignAuthContext;
     try {
-      // Revalidate the original ceiling. A confirmed loss requires reissuance, even after access returns.
-      await authorize(row, row.canWrite, row.canWrite ? 'project.write' : 'project.read');
-      // Recheck expiry and ownership after AMR. Team visibility alone cannot preserve a former owner's PAT.
-      const { rows: [checked] } = await db.query<{ owned: boolean }>(`SELECT EXISTS (
-        SELECT 1 FROM design_projects p WHERE p.workspace_id = c.workspace_id AND p.project_id = c.project_id
-          AND p.owner_member_id = c.workspace_member_id AND p.owner_app_user_id = c.app_user_id AND p.deleted_at IS NULL
-      ) AS owned FROM design_mcp_credentials c WHERE credential_id = $1 AND ${active}`, [row.credentialId]);
-      if (!checked) return null;
-      if (!checked.owned) throw new DesignAccessError('PROJECT_NOT_FOUND', 'Project not found');
-      return row;
+      member = await authority.membership({ authUserId, appUserId, workspaceId, allows: scope(row, row.canWrite) }, workspaceId);
     } catch (error) {
-      if (error instanceof DesignAccessError && [401, 403, 404].includes(error.status)) {
-        await withRevocationLock(db, tx => tx.query(`${revoke} WHERE credential_id = $1 AND ${active}`, [row.credentialId]));
-      }
+      if (error instanceof DesignAccessError && [401, 403, 404].includes(error.status)) await revokeAfterDenial();
       throw error;
     }
+    if (member.workspaceId !== workspaceId || member.appUserId !== appUserId || !validId(member.workspaceMemberId)) {
+      throw new DesignAccessError('WORKSPACE_FORBIDDEN', 'Workspace identity mismatch');
+    }
+    if (member.workspaceMemberId !== workspaceMemberId) {
+      await revokeAfterDenial();
+      throw new DesignAccessError('WORKSPACE_FORBIDDEN', 'Original membership required');
+    }
+    // Recheck expiry after AMR. A missing original project and a changed owner both deny
+    // access, but only deletion or a workspace move invalidates the project binding.
+    const { rows: [project] } = await reader.query<{ present: boolean; owned: boolean; editable: boolean }>(`
+      SELECT p.project_id IS NOT NULL AS present, p.project_mode = 'editable' AS editable,
+        p.owner_member_id = c.workspace_member_id AND p.owner_app_user_id = c.app_user_id AS owned
+      FROM design_mcp_credentials c LEFT JOIN design_projects p ON p.workspace_id = c.workspace_id
+        AND p.project_id = c.project_id AND p.deleted_at IS NULL
+      WHERE credential_id = $1 AND ${active}`, [row.credentialId]);
+    if (!project) return null;
+    if (!project.present || !project.owned) {
+      if (project.present === false) await revokeAfterDenial();
+      throw new DesignAccessError('PROJECT_NOT_FOUND', 'Project not found');
+    }
+    return { row, editable: project.editable, access: member.effectiveWriteAccess };
   }
 
   return {
@@ -188,17 +243,24 @@ export function createMcpCredentials({ db, authority, resources }: {
 
     authenticate: bearer => safe(async () => {
       if (typeof bearer !== 'string' || !/^od_mcp_[\w-]{43}$/.test(bearer)) unauthorized();
-      const row = await live('token_sha256 = $1', [digest(bearer)]);
-      if (!row) unauthorized();
-      const { canWrite: _, ...subject } = row;
+      const match = await live('token_sha256 = $1', [digest(bearer)]);
+      if (!match) unauthorized();
+      const { canWrite: _, ...subject } = match.row;
       return subject;
     }),
 
     resolveCredential: (id, workspaceId, kind) => safe(async () => {
       if (kind !== 'mcp' || !validId(id) || !validId(workspaceId)) return null;
-      const row = await live('credential_id = $1 AND workspace_id = $2', [id, workspaceId]);
-      if (!row) return null;
-      const allows = scope(row, row.canWrite);
+      const match = await live('credential_id = $1 AND workspace_id = $2', [id, workspaceId]);
+      if (!match) return null;
+      const { row, editable, access } = match;
+      const permitted = scope(row, row.canWrite);
+      function allows(request: DesignAccessRequest) {
+        if (!permitted(request)) return false;
+        if (request.action === 'project.read') return true;
+        if (access === 'unknown') throw new DesignAccessError('AUTH_UNAVAILABLE', 'Write access unavailable');
+        return editable && access === 'writable';
+      }
       return {
         credentialKind: 'mcp' as const, credentialId: id, credentialRevision: row.credentialRevision,
         authUserId: row.authUserId, appUserId: row.appUserId, workspaceId, allows,
@@ -214,6 +276,9 @@ export function createMcpCredentials({ db, authority, resources }: {
           binding.action !== 'project.write') throw new DesignAccessError('INSUFFICIENT_SCOPE', 'Write tool required');
       if (![credentialId, credentialRevision, authUserId, appUserId, workspaceId, workspaceMemberId, projectId]
         .every(validId)) unauthorized();
+      const state = transactions.getStore();
+      if (state?.active && state.db === db && state.pending.has(credentialId)) unauthorized();
+      // Append sets the transaction timeout before locking the project, request and finally the PAT.
       // Evaluate the volatile clock outside the locking subquery, after any wait for a competing revoke.
       const { rows: [row] } = await tx.query<{ can_write: boolean }>(`WITH locked AS MATERIALIZED (
         SELECT can_write, credential_revision, revoked_at, expires_at FROM design_mcp_credentials
