@@ -187,20 +187,26 @@ it('retries a busy cancellation with the original id without resubmitting the qu
   expect(screen.getByText('Canceled')).toBeTruthy();
 });
 
-it.each(['start', 'poll'])('explains a quota refusal on %s without retrying the operation', async stage => {
+it.each(['start', 'poll', 'read', 'cancel'])('explains a quota refusal on %s without retrying the operation', async stage => {
   vi.useFakeTimers();
   const client = api();
-  if (stage === 'start') client.startPilotRun.mockRejectedValueOnce(
-    new DesignCloudApiError(402, 'QUOTA_EXCEEDED', 'private detail', false, false));
+  const quota = new DesignCloudApiError(402, 'QUOTA_EXCEEDED', 'private detail', false, false);
+  if (stage === 'start') client.startPilotRun.mockRejectedValueOnce(quota);
+  else if (stage === 'read') client.getPilotRun.mockRejectedValueOnce(quota);
+  else if (stage === 'cancel') client.cancelPilotRun.mockRejectedValueOnce(quota);
   else client.getPilotRun.mockImplementationOnce(async (_, requestId) => ({
     requestId, state: 'failed', reason: 'quota_exceeded',
   }));
   render(editor(client));
   await send();
+  if (stage === 'cancel') await act(async () => { fireEvent.click(button('Cancel')); });
   await act(() => vi.advanceTimersByTimeAsync(5000));
   expect(screen.getByText('The current model has no available allowance.')).toBeTruthy();
   expect(screen.queryByText('private detail')).toBeNull();
   expect(client.startPilotRun).toHaveBeenCalledTimes(1);
-  expect(client.getPilotRun).toHaveBeenCalledTimes(stage === 'poll' ? 1 : 0);
+  expect(client.getPilotRun).toHaveBeenCalledTimes(stage === 'poll' || stage === 'read' ? 1 : 0);
+  expect(client.cancelPilotRun).toHaveBeenCalledTimes(stage === 'cancel' ? 1 : 0);
+  expect(screen.getByRole('textbox').hasAttribute('disabled')).toBe(false);
+  expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
   expect(Object.values(sessionStorage)).toHaveLength(0);
 });

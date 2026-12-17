@@ -103,7 +103,7 @@ export function CloudPilotSession({ client, project, enabled, children }: Props)
         // must keep the same stop intent and id until the server can accept it.
         setRun(previous => previous ?? { requestId, state: 'queued' });
         timer.current = setTimeout(() => void request(action === 'cancel' ? 'cancel' : 'read', requestId, busyRetries + 1), 1500 * 2 ** busyRetries);
-      } else if ([401, 403, 404, 410].includes(status) || (action === 'start' && status >= 400 && status < 500)) {
+      } else if ([401, 402, 403, 404, 410].includes(status) || (action === 'start' && status >= 400 && status < 500)) {
         remember(key);
         setRun(undefined);
         setError(status === 402 ? 'quota' : status === 401 || status === 403 ? 'denied' : 'failed');
