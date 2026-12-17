@@ -8,7 +8,7 @@ describe('community destinations', () => {
     if (locale === 'zh-CN' || locale === 'zh-TW') {
       expect(entry).toEqual({
         platform: 'feishu',
-        href: 'https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=a38j32fc-756c-4d02-846b-53356fee12a7',
+        href: 'https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=693u7bdb-f9f2-42b3-8622-03c0ce94e9c2',
       });
     } else {
       expect(entry).toEqual({ platform: 'discord', href: 'https://discord.gg/mHAjSMV6gz' });
