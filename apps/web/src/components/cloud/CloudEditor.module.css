@@ -102,3 +102,30 @@
 .badges { display: flex; flex-wrap: wrap; gap: 6px; }
 .badge { min-width: 0; border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; }
 .row.notice button { border-radius: 999px; }
+
+.visualPanel { display: flex; flex-direction: column; gap: 12px; }
+.visualHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.visualBody { display: flex; flex-direction: column; gap: 10px; }
+.visualEmpty { margin: 8px 0; opacity: .75; line-height: 1.5; }
+.visualElHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.visualElLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; font-weight: 600; }
+.visualBreadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; }
+.visualBreadcrumb button { padding: 2px 6px; font-size: 12px; border-radius: 6px; }
+.visualCrumb { display: inline-flex; align-items: center; gap: 4px; }
+.visualCrumbCurrent { font-weight: 600; opacity: .85; }
+.visualField { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.visualField textarea, .visualField select {
+  width: 100%; border-radius: 8px; border: 1px solid var(--border, #8885); padding: 6px 8px;
+  background: var(--bg-panel, white); color: inherit; font: inherit;
+}
+.visualField textarea { resize: vertical; cursor: text; }
+.visualGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.visualFull { grid-column: 1 / -1; }
+.colorRow { display: flex; align-items: center; gap: 6px; }
+.colorRow input[type="color"] { width: 34px; min-width: 34px; height: 32px; padding: 2px; cursor: pointer; }
+.visualError { margin: 0; color: var(--red, #f04142); font-size: 12px; }
+.conflictBox { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 8px; border: 1px solid var(--amber, #ff7528); background: var(--amber-bg, #e3a42324); }
+.conflictBox p { margin: 0; font-size: 12px; }
+.visualFooter { display: flex; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border, #8885); }
+.visualFooter .primary { background: var(--text, #222); color: var(--bg-panel, white); }
+.commentSection { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border, #8885); }

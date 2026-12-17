@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useI18n } from '../i18n';
 import type { CloudCommentController } from './useCloudComments';
 import { cloudLabels } from '../collab/cloud-labels';
+import { getCloudVisualEditCopy } from '../components/cloud/visual-edit-copy';
 import styles from '../collab/CloudActions.module.css';
 
 // Cloud comments belong to the project, independently of any local chat thread.
@@ -22,6 +23,7 @@ export function CloudComments(props: CloudCommentController) {
 function CommentsDialog({ comments, pending, error, refresh, mutate, canComment, close }: CloudCommentController & { close: () => void }) {
   const { locale, t } = useI18n();
   const [, , resolve, resolved] = cloudLabels[locale];
+  const pendingReviewLabel = getCloudVisualEditCopy(locale).pendingReview;
   const dialog = useRef<HTMLDialogElement>(null);
   const [editing, setEditing] = useState<string>();
   const [draft, setDraft] = useState('');
@@ -47,6 +49,7 @@ function CommentsDialog({ comments, pending, error, refresh, mutate, canComment,
     {comments?.map(row => <article key={row.commentId}>
       <strong dir="auto">{row.authorDisplayName}</strong>
       {row.filePath && <small> · <bdi>{row.filePath}</bdi></small>}
+      {row.status === 'pending_review' && <span> · {pendingReviewLabel}</span>}
       {row.status === 'resolved' && <span> · {resolved}</span>}
       <p dir="auto">{row.body}</p>
       {row.canManage === true && !editing && <>
@@ -54,7 +57,7 @@ function CommentsDialog({ comments, pending, error, refresh, mutate, canComment,
           setEditing(row.commentId);
           setDraft(row.body);
         }}>{t('common.edit')}</button>
-        {row.status === 'open' && <button type="button" className={styles.action} disabled={pending}
+        {row.status !== 'resolved' && <button type="button" className={styles.action} disabled={pending}
           onClick={() => mutate(row.commentId, 'resolve')}>{resolve}</button>}
         <button type="button" className={styles.action} disabled={pending}
           onClick={() => mutate(row.commentId, 'delete')}>{t('common.delete')}</button>

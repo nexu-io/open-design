@@ -180,23 +180,38 @@ export interface DesignSnapshotResult {
   version: DesignVersionRecord;
 }
 
+export type DesignCommentStatus = 'open' | 'pending_review' | 'resolved';
+
 export interface DesignCommentInput {
   body: string;
   filePath?: string;
   anchor?: Record<string, unknown>;
+  previewDataUrl?: string;
 }
 
-export interface DesignCommentRecord extends Required<DesignCommentInput> {
+export interface DesignCommentRecord {
   projectId: string;
   commentId: string;
   authorMemberId: string;
   authorAppUserId: string;
   authorDisplayName: string;
-  status: 'open' | 'resolved';
+  filePath: string;
+  anchor: Record<string, unknown>;
+  body: string;
+  status: DesignCommentStatus;
   shelfRevision: string | null;
+  sourceRevision?: string | null;
+  hasPreview?: boolean;
+  previewUrl?: string;
+  isStale?: boolean;
   createdAt: string;
   updatedAt: string;
   canManage: boolean;
+}
+
+export interface DesignCommentBatchStatusResult {
+  updatedIds: string[];
+  comments: DesignCommentRecord[];
 }
 
 export interface DesignPublicationRecord {
@@ -429,6 +444,10 @@ export function createDesignCloudClient(workspaceId: string, dev?: { userId: str
       json<DesignCommentRecord>(project(id) + '/comments', 'POST', { ...input, workspaceId }),
     updateComment: (id: string, commentId: string, input: Partial<Pick<DesignCommentRecord, 'body' | 'status'>>) =>
       json<DesignCommentRecord>(project(id) + '/comments/' + segment(commentId), 'PATCH', { ...input, workspaceId }),
+    batchUpdateCommentsStatus: (id: string, input: { commentIds: string[]; status: DesignCommentStatus }) =>
+      json<DesignCommentBatchStatusResult>(project(id) + '/comments/batch-status', 'PATCH', { ...input, workspaceId }),
+    buildCommentPreviewUrl: (id: string, commentId: string) =>
+      (workbenchHost()?.apiPrefix ?? '') + scoped(project(id) + '/comments/' + segment(commentId) + '/preview'),
     deleteComment: (id: string, commentId: string) =>
       json<{ commentId: string }>(scoped(project(id) + '/comments/' + segment(commentId)), 'DELETE'),
     buildExportUrl: (id: string, options: DesignExportOptions) => (workbenchHost()?.apiPrefix ?? '') + exportPath(id, options),
