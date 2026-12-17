@@ -213,10 +213,22 @@ export function createApp(
       const result = await readiness(probes);
       return send(result.ok ? 200 : 503, result);
     }
-    if (design && (path.startsWith('/api/design/') || path.startsWith('/api/workspaces/'))) {
+    // Header-authenticated dev browsers need the same bootstrap as OIDC browsers.
+    const devBootstrap = !auth && get && process.env.AUTH_MODE === 'dev' &&
+      process.env.ALLOW_INSECURE_DEV_AUTH === 'true' && req.headers['x-dev-user-id'] &&
+      req.headers['x-dev-workspace-id'] && (path === '/auth/session' || path === '/api/workspace/context');
+    if (design && (devBootstrap || path.startsWith('/api/design/') || path.startsWith('/api/workspaces/'))) {
       try {
         const browser = await auth?.browserWorkspace(req);
         const authorize = await design.bindAuthorize(req, browser);
+        if (devBootstrap) {
+          const { context } = await authorize({
+            operation: 'workspace.read', workspaceId: String(req.headers['x-dev-workspace-id']),
+          });
+          return send(200, path === '/auth/session'
+            ? { authenticated: true, mode: 'dev' }
+            : { context: { workspaceId: context.workspaceId } });
+        }
         const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
 
         const read = get && /^\/api\/design\/projects\/([^/]+)\/(versions|file)$/.exec(path);

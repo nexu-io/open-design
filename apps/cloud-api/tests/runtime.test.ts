@@ -126,6 +126,27 @@ test('runtime mounts design routes only with DB and Shelf, including dev denial 
   assert.equal((await fetch(url, { headers: { 'x-dev-unauthenticated': '1' } })).status, 401);
 });
 
+test('dev browser bootstrap requires explicit identity and workspace authorization', async t => {
+  const runtime = createRuntimeFromEnv({ ...dev, ...configured });
+  t.after(runtime.close);
+  const headers = { 'x-dev-user-id': 'u', 'x-dev-workspace-id': 'w', 'x-dev-role': 'viewer' };
+  const base = await listen(t, createApp(undefined, createProbes({}), runtime.design));
+  const session = base + '/auth/session';
+  const original = process.env;
+  try {
+    process.env = { ...original, ...dev, ALLOW_INSECURE_DEV_AUTH: 'false' };
+    assert.equal((await fetch(session, { headers })).status, 404);
+    process.env.ALLOW_INSECURE_DEV_AUTH = 'true';
+    assert.equal((await fetch(session)).status, 404);
+    assert.deepEqual(await (await fetch(session, { headers })).json(), { authenticated: true, mode: 'dev' });
+    const context = base + '/api/workspace/context';
+    assert.deepEqual(await (await fetch(context, { headers })).json(), { context: ws });
+    assert.equal((await fetch(context, { headers: { ...headers, 'x-dev-auth': 'deny' } })).status, 403);
+  } finally {
+    process.env = original;
+  }
+});
+
 test('PG runtime uses one client per transaction and releases after commit or rollback', async () => {
   const events: string[] = [];
   const db = createPgDesignDatabase({ connect: async () => ({

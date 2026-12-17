@@ -47,6 +47,13 @@ describe('cloud runtime', () => {
     check('/api/auth/session');
   });
 
+  it('opens the authorized workspace for a dev browser session', async () => {
+    const session = { authenticated: true, mode: 'dev' };
+    send.mockResolvedValueOnce(Response.json(session)).mockResolvedValueOnce(Response.json({ context: { workspaceId } }));
+    expect(await resolveDesignCloudRuntime()).toEqual({ session, workspaceId });
+    check('/api/workspace/context');
+  });
+
   it('does not turn a cloud auth outage into a local session', async () => {
     send.mockResolvedValueOnce(Response.json({ error: 'AUTH_UNAVAILABLE' }, { status: 503 }));
     await expect(resolveDesignCloudRuntime()).rejects.toMatchObject({ code: 'AUTH_UNAVAILABLE', retryable: true });

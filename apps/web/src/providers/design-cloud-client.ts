@@ -160,7 +160,7 @@ export interface DesignExportOptions {
 }
 
 export interface DesignAuthSession {
-  mode: 'oidc';
+  mode: 'oidc' | 'dev';
   authenticated: boolean;
 }
 
@@ -218,7 +218,7 @@ export async function getDesignAuthSession(): Promise<DesignAuthSession | null> 
   for (const path of ['/auth/session', '/api/auth/session']) {
     try {
       const session = await json<DesignAuthSession>(path);
-      if (session?.mode === 'oidc' && typeof session.authenticated === 'boolean') return session;
+      if ((session?.mode === 'oidc' || session?.mode === 'dev') && typeof session.authenticated === 'boolean') return session;
     } catch (error) {
       if (error instanceof DesignCloudApiError && error.status !== 404) throw error;
       if (!(error instanceof DesignCloudApiError || error instanceof SyntaxError)) return null;
