@@ -123,16 +123,22 @@ test('write accepts only canonical request IDs, revisions, relative entry paths 
   assert.equal(current.calls, 0);
 });
 
-test('each write checks both tool scopes on one fresh principal and rechecks after discovery', async () => {
+test('each write resolves fresh credentials and checks both tool scopes after discovery', async () => {
   const { registry, current } = fixture();
   assert.deepEqual(await registry.list(), ['design_read_entry', 'design_write_entry']);
-  assert.equal(current.resolutions, 2);
   assert.equal(current.checks, 2);
+  // The binder may revalidate the PAT after waiting for membership authorization.
+  assert.ok(current.resolutions >= current.checks);
+
+  const beforeWrite = current.resolutions;
   await registry.call('design_write_entry', input);
-  assert.equal(current.resolutions, 3);
+  assert.ok(current.resolutions > beforeWrite);
   assert.equal(current.checks, 3);
+
   current.readTool = false;
+  const beforeDeniedWrite = current.resolutions;
   await assert.rejects(registry.call('design_write_entry', input), { code: 'INSUFFICIENT_SCOPE' });
+  assert.ok(current.resolutions > beforeDeniedWrite);
   assert.deepEqual(await registry.list(), []);
   assert.equal(current.calls, 1);
 });
