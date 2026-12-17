@@ -2,6 +2,7 @@ import { createPrivatePreview } from './private-preview.js';
 import { transferRemovedMemberProjects } from '../collab/transfer.js';
 import type { TransactionalDb } from '../db/types.js';
 import { createAmrAuthority } from './amr-authority.js';
+import { createMcpCredentials, revokeMemberCredentials } from './mcp-credentials.js';
 import { createRemovalReconciler } from './member-removals.js';
 import type { MemberChange } from './members.js';
 import { createDesignMetering } from './metering.js';
@@ -19,6 +20,8 @@ export function createDesignIntegration(env: NodeJS.ProcessEnv, db: Transactiona
   const serviceToken = env.OPENDESIGN_PILOT_SERVICE_TOKEN;
   const authority = origin && internalToken ? createAmrAuthority({ origin, internalToken }) : undefined;
   const resources = createProjectAccess(db);
+  const mcpCredentials = authority && (env.AUTH_MODE || 'oidc') === 'oidc' && env.DESIGN_EXTERNAL_MCP_ENABLED === 'true'
+    ? createMcpCredentials({ db, authority, resources }) : undefined;
   const secret = env.DESIGN_PRIVATE_PREVIEW_SECRET;
   const preview = authority && secret ? createPrivatePreview({ db, authority, secret }) : undefined;
   const pilot = origin && internalToken && authority
@@ -29,6 +32,10 @@ export function createDesignIntegration(env: NodeJS.ProcessEnv, db: Transactiona
 
   async function onMemberChange(event: MemberChange) {
     // AMR already applied the change. Never encourage the caller to replay a completed removal.
+    if (mcpCredentials) {
+      await revokeMemberCredentials(db, event.workspaceId, event.memberId, event.appUserId)
+        .catch(() => console.warn('MCP credential revocation needs reconciliation'));
+    }
     const checked = await pilot?.revocation.handle(event);
     if (checked && (checked.cancelFailed || checked.unavailable)) {
       console.warn('Task cancellation needs reconciliation');
@@ -52,6 +59,7 @@ export function createDesignIntegration(env: NodeJS.ProcessEnv, db: Transactiona
 
   // Resolve the hook at delivery time so the runtime's persistent Pilot cleanup runs first.
   const integration = {
+    ...(mcpCredentials && { mcpCredentials }),
     pilot, preview, bindTool, bindBuiltinTool, onMemberChange,
     reconcileMemberRemovals: createRemovalReconciler(db, authority, (event): Promise<void> => integration.onMemberChange(event)),
   };
