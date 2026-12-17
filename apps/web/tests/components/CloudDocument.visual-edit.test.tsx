@@ -144,7 +144,11 @@ function makeHarness(overrides: {
     refresh: vi.fn(),
     canComment: projectMode === 'editable',
     mutate: vi.fn(),
+    batchSetStatus: vi.fn().mockResolvedValue([]),
     save: vi.fn().mockResolvedValue(null),
+    getPreviewUrl: vi.fn(() => undefined),
+    workspaceId: 'ws-1',
+    projectId: 'proj-1',
     remove: vi.fn().mockResolvedValue(false),
     pending: false,
     error: undefined,
@@ -517,5 +521,152 @@ describe('CloudDocument visual editing (WP2)', () => {
       URL.createObjectURL = origCreateObjectURL;
       URL.revokeObjectURL = origRevokeObjectURL;
     }
+  });
+
+  it('supports WP3 canvas annotation (element + region box + pen strokes), PNG preview upload, live pins, and broken-anchor detection', async () => {
+    const h = makeHarness();
+    h.comments.comments = [
+      {
+        projectId: 'proj-1',
+        commentId: 'pin-valid',
+        authorMemberId: 'm-1',
+        authorAppUserId: 'u-1',
+        authorDisplayName: 'Ada',
+        filePath: 'index.html',
+        anchor: { selector: '#title', elementId: 'title', label: 'Hello Cloud', position: { x: 10, y: 20, width: 120, height: 30 } },
+        body: 'Valid pin',
+        status: 'open',
+        shelfRevision: '1',
+        createdAt: '',
+        updatedAt: '',
+        canManage: true,
+      },
+      {
+        projectId: 'proj-1',
+        commentId: 'pin-broken',
+        authorMemberId: 'm-1',
+        authorAppUserId: 'u-1',
+        authorDisplayName: 'Sam',
+        filePath: 'index.html',
+        anchor: { selector: '#deleted-old-node', elementId: 'deleted-old-node', label: 'Removed', position: { x: 0, y: 0, width: 40, height: 20 } },
+        body: 'Old version pin',
+        status: 'open',
+        shelfRevision: '0',
+        createdAt: '',
+        updatedAt: '',
+        canManage: true,
+      },
+    ];
+    (h.comments.save as ReturnType<typeof vi.fn>).mockResolvedValue({
+      id: 'c-created',
+      projectId: 'proj-1',
+      conversationId: '',
+      filePath: 'index.html',
+      elementId: 'title',
+      selector: '#title',
+      label: 'Hello Cloud',
+      text: 'Hello Cloud',
+      htmlHint: 'text',
+      position: { x: 0, y: 0, width: 100, height: 30 },
+      note: 'Updated note',
+      status: 'open',
+      createdAt: 0,
+      updatedAt: 0,
+      cloudCanManage: true,
+    });
+
+    const onPinClick = vi.fn();
+    const onBrokenAnchorsChange = vi.fn();
+    const capturePreview = vi.fn().mockResolvedValue('data:image/png;base64,iVBORw0KGgo=');
+
+    render(
+      <I18nProvider initial="en">
+        <CloudDocument
+          controller={h.controller}
+          state={h.state}
+          cloud={h.cloud}
+          fileName="index.html"
+          onSelectFile={vi.fn()}
+          source={false}
+          onSourceChange={vi.fn()}
+          comments={h.comments}
+          onReload={h.onReload}
+          path="index.html"
+          manifest={MANIFEST}
+          historical={false}
+          inspect={false}
+          annotate={true}
+          onPinClick={onPinClick}
+          onBrokenAnchorsChange={onBrokenAnchorsChange}
+          capturePreview={capturePreview}
+        />
+      </I18nProvider>,
+    );
+
+    const iframe = (await screen.findByTitle('Preview')) as HTMLIFrameElement;
+    const doc = mountFakeIframeDoc(iframe, INITIAL_HTML);
+
+    // 1. Valid pin renders on canvas while broken anchor is reported without throwing
+    const validPin = await screen.findByTestId('cloud-canvas-pin-pin-valid');
+    expect(screen.queryByTestId('cloud-canvas-pin-pin-broken')).toBeNull();
+    expect(onBrokenAnchorsChange).toHaveBeenCalledWith(new Set(['pin-broken']));
+
+    fireEvent.click(validPin);
+    expect(onPinClick).toHaveBeenCalledWith('pin-valid');
+
+    // 2. Element annotation captures PNG preview and calls comments.save
+    clickInsideIframe(doc, doc.getElementById('title')!);
+    const composer = await screen.findByTestId('cloud-annotate-composer');
+    expect(composer).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('New canvas comment'), { target: { value: 'Enlarge hero title' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+    await waitFor(() => expect(h.comments.save).toHaveBeenCalledTimes(1));
+    expect(capturePreview).toHaveBeenCalledTimes(1);
+    expect((h.comments.save as ReturnType<typeof vi.fn>).mock.calls[0]![5]).toMatchObject({
+      previewDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+    });
+
+    // 3. Box region annotation creates anchorExtra.region + scroll + viewport (normalized SVG viewBox)
+    fireEvent.click(screen.getByRole('button', { name: 'Box' }));
+    const svg = await screen.findByTestId('cloud-annotate-svg-overlay');
+    expect(svg.getAttribute('viewBox')).toBe('0 0 1 1');
+    vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue({
+      left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600, x: 0, y: 0, toJSON: () => {},
+    });
+    fireEvent.pointerDown(svg, { clientX: 50, clientY: 60, pointerId: 1, button: 0, pointerType: 'mouse' });
+    fireEvent.pointerMove(svg, { clientX: 250, clientY: 180, pointerId: 1 });
+    // Composer stays hidden while actively dragging (zero layout shift!)
+    expect(screen.queryByTestId('cloud-annotate-composer')).toBeNull();
+    fireEvent.pointerUp(svg, { clientX: 250, clientY: 180, pointerId: 1 });
+    fireEvent.change(await screen.findByLabelText('New canvas comment'), { target: { value: 'Tighten card padding' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+    await waitFor(() => expect(h.comments.save).toHaveBeenCalledTimes(2));
+    expect((h.comments.save as ReturnType<typeof vi.fn>).mock.calls[1]![5]).toMatchObject({
+      previewDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+      anchorExtra: expect.objectContaining({
+        region: expect.objectContaining({ width: expect.any(Number), height: expect.any(Number) }),
+        scroll: { x: 0, y: 120 },
+      }),
+    });
+
+    // 4. Pen draw annotation hides composer mid-stroke and saves cleanly even when preview capture returns undefined
+    capturePreview.mockResolvedValueOnce(undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Draw' }));
+    const penSvg = await screen.findByTestId('cloud-annotate-svg-overlay');
+    vi.spyOn(penSvg, 'getBoundingClientRect').mockReturnValue({
+      left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600, x: 0, y: 0, toJSON: () => {},
+    });
+    fireEvent.pointerDown(penSvg, { clientX: 80, clientY: 120, pointerId: 2, button: 0, pointerType: 'mouse' });
+    expect(screen.queryByTestId('cloud-annotate-composer')).toBeNull();
+    fireEvent.pointerMove(penSvg, { clientX: 160, clientY: 180, pointerId: 2 });
+    fireEvent.pointerUp(penSvg, { clientX: 160, clientY: 180, pointerId: 2 });
+    fireEvent.change(await screen.findByLabelText('New canvas comment'), { target: { value: 'Align logo curve' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+    await waitFor(() => expect(h.comments.save).toHaveBeenCalledTimes(3));
+    const penOpts = (h.comments.save as ReturnType<typeof vi.fn>).mock.calls[2]![5];
+    expect(penOpts.previewDataUrl).toBeUndefined();
+    expect(penOpts.anchorExtra.annotation.marks).toHaveLength(1);
+    expect(penOpts.anchorExtra.annotation.marks[0].kind).toBe('pen');
+    expect(penOpts.anchorExtra.scroll).toEqual({ x: 0, y: 120 });
   });
 });

@@ -1,8 +1,17 @@
 import {
   forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState,
+  type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { renderMarkdownToSafeHtml } from '../../artifacts/markdown';
 import { cloudProjectAccess } from '../../collab/cloud-project';
+import {
+  captureCloudPreviewPng,
+  readCloudCommentAnchorMeta,
+  sanitizePenMarks,
+  type CloudCommentBox,
+  type CloudCommentPenMark,
+} from '../../comments/cloud-comment-handoff';
+import { getCloudCommentStreamCopy } from '../../comments/cloud-comments-copy';
 import {
   applyVisualPatchToElement,
   applyVisualPatchToHtml,
@@ -27,7 +36,12 @@ import {
   type StagedCloudVisualAsset,
 } from '../../edit-mode/cloud-visual-engine';
 import { useI18n } from '../../i18n';
-import { DesignCloudApiError, type DesignManifestFile } from '../../providers/design-cloud-client';
+import {
+  DesignCloudApiError,
+  type DesignCommentRecord,
+  type DesignCommentStatus,
+  type DesignManifestFile,
+} from '../../providers/design-cloud-client';
 import type { PreviewCommentTarget } from '../../types';
 import type { CloudEditorProps } from '../FileViewer';
 import {
@@ -48,15 +62,42 @@ import { CloudVisualEditPanel, type CloudVisualApplyOptions } from './CloudVisua
 import { editorCopy } from './editor-copy';
 import styles from './CloudEditor.module.css';
 
+export interface CloudLocateRequest {
+  commentId: string;
+  filePath: string;
+  selector: string;
+  elementId?: string;
+  seq: number;
+}
+
+interface CanvasPinLayout {
+  commentId: string;
+  index: number;
+  x: number;
+  y: number;
+  status: DesignCommentStatus;
+  label: string;
+}
+
 interface Props extends CloudEditorProps {
   path: string;
   manifest: DesignManifestFile[];
   versionId?: string;
   historical: boolean;
   inspect: boolean;
+  annotate?: boolean;
+  focusedCommentId?: string | null;
+  locateRequest?: CloudLocateRequest | null;
+  onPinClick?: (commentId: string) => void;
+  onBrokenAnchorsChange?: (brokenIds: Set<string>) => void;
+  capturePreview?: (
+    iframe: HTMLIFrameElement | null,
+    highlight?: { box?: CloudCommentBox; marks?: CloudCommentPenMark[] },
+  ) => Promise<string | undefined>;
 }
 
 type VisualShortcutAction = 'save' | 'undo' | 'redo';
+type AnnotateTool = 'element' | 'region' | 'pen';
 
 interface CloudPreviewHandle {
   applyLivePatch(
@@ -65,7 +106,12 @@ interface CloudPreviewHandle {
     patch: CloudVisualPatch,
   ): { applied: boolean; element: CloudVisualSelectedElement | null };
   selectElement(selector: string, elementId?: string): CloudVisualSelectedElement | null;
+  locateElement(request: CloudLocateRequest): boolean;
+  clearLocatedOutline(): void;
+  getElementRect(selector: string, elementId?: string): CloudCommentBox | undefined;
+  getScrollPosition(): { x: number; y: number };
   getScrollY(): number;
+  getIframe(): HTMLIFrameElement | null;
 }
 
 function toCommentTarget(path: string, el: CloudVisualSelectedElement): PreviewCommentTarget {
@@ -82,10 +128,14 @@ function toCommentTarget(path: string, el: CloudVisualSelectedElement): PreviewC
 
 export function CloudDocument(props: Props) {
   const {
-    controller, state, cloud, path, manifest, versionId, historical, source, inspect, comments, onReload,
-    agentBusy = false,
+    controller, state, cloud, path, manifest, versionId, historical, source, inspect,
+    annotate = false, focusedCommentId = null, locateRequest = null,
+    onPinClick, onBrokenAnchorsChange, capturePreview = captureCloudPreviewPng,
+    comments, onReload, agentBusy = false,
   } = props;
   const { t, locale } = useI18n();
+  const commentCopy = getCloudCommentStreamCopy(locale);
+
   const [text, setText] = useState<string>();
   const [history, setHistory] = useState<CloudVisualHistory>();
   const [previewMarkup, setPreviewMarkup] = useState<string>();
@@ -98,14 +148,31 @@ export function CloudDocument(props: Props) {
   const [visual, setVisual] = useState(false);
   const [selected, setSelected] = useState<CloudVisualSelectedElement | null>(null);
   const [note, setNote] = useState('');
+  const [submittingVisualNote, setSubmittingVisualNote] = useState(false);
   const [attempt, retry] = useState(0);
   const [stagedAssets, setStagedAssets] = useState<Map<string, StagedCloudVisualAsset>>(() => new Map());
+
+  // WP3 canvas annotation state (normalized 0..1 coordinates so stage resize never distorts marks)
+  const [annotateTool, setAnnotateTool] = useState<AnnotateTool>('element');
+  const [annotateNote, setAnnotateNote] = useState('');
+  const [submittingAnnotation, setSubmittingAnnotation] = useState(false);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [draftRegionNorm, setDraftRegionNorm] = useState<CloudCommentBox | null>(null);
+  const [draftMarks, setDraftMarks] = useState<CloudCommentPenMark[]>([]);
+  const [canvasPins, setCanvasPins] = useState<CanvasPinLayout[]>([]);
+
+  const stageRef = useRef<HTMLDivElement>(null);
+  const dragOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const activePenPointsRef = useRef<Array<{ x: number; y: number }> | null>(null);
+  const lastPenPxRef = useRef<{ x: number; y: number } | null>(null);
 
   const previewRef = useRef<CloudPreviewHandle>(null);
   const stagedAssetsRef = useRef<Map<string, StagedCloudVisualAsset>>(stagedAssets);
   stagedAssetsRef.current = stagedAssets;
   const latestTextRef = useRef(text);
   latestTextRef.current = text;
+  const activePathRef = useRef(path);
+  activePathRef.current = path;
 
   const file = manifest.find(item => item.path === path)!;
   const html = /\.html?$/i.test(path);
@@ -124,6 +191,36 @@ export function CloudDocument(props: Props) {
     ? parseSketchWorkspaceDocument(text) : null), [path, text]);
   const preview = html || markdown;
   const showVisualPanel = inspect && !source && html;
+  const showAnnotateControls = annotate && !source && html && !historical && comments.canComment;
+  const interactiveElementPick = showVisualPanel || (showAnnotateControls && annotateTool === 'element');
+
+  const fileComments = useMemo(
+    () => (historical ? [] : (comments.comments ?? []).filter(row => row.filePath === path)),
+    [comments.comments, path, historical],
+  );
+
+  // Unconditionally reset transient annotation drafts on file switch or leaving annotate mode.
+  useEffect(() => {
+    setDraftRegionNorm(null);
+    setDraftMarks([]);
+    setAnnotateNote('');
+    setIsDrawing(false);
+    dragOriginRef.current = null;
+    activePenPointsRef.current = null;
+    lastPenPxRef.current = null;
+  }, [showAnnotateControls, path]);
+
+  const previewReady = text !== undefined && previewMarkup !== undefined && Boolean(history);
+  useEffect(() => {
+    if (!locateRequest || !previewReady) return;
+    previewRef.current?.locateElement(locateRequest);
+  }, [locateRequest, previewReady]);
+
+  useEffect(() => {
+    if (!focusedCommentId && !interactiveElementPick) {
+      previewRef.current?.clearLocatedOutline();
+    }
+  }, [focusedCommentId, interactiveElementPick]);
 
   useEffect(() => {
     if (binary) return;
@@ -274,7 +371,6 @@ export function CloudDocument(props: Props) {
     setText(nextHistory.present);
     setRestoreScrollY(previewRef.current?.getScrollY());
     setPreviewMarkup(nextHistory.present);
-    // Increment reload sequence so iframe always reloads even if returning to initial previewMarkup.
     setPreviewReloadSeq(n => n + 1);
     setPanelSyncVersion(n => n + 1);
     controller.setDirty(isVisualHistoryDirty(nextHistory));
@@ -310,7 +406,6 @@ export function CloudDocument(props: Props) {
     setText(reset.present);
     setRestoreScrollY(previewRef.current?.getScrollY());
     setPreviewMarkup(reset.present);
-    // Force iframe remount so live DOM mutations made since initial load are completely reverted.
     setPreviewReloadSeq(n => n + 1);
     setPanelSyncVersion(n => n + 1);
     setSelected(prev => inspectElementInHtml(reset.present, prev));
@@ -379,6 +474,193 @@ export function CloudDocument(props: Props) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [inspect, source, html, writable, handleVisualShortcut]);
 
+  const handlePinsLayout = useCallback((pins: CanvasPinLayout[], brokenIds: Set<string>) => {
+    setCanvasPins(pins);
+    onBrokenAnchorsChange?.(brokenIds);
+  }, [onBrokenAnchorsChange]);
+
+  const getStageRelativePoint = useCallback((event: ReactPointerEvent<SVGSVGElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const width = Math.max(1, rect.width);
+    const height = Math.max(1, rect.height);
+    const x = Math.max(0, Math.min(width, event.clientX - rect.left));
+    const y = Math.max(0, Math.min(height, event.clientY - rect.top));
+    return { x, y, nx: x / width, ny: y / height, width, height };
+  }, []);
+
+  const handleOverlayPointerDown = useCallback((event: ReactPointerEvent<SVGSVGElement>) => {
+    if (!showAnnotateControls || (annotateTool !== 'region' && annotateTool !== 'pen')) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    const pt = getStageRelativePoint(event);
+    setIsDrawing(true);
+    if (annotateTool === 'region') {
+      dragOriginRef.current = { x: pt.nx, y: pt.ny };
+      setDraftRegionNorm({ x: pt.nx, y: pt.ny, width: 0, height: 0 });
+    } else if (annotateTool === 'pen') {
+      const first = { x: pt.nx, y: pt.ny };
+      activePenPointsRef.current = [first];
+      lastPenPxRef.current = { x: pt.x, y: pt.y };
+      setDraftMarks(prev => [...prev, { kind: 'pen', points: [first] }]);
+    }
+  }, [showAnnotateControls, annotateTool, getStageRelativePoint]);
+
+  const handleOverlayPointerMove = useCallback((event: ReactPointerEvent<SVGSVGElement>) => {
+    const pt = getStageRelativePoint(event);
+    if (annotateTool === 'region' && dragOriginRef.current) {
+      const origin = dragOriginRef.current;
+      setDraftRegionNorm({
+        x: Math.min(origin.x, pt.nx),
+        y: Math.min(origin.y, pt.ny),
+        width: Math.abs(pt.nx - origin.x),
+        height: Math.abs(pt.ny - origin.y),
+      });
+    } else if (annotateTool === 'pen' && activePenPointsRef.current) {
+      const lastPx = lastPenPxRef.current;
+      if (lastPx && Math.hypot(pt.x - lastPx.x, pt.y - lastPx.y) < 2) return;
+      lastPenPxRef.current = { x: pt.x, y: pt.y };
+      activePenPointsRef.current.push({ x: pt.nx, y: pt.ny });
+      const snapshot = [...activePenPointsRef.current];
+      setDraftMarks(prev => {
+        if (prev.length === 0) return [{ kind: 'pen', points: snapshot }];
+        return [...prev.slice(0, -1), { kind: 'pen', points: snapshot }];
+      });
+    }
+  }, [annotateTool, getStageRelativePoint]);
+
+  const handleOverlayPointerUp = useCallback((event: ReactPointerEvent<SVGSVGElement>) => {
+    const pt = getStageRelativePoint(event);
+    setIsDrawing(false);
+    if (annotateTool === 'region' && dragOriginRef.current) {
+      dragOriginRef.current = null;
+      setDraftRegionNorm(prev => (
+        prev && prev.width * pt.width >= 6 && prev.height * pt.height >= 6 ? prev : null
+      ));
+    } else if (annotateTool === 'pen' && activePenPointsRef.current) {
+      activePenPointsRef.current = null;
+      lastPenPxRef.current = null;
+      setDraftMarks(prev => sanitizePenMarks(prev));
+    }
+  }, [annotateTool, getStageRelativePoint]);
+
+  const getStageViewport = useCallback(() => {
+    const iframe = previewRef.current?.getIframe() ?? null;
+    const stageRect = stageRef.current?.getBoundingClientRect();
+    const width = Math.max(1, Math.round(iframe?.clientWidth || stageRect?.width || 1024));
+    const height = Math.max(1, Math.round(iframe?.clientHeight || stageRect?.height || 640));
+    return { iframe, width, height };
+  }, []);
+
+  const draftRegionPx = useMemo<CloudCommentBox | null>(() => {
+    if (!draftRegionNorm) return null;
+    const stageRect = stageRef.current?.getBoundingClientRect();
+    const vw = Math.max(1, Math.round(previewRef.current?.getIframe()?.clientWidth || stageRect?.width || 800));
+    const vh = Math.max(1, Math.round(previewRef.current?.getIframe()?.clientHeight || stageRect?.height || 600));
+    return {
+      x: Math.round(draftRegionNorm.x * vw),
+      y: Math.round(draftRegionNorm.y * vh),
+      width: Math.round(draftRegionNorm.width * vw),
+      height: Math.round(draftRegionNorm.height * vh),
+    };
+  }, [draftRegionNorm]);
+
+  const hasAnnotateAnchor = showAnnotateControls && !isDrawing && (
+    (annotateTool === 'element' && Boolean(selected))
+    || (annotateTool === 'region' && Boolean(draftRegionNorm))
+    || (annotateTool === 'pen' && draftMarks.length > 0)
+  );
+
+  const submitAnnotatedComment = useCallback(async () => {
+    if (!showAnnotateControls || submittingAnnotation || !annotateNote.trim()) return;
+    const submitPath = path;
+    const { iframe, width: vw, height: vh } = getStageViewport();
+    const scrollPos = previewRef.current?.getScrollPosition() ?? { x: 0, y: 0 };
+
+    let target: PreviewCommentTarget | null = null;
+    let highlightBox: CloudCommentBox | undefined;
+    let highlightMarks: CloudCommentPenMark[] | undefined;
+    const anchorExtra: Record<string, unknown> = {
+      viewport: { width: vw, height: vh },
+      scroll: scrollPos,
+    };
+
+    if (annotateTool === 'element' && selected) {
+      const liveRect = previewRef.current?.getElementRect(selected.selector, selected.elementId) ?? selected.rect;
+      target = { ...toCommentTarget(submitPath, selected), position: liveRect };
+      highlightBox = liveRect;
+    } else if (annotateTool === 'region' && draftRegionNorm) {
+      const regionBox: CloudCommentBox = {
+        x: Math.round(draftRegionNorm.x * vw),
+        y: Math.round(draftRegionNorm.y * vh),
+        width: Math.round(draftRegionNorm.width * vw),
+        height: Math.round(draftRegionNorm.height * vh),
+      };
+      target = {
+        filePath: submitPath,
+        selector: 'body',
+        elementId: `region-${regionBox.x}-${regionBox.y}`,
+        label: `${commentCopy.modeRegion} (${regionBox.width}×${regionBox.height})`,
+        text: '',
+        htmlHint: 'region',
+        position: regionBox,
+      };
+      highlightBox = regionBox;
+      anchorExtra.region = regionBox;
+    } else if (annotateTool === 'pen' && draftMarks.length > 0) {
+      const cleanMarks = sanitizePenMarks(draftMarks);
+      if (cleanMarks.length === 0) return;
+      const firstPt = cleanMarks[0]!.points[0]!;
+      const box: CloudCommentBox = {
+        x: Math.round(firstPt.x * vw),
+        y: Math.round(firstPt.y * vh),
+        width: 24,
+        height: 24,
+      };
+      target = {
+        filePath: submitPath,
+        selector: 'body',
+        elementId: `draw-${box.x}-${box.y}`,
+        label: `${commentCopy.modePen} (${cleanMarks.length})`,
+        text: '',
+        htmlHint: 'drawing',
+        position: box,
+      };
+      highlightMarks = cleanMarks;
+      anchorExtra.annotation = { marks: cleanMarks };
+    }
+    if (!target) return;
+
+    setSubmittingAnnotation(true);
+    try {
+      const previewDataUrl = await capturePreview(iframe, {
+        ...(highlightBox && { box: highlightBox }),
+        ...(highlightMarks && { marks: highlightMarks }),
+      });
+      if (activePathRef.current !== submitPath) return;
+      const saved = await comments.save(
+        target,
+        annotateNote,
+        false,
+        undefined,
+        undefined,
+        { previewDataUrl, anchorExtra },
+      );
+      if (saved) {
+        setAnnotateNote('');
+        setDraftRegionNorm(null);
+        setDraftMarks([]);
+        onPinClick?.(saved.id);
+      }
+    } finally {
+      setSubmittingAnnotation(false);
+    }
+  }, [
+    showAnnotateControls, submittingAnnotation, annotateNote, annotateTool, selected,
+    draftRegionNorm, draftMarks, path, getStageViewport, commentCopy.modeRegion, commentCopy.modePen,
+    capturePreview, comments, onPinClick,
+  ]);
+
   if (binary) {
     const url = controller.buildFileUrl(path, { versionId });
     return (
@@ -416,6 +698,43 @@ export function CloudDocument(props: Props) {
     <>
       <div className={styles.surface}>
         {error && <div role="alert" className={styles.notice}>{error}</div>}
+        {showAnnotateControls && (
+          <div className={styles.annotateBar} data-testid="cloud-annotate-toolbar">
+            <div className={styles.row} role="group" aria-label={commentCopy.annotate}>
+              {([
+                ['element', commentCopy.modeElement],
+                ['region', commentCopy.modeRegion],
+                ['pen', commentCopy.modePen],
+              ] as const).map(([tool, label]) => (
+                <button
+                  key={tool}
+                  type="button"
+                  aria-pressed={annotateTool === tool}
+                  onClick={() => {
+                    setAnnotateTool(tool);
+                    setDraftRegionNorm(null);
+                    setDraftMarks([]);
+                    setIsDrawing(false);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+              {(draftRegionNorm || draftMarks.length > 0) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraftRegionNorm(null);
+                    setDraftMarks([]);
+                  }}
+                >
+                  {commentCopy.clearDrawing}
+                </button>
+              )}
+            </div>
+            <small>{commentCopy.annotateHint}</small>
+          </div>
+        )}
         {sketch && writable && !source ? (
           <SketchEditor
             fileName={path}
@@ -427,24 +746,142 @@ export function CloudDocument(props: Props) {
             onSave={scene => save(scene ? serializeExcalidrawSketchScene(scene, path) : text, true)}
           />
         ) : preview && !source ? (
-          <CloudPreview
-            ref={previewRef}
-            {...props}
-            markup={markdown ? renderMarkdownToSafeHtml(previewMarkup) : previewMarkup}
-            reloadSeq={previewReloadSeq}
-            stagedAssets={stagedAssets}
-            getStagedAsset={getStagedAsset}
-            selectedSelector={selected?.selector}
-            selectedElementId={selected?.elementId}
-            restoreScrollY={restoreScrollY}
-            onSyncPreviewMarkup={syncPreviewMarkupToLatest}
-            onShortcut={handleVisualShortcut}
-            onSelect={(element, fromHydration) => {
-              setSelected(withCleanImageSrc(element));
-              setPanelSyncVersion(n => n + 1);
-              if (!fromHydration) setNote('');
-            }}
-          />
+          <div ref={stageRef} className={styles.stage}>
+            <CloudPreview
+              ref={previewRef}
+              {...props}
+              inspect={interactiveElementPick}
+              fileComments={fileComments}
+              markup={markdown ? renderMarkdownToSafeHtml(previewMarkup) : previewMarkup}
+              reloadSeq={previewReloadSeq}
+              stagedAssets={stagedAssets}
+              getStagedAsset={getStagedAsset}
+              selectedSelector={selected?.selector}
+              selectedElementId={selected?.elementId}
+              restoreScrollY={restoreScrollY}
+              onSyncPreviewMarkup={syncPreviewMarkupToLatest}
+              onShortcut={handleVisualShortcut}
+              onPinsLayout={handlePinsLayout}
+              onSelect={(element, fromHydration) => {
+                setSelected(withCleanImageSrc(element));
+                setPanelSyncVersion(n => n + 1);
+                if (!fromHydration) setNote('');
+              }}
+            />
+
+            {html && !historical && canvasPins.length > 0 && (
+              <div className={styles.pinLayer} aria-label={commentCopy.title}>
+                {canvasPins.map(pin => (
+                  <button
+                    key={pin.commentId}
+                    type="button"
+                    data-testid={`cloud-canvas-pin-${pin.commentId}`}
+                    title={pin.label}
+                    className={[
+                      styles.pinMarker,
+                      pin.status === 'pending_review' ? styles.pinMarkerPending : '',
+                      pin.status === 'resolved' ? styles.pinMarkerResolved : '',
+                      focusedCommentId === pin.commentId ? styles.pinMarkerFocused : '',
+                    ].filter(Boolean).join(' ')}
+                    style={{ left: `${pin.x}px`, top: `${pin.y}px` }}
+                    onClick={() => onPinClick?.(pin.commentId)}
+                  >
+                    {pin.index}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {showAnnotateControls && (annotateTool === 'region' || annotateTool === 'pen') && (
+              <svg
+                className={styles.annotateOverlay}
+                data-testid="cloud-annotate-svg-overlay"
+                viewBox="0 0 1 1"
+                preserveAspectRatio="none"
+                onPointerDown={handleOverlayPointerDown}
+                onPointerMove={handleOverlayPointerMove}
+                onPointerUp={handleOverlayPointerUp}
+                onPointerCancel={handleOverlayPointerUp}
+              >
+                {draftRegionNorm && draftRegionNorm.width > 0 && draftRegionNorm.height > 0 && (
+                  <rect
+                    x={draftRegionNorm.x}
+                    y={draftRegionNorm.y}
+                    width={draftRegionNorm.width}
+                    height={draftRegionNorm.height}
+                    fill="rgba(34, 197, 94, 0.14)"
+                    stroke="#22c55e"
+                    strokeWidth={2}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                )}
+                {draftMarks.map((mark, idx) => (
+                  <polyline
+                    key={idx}
+                    points={mark.points.map(pt => `${pt.x.toFixed(4)},${pt.y.toFixed(4)}`).join(' ')}
+                    fill="none"
+                    stroke="#22c55e"
+                    strokeWidth={3}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                ))}
+              </svg>
+            )}
+
+            {hasAnnotateAnchor && (
+              <form
+                className={styles.annotateComposer}
+                data-testid="cloud-annotate-composer"
+                onSubmit={event => {
+                  event.preventDefault();
+                  void submitAnnotatedComment();
+                }}
+              >
+                <div className={styles.row}>
+                  <strong>{commentCopy.addCommentTitle}</strong>
+                  <span className={styles.badge}>
+                    {annotateTool === 'element' && selected
+                      ? `<${selected.tagName}> ${selected.label}`
+                      : annotateTool === 'region' && draftRegionPx
+                        ? `${commentCopy.modeRegion} ${draftRegionPx.width}×${draftRegionPx.height}`
+                        : `${commentCopy.modePen} (${draftMarks.length})`}
+                  </span>
+                </div>
+                <textarea
+                  aria-label={commentCopy.addCommentTitle}
+                  placeholder={commentCopy.commentPlaceholder}
+                  rows={2}
+                  dir="auto"
+                  disabled={submittingAnnotation || comments.pending}
+                  value={annotateNote}
+                  onChange={e => setAnnotateNote(e.target.value)}
+                />
+                <div className={styles.row}>
+                  <button
+                    type="submit"
+                    className={styles.primary}
+                    disabled={!annotateNote.trim() || submittingAnnotation || comments.pending}
+                  >
+                    {submittingAnnotation ? commentCopy.submittingComment : commentCopy.submitComment}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submittingAnnotation}
+                    onClick={() => {
+                      setAnnotateNote('');
+                      setDraftRegionNorm(null);
+                      setDraftMarks([]);
+                      if (annotateTool === 'element') setSelected(null);
+                    }}
+                  >
+                    {commentCopy.cancel}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
         ) : (
           <textarea
             className={styles.source}
@@ -462,7 +899,8 @@ export function CloudDocument(props: Props) {
             }}
           />
         )}
-        {writable && !showVisualPanel && (
+
+        {writable && !showVisualPanel && !showAnnotateControls && (
           <div className={`${styles.toolbar} ${styles.row}`}>
             <span className={styles.fill} />
             <button
@@ -508,13 +946,36 @@ export function CloudDocument(props: Props) {
                   <input
                     aria-label={t('chat.comments.placeholder')}
                     value={note}
+                    disabled={submittingVisualNote || comments.pending}
                     onChange={event => setNote(event.target.value)}
                   />
                   <button
                     type="button"
-                    disabled={!note.trim() || comments.pending}
+                    disabled={!note.trim() || submittingVisualNote || comments.pending}
                     onClick={async () => {
-                      if (await comments.save(commentTarget, note, false)) setNote('');
+                      if (submittingVisualNote || !selected) return;
+                      const submitPath = path;
+                      setSubmittingVisualNote(true);
+                      try {
+                        const { iframe, width: vw, height: vh } = getStageViewport();
+                        const liveRect = previewRef.current?.getElementRect(selected.selector, selected.elementId)
+                          ?? selected.rect;
+                        const scrollPos = previewRef.current?.getScrollPosition() ?? { x: 0, y: 0 };
+                        const previewDataUrl = await capturePreview(iframe, { box: liveRect });
+                        if (activePathRef.current !== submitPath) return;
+                        if (await comments.save(
+                          { ...commentTarget, position: liveRect },
+                          note,
+                          false,
+                          undefined,
+                          undefined,
+                          { previewDataUrl, anchorExtra: { viewport: { width: vw, height: vh }, scroll: scrollPos } },
+                        )) {
+                          setNote('');
+                        }
+                      } finally {
+                        setSubmittingVisualNote(false);
+                      }
                     }}
                   >
                     {t('chat.comments.add')}
@@ -532,6 +993,7 @@ export function CloudDocument(props: Props) {
 interface CloudPreviewProps extends Props {
   markup: string;
   reloadSeq: number;
+  fileComments: DesignCommentRecord[];
   stagedAssets: Map<string, StagedCloudVisualAsset>;
   getStagedAsset: (projectPath: string) => StagedCloudVisualAsset | undefined;
   selectedSelector?: string;
@@ -539,6 +1001,7 @@ interface CloudPreviewProps extends Props {
   restoreScrollY?: number;
   onSyncPreviewMarkup: () => void;
   onShortcut: (action: VisualShortcutAction) => void;
+  onPinsLayout: (pins: CanvasPinLayout[], brokenIds: Set<string>) => void;
   onSelect: (target: CloudVisualSelectedElement, fromHydration?: boolean) => void;
 }
 
@@ -564,8 +1027,9 @@ function positionOutline(box: HTMLDivElement | null, target: Element | null) {
 
 const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function CloudPreview(
   {
-    markup, reloadSeq, stagedAssets, getStagedAsset, controller, manifest, versionId, path, inspect,
-    selectedSelector, selectedElementId, restoreScrollY, onSyncPreviewMarkup, onShortcut, onSelect,
+    markup, reloadSeq, fileComments, stagedAssets, getStagedAsset, controller, manifest, versionId,
+    path, inspect, selectedSelector, selectedElementId, restoreScrollY,
+    onSyncPreviewMarkup, onShortcut, onPinsLayout, onSelect,
   },
   ref,
 ) {
@@ -574,7 +1038,10 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
   const hoverBoxRef = useRef<HTMLDivElement | null>(null);
   const selectBoxRef = useRef<HTMLDivElement | null>(null);
   const selectedElRef = useRef<Element | null>(null);
+  const locatedElRef = useRef<Element | null>(null);
+  const pendingLocateRef = useRef<CloudLocateRequest | null>(null);
   const cleanupListenersRef = useRef<(() => void) | null>(null);
+  const lastPinsSignatureRef = useRef('');
 
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
@@ -582,8 +1049,14 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
   onShortcutRef.current = onShortcut;
   const onSyncPreviewMarkupRef = useRef(onSyncPreviewMarkup);
   onSyncPreviewMarkupRef.current = onSyncPreviewMarkup;
+  const onPinsLayoutRef = useRef(onPinsLayout);
+  onPinsLayoutRef.current = onPinsLayout;
+  const fileCommentsRef = useRef(fileComments);
+  fileCommentsRef.current = fileComments;
   const inspectRef = useRef(inspect);
   inspectRef.current = inspect;
+  const pathRef = useRef(path);
+  pathRef.current = path;
 
   const paths = useMemo(() => new Set(manifest.map(item => item.path)), [manifest]);
   const effectivePaths = useMemo(() => {
@@ -616,7 +1089,6 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
       } catch { /* Keep the original pinned stylesheet URL if rewriting fails. */ }
     })).then(() => {
       if (!abort.signal.aborted) {
-        // Flush any 60fps live edits into previewMarkup in the same batch before srcDoc reloads.
         onSyncPreviewMarkupRef.current();
         setStylesheets(urls);
       }
@@ -628,6 +1100,99 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
     cleanupListenersRef.current?.();
     cleanupListenersRef.current = null;
   }, []);
+
+  const recomputePins = useCallback((doc: Document | null | undefined) => {
+    if (!doc || doc.URL !== 'about:srcdoc') return;
+    const iframe = iframeRef.current;
+    const win = iframe?.contentWindow;
+    const vw = Math.max(1, iframe?.clientWidth || win?.innerWidth || 1024);
+    const vh = Math.max(1, iframe?.clientHeight || win?.innerHeight || 640);
+    const curScrollX = win?.scrollX ?? 0;
+    const curScrollY = win?.scrollY ?? 0;
+
+    const pins: CanvasPinLayout[] = [];
+    const broken = new Set<string>();
+    const list = fileCommentsRef.current;
+
+    list.forEach((row, idx) => {
+      const meta = readCloudCommentAnchorMeta(row);
+      if (meta.region) {
+        const scaleX = meta.viewport ? vw / meta.viewport.width : 1;
+        const scaleY = meta.viewport ? vh / meta.viewport.height : 1;
+        const savedScrollX = meta.scroll?.x ?? 0;
+        const savedScrollY = meta.scroll?.y ?? 0;
+        const rawX = (meta.region.x + meta.region.width) * scaleX - (curScrollX - savedScrollX);
+        const rawY = meta.region.y * scaleY - (curScrollY - savedScrollY);
+        if (rawX < -24 || rawX > vw + 24 || rawY < -24 || rawY > vh + 24) return;
+        pins.push({
+          commentId: row.commentId,
+          index: idx + 1,
+          x: Math.max(12, Math.min(Math.max(12, vw - 12), Math.round(rawX))),
+          y: Math.max(12, Math.min(Math.max(12, vh - 12), Math.round(rawY))),
+          status: row.status,
+          label: meta.label || row.body.slice(0, 48),
+        });
+        return;
+      }
+      if (meta.hasMarks && meta.position) {
+        const scaleX = meta.viewport ? vw / meta.viewport.width : 1;
+        const scaleY = meta.viewport ? vh / meta.viewport.height : 1;
+        const savedScrollX = meta.scroll?.x ?? 0;
+        const savedScrollY = meta.scroll?.y ?? 0;
+        const rawX = meta.position.x * scaleX - (curScrollX - savedScrollX);
+        const rawY = meta.position.y * scaleY - (curScrollY - savedScrollY);
+        if (rawX < -24 || rawX > vw + 24 || rawY < -24 || rawY > vh + 24) return;
+        pins.push({
+          commentId: row.commentId,
+          index: idx + 1,
+          x: Math.max(12, Math.min(Math.max(12, vw - 12), Math.round(rawX))),
+          y: Math.max(12, Math.min(Math.max(12, vh - 12), Math.round(rawY))),
+          status: row.status,
+          label: meta.label || row.body.slice(0, 48),
+        });
+        return;
+      }
+      if (!meta.selector || meta.selector === 'body') return;
+      const target = resolveVisualTarget(doc, meta.selector, meta.elementId);
+      if (!target) {
+        broken.add(row.commentId);
+        return;
+      }
+      const rect = typeof target.getBoundingClientRect === 'function'
+        ? target.getBoundingClientRect()
+        : { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+      const hasLiveBox = rect.width > 0 || rect.height > 0;
+      if (hasLiveBox) {
+        // Hide pins whose anchored element has scrolled completely out of the visible viewport.
+        if (rect.bottom < 0 || rect.top > vh || rect.right < 0 || rect.left > vw) return;
+      }
+      const rawX = hasLiveBox
+        ? rect.left + rect.width - 4
+        : (meta.position?.x ?? 24) + (meta.position?.width ?? 0);
+      const rawY = hasLiveBox
+        ? rect.top + 4
+        : (meta.position?.y ?? 24);
+      pins.push({
+        commentId: row.commentId,
+        index: idx + 1,
+        x: Math.max(12, Math.min(Math.max(12, vw - 12), Math.round(rawX))),
+        y: Math.max(12, Math.min(Math.max(12, vh - 12), Math.round(rawY))),
+        status: row.status,
+        label: meta.label || row.body.slice(0, 48),
+      });
+    });
+
+    const sig = JSON.stringify([pins, [...broken].sort()]);
+    if (sig !== lastPinsSignatureRef.current) {
+      lastPinsSignatureRef.current = sig;
+      onPinsLayoutRef.current(pins, broken);
+    }
+  }, []);
+
+  // Recompute pins whenever comments for this file change.
+  useEffect(() => {
+    recomputePins(iframeRef.current?.contentDocument);
+  }, [fileComments, recomputePins]);
 
   const resolveLiveImageSrc = useCallback((rawSrc: string) => {
     if (!rawSrc || /^data:/i.test(rawSrc)) return rawSrc;
@@ -664,6 +1229,20 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
     }
   }, []);
 
+  const applyLocateInDoc = useCallback((doc: Document, request: CloudLocateRequest): boolean => {
+    if (doc.URL !== 'about:srcdoc' || request.filePath !== pathRef.current) return false;
+    const target = resolveVisualTarget(doc, request.selector, request.elementId);
+    if (!target) return false;
+    if (typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    locatedElRef.current = target;
+    ensureOutlines(doc);
+    positionOutline(selectBoxRef.current, target);
+    recomputePins(doc);
+    return true;
+  }, [ensureOutlines, recomputePins]);
+
   useImperativeHandle(ref, () => ({
     applyLivePatch(selector, elementId, patch) {
       const doc = iframeRef.current?.contentDocument;
@@ -674,11 +1253,14 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
       if (!ok) return { applied: false, element: null };
       if (patch.delete) {
         selectedElRef.current = null;
+        locatedElRef.current = null;
         positionOutline(selectBoxRef.current, null);
+        recomputePins(doc);
         return { applied: true, element: null };
       }
       selectedElRef.current = target;
       positionOutline(selectBoxRef.current, target);
+      recomputePins(doc);
       return { applied: true, element: describeVisualElement(target, doc) };
     },
     selectElement(selector, elementId) {
@@ -687,22 +1269,61 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
       const target = resolveVisualTarget(doc, selector, elementId);
       if (!target) return null;
       selectedElRef.current = target;
+      locatedElRef.current = null;
       ensureOutlines(doc);
       positionOutline(selectBoxRef.current, target);
       return describeVisualElement(target, doc);
+    },
+    locateElement(request) {
+      const doc = iframeRef.current?.contentDocument;
+      if (!doc || doc.URL !== 'about:srcdoc' || request.filePath !== pathRef.current) {
+        // Defer until iframe onLoad completes (e.g. when returning from Source view or switching files).
+        pendingLocateRef.current = request;
+        return false;
+      }
+      pendingLocateRef.current = null;
+      return applyLocateInDoc(doc, request);
+    },
+    clearLocatedOutline() {
+      locatedElRef.current = null;
+      pendingLocateRef.current = null;
+      if (!inspectRef.current) {
+        positionOutline(selectBoxRef.current, null);
+      }
+    },
+    getElementRect(selector, elementId) {
+      const doc = iframeRef.current?.contentDocument;
+      if (!doc || doc.URL !== 'about:srcdoc') return undefined;
+      const target = resolveVisualTarget(doc, selector, elementId);
+      if (!target || typeof target.getBoundingClientRect !== 'function') return undefined;
+      const r = target.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    },
+    getScrollPosition() {
+      const doc = iframeRef.current?.contentDocument;
+      if (!doc || doc.URL !== 'about:srcdoc') return { x: 0, y: 0 };
+      return {
+        x: iframeRef.current?.contentWindow?.scrollX ?? 0,
+        y: iframeRef.current?.contentWindow?.scrollY ?? 0,
+      };
     },
     getScrollY() {
       const doc = iframeRef.current?.contentDocument;
       if (!doc || doc.URL !== 'about:srcdoc') return 0;
       return iframeRef.current?.contentWindow?.scrollY ?? 0;
     },
-  }), [resolveLiveImageSrc, ensureOutlines]);
+    getIframe() {
+      return iframeRef.current;
+    },
+  }), [resolveLiveImageSrc, ensureOutlines, recomputePins, applyLocateInDoc]);
 
-  // Hide outlines when leaving inspect mode and restore selection box when re-entering.
+  // Hide outlines when leaving inspect/element-pick mode and restore when re-entering.
   useEffect(() => {
     if (!inspect) {
       positionOutline(hoverBoxRef.current, null);
-      positionOutline(selectBoxRef.current, null);
+      if (!locatedElRef.current) {
+        positionOutline(selectBoxRef.current, null);
+      }
       return;
     }
     const doc = iframeRef.current?.contentDocument;
@@ -741,6 +1362,8 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
         hoverBoxRef.current = null;
         selectBoxRef.current = null;
         selectedElRef.current = null;
+        locatedElRef.current = null;
+        lastPinsSignatureRef.current = '';
 
         if (restoreScrollY && iframe.contentWindow && typeof iframe.contentWindow.scrollTo === 'function') {
           iframe.contentWindow.scrollTo(0, restoreScrollY);
@@ -755,11 +1378,19 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
             if (hydrated) onSelectRef.current(hydrated, true);
           }
         }
+        if (pendingLocateRef.current && pendingLocateRef.current.filePath === pathRef.current) {
+          const deferred = pendingLocateRef.current;
+          pendingLocateRef.current = null;
+          applyLocateInDoc(doc, deferred);
+        }
+        recomputePins(doc);
 
         const syncOutlinePosition = () => {
-          if (inspectRef.current && selectedElRef.current) {
-            positionOutline(selectBoxRef.current, selectedElRef.current);
+          const activeTarget = inspectRef.current ? selectedElRef.current : locatedElRef.current;
+          if (activeTarget) {
+            positionOutline(selectBoxRef.current, activeTarget);
           }
+          recomputePins(doc);
         };
         const win = iframe.contentWindow;
         if (win && typeof win.addEventListener === 'function') {
@@ -804,11 +1435,18 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
           // Always block link navigation inside the sandboxed srcdoc preview so the iframe
           // cannot escape `about:srcdoc` into same-origin host routes.
           click.preventDefault();
-          if (!inspectRef.current) return;
+          if (!inspectRef.current) {
+            if (locatedElRef.current) {
+              locatedElRef.current = null;
+              positionOutline(selectBoxRef.current, null);
+            }
+            return;
+          }
           const raw = click.target as Element | null;
           const target = normalizeVisualTarget(raw);
           if (!target || target === doc.body || target === doc.documentElement || !doc.body.contains(target)) return;
           selectedElRef.current = target;
+          locatedElRef.current = null;
           ensureOutlines(doc);
           positionOutline(selectBoxRef.current, target);
           const described = describeVisualElement(target, doc);

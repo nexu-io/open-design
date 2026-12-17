@@ -2191,6 +2191,7 @@ export function CloudProjectView({ viewer: Viewer, projectAuthorizationKey, ...p
   const { client, project, onForkSuccess } = props.cloud;
   const { projectId, currentVersionId } = project;
   const capabilities = cloudProjectAccess(project);
+  const [commentsOpen, setCommentsOpen] = useState(false);
   const comments = useCloudComments({
     client, projectId, canComment: capabilities.canComment, authorityKey: projectAuthorizationKey,
   });
@@ -2198,10 +2199,23 @@ export function CloudProjectView({ viewer: Viewer, projectAuthorizationKey, ...p
     <AppChromeHeader showTrafficSpace={false} onBack={() => navigate({ kind: 'home', view: 'projects' })}
       fork={project.projectMode === 'archived' ? undefined : { client, projectId, sourceVersionId: currentVersionId, canFork: capabilities.canFork,
         canWrite: !capabilities.viewerOnly, onForkSuccess }}
-      actions={<CloudProjectActions {...props.cloud} header comments={comments} />}>
+      actions={
+        <CloudProjectActions
+          {...props.cloud}
+          header
+          comments={comments}
+          commentsOpen={commentsOpen}
+          onOpenComments={() => setCommentsOpen(open => !open)}
+        />
+      }>
       <strong dir="auto">{project.title}</strong>
     </AppChromeHeader>
-    <Viewer {...props} comments={comments} />
+    <Viewer
+      {...props}
+      comments={comments}
+      commentsOpen={commentsOpen}
+      onCommentsOpenChange={setCommentsOpen}
+    />
   </main>;
 }
 
