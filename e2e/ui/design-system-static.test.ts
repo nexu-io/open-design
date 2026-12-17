@@ -1,10 +1,10 @@
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { test, expect } from '@/playwright/suite';
 import { T } from '@/timeouts';
 
-test('[P1] packaged static previews preserve sandboxed modules, CSS and nested navigation', async ({ page }, testInfo) => {
+test('[P1] design-system static previews preserve sandboxed modules, CSS, fonts and nested navigation', async ({ page }, testInfo) => {
   const source = await mkdtemp(join(tmpdir(), 'od-static-preview-'));
   const victimSource = await mkdtemp(join(tmpdir(), 'od-static-victim-'));
   const probeScript = 'const probe=new URL(location.href).searchParams.get("probe");if(probe)fetch(probe,{headers:{"x-od-design-system-preview":"1"}}).then(r=>document.documentElement.dataset.probe=String(r.status)).catch(()=>document.documentElement.dataset.probe="blocked");';
@@ -18,9 +18,9 @@ test('[P1] packaged static previews preserve sandboxed modules, CSS and nested n
     }),
     'preview.html': '<!doctype html><iframe title="Package preview" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" src="system/kit.html" style="width:100%;height:600px"></iframe>',
     'system/kit.html': '<!doctype html><link rel="stylesheet" href="../assets/main.css"><main><h1>Package showcase</h1><button id="ready">Loading module</button><a href="../pages/next.html">Next page</a><a id="popup" target="_blank">Open package popup</a></main><script type="module" src="../assets/main.mjs"></script>',
-    'pages/next.html': '<!doctype html><link rel="stylesheet" href="../assets/main.css"><main><h1>Nested page</h1><button id="ready">Loading module</button><a href="../system/kit.html">Back</a></main><script type="module" src="../assets/main.mjs"></script>',
+    'pages/next.html': '<!doctype html><link rel="stylesheet" href="../assets/main.css"><main><h1 id="heading">Nested page</h1><a href="#heading">Jump to title</a><button id="ready">Loading module</button><a href="../system/kit.html">Back</a></main><script type="module" src="../assets/main.mjs"></script>',
     'components.html': '<!doctype html><h1>Fixture components</h1>',
-    'tokens.css': ':root{--preview-color:rgb(18,35,69)}',
+    'tokens.css': ':root{--preview-color:rgb(18,35,69)} @font-face{font-family:PreviewFixture;src:url("./assets/fixture.woff2")}',
     'assets/main.css': '@import "./nested/theme.css"; h1{color:var(--preview-color)}',
     'assets/nested/theme.css': '@import "../../tokens.css";',
     'assets/main.mjs': `import { label } from "./nested/helper.mjs";const button=document.getElementById("ready");localStorage.setItem("initialized","yes");sessionStorage.setItem("initialized","yes");button.textContent=localStorage.getItem("initialized")==="yes"&&sessionStorage.getItem("initialized")==="yes"?label:"Storage failed";button.onclick=()=>button.textContent="Clicked";${probeScript}`,
@@ -35,6 +35,8 @@ test('[P1] packaged static previews preserve sandboxed modules, CSS and nested n
       await mkdir(join(victimSource, name, '..'), { recursive: true });
       await writeFile(join(victimSource, name), content.replaceAll(basename(source), basename(victimSource)));
     }
+    const font = new URL('../../apps/web/public/remixicon.woff2', import.meta.url);
+    await copyFile(font, join(source, 'assets/fixture.woff2'));
     const installed = await page.request.post('/api/design-systems/install', { data: { source: 'local', path: source } });
     expect(installed.ok(), await installed.text()).toBeTruthy();
     const { designSystem } = await installed.json();
@@ -48,6 +50,7 @@ test('[P1] packaged static previews preserve sandboxed modules, CSS and nested n
     const deniedMint = await page.request.get(staticPath, { headers: { Origin: 'null' } });
     expect(deniedMint.status()).toBe(403);
     expect(moduleResponse.status()).toBe(200);
+    expect(moduleResponse.headers()['content-location']).toBe(new URL(moduleEntry.url()).pathname);
     expect(moduleResponse.headers()['access-control-allow-origin']).toBe('*');
     const deniedRead = await page.request.get(`/api/design-systems/${encodeURIComponent(designSystem.id)}/archive`, { headers: { Origin: 'null' } });
     expect(deniedRead.status()).toBe(403);
@@ -75,6 +78,13 @@ test('[P1] packaged static previews preserve sandboxed modules, CSS and nested n
     await expect(frame.getByRole('heading', { name: 'Nested page' })).toBeVisible();
     await expect(frame.getByRole('button', { name: 'Module ready' })).toBeVisible();
     await expect(frame.getByRole('heading', { name: 'Nested page' })).toHaveCSS('color', 'rgb(18, 35, 69)');
+    const heading = frame.getByRole('heading', { name: 'Nested page' });
+    expect(await heading.evaluate(async (node) => {
+      const fonts = await node.ownerDocument.fonts.load('16px PreviewFixture');
+      return fonts.map((font) => font.status);
+    })).toEqual(['loaded']);
+    await frame.getByRole('link', { name: 'Jump to title' }).click();
+    await expect(frame.locator('h1:target')).toHaveText('Nested page');
     await frame.getByRole('link', { name: 'Back', exact: true }).click();
     await expect(frame.getByRole('heading', { name: 'Package showcase' })).toBeVisible();
     const blockedNavigation = page.waitForResponse((response) => response.url().endsWith(staticPath));

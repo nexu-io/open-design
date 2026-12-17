@@ -3440,9 +3440,17 @@ export function designSystemStaticUrl(
   );
 }
 
-function designSystemResponseUrl(response: Response): string {
+function designSystemShowcaseBase(response: Response, id: string): string {
+  // The packaged protocol follows the redirect internally. Only recover the
+  // root-relative kit URL emitted by this package's static handler.
   const location = response.headers.get('content-location');
-  return location ? new URL(location, response.url).href : response.url;
+  const prefix = `/api/design-systems/${encodeURIComponent(id)}/static/previews/`;
+  if (!location?.startsWith(prefix)) return response.url;
+  const url = new URL(location, response.url);
+  return url.pathname.startsWith(prefix)
+    && /^[A-Za-z0-9_-]+\/files\/system\/kit\.html$/.test(url.pathname.slice(prefix.length))
+    ? url.href
+    : response.url;
 }
 
 export async function fetchDesignSystemStaticText(
@@ -3702,7 +3710,7 @@ export async function fetchDesignSystemShowcase(
       { headers: { ...(workspaceContext ? workspaceProjectHeaders(workspaceContext) : {}), 'x-od-design-system-preview': '1' } },
     );
     if (!resp.ok) return null;
-    return { html: await resp.text(), baseHref: designSystemResponseUrl(resp) };
+    return { html: await resp.text(), baseHref: designSystemShowcaseBase(resp, id) };
   } catch {
     return null;
   }

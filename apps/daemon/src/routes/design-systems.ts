@@ -229,10 +229,12 @@ export function registerDesignSystemRoutes(
     updateUserDesignSystemRevisionStatus,
   } = ctx.designSystems;
   const designSystemGenerationJobs = ctx.generationJobs;
+  // Relative requests do not carry the workspace headers from the first read.
+  // The URL identifies the exact binding to reauthorize on each file request.
   const previewScopes = new Map<string, {
     id: string;
     workspace: { workspaceId: string; workspaceMemberId: string } | null;
-    exactTeam: boolean;
+    bindingResourceId: string;
   }>();
 
   function authorizePreviewEntry(req: Request, res: Response): boolean {
@@ -256,10 +258,10 @@ export function registerDesignSystemRoutes(
   function mintPreviewScope(
     id: string,
     workspace: { workspaceId: string; workspaceMemberId: string } | null,
-    exactTeam: boolean,
+    bindingResourceId: string,
   ): string {
     for (const [scope, entry] of previewScopes) {
-      if (entry.id === id && entry.exactTeam === exactTeam
+      if (entry.id === id && entry.bindingResourceId === bindingResourceId
         && entry.workspace?.workspaceId === workspace?.workspaceId
         && entry.workspace?.workspaceMemberId === workspace?.workspaceMemberId) {
         return scope;
@@ -267,7 +269,7 @@ export function registerDesignSystemRoutes(
     }
     if (previewScopes.size >= 1024) previewScopes.delete(previewScopes.keys().next().value!);
     const scope = randomUUID();
-    previewScopes.set(scope, { id, workspace, exactTeam });
+    previewScopes.set(scope, { id, workspace, bindingResourceId });
     return scope;
   }
 
@@ -801,7 +803,7 @@ export function registerDesignSystemRoutes(
           req.params.id,
           PACKAGED_SHOWCASE_PATH,
           mintPreviewScope(req.params.id, workspaceId && workspaceMemberId
-            ? { workspaceId, workspaceMemberId } : null, storage.exactTeam),
+            ? { workspaceId, workspaceMemberId } : null, storage.bindingResourceId),
           req,
         ));
       }
@@ -832,8 +834,8 @@ export function registerDesignSystemRoutes(
       }
       if (!canonical && !authorizePreviewEntry(req, res)) return;
       const pathScope = scope?.workspace ?? null;
-      if (canonical && ['workspaceId', 'workspaceMemberId'].some((key) => {
-        const expected = pathScope?.[key as keyof NonNullable<typeof pathScope>];
+      if (canonical && (['workspaceId', 'workspaceMemberId'] as const).some((key) => {
+        const expected = pathScope?.[key];
         const header = req.get(key === 'workspaceId' ? 'x-od-workspace-id' : 'x-od-workspace-member-id');
         return (req.query[key] !== undefined && req.query[key] !== expected)
           || (header !== undefined && header !== expected);
@@ -855,7 +857,7 @@ export function registerDesignSystemRoutes(
         ?? designSystemNavigationWorkspaceQuery(scopedRequest)?.workspaceMemberId
         ?? null;
       const storage = resolveDesignSystemStorage(scopedRequest, id, true);
-      if (scope && scope.exactTeam !== storage.exactTeam) {
+      if (scope && scope.bindingResourceId !== storage.bindingResourceId) {
         previewScopes.delete(String(req.params.scope));
         res.status(403).json({ error: 'DESIGN_SYSTEM_PREVIEW_SCOPE_INVALID' });
         return;
@@ -883,7 +885,7 @@ export function registerDesignSystemRoutes(
           id,
           requestedPath,
           mintPreviewScope(id, workspaceId && workspaceMemberId
-            ? { workspaceId, workspaceMemberId } : null, storage.exactTeam),
+            ? { workspaceId, workspaceMemberId } : null, storage.bindingResourceId),
           req,
         ));
         return;
@@ -1084,7 +1086,7 @@ export function registerDesignSystemRoutes(
       // at a design system that no longer exists on disk.
       deleteWorkspaceResourceByResourceId(db, 'design_system', storage.bindingResourceId);
       for (const [scope, entry] of previewScopes) {
-        if (entry.id === id) previewScopes.delete(scope);
+        if (entry.bindingResourceId === storage.bindingResourceId) previewScopes.delete(scope);
       }
       return true;
     } catch (err) {

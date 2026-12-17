@@ -446,6 +446,25 @@ describe('Design System route family exact Workspace authority', () => {
     expect(await response.json()).toMatchObject({ error: 'DESIGN_SYSTEM_PREVIEW_SCOPE_INVALID' });
   });
 
+  it('keeps a same-named Team preview live when another workspace deletes its package', async () => {
+    const { baseUrl, calls } = await startAuthorityServer({ namespacedTeams: true });
+    const root = `${baseUrl}/api/design-systems/${encodeURIComponent(DESIGN_SYSTEM_ID)}`;
+    const url = `${root}/static?path=system%2Fkit.html`;
+    const workspaceB = { workspaceId: 'workspace-b', workspaceMemberId: 'member-b' };
+    const first = await fetch(url, { headers: exactHeaders() });
+    const second = await fetch(`${url}&${new URLSearchParams(workspaceB)}`);
+    expect([first.status, second.status]).toEqual([200, 200]);
+    expect(first.url).not.toBe(second.url);
+    expect((await fetch(root, { method: 'DELETE', headers: exactHeaders() })).status).toBe(204);
+    expect((await fetch(first.url)).status).toBe(403);
+    const asset = await fetch(new URL('../assets/logo.png', second.url), { headers: { Origin: 'null' } });
+    expect(asset.status).toBe(200);
+    expect(calls.static).toHaveBeenLastCalledWith(DESIGN_SYSTEM_ID, 'assets/logo.png', {
+      ...workspaceB,
+      exactTeam: true,
+    });
+  });
+
   it('rejects bound mutations before their first side effect', async () => {
     const { baseUrl, calls } = await startAuthorityServer();
     const requests = [

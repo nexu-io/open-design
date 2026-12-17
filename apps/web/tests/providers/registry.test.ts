@@ -2619,6 +2619,20 @@ describe('design-system showcase document base', () => {
   });
 
 
+  it.each([
+    'od://other/api/design-systems/demo/static/previews/abc/files/system/kit.html',
+    '/api/design-systems/other/static/previews/abc/files/system/kit.html',
+    '/api/design-systems/demo/static/previews/abc/files/../../outside.html',
+    'https://unrelated.example/system/kit.html',
+  ])('ignores Content-Location outside the requested package (%s)', async (location) => {
+    const html = '<p>Showcase</p>';
+    const url = 'od://app/api/design-systems/demo/showcase';
+    const response = new Response(html, { headers: { 'Content-Location': location } });
+    Object.defineProperty(response, 'url', { value: url });
+    vi.stubGlobal('fetch', vi.fn(async () => response));
+    expect(await fetchDesignSystemShowcase('demo')).toEqual({ html, baseHref: url });
+  });
+
   it('retains the final scoped package URL for srcdoc consumers', async () => {
     const html = '<link rel="stylesheet" href="../tokens.css">';
     const baseHref = 'http://localhost/api/design-systems/user%3Ademo/static/previews/opaque-scope/files/system/kit.html';
