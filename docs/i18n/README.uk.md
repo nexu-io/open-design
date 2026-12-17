@@ -103,6 +103,7 @@ OpenDesign — **перший спільний робочий простір і�
 | [GitHub Copilot CLI](https://github.com/features/copilot/cli) | ✅ Підтримується | `od mcp install copilot` |
 | [OpenCode](https://opencode.ai/) | ✅ Підтримується | `od mcp install opencode` |
 | [OpenClaw](https://github.com/openclaw/openclaw) | ✅ Підтримується | `od mcp install openclaw` |
+| [ZCode](https://github.com/zai-org/ZCode) | ✅ Підтримується | `od mcp install zcode` |
 | [Antigravity](https://antigravity.google) | ✅ Підтримується | `od mcp install antigravity` |
 | [Cline](https://github.com/cline/cline) | ✅ Підтримується | `od mcp install cline` |
 | [Trae](https://www.trae.ai/) | ✅ Підтримується | `od mcp install trae` |
@@ -259,7 +260,7 @@ OpenDesign — **перший спільний робочий простір і�
 # One-line install into the agent you're using:
 od mcp install <agent>
 # <agent> = claude | codex | reasonix | raven | cursor | copilot | openclaw | antigravity
-#         | pi | vibe | hermes | cline | kimi | kiro | trae | opencode
+#         | pi | vibe | hermes | cline | kimi | kiro | trae | opencode | zcode
 ```
 
 Потім усередині агента:

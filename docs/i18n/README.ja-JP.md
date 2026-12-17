@@ -103,6 +103,7 @@ OpenDesign は**初の共同作業型AIデザインエージェントワーク�
 | [GitHub Copilot CLI](https://github.com/features/copilot/cli) | ✅ 対応済み | `od mcp install copilot` |
 | [OpenCode](https://opencode.ai/) | ✅ 対応済み | `od mcp install opencode` |
 | [OpenClaw](https://github.com/openclaw/openclaw) | ✅ 対応済み | `od mcp install openclaw` |
+| [ZCode](https://github.com/zai-org/ZCode) | ✅ 対応済み | `od mcp install zcode` |
 | [Antigravity](https://antigravity.google) | ✅ 対応済み | `od mcp install antigravity` |
 | [Cline](https://github.com/cline/cline) | ✅ 対応済み | `od mcp install cline` |
 | [Trae](https://www.trae.ai/) | ✅ 対応済み | `od mcp install trae` |
@@ -259,7 +260,7 @@ GUI を一度も開くことなく OpenDesign を使えます——Claude Code�
 # One-line install into the agent you're using:
 od mcp install <agent>
 # <agent> = claude | codex | reasonix | raven | cursor | copilot | openclaw | antigravity
-#         | pi | vibe | hermes | cline | kimi | kiro | trae | opencode
+#         | pi | vibe | hermes | cline | kimi | kiro | trae | opencode | zcode
 ```
 
 そして、エージェントの内部で:

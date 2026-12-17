@@ -103,6 +103,7 @@ Dieser Ablauf ist offen und erweiterbar. OpenDesign steht unter der Apache-2.0-L
 | [GitHub Copilot CLI](https://github.com/features/copilot/cli) | ✅ Unterstützt | `od mcp install copilot` |
 | [OpenCode](https://opencode.ai/) | ✅ Unterstützt | `od mcp install opencode` |
 | [OpenClaw](https://github.com/openclaw/openclaw) | ✅ Unterstützt | `od mcp install openclaw` |
+| [ZCode](https://github.com/zai-org/ZCode) | ✅ Unterstützt | `od mcp install zcode` |
 | [Antigravity](https://antigravity.google) | ✅ Unterstützt | `od mcp install antigravity` |
 | [Cline](https://github.com/cline/cline) | ✅ Unterstützt | `od mcp install cline` |
 | [Trae](https://www.trae.ai/) | ✅ Unterstützt | `od mcp install trae` |
@@ -259,7 +260,7 @@ Du kannst OpenDesign nutzen, ohne jemals die GUI zu öffnen — rufe es als Skil
 # One-line install into the agent you're using:
 od mcp install <agent>
 # <agent> = claude | codex | reasonix | raven | cursor | copilot | openclaw | antigravity
-#         | pi | vibe | hermes | cline | kimi | kiro | trae | opencode
+#         | pi | vibe | hermes | cline | kimi | kiro | trae | opencode | zcode
 ```
 
 Dann, innerhalb des Agents:

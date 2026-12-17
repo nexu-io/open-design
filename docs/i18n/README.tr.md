@@ -103,6 +103,7 @@ Bu iş akışı açık ve genişletilebilir. OpenDesign, Apache 2.0 lisansıyla 
 | [GitHub Copilot CLI](https://github.com/features/copilot/cli) | ✅ Destekleniyor | `od mcp install copilot` |
 | [OpenCode](https://opencode.ai/) | ✅ Destekleniyor | `od mcp install opencode` |
 | [OpenClaw](https://github.com/openclaw/openclaw) | ✅ Destekleniyor | `od mcp install openclaw` |
+| [ZCode](https://github.com/zai-org/ZCode) | ✅ Destekleniyor | `od mcp install zcode` |
 | [Antigravity](https://antigravity.google) | ✅ Destekleniyor | `od mcp install antigravity` |
 | [Cline](https://github.com/cline/cline) | ✅ Destekleniyor | `od mcp install cline` |
 | [Trae](https://www.trae.ai/) | ✅ Destekleniyor | `od mcp install trae` |
@@ -259,7 +260,7 @@ OpenDesign'ı GUI'yi hiç açmadan kullanabilirsiniz — Claude Code, Codex, Cur
 # One-line install into the agent you're using:
 od mcp install <agent>
 # <agent> = claude | codex | reasonix | raven | cursor | copilot | openclaw | antigravity
-#         | pi | vibe | hermes | cline | kimi | kiro | trae | opencode
+#         | pi | vibe | hermes | cline | kimi | kiro | trae | opencode | zcode
 ```
 
 Ardından, ajanın içinde:

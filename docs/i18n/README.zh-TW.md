@@ -103,6 +103,7 @@ OpenDesign 是**首個協作式 AI 設計 Agent 工作台**。從需求簡述開
 | [GitHub Copilot CLI](https://github.com/features/copilot/cli) | ✅ 已支援 | `od mcp install copilot` |
 | [OpenCode](https://opencode.ai/) | ✅ 已支援 | `od mcp install opencode` |
 | [OpenClaw](https://github.com/openclaw/openclaw) | ✅ 已支援 | `od mcp install openclaw` |
+| [ZCode](https://github.com/zai-org/ZCode) | ✅ 已支援 | `od mcp install zcode` |
 | [Antigravity](https://antigravity.google) | ✅ 已支援 | `od mcp install antigravity` |
 | [Cline](https://github.com/cline/cline) | ✅ 已支援 | `od mcp install cline` |
 | [Trae](https://www.trae.ai/) | ✅ 已支援 | `od mcp install trae` |
@@ -259,7 +260,7 @@ Runtime 定義位於 [`apps/daemon/src/runtimes/defs/`](../../apps/daemon/src/ru
 # One-line install into the agent you're using:
 od mcp install <agent>
 # <agent> = claude | codex | reasonix | raven | cursor | copilot | openclaw | antigravity
-#         | pi | vibe | hermes | cline | kimi | kiro | trae | opencode
+#         | pi | vibe | hermes | cline | kimi | kiro | trae | opencode | zcode
 
 # Hosted equivalent for curl-based setup:
 curl -fsSL https://open-design.ai/install.sh | sh -s <agent>
