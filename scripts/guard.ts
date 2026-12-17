@@ -304,6 +304,70 @@ export async function checkRootPackageManagerLockfiles(root: string = repoRoot):
   return true;
 }
 
+const cloudApiMigrationFilenamePattern = /^(\d{4})_[a-z0-9][a-z0-9_]*\.sql$/;
+
+export async function checkCloudApiMigrations(root: string = repoRoot): Promise<boolean> {
+  const migrationsDir = path.join(root, "apps", "cloud-api", "migrations");
+  let entries;
+  try {
+    entries = await readdir(migrationsDir, { withFileTypes: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return true;
+    }
+    throw error;
+  }
+
+  const sqlFiles = entries
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".sql"))
+    .map((entry) => entry.name)
+    .sort();
+
+  const violations: string[] = [];
+  if (sqlFiles.length === 0) {
+    violations.push("apps/cloud-api/migrations contains no .sql migration files");
+  }
+
+  const seenBySequence = new Map<string, string[]>();
+  for (const file of sqlFiles) {
+    const match = cloudApiMigrationFilenamePattern.exec(file);
+    if (!match) {
+      violations.push(
+        `apps/cloud-api/migrations/${file}: filename must match NNNN_snake_case.sql`,
+      );
+    } else {
+      const sequence = match[1]!;
+      const group = seenBySequence.get(sequence) ?? [];
+      group.push(file);
+      seenBySequence.set(sequence, group);
+    }
+
+    const contents = await readFile(path.join(migrationsDir, file), "utf8");
+    if (!contents.trim()) {
+      violations.push(`apps/cloud-api/migrations/${file}: migration file is empty`);
+    }
+  }
+
+  for (const [sequence, files] of seenBySequence.entries()) {
+    if (files.length > 1) {
+      violations.push(
+        `apps/cloud-api/migrations: duplicate migration sequence ${sequence} (${files.join(", ")})`,
+      );
+    }
+  }
+
+  if (violations.length > 0) {
+    console.error("Cloud API migration check failed:");
+    for (const violation of violations) console.error(`- ${violation}`);
+    return false;
+  }
+
+  console.log(
+    `Cloud API migration check passed: ${sqlFiles.length} SQL migration(s) with unique sequence prefixes.`,
+  );
+  return true;
+}
+
 const sourcePackageManifestRootPaths = ["package.json", "e2e/package.json"];
 const sourcePackageManifestScopedDirectories = ["apps", "packages", "tools"];
 const packageDependencySections = [
@@ -1516,6 +1580,7 @@ async function checkRunStartChokePoint(): Promise<boolean> {
 const checks: GuardCheck[] = [
   { name: "residual JavaScript", run: checkResidualJavaScript },
   { name: "root package-manager lockfile", run: ({ repoRoot: root }) => checkRootPackageManagerLockfiles(root) },
+  { name: "cloud-api migrations", run: ({ repoRoot: root }) => checkCloudApiMigrations(root) },
   { name: "package dependency specs", run: checkPackageDependencySpecs },
   { name: "product neutrality", run: checkProductNeutrality },
   { name: "cross-app imports", run: checkCrossAppImportsOnce },

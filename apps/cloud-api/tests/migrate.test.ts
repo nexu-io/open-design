@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { Client, Pool } from 'pg';
 import { createHash, randomUUID } from 'node:crypto';
 import { createDbArchiveUploadTokenStore } from '../src/archive/tokens.js';
 import { createPgDatabase } from '../src/db/types.js';
-import { migrate } from '../src/db/migrate.js';
+import { listMigrationFiles, migrate } from '../src/db/migrate.js';
 
 test('ordered SQL runs once, rolls back the failed version, and resumes on retry', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'cloud-migrations-'));
@@ -38,6 +39,34 @@ test('ordered SQL runs once, rolls back the failed version, and resumes on retry
   await migrate(db, dir);
   assert.deepEqual(events.filter((e) => e !== 'BEGIN' && e !== 'COMMIT'), ['second']);
   assert.deepEqual([...versions], ['0001.sql', '0002.sql']);
+});
+
+test('rejects duplicate numeric migration prefixes before querying the database', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'cloud-migrations-dup-'));
+  t.after(() => rm(dir, { recursive: true }));
+  await writeFile(join(dir, '0001_init.sql'), 'SELECT 1;');
+  await writeFile(join(dir, '0004_archive_upload_tokens.sql'), 'SELECT 2;');
+  await writeFile(join(dir, '0004_design_project_moves.sql'), 'SELECT 3;');
+  let called = false;
+  const db = {
+    query: (async () => {
+      called = true;
+      return { rowCount: 0 };
+    }) as unknown as Client['query'],
+  };
+  await assert.rejects(migrate(db, dir), /Duplicate migration sequence 0004/);
+  assert.equal(called, false);
+});
+
+test('checked-in migrations use unique four-digit snake_case names and non-empty SQL', async () => {
+  const dir = fileURLToPath(new URL('../migrations/', import.meta.url));
+  const files = await listMigrationFiles(dir);
+  assert.ok(files.length > 0);
+  for (const file of files) {
+    assert.match(file, /^\d{4}_[a-z0-9][a-z0-9_]*\.sql$/);
+    const sql = await readFile(join(dir, file), 'utf8');
+    assert.ok(sql.trim().length > 0, `expected non-empty migration ${file}`);
+  }
 });
 
 test('archive tickets persist only digests and revoke across PostgreSQL pools',

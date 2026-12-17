@@ -350,6 +350,8 @@ jobs:
           pnpm --filter @open-design/launcher test
           pnpm --filter @open-design/sidecar test
           pnpm --filter @open-design/sidecar-proto test
+          pnpm --filter @open-design/cloud-api build
+          pnpm --filter @open-design/cloud-api test
           if [ "${{ fromJSON(needs.plan.outputs.scopes).tools_dev_tests_required }}" = "true" ]; then
             pnpm --filter @open-design/tools-dev test
           fi
