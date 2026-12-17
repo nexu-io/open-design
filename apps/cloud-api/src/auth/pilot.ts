@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { CloudError } from '../contracts/errors.js';
 import type { Queryable } from '../db/types.js';
-import type { Session } from './session.js';
+import { liveBrowserIdentity, type Session } from './session.js';
 import type { DesignAuthContext, DesignBillingScope } from './design-auth-context.js';
 import {
   createDesignAuthorize, DesignAccessError, validId, type DesignAuthority, type DesignPrincipal, type DesignResources,
@@ -67,10 +67,8 @@ export function browserPilotCredential(session: Session, workspaceId: string): D
 export function createBrowserPilotResolver(db: Queryable): DesignPilotOptions['resolveCredential'] {
   return async (id, workspaceId, kind) => {
     if (kind !== 'session' || !validId(id) || !validId(workspaceId)) return null;
-    const { rows } = await db.query<BrowserIdentity>(`SELECT id, auth_user_id AS "authUserId",
-      app_user_id AS "appUserId", credential_revision AS "credentialRevision"
-      FROM design_auth_sessions WHERE id = $1 AND revoked_at IS NULL AND expires_at > NOW()`, [id]);
-    return rows[0] ? browserPrincipal(rows[0], workspaceId) : null;
+    const session = await liveBrowserIdentity(db, id);
+    return session ? browserPrincipal(session, workspaceId) : null;
   };
 }
 

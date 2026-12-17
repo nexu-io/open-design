@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createHash } from 'node:crypto';
 import { createDesignIntegration } from '../src/auth/integration.js';
 import { createDesignPilot } from '../src/auth/pilot.js';
 import { createAmrAuthority } from '../src/auth/amr-authority.js';
@@ -104,6 +105,45 @@ test('media retries use identical payload and caller, with a single idempotency 
   }
 });
 
+test('only video accepts AMR local dispatch receipts with status 200, with the same task and scope checks', async () => {
+  const video = { ...media, operation: 'video' } as const;
+  const queued = { task_id: 'mvt_job', status: 'queued' };
+  const { api, calls } = fixture(Response.json(queued));
+  assert.deepEqual(await api.submitMedia(scope, actor, video), { scope, operation: 'video', taskId: 'mvt_job' });
+  assert.equal(calls.length, 1);
+  for (const [input, receipt] of [[media, queued], [video, { ...queued, workspace_id: 'other' }],
+    [video, { ...queued, status: 'failed' }], [video, { ...queued, task_id: '../invalid' }]] as const) {
+    const invalid = fixture(Response.json(receipt));
+    await assert.rejects(invalid.api.submitMedia(scope, actor, input), { code: 'SERVICE_UNAVAILABLE' });
+    assert.equal(invalid.calls.length, 1);
+  }
+});
+
+test('a truncated video acceptance is recovered once by key without posting again', async () => {
+  const video = { ...media, operation: 'video' } as const;
+  const { api, calls } = fixture(new Response('{"task_id":', { status: 202 }),
+    Response.json({ task_id: 'original', status: 'queued' }));
+  const result = await api.submitMedia(scope, actor, video, async () => scope);
+  assert.equal(result.taskId, 'original');
+  assert.deepEqual(calls.map(c => c.method), ['POST', 'GET']);
+});
+
+test('an uncertain video submission only reads the original receipt, including pending and missing results', async () => {
+  const video = { operation: 'video', payload: { prompt: '雪', model: 'fixture' } } as const;
+  for (const [status, body] of [[409, { error: 'video_submission_pending' }],
+    [404, { error: 'video_submission_not_found' }], [503, {}], [200, { task_id: 'job', status: 'queued', workspaceId: 'other' }]] as const) {
+    const { api, calls } = fixture(new Response(null, { status: 504 }), Response.json(body, { status }));
+    await assert.rejects(api.submitMedia(scope, actor, video, async () => scope), {
+      code: status === 409 ? 'CONFLICT' : 'SERVICE_UNAVAILABLE', details: { outcome: 'unknown' }, retryable: false,
+    });
+    assert.deepEqual(calls.map(c => c.method), ['POST', 'GET']);
+    const fingerprint = createHash('sha256').update(await calls[0]!.text()).digest('hex');
+    assert.equal(calls[1]!.url, origin + '/api/v1/media/videos/tasks?fingerprint=' + fingerprint);
+    assert.equal(calls[1]!.body, null);
+    assert.equal(calls[1]!.headers.get('idempotency-key'), scope.requestId);
+  }
+});
+
 test('media only accepts a writable, matching membership and an unambiguous request', async () => {
   const { api, calls } = fixture();
   for (const changed of [{ appUserId: 'other' }, { workspaceId: 'other' }, { workspaceMemberId: 'other' },
@@ -181,7 +221,7 @@ for (const [operation, path] of [['image', 'images/generations'], ['video', 'vid
         if (outcome === 'declined') return Response.json({}, { status: 402 });
         if (outcome === 'unknown') return Response.json({ error: 'request_state_unknown' }, { status: 409 });
         if (submissions.length === 1) throw new Error('response lost');
-        return accepted();
+        return operation === 'video' ? Response.json({ task_id: 'task-1', status: 'queued' }) : accepted();
       };
       const config = { origin, internalToken: 'internal', fetcher };
       const pilot = createDesignPilot({
@@ -207,12 +247,15 @@ for (const [operation, path] of [['image', 'images/generations'], ['video', 'vid
       }
       assert.equal(submissions.length, outcome === 'replay' ? 2 : outcome === 'locked' ? 0 : 1);
       for (const request of submissions) {
-        assert.equal(request.url, origin + '/api/v1/media/' + path);
+        const lookup = operation === 'video' && request === submissions[1];
+        const query = lookup ? '?fingerprint=' + createHash('sha256').update(body).digest('hex') : '';
+        assert.equal(request.url, origin + '/api/v1/media/' + path + query);
+        assert.equal(request.method, lookup ? 'GET' : 'POST');
         assert.equal(request.headers.get('idempotency-key'), scope.requestId);
         assert.equal(request.headers.get('x-opendesign-user-id'), actor.authUserId);
         assert.equal(request.headers.get('x-workspace-team-id'), scope.workspaceId);
         assert.equal(request.headers.get('x-workspace-member-id'), scope.workspaceMemberId);
-        assert.equal(await request.text(), body);
+        assert.equal(await request.text(), lookup ? '' : body);
       }
     }
   });

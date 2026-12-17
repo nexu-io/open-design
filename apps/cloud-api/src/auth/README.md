@@ -149,9 +149,15 @@ browser payload.
    the original binding and sealed lease as appropriate. The grant service
    requires its own service credential. Keep the lease out of client state,
    logs and project history. Use `pilot.media` for media with a separate
-   request ID and an authorized CLOUD service credential. A lost reply
-   requires reconciliation under the same request ID.
-4. Bind each registered tool with `integration.bindTool(binding, resolver)`.
+   request ID and an authorized CLOUD service credential. Video accepts
+   AMR 200 (local queue) and 202 (provider queue). On a lost response or
+   502/503/504, the adapter rechecks access and reads the original video
+   receipt by key and SHA-256 of the exact request bytes. An unknown result
+   needs reconciliation. Never create another ID to recover it.
+4. For built-ins, use `integration.bindBuiltinTool(binding, policy)` with a
+   server-side registry policy checking the tool and each requested action.
+   The original browser session is reloaded on each check. For external MCP,
+   use `integration.bindTool(binding, resolver)` with the gateway's resolver.
    Resolve the current original credential and its tool restrictions on the
    server. MCP and browser credentials are distinct. Check visibility,
    execution, mount access and final writeback independently.

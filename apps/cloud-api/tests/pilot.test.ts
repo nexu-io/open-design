@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { Client, Pool } from 'pg';
 import { createDesignMetering } from '../src/auth/metering.js';
+import { bindDesignTool, createBuiltinToolResolver } from '../src/auth/tools.js';
 import { postgresSessions } from '../src/auth/session.js';
 import { createPgDatabase } from '../src/db/types.js';
 import { test } from 'node:test';
@@ -220,7 +221,7 @@ test('external MCP cannot resume through a matching browser session ID or gain b
 });
 
 const database = process.env.TEST_DATABASE_URL;
-test('Postgres restores the original browser session despite space selection and rejects replacement, logout and expiry',
+test('Postgres restores the original Pilot and built-in tool session despite space selection and rejects replacement, logout and expiry',
   { skip: !database }, async () => {
     const schema = 'pilot_' + randomUUID().replaceAll('-', '');
     const url = new URL(database!);
@@ -244,13 +245,29 @@ test('Postgres restores the original browser session despite space selection and
           assert.ok(session);
           const binding = await worker.prepare(browserPilotCredential(session, 'team'), operation);
           assert.ok(!JSON.stringify(binding).includes(cookie));
+          let editAllowed = true;
+          const resolveCredential = createBuiltinToolResolver(createPgDatabase(pool), (tool, request) =>
+            tool === 'edit' && (request.action === 'project.read' || (editAllowed && request.action === 'project.write')));
+          assert.equal(await resolveCredential(session.id, 'team', 'mcp'), null);
+          const edit = bindDesignTool({ ...options, resolveCredential }, {
+            source: 'builtin', tool: 'edit', action: 'project.write', projectId: 'project',
+            credentialKind: 'session', credentialId: session.id, credentialRevision: session.credentialRevision,
+            authUserId: session.authUserId, appUserId: session.appUserId, workspaceId: 'team', workspaceMemberId: 'member',
+          });
           await sessions.select(session.id, 'personal');
           assert.deepEqual(await worker.check(structuredClone(binding)), expected);
+          assert.equal(await edit.visible(), true);
+          assert.equal(await edit.mount('rw', async grant => grant.context.workspaceId), 'team');
+          editAllowed = false;
+          await denied(edit.run(async () => assert.fail('Tool permission removed')), 'INSUFFICIENT_SCOPE');
+          editAllowed = true;
           if (reason === 'logout') await sessions.revoke(session.id);
           if (reason === 'expiry') await admin.query('UPDATE design_auth_sessions SET expires_at = NOW() WHERE id = $1', [session.id]);
           if (reason === 'rotation') await admin.query('UPDATE design_auth_sessions SET credential_revision = $1 WHERE id = $2',
             [randomUUID(), session.id]);
           await denied(worker.issue(binding), 'UNAUTHORIZED');
+          assert.equal(await edit.visible(), false);
+          await denied(edit.run(async () => assert.fail('Old session')), 'UNAUTHORIZED');
         }
       } finally {
         await pool.end();

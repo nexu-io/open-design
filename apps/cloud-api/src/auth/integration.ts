@@ -7,7 +7,10 @@ import type { MemberChange } from './members.js';
 import { createDesignMetering } from './metering.js';
 import { createBrowserPilotResolver, createDesignPilot } from './pilot.js';
 import { createProjectAccess } from './project-access.js';
-import { bindDesignTool, type DesignToolBinding, type DesignToolHost } from './tools.js';
+import {
+  bindDesignTool, createBuiltinToolResolver, type BuiltinToolBinding, type BuiltinToolPolicy,
+  type DesignToolBinding, type DesignToolHost,
+} from './tools.js';
 
 /** Trusted worker entry points. No HTTP handler can supply a credential resolver or a member event. */
 export function createDesignIntegration(env: NodeJS.ProcessEnv, db: TransactionalDb) {
@@ -43,9 +46,13 @@ export function createDesignIntegration(env: NodeJS.ProcessEnv, db: Transactiona
     return bindDesignTool({ authority, resources, transactionResources: createProjectAccess, resolveCredential }, binding);
   }
 
+  function bindBuiltinTool(binding: BuiltinToolBinding, policy: BuiltinToolPolicy) {
+    return bindTool(binding, createBuiltinToolResolver(db, policy));
+  }
+
   // Resolve the hook at delivery time so the runtime's persistent Pilot cleanup runs first.
   const integration = {
-    pilot, preview, bindTool, onMemberChange,
+    pilot, preview, bindTool, bindBuiltinTool, onMemberChange,
     reconcileMemberRemovals: createRemovalReconciler(db, authority, (event): Promise<void> => integration.onMemberChange(event)),
   };
   return integration;

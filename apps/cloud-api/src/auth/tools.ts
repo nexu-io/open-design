@@ -2,6 +2,7 @@ import type { Queryable } from '../db/types.js';
 import { CloudError } from '../contracts/errors.js';
 import { adaptContractAAuthorizer } from '../contracts/auth.js';
 import { recordAgentChange, type AgentChangeInput, type WriteDeps } from '../write/index.js';
+import { liveBrowserIdentity } from './session.js';
 import type { DesignPilotCredential } from './pilot.js';
 import type { DesignAccessGrant, DesignAccessRequest } from './design-auth-context.js';
 import {
@@ -33,6 +34,24 @@ export interface DesignToolHost {
   authority: DesignAuthority;
   resources: DesignResources;
   transactionResources?: (tx: Queryable) => DesignResources;
+}
+
+export type BuiltinToolBinding = Extract<DesignToolBinding, { source: 'builtin' }>;
+export type BuiltinToolPolicy = (tool: string, request: DesignAccessRequest) => boolean;
+
+/** The trusted registry supplies current tool restrictions. Never resolve MCP IDs as browser sessions. */
+export function createBuiltinToolResolver(db: Queryable, policy: BuiltinToolPolicy): DesignToolHost['resolveCredential'] {
+  return async (id, workspaceId, kind) => {
+    if (kind !== 'session' || !validId(id) || !validId(workspaceId) || typeof policy !== 'function') return null;
+    const session = await liveBrowserIdentity(db, id);
+    if (!session) return null;
+    return {
+      credentialKind: 'session', credentialId: session.id, credentialRevision: session.credentialRevision,
+      authUserId: session.authUserId, appUserId: session.appUserId, workspaceId,
+      allows: request => request.workspaceId === workspaceId && 'projectId' in request && validId(request.projectId),
+      allowsTool: (source, tool, request) => source === 'builtin' && policy(tool, request) === true,
+    };
+  };
 }
 
 function denied(): never {
