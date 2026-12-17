@@ -175,6 +175,9 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
     save?: DesignSnapshotInput,
   ) {
     if (disposed || !state.project) throw new Error('Project session is not active');
+    if (state.projectMode === 'archived' || state.project.projectMode === 'archived') {
+      throw new Error('Archived projects are read-only');
+    }
     if (mutating) throw new Error('Project mutation already in progress');
     mutating = true;
     cancelPoll();

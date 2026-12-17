@@ -8,5 +8,12 @@ export interface CloudProjectContext {
 }
 
 export function cloudProjectAccess({ capabilities, projectMode }: Pick<DesignProjectSummary, 'capabilities' | 'projectMode'>) {
-  return { ...capabilities, viewerOnly: !capabilities.canWrite || projectMode === 'archived' };
+  const archived = projectMode === 'archived';
+  return {
+    ...capabilities,
+    ...(archived && { canWrite: false, canComment: false, canFork: false, canRestoreVersion: false,
+      canPublish: false, canStopShare: false }),
+    canChangeVisibility: !archived && capabilities.canManageProject,
+    viewerOnly: !capabilities.canWrite || archived,
+  };
 }
