@@ -299,3 +299,13 @@ describe('scalar polling', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+it('blocks archived mutations even with writable capabilities', async () => {
+  const { session, client } = setup();
+  client.getProject.mockResolvedValue({ ...project, projectMode: 'archived' });
+  await session.initialize();
+  await expect(session.saveSnapshot(draft)).rejects.toThrow('read-only');
+  await expect(session.restoreVersion('v1')).rejects.toThrow('read-only');
+  expect(client.saveSnapshot).not.toHaveBeenCalled();
+  expect(client.restoreVersion).not.toHaveBeenCalled();
+});

@@ -33,7 +33,8 @@ export function CloudDocument(props: Props) {
   const file = manifest.find(item => item.path === path)!;
   const html = /\.html?$/i.test(path);
   const markdown = /\.(md|markdown)$/i.test(path);
-  const binary = !/\.(html?|md|markdown|css|tsx?|jsx?|mjs|json|svg|txt|xml|csv|ya?ml|excalidraw)$/i.test(path)
+  const archiveImage = cloud.project.projectMode === 'archived' && /\.(svg|png|jpe?g|gif|webp|avif|bmp|ico)$/i.test(path);
+  const binary = archiveImage || !/\.(html?|md|markdown|css|tsx?|jsx?|mjs|json|svg|txt|xml|csv|ya?ml|excalidraw)$/i.test(path)
     && !file.contentType?.startsWith('text/');
   const writable = !historical && !cloudProjectAccess(cloud.project).viewerOnly;
   const canSave = writable && !saving && !state.conflict && state.remoteHeadRevision === state.headRevision;
@@ -80,7 +81,10 @@ export function CloudDocument(props: Props) {
   if (binary) {
     const url = controller.buildFileUrl(path, { versionId });
     return <div className={styles.surface}>
-      {file.contentType?.startsWith('image/') && <img alt={path} src={url} />}
+      {cloud.project.projectMode === 'archived' && <p className={styles.notice}>
+        <bdi>{path}</bdi> · {file.sizeBytes} B · {file.contentType || 'application/octet-stream'}
+      </p>}
+      {(archiveImage || file.contentType?.startsWith('image/')) && <img alt={path} src={url} />}
       <a href={url} download={path.split('/').pop()}>{t('fileViewer.download')}</a>
     </div>;
   }

@@ -1,3 +1,6 @@
+import { DesktopMigrationModal } from './DesktopMigrationModal';
+import { DeleteImportedCopy } from './DeleteImportedCopy';
+import { migrationCopy } from './migration-copy';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../i18n';
 import { navigate, registerNavigationGuard, useRoute } from '../../router';
@@ -27,7 +30,11 @@ export function CloudWorkspace({ workspaceId }: { workspaceId: string }) {
 }
 
 function Projects({ client }: { client: DesignCloudClient }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const copy = migrationCopy[locale];
+  const [migrating, setMigrating] = useState(false);
+  const [revision, refresh] = useState(0);
+  const reload = () => refresh(n => n + 1);
   const [projects, setProjects] = useState<DesignProjectSummary[]>();
   const [templates, setTemplates] = useState<DesignTemplate[]>([]);
   const [pending, setPending] = useState(false);
@@ -38,7 +45,7 @@ function Projects({ client }: { client: DesignCloudClient }) {
       if (current) { setProjects(list); setTemplates(catalog); }
     }, () => { if (current) setError(true); });
     return () => { current = false; };
-  }, [client]);
+  }, [client, revision]);
 
   async function create(templateId: string) {
     setPending(true);
@@ -48,10 +55,12 @@ function Projects({ client }: { client: DesignCloudClient }) {
 
   return <main className={styles.home}>
     <div className={styles.row}><strong>Open Design</strong>
+      <button data-testid="open-desktop-migration-button" onClick={() => setMigrating(true)}>{copy.start}</button>
       <button onClick={() => void logoutDesignSession().then(() => location.reload(), () => setError(true))}>
         {t('settings.amrLogout')}
       </button>
     </div>
+    {migrating && <DesktopMigrationModal workspaceId={client.workspaceId} onClose={() => setMigrating(false)} onCompleted={reload} />}
     {error && <p role="alert">{t('fileViewer.publishFileContentUnavailable')} <button onClick={() => location.reload()}>{t('preview.retry')}</button></p>}
     <h2>{t('entry.tabTemplates')}</h2>
     <div className={styles.grid}>{templates.map(template =>
@@ -59,9 +68,14 @@ function Projects({ client }: { client: DesignCloudClient }) {
     <h2>{t('entry.navProjects')}</h2>
     {!projects && !error && t('common.loading')}
     <div className={styles.grid}>{projects?.map(project =>
-      <button key={project.projectId} onClick={() => openProject(project)}>
-        <strong dir="auto">{project.title}</strong><small>{new Date(project.updatedAt).toLocaleString()}</small>
-      </button>)}</div>
+      <div className={styles.card} key={project.projectId}>
+        <button onClick={() => openProject(project)}>
+          {project.projectMode === 'archived' && <span className={styles.badge}>{copy.archive}</span>}
+          {project.isImported && <span className={styles.badge}>{copy.imported}</span>}
+          <strong dir="auto">{project.title}</strong><small>{new Date(project.updatedAt).toLocaleString()}</small>
+        </button>
+        <DeleteImportedCopy client={client} project={project} onDeleted={reload} />
+      </div>)}</div>
   </main>;
 }
 

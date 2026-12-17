@@ -43,3 +43,28 @@
   .body { flex-direction: column-reverse; }
   .panel { width: 100%; max-height: 42vh; border-block-end: 1px solid var(--border, #8885); }
 }
+
+.migration {
+  margin: auto;
+  inline-size: min(36rem, 94vw);
+  max-block-size: 90dvh;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg-panel);
+  color: var(--text);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.migration::backdrop { background: color-mix(in srgb, var(--text) 35%, transparent); }
+.migration h2 { margin: 0; font-size: 1.25rem; }
+.migration section { margin-block: 20px; }
+.migration label { display: block; padding-block: 6px; }
+.migration input { margin-inline-end: 6px; }
+.migration fieldset { min-inline-size: 0; padding: 12px; }
+.migration progress { max-inline-size: 100%; }
+.item { padding-block: 10px; border-block-end: 1px solid var(--border); }
+.card { display: flex; flex-direction: column; gap: 6px; }
+.card > button:first-child { flex: 1; }
+.card > button + button { min-height: auto; padding: 8px; }
+.badge { display: inline-block; margin-inline-end: 6px; border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; }
