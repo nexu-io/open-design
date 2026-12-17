@@ -65,6 +65,21 @@ test('catalog is independent of workspaces and supports a host-provided starter'
   assert.deepEqual(version.files_manifest, (await shelf.listFiles({ projectId: row.shelf_project_id })).files);
 });
 
+test('a private fork stays private in a team workspace while shared forks remain shared', async t => {
+  const { owner, bob } = fixture(t);
+  const project = await createProjectFromTemplate(owner, { ...starter, visibility: 'private' });
+  const copy = await forkProject(owner, { ...project, requestId: 'fork-private' });
+  assert.equal(copy.visibility, 'private');
+  await assert.rejects(getProjectDetail(bob, copy), hidden);
+  assert.deepEqual(await listWorkspaceProjects(bob, { workspaceId }), []);
+
+  await updateProjectVisibility(owner, { ...project, visibility: 'team' });
+  const shared = await forkProject(bob, { ...project, requestId: 'fork-shared' });
+  assert.equal(shared.visibility, 'team');
+  assert.equal((await getProjectDetail(owner, shared)).isOwner, false);
+  await assert.rejects(getProjectDetail(bob, copy), hidden);
+});
+
 test('visibility is workspace scoped, including for admins and team owners', async t => {
   const { owner, bob, peer, personal, db } = fixture(t);
   const project = await createProjectFromTemplate(owner, starter);

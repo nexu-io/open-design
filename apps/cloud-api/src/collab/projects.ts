@@ -208,7 +208,8 @@ export async function forkProject(deps: CollabDeps, input: ProjectRef & {
   const source = await version(deps, row, input.sourceVersionId);
   return create(deps, targetContext, {
     title: input.title ?? row.title + ' (fork)', requestId: input.requestId, entryPath: row.entry_path,
-    visibility: visibilityFor(targetContext),
+    // In-place forks preserve privacy. An explicit cross-workspace fork uses the destination policy.
+    visibility: visibilityFor(targetContext, targetWorkspaceId === row.workspace_id ? row.visibility : undefined),
     seed: {
       projectId: row.project_id, workspaceId: row.workspace_id, sourceMemberId: context.workspaceMemberId,
       revision: source.shelf_revision,
