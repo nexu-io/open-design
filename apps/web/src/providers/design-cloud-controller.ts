@@ -9,7 +9,7 @@ import {
 } from './design-cloud-client';
 
 type ProjectClient = Pick<DesignCloudClient,
-  'getProject' | 'getProjectState' | 'readProjectFile' | 'readProjectFileText' |
+  'workspaceId' | 'getProject' | 'getProjectState' | 'readProjectFile' | 'readProjectFileText' |
   'buildProjectFileUrl' | 'listVersions' | 'saveSnapshot' | 'restoreVersion'>;
 type ProjectMode = DesignProjectDetail['projectMode'];
 type RemoteState = DesignProjectState & { projectMode?: ProjectMode };
@@ -75,17 +75,31 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
     options.onStateChange?.(state);
   }
 
+  function scopedState(remote: RemoteState) {
+    if (remote.projectId !== projectId) throw new Error('Project state scope mismatch');
+    return remote;
+  }
+
   function initialize() {
     if (disposed) return Promise.reject(new Error('Project session disposed'));
     if (state.project) return Promise.resolve(state);
     initializing ??= Promise.all([client.getProject(projectId), client.getProjectState(projectId)])
       .then(([project, remote]) => {
+        if (project.workspaceId !== client.workspaceId || project.projectId !== projectId) {
+          throw new Error('Project scope mismatch');
+        }
+        scopedState(remote);
+        // These reads run in parallel. Neither response proves it saw a later permission change.
+        const capabilities = { ...project.capabilities };
+        for (const key of Object.keys(capabilities) as (keyof typeof capabilities)[]) {
+          capabilities[key] = capabilities[key] && remote.capabilities[key] === true;
+        }
         update({
           project, projectMode: project.projectMode, headRevision: project.headRevision,
           currentVersionId: project.currentVersionId, remoteHeadRevision: project.headRevision,
-          capabilities: project.capabilities,
+          capabilities,
         });
-        applyRemote(remote);
+        applyRemote({ ...remote, capabilities });
         return state;
       }).finally(() => { initializing = undefined; });
     return initializing;
@@ -118,13 +132,26 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
     poll = undefined;
   }
 
+  function restrictOnDenial(error: unknown) {
+    if (!(error instanceof DesignCloudApiError) || ![401, 403, 404].includes(error.status)) return;
+    // A failed access check must not fall back to the manifest's old capabilities.
+    update({ capabilities: {
+      canWrite: false, canComment: false, canFork: false, canRestoreVersion: false,
+      canExport: false, canPublish: false, canStopShare: false, canManageProject: false,
+    } });
+  }
+
   function pollNow(): Promise<void> {
     if (disposed || mutating || !state.project) return Promise.resolve();
     if (poll) return poll.promise;
     const controller = new AbortController();
     const promise = client.getProjectState(projectId, controller.signal)
-      .then(remote => { if (!controller.signal.aborted) applyRemote(remote); })
-      .catch(error => { if (!controller.signal.aborted) options.onPollError?.(error); })
+      .then(remote => { if (!controller.signal.aborted) applyRemote(scopedState(remote)); })
+      .catch(error => {
+        if (controller.signal.aborted) return;
+        restrictOnDenial(error);
+        options.onPollError?.(error);
+      })
       .finally(() => { if (poll?.controller === controller) poll = undefined; });
     poll = { controller, promise };
     return promise;
@@ -134,16 +161,24 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
     if (typeof document === 'undefined' || document.visibilityState !== 'hidden') void pollNow();
   }
 
+  function refreshOnReturn() {
+    // The user may return from billing or membership management with a new entitlement.
+    cancelPoll();
+    tick();
+  }
+
   function startPolling() {
     if (disposed || timer !== undefined) return;
     timer = setInterval(tick, pollIntervalMs);
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', tick);
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', refreshOnReturn);
+    if (typeof window !== 'undefined') window.addEventListener('focus', refreshOnReturn);
   }
 
   function stopPolling() {
     clearInterval(timer);
     timer = undefined;
-    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', tick);
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', refreshOnReturn);
+    if (typeof window !== 'undefined') window.removeEventListener('focus', refreshOnReturn);
     cancelPoll();
   }
 
@@ -156,7 +191,8 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
 
   async function recordConflict(expectedRevision: string, error: DesignCloudApiError) {
     let remoteState: RemoteState | null = null;
-    try { remoteState = await client.getProjectState(projectId); } catch { /* Keep the original 409. */ }
+    try { remoteState = scopedState(await client.getProjectState(projectId)); }
+    catch (cause) { restrictOnDenial(cause); } // Keep the original 409.
     if (disposed) return;
     const hint = error.details?.headRevision;
     const remoteHeadRevision = remoteState?.headRevision ?? (typeof hint === 'string' ? hint : null);
@@ -177,6 +213,9 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
     if (disposed || !state.project) throw new Error('Project session is not active');
     if (state.projectMode === 'archived' || state.project.projectMode === 'archived') {
       throw new Error('Archived projects are read-only');
+    }
+    if (!(save ? state.capabilities?.canWrite : state.capabilities?.canRestoreVersion)) {
+      throw new Error('Project is read-only for this operation');
     }
     if (mutating) throw new Error('Project mutation already in progress');
     mutating = true;

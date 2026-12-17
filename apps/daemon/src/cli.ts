@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { runDaemonCliStartup, startDaemonRuntime } from './daemon-startup.js';
 import { runLiveArtifactsMcpServer } from './mcp-live-artifacts-server.js';
+import { runCloudPilot } from './cloud-pilot/cli.js';
 import { runArtifactsCli } from './artifacts-cli.js';
 import { runResource } from './resource-cli.js';
 import { runProjectHandoff } from './handoff-cli.js';
@@ -427,6 +428,7 @@ const SUBCOMMAND_MAP = {
   strategy: runStrategy,
   workspace: runWorkspace,
   'cloud-migration': runCloudMigration,
+  pilot: runCloudPilot,
   automation: runAutomation,
   automations: runAutomation,
   memory: runMemory,
@@ -1209,6 +1211,7 @@ function printRootHelp() {
   od plugin open-design-pr <folder>
       Push a community-catalog branch and open the OpenDesign PR form.
 
+  od pilot <start|status|cancel> <projectId> <requestId> --session-fd 3 [--prompt-file <path|->] [--json]
   od cloud-migration <account|scan|approve-external|manifest|blobs|receipts|soft-hide> [--prompt-file <path|->] [--json]
   od automation <list|get|create|update|run|runs|pause|resume|delete> [args]
       Drive the Automations surface headlessly. Same store as the UI's

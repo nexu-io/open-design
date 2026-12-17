@@ -2405,6 +2405,7 @@ export const ko: Dict = {
   'chat.activeFileEditingLabel': '편집 중',
   'chat.activeFilePlaceholder': 'OpenDesign에 {file} 변경 요청...',
   'chat.designArtifactsShowMore': '디자인 파일 {count}개 더 보기',
+  'cloudPilot.scope': 'AI는 저장된 진입 파일만 참고하여 답변합니다. 프로젝트 파일을 수정할 수 없습니다.',
   'chat.mode.chat.label': '질문',
   'chat.mode.chat.title': 'Ask 모드',
   'chat.mode.chat.summary': '디자인 산출물 생성을 전제로 하지 않고 빠른 답변, 수정, 계획, 토론에 사용합니다.',

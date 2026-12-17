@@ -42,7 +42,7 @@ async function authorizedProject(
     throw new CloudError('PROJECT_NOT_FOUND', 'Project not found');
   }
   await authorize({
-    operation, workspaceId: p.workspace_id,
+    operation, workspaceId: p.workspace_id, db: tx,
     project: {
       projectId: id, workspaceId: p.workspace_id, ownerMemberId: p.owner_member_id,
       visibility: p.visibility, projectMode: p.project_mode,
@@ -56,8 +56,8 @@ async function current(tx: Queryable, projectId: string) {
     'SELECT * FROM design_publications WHERE project_id = $1', [projectId])).rows[0];
 }
 
-function status(row: DesignPublicationRecord | undefined, origin: string) {
-  if (!row || row.public_token.startsWith('revoked:')) return null;
+function status(row: DesignPublicationRecord | undefined, origin: string, workspaceId: string) {
+  if (!row || row.workspace_id !== workspaceId || row.public_token.startsWith('revoked:')) return null;
   return {
     status: row.status, publicToken: row.public_token, url: origin + '/s/' + row.public_token,
     generation: row.generation, title: row.title, entryPath: row.entry_path,
@@ -69,8 +69,8 @@ function status(row: DesignPublicationRecord | undefined, origin: string) {
 export async function getPublicationStatus(deps: PublicationDependencies, projectId: string, workspaceId?: string) {
   const origin = resolvePublicShareOrigin(deps);
   return deps.db.withTransaction(async tx => {
-    await authorizedProject(tx, deps.authorizeDesign, projectId, 'project.read', workspaceId);
-    return status(await current(tx, projectId), origin);
+    const p = await authorizedProject(tx, deps.authorizeDesign, projectId, 'project.read', workspaceId);
+    return status(await current(tx, projectId), origin, p.workspace_id);
   });
 }
 
@@ -105,7 +105,7 @@ export async function managePublication(deps: PublicationDependencies, command: 
     const p = await authorizedProject(tx, deps.authorizeDesign, projectId,
       action === 'stop' ? 'share.stop' : 'project.publish', command.workspaceId);
     const previous = await current(tx, projectId);
-    const existing = status(previous, origin);
+    const existing = status(previous, origin, p.workspace_id);
     if (!existing && action !== 'publish' && action !== 'new_link') {
       throw new CloudError('PUBLICATION_NOT_FOUND', 'Publication not found');
     }
@@ -125,7 +125,6 @@ export async function managePublication(deps: PublicationDependencies, command: 
       const snapshot = await deps.shelf.createProject({
         requestId: `${requestId}:pub-gen-${generation}`,
         title: `${p.title} (published v${generation})`,
-        scopePath: `publications/${projectId}/v${generation}`,
         wireFiles: files.map(({ path, blobSha256, contentType }) =>
           ({ path, blobSha256, ...(contentType && { contentType }) })),
       }).catch(error => { throw mapShelfErrorToCloudError(error, { historicalRevision: true }); });
@@ -146,6 +145,6 @@ export async function managePublication(deps: PublicationDependencies, command: 
         action === 'new_link' ? token() : existing?.publicToken ?? token(), generation,
         p.title, p.entry_path, versionId, revision, snapshot.projectId, JSON.stringify(files)]);
     }
-    return status(await current(tx, projectId), origin);
+    return status(await current(tx, projectId), origin, p.workspace_id);
   });
 }

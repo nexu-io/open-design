@@ -1,4 +1,5 @@
-import { resolveDesignCloudRuntime, designLoginUrl } from './providers/design-cloud-client';
+import { designLoginUrl } from './providers/design-cloud-client';
+import { useCloudWorkspaceSession } from './components/cloud/useCloudWorkspaceSession';
 import { ReferralEntryProvider } from './components/ReferralEntry';
 import { WorkspaceRemovalBoundary } from './components/WorkspaceRemovalBoundary';
 import { homeAutoSendIdentity, type HomeRequestConcurrencyRejection } from './runtime/home-auto-send-identity';
@@ -988,14 +989,8 @@ const CloudWorkspace = lazy(() => import('./components/cloud/CloudWorkspace')
 // Resolve the browser lane before mounting any daemon-specific stores or onboarding.
 export function BrowserApp() {
   const { t } = useI18n();
-  const [runtime, setRuntime] = useState<Awaited<ReturnType<typeof resolveDesignCloudRuntime>>>();
-  useEffect(() => {
-    let active = true;
-    void resolveDesignCloudRuntime().catch(() => null).then(value => {
-      if (active) setRuntime(value);
-    });
-    return () => { active = false; };
-  }, []);
+  const { runtime, failed, refresh, select, logout } = useCloudWorkspaceSession();
+  if (failed) return <div role="alert">{t('designs.statusRefreshFailed')} <Button onClick={() => void refresh()}>{t('preview.retry')}</Button></div>;
   if (runtime === undefined) return <div className="od-loading-shell">{t('common.loading')}</div>;
   if (!runtime) return <App />;
   if (!runtime.session.authenticated) {
@@ -1003,9 +998,14 @@ export function BrowserApp() {
       {t('settings.amrSignIn')}
     </a></div>;
   }
-  if (!runtime.workspaceId) return <div role="alert">{t('fileViewer.publishFileContentUnavailable')}</div>;
+  const { context, session } = runtime;
+  if (!context?.workspaceId) return <div role="alert">{t('fileViewer.publishFileContentUnavailable')}
+    <Button onClick={() => void refresh()}>{t('preview.retry')}</Button></div>;
+  const member = session.mode === 'oidc' ? context.workspaceMemberId : undefined;
   return <Suspense fallback={<div className="od-loading-shell">{t('common.loading')}</div>}>
-    <CloudWorkspace key={runtime.workspaceId} workspaceId={runtime.workspaceId} />
+    <CloudWorkspace key={JSON.stringify([session.credentialRevision, context.workspaceId, member])}
+      context={context} workspaceMemberId={member} select={select} logout={logout} refreshSession={refresh}
+      pilotEnabled={session.mode === 'oidc' && session.pilotEnabled === true} />
   </Suspense>;
 }
 
@@ -2272,6 +2272,11 @@ function AppInner() {
     );
     if (accountChangedWhileAuthorizing && pendingRetry) {
       clearAmrAuthRetryContinuation(pendingRetry);
+    }
+    if (previousStatus?.authFlow === 'browser_oidc' && status.authFlow === 'browser_oidc'
+      && (previousStatus.user?.id !== status.user?.id || previousStatus.credentialRevision !== status.credentialRevision)) {
+      // Another tab may have replaced our OIDC cookie while this one was asleep.
+      notifyWorkspaceContextRefresh();
     }
     amrLoginStatusRef.current = status;
     setAmrLoginStatus(status);

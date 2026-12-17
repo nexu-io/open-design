@@ -91,6 +91,9 @@ importers:
         specifier: 8.20.0
         version: 8.20.0
     devDependencies:
+      '@open-design/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@types/node':
         specifier: 20.19.39
         version: 20.19.39

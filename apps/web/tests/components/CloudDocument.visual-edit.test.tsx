@@ -151,14 +151,25 @@ function makeHarness(overrides: {
   };
 
   const onReload = vi.fn();
+  const readPreviewFile = vi.fn(async (_projectId: string, filePath: string, _options?: unknown) => {
+    if (filePath === 'index.html') {
+      return new Response(overrides.initialHtml ?? INITIAL_HTML, { headers: { 'Content-Type': 'text/html' } });
+    }
+    if (/\.css$/i.test(filePath)) {
+      return new Response('h1 { color: red; }', { headers: { 'Content-Type': 'text/css' } });
+    }
+    return new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), {
+      headers: { 'Content-Type': 'image/png' },
+    });
+  });
   const cloud = {
-    client: {} as DesignCloudClient,
+    client: { readPreviewFile } as unknown as DesignCloudClient,
     project,
     onForkSuccess: vi.fn(),
     onVisibilityChange: vi.fn(),
   };
 
-  return { controller, state, cloud, comments, onReload, setDirty, saveSnapshot };
+  return { controller, state, cloud, comments, onReload, setDirty, saveSnapshot, readPreviewFile };
 }
 
 function mountFakeIframeDoc(iframe: HTMLIFrameElement, html: string) {
@@ -212,6 +223,8 @@ describe('CloudDocument visual editing (WP2)', () => {
     const iframe = (await screen.findByTitle('Preview')) as HTMLIFrameElement;
     expect(iframe.getAttribute('sandbox')).toBe('allow-same-origin');
     expect(iframe.getAttribute('srcdoc')).toContain("default-src 'none'");
+    // Let the async preview asset URLs settle before asserting live edits never reload srcDoc.
+    await waitFor(() => expect(iframe.getAttribute('srcdoc')).toMatch(/src="blob:/));
     const initialSrcDoc = iframe.getAttribute('srcdoc');
 
     const doc = mountFakeIframeDoc(iframe, INITIAL_HTML);
@@ -459,9 +472,11 @@ describe('CloudDocument visual editing (WP2)', () => {
     ];
     let resolveCss!: (resp: Response) => void;
     const h = makeHarness({ busy: true, initialHtml: htmlWithCss, manifest: manifestWithCss });
-    (h.controller.readFile as ReturnType<typeof vi.fn>).mockImplementation(
-      () => new Promise<Response>(resolve => { resolveCss = resolve; }),
-    );
+    const baseRead = h.readPreviewFile.getMockImplementation()!;
+    h.readPreviewFile.mockImplementation((projectId, filePath, options) =>
+      filePath === 'styles.css'
+        ? new Promise<Response>(resolve => { resolveCss = resolve; })
+        : baseRead(projectId, filePath, options));
     const origCreateObjectURL = URL.createObjectURL;
     const origRevokeObjectURL = URL.revokeObjectURL;
     URL.createObjectURL = vi.fn(() => 'blob:mock-css');

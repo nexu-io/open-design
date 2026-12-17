@@ -16,6 +16,7 @@
     "pg": "8.20.0"
   },
   "devDependencies": {
+    "@open-design/contracts": "workspace:*",
     "@types/node": "20.19.39",
     "@types/pg": "8.18.0",
     "tsx": "4.22.3",

@@ -2501,6 +2501,7 @@ export const zhTW: Dict = {
   "chat.activeFileEditingLabel": "編輯中",
   "chat.activeFilePlaceholder": "讓 OpenDesign 修改 {file}...",
   "chat.designArtifactsShowMore": "再顯示 {count} 個設計檔案",
+  "cloudPilot.scope": "AI 僅根據已儲存的入口檔案回答問題，不會修改任何專案檔案。",
   "chat.mode.chat.label": "詢問",
   "chat.mode.chat.title": "Ask 模式",
   "chat.mode.chat.summary":

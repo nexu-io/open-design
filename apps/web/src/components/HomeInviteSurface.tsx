@@ -1,8 +1,10 @@
+import { isBrowserWorkspace } from '../collab/workspace-identity';
+import { openBrowserMembersConsole } from '../collab/browser-workspace';
 import { useAnalytics } from '../analytics/provider';
 import { trackWorkspaceJourneyClick } from '../analytics/events';
 import { workspaceAnalyticsDimensions } from '../analytics/workspace';
 import { useWorkspaceJourney } from '../analytics/use-workspace-journey';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useCloudSignIn } from './use-cloud-sign-in';
 import { createPortal } from 'react-dom';
 import { Button } from '@open-design/components';
@@ -48,6 +50,13 @@ export function HomeInviteSurface({ accountId, context, active, signedOut = fals
     try { return storageKey && window.localStorage.getItem(storageKey) === '1' ? storageKey : null; } catch { return null; }
   });
   const [open, setOpen] = useState(false);
+  const openInvite = useCallback(() => {
+    if (context && isBrowserWorkspace(context)) {
+      if (context.permissions.canInviteMembers && identityReady) void openBrowserMembersConsole(context);
+      return;
+    }
+    setOpen(true);
+  }, [context, identityReady]);
   const [entryFrom, setEntryFrom] = useState<'home_banner' | 'home_header'>('home_banner');
   const eligible = signedOut || Boolean(context && context.memberStatus === 'active' && context.lifecycleState === 'active' && context.permissions.canInviteMembers);
   const bannerJourney = useWorkspaceJourney({ page_name: 'home', area: 'home_invite_banner', entry_from: 'home_banner', ...workspaceAnalyticsDimensions(context) }, Boolean(eligible && active && storageKey && dismissal !== storageKey));
@@ -64,8 +73,8 @@ export function HomeInviteSurface({ accountId, context, active, signedOut = fals
     if ((!pendingSignInInvite && !openAfterSignIn) || signedOut || !accountId || !identityReady || !context) return;
     setPendingSignInInvite(false);
     onSignInInviteConsumed?.();
-    if (context.memberStatus === 'active' && context.lifecycleState === 'active' && context.permissions.canInviteMembers) setOpen(true);
-  }, [pendingSignInInvite, openAfterSignIn, signedOut, accountId, identityReady, context, onSignInInviteConsumed]);
+    if (context.memberStatus === 'active' && context.lifecycleState === 'active' && context.permissions.canInviteMembers) openInvite();
+  }, [openInvite, pendingSignInInvite, openAfterSignIn, signedOut, accountId, identityReady, context, onSignInInviteConsumed]);
 
   function requestSignIn() {
     if (onSignInRequested) onSignInRequested();
@@ -77,11 +86,11 @@ export function HomeInviteSurface({ accountId, context, active, signedOut = fals
       setEntryFrom('home_header');
       const detail = (event as CustomEvent).detail;
       if (signedOut && detail?.signedOut) { requestSignIn(); return; }
-      if (context && detail?.workspaceId === context.workspaceId && detail?.workspaceMemberId === context.workspaceMemberId) setOpen(true);
+      if (context && detail?.workspaceId === context.workspaceId && detail?.workspaceMemberId === context.workspaceMemberId) openInvite();
     }
     window.addEventListener(OPEN_INVITE, onOpen);
     return () => window.removeEventListener(OPEN_INVITE, onOpen);
-  }, [context, signedOut, begin, onSignInRequested]);
+  }, [openInvite, context, signedOut, begin, onSignInRequested]);
   useEffect(() => {
     if (!storageKey) return;
     try {
@@ -147,7 +156,7 @@ export function HomeInviteSurface({ accountId, context, active, signedOut = fals
   const banner = active && storageKey && dismissal !== storageKey ? (
     <div ref={bannerRef} className={styles.banner} data-home-invite-row role="region" aria-label={t('homeInvite.invite')}>
       <span className={styles.copy}>{t('homeInvite.banner')}</span>
-      <Button variant="ghost" className={styles.invite} disabled={signInState === 'signing'} onClick={() => { setEntryFrom('home_banner'); bannerJourney.click('invite_teammates'); signedOut ? requestSignIn() : setOpen(true); }}>{t(signInState === 'signing' ? 'settings.amrSigningIn' : 'homeInvite.invite')}</Button>
+      <Button variant="ghost" className={styles.invite} disabled={signInState === 'signing'} onClick={() => { setEntryFrom('home_banner'); bannerJourney.click('invite_teammates'); signedOut ? requestSignIn() : openInvite(); }}>{t(signInState === 'signing' ? 'settings.amrSigningIn' : 'homeInvite.invite')}</Button>
       <Button variant="ghost" className={styles.close} aria-label={t('homeInvite.dismiss')} onClick={dismiss}><svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"><path d="m4.5 4.5 7 7m0-7-7 7" /></svg></Button>
     </div>
   ) : null;

@@ -1,3 +1,4 @@
+import { isBrowserWorkspace } from '../collab/workspace-identity';
 import { requestAmrModelCatalog } from '../runtime/amr-funding-feedback';
 import { openExternalUrl } from "../providers/registry";
 // InlineModelSwitcher — top-bar chip exposing CLI/BYOK + model picker.
@@ -932,10 +933,13 @@ export function InlineModelSwitcher({
     config.telemetry?.metrics,
   ]);
 
+  // A browser session's default wallet may belong to a different tab.
+  const requiresWorkspaceWallet = workspaceContext?.workspaceType === 'team'
+    || isBrowserWorkspace(workspaceContext) || amrStatus?.authFlow === 'browser_oidc';
   useEffect(() => {
-    if (!amrLoggedIn || workspaceContext?.workspaceType === 'team') {
+    if (!amrLoggedIn || requiresWorkspaceWallet) {
       setAmrWalletSnapshot(null);
-      setAmrWalletReady(workspaceContext?.workspaceType === 'team');
+      setAmrWalletReady(requiresWorkspaceWallet);
       return;
     }
     let cancelled = false;
@@ -953,7 +957,7 @@ export function InlineModelSwitcher({
     amrStatus?.profile,
     amrStatus?.user?.id,
     amrStatus?.user?.email,
-    workspaceContext?.workspaceType,
+    requiresWorkspaceWallet,
   ]);
 
   // Signed-in rows show the current plan instead of a redundant "Signed in" +
@@ -968,7 +972,7 @@ export function InlineModelSwitcher({
     workspaceBillingBalanceUsd(workspaceBillingResponse, workspaceContext),
   );
   const amrBalanceLabel = amrLoggedIn && !workspaceContextLoading
-    ? workspaceContext?.workspaceType === 'team'
+    ? requiresWorkspaceWallet
       ? scopedWorkspaceBalance
       : scopedWorkspaceBalance ??
         formatVelaBalanceUsd(amrStatus?.account?.balanceUsd) ??
@@ -981,7 +985,7 @@ export function InlineModelSwitcher({
       (
         workspaceContextLoading
           ? t('common.loading')
-          : workspaceContext?.workspaceType === 'team'
+          : requiresWorkspaceWallet
             ? workspaceBillingResponse
               ? t('settings.amrWalletUnavailable')
               : t('common.loading')
