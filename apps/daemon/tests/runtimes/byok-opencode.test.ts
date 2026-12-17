@@ -15,6 +15,8 @@ describe('byok-opencode runtime config', () => {
     expect(byokOpenCodeAgentDef.helpArgs).toEqual(['run', '--help']);
     expect(byokOpenCodeAgentDef.capabilityFlags).toEqual({
       '--dangerously-skip-permissions': 'skipPermissions',
+      '--standalone': 'standalone',
+      '--file': 'attachFile',
     });
     expect(byokOpenCodeAgentDef.buildArgs('', [], [], {})).toEqual([
       'run',
@@ -32,6 +34,21 @@ describe('byok-opencode runtime config', () => {
         '-m',
         'open-design-byok/gpt-5.5',
       ]);
+    } finally {
+      agentCapabilities.delete('byok-opencode');
+    }
+  });
+
+  it('runs Bedrock in a private OpenCode process and forwards validated images', () => {
+    const build = () => byokOpenCodeAgentDef.buildArgs('', ['image.png'], [], { model: 'converse/example' },
+      { cwd: '/project', byokProtocol: 'bedrock' });
+    try {
+      agentCapabilities.set('byok-opencode', { standalone: true, attachFile: true });
+      expect(build()).toEqual(['run', '--format', 'json', '--standalone', '--file', 'image.png',
+        '-m', 'open-design-byok/converse/example']);
+      agentCapabilities.set('byok-opencode', { standalone: false, attachFile: true });
+      expect(build()).toEqual(['run', '--format', 'json', '--dir', '/project', '--file', 'image.png',
+        '-m', 'open-design-byok/converse/example']);
     } finally {
       agentCapabilities.delete('byok-opencode');
     }

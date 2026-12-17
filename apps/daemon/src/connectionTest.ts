@@ -82,6 +82,8 @@ import {
   type ProviderTestRequest,
 } from '@open-design/contracts/api/connectionTest';
 import { googleGenerateContentUrl } from './integrations/google-models.js';
+import { bedrockChat, BedrockError } from './integrations/bedrock/client.js';
+import { bedrockConfig } from './integrations/bedrock/settings.js';
 import { readVelaCredentialRevision, resolveAmrProfile } from './integrations/vela.js';
 import { amrModelLoadingCache } from './runtimes/amr-model-cache.js';
 import { buildAmrModelCacheKey } from './runtimes/amr-model-probe.js';
@@ -1002,14 +1004,6 @@ function inspectProviderCompletion(
     };
   }
 
-  if (protocol === 'bedrock') {
-    return {
-      valid: false,
-      kind: 'unknown',
-      detail: 'AWS Bedrock BYOK connection tests need AWS credential signing, which is not supported by the current API-key smoke test.',
-    };
-  }
-
   return { valid: false };
 }
 
@@ -1554,10 +1548,6 @@ function buildProviderCall(input: ProviderTestRequest): ProviderCallShape {
         },
       };
     }
-    case 'bedrock':
-      throw new Error(
-        'AWS Bedrock BYOK requires AWS credential signing; the current provider smoke test only supports API-key based providers.',
-      );
     default:
       throw new Error(`Unknown protocol: ${(input as { protocol?: string }).protocol}`);
   }
@@ -1623,6 +1613,32 @@ export async function testProviderConnection(
         model,
         detail: mismatch,
       };
+    }
+  }
+
+  if (input.protocol === 'bedrock') {
+    const dispatcher = proxyDispatcherRequestInit();
+    const timeout = AbortSignal.timeout(providerTimeoutMs());
+    const signal = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout;
+    try {
+      const config = { ...bedrockConfig(input), ...dispatcher.requestInit };
+      const result = await bedrockChat(config, {
+        model, messages: [{ role: 'user', content: SMOKE_PROMPT }], max_tokens: 256,
+      }, signal);
+      const sample = truncateSample(result.choices[0]?.message?.content);
+      if (!sample) throw new Error('Bedrock returned no assistant text');
+      return {
+        ok: true, kind: 'success', model, status: 200, latencyMs: Date.now() - start,
+        sample: redactSecrets(sample, [input.apiKey]),
+      };
+    } catch (error) {
+      return {
+        ok: false, model, latencyMs: Date.now() - start,
+        kind: error instanceof BedrockError ? statusToKind(error.status) : networkErrorToKind(error),
+        detail: networkErrorDetail(error, [input.apiKey]),
+      };
+    } finally {
+      await dispatcher.close();
     }
   }
 

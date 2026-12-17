@@ -22,6 +22,7 @@ export function byokProviderFromCliOptions(
 
   const protocol = options.protocol;
   switch (protocol) {
+    case 'bedrock':
     case 'anthropic':
     case 'openai':
     case 'azure':
@@ -31,10 +32,13 @@ export function byokProviderFromCliOptions(
     case 'aihubmix':
       break;
     default:
-      throw new Error('--byok-protocol must be anthropic, openai, azure, google, ollama, senseaudio or aihubmix');
+      throw new Error('--byok-protocol must be anthropic, openai, azure, google, ollama, senseaudio, aihubmix or bedrock');
   }
 
   const apiKey = options.keyEnv === undefined ? '' : (env[options.keyEnv] ?? '').trim();
+  if (protocol === 'bedrock' && !options.keyEnv && !options.keyless) {
+    throw new Error('Choose --byok-key-env for a Bedrock API key or --byok-keyless for daemon IAM');
+  }
   if (options.keyEnv !== undefined && !apiKey) {
     throw new Error('--byok-key-env must name a non-empty environment variable containing the API key');
   }

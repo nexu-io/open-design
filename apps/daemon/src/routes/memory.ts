@@ -46,7 +46,7 @@ type MemoryType =
   | 'reference'
   | 'profile'
   | 'rule';
-type MemoryExtractionProvider = 'anthropic' | 'openai' | 'azure' | 'google' | 'ollama';
+type MemoryExtractionProvider = 'anthropic' | 'openai' | 'azure' | 'google' | 'ollama' | 'bedrock';
 
 interface MemoryExtractionPatch {
   provider: MemoryExtractionProvider;
@@ -103,6 +103,7 @@ function isExtractionProvider(value: unknown): value is MemoryExtractionProvider
     || value === 'azure'
     || value === 'google'
     || value === 'ollama'
+    || value === 'bedrock'
   );
 }
 
@@ -575,13 +576,7 @@ export function registerMemoryRoutes(app: Express, ctx: RegisterMemoryRoutesDeps
       if (rawChat && typeof rawChat === 'object') {
         const chatConfig = rawChat as UnknownRecord;
         const provider = chatConfig.provider;
-        if (
-          provider === 'anthropic'
-          || provider === 'openai'
-          || provider === 'azure'
-          || provider === 'google'
-          || provider === 'ollama'
-        ) {
+        if (isExtractionProvider(provider)) {
           chatProvider = {
             provider,
             apiKey: typeof chatConfig.apiKey === 'string' ? chatConfig.apiKey : '',

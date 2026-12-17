@@ -1088,8 +1088,6 @@ const BYOK_OPENCODE_UNAVAILABLE_MESSAGE =
   'BYOK API runs require OpenCode. Install OpenCode, then rescan local agents in Settings before retrying.';
 const BYOK_PROVIDER_REQUIRED_MESSAGE =
   'BYOK OpenCode requires a provider, API key, and model. Complete BYOK settings before starting a run.';
-const BEDROCK_BYOK_UNSUPPORTED_MESSAGE =
-  'AWS Bedrock BYOK chat requires AWS credential signing and is not supported by the current API-key proxy.';
 const CHAT_PANEL_KEYBOARD_STEP = 16;
 const DESIGN_SYSTEM_AUDIT_AUTO_REPAIR_ATTEMPTS = 2;
 // The conversations list 404s while a project is not yet in the local daemon DB.
@@ -2069,6 +2067,7 @@ function isOpenCodeByokChatProtocol(
   protocol: AppConfig['apiProtocol'],
 ): protocol is ByokChatProtocol {
   return (
+    protocol === 'bedrock' ||
     protocol === 'anthropic' ||
     protocol === 'openai' ||
     protocol === 'azure' ||
@@ -9111,7 +9110,7 @@ export function ProjectView({
       );
       const byokOpenCodeProvider = byokOpenCodeProviderFromConfig(config);
       const requiresByokPreflight =
-        (config.mode === 'api' && config.apiProtocol !== 'bedrock') ||
+        config.mode === 'api' ||
         (config.mode === 'daemon' && config.agentId === 'byok-opencode');
       if (requiresByokPreflight && !byokOpenCodeProvider) {
         const blockReason = byokPreflightBlockReason(config) ?? 'config_invalid';
@@ -11337,10 +11336,6 @@ export function ProjectView({
         });
         return true;
       } else {
-        if (config.apiProtocol === 'bedrock') {
-          handlers.onError(new Error(BEDROCK_BYOK_UNSUPPORTED_MESSAGE));
-          return true;
-        }
         if (!agentsById.get('byok-opencode')?.available) {
           handlers.onError(new Error(BYOK_OPENCODE_UNAVAILABLE_MESSAGE));
           return true;
@@ -15093,7 +15088,7 @@ export function ProjectView({
                 config.mode === 'api' &&
                 daemonLive &&
                 (
-                  !config.apiKey.trim() ||
+                  (config.apiProtocol !== 'bedrock' && !config.apiKey.trim()) ||
                   !config.baseUrl.trim() ||
                   !config.model.trim()
                 )

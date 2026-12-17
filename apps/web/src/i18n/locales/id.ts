@@ -749,6 +749,7 @@ export const id: Dict = {
   'settings.maxTokens': 'Token maks (opsional)',
   'settings.maxTokensHint': 'Panjang respons maksimum. Kosongkan untuk menggunakan default model.',
   'settings.apiHint': 'Disimpan secara lokal di perangkat ini.',
+  'settings.bedrockHint': 'Kunci Bedrock disimpan secara lokal. Untuk IAM, kosongkan kolom ini dan atur OD_BEDROCK_IAM=1 pada layanan lokal.',
   'settings.skipForNow': 'Lewati dulu',
   'settings.getStarted': 'Mulai',
   'settings.envConfigure': 'Model & penyedia',

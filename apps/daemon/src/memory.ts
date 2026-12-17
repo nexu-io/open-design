@@ -169,6 +169,7 @@ function configPath(dataDir) {
 // arbitrary user-supplied keys (e.g. a typo'd field that quietly breaks
 // the extractor on the next restart).
 const VALID_EXTRACTION_PROVIDERS = new Set([
+  'bedrock',
   'anthropic',
   'openai',
   'azure',

@@ -11,7 +11,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { effectiveMaxTokens } from '../state/maxTokens';
 import type { AppConfig, ChatMessage } from '../types';
 import { streamMessageAnthropicProxy } from './anthropic-compatible';
-import type { ProxyContext } from './api-proxy';
+import { streamProxyEndpoint, type ProxyContext } from './api-proxy';
 import { streamMessageAzure } from './azure-compatible';
 import { streamMessageGoogle } from './google-compatible';
 import { streamMessageOllama } from './ollama-compatible';
@@ -68,10 +68,7 @@ export async function streamMessage(
     return streamMessageAIHubMix(cfg, system, history, signal, handlers, context);
   }
   if (cfg.apiProtocol === 'bedrock') {
-    handlers.onError(
-      new Error('AWS Bedrock BYOK chat requires AWS credential signing and is not supported by the current API-key proxy.'),
-    );
-    return;
+    return streamProxyEndpoint('/api/proxy/bedrock/stream', cfg, system, history, signal, handlers, context);
   }
   if (cfg.apiProtocol === 'openai' || (!cfg.apiProtocol && isOpenAICompatible(cfg.model, cfg.baseUrl))) {
     return streamMessageOpenAI(cfg, system, history, signal, handlers);

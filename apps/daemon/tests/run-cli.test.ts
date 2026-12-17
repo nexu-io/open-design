@@ -240,6 +240,7 @@ describe('od run CLI', () => {
   });
 
   it.each([
+    { protocol: 'bedrock', baseUrl: 'https://bedrock-runtime.us-east-1.amazonaws.com', keyless: true },
     { protocol: 'ollama', baseUrl: 'http://127.0.0.1:11434', keyless: false },
     { protocol: 'openai', baseUrl: 'http://127.0.0.1:8000/v1', keyless: true },
   ])('submits $protocol keyless settings while preserving prompt stdin and follow', async ({ protocol, baseUrl, keyless }) => {
@@ -297,7 +298,7 @@ describe('od run CLI', () => {
 
   it.each([
     { args: ['--byok-base-url', 'http://127.0.0.1:8000/v1'], error: '--byok-protocol must be' },
-    { args: ['--byok-protocol', 'bedrock'], error: '--byok-protocol must be' },
+    { args: ['--byok-protocol', 'bedrock'], error: 'Choose --byok-key-env' },
     { args: ['--byok-protocol', 'openai', '--byok-key-env', 'OD_TEST_BYOK_KEY'], error: '--byok-key-env must name' },
   ])('reports invalid BYOK input without submitting a Run: $args', async ({ args, error }) => {
     stub = await startRunStubServer(true);

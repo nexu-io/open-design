@@ -7,6 +7,7 @@ import { effectiveMaxTokens } from '../state/maxTokens';
 import type { ApiProtocol, AppConfig } from '../types';
 
 const FINALIZE_PROTOCOLS = new Set<FinalizeProviderProtocol>([
+  'bedrock',
   'anthropic',
   'openai',
   'azure',
@@ -39,7 +40,7 @@ function resolveByokFields(config: AppConfig, protocol: ApiProtocol) {
 export function isFinalizeByokConfigured(config: AppConfig): boolean {
   const protocol = resolveFinalizeProtocol(config);
   const { apiKey, model } = resolveByokFields(config, protocol);
-  return Boolean(apiKey && model);
+  return Boolean((protocol === 'bedrock' || apiKey) && model);
 }
 
 export function buildFinalizeRequest(
@@ -50,7 +51,7 @@ export function buildFinalizeRequest(
     config,
     protocol,
   );
-  if (!apiKey || !model) return null;
+  if ((!apiKey && protocol !== 'bedrock') || !model) return null;
 
   return {
     protocol,

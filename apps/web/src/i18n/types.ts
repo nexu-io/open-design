@@ -641,6 +641,7 @@ export interface Dict {
   'settings.byokSpeechVoice': string;
   'settings.byokModelDefaultOption': string;
   'settings.apiHint': string;
+  'settings.bedrockHint': string;
   'settings.skipForNow': string;
   'settings.getStarted': string;
   'settings.envConfigure': string;

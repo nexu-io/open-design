@@ -749,6 +749,7 @@ export const zhTW: Dict = {
   "settings.maxTokens": "最大 tokens（可選）",
   "settings.maxTokensHint": "最大回應長度。留空則使用模型預設值。",
   "settings.apiHint": "僅儲存在此裝置本機。",
+  "settings.bedrockHint": "Bedrock 金鑰儲存在本機。若要使用 IAM，請將此欄留空，並為背景服務設定 OD_BEDROCK_IAM=1。",
   "settings.skipForNow": "暫時跳過",
   "settings.getStarted": "開始使用",
   "settings.envConfigure": "模型與供應商",

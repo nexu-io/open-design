@@ -1,5 +1,8 @@
 import type { Express } from 'express';
 import type { RouteDeps } from '../server-context.js';
+import type { ProxyStreamRequest } from '@open-design/contracts';
+import { BedrockError, bedrockStream } from '../integrations/bedrock/client.js';
+import { bedrockConfig } from '../integrations/bedrock/settings.js';
 import { seedProviderIfMissing } from '../media/config.js';
 import {
   buildLegacyMaxTokensParam,
@@ -982,6 +985,51 @@ export function registerChatRoutes(app: Express, ctx: RegisterChatRoutesDeps) {
       })),
     },
   ];
+
+  app.post('/api/proxy/bedrock/stream', async (req, res) => {
+    if (rejectProxyPluginContext(req.body ?? {}, res)) return;
+    const body: Partial<ProxyStreamRequest> = req.body ?? {};
+    const { baseUrl, model, systemPrompt, messages, apiKey, maxTokens } = body;
+    if (!baseUrl || !model || typeof apiKey !== 'string' || !Array.isArray(messages)) {
+      return sendApiError(res, 400, 'BAD_REQUEST', 'Bedrock requires baseUrl, model, apiKey and messages');
+    }
+    const validated = await validateExternalApiBaseUrl(baseUrl);
+    if (validated.error) {
+      return sendApiError(res, validated.forbidden ? 403 : 400,
+        validated.forbidden ? 'FORBIDDEN' : 'BAD_REQUEST', validated.error);
+    }
+    const denial = authorizeReasoningEgress({
+      policy: body.reasoningExecution, routeKind: 'proxy', provider: 'bedrock', resolvedBaseUrl: baseUrl, model,
+    });
+    if (denial) return sendReasoningEgressDenial(res, denial);
+
+    const sse = createSseResponse(res);
+    const proxy = proxyDispatcherRequestInit();
+    try {
+      const config = { ...bedrockConfig({ baseUrl, apiKey }), ...proxy.requestInit };
+      const thread = messages.map(({ role, content }) => ({
+        role,
+        content: typeof content === 'string' ? content : content.map(part =>
+          part.type === 'text' ? part : {
+            type: 'image_url',
+            image_url: { url: `data:${part.source.media_type};base64,${part.source.data}` },
+          }),
+      }));
+      if (systemPrompt) thread.unshift({ role: 'system', content: systemPrompt });
+      const input = { model, messages: thread, max_tokens: maxTokens };
+      for await (const chunk of bedrockStream(config, input, clientDisconnectSignal(res))) {
+        const delta = chunk.choices[0].delta.content;
+        if (delta) sse.send('delta', { delta });
+      }
+      sse.send('end', {});
+    } catch (error) {
+      const status = error instanceof BedrockError ? error.status : 502;
+      sendProxyError(sse, 'Bedrock stream failed', { code: proxyErrorCode(status) });
+    } finally {
+      sse.end();
+      await proxy.close();
+    }
+  });
 
   app.post('/api/proxy/anthropic/stream', async (req, res) => {
     /** @type {Partial<ProxyStreamRequest>} */

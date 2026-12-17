@@ -49,12 +49,12 @@ with the **top-level** `model`.
 | `message` | The prompt to execute. |
 | `agentId` | `"byok-opencode"`. Plain `"opencode"` uses that CLI's own configuration instead. |
 | `model` | An explicit provider model ID. Empty values and the literal `"default"` are rejected. Do not add OpenDesign's internal `open-design-byok/` prefix. |
-| `byokProvider.protocol` | One of `"anthropic"`, `"openai"`, `"azure"`, `"google"`, `"ollama"`, `"senseaudio"`, or `"aihubmix"`. Use `"openai"` for a custom OpenAI-compatible gateway. |
+| `byokProvider.protocol` | One of `"anthropic"`, `"openai"`, `"azure"`, `"google"`, `"ollama"`, `"senseaudio"`, `"aihubmix"` or [`"bedrock"`](amazon-bedrock.md). Use `"openai"` for a custom OpenAI-compatible gateway. |
 | `byokProvider.apiKey` | Provider credential. A nonempty value is required unless the provider is keyless as described below. |
 | `byokProvider.baseUrl` | Provider API root, including its required path prefix, e.g. `https://llm.example.com/v1`. Do not append `/chat/completions`. Set this explicitly for a custom gateway; omission selects a protocol default and is invalid for Azure. |
 | `byokProvider.apiVersion` | Optional Azure API version. Omit for other protocols. |
 | `byokProvider.model` | Optional model selection for BYOK-backed utilities. Keep it equal to top-level `model` when supplied; it does **not** replace the required top-level field. |
-| `byokProvider.requiresApiKey` | Set to `false` only for an endpoint that actually accepts unauthenticated requests. Use `apiKey: ""` in that case. Local Ollama endpoints recognized by the adapter are also keyless by default. |
+| `byokProvider.requiresApiKey` | Set to `false` for an endpoint that accepts unauthenticated requests or for [Bedrock IAM](amazon-bedrock.md) with daemon signing enabled. Use `apiKey: ""` in those cases. Local Ollama endpoints recognized by the adapter are also keyless by default. |
 | `clientRequestId` | Optional stable ID for one logical submission; reuse it when retrying the same request after a transport failure. Use a new ID for a new prompt. |
 
 For `protocol: "openai"`, a custom host uses the OpenAI-compatible

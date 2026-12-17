@@ -1,4 +1,7 @@
 import type { ByokChatProviderConfig } from '@open-design/contracts';
+import { bedrockConfig, DEFAULT_BEDROCK_URL } from '../integrations/bedrock/settings.js';
+import { routeFor, type BedrockConfig } from '../integrations/bedrock/route.js';
+import { startBedrockRelay } from '../integrations/bedrock/relay.js';
 
 export const BYOK_OPENCODE_AGENT_ID = 'byok-opencode';
 export const BYOK_OPENCODE_PROVIDER_ID = 'open-design-byok';
@@ -9,6 +12,7 @@ const DEFAULT_CONTEXT_TOKEN_LIMIT = 128_000;
 const DEFAULT_OUTPUT_TOKEN_LIMIT = 16_384;
 
 const DEFAULT_BASE_URL_BY_PROTOCOL: Record<ByokChatProviderConfig['protocol'], string> = {
+  bedrock: DEFAULT_BEDROCK_URL,
   anthropic: 'https://api.anthropic.com/v1',
   openai: 'https://api.openai.com/v1',
   azure: '',
@@ -30,6 +34,8 @@ export interface OpenCodeByokProviderConfig {
   modelId: string;
   env: Record<string, string>;
   config: Record<string, unknown>;
+  /** Defer opening a socket until spawn. Preflight must have no side effects. */
+  startBedrock?: () => Promise<() => void>;
 }
 
 export function opencodeByokModelId(model: string | null | undefined): string | null {
@@ -65,6 +71,16 @@ export function buildOpenCodeByokProviderConfig(
   const modelId = opencodeByokModelId(rawModel);
   if (!modelId) return null;
 
+  let bedrock: BedrockConfig | undefined;
+  if (protocol === 'bedrock') {
+    try {
+      bedrock = bedrockConfig({ baseUrl, apiKey });
+      routeFor(bedrock, rawModel, true);
+    } catch {
+      return null;
+    }
+  }
+
   const providerEntry = buildProviderEntry(
     protocol,
     baseUrl,
@@ -86,7 +102,7 @@ export function buildOpenCodeByokProviderConfig(
             modalities: { input: ['text', 'image'], output: ['text'] },
             limit: {
               context: DEFAULT_CONTEXT_TOKEN_LIMIT,
-              output: DEFAULT_OUTPUT_TOKEN_LIMIT,
+              output: bedrock && rawModel.includes('amazon.nova-') ? 4096 : DEFAULT_OUTPUT_TOKEN_LIMIT,
             },
           },
         },
@@ -94,12 +110,22 @@ export function buildOpenCodeByokProviderConfig(
     },
   };
 
-  return {
+  const result: OpenCodeByokProviderConfig = {
     providerId: BYOK_OPENCODE_PROVIDER_ID,
     modelId,
     env: needsApiKey ? { [BYOK_OPENCODE_API_KEY_ENV]: apiKey } : {},
     config,
   };
+  if (bedrock) {
+    const aws = bedrock;
+    result.startBedrock = async () => {
+      const relay = await startBedrockRelay(aws, rawModel);
+      providerEntry.options.baseURL = relay.baseURL;
+      result.env[BYOK_OPENCODE_API_KEY_ENV] = relay.token;
+      return relay.close;
+    };
+  }
+  return result;
 }
 
 function normalizeProviderBaseUrl(
@@ -130,6 +156,7 @@ function requiresApiKey(
   baseUrl: string,
 ): boolean {
   const protocol = provider.protocol;
+  if (protocol === 'bedrock') return false;
   if (provider.requiresApiKey === false) return false;
   return protocol !== 'ollama' || !isLocalOllamaBaseUrl(baseUrl);
 }
@@ -186,6 +213,11 @@ function buildProviderEntry(
   const usesAzureOpenAICompatiblePath =
     protocol === 'azure' && /\/openai\/v\d+(?:$|\/)/.test(safeUrlPathname(baseUrl));
   switch (protocol) {
+    case 'bedrock':
+      return {
+        npm: '@ai-sdk/openai-compatible',
+        options: { apiKey: `{env:${BYOK_OPENCODE_API_KEY_ENV}}` },
+      };
     case 'anthropic':
       return {
         npm: '@ai-sdk/anthropic',

@@ -65,6 +65,8 @@ import {
 } from './memory-extractions.js';
 import { resolveProviderConfig } from './media/config.js';
 import { AIHUBMIX_APP_CODE } from './integrations/aihubmix.js';
+import { bedrockChat } from './integrations/bedrock/client.js';
+import { bedrockConfig, DEFAULT_BEDROCK_URL } from './integrations/bedrock/settings.js';
 import { spawn } from 'node:child_process';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
@@ -152,6 +154,10 @@ Type rules:
 // supply theirs. We still emit an empty default here so a missing
 // override doesn't crash with `undefined` when accessed.
 const PROVIDER_DEFAULTS = {
+  bedrock: {
+    model: 'converse/us.amazon.nova-lite-v1:0',
+    baseUrl: DEFAULT_BEDROCK_URL,
+  },
   anthropic: {
     model: 'claude-haiku-4-5',
     baseUrl: 'https://api.anthropic.com',
@@ -477,7 +483,7 @@ async function pickProvider(projectRoot, dataDir, chatAgentId, chatProvider, cha
         // Ignore — we'll record a no-provider skip below.
       }
     }
-    if (!resolvedKey) {
+    if (!resolvedKey && override.provider !== 'bedrock') {
       const localCliProvider = localCliProviderFor(
         normalizedChatAgentId,
         override.provider,
@@ -595,7 +601,7 @@ async function pickProvider(projectRoot, dataDir, chatAgentId, chatProvider, cha
   ) {
     const apiKey =
       typeof chatProvider.apiKey === 'string' ? chatProvider.apiKey.trim() : '';
-    const allowKeyless = chatProvider.requiresApiKey === false;
+    const allowKeyless = chatProvider.requiresApiKey === false || chatProvider.provider === 'bedrock';
     if (apiKey || allowKeyless) {
       const defaults = PROVIDER_DEFAULTS[chatProvider.provider];
       const baseUrl =
@@ -1320,6 +1326,13 @@ async function collectProposedEntries(dataDir, input, options) {
         projectRoot,
         localCliRunner: options?.localCliRunner,
       });
+    } else if (provider.kind === 'bedrock') {
+      const result = await bedrockChat(bedrockConfig(provider), {
+        model: provider.model,
+        messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPayload }],
+        max_tokens: 1024,
+      }, withTimeout(FETCH_TIMEOUT_MS));
+      raw = result.choices[0].message.content;
     } else if (provider.kind === 'anthropic') {
       raw = await callAnthropic(provider, systemPrompt, userPayload);
     } else if (provider.kind === 'azure') {

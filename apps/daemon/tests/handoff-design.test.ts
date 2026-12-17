@@ -171,6 +171,21 @@ describe('synthesizeHandoffPrompt (pipeline)', () => {
     expect(fetchImpl).toHaveBeenCalledOnce();
   });
 
+  it('synthesizes the selected conversation using Bedrock Converse', async () => {
+    const { db, projectsRoot } = setupProjectFixture();
+    seedConversation(db);
+    const fetchImpl = vi.fn(async () => Response.json({
+      output: { message: { content: [{ text: '## Context\nContinue.' }] } },
+      usage: { inputTokens: 6, outputTokens: 4 }, stopReason: 'end_turn',
+    }));
+    const result = await synthesizeHandoffPrompt(db, projectsRoot, PROJECT_ID, {
+      ...baseOptions, protocol: 'bedrock', model: 'converse/example', fetchImpl,
+    });
+    expect(result).toMatchObject({ prompt: '## Context\nContinue.', inputTokens: 6, outputTokens: 4 });
+    expect(fetchImpl).toHaveBeenCalledWith(
+      'https://bedrock-runtime.us-east-1.amazonaws.com/model/example/converse', expect.anything());
+  });
+
   it('defaults baseUrl to https://api.anthropic.com when caller omits it', async () => {
     const { db, projectsRoot } = setupProjectFixture();
     seedConversation(db);

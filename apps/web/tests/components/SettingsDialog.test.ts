@@ -1398,6 +1398,16 @@ describe('SettingsDialog Orbit run behavior', () => {
 });
 
 describe('shouldEnableSettingsSave', () => {
+  it('retains the Mantle model when switching from a Bedrock key to IAM', () => {
+    const model = 'chat/openai.gpt-oss-20b';
+    const config = updateCurrentApiProtocolConfig({
+      ...baseConfig, mode: 'api', apiProtocol: 'bedrock', apiKey: 'fixture',
+      baseUrl: 'https://bedrock-mantle.us-east-1.api.aws', model,
+    }, { apiKey: '' });
+    expect(config.model).toBe(model);
+    expect(shouldEnableSettingsSave(config, 'execution', [], true)).toBe(true);
+  });
+
   // Issue #739: when the user toggles BYOK on the execution section without
   // filling required fields and then navigates to a different sidebar section
   // (language, appearance, ...), the footer Save button must reflect the

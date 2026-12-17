@@ -1,4 +1,4 @@
-import type { ReasoningExecutionRequestFields } from './reasoningExecution';
+import type { ReasoningExecutionRequestFields } from './reasoningExecution.js';
 
 export type ProxyMessageRole = 'system' | 'user' | 'assistant' | 'tool';
 

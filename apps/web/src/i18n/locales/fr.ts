@@ -749,6 +749,7 @@ export const fr: Dict = {
   'settings.maxTokens': 'Tokens max (optionnel)',
   'settings.maxTokensHint': 'Longueur maximale de la réponse. Laissez vide pour utiliser la valeur par défaut du modèle.',
   'settings.apiHint': 'Stockée localement sur cet appareil.',
+  'settings.bedrockHint': 'La clé Bedrock est enregistrée localement. Pour IAM, laissez ce champ vide et définissez OD_BEDROCK_IAM=1 dans le service local.',
   'settings.skipForNow': 'Passer pour l\'instant',
   'settings.getStarted': 'Commencer',
   'settings.envConfigure': 'Modèles et fournisseurs',

@@ -745,6 +745,7 @@ export const zhCN: Dict = {
   "settings.maxTokens": "最大 tokens（可选）",
   "settings.maxTokensHint": "最大响应长度。留空则使用模型默认值。",
   "settings.apiHint": "仅保存在此设备本地。",
+  "settings.bedrockHint": "Bedrock 密钥保存在本机。使用 IAM 时，请将此处留空并为守护进程设置 OD_BEDROCK_IAM=1。",
   "settings.skipForNow": "暂时跳过",
   "settings.getStarted": "开始使用",
   "settings.envConfigure": "模型与提供商",

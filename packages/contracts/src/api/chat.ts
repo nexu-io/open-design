@@ -82,6 +82,7 @@ export type ChatRole = 'user' | 'assistant';
 export type ChatSessionMode = 'design' | 'chat' | 'plan';
 export type ChatCommentSelectionKind = PreviewCommentSelectionKind | 'visual';
 export type ByokChatProtocol =
+  | 'bedrock'
   | 'anthropic'
   | 'openai'
   | 'azure'

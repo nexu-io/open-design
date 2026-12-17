@@ -1,4 +1,4 @@
-// Shared metadata for the four API protocols the BYOK pickers offer.
+// Shared metadata for the API protocols the BYOK pickers offer.
 //
 // Originally these tables lived inline in `SettingsDialog.tsx`. The
 // memory-extraction picker needs the exact same lists (so it can mirror
@@ -13,6 +13,19 @@
 // support on the request side too.
 
 import type { ApiProtocol } from '../types';
+
+export const BEDROCK_RUNTIME_MODELS = [
+  'converse/us.amazon.nova-lite-v1:0',
+  'invoke/us.anthropic.claude-haiku-4-5-20251001-v1:0',
+  'messages/us.anthropic.claude-haiku-4-5-20251001-v1:0',
+  'chat/openai.gpt-oss-20b-1:0',
+  'responses/us.openai.gpt-5.4',
+];
+export const BEDROCK_MANTLE_MODELS = [
+  'chat/openai.gpt-oss-20b',
+  'responses/openai.gpt-oss-20b',
+  'messages/anthropic.claude-haiku-4-5',
+];
 
 // Suggested fast-pass / common models per protocol — what the BYOK
 // model dropdown lists by default. The first OpenAI-compatible block is
@@ -102,14 +115,7 @@ export const SUGGESTED_MODELS_BY_PROTOCOL: Record<ApiProtocol, readonly string[]
     'deepseek-chat',
     'deepseek-reasoner',
   ],
-  bedrock: [
-    'anthropic.claude-3-5-sonnet-20241022-v2:0',
-    'anthropic.claude-3-5-haiku-20241022-v1:0',
-    'anthropic.claude-3-haiku-20240307-v1:0',
-    'amazon.nova-pro-v1:0',
-    'amazon.nova-lite-v1:0',
-    'amazon.nova-micro-v1:0',
-  ],
+  bedrock: [...BEDROCK_RUNTIME_MODELS, ...BEDROCK_MANTLE_MODELS],
   ollama: [
     'cogito-2.1:671b',
     'deepseek-v3.1:671b',
@@ -174,7 +180,7 @@ export const FAST_MODEL_BY_PROTOCOL: Record<ApiProtocol, string> = {
   ollama: 'gemma3:4b',
   senseaudio: 'senseaudio-s2-flash',
   aihubmix: 'gpt-4o-mini',
-  bedrock: 'amazon.nova-lite-v1:0',
+  bedrock: 'converse/us.amazon.nova-lite-v1:0',
 };
 
 export const API_PROTOCOL_TABS: ReadonlyArray<{
@@ -188,6 +194,7 @@ export const API_PROTOCOL_TABS: ReadonlyArray<{
   { id: 'ollama', title: 'Ollama Cloud' },
   { id: 'senseaudio', title: 'SenseAudio' },
   { id: 'aihubmix', title: 'AIHubMix' },
+  { id: 'bedrock', title: 'Amazon Bedrock' },
 ];
 
 export const API_PROTOCOL_LABELS: Record<ApiProtocol, string> = {
@@ -209,7 +216,7 @@ export const API_KEY_PLACEHOLDERS: Record<ApiProtocol, string> = {
   ollama: 'Ollama API key',
   senseaudio: 'SenseAudio API key',
   aihubmix: 'sk-...',
-  bedrock: 'AWS credentials',
+  bedrock: 'ABSK… / IAM',
 };
 
 export const JA_API_KEY_PLACEHOLDERS: Record<ApiProtocol, string> = {
@@ -220,7 +227,7 @@ export const JA_API_KEY_PLACEHOLDERS: Record<ApiProtocol, string> = {
   ollama: 'Ollama API キー',
   senseaudio: 'SenseAudio API キー',
   aihubmix: 'sk-...',
-  bedrock: 'AWS 認証情報',
+  bedrock: 'ABSK… / IAM',
 };
 
 // Default base URL the daemon assumes when the user leaves the field

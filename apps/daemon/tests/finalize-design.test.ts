@@ -572,6 +572,24 @@ describe('finalizeDesignPackage (pipeline integration)', () => {
     expect(dirEntries).not.toContain('.finalize.lock');
   });
 
+  it('finalizes on Mantle without changing protocols or losing token counts', async () => {
+    const { db, projectsRoot, designSystemsRoot } = setupPipeline({
+      designSystemId: 'shadcn', designSystemBody: '# shadcn\n',
+    });
+    const fetchImpl = vi.fn(async () => Response.json({
+      content: [{ type: 'text', text: '# DESIGN.md\n## Summary\nBedrock.\n' }],
+      usage: { input_tokens: 42, output_tokens: 7 }, stop_reason: 'end_turn',
+    }));
+    const result = await finalizeDesignPackage(db, projectsRoot, designSystemsRoot, PROJECT_ID, {
+      protocol: 'bedrock', apiKey: 'fixture', baseUrl: 'https://bedrock-mantle.us-east-1.api.aws',
+      model: 'messages/anthropic.claude-haiku-4-5', fetchImpl,
+    });
+    expect(result).toMatchObject({ inputTokens: 42, outputTokens: 7 });
+    expect(fs.readFileSync(result.designMdPath, 'utf8')).toContain('Bedrock.');
+    expect(fetchImpl).toHaveBeenCalledWith('https://bedrock-mantle.us-east-1.api.aws/anthropic/v1/messages',
+      expect.objectContaining({ headers: expect.objectContaining({ 'x-api-key': 'fixture' }) }));
+  });
+
   it('uses Google Gemini generateContent when finalize protocol is google', async () => {
     const { db, projectsRoot, designSystemsRoot } = setupPipeline({
       designSystemId: 'shadcn',

@@ -42,6 +42,8 @@ import {
 } from '../projects.js';
 import { exportProjectTranscript } from '../transcript-export.js';
 import { googleGenerateContentUrl } from '../integrations/google-models.js';
+import { bedrockChat, BedrockError } from '../integrations/bedrock/client.js';
+import { bedrockConfig, DEFAULT_BEDROCK_URL } from '../integrations/bedrock/settings.js';
 
 // Re-export the request/response types so existing daemon-internal
 // imports (and the route handler) keep their referenced names. The
@@ -56,6 +58,7 @@ export type {
 };
 
 const DEFAULT_BASE_URL_BY_PROTOCOL: Record<FinalizeProviderProtocol, string> = {
+  bedrock: DEFAULT_BEDROCK_URL,
   anthropic: 'https://api.anthropic.com',
   openai: 'https://api.openai.com',
   azure: '',
@@ -68,6 +71,7 @@ const LOCK_FILENAME = '.finalize.lock';
 const OUTPUT_FILENAME = 'DESIGN.md';
 export const DEFAULT_TIMEOUT_MS = 120_000;
 const FINALIZE_PROVIDER_PROTOCOLS = new Set<FinalizeProviderProtocol>([
+  'bedrock',
   'anthropic',
   'openai',
   'azure',
@@ -636,6 +640,7 @@ function buildFinalizeProviderRequest(params: FinalizeProviderCallParams): Final
 }
 
 function providerLabel(protocol: FinalizeProviderProtocol): string {
+  if (protocol === 'bedrock') return 'Amazon Bedrock';
   if (protocol === 'google') return 'Google Gemini';
   if (protocol === 'openai') return 'OpenAI';
   if (protocol === 'azure') return 'Azure OpenAI';
@@ -662,18 +667,36 @@ export async function callFinalizeProviderWithRetry(
 ): Promise<Response> {
   const fetchImpl = params.fetchImpl ?? globalThis.fetch;
   const sleep = params._sleepMs ?? defaultSleep;
-  const request = buildFinalizeProviderRequest(params);
-  const body = JSON.stringify(request.body);
 
   for (let attempt = 0; attempt <= 1; attempt += 1) {
-    const init: RequestInit = {
-      method: 'POST',
-      headers: request.headers,
-      body,
-      redirect: 'error',
-    };
-    if (params.signal) init.signal = params.signal;
-    const response = await fetchImpl(request.url, init);
+    let response: Response;
+    if (params.protocol === 'bedrock') {
+      // Re-sign each attempt, then use the existing completion and usage readers.
+      try {
+        const reply = await bedrockChat({ ...bedrockConfig(params), fetchImpl }, {
+          model: params.model,
+          messages: [
+            { role: 'system', content: params.systemPrompt },
+            { role: 'user', content: params.userPrompt },
+          ],
+          max_tokens: params.model.includes('amazon.nova-') ? Math.min(params.maxTokens, 4096) : params.maxTokens,
+        }, params.signal);
+        return Response.json(reply);
+      } catch (error) {
+        if (!(error instanceof BedrockError)) throw error;
+        response = new Response(error.message, { status: error.status });
+      }
+    } else {
+      const request = buildFinalizeProviderRequest(params);
+      const init: RequestInit = {
+        method: 'POST',
+        headers: request.headers,
+        body: JSON.stringify(request.body),
+        redirect: 'error',
+      };
+      if (params.signal) init.signal = params.signal;
+      response = await fetchImpl(request.url, init);
+    }
     if (response.ok) return response;
 
     const transient = response.status === 429 || response.status >= 500;
@@ -737,7 +760,7 @@ export function extractDesignMd(
       const b = block as { type?: unknown; text?: unknown };
       if (b.type === 'text' && typeof b.text === 'string') out += b.text;
     }
-  } else if (protocol === 'openai' || protocol === 'azure') {
+  } else if (protocol === 'openai' || protocol === 'azure' || protocol === 'bedrock') {
     const choices = (payload as { choices?: unknown }).choices;
     if (!Array.isArray(choices)) {
       throw new FinalizeUpstreamError(
@@ -787,7 +810,7 @@ export function extractDesignMd(
   return out;
 }
 
-function extractTokenUsage(
+export function extractTokenUsage(
   payload: unknown,
   protocol: FinalizeProviderProtocol,
 ): { inputTokens: number; outputTokens: number } {
@@ -803,7 +826,7 @@ function extractTokenUsage(
     };
   }
 
-  if (protocol === 'openai' || protocol === 'azure') {
+  if (protocol === 'openai' || protocol === 'azure' || protocol === 'bedrock') {
     const usage = (payload as { usage?: { prompt_tokens?: unknown; completion_tokens?: unknown } }).usage;
     return {
       inputTokens: typeof usage?.prompt_tokens === 'number' ? usage.prompt_tokens : 0,

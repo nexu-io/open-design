@@ -353,6 +353,8 @@ function providerDisplayName(
       return 'SenseAudio';
     case 'aihubmix':
       return 'AIHubMix';
+    case 'bedrock':
+      return 'Amazon Bedrock';
     case 'openai':
       return 'OpenAI';
     default:

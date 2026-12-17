@@ -36,6 +36,49 @@ describe('API proxy routes', () => {
 
   afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
 
+  it('applies the reasoning policy before Bedrock egress', async () => {
+    const upstream = vi.fn();
+    vi.stubGlobal('fetch', upstream);
+    const res = await realFetch(`${baseUrl}/api/proxy/bedrock/stream`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        baseUrl: 'https://bedrock-runtime.us-east-1.amazonaws.com',
+        apiKey: 'fixture-key', model: 'responses/us.openai.gpt-5.4',
+        messages: [{ role: 'user', content: 'hello' }],
+        reasoningExecution: { mode: 'disabled' },
+      }),
+    });
+    expect(res.status).toBe(403);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it('streams Bedrock image questions from the direct proxy without leaking a key', async () => {
+    const fetchMock = vi.fn(async () => sseResponse([
+      'data: {"type":"response.output_text.delta","delta":"blue"}',
+      'data: {"type":"response.completed","response":{"status":"completed"}}',
+    ].join('\n\n') + '\n\n'));
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await realFetch(`${baseUrl}/api/proxy/bedrock/stream`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        baseUrl: 'https://bedrock-runtime.us-east-1.amazonaws.com',
+        apiKey: 'fixture-key', model: 'responses/us.openai.gpt-5.4',
+        messages: [{ role: 'user', content: [
+          { type: 'text', text: 'Color?' },
+          { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'iVBORw==' } },
+        ] }],
+      }),
+    });
+    const text = await res.text();
+    expect(text).toContain('event: delta\ndata: {"delta":"blue"}');
+    expect(text).toContain('event: end');
+    expect(text).not.toContain('fixture-key');
+    expect(fetchMock).toHaveBeenCalledWith('https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1/responses',
+      expect.objectContaining({ body: expect.stringContaining('data:image/png;base64,iVBORw==') }));
+  });
+
   it('converts OpenAI-compatible CRLF SSE chunks into proxy delta/end events', async () => {
     const fetchMock = vi.fn((input: FetchInput, init?: FetchInit) => {
       const url = String(input);

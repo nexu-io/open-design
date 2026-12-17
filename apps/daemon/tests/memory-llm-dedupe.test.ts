@@ -73,6 +73,21 @@ describe('memory-llm chat extraction: duplicate-turn gate + reply serialization'
     vi.restoreAllMocks();
   });
 
+  it('keeps a Bedrock memory override on the selected AWS endpoint and API', async () => {
+    await writeMemoryConfig(dataDir, {
+      extraction: {
+        provider: 'bedrock', apiKey: 'fixture-key', model: 'messages/anthropic.claude-haiku-4-5',
+        baseUrl: 'https://bedrock-mantle.us-east-1.api.aws',
+      },
+    });
+    vi.mocked(globalThis.fetch).mockResolvedValueOnce(Response.json({
+      content: [{ type: 'text', text: '{"entries":[]}' }], stop_reason: 'end_turn',
+    }));
+    await extractWithLLM(dataDir, { userMessage: 'Use dark mode for all my mockups.' }, { conversationId: 'bedrock' });
+    expect(globalThis.fetch).toHaveBeenCalledWith('https://bedrock-mantle.us-east-1.api.aws/anthropic/v1/messages',
+      expect.objectContaining({ headers: expect.objectContaining({ 'x-api-key': 'fixture-key' }) }));
+  });
+
   it('re-invoking with an unchanged turn early-returns with no second LLM call', async () => {
     const turn = {
       userMessage: 'I always work in dark mode — keep UIs dark by default.',
