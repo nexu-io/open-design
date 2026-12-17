@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createDesignIntegration } from '../src/auth/integration.js';
 import { createDesignPilot } from '../src/auth/pilot.js';
 import { createAmrAuthority } from '../src/auth/amr-authority.js';
 import { createDesignMetering, type DesignMediaInput } from '../src/auth/metering.js';
@@ -10,7 +11,7 @@ const actor = {
   membershipVersion: null, effectiveWriteAccess: 'writable',
 } as const;
 const grant = {
-  actor: scope.appUserId, workspace: scope.workspaceId, id: 'grant-b',
+  actor: scope.appUserId, workspace: scope.workspaceId, id: 'od_grant-b',
   token: 'amr-grant-' + 'b'.repeat(43), expires: '2099-01-01T00:00:00Z',
 };
 const media: DesignMediaInput = { operation: 'image', payload: { prompt: 'Map', model: 'fixture' } };
@@ -45,11 +46,12 @@ test('AMR grant uses canonical scope and only the strict issue, renew and revoke
   await api.revokePilotGrant(extended);
   assert.deepEqual(await Promise.all(calls.map(async r => [r.method, r.url, await r.json()])), [
     ['POST', origin + path, { actor: grant.actor, workspace: grant.workspace }],
-    ['POST', origin + path + '/grant-b/renew', { actor: grant.actor }],
-    ['DELETE', origin + path + '/grant-b', { actor: grant.actor }],
+    ['POST', origin + path + '/od_grant-b/renew', { actor: grant.actor }],
+    ['DELETE', origin + path + '/od_grant-b', { actor: grant.actor }],
   ]);
   for (const r of calls) {
-    assert.equal(r.headers.get('x-opengame-service-token'), serviceToken);
+    assert.equal(r.headers.get('x-opendesign-pilot-service-token'), serviceToken);
+    assert.equal(r.headers.has('x-opengame-service-token'), false);
     assert.equal(r.headers.has('x-internal-token'), false);
     assert.equal(r.redirect, 'error');
   }
@@ -96,6 +98,7 @@ test('media retries use identical payload and caller, with a single idempotency 
       assert.equal(r.headers.get('idempotency-key'), scope.requestId);
       assert.equal(r.headers.get('x-internal-token'), 'internal');
       assert.equal(r.headers.has('authorization') || r.headers.has('x-opengame-service-token'), false);
+      assert.equal(r.headers.has('x-opendesign-pilot-service-token'), false);
       assert.equal(await r.text(), JSON.stringify(media.payload));
     }
   }
@@ -184,7 +187,7 @@ test('a media worker can use its existing CLOUD credential without access to Pil
     origin, internalToken: 'cloud', fetcher: async (_, init) => {
       calls++;
       assert.equal(new Headers(init?.headers).get('x-internal-token'), 'cloud');
-      assert.equal(new Headers(init?.headers).has('x-opengame-service-token'), false);
+      assert.equal(new Headers(init?.headers).has('x-opendesign-pilot-service-token'), false);
       return accepted();
     },
   });
@@ -192,4 +195,49 @@ test('a media worker can use its existing CLOUD credential without access to Pil
   assert.equal(calls, 0);
   assert.equal((await api.submitMedia(scope, actor, media)).taskId, 'task-1');
   assert.equal(calls, 1);
+});
+
+test('a foreign or malformed grant is never used even for cleanup of a bad response', async () => {
+  for (const id of ['legacy-grant', 'od_', 'xod_grant', 'od_../other', 'od_' + 'a'.repeat(126)]) {
+    const foreign = { ...grant, id };
+    const { api, calls } = fixture(Response.json(foreign, { status: 201 }));
+    await assert.rejects(api.issuePilotGrant(scope), { code: 'SERVICE_UNAVAILABLE' });
+    await assert.rejects(api.renewPilotGrant(scope, { ...foreign, scope }), { code: 'WORKSPACE_FORBIDDEN' });
+    await assert.rejects(api.revokePilotGrant({ ...foreign, scope }), { code: 'WORKSPACE_FORBIDDEN' });
+    assert.deepEqual(calls.map(r => [r.method, r.url]), [['POST', origin + path]]);
+  }
+});
+
+test('Design never borrows the OpenGame or cloud credential to operate a Pilot grant', async t => {
+  const calls: Request[] = [];
+  t.mock.method(globalThis, 'fetch', async (input: URL, init: RequestInit) => {
+    calls.push(new Request(input, init));
+    return new Response(null, { status: 204 });
+  });
+  const db = {
+    async query(): Promise<never> { throw new Error('Unexpected query'); },
+    async withTransaction(): Promise<never> { throw new Error('Unexpected transaction'); },
+  };
+  const env = {
+    AMR_API_INTERNAL_URL: origin, OPENDESIGN_INTERNAL_API_TOKEN: 'c'.repeat(32),
+    OPENGAME_INTERNAL_API_TOKEN: 'g'.repeat(32),
+  };
+  const lease = {
+    binding: { ...scope, action: 'pilot.start', projectId: null, authUserId: actor.authUserId,
+      credentialId: 'session', credentialRevision: '1', credentialKind: 'session' },
+    grant: { ...grant, scope },
+  } as const;
+  for (const token of [undefined, '', 'short', env.OPENDESIGN_INTERNAL_API_TOKEN]) {
+    const { pilot } = createDesignIntegration(token === undefined ? env : { ...env, OPENDESIGN_PILOT_SERVICE_TOKEN: token }, db);
+    assert.ok(pilot);
+    await assert.rejects(pilot.revoke(lease), { code: 'SERVICE_UNAVAILABLE', retryable: false });
+  }
+  assert.equal(calls.length, 0);
+  const { pilot } = createDesignIntegration({ ...env, OPENDESIGN_PILOT_SERVICE_TOKEN: serviceToken }, db);
+  assert.ok(pilot);
+  await pilot.revoke(lease);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]!.headers.get('x-opendesign-pilot-service-token'), serviceToken);
+  assert.equal(calls[0]!.headers.has('x-opengame-service-token'), false);
+  assert.equal(calls[0]!.headers.has('x-internal-token'), false);
 });

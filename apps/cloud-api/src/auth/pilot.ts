@@ -4,7 +4,7 @@ import type { DesignAuthContext, DesignBillingScope } from './design-auth-contex
 import {
   createDesignAuthorize, DesignAccessError, validId, type DesignAuthority, type DesignPrincipal, type DesignResources,
 } from './design-authorize.js';
-import type { DesignMediaInput, DesignMetering, DesignPilotGrant } from './metering.js';
+import { isDesignPilotGrantId, type DesignMediaInput, type DesignMetering, type DesignPilotGrant } from './metering.js';
 import { createDesignRevocation } from './revocation.js';
 
 interface CredentialRef {
@@ -85,7 +85,7 @@ function sameScope(a: DesignBillingScope, b: DesignBillingScope) {
 }
 
 function matchesGrant(binding: DesignPilotBinding, grant: DesignPilotGrant) {
-  return grant.actor === binding.appUserId && grant.workspace === binding.workspaceId &&
+  return isDesignPilotGrantId(grant.id) && grant.actor === binding.appUserId && grant.workspace === binding.workspaceId &&
     sameScope(grant.scope, binding);
 }
 
@@ -149,6 +149,7 @@ export function createDesignPilot({ authority, resources, resolveCredential, met
   }
 
   async function revoke(lease: DesignPilotLease) {
+    assertLease(lease.binding, lease);
     await metering.revokePilotGrant(lease.grant);
   }
 
@@ -168,7 +169,7 @@ export function createDesignPilot({ authority, resources, resolveCredential, met
       await check(binding);
       return Object.freeze({ binding, grant });
     } catch (error) {
-      await metering.revokePilotGrant(grant);
+      if (isDesignPilotGrantId(grant.id)) await metering.revokePilotGrant(grant);
       throw error;
     }
   }

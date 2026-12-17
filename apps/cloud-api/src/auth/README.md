@@ -12,7 +12,7 @@ current write grant remains writable.
 
 1. Use `AUTH_MODE=oidc` with the existing OIDC, Redis, PostgreSQL, AMR and
    Shelf configuration. Apply the cloud migrations through
-   `0004_design_project_moves.sql` to the isolated Design database.
+   `0005_pilot_runs.sql` to the isolated Design database.
    The migration adds move receipts. Existing Shelf project IDs are retained.
 2. Read `GET /api/workspace/directory`. Validate the selection with
    `GET /api/workspace/context` in the current tab. Use
@@ -47,6 +47,40 @@ Keep the preview and application origins distinct. Private preview needs a
 dedicated random `DESIGN_PRIVATE_PREVIEW_SECRET` of at least 32 bytes, shared
 by preview replicas. Exclude preview URLs from logs. Public snapshot links
 use a separate publication route and cannot authorize private reads.
+
+## Cloud project questions
+
+The cloud editor shows **AI · Ask** only for an authenticated member with
+a writable project and a server advertising `pilotEnabled`. A question uses
+the saved entry file from a single revision. The server verifies the entry
+against the manifest and its SHA-256 digest. It accepts UTF-8 HTML, Markdown
+and plain text up to 64 KiB. The answer is plain text. This operation has
+no writable project mount and does not publish changes.
+
+![Cloud editor question panel](../../../../docs/images/opend-7301/cloud-pilot.png)
+
+Use one trusted Pilot service origin in `PILOT_URLS` and configure a dedicated
+`OPENDESIGN_PILOT_SERVICE_TOKEN` on the cloud API and its AMR authorization
+service. Supply an independent 32-byte random `DESIGN_PILOT_SEAL_SECRET`
+as unpadded base64url on every cloud API replica. Keep the key stable across
+restarts. Changing it makes existing encrypted results and leases unreadable.
+Deploy issuer checks on every AMR instance before enabling credentials.
+Keep the feature unconfigured where the issuing service is unavailable.
+
+Under `/api/design/projects/{projectId}/pilot/runs`, send the browser cookie,
+both workspace headers and a same-origin JSON request for mutations.
+
+| Request | Behavior |
+| --- | --- |
+| POST with `{requestId,text}` | Start once per workspace, project and request ID. A changed question or binding cannot reuse the ID. |
+| GET `/{requestId}` | Observe the original input. Pending runs are also checked in the background. |
+| POST `/{requestId}/cancel` with `{}` | Stop that request's dedicated session. Poll until a terminal response. |
+
+An ambiguous submit is recovered by the same input ID. No second input
+is sent. Terminal results are encrypted before grant revocation and remain
+scoped to the original session and member. A removal blocks subsequent
+access, including after rejoining. The optional `usage` field describes
+the last model answer. Use AMR records to verify actual charges.
 
 ## Worker and MCP integration
 

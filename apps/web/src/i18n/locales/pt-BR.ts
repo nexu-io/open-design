@@ -2405,6 +2405,7 @@ export const ptBR: Dict = {
   'chat.activeFileEditingLabel': 'Editando',
   'chat.activeFilePlaceholder': 'Peça ao OpenDesign para alterar {file}...',
   'chat.designArtifactsShowMore': 'Mostrar mais {count} arquivos de design',
+  'cloudPilot.scope': 'A IA usa apenas o arquivo de entrada salvo para responder. Ela não pode modificar os arquivos do projeto.',
   'chat.mode.chat.label': 'Perguntar',
   'chat.mode.chat.title': 'Modo Ask',
   'chat.mode.chat.summary': 'Para respostas rápidas, ajustes, planejamento e conversa sem presumir que um artefato de design precisa ser criado.',

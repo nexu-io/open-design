@@ -1,3 +1,4 @@
+import { pilotRuntime } from './pilot/runtime.js';
 import { createDesignIntegration } from './auth/integration.js';
 import { createDbArchiveUploadTokenStore } from './archive/tokens.js';
 import { timingSafeEqual } from 'node:crypto';
@@ -182,16 +183,27 @@ export function createRuntimeFromEnv(env: NodeJS.ProcessEnv): { design?: DesignR
   const pool = new Pool({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 10000 });
   pool.on('error', () => console.error('PostgreSQL pool connection lost'));
   const db = createPgDesignDatabase(pool);
+  const shelf = new ShelfClient({ baseUrl, ...(token && { token }) });
+  const integration = mode === 'oidc' ? createDesignIntegration(env, db) : undefined;
+  const pilot = pilotRuntime(env, db, shelf, integration?.pilot);
+  if (pilot && integration) {
+    const handle = integration.onMemberChange;
+    integration.onMemberChange = async event => {
+      await pilot.reconcile(event).catch(() => console.error('Pilot membership cleanup pending'));
+      await handle(event);
+    };
+  }
   return {
     design: {
       db, bindAuthorize: bindRuntime(env, mode, db),
-      ...(mode === 'oidc' && { integration: createDesignIntegration(env, db) }),
+      ...(integration && { integration }),
+      ...(pilot && { pilotRuns: pilot.service }),
       ...(mode === 'dev' && { devBootstrap: true }),
       tokenStore: createDbArchiveUploadTokenStore(db), requireUploadToken: false,
-      shelf: new ShelfClient({ baseUrl, ...(token && { token }) }),
+      shelf,
       ...(archiveStorage && { archiveStorage }),
       appPublicOrigin: env.APP_PUBLIC_ORIGIN || 'http://127.0.0.1:4173',
     },
-    close: () => pool.end(),
+    async close() { await pilot?.close(); await pool.end(); },
   };
 }

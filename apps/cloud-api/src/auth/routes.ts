@@ -48,6 +48,7 @@ export type BrowserWorkspaceLookup = (workspaceId: string) => Promise<Identity>;
 
 export function authRoutes(env: NodeJS.ProcessEnv, sessions = postgresSessions(env),
   memberOptions: Pick<MemberOptions, 'onMemberChange'> & {
+    pilotEnabled?: boolean;
     resolveUserAuthorization?: (session: Readonly<Session>) => Promise<string | undefined>;
   } = {}) {
   const origin = httpUrl(required(env.APP_PUBLIC_ORIGIN, 'APP_PUBLIC_ORIGIN')).origin;
@@ -184,7 +185,8 @@ export function authRoutes(env: NodeJS.ProcessEnv, sessions = postgresSessions(e
       setCookie('od_session', '', '/', 0);
     }
     const authenticated = !!(session && current && session.appUserId === current.appUserId);
-    if (path === '/auth/session') return send(200, { authenticated, mode: 'oidc' });
+    if (path === '/auth/session') return send(200, { authenticated, mode: 'oidc',
+      ...(authenticated && memberOptions.pilotEnabled && { pilotEnabled: true }) });
     const profile = 'cloud';
     const user = authenticated && session ? {
       id: session.appUserId, email: session.email, name: session.name ?? undefined, image: session.avatarUrl,

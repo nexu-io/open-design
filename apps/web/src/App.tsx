@@ -1005,7 +1005,9 @@ export function BrowserApp() {
   }
   if (!runtime.workspaceId) return <div role="alert">{t('fileViewer.publishFileContentUnavailable')}</div>;
   return <Suspense fallback={<div className="od-loading-shell">{t('common.loading')}</div>}>
-    <CloudWorkspace key={runtime.workspaceId} workspaceId={runtime.workspaceId} />
+    <CloudWorkspace key={JSON.stringify([runtime.workspaceId, runtime.workspaceMemberId])}
+      workspaceId={runtime.workspaceId} workspaceMemberId={runtime.workspaceMemberId}
+      pilotEnabled={runtime.session.mode === 'oidc' && runtime.session.pilotEnabled === true} />
   </Suspense>;
 }
 

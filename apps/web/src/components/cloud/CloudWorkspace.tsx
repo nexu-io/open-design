@@ -1,3 +1,4 @@
+import { CloudPilotSession } from './CloudPilot';
 import { DesktopMigrationModal } from './DesktopMigrationModal';
 import { DeleteImportedCopy } from './DeleteImportedCopy';
 import { migrationCopy } from './migration-copy';
@@ -20,13 +21,15 @@ function openProject({ projectId }: DesignProjectSummary) {
   navigate({ kind: 'project', projectId, fileName: null });
 }
 
-export function CloudWorkspace({ workspaceId }: { workspaceId: string }) {
+export function CloudWorkspace({ workspaceId, workspaceMemberId, pilotEnabled = false }: {
+  workspaceId: string; workspaceMemberId?: string | null; pilotEnabled?: boolean;
+}) {
   const route = useRoute();
-  const client = useMemo(() => createDesignCloudClient(workspaceId), [workspaceId]);
-  if (route.kind !== 'project') return <Projects client={client} />;
-  const key = JSON.stringify([workspaceId, route.projectId]);
+  const client = useMemo(() => createDesignCloudClient(workspaceId, undefined, workspaceMemberId ?? undefined), [workspaceId, workspaceMemberId]);
+  if (route.kind !== 'project') return <Projects key={JSON.stringify([workspaceId, workspaceMemberId])} client={client} />;
+  const key = JSON.stringify([workspaceId, workspaceMemberId, route.projectId]);
   return <ProjectSession key={key} projectAuthorizationKey={key} client={client}
-    projectId={route.projectId} fileName={route.fileName} />;
+    projectId={route.projectId} fileName={route.fileName} pilotEnabled={pilotEnabled} />;
 }
 
 function Projects({ client }: { client: DesignCloudClient }) {
@@ -82,13 +85,14 @@ function Projects({ client }: { client: DesignCloudClient }) {
 }
 
 interface SessionProps {
+  pilotEnabled: boolean;
   client: DesignCloudClient;
   projectId: string;
   projectAuthorizationKey: string;
   fileName: string | null;
 }
 
-function ProjectSession({ client, projectId, projectAuthorizationKey, fileName }: SessionProps) {
+function ProjectSession({ client, projectId, projectAuthorizationKey, fileName, pilotEnabled }: SessionProps) {
   const { t, locale } = useI18n();
   const [controller, setController] = useState<DesignCloudProjectController>();
   const [state, setState] = useState<DesignCloudSessionState>();
@@ -144,14 +148,16 @@ function ProjectSession({ client, projectId, projectAuthorizationKey, fileName }
     <button onClick={() => navigate({ kind: 'home', view: 'projects' })}>{t('project.backToProjects')}</button>
   </div>;
   if (!controller || !state || !project || project.headRevision !== state.headRevision) return <p>{t('common.loading')}</p>;
-  return <CloudProjectView viewer={CloudFileViewer} controller={controller} state={state} fileName={activeFile}
-    onSelectFile={setActiveFile} source={showSource} onSourceChange={setShowSource}
-    projectAuthorizationKey={projectAuthorizationKey}
-    onReload={() => { if (!controller.hasUnsavedChanges || window.confirm(discard.current)) retry(n => n + 1); }}
-    cloud={{
-      client, project: { ...project, visibility: visibility ?? project.visibility, capabilities: state.capabilities ?? project.capabilities,
-        projectMode: state.projectMode ?? project.projectMode },
-      onForkSuccess: openProject,
-      onVisibilityChange: updated => setVisibility(updated.visibility),
-    }} />;
+  const current = { ...project, visibility: visibility ?? project.visibility, capabilities: state.capabilities ?? project.capabilities,
+    projectMode: state.projectMode ?? project.projectMode };
+  return <CloudPilotSession enabled={pilotEnabled} client={client} project={current}>
+    <CloudProjectView viewer={CloudFileViewer} controller={controller} state={state} fileName={activeFile}
+      onSelectFile={setActiveFile} source={showSource} onSourceChange={setShowSource}
+      projectAuthorizationKey={projectAuthorizationKey}
+      onReload={() => { if (!controller.hasUnsavedChanges || window.confirm(discard.current)) retry(n => n + 1); }}
+      cloud={{
+        client, project: current, onForkSuccess: openProject,
+        onVisibilityChange: updated => setVisibility(updated.visibility),
+      }} />
+  </CloudPilotSession>;
 }

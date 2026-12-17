@@ -1,3 +1,4 @@
+import { CloudPilotSlot } from './CloudPilot';
 import { useEffect, useMemo, useState } from 'react';
 import { renderMarkdownToSafeHtml } from '../../artifacts/markdown';
 import { cloudProjectAccess } from '../../collab/cloud-project';
@@ -86,6 +87,7 @@ export function CloudDocument(props: Props) {
       </p>}
       {(archiveImage || file.contentType?.startsWith('image/')) && <img alt={path} src={url} />}
       <a href={url} download={path.split('/').pop()}>{t('fileViewer.download')}</a>
+      {writable && <CloudPilotSlot />}
     </div>;
   }
   if (text === undefined) return <div className={styles.notice}>{readFailure
@@ -123,6 +125,7 @@ export function CloudDocument(props: Props) {
                 if (state.hasUnsavedChanges) void save(text);
               }
             }} />}
+      {writable && <CloudPilotSlot />}
       {writable && <div className={`${styles.toolbar} ${styles.row}`}>
         <span className={styles.fill} />
         <button className={styles.primary} disabled={!canSave || !state.hasUnsavedChanges}

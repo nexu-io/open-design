@@ -1,3 +1,4 @@
+import { workspaceScopeHeaders } from '../collab/workspace-identity';
 import { workbenchHost } from '../platform/hosted-runtime';
 
 export interface DesignProjectCapabilities {
@@ -228,7 +229,16 @@ export interface DesignExportOptions {
   entryPath?: string;
 }
 
+export interface DesignPilotRun {
+  /** Final answer model metrics. Only the billing service can confirm a debit. */
+  usage?: { input: number; output: number; total: number; cost: number };
+  requestId: string;
+  state: 'queued' | 'running' | 'completed' | 'cancelled' | 'failed';
+  text?: string;
+}
+
 export interface DesignAuthSession {
+  pilotEnabled?: boolean;
   mode: 'oidc' | 'dev';
   email?: string;
   authenticated: boolean;
@@ -248,7 +258,7 @@ export class DesignCloudApiError extends Error {
   }
 }
 
-async function request(path: string, method = 'GET', body?: object, signal?: AbortSignal, extra?: RequestInit) {
+async function sendRequest(path: string, method = 'GET', body?: object, signal?: AbortSignal, extra?: RequestInit) {
   const host = workbenchHost();
   const init: RequestInit = {
     credentials: 'include', method, cache: 'no-store', signal,
@@ -270,7 +280,7 @@ async function request(path: string, method = 'GET', body?: object, signal?: Abo
 }
 
 async function json<T>(path: string, method?: string, body?: object, signal?: AbortSignal): Promise<T> {
-  return (await request(path, method, body, signal)).json();
+  return (await sendRequest(path, method, body, signal)).json();
 }
 
 export function designLoginUrl(returnTo?: string) {
@@ -298,14 +308,15 @@ export async function getDesignAuthSession(): Promise<DesignAuthSession | null> 
   return null;
 }
 
-type WorkspaceResponse = { context: { workspaceId: string } | null };
+type WorkspaceResponse = { context: { workspaceId: string; workspaceMemberId?: string } | null };
 
 export async function resolveDesignCloudRuntime() {
   const session = await getDesignAuthSession();
   if (!session) return null;
   const context = session.authenticated
     ? (await json<WorkspaceResponse>('/api/workspace/context')).context : null;
-  return { session, workspaceId: context?.workspaceId ?? null };
+  const workspaceMemberId = session.mode === 'oidc' ? context?.workspaceMemberId : undefined;
+  return { session, workspaceId: context?.workspaceId ?? null, workspaceMemberId };
 }
 
 export function selectDesignWorkspace(workspaceId: string, workspaceMemberId?: string) {
@@ -323,7 +334,24 @@ type PublicationResponse = { publication: DesignPublicationRecord | null };
 type PublicationAction = 'publish' | 'update' | 'stop' | 'resume' | 'new_link';
 
 /** Create a fresh client when the active workspace changes. */
-export function createDesignCloudClient(workspaceId: string, dev?: { userId: string; role?: string }) {
+export function createDesignCloudClient(workspaceId: string, dev?: { userId: string; role?: string }, workspaceMemberId?: string) {
+  // Keep the authenticated tab's exact membership for the lifetime of this client.
+  const scope = workspaceMemberId !== undefined ? workspaceScopeHeaders({ workspaceId, workspaceMemberId }) : undefined;
+  function request(path: string, method = 'GET', body?: object, signal?: AbortSignal, extra?: RequestInit) {
+    if (!scope) return sendRequest(path, method, body, signal, extra);
+    const headers = new Headers(extra?.headers);
+    if (body) headers.set('Content-Type', 'application/json');
+    for (const [key, value] of Object.entries(scope)) headers.set(key, value);
+    return sendRequest(path, method, body, signal, { ...extra, headers });
+  }
+  async function json<T>(path: string, method?: string, body?: object, signal?: AbortSignal): Promise<T> {
+    return (await request(path, method, body, signal)).json();
+  }
+  function queryScope() {
+    const params = new URLSearchParams({ workspaceId });
+    if (workspaceMemberId) params.set('workspaceMemberId', workspaceMemberId);
+    return params;
+  }
   const archives = `/api/workspaces/${segment(workspaceId)}/archives`;
   function headers(token?: string, type?: string) {
     return {
@@ -341,7 +369,7 @@ export function createDesignCloudClient(workspaceId: string, dev?: { userId: str
   }
   const projects = `/api/design/workspaces/${segment(workspaceId)}/projects`;
   const project = (id: string) => '/api/design/projects/' + segment(id);
-  const scoped = (path: string) => path + '?' + new URLSearchParams({ workspaceId });
+  const scoped = (path: string) => path + '?' + queryScope();
   const listWorkspaceProjects = () => json<DesignProjectSummary[]>(projects);
   const getPublication = async (id: string) =>
     (await json<PublicationResponse>(scoped(project(id) + '/publication'))).publication;
@@ -352,7 +380,8 @@ export function createDesignCloudClient(workspaceId: string, dev?: { userId: str
     return result.publication;
   };
   function fileUrl(id: string, filePath: string, versionId?: string) {
-    const query = new URLSearchParams({ workspaceId, filePath });
+    const query = queryScope();
+    query.set('filePath', filePath);
     if (versionId !== undefined) query.set('versionId', versionId);
     return project(id) + '/file?' + query;
   }
@@ -362,14 +391,35 @@ export function createDesignCloudClient(workspaceId: string, dev?: { userId: str
   }
 
   function exportPath(id: string, { format, versionId, entryPath }: DesignExportOptions) {
-    const query = new URLSearchParams({ workspaceId, format });
+    const query = queryScope();
+    query.set('format', format);
     if (versionId !== undefined) query.set('versionId', versionId);
     if (entryPath !== undefined) query.set('filePath', entryPath);
     return project(id) + '/export?' + query;
   }
 
+  async function pilot(id: string, requestId: string, operation: 'start' | 'read' | 'cancel', signal?: AbortSignal, text?: string) {
+    if (!scope || dev) throw new DesignCloudApiError(403, 'WORKSPACE_FORBIDDEN', 'Select a workspace to use Pilot', false, false);
+    const runId = segment(requestId);
+    const base = project(id) + '/pilot/runs';
+    const path = operation === 'start' ? base : base + '/' + runId + (operation === 'cancel' ? '/cancel' : '');
+    const body = operation === 'start' ? { requestId, text } : operation === 'cancel' ? {} : undefined;
+    // Browser-generated Origin and the session cookie authenticate same-origin writes.
+    const response = await request(path, body ? 'POST' : 'GET', body, signal, { mode: 'same-origin', redirect: 'error' });
+    const run: DesignPilotRun = await response.json();
+    if (run?.requestId !== requestId || !['queued', 'running', 'completed', 'cancelled', 'failed'].includes(run.state) ||
+        (run.text !== undefined && typeof run.text !== 'string')) {
+      throw new DesignCloudApiError(502, 'INVALID_PILOT_RUN', 'Invalid Pilot response', false, false);
+    }
+    return run;
+  }
+
   return {
-    workspaceId,
+    workspaceId, workspaceMemberId,
+    startPilotRun: (id: string, input: { requestId: string; text: string }, signal?: AbortSignal) =>
+      pilot(id, input.requestId, 'start', signal, input.text),
+    getPilotRun: (id: string, requestId: string, signal?: AbortSignal) => pilot(id, requestId, 'read', signal),
+    cancelPilotRun: (id: string, requestId: string, signal?: AbortSignal) => pilot(id, requestId, 'cancel', signal),
     issueArchiveUploadToken: (options?: { ttlSeconds?: number; signal?: AbortSignal }) =>
       archive<{ uploadToken: string; expiresAt: string; ttlSeconds: number }>('/tokens', { ttlSeconds: options?.ttlSeconds }, options),
     negotiateArchive: (input: ArchiveInput, options?: ArchiveOptions) =>
@@ -411,7 +461,7 @@ export function createDesignCloudClient(workspaceId: string, dev?: { userId: str
     getProjectState: (id: string, signal?: AbortSignal) =>
       json<DesignProjectState>(scoped(project(id) + '/state'), 'GET', undefined, signal),
     listVersions(id: string, { limit, signal }: { limit?: number; signal?: AbortSignal } = {}) {
-      const query = new URLSearchParams({ workspaceId });
+      const query = queryScope();
       if (limit !== undefined) query.set('limit', String(limit));
       return json<DesignVersionRecord[]>(project(id) + '/versions?' + query, 'GET', undefined, signal);
     },

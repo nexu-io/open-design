@@ -47,6 +47,9 @@ interface Options {
 
 const reservedMediaField = /^(?:(?:workspace|team|member|workspaceMember|user|appUser|authUser|request|project|actor)(?:id)?|idempotencyKey|role|authorization)$/i;
 const pilotId = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+export function isDesignPilotGrantId(value: unknown): value is string {
+  return pilotId(value) && value.startsWith('od_') && value.length > 3;
+}
 const grantToken = (value: unknown): value is string => typeof value === 'string' && /^amr-grant-[A-Za-z0-9_-]{43}$/.test(value);
 
 function pin({ appUserId, workspaceId, workspaceMemberId, requestId }: DesignBillingScope) {
@@ -121,13 +124,13 @@ export function createDesignMetering({ origin, internalToken, serviceToken, fetc
   }
 
   function pilotHeaders() {
-    if (!serviceToken || Buffer.byteLength(serviceToken.trim()) < 32) {
+    if (!serviceToken || Buffer.byteLength(serviceToken.trim()) < 32 || serviceToken.trim() === internalToken.trim()) {
       throw new CloudError('SERVICE_UNAVAILABLE', 'Pilot credentials unavailable', { retryable: false });
     }
-    return { 'x-opengame-service-token': serviceToken };
+    return { 'x-opendesign-pilot-service-token': serviceToken };
   }
   async function revoke({ id, actor }: Pick<DesignPilotGrant, 'id' | 'actor'>) {
-    if (!pilotId(id) || !pilotId(actor)) forbidden();
+    if (!isDesignPilotGrantId(id) || !pilotId(actor)) forbidden();
     await request(`${grants}/${id}`, pilotHeaders(), JSON.stringify({ actor }), 204);
   }
 
@@ -138,8 +141,8 @@ export function createDesignMetering({ origin, internalToken, serviceToken, fetc
       if (!pilotId(actor) || !pilotId(workspace)) forbidden();
       const data = await request(grants, pilotHeaders(), JSON.stringify({ actor, workspace }), 201);
       const { id, token, expires } = data;
-      if (!pilotId(id) || !grantToken(token) || !expiration(expires) || data.actor !== actor || data.workspace !== workspace) {
-        if (pilotId(id) && pilotId(data.actor)) await revoke({ id, actor: data.actor }).catch(() => {});
+      if (!isDesignPilotGrantId(id) || !grantToken(token) || !expiration(expires) || data.actor !== actor || data.workspace !== workspace) {
+        if (isDesignPilotGrantId(id) && pilotId(data.actor)) await revoke({ id, actor: data.actor }).catch(() => {});
         throw unavailable(false);
       }
       return Object.freeze({ id, actor, workspace, token, expires, scope });
@@ -148,7 +151,7 @@ export function createDesignMetering({ origin, internalToken, serviceToken, fetc
     async renewPilotGrant(input, grant) {
       const scope = pin(input);
       const { id, actor, workspace, token } = grant;
-      if (!pilotId(id) || !pilotId(actor) || !pilotId(workspace) || !grantToken(token) ||
+      if (!isDesignPilotGrantId(id) || !pilotId(actor) || !pilotId(workspace) || !grantToken(token) ||
           actor !== scope.appUserId || workspace !== scope.workspaceId ||
           grant.scope.appUserId !== actor || grant.scope.workspaceId !== workspace ||
           grant.scope.workspaceMemberId !== scope.workspaceMemberId || grant.scope.requestId !== scope.requestId) forbidden();

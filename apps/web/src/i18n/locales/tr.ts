@@ -2405,6 +2405,7 @@ export const tr: Dict = {
   'chat.activeFileEditingLabel': 'Düzenleniyor',
   'chat.activeFilePlaceholder': 'OpenDesign\'dan {file} dosyasını değiştirmesini isteyin...',
   'chat.designArtifactsShowMore': '{count} tasarım dosyası daha göster',
+  'cloudPilot.scope': 'Yapay zekâ yalnızca kaydedilen giriş dosyasına göre yanıt verir. Proje dosyalarını değiştiremez.',
   'chat.mode.chat.label': 'Sor',
   'chat.mode.chat.title': 'Sorma modu',
   'chat.mode.chat.summary': 'Tasarım çıktısı oluşturulacağını varsaymadan hızlı yanıtlar, düzenlemeler, planlama ve tartışma için.',

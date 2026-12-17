@@ -2405,6 +2405,7 @@ export const id: Dict = {
   'chat.activeFileEditingLabel': 'Mengedit',
   'chat.activeFilePlaceholder': 'Minta OpenDesign mengubah {file}...',
   'chat.designArtifactsShowMore': 'Tampilkan {count} file desain lagi',
+  'cloudPilot.scope': 'AI hanya menggunakan berkas entri yang telah disimpan untuk menjawab pertanyaan Anda. AI tidak dapat mengubah berkas proyek.',
   'chat.mode.chat.label': 'Ask',
   'chat.mode.chat.title': 'Mode Ask',
   'chat.mode.chat.summary': 'Untuk jawaban cepat, revisi, perencanaan, dan diskusi tanpa menganggap harus membuat artefak desain.',

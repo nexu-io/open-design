@@ -2416,6 +2416,7 @@ export const ar: Dict = {
   'chat.activeFileEditingLabel': 'جارٍ التحرير',
   'chat.activeFilePlaceholder': 'اطلب من OpenDesign تعديل {file}...',
   'chat.designArtifactsShowMore': 'عرض {count} ملفات تصميم إضافية',
+  'cloudPilot.scope': 'يجيب الذكاء الاصطناعي عن سؤالك باستخدام ملف الدخول المحفوظ فقط. لا يمكنه تعديل ملفات المشروع.',
   'chat.mode.chat.label': 'اسأل',
   'chat.mode.chat.title': 'وضع السؤال',
   'chat.mode.chat.summary': 'للإجابات السريعة، التعديلات، التخطيط، والنقاش من دون افتراض إنشاء ملف تصميم.',

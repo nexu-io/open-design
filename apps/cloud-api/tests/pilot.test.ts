@@ -60,7 +60,7 @@ function fixture() {
         state.events.push('issue');
         state.afterGrant();
         return {
-          id: 'grant', actor: 'actor', workspace: 'team', expires: '2099-01-01T00:00:00Z',
+          id: 'od_grant', actor: 'actor', workspace: 'team', expires: '2099-01-01T00:00:00Z',
           scope, token: 'test-only',
         };
       },
@@ -278,4 +278,15 @@ test('media transport retry rechecks authority before replaying the same bytes a
       assert.equal(requests.length, 1);
     }
   }
+});
+
+test('legacy grants cannot be restored, retransmitted or revoked by Design', async () => {
+  const { pilot, credential, state } = fixture();
+  const binding = await pilot.prepare(credential, operation);
+  const lease = await pilot.issue(binding);
+  const foreign = { ...lease, grant: { ...lease.grant, id: 'foreign' } };
+  await denied(pilot.restore(binding, foreign), 'WORKSPACE_FORBIDDEN');
+  await denied(pilot.retry(binding, foreign), 'WORKSPACE_FORBIDDEN');
+  await denied(pilot.revoke(foreign), 'WORKSPACE_FORBIDDEN');
+  assert.deepEqual(state.events, ['issue']);
 });

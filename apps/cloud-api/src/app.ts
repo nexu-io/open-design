@@ -1,3 +1,4 @@
+import { dispatchPilot, type PilotHttpService } from './pilot/http.js';
 import { changeProjectTrash, listTrashedProjects } from './collab/trash.js';
 import { DesignAccessError, validId } from './auth/design-authorize.js';
 import { resolvePublicShareOrigin } from './share/origin.js';
@@ -28,6 +29,7 @@ import { handleWriteRequest } from './write/http.js';
 export interface DesignRuntime extends CatalogDeps {
   db: TransactionalDb;
   devBootstrap?: boolean;
+  pilotRuns?: PilotHttpService;
   integration?: ReturnType<typeof createDesignIntegration>;
   shelf: ShelfClient;
   bindAuthorize: (req: IncomingMessage, browser?: BrowserWorkspaceLookup) => AuthorizeDesign | Promise<AuthorizeDesign>;
@@ -196,7 +198,9 @@ export function createApp(
   probes: Probes,
   designOrWebDir?: DesignRuntime | string,
   auth = process.env.AUTH_MODE === 'oidc'
-    ? authRoutes(process.env, undefined, typeof designOrWebDir === 'object' ? designOrWebDir.integration : undefined)
+    ? authRoutes(process.env, undefined, typeof designOrWebDir === 'object' ? {
+      ...designOrWebDir.integration, pilotEnabled: !!designOrWebDir.pilotRuns,
+    } : undefined)
     : undefined,
 ) {
   const design = typeof designOrWebDir === 'string' ? undefined : designOrWebDir;
@@ -254,6 +258,11 @@ export function createApp(
       req.headers['x-dev-workspace-id'] && (path === '/auth/session' || path === '/api/workspace/context');
     if (design && (devBootstrap || path.startsWith('/api/design/') || path.startsWith('/api/workspaces/'))) {
       try {
+        const url = new URL(req.url ?? '/', 'http://localhost');
+        const run = await dispatchPilot(req, url, {
+          auth, service: design.pilotRuns, appPublicOrigin: design.appPublicOrigin, readJsonBody,
+        });
+        if (run) return send(200, run);
         const issuePreview = /^\/api\/design\/projects\/([^/]+)\/preview-token$/.exec(path);
         if (issuePreview && req.method === 'POST') {
           if (!auth || !design.integration?.preview || !design.appPublicOrigin) {
@@ -282,7 +291,6 @@ export function createApp(
             ? { authenticated: true, mode: 'dev' }
             : { context: { workspaceId: context.workspaceId } });
         }
-        const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
 
         const authorize = bindSelection(await design.bindAuthorize(req, browser), req.headers, url.searchParams);
         const trash = /^\/api\/design\/projects\/([^/]+)\/(trash|restore|delete)$/.exec(path);

@@ -3280,6 +3280,7 @@ export interface Dict {
   'chat.activeFileEditingLabel': string;
   'chat.activeFilePlaceholder': string;
   'chat.designArtifactsShowMore': string;
+  'cloudPilot.scope': string;
   'chat.mode.chat.label': string;
   'chat.mode.chat.title': string;
   'chat.mode.chat.summary': string;

@@ -12,7 +12,7 @@ import { bindDesignTool, type DesignToolBinding, type DesignToolHost } from './t
 export function createDesignIntegration(env: NodeJS.ProcessEnv, db: TransactionalDb) {
   const origin = env.AMR_API_INTERNAL_URL || env.OPENDESIGN_API_URL;
   const internalToken = env.OPENDESIGN_INTERNAL_API_TOKEN || env.OPENDESIGN_S2S_API_KEY;
-  const serviceToken = env.OPENGAME_INTERNAL_API_TOKEN;
+  const serviceToken = env.OPENDESIGN_PILOT_SERVICE_TOKEN;
   const authority = origin && internalToken ? createAmrAuthority({ origin, internalToken }) : undefined;
   const resources = createProjectAccess(db);
   const secret = env.DESIGN_PRIVATE_PREVIEW_SECRET;
