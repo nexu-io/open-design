@@ -133,13 +133,22 @@ async function writeDesignSnapshot(
   }
   const tokens = liftTokens(tree);
   // Named color variables become named color tokens, so the generated design
-  // system keeps the author's names instead of only raw values.
+  // system keeps the author's names instead of only raw values. A variable
+  // names the raw token of its value; a second variable with the same value
+  // gets its own entry rather than renaming the first.
   for (const variable of extras.variables ?? []) {
     if (variable.type !== 'color' || typeof variable.value !== 'string') continue;
     const value = variable.value.toLowerCase();
-    const existing = tokens.colors.find((token) => token.value.toLowerCase() === value);
-    if (existing) existing.name = variable.name;
-    else tokens.colors.push({ kind: 'color', value, name: variable.name, sources: [`variable:${variable.name}`], usage: [] });
+    const source = `variable:${variable.name}`;
+    const unclaimed = tokens.colors.find((token) => (
+      token.value.toLowerCase() === value && !token.sources.some((s) => s.startsWith('variable:'))
+    ));
+    if (unclaimed) {
+      unclaimed.name = variable.name;
+      unclaimed.sources.push(source);
+    } else {
+      tokens.colors.push({ kind: 'color', value, name: variable.name, sources: [source], usage: [] });
+    }
   }
 
   const figmaDir = path.join(cwd, subdir);

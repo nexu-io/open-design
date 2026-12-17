@@ -70,7 +70,8 @@ export function isPenDocument(bytes: Uint8Array, filename = ''): boolean {
   if (filename.toLowerCase().endsWith('.pen')) return true;
   let i = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
   while (i < bytes.length && (bytes[i] === 0x20 || bytes[i] === 0x09 || bytes[i] === 0x0a || bytes[i] === 0x0d)) i++;
-  return bytes[i] === 0x7b; // '{'
+  // '{', or a leading `//` or `/*` comment, which the format allows.
+  return bytes[i] === 0x7b || (bytes[i] === 0x2f && (bytes[i + 1] === 0x2f || bytes[i + 1] === 0x2a));
 }
 
 export function decodePenFile(bytes: Uint8Array): PenDecodeResult {
@@ -117,7 +118,7 @@ export function decodePenFile(bytes: Uint8Array): PenDecodeResult {
         if (solid) out.push(solid);
         continue;
       }
-      const visible = fill.enabled !== false;
+      const visible = resolve(fill.enabled, theme) !== false;
       if (fill.type === 'color') {
         const solid = solidFill(fill.color, theme);
         if (solid) out.push({ ...solid, visible });
@@ -170,7 +171,7 @@ export function decodePenFile(bytes: Uint8Array): PenDecodeResult {
     const id = `${ctx.idPrefix}${localId}`;
     const theme = isRecord(node.theme) ? { ...ctx.theme, ...(node.theme as PenTheme) } : ctx.theme;
 
-    if (penType === 'ref') return convertRef(node, id, relPath, theme, ctx);
+    if (penType === 'ref') return convertRef(node, id, relPath, ctx);
 
     nodeCount += 1;
     const type = node.reusable === true || (isRecord(node.reusable) && penType !== 'variants')
@@ -182,7 +183,7 @@ export function decodePenFile(bytes: Uint8Array): PenDecodeResult {
       type: type ?? penType.toUpperCase(),
     };
     if (!type) unsupportedNodes.push({ id, type: penType, reason: 'unknown .pen node type' });
-    if (node.enabled === false) out.visible = false;
+    if (resolve(node.enabled, theme) === false) out.visible = false;
 
     // x/y are relative to the parent's top-left corner and ignored when the
     // parent lays its children out with flex. Without a layout engine those
@@ -235,49 +236,64 @@ export function decodePenFile(bytes: Uint8Array): PenDecodeResult {
     node: PenNode,
     id: string,
     relPath: string,
-    theme: PenTheme,
     ctx: Parameters<typeof convert>[1],
   ): FigmaApiNode | null {
-    const target = typeof node.ref === 'string' ? node.ref : '';
-    const definition = selectVariant(definitions.get(target), node.variant);
-    const componentId = typeof definition?.id === 'string' ? definition.id : target;
-    if (!definition) {
-      nodeCount += 1;
-      warn(`ref ${id} points to missing component ${target}`);
-      return { id, name: typeof node.name === 'string' ? node.name : target, type: 'INSTANCE', componentId };
-    }
-    if (ctx.refStack.includes(componentId)) {
-      nodeCount += 1;
-      warn(`ref ${id} forms a cycle through ${componentId}`);
-      return { id, name: typeof node.name === 'string' ? node.name : componentId, type: 'INSTANCE', componentId };
+    // A reusable component may itself be a ref, so follow the chain down to
+    // the concrete node it instantiates. Every component is recorded before it
+    // is followed, so a chain that loops ends here as a placeholder.
+    const layers: PenNode[] = [node];
+    const componentIds: string[] = [];
+    let definition: PenNode;
+    for (let link = node; ;) {
+      const target = typeof link.ref === 'string' ? link.ref : '';
+      const found = selectVariant(definitions.get(target), link.variant);
+      const componentId = typeof found?.id === 'string' ? found.id : target;
+      if (!found || ctx.refStack.includes(componentId) || componentIds.includes(componentId)) {
+        nodeCount += 1;
+        warn(found
+          ? `ref ${id} forms a cycle through ${componentId}`
+          : `ref ${id} points to missing component ${target}`);
+        const placeholderId = componentIds[0] ?? componentId;
+        return { id, name: typeof node.name === 'string' ? node.name : placeholderId, type: 'INSTANCE', componentId: placeholderId };
+      }
+      componentIds.push(componentId);
+      if (found.type !== 'ref') {
+        definition = found;
+        break;
+      }
+      layers.push(found);
+      link = found;
     }
 
-    // Overrides addressed to this instance from an enclosing one come first in
-    // the path; the instance's own `descendants` apply below them.
+    // Layers apply innermost first, so the instance's own properties, theme
+    // and `descendants` win over those of the components it passes through.
+    // Overrides addressed to this instance from an enclosing one win over all.
+    const merged: PenNode = { ...definition };
+    let componentTheme: PenTheme = isRecord(definition.theme) ? { ...(definition.theme as PenTheme) } : {};
     const overrides = new Map<string, PenNode>();
-    if (isRecord(node.descendants)) {
-      for (const [key, value] of Object.entries(node.descendants)) {
-        if (isRecord(value)) overrides.set(`${relPath}/${key}`, value as PenNode);
+    for (const layer of [...layers].reverse()) {
+      for (const [key, value] of Object.entries(layer)) {
+        if (!REF_OWN_KEYS.has(key)) merged[key] = value;
+      }
+      if (isRecord(layer.theme)) componentTheme = { ...componentTheme, ...(layer.theme as PenTheme) };
+      if (isRecord(layer.descendants)) {
+        for (const [key, value] of Object.entries(layer.descendants)) {
+          if (isRecord(value)) overrides.set(`${relPath}/${key}`, value as PenNode);
+        }
       }
     }
     for (const [key, value] of ctx.overrides) {
       if (key.startsWith(`${relPath}/`)) overrides.set(key, value);
     }
+    merged.reusable = false;
+    merged.type = definition.type;
+    merged.theme = componentTheme;
 
-    const instanceProps: PenNode = {};
-    for (const [key, value] of Object.entries(node)) {
-      if (!REF_OWN_KEYS.has(key)) instanceProps[key] = value;
-    }
-    const merged: PenNode = { ...definition, ...instanceProps, reusable: false, type: definition.type };
-    const out = convert(
-      { ...merged, children: undefined },
-      { ...ctx, theme, overrides: new Map(), relPrefix: '', idPrefix: ctx.idPrefix },
-    );
+    const out = convert({ ...merged, children: undefined }, { ...ctx, overrides: new Map(), relPrefix: '' });
     if (!out) return null;
     out.id = id;
     out.type = 'INSTANCE';
-    out.componentId = componentId;
-    if (typeof node.name !== 'string' && typeof definition.name === 'string') out.name = definition.name;
+    out.componentId = componentIds[0]!;
 
     const box = out.absoluteBoundingBox;
     const childOrigin = box ? { x: box.x, y: box.y } : null;
@@ -287,11 +303,11 @@ export function decodePenFile(bytes: Uint8Array): PenDecodeResult {
       const converted = convert(child, {
         origin: childOrigin,
         parentFlex: isFlex,
-        theme,
+        theme: { ...ctx.theme, ...componentTheme },
         idPrefix: `${id}/`,
         overrides,
         relPrefix: relPath,
-        refStack: [...ctx.refStack, componentId],
+        refStack: [...ctx.refStack, ...componentIds],
       });
       if (converted) children.push(converted);
     }
@@ -342,7 +358,7 @@ export function decodePenFile(bytes: Uint8Array): PenDecodeResult {
 function parseDocument(bytes: Uint8Array): PenNode {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(new TextDecoder('utf-8', { ignoreBOM: false }).decode(bytes));
+    parsed = JSON.parse(blankJsonComments(new TextDecoder('utf-8', { ignoreBOM: false }).decode(bytes)));
   } catch (error) {
     throw new Error(`not a valid .pen document: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -350,6 +366,34 @@ function parseDocument(bytes: Uint8Array): PenNode {
     throw new Error('not a valid .pen document: expected a JSON object with a children array');
   }
   return parsed as PenNode;
+}
+
+/** The format allows JSON comments. Replace each `//` and block comment
+ *  outside a string with spaces, so `JSON.parse` sees everything else at the
+ *  same offset and still rejects malformed input. An unterminated block
+ *  comment is left in place for `JSON.parse` to reject. */
+function blankJsonComments(text: string): string {
+  let out = '';
+  let copied = 0;
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === '"') {
+      i += 1;
+      while (i < text.length && text[i] !== '"') i += text[i] === '\\' ? 2 : 1;
+      i += 1;
+    } else if (ch === '/' && (text[i + 1] === '/' || text[i + 1] === '*')) {
+      const line = text[i + 1] === '/';
+      const close = line ? text.indexOf('\n', i) : text.indexOf('*/', i + 2);
+      if (!line && close === -1) break;
+      const end = close === -1 ? text.length : line ? close : close + 2;
+      out += text.slice(copied, i) + text.slice(i, end).replace(/[^\n]/g, ' ');
+      copied = i = end;
+    } else {
+      i += 1;
+    }
+  }
+  return out + text.slice(copied);
 }
 
 function indexDefinitions(node: PenNode, out: Map<string, PenNode>): void {

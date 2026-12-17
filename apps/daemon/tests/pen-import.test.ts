@@ -283,6 +283,85 @@ describe('decodePenFile — components', () => {
     expect(result.warnings).toContain('ref ghost points to missing component nope');
     expect(result.warnings.some((w) => w.startsWith('ref inner forms a cycle'))).toBe(true);
   });
+
+  it('inlines the subtree of a component that is itself a ref, with overrides from every level', () => {
+    const result = decodePenFile(encode({
+      children: [
+        {
+          type: 'frame', id: 'base', reusable: true, width: 100, height: 40, layout: 'none',
+          children: [
+            { type: 'text', id: 'label', content: 'Base' },
+            { type: 'text', id: 'hint', content: 'Hint' },
+          ],
+        },
+        { type: 'ref', id: 'special', ref: 'base', reusable: true, name: 'Special', descendants: { label: { content: 'Special' } } },
+        { type: 'ref', id: 'use', ref: 'special', descendants: { hint: { content: 'Used' } } },
+      ],
+    }));
+
+    expect(find(result.document, 'use')).toMatchObject({ type: 'INSTANCE', componentId: 'special', name: 'Special' });
+    expect(find(result.document, 'use/label')).toMatchObject({ type: 'TEXT', characters: 'Special' });
+    expect(find(result.document, 'use/hint')).toMatchObject({ type: 'TEXT', characters: 'Used' });
+  });
+
+  it('ends a cycle between reusable refs with a placeholder and a warning', () => {
+    const result = decodePenFile(encode({
+      children: [
+        { type: 'ref', id: 'a', ref: 'b', reusable: true },
+        { type: 'ref', id: 'b', ref: 'a', reusable: true },
+        { type: 'ref', id: 'use', ref: 'a' },
+      ],
+    }));
+
+    expect(find(result.document, 'use')).toMatchObject({ type: 'INSTANCE', componentId: 'a' });
+    expect(result.warnings.some((w) => w.startsWith('ref use forms a cycle'))).toBe(true);
+  });
+
+  it('gives instance children the theme the component sets on itself', () => {
+    const result = decodePenFile(encode({
+      themes: { mode: ['light', 'dark'] },
+      variables: {
+        ink: { type: 'color', value: [{ value: '#000000' }, { value: '#FFFFFF', theme: { mode: 'dark' } }] },
+      },
+      children: [
+        {
+          type: 'frame', id: 'card', reusable: true, theme: { mode: 'dark' }, layout: 'none', fill: '$ink',
+          children: [{ type: 'rectangle', id: 'dot', width: 4, height: 4, fill: '$ink' }],
+        },
+        { type: 'ref', id: 'inst', ref: 'card' },
+      ],
+    }));
+
+    const white = { r: 1, g: 1, b: 1, a: 1 };
+    expect(find(result.document, 'inst')?.fills?.[0]?.color).toEqual(white);
+    expect(find(result.document, 'inst/dot')?.fills?.[0]?.color).toEqual(white);
+  });
+});
+
+describe('decodePenFile — variable-controlled visibility', () => {
+  it('hides nodes and fills whose enabled flag is a false variable', () => {
+    const result = decodePenFile(encode({
+      variables: {
+        show: { type: 'boolean', value: false },
+        on: { type: 'boolean', value: true },
+      },
+      children: [
+        { type: 'rectangle', id: 'hidden', width: 1, height: 1, enabled: '$show' },
+        { type: 'rectangle', id: 'shown', width: 1, height: 1, enabled: '$on' },
+        {
+          type: 'rectangle', id: 'painted', width: 1, height: 1,
+          fill: [
+            { type: 'color', color: '#FF0000', enabled: '$show' },
+            { type: 'color', color: '#00FF00', enabled: '$on' },
+          ],
+        },
+      ],
+    }));
+
+    expect(find(result.document, 'hidden')?.visible).toBe(false);
+    expect(find(result.document, 'shown')?.visible).toBeUndefined();
+    expect(find(result.document, 'painted')?.fills?.map((fill) => fill.visible)).toEqual([false, true]);
+  });
 });
 
 describe('decodePenFile — invalid input', () => {
@@ -290,6 +369,26 @@ describe('decodePenFile — invalid input', () => {
     expect(() => decodePenFile(new TextEncoder().encode('not json'))).toThrow(/not a valid \.pen document/);
     expect(() => decodePenFile(encode({ version: '2.28' }))).toThrow(/not a valid \.pen document/);
     expect(() => decodePenFile(encode([1, 2]))).toThrow(/not a valid \.pen document/);
+  });
+
+  it('accepts the JSON comments the format allows, and still rejects malformed input', () => {
+    const commented = [
+      '// exported by Pencil',
+      '{',
+      '  /* document version */ "version": "2.28",',
+      '  "children": [ // top-level nodes',
+      '    { "type": "text", "id": "t", "content": "a // b /* c */" }',
+      '  ]',
+      '}',
+    ].join('\n');
+    const bytes = new TextEncoder().encode(commented);
+
+    expect(isPenDocument(bytes)).toBe(true);
+    const result = decodePenFile(bytes);
+    expect(result.version).toBe('2.28');
+    expect(find(result.document, 't')?.characters).toBe('a // b /* c */');
+    expect(() => decodePenFile(new TextEncoder().encode('{ "children": [] /* unterminated'))).toThrow(/not a valid \.pen document/);
+    expect(() => decodePenFile(new TextEncoder().encode('{ "children": [ // ]\n }'))).toThrow(/not a valid \.pen document/);
   });
 
   it('accepts a UTF-8 byte order mark', () => {
@@ -336,5 +435,23 @@ describe('importPenFromBytes — snapshot', () => {
     expect(context).toMatch(/color\.surface/);
     expect(result.suggestedPrompt).toMatch(/Pencil file "Checkout\.pen"/);
     expect(result.suggestedPrompt).toMatch(/mini-program/);
+  });
+
+  it('keeps a named color token for each variable when two share a value', async () => {
+    await importPenFromBytes(encode({
+      variables: {
+        'color.bg': { type: 'color', value: '#FFFFFF' },
+        'color.surface': { type: 'color', value: '#FFFFFF' },
+      },
+      children: [{ type: 'rectangle', id: 'r', width: 1, height: 1, fill: '$color.bg' }],
+    }), { cwd, label: 'Shared.pen' });
+
+    const tokens = JSON.parse(await readFile(path.join(cwd, 'figma', 'tokens.json'), 'utf8'));
+    const white = tokens.colors.filter((token: { value: string }) => token.value === '#ffffff');
+    expect(white).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: 'color.bg', sources: expect.arrayContaining(['variable:color.bg']) }),
+      expect.objectContaining({ name: 'color.surface', sources: ['variable:color.surface'] }),
+    ]));
+    expect(white).toHaveLength(2);
   });
 });
