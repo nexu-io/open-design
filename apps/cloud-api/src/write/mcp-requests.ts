@@ -43,6 +43,10 @@ export interface McpRequests {
 const prefix = 'mcp-v1-';
 const leaseMs = 60_000;
 
+function validRevision(value: unknown): value is string {
+  return typeof value === 'string' && /^(0|[1-9]\d{0,18})$/.test(value) && BigInt(value) <= 9223372036854775807n;
+}
+
 function digest(value: string) {
   return createHash('sha256').update(value, 'utf8').digest('hex');
 }
@@ -126,16 +130,25 @@ export function createMcpRequests(db: TransactionalDb): McpRequests {
     async claim(original, { requestId, expectedRevision, path, content }) {
       const binding = Object.freeze({ ...original });
       if (!writeBinding(binding)) throw new CloudError('UNAUTHORIZED', 'Invalid write binding');
+      if (typeof requestId !== 'string' ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(requestId) ||
+          !validRevision(expectedRevision) || typeof content !== 'string' || !content) {
+        throw new CloudError('INVALID_ARGUMENT', 'Invalid entry write');
+      }
+      const bytes = Buffer.byteLength(content);
+      if (bytes > 262144) throw new CloudError('PAYLOAD_TOO_LARGE', 'Entry too large');
       const { projectId } = binding;
       const key = prefix + digest(JSON.stringify(['v1', projectId, requestId]));
       const payloadSha256 = digest(JSON.stringify([binding.tool, expectedRevision, path, content]));
       const id = { binding, requestId, key, expectedRevision, payloadSha256 };
       return lockedProject<McpClaim>(db, projectId, async (tx, project) => {
-        if (!project || project.deleted_at || project.workspace_id !== binding.workspaceId) {
+        const owner = project?.owner_app_user_id === binding.appUserId &&
+          project.owner_member_id === binding.workspaceMemberId;
+        if (!project || project.deleted_at || project.workspace_id !== binding.workspaceId ||
+            (!owner && project.visibility === 'private')) {
           throw new CloudError('PROJECT_NOT_FOUND', 'Project not found');
         }
-        if (project.owner_app_user_id !== binding.appUserId || project.owner_member_id !== binding.workspaceMemberId ||
-            project.project_mode !== 'editable') throw new CloudError('FORBIDDEN', 'Project is not writable');
+        if (!owner || project.project_mode !== 'editable') throw new CloudError('FORBIDDEN', 'Project is not writable');
 
         const row = await request(tx, projectId, key);
         if (row && !matches(row, id)) conflict();
@@ -155,10 +168,12 @@ export function createMcpRequests(db: TransactionalDb): McpRequests {
           throw new CloudError('REVISION_CONFLICT', 'Project revision changed');
         }
         // A reserved key may already exist in history from before migration 0008.
-        const prior = await tx.query(`SELECT request_id FROM design_project_versions
-          WHERE project_id=$1 AND (request_id=$2 OR shelf_revision>$3) LIMIT 1`, [projectId, key, expectedRevision]);
+        // A successor requires reconciliation even if it also uses the reserved key.
+        const prior = await tx.query<Pick<DesignVersionRecord, 'shelf_revision'>>(`SELECT shelf_revision
+          FROM design_project_versions WHERE project_id=$1 AND (request_id=$2 OR shelf_revision>$3)
+          ORDER BY shelf_revision DESC LIMIT 1`, [projectId, key, expectedRevision]);
         if (prior.rows.length) {
-          if (recovering || prior.rows[0]!.request_id !== key) reconcile();
+          if (recovering || BigInt(prior.rows[0]!.shelf_revision) > BigInt(expectedRevision)) reconcile();
           conflict();
         }
         if (path !== project.entry_path) throw new CloudError('INVALID_ARGUMENT', 'Invalid entry path');
@@ -166,7 +181,7 @@ export function createMcpRequests(db: TransactionalDb): McpRequests {
         const expiresAt = recovering ? recoveryDeadline(row, now) : new Date(now.getTime() + leaseMs);
         const { rows } = row
           ? await tx.query<RequestRow>(`UPDATE design_mcp_requests SET generation=generation+1, state=$4,
-              expires_at=$5, updated_at=clock_timestamp(), verified_key=NULL, verified_payload=NULL,
+              expires_at=$5, failure_code=NULL, updated_at=clock_timestamp(), verified_key=NULL, verified_payload=NULL,
               verified_head=NULL, verified_generation=NULL, replay_until=NULL
               WHERE project_id=$1 AND request_key=$2 AND generation=$3 AND state=$6
               AND (state NOT IN ('acquired','recovering') OR expires_at <= clock_timestamp())
@@ -179,7 +194,7 @@ export function createMcpRequests(db: TransactionalDb): McpRequests {
               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'acquired',$16,$11,$12,$17) RETURNING *`,
             [projectId, key, requestId, binding.credentialId, binding.credentialRevision, binding.authUserId,
               binding.appUserId, binding.workspaceId, binding.workspaceMemberId, project.shelf_project_id,
-              expectedRevision, project.current_version_id, payloadSha256, digest(content), Buffer.byteLength(content), expiresAt, path]);
+              expectedRevision, project.current_version_id, payloadSha256, digest(content), bytes, expiresAt, path]);
         if (!rows[0]) reconcile();
         return { state, lease: Object.freeze({ ...id, generation: rows[0].generation, expiresAt: rows[0].expires_at }) };
       });
@@ -207,23 +222,29 @@ export function createMcpRequests(db: TransactionalDb): McpRequests {
       if (receipt?.entry_path !== row.entry_path || entries?.length !== 1 || entries[0]!.blobSha256 !== row.entry_sha256 ||
           entries[0]!.sizeBytes !== row.entry_bytes) reconcile();
       const saved = await tx.query(`UPDATE design_mcp_requests SET state='completed', design_revision=$4,
-        design_version_id=$5, shelf_revision=$4, updated_at=clock_timestamp()
+        design_version_id=$5, shelf_revision=$4, failure_code=NULL, updated_at=clock_timestamp(),
+        verified_key=NULL, verified_payload=NULL, verified_generation=NULL, verified_head=NULL, replay_until=NULL
         WHERE project_id=$1 AND request_key=$2 AND generation=$3 AND state IN ('acquired','recovering')
         AND expires_at > clock_timestamp()`, [projectId, lease.key, lease.generation, revision, versionId]);
       if (saved.rowCount !== 1) reconcile();
     },
 
     async fail(lease, evidence) {
+      const { outcome, code } = evidence;
+      const shelfRevision = outcome === 'committed' ? evidence.shelfRevision : undefined;
+      if (outcome === 'committed' && (!validRevision(shelfRevision) || shelfRevision === '0')) {
+        throw new CloudError('INVALID_ARGUMENT', 'Invalid Shelf revision');
+      }
       const { projectId } = lease.binding;
       await lockedProject(db, projectId, async (tx, project) => {
         const row = await request(tx, projectId, lease.key);
         if (!project || !row || !executing(row) || !matches(row, lease) || row.generation !== lease.generation ||
             row.expires_at.getTime() !== lease.expiresAt.getTime()) return;
         // A recovery that failed before POST says nothing about the original attempt.
-        const release = evidence.outcome === 'not_applied' && row.state === 'acquired' &&
+        const release = outcome === 'not_applied' && row.state === 'acquired' &&
           project.head_revision === row.expected_revision && project.current_version_id === row.base_version_id &&
           row.expires_at > await clock(tx);
-        const shelf = evidence.outcome === 'committed' ? evidence.shelfRevision : row.shelf_revision;
+        const shelf = shelfRevision ?? row.shelf_revision;
         const state = release ? 'not_applied' : shelf ? 'committed' : 'unknown';
         // After expiry only record evidence for this still-unclaimed generation.
         // Never release, overwrite a terminal outcome or reuse a prior attestation.
@@ -232,10 +253,10 @@ export function createMcpRequests(db: TransactionalDb): McpRequests {
           design_revision=$6, design_version_id=$7, shelf_revision=$8, updated_at=clock_timestamp()
           WHERE project_id=$1 AND request_key=$2 AND generation=$3 AND state IN ('acquired','recovering')
           AND ($4 <> 'not_applied' OR expires_at > clock_timestamp())`,
-        [projectId, lease.key, lease.generation, state, evidence.code, project.head_revision, project.current_version_id, shelf]);
+        [projectId, lease.key, lease.generation, state, code, project.head_revision, project.current_version_id, shelf]);
         if (saved.rowCount === 1 && !release) {
           console.warn('External MCP write requires reconciliation', { projectId, requestId: lease.requestId,
-            generation: lease.generation, outcome: state, code: evidence.code });
+            generation: lease.generation, outcome: state, code });
         }
       });
     },

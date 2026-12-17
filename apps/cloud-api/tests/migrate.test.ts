@@ -174,3 +174,49 @@ test('0008 follows prior migrations and only applies its request ledger once', a
   await migrate({ query: query as Client['query'] });
   assert.equal(count, 1);
 });
+
+test('0008 upgrades populated PostgreSQL projects and versions without replacing data on rerun',
+  { skip: !process.env.TEST_DATABASE_URL }, async t => {
+    const previous = await mkdtemp(join(tmpdir(), 'cloud-before-0008-'));
+    t.after(() => rm(previous, { recursive: true }));
+    const migration = '0008_design_mcp_requests.sql';
+    for (const file of await listMigrationFiles()) {
+      if (file < migration) {
+        await writeFile(join(previous, file), await readFile(new URL('../migrations/' + file, import.meta.url)));
+      }
+    }
+    const client = new Client({ connectionString: process.env.TEST_DATABASE_URL! });
+    const schema = 'upgrade_' + randomUUID().replaceAll('-', '');
+    await client.connect();
+    try {
+      await client.query('CREATE SCHEMA ' + schema);
+      await client.query('SET search_path TO ' + schema);
+      await migrate(client, previous);
+      assert.equal((await client.query("SELECT to_regclass('design_mcp_requests') AS ledger")).rows[0].ledger, null);
+      await client.query(`INSERT INTO design_projects
+        (project_id,workspace_id,owner_app_user_id,owner_member_id,visibility,title,shelf_project_id,
+         shelf_scope_path,head_revision,current_version_id)
+        VALUES ('p','w','u','m','private','Existing','s','scope',2,'v2')`);
+      await client.query(`INSERT INTO design_project_versions
+        (project_id,version_id,shelf_revision,source,request_id,created_by_app_user_id,created_by_member_id,files_manifest)
+        VALUES ('p','v1',1,'init','create','u','m','[]'),
+               ('p','v2',2,'manual','save','u','m','[{"path":"index.html","sizeBytes":4}]')`);
+      const snapshot = async () => (await client.query(`SELECT to_jsonb(p) AS project, to_jsonb(v) AS version
+        FROM design_projects p JOIN design_project_versions v USING (project_id) ORDER BY v.shelf_revision`)).rows;
+      const before = await snapshot();
+      assert.equal(before.length, 2);
+      const receipt = async () => (await client.query(`SELECT applied_at, 'design_mcp_requests'::regclass::oid AS ledger
+        FROM opendesign_schema_migrations WHERE version=$1`, [migration])).rows;
+      await migrate(client);
+      assert.deepEqual(await snapshot(), before);
+      assert.equal((await client.query('SELECT * FROM design_mcp_requests')).rowCount, 0);
+      const first = await receipt();
+      assert.equal(first.length, 1);
+      await migrate(client);
+      assert.deepEqual(await receipt(), first);
+      assert.deepEqual(await snapshot(), before);
+    } finally {
+      try { await client.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE'); }
+      finally { await client.end(); }
+    }
+  });

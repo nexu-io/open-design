@@ -112,7 +112,7 @@ test('10-05/07/13 PG commit reply lost, replay after another write and refusal o
   await guardOtherWrite(db, other);
   assert.equal((await db.query('SELECT * FROM design_project_versions')).rowCount, 1);
   await db.query("UPDATE design_projects SET owner_member_id='rejoined'");
-  await assert.rejects(requests.claim(binding, input), failure('FORBIDDEN'));
+  await assert.rejects(requests.claim(binding, input), failure('PROJECT_NOT_FOUND'));
 });
 
 test('10-08/11 definite no dispatch releases the project but keeps the key bound and fences old failures', async t => {
@@ -447,4 +447,135 @@ test('10-13 a registered successor blocks recovery even if the Design pointer is
     VALUES ('project-10','v19',19,'other','manual','user','member')`);
   await assert.rejects(acquire(), failure('RECONCILIATION_REQUIRED'));
   await assert.rejects(guardOtherWrite(db, other), failure('RECONCILIATION_REQUIRED'));
+});
+
+test('10-12/13 a previous denial cannot block verified recovery after the next holder disappears', async t => {
+  for (const code of ['FORBIDDEN', 'UNAUTHORIZED'] as const) {
+    const { db, requests, acquire, row } = await fixture(t);
+    await requests.fail(await acquire(), { outcome: 'not_applied', code });
+    assert.equal((await row()).failure_code, code);
+    const second = await acquire();
+    assert.equal(second.generation, '2');
+    await db.query('UPDATE design_mcp_requests SET expires_at=$1', [new Date(0)]);
+    await assert.rejects(acquire(), failure('RECONCILIATION_REQUIRED'));
+    await verify(db);
+    const recovered = await acquire('recovering');
+    assert.equal(recovered.generation, '3');
+    assert.equal((await row()).failure_code, null);
+    await db.withTransaction(async tx => {
+      await publish(tx, recovered);
+      await requests.complete(tx, recovered, result);
+    });
+    assert.equal((await row()).failure_code, null);
+  }
+});
+
+test('10-13 recovery and completion discard stale failure and verification fields', async t => {
+  const { db, requests, acquire, row } = await fixture(t);
+  await requests.fail(await acquire(), { outcome: 'unknown', code: 'SHELF_UNAVAILABLE' });
+  await verify(db);
+  const lease = await acquire('recovering');
+  assert.equal((await row()).failure_code, null);
+  // Simulate stale metadata on an in-flight row created by the older implementation.
+  await db.query("UPDATE design_mcp_requests SET failure_code='SERVICE_UNAVAILABLE'");
+  await verify(db);
+  await db.withTransaction(async tx => {
+    await publish(tx, lease);
+    await requests.complete(tx, lease, result);
+  });
+  const saved = await row();
+  assert.equal(saved.state, 'completed');
+  for (const field of ['failure_code', 'verified_key', 'verified_payload', 'verified_generation', 'verified_head', 'replay_until']) {
+    assert.equal(saved[field], null, field);
+  }
+});
+
+test('10-17 claim validates UUID, BIGINT and UTF-8 byte limits before storage', async t => {
+  const { db, requests } = await fixture(t);
+  for (const change of [
+    { requestId: input.requestId.toUpperCase() }, { requestId: input.requestId.replace('-4a70-', '-1a70-') },
+    { requestId: input.requestId.replace('-849d-', '-049d-') }, { requestId: 'invalid' },
+    { expectedRevision: '01' }, { expectedRevision: '-1' }, { expectedRevision: '9223372036854775808' },
+    { expectedRevision: 17 as unknown as string }, { content: '' },
+  ]) {
+    await assert.rejects(requests.claim(binding, { ...input, ...change }),
+      { name: 'CloudError', code: 'INVALID_ARGUMENT', status: 400 });
+  }
+  const content = '界'.repeat(87381) + 'a';
+  await assert.rejects(requests.claim(binding, { ...input, content: content + 'b' }),
+    { name: 'CloudError', code: 'PAYLOAD_TOO_LARGE', status: 413 });
+  for (const expectedRevision of ['0', '9223372036854775807']) {
+    await assert.rejects(requests.claim(binding, { ...input, expectedRevision }), failure('REVISION_CONFLICT'));
+  }
+  assert.equal((await db.query('SELECT * FROM design_mcp_requests')).rowCount, 0);
+  assert.equal((await requests.claim(binding, { ...input, content })).state, 'acquired');
+});
+
+test('10-09 a private project is invisible to another owner, a team project denies writes', async t => {
+  const { db, requests } = await fixture(t);
+  const peer = { ...binding, appUserId: 'peer', workspaceMemberId: 'peer-member' };
+  await assert.rejects(requests.claim(peer, input), { code: 'PROJECT_NOT_FOUND', status: 404 });
+  await db.query("UPDATE design_projects SET visibility='team'");
+  await assert.rejects(requests.claim(peer, input), { code: 'FORBIDDEN', status: 403 });
+  assert.equal((await db.query('SELECT * FROM design_mcp_requests')).rowCount, 0);
+});
+
+test('10-16 fail rejects malformed committed revisions without changing the live claim', async t => {
+  const { db, requests, acquire } = await fixture(t);
+  const lease = await acquire();
+  for (const shelfRevision of ['0', '-1', '01', '1.2', '', 'bad', '9223372036854775808', 18 as unknown as string]) {
+    await assert.rejects(requests.fail(lease, { outcome: 'committed', shelfRevision, code: 'SERVICE_UNAVAILABLE' }),
+      { name: 'CloudError', code: 'INVALID_ARGUMENT', status: 400 });
+    await requests.assertHeld(db, lease);
+  }
+});
+
+test('10-08/13 a successor takes precedence over a reserved key regardless of insertion order', async t => {
+  for (const [reserved, revisions] of [['17', ['17', '19']], ['17', ['19', '17']], ['19', ['17', '19']]] as const) {
+    const { db, acquire } = await fixture(t);
+    for (const revision of revisions) {
+      await db.query(`INSERT INTO design_project_versions
+        (project_id,version_id,shelf_revision,request_id,source,created_by_app_user_id,created_by_member_id)
+        VALUES ('project-10',$1,$2,$3,'manual','user','member')`,
+        ['v' + revision, revision, revision === reserved ? key : 'ordinary']);
+    }
+    await assert.rejects(acquire(), failure('RECONCILIATION_REQUIRED'));
+  }
+});
+
+test('10-01/08 HTTP snapshot rejects the reserved prefix and still saves an ordinary browser edit', async t => {
+  const { db } = await fixture(t);
+  const shelf = createMemoryShelf();
+  const initial = await shelf.createProject({ requestId: 'init', scopePath: 'project', title: 'Design',
+    files: [{ path: input.path, data: 'initial' }] });
+  await db.query('UPDATE design_projects SET shelf_project_id=$1, head_revision=1, current_version_id=NULL',
+    [initial.projectId]);
+  const authorize = createMockAuthorizeDesign({
+    appUserId: 'user', workspaceId: 'workspace', workspaceMemberId: 'member', role: 'member',
+    workspaceType: 'team', effectiveWriteAccess: 'writable', membershipVersion: '1',
+  });
+  const snapshot = (requestId: string) => handleWriteRequest({
+    db, shelf,
+    // Exercise the same locked transaction as B's append hook on the frozen base.
+    async authorize(access) {
+      const grant = await authorize(access);
+      if (access.db) await guardOtherWrite(access.db, { ...other, requestId });
+      return grant;
+    },
+  }, new Request('https://test/api/design/projects/project-10/snapshot', {
+    method: 'POST', body: JSON.stringify({ workspaceId: 'workspace', requestId, expectedRevision: '1',
+      puts: [{ path: input.path, content: 'browser edit' }] }),
+  }));
+  const rejected = await snapshot(key);
+  assert.equal(rejected.status, 409);
+  assert.equal((await rejected.json()).error.code, 'REQUEST_CONFLICT');
+  assert.equal((await shelf.listFiles({ projectId: initial.projectId })).revision, '1');
+  const saved = await snapshot('browser-save');
+  assert.equal(saved.status, 200);
+  const body = await saved.json();
+  assert.equal(body.revision, '2');
+  assert.equal(body.version.source, 'manual');
+  assert.equal(body.version.request_id, 'browser-save');
+  assert.equal((await db.query('SELECT * FROM design_project_versions')).rowCount, 1);
+  assert.equal((await db.query('SELECT * FROM design_mcp_requests')).rowCount, 0);
 });
