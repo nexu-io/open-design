@@ -1,42 +1,38 @@
 import { describe, expect, it } from 'vitest';
 
-import { resolveVelaControlPlaneApiUrl } from '../src/integrations/vela.js';
+import { velaApiUrl } from '../src/integrations/vela.js';
 
-// Regression coverage for #9453: on desktop, `vela login` persists the
-// daemon-local IPv4 fallback proxy as the profile apiUrl, so a control-plane
-// read built as `new URL('/api/v1/...', apiUrl)` pointed the daemon back at
-// itself (404) and the Settings model picker hung on "Loading…" forever.
-describe('resolveVelaControlPlaneApiUrl', () => {
-  it('re-origins a loopback api-proxy apiUrl onto the real AMR control plane', () => {
-    const proxyUrl = 'http://127.0.0.1:52431/api/integrations/vela/api-proxy';
-    const resolved = resolveVelaControlPlaneApiUrl(proxyUrl);
+// Regression coverage for #9453: on desktop, `vela login` stores the daemon's
+// loopback IPv4 fallback proxy (#4210) as the profile apiUrl. A control-plane
+// URL built as `new URL('/api/v1/...', apiUrl)` dropped the proxy prefix and
+// pointed the daemon back at its own root (404), so the Settings model picker
+// hung on "Loading…" forever.
+describe('velaApiUrl', () => {
+  const proxy = 'http://127.0.0.1:52431/api/integrations/vela/api-proxy';
 
-    // The directory read must leave the daemon, not loop back into it.
-    expect(new URL('/api/v1/workspaces', resolved).toString())
-      .toBe('https://amr-api.open-design.ai/api/v1/workspaces');
+  it('keeps the api-proxy prefix, so the read stays on the IPv4 fallback proxy', () => {
+    expect(velaApiUrl(proxy, '/api/v1/workspaces').toString())
+      .toBe('http://127.0.0.1:52431/api/integrations/vela/api-proxy/api/v1/workspaces');
+    expect(velaApiUrl(`${proxy}/`, '/api/v1/workspaces').toString())
+      .toBe('http://127.0.0.1:52431/api/integrations/vela/api-proxy/api/v1/workspaces');
+  });
+
+  it('keeps the query string', () => {
+    expect(velaApiUrl(proxy, '/api/v1/touchpoints/runtime/context?cursor=a%2Fb').toString())
+      .toBe('http://127.0.0.1:52431/api/integrations/vela/api-proxy/api/v1/touchpoints/runtime/context?cursor=a%2Fb');
   });
 
   it.each([
-    'http://localhost:52431/api/integrations/vela/api-proxy',
-    'http://[::1]:52431/api/integrations/vela/api-proxy',
-  ])('covers every loopback host form (%s)', (proxyUrl) => {
-    expect(resolveVelaControlPlaneApiUrl(proxyUrl))
-      .toBe('https://amr-api.open-design.ai');
+    'https://amr-api.open-design.ai',
+    'https://amr-api.open-design.ai/',
+    'http://localhost:18080',
+  ])('builds the same URL as before for an apiUrl with no path (%s)', (apiUrl) => {
+    for (const path of ['/api/v1/workspaces', '/api/v1/collab/events', '/api/v1/workspaces/w%201/invites?x=1']) {
+      expect(velaApiUrl(apiUrl, path).toString()).toBe(new URL(path, apiUrl).toString());
+    }
   });
 
-  it('leaves a real cloud apiUrl untouched', () => {
-    const cloud = 'https://amr-api.open-design.ai';
-    expect(resolveVelaControlPlaneApiUrl(cloud)).toBe(cloud);
-  });
-
-  it('leaves a non-proxy local endpoint untouched (local profile is a real AMR)', () => {
-    // A loopback host alone must not trigger re-origination — only the daemon's
-    // own api-proxy path does, so a `local` profile keeps talking to its AMR.
-    const localAmr = 'http://localhost:18080';
-    expect(resolveVelaControlPlaneApiUrl(localAmr)).toBe(localAmr);
-  });
-
-  it('returns an unparseable apiUrl verbatim rather than throwing', () => {
-    expect(resolveVelaControlPlaneApiUrl('not a url')).toBe('not a url');
+  it('rejects an unparseable apiUrl, as resolving against it did', () => {
+    expect(() => velaApiUrl('not a url', '/api/v1/workspaces')).toThrow();
   });
 });

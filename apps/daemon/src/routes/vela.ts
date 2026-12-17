@@ -55,6 +55,7 @@ import {
   velaLiveAccountCacheKey,
   spawnVelaLoginWithFallback,
   type VelaLiveAccount,
+  velaApiUrl,
 } from '../integrations/vela.js';
 import {
   clearVelaWalletSnapshotCache,
@@ -645,7 +646,7 @@ function proxyTouchpointRuntimeRequest(
   const targetPath = suffix.startsWith('/test-deployments/')
     ? `/api/v1/touchpoints${suffix}`
     : `/api/v1/touchpoints/runtime${suffix}`;
-  const target = new URL(`${targetPath}${query}`, context.apiUrl);
+  const target = velaApiUrl(context.apiUrl, `${targetPath}${query}`);
   if (target.protocol !== 'http:' && target.protocol !== 'https:') {
     res.status(500).json({ error: 'invalid_vela_api_url' });
     return;

@@ -278,6 +278,7 @@ import {
   readVelaLoginStatus,
   readVelaCredentialRevision,
   resolveAmrProfile,
+  velaApiUrl,
 } from './integrations/vela.js';
 import { isAbortedOperationError } from './integrations/aborted-error.js';
 import { projectResourceIdFor } from './integrations/vela-team-projects.js';
@@ -3943,7 +3944,7 @@ export async function startServer({
           const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
           if (
             response.ok && session?.controlKey && actorKey
-            && requestUrl === new URL('/api/v1/workspaces', session.apiUrl).toString()
+            && requestUrl === velaApiUrl(session.apiUrl, '/api/v1/workspaces').toString()
             && headers.get('authorization') === `Bearer ${session.controlKey}`
           ) {
             try {
