@@ -11,8 +11,10 @@ vi.mock('../../../src/i18n', () => ({ useI18n: () => ({ locale: 'en', t: (key: s
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 const files = {
-  'index.html': '<link rel="stylesheet" href="css/main.css"><img src="image.png?v=2"><img src="/api/other">',
-  'css/main.css': 'body {background:url(../image.png)} @font-face {src:url(font.woff2)}',
+  'index.html': '<link rel="stylesheet" href="css/main.css"><img src="image.png?v=2"><img src="icon.svg?v=2#mark"><img src="/api/other">',
+  'icon.svg': '<svg id="mark"></svg>',
+  'css/theme.css': '@import url(main.css); .icon { background:url(../icon.svg?rev=3#mark) }',
+  'css/main.css': '@import url("theme.css"); body {background:url(../image.png)} @font-face {src:url(font.woff2)}',
   'css/font.woff2': 'font',
   'image.png': 'image',
 };
@@ -43,9 +45,14 @@ it('reads the historical page and assets via private tickets without exposing be
   });
   vi.stubGlobal('fetch', send);
   let next = 0;
+  const blobs = new Map<string, Blob>();
   const revoke = vi.fn();
   vi.stubGlobal('URL', class extends URL {
-    static createObjectURL = () => 'blob:preview-' + ++next;
+    static createObjectURL = (blob: Blob) => {
+      const url = 'blob:preview-' + ++next;
+      blobs.set(url, blob);
+      return url;
+    };
     static revokeObjectURL = revoke;
   });
   const { container, unmount } = editor();
@@ -55,8 +62,21 @@ it('reads the historical page and assets via private tickets without exposing be
   expect(frame.srcdoc).toMatch(/blob:preview-\d+#\?v=2/);
   expect(frame.srcdoc).not.toMatch(/private\/ticket|workspaceMemberId|['"]self['"]/);
   expect(frame.getAttribute('sandbox')).toBe('allow-same-origin');
+  const svg = 'data:image/svg+xml,' + encodeURIComponent(files['icon.svg']) + '#mark';
+  expect(frame.srcdoc).toContain(svg);
+  const css = (url: string) => new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(blobs.get(url)!);
+  });
+  const main = await css(frame.srcdoc.match(/href="(blob:preview-\d+)/)![1]!);
+  expect(main).toMatch(/@import url\("blob:preview-\d+#"\)/);
+  const theme = await css(main.match(/blob:preview-\d+/)![0]);
+  expect(theme).toContain('@import url(about:blank)');
+  expect(theme).toContain('url(' + svg + ')');
   unmount();
-  expect(revoke).toHaveBeenCalledTimes(3);
+  expect(revoke).toHaveBeenCalledTimes(4);
 });
 
 const read = () => createDesignCloudClient('w', undefined, 'm').readPreviewFile('p', 'logo.png', { versionId: 'v2' });

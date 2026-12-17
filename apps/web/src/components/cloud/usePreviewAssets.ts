@@ -24,7 +24,7 @@ export function usePreviewAssets({ client, project: { projectId } }: CloudProjec
     const controller = new AbortController();
     const { signal } = controller;
     const urls = new Map<string, string>();
-    const styles = new Map<string, string>();
+    const styles = new Map<string, { text: string; refs: string[] }>();
     const queue: string[] = JSON.parse(key)[2];
     const seen = new Set(queue);
     const read = (name: string) => client.readPreviewFile(projectId, name, { versionId, signal });
@@ -32,8 +32,9 @@ export function usePreviewAssets({ client, project: { projectId } }: CloudProjec
       const ext = name.split('.').pop()!.toLowerCase();
       if (ext === 'css') {
         const text = await (await read(name)).text();
-        styles.set(name, text);
-        for (const asset of collectPreviewAssetPaths(text, name, paths)) {
+        const refs = collectPreviewAssetPaths(text, name, paths);
+        styles.set(name, { text, refs });
+        for (const asset of refs) {
           if (paths.has(asset) && !seen.has(asset)) {
             seen.add(asset);
             queue.push(asset);
@@ -55,9 +56,25 @@ export function usePreviewAssets({ client, project: { projectId } }: CloudProjec
     }
     void Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker)).then(() => {
       if (signal.aborted) return;
-      for (const [name, text] of styles) {
-        const css = rewriteInlinedCssAssetRefs(text, name, paths, asset => assetUrl(urls.get(asset)));
-        urls.set(name, URL.createObjectURL(new Blob([css], { type: 'text/css' })));
+      // Materialize imports before their parents. A back edge in a cycle has no URL yet
+      // and resolves to about:blank. Use a stack so deeply nested projects cannot overflow.
+      const visited = new Set<string>();
+      for (const root of styles.keys()) {
+        const stack = [{ name: root, ready: false }];
+        while (stack.length) {
+          const { name, ready } = stack.pop()!;
+          const style = styles.get(name)!;
+          if (ready) {
+            const css = rewriteInlinedCssAssetRefs(style.text, name, paths, asset => assetUrl(urls.get(asset)));
+            urls.set(name, URL.createObjectURL(new Blob([css], { type: 'text/css' })));
+          } else if (!visited.has(name)) {
+            visited.add(name);
+            stack.push({ name, ready: true });
+            for (const ref of style.refs) {
+              if (styles.has(ref) && !visited.has(ref)) stack.push({ name: ref, ready: false });
+            }
+          }
+        }
       }
       setLoaded({ key, urls });
     });
