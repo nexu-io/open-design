@@ -1,3 +1,4 @@
+import { isBrowserWorkspace } from './workspace-identity';
 import {
   useCallback,
   useEffect,
@@ -104,6 +105,7 @@ export function useTeamMembers(
   // useWorkspaceContext resolves its verified context.
   const activeWorkspaceContext =
     !identityChangePending
+    && !isBrowserWorkspace(workspaceContext)
     && (workspaceContext?.workspaceType === 'team' || workspaceContext?.workspaceType === 'personal')
     && workspaceContext.memberStatus === 'active'
     && workspaceContext.lifecycleState === 'active'

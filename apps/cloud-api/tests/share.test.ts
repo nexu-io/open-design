@@ -1,15 +1,20 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { readFileSync } from 'node:fs';
 import { createServer, request, type IncomingMessage } from 'node:http';
-import { createRequire } from 'node:module';
 import { test, type TestContext } from 'node:test';
+import { Pool } from 'pg';
 import type { DesignAuthContext } from '../src/contracts/auth.js';
-import type { QueryResultRow, TransactionalDb } from '../src/db/types.js';
+import { browserAuthorizer } from '../src/auth/runtime-authorizer.js';
+import { moveProject } from '../src/collab/move.js';
+import { changeProjectTrash } from '../src/collab/trash.js';
+import { migrate } from '../src/db/migrate.js';
+import { createPgDatabase } from '../src/db/types.js';
 import {
   handlePublicationRequest, handlePublicShareRequest, managePublication, resolvePublicShareOrigin,
   stopPublicationOnProjectMove,
 } from '../src/share/http.js';
+import { createSqlitePgDb } from './helpers/design-db.js';
 import { createMockAuthorizeDesign } from './helpers/fake-auth.js';
 import { createMemoryShelf } from './helpers/memory-shelf.js';
 
@@ -22,44 +27,24 @@ const projectId = 'design-secret';
 const api = '/api/design/projects/' + projectId + '/publication';
 const binary = Buffer.from([0, 255, 128, 7, 42]);
 
-// Node 24 ships SQLite, while this package targets Node 20 declarations. Exercise the migration
-// and real upserts in memory, adapting pg placeholders, timestamp defaults, JSON and lock syntax.
-function database(t: TestContext): TransactionalDb {
-  const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite');
-  const sql = new DatabaseSync(':memory:');
-  t.after(() => sql.close());
-  sql.exec(readFileSync(new URL('../migrations/0003_design_core.sql', import.meta.url), 'utf8')
-    .replaceAll('::jsonb', '').replaceAll('NOW()', 'CURRENT_TIMESTAMP'));
-  return {
-    async query<R extends QueryResultRow>(text: string, values: readonly unknown[] = []) {
-      const args: unknown[] = [];
-      const statement = text.replace(/FOR (UPDATE|SHARE)/g, '').replaceAll('NOW()', 'CURRENT_TIMESTAMP')
-        .replace(/\$(\d+)/g, (_, n) => { args.push(values[Number(n) - 1]); return '?'; });
-      const rows: QueryResultRow[] = sql.prepare(statement).all(...args);
-      for (const row of rows) {
-        if (row.files_manifest) row.files_manifest = JSON.parse(row.files_manifest);
-        for (const key of ['head_revision', 'shelf_revision', 'source_revision']) {
-          if (key in row) row[key] = String(row[key]);
-        }
-      }
-      return { rows: rows as R[], rowCount: rows.length };
-    },
-    async withTransaction(fn) {
-      sql.exec('BEGIN');
-      try {
-        const result = await fn(this);
-        sql.exec('COMMIT');
-        return result;
-      } catch (error) {
-        sql.exec('ROLLBACK');
-        throw error;
-      }
-    },
-  };
+async function lifecycleDb(t: TestContext) {
+  const connectionString = process.env.TEST_DATABASE_URL;
+  if (!connectionString) return createSqlitePgDb(t);
+  const schema = 'publication_' + randomUUID().replaceAll('-', '');
+  const url = new URL(connectionString);
+  url.searchParams.set('options', '-c search_path=' + schema);
+  const pool = new Pool({ connectionString: url.href });
+  t.after(async () => {
+    try { await pool.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE'); }
+    finally { await pool.end(); }
+  });
+  await pool.query('CREATE SCHEMA ' + schema);
+  const client = await pool.connect();
+  try { await migrate(client); } finally { client.release(); }
+  return createPgDatabase(pool);
 }
 
-async function fixture(t: TestContext) {
-  const db = database(t);
+async function fixture(t: TestContext, db = createSqlitePgDb(t)) {
   const shelf = createMemoryShelf();
   const source = await shelf.createProject({
     title: 'Source', requestId: 'init', scopePath: 'source',
@@ -92,7 +77,7 @@ async function fixture(t: TestContext) {
   async function call(path: string, method = 'GET', headers: Record<string, string> = {}, body?: string) {
     const req = request({ host: '127.0.0.1', port, path, method, headers: {
       host: path === api ? 'app.example' : 'preview.example',
-      cookie: 'sid=cookie-secret', authorization: 'Bearer auth-secret', ...headers,
+      ...(path === api && { cookie: 'sid=cookie-secret', authorization: 'Bearer auth-secret' }), ...headers,
     } });
     req.end(body);
     const [res] = await once(req, 'response') as [IncomingMessage];
@@ -135,7 +120,7 @@ test('frozen blob references survive source edits and rolling GC, then update re
   assert.equal(create.mock.callCount(), 1);
   assert.equal(read.mock.callCount(), 0);
   const input = create.mock.calls[0]!.arguments[0];
-  assert.equal(input.scopePath, 'publications/design-secret/v1');
+  assert.equal('scopePath' in input, false);
   assert.match(input.requestId, /:pub-gen-1$/);
   assert.equal(input.files, undefined);
   assert.equal(input.wireFiles?.length, 3);
@@ -237,6 +222,90 @@ test('project move rolls back atomically and requires fresh publication in desti
   assert.equal((await call('/s/' + next.publicToken)).status, 200);
 });
 
+type Link = { publicToken: string; generation: number };
+
+async function checkAnonymous(call: Awaited<ReturnType<typeof fixture>>['call'], link: Link, expected: number) {
+  const viewer = '/s/' + link.publicToken;
+  const root = '/p/' + link.publicToken + '/v' + link.generation + '/';
+  for (const path of [viewer, viewer + '/meta', root + 'index.html', root + 'assets/main.css', root + 'assets/photo.png']) {
+    assert.equal((await call(path)).status, expected);
+  }
+  const image = root + 'assets/photo.png';
+  assert.equal((await call(image, 'HEAD')).status, expected);
+  assert.equal((await call(image, 'GET', { range: 'bytes=0-1' })).status, expected === 200 ? 206 : expected);
+}
+
+test('anonymous snapshots stay revoked across real workspace moves, restore, republish and permanent deletion', async t => {
+  const { db, deps, action, call, shelf } = await fixture(t, await lifecycleDb(t));
+  const home = { ...owner, workspaceId: 'personal', workspaceMemberId: 'home-member',
+    workspaceType: 'personal', role: 'owner' } as const;
+  let frozen = false;
+  deps.authorizeDesign = browserAuthorizer(async id => {
+    const member = id === home.workspaceId ? home : owner;
+    return {
+      authUserId: 'subject', appUserId: owner.appUserId, email: '', name: null, image: null, workspaces: [],
+      workspace: { ...member, workspaceName: id, lifecycleState: frozen ? 'locked' : 'active' },
+    };
+  }, {}, db);
+  const published = await action('publish');
+  const original = await action('update');
+  assert.equal(original.publicToken, published.publicToken);
+  assert.equal((await call('/p/' + published.publicToken + '/v1/assets/photo.png')).status, 404);
+  frozen = true;
+  await action('update', 403);
+  await checkAnonymous(call, original, 200);
+  await action('stop');
+  await checkAnonymous(call, original, 410);
+  await action('resume', 403);
+  frozen = false;
+  await action('resume');
+  await checkAnonymous(call, original, 200);
+  const personal = await moveProject(deps, {
+    projectId, workspaceId: owner.workspaceId, destinationWorkspaceId: home.workspaceId, requestId: 'to-home',
+  });
+  await checkAnonymous(call, original, 404);
+  await action('resume', 404);
+  const second = await action('publish');
+  await checkAnonymous(call, second, 200);
+  const team = await moveProject(deps, { ...personal, destinationWorkspaceId: owner.workspaceId, requestId: 'to-team' });
+  await checkAnonymous(call, second, 404);
+  await action('resume', 404);
+  const third = await action('publish');
+  await checkAnonymous(call, third, 200);
+  const trash = await changeProjectTrash(deps, { ...team, action: 'trash' });
+  await checkAnonymous(call, third, 404);
+  await changeProjectTrash(deps, { ...trash, action: 'restore' });
+  await action('resume', 404);
+  const last = await action('publish');
+  await checkAnonymous(call, last, 200);
+  const read = t.mock.method(shelf, 'readFileStream');
+  for (const link of [original, second, third]) await checkAnonymous(call, link, 404);
+  const deleted = await changeProjectTrash(deps, { ...team, action: 'trash' });
+  await changeProjectTrash(deps, { ...deleted, action: 'delete' });
+  await checkAnonymous(call, last, 404);
+  assert.equal(read.mock.callCount(), 0);
+  assert.equal((await db.query('SELECT * FROM design_publications')).rowCount, 0);
+  await action('publish', 404);
+});
+
+test('an active legacy publication cannot expose a trashed project or follow it to a different workspace', async t => {
+  const { db, deps, action, call, shelf } = await fixture(t, await lifecycleDb(t));
+  const original = await action('publish');
+  const read = t.mock.method(shelf, 'readFileStream');
+  await db.query('UPDATE design_projects SET deleted_at = NOW()');
+  await checkAnonymous(call, original, 404);
+  await db.query("UPDATE design_projects SET deleted_at = NULL, workspace_id = 'destination'");
+  deps.authorizeDesign = createMockAuthorizeDesign({ ...owner, workspaceId: 'destination' });
+  await checkAnonymous(call, original, 404);
+  assert.equal(JSON.parse((await call(api)).text).publication, null);
+  await action('resume', 404);
+  const fresh = await action('publish');
+  assert.notEqual(fresh.publicToken, original.publicToken);
+  await checkAnonymous(call, original, 404);
+  assert.equal(read.mock.callCount(), 0);
+  await checkAnonymous(call, fresh, 200);
+});
+
 test('preview HTML preserves Shelf validators and byte lengths across GET, HEAD, range and revalidation', async t => {
   const { action, call } = await fixture(t);
   const { publicToken } = await action('publish');
@@ -275,7 +344,7 @@ test('isolated viewer escapes HTML, restricts framing and streams pinned binary 
   assert.equal((await call(viewer, 'GET', { host: 'app.example' })).status, 403);
   assert.equal((await call(viewer, 'POST')).status, 405);
   assert.equal((await call('/s/' + 'a'.repeat(32))).text, 'PUBLICATION_NOT_FOUND');
-  const shell = await call(viewer);
+  const shell = await call(viewer, 'GET', { cookie: 'sid=cookie-secret', authorization: 'Bearer auth-secret' });
   assert.match(shell.text, /&lt;script&gt;x&lt;\/script&gt;/);
   assert.doesNotMatch(shell.text, /<script|allow-same-origin/);
   assert(shell.text.includes(`<iframe sandbox="allow-scripts" referrerpolicy="no-referrer" src="${root}index.html">`));

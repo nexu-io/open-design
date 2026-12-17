@@ -2405,6 +2405,7 @@ export const th: Dict = {
   'chat.activeFileEditingLabel': 'กำลังแก้ไข',
   'chat.activeFilePlaceholder': 'ขอให้ OpenDesign แก้ไข {file}...',
   'chat.designArtifactsShowMore': 'แสดงไฟล์ดีไซน์เพิ่มอีก {count} ไฟล์',
+  'cloudPilot.scope': 'AI ใช้เฉพาะไฟล์เริ่มต้นที่บันทึกไว้เพื่อตอบคำถาม และไม่สามารถแก้ไขไฟล์ในโปรเจกต์ได้',
   'chat.mode.chat.label': 'ถาม',
   'chat.mode.chat.title': 'โหมดถาม',
   'chat.mode.chat.summary': 'สำหรับคำตอบเร็ว การแก้ไข การวางแผน และการสนทนา โดยไม่ถือว่าต้องสร้างชิ้นงานออกแบบเสมอไป',

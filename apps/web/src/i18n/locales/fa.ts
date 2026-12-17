@@ -2416,6 +2416,7 @@ export const fa: Dict = {
   'chat.activeFileEditingLabel': 'در حال ویرایش',
   'chat.activeFilePlaceholder': 'از OpenDesign بخواهید {file} را تغییر دهد...',
   'chat.designArtifactsShowMore': 'نمایش {count} فایل طراحی دیگر',
+  'cloudPilot.scope': 'هوش مصنوعی فقط با استفاده از فایل ورودی ذخیره‌شده به پرسش شما پاسخ می‌دهد و نمی‌تواند فایل‌های پروژه را تغییر دهد.',
   'chat.mode.chat.label': 'پرسش',
   'chat.mode.chat.title': 'حالت پرسش',
   'chat.mode.chat.summary': 'برای پاسخ سریع، ویرایش، برنامه ریزی و گفتگو بدون اینکه فرض شود باید خروجی طراحی ساخته شود.',

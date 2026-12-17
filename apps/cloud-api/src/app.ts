@@ -1,3 +1,11 @@
+import { dispatchPilot, type PilotHttpService } from './pilot/http.js';
+import { changeProjectTrash, listTrashedProjects } from './collab/trash.js';
+import { DesignAccessError, validId } from './auth/design-authorize.js';
+import { resolvePublicShareOrigin } from './share/origin.js';
+import { serveSnapshotFile } from './share/visitor.js';
+import type { createDesignIntegration } from './auth/integration.js';
+import { bindSelection, selectedWorkspace } from './auth/selection.js';
+import { moveProject } from './collab/move.js';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { resolve } from 'node:path';
 import {
@@ -20,6 +28,9 @@ import { handleWriteRequest } from './write/http.js';
 
 export interface DesignRuntime extends CatalogDeps {
   db: TransactionalDb;
+  devBootstrap?: boolean;
+  pilotRuns?: PilotHttpService;
+  integration?: ReturnType<typeof createDesignIntegration>;
   shelf: ShelfClient;
   bindAuthorize: (req: IncomingMessage, browser?: BrowserWorkspaceLookup) => AuthorizeDesign | Promise<AuthorizeDesign>;
   resolveDisplayName?: (ctx: DesignAuthContext) => string | Promise<string>;
@@ -75,15 +86,7 @@ function decodeSegment(raw: string): string {
 }
 
 function resolveWorkspaceId(url: URL, req: IncomingMessage, body?: unknown): string {
-  const header = req.headers['x-workspace-id'];
-  const fromHeader = typeof header === 'string' && header.trim() ? header.trim() : undefined;
-  const fromQuery = url.searchParams.get('workspaceId')?.trim() || undefined;
-  const fromBody = body && typeof body === 'object' && !Array.isArray(body) &&
-    typeof (body as Record<string, unknown>).workspaceId === 'string' &&
-    ((body as Record<string, unknown>).workspaceId as string).trim()
-    ? ((body as Record<string, unknown>).workspaceId as string).trim()
-    : undefined;
-  const workspaceId = fromBody ?? fromQuery ?? fromHeader;
+  const workspaceId = selectedWorkspace(req.headers, url.searchParams, body);
   if (!workspaceId) throw new CloudError('INVALID_ARGUMENT', 'workspaceId is required');
   return workspaceId;
 }
@@ -94,6 +97,7 @@ async function dispatchCollab(
   url: URL,
   design: DesignRuntime,
   authorize: AuthorizeDesign,
+  browser?: BrowserWorkspaceLookup,
 ): Promise<boolean> {
   const { pathname } = url;
   const method = req.method ?? 'GET';
@@ -110,15 +114,35 @@ async function dispatchCollab(
     return true;
   }
 
+  // Console removals happen outside OD. Reconcile outside any project transaction.
+  async function reconcileOwner(workspaceId: string) {
+    if (!browser || !design.integration) return false;
+    const selected = selectedWorkspace(req.headers, url.searchParams);
+    if (selected && selected !== workspaceId) throw new CloudError('WORKSPACE_FORBIDDEN', 'Workspace mismatch');
+    const current = await browser(workspaceId);
+    const member = req.headers['x-od-workspace-member-id'] ?? url.searchParams.get('workspaceMemberId');
+    if (member != null && member !== current.workspace?.workspaceMemberId) {
+      throw new CloudError('WORKSPACE_FORBIDDEN', 'Membership changed');
+    }
+    if (current.workspace?.workspaceType !== 'team' || current.workspace.role !== 'owner') return false;
+    await design.integration.reconcileMemberRemovals(current);
+    return true;
+  }
+
   const wsProjects = /^\/api\/design\/workspaces\/([^/]+)\/projects$/.exec(pathname);
   if (wsProjects) {
     const workspaceId = decodeSegment(wsProjects[1]!);
     if (method === 'GET') {
+      await reconcileOwner(workspaceId);
       await sendWebResponse(res, await handlers.listWorkspaceProjects(workspaceId));
       return true;
     }
     if (method === 'POST') {
       const body = await readJsonBody(req);
+      const selection = selectedWorkspace(req.headers, url.searchParams, body);
+      if (selection && selection !== workspaceId) {
+        throw new CloudError('WORKSPACE_FORBIDDEN', 'Conflicting workspace selection');
+      }
       await sendWebResponse(res, await handlers.createProjectFromTemplate(workspaceId, body));
       return true;
     }
@@ -138,7 +162,7 @@ async function dispatchCollab(
     return true;
   }
 
-  const projectMatch = /^\/api\/design\/projects\/([^/]+)(?:\/(visibility|fork|comments)(?:\/([^/]+))?)?$/.exec(pathname);
+  const projectMatch = /^\/api\/design\/projects\/([^/]+)(?:\/(visibility|fork|move|comments)(?:\/([^/]+))?)?$/.exec(pathname);
   if (!projectMatch) return false;
   const projectId = decodeSegment(projectMatch[1]!);
   const sub = projectMatch[2];
@@ -146,13 +170,35 @@ async function dispatchCollab(
 
   if (!sub && method === 'GET' && !commentRaw) {
     const workspaceId = resolveWorkspaceId(url, req);
-    await sendWebResponse(res, await handlers.getProjectDetail({ workspaceId, projectId }));
+    let detail = await handlers.getProjectDetail({ workspaceId, projectId });
+    if (detail.status === 404 && browser && design.integration) {
+      // The project read conceals denied access. A reconciliation probe must preserve that response.
+      try {
+        if (await reconcileOwner(workspaceId)) detail = await handlers.getProjectDetail({ workspaceId, projectId });
+      } catch (error) {
+        if (!(error instanceof AuthError || error instanceof CloudError) || error.status !== 403) throw error;
+      }
+    }
+    await sendWebResponse(res, detail);
     return true;
   }
   if (sub === 'visibility' && method === 'PATCH' && !commentRaw) {
     const body = await readJsonBody(req);
     const workspaceId = resolveWorkspaceId(url, req, body);
     await sendWebResponse(res, await handlers.updateProjectVisibility({ workspaceId, projectId }, body));
+    return true;
+  }
+  if (sub === 'move' && method === 'POST' && !commentRaw) {
+    const body = await readJsonBody(req, 8192);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      throw new CloudError('INVALID_ARGUMENT', 'Project move requires a destination and request ID');
+    }
+    const { destinationWorkspaceId, requestId } = body as Record<string, unknown>;
+    const workspaceId = resolveWorkspaceId(url, req, body);
+    const moved = await moveProject({ db: design.db, authorizeDesign: authorize },
+      { workspaceId, projectId, destinationWorkspaceId, requestId });
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify(moved));
     return true;
   }
   if (sub === 'fork' && method === 'POST' && !commentRaw) {
@@ -201,7 +247,11 @@ export function createApp(
   origin: string | undefined,
   probes: Probes,
   designOrWebDir?: DesignRuntime | string,
-  auth = process.env.AUTH_MODE === 'oidc' ? authRoutes(process.env) : undefined,
+  auth = process.env.AUTH_MODE === 'oidc'
+    ? authRoutes(process.env, undefined, typeof designOrWebDir === 'object' ? {
+      ...designOrWebDir.integration, pilotEnabled: !!designOrWebDir.pilotRuns,
+    } : undefined)
+    : undefined,
 ) {
   const design = typeof designOrWebDir === 'string' ? undefined : designOrWebDir;
   const webDistDir = typeof designOrWebDir === 'string' ? designOrWebDir
@@ -222,6 +272,22 @@ export function createApp(
     }
     // Preview requests terminate here before any session or main-site handler.
     if (isPreview(req.headers.host ?? '')) {
+      if (design?.integration?.preview && design.appPublicOrigin && path.startsWith('/private/')) {
+        if (!get && req.method !== 'HEAD') return send(405, { error: 'METHOD_NOT_ALLOWED' });
+        res.setHeader('Referrer-Policy', 'no-referrer');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        const controller = new AbortController();
+        res.once('close', () => { if (!res.writableFinished) controller.abort(); });
+        try {
+          const asset = await design.integration.preview.verify(path.slice('/private/'.length));
+          await serveSnapshotFile(req, res, design.shelf, asset, new URL(design.appPublicOrigin).origin, controller.signal);
+        } catch (error) {
+          if (res.headersSent) return res.destroy();
+          if (error instanceof DesignAccessError && error.status < 500) return send(404, { error: 'NOT_FOUND' });
+          return send(503, { error: 'PREVIEW_UNAVAILABLE' });
+        }
+        return;
+      }
       if (design && (path.startsWith('/s/') || path.startsWith('/p/'))) {
         await handlePublicShareRequest(req, res, {
           db: design.db,
@@ -238,14 +304,36 @@ export function createApp(
       return send(result.ok ? 200 : 503, result);
     }
     // Header-authenticated dev browsers need the same bootstrap as OIDC browsers.
-    const devBootstrap = !auth && get && process.env.AUTH_MODE === 'dev' &&
-      process.env.ALLOW_INSECURE_DEV_AUTH === 'true' && req.headers['x-dev-user-id'] &&
+    const devBootstrap = !auth && get && design?.devBootstrap === true && req.headers['x-dev-user-id'] &&
       req.headers['x-dev-workspace-id'] && (path === '/auth/session' || path === '/api/workspace/context');
     if (design && (devBootstrap || path.startsWith('/api/design/') || path.startsWith('/api/workspaces/'))) {
       try {
+        const url = new URL(req.url ?? '/', 'http://localhost');
+        const run = await dispatchPilot(req, url, {
+          auth, service: design.pilotRuns, appPublicOrigin: design.appPublicOrigin, readJsonBody,
+        });
+        if (run) return send(200, run);
+        const issuePreview = /^\/api\/design\/projects\/([^/]+)\/preview-token$/.exec(path);
+        if (issuePreview && req.method === 'POST') {
+          if (!auth || !design.integration?.preview || !design.appPublicOrigin) {
+            throw new CloudError('SERVICE_UNAVAILABLE', 'Private preview not configured');
+          }
+          const previewOrigin = resolvePublicShareOrigin({ previewPublicOrigin: origin, appPublicOrigin: design.appPublicOrigin });
+          const session = await auth.requireSession(req);
+          const body = await readJsonBody(req, 16384) as Record<string, unknown> | null;
+          const workspaceId = resolveWorkspaceId(new URL(req.url!, design.appPublicOrigin), req, body);
+          const member = req.headers['x-od-workspace-member-id'];
+          if (!validId(member) || !validId(body?.versionId) || !validId(body?.path)) {
+            throw new CloudError('INVALID_ARGUMENT', 'Member, version and resource required');
+          }
+          const { token, expiresAt } = await design.integration.preview.issue(session, {
+            workspaceId, projectId: decodeSegment(issuePreview[1]!), versionId: body.versionId, path: body.path,
+          }, member);
+          return send(200, { url: previewOrigin + '/private/' + token, expiresAt });
+        }
         const browser = await auth?.browserWorkspace(req);
-        const authorize = await design.bindAuthorize(req, browser);
         if (devBootstrap) {
+          const authorize = await design.bindAuthorize(req, browser);
           const { context } = await authorize({
             operation: 'workspace.read', workspaceId: String(req.headers['x-dev-workspace-id']),
           });
@@ -253,8 +341,27 @@ export function createApp(
             ? { authenticated: true, mode: 'dev' }
             : { context: { workspaceId: context.workspaceId } });
         }
-        const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
 
+        const authorize = bindSelection(await design.bindAuthorize(req, browser), req.headers, url.searchParams);
+        const trash = /^\/api\/design\/projects\/([^/]+)\/(trash|restore|delete)$/.exec(path);
+        if ((path === '/api/design/trash' && get) || (trash && req.method === 'POST')) {
+          if (!browser) throw new CloudError('UNAUTHORIZED', 'Browser session required');
+          const deps = { db: design.db, authorizeDesign: authorize };
+          if (!trash) {
+            const workspaceId = resolveWorkspaceId(url, req);
+            return send(200, { projects: await listTrashedProjects(deps, { workspaceId }) });
+          }
+          const body = await readJsonBody(req, 8192);
+          const workspaceId = resolveWorkspaceId(url, req, body);
+          const action = trash[2];
+          if (action !== 'trash' && action !== 'restore' && action !== 'delete') {
+            throw new CloudError('INVALID_ARGUMENT', 'Invalid trash action');
+          }
+          const deletedAt = body && typeof body === 'object' && 'deletedAt' in body ? body.deletedAt : undefined;
+          return send(200, await changeProjectTrash(deps, {
+            workspaceId, projectId: decodeSegment(trash[1]!), action, deletedAt,
+          }));
+        }
         const read = get && /^\/api\/design\/projects\/([^/]+)\/(versions|file)$/.exec(path);
         if (read) {
           const ref = { projectId: decodeSegment(read[1]!), workspaceId: resolveWorkspaceId(url, req) };
@@ -314,11 +421,12 @@ export function createApp(
           return;
         }
 
-        if (await dispatchCollab(req, res, url, design, authorize)) return;
+        if (await dispatchCollab(req, res, url, design, authorize, browser)) return;
         return send(404, { error: 'NOT_FOUND' });
       } catch (error) {
         if (!res.headersSent) {
           if (error instanceof AuthError) return send(error.status, { error: error.message });
+          if (error instanceof DesignAccessError) return send(error.status, new CloudError(error.code, error.message).toJSON());
           const failure = error instanceof CloudError
             ? error
             : new CloudError('SERVICE_UNAVAILABLE', 'Design service unavailable');

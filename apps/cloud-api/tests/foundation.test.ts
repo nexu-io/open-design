@@ -16,7 +16,7 @@ import { createMemoryShelf } from './helpers/memory-shelf.js';
 test('default migrations apply design core once with external identities and scoped uniqueness', async () => {
   const sql = await readFile(new URL('../migrations/0003_design_core.sql', import.meta.url), 'utf8');
   const commentsSql = await readFile(
-    new URL('../migrations/0005_design_comments_preview_and_review.sql', import.meta.url),
+    new URL('../migrations/0007_design_comments_preview_and_review.sql', import.meta.url),
     'utf8',
   );
   const versions = new Set<string>();
@@ -37,7 +37,9 @@ test('default migrations apply design core once with external identities and sco
     '0002_auth_sessions.sql',
     '0003_design_core.sql',
     '0004_archive_upload_tokens.sql',
-    '0005_design_comments_preview_and_review.sql',
+    '0005_design_project_moves.sql',
+    '0006_pilot_runs.sql',
+    '0007_design_comments_preview_and_review.sql',
   ]);
   assert.equal(statements.filter(s => s === sql).length, 1);
   assert.equal(statements.filter(s => s === commentsSql).length, 1);
@@ -149,7 +151,7 @@ test('comment management and dual workspace fork/move authorization', async () =
   }
 });
 
-const create = { requestId: 'init', title: 'Design', scopePath: 'workspace/member' };
+const create = { requestId: 'init', title: 'Design' };
 const file = { path: 'a.txt', data: 'hello', contentType: 'text/plain' };
 const sha256 = createHash('sha256').update(file.data).digest('hex');
 
@@ -211,7 +213,7 @@ test('HTTP Shelf wire format, CAS, streaming and error translation', { timeout: 
   assert.equal(calls[1]!.headers['x-content-sha256'], sha256);
   assert.equal(calls[2]!.headers['idempotency-key'], 'init');
   assert.deepEqual(JSON.parse(calls[2]!.body), {
-    title: create.title, scopePath: create.scopePath, files: [{ path: file.path, blobSha256: sha256, contentType: file.contentType }],
+    title: create.title, files: [{ path: file.path, blobSha256: sha256, contentType: file.contentType }],
   });
   const commit = { projectId, requestId: 'edit', baseRevision: '1', deletes: ['old'],
     puts: [{ path: 'new', data: 'a' }], wirePuts: [{ path: 'copy', blobSha256: sha256 }] };

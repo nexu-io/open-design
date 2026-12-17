@@ -83,15 +83,16 @@ test('existing Domain 3 lanes adopt the new migration number without rebuilding 
     const history = await db.query('SELECT version FROM opendesign_schema_migrations ORDER BY version');
     assert.deepEqual(history.rows.map(row => row.version), [
       '0001_init.sql', '0002_auth_sessions.sql', '0002_design_core.sql', '0003_design_core.sql',
-      '0004_archive_upload_tokens.sql', '0005_design_comments_preview_and_review.sql',
+      '0004_archive_upload_tokens.sql', '0005_design_project_moves.sql', '0006_pilot_runs.sql',
+      '0007_design_comments_preview_and_review.sql',
     ]);
-    // Verify 0005 status CHECK + preview_png BYTEA work end-to-end on real Postgres.
+    // Verify 0007 status CHECK + preview_png BYTEA work end-to-end on real Postgres.
     await db.query(`INSERT INTO design_projects
       (project_id, workspace_id, owner_app_user_id, owner_member_id, visibility, title, shelf_project_id, shelf_scope_path, head_revision)
       VALUES ('p-pg', 'w-pg', 'u-pg', 'm-pg', 'private', 'PG Check', 's-pg', 'workspaces/w-pg/design/p-pg', 1)`);
     await db.query(`INSERT INTO design_project_comments
       (comment_id, project_id, author_app_user_id, author_member_id, author_display_name, body, status, preview_png)
-      VALUES ('c-pg', 'p-pg', 'u-pg', 'm-pg', 'PG User', 'Verify 0005', 'pending_review', $1)`,
+      VALUES ('c-pg', 'p-pg', 'u-pg', 'm-pg', 'PG User', 'Verify 0007', 'pending_review', $1)`,
     [Buffer.from([0x89, 0x50, 0x4e, 0x47])]);
     const saved = await db.query("SELECT status, (preview_png IS NOT NULL) AS has_preview FROM design_project_comments WHERE comment_id = 'c-pg'");
     assert.deepEqual(saved.rows[0], { status: 'pending_review', has_preview: true });

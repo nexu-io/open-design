@@ -25,9 +25,10 @@ interface Props {
   workspaceId: string;
   onClose(): void;
   onCompleted(): void;
+  onOpenTarget?: (workspaceId: string, projectId: string) => Promise<void>;
 }
 
-export function DesktopMigrationModal({ adapter, workspaceId, onClose, onCompleted }: Props) {
+export function DesktopMigrationModal({ adapter, workspaceId, onClose, onCompleted, onOpenTarget }: Props) {
   const { t, locale } = useI18n();
   const copy = migrationCopy[locale];
   const dialog = useRef<HTMLDialogElement>(null);
@@ -110,6 +111,7 @@ export function DesktopMigrationModal({ adapter, workspaceId, onClose, onComplet
 
   async function open(item: MigratedCloudItem) {
     const destination = item.workspaceId ?? target;
+    if (destination !== workspaceId && onOpenTarget) return onOpenTarget(destination, item.id);
     if (destination !== workspaceId) await selectDesignWorkspace(destination);
     navigate({ kind: 'project', projectId: item.id, fileName: null }, {
       onCommit: () => { if (destination !== workspaceId) location.reload(); },

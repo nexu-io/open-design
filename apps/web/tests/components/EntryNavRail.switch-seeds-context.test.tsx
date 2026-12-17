@@ -76,7 +76,7 @@ function contextFor(workspaceId: string, workspaceMemberId: string): WorkspaceCo
 }
 
 /** Renders what the shell would: a context consumer next to the rail. */
-function Harness() {
+function Harness({ browser = false }: { browser?: boolean }) {
   const { context } = useWorkspaceContext();
   return (
     <I18nProvider initial="en">
@@ -86,7 +86,7 @@ function Harness() {
         onViewChange={() => {}}
         onNewProject={() => {}}
         open
-        context={contextFor('ws-a', 'wm-a')}
+        context={browser ? context : contextFor('ws-a', 'wm-a')}
       />
     </I18nProvider>
   );
@@ -242,5 +242,47 @@ describe('workspace switch — seeding the context from the PUT response', () =>
     );
     expect(contextReads).toBe(1);
     expect(window.sessionStorage.getItem('od.workspaceSelection.v1')).toBeNull();
+  });
+});
+
+describe('browser workspace selection', () => {
+  it.each(['verified', 'wrong member', 'session changed'])('only publishes a verified tab selection — %s', async mode => {
+    const calls: string[] = [];
+    let finish!: (response: Response) => void;
+    const response = new Promise<Response>(resolve => { finish = resolve; });
+    const cloud = (workspaceId: string, memberId: string) => ({
+      ...contextFor(workspaceId, memberId), authFlow: 'browser_oidc',
+    });
+    const headers: Headers[] = [];
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = new URL(String(input), 'http://d.local').pathname;
+      calls.push(path);
+      if (path === '/api/workspace/directory') return Response.json({ items: DIRECTORY, activeWorkspaceId: 'ws-a' });
+      if (path === '/api/workspace/context') {
+        const scope = new Headers(init?.headers);
+        headers.push(scope);
+        if (scope.get('x-od-workspace-id') === 'ws-b') return response;
+        return Response.json({ context: cloud('ws-a', 'wm-a') });
+      }
+      return Response.json({});
+    });
+    render(<Harness browser />);
+    await waitFor(() => expect(screen.getByTestId('observed-workspace').textContent).toBe('ws-a'));
+    fireEvent.click(screen.getByTestId('workspace-switcher'));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Workspace B' }));
+    expect(headers.at(-1)?.get('x-od-workspace-id')).toBe('ws-b');
+    expect(headers.at(-1)?.get('x-od-workspace-member-id')).toBe('wm-b');
+    expect(calls).not.toContain('/api/workspace/active');
+    await act(async () => {
+      if (mode === 'session changed') {
+        notifyWorkspaceContextRefresh();
+        expect(sessionStorage.getItem('od.workspaceSelection.v1')).toBeNull();
+      }
+      finish(Response.json({ context: cloud('ws-b', mode === 'wrong member' ? 'wm-c' : 'wm-b') }));
+      await response;
+    });
+    const expected = mode === 'verified' ? 'ws-b' : 'ws-a';
+    await waitFor(() => expect(screen.getByTestId('observed-workspace').textContent).toBe(expected));
+    expect(sessionStorage.getItem('od.workspaceSelection.v1')).toContain(expected);
   });
 });

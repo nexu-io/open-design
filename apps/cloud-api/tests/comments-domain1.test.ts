@@ -401,10 +401,10 @@ test('buildDesignCommentBatchHandoff prefers actionable non-resolved comments an
   assert.equal('previewUrl' in handoff.items[1]!, false);
 });
 
-test('HTTP E2E: preview GET/HEAD headers, CSP sandbox, private isolation, and team moderator batch-status', async t => {
+test('HTTP E2E: preview GET/HEAD headers, CSP sandbox, private isolation, and owner batch-status', async t => {
   const { alice, db, shelf } = createFixture(t);
   const project = await createProjectFromTemplate(alice, starter);
-  const bind = createRuntimeAuthorizer({ AUTH_MODE: 'oidc' });
+  const bind = createRuntimeAuthorizer({ AUTH_MODE: 'oidc' }, db);
   const server = createApp(
     'https://preview.opendesign.test',
     { postgres: async () => {}, redis: async () => {}, storage: async () => {} },
@@ -506,10 +506,22 @@ test('HTTP E2E: preview GET/HEAD headers, CSP sandbox, private isolation, and te
   const svgBody = await getSvg.text();
   assert.match(svgBody, /Footer &lt;svg&gt;/);
 
-  // Team admin can batch-update comments authored by multiple members via PATCH /comments/batch-status
-  const batchRes = await fetch(`${baseUrl}/batch-status`, {
+  // Workspace admins cannot moderate comments they did not author under Contract A.
+  const deniedBatch = await fetch(`${baseUrl}/batch-status`, {
     method: 'PATCH',
     headers: { 'x-test-user': 'admin', 'content-type': 'application/json' },
+    body: JSON.stringify({
+      workspaceId,
+      commentIds: [pngComment.commentId, svgComment.commentId],
+      status: 'pending_review',
+    }),
+  });
+  assert.equal(deniedBatch.status, 403);
+
+  // The project owner can batch-update comments authored by multiple members via PATCH /comments/batch-status
+  const batchRes = await fetch(`${baseUrl}/batch-status`, {
+    method: 'PATCH',
+    headers: { 'x-test-user': 'alice', 'content-type': 'application/json' },
     body: JSON.stringify({
       workspaceId,
       commentIds: [pngComment.commentId, svgComment.commentId],

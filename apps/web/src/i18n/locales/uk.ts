@@ -2405,6 +2405,7 @@ export const uk: Dict = {
   'chat.activeFileEditingLabel': 'Редагування',
   'chat.activeFilePlaceholder': 'Попросіть OpenDesign змінити {file}...',
   'chat.designArtifactsShowMore': 'Показати ще {count} дизайн-файлів',
+  'cloudPilot.scope': 'ШІ відповідає лише на основі збереженого вхідного файлу. Він не може змінювати файли проєкту.',
   'chat.mode.chat.label': 'Запитати',
   'chat.mode.chat.title': 'Режим запитання',
   'chat.mode.chat.summary': 'Для швидких відповідей, правок, планування й обговорення без припущення, що треба створювати дизайн-артефакт.',

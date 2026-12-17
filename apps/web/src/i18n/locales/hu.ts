@@ -2405,6 +2405,7 @@ export const hu: Dict = {
   'chat.activeFileEditingLabel': 'Szerkesztés',
   'chat.activeFilePlaceholder': 'Kérd meg az OpenDesignt, hogy módosítsa: {file}...',
   'chat.designArtifactsShowMore': 'További {count} tervfájl megjelenítése',
+  'cloudPilot.scope': 'Az AI csak a mentett belépési fájl alapján válaszol. A projekt fájljait nem módosíthatja.',
   'chat.mode.chat.label': 'Kérdezés',
   'chat.mode.chat.title': 'Kérdezés mód',
   'chat.mode.chat.summary': 'Gyors válaszokhoz, javításokhoz, tervezéshez és beszélgetéshez, anélkül hogy kötelezően design kimenetet készítene.',
