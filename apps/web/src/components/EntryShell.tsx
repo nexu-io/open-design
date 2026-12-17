@@ -2189,6 +2189,8 @@ export function EntryShell({
         <EntryNavRail
           view={view}
           onViewChange={changeView}
+          onOpenSkills={() => openIntegrationTab('skills')}
+          skillsActive={view === 'integrations' && integrationTab === 'skills'}
           onNewProject={() => {
             trackHomeNavClick(analytics.track, {
               page_name: 'home',
@@ -2393,7 +2395,8 @@ export function EntryShell({
             {view === 'integrations' ? (
               <IntegrationsView
                 config={config}
-                initialTab={integrationTab}
+                activeTab={integrationTab}
+                onTabChange={setIntegrationTab}
                 composioConfigLoading={composioConfigLoading}
                 onConfigPersist={onConfigPersist}
                 onPersistComposioKey={onPersistComposioKey}

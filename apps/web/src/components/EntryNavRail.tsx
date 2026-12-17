@@ -257,6 +257,8 @@ interface Props {
   onNewProject: () => void;
   /** Opens the project search palette (blurred modal over all projects). */
   onOpenSearch?: () => void;
+  onOpenSkills?: () => void;
+  skillsActive?: boolean;
   newProjectDisabled?: boolean;
   /** When false the rail is collapsed (hidden off-canvas) on the entry view. */
   open: boolean;
@@ -1980,6 +1982,8 @@ export function EntryNavRail({
   onViewChange,
   onNewProject,
   onOpenSearch,
+  onOpenSkills,
+  skillsActive,
   newProjectDisabled,
   open,
   topRightSlot,
@@ -2498,6 +2502,17 @@ export function EntryNavRail({
             >
               <Icon name="palette" size={16} />
             </NavButton>
+            {context.workspaceType === 'personal' && onOpenSkills ? (
+              <NavButton
+                active={skillsActive}
+                ariaLabel={t('integrations.tabLabel.skills')}
+                label={t('integrations.tabLabel.skills')}
+                onClick={onOpenSkills}
+                testId="entry-nav-skills"
+              >
+                <Icon name="sparkles" size={16} />
+              </NavButton>
+            ) : null}
             <NavButton
               active={view === 'plugins'}
               ariaLabel={t('entry.navPlugins')}
