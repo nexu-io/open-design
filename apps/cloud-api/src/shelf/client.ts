@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { AgentShelf } from '../write/agent-snapshot.js';
 import { CloudError } from '../contracts/errors.js';
 import type { ManifestFileEntry } from '../db/types.js';
 
@@ -216,6 +217,23 @@ export class ShelfClient {
     return this.post('/projects', requestId, {
       title, ...(scopePath !== undefined && { scopePath: path(scopePath) }), files: await this.prepare(files, wireFiles),
     });
+  }
+
+  async commitEntry({ projectId, requestId, baseRevision, path: entry, content, beforePost }:
+    Parameters<AgentShelf['commitEntry']>[0]): Promise<ShelfWriteResult> {
+    identifier(requestId);
+    const route = '/projects/' + identifier(projectId) + '/commits';
+    const body = JSON.stringify({
+      baseRevision: revision(baseRevision), puts: [{ path: path(entry), dataBase64: Buffer.from(content).toString('base64') }],
+    });
+    const headers = { 'Content-Type': 'application/json', 'Idempotency-Key': requestId };
+    await beforePost();
+    const response = await this.request(route, { method: 'POST', body, headers });
+    const receipt = await response.json();
+    if (receipt?.projectId !== projectId || receipt.revision !== String(BigInt(baseRevision) + 1n)) {
+      throw new ShelfError(502, 'invalid_response', 'Invalid entry receipt');
+    }
+    return { projectId: receipt.projectId, revision: receipt.revision };
   }
 
   async commit({ projectId, requestId, baseRevision, puts = [], wirePuts = [], deletes = [] }: {

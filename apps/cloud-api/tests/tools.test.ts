@@ -230,3 +230,14 @@ test('concurrent tool receipts create one PostgreSQL version and replay the same
       finally { await client.end(); }
     }
   });
+
+test('an external entry writer needs read scope on the same credential even when called directly', async () => {
+  const { bind, state } = setup();
+  state.tool = 'design_write_entry';
+  const tool = bind({ ...binding, tool: state.tool });
+  state.read = false;
+  assert.equal(await tool.visible(), false);
+  await assert.rejects(tool.run(forbidden), { code: 'INSUFFICIENT_SCOPE' });
+  state.read = true;
+  assert.equal(await tool.visible(), true);
+});
