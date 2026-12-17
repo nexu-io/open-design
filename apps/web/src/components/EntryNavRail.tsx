@@ -1,3 +1,4 @@
+import { Button } from '@open-design/components';
 import { isBrowserWorkspace } from '../collab/workspace-identity';
 import { openBrowserMembersConsole, requestWorkspaceSelection } from '../collab/browser-workspace';
 import { ReferralEntry } from './ReferralEntry';
@@ -2388,10 +2389,10 @@ export function EntryNavRail({
                   >
                     <div className="entry-nav-rail__menu-divider" />
                     {browserWorkspace && isTeam && context?.permissions.canManageMembers ? (
-                      <button type="button" className="entry-nav-rail__menu-item" role="menuitem"
+                      <Button type="button" variant="ghost" className="entry-nav-rail__menu-item" role="menuitem"
                         onClick={() => { setTeamOpen(false); void openBrowserMembersConsole(context); }}>
                         <Icon name="users" size={15} /> {t('entry.navMembers')}
-                      </button>
+                      </Button>
                     ) : null}
                     {canAccessInviteFlow && inviteTarget.kind !== 'unavailable' ? (
                       <button

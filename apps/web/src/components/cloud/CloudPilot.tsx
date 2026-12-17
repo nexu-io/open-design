@@ -1,4 +1,4 @@
-import { Button } from '@open-design/components';
+import { Button, Textarea } from '@open-design/components';
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { cloudProjectAccess } from '../../collab/cloud-project';
 import { useI18n } from '../../i18n';
@@ -151,7 +151,7 @@ export function CloudPilotSession({ client, project, enabled, children }: Props)
         setRun(undefined);
         void request('start', crypto.randomUUID());
       }}>
-        <textarea rows={2} dir="auto" maxLength={32768} value={draft} disabled={disabled}
+        <Textarea rows={2} dir="auto" maxLength={32768} value={draft} disabled={disabled}
           aria-describedby={panelId + '-scope'} aria-label={t('chat.mode.chat.title')} placeholder={t('chat.mode.chat.query2')}
           onChange={event => setDraft(event.target.value)} />
         <Button type="submit" variant="primary" size="sm" disabled={!canSend}>{t('chat.send')}</Button>
