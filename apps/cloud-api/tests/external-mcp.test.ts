@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer, request, type IncomingMessage, type Server } from 'node:http';
 import { test, type TestContext } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { DesignMcpWriteInput } from '@open-design/contracts';
@@ -31,6 +32,7 @@ import { getProjectPollingState } from '../src/write/index.js';
 import { createMcpRequests } from '../src/write/mcp-requests.js';
 import { createMemoryShelf } from './helpers/memory-shelf.js';
 
+// Gate only on the entry points frozen in interfaces.md. Missing wiring must fail once they land.
 const hasManagement = existsSync(new URL('../src/auth/mcp-routes.ts', import.meta.url));
 const hasHandlers = existsSync(new URL('../src/mcp/handlers.ts', import.meta.url));
 const pg = { skip: !process.env.TEST_DATABASE_URL, timeout: 30_000 };
@@ -91,9 +93,15 @@ async function database(t: TestContext) {
   const schema = 'chain_' + randomUUID().replaceAll('-', '');
   url.searchParams.set('options', '-c search_path=' + schema);
   const pool = new Pool({ connectionString: url.href, application_name: schema });
+  // node:test runs after hooks in registration order. Drain every client of this
+  // schema in this hook, including pools created later by the runtime test.
+  const beforeDrop: (() => Promise<void>)[] = [];
   t.after(async () => {
-    try { await pool.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE'); }
-    finally { await pool.end(); }
+    try {
+      const closed = await Promise.allSettled(beforeDrop.map(close => close()));
+      await pool.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE');
+      for (const result of closed) if (result.status === 'rejected') throw result.reason;
+    } finally { await pool.end(); }
   });
   const client = await pool.connect();
   try {
@@ -102,7 +110,7 @@ async function database(t: TestContext) {
     await client.query(`CREATE TABLE test_success (
       workspace text, member text, actor text, request text PRIMARY KEY, version text)`);
   } finally { client.release(); }
-  return { db: createPgDatabase(pool), url: url.href, schema };
+  return { db: createPgDatabase(pool), url: url.href, schema, beforeDrop };
 }
 
 // Keep the real Shelf serializer and receipt validator. The backing store independently
@@ -164,7 +172,7 @@ async function physicalStore(path: string) {
 }
 
 async function fixture(t: TestContext, path = 'index.html') {
-  const { db, url, schema } = await database(t);
+  const { db, url, schema, beforeDrop } = await database(t);
   const store = await physicalStore(path);
   const { memory, control } = store;
   const input: DesignMcpWriteInput = { path, expectedRevision: '1', requestId: randomUUID(), content: 'new-' + randomUUID() };
@@ -173,12 +181,17 @@ async function fixture(t: TestContext, path = 'index.html') {
     OIDC_ISSUER: 'https://issuer.test', OIDC_CLIENT_ID: 'design', OIDC_CLIENT_SECRET: randomToken(),
     OIDC_CALLBACK_URL: origin + '/auth/callback', AMR_API_INTERNAL_URL: 'https://amr.test',
     OPENDESIGN_INTERNAL_API_TOKEN: randomToken(), DESIGN_EXTERNAL_MCP_ENABLED: 'true',
+    DESIGN_PRIVATE_PREVIEW_SECRET: randomToken(),
   };
   const member: NonNullable<Identity['workspace']> = { workspaceId: 'team', workspaceMemberId: 'member',
     role: 'member', workspaceType: 'team', workspaceName: 'Team', lifecycleState: 'active', effectiveWriteAccess: 'writable' };
   const identity: Identity = { authUserId: 'subject', appUserId: 'actor', workspace: member,
     workspaces: [member], email: '', name: null, image: null };
-  const peer = { ...identity, authUserId: 'peer', appUserId: 'peer', workspace: { ...member, workspaceMemberId: 'peer' } };
+  const peer = { ...identity, authUserId: 'peer', appUserId: 'peer', workspaces: [member],
+    workspace: { ...member, workspaceMemberId: 'peer' } };
+  const personal = { ...member, workspaceId: 'personal', workspaceMemberId: 'owner',
+    role: 'owner', workspaceType: 'personal' } as const;
+  identity.workspaces.push(personal);
   const amr = { unavailable: false, unexpected: 0 };
   t.mock.method(globalThis, 'fetch', async (target: URL) => {
     if (target.origin !== env.AMR_API_INTERNAL_URL || !/^\/api\/internal\/identity\/(subject|peer)$/.test(target.pathname)) {
@@ -186,7 +199,8 @@ async function fixture(t: TestContext, path = 'index.html') {
       throw new Error('Unexpected external request');
     }
     if (amr.unavailable) throw new Error('private-upstream-error');
-    const current = target.pathname.endsWith('/peer') ? peer : identity;
+    const current = target.pathname.endsWith('/peer') ? peer :
+      target.searchParams.get('workspaceId') === personal.workspaceId ? { ...identity, workspace: personal } : identity;
     return Response.json({ ...current, active: true, status: 'active' });
   });
   t.after(() => assert.equal(amr.unexpected, 0, 'Unexpected Pilot, wallet or other external call'));
@@ -196,7 +210,7 @@ async function fixture(t: TestContext, path = 'index.html') {
   const sessionRoutes = authRoutes(env, sessions);
   // Each createApp normally owns its own routes. These test instances share one pool.
   const auth = { ...sessionRoutes, close: async () => {} };
-  t.after(() => sessionRoutes.close());
+  beforeDrop.push(() => sessionRoutes.close());
   const headers = { cookie, 'x-od-workspace-id': 'team', 'x-od-workspace-member-id': 'member' };
   await db.query(`INSERT INTO design_projects (project_id,workspace_id,owner_member_id,owner_app_user_id,
     visibility,title,shelf_project_id,shelf_scope_path,entry_path,head_revision,current_version_id)
@@ -288,7 +302,7 @@ async function fixture(t: TestContext, path = 'index.html') {
   }
   return { env, db, schema, input, member, identity, peer, amr, control, store, issue, revoke, expire, token, bearer, authorization,
     manager, credentials, deps, integration, auth, headers, other, rest, off, send, start, call, observe, record,
-    disconnect, sessions, warning };
+    disconnect, sessions, warning, beforeDrop };
 }
 
 type Fixture = Awaited<ReturnType<typeof fixture>>;
@@ -447,10 +461,20 @@ test('10-02 HTTP management (' + (hasManagement ? 'E' : 'adapter') + '): one-tim
     await send(path + '?workspaceId=personal', 'GET', undefined, f.headers),
     await send(path.replace('chain-10', 'other') + item, 'DELETE', undefined, f.headers),
   ];
-  for (const reply of blocked) assert.ok([401, 403, 404].includes(reply.status));
+  assert.equal(blocked[0]!.status, 403, 'foreign Origin');
+  assert.equal(blocked[1]!.status, 404, 'other member');
+  assert.equal(blocked[2]!.status, 401, 'PAT instead of session');
+  assert.equal(blocked[3]!.status, 403, 'conflicting workspace');
+  assert.equal(blocked[4]!.status, 404, 'other project');
   assert.equal((await f.credentials.authenticate(bearer)).credentialId, token.credentialId);
+  const revision = async () => (await f.db.query(
+    'SELECT credential_revision FROM design_mcp_credentials WHERE credential_id=$1',
+    [token.credentialId])).rows[0]!.credential_revision;
+  assert.equal(await revision(), '1');
   const first = await send(path + item, 'DELETE', undefined, f.headers);
+  assert.equal(await revision(), '2');
   const second = await send(path + item, 'DELETE', undefined, f.headers);
+  assert.equal(await revision(), '2');
   assert.equal(first.status, 200);
   assert.equal(second.status, 200);
   assert.ok(first.json().token.revokedAt);
@@ -535,7 +559,6 @@ test('10-07 competing clients, dropped connection, fresh process and replay afte
 
 test('10-09 changing the browser workspace cannot redirect the PAT or its usage', pg, async t => {
   const f = await fixture(t);
-  f.identity.workspaces.push({ ...f.member, workspaceId: 'personal', workspaceType: 'personal' });
   const browser = await f.sessions.read(f.headers.cookie.slice('od_session='.length));
   assert.ok(browser);
   await f.sessions.select(browser.id, 'personal');
@@ -588,13 +611,15 @@ test('10-08 a new owner with a valid PAT cannot inherit the old owner’s receip
 });
 
 // Wait for PostgreSQL itself to report a blocked backend in this fixture only.
-async function blocked(f: Fixture, operation: Promise<unknown>) {
+async function blocked(f: Fixture, operation: Promise<unknown>, phase: 'claim' | 'publish' | 'revoke') {
   const premature = operation.then(() => assert.fail('Operation finished before the expected lock wait'));
-  const deadline = Date.now() + 2000;
+  const deadline = Date.now() + { claim: 2000, publish: 5000, revoke: 3000 }[phase];
   do {
     const waiting = await Promise.race([premature, f.db.query(`SELECT pid FROM pg_stat_activity
       WHERE application_name=$1 AND cardinality(pg_blocking_pids(pid))>0`, [f.schema])]);
     if (waiting.rows.length) return;
+    // Yield between probes. Only an observed blocker releases the injection.
+    await Promise.race([premature, delay(5)]);
   } while (Date.now() < deadline);
   assert.fail('No PostgreSQL lock waiter observed');
 }
@@ -629,7 +654,7 @@ for (const stage of ['listed', 'project lock', 'beforePost']) {
         await f.db.withTransaction(async tx => {
           await tx.query('SELECT 1 FROM design_projects WHERE project_id=$1 FOR UPDATE', [ref.projectId]);
           operation = f.call();
-          await blocked(f, operation);
+          await blocked(f, operation, 'claim');
           await inject();
         });
         reply = await operation;
@@ -667,7 +692,7 @@ for (const change of ["project_mode='archived'", "workspace_id='personal'"]) {
     let update!: Promise<unknown>;
     const receipt = result(await gate.during(f.call(), async () => {
       update = f.db.query('UPDATE design_projects SET ' + change + ' WHERE project_id=$1', [ref.projectId]);
-      await blocked(f, update);
+      await blocked(f, update, 'publish');
       assert.equal(f.store.attempts.length, 0);
     }));
     await update;
@@ -683,7 +708,7 @@ for (const change of ["project_mode='archived'", "workspace_id='personal'"]) {
     await f.db.withTransaction(async tx => {
       await tx.query('UPDATE design_projects SET ' + change + ' WHERE project_id=$1', [ref.projectId]);
       operation = f.call();
-      await blocked(f, operation);
+      await blocked(f, operation, 'claim');
     });
     denied(await operation, 'FORBIDDEN', 'PROJECT_NOT_FOUND');
     assert.deepEqual(await f.observe(), before);
@@ -769,6 +794,14 @@ test('10-12 expired owner cannot dispatch, complete or clear a recovered generat
   assert.equal((await f.record()).generation, '2');
 });
 
+async function assertWarning(f: Fixture, state: 'unknown' | 'committed', code: string) {
+  const row = await f.record();
+  assert.deepEqual([row.state, row.failure_code], [state, code]);
+  assert.equal(f.warning.mock.callCount(), 1);
+  assert.deepEqual(f.warning.mock.calls[0]!.arguments[1], { projectId: ref.projectId, requestId: f.input.requestId,
+    generation: row.generation, outcome: state, code });
+}
+
 for (const fault of ['lost', 'rollback', 'commit response', 'expired', 'successor']) {
   test('10-13 recover only with a durable completion or a verified live receipt: ' + fault, pg, async t => {
     const f = await fixture(t);
@@ -793,15 +826,17 @@ for (const fault of ['lost', 'rollback', 'commit response', 'expired', 'successo
     const fresh = await f.start(clean);
     const retry = () => f.call(f.input, write, fresh);
     if (fault === 'commit response') {
-      assert.equal(row.state, 'completed');
+      assert.deepEqual([row.state, row.failure_code], ['completed', null]);
       const replay = result(await retry());
       assert.equal(replay.idempotentReplay, true);
+      assert.equal(f.warning.mock.callCount(), 0);
       return published(f, replay.versionId);
     }
-    assert.equal(row.state, fault === 'rollback' ? 'committed' : 'unknown');
+    await assertWarning(f, fault === 'rollback' ? 'committed' : 'unknown', 'SERVICE_UNAVAILABLE');
     assert.deepEqual([snapshot.n, snapshot.r, snapshot.v, snapshot.events], [1, '1', 'v1', 0]);
     f.control.fault = '';
     denied(await retry(), 'RECONCILIATION_REQUIRED');
+    assert.equal(f.warning.mock.callCount(), 1);
     await attest(f, fault === 'expired');
     if (fault === 'successor') {
       await f.store.memory.commit({ projectId: f.store.projectId, requestId: randomUUID(), baseRevision: '2',
@@ -816,11 +851,13 @@ for (const fault of ['lost', 'rollback', 'commit response', 'expired', 'successo
     if (fault === 'expired' || fault === 'successor') {
       const before = await f.observe();
       denied(await retry(), 'RECONCILIATION_REQUIRED');
+      await assertWarning(f, 'unknown', 'SERVICE_UNAVAILABLE');
       assert.deepEqual(await f.observe(), before);
       return;
     }
     await published(f, result(await retry()).versionId, 2);
-    assert.equal((await f.record()).generation, '2');
+    const completed = await f.record();
+    assert.deepEqual([completed.generation, completed.failure_code, f.warning.mock.callCount()], ['2', null, 1]);
   });
 }
 
@@ -832,7 +869,6 @@ for (const change of ['member', 'revoke', 'expire']) {
     const f = await fixture(t);
     const before = await f.observe();
     const gate = barrier();
-    const { warning } = f;
     f.control.accepted = gate.pause;
     const reply = await gate.during(f.call(), async () => {
       assert.equal((await f.store.head()).revision, '2');
@@ -844,9 +880,7 @@ for (const change of ['member', 'revoke', 'expire']) {
     const row = await f.record();
     assert.deepEqual([row.state, row.generation, row.design_revision, row.shelf_revision], ['committed', '1', '1', '2']);
     assert.equal(row.failure_code, change === 'member' ? 'WORKSPACE_FORBIDDEN' : 'UNAUTHORIZED');
-    assert.equal(warning.mock.callCount(), 1);
-    assert.deepEqual(warning.mock.calls[0]!.arguments[1], { projectId: ref.projectId, requestId: f.input.requestId,
-      generation: '1', outcome: 'committed', code: row.failure_code });
+    await assertWarning(f, 'committed', row.failure_code);
     denied(await f.call(), 'UNAUTHORIZED', 'WORKSPACE_FORBIDDEN');
     assert.deepEqual(await f.observe(), after);
     t.diagnostic(JSON.stringify({ verdict: 'UNRESOLVED', change, before, after, observedAt: new Date().toISOString(),
@@ -862,7 +896,7 @@ test('10-14 inverse order: publication holds the PAT through commit before revoc
   let revoke!: ReturnType<Fixture['revoke']>;
   const receipt = result(await gate.during(f.call(), async () => {
     revoke = f.revoke();
-    await blocked(f, revoke);
+    await blocked(f, revoke, 'revoke');
     assert.equal((await f.observe()).events, 0);
   }));
   assert.ok((await revoke).token.revokedAt);
@@ -901,8 +935,21 @@ test('10-15 unresolved head fences HTTP, internal and external writers even with
   const builtin = f.integration.bindBuiltinTool({ ...ref, workspaceMemberId: 'member', appUserId: 'actor',
     authUserId: 'subject', credentialId: session.id, credentialRevision: session.credential_revision,
     source: 'builtin', credentialKind: 'session', tool: 'save', action: 'project.write' }, () => true);
-  await assert.rejects(builtin.writeback({ db: f.db, shelf: f.store.memory },
-    { ...ref, requestId: randomUUID(), shelfRevision: '2' }), pending);
+  // mount authorizes a host callback. Exercise both modes with a host that
+  // reads through Design and attempts writeback of the unregistered receipt.
+  for (const access of ['ro', 'rw'] as const) {
+    const mounted = await builtin.mount(access, async (grant, mode) => {
+      assert.equal(mode, access);
+      assert.equal(grant.context.workspaceId, ref.workspaceId);
+      assert.equal(grant.context.workspaceMemberId, 'member');
+      if (mode === 'rw') {
+        await assert.rejects(builtin.writeback({ db: f.db, shelf: f.store.memory },
+          { ...ref, requestId: randomUUID(), shelfRevision: '2' }), pending);
+      }
+      return f.rest('/file?filePath=index.html');
+    });
+    assert.deepEqual([mounted.status, mounted.headers['x-design-revision'], mounted.text], [200, '1', 'old']);
+  }
   for (const client of [f.send, f.off]) {
     for (const [suffix, payload] of [
       ['/snapshot', { source: 'manual', expectedRevision: '1' }],
@@ -928,6 +975,10 @@ test('10-15 unresolved head fences HTTP, internal and external writers even with
   assert.equal(fork.json().filesManifest[0].blobSha256, digest('old'));
   const publication = await f.rest('/publication', { action: 'publish' });
   assert.equal(publication.json().publication.sourceRevision, '1');
+  const share = await f.send('/p/' + publication.json().publication.publicToken + '/v1/index.html',
+    'GET', undefined, { host: 'preview.test' });
+  assert.equal(share.status, 200);
+  assert.ok(share.text === 'old' && !share.text.includes(f.input.content));
   assert.equal(result(await f.call({}, read)).content, 'old');
   const subject = await f.credentials.authenticate(f.bearer);
   const entryTool = f.integration.bindTool({ ...subject, action: 'project.write', credentialKind: 'mcp',
@@ -940,6 +991,32 @@ test('10-15 unresolved head fences HTTP, internal and external writers even with
   assert.deepEqual(await f.observe(), before);
 });
 
+test('10-15 POST /move carries only registered history and keeps the write fence at the destination', pg, async t => {
+  const f = await fixture(t);
+  f.control.fault = 'lost';
+  denied(await f.call(), 'RECONCILIATION_REQUIRED');
+  const before = await f.observe();
+  assert.deepEqual([before.r, before.s], ['1', '2']);
+  const moved = await f.rest('/move', { destinationWorkspaceId: 'personal', requestId: randomUUID() });
+  assert.equal(moved.status, 200);
+  assert.equal(moved.json().workspaceId, 'personal');
+  assert.equal((await f.rest('/state')).status, 404);
+  const headers = { ...f.headers, 'x-od-workspace-id': 'personal', 'x-od-workspace-member-id': 'owner' };
+  for (const send of [f.send, f.off]) {
+    const state = (await send(api + '/state', 'GET', undefined, headers)).json();
+    assert.deepEqual([state.versionCount, state.currentVersionId, state.headRevision], [1, 'v1', '1']);
+    const entry = await send(api + '/file?filePath=index.html', 'GET', undefined, headers);
+    assert.deepEqual([entry.headers['x-design-revision'], entry.text], ['1', 'old']);
+    const save = await send(api + '/snapshot', 'POST', {
+      source: 'manual', expectedRevision: '1', requestId: randomUUID(),
+    }, headers);
+    assert.equal(save.status, 409);
+    assert.equal(save.json().error.code, 'RECONCILIATION_REQUIRED');
+  }
+  assert.equal((await f.record()).state, 'unknown');
+  assert.deepEqual(await f.observe(), before);
+});
+
 for (const fault of ['missing', 'foreign', 'jump', 'page', 'digest']) {
   test('10-16 malformed Shelf evidence is not a publication: ' + fault, pg, async t => {
     const f = await fixture(t);
@@ -947,10 +1024,36 @@ for (const fault of ['missing', 'foreign', 'jump', 'page', 'digest']) {
     f.control.fault = fault;
     denied(await f.call(), 'RECONCILIATION_REQUIRED');
     denied(await f.call(), 'RECONCILIATION_REQUIRED');
-    assert.equal((await f.record()).state, 'unknown');
+    await assertWarning(f, 'unknown', fault === 'digest' ? 'RECONCILIATION_REQUIRED' : 'SHELF_UNAVAILABLE');
     assert.deepEqual(await f.observe(), { ...before, s: '2', physicalHash: digest(f.input.content), attempts: 1, effects: 1 });
   });
 }
+
+test('10-17 entry scripts stay inert on /file and private preview bytes stay off the app origin', pg, async t => {
+  const f = await fixture(t);
+  f.input.content = '<p>new</p><script>document.body.dataset.executed = "yes"</script>';
+  const { versionId } = result(await f.call());
+  await published(f, versionId);
+  const file = await f.rest('/file?filePath=index.html');
+  assert.equal(file.status, 200);
+  assert.equal(digest(file.text), digest(f.input.content));
+  assert.equal(file.headers['x-content-type-options'], 'nosniff');
+  assert.equal(file.headers['content-security-policy'], "sandbox; default-src 'none'");
+  const ticket = await f.rest('/preview-token', { versionId, path: f.input.path });
+  assert.equal(ticket.status, 200);
+  const target = new URL(ticket.json().url);
+  assert.equal(target.origin, 'https://preview.test');
+  assert.equal((await f.send(target.pathname)).status, 404);
+  const preview = await f.send(target.pathname, 'GET', undefined, { host: target.host });
+  assert.equal(preview.status, 200);
+  assert.equal(digest(preview.text), digest(f.input.content));
+  assert.equal(preview.headers['x-content-type-options'], 'nosniff');
+  // Direct preview-host navigation has an opaque origin. The editor's stricter
+  // script-disabled srcdoc is exercised with this same sample in Chromium.
+  const csp = String(preview.headers['content-security-policy']);
+  assert.match(csp, /(?:^|;\s*)sandbox\b/);
+  assert.doesNotMatch(csp, /allow-same-origin/);
+});
 
 test('10-17 strict wire input and multibyte byte limits precede claim and Shelf dispatch', pg, async t => {
   const f = await fixture(t);
@@ -995,7 +1098,7 @@ test('10-10 a publication waiting on the PAT lock checks wall time after the wai
   await f.db.withTransaction(async tx => {
     await tx.query('SELECT credential_id FROM design_mcp_credentials FOR UPDATE');
     operation = f.call();
-    await blocked(f, operation);
+    await blocked(f, operation, 'publish');
     await tx.query(`UPDATE design_mcp_credentials SET created_at=statement_timestamp()-interval '1 hour',
       expires_at=statement_timestamp()`);
   });
@@ -1010,13 +1113,13 @@ test('10-10 a publication waiting on the PAT lock checks wall time after the wai
 // soon as F is present. The configured origin is only an HTTP Host on loopback.
 // No network fallback: fetch is intercepted by the AMR fixture above.
 test('10-01/04/05/06/07 F runtime enforces admission and accounts once through a reconnect',
-  { ...pg, skip: !hasHandlers ? 'F runtime pending' : pg.skip }, async t => {
+  { ...pg, skip: !hasHandlers ? 'F pending (src/mcp/handlers.ts)' : pg.skip }, async t => {
     const f = await fixture(t);
     const appOrigin = 'https://open-design-cloud.powerformer.net';
     const headers = { host: new URL(appOrigin).host, origin: appOrigin };
     const runtime = createRuntimeFromEnv({ ...f.env, APP_PUBLIC_ORIGIN: appOrigin,
       SHELF_BASE_URL: 'https://shelf.invalid', DESIGN_EXTERNAL_MCP_PROJECT_IDS: ref.projectId });
-    t.after(runtime.close);
+    f.beforeDrop.push(runtime.close);
     const { design } = runtime;
     assert.ok(design?.mcp);
     const gate = barrier();
@@ -1024,12 +1127,14 @@ test('10-01/04/05/06/07 F runtime enforces admission and accounts once through a
     t.mock.method(design.shelf, 'listFiles', f.store.shelf.listFiles);
     t.mock.method(design.shelf, 'readFileStream', async (input: Parameters<ShelfClient['readFileStream']>[0]) => {
       await gate.pause();
+      if (f.control.fault === 'not_found') throw new ShelfError(404, 'not_found', 'private-upstream-error');
       if (f.control.fault === 'purged') throw new ShelfError(410, 'gone', 'private-upstream-error');
       return f.store.memory.readFileStream(input);
     });
     const session = authRoutes({ ...f.env, APP_PUBLIC_ORIGIN: appOrigin });
+    f.beforeDrop.push(() => session.close());
     const send = await listen(t, createApp('https://preview.test',
-      { postgres: undefined, redis: undefined, storage: undefined }, design, session));
+      { postgres: undefined, redis: undefined, storage: undefined }, design, { ...session, close: async () => {} }));
     const outside = await f.credentials.create(f.manager, { projectId: 'other', scopes });
     const excluded = await send('/mcp', 'POST', rpc('tools/list'), { ...headers, authorization: 'Bearer ' + outside.bearer });
     assert.equal(excluded.status, 403);
@@ -1059,8 +1164,21 @@ test('10-01/04/05/06/07 F runtime enforces admission and accounts once through a
       source: 'mcp', tool: write, app_user_id: 'actor', workspace_id: 'team', workspace_member_id: 'member', outcome: 'success',
     }]);
     assert.deepEqual([(await f.observe()).attempts, f.control.effects], [1, 1]);
-    f.control.fault = 'purged';
-    denied(await call(read), 'REVISION_GC_PURGED');
+    // Shelf advances a second time but loses its reply. Both real F tools must
+    // stay on the last registered revision even when the physical head is newer.
+    const unregistered = { ...f.input, requestId: randomUUID(), expectedRevision: '2', content: 'unregistered' };
+    f.control.fault = 'lost';
+    denied(await call(write, unregistered), 'RECONCILIATION_REQUIRED');
+    const head = await f.store.head();
+    assert.equal(head.revision, '3');
+    assert.equal(head.files[0]!.blobSha256, digest(unregistered.content));
+    assert.deepEqual(result(await call('design_get_state')), state);
+    assert.deepEqual(result(await call(read)), current);
+    assert.equal((await f.db.query('SELECT 1 FROM design_mcp_usage')).rowCount, 1);
+    for (const fault of ['not_found', 'purged']) {
+      f.control.fault = fault;
+      denied(await call(read), 'REVISION_GC_PURGED');
+    }
     await f.db.query("UPDATE design_projects SET current_version_id=NULL WHERE project_id='chain-10'");
     denied(await call(read), 'VERSION_NOT_FOUND');
   });

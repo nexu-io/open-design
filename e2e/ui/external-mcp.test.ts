@@ -6,11 +6,15 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { text } from 'node:stream/consumers';
 import { e2eWorkspaceRoot } from '@/tools-dev/runtime';
+import { routeUnavailableVelaStatus, suppressWhatsNew } from '@/playwright/mock-factory';
 import { expect, test } from '@/playwright/suite';
 import { T } from '@/timeouts';
 
-test('[P1] 10-01/06 external write refreshes a clean editor and preserves a parallel draft', async ({ context, page }) => {
+test('[P1] 10-01/06/17 blocks inline scripts after refresh and preserves a parallel draft', async ({ context, page }) => {
   const dirty = await context.newPage();
+  await routeUnavailableVelaStatus(dirty);
+  await suppressWhatsNew(dirty);
+  const updated = '<p>new</p><script>document.body.dataset.executed = "yes"</script>';
   const projectId = 'chain-10';
   const path = 'index.html';
   const root = '/api/design/projects/' + projectId;
@@ -49,7 +53,7 @@ test('[P1] 10-01/06 external write refreshes a clean editor and preserves a para
         const version = searchParams.get('versionId');
         if (version === 'v1' || version === 'v2') {
           reads.push(version);
-          return route.fulfill({ contentType: 'text/html', body: version === 'v1' ? 'old' : 'new' });
+          return route.fulfill({ contentType: 'text/html', body: version === 'v1' ? 'old' : updated });
         }
       }
     }
@@ -71,6 +75,10 @@ test('[P1] 10-01/06 external write refreshes a clean editor and preserves a para
   const started = Date.now();
   revision = 2;
   await expect(preview).toHaveText('new', { timeout: T.long });
+  // Wait for parsing to finish. The inline script must be present but inert in the real editor.
+  await expect(preview.locator('script')).toHaveCount(1);
+  await expect.poll(() => preview.evaluate(body => body.ownerDocument.readyState)).toBe('complete');
+  expect(await preview.getAttribute('data-executed')).toBeNull();
   test.info().annotations.push({ type: 'clean refresh ms', description: String(Date.now() - started) });
   await expect(dirty.getByRole('main').getByRole('alert')).toContainText('Your draft is still here.', { timeout: T.long });
   await expect(draft).toHaveValue('draft');
@@ -86,7 +94,9 @@ test('[P1] 10-01/06 external write refreshes a clean editor and preserves a para
 // crosses surfaces. No real sessions, provider accounts or remote services.
 test('[P1] 10-02 one-time creation in each client, listing and revocation in the other', async ({ page }) => {
   const root = e2eWorkspaceRoot();
-  test.skip(!existsSync(join(root, 'apps/web/src/components/cloud/CloudMcp.tsx')), 'E management UI pending');
+  test.skip(!existsSync(join(root, 'apps/cloud-api/src/auth/mcp-routes.ts')), 'E management route pending');
+  expect(existsSync(join(root, 'apps/daemon/dist/cli.js')),
+    'Missing od CLI build. Run pnpm --filter @open-design/daemon build before this test.').toBe(true);
   const projectId = 'chain-10';
   const project = '/api/design/projects/' + projectId;
   const collection = project + '/mcp-tokens';
@@ -97,6 +107,10 @@ test('[P1] 10-02 one-time creation in each client, listing and revocation in the
   const server = createServer(async (req, res) => {
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Cache-Control', 'no-store');
+    if (req.headers.cookie !== 'od_session=' + session || req.headers.origin !== 'http://' + req.headers.host) {
+      res.writeHead(401).end('{}');
+      return;
+    }
     if (req.headers['x-od-workspace-id'] !== workspace.workspaceId ||
         req.headers['x-od-workspace-member-id'] !== workspace.workspaceMemberId) {
       res.writeHead(403).end('{}');
@@ -131,7 +145,9 @@ test('[P1] 10-02 one-time creation in each client, listing and revocation in the
     const origin = 'http://127.0.0.1:' + address.port;
     async function cli(action: string, ...args: string[]) {
       const child = spawn(process.execPath, [join(root, 'apps/daemon/bin/od.mjs'), 'design-mcp', action,
-        projectId, ...args, '--session-fd', '3', '--json'], { stdio: ['ignore', 'pipe', 'pipe', 'pipe', 'pipe'] });
+        projectId, ...args, '--session-fd', '3', '--json'], {
+        timeout: T.medium, stdio: ['ignore', 'pipe', 'pipe', 'pipe', 'pipe'],
+      });
       const done = once(child, 'close');
       const input = child.stdio[3]!;
       const output = child.stdio[4]!;
@@ -140,7 +156,7 @@ test('[P1] 10-02 one-time creation in each client, listing and revocation in the
       const [stdout, stderr, delivered, [status]] = await Promise.all([
         text(child.stdout!), text(child.stderr!), text(output), done,
       ]);
-      expect(status).toBe(0);
+      expect(status, 'od design-mcp ' + action + ' failed or timed out. Check the daemon CLI build.').toBe(0);
       expect([session, secret, 'one-time-marker'].some(value => (stdout + stderr).includes(value))).toBe(false);
       expect(delivered.trim() === (action === 'create' ? secret : '')).toBe(true);
       return JSON.parse(stdout);
@@ -158,7 +174,8 @@ test('[P1] 10-02 one-time creation in each client, listing and revocation in the
         const headers = req.headers();
         const response = await fetch(origin + pathname, {
           method: req.method(), body: req.postData(), redirect: 'error',
-          headers: { 'x-od-workspace-id': headers['x-od-workspace-id'] ?? '',
+          headers: { origin, cookie: 'od_session=' + session,
+            'x-od-workspace-id': headers['x-od-workspace-id'] ?? '',
             'x-od-workspace-member-id': headers['x-od-workspace-member-id'] ?? '' },
         });
         return route.fulfill({ status: response.status, json: await response.json() });
@@ -195,7 +212,9 @@ test('[P1] 10-02 one-time creation in each client, listing and revocation in the
     await expect(dialog.getByText('one-time-marker')).toHaveCount(0);
     await row.getByRole('button', { name: 'Revoke' }).click();
     await expect(row).toContainText('Revoked');
-    expect((await cli('list')).tokens.every((token: { revokedAt: string }) => !!token.revokedAt)).toBe(true);
+    const final = await cli('list');
+    expect(final.tokens).toHaveLength(2);
+    expect(final.tokens.every((token: { revokedAt: string }) => !!token.revokedAt)).toBe(true);
   } finally {
     server.closeAllConnections();
     server.close();
