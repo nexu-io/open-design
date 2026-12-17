@@ -56,17 +56,45 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
   const [templates, setTemplates] = useState<DesignTemplate[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
+  const [listError, setListError] = useState(false);
+  const recheckingAccess = useRef(false);
+
   useEffect(() => {
     let current = true;
-    void Promise.all([client.listProjects(), client.listTemplates()]).then(([list, catalog]) => {
-      if (current) { setProjects(list); setTemplates(catalog); }
+    void client.listTemplates().then(catalog => {
+      if (current) setTemplates(catalog);
     }, cause => {
       if (!current) return;
       setError(true);
       if (cause instanceof DesignCloudApiError && [401, 403].includes(cause.status)) void refreshSession();
     });
     return () => { current = false; };
-  }, [client, revision, refreshSession]);
+  }, [client, refreshSession]);
+
+  // A foreground session check publishes a fresh context even when the tab keeps its client.
+  // Reload only the list. A move in another tab can change either side of the catalog.
+  const verifiedContext = oidc ? context : null;
+  useEffect(() => {
+    let current = true;
+    void client.listProjects().then(list => {
+      if (!current) return;
+      recheckingAccess.current = false;
+      setListError(false);
+      setProjects(list);
+    }, cause => {
+      if (!current) return;
+      setListError(true);
+      if (cause instanceof DesignCloudApiError && [401, 403].includes(cause.status)) {
+        setProjects([]);
+        // Revalidating the same membership triggers this effect again. Bound the retry.
+        if (!recheckingAccess.current) {
+          recheckingAccess.current = true;
+          void refreshSession();
+        }
+      }
+    });
+    return () => { current = false; };
+  }, [client, revision, refreshSession, verifiedContext]);
 
   async function create(templateId: string) {
     setPending(true);
@@ -94,12 +122,12 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
         await select(target);
         navigate({ kind: 'project', projectId, fileName: null });
       } : undefined} />}
-    {error && <p role="alert">{t('fileViewer.publishFileContentUnavailable')} <button onClick={() => location.reload()}>{t('preview.retry')}</button></p>}
+    {(error || listError) && <p role="alert">{t('fileViewer.publishFileContentUnavailable')} <button onClick={() => location.reload()}>{t('preview.retry')}</button></p>}
     <h2>{t('entry.tabTemplates')}</h2>
     <div className={styles.grid}>{templates.map(template =>
       <button key={template.templateId} disabled={pending} onClick={() => void create(template.templateId)}>+ {template.title}</button>)}</div>
     <h2>{t('entry.navProjects')}</h2>
-    {!projects && !error && t('common.loading')}
+    {!projects && !error && !listError && t('common.loading')}
     <div className={styles.grid}>{projects?.map(project =>
       <div className={styles.card} key={project.projectId}>
         <button onClick={() => openProject(project)}>
