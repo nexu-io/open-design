@@ -1,4 +1,7 @@
-import type { DesignPilotRun, DesignPilotStart } from '@open-design/contracts';
+import type {
+  DesignMcpCreateTokenResponse, DesignMcpListTokensResponse, DesignMcpRevokeTokenResponse,
+  DesignMcpScopes, DesignPilotRun, DesignPilotStart,
+} from '@open-design/contracts';
 import { workspaceScopeHeaders } from '../collab/workspace-identity';
 import { workbenchHost } from '../platform/hosted-runtime';
 
@@ -48,6 +51,8 @@ export interface DesignManifestFile {
 }
 
 export interface DesignProjectDetail extends DesignProjectSummary {
+  /** Set only from the admitted project's response header. */
+  mcpEnabled?: true;
   filesManifest: DesignManifestFile[];
 }
 
@@ -441,8 +446,23 @@ export function createDesignCloudClient(workspaceId: string, dev?: { userId: str
     return run;
   }
 
+  async function tokens<T>(id: string, method: 'GET' | 'POST' | 'DELETE', signal: AbortSignal,
+    scopes?: DesignMcpScopes, credentialId?: string): Promise<T> {
+    if (!scope || dev) throw new DesignCloudApiError(403, 'WORKSPACE_FORBIDDEN', 'Select a workspace', false, false);
+    const path = project(id) + '/mcp-tokens' + (credentialId === undefined ? '' : '/' + segment(credentialId));
+    const response = await request(path, method, scopes && { scopes }, signal, {
+      mode: 'same-origin', redirect: 'error', referrerPolicy: 'same-origin',
+    });
+    return response.json();
+  }
+
   return {
     workspaceId, workspaceMemberId,
+    listMcpTokens: (id: string, signal: AbortSignal) => tokens<DesignMcpListTokensResponse>(id, 'GET', signal),
+    createMcpToken: (id: string, scopes: DesignMcpScopes, signal: AbortSignal) =>
+      tokens<DesignMcpCreateTokenResponse>(id, 'POST', signal, scopes),
+    revokeMcpToken: (id: string, credentialId: string, signal: AbortSignal) =>
+      tokens<DesignMcpRevokeTokenResponse>(id, 'DELETE', signal, undefined, credentialId),
     startPilotRun: (id: string, input: DesignPilotStart, signal?: AbortSignal) =>
       pilot(id, input.requestId, 'start', signal, input.text),
     getPilotRun: (id: string, requestId: string, signal?: AbortSignal) => pilot(id, requestId, 'read', signal),
@@ -478,7 +498,12 @@ export function createDesignCloudClient(workspaceId: string, dev?: { userId: str
     listWorkspaceProjects,
     createTemplateProject: (input: DesignTemplateProjectInput) =>
       json<DesignProjectDetail>(projects, 'POST', input),
-    getProject: (id: string) => json<DesignProjectDetail>(scoped(project(id))),
+    async getProject(id: string): Promise<DesignProjectDetail> {
+      const response = await request(scoped(project(id)));
+      const { mcpEnabled: _untrusted, ...detail }: DesignProjectDetail = await response.json();
+      return scope && !dev && response.headers.get('X-OD-MCP-Enabled') === '1'
+        ? { ...detail, mcpEnabled: true } : detail;
+    },
     updateProjectVisibility: (id: string, visibility: DesignVisibilityInput) =>
       json<DesignProjectSummary>(project(id) + '/visibility', 'PATCH', { workspaceId, visibility }),
     forkProject: (id: string, input: DesignForkInput) =>
