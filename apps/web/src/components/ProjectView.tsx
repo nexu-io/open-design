@@ -1,3 +1,6 @@
+import { AppChromeHeader } from './AppChromeHeader';
+import type { CloudEditorProps } from './FileViewer';
+import editorStyles from './cloud/CloudEditor.module.css';
 import { openExternalUrl } from "../providers/registry";
 import { homeAutoSendIdentity, stableIdentityDigest, type HomeRequestConcurrencyRejection } from '../runtime/home-auto-send-identity';
 import { withLiveArtifactDeliveries } from '../runtime/live-artifact-delivery';
@@ -29,6 +32,9 @@ import { resolveHtmlPointerArtifactTarget } from '../artifacts/pointer';
 import { validateHtmlArtifact } from '../artifacts/validate';
 import { recoverHtmlDocumentFromMarkdownFence, recoverStandaloneHtmlDocument, resolvePersistedArtifactHtml } from '../artifacts/recover';
 import { createArtifactParser } from '../artifacts/parser';
+import { cloudProjectAccess, type CloudProjectContext } from '../collab/cloud-project';
+import { useCloudComments } from '../comments/useCloudComments';
+import { CloudProjectActions } from '../collab/CloudProjectActions';
 import { useI18n } from '../i18n';
 import {
   type DaemonAgentReconnectState,
@@ -892,6 +898,7 @@ function ensureConversationPresent(
 }
 
 interface Props {
+  cloud?: CloudProjectContext;
   project: Project;
   workspaceQuotaStatus?: Pick<VelaLoginStatus, 'profile' | 'consoleOrigin'> | null;
   /** Authenticated daemon profile (or explicit runtime configuration), independent of wallet availability. */
@@ -2176,7 +2183,30 @@ export function reconcileProjectDetail(
   return authoritativeName ? { ...detail, name: authoritativeName } : detail;
 }
 
+// The standalone browser lane has no daemon conversations or local project stores.
+export function CloudProjectView({ viewer: Viewer, projectAuthorizationKey, ...props }: Omit<CloudEditorProps, 'comments'> & {
+  projectAuthorizationKey: string;
+  viewer: React.ComponentType<CloudEditorProps>;
+}) {
+  const { client, project, onForkSuccess } = props.cloud;
+  const { projectId, currentVersionId } = project;
+  const capabilities = cloudProjectAccess(project);
+  const comments = useCloudComments({
+    client, projectId, canComment: capabilities.canComment, authorityKey: projectAuthorizationKey,
+  });
+  return <main className={editorStyles.workspace}>
+    <AppChromeHeader showTrafficSpace={false} onBack={() => navigate({ kind: 'home', view: 'projects' })}
+      fork={project.projectMode === 'archived' ? undefined : { client, projectId, sourceVersionId: currentVersionId, canFork: capabilities.canFork,
+        canWrite: !capabilities.viewerOnly, onForkSuccess }}
+      actions={<CloudProjectActions {...props.cloud} header comments={comments} />}>
+      <strong dir="auto">{project.title}</strong>
+    </AppChromeHeader>
+    <Viewer {...props} comments={comments} />
+  </main>;
+}
+
 export function ProjectView({
+  cloud,
   project,
   workspaceQuotaStatus,
   amrProfile,
@@ -2525,8 +2555,11 @@ export function ProjectView({
   // proves first materialization finished. Keep the read-only ownership banner
   // keyed to `projectCollab.viewerOnly` below so an owner reinstall sees a
   // syncing project, not the misleading “shared by someone else” notice.
+  const cloudActive = !!cloud;
+  const cloudViewerOnly = cloud ? cloudProjectAccess(cloud.project).viewerOnly : false;
   const projectMutationReadOnly =
-    projectCollab.viewerOnly || projectCollab.materializationPending
+    cloudViewerOnly || projectCollab.viewerOnly
+    || projectCollab.materializationPending
     || projectCollab.contentUpdatePending;
   const { resolve: resolvePresenceMember } = useTeamMembers(
     currentUserDirectoryEntry(projectRunWorkspaceContext),
@@ -2538,13 +2571,15 @@ export function ProjectView({
   // unbound projects retain their existing local-daemon persistence once the
   // daemon has settled that scope. The local project row is not an unbound
   // authority witness: it can lag a daemon-side Team binding.
-  const projectTabsCanPersistToDaemon =
+  const projectWriterAuthorized = !cloudViewerOnly && (
     projectWorkspaceScopeState.scope?.kind === 'unbound'
     || projectWorkspaceScopeState.scope?.kind === 'personal'
     || (
       projectWorkspaceScopeState.scope?.kind === 'team'
       && projectCollab.writerAuthority === 'allowed'
-    );
+    )
+  );
+  const projectTabsCanPersistToDaemon = projectWriterAuthorized;
   const projectTabsCanPersistToDaemonRef = useRef(
     projectTabsCanPersistToDaemon,
   );
@@ -2771,6 +2806,12 @@ export function ProjectView({
   // wipes both — leaving the daemon's run with no client-side message to
   // attach the runId to.
   const [messagesInitialized, setMessagesInitialized] = useState(false);
+  const cloudComments = useCloudComments(cloud && {
+    client: cloud.client,
+    projectId: cloud.project.projectId,
+    canComment: cloud.project.capabilities.canComment,
+    authorityKey: projectAuthorizationKey,
+  }, activeConversationId ?? '');
   const [previewComments, setPreviewComments] = useState<PreviewComment[]>([]);
   const [previewCommentsState, setPreviewCommentsState] = useState<'loading' | 'error' | 'success'>('loading');
   const previewCommentsIdentityRef = useRef('');
@@ -2778,7 +2819,7 @@ export function ProjectView({
   const currentCommentsIdentity = `${project.id}\u0000${activeConversationId}\u0000${projectRunAuthorityKey}`;
   const currentCommentsIdentityRef = useRef(currentCommentsIdentity);
   currentCommentsIdentityRef.current = currentCommentsIdentity;
-  const visiblePreviewComments = previewCommentsIdentityRef.current === currentCommentsIdentity ? previewComments : [];
+  const visiblePreviewComments = !cloudActive && previewCommentsIdentityRef.current === currentCommentsIdentity ? previewComments : [];
   const visiblePreviewCommentsState = previewCommentsIdentityRef.current === currentCommentsIdentity ? previewCommentsState : 'loading';
   // Every local comment commit invalidates older in-flight list reads. The
   // initial read and the SSE/poll refresher use the same generation as a
@@ -4011,7 +4052,7 @@ export function ProjectView({
     || (activeConversationId && failedMessagesConversationId === activeConversationId)
   ) {
     currentConversationAccessError = 'messages-unavailable';
-  } else if (projectCollab.writerAuthority === 'denied') {
+  } else if (cloudViewerOnly || projectCollab.writerAuthority === 'denied') {
     currentConversationAccessError = 'read-only';
   }
   const currentConversationActionDisabledRef = useRef(currentConversationActionDisabled);
@@ -4278,17 +4319,11 @@ export function ProjectView({
     routeConversationId,
   ]);
 
-  const emptyConversationWriterAuthorized =
-    projectWorkspaceScopeState.scope?.kind === 'personal'
-    || projectWorkspaceScopeState.scope?.kind === 'unbound'
-    || (
-      projectWorkspaceScopeState.scope?.kind === 'team'
-      && projectCollab.writerAuthority === 'allowed'
-    );
+  const emptyConversationWriterAuthorized = projectWriterAuthorized;
   const emptyConversationReadOnlySettled =
     pendingEmptyConversationSeed?.projectId === project.id
     && pendingEmptyConversationSeed.authorityKey === projectRunAuthorityKey
-    && projectCollab.writerAuthority === 'denied';
+    && (cloudViewerOnly || projectCollab.writerAuthority === 'denied');
   useEffect(() => {
     if (
       !pendingEmptyConversationSeed
@@ -4492,7 +4527,9 @@ export function ProjectView({
         // contains) behind ChatPane's Loading gate. Keep both reads under this
         // effect's project/conversation/authority lifetime, but settle them
         // independently.
-        void fetchPreviewComments(
+        if (cloudActive) {
+          setPreviewCommentsState('success');
+        } else void fetchPreviewComments(
           project.id,
           activeConversationId,
           requestWorkspaceContext,
@@ -4580,6 +4617,7 @@ export function ProjectView({
     project.id,
     activeConversationId,
     commitPreviewComments,
+    cloudActive,
     messageLoadRetryNonce,
     projectRunAuthorityKey,
   ]);
@@ -6647,6 +6685,7 @@ export function ProjectView({
   // do not suppress it.
   const [runPreviewCommentsRead] = useState(createSingleflightRunner);
   const readPreviewCommentsOnce = useCallback(async () => {
+    if (cloudActive) return;
     // A queued trailing read can outlive the project/conversation that queued it.
     if (!activeConversationId || currentCommentsIdentityRef.current !== currentCommentsIdentity) return;
     const commentsGeneration = ++previewCommentsGenerationRef.current;
@@ -6666,7 +6705,7 @@ export function ProjectView({
       if (currentCommentsIdentityRef.current === currentCommentsIdentity
         && previewCommentsReadSeq.current === commentsReadSeq) setPreviewCommentsState('error');
     }
-  }, [project.id, activeConversationId, projectRunWorkspaceContext, currentCommentsIdentity]);
+  }, [cloudActive, project.id, activeConversationId, projectRunWorkspaceContext, currentCommentsIdentity]);
   const refreshPreviewComments = useCallback(
     () => runPreviewCommentsRead(
       currentCommentsIdentity,
@@ -13328,6 +13367,7 @@ export function ProjectView({
   // `teamSynced`, i.e. the caller's own system or a built-in preset) reads as
   // editable, matching every other consumer of this field.
   const designSystemEditable =
+    !cloudViewerOnly &&
     !projectCollab.materializationPending &&
     designSystemProject?.canMutate !== false &&
     (
@@ -14886,7 +14926,7 @@ export function ProjectView({
                   // the composer inert from the fail-closed flag. Undefined
                   // here means "disabled, reason not yet known" -- the default
                   // placeholder, not a claim about who owns this project.
-                  : readonlyNoticeText
+                  : cloudViewerOnly ? t('critiqueTheater.readOnly') : readonlyNoticeText
               }
               queuedItems={currentConversationQueuedItems}
               error={conversationLoadError ?? error}
@@ -14993,7 +15033,7 @@ export function ProjectView({
               onRequestOpenFile={requestOpenFile}
               onRequestPluginDetails={handleOpenContextPluginDetails}
               onRequestDesignSystemDetails={handleOpenContextDesignSystemDetails}
-              onRequestPluginFolderAgentAction={handlePluginFolderAgentAction}
+              onRequestPluginFolderAgentAction={cloudViewerOnly ? undefined : handlePluginFolderAgentAction}
               activePluginActionPaths={activePluginActionPaths}
               hiddenPluginActionPaths={hiddenAssistantPluginActionPaths}
               onShareToOpenDesign={handleShareToOpenDesign}
@@ -15110,7 +15150,7 @@ export function ProjectView({
               onOpenConnectors={onOpenConnectors}
               connectRepoNeeded={connectRepoNeeded}
               githubConnected={githubConnected}
-              onConnectRepo={handleConnectRepo}
+              onConnectRepo={cloudViewerOnly ? undefined : handleConnectRepo}
               brandExtractionComplete={effectiveBrandExtractionStatus === 'ready' || Boolean(brandReady)}
               brandEnrichmentEligible={brandEnrichmentEligibleForProject}
               onContinueBrandEnrichment={handleBrandEnrichment}
@@ -15122,7 +15162,7 @@ export function ProjectView({
               onCreateDesignFromActiveDesignSystem={handleCreateDesignFromActiveDesignSystem}
               createDesignFromActiveDesignSystemBusy={brandCreateDesignStarting}
               onCreateDesignSystemFromProject={
-                projectIsDesignSystemProject ? undefined : handleCreateDesignSystemFromProject
+                cloudViewerOnly || projectIsDesignSystemProject ? undefined : handleCreateDesignSystemFromProject
               }
               createDesignSystemFromProjectBusy={projectDesignSystemCreateStarting}
               onBrandBrowserAssistConfirm={handleBrandBrowserAssistConfirm}
@@ -15225,7 +15265,10 @@ export function ProjectView({
           />
         ) : null}
         <FileWorkspace
-          headerActions={projectCollab.enabled && projectCollab.isOwner && projectCollab.requestContentUpdate ? (
+          headerActions={cloud ? (
+            <CloudProjectActions key={JSON.stringify([projectAuthorizationKey, cloud.project.workspaceId, cloud.project.projectId])}
+              {...cloud} comments={cloudComments} />
+          ) : projectCollab.enabled && projectCollab.isOwner && projectCollab.requestContentUpdate ? (
             <OwnedContentUpdate key={`${project.id}:${projectRunWorkspaceContext?.workspaceId}:${projectRunWorkspaceContext?.workspaceMemberId}`}
               update={projectCollab.ownedContentUpdate ?? null} request={projectCollab.requestContentUpdate} />
           ) : null}
@@ -15239,7 +15282,7 @@ export function ProjectView({
           readonlyNotice={
             projectCollab.materializationPending
               ? t('designFiles.syncing')
-              : readonlyNoticeText
+              : cloudViewerOnly ? t('critiqueTheater.readOnly') : readonlyNoticeText
           }
           fileSyncBadge={fileSyncBadge}
           projectKind={projectKindFromMetadataToTrackingOrLegacyDefault(currentProject.metadata)}
@@ -15271,7 +15314,7 @@ export function ProjectView({
           // already writing.
           runInFlight={currentConversationStreaming || currentConversationHasActiveRun}
           commentQueueOnSend={commentQueueOnSend}
-          commentSendDisabled={currentConversationQueueDisabled}
+          commentSendDisabled={cloudActive || currentConversationQueueDisabled}
           routeFileName={routeFileName}
           openRequest={openRequest}
           browserOpenRequest={browserOpenRequest}
@@ -15283,16 +15326,26 @@ export function ProjectView({
           designSystemActivityEvents={designSystemActivityEvents}
           tabsState={openTabsState}
           onTabsStateChange={persistTabsState}
-          previewComments={visiblePreviewComments}
-          previewCommentsState={visiblePreviewCommentsState}
-          onRetryPreviewComments={refreshPreviewComments}
-          onSavePreviewComment={savePreviewComment}
-          onRemovePreviewComment={removePreviewComment}
-          onReorderPreviewComment={reorderPreviewComment}
-          onSendBoardCommentAttachments={handleSendBoardCommentAttachments}
+          previewComments={cloudActive ? cloudComments.previews : visiblePreviewComments}
+          previewCommentsState={cloudActive
+            ? cloudComments.comments ? 'success' : cloudComments.error ? 'error' : 'loading'
+            : visiblePreviewCommentsState}
+          onRetryPreviewComments={cloudActive ? cloudComments.refresh : refreshPreviewComments}
+          onSavePreviewComment={cloudActive ? async (...args) => {
+            const saved = await cloudComments.save(...args);
+            if (!saved) setProjectActionsToast({
+              message: t('project.previewCommentSaveFailedTitle'),
+              details: t('project.previewCommentSaveFailedDescription'),
+              tone: 'error',
+            });
+            return saved;
+          } : savePreviewComment}
+          onRemovePreviewComment={cloudActive ? cloudComments.remove : removePreviewComment}
+          onReorderPreviewComment={cloudActive ? undefined : reorderPreviewComment}
+          onSendBoardCommentAttachments={cloudActive ? undefined : handleSendBoardCommentAttachments}
           onBrandExtractionStopRequest={projectIsProgrammaticBrandExtraction ? handleStop : undefined}
-          onRequestBrowserUsePrompt={handleBrowserUsePrompt}
-          onPluginFolderAgentAction={handlePluginFolderAgentAction}
+          onRequestBrowserUsePrompt={cloudViewerOnly ? undefined : handleBrowserUsePrompt}
+          onPluginFolderAgentAction={cloudViewerOnly ? undefined : handlePluginFolderAgentAction}
           activePluginActionPaths={activePluginActionPaths}
           focusMode={workspaceFocused}
           onFocusModeChange={setWorkspaceFocused}
@@ -15304,18 +15357,18 @@ export function ProjectView({
           onSetDefaultDesignSystem={onChangeDefaultDesignSystem}
           onDesignSystemsRefresh={onDesignSystemsRefresh}
           onCreateDesignSystemFromProject={
-            projectIsDesignSystemProject ? undefined : handleCreateDesignSystemFromProject
+            cloudViewerOnly || projectIsDesignSystemProject ? undefined : handleCreateDesignSystemFromProject
           }
           createDesignSystemFromProjectBusy={projectDesignSystemCreateStarting}
-          onDuplicateProject={onDuplicateProject ? handleDuplicateProject : undefined}
+          onDuplicateProject={!cloudActive && onDuplicateProject ? handleDuplicateProject : undefined}
           duplicateProjectBusy={projectDuplicateStarting}
-          onDeleteDesignSystemProject={onDeleteProject}
-          onDesignSystemNeedsWork={sendDesignSystemFeedback}
+          onDeleteDesignSystemProject={cloudViewerOnly ? undefined : onDeleteProject}
+          onDesignSystemNeedsWork={cloudViewerOnly ? undefined : sendDesignSystemFeedback}
           designSystemReview={currentProject.metadata?.designSystemReview}
-          onDesignSystemReviewDecision={persistDesignSystemReviewDecision}
+          onDesignSystemReviewDecision={cloudViewerOnly ? undefined : persistDesignSystemReviewDecision}
           onUseDesignSystem={onCreateProjectFromDesignSystem}
           designSystemEditRequest={designSystemEditRequest}
-          onConnectRepo={handleConnectRepo}
+          onConnectRepo={cloudViewerOnly ? undefined : handleConnectRepo}
           githubConnected={githubConnected}
           commentPortalId={commentInspectorPortalId}
           onCommentModeChange={setCommentInspectorActive}

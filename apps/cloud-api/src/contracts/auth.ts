@@ -126,7 +126,7 @@ export function adaptContractAAuthorizer(upstream: ContractAAuthorizeDesign): Au
 
     const grant = await upstream(mapped);
     if (req.project?.projectMode === 'archived' && [
-      'project.write', 'project.comment', 'project.fork', 'project.publish', 'project.restoreVersion',
+      'project.write', 'project.comment', 'comment.manage', 'project.fork', 'project.publish', 'project.restoreVersion',
     ].includes(req.operation)) {
       throw new CloudError('FORBIDDEN', 'Archived project is read-only');
     }
@@ -155,9 +155,17 @@ export interface ProjectCapabilities {
   canManageProject: boolean;
 }
 
+function isTeamManager(ctx: DesignAuthContext) {
+  return ctx.workspaceType === 'team' && (ctx.role === 'owner' || ctx.role === 'admin');
+}
+
+export function canModerateComments(ctx: DesignAuthContext, project: ProjectAccess) {
+  const caps = computeProjectCapabilities(ctx, project);
+  return caps.canComment && (caps.canManageProject || isTeamManager(ctx));
+}
+
 export function computeProjectCapabilities(ctx: DesignAuthContext, project: ProjectAccess): ProjectCapabilities {
   const owner = ctx.workspaceMemberId === project.ownerMemberId;
-  const manager = ctx.workspaceType === 'team' && (ctx.role === 'owner' || ctx.role === 'admin');
   const readable = owner || project.visibility === 'team';
   const writable = ctx.effectiveWriteAccess === 'writable';
   const editable = writable && project.projectMode !== 'archived';
@@ -168,7 +176,7 @@ export function computeProjectCapabilities(ctx: DesignAuthContext, project: Proj
     canRestoreVersion: owner && editable,
     canExport: readable,
     canPublish: owner && editable,
-    canStopShare: (owner || manager) && ctx.effectiveWriteAccess !== 'unknown',
+    canStopShare: (owner || isTeamManager(ctx)) && ctx.effectiveWriteAccess !== 'unknown',
     canManageProject: owner && writable,
   };
 }

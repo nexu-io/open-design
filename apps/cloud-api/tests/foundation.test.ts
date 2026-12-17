@@ -28,7 +28,10 @@ test('default migrations apply design core once with external identities and sco
   const db = { query: query as Client['query'] };
   await migrate(db);
   await migrate(db);
-  assert.deepEqual([...versions], ['0001_init.sql', '0002_auth_sessions.sql', '0003_design_core.sql', '0004_design_project_moves.sql']);
+  assert.deepEqual([...versions], [
+    '0001_init.sql', '0002_auth_sessions.sql', '0003_design_core.sql',
+    '0004_archive_upload_tokens.sql', '0004_design_project_moves.sql',
+  ]);
   assert.equal(statements.filter(s => s === sql).length, 1);
   for (const [table, key] of Object.entries({
     projects: 'project', project_versions: 'version', project_comments: 'comment', publications: 'publication',

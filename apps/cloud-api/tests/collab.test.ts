@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { test, type TestContext } from 'node:test';
 import {
   createCollabHandlers, createComment, createProjectFromTemplate, deleteComment, forkProject,
   getProjectDetail, listComments, listTemplates, listWorkspaceProjects, updateComment, updateProjectVisibility,
 } from '../src/collab/index.js';
+import { createApp } from '../src/app.js';
+import { createRuntimeAuthorizer } from '../src/runtime.js';
 import type { DesignAuthContext } from '../src/contracts/auth.js';
 import { createSqlitePgDb } from './helpers/design-db.js';
 import { createMockAuthorizeDesign } from './helpers/fake-auth.js';
@@ -86,6 +89,8 @@ test('visibility is workspace scoped, including for admins and team owners', asy
   assert.equal(project.visibility, 'team');
   const [shared] = await listWorkspaceProjects(bob, { workspaceId });
   assert.equal(shared?.isOwner, false);
+  assert.equal(shared?.isImported, false);
+  assert.equal((await getProjectDetail(bob, project)).isImported, false);
   assert.equal(shared?.projectMode, 'editable');
   assert.deepEqual((await getProjectDetail(bob, project)).capabilities, {
     canWrite: false, canComment: true, canExport: true, canFork: true, canRestoreVersion: false,
@@ -108,6 +113,77 @@ test('visibility is workspace scoped, including for admins and team owners', asy
   await db.query('UPDATE design_projects SET deleted_at = NOW()');
   await assert.rejects(getProjectDetail(owner, project), hidden);
   assert.deepEqual(await listWorkspaceProjects(owner, { workspaceId }), []);
+});
+
+test('runtime comment permissions match PATCH and DELETE for authors, project owners and workspace roles', async t => {
+  const { owner, db, shelf } = fixture(t);
+  const { projectId } = await createProjectFromTemplate(owner, starter);
+  const bind = createRuntimeAuthorizer({ AUTH_MODE: 'oidc' }, db);
+  let frozen = false;
+  const server = createApp(undefined, {
+    postgres: async () => {}, redis: async () => {}, storage: async () => {},
+  }, {
+    db, shelf,
+    bindAuthorize(req) {
+      const user = String(req.headers['x-test-user']);
+      return bind(req, async () => ({
+        appUserId: user, authUserId: user, email: '', name: null, image: null, workspaces: [],
+        workspace: {
+          workspaceId, workspaceName: 'Team', workspaceType: 'team',
+          workspaceMemberId: String(req.headers['x-test-member'] ?? 'member-' + user),
+          role: user === 'admin' || user === 'owner' ? user : 'member',
+          effectiveWriteAccess: 'writable', lifecycleState: frozen ? 'locked' : 'active',
+        },
+      }));
+    },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const address = server.address();
+  assert(address && typeof address === 'object');
+  const url = `http://127.0.0.1:${address.port}/api/design/projects/${projectId}/comments`;
+  async function call(user: string, method: string, id = '', member = 'member-' + user) {
+    const response = await fetch(url + (id ? '/' + id : '') + '?workspaceId=' + workspaceId, {
+      method, headers: { 'x-test-user': user, 'x-test-member': member, 'content-type': 'application/json' },
+      ...((method === 'POST' || method === 'PATCH') && { body: JSON.stringify({ body: method }) }),
+    });
+    return { status: response.status, data: await response.json() };
+  }
+  async function create() {
+    const created = await call('bob', 'POST');
+    assert.equal(created.status, 201);
+    assert.equal(created.data.canManage, true);
+    return created.data.commentId as string;
+  }
+  async function check(user: string, id: string, allowed: boolean, member?: string) {
+    const listed = await call(user, 'GET', '', member);
+    assert.equal(listed.status, 200);
+    assert.equal(listed.data[0].canManage, allowed, user);
+    for (const method of ['PATCH', 'DELETE']) {
+      const result = await call(user, method, id, member);
+      assert.equal(result.status, allowed ? 200 : 403, user + ' ' + method);
+      if (!allowed) assert.equal(result.data.error.code, 'FORBIDDEN');
+      else if (method === 'PATCH') {
+        assert.equal(result.data.canManage, true);
+        assert.equal(result.data.body, 'PATCH');
+      } else assert.equal(result.data.commentId, id);
+    }
+  }
+
+  await check('bob', await create(), true);
+  const id = await create();
+  await check('eve', id, false);
+  await check('eve', id, false, 'member-bob');
+  await check('bob', id, false, 'replacement-membership');
+  await check('alice', id, true);
+  const restricted = await create();
+  for (const role of ['owner', 'admin']) await check(role, restricted, false);
+  frozen = true;
+  for (const user of ['bob', 'alice', 'admin']) await check(user, restricted, false);
+  frozen = false;
+  await db.query("UPDATE design_projects SET project_mode = 'archived' WHERE project_id = $1", [projectId]);
+  for (const user of ['bob', 'alice', 'admin']) await check(user, restricted, false);
 });
 
 test('comment identity and management depend on the authenticated author and current workspace access', async t => {

@@ -1,11 +1,12 @@
 import { createDesignIntegration } from './auth/integration.js';
+import { createDbArchiveUploadTokenStore } from './archive/tokens.js';
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import { Pool } from 'pg';
 import type { DesignRuntime } from './app.js';
 import { browserAuthorizer } from './auth/runtime-authorizer.js';
 import {
-  adaptContractAAuthorizer, type DesignAuthContext, type DesignOperation,
+  adaptContractAAuthorizer, computeProjectCapabilities, type DesignAuthContext, type DesignOperation,
 } from './contracts/auth.js';
 import { CloudError } from './contracts/errors.js';
 import { createPgDatabase, type Queryable } from './db/types.js';
@@ -154,7 +155,10 @@ function bindRuntime(env: NodeJS.ProcessEnv, mode: 'dev' | 'oidc', db?: Queryabl
         if (project?.workspaceId !== undefined && project.workspaceId !== context.workspaceId) forbidden();
         const owns = project?.ownerMemberId === member;
         if (project && !owns && project.visibility !== 'team' && operation !== 'share.stop') forbidden();
-        if (!reads.has(operation)) {
+        if (operation === 'comment.manage') {
+          if (!project || !computeProjectCapabilities(context, project).canComment ||
+              (!owns && input.commentAuthorMemberId !== member)) forbidden();
+        } else if (!reads.has(operation)) {
           if (context.effectiveWriteAccess !== 'writable') forbidden();
           if (context.role !== 'owner' && !edits.has(operation)) forbidden();
           if (mode !== 'dev' && project && !owns && !['project.comment', 'project.fork', 'share.stop'].includes(operation)) {
@@ -182,6 +186,8 @@ export function createRuntimeFromEnv(env: NodeJS.ProcessEnv): { design?: DesignR
     design: {
       db, bindAuthorize: bindRuntime(env, mode, db),
       ...(mode === 'oidc' && { integration: createDesignIntegration(env, db) }),
+      ...(mode === 'dev' && { devBootstrap: true }),
+      tokenStore: createDbArchiveUploadTokenStore(db), requireUploadToken: false,
       shelf: new ShelfClient({ baseUrl, ...(token && { token }) }),
       ...(archiveStorage && { archiveStorage }),
       appPublicOrigin: env.APP_PUBLIC_ORIGIN || 'http://127.0.0.1:4173',

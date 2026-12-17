@@ -1,0 +1,300 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { I18nProvider } from '../../src/i18n';
+import { LOCALES, type Locale } from '../../src/i18n/types';
+import { editorCopy } from '../../src/components/cloud/editor-copy';
+import { BrowserApp } from '../../src/App';
+import type { DesignProjectCapabilities, DesignProjectDetail } from '../../src/providers/design-cloud-client';
+import * as exportsApi from '../../src/runtime/exports';
+
+beforeAll(() => {
+  // jsdom lacks the native dialog top layer.
+  const original = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  return () => { HTMLDialogElement.prototype.showModal = original; };
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const markdown = { path: 'readme.md', contentType: 'text/markdown', blobSha256: 'md', sizeBytes: 14 };
+const file = { path: 'index.html', contentType: 'text/html', blobSha256: 'abc', sizeBytes: 12 };
+const base = '/api/design/projects/p';
+const button = (name: string) => screen.getByRole('button', { name });
+const click = (name: string) => fireEvent.click(button(name));
+const code = () => screen.getByRole('textbox', { name: 'Code' }) as HTMLTextAreaElement;
+
+function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/projects/p', locale: Locale = 'en', extra: Partial<DesignProjectDetail> = {}) {
+  const capabilities = {
+    canWrite: true, canExport: true, canComment: true, canPublish: true, canStopShare: true,
+    canManageProject: true, canFork: true, canRestoreVersion: true, ...overrides,
+  };
+  let revision = 2;
+  let failure = '';
+  const project = (): DesignProjectDetail => ({
+    projectId: 'p', workspaceId: 'w', projectMode: 'editable', title: 'Demo', entryPath: file.path,
+    filesManifest: [file, markdown], headRevision: String(revision), currentVersionId: 'v' + revision, capabilities,
+    createdAt: '', updatedAt: '', templateId: null, ownerMemberId: 'm', description: '', isOwner: true, visibility: 'team', ...extra,
+  });
+  const requests: { path: string; method: string; body: any }[] = [];
+  const send = vi.fn(async (input: string, init: RequestInit) => {
+    const url = new URL(input, location.origin);
+    const body = init.body && JSON.parse(String(init.body));
+    requests.push({ path: input, method: init.method!, body });
+    const ok = (value: unknown) => Response.json(value);
+    switch (url.pathname) {
+      case '/auth/session': return ok({ authenticated: true, mode: 'oidc' });
+      case '/api/workspace/context': return ok({ context: { workspaceId: 'w' } });
+      case '/api/design/workspaces/w/projects': return ok([project()]);
+      case '/api/design/templates': return ok([]);
+      case '/api/workspaces/w/archives/projects/p': return ok({ deleted: true, projectId: 'p' });
+      case base: return ok(project());
+      case base + '/state': return ok({ projectId: 'p', capabilities, headRevision: String(revision),
+        currentVersionId: 'v' + revision, updatedAt: '', versionCount: revision, openCommentCount: 0 });
+      case base + '/visibility': return ok({ ...project(), visibility: body.visibility });
+      case base + '/fork':
+      case '/api/design/projects/copy':
+      case '/api/design/projects/copy/state': return ok({ ...project(), projectId: 'copy', title: 'Forked' });
+      case '/api/design/projects/copy/comments': return ok([]);
+      case '/api/design/projects/copy/file': return new Response('fork');
+      case base + '/comments': return ok([{
+        commentId: 'note', projectId: 'p', authorDisplayName: 'Signed author', body: 'Review this',
+        anchor: {}, filePath: file.path, status: 'open', canManage: false,
+      }]);
+      case base + '/file': return new Response(url.searchParams.get('filePath') === markdown.path
+        ? '# Heading' : 'content ' + url.searchParams.get('versionId'));
+      case base + '/versions': return ok([revision, 1].map(n => ({
+        version_id: 'v' + n, shelf_revision: String(n), files_manifest: [file], label: '', summary: '',
+      })));
+      case base + '/publication': return ok({ publication: {
+        status: body?.action === 'stop' ? 'stopped' : 'active', url: 'https://preview.example/s/test',
+        generation: 1, sourceRevision: '2',
+      } });
+      case base + '/snapshot':
+      case base + '/versions/v1/restore': {
+        if (failure) {
+          const status = failure === 'PROJECT_BUSY' ? 423 : failure === 'REVISION_CONFLICT' ? 409 : 410;
+          return Response.json({ error: { code: failure, message: failure, retryable: status === 423, applied: false } }, { status });
+        }
+        revision++;
+        return ok({ revision: String(revision), versionId: 'v' + revision,
+          version: { files_manifest: [file], created_at: 'now' }, applied: true });
+      }
+      default: throw new Error('Unexpected request ' + input);
+    }
+  });
+  vi.stubGlobal('fetch', send);
+  window.history.replaceState(null, '', path);
+  const view = render(<I18nProvider initial={locale}><BrowserApp /></I18nProvider>);
+  return { requests, view, fail(code: string) { failure = code; }, advance() { revision++; } };
+}
+
+async function openCode() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Code' }));
+  await screen.findByDisplayValue('content v2');
+}
+
+describe('standalone cloud editor', () => {
+  it('resolves OIDC and workspace before mounting the project and saving a pinned snapshot', async () => {
+    const { requests } = setup({}, '/projects');
+    fireEvent.click(await screen.findByText('Demo'));
+    await openCode();
+    expect(requests.map(req => req.path)).toContain(base + '/file?workspaceId=w&filePath=index.html&versionId=v2');
+    expect(requests.some(req => req.path.startsWith('/api/projects/'))).toBe(false);
+    fireEvent.change(code(), { target: { value: 'new source' } });
+    click('Save');
+    await screen.findByDisplayValue('content v3');
+    expect(requests.find(req => req.path === base + '/snapshot')).toMatchObject({
+      method: 'POST', body: { workspaceId: 'w', expectedRevision: '2', requestId: expect.any(String),
+        puts: [{ path: file.path, content: 'new source', contentType: file.contentType }] },
+    });
+  });
+
+  it('keeps Markdown edits pinned to the selected file and guards switching files', async () => {
+    const { requests } = setup();
+    await openCode();
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: markdown.path } });
+    await screen.findByDisplayValue('# Heading');
+    fireEvent.change(code(), { target: { value: '# Edited' } });
+    expect((screen.getByRole('combobox') as HTMLSelectElement).disabled).toBe(true);
+    click('Preview');
+    expect(screen.getByTitle('Preview').getAttribute('srcdoc')).toContain('Edited');
+    click('Save');
+    await waitFor(() => expect(requests.find(req => req.path === base + '/snapshot')?.body.puts)
+      .toEqual([{ path: markdown.path, content: '# Edited', contentType: 'text/markdown' }]));
+  });
+
+  it('wires team visibility, signed comments and fork navigation to a fresh project session', async () => {
+    const { requests } = setup();
+    await openCode();
+    fireEvent.click(screen.getByRole('switch', { name: 'Team' }));
+    await screen.findByText('Private');
+    expect(requests.find(req => req.path === base + '/visibility')?.body.visibility).toBe('private');
+    click('Comments');
+    await screen.findByText('Signed author');
+    expect(screen.getByText('Review this')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    click('Close');
+    click('Fork to my projects');
+    await screen.findByText('Forked');
+    expect(location.pathname).toBe('/projects/copy');
+    expect(requests.find(req => req.path === base + '/fork')?.body.sourceVersionId).toBe('v2');
+    expect(requests.some(req => req.path === '/api/design/projects/copy/state?workspaceId=w')).toBe(true);
+  });
+
+  it('offers browser sign-in without booting project or daemon requests for a signed-out session', async () => {
+    const send = vi.fn().mockResolvedValue(Response.json({ authenticated: false, mode: 'oidc' }));
+    vi.stubGlobal('fetch', send);
+    window.history.replaceState(null, '', '/projects/p');
+    render(<BrowserApp />);
+    expect((await screen.findByRole('link', { name: 'Sign in' })).getAttribute('href')).toBe('/auth/login?returnTo=%2Fprojects%2Fp');
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it('provides cloud recovery messages in every locale and renders RTL actions', async () => {
+    for (const locale of LOCALES) {
+      expect(editorCopy[locale].every(message => message.trim())).toBe(true);
+      if (locale !== 'en') expect(editorCopy[locale]).not.toEqual(editorCopy.en);
+    }
+    setup({}, '/projects/p', 'ar');
+    await screen.findByText('مشاركة');
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(button('تصدير')).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'الفريق' })).toBeTruthy();
+  });
+
+  it('preserves the draft through a lock and a conflict until explicit reload', async () => {
+    const { fail, advance, requests } = setup();
+    await openCode();
+    fireEvent.change(code(), { target: { value: 'my draft' } });
+    fail('PROJECT_BUSY');
+    click('Save');
+    await screen.findByText(/Project busy/);
+    expect(code().value).toBe('my draft');
+    fail('REVISION_CONFLICT');
+    advance();
+    click('Retry');
+    await screen.findByText(/A newer version/);
+    expect(code().value).toBe('my draft');
+    const saves = requests.filter(req => req.path === base + '/snapshot');
+    expect(saves[0]?.body.requestId).toBe(saves[1]?.body.requestId);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+    click('Reload');
+    expect(code().value).toBe('my draft');
+    click('Reload');
+    expect(confirm).toHaveBeenCalledTimes(2);
+    await screen.findByRole('button', { name: 'Code' });
+    if (!screen.queryByRole('textbox')) click('Code');
+    await screen.findByDisplayValue('content v3');
+  });
+
+  it('inspects a pinned version, surfaces collection and restores forward', async () => {
+    const { fail, requests } = setup();
+    await openCode();
+    click('Versions');
+    fireEvent.click(await screen.findByRole('button', { name: 'Version 1' }));
+    await screen.findByDisplayValue('content v1');
+    fail('REVISION_GC_PURGED');
+    click('Switch to this version');
+    await screen.findByText(/no longer available/);
+    expect(code().readOnly).toBe(true);
+    fail('');
+    click('Switch to this version');
+    await screen.findByDisplayValue('content v3');
+    expect(requests.some(req => req.path === base + '/versions/v1/restore' && req.body.requestId)).toBe(true);
+  });
+
+  it('refreshes a clean editor at 2500ms and only warns when dirty', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const { requests, advance, view } = setup();
+    await openCode();
+    advance();
+    await act(() => vi.advanceTimersByTimeAsync(2499));
+    expect(code().value).toBe('content v2');
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    if (!screen.queryByRole('textbox')) click('Code');
+    await screen.findByDisplayValue('content v3');
+    fireEvent.change(code(), { target: { value: 'mine' } });
+    advance();
+    const before = requests.length;
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(code().value).toBe('mine');
+    expect(screen.getByText(/A newer version/)).toBeTruthy();
+    expect(requests.slice(before).map(req => req.path)).toEqual(Array(2).fill(base + '/state?workspaceId=w'));
+    view.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('exposes version-aware HTML/ZIP and emergency stop to a read-only manager', async () => {
+    const html = vi.spyOn(exportsApi, 'exportProjectAsHtml').mockResolvedValue('download');
+    const zip = vi.spyOn(exportsApi, 'exportProjectAsZip').mockResolvedValue('download');
+    const { requests } = setup({ canWrite: false, canPublish: false, canStopShare: true, canRestoreVersion: false });
+    await openCode();
+    expect(code().readOnly).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    click('Export');
+    expect((button('PPTX') as HTMLButtonElement).disabled).toBe(true);
+    expect((button('PDF') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByText(/HyperFrames/)).toBeNull();
+    click('HTML');
+    await waitFor(() => expect((button('ZIP') as HTMLButtonElement).disabled).toBe(false));
+    expect(html).toHaveBeenCalledWith(expect.objectContaining({
+      versionId: 'v2', filePath: file.path, cloudClient: expect.anything(), capabilities: expect.objectContaining({ canExport: true }),
+    }));
+    click('Versions');
+    fireEvent.click(await screen.findByRole('button', { name: 'Version 1' }));
+    await screen.findByDisplayValue('content v1');
+    click('Export');
+    click('ZIP');
+    expect(zip).toHaveBeenCalledWith(expect.objectContaining({ versionId: 'v1' }));
+    click('Share');
+    fireEvent.click(await screen.findByRole('button', { name: 'Pause sharing' }));
+    await screen.findByText(/Sharing is paused/);
+    expect(requests.some(req => req.body?.action === 'stop')).toBe(true);
+  });
+});
+
+it('shows archive badges and downloads a pinned authenticated ZIP without editing or sharing controls', async () => {
+  const { requests } = setup({}, '/projects', 'en', {
+    projectMode: 'archived', isImported: true, entryPath: markdown.path, filesManifest: [markdown],
+  });
+  expect(await screen.findByText('Desktop import')).toBeTruthy();
+  fireEvent.click(screen.getByText('Read-only archive'));
+  await screen.findByTestId('archived-project-banner');
+  const zip = vi.spyOn(exportsApi, 'exportProjectAsZip').mockResolvedValue('download');
+  const button = screen.getByTestId('archived-download-zip-button');
+  expect(button.tagName).toBe('BUTTON');
+  fireEvent.click(button);
+  await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false));
+  expect(zip).toHaveBeenCalledWith(expect.objectContaining({
+    projectId: 'p', versionId: 'v2', cloudClient: expect.objectContaining({ downloadExport: expect.any(Function) }),
+  }));
+  expect(screen.getByText(/readme.md.*14 B.*text\/markdown/)).toBeTruthy();
+  click('Code');
+  expect((await screen.findByDisplayValue('# Heading') as HTMLTextAreaElement).readOnly).toBe(true);
+  expect(screen.queryByRole('switch')).toBeNull();
+  expect(screen.queryByRole('button', { name: /Save|Fork|Share|Comment|Edit/i })).toBeNull();
+  click('Export');
+  expect(screen.queryByText('HTML')).toBeNull();
+  click('ZIP');
+  expect(zip).toHaveBeenCalledTimes(2);
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+  fireEvent.click(screen.getByTestId('delete-imported-cloud-copy-button'));
+  expect(requests.some(r => r.method === 'DELETE')).toBe(false);
+  fireEvent.click(screen.getByTestId('delete-imported-cloud-copy-button'));
+  await screen.findByTestId('open-desktop-migration-button');
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(requests).toContainEqual(expect.objectContaining({ path: '/api/workspaces/w/archives/projects/p', method: 'DELETE' }));
+});
+
+it('withholds deletion and downloads without owner and export authority', async () => {
+  setup({ canExport: false }, '/projects/p', 'zh-CN', { projectMode: 'archived', isImported: true, isOwner: false });
+  await screen.findByText('只读归档项目');
+  expect(screen.queryByTestId('archived-download-zip-button')).toBeNull();
+  expect(screen.queryByTestId('delete-imported-cloud-copy-button')).toBeNull();
+});

@@ -22,10 +22,12 @@ import { readiness, type Probes } from './health.js';
 import { previewGuard } from './preview-guard.js';
 import { handlePublicationRequest, handlePublicShareRequest } from './share/http.js';
 import type { ShelfClient } from './shelf/client.js';
+import { listProjectVersions, streamProjectFile } from './write/reads.js';
 import { handleWriteRequest } from './write/http.js';
 
 export interface DesignRuntime extends CatalogDeps {
   db: TransactionalDb;
+  devBootstrap?: boolean;
   integration?: ReturnType<typeof createDesignIntegration>;
   shelf: ShelfClient;
   bindAuthorize: (req: IncomingMessage, browser?: BrowserWorkspaceLookup) => AuthorizeDesign | Promise<AuthorizeDesign>;
@@ -247,7 +249,10 @@ export function createApp(
       const result = await readiness(probes);
       return send(result.ok ? 200 : 503, result);
     }
-    if (design && (path.startsWith('/api/design/') || path.startsWith('/api/workspaces/'))) {
+    // Header-authenticated dev browsers need the same bootstrap as OIDC browsers.
+    const devBootstrap = !auth && get && design?.devBootstrap === true && req.headers['x-dev-user-id'] &&
+      req.headers['x-dev-workspace-id'] && (path === '/auth/session' || path === '/api/workspace/context');
+    if (design && (devBootstrap || path.startsWith('/api/design/') || path.startsWith('/api/workspaces/'))) {
       try {
         const issuePreview = /^\/api\/design\/projects\/([^/]+)\/preview-token$/.exec(path);
         if (issuePreview && req.method === 'POST') {
@@ -268,6 +273,15 @@ export function createApp(
           return send(200, { url: previewOrigin + '/private/' + token, expiresAt });
         }
         const browser = await auth?.browserWorkspace(req);
+        if (devBootstrap) {
+          const authorize = await design.bindAuthorize(req, browser);
+          const { context } = await authorize({
+            operation: 'workspace.read', workspaceId: String(req.headers['x-dev-workspace-id']),
+          });
+          return send(200, path === '/auth/session'
+            ? { authenticated: true, mode: 'dev' }
+            : { context: { workspaceId: context.workspaceId } });
+        }
         const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
 
         const authorize = bindSelection(await design.bindAuthorize(req, browser), req.headers, url.searchParams);
@@ -290,6 +304,15 @@ export function createApp(
             workspaceId, projectId: decodeSegment(trash[1]!), action, deletedAt,
           }));
         }
+        const read = get && /^\/api\/design\/projects\/([^/]+)\/(versions|file)$/.exec(path);
+        if (read) {
+          const ref = { projectId: decodeSegment(read[1]!), workspaceId: resolveWorkspaceId(url, req) };
+          const deps = { db: design.db, shelf: design.shelf, authorizeDesign: authorize };
+          if (read[2] === 'versions') return send(200, await listProjectVersions(deps, ref, url.searchParams));
+          await streamProjectFile(deps, ref, url.searchParams, res);
+          return;
+        }
+
         if (/^\/api\/design\/projects\/[^/]+\/export$/.test(path) && get) {
           const workspaceId = resolveWorkspaceId(url, req);
           if (await handleProjectExport(req, res, {

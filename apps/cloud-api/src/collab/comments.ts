@@ -11,15 +11,20 @@ function required(row?: DesignCommentRecord) {
   return row;
 }
 
-function comment(ctx: DesignAuthContext, project: ProjectAccess, row: DesignCommentRecord) {
+function canManageComment(ctx: DesignAuthContext, project: ProjectAccess, row: DesignCommentRecord) {
   const caps = computeProjectCapabilities(ctx, project);
+  const author = row.author_app_user_id === ctx.appUserId && row.author_member_id === ctx.workspaceMemberId;
+  return caps.canComment && (author || caps.canManageProject);
+}
+
+function comment(ctx: DesignAuthContext, project: ProjectAccess, row: DesignCommentRecord) {
   return {
     projectId: row.project_id, commentId: row.comment_id,
     authorMemberId: row.author_member_id, authorAppUserId: row.author_app_user_id,
     authorDisplayName: row.author_display_name, filePath: row.file_path, anchor: row.anchor,
     body: row.body, status: row.status, shelfRevision: row.shelf_revision,
     createdAt: row.created_at, updatedAt: row.updated_at,
-    canManage: caps.canComment && (row.author_member_id === ctx.workspaceMemberId || caps.canManageProject),
+    canManage: canManageComment(ctx, project, row),
   };
 }
 
@@ -60,16 +65,18 @@ export async function createComment(deps: CollabDeps, input: ProjectRef & {
 }
 
 async function manage(deps: CollabDeps, input: CommentRef, tx: Queryable) {
-  const { project } = await readProject(deps, input, tx);
+  const { project, context: actor } = await readProject(deps, input, tx);
   const { rows } = await tx.query<DesignCommentRecord>(
     'SELECT * FROM design_project_comments WHERE project_id = $1 AND comment_id = $2',
     [project.projectId, input.commentId],
   );
+  const row = required(rows[0]);
+  if (!canManageComment(actor, project, row)) throw new CloudError('FORBIDDEN', 'Cannot manage this comment');
   const { context } = await deps.authorizeDesign({
     operation: 'comment.manage', db: tx, workspaceId: project.workspaceId, project,
-    commentId: input.commentId,
-    commentAuthorMemberId: required(rows[0]).author_member_id,
+    expectedMemberId: actor.workspaceMemberId, commentId: input.commentId, commentAuthorMemberId: row.author_member_id,
   });
+  if (context.appUserId !== actor.appUserId) throw new CloudError('FORBIDDEN', 'Comment actor changed');
   return { context, project };
 }
 

@@ -1,3 +1,13 @@
+import { DeleteImportedCopy } from './cloud/DeleteImportedCopy';
+import { migrationCopy } from './cloud/migration-copy';
+import { navigate as navigateCloud } from '../router';
+import { CloudDocument } from './cloud/CloudDocument';
+import { editorCopy } from './cloud/editor-copy';
+import editorStyles from './cloud/CloudEditor.module.css';
+import type { CloudCommentController } from '../comments/useCloudComments';
+import type { CloudProjectContext } from '../collab/cloud-project';
+import type { DesignCloudProjectController, DesignCloudSessionState } from '../providers/design-cloud-controller';
+import { DesignCloudApiError, type DesignVersionRecord } from '../providers/design-cloud-client';
 import { legacyResourcePath, workbenchHost } from '../platform/hosted-runtime';
 import { validateCommentSaveTarget } from '../comments/validate-save-target';
 import { previewStorageKey, readPreviewStorage, savePreviewStorageMessage } from '../runtime/preview-storage';
@@ -203,6 +213,7 @@ import {
   exportAsMd,
   exportAsPdf,
   exportAsZip,
+  cloudExportMenuItems,
   exportProjectAsHtml,
   exportProjectAsPdf,
   exportProjectAsPptx,
@@ -20814,4 +20825,139 @@ function documentMetaLabel(file: ProjectFile, t: TranslateFn): string {
   if (file.kind === 'presentation') return t('fileViewer.presentationMeta');
   if (file.kind === 'spreadsheet') return t('fileViewer.spreadsheetMeta');
   return t('fileViewer.binaryMeta', { size: humanSize(file.size) });
+}
+
+export interface CloudEditorProps {
+  controller: DesignCloudProjectController;
+  state: DesignCloudSessionState;
+  cloud: CloudProjectContext;
+  fileName: string | null;
+  onSelectFile: (path: string) => void;
+  source: boolean;
+  onSourceChange: (source: boolean) => void;
+  comments: CloudCommentController;
+  onReload: () => void;
+}
+
+type CloudPanel = 'versions' | 'share' | 'export' | 'inspect';
+
+// Keep cloud reads and writes outside the local file watch, autosave and publication effects.
+export function CloudFileViewer(props: CloudEditorProps) {
+  const { controller, state, cloud: { project, client }, fileName, onReload } = props;
+  const { projectId, capabilities, currentVersionId, headRevision, filesManifest } = project;
+  const { t, locale } = useI18n();
+  const archived = project.projectMode === 'archived';
+  const copy = migrationCopy[locale];
+  const [conflict, busy, purged] = editorCopy[locale];
+  const [panel, setPanel] = useState<CloudPanel>();
+  const [history, setHistory] = useState<DesignVersionRecord[]>();
+  const [version, setVersion] = useState<DesignVersionRecord>();
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+  const { source, onSourceChange: setSource, onSelectFile } = props;
+  const manifest = version?.files_manifest ?? filesManifest;
+  const path = manifest.find(file => file.path === fileName)?.path
+    ?? manifest.find(file => file.path === project.entryPath)?.path ?? manifest[0]?.path;
+  const dirty = state.hasUnsavedChanges;
+  const ahead = !!state.conflict || (dirty && state.remoteHeadRevision !== headRevision);
+  const versionId = version?.version_id ?? currentVersionId ?? undefined;
+
+  useEffect(() => {
+    if (panel !== 'versions') return;
+    const abort = new AbortController();
+    setHistory(undefined);
+    void controller.listVersions({ signal: abort.signal }).then(rows => {
+      if (!abort.signal.aborted) setHistory(rows);
+    }, () => {
+      if (!abort.signal.aborted) { setError(t('fileViewer.versions.loadFailed')); setHistory([]); }
+    });
+    return () => abort.abort();
+  }, [controller, panel, headRevision, t]);
+
+  function toggle(next: CloudPanel) {
+    setPanel(panel === next ? undefined : next);
+    setError('');
+  }
+
+  async function run(action: () => Promise<unknown>, fallback: string) {
+    setPending(true);
+    setError('');
+    try { await action(); }
+    catch (cause) {
+      setError(cause instanceof DesignCloudApiError && cause.code === 'REVISION_GC_PURGED' ? purged : fallback);
+    } finally { setPending(false); }
+  }
+
+  function download(format: 'html' | 'zip') {
+    const opts = {
+      projectId, cloudClient: client, capabilities, versionId, fallbackTitle: project.title,
+      filePath: path && /\.html?$/i.test(path) ? path : project.entryPath,
+    };
+    void run(() => format === 'html' ? exportProjectAsHtml(opts)
+      : exportProjectAsZip({ ...opts, fallbackHtml: '' }), t('fileViewer.exportFailedTitle'));
+  }
+
+  const tabs = [
+    ['versions', t('fileViewer.versions.title')], ['export', t('pluginsHome.facet.export')],
+    ['share', t('common.share')],
+  ] as const;
+
+  return <section className={editorStyles.editor}>
+    {archived && <div className={`${editorStyles.row} ${editorStyles.notice}`} data-testid="archived-project-banner">
+      <strong>{copy.banner}</strong>
+      {capabilities.canExport && <button type="button" data-testid="archived-download-zip-button"
+        disabled={pending} onClick={() => download('zip')}>{copy.zip}</button>}
+      <DeleteImportedCopy client={client} project={project} onDeleted={() => navigateCloud({ kind: 'home', view: 'projects' })} />
+    </div>}
+    <div className={`${editorStyles.toolbar} ${editorStyles.row}`}>
+      <select aria-label={t('settings.skillsFiles')} value={path ?? ''} disabled={dirty || pending}
+        onChange={event => { onSelectFile(event.target.value); setError(''); }}>
+        {manifest.map(file => <option key={file.path} value={file.path}>{file.path}{archived && ` · ${file.sizeBytes} B · ${file.contentType || 'application/octet-stream'}`}</option>)}
+      </select>
+      <button aria-pressed={!source} onClick={() => setSource(false)}>{t('common.preview')}</button>
+      <button aria-pressed={source} onClick={() => setSource(true)}>{t('fileViewer.source')}</button>
+      {!archived && path && /\.html?$/i.test(path) && <button aria-pressed={panel === 'inspect'}
+        onClick={() => { setSource(false); toggle('inspect'); }}>{t('manualEdit.title')}</button>}
+      <span className={editorStyles.fill} />
+      {dirty && <small>{t('sketch.tooltipDirty')}</small>}
+      {tabs.filter(([name]) => !archived || name !== 'share').map(([name, label]) => <button key={name} aria-pressed={panel === name}
+        onClick={() => toggle(name)}>{label}</button>)}
+    </div>
+    {ahead && <div role="alert" className={editorStyles.notice}>{conflict} <button onClick={onReload}>{t('fileViewer.reload')}</button></div>}
+    {state.busy && <div role="alert" className={editorStyles.notice}>{busy}</div>}
+    {error && <div role="alert" className={editorStyles.notice}>{error}</div>}
+    {version && <div className={editorStyles.row}>
+      <strong>{t('fileViewer.versions.versionLabel', { version: version.shelf_revision })}</strong>
+      <button disabled={pending} onClick={() => { setVersion(undefined); setError(''); }}>{t('fileViewer.versions.current')}</button>
+      {capabilities.canRestoreVersion && project.projectMode === 'editable' &&
+        <button disabled={pending || dirty} onClick={() => void run(async () => {
+          await controller.restoreVersion(version.version_id);
+          setVersion(undefined);
+        }, t('fileViewer.versions.restoreFailed'))}>{t('fileViewer.versions.restore')}</button>}
+    </div>}
+    <div className={editorStyles.body}>
+      {path && <CloudDocument key={JSON.stringify([path, versionId, version ? 'history' : headRevision])}
+        {...props} path={path} manifest={manifest} versionId={versionId} historical={!!version}
+        inspect={!archived && panel === 'inspect'} />}
+      {panel && panel !== 'inspect' && <aside className={editorStyles.panel}>
+        {panel === 'versions' && <>
+          {!history && t('fileViewer.versions.loading')}
+          {history?.length === 0 && t('fileViewer.versions.empty')}
+          {history?.map(row => <button key={row.version_id} disabled={dirty || pending}
+            aria-current={versionId === row.version_id}
+            onClick={() => { setError(''); setVersion(row.version_id === currentVersionId ? undefined : row); }}>
+            {t('fileViewer.versions.versionLabel', { version: row.shelf_revision })} {row.label || row.summary}
+          </button>)}
+        </>}
+        {panel === 'export' && cloudExportMenuItems(capabilities).map(({ format, visible, enabled }) =>
+          visible && (!archived || (format === 'html' && /\.html?$/i.test(project.entryPath)) || format === 'zip') &&
+          <button key={format} disabled={!enabled || pending} onClick={() => {
+            if (format === 'html' || format === 'zip') download(format);
+          }}>{format.toUpperCase()}</button>)}
+        {!archived && panel === 'share' && <ShareTab t={t} cloudShare={{
+          client, projectId, capabilities, currentRevision: headRevision, currentVersionId,
+        }} copyShareLink={async url => { await navigator.clipboard.writeText(url); return true; }} />}
+      </aside>}
+    </div>
+  </section>;
 }

@@ -8,7 +8,7 @@ import { AuthError } from '../src/auth/common.js';
 import type { Identity } from '../src/auth/identity.js';
 import type { Queryable, QueryResultRow } from '../src/db/types.js';
 import { createApp } from '../src/app.js';
-import { finalizeArchiveImport, negotiateArchiveImport } from '../src/archive/index.js';
+import { createMemoryUploadTokenStore, finalizeArchiveImport, negotiateArchiveImport } from '../src/archive/index.js';
 import { createProbes } from '../src/health.js';
 import type { ArchiveDependencies } from '../src/archive/index.js';
 import { createPgDesignDatabase, createRuntimeAuthorizer, createRuntimeFromEnv } from '../src/runtime.js';
@@ -123,10 +123,45 @@ test('runtime mounts design routes only with DB and Shelf, including dev denial 
   t.after(runtime.close);
   assert(await runtime.design!.shelf.headBlob({ sha256: 'a'.repeat(64) }));
   const base = await listen(t, createApp(undefined, createProbes({}), runtime.design));
+  assert(runtime.design!.tokenStore);
+  assert.equal(runtime.design!.requireUploadToken, false);
   const url = base + '/api/design/templates';
   assert.equal((await fetch(url)).status, 200);
   assert.equal((await fetch(url, { headers: { 'x-dev-auth': 'deny' } })).status, 403);
   assert.equal((await fetch(url, { headers: { 'x-dev-unauthenticated': '1' } })).status, 401);
+});
+
+test('dev browser bootstrap requires explicit identity and workspace authorization', async t => {
+  const runtime = createRuntimeFromEnv({ ...dev, ...configured });
+  t.after(runtime.close);
+  const headers = { 'x-dev-user-id': 'u', 'x-dev-workspace-id': 'w', 'x-dev-role': 'viewer' };
+  const base = await listen(t, createApp(undefined, createProbes({}), runtime.design));
+  const session = base + '/auth/session';
+  const context = base + '/api/workspace/context';
+  for (const url of [session, context]) {
+    assert.equal((await fetch(url)).status, 404);
+    assert.equal((await fetch(url, { headers: { 'x-dev-user-id': 'u' } })).status, 404);
+    assert.equal((await fetch(url, { headers: { 'x-dev-workspace-id': 'w' } })).status, 404);
+    assert.equal((await fetch(url, { headers: { ...headers, 'x-dev-auth': 'deny' } })).status, 403);
+  }
+  assert.deepEqual(await (await fetch(session, { headers })).json(), { authenticated: true, mode: 'dev' });
+  assert.deepEqual(await (await fetch(context, { headers })).json(), { context: ws });
+});
+
+test('OIDC runtime ignores dev browser headers even when the process enables dev auth', async t => {
+  const runtime = createRuntimeFromEnv(configured);
+  t.after(runtime.close);
+  const base = await listen(t, createApp(undefined, createProbes({}), runtime.design));
+  const headers = { 'x-dev-user-id': 'u', 'x-dev-workspace-id': 'w' };
+  const original = process.env;
+  try {
+    process.env = { ...original, ...dev };
+    for (const path of ['/auth/session', '/api/workspace/context']) {
+      assert.equal((await fetch(base + path, { headers })).status, 404);
+    }
+  } finally {
+    process.env = original;
+  }
 });
 
 test('PG runtime uses one client per transaction and releases after commit or rollback', async () => {
@@ -292,4 +327,30 @@ test('OIDC does not use a supplied owner or default identity when authority is m
   await assert.rejects(expired(read), { code: 'UNAUTHORIZED' });
   const unavailable = await bind(request(), async () => { throw new AuthError(502, 'AMR_UNAVAILABLE'); });
   await assert.rejects(unavailable(read), { code: 'AUTH_UNAVAILABLE' });
+});
+
+test('archive issuance requires authenticated project creation and bounds the ticket lifetime', async t => {
+  const runtime = createRuntimeFromEnv({ ...dev, ...configured });
+  t.after(runtime.close);
+  const base = await listen(t, createApp(undefined, createProbes({}), {
+    ...runtime.design!, tokenStore: createMemoryUploadTokenStore(),
+  }));
+  const url = base + '/api/workspaces/w/archives/tokens';
+  const issue = (headers: Record<string, string>, body = '') => fetch(url, { method: 'POST', headers, body });
+  assert.equal((await issue({ 'x-dev-unauthenticated': '1' })).status, 401);
+  assert.equal((await issue({ 'x-dev-role': 'viewer' })).status, 403);
+  assert.equal((await issue({}, '{"ttlSeconds":"60"}')).status, 400);
+  for (const [role, body, ttl] of [
+    ['owner', '', 900], ['editor', '{"ttlSeconds":1}', 60], ['editor', '{"ttlSeconds":8000}', 3600],
+  ] as const) {
+    const before = Date.now();
+    const response = await issue({ 'x-dev-role': role }, body);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    const ticket = await response.json();
+    assert.match(ticket.uploadToken, /^[\w-]{43}$/);
+    assert.equal(ticket.ttlSeconds, ttl);
+    const issuedAt = Date.parse(ticket.expiresAt) - ttl * 1000;
+    assert(issuedAt >= before && issuedAt <= Date.now());
+  }
 });
