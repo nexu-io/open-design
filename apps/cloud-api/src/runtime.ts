@@ -1,3 +1,4 @@
+import { createDbArchiveUploadTokenStore } from './archive/tokens.js';
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import { Pool } from 'pg';
@@ -186,9 +187,11 @@ export function createRuntimeFromEnv(env: NodeJS.ProcessEnv): { design?: DesignR
   const archiveStorage = env.S3_ENDPOINT || env.S3_BUCKET ? createS3Client(s3Options(env)) : undefined;
   const pool = new Pool({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 10000 });
   pool.on('error', () => console.error('PostgreSQL pool connection lost'));
+  const db = createPgDesignDatabase(pool);
   return {
     design: {
-      db: createPgDesignDatabase(pool), bindAuthorize,
+      db, bindAuthorize,
+      tokenStore: createDbArchiveUploadTokenStore(db), requireUploadToken: false,
       shelf: new ShelfClient({ baseUrl, ...(token && { token }) }),
       ...(archiveStorage && { archiveStorage }),
       appPublicOrigin: env.APP_PUBLIC_ORIGIN || 'http://127.0.0.1:4173',

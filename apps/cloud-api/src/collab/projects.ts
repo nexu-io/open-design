@@ -39,6 +39,7 @@ function access(row: DesignProjectRecord) {
 function metadata(ctx: DesignAuthContext, row: DesignProjectRecord) {
   const project = access(row);
   return {
+    isImported: Boolean(row.source_archive_key),
     ...project, isOwner: ctx.workspaceMemberId === row.owner_member_id,
     capabilities: computeProjectCapabilities(ctx, project),
     title: row.title, description: row.description, templateId: row.template_id, entryPath: row.entry_path,

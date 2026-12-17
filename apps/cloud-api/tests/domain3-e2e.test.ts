@@ -518,14 +518,23 @@ test('Domain 3 full closed-loop E2E over createApp + Contract A v1 bridge + real
   assert.equal(afterStop.status, 410);
 
   // 6. Desktop 3-stage CAS archive import into Bob's writable personal workspace (OPEND-7366)
-  const bobPersonal = memberships.find(m => m.workspaceId === 'ws-bob-personal')!;
-  const uploadToken = tokenStore.issueToken(bobPersonal, 60_000);
-  const archiveHtml = Buffer.from('<!doctype html><h1>Desktop Archive</h1>', 'utf8');
-  const archiveSha = createHash('sha256').update(archiveHtml).digest('hex');
+  const tickets = '/api/workspaces/ws-bob-personal/archives/tokens';
+  assert.equal((await call(tickets, { method: 'POST' })).status, 401);
+  assert.equal((await call('/api/workspaces/ws-team/archives/tokens', { method: 'POST', user: 'u-bob' })).status, 403);
+  const issued = await call(tickets, { method: 'POST', user: 'u-bob', body: { ttlSeconds: 120 } });
+  assert.equal(issued.status, 200);
+  const uploadToken: string = issued.json.uploadToken;
+  const archiveBytes = Buffer.from('desktop project file', 'utf8');
+  const archiveSha = createHash('sha256').update(archiveBytes).digest('hex');
   const archiveManifest = [
-    { path: 'index.html', blobSha256: archiveSha, sizeBytes: archiveHtml.length, contentType: 'text/html' },
+    { path: 'src/Card.tsx', blobSha256: archiveSha, sizeBytes: archiveBytes.length },
+    { path: 'assets/logo.svg', blobSha256: archiveSha, sizeBytes: archiveBytes.length },
   ];
 
+  const bodyOnly = await call('/api/workspaces/ws-bob-personal/archives/negotiate', {
+    method: 'POST', user: 'u-bob', body: { sourceProjectId: 'desktop-proj-42', files: archiveManifest, uploadToken },
+  });
+  assert.equal(bodyOnly.status, 401);
   const neg = await call('/api/workspaces/ws-bob-personal/archives/negotiate', {
     method: 'POST',
     user: 'u-bob',
@@ -538,8 +547,8 @@ test('Domain 3 full closed-loop E2E over createApp + Contract A v1 bridge + real
   const uploaded = await call(`/api/workspaces/ws-bob-personal/archives/blobs/${archiveSha}`, {
     method: 'PUT',
     user: 'u-bob',
-    headers: { 'x-archive-upload-token': uploadToken, 'content-type': 'text/html' },
-    body: archiveHtml,
+    headers: { 'x-archive-upload-token': uploadToken, 'content-type': 'application/octet-stream' },
+    body: archiveBytes,
   });
   assert.equal(uploaded.status, 200);
 
@@ -566,11 +575,30 @@ test('Domain 3 full closed-loop E2E over createApp + Contract A v1 bridge + real
   });
   assert.equal(revoked.status, 200);
 
+  for (const stage of ['negotiate', 'finalize', 'tokens/revoke']) {
+    const denied = await call('/api/workspaces/ws-bob-personal/archives/' + stage, {
+      method: 'POST', user: 'u-bob', headers: { 'x-archive-upload-token': uploadToken },
+      body: { sourceProjectId: 'desktop-proj-42', files: archiveManifest, title: 'Retry' },
+    });
+    assert.equal(denied.status, 401);
+    assert.equal(denied.json.error.code, 'UNAUTHORIZED');
+  }
+  const list = await call('/api/design/workspaces/ws-bob-personal/projects', { user: 'u-bob' });
+  const detail = await call('/api/design/projects/' + archivedProjectId + '?workspaceId=ws-bob-personal', { user: 'u-bob' });
+  for (const item of [list.json.find((p: { projectId: string }) => p.projectId === archivedProjectId), detail.json]) {
+    assert.equal(item.isImported, true);
+    assert.equal(item.entryPath, 'assets/logo.svg');
+    assert(!JSON.stringify(item).includes('desktop-proj-42'));
+    assert(!('source_archive_key' in item));
+  }
+
   const archivedZip = await call(
     `/api/design/projects/${archivedProjectId}/export?format=zip&workspaceId=ws-bob-personal`,
     { user: 'u-bob' },
   );
   assert.equal(archivedZip.status, 200);
+  assert.equal(archivedZip.buffer.readUInt32LE(), 0x04034b50);
+  for (const file of archiveManifest) assert(archivedZip.buffer.includes(file.path));
 
   const deletedCopy = await call(`/api/workspaces/ws-bob-personal/archives/projects/${archivedProjectId}`, {
     method: 'DELETE',
