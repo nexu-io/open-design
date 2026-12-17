@@ -83,7 +83,14 @@ export async function moveProject({ db, authorizeDesign }: MoveDeps, input: Move
       `UPDATE design_projects SET workspace_id = $1, owner_member_id = $2, visibility = $3, updated_at = NOW()
        WHERE project_id = $4 AND workspace_id = $5 AND owner_member_id = $6 AND deleted_at IS NULL RETURNING project_id`,
       [destinationWorkspaceId, target.workspaceMemberId, visibility, projectId, workspaceId, context.workspaceMemberId],
-    );
+    ).catch((error: unknown) => {
+      // Concurrent imports and restores also compete for this partial unique index.
+      if (error instanceof Error && 'code' in error && error.code === '23505' &&
+          'constraint' in error && error.constraint === 'design_projects_archive') {
+        throw new CloudError('CONFLICT', 'This archive has already been imported in the destination workspace');
+      }
+      throw error;
+    });
     if (!updated.rows.length) missing();
     await tx.query(
       `INSERT INTO design_project_moves

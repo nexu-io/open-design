@@ -144,7 +144,9 @@ export async function handlePublicShareRequest(req: IncomingMessage, res: Server
     const [row] = (await deps.db.query<ViewerRecord | AssetRecord>(
       `SELECT public_token, status, generation, title, entry_path, published_at
        ${content ? ', snapshot_shelf_project_id, files_manifest' : ''}
-       FROM design_publications WHERE public_token = $1`, [token])).rows;
+       FROM design_publications pub WHERE public_token = $1
+         AND EXISTS (SELECT 1 FROM design_projects p WHERE p.project_id = pub.project_id
+           AND p.workspace_id = pub.workspace_id AND p.deleted_at IS NULL)`, [token])).rows;
     if (!row) return fail(res, 404, 'PUBLICATION_NOT_FOUND');
     if (row.status === 'stopped') return fail(res, 410, 'PUBLICATION_STOPPED');
     if (content) {
