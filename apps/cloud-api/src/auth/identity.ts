@@ -101,13 +101,13 @@ export function context(identity: Identity, lastActiveWorkspaceId: string | null
   if (!w) return null;
   const { lifecycleState, role, workspaceId, workspaceName } = w;
   const readable = lifecycleState !== 'deleted';
-  const writable = lifecycleState === 'active' && w.effectiveWriteAccess === 'writable';
+  const writable = (lifecycleState === 'active' || lifecycleState === 'billing_past_due') && w.effectiveWriteAccess === 'writable';
   const owner = role === 'owner';
   const manage = writable && (owner || role === 'admin');
   const billingState = lifecycleState === 'billing_past_due' ? 'past_due'
     : lifecycleState === 'locked' ? 'locked' : lifecycleState === 'active' ? 'active' : 'inactive';
   return {
-    ...entry(w), workspaceMemberId: w.workspaceMemberId, memberStatus: 'active',
+    ...entry(w), authFlow: 'browser_oidc', workspaceMemberId: w.workspaceMemberId, memberStatus: 'active',
     billingState, planId: null, providerMode: 'platform_credits',
     // Contract sentinel for unknown seat capacity.
     seatSummary: { seatLimit: 0, usedSeats: 0, availableSeats: 0, isSeatFull: false },

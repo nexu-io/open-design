@@ -2416,6 +2416,7 @@ export const de: Dict = {
   'chat.activeFileEditingLabel': 'Bearbeiten',
   'chat.activeFilePlaceholder': 'Bitte OpenDesign, {file} zu ändern...',
   'chat.designArtifactsShowMore': '{count} weitere Designdateien anzeigen',
+  'cloudPilot.scope': 'Die KI verwendet für ihre Antwort nur die gespeicherte Einstiegsdatei. Sie kann keine Projektdateien ändern.',
   'chat.mode.chat.label': 'Fragen',
   'chat.mode.chat.title': 'Ask-Modus',
   'chat.mode.chat.summary': 'Für schnelle Antworten, Überarbeitungen, Planung und Diskussion, ohne automatisch ein Design-Artefakt zu erstellen.',

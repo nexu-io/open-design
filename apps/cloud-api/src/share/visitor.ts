@@ -66,6 +66,15 @@ async function asset(req: IncomingMessage, res: ServerResponse, shelf: VisitorDe
   const path = decodePath(raw);
   const file = row.files_manifest.find(item => item.path === path);
   if (!path || !file) return fail(res, 404, 'NOT_FOUND');
+  return serveSnapshotFile(req, res, shelf, {
+    ...file, projectId: row.snapshot_shelf_project_id, revision: '1',
+  }, origin, signal);
+}
+
+export async function serveSnapshotFile(req: IncomingMessage, res: ServerResponse, shelf: VisitorDependencies['shelf'],
+  file: { projectId: string; revision: string; path: string; sizeBytes: number; contentType?: string },
+  origin: string, signal: AbortSignal) {
+  const { projectId, revision, path } = file;
   // Keep the edge representation consistent with Shelf's validator and byte ranges.
   res.setHeader('Cache-Control', 'private, no-store, no-transform');
   // Also sandbox direct navigations to user-authored HTML on the shared preview host.
@@ -84,7 +93,7 @@ async function asset(req: IncomingMessage, res: ServerResponse, shelf: VisitorDe
   }
   const ifNoneMatch = req.headers['if-none-match'];
   const result = await shelf.readFileStream({
-    projectId: row.snapshot_shelf_project_id, revision: '1', path, signal,
+    projectId, revision, path, signal,
     ...(range && { range: `bytes=${range.start}-${range.end}` }), ...(ifNoneMatch && { ifNoneMatch }),
   });
   if (result.etag) res.setHeader('ETag', result.etag);
@@ -94,7 +103,7 @@ async function asset(req: IncomingMessage, res: ServerResponse, shelf: VisitorDe
     return;
   }
   const length = range ? range.end - range.start + 1 : size;
-  if (result.revision !== '1' || (result.sizeBytes !== undefined && result.sizeBytes !== length)) {
+  if (result.revision !== revision || (result.sizeBytes !== undefined && result.sizeBytes !== length)) {
     await result.stream.cancel();
     return fail(res, 502, 'INVALID_SNAPSHOT');
   }
@@ -135,7 +144,9 @@ export async function handlePublicShareRequest(req: IncomingMessage, res: Server
     const [row] = (await deps.db.query<ViewerRecord | AssetRecord>(
       `SELECT public_token, status, generation, title, entry_path, published_at
        ${content ? ', snapshot_shelf_project_id, files_manifest' : ''}
-       FROM design_publications WHERE public_token = $1`, [token])).rows;
+       FROM design_publications pub WHERE public_token = $1
+         AND EXISTS (SELECT 1 FROM design_projects p WHERE p.project_id = pub.project_id
+           AND p.workspace_id = pub.workspace_id AND p.deleted_at IS NULL)`, [token])).rows;
     if (!row) return fail(res, 404, 'PUBLICATION_NOT_FOUND');
     if (row.status === 'stopped') return fail(res, 410, 'PUBLICATION_STOPPED');
     if (content) {

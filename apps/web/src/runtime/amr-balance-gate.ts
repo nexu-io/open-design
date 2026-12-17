@@ -1,3 +1,4 @@
+import { workspaceScopeHeaders } from '../collab/workspace-identity';
 import type {
   AmrWalletSnapshot,
   WorkspaceCollabContext,
@@ -161,7 +162,7 @@ async function fetchWorkspaceWalletSnapshot(
   const modelId = includePreflight ? options.modelId?.trim() : undefined;
   const response = await fetch(
     `/api/workspace/billing?scope=workspace&workspaceId=${encodeURIComponent(workspaceId)}&freshness=authoritative${includePreflight ? '&includePreflight=1' : ''}${modelId ? `&modelId=${encodeURIComponent(modelId)}` : ''}`,
-    { cache: 'no-store' },
+    { cache: 'no-store', headers: workspaceScopeHeaders({ workspaceId, workspaceMemberId }) },
   );
   if (!response.ok) return null;
   const body = (await response.json()) as WorkspaceBillingResponse;

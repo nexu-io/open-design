@@ -2413,6 +2413,7 @@ export const en: Dict = {
   'chat.activeFileEditingLabel': 'Editing',
   'chat.activeFilePlaceholder': 'Ask OpenDesign to change {file}...',
   'chat.designArtifactsShowMore': 'Show {count} more design files',
+  'cloudPilot.scope': 'AI uses only the saved entry file to answer your question. It cannot edit project files.',
   'chat.mode.chat.label': 'Ask',
   'chat.mode.chat.title': 'Ask mode',
   'chat.mode.chat.summary': 'For quick answers, edits, planning, and discussion without assuming a design artifact must be created.',

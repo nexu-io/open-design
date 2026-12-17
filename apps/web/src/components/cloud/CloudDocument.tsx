@@ -2,6 +2,7 @@ import {
   forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { CloudPilotSlot } from './CloudPilot';
 import { renderMarkdownToSafeHtml } from '../../artifacts/markdown';
 import { cloudProjectAccess } from '../../collab/cloud-project';
 import {
@@ -48,7 +49,6 @@ import {
   collectPreviewAssetPaths,
   ownerRelativeAssetPath,
   resolveRelativeAssetPath,
-  rewriteInlinedCssAssetRefs,
   rewriteProjectAssetRefsToRawUrls,
   rootRelativeProjectAssetPath,
 } from '../file-viewer-preview-assets';
@@ -59,6 +59,7 @@ import {
   serializeExcalidrawSketchScene,
 } from '../sketch-model';
 import { CloudVisualEditPanel, type CloudVisualApplyOptions } from './CloudVisualEditPanel';
+import { assetUrl, usePreviewAssets } from './usePreviewAssets';
 import { editorCopy } from './editor-copy';
 import styles from './CloudEditor.module.css';
 
@@ -191,12 +192,13 @@ export function CloudDocument(props: Props) {
     ? parseSketchWorkspaceDocument(text) : null), [path, text]);
   const preview = html || markdown;
   const showVisualPanel = inspect && !source && html;
-  const showAnnotateControls = annotate && !source && html && !historical && comments.canComment;
+  const showAnnotateControls = annotate && !source && html && !historical && Boolean(comments?.canComment);
   const interactiveElementPick = showVisualPanel || (showAnnotateControls && annotateTool === 'element');
+  const { client, project: { projectId } } = cloud;
 
   const fileComments = useMemo(
-    () => (historical ? [] : (comments.comments ?? []).filter(row => row.filePath === path)),
-    [comments.comments, path, historical],
+    () => (historical ? [] : (comments?.comments ?? []).filter(row => row.filePath === path)),
+    [comments?.comments, path, historical],
   );
 
   // Unconditionally reset transient annotation drafts on file switch or leaving annotate mode.
@@ -227,7 +229,10 @@ export function CloudDocument(props: Props) {
     const abort = new AbortController();
     stagedAssetsRef.current = new Map();
     setStagedAssets(stagedAssetsRef.current);
-    void controller.readFileText(path, { versionId, signal: abort.signal }).then(value => {
+    const options = { versionId, signal: abort.signal };
+    const read = preview ? client.readPreviewFile(projectId, path, options).then(r => r.text())
+      : controller.readFileText(path, options);
+    void read.then(value => {
       if (abort.signal.aborted) return;
       setText(value);
       setHistory(createVisualHistory(value));
@@ -241,7 +246,7 @@ export function CloudDocument(props: Props) {
       }
     });
     return () => abort.abort();
-  }, [controller, path, versionId, binary, attempt]);
+  }, [client, projectId, controller, path, versionId, binary, preview, attempt]);
 
   // Keep previewMarkup synced while in Source view so switching back to Preview renders
   // the latest visual/source HTML on the very first mount without a double reload.
@@ -638,7 +643,7 @@ export function CloudDocument(props: Props) {
         ...(highlightMarks && { marks: highlightMarks }),
       });
       if (activePathRef.current !== submitPath) return;
-      const saved = await comments.save(
+      const saved = await comments?.save(
         target,
         annotateNote,
         false,
@@ -670,8 +675,10 @@ export function CloudDocument(props: Props) {
             <bdi>{path}</bdi> · {file.sizeBytes} B · {file.contentType || 'application/octet-stream'}
           </p>
         )}
-        {(archiveImage || file.contentType?.startsWith('image/')) && <img alt={path} src={url} />}
+        {(archiveImage || file.contentType?.startsWith('image/'))
+          && <CloudImage cloud={cloud} manifest={manifest} path={path} versionId={versionId} />}
         <a href={url} download={path.split('/').pop()}>{t('fileViewer.download')}</a>
+        {writable && <CloudPilotSlot />}
       </div>
     );
   }
@@ -691,7 +698,7 @@ export function CloudDocument(props: Props) {
 
   const commentTarget = selected ? toCommentTarget(path, selected) : undefined;
   const targetPins = commentTarget
-    ? comments.previews.filter(pin => pin.filePath === path && pin.selector === commentTarget.selector)
+    ? (comments?.previews ?? []).filter(pin => pin.filePath === path && pin.selector === commentTarget.selector)
     : [];
 
   return (
@@ -854,7 +861,7 @@ export function CloudDocument(props: Props) {
                   placeholder={commentCopy.commentPlaceholder}
                   rows={2}
                   dir="auto"
-                  disabled={submittingAnnotation || comments.pending}
+                  disabled={submittingAnnotation || Boolean(comments?.pending)}
                   value={annotateNote}
                   onChange={e => setAnnotateNote(e.target.value)}
                 />
@@ -862,7 +869,7 @@ export function CloudDocument(props: Props) {
                   <button
                     type="submit"
                     className={styles.primary}
-                    disabled={!annotateNote.trim() || submittingAnnotation || comments.pending}
+                    disabled={!annotateNote.trim() || submittingAnnotation || Boolean(comments?.pending)}
                   >
                     {submittingAnnotation ? commentCopy.submittingComment : commentCopy.submitComment}
                   </button>
@@ -899,7 +906,7 @@ export function CloudDocument(props: Props) {
             }}
           />
         )}
-
+        {writable && <CloudPilotSlot />}
         {writable && !showVisualPanel && !showAnnotateControls && (
           <div className={`${styles.toolbar} ${styles.row}`}>
             <span className={styles.fill} />
@@ -941,17 +948,17 @@ export function CloudDocument(props: Props) {
                   <strong>{pin.authorDisplayName}</strong> {pin.note}
                 </p>
               ))}
-              {!historical && comments.canComment && (
+              {!historical && Boolean(comments?.canComment) && (
                 <>
                   <input
                     aria-label={t('chat.comments.placeholder')}
                     value={note}
-                    disabled={submittingVisualNote || comments.pending}
+                    disabled={submittingVisualNote || Boolean(comments?.pending)}
                     onChange={event => setNote(event.target.value)}
                   />
                   <button
                     type="button"
-                    disabled={!note.trim() || submittingVisualNote || comments.pending}
+                    disabled={!note.trim() || submittingVisualNote || Boolean(comments?.pending)}
                     onClick={async () => {
                       if (submittingVisualNote || !selected) return;
                       const submitPath = path;
@@ -963,7 +970,7 @@ export function CloudDocument(props: Props) {
                         const scrollPos = previewRef.current?.getScrollPosition() ?? { x: 0, y: 0 };
                         const previewDataUrl = await capturePreview(iframe, { box: liveRect });
                         if (activePathRef.current !== submitPath) return;
-                        if (await comments.save(
+                        if (await comments?.save(
                           { ...commentTarget, position: liveRect },
                           note,
                           false,
@@ -988,6 +995,11 @@ export function CloudDocument(props: Props) {
       )}
     </>
   );
+}
+
+function CloudImage({ cloud, path, versionId, manifest }: Pick<Props, 'cloud' | 'path' | 'versionId' | 'manifest'>) {
+  const urls = usePreviewAssets(cloud, versionId, manifest, [path]);
+  return <img alt={path} src={urls?.get(path)} />;
 }
 
 interface CloudPreviewProps extends Props {
@@ -1027,7 +1039,7 @@ function positionOutline(box: HTMLDivElement | null, target: Element | null) {
 
 const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function CloudPreview(
   {
-    markup, reloadSeq, fileComments, stagedAssets, getStagedAsset, controller, manifest, versionId,
+    markup, cloud, reloadSeq, fileComments, stagedAssets, getStagedAsset, controller, manifest, versionId,
     path, inspect, selectedSelector, selectedElementId, restoreScrollY,
     onSyncPreviewMarkup, onShortcut, onPinsLayout, onSelect,
   },
@@ -1066,35 +1078,12 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
     return merged;
   }, [paths, stagedAssets]);
 
-  const [stylesheets, setStylesheets] = useState<Map<string, string>>(new Map());
-  const css = useMemo(() => collectPreviewAssetPaths(markup, path, paths)
-    .filter(name => paths.has(name) && /\.css$/i.test(name)).sort().join('\n'), [markup, path, paths]);
-
-  useEffect(() => {
-    if (!css) return;
-    const abort = new AbortController();
-    const urls = new Map<string, string>();
-    void Promise.all(css.split('\n').map(async name => {
-      try {
-        const response = await controller.readFile(name, { versionId, signal: abort.signal });
-        const rewritten = rewriteInlinedCssAssetRefs(
-          await response.text(),
-          name,
-          paths,
-          asset => controller.buildFileUrl(asset, { versionId }),
-        );
-        if (!abort.signal.aborted) {
-          urls.set(name, URL.createObjectURL(new Blob([rewritten], { type: 'text/css' })));
-        }
-      } catch { /* Keep the original pinned stylesheet URL if rewriting fails. */ }
-    })).then(() => {
-      if (!abort.signal.aborted) {
-        onSyncPreviewMarkupRef.current();
-        setStylesheets(urls);
-      }
-    });
-    return () => { abort.abort(); urls.forEach(url => URL.revokeObjectURL(url)); };
-  }, [controller, css, paths, versionId]);
+  const assets = collectPreviewAssetPaths(markup, path, paths).filter(name => paths.has(name));
+  const syncMarkupBeforeAssetsCommit = useCallback(() => {
+    // Flush any 60fps live edits into previewMarkup in the same batch before srcDoc reloads.
+    onSyncPreviewMarkupRef.current();
+  }, []);
+  const urls = usePreviewAssets(cloud, versionId, manifest, assets, syncMarkupBeforeAssetsCommit);
 
   useEffect(() => () => {
     cleanupListenersRef.current?.();
@@ -1204,8 +1193,10 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
     if (!projectPath) return rawSrc;
     const staged = getStagedAsset(projectPath);
     if (staged) return staged.dataUrl;
-    return paths.has(projectPath) ? controller.buildFileUrl(projectPath, { versionId }) : rawSrc;
-  }, [effectivePaths, paths, path, getStagedAsset, controller, versionId]);
+    if (!paths.has(projectPath)) return rawSrc;
+    const resolved = urls?.get(projectPath);
+    return resolved !== undefined ? assetUrl(resolved) : controller.buildFileUrl(projectPath, { versionId });
+  }, [effectivePaths, paths, path, getStagedAsset, urls, controller, versionId]);
 
   const ensureOutlines = useCallback((doc: Document) => {
     if (!doc.body) return;
@@ -1340,10 +1331,10 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
     markup,
     path,
     effectivePaths,
-    name => stylesheets.get(name) ?? stagedAssets.get(name)?.dataUrl ?? controller.buildFileUrl(name, { versionId }),
+    name => stagedAssets.get(name)?.dataUrl ?? assetUrl(urls?.get(name)),
   );
   // The parent may inspect the DOM, but project scripts, forms and nested browsing contexts stay disabled.
-  const policy = "default-src 'none'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob:; font-src 'self' data:; base-uri 'none'";
+  const policy = "default-src 'none'; style-src 'unsafe-inline' blob:; img-src data: blob:; font-src data: blob:; base-uri 'none'";
 
   return (
     <iframe

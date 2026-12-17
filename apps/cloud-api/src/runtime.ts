@@ -1,15 +1,16 @@
+import { pilotRuntime } from './pilot/runtime.js';
+import { createDesignIntegration } from './auth/integration.js';
 import { createDbArchiveUploadTokenStore } from './archive/tokens.js';
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import { Pool } from 'pg';
 import type { DesignRuntime } from './app.js';
-import { AuthError } from './auth/common.js';
-import type { BrowserWorkspaceLookup } from './auth/routes.js';
+import { browserAuthorizer } from './auth/runtime-authorizer.js';
 import {
-  adaptContractAAuthorizer, canModerateComments, type DesignAuthContext, type DesignOperation,
+  adaptContractAAuthorizer, computeProjectCapabilities, type DesignAuthContext, type DesignOperation,
 } from './contracts/auth.js';
 import { CloudError } from './contracts/errors.js';
-import { createPgDatabase } from './db/types.js';
+import { createPgDatabase, type Queryable } from './db/types.js';
 import { ShelfClient } from './shelf/client.js';
 import { createS3Client, s3Options } from './storage/s3.js';
 
@@ -84,24 +85,6 @@ function sessionLookup(data: unknown): Lookup {
   };
 }
 
-function browserLookup(resolve: BrowserWorkspaceLookup) {
-  return async (workspaceId: string): Promise<DesignAuthContext> => {
-    if (!workspaceId) forbidden();
-    const identity = await resolve(workspaceId).catch(error => {
-      if (error instanceof AuthError && error.status === 401) unauthorized();
-      if (error instanceof AuthError && error.status === 403) forbidden();
-      throw new CloudError('AUTH_UNAVAILABLE', 'Cannot verify workspace membership');
-    });
-    const workspace = identity.workspace;
-    if (!workspace || workspace.workspaceId !== workspaceId || workspace.lifecycleState === 'deleted') forbidden();
-    const { workspaceMemberId, workspaceType, role, effectiveWriteAccess, lifecycleState } = workspace;
-    return {
-      appUserId: identity.appUserId, workspaceId, workspaceMemberId, workspaceType, role, membershipVersion: null,
-      effectiveWriteAccess: lifecycleState === 'active' ? effectiveWriteAccess : 'read_only',
-    };
-  };
-}
-
 async function authenticate(env: NodeJS.ProcessEnv, req: IncomingMessage): Promise<Lookup> {
   const { cookie, authorization } = req.headers;
   const secret = env.OPENDESIGN_INTERNAL_API_TOKEN;
@@ -138,7 +121,7 @@ function devActor(req: IncomingMessage) {
   return actor(field(headers['x-dev-user-id']) || 'user_dev_lane', field(headers['x-dev-workspace-id']), role);
 }
 
-export function createRuntimeAuthorizer(env: NodeJS.ProcessEnv): DesignRuntime['bindAuthorize'] {
+function authMode(env: NodeJS.ProcessEnv) {
   const mode = env.AUTH_MODE || 'oidc';
   if (mode === 'dev') {
     const origin = URL.parse(env.APP_PUBLIC_ORIGIN || 'http://127.0.0.1:4173');
@@ -150,10 +133,21 @@ export function createRuntimeAuthorizer(env: NodeJS.ProcessEnv): DesignRuntime['
     }
   } else if (mode !== 'oidc') throw new Error('Invalid AUTH_MODE');
 
+  return mode;
+}
+
+export function createRuntimeAuthorizer(env: NodeJS.ProcessEnv, db?: Queryable): DesignRuntime['bindAuthorize'] {
+  return bindRuntime(env, authMode(env), db);
+}
+
+function bindRuntime(env: NodeJS.ProcessEnv, mode: 'dev' | 'oidc', db?: Queryable): DesignRuntime['bindAuthorize'] {
   return async (req, browser) => {
-    const lookup = mode === 'dev' ? devActor(req) : browser ? browserLookup(browser) : await authenticate(env, req);
+    if (mode === 'oidc' && browser) return browserAuthorizer(browser, env, db);
+    const lookup = mode === 'dev' ? devActor(req) : await authenticate(env, req);
     return async input => {
       const { project, operation } = input;
+      // A move needs current AMR memberships on both sides. A header projection is insufficient.
+      if (operation === 'project.move') forbidden();
       // The bridge maps share.stop to workspace.read, so check the original action here.
       return adaptContractAAuthorizer(async request => {
         const context = await lookup(request.workspaceId);
@@ -163,7 +157,8 @@ export function createRuntimeAuthorizer(env: NodeJS.ProcessEnv): DesignRuntime['
         const owns = project?.ownerMemberId === member;
         if (project && !owns && project.visibility !== 'team' && operation !== 'share.stop') forbidden();
         if (operation === 'comment.manage') {
-          if (!project || !canModerateComments(context, project)) forbidden();
+          if (!project || !computeProjectCapabilities(context, project).canComment ||
+              (!owns && input.commentAuthorMemberId !== member)) forbidden();
         } else if (!reads.has(operation)) {
           if (context.effectiveWriteAccess !== 'writable') forbidden();
           if (context.role !== 'owner' && !edits.has(operation)) forbidden();
@@ -180,7 +175,7 @@ export function createRuntimeAuthorizer(env: NodeJS.ProcessEnv): DesignRuntime['
 }
 
 export function createRuntimeFromEnv(env: NodeJS.ProcessEnv): { design?: DesignRuntime; close(): Promise<void> } {
-  const bindAuthorize = createRuntimeAuthorizer(env);
+  const mode = authMode(env);
   const baseUrl = env.SHELF_BASE_URL || env.SHELF_INTERNAL_URL;
   if (!env.DATABASE_URL || !baseUrl) return { async close() {} };
   const token = env.SHELF_SERVICE_TOKEN || env.APP_SHELF_SERVICE_TOKEN;
@@ -188,14 +183,27 @@ export function createRuntimeFromEnv(env: NodeJS.ProcessEnv): { design?: DesignR
   const pool = new Pool({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 10000 });
   pool.on('error', () => console.error('PostgreSQL pool connection lost'));
   const db = createPgDesignDatabase(pool);
+  const shelf = new ShelfClient({ baseUrl, ...(token && { token }) });
+  const integration = mode === 'oidc' ? createDesignIntegration(env, db) : undefined;
+  const pilot = pilotRuntime(env, db, shelf, integration?.pilot);
+  if (pilot && integration) {
+    const handle = integration.onMemberChange;
+    integration.onMemberChange = async event => {
+      await pilot.reconcile(event).catch(() => console.error('Pilot membership cleanup pending'));
+      await handle(event);
+    };
+  }
   return {
     design: {
-      db, bindAuthorize,
+      db, bindAuthorize: bindRuntime(env, mode, db),
+      ...(integration && { integration }),
+      ...(pilot && { pilotRuns: pilot.service }),
+      ...(mode === 'dev' && { devBootstrap: true }),
       tokenStore: createDbArchiveUploadTokenStore(db), requireUploadToken: false,
-      shelf: new ShelfClient({ baseUrl, ...(token && { token }) }),
+      shelf,
       ...(archiveStorage && { archiveStorage }),
       appPublicOrigin: env.APP_PUBLIC_ORIGIN || 'http://127.0.0.1:4173',
     },
-    close: () => pool.end(),
+    async close() { await pilot?.close(); await pool.end(); },
   };
 }

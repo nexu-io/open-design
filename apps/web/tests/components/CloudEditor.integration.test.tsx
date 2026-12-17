@@ -29,12 +29,14 @@ const button = (name: string) => screen.getByRole('button', { name });
 const click = (name: string) => fireEvent.click(button(name));
 const code = () => screen.getByRole('textbox', { name: 'Code' }) as HTMLTextAreaElement;
 
-function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/projects/p', locale: Locale = 'en', extra: Partial<DesignProjectDetail> = {}) {
+function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/projects/p', locale: Locale = 'en', extra: Partial<DesignProjectDetail> = {},
+  session: { workspaceMemberId?: string; mode?: 'oidc' | 'dev'; pilotEnabled?: boolean } = {}) {
   const capabilities = {
     canWrite: true, canExport: true, canComment: true, canPublish: true, canStopShare: true,
     canManageProject: true, canFork: true, canRestoreVersion: true, ...overrides,
   };
   let revision = 2;
+  let detailGate: Promise<void> | undefined;
   let failure = '';
   const project = (): DesignProjectDetail => ({
     projectId: 'p', workspaceId: 'w', projectMode: 'editable', title: 'Demo', entryPath: file.path,
@@ -48,12 +50,15 @@ function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/proj
     requests.push({ path: input, method: init.method!, body });
     const ok = (value: unknown) => Response.json(value);
     switch (url.pathname) {
-      case '/auth/session': return ok({ authenticated: true, mode: 'oidc' });
-      case '/api/workspace/context': return ok({ context: { workspaceId: 'w' } });
+      case '/auth/session': return ok({ authenticated: true, mode: session.mode ?? 'oidc', pilotEnabled: session.pilotEnabled });
+      case '/api/workspace/context': return ok({ context: { workspaceId: 'w', workspaceMemberId: session.workspaceMemberId } });
+      case base + '/pilot/runs': return ok({ requestId: body.requestId, state: 'completed', text: 'Try a two-column layout.' });
       case '/api/design/workspaces/w/projects': return ok([project()]);
       case '/api/design/templates': return ok([]);
       case '/api/workspaces/w/archives/projects/p': return ok({ deleted: true, projectId: 'p' });
-      case base: return ok(project());
+      case base:
+        if (detailGate) await detailGate;
+        return ok(project());
       case base + '/state': return ok({ projectId: 'p', capabilities, headRevision: String(revision),
         currentVersionId: 'v' + revision, updatedAt: '', versionCount: revision, openCommentCount: 0 });
       case base + '/visibility': return ok({ ...project(), visibility: body.visibility });
@@ -91,7 +96,7 @@ function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/proj
   vi.stubGlobal('fetch', send);
   window.history.replaceState(null, '', path);
   const view = render(<I18nProvider initial={locale}><BrowserApp /></I18nProvider>);
-  return { requests, view, fail(code: string) { failure = code; }, advance() { revision++; } };
+  return { requests, view, fail(code: string) { failure = code; }, advance(gate?: Promise<void>) { detailGate = gate; revision++; } };
 }
 
 async function openCode() {
@@ -100,6 +105,53 @@ async function openCode() {
 }
 
 describe('standalone cloud editor', () => {
+  it.each([
+    { mode: 'oidc', pilotEnabled: undefined, workspaceMemberId: 'm' },
+    { mode: 'oidc', pilotEnabled: false, workspaceMemberId: 'm' },
+    { mode: 'oidc', pilotEnabled: true, workspaceMemberId: undefined },
+    { mode: 'dev', pilotEnabled: true, workspaceMemberId: 'm' },
+  ] as const)('hides Pilot unless the member and server both enable it: %j', async session => {
+    const { requests } = setup({}, '/projects/p', 'en', {}, session);
+    await openCode();
+    expect(screen.queryByRole('button', { name: 'AI · Ask' })).toBeNull();
+    expect(requests.some(r => r.path.includes('/pilot/'))).toBe(false);
+  });
+
+  it('shows Pilot in the authenticated editor and preserves its reply across file changes without saving it', async () => {
+    const { requests } = setup({}, '/projects/p', 'en', {}, { workspaceMemberId: 'm', pilotEnabled: true });
+    fireEvent.click(await screen.findByRole('button', { name: 'AI · Ask' }));
+    expect(screen.getByText(/only the saved entry file/)).toBeTruthy();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Ask mode' }), { target: { value: 'Review the layout' } });
+    click('Send');
+    await screen.findByText('Try a two-column layout.');
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: markdown.path } });
+    await screen.findByText('Try a two-column layout.');
+    expect(requests.filter(r => r.path.includes('/pilot/'))).toEqual([expect.objectContaining({
+      method: 'POST', body: { requestId: expect.any(String), text: 'Review the layout' },
+    })]);
+    expect(requests.some(r => r.path.includes('/snapshot'))).toBe(false);
+  });
+
+  it('keeps the Pilot answer and draft while a remote revision waits for its manifest', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const { advance, requests } = setup({}, '/projects/p', 'en', {}, { workspaceMemberId: 'm', pilotEnabled: true });
+    fireEvent.click(await screen.findByRole('button', { name: 'AI · Ask' }));
+    const ask = () => screen.getByRole('textbox', { name: 'Ask mode' }) as HTMLTextAreaElement;
+    fireEvent.change(ask(), { target: { value: 'Review' } });
+    click('Send');
+    await screen.findByText('Try a two-column layout.');
+    fireEvent.change(ask(), { target: { value: 'Next question' } });
+    let release!: () => void;
+    advance(new Promise<void>(resolve => { release = resolve; }));
+    await act(() => vi.advanceTimersByTimeAsync(2500));
+    expect(screen.queryByRole('button', { name: 'AI · Ask' })).toBeNull();
+    await act(async () => { release(); });
+    await screen.findByRole('button', { name: 'AI · Ask' });
+    expect(screen.getByText('Try a two-column layout.')).toBeTruthy();
+    expect(ask().value).toBe('Next question');
+    expect(requests.filter(r => r.path.includes('/pilot/'))).toHaveLength(1);
+  });
+
   it('resolves OIDC and workspace before mounting the project and saving a pinned snapshot', async () => {
     const { requests } = setup({}, '/projects');
     fireEvent.click(await screen.findByText('Demo'));

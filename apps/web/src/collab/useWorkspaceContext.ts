@@ -38,7 +38,9 @@ import {
   advanceWorkspaceAccountGeneration,
   beginWorkspaceScopedRead,
   currentWorkspaceAccountGeneration,
+  isBrowserWorkspace,
   resetWorkspaceAccountGeneration,
+  workspaceScopeHeaders,
   workspaceIdentityCacheKey,
   type WorkspaceResourceReadIdentity,
 } from './workspace-identity';
@@ -556,8 +558,7 @@ function chooseWorkspaceForTab(
 // `personal/member` on this endpoint.
 function explicitWorkspaceHeaders(selection: WorkspaceDirectoryItem): Record<string, string> {
   return {
-    'x-od-workspace-id': selection.workspaceId,
-    'x-od-workspace-member-id': selection.workspaceMemberId,
+    ...workspaceScopeHeaders(selection),
     'x-od-workspace-type': selection.workspaceType,
     'x-od-workspace-role': selection.role,
     'x-od-workspace-lifecycle-state': selection.lifecycleState,
@@ -723,9 +724,10 @@ export function useWorkspaceContext(): WorkspaceContextState {
     if (options.markLoading && mountedRef.current) {
       setState((prev) => ({
         ...prev,
-        // Keep a resolved context visible to shell-only consumers while marking
-        // its workspace-owned data unsafe through identityChangePending.
-        loading: prev.context === null ? true : prev.loading,
+        // The desktop shell keeps the old label while revalidating. An OIDC
+        // cookie may now identify another account, so clear its label too.
+        context: isBrowserWorkspace(prev.context) ? null : prev.context,
+        loading: !prev.context || isBrowserWorkspace(prev.context) || prev.loading,
         resourceReadIdentity: null,
         identityChangePending: true,
       }));
@@ -755,10 +757,10 @@ export function useWorkspaceContext(): WorkspaceContextState {
         || requestEpochRef.current !== requestEpoch
         || workspaceContextRequestToken !== requestGeneration
       ) return;
-      // A dirty directory can arrive before the terminal member revocation.
-      // Keep a live tab's exact selection until its explicit transition: absence
-      // is neither proof of removal nor authority to choose another Workspace.
+      // Desktop invalidations can precede a terminal member revocation.
+      // Cloud reads the account directory from AMR on every refresh.
       const retainedSelection = requestedSelection && cachedWorkspaceContext
+        && !isBrowserWorkspace(cachedWorkspaceContext)
         && cachedWorkspaceContextGeneration === requestGeneration
         && cachedWorkspaceContext.workspaceId === requestedSelection.workspaceId
         && cachedWorkspaceContext.workspaceMemberId === requestedSelection.workspaceMemberId
@@ -1003,6 +1005,7 @@ export function useWorkspaceContext(): WorkspaceContextState {
       // acting tab WROTE keeps this idempotent across the many mounted consumers
       // that all hear the same storage event — they converge on one key, so one
       // change still costs one request.
+      clearBrowserWorkspaceSelection();
       advanceWorkspaceContextRequestToken(event.newValue);
       advanceWorkspaceAccountGeneration(event.newValue ?? 'storage');
       refreshAfterIdentityChange();
@@ -1145,6 +1148,7 @@ export function notifyWorkspaceContextRefresh(
     cachedWorkspaceContext = seed.context;
     cachedWorkspaceContextGeneration = workspaceContextRequestToken;
   } else {
+    clearBrowserWorkspaceSelection();
     advanceWorkspaceAccountGeneration(stamp);
     workspaceContextIdentityChangePending = true;
     seededWorkspaceContext = null;
@@ -1159,6 +1163,12 @@ export function notifyWorkspaceContextRefresh(
       // The in-window event is enough when localStorage is unavailable.
     }
   }
+}
+
+function clearBrowserWorkspaceSelection(): void {
+  if (!isBrowserWorkspace(cachedWorkspaceContext)) return;
+  cachedWorkspaceContext = null;
+  writeWorkspaceSelection(null);
 }
 
 function workspaceContextIdentity(context: WorkspaceCollabContext | null): string {
@@ -1330,7 +1340,10 @@ async function fetchWorkspaceBillingRead(
   scope: { workspaceId: string; workspaceMemberId: string },
 ): Promise<WorkspaceBillingResponse> {
   await ensureWorkspaceBillingInterestDeclared();
-  const res = await fetch(url, { cache: 'no-store', headers: workspaceBillingInterestHeaders(scope) });
+  const res = await fetch(url, {
+    cache: 'no-store',
+    headers: { ...workspaceScopeHeaders(scope), ...workspaceBillingInterestHeaders(scope) },
+  });
   if (!res.ok) {
     let code = `workspace_billing_http_${res.status}`;
     try {

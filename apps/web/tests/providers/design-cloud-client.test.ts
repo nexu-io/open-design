@@ -297,3 +297,89 @@ it('maps archive provenance without inferring it from mode', async () => {
   expect(normalizeArchiveProject(wire)).toMatchObject({ workspaceId, projectId: id, isImported: true, entryPath: 'a' });
   expect(normalizeArchiveProject({ ...wire, source_archive_key: null }).isImported).toBe(false);
 });
+
+describe('Pilot session scope', () => {
+  const pilotId = 'project+1';
+  const runs = '/api/design/projects/project%2B1/pilot/runs';
+  const input = { requestId: 'run+1', text: 'Edit the cover' };
+  const team = createDesignCloudClient(workspaceId, undefined, 'member');
+  const scopeHeaders = { 'x-od-workspace-id': workspaceId, 'x-od-workspace-member-id': 'member' };
+
+  it('uses the authenticated context member and pins it to project reads, writes and navigations', async () => {
+    const session = { mode: 'oidc', authenticated: true };
+    const context = { workspaceId, workspaceMemberId: 'member', lastActiveWorkspaceId: 'stale' };
+    send.mockResolvedValueOnce(Response.json(session)).mockResolvedValueOnce(Response.json({ context }));
+    expect(await resolveDesignCloudRuntime()).toEqual({ session, workspaceId, workspaceMemberId: 'member' });
+
+    send.mockImplementation(async () => Response.json({}));
+    await team.getProject(id);
+    expect(Object.fromEntries(new Headers(send.mock.lastCall![1]?.headers))).toEqual(scopeHeaders);
+    await team.saveSnapshot(id, { requestId: 'save', expectedRevision: 1 });
+    expect(Object.fromEntries(new Headers(send.mock.lastCall![1]?.headers))).toEqual({
+      ...scopeHeaders, 'content-type': 'application/json',
+    });
+    for (const path of [team.buildExportUrl(id, { format: 'zip' }), team.buildProjectFileUrl(id, 'cover.html')]) {
+      const params = new URL(path, 'https://example.test').searchParams;
+      expect(params.get('workspaceId')).toBe(workspaceId);
+      expect(params.get('workspaceMemberId')).toBe('member');
+    }
+  });
+
+  it('uses same-origin authenticated requests for start, polling and cancellation through the host', async () => {
+    const hostFetch = vi.fn<typeof fetch>(async () => Response.json({ requestId: input.requestId, state: 'running' }));
+    vi.spyOn(runtime, 'workbenchHost').mockReturnValue({ apiPrefix: '/design', fetch: hostFetch } as unknown as runtime.WorkbenchHost);
+    const { signal } = new AbortController();
+    expect(await team.startPilotRun(pilotId, input, signal)).toMatchObject({ state: 'running' });
+    await team.getPilotRun(pilotId, input.requestId, signal);
+    await team.cancelPilotRun(pilotId, input.requestId, signal);
+    expect(send).not.toHaveBeenCalled();
+    expect(hostFetch).toHaveBeenCalledTimes(3);
+    for (const [index, suffix, method, body] of [
+      [0, '', 'POST', input], [1, '/run%2B1', 'GET', undefined], [2, '/run%2B1/cancel', 'POST', {}],
+    ] as const) {
+      const [url, init] = hostFetch.mock.calls[index]!;
+      expect(url).toBe('/design' + runs + suffix);
+      expect(init).toMatchObject({ method, credentials: 'include', cache: 'no-store', mode: 'same-origin', redirect: 'error' });
+      expect(init?.signal).toBe(signal);
+      expect(Object.fromEntries(new Headers(init?.headers))).toEqual({
+        ...scopeHeaders, ...(body && { 'content-type': 'application/json' }),
+      });
+      expect(init?.body).toEqual(body && JSON.stringify(body));
+    }
+  });
+
+  it('does not inherit a different tab’s workspace during polling or after a denied request', async () => {
+    const personal = createDesignCloudClient('personal', undefined, 'second');
+    send.mockImplementation(async () => Response.json({ requestId: input.requestId, state: 'queued' }));
+    await team.startPilotRun(pilotId, input);
+    await personal.startPilotRun(pilotId, input);
+    send.mockResolvedValueOnce(Response.json({ error: 'WORKSPACE_FORBIDDEN' }, { status: 403 }));
+    await expect(team.getPilotRun(pilotId, input.requestId)).rejects.toMatchObject({ code: 'WORKSPACE_FORBIDDEN', status: 403 });
+    expect(send.mock.calls.map(([, init]) => Object.fromEntries(new Headers(init?.headers))['x-od-workspace-member-id']))
+      .toEqual(['member', 'second', 'member']);
+    expect(Object.fromEntries(new Headers(send.mock.lastCall![1]?.headers))).toEqual(scopeHeaders);
+  });
+
+  it('fails closed without a membership and rejects unrelated or malformed runs', async () => {
+    await expect(client.startPilotRun(pilotId, input)).rejects.toMatchObject({ code: 'WORKSPACE_FORBIDDEN' });
+    const dev = createDesignCloudClient(workspaceId, { userId: 'dev' }, 'member');
+    await expect(dev.startPilotRun(pilotId, input)).rejects.toMatchObject({ code: 'WORKSPACE_FORBIDDEN' });
+    await expect(team.getPilotRun(pilotId, '..')).rejects.toThrow(TypeError);
+    expect(send).not.toHaveBeenCalled();
+    for (const data of [{ state: 'completed', requestId: 'other' }, { state: 'unknown', requestId: input.requestId }]) {
+      send.mockResolvedValueOnce(Response.json(data));
+      await expect(team.getPilotRun(pilotId, input.requestId)).rejects.toMatchObject({ code: 'INVALID_PILOT_RUN' });
+    }
+  });
+
+  it('preserves request cancellation without issuing a remote cancel', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    send.mockImplementation(async (_url, init) => {
+      init?.signal?.throwIfAborted();
+      throw new Error('Expected an aborted signal');
+    });
+    await expect(team.getPilotRun(pilotId, input.requestId, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+});

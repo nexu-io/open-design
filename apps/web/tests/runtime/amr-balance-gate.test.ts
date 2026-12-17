@@ -244,6 +244,9 @@ describe('post-failure wallet display authority', () => {
       workspaceId: 'ws-team-a',
       workspaceMemberId: 'wm-a',
     })).resolves.toBeNull();
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('freshness=authoritative'), expect.objectContaining({
+      headers: { 'x-od-workspace-id': 'ws-team-a', 'x-od-workspace-member-id': 'wm-a' },
+    }));
   });
 
   it('does not substitute account zero for an unavailable team wallet', async () => {
