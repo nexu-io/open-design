@@ -15,7 +15,10 @@
 
 .row + div > * { margin-block-start: 8px; }
 .row span { flex: 1; font-size: 13px; }
-.row textarea, .row button {
+.row textarea {
+  flex: 1 1 12em;
+  min-inline-size: 0;
+  resize: vertical;
   font: inherit;
   color: inherit;
   background: var(--bg-panel, white);
@@ -23,10 +26,5 @@
   border-radius: 8px;
   padding: 6px 10px;
 }
-.row textarea { flex: 1 1 12em; min-inline-size: 0; resize: vertical; }
-.row button { cursor: pointer; }
-.row button:hover:enabled { border-color: currentColor; }
-.row button[type=submit] { background: var(--text, #222); color: var(--bg-panel, white); }
-.row :disabled { opacity: .55; cursor: default; }
 .scope { margin-block-end: 0; font-size: 13px; line-height: 1.5; }
 .reply { max-block-size: 20dvh; overflow: auto; white-space: pre-wrap; line-height: 1.55; }

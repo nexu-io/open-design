@@ -82,6 +82,28 @@ scoped to the original session and member. A removal blocks subsequent
 access, including after rejoining. The optional `usage` field describes
 the last model answer. Use AMR records to verify actual charges.
 
+### Cloud CLI
+
+A trusted caller that already owns an authenticated Cloud API session can
+supply a private, single-use file descriptor. Its JSON object contains
+`origin` (the exact HTTPS origin), `session` (the opaque Cloud session value),
+`workspaceId` and `workspaceMemberId`. The descriptor and the prompt input
+are separate. Use a fresh pipe per invocation, with the same session and
+member for all operations on a request. Never copy a browser profile, put
+credentials in arguments, or use AMR or Pilot service keys. The CLI does
+not log in, save credentials, follow redirects or call the local daemon.
+Plain HTTP is permitted only on a loopback IP for local tests.
+
+```sh
+# The embedding process provides FD 3. Use a unique ID for each new question.
+od pilot start "$project" "$request" --session-fd 3 --prompt-file - --json
+od pilot status "$project" "$request" --session-fd 3 --json
+od pilot cancel "$project" "$request" --session-fd 3 --json
+```
+
+After a lost response, query the original request ID before taking any
+further action. Cancellation does not reverse charges for work already done.
+
 ## Worker and MCP integration
 
 The running cloud service exposes `runtime.design.integration` to trusted

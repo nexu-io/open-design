@@ -1,3 +1,4 @@
+import { Button } from '@open-design/components';
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { cloudProjectAccess } from '../../collab/cloud-project';
 import { useI18n } from '../../i18n';
@@ -125,13 +126,13 @@ export function CloudPilotSession({ client, project, enabled, children }: Props)
     : null;
   const content = key && <section className={styles.pilot}>
     <div className={styles.row}>
-      <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
+      <Button type="button" variant="secondary" size="sm" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
         AI · {t('chat.mode.chat.label')}
-      </button>
+      </Button>
       <span role="status">{status}</span>
-      {active && <button type="button" disabled={!!pending} onClick={() => void request('cancel', run.requestId)}>
+      {active && <Button type="button" variant="secondary" size="sm" disabled={!!pending} onClick={() => void request('cancel', run.requestId)}>
         {t('common.cancel')}
-      </button>}
+      </Button>}
     </div>
     <div id={panelId} hidden={!open}>
       <p className={styles.scope} id={panelId + '-scope'}>{t('cloudPilot.scope')}</p>
@@ -140,9 +141,9 @@ export function CloudPilotSession({ client, project, enabled, children }: Props)
         {error === 'denied' ? t('chat.runError.title.readOnlyAccess')
           : error === 'quota' ? t('chat.amrBalanceGate.modelFunding')
           : error === 'refresh' ? t('designs.statusRefreshFailed') : t('designs.status.failed')}
-        {error === 'refresh' && run && <button type="button" onClick={() => void request('read', run.requestId)}>
+        {error === 'refresh' && run && <Button type="button" variant="secondary" size="sm" onClick={() => void request('read', run.requestId)}>
           {t('preview.retry')}
-        </button>}
+        </Button>}
       </div>}
       <form className={styles.row} onSubmit={event => {
         event.preventDefault();
@@ -153,7 +154,7 @@ export function CloudPilotSession({ client, project, enabled, children }: Props)
         <textarea rows={2} dir="auto" maxLength={32768} value={draft} disabled={disabled}
           aria-describedby={panelId + '-scope'} aria-label={t('chat.mode.chat.title')} placeholder={t('chat.mode.chat.query2')}
           onChange={event => setDraft(event.target.value)} />
-        <button type="submit" disabled={!canSend}>{t('chat.send')}</button>
+        <Button type="submit" variant="primary" size="sm" disabled={!canSend}>{t('chat.send')}</Button>
       </form>
     </div>
   </section>;

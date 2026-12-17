@@ -1,3 +1,4 @@
+import type { DesignPilotRun, DesignPilotStart } from '@open-design/contracts';
 import type { IncomingMessage } from 'node:http';
 import { validId } from '../auth/design-authorize.js';
 import { browserPilotCredential, type DesignPilotCredential } from '../auth/pilot.js';
@@ -13,19 +14,13 @@ export interface PilotRunInput {
   requestId: string;
 }
 
-const states = ['queued', 'running', 'completed', 'cancelled', 'failed'] as const;
+const states = ['queued', 'running', 'completed', 'cancelled', 'failed'] as const satisfies readonly DesignPilotRun['state'][];
 
-export interface PilotRunView {
-  requestId: string;
-  state: typeof states[number];
-  text?: string;
-  reason?: 'quota_exceeded';
-  usage?: { input: number; output: number; total: number; cost: number };
-}
+export type PilotRunView = DesignPilotRun;
 
 /** The service must verify project access and match the original binding on every read and cancellation. */
 export interface PilotHttpService {
-  start(input: PilotRunInput & { text: string }): Promise<PilotRunView>;
+  start(input: PilotRunInput & DesignPilotStart): Promise<PilotRunView>;
   get(input: PilotRunInput): Promise<PilotRunView>;
   cancel(input: PilotRunInput): Promise<PilotRunView>;
 }

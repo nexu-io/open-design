@@ -1,3 +1,4 @@
+import type { DesignPilotRun, DesignPilotStart } from '@open-design/contracts';
 import { workspaceScopeHeaders } from '../collab/workspace-identity';
 import { workbenchHost } from '../platform/hosted-runtime';
 
@@ -229,14 +230,7 @@ export interface DesignExportOptions {
   entryPath?: string;
 }
 
-export interface DesignPilotRun {
-  /** Final answer model metrics. Only the billing service can confirm a debit. */
-  usage?: { input: number; output: number; total: number; cost: number };
-  requestId: string;
-  state: 'queued' | 'running' | 'completed' | 'cancelled' | 'failed';
-  text?: string;
-  reason?: 'quota_exceeded';
-}
+export type { DesignPilotRun } from '@open-design/contracts';
 
 export interface DesignAuthSession {
   pilotEnabled?: boolean;
@@ -417,7 +411,7 @@ export function createDesignCloudClient(workspaceId: string, dev?: { userId: str
 
   return {
     workspaceId, workspaceMemberId,
-    startPilotRun: (id: string, input: { requestId: string; text: string }, signal?: AbortSignal) =>
+    startPilotRun: (id: string, input: DesignPilotStart, signal?: AbortSignal) =>
       pilot(id, input.requestId, 'start', signal, input.text),
     getPilotRun: (id: string, requestId: string, signal?: AbortSignal) => pilot(id, requestId, 'read', signal),
     cancelPilotRun: (id: string, requestId: string, signal?: AbortSignal) => pilot(id, requestId, 'cancel', signal),
