@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { computeProjectCapabilities, normalizeVisibility, type AuthorizeDesign, type DesignAuthContext } from '../contracts/auth.js';
 import { CloudError } from '../contracts/errors.js';
-import type { DesignProjectRecord, ManifestFileEntry, TransactionalDb } from '../db/types.js';
+import type { DesignProjectRecord, ManifestFileEntry, Queryable, TransactionalDb } from '../db/types.js';
 import { mapShelfErrorToCloudError, ShelfError, type ShelfClient } from '../shelf/client.js';
 import {
   ARCHIVE_QUOTAS, checkFileSize, invalid, validateArchiveManifest, validateArchivePath,
@@ -43,8 +43,12 @@ export interface ArchiveBlobInput extends ArchiveAccess {
   contentType?: string;
 }
 
+function canonicalFiles(files: readonly ManifestFileEntry[]) {
+  return [...files].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+}
+
 export function computeArchiveManifestHash(files: readonly ManifestFileEntry[]) {
-  const canonical = [...files].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
+  const canonical = canonicalFiles(files)
     .map(f => [f.path, validateDigest(f.blobSha256), f.sizeBytes, f.contentType ?? null]);
   return createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
 }
@@ -58,13 +62,13 @@ export function buildSourceArchiveKey(sourceProjectId: string, manifestSha256: s
 
 async function access(deps: ArchiveDependencies, { workspaceId, uploadToken }: ArchiveAccess) {
   const { context } = await deps.authorize({ operation: 'project.create', workspaceId });
-  function checkToken() {
+  async function checkToken(tx?: Queryable) {
     if (uploadToken !== undefined || (deps.requireUploadToken ?? !!deps.tokenStore)) {
       if (!deps.tokenStore || !uploadToken) throw new CloudError('UNAUTHORIZED', 'Archive upload token required');
-      deps.tokenStore.verifyToken(uploadToken, context);
+      await deps.tokenStore.verifyToken(uploadToken, context, tx);
     }
   }
-  checkToken();
+  await checkToken();
   return { context, checkToken, quotas: { ...ARCHIVE_QUOTAS, ...deps.quotas } };
 }
 
@@ -122,7 +126,7 @@ export async function uploadArchiveBlob(deps: ArchiveDependencies, input: Archiv
 
 async function storeBlob(
   deps: ArchiveDependencies, sha256: string, { body, contentType }: Pick<ArchiveBlobInput, 'body' | 'contentType'>,
-  quotas: ArchiveQuotas, checkToken: () => void, expectedSize?: number,
+  quotas: ArchiveQuotas, checkToken: () => Promise<void>, expectedSize?: number,
 ) {
   validateContentType(contentType);
   const hash = createHash('sha256');
@@ -136,7 +140,7 @@ async function storeBlob(
     hash.update(chunk);
     chunks.push(Buffer.from(chunk));
   }
-  checkToken();
+  await checkToken();
   if (expectedSize !== undefined && sizeBytes !== expectedSize) invalid('Archive blob size mismatch');
   if (hash.digest('hex') !== sha256) invalid('Archive blob SHA-256 mismatch');
   try {
@@ -149,7 +153,15 @@ async function storeBlob(
 
 export async function finalizeArchiveImport(deps: ArchiveDependencies, input: FinalizeArchiveInput) {
   const { context, files, sourceArchiveKey, quotas, checkToken } = await prepare(deps, input);
-  const entryPath = input.entryPath ?? 'index.html';
+  let entryPath = input.entryPath;
+  if (entryPath === undefined) {
+    entryPath = 'index.html';
+    if (input.projectMode === 'archived' && !files.some(file => file.path === entryPath)) {
+      const sorted = canonicalFiles(files);
+      entryPath = sorted.find(file => file.path.toLowerCase() === 'readme.md')?.path
+        ?? sorted.find(file => file.path === 'package.json')?.path ?? sorted[0]!.path;
+    }
+  }
   validateArchivePath(entryPath);
   if (!files.some(file => file.path === entryPath)) invalid('Entry path missing from archive');
   const projectMode = input.projectMode ?? 'editable';
@@ -169,7 +181,7 @@ export async function finalizeArchiveImport(deps: ArchiveDependencies, input: Fi
   const scopePath = `workspaces/${workspaceId}/projects/${projectId}`;
   const wireFiles = files.map(({ path, blobSha256, contentType }) =>
     ({ path, blobSha256, ...(contentType && { contentType }) }));
-  checkToken();
+  await checkToken();
   let created;
   try {
     if (deps.storage) {
@@ -177,7 +189,7 @@ export async function finalizeArchiveImport(deps: ArchiveDependencies, input: Fi
       for (const { blobSha256: sha256, sizeBytes, contentType } of files) {
         if (seen.has(sha256)) continue;
         seen.add(sha256);
-        checkToken();
+        await checkToken();
         if (await shelf.headBlob({ sha256 })) continue;
         const key = stagingKey(context, sha256);
         const metadata = await deps.storage.headObject(key);
@@ -209,7 +221,7 @@ export async function finalizeArchiveImport(deps: ArchiveDependencies, input: Fi
   const { projectId: shelfId, revision } = created;
   try {
     const project = await db.withTransaction(async tx => {
-      checkToken();
+      await checkToken(tx);
       const result = await tx.query<DesignProjectRecord>(
         `INSERT INTO design_projects
          (project_id, workspace_id, owner_app_user_id, owner_member_id, visibility, project_mode,
@@ -224,7 +236,7 @@ export async function finalizeArchiveImport(deps: ArchiveDependencies, input: Fi
           created_by_member_id, files_manifest) VALUES ($1,$2,$3,'import',$4,$5,$6,$7::jsonb)`,
         [versionId, projectId, revision, requestId, appUserId, workspaceMemberId, JSON.stringify(files)],
       );
-      checkToken();
+      await checkToken(tx);
       return result.rows[0]!;
     });
     return { status: 'imported' as const, sourceArchiveKey, project };
@@ -237,9 +249,13 @@ export async function finalizeArchiveImport(deps: ArchiveDependencies, input: Fi
   }
 }
 
-export async function deleteImportedCloudProject(deps: ArchiveDependencies, input: { workspaceId: string; projectId: string }) {
+export async function deleteImportedCloudProject(deps: ArchiveDependencies, input: ArchiveAccess & { projectId: string }) {
   const { workspaceId, projectId } = input;
   const { context } = await deps.authorize({ operation: 'workspace.read', workspaceId });
+  if (input.uploadToken !== undefined) {
+    if (!deps.tokenStore) throw new CloudError('UNAUTHORIZED', 'Invalid archive upload token');
+    await deps.tokenStore.verifyToken(input.uploadToken, context);
+  }
   const ids = [workspaceId, projectId];
   const where = 'workspace_id = $1 AND project_id = $2 AND source_archive_key IS NOT NULL AND deleted_at IS NULL';
   const { rows: [project] } = await deps.db.query<DesignProjectRecord>('SELECT * FROM design_projects WHERE ' + where, ids);

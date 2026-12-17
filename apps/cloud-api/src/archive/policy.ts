@@ -17,7 +17,7 @@ export function validateDigest(value: string) {
   return value.toLowerCase();
 }
 
-const sensitive = /^(?:\.env(?:\..*)?|\.git|\.ssh|.*\.(?:pem|key)|id_(?:rsa|ed25519).*|credentials\.json|\.npmrc|\.netrc)$/is;
+const sensitive = /^(?:\.env(?:[._].*|rc)?|\.git(?:-credentials)?|\.ssh|\.aws|\.azure|\.gcloud|\.kube|node_modules|\.DS_Store|.*\.(?:pem|key)|id_(?:rsa|ed25519|ecdsa|dsa).*|credentials\.json|\.npmrc|\.netrc)$/is;
 
 export function validateArchivePath(path: string) {
   if (typeof path !== 'string' || /[\\\p{Cc}]/u.test(path) || /^[a-z]:\//i.test(path)) {
