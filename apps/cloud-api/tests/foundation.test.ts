@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import type { Client, Pool } from 'pg';
 import { computeProjectCapabilities, normalizeVisibility, type DesignAuthContext } from '../src/contracts/auth.js';
 import { CloudError } from '../src/contracts/errors.js';
-import { migrate } from '../src/db/migrate.js';
+import { listMigrationFiles, migrate } from '../src/db/migrate.js';
 import { createPgDatabase } from '../src/db/types.js';
 import { ShelfClient, ShelfError, mapShelfErrorToCloudError } from '../src/shelf/client.js';
 import { createMockAuthorizeDesign } from './helpers/fake-auth.js';
@@ -28,9 +28,12 @@ test('default migrations apply design core once with external identities and sco
   const db = { query: query as Client['query'] };
   await migrate(db);
   await migrate(db);
-  assert.deepEqual([...versions], [
+  const files = await listMigrationFiles();
+  assert.deepEqual([...versions], files);
+  assert.deepEqual(files.slice(0, 7), [
     '0001_init.sql', '0002_auth_sessions.sql', '0003_design_core.sql',
     '0004_archive_upload_tokens.sql', '0005_design_project_moves.sql', '0006_pilot_runs.sql',
+    '0007_design_mcp_credentials.sql',
   ]);
   assert.equal(statements.filter(s => s === sql).length, 1);
   for (const [table, key] of Object.entries({

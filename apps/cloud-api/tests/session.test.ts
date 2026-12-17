@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { Client } from 'pg';
 import { digest } from '../src/auth/common.js';
 import { postgresSessions } from '../src/auth/session.js';
-import { migrate } from '../src/db/migrate.js';
+import { listMigrationFiles, migrate } from '../src/db/migrate.js';
 
 const migration = new URL('../migrations/0002_auth_sessions.sql', import.meta.url);
 
@@ -81,9 +81,12 @@ test('existing Domain 3 lanes adopt the new migration number without rebuilding 
     assert.deepEqual((await db.query(table)).rows, before);
     assert.equal((await db.query('SELECT * FROM design_auth_sessions')).rowCount, 0);
     const history = await db.query('SELECT version FROM opendesign_schema_migrations ORDER BY version');
-    assert.deepEqual(history.rows.map(row => row.version), [
-      '0001_init.sql', '0002_auth_sessions.sql', '0002_design_core.sql', '0003_design_core.sql',
+    const files = await listMigrationFiles();
+    assert.deepEqual(history.rows.map(row => row.version), [...files, '0002_design_core.sql'].sort());
+    assert.deepEqual(files.slice(0, 7), [
+      '0001_init.sql', '0002_auth_sessions.sql', '0003_design_core.sql',
       '0004_archive_upload_tokens.sql', '0005_design_project_moves.sql', '0006_pilot_runs.sql',
+      '0007_design_mcp_credentials.sql',
     ]);
   } finally {
     await db.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE');
