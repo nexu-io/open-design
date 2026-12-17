@@ -1,4 +1,5 @@
 import { pilotRuntime } from './pilot/runtime.js';
+import { withMcpRevocations } from './auth/mcp-credentials.js';
 import { createDesignIntegration } from './auth/integration.js';
 import { createDbArchiveUploadTokenStore } from './archive/tokens.js';
 import { timingSafeEqual } from 'node:crypto';
@@ -195,7 +196,8 @@ export function createRuntimeFromEnv(env: NodeJS.ProcessEnv): { design?: DesignR
   }
   return {
     design: {
-      db, bindAuthorize: bindRuntime(env, mode, db),
+      db: integration?.mcpCredentials ? withMcpRevocations(db) : db,
+      bindAuthorize: bindRuntime(env, mode, db),
       ...(integration && { integration }),
       ...(pilot && { pilotRuns: pilot.service }),
       ...(mode === 'dev' && { devBootstrap: true }),
