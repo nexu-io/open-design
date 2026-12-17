@@ -152,3 +152,25 @@ test('upgrading a Contract A lane preserves prior move and Pilot receipts and st
       await client.end();
     }
   });
+
+test('0008 follows prior migrations and only applies its request ledger once', async () => {
+  const name = '0008_design_mcp_requests.sql';
+  const files = await listMigrationFiles();
+  assert.ok(files.indexOf(name) > files.indexOf('0006_pilot_runs.sql'));
+  if (files.includes('0007_design_mcp_credentials.sql')) {
+    assert.equal(files[files.indexOf(name) - 1], '0007_design_mcp_credentials.sql');
+  }
+  const applied = new Set<string>();
+  let count = 0;
+  const query = async (sql: string, values: string[]) => {
+    if (sql.startsWith('INSERT INTO')) {
+      if (values[1] || applied.has(values[0]!)) return { rowCount: 0 };
+      applied.add(values[0]!);
+      return { rowCount: 1 };
+    }
+    if (sql.includes('CREATE TABLE design_mcp_requests')) count++;
+  };
+  await migrate({ query: query as Client['query'] });
+  await migrate({ query: query as Client['query'] });
+  assert.equal(count, 1);
+});

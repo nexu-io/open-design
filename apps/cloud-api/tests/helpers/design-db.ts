@@ -8,7 +8,7 @@ export function createSqlitePgDb(t: TestContext): TransactionalDb {
   const sql = new DatabaseSync(':memory:');
   t.after(() => sql.close());
   sql.exec('PRAGMA foreign_keys = ON;');
-  for (const migration of ['0003_design_core.sql', '0005_design_project_moves.sql']) {
+  for (const migration of ['0003_design_core.sql', '0005_design_project_moves.sql', '0008_design_mcp_requests.sql']) {
     sql.exec(readFileSync(new URL('../../migrations/' + migration, import.meta.url), 'utf8')
       .replaceAll('TIMESTAMPTZ', 'TEXT')
       .replaceAll('JSONB', 'TEXT')
@@ -16,14 +16,17 @@ export function createSqlitePgDb(t: TestContext): TransactionalDb {
       .replaceAll('NOW()', 'CURRENT_TIMESTAMP'));
   }
 
-  const dateCols = new Set(['created_at', 'updated_at', 'deleted_at', 'published_at', 'stopped_at']);
+  const dateCols = new Set(['created_at', 'updated_at', 'deleted_at', 'published_at', 'stopped_at', 'expires_at', 'replay_until', 'db_now']);
   const jsonCols = new Set(['files_manifest', 'anchor']);
-  const bigintCols = new Set(['head_revision', 'shelf_revision', 'source_revision', 'forked_from_revision']);
+  const bigintCols = new Set(['head_revision', 'shelf_revision', 'source_revision', 'forked_from_revision',
+    'verified_generation', 'verified_head', 'expected_revision', 'design_revision']);
 
   const adapter: TransactionalDb = {
     async query<R extends QueryResultRow>(text: string, values: readonly unknown[] = []) {
+      if (text.startsWith('SET LOCAL lock_timeout')) return { rows: [] as R[], rowCount: null };
       const args: unknown[] = [];
       const statement = text
+        .replaceAll('clock_timestamp()', "strftime('%Y-%m-%dT%H:%M:%fZ','now')")
         .replace(/\s+FOR\s+(UPDATE|SHARE)\b/gi, '')
         .replaceAll('::jsonb', '')
         .replaceAll('NOW()', 'CURRENT_TIMESTAMP')
@@ -45,7 +48,7 @@ export function createSqlitePgDb(t: TestContext): TransactionalDb {
           if (v === null || v === undefined) continue;
           if (jsonCols.has(k) && typeof v === 'string') row[k] = JSON.parse(v);
           else if (dateCols.has(k) && typeof v === 'string') row[k] = new Date(v.endsWith('Z') ? v : v + 'Z');
-          else if (bigintCols.has(k)) row[k] = String(v);
+          else if (bigintCols.has(k) || (k === 'generation' && statement.includes('design_mcp_requests'))) row[k] = String(v);
         }
         return row;
       });
