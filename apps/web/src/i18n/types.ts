@@ -1100,6 +1100,7 @@ export interface Dict {
   'settings.mcpDeeplinkInstallCursor': string;
   'settings.mcpMethodJson': string;
   'settings.mcpInstructionKiro': string;
+  'settings.mcpInstructionZcode': string;
   'settings.mcpInstructionCopilot': string;
   'settings.mcpInstructionAntigravity': string;
   'settings.mcpInstructionZed': string;

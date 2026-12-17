@@ -873,6 +873,7 @@ export const ja: Dict = {
   'settings.mcpDeeplinkInstallCursor': 'Cursor にインストール',
   'settings.mcpMethodJson': "JSON 設定",
   'settings.mcpInstructionKiro': '{path} を開き、このJSONをマージしてください。ワークスペースレベルの設定には .kiro/settings/mcp.json を使用します。',
+  'settings.mcpInstructionZcode': '{path} の mcp.servers に open-design のエントリをマージしてください。他の設定は変更せずに、ZCode を再起動してください。',
   'settings.mcpInstructionCopilot': 'コマンドパレット（{shortcut}）を開き、「MCP: Open User Configuration」を実行して、このJSONをマージしてください。ツールを表示するには、Copilot ChatがAgentモードである必要があります。',
   'settings.mcpInstructionAntigravity': 'Antigravity の場合：Agent パネルの「...」メニュー → MCP Servers → Manage MCP Servers → View raw config。この JSON をマージしてください。',
   'settings.mcpInstructionZed': 'Zedの設定（{shortcut}）を開き、これをトップレベルのオブジェクトにマージしてください。Zedは「mcpServers」ではなく「context_servers」を使用します。',
