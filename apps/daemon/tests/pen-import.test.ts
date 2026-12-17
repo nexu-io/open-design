@@ -304,6 +304,34 @@ describe('decodePenFile — components', () => {
     expect(find(result.document, 'use/hint')).toMatchObject({ type: 'TEXT', characters: 'Used' });
   });
 
+  it('composes descendant overrides for the same node across ref layers and enclosing instances', () => {
+    const result = decodePenFile(encode({
+      children: [
+        {
+          type: 'frame', id: 'base', reusable: true, layout: 'none',
+          children: [{ type: 'text', id: 'label', content: 'Base', fill: '#000000' }],
+        },
+        { type: 'ref', id: 'special', ref: 'base', reusable: true, descendants: { label: { content: 'Special' } } },
+        { type: 'ref', id: 'use', ref: 'special', descendants: { label: { fill: '#FF0000' } } },
+        {
+          type: 'frame', id: 'card', reusable: true, layout: 'none',
+          children: [{ type: 'ref', id: 'b', ref: 'special', descendants: { label: { fill: '#00FF00' } } }],
+        },
+        { type: 'ref', id: 'outer', ref: 'card', descendants: { 'b/label': { content: 'Outer' } } },
+        { type: 'ref', id: 'swap', ref: 'special', descendants: { label: { type: 'rectangle', width: 2, height: 2 } } },
+      ],
+    }));
+
+    const red = { r: 1, g: 0, b: 0, a: 1 };
+    expect(find(result.document, 'use/label')).toMatchObject({ type: 'TEXT', characters: 'Special' });
+    expect(find(result.document, 'use/label')?.fills?.[0]?.color).toEqual(red);
+    expect(find(result.document, 'outer/b/label')).toMatchObject({ type: 'TEXT', characters: 'Outer' });
+    expect(find(result.document, 'outer/b/label')?.fills?.[0]?.color).toEqual({ r: 0, g: 1, b: 0, a: 1 });
+    // An override with a `type` still replaces the node outright.
+    expect(find(result.document, 'swap/label')).toMatchObject({ type: 'RECTANGLE' });
+    expect(find(result.document, 'swap/label')?.characters).toBeUndefined();
+  });
+
   it('ends a cycle between reusable refs with a placeholder and a warning', () => {
     const result = decodePenFile(encode({
       children: [

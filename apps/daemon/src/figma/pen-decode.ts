@@ -267,10 +267,11 @@ export function decodePenFile(bytes: Uint8Array): PenDecodeResult {
 
     // Layers apply innermost first, so the instance's own properties, theme
     // and `descendants` win over those of the components it passes through.
-    // Overrides addressed to this instance from an enclosing one win over all.
+    // Overrides addressed to this instance from an enclosing one apply last.
     const merged: PenNode = { ...definition };
     let componentTheme: PenTheme = isRecord(definition.theme) ? { ...(definition.theme as PenTheme) } : {};
     const overrides = new Map<string, PenNode>();
+    const addOverride = (path: string, patch: PenNode) => overrides.set(path, composeOverride(overrides.get(path), patch));
     for (const layer of [...layers].reverse()) {
       for (const [key, value] of Object.entries(layer)) {
         if (!REF_OWN_KEYS.has(key)) merged[key] = value;
@@ -278,12 +279,12 @@ export function decodePenFile(bytes: Uint8Array): PenDecodeResult {
       if (isRecord(layer.theme)) componentTheme = { ...componentTheme, ...(layer.theme as PenTheme) };
       if (isRecord(layer.descendants)) {
         for (const [key, value] of Object.entries(layer.descendants)) {
-          if (isRecord(value)) overrides.set(`${relPath}/${key}`, value as PenNode);
+          if (isRecord(value)) addOverride(`${relPath}/${key}`, value as PenNode);
         }
       }
     }
     for (const [key, value] of ctx.overrides) {
-      if (key.startsWith(`${relPath}/`)) overrides.set(key, value);
+      if (key.startsWith(`${relPath}/`)) addOverride(key, value);
     }
     merged.reusable = false;
     merged.type = definition.type;
@@ -394,6 +395,13 @@ function blankJsonComments(text: string): string {
     }
   }
   return out + text.slice(copied);
+}
+
+/** One descendant override applied over another, as the format nests them: a
+ *  patch with a `type` replaces the node, any other patch updates the
+ *  properties the earlier override left. */
+function composeOverride(earlier: PenNode | undefined, patch: PenNode): PenNode {
+  return earlier && patch.type === undefined ? { ...earlier, ...patch } : patch;
 }
 
 function indexDefinitions(node: PenNode, out: Map<string, PenNode>): void {
