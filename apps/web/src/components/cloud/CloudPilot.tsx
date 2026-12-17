@@ -49,7 +49,7 @@ export function CloudPilotSession({ client, project, enabled, children }: Props)
   const [draft, setDraft] = useState('');
   const [run, setRun] = useState<DesignPilotRun>();
   const [pending, setPending] = useState<'start' | 'cancel'>();
-  const [error, setError] = useState<'refresh' | 'denied' | 'failed'>();
+  const [error, setError] = useState<'refresh' | 'denied' | 'failed' | 'quota'>();
   const operation = useRef<AbortController>();
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const active = run?.state === 'queued' || run?.state === 'running';
@@ -105,7 +105,7 @@ export function CloudPilotSession({ client, project, enabled, children }: Props)
       } else if ([401, 403, 404, 410].includes(status) || (action === 'start' && status >= 400 && status < 500)) {
         remember(key);
         setRun(undefined);
-        setError(status === 401 || status === 403 ? 'denied' : 'failed');
+        setError(status === 402 ? 'quota' : status === 401 || status === 403 ? 'denied' : 'failed');
       } else {
         // A dropped POST response does not prove failure. Resolve the same id
         // before allowing a second potentially billable operation.
@@ -120,7 +120,9 @@ export function CloudPilotSession({ client, project, enabled, children }: Props)
   const disabled = pending !== undefined || active || error === 'denied';
   const text = draft.trim();
   const canSend = !disabled && !!text && !text.includes('\0');
-  const status = pending ? t('common.loading') : run && !error ? t(statuses[run.state]) : null;
+  const status = pending ? t('common.loading') : run && !error
+    ? run.state === 'failed' && run.reason === 'quota_exceeded' ? t('chat.amrBalanceGate.modelFunding') : t(statuses[run.state])
+    : null;
   const content = key && <section className={styles.pilot}>
     <div className={styles.row}>
       <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
@@ -136,6 +138,7 @@ export function CloudPilotSession({ client, project, enabled, children }: Props)
       {run?.text && <div className={styles.reply} dir="auto">{run.text}</div>}
       {error && <div role="alert" className={styles.row}>
         {error === 'denied' ? t('chat.runError.title.readOnlyAccess')
+          : error === 'quota' ? t('chat.amrBalanceGate.modelFunding')
           : error === 'refresh' ? t('designs.statusRefreshFailed') : t('designs.status.failed')}
         {error === 'refresh' && run && <button type="button" onClick={() => void request('read', run.requestId)}>
           {t('preview.retry')}

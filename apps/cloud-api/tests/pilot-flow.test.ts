@@ -123,7 +123,8 @@ async function fixture(t: TestContext) {
     const cursor = sessionId + '.1';
     if (path === root + '/inputs') {
       assert.equal(url.searchParams.get('requestId'), inputId);
-      return Response.json({ requestId: inputId, state: remote.status, finalCursor: cursor });
+      return Response.json({ requestId: inputId, state: remote.status, finalCursor: cursor,
+        ...(remote.status === 'failed' && { reason: 'quota_exceeded', error: { message: 'private detail' } }) });
     }
     assert.equal(path, root + '/history');
     return Response.json({ items: [{ v: 1, cursor, type: 'assistant', text: 'Reviewed', usage }] });
@@ -245,4 +246,14 @@ test('funding denial cannot prevent stopping an already running input', { skip: 
   assert.equal(calls.filter(x => x.startsWith('DELETE ')).length, 1);
   assert.deepEqual((await pool.query('SELECT state, sealed_grant FROM design_pilot_runs')).rows,
     [{ state: 'failed', sealed_grant: null }]);
+});
+
+test('async quota rejection survives settlement and replay without exposing provider details', { skip: !database }, async t => {
+  const { request, base, remote, calls, grants } = await fixture(t);
+  remote.status = 'failed';
+  assert.equal((await request(base, { requestId: 'run', text: 'Review the layout' })).status, 200);
+  const result = { requestId: 'run', state: 'failed', reason: 'quota_exceeded' };
+  assert.deepEqual(await (await request(base + '/run')).json(), result);
+  assert.deepEqual(await (await request(base + '/run')).json(), result);
+  assert.equal(calls.filter(call => call === 'DELETE ' + grants + '/od_test').length, 1);
 });

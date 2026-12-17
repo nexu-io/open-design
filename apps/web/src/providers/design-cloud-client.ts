@@ -235,6 +235,7 @@ export interface DesignPilotRun {
   requestId: string;
   state: 'queued' | 'running' | 'completed' | 'cancelled' | 'failed';
   text?: string;
+  reason?: 'quota_exceeded';
 }
 
 export interface DesignAuthSession {

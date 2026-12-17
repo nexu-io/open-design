@@ -88,6 +88,7 @@ export function createPilotRuns({ access, store, client, context, locks, sealSec
   async function settle(run: PilotRun, lease: DesignPilotLease, status?: PilotStatus) {
     if (status) {
       const result = { requestId: run.binding.requestId, state: status.state,
+        ...(status.state === 'failed' && status.reason === 'quota_exceeded' && { reason: status.reason }),
         ...(status.state === 'completed' && { text: status.text, usage: status.usage }) };
       run = await store.update(run, { state: 'settling', sealedResult: seal(run, 'result', result) });
     }

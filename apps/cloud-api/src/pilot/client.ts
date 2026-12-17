@@ -11,6 +11,7 @@ export interface PilotProject {
 export interface PilotStatus {
   state: 'queued' | 'running' | 'completed' | 'cancelled' | 'failed';
   text?: string;
+  reason?: 'quota_exceeded';
   /** Model-reported usage of the final answer only. AMR owns settlement. */
   usage?: { input: number; output: number; total: number; cost: number };
   revisions?: Record<string, string>;
@@ -177,7 +178,10 @@ export function createPilotClient({ origin, fetcher = fetch }: { origin: string;
       const status = await request(token, root + '/inputs?' + new URLSearchParams({ requestId }), signal);
       if (status.requestId !== requestId) protocol();
       switch (status.state) {
-        case 'queued': case 'cancelled': case 'failed': return { state: status.state };
+        case 'queued': case 'cancelled': return { state: status.state };
+        case 'failed':
+          // Only expose a known category, never provider messages or arbitrary reason strings.
+          return status.reason === 'quota_exceeded' ? { state: 'failed', reason: 'quota_exceeded' } : { state: 'failed' };
         case 'processing': return { state: 'running' };
         case 'completed': {
           if (!identifier(status.finalCursor)) protocol();

@@ -19,6 +19,7 @@ export interface PilotRunView {
   requestId: string;
   state: typeof states[number];
   text?: string;
+  reason?: 'quota_exceeded';
   usage?: { input: number; output: number; total: number; cost: number };
 }
 
@@ -59,6 +60,7 @@ function publicRun(run: PilotRunView, requestId: string): PilotRunView {
     throw new CloudError('SERVICE_UNAVAILABLE', 'Invalid Pilot response');
   }
   return { requestId, state, ...(text !== undefined && { text }),
+    ...(state === 'failed' && run.reason === 'quota_exceeded' && { reason: run.reason }),
     ...(usage && { usage: { input: usage.input, output: usage.output, total: usage.total, cost: usage.cost } }) };
 }
 
