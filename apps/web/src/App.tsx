@@ -1,8 +1,9 @@
+import { resolveDesignCloudRuntime, designLoginUrl } from './providers/design-cloud-client';
 import { ReferralEntryProvider } from './components/ReferralEntry';
 import { WorkspaceRemovalBoundary } from './components/WorkspaceRemovalBoundary';
 import { homeAutoSendIdentity, type HomeRequestConcurrencyRejection } from './runtime/home-auto-send-identity';
 import { AmrConcurrencyDialog } from './components/AmrConcurrencyDialog';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { Button } from '@open-design/components';
@@ -979,6 +980,33 @@ function homeCreateFailureNotice(
     return t('entry.authExpiredBody');
   }
   return fallback;
+}
+
+const CloudWorkspace = lazy(() => import('./components/cloud/CloudWorkspace')
+  .then(({ CloudWorkspace }) => ({ default: CloudWorkspace })));
+
+// Resolve the browser lane before mounting any daemon-specific stores or onboarding.
+export function BrowserApp() {
+  const { t } = useI18n();
+  const [runtime, setRuntime] = useState<Awaited<ReturnType<typeof resolveDesignCloudRuntime>>>();
+  useEffect(() => {
+    let active = true;
+    void resolveDesignCloudRuntime().catch(() => null).then(value => {
+      if (active) setRuntime(value);
+    });
+    return () => { active = false; };
+  }, []);
+  if (runtime === undefined) return <div className="od-loading-shell">{t('common.loading')}</div>;
+  if (!runtime) return <App />;
+  if (!runtime.session.authenticated) {
+    return <div className="od-loading-shell"><a href={designLoginUrl(location.pathname + location.search)}>
+      {t('settings.amrSignIn')}
+    </a></div>;
+  }
+  if (!runtime.workspaceId) return <div role="alert">{t('fileViewer.publishFileContentUnavailable')}</div>;
+  return <Suspense fallback={<div className="od-loading-shell">{t('common.loading')}</div>}>
+    <CloudWorkspace key={runtime.workspaceId} workspaceId={runtime.workspaceId} />
+  </Suspense>;
 }
 
 export function App() {

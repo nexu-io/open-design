@@ -308,6 +308,86 @@ test('Domain 3 full closed-loop E2E over createApp + Contract A v1 bridge + real
   assert.equal(polled.json.capabilities.canFork, true);
   assert.equal(polled.json.capabilities.canStopShare, true);
 
+  const base = `/api/design/projects/${projectId}`;
+  const versions = base + '/versions?workspaceId=ws-team';
+  const file = base + '/file?workspaceId=ws-team&filePath=';
+  const reader = { user: 'u-bob' };
+
+  await t.test('version history is newest first, bounded, and preserves the write wire record', async () => {
+    const history = await call(versions, reader);
+    assert.equal(history.status, 200);
+    assert.equal(history.json.length, 2);
+    assert.deepEqual(history.json[0], snap.json.version);
+    assert.equal(history.json[1].version_id, v1Id);
+    assert.equal(history.json[1].shelf_revision, '1');
+    assert.deepEqual((await call(versions + '&limit=1', reader)).json, [snap.json.version]);
+    assert.deepEqual((await call(versions + '&limit=100', reader)).json, history.json);
+    for (const value of ['', '0', '-1', '1.5', '101', '1e2', '1&limit=2']) {
+      const bad = await call(versions + '&limit=' + value, reader);
+      assert.equal(bad.status, 400);
+      assert.equal(bad.json.error.code, 'INVALID_ARGUMENT');
+    }
+  });
+
+  await t.test('both reads enforce project access, workspace scope and preview isolation', async () => {
+    for (const url of [versions, file + 'index.html']) {
+      assert.equal((await call(url)).status, 401);
+      assert.equal((await call(url, { user: 'unknown' })).status, 404);
+      assert.equal((await call(url.replace(projectId, 'missing'), reader)).status, 404);
+      assert.equal((await call(url.replace('ws-team', 'ws-bob-personal'), reader)).status, 404);
+      const before = authBindings;
+      const blocked = await call(url, { ...reader, host: 'preview.opendesign.test' });
+      assert.equal(blocked.status, 403);
+      assert.equal(blocked.json.error, 'PREVIEW_ORIGIN_ISOLATED');
+      assert.equal(authBindings, before);
+    }
+  });
+
+  await t.test('file reads pin bytes and headers to head or a specific historical manifest', async () => {
+    const head = await call(file + 'assets%2Fhero.svg', reader);
+    assert.equal(head.status, 200);
+    assert.deepEqual(head.buffer, Buffer.from(svg));
+    assert.equal(head.headers['x-design-revision'], '2');
+    assert.equal(head.headers['content-type'], 'image/svg+xml');
+    assert.equal(head.headers['cache-control'], 'private, no-store, no-transform');
+    assert.match(String(head.headers['content-security-policy']), /sandbox/);
+    const pinned = await call(file + 'index.html&versionId=' + v1Id, reader);
+    assert.equal(pinned.status, 200);
+    assert.match(pinned.text, /Selected work/);
+    assert.equal(pinned.headers['x-design-revision'], '1');
+    assert.equal(pinned.headers['content-type'], 'text/html');
+    for (const target of ['style.css', 'index.html&versionId=missing', 'assets/hero.svg&versionId=' + v1Id]) {
+      const missing = await call(file + target, reader);
+      assert.equal(missing.status, 404);
+      assert.equal(missing.json.error.code, 'NOT_FOUND');
+    }
+    for (const path of ['', '/index', 'a\\b', 'a\0b', '.', '..', 'a/./b', 'a/../b', 'a//b']) {
+      const bad = await call(file + encodeURIComponent(path), reader);
+      assert.equal(bad.status, 400);
+      assert.equal(bad.json.error.code, 'INVALID_ARGUMENT');
+    }
+  });
+
+  await t.test('disconnect after first bytes aborts the open Shelf read', { timeout: 5000 }, async sub => {
+    let onAbort!: () => void;
+    const aborted = new Promise<void>(resolve => { onAbort = resolve; });
+    sub.mock.method(shelf, 'readFileStream', ({ signal }: { signal: AbortSignal }) => {
+      signal.addEventListener('abort', onAbort, { once: true });
+      return {
+        status: 'ok', revision: '2', etag: 'test',
+        stream: new ReadableStream({ start(controller) { controller.enqueue(Uint8Array.of(1)); } }),
+      };
+    });
+    const req = request({ host: '127.0.0.1', port, path: file + 'index.html', headers: { 'x-test-user': reader.user } });
+    req.end();
+    const [res] = await once(req, 'response') as [IncomingMessage];
+    assert.equal(res.statusCode, 200);
+    const [chunk] = await once(res, 'data');
+    assert.deepEqual(chunk, Buffer.of(1));
+    res.destroy();
+    await aborted;
+  });
+
   // 3. Team read-only collaboration: comments & cross-workspace zero-copy Fork (OPEND-7363)
   const bobWriteAttempt = await call(`/api/design/projects/${projectId}/snapshot`, {
     method: 'POST',
@@ -412,6 +492,18 @@ test('Domain 3 full closed-loop E2E over createApp + Contract A v1 bridge + real
   });
   assert.equal(zipExport.status, 200);
   assert.equal(zipExport.buffer.subarray(0, 4).toString('binary'), 'PK\x03\x04');
+
+  await t.test('read-only members can read head and see a 410 for collected history', async () => {
+    const { rows: [row] } = await db.query<DesignProjectRecord>(
+      'SELECT * FROM design_projects WHERE project_id = $1', [projectId],
+    );
+    shelf.purgeRevision(row!.shelf_project_id, '1');
+    const gone = await call(file + 'index.html&versionId=' + v1Id, reader);
+    assert.equal(gone.status, 410);
+    assert.equal(gone.json.error.code, 'REVISION_GC_PURGED');
+    assert.equal((await call(file + 'index.html', reader)).headers['x-design-revision'], '4');
+    assert.equal((await call(versions, reader)).json.length, 4);
+  });
 
   // Team admin Bob executes emergency share.stop while workspace is read_only -> immediate 410 on preview host!
   const stopped = await call(`/api/design/projects/${projectId}/publication`, {

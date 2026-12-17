@@ -1,0 +1,45 @@
+.workspace, .home {
+  height: 100dvh;
+  color: var(--text, #202124);
+  background: var(--bg-panel, #fff);
+  font-size: 14px;
+}
+.workspace { display: flex; flex-direction: column; }
+.workspace > header { flex: none; min-height: 48px; height: auto; padding: 8px 16px; flex-wrap: wrap; gap: 8px; }
+.workspace :global(.app-chrome-actions) { flex-wrap: wrap; }
+.workspace strong { overflow-wrap: anywhere; }
+.home { padding: 5vh max(6vw, 20px); overflow: auto; }
+.home h2 { margin: 36px 0 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 16px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.home .row { justify-content: space-between; }
+.home button, .row button, .row select, .panel button, .panel input, .notice button {
+  border-radius: 8px; border: 1px solid var(--border, #8885); padding: 6px 10px;
+  background: var(--bg-panel, white); color: inherit; font: inherit; cursor: pointer;
+  max-width: 100%; overflow-wrap: anywhere;
+}
+.grid button { text-align: start; padding: 24px; min-height: 110px; }
+.grid small { display: block; margin-top: 10px; opacity: .7; }
+.home button:hover, .row button:hover, .panel button:hover { border-color: currentColor; }
+.row button:disabled, .panel button:disabled { opacity: .45; cursor: default; }
+.row button[aria-pressed=true], .row .primary, .panel button[aria-current=true] {
+  background: var(--text, #222); color: var(--bg-panel, white);
+}
+.editor { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
+.toolbar { padding: 10px 16px; border-block: 1px solid var(--border, #8885); }
+.toolbar select { max-inline-size: min(300px, 70vw); text-overflow: ellipsis; }
+.fill { flex: 1; }
+.notice { padding: 10px 16px; background: #e3a42324; overflow-wrap: anywhere; }
+.body { display: flex; flex: 1; min-height: 260px; }
+.surface { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.surface iframe, .source, .surface img { border: none; width: 100%; flex: 1; min-height: 0; object-fit: contain; background: white; }
+.source { color: inherit; background: transparent; padding: 18px; resize: none; font: 500 14px/1.65 ui-monospace, monospace; tab-size: 2; }
+.panel { overflow: auto; padding: 16px; width: min(340px, 45%); border-inline-start: 1px solid var(--border, #8885); }
+.panel > button { display: block; width: 100%; margin-block: 6px; }
+.panel :global(.chrome-unified-panel) { display: flex; flex-direction: column; width: auto; height: auto; gap: 12px; }
+.panel input { width: 100%; cursor: text; }
+.panel p { overflow-wrap: anywhere; }
+@media (max-width: 660px) {
+  .body { flex-direction: column-reverse; }
+  .panel { width: 100%; max-height: 42vh; border-block-end: 1px solid var(--border, #8885); }
+}
