@@ -5,7 +5,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import test, { type TestContext } from 'node:test';
 import type { Pool } from 'pg';
 import { createApp } from '../src/app.js';
-import { finalizeArchiveImport, negotiateArchiveImport } from '../src/archive/index.js';
+import { createMemoryUploadTokenStore, finalizeArchiveImport, negotiateArchiveImport } from '../src/archive/index.js';
 import { createProbes } from '../src/health.js';
 import type { ArchiveDependencies } from '../src/archive/index.js';
 import { createPgDesignDatabase, createRuntimeAuthorizer, createRuntimeFromEnv } from '../src/runtime.js';
@@ -120,6 +120,8 @@ test('runtime mounts design routes only with DB and Shelf, including dev denial 
   t.after(runtime.close);
   assert(await runtime.design!.shelf.headBlob({ sha256: 'a'.repeat(64) }));
   const base = await listen(t, createApp(undefined, createProbes({}), runtime.design));
+  assert(runtime.design!.tokenStore);
+  assert.equal(runtime.design!.requireUploadToken, false);
   const url = base + '/api/design/templates';
   assert.equal((await fetch(url)).status, 200);
   assert.equal((await fetch(url, { headers: { 'x-dev-auth': 'deny' } })).status, 403);
@@ -187,4 +189,30 @@ test('archive signs a scoped staging key and verifies size and digest before imp
   body = 'hello';
   assert.equal((await finalizeArchiveImport(deps, input)).status, 'imported');
   assert.equal(await shelf.headBlob({ sha256 }), true);
+});
+
+test('archive issuance requires authenticated project creation and bounds the ticket lifetime', async t => {
+  const runtime = createRuntimeFromEnv({ ...dev, ...configured });
+  t.after(runtime.close);
+  const base = await listen(t, createApp(undefined, createProbes({}), {
+    ...runtime.design!, tokenStore: createMemoryUploadTokenStore(),
+  }));
+  const url = base + '/api/workspaces/w/archives/tokens';
+  const issue = (headers: Record<string, string>, body = '') => fetch(url, { method: 'POST', headers, body });
+  assert.equal((await issue({ 'x-dev-unauthenticated': '1' })).status, 401);
+  assert.equal((await issue({ 'x-dev-role': 'viewer' })).status, 403);
+  assert.equal((await issue({}, '{"ttlSeconds":"60"}')).status, 400);
+  for (const [role, body, ttl] of [
+    ['owner', '', 900], ['editor', '{"ttlSeconds":1}', 60], ['editor', '{"ttlSeconds":8000}', 3600],
+  ] as const) {
+    const before = Date.now();
+    const response = await issue({ 'x-dev-role': role }, body);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    const ticket = await response.json();
+    assert.match(ticket.uploadToken, /^[\w-]{43}$/);
+    assert.equal(ticket.ttlSeconds, ttl);
+    const issuedAt = Date.parse(ticket.expiresAt) - ttl * 1000;
+    assert(issuedAt >= before && issuedAt <= Date.now());
+  }
 });

@@ -115,6 +115,8 @@ test('visibility is workspace scoped, including for admins and team owners', asy
   assert.equal(project.visibility, 'team');
   const [shared] = await listWorkspaceProjects(bob, { workspaceId });
   assert.equal(shared?.isOwner, false);
+  assert.equal(shared?.isImported, false);
+  assert.equal((await getProjectDetail(bob, project)).isImported, false);
   assert.equal(shared?.projectMode, 'editable');
   assert.deepEqual((await getProjectDetail(bob, project)).capabilities, {
     canWrite: false, canComment: true, canExport: true, canFork: true, canRestoreVersion: false,

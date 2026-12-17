@@ -256,7 +256,7 @@ test('HTTP roundtrip handles uploads, errors, revocation and cloud-only delete',
   const { deps } = setup();
   deps.tokenStore = createMemoryUploadTokenStore();
   deps.quotas = { maxFileBytes: 5 };
-  const token = deps.tokenStore.issueToken(context);
+  const token = await deps.tokenStore.issueToken(context);
   const server = createServer(async (req, res) => {
     if (!await handleArchiveRequest(req, res, deps)) res.writeHead(404).end();
   });
@@ -284,5 +284,71 @@ test('HTTP roundtrip handles uploads, errors, revocation and cloud-only delete',
   assert.equal(result.status, 'imported');
   assert.ok((await call('tokens/revoke')).revoked);
   assert.equal((await call('negotiate', 'POST', json, 401)).error.code, 'UNAUTHORIZED');
-  assert.ok((await call('projects/' + result.project.project_id, 'DELETE')).deleted);
+  await call('projects/' + result.project.project_id, 'DELETE', undefined, 401);
+  const deletion = await fetch(url + 'projects/' + result.project.project_id, { method: 'DELETE' });
+  assert.equal(deletion.status, 200);
+  assert.ok((await deletion.json()).deleted);
+});
+
+test('archive policy rejects nested secrets and generated paths without blocking source names', async () => {
+  const { deps } = setup();
+  for (const name of ['node_modules/react/index.js', '.aws/credentials', '.KUBE/config', '.envrc', '.env_test',
+    'id_ecdsa', 'id_dsa.pub', '.DS_Store', '.azure/config', '.gcloud/config', '.git-credentials']) {
+    const manifest = { ...input, files: [{ ...file, path: 'dir/' + name }] };
+    await assert.rejects(negotiateArchiveImport(deps, manifest), { code: 'INVALID_ARGUMENT' });
+    await assert.rejects(finalizeArchiveImport(deps, { ...manifest, projectMode: 'archived' }), { code: 'INVALID_ARGUMENT' });
+  }
+  await negotiateArchiveImport(deps, { ...input, files: ['src/environment.ts', 'env.ts'].map(path => ({ ...file, path })) });
+});
+
+test('only archived projects infer a non-HTML entry and explicit choices always win', async () => {
+  const { deps } = setup();
+  await uploadArchiveBlob(deps, blob);
+  const paths = ['src/Card.tsx', 'assets/logo.svg', 'package.json', 'ReadMe.MD', 'index.html'];
+  const files = paths.map(path => ({ ...file, path }));
+  for (const [count, expected] of [[2, paths[1]], [3, paths[2]], [4, paths[3]], [5, paths[4]]] as const) {
+    const result = await finalizeArchiveImport(deps, { ...input, projectMode: 'archived', files: files.slice(0, count) });
+    assert.equal(result.project.entry_path, expected);
+  }
+  await assert.rejects(finalizeArchiveImport(deps, { ...input, files: files.slice(0, 2) }), { status: 400 });
+  const archive = { ...input, sourceProjectId: 'explicit', projectMode: 'archived' as const, files };
+  for (const entryPath of ['../bad', 'missing']) {
+    await assert.rejects(finalizeArchiveImport(deps, { ...archive, entryPath }), { status: 400 });
+  }
+  assert.equal((await finalizeArchiveImport(deps, { ...archive, entryPath: 'src/Card.tsx' })).project.entry_path, 'src/Card.tsx');
+});
+
+test('optional tickets preserve session imports and reject invalid headers on every stage', async t => {
+  const { deps } = setup();
+  let now = 0;
+  const store = createMemoryUploadTokenStore(() => now);
+  deps.tokenStore = store;
+  deps.requireUploadToken = false;
+  const server = createServer((req, res) => { void handleArchiveRequest(req, res, deps); });
+  server.listen(0, '127.0.0.1');
+  t.after(() => { server.close(); });
+  await once(server, 'listening');
+  const address = server.address();
+  assert(address && typeof address !== 'string');
+  const base = 'http://127.0.0.1:' + address.port + '/api/workspaces/ws/archives/';
+  function send(route: string, token?: string) {
+    const put = route.startsWith('blobs/');
+    return fetch(base + route, {
+      method: put ? 'PUT' : 'POST',
+      headers: token === undefined ? {} : { 'x-archive-upload-token': token },
+      body: put ? body : JSON.stringify(input),
+    });
+  }
+  const expired = store.issueToken(context, 1);
+  const wrong = store.issueToken({ ...context, appUserId: 'another' });
+  now++;
+  for (const token of [undefined, 'invalid', expired, wrong]) {
+    const response = await send('tokens/revoke', token);
+    assert.equal(response.status, 401);
+    assert.equal((await response.json()).error.code, 'UNAUTHORIZED');
+  }
+  for (const stage of ['negotiate', 'blobs/' + sha256, 'finalize']) {
+    assert.equal((await send(stage, 'invalid')).status, 401);
+    assert.equal((await send(stage)).status, 200);
+  }
 });

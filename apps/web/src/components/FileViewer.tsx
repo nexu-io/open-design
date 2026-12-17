@@ -1,3 +1,6 @@
+import { DeleteImportedCopy } from './cloud/DeleteImportedCopy';
+import { migrationCopy } from './cloud/migration-copy';
+import { navigate as navigateCloud } from '../router';
 import { CloudDocument } from './cloud/CloudDocument';
 import { editorCopy } from './cloud/editor-copy';
 import editorStyles from './cloud/CloudEditor.module.css';
@@ -20843,6 +20846,8 @@ export function CloudFileViewer(props: CloudEditorProps) {
   const { controller, state, cloud: { project, client }, fileName, onReload } = props;
   const { projectId, capabilities, currentVersionId, headRevision, filesManifest } = project;
   const { t, locale } = useI18n();
+  const archived = project.projectMode === 'archived';
+  const copy = migrationCopy[locale];
   const [conflict, busy, purged] = editorCopy[locale];
   const [panel, setPanel] = useState<CloudPanel>();
   const [history, setHistory] = useState<DesignVersionRecord[]>();
@@ -20898,18 +20903,24 @@ export function CloudFileViewer(props: CloudEditorProps) {
   ] as const;
 
   return <section className={editorStyles.editor}>
+    {archived && <div className={`${editorStyles.row} ${editorStyles.notice}`} data-testid="archived-project-banner">
+      <strong>{copy.banner}</strong>
+      {capabilities.canExport && <button type="button" data-testid="archived-download-zip-button"
+        disabled={pending} onClick={() => download('zip')}>{copy.zip}</button>}
+      <DeleteImportedCopy client={client} project={project} onDeleted={() => navigateCloud({ kind: 'home', view: 'projects' })} />
+    </div>}
     <div className={`${editorStyles.toolbar} ${editorStyles.row}`}>
       <select aria-label={t('settings.skillsFiles')} value={path ?? ''} disabled={dirty || pending}
         onChange={event => { onSelectFile(event.target.value); setError(''); }}>
-        {manifest.map(file => <option key={file.path} value={file.path}>{file.path}</option>)}
+        {manifest.map(file => <option key={file.path} value={file.path}>{file.path}{archived && ` · ${file.sizeBytes} B · ${file.contentType || 'application/octet-stream'}`}</option>)}
       </select>
       <button aria-pressed={!source} onClick={() => setSource(false)}>{t('common.preview')}</button>
       <button aria-pressed={source} onClick={() => setSource(true)}>{t('fileViewer.source')}</button>
-      {path && /\.html?$/i.test(path) && <button aria-pressed={panel === 'inspect'}
+      {!archived && path && /\.html?$/i.test(path) && <button aria-pressed={panel === 'inspect'}
         onClick={() => { setSource(false); toggle('inspect'); }}>{t('manualEdit.title')}</button>}
       <span className={editorStyles.fill} />
       {dirty && <small>{t('sketch.tooltipDirty')}</small>}
-      {tabs.map(([name, label]) => <button key={name} aria-pressed={panel === name}
+      {tabs.filter(([name]) => !archived || name !== 'share').map(([name, label]) => <button key={name} aria-pressed={panel === name}
         onClick={() => toggle(name)}>{label}</button>)}
     </div>
     {ahead && <div role="alert" className={editorStyles.notice}>{conflict} <button onClick={onReload}>{t('fileViewer.reload')}</button></div>}
@@ -20927,7 +20938,7 @@ export function CloudFileViewer(props: CloudEditorProps) {
     <div className={editorStyles.body}>
       {path && <CloudDocument key={JSON.stringify([path, versionId, version ? 'history' : headRevision])}
         {...props} path={path} manifest={manifest} versionId={versionId} historical={!!version}
-        inspect={panel === 'inspect'} />}
+        inspect={!archived && panel === 'inspect'} />}
       {panel && panel !== 'inspect' && <aside className={editorStyles.panel}>
         {panel === 'versions' && <>
           {!history && t('fileViewer.versions.loading')}
@@ -20939,10 +20950,11 @@ export function CloudFileViewer(props: CloudEditorProps) {
           </button>)}
         </>}
         {panel === 'export' && cloudExportMenuItems(capabilities).map(({ format, visible, enabled }) =>
-          visible && <button key={format} disabled={!enabled || pending} onClick={() => {
+          visible && (!archived || (format === 'html' && /\.html?$/i.test(project.entryPath)) || format === 'zip') &&
+          <button key={format} disabled={!enabled || pending} onClick={() => {
             if (format === 'html' || format === 'zip') download(format);
           }}>{format.toUpperCase()}</button>)}
-        {panel === 'share' && <ShareTab t={t} cloudShare={{
+        {!archived && panel === 'share' && <ShareTab t={t} cloudShare={{
           client, projectId, capabilities, currentRevision: headRevision, currentVersionId,
         }} copyShareLink={async url => { await navigator.clipboard.writeText(url); return true; }} />}
       </aside>}

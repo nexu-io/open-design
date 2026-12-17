@@ -6,7 +6,7 @@ import {
   type ArchiveDependencies, type FinalizeArchiveInput,
 } from './service.js';
 
-async function readManifest(req: IncomingMessage) {
+async function readObject<T extends object>(req: IncomingMessage, empty?: T): Promise<T> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
@@ -14,9 +14,10 @@ async function readManifest(req: IncomingMessage) {
     if (size > 4 * 1024 * 1024) throw new CloudError('PAYLOAD_TOO_LARGE', 'Archive metadata too large');
     chunks.push(chunk);
   }
+  if (!size && empty) return empty;
   try {
     const body = JSON.parse(Buffer.concat(chunks).toString());
-    if (body && typeof body === 'object' && !Array.isArray(body)) return body as FinalizeArchiveInput;
+    if (body && typeof body === 'object' && !Array.isArray(body)) return body as T;
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
   }
@@ -36,7 +37,7 @@ function segment(value: string) {
 
 // The host supplies request-scoped authorization. Desktop tokens are separate from the session.
 export async function handleArchiveRequest(req: IncomingMessage, res: ServerResponse, deps: ArchiveDependencies) {
-  const match = /^\/api\/workspaces\/([^/]+)\/archives\/(negotiate|finalize|tokens\/revoke|blobs\/[^/]+|projects\/[^/]+)$/
+  const match = /^\/api\/workspaces\/([^/]+)\/archives\/(negotiate|finalize|tokens|tokens\/revoke|blobs\/[^/]+|projects\/[^/]+)$/
     .exec(req.url?.split('?')[0] ?? '');
   if (!match) return false;
   const route = match[2]!;
@@ -50,9 +51,26 @@ export async function handleArchiveRequest(req: IncomingMessage, res: ServerResp
     const token = req.headers['x-archive-upload-token'];
     if (Array.isArray(token)) invalid('Expected one upload token');
     const access = { workspaceId, ...(token !== undefined && { uploadToken: token }) };
+    if (req.method === 'POST' && route === 'tokens') {
+      const { context } = await deps.authorize({ operation: 'project.create', workspaceId });
+      if (!deps.tokenStore) throw new CloudError('SERVICE_UNAVAILABLE', 'Upload tokens unavailable');
+      if (token !== undefined) await deps.tokenStore.verifyToken(token, context);
+      const { ttlSeconds: requested = 900 } = await readObject<{ ttlSeconds?: unknown }>(req, {});
+      if (typeof requested !== 'number' || !Number.isFinite(requested)) return invalid('Invalid token TTL');
+      const ttlSeconds = Math.max(60, Math.min(3600, Math.trunc(requested)));
+      const expiresAt = new Date(Date.now() + ttlSeconds * 1000).toISOString();
+      const uploadToken = await deps.tokenStore.issueToken(context, ttlSeconds * 1000);
+      return send(200, { uploadToken, expiresAt, ttlSeconds });
+    }
     if (req.method === 'POST' && (route === 'negotiate' || route === 'finalize')) {
-      const body = await readManifest(req);
-      const input = { ...body, ...access };
+      const { sourceProjectId, files, title, entryPath, projectMode, visibility } =
+        await readObject<FinalizeArchiveInput>(req);
+      const input = {
+        ...access, sourceProjectId, files, title,
+        ...(entryPath !== undefined && { entryPath }),
+        ...(projectMode !== undefined && { projectMode }),
+        ...(visibility !== undefined && { visibility }),
+      };
       return send(200, route === 'negotiate'
         ? await negotiateArchiveImport(deps, input)
         : await finalizeArchiveImport(deps, input));
@@ -67,12 +85,11 @@ export async function handleArchiveRequest(req: IncomingMessage, res: ServerResp
     if (req.method === 'POST' && route === 'tokens/revoke') {
       const { context } = await deps.authorize({ operation: 'workspace.read', workspaceId });
       if (!token || !deps.tokenStore) throw new CloudError('UNAUTHORIZED', 'Archive upload token required');
-      deps.tokenStore.verifyToken(token, context);
-      deps.tokenStore.revokeToken(token);
+      await deps.tokenStore.revokeToken(token, context);
       return send(200, { revoked: true });
     }
     if (req.method === 'DELETE' && route.startsWith('projects/')) {
-      return send(200, await deleteImportedCloudProject(deps, { workspaceId, projectId: segment(route.slice(9)) }));
+      return send(200, await deleteImportedCloudProject(deps, { ...access, projectId: segment(route.slice(9)) }));
     }
     return false;
   } catch (error) {

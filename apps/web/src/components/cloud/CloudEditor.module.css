@@ -43,3 +43,62 @@
   .body { flex-direction: column-reverse; }
   .panel { width: 100%; max-height: 42vh; border-block-end: 1px solid var(--border, #8885); }
 }
+
+.migration {
+  margin: auto;
+  inline-size: min(36rem, 94vw);
+  max-block-size: 90dvh;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg-panel);
+  color: var(--text);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.migration::backdrop { background: color-mix(in srgb, var(--text) 35%, transparent); }
+.migration h2 { margin: 0; font-size: 1.25rem; }
+.migration section { margin-block: 20px; }
+.migration label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 6px;
+  text-align: start;
+  white-space: normal;
+}
+.migration label > span, .migration input[type="number"] { min-width: 0; }
+.migration input[type="checkbox"], .migration input[type="radio"] {
+  width: auto;
+  margin: 0;
+  flex: 0 0 auto;
+}
+.migration fieldset, .migration legend {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  white-space: normal;
+}
+.migration fieldset { margin-inline: 0; padding: 12px; }
+.migration button { white-space: normal; height: auto; }
+.migration .item > button { display: block; text-align: start; }
+.migration progress { max-inline-size: 100%; }
+.item { padding-block: 10px; border-block-end: 1px solid var(--border); }
+.card { display: flex; flex-direction: column; min-width: 0; gap: 6px; }
+.card > button { min-width: 0; white-space: normal; }
+.card > button:first-child {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  height: auto;
+  padding: 16px;
+}
+.card > button:first-child > * { max-width: 100%; min-width: 0; }
+.card small { margin-top: 0; }
+.card > button + button { min-height: auto; padding: 8px; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.badge { min-width: 0; border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; }
+.row.notice button { border-radius: 999px; }

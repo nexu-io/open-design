@@ -193,6 +193,16 @@ describe('workspace and project requests', () => {
     check(project + '/file' + scope + '&filePath=index.html&versionId=v1');
   });
 
+  it('forwards explicit dev credentials on ZIP downloads without an upload ticket', async () => {
+    const api = createDesignCloudClient(workspaceId, { userId: 'reader', role: 'viewer' });
+    send.mockResolvedValueOnce(new Response('zip'));
+    await api.downloadExport(id, { format: 'zip', versionId: 'v1' });
+    check(project + '/export' + scope + '&format=zip&versionId=v1');
+    expect(send.mock.lastCall?.[1]?.headers).toEqual({
+      'x-dev-user-id': 'reader', 'x-dev-workspace-id': workspaceId, 'x-dev-role': 'viewer',
+    });
+  });
+
   it('leaves the download stream untouched and forwards cancellation', async () => {
     const response = new Response('html');
     send.mockResolvedValueOnce(response);
@@ -245,4 +255,41 @@ describe('cloud failures', () => {
     await expect(client.getProject(id)).rejects.toMatchObject({ code: 'UNAUTHORIZED', status: 401 });
     await expect(client.getProject(id)).rejects.toMatchObject({ code: 'HTTP_ERROR', retryable: true, applied: false });
   });
+});
+
+it('scopes archive operations and keeps signed storage PUTs free of credentials and dev headers', async () => {
+  const api = createDesignCloudClient(workspaceId, { userId: 'dev' });
+  const root = '/api/workspaces/w%20%261/archives';
+  const auth = { uploadToken: 'secret' };
+  const input = { sourceProjectId: id, files: [] };
+  send.mockImplementation(async () => Response.json(auth));
+  expect(await api.issueArchiveUploadToken({ ttlSeconds: 60 })).toEqual(auth);
+  expect(send.mock.lastCall).toMatchObject([root + '/tokens', { method: 'POST', body: '{"ttlSeconds":60}' }]);
+  await api.negotiateArchive(input, auth);
+  expect(send.mock.lastCall).toMatchObject([root + '/negotiate', { headers: { 'x-archive-upload-token': 'secret' } }]);
+  const bytes = new Uint8Array([0, 255]);
+  await api.uploadArchiveBlob(id, bytes, auth);
+  expect(send.mock.lastCall).toMatchObject([root + '/blobs/p%2F1', {
+    method: 'PUT', credentials: 'include', body: bytes.buffer,
+    headers: { 'x-dev-user-id': 'dev', 'x-dev-workspace-id': workspaceId, 'x-archive-upload-token': 'secret' },
+  }]);
+  const presignedUrl = 'https://storage.example/put?sig=123';
+  await api.uploadArchiveBlob(id, bytes, { ...auth, presignedUrl, contentType: 'image/png' });
+  expect(send.mock.lastCall).toEqual([presignedUrl, {
+    credentials: 'omit', method: 'PUT', body: bytes.buffer, headers: { 'Content-Type': 'image/png' },
+  }]);
+  await api.finalizeArchive({ ...input, title: 'Copy' }, auth);
+  expect(send.mock.lastCall).toMatchObject([root + '/finalize', { method: 'POST', headers: { 'x-archive-upload-token': 'secret' } }]);
+  await api.revokeArchiveUploadToken('secret');
+  expect(send.mock.lastCall).toMatchObject([root + '/tokens/revoke', { headers: { 'x-archive-upload-token': 'secret' } }]);
+  await api.deleteImportedCloudProject(id);
+  expect(send.mock.lastCall).toMatchObject([root + '/projects/p%2F1', { method: 'DELETE' }]);
+});
+
+it('maps archive provenance without inferring it from mode', async () => {
+  const { normalizeArchiveProject } = await import('../../src/providers/design-cloud-client');
+  const wire = { project_id: id, project_mode: 'editable' as const, workspace_id: workspaceId, entry_path: 'a',
+    head_revision: '2', current_version_id: null, source_archive_key: 'key', title: 'Copy', created_at: '', updated_at: '' };
+  expect(normalizeArchiveProject(wire)).toMatchObject({ workspaceId, projectId: id, isImported: true, entryPath: 'a' });
+  expect(normalizeArchiveProject({ ...wire, source_archive_key: null }).isImported).toBe(false);
 });

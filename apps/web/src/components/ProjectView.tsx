@@ -2189,14 +2189,15 @@ export function CloudProjectView({ viewer: Viewer, projectAuthorizationKey, ...p
   viewer: React.ComponentType<CloudEditorProps>;
 }) {
   const { client, project, onForkSuccess } = props.cloud;
-  const { projectId, capabilities, currentVersionId } = project;
+  const { projectId, currentVersionId } = project;
+  const capabilities = cloudProjectAccess(project);
   const comments = useCloudComments({
     client, projectId, canComment: capabilities.canComment, authorityKey: projectAuthorizationKey,
   });
   return <main className={editorStyles.workspace}>
     <AppChromeHeader showTrafficSpace={false} onBack={() => navigate({ kind: 'home', view: 'projects' })}
-      fork={{ client, projectId, sourceVersionId: currentVersionId, canFork: capabilities.canFork,
-        canWrite: !cloudProjectAccess(project).viewerOnly, onForkSuccess }}
+      fork={project.projectMode === 'archived' ? undefined : { client, projectId, sourceVersionId: currentVersionId, canFork: capabilities.canFork,
+        canWrite: !capabilities.viewerOnly, onForkSuccess }}
       actions={<CloudProjectActions {...props.cloud} header comments={comments} />}>
       <strong dir="auto">{project.title}</strong>
     </AppChromeHeader>
