@@ -1,3 +1,4 @@
+import { isBrowserWorkspace } from '../collab/workspace-identity';
 import { requestAmrModelCatalog } from '../runtime/amr-funding-feedback';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, Dispatch, SetStateAction } from 'react';
@@ -1726,11 +1727,14 @@ export function SettingsDialog({
     onAmrLoginStatusChange?.(amrCardStatus);
   }, [amrCardStatus, onAmrLoginStatusChange]);
 
+  // A browser session's default wallet may belong to a different tab.
+  const requiresWorkspaceWallet = workspaceContext?.workspaceType === 'team'
+    || isBrowserWorkspace(workspaceContext) || amrCardStatus?.authFlow === 'browser_oidc';
   const refreshAmrWalletSnapshot = useCallback(async (options: { refresh?: boolean } = {}) => {
     // The wallet endpoint is account-scoped. Until the selected workspace is
     // known, fetching it can race a Team context read and briefly put personal
     // money (or a personal auth error) on the Team card.
-    if (workspaceContextLoading || workspaceContext?.workspaceType === 'team') {
+    if (workspaceContextLoading || requiresWorkspaceWallet) {
       setAmrWalletSnapshot(null);
       setAmrWalletReady(false);
       return;
@@ -1739,7 +1743,7 @@ export function SettingsDialog({
     const next = await fetchAmrWalletSnapshot(options);
     setAmrWalletSnapshot(next);
     setAmrWalletReady(true);
-  }, [workspaceContext?.workspaceType, workspaceContextLoading]);
+  }, [requiresWorkspaceWallet, workspaceContextLoading]);
 
   useEffect(() => {
     const hasAmrAgent = agents.some((agent) => agent.id === 'amr' && agent.available);
@@ -1773,7 +1777,7 @@ export function SettingsDialog({
       !hasAmrAgent ||
       !amrCardSignedIn ||
       workspaceContextLoading ||
-      workspaceContext?.workspaceType === 'team'
+      requiresWorkspaceWallet
     ) {
       setAmrWalletSnapshot(null);
       setAmrWalletReady(false);
@@ -1795,7 +1799,7 @@ export function SettingsDialog({
     amrCardStatus?.profile,
     amrCardStatus?.user?.id,
     amrCardStatus?.user?.email,
-    workspaceContext?.workspaceType,
+    requiresWorkspaceWallet,
     workspaceContextLoading,
   ]);
 
@@ -4786,20 +4790,18 @@ export function SettingsDialog({
                             amrWalletVisible && workspaceBalanceUsd
                               ? formatVelaBalanceUsd(workspaceBalanceUsd)
                               : null;
-                          const amrCardIsTeam =
-                            workspaceContext?.workspaceType === 'team';
                           const amrCardBalanceLabel =
                             isAmrAgent &&
                             active &&
                             amrCardSignedIn &&
                             !workspaceContextLoading
-                              ? amrCardIsTeam
+                              ? requiresWorkspaceWallet
                                 ? amrWorkspaceBalance
                                 : amrWorkspaceBalance ?? amrStatusBalance ?? amrWalletBalance
                               : null;
                           const amrCardBalanceReady =
                             !workspaceContextLoading &&
-                            (amrCardIsTeam
+                            (requiresWorkspaceWallet
                               ? Boolean(workspaceBillingResponse) || Boolean(amrWorkspaceBalance)
                               : amrWalletReady || Boolean(amrCardBalanceLabel));
                           // vela's `account.plan` is ACCOUNT-scoped, so a member
@@ -5001,7 +5003,7 @@ export function SettingsDialog({
                                                   balance: amrCardBalanceLabel,
                                                   loadingLabel: t('common.loading'),
                                                   ready: amrCardBalanceReady,
-                                                  snapshot: amrCardIsTeam ? null : amrWalletSnapshot,
+                                                  snapshot: requiresWorkspaceWallet ? null : amrWalletSnapshot,
                                                   unavailableLabel: t('settings.amrWalletUnavailable'),
                                                 })}
                                               </span>

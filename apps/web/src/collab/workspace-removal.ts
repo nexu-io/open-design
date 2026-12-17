@@ -1,3 +1,4 @@
+import { isBrowserWorkspace } from './workspace-identity';
 import { useSyncExternalStore } from 'react';
 import type { WorkspaceCollabContext, WorkspaceContextChangedSsePayload } from '@open-design/contracts';
 
@@ -5,6 +6,7 @@ export interface WorkspaceRemovalNotice {
   workspaceId: string;
   workspaceMemberId: string;
   workspaceName: string;
+  browser?: boolean;
 }
 let notice: WorkspaceRemovalNotice | null = null;
 const listeners = new Set<() => void>();
@@ -23,7 +25,7 @@ export function recordWorkspaceRemoval(
     || removal.workspaceId !== context.workspaceId
     || removal.workspaceMemberId !== context.workspaceMemberId) return false;
   if (notice && notice.workspaceId === removal.workspaceId && notice.workspaceMemberId === removal.workspaceMemberId) return true;
-  notice = { ...removal, workspaceName: context.workspaceName || context.workspaceId };
+  notice = { ...removal, ...(isBrowserWorkspace(context) && { browser: true }), workspaceName: context.workspaceName || context.workspaceId };
   listeners.forEach(listener => listener());
   return true;
 }

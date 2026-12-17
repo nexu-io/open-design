@@ -1,0 +1,183 @@
+import type { WorkspaceCollabContext, WorkspaceDirectoryItem, WorkspaceDirectoryResponse } from '@open-design/contracts';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { workspaceScopeHeaders } from '../../collab/workspace-identity';
+import { workbenchHost } from '../../platform/hosted-runtime';
+import {
+  DesignCloudApiError, getDesignAuthSession, logoutDesignSession, type DesignAuthSession as Session,
+} from '../../providers/design-cloud-client';
+
+type Runtime = { session: Session; context: WorkspaceCollabContext | null };
+type Selection = Pick<WorkspaceDirectoryItem, 'workspaceId' | 'workspaceMemberId'>;
+const selectionKey = 'od.cloud.workspace.v1';
+const logoutKey = 'od.cloud.logout.v1';
+
+function clearAccount() {
+  try {
+    sessionStorage.removeItem(selectionKey);
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith('od.pilot.v1:')) sessionStorage.removeItem(key);
+    }
+  } catch { /* A storage-restricted tab has no persisted selection. */ }
+}
+
+function restore(revision: string): Selection | undefined {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(selectionKey) ?? 'null');
+    if (!saved) return;
+    if (saved.revision !== revision) clearAccount();
+    else if (saved.workspaceId?.trim() && saved.workspaceMemberId?.trim()) return saved;
+  } catch { /* Malformed and unavailable storage are both cache misses. */ }
+}
+
+async function request(path: string, init: RequestInit = {}) {
+  const host = workbenchHost();
+  const options: RequestInit = { credentials: 'include', cache: 'no-store', ...init };
+  const response = await (host ? host.fetch(host.apiPrefix + path, options) : fetch(path, options));
+  if (!response.ok) throw new DesignCloudApiError(response.status, 'WORKSPACE_REQUEST_FAILED', path, false, false);
+  return response.json();
+}
+
+export async function cloudDirectory(signal?: AbortSignal) {
+  const data: WorkspaceDirectoryResponse = await request('/api/workspace/directory?refresh=1', { signal });
+  return data.items.filter(row => row.memberStatus === 'active' && row.lifecycleState !== 'deleted'
+    && row.lifecycleState !== 'deleting' && row.workspaceMemberId?.trim() && row.workspaceId?.trim());
+}
+
+async function verify(selection?: Selection, signal?: AbortSignal): Promise<WorkspaceCollabContext | null> {
+  const { context } = await request('/api/workspace/context', {
+    signal, headers: selection ? workspaceScopeHeaders(selection) : undefined,
+  });
+  if (selection && (!context || context.workspaceId !== selection.workspaceId
+    || context.workspaceMemberId !== selection.workspaceMemberId || context.memberStatus !== 'active'
+    || context.lifecycleState === 'deleted' || context.lifecycleState === 'deleting')) {
+    throw new DesignCloudApiError(403, 'WORKSPACE_FORBIDDEN', 'Workspace membership changed', false, false);
+  }
+  return context;
+}
+
+export function useCloudWorkspaceSession() {
+  const [runtime, setRuntime] = useState<Runtime | null>();
+  const [failed, setFailed] = useState(false);
+  const current = useRef<Runtime | null>();
+  const epoch = useRef(0);
+  const cloud = useRef(false);
+
+  const publish = useCallback((value: Runtime | null) => {
+    current.current = value;
+    setFailed(false);
+    setRuntime(value);
+    if (!value || value.session.mode !== 'oidc') return;
+    const { session: { credentialRevision: revision }, context } = value;
+    if (!context) { clearAccount(); return; }
+    if (!revision || !context.workspaceMemberId) return;
+    try {
+      const { workspaceId, workspaceMemberId } = context;
+      sessionStorage.setItem(selectionKey, JSON.stringify({ revision, workspaceId, workspaceMemberId }));
+    } catch { /* Keep the verified in-memory selection in this tab. */ }
+  }, []);
+
+  const refresh = useCallback(async () => {
+    const generation = ++epoch.current;
+    const previous = current.current;
+    try {
+      const session: Session | null = await getDesignAuthSession();
+      if (generation !== epoch.current) return;
+      if (!session) {
+        if (cloud.current) throw new Error('Cloud session unavailable');
+        publish(null);
+        return;
+      }
+      cloud.current = true;
+      if (!session.authenticated) { publish({ session, context: null }); return; }
+      const revision = session.mode === 'oidc' && session.credentialRevision;
+      if (previous && previous.session.credentialRevision !== session.credentialRevision) {
+        clearAccount();
+        setRuntime(undefined);
+        current.current = undefined;
+      }
+      const selected = revision ? current.current?.context ?? restore(revision) : undefined;
+      let context: WorkspaceCollabContext | null;
+      try {
+        context = await verify(selected);
+      } catch (cause) {
+        if (generation !== epoch.current) return;
+        if (!(cause instanceof DesignCloudApiError && cause.status === 403 && revision)) throw cause;
+        // A removed membership can invalidate even the session's restart default.
+        publish({ session, context: null });
+        const personal = (await cloudDirectory()).find(row => row.workspaceType === 'personal');
+        if (!personal || generation !== epoch.current) return;
+        context = await verify(personal);
+      }
+      if (generation !== epoch.current) return;
+      if (revision && (!context?.workspaceMemberId || context.memberStatus !== 'active')) {
+        publish({ session, context: null });
+        return;
+      }
+      publish({ session, context });
+    } catch (cause) {
+      if (generation !== epoch.current) return;
+      if (cause instanceof DesignCloudApiError && cause.status === 401 && previous?.session.mode === 'oidc') {
+        publish({ session: { authenticated: false, mode: 'oidc' }, context: null });
+        return;
+      }
+      // A temporary outage must not unmount an editor with unsaved changes.
+      if (!current.current?.context) setFailed(true);
+    }
+  }, [publish]);
+
+  const oidc = runtime?.session.mode === 'oidc';
+  useEffect(() => {
+    void refresh();
+    return () => { epoch.current++; };
+  }, [refresh]);
+  useEffect(() => {
+    if (!oidc) return;
+    const onFocus = () => { if (!document.hidden) void refresh(); };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== logoutKey || event.newValue !== current.current?.session.credentialRevision) return;
+      epoch.current++;
+      publish({ session: { authenticated: false, mode: 'oidc' }, context: null });
+    };
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('pageshow', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('pageshow', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [oidc, refresh, publish]);
+
+  const select = useCallback(async (target: Selection, signal?: AbortSignal) => {
+    const session = current.current?.session;
+    if (!session?.authenticated || session.mode !== 'oidc') throw new Error('No active account');
+    const generation = ++epoch.current;
+    const context = await verify(target, signal);
+    if (signal?.aborted || generation !== epoch.current) throw new Error('Selection superseded');
+    publish({ session, context });
+  }, [publish]);
+
+  const logout = useCallback(async () => {
+    const session = current.current?.session;
+    if (!session) return;
+    const revision = session.credentialRevision;
+    if (revision && session.mode === 'oidc') {
+      try {
+        await request('/api/integrations/vela/logout', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ expectedCredentialRevision: revision }),
+        });
+      } catch (error) { void refresh(); throw error; }
+    } else await logoutDesignSession();
+    if (current.current?.session.credentialRevision !== revision) return;
+    epoch.current++;
+    publish({ session: { mode: session.mode, authenticated: false }, context: null });
+    if (revision) {
+      try { localStorage.setItem(logoutKey, revision); } catch { /* Other tabs revalidate on focus. */ }
+    }
+  }, [publish, refresh]);
+
+  return { runtime, failed, refresh, select, logout };
+}

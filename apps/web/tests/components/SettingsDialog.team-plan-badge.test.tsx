@@ -254,3 +254,11 @@ describe('Settings CLI card — the personal ladder is untouched', () => {
     },
   );
 });
+
+it('keeps a cloud personal wallet unavailable when only account money is known', async () => {
+  const context = { ...workspaceContext({ workspaceType: 'personal' }), authFlow: 'browser_oidc' };
+  await renderCliTab({ context, accountPlan: 'free' });
+  expect(await planPill()).toBe('free');
+  expect(document.body.textContent).not.toContain('210.00');
+  expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).startsWith('/api/integrations/vela/wallet'))).toBe(false);
+});

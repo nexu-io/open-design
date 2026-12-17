@@ -9,7 +9,7 @@ import type { CloudMigrationAdapter } from '../../../src/providers/cloud-migrati
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-function setup(offline = false) {
+function setup(offline = false, onOpenTarget?: (workspaceId: string, projectId: string) => Promise<void>) {
   const account = { desktopEmail: 'a@example.org', cloudEmail: 'b@example.org', matched: false, localProjectCount: 2 };
   const check = vi.fn().mockResolvedValue(account);
   if (offline) check.mockRejectedValueOnce(new Error());
@@ -30,7 +30,7 @@ function setup(offline = false) {
       const sourceProjectId = partial ? 'a' : 'b';
       onProgress?.(50, 'Demo');
       return { ok: !partial, failedIds: partial ? ['b'] : [], uploadedIds: [sourceProjectId],
-        migratedItems: [{ ...first, sourceProjectId, id: 'cloud-' + sourceProjectId, editable: true,
+        migratedItems: [{ ...first, sourceProjectId, id: 'cloud-' + sourceProjectId, editable: true, workspaceId: onOpenTarget ? 'destination' : 'w',
           sourceLabel: 'Desktop', migratedAt: '', workspaceName: 'Mine' }] };
     }),
     setLocalSoftHide: vi.fn().mockResolvedValue(undefined),
@@ -39,7 +39,7 @@ function setup(offline = false) {
   };
   const completed = vi.fn();
   render(<I18nProvider initial="zh-CN"><DesktopMigrationModal adapter={adapter} workspaceId="w"
-    onClose={vi.fn()} onCompleted={completed} /></I18nProvider>);
+    onClose={vi.fn()} onCompleted={completed} onOpenTarget={onOpenTarget} /></I18nProvider>);
   return { adapter, completed };
 }
 
@@ -90,4 +90,21 @@ it('provides migration and archive copy in every supported locale', () => {
     expect(Object.values(migrationCopy[locale]).every(value => value.trim())).toBe(true);
     if (locale !== 'en') expect(migrationCopy[locale].start).not.toBe(migrationCopy.en.start);
   }
+});
+
+it('hands a different import destination to the tab-local selector', async () => {
+  const open = vi.fn(async () => {});
+  setup(false, open);
+  await screen.findByTestId('migration-account');
+  click('confirm-account');
+  click('next');
+  await screen.findByTestId('migration-file-b-index.html');
+  click('file-b-index.html');
+  click('next');
+  click('upload');
+  await screen.findByTestId('migration-retry-failed');
+  click('retry-failed');
+  await screen.findByTestId('migration-open-cloud-b');
+  click('open-cloud-b');
+  await waitFor(() => expect(open).toHaveBeenCalledWith('destination', 'cloud-b'));
 });

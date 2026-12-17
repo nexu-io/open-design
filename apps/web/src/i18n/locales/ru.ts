@@ -2405,6 +2405,7 @@ export const ru: Dict = {
   'chat.activeFileEditingLabel': 'Редактирование',
   'chat.activeFilePlaceholder': 'Попросите OpenDesign изменить {file}...',
   'chat.designArtifactsShowMore': 'Показать еще {count} файлов дизайна',
+  'cloudPilot.scope': 'ИИ отвечает только на основе сохранённого входного файла. Он не может изменять файлы проекта.',
   'chat.mode.chat.label': 'Спросить',
   'chat.mode.chat.title': 'Режим вопросов',
   'chat.mode.chat.summary': 'Для быстрых ответов, правок, планирования и обсуждения без обязательного создания дизайн-артефакта.',

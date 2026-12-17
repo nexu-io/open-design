@@ -237,6 +237,11 @@ function rewriteConfirmedRef(
 }
 
 function appendAssetRefSuffix(url: string, suffix: string): string {
+  // Data URLs already pin the bytes. A cache query would become part of the SVG document.
+  if (url.startsWith('data:image/svg+xml,') && suffix.startsWith('?')) {
+    const hash = suffix.indexOf('#');
+    return hash < 0 ? url : url + suffix.slice(hash);
+  }
   if (!suffix) return url;
   if (suffix.startsWith('#')) return `${url}${suffix}`;
   if (!suffix.startsWith('?') || !url.includes('?')) return `${url}${suffix}`;

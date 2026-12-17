@@ -2490,6 +2490,7 @@ export const zhCN: Dict = {
   "chat.activeFileEditingLabel": "编辑中",
   "chat.activeFilePlaceholder": "让 OpenDesign 修改 {file}...",
   "chat.designArtifactsShowMore": "再显示 {count} 个设计文件",
+  "cloudPilot.scope": "AI 只读取已保存的入口文件来回答问题，不会修改项目文件。",
   "chat.mode.chat.label": "提问",
   "chat.mode.chat.title": "Ask 模式",
   "chat.mode.chat.summary":

@@ -7,6 +7,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 FROM base AS deps
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY apps/cloud-api/package.json apps/cloud-api/
+COPY packages/contracts/package.json packages/contracts/
+COPY packages/release/package.json packages/release/
 RUN corepack enable
 # The secret contains the internal registry URL. Keep public packages on npm.
 RUN --mount=type=secret,id=npm_registry --mount=type=tmpfs,target=/run/config \
@@ -16,11 +18,6 @@ RUN --mount=type=secret,id=npm_registry --mount=type=tmpfs,target=/run/config \
       export NPM_CONFIG_USERCONFIG=/run/config/npmrc; \
     fi; \
     pnpm --filter @open-design/cloud-api install --ignore-scripts --frozen-lockfile
-
-FROM deps AS build
-COPY apps/cloud-api/tsconfig.json apps/cloud-api/
-COPY apps/cloud-api/src apps/cloud-api/src
-RUN pnpm --filter @open-design/cloud-api build
 
 FROM deps AS production
 # A second install over the build tree leaves dev packages in pnpm's virtual store.
@@ -51,6 +48,13 @@ RUN pnpm --filter '@open-design/web^...' --workspace-concurrency=4 --if-present 
     test -s apps/web/out/index.html && \
     find apps/web/out -type f -name '*.map' -delete && \
     chmod -R a+rX apps/web/out
+
+FROM deps AS build
+# Reuse the shared declarations compiled for the web client. No runtime dependency.
+COPY --from=web /app/packages/contracts/dist packages/contracts/dist
+COPY apps/cloud-api/tsconfig.json apps/cloud-api/
+COPY apps/cloud-api/src apps/cloud-api/src
+RUN pnpm --filter @open-design/cloud-api build
 
 FROM base AS api
 ENV NODE_ENV=production HOME=/tmp TMPDIR=/tmp

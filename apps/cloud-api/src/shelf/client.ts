@@ -209,12 +209,12 @@ export class ShelfClient {
   }
 
   async createProject({ requestId, title, scopePath, files = [], wireFiles = [] }: {
-    requestId: string; title: string; scopePath: string;
+    requestId: string; title: string; scopePath?: string;
     files?: readonly ShelfFile[]; wireFiles?: readonly WireFile[];
   }) {
     identifier(requestId);
     return this.post('/projects', requestId, {
-      title, scopePath: path(scopePath), files: await this.prepare(files, wireFiles),
+      title, ...(scopePath !== undefined && { scopePath: path(scopePath) }), files: await this.prepare(files, wireFiles),
     });
   }
 

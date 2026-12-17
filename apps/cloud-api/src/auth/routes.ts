@@ -1,8 +1,10 @@
+import { createBilling } from './billing.js';
+import { isMemberRoute, handleMemberRoute, type MemberOptions } from './members.js';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { AuthError, httpUrl, required } from './common.js';
 import { amr, context, type Identity } from './identity.js';
 import { oidc } from './oidc.js';
-import { postgresSessions, sessionTtl } from './session.js';
+import { postgresSessions, sessionTtl, type Session } from './session.js';
 import { txTtl } from './transactions.js';
 
 function cookie(req: IncomingMessage, name: string) {
@@ -36,16 +38,34 @@ async function body(req: IncomingMessage): Promise<Record<string, unknown>> {
 
 const vela = '/api/integrations/vela';
 const browser = { authFlow: 'browser_oidc', loginUrl: '/auth/login' };
-const reads = new Set(['/auth/me', '/auth/session', vela + '/status', vela + '/wallet',
+const reads = new Set(['/auth/me', '/auth/session', vela + '/status',
   '/api/workspace/context', '/api/workspace/directory']);
+
+const billingPaths = new Set([vela + '/wallet', '/api/workspace/billing',
+  '/api/workspace/billing/preflight', '/api/workspace/billing/request-concurrency']);
 
 export type BrowserWorkspaceLookup = (workspaceId: string) => Promise<Identity>;
 
-export function authRoutes(env: NodeJS.ProcessEnv, sessions = postgresSessions(env)) {
+export function authRoutes(env: NodeJS.ProcessEnv, sessions = postgresSessions(env),
+  memberOptions: Pick<MemberOptions, 'onMemberChange'> & {
+    pilotEnabled?: boolean;
+    resolveUserAuthorization?: (session: Readonly<Session>) => Promise<string | undefined>;
+  } = {}) {
   const origin = httpUrl(required(env.APP_PUBLIC_ORIGIN, 'APP_PUBLIC_ORIGIN')).origin;
-  const consoleOrigin = env.OPENDESIGN_CONSOLE_URL && httpUrl(env.OPENDESIGN_CONSOLE_URL).origin;
+  const consoleBase = env.OPENDESIGN_CONSOLE_URL ? httpUrl(env.OPENDESIGN_CONSOLE_URL) : undefined;
+  const consoleOrigin = consoleBase?.origin;
+  function browserContext(current: Identity, active: string | null) {
+    const value = context(current, active);
+    if (!value || !consoleBase) return value;
+    const url = new URL(consoleBase.href);
+    url.pathname = url.pathname.replace(/\/?$/, '/settings');
+    url.search = new URLSearchParams({ workspaceId: value.workspaceId }).toString();
+    url.hash = '';
+    return { ...value, workspaceSettingsUrl: url.href };
+  }
   const afterLogout = env.OIDC_POST_LOGOUT_REDIRECT_URI || '/';
   const provider = oidc(env);
+  const readBilling = createBilling(env);
   const identity = amr(env);
   const secure = origin.startsWith('https:') ? '; Secure' : '';
 
@@ -60,7 +80,15 @@ export function authRoutes(env: NodeJS.ProcessEnv, sessions = postgresSessions(e
     if (req.method !== 'GET' && req.method !== 'HEAD') checkOrigin(req, origin);
     const session = await readSession(token);
     if (!session) throw new AuthError(401, 'UNAUTHORIZED');
+    let resolved = false;
     const resolve = async (workspaceId?: string) => {
+      if (resolved) {
+        const live = await readSession(token);
+        if (!live || live.id !== session.id || live.credentialRevision !== session.credentialRevision) {
+          throw new AuthError(401, 'UNAUTHORIZED');
+        }
+      }
+      resolved = true;
       const current = await identity.lookup(session.authUserId, workspaceId, false);
       if (!current || current.appUserId !== session.appUserId) {
         await sessions.revoke(session.id);
@@ -68,8 +96,9 @@ export function authRoutes(env: NodeJS.ProcessEnv, sessions = postgresSessions(e
       }
       return current;
     };
-    const current = await resolve();
-    return async workspaceId => current.workspace?.workspaceId === workspaceId ? current : resolve(workspaceId);
+    // Establish account validity even on catalog routes. Never reuse a membership after a lock wait.
+    if (req.url?.split('?', 1)[0] === '/api/design/templates') await resolve();
+    return resolve;
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse, path: string,
@@ -100,7 +129,25 @@ export function authRoutes(env: NodeJS.ProcessEnv, sessions = postgresSessions(e
     }
     if (post && path === vela + '/login') return send(200, { ok: true, ...browser });
     if (post && path === vela + '/login/cancel') return send(200, { canceled: true, pids: [] });
-    if (get && path === '/api/workspace/billing') return send(200, { summary: null, workspaceBalance: null });
+    if (get && billingPaths.has(path)) {
+      const session = await readSession(cookie(req, 'od_session'));
+      const result = await readBilling(path, params, req.headers, session);
+      return send(result.status, result.body);
+    }
+    if (isMemberRoute(req.method, path)) {
+      if (!get) checkOrigin(req, origin);
+      const session = await readSession(cookie(req, 'od_session'));
+      if (!session) throw new AuthError(401, 'UNAUTHORIZED');
+      const userAuthorization = path === '/api/workspace/members/console' ? undefined
+        : await memberOptions.resolveUserAuthorization?.(session);
+      const result = await handleMemberRoute({
+        env, req, path, session, lookup: identity.lookup, body: () => body(req),
+        select: id => sessions.select(session.id, id),
+        ...(userAuthorization && { userAuthorization }),
+        ...(memberOptions.onMemberChange && { onMemberChange: memberOptions.onMemberChange }),
+      });
+      return send(200, result);
+    }
 
     const logout = ((get || post) && path === '/auth/logout') || (post && path === vela + '/logout');
     const select = req.method === 'PUT' && path === '/api/workspace/active';
@@ -138,7 +185,9 @@ export function authRoutes(env: NodeJS.ProcessEnv, sessions = postgresSessions(e
       setCookie('od_session', '', '/', 0);
     }
     const authenticated = !!(session && current && session.appUserId === current.appUserId);
-    if (path === '/auth/session') return send(200, { authenticated, mode: 'oidc' });
+    if (path === '/auth/session') return send(200, { authenticated, mode: 'oidc',
+      ...(authenticated && { credentialRevision: session?.credentialRevision }),
+      ...(authenticated && memberOptions.pilotEnabled && { pilotEnabled: true }) });
     const profile = 'cloud';
     const user = authenticated && session ? {
       id: session.appUserId, email: session.email, name: session.name ?? undefined, image: session.avatarUrl,
@@ -148,12 +197,6 @@ export function authRoutes(env: NodeJS.ProcessEnv, sessions = postgresSessions(e
         loggedIn: authenticated, profile, user, configPath: '', ...browser, consoleOrigin,
         sessionState: authenticated ? 'authenticated' : 'signed_out',
         ...(authenticated && { credentialRevision: session?.credentialRevision }),
-      });
-    }
-    if (path === vela + '/wallet') {
-      return send(200, {
-        status: authenticated ? 'unavailable' : 'signed_out', profile, user,
-        balanceUsd: null, updatedAt: null, fetchedAt: new Date().toISOString(), stale: false, source: 'unavailable',
       });
     }
     if (!authenticated || !session || !current) {
@@ -176,14 +219,20 @@ export function authRoutes(env: NodeJS.ProcessEnv, sessions = postgresSessions(e
     if (member !== undefined && member !== workspace?.workspaceMemberId) throw new AuthError(403, 'WORKSPACE_FORBIDDEN');
     if (select && workspace) {
       await sessions.select(session.id, workspace.workspaceId);
-      return send(200, { activeWorkspaceId: workspace.workspaceId, context: context(current, workspace.workspaceId) });
+      return send(200, { activeWorkspaceId: workspace.workspaceId, context: browserContext(current, workspace.workspaceId) });
     }
-    return send(200, { context: context(current, activeWorkspaceId) });
+    return send(200, { context: browserContext(current, activeWorkspaceId) });
   }
 
   return {
     handle,
     browserWorkspace,
+    async requireSession(req: IncomingMessage) {
+      checkOrigin(req, origin);
+      const session = await readSession(cookie(req, 'od_session'));
+      if (!session) throw new AuthError(401, 'UNAUTHORIZED');
+      return session;
+    },
     close() {
       provider.close();
       return sessions.close();

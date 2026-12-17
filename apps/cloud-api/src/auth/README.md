@@ -1,37 +1,183 @@
-# Design authorization (Contract A v1)
+# Design authorization and integration checks
 
-This is a server-side authorization library for the cloud API. The service
-skeleton does not expose a login endpoint or install an identity provider.
+Use the browser session on the application origin. The server resolves AMR
+membership for the selected workspace at the time of each operation. Only
+`owner`, `admin` and `member` are accepted. A role never confers general
+access to private projects. Write checks follow AMR's effective access.
+Locked workspaces remain readable, including authorized HTML and ZIP exports.
+An unknown write decision suspends writes. A past-due workspace with a
+current write grant remains writable.
 
-Create an AMR authority once from trusted server configuration. For each
-request, authenticate the actor first and bind the selected external workspace
-to that actor. The actor's `allows` callback must check the original
-credential's scopes and resource restrictions, including the destination of a
-fork or move. A credential that cannot express these constraints must deny
-the operation. Never use a request body, a client role or a local projection
-ID as proof of membership.
+## Browser and project integration
 
-The storage adapter expects the project and comment tables from the delivery
-service. Pass the transaction's query interface for a check under a write
-lock. Supply a trusted `memberRole` lookup for membership mutations. They are
-denied if the target cannot be resolved. AMR performs the actual mutation.
+1. Use `AUTH_MODE=oidc` with the existing OIDC, Redis, PostgreSQL, AMR and
+   Shelf configuration. Apply the cloud migrations through
+   `0006_pilot_runs.sql` to the isolated Design database.
+   The runner recognizes previous move and Pilot filenames by their exact receipts.
+   Leave old receipts in place. Existing Shelf project IDs are retained.
+2. Read `GET /api/workspace/directory`. Validate the selection with
+   `GET /api/workspace/context` in the current tab. Use
+   `workspaceScopeHeaders` from `apps/web/src/collab/workspace-identity.ts`
+   to send `x-od-workspace-id` and `x-od-workspace-member-id` on each call.
+   Navigations that cannot supply headers use `workspaceId` and
+   `workspaceMemberId`. Conflicting selections fail. Do not retry against
+   the personal workspace. Scope tab selections to the authenticated
+   session's `credentialRevision`. Discard them on logout or a revision change.
+3. Pass the same selection to project, comment, export and publication
+   requests. The delivery service binds Contract A with `bindAuthorize`.
+   Handlers that hold a database lock pass the transaction through
+   `DesignAccessRequest.db`. This field is server-only.
+4. For balances use `GET /api/workspace/billing?scope=workspace&workspaceId=…`.
+   Include both headers. Keep an unavailable balance unknown. AMR owns
+   entitlements, funding, charging and compensation. A billing summary
+   cannot authorize a model or settle an operation.
 
-The storage and delivery adapter can consume the authorizer as follows.
+| Operation | Request | Result to check |
+| --- | --- | --- |
+| Move | `POST /api/design/projects/{id}/move` with `destinationWorkspaceId` and a stable `requestId` | Both spaces must allow writes. Personal and team moves retain versions, comments and Shelf identity. The destination starts private. Old links stop working. |
+| Trash | `POST /api/design/projects/{id}/trash` and `GET /api/design/trash` | Only the owning account and membership can manage the entry. Publication stops. |
+| Restore or delete | `POST /api/design/projects/{id}/restore` or `/delete` with the exact `deletedAt` string from the list | Stale operations fail. Restoring cannot reactivate a link. Permanent deletion removes Design records and leaves shared Shelf data intact. |
+| Private preview | `POST /api/design/projects/{id}/preview-token` with `versionId`, `path` and both headers | Use the returned URL for one file. Obtain a separate URL per asset. GET and HEAD recheck the original session, membership and version on the isolated preview host. |
+| Membership | `GET /api/workspace/members/console` with both headers | Navigate to the AMR console for this workspace. AMR authenticates the user separately. |
 
-```ts
-const check = createDesignAuthorize(principal, authority, createProjectAccess(db));
-const authorize = adaptContractAAuthorizer(withAccessErrors(check, error =>
-  new CloudError(error.code, error.message, { status: error.status, applied: false }),
-));
+Set `OPENDESIGN_CONSOLE_URL` to the console base including its path prefix.
+The direct invitation and member handlers require a trusted per-session
+`resolveUserAuthorization` provider passed to `authRoutes`. The default OIDC
+session has no AMR member-management bearer credential. Without a provider,
+use the console. Never substitute a service key or forward a browser cookie.
+Keep the preview and application origins distinct. Private preview needs a
+dedicated random `DESIGN_PRIVATE_PREVIEW_SECRET` of at least 32 bytes, shared
+by preview replicas. Exclude preview URLs from logs. Public snapshot links
+use a separate publication route and cannot authorize private reads.
+
+Send `x-od-console-intent: invite` or `members` to open the matching AMR
+console view. The server checks the selected membership and its current
+capabilities before returning the destination.
+
+### Removal through the AMR console
+
+Deploy AMR support for `includeMemberRemovals=1` on the internal identity
+lookup first. Only the Cloud service can request this evidence for a
+specific team and its active owner. OD checks when the owner lists projects
+or opens an unavailable project. A 404 alone proves nothing. Match AMR's
+removed membership to a unique former user in that team's project records,
+and verify that the recorded recipient still matches the current owner.
+The transfer preserves project visibility. Authorize the next read afresh.
+Missing evidence leaves ownership unchanged. A subsequent visit retries
+pending transfers. This recovery path does not guarantee immediate delivery
+of console events to workers.
+
+## Cloud project questions
+
+The cloud editor shows **AI · Ask** only for an authenticated member with
+a writable project and a server advertising `pilotEnabled`. A question uses
+the saved entry file from a single revision. The server verifies the entry
+against the manifest and its SHA-256 digest. It accepts UTF-8 HTML, Markdown
+and plain text up to 64 KiB. The answer is plain text. This operation has
+no writable project mount and does not publish changes.
+
+![Cloud editor question panel](../../../../docs/images/opend-7301/cloud-pilot.png)
+
+Use one trusted Pilot service origin in `PILOT_URLS` and configure a dedicated
+`OPENDESIGN_PILOT_SERVICE_TOKEN` on the cloud API and its AMR authorization
+service. Supply an independent 32-byte random `DESIGN_PILOT_SEAL_SECRET`
+as unpadded base64url on every cloud API replica. Keep the key stable across
+restarts. Changing it makes existing encrypted results and leases unreadable.
+Deploy issuer checks on every AMR instance before enabling credentials.
+Keep the feature unconfigured where the issuing service is unavailable.
+
+Under `/api/design/projects/{projectId}/pilot/runs`, send the browser cookie,
+both workspace headers and a same-origin JSON request for mutations.
+
+| Request | Behavior |
+| --- | --- |
+| POST with `{requestId,text}` | Start once per workspace, project and request ID. A changed question or binding cannot reuse the ID. |
+| GET `/{requestId}` | Observe the original input. Pending runs are also checked in the background. |
+| POST `/{requestId}/cancel` with `{}` | Stop that request's dedicated session. Poll until a terminal response. |
+
+An ambiguous submit is recovered by the same input ID. No second input
+is sent. Terminal results are encrypted before grant revocation and remain
+scoped to the original session and member. A removal blocks subsequent
+access, including after rejoining. The optional `usage` field describes
+the last model answer. Use AMR records to verify actual charges.
+
+### Cloud CLI
+
+A trusted caller that already owns an authenticated Cloud API session can
+supply a private, single-use file descriptor. Its JSON object contains
+`origin` (the exact HTTPS origin), `session` (the opaque Cloud session value),
+`workspaceId` and `workspaceMemberId`. The descriptor and the prompt input
+are separate. Use a fresh pipe per invocation, with the same session and
+member for all operations on a request. Never copy a browser profile, put
+credentials in arguments, or use AMR or Pilot service keys. The CLI does
+not log in, save credentials, follow redirects or call the local daemon.
+Plain HTTP is permitted only on a loopback IP for local tests.
+
+```sh
+# The embedding process provides FD 3. Use a unique ID for each new question.
+od pilot start "$project" "$request" --session-fd 3 --prompt-file - --json
+od pilot status "$project" "$request" --session-fd 3 --json
+od pilot cancel "$project" "$request" --session-fd 3 --json
 ```
 
-The adapter and HTTP error class belong to the delivery service. The caller
-selects the action from its route. Check every attached resource independently.
-After a queue or retry, restore the authenticated actor from the original
-session, pin its workspace and pass the original `expectedMemberId`. Do not
-serialize a grant as a credential or substitute the current tab's account.
+After a lost response, query the original request ID before taking any
+further action. Cancellation does not reverse charges for work already done.
 
-A successful billing preflight verifies the availability of the selected
-workspace's billing summary. Zero balance alone does not determine whether
-a model is covered. Forward the returned billing scope and stable request ID
-to the metered operation. The upstream service decides funding and settlement.
+## Worker and MCP integration
+
+The running cloud service exposes `runtime.design.integration` to trusted
+server code. The worker owns queue storage, remote cancellation and the
+actual metered submission. The following steps use the session authenticated
+by the server. Never accept a credential reference or task binding from a
+browser payload.
+
+1. Call `pilot.prepare(browserPilotCredential(session, workspaceId), operation)`.
+   For `pilot.start`, keep paid media disabled in project questions.
+   For a separate authorized `media.generate` operation, pass the exact
+   `mediaInput` as the third argument. Choose the request ID once, and
+   include the project ID or an explicit null. Verify each other attachment
+   using its own project. Persist the binding, including the media fingerprint,
+   with the queued task. Preserve the original endpoint and serialized payload
+   across retries. A changed request requires a new ID and authorization.
+2. On every worker, including after takeover, call
+   `pilot.revocation.track(binding, cancel)`. The callback must cancel the
+   actual job and revoke an outstanding lease. Call the returned guard's
+   `check()` at dispatch and before writeback, and `close()` on completion.
+   Deliver trusted changes to `pilot.revocation.handle` on all replicas.
+   Call `reconcile()` on reconnect and in the worker recovery loop.
+3. Use `pilot.issue`, `renew`, `restore`, `takeover`, `retry` and `revoke` with
+   the original binding and sealed lease as appropriate. The grant service
+   requires its own service credential. Keep the lease out of client state,
+   logs and project history. Use `pilot.media` for media with a separate
+   request ID and an authorized CLOUD service credential. Video accepts
+   AMR 200 (local queue) and 202 (provider queue). On a lost response or
+   502/503/504, the adapter rechecks access and reads the original video
+   receipt by key and SHA-256 of the exact request bytes. An unknown result
+   needs reconciliation. Never create another ID to recover it.
+4. For built-ins, use `integration.bindBuiltinTool(binding, policy)` with a
+   server-side registry policy checking the tool and each requested action.
+   The original browser session is reloaded on each check. For external MCP,
+   use `integration.bindTool(binding, resolver)` with the gateway's resolver.
+   Resolve the current original credential and its tool restrictions on the
+   server. MCP and browser credentials are distinct. Check visibility,
+   execution, mount access and final writeback independently.
+5. Feed `integration.onMemberChange` only confirmed AMR changes. Transfer
+   requires the removed identity and the single verified active owner.
+   Generic events can trigger a recheck but cannot supply ownership proof.
+   Retry failed local reconciliation without repeating an AMR mutation.
+
+## Validation
+
+Run `pnpm --filter @open-design/cloud-api test` with `TEST_DATABASE_URL`
+pointing to a disposable PostgreSQL database. Tests use temporary schemas,
+local transport and simulated upstream responses. The browser tests exercise
+the HTTP server and session store. See `tests/design-browser-access.test.ts`,
+`tests/move.test.ts`, `tests/pilot.test.ts` and `tests/revocation.test.ts`.
+
+For an integrated environment, open personal and team tabs simultaneously.
+Retry one team operation after changing tabs. Match its request ID to the
+original workspace, member, usage event and exactly one ledger charge.
+Confirm no personal debit on rejection. Remove the member through AMR,
+verify the remote terminal state, reject stale writes and preview credentials,
+and verify that rejoining cannot restore the old task. Test public links and
+private preview assets through the deployed gateway separately.

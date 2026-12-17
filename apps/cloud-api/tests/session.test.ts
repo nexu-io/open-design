@@ -82,7 +82,8 @@ test('existing Domain 3 lanes adopt the new migration number without rebuilding 
     assert.equal((await db.query('SELECT * FROM design_auth_sessions')).rowCount, 0);
     const history = await db.query('SELECT version FROM opendesign_schema_migrations ORDER BY version');
     assert.deepEqual(history.rows.map(row => row.version), [
-      '0001_init.sql', '0002_auth_sessions.sql', '0002_design_core.sql', '0003_design_core.sql', '0004_archive_upload_tokens.sql',
+      '0001_init.sql', '0002_auth_sessions.sql', '0002_design_core.sql', '0003_design_core.sql',
+      '0004_archive_upload_tokens.sql', '0005_design_project_moves.sql', '0006_pilot_runs.sql',
     ]);
   } finally {
     await db.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE');

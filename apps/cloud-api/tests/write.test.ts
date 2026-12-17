@@ -247,6 +247,25 @@ test('Pilot backfills once by revision or request, rejects regressions and check
   assert.equal(calls.length, 0);
 });
 
+test('loss of access during Shelf lookup blocks publication under the project lock', async () => {
+  const { deps, shelf, projectId, state, calls, sql } = await fixture();
+  const { revision } = await shelf.commit({ projectId, requestId: 'mount', baseRevision: '1' });
+  calls.length = 0;
+  const authorize = deps.authorize;
+  deps.authorize = async request => {
+    if (!calls.length) return authorize(request);
+    assert.ok(request.db);
+    assert.equal(request.expectedMemberId, actor.workspaceMemberId);
+    return createMockAuthorizeDesign([])(request);
+  };
+  await assert.rejects(recordAgentChange(deps, { ...project, requestId: 'turn', shelfRevision: revision }),
+    { code: 'WORKSPACE_FORBIDDEN' });
+  assert.equal(calls.length, 1);
+  assert.equal(state.project.head_revision, '1');
+  assert.equal(state.versions.length, 0);
+  assert.ok(!sql.some(statement => statement.startsWith('INSERT INTO design_project_versions')));
+});
+
 test('polling authorizes a single scalar PG query without Shelf traffic or manifest reads', async () => {
   const { deps, calls, sql, state, route } = await fixture();
   const saved = await saveSnapshot(deps, first);

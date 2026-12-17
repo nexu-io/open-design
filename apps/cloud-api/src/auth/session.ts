@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { AuthError, digest, randomToken, required } from './common.js';
+import type { Queryable } from '../db/types.js';
 import type { Identity } from './identity.js';
 
 export const sessionTtl = 7 * 86400;
@@ -13,6 +14,16 @@ export interface Session {
   avatarUrl: string | null;
   activeWorkspaceId: string | null;
   credentialRevision: string;
+}
+
+type BrowserIdentity = Pick<Session, 'id' | 'authUserId' | 'appUserId' | 'credentialRevision'>;
+
+/** Only for server-stored continuations. A session ID is not a browser credential. */
+export async function liveBrowserIdentity(db: Queryable, id: string) {
+  const { rows } = await db.query<BrowserIdentity>(`SELECT id, auth_user_id AS "authUserId",
+    app_user_id AS "appUserId", credential_revision AS "credentialRevision"
+    FROM design_auth_sessions WHERE id = $1 AND revoked_at IS NULL AND expires_at > NOW()`, [id]);
+  return rows[0] ?? null;
 }
 
 export function postgresSessions(env: NodeJS.ProcessEnv) {

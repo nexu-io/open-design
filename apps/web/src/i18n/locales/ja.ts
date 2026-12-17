@@ -2405,6 +2405,7 @@ export const ja: Dict = {
   'chat.activeFileEditingLabel': '編集中',
   'chat.activeFilePlaceholder': 'OpenDesign に {file} の変更を依頼...',
   'chat.designArtifactsShowMore': 'さらに {count} 個のデザインファイルを表示',
+  'cloudPilot.scope': 'AI は保存済みのエントリーファイルのみを参照して回答します。プロジェクトのファイルは変更できません。',
   'chat.mode.chat.label': '質問',
   'chat.mode.chat.title': 'Ask モード',
   'chat.mode.chat.summary': 'デザイン成果物の作成を前提にせず、すばやい回答、修正、計画、相談に使えます。',

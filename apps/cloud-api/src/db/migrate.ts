@@ -6,6 +6,13 @@ import { Client } from 'pg';
 const directory = fileURLToPath(new URL('../../migrations/', import.meta.url));
 const migrationPrefixPattern = /^(\d+)(?:_|\.sql$)/;
 
+// Match only known renames. A numeric prefix can also belong to unrelated DDL.
+const previousNames = new Map([
+  ['0003_design_core.sql', '0002_design_core.sql'],
+  ['0005_design_project_moves.sql', '0004_design_project_moves.sql'],
+  ['0006_pilot_runs.sql', '0005_pilot_runs.sql'],
+]);
+
 export async function listMigrationFiles(dir = directory): Promise<string[]> {
   const files = (await readdir(dir)).filter((name) => name.endsWith('.sql')).sort();
   if (!files.length) throw new Error('No SQL migrations found');
@@ -33,13 +40,13 @@ export async function migrate(db: Pick<Client, 'query'>, dir = directory) {
   for (const version of files) {
     await db.query('BEGIN');
     try {
-      // Earlier Domain 3 lanes applied this non-idempotent DDL before auth landed on cloud/main.
-      // Keep the old receipt for older images and copy it to the new filename.
-      if (version === '0003_design_core.sql') {
+      // Retain the original receipt so previously deployed images can still start.
+      const previous = previousNames.get(version);
+      if (previous) {
         await db.query(
           'INSERT INTO opendesign_schema_migrations (version, applied_at) ' +
           'SELECT $1, applied_at FROM opendesign_schema_migrations WHERE version = $2 ON CONFLICT DO NOTHING',
-          [version, '0002_design_core.sql'],
+          [version, previous],
         );
       }
       const result = await db.query(

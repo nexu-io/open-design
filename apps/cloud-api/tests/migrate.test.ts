@@ -117,3 +117,38 @@ test('archive tickets persist only digests and revoke across PostgreSQL pools',
       await client.end();
     }
   });
+
+test('upgrading a Contract A lane preserves prior move and Pilot receipts and still runs archive DDL',
+  { skip: !process.env.TEST_DATABASE_URL }, async () => {
+    const client = new Client({ connectionString: process.env.TEST_DATABASE_URL! });
+    const schema = 'test_' + randomUUID().replaceAll('-', '');
+    await client.connect();
+    try {
+      await client.query('CREATE SCHEMA ' + schema);
+      await client.query('SET search_path TO ' + schema);
+      await client.query('CREATE TABLE opendesign_schema_migrations (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())');
+      for (const [oldName, currentName] of [
+        ['0003_design_core.sql', '0003_design_core.sql'],
+        ['0004_design_project_moves.sql', '0005_design_project_moves.sql'],
+        ['0005_pilot_runs.sql', '0006_pilot_runs.sql'],
+      ] as const) {
+        await client.query(await readFile(new URL('../migrations/' + currentName, import.meta.url), 'utf8'));
+        await client.query("INSERT INTO opendesign_schema_migrations VALUES ($1, '2026-01-01T00:00:00Z')", [oldName]);
+      }
+      const tables = "SELECT 'design_project_moves'::regclass::oid AS moves, 'design_pilot_runs'::regclass::oid AS runs";
+      const before = (await client.query(tables)).rows;
+      await migrate(client);
+      await migrate(client);
+      assert.deepEqual((await client.query(tables)).rows, before);
+      assert.equal((await client.query('SELECT 1 FROM design_archive_upload_tokens')).rowCount, 0);
+      const history = await client.query(
+        "SELECT version FROM opendesign_schema_migrations WHERE applied_at='2026-01-01T00:00:00Z' ORDER BY version");
+      assert.deepEqual(history.rows.map(r => r.version), [
+        '0003_design_core.sql', '0004_design_project_moves.sql', '0005_design_project_moves.sql',
+        '0005_pilot_runs.sql', '0006_pilot_runs.sql',
+      ]);
+    } finally {
+      await client.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE');
+      await client.end();
+    }
+  });
