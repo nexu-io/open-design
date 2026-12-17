@@ -147,17 +147,19 @@ function ProjectSession({ client, projectId, projectAuthorizationKey, fileName, 
     <button onClick={() => retry(n => n + 1)}>{t('preview.retry')}</button>
     <button onClick={() => navigate({ kind: 'home', view: 'projects' })}>{t('project.backToProjects')}</button>
   </div>;
-  if (!controller || !state || !project || project.headRevision !== state.headRevision) return <p>{t('common.loading')}</p>;
+  if (!controller || !state || !project) return <p>{t('common.loading')}</p>;
   const current = { ...project, visibility: visibility ?? project.visibility, capabilities: state.capabilities ?? project.capabilities,
     projectMode: state.projectMode ?? project.projectMode };
   return <CloudPilotSession enabled={pilotEnabled} client={client} project={current}>
-    <CloudProjectView viewer={CloudFileViewer} controller={controller} state={state} fileName={activeFile}
-      onSelectFile={setActiveFile} source={showSource} onSourceChange={setShowSource}
-      projectAuthorizationKey={projectAuthorizationKey}
-      onReload={() => { if (!controller.hasUnsavedChanges || window.confirm(discard.current)) retry(n => n + 1); }}
-      cloud={{
-        client, project: current, onForkSuccess: openProject,
-        onVisibilityChange: updated => setVisibility(updated.visibility),
-      }} />
+    {/* A clean poll advances the revision before the matching manifest arrives. */}
+    {project.headRevision !== state.headRevision ? <p>{t('common.loading')}</p> :
+      <CloudProjectView viewer={CloudFileViewer} controller={controller} state={state} fileName={activeFile}
+        onSelectFile={setActiveFile} source={showSource} onSourceChange={setShowSource}
+        projectAuthorizationKey={projectAuthorizationKey}
+        onReload={() => { if (!controller.hasUnsavedChanges || window.confirm(discard.current)) retry(n => n + 1); }}
+        cloud={{
+          client, project: current, onForkSuccess: openProject,
+          onVisibilityChange: updated => setVisibility(updated.visibility),
+        }} />}
   </CloudPilotSession>;
 }
