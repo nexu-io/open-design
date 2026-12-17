@@ -1,3 +1,5 @@
+import { createMcpHttp } from './mcp/http.js';
+import type { McpEndpoint } from './mcp/registry.js';
 import { dispatchPilot, type PilotHttpService } from './pilot/http.js';
 import { changeProjectTrash, listTrashedProjects } from './collab/trash.js';
 import { DesignAccessError, validId } from './auth/design-authorize.js';
@@ -30,6 +32,7 @@ export interface DesignRuntime extends CatalogDeps {
   db: TransactionalDb;
   devBootstrap?: boolean;
   pilotRuns?: PilotHttpService;
+  mcp?: McpEndpoint;
   integration?: ReturnType<typeof createDesignIntegration>;
   shelf: ShelfClient;
   bindAuthorize: (req: IncomingMessage, browser?: BrowserWorkspaceLookup) => AuthorizeDesign | Promise<AuthorizeDesign>;
@@ -233,6 +236,7 @@ export function createApp(
   const webDistDir = typeof designOrWebDir === 'string' ? designOrWebDir
     : process.env.WEB_DIST_DIR ?? resolve(import.meta.dirname, '../../web/out');
   const isPreview = previewGuard(origin);
+  const mcp = design?.mcp && createMcpHttp(design.mcp, design.appPublicOrigin);
   const server = createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const send = (status: number, body: object) => {
@@ -275,6 +279,7 @@ export function createApp(
       }
       return send(403, { error: 'PREVIEW_ORIGIN_ISOLATED' });
     }
+    if (mcp && path === '/mcp') return mcp(req, res);
     if (get && path === '/api/health/ready') {
       const result = await readiness(probes);
       return send(result.ok ? 200 : 503, result);
