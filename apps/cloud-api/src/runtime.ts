@@ -1,6 +1,6 @@
 import { BlockList, isIP } from 'node:net';
 import { httpUrl } from './auth/common.js';
-import { validId } from './auth/design-authorize.js';
+import { DesignAccessError, validId } from './auth/design-authorize.js';
 import { createMcpHandlers } from './mcp/handlers.js';
 import type { McpEndpoint } from './mcp/registry.js';
 import { createMcpRequests } from './write/mcp-requests.js';
@@ -194,6 +194,8 @@ function proxyCidrs(raw: string | undefined) {
         Number(bits) > (family === 4 ? 32 : 128)) return;
     networks.addSubnet(ip, Number(bits), family === 4 ? 'ipv4' : 'ipv6');
   }
+  // Check both address families directly, including catch-alls split across prefixes.
+  if (networks.check('::', 'ipv6') && networks.check('ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff', 'ipv6')) return;
   if (networks.check('0.0.0.0') && networks.check('255.255.255.255')) return;
   return cidrs;
 }
@@ -266,6 +268,14 @@ export function createRuntimeFromEnv(env: NodeJS.ProcessEnv): { design?: DesignR
   const integration = mode === 'oidc' ? createDesignIntegration(env, db) : undefined;
   const designDb = integration?.mcpCredentials ? withMcpRevocations(db) : db;
   const mcp = externalMcp(env, designDb, shelf, integration, baseUrl);
+  if (integration?.mcpCredentials) {
+    // Retain revocation and lookup even when endpoint configuration prevents new issuance.
+    const { create } = integration.mcpCredentials;
+    integration.mcpCredentials.create = async ({ workspaceId, browser }, { projectId, scopes }) => {
+      if (!mcp?.allowsProject(workspaceId, projectId)) throw new DesignAccessError('FORBIDDEN', 'Project unavailable');
+      return create({ workspaceId, browser }, { projectId, scopes });
+    };
+  }
   const pilot = pilotRuntime(env, db, shelf, integration?.pilot);
   if (pilot && integration) {
     const handle = integration.onMemberChange;

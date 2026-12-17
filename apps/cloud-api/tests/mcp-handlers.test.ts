@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
+import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { request } from 'node:http';
+import { BlockList } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { Client, Pool } from 'pg';
 import { createApp } from '../src/app.js';
 import { randomToken } from '../src/auth/common.js';
 import type { Identity } from '../src/auth/identity.js';
-import { migrate } from '../src/db/migrate.js';
+import { listMigrationFiles, migrate } from '../src/db/migrate.js';
+import type { Queryable } from '../src/db/types.js';
 import { createRuntimeFromEnv } from '../src/runtime.js';
 import { saveSnapshot } from '../src/write/index.js';
 
@@ -72,6 +77,7 @@ test('10-01 invalid admission, limits and proxy CIDRs disable only MCP with one 
     DESIGN_EXTERNAL_MCP_PROJECT_IDS: ['', ' ', 'p,,q', '*', '../p'],
     DESIGN_EXTERNAL_MCP_MAX_CONCURRENT_WRITES: ['0', '-1', '1.5', '1e3', '5', '9007199254740992'],
     DESIGN_EXTERNAL_MCP_TRUSTED_PROXY_CIDRS: ['private', '192.0.2.0/33', '::/0', '::1/129',
+      '::/1,8000::/1', '::/2,4000::/2,8000::/2,c000::/2',
       '::1%lo/128', '192.0.2.0/24,', '::ffff:0.0.0.0/96', '0.0.0.0/1,128.0.0.0/1'],
   })) {
     for (const value of values) {
@@ -85,7 +91,19 @@ test('10-01 invalid admission, limits and proxy CIDRs disable only MCP with one 
   }
 });
 
-async function fixture(t: TestContext, options: { limit?: number; single?: boolean; projects?: string } = {}) {
+test('10-01 IPv6 catch-all rejection does not depend on IPv4-mapped matching', t => {
+  // Node also matches IPv4 probes against ::/1. Exercise the IPv6 check independently.
+  const check = BlockList.prototype.check;
+  t.mock.method(BlockList.prototype, 'check', function (this: BlockList, ip: string, family?: 'ipv4' | 'ipv6') {
+    return family === 'ipv6' && check.call(this, ip, family);
+  });
+  t.mock.method(console, 'error', () => {});
+  const runtime = createRuntimeFromEnv({ ...env, DESIGN_EXTERNAL_MCP_TRUSTED_PROXY_CIDRS: '::/1,8000::/1' });
+  t.after(runtime.close);
+  assert.equal(runtime.design?.mcp, undefined);
+});
+
+async function fixture(t: TestContext, options: { limit?: number; single?: boolean; projects?: string; migrations?: string } = {}) {
   const url = new URL(process.env.TEST_DATABASE_URL!);
   const schema = 'f_' + randomUUID().replaceAll('-', '');
   const client = new Client({ connectionString: url.href });
@@ -96,8 +114,8 @@ async function fixture(t: TestContext, options: { limit?: number; single?: boole
     await client.end();
   });
   await client.query('SET search_path TO ' + schema);
-  await migrate(client);
-  await migrate(client);
+  await migrate(client, options.migrations);
+  await migrate(client, options.migrations);
   url.searchParams.set('options', '-c search_path=' + schema);
   let peak = 0;
   if (options.single) {
@@ -199,12 +217,38 @@ async function fixture(t: TestContext, options: { limit?: number; single?: boole
     if (result.isError) assert.ok(result.structuredContent.error);
     return name ? result.structuredContent : result.tools.map((tool: { name: string }) => tool.name);
   }
-  return { client, issue, rpc, posts, calls, barriers, files, design, peak: () => peak };
+  return { databaseUrl: url.href, client, issue, rpc, posts, calls, barriers, files, design, peak: () => peak };
 }
 
+test('10-01 runtime keeps the credential service but refuses issuance without an endpoint', pg, async t => {
+  const { databaseUrl, client } = await fixture(t);
+  t.mock.method(console, 'error', () => {});
+  const browser = t.mock.fn(async () => identity);
+  const runtime = createRuntimeFromEnv({ ...env, DATABASE_URL: databaseUrl, DESIGN_EXTERNAL_MCP_PROJECT_IDS: '' });
+  t.after(runtime.close);
+  assert.equal(runtime.design?.mcp, undefined);
+  const credentials = runtime.design?.integration?.mcpCredentials;
+  assert.ok(credentials);
+  await assert.rejects(credentials.create({ workspaceId: 'team', browser }, { projectId: 'p', scopes: ['project.read'] }),
+    { code: 'FORBIDDEN', status: 403 });
+  assert.equal(browser.mock.callCount(), 0);
+  assert.equal((await client.query('SELECT 1 FROM design_mcp_credentials')).rowCount, 0);
+});
+
+test('10-01 runtime rejects issuance outside the allowlist before AMR or insertion', pg, async t => {
+  const { client, issue, calls } = await fixture(t);
+  await assert.rejects(issue('r'), { code: 'FORBIDDEN', status: 403 });
+  assert.equal(calls.amr, 0);
+  assert.equal((await client.query('SELECT 1 FROM design_mcp_credentials')).rowCount, 0);
+});
+
 test('10-01/03 real registry denies excluded projects and direct writes with read-only credentials', pg, async t => {
-  const { rpc, issue, posts } = await fixture(t);
-  const excluded = await issue('r');
+  const { databaseUrl, rpc, issue, posts } = await fixture(t);
+  // A previously admitted project can still have an unexpired token after removal.
+  const previous = createRuntimeFromEnv({ ...env, DATABASE_URL: databaseUrl, DESIGN_EXTERNAL_MCP_PROJECT_IDS: 'r' });
+  t.after(previous.close);
+  const { bearer: excluded } = await previous.design!.integration!.mcpCredentials!.create(
+    { workspaceId: 'team', browser: async () => identity }, { projectId: 'r', scopes: ['project.read'] });
   assert.equal((await rpc(excluded)).status, 403);
   assert.equal((await rpc(excluded, 'design_read_entry')).status, 403);
   const reader = await issue('p', true);
@@ -259,6 +303,35 @@ test('one pool connection suffices for a denied in-transaction PAT lookup and de
   assert.equal((await client.query('SELECT 1 FROM design_mcp_credentials WHERE revoked_at IS NOT NULL')).rowCount, 1);
 });
 
+test('10-04 state pins the entry and polling data across a concurrent save and path change', pg, async t => {
+  const f = await fixture(t);
+  const bearer = await f.issue('p');
+  const transaction = f.design.db.withTransaction.bind(f.design.db);
+  let savedVersion: string | undefined;
+  t.mock.method(f.design.db, 'withTransaction', (fn: (tx: Queryable) => Promise<unknown>) => transaction(tx => fn({
+    async query(sql, values) {
+      // Interleave a committed ordinary save and path edit between the two state queries.
+      if (!savedVersion && /SELECT\s+entry_path\s+FROM\s+design_projects/i.test(sql)) {
+        savedVersion = (await ordinarySave(f.design, 'p')).versionId;
+        await f.client.query("UPDATE design_projects SET entry_path='other.md' WHERE project_id='p'");
+      }
+      return tx.query(sql, values);
+    },
+  })));
+  assert.deepEqual(await f.rpc(bearer, 'design_get_state'), { projectId: 'p', entryPath: 'index.html',
+    headRevision: '1', currentVersionId: 'v-p', versionCount: 1 });
+  assert.ok(savedVersion);
+  assert.deepEqual(await f.rpc(bearer, 'design_get_state'), { projectId: 'p', entryPath: 'other.md',
+    headRevision: '2', currentVersionId: savedVersion, versionCount: 2 });
+});
+
+test('10-04 state preserves an absent current version without selecting a historical one', pg, async t => {
+  const { client, issue, rpc } = await fixture(t);
+  await client.query("UPDATE design_projects SET current_version_id=NULL WHERE project_id='p'");
+  assert.deepEqual(await rpc(await issue('p'), 'design_get_state'), { projectId: 'p', entryPath: 'index.html',
+    headRevision: '1', currentVersionId: null, versionCount: 1 });
+});
+
 test('10-04 an ordinary save during read cannot replace the registered revision, path or bytes', pg, async t => {
   const f = await fixture(t);
   const bearer = await f.issue('p');
@@ -288,6 +361,9 @@ test('10-04 no current version, wrong project, missing entry and purged revision
   barriers.read = async () => Response.json({ error: { code: 'not_found' } }, { status: 404 });
   assert.equal(await read(), 'REVISION_GC_PURGED');
   assert.equal(calls.reads, 1);
+  barriers.read = async () => new Response(null, { status: 410 });
+  assert.equal(await read(), 'REVISION_GC_PURGED');
+  assert.equal(calls.reads, 2);
 });
 
 test('10-04/17 stream revision, size, digest, strict UTF-8, NUL and byte limits', pg, async t => {
@@ -383,11 +459,32 @@ test('default cap allows two clients but rejects a third request before it can c
   assert.equal((await second).revision, '2');
 });
 
-test('missing usage migration prevents a physical write even if the prior migrations exist', pg, async t => {
-  const f = await fixture(t);
-  await f.client.query('DROP TABLE design_mcp_usage');
-  const result = await f.rpc(await f.issue('p'), 'design_write_entry', write());
+test('0009 upgrades populated 0008 without changing projects, versions or credentials and enables writes', pg, async t => {
+  const migrations = await mkdtemp(join(tmpdir(), 'mcp-0008-'));
+  t.after(() => rm(migrations, { recursive: true, force: true }));
+  for (const name of await listMigrationFiles()) {
+    if (name < '0009_') await copyFile(new URL('../migrations/' + name, import.meta.url), join(migrations, name));
+  }
+  const f = await fixture(t, { migrations });
+  const bearer = await f.issue('p');
+  const input = write();
+  const result = await f.rpc(bearer, 'design_write_entry', input);
   assert.equal(result.error.code, 'SERVICE_UNAVAILABLE');
   assert.deepEqual(f.posts, []);
   assert.equal((await f.client.query('SELECT 1 FROM design_mcp_requests')).rowCount, 0);
+  const snapshot = async () => (await f.client.query(`SELECT to_jsonb(p) AS project, to_jsonb(v) AS version,
+    to_jsonb(c) - 'token_sha256' AS credential FROM design_projects p
+    JOIN design_project_versions v USING(project_id) LEFT JOIN design_mcp_credentials c USING(project_id)
+    ORDER BY p.project_id`)).rows;
+  const before = await snapshot();
+  assert.equal(before.length, 3);
+  const usage = '0009_design_mcp_usage.sql';
+  await copyFile(new URL('../migrations/' + usage, import.meta.url), join(migrations, usage));
+  await migrate(f.client, migrations);
+  await migrate(f.client, migrations);
+  assert.deepEqual(await snapshot(), before);
+  assert.equal((await f.client.query('SELECT 1 FROM opendesign_schema_migrations WHERE version=$1', [usage])).rowCount, 1);
+  assert.equal((await f.client.query('SELECT 1 FROM design_mcp_usage')).rowCount, 0);
+  assert.equal((await f.rpc(bearer, 'design_write_entry', input)).revision, '2');
+  assert.equal((await f.client.query('SELECT 1 FROM design_mcp_usage')).rowCount, 1);
 });

@@ -10,13 +10,17 @@ const help = `Usage:
   od design-entry write --token-fd 3 --request-id <uuid-v4> --expected-revision <revision> --path <entry> --prompt-file <path|-> [--json]
 
 Supply the raw Design Test PAT on a private descriptor (3 or higher).
+Without --json, read writes raw UTF-8 text to piped stdout without adding a newline.
 Write reads exact UTF-8 text from a file or stdin. Save the request ID before writing.
 Reuse the same ID and input after a lost response. Read again before resolving a revision conflict.`;
 
 const tools = { state: 'design_get_state', read: 'design_read_entry', write: 'design_write_entry' } as const satisfies Record<string, keyof DesignMcpTools>;
 
+class PayloadTooLarge extends Error {}
+
 // Bound both pipes and regular files before allocating or decoding untrusted input.
-function readInput(source: string | number, limit: number) {
+function readInput(source: string | number, kind: 'token' | 'content') {
+  const limit = kind === 'token' ? 52 : 262144;
   const fd = typeof source === 'number' ? source : openSync(source, 'r');
   try {
     const bytes = Buffer.alloc(limit + 1);
@@ -26,6 +30,7 @@ function readInput(source: string | number, limit: number) {
       if (count === 0) break;
       length += count;
     }
+    if (length > limit && kind === 'content') throw new PayloadTooLarge();
     if (!length || length > limit) throw new Error();
     return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, length));
   } finally {
@@ -43,12 +48,12 @@ function parse(args: string[]) {
   if (positionals.length !== 1 || (action !== 'read' && action !== 'write' && action !== 'state') ||
       !fd || !/^[1-9]\d*$/.test(fd) || Number(fd) < 3 || !Number.isSafeInteger(Number(fd))) throw new Error();
   const { path, 'prompt-file': file, 'request-id': requestId, 'expected-revision': expectedRevision } = values;
-  const bearer = readInput(Number(fd), 52).replace(/\r?\n$/, '');
+  const bearer = readInput(Number(fd), 'token').replace(/\r?\n$/, '');
   if (!/^od_mcp_[\w-]{43}$/.test(bearer)) throw new Error();
   let input: DesignMcpWriteInput | Record<string, never> = {};
   if (action === 'write') {
     if (!file || !path || !requestId || !expectedRevision) throw new Error();
-    const content = readInput(file === '-' ? 0 : file, 262144);
+    const content = readInput(file === '-' ? 0 : file, 'content');
     input = { requestId, expectedRevision, path, content };
     if (content.includes('\0') || JSON.stringify(input).includes(bearer)) throw new Error();
   } else if ([file, path, requestId, expectedRevision].some(value => value !== undefined)) throw new Error();
@@ -73,11 +78,22 @@ function success(action: keyof typeof tools, data: Record<string, unknown>, requ
   return { projectId, requestId, versionId, revision, idempotentReplay };
 }
 
+function retryDelay(header: string | null) {
+  if (!header) return;
+  if (/^\d+$/.test(header)) {
+    const ms = Number(header) * 1000;
+    return Number.isSafeInteger(ms) ? ms : undefined;
+  }
+  const date = new Date(header);
+  if (date.toUTCString() === header && Number.isFinite(date.getTime())) return Math.max(0, date.getTime() - Date.now());
+}
+
 export async function runDesignEntry(args: string[]) {
   if (!args.length || args.includes('--help') || args.includes('-h')) return console.log(help);
   const json = args.includes('--json');
   const client = new Client({ name: 'od-design-entry', version: '1' });
   let failure = 'INVALID_ARGUMENT';
+  let rateLimitDelay: number | undefined;
   function fail(code: string, retryable = false, retryAfterMs?: number) {
     process.exitCode = 1;
     const error = { code, retryable, ...(retryAfterMs !== undefined && { retryAfterMs }) };
@@ -90,9 +106,15 @@ export async function runDesignEntry(args: string[]) {
     const transport = new StreamableHTTPClientTransport(new URL('https://open-design-cloud.powerformer.net/mcp'), {
       requestInit: { headers: { authorization: 'Bearer ' + bearer } },
       // This endpoint is stateless and POST-only. Skip the SDK's optional SSE probe.
-      fetch: (url, init) => init?.method === 'POST'
-        ? fetch(url, { ...init, redirect: 'error' })
-        : Promise.resolve(new Response(null, { status: 405 })),
+      fetch: async (url, init) => {
+        if (init?.method !== 'POST') return new Response(null, { status: 405 });
+        const response = await fetch(url, { ...init, redirect: 'error' });
+        if (response.ok) return response;
+        // The SDK otherwise embeds the upstream body in the exception and drops Retry-After.
+        if (response.status === 429) rateLimitDelay = retryDelay(response.headers.get('retry-after'));
+        await response.body?.cancel().catch(() => {});
+        throw new StreamableHTTPError(response.status, 'Request failed');
+      },
     });
     // SDK 1.29's concrete sessionId getter includes undefined, unlike its optional interface property.
     await client.connect(transport as Parameters<Client['connect']>[0]);
@@ -113,6 +135,8 @@ export async function runDesignEntry(args: string[]) {
     await promisify(process.stdout.write.bind(process.stdout))(text);
   } catch (error) {
     // Transport and argument errors can include secrets or the entire upstream body.
+    if (error instanceof PayloadTooLarge) return fail('PAYLOAD_TOO_LARGE');
+    if (error instanceof StreamableHTTPError && error.code === 429) return fail('HTTP_429', true, rateLimitDelay);
     fail(error instanceof StreamableHTTPError && error.code ? 'HTTP_' + error.code : failure);
   } finally {
     await client.close().catch(() => {});
