@@ -13,7 +13,7 @@ const binding = {
   credentialKind: 'session', credentialId: 'server-session-id', credentialRevision: 'original',
 } as const;
 const hash = createHash('sha256').update('private user input').digest('hex');
-const migration = new URL('../migrations/0005_pilot_runs.sql', import.meta.url);
+const migration = new URL('../migrations/0006_pilot_runs.sql', import.meta.url);
 
 async function setup(t: TestContext) {
   const db = createSqlitePgDb(t);

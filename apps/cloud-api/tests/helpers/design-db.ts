@@ -8,7 +8,7 @@ export function createSqlitePgDb(t: TestContext): TransactionalDb {
   const sql = new DatabaseSync(':memory:');
   t.after(() => sql.close());
   sql.exec('PRAGMA foreign_keys = ON;');
-  for (const migration of ['0003_design_core.sql', '0004_design_project_moves.sql']) {
+  for (const migration of ['0003_design_core.sql', '0005_design_project_moves.sql']) {
     sql.exec(readFileSync(new URL('../../migrations/' + migration, import.meta.url), 'utf8')
       .replaceAll('TIMESTAMPTZ', 'TEXT')
       .replaceAll('JSONB', 'TEXT')

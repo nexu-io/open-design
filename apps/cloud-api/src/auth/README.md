@@ -12,8 +12,9 @@ current write grant remains writable.
 
 1. Use `AUTH_MODE=oidc` with the existing OIDC, Redis, PostgreSQL, AMR and
    Shelf configuration. Apply the cloud migrations through
-   `0005_pilot_runs.sql` to the isolated Design database.
-   The migration adds move receipts. Existing Shelf project IDs are retained.
+   `0006_pilot_runs.sql` to the isolated Design database.
+   The runner recognizes previous move and Pilot filenames by their exact receipts.
+   Leave old receipts in place. Existing Shelf project IDs are retained.
 2. Read `GET /api/workspace/directory`. Validate the selection with
    `GET /api/workspace/context` in the current tab. Use
    `workspaceScopeHeaders` from `apps/web/src/collab/workspace-identity.ts`
