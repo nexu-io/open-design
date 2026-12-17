@@ -4,10 +4,29 @@ import { join } from 'node:path';
 import { Client } from 'pg';
 
 const directory = fileURLToPath(new URL('../../migrations/', import.meta.url));
+const migrationPrefixPattern = /^(\d+)(?:_|\.sql$)/;
 
-export async function migrate(db: Pick<Client, 'query'>, dir = directory) {
+export async function listMigrationFiles(dir = directory): Promise<string[]> {
   const files = (await readdir(dir)).filter((name) => name.endsWith('.sql')).sort();
   if (!files.length) throw new Error('No SQL migrations found');
+  const seen = new Map<bigint, string>();
+  for (const name of files) {
+    const match = migrationPrefixPattern.exec(name);
+    if (!match) {
+      throw new Error(`Invalid migration filename (expected numeric prefix): ${name}`);
+    }
+    const sequence = BigInt(match[1]!);
+    const existing = seen.get(sequence);
+    if (existing) {
+      throw new Error(`Duplicate migration sequence ${match[1]}: ${existing}, ${name}`);
+    }
+    seen.set(sequence, name);
+  }
+  return files;
+}
+
+export async function migrate(db: Pick<Client, 'query'>, dir = directory) {
+  const files = await listMigrationFiles(dir);
   await db.query(`CREATE TABLE IF NOT EXISTS opendesign_schema_migrations (
     version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`);
