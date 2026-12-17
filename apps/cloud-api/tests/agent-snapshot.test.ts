@@ -1,18 +1,20 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { Pool, type QueryResultRow } from 'pg';
 import { test, type TestContext } from 'node:test';
 import type { DesignMcpWriteInput } from '@open-design/contracts';
 import { DesignAccessError } from '../src/auth/design-authorize.js';
+import { createMcpCredentials, type McpManagerContext } from '../src/auth/mcp-credentials.js';
 import { createProjectAccess } from '../src/auth/project-access.js';
 import { bindDesignTool } from '../src/auth/tools.js';
 import { CloudError } from '../src/contracts/errors.js';
 import { ExternalMcpError } from '../src/contracts/external-mcp.js';
+import { migrate } from '../src/db/migrate.js';
 import { createPgDatabase, type DesignVersionRecord, type Queryable, type TransactionalDb } from '../src/db/types.js';
 import { ShelfClient } from '../src/shelf/client.js';
 import { commitSnapshot, type AgentSnapshotDeps } from '../src/write/agent-snapshot.js';
-import type { McpFailureEvidence, McpRequestLease, McpWriteBinding } from '../src/write/mcp-requests.js';
+import { createMcpRequests, type McpFailureEvidence, type McpRequestLease, type McpWriteBinding } from '../src/write/mcp-requests.js';
 import { createSqlitePgDb } from './helpers/design-db.js';
 
 const binding: McpWriteBinding = {
@@ -55,7 +57,7 @@ async function fixture(t: TestContext, original = input, db: TransactionalDb = s
   const failures: McpFailureEvidence[] = [];
   const state = {
     revoked: false, member: 'member', revision: 'r1', access: 'writable' as 'writable' | 'read_only' | 'unknown',
-    shelfHead: '17', posts: 0, recovery: false, inTx: false, busy: false, lost: false,
+    shelfHead: '17', posts: 0, recovery: false, inTx: false, busy: false, lost: false, conflict: '',
     receipt: { projectId: 'physical', revision: '18' } as unknown, secondPage: '18',
     entry: { path: original.path, sizeBytes: Buffer.byteLength(original.content), blobSha256: sha(original.content) },
     beforePost: async () => {}, afterPost: async () => {},
@@ -75,6 +77,7 @@ async function fixture(t: TestContext, original = input, db: TransactionalDb = s
           baseRevision: '17', puts: [{ path: original.path, dataBase64: Buffer.from(original.content).toString('base64') }],
         });
         if (state.busy) return Response.json({ error: { code: 'locked', retryAfterMs: 123 } }, { status: 423 });
+        if (state.conflict) return Response.json({ error: { code: state.conflict } }, { status: 409 });
         state.shelfHead = '18';
         await state.afterPost();
         if (state.lost) throw new Error('private upstream response');
@@ -247,9 +250,6 @@ test('locked project, current version, manifest and next revision must agree bef
     ['UPDATE design_projects SET current_version_id=NULL', 'VERSION_NOT_FOUND'],
     ['UPDATE design_projects SET head_revision=18', 'REVISION_CONFLICT'],
     ["UPDATE design_projects SET owner_app_user_id='other'", 'FORBIDDEN'],
-    ["UPDATE design_projects SET workspace_id='other'", 'PROJECT_NOT_FOUND'],
-    ["UPDATE design_projects SET project_mode='archived'", 'FORBIDDEN'],
-    ['UPDATE design_projects SET deleted_at=NOW()', 'PROJECT_NOT_FOUND'],
   ] as const) {
     const f = await fixture(t);
     const claim = f.deps.requests.claim;
@@ -258,6 +258,67 @@ test('locked project, current version, manifest and next revision must agree bef
     assert.deepEqual(f.failures, [{ outcome: 'not_applied', code }]);
     assert.equal(f.state.posts, 0);
   }
+});
+
+test('transactional access rechecks detect a moved, archived or deleted project after locking', async t => {
+  for (const [sql, code] of [
+    ["UPDATE design_projects SET workspace_id='other'", 'PROJECT_NOT_FOUND'],
+    ["UPDATE design_projects SET project_mode='archived'", 'FORBIDDEN'],
+    ['UPDATE design_projects SET deleted_at=NOW()', 'PROJECT_NOT_FOUND'],
+  ] as const) {
+    const f = await fixture(t);
+    const transaction = f.deps.db.withTransaction;
+    let changed = false;
+    f.deps.db.withTransaction = fn => transaction(async tx => {
+      const query = tx.query;
+      tx.query = async <R extends QueryResultRow>(text: string, params?: readonly unknown[]) => {
+        const result = await query<R>(text, params);
+        if (text.includes('FROM design_projects') && text.endsWith('FOR UPDATE')) {
+          await query(sql);
+          changed = true;
+        }
+        return result;
+      };
+      try { return await fn(tx); } finally { tx.query = query; }
+    });
+    await assert.rejects(f.run(), { code });
+    assert.ok(changed && f.events.includes('tx-resource'));
+    assert.deepEqual(f.failures, [{ outcome: 'not_applied', code }]);
+    assert.equal(f.state.posts, 0);
+  }
+});
+
+test('a lagging current version or exhausted bigint cannot dispatch', async t => {
+  const f = await fixture(t);
+  await f.db.query('UPDATE design_project_versions SET shelf_revision=16');
+  await assert.rejects(f.run(), pending);
+  assert.equal(f.state.posts, 0);
+  const max = await fixture(t, { ...input, expectedRevision: '9223372036854775807' });
+  await assert.rejects(max.run(), { code: 'REVISION_CONFLICT', message: 'Revision exhausted' });
+  assert.equal(max.state.posts, 0);
+});
+
+test('a second beforePost checkpoint cannot authorize another dispatch', async t => {
+  const f = await fixture(t);
+  f.deps.shelf.commitEntry = async ({ beforePost }) => {
+    await beforePost();
+    await beforePost();
+    return { projectId: 'physical', revision: '18' };
+  };
+  await assert.rejects(f.run(), pending);
+  assert.equal((await f.versions()).length, 1);
+  assert.equal(f.failures[0]?.outcome, 'unknown');
+});
+
+test('only an explicit Shelf revision_conflict proves a 409 was not applied', async t => {
+  const f = await fixture(t);
+  f.state.conflict = 'revision_conflict';
+  await assert.rejects(f.run(), { code: 'REVISION_CONFLICT' });
+  assert.deepEqual(f.failures, [{ outcome: 'not_applied', code: 'REVISION_CONFLICT' }]);
+  f.state.conflict = 'conflict';
+  await assert.rejects(f.run(), pending);
+  assert.equal(f.failures[1]?.outcome, 'unknown');
+  assert.equal(f.state.posts, 2);
 });
 
 test('only D1 may replay a receipt and access must still hold after claim', async t => {
@@ -304,6 +365,39 @@ test('dispatch checks live credentials, original membership, write access and ge
   };
   await assert.rejects(f.run(), { code: 'PROJECT_BUSY' });
   assert.equal(f.state.posts, 0);
+});
+
+test('a stale recovering generation keeps the original retry delay when fail ignores its lease', async t => {
+  for (const busy of [
+    new ExternalMcpError({ error: { code: 'PROJECT_BUSY', message: 'Busy', retryable: true, retryAfterMs: 321 } }),
+    new CloudError('PROJECT_BUSY', 'Busy', { details: { retryAfterMs: 123 } }),
+  ]) {
+    const f = await fixture(t);
+    f.state.recovery = true;
+    f.deps.requests.assertHeld = async () => { throw busy; };
+    let ignored = false;
+    f.deps.requests.fail = async (lease, evidence) => {
+      assert.equal(lease.generation, '1');
+      assert.deepEqual(evidence, { code: 'PROJECT_BUSY', outcome: 'unknown' });
+      ignored = true; // The store already has a newer generation.
+    };
+    await assert.rejects(f.run(), error => error === busy);
+    assert.ok(ignored);
+    assert.equal(f.state.posts, 0);
+  }
+});
+
+test('a failure-store timeout or a busy manifest after dispatch still requires reconciliation', async t => {
+  const f = await fixture(t);
+  f.deps.requests.assertHeld = async () => { throw new CloudError('PROJECT_BUSY', 'Busy'); };
+  f.deps.requests.fail = async () => { throw Object.assign(new Error(), { code: '55P03' }); };
+  await assert.rejects(f.run(), pending);
+  assert.equal(f.state.posts, 0);
+  const posted = await fixture(t);
+  posted.deps.shelf.listFiles = async () => { throw new CloudError('PROJECT_BUSY', 'Busy'); };
+  await assert.rejects(posted.run(), pending);
+  assert.deepEqual(posted.failures, [{ code: 'PROJECT_BUSY', outcome: 'unknown' }]);
+  assert.equal(posted.state.posts, 1);
 });
 
 test('a failed recovery never clears the preceding unknown attempt', async t => {
@@ -377,75 +471,224 @@ test('post-dispatch revocation, generation loss or publication failure rolls bac
   }
 });
 
+async function postgres(t: TestContext) {
+  const url = new URL(process.env.TEST_DATABASE_URL!);
+  const schema = 'entry_' + randomUUID().replaceAll('-', '');
+  const admin = new Pool({ connectionString: url.href });
+  await admin.query('CREATE SCHEMA ' + schema);
+  url.searchParams.set('options', '-c search_path=' + schema);
+  const pool = new Pool({ connectionString: url.href });
+  t.after(async () => {
+    await pool.end();
+    try { await admin.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE'); }
+    finally { await admin.end(); }
+  });
+  const client = await pool.connect();
+  try { await migrate(client); } finally { client.release(); }
+  return pool;
+}
+
+test('PostgreSQL 55P03 before dispatch is retryable PROJECT_BUSY for an external snapshot',
+  { skip: !process.env.TEST_DATABASE_URL }, async t => {
+    const pool = await postgres(t);
+    const f = await fixture(t, input, createPgDatabase(pool));
+    const blocker = await pool.connect();
+    try {
+      await blocker.query('BEGIN');
+      await blocker.query('SELECT * FROM design_projects FOR UPDATE');
+      await assert.rejects(f.run(), { code: 'PROJECT_BUSY', status: 423, retryable: true, details: { retryAfterMs: 1000 } });
+      assert.deepEqual(f.failures, [{ code: 'PROJECT_BUSY', outcome: 'not_applied' }]);
+      assert.equal(f.state.posts, 0);
+    } finally {
+      await blocker.query('ROLLBACK');
+      blocker.release();
+    }
+  });
+
 test('PostgreSQL holds the project, request and PAT through registration, then honors revocation',
   { skip: !process.env.TEST_DATABASE_URL }, async t => {
-    const url = new URL(process.env.TEST_DATABASE_URL!);
-    const schema = 'entry_' + randomUUID().replaceAll('-', '');
-    const admin = new Pool({ connectionString: url.href });
-    await admin.query('CREATE SCHEMA ' + schema);
-    url.searchParams.set('options', '-c search_path=' + schema);
-    const pool = new Pool({ connectionString: url.href });
+    const pool = await postgres(t);
+    await pool.query(`CREATE TABLE holder (live boolean);
+      CREATE TABLE pat (live boolean);
+      INSERT INTO holder VALUES (true);
+      INSERT INTO pat VALUES (true)`);
+    const f = await fixture(t, input, createPgDatabase(pool));
+    const blocker = await pool.connect();
+    const transaction = f.deps.db.withTransaction;
     try {
-      await pool.query(await readFile(new URL('../migrations/0003_design_core.sql', import.meta.url), 'utf8'));
-      await pool.query(`CREATE TABLE holder (live boolean);
-        CREATE TABLE pat (live boolean);
-        INSERT INTO holder VALUES (true);
-        INSERT INTO pat VALUES (true)`);
-      const f = await fixture(t, input, createPgDatabase(pool));
-      const blocker = await pool.connect();
-      const transaction = f.deps.db.withTransaction;
-      try {
-        await blocker.query('BEGIN');
-        await blocker.query('SELECT * FROM design_projects FOR UPDATE');
-        f.deps.db.withTransaction = fn => transaction(tx => {
-          const query = tx.query;
-          tx.query = async <R extends QueryResultRow>(sql: string, params?: readonly unknown[]) => {
-            const reading = query<R>(sql, params);
-            if (sql.includes('FROM design_projects') && sql.endsWith('FOR UPDATE')) {
-              f.state.revoked = true;
-              await blocker.query('COMMIT');
-            }
-            return reading;
-          };
-          return fn(tx);
-        });
-        await assert.rejects(f.run(), { code: 'UNAUTHORIZED' });
-        assert.equal(f.state.posts, 0);
-        assert.deepEqual(f.failures, [{ code: 'UNAUTHORIZED', outcome: 'not_applied' }]);
-      } finally {
-        await blocker.query('ROLLBACK');
-        blocker.release();
-        f.deps.db.withTransaction = transaction;
-      }
-      f.state.revoked = false;
-      const locked = async (table: string) => {
-        await assert.rejects(pool.query('SELECT * FROM ' + table + ' FOR UPDATE NOWAIT'), { code: '55P03' });
-      };
-      f.deps.requests.assertWritable = async tx => {
-        await locked('design_projects');
-        await tx.query('SELECT * FROM holder FOR UPDATE');
-      };
-      f.deps.credentials.lockForPublication = async tx => {
-        await locked('holder');
-        await tx.query('SELECT * FROM pat FOR UPDATE');
-      };
-      f.deps.recordSuccess = async () => {
-        await locked('pat');
-        await locked('design_projects');
-        assert.deepEqual(await f.head(), { head_revision: '17', current_version_id: 'v17' });
-      };
-      const result = await f.run();
-      await pool.query('UPDATE pat SET live=false');
-      f.state.revoked = true;
+      await blocker.query('BEGIN');
+      await blocker.query('SELECT * FROM design_projects FOR UPDATE');
+      f.deps.db.withTransaction = fn => transaction(tx => {
+        const query = tx.query;
+        tx.query = async <R extends QueryResultRow>(sql: string, params?: readonly unknown[]) => {
+          const reading = query<R>(sql, params);
+          if (sql.includes('FROM design_projects') && sql.endsWith('FOR UPDATE')) {
+            f.state.revoked = true;
+            await blocker.query('COMMIT');
+          }
+          return reading;
+        };
+        return fn(tx);
+      });
       await assert.rejects(f.run(), { code: 'UNAUTHORIZED' });
-      assert.deepEqual(await f.head(), { head_revision: '18', current_version_id: result.versionId });
-      assert.equal((await f.versions()).length, 2);
-      assert.equal(f.state.posts, 1);
+      assert.equal(f.state.posts, 0);
+      assert.deepEqual(f.failures, [{ code: 'UNAUTHORIZED', outcome: 'not_applied' }]);
     } finally {
-      await pool.end();
-      try { await admin.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE'); }
-      finally { await admin.end(); }
+      await blocker.query('ROLLBACK');
+      blocker.release();
+      f.deps.db.withTransaction = transaction;
     }
+    f.state.revoked = false;
+    const locked = async (table: string) => {
+      await assert.rejects(pool.query('SELECT * FROM ' + table + ' FOR UPDATE NOWAIT'), { code: '55P03' });
+    };
+    f.deps.requests.assertWritable = async tx => {
+      await locked('design_projects');
+      await tx.query('SELECT * FROM holder FOR UPDATE');
+    };
+    f.deps.credentials.lockForPublication = async tx => {
+      await locked('holder');
+      await tx.query('SELECT * FROM pat FOR UPDATE');
+    };
+    f.deps.recordSuccess = async () => {
+      await locked('pat');
+      await locked('design_projects');
+      assert.deepEqual(await f.head(), { head_revision: '17', current_version_id: 'v17' });
+    };
+    const result = await f.run();
+    await pool.query('UPDATE pat SET live=false');
+    f.state.revoked = true;
+    await assert.rejects(f.run(), { code: 'UNAUTHORIZED' });
+    assert.deepEqual(await f.head(), { head_revision: '18', current_version_id: result.versionId });
+    assert.equal((await f.versions()).length, 2);
+    assert.equal(f.state.posts, 1);
+  });
+
+// The frozen base ships throwing stubs until both stores land.
+const hasRequests = existsSync(new URL('../migrations/0008_design_mcp_requests.sql', import.meta.url));
+const hasCredentials = existsSync(new URL('../migrations/0007_design_mcp_credentials.sql', import.meta.url));
+
+test('a delayed recovery that times out behind the next generation cannot release its real D1 fence',
+  { skip: !process.env.TEST_DATABASE_URL || !hasRequests }, async t => {
+    const pool = await postgres(t);
+    const f = await fixture(t, input, createPgDatabase(pool));
+    const requests = createMcpRequests(f.db);
+    const takeover = async () => {
+      // Simulate a trusted reconciler attesting to the previous generation's receipt.
+      await pool.query(`UPDATE design_mcp_requests SET expires_at=clock_timestamp(),
+        verified_generation=generation, verified_head=18, verified_key=request_key,
+        verified_payload=payload_sha256, replay_until=clock_timestamp() + interval '2 minutes'`);
+      const claim = await requests.claim(binding, input);
+      assert.ok(claim.state === 'recovering');
+      return claim;
+    };
+    await requests.claim(binding, input);
+    const old = await takeover();
+    const current = await takeover();
+    assert.equal(current.lease.generation, '3');
+    const blocker = await pool.connect();
+    try {
+      await blocker.query('BEGIN');
+      await blocker.query('SELECT * FROM design_projects FOR UPDATE');
+      f.deps.requests = {
+        ...requests,
+        claim: async () => old,
+        async fail(lease, evidence) {
+          await blocker.query('ROLLBACK');
+          await requests.fail(lease, evidence);
+          f.failures.push(evidence);
+        },
+      };
+      await assert.rejects(f.run(), { code: 'PROJECT_BUSY', status: 423, retryable: true });
+      assert.deepEqual(f.failures, [{ outcome: 'unknown', code: 'PROJECT_BUSY' }]);
+      await requests.assertHeld(f.db, current.lease);
+      assert.equal(f.state.posts, 0);
+    } finally {
+      await blocker.query('ROLLBACK');
+      blocker.release();
+    }
+  });
+
+test('PostgreSQL locks project then real request then PAT, while revocation only locks the PAT',
+  { skip: !process.env.TEST_DATABASE_URL || !hasRequests || !hasCredentials }, async t => {
+    const pool = await postgres(t);
+    const f = await fixture(t, input, createPgDatabase(pool));
+    const manager: McpManagerContext = {
+      workspaceId: 'team',
+      async browser(workspaceId: string) {
+        return {
+          authUserId: 'user', appUserId: 'actor', email: '', name: null, image: null, workspaces: [],
+          workspace: { workspaceId, workspaceName: 'Team', workspaceType: 'team', role: 'member',
+            lifecycleState: 'active', workspaceMemberId: 'member', effectiveWriteAccess: 'writable' },
+        };
+      },
+    };
+    const credentials = createMcpCredentials({
+      db: f.db, resources: createProjectAccess(f.db),
+      authority: {
+        async membership() {
+          return { workspaceId: 'team', workspaceType: 'team', role: 'member', appUserId: 'actor',
+            workspaceMemberId: 'member', membershipVersion: null, effectiveWriteAccess: 'writable' };
+        },
+        async preflight() { assert.fail('unexpected billing'); },
+      },
+    });
+    const { bearer } = await credentials.create(manager, {
+      projectId: binding.projectId, scopes: ['project.read', 'project.write'],
+    });
+    const actor = { ...binding, ...await credentials.authenticate(bearer) };
+    const requests = createMcpRequests(f.db);
+    const locks = async (...expected: string[]) => {
+      for (const table of ['design_projects', 'design_mcp_requests', 'design_mcp_credentials']) {
+        const probe = pool.query('SELECT 1 FROM ' + table + ' FOR UPDATE NOWAIT');
+        if (expected.includes(table)) await assert.rejects(probe, { code: '55P03' });
+        else assert.equal((await probe).rowCount, 1);
+      }
+    };
+    const order: string[] = [];
+    f.deps.requests = {
+      ...requests,
+      async assertWritable(tx, id, lease) {
+        await locks('design_projects');
+        await requests.assertWritable(tx, id, lease);
+        await locks('design_projects', 'design_mcp_requests');
+        order.push('writable');
+      },
+      async assertHeld(tx, lease) {
+        await requests.assertHeld(tx, lease);
+        await locks('design_projects', 'design_mcp_requests');
+        order.push('held');
+      },
+    };
+    f.deps.credentials = {
+      resolveCredential: credentials.resolveCredential,
+      async lockForPublication(tx, writer) {
+        await locks('design_projects', 'design_mcp_requests');
+        await credentials.lockForPublication(tx, writer);
+        order.push('pat');
+      },
+    };
+    f.deps.recordSuccess = async () => {
+      await locks('design_projects', 'design_mcp_requests', 'design_mcp_credentials');
+      order.push('registered');
+    };
+    const result = await commitSnapshot(f.deps, actor, input);
+    assert.deepEqual(order, ['writable', 'held', 'held', 'held', 'held', 'pat', 'registered']);
+    assert.deepEqual(await f.head(), { head_revision: '18', current_version_id: result.versionId });
+    assert.equal((await pool.query('SELECT state FROM design_mcp_requests')).rows[0].state, 'completed');
+    await locks();
+
+    const transaction = f.db.withTransaction;
+    f.db.withTransaction = fn => transaction(async tx => {
+      const value = await fn(tx);
+      await locks('design_mcp_credentials');
+      order.push('revoke');
+      return value;
+    });
+    await credentials.revoke(manager, { projectId: actor.projectId, credentialId: actor.credentialId });
+    assert.equal(order.at(-1), 'revoke');
+    await assert.rejects(commitSnapshot(f.deps, actor, input), { code: 'UNAUTHORIZED' });
+    assert.equal(f.state.posts, 1);
   });
 
 test('after COMMIT response loss, fail sees the registered version and a completed retry never posts again', async t => {

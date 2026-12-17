@@ -100,9 +100,8 @@ export async function commitSnapshot(
 
   const { lease } = claim;
   const next = String(BigInt(expectedRevision) + 1n);
-  // No dispatch in this generation does not disprove an earlier physical write.
-  const initial = claim.state === 'recovering' ? 'unknown' : 'not_applied';
-  const attempt: { outcome: McpFailureEvidence['outcome'] } = { outcome: initial };
+  // Track this generation separately from any unresolved earlier dispatch.
+  const attempt: { outcome: McpFailureEvidence['outcome'] } = { outcome: 'not_applied' };
   const result = (versionId: string): DesignMcpWriteResult =>
     ({ projectId, requestId, versionId, revision: next, idempotentReplay: false });
   try {
@@ -136,7 +135,7 @@ export async function commitSnapshot(
           if (!dispatch.allowed || receipt.projectId !== physical || receipt.revision !== next) throw reconciliation();
         } catch (error) {
           if (!(error instanceof ShelfError)) throw error;
-          if (error.status === 423 || (error.status === 409 && error.code === 'revision_conflict')) attempt.outcome = initial;
+          if (error.status === 423 || (error.status === 409 && error.code === 'revision_conflict')) attempt.outcome = 'not_applied';
           throw mapShelfErrorToCloudError(error);
         }
         const files = await manifest(shelf, physical, next).catch(error => {
@@ -170,16 +169,21 @@ export async function commitSnapshot(
       },
     });
     return result(written.versionId);
-  } catch (error) {
-    const code = failureCode(error);
+  } catch (cause) {
     const { outcome } = attempt;
+    const error = outcome === 'not_applied' && cause instanceof Error && 'code' in cause && cause.code === '55P03'
+      ? new CloudError('PROJECT_BUSY', 'Project write in progress', { details: { retryAfterMs: 1000 } })
+      : cause;
+    const code = failureCode(error);
     const evidence: McpFailureEvidence = outcome === 'committed' ? { code, outcome, shelfRevision: next } :
-      { code, outcome: code === 'RECONCILIATION_REQUIRED' ? 'unknown' : outcome };
+      { code, outcome: claim.state === 'recovering' || code === 'RECONCILIATION_REQUIRED' ? 'unknown' : outcome };
     try {
       await requests.fail(lease, evidence);
     } catch {
       throw reconciliation();
     }
+    // fail may have ignored a stale lease. Preserve backoff without releasing the earlier fence.
+    if (outcome === 'not_applied' && code === 'PROJECT_BUSY') throw error;
     if (evidence.outcome !== 'not_applied') throw reconciliation();
     if (error instanceof DesignAccessError || error instanceof CloudError || error instanceof ExternalMcpError) throw error;
     throw new CloudError('SERVICE_UNAVAILABLE', 'Entry write unavailable');
