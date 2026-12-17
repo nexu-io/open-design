@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
+import { get } from 'node:http';
 import { test, type TestContext } from 'node:test';
 import { Client, Pool } from 'pg';
 import { createApp, type DesignRuntime } from '../src/app.js';
@@ -21,7 +22,7 @@ const read = { scopes: ['project.read'] };
 const write = { scopes: ['project.read', 'project.write'] };
 const unexpected = async () => assert.fail('Unexpected database access');
 
-async function fixture(t: TestContext, db: TransactionalDb = { query: unexpected, withTransaction: unexpected }) {
+async function fixture(t: TestContext, db: TransactionalDb = { query: unexpected, withTransaction: unexpected }, withAuth = true) {
   const env = {
     NODE_ENV: 'test', AUTH_MODE: 'oidc', DESIGN_EXTERNAL_MCP_ENABLED: 'true', APP_PUBLIC_ORIGIN: origin,
     OIDC_ISSUER: 'https://issuer.test', OIDC_CLIENT_ID: 'design', OIDC_CLIENT_SECRET: randomToken(),
@@ -54,7 +55,7 @@ async function fixture(t: TestContext, db: TransactionalDb = { query: unexpected
     mcp: { credentials: service, bindTool: integration.bindTool, handlers: {},
       allowsProject: (workspace: string, id: string) => workspace === 'team' && ['p', 'q'].includes(id) },
   };
-  const server = createApp('https://preview.test', { postgres: undefined, redis: undefined, storage: undefined }, runtime, auth);
+  const server = createApp('https://preview.test', { postgres: undefined, redis: undefined, storage: undefined }, runtime, withAuth ? auth : undefined);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => { server.closeAllConnections(); server.close(); });
@@ -64,14 +65,14 @@ async function fixture(t: TestContext, db: TransactionalDb = { query: unexpected
   async function request(route = path, method = 'GET', body?: unknown, extra: Record<string, string> = {}) {
     const headers = new Headers({ cookie: 'od_session=' + session, 'content-type': 'application/json',
       'x-od-workspace-id': 'team', 'x-od-workspace-member-id': 'member', ...(method !== 'GET' && { origin }), ...extra });
-    if (extra.origin === '') headers.delete('origin');
+    for (const [key, value] of Object.entries(extra)) if (!value) headers.delete(key);
     const result = await client('http://127.0.0.1:' + port + route, {
       method, headers, ...(body !== undefined && { body: JSON.stringify(body) }),
     });
     assert.equal(result.headers.get('cache-control'), 'no-store');
     return result;
   }
-  return { current, request, runtime, service };
+  return { current, request, runtime, service, port };
 }
 
 test('management fails closed before any credential operation without admission or the endpoint', async t => {
@@ -83,6 +84,46 @@ test('management fails closed before any credential operation without admission 
   delete runtime.mcp;
   assert.equal((await request(path, 'POST', read)).status, 404);
   assert.equal(create.mock.callCount(), 0);
+});
+
+test('management rejects preview, internal authentication and missing dependencies', async t => {
+  const { request, port, runtime } = await fixture(t);
+  const preview = await new Promise<number | undefined>((resolve, reject) => {
+    get({ hostname: '127.0.0.1', port, path, headers: { host: 'preview.test' } }, response => {
+      response.resume();
+      resolve(response.statusCode);
+    }).on('error', reject);
+  });
+  assert.equal(preview, 403);
+  assert.equal((await request(path, 'GET', undefined, { 'x-internal-api-token': randomToken() })).status, 401);
+  delete runtime.integration!.mcpCredentials;
+  assert.equal((await request()).status, 404);
+});
+
+test('management stays unavailable without browser authentication', async t => {
+  const noAuth = await fixture(t, undefined, false);
+  assert.equal((await noAuth.request()).status, 404);
+});
+
+test('authentication precedes admission even for conflicting selectors and invalid input', async t => {
+  const { request, runtime } = await fixture(t);
+  const allows = t.mock.fn(runtime.mcp!.allowsProject!);
+  runtime.mcp!.allowsProject = allows;
+  for (const route of [path, path.replace('/p/', '/other/')]) {
+    for (const extra of [{ cookie: '' }, { cookie: 'od_session=' + randomToken(), origin: 'https://evil.test' },
+      { authorization: 'Bearer ' + randomToken() }]) {
+      assert.equal((await request(route + '?workspaceId=other', 'POST', {}, extra)).status, 401);
+    }
+  }
+  assert.equal(allows.mock.callCount(), 0);
+});
+
+test('non-admitted projects return 404 before workspace selection and body parsing', async t => {
+  const { request } = await fixture(t);
+  const other = path.replace('/p/', '/other/');
+  assert.equal((await request(other, 'GET', undefined, { 'x-od-workspace-id': '' })).status, 404);
+  assert.equal((await request(other + '?workspaceId=other')).status, 404);
+  assert.equal((await request(other, 'POST', { extra: 'x'.repeat(9000) })).status, 404);
 });
 
 test('management rejects PAT even with a cookie, stale selectors, foreign origins and invalid bodies', async t => {
@@ -162,6 +203,12 @@ test('owner manages real one-hour tokens, including repeated revocation while lo
   const header = 'x-od-mcp-enabled';
   assert.equal((await request(project)).headers.get(header), '1');
   assert.equal((await request('/api/design/projects/other')).headers.get(header), null);
+  current.workspace.workspaceMemberId = 'peer';
+  const shared = await request(project, 'GET', undefined, { 'x-od-workspace-member-id': 'peer' });
+  assert.equal(shared.status, 200);
+  assert.equal((await shared.json()).isOwner, false);
+  assert.equal(shared.headers.get(header), null);
+  current.workspace.workspaceMemberId = 'member';
   const created = await request(path, 'POST', write);
   assert.equal(created.status, 201);
   const { token, bearer } = await created.json();

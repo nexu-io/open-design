@@ -10,6 +10,29 @@
 
 import type { CaptureResult } from 'posthog-js';
 
+// PATs may appear in copied text, nested autocapture elements or exception frames.
+// Keep non-JSON objects (e.g. PostHog timestamps) intact and never modify caller-owned data.
+export function scrubMcpTokens<T>(payload: T): T {
+  const redact = (text: string) => text.replace(/od_mcp_[\w-]{43}/g, '[REDACTED]');
+  const seen = new WeakMap<object, object>();
+  function clean(value: unknown): unknown {
+    if (typeof value === 'string') return redact(value);
+    if (!value || typeof value !== 'object') return value;
+    if (seen.has(value)) return seen.get(value);
+    const proto = Object.getPrototypeOf(value);
+    if (!Array.isArray(value) && proto !== Object.prototype && proto !== null) return value;
+    const copy = Array.isArray(value) ? new Array(value.length) : Object.create(proto);
+    seen.set(value, copy);
+    for (const [key, field] of Object.entries(value)) {
+      Object.defineProperty(copy, redact(key), {
+        value: clean(field), enumerable: true, configurable: true, writable: true,
+      });
+    }
+    return copy;
+  }
+  return clean(payload) as T;
+}
+
 // Tags whose text content can carry user-typed values. PostHog autocapture
 // does not capture input/textarea `value` properties by default, but it
 // does capture `$el_text` (element.textContent) — for a <textarea> with
@@ -163,5 +186,5 @@ export function scrubBeforeSend(cr: CaptureResult | null): CaptureResult | null 
     }
   }
 
-  return { ...cr, properties: props };
+  return scrubMcpTokens({ ...cr, properties: props });
 }

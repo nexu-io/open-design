@@ -165,7 +165,9 @@ async function dispatchCollab(
         if (!(error instanceof AuthError || error instanceof CloudError) || error.status !== 403) throw error;
       }
     }
-    if (detail.ok && browser && allowsMcpManagement(design, workspaceId, projectId)) {
+    // isOwner comes from the member authorized for this exact project read.
+    if (detail.ok && browser && allowsMcpManagement(design, workspaceId, projectId) &&
+        (await detail.clone().json()).isOwner === true) {
       res.setHeader('X-OD-MCP-Enabled', '1');
     }
     await sendWebResponse(res, detail);

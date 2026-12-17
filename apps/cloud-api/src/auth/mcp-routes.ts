@@ -1,4 +1,4 @@
-import type { IncomingMessage } from 'node:http';
+import { IncomingMessage } from 'node:http';
 import type { DesignMcpErrorCode, DesignMcpFailure, DesignMcpScopes, DesignMcpToken } from '@open-design/contracts';
 import type { DesignRuntime } from '../app.js';
 import { CloudError } from '../contracts/errors.js';
@@ -71,16 +71,23 @@ export async function dispatchMcpManagement(req: IncomingMessage, url: URL,
     return true;
   }
   try {
-    const projectId = segment(match[1]!);
-    const workspaceId = selectedWorkspace(req.headers, url.searchParams);
-    if (!workspaceId) invalid();
-    if (!allowsMcpManagement(design, workspaceId, projectId)) {
-      send(404, { error: 'NOT_FOUND' });
-      return true;
-    }
     if (req.headers.authorization !== undefined || req.headers['x-internal-api-token'] !== undefined) {
       throw new CloudError('UNAUTHORIZED', 'Browser session required');
     }
+    // requireSession normally checks Origin first. Authenticate just the cookie for discovery,
+    // then check the full request and the same live session before any credential operation.
+    const probe = new IncomingMessage(req.socket);
+    probe.headers.cookie = req.headers.cookie;
+    const initial = await auth.requireSession(probe);
+    const projectId = segment(match[1]!);
+    // This untrusted hint can only reject. Validate all selectors before using the workspace.
+    const hint = req.headers['x-od-workspace-id'] ?? req.headers['x-workspace-id'] ?? url.searchParams.get('workspaceId');
+    if (typeof hint !== 'string' || !allowsMcpManagement(design, hint, projectId)) {
+      send(404, { error: 'NOT_FOUND' });
+      return true;
+    }
+    const workspaceId = selectedWorkspace(req.headers, url.searchParams);
+    if (!workspaceId || workspaceId !== hint) invalid();
     // Same-origin fetch commonly omits Origin on GET. requireSession also checks Referer.
     if ((req.method !== 'GET' || req.headers.origin !== undefined) &&
         req.headers.origin !== new URL(appPublicOrigin).origin) {
@@ -94,7 +101,7 @@ export async function dispatchMcpManagement(req: IncomingMessage, url: URL,
       }
       if (key !== 'workspaceId' && key !== 'workspaceMemberId') invalid();
     }
-    // Read bounded input before resolving the session so a slow upload cannot extend a login.
+    // Recheck the session after bounded input so a slow upload cannot extend a login.
     let scopes: DesignMcpScopes | undefined;
     if (!match[2] && req.method === 'POST') {
       if (req.headers['content-type']?.split(';')[0]?.trim().toLowerCase() !== 'application/json') invalid();
@@ -109,6 +116,9 @@ export async function dispatchMcpManagement(req: IncomingMessage, url: URL,
         req.method !== (match[2] ? 'DELETE' : 'GET')) invalid();
 
     const session = await auth.requireSession(req);
+    if (session.id !== initial.id || session.credentialRevision !== initial.credentialRevision) {
+      throw new AuthError(401, 'UNAUTHORIZED');
+    }
     const lookup = await auth.browserWorkspace(req);
     if (!lookup) throw new CloudError('UNAUTHORIZED', 'Session required');
     const ctx: McpManagerContext = {

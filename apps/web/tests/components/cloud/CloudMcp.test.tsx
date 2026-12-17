@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { scrubBeforeSend } from '../../../src/analytics/scrub';
+import { clearExceptionTrackingContext, reportHandledException, setExceptionTrackingContext } from '../../../src/analytics/error-tracking';
 import { BrowserApp } from '../../../src/App';
 import { CloudMcp } from '../../../src/components/cloud/CloudMcp';
 import { mcpCopy } from '../../../src/components/cloud/mcp-copy';
@@ -75,6 +77,8 @@ it('shows a single secret, forgets it on close, and revokes by ID with the origi
   expect(screen.getByText(/Bearer <PAT>/)).toBeTruthy();
   await click('Create');
   expect(screen.getAllByText(secret)).toHaveLength(1);
+  expect(screen.getByRole('dialog').classList.contains('ph-no-capture')).toBe(true);
+  expect(screen.getByText(secret).getAttribute('translate')).toBe('no');
   expect(JSON.stringify([localStorage, sessionStorage]).includes(secret)).toBe(false);
   await click('Close');
   await click('Connect external MCP');
@@ -147,4 +151,42 @@ it.each(LOCALES)('localizes token actions, restrictions and states in %s', async
   await click(title);
   const text = screen.getByRole('dialog').textContent;
   for (const message of [title, info, read, write, restricted, revoked, expired]) expect(text).toContain(message);
+});
+
+it.each(LOCALES)('offers a localized refresh action after a management failure in %s', async locale => {
+  const client = createDesignCloudClient('w', undefined, 'm');
+  vi.stubGlobal('fetch', async () => Response.json({}, { status: 503 }));
+  render(<I18nProvider initial={locale}><CloudMcp client={client} projectId="p" writable /></I18nProvider>);
+  await click(mcpCopy[locale][0]);
+  const label = (await screen.findByRole('alert')).querySelector('button')?.textContent;
+  expect(label).toBeTruthy();
+  expect(label === 'Refresh').toBe(locale === 'en');
+});
+
+it('redacts PATs in nested autocapture properties and copy text', () => {
+  const text = 'prefix ' + secret + ' / ' + secret + ' suffix';
+  const event = scrubBeforeSend({
+    uuid: crypto.randomUUID(), event: '$copy_autocapture', properties: { $elements: [{ tag_name: 'code', $el_text: text }],
+      $elements_chain: text, copied_text: text, count: 2 },
+  });
+  expect(JSON.stringify(event).includes(secret)).toBe(false);
+  expect(event?.properties.copied_text).toBe('prefix [REDACTED] / [REDACTED] suffix');
+  expect(event?.properties.count).toBe(2);
+});
+
+it('redacts PATs in the direct exception transport including raw stack frames', () => {
+  const send = vi.fn(async (_url: string, _init: RequestInit) => new Response(''));
+  vi.stubGlobal('fetch', send);
+  try {
+    setExceptionTrackingContext({ apiKey: 'test', host: 'https://example.invalid', distinctId: 'test',
+      clientType: 'web', osName: 'Linux' });
+    const error = new Error('Failed ' + secret);
+    error.stack = 'Error\nraw ' + secret;
+    reportHandledException(error);
+    const body = String(send.mock.lastCall?.[1].body);
+    expect(body.includes(secret)).toBe(false);
+    expect(JSON.parse(body).properties.$exception_message).toBe('Failed [REDACTED]');
+  } finally {
+    clearExceptionTrackingContext();
+  }
 });

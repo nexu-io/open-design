@@ -2,6 +2,9 @@ import { spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
+import { chmodSync, closeSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 
@@ -13,14 +16,15 @@ const token = {
   createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 3600000).toISOString(), revokedAt: null,
 };
 
-async function invoke(origin: string, args: string[], json = true) {
+async function invoke(origin: string, args: string[], json = true, output: number | 'pipe' | 'closed' = 'pipe') {
   const child = spawn(process.execPath, ['--import', 'tsx', 'src/cli.ts', 'design-mcp', ...args,
-    ...(json ? ['--json'] : []), '--session-fd', '3'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe', 'pipe', 'pipe'] });
+    ...(json ? ['--json'] : []), '--session-fd', '3'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe', 'pipe', output === 'closed' ? 'pipe' : output] });
   const result = once(child, 'close');
   let out = '', err = '', secret = '';
   child.stdout!.on('data', data => { out += data; });
   child.stderr!.on('data', data => { err += data; });
-  child.stdio[4]!.on('data', data => { secret += data; });
+  if (output === 'closed') child.stdio[4]!.destroy();
+  else child.stdio[4]?.on('data', data => { secret += data; });
   const auth = child.stdio[3]!;
   if (!('end' in auth)) throw new Error('Expected session pipe');
   // Invalid arguments exit before reading the session pipe.
@@ -91,4 +95,45 @@ it('rejects unsafe origins, traversal and missing or aliased output descriptors 
   expect(await invoke('https://other.invalid', ['list', 'p'])).toMatchObject({
     code: 1, empty: true, output: { error: { code: 'INVALID_CLOUD_SESSION' } },
   });
+}, 30000);
+
+it.skipIf(process.platform === 'win32')('checks file permissions, emptiness and fd writability before requesting a PAT', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'od-mcp-'));
+  const file = join(dir, 'token');
+  const args = ['create', token.projectId, '--token-fd', '4'];
+  let calls = 0;
+  const server = createServer((req, res) => {
+    calls++;
+    req.resume();
+    res.writeHead(201).end(JSON.stringify({ token, bearer }));
+  });
+  try {
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Missing address');
+    const origin = 'http://127.0.0.1:' + address.port;
+    const run = async (mode: number, content: string, flags: string) => {
+      writeFileSync(file, content, { mode: 0o600 });
+      chmodSync(file, mode);
+      const fd = openSync(file, flags);
+      try { return await invoke(origin, args, true, fd); }
+      finally { closeSync(fd); }
+    };
+    expect(await run(0o644, '', 'r+')).toMatchObject({ code: 1 });
+    expect(await run(0o600, 'existing', 'r+')).toMatchObject({ code: 1 });
+    expect(readFileSync(file, 'utf8')).toBe('existing');
+    expect(await run(0o600, '', 'r')).toMatchObject({ code: 1, output: { error: { code: 'INVALID_ARGUMENT' } } });
+    expect(calls).toBe(0);
+    expect(await run(0o600, '', 'w')).toMatchObject({ code: 0, output: { token } });
+    expect(readFileSync(file, 'utf8') === bearer).toBe(true);
+    expect(calls).toBe(1);
+    const failure = await invoke(origin, args, true, 'closed');
+    expect(failure).toMatchObject({ code: 1, output: { error: { code: 'TOKEN_DELIVERY_FAILED' } } });
+    expect(failure.output.error.message).toContain(token.credentialId);
+    expect(calls).toBe(2);
+  } finally {
+    server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
 }, 30000);

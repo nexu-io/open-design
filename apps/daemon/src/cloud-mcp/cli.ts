@@ -33,8 +33,8 @@ function descriptor(value?: string) {
   if (!value || !/^[1-9]\d*$/.test(value) || Number(value) < 3 || !Number.isSafeInteger(Number(value))) throw new Error();
   const fd = Number(value);
   const stat = fstatSync(fd);
-  if (!(stat.isFIFO() || stat.isSocket() || (stat.isFile() && !(stat.mode & 0o077) &&
-      stat.uid === process.getuid?.() && stat.nlink === 1))) throw new Error();
+  if (stat.uid !== process.getuid?.() || !(stat.isFIFO() || stat.isSocket() ||
+      (stat.isFile() && !(stat.mode & 0o077) && stat.nlink === 1))) throw new Error();
   return { fd, stat };
 }
 
@@ -76,7 +76,11 @@ export async function runCloudMcp(args: string[]) {
     const output = create ? descriptor(values['token-fd']) : undefined;
     if (output) {
       const { stat } = output;
-      if (stat.isFile() && stat.size !== 0) throw new Error();
+      if (stat.isFile()) {
+        if (stat.size !== 0) throw new Error();
+        // Probe the open descriptor itself. Mode bits cannot distinguish O_RDONLY from O_WRONLY.
+        writeSync(output.fd, Buffer.alloc(0));
+      }
       for (const other of [input.stat, fstatSync(0), fstatSync(1), fstatSync(2)]) {
         if (stat.dev === other.dev && stat.ino === other.ino) throw new Error();
       }

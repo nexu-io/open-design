@@ -120,7 +120,7 @@ function Manager({ client, projectId, writable, close }: Props & { close(): void
         onClick={() => void update()}>{t('common.create')}</button>
     </div>}
     {error && <p role="alert">{error} <button className={actions.action} disabled={busy}
-      onClick={() => reload(n => n + 1)}>{t('mcp.refresh')}</button></p>}
+      onClick={() => reload(n => n + 1)}>{t('ds.refresh')}</button></p>}
     {busy && <p role="status">{t('common.loading')}</p>}
     {tokens.map(token => <article key={token.credentialId}>
       <div className={styles.row}>
