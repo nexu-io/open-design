@@ -36,7 +36,12 @@ const unavailable: Queryable = {
 };
 
 /** Only the verified browser session has this credential ceiling. Re-resolve it for each operation. */
-export function browserAuthorizer(resolve: BrowserWorkspaceLookup, env: NodeJS.ProcessEnv, db?: Queryable): AuthorizeDesign {
+export function browserAuthorizer(
+  resolve: BrowserWorkspaceLookup,
+  env: NodeJS.ProcessEnv,
+  db?: Queryable,
+  fetcher?: typeof fetch,
+): AuthorizeDesign {
   async function authorizeBrowser(input: DesignAccessRequest) {
     const { workspaceId, project } = input;
     if (!validId(workspaceId)) throw new DesignAccessError('INVALID_ARGUMENT', 'Workspace required');
@@ -60,7 +65,7 @@ export function browserAuthorizer(resolve: BrowserWorkspaceLookup, env: NodeJS.P
         const origin = env.AMR_API_INTERNAL_URL || env.OPENDESIGN_API_URL;
         const internalToken = env.OPENDESIGN_INTERNAL_API_TOKEN || env.OPENDESIGN_S2S_API_KEY;
         if (!origin || !internalToken) throw new DesignAccessError('SERVICE_UNAVAILABLE', 'Billing unavailable');
-        await createAmrAuthority({ origin, internalToken }).preflight(actor, scope);
+        await createAmrAuthority({ origin, internalToken, ...(fetcher && { fetcher }) }).preflight(actor, scope);
       },
     }, resources);
     const authorize = adaptContractAAuthorizer(check);

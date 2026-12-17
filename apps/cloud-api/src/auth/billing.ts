@@ -47,11 +47,12 @@ function walletResponse(session?: Session | null, wallet?: { balanceUsd: string;
   };
 }
 
-export function createBilling(env: NodeJS.ProcessEnv) {
-  const identity = amr(env);
+export function createBilling(env: NodeJS.ProcessEnv, fetcher?: typeof fetch) {
+  const identity = amr(env, fetcher);
   const authority = createAmrAuthority({
     origin: required(env.AMR_API_INTERNAL_URL || env.OPENDESIGN_API_URL, 'AMR API URL'),
     internalToken: required(env.OPENDESIGN_INTERNAL_API_TOKEN || env.OPENDESIGN_S2S_API_KEY, 'AMR internal token'),
+    ...(fetcher && { fetcher }),
   });
   let revision = 0n;
 

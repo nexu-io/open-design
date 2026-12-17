@@ -13,18 +13,22 @@ import {
 } from './tools.js';
 
 /** Trusted worker entry points. No HTTP handler can supply a credential resolver or a member event. */
-export function createDesignIntegration(env: NodeJS.ProcessEnv, db: TransactionalDb) {
+export function createDesignIntegration(env: NodeJS.ProcessEnv, db: TransactionalDb, fetcher?: typeof fetch) {
   const origin = env.AMR_API_INTERNAL_URL || env.OPENDESIGN_API_URL;
   const internalToken = env.OPENDESIGN_INTERNAL_API_TOKEN || env.OPENDESIGN_S2S_API_KEY;
   const serviceToken = env.OPENDESIGN_PILOT_SERVICE_TOKEN;
-  const authority = origin && internalToken ? createAmrAuthority({ origin, internalToken }) : undefined;
+  const authority = origin && internalToken
+    ? createAmrAuthority({ origin, internalToken, ...(fetcher && { fetcher }) })
+    : undefined;
   const resources = createProjectAccess(db);
   const secret = env.DESIGN_PRIVATE_PREVIEW_SECRET;
   const preview = authority && secret ? createPrivatePreview({ db, authority, secret }) : undefined;
   const pilot = origin && internalToken && authority
     ? createDesignPilot({
       authority, resources, resolveCredential: createBrowserPilotResolver(db),
-      metering: createDesignMetering({ origin, internalToken, ...(serviceToken && { serviceToken }) }),
+      metering: createDesignMetering({
+        origin, internalToken, ...(serviceToken && { serviceToken }), ...(fetcher && { fetcher }),
+      }),
     }) : undefined;
 
   async function onMemberChange(event: MemberChange) {

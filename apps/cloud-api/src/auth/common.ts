@@ -21,6 +21,6 @@ export function httpUrl(value: string) {
   return url;
 }
 
-export async function upstream(url: URL, init: RequestInit = {}) {
-  return fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(5000) });
+export async function upstream(url: URL, init: RequestInit = {}, fetcher: typeof fetch = fetch) {
+  return fetcher(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(5000) });
 }

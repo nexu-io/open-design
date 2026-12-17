@@ -13,6 +13,7 @@ import { CloudError } from './contracts/errors.js';
 import { createPgDatabase, type Queryable } from './db/types.js';
 import { ShelfClient } from './shelf/client.js';
 import { createS3Client, s3Options } from './storage/s3.js';
+import type { CloudObservability } from './observability/lens.js';
 
 export const createPgDesignDatabase = createPgDatabase;
 
@@ -85,7 +86,11 @@ function sessionLookup(data: unknown): Lookup {
   };
 }
 
-async function authenticate(env: NodeJS.ProcessEnv, req: IncomingMessage): Promise<Lookup> {
+async function authenticate(
+  env: NodeJS.ProcessEnv,
+  req: IncomingMessage,
+  fetcher: typeof fetch = fetch,
+): Promise<Lookup> {
   const { cookie, authorization } = req.headers;
   const secret = env.OPENDESIGN_INTERNAL_API_TOKEN;
   const supplied = field(req.headers['x-internal-api-token']) || authorization?.match(/^Bearer (.+)$/i)?.[1];
@@ -100,7 +105,7 @@ async function authenticate(env: NodeJS.ProcessEnv, req: IncomingMessage): Promi
   if ((!cookie && !authorization) || !env.AMR_API_INTERNAL_URL) unauthorized();
   const path = env.AMR_AUTH_VERIFY_PATH || '/api/auth/get-session';
   const url = env.AMR_API_INTERNAL_URL.replace(/\/+$/, '') + '/' + path.replace(/^\/+/, '');
-  const response = await fetch(url, {
+  const response = await fetcher(url, {
     headers: { ...(cookie && { cookie }), ...(authorization && { authorization }) },
     redirect: 'error', signal: AbortSignal.timeout(5000),
   }).catch(unauthorized);
@@ -136,14 +141,23 @@ function authMode(env: NodeJS.ProcessEnv) {
   return mode;
 }
 
-export function createRuntimeAuthorizer(env: NodeJS.ProcessEnv, db?: Queryable): DesignRuntime['bindAuthorize'] {
-  return bindRuntime(env, authMode(env), db);
+export function createRuntimeAuthorizer(
+  env: NodeJS.ProcessEnv,
+  db?: Queryable,
+  fetcher?: typeof fetch,
+): DesignRuntime['bindAuthorize'] {
+  return bindRuntime(env, authMode(env), db, fetcher);
 }
 
-function bindRuntime(env: NodeJS.ProcessEnv, mode: 'dev' | 'oidc', db?: Queryable): DesignRuntime['bindAuthorize'] {
+function bindRuntime(
+  env: NodeJS.ProcessEnv,
+  mode: 'dev' | 'oidc',
+  db?: Queryable,
+  fetcher?: typeof fetch,
+): DesignRuntime['bindAuthorize'] {
   return async (req, browser) => {
-    if (mode === 'oidc' && browser) return browserAuthorizer(browser, env, db);
-    const lookup = mode === 'dev' ? devActor(req) : await authenticate(env, req);
+    if (mode === 'oidc' && browser) return browserAuthorizer(browser, env, db, fetcher);
+    const lookup = mode === 'dev' ? devActor(req) : await authenticate(env, req, fetcher);
     return async input => {
       const { project, operation } = input;
       // A move needs current AMR memberships on both sides. A header projection is insufficient.
@@ -174,31 +188,62 @@ function bindRuntime(env: NodeJS.ProcessEnv, mode: 'dev' | 'oidc', db?: Queryabl
   };
 }
 
-export function createRuntimeFromEnv(env: NodeJS.ProcessEnv): { design?: DesignRuntime; close(): Promise<void> } {
+function originTarget(rawUrl: string | undefined): string[] | undefined {
+  if (!rawUrl?.trim()) return undefined;
+  const parsed = URL.parse(rawUrl.trim());
+  return parsed ? [`${parsed.origin}/`] : undefined;
+}
+
+export function createRuntimeFromEnv(
+  env: NodeJS.ProcessEnv,
+  observability?: CloudObservability,
+): { design?: DesignRuntime; close(): Promise<void> } {
   const mode = authMode(env);
   const baseUrl = env.SHELF_BASE_URL || env.SHELF_INTERNAL_URL;
   if (!env.DATABASE_URL || !baseUrl) return { async close() {} };
   const token = env.SHELF_SERVICE_TOKEN || env.APP_SHELF_SERVICE_TOKEN;
   const archiveStorage = env.S3_ENDPOINT || env.S3_BUCKET ? createS3Client(s3Options(env)) : undefined;
   const pool = new Pool({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 10000 });
-  pool.on('error', () => console.error('PostgreSQL pool connection lost'));
+  pool.on('error', () => {
+    if (observability) observability.lens.log('error', 'pg_pool_connection_lost');
+    else console.error('PostgreSQL pool connection lost');
+  });
   const db = createPgDesignDatabase(pool);
-  const shelf = new ShelfClient({ baseUrl, ...(token && { token }) });
-  const integration = mode === 'oidc' ? createDesignIntegration(env, db) : undefined;
-  const pilot = pilotRuntime(env, db, shelf, integration?.pilot);
+  const shelfTargets = originTarget(baseUrl);
+  const amrTargets = originTarget(env.AMR_API_INTERNAL_URL || env.OPENDESIGN_API_URL);
+  const pilotTargets = originTarget(env.PILOT_URLS);
+  const shelfFetch = observability?.createFetch({
+    spanNamePrefix: 'shelf',
+    ...(shelfTargets && { targets: shelfTargets }),
+  });
+  const amrFetch = observability?.createFetch({
+    spanNamePrefix: 'amr',
+    ...(amrTargets && { targets: amrTargets }),
+  });
+  const pilotFetch = observability?.createFetch({
+    spanNamePrefix: 'pilot',
+    ...(pilotTargets && { targets: pilotTargets }),
+  });
+  const shelf = new ShelfClient({ baseUrl, ...(token && { token }), ...(shelfFetch && { fetch: shelfFetch }) });
+  const integration = mode === 'oidc' ? createDesignIntegration(env, db, amrFetch) : undefined;
+  const pilot = pilotRuntime(env, db, shelf, integration?.pilot, pilotFetch);
   if (pilot && integration) {
     const handle = integration.onMemberChange;
     integration.onMemberChange = async event => {
-      await pilot.reconcile(event).catch(() => console.error('Pilot membership cleanup pending'));
+      await pilot.reconcile(event).catch(() => {
+        if (observability) observability.lens.log('warn', 'pilot_membership_cleanup_pending');
+        else console.error('Pilot membership cleanup pending');
+      });
       await handle(event);
     };
   }
   return {
     design: {
-      db, bindAuthorize: bindRuntime(env, mode, db),
+      db, bindAuthorize: bindRuntime(env, mode, db, amrFetch),
       ...(integration && { integration }),
       ...(pilot && { pilotRuns: pilot.service }),
       ...(mode === 'dev' && { devBootstrap: true }),
+      ...(observability && { observability }),
       tokenStore: createDbArchiveUploadTokenStore(db), requireUploadToken: false,
       shelf,
       ...(archiveStorage && { archiveStorage }),

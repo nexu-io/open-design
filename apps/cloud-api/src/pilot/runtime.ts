@@ -8,7 +8,7 @@ import { createPilotRuns } from './service.js';
 import { createPilotRunStore } from './store.js';
 
 export function pilotRuntime(env: NodeJS.ProcessEnv, db: TransactionalDb, shelf: ShelfClient,
-  access: ReturnType<typeof createDesignPilot> | undefined) {
+  access: ReturnType<typeof createDesignPilot> | undefined, fetcher?: typeof fetch) {
   const { PILOT_URLS: origin, DESIGN_PILOT_SEAL_SECRET: sealSecret, OPENDESIGN_PILOT_SERVICE_TOKEN: token } = env;
   if (!access || !origin || !sealSecret || !token) return;
   if (Buffer.byteLength(token.trim()) < 32 || token === sealSecret || token === env.OPENGAME_INTERNAL_API_TOKEN ||
@@ -18,7 +18,7 @@ export function pilotRuntime(env: NodeJS.ProcessEnv, db: TransactionalDb, shelf:
   const pool = new Pool({ connectionString: env.DATABASE_URL, max: 4, connectionTimeoutMillis: 5000 });
   pool.on('error', () => console.error('Pilot coordination database unavailable'));
   const { service, reconcile } = createPilotRuns({
-    access, sealSecret, client: createPilotClient({ origin }), context: createPilotContext(db, shelf),
+    access, sealSecret, client: createPilotClient({ origin, ...(fetcher && { fetcher }) }), context: createPilotContext(db, shelf),
     store: createPilotRunStore(db), locks: createPgDatabase(pool),
   });
   let active: Promise<void> | undefined;

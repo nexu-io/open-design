@@ -1,5 +1,6 @@
 import { createApp } from './app.js';
 import { createProbes } from './health.js';
+import { createCloudObservability } from './observability/lens.js';
 import { createRuntimeFromEnv } from './runtime.js';
 
 const host = process.env.BIND_HOST ?? '0.0.0.0';
@@ -8,21 +9,49 @@ if (!host.trim() || !Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('Invalid BIND_HOST or PORT');
 }
 
-const runtime = createRuntimeFromEnv(process.env);
-const server = createApp(process.env.PREVIEW_PUBLIC_ORIGIN, createProbes(process.env), runtime.design);
-server.listen(port, host, () => console.log(`Cloud API listening on ${host}:${port}`));
+const observability = createCloudObservability(process.env, {
+  collectDefaultMetrics: true,
+});
+const metrics = observability.createMetricsServer(process.env);
+const runtime = createRuntimeFromEnv(process.env, observability);
+const server = createApp(
+  process.env.PREVIEW_PUBLIC_ORIGIN,
+  createProbes(process.env),
+  runtime.design,
+  undefined,
+  observability,
+);
+server.listen(port, host, () => {
+  observability.lens.log('info', 'cloud_api_listening', { host, port });
+});
+metrics?.server.listen(metrics.port, metrics.host, () => {
+  observability.lens.log('info', 'cloud_api_metrics_listening', { host: metrics.host, port: metrics.port });
+});
 
 let closing = false;
-function shutdown() {
+function shutdown(signal: NodeJS.Signals) {
   if (closing) return;
   closing = true;
-  server.close(() => {
-    runtime.close().catch(() => {
-      console.error('Failed to close Cloud API runtime');
-      process.exitCode = 1;
-    });
+  observability.lens.log('info', 'cloud_api_shutdown_started', { signal });
+
+  const closeServer = (target: typeof server | undefined) => new Promise<void>(resolve => {
+    if (!target || !target.listening) return resolve();
+    target.close(() => resolve());
+    target.closeIdleConnections();
   });
-  setTimeout(() => server.closeAllConnections(), 5000).unref();
+
+  void Promise.all([closeServer(server), closeServer(metrics?.server)])
+    .then(() => runtime.close())
+    .catch(error => {
+      observability.captureError(error, { area: 'shutdown' });
+      process.exitCode = 1;
+    })
+    .finally(() => observability.shutdown(5000).catch(() => {}));
+
+  setTimeout(() => {
+    server.closeAllConnections();
+    metrics?.server.closeAllConnections();
+  }, 5000).unref();
 }
-process.once('SIGTERM', shutdown);
-process.once('SIGINT', shutdown);
+process.once('SIGTERM', () => shutdown('SIGTERM'));
+process.once('SIGINT', () => shutdown('SIGINT'));
