@@ -1,3 +1,4 @@
+import { allowsMcpManagement, dispatchMcpManagement } from './auth/mcp-routes.js';
 import { createMcpHttp } from './mcp/http.js';
 import type { McpEndpoint } from './mcp/registry.js';
 import { dispatchPilot, type PilotHttpService } from './pilot/http.js';
@@ -32,7 +33,7 @@ export interface DesignRuntime extends CatalogDeps {
   db: TransactionalDb;
   devBootstrap?: boolean;
   pilotRuns?: PilotHttpService;
-  mcp?: McpEndpoint;
+  mcp?: McpEndpoint & { allowsProject?: (workspaceId: string, projectId: string) => boolean };
   integration?: ReturnType<typeof createDesignIntegration>;
   shelf: ShelfClient;
   bindAuthorize: (req: IncomingMessage, browser?: BrowserWorkspaceLookup) => AuthorizeDesign | Promise<AuthorizeDesign>;
@@ -164,6 +165,11 @@ async function dispatchCollab(
         if (!(error instanceof AuthError || error instanceof CloudError) || error.status !== 403) throw error;
       }
     }
+    // isOwner comes from the member authorized for this exact project read.
+    if (detail.ok && browser && allowsMcpManagement(design, workspaceId, projectId) &&
+        (await detail.clone().json()).isOwner === true) {
+      res.setHeader('X-OD-MCP-Enabled', '1');
+    }
     await sendWebResponse(res, detail);
     return true;
   }
@@ -290,6 +296,8 @@ export function createApp(
     if (design && (devBootstrap || path.startsWith('/api/design/') || path.startsWith('/api/workspaces/'))) {
       try {
         const url = new URL(req.url ?? '/', 'http://localhost');
+        if (path.includes('/mcp-tokens') &&
+            await dispatchMcpManagement(req, url, { design, auth, readJsonBody, send })) return;
         const run = await dispatchPilot(req, url, {
           auth, service: design.pilotRuns, appPublicOrigin: design.appPublicOrigin, readJsonBody,
         });
