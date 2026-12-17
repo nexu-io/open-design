@@ -316,25 +316,31 @@ function inlineHtml(html, map) {
     return value;
   }
 
-  // The serializers quote attribute values. Consume a whole tag so text
-  // resembling markup inside a quoted attribute is never matched again.
-  const rawText = /<(style|script|textarea|title)(?=[\s>])[^>]*>([\s\S]*?)<\/\1\s*>/;
-  const startTag = /<([a-z][\w:-]*)(?:[^>"']|"[^"]*"|'[^']*')*>/;
-  const markup = new RegExp(`<!--[\\s\\S]*?-->|${rawText.source}|${startTag.source}`, 'gi');
-  return html.replace(markup, (match, rawTag, body, tag) => {
-    if (rawTag?.toLowerCase() === 'style') {
-      const start = match.indexOf('>') + 1;
-      return match.slice(0, start) + inlineCss(body, false) + match.slice(start + body.length);
-    }
-    if (rawTag === 'script' && match.startsWith('<script type="application/json" id="od-design-system-data">')) {
-      // The brand gallery reads these JSON sources when opening the lightbox.
-      return match.replace(/("src":\s*")([^"]+)"/g, (field, prefix, url) =>
+  function inlineStartTag(opening, tag) {
+    return opening.replace(/(\s([\w:-]+)\s*=\s*)(["'])([\s\S]*?)\3/g, (attr, prefix, name, quote, value) =>
+      prefix + quote + inlineAttribute(tag, name.toLowerCase(), value) + quote);
+  }
+
+  // A quoted '>' belongs to the attribute. Keep the opening tag separate
+  // so even text-only elements can have an inline background image.
+  const tagEnd = /(?:[^>"']|"[^"]*"|'[^']*')*>/;
+  const rawText = String.raw`(<(style|script|textarea|title)(?=[\s>])${tagEnd.source})([\s\S]*?)(<\/\2\s*>)`;
+  const startTag = String.raw`<([a-z][\w:-]*)${tagEnd.source}`;
+  const markup = new RegExp(String.raw`<!--[\s\S]*?-->|${rawText}|${startTag}`, 'gi');
+  return html.replace(markup, (match, opening, rawTag, body, closing, tag) => {
+    if (tag) return inlineStartTag(match, tag.toLowerCase());
+    if (!rawTag) return match; // comment
+
+    const element = rawTag.toLowerCase();
+    if (element === 'script') {
+      // Only the brand gallery's JSON contains image sources to inline.
+      if (opening !== '<script type="application/json" id="od-design-system-data">') return match;
+      const gallery = body.replace(/("src":\s*")([^"]+)"/g, (field, prefix, url) =>
         prefix + (map.get(url.replace(/\\u0026/g, '&')) ?? url) + '"');
+      return opening + gallery + closing;
     }
-    if (!tag) return match;
-    const element = tag.toLowerCase();
-    return match.replace(/(\s([\w:-]+)\s*=\s*)(["'])([\s\S]*?)\3/g, (attr, prefix, name, quote, value) =>
-      prefix + quote + inlineAttribute(element, name.toLowerCase(), value) + quote);
+    const content = element === 'style' ? inlineCss(body, false) : body;
+    return inlineStartTag(opening, element) + content + closing;
   });
 }
 

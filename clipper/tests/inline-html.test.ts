@@ -49,6 +49,21 @@ test('handles raw stylesheet URLs and HTML-escaped inline styles', () => {
   assert.equal(inlineHtml(render(query, logo, escaped), resources), render(large, small, large));
 });
 
+test('inlines backgrounds on text elements without interpreting the text as markup', () => {
+  const render = (image: string) =>
+    `<textarea title="a > b" style="background:url(&quot;${image}&quot;)">` +
+    `<img src="${logo}"> url(${query})</textarea>` +
+    `<title style="background:url(${image})">${logo}</title>` +
+    `<script src="${logo}" data-label=">">const text = '<img src="${logo}">'</script>`;
+  assert.equal(inlineHtml(render(escaped), resources), render(large));
+});
+
+test('keeps quoted > inside style attributes separate from stylesheet text', () => {
+  const render = (background: string, mask: string) =>
+    `<style title='x > y' style="background:url(${background})">.icon{mask:url(${mask})}</style>`;
+  assert.equal(inlineHtml(render(escaped, logo), resources), render(large, small));
+});
+
 test('leaves text, unrelated markup, data URIs and nested URLs alone', () => {
   const html = `<p title="${logo}">${logo}</p><!-- <img src="${logo}"> -->` +
     `<a href="${logo}">download</a><img alt="${logo}" src="data:text/plain,${logo}">` +
