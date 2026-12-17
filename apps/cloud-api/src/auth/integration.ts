@@ -2,6 +2,7 @@ import { createPrivatePreview } from './private-preview.js';
 import { transferRemovedMemberProjects } from '../collab/transfer.js';
 import type { TransactionalDb } from '../db/types.js';
 import { createAmrAuthority } from './amr-authority.js';
+import { createRemovalReconciler } from './member-removals.js';
 import type { MemberChange } from './members.js';
 import { createDesignMetering } from './metering.js';
 import { createBrowserPilotResolver, createDesignPilot } from './pilot.js';
@@ -42,5 +43,10 @@ export function createDesignIntegration(env: NodeJS.ProcessEnv, db: Transactiona
     return bindDesignTool({ authority, resources, transactionResources: createProjectAccess, resolveCredential }, binding);
   }
 
-  return { pilot, preview, bindTool, onMemberChange };
+  // Resolve the hook at delivery time so the runtime's persistent Pilot cleanup runs first.
+  const integration = {
+    pilot, preview, bindTool, onMemberChange,
+    reconcileMemberRemovals: createRemovalReconciler(db, authority, (event): Promise<void> => integration.onMemberChange(event)),
+  };
+  return integration;
 }

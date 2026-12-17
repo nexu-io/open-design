@@ -82,6 +82,7 @@ async function manifest(shelf: WriteDeps['shelf'], projectId: string, revision: 
   let cursor: string | undefined;
   do {
     const page = await shelf.listFiles({ projectId, revision, recursive: true, ...(cursor && { cursor }) });
+    if (page.revision !== revision) throw new CloudError('SHELF_UNAVAILABLE', 'Unexpected Shelf revision');
     for (const file of page.files) files.push(file);
     cursor = page.nextCursor;
   } while (cursor);
@@ -121,10 +122,12 @@ async function append({ db, authorize }: WriteDeps, input: WriteInput, change: A
       throw new CloudError('FORBIDDEN', 'Project is not editable by this member');
     }
 
-    await authorize({
+    const recheck = () => authorize({
       operation: change.source === 'restore' ? 'project.restoreVersion' : 'project.write',
       workspaceId, project: access(row), db: tx, expectedMemberId: context.workspaceMemberId,
     });
+
+    await recheck();
 
     // Request identity wins even if a later write has advanced the head.
     const prior = await tx.query<DesignVersionRecord>(
@@ -144,6 +147,8 @@ async function append({ db, authorize }: WriteDeps, input: WriteInput, change: A
     const { revision, files } = await change.apply(tx, row);
     // Shelf may replay an old commit after a PG rollback and an intervening Pilot turn.
     if (change.source !== 'agent' && BigInt(revision) <= BigInt(row.head_revision)) conflict(row.head_revision);
+    // A membership can change while Shelf is returning the commit or a paginated manifest.
+    await recheck();
     const versionId = randomUUID();
     const inserted = await tx.query<DesignVersionRecord>(`
       INSERT INTO design_project_versions

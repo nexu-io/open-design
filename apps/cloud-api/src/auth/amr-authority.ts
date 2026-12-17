@@ -1,3 +1,4 @@
+import type { RemovalOwner } from './member-removals.js';
 import type { DesignBillingScope } from './design-auth-context.js';
 import { DesignAccessError, validId, type DesignAuthority } from './design-authorize.js';
 
@@ -15,6 +16,7 @@ function object(value: unknown): Record<string, unknown> {
 
 /** Read-only AMR calls. Pricing, actual funding decisions and settlement stay upstream. */
 export function createAmrAuthority({ origin, internalToken, fetcher = fetch }: AmrOptions): DesignAuthority & {
+  removedMembers(owner: RemovalOwner): Promise<ReadonlySet<string>>;
   billingSummary(authUserId: string, scope: Omit<DesignBillingScope, 'requestId'>): Promise<Record<string, unknown>>;
 } {
   const base = new URL(origin);
@@ -76,6 +78,40 @@ export function createAmrAuthority({ origin, internalToken, fetcher = fetch }: A
 
   return {
     billingSummary,
+    async removedMembers(owner) {
+      const { authUserId, appUserId, workspaceId, workspaceMemberId } = owner;
+      if (![authUserId, appUserId, workspaceId, workspaceMemberId].every(validId)) {
+        throw new DesignAccessError('INVALID_ARGUMENT', 'Invalid removal scope');
+      }
+      const url = new URL('/api/internal/identity/' + encodeURIComponent(authUserId), base);
+      url.searchParams.set('workspaceId', workspaceId);
+      url.searchParams.set('includeWorkspaces', 'false');
+      url.searchParams.set('includeMemberRemovals', '1');
+      const data = await read(url, {});
+      const ws = object(data.workspace);
+      if (data.active !== true || data.status !== 'active' || data.accessRevokedAt != null ||
+          data.authUserId !== authUserId || data.appUserId !== appUserId ||
+          ws.workspaceType !== 'team' || ws.workspaceId !== workspaceId || ws.role !== 'owner' ||
+          ws.workspaceMemberId !== workspaceMemberId ||
+          (ws.lifecycleState !== 'active' && ws.lifecycleState !== 'billing_past_due' && ws.lifecycleState !== 'locked') ||
+          !Array.isArray(data.memberRemovals)) {
+        throw new DesignAccessError('WORKSPACE_FORBIDDEN', 'Current owner and removal records required');
+      }
+      const removed = new Map<string, string>();
+      for (const raw of data.memberRemovals) {
+        const { workspaceId: team, removedMemberId, ownerMemberId, removedAt } = object(raw);
+        if (team !== workspaceId || !validId(removedMemberId) || !validId(ownerMemberId) ||
+            removedMemberId === workspaceMemberId || removedMemberId === ownerMemberId ||
+            typeof removedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(removedAt) ||
+            !Number.isFinite(Date.parse(removedAt)) ||
+            (removed.has(removedMemberId) && removed.get(removedMemberId) !== ownerMemberId)) {
+          throw new DesignAccessError('AUTH_UNAVAILABLE', 'Invalid removal records');
+        }
+        removed.set(removedMemberId, ownerMemberId);
+      }
+      // Historical owner changes cannot authorize a transfer to a different recipient.
+      return new Set([...removed].filter(([, recipient]) => recipient === workspaceMemberId).map(([id]) => id));
+    },
     async membership(actor, workspaceId) {
       const url = new URL('/api/internal/identity/' + encodeURIComponent(actor.authUserId), base);
       url.searchParams.set('workspaceId', workspaceId);

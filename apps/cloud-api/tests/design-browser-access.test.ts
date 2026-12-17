@@ -55,7 +55,7 @@ async function browser(t: TestContext, db = createSqlitePgDb(t), sessions = memo
     ...team, workspaceId: 'personal', workspaceMemberId: 'personal-owner',
     workspaceName: 'Personal', workspaceType: 'personal', role: 'owner',
   };
-  const state = { team, removed: false, wrongWorkspace: false };
+  const state = { team, removed: false, wrongWorkspace: false, removalReads: 0, confirmed: false };
   let nonce = '';
   t.mock.method(globalThis, 'fetch', async (url: URL, init: RequestInit) => {
     if (url.href === issuer + '/.well-known/openid-configuration') {
@@ -78,7 +78,11 @@ async function browser(t: TestContext, db = createSqlitePgDb(t), sessions = memo
     const workspaces = state.removed ? [personal] : [personal, team];
     const workspace = workspaces.find(row => row.workspaceId === workspaceId);
     if (!workspace) return Response.json({ error: 'workspace_not_found' }, { status: 404 });
+    const reconcile = url.searchParams.get('includeMemberRemovals') === '1';
+    if (reconcile) state.removalReads++;
     return Response.json({
+      ...(reconcile && { memberRemovals: state.confirmed ? [{ workspaceId: 'team', removedMemberId: 'gone',
+        ownerMemberId: 'team-member', removedAt: '2026-12-17T01:00:00.000Z' }] : [] }),
       active: true, status: 'active', authUserId: 'subject', appUserId: 'alice', workspaces,
       workspace: state.wrongWorkspace ? personal : workspace,
     });
@@ -124,6 +128,34 @@ async function browser(t: TestContext, db = createSqlitePgDb(t), sessions = memo
     download: (format: 'html' | 'zip') => call(path + '/export?workspaceId=team&format=' + format),
   };
 }
+
+test('a team owner recovers a private project only after AMR confirms console removal', async t => {
+  const db = createSqlitePgDb(t);
+  const { state, call, path, projectId } = await browser(t, db);
+  await db.query(`UPDATE design_projects SET owner_member_id='gone',owner_app_user_id='former'
+    WHERE project_id=$1`, [projectId]);
+  const list = '/api/design/workspaces/team/projects';
+  const detail = path + '?workspaceId=team';
+  assert.equal((await call(detail)).status, 404);
+  assert.equal(state.removalReads, 0);
+  state.team.role = 'owner';
+  assert.equal((await call(detail)).status, 404);
+  assert.equal(state.removalReads, 1);
+  state.confirmed = true;
+  assert.equal((await call(list, undefined, { 'x-od-workspace-member-id': 'stale' })).status, 403);
+  assert.equal(state.removalReads, 1);
+  const projects = await call(list);
+  assert.equal(projects.status, 200);
+  assert.match(await projects.text(), new RegExp(projectId));
+  const project = await (await call(detail)).json();
+  assert.equal(project.isOwner, true);
+  assert.equal(project.visibility, 'private');
+  assert.equal(project.headRevision, '1');
+  assert.equal(state.removalReads, 2);
+  state.removed = true;
+  assert.equal((await call(detail)).status, 404);
+  assert.equal(state.removalReads, 2);
+});
 
 test('OIDC project follows the selected team, allows frozen exports and refuses writes', async t => {
   const { state, read, write, download } = await browser(t);

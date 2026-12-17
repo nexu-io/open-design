@@ -93,6 +93,7 @@ async function dispatchCollab(
   url: URL,
   design: DesignRuntime,
   authorize: AuthorizeDesign,
+  browser?: BrowserWorkspaceLookup,
 ): Promise<boolean> {
   const { pathname } = url;
   const method = req.method ?? 'GET';
@@ -109,10 +110,26 @@ async function dispatchCollab(
     return true;
   }
 
+  // Console removals happen outside OD. Reconcile outside any project transaction.
+  async function reconcileOwner(workspaceId: string) {
+    if (!browser || !design.integration) return false;
+    const selected = selectedWorkspace(req.headers, url.searchParams);
+    if (selected && selected !== workspaceId) throw new CloudError('WORKSPACE_FORBIDDEN', 'Workspace mismatch');
+    const current = await browser(workspaceId);
+    const member = req.headers['x-od-workspace-member-id'] ?? url.searchParams.get('workspaceMemberId');
+    if (member != null && member !== current.workspace?.workspaceMemberId) {
+      throw new CloudError('WORKSPACE_FORBIDDEN', 'Membership changed');
+    }
+    if (current.workspace?.workspaceType !== 'team' || current.workspace.role !== 'owner') return false;
+    await design.integration.reconcileMemberRemovals(current);
+    return true;
+  }
+
   const wsProjects = /^\/api\/design\/workspaces\/([^/]+)\/projects$/.exec(pathname);
   if (wsProjects) {
     const workspaceId = decodeSegment(wsProjects[1]!);
     if (method === 'GET') {
+      await reconcileOwner(workspaceId);
       await sendWebResponse(res, await handlers.listWorkspaceProjects(workspaceId));
       return true;
     }
@@ -135,7 +152,16 @@ async function dispatchCollab(
 
   if (!sub && method === 'GET' && !commentRaw) {
     const workspaceId = resolveWorkspaceId(url, req);
-    await sendWebResponse(res, await handlers.getProjectDetail({ workspaceId, projectId }));
+    let detail = await handlers.getProjectDetail({ workspaceId, projectId });
+    if (detail.status === 404 && browser && design.integration) {
+      // The project read conceals denied access. A reconciliation probe must preserve that response.
+      try {
+        if (await reconcileOwner(workspaceId)) detail = await handlers.getProjectDetail({ workspaceId, projectId });
+      } catch (error) {
+        if (!(error instanceof AuthError || error instanceof CloudError) || error.status !== 403) throw error;
+      }
+    }
+    await sendWebResponse(res, detail);
     return true;
   }
   if (sub === 'visibility' && method === 'PATCH' && !commentRaw) {
@@ -371,7 +397,7 @@ export function createApp(
           return;
         }
 
-        if (await dispatchCollab(req, res, url, design, authorize)) return;
+        if (await dispatchCollab(req, res, url, design, authorize, browser)) return;
         return send(404, { error: 'NOT_FOUND' });
       } catch (error) {
         if (!res.headersSent) {
