@@ -16,6 +16,7 @@ function setup(t: TestContext) {
   let count = 0;
   const state = {
     member: 'current', responseMember: 'current', status: 200, appUserId: 'actor',
+    writeAccess: 'writable', afterReadAccess: 'writable',
     summary: {
       balanceUsd: '-0.20', totalAvailableCreditsUsd: '0', creditsPerUsd: 10_000,
       membershipTier: 'team_plus', subscriptionEntitlementStatus: 'past_due',
@@ -32,7 +33,7 @@ function setup(t: TestContext) {
         workspace: {
           workspaceId: id, workspaceName: 'Selected', workspaceType: id === 'team' ? 'team' : 'personal',
           workspaceMemberId: count++ ? state.responseMember : state.member, role: 'member',
-          lifecycleState: 'billing_past_due', effectiveWriteAccess: 'writable',
+          lifecycleState: 'billing_past_due', effectiveWriteAccess: count === 1 ? state.writeAccess : state.afterReadAccess,
         },
       });
     }
@@ -147,4 +148,19 @@ test('advisory endpoints do not claim funding or available slots from a wallet b
   assert.deepEqual(await read(billing + '/request-concurrency', new URLSearchParams(), headers, session),
     { status: 200, body: { requestConcurrencyHint: null } });
   assert(calls.every(call => call.url.includes('/identity/')));
+});
+
+test('an AMR write-access change during a summary read cannot certify an old snapshot as fresh', async t => {
+  const { read, state, calls } = setup(t);
+  const query = new URLSearchParams('workspaceId=team&freshness=authoritative');
+  state.afterReadAccess = 'read_only';
+  await assert.rejects(read(billing, query, headers, session), { status: 503 });
+
+  // A new scoped read can show a top-up while writes are still disabled.
+  state.summary = { ...state.summary, balanceUsd: '2.00' };
+  const { body } = await read(billing, query, headers, session);
+  assert.match(JSON.stringify(body), /"balanceUsd":"2.00"/);
+  assert.match(JSON.stringify(body), /"billingState":"past_due"/);
+  assert.equal(calls.length, 6);
+  assert(calls.every(call => new URL(call.url).searchParams.get('workspaceId') === 'team'));
 });

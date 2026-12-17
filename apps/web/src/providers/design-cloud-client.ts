@@ -233,6 +233,7 @@ export interface DesignExportOptions {
 export type { DesignPilotRun } from '@open-design/contracts';
 
 export interface DesignAuthSession {
+  credentialRevision?: string;
   pilotEnabled?: boolean;
   mode: 'oidc' | 'dev';
   email?: string;
@@ -385,6 +386,37 @@ export function createDesignCloudClient(workspaceId: string, dev?: { userId: str
     return request(fileUrl(id, filePath, options.versionId), 'GET', undefined, options.signal);
   }
 
+  let previewOrigin: string | undefined;
+  async function readPreviewFile(id: string, path: string, options: DesignProjectFileOptions) {
+    const { versionId, signal } = options;
+    const scopedRead = () => readProjectFile(id, path, options);
+    if (!scope || dev || !versionId || workbenchHost()) return scopedRead();
+    let issued: Response;
+    try {
+      issued = await request(project(id) + '/preview-token', 'POST', { versionId, path }, signal,
+        { mode: 'same-origin', redirect: 'error' });
+    } catch (error) {
+      // Older or unconfigured hosts can still authorize the exact version through /file.
+      if (signal?.aborted || (error instanceof DesignCloudApiError && error.status !== 503)) throw error;
+      return scopedRead();
+    }
+    const ticket = await issued.json();
+    const url = new URL(ticket.url);
+    const local = (host: string) => host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1';
+    if (url.hostname === location.hostname || (previewOrigin && previewOrigin !== url.origin) ||
+        !(url.protocol === 'https:' || (url.protocol === 'http:' && local(location.hostname) && local(url.hostname))) ||
+        url.username || url.password || url.search || url.hash || !/^\/private\/[a-zA-Z0-9._-]+$/.test(url.pathname) ||
+        !Number.isFinite(ticket.expiresAt) || ticket.expiresAt <= Date.now()) {
+      throw new DesignCloudApiError(502, 'INVALID_PREVIEW', 'Invalid preview ticket', false, false);
+    }
+    previewOrigin = url.origin;
+    // Only the origin returned by our own issuer receives the ticket. Never hand the URL to project markup.
+    const response = await fetch(url.href, { signal, mode: 'cors', credentials: 'omit', redirect: 'error',
+      cache: 'no-store', referrerPolicy: 'no-referrer' });
+    if (!response.ok) throw new DesignCloudApiError(response.status, 'PREVIEW_UNAVAILABLE', 'Preview unavailable', false, false);
+    return response;
+  }
+
   function exportPath(id: string, { format, versionId, entryPath }: DesignExportOptions) {
     const query = queryScope();
     query.set('format', format);
@@ -462,7 +494,7 @@ export function createDesignCloudClient(workspaceId: string, dev?: { userId: str
     },
     buildProjectFileUrl: (id: string, filePath: string, options: { versionId?: string } = {}) =>
       (workbenchHost()?.apiPrefix ?? '') + fileUrl(id, filePath, options.versionId),
-    readProjectFile,
+    readProjectFile, readPreviewFile,
     async readProjectFileText(id: string, filePath: string, options?: DesignProjectFileOptions) {
       return (await readProjectFile(id, filePath, options)).text();
     },

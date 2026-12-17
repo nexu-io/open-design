@@ -144,8 +144,20 @@ export async function handleMemberRoute(input: MemberRequest): Promise<object> {
       ['deleted', 'deleting'].includes(ws.lifecycleState)) throw new AuthError(403, 'WORKSPACE_FORBIDDEN');
   // The AMR console authenticates the browser independently. No Design credential travels in the URL.
   if (route === 'members/console') {
+    const intent = req.headers['x-od-console-intent'];
+    if (intent !== undefined && intent !== 'invite' && intent !== 'members') {
+      throw new AuthError(400, 'INVALID_ARGUMENT');
+    }
+    const permissions = context(current, workspaceId)?.permissions;
+    const manage = ws.workspaceType === 'team' && permissions?.canManageMembers;
+    const invite = ws.lifecycleState === 'active' && permissions?.canInviteMembers;
+    // Earlier clients open the shared team page without choosing a specific action.
+    if ((!manage && !invite) || (intent === 'members' && !manage) || (intent === 'invite' && !invite)) {
+      throw new AuthError(403, 'WORKSPACE_FORBIDDEN');
+    }
     const target = consoleUrl(env, 'team');
     target.searchParams.set('workspaceId', workspaceId);
+    if (intent === 'invite') target.searchParams.set('invite', 'auto');
     return { url: target.href };
   }
   const call = await userApi(input);

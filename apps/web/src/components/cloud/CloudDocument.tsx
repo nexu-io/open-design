@@ -6,9 +6,10 @@ import { useI18n } from '../../i18n';
 import { DesignCloudApiError, type DesignManifestFile } from '../../providers/design-cloud-client';
 import type { PreviewCommentTarget } from '../../types';
 import type { CloudEditorProps } from '../FileViewer';
-import { collectPreviewAssetPaths, rewriteInlinedCssAssetRefs, rewriteProjectAssetRefsToRawUrls } from '../file-viewer-preview-assets';
+import { collectPreviewAssetPaths, rewriteProjectAssetRefsToRawUrls } from '../file-viewer-preview-assets';
 import { SketchEditor } from '../SketchEditor';
 import { isSketchJsonFileName, parseSketchWorkspaceDocument, serializeExcalidrawSketchScene } from '../sketch-model';
+import { assetUrl, usePreviewAssets } from './usePreviewAssets';
 import { editorCopy } from './editor-copy';
 import styles from './CloudEditor.module.css';
 
@@ -42,17 +43,21 @@ export function CloudDocument(props: Props) {
   const sketch = useMemo(() => isSketchJsonFileName(path) && text !== undefined
     ? parseSketchWorkspaceDocument(text) : null, [path, text]);
   const preview = html || markdown;
+  const { client, project: { projectId } } = cloud;
 
   useEffect(() => {
     if (binary) return;
     const abort = new AbortController();
-    void controller.readFileText(path, { versionId, signal: abort.signal }).then(value => {
+    const options = { versionId, signal: abort.signal };
+    const read = preview ? client.readPreviewFile(projectId, path, options).then(r => r.text())
+      : controller.readFileText(path, options);
+    void read.then(value => {
       if (!abort.signal.aborted) setText(value);
     }, cause => {
       if (!abort.signal.aborted) setReadFailure(cause instanceof DesignCloudApiError && cause.status === 410 ? 'gone' : 'failed');
     });
     return () => abort.abort();
-  }, [controller, path, versionId, binary, attempt]);
+  }, [client, projectId, controller, path, versionId, binary, preview, attempt]);
 
   function edit(value: string, manual = false) {
     if (!writable || saving) return;
@@ -85,7 +90,7 @@ export function CloudDocument(props: Props) {
       {cloud.project.projectMode === 'archived' && <p className={styles.notice}>
         <bdi>{path}</bdi> · {file.sizeBytes} B · {file.contentType || 'application/octet-stream'}
       </p>}
-      {(archiveImage || file.contentType?.startsWith('image/')) && <img alt={path} src={url} />}
+      {(archiveImage || file.contentType?.startsWith('image/')) && <CloudImage cloud={cloud} path={path} versionId={versionId} />}
       <a href={url} download={path.split('/').pop()}>{t('fileViewer.download')}</a>
       {writable && <CloudPilotSlot />}
     </div>;
@@ -153,33 +158,23 @@ export function CloudDocument(props: Props) {
   </>;
 }
 
-function CloudPreview({ markup, controller, manifest, versionId, path, inspect, onSelect }: Props & {
+function CloudImage({ cloud, path, versionId }: Pick<Props, 'cloud' | 'path' | 'versionId'>) {
+  const paths = useMemo(() => new Set([path]), [path]);
+  const urls = usePreviewAssets(cloud, versionId, paths, [path]);
+  return <img alt={path} src={urls?.get(path)} />;
+}
+
+function CloudPreview({ markup, cloud, manifest, versionId, path, inspect, onSelect }: Props & {
   markup: string;
   onSelect: (target: PreviewCommentTarget) => void;
 }) {
   const { t } = useI18n();
   const paths = useMemo(() => new Set(manifest.map(item => item.path)), [manifest]);
-  const [stylesheets, setStylesheets] = useState<Map<string, string>>(new Map());
-  const css = useMemo(() => collectPreviewAssetPaths(markup, path, paths)
-    .filter(name => paths.has(name) && /\.css$/i.test(name)).sort().join('\n'), [markup, path, paths]);
-  useEffect(() => {
-    if (!css) return;
-    const abort = new AbortController();
-    const urls = new Map<string, string>();
-    void Promise.all(css.split('\n').map(async name => {
-      try {
-        const response = await controller.readFile(name, { versionId, signal: abort.signal });
-        const rewritten = rewriteInlinedCssAssetRefs(await response.text(), name, paths,
-          asset => controller.buildFileUrl(asset, { versionId }));
-        if (!abort.signal.aborted) urls.set(name, URL.createObjectURL(new Blob([rewritten], { type: 'text/css' })));
-      } catch { /* Keep the original pinned stylesheet URL if rewriting fails. */ }
-    })).then(() => { if (!abort.signal.aborted) setStylesheets(urls); });
-    return () => { abort.abort(); urls.forEach(url => URL.revokeObjectURL(url)); };
-  }, [controller, css, paths, versionId]);
-  const body = rewriteProjectAssetRefsToRawUrls(markup, path, paths,
-    name => stylesheets.get(name) ?? controller.buildFileUrl(name, { versionId }));
+  const assets = collectPreviewAssetPaths(markup, path, paths).filter(name => paths.has(name));
+  const urls = usePreviewAssets(cloud, versionId, paths, assets);
+  const body = rewriteProjectAssetRefsToRawUrls(markup, path, paths, name => assetUrl(urls?.get(name)));
   // The parent may inspect the DOM, but project scripts, forms and nested browsing contexts stay disabled.
-  const policy = "default-src 'none'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob:; font-src 'self' data:; base-uri 'none'";
+  const policy = "default-src 'none'; style-src 'unsafe-inline' blob:; img-src data: blob:; font-src data: blob:; base-uri 'none'";
   return <iframe key={inspect ? 'inspect' : 'preview'} title={t('common.preview')} sandbox="allow-same-origin" referrerPolicy="no-referrer"
     srcDoc={`<!doctype html><meta http-equiv="Content-Security-Policy" content="${policy}">${body}`}
     onLoad={event => {

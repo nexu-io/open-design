@@ -186,6 +186,7 @@ export function authRoutes(env: NodeJS.ProcessEnv, sessions = postgresSessions(e
     }
     const authenticated = !!(session && current && session.appUserId === current.appUserId);
     if (path === '/auth/session') return send(200, { authenticated, mode: 'oidc',
+      ...(authenticated && { credentialRevision: session?.credentialRevision }),
       ...(authenticated && memberOptions.pilotEnabled && { pilotEnabled: true }) });
     const profile = 'cloud';
     const user = authenticated && session ? {

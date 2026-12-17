@@ -102,6 +102,12 @@ export function createBilling(env: NodeJS.ProcessEnv) {
     if (current.workspaceMemberId !== selected.workspaceMemberId || current.role !== selected.role ||
         current.lifecycleState !== selected.lifecycleState) throw new AuthError(403, 'WORKSPACE_FORBIDDEN');
 
+    // AMR can change write access during grace without changing lifecycle or membership.
+    // Discard that mixed observation. A stable read-only membership may still read billing.
+    if (current.effectiveWriteAccess !== selected.effectiveWriteAccess) {
+      throw new AuthError(503, 'SERVICE_UNAVAILABLE');
+    }
+
     // totalAvailableCreditsUsd can be capped at zero while balanceUsd still reports debt.
     const amount = raw.balanceUsd;
     if (typeof amount !== 'string' || !/^-?\d+(\.\d+)?$/.test(amount) || !Number.isFinite(Number(amount))) {

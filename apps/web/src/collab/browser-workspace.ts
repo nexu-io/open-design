@@ -1,5 +1,5 @@
 import type { WorkspaceCollabContext, WorkspaceDirectoryItem } from '@open-design/contracts';
-import { workspaceScopeHeaders } from './workspace-identity';
+import { isBrowserWorkspace, workspaceScopeHeaders } from './workspace-identity';
 import { currentWorkspaceContextRequestToken } from './useWorkspaceContext';
 
 export function requestWorkspaceSelection(target: WorkspaceDirectoryItem, browser: boolean) {
@@ -13,24 +13,52 @@ export function requestWorkspaceSelection(target: WorkspaceDirectoryItem, browse
   });
 }
 
+type ConsoleIntent = 'members' | 'invite';
+
+export function canOpenBrowserConsole(context: WorkspaceCollabContext, intent: ConsoleIntent) {
+  if (!isBrowserWorkspace(context) || !context.workspaceSettingsUrl || !context.workspaceMemberId?.trim()
+    || !context.workspaceId?.trim() || context.memberStatus !== 'active'
+    || !['personal', 'team'].includes(context.workspaceType)
+    || !['owner', 'admin', 'member'].includes(context.role)) return false;
+  if (intent === 'invite') return context.lifecycleState === 'active' && context.permissions?.canInviteMembers === true;
+  return context.workspaceType === 'team' && (context.role === 'owner' || context.role === 'admin')
+    && (context.lifecycleState === 'active' || context.lifecycleState === 'billing_past_due')
+    && context.permissions?.canManageMembers === true;
+}
+
 /** AMR owns membership and invitation actions. Never forward Design credentials. */
-export async function openBrowserMembersConsole(context: WorkspaceCollabContext): Promise<void> {
+export async function openBrowserMembersConsole(context: WorkspaceCollabContext, intent?: ConsoleIntent,
+  signal?: AbortSignal): Promise<boolean> {
   const token = currentWorkspaceContextRequestToken();
+  const current = () => !signal?.aborted && token === currentWorkspaceContextRequestToken();
   try {
+    const permitted = intent ? canOpenBrowserConsole(context, intent)
+      : canOpenBrowserConsole(context, 'members') || canOpenBrowserConsole(context, 'invite');
+    if (!permitted || !context.workspaceSettingsUrl) {
+      throw new Error('Members console unavailable');
+    }
+    const expected = new URL(context.workspaceSettingsUrl);
+    if (!['https:', 'http:'].includes(expected.protocol) || expected.username || expected.password
+      || !expected.pathname.endsWith('/settings') || expected.searchParams.getAll('workspaceId').length !== 1
+      || expected.searchParams.get('workspaceId') !== context.workspaceId) {
+      throw new Error('Invalid members console base');
+    }
+    expected.pathname = expected.pathname.replace(/\/settings$/, '/team');
+    expected.search = new URLSearchParams({ workspaceId: context.workspaceId }).toString();
+    expected.hash = '';
+    if (intent === 'invite') expected.searchParams.set('invite', 'auto');
     const response = await fetch('/api/workspace/members/console', {
-      cache: 'no-store', headers: workspaceScopeHeaders(context),
+      cache: 'no-store', redirect: 'error', ...(signal && { signal }),
+      headers: { ...workspaceScopeHeaders(context), ...(intent && { 'x-od-console-intent': intent }) },
     });
     if (!response.ok) throw new Error('Members console unavailable');
     const { url } = await response.json();
-    const target = new URL(url);
-    if (!['https:', 'http:'].includes(target.protocol)
-      || target.username || target.password
-      || (context.workspaceSettingsUrl && target.origin !== new URL(context.workspaceSettingsUrl).origin)
-      || target.searchParams.get('workspaceId') !== context.workspaceId) {
-      throw new Error('Invalid members console destination');
-    }
-    if (token === currentWorkspaceContextRequestToken()) window.location.assign(target.href);
+    if (url !== expected.href) throw new Error('Invalid members console destination');
+    if (!current()) return false;
+    window.location.assign(expected.href);
+    return true;
   } catch {
-    if (token === currentWorkspaceContextRequestToken()) window.dispatchEvent(new Event('amr-web-intent-error'));
+    if (current() && !intent) window.dispatchEvent(new Event('amr-web-intent-error'));
+    return false;
   }
 }

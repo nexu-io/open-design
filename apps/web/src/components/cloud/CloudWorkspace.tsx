@@ -1,3 +1,8 @@
+import type { WorkspaceCollabContext } from '@open-design/contracts';
+import { isBrowserWorkspace } from '../../collab/workspace-identity';
+import { CloudMemberConsole } from './CloudMemberConsole';
+import { CloudWorkspaceSwitcher } from './CloudWorkspaceSwitcher';
+import { cloudDirectory, type useCloudWorkspaceSession } from './useCloudWorkspaceSession';
 import { CloudPilotSession } from './CloudPilot';
 import { DesktopMigrationModal } from './DesktopMigrationModal';
 import { DeleteImportedCopy } from './DeleteImportedCopy';
@@ -6,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../i18n';
 import { navigate, registerNavigationGuard, useRoute } from '../../router';
 import {
-  createDesignCloudClient, logoutDesignSession, type DesignCloudClient, type DesignProjectDetail,
+  createDesignCloudClient, DesignCloudApiError, type DesignCloudClient, type DesignProjectDetail,
   type DesignProjectSummary, type DesignTemplate,
 } from '../../providers/design-cloud-client';
 import {
@@ -21,18 +26,27 @@ function openProject({ projectId }: DesignProjectSummary) {
   navigate({ kind: 'project', projectId, fileName: null });
 }
 
-export function CloudWorkspace({ workspaceId, workspaceMemberId, pilotEnabled = false }: {
-  workspaceId: string; workspaceMemberId?: string | null; pilotEnabled?: boolean;
+type WorkspaceActions = Pick<ReturnType<typeof useCloudWorkspaceSession>, 'select' | 'logout'> & {
+  context: WorkspaceCollabContext;
+  refreshSession: () => Promise<void>;
+};
+
+export function CloudWorkspace({ workspaceMemberId, pilotEnabled, ...actions }: WorkspaceActions & {
+  workspaceMemberId?: string; pilotEnabled: boolean;
 }) {
+  const { workspaceId } = actions.context;
   const route = useRoute();
   const client = useMemo(() => createDesignCloudClient(workspaceId, undefined, workspaceMemberId ?? undefined), [workspaceId, workspaceMemberId]);
-  if (route.kind !== 'project') return <Projects key={JSON.stringify([workspaceId, workspaceMemberId])} client={client} />;
+  if (route.kind !== 'project') return <Projects {...actions} client={client} />;
   const key = JSON.stringify([workspaceId, workspaceMemberId, route.projectId]);
   return <ProjectSession key={key} projectAuthorizationKey={key} client={client}
-    projectId={route.projectId} fileName={route.fileName} pilotEnabled={pilotEnabled} />;
+    projectId={route.projectId} fileName={route.fileName} pilotEnabled={pilotEnabled} refreshSession={actions.refreshSession} />;
 }
 
-function Projects({ client }: { client: DesignCloudClient }) {
+function Projects({ client, context, select, logout, refreshSession }: WorkspaceActions & { client: DesignCloudClient }) {
+  const oidc = !!client.workspaceMemberId && isBrowserWorkspace(context);
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const { t, locale } = useI18n();
   const copy = migrationCopy[locale];
   const [migrating, setMigrating] = useState(false);
@@ -46,24 +60,40 @@ function Projects({ client }: { client: DesignCloudClient }) {
     let current = true;
     void Promise.all([client.listProjects(), client.listTemplates()]).then(([list, catalog]) => {
       if (current) { setProjects(list); setTemplates(catalog); }
-    }, () => { if (current) setError(true); });
+    }, cause => {
+      if (!current) return;
+      setError(true);
+      if (cause instanceof DesignCloudApiError && [401, 403].includes(cause.status)) void refreshSession();
+    });
     return () => { current = false; };
-  }, [client, revision]);
+  }, [client, revision, refreshSession]);
 
   async function create(templateId: string) {
     setPending(true);
-    try { openProject(await client.createTemplateProject({ templateId, requestId: crypto.randomUUID() })); }
-    catch { setError(true); setPending(false); }
+    try {
+      const project = await client.createTemplateProject({ templateId, requestId: crypto.randomUUID() });
+      if (mounted.current) openProject(project);
+    } catch { setError(true); setPending(false); }
   }
 
   return <main className={styles.home}>
     <div className={styles.row}><strong>Open Design</strong>
+      {oidc && <>
+        <CloudWorkspaceSwitcher context={context} select={select} disabled={pending} />
+        <CloudMemberConsole context={context} />
+      </>}
       <button data-testid="open-desktop-migration-button" onClick={() => setMigrating(true)}>{copy.start}</button>
-      <button onClick={() => void logoutDesignSession().then(() => location.reload(), () => setError(true))}>
+      <button onClick={() => void logout().catch(() => setError(true))}>
         {t('settings.amrLogout')}
       </button>
     </div>
-    {migrating && <DesktopMigrationModal workspaceId={client.workspaceId} onClose={() => setMigrating(false)} onCompleted={reload} />}
+    {migrating && <DesktopMigrationModal workspaceId={client.workspaceId} onClose={() => setMigrating(false)} onCompleted={reload}
+      onOpenTarget={oidc ? async (destination, projectId) => {
+        const target = (await cloudDirectory()).find(row => row.workspaceId === destination);
+        if (!mounted.current || !target) throw new Error('Unavailable migration target');
+        await select(target);
+        navigate({ kind: 'project', projectId, fileName: null });
+      } : undefined} />}
     {error && <p role="alert">{t('fileViewer.publishFileContentUnavailable')} <button onClick={() => location.reload()}>{t('preview.retry')}</button></p>}
     <h2>{t('entry.tabTemplates')}</h2>
     <div className={styles.grid}>{templates.map(template =>
@@ -85,6 +115,7 @@ function Projects({ client }: { client: DesignCloudClient }) {
 }
 
 interface SessionProps {
+  refreshSession: () => Promise<void>;
   pilotEnabled: boolean;
   client: DesignCloudClient;
   projectId: string;
@@ -92,7 +123,7 @@ interface SessionProps {
   fileName: string | null;
 }
 
-function ProjectSession({ client, projectId, projectAuthorizationKey, fileName, pilotEnabled }: SessionProps) {
+function ProjectSession({ client, projectId, projectAuthorizationKey, fileName, pilotEnabled, refreshSession }: SessionProps) {
   const { t, locale } = useI18n();
   const [controller, setController] = useState<DesignCloudProjectController>();
   const [state, setState] = useState<DesignCloudSessionState>();
@@ -110,6 +141,11 @@ function ProjectSession({ client, projectId, projectAuthorizationKey, fileName, 
     let live = true;
     const session = createDesignCloudProjectController({
       client, projectId, onStateChange: setState,
+      onPollError: cause => {
+        if (!live || !(cause instanceof DesignCloudApiError) || ![401, 403, 404].includes(cause.status)) return;
+        setError(true);
+        void refreshSession();
+      },
       onRemoteRevisionChange: ({ hasUnsavedChanges, nextState }) => {
         if (hasUnsavedChanges) return;
         // Only a clean remote advance needs a new manifest. Local commits return their own.
@@ -140,7 +176,7 @@ function ProjectSession({ client, projectId, projectAuthorizationKey, fileName, 
       unregister();
       window.removeEventListener('beforeunload', beforeUnload);
     };
-  }, [client, projectId, attempt]);
+  }, [client, projectId, attempt, refreshSession]);
 
   const project = detail && detail.headRevision === state?.headRevision ? detail : state?.project;
   if (error) return <div className={styles.home} role="alert">{t('fileViewer.publishFileContentUnavailable')}

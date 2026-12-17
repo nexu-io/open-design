@@ -42,6 +42,7 @@ function deferred<T>() {
 
 function setup(pollIntervalMs?: number) {
   const client = {
+    workspaceId: 'w',
     getProject: vi.fn<DesignCloudClient['getProject']>().mockResolvedValue(project),
     getProjectState: vi.fn<DesignCloudClient['getProjectState']>().mockResolvedValue(remote()),
     saveSnapshot: vi.fn<DesignCloudClient['saveSnapshot']>().mockResolvedValue(result()),
@@ -308,4 +309,93 @@ it('blocks archived mutations even with writable capabilities', async () => {
   await expect(session.restoreVersion('v1')).rejects.toThrow('read-only');
   expect(client.saveSnapshot).not.toHaveBeenCalled();
   expect(client.restoreVersion).not.toHaveBeenCalled();
+});
+
+const frozen = { ...remote(), capabilities: { ...capabilities, canWrite: false, canRestoreVersion: false } };
+
+it('holds a dirty draft through freeze and resumes only after a fresh permission update', async () => {
+  const { session, client } = setup();
+  await session.initialize();
+  session.setDirty(true);
+  client.getProjectState.mockResolvedValueOnce(frozen);
+  await session.pollNow();
+  await expect(session.saveSnapshot(draft)).rejects.toThrow('read-only');
+  await expect(session.restoreVersion('v1')).rejects.toThrow('read-only');
+  expect(client.saveSnapshot).not.toHaveBeenCalled();
+  expect(client.restoreVersion).not.toHaveBeenCalled();
+  expect(session.hasUnsavedChanges).toBe(true);
+  await session.pollNow();
+  await session.saveSnapshot(draft);
+  expect(client.saveSnapshot).toHaveBeenCalledOnce();
+});
+
+it('a poll started before leaving the page cannot restore writes after returning', async () => {
+  const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+  vi.stubGlobal('document', doc);
+  const { session, client } = setup();
+  await session.initialize();
+  session.startPolling();
+  const old = deferred<DesignProjectState>();
+  client.getProjectState.mockReturnValueOnce(old.promise).mockResolvedValueOnce(frozen);
+  const pending = session.pollNow();
+  doc.visibilityState = 'hidden';
+  doc.dispatchEvent(new Event('visibilitychange'));
+  doc.visibilityState = 'visible';
+  doc.dispatchEvent(new Event('visibilitychange'));
+  await vi.advanceTimersByTimeAsync(0);
+  old.resolve(remote());
+  await pending;
+  expect(session.getState().capabilities).toEqual(frozen.capabilities);
+  session.dispose();
+});
+
+it('a rejected membership check disables stale permissions until a successful scoped refresh', async () => {
+  const { session, client } = setup();
+  await session.initialize();
+  client.getProjectState.mockRejectedValueOnce(new DesignCloudApiError(403, 'WORKSPACE_FORBIDDEN', 'Denied', false, false));
+  await session.pollNow();
+  expect(session.getState().capabilities?.canWrite).toBe(false);
+  await expect(session.restoreVersion('v1')).rejects.toThrow('read-only');
+  expect(client.restoreVersion).not.toHaveBeenCalled();
+  await session.pollNow();
+  expect(session.getState().capabilities).toEqual(capabilities);
+});
+
+it('does not let a parallel initialization snapshot override a read-only manifest', async () => {
+  const { session, client, onStateChange } = setup();
+  client.getProject.mockResolvedValueOnce({ ...project, capabilities: frozen.capabilities });
+  await session.initialize();
+  expect(onStateChange.mock.calls.every(([state]) => !state.capabilities.canWrite)).toBe(true);
+  await expect(session.saveSnapshot(draft)).rejects.toThrow('read-only');
+  await session.pollNow();
+  expect(session.getState().capabilities?.canWrite).toBe(true);
+});
+
+it('ignores a grant from a different project when refreshing a frozen project', async () => {
+  const { session, client } = setup();
+  client.getProjectState.mockResolvedValueOnce(frozen);
+  await session.initialize();
+  client.getProjectState.mockResolvedValueOnce({ ...remote('5'), projectId: 'other' });
+  await session.pollNow();
+  expect(session.getState()).toMatchObject({ headRevision: '1', capabilities: frozen.capabilities });
+});
+
+it('rechecks the same project when a billing popup returns focus and detaches on disposal', async () => {
+  const win = new EventTarget();
+  vi.stubGlobal('window', win);
+  const { session, client } = setup();
+  await session.initialize();
+  session.startPolling();
+  const old = deferred<DesignProjectState>();
+  client.getProjectState.mockReturnValueOnce(old.promise).mockResolvedValueOnce(frozen);
+  const pending = session.pollNow();
+  win.dispatchEvent(new Event('focus'));
+  await vi.advanceTimersByTimeAsync(0);
+  old.resolve(remote());
+  await pending;
+  expect(client.getProjectState).toHaveBeenLastCalledWith('p', expect.any(AbortSignal));
+  expect(session.getState().capabilities).toEqual(frozen.capabilities);
+  session.dispose();
+  win.dispatchEvent(new Event('focus'));
+  expect(client.getProjectState).toHaveBeenCalledTimes(3);
 });

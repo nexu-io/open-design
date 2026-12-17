@@ -12,7 +12,7 @@ function fixture(t: TestContext) {
     workspaceId: 'ws', workspaceMemberId: 'me', role: 'owner', workspaceType: 'personal',
     workspaceName: 'Home', lifecycleState: 'active', effectiveWriteAccess: 'writable',
   };
-  const headers = { 'x-od-workspace-id': 'ws', 'x-od-workspace-member-id': 'me', authorization: 'Bearer untrusted' };
+  const headers: Record<string, string> = { 'x-od-workspace-id': 'ws', 'x-od-workspace-member-id': 'me', authorization: 'Bearer untrusted' };
   const selected: string[] = [];
   const changes: MemberChange[] = [];
   const replies: Response[] = [];
@@ -214,4 +214,50 @@ test('a mixed-case duplicate in a batch creates a single AMR invitation', async 
   assert.deepEqual((result as { results: { error?: string }[] }).results.map(row => row.error),
     [undefined, 'invite_duplicate']);
   assert.equal(f.calls.filter(c => c.path.endsWith('/invites')).length, 1);
+});
+
+test('console validates each intent against the live AMR role, workspace and write access', async t => {
+  const f = fixture(t);
+  const open = (intent: string) => {
+    f.headers['x-od-console-intent'] = intent;
+    return f.request('members/console', {}, 'GET', false);
+  };
+  const invited = { url: 'https://console.test/cloud/team?workspaceId=ws&invite=auto' };
+  assert.deepEqual(await open('invite'), invited);
+  await assert.rejects(open('members'), { status: 403 });
+  f.workspace.workspaceType = 'team';
+  for (const role of ['admin', 'owner'] as const) {
+    f.workspace.role = role;
+    assert.deepEqual(await open('members'), { url: 'https://console.test/cloud/team?workspaceId=ws' });
+    assert.deepEqual(await open('invite'), invited);
+  }
+  f.workspace.role = 'member';
+  f.headers['x-od-workspace-role'] = 'owner';
+  await assert.rejects(open('members'), { status: 403 });
+  assert.deepEqual(await open('invite'), invited);
+  await assert.rejects(open('unknown'), { status: 400 });
+  f.workspace.effectiveWriteAccess = 'read_only';
+  await assert.rejects(open('invite'), { status: 403 });
+  f.workspace.effectiveWriteAccess = 'writable';
+  f.workspace.role = 'owner';
+  f.workspace.lifecycleState = 'locked';
+  await assert.rejects(open('members'), { status: 403 });
+  await assert.rejects(open('invite'), { status: 403 });
+  assert.deepEqual(f.calls, []);
+});
+
+test('idempotent invitation replay never fabricates a link and resend exposes only the rotated token', async t => {
+  const f = fixture(t);
+  f.me();
+  f.replies.push(Response.json({ ...sent, token: undefined }));
+  const row = { email: 'a@example.test', role: 'member', idempotencyKey: 'previous' };
+  assert.deepEqual(await f.request('invite', { invites: [row] }), {
+    results: [{ email: row.email, inviteId: 'inv', ok: true }],
+  });
+  f.me();
+  f.replies.push(Response.json({ ...sent, token: 'rotated' }));
+  assert.deepEqual(await f.request('invite/resend', { inviteId: 'inv', token: 'old' }), {
+    inviteId: 'inv', ok: true, inviteUrl: 'https://console.test/cloud/workspace-invites/rotated',
+  });
+  assert.deepEqual(f.calls.at(-1)?.body, {});
 });

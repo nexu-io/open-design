@@ -165,6 +165,10 @@ test('anonymous contracts and browser login, canonical membership, switching and
   assert.equal((await request(vela + '/wallet', cookie)).data.status, 'unavailable');
   const status = (await request(vela + '/status', cookie)).data;
   assert.equal(status.user.id, 'canonical');
+  const session = (await request('/auth/session', cookie)).data;
+  assert.ok(session.credentialRevision);
+  assert.equal(session.credentialRevision, status.credentialRevision);
+  assert.equal((await request('/auth/session')).data.credentialRevision, undefined);
   assert.equal(status.consoleOrigin, 'https://console.test');
   assert.equal(status.sessionState, 'authenticated');
   const dir = '/api/workspace/directory';
