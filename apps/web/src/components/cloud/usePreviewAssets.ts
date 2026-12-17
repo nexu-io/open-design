@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
 import type { CloudProjectContext } from '../../collab/cloud-project';
+import type { DesignManifestFile } from '../../providers/design-cloud-client';
 import { collectPreviewAssetPaths, rewriteInlinedCssAssetRefs } from '../file-viewer-preview-assets';
 
 // Never use the original Content-Type for a same-origin blob. In particular, an
 // SVG opened in a separate tab must not execute as a document in the app origin.
 const types: Record<string, string> = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp',
-  avif: 'image/avif', bmp: 'image/bmp', ico: 'image/x-icon', woff: 'font/woff', woff2: 'font/woff2',
+  jfif: 'image/jpeg', avif: 'image/avif', bmp: 'image/bmp', ico: 'image/x-icon', woff: 'font/woff', woff2: 'font/woff2',
   otf: 'font/otf', ttf: 'font/ttf',
 };
+const rasterTypes = new Set(Object.values(types).filter(type => type.startsWith('image/')));
 
 // The shared URL rewriter preserves cache-busting query strings. Put them in a
 // fragment because a query changes a blob's identity and makes Chromium reject it.
@@ -17,12 +19,14 @@ export function assetUrl(url?: string) {
 }
 
 export function usePreviewAssets({ client, project: { projectId } }: CloudProjectContext,
-  versionId: string | undefined, paths: Set<string>, names: string[]) {
+  versionId: string | undefined, manifest: DesignManifestFile[], names: string[]) {
   const key = JSON.stringify([projectId, versionId, names]);
   const [loaded, setLoaded] = useState<{ key: string; urls: Map<string, string> }>();
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
+    const hints = new Map(manifest.map(file => [file.path, file.contentType?.split(';')[0]?.trim().toLowerCase()]));
+    const paths = new Set(hints.keys());
     const urls = new Map<string, string>();
     const styles = new Map<string, { text: string; refs: string[] }>();
     const queue: string[] = JSON.parse(key)[2];
@@ -43,9 +47,14 @@ export function usePreviewAssets({ client, project: { projectId } }: CloudProjec
       } else if (ext === 'svg') {
         const text = await (await read(name)).text();
         urls.set(name, 'data:image/svg+xml,' + encodeURIComponent(text).replaceAll("'", '%27'));
-      } else if (Object.hasOwn(types, ext)) {
+      } else {
+        // An extensionless import may have a known raster type. Never copy an arbitrary
+        // manifest or response MIME type into a same-origin object URL.
+        const hint = hints.get(name);
+        const type = Object.hasOwn(types, ext) ? types[ext] : hint && rasterTypes.has(hint) ? hint : undefined;
+        if (!type) return;
         const bytes = await (await read(name)).arrayBuffer();
-        if (!signal.aborted) urls.set(name, URL.createObjectURL(new Blob([bytes], { type: types[ext] })));
+        if (!signal.aborted) urls.set(name, URL.createObjectURL(new Blob([bytes], { type })));
       }
     }
     async function worker() {
@@ -82,6 +91,6 @@ export function usePreviewAssets({ client, project: { projectId } }: CloudProjec
       controller.abort();
       for (const url of urls.values()) if (url.startsWith('blob:')) URL.revokeObjectURL(url);
     };
-  }, [client, projectId, versionId, key, paths]);
+  }, [client, projectId, versionId, key, manifest]);
   return loaded?.key === key ? loaded.urls : undefined;
 }

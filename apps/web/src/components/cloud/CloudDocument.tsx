@@ -90,7 +90,7 @@ export function CloudDocument(props: Props) {
       {cloud.project.projectMode === 'archived' && <p className={styles.notice}>
         <bdi>{path}</bdi> · {file.sizeBytes} B · {file.contentType || 'application/octet-stream'}
       </p>}
-      {(archiveImage || file.contentType?.startsWith('image/')) && <CloudImage cloud={cloud} path={path} versionId={versionId} />}
+      {(archiveImage || file.contentType?.startsWith('image/')) && <CloudImage cloud={cloud} manifest={manifest} path={path} versionId={versionId} />}
       <a href={url} download={path.split('/').pop()}>{t('fileViewer.download')}</a>
       {writable && <CloudPilotSlot />}
     </div>;
@@ -158,9 +158,8 @@ export function CloudDocument(props: Props) {
   </>;
 }
 
-function CloudImage({ cloud, path, versionId }: Pick<Props, 'cloud' | 'path' | 'versionId'>) {
-  const paths = useMemo(() => new Set([path]), [path]);
-  const urls = usePreviewAssets(cloud, versionId, paths, [path]);
+function CloudImage({ cloud, path, versionId, manifest }: Pick<Props, 'cloud' | 'path' | 'versionId' | 'manifest'>) {
+  const urls = usePreviewAssets(cloud, versionId, manifest, [path]);
   return <img alt={path} src={urls?.get(path)} />;
 }
 
@@ -171,7 +170,7 @@ function CloudPreview({ markup, cloud, manifest, versionId, path, inspect, onSel
   const { t } = useI18n();
   const paths = useMemo(() => new Set(manifest.map(item => item.path)), [manifest]);
   const assets = collectPreviewAssetPaths(markup, path, paths).filter(name => paths.has(name));
-  const urls = usePreviewAssets(cloud, versionId, paths, assets);
+  const urls = usePreviewAssets(cloud, versionId, manifest, assets);
   const body = rewriteProjectAssetRefsToRawUrls(markup, path, paths, name => assetUrl(urls?.get(name)));
   // The parent may inspect the DOM, but project scripts, forms and nested browsing contexts stay disabled.
   const policy = "default-src 'none'; style-src 'unsafe-inline' blob:; img-src data: blob:; font-src data: blob:; base-uri 'none'";

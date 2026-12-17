@@ -19,14 +19,14 @@ const files = {
   'image.png': 'image',
 };
 const client = createDesignCloudClient('team', undefined, 'member');
-function editor() {
+function editor(overrides: Partial<ComponentProps<typeof CloudDocument>> = {}) {
   const props = {
     cloud: { client, project: { projectId: 'p', capabilities: { canWrite: false } } },
     controller: { readFileText: async () => files['index.html'], readFile: async () => new Response(files['css/main.css']),
       buildFileUrl: (name: string) => '/api/file?workspaceMemberId=member&path=' + name },
     path: 'index.html', manifest: Object.keys(files).map(path => ({ path })), versionId: 'v1', state: {},
   } as unknown as ComponentProps<typeof CloudDocument>;
-  return render(<CloudDocument {...props} />);
+  return render(<CloudDocument {...props} {...overrides} />);
 }
 
 it('reads the historical page and assets via private tickets without exposing bearer URLs to markup', async () => {
@@ -77,6 +77,32 @@ it('reads the historical page and assets via private tickets without exposing be
   expect(theme).toContain('url(' + svg + ')');
   unmount();
   expect(revoke).toHaveBeenCalledTimes(4);
+});
+
+it.each(['photo.jfif', 'cover', 'index.html'])('previews private raster assets by manifest type in %s', async path => {
+  const manifest = [
+    { path: 'index.html', contentType: 'text/html' },
+    { path: 'photo.jfif', contentType: 'image/jpeg' },
+    { path: 'cover', contentType: 'image/png' },
+    { path: 'unsafe', contentType: 'image/unknown' },
+  ].map(file => ({ ...file, sizeBytes: 1, blobSha256: 'a'.repeat(64) }));
+  const readFile = vi.spyOn(client, 'readPreviewFile').mockImplementation(async (_, name) => new Response(
+    name === 'index.html' ? '<img src="photo.jfif"><img src="cover"><img src="unsafe">' : 'pixels',
+    { headers: { 'content-type': 'text/html' } },
+  ));
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = (blob: Blob) => 'blob:' + blob.type;
+    static revokeObjectURL = vi.fn();
+  });
+  const { container } = editor({ path, manifest });
+  if (path === 'index.html') {
+    await waitFor(() => expect(container.querySelector('iframe')?.srcdoc).toContain('blob:image/jpeg'));
+    expect(container.querySelector('iframe')?.srcdoc).toContain('blob:image/png');
+    expect(readFile.mock.calls.map(call => call[1])).not.toContain('unsafe');
+  } else {
+    await waitFor(() => expect(container.querySelector('img')?.getAttribute('src'))
+      .toBe(path === 'photo.jfif' ? 'blob:image/jpeg' : 'blob:image/png'));
+  }
 });
 
 const read = () => createDesignCloudClient('w', undefined, 'm').readPreviewFile('p', 'logo.png', { versionId: 'v2' });
