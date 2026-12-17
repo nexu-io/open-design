@@ -266,10 +266,76 @@ async function buildResourceMap(urls, includeImages) {
   return { map, skipped };
 }
 
+// The clipper runs in a classic MV3 worker without a DOM. Visit the resource
+// slots emitted by capture.js and brand-capture.js, looking up whole URLs.
+// A longer URL can be absent from the map (failed fetch or budget limit),
+// so even longest-first substring replacement would corrupt the live link.
 function inlineHtml(html, map) {
-  let out = html;
-  for (const [url, data] of map) out = out.split(url).join(data);
-  return out;
+  if (!map.size) return html;
+
+  // Decode one level for lookup only. Keep the serialized spelling on a miss.
+  function attributeUrl(url) {
+    if (!/^https?:/i.test(url)) return url;
+    return map.get(url.replace(/&#39;/g, "'").replace(/&amp;/g, '&')) ?? url;
+  }
+
+  // Skip comments and strings, including literal 'url(...)' in content.
+  // Inline styles may have HTML-escaped quotes around strings or URLs.
+  const cssText = /\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(&quot;|&#39;)[\s\S]*?\1/;
+  const cssUrl = /\burl\(\s*("[^"]*"|'[^']*'|&quot;[\s\S]*?&quot;|[^"'()\s]+)\s*\)/;
+  const cssTokens = new RegExp(`${cssText.source}|${cssUrl.source}`, 'gi');
+
+  function inlineCss(css, inAttribute) {
+    return css.replace(cssTokens, (token, quote, argument) => {
+      if (!argument) return token;
+      const url = argument.replace(/^(["']|&quot;|&#39;)(.*)\1$/, '$2');
+      const data = inAttribute ? attributeUrl(url) : map.get(url);
+      return data && data !== url ? token.replace(url, () => data) : token;
+    });
+  }
+
+  function inlineAttribute(tag, name, value) {
+    if (name === 'style') return inlineCss(value, true);
+    if (name === 'srcset' || name === 'imagesrcset') {
+      // In a serialized candidate list whitespace separates descriptors.
+      // Commas inside URLs (including data URIs) belong to the URL.
+      return value.replace(/[^,\s]\S*/g, (part) => {
+        const url = part.endsWith(',') ? part.slice(0, -1) : part;
+        return attributeUrl(url) + part.slice(url.length);
+      });
+    }
+    if (name === 'srcdoc' && tag === 'iframe') {
+      // brand-capture.js escapes only the template's attribute delimiters.
+      return value.replace(/(<img\s+src=&quot;)([^<>]*?)&quot;/gi, (match, prefix, url) =>
+        prefix + (map.get(url) ?? url) + '&quot;');
+    }
+    if (name === 'src' || name === 'poster' || name === 'data-src' ||
+        ((name === 'href' || name === 'xlink:href') && /^(image|use|link)$/.test(tag))) {
+      return attributeUrl(value);
+    }
+    return value;
+  }
+
+  // The serializers quote attribute values. Consume a whole tag so text
+  // resembling markup inside a quoted attribute is never matched again.
+  const rawText = /<(style|script|textarea|title)(?=[\s>])[^>]*>([\s\S]*?)<\/\1\s*>/;
+  const startTag = /<([a-z][\w:-]*)(?:[^>"']|"[^"]*"|'[^']*')*>/;
+  const markup = new RegExp(`<!--[\\s\\S]*?-->|${rawText.source}|${startTag.source}`, 'gi');
+  return html.replace(markup, (match, rawTag, body, tag) => {
+    if (rawTag?.toLowerCase() === 'style') {
+      const start = match.indexOf('>') + 1;
+      return match.slice(0, start) + inlineCss(body, false) + match.slice(start + body.length);
+    }
+    if (rawTag === 'script' && match.startsWith('<script type="application/json" id="od-design-system-data">')) {
+      // The brand gallery reads these JSON sources when opening the lightbox.
+      return match.replace(/("src":\s*")([^"]+)"/g, (field, prefix, url) =>
+        prefix + (map.get(url.replace(/\\u0026/g, '&')) ?? url) + '"');
+    }
+    if (!tag) return match;
+    const element = tag.toLowerCase();
+    return match.replace(/(\s([\w:-]+)\s*=\s*)(["'])([\s\S]*?)\3/g, (attr, prefix, name, quote, value) =>
+      prefix + quote + inlineAttribute(element, name.toLowerCase(), value) + quote);
+  });
 }
 
 function inlineFigmaIr(ir, map) {
