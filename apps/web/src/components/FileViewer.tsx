@@ -20902,11 +20902,11 @@ export function CloudFileViewer(props: CloudEditorProps) {
     ['share', t('common.share')],
   ] as const;
 
-  const zipUrl = () => client.buildExportUrl(projectId, { format: 'zip', versionId });
   return <section className={editorStyles.editor}>
     {archived && <div className={`${editorStyles.row} ${editorStyles.notice}`} data-testid="archived-project-banner">
       <strong>{copy.banner}</strong>
-      {capabilities.canExport && <a download data-testid="archived-download-zip-button" href={zipUrl()}>{copy.zip}</a>}
+      {capabilities.canExport && <button type="button" data-testid="archived-download-zip-button"
+        disabled={pending} onClick={() => download('zip')}>{copy.zip}</button>}
       <DeleteImportedCopy client={client} project={project} onDeleted={() => navigateCloud({ kind: 'home', view: 'projects' })} />
     </div>}
     <div className={`${editorStyles.toolbar} ${editorStyles.row}`}>
@@ -20950,7 +20950,6 @@ export function CloudFileViewer(props: CloudEditorProps) {
           </button>)}
         </>}
         {panel === 'export' && cloudExportMenuItems(capabilities).map(({ format, visible, enabled }) =>
-          archived && format === 'zip' && capabilities.canExport ? <a key={format} download href={zipUrl()}>ZIP</a> :
           visible && (!archived || (format === 'html' && /\.html?$/i.test(project.entryPath)) || format === 'zip') &&
           <button key={format} disabled={!enabled || pending} onClick={() => {
             if (format === 'html' || format === 'zip') download(format);
