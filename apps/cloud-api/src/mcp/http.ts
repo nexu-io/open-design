@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { BlockList, isIP } from 'node:net';
 import { TLSSocket } from 'node:tls';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
@@ -8,7 +9,7 @@ import {
 import type { DesignMcpErrorCode, DesignMcpFailure } from '@open-design/contracts';
 import { DesignAccessError, validId } from '../auth/design-authorize.js';
 import { CloudError } from '../contracts/errors.js';
-import { ExternalMcpError, type McpToolName } from '../contracts/external-mcp.js';
+import { ExternalMcpError, type McpSubject, type McpToolName } from '../contracts/external-mcp.js';
 import { createMcpRegistry, requestIdPattern, revisionPattern, toolNames, type McpEndpoint } from './registry.js';
 
 const media = (value: string) => value.split(';', 1)[0]!.trim().toLowerCase();
@@ -47,7 +48,7 @@ function failure(cause: unknown): DesignMcpFailure {
   const raw = external?.code ?? (cause instanceof DesignAccessError || cause instanceof CloudError ? cause.code : null);
   const code = raw === 'CONFLICT' ? 'RECONCILIATION_REQUIRED'
     : raw && Object.hasOwn(status, raw) ? raw as DesignMcpErrorCode : 'SERVICE_UNAVAILABLE';
-  const retryable = code === 'PROJECT_BUSY' || code === 'QUOTA_EXCEEDED' ||
+  const retryable = code === 'PROJECT_BUSY' || (code === 'QUOTA_EXCEEDED' && external?.retryable !== false) ||
     (status[code] === 503 && external?.retryable === true);
   const delay = external?.retryAfterMs ?? (cause instanceof CloudError ? cause.details?.retryAfterMs : undefined);
   return { error: {
@@ -62,17 +63,34 @@ function reject(res: ServerResponse, body: DesignMcpFailure) {
   res.end(JSON.stringify(body));
 }
 
-function protocolError(res: ServerResponse, code: ErrorCode, message: string) {
-  res.writeHead(400, { 'Content-Type': 'application/json' });
+function protocolError(res: ServerResponse, code: ErrorCode, message: string, httpStatus = 400) {
+  res.writeHead(httpStatus, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code, message } }));
 }
 
-function trustedOrigin(req: IncomingMessage, origin: URL) {
-  // Only a local TLS terminator may supply the scheme. Never trust forwarded host or client IP.
+function proxyNetworks(cidrs: readonly string[] = []) {
+  if (!Array.isArray(cidrs)) return null;
+  const networks = new BlockList();
+  for (const cidr of cidrs) {
+    if (typeof cidr !== 'string') return null;
+    const [address, prefix, ...extra] = cidr.split('/');
+    const family = address && isIP(address);
+    if (!family || address.includes('%') || extra.length || !prefix || !/^[1-9][0-9]{0,2}$/.test(prefix) ||
+        Number(prefix) > (family === 4 ? 32 : 128)) return null;
+    networks.addSubnet(address, Number(prefix), family === 4 ? 'ipv4' : 'ipv6');
+  }
+  // BlockList matches IPv4-mapped IPv6 too. Reject equivalent IPv4 catch-all rules.
+  if (networks.check('0.0.0.0') && networks.check('255.255.255.255')) return null;
+  return networks;
+}
+
+function trustedOrigin(req: IncomingMessage, origin: URL, networks: BlockList | null) {
+  // Only the immediate TCP peer can attest to TLS termination. Ignore forwarded address chains.
   const peer = req.socket.remoteAddress;
   const local = peer === '127.0.0.1' || peer === '::1' || peer === '::ffff:127.0.0.1';
+  const trustedPeer = local || (peer && networks?.check(peer, isIP(peer) === 6 ? 'ipv6' : 'ipv4'));
   const secure = (req.socket instanceof TLSSocket && req.socket.encrypted) ||
-    (local && req.headers['x-forwarded-proto'] === 'https');
+    (trustedPeer && req.headersDistinct['x-forwarded-proto']?.length === 1 && req.headers['x-forwarded-proto'] === 'https');
   return secure && origin.protocol === 'https:' && !origin.username && !origin.password &&
     origin.pathname === '/' && !origin.search && !origin.hash && req.headersDistinct.host?.length === 1 &&
     req.headers.host?.toLowerCase() === origin.host &&
@@ -98,32 +116,60 @@ function toolResult(value: object, isError = false) {
   return { isError, structuredContent: { ...value }, content: [{ type: 'text' as const, text: JSON.stringify(value) }] };
 }
 
+function requestBudget() {
+  // Only authenticated IDs enter the map. Missing and invalid bearers share a separate bucket.
+  const counts = new Map<string | undefined, number>();
+  let reset = 0;
+  return (credentialId?: string) => {
+    const now = Date.now();
+    if (now >= reset) { reset = now + 60000; counts.clear(); }
+    const count = counts.get(credentialId) ?? 0;
+    if (count >= (credentialId ? 120 : 20)) {
+      throw new CloudError('QUOTA_EXCEEDED', 'Rate limited', { details: { retryAfterMs: reset - now } });
+    }
+    counts.set(credentialId, count + 1);
+  };
+}
+
 export function createMcpHttp(endpoint: McpEndpoint, appPublicOrigin: string | undefined) {
   const origin = appPublicOrigin && URL.parse(appPublicOrigin);
-  // Bound pre-authentication work per server without retaining IPs or credentials.
-  let reset = 0;
-  let count = 0;
+  const networks = proxyNetworks(endpoint.trustedProxyCidrs);
+  const charge = requestBudget();
   return async (req: IncomingMessage, res: ServerResponse) => {
     try {
-      if (!origin || !trustedOrigin(req, origin)) throw new CloudError('FORBIDDEN', 'Untrusted origin');
+      if (!origin || !trustedOrigin(req, origin, networks)) throw new CloudError('FORBIDDEN', 'Untrusted origin');
       if (req.method !== 'POST') {
         res.writeHead(405, { Allow: 'POST' });
         return res.end();
       }
-      const now = Date.now();
-      if (now >= reset) { reset = now + 60000; count = 0; }
-      if (++count > 120) throw new CloudError('QUOTA_EXCEEDED', 'Rate limited', { details: { retryAfterMs: reset - now } });
       const { credentials, bindTool, handlers } = endpoint;
       if (typeof credentials?.authenticate !== 'function' || typeof credentials.resolveCredential !== 'function' ||
           typeof bindTool !== 'function' || !toolNames.some(name => typeof handlers?.[name] === 'function')) {
         throw new CloudError('SERVICE_UNAVAILABLE', 'Missing MCP dependencies');
       }
-      const bearer = /^Bearer +([a-z0-9._~+/-]+=*)$/i.exec(req.headers.authorization ?? '')?.[1];
-      if (!bearer || req.headersDistinct.authorization?.length !== 1) throw new CloudError('UNAUTHORIZED', 'Bearer required');
-      const subject = await credentials.authenticate(bearer);
-      if (!subject || ![subject.credentialId, subject.credentialRevision, subject.authUserId, subject.appUserId,
-        subject.projectId, subject.workspaceId, subject.workspaceMemberId].every(validId)) {
-        throw new CloudError('UNAUTHORIZED', 'Incomplete subject');
+      let subject: McpSubject;
+      try {
+        const bearer = /^Bearer +([a-z0-9._~+/-]+=*)$/i.exec(req.headers.authorization ?? '')?.[1];
+        if (!bearer || req.headersDistinct.authorization?.length !== 1) throw new CloudError('UNAUTHORIZED', 'Bearer required');
+        subject = await credentials.authenticate(bearer);
+        if (!subject || ![subject.credentialId, subject.credentialRevision, subject.authUserId, subject.appUserId,
+          subject.projectId, subject.workspaceId, subject.workspaceMemberId].every(validId)) {
+          throw new CloudError('UNAUTHORIZED', 'Incomplete subject');
+        }
+      } catch (error) {
+        const denied = failure(error);
+        if (denied.error.code === 'UNAUTHORIZED') charge();
+        return reject(res, denied);
+      }
+      charge(subject.credentialId);
+      // Match actual media types before buffering the body. The SDK only checks substrings.
+      if (req.headersDistinct['content-type']?.length !== 1 || media(req.headers['content-type'] ?? '') !== 'application/json') {
+        return protocolError(res, ErrorCode.ConnectionClosed, 'Expected application/json', 415);
+      }
+      const accept = (req.headers.accept ?? '').split(',')
+        .filter(value => !/;\s*q\s*=\s*0(?:\.0*)?\s*(?:;|$)/i.test(value)).map(media);
+      if (!accept.includes('application/json') || !accept.includes('text/event-stream')) {
+        return protocolError(res, ErrorCode.ConnectionClosed, 'Expected JSON and event stream support', 406);
       }
       const version = req.headers['mcp-protocol-version'];
       if (version !== undefined && (typeof version !== 'string' || !SUPPORTED_PROTOCOL_VERSIONS.includes(version))) {
@@ -164,13 +210,7 @@ export function createMcpHttp(endpoint: McpEndpoint, appPublicOrigin: string | u
       });
       try {
         await server.connect(transport);
-        const headers = new Headers();
-        // The SDK checks substrings. Match media types, never arbitrary parameter values.
-        const accept = (req.headers.accept ?? '').split(',').map(media);
-        headers.set('accept', accept.filter(type => type === 'application/json' || type === 'text/event-stream').join(','));
-        if (req.headersDistinct['content-type']?.length === 1 && media(req.headers['content-type'] ?? '') === 'application/json') {
-          headers.set('content-type', 'application/json');
-        }
+        const headers = new Headers({ accept: 'application/json, text/event-stream', 'content-type': 'application/json' });
         if (typeof version === 'string') headers.set('mcp-protocol-version', version);
         const response = await transport.handleRequest(new Request(new URL('/mcp', origin), { method: 'POST', headers }),
           { parsedBody: message });

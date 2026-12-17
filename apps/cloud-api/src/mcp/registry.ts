@@ -65,24 +65,31 @@ export function createMcpRegistry(deps: {
   const { credentialId, credentialRevision, authUserId, appUserId, workspaceId, workspaceMemberId, projectId } = subject;
   const common = { credentialId, credentialRevision, authUserId, appUserId, workspaceId, workspaceMemberId,
     projectId, source: 'mcp', credentialKind: 'mcp' } as const;
-  const read = Object.freeze({ ...common, tool: 'design_read_entry', action: 'project.read' } as const);
-  const readAccess = bindTool(read, resolveCredential);
+  // Project edit already checks visibility, ownership and writability. Check the additional
+  // read scope on the same fresh principal, using A's exact read tool/action pair.
+  const read = Object.freeze({ workspaceId, expectedMemberId: workspaceMemberId, projectId, action: 'project.read' } as const);
+  const resolveWriter: McpCredentials['resolveCredential'] = async (...args) => {
+    const principal = await resolveCredential(...args);
+    if (!principal) return null;
+    return {
+      ...principal,
+      allowsTool: (source, tool, request) => principal.allowsTool(source, tool, request) === true &&
+        principal.allows(read) === true && principal.allowsTool('mcp', 'design_read_entry', read) === true,
+    };
+  };
 
   function register<K extends McpToolName>(
     binding: McpBinding<K>, validate: (args: unknown) => DesignMcpTools[K]['input'],
     handler: McpHandlers[K], select: (result: DesignMcpTools[K]['output']) => DesignMcpTools[K]['output'],
   ) {
-    const access = binding === read ? readAccess : bindTool(Object.freeze(binding), resolveCredential);
-    const write = binding.action === 'project.write';
+    const access = bindTool(Object.freeze(binding), binding.action === 'project.write' ? resolveWriter : resolveCredential);
     return {
       async visible() {
-        return typeof handler === 'function' && (!write || await readAccess.visible()) && await access.visible();
+        return typeof handler === 'function' && await access.visible();
       },
       async call(args: unknown) {
         if (typeof handler !== 'function') throw new CloudError('NOT_FOUND', 'Unknown tool');
         const input = validate(args);
-        // A write requires both scopes. Only the fresh write grant reaches the handler.
-        if (write) await readAccess.run(async () => undefined);
         return access.run(async grant => select(await handler(binding, input, grant)));
       },
     };
@@ -93,7 +100,8 @@ export function createMcpRegistry(deps: {
       { ...common, tool: 'design_get_state', action: 'project.read' }, readInput, handlers.design_get_state,
       ({ projectId, entryPath, headRevision, currentVersionId, versionCount }) =>
         ({ projectId, entryPath, headRevision, currentVersionId, versionCount })),
-    design_read_entry: register<'design_read_entry'>(read, readInput, handlers.design_read_entry,
+    design_read_entry: register<'design_read_entry'>(
+      { ...common, tool: 'design_read_entry', action: 'project.read' }, readInput, handlers.design_read_entry,
       ({ projectId, versionId, revision, path, content }) => ({ projectId, versionId, revision, path, content })),
     design_write_entry: register<'design_write_entry'>(
       { ...common, tool: 'design_write_entry', action: 'project.write' }, writeInput, handlers.design_write_entry,
@@ -115,6 +123,8 @@ export function createMcpRegistry(deps: {
 
 /** C1 consumes this optional runtime dependency. F supplies handlers only after A/B/D1. */
 export interface McpEndpoint {
+  /** Additional trusted TLS terminators, identified by immediate peer CIDR. */
+  trustedProxyCidrs?: readonly string[];
   credentials: Pick<McpCredentials, 'authenticate' | 'resolveCredential'>;
   bindTool: McpBindTool;
   handlers: McpHandlers;

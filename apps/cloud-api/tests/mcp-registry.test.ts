@@ -12,7 +12,10 @@ const input = {
 };
 
 function fixture() {
-  const current = { revoked: false, read: true, write: true, outage: false, member: 'member', checks: 0, calls: 0 };
+  const current = {
+    revoked: false, read: true, readTool: true, write: true, outage: false, member: 'member',
+    resolutions: 0, checks: 0, calls: 0,
+  };
   const bindTool: McpEndpoint['bindTool'] = (binding, resolveCredential) => bindDesignTool({
     resolveCredential,
     authority: {
@@ -33,11 +36,15 @@ function fixture() {
     subject: { ...subject }, bindTool,
     async resolveCredential(id, workspace, kind) {
       assert.deepEqual([id, workspace, kind], ['original', 'team', 'mcp']);
+      current.resolutions++;
       if (current.outage) throw new Error('authority failure');
       if (current.revoked) return null;
       return {
         ...subject, credentialKind: 'mcp',
-        allowsTool: source => source === 'mcp',
+        allowsTool: (source, tool, req) => source === 'mcp' && req.expectedMemberId === subject.workspaceMemberId &&
+          req.workspaceId === subject.workspaceId && 'projectId' in req && req.projectId === subject.projectId &&
+          (req.action === 'project.write' ? tool === 'design_write_entry'
+            : req.action === 'project.read' && tool === 'design_read_entry' && current.readTool),
         allows: req => req.action === 'project.read' ? current.read : current.write,
       };
     },
@@ -114,4 +121,18 @@ test('write accepts only canonical request IDs, revisions, relative entry paths 
     { code: 'PAYLOAD_TOO_LARGE' });
   assert.equal(current.checks, 0);
   assert.equal(current.calls, 0);
+});
+
+test('each write checks both tool scopes on one fresh principal and rechecks after discovery', async () => {
+  const { registry, current } = fixture();
+  assert.deepEqual(await registry.list(), ['design_read_entry', 'design_write_entry']);
+  assert.equal(current.resolutions, 2);
+  assert.equal(current.checks, 2);
+  await registry.call('design_write_entry', input);
+  assert.equal(current.resolutions, 3);
+  assert.equal(current.checks, 3);
+  current.readTool = false;
+  await assert.rejects(registry.call('design_write_entry', input), { code: 'INSUFFICIENT_SCOPE' });
+  assert.deepEqual(await registry.list(), []);
+  assert.equal(current.calls, 1);
 });

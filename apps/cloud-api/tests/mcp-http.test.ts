@@ -25,14 +25,17 @@ const rpc = (method: string, params = {}, id = 1) => ({ jsonrpc: '2.0', id, meth
 const list = rpc('tools/list');
 const call = (name: string, args: unknown = {}) => rpc('tools/call', { name, arguments: args });
 
-async function fixture(t: TestContext, mode: 'off' | 'missing' | 'on' = 'on', appPublicOrigin = origin) {
+async function fixture(t: TestContext, mode: 'off' | 'missing' | 'on' = 'on', appPublicOrigin = origin,
+  proxy?: { peer: string; cidrs?: readonly string[] }) {
   const state = { attempts: 0, writes: 0, outage: false, fail: null as Error | null, revoked: false };
   const endpoint: McpEndpoint = {
+    ...(proxy?.cidrs && { trustedProxyCidrs: proxy.cidrs }),
     credentials: {
       async authenticate(value) {
         state.attempts++;
         if (value === 'incomplete') return { ...subject, credentialRevision: '' };
         if (value === 'down') throw new DesignAccessError('AUTH_UNAVAILABLE', 'private');
+        if (value === 'alias') return { ...subject, credentialId: 'both' };
         if (value !== 'read' && value !== 'both') throw new CloudError('UNAUTHORIZED', 'private');
         return { ...subject, credentialId: value };
       },
@@ -78,6 +81,8 @@ async function fixture(t: TestContext, mode: 'off' | 'missing' | 'on' = 'on', ap
   } as unknown as DesignRuntime;
   const pass = async () => {};
   const server = createApp('https://preview.test', { postgres: pass, redis: pass, storage: pass }, design);
+  // Keep all traffic on loopback and simulate only the TCP peer seen by the server.
+  if (proxy) server.on('connection', socket => Object.defineProperty(socket, 'remoteAddress', { value: proxy.peer }));
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => { server.close(); });
@@ -244,13 +249,76 @@ test('the SDK client can negotiate, discover and read without a session or an SS
     currentVersionId: null, versionCount: 0 });
 });
 
-test('the pre-authentication request budget is bounded and reports backoff', async t => {
+test('forwarded HTTPS requires a trusted socket peer and a single HTTPS scheme', async t => {
+  const peer = '192.0.2.95';
+  const cidrs = ['192.0.2.64/27', '2001:db8:abcd::/48'];
+  for (const proxy of [
+    { peer }, { peer: '192.0.2.96', cidrs }, { peer: '2001:db8:abce::1', cidrs },
+    { peer, cidrs: ['192.0.2.0/33'] }, { peer, cidrs: ['0.0.0.0/0'] }, { peer, cidrs: ['::ffff:0:0/96'] },
+    { peer, cidrs: [...cidrs, 'invalid'] },
+  ]) {
+    const { send, state } = await fixture(t, 'on', origin, proxy);
+    assert.equal((await send(list, { 'x-forwarded-for': '192.0.2.65', forwarded: 'for=127.0.0.1;proto=https' })).status, 403);
+    assert.equal(state.attempts, 0);
+  }
+  for (const source of [peer, '::ffff:192.0.2.65', '2001:db8:abcd::1']) {
+    const { send, state } = await fixture(t, 'on', origin, { peer: source, cidrs });
+    for (const scheme of ['', 'http', 'https, http']) {
+      assert.equal((await send(list, { 'x-forwarded-proto': scheme })).status, 403);
+    }
+    assert.equal((await send(list, { origin: 'https://other.test' })).status, 403);
+    assert.equal((await send(list, { host: 'other.test' })).status, 403);
+    assert.equal((await send(list)).status, 200);
+    assert.equal(state.attempts, 1);
+  }
+});
+
+test('bad media headers take precedence over malformed request bodies', async t => {
+  const { send } = await fixture(t);
+  assert.equal((await send('not JSON', { 'content-type': 'text/plain' })).status, 415);
+  assert.equal((await send('not JSON', { accept: 'application/json' })).status, 406);
+  assert.equal((await send('not JSON', { accept: 'application/json;q=0, text/event-stream' })).status, 406);
+  assert.equal((await send(list, { 'content-type': 'APPLICATION/JSON; charset=utf-8',
+    accept: 'application/json;q=0.9, text/event-stream' })).status, 200);
+});
+
+test('unauthenticated traffic has a small budget isolated from valid credentials', async t => {
   const { send, state } = await fixture(t);
-  for (let i = 0; i < 120; i++) assert.equal((await send(list, { authorization: '' })).status, 401);
-  const limited = await send(list);
+  for (let i = 0; i < 20; i++) {
+    assert.equal((await send(list, { authorization: i % 2 ? '' : 'Bearer invalid' })).status, 401);
+  }
+  for (const authorization of ['', 'Bearer invalid']) {
+    const limited = await send(list, { authorization });
+    assert.equal(limited.status, 429);
+    assert.equal(limited.json.error.code, 'QUOTA_EXCEEDED');
+    assert.equal(limited.json.error.retryable, true);
+    assert.ok(limited.json.error.retryAfterMs > 0);
+  }
+  assert.equal((await send(list)).status, 200);
+  assert.equal(state.attempts, 12);
+});
+
+test('limits follow authenticated credential IDs across connections and reset each minute', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1000 });
+  const { send } = await fixture(t);
+  const notification = { jsonrpc: '2.0', method: 'notifications/initialized' };
+  for (let i = 0; i < 120; i++) assert.equal((await send(notification)).status, 202);
+  const limited = await send(list, { authorization: 'Bearer alias' });
   assert.equal(limited.status, 429);
-  assert.equal(limited.json.error.code, 'QUOTA_EXCEEDED');
-  assert.equal(limited.json.error.retryable, true);
-  assert.ok(limited.json.error.retryAfterMs > 0);
-  assert.equal(state.attempts, 0);
+  assert.equal(limited.json.error.retryAfterMs, 60000);
+  assert.equal((await send(list, { authorization: 'Bearer read' })).status, 200);
+  assert.equal((await send(list, { authorization: '' })).status, 401);
+  t.mock.timers.tick(60000);
+  assert.equal((await send(list)).status, 200);
+});
+
+test('explicit non-retryable quota failures do not invite retries', async t => {
+  const { send, state } = await fixture(t);
+  state.fail = new ExternalMcpError({ error: { code: 'QUOTA_EXCEEDED', retryable: false, retryAfterMs: 1, message: 'private' } });
+  const { json } = await send(call('design_get_state'));
+  assert.equal(json.result.isError, true);
+  const { error } = json.result.structuredContent;
+  assert.equal(error.code, 'QUOTA_EXCEEDED');
+  assert.equal(error.retryable, false);
+  assert.equal(error.retryAfterMs, undefined);
 });
