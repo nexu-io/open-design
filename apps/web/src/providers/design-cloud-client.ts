@@ -433,7 +433,7 @@ export function createDesignCloudClient(workspaceId: string, dev?: { userId: str
       json<{ commentId: string }>(scoped(project(id) + '/comments/' + segment(commentId)), 'DELETE'),
     buildExportUrl: (id: string, options: DesignExportOptions) => (workbenchHost()?.apiPrefix ?? '') + exportPath(id, options),
     downloadExport: (id: string, options: DesignExportOptions, signal?: AbortSignal) =>
-      request(exportPath(id, options), 'GET', undefined, signal),
+      request(exportPath(id, options), 'GET', undefined, signal, dev ? { headers: headers() } : undefined),
     getPublication,
     async listPublications(id: string) {
       const publication = await getPublication(id);

@@ -259,15 +259,21 @@ describe('standalone cloud editor', () => {
   });
 });
 
-it('shows archive badges and a pinned streaming ZIP without editing or sharing controls', async () => {
+it('shows archive badges and downloads a pinned authenticated ZIP without editing or sharing controls', async () => {
   const { requests } = setup({}, '/projects', 'en', {
     projectMode: 'archived', isImported: true, entryPath: markdown.path, filesManifest: [markdown],
   });
   expect(await screen.findByText('Desktop import')).toBeTruthy();
   fireEvent.click(screen.getByText('Read-only archive'));
   await screen.findByTestId('archived-project-banner');
-  expect(screen.getByTestId('archived-download-zip-button').getAttribute('href'))
-    .toBe(base + '/export?workspaceId=w&format=zip&versionId=v2');
+  const zip = vi.spyOn(exportsApi, 'exportProjectAsZip').mockResolvedValue('download');
+  const button = screen.getByTestId('archived-download-zip-button');
+  expect(button.tagName).toBe('BUTTON');
+  fireEvent.click(button);
+  await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false));
+  expect(zip).toHaveBeenCalledWith(expect.objectContaining({
+    projectId: 'p', versionId: 'v2', cloudClient: expect.objectContaining({ downloadExport: expect.any(Function) }),
+  }));
   expect(screen.getByText(/readme.md.*14 B.*text\/markdown/)).toBeTruthy();
   click('Code');
   expect((await screen.findByDisplayValue('# Heading') as HTMLTextAreaElement).readOnly).toBe(true);
@@ -275,6 +281,8 @@ it('shows archive badges and a pinned streaming ZIP without editing or sharing c
   expect(screen.queryByRole('button', { name: /Save|Fork|Share|Comment|Edit/i })).toBeNull();
   click('Export');
   expect(screen.queryByText('HTML')).toBeNull();
+  click('ZIP');
+  expect(zip).toHaveBeenCalledTimes(2);
   const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
   fireEvent.click(screen.getByTestId('delete-imported-cloud-copy-button'));
   expect(requests.some(r => r.method === 'DELETE')).toBe(false);

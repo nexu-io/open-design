@@ -70,8 +70,10 @@ function Projects({ client }: { client: DesignCloudClient }) {
     <div className={styles.grid}>{projects?.map(project =>
       <div className={styles.card} key={project.projectId}>
         <button onClick={() => openProject(project)}>
-          {project.projectMode === 'archived' && <span className={styles.badge}>{copy.archive}</span>}
-          {project.isImported && <span className={styles.badge}>{copy.imported}</span>}
+          {(project.projectMode === 'archived' || project.isImported) && <span className={styles.badges}>
+            {project.projectMode === 'archived' && <span className={styles.badge}>{copy.archive}</span>}
+            {project.isImported && <span className={styles.badge}>{copy.imported}</span>}
+          </span>}
           <strong dir="auto">{project.title}</strong><small>{new Date(project.updatedAt).toLocaleString()}</small>
         </button>
         <DeleteImportedCopy client={client} project={project} onDeleted={reload} />

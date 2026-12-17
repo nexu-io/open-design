@@ -18,8 +18,8 @@ function setup(offline = false) {
     checkAccountMatch: check,
     async scanLocalProjects() {
       return {
-        items: [{ ...first, bucket: 'editable' }, { ...first, id: 'b', bucket: 'external_dir',
-          externalFiles: [{ name: 'index.html', sizeMb: 1, included: false }] }],
+        items: [{ ...first, bucket: 'editable' }, { ...first, id: 'b', bucket: 'external_dir', sizeMb: 1.5 / 1024,
+          externalFiles: [{ name: 'index.html', sizeMb: 147 / 1024 ** 2, included: false }] }],
         workspaces: [{ id: 'w', name: 'Mine', kind: 'personal', description: '' },
           { id: 'v', name: 'Locked', kind: 'enterprise_locked', description: '', lockedReason: 'Viewer' }],
         excludedSecretsCount: 1, excludedSecretExamples: ['.env'], oversizedSkippedCount: 2,
@@ -56,6 +56,9 @@ it('retries a failed connection and requires account and external-file confirmat
   click('next');
   await screen.findByText('.env');
   expect(get('next').disabled).toBe(true);
+  expect(get('project-a').closest('label')?.textContent).toContain('1.00 MB');
+  expect(get('project-b').closest('label')?.textContent).toContain('1.5 KB');
+  expect(get('file-b-index.html').closest('label')?.textContent).toContain('147 B');
   click('file-b-index.html');
   click('next');
   expect(get('workspace-v').disabled).toBe(true);

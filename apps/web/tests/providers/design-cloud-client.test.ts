@@ -193,6 +193,16 @@ describe('workspace and project requests', () => {
     check(project + '/file' + scope + '&filePath=index.html&versionId=v1');
   });
 
+  it('forwards explicit dev credentials on ZIP downloads without an upload ticket', async () => {
+    const api = createDesignCloudClient(workspaceId, { userId: 'reader', role: 'viewer' });
+    send.mockResolvedValueOnce(new Response('zip'));
+    await api.downloadExport(id, { format: 'zip', versionId: 'v1' });
+    check(project + '/export' + scope + '&format=zip&versionId=v1');
+    expect(send.mock.lastCall?.[1]?.headers).toEqual({
+      'x-dev-user-id': 'reader', 'x-dev-workspace-id': workspaceId, 'x-dev-role': 'viewer',
+    });
+  });
+
   it('leaves the download stream untouched and forwards cancellation', async () => {
     const response = new Response('html');
     send.mockResolvedValueOnce(response);

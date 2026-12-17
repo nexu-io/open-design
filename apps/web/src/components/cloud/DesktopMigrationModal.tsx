@@ -9,6 +9,13 @@ import { navigate } from '../../router';
 import { migrationCopy } from './migration-copy';
 import styles from './CloudEditor.module.css';
 
+function formatSize(sizeMb: number) {
+  const bytes = Math.round(sizeMb * 1024 ** 2);
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 ** 2).toFixed(2)} MB`;
+}
+
 function toggle(list: string[], id: string) {
   return list.includes(id) ? list.filter(value => value !== id) : [...list, id];
 }
@@ -146,15 +153,16 @@ export function DesktopMigrationModal({ adapter, workspaceId, onClose, onComplet
         </div>
         {scan.items.map(item => <div className={styles.item} key={item.id}>
           <label><input type="checkbox" data-testid={`migration-project-${item.id}`} checked={selected.includes(item.id)}
-            onChange={() => select(toggle(selected, item.id))} /> <bdi>{item.title}</bdi> · {item.formatLabel} · {item.sizeMb} MB
-            · {item.bucket === 'external_dir' ? copy.external : item.bucket === 'archived' ? copy.archive : copy.editable}
+            onChange={() => select(toggle(selected, item.id))} />
+            <span><bdi>{item.title}</bdi> · {item.formatLabel} · {formatSize(item.sizeMb)}
+            · {item.bucket === 'external_dir' ? copy.external : item.bucket === 'archived' ? copy.archive : copy.editable}</span>
           </label>
           {item.bucket === 'external_dir' && selected.includes(item.id) && <fieldset>
             <legend dir="auto">{item.externalPath ?? copy.external}</legend>
             {item.externalFiles?.map(file => <label key={file.name}><input type="checkbox"
               data-testid={`migration-file-${item.id}-${file.name}`} checked={files[item.id]?.includes(file.name)}
               onChange={() => setFiles({ ...files, [item.id]: toggle(files[item.id] ?? [], file.name) })} />
-              <bdi>{file.name}</bdi> · {file.sizeMb} MB</label>)}
+              <span><bdi>{file.name}</bdi> · {formatSize(file.sizeMb)}</span></label>)}
           </fieldset>}
         </div>)}
       </>}
@@ -162,7 +170,7 @@ export function DesktopMigrationModal({ adapter, workspaceId, onClose, onComplet
         {scan.workspaces.map(w => <label key={w.id} className={styles.item}>
           <input type="radio" name="workspace" data-testid={`migration-workspace-${w.id}`}
             disabled={busy || !!imports.length || w.kind === 'enterprise_locked'} checked={target === w.id}
-            onChange={() => setTarget(w.id)} /> <bdi>{w.name}</bdi> {w.lockedReason}
+            onChange={() => setTarget(w.id)} /> <span><bdi>{w.name}</bdi> {w.lockedReason}</span>
         </label>)}
         <div role="status" data-testid="migration-progress">
           <progress max="100" value={progress.percent} /> {progress.percent}% <bdi>{progress.message}</bdi>
