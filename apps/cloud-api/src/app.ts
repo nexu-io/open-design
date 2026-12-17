@@ -333,6 +333,13 @@ export function createApp(
         const result = await readiness(probes);
         return send(result.ok ? 200 : 503, result);
       }
+      if (path === '/api/analytics/config') {
+        if (!get) {
+          res.setHeader('Allow', 'GET');
+          return send(405, { error: 'METHOD_NOT_ALLOWED' });
+        }
+        return send(200, obs.getAnalyticsConfig());
+      }
       // Header-authenticated dev browsers need the same bootstrap as OIDC browsers.
       const devBootstrap = !auth && get && design?.devBootstrap === true && req.headers['x-dev-user-id'] &&
         req.headers['x-dev-workspace-id'] && (path === '/auth/session' || path === '/api/workspace/context');
