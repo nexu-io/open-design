@@ -3,5 +3,6 @@ export {
   createProjectFromTemplate, forkProject, getProjectDetail, listWorkspaceProjects,
   updateProjectVisibility, type CollabDeps, type ProjectRef,
 } from './projects.js';
+export * from './comment-preview.js';
 export * from './comments.js';
 export { createCollabHandlers } from './http.js';

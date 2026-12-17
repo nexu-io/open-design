@@ -49,10 +49,14 @@ async function readJsonBody(req: IncomingMessage, maxBytes = 8 * 1024 * 1024): P
   }
 }
 
-async function sendWebResponse(res: ServerResponse, webRes: Response) {
+async function sendWebResponse(res: ServerResponse, webRes: Response, headOnly = false) {
   res.statusCode = webRes.status;
   res.setHeader('Cache-Control', 'no-store');
   webRes.headers.forEach((value, key) => res.setHeader(key, value));
+  if (headOnly) {
+    res.end();
+    return;
+  }
   const buffer = Buffer.from(await webRes.arrayBuffer());
   res.end(buffer);
 }
@@ -120,6 +124,20 @@ async function dispatchCollab(
     }
   }
 
+  const commentPreviewMatch = /^\/api\/design\/projects\/([^/]+)\/comments\/([^/]+)\/preview$/.exec(pathname);
+  if (commentPreviewMatch && (method === 'GET' || method === 'HEAD')) {
+    const projectId = decodeSegment(commentPreviewMatch[1]!);
+    const commentId = decodeSegment(commentPreviewMatch[2]!);
+    const workspaceId = resolveWorkspaceId(url, req);
+    const headOnly = method === 'HEAD';
+    await sendWebResponse(
+      res,
+      await handlers.getCommentPreview({ workspaceId, projectId, commentId }, headOnly),
+      headOnly,
+    );
+    return true;
+  }
+
   const projectMatch = /^\/api\/design\/projects\/([^/]+)(?:\/(visibility|fork|comments)(?:\/([^/]+))?)?$/.exec(pathname);
   if (!projectMatch) return false;
   const projectId = decodeSegment(projectMatch[1]!);
@@ -150,11 +168,17 @@ async function dispatchCollab(
       return true;
     }
     if (method === 'POST') {
-      const body = await readJsonBody(req);
+      const body = await readJsonBody(req, 1_500_000);
       const workspaceId = resolveWorkspaceId(url, req, body);
       await sendWebResponse(res, await handlers.createComment({ workspaceId, projectId }, body));
       return true;
     }
+  }
+  if (sub === 'comments' && commentRaw === 'batch-status' && method === 'PATCH') {
+    const body = await readJsonBody(req, 64 * 1024);
+    const workspaceId = resolveWorkspaceId(url, req, body);
+    await sendWebResponse(res, await handlers.batchUpdateCommentsStatus({ workspaceId, projectId }, body));
+    return true;
   }
   if (sub === 'comments' && commentRaw) {
     const commentId = decodeSegment(commentRaw);

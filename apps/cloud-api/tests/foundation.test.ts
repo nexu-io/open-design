@@ -15,6 +15,10 @@ import { createMemoryShelf } from './helpers/memory-shelf.js';
 
 test('default migrations apply design core once with external identities and scoped uniqueness', async () => {
   const sql = await readFile(new URL('../migrations/0003_design_core.sql', import.meta.url), 'utf8');
+  const commentsSql = await readFile(
+    new URL('../migrations/0005_design_comments_preview_and_review.sql', import.meta.url),
+    'utf8',
+  );
   const versions = new Set<string>();
   const statements: string[] = [];
   const query = async (text: string, values: string[]) => {
@@ -28,8 +32,20 @@ test('default migrations apply design core once with external identities and sco
   const db = { query: query as Client['query'] };
   await migrate(db);
   await migrate(db);
-  assert.deepEqual([...versions], ['0001_init.sql', '0002_auth_sessions.sql', '0003_design_core.sql', '0004_archive_upload_tokens.sql']);
+  assert.deepEqual([...versions], [
+    '0001_init.sql',
+    '0002_auth_sessions.sql',
+    '0003_design_core.sql',
+    '0004_archive_upload_tokens.sql',
+    '0005_design_comments_preview_and_review.sql',
+  ]);
   assert.equal(statements.filter(s => s === sql).length, 1);
+  assert.equal(statements.filter(s => s === commentsSql).length, 1);
+  assert.match(commentsSql, /DROP CONSTRAINT IF EXISTS design_project_comments_status_check/);
+  assert.match(commentsSql, /CHECK \(status IN \('open', 'pending_review', 'resolved'\)\)/);
+  assert.match(commentsSql, /ADD COLUMN IF NOT EXISTS preview_png BYTEA/);
+  assert.match(commentsSql, /CREATE INDEX IF NOT EXISTS design_comments_project_status/);
+  assert.doesNotMatch(commentsSql, /UUID|REFERENCES (users|workspaces)/i);
   for (const [table, key] of Object.entries({
     projects: 'project', project_versions: 'version', project_comments: 'comment', publications: 'publication',
   })) assert(sql.includes('CREATE TABLE design_' + table + ' (\n  ' + key + '_id TEXT PRIMARY KEY'));

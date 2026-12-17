@@ -24,12 +24,22 @@ const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as {
 
 function database() {
   const sqlite = new DatabaseSync(':memory:');
-  const schema = readFileSync(new URL('../migrations/0003_design_core.sql', import.meta.url), 'utf8');
+  const schema = readFileSync(new URL('../migrations/0003_design_core.sql', import.meta.url), 'utf8')
+    .replace(
+      "status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved'))",
+      "status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'pending_review', 'resolved'))",
+    );
   sqlite.exec(schema.replaceAll('::jsonb', '').replaceAll('NOW()', 'CURRENT_TIMESTAMP'));
+  sqlite.exec('ALTER TABLE design_project_comments ADD COLUMN preview_png BLOB;');
+  sqlite.exec(
+    'CREATE INDEX IF NOT EXISTS design_comments_project_status ON design_project_comments (project_id, status, created_at ASC);',
+  );
   const db: TransactionalDb = {
     async query<R extends QueryResultRow>(sql: string, values: readonly unknown[] = []) {
       const params = Object.fromEntries(values.map((v, i) => ['$' + (i + 1), v]));
-      const rows = sqlite.prepare(sql.replaceAll('NOW()', 'CURRENT_TIMESTAMP')).all(params);
+      const rows = sqlite
+        .prepare(sql.replace(/\s+FOR\s+(UPDATE|SHARE)\b/gi, '').replaceAll('NOW()', 'CURRENT_TIMESTAMP'))
+        .all(params);
       for (const row of rows) {
         for (const key of ['files_manifest', 'anchor']) if (key in row) row[key] = JSON.parse(row[key]);
         for (const key of ['head_revision', 'shelf_revision', 'forked_from_revision']) {
