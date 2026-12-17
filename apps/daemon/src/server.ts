@@ -894,6 +894,8 @@ import { registerDeliverableSyntaxToolRoutes } from './routes/deliverable-syntax
 import { registerDesignSystemToolRoutes } from './routes/design-system-tool.js';
 import { registerDeployRoutes, registerDeploymentCheckRoutes } from './routes/deploy.js';
 import { registerMediaRoutes } from './routes/media.js';
+import { createCloudMigration } from './cloud-migration/index.js';
+import { registerCloudMigrationRoutes } from './routes/cloud-migration.js';
 import { registerProjectRoutes, registerProjectArtifactRoutes, registerProjectFileRoutes, registerProjectUploadRoutes, createEnforceWorkspaceProjectMutation } from './routes/project/index.js';
 import { registerProjectChatArtifactRoutes } from './routes/project/chat-artifacts.js';
 import { createChatArtifactBlobStore } from './chat-artifacts/blob-store.js';
@@ -3549,6 +3551,8 @@ export async function startServer({
     }
 
     const origin = req.headers.origin;
+    // The migration router handles its own restricted origins and PNA preflight.
+    if (req.path.startsWith('/cloud-migration/')) return next();
     // Non-browser client → allow.
     if (origin == null || origin === '') return next();
 
@@ -9107,13 +9111,33 @@ export async function startServer({
     reorderPreviewComment,
   };
   const templateDeps = { getTemplate, listTemplates, deleteTemplate, insertTemplate, findTemplateByNameAndProject, updateTemplate };
+  const migration = createCloudMigration({
+    dataDir: RUNTIME_DATA_DIR,
+    allowExternal: !SANDBOX_RUNTIME.enabled,
+    desktopEmail: () => readVelaControlApiContext(process.env, configuredAmrEnv())?.user?.email?.trim() ?? '',
+    sources: () => listUnboundProjects(db).map(project => {
+      const base = project.metadata?.baseDir;
+      const external = typeof base === 'string' && path.isAbsolute(base);
+      return {
+        id: project.id,
+        title: project.name,
+        directory: external ? base : projectDir(PROJECTS_DIR, project.id),
+        external,
+        deck: project.metadata?.kind === 'deck' || project.metadata?.kind === 'slides',
+      };
+    }),
+  });
+  registerCloudMigrationRoutes(app, migration);
   const projectStatusDeps = {
     listLatestProjectRunStatuses,
     listProjectsAwaitingInput,
     normalizeProjectDisplayStatus,
     composeProjectDisplayStatus,
     listProjects,
-    listUnboundProjects,
+    listUnboundProjects: database => {
+      const hidden = new Set(migration.read().softHiddenIds);
+      return listUnboundProjects(database).filter(project => !hidden.has(project.id));
+    },
   };
   const projectEventDeps = { subscribeFileEvents, activeProjectEventSinks };
   const importDeps = { importClaudeDesignZip, projectDir, detectEntryFile };
