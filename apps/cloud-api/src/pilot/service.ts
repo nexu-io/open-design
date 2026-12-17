@@ -52,6 +52,12 @@ function sealer(secret: string) {
   };
 }
 
+// A different worker can mark removal during a remote call without taking this run's advisory lock.
+// Check the flag returned by each checkpoint even if the identity service still reports membership.
+function assertActive(run: PilotRun) {
+  if (run.invalidated) throw new DesignAccessError('FORBIDDEN', 'Pilot membership revoked');
+}
+
 function verifyCaller(run: PilotRun, input: PilotRunInput) {
   const { binding: b } = run;
   const a = input.actor;
@@ -131,23 +137,25 @@ export function createPilotRuns({ access, store, client, context, locks, sealSec
       const { grant } = lease;
       run = await store.update(run, { grantId: grant.id, grantExpiresAt: new Date(grant.expires),
         sealedGrant: seal(run, 'grant', grant) });
-      if (run.invalidated) throw new DesignAccessError('FORBIDDEN', 'Pilot membership revoked');
+      assertActive(run);
       await guard.check();
       const sessionId = await client.create(grant.token, 'design-' + digest(keyOf(run.binding)));
       run = await store.update(run, { sessionId });
-      if (run.invalidated) throw new DesignAccessError('FORBIDDEN', 'Pilot membership revoked');
+      assertActive(run);
       await guard.check();
       submitted = true;
       const commandId = await client.input(grant.token, sessionId, inputId(run), body);
       run = await store.update(run, { commandId, state: 'running' });
-      if (run.invalidated) throw new DesignAccessError('FORBIDDEN', 'Pilot membership revoked');
+      assertActive(run);
       await guard.check();
       return { requestId, state: 'queued' };
     } catch (error) {
       if (lease && (invalidated || denied(error))) await stopDenied(run, lease);
       else if (submitted && (!(error instanceof CloudError) || error.status >= 500 || error.status === 408)) {
         // The input may already be executing. Reconcile by its stable id, never resubmit it.
-        await store.update(run, { state: 'unknown' });
+        run = await store.update(run, { state: 'unknown' });
+        if (run.invalidated && lease) await stopDenied(run, lease);
+        assertActive(run);
         return { requestId, state: 'queued' };
       } else {
         if (lease) await access.revoke(lease);
@@ -175,20 +183,23 @@ export function createPilotRuns({ access, store, client, context, locks, sealSec
       if (cancel || run.state === 'cancelling') {
         if (run.state !== 'cancelling') run = await store.update(run, { state: 'cancelling' });
         await client.cancel(lease.grant.token, sessionId, cancelId(run));
+        assertActive(run);
       }
       await guard.check();
       if (left < 120000 && run.state !== 'cancelling') {
         lease = await access.renew(binding, lease);
         run = await store.update(run, { sealedGrant: seal(run, 'grant', lease.grant),
           grantExpiresAt: new Date(lease.grant.expires) });
+        assertActive(run);
       }
       const result = await client.status(lease.grant.token, sessionId, inputId(run));
       await guard.check();
       if (result.state === 'queued' || result.state === 'running') {
-        await store.update(run, { state: run.state === 'cancelling' ? 'cancelling' : 'running' });
+        run = await store.update(run, { state: run.state === 'cancelling' ? 'cancelling' : 'running' });
+        assertActive(run);
         return { requestId, state: result.state };
       }
-      return view(await settle(run, lease, result));
+      run = await settle(run, lease, result);
     } catch (error) {
       if (invalidated || denied(error) || error instanceof CloudError && [401, 402, 403, 404, 410].includes(error.status)) {
         if (error instanceof CloudError && error.status === 404 && !run.commandId &&
@@ -198,6 +209,8 @@ export function createPilotRuns({ access, store, client, context, locks, sealSec
       }
       throw error;
     } finally { guard.close(); }
+    // A removal during settlement still hides the result. It cannot cancel a finished command.
+    return view(run);
   }
 
   async function refresh(key: PilotRunKey, input?: PilotRunInput, cancel = false) {

@@ -146,7 +146,7 @@ test('a membership change racing issue or renewal revokes the late grant', async
 test('media uses a separate ID and rechecks the same owner, funding and write permission on retry', async () => {
   const { pilot, credential, state } = fixture();
   const input = { operation: 'image', payload: { prompt: 'sunset' } } as const;
-  const binding = await pilot.prepare(credential, { ...operation, action: 'media.generate', requestId: 'image-1' });
+  const binding = await pilot.prepare(credential, { ...operation, action: 'media.generate', requestId: 'image-1' }, input);
   await denied(pilot.issue(binding), 'INVALID_ARGUMENT');
   for (let attempt = 0; attempt < 2; attempt++) {
     const result = await pilot.media(binding, input);
@@ -160,6 +160,22 @@ test('media uses a separate ID and rechecks the same owner, funding and write pe
   state.membership = { ...state.membership, effectiveWriteAccess: 'unknown' };
   await denied(pilot.media(binding, input), 'AUTH_UNAVAILABLE');
   assert.deepEqual(state.events, ['media', 'media']);
+});
+
+test('a persisted media binding cannot be reused across AMR endpoints or request bodies', async () => {
+  const { pilot, credential, state } = fixture();
+  const request = { ...operation, action: 'media.generate', requestId: 'media-1' } as const;
+  const input = { operation: 'image', payload: { prompt: 'sunset' } } as const;
+  const binding = await pilot.prepare(credential, request, input);
+  const persisted = JSON.parse(JSON.stringify(binding));
+  assert.ok(!JSON.stringify(binding).includes('sunset'));
+  await denied(pilot.media(persisted, { ...input, operation: 'video' }), 'CONFLICT');
+  await denied(pilot.media(persisted, { ...input, payload: { prompt: 'other' } }), 'CONFLICT');
+  await denied(pilot.prepare(credential, request), 'INVALID_ARGUMENT');
+  await denied(pilot.media({ ...persisted, mediaFingerprint: undefined }, input), 'CONFLICT');
+  assert.deepEqual(state.events, []);
+  await pilot.media(persisted, input);
+  assert.deepEqual(state.events, ['media']);
 });
 
 test('a check never selects a default or accepts an implicit unbound operation', async () => {
@@ -267,8 +283,9 @@ test('media transport retry rechecks authority before replaying the same bytes a
       },
     });
     const worker = createDesignPilot({ ...options, metering });
-    const binding = await worker.prepare(credential, { ...operation, action: 'media.generate', requestId: 'image-2' });
-    const result = worker.media(binding, { operation: 'image', payload: { prompt: 'sunset' } });
+    const input = { operation: 'image', payload: { prompt: 'sunset' } } as const;
+    const binding = await worker.prepare(credential, { ...operation, action: 'media.generate', requestId: 'image-2' }, input);
+    const result = worker.media(binding, input);
     if (outcome === 'allowed') {
       assert.equal((await result).taskId, 'job');
       assert.equal(requests.length, 2);

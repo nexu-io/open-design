@@ -46,6 +46,29 @@ interface Options {
 }
 
 const reservedMediaField = /^(?:(?:workspace|team|member|workspaceMember|user|appUser|authUser|request|project|actor)(?:id)?|idempotencyKey|role|authorization)$/i;
+
+/** Validate the wire representation, including any transformation by toJSON. */
+export function serializeMedia(input: DesignMediaInput) {
+  const { operation, payload } = input;
+  if (typeof operation !== 'string' || !Object.hasOwn(media, operation) ||
+      !payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new CloudError('INVALID_ARGUMENT', 'Invalid media request');
+  }
+  let body: string;
+  let decoded: unknown;
+  try {
+    body = JSON.stringify(payload);
+    decoded = JSON.parse(body);
+  } catch {
+    throw new CloudError('INVALID_ARGUMENT', 'Invalid media payload');
+  }
+  if (!decoded || typeof decoded !== 'object' || Array.isArray(decoded) ||
+      Object.keys(decoded).some(key => reservedMediaField.test(key.replaceAll('_', '')))) {
+    throw new CloudError('INVALID_ARGUMENT', 'Invalid media payload');
+  }
+  return { operation, body, input: { operation, payload: decoded as Record<string, unknown> } };
+}
+
 const pilotId = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 export function isDesignPilotGrantId(value: unknown): value is string {
   return pilotId(value) && value.startsWith('od_') && value.length > 3;
@@ -164,28 +187,29 @@ export function createDesignMetering({ origin, internalToken, serviceToken, fetc
 
     revokePilotGrant: revoke,
 
-    async submitMedia(input, actor, { operation, payload }, beforeRetry) {
+    async submitMedia(input, actor, requestInput, beforeRetry) {
       const scope = pin(input);
       if (actor.appUserId !== scope.appUserId || actor.workspaceId !== scope.workspaceId ||
           actor.workspaceMemberId !== scope.workspaceMemberId || actor.effectiveWriteAccess !== 'writable' ||
           !['owner', 'admin', 'member'].includes(actor.role) || !validId(actor.authUserId)) forbidden();
-      if (typeof operation !== 'string' || !Object.hasOwn(media, operation) || !payload || typeof payload !== 'object' || Array.isArray(payload) ||
-          !/^[\x20-\x7e]{1,128}$/.test(scope.requestId) ||
-          Object.keys(payload).some(key => reservedMediaField.test(key.replaceAll('_', '')))) {
-        throw new CloudError('INVALID_ARGUMENT', 'Invalid media request');
+      if (!/^[\x20-\x7e]{1,128}$/.test(scope.requestId)) {
+        throw new CloudError('INVALID_ARGUMENT', 'Invalid media request ID');
       }
+      const { operation, body } = serializeMedia(requestInput);
       const data = await request('/api/v1/media/' + media[operation], {
         'x-internal-token': internalToken, 'x-opendesign-user-id': actor.authUserId,
         'x-workspace-team-id': scope.workspaceId, 'x-vela-workspace-id': scope.workspaceId,
         'x-workspace-member-id': scope.workspaceMemberId, 'x-workspace-role': actor.role,
         'Idempotency-Key': scope.requestId,
-      }, JSON.stringify(payload), 202, beforeRetry && (async () => {
+      }, body, 202, beforeRetry && (async () => {
         const current = await beforeRetry();
         if (current.appUserId !== scope.appUserId || current.workspaceId !== scope.workspaceId ||
             current.workspaceMemberId !== scope.workspaceMemberId || current.requestId !== scope.requestId) forbidden();
       }));
       if (!validId(data.task_id) || !/^[A-Za-z0-9_-]{1,180}$/.test(data.task_id) || data.status !== 'queued' ||
           (data.appUserId !== undefined && data.appUserId !== scope.appUserId) ||
+          (data.app_user_id !== undefined && data.app_user_id !== scope.appUserId) ||
+          (data.workspace_member_id !== undefined && data.workspace_member_id !== scope.workspaceMemberId) ||
           (data.workspaceMemberId !== undefined && data.workspaceMemberId !== scope.workspaceMemberId) ||
           (data.workspaceId !== undefined && data.workspaceId !== scope.workspaceId) ||
           (data.workspace_id !== undefined && data.workspace_id !== scope.workspaceId)) throw unavailable(false);

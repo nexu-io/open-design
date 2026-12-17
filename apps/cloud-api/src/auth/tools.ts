@@ -1,4 +1,5 @@
 import type { Queryable } from '../db/types.js';
+import { CloudError } from '../contracts/errors.js';
 import { adaptContractAAuthorizer } from '../contracts/auth.js';
 import { recordAgentChange, type AgentChangeInput, type WriteDeps } from '../write/index.js';
 import type { DesignPilotCredential } from './pilot.js';
@@ -48,7 +49,7 @@ export function bindDesignTool(host: DesignToolHost, binding: DesignToolBinding)
   const commentId = action === 'comment.manage' ? binding.commentId : undefined;
   const target = { workspaceId, projectId, expectedMemberId: workspaceMemberId };
 
-  async function check(operation: ToolAction, db?: Queryable): Promise<DesignAccessGrant> {
+  async function check(operation: ToolAction, db?: Queryable, also?: 'project.read' | 'project.write'): Promise<DesignAccessGrant> {
     if (!(source === 'mcp' && credentialKind === 'mcp' || source === 'builtin' && credentialKind === 'session') ||
         ![tool, credentialId, credentialRevision, authUserId, appUserId, workspaceId, workspaceMemberId, projectId].every(validId)) denied();
     let request: DesignAccessRequest;
@@ -71,6 +72,11 @@ export function bindDesignTool(host: DesignToolHost, binding: DesignToolBinding)
     }
     if (principal.workspaceId !== workspaceId || typeof principal.allows !== 'function' ||
         principal.allowsTool?.(source, tool, Object.freeze(request)) !== true) denied();
+    // A mount must not combine read and write scopes from different credential lookups.
+    if (also) {
+      const required = Object.freeze({ ...target, action: also });
+      if (principal.allowsTool(source, tool, required) !== true || principal.allows(required) !== true) denied();
+    }
     return createDesignAuthorize({ authUserId, appUserId, workspaceId, allows: op => principal.allows(op) },
       host.authority, db && host.transactionResources ? host.transactionResources(db) : host.resources)(request);
   }
@@ -94,8 +100,11 @@ export function bindDesignTool(host: DesignToolHost, binding: DesignToolBinding)
       if (action !== 'project.write' && !(action === 'project.read' && access === 'ro')) denied();
       // Reading the full tree is distinct from editing it. Recheck write last for writable mounts.
       if (access === 'ro' && action === 'project.write') await check(action);
-      const read = await check('project.read');
-      return attach(access === 'ro' ? read : await check('project.write'), access);
+      if (access === 'ro') {
+        return attach(await check('project.read', undefined, action === 'project.write' ? action : undefined), access);
+      }
+      await check('project.read');
+      return attach(await check('project.write', undefined, 'project.read'), access);
     },
     async preview<T>(render: (grant: DesignAccessGrant) => Promise<T>) {
       if (action !== 'project.preview') denied();
@@ -112,7 +121,14 @@ export function bindDesignTool(host: DesignToolHost, binding: DesignToolBinding)
             request.projectId !== projectId) denied();
         return check('project.write', access.db);
       })(access);
-      return recordAgentChange({ ...deps, authorize }, input);
+      const result = await recordAgentChange({ ...deps, authorize }, input);
+      // Domain 3 deduplicates by request or revision across all writers, including former owners.
+      const { version } = result;
+      if (result.idempotentReplay && (version.source !== 'agent' || version.created_by_app_user_id !== appUserId ||
+          version.created_by_member_id !== workspaceMemberId)) {
+        throw new CloudError('CONFLICT', 'Version belongs to another writer');
+      }
+      return result;
     },
   };
 }

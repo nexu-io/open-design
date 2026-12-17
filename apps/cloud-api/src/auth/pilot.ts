@@ -1,10 +1,12 @@
+import { createHash } from 'node:crypto';
+import { CloudError } from '../contracts/errors.js';
 import type { Queryable } from '../db/types.js';
 import type { Session } from './session.js';
 import type { DesignAuthContext, DesignBillingScope } from './design-auth-context.js';
 import {
   createDesignAuthorize, DesignAccessError, validId, type DesignAuthority, type DesignPrincipal, type DesignResources,
 } from './design-authorize.js';
-import { isDesignPilotGrantId, type DesignMediaInput, type DesignMetering, type DesignPilotGrant } from './metering.js';
+import { isDesignPilotGrantId, serializeMedia, type DesignMediaInput, type DesignMetering, type DesignPilotGrant } from './metering.js';
 import { createDesignRevocation } from './revocation.js';
 
 interface CredentialRef {
@@ -27,6 +29,7 @@ export interface DesignPilotOperation {
 /** Persist once per operation in trusted server storage. Never accept a binding from a client. */
 export interface DesignPilotBinding extends DesignPilotOperation, DesignBillingScope, CredentialRef {
   readonly authUserId: string;
+  readonly mediaFingerprint?: string;
 }
 
 /** The grant contains a bearer token. Seal this record separately from the conversation. */
@@ -79,6 +82,11 @@ function assertOperation(input: DesignPilotOperation, action = input.action) {
   }
 }
 
+// AMR scopes idempotency by endpoint and fingerprints the raw request body.
+function mediaFingerprint({ operation, body }: ReturnType<typeof serializeMedia>) {
+  return createHash('sha256').update(operation).update('\0').update(body).digest('hex');
+}
+
 function sameScope(a: DesignBillingScope, b: DesignBillingScope) {
   return a.appUserId === b.appUserId && a.workspaceId === b.workspaceId &&
     a.workspaceMemberId === b.workspaceMemberId && a.requestId === b.requestId;
@@ -121,12 +129,17 @@ export function createDesignPilot({ authority, resources, resolveCredential, met
   }
 
   /** Authenticate and authorize at submission before persisting any queued work. */
-  async function prepare(actor: DesignPilotCredential, operation: DesignPilotOperation): Promise<DesignPilotBinding> {
+  async function prepare(actor: DesignPilotCredential, operation: DesignPilotOperation,
+    mediaInput?: DesignMediaInput): Promise<DesignPilotBinding> {
     assertOperation(operation);
     const ref = credentialRef(actor);
     const { action, projectId } = operation;
+    if ((action === 'media.generate') !== Boolean(mediaInput)) {
+      throw new DesignAccessError('INVALID_ARGUMENT', 'Media input must match the operation');
+    }
+    const fingerprint = mediaInput && mediaFingerprint(serializeMedia(mediaInput));
     const { scope } = await authorize(actor, operation);
-    return Object.freeze({ ...ref, ...scope, action, projectId });
+    return Object.freeze({ ...ref, ...scope, action, projectId, ...(fingerprint && { mediaFingerprint: fingerprint }) });
   }
 
   async function recheck(binding: DesignPilotBinding): Promise<{ context: DesignAuthContext; scope: DesignBillingScope }> {
@@ -192,9 +205,13 @@ export function createDesignPilot({ authority, resources, resolveCredential, met
   async function media(input: DesignPilotBinding, mediaInput: DesignMediaInput) {
     const binding = Object.freeze({ ...input });
     assertOperation(binding, 'media.generate');
+    const wire = serializeMedia(mediaInput);
+    if (binding.mediaFingerprint !== mediaFingerprint(wire)) {
+      throw new CloudError('CONFLICT', 'Media request changed');
+    }
     const { context, scope } = await recheck(binding);
     const actor = { ...context, authUserId: binding.authUserId };
-    return metering.submitMedia(scope, actor, mediaInput, async () => {
+    return metering.submitMedia(scope, actor, wire.input, async () => {
       const current = await recheck(binding);
       if (current.context.role !== actor.role) {
         throw new DesignAccessError('WORKSPACE_FORBIDDEN', 'Media role changed before retry');

@@ -113,6 +113,9 @@ test('media only accepts a writable, matching membership and an unambiguous requ
   for (const key of ['workspace_id', 'workspaceMemberId', 'user_id', 'requestId', 'idempotency_key']) {
     await assert.rejects(api.submitMedia(scope, actor, { ...media, payload: { [key]: 'other' } }), { code: 'INVALID_ARGUMENT' });
   }
+  for (const payload of [{ toJSON: () => ({ workspace_id: 'foreign' }) }, { prompt: 1n }]) {
+    await assert.rejects(api.submitMedia(scope, actor, { ...media, payload }), { code: 'INVALID_ARGUMENT' });
+  }
   await assert.rejects(api.submitMedia({ ...scope, requestId: '' }, actor, media), { code: 'INVALID_ARGUMENT' });
   assert.equal(calls.length, 0);
 });
@@ -124,12 +127,15 @@ test('funding refusal, conflicts, bad task receipts and cross-space replies neve
     [409, { error: 'idempotency_key_reused' }, 'CONFLICT', false],
     [409, { error: 'request_state_unknown' }, 'CONFLICT', false],
     [409, { error: 'request_in_progress' }, 'CONFLICT', true],
+    [409, { error: 'output_recovery_pending' }, 'CONFLICT', true],
+    [202, { task_id: 'task', status: 'queued', app_user_id: 'other' }, 'SERVICE_UNAVAILABLE', false],
+    [202, { task_id: 'task', status: 'queued', workspace_member_id: 'other' }, 'SERVICE_UNAVAILABLE', false],
     [202, { task_id: 'task', status: 'failed' }, 'SERVICE_UNAVAILABLE', false],
     [202, { task_id: '../other', status: 'queued' }, 'SERVICE_UNAVAILABLE', false],
     [202, { task_id: 'task', status: 'queued', workspace_id: 'other' }, 'SERVICE_UNAVAILABLE', false],
   ] as const) {
     const { api, calls } = fixture(Response.json(body, { status }));
-    await assert.rejects(api.submitMedia(scope, actor, media), { code, retryable });
+    await assert.rejects(api.submitMedia(scope, actor, media, async () => scope), { code, retryable });
     assert.equal(calls.length, 1);
   }
 });
@@ -145,41 +151,72 @@ test('a lost response never causes a second send without fresh approval for the 
   assert.equal(changed.calls.length, 1);
 });
 
-test('the domain 5 handoff rechecks live AMR membership before replaying a lost media response', async () => {
-  const credential = {
-    ...actor, credentialKind: 'session' as const, credentialId: 'server-session', credentialRevision: 'v1', allows: () => true,
-  };
-  let submissions = 0;
-  const fetcher: typeof fetch = async (url, init) => {
-    const request = new Request(url, init);
-    const { pathname, searchParams } = new URL(request.url);
-    if (pathname === '/api/internal/identity/subject-a') {
-      assert.equal(searchParams.get('workspaceId'), scope.workspaceId);
-      return Response.json({
-        appUserId: actor.appUserId, authUserId: actor.authUserId, active: true, status: 'active',
-        workspace: { ...actor, lifecycleState: 'active', workspaceMemberId: submissions ? 'replacement' : scope.workspaceMemberId },
+for (const [operation, path] of [['image', 'images/generations'], ['video', 'videos/tasks']] as const) {
+  test(`${operation} delivery pins the request while rechecking live AMR access and funding`, async () => {
+    for (const outcome of ['replay', 'replaced', 'locked', 'locked-after-send', 'declined', 'unknown']) {
+      const credential = {
+        ...actor, credentialKind: 'session' as const, credentialId: 'server-session', credentialRevision: 'v1', allows: () => true,
+      };
+      const submissions: Request[] = [];
+      let prepared = false;
+      const fetcher: typeof fetch = async (url, init) => {
+        const request = new Request(url, init);
+        const { pathname, searchParams } = new URL(request.url);
+        if (pathname === '/api/internal/identity/subject-a') {
+          assert.equal(searchParams.get('workspaceId'), scope.workspaceId);
+          const locked = (prepared && outcome === 'locked') || (submissions.length && outcome === 'locked-after-send');
+          return Response.json({
+            appUserId: actor.appUserId, authUserId: actor.authUserId, active: true, status: 'active',
+            workspace: {
+              ...actor, lifecycleState: locked ? 'locked' : 'active',
+              workspaceMemberId: submissions.length && outcome === 'replaced' ? 'replacement' : scope.workspaceMemberId,
+            },
+          });
+        }
+        if (pathname === '/api/internal/billing/summary/app-a') {
+          assert.equal(request.headers.get('x-workspace-member-id'), scope.workspaceMemberId);
+          return Response.json({ ...scope, balanceUsd: '1' });
+        }
+        submissions.push(request);
+        if (outcome === 'declined') return Response.json({}, { status: 402 });
+        if (outcome === 'unknown') return Response.json({ error: 'request_state_unknown' }, { status: 409 });
+        if (submissions.length === 1) throw new Error('response lost');
+        return accepted();
+      };
+      const config = { origin, internalToken: 'internal', fetcher };
+      const pilot = createDesignPilot({
+        authority: createAmrAuthority(config), metering: createDesignMetering(config),
+        resolveCredential: async () => credential,
+        resources: { async project() { return null; }, async commentAuthor() { return null; } },
       });
+      const payload = { model: 'fixture', prompt: 'before' };
+      const body = JSON.stringify(payload);
+      const binding = await pilot.prepare(credential, {
+        workspaceId: scope.workspaceId, requestId: scope.requestId, action: 'media.generate', projectId: null,
+      }, { operation, payload });
+      prepared = true;
+      const result = pilot.media(binding, { operation, payload });
+      payload.prompt = 'changed during authorization';
+      if (outcome === 'replay') {
+        assert.deepEqual(await result, { taskId: 'task-1', operation, scope });
+      } else if (outcome === 'unknown') {
+        await assert.rejects(result, { code: 'CONFLICT', retryable: false, details: { outcome: 'unknown' } });
+      } else {
+        const code = outcome === 'replaced' ? 'WORKSPACE_FORBIDDEN' : outcome === 'declined' ? 'QUOTA_EXCEEDED' : 'FORBIDDEN';
+        await assert.rejects(result, { code });
+      }
+      assert.equal(submissions.length, outcome === 'replay' ? 2 : outcome === 'locked' ? 0 : 1);
+      for (const request of submissions) {
+        assert.equal(request.url, origin + '/api/v1/media/' + path);
+        assert.equal(request.headers.get('idempotency-key'), scope.requestId);
+        assert.equal(request.headers.get('x-opendesign-user-id'), actor.authUserId);
+        assert.equal(request.headers.get('x-workspace-team-id'), scope.workspaceId);
+        assert.equal(request.headers.get('x-workspace-member-id'), scope.workspaceMemberId);
+        assert.equal(await request.text(), body);
+      }
     }
-    if (pathname === '/api/internal/billing/summary/app-a') {
-      assert.equal(request.headers.get('x-workspace-member-id'), scope.workspaceMemberId);
-      return Response.json({ ...scope, balanceUsd: '1' });
-    }
-    assert.equal(pathname, '/api/v1/media/images/generations');
-    submissions++;
-    return new Response(null, { status: 503 });
-  };
-  const config = { origin, internalToken: 'internal', serviceToken, fetcher };
-  const pilot = createDesignPilot({
-    authority: createAmrAuthority(config), metering: createDesignMetering(config),
-    resolveCredential: async () => credential,
-    resources: { async project() { return null; }, async commentAuthor() { return null; } },
   });
-  const prepared = await pilot.prepare(credential, {
-    workspaceId: scope.workspaceId, requestId: scope.requestId, action: 'media.generate', projectId: null,
-  });
-  await assert.rejects(pilot.media(prepared, media), { code: 'WORKSPACE_FORBIDDEN' });
-  assert.equal(submissions, 1);
-});
+}
 
 test('a media worker can use its existing CLOUD credential without access to Pilot grants', async () => {
   let calls = 0;

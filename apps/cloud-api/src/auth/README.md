@@ -21,7 +21,8 @@ current write grant remains writable.
    to send `x-od-workspace-id` and `x-od-workspace-member-id` on each call.
    Navigations that cannot supply headers use `workspaceId` and
    `workspaceMemberId`. Conflicting selections fail. Do not retry against
-   the personal workspace.
+   the personal workspace. Scope tab selections to the authenticated
+   session's `credentialRevision`. Discard them on logout or a revision change.
 3. Pass the same selection to project, comment, export and publication
    requests. The delivery service binds Contract A with `bindAuthorize`.
    Handlers that hold a database lock pass the transaction through
@@ -48,6 +49,23 @@ Keep the preview and application origins distinct. Private preview needs a
 dedicated random `DESIGN_PRIVATE_PREVIEW_SECRET` of at least 32 bytes, shared
 by preview replicas. Exclude preview URLs from logs. Public snapshot links
 use a separate publication route and cannot authorize private reads.
+
+Send `x-od-console-intent: invite` or `members` to open the matching AMR
+console view. The server checks the selected membership and its current
+capabilities before returning the destination.
+
+### Removal through the AMR console
+
+Deploy AMR support for `includeMemberRemovals=1` on the internal identity
+lookup first. Only the Cloud service can request this evidence for a
+specific team and its active owner. OD checks when the owner lists projects
+or opens an unavailable project. A 404 alone proves nothing. Match AMR's
+removed membership to a unique former user in that team's project records,
+and verify that the recorded recipient still matches the current owner.
+The transfer preserves project visibility. Authorize the next read afresh.
+Missing evidence leaves ownership unchanged. A subsequent visit retries
+pending transfers. This recovery path does not guarantee immediate delivery
+of console events to workers.
 
 ## Cloud project questions
 
@@ -114,9 +132,13 @@ by the server. Never accept a credential reference or task binding from a
 browser payload.
 
 1. Call `pilot.prepare(browserPilotCredential(session, workspaceId), operation)`.
-   Set `action` to `pilot.start` or `media.generate`, choose the request ID once,
-   and include the project ID or an explicit null. Verify each other attachment
-   using its own project. Persist the returned binding with the queued task.
+   For `pilot.start`, keep paid media disabled in project questions.
+   For a separate authorized `media.generate` operation, pass the exact
+   `mediaInput` as the third argument. Choose the request ID once, and
+   include the project ID or an explicit null. Verify each other attachment
+   using its own project. Persist the binding, including the media fingerprint,
+   with the queued task. Preserve the original endpoint and serialized payload
+   across retries. A changed request requires a new ID and authorization.
 2. On every worker, including after takeover, call
    `pilot.revocation.track(binding, cancel)`. The callback must cancel the
    actual job and revoke an outstanding lease. Call the returned guard's

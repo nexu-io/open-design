@@ -20,6 +20,7 @@ const workspace = {
   workspaceId: 'team', workspaceMemberId: 'member', workspaceName: 'Team', workspaceType: 'team',
   role: 'member', lifecycleState: 'active', effectiveWriteAccess: 'writable',
 } as const;
+const teamB = { ...workspace, workspaceId: 'team-b', workspaceMemberId: 'member-b', workspaceName: 'Team B' };
 const usage = { input: 6, output: 3, total: 9, cost: 0.012 };
 
 async function fixture(t: TestContext) {
@@ -54,9 +55,11 @@ async function fixture(t: TestContext) {
   });
   await admin.query('SET search_path TO ' + schema);
   await migrate(admin);
-  const identity = (id: string) => ({
+  const identity = (id: string, selected = 'team') => ({
     appUserId: id, authUserId: 'sub-' + id, name: null, image: null, email: id + '@example.test',
-    workspace: { ...workspace, workspaceMemberId: id === 'alice' ? 'member' : 'other' }, workspaces: [workspace],
+    workspace: selected === teamB.workspaceId ? teamB :
+      { ...workspace, workspaceMemberId: id === 'alice' ? 'member' : 'other' },
+    workspaces: id === 'alice' ? [workspace, teamB] : [workspace],
   });
   const alice = await sessions.create(identity('alice'));
   const bob = await sessions.create(identity('bob'));
@@ -67,7 +70,10 @@ async function fixture(t: TestContext) {
   const root = '/v1/sessions/' + sessionId;
   let inputId = '';
   const calls: string[] = [];
-  const remote = { status: 'completed', funding: 200, lostInput: false, revokeFailure: false, cancelId: '' };
+  const remote = {
+    status: 'completed', funding: 200, lostInput: false, revokeFailure: false, cancelId: '',
+    shortLease: false, async onInput() {}, async onRenew() {}, async onStatus() {},
+  };
   const grants = '/api/internal/pilot/authorizations';
   t.mock.method(globalThis, 'fetch', async (url: URL, init: RequestInit) => {
     const headers = new Headers(init.headers);
@@ -75,10 +81,11 @@ async function fixture(t: TestContext) {
     const body = init.body ? JSON.parse(String(init.body)) : undefined;
     if (url.origin === env.AMR_API_INTERNAL_URL) {
       if (path.startsWith('/api/internal/identity/')) {
-        assert.equal(url.searchParams.get('workspaceId'), 'team');
+        const selected = url.searchParams.get('workspaceId');
+        assert.ok(selected === 'team' || selected === teamB.workspaceId);
         const person = path.endsWith('/sub-alice') ? 'alice' : 'bob';
         assert.equal(path, '/api/internal/identity/sub-' + person);
-        return Response.json({ active: true, status: 'active', ...identity(person) });
+        return Response.json({ active: true, status: 'active', ...identity(person, selected) });
       }
       if (path === '/api/internal/billing/summary/alice') {
         assert.equal(headers.get('x-workspace-member-id'), 'member');
@@ -90,7 +97,14 @@ async function fixture(t: TestContext) {
       assert.equal(headers.get('x-opendesign-pilot-service-token'), env.OPENDESIGN_PILOT_SERVICE_TOKEN);
       if (path === grants && init.method === 'POST') {
         assert.deepEqual(body, { actor: 'alice', workspace: 'team' });
-        return Response.json(grant, { status: 201 });
+        return Response.json(remote.shortLease ? { ...grant, expires: new Date(Date.now() + 60000).toISOString() }
+          : grant, { status: 201 });
+      }
+      if (path === grants + '/' + grant.id + '/renew') {
+        assert.equal(init.method, 'POST');
+        assert.deepEqual(body, { actor: 'alice' });
+        await remote.onRenew();
+        return Response.json(grant);
       }
       assert.equal(path, grants + '/' + grant.id);
       assert.equal(init.method, 'DELETE');
@@ -111,6 +125,7 @@ async function fixture(t: TestContext) {
       assert.match(inputId, /^input-/);
       assert.match(body.text, /Review the layout/);
       assert.match(body.text, /Updated team project/);
+      await remote.onInput();
       if (remote.lostInput) throw new Error('lost upstream receipt');
       return Response.json({ commandId: 'command' });
     }
@@ -123,6 +138,7 @@ async function fixture(t: TestContext) {
     const cursor = sessionId + '.1';
     if (path === root + '/inputs') {
       assert.equal(url.searchParams.get('requestId'), inputId);
+      await remote.onStatus();
       return Response.json({ requestId: inputId, state: remote.status, finalCursor: cursor,
         ...(remote.status === 'failed' && { reason: 'quota_exceeded', error: { message: 'private detail' } }) });
     }
@@ -142,11 +158,11 @@ async function fixture(t: TestContext) {
   await once(server, 'listening');
   const addr = server.address();
   assert(addr && typeof addr !== 'string');
-  const request = (path: string, body?: object, token = alice, member = 'member') =>
+  const request = (path: string, body?: object, token = alice, member = 'member', team = 'team') =>
     client('http://127.0.0.1:' + addr.port + path, {
       headers: { origin, cookie: 'od_session=' + token, 'content-type': 'application/json',
-        'x-od-workspace-id': 'team', 'x-od-workspace-member-id': member },
-      ...(body && { method: 'POST', body: JSON.stringify(body) }),
+        'x-od-workspace-id': team, 'x-od-workspace-member-id': member },
+      ...(body && { method: path === '/api/workspace/active' ? 'PUT' : 'POST', body: JSON.stringify(body) }),
     });
   const created = await request('/api/design/workspaces/team/projects', {
     templateId: 'portfolio', title: 'Team project', visibility: 'private', requestId: 'create',
@@ -159,7 +175,13 @@ async function fixture(t: TestContext) {
     puts: [{ path: 'index.html', contentType: 'text/html', content: '<main>Updated team project</main>' }],
   });
   assert.equal(write.status, 200);
-  return { request, base: path + '/pilot/runs', bob, calls, pool, grants, root, runtime, remote };
+  async function recover() {
+    const worker = pilotRuntime(env, db, shelf, createDesignIntegration(env, db).pilot);
+    assert(worker);
+    try { await worker.reconcile(); }
+    finally { await worker.close(); }
+  }
+  return { request, recover, base: path + '/pilot/runs', bob, calls, pool, grants, root, runtime, remote };
 }
 
 test('private project Pilot run binds the browser, dispatches once and revokes before returning the result',
@@ -257,3 +279,87 @@ test('async quota rejection survives settlement and replay without exposing prov
   assert.deepEqual(await (await request(base + '/run')).json(), result);
   assert.equal(calls.filter(call => call === 'DELETE ' + grants + '/od_test').length, 1);
 });
+
+test('team B cannot read or cancel team A after a switch, and recovery renews only the original lost input',
+  { skip: !database }, async t => {
+    const { request, recover, base, calls, pool, grants, root, remote } = await fixture(t);
+    remote.lostInput = true;
+    remote.shortLease = true;
+    remote.status = 'processing';
+    assert.equal((await request(base, question)).status, 200);
+    assert.equal((await pool.query('SELECT state FROM design_pilot_runs')).rows[0].state, 'unknown');
+    const asB = (path: string, body?: object) =>
+      request(path, body, undefined, teamB.workspaceMemberId, teamB.workspaceId);
+    const switched = await asB('/api/workspace/active', {
+      workspaceId: teamB.workspaceId, workspaceMemberId: teamB.workspaceMemberId,
+    });
+    assert.equal((await switched.json()).activeWorkspaceId, teamB.workspaceId);
+    const path = base + '/run';
+    assert.equal((await asB(path)).status, 404);
+    assert.equal((await asB(path + '/cancel', {})).status, 404);
+    assert.equal((await asB(base, question)).status, 404);
+    const issued = ['POST ' + grants, 'GET /v1/models', 'POST /v1/sessions', 'POST ' + root + '/inputs'];
+    assert.deepEqual(calls, issued);
+    await recover();
+    const polling = [...issued, 'POST ' + grants + '/od_test/renew', 'GET ' + root + '/inputs'];
+    assert.deepEqual(calls, polling);
+    assert.equal((await (await request(base, question)).json()).state, 'running');
+    remote.status = 'completed';
+    await recover();
+    const result = { requestId: 'run', state: 'completed', text: 'Reviewed', usage };
+    assert.deepEqual(await (await request(base, question)).json(), result);
+    assert.deepEqual(await (await request(path)).json(), result);
+    assert.equal((await asB(path)).status, 404);
+    assert.deepEqual(calls, [...polling, 'GET ' + root + '/inputs', 'GET ' + root + '/history',
+      'DELETE ' + grants + '/od_test']);
+    assert.deepEqual((await pool.query(
+      'SELECT workspace_id, workspace_member_id, state, sealed_grant FROM design_pilot_runs')).rows,
+    [{ workspace_id: 'team', workspace_member_id: 'member', state: 'completed', sealed_grant: null }]);
+    assert.equal((await pool.query("SELECT active_workspace_id FROM design_auth_sessions WHERE app_user_id='alice'"))
+      .rows[0].active_workspace_id, teamB.workspaceId);
+  });
+
+for (const phase of ['lost input', 'renew', 'status'] as const) {
+  test('confirmed removal during ' + phase + ' stops the active input despite a stale authority response',
+    { skip: !database }, async t => {
+      const { request, recover, base, calls, root, grants, pool, runtime, remote } = await fixture(t);
+      remote.shortLease = phase === 'renew';
+      remote.status = 'processing';
+      // Another worker can persist removal while the polling worker holds the run lock.
+      const remove = () => runtime.reconcile({
+        memberChange: 'removed', memberId: 'member', appUserId: 'alice', workspaceId: 'team',
+      });
+      if (phase === 'lost input') {
+        remote.lostInput = true;
+        remote.onInput = remove;
+        assert.equal((await request(base, question)).status, 403);
+      } else {
+        assert.equal((await request(base, question)).status, 200);
+        if (phase === 'renew') remote.onRenew = remove;
+        else remote.onStatus = remove;
+        assert.equal((await request(base + '/run')).status, 403);
+      }
+      assert.deepEqual((await pool.query('SELECT state, invalidated, sealed_grant FROM design_pilot_runs')).rows,
+        [{ state: 'failed', invalidated: true, sealed_grant: null }]);
+      await recover();
+      assert.deepEqual(calls.slice(4), [
+        ...(phase === 'renew' ? ['POST ' + grants + '/od_test/renew'] : []),
+        ...(phase === 'status' ? ['GET ' + root + '/inputs'] : []),
+        'POST ' + root + '/cancel', 'DELETE ' + grants + '/od_test',
+      ]);
+      assert.equal((await request(base, question)).status, 403);
+    });
+}
+
+test('removal racing a terminal receipt hides the answer without trying to cancel an already settled run',
+  { skip: !database }, async t => {
+    const { request, base, runtime, remote, calls, root, grants } = await fixture(t);
+    assert.equal((await request(base, question)).status, 200);
+    remote.onStatus = () => runtime.reconcile({
+      memberChange: 'removed', memberId: 'member', appUserId: 'alice', workspaceId: 'team',
+    });
+    assert.equal((await request(base + '/run')).status, 403);
+    assert.equal((await request(base + '/run')).status, 403);
+    assert.equal(calls.filter(call => call === 'DELETE ' + grants + '/od_test').length, 1);
+    assert.ok(!calls.includes('POST ' + root + '/cancel'));
+  });

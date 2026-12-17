@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { test, type TestContext } from 'node:test';
+import { Client, Pool } from 'pg';
+import { createPgDatabase } from '../src/db/types.js';
 import type { DesignAuthContext } from '../src/auth/design-auth-context.js';
 import { bindDesignTool, type DesignToolBinding, type DesignToolHost } from '../src/auth/tools.js';
-import type { QueryResultRow, TransactionalDb } from '../src/db/types.js';
+import { createProjectAccess } from '../src/auth/project-access.js';
+import { createSqlitePgDb } from './helpers/design-db.js';
+import { createMemoryShelf } from './helpers/memory-shelf.js';
 import type { WriteDeps } from '../src/write/index.js';
 
 const binding = {
@@ -43,7 +49,7 @@ function setup() {
       async commentAuthor() { return 'author'; },
     },
   };
-  return { current, project, state, bind: (b: DesignToolBinding = binding) => bindDesignTool(host, b) };
+  return { current, project, state, host, bind: (b: DesignToolBinding = binding) => bindDesignTool(host, b) };
 }
 
 const forbidden = async () => assert.fail('Denied operation reached the host callback');
@@ -116,28 +122,111 @@ test('built-in attachments cannot promote a peer project to writable or reuse a 
   await assert.rejects(preview.preview(forbidden), { code: 'PROJECT_NOT_FOUND' });
 });
 
-test('finalization uses domain 3 with pinned project IDs, checking live membership before receipt replay', async () => {
-  const { bind, state } = setup();
+async function writeFixture(t: TestContext, db = createSqlitePgDb(t)) {
+  const { host, bind, state } = setup();
+  host.resources = createProjectAccess(db);
+  host.transactionResources = createProjectAccess;
+  const shelf = createMemoryShelf();
+  const { projectId } = await shelf.createProject({
+    title: 'Design', requestId: 'initial', scopePath: 'design', files: [{ path: 'index.html', data: 'initial' }],
+  });
+  await db.query(`INSERT INTO design_projects
+    (project_id, workspace_id, owner_app_user_id, owner_member_id, visibility, title, shelf_project_id, shelf_scope_path, head_revision)
+    VALUES ('design','team','actor','member','private','Design',$1,'design',1)`, [projectId]);
   const edit = bind();
-  const receipt = { shelfRevision: '7', requestId: 'turn-1', workspaceId: 'team', projectId: 'design' };
-  let transactions = 0;
-  const db: TransactionalDb = {
-    async query<R extends QueryResultRow>(sql: string, params?: readonly unknown[]) {
-      assert.equal(params?.[0], binding.projectId);
-      const row = sql.includes('design_project_versions')
-        ? { version_id: 'v7', shelf_revision: '7' }
-        : { project_id: 'design', workspace_id: 'team', owner_member_id: 'member',
-          visibility: 'private', project_mode: 'editable' };
-      return { rows: [row as unknown as R], rowCount: 1 };
-    },
-    async withTransaction(fn) { transactions++; return fn(db); },
-  };
-  const deps: Omit<WriteDeps, 'authorize'> = { db, shelf: { commit: forbidden, listFiles: forbidden } };
+  const { revision } = await edit.run(() => shelf.commit({
+    projectId, requestId: 'turn-1', baseRevision: '1', puts: [{ path: 'index.html', data: 'edited' }],
+  }));
+  const receipt = { shelfRevision: revision, requestId: 'turn-1', workspaceId: 'team', projectId: 'design' };
+  return { edit, state, db, shelf, receipt };
+}
+
+test('tool writeback records the actual manifest once, checks ownership and rejects revoked replays', async t => {
+  const { edit, state, db, shelf, receipt } = await writeFixture(t);
+  const deps = { db, shelf };
   await assert.rejects(edit.writeback(deps, { ...receipt, projectId: 'other' }), { code: 'INSUFFICIENT_SCOPE' });
-  const replay = await edit.writeback(deps, receipt);
-  assert.equal(replay.versionId, 'v7');
-  assert.equal(replay.idempotentReplay, true);
+  const saved = await edit.writeback(deps, receipt);
+  assert.equal(saved.idempotentReplay, false);
+  assert.equal(saved.version.source, 'agent');
+  assert.equal(saved.version.created_by_member_id, binding.workspaceMemberId);
+  assert.equal(saved.version.files_manifest[0]?.path, 'index.html');
+  for (const input of [receipt, { ...receipt, requestId: 'retry' }]) {
+    const replay = await edit.writeback(deps, input);
+    assert.equal(replay.versionId, saved.versionId);
+    assert.equal(replay.idempotentReplay, true);
+  }
   state.revoked = true;
   await assert.rejects(edit.writeback(deps, receipt), { code: 'UNAUTHORIZED' });
-  assert.equal(transactions, 1);
 });
+
+test('tool cannot claim a manual or previous owner receipt by request or revision', async t => {
+  const { edit, db, shelf, receipt } = await writeFixture(t);
+  await db.query(`INSERT INTO design_project_versions
+    (version_id,project_id,shelf_revision,source,request_id,created_by_app_user_id,created_by_member_id)
+    VALUES ('v1','design',1,'manual','manual','actor','member'),
+           ('v2','design',2,'agent','former','actor','former-member'),
+           ('v3','design',3,'agent','other','other-actor','member')`);
+  for (const input of [
+    { ...receipt, requestId: 'manual' }, receipt, { ...receipt, requestId: 'other' },
+  ]) {
+    await assert.rejects(edit.writeback({ db, shelf }, input), { code: 'CONFLICT' });
+  }
+});
+
+test('revocation or a different manifest revision during Shelf lookup prevents version publication', async t => {
+  const { edit, state, db, shelf, receipt } = await writeFixture(t);
+  for (const revoke of [true, false]) {
+    state.revoked = false;
+    const deps: Omit<WriteDeps, 'authorize'> = {
+      db, shelf: {
+        commit: forbidden,
+        async listFiles(input) {
+          const page = await shelf.listFiles(input);
+          if (revoke) state.revoked = true;
+          else page.revision = '999';
+          return page;
+        },
+      },
+    };
+    await assert.rejects(edit.writeback(deps, receipt), { code: revoke ? 'UNAUTHORIZED' : 'SHELF_UNAVAILABLE' });
+    assert.equal((await db.query('SELECT * FROM design_project_versions')).rowCount, 0);
+    assert.equal((await db.query('SELECT head_revision FROM design_projects')).rows[0]?.head_revision, '1');
+  }
+});
+
+test('a writable mount cannot combine disjoint read and write scopes across credential refreshes', async () => {
+  const { host, bind } = setup();
+  const resolve = host.resolveCredential;
+  let reads = 0;
+  host.resolveCredential = async (...args) => {
+    const principal = await resolve(...args);
+    const action = ++reads === 1 ? 'project.read' : 'project.write';
+    return principal && { ...principal, allows: request => request.action === action };
+  };
+  await assert.rejects(bind().mount('rw', forbidden), { code: 'INSUFFICIENT_SCOPE' });
+});
+
+test('concurrent tool receipts create one PostgreSQL version and replay the same owner’s result',
+  { skip: !process.env.TEST_DATABASE_URL }, async t => {
+    const url = new URL(process.env.TEST_DATABASE_URL!);
+    const schema = 'tool_test_' + randomUUID().replaceAll('-', '');
+    const client = new Client({ connectionString: url.href });
+    await client.connect();
+    try {
+      await client.query('CREATE SCHEMA ' + schema);
+      await client.query('SET search_path TO ' + schema);
+      await client.query(await readFile(new URL('../migrations/0003_design_core.sql', import.meta.url), 'utf8'));
+      url.searchParams.set('options', '-c search_path=' + schema);
+      const pool = new Pool({ connectionString: url.href, max: 4 });
+      try {
+        const { edit, db, shelf, receipt } = await writeFixture(t, createPgDatabase(pool));
+        const writes = await Promise.all([edit.writeback({ db, shelf }, receipt), edit.writeback({ db, shelf }, receipt)]);
+        assert.equal(writes.filter(v => v.idempotentReplay).length, 1);
+        assert.equal(writes[0].versionId, writes[1].versionId);
+        assert.equal((await db.query('SELECT * FROM design_project_versions')).rowCount, 1);
+      } finally { await pool.end(); }
+    } finally {
+      try { await client.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE'); }
+      finally { await client.end(); }
+    }
+  });
