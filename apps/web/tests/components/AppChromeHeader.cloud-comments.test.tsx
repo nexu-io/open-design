@@ -69,7 +69,9 @@ describe('cloud project permissions', () => {
   it.each([['editable', false, true], ['archived', true, true], ['editable', true, false]] as const)(
     '%s with canWrite=%s', (projectMode, canWrite, viewerOnly) => {
       expect(cloudProjectAccess({ projectMode, capabilities: { ...project.capabilities, canWrite } }))
-        .toMatchObject({ viewerOnly, canComment: true, canFork: true, canExport: true });
+        .toMatchObject({
+          viewerOnly, canComment: projectMode === 'editable', canFork: projectMode === 'editable', canExport: true,
+        });
     },
   );
 

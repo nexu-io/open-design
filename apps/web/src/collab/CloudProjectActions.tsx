@@ -20,7 +20,7 @@ export function CloudProjectActions({ client, project, onForkSuccess, onVisibili
   }, [project.visibility]);
 
   async function toggleVisibility() {
-    if (!access.canManageProject || pending) return;
+    if (!access.canChangeVisibility || pending) return;
     setPending(true);
     setError('');
     try {
@@ -35,17 +35,17 @@ export function CloudProjectActions({ client, project, onForkSuccess, onVisibili
   }
 
   return <>
-    {access.canManageProject && <button type="button" className={styles.action} disabled={pending}
+    {access.canChangeVisibility && <button type="button" className={styles.action} disabled={pending}
       role="switch" aria-checked={visibility === 'team'} aria-label={t('pluginsView.tab.team')}
       onClick={toggleVisibility}>
       {visibility === 'team' ? t('pluginsView.tab.team') : cloudLabels[locale][1]}
     </button>}
     {error && <span role="alert" className={styles.error}>{error}</span>}
-    <CloudComments {...comments} />
+    {project.projectMode !== 'archived' && <CloudComments {...comments} />}
     {!header && access.canExport && <a className={styles.action} download href={client.buildExportUrl(projectId, {
       format: 'zip', ...(currentVersionId && { versionId: currentVersionId }),
     })}>{t('common.exportZip')}</a>}
-    {!header && <CloudForkAction client={client} projectId={projectId} sourceVersionId={currentVersionId}
+    {!header && project.projectMode !== 'archived' && <CloudForkAction client={client} projectId={projectId} sourceVersionId={currentVersionId}
       canFork={access.canFork} canWrite={!access.viewerOnly} onForkSuccess={onForkSuccess} />}
   </>;
 }

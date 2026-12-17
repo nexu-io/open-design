@@ -29,7 +29,7 @@ const button = (name: string) => screen.getByRole('button', { name });
 const click = (name: string) => fireEvent.click(button(name));
 const code = () => screen.getByRole('textbox', { name: 'Code' }) as HTMLTextAreaElement;
 
-function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/projects/p', locale: Locale = 'en') {
+function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/projects/p', locale: Locale = 'en', extra: Partial<DesignProjectDetail> = {}) {
   const capabilities = {
     canWrite: true, canExport: true, canComment: true, canPublish: true, canStopShare: true,
     canManageProject: true, canFork: true, canRestoreVersion: true, ...overrides,
@@ -39,7 +39,7 @@ function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/proj
   const project = (): DesignProjectDetail => ({
     projectId: 'p', workspaceId: 'w', projectMode: 'editable', title: 'Demo', entryPath: file.path,
     filesManifest: [file, markdown], headRevision: String(revision), currentVersionId: 'v' + revision, capabilities,
-    createdAt: '', updatedAt: '', templateId: null, ownerMemberId: 'm', description: '', isOwner: true, visibility: 'team',
+    createdAt: '', updatedAt: '', templateId: null, ownerMemberId: 'm', description: '', isOwner: true, visibility: 'team', ...extra,
   });
   const requests: { path: string; method: string; body: any }[] = [];
   const send = vi.fn(async (input: string, init: RequestInit) => {
@@ -52,6 +52,7 @@ function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/proj
       case '/api/workspace/context': return ok({ context: { workspaceId: 'w' } });
       case '/api/design/workspaces/w/projects': return ok([project()]);
       case '/api/design/templates': return ok([]);
+      case '/api/workspaces/w/archives/projects/p': return ok({ deleted: true, projectId: 'p' });
       case base: return ok(project());
       case base + '/state': return ok({ projectId: 'p', capabilities, headRevision: String(revision),
         currentVersionId: 'v' + revision, updatedAt: '', versionCount: revision, openCommentCount: 0 });
@@ -256,4 +257,36 @@ describe('standalone cloud editor', () => {
     await screen.findByText(/Sharing is paused/);
     expect(requests.some(req => req.body?.action === 'stop')).toBe(true);
   });
+});
+
+it('shows archive badges and a pinned streaming ZIP without editing or sharing controls', async () => {
+  const { requests } = setup({}, '/projects', 'en', {
+    projectMode: 'archived', isImported: true, entryPath: markdown.path, filesManifest: [markdown],
+  });
+  expect(await screen.findByText('Desktop import')).toBeTruthy();
+  fireEvent.click(screen.getByText('Read-only archive'));
+  await screen.findByTestId('archived-project-banner');
+  expect(screen.getByTestId('archived-download-zip-button').getAttribute('href'))
+    .toBe(base + '/export?workspaceId=w&format=zip&versionId=v2');
+  expect(screen.getByText(/readme.md.*14 B.*text\/markdown/)).toBeTruthy();
+  click('Code');
+  expect((await screen.findByDisplayValue('# Heading') as HTMLTextAreaElement).readOnly).toBe(true);
+  expect(screen.queryByRole('switch')).toBeNull();
+  expect(screen.queryByRole('button', { name: /Save|Fork|Share|Comment|Edit/i })).toBeNull();
+  click('Export');
+  expect(screen.queryByText('HTML')).toBeNull();
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+  fireEvent.click(screen.getByTestId('delete-imported-cloud-copy-button'));
+  expect(requests.some(r => r.method === 'DELETE')).toBe(false);
+  fireEvent.click(screen.getByTestId('delete-imported-cloud-copy-button'));
+  await screen.findByTestId('open-desktop-migration-button');
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(requests).toContainEqual(expect.objectContaining({ path: '/api/workspaces/w/archives/projects/p', method: 'DELETE' }));
+});
+
+it('withholds deletion and downloads without owner and export authority', async () => {
+  setup({ canExport: false }, '/projects/p', 'zh-CN', { projectMode: 'archived', isImported: true, isOwner: false });
+  await screen.findByText('只读归档项目');
+  expect(screen.queryByTestId('archived-download-zip-button')).toBeNull();
+  expect(screen.queryByTestId('delete-imported-cloud-copy-button')).toBeNull();
 });

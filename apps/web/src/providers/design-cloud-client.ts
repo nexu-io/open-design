@@ -25,6 +25,7 @@ export interface DesignProjectState extends ProjectHead {
 }
 
 export interface DesignProjectSummary extends ProjectHead {
+  isImported?: boolean;
   workspaceId: string;
   ownerMemberId: string;
   visibility: 'private' | 'team';
@@ -46,6 +47,74 @@ export interface DesignManifestFile {
 
 export interface DesignProjectDetail extends DesignProjectSummary {
   filesManifest: DesignManifestFile[];
+}
+
+export type ArchiveManifestFile = DesignManifestFile;
+export interface ArchiveProjectWire {
+  project_id: string;
+  project_mode: DesignProjectSummary['projectMode'];
+  workspace_id: string;
+  entry_path: string;
+  head_revision: string;
+  current_version_id: string | null;
+  source_archive_key: string | null;
+  title: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export function normalizeArchiveProject(wire: ArchiveProjectWire) {
+  return {
+    projectId: wire.project_id, workspaceId: wire.workspace_id, projectMode: wire.project_mode,
+    title: wire.title, entryPath: wire.entry_path, headRevision: wire.head_revision,
+    currentVersionId: wire.current_version_id, sourceArchiveKey: wire.source_archive_key,
+    isImported: Boolean(wire.source_archive_key), createdAt: wire.created_at, updatedAt: wire.updated_at,
+  };
+}
+
+interface ArchiveInput { sourceProjectId: string; files: readonly ArchiveManifestFile[] }
+interface ArchiveOptions { uploadToken?: string; signal?: AbortSignal }
+interface ArchiveNegotiation {
+  status: 'upload_required' | 'ready_to_finalize' | 'already_imported';
+  sourceArchiveKey: string;
+  missingBlobSha256s: string[];
+  uploadUrls?: Record<string, string>;
+  project?: ArchiveProjectWire;
+}
+
+export interface MigrationWorkspace {
+  workspaceId: string;
+  workspaceName: string;
+  workspaceType: 'personal' | 'team';
+  role: string;
+  lifecycleState: string;
+  effectiveWriteAccess?: string;
+  permissions?: { canWriteSyncedFiles: boolean };
+}
+
+export async function migrationDirectory() {
+  // Header-authenticated development servers only expose session and active context.
+  const session = await json<DesignAuthSession>('/auth/session');
+  if (!session.authenticated) throw new Error('Sign in to Open Design Cloud');
+  if (session.mode === 'dev') {
+    const { context } = await json<{ context: MigrationWorkspace | null }>('/api/workspace/context');
+    if (!context) throw new Error('No active development workspace');
+    const workspace: MigrationWorkspace = {
+      ...context, workspaceName: context.workspaceName || context.workspaceId,
+      workspaceType: context.workspaceType ?? 'personal', lifecycleState: context.lifecycleState ?? 'active',
+    };
+    return { cloudEmail: session.email ?? '', workspaces: [workspace], dev: true };
+  }
+  const [me, directory, { context }] = await Promise.all([
+    json<{ user: { email: string }; workspace: MigrationWorkspace | null }>('/auth/me'),
+    json<{ items: MigrationWorkspace[] }>('/api/workspace/directory'),
+    json<{ context: MigrationWorkspace | null }>('/api/workspace/context'),
+  ]);
+  const rows = new Map(directory.items.map(row => [row.workspaceId, row]));
+  for (const row of [me.workspace, context]) {
+    if (row) rows.set(row.workspaceId, { ...rows.get(row.workspaceId), ...row });
+  }
+  return { cloudEmail: me.user.email, workspaces: [...rows.values()], dev: false };
 }
 
 export interface DesignTemplate {
@@ -161,6 +230,7 @@ export interface DesignExportOptions {
 
 export interface DesignAuthSession {
   mode: 'oidc' | 'dev';
+  email?: string;
   authenticated: boolean;
 }
 
@@ -178,11 +248,12 @@ export class DesignCloudApiError extends Error {
   }
 }
 
-async function request(path: string, method = 'GET', body?: object, signal?: AbortSignal) {
+async function request(path: string, method = 'GET', body?: object, signal?: AbortSignal, extra?: RequestInit) {
   const host = workbenchHost();
   const init: RequestInit = {
     credentials: 'include', method, cache: 'no-store', signal,
     ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    ...extra,
   };
   const response = await (host ? host.fetch(host.apiPrefix + path, init) : fetch(path, init));
   if (response.ok) return response;
@@ -252,7 +323,22 @@ type PublicationResponse = { publication: DesignPublicationRecord | null };
 type PublicationAction = 'publish' | 'update' | 'stop' | 'resume' | 'new_link';
 
 /** Create a fresh client when the active workspace changes. */
-export function createDesignCloudClient(workspaceId: string) {
+export function createDesignCloudClient(workspaceId: string, dev?: { userId: string; role?: string }) {
+  const archives = `/api/workspaces/${segment(workspaceId)}/archives`;
+  function headers(token?: string, type?: string) {
+    return {
+      ...(dev && { 'x-dev-user-id': dev.userId, 'x-dev-workspace-id': workspaceId,
+        ...(dev.role && { 'x-dev-role': dev.role }) }),
+      ...(token && { 'x-archive-upload-token': token }),
+      ...(type && { 'Content-Type': type }),
+    };
+  }
+  async function archive<T>(path: string, body?: object, options?: ArchiveOptions, method = 'POST'): Promise<T> {
+    const response = await request(archives + path, method, body, options?.signal, {
+      headers: headers(options?.uploadToken, body && 'application/json'),
+    });
+    return response.json();
+  }
   const projects = `/api/design/workspaces/${segment(workspaceId)}/projects`;
   const project = (id: string) => '/api/design/projects/' + segment(id);
   const scoped = (path: string) => path + '?' + new URLSearchParams({ workspaceId });
@@ -283,6 +369,33 @@ export function createDesignCloudClient(workspaceId: string) {
   }
 
   return {
+    workspaceId,
+    issueArchiveUploadToken: (options?: { ttlSeconds?: number; signal?: AbortSignal }) =>
+      archive<{ uploadToken: string; expiresAt: string; ttlSeconds: number }>('/tokens', { ttlSeconds: options?.ttlSeconds }, options),
+    negotiateArchive: (input: ArchiveInput, options?: ArchiveOptions) =>
+      archive<ArchiveNegotiation>('/negotiate', input, options),
+    async uploadArchiveBlob(sha256: string, bytes: Uint8Array | ArrayBuffer | Blob,
+      options: ArchiveOptions & { presignedUrl?: string; contentType?: string } = {}) {
+      const body = bytes instanceof Uint8Array ? bytes.slice().buffer : bytes;
+      const type = options.contentType || 'application/octet-stream';
+      if (options.presignedUrl) {
+        const response = await fetch(options.presignedUrl, {
+          method: 'PUT', body, credentials: 'omit', headers: { 'Content-Type': type }, signal: options.signal,
+        });
+        if (!response.ok) throw new Error('Archive upload failed: ' + response.status);
+        return;
+      }
+      await request(archives + '/blobs/' + segment(sha256), 'PUT', undefined, options.signal,
+        { body, headers: headers(options.uploadToken, type) });
+    },
+    finalizeArchive: (input: ArchiveInput & {
+      title: string; entryPath?: string; projectMode?: DesignProjectSummary['projectMode']; visibility?: DesignVisibilityInput;
+    }, options?: ArchiveOptions) =>
+      archive<{ status: 'imported' | 'already_imported'; sourceArchiveKey: string; project: ArchiveProjectWire }>('/finalize', input, options),
+    revokeArchiveUploadToken: (uploadToken: string, options?: { signal?: AbortSignal }) =>
+      archive<{ revoked: true }>('/tokens/revoke', {}, { ...options, uploadToken }),
+    deleteImportedCloudProject: (id: string, options?: { signal?: AbortSignal }) =>
+      archive<{ deleted: true; projectId: string }>('/projects/' + segment(id), undefined, options, 'DELETE'),
     listTemplates: () => json<DesignTemplate[]>('/api/design/templates'),
     listProjects: listWorkspaceProjects,
     listWorkspaceProjects,
