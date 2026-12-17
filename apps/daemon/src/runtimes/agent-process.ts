@@ -271,9 +271,10 @@ export async function prepareClaudeStdin(runDir: string): Promise<ClaudeStdin | 
     if (!stat.isFIFO() || (stat.mode & 0o077)) throw new Error('Expected a private FIFO');
     writer = fs.openSync(`/proc/self/fd/${reader}`, O_WRONLY | O_NONBLOCK);
     const sink = new Socket({ fd: writer, readable: false, writable: true });
+    const fd = reader;
     let attached = false;
     return {
-      fd: reader,
+      fd,
       attach(child) {
         // Node leaves both aliases null for an inherited fd. Preserve the
         // usual stdin lifecycle even when the command fails to start.
@@ -282,7 +283,7 @@ export async function prepareClaudeStdin(runDir: string): Promise<ClaudeStdin | 
         attached = true;
       },
       [Symbol.dispose]() {
-        fs.closeSync(this.fd);
+        fs.closeSync(fd);
         if (!attached) sink.destroy();
       },
     };
