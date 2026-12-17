@@ -112,6 +112,26 @@ describe('design-system showcase route', () => {
     expect(html).not.toContain('bento synthetic');
   });
 
+  it('exposes a navigable kit URL to a packaged card without transferring the document twice', async () => {
+    const app = express();
+    registerRoutes(app, '<link rel="stylesheet" href="../tokens.css">', {
+      'tokens.css': { content: 'body{}', contentType: 'text/css' },
+    });
+    const baseUrl = await listen(app);
+    const metadata = await fetch(`${baseUrl}/api/design-systems/bento/showcase`, {
+      method: 'HEAD',
+      headers: { 'x-od-design-system-preview': '1' },
+    });
+    expect(metadata.status).toBe(200);
+    expect(await metadata.text()).toBe('');
+    const location = metadata.headers.get('content-location');
+    expect(location).toMatch(/^\/api\/design-systems\/bento\/static\/previews\/[^/]+\/files\/system\/kit\.html$/);
+    const frame = await fetch(new URL(location!, baseUrl));
+    expect(frame.headers.get('content-security-policy')).toContain('sandbox');
+    expect(await frame.text()).toContain('href="../tokens.css"');
+    expect(await (await fetch(new URL('../tokens.css', frame.url))).text()).toBe('body{}');
+  });
+
   it('resolves nested static HTML, CSS imports, modules and navigation from the package directory', async () => {
     const app = express();
     registerRoutes(app, null, {

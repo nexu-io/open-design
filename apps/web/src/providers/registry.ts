@@ -3697,18 +3697,42 @@ export interface DesignSystemShowcaseDocument {
   baseHref: string;
 }
 
+export function designSystemShowcaseUrl(id: string, context?: WorkspaceCollabContext | null): string {
+  return workspaceResourceUrl(`/api/design-systems/${encodeURIComponent(id)}/showcase`, context);
+}
+
+function requestDesignSystemShowcase(
+  id: string,
+  context?: WorkspaceCollabContext | null,
+  options?: Pick<RequestInit, 'method' | 'signal'>,
+): Promise<Response> {
+  return fetch(designSystemShowcaseUrl(id, context), {
+    ...options,
+    headers: { ...(context ? workspaceProjectHeaders(context) : {}), 'x-od-design-system-preview': '1' },
+  });
+}
+
+// od://app follows redirects inside the proxy. Resolve the final URL before
+// navigating a card iframe so it keeps the daemon's CSP and loads the body once.
+export async function fetchDesignSystemShowcaseFrameUrl(
+  id: string,
+  context: WorkspaceCollabContext | null | undefined,
+  signal: AbortSignal,
+): Promise<string | null> {
+  try {
+    const response = await requestDesignSystemShowcase(id, context, { method: 'HEAD', signal });
+    return response.ok ? designSystemShowcaseBase(response, id) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchDesignSystemShowcase(
   id: string,
   workspaceContext?: WorkspaceCollabContext | null,
 ): Promise<DesignSystemShowcaseDocument | null> {
   try {
-    const resp = await fetch(
-      workspaceResourceUrl(
-        `/api/design-systems/${encodeURIComponent(id)}/showcase`,
-        workspaceContext,
-      ),
-      { headers: { ...(workspaceContext ? workspaceProjectHeaders(workspaceContext) : {}), 'x-od-design-system-preview': '1' } },
-    );
+    const resp = await requestDesignSystemShowcase(id, workspaceContext);
     if (!resp.ok) return null;
     return { html: await resp.text(), baseHref: designSystemShowcaseBase(resp, id) };
   } catch {
