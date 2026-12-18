@@ -2,7 +2,9 @@ import {
   forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
-import { CloudPilotSlot } from './CloudPilot';
+import { Input, Textarea } from '@open-design/components';
+import { Button } from 'open-design-ui/button';
+import { RiCursorLine, RiMarkupLine, RiRectangleLine } from 'open-design-ui/icons';
 import { renderMarkdownToSafeHtml } from '../../artifacts/markdown';
 import { cloudProjectAccess } from '../../collab/cloud-project';
 import {
@@ -655,6 +657,9 @@ export function CloudDocument(props: Props) {
         setAnnotateNote('');
         setDraftRegionNorm(null);
         setDraftMarks([]);
+        if (annotateTool === 'element') {
+          setSelected(current => current === selected ? null : current);
+        }
         onPinClick?.(saved.id);
       }
     } finally {
@@ -678,7 +683,6 @@ export function CloudDocument(props: Props) {
         {(archiveImage || file.contentType?.startsWith('image/'))
           && <CloudImage cloud={cloud} manifest={manifest} path={path} versionId={versionId} />}
         <a href={url} download={path.split('/').pop()}>{t('fileViewer.download')}</a>
-        {writable && <CloudPilotSlot />}
       </div>
     );
   }
@@ -689,7 +693,7 @@ export function CloudDocument(props: Props) {
         {readFailure ? (
           <span role="alert">
             {readFailure === 'gone' ? editorCopy[locale][2] : t('fileViewer.versions.previewFailed')}
-            <button onClick={() => { setReadFailure(undefined); retry(n => n + 1); }}>{t('preview.retry')}</button>
+            <Button size="xs" variant="ghost" onClick={() => { setReadFailure(undefined); retry(n => n + 1); }}>{t('preview.retry')}</Button>
           </span>
         ) : t('common.loading')}
       </div>
@@ -709,12 +713,12 @@ export function CloudDocument(props: Props) {
           <div className={styles.annotateBar} data-testid="cloud-annotate-toolbar">
             <div className={styles.row} role="group" aria-label={commentCopy.annotate}>
               {([
-                ['element', commentCopy.modeElement],
-                ['region', commentCopy.modeRegion],
-                ['pen', commentCopy.modePen],
-              ] as const).map(([tool, label]) => (
-                <button
-                  key={tool}
+                ['element', commentCopy.modeElement, RiCursorLine],
+                ['region', commentCopy.modeRegion, RiRectangleLine],
+                ['pen', commentCopy.modePen, RiMarkupLine],
+              ] as const).map(([tool, label, Icon]) => (
+                <Button size="xs" variant="ghost"
+                  key={tool} icon={<Icon />}
                   type="button"
                   aria-pressed={annotateTool === tool}
                   onClick={() => {
@@ -725,10 +729,10 @@ export function CloudDocument(props: Props) {
                   }}
                 >
                   {label}
-                </button>
+                </Button>
               ))}
               {(draftRegionNorm || draftMarks.length > 0) && (
-                <button
+                <Button size="xs" variant="ghost"
                   type="button"
                   onClick={() => {
                     setDraftRegionNorm(null);
@@ -736,10 +740,9 @@ export function CloudDocument(props: Props) {
                   }}
                 >
                   {commentCopy.clearDrawing}
-                </button>
+                </Button>
               )}
             </div>
-            <small>{commentCopy.annotateHint}</small>
           </div>
         )}
         {sketch && writable && !source ? (
@@ -779,7 +782,7 @@ export function CloudDocument(props: Props) {
             {html && !historical && canvasPins.length > 0 && (
               <div className={styles.pinLayer} aria-label={commentCopy.title}>
                 {canvasPins.map(pin => (
-                  <button
+                  <Button size="xs" variant="plain"
                     key={pin.commentId}
                     type="button"
                     data-testid={`cloud-canvas-pin-${pin.commentId}`}
@@ -794,7 +797,7 @@ export function CloudDocument(props: Props) {
                     onClick={() => onPinClick?.(pin.commentId)}
                   >
                     {pin.index}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
@@ -847,16 +850,15 @@ export function CloudDocument(props: Props) {
                 }}
               >
                 <div className={styles.row}>
-                  <strong>{commentCopy.addCommentTitle}</strong>
                   <span className={styles.badge}>
                     {annotateTool === 'element' && selected
-                      ? `<${selected.tagName}> ${selected.label}`
+                      ? selected.label
                       : annotateTool === 'region' && draftRegionPx
-                        ? `${commentCopy.modeRegion} ${draftRegionPx.width}×${draftRegionPx.height}`
+                        ? commentCopy.modeRegion
                         : `${commentCopy.modePen} (${draftMarks.length})`}
                   </span>
                 </div>
-                <textarea
+                <Textarea
                   aria-label={commentCopy.addCommentTitle}
                   placeholder={commentCopy.commentPlaceholder}
                   rows={2}
@@ -866,14 +868,13 @@ export function CloudDocument(props: Props) {
                   onChange={e => setAnnotateNote(e.target.value)}
                 />
                 <div className={styles.row}>
-                  <button
+                  <Button size="xs" variant="primary"
                     type="submit"
-                    className={styles.primary}
                     disabled={!annotateNote.trim() || submittingAnnotation || Boolean(comments?.pending)}
                   >
                     {submittingAnnotation ? commentCopy.submittingComment : commentCopy.submitComment}
-                  </button>
-                  <button
+                  </Button>
+                  <Button size="xs" variant="ghost"
                     type="button"
                     disabled={submittingAnnotation}
                     onClick={() => {
@@ -884,7 +885,7 @@ export function CloudDocument(props: Props) {
                     }}
                   >
                     {commentCopy.cancel}
-                  </button>
+                  </Button>
                 </div>
               </form>
             )}
@@ -906,17 +907,15 @@ export function CloudDocument(props: Props) {
             }}
           />
         )}
-        {writable && <CloudPilotSlot />}
-        {writable && !showVisualPanel && !showAnnotateControls && (
+        {writable && !showVisualPanel && !showAnnotateControls && (source || state.hasUnsavedChanges) && (
           <div className={`${styles.toolbar} ${styles.row}`}>
             <span className={styles.fill} />
-            <button
-              className={styles.primary}
+            <Button size="xs" variant="primary"
               disabled={!canSave || !state.hasUnsavedChanges}
               onClick={() => void save(text, visual, false)}
             >
               {state.busy ? t('preview.retry') : t('fileViewer.save')}
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -940,57 +939,59 @@ export function CloudDocument(props: Props) {
             onRedo={handleRedo}
             onSave={overwrite => void save(text, true, overwrite)}
             onDiscard={handleDiscard}
-          />
-          {commentTarget && (
-            <div className={styles.commentSection}>
-              {targetPins.map(pin => (
-                <p key={pin.id}>
-                  <strong>{pin.authorDisplayName}</strong> {pin.note}
-                </p>
-              ))}
-              {!historical && Boolean(comments?.canComment) && (
-                <>
-                  <input
-                    aria-label={t('chat.comments.placeholder')}
-                    value={note}
-                    disabled={submittingVisualNote || Boolean(comments?.pending)}
-                    onChange={event => setNote(event.target.value)}
-                  />
-                  <button
-                    type="button"
-                    disabled={!note.trim() || submittingVisualNote || Boolean(comments?.pending)}
-                    onClick={async () => {
-                      if (submittingVisualNote || !selected) return;
-                      const submitPath = path;
-                      setSubmittingVisualNote(true);
-                      try {
-                        const { iframe, width: vw, height: vh } = getStageViewport();
-                        const liveRect = previewRef.current?.getElementRect(selected.selector, selected.elementId)
-                          ?? selected.rect;
-                        const scrollPos = previewRef.current?.getScrollPosition() ?? { x: 0, y: 0 };
-                        const previewDataUrl = await capturePreview(iframe, { box: liveRect });
-                        if (activePathRef.current !== submitPath) return;
-                        if (await comments?.save(
-                          { ...commentTarget, position: liveRect },
-                          note,
-                          false,
-                          undefined,
-                          undefined,
-                          { previewDataUrl, anchorExtra: { viewport: { width: vw, height: vh }, scroll: scrollPos } },
-                        )) {
-                          setNote('');
+          >
+            {commentTarget && (targetPins.length > 0 || (!historical && comments?.canComment)) && (
+              <div className={styles.commentSection}>
+                {targetPins.map(pin => (
+                  <p key={pin.id}>
+                    <strong>{pin.authorDisplayName}</strong> {pin.note}
+                  </p>
+                ))}
+                {!historical && Boolean(comments?.canComment) && (
+                  <>
+                    <Input
+                      placeholder={commentCopy.commentPlaceholder}
+                      aria-label={t('chat.comments.placeholder')}
+                      value={note}
+                      disabled={submittingVisualNote || Boolean(comments?.pending)}
+                      onChange={event => setNote(event.target.value)}
+                    />
+                    <Button size="xs" variant="ghost"
+                      type="button"
+                      disabled={!note.trim() || submittingVisualNote || Boolean(comments?.pending)}
+                      onClick={async () => {
+                        if (submittingVisualNote || !selected) return;
+                        const submitPath = path;
+                        setSubmittingVisualNote(true);
+                        try {
+                          const { iframe, width: vw, height: vh } = getStageViewport();
+                          const liveRect = previewRef.current?.getElementRect(selected.selector, selected.elementId)
+                            ?? selected.rect;
+                          const scrollPos = previewRef.current?.getScrollPosition() ?? { x: 0, y: 0 };
+                          const previewDataUrl = await capturePreview(iframe, { box: liveRect });
+                          if (activePathRef.current !== submitPath) return;
+                          if (await comments?.save(
+                            { ...commentTarget, position: liveRect },
+                            note,
+                            false,
+                            undefined,
+                            undefined,
+                            { previewDataUrl, anchorExtra: { viewport: { width: vw, height: vh }, scroll: scrollPos } },
+                          )) {
+                            setNote('');
+                          }
+                        } finally {
+                          setSubmittingVisualNote(false);
                         }
-                      } finally {
-                        setSubmittingVisualNote(false);
-                      }
-                    }}
-                  >
-                    {t('chat.comments.add')}
-                  </button>
-                </>
-              )}
-            </div>
-          )}
+                      }}
+                    >
+                      {t('chat.comments.add')}
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
+          </CloudVisualEditPanel>
         </aside>
       )}
     </>

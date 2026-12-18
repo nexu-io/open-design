@@ -1,4 +1,6 @@
-import { Button, Textarea } from '@open-design/components';
+import { Button } from 'open-design-ui/button';
+import { RiSparklingLine, RiArrowUpLine } from 'open-design-ui/icons';
+import { Textarea } from '@open-design/components';
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { cloudProjectAccess } from '../../collab/cloud-project';
 import { useI18n } from '../../i18n';
@@ -126,35 +128,35 @@ export function CloudPilotSession({ client, project, enabled, children }: Props)
     : null;
   const content = key && <section className={styles.pilot}>
     <div className={styles.row}>
-      <Button type="button" variant="secondary" size="sm" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
+      <Button type="button" variant="ghost" icon={<RiSparklingLine />} size="xs" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
         AI · {t('chat.mode.chat.label')}
       </Button>
       <span role="status">{status}</span>
-      {active && <Button type="button" variant="secondary" size="sm" disabled={!!pending} onClick={() => void request('cancel', run.requestId)}>
+      {active && <Button type="button" variant="secondary" size="xs" disabled={!!pending} onClick={() => void request('cancel', run.requestId)}>
         {t('common.cancel')}
       </Button>}
     </div>
     <div id={panelId} hidden={!open}>
-      <p className={styles.scope} id={panelId + '-scope'}>{t('cloudPilot.scope')}</p>
       {run?.text && <div className={styles.reply} dir="auto">{run.text}</div>}
       {error && <div role="alert" className={styles.row}>
         {error === 'denied' ? t('chat.runError.title.readOnlyAccess')
           : error === 'quota' ? t('chat.amrBalanceGate.modelFunding')
           : error === 'refresh' ? t('designs.statusRefreshFailed') : t('designs.status.failed')}
-        {error === 'refresh' && run && <Button type="button" variant="secondary" size="sm" onClick={() => void request('read', run.requestId)}>
+        {error === 'refresh' && run && <Button type="button" variant="secondary" size="xs" onClick={() => void request('read', run.requestId)}>
           {t('preview.retry')}
         </Button>}
       </div>}
-      <form className={styles.row} onSubmit={event => {
+      <form className={styles.prompt} onSubmit={event => {
         event.preventDefault();
         if (!canSend) return;
         setRun(undefined);
         void request('start', crypto.randomUUID());
       }}>
         <Textarea rows={2} dir="auto" maxLength={32768} value={draft} disabled={disabled}
-          aria-describedby={panelId + '-scope'} aria-label={t('chat.mode.chat.title')} placeholder={t('chat.mode.chat.query2')}
+          aria-label={t('chat.mode.chat.title')} placeholder={t('chat.mode.chat.label') + '…'}
           onChange={event => setDraft(event.target.value)} />
-        <Button type="submit" variant="primary" size="sm" disabled={!canSend}>{t('chat.send')}</Button>
+        <Button type="submit" variant="primary" size="xs" disabled={!canSend} icon={<RiArrowUpLine />}
+          title={t('chat.send')} aria-label={t('chat.send')} />
       </form>
     </div>
   </section>;

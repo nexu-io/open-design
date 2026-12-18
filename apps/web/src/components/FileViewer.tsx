@@ -1,3 +1,6 @@
+import { CloudStudio, type CloudPanel } from './cloud/CloudStudio';
+import { Button as StudioButton } from 'open-design-ui/button';
+import { RiCloseLine, RiDownloadLine, RiHistoryLine } from 'open-design-ui/icons';
 import { DeleteImportedCopy } from './cloud/DeleteImportedCopy';
 import { migrationCopy } from './cloud/migration-copy';
 import { navigate as navigateCloud } from '../router';
@@ -7,7 +10,6 @@ import {
   readCloudCommentAnchorMeta,
   type CloudCommentBatchSendHandler,
 } from '../comments/cloud-comment-handoff';
-import { getCloudCommentStreamCopy } from '../comments/cloud-comments-copy';
 import { editorCopy } from './cloud/editor-copy';
 import editorStyles from './cloud/CloudEditor.module.css';
 import type { CloudCommentController } from '../comments/useCloudComments';
@@ -20850,8 +20852,6 @@ export interface CloudEditorProps {
   onSendBatchToAi?: CloudCommentBatchSendHandler;
 }
 
-type CloudPanel = 'versions' | 'share' | 'export' | 'inspect' | 'comments';
-
 // Keep cloud reads and writes outside the local file watch, autosave and publication effects.
 export function CloudFileViewer(props: CloudEditorProps) {
   const {
@@ -20862,7 +20862,6 @@ export function CloudFileViewer(props: CloudEditorProps) {
   const { t, locale } = useI18n();
   const archived = project.projectMode === 'archived';
   const copy = migrationCopy[locale];
-  const commentCopy = getCloudCommentStreamCopy(locale);
   const [conflict, busy, purged, , , , accessRevokedDraft] = editorCopy[locale];
   const revoked = Boolean(state.accessDenied);
   const [panel, setPanel] = useState<CloudPanel | undefined>(commentsOpen ? 'comments' : undefined);
@@ -20947,11 +20946,6 @@ export function CloudFileViewer(props: CloudEditorProps) {
       : exportProjectAsZip({ ...opts, fallbackHtml: '' }), t('fileViewer.exportFailedTitle'));
   }
 
-  const tabs = [
-    ['versions', t('fileViewer.versions.title')], ['export', t('pluginsHome.facet.export')],
-    ['share', t('common.share')],
-  ] as const;
-
   useEffect(() => {
     if (!revoked) return;
     setAnnotateMode(false);
@@ -20966,48 +20960,34 @@ export function CloudFileViewer(props: CloudEditorProps) {
     && !(archived && (panel === 'comments' || panel === 'share')),
   );
 
-  return <section className={editorStyles.editor}>
+  return <CloudStudio {...props} path={path} manifest={manifest} panel={panel} toggle={toggle}
+    annotate={annotateMode} onAnnotate={canAnnotateHtml ? toggleAnnotate : undefined}
+    dirty={dirty} pending={pending} revoked={revoked} historical={!!version}
+    onSelectFile={file => { onSelectFile(file); setError(''); }}
+    notices={<>
     {archived && <div className={`${editorStyles.row} ${editorStyles.notice}`} data-testid="archived-project-banner">
       <strong>{copy.banner}</strong>
-      {capabilities.canExport && <button type="button" data-testid="archived-download-zip-button"
-        disabled={pending} onClick={() => download('zip')}>{copy.zip}</button>}
+      {capabilities.canExport && <StudioButton size="xs" variant="secondary" type="button" data-testid="archived-download-zip-button"
+        disabled={pending} onClick={() => download('zip')}>{copy.zip}</StudioButton>}
       <DeleteImportedCopy client={client} project={project} onDeleted={() => navigateCloud({ kind: 'home', view: 'projects' })} />
     </div>}
-    <div className={`${editorStyles.toolbar} ${editorStyles.row}`}>
-      <select aria-label={t('settings.skillsFiles')} value={path ?? ''} disabled={dirty || pending}
-        onChange={event => { onSelectFile(event.target.value); setError(''); }}>
-        {manifest.map(file => <option key={file.path} value={file.path}>{file.path}{archived && ` · ${file.sizeBytes} B · ${file.contentType || 'application/octet-stream'}`}</option>)}
-      </select>
-      <button aria-pressed={!source} onClick={() => setSource(false)}>{t('common.preview')}</button>
-      <button aria-pressed={source} onClick={() => setSource(true)}>{t('fileViewer.source')}</button>
-      {!archived && path && /\.html?$/i.test(path) && <button aria-pressed={panel === 'inspect'}
-        onClick={() => { setSource(false); toggle('inspect'); }}>{t('manualEdit.title')}</button>}
-      {canAnnotateHtml && <button aria-pressed={annotateMode}
-        data-testid="cloud-annotate-toggle"
-        onClick={toggleAnnotate}>{commentCopy.annotate}</button>}
-      <span className={editorStyles.fill} />
-      {dirty && <small>{t('sketch.tooltipDirty')}</small>}
-      {tabs.filter(([name]) => !archived || name !== 'share').map(([name, label]) => <button key={name}
-        disabled={revoked} aria-pressed={panel === name}
-        onClick={() => toggle(name)}>{label}</button>)}
-    </div>
     {revoked && <div role="alert" className={editorStyles.notice} data-testid="cloud-access-revoked-banner">
       {accessRevokedDraft}
-      {onLeaveRevoked && <button type="button" onClick={onLeaveRevoked}>{t('project.backToProjects')}</button>}
+      {onLeaveRevoked && <StudioButton size="xs" variant="secondary" type="button" onClick={onLeaveRevoked}>{t('project.backToProjects')}</StudioButton>}
     </div>}
-    {!revoked && ahead && <div role="alert" className={editorStyles.notice}>{conflict} <button onClick={onReload}>{t('fileViewer.reload')}</button></div>}
+    {!revoked && ahead && <div role="alert" className={editorStyles.notice}>{conflict} <StudioButton size="xs" variant="secondary" onClick={onReload}>{t('fileViewer.reload')}</StudioButton></div>}
     {!revoked && state.busy && <div role="alert" className={editorStyles.notice}>{busy}</div>}
     {error && <div role="alert" className={editorStyles.notice}>{error}</div>}
-    {version && <div className={editorStyles.row}>
+    {version && <div className={`${editorStyles.row} ${editorStyles.version}`}>
       <strong>{t('fileViewer.versions.versionLabel', { version: version.shelf_revision })}</strong>
-      <button disabled={pending} onClick={() => { setVersion(undefined); setError(''); }}>{t('fileViewer.versions.current')}</button>
+      <StudioButton size="xs" variant="secondary" disabled={pending} onClick={() => { setVersion(undefined); setError(''); }}>{t('fileViewer.versions.current')}</StudioButton>
       {capabilities.canRestoreVersion && project.projectMode === 'editable' &&
-        <button disabled={pending || dirty} onClick={() => void run(async () => {
+        <StudioButton size="xs" variant="secondary" disabled={pending || dirty} onClick={() => void run(async () => {
           await controller.restoreVersion(version.version_id);
           setVersion(undefined);
-        }, t('fileViewer.versions.restoreFailed'))}>{t('fileViewer.versions.restore')}</button>}
+        }, t('fileViewer.versions.restoreFailed'))}>{t('fileViewer.versions.restore')}</StudioButton>}
     </div>}
-    <div className={editorStyles.body}>
+    </>}>
       {path && <CloudDocument key={JSON.stringify([path, versionId, version ? 'history' : headRevision])}
         {...props} path={path} manifest={manifest} versionId={versionId} historical={!!version}
         inspect={!archived && panel === 'inspect'}
@@ -21021,6 +21001,11 @@ export function CloudFileViewer(props: CloudEditorProps) {
           onCommentsOpenChange?.(true);
         }} />}
       {showSidePanel && <aside className={editorStyles.panel}>
+        {panel && panel !== 'comments' && <div className={editorStyles.visualHeader}>
+          <strong>{panel === 'versions' ? t('fileViewer.versions.title')
+            : panel === 'export' ? t('pluginsHome.facet.export') : t('common.share')}</strong>
+          <StudioButton variant="ghost" size="xs" icon={<RiCloseLine />} aria-label={t('common.close')} onClick={() => toggle(panel)} />
+        </div>}
         {panel === 'comments' && !archived && (
           <CloudCommentStream
             comments={props.comments}
@@ -21063,21 +21048,20 @@ export function CloudFileViewer(props: CloudEditorProps) {
         {panel === 'versions' && <>
           {!history && t('fileViewer.versions.loading')}
           {history?.length === 0 && t('fileViewer.versions.empty')}
-          {history?.map(row => <button key={row.version_id} disabled={dirty || pending}
+          {history?.map(row => <StudioButton size="sm" variant="ghost" icon={<RiHistoryLine />} key={row.version_id} disabled={dirty || pending}
             aria-current={versionId === row.version_id}
             onClick={() => { setError(''); setVersion(row.version_id === currentVersionId ? undefined : row); }}>
             {t('fileViewer.versions.versionLabel', { version: row.shelf_revision })} {row.label || row.summary}
-          </button>)}
+          </StudioButton>)}
         </>}
         {panel === 'export' && cloudExportMenuItems(capabilities).map(({ format, visible, enabled }) =>
           visible && (!archived || (format === 'html' && /\.html?$/i.test(project.entryPath)) || format === 'zip') &&
-          <button key={format} disabled={!enabled || pending} onClick={() => {
+          <StudioButton size="sm" variant="ghost" icon={<RiDownloadLine />} key={format} disabled={!enabled || pending} onClick={() => {
             if (format === 'html' || format === 'zip') download(format);
-          }}>{format.toUpperCase()}</button>)}
+          }}>{format.toUpperCase()}</StudioButton>)}
         {!archived && panel === 'share' && <ShareTab t={t} cloudShare={{
           client, projectId, capabilities, currentRevision: headRevision, currentVersionId,
         }} copyShareLink={async url => { await navigator.clipboard.writeText(url); return true; }} />}
       </aside>}
-    </div>
-  </section>;
+  </CloudStudio>;
 }

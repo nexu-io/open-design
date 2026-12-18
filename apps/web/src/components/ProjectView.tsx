@@ -1,4 +1,3 @@
-import { AppChromeHeader } from './AppChromeHeader';
 import type { CloudEditorProps } from './FileViewer';
 import editorStyles from './cloud/CloudEditor.module.css';
 import { openExternalUrl } from "../providers/registry";
@@ -2188,28 +2187,14 @@ export function CloudProjectView({ viewer: Viewer, projectAuthorizationKey, ...p
   projectAuthorizationKey: string;
   viewer: React.ComponentType<CloudEditorProps>;
 }) {
-  const { client, project, onForkSuccess } = props.cloud;
-  const { projectId, currentVersionId } = project;
+  const { client, project } = props.cloud;
+  const { projectId } = project;
   const capabilities = cloudProjectAccess(project);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const comments = useCloudComments({
     client, projectId, canComment: capabilities.canComment, authorityKey: projectAuthorizationKey,
   });
   return <main className={editorStyles.workspace}>
-    <AppChromeHeader showTrafficSpace={false} onBack={() => navigate({ kind: 'home', view: 'projects' })}
-      fork={project.projectMode === 'archived' ? undefined : { client, projectId, sourceVersionId: currentVersionId, canFork: capabilities.canFork,
-        canWrite: !capabilities.viewerOnly, onForkSuccess }}
-      actions={
-        <CloudProjectActions
-          {...props.cloud}
-          header
-          comments={comments}
-          commentsOpen={commentsOpen}
-          onOpenComments={() => setCommentsOpen(open => !open)}
-        />
-      }>
-      <strong dir="auto">{project.title}</strong>
-    </AppChromeHeader>
     <Viewer
       {...props}
       comments={comments}

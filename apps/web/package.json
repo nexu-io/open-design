@@ -31,6 +31,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.32.1",
+    "@base-ui/react": "1.9.0",
     "@excalidraw/excalidraw": "0.18.1",
     "@formkit/auto-animate": "0.9.0",
     "@lexical/react": "0.36.2",
@@ -54,6 +55,7 @@
     "micromark-extension-gfm": "3.0.0",
     "motion": "12.40.0",
     "next": "16.2.6",
+    "open-design-ui": "0.2.2",
     "openai": "6.38.0",
     "parse5": "8.0.1",
     "posthog-js": "1.374.2",

@@ -129,7 +129,8 @@ it('prevents a second request when the service denies access', async () => {
 it('uses the selected locale for the composer and does not submit blank prompts', () => {
   render(editor(api(), { locale: 'zh-CN' }));
   fireEvent.click(button('AI · 提问'));
-  expect(screen.getByText(/只读取已保存的入口文件/)).toBeTruthy();
+  expect(screen.queryByText(/只读取已保存的入口文件/)).toBeNull();
+  expect(screen.getByRole('textbox').getAttribute('placeholder')).toBe('提问…');
   fireEvent.change(screen.getByRole('textbox'), { target: { value: '  ' } });
   expect(button('发送').hasAttribute('disabled')).toBe(true);
 });

@@ -1,3 +1,7 @@
+import { Textarea } from '@open-design/components';
+import { Badge } from 'open-design-ui/badge';
+import { Button } from 'open-design-ui/button';
+import { RiChat3Line } from 'open-design-ui/icons';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import type { CloudCommentController } from './useCloudComments';
@@ -26,16 +30,11 @@ export function CloudComments(props: CloudCommentsProps) {
   if (props.onOpenStream) {
     return (
       <>
-        <button
-          type="button"
-          className={styles.action}
-          aria-label={t('chat.tabComments')}
-          aria-pressed={Boolean(props.streamOpen)}
-          onClick={props.onOpenStream}
-        >
-          {t('chat.tabComments')}
-          {openCount > 0 && <span aria-hidden="true"> ({openCount})</span>}
-        </button>
+        <Button size="xs" variant="ghost" icon={<RiChat3Line />}
+          title={t('chat.tabComments')} aria-label={t('chat.tabComments')}
+          aria-pressed={Boolean(props.streamOpen)} onClick={props.onOpenStream}>
+          {openCount > 0 && <Badge size="sm" count={openCount} />}
+        </Button>
         {!props.streamOpen && props.error && <span className={styles.error} role="alert">{props.error}</span>}
       </>
     );
@@ -43,9 +42,9 @@ export function CloudComments(props: CloudCommentsProps) {
 
   return (
     <>
-      <button type="button" className={styles.action} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <Button type="button" variant="ghost" size="xs" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         {t('chat.tabComments')}
-      </button>
+      </Button>
       {!open && props.error && <span className={styles.error} role="alert">{props.error}</span>}
       {open && <CommentsDialog {...props} close={() => setOpen(false)} />}
     </>
@@ -84,7 +83,7 @@ function CommentsDialog({ comments, pending, error, refresh, mutate, canComment,
     <dialog ref={dialog} className={styles.dialog} aria-label={t('chat.tabComments')} onClose={close}>
       <h2>{t('chat.tabComments')}</h2>
       {!comments && (error
-        ? <button type="button" onClick={() => refresh()}>{t('preview.retry')}</button>
+        ? <Button size="xs" variant="secondary" type="button" onClick={() => refresh()}>{t('preview.retry')}</Button>
         : t('common.loading'))}
       {comments?.length === 0 && <p>{t('chat.comments.emptySaved')}</p>}
       {comments?.map(row => (
@@ -96,9 +95,7 @@ function CommentsDialog({ comments, pending, error, refresh, mutate, canComment,
           <p dir="auto">{row.body}</p>
           {row.canManage === true && !editing && (
             <>
-              <button
-                type="button"
-                className={styles.action}
+              <Button type="button" variant="ghost" size="xs"
                 disabled={pending || !!draft}
                 onClick={() => {
                   setEditing(row.commentId);
@@ -106,25 +103,21 @@ function CommentsDialog({ comments, pending, error, refresh, mutate, canComment,
                 }}
               >
                 {t('common.edit')}
-              </button>
+              </Button>
               {row.status !== 'resolved' && (
-                <button
-                  type="button"
-                  className={styles.action}
+                <Button type="button" variant="ghost" size="xs"
                   disabled={pending}
                   onClick={() => mutate(row.commentId, 'resolve')}
                 >
                   {resolve}
-                </button>
+                </Button>
               )}
-              <button
-                type="button"
-                className={styles.action}
+              <Button type="button" variant="ghost" size="xs"
                 disabled={pending}
                 onClick={() => mutate(row.commentId, 'delete')}
               >
                 {t('common.delete')}
-              </button>
+              </Button>
             </>
           )}
         </article>
@@ -136,18 +129,16 @@ function CommentsDialog({ comments, pending, error, refresh, mutate, canComment,
             void save();
           }}
         >
-          <textarea
+          <Textarea
             aria-label={t('chat.tabComments')}
             dir="auto"
             disabled={pending}
             value={draft}
             onChange={event => setDraft(event.target.value)}
           />
-          <button className={styles.action} disabled={pending || !draft.trim()}>{t('common.save')}</button>
+          <Button type="submit" size="xs" variant="primary" disabled={pending || !draft.trim()}>{t('common.save')}</Button>
           {editing && (
-            <button
-              type="button"
-              className={styles.action}
+            <Button type="button" variant="ghost" size="xs"
               disabled={pending}
               onClick={() => {
                 setEditing(undefined);
@@ -155,12 +146,12 @@ function CommentsDialog({ comments, pending, error, refresh, mutate, canComment,
               }}
             >
               {t('common.cancel')}
-            </button>
+            </Button>
           )}
         </form>
       )}
       {error && <p role="alert" className={styles.error}>{error}</p>}
-      <button type="button" className={styles.action} onClick={close}>{t('common.close')}</button>
+      <Button type="button" variant="ghost" size="xs" onClick={close}>{t('common.close')}</Button>
     </dialog>
   );
 }

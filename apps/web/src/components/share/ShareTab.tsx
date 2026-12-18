@@ -1,3 +1,4 @@
+import { Button as CloudButton } from 'open-design-ui/button';
 import type { DesignCloudClient, DesignProjectCapabilities, DesignPublicationRecord } from '../../providers/design-cloud-client';
 import { cloudShareCopy } from './cloud-share-copy';
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
@@ -672,10 +673,10 @@ function CloudSharePanel({
 
   function action(command: Command, label: string, primary = false) {
     return (
-      <ShareButton variant={primary ? 'primary' : 'soft'} disabled={!!pending}
+      <CloudButton size="sm" variant={primary ? 'primary' : 'secondary'} disabled={!!pending}
         aria-busy={pending === command} onClick={() => void run(command)}>
         {label}
-      </ShareButton>
+      </CloudButton>
     );
   }
 
@@ -685,7 +686,7 @@ function CloudSharePanel({
       {error && <div role="alert">{error.message || t('fileViewer.publishFileConnectionFailed')}</div>}
       {publication === undefined ? (
         error
-          ? <ShareButton variant="soft" onClick={() => setRetry(value => value + 1)}>{t('fileViewer.shareUpdateRetry')}</ShareButton>
+          ? <CloudButton size="sm" variant="secondary" onClick={() => setRetry(value => value + 1)}>{t('fileViewer.shareUpdateRetry')}</CloudButton>
           : <span role="status">{t('common.loading')}</span>
       ) : publication === null ? (
         canPublish ? <>
@@ -702,8 +703,8 @@ function CloudSharePanel({
         <>
           <SharePublishedLinkControls url={publication.url} copying={copying} feedback={feedback}
             disabled={!!pending} onCopy={() => void copy(publication.url)} t={t} />
-          <div className={styles.linkAccessDescription}>
-            {labels.revision} <bdi>{publication.sourceRevision}</bdi> · {labels.generation} {publication.generation}
+          <div className={styles.linkAccessDescription} title={`${labels.generation} ${publication.generation}`}>
+            {labels.revision} <bdi>{publication.sourceRevision}</bdi>
           </div>
           {canPublish && outdated && <strong>{t('fileViewer.shareUpdateHint')}</strong>}
           {canPublish && action('updatePublication', labels.update, outdated)}

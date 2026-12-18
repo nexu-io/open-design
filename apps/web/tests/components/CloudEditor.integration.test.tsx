@@ -116,7 +116,7 @@ function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/proj
 }
 
 async function openCode() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Code' }));
+  fireEvent.click(await screen.findByRole('tab', { name: 'Code' }));
   await screen.findByDisplayValue('content v2');
 }
 
@@ -136,11 +136,19 @@ describe('standalone cloud editor', () => {
   it('shows Pilot in the authenticated editor and preserves its reply across file changes without saving it', async () => {
     const { requests } = setup({}, '/projects/p', 'en', {}, { workspaceMemberId: 'm', pilotEnabled: true });
     fireEvent.click(await screen.findByRole('button', { name: 'AI · Ask' }));
-    expect(screen.getByText(/only the saved entry file/)).toBeTruthy();
+    expect(screen.queryByText(/only the saved entry file/)).toBeNull();
+    const files = screen.getByRole('complementary', { name: 'Files' });
+    expect(files.contains(button('AI · Ask'))).toBe(true);
+    expect(files.contains(button(markdown.path))).toBe(true);
+    click('Files');
+    expect(button('Files').getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('button', { name: markdown.path })).toBeNull();
+    click('Files');
+    expect(button('Files').getAttribute('aria-expanded')).toBe('true');
     fireEvent.change(screen.getByRole('textbox', { name: 'Ask mode' }), { target: { value: 'Review the layout' } });
     click('Send');
     await screen.findByText('Try a two-column layout.');
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: markdown.path } });
+    fireEvent.click(button(markdown.path));
     await screen.findByText('Try a two-column layout.');
     expect(requests.filter(r => r.path.includes('/pilot/'))).toEqual([expect.objectContaining({
       method: 'POST', body: { requestId: expect.any(String), text: 'Review the layout' },
@@ -186,11 +194,12 @@ describe('standalone cloud editor', () => {
   it('keeps Markdown edits pinned to the selected file and guards switching files', async () => {
     const { requests } = setup();
     await openCode();
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: markdown.path } });
+    fireEvent.click(button(markdown.path));
     await screen.findByDisplayValue('# Heading');
     fireEvent.change(code(), { target: { value: '# Edited' } });
-    expect((screen.getByRole('combobox') as HTMLSelectElement).disabled).toBe(true);
-    click('Preview');
+    expect((button(file.path) as HTMLButtonElement).disabled).toBe(true);
+    expect(button(markdown.path).getAttribute('aria-current')).toBe('page');
+    fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
     expect(screen.getByTitle('Preview').getAttribute('srcdoc')).toContain('Edited');
     click('Save');
     await waitFor(() => expect(requests.find(req => req.path === base + '/snapshot')?.body.puts)
@@ -256,8 +265,8 @@ describe('standalone cloud editor', () => {
     expect(code().value).toBe('my draft');
     click('Reload');
     expect(confirm).toHaveBeenCalledTimes(2);
-    await screen.findByRole('button', { name: 'Code' });
-    if (!screen.queryByRole('textbox')) click('Code');
+    await screen.findByRole('tab', { name: 'Code' });
+    if (!screen.queryByRole('textbox')) fireEvent.click(screen.getByRole('tab', { name: 'Code' }));
     await screen.findByDisplayValue('content v3');
   });
 
@@ -285,7 +294,7 @@ describe('standalone cloud editor', () => {
     await act(() => vi.advanceTimersByTimeAsync(2499));
     expect(code().value).toBe('content v2');
     await act(() => vi.advanceTimersByTimeAsync(1));
-    if (!screen.queryByRole('textbox')) click('Code');
+    if (!screen.queryByRole('textbox')) fireEvent.click(screen.getByRole('tab', { name: 'Code' }));
     await screen.findByDisplayValue('content v3');
     fireEvent.change(code(), { target: { value: 'mine' } });
     advance();
@@ -329,14 +338,14 @@ describe('standalone cloud editor', () => {
   it('keeps an unsaved draft read-only with a revocation banner when save and poll fail with 403', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     const { fail, failState, requests } = setup({}, '/projects/p', 'zh-CN', {}, { workspaceMemberId: 'm', pilotEnabled: true });
-    fireEvent.click(await screen.findByRole('button', { name: '代码' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '代码' }));
     const editor = await screen.findByDisplayValue('content v2') as HTMLTextAreaElement;
     fireEvent.change(editor, { target: { value: 'unsaved revoked draft' } });
     fail('WORKSPACE_FORBIDDEN');
     failState(403);
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
     const banner = await screen.findByTestId('cloud-access-revoked-banner');
-    expect(banner.textContent).toContain('你对该项目的访问权限已被撤销');
+    expect(banner.textContent).toContain('权限已撤销。草稿只读，离开前请复制。');
     expect(banner.textContent).not.toContain('文件缺失');
     expect(screen.queryByText('保存失败')).toBeNull();
     expect(editor.value).toBe('unsaved revoked draft');
@@ -356,11 +365,11 @@ describe('standalone cloud editor', () => {
   it('exits a clean editor with an accurate revocation message instead of a file-missing error on 403 poll', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     const { failState } = setup({}, '/projects/p', 'zh-CN');
-    await screen.findByRole('button', { name: '代码' });
+    await screen.findByRole('tab', { name: '代码' });
     failState(403);
     await act(() => vi.advanceTimersByTimeAsync(2500));
     const view = await screen.findByTestId('cloud-access-denied-view');
-    expect(view.textContent).toContain('你对该项目的访问权限已被撤销');
+    expect(view.textContent).toContain('已失去项目访问权限');
     expect(view.textContent).not.toContain('文件缺失');
     expect(screen.getByRole('button', { name: '返回项目列表' })).toBeTruthy();
   });
@@ -382,7 +391,7 @@ it('shows archive badges and downloads a pinned authenticated ZIP without editin
     projectId: 'p', versionId: 'v2', cloudClient: expect.objectContaining({ downloadExport: expect.any(Function) }),
   }));
   expect(screen.getByText(/readme.md.*14 B.*text\/markdown/)).toBeTruthy();
-  click('Code');
+  fireEvent.click(screen.getByRole('tab', { name: 'Code' }));
   expect((await screen.findByDisplayValue('# Heading') as HTMLTextAreaElement).readOnly).toBe(true);
   expect(screen.queryByRole('switch')).toBeNull();
   expect(screen.queryByRole('button', { name: /Save|Fork|Share|Comment|Edit/i })).toBeNull();
