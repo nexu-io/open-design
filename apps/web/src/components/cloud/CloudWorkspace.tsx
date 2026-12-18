@@ -69,6 +69,7 @@ export function CloudWorkspace({
 }
 
 function Projects({ client, context, select, logout, refreshSession }: WorkspaceActions & { client: DesignCloudClient }) {
+  const hosted = workbenchHost() !== undefined;
   const oidc = !!client.workspaceMemberId && isBrowserWorkspace(context);
   const mounted = useRef(false);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -131,21 +132,21 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
   }
 
   return <main className={styles.home}>
-    <header className={styles.bar}>
+    <header className={styles.bar} data-hosted={hosted}>
       <div className={styles.identity}>
-        <img alt="" src="/logo-mark.svg" width="30" height="30" />
-        <strong>Open Design</strong>
-        {oidc && <>
-          <Divider orientation="vertical" />
-          <CloudWorkspaceSwitcher context={context} select={select} disabled={!!creating} />
+        {!hosted && <>
+          <img alt="" src="/logo-mark.svg" width="30" height="30" />
+          <strong>Open Design</strong>
+          {oidc && <Divider orientation="vertical" />}
         </>}
+        {oidc && <CloudWorkspaceSwitcher context={context} select={select} disabled={!!creating} />}
       </div>
       <div className={styles.tools}>
         {oidc && <CloudMemberConsole context={context} />}
         <Button size="sm" variant="secondary" icon={<ArrowUpFromLine />} data-testid="open-desktop-migration-button"
           disabled={!!creating} onClick={() => setMigrating(true)}>{copy.start}</Button>
-        <Button size="sm" variant="ghost" icon={<LogOut />} aria-label={t('settings.amrLogout')}
-          title={t('settings.amrLogout')} onClick={() => void logout().catch(() => setError(true))} />
+        {!hosted && <Button size="sm" variant="ghost" icon={<LogOut />} aria-label={t('settings.amrLogout')}
+          title={t('settings.amrLogout')} onClick={() => void logout().catch(() => setError(true))} />}
       </div>
     </header>
     {migrating && <DesktopMigrationModal workspaceId={client.workspaceId} onClose={() => setMigrating(false)} onCompleted={reload}
