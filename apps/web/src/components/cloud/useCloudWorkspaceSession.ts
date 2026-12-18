@@ -1,4 +1,4 @@
-import type { WorkspaceCollabContext, WorkspaceDirectoryItem, WorkspaceDirectoryResponse } from '@open-design/contracts';
+import type { WorkspaceActiveRequest, WorkspaceCollabContext, WorkspaceDirectoryItem, WorkspaceDirectoryResponse } from '@open-design/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { workspaceScopeHeaders } from '../../collab/workspace-identity';
 import { workbenchHost } from '../../platform/hosted-runtime';
@@ -170,9 +170,12 @@ export function useCloudWorkspaceSession(options: { shouldHoldRevokedWorkspace?:
     const generation = ++epoch.current;
     // Only an explicit selection changes the session default. Focus and reload verify the tab's own scope.
     const { workspaceId, workspaceMemberId } = target;
+    const selection: WorkspaceActiveRequest = {
+      workspaceId, workspaceMemberId, expectedCredentialRevision: session.credentialRevision,
+    };
     const result = await request('/api/workspace/active', {
       method: 'PUT', signal, headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ workspaceId, workspaceMemberId, expectedCredentialRevision: session.credentialRevision }),
+      body: JSON.stringify(selection),
     });
     if (result.activeWorkspaceId !== workspaceId) throw new Error('Workspace selection mismatch');
     const context = checkedContext(result.context, target);
