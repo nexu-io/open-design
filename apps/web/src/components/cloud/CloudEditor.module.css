@@ -329,9 +329,8 @@
 
 .editor[data-embedded="true"] .header {
   display: flex;
-  flex: none;
-  min-height: 40px;
-  height: 40px;
+  flex: 0 0 40px;
+  min-height: 0;
   padding: 0 8px;
   gap: 6px;
   overflow-x: auto;
@@ -339,6 +338,7 @@
 }
 .editor[data-embedded="true"] :is(.identity, .modes, .tools) { flex: none; }
 .editor[data-embedded="true"] .tools { margin-inline-start: auto; overflow: visible; }
+.editor[data-embedded="true"] .tools > [role="group"] [role="dialog"] { position: fixed; top: 44px; inset-inline-end: 12px; }
 .editor[data-embedded="true"] .body { flex-direction: row; min-height: 0; }
 .editor[data-embedded="true"] .files:not([hidden]) { width: 196px; position: static; }
 .editor[data-embedded="true"] .scrim { display: none; }

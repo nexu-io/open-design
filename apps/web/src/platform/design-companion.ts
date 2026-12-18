@@ -1,9 +1,5 @@
 import { readCloudCommentAnchorMeta, type DesignCommentBatchHandoff } from '../comments/cloud-comment-handoff';
 
-export function standaloneCompanion() {
-  return new URLSearchParams(location.search).get('embedded') === '1';
-}
-
 // Project only the fields needed by Super Agent. Never copy the handoff prompt,
 // arbitrary anchor JSON, author identity or signed preview addresses into chat.
 export function designAttachments(batch: DesignCommentBatchHandoff, apiPrefix: string) {

@@ -1,6 +1,5 @@
 import type { WorkspaceCollabContext } from '@open-design/contracts';
-import { standaloneCompanion } from '../../platform/design-companion';
-import { workbenchHost } from '../../platform/hosted-runtime';
+import { isCompanion, workbenchHost } from '../../platform/hosted-runtime';
 import { isBrowserWorkspace } from '../../collab/workspace-identity';
 import { CloudMemberConsole } from './CloudMemberConsole';
 import { CloudWorkspaceSwitcher } from './CloudWorkspaceSwitcher';
@@ -56,16 +55,14 @@ export function CloudWorkspace({
   const { workspaceId } = actions.context;
   const route = useRoute();
   const host = workbenchHost();
-  const theme = host ? host.theme : route.kind === 'project' && standaloneCompanion() ? 'dark' : undefined;
+  const companion = route.kind === 'project' && isCompanion(host);
+  const theme = host ? host.theme : companion ? 'dark' : undefined;
   useLayoutEffect(() => {
     if (!theme) return;
     const root = document.documentElement;
     const previous = root.dataset.theme;
     root.dataset.theme = theme;
-    return () => {
-      if (previous) root.dataset.theme = previous;
-      else delete root.dataset.theme;
-    };
+    return () => { if (previous) root.dataset.theme = previous; else delete root.dataset.theme; };
   }, [theme]);
   const client = useMemo(() => createDesignCloudClient(workspaceId, undefined, workspaceMemberId ?? undefined), [workspaceId, workspaceMemberId]);
   useEffect(() => {
@@ -76,7 +73,7 @@ export function CloudWorkspace({
   if (route.kind !== 'project') return <Projects {...actions} client={client} />;
   const key = JSON.stringify([workspaceId, workspaceMemberId, route.projectId]);
   return <ProjectSession key={key} projectAuthorizationKey={key} client={client}
-    projectId={route.projectId} fileName={route.fileName} pilotEnabled={pilotEnabled}
+    projectId={route.projectId} fileName={route.fileName} pilotEnabled={pilotEnabled && !companion}
     workspaceRevoked={workspaceRevoked} onUnsavedDraftChange={onUnsavedDraftChange}
     refreshSession={actions.refreshSession} />;
 }

@@ -7,7 +7,7 @@ button[data-odui-component],
   all: revert-layer;
 }
 
-html[data-theme="dark"] {
+:is(html, [data-embedded])[data-theme="dark"] {
   --cloud-bar: #0c0d0e;
   --bg-panel: #141516;
   --cloud-card: #1c1d1f;

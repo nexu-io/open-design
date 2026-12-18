@@ -179,6 +179,7 @@ describe('standalone cloud editor', () => {
   it('preserves a source draft through refresh cancellation and fullscreen changes', async () => {
     setup({}, '/projects/p?embedded=1');
     await openCode();
+    expect(document.documentElement.dataset.theme).toBe('dark');
     fireEvent.change(code(), { target: { value: 'unsaved' } });
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     click('Refresh');
@@ -194,6 +195,7 @@ describe('standalone cloud editor', () => {
   });
 
   it('keeps companion drawers exclusive and falls back to copy without a host', async () => {
+    sessionStorage.setItem('od.pilot.v1:["w","m","p"]', crypto.randomUUID());
     const { requests } = setup({}, '/projects/p?embedded=1', 'en', {}, { workspaceMemberId: 'm', pilotEnabled: true });
     await screen.findByTitle('Preview');
     expect(button('Files').getAttribute('aria-expanded')).toBe('false');
@@ -208,6 +210,7 @@ describe('standalone cloud editor', () => {
     await screen.findByTestId('cloud-comment-handoff-card');
     click('Files');
     expect(screen.queryByTestId('cloud-comment-stream')).toBeNull();
+    sessionStorage.removeItem('od.pilot.v1:["w","m","p"]');
     expect(requests.some(r => r.path.includes('/pilot/'))).toBe(false);
   });
 

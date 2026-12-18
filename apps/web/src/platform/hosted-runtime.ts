@@ -55,6 +55,10 @@ export function workbenchHost(): WorkbenchHost | undefined {
   return runtime;
 }
 
+export function isCompanion(host: WorkbenchHost | undefined) {
+  return host ? !!host.embedded : new URLSearchParams(location.search).get('embedded') === '1';
+}
+
 export function workbenchPathname(): string {
   return runtime ? new URL(runtime.snapshot().href, 'https://workbench.invalid').pathname : window.location.pathname;
 }

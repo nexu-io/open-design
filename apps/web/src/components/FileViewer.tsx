@@ -1,4 +1,4 @@
-import { designAttachments, standaloneCompanion } from '../platform/design-companion';
+import { designAttachments } from '../platform/design-companion';
 import { CloudStudio, type CloudPanel } from './cloud/CloudStudio';
 import { Button as StudioButton } from 'open-design-ui/button';
 import { RiCloseLine, RiDownloadLine } from 'open-design-ui/icons';
@@ -19,7 +19,7 @@ import type { CloudCommentController } from '../comments/useCloudComments';
 import type { CloudProjectContext } from '../collab/cloud-project';
 import type { DesignCloudProjectController, DesignCloudSessionState } from '../providers/design-cloud-controller';
 import { DesignCloudApiError, type DesignVersionRecord } from '../providers/design-cloud-client';
-import { legacyResourcePath, workbenchHost } from '../platform/hosted-runtime';
+import { isCompanion, legacyResourcePath, workbenchHost } from '../platform/hosted-runtime';
 import { validateCommentSaveTarget } from '../comments/validate-save-target';
 import { previewStorageKey, readPreviewStorage, savePreviewStorageMessage } from '../runtime/preview-storage';
 import { commentSelectorsMatch, commentUsesIdentity, ownerCommentNeedsLocation, resolveOwnerCommentAnchor } from '../comments/owner-anchor';
@@ -20868,8 +20868,8 @@ export function CloudFileViewer(props: CloudEditorProps) {
   const [conflict, busy, purged, discard, , , accessRevokedDraft] = editorCopy[locale];
   const revoked = Boolean(state.accessDenied);
   const host = workbenchHost();
-  const companion = host ? !!host.embedded : standaloneCompanion();
-  const [snapshotTheme, setSnapshotTheme] = useState(() => host?.snapshot?.().theme);
+  const companion = isCompanion(host);
+  const [snapshotTheme, setSnapshotTheme] = useState(() => companion && !host?.theme ? host?.snapshot?.().theme : undefined);
   useEffect(() => {
     if (companion && !host?.theme) return host?.subscribe(next => setSnapshotTheme(next.theme));
   }, [companion, host]);
