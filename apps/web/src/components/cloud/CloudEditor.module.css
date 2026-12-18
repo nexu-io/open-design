@@ -344,7 +344,7 @@
   padding: 0 8px;
   gap: 6px;
   overflow-x: auto;
-  background: #141516;
+  background: var(--bg-panel);
 }
 .editor[data-embedded="true"] :is(.identity, .modes, .tools) { flex: none; }
 .editor[data-embedded="true"] .tools { margin-inline-start: auto; overflow: visible; }

@@ -10,7 +10,7 @@ import { ArrowUpFromLine, File, FolderOpen, LayoutTemplate, LogOut, Plus } from 
 import { Button, Divider } from 'open-design-ui';
 import { CloudProjectActions } from './CloudProjectActions';
 import { migrationCopy } from './migration-copy';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../i18n';
 import { navigate, registerNavigationGuard, useRoute } from '../../router';
 import {
@@ -54,6 +54,17 @@ export function CloudWorkspace({
 }) {
   const { workspaceId } = actions.context;
   const route = useRoute();
+  const theme = workbenchHost()?.theme;
+  useLayoutEffect(() => {
+    if (!theme) return;
+    const root = document.documentElement;
+    const previous = root.dataset.theme;
+    root.dataset.theme = theme;
+    return () => {
+      if (previous) root.dataset.theme = previous;
+      else delete root.dataset.theme;
+    };
+  }, [theme]);
   const client = useMemo(() => createDesignCloudClient(workspaceId, undefined, workspaceMemberId ?? undefined), [workspaceId, workspaceMemberId]);
   useEffect(() => {
     if (route.kind === 'project') return;

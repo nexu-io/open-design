@@ -20994,6 +20994,17 @@ export function CloudFileViewer(props: CloudEditorProps) {
     if (companion) host?.onCompanionEvent?.({ type: 'layout', fullscreen: false, collapseNavigation: false });
   }, [companion, host]);
 
+  useEffect(() => {
+    if (!companion || !collapseNavigation) return;
+    host?.onRequestHostSidebarCollapse?.(true);
+    return () => host?.onRequestHostSidebarCollapse?.(false);
+  }, [companion, host, collapseNavigation]);
+  useEffect(() => {
+    if (!companion || !fullscreen) return;
+    host?.onToggleFullscreen?.(true);
+    return () => host?.onToggleFullscreen?.(false);
+  }, [companion, host, fullscreen]);
+
   const showSidePanel = Boolean(
     panel
     && panel !== 'inspect'
@@ -21001,7 +21012,7 @@ export function CloudFileViewer(props: CloudEditorProps) {
     && !(archived && (panel === 'comments' || panel === 'share')),
   );
 
-  return <CloudStudio {...props} embedded={embedded}
+  return <CloudStudio {...props} embedded={embedded} theme={host?.theme}
     onToggleFullscreen={companion ? toggleFullscreen : undefined}
     onReload={() => { if (!controller.mutating) onReload(); }}
     path={path} manifest={manifest} panel={panel} toggle={toggle}
@@ -21070,11 +21081,14 @@ export function CloudFileViewer(props: CloudEditorProps) {
               setAnnotateMode(false);
               onCommentsOpenChange?.(false);
             }}
-            onSendBatchToAi={embedded ? batch => ({
-              handled: host?.onCompanionEvent?.({
-                type: 'attachments', attachments: designAttachments(batch, host.apiPrefix),
-              }) ?? false,
-            }) : onSendBatchToAi}
+            onSendBatchToAi={embedded ? batch => {
+              if (!host) return;
+              const attachments = designAttachments(batch, host.apiPrefix);
+              const handled = host.onSendToSuperAgent
+                ? host.onSendToSuperAgent(attachments) !== false
+                : host.onCompanionEvent?.({ type: 'attachments', attachments }) ?? false;
+              return { handled };
+            } : onSendBatchToAi}
             onLocateComment={row => {
               const targetFilePath = row.filePath || path || '';
               if (!selectFile(targetFilePath)) return;

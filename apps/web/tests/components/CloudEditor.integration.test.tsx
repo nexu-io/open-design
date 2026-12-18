@@ -136,6 +136,33 @@ async function openCode() {
 }
 
 describe('standalone cloud editor', () => {
+  it('injects companion controls locally without a platform frame or gateway', async () => {
+    const onSendToSuperAgent = vi.fn();
+    const onRequestHostSidebarCollapse = vi.fn();
+    const onToggleFullscreen = vi.fn();
+    const host: Partial<hosted.WorkbenchHost> = {
+      apiPrefix: '', embedded: true, theme: 'light', onSendToSuperAgent, onRequestHostSidebarCollapse, onToggleFullscreen,
+      fetch: (input, init) => fetch(input, init), subscribe: () => () => {}, setLeaveGuard: vi.fn(),
+    };
+    vi.spyOn(hosted, 'workbenchHost').mockReturnValue(host as hosted.WorkbenchHost);
+    setup();
+    await screen.findByTitle('Preview');
+    expect(button('Files').closest('[data-embedded]')?.getAttribute('data-theme')).toBe('light');
+    click('Comments');
+    fireEvent.click(await screen.findByText('Send to AI'));
+    expect(onRequestHostSidebarCollapse).toHaveBeenLastCalledWith(true);
+    expect(onSendToSuperAgent.mock.calls[0]?.[0]).toMatchObject([
+      { annotation: { comment: 'Review this', filePath: 'index.html', element: { selector: '#hero' } } },
+    ]);
+    click('More actions');
+    fireEvent.click(await screen.findByText('Fullscreen'));
+    expect(onToggleFullscreen).toHaveBeenLastCalledWith(true);
+    click('Exit fullscreen');
+    expect(onToggleFullscreen).toHaveBeenLastCalledWith(false);
+    click('Close');
+    expect(onRequestHostSidebarCollapse).toHaveBeenLastCalledWith(false);
+  });
+
   it('preserves a source draft through refresh cancellation and fullscreen changes', async () => {
     setup({}, '/projects/p?embedded=1');
     await openCode();

@@ -26,6 +26,7 @@ export type CloudPanel = 'versions' | 'share' | 'export' | 'inspect' | 'comments
 
 type StudioProps = Pick<CloudEditorProps, 'cloud' | 'comments' | 'source' | 'onSourceChange' | 'onReload'> & {
   embedded: boolean;
+  theme?: 'dark' | 'light';
   onToggleFullscreen?: () => void;
   onSelectFile: (path: string) => void | boolean;
   manifest: CloudEditorProps['cloud']['project']['filesManifest'];
@@ -45,7 +46,7 @@ type StudioProps = Pick<CloudEditorProps, 'cloud' | 'comments' | 'source' | 'onS
 const compact = '(max-width: 900px)';
 
 export function CloudStudio({
-  embedded, onToggleFullscreen, onReload, cloud, comments, source, onSourceChange, onSelectFile, manifest, path, panel, toggle,
+  embedded, theme, onToggleFullscreen, onReload, cloud, comments, source, onSourceChange, onSelectFile, manifest, path, panel, toggle,
   annotate, onAnnotate, dirty, pending, revoked, historical, notices, children,
 }: StudioProps) {
   const { t, locale } = useI18n();
@@ -76,7 +77,7 @@ export function CloudStudio({
   const mark = getCloudCommentStreamCopy(locale).annotate;
   const back = t('project.backToProjects');
   const share = t('common.share');
-  return <section className={styles.editor} data-embedded={embedded} data-theme={onToggleFullscreen ? 'dark' : undefined}>
+  return <section className={styles.editor} data-embedded={embedded} data-theme={theme ?? (embedded || onToggleFullscreen ? 'dark' : undefined)}>
     <header className={styles.header}>
       <div className={styles.identity}>
         {!embedded && <Button size="xs" variant="ghost" icon={<RiArrowLeftLine />} title={back} aria-label={back}
