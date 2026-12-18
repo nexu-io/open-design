@@ -341,7 +341,7 @@ describe('CloudDocument visual editing (WP2)', () => {
     expect((screen.getByLabelText('Image path') as HTMLInputElement).value).toMatch(/^assets\/visual-\d+-[a-z0-9-]+\.png$/i);
 
     // Save as new version commits HTML + uploaded PNG atomically in a single saveSnapshot call
-    fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(h.saveSnapshot).toHaveBeenCalledTimes(1));
     const callArg = h.saveSnapshot.mock.calls[0]![0];
     expect(callArg.source).toBe('visual');
@@ -409,15 +409,15 @@ describe('CloudDocument visual editing (WP2)', () => {
     );
 
     await screen.findByTitle('Preview');
-    expect(screen.getByRole('alert')).toHaveTextContent('Project changed externally');
+    expect(screen.getByRole('alert')).toHaveTextContent('Newer version available');
 
     // Overwrite passes remoteHeadRevision as expectedRevision
-    fireEvent.click(screen.getByRole('button', { name: 'Overwrite with my edits' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Overwrite latest' }));
     await waitFor(() => expect(h.saveSnapshot).toHaveBeenCalledTimes(1));
     expect(h.saveSnapshot.mock.calls[0]![0].expectedRevision).toBe('5');
 
-    // Discard & reload latest invokes onReload
-    fireEvent.click(screen.getByRole('button', { name: 'Discard & reload latest' }));
+    // Discard & reload invokes onReload
+    fireEvent.click(screen.getByRole('button', { name: 'Discard & reload' }));
     expect(h.onReload).toHaveBeenCalledTimes(1);
 
     // agentBusy locks editing controls
@@ -441,10 +441,10 @@ describe('CloudDocument visual editing (WP2)', () => {
         />
       </I18nProvider>,
     );
-    expect(screen.getByRole('status')).toHaveTextContent('AI is currently editing this project');
-    expect(screen.getByRole('button', { name: 'Save as new version' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('status')).toHaveTextContent('AI is editing');
+    expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
 
-    // Read-only viewer sees notice and no Save/Discard footer
+    // Read-onlyer sees notice and no Save/Discard footer
     const ro = makeHarness({ canWrite: false });
     rerender(
       <I18nProvider initial="en">
@@ -465,8 +465,8 @@ describe('CloudDocument visual editing (WP2)', () => {
         />
       </I18nProvider>,
     );
-    expect(screen.getByRole('status')).toHaveTextContent('Read-only view');
-    expect(screen.queryByRole('button', { name: 'Save as new version' })).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('Read-only');
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 
   it('remounts iframe cleanly on local Discard and preserves live edits across async stylesheet loads', async () => {
@@ -647,6 +647,7 @@ describe('CloudDocument visual editing (WP2)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Post comment' }));
     await waitFor(() => expect(h.comments.save).toHaveBeenCalledTimes(1));
     expect(capturePreview).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('cloud-annotate-composer')).toBeNull();
     expect((h.comments.save as ReturnType<typeof vi.fn>).mock.calls[0]![5]).toMatchObject({
       previewDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
     });

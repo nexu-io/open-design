@@ -1,3 +1,5 @@
+import { Button } from 'open-design-ui/button';
+import { RiGitForkLine } from 'open-design-ui/icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useI18n, useT } from '../i18n';
 import { cloudLabels } from '../collab/cloud-labels';
@@ -46,10 +48,11 @@ export function CloudForkAction({ client, projectId, sourceVersionId, canFork, c
   }
 
   return <>
-    <button type="button" className={styles.action} data-testid="cloud-fork-project-cta"
-      data-prominent={!canWrite} disabled={pending} aria-busy={pending} onClick={fork}>
-      {cloudLabels[locale][0]}{pending && '…'}
-    </button>
+    <Button type="button" size="xs" variant={canWrite ? 'ghost' : 'primary'}
+      icon={<RiGitForkLine />} title={cloudLabels[locale][0]} aria-label={cloudLabels[locale][0]} data-testid="cloud-fork-project-cta"
+      data-prominent={!canWrite} disabled={pending} aria-busy={pending} onClick={fork} loading={pending}>
+      {!canWrite && 'Fork'}
+    </Button>
     {error && <span className={styles.error} role="alert">{error}</span>}
   </>;
 }

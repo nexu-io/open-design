@@ -1,4 +1,12 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { Input, Select, Textarea } from '@open-design/components';
+import { Breadcrumb, BreadcrumbList, BreadcrumbItem, BreadcrumbPage, BreadcrumbSeparator } from 'open-design-ui/breadcrumb';
+import { Button } from 'open-design-ui/button';
+import {
+  RiAlignCenter, RiAlignLeft, RiAlignRight, RiArrowGoBackLine, RiArrowGoForwardLine,
+  RiArrowUpLine, RiDeleteBinLine, RiUploadLine,
+} from 'open-design-ui/icons';
+import { Slider } from 'open-design-ui/slider';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import {
   cssColorToHex,
   formatVisualColorInput,
@@ -36,6 +44,7 @@ export interface CloudVisualEditPanelProps {
   onRedo: () => void;
   onSave: (overwrite?: boolean) => void;
   onDiscard: () => void;
+  children?: React.ReactNode;
 }
 
 type EditableCssDraftProp =
@@ -93,6 +102,7 @@ export function CloudVisualEditPanel({
   onRedo,
   onSave,
   onDiscard,
+  children,
 }: CloudVisualEditPanelProps) {
   const { locale } = useI18n();
   const copy = getCloudVisualEditCopy(locale);
@@ -129,6 +139,8 @@ export function CloudVisualEditPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected?.selector, selected?.elementId, syncVersion]);
 
+  const opacity = styleDrafts.opacity.trim();
+  const alpha = opacity.endsWith('%') ? Number(opacity.slice(0, -1)) / 100 : Number(opacity || '1');
   const disabled = !writable || saving || agentBusy;
 
   function coalesceFor(field: string): string | undefined {
@@ -200,30 +212,26 @@ export function CloudVisualEditPanel({
         </div>
         {writable && (
           <div className={styles.row}>
-            <button
+            <Button variant="ghost" size="xs"
               type="button"
               aria-label={copy.undo}
-              title={copy.undo}
+              title={copy.undo} icon={<RiArrowGoBackLine />}
               disabled={!canUndo || disabled}
               onClick={onUndo}
-            >
-              ↶
-            </button>
-            <button
+            />
+            <Button variant="ghost" size="xs"
               type="button"
               aria-label={copy.redo}
-              title={copy.redo}
+              title={copy.redo} icon={<RiArrowGoForwardLine />}
               disabled={!canRedo || disabled}
               onClick={onRedo}
-            >
-              ↷
-            </button>
+            />
           </div>
         )}
       </div>
 
       {!writable && (
-        <p className={styles.notice} role="status">{copy.readOnlyNotice}</p>
+        <span className={styles.badge} role="status">{copy.readOnlyNotice}</span>
       )}
 
       {agentBusy && (
@@ -234,21 +242,20 @@ export function CloudVisualEditPanel({
         <div className={styles.conflictBox} role="alert">
           <p>{copy.conflictNotice}</p>
           <div className={styles.row}>
-            <button
+            <Button variant="primary" size="sm"
               type="button"
-              className={styles.primary}
               disabled={disabled}
               onClick={() => onSave(true)}
             >
               {copy.overwrite}
-            </button>
-            <button
+            </Button>
+            <Button variant="ghost" size="xs"
               type="button"
               disabled={saving}
               onClick={onDiscard}
             >
               {copy.discardAndReload}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -263,48 +270,41 @@ export function CloudVisualEditPanel({
               <span className={styles.visualElLabel} title={selected.label}>{selected.label}</span>
             </div>
             {writable && (
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={() => onApplyPatch({ delete: true })}
-              >
-                {copy.deleteEl}
-              </button>
+              <Button variant="ghost" size="xs" icon={<RiDeleteBinLine />}
+                aria-label={copy.deleteEl} title={copy.deleteEl} disabled={disabled}
+                onClick={() => onApplyPatch({ delete: true })} />
             )}
           </div>
 
           {selected.ancestors.length > 0 && (
-            <nav className={styles.visualBreadcrumb} aria-label={copy.hierarchy}>
-              {selected.ancestors.map((anc, idx) => (
-                <span key={`${anc.selector}-${idx}`} className={styles.visualCrumb}>
-                  <button
-                    type="button"
-                    disabled={saving || agentBusy}
-                    onClick={() => onSelectAncestor(anc.selector, anc.elementId)}
-                  >
-                    {anc.label}
-                  </button>
-                  <span aria-hidden="true">›</span>
-                </span>
-              ))}
-              <span className={styles.visualCrumbCurrent}>{selected.tagName}</span>
-              <button
-                type="button"
-                disabled={saving || agentBusy}
+            <Breadcrumb className={styles.visualBreadcrumb} aria-label={copy.hierarchy}>
+              <BreadcrumbList>
+                {selected.ancestors.map((anc, idx) => (
+                  <Fragment key={`${anc.selector}-${idx}`}>
+                    <BreadcrumbItem>
+                      <Button variant="ghost" size="xs" disabled={saving || agentBusy}
+                        title={anc.label} onClick={() => onSelectAncestor(anc.selector, anc.elementId)}>
+                        <span>{anc.label}</span>
+                      </Button>
+                    </BreadcrumbItem>
+                    <BreadcrumbSeparator />
+                  </Fragment>
+                ))}
+                <BreadcrumbItem><BreadcrumbPage>{selected.tagName}</BreadcrumbPage></BreadcrumbItem>
+              </BreadcrumbList>
+              <Button size="xs" variant="ghost" icon={<RiArrowUpLine />} aria-label={copy.selectParent}
+                title={copy.selectParent} disabled={saving || agentBusy}
                 onClick={() => {
                   const parent = selected.ancestors[selected.ancestors.length - 1]!;
                   onSelectAncestor(parent.selector, parent.elementId);
-                }}
-              >
-                ↑ {copy.selectParent}
-              </button>
-            </nav>
+                }} />
+            </Breadcrumb>
           )}
 
           {selected.isTextEditable && !selected.isImage && (
             <label className={styles.visualField}>
               <span>{copy.text}</span>
-              <textarea
+              <Textarea
                 aria-label={copy.text}
                 rows={3}
                 disabled={disabled}
@@ -328,7 +328,7 @@ export function CloudVisualEditPanel({
           {selected.isImage && (
             <div className={styles.visualField}>
               <label htmlFor={imgSrcId}>{copy.imageUrl}</label>
-              <input
+              <Input
                 id={imgSrcId}
                 type="text"
                 disabled={disabled || uploadingImage}
@@ -365,17 +365,17 @@ export function CloudVisualEditPanel({
                       if (f) void handleImageFile(f);
                     }}
                   />
-                  <button
+                  <Button variant="secondary" size="xs" icon={<RiUploadLine />}
                     type="button"
                     disabled={disabled || uploadingImage}
                     onClick={() => fileInputRef.current?.click()}
                   >
                     {uploadingImage ? copy.uploading : copy.uploadImage}
-                  </button>
+                  </Button>
                 </div>
               )}
               <label htmlFor={imgAltId}>{copy.altText}</label>
-              <input
+              <Input
                 id={imgAltId}
                 type="text"
                 disabled={disabled}
@@ -392,7 +392,7 @@ export function CloudVisualEditPanel({
           {selected.isLinkOrButton && (
             <div className={styles.visualField}>
               <label htmlFor={hrefId}>{copy.linkUrl}</label>
-              <input
+              <Input
                 id={hrefId}
                 type="text"
                 disabled={disabled}
@@ -435,7 +435,7 @@ export function CloudVisualEditPanel({
                     onApplyPatch({ color: nextVal }, { coalesceKey: coalesceFor('color') });
                   }}
                 />
-                <input
+                <Input
                   id={colorId}
                   type="text"
                   disabled={disabled}
@@ -460,7 +460,7 @@ export function CloudVisualEditPanel({
                     onApplyPatch({ backgroundColor: nextVal }, { coalesceKey: coalesceFor('backgroundColor') });
                   }}
                 />
-                <input
+                <Input
                   id={bgId}
                   type="text"
                   disabled={disabled}
@@ -471,9 +471,11 @@ export function CloudVisualEditPanel({
               </div>
             </div>
 
+          </div>
+          <div className={styles.visualGrid}>
             <label className={styles.visualField}>
               <span>{copy.fontSize}</span>
-              <input
+              <Input
                 type="text"
                 disabled={disabled}
                 placeholder="16px"
@@ -485,7 +487,7 @@ export function CloudVisualEditPanel({
 
             <label className={styles.visualField}>
               <span>{copy.fontWeight}</span>
-              <select
+              <Select
                 disabled={disabled}
                 value={selected.styles.fontWeight}
                 onChange={e => onApplyPatch({ fontWeight: e.target.value })}
@@ -496,33 +498,31 @@ export function CloudVisualEditPanel({
                 <option value="600">600</option>
                 <option value="700">700</option>
                 <option value="800">800</option>
-              </select>
+              </Select>
             </label>
 
             <div className={`${styles.visualField} ${styles.visualFull}`}>
               <span>{copy.textAlign}</span>
               <div className={styles.row} role="group" aria-label={copy.textAlign}>
                 {([
-                  ['left', copy.alignLeft],
-                  ['center', copy.alignCenter],
-                  ['right', copy.alignRight],
-                ] as const).map(([align, label]) => (
-                  <button
-                    key={align}
+                  ['left', copy.alignLeft, RiAlignLeft],
+                  ['center', copy.alignCenter, RiAlignCenter],
+                  ['right', copy.alignRight, RiAlignRight],
+                ] as const).map(([align, label, Icon]) => (
+                  <Button variant="ghost" size="xs"
+                    key={align} icon={<Icon />} aria-label={label} title={label}
                     type="button"
                     aria-pressed={selected.styles.textAlign === align}
                     disabled={disabled}
                     onClick={() => onApplyPatch({ textAlign: align })}
-                  >
-                    {label}
-                  </button>
+                  />
                 ))}
               </div>
             </div>
 
             <label className={styles.visualField}>
               <span>{copy.lineHeight}</span>
-              <input
+              <Input
                 type="text"
                 disabled={disabled}
                 placeholder="1.5"
@@ -534,7 +534,7 @@ export function CloudVisualEditPanel({
 
             <label className={styles.visualField}>
               <span>{copy.borderRadius}</span>
-              <input
+              <Input
                 type="text"
                 disabled={disabled}
                 placeholder="8px"
@@ -543,22 +543,11 @@ export function CloudVisualEditPanel({
                 onBlur={() => handleCssTextBlur('borderRadius')}
               />
             </label>
-
-            <label className={styles.visualField}>
-              <span>{copy.opacity}</span>
-              <input
-                type="text"
-                disabled={disabled}
-                placeholder="1"
-                value={styleDrafts.opacity}
-                onChange={e => handleCssTextChange('opacity', e.target.value)}
-                onBlur={() => handleCssTextBlur('opacity')}
-              />
-            </label>
-
+          </div>
+          <div className={styles.visualGrid}>
             <label className={styles.visualField}>
               <span>{copy.padding}</span>
-              <input
+              <Input
                 type="text"
                 disabled={disabled}
                 placeholder="12px 16px"
@@ -570,7 +559,7 @@ export function CloudVisualEditPanel({
 
             <label className={styles.visualField}>
               <span>{copy.margin}</span>
-              <input
+              <Input
                 type="text"
                 disabled={disabled}
                 placeholder="0px"
@@ -579,27 +568,39 @@ export function CloudVisualEditPanel({
                 onBlur={() => handleCssTextBlur('margin')}
               />
             </label>
+
+            <div className={styles.visualFull}>
+              <span>{copy.opacity}</span>
+              <div className={styles.opacity}>
+                <Slider label={copy.opacity} min={0} max={100}
+                  value={Number.isFinite(alpha) ? Math.round(Math.min(1, Math.max(0, alpha)) * 100) : 100}
+                  disabled={disabled} onCommit={value => handleCssTextChange('opacity', String(value / 100))} />
+                <Input aria-label={copy.opacity} type="text" disabled={disabled} placeholder="1"
+                  value={styleDrafts.opacity} onChange={e => handleCssTextChange('opacity', e.target.value)}
+                  onBlur={() => handleCssTextBlur('opacity')} />
+              </div>
+            </div>
           </div>
         </div>
       )}
 
+      {children}
       {writable && (
         <div className={styles.visualFooter}>
-          <button
+          <Button variant="ghost" size="xs"
             type="button"
             disabled={!dirty || saving}
             onClick={onDiscard}
           >
             {copy.discard}
-          </button>
-          <button
+          </Button>
+          <Button variant="primary" size="sm"
             type="button"
-            className={styles.primary}
             disabled={!dirty || disabled || conflict}
             onClick={() => onSave(false)}
           >
             {busy ? copy.retrySave : copy.saveVersion}
-          </button>
+          </Button>
         </div>
       )}
     </div>

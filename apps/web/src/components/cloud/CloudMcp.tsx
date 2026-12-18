@@ -1,3 +1,4 @@
+import { Button } from 'open-design-ui/button';
 import type { DesignMcpToken } from '@open-design/contracts';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -18,8 +19,8 @@ export function CloudMcp(props: Props) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   return <>
-    <button type="button" className={actions.action} title={mcpCopy[locale][0]}
-      aria-label={mcpCopy[locale][0]} aria-haspopup="dialog" onClick={() => setOpen(true)}>MCP</button>
+    <Button type="button" size="xs" variant="ghost" title={mcpCopy[locale][0]}
+      aria-label={mcpCopy[locale][0]} aria-haspopup="dialog" onClick={() => setOpen(true)}>MCP</Button>
     {open && createPortal(<Manager {...props} close={close} />, document.body)}
   </>;
 }

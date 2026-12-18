@@ -1,3 +1,8 @@
+import { Textarea } from '@open-design/components';
+import { Button } from 'open-design-ui/button';
+import { RiAddLine, RiArrowUpLine, RiCloseLine, RiDeleteBinLine, RiPencilLine, RiSparklingLine } from 'open-design-ui/icons';
+import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from 'open-design-ui/popover';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import type { DesignCommentRecord } from '../providers/design-cloud-client';
@@ -61,8 +66,7 @@ export function CloudCommentStream({
   const [draft, setDraft] = useState('');
   const [sendingAi, setSendingAi] = useState(false);
   const [handoff, setHandoff] = useState<DesignCommentBatchHandoff | null>(null);
-  const [copiedPrompt, setCopiedPrompt] = useState(false);
-  const [expandedPreview, setExpandedPreview] = useState<{ url: string; label: string; failed?: boolean } | null>(null);
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [failedPreviews, setFailedPreviews] = useState<Set<string>>(() => new Set());
   const [actionError, setActionError] = useState('');
 
@@ -74,8 +78,7 @@ export function CloudCommentStream({
     setEditingId(undefined);
     setDraft('');
     setHandoff(null);
-    setCopiedPrompt(false);
-    setExpandedPreview(null);
+    setCopyState('idle');
     setFailedPreviews(new Set());
     setActionError('');
   }, [projectId]);
@@ -186,14 +189,14 @@ export function CloudCommentStream({
     }
   }
 
-  async function handleSendSelectedToAi() {
-    if (!rows || selectedIds.size === 0 || sendingAi || !canHandOff) return;
+  async function handleSendSelectedToAi(ids = selectedIds) {
+    if (!rows || ids.size === 0 || comments.pending || sendingAi || !canHandOff) return;
     const payload = buildDesignCommentBatchHandoff({
       workspaceId: comments.workspaceId ?? workspaceId,
       projectId,
       projectRevision: headRevision,
       comments: rows,
-      selectedIds,
+      selectedIds: ids,
       client: {
         buildCommentPreviewUrl: (pid, cid) =>
           comments.getPreviewUrl({ projectId: pid, commentId: cid }) ?? '',
@@ -202,7 +205,7 @@ export function CloudCommentStream({
     if (!payload) return;
     setSendingAi(true);
     setActionError('');
-    setCopiedPrompt(false);
+    setCopyState('idle');
     try {
       if (onSendBatchToAi) {
         const result = await onSendBatchToAi(payload);
@@ -243,9 +246,9 @@ export function CloudCommentStream({
     if (!handoff) return;
     try {
       await navigator.clipboard.writeText(handoff.prompt);
-      setCopiedPrompt(true);
+      setCopyState('copied');
     } catch {
-      setCopiedPrompt(false);
+      setCopyState('failed');
     }
   }
 
@@ -270,14 +273,12 @@ export function CloudCommentStream({
         <strong>{copy.title} ({counts.all})</strong>
         <div className={editorStyles.row}>
           {onStartAnnotate && comments.canComment && (
-            <button type="button" onClick={onStartAnnotate}>
-              + {copy.annotate}
-            </button>
+            <Button size="xs" variant="ghost" icon={<RiAddLine />} aria-label={copy.annotate}
+              title={copy.annotate} onClick={onStartAnnotate} />
           )}
           {onClose && (
-            <button type="button" onClick={onClose}>
-              {t('common.close')}
-            </button>
+            <Button size="xs" variant="ghost" icon={<RiCloseLine />} aria-label={t('common.close')}
+              title={t('common.close')} onClick={onClose} />
           )}
         </div>
       </div>
@@ -286,23 +287,15 @@ export function CloudCommentStream({
         <p className={editorStyles.notice} role="status">{copy.agentBusyNotice}</p>
       )}
 
-      <div className={editorStyles.row} role="tablist" aria-label={copy.title}>
-        {([
-          ['open', `${copy.filterOpen} (${counts.open})`],
-          ['resolved', `${copy.filterResolved} (${counts.resolved})`],
-          ['all', `${copy.filterAll} (${counts.all})`],
-        ] as const).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={filter === key}
-            onClick={() => handleSelectFilter(key)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs value={filter} variant="line" size="mini" onValueChange={value => {
+        if (value === 'all' || value === 'open' || value === 'resolved') handleSelectFilter(value);
+      }}>
+        <TabsList aria-label={copy.title}>
+          <TabsTrigger value="all">{copy.filterAll} ({counts.all})</TabsTrigger>
+          <TabsTrigger value="open">{copy.filterOpen} ({counts.open})</TabsTrigger>
+          <TabsTrigger value="resolved">{copy.filterResolved} ({counts.resolved})</TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {canWrite && selectableOpenRows.length > 0 && filter !== 'resolved' && (
         <div className={editorStyles.commentBatchHeader}>
@@ -324,7 +317,7 @@ export function CloudCommentStream({
       {!rows && (
         <p className={editorStyles.visualEmpty}>
           {comments.error ? (
-            <button type="button" onClick={() => void comments.refresh()}>{t('preview.retry')}</button>
+            <Button size="xs" variant="ghost" type="button" onClick={() => void comments.refresh()}>{t('preview.retry')}</Button>
           ) : t('common.loading')}
         </p>
       )}
@@ -333,26 +326,6 @@ export function CloudCommentStream({
         <p className={editorStyles.visualEmpty}>
           {rows.length === 0 ? t('chat.comments.emptySaved') : copy.emptyFilter}
         </p>
-      )}
-
-      {expandedPreview && (
-        <div className={editorStyles.commentPreviewModal} role="region" aria-label={expandedPreview.label}>
-          <div className={editorStyles.visualHeader}>
-            <small>{expandedPreview.label}</small>
-            <button type="button" onClick={() => setExpandedPreview(null)}>
-              {copy.closePreview}
-            </button>
-          </div>
-          {expandedPreview.failed ? (
-            <small className={editorStyles.commentStaleHint}>{copy.previewUnavailable}</small>
-          ) : (
-            <img
-              src={expandedPreview.url}
-              alt={expandedPreview.label}
-              onError={() => setExpandedPreview(prev => (prev ? { ...prev, failed: true } : null))}
-            />
-          )}
-        </div>
       )}
 
       <div className={editorStyles.commentList}>
@@ -408,7 +381,7 @@ export function CloudCommentStream({
                   <span
                     className={editorStyles.badgeStale}
                     data-testid="comment-stale-badge"
-                    title={copy.staleAnchorHint}
+                    title={brokenOnCanvas ? copy.staleAnchorHint : copy.staleBadge}
                   >
                     {copy.staleBadge}
                   </span>
@@ -419,7 +392,7 @@ export function CloudCommentStream({
                 <span>{row.filePath ? <bdi>{row.filePath}</bdi> : copy.projectNote}</span>
                 {meta.label && <span className={editorStyles.commentAnchorTag}>{meta.label}</span>}
                 {canLocate && (
-                  <button
+                  <Button size="xs" variant="ghost"
                     type="button"
                     className={editorStyles.commentTinyBtn}
                     onClick={e => {
@@ -428,7 +401,7 @@ export function CloudCommentStream({
                     }}
                   >
                     {copy.locateOnCanvas}
-                  </button>
+                  </Button>
                 )}
               </div>
 
@@ -442,29 +415,40 @@ export function CloudCommentStream({
                 previewFailed ? (
                   <small className={editorStyles.commentMeta}>{copy.previewUnavailable}</small>
                 ) : (
-                  <button
-                    type="button"
-                    className={editorStyles.commentThumbBtn}
-                    onClick={e => {
-                      e.stopPropagation();
-                      setExpandedPreview({ url: previewUrl, label: meta.label || row.filePath || copy.previewAlt });
-                    }}
-                  >
-                    <img
-                      src={previewUrl}
-                      alt={copy.previewAlt}
-                      loading="lazy"
-                      onError={() => {
-                        setFailedPreviews(prev => new Set(prev).add(row.commentId));
-                      }}
-                    />
-                  </button>
+                  <Popover>
+                    <PopoverTrigger render={<Button variant="plain" className={editorStyles.commentThumbBtn} />}
+                      onClick={event => event.stopPropagation()}>
+                      <img src={previewUrl} alt={copy.previewAlt} loading="lazy"
+                        onError={() => setFailedPreviews(prev => new Set(prev).add(row.commentId))} />
+                    </PopoverTrigger>
+                    <PopoverContent container={containerRef} placement="left" className={editorStyles.commentPreviewModal}
+                      collisionPadding={{ top: 64, right: 12, bottom: 12, left: 12 }}
+                      aria-label={copy.previewAlt} onClick={event => event.stopPropagation()}>
+                      <div className={editorStyles.visualHeader}>
+                        <bdi>{meta.label || row.filePath || copy.previewAlt}</bdi>
+                        <PopoverClose render={<Button size="xs" variant="ghost" icon={<RiCloseLine />}
+                          aria-label={copy.closePreview} />} />
+                      </div>
+                      <img src={previewUrl} alt={copy.previewAlt}
+                        onError={() => setFailedPreviews(prev => new Set(prev).add(row.commentId))} />
+                    </PopoverContent>
+                  </Popover>
                 )
               )}
 
-              {row.canManage === true && !editingId && (
-                <div className={editorStyles.row}>
-                  <button
+              <div className={editorStyles.row}>
+                {canWrite && row.status !== 'resolved' && selectedIds.size === 0 && (
+                  <Button size="xs" variant="secondary" icon={<RiSparklingLine />}
+                    disabled={sendingAi || comments.pending || !canHandOff}
+                    onClick={event => {
+                      event.stopPropagation();
+                      void handleSendSelectedToAi(new Set([row.commentId]));
+                    }}>
+                    {copy.sendOne}
+                  </Button>
+                )}
+                {row.canManage === true && !editingId && <>
+                  <Button size="xs" variant="ghost" icon={<RiPencilLine />} title={t('common.edit')} aria-label={t('common.edit')}
                     type="button"
                     disabled={comments.pending || Boolean(draft)}
                     onClick={e => {
@@ -472,11 +456,9 @@ export function CloudCommentStream({
                       setEditingId(row.commentId);
                       setDraft(row.body);
                     }}
-                  >
-                    {t('common.edit')}
-                  </button>
+                  />
                   {row.status !== 'resolved' && (
-                    <button
+                    <Button size="xs" variant="ghost"
                       type="button"
                       disabled={comments.pending}
                       onClick={e => {
@@ -485,10 +467,10 @@ export function CloudCommentStream({
                       }}
                     >
                       {copy.resolve}
-                    </button>
+                    </Button>
                   )}
                   {row.status !== 'open' && (
-                    <button
+                    <Button size="xs" variant="ghost"
                       type="button"
                       disabled={comments.pending}
                       onClick={e => {
@@ -497,61 +479,61 @@ export function CloudCommentStream({
                       }}
                     >
                       {copy.reopen}
-                    </button>
+                    </Button>
                   )}
-                  <button
+                  <Button size="xs" variant="ghost" icon={<RiDeleteBinLine />} title={t('common.delete')} aria-label={t('common.delete')}
                     type="button"
                     disabled={comments.pending}
                     onClick={e => {
                       e.stopPropagation();
                       void comments.mutate(row.commentId, 'delete');
                     }}
-                  >
-                    {t('common.delete')}
-                  </button>
-                </div>
-              )}
+                  />
+                </>}
+              </div>
             </article>
           );
         })}
       </div>
 
-      {handoff && (
+      {handoff && canWrite && (
         <div className={editorStyles.handoffCard} role="status" data-testid="cloud-comment-handoff-card">
           <strong>{copy.handoffReadyTitle(handoff.commentIds.length)}</strong>
-          <pre className={editorStyles.handoffPrompt}>{handoff.prompt}</pre>
+          {copyState === 'failed' && <>
+            <span role="alert">{t('useEverywhere.copyFailed')}</span>
+            <Textarea readOnly rows={3} aria-label={copy.copyPrompt} value={handoff.prompt}
+              onFocus={event => event.currentTarget.select()} />
+          </>}
           <div className={editorStyles.row}>
-            <button type="button" onClick={() => void handleCopyPrompt()}>
-              {copiedPrompt ? copy.copiedPrompt : copy.copyPrompt}
-            </button>
+            <Button size="xs" variant="ghost" type="button" onClick={() => void handleCopyPrompt()}>
+              {copyState === 'copied' ? copy.copiedPrompt : copy.copyPrompt}
+            </Button>
             {manageableHandoffCount > 0 && (
-              <button
+              <Button size="xs" variant="primary"
                 type="button"
-                className={editorStyles.primary}
                 disabled={!canHandOff || comments.pending}
                 onClick={() => void handleMarkHandoffPendingReview()}
               >
                 {copy.markPendingReview}
-              </button>
+              </Button>
             )}
-            <button type="button" onClick={() => setHandoff(null)}>
+            <Button size="xs" variant="ghost" type="button" onClick={() => setHandoff(null)}>
               {copy.cancel}
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
-      {canWrite && selectableOpenRows.length > 0 && (
+      {canWrite && selectedIds.size > 0 && (
         <div className={editorStyles.visualFooter}>
-          <button
+          <Button size="xs" variant="primary"
             type="button"
-            className={editorStyles.primary}
             data-testid="cloud-comments-send-to-ai"
-            disabled={selectedIds.size === 0 || sendingAi || Boolean(comments.pending) || !canHandOff}
+            disabled={sendingAi || Boolean(comments.pending) || !canHandOff}
             onClick={() => void handleSendSelectedToAi()}
           >
             {sendingAi ? copy.sendingToAi : copy.sendToAi(selectedIds.size)}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -563,7 +545,7 @@ export function CloudCommentStream({
             void handleSubmitNote();
           }}
         >
-          <textarea
+          <Textarea
             aria-label={t('chat.tabComments')}
             placeholder={copy.commentPlaceholder}
             rows={2}
@@ -573,11 +555,10 @@ export function CloudCommentStream({
             onChange={event => setDraft(event.target.value)}
           />
           <div className={editorStyles.row}>
-            <button type="submit" disabled={comments.pending || !draft.trim()}>
-              {t('common.save')}
-            </button>
+            <Button size="xs" variant="primary" type="submit" disabled={comments.pending || !draft.trim()}
+              icon={<RiArrowUpLine />} title={t('common.save')} aria-label={t('common.save')} />
             {editingId && (
-              <button
+              <Button size="xs" variant="ghost"
                 type="button"
                 disabled={comments.pending}
                 onClick={() => {
@@ -586,7 +567,7 @@ export function CloudCommentStream({
                 }}
               >
                 {copy.cancel}
-              </button>
+              </Button>
             )}
           </div>
         </form>

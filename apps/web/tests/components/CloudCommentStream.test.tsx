@@ -124,10 +124,17 @@ describe('CloudCommentStream & container-scoped CloudComments (WP3)', () => {
 
     // Stale / broken anchor comment keeps its preview thumbnail and shows Earlier version badge + hint
     expect(screen.getAllByTestId('comment-stale-badge')).toHaveLength(2);
-    expect(screen.getByText(/Anchor not found in current version/)).toBeTruthy();
+    expect(screen.getByText(/Element missing/)).toBeTruthy();
     const thumbs = screen.getAllByAltText('Comment snapshot preview') as HTMLImageElement[];
     expect(thumbs).toHaveLength(2);
     expect(thumbs[1]!.getAttribute('src')).toBe('/api/design/projects/proj-1/comments/c-2/preview?workspaceId=ws-1');
+
+    fireEvent.click(thumbs[1]!);
+    const snapshot = await screen.findByRole('dialog', { name: 'Comment snapshot preview' });
+    expect(snapshot.closest('[data-testid="cloud-comment-stream"]')).toBeTruthy();
+    expect(snapshot.querySelector('img')?.src).toBe(thumbs[1]!.src);
+    fireEvent.click(screen.getByRole('button', { name: 'Close preview' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     // Locate button only shown for non-broken element anchor (c-1)
     const locateBtns = screen.getAllByRole('button', { name: 'Locate' });
@@ -216,12 +223,15 @@ describe('CloudCommentStream & container-scoped CloudComments (WP3)', () => {
 
     // agentBusy disables Send to AI and displays notice
     rerender(<Harness canWrite={true} agentBusy={true} />);
-    expect(screen.getByText(/AI is currently editing/i)).toBeTruthy();
+    expect(screen.getByText(/AI is editing/i)).toBeTruthy();
     expect(screen.getByTestId('cloud-comments-send-to-ai').hasAttribute('disabled')).toBe(true);
 
     // Read-only viewer hides checkboxes and Send to AI button
     rerender(<Harness canWrite={false} agentBusy={false} />);
     expect(screen.queryByTestId('cloud-comments-send-to-ai')).toBeNull();
+    expect(screen.queryByTestId('cloud-comment-handoff-card')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send to AI' })).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
 
     // Deleted-while-editing recovers cleanly instead of locking UI
     rerender(<Harness canWrite={true} agentBusy={false} />);
@@ -290,6 +300,35 @@ describe('CloudCommentStream & container-scoped CloudComments (WP3)', () => {
     }));
   });
 
+  it('hands off one open comment directly and keeps the prompt accessible if clipboard access fails', async () => {
+    const client = {
+      listComments: vi.fn().mockResolvedValue([makeRow({ commentId: 'a' }), makeRow({ commentId: 'b' })]),
+      createComment: vi.fn(), updateComment: vi.fn(), deleteComment: vi.fn(),
+    };
+    const { result } = renderHook(() => useCloudComments({ client, projectId: 'proj-1', canComment: true }));
+    await waitFor(() => expect(result.current.comments).toHaveLength(2));
+    const onSendBatchToAi = vi.fn().mockResolvedValue({ handled: false });
+    render(<I18nProvider initial="en">
+      <CloudCommentStream comments={result.current} workspaceId="ws-1" projectId="proj-1"
+        headRevision="2" canWrite onSendBatchToAi={onSendBatchToAi} />
+    </I18nProvider>);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Send to AI' })[1]!);
+    const copy = await screen.findByRole('button', { name: 'Copy prompt' });
+    expect(onSendBatchToAi).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ commentIds: ['b'] }));
+    const writeText = vi.fn().mockRejectedValue(new Error('denied'));
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    try {
+      fireEvent.click(copy);
+      const fallback = await screen.findByRole('textbox', { name: 'Copy prompt' }) as HTMLTextAreaElement;
+      expect(fallback.readOnly).toBe(true);
+      expect(fallback.value).toBe(onSendBatchToAi.mock.calls[0]![0].prompt);
+      expect(writeText).toHaveBeenCalledExactlyOnceWith(fallback.value);
+      expect(client.updateComment).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('CloudComments avoids document.body Portal and keeps accessible name Comments while showing count', async () => {
     const row1 = makeRow({ commentId: 'c-1' });
     const client = {
@@ -308,7 +347,7 @@ describe('CloudCommentStream & container-scoped CloudComments (WP3)', () => {
       </I18nProvider>,
     );
     const trigger = screen.getByRole('button', { name: 'Comments' });
-    expect(trigger.textContent).toContain('(1)');
+    expect(trigger.textContent).toBe('1');
     fireEvent.click(trigger);
     expect(onOpenStream).toHaveBeenCalledTimes(1);
     expect(document.body.querySelector('dialog')).toBeNull();

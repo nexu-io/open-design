@@ -1,3 +1,5 @@
+import { Button } from 'open-design-ui/button';
+import { RiLockLine, RiTeamLine } from 'open-design-ui/icons';
 import { useEffect, useState } from 'react';
 import { CloudForkAction } from '../components/AppChromeHeader';
 import type { CloudCommentController } from '../comments/useCloudComments';
@@ -46,11 +48,12 @@ export function CloudProjectActions({
     {project.mcpEnabled && project.isOwner && client.workspaceMemberId === project.ownerMemberId &&
       <CloudMcp key={JSON.stringify([client.workspaceId, client.workspaceMemberId, projectId])}
         client={client} projectId={projectId} writable={!access.viewerOnly} />}
-    {access.canChangeVisibility && <button type="button" className={styles.action} disabled={pending}
+    {access.canChangeVisibility && <Button type="button" variant="ghost" size="xs"
+      icon={visibility === 'team' ? <RiTeamLine /> : <RiLockLine />} disabled={pending}
       role="switch" aria-checked={visibility === 'team'} aria-label={t('pluginsView.tab.team')}
       onClick={toggleVisibility}>
       {visibility === 'team' ? t('pluginsView.tab.team') : cloudLabels[locale][1]}
-    </button>}
+    </Button>}
     {error && <span role="alert" className={styles.error}>{error}</span>}
     {project.projectMode !== 'archived' && (
       <CloudComments {...comments} onOpenStream={onOpenComments} streamOpen={commentsOpen} />

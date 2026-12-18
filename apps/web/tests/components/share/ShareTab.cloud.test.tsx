@@ -83,14 +83,14 @@ it('updates an outdated snapshot, rotates its link and pauses even without a sep
   await click('Update shared version');
   expect(client.updatePublication).toHaveBeenCalledWith('p1', { ...request, versionId: 'v2' });
   expect(await screen.findByText('rev-2')).toHaveTextContent('rev-2');
-  expect(screen.getByText(/Generation 2/)).toBeVisible();
+  expect(screen.getByTitle('Generation 2')).toBeVisible();
   expect(screen.queryByText('fileViewer.shareUpdateHint')).toBeNull();
   await click('Reset link');
   expect(client.rotatePublication).toHaveBeenCalledWith('p1', request);
   expect(await screen.findByText(rotated.url)).toBeVisible();
   await click('Pause sharing');
   expect(client.stopPublication).toHaveBeenCalledWith('p1', request);
-  expect(await screen.findByText(/410.*reserved/)).toBeVisible();
+  expect(await screen.findByText(/Sharing is paused.*reserved/)).toBeVisible();
   expect(screen.queryByText(rotated.url)).toBeNull();
 });
 
@@ -99,7 +99,7 @@ it('allows emergency stop in a frozen workspace without granting publish actions
   render(<ShareTab {...props} />);
   await click('Pause sharing');
   expect(client.stopPublication).toHaveBeenCalledOnce();
-  expect(await screen.findByText(/410/)).toBeVisible();
+  expect(await screen.findByText(/Sharing is paused.*reserved/)).toBeVisible();
   expect(screen.queryAllByRole('button')).toHaveLength(0);
 });
 
@@ -121,7 +121,8 @@ it('explains unpublished restrictions in the selected locale', async () => {
 
 it.each(LOCALES)('has localized actions and paused copy for %s', locale => {
   const labels = cloudShareCopy(locale);
-  expect(labels.paused).toContain('410');
+  expect(labels.paused.trim()).toBeTruthy();
+  expect(labels.paused).not.toContain('410');
   if (locale !== 'en') expect(labels.update).not.toEqual(cloudShareCopy('en').update);
 });
 

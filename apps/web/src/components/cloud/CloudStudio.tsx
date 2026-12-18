@@ -1,0 +1,138 @@
+// The hosted frame loads the app without the Next layout.
+import 'open-design-ui/styles.css';
+import { Button } from 'open-design-ui/button';
+import { Divider } from 'open-design-ui/divider';
+import {
+  RiArrowLeftLine, RiChatNewLine, RiCodeLine, RiDownloadLine, RiEyeLine,
+  RiFileCodeLine, RiFileTextLine, RiHistoryLine, RiImageLine, RiPencilLine,
+  RiShareLine, RiSidebarFoldLine, RiSidebarUnfoldLine,
+} from 'open-design-ui/icons';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { CloudProjectActions } from '../../collab/CloudProjectActions';
+import { cloudProjectAccess } from '../../collab/cloud-project';
+import { getCloudCommentStreamCopy } from '../../comments/cloud-comments-copy';
+import { useI18n } from '../../i18n';
+import { navigate } from '../../router';
+import { CloudForkAction } from '../AppChromeHeader';
+import type { CloudEditorProps } from '../FileViewer';
+import { CloudPilotSlot } from './CloudPilot';
+import { getCloudVisualEditCopy } from './visual-edit-copy';
+import styles from './CloudEditor.module.css';
+
+export type CloudPanel = 'versions' | 'share' | 'export' | 'inspect' | 'comments';
+
+type StudioProps = Pick<CloudEditorProps, 'cloud' | 'comments' | 'source' | 'onSourceChange'> & {
+  onSelectFile: (path: string) => void | boolean;
+  manifest: CloudEditorProps['cloud']['project']['filesManifest'];
+  path?: string;
+  panel?: CloudPanel;
+  toggle: (panel: CloudPanel) => void;
+  annotate: boolean;
+  onAnnotate?: () => void;
+  dirty: boolean;
+  pending: boolean;
+  revoked: boolean;
+  historical: boolean;
+  notices: ReactNode;
+  children: ReactNode;
+};
+
+const compact = '(max-width: 900px)';
+
+export function CloudStudio({
+  cloud, comments, source, onSourceChange, onSelectFile, manifest, path, panel, toggle,
+  annotate, onAnnotate, dirty, pending, revoked, historical, notices, children,
+}: StudioProps) {
+  const { t, locale } = useI18n();
+  const { project, client, onForkSuccess } = cloud;
+  const access = cloudProjectAccess(project);
+  const archived = project.projectMode === 'archived';
+  const fileId = useId();
+  const [filesOpen, setFilesOpen] = useState(true);
+  useEffect(() => {
+    const media = window.matchMedia?.(compact);
+    if (!media) return;
+    const sync = () => setFilesOpen(!media.matches);
+    sync();
+    media.addEventListener?.('change', sync);
+    return () => media.removeEventListener?.('change', sync);
+  }, []);
+  function closeDrawer() {
+    if (window.matchMedia?.(compact).matches) setFilesOpen(false);
+  }
+
+  const filesLabel = t('settings.skillsFiles');
+  const edit = getCloudVisualEditCopy(locale).title;
+  const mark = getCloudCommentStreamCopy(locale).annotate;
+  const back = t('project.backToProjects');
+  const share = t('common.share');
+  return <section className={styles.editor}>
+    <header className={styles.header}>
+      <div className={styles.identity}>
+        <Button size="xs" variant="ghost" icon={<RiArrowLeftLine />} title={back} aria-label={back}
+          onClick={() => navigate({ kind: 'home', view: 'projects' })} />
+        <Button size="xs" variant="ghost" icon={filesOpen ? <RiSidebarFoldLine /> : <RiSidebarUnfoldLine />}
+          aria-expanded={filesOpen} aria-controls={fileId} aria-label={filesLabel} title={filesLabel}
+          onClick={() => setFilesOpen(open => !open)} />
+        <strong dir="auto" title={project.title}>{project.title}</strong>
+        {dirty && <span className={styles.dirty} title={t('sketch.tooltipDirty')} aria-label={t('sketch.tooltipDirty')} />}
+      </div>
+      <Tabs className={styles.modes} size="small" variant="capsule" value={source ? 'source' : 'preview'}
+        onValueChange={value => { closeDrawer(); onSourceChange(value === 'source'); }}>
+        <TabsList aria-label={project.title}>
+          <TabsTrigger value="preview" icon={<RiEyeLine />}>{t('common.preview')}</TabsTrigger>
+          <TabsTrigger value="source" icon={<RiCodeLine />}>{t('fileViewer.source')}</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <div className={styles.tools} onClick={closeDrawer}>
+        {!archived && path && /\.html?$/i.test(path) && <>
+          <Button size="xs" variant="ghost" icon={<RiPencilLine />} title={edit} aria-label={edit}
+            aria-pressed={panel === 'inspect' && !source}
+            onClick={() => {
+              onSourceChange(false);
+              if (!source || panel !== 'inspect') toggle('inspect');
+            }} />
+          {onAnnotate && <Button size="xs" variant="ghost" icon={<RiChatNewLine />} title={mark} aria-label={mark}
+            data-testid="cloud-annotate-toggle" aria-pressed={annotate} onClick={onAnnotate} />}
+          <Divider orientation="vertical" />
+        </>}
+        {!revoked && <CloudProjectActions {...cloud} header comments={comments}
+          commentsOpen={panel === 'comments'} onOpenComments={() => toggle('comments')} />}
+        {([
+          ['versions', t('fileViewer.versions.title'), RiHistoryLine],
+          ['export', t('pluginsHome.facet.export'), RiDownloadLine],
+        ] as const).map(([key, label, Icon]) => (
+          <Button key={key} size="xs" variant="ghost" icon={<Icon />} title={label} aria-label={label}
+            disabled={revoked} aria-pressed={panel === key} onClick={() => toggle(key)} />
+        ))}
+        {!archived && !revoked && <CloudForkAction key={project.projectId} client={client}
+          projectId={project.projectId} sourceVersionId={project.currentVersionId} canFork={access.canFork}
+          canWrite={!access.viewerOnly} onForkSuccess={onForkSuccess} />}
+        {!archived && <Button size="sm" variant={access.viewerOnly && access.canFork ? 'secondary' : 'primary'}
+          icon={<RiShareLine />} disabled={revoked} aria-pressed={panel === 'share'}
+          onClick={() => toggle('share')}>{share}</Button>}
+      </div>
+    </header>
+    {notices}
+    <div className={styles.body}>
+      <aside id={fileId} hidden={!filesOpen} className={styles.files} aria-label={filesLabel}>
+        <strong>{filesLabel}</strong>
+        <nav aria-label={filesLabel}>
+          {manifest.map(file => {
+            const Icon = file.contentType?.startsWith('image/') ? RiImageLine
+              : /\.(html?|css|js|json)$/i.test(file.path) ? RiFileCodeLine : RiFileTextLine;
+            return <Button key={file.path} size="sm" variant="ghost" icon={<Icon />}
+              aria-current={file.path === path ? 'page' : undefined} disabled={revoked || pending}
+              title={file.path} onClick={() => { if (onSelectFile(file.path) !== false) closeDrawer(); }}>
+              <bdi>{file.path}{archived && ` · ${file.sizeBytes} B · ${file.contentType || 'application/octet-stream'}`}</bdi>
+            </Button>;
+          })}
+        </nav>
+        {path && !historical && !revoked && !access.viewerOnly && <CloudPilotSlot />}
+      </aside>
+      {filesOpen && <div className={styles.scrim} onClick={closeDrawer} />}
+      {children}
+    </div>
+  </section>;
+}
