@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { hashed } from '../helpers/chat-mirror-cascade';
 import { CloudDocument } from '../../src/components/cloud/CloudDocument';
+import styles from '../../src/components/cloud/CloudEditor.module.css';
 import { I18nProvider } from '../../src/i18n';
 import {
   DesignCloudApiError,
@@ -676,6 +680,15 @@ describe('CloudDocument visual editing (WP2)', () => {
     // Composer stays hidden while actively dragging (zero layout shift!)
     expect(screen.queryByTestId('cloud-annotate-composer')).toBeNull();
     fireEvent.pointerUp(svg, { clientX: 250, clientY: 180, pointerId: 1 });
+    // OPEND-7723: model the light-theme ghost ink restored by cloud-ui.css's later
+    // revert-layer reset. jsdom does not apply cascade layers.
+    const css = readFileSync(resolve(__dirname, '../../src/components/cloud/CloudEditor.module.css'), 'utf8');
+    render(<style>{hashed(css, styles) + '\nbutton[data-odui-component] { color: #121212; }'}</style>);
+    const tools = screen.getByTestId('cloud-annotate-toolbar').querySelectorAll('button');
+    expect(tools).toHaveLength(4);
+    for (const tool of tools) expect(getComputedStyle(tool).color).toBe('rgb(255, 255, 255)');
+    expect(getComputedStyle(screen.getByRole('button', { name: 'Box' })).backgroundColor)
+      .not.toBe(getComputedStyle(screen.getByRole('button', { name: 'Draw' })).backgroundColor);
     expect(screen.getByLabelText('New canvas comment')).toHaveValue('');
     fireEvent.change(await screen.findByLabelText('New canvas comment'), { target: { value: 'Tighten card padding' } });
     fireEvent.click(screen.getByRole('button', { name: 'Post comment' }));

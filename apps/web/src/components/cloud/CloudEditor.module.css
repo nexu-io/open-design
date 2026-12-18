@@ -263,8 +263,10 @@
 }
 .annotateBar { top: 12px; padding: 5px; width: max-content; max-width: 98%; background: #181818ee; border-radius: 22px; }
 .annotateBar .row { gap: 2px; justify-content: center; }
-.annotateBar button { color: white; font-size: 12px; padding-inline: 9px; }
-.annotateBar button:hover, .annotateBar button[aria-pressed=true] { background: #ffffff36; color: white; }
+/* Keep the dark toolbar's ink above cloud-ui.css's button reset in either load order. */
+.annotateBar .row button { color: white; background: transparent; font-size: 12px; padding-inline: 9px; }
+.annotateBar .row button:hover { background: #ffffff1a; }
+.annotateBar .row button[aria-pressed=true] { background: #ffffff40; }
 .annotateOverlay { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; cursor: crosshair; touch-action: none; }
 .annotateComposer {
   width: min(320px, 95%);
