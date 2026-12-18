@@ -67,7 +67,9 @@ const VELA_VIDEO_SUBMIT_TIMEOUT_MS = 330_000;
 const DEFAULT_VELA_VIDEO_POLL_COMMAND_TIMEOUT_MS = 90_000;
 const DEFAULT_VELA_VIDEO_POLL_INTERVAL_MS = 5_000;
 const DEFAULT_VELA_VIDEO_TOTAL_TIMEOUT_MS = 15 * 60_000;
-const VELA_MAX_INPUT_IMAGES = 5;
+// Fallback only for video models whose catalogue entry omits max_input_images;
+// image and video limits normally come from the live capabilities.
+const VELA_FALLBACK_VIDEO_MAX_INPUT_IMAGES = 5;
 const VELA_VIDEO_RATIOS = new Set(['16:9', '9:16', '1:1']);
 
 /** The installed local media runtime predates Vela's media command surface. */
@@ -140,14 +142,6 @@ async function readNonEmptyOutput(outputPath: string, label: string): Promise<Bu
     throw new Error(`Vela ${label} wrote an empty output file`);
   }
   return readFile(outputPath);
-}
-
-function assertInputImageCount(imageRefs: VelaMediaImageRef[]): void {
-  if (imageRefs.length > VELA_MAX_INPUT_IMAGES) {
-    throw new Error(
-      `Vela media accepts at most ${VELA_MAX_INPUT_IMAGES} input images; received ${imageRefs.length}`,
-    );
-  }
 }
 
 async function stageInputImages(
@@ -406,7 +400,6 @@ export async function renderVelaImage(
   input: VelaImageRenderInput,
   runCommand: VelaCommandRunner = runVelaCommand,
 ): Promise<VelaRenderResult> {
-  assertInputImageCount(input.imageRefs);
   const wireModel = wireModelForVela(input.model, input.wireModel);
   const edits = input.imageRefs.length > 0;
   const requestedAspect = input.aspect?.trim() || undefined;
@@ -680,7 +673,7 @@ export async function renderVelaVideo(
     });
   }
 
-  const maxImages = modelEntry.maxInputImages ?? VELA_MAX_INPUT_IMAGES;
+  const maxImages = modelEntry.maxInputImages ?? VELA_FALLBACK_VIDEO_MAX_INPUT_IMAGES;
   if (input.imageRefs.length > maxImages) {
     throw new Error(
       `Vela model ${wireModel} accepts at most ${maxImages} input image(s); received ${input.imageRefs.length}`,
