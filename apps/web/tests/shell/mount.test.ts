@@ -186,6 +186,34 @@ describe('OpenDesign shell product', () => {
     }
   });
 
+  it('scopes companion events to the live mount and restores shell layout on teardown', async () => {
+    const el = document.createElement('div');
+    document.body.append(el);
+    const host = createFakeHost({ product: 'design', env: { features: { embedded: true } } });
+    const handle = await mount(el, host.context());
+    try {
+      const frame = el.querySelector<WorkbenchFrameElement>('iframe')!;
+      const bridge = frame.connectWorkbench!(frame.contentWindow!);
+      expect(bridge.embedded).toBe(true);
+      const batch = { type: 'attachments' as const, attachments: [] };
+      expect(bridge.onCompanionEvent!(batch)).toBe(false);
+      const events: unknown[] = [];
+      el.addEventListener('od:design-companion', event => {
+        events.push((event as CustomEvent).detail);
+        event.preventDefault();
+      });
+      expect(bridge.onCompanionEvent!(batch)).toBe(true);
+      const layout = { type: 'layout' as const, fullscreen: true, collapseNavigation: true };
+      bridge.onCompanionEvent!(layout);
+      await handle.unmount();
+      expect(bridge.onCompanionEvent!(batch)).toBe(false);
+      expect(events).toEqual([batch, layout, { type: 'layout', fullscreen: false, collapseNavigation: false }]);
+    } finally {
+      await handle.unmount();
+      el.remove();
+    }
+  });
+
   it('validates routing and prefixes without fixing the public host', () => {
     expect(workbenchPrefixes('/studio/design')).toEqual({
       apiPrefix: '/studio/api/design', assetPrefix: '/studio/api/design/__od_frame/',

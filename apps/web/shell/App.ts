@@ -62,7 +62,10 @@ export async function mount(el: HTMLElement, ctx: MountContext): Promise<MountHa
   // Each frame has its own revocable lifetime and storage partition. The
   // local daemon mode deliberately retains its legacy local preferences;
   // shared-session mode must never reuse state across users/workspaces.
+  let resetLayout: (() => void) | undefined;
   function revokeFrame() {
+    resetLayout?.();
+    resetLayout = undefined;
     generation++;
     lifetime?.abort();
     lifetime = null;
@@ -112,6 +115,23 @@ export async function mount(el: HTMLElement, ctx: MountContext): Promise<MountHa
           delete mountedFrame.connectWorkbench;
           const host: WorkbenchHost = {
             apiPrefix, assetPrefix,
+            get embedded() {
+              return ctx.env.features.embedded === true
+                || new URL(navigation.href(), location.origin).searchParams.get('embedded') === '1';
+            },
+            onCompanionEvent(detail) {
+              if (!valid()) return false;
+              if (!host.embedded && (detail.type !== 'layout' || detail.fullscreen || detail.collapseNavigation)) return false;
+              // Only the mount owner can consume a batch. preventDefault acknowledges receipt.
+              const emit = (data: typeof detail) => !el.dispatchEvent(new CustomEvent('od:design-companion', {
+                detail: data, cancelable: true,
+              }));
+              if (detail.type === 'layout') {
+                resetLayout = detail.collapseNavigation || detail.fullscreen
+                  ? () => emit({ type: 'layout', fullscreen: false, collapseNavigation: false }) : undefined;
+              }
+              return emit(detail);
+            },
             snapshot() {
               if (!valid()) throw new Error('OpenDesign mount is no longer active');
               return snapshot();

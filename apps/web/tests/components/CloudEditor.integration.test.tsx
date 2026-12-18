@@ -136,6 +136,41 @@ async function openCode() {
 }
 
 describe('standalone cloud editor', () => {
+  it('preserves a source draft through refresh cancellation and fullscreen changes', async () => {
+    setup({}, '/projects/p?embedded=1');
+    await openCode();
+    fireEvent.change(code(), { target: { value: 'unsaved' } });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    click('Refresh');
+    expect(confirm).toHaveBeenCalledOnce();
+    click('More actions');
+    fireEvent.click(await screen.findByText('Fullscreen'));
+    await screen.findByText('Demo');
+    expect(button('Files').getAttribute('aria-expanded')).toBe('true');
+    expect(button('Versions').getAttribute('aria-pressed')).toBe('true');
+    click('Exit fullscreen');
+    expect(code().value).toBe('unsaved');
+    expect(button('Files').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('keeps companion drawers exclusive and falls back to copy without a host', async () => {
+    const { requests } = setup({}, '/projects/p?embedded=1', 'en', {}, { workspaceMemberId: 'm', pilotEnabled: true });
+    await screen.findByTitle('Preview');
+    expect(button('Files').getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('Demo')).toBeNull();
+    click('Files');
+    expect(button('index.html')).toBeTruthy();
+    expect(screen.queryByText('AI · Ask')).toBeNull();
+    click('Comments');
+    await screen.findByText('Review this');
+    expect(button('Files').getAttribute('aria-expanded')).toBe('false');
+    click('Send to AI');
+    await screen.findByTestId('cloud-comment-handoff-card');
+    click('Files');
+    expect(screen.queryByTestId('cloud-comment-stream')).toBeNull();
+    expect(requests.some(r => r.path.includes('/pilot/'))).toBe(false);
+  });
+
   it.each([
     { mode: 'oidc', pilotEnabled: undefined, workspaceMemberId: 'm' },
     { mode: 'oidc', pilotEnabled: false, workspaceMemberId: 'm' },

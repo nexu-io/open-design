@@ -1,3 +1,4 @@
+import { designAttachments } from '../platform/design-companion';
 import { CloudStudio, type CloudPanel } from './cloud/CloudStudio';
 import { Button as StudioButton } from 'open-design-ui/button';
 import { RiCloseLine, RiDownloadLine } from 'open-design-ui/icons';
@@ -20866,6 +20867,10 @@ export function CloudFileViewer(props: CloudEditorProps) {
   const copy = migrationCopy[locale];
   const [conflict, busy, purged, discard, , , accessRevokedDraft] = editorCopy[locale];
   const revoked = Boolean(state.accessDenied);
+  const host = workbenchHost();
+  const companion = host ? !!host.embedded : new URLSearchParams(location.search).get('embedded') === '1';
+  const [fullscreen, setFullscreen] = useState(false);
+  const embedded = companion && !fullscreen;
   const [panel, setPanel] = useState<CloudPanel | undefined>(commentsOpen ? 'comments' : undefined);
   const [annotateMode, setAnnotateMode] = useState(false);
   const [focusedCommentId, setFocusedCommentId] = useState<string | null>(null);
@@ -20972,6 +20977,23 @@ export function CloudFileViewer(props: CloudEditorProps) {
     onCommentsOpenChange?.(false);
   }, [revoked, onCommentsOpenChange]);
 
+  const inspectable = !archived && !source && !!path && /\.html?$/i.test(path);
+  function toggleFullscreen() {
+    // Retain an open drawer and the mounted document (including unsaved edits).
+    if (!fullscreen && !revoked && (!panel || (panel === 'inspect' && !inspectable))) {
+      toggle(inspectable ? 'inspect' : 'versions');
+    }
+    setFullscreen(value => !value);
+  }
+
+  const collapseNavigation = fullscreen || (!!panel && (panel !== 'inspect' || inspectable));
+  useEffect(() => {
+    if (companion) host?.onCompanionEvent?.({ type: 'layout', fullscreen, collapseNavigation });
+  }, [companion, host, fullscreen, collapseNavigation]);
+  useEffect(() => () => {
+    if (companion) host?.onCompanionEvent?.({ type: 'layout', fullscreen: false, collapseNavigation: false });
+  }, [companion, host]);
+
   const showSidePanel = Boolean(
     panel
     && panel !== 'inspect'
@@ -20979,7 +21001,10 @@ export function CloudFileViewer(props: CloudEditorProps) {
     && !(archived && (panel === 'comments' || panel === 'share')),
   );
 
-  return <CloudStudio {...props} path={path} manifest={manifest} panel={panel} toggle={toggle}
+  return <CloudStudio {...props} embedded={embedded}
+    onToggleFullscreen={companion ? toggleFullscreen : undefined}
+    onReload={() => { if (!controller.mutating) onReload(); }}
+    path={path} manifest={manifest} panel={panel} toggle={toggle}
     annotate={annotateMode} onAnnotate={canAnnotateHtml ? toggleAnnotate : undefined}
     dirty={dirty} pending={pending} revoked={revoked} historical={!!version}
     onSelectFile={selectFile}
@@ -21045,7 +21070,11 @@ export function CloudFileViewer(props: CloudEditorProps) {
               setAnnotateMode(false);
               onCommentsOpenChange?.(false);
             }}
-            onSendBatchToAi={onSendBatchToAi}
+            onSendBatchToAi={embedded ? batch => ({
+              handled: host?.onCompanionEvent?.({
+                type: 'attachments', attachments: designAttachments(batch, host.apiPrefix),
+              }) ?? false,
+            }) : onSendBatchToAi}
             onLocateComment={row => {
               const targetFilePath = row.filePath || path || '';
               if (!selectFile(targetFilePath)) return;
