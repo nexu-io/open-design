@@ -7,7 +7,7 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { rewriteCliArgsForDefaultStart } from "../src/cli-args.js";
-import { platformDiagnostic, runPlatform } from "../src/platform.js";
+import { platformDiagnostic, registerSigningCleanup, runPlatform } from "../src/platform.js";
 
 const toolsDevRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -81,6 +81,36 @@ describe("tools-dev CLI argument rewriting", () => {
     assert.equal(result.status, 1);
     assert.match(result.stderr, /unsupported tools-dev app: not-an-app/);
     assert.doesNotMatch(result.stderr, /option `--env-file <path>` value is missing/);
+  });
+});
+
+describe("local platform signing cleanup", () => {
+  it("removes the key before asynchronous teardown even if the terminal closes immediately", async () => {
+    const before = process.listeners("exit");
+    const cleanup = new AsyncDisposableStack();
+    const stop = new AbortController();
+    const events: string[] = [];
+    registerSigningCleanup(stop.signal, cleanup, () => { events.push("key"); });
+    cleanup.defer(() => { events.push("container"); });
+    stop.abort();
+    assert.deepEqual(events, ["key"]);
+    assert.deepEqual(process.listeners("exit"), before);
+    await cleanup.disposeAsync();
+    assert.deepEqual(events, ["key", "container"]);
+  });
+
+  it("retries a failed early removal during disposal", async () => {
+    const before = process.listeners("exit");
+    const cleanup = new AsyncDisposableStack();
+    const stop = new AbortController();
+    let attempts = 0;
+    registerSigningCleanup(stop.signal, cleanup, () => {
+      if (++attempts === 1) throw new Error("interrupted");
+    });
+    stop.abort();
+    await cleanup.disposeAsync();
+    assert.equal(attempts, 2);
+    assert.deepEqual(process.listeners("exit"), before);
   });
 });
 

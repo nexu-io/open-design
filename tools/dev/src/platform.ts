@@ -35,6 +35,28 @@ export function platformDiagnostic(message: string) {
     "Check the local platform build and contracts versions in docs/cloud-branch.md.");
 }
 
+// The terminal can disappear while Docker is still removing PostgreSQL.
+// Remove the signing file synchronously on shutdown, before async disposal.
+export function registerSigningCleanup(signal: AbortSignal, cleanup: AsyncDisposableStack, dispose: () => void) {
+  let removed = false;
+  const remove = () => {
+    if (removed) return;
+    dispose();
+    removed = true;
+    process.off("exit", remove);
+  };
+  const onAbort = () => {
+    try { remove(); } catch { /* Retry on disposal or process exit. */ }
+  };
+  process.once("exit", remove);
+  cleanup.defer(() => {
+    signal.removeEventListener("abort", onAbort);
+    remove();
+  });
+  if (signal.aborted) onAbort();
+  else signal.addEventListener("abort", onAbort, { once: true });
+}
+
 export async function runPlatform(checkout: string, port: number) {
   const origin = new URL(`http://127.0.0.1:${port}`);
   const runtime = await loadRuntime(checkout);
@@ -51,11 +73,7 @@ export async function runPlatform(checkout: string, port: number) {
   const cleanup = new AsyncDisposableStack();
   try {
     const key = runtime.createLocalDesignKey();
-    process.once("exit", key.dispose);
-    cleanup.defer(() => {
-      process.off("exit", key.dispose);
-      key.dispose();
-    });
+    registerSigningCleanup(stop.signal, cleanup, key.dispose);
     const motion = await runtime.startLocalMotionSession({
       origin: origin.origin, appUserId: "alice", workspaceId: "team",
       displayName: "Local designer", workspaceName: "Local studio",
