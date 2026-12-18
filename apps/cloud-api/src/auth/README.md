@@ -106,11 +106,12 @@ subject. Without one, access is denied. AMR must independently confirm the
 account, workspace and member. The directory is limited to that workspace.
 Switch in the host, then request a fresh session. Conflicting selections
 issued in the same second require a new assertion in a later second.
-A signed POST to `/auth/logout` revokes the source binding. Read-only users
-can also confirm the signed selection via PUT `/api/workspace/active` and
-request a private preview when live checks are enabled. All three operations
-require the signed origin and request body. Keep revocation
-records for as long as the source session can be used.
+The only read-only exceptions to the write requirement are POST
+`/auth/logout` and PUT `/api/workspace/active`. Both require a signed
+origin and body. Logout revokes the source binding. Confirmation rejects a
+mismatched `expectedCredentialRevision` with 409 `SESSION_CHANGED`.
+Issuing a preview token requires a writable platform assertion. Keep
+logout records for as long as the source session can be used.
 
 Apply migration 0013 before enabling mounted traffic on any replica. A
 confirmed removal permanently blocks the former workspace, member and app

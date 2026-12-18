@@ -181,6 +181,7 @@ test('wire verifier binds the raw request, fails closed, and consumes a nonce on
     assert.equal((await call(signed('/api/design/projects/p/pilot/runs', patch, {}))).status, 401);
     assert.equal((await call(signed('/auth/logout', patch, {}, {}, 'PUT'))).status, 401);
     assert.equal((await call(signed('/api/workspace/active', patch, {}))).status, 401);
+    assert.equal((await call(signed('/api/design/projects/p/preview-token', patch, {}))).status, 401);
     assert.equal((await call(signed('/api/design/projects/p/preview-token/extra', patch, {}))).status, 401);
   }
   assert.equal((await call(signed('/auth/logout', {}, {}), { origin: 'https://other.test' })).status, 401);
@@ -188,7 +189,6 @@ test('wire verifier binds the raw request, fails closed, and consumes a nonce on
   assert.equal(used.size, 0);
   const viewer = { role: 'viewer' };
   assert.equal((await call(signed('/auth/logout', viewer, {}))).status, 200);
-  assert.equal((await call(signed('/api/design/projects/p/preview-token', viewer, {}))).status, 200);
   assert.equal((await call(signed('/api/workspace/active', viewer, {}, {}, 'PUT'))).status, 200);
   const binary = signed('/api/workspaces/team/archives/blobs/abc', {}, Buffer.from([0, 255, 128]),
     { 'content-type': 'application/octet-stream' }, 'PUT');
@@ -306,7 +306,26 @@ test('read-only active workspace confirmation cannot select another workspace or
     assert.equal(result.data.activeWorkspaceId, 'team');
     assert.equal(result.data.context.permissions.canWriteSyncedFiles, false);
     assert.equal((await confirm('other')).status, 403);
-    assert.equal((await call(signed('/api/design/projects/p/preview-token', claims, {}))).status, 503);
+    assert.equal((await call(signed('/api/design/projects/p/preview-token', claims, {}))).status, 401);
+  });
+
+test('mounted confirmation refuses a stale revision after rotation even for the same member',
+  { skip: !database }, async t => {
+    const { call, db } = await fixture(t);
+    const before = await call(signed());
+    const viewer = { role: 'viewer', scopes: ['projects:read'], iat: now + 1, exp: now + 31 };
+    const stale = await call(signed('/api/workspace/active', viewer,
+      { workspaceId: 'team', workspaceMemberId: 'member', expectedCredentialRevision: 'stale' }, {}, 'PUT'));
+    assert.deepEqual(stale, { status: 409, data: { error: 'SESSION_CHANGED' } });
+    assert.deepEqual((await db.query('SELECT credential_revision FROM design_platform_sessions')).rows,
+      [{ credential_revision: before.data.credentialRevision }]);
+    const after = await call(signed(sessionPath, viewer));
+    assert.notEqual(before.data.credentialRevision, after.data.credentialRevision);
+    const confirm = (expectedCredentialRevision: unknown) => call(signed('/api/workspace/active', viewer,
+      { workspaceId: 'team', workspaceMemberId: 'member', expectedCredentialRevision }, {}, 'PUT'));
+    assert.deepEqual(await confirm(before.data.credentialRevision), { status: 409, data: { error: 'SESSION_CHANGED' } });
+    assert.equal((await confirm(null)).status, 409);
+    assert.equal((await confirm(after.data.credentialRevision)).status, 200);
   });
 
 test('mounted identity scopes directory, billing, projects and writes to live AMR membership', { skip: !database }, async t => {
@@ -416,7 +435,7 @@ test('private preview and foreground checks require the same live source and ori
   skip: !database,
 }, async t => {
   let active = true;
-  const { call, integration } = await fixture(t, false, async binding => active && binding.sid === sid);
+  const { call, integration } = await fixture(t, false, async () => active);
   const created = await call(signed('/api/design/workspaces/team/projects', {}, {
     templateId: 'portfolio', title: 'Preview', requestId: 'first', visibility: 'private',
   }));
@@ -427,17 +446,20 @@ test('private preview and foreground checks require the same live source and ori
   const resource = { versionId: write.data.versionId, path: 'index.html' };
   const editor = await call(signed(project + '/preview-token', {}, resource));
   assert.equal(editor.status, 200);
-  const viewer = { role: 'viewer', iat: now + 1, exp: now + 31 };
-  const ticket = await call(signed(project + '/preview-token', viewer, resource));
-  await assert.rejects(integration.preview!.verify(new URL(editor.data.url).pathname.slice('/private/'.length)),
-    { code: 'UNAUTHORIZED' });
-  assert.equal(ticket.status, 200);
-  const token = new URL(ticket.data.url).pathname.slice('/private/'.length);
+  const token = new URL(editor.data.url).pathname.slice('/private/'.length);
   assert.equal((await integration.preview!.verify(token)).path, 'index.html');
-  active = false;
+  const viewer = { role: 'viewer', iat: now + 1, exp: now + 31 };
+  assert.equal((await call(signed(project + '/preview-token', viewer, resource))).status, 401);
+  assert.equal((await call(signed(sessionPath, viewer))).status, 200);
   await assert.rejects(integration.preview!.verify(token), { code: 'UNAUTHORIZED' });
+  const other = { sid: hash(randomToken()) };
+  const ticket = await call(signed(project + '/preview-token', other, resource));
+  assert.equal(ticket.status, 200);
+  active = false;
+  await assert.rejects(integration.preview!.verify(new URL(ticket.data.url).pathname.slice('/private/'.length)),
+    { code: 'UNAUTHORIZED' });
   active = true;
-  assert.equal((await call(signed(sessionPath, { role: 'viewer', iat: now + 2, exp: now + 32 }))).status, 401);
+  assert.equal((await call(signed(sessionPath, other))).status, 401);
 });
 
 test('confirmed AMR removal revokes even before a stale directory response catches up', { skip: !database }, async t => {

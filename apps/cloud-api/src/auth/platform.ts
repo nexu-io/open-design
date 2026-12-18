@@ -27,7 +27,7 @@ export function platformBoundary(env: NodeJS.ProcessEnv, design: DesignRuntime,
     '/api/workspace/billing/request-concurrency']);
 
   async function prepare(input: IncomingMessage) {
-    const { request, url, claims, checkTime } = await verifier.authenticate(input);
+    const { request, url, claims, checkTime, expectedCredentialRevision } = await verifier.authenticate(input);
     const { pathname, searchParams } = url;
     if (request.method === 'POST' && pathname === '/auth/logout') {
       await sessions.logout(claims);
@@ -44,7 +44,7 @@ export function platformBoundary(env: NodeJS.ProcessEnv, design: DesignRuntime,
     if (!continued && /\/(?:pilot\/runs(?:\/|$)|preview-token$)/.test(pathname)) {
       throw new AuthError(503, 'CONTINUATION_UNAVAILABLE');
     }
-    const { user, session, resolve } = await sessions.exchange(claims, checkTime);
+    const { user, session, resolve } = await sessions.exchange(claims, checkTime, expectedCredentialRevision);
     const { workspace } = user;
     const { workspaceId, workspaceMemberId } = workspace;
     request.headers['x-od-workspace-id'] = workspaceId;

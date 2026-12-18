@@ -82,7 +82,7 @@ function single(req: IncomingMessage, name: string) {
   return value;
 }
 
-function checkSelection(url: URL, req: IncomingMessage, claims: PlatformClaims, data: Buffer, blob: boolean) {
+function checkSelection(url: URL, req: IncomingMessage, claims: PlatformClaims, data: Buffer, blob: boolean): unknown {
   const pathId = /^\/api\/(?:design\/)?workspaces\/([^/]+)/.exec(url.pathname)?.[1];
   const workspace = req.headers['x-od-workspace-id'];
   const member = req.headers['x-od-workspace-member-id'];
@@ -106,6 +106,9 @@ function checkSelection(url: URL, req: IncomingMessage, claims: PlatformClaims, 
     }
     // PUT /api/workspace/active sends its selection only in the signed body.
     if (Object.hasOwn(body, 'workspaceMemberId')) claims.mid = body.workspaceMemberId;
+    if (req.method === 'PUT' && url.pathname === '/api/workspace/active') {
+      return body.expectedCredentialRevision;
+    }
   }
 }
 
@@ -155,10 +158,8 @@ export function platformVerifier(config: PlatformConfig, consume: Consume, now =
     const url = targetUrl(target);
     const read = method === 'GET' || method === 'HEAD';
     const writable = role !== 'viewer' && scopes.length === 2;
-    // These operations revoke the caller, confirm the signed workspace, or issue
-    // a read-only preview subject to live project access. All still require Origin.
-    const readOnlyAction = (method === 'POST' && (url.pathname === '/auth/logout' ||
-      /^\/api\/design\/projects\/[\w-]+\/preview-token$/.test(url.pathname))) ||
+    // Match the gateway's two read-only exceptions. Both still require Origin.
+    const readOnlyAction = (method === 'POST' && url.pathname === '/auth/logout') ||
       (method === 'PUT' && url.pathname === '/api/workspace/active');
     if (!read && !writable && !readOnlyAction) reject();
     if (p.origin !== (read ? '' : origin) || p.origin !== single(req, 'origin') ||
@@ -181,7 +182,8 @@ export function platformVerifier(config: PlatformConfig, consume: Consume, now =
     }
     if (hash.digest('base64url') !== p.body || req.rawTrailers.length) reject();
     const claims = { iss, sub, wid, mid, sid, iat, role, writable } satisfies PlatformClaims;
-    checkSelection(url, req, claims, blob ? Buffer.alloc(0) : Buffer.concat(chunks, total), blob);
+    const expectedCredentialRevision = checkSelection(url, req, claims,
+      blob ? Buffer.alloc(0) : Buffer.concat(chunks, total), blob);
     const ttl = checkTime();
     const accepted = await consume('od:design:assertion:' + iss + ':' + kid + ':' + jti, ttl)
       .catch(() => { throw new AuthError(503, 'REPLAY_STORE_UNAVAILABLE'); });
@@ -198,7 +200,7 @@ export function platformVerifier(config: PlatformConfig, consume: Consume, now =
     request.headers['content-length'] = String(total);
     for (const chunk of chunks) request.push(chunk);
     request.push(null);
-    return { request, claims, url, checkTime };
+    return { request, claims, url, checkTime, expectedCredentialRevision };
   }
   return { origin, authenticate };
 }

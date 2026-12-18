@@ -107,7 +107,7 @@ export function platformSessions(db: TransactionalDb, lookup: ReturnType<typeof 
     [iss, sid, 'platform:' + randomUUID(), randomUUID(), sub, wid, role, iat]);
   }
 
-  async function exchange(claims: PlatformClaims, checkTime: () => void) {
+  async function exchange(claims: PlatformClaims, checkTime: () => void, expectedCredentialRevision?: unknown) {
     const { iss, sid, wid, mid, sub, role, writable, iat } = claims;
     // Only canonical OIDC-to-AMR receipts establish this mapping. An old receipt
     // supplies a candidate subject, never an authority to access a workspace.
@@ -173,6 +173,10 @@ export function platformSessions(db: TransactionalDb, lookup: ReturnType<typeof 
       const reuse = old && !old.expired && !changed;
       const id = reuse ? old.id : 'platform:' + randomUUID();
       const revision = reuse ? old.credentialRevision : randomUUID();
+      // A stale tab must not rotate or refresh a binding as a side effect of a rejected confirmation.
+      if (expectedCredentialRevision !== undefined && expectedCredentialRevision !== revision) {
+        throw new AuthError(409, 'SESSION_CHANGED');
+      }
       const saved = await tx.query<Row>(`INSERT INTO design_platform_sessions
         (issuer,sid,id,credential_revision,auth_user_id,app_user_id,workspace_id,workspace_member_id,
          platform_role,writable,last_iat,expires_at)
