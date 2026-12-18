@@ -26,7 +26,8 @@ export function signedPreview(row: DesignCommentRecord, conversationId: string):
     elementId, selector, label, text, htmlHint, position: { x, y, width, height },
     ...(typeof slideIndex === 'number' && { slideIndex }),
     authorDisplayName: row.authorDisplayName, authorMemberId: row.authorMemberId,
-    cloudCanManage: row.canManage === true, note: row.body, status: row.status,
+    cloudCanManage: row.canManage === true, note: row.body,
+    status: row.status === 'pending_review' ? 'needs_review' : row.status,
     createdAt: Date.parse(row.createdAt) || 0, updatedAt: Date.parse(row.updatedAt) || 0,
   };
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CloudProjectContext } from '../../collab/cloud-project';
 import type { DesignManifestFile } from '../../providers/design-cloud-client';
 import { collectPreviewAssetPaths, rewriteInlinedCssAssetRefs } from '../file-viewer-preview-assets';
@@ -19,9 +19,12 @@ export function assetUrl(url?: string) {
 }
 
 export function usePreviewAssets({ client, project: { projectId } }: CloudProjectContext,
-  versionId: string | undefined, manifest: DesignManifestFile[], names: string[]) {
+  versionId: string | undefined, manifest: DesignManifestFile[], names: string[],
+  beforeCommit?: () => void) {
   const key = JSON.stringify([projectId, versionId, names]);
   const [loaded, setLoaded] = useState<{ key: string; urls: Map<string, string> }>();
+  const beforeCommitRef = useRef(beforeCommit);
+  beforeCommitRef.current = beforeCommit;
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -85,6 +88,8 @@ export function usePreviewAssets({ client, project: { projectId } }: CloudProjec
           }
         }
       }
+      // Only a commit that can change rendered asset URLs needs the caller to flush live edits.
+      if (urls.size > 0) beforeCommitRef.current?.();
       setLoaded({ key, urls });
     });
     return () => {

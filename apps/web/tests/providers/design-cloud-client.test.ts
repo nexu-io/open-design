@@ -101,13 +101,15 @@ describe('cloud runtime', () => {
     expect(await client.readProjectFileText(id, 'a')).toBe('content');
     check(client.buildProjectFileUrl(id, 'a'));
     expect(client.buildExportUrl(id, { format: 'zip' })).toBe('/api/design' + project + '/export' + scope + '&format=zip');
+    expect(client.buildCommentPreviewUrl(id, 'c?')).toBe('/api/design' + project + '/comments/c%3F/preview' + scope);
   });
 });
 
 describe('workspace and project requests', () => {
   const template = { templateId: 't', requestId: 'r', title: 'demo', visibility: 'team' } as const;
   const fork = { destinationWorkspaceId: 'other', sourceVersionId: 'v', title: 'copy', requestId: 'r' };
-  const comment = { body: 'note', filePath: 'a', anchor: { x: 1 } };
+  const comment = { body: 'note', filePath: 'a', anchor: { x: 1 }, previewDataUrl: 'data:image/png;base64,AAA=' };
+  const batchStatus = { commentIds: ['c1', 'c2'], status: 'pending_review' as const };
   const snapshot = {
     requestId: 'stable', expectedRevision: '9007199254740993', source: 'visual' as const,
     puts: [{ path: 'a', content: 'YQ==', encoding: 'base64' as const, contentType: 'text/plain' }],
@@ -132,6 +134,8 @@ describe('workspace and project requests', () => {
     ['comment', () => client.createComment(id, comment), project + '/comments', 'POST', { workspaceId, ...comment }],
     ['resolve', () => client.updateComment(id, 'c?', { status: 'resolved' }), project + '/comments/c%3F', 'PATCH',
       { workspaceId, status: 'resolved' }],
+    ['batch comment status', () => client.batchUpdateCommentsStatus(id, batchStatus), project + '/comments/batch-status', 'PATCH',
+      { workspaceId, ...batchStatus }],
     ['delete', () => client.deleteComment(id, 'c?'), project + '/comments/c%3F' + scope, 'DELETE'],
   ];
   it.each(cases)('%s', async (_, call, path, method, body) => {

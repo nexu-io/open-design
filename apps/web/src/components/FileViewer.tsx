@@ -20837,6 +20837,7 @@ export interface CloudEditorProps {
   onSourceChange: (source: boolean) => void;
   comments: CloudCommentController;
   onReload: () => void;
+  agentBusy?: boolean;
 }
 
 type CloudPanel = 'versions' | 'share' | 'export' | 'inspect';
