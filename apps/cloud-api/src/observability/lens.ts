@@ -44,6 +44,7 @@ const STATIC_EXACT_ROUTES = new Set([
   '/api/analytics/config',
   '/metrics',
   '/api/design/templates',
+  '/api/design/design-systems',
   '/api/design/trash',
   '/api/workspace/active',
   '/api/workspace/context',
@@ -90,6 +91,15 @@ export function normalizeHttpRoute(rawPath: string): string {
   if (path === '/s' || path.startsWith('/s/')) return '/s/:slug';
   if (path === '/p' || path.startsWith('/p/')) return '/p/:slug';
 
+  if (/^\/api\/design\/templates\/[^/]+\/preview$/.test(path)) {
+    return '/api/design/templates/:templateId/preview';
+  }
+  if (/^\/api\/design\/design-systems\/[^/]+\/preview\/[^/]+$/.test(path)) {
+    return '/api/design/design-systems/:designSystemId/preview/:page';
+  }
+  if (/^\/api\/design\/design-systems\/[^/]+$/.test(path)) {
+    return '/api/design/design-systems/:designSystemId';
+  }
   if (/^\/api\/design\/workspaces\/[^/]+\/projects$/.test(path)) {
     return '/api/design/workspaces/:workspaceId/projects';
   }

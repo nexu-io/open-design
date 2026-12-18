@@ -97,7 +97,11 @@ export function authRoutes(env: NodeJS.ProcessEnv, sessions = postgresSessions(e
       return current;
     };
     // Establish account validity even on catalog routes. Never reuse a membership after a lock wait.
-    if (req.url?.split('?', 1)[0] === '/api/design/templates') await resolve();
+    const reqPath = req.url?.split('?', 1)[0] ?? '';
+    if (reqPath === '/api/design/templates' || reqPath.startsWith('/api/design/templates/')
+      || reqPath === '/api/design/design-systems' || reqPath.startsWith('/api/design/design-systems/')) {
+      await resolve();
+    }
     return resolve;
   }
 

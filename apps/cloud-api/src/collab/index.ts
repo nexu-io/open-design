@@ -1,3 +1,4 @@
+export * from './catalog.js';
 export * from './templates.js';
 export {
   createProjectFromTemplate, forkProject, getProjectDetail, listWorkspaceProjects,

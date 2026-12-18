@@ -63,6 +63,8 @@ COPY --from=production /app/apps/cloud-api/node_modules apps/cloud-api/node_modu
 COPY --from=build /app/apps/cloud-api/dist apps/cloud-api/dist
 COPY apps/cloud-api/package.json apps/cloud-api/
 COPY apps/cloud-api/migrations apps/cloud-api/migrations
+COPY design-templates ./design-templates
+COPY design-systems ./design-systems
 COPY --from=web /app/apps/web/out apps/web/out
 USER 1000:1000
 EXPOSE 4173
