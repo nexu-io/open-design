@@ -1,3 +1,4 @@
+import type { PresenceStore } from './presence.js';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   computeProjectCapabilities, normalizeVisibility, type AuthorizeDesign,
@@ -10,6 +11,7 @@ import { listTemplates, type CatalogDeps } from './templates.js';
 
 export interface CollabDeps extends CatalogDeps {
   db: TransactionalDb;
+  presence?: PresenceStore | undefined;
   authorizeDesign: AuthorizeDesign;
   shelf: Pick<ShelfClient, 'createProject'>;
   resolveDisplayName?: (ctx: DesignAuthContext) => string | Promise<string>;
@@ -145,7 +147,9 @@ export async function updateProjectVisibility(deps: CollabDeps, input: ProjectRe
        AND project_mode = 'editable' AND deleted_at IS NULL RETURNING *`,
     [visibilityFor(context, input.visibility), row.project_id, context.workspaceId, context.workspaceMemberId],
   );
-  return metadata(context, rows[0] ?? missingProject());
+  const updated = rows[0] ?? missingProject();
+  if (updated.visibility === 'private' && context.workspaceType === 'team') await deps.presence?.clear(input);
+  return metadata(context, updated);
 }
 
 type Seed = { templateId: string; files: ShelfFile[] } |

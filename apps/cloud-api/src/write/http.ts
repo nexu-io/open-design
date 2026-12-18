@@ -62,7 +62,9 @@ async function dispatch(deps: WriteDeps, request: Request) {
   }
   const projectId = segment(match[1]!);
   const workspace = url.searchParams.get('workspaceId') ?? request.headers.get('x-od-workspace-id') ?? request.headers.get('x-workspace-id');
-  if (match[2] === 'state') return getProjectPollingState(deps, { projectId, workspaceId: string(workspace) });
+  if (match[2] === 'state') return getProjectPollingState(deps, {
+    projectId, workspaceId: string(workspace), filePath: url.searchParams.get('filePath'),
+  });
 
   const body = object(await request.json().catch(invalid));
   const common = {

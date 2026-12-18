@@ -20879,6 +20879,10 @@ export function CloudFileViewer(props: CloudEditorProps) {
   const manifest = version?.files_manifest ?? filesManifest;
   const path = manifest.find(file => file.path === fileName)?.path
     ?? manifest.find(file => file.path === project.entryPath)?.path ?? manifest[0]?.path;
+  useEffect(() => {
+    controller.setViewingFile(!revoked && project.visibility === 'team' ? path : undefined);
+    return () => controller.setViewingFile(undefined);
+  }, [controller, path, project.visibility, revoked]);
   const dirty = state.hasUnsavedChanges;
   const ahead = !!state.conflict || (dirty && state.remoteHeadRevision !== headRevision);
   const versionId = version?.version_id ?? currentVersionId ?? undefined;
