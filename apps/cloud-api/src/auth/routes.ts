@@ -47,7 +47,7 @@ const billingPaths = new Set([vela + '/wallet', '/api/workspace/billing',
 export type BrowserWorkspaceLookup = (workspaceId: string) => Promise<Identity>;
 
 export function authRoutes(env: NodeJS.ProcessEnv, sessions = postgresSessions(env),
-  memberOptions: Pick<MemberOptions, 'onMemberChange'> & {
+  memberOptions: Pick<MemberOptions, 'onMemberChange' | 'fetcher'> & {
     pilotEnabled?: boolean;
     resolveUserAuthorization?: (session: Readonly<Session>) => Promise<string | undefined>;
   } = {}) {
@@ -65,8 +65,8 @@ export function authRoutes(env: NodeJS.ProcessEnv, sessions = postgresSessions(e
   }
   const afterLogout = env.OIDC_POST_LOGOUT_REDIRECT_URI || '/';
   const provider = oidc(env);
-  const readBilling = createBilling(env);
-  const identity = amr(env);
+  const readBilling = createBilling(env, memberOptions.fetcher);
+  const identity = amr(env, memberOptions.fetcher);
   const secure = origin.startsWith('https:') ? '; Secure' : '';
 
   async function readSession(token: string | undefined) {
@@ -145,6 +145,7 @@ export function authRoutes(env: NodeJS.ProcessEnv, sessions = postgresSessions(e
         select: id => sessions.select(session.id, id),
         ...(userAuthorization && { userAuthorization }),
         ...(memberOptions.onMemberChange && { onMemberChange: memberOptions.onMemberChange }),
+        ...(memberOptions.fetcher && { fetcher: memberOptions.fetcher }),
       });
       return send(200, result);
     }

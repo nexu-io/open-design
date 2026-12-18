@@ -61,7 +61,7 @@ export async function serveWeb(req: IncomingMessage, res: ServerResponse, raw: s
   const segments = decoded.split('/').filter(part => part && part !== '.');
   if (segments.includes('..')) return 400;
   const [first] = segments;
-  if (first === 'auth' || first === 'api' || first === 'artifacts' || first === 'frames') return 404;
+  if (first === 'auth' || first === 'api' || first === 'artifacts' || first === 'frames' || first === 'metrics') return 404;
 
   const root = await canonical(dir);
   const index = root && await lookup(root, 'index.html');

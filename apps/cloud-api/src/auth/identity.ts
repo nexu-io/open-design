@@ -35,7 +35,7 @@ function entry(row: Entry): Entry {
   return { workspaceId, workspaceName, workspaceType, role, lifecycleState };
 }
 
-export function amr(env: NodeJS.ProcessEnv) {
+export function amr(env: NodeJS.ProcessEnv, fetcher?: typeof fetch) {
   const base = httpUrl(required(env.AMR_API_INTERNAL_URL || env.OPENDESIGN_API_URL, 'AMR API URL'));
   const token = required(env.OPENDESIGN_INTERNAL_API_TOKEN || env.OPENDESIGN_S2S_API_KEY, 'AMR internal token');
   async function lookup(sub: string, workspaceId?: string | null, includeWorkspaces = true): Promise<Identity | null> {
@@ -43,7 +43,7 @@ export function amr(env: NodeJS.ProcessEnv) {
     const url = new URL('/api/internal/identity/' + encodeURIComponent(sub), base);
     if (workspaceId) url.searchParams.set('workspaceId', workspaceId);
     if (!includeWorkspaces) url.searchParams.set('includeWorkspaces', 'false');
-    const response = await upstream(url, { headers: { Accept: 'application/json', 'x-internal-token': token } });
+    const response = await upstream(url, { headers: { Accept: 'application/json', 'x-internal-token': token } }, fetcher);
     if (response.status === 404) {
       if ((await response.json()).error === 'user_not_found') return null;
       throw new AuthError(403, 'WORKSPACE_FORBIDDEN');

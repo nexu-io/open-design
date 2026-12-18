@@ -18,6 +18,7 @@ export interface MemberOptions {
   /** A per-session user credential supplied by a trusted server adapter, never the browser or service key. */
   userAuthorization?: string;
   onMemberChange?: (event: MemberChange) => Promise<unknown>;
+  fetcher?: typeof fetch;
 }
 
 interface MemberRequest extends MemberOptions {
@@ -74,7 +75,7 @@ const inviteErrors = new Set(['invite_existing_member', 'invite_duplicate', 'inv
   'invite_consumed', 'workspace_seat_limit_reached', 'workspace_member_permission_denied',
   'workspace_lifecycle_not_writable', 'workspace_forbidden', 'invite_not_found']);
 
-async function userApi({ env, session, userAuthorization }: MemberRequest) {
+async function userApi({ env, session, userAuthorization, fetcher }: MemberRequest) {
   if (!userAuthorization || !/^Bearer [^\s]+$/.test(userAuthorization)) {
     throw new AuthError(401, 'AMR_USER_AUTH_REQUIRED');
   }
@@ -88,7 +89,7 @@ async function userApi({ env, session, userAuthorization }: MemberRequest) {
       headers: { authorization, accept: 'application/json', ...(body && { 'content-type': 'application/json' }),
         ...(key && { 'Idempotency-Key': key }) },
       ...(body && { body: JSON.stringify(body) }),
-    }).catch(() => { throw new AuthError(502, 'AMR_UNAVAILABLE'); });
+    }, fetcher).catch(() => { throw new AuthError(502, 'AMR_UNAVAILABLE'); });
     const data = await res.json().catch(() => null);
     if (res.status === 401) throw new AuthError(401, 'AMR_USER_AUTH_REQUIRED');
     if (!res.ok) {
