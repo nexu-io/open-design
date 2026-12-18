@@ -52,7 +52,7 @@ it('checks the exact configured prefix and only permits the AMR invitation inten
   expect(fetcher).toHaveBeenCalledWith('/api/workspace/members/console', expect.objectContaining({
     headers: { ...headers, 'x-od-console-intent': 'invite' },
   }));
-  expect(assign).toHaveBeenCalledWith(url);
+  expect(assign).toHaveBeenCalledWith(url + '&workspaceScope=invite');
   expect(await openBrowserMembersConsole(context, 'invite')).toBe(false);
   expect(await openBrowserMembersConsole({ ...selected, workspaceSettingsUrl: '' }, 'invite')).toBe(false);
   expect(assign).toHaveBeenCalledTimes(1);

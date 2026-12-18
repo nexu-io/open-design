@@ -23,6 +23,9 @@ current write grant remains writable.
    `workspaceMemberId`. Conflicting selections fail. Do not retry against
    the personal workspace. Scope tab selections to the authenticated
    session's `credentialRevision`. Discard them on logout or a revision change.
+   Explicit switches use `PUT /api/workspace/active` with both IDs and
+   `expectedCredentialRevision` to persist the Design session default. Existing
+   tabs revalidate their own selection without overwriting that default.
 3. Pass the same selection to project, comment, export and publication
    requests. The delivery service binds Contract A with `bindAuthorize`.
    Handlers that hold a database lock pass the transaction through
@@ -52,7 +55,10 @@ use a separate publication route and cannot authorize private reads.
 
 Send `x-od-console-intent: invite` or `members` to open the matching AMR
 console view. The server checks the selected membership and its current
-capabilities before returning the destination.
+capabilities before returning the destination. After checking the exact URL,
+the cloud client adds `workspaceScope=invite` for invite navigation only.
+AMR resolves this request in the target workspace without changing the
+account default. Older consoles can still require switching confirmation.
 
 ### Removal through the AMR console
 

@@ -43,6 +43,8 @@ it('shows AMR failures and aborts outstanding requests on a scope change', async
   expect(await screen.findByRole('alert')).toBeTruthy();
   expect(fetcher.mock.calls[0]?.[1].headers).toMatchObject({ 'x-od-console-intent': 'members' });
   fireEvent.click(screen.getByRole('button', { name: 'Invite teammates' }));
+  rerender(view({ ...context, role: 'admin', permissions: { ...context.permissions } }));
+  expect(fetcher.mock.calls[1]?.[1].signal?.aborted).toBe(false);
   rerender(view({ ...context, workspaceMemberId: 'replacement' }));
   expect(fetcher.mock.calls[1]?.[1].signal?.aborted).toBe(true);
   expect(screen.queryByRole('alert')).toBeNull();
