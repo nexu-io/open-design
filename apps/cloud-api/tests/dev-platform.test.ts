@@ -70,23 +70,28 @@ test('local Design startup, seeding and project reads never export to the termin
     assert.deepEqual(requests, []);
   });
 
-for (const scenario of ['failed run', 'timeout', 'already removed', 'removal failed', 'exit before disposal', 'terminal hangup']) {
+for (const scenario of [
+  'failed run', 'interrupted run', 'timeout', 'already removed', 'removal failed', 'exit before disposal', 'terminal hangup',
+]) {
   test('disposable PostgreSQL cleanup handles ' + scenario, async t => {
     const env = process.env;
     process.env = { DOCKER_HOST: 'unix:///local-test' };
     t.after(() => { process.env = env; });
     const cleanup = new AsyncDisposableStack();
     const before = process.listeners('exit');
-    let removals = 0;
+    let name: string | undefined;
+    const removals: string[][] = [];
     const timeout = Object.assign(new Error('docker run timed out'), { code: 'ETIMEDOUT' });
     const start = () => postgres(cleanup, args => {
       if (args[0] === 'run') {
+        name = args[args.indexOf('--name') + 1];
         if (scenario === 'failed run') return { status: 1, stdout: '', stderr: 'unreachable' };
+        if (scenario === 'interrupted run') return { status: null, signal: 'SIGHUP', stdout: '', stderr: '' };
         if (scenario === 'timeout') return { status: null, stdout: '', stderr: '', error: timeout };
       }
       if (args[0] === 'rm') {
-        removals++;
-        if (scenario === 'terminal hangup' && removals === 1) {
+        removals.push(args);
+        if (scenario === 'terminal hangup' && removals.length === 1) {
           return { status: null, signal: 'SIGHUP', stdout: '', stderr: '' };
         }
         if (scenario === 'already removed') return { status: 1, stdout: '', stderr: 'No such container: ' + args[2] };
@@ -95,6 +100,7 @@ for (const scenario of ['failed run', 'timeout', 'already removed', 'removal fai
       return { status: 0, stdout: '127.0.0.1:5432', stderr: '' };
     });
     if (scenario === 'failed run') assert.throws(start, /docker run failed/);
+    else if (scenario === 'interrupted run') assert.throws(start, { signal: 'SIGHUP', message: /docker run.*SIGHUP/ });
     else if (scenario === 'timeout') assert.throws(start, error => error === timeout);
     else start();
     if (scenario === 'exit before disposal') {
@@ -104,7 +110,9 @@ for (const scenario of ['failed run', 'timeout', 'already removed', 'removal fai
     }
     if (scenario === 'removal failed') await assert.rejects(cleanup.disposeAsync(), /Could not remove/);
     else await cleanup.disposeAsync();
-    assert.equal(removals, scenario === 'failed run' ? 0 : scenario === 'terminal hangup' ? 2 : 1);
+    assert.ok(name?.startsWith('od-design-'));
+    const remove = ['rm', '-f', name];
+    assert.deepEqual(removals, scenario === 'failed run' ? [] : scenario === 'terminal hangup' ? [remove, remove] : [remove]);
     assert.deepEqual(process.listeners('exit'), before);
   });
 }

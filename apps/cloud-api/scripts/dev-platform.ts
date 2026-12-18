@@ -33,6 +33,10 @@ export function postgres(cleanup: AsyncDisposableStack, run = runDocker) {
   const password = randomUUID();
   const docker = (...args: string[]) => {
     const result = run(args, password);
+    if (result.signal) {
+      const error = result.error ?? new Error(`docker ${args[0]} interrupted by ${result.signal}`);
+      throw Object.assign(error, { signal: result.signal });
+    }
     if (result.error) throw result.error;
     if (result.status !== 0) throw new Error(`docker ${args[0]} failed. Check local Docker and docker pull postgres:16.`);
     return result.stdout.trim();
@@ -66,8 +70,9 @@ export function postgres(cleanup: AsyncDisposableStack, run = runDocker) {
     docker('run', '--name', name, '--pull=never', '--rm', '-d', '-e', 'POSTGRES_PASSWORD',
       '--tmpfs', '/var/lib/postgresql/data', '-p', host + '::5432', 'postgres:16');
   } catch (error) {
-    // A timed-out client may have created the container before losing the reply.
-    if ((error as NodeJS.ErrnoException).code === 'ETIMEDOUT') {
+    // The daemon may have created the container before the client lost its reply.
+    const failure = error as NodeJS.ErrnoException & { signal?: NodeJS.Signals };
+    if (failure.code === 'ETIMEDOUT' || failure.signal) {
       try { remove(); } catch { console.error('Check for leftover local PostgreSQL container ' + name); }
     }
     throw error;
