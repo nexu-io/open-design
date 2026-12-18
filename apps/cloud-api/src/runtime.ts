@@ -324,7 +324,7 @@ export function createRuntimeFromEnv(
     };
   }
   const presence = createPresenceStore(env);
-  const pilot = pilotRuntime(env, db, shelf, integration?.pilot, pilotFetch);
+  const pilot = pilotRuntime(env, db, shelf, integration?.pilot, pilotFetch, integration?.bindBuiltinTool);
   if (pilot && integration) {
     const handle = integration.onMemberChange;
     integration.onMemberChange = async event => {

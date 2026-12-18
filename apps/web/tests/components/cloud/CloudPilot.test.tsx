@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { CloudPilotSession, CloudPilotSlot } from '../../../src/components/cloud/CloudPilot';
+import { CloudPilotSession, CloudPilotSlot, useCloudPilotActions } from '../../../src/components/cloud/CloudPilot';
 import { I18nProvider, tForLanguageTag } from '../../../src/i18n';
 import { LOCALES } from '../../../src/i18n/types';
 import { DesignCloudApiError, type DesignCloudClient, type DesignPilotRun } from '../../../src/providers/design-cloud-client';
@@ -210,4 +210,46 @@ it.each(['start', 'poll', 'read', 'cancel'])('explains a quota refusal on %s wit
   expect(screen.getByRole('textbox').hasAttribute('disabled')).toBe(false);
   expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
   expect(Object.values(sessionStorage)).toHaveLength(0);
+});
+
+it('dispatches annotation handoff prompts directly into Pilot, shows committed revision and triggers onRunCompleted', async () => {
+  vi.useFakeTimers();
+  const client = api();
+  const onRunCompleted = vi.fn();
+  client.getPilotRun.mockResolvedValueOnce({
+    requestId: 'will-replace', state: 'completed', text: 'Applied annotation changes', revision: '3', versionId: 'v3',
+  });
+  let dispatchedResult: boolean | undefined;
+  function Trigger() {
+    const pilot = useCloudPilotActions();
+    return <button type="button" onClick={() => { void pilot.sendPrompt('Fix hero color per annotation #1').then(r => { dispatchedResult = r; }); }}>
+      Hand off
+    </button>;
+  }
+  const project = {
+    projectId: 'p', workspaceId: client.workspaceId, projectMode: 'editable' as const,
+    capabilities: { canWrite: true, canComment: true, canFork: true, canRestoreVersion: false, canExport: true,
+      canPublish: true, canStopShare: true, canManageProject: true },
+  };
+  render(<I18nProvider initial="en">
+    <CloudPilotSession enabled client={client} project={project} onRunCompleted={onRunCompleted}>
+      <CloudPilotSlot />
+      <Trigger />
+    </CloudPilotSession>
+  </I18nProvider>);
+
+  await act(async () => { fireEvent.click(button('Hand off')); });
+  expect(dispatchedResult).toBe(true);
+  expect(client.startPilotRun).toHaveBeenCalledWith(
+    'p', { requestId: expect.any(String), text: 'Fix hero color per annotation #1' }, expect.any(AbortSignal),
+  );
+  const { requestId } = client.startPilotRun.mock.calls[0]![1];
+  client.getPilotRun.mockReset();
+  client.getPilotRun.mockResolvedValueOnce({
+    requestId, state: 'completed', text: 'Applied annotation changes', revision: '3', versionId: 'v3',
+  });
+  await act(() => vi.advanceTimersByTimeAsync(1500));
+  expect(screen.getByText('Applied annotation changes')).toBeTruthy();
+  expect(screen.getByText('Completed · v3')).toBeTruthy();
+  expect(onRunCompleted).toHaveBeenCalledWith(expect.objectContaining({ state: 'completed', revision: '3', versionId: 'v3' }));
 });
