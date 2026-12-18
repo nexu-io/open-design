@@ -22,7 +22,7 @@ export function usePreviewAssets({ client, project: { projectId } }: CloudProjec
   versionId: string | undefined, manifest: DesignManifestFile[], names: string[],
   beforeCommit?: () => void) {
   const key = JSON.stringify([projectId, versionId, names]);
-  const [loaded, setLoaded] = useState<{ key: string; urls: Map<string, string> }>();
+  const [loaded, setLoaded] = useState<{ key: string; urls: Map<string, string>; cssByUrl: Map<string, string> }>();
   const beforeCommitRef = useRef(beforeCommit);
   beforeCommitRef.current = beforeCommit;
   useEffect(() => {
@@ -31,6 +31,7 @@ export function usePreviewAssets({ client, project: { projectId } }: CloudProjec
     const hints = new Map(manifest.map(file => [file.path, file.contentType?.split(';')[0]?.trim().toLowerCase()]));
     const paths = new Set(hints.keys());
     const urls = new Map<string, string>();
+    const cssByUrl = new Map<string, string>();
     const styles = new Map<string, { text: string; refs: string[] }>();
     const queue: string[] = JSON.parse(key)[2];
     const seen = new Set(queue);
@@ -77,8 +78,10 @@ export function usePreviewAssets({ client, project: { projectId } }: CloudProjec
           const { name, ready } = stack.pop()!;
           const style = styles.get(name)!;
           if (ready) {
-            const css = rewriteInlinedCssAssetRefs(style.text, name, paths, asset => assetUrl(urls.get(asset)));
-            urls.set(name, URL.createObjectURL(new Blob([css], { type: 'text/css' })));
+            const rewritten = rewriteInlinedCssAssetRefs(style.text, name, paths, asset => assetUrl(urls.get(asset)));
+            const url = URL.createObjectURL(new Blob([rewritten], { type: 'text/css' }));
+            urls.set(name, url);
+            cssByUrl.set(url, rewritten);
           } else if (!visited.has(name)) {
             visited.add(name);
             stack.push({ name, ready: true });
@@ -90,12 +93,12 @@ export function usePreviewAssets({ client, project: { projectId } }: CloudProjec
       }
       // Only a commit that can change rendered asset URLs needs the caller to flush live edits.
       if (urls.size > 0) beforeCommitRef.current?.();
-      setLoaded({ key, urls });
+      setLoaded({ key, urls, cssByUrl });
     });
     return () => {
       controller.abort();
       for (const url of urls.values()) if (url.startsWith('blob:')) URL.revokeObjectURL(url);
     };
   }, [client, projectId, versionId, key, manifest]);
-  return loaded?.key === key ? loaded.urls : undefined;
+  return loaded?.key === key ? loaded : undefined;
 }

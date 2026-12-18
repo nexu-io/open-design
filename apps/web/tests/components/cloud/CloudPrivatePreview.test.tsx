@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { CloudDocument } from '../../../src/components/cloud/CloudDocument';
 import { createDesignCloudClient } from '../../../src/providers/design-cloud-client';
@@ -29,6 +29,42 @@ function editor(overrides: Partial<ComponentProps<typeof CloudDocument>> = {}) {
   return render(<CloudDocument {...props} {...overrides} />);
 }
 
+it('keeps pending project CSS inert and applies it inline under the inherited shell CSP', async () => {
+  const html = '<link rel="stylesheet" href="style.css?v=2" media="screen"><main>Selected work</main>';
+  const manifest = ['index.html', 'style.css'].map(path => ({ path, sizeBytes: 1, blobSha256: 'a'.repeat(64) }));
+  let finish!: (response: Response) => void;
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = () => 'blob:sheet';
+    static revokeObjectURL = vi.fn();
+  });
+  const pending = new Promise<Response>(resolve => { finish = resolve; });
+  vi.spyOn(client, 'readPreviewFile').mockImplementation(async (_, name) =>
+    name === 'index.html' ? new Response(html) : pending);
+  const { container } = editor({ manifest });
+  await waitFor(() => expect(container.querySelector('iframe')?.srcdoc).toContain('Selected work'));
+  const frame = container.querySelector('iframe')!;
+  expect(frame.srcdoc).not.toMatch(/about:blank|href=/);
+  await act(async () => finish(new Response('main { max-width: 60rem } /* </StYle><img src=x> */')));
+  const doc = new DOMParser().parseFromString(frame.srcdoc, 'text/html');
+  expect(doc.querySelector('style[media="screen"]')?.textContent).toContain('max-width: 60rem');
+  expect(doc.querySelector('link, img')).toBeNull();
+  expect(frame.getAttribute('sandbox')).toBe('allow-same-origin');
+  expect(frame.srcdoc).toContain("default-src 'none'");
+});
+
+it('preserves stylesheet imports referenced directly by inline CSS', async () => {
+  vi.spyOn(client, 'readPreviewFile').mockImplementation(async (_, name) => new Response(
+    name === 'index.html' ? '<style>/* theme */ @import url("css/theme.css");</style>' : 'main { color: blue }',
+  ));
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = () => 'blob:theme';
+    static revokeObjectURL = vi.fn();
+  });
+  const { container } = editor();
+  await waitFor(() => expect(container.querySelector('iframe')?.srcdoc).toContain('main { color: blue }'));
+  expect(container.querySelector('iframe')?.srcdoc).not.toContain('@import');
+});
+
 it('reads the historical page and assets via private tickets without exposing bearer URLs to markup', async () => {
   const requests: string[] = [];
   const origin = 'http://preview.localhost';
@@ -45,14 +81,9 @@ it('reads the historical page and assets via private tickets without exposing be
   });
   vi.stubGlobal('fetch', send);
   let next = 0;
-  const blobs = new Map<string, Blob>();
   const revoke = vi.fn();
   vi.stubGlobal('URL', class extends URL {
-    static createObjectURL = (blob: Blob) => {
-      const url = 'blob:preview-' + ++next;
-      blobs.set(url, blob);
-      return url;
-    };
+    static createObjectURL = () => 'blob:preview-' + ++next;
     static revokeObjectURL = revoke;
   });
   const { container, unmount } = editor();
@@ -64,17 +95,11 @@ it('reads the historical page and assets via private tickets without exposing be
   expect(frame.getAttribute('sandbox')).toBe('allow-same-origin');
   const svg = 'data:image/svg+xml,' + encodeURIComponent(files['icon.svg']) + '#mark';
   expect(frame.srcdoc).toContain(svg);
-  const css = (url: string) => new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsText(blobs.get(url)!);
-  });
-  const main = await css(frame.srcdoc.match(/href="(blob:preview-\d+)/)![1]!);
-  expect(main).toMatch(/@import url\("blob:preview-\d+#"\)/);
-  const theme = await css(main.match(/blob:preview-\d+/)![0]);
-  expect(theme).toContain('@import url(about:blank)');
-  expect(theme).toContain('url(' + svg + ')');
+  const main = new DOMParser().parseFromString(frame.srcdoc, 'text/html').querySelector('style')!.textContent!;
+  expect(main).not.toMatch(/@import|about:blank/);
+  expect(main).toContain('url(' + svg + ')');
+  expect(main.indexOf('.icon')).toBeLessThan(main.indexOf('body'));
+  expect(main).toMatch(/@font-face .+blob:preview-/);
   unmount();
   expect(revoke).toHaveBeenCalledTimes(4);
 });

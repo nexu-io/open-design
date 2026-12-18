@@ -66,6 +66,22 @@ test('main origin serves the landing response and health endpoints', async (t) =
   });
 });
 
+test('GET /api/version reports the cloud runtime without probes, cookies or caching', async t => {
+  let calls = 0;
+  const get = await start(t, { ...allGreen, postgres: async () => { calls++; } });
+  const response = await get('/api/version');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers['cache-control'], 'no-store');
+  assert.equal(response.headers['set-cookie'], undefined);
+  assert.equal(calls, 0);
+  const ready = await get('/api/health/ready');
+  assert.deepEqual(response.body, { version: {
+    version: ready.body.version, channel: 'cloud', packaged: false, platform: process.platform, arch: process.arch,
+  } });
+  assert.equal((await get('/api/version', 'preview.example')).status, 403);
+  assert.notEqual((await get('/api/version', 'main.example', 'POST')).status, 200);
+});
+
 test('preview allows only GET liveness, never dispatches probes or emits cookies', async (t) => {
   let calls = 0;
   const get = await start(t, { ...allGreen, postgres: async () => { calls++; } }, await fixture(t));

@@ -519,7 +519,7 @@ describe('CloudDocument visual editing (WP2)', () => {
         resolveCss(new Response('h1 { color: blue; }', { headers: { 'Content-Type': 'text/css' } }));
       });
       await waitFor(() => {
-        expect(screen.getByTitle('Preview').getAttribute('srcdoc')).toContain('blob:mock-css');
+        expect(screen.getByTitle('Preview').getAttribute('srcdoc')).toContain('<style>h1 { color: blue; }</style>');
       });
       expect(screen.getByTitle('Preview').getAttribute('srcdoc')).toContain('Temp Live Edit');
 
