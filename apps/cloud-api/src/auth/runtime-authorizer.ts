@@ -27,7 +27,7 @@ function membership(identity: Identity, workspaceId: string): DesignAuthContext 
   const { workspaceMemberId, workspaceType, role, lifecycleState, effectiveWriteAccess } = ws;
   const displayName = typeof identity.name === 'string' ? identity.name.trim() : '';
   return {
-    ...(displayName && { displayName }),
+    ...(displayName && { displayName }), ...(identity.image && { avatarUrl: identity.image }),
     appUserId: identity.appUserId, workspaceId, workspaceMemberId, workspaceType, role, membershipVersion: null,
     effectiveWriteAccess: lifecycleState === 'locked' ? 'read_only' : effectiveWriteAccess,
   };

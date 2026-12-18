@@ -121,7 +121,13 @@ describe('cloud project session', () => {
     await session.initialize();
     client.getProjectState.mockResolvedValue(remote('2'));
     await session.pollNow();
+    const activeViewers = [{ memberId: 'a', displayName: 'Ada', role: 'member' as const }];
+    client.getProjectState.mockResolvedValue({ ...remote('2'), activeViewers });
     await session.pollNow();
+    expect(session.getState().activeViewers).toEqual(activeViewers);
+    const waiting = session.getState();
+    await session.pollNow();
+    expect(session.getState()).toBe(waiting);
     expect(loadRemoteProject).toHaveBeenCalledOnce();
     await expect(session.restoreVersion('v0')).rejects.toThrow('revision');
     expect(client.restoreVersion).not.toHaveBeenCalled();
@@ -466,4 +472,40 @@ it('locks capabilities and marks accessDenied immediately when saveSnapshot fail
   expect(client.saveSnapshot).toHaveBeenCalledOnce();
   scoped.dispose();
   session.dispose();
+});
+
+it('reports the selected file on existing polls and publishes only viewer changes', async () => {
+  const { client, session, onStateChange } = setup();
+  client.getProjectState.mockResolvedValueOnce({ ...remote(), activeViewers: [{ memberId: 'me', displayName: 'Me', role: 'owner' }] });
+  await session.initialize();
+  session.setViewingFile('dir/next.html');
+  expect(client.getProjectState).toHaveBeenCalledTimes(1);
+  const viewer = { memberId: 'a', displayName: 'Ada', role: 'member' as const, filePath: 'index.html' };
+  client.getProjectState.mockResolvedValue({ ...remote(), activeViewers: [viewer] });
+  await session.pollNow();
+  expect(client.getProjectState).toHaveBeenLastCalledWith('p', expect.any(AbortSignal), 'dir/next.html');
+  expect(session.getState().activeViewers).toEqual([viewer]);
+  onStateChange.mockClear();
+  client.getProjectState.mockResolvedValue({ ...remote(), activeViewers: [{ ...viewer }] });
+  await session.pollNow();
+  expect(onStateChange).not.toHaveBeenCalled();
+  client.getProjectState.mockResolvedValue({ ...remote(), activeViewers: [{ ...viewer, filePath: 'next.html' }] });
+  await session.pollNow();
+  expect(onStateChange).toHaveBeenCalledOnce();
+  client.getProjectState.mockResolvedValue(remote());
+  await session.pollNow();
+  expect(session.getState().activeViewers).toEqual([]);
+});
+
+it('omits the viewing path for a private project and after access is revoked', async () => {
+  const { client, session } = setup();
+  await session.initialize();
+  session.setViewingFile('private.html');
+  await session.pollNow();
+  expect(client.getProjectState).toHaveBeenLastCalledWith('p', expect.any(AbortSignal));
+  client.getProjectState.mockResolvedValueOnce({ ...remote(), activeViewers: [{ memberId: 'me', displayName: 'Me', role: 'owner' }] });
+  await session.pollNow();
+  session.revokeAccess(new DesignCloudApiError(403, 'FORBIDDEN', 'Removed', false, false));
+  await session.pollNow();
+  expect(client.getProjectState).toHaveBeenLastCalledWith('p', expect.any(AbortSignal));
 });

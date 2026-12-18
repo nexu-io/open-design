@@ -36,6 +36,20 @@ describe('PresenceBar', () => {
     expect(screen.getByText('Admin · Viewing this project')).toBeTruthy();
   });
 
+  it('shows the current cloud file, self first and the default five-avatar limit', () => {
+    const members = Array.from({ length: 6 }, (_, i) => ({
+      memberId: String(i), name: 'Viewer ' + i, filePath: i === 5 ? 'index.html' : 'notes.html',
+    }));
+    render(<PresenceBar selfMemberId="5" members={members} />);
+    const button = screen.getByRole('button');
+    expect(button.firstElementChild?.getAttribute('data-self')).toBe('true');
+    expect(screen.getByText('+1')).toBeTruthy();
+    fireEvent.click(button);
+    expect(screen.getByText('6 online')).toBeTruthy();
+    expect(screen.getByText('Member · You are viewing index.html')).toBeTruthy();
+    expect(screen.getAllByText('Member · Viewing notes.html')).toHaveLength(5);
+  });
+
   it('collapses past the max into a +N overflow chip', () => {
     render(
       <PresenceBar

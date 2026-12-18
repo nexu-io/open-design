@@ -25,7 +25,18 @@ export interface DesignCloudConflict {
   error: DesignCloudApiError;
 }
 
+type Viewers = NonNullable<DesignProjectState['activeViewers']>;
+
+function sameViewers(current: Viewers = [], next: Viewers = []) {
+  return current.length === next.length && current.every((member, i) => {
+    const other = next[i]!;
+    return member.memberId === other.memberId && member.displayName === other.displayName &&
+      member.role === other.role && member.avatarUrl === other.avatarUrl && member.filePath === other.filePath;
+  });
+}
+
 export interface DesignCloudSessionState {
+  activeViewers?: Viewers;
   /** Last loaded manifest. Compare its revision with headRevision before using it. */
   project: DesignProjectDetail | null;
   /** Identifies the loaded document. Live visual edits survive their own snapshot. */
@@ -69,6 +80,7 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
     projectMode: null, capabilities: null, hasUnsavedChanges: false, conflict: null, busy: null,
     accessDenied: null,
   };
+  let viewingFile: string | undefined;
   let disposed = false;
   let mutating = false;
   let loadingRevision: string | undefined;
@@ -112,7 +124,7 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
         update({
           project, documentRevision: project.headRevision, projectMode: project.projectMode, headRevision: project.headRevision,
           currentVersionId: project.currentVersionId, remoteHeadRevision: project.headRevision,
-          capabilities,
+          capabilities, activeViewers: remote.activeViewers ?? [],
         });
         applyRemote({ ...remote, capabilities });
         return state;
@@ -132,12 +144,12 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
     const keys = Object.keys(nextState.capabilities) as (keyof DesignProjectState['capabilities'])[];
     // Avoid a React update every 2.5 seconds when the editor state is unchanged.
     if (!notify && state.accessDenied === null && nextState.headRevision === remoteHeadRevision &&
-        projectMode === state.projectMode &&
+        projectMode === state.projectMode && sameViewers(state.activeViewers, nextState.activeViewers) &&
         (hasUnsavedChanges || waiting || nextState.currentVersionId === state.currentVersionId) &&
         keys.every(key => state.capabilities?.[key] === nextState.capabilities[key])) return;
     update({
       accessDenied: null,
-      capabilities: nextState.capabilities, projectMode,
+      capabilities: nextState.capabilities, projectMode, activeViewers: nextState.activeViewers ?? [],
       remoteHeadRevision: nextState.headRevision,
       ...(!hasUnsavedChanges && !waiting && {
         ...(changed && { documentRevision: nextState.headRevision }),
@@ -181,7 +193,7 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
     if (!(error instanceof DesignCloudApiError) || ![401, 403, 404].includes(error.status)) return;
     // A failed access check must not fall back to the manifest's old capabilities.
     update({
-      accessDenied: error,
+      accessDenied: error, activeViewers: [],
       busy: null,
       capabilities: {
         canWrite: false, canComment: false, canFork: false, canRestoreVersion: false,
@@ -191,11 +203,18 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
     options.onAccessDenied?.(error);
   }
 
+  function readState(signal?: AbortSignal) {
+    // Only a successful team presence response opts this session into file reporting.
+    return viewingFile && !state.accessDenied && state.activeViewers?.length
+      ? client.getProjectState(projectId, signal, viewingFile)
+      : client.getProjectState(projectId, signal);
+  }
+
   function pollNow(): Promise<void> {
     if (disposed || mutating || !state.project) return Promise.resolve();
     if (poll) return poll.promise;
     const controller = new AbortController();
-    const promise = client.getProjectState(projectId, controller.signal)
+    const promise = readState(controller.signal)
       .then(remote => { if (!controller.signal.aborted) applyRemote(scopedState(remote)); })
       .catch(error => {
         if (controller.signal.aborted) return;
@@ -241,7 +260,7 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
 
   async function recordConflict(expectedRevision: string, error: DesignCloudApiError) {
     let remoteState: RemoteState | null = null;
-    try { remoteState = scopedState(await client.getProjectState(projectId)); }
+    try { remoteState = scopedState(await readState()); }
     catch (cause) { restrictOnDenial(cause); } // Keep the original 409.
     if (disposed) return;
     const hint = error.details?.headRevision;
@@ -338,6 +357,7 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
 
   return {
     initialize, setDirty, saveSnapshot, restoreVersion, startPolling, stopPolling, pollNow,
+    setViewingFile(path?: string) { viewingFile = path; },
     revokeAccess: (error: DesignCloudApiError) => { restrictOnDenial(error); },
     getState: () => state,
     get mutating() { return mutating; },

@@ -19,6 +19,7 @@ export function normalizeVisibility(input: ProjectVisibility | 'workspace'): Pro
 export type DesignAuthContext = { -readonly [K in keyof ContractAContext]: ContractAContext[K] } & {
   /** Verified session profile for attribution only. Never used for access decisions. */
   displayName?: string;
+  avatarUrl?: string | null;
 };
 export type DesignOperation = ContractADesignOperation['action'] | 'share.stop';
 

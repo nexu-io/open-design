@@ -1,5 +1,5 @@
 import type {
-  DesignMcpCreateTokenResponse, DesignMcpListTokensResponse, DesignMcpRevokeTokenResponse,
+  DesignActiveViewer, DesignMcpCreateTokenResponse, DesignMcpListTokensResponse, DesignMcpRevokeTokenResponse,
   DesignMcpScopes, DesignPilotRun, DesignPilotStart,
 } from '@open-design/contracts';
 import { workspaceScopeHeaders } from '../collab/workspace-identity';
@@ -25,6 +25,7 @@ interface ProjectHead {
 }
 
 export interface DesignProjectState extends ProjectHead {
+  activeViewers?: DesignActiveViewer[];
   versionCount: number;
   openCommentCount: number;
 }
@@ -531,8 +532,11 @@ export function createDesignCloudClient(workspaceId: string, dev?: { userId: str
       json<DesignProjectDetail>(project(id) + '/fork', 'POST', { ...input, workspaceId }),
     saveSnapshot: (id: string, input: DesignSnapshotInput) =>
       json<DesignSnapshotResult>(project(id) + '/snapshot', 'POST', { ...input, workspaceId }),
-    getProjectState: (id: string, signal?: AbortSignal) =>
-      json<DesignProjectState>(scoped(project(id) + '/state'), 'GET', undefined, signal),
+    getProjectState: (id: string, signal?: AbortSignal, filePath?: string) => {
+      const query = queryScope();
+      if (filePath && filePath.length <= 512) query.set('filePath', filePath);
+      return json<DesignProjectState>(project(id) + '/state?' + query, 'GET', undefined, signal);
+    },
     listVersions(id: string, { limit, signal }: { limit?: number; signal?: AbortSignal } = {}) {
       const query = queryScope();
       if (limit !== undefined) query.set('limit', String(limit));

@@ -1,3 +1,4 @@
+import type { PresenceStore } from './collab/presence.js';
 import type { AppVersionResponse } from '@open-design/contracts';
 import { allowsMcpManagement, dispatchMcpManagement } from './auth/mcp-routes.js';
 import { createMcpHttp } from './mcp/http.js';
@@ -33,6 +34,7 @@ import { createCloudObservability, normalizeHttpRoute, type CloudObservability }
 
 export interface DesignRuntime extends CatalogDeps {
   db: TransactionalDb;
+  presence?: PresenceStore | undefined;
   devBootstrap?: boolean;
   pilotRuns?: PilotHttpService;
   mcp?: McpEndpoint & { allowsProject?: (workspaceId: string, projectId: string) => boolean };
@@ -112,6 +114,7 @@ async function dispatchCollab(
     db: design.db,
     authorizeDesign: authorize,
     shelf: design.shelf,
+    presence: design.presence,
     ...(design.loadTemplates && { loadTemplates: design.loadTemplates }),
     ...(design.resolveDisplayName && { resolveDisplayName: design.resolveDisplayName }),
   });
@@ -213,7 +216,7 @@ async function dispatchCollab(
     }
     const { destinationWorkspaceId, requestId } = body as Record<string, unknown>;
     const workspaceId = resolveWorkspaceId(url, req, body);
-    const moved = await moveProject({ db: design.db, authorizeDesign: authorize },
+    const moved = await moveProject({ db: design.db, authorizeDesign: authorize, presence: design.presence },
       { workspaceId, projectId, destinationWorkspaceId, requestId });
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify(moved));
@@ -408,7 +411,7 @@ export function createApp(
           const trash = /^\/api\/design\/projects\/([^/]+)\/(trash|restore|delete)$/.exec(path);
           if ((path === '/api/design/trash' && get) || (trash && req.method === 'POST')) {
             if (!browser) throw new CloudError('UNAUTHORIZED', 'Browser session required');
-            const deps = { db: design.db, authorizeDesign: authorize };
+            const deps = { db: design.db, authorizeDesign: authorize, presence: design.presence };
             if (!trash) {
               const workspaceId = resolveWorkspaceId(url, req);
               return send(200, { projects: await listTrashedProjects(deps, { workspaceId }) });
@@ -478,7 +481,7 @@ export function createApp(
               ),
               ...(chunks.length > 0 && { body: Buffer.concat(chunks) }),
             });
-            const webRes = await handleWriteRequest({ db: design.db, authorize, shelf: design.shelf }, webReq);
+            const webRes = await handleWriteRequest({ db: design.db, authorize, shelf: design.shelf, presence: design.presence }, webReq);
             await sendWebResponse(res, webRes);
             return;
           }
