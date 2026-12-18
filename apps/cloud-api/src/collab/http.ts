@@ -7,7 +7,13 @@ import {
   createProjectFromTemplate, forkProject, getProjectDetail, listWorkspaceProjects,
   renameProject, updateProjectVisibility, type CollabDeps, type ProjectRef,
 } from './projects.js';
-import { listTemplates } from './templates.js';
+import {
+  getBundledDesignSystem,
+  listBundledDesignSystems,
+  readBundledDesignSystemPreviewHtml,
+  readBundledTemplatePreviewHtml,
+} from './catalog.js';
+import { listTemplateSummaries } from './templates.js';
 
 type Body = Record<string, unknown>;
 
@@ -54,16 +60,42 @@ async function respondBinary(action: () => Promise<Response>) {
   }
 }
 
+function respondHtml(action: () => Promise<string>) {
+  return respondBinary(async () => new Response(await action(), {
+    status: 200,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'private, max-age=300',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "sandbox allow-scripts; default-src 'self' 'unsafe-inline' data: https:;",
+    },
+  }));
+}
+
 // Bind to request-scoped auth. The router supplies path parameters separately from parsed JSON.
 export function createCollabHandlers(deps: CollabDeps) {
   return {
-    listTemplates: () => respond(() => listTemplates(deps)),
+    listTemplates: () => respond(() => listTemplateSummaries(deps)),
+    getTemplatePreview: (templateId: string) => respondHtml(async () => {
+      if (deps.loadTemplates) {
+        const found = (await deps.loadTemplates()).find(item => item.templateId === templateId);
+        const entry = found?.files.find(f => f.path === found.entryPath) ?? found?.files[0];
+        if (!entry) throw new CloudError('NOT_FOUND', 'Template not found');
+        return entry.content;
+      }
+      return readBundledTemplatePreviewHtml(templateId, deps.designTemplatesDir);
+    }),
+    listDesignSystems: () => respond(async () => listBundledDesignSystems(deps.designSystemsDir)),
+    getDesignSystem: (id: string) => respond(async () => getBundledDesignSystem(id, deps.designSystemsDir)),
+    getDesignSystemPreview: (id: string, page: string) => respondHtml(async () =>
+      readBundledDesignSystemPreviewHtml(id, page, deps.designSystemsDir)),
     listWorkspaceProjects: (workspaceId: string) => respond(() => listWorkspaceProjects(deps, { workspaceId })),
     createProjectFromTemplate: (workspaceId: string, json: unknown) => respond(() => {
       const data = object(json);
       return createProjectFromTemplate(deps, {
         workspaceId, templateId: field(data, 'templateId'), requestId: field(data, 'requestId'),
-        ...optional(data, 'title'), ...('visibility' in data && { visibility: visibility(data) }),
+        ...optional(data, 'title'), ...optional(data, 'designSystemId'),
+        ...('visibility' in data && { visibility: visibility(data) }),
       });
     }, 201),
     getProjectDetail: (ref: ProjectRef) => respond(() => getProjectDetail(deps, ref)),

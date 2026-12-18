@@ -123,6 +123,25 @@ async function dispatchCollab(
     await sendWebResponse(res, await handlers.listTemplates());
     return true;
   }
+  const tplPreview = /^\/api\/design\/templates\/([^/]+)\/preview$/.exec(pathname);
+  if (method === 'GET' && tplPreview) {
+    await sendWebResponse(res, await handlers.getTemplatePreview(decodeSegment(tplPreview[1]!)));
+    return true;
+  }
+  if (method === 'GET' && pathname === '/api/design/design-systems') {
+    await sendWebResponse(res, await handlers.listDesignSystems());
+    return true;
+  }
+  const dsPreview = /^\/api\/design\/design-systems\/([^/]+)\/preview\/([^/]+)$/.exec(pathname);
+  if (method === 'GET' && dsPreview) {
+    await sendWebResponse(res, await handlers.getDesignSystemPreview(decodeSegment(dsPreview[1]!), decodeSegment(dsPreview[2]!)));
+    return true;
+  }
+  const dsDetail = /^\/api\/design\/design-systems\/([^/]+)$/.exec(pathname);
+  if (method === 'GET' && dsDetail) {
+    await sendWebResponse(res, await handlers.getDesignSystem(decodeSegment(dsDetail[1]!)));
+    return true;
+  }
 
   // Console removals happen outside OD. Reconcile outside any project transaction.
   async function reconcileOwner(workspaceId: string) {

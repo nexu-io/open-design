@@ -17,8 +17,13 @@ import { useI18n } from '../../i18n';
 import { navigate, registerNavigationGuard, useRoute } from '../../router';
 import {
   createDesignCloudClient, DesignCloudApiError, type DesignCloudClient, type DesignProjectDetail,
-  type DesignProjectSummary, type DesignTemplate,
+  type DesignProjectSummary, type DesignSystemSummary, type DesignTemplate,
 } from '../../providers/design-cloud-client';
+import { catalogCopy } from './catalog-copy';
+import {
+  CloudDesignSystemsModal, CloudDesignSystemsStrip, CloudTemplateGalleryModal,
+} from './CloudCatalogGallery';
+import catalogStyles from './CloudCatalogGallery.module.css';
 import {
   createDesignCloudProjectController, type DesignCloudProjectController, type DesignCloudSessionState,
 } from '../../providers/design-cloud-controller';
@@ -96,15 +101,29 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
   const reload = () => refresh(n => n + 1);
   const [projects, setProjects] = useState<DesignProjectSummary[]>();
   const [templates, setTemplates] = useState<DesignTemplate[]>([]);
+  const [designSystems, setDesignSystems] = useState<DesignSystemSummary[]>([]);
+  const [templateGalleryOpen, setTemplateGalleryOpen] = useState(false);
+  const [templateGalleryInitialId, setTemplateGalleryInitialId] = useState<string>();
+  const [systemsGalleryOpen, setSystemsGalleryOpen] = useState(false);
+  const [systemsGalleryInitialId, setSystemsGalleryInitialId] = useState<string>();
   const [creating, setCreating] = useState<string>();
   const [error, setError] = useState(false);
   const [listError, setListError] = useState(false);
   const recheckingAccess = useRef(false);
+  const catalogLabels = catalogCopy(locale);
 
   useEffect(() => {
     let current = true;
     void client.listTemplates().then(catalog => {
-      if (current) setTemplates(catalog);
+      if (!current) return;
+      setTemplates(catalog);
+      if (catalog.some(item => item.builtIn)) {
+        void client.listDesignSystems().then(list => {
+          if (current && Array.isArray(list)) setDesignSystems(list);
+        }).catch(() => {
+          // Hosts without bundled design-systems remain usable.
+        });
+      }
     }, cause => {
       if (!current) return;
       setError(true);
@@ -143,7 +162,28 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
     setCreating(templateId);
     try {
       const project = await client.createTemplateProject({ templateId, requestId: crypto.randomUUID() });
-      if (mounted.current) openProject(project);
+      if (mounted.current) {
+        setTemplateGalleryOpen(false);
+        openProject(project);
+      }
+    } catch { setError(true); setCreating(undefined); }
+  }
+
+  async function createWithDesignSystem(system: DesignSystemSummary) {
+    if (workspaceReadOnly) return;
+    const key = `ds:${system.id}`;
+    setCreating(key);
+    try {
+      const project = await client.createTemplateProject({
+        templateId: 'blank',
+        designSystemId: system.id,
+        title: system.name,
+        requestId: crypto.randomUUID(),
+      });
+      if (mounted.current) {
+        setSystemsGalleryOpen(false);
+        openProject(project);
+      }
     } catch { setError(true); setCreating(undefined); }
   }
 
@@ -191,16 +231,66 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
         }}>{t('preview.retry')}</Button>
       </div>}
       {!!templates.length && <section>
-        <h2>{t('entry.navNewProject')}</h2>
-        <div className={styles.templates}>{templates.map(template =>
+        <div className={catalogStyles.sectionHead}>
+          <h2>{t('entry.navNewProject')}</h2>
+          {templates.length > 2 && (
+            <Button size="sm" variant="ghost" data-testid="browse-all-templates-button" onClick={() => {
+              setTemplateGalleryInitialId(undefined);
+              setTemplateGalleryOpen(true);
+            }}>
+              {catalogLabels.browseAllTemplates} ({templates.length})
+            </Button>
+          )}
+        </div>
+        <div className={styles.templates}>{templates.slice(0, 4).map(template =>
           <Button variant="plain" className={styles.template} key={template.templateId} disabled={!!creating || workspaceReadOnly}
-            aria-busy={creating === template.templateId} onClick={() => void create(template.templateId)}>
+            aria-busy={creating === template.templateId} onClick={() => {
+              if (template.templateId === 'blank' || template.templateId === 'portfolio') {
+                void create(template.templateId);
+              } else {
+                setTemplateGalleryInitialId(template.templateId);
+                setTemplateGalleryOpen(true);
+              }
+            }}>
             <span aria-hidden="true" className={styles.sample} data-template={template.templateId}>
               {template.templateId === 'blank' ? <Plus /> : template.templateId === 'portfolio' ? <span /> : <LayoutTemplate />}
             </span>
             <bdi>{creating === template.templateId ? t('common.loading') : templateName(template, locale)}</bdi>
           </Button>)}</div>
       </section>}
+      <CloudDesignSystemsStrip
+        systems={designSystems}
+        onOpenGallery={() => {
+          setSystemsGalleryInitialId(undefined);
+          setSystemsGalleryOpen(true);
+        }}
+        onSelectSystem={systemId => {
+          setSystemsGalleryInitialId(systemId);
+          setSystemsGalleryOpen(true);
+        }}
+      />
+      {templateGalleryOpen && (
+        <CloudTemplateGalleryModal
+          client={client}
+          templates={templates}
+          initialTemplateId={templateGalleryInitialId}
+          creating={creating}
+          workspaceReadOnly={workspaceReadOnly}
+          onSelectTemplate={id => void create(id)}
+          onClose={() => setTemplateGalleryOpen(false)}
+        />
+      )}
+      {systemsGalleryOpen && (
+        <CloudDesignSystemsModal
+          client={client}
+          systems={designSystems}
+          initialSystemId={systemsGalleryInitialId}
+          creating={creating}
+          workspaceReadOnly={workspaceReadOnly}
+          onCreateWithSystem={system => void createWithDesignSystem(system)}
+          onClose={() => setSystemsGalleryOpen(false)}
+        />
+      )}
       <section>
         <h2>{t('entry.navProjects')}</h2>
         {!projects && !listError && <div className={styles.empty} role="status">{t('common.loading')}</div>}

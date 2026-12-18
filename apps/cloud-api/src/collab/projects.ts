@@ -7,7 +7,8 @@ import {
 import { CloudError } from '../contracts/errors.js';
 import type { DesignProjectRecord, DesignVersionRecord, ManifestFileEntry, Queryable, TransactionalDb } from '../db/types.js';
 import { mapShelfErrorToCloudError, type ShelfClient, type ShelfFile } from '../shelf/client.js';
-import { listTemplates, type CatalogDeps } from './templates.js';
+import { buildDesignSystemStarterHtml, getBundledDesignSystem } from './catalog.js';
+import { resolveTemplate, type CatalogDeps } from './templates.js';
 
 export interface CollabDeps extends CatalogDeps {
   db: TransactionalDb;
@@ -243,17 +244,32 @@ async function create(deps: CollabDeps, ctx: DesignAuthContext, input: {
 }
 
 export async function createProjectFromTemplate(deps: CollabDeps, input: {
-  workspaceId: string; templateId: string; requestId: string; title?: string; visibility?: Visibility;
+  workspaceId: string; templateId: string; requestId: string; title?: string; visibility?: Visibility; designSystemId?: string;
 }) {
   const { context } = await deps.authorizeDesign({ operation: 'project.create', workspaceId: input.workspaceId });
-  const template = (await listTemplates(deps)).find(t => t.templateId === input.templateId);
+  const template = await resolveTemplate(deps, input.templateId);
   if (!template) throw new CloudError('NOT_FOUND', 'Template not found');
+  let files = template.files.map(({ path, content, contentType }) => ({ path, data: content, contentType }));
+  let defaultTitle = template.title;
+  if (input.designSystemId) {
+    const system = getBundledDesignSystem(input.designSystemId, deps.designSystemsDir);
+    defaultTitle = input.templateId === 'blank' ? system.name : `${template.title} · ${system.name}`;
+    if (input.templateId === 'blank') {
+      files = [{ path: 'index.html', data: buildDesignSystemStarterHtml(system), contentType: 'text/html' }];
+    }
+    if (system.tokensCss && !files.some(f => f.path === 'tokens.css')) {
+      files.push({ path: 'tokens.css', data: system.tokensCss, contentType: 'text/css' });
+    }
+    if (system.designMd && !files.some(f => f.path === 'DESIGN.md')) {
+      files.push({ path: 'DESIGN.md', data: system.designMd, contentType: 'text/markdown' });
+    }
+  }
   return create(deps, context, {
-    title: input.title ?? template.title, requestId: input.requestId, entryPath: template.entryPath,
+    title: input.title ?? defaultTitle, requestId: input.requestId, entryPath: template.entryPath,
     visibility: visibilityFor(context, input.visibility),
     seed: {
       templateId: template.templateId,
-      files: template.files.map(({ path, content, contentType }) => ({ path, data: content, contentType })),
+      files,
     },
   });
 }

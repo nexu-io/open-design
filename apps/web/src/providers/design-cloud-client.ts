@@ -129,7 +129,33 @@ export interface DesignTemplate {
   templateId: string;
   title: string;
   entryPath: string;
-  files: { path: string; content: string; contentType: string }[];
+  description?: string;
+  category?: string;
+  scenario?: string;
+  tags?: readonly string[];
+  builtIn?: boolean;
+  files?: { path: string; content: string; contentType: string }[];
+}
+
+export interface DesignSystemPreviewPage {
+  path: string;
+  role: string;
+  title: string;
+}
+
+export interface DesignSystemSummary {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  swatches: readonly string[];
+  previewPages: readonly DesignSystemPreviewPage[];
+  readOnly: true;
+}
+
+export interface DesignSystemDetail extends DesignSystemSummary {
+  designMd: string;
+  tokensCss: string | null;
 }
 
 export type DesignVisibilityInput = DesignProjectSummary['visibility'] | 'workspace';
@@ -139,6 +165,7 @@ export interface DesignTemplateProjectInput {
   templateId: string;
   title?: string;
   visibility?: DesignVisibilityInput;
+  designSystemId?: string;
 }
 
 export interface DesignForkInput {
@@ -523,6 +550,13 @@ export function createDesignCloudClient(workspaceId: string, dev?: { userId: str
     deleteImportedCloudProject: (id: string, options?: { signal?: AbortSignal }) =>
       archive<{ deleted: true; projectId: string }>('/projects/' + segment(id), undefined, options, 'DELETE'),
     listTemplates: () => json<DesignTemplate[]>('/api/design/templates'),
+    buildTemplatePreviewUrl: (templateId: string) =>
+      (workbenchHost()?.apiPrefix ?? '') + '/api/design/templates/' + segment(templateId) + '/preview',
+    listDesignSystems: () => json<DesignSystemSummary[]>('/api/design/design-systems'),
+    getDesignSystem: (id: string, signal?: AbortSignal) =>
+      json<DesignSystemDetail>('/api/design/design-systems/' + segment(id), 'GET', undefined, signal),
+    buildDesignSystemPreviewUrl: (id: string, page = 'colors.html') =>
+      (workbenchHost()?.apiPrefix ?? '') + '/api/design/design-systems/' + segment(id) + '/preview/' + segment(page),
     listProjects: listWorkspaceProjects,
     listWorkspaceProjects,
     createTemplateProject: (input: DesignTemplateProjectInput) =>
