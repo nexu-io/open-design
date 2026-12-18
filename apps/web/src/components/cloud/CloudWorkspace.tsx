@@ -6,10 +6,12 @@ import { CloudWorkspaceSwitcher } from './CloudWorkspaceSwitcher';
 import { cloudDirectory, type useCloudWorkspaceSession } from './useCloudWorkspaceSession';
 import { CloudPilotSession } from './CloudPilot';
 import { DesktopMigrationModal } from './DesktopMigrationModal';
-import { ArrowUpFromLine, File, FolderOpen, LayoutTemplate, LogOut, Plus } from 'lucide-react';
+import { ArrowUpFromLine, File, FolderOpen, LayoutTemplate, Lock, LogOut, Plus, Users } from 'lucide-react';
 import { Button, Divider } from 'open-design-ui';
+import { cloudLabels } from '../../collab/cloud-labels';
 import { CloudProjectActions } from './CloudProjectActions';
 import { migrationCopy } from './migration-copy';
+import { workspaceReadOnlyCopy, workspaceReadOnlyMessage, workspaceReadOnlyState } from './workspace-readonly-copy';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../i18n';
 import { navigate, registerNavigationGuard, useRoute } from '../../router';
@@ -62,7 +64,7 @@ export function CloudWorkspace({
   }, [route.kind, workspaceRevoked, onUnsavedDraftChange, actions.refreshSession]);
   if (route.kind !== 'project') return <Projects {...actions} client={client} />;
   const key = JSON.stringify([workspaceId, workspaceMemberId, route.projectId]);
-  return <ProjectSession key={key} projectAuthorizationKey={key} client={client}
+  return <ProjectSession key={key} projectAuthorizationKey={key} client={client} context={actions.context}
     projectId={route.projectId} fileName={route.fileName} pilotEnabled={pilotEnabled}
     workspaceRevoked={workspaceRevoked} onUnsavedDraftChange={onUnsavedDraftChange}
     refreshSession={actions.refreshSession} />;
@@ -75,6 +77,9 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const { t, locale } = useI18n();
   const copy = migrationCopy[locale];
+  const readOnlyState = workspaceReadOnlyState(context);
+  const workspaceReadOnly = readOnlyState.readOnly;
+  const readOnlyCopy = workspaceReadOnlyCopy(locale);
   const [migrating, setMigrating] = useState(false);
   const [revision, refresh] = useState(0);
   const [catalogAttempt, retryCatalog] = useState(0);
@@ -124,6 +129,7 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
   }, [client, revision, refreshSession, verifiedContext]);
 
   async function create(templateId: string) {
+    if (workspaceReadOnly) return;
     setCreating(templateId);
     try {
       const project = await client.createTemplateProject({ templateId, requestId: crypto.randomUUID() });
@@ -144,7 +150,7 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
       <div className={styles.tools}>
         {oidc && <CloudMemberConsole context={context} />}
         <Button size="sm" variant="secondary" icon={<ArrowUpFromLine />} data-testid="open-desktop-migration-button"
-          disabled={!!creating} onClick={() => setMigrating(true)}>{copy.start}</Button>
+          disabled={!!creating || workspaceReadOnly} onClick={() => setMigrating(true)}>{copy.start}</Button>
         {!hosted && <Button size="sm" variant="ghost" icon={<LogOut />} aria-label={t('settings.amrLogout')}
           title={t('settings.amrLogout')} onClick={() => void logout().catch(() => setError(true))} />}
       </div>
@@ -157,6 +163,12 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
         navigate({ kind: 'project', projectId, fileName: null });
       } : undefined} />}
     <div className={styles.content}>
+      {workspaceReadOnly && <div role="status" className={styles.notice} data-testid="cloud-workspace-readonly-banner">
+        <span>{workspaceReadOnlyMessage(locale, readOnlyState)}</span>
+        {readOnlyState.billingUrl && <a className={styles.noticeLink} href={readOnlyState.billingUrl} target="_blank" rel="noopener noreferrer">
+          {readOnlyCopy.manageBilling}
+        </a>}
+      </div>}
       {(error || listError) && <div role="alert" className={styles.notice}>
         {listError ? t('entry.projectsLoadFailed') : t('designs.status.failed')}
         <Button size="sm" onClick={() => {
@@ -171,7 +183,7 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
       {!!templates.length && <section>
         <h2>{t('entry.navNewProject')}</h2>
         <div className={styles.templates}>{templates.map(template =>
-          <Button variant="plain" className={styles.template} key={template.templateId} disabled={!!creating}
+          <Button variant="plain" className={styles.template} key={template.templateId} disabled={!!creating || workspaceReadOnly}
             aria-busy={creating === template.templateId} onClick={() => void create(template.templateId)}>
             <span aria-hidden="true" className={styles.sample} data-template={template.templateId}>
               {template.templateId === 'blank' ? <Plus /> : template.templateId === 'portfolio' ? <span /> : <LayoutTemplate />}
@@ -193,6 +205,12 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
                   {Array.from(project.title.trim())[0] || <File />}
                 </span>
                 <span className={styles.badges}>
+                  {context.workspaceType === 'team' && (project.visibility === 'team' || project.visibility === 'private') && (
+                    <span className={styles.visibilityBadge} data-visibility={project.visibility}>
+                      {project.visibility === 'team' ? <Users size={11} aria-hidden="true" /> : <Lock size={11} aria-hidden="true" />}
+                      {project.visibility === 'team' ? t('pluginsView.tab.team') : cloudLabels[locale][1]}
+                    </span>
+                  )}
                   {project.projectMode === 'archived' && <span>{copy.archive}</span>}
                   {project.isImported && <span>{copy.imported}</span>}
                 </span>
@@ -212,6 +230,7 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
 
 interface SessionProps {
   refreshSession: () => Promise<void>;
+  context: WorkspaceCollabContext;
   pilotEnabled: boolean;
   workspaceRevoked: boolean;
   onUnsavedDraftChange?: (dirty: boolean) => void;
@@ -229,7 +248,7 @@ function classifySessionError(cause: unknown): SessionError {
 }
 
 function ProjectSession({
-  client, projectId, projectAuthorizationKey, fileName, pilotEnabled,
+  client, context, projectId, projectAuthorizationKey, fileName, pilotEnabled,
   workspaceRevoked, onUnsavedDraftChange, refreshSession,
 }: SessionProps) {
   const { t, locale } = useI18n();
@@ -333,6 +352,7 @@ function ProjectSession({
     <Button onClick={leaveToProjects}>{t('project.backToProjects')}</Button>
   </div>;
   if (!controller || !state || !project) return <div className={styles.state} role="status">{t('common.loading')}</div>;
+  const readOnlyState = workspaceReadOnlyState(context);
   const current = { ...project, visibility: visibility ?? project.visibility, capabilities: state.capabilities ?? project.capabilities,
     projectMode: state.projectMode ?? project.projectMode };
   return <CloudPilotSession enabled={pilotEnabled} client={client} project={current}>
@@ -346,6 +366,10 @@ function ProjectSession({
         cloud={{
           client, project: current, onForkSuccess: openProject,
           onVisibilityChange: updated => setVisibility(updated.visibility),
+          workspaceReadOnly: readOnlyState.readOnly,
+          workspaceBillingFrozen: readOnlyState.billingFrozen,
+          canManageBilling: readOnlyState.canManageBilling,
+          workspaceBillingUrl: readOnlyState.billingUrl,
         }} />}
   </CloudPilotSession>;
 }
