@@ -25,11 +25,21 @@ pnpm tools-dev run web \
 
 ## 在本地壳中加载
 
-这个入口面向 OD 云工作台开发。它直接启动壳、挂载模块和真实的 cloud-api 挂载监听，无需先运行独立版、Next.js、daemon 或 `shell:serve-local`。只在本机运行，使用独立的浏览器窗口和合成数据。
+上云团队日常调试只需在 open-design 根目录运行 `pnpm tools-dev run platform`，等终端显示 Ready 后打开 <http://127.0.0.1:18746/design>。首次使用先按下文准备两个仓库。平台侧的构建与排障见 [od-platform 本地联调指南](https://github.com/nexu-io/od-platform/blob/feat/design-trace-headers/docs/design-local.md)。
+
+该命令直接启动壳、挂载模块和真实的 cloud-api 挂载监听，无需先运行独立版、Next.js、daemon 或 `shell:serve-local`。只在本机运行，使用独立的浏览器窗口和合成数据。
 
 ### 首次准备
 
-将两个仓库检出到同一父目录。平台需要 [`feat/design-dev-runtime`](https://github.com/nexu-io/od-platform/pull/373)（基于 od-platform #356，提供本地签名和 Motion 会话），当前平台主干和已发布的 alpha.3 缺少这些接口。请只加载可信的本地检出。已验证的平台提交为 `a8dbad95f6869654e5b520a73fcf92df57f38db8`。命令读取该检出的 `packages/dev-runtime/dist`，切换平台分支或提交后请重新执行 `pnpm build`，再重启 Design。
+将两个仓库检出到同一父目录，目录分别名为 `open-design` 和 `od-platform`。只加载可信的本地检出。下表列出相关 PR 合入前的组合。
+
+| 要调试的内容 | open-design | od-platform |
+| --- | --- | --- |
+| 启动平台壳、项目列表、编辑保存、预览、热更新 | [#10027](https://github.com/nexu-io/open-design/pull/10027) 的 `feat/design-dev-platform`，已包含 [#9994](https://github.com/nexu-io/open-design/pull/9994) 的挂载验签 | [#373](https://github.com/nexu-io/od-platform/pull/373) 的 `feat/design-dev-runtime` |
+| 同时验证项目改名、分析配置和追踪头 | 同上 | [#377](https://github.com/nexu-io/od-platform/pull/377) 的 `feat/design-trace-headers`，包含 #373 |
+| 同时验证平台会话门禁和文件切换 | 在 #10027 的本地临时分支整合 [#9995](https://github.com/nexu-io/open-design/pull/9995)，重新安装依赖 | 同上 |
+
+#10027 合入 `cloud/main` 后，直接在上云开发分支上运行。托管构建 [#9996](https://github.com/nexu-io/open-design/pull/9996) 不参与日常启动。平台主干具备本地签名和 Motion 接口后可改用该主干。命令读取平台检出的 `packages/dev-runtime/dist`，切换平台分支或提交后请重新执行 `pnpm build`，再重启 Design。
 
 平台使用 Node.js 26，Design 使用 Node.js 24，分别按各自仓库的 `packageManager` 安装 pnpm。需要本机 Docker Engine 28 或更新版本（本地 socket，支持回环端口映射和 tmpfs），以及 PostgreSQL 16 镜像。Docker 28 以前的版本存在[回环发布端口可从同网段访问的问题](https://docs.docker.com/engine/network/port-publishing/)。
 
@@ -58,13 +68,17 @@ docker pull postgres:16
 pnpm tools-dev run platform
 ```
 
-等终端显示 Ready 后打开 http://127.0.0.1:18746/design 。平台目录不在相邻位置时传 `--platform-root /path/to/od-platform`。端口占用时传 `--web-port 18747`，按终端地址打开，保留主机名 `127.0.0.1`。
+平台目录不在相邻位置时传 `--platform-root /path/to/od-platform`。端口占用时传 `--web-port 18747`，按终端地址打开，保留主机名 `127.0.0.1`。
 
 | 看到的页面 | 对应配置与检查方法 |
 | --- | --- |
-| 云工作台 | 新命令默认开启 `platformSession`。在 Design Studio 首页选择 **我的设计（My designs）**，打开 **Coastal notes**，切换代码和预览，可看到样例正文。旧版首页直接列出项目。 |
+| 云工作台 | 新命令默认开启 `platformSession`。在 Design Studio 首页选择 **我的设计（Designs）**，打开 **Coastal notes**，切换代码和预览，可看到样例正文。旧版首页直接列出项目。 |
 | 本地欢迎页 | 旧的纯挂载夹具未开启 `platformSession`，两次云会话探测均返回 404，且本地没有项目。该模式只能检查壳与 frame。 |
 | OpenDesign platform session unavailable | 要求平台会话的挂载（包括 #9995）在壳无法提供会话时不会创建 frame。检查平台分支和构建结果、访问地址及浏览器 Cookie，重启本地命令后重新打开 /design。 |
+
+在 **代码（Code）** 中修改 `index.html`，保存后切到 **预览（Preview）**，刷新页面确认改动仍在。调试 Fast Refresh 时可以临时修改 `apps/web/src/components/cloud/CloudStudio.tsx` 中的项目标题显示文字，观察编辑器原地更新，随后撤回临时修改。
+
+在浏览器网络面板按 `/api/design/` 筛选。正常启动时，`auth/session`、`api/workspace/context` 和 `api/design/workspaces/team/projects` 依次返回 200。保存时检查 `POST …/snapshot`。#373 单独运行时，`GET /api/design/api/analytics/config` 会返回 404，项目读写和预览仍可用。需要验证该请求或项目改名时，切到 #377 并重新构建平台。若提示找不到 dev-runtime，请核对平台目录、Node 版本以及构建产物。
 
 要调试嵌入画布，在项目地址末尾加上 `?embedded=1`，例如 `/design/projects/<id>?embedded=1`。本地壳默认不接管 `od:design-companion` 事件。首页提交提示词只创建项目，画布批注选择 **Send to AI** 后可复制提示词。展开文件抽屉和切换全屏仍由画布处理。
 
