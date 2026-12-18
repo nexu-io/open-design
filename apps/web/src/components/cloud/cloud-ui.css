@@ -1,0 +1,8 @@
+@import 'open-design-ui/styles.css';
+
+/* Both legacy button resets are unlayered. Let the library's own base and
+   utility layers style its controls, including nested triggers such as tabs. */
+button[data-odui-component],
+[data-odui-component] button[data-slot] {
+  all: revert-layer;
+}

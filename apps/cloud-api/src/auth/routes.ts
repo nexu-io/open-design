@@ -174,6 +174,10 @@ export function authRoutes(env: NodeJS.ProcessEnv, sessions = postgresSessions(e
     const isContext = path === '/api/workspace/context';
     if (select && !session) throw new AuthError(401, 'UNAUTHORIZED');
     const selection = select ? await body(req) : null;
+    if (selection?.expectedCredentialRevision !== undefined &&
+        selection.expectedCredentialRevision !== session?.credentialRevision) {
+      throw new AuthError(409, 'SESSION_CHANGED');
+    }
     const requested = selection ? selection.workspaceId : isContext ? req.headers['x-od-workspace-id'] : undefined;
     if ((select || requested !== undefined) && (typeof requested !== 'string' || !requested.trim())) {
       throw new AuthError(400, 'INVALID_WORKSPACE');

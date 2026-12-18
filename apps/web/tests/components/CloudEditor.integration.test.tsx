@@ -6,6 +6,7 @@ import { LOCALES, type Locale } from '../../src/i18n/types';
 import { editorCopy } from '../../src/components/cloud/editor-copy';
 import { BrowserApp } from '../../src/App';
 import type { DesignProjectCapabilities, DesignProjectDetail } from '../../src/providers/design-cloud-client';
+import * as hosted from '../../src/platform/hosted-runtime';
 import * as exportsApi from '../../src/runtime/exports';
 
 beforeAll(() => {
@@ -222,6 +223,35 @@ describe('standalone cloud editor', () => {
     expect(location.pathname).toBe('/projects/copy');
     expect(requests.find(req => req.path === base + '/fork')?.body.sourceVersionId).toBe('v2');
     expect(requests.some(req => req.path === '/api/design/projects/copy/state?workspaceId=w')).toBe(true);
+  });
+
+  it('hands sign-in to the shell without navigating the connected frame', async () => {
+    const signIn = vi.fn();
+    const fetch = vi.fn().mockResolvedValue(Response.json({ authenticated: false, mode: 'oidc' }));
+    vi.spyOn(hosted, 'workbenchHost').mockReturnValue({ apiPrefix: '/gateway', fetch, signIn } as unknown as hosted.WorkbenchHost);
+    render(<BrowserApp />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
+    expect(signIn).toHaveBeenCalledOnce();
+    expect(fetch.mock.calls[0]![0]).toBe('/gateway/auth/session');
+  });
+
+  it('retries cloud requests without reloading the connected shell frame', async () => {
+    window.history.replaceState(null, '', '/projects');
+    let attempts = 0;
+    const fetch = async (path: string) => {
+      if (path.endsWith('/auth/session')) return Response.json({ authenticated: true, mode: 'dev' });
+      if (path.endsWith('/workspace/context')) return Response.json({ context: { workspaceId: 'w' } });
+      if (path.endsWith('/templates')) return ++attempts === 1 ? new Response(null, { status: 503 })
+        : Response.json([{ templateId: 'portfolio', title: 'Portfolio' }]);
+      return Response.json([]);
+    };
+    vi.spyOn(hosted, 'workbenchHost').mockReturnValue({
+      apiPrefix: '/gateway', fetch, subscribe: () => () => {},
+    } as unknown as hosted.WorkbenchHost);
+    render(<I18nProvider initial="en"><BrowserApp /></I18nProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('+ Portfolio')).toBeTruthy();
+    expect(attempts).toBe(2);
   });
 
   it('offers browser sign-in without booting project or daemon requests for a signed-out session', async () => {

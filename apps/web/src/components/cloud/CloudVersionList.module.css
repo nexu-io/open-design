@@ -1,0 +1,44 @@
+.list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.list > button[type=button] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  text-align: start;
+  height: auto;
+  padding: 10px 12px;
+  line-height: 1.45;
+}
+
+.heading, .meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.heading .truncate { opacity: .78; font-size: 13px; }
+.meta { font-size: 12px; }
+.badge {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+
+.meta time {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  opacity: .82;
+}
+
+.meta time:hover { font-size: 0; }
+.meta time:hover::after { content: attr(title); font-size: 12px; }

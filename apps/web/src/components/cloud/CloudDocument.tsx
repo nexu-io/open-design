@@ -9,6 +9,7 @@ import { renderMarkdownToSafeHtml } from '../../artifacts/markdown';
 import { cloudProjectAccess } from '../../collab/cloud-project';
 import {
   captureCloudPreviewPng,
+  cloudAnnotationMapper,
   readCloudCommentAnchorMeta,
   sanitizePenMarks,
   type CloudCommentBox,
@@ -61,6 +62,7 @@ import {
   serializeExcalidrawSketchScene,
 } from '../sketch-model';
 import { CloudVisualEditPanel, type CloudVisualApplyOptions } from './CloudVisualEditPanel';
+import { projectStylesheets, renderPreviewMarkup } from './preview-stylesheets';
 import { assetUrl, usePreviewAssets } from './usePreviewAssets';
 import { editorCopy } from './editor-copy';
 import styles from './CloudEditor.module.css';
@@ -482,7 +484,8 @@ export function CloudDocument(props: Props) {
   }, [inspect, source, html, writable, handleVisualShortcut]);
 
   const handlePinsLayout = useCallback((pins: CanvasPinLayout[], brokenIds: Set<string>) => {
-    setCanvasPins(pins);
+    const { toStage } = cloudAnnotationMapper(stageRef.current, previewRef.current?.getIframe() ?? null);
+    setCanvasPins(pins.map(pin => ({ ...pin, ...toStage(pin) })));
     onBrokenAnchorsChange?.(brokenIds);
   }, [onBrokenAnchorsChange]);
 
@@ -556,21 +559,22 @@ export function CloudDocument(props: Props) {
     const stageRect = stageRef.current?.getBoundingClientRect();
     const width = Math.max(1, Math.round(iframe?.clientWidth || stageRect?.width || 1024));
     const height = Math.max(1, Math.round(iframe?.clientHeight || stageRect?.height || 640));
-    return { iframe, width, height };
+    const { toFrame } = cloudAnnotationMapper(stageRef.current, iframe);
+    const regionPixels = (region: CloudCommentBox) => {
+      const start = toFrame(region);
+      const end = toFrame({ x: region.x + region.width, y: region.y + region.height });
+      return {
+        x: Math.round(start.x * width),
+        y: Math.round(start.y * height),
+        width: Math.round((end.x - start.x) * width),
+        height: Math.round((end.y - start.y) * height),
+      };
+    };
+    return { iframe, width, height, toFrame, regionPixels };
   }, []);
 
-  const draftRegionPx = useMemo<CloudCommentBox | null>(() => {
-    if (!draftRegionNorm) return null;
-    const stageRect = stageRef.current?.getBoundingClientRect();
-    const vw = Math.max(1, Math.round(previewRef.current?.getIframe()?.clientWidth || stageRect?.width || 800));
-    const vh = Math.max(1, Math.round(previewRef.current?.getIframe()?.clientHeight || stageRect?.height || 600));
-    return {
-      x: Math.round(draftRegionNorm.x * vw),
-      y: Math.round(draftRegionNorm.y * vh),
-      width: Math.round(draftRegionNorm.width * vw),
-      height: Math.round(draftRegionNorm.height * vh),
-    };
-  }, [draftRegionNorm]);
+  const draftRegionPx = useMemo(() => draftRegionNorm && getStageViewport().regionPixels(draftRegionNorm),
+    [draftRegionNorm, getStageViewport]);
 
   const hasAnnotateAnchor = showAnnotateControls && !isDrawing && (
     (annotateTool === 'element' && Boolean(selected))
@@ -581,7 +585,7 @@ export function CloudDocument(props: Props) {
   const submitAnnotatedComment = useCallback(async () => {
     if (!showAnnotateControls || submittingAnnotation || !annotateNote.trim()) return;
     const submitPath = path;
-    const { iframe, width: vw, height: vh } = getStageViewport();
+    const { iframe, width: vw, height: vh, toFrame, regionPixels } = getStageViewport();
     const scrollPos = previewRef.current?.getScrollPosition() ?? { x: 0, y: 0 };
 
     let target: PreviewCommentTarget | null = null;
@@ -597,12 +601,7 @@ export function CloudDocument(props: Props) {
       target = { ...toCommentTarget(submitPath, selected), position: liveRect };
       highlightBox = liveRect;
     } else if (annotateTool === 'region' && draftRegionNorm) {
-      const regionBox: CloudCommentBox = {
-        x: Math.round(draftRegionNorm.x * vw),
-        y: Math.round(draftRegionNorm.y * vh),
-        width: Math.round(draftRegionNorm.width * vw),
-        height: Math.round(draftRegionNorm.height * vh),
-      };
+      const regionBox = regionPixels(draftRegionNorm);
       target = {
         filePath: submitPath,
         selector: 'body',
@@ -615,7 +614,7 @@ export function CloudDocument(props: Props) {
       highlightBox = regionBox;
       anchorExtra.region = regionBox;
     } else if (annotateTool === 'pen' && draftMarks.length > 0) {
-      const cleanMarks = sanitizePenMarks(draftMarks);
+      const cleanMarks = sanitizePenMarks(draftMarks.map(mark => ({ ...mark, points: mark.points.map(toFrame) })));
       if (cleanMarks.length === 0) return;
       const firstPt = cleanMarks[0]!.points[0]!;
       const box: CloudCommentBox = {
@@ -999,7 +998,7 @@ export function CloudDocument(props: Props) {
 }
 
 function CloudImage({ cloud, path, versionId, manifest }: Pick<Props, 'cloud' | 'path' | 'versionId' | 'manifest'>) {
-  const urls = usePreviewAssets(cloud, versionId, manifest, [path]);
+  const urls = usePreviewAssets(cloud, versionId, manifest, [path])?.urls;
   return <img alt={path} src={urls?.get(path)} />;
 }
 
@@ -1079,12 +1078,17 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
     return merged;
   }, [paths, stagedAssets]);
 
-  const assets = collectPreviewAssetPaths(markup, path, paths).filter(name => paths.has(name));
+  const sheets = useMemo(() => projectStylesheets(markup, path, paths), [markup, path, paths]);
+  const assets = useMemo(() => [...new Set([
+    ...collectPreviewAssetPaths(markup, path, paths).filter(name => paths.has(name)),
+    ...sheets.flatMap(sheet => sheet.path ? [sheet.path] : []),
+  ])], [markup, path, paths, sheets]);
   const syncMarkupBeforeAssetsCommit = useCallback(() => {
     // Flush any 60fps live edits into previewMarkup in the same batch before srcDoc reloads.
     onSyncPreviewMarkupRef.current();
   }, []);
-  const urls = usePreviewAssets(cloud, versionId, manifest, assets, syncMarkupBeforeAssetsCommit);
+  const loaded = usePreviewAssets(cloud, versionId, manifest, assets, syncMarkupBeforeAssetsCommit);
+  const urls = loaded?.urls;
 
   useEffect(() => () => {
     cleanupListenersRef.current?.();
@@ -1328,12 +1332,10 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
     }
   }, [inspect, selectedSelector, selectedElementId, ensureOutlines]);
 
-  const body = rewriteProjectAssetRefsToRawUrls(
-    markup,
-    path,
-    effectivePaths,
-    name => stagedAssets.get(name)?.dataUrl ?? assetUrl(urls?.get(name)),
-  );
+  const body = useMemo(() => renderPreviewMarkup(markup, sheets, loaded, html =>
+    rewriteProjectAssetRefsToRawUrls(html, path, effectivePaths,
+      name => stagedAssets.get(name)?.dataUrl ?? assetUrl(loaded?.urls.get(name)))),
+  [markup, sheets, loaded, path, effectivePaths, stagedAssets]);
   // The parent may inspect the DOM, but project scripts, forms and nested browsing contexts stay disabled.
   const policy = "default-src 'none'; style-src 'unsafe-inline' blob:; img-src data: blob:; font-src data: blob:; base-uri 'none'";
 

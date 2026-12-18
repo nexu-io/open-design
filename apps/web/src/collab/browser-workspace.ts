@@ -55,6 +55,8 @@ export async function openBrowserMembersConsole(context: WorkspaceCollabContext,
     const { url } = await response.json();
     if (url !== expected.href) throw new Error('Invalid members console destination');
     if (!current()) return false;
+    // The console verifies the target with AMR without switching the account default.
+    if (intent === 'invite') expected.searchParams.set('workspaceScope', 'invite');
     window.location.assign(expected.href);
     return true;
   } catch {
