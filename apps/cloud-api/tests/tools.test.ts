@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import { test, type TestContext } from 'node:test';
 import { Client, Pool } from 'pg';
+import { migrate } from '../src/db/migrate.js';
 import { createPgDatabase } from '../src/db/types.js';
 import type { DesignAuthContext } from '../src/auth/design-auth-context.js';
 import { bindDesignTool, type DesignToolBinding, type DesignToolHost } from '../src/auth/tools.js';
@@ -215,7 +215,7 @@ test('concurrent tool receipts create one PostgreSQL version and replay the same
     try {
       await client.query('CREATE SCHEMA ' + schema);
       await client.query('SET search_path TO ' + schema);
-      await client.query(await readFile(new URL('../migrations/0003_design_core.sql', import.meta.url), 'utf8'));
+      await migrate(client);
       url.searchParams.set('options', '-c search_path=' + schema);
       const pool = new Pool({ connectionString: url.href, max: 4 });
       try {
@@ -230,3 +230,25 @@ test('concurrent tool receipts create one PostgreSQL version and replay the same
       finally { await client.end(); }
     }
   });
+
+test('an external entry writer needs read scope on the same credential even when called directly', async () => {
+  const { bind, state } = setup();
+  state.tool = 'design_write_entry';
+  const tool = bind({ ...binding, tool: state.tool });
+  state.read = false;
+  assert.equal(await tool.visible(), false);
+  await assert.rejects(tool.run(forbidden), { code: 'INSUFFICIENT_SCOPE' });
+  state.read = true;
+  assert.equal(await tool.visible(), true);
+});
+
+test('an external entry writer cannot backfill receipts or recheck without transaction resources', async t => {
+  const { bind, state } = setup();
+  state.tool = 'design_write_entry';
+  const tool = bind({ ...binding, tool: state.tool });
+  const db = createSqlitePgDb(t);
+  await assert.rejects(tool.writeback({ db, shelf: createMemoryShelf() }, {
+    projectId: binding.projectId, workspaceId: binding.workspaceId, requestId: 'turn', shelfRevision: '2',
+  }), { code: 'INSUFFICIENT_SCOPE' });
+  await assert.rejects(tool.run(forbidden, db), { code: 'INSUFFICIENT_SCOPE' });
+});
