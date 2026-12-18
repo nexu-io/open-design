@@ -1,4 +1,5 @@
-import { Button } from '@open-design/components';
+import { Users, UserPlus } from 'lucide-react';
+import { Button } from 'open-design-ui';
 import type { WorkspaceCollabContext } from '@open-design/contracts';
 import { useEffect, useRef, useState } from 'react';
 import { canOpenBrowserConsole, openBrowserMembersConsole } from '../../collab/browser-workspace';
@@ -34,8 +35,8 @@ export function CloudMemberConsole({ context }: { context: WorkspaceCollabContex
   }
 
   return <>
-    {members && <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={() => void open('members')}>{t('entry.navMembers')}</Button>}
-    {invite && <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={() => void open('invite')}>{t('recentProjects.inviteTeammates')}</Button>}
+    {members && <Button type="button" variant="ghost" size="sm" icon={<Users />} disabled={pending} onClick={() => void open('members')}>{t('entry.navMembers')}</Button>}
+    {invite && <Button type="button" variant="ghost" size="sm" icon={<UserPlus />} title={t('recentProjects.inviteTeammates')} aria-label={t('recentProjects.inviteTeammates')} disabled={pending} onClick={() => void open('invite')} />}
     {failed && <span role="alert">{t('account.openFailed')}</span>}
   </>;
 }

@@ -519,6 +519,11 @@ export function createDesignCloudClient(workspaceId: string, dev?: { userId: str
       return scope && !dev && response.headers.get('X-OD-MCP-Enabled') === '1'
         ? { ...detail, mcpEnabled: true } : detail;
     },
+    renameProject: (id: string, title: string) =>
+      json<DesignProjectSummary>(project(id), 'PATCH', { workspaceId, title }),
+    trashProject: (id: string) =>
+      json<{ projectId: string; workspaceId: string; action: 'trash'; deletedAt: string }>(
+        project(id) + '/trash', 'POST', { workspaceId }),
     updateProjectVisibility: (id: string, visibility: DesignVisibilityInput) =>
       json<DesignProjectSummary>(project(id) + '/visibility', 'PATCH', { workspaceId, visibility }),
     forkProject: (id: string, input: DesignForkInput) =>

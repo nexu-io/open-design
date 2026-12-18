@@ -1,3 +1,6 @@
+import { Input } from '@open-design/components';
+import { X } from 'lucide-react';
+import { Button } from 'open-design-ui';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n';
 import {
@@ -7,7 +10,7 @@ import {
 import { selectDesignWorkspace } from '../../providers/design-cloud-client';
 import { navigate } from '../../router';
 import { migrationCopy } from './migration-copy';
-import styles from './CloudEditor.module.css';
+import styles from './CloudProjectsHome.module.css';
 
 function formatSize(sizeMb: number) {
   const bytes = Math.round(sizeMb * 1024 ** 2);
@@ -120,32 +123,35 @@ export function DesktopMigrationModal({ adapter, workspaceId, onClose, onComplet
 
   const invalid = !selected.length || scan?.items.some(item =>
     selected.includes(item.id) && item.bucket === 'external_dir' && !files[item.id]?.length);
-  const remove = locale === 'zh-CN' ? '仅删除云端导入副本（不影响本地文件）' : copy.remove + ' · ' + copy.preserved;
+  const remove = copy.remove + ' · ' + copy.preserved;
   return <dialog className={styles.migration} ref={dialog} aria-labelledby="migration-title"
     data-testid="desktop-migration-modal" onCancel={event => { event.preventDefault(); if (!busy || step === 1) onClose(); }}>
     <div className={styles.row}>
-      <h2 id="migration-title">{copy.start} · {step}/4</h2>
-      <button data-testid="migration-close" disabled={busy && step !== 1} onClick={onClose}>{t('common.close')}</button>
+      <h2 id="migration-title">{copy.start} <small>{step}/4</small></h2>
+      <Button size="sm" variant="ghost" icon={<X />} aria-label={t('common.close')} data-testid="migration-close" disabled={busy && step !== 1} onClick={onClose} />
     </div>
     {error && <div role="alert" data-testid="migration-error">
-      {step === 1 ? copy.offline : t('designs.status.failed')}
+      {step === 1 && !account ? (locale === 'zh-CN' ? '请先打开桌面端' : copy.offline) : t('designs.status.failed')}
     </div>}
     <section data-testid={`migration-step-${step}`}>
       {step === 1 && <>
         {busy && <p role="status">{t('common.loading')}</p>}
         {account && <div data-testid="migration-account">
           <p dir="ltr">Open Design Desktop · <bdi>{account.desktopEmail}</bdi></p>
-          <p dir="ltr">Open Design Cloud · <bdi>{account.cloudEmail || 'dev'}</bdi></p>
+          <p dir="ltr">Open Design Cloud · <bdi>{account.cloudEmail || '—'}</bdi></p>
           <p>{t('entry.navProjects')} · {account.localProjectCount}</p>
           {account.matched ? copy.match : <label><input data-testid="migration-confirm-account" type="checkbox"
             checked={confirmed} onChange={e => confirmAccount(e.target.checked)} /> {copy.mismatch}</label>}
         </div>}
         {error && <div className={styles.row}>
-          <label dir="ltr">127.0.0.1:<input data-testid="migration-port" type="number" min="1" max="65535"
-            placeholder="43110" value={port} onChange={e => setPort(e.target.value)} /></label>
-          <button data-testid="migration-retry" onClick={() => {
+          <details>
+            <summary>{t('settings.advanced')}</summary>
+            <label dir="ltr">127.0.0.1:<Input aria-label={copy.offline} data-testid="migration-port" type="number" min="1" max="65535"
+              placeholder="43110" value={port} onChange={e => setPort(e.target.value)} /></label>
+          </details>
+          <Button size="sm" variant="primary" data-testid="migration-retry" onClick={() => {
             setAccount(undefined); confirmAccount(false); retry(n => n + 1);
-          }}>{t('preview.retry')}</button>
+          }}>{t('preview.retry')}</Button>
         </div>}
       </>}
       {step === 2 && scan && <>
@@ -183,36 +189,36 @@ export function DesktopMigrationModal({ adapter, workspaceId, onClose, onComplet
       {step === 4 && <>
         <h3 role="status" data-testid="migration-completed">{t('tasks.filter.done')} · {imports.length}</h3>
         {imports.map(item => <div key={item.id} className={styles.item}>
-          <button disabled={busy} data-testid={`migration-open-${item.id}`} onClick={() => void run(() => open(item))}>
+          <Button size="sm" variant="ghost" disabled={busy} data-testid={`migration-open-${item.id}`} onClick={() => void run(() => open(item))}>
             {t('fileViewer.open')} · <bdi>{item.title}</bdi> · <bdi>{item.workspaceName}</bdi>
-          </button>
+          </Button>
         </div>)}
         <label><input type="checkbox" data-testid="migration-hide" checked={hidden} disabled={busy || (!imports.length && !hidden)}
           onChange={() => void run(async api => { await api.setLocalSoftHide(!hidden); setHidden(!hidden); })} />
-          {copy.hide}</label>
+          {locale === 'zh-CN' ? '在桌面端隐藏已导入项目' : copy.hide}</label>
         <p>{copy.preserved}</p>
       </>}
     </section>
     <div className={styles.row}>
-      {step > 1 && step < 4 && !imports.length && <button disabled={busy} data-testid="migration-back"
-        onClick={() => { setFailed([]); setError(false); setStep(step - 1); }}>{t('designFiles.back')}</button>}
-      {step <= 2 && <button className={styles.primary} data-testid="migration-next"
+      {step > 1 && step < 4 && !imports.length && <Button size="sm" variant="ghost" disabled={busy} data-testid="migration-back"
+        onClick={() => { setFailed([]); setError(false); setStep(step - 1); }}>{t('settings.onboardingBack')}</Button>}
+      {step <= 2 && !(step === 1 && error && !account) && <Button size="sm" variant="primary" data-testid="migration-next"
         disabled={busy || (step === 1 ? !account || (!account.matched && !confirmed) : invalid)}
-        onClick={() => step === 1 ? void run(scanProjects) : setStep(3)}>{t('designFiles.next')}</button>}
-      {step === 3 && <button className={styles.primary} disabled={busy || !target}
+        onClick={() => step === 1 ? void run(scanProjects) : setStep(3)}>{t('qf.submitDefault')}</Button>}
+      {step === 3 && <Button size="sm" variant="primary" disabled={busy || !target}
         data-testid={failed.length ? 'migration-retry-failed' : 'migration-upload'} onClick={() => void run(upload)}>
-        {failed.length ? copy.retry : t('pluginsHome.facet.import')}</button>}
-      {step === 3 && !!imports.length && <button disabled={busy} data-testid="migration-finish"
-        onClick={() => setStep(4)}>{t('tasks.filter.done')}</button>}
+        {failed.length ? copy.retry : t('pluginsHome.facet.import')}</Button>}
+      {step === 3 && !!imports.length && <Button size="sm" variant="ghost" disabled={busy} data-testid="migration-finish"
+        onClick={() => setStep(4)}>{t('tasks.filter.done')}</Button>}
       {(step === 4 || (step === 3 && (busy || !!failed.length))) &&
-        <button data-testid="migration-revoke" disabled={revoked} onClick={() => {
+        <Button size="sm" variant="ghost" data-testid="migration-revoke" disabled={revoked} onClick={() => {
           void service.current!.revokeUploadAuth().then(() => setRevoked(true), () => setError(true));
-        }}>{copy.revoke}{revoked && ' ✓'}</button>}
-      {step === 4 && <button data-testid="migration-delete" disabled={busy || !imports.length}
+        }}>{copy.revoke}{revoked && ' ✓'}</Button>}
+      {step === 4 && <Button size="sm" variant="ghost" className={styles.remove} data-testid="migration-delete" disabled={busy || !imports.length}
         onClick={() => { if (window.confirm(remove + ' (' + imports.length + ')?')) void run(async api => {
           try { await api.deleteCloudCopies(imports.map(i => i.id)); setImports([]); }
           finally { onCompleted(); }
-        }); }}>{remove}</button>}
+        }); }}>{copy.remove}</Button>}
     </div>
   </dialog>;
 }

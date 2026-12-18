@@ -4,6 +4,7 @@ import { I18nProvider } from '../src/i18n';
 import { AnalyticsProvider } from '../src/analytics/provider';
 import '@excalidraw/excalidraw/index.css';
 import '../src/index.css';
+import 'open-design-ui/styles.css';
 import '../src/styles/home/index.css';
 // These hosts render from the client-only App entry. Keep their layout CSS in
 // the root route stylesheet so Turbopack does not leave the lazy chunk as a

@@ -47,10 +47,14 @@ function setup(projects?: (workspace: string) => Promise<Response>) {
   return { state, send };
 }
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); sessionStorage.clear(); localStorage.clear(); });
-const switcher = () => screen.getByRole('combobox', { name: 'Workspaces' });
+const switcher = () => screen.getByRole('button', { name: /^Workspaces ·/ });
+async function openSwitcher() {
+  await waitFor(() => expect((switcher() as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(switcher());
+}
 async function switchTeam() {
-  await screen.findByRole('option', { name: 'Team' });
-  fireEvent.change(switcher(), { target: { value: 'Team' } });
+  await openSwitcher();
+  fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Team' }));
 }
 
 it('pins a verified workspace in this tab across remounts without mutating the default', async () => {
@@ -72,15 +76,16 @@ it('refreshes the directory on return from AMR without importing another tab’s
   const { state, send } = setup();
   state.items = ['Personal'];
   mount();
-  await screen.findByRole('option', { name: 'Personal' });
-  const create = screen.getByRole('link', { name: 'New workspace' }) as HTMLAnchorElement;
+  await openSwitcher();
+  await screen.findByRole('menuitemradio', { name: 'Personal', checked: true });
+  const create = screen.getByRole('menuitem', { name: 'New workspace' }) as HTMLAnchorElement;
   expect(create.href).toBe('https://console.test/dashboard?workspaceId=Personal&workspace=create');
   expect(create.target).toBe('_blank');
   state.active = 'Team';
   state.items.push('Team');
   fireEvent(window, new Event('pageshow'));
-  await screen.findByRole('option', { name: 'Team' });
-  expect((switcher() as HTMLSelectElement).value).toBe('Personal');
+  await screen.findByRole('menuitemradio', { name: 'Team' });
+  expect(screen.getByRole('menuitemradio', { name: 'Personal', checked: true })).toBeTruthy();
   expect(send.mock.calls.some(([url]) => url.endsWith('/Team/projects'))).toBe(false);
 });
 
@@ -214,7 +219,7 @@ it('drops the previous session selection after an account change, even on reload
 it('never lets a late switch reopen content after sign-out in another tab', async () => {
   const { send } = setup();
   mount();
-  await screen.findByRole('option', { name: 'Team' });
+  await screen.findByText('Personal project');
   let respond!: (response: Response) => void;
   send.mockImplementationOnce(() => new Promise(resolve => { respond = resolve; }));
   await switchTeam();
@@ -237,7 +242,7 @@ it('revalidates an editor without discarding a dirty draft or bypassing the back
   state.active = 'Team';
   await act(async () => { fireEvent(window, new Event('focus')); });
   expect(screen.getByDisplayValue('unsaved')).toBeTruthy();
-  expect(screen.queryByRole('combobox', { name: 'Workspaces' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Workspaces ·/ })).toBeNull();
   expect(send.mock.calls.filter(([url]) => url.endsWith('/Personal/projects'))).toHaveLength(1);
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
   fireEvent.click(screen.getByRole('button', { name: 'Back to projects' }));

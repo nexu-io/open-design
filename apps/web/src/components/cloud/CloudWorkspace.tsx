@@ -5,7 +5,9 @@ import { CloudWorkspaceSwitcher } from './CloudWorkspaceSwitcher';
 import { cloudDirectory, type useCloudWorkspaceSession } from './useCloudWorkspaceSession';
 import { CloudPilotSession } from './CloudPilot';
 import { DesktopMigrationModal } from './DesktopMigrationModal';
-import { DeleteImportedCopy } from './DeleteImportedCopy';
+import { ArrowUpFromLine, File, FolderOpen, LayoutTemplate, LogOut, Plus } from 'lucide-react';
+import { Button, Divider } from 'open-design-ui';
+import { CloudProjectActions } from './CloudProjectActions';
 import { migrationCopy } from './migration-copy';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../i18n';
@@ -20,7 +22,17 @@ import {
 import { CloudFileViewer } from '../FileViewer';
 import { CloudProjectView } from '../ProjectView';
 import { editorCopy } from './editor-copy';
-import styles from './CloudEditor.module.css';
+// The standalone shell loads this route without the Next root layout.
+import 'open-design-ui/styles.css';
+import styles from './CloudProjectsHome.module.css';
+
+function templateName({ templateId, title }: DesignTemplate, locale: string) {
+  if (locale === 'zh-CN' || locale === 'zh-TW') {
+    if (templateId === 'blank' && title === 'Blank page') return locale === 'zh-CN' ? '空白页' : '空白頁';
+    if (templateId === 'portfolio' && title === 'Portfolio') return '作品集';
+  }
+  return title;
+}
 
 function openProject({ projectId }: DesignProjectSummary) {
   navigate({ kind: 'project', projectId, fileName: null });
@@ -66,7 +78,7 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
   const reload = () => refresh(n => n + 1);
   const [projects, setProjects] = useState<DesignProjectSummary[]>();
   const [templates, setTemplates] = useState<DesignTemplate[]>([]);
-  const [pending, setPending] = useState(false);
+  const [creating, setCreating] = useState<string>();
   const [error, setError] = useState(false);
   const [listError, setListError] = useState(false);
   const recheckingAccess = useRef(false);
@@ -109,24 +121,31 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
   }, [client, revision, refreshSession, verifiedContext]);
 
   async function create(templateId: string) {
-    setPending(true);
+    setCreating(templateId);
     try {
       const project = await client.createTemplateProject({ templateId, requestId: crypto.randomUUID() });
       if (mounted.current) openProject(project);
-    } catch { setError(true); setPending(false); }
+    } catch { setError(true); setCreating(undefined); }
   }
 
   return <main className={styles.home}>
-    <div className={styles.row}><strong>Open Design</strong>
-      {oidc && <>
-        <CloudWorkspaceSwitcher context={context} select={select} disabled={pending} />
-        <CloudMemberConsole context={context} />
-      </>}
-      <button data-testid="open-desktop-migration-button" onClick={() => setMigrating(true)}>{copy.start}</button>
-      <button onClick={() => void logout().catch(() => setError(true))}>
-        {t('settings.amrLogout')}
-      </button>
-    </div>
+    <header className={styles.bar}>
+      <div className={styles.identity}>
+        <img alt="" src="/logo-mark.svg" width="30" height="30" />
+        <strong>Open Design</strong>
+        {oidc && <>
+          <Divider orientation="vertical" />
+          <CloudWorkspaceSwitcher context={context} select={select} disabled={!!creating} />
+        </>}
+      </div>
+      <div className={styles.tools}>
+        {oidc && <CloudMemberConsole context={context} />}
+        <Button size="sm" variant="secondary" icon={<ArrowUpFromLine />} data-testid="open-desktop-migration-button"
+          disabled={!!creating} onClick={() => setMigrating(true)}>{copy.start}</Button>
+        <Button size="sm" variant="ghost" icon={<LogOut />} aria-label={t('settings.amrLogout')}
+          title={t('settings.amrLogout')} onClick={() => void logout().catch(() => setError(true))} />
+      </div>
+    </header>
     {migrating && <DesktopMigrationModal workspaceId={client.workspaceId} onClose={() => setMigrating(false)} onCompleted={reload}
       onOpenTarget={oidc ? async (destination, projectId) => {
         const target = (await cloudDirectory()).find(row => row.workspaceId === destination);
@@ -134,23 +153,50 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
         await select(target);
         navigate({ kind: 'project', projectId, fileName: null });
       } : undefined} />}
-    {(error || listError) && <p role="alert">{t('fileViewer.publishFileContentUnavailable')} <button onClick={() => location.reload()}>{t('preview.retry')}</button></p>}
-    <h2>{t('entry.tabTemplates')}</h2>
-    <div className={styles.grid}>{templates.map(template =>
-      <button key={template.templateId} disabled={pending} onClick={() => void create(template.templateId)}>+ {template.title}</button>)}</div>
-    <h2>{t('entry.navProjects')}</h2>
-    {!projects && !error && !listError && t('common.loading')}
-    <div className={styles.grid}>{projects?.map(project =>
-      <div className={styles.card} key={project.projectId}>
-        <button onClick={() => openProject(project)}>
-          {(project.projectMode === 'archived' || project.isImported) && <span className={styles.badges}>
-            {project.projectMode === 'archived' && <span className={styles.badge}>{copy.archive}</span>}
-            {project.isImported && <span className={styles.badge}>{copy.imported}</span>}
-          </span>}
-          <strong dir="auto">{project.title}</strong><small>{new Date(project.updatedAt).toLocaleString()}</small>
-        </button>
-        <DeleteImportedCopy client={client} project={project} onDeleted={reload} />
-      </div>)}</div>
+    <div className={styles.content}>
+      {(error || listError) && <div role="alert" className={styles.notice}>
+        {listError ? t('entry.projectsLoadFailed') : t('designs.status.failed')}
+        <Button size="sm" onClick={() => location.reload()}>{t('preview.retry')}</Button>
+      </div>}
+      {!!templates.length && <section>
+        <h2>{t('entry.navNewProject')}</h2>
+        <div className={styles.templates}>{templates.map(template =>
+          <Button variant="plain" className={styles.template} key={template.templateId} disabled={!!creating}
+            aria-busy={creating === template.templateId} onClick={() => void create(template.templateId)}>
+            <span aria-hidden="true" className={styles.sample} data-template={template.templateId}>
+              {template.templateId === 'blank' ? <Plus /> : template.templateId === 'portfolio' ? <span /> : <LayoutTemplate />}
+            </span>
+            <bdi>{creating === template.templateId ? t('common.loading') : templateName(template, locale)}</bdi>
+          </Button>)}</div>
+      </section>}
+      <section>
+        <h2>{t('entry.navProjects')}</h2>
+        {!projects && !listError && <div className={styles.empty} role="status">{t('common.loading')}</div>}
+        {projects?.length === 0 && !listError && <div className={styles.empty}>
+          <FolderOpen size={24} />{t('designs.emptyNoProjects')}
+        </div>}
+        <div className={styles.grid}>{projects?.map(project =>
+          <article className={styles.card} key={project.projectId}>
+            <Button variant="plain" className={styles.open} onClick={() => openProject(project)}>
+              <span className={styles.cover} data-template={project.templateId}>
+                <span aria-hidden="true" className={styles.sheet}>
+                  {Array.from(project.title.trim())[0] || <File />}
+                </span>
+                <span className={styles.badges}>
+                  {project.projectMode === 'archived' && <span>{copy.archive}</span>}
+                  {project.isImported && <span>{copy.imported}</span>}
+                </span>
+              </span>
+              <strong dir="auto" title={project.title}>{project.title}</strong>
+              {project.updatedAt && <time dateTime={project.updatedAt}>{new Date(project.updatedAt).toLocaleString(locale, {
+                year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+              })}</time>}
+            </Button>
+            <CloudProjectActions key={JSON.stringify([project.title, project.projectMode, project.isImported])}
+              project={project} client={client} onChanged={reload} />
+          </article>)}</div>
+      </section>
+    </div>
   </main>;
 }
 
@@ -264,24 +310,24 @@ function ProjectSession({
   };
 
   const project = detail && detail.headRevision === state?.headRevision ? detail : state?.project;
-  if (error === 'denied') return <div className={styles.home} role="alert" data-testid="cloud-access-denied-view">
+  if (error === 'denied') return <div className={styles.state} role="alert" data-testid="cloud-access-denied-view">
     {editorCopy[locale][5]}
-    <button type="button" onClick={() => {
+    <Button type="button" onClick={() => {
       onUnsavedDraftChange?.(false);
       navigate({ kind: 'home', view: 'projects' });
       void refreshSession();
-    }}>{t('project.backToProjects')}</button>
+    }}>{t('project.backToProjects')}</Button>
   </div>;
-  if (error === 'unavailable') return <div className={styles.home} role="alert">{t('fileViewer.publishFileContentUnavailable')}
-    <button onClick={() => retry(n => n + 1)}>{t('preview.retry')}</button>
-    <button onClick={leaveToProjects}>{t('project.backToProjects')}</button>
+  if (error === 'unavailable') return <div className={styles.state} role="alert">{t('fileViewer.publishFileContentUnavailable')}
+    <Button onClick={() => retry(n => n + 1)}>{t('preview.retry')}</Button>
+    <Button onClick={leaveToProjects}>{t('project.backToProjects')}</Button>
   </div>;
-  if (!controller || !state || !project) return <p>{t('common.loading')}</p>;
+  if (!controller || !state || !project) return <div className={styles.state} role="status">{t('common.loading')}</div>;
   const current = { ...project, visibility: visibility ?? project.visibility, capabilities: state.capabilities ?? project.capabilities,
     projectMode: state.projectMode ?? project.projectMode };
   return <CloudPilotSession enabled={pilotEnabled} client={client} project={current}>
     {/* A clean poll advances the revision before the matching manifest arrives. */}
-    {project.headRevision !== state.headRevision ? <p>{t('common.loading')}</p> :
+    {project.headRevision !== state.headRevision ? <div className={styles.state} role="status">{t('common.loading')}</div> :
       <CloudProjectView viewer={CloudFileViewer} controller={controller} state={state} fileName={activeFile}
         onSelectFile={setActiveFile} source={showSource} onSourceChange={setShowSource}
         projectAuthorizationKey={projectAuthorizationKey}
