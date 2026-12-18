@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -246,6 +246,315 @@ describe("workflow scope planner", () => {
       "entry-settings", "project-workspace", "project-collab", "project-runtime",
     ]);
     expect(plan("pr", ["apps/daemon/src/server.ts"]).trace.uiP0Shadow.mode).toBe("full-fallback");
+  });
+
+  test("falls back to git diff when pull_request gh api fails on rate limit", () => {
+    const temporaryRoot = mkdtempSync(path.join(tmpdir(), "scope-pr-git-fallback-"));
+    try {
+      const repoDir = path.join(temporaryRoot, "repo");
+      const eventPath = path.join(temporaryRoot, "event.json");
+      const planPath = path.join(temporaryRoot, "plan.json");
+      const fakeGhPath = path.join(temporaryRoot, "fake-gh.mjs");
+      mkdirSync(path.join(repoDir, "tools/pack/src/win"), { recursive: true });
+      mkdirSync(path.join(repoDir, "tools/pack/src/mac"), { recursive: true });
+      mkdirSync(path.join(repoDir, "docs"), { recursive: true });
+
+      const git = (args: string[]): string =>
+        execFileSync("git", args, { cwd: repoDir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+
+      git(["init"]);
+      git(["config", "user.email", "ci@example.com"]);
+      git(["config", "user.name", "CI Test"]);
+
+      writeFileSync(
+        path.join(repoDir, "tools/pack/src/win/old-payload.ts"),
+        Array.from({ length: 12 }, (_, idx) => `export const line${idx} = ${idx};`).join("\n") + "\n",
+      );
+      writeFileSync(path.join(repoDir, "docs/notes.md"), "# Notes\n");
+      git(["add", "."]);
+      git(["commit", "-m", "base"]);
+      const baseSha = git(["rev-parse", "HEAD"]);
+
+      git(["mv", "tools/pack/src/win/old-payload.ts", "tools/pack/src/mac/new-payload.ts"]);
+      writeFileSync(path.join(repoDir, "docs/notes.md"), "# Notes\nupdated\n");
+      git(["add", "."]);
+      git(["commit", "-m", "rename and modify"]);
+      const headSha = git(["rev-parse", "HEAD"]);
+
+      writeFileSync(
+        fakeGhPath,
+        'process.stderr.write("gh: API rate limit exceeded (HTTP 403)\\n");\nprocess.exit(1);\n',
+      );
+      writeFileSync(
+        eventPath,
+        JSON.stringify({
+          pull_request: {
+            number: 42,
+            base: { sha: baseSha },
+            head: { sha: headSha },
+          },
+        }),
+      );
+
+      const env: NodeJS.ProcessEnv = {
+        ...process.env,
+        GITHUB_EVENT_NAME: "pull_request",
+        GITHUB_EVENT_PATH: eventPath,
+        GITHUB_REPOSITORY: "example/repo",
+        OPEN_DESIGN_GH_NODE_SCRIPT: fakeGhPath,
+      };
+      delete env.CI_WORKLOADS;
+      delete env.GITHUB_OUTPUT;
+      delete env.GITHUB_STEP_SUMMARY;
+
+      const result = spawnSync("python3", [script, "github-output", "--output", planPath], {
+        cwd: repoDir,
+        env,
+        encoding: "utf8",
+      });
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).toContain("::warning::pull_request API resolution failed; using git diff fallback:");
+
+      const generated = JSON.parse(readFileSync(planPath, "utf8")) as Plan & {
+        source: string;
+        trace: Plan["trace"] & { filesResolved: boolean; fileCount: number };
+      };
+      expect(generated.source).toBe("pull_request:git-diff");
+      expect(generated.trace.filesResolved).toBe(true);
+      expect(generated.trace.fileCount).toBe(3);
+      expect(generated.scopes).toMatchObject({
+        tools_pack_tests_required: true,
+        windows_tools_pack_payload_tests_required: true,
+        web_tests_required: false,
+        ui_p0_validation_required: false,
+      });
+      expect(generated.enabled).toMatchObject({
+        windows_tools_pack_payload_tests: true,
+        web_workspace_1: false,
+        ui_p0_entry_settings: false,
+        playwright_visual: false,
+      });
+    } finally {
+      rmSync(temporaryRoot, { recursive: true, force: true });
+    }
+  });
+
+  test("falls back to HEAD^1..HEAD git diff for local 2-parent merge commits when gh api fails", () => {
+    const temporaryRoot = mkdtempSync(path.join(tmpdir(), "scope-pr-merge-fallback-"));
+    try {
+      const repoDir = path.join(temporaryRoot, "repo");
+      const eventPath = path.join(temporaryRoot, "event.json");
+      const planPath = path.join(temporaryRoot, "plan.json");
+      const fakeGhPath = path.join(temporaryRoot, "fake-gh.mjs");
+      mkdirSync(path.join(repoDir, "docs"), { recursive: true });
+      mkdirSync(path.join(repoDir, "apps/web/src"), { recursive: true });
+
+      const git = (args: string[]): string =>
+        execFileSync("git", args, { cwd: repoDir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+
+      git(["init"]);
+      git(["config", "user.email", "ci@example.com"]);
+      git(["config", "user.name", "CI Test"]);
+
+      writeFileSync(path.join(repoDir, "docs/spec.md"), "base\n");
+      git(["add", "."]);
+      git(["commit", "-m", "base"]);
+      const baseBranch = git(["rev-parse", "--abbrev-ref", "HEAD"]);
+
+      git(["checkout", "-b", "pr-branch"]);
+      writeFileSync(path.join(repoDir, "docs/spec.md"), "pr change\n");
+      git(["add", "."]);
+      git(["commit", "-m", "pr commit"]);
+
+      git(["checkout", baseBranch]);
+      writeFileSync(path.join(repoDir, "apps/web/src/App.tsx"), "export const x = 1;\n");
+      git(["add", "."]);
+      git(["commit", "-m", "unrelated base commit"]);
+
+      git(["merge", "--no-ff", "pr-branch", "-m", "merge pr"]);
+
+      writeFileSync(
+        fakeGhPath,
+        'process.stderr.write("gh: API rate limit exceeded (HTTP 403)\\n");\nprocess.exit(1);\n',
+      );
+      writeFileSync(
+        eventPath,
+        JSON.stringify({
+          pull_request: {
+            number: 43,
+            base: { sha: "0000000000000000000000000000000000000001" },
+            head: { sha: "0000000000000000000000000000000000000002" },
+          },
+        }),
+      );
+
+      const env: NodeJS.ProcessEnv = {
+        ...process.env,
+        GITHUB_EVENT_NAME: "pull_request",
+        GITHUB_EVENT_PATH: eventPath,
+        GITHUB_REPOSITORY: "example/repo",
+        OPEN_DESIGN_GH_NODE_SCRIPT: fakeGhPath,
+      };
+      delete env.CI_WORKLOADS;
+      delete env.GITHUB_OUTPUT;
+      delete env.GITHUB_STEP_SUMMARY;
+
+      const result = spawnSync("python3", [script, "github-output", "--output", planPath], {
+        cwd: repoDir,
+        env,
+        encoding: "utf8",
+      });
+      expect(result.status, result.stderr).toBe(0);
+
+      const generated = JSON.parse(readFileSync(planPath, "utf8")) as Plan & {
+        source: string;
+        trace: Plan["trace"] & { filesResolved: boolean; fileCount: number };
+      };
+      expect(generated.source).toBe("pull_request:git-diff");
+      expect(generated.trace.filesResolved).toBe(true);
+      expect(generated.trace.fileCount).toBe(1);
+      expect(generated.scopes).toMatchObject({
+        workspace_validation_required: false,
+        web_tests_required: false,
+      });
+      expect(generated.enabled).toMatchObject({
+        ui_p0_entry_settings: false,
+        web_workspace_1: false,
+      });
+    } finally {
+      rmSync(temporaryRoot, { recursive: true, force: true });
+    }
+  });
+
+  test("falls back to full plan when pull_request gh api fails and git commits are unavailable", () => {
+    const temporaryRoot = mkdtempSync(path.join(tmpdir(), "scope-pr-full-fallback-"));
+    try {
+      const repoDir = path.join(temporaryRoot, "repo");
+      const eventPath = path.join(temporaryRoot, "event.json");
+      const planPath = path.join(temporaryRoot, "plan.json");
+      const fakeGhPath = path.join(temporaryRoot, "fake-gh.mjs");
+      mkdirSync(repoDir, { recursive: true });
+
+      const git = (args: string[]): string =>
+        execFileSync("git", args, { cwd: repoDir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+
+      git(["init"]);
+      git(["config", "user.email", "ci@example.com"]);
+      git(["config", "user.name", "CI Test"]);
+      writeFileSync(path.join(repoDir, "README.md"), "# Test\n");
+      git(["add", "."]);
+      git(["commit", "-m", "initial"]);
+
+      writeFileSync(
+        fakeGhPath,
+        'process.stderr.write("gh: API rate limit exceeded (HTTP 403)\\n");\nprocess.exit(1);\n',
+      );
+      writeFileSync(
+        eventPath,
+        JSON.stringify({
+          pull_request: {
+            number: 44,
+            base: { sha: "0000000000000000000000000000000000000001" },
+            head: { sha: "0000000000000000000000000000000000000002" },
+          },
+        }),
+      );
+
+      const env: NodeJS.ProcessEnv = {
+        ...process.env,
+        GITHUB_EVENT_NAME: "pull_request",
+        GITHUB_EVENT_PATH: eventPath,
+        GITHUB_REPOSITORY: "example/repo",
+        OPEN_DESIGN_GH_NODE_SCRIPT: fakeGhPath,
+      };
+      delete env.CI_WORKLOADS;
+      delete env.GITHUB_OUTPUT;
+      delete env.GITHUB_STEP_SUMMARY;
+
+      const result = spawnSync("python3", [script, "github-output", "--output", planPath], {
+        cwd: repoDir,
+        env,
+        encoding: "utf8",
+      });
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).toContain("::warning::pull_request API resolution failed; using full plan:");
+
+      const generated = JSON.parse(readFileSync(planPath, "utf8")) as Plan & {
+        source: string;
+        trace: Plan["trace"] & { threshold: string; filesResolved: boolean; fileCount: number };
+      };
+      expect(generated.source).toBe("pull_request:resolution-error");
+      expect(generated.trace.filesResolved).toBe(false);
+      expect(generated.trace.fileCount).toBe(0);
+      expect(generated.trace.threshold).toBe("none");
+      expect(Object.values(generated.scopes).filter((value) => typeof value === "boolean")).not.toContain(false);
+      expect(generated.enabled).toMatchObject({
+        platform_build: true,
+        platform_tests: true,
+        static_gate: true,
+        preflight: true,
+        workspace_unit_tests: true,
+        daemon_unit_1: true,
+        windows_tools_pack_payload_tests: true,
+        web_workspace_1: true,
+        e2e_vitest: true,
+        ui_p0_entry_settings: true,
+        playwright_visual: true,
+      });
+    } finally {
+      rmSync(temporaryRoot, { recursive: true, force: true });
+    }
+  });
+
+  test("preserves pull_request source when gh api succeeds", () => {
+    const temporaryRoot = mkdtempSync(path.join(tmpdir(), "scope-pr-api-ok-"));
+    try {
+      const eventPath = path.join(temporaryRoot, "event.json");
+      const planPath = path.join(temporaryRoot, "plan.json");
+      const fakeGhPath = path.join(temporaryRoot, "fake-gh.mjs");
+
+      writeFileSync(fakeGhPath, 'process.stdout.write("docs/spec.md\\n");\n');
+      writeFileSync(
+        eventPath,
+        JSON.stringify({
+          pull_request: {
+            number: 45,
+            base: { sha: "0000000000000000000000000000000000000001" },
+            head: { sha: "0000000000000000000000000000000000000002" },
+          },
+        }),
+      );
+
+      const env: NodeJS.ProcessEnv = {
+        ...process.env,
+        GITHUB_EVENT_NAME: "pull_request",
+        GITHUB_EVENT_PATH: eventPath,
+        GITHUB_REPOSITORY: "example/repo",
+        OPEN_DESIGN_GH_NODE_SCRIPT: fakeGhPath,
+      };
+      delete env.CI_WORKLOADS;
+      delete env.GITHUB_OUTPUT;
+      delete env.GITHUB_STEP_SUMMARY;
+
+      const result = spawnSync("python3", [script, "github-output", "--output", planPath], {
+        cwd: repoRoot,
+        env,
+        encoding: "utf8",
+      });
+      expect(result.status, result.stderr).toBe(0);
+
+      const generated = JSON.parse(readFileSync(planPath, "utf8")) as Plan & {
+        source: string;
+        trace: Plan["trace"] & { filesResolved: boolean; fileCount: number };
+      };
+      expect(generated.source).toBe("pull_request");
+      expect(generated.trace.filesResolved).toBe(true);
+      expect(generated.trace.fileCount).toBe(1);
+      expect(generated.scopes).toMatchObject({ workspace_validation_required: false });
+      expect(generated.enabled).toMatchObject({ ui_p0_entry_settings: false, workspace_unit_tests: true });
+    } finally {
+      rmSync(temporaryRoot, { recursive: true, force: true });
+    }
   });
 
   test("configuration remains a Linux workflow-control contract", () => {

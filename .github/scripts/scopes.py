@@ -277,16 +277,107 @@ def run_gh(args):
     return subprocess.run(command, check=True, text=True, stdout=subprocess.PIPE).stdout
 
 
+def _parse_git_name_status_z(output):
+    if not output:
+        return None
+    tokens = output.split("\0")
+    if tokens and tokens[-1] == "":
+        tokens.pop()
+    files = []
+    index = 0
+    while index < len(tokens):
+        status = tokens[index]
+        index += 1
+        if not status:
+            return None
+        if status.startswith(("R", "C")):
+            if index + 1 >= len(tokens):
+                return None
+            old_path = tokens[index]
+            new_path = tokens[index + 1]
+            index += 2
+            if old_path:
+                files.append(old_path)
+            if new_path:
+                files.append(new_path)
+        else:
+            if index >= len(tokens):
+                return None
+            path = tokens[index]
+            index += 1
+            if path:
+                files.append(path)
+    unique_files = list(dict.fromkeys(files))
+    return unique_files or None
+
+
+def changed_files_from_git(base_sha, head_sha, cwd=None):
+    git_cwd = cwd or os.environ.get("OPEN_DESIGN_GIT_CWD") or os.getcwd()
+
+    def run_git(args):
+        return subprocess.run(
+            ["git", *args],
+            cwd=git_cwd,
+            check=True,
+            encoding="utf-8",
+            errors="surrogateescape",
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        ).stdout
+
+    def commit_exists(ref):
+        if not isinstance(ref, str) or not ref or ref.startswith("-"):
+            return False
+        try:
+            subprocess.run(
+                ["git", "cat-file", "-e", f"{ref}^{{commit}}"],
+                cwd=git_cwd,
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            return True
+        except (OSError, subprocess.SubprocessError):
+            return False
+
+    try:
+        parents_line = run_git(["rev-list", "--parents", "-n", "1", "HEAD"]).strip()
+        if len(parents_line.split()) == 3 and commit_exists("HEAD^1"):
+            diff_output = run_git(["diff", "--name-status", "-z", "-M", "HEAD^1", "HEAD"])
+            return _parse_git_name_status_z(diff_output)
+        if commit_exists(base_sha) and commit_exists(head_sha):
+            diff_output = run_git(["diff", "--name-status", "-z", "-M", f"{base_sha}...{head_sha}", "--"])
+            return _parse_git_name_status_z(diff_output)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return None
+
+
 def changed_files_for_environment():
     event_name = required_env("GITHUB_EVENT_NAME")
     repository = required_env("GITHUB_REPOSITORY")
     event = event_payload()
     if event_name == "pull_request":
-        number = event.get("pull_request", {}).get("number")
+        pull_request = event.get("pull_request")
+        if not isinstance(pull_request, dict):
+            raise ConfigError("pull_request.number is required")
+        number = pull_request.get("number")
         if number is None:
             raise ConfigError("pull_request.number is required")
-        output = run_gh(["api", "--paginate", f"repos/{repository}/pulls/{number}/files", "--jq", ".[] | .filename, (.previous_filename // empty)"])
-        return event_name, output.splitlines(), "medium", "hot", False, True, True
+        try:
+            output = run_gh(["api", "--paginate", f"repos/{repository}/pulls/{number}/files", "--jq", ".[] | .filename, (.previous_filename // empty)"])
+            return event_name, output.splitlines(), "medium", "hot", False, True, True
+        except subprocess.SubprocessError as error:
+            base = pull_request.get("base")
+            head = pull_request.get("head")
+            base_sha = base.get("sha") if isinstance(base, dict) else None
+            head_sha = head.get("sha") if isinstance(head, dict) else None
+            files = changed_files_from_git(base_sha, head_sha)
+            if files:
+                print(f"::warning::pull_request API resolution failed; using git diff fallback: {error}", file=sys.stderr)
+                return "pull_request:git-diff", files, "medium", "hot", False, True, True
+            print(f"::warning::pull_request API resolution failed; using full plan: {error}", file=sys.stderr)
+            return "pull_request:resolution-error", [], None, "hot", True, True, False
     if event_name == "workflow_dispatch":
         mode = event.get("inputs", {}).get("ci_mode", "full")
         if mode not in {"hot", "full"}:
