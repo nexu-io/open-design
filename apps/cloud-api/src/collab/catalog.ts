@@ -16,6 +16,7 @@ export interface DesignTemplateSummary {
   description?: string;
   category?: string;
   scenario?: string;
+  mode?: string;
   tags?: readonly string[];
   builtIn?: boolean;
 }
@@ -271,6 +272,7 @@ function loadTemplateIndex(rootDir: string | null) {
           entryPath: 'index.html',
           ...(description ? { description } : {}),
           category: categoryForTemplate(entry.name, fm.scenario, fm.mode),
+          ...(fm.mode ? { mode: fm.mode } : {}),
           ...(fm.scenario ? { scenario: fm.scenario } : {}),
           ...(tags.length ? { tags } : {}),
           builtIn: true,
@@ -442,6 +444,12 @@ export function readBundledTemplatePreviewHtml(
   if (!resolved) throw new CloudError('NOT_FOUND', 'Template not found');
   const entry = resolved.files.find(f => f.path === resolved.entryPath) ?? resolved.files[0];
   if (!entry) throw new CloudError('NOT_FOUND', 'Template preview unavailable');
+  // Sandboxed thumbnails cannot run the examples’ IntersectionObserver.
+  // Only change preview responses, leaving editable project files untouched.
+  if (entry.content.includes('.reveal')) {
+    return entry.content.replace(/<\/head>/i,
+      '<noscript><style>.reveal{opacity:1!important;transform:none!important;filter:none!important}</style></noscript></head>');
+  }
   return entry.content;
 }
 

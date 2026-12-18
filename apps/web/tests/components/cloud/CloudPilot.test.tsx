@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { StrictMode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { CloudPilotSession, CloudPilotSlot, useCloudPilotActions } from '../../../src/components/cloud/CloudPilot';
@@ -22,15 +23,15 @@ function api() {
 }
 
 function editor(client: ReturnType<typeof api>, {
-  canWrite = true, archived = false, id = 'p', locale = 'en',
-}: { canWrite?: boolean; archived?: boolean; id?: string; locale?: 'en' | 'zh-CN' } = {}) {
+  enabled = true, canWrite = true, archived = false, id = 'p', locale = 'en',
+}: { enabled?: boolean; canWrite?: boolean; archived?: boolean; id?: string; locale?: 'en' | 'zh-CN' } = {}) {
   const project = {
     projectId: id, workspaceId: client.workspaceId, projectMode: archived ? 'archived' as const : 'editable' as const,
     capabilities: { canWrite, canComment: true, canFork: true, canRestoreVersion: false, canExport: true,
       canPublish: true, canStopShare: true, canManageProject: true },
   };
   return <I18nProvider initial={locale}>
-    <CloudPilotSession enabled key={JSON.stringify([project.workspaceId, client.workspaceMemberId, id])} client={client} project={project}>
+    <CloudPilotSession enabled={enabled} key={JSON.stringify([project.workspaceId, client.workspaceMemberId, id])} client={client} project={project}>
       <CloudPilotSlot />
     </CloudPilotSession>
   </I18nProvider>;
@@ -282,4 +283,32 @@ it('intercepts Pilot prompt submission when visual/code edits are unsaved (OPEND
   await waitFor(() => expect(client.startPilotRun).toHaveBeenCalledWith(
     'p', { requestId: expect.any(String), text: '调整配色' }, expect.any(AbortSignal),
   ));
+});
+
+it('consumes the exact initial brief once, including StrictMode replay and remount', async () => {
+  const client = api();
+  const id = crypto.randomUUID();
+  const key = 'od.pilot.init.v1:' + JSON.stringify(['team', 'member', id]);
+  sessionStorage.setItem(key, 'Build a site');
+  render(editor({ ...client, workspaceMemberId: 'other' }, { id })).unmount();
+  expect(sessionStorage.getItem(key)).toBe('Build a site');
+  const first = render(<StrictMode>{editor(client, { id })}</StrictMode>);
+  await waitFor(() => expect(client.startPilotRun).toHaveBeenCalledTimes(1));
+  expect(sessionStorage.getItem(key)).toBeNull();
+  expect(client.startPilotRun).toHaveBeenCalledWith(id, { requestId: id, text: 'Build a site' }, expect.any(AbortSignal));
+  expect(client.startPilotRun.mock.calls[0]![2]?.aborted).toBe(false);
+  first.unmount();
+  await act(async () => { render(editor(client, { id })); });
+  expect(client.getPilotRun).toHaveBeenCalledTimes(1);
+  expect(client.startPilotRun).toHaveBeenCalledTimes(1);
+});
+
+it('discards the initial brief when Pilot is disabled', async () => {
+  const client = api();
+  const key = 'od.pilot.init.v1:["team","member","p"]';
+  sessionStorage.setItem(key, 'Skip');
+  await act(async () => { render(editor(client, { enabled: false })); });
+  expect(sessionStorage.getItem(key)).toBeNull();
+  expect(client.startPilotRun).not.toHaveBeenCalled();
+  expect(screen.queryByRole('alert')).toBeNull();
 });

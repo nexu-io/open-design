@@ -6,7 +6,7 @@ import { CloudWorkspace } from '../../../src/components/cloud/CloudWorkspace';
 import { I18nProvider } from '../../../src/i18n';
 import { workspaceContextFixture } from '../../helpers/workspace-context';
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); sessionStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 function setup(extra = {}, fail = false, dev = false) {
   history.replaceState(null, '', '/projects');
@@ -17,7 +17,7 @@ function setup(extra = {}, fail = false, dev = false) {
   const writes: string[] = [];
   let removed = false;
   vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {
-    if (path.startsWith('/api/workspace/directory')) return Response.json({ items: [context] });
+    if (path.startsWith('/api/workspace/directory')) return Response.json({ items: [context, { ...context, workspaceId: 'other', workspaceType: 'personal' }] });
     if (path.endsWith('/templates')) return Response.json([]);
     if (path.endsWith('/projects')) return Response.json(removed ? [] : [row]);
     writes.push(init.method + ' ' + path);
@@ -28,6 +28,7 @@ function setup(extra = {}, fail = false, dev = false) {
   });
   render(<I18nProvider initial="en"><CloudWorkspace context={context} workspaceMemberId={dev ? undefined : 'm'}
     pilotEnabled={false} select={vi.fn()} logout={vi.fn()} refreshSession={vi.fn()} /></I18nProvider>);
+  fireEvent.click(screen.getByRole('button', { name: /My designs/ }));
   return writes;
 }
 
@@ -128,6 +129,7 @@ it('shows Team and Private visibility badges on team workspace project cards onl
   });
   const { unmount } = render(<I18nProvider initial="en"><CloudWorkspace context={teamCtx} workspaceMemberId="m"
     pilotEnabled={false} select={vi.fn()} logout={vi.fn()} refreshSession={vi.fn()} /></I18nProvider>);
+  fireEvent.click(screen.getByRole('button', { name: /My designs/ }));
   await screen.findByText('Shared Doc');
   expect(screen.getByText('Team')).toBeTruthy();
   expect(screen.getByText('Private')).toBeTruthy();
@@ -137,6 +139,7 @@ it('shows Team and Private visibility badges on team workspace project cards onl
     workspaceName: 'Personal', authFlow: 'browser_oidc' };
   render(<I18nProvider initial="en"><CloudWorkspace context={personalCtx} workspaceMemberId="m"
     pilotEnabled={false} select={vi.fn()} logout={vi.fn()} refreshSession={vi.fn()} /></I18nProvider>);
+  fireEvent.click(screen.getByRole('button', { name: /My designs/ }));
   await screen.findByText('Secret Doc');
   expect(screen.queryByText('Private')).toBeNull();
 });
@@ -170,7 +173,8 @@ it('shows frozen banner, disables creation/import and gates billing link by role
   expect(banner.textContent).toContain('read-only due to billing status');
   expect(within(banner).getByRole('link', { name: 'Manage billing' }).getAttribute('href'))
     .toBe('https://open-design.powerformer.net/cloud/settings?workspaceId=w-frozen');
-  const blankBtn = await screen.findByRole('button', { name: 'Blank page' }) as HTMLButtonElement;
+  expect((screen.getByRole('textbox', { name: 'Prototype' }) as HTMLTextAreaElement).disabled).toBe(true);
+  const blankBtn = await screen.findByRole('button', { name: 'Quick start' }) as HTMLButtonElement;
   expect(blankBtn.disabled).toBe(true);
   expect((screen.getByTestId('open-desktop-migration-button') as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(blankBtn);
@@ -187,4 +191,64 @@ it('shows frozen banner, disables creation/import and gates billing link by role
   const memberBanner = await screen.findByTestId('cloud-workspace-readonly-banner');
   expect(memberBanner.textContent).toContain('Contact the workspace owner');
   expect(within(memberBanner).queryByRole('link', { name: 'Manage billing' })).toBeNull();
+});
+
+it('moves from My designs to an eligible personal workspace and refreshes', async () => {
+  const writes = setup();
+  fireEvent.click((await menu()).getByText('Move to personal workspace'));
+  const move = await screen.findByRole('button', { name: 'Move' }) as HTMLButtonElement;
+  await waitFor(() => expect(move.disabled).toBe(false));
+  fireEvent.click(move);
+  await screen.findByText('No projects yet.');
+  expect(writes).toEqual(['POST /api/design/projects/p/move']);
+});
+
+it('switches scenarios, searches templates and submits the attached template and brand kit once', async () => {
+  history.replaceState(null, '', '/projects');
+  const context = workspaceContextFixture({ workspaceId: 'w', workspaceMemberId: 'm' });
+  const writes: unknown[] = [];
+  const system = { id: 'linear', name: 'Linear', category: 'Tools', description: '', swatches: ['#abc'], previewPages: [] };
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {
+    if (path.endsWith('/templates')) return Response.json([
+      { templateId: 'a', title: 'Store', builtIn: true, mode: 'prototype' },
+      { templateId: 'b', title: 'Pitch', builtIn: true, mode: 'deck' },
+    ]);
+    if (path.endsWith('/design-systems')) return Response.json([system]);
+    if (path.endsWith('/linear')) return Response.json(system);
+    if (init.method === 'POST') {
+      writes.push(JSON.parse(String(init.body)));
+      return Response.json({ projectId: 'created', workspaceId: 'w' });
+    }
+    if (path.endsWith('/projects')) return Response.json([]);
+    return new Promise<Response>(() => {});
+  });
+  render(<I18nProvider initial="en"><CloudWorkspace context={context} workspaceMemberId="m"
+    pilotEnabled select={vi.fn()} logout={vi.fn()} refreshSession={vi.fn()} /></I18nProvider>);
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Design anything, from visuals to live HTML');
+  const dock = within(screen.getByRole('group', { name: 'Design scenarios' }));
+  expect(dock.getAllByRole('button')).toHaveLength(9);
+  await screen.findByText('Store');
+  fireEvent.click(dock.getByText('Image design'));
+  expect(screen.getByText(/Image generation is unavailable/)).toBeTruthy();
+  fireEvent.click(dock.getByText('Slide deck (PPT)'));
+  expect(screen.queryByText('Store')).toBeNull();
+  fireEvent.click(screen.getByText('Investor pitch'));
+  const input = screen.getByRole('textbox', { name: 'Slide deck (PPT)' }) as HTMLTextAreaElement;
+  expect(input.value).toContain('Investor pitch');
+  fireEvent.click(screen.getByRole('button', { name: /All templates 2/ }));
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Pitch' } });
+  expect(screen.queryByText('Store')).toBeNull();
+  fireEvent.click(screen.getByText('Pitch'));
+  fireEvent.click(within(screen.getByRole('dialog')).getByText('Attach to prompt'));
+  fireEvent.click(screen.getByRole('button', { name: /Brand kits 1/ }));
+  fireEvent.click(screen.getByText('Linear'));
+  fireEvent.click(screen.getByText('Set as style & theme'));
+  fireEvent.change(input, { target: { value: '  A new deck  ' } });
+  fireEvent.keyDown(input, { key: 'Enter', shiftKey: true });
+  fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+  expect(writes).toEqual([]);
+  fireEvent.keyDown(input, { key: 'Enter' });
+  await waitFor(() => expect(location.pathname).toBe('/projects/created'));
+  expect(writes).toEqual([{ templateId: 'b', title: 'Pitch · Linear', requestId: expect.any(String), designSystemId: 'linear' }]);
+  expect(sessionStorage.getItem('od.pilot.init.v1:["w","m","created"]')).toBe('A new deck');
 });
