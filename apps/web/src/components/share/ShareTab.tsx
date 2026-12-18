@@ -587,6 +587,7 @@ export interface CloudShareProps {
   capabilities: DesignProjectCapabilities;
   currentRevision?: string;
   currentVersionId?: string | null;
+  workspaceReadOnly?: boolean;
 }
 
 type LegacyProps = Parameters<typeof LegacyShareTab>[0];
@@ -607,7 +608,7 @@ export function ShareTab(props: (LegacyProps & { cloudShare?: CloudShareProps })
 type Command = 'publishProject' | 'updatePublication' | 'rotatePublication' | 'stopPublication' | 'resumePublication';
 
 function CloudSharePanel({
-  client, projectId, capabilities, currentRevision, currentVersionId, t, copyShareLink,
+  client, projectId, capabilities, currentRevision, currentVersionId, workspaceReadOnly = false, t, copyShareLink,
 }: CloudShareProps & Pick<LegacyProps, 't' | 'copyShareLink'>) {
   const { locale } = useI18n();
   const labels = cloudShareCopy(locale);
@@ -692,7 +693,7 @@ function CloudSharePanel({
         canPublish ? <>
           <span>{t('fileViewer.publishSingleFileDescription')}</span>
           {action('publishProject', labels.publish, true)}
-        </> : <span>{labels.restricted}</span>
+        </> : <span>{workspaceReadOnly ? labels.workspaceReadOnly : labels.restricted}</span>
       ) : publication.status === 'stopped' ? (
         <>
           <span role="status">{labels.paused}</span>

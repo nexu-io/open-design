@@ -85,6 +85,7 @@
 .badges { display: flex; flex-wrap: wrap; gap: 6px; }
 .badge { min-width: 0; border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; }
 .home .row.notice button { border-radius: 999px; }
+.notice a { color: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
 
 .editor {
   --paper: var(--bg-panel, white);

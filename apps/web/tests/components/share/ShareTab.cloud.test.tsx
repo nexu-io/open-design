@@ -172,3 +172,13 @@ it('uses the existing published file controls when cloudShare is omitted', async
   expect(screen.getByText(active.url)).toBeVisible();
   expect(client.getPublication).not.toHaveBeenCalled();
 });
+
+it('shows workspace read-only copy instead of role restriction when workspace is frozen', async () => {
+  const { props } = setup(null, false, false);
+  render(<I18nProvider initial="en"><ShareTab {...props} cloudShare={{ ...props.cloudShare, workspaceReadOnly: true }} /></I18nProvider>);
+  expect(await screen.findByText('This workspace is read-only and cannot publish right now.')).toBeVisible();
+  expect(screen.queryByText('Only project editors and owners can publish.')).toBeNull();
+  for (const locale of LOCALES) {
+    expect(cloudShareCopy(locale).workspaceReadOnly.trim().length).toBeGreaterThan(0);
+  }
+});
