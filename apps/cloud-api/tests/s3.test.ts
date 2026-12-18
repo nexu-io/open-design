@@ -20,14 +20,14 @@ async function serve(t: TestContext, handler: RequestListener) {
 }
 
 // Reconstruct the canonical request from what the server actually received.
-function verify(method: string, url: URL, headers: IncomingHttpHeaders = {}, body = '') {
+function verify(method: string, url: URL, headers: IncomingHttpHeaders = {}, body: string | Buffer = '') {
   const auth = headers.authorization;
   const query = url.searchParams;
   const date = String(headers['x-amz-date'] ?? query.get('X-Amz-Date'));
   const scope = date.slice(0, 8) + '/us-east-1/s3/aws4_request';
   const signed = auth?.match(/SignedHeaders=([^,]+)/)?.[1] ?? 'host';
   const signature = auth?.split('Signature=')[1] ?? query.get('X-Amz-Signature');
-  const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+  const sha = (s: string | Buffer) => createHash('sha256').update(s).digest('hex');
   if (auth) {
     assert.equal(headers['x-amz-content-sha256'], sha(body));
     assert(auth.includes('Credential=access/' + scope));
@@ -216,4 +216,73 @@ test('IRSA shares refreshes, signs headers and URLs, rotates the token file and 
   assert.equal(native.hostname, 'test-cas.s3.us-east-1.amazonaws.com');
   assert.equal(native.searchParams.get('X-Amz-Security-Token'), 'session+/=5');
   verify('PUT', native);
+});
+
+test('putObject signs raw binary bytes without cors query and supports optional GET 404 handling', async t => {
+  const objects = new Map<string, { body: Buffer; contentType?: string; cacheControl?: string }>();
+  const requests: Array<{ method: string; url: string; contentType?: string; cacheControl?: string }> = [];
+  const endpoint = await serve(t, async (req, res) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(Buffer.from(chunk));
+    const body = Buffer.concat(chunks);
+    const url = new URL(req.url!, 'http://' + req.headers.host);
+    verify(req.method!, url, req.headers, body);
+    requests.push({
+      method: req.method!,
+      url: url.pathname + url.search,
+      ...(typeof req.headers['content-type'] === 'string' && { contentType: req.headers['content-type'] }),
+      ...(typeof req.headers['cache-control'] === 'string' && { cacheControl: req.headers['cache-control'] }),
+    });
+    if (req.method === 'PUT') {
+      assert.equal(url.search, '');
+      objects.set(url.pathname, {
+        body,
+        ...(typeof req.headers['content-type'] === 'string' && { contentType: req.headers['content-type'] }),
+        ...(typeof req.headers['cache-control'] === 'string' && { cacheControl: req.headers['cache-control'] }),
+      });
+      res.writeHead(200).end();
+      return;
+    }
+    if (url.pathname === '/opendesign/error-key') {
+      res.writeHead(500).end('internal error');
+      return;
+    }
+    const stored = objects.get(url.pathname);
+    if (!stored) {
+      res.writeHead(404).end('<Error><Code>NoSuchKey</Code></Error>');
+      return;
+    }
+    if (req.method === 'HEAD') {
+      res.writeHead(200, { 'Content-Length': stored.body.byteLength, ETag: '"bin"' }).end();
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Length': stored.body.byteLength,
+      ...(stored.contentType && { 'Content-Type': stored.contentType }),
+    }).end(stored.body);
+  });
+
+  const client = createS3Client(s3Options({ ...credentials, S3_ENDPOINT: endpoint }));
+  // Non-UTF-8 binary payload (invalid UTF-8 sequences like 0xff, 0xfe, 0x80 must be hashed verbatim).
+  const binary = Buffer.from([0x00, 0xff, 0xfe, 0x80, 0x90, 0x01, 0x02]);
+  await client.putObject('web-static/_next/static/media/logo.png', binary, {
+    contentType: 'image/png',
+    cacheControl: 'public, max-age=31536000, immutable',
+  });
+  await client.putObject('web-static/_next/static/empty.js', Buffer.alloc(0));
+
+  assert.equal(requests[0]?.url, '/opendesign/web-static/_next/static/media/logo.png');
+  assert.equal(requests[0]?.contentType, 'image/png');
+  assert.equal(requests[0]?.cacheControl, 'public, max-age=31536000, immutable');
+  assert.equal(requests[1]?.url, '/opendesign/web-static/_next/static/empty.js');
+
+  const hit = await client.getObjectOptional('web-static/_next/static/media/logo.png');
+  assert(hit);
+  assert.equal(hit.contentLength, binary.byteLength);
+  assert.equal(hit.contentType, 'image/png');
+  assert.deepEqual(Buffer.from(await new Response(hit.body).arrayBuffer()), binary);
+
+  assert.equal(await client.getObjectOptional('web-static/_next/static/missing.js'), null);
+  await assert.rejects(client.getObject('web-static/_next/static/missing.js'), /S3 GET failed \(404\)/);
+  await assert.rejects(client.getObjectOptional('error-key'), /S3 GET failed \(500\)/);
 });

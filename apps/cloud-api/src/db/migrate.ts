@@ -2,6 +2,8 @@ import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { Client } from 'pg';
+import { resolveWebDistDir, syncImmutableStaticAssetsToS3 } from '../static-web.js';
+import { createS3Client, s3Options } from '../storage/s3.js';
 
 const directory = fileURLToPath(new URL('../../migrations/', import.meta.url));
 const migrationPrefixPattern = /^(\d+)(?:_|\.sql$)/;
@@ -67,6 +69,19 @@ export async function migrate(db: Pick<Client, 'query'>, dir = directory) {
   }
 }
 
+export async function syncStaticAssetsOnMigrate(
+  env: NodeJS.ProcessEnv = process.env,
+  deps: {
+    createS3?: typeof createS3Client;
+    syncAssets?: typeof syncImmutableStaticAssetsToS3;
+  } = {},
+) {
+  if (!env.S3_BUCKET) return null;
+  const s3 = (deps.createS3 ?? createS3Client)(s3Options(env));
+  const webDistDir = resolveWebDistDir(env);
+  return (deps.syncAssets ?? syncImmutableStaticAssetsToS3)(webDistDir, s3);
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error('DATABASE_URL is required');
@@ -76,5 +91,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     await migrate(db);
   } finally {
     await db.end();
+  }
+  const synced = await syncStaticAssetsOnMigrate(process.env);
+  if (synced) {
+    console.log(JSON.stringify({ event: 'migrate_static_assets_s3', ...synced }));
   }
 }

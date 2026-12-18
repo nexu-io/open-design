@@ -12,7 +12,6 @@ import type { createDesignIntegration } from './auth/integration.js';
 import { bindSelection, selectedWorkspace } from './auth/selection.js';
 import { moveProject } from './collab/move.js';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { resolve } from 'node:path';
 import {
   handleArchiveRequest, type ArchiveDependencies, type ArchiveQuotas, type ArchiveUploadTokenStore,
 } from './archive/index.js';
@@ -23,7 +22,7 @@ import type { TransactionalDb } from './db/types.js';
 import { handleProjectExport } from './export/http.js';
 import { AuthError } from './auth/common.js';
 import { authRoutes, type BrowserWorkspaceLookup } from './auth/routes.js';
-import { serveWeb } from './static-web.js';
+import { resolveWebDistDir, serveWeb, type StaticAssetFallback } from './static-web.js';
 import { readiness, version, type Probes } from './health.js';
 import { previewGuard } from './preview-guard.js';
 import { handlePublicationRequest, handlePublicShareRequest } from './share/http.js';
@@ -47,7 +46,12 @@ export interface DesignRuntime extends CatalogDeps {
   requireUploadToken?: boolean;
   archiveStorage?: ArchiveDependencies['storage'];
   archiveQuotas?: Partial<ArchiveQuotas>;
+  staticFallback?: StaticAssetFallback;
   appPublicOrigin?: string;
+}
+
+export interface CreateAppOptions {
+  staticFallback?: StaticAssetFallback;
 }
 
 async function readJsonBody(req: IncomingMessage, maxBytes = 8 * 1024 * 1024): Promise<unknown> {
@@ -289,10 +293,10 @@ export function createApp(
   designOrWebDir?: DesignRuntime | string,
   authArg?: ReturnType<typeof authRoutes>,
   observability?: CloudObservability,
+  appOptions?: CreateAppOptions,
 ) {
   const design = typeof designOrWebDir === 'string' ? undefined : designOrWebDir;
-  const webDistDir = typeof designOrWebDir === 'string' ? designOrWebDir
-    : process.env.WEB_DIST_DIR ?? resolve(import.meta.dirname, '../../web/out');
+  const webDistDir = typeof designOrWebDir === 'string' ? designOrWebDir : resolveWebDistDir();
   const providedObs = observability ?? design?.observability;
   const ownedObs = providedObs ? undefined : createCloudObservability(process.env, {
     accessLogs: process.env.LENS_ACCESS_LOG === 'true',
@@ -309,6 +313,17 @@ export function createApp(
       })
       : undefined;
   const isPreview = previewGuard(origin);
+  const baseFallback = appOptions?.staticFallback ?? design?.staticFallback;
+  const staticFallback: StaticAssetFallback | undefined = baseFallback
+    ? {
+        getStaticAsset: (assetPath, signal) => baseFallback.getStaticAsset(assetPath, signal),
+        onError(error, assetPath) {
+          baseFallback.onError?.(error, assetPath);
+          obs.lens.log('warn', 'static_web_s3_fallback_failed', { asset_path: assetPath });
+          obs.captureError(error, { area: 'static_web_s3', tags: { route: '/static' } });
+        },
+      }
+    : undefined;
   const mcp = design?.mcp && createMcpHttp(design.mcp, design.appPublicOrigin);
   const server = createServer((req, res) => {
     obs.instrument(req, res, async () => {
@@ -541,9 +556,10 @@ export function createApp(
         }
       }
       try {
-        const status = await serveWeb(req, res, path ?? '', webDistDir);
+        const status = await serveWeb(req, res, path ?? '', webDistDir, staticFallback);
         if (status === 200) return;
         if (status === 400) return send(400, { error: 'BAD_REQUEST' });
+        if (status === 503) return send(503, { error: 'SERVICE_UNAVAILABLE' });
         if (status === 'unavailable' && get && path === '/') {
           return send(200, { service: 'OpenDesign Cloud Fixed Test', status: 'running' });
         }

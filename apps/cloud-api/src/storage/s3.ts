@@ -26,7 +26,7 @@ function encode(value: string) {
   return encodeURIComponent(value).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
 }
 
-function hash(value: string) {
+function hash(value: string | Uint8Array) {
   return createHash('sha256').update(value).digest('hex');
 }
 
@@ -67,7 +67,15 @@ export function createS3Client(options: S3Options, now = () => new Date()) {
   const internal = bucketUrl(endpoint);
   const external = bucketUrl(publicEndpoint ?? endpoint);
 
-  async function sign(method: string, key: string | undefined, body = '', expires?: number) {
+  type SignOptions = {
+    body?: string | Uint8Array;
+    expires?: number;
+    query?: string;
+    headers?: Record<string, string | undefined>;
+  };
+
+  async function sign(method: string, key: string | undefined, opts: SignOptions = {}) {
+    const { body = '', expires, query, headers: extraHeaders } = opts;
     const url = new URL(expires === undefined ? internal : external);
     if (key !== undefined) {
       const parts = key.split('/');
@@ -93,10 +101,11 @@ export function createS3Client(options: S3Options, now = () => new Date()) {
       headers['x-amz-content-sha256'] = payload;
       headers['x-amz-date'] = date;
       if (sessionToken) headers['x-amz-security-token'] = sessionToken;
-      if (body) {
-        url.search = 'cors=';
-        headers['content-md5'] = createHash('md5').update(body).digest('base64');
-        headers['content-type'] = 'application/xml';
+      if (query) url.search = query;
+      if (extraHeaders) {
+        for (const [name, value] of Object.entries(extraHeaders)) {
+          if (value !== undefined) headers[name.toLowerCase()] = value;
+        }
       }
     }
     const fields: Record<string, string> = { host: url.host, ...headers };
@@ -112,13 +121,40 @@ export function createS3Client(options: S3Options, now = () => new Date()) {
     return { url, headers };
   }
 
-  async function request(method: string, key?: string, body?: string, signal = AbortSignal.timeout(30000)) {
-    const { url, headers } = await sign(method, key, body);
-    const response = await fetch(url, { method, headers, redirect: 'error', signal, ...(body && { body }) });
-    if (method === 'HEAD' && response.status === 404) return null;
+  type RequestOptions = {
+    body?: string | Uint8Array;
+    query?: string;
+    headers?: Record<string, string | undefined>;
+    signal?: AbortSignal;
+    allowNotFound?: boolean;
+  };
+
+  async function request(method: string, key?: string, opts: RequestOptions = {}) {
+    const { body, query, headers: extraHeaders, signal = AbortSignal.timeout(30000), allowNotFound = false } = opts;
+    const { url, headers } = await sign(method, key, {
+      ...(body !== undefined && { body }),
+      ...(query !== undefined && { query }),
+      ...(extraHeaders !== undefined && { headers: extraHeaders }),
+    });
+    const fetchBody = body === undefined
+      ? undefined
+      : typeof body === 'string'
+        ? body
+        : (body as Uint8Array<ArrayBuffer>);
+    const response = await fetch(url, {
+      method,
+      headers,
+      redirect: 'error',
+      signal,
+      ...(fetchBody !== undefined && { body: fetchBody }),
+    });
+    if ((method === 'HEAD' || allowNotFound) && response.status === 404) {
+      await response.body?.cancel();
+      return null;
+    }
     if (!response.ok) {
       const error = await response.text();
-      if (method === 'PUT' && !body && response.status === 409 && /<Code>\s*BucketAlreadyOwnedByYou\s*<\/Code>/.test(error)) {
+      if (method === 'PUT' && body === undefined && response.status === 409 && /<Code>\s*BucketAlreadyOwnedByYou\s*<\/Code>/.test(error)) {
         return response;
       }
       throw new Error(`S3 ${method} failed (${response.status})`);
@@ -129,22 +165,62 @@ export function createS3Client(options: S3Options, now = () => new Date()) {
 
   return {
     async headBucket(signal?: AbortSignal) {
-      return !!await request('HEAD', undefined, undefined, signal);
+      return !!await request('HEAD', undefined, { ...(signal && { signal }) });
     },
     async ensureBucketAndCors(origins: readonly string[]) {
       if (!await request('HEAD')) await request('PUT');
-      if (!options.skipCors) await request('PUT', undefined, corsXml(origins));
+      if (!options.skipCors) {
+        const xml = corsXml(origins);
+        await request('PUT', undefined, {
+          body: xml,
+          query: 'cors=',
+          headers: {
+            'content-md5': createHash('md5').update(xml).digest('base64'),
+            'content-type': 'application/xml',
+          },
+        });
+      }
     },
-    presignPutObject: async (key: string, expires = 900) => (await sign('PUT', key, '', expires)).url.href,
-    presignGetObject: async (key: string, expires = 900) => (await sign('GET', key, '', expires)).url.href,
-    async headObject(key: string) {
-      const response = await request('HEAD', key);
+    presignPutObject: async (key: string, expires = 900) => (await sign('PUT', key, { expires })).url.href,
+    presignGetObject: async (key: string, expires = 900) => (await sign('GET', key, { expires })).url.href,
+    async headObject(key: string, signal?: AbortSignal) {
+      const response = await request('HEAD', key, { ...(signal && { signal }) });
       return response && { sizeBytes: Number(response.headers.get('content-length') ?? NaN), etag: response.headers.get('etag') };
+    },
+    async putObject(
+      key: string,
+      body: Buffer | Uint8Array,
+      putOptions?: { contentType?: string; cacheControl?: string; signal?: AbortSignal },
+    ) {
+      await request('PUT', key, {
+        body,
+        ...(putOptions?.signal && { signal: putOptions.signal }),
+        headers: {
+          ...(putOptions?.contentType && { 'content-type': putOptions.contentType }),
+          ...(putOptions?.cacheControl && { 'cache-control': putOptions.cacheControl }),
+        },
+      });
     },
     async getObject(key: string) {
       const response = await request('GET', key);
       if (!response?.body) throw new Error('Missing S3 object body');
       return response.body;
+    },
+    async getObjectOptional(key: string, signal?: AbortSignal) {
+      const response = await request('GET', key, {
+        allowNotFound: true,
+        ...(signal && { signal }),
+      });
+      if (!response) return null;
+      if (!response.body) throw new Error('Missing S3 object body');
+      const rawLength = response.headers.get('content-length');
+      const parsedLength = rawLength !== null && rawLength.trim() !== '' ? Number(rawLength) : undefined;
+      const contentType = response.headers.get('content-type')?.trim() || undefined;
+      return {
+        body: response.body as ReadableStream<Uint8Array>,
+        ...(parsedLength !== undefined && Number.isFinite(parsedLength) && parsedLength >= 0 && { contentLength: parsedLength }),
+        ...(contentType && { contentType }),
+      };
     },
   };
 }

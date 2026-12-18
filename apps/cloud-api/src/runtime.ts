@@ -20,6 +20,7 @@ import {
 import { CloudError } from './contracts/errors.js';
 import { createPgDatabase, type Queryable, type TransactionalDb } from './db/types.js';
 import { ShelfClient } from './shelf/client.js';
+import { createS3StaticAssetFallback, type StaticAssetFallback } from './static-web.js';
 import { createS3Client, s3Options } from './storage/s3.js';
 import type { CloudObservability } from './observability/lens.js';
 
@@ -284,12 +285,25 @@ function originTarget(rawUrl: string | undefined): string[] | undefined {
 export function createRuntimeFromEnv(
   env: NodeJS.ProcessEnv,
   observability?: CloudObservability,
-): { design?: DesignRuntime; close(): Promise<void> } {
+): {
+  design?: DesignRuntime;
+  s3?: ReturnType<typeof createS3Client>;
+  staticFallback?: StaticAssetFallback;
+  close(): Promise<void>;
+} {
   const mode = authMode(env);
+  const s3 = env.S3_ENDPOINT || env.S3_BUCKET ? createS3Client(s3Options(env)) : undefined;
+  const staticFallback = s3 ? createS3StaticAssetFallback(s3) : undefined;
   const baseUrl = env.SHELF_BASE_URL || env.SHELF_INTERNAL_URL;
-  if (!env.DATABASE_URL || !baseUrl) return { async close() {} };
+  if (!env.DATABASE_URL || !baseUrl) {
+    return {
+      ...(s3 && { s3 }),
+      ...(staticFallback && { staticFallback }),
+      async close() {},
+    };
+  }
   const token = env.SHELF_SERVICE_TOKEN || env.APP_SHELF_SERVICE_TOKEN;
-  const archiveStorage = env.S3_ENDPOINT || env.S3_BUCKET ? createS3Client(s3Options(env)) : undefined;
+  const archiveStorage = s3;
   const pool = new Pool({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 10000 });
   pool.on('error', () => {
     if (observability) observability.lens.log('error', 'pg_pool_connection_lost');
@@ -336,6 +350,8 @@ export function createRuntimeFromEnv(
     };
   }
   return {
+    ...(s3 && { s3 }),
+    ...(staticFallback && { staticFallback }),
     design: {
       db: designDb, presence,
       ...(mcp && { mcp }),
@@ -347,6 +363,7 @@ export function createRuntimeFromEnv(
       tokenStore: createDbArchiveUploadTokenStore(db), requireUploadToken: false,
       shelf,
       ...(archiveStorage && { archiveStorage }),
+      ...(staticFallback && { staticFallback }),
       appPublicOrigin: env.APP_PUBLIC_ORIGIN || 'http://127.0.0.1:4173',
     },
     async close() { presence.close(); await pilot?.close(); await pool.end(); },
