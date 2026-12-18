@@ -55,16 +55,20 @@ async function verify(selection?: Selection, signal?: AbortSignal): Promise<Work
   return context;
 }
 
-export function useCloudWorkspaceSession() {
+export function useCloudWorkspaceSession(options: { shouldHoldRevokedWorkspace?: () => boolean } = {}) {
   const [runtime, setRuntime] = useState<Runtime | null>();
   const [failed, setFailed] = useState(false);
+  const [workspaceRevoked, setWorkspaceRevoked] = useState(false);
   const current = useRef<Runtime | null>();
   const epoch = useRef(0);
   const cloud = useRef(false);
+  const shouldHold = useRef(options.shouldHoldRevokedWorkspace);
+  shouldHold.current = options.shouldHoldRevokedWorkspace;
 
   const publish = useCallback((value: Runtime | null) => {
     current.current = value;
     setFailed(false);
+    setWorkspaceRevoked(false);
     setRuntime(value);
     if (!value || value.session.mode !== 'oidc') return;
     const { session: { credentialRevision: revision }, context } = value;
@@ -102,6 +106,12 @@ export function useCloudWorkspaceSession() {
       } catch (cause) {
         if (generation !== epoch.current) return;
         if (!(cause instanceof DesignCloudApiError && cause.status === 403 && revision)) throw cause;
+        if (shouldHold.current?.()) {
+          // Keep an editor with unsaved changes mounted in revoked read-only mode until the user leaves.
+          clearAccount();
+          setWorkspaceRevoked(true);
+          return;
+        }
         // A removed membership can invalidate even the session's restart default.
         publish({ session, context: null });
         const personal = (await cloudDirectory()).find(row => row.workspaceType === 'personal');
@@ -179,5 +189,5 @@ export function useCloudWorkspaceSession() {
     }
   }, [publish, refresh]);
 
-  return { runtime, failed, refresh, select, logout };
+  return { runtime, failed, workspaceRevoked, refresh, select, logout };
 }

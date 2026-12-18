@@ -38,6 +38,7 @@ function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/proj
   let revision = 2;
   let detailGate: Promise<void> | undefined;
   let failure = '';
+  let stateFailure = 0;
   const project = (): DesignProjectDetail => ({
     projectId: 'p', workspaceId: 'w', projectMode: 'editable', title: 'Demo', entryPath: file.path,
     filesManifest: [file, markdown], headRevision: String(revision), currentVersionId: 'v' + revision, capabilities,
@@ -59,8 +60,15 @@ function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/proj
       case base:
         if (detailGate) await detailGate;
         return ok(project());
-      case base + '/state': return ok({ projectId: 'p', capabilities, headRevision: String(revision),
-        currentVersionId: 'v' + revision, updatedAt: '', versionCount: revision, openCommentCount: 0 });
+      case base + '/state':
+        if (stateFailure) {
+          return Response.json(
+            { error: { code: stateFailure === 403 ? 'WORKSPACE_FORBIDDEN' : 'PROJECT_NOT_FOUND', message: 'Denied', retryable: false, applied: false } },
+            { status: stateFailure },
+          );
+        }
+        return ok({ projectId: 'p', capabilities, headRevision: String(revision),
+          currentVersionId: 'v' + revision, updatedAt: '', versionCount: revision, openCommentCount: 0 });
       case base + '/visibility': return ok({ ...project(), visibility: body.visibility });
       case base + '/fork':
       case '/api/design/projects/copy':
@@ -83,7 +91,10 @@ function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/proj
       case base + '/snapshot':
       case base + '/versions/v1/restore': {
         if (failure) {
-          const status = failure === 'PROJECT_BUSY' ? 423 : failure === 'REVISION_CONFLICT' ? 409 : 410;
+          const status = failure === 'PROJECT_BUSY' ? 423
+            : failure === 'REVISION_CONFLICT' ? 409
+            : failure === 'WORKSPACE_FORBIDDEN' ? 403
+            : 410;
           return Response.json({ error: { code: failure, message: failure, retryable: status === 423, applied: false } }, { status });
         }
         revision++;
@@ -96,7 +107,12 @@ function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/proj
   vi.stubGlobal('fetch', send);
   window.history.replaceState(null, '', path);
   const view = render(<I18nProvider initial={locale}><BrowserApp /></I18nProvider>);
-  return { requests, view, fail(code: string) { failure = code; }, advance(gate?: Promise<void>) { detailGate = gate; revision++; } };
+  return {
+    requests, view,
+    fail(code: string) { failure = code; },
+    failState(status: number) { stateFailure = status; },
+    advance(gate?: Promise<void>) { detailGate = gate; revision++; },
+  };
 }
 
 async function openCode() {
@@ -308,6 +324,45 @@ describe('standalone cloud editor', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Pause sharing' }));
     await screen.findByText(/Sharing is paused/);
     expect(requests.some(req => req.body?.action === 'stop')).toBe(true);
+  });
+
+  it('keeps an unsaved draft read-only with a revocation banner when save and poll fail with 403', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const { fail, failState, requests } = setup({}, '/projects/p', 'zh-CN', {}, { workspaceMemberId: 'm', pilotEnabled: true });
+    fireEvent.click(await screen.findByRole('button', { name: '代码' }));
+    const editor = await screen.findByDisplayValue('content v2') as HTMLTextAreaElement;
+    fireEvent.change(editor, { target: { value: 'unsaved revoked draft' } });
+    fail('WORKSPACE_FORBIDDEN');
+    failState(403);
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    const banner = await screen.findByTestId('cloud-access-revoked-banner');
+    expect(banner.textContent).toContain('你对该项目的访问权限已被撤销');
+    expect(banner.textContent).not.toContain('文件缺失');
+    expect(screen.queryByText('保存失败')).toBeNull();
+    expect(editor.value).toBe('unsaved revoked draft');
+    expect(editor.readOnly).toBe(true);
+    expect(screen.queryByRole('button', { name: '保存' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'AI · 提问' })).toBeNull();
+    expect((screen.getByRole('button', { name: '版本管理' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: '导出' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: '分享' }) as HTMLButtonElement).disabled).toBe(true);
+    await act(() => vi.advanceTimersByTimeAsync(2500));
+    expect(editor.value).toBe('unsaved revoked draft');
+    expect(editor.readOnly).toBe(true);
+    expect(screen.queryByRole('button', { name: '保存' })).toBeNull();
+    expect(requests.filter(req => req.path === base + '/snapshot')).toHaveLength(1);
+  });
+
+  it('exits a clean editor with an accurate revocation message instead of a file-missing error on 403 poll', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const { failState } = setup({}, '/projects/p', 'zh-CN');
+    await screen.findByRole('button', { name: '代码' });
+    failState(403);
+    await act(() => vi.advanceTimersByTimeAsync(2500));
+    const view = await screen.findByTestId('cloud-access-denied-view');
+    expect(view.textContent).toContain('你对该项目的访问权限已被撤销');
+    expect(view.textContent).not.toContain('文件缺失');
+    expect(screen.getByRole('button', { name: '返回项目列表' })).toBeTruthy();
   });
 });
 
