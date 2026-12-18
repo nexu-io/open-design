@@ -1,6 +1,7 @@
 import { Button, Select } from '@open-design/components';
 import type { WorkspaceCollabContext, WorkspaceDirectoryItem } from '@open-design/contracts';
 import { useEffect, useRef, useState } from 'react';
+import { workspaceLabel } from './workspace-label';
 import { useI18n } from '../../i18n';
 import { teamConsoleUrl } from '../EntryNavRail';
 import { cloudDirectory, type useCloudWorkspaceSession } from './useCloudWorkspaceSession';
@@ -47,8 +48,8 @@ export function CloudWorkspaceSwitcher({ context, select, disabled }: {
           if (!abort.signal.aborted) setFailed(true);
         }).finally(() => { if (!abort.signal.aborted) setPending(false); });
       }}>
-      {items.length === 0 && <option value={context.workspaceId}>{context.workspaceName}</option>}
-      {items.map(row => <option key={row.workspaceMemberId} value={row.workspaceId}>{row.workspaceName}</option>)}
+      {items.length === 0 && <option value={context.workspaceId}>{workspaceLabel(context.workspaceName ?? '')}</option>}
+      {items.map(row => <option key={row.workspaceMemberId} value={row.workspaceId}>{workspaceLabel(row.workspaceName)}</option>)}
     </Select>
     {base && /^https?:\/\//.test(base) && (items.length >= 50
       ? <span>{t('workspaceSwitcher.limitReached')}</span>
