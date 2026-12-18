@@ -67,6 +67,8 @@ describe('CloudDesignLanding baked template previews', () => {
     expect(tiles).toHaveLength(2);
 
     const bakedTile = tiles[0]!;
+    expect(within(bakedTile).getByRole('button', { name: 'Use' })).toBeTruthy();
+    expect(within(bakedTile).getByRole('button', { name: 'Remix' })).toBeTruthy();
     const img = bakedTile.querySelector('img');
     const video = bakedTile.querySelector('video');
     expect(img?.getAttribute('src')).toBe(templates[0]!.previewPosterUrl);

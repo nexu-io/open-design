@@ -88,7 +88,7 @@ describe('CloudCatalogGallery (PRD 3.4 official templates & 152 read-only design
     const iframe = screen.getByTitle('Dashboard') as HTMLIFrameElement;
     expect(iframe.getAttribute('src')).toBe('/api/design/templates/dashboard/preview');
 
-    fireEvent.click(screen.getByRole('button', { name: '使用模板创建' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remix' }));
     expect(onSelect).toHaveBeenCalledWith('dashboard');
   });
 

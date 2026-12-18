@@ -28,7 +28,7 @@ function setup(extra = {}, fail = false, dev = false) {
   });
   render(<I18nProvider initial="en"><CloudWorkspace context={context} workspaceMemberId={dev ? undefined : 'm'}
     pilotEnabled={false} select={vi.fn()} logout={vi.fn()} refreshSession={vi.fn()} /></I18nProvider>);
-  fireEvent.click(screen.getByRole('button', { name: /My designs/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^Designs\b/ }));
   return writes;
 }
 
@@ -129,7 +129,7 @@ it('shows Team and Private visibility badges on team workspace project cards onl
   });
   const { unmount } = render(<I18nProvider initial="en"><CloudWorkspace context={teamCtx} workspaceMemberId="m"
     pilotEnabled={false} select={vi.fn()} logout={vi.fn()} refreshSession={vi.fn()} /></I18nProvider>);
-  fireEvent.click(screen.getByRole('button', { name: /My designs/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^Designs\b/ }));
   await screen.findByText('Shared Doc');
   expect(screen.getByText('Team')).toBeTruthy();
   expect(screen.getByText('Private')).toBeTruthy();
@@ -139,7 +139,7 @@ it('shows Team and Private visibility badges on team workspace project cards onl
     workspaceName: 'Personal', authFlow: 'browser_oidc' };
   render(<I18nProvider initial="en"><CloudWorkspace context={personalCtx} workspaceMemberId="m"
     pilotEnabled={false} select={vi.fn()} logout={vi.fn()} refreshSession={vi.fn()} /></I18nProvider>);
-  fireEvent.click(screen.getByRole('button', { name: /My designs/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^Designs\b/ }));
   await screen.findByText('Secret Doc');
   expect(screen.queryByText('Private')).toBeNull();
 });
@@ -174,7 +174,7 @@ it('shows frozen banner, disables creation/import and gates billing link by role
   expect(within(banner).getByRole('link', { name: 'Manage billing' }).getAttribute('href'))
     .toBe('https://open-design.powerformer.net/cloud/settings?workspaceId=w-frozen');
   expect((screen.getByRole('textbox', { name: 'Prototype' }) as HTMLTextAreaElement).disabled).toBe(true);
-  const blankBtn = await screen.findByRole('button', { name: 'Quick start' }) as HTMLButtonElement;
+  const blankBtn = await screen.findByRole('button', { name: 'New project' }) as HTMLButtonElement;
   expect(blankBtn.disabled).toBe(true);
   expect((screen.getByTestId('open-desktop-migration-button') as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(blankBtn);
@@ -239,10 +239,10 @@ it.each([true, false])('relays hosted briefs without queuing Pilot (handled=%s)'
   const writes = renderComposer();
   expect(screen.getByText('Super Agent')).toBeTruthy();
   expect(screen.queryByText('Pilot')).toBeNull();
-  fireEvent.click(await screen.findByText('Attach to prompt'));
-  fireEvent.click(screen.getByRole('button', { name: /Brand kits 1/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Use' }));
+  fireEvent.click(screen.getByRole('button', { name: /Design systems 1/ }));
   fireEvent.click(screen.getByText('Linear'));
-  fireEvent.click(screen.getByText('Set as style & theme'));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Use' }));
   const input = screen.getByRole('textbox', { name: 'Prototype' }) as HTMLTextAreaElement;
   fireEvent.change(input, { target: { value: '  A new store  ' } });
   fireEvent.keyDown(input, { key: 'Enter' });
@@ -274,14 +274,14 @@ it('switches scenarios, searches templates and submits the attached template and
   fireEvent.click(screen.getByText('Investor pitch'));
   const input = screen.getByRole('textbox', { name: 'Slide deck (PPT)' }) as HTMLTextAreaElement;
   expect(input.value).toContain('Investor pitch');
-  fireEvent.click(screen.getByRole('button', { name: /All templates 2/ }));
+  fireEvent.click(screen.getByRole('button', { name: /All Templates 2/ }));
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Pitch' } });
   expect(screen.queryByText('Store')).toBeNull();
   fireEvent.click(screen.getByText('Pitch'));
-  fireEvent.click(within(screen.getByRole('dialog')).getByText('Attach to prompt'));
-  fireEvent.click(screen.getByRole('button', { name: /Brand kits 1/ }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Use' }));
+  fireEvent.click(screen.getByRole('button', { name: /Design systems 1/ }));
   fireEvent.click(screen.getByText('Linear'));
-  fireEvent.click(screen.getByText('Set as style & theme'));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Use' }));
   fireEvent.change(input, { target: { value: '  A new deck  ' } });
   fireEvent.keyDown(input, { key: 'Enter', shiftKey: true });
   fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
