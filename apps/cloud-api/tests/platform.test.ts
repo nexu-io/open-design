@@ -18,6 +18,7 @@ import { postgresSessions } from '../src/auth/session.js';
 import { migrate } from '../src/db/migrate.js';
 import { createPgDatabase } from '../src/db/types.js';
 import { createRuntimeAuthorizer } from '../src/runtime.js';
+import { createSqlitePgDb } from './helpers/design-db.js';
 import { createMemoryShelf } from './helpers/memory-shelf.js';
 
 const database = process.env.TEST_DATABASE_URL;
@@ -83,6 +84,47 @@ test('mount is absent by default and configuration pins a partition, algorithm a
   }
 });
 
+async function listenerConfig(t: TestContext) {
+  const dir = await mkdtemp(join(tmpdir(), 'design-listener-'));
+  t.after(() => rm(dir, { recursive: true }));
+  const file = join(dir, 'verifier.json');
+  await writeFile(file, JSON.stringify(config));
+  const env = { AUTH_MODE: 'oidc', DESIGN_PLATFORM_VERIFIER_FILE: file, DESIGN_PLATFORM_PORT: '4510',
+    AMR_API_INTERNAL_URL: 'https://amr.test', OPENDESIGN_INTERNAL_API_TOKEN: randomToken(),
+    REDIS_HOST: '127.0.0.1', DATABASE_URL: 'postgresql://127.0.0.1:1/unused' };
+  const db = createSqlitePgDb(t);
+  const design = { db, shelf: createMemoryShelf(), bindAuthorize: createRuntimeAuthorizer(env, db) };
+  return (options: NodeJS.ProcessEnv) => {
+    const platform = configuredPlatform({ ...env, ...options }, design)!;
+    t.after(platform.close);
+    return platform;
+  };
+}
+
+test('empty or blank mounted hosts stay on loopback and explicit hosts are trimmed', async t => {
+  const configure = await listenerConfig(t);
+  assert.equal(configure({}).host, '127.0.0.1');
+  for (const host of ['', '  ', '\t']) assert.equal(configure({ DESIGN_PLATFORM_HOST: host }).host, '127.0.0.1');
+  assert.equal(configure({ DESIGN_PLATFORM_HOST: ' ::1 ' }).host, '::1');
+});
+
+test('mounted listener rejects collisions with default, custom and metrics ports', async t => {
+  const configure = await listenerConfig(t);
+  assert.throws(() => configure({ DESIGN_PLATFORM_PORT: '4173' }), /Invalid mounted Design/);
+  assert.throws(() => configure({ PORT: '4510' }), /Invalid mounted Design/);
+  assert.throws(() => configure({ METRICS_PORT: ' 4510 ' }), /Invalid mounted Design/);
+  assert.equal(configure({ PORT: '4174', METRICS_PORT: '4511', DESIGN_PLATFORM_PORT: '4173' }).port, 4173);
+});
+
+test('the preview host must be isolated from the platform even across ports and schemes', async t => {
+  const configure = await listenerConfig(t);
+  const { boundary } = configure({});
+  const probes = { postgres: undefined, redis: undefined, storage: undefined };
+  for (const preview of [origin, 'https://127.0.0.1:9000']) {
+    assert.throws(() => createApp(preview, probes, undefined, undefined, undefined, undefined, boundary), /PREVIEW_PUBLIC_ORIGIN/);
+  }
+});
+
 test('wire verifier binds the raw request, fails closed, and consumes a nonce once', async t => {
   let time = now;
   const used = new Set<string>();
@@ -134,10 +176,20 @@ test('wire verifier binds the raw request, fails closed, and consumes a nonce on
     '/auth/session?workspaceId=other', '/auth/session#fragment', '/api/design/projects/a%2fb']) {
     assert.equal((await call(signed(path))).status, 401);
   }
-  assert.equal((await call(signed('/auth/logout', { role: 'viewer' }, {}))).status, 401);
+  for (const patch of [{ role: 'viewer' }, { scopes: ['projects:read'] }]) {
+    assert.equal((await call(signed('/api/design/workspaces/team/projects', patch, {}))).status, 401);
+    assert.equal((await call(signed('/api/design/projects/p/pilot/runs', patch, {}))).status, 401);
+    assert.equal((await call(signed('/auth/logout', patch, {}, {}, 'PUT'))).status, 401);
+    assert.equal((await call(signed('/api/workspace/active', patch, {}))).status, 401);
+    assert.equal((await call(signed('/api/design/projects/p/preview-token/extra', patch, {}))).status, 401);
+  }
   assert.equal((await call(signed('/auth/logout', {}, {}), { origin: 'https://other.test' })).status, 401);
   assert.equal((await call(signed(sessionPath, {}, undefined, { 'x-archive-upload-token': 'invalid' }))).status, 401);
   assert.equal(used.size, 0);
+  const viewer = { role: 'viewer' };
+  assert.equal((await call(signed('/auth/logout', viewer, {}))).status, 200);
+  assert.equal((await call(signed('/api/design/projects/p/preview-token', viewer, {}))).status, 200);
+  assert.equal((await call(signed('/api/workspace/active', viewer, {}, {}, 'PUT'))).status, 200);
   const binary = signed('/api/workspaces/team/archives/blobs/abc', {}, Buffer.from([0, 255, 128]),
     { 'content-type': 'application/octet-stream' }, 'PUT');
   assert.equal((await call({ ...binary, bytes: Buffer.from([0, 255, 129]) })).status, 401);
@@ -223,6 +275,39 @@ async function fixture(t: TestContext, redis = false, checkPlatform?: CheckPlatf
   }
   return { call: await replica(), replica, state, db, sessions, identity, cookie, integration: design.integration };
 }
+
+test('read-only sessions can revoke themselves without bypassing signed origin, body or replay checks',
+  { skip: !database }, async t => {
+    const { call, db } = await fixture(t);
+    for (const access of [{ role: 'viewer' }, { scopes: ['projects:read'] }]) {
+      const claims = { ...access, sid: hash(randomToken()) };
+      assert.equal((await call(signed(sessionPath, claims))).status, 200);
+      const logout = signed('/auth/logout', claims, {});
+      assert.equal((await call(logout, { origin: 'https://other.test' })).status, 401);
+      assert.equal((await call({ ...logout, bytes: Buffer.from('{"changed":true}') })).status, 401);
+      assert.equal((await call(logout, { 'x-od-workspace-id': 'team' })).status, 401);
+      assert.equal((await call(signed(sessionPath, claims))).status, 200);
+      assert.equal((await call(logout)).status, 200);
+      assert.equal((await call(logout)).status, 401);
+      assert.equal((await db.query(`SELECT 1 FROM design_platform_sessions WHERE sid=$1
+        AND NOT writable AND revoked_at IS NOT NULL`, [claims.sid])).rowCount, 1);
+      assert.equal((await call(signed(sessionPath, claims))).status, 401);
+    }
+  });
+
+test('read-only active workspace confirmation cannot select another workspace or enable writes',
+  { skip: !database }, async t => {
+    const { call } = await fixture(t);
+    const claims = { scopes: ['projects:read'] };
+    const confirm = (workspaceId: string) => call(signed('/api/workspace/active', claims,
+      { workspaceId, workspaceMemberId: 'member' }, {}, 'PUT'));
+    const result = await confirm('team');
+    assert.equal(result.status, 200);
+    assert.equal(result.data.activeWorkspaceId, 'team');
+    assert.equal(result.data.context.permissions.canWriteSyncedFiles, false);
+    assert.equal((await confirm('other')).status, 403);
+    assert.equal((await call(signed('/api/design/projects/p/preview-token', claims, {}))).status, 503);
+  });
 
 test('mounted identity scopes directory, billing, projects and writes to live AMR membership', { skip: !database }, async t => {
   const { call, state, db, cookie } = await fixture(t);
@@ -339,16 +424,20 @@ test('private preview and foreground checks require the same live source and ori
   const write = await call(signed(project + '/snapshot', {}, { workspaceId: 'team', requestId: 'write',
     expectedRevision: '1', puts: [{ path: 'index.html', content: '<main>Sample</main>' }] }));
   assert.equal(write.status, 200);
-  const ticket = await call(signed(project + '/preview-token', {}, {
-    versionId: write.data.versionId, path: 'index.html',
-  }));
+  const resource = { versionId: write.data.versionId, path: 'index.html' };
+  const editor = await call(signed(project + '/preview-token', {}, resource));
+  assert.equal(editor.status, 200);
+  const viewer = { role: 'viewer', iat: now + 1, exp: now + 31 };
+  const ticket = await call(signed(project + '/preview-token', viewer, resource));
+  await assert.rejects(integration.preview!.verify(new URL(editor.data.url).pathname.slice('/private/'.length)),
+    { code: 'UNAUTHORIZED' });
   assert.equal(ticket.status, 200);
   const token = new URL(ticket.data.url).pathname.slice('/private/'.length);
   assert.equal((await integration.preview!.verify(token)).path, 'index.html');
   active = false;
   await assert.rejects(integration.preview!.verify(token), { code: 'UNAUTHORIZED' });
   active = true;
-  assert.equal((await call(signed())).status, 401);
+  assert.equal((await call(signed(sessionPath, { role: 'viewer', iat: now + 2, exp: now + 32 }))).status, 401);
 });
 
 test('confirmed AMR removal revokes even before a stale directory response catches up', { skip: !database }, async t => {
@@ -356,6 +445,37 @@ test('confirmed AMR removal revokes even before a stale directory response catch
   assert.equal((await call(signed())).status, 200);
   await integration.onMemberChange({ memberChange: 'removed', appUserId: 'alice', workspaceId: 'team', memberId: 'member' });
   assert.equal((await call(signed())).status, 401);
+});
+
+test('a standalone replica revokes only the removed AMR binding in the shared database', { skip: !database }, async t => {
+  const { call, db, sessions, cookie } = await fixture(t);
+  const standalone = createDesignIntegration({}, db);
+  const other = { sid: hash(randomToken()), wid: 'other' };
+  assert.equal((await call(signed())).status, 200);
+  assert.equal((await call(signed(sessionPath, other))).status, 200);
+  const removal = { memberChange: 'removed', appUserId: 'alice', workspaceId: 'team', memberId: 'member' } as const;
+  t.mock.method(console, 'warn', () => {});
+  await standalone.onMemberChange({ ...removal, memberId: 'different' });
+  await standalone.onMemberChange({ ...removal, appUserId: 'different' });
+  assert.equal((await call(signed())).status, 200);
+  await standalone.onMemberChange(removal);
+  assert.equal((await call(signed())).status, 401);
+  assert.equal((await call(signed(sessionPath, other))).status, 200);
+  assert.ok(await sessions.read(cookie));
+});
+
+test('only standalone removal before migration 0012 tolerates a missing platform table', async t => {
+  const db = createSqlitePgDb(t);
+  const event = { memberChange: 'removed', appUserId: 'alice', workspaceId: 'team', memberId: 'member' } as const;
+  let code = '42P01';
+  t.mock.method(console, 'warn', () => {});
+  t.mock.method(db, 'query', async () => { throw Object.assign(new Error('database failure'), { code }); });
+  await createDesignIntegration({}, db).onMemberChange(event);
+  await assert.rejects(createDesignIntegration({ DESIGN_PLATFORM_VERIFIER_FILE: 'configured' }, db)
+    .onMemberChange(event), { code });
+  await assert.rejects(createDesignIntegration({}, db, undefined, async () => true).onMemberChange(event), { code });
+  code = '42501';
+  await assert.rejects(createDesignIntegration({}, db).onMemberChange(event), { code });
 });
 
 test('workspace round trips reject outstanding assertions from the original visit', { skip: !database }, async t => {

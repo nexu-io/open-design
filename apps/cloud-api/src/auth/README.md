@@ -79,8 +79,10 @@ The standalone listener keeps browser OIDC. With `DESIGN_PLATFORM_VERIFIER_FILE`
 unset, no mounted listener exists. An isolated test deployment needs explicit
 `AUTH_MODE=oidc`, the existing AMR, Redis, PostgreSQL and Shelf settings, a
 separate `DESIGN_PLATFORM_PORT`, and an absolute path to a JSON verifier file.
-`DESIGN_PLATFORM_HOST` defaults to loopback. Restrict ingress to the gateway.
-Leave static frames, the preview host and browser login on their own routes.
+An unset or blank `DESIGN_PLATFORM_HOST` defaults to loopback. Keep the port
+distinct from both `PORT` and `METRICS_PORT`. Restrict ingress to the gateway.
+Use a separate preview hostname from both the standalone and platform hosts.
+Leave static frames and browser login on their own routes.
 Keep the external MCP endpoint and project token management on the standalone
 listener. Never log the assertion or archive token.
 
@@ -104,7 +106,10 @@ subject. Without one, access is denied. AMR must independently confirm the
 account, workspace and member. The directory is limited to that workspace.
 Switch in the host, then request a fresh session. Conflicting selections
 issued in the same second require a new assertion in a later second.
-A signed POST to `/auth/logout` revokes the source binding. Keep revocation
+A signed POST to `/auth/logout` revokes the source binding. Read-only users
+can also confirm the signed selection via PUT `/api/workspace/active` and
+request a private preview when live checks are enabled. All three operations
+require the signed origin and request body. Keep revocation
 records for as long as the source session can be used.
 
 Version 1 has no logout notification or delegated authority. Without a

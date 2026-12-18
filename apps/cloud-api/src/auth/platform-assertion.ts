@@ -155,7 +155,12 @@ export function platformVerifier(config: PlatformConfig, consume: Consume, now =
     const url = targetUrl(target);
     const read = method === 'GET' || method === 'HEAD';
     const writable = role !== 'viewer' && scopes.length === 2;
-    if (!read && !writable) reject();
+    // These operations revoke the caller, confirm the signed workspace, or issue
+    // a read-only preview subject to live project access. All still require Origin.
+    const readOnlyAction = (method === 'POST' && (url.pathname === '/auth/logout' ||
+      /^\/api\/design\/projects\/[\w-]+\/preview-token$/.test(url.pathname))) ||
+      (method === 'PUT' && url.pathname === '/api/workspace/active');
+    if (!read && !writable && !readOnlyAction) reject();
     if (p.origin !== (read ? '' : origin) || p.origin !== single(req, 'origin') ||
         Object.keys(req.headersDistinct).some(name => forbiddenHeader.test(name))) reject();
     const values = signedHeaders.map(name => single(req, name));

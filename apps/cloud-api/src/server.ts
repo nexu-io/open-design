@@ -19,7 +19,9 @@ const runtime = createRuntimeFromEnv(process.env, observability);
 const platform = configuredPlatform(process.env, runtime.design);
 const mounted = platform && createApp(process.env.PREVIEW_PUBLIC_ORIGIN, createProbes(process.env),
   runtime.design, undefined, observability, undefined, platform.boundary);
-if (platform) mounted?.listen(platform.port, platform.host);
+if (platform) mounted?.listen(platform.port, platform.host, () => {
+  observability.lens.log('info', 'cloud_api_platform_listening', { host: platform.host, port: platform.port });
+});
 const server = createApp(
   process.env.PREVIEW_PUBLIC_ORIGIN,
   createProbes(process.env),

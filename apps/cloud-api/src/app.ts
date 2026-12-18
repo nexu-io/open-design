@@ -305,6 +305,10 @@ export function createApp(
     delete design.mcp;
   }
   const webDistDir = typeof designOrWebDir === 'string' ? designOrWebDir : resolveWebDistDir();
+  const isPreview = previewGuard(origin);
+  if (mounted && isPreview(new URL(mounted.origin).host)) {
+    throw new Error('PREVIEW_PUBLIC_ORIGIN must use a separate host from the mounted application');
+  }
   const providedObs = observability ?? design?.observability;
   const ownedObs = providedObs ? undefined : createCloudObservability(process.env, {
     accessLogs: process.env.LENS_ACCESS_LOG === 'true',
@@ -320,7 +324,6 @@ export function createApp(
         fetcher: obs.createFetch({ spanNamePrefix: 'amr', ...(amrOrigin && { targets: [`${amrOrigin}/`] }) }),
       })
       : undefined;
-  const isPreview = previewGuard(origin);
   const baseFallback = appOptions?.staticFallback ?? design?.staticFallback;
   const staticFallback: StaticAssetFallback | undefined = baseFallback
     ? {

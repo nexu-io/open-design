@@ -90,7 +90,9 @@ export function configuredPlatform(env: NodeJS.ProcessEnv, design?: DesignRuntim
   const file = env.DESIGN_PLATFORM_VERIFIER_FILE;
   if (!file) return;
   const port = Number(env.DESIGN_PLATFORM_PORT);
-  if (!design || !isAbsolute(file) || !Number.isInteger(port) || port < 1 || port > 65535) {
+  const host = env.DESIGN_PLATFORM_HOST?.trim() || '127.0.0.1';
+  if (!design || !isAbsolute(file) || !Number.isInteger(port) || port < 1 || port > 65535 ||
+      port === Number(env.PORT ?? 4173) || port === Number(env.METRICS_PORT)) {
     throw new Error('Invalid mounted Design configuration');
   }
   let config: PlatformConfig;
@@ -109,6 +111,6 @@ export function configuredPlatform(env: NodeJS.ProcessEnv, design?: DesignRuntim
     connectionTimeoutMillis: 3000, query_timeout: 5000 });
   pool.on('error', () => console.error('Design platform session database unavailable'));
   const boundary = platformBoundary(env, { ...design, db: createPgDatabase(pool) }, verifier, fetcher);
-  return { port, host: env.DESIGN_PLATFORM_HOST ?? '127.0.0.1', boundary,
+  return { port, host, boundary,
     async close() { redis.disconnect(); await pool.end(); } };
 }

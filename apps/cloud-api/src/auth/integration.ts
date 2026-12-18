@@ -42,10 +42,17 @@ export function createDesignIntegration(env: NodeJS.ProcessEnv, db: Transactiona
       await revokeMemberCredentials(db, event.workspaceId, event.memberId, event.appUserId)
         .catch(() => console.warn('MCP credential revocation needs reconciliation'));
     }
-    if (event.memberChange === 'removed' && (env.DESIGN_PLATFORM_VERIFIER_FILE || checkPlatform)) {
-      await db.query(`UPDATE design_platform_sessions SET revoked_at = NOW() WHERE workspace_id = $1
-        AND workspace_member_id = $2 AND app_user_id = $3 AND revoked_at IS NULL`,
-      [event.workspaceId, event.memberId, event.appUserId]);
+    if (event.memberChange === 'removed') {
+      // A standalone replica can receive removals for sessions issued by a mounted peer.
+      try {
+        await db.query(`UPDATE design_platform_sessions SET revoked_at = NOW() WHERE workspace_id = $1
+          AND workspace_member_id = $2 AND app_user_id = $3 AND revoked_at IS NULL`,
+        [event.workspaceId, event.memberId, event.appUserId]);
+      } catch (error) {
+        // A standalone deployment may still be rolling forward to migration 0012.
+        if (env.DESIGN_PLATFORM_VERIFIER_FILE || checkPlatform ||
+            !(error instanceof Error && 'code' in error && error.code === '42P01')) throw error;
+      }
     }
     const checked = await pilot?.revocation.handle(event);
     if (checked && (checked.cancelFailed || checked.unavailable)) {
