@@ -2,6 +2,7 @@ import { ArrowUp, Brush, ChevronDown, ChevronLeft, ChevronRight, Plus, Search, S
 import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from 'open-design-ui';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../../i18n';
+import { workbenchHost } from '../../platform/hosted-runtime';
 import type {
   DesignCloudClient, DesignProjectSummary, DesignSystemSummary, DesignTemplate, DesignTemplateProjectInput,
 } from '../../providers/design-cloud-client';
@@ -20,6 +21,7 @@ interface Props {
   systems: DesignSystemSummary[];
   projects?: DesignProjectSummary[];
   creating?: string;
+  hosted: boolean;
   pilotEnabled: boolean;
   workspaceReadOnly: boolean;
   create(input: Omit<DesignTemplateProjectInput, 'requestId'>, prompt?: string): Promise<void>;
@@ -78,7 +80,7 @@ function rank(item: DesignTemplate) {
   return index < 0 ? (['blank', 'portfolio'].includes(item.templateId) ? 100 : 50) : index;
 }
 
-export function CloudDesignLanding({ client, templates, systems, projects, creating, pilotEnabled, workspaceReadOnly, create, renderProject }: Props) {
+export function CloudDesignLanding({ client, templates, systems, projects, creating, hosted, pilotEnabled, workspaceReadOnly, create, renderProject }: Props) {
   const { locale, t } = useI18n();
   const zh = locale.startsWith('zh');
   const copy = catalogCopy(locale);
@@ -132,8 +134,18 @@ export function CloudDesignLanding({ client, templates, systems, projects, creat
     if (!canSend) return;
     // A workspace can default to team visibility. Keep private briefs out of shared titles.
     const title = [template?.title ?? label, system?.name].filter(Boolean).join(' · ');
-    void create({ templateId: template?.templateId ?? 'blank', designSystemId: system?.id,
-      title: Array.from(title).slice(0, 48).join('') }, text);
+    const project = { templateId: template?.templateId ?? 'blank', designSystemId: system?.id,
+      title: Array.from(title).slice(0, 48).join('') };
+    if (hosted) {
+      const handled = workbenchHost()?.onCompanionEvent?.({
+        type: 'prompt', prompt: text, scenario: scene, templateId: template?.templateId, designSystemId: system?.id,
+      });
+      // The hosted API disables Pilot. An unclaimed prompt can only create the project.
+      if (handled === true) setPrompt('');
+      else void create(project);
+      return;
+    }
+    void create(project, text);
   }
   const modal = { client, workspaceReadOnly, creating, onClose: () => setGallery(undefined) };
   return <div className={styles.landing}>
@@ -167,7 +179,9 @@ export function CloudDesignLanding({ client, templates, systems, projects, creat
           <button disabled={disabled || !systems.length} onClick={() => setGallery({ kind: 'systems' })}>
             <Brush size={14} />{zh ? '风格与主题' : 'Style & Theme'}<ChevronDown size={14} />
           </button>
-          <span className={styles.agent}>{pilotEnabled ? <><Sparkles size={14} /> Pilot</> : (zh ? '仅创建项目' : 'Create only')}</span>
+          <span className={styles.agent}>{hosted || pilotEnabled
+            ? <><Sparkles size={14} />{hosted ? 'Super Agent' : 'Pilot'}</>
+            : (zh ? '仅创建项目' : 'Create only')}</span>
           <button className={styles.send} aria-label={t('chat.send')} disabled={!canSend} onClick={submit}><ArrowUp size={18} /></button>
         </div>
       </div>

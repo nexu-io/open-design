@@ -201,7 +201,7 @@ function Projects({ client, context, select, logout, refreshSession, pilotEnable
           reload();
         }}>{t('preview.retry')}</Button>
       </div>}
-      <CloudDesignLanding pilotEnabled={pilotEnabled} client={client} templates={templates} systems={designSystems}
+      <CloudDesignLanding hosted={hosted} pilotEnabled={pilotEnabled} client={client} templates={templates} systems={designSystems}
         projects={projects} workspaceReadOnly={workspaceReadOnly} creating={creating}
         create={create} renderProject={project =>
           <article className={styles.card} key={project.projectId}>

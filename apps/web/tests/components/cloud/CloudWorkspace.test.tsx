@@ -203,7 +203,7 @@ it('moves from My designs to an eligible personal workspace and refreshes', asyn
   expect(writes).toEqual(['POST /api/design/projects/p/move']);
 });
 
-it('switches scenarios, searches templates and submits the attached template and brand kit once', async () => {
+function renderComposer() {
   history.replaceState(null, '', '/projects');
   const context = workspaceContextFixture({ workspaceId: 'w', workspaceMemberId: 'm' });
   const writes: unknown[] = [];
@@ -224,6 +224,45 @@ it('switches scenarios, searches templates and submits the attached template and
   });
   render(<I18nProvider initial="en"><CloudWorkspace context={context} workspaceMemberId="m"
     pilotEnabled select={vi.fn()} logout={vi.fn()} refreshSession={vi.fn()} /></I18nProvider>);
+  return writes;
+}
+
+it.each([true, false])('relays hosted briefs without queuing Pilot (handled=%s)', async handled => {
+  const onCompanionEvent = vi.fn(() => handled);
+  const navigate = vi.fn(async () => true);
+  const host: Partial<runtime.WorkbenchHost> = {
+    embedded: false, apiPrefix: '', fetch: (input, init) => fetch(input, init),
+    subscribe: () => () => undefined, onCompanionEvent, navigate,
+  };
+  vi.spyOn(runtime, 'workbenchHost').mockReturnValue(host as runtime.WorkbenchHost);
+  const store = vi.spyOn(Storage.prototype, 'setItem');
+  const writes = renderComposer();
+  expect(screen.getByText('Super Agent')).toBeTruthy();
+  expect(screen.queryByText('Pilot')).toBeNull();
+  fireEvent.click(await screen.findByText('Attach to prompt'));
+  fireEvent.click(screen.getByRole('button', { name: /Brand kits 1/ }));
+  fireEvent.click(screen.getByText('Linear'));
+  fireEvent.click(screen.getByText('Set as style & theme'));
+  const input = screen.getByRole('textbox', { name: 'Prototype' }) as HTMLTextAreaElement;
+  fireEvent.change(input, { target: { value: '  A new store  ' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(onCompanionEvent.mock.calls).toEqual([[{
+    type: 'prompt', prompt: 'A new store', scenario: 'prototype', templateId: 'a', designSystemId: 'linear',
+  }]]);
+  if (handled) {
+    expect(input.value).toBe('');
+    expect(navigate).not.toHaveBeenCalled();
+    expect(writes).toEqual([]);
+  } else {
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/projects/created', undefined));
+    expect(writes).toEqual([{ templateId: 'a', title: 'Store · Linear', requestId: expect.any(String), designSystemId: 'linear' }]);
+  }
+  expect(store).not.toHaveBeenCalledWith(expect.any(String), 'A new store');
+});
+
+it('switches scenarios, searches templates and submits the attached template and brand kit once', async () => {
+  const writes = renderComposer();
+  expect(screen.getByText('Pilot')).toBeTruthy();
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Design anything, from visuals to live HTML');
   const dock = within(screen.getByRole('group', { name: 'Design scenarios' }));
   expect(dock.getAllByRole('button')).toHaveLength(9);

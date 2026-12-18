@@ -122,8 +122,10 @@ export async function mount(el: HTMLElement, ctx: MountContext): Promise<MountHa
             },
             onCompanionEvent(detail) {
               if (!valid()) return false;
-              if (!host.embedded && (detail.type !== 'layout' || detail.fullscreen || detail.collapseNavigation)) return false;
-              // Only the mount owner can consume a batch. preventDefault acknowledges receipt.
+              // The landing page can hand off a prompt before the editor is embedded.
+              if (!host.embedded && detail.type !== 'prompt'
+                && (detail.type !== 'layout' || detail.fullscreen || detail.collapseNavigation)) return false;
+              // Only the mount owner can acknowledge receipt via preventDefault.
               const emit = (data: typeof detail) => !el.dispatchEvent(new CustomEvent('od:design-companion', {
                 detail: data, cancelable: true,
               }));
