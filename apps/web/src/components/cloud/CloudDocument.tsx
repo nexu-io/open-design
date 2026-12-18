@@ -141,6 +141,9 @@ export function CloudDocument(props: Props) {
   const { t, locale } = useI18n();
   const commentCopy = getCloudCommentStreamCopy(locale);
 
+  // FileViewer remounts for a different file, history entry, restore or remote revision.
+  // A local visual save already has the committed HTML and must not re-read it.
+  const [initialVersionId] = useState(versionId);
   const [text, setText] = useState<string>();
   const [history, setHistory] = useState<CloudVisualHistory>();
   const [previewMarkup, setPreviewMarkup] = useState<string>();
@@ -233,7 +236,7 @@ export function CloudDocument(props: Props) {
     const abort = new AbortController();
     stagedAssetsRef.current = new Map();
     setStagedAssets(stagedAssetsRef.current);
-    const options = { versionId, signal: abort.signal };
+    const options = { versionId: initialVersionId, signal: abort.signal };
     const read = preview ? client.readPreviewFile(projectId, path, options).then(r => r.text())
       : controller.readFileText(path, options);
     void read.then(value => {
@@ -250,7 +253,7 @@ export function CloudDocument(props: Props) {
       }
     });
     return () => abort.abort();
-  }, [client, projectId, controller, path, versionId, binary, preview, attempt]);
+  }, [client, projectId, controller, path, initialVersionId, binary, preview, attempt]);
 
   // Keep previewMarkup synced while in Source view so switching back to Preview renders
   // the latest visual/source HTML on the very first mount without a double reload.
@@ -312,6 +315,7 @@ export function CloudDocument(props: Props) {
       setStagedAssets(stagedAssetsRef.current);
       setText(staged.html);
       setHistory(createVisualHistory(staged.html));
+      setRestoreScrollY(previewRef.current?.getScrollY());
       setPreviewMarkup(staged.html);
       setPanelSyncVersion(n => n + 1);
       return true;
@@ -499,7 +503,7 @@ export function CloudDocument(props: Props) {
   }, []);
 
   const handleOverlayPointerDown = useCallback((event: ReactPointerEvent<SVGSVGElement>) => {
-    if (!showAnnotateControls || (annotateTool !== 'region' && annotateTool !== 'pen')) return;
+    if (submittingAnnotation || !showAnnotateControls || (annotateTool !== 'region' && annotateTool !== 'pen')) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -514,7 +518,7 @@ export function CloudDocument(props: Props) {
       lastPenPxRef.current = { x: pt.x, y: pt.y };
       setDraftMarks(prev => [...prev, { kind: 'pen', points: [first] }]);
     }
-  }, [showAnnotateControls, annotateTool, getStageRelativePoint]);
+  }, [submittingAnnotation, showAnnotateControls, annotateTool, getStageRelativePoint]);
 
   const handleOverlayPointerMove = useCallback((event: ReactPointerEvent<SVGSVGElement>) => {
     const pt = getStageRelativePoint(event);
@@ -656,9 +660,7 @@ export function CloudDocument(props: Props) {
         setAnnotateNote('');
         setDraftRegionNorm(null);
         setDraftMarks([]);
-        if (annotateTool === 'element') {
-          setSelected(current => current === selected ? null : current);
-        }
+        setSelected(null);
         onPinClick?.(saved.id);
       }
     } finally {
@@ -719,9 +721,11 @@ export function CloudDocument(props: Props) {
                 <Button size="xs" variant="ghost"
                   key={tool} icon={<Icon />}
                   type="button"
+                  disabled={submittingAnnotation}
                   aria-pressed={annotateTool === tool}
                   onClick={() => {
                     setAnnotateTool(tool);
+                    setSelected(null);
                     setDraftRegionNorm(null);
                     setDraftMarks([]);
                     setIsDrawing(false);
@@ -759,7 +763,7 @@ export function CloudDocument(props: Props) {
             <CloudPreview
               ref={previewRef}
               {...props}
-              inspect={interactiveElementPick}
+              inspect={interactiveElementPick && !submittingAnnotation}
               fileComments={fileComments}
               markup={markdown ? renderMarkdownToSafeHtml(previewMarkup) : previewMarkup}
               reloadSeq={previewReloadSeq}
@@ -1315,7 +1319,8 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
 
   // Hide outlines when leaving inspect/element-pick mode and restore when re-entering.
   useEffect(() => {
-    if (!inspect) {
+    if (!inspect || !selectedSelector) {
+      selectedElRef.current = null;
       positionOutline(hoverBoxRef.current, null);
       if (!locatedElRef.current) {
         positionOutline(selectBoxRef.current, null);
@@ -1323,7 +1328,7 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
       return;
     }
     const doc = iframeRef.current?.contentDocument;
-    if (!doc || doc.URL !== 'about:srcdoc' || !selectedSelector) return;
+    if (!doc || doc.URL !== 'about:srcdoc') return;
     const restored = resolveVisualTarget(doc, selectedSelector, selectedElementId);
     if (restored) {
       selectedElRef.current = restored;

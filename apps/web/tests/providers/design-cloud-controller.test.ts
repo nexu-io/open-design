@@ -96,6 +96,52 @@ describe('cloud project session', () => {
     expect(onRemoteRevisionChange).toHaveBeenCalledOnce();
   });
 
+  it.each([true, false])('honors stricter manifest permissions during a remote advance (dirty=%s)', async dirty => {
+    const { client } = setup();
+    const pending = deferred<DesignProjectDetail>();
+    const session = createDesignCloudProjectController({ client, projectId: 'p', loadRemoteProject: () => pending.promise });
+    await session.initialize();
+    client.getProjectState.mockResolvedValue(remote('2'));
+    await session.pollNow();
+    if (dirty) session.setDirty(true);
+    pending.resolve({ ...project, ...remote('2'), capabilities: frozen.capabilities });
+    await pending.promise;
+    expect(session.getState().headRevision).toBe(dirty ? '1' : '2');
+    await expect(session.saveSnapshot(draft)).rejects.toThrow('read-only');
+    expect(client.saveSnapshot).not.toHaveBeenCalled();
+    session.dispose();
+  });
+
+  it.each(['draft', 'revoked', 'superseded'] as const)('ignores a late manifest after %s', async reason => {
+    const { client } = setup();
+    const pending = deferred<DesignProjectDetail>();
+    const loadRemoteProject = vi.fn().mockReturnValueOnce(pending.promise)
+      .mockResolvedValue({ ...project, ...remote('3') });
+    const session = createDesignCloudProjectController({ client, projectId: 'p', loadRemoteProject });
+    await session.initialize();
+    client.getProjectState.mockResolvedValue(remote('2'));
+    await session.pollNow();
+    await session.pollNow();
+    expect(loadRemoteProject).toHaveBeenCalledOnce();
+    await expect(session.restoreVersion('v0')).rejects.toThrow('revision');
+    expect(client.restoreVersion).not.toHaveBeenCalled();
+    expect(session.getState()).toMatchObject({ headRevision: '1', remoteHeadRevision: '2', project });
+    if (reason === 'draft') session.setDirty(true);
+    if (reason === 'revoked') session.revokeAccess(new DesignCloudApiError(403, 'DENIED', 'Denied', false, false));
+    if (reason === 'superseded') {
+      client.getProjectState.mockResolvedValue(remote('3'));
+      await session.pollNow();
+    }
+    pending.resolve({ ...project, ...remote('2') });
+    await pending.promise;
+    const current = session.getState();
+    expect(current.headRevision).toBe(reason === 'superseded' ? '3' : '1');
+    expect(current.project?.headRevision).toBe(current.headRevision);
+    expect(current.capabilities?.canWrite).toBe(reason !== 'revoked');
+    expect(current.hasUnsavedChanges).toBe(reason === 'draft');
+    session.dispose();
+  });
+
   it('keeps the draft and request ID through busy and network errors, then syncs after success', async () => {
     const { session, client, onSaved } = setup();
     await session.initialize();

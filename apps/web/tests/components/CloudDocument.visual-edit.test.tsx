@@ -644,7 +644,12 @@ describe('CloudDocument visual editing (WP2)', () => {
     const composer = await screen.findByTestId('cloud-annotate-composer');
     expect(composer).toBeTruthy();
     fireEvent.change(screen.getByLabelText('New canvas comment'), { target: { value: 'Enlarge hero title' } });
+    // A late iframe load re-describes the same element during PNG capture.
+    let finishCapture!: (png: string) => void;
+    capturePreview.mockReturnValueOnce(new Promise<string>(resolve => { finishCapture = resolve; }));
     fireEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+    fireEvent.load(iframe);
+    await act(async () => finishCapture('data:image/png;base64,iVBORw0KGgo='));
     await waitFor(() => expect(h.comments.save).toHaveBeenCalledTimes(1));
     expect(capturePreview).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('cloud-annotate-composer')).toBeNull();
@@ -671,9 +676,12 @@ describe('CloudDocument visual editing (WP2)', () => {
     // Composer stays hidden while actively dragging (zero layout shift!)
     expect(screen.queryByTestId('cloud-annotate-composer')).toBeNull();
     fireEvent.pointerUp(svg, { clientX: 250, clientY: 180, pointerId: 1 });
+    expect(screen.getByLabelText('New canvas comment')).toHaveValue('');
     fireEvent.change(await screen.findByLabelText('New canvas comment'), { target: { value: 'Tighten card padding' } });
     fireEvent.click(screen.getByRole('button', { name: 'Post comment' }));
     await waitFor(() => expect(h.comments.save).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId('cloud-annotate-composer')).toBeNull();
+    expect(screen.queryByText('Clear mark')).toBeNull();
     expect((h.comments.save as ReturnType<typeof vi.fn>).mock.calls[1]![5]).toMatchObject({
       previewDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
       anchorExtra: expect.objectContaining({
@@ -694,9 +702,12 @@ describe('CloudDocument visual editing (WP2)', () => {
     expect(screen.queryByTestId('cloud-annotate-composer')).toBeNull();
     fireEvent.pointerMove(penSvg, { clientX: 160, clientY: 180, pointerId: 2 });
     fireEvent.pointerUp(penSvg, { clientX: 160, clientY: 180, pointerId: 2 });
+    expect(screen.getByLabelText('New canvas comment')).toHaveValue('');
     fireEvent.change(await screen.findByLabelText('New canvas comment'), { target: { value: 'Align logo curve' } });
     fireEvent.click(screen.getByRole('button', { name: 'Post comment' }));
     await waitFor(() => expect(h.comments.save).toHaveBeenCalledTimes(3));
+    expect(screen.queryByTestId('cloud-annotate-composer')).toBeNull();
+    expect(screen.queryByText('Clear mark')).toBeNull();
     const penOpts = (h.comments.save as ReturnType<typeof vi.fn>).mock.calls[2]![5];
     expect(penOpts.previewDataUrl).toBeUndefined();
     expect(penOpts.anchorExtra.annotation.marks).toHaveLength(1);

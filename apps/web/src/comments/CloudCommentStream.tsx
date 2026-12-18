@@ -29,6 +29,7 @@ export interface CloudCommentStreamProps {
   canLocateFile?: (path: string) => boolean;
   canWrite: boolean;
   agentBusy?: boolean;
+  annotateMode?: boolean;
   focusedCommentId?: string | null;
   brokenAnchorIds?: ReadonlySet<string>;
   onFocusComment?: (commentId: string | null) => void;
@@ -47,6 +48,7 @@ export function CloudCommentStream({
   canLocateFile,
   canWrite,
   agentBusy = false,
+  annotateMode = false,
   focusedCommentId = null,
   brokenAnchorIds,
   onFocusComment,
@@ -63,7 +65,10 @@ export function CloudCommentStream({
   const [filter, setFilter] = useState<FilterTab>('open');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [editingId, setEditingId] = useState<string>();
-  const [draft, setDraft] = useState('');
+  const [generalDraft, setGeneralDraft] = useState('');
+  const [editDraft, setEditDraft] = useState('');
+  const draft = editingId === undefined ? generalDraft : editDraft;
+  const setDraft = editingId === undefined ? setGeneralDraft : setEditDraft;
   const [sendingAi, setSendingAi] = useState(false);
   const [handoff, setHandoff] = useState<DesignCommentBatchHandoff | null>(null);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -76,7 +81,8 @@ export function CloudCommentStream({
   useEffect(() => {
     setSelectedIds(new Set());
     setEditingId(undefined);
-    setDraft('');
+    setGeneralDraft('');
+    setEditDraft('');
     setHandoff(null);
     setCopyState('idle');
     setFailedPreviews(new Set());
@@ -103,7 +109,7 @@ export function CloudCommentStream({
   useEffect(() => {
     if (editingId !== undefined && (!editingRow || editingRow.canManage !== true)) {
       setEditingId(undefined);
-      setDraft('');
+      setEditDraft('');
     }
   }, [editingId, editingRow]);
 
@@ -146,7 +152,7 @@ export function CloudCommentStream({
   const allOpenSelected = selectableCapRows.length > 0
     && selectableCapRows.every(r => selectedIds.has(r.commentId));
 
-  const canCompose = editingId === undefined ? comments.canComment : editingRow?.canManage === true;
+  const canCompose = editingId === undefined ? !annotateMode && comments.canComment : editingRow?.canManage === true;
   const canHandOff = canWrite && !agentBusy;
 
   function handleSelectFilter(nextFilter: FilterTab) {
@@ -450,11 +456,11 @@ export function CloudCommentStream({
                 {row.canManage === true && !editingId && <>
                   <Button size="xs" variant="ghost" icon={<RiPencilLine />} title={t('common.edit')} aria-label={t('common.edit')}
                     type="button"
-                    disabled={comments.pending || Boolean(draft)}
+                    disabled={comments.pending || (!annotateMode && Boolean(generalDraft))}
                     onClick={e => {
                       e.stopPropagation();
                       setEditingId(row.commentId);
-                      setDraft(row.body);
+                      setEditDraft(row.body);
                     }}
                   />
                   {row.status !== 'resolved' && (

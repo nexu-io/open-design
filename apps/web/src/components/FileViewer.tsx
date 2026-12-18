@@ -21002,13 +21002,14 @@ export function CloudFileViewer(props: CloudEditorProps) {
       <span>{t('critiqueTheater.readOnly')}</span>
       <StudioButton size="xs" variant="secondary" disabled={pending} onClick={() => { setVersion(undefined); setError(''); }}>{t('fileViewer.versions.current')}</StudioButton>
       {!revoked && capabilities.canRestoreVersion && project.projectMode === 'editable' &&
-        <StudioButton size="xs" variant="secondary" disabled={pending || dirty || agentBusy} onClick={() => void run(async () => {
-          await controller.restoreVersion(version.version_id);
-          setVersion(undefined);
-        }, t('fileViewer.versions.restoreFailed'))}>{t('fileViewer.versions.restore')}</StudioButton>}
+        <StudioButton size="xs" variant="secondary" disabled={pending || dirty || agentBusy || state.remoteHeadRevision !== headRevision}
+          onClick={() => void run(async () => {
+            await controller.restoreVersion(version.version_id);
+            setVersion(undefined);
+          }, t('fileViewer.versions.restoreFailed'))}>{t('fileViewer.versions.restore')}</StudioButton>}
     </div>}
     </>}>
-      {path && <CloudDocument key={JSON.stringify([path, versionId, version ? 'history' : headRevision])}
+      {path && <CloudDocument key={JSON.stringify([path, version?.version_id, version ? 'history' : state.documentRevision ?? headRevision])}
         {...props} path={path} manifest={manifest} versionId={versionId} historical={!!version}
         inspect={!archived && panel === 'inspect'}
         annotate={canAnnotateHtml && annotateMode}
@@ -21039,6 +21040,7 @@ export function CloudFileViewer(props: CloudEditorProps) {
             focusedCommentId={focusedCommentId}
             brokenAnchorIds={brokenAnchorIds}
             onFocusComment={setFocusedCommentId}
+            annotateMode={canAnnotateHtml && annotateMode && !source}
             onStartAnnotate={canAnnotateHtml ? () => { setSource(false); setAnnotateMode(true); } : undefined}
             onClose={() => {
               setPanel(undefined);
