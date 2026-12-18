@@ -3,6 +3,7 @@
  * never installs this runtime. Keep this boundary independent of Next and
  * of the daemon's authentication/authorization model.
  */
+import type { CompanionEvent, designAttachments } from './design-companion';
 import type { SessionAccount, JsonObject } from '@opendesignai/contracts';
 
 export interface WorkbenchSnapshot {
@@ -15,6 +16,13 @@ export interface WorkbenchSnapshot {
 }
 
 export interface WorkbenchHost {
+  readonly embedded?: boolean;
+  /** Optional direct integration for a locally mounted workspace. */
+  readonly theme?: 'dark' | 'light';
+  onSendToSuperAgent?(attachments: ReturnType<typeof designAttachments>): boolean | void;
+  onRequestHostSidebarCollapse?(collapsed: boolean): void;
+  onToggleFullscreen?(fullscreen: boolean): void;
+  onCompanionEvent?(event: CompanionEvent): boolean;
   apiPrefix: string;
   assetPrefix: string;
   snapshot(): WorkbenchSnapshot;
@@ -45,6 +53,10 @@ export function installWorkbenchHost(host: WorkbenchHost): void {
 
 export function workbenchHost(): WorkbenchHost | undefined {
   return runtime;
+}
+
+export function isCompanion(host: WorkbenchHost | undefined) {
+  return host ? !!host.embedded : new URLSearchParams(location.search).get('embedded') === '1';
 }
 
 export function workbenchPathname(): string {

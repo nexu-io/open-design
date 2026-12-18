@@ -1,5 +1,7 @@
 // The hosted frame loads the app without the Next layout.
 import 'open-design-ui/styles.css';
+import { Ellipsis, Maximize, Minimize, RefreshCw } from 'lucide-react';
+import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from 'open-design-ui';
 import { Button } from 'open-design-ui/button';
 import { Divider } from 'open-design-ui/divider';
 import {
@@ -23,7 +25,11 @@ import styles from './CloudEditor.module.css';
 
 export type CloudPanel = 'versions' | 'share' | 'export' | 'inspect' | 'comments';
 
-type StudioProps = Pick<CloudEditorProps, 'cloud' | 'state' | 'comments' | 'source' | 'onSourceChange'> & {
+type StudioProps = Pick<CloudEditorProps, 'cloud' | 'state' | 'comments' | 'source' | 'onSourceChange' | 'onReload'> & {
+  companion: boolean;
+  embedded: boolean;
+  theme?: 'dark' | 'light';
+  onToggleFullscreen?: () => void;
   onSelectFile: (path: string) => void | boolean;
   manifest: CloudEditorProps['cloud']['project']['filesManifest'];
   path?: string;
@@ -42,7 +48,7 @@ type StudioProps = Pick<CloudEditorProps, 'cloud' | 'state' | 'comments' | 'sour
 const compact = '(max-width: 900px)';
 
 export function CloudStudio({
-  cloud, state, comments, source, onSourceChange, onSelectFile, manifest, path, panel, toggle,
+  companion, embedded, theme, onToggleFullscreen, onReload, cloud, state, comments, source, onSourceChange, onSelectFile, manifest, path, panel, toggle,
   annotate, onAnnotate, dirty, pending, revoked, historical, notices, children,
 }: StudioProps) {
   const { t, locale } = useI18n();
@@ -50,17 +56,22 @@ export function CloudStudio({
   const access = cloudProjectAccess(project);
   const archived = project.projectMode === 'archived';
   const fileId = useId();
-  const [filesOpen, setFilesOpen] = useState(true);
+  const [filesOpen, setFilesOpen] = useState(!embedded);
   useEffect(() => {
+    if (embedded && panel) setFilesOpen(false);
+  }, [embedded, panel]);
+  useEffect(() => {
+    if (embedded) { setFilesOpen(false); return; }
+    setFilesOpen(true);
     const media = window.matchMedia?.(compact);
     if (!media) return;
     const sync = () => setFilesOpen(!media.matches);
     sync();
     media.addEventListener?.('change', sync);
     return () => media.removeEventListener?.('change', sync);
-  }, []);
+  }, [embedded]);
   function closeDrawer() {
-    if (window.matchMedia?.(compact).matches) setFilesOpen(false);
+    if (embedded || window.matchMedia?.(compact).matches) setFilesOpen(false);
   }
 
   const filesLabel = t('settings.skillsFiles');
@@ -68,15 +79,20 @@ export function CloudStudio({
   const mark = getCloudCommentStreamCopy(locale).annotate;
   const back = t('project.backToProjects');
   const share = t('common.share');
-  return <section className={styles.editor}>
+  return <section className={styles.editor} data-embedded={embedded} data-theme={theme}>
     <header className={styles.header}>
       <div className={styles.identity}>
-        <Button size="xs" variant="ghost" icon={<RiArrowLeftLine />} title={back} aria-label={back}
-          onClick={() => navigate({ kind: 'home', view: 'projects' })} />
+        {!companion && <Button size="xs" variant="ghost" icon={<RiArrowLeftLine />} title={back} aria-label={back}
+          onClick={() => navigate({ kind: 'home', view: 'projects' })} />}
         <Button size="xs" variant="ghost" icon={filesOpen ? <RiSidebarFoldLine /> : <RiSidebarUnfoldLine />}
           aria-expanded={filesOpen} aria-controls={fileId} aria-label={filesLabel} title={filesLabel}
-          onClick={() => setFilesOpen(open => !open)} />
-        <strong dir="auto" title={project.title}>{project.title}</strong>
+          onClick={() => {
+            if (embedded && panel) toggle(panel);
+            setFilesOpen(open => !open);
+          }} />
+        {embedded ? <Button size="xs" variant="ghost" icon={<RefreshCw />} aria-label={t('designFiles.refresh')}
+          title={t('designFiles.refresh')} disabled={revoked || pending} onClick={onReload} />
+          : <strong dir="auto" title={project.title}>{project.title}</strong>}
         {dirty && <span className={styles.dirty} title={t('sketch.tooltipDirty')} aria-label={t('sketch.tooltipDirty')} />}
       </div>
       <Tabs className={styles.modes} size="small" variant="capsule" value={source ? 'source' : 'preview'}
@@ -117,6 +133,14 @@ export function CloudStudio({
         {!archived && <Button size="sm" variant={access.viewerOnly && access.canFork ? 'secondary' : 'primary'}
           icon={<RiShareLine />} disabled={revoked} aria-pressed={panel === 'share'}
           onClick={() => toggle('share')}>{share}</Button>}
+        {embedded && <Dropdown>
+          <DropdownTrigger aria-label={t('designs.menuMore')}><Ellipsis size={16} /></DropdownTrigger>
+          <DropdownContent>
+            <DropdownItem icon={<Maximize />} onClick={onToggleFullscreen}>{t('common.fullscreen')}</DropdownItem>
+          </DropdownContent>
+        </Dropdown>}
+        {!embedded && onToggleFullscreen && <Button size="xs" variant="ghost" icon={<Minimize />}
+          aria-label={t('common.exitFullscreen')} title={t('common.exitFullscreen')} onClick={onToggleFullscreen} />}
       </div>
     </header>
     {notices}
@@ -134,7 +158,7 @@ export function CloudStudio({
             </Button>;
           })}
         </nav>
-        {path && !historical && !revoked && !access.viewerOnly && <CloudPilotSlot />}
+        {!companion && path && !historical && !revoked && !access.viewerOnly && <CloudPilotSlot />}
       </aside>
       {filesOpen && <div className={styles.scrim} onClick={closeDrawer} />}
       {children}

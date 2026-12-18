@@ -330,3 +330,25 @@
   .panel { width: 100%; height: min(44dvh, 56%); border: none; border-block-start: 1px solid var(--line); }
   .commentPreviewModal { width: 90vw; }
 }
+
+.editor[data-embedded="true"] .header {
+  display: flex;
+  flex: 0 0 40px;
+  min-height: 0;
+  padding: 0 8px;
+  gap: 6px;
+  overflow-x: auto;
+  background: var(--bg-panel);
+}
+.editor[data-embedded="true"] :is(.identity, .modes, .tools) { flex: none; }
+.editor[data-embedded="true"] .tools { margin-inline-start: auto; overflow: visible; }
+.editor[data-embedded="true"] .tools > [role="group"] [role="dialog"] { position: fixed; top: 44px; inset-inline-end: 12px; }
+.editor[data-embedded="true"] .body { flex-direction: row; min-height: 0; }
+.editor[data-embedded="true"] .files:not([hidden]) { width: 196px; position: static; }
+.editor[data-embedded="true"] .scrim { display: none; }
+.editor[data-embedded="true"] .panel { width: min(276px, 92vw); height: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .editor[data-embedded="true"] :is(.files, .panel) { animation: slideIn .16s ease-out; }
+  .editor[data-embedded="true"] .files { --slide: -100%; }
+  @keyframes slideIn { from { transform: translateX(var(--slide, 100%)); } }
+}

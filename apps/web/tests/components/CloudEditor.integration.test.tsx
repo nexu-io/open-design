@@ -136,6 +136,84 @@ async function openCode() {
 }
 
 describe('standalone cloud editor', () => {
+  it.each(['local', 'snapshot'])('follows the %s companion theme and keeps Super Agent in fullscreen', async mode => {
+    const snapshot = { theme: 'light' } as hosted.WorkbenchSnapshot;
+    const listeners = new Set<(next: hosted.WorkbenchSnapshot) => void>();
+    const onSendToSuperAgent = vi.fn();
+    const onRequestHostSidebarCollapse = vi.fn();
+    const onToggleFullscreen = vi.fn();
+    const host: Partial<hosted.WorkbenchHost> = {
+      apiPrefix: '', embedded: true, onSendToSuperAgent, onRequestHostSidebarCollapse, onToggleFullscreen,
+      ...(mode === 'local' ? { theme: 'light' as const } : { snapshot: () => snapshot }),
+      fetch: (input, init) => fetch(input, init), setLeaveGuard: vi.fn(),
+      subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    };
+    vi.spyOn(hosted, 'workbenchHost').mockReturnValue(host as hosted.WorkbenchHost);
+    setup({}, '/projects/p', 'en', {}, { workspaceMemberId: 'm', pilotEnabled: true });
+    await screen.findByTitle('Preview');
+    const theme = () => button('Files').closest('[data-theme]')?.getAttribute('data-theme');
+    expect(theme()).toBe('light');
+    if (mode === 'snapshot') {
+      act(() => listeners.forEach(fn => fn({ ...snapshot, theme: 'dark' })));
+      expect(theme()).toBe('dark');
+    }
+    click('Comments');
+    fireEvent.click(await screen.findByText('Send to AI'));
+    expect(onRequestHostSidebarCollapse).toHaveBeenLastCalledWith(true);
+    expect(onSendToSuperAgent.mock.calls[0]?.[0]).toMatchObject([
+      { annotation: { comment: 'Review this', filePath: 'index.html', element: { selector: '#hero' } } },
+    ]);
+    click('More actions');
+    fireEvent.click(await screen.findByText('Fullscreen'));
+    expect(onToggleFullscreen).toHaveBeenLastCalledWith(true);
+    expect(screen.queryByRole('button', { name: 'Back to projects' })).toBeNull();
+    expect(screen.queryByText('AI · Ask')).toBeNull();
+    click('Send to AI');
+    expect(onSendToSuperAgent).toHaveBeenCalledTimes(2);
+    click('Exit fullscreen');
+    expect(onToggleFullscreen).toHaveBeenLastCalledWith(false);
+    click('Close');
+    expect(onRequestHostSidebarCollapse).toHaveBeenLastCalledWith(false);
+  });
+
+  it('preserves a source draft through refresh cancellation and fullscreen changes', async () => {
+    setup({}, '/projects/p?embedded=1');
+    await openCode();
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    fireEvent.change(code(), { target: { value: 'unsaved' } });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    click('Refresh');
+    expect(confirm).toHaveBeenCalledOnce();
+    click('More actions');
+    fireEvent.click(await screen.findByText('Fullscreen'));
+    await screen.findByText('Demo');
+    expect(button('Files').getAttribute('aria-expanded')).toBe('true');
+    expect(button('Versions').getAttribute('aria-pressed')).toBe('true');
+    click('Exit fullscreen');
+    expect(code().value).toBe('unsaved');
+    expect(button('Files').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('keeps companion drawers exclusive and falls back to copy without a host', async () => {
+    sessionStorage.setItem('od.pilot.v1:["w","m","p"]', crypto.randomUUID());
+    const { requests } = setup({}, '/projects/p?embedded=1', 'en', {}, { workspaceMemberId: 'm', pilotEnabled: true });
+    await screen.findByTitle('Preview');
+    expect(button('Files').getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('Demo')).toBeNull();
+    click('Files');
+    expect(button('index.html')).toBeTruthy();
+    expect(screen.queryByText('AI · Ask')).toBeNull();
+    click('Comments');
+    await screen.findByText('Review this');
+    expect(button('Files').getAttribute('aria-expanded')).toBe('false');
+    click('Send to AI');
+    await screen.findByTestId('cloud-comment-handoff-card');
+    click('Files');
+    expect(screen.queryByTestId('cloud-comment-stream')).toBeNull();
+    sessionStorage.removeItem('od.pilot.v1:["w","m","p"]');
+    expect(requests.some(r => r.path.includes('/pilot/'))).toBe(false);
+  });
+
   it.each([
     { mode: 'oidc', pilotEnabled: undefined, workspaceMemberId: 'm' },
     { mode: 'oidc', pilotEnabled: false, workspaceMemberId: 'm' },
