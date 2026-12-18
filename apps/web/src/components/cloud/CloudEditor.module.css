@@ -1,5 +1,7 @@
 .workspace, .home {
-  height: 100dvh;
+  height: 100%;
+  min-height: 0;
+  flex: 1;
   color: var(--text, #202124);
   background: var(--bg-panel, #fff);
   font-size: 14px;
@@ -105,6 +107,7 @@
 }
 .editor button:where([data-slot="button"])[aria-pressed] { border-color: transparent; }
 .header {
+  background: var(--cloud-bar, var(--paper));
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
@@ -165,6 +168,7 @@
   box-shadow: 0 0 0 1px var(--line), 0 2px 8px #00000006;
 }
 .surface iframe, .source, .surface > img { border: none; width: 100%; flex: 1; min-height: 0; object-fit: contain; background: white; }
+.surface iframe { color-scheme: light; }
 .surface > a { margin: 8px auto; }
 .source { color: inherit; background: transparent; padding: 18px; resize: none; font: 500 13px/1.65 ui-monospace, monospace; tab-size: 2; }
 .toolbar { padding: 8px 12px; border-block-start: 1px solid var(--line); }

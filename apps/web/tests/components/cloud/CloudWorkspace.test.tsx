@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import * as runtime from '../../../src/platform/hosted-runtime';
 import { CloudWorkspace } from '../../../src/components/cloud/CloudWorkspace';
 import { I18nProvider } from '../../../src/i18n';
 import { workspaceContextFixture } from '../../helpers/workspace-context';
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 function setup(extra = {}, fail = false, dev = false) {
   history.replaceState(null, '', '/projects');
@@ -93,4 +94,17 @@ it('keeps rename but hides browser-only trash for a dev session', async () => {
   const options = await menu();
   expect(options.getByText('Rename')).toBeTruthy();
   expect(options.queryByText('Delete')).toBeNull();
+});
+
+it.each([true, false])('delegates branding and sign-out only to a mounted host (%s)', async hosted => {
+  const host: Partial<runtime.WorkbenchHost> = {
+    apiPrefix: '', fetch: (input, init) => fetch(input, init), subscribe: () => () => undefined,
+  };
+  if (hosted) vi.spyOn(runtime, 'workbenchHost').mockReturnValue(host as runtime.WorkbenchHost);
+  setup();
+  await screen.findByText('Draft');
+  expect(!!screen.queryByText('Open Design')).toBe(!hosted);
+  expect(!!screen.queryByRole('button', { name: 'Sign out' })).toBe(!hosted);
+  expect(screen.getByText('Studio')).toBeTruthy();
+  expect(screen.getByTestId('open-desktop-migration-button')).toBeTruthy();
 });

@@ -53,6 +53,11 @@ describe('OpenDesign shell product', () => {
       await vi.waitFor(() => expect(bridge.snapshot().account.state).toBe('signed-in'));
       const listener = vi.fn();
       const off = bridge.subscribe(listener);
+      expect(bridge.snapshot().theme).toBe('light');
+      document.documentElement.dataset.theme = 'dark';
+      await vi.waitFor(() => expect(listener).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'dark' })));
+      document.documentElement.dataset.theme = 'system';
+      await vi.waitFor(() => expect(listener).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'light' })));
       host.emit('session@1', 'accountChanged', { state: 'signed-out' });
       expect(bridge.snapshot().account.state).toBe('signed-out');
       host.emit('i18n@1', 'localeChanged', { locale: 'zh-CN' });
@@ -70,6 +75,7 @@ describe('OpenDesign shell product', () => {
     } finally {
       await handle.unmount();
       el.remove();
+      delete document.documentElement.dataset.theme;
       history.replaceState(null, '', oldPath);
     }
   });

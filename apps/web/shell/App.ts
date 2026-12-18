@@ -47,6 +47,7 @@ export async function mount(el: HTMLElement, ctx: MountContext): Promise<MountHa
   const snapshot = (): WorkbenchSnapshot => {
     const style = getComputedStyle(el);
     return {
+      theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
       href: navigation.href(), locale, locales, account: { state: account.state },
       tokens: Object.fromEntries(TOKEN_NAMES.map(name => [name, style.getPropertyValue(name).trim()])),
     };

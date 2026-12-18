@@ -8,6 +8,7 @@ import type { SessionAccount, JsonObject } from '@opendesignai/contracts';
 
 export interface WorkbenchSnapshot {
   href: string;
+  theme: 'light' | 'dark';
   locale: string;
   locales: string[];
   account: SessionAccount;
