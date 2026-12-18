@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Queryable, TransactionalDb } from '../db/types.js';
 import { AuthError } from './common.js';
 import type { Identity, amr } from './identity.js';
+import type { MemberChange } from './members.js';
 import type { PlatformClaims } from './platform-assertion.js';
 import { sessionTtl, type Session } from './session.js';
 
@@ -33,12 +34,57 @@ async function revoke(db: Queryable, id: string) {
   await db.query('UPDATE design_platform_sessions SET revoked_at = NOW() WHERE id = $1 AND revoked_at IS NULL', [id]);
 }
 
+// All issuers and source sessions for the same AMR membership share this lock.
+// Read the marker in a separate statement after acquiring the lock (READ COMMITTED).
+async function lockMember(tx: Queryable, key: readonly string[]) {
+  await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', ['design-member:' + JSON.stringify(key)]);
+}
+
+const removedMember = `EXISTS (SELECT 1 FROM design_platform_member_removals r
+  WHERE r.workspace_id = design_platform_sessions.workspace_id
+    AND r.workspace_member_id = design_platform_sessions.workspace_member_id
+    AND r.app_user_id = design_platform_sessions.app_user_id)`;
+
+export async function recordPlatformRemoval(db: TransactionalDb, event: MemberChange) {
+  const key = [event.workspaceId, event.memberId, event.appUserId];
+  await db.withTransaction(async tx => {
+    await tx.query("SET LOCAL lock_timeout = '3s'");
+    await lockMember(tx, key);
+    await tx.query(`INSERT INTO design_platform_member_removals (workspace_id, workspace_member_id, app_user_id)
+      VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, key);
+  });
+}
+
+// The marker already denies access. Updating older session rows and acknowledging
+// cleanup commit together, independently of project ownership and the marker insert.
+export async function revokePlatformSessions(db: TransactionalDb,
+  { workspaceId, memberId, appUserId }: Pick<MemberChange, 'workspaceId' | 'memberId' | 'appUserId'>, recorded: boolean) {
+  const key = [workspaceId, memberId, appUserId];
+  await db.withTransaction(async tx => {
+    await tx.query("SET LOCAL lock_timeout = '3s'");
+    await tx.query(`UPDATE design_platform_sessions SET revoked_at = NOW() WHERE workspace_id = $1
+      AND workspace_member_id = $2 AND app_user_id = $3 AND revoked_at IS NULL`, key);
+    if (recorded) {
+      await tx.query(`UPDATE design_platform_member_removals SET sessions_revoked_at = NOW() WHERE workspace_id = $1
+        AND workspace_member_id = $2 AND app_user_id = $3 AND sessions_revoked_at IS NULL`, key);
+    }
+  });
+}
+
+export async function reconcilePlatformSessions(db: TransactionalDb, workspaceId: string) {
+  const { rows } = await db.query<{ memberId: string; appUserId: string }>(`
+    SELECT workspace_member_id AS "memberId", app_user_id AS "appUserId" FROM design_platform_member_removals
+    WHERE workspace_id = $1 AND sessions_revoked_at IS NULL ORDER BY removed_at LIMIT 20`, [workspaceId]);
+  for (const row of rows) await revokePlatformSessions(db, { workspaceId, ...row }, true);
+}
+
 // Never resolve a mounted id through the bearer/cookie store, including on older workers.
 export async function livePlatformIdentity(db: Queryable, id: string, workspaceId: string,
   check: CheckPlatformSource | undefined, write: boolean) {
   if (!check) return null;
   const { rows } = await db.query<Row>(`SELECT ${columns} FROM design_platform_sessions
-    WHERE id = $1 AND workspace_id = $2 AND revoked_at IS NULL AND expires_at > NOW()`, [id, workspaceId]);
+    WHERE id = $1 AND workspace_id = $2 AND revoked_at IS NULL AND expires_at > NOW()
+      AND NOT ${removedMember}`, [id, workspaceId]);
   const current = rows[0];
   if (!current || (write && !current.writable)) return null;
   if (await check(Object.freeze(current)) !== true) {
@@ -46,7 +92,7 @@ export async function livePlatformIdentity(db: Queryable, id: string, workspaceI
     return null;
   }
   const live = await db.query(`SELECT 1 FROM design_platform_sessions
-    WHERE id = $1 AND revoked_at IS NULL AND expires_at > NOW()`, [id]);
+    WHERE id = $1 AND revoked_at IS NULL AND expires_at > NOW() AND NOT ${removedMember}`, [id]);
   return live.rowCount ? current : null;
 }
 
@@ -97,9 +143,15 @@ export function platformSessions(db: TransactionalDb, lookup: ReturnType<typeof 
     }
     const row = await db.withTransaction(async tx => {
       await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [iss + ':' + sid]);
+      const key = [wid, member, sub];
+      await lockMember(tx, key);
       checkTime();
+      const removed = await tx.query(`SELECT 1 FROM design_platform_member_removals
+        WHERE workspace_id = $1 AND workspace_member_id = $2 AND app_user_id = $3`, key);
+      if (removed.rowCount) unauthorized();
       const result = await tx.query<Row & { since: string; last: string; revoked: boolean; expired: boolean }>(
-        `SELECT ${columns}, valid_from_iat AS since, last_iat AS last, revoked_at IS NOT NULL AS revoked, expires_at <= NOW() AS expired
+        `SELECT ${columns}, valid_from_iat AS since, last_iat AS last,
+          (revoked_at IS NOT NULL OR ${removedMember}) AS revoked, expires_at <= NOW() AS expired
          FROM design_platform_sessions WHERE issuer = $1 AND sid = $2 FOR UPDATE`, [iss, sid]);
       const old = result.rows[0];
       const changed = old && (old.workspaceId !== wid || old.writable !== writable || old.role !== role);
@@ -153,7 +205,7 @@ export function platformSessions(db: TransactionalDb, lookup: ReturnType<typeof 
         forbidden();
       }
       const live = await db.query(`SELECT 1 FROM design_platform_sessions
-        WHERE id = $1 AND credential_revision = $2 AND revoked_at IS NULL AND expires_at > NOW()`,
+        WHERE id = $1 AND credential_revision = $2 AND revoked_at IS NULL AND expires_at > NOW() AND NOT ${removedMember}`,
       [session.id, session.credentialRevision]);
       if (!live.rowCount) unauthorized();
       return current;

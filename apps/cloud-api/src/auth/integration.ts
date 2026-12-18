@@ -1,4 +1,4 @@
-import type { CheckPlatformSource } from './platform-session.js';
+import { recordPlatformRemoval, revokePlatformSessions, type CheckPlatformSource } from './platform-session.js';
 import { createPrivatePreview } from './private-preview.js';
 import { transferRemovedMemberProjects } from '../collab/transfer.js';
 import type { TransactionalDb } from '../db/types.js';
@@ -42,17 +42,23 @@ export function createDesignIntegration(env: NodeJS.ProcessEnv, db: Transactiona
       await revokeMemberCredentials(db, event.workspaceId, event.memberId, event.appUserId)
         .catch(() => console.warn('MCP credential revocation needs reconciliation'));
     }
+    let unrecorded: unknown;
     if (event.memberChange === 'removed') {
-      // A standalone replica can receive removals for sessions issued by a mounted peer.
+      // A standalone replica may share the database with a mounted peer.
+      let recorded = false;
       try {
-        await db.query(`UPDATE design_platform_sessions SET revoked_at = NOW() WHERE workspace_id = $1
-          AND workspace_member_id = $2 AND app_user_id = $3 AND revoked_at IS NULL`,
-        [event.workspaceId, event.memberId, event.appUserId]);
+        await recordPlatformRemoval(db, event);
+        recorded = true;
       } catch (error) {
-        // A standalone deployment may still be rolling forward to migration 0012.
         if (env.DESIGN_PLATFORM_VERIFIER_FILE || checkPlatform ||
-            !(error instanceof Error && 'code' in error && error.code === '42P01')) throw error;
+            !(error instanceof Error && 'code' in error && error.code === '42P01')) {
+          console.warn('Platform member removal needs redelivery');
+          unrecorded = error;
+        }
       }
+      // Also close existing bindings on a standalone replica still at migration 0012.
+      await revokePlatformSessions(db, event, recorded)
+        .catch(() => console.warn('Platform session revocation pending'));
     }
     const checked = await pilot?.revocation.handle(event);
     if (checked && (checked.cancelFailed || checked.unavailable)) {
@@ -61,9 +67,11 @@ export function createDesignIntegration(env: NodeJS.ProcessEnv, db: Transactiona
     if (event.memberChange !== 'removed') return;
     if (!event.ownerAppUserId || !event.ownerMemberId) {
       console.warn('Project transfer requires confirmed owner information');
-      return;
+    } else {
+      await transferRemovedMemberProjects(db, event);
     }
-    await transferRemovedMemberProjects(db, event);
+    // The trusted event source must retry an unrecorded removal, never the AMR mutation.
+    if (unrecorded) throw unrecorded;
   }
 
   function bindTool(binding: DesignToolBinding, resolveCredential: DesignToolHost['resolveCredential']) {

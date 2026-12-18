@@ -12,7 +12,7 @@ current write grant remains writable.
 
 1. Use `AUTH_MODE=oidc` with the existing OIDC, Redis, PostgreSQL, AMR and
    Shelf configuration. Apply the cloud migrations through
-   `0012_design_platform_sessions.sql` to the isolated Design database.
+   `0013_design_platform_member_removals.sql` to the isolated Design database.
    The runner recognizes previous move and Pilot filenames by their exact receipts.
    Leave old receipts in place. Existing Shelf project IDs are retained.
 2. Read `GET /api/workspace/directory`. Validate the selection with
@@ -111,6 +111,17 @@ can also confirm the signed selection via PUT `/api/workspace/active` and
 request a private preview when live checks are enabled. All three operations
 require the signed origin and request body. Keep revocation
 records for as long as the source session can be used.
+
+Apply migration 0013 before enabling mounted traffic on any replica. A
+confirmed removal permanently blocks the former workspace, member and app
+user tuple, including source sessions that have never connected. A rejoin
+requires a new membership. Keep removal records independently of session
+expiry. Replicas sharing a database must be able to record removals even
+when only the standalone listener is enabled. A failed session update
+leaves `sessions_revoked_at` null for retry on an owner's next team visit.
+If the removal itself cannot be recorded, restore database access and
+redeliver the trusted event after local cleanup. Do not repeat the AMR
+mutation or infer a removal from a logout.
 
 Version 1 has no logout notification or delegated authority. Without a
 signed logout, a previously issued request can remain valid for its short

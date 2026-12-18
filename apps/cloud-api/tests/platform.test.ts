@@ -447,6 +447,74 @@ test('confirmed AMR removal revokes even before a stale directory response catch
   assert.equal((await call(signed())).status, 401);
 });
 
+test('removal between AMR lookup and first binding also fences unseen source sessions',
+  { skip: !database }, async t => {
+    let first = true;
+    const { call, db, state, replica } = await fixture(t, false, async binding => {
+      if (first) {
+        first = false;
+        assert.equal(binding.workspaceMemberId, 'member');
+        const standalone = createDesignIntegration({}, db);
+        await standalone.onMemberChange({ memberChange: 'removed', appUserId: 'alice', workspaceId: 'team',
+          memberId: 'member', ownerMemberId: 'owner', ownerAppUserId: 'bob' });
+      }
+      return true;
+    });
+    assert.equal((await call(signed())).status, 401);
+    assert.equal(first, false);
+    const other = await replica();
+    const fresh = { sid: hash(randomToken()) };
+    assert.equal((await other(signed(sessionPath, fresh))).status, 401);
+    assert.equal((await db.query('SELECT 1 FROM design_platform_sessions')).rowCount, 0);
+    state.member = 'new-member';
+    assert.equal((await other(signed(sessionPath, { sid: hash(randomToken()) }))).status, 200);
+  });
+
+async function deniedRemoval(t: TestContext, action: 'INSERT' | 'UPDATE') {
+  const { call, db, integration, identity } = await fixture(t);
+  const created = await call(signed('/api/design/workspaces/team/projects', {}, {
+    templateId: 'portfolio', title: 'Transfer', requestId: 'first', visibility: 'private',
+  }));
+  assert.equal(created.status, 201);
+  const handled = t.mock.method(integration.pilot!.revocation, 'handle');
+  const warnings = t.mock.method(console, 'warn', () => {});
+  const table = action === 'INSERT' ? 'design_platform_member_removals' : 'design_platform_sessions';
+  await db.query(`CREATE FUNCTION deny_change() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN RAISE EXCEPTION 'private detail' USING ERRCODE = '42501'; END $$;
+    CREATE TRIGGER deny_change BEFORE ${action} ON ${table} FOR EACH ROW EXECUTE FUNCTION deny_change()`);
+  const event = { memberChange: 'removed', workspaceId: 'team', memberId: 'member', appUserId: 'alice',
+    ownerMemberId: 'owner', ownerAppUserId: 'bob' } as const;
+  return { call, db, identity, deliver: () => integration.onMemberChange(event),
+    restore: () => db.query('DROP TRIGGER deny_change ON ' + table),
+    async assertCleanup(warning: string) {
+      assert.equal(handled.mock.callCount(), 1);
+      assert.deepEqual((await db.query('SELECT owner_member_id FROM design_projects')).rows, [{ owner_member_id: 'owner' }]);
+      assert.deepEqual(warnings.mock.calls.map(c => c.arguments), [[warning]]);
+    } };
+}
+
+test('standalone Pilot cleanup and transfer survive a platform update denial and a peer retries it',
+  { skip: !database }, async t => {
+    const { call, db, identity, deliver, restore, assertCleanup } = await deniedRemoval(t, 'UPDATE');
+    const id = (await db.query('SELECT id FROM design_platform_sessions')).rows[0]!.id;
+    await deliver();
+    await assertCleanup('Platform session revocation pending');
+    const pending = () => db.query('SELECT 1 FROM design_platform_member_removals WHERE sessions_revoked_at IS NULL');
+    assert.equal((await pending()).rowCount, 1);
+    assert.equal(await livePlatformIdentity(db, id, 'team', async () => true, true), null);
+    assert.equal((await call(signed())).status, 401);
+    await restore();
+    const peer = createDesignIntegration({ AMR_API_INTERNAL_URL: 'https://amr.test',
+      OPENDESIGN_INTERNAL_API_TOKEN: randomToken() }, db, async () => { throw new Error('no projects left'); });
+    await peer.reconcileMemberRemovals({ ...identity, appUserId: 'bob', authUserId: 'bob-sub', workspace: {
+      workspaceId: 'team', workspaceMemberId: 'owner', workspaceName: 'Team', workspaceType: 'team',
+      role: 'owner', effectiveWriteAccess: 'writable', lifecycleState: 'active',
+    } });
+    assert.equal((await db.query('SELECT 1 FROM design_platform_sessions WHERE revoked_at IS NULL')).rowCount, 0);
+    assert.equal((await pending()).rowCount, 0);
+    assert.equal((await call(signed(sessionPath, { sid: hash(randomToken()) }))).status, 401);
+  });
+
 test('a standalone replica revokes only the removed AMR binding in the shared database', { skip: !database }, async t => {
   const { call, db, sessions, cookie } = await fixture(t);
   const standalone = createDesignIntegration({}, db);
@@ -464,19 +532,30 @@ test('a standalone replica revokes only the removed AMR binding in the shared da
   assert.ok(await sessions.read(cookie));
 });
 
-test('only standalone removal before migration 0012 tolerates a missing platform table', async t => {
+test('only standalone removal during migration tolerates missing platform storage', async t => {
   const db = createSqlitePgDb(t);
   const event = { memberChange: 'removed', appUserId: 'alice', workspaceId: 'team', memberId: 'member' } as const;
-  let code = '42P01';
+  const code = '42P01';
   t.mock.method(console, 'warn', () => {});
   t.mock.method(db, 'query', async () => { throw Object.assign(new Error('database failure'), { code }); });
   await createDesignIntegration({}, db).onMemberChange(event);
   await assert.rejects(createDesignIntegration({ DESIGN_PLATFORM_VERIFIER_FILE: 'configured' }, db)
     .onMemberChange(event), { code });
   await assert.rejects(createDesignIntegration({}, db, undefined, async () => true).onMemberChange(event), { code });
-  code = '42501';
-  await assert.rejects(createDesignIntegration({}, db).onMemberChange(event), { code });
 });
+
+test('a failed removal receipt signals redelivery only after standalone cleanup and can be replayed',
+  { skip: !database }, async t => {
+    const { call, db, deliver, restore, assertCleanup } = await deniedRemoval(t, 'INSERT');
+    await assert.rejects(deliver(), { code: '42501' });
+    await assertCleanup('Platform member removal needs redelivery');
+    assert.equal((await call(signed())).status, 401);
+    await restore();
+    await deliver();
+    await deliver();
+    assert.equal((await db.query('SELECT 1 FROM design_platform_member_removals')).rowCount, 1);
+    assert.equal((await call(signed(sessionPath, { sid: hash(randomToken()) }))).status, 401);
+  });
 
 test('workspace round trips reject outstanding assertions from the original visit', { skip: !database }, async t => {
   const { call } = await fixture(t);
