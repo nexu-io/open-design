@@ -289,3 +289,34 @@ it('still unmounts a dirty draft immediately when signed out in another tab', as
   await screen.findByRole('link', { name: 'Sign in' });
   expect(screen.queryByDisplayValue('secret draft')).toBeNull();
 });
+
+it('shows loading instead of flashing a file-missing alert while recovering a clean revoked editor to personal', async () => {
+  const { state, send } = setup();
+  mount();
+  await switchTeam();
+  fireEvent.click(await screen.findByText('Team project'));
+  await screen.findByDisplayValue('existing draft');
+  state.items = ['Personal'];
+  let releaseDirectory!: () => void;
+  const baseFetch = send.getMockImplementation()!;
+  send.mockImplementation(async (path: string, init?: RequestInit) => {
+    const url = new URL(path, location.origin);
+    if (url.pathname === '/api/workspace/directory') {
+      await new Promise<void>(resolve => { releaseDirectory = resolve; });
+    }
+    if (url.pathname.startsWith('/api/design/projects/p') && (new Headers(init?.headers).get('x-od-workspace-id') === 'Personal')) {
+      return Response.json({ error: { code: 'PROJECT_NOT_FOUND', message: 'Not found' } }, { status: 404 });
+    }
+    return baseFetch(path, init);
+  });
+  await act(async () => { fireEvent(window, new Event('focus')); });
+  await waitFor(() => expect(releaseDirectory).toBeDefined());
+  expect(screen.queryByDisplayValue('existing draft')).toBeNull();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByText('Loading…')).toBeTruthy();
+  await act(async () => { releaseDirectory(); });
+  const denied = await screen.findByTestId('cloud-access-denied-view');
+  expect(denied.textContent).toContain('revoked');
+  fireEvent.click(screen.getByRole('button', { name: 'Back to projects' }));
+  await screen.findByText('Personal project');
+});
