@@ -1,23 +1,55 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useI18n } from '../i18n';
 import type { CloudCommentController } from './useCloudComments';
 import { cloudLabels } from '../collab/cloud-labels';
 import { getCloudVisualEditCopy } from '../components/cloud/visual-edit-copy';
 import styles from '../collab/CloudActions.module.css';
 
+export interface CloudCommentsProps extends CloudCommentController {
+  /**
+   * When provided by the cloud workspace host, clicking the Comments trigger
+   * opens the container-scoped right comment stream panel instead of a modal dialog.
+   */
+  onOpenStream?: () => void;
+  streamOpen?: boolean;
+}
+
 // Cloud comments belong to the project, independently of any local chat thread.
 // The server signs authorship and decides management rights for each row.
-export function CloudComments(props: CloudCommentController) {
+// Rendered inside the application container (never portaled to document.body)
+// to stay compliant with micro-frontend shell mounting constraints.
+export function CloudComments(props: CloudCommentsProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  return <>
-    <button type="button" className={styles.action} aria-haspopup="dialog" onClick={() => setOpen(true)}>
-      {t('chat.tabComments')}
-    </button>
-    {!open && props.error && <span className={styles.error} role="alert">{props.error}</span>}
-    {open && createPortal(<CommentsDialog {...props} close={() => setOpen(false)} />, document.body)}
-  </>;
+  const openCount = props.comments?.filter(row => row.status !== 'resolved').length ?? 0;
+
+  if (props.onOpenStream) {
+    return (
+      <>
+        <button
+          type="button"
+          className={styles.action}
+          aria-label={t('chat.tabComments')}
+          aria-pressed={Boolean(props.streamOpen)}
+          onClick={props.onOpenStream}
+        >
+          {t('chat.tabComments')}
+          {openCount > 0 && <span aria-hidden="true"> ({openCount})</span>}
+        </button>
+        {!props.streamOpen && props.error && <span className={styles.error} role="alert">{props.error}</span>}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <button type="button" className={styles.action} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        {t('chat.tabComments')}
+      </button>
+      {!open && props.error && <span className={styles.error} role="alert">{props.error}</span>}
+      {open && <CommentsDialog {...props} close={() => setOpen(false)} />}
+    </>
+  );
 }
 
 function CommentsDialog({ comments, pending, error, refresh, mutate, canComment, close }: CloudCommentController & { close: () => void }) {
@@ -33,6 +65,14 @@ function CommentsDialog({ comments, pending, error, refresh, mutate, canComment,
   const selected = comments?.find(row => row.commentId === editing);
   const writable = editing === undefined ? canComment : selected?.canManage === true;
 
+  // Recover cleanly if the comment being edited was deleted or lost permissions during refresh.
+  useEffect(() => {
+    if (editing !== undefined && (!selected || selected.canManage !== true)) {
+      setEditing(undefined);
+      setDraft('');
+    }
+  }, [editing, selected]);
+
   async function save() {
     if (writable && await mutate(editing, 'save', draft)) {
       setEditing(undefined);
@@ -40,42 +80,87 @@ function CommentsDialog({ comments, pending, error, refresh, mutate, canComment,
     }
   }
 
-  return <dialog ref={dialog} className={styles.dialog} aria-label={t('chat.tabComments')} onClose={close}>
-    <h2>{t('chat.tabComments')}</h2>
-    {!comments && (error
-      ? <button type="button" onClick={() => refresh()}>{t('preview.retry')}</button>
-      : t('common.loading'))}
-    {comments?.length === 0 && <p>{t('chat.comments.emptySaved')}</p>}
-    {comments?.map(row => <article key={row.commentId}>
-      <strong dir="auto">{row.authorDisplayName}</strong>
-      {row.filePath && <small> · <bdi>{row.filePath}</bdi></small>}
-      {row.status === 'pending_review' && <span> · {pendingReviewLabel}</span>}
-      {row.status === 'resolved' && <span> · {resolved}</span>}
-      <p dir="auto">{row.body}</p>
-      {row.canManage === true && !editing && <>
-        <button type="button" className={styles.action} disabled={pending || !!draft} onClick={() => {
-          setEditing(row.commentId);
-          setDraft(row.body);
-        }}>{t('common.edit')}</button>
-        {row.status !== 'resolved' && <button type="button" className={styles.action} disabled={pending}
-          onClick={() => mutate(row.commentId, 'resolve')}>{resolve}</button>}
-        <button type="button" className={styles.action} disabled={pending}
-          onClick={() => mutate(row.commentId, 'delete')}>{t('common.delete')}</button>
-      </>}
-    </article>)}
-    {comments && writable && <form onSubmit={event => {
-      event.preventDefault();
-      void save();
-    }}>
-      <textarea aria-label={t('chat.tabComments')} dir="auto" disabled={pending} value={draft}
-        onChange={event => setDraft(event.target.value)} />
-      <button className={styles.action} disabled={pending || !draft.trim()}>{t('common.save')}</button>
-      {editing && <button type="button" className={styles.action} disabled={pending} onClick={() => {
-        setEditing(undefined);
-        setDraft('');
-      }}>{t('common.cancel')}</button>}
-    </form>}
-    {error && <p role="alert" className={styles.error}>{error}</p>}
-    <button type="button" className={styles.action} onClick={close}>{t('common.close')}</button>
-  </dialog>;
+  return (
+    <dialog ref={dialog} className={styles.dialog} aria-label={t('chat.tabComments')} onClose={close}>
+      <h2>{t('chat.tabComments')}</h2>
+      {!comments && (error
+        ? <button type="button" onClick={() => refresh()}>{t('preview.retry')}</button>
+        : t('common.loading'))}
+      {comments?.length === 0 && <p>{t('chat.comments.emptySaved')}</p>}
+      {comments?.map(row => (
+        <article key={row.commentId}>
+          <strong dir="auto">{row.authorDisplayName}</strong>
+          {row.filePath && <small> · <bdi>{row.filePath}</bdi></small>}
+          {row.status === 'pending_review' && <span> · {pendingReviewLabel}</span>}
+          {row.status === 'resolved' && <span> · {resolved}</span>}
+          <p dir="auto">{row.body}</p>
+          {row.canManage === true && !editing && (
+            <>
+              <button
+                type="button"
+                className={styles.action}
+                disabled={pending || !!draft}
+                onClick={() => {
+                  setEditing(row.commentId);
+                  setDraft(row.body);
+                }}
+              >
+                {t('common.edit')}
+              </button>
+              {row.status !== 'resolved' && (
+                <button
+                  type="button"
+                  className={styles.action}
+                  disabled={pending}
+                  onClick={() => mutate(row.commentId, 'resolve')}
+                >
+                  {resolve}
+                </button>
+              )}
+              <button
+                type="button"
+                className={styles.action}
+                disabled={pending}
+                onClick={() => mutate(row.commentId, 'delete')}
+              >
+                {t('common.delete')}
+              </button>
+            </>
+          )}
+        </article>
+      ))}
+      {comments && writable && (
+        <form
+          onSubmit={event => {
+            event.preventDefault();
+            void save();
+          }}
+        >
+          <textarea
+            aria-label={t('chat.tabComments')}
+            dir="auto"
+            disabled={pending}
+            value={draft}
+            onChange={event => setDraft(event.target.value)}
+          />
+          <button className={styles.action} disabled={pending || !draft.trim()}>{t('common.save')}</button>
+          {editing && (
+            <button
+              type="button"
+              className={styles.action}
+              disabled={pending}
+              onClick={() => {
+                setEditing(undefined);
+                setDraft('');
+              }}
+            >
+              {t('common.cancel')}
+            </button>
+          )}
+        </form>
+      )}
+      {error && <p role="alert" className={styles.error}>{error}</p>}
+      <button type="button" className={styles.action} onClick={close}>{t('common.close')}</button>
+    </dialog>
+  );
 }

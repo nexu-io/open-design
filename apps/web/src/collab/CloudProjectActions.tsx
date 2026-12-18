@@ -7,7 +7,14 @@ import { cloudProjectAccess, type CloudProjectContext } from './cloud-project';
 import { cloudLabels } from './cloud-labels';
 import styles from './CloudActions.module.css';
 
-export function CloudProjectActions({ client, project, onForkSuccess, onVisibilityChange, comments, header = false }: CloudProjectContext & { header?: boolean; comments: CloudCommentController }) {
+export function CloudProjectActions({
+  client, project, onForkSuccess, onVisibilityChange, comments, header = false, onOpenComments, commentsOpen,
+}: CloudProjectContext & {
+  header?: boolean;
+  comments: CloudCommentController;
+  onOpenComments?: () => void;
+  commentsOpen?: boolean;
+}) {
   const { locale, t } = useI18n();
   const { projectId, currentVersionId } = project;
   const access = cloudProjectAccess(project);
@@ -41,7 +48,9 @@ export function CloudProjectActions({ client, project, onForkSuccess, onVisibili
       {visibility === 'team' ? t('pluginsView.tab.team') : cloudLabels[locale][1]}
     </button>}
     {error && <span role="alert" className={styles.error}>{error}</span>}
-    {project.projectMode !== 'archived' && <CloudComments {...comments} />}
+    {project.projectMode !== 'archived' && (
+      <CloudComments {...comments} onOpenStream={onOpenComments} streamOpen={commentsOpen} />
+    )}
     {!header && access.canExport && <a className={styles.action} download href={client.buildExportUrl(projectId, {
       format: 'zip', ...(currentVersionId && { versionId: currentVersionId }),
     })}>{t('common.exportZip')}</a>}

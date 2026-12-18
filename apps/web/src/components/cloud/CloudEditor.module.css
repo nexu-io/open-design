@@ -22,7 +22,7 @@
 .grid small { display: block; margin-top: 10px; opacity: .7; }
 .home button:hover, .row button:hover, .panel button:hover { border-color: currentColor; }
 .row button:disabled, .panel button:disabled { opacity: .45; cursor: default; }
-.row button[aria-pressed=true], .row .primary, .panel button[aria-current=true] {
+.row button[aria-pressed=true], .row button[aria-selected=true], .row .primary, .panel button[aria-current=true] {
   background: var(--text, #222); color: var(--bg-panel, white);
 }
 .editor { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
@@ -129,3 +129,94 @@
 .visualFooter { display: flex; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border, #8885); }
 .visualFooter .primary { background: var(--text, #222); color: var(--bg-panel, white); }
 .commentSection { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border, #8885); }
+
+.stage { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.stage iframe { flex: 1; width: 100%; min-height: 0; }
+.pinLayer { position: absolute; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
+.pinMarker {
+  position: absolute; pointer-events: auto; transform: translate(-50%, -50%);
+  min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px;
+  border: 2px solid var(--bg-panel, #fff); background: var(--green, #00aa54);
+  color: var(--bg-panel, #fff); font-size: 11px; font-weight: 700; line-height: 20px;
+  text-align: center; cursor: pointer; box-shadow: var(--shadow-sm);
+}
+.pinMarkerPending { background: var(--amber, #ff7528); }
+.pinMarkerResolved { background: var(--text-soft, #848484); opacity: .75; }
+.pinMarkerFocused { outline: 2px solid var(--text-strong, #202020); outline-offset: 2px; transform: translate(-50%, -50%) scale(1.12); }
+
+.annotateBar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 8px 14px; border-bottom: 1px solid var(--border, #8885);
+  background: var(--bg-panel, #fafafa); font-size: 12px;
+}
+.annotateOverlay {
+  position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5;
+  cursor: crosshair; touch-action: none;
+}
+.annotateComposer {
+  position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 6;
+  display: flex; flex-direction: column; gap: 8px; padding: 10px 14px;
+  border-radius: 10px; border: 1px solid var(--border-strong, #bdbdbd);
+  background: var(--bg-panel, #fafafa); box-shadow: var(--shadow-md);
+}
+.annotateComposer textarea {
+  width: 100%; border-radius: 8px; border: 1px solid var(--border, #8885); padding: 6px 8px;
+  background: var(--bg, #fff); color: inherit; font: inherit; resize: vertical;
+}
+
+.commentStream { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; }
+.commentBatchHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+.commentCheckLabel { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.commentCheckLabel input[type="checkbox"] { width: auto; margin: 0; }
+.commentList { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; overflow: auto; }
+.commentCard {
+  display: flex; flex-direction: column; gap: 6px; padding: 10px;
+  border-radius: 10px; border: 1px solid var(--border, #8885);
+  background: var(--bg, #fff); cursor: pointer;
+}
+.commentCardFocused { border-color: var(--text-strong, #202020); box-shadow: var(--shadow-xs); }
+.commentCardTop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+.commentCardTop input[type="checkbox"] { width: auto; margin: 0; cursor: pointer; }
+.commentMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted, #5c5c5c); }
+.commentAnchorTag {
+  padding: 1px 6px; border-radius: 6px; background: var(--bg-subtle, #ededed);
+  max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.panel .commentTinyBtn { padding: 2px 6px; font-size: 11px; border-radius: 6px; }
+.commentBody { margin: 0; white-space: pre-wrap; font-size: 13px; line-height: 1.45; }
+.commentStaleHint { font-size: 11px; color: var(--amber, #ff7528); }
+.badgeWarn {
+  font-size: 11px; padding: 1px 6px; border-radius: 6px;
+  border: 1px solid var(--amber, #ff7528); background: var(--amber-bg, #e3a42324);
+}
+.badgeStale {
+  font-size: 11px; padding: 1px 6px; border-radius: 6px;
+  border: 1px solid var(--border-strong, #bdbdbd); background: var(--bg-subtle, #ededed);
+}
+.panel .commentThumbBtn {
+  display: block; flex: none; height: auto; min-height: 72px; padding: 0;
+  border: 1px solid var(--border, #8885); border-radius: 8px; overflow: hidden;
+  width: 100%; background: var(--bg-subtle, #ededed);
+}
+.panel .commentThumbBtn img { display: block; width: 100%; height: auto; max-height: 128px; object-fit: contain; }
+.commentPreviewModal {
+  display: flex; flex-direction: column; gap: 6px; padding: 8px;
+  border-radius: 10px; border: 1px solid var(--border-strong, #bdbdbd);
+  background: var(--bg, #fff);
+}
+.commentPreviewModal img { display: block; width: 100%; max-height: 260px; object-fit: contain; border-radius: 6px; }
+.handoffCard {
+  display: flex; flex-direction: column; gap: 6px; padding: 10px;
+  border-radius: 10px; border: 1px solid var(--green-border, #adf788);
+  background: var(--green-bg, #f5ffee); font-size: 12px;
+}
+.handoffPrompt {
+  margin: 0; max-height: 120px; overflow: auto; white-space: pre-wrap;
+  font-size: 11px; padding: 6px; border-radius: 6px; background: var(--bg, #fff);
+  border: 1px solid var(--border, #8885);
+}
+.commentComposer { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--border, #8885); }
+.commentComposer textarea {
+  width: 100%; border-radius: 8px; border: 1px solid var(--border, #8885); padding: 6px 8px;
+  background: var(--bg, #fff); color: inherit; font: inherit; resize: vertical;
+}
