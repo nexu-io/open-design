@@ -26,8 +26,14 @@ export {
   createInviteDeeplinkDispatcher,
   findDeeplinkArg,
   planProtocolClientRegistration,
+  buildWorkspaceOpenPath,
+  parseWorkspaceOpenRequest,
   INVITE_DEEPLINK_SCHEME,
+  WORKSPACE_OPEN_FOCUS_REASON,
+  WORKSPACE_OPEN_TARGET_REASON,
   type InviteDeeplinkDeps,
+  type WorkspaceOpenRequest,
+  type WorkspaceOpenTarget,
 } from "./invite-deeplink-core.js";
 
 const deeplinkDispatcher = createInviteDeeplinkDispatcher();
