@@ -10,6 +10,7 @@ import { createDesignIntegration } from './auth/integration.js';
 import { createDbArchiveUploadTokenStore } from './archive/tokens.js';
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
+import { createPresenceStore } from './collab/presence.js';
 import { Pool } from 'pg';
 import type { DesignRuntime } from './app.js';
 import { browserAuthorizer } from './auth/runtime-authorizer.js';
@@ -93,7 +94,8 @@ function sessionLookup(data: unknown): Lookup {
     const role = field(membership.workspaceRole ?? membership.role);
     const member = field(membership.workspaceMemberId ?? membership.memberId) || user;
     const context = actor(user, workspaceId, role, member, membership)(workspaceId);
-    return displayName ? { ...context, displayName } : context;
+    const avatarUrl = field(profile.image) || field(profile.avatarUrl);
+    return { ...context, ...(displayName && { displayName }), ...(avatarUrl && { avatarUrl }) };
   };
 }
 
@@ -321,6 +323,7 @@ export function createRuntimeFromEnv(
       return create({ workspaceId, browser }, { projectId, scopes });
     };
   }
+  const presence = createPresenceStore(env);
   const pilot = pilotRuntime(env, db, shelf, integration?.pilot, pilotFetch);
   if (pilot && integration) {
     const handle = integration.onMemberChange;
@@ -334,7 +337,7 @@ export function createRuntimeFromEnv(
   }
   return {
     design: {
-      db: designDb,
+      db: designDb, presence,
       ...(mcp && { mcp }),
       bindAuthorize: bindRuntime(env, mode, db, amrFetch),
       ...(integration && { integration }),
@@ -346,6 +349,6 @@ export function createRuntimeFromEnv(
       ...(archiveStorage && { archiveStorage }),
       appPublicOrigin: env.APP_PUBLIC_ORIGIN || 'http://127.0.0.1:4173',
     },
-    async close() { await pilot?.close(); await pool.end(); },
+    async close() { presence.close(); await pilot?.close(); await pool.end(); },
   };
 }

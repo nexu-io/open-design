@@ -9,6 +9,7 @@ import {
 } from 'open-design-ui/icons';
 import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { useEffect, useId, useState, type ReactNode } from 'react';
+import { PresenceBar } from '../../collab/PresenceBar';
 import { CloudProjectActions } from '../../collab/CloudProjectActions';
 import { cloudProjectAccess } from '../../collab/cloud-project';
 import { getCloudCommentStreamCopy } from '../../comments/cloud-comments-copy';
@@ -22,7 +23,7 @@ import styles from './CloudEditor.module.css';
 
 export type CloudPanel = 'versions' | 'share' | 'export' | 'inspect' | 'comments';
 
-type StudioProps = Pick<CloudEditorProps, 'cloud' | 'comments' | 'source' | 'onSourceChange'> & {
+type StudioProps = Pick<CloudEditorProps, 'cloud' | 'state' | 'comments' | 'source' | 'onSourceChange'> & {
   onSelectFile: (path: string) => void | boolean;
   manifest: CloudEditorProps['cloud']['project']['filesManifest'];
   path?: string;
@@ -41,7 +42,7 @@ type StudioProps = Pick<CloudEditorProps, 'cloud' | 'comments' | 'source' | 'onS
 const compact = '(max-width: 900px)';
 
 export function CloudStudio({
-  cloud, comments, source, onSourceChange, onSelectFile, manifest, path, panel, toggle,
+  cloud, state, comments, source, onSourceChange, onSelectFile, manifest, path, panel, toggle,
   annotate, onAnnotate, dirty, pending, revoked, historical, notices, children,
 }: StudioProps) {
   const { t, locale } = useI18n();
@@ -106,6 +107,10 @@ export function CloudStudio({
           <Button key={key} size="xs" variant="ghost" icon={<Icon />} title={label} aria-label={label}
             disabled={revoked} aria-pressed={panel === key} onClick={() => toggle(key)} />
         ))}
+        {!revoked && project.visibility === 'team' && client.workspaceMemberId && (
+          <PresenceBar selfMemberId={client.workspaceMemberId}
+            members={(state.activeViewers ?? []).map(({ displayName, ...member }) => ({ ...member, name: displayName }))} />
+        )}
         {!archived && !revoked && <CloudForkAction key={project.projectId} client={client}
           projectId={project.projectId} sourceVersionId={project.currentVersionId} canFork={access.canFork}
           canWrite={!access.viewerOnly} onForkSuccess={onForkSuccess} />}

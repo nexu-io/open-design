@@ -123,6 +123,8 @@
 .identity strong { margin-inline-start: 6px; font-size: 14px; }
 .dirty { flex: none; margin-inline: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--amber, #df8a21); }
 .tools { justify-self: end; }
+.tools > [role="group"][aria-label] { z-index: 10; --color-accent: color-mix(in srgb, var(--blue) 68%, black); }
+.tools > [role="group"] [role="dialog"] ul { max-height: 50vh; overflow-y: auto; }
 .tools > [role="alert"] { position: absolute; inset: 60px 16px auto auto; z-index: 20; padding: 10px; background: var(--paper); box-shadow: var(--shadow-sm); border-radius: 8px; }
 .tools > [role="separator"] { margin-inline: 5px; }
 .tools > button[aria-pressed=true]:not(:last-child),
@@ -306,13 +308,16 @@
 
 @media (max-width: 900px) {
   .header { grid-template-columns: minmax(0, 1fr) auto; gap: 4px; padding-inline: 8px; }
-  .tools { grid-column: 1 / -1; justify-self: stretch; justify-content: safe center; overflow-x: auto; }
+  .tools { grid-column: 1 / -1; justify-self: stretch; justify-content: safe center; flex-wrap: wrap; }
   .tools > button { flex: none; }
   .files:not([hidden]) { position: absolute; inset-block: 0; inset-inline-start: 0; z-index: 10; width: min(280px, 85vw); }
   .scrim { display: block; position: absolute; inset: 0; background: #0002; z-index: 9; }
   .surface { margin: 8px; }
 }
 @media (max-width: 660px) {
+  .header { position: relative; z-index: 11; flex-shrink: 0; }
+  .tools > [role="group"][aria-label] { position: static; }
+  .tools > [role="group"] [role="dialog"] { inset-inline-end: 12px; }
   .body { flex-direction: column; min-height: 420px; }
   .panel { width: 100%; height: min(44dvh, 56%); border: none; border-block-start: 1px solid var(--line); }
   .commentPreviewModal { width: 90vw; }
