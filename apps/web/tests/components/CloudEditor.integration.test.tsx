@@ -40,6 +40,7 @@ function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/proj
   let detailGate: Promise<void> | undefined;
   let failure = '';
   let commentPath = file.path;
+  let html: string | undefined;
   let restoreGate: Promise<void> | undefined;
   const restoredVersions = new Map<string, string>();
   let stateFailure = 0;
@@ -88,7 +89,7 @@ function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/proj
         const version = url.searchParams.get('versionId') ?? '';
         if (path === markdown.path) return new Response('# Heading');
         if (path === 'style.css') return new Response('/* ' + version + ' */');
-        return new Response('content ' + (restoredVersions.get(version) ?? version));
+        return new Response(html ?? 'content ' + (restoredVersions.get(version) ?? version));
       }
       case base + '/versions': return ok([revision, 1].map(n => ({
         version_id: 'v' + n, shelf_revision: String(n), files_manifest: [file], label: '', summary: '',
@@ -122,6 +123,7 @@ function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/proj
   const view = render(<I18nProvider initial={locale}><BrowserApp /></I18nProvider>);
   return {
     requests, view,
+    preview(value: string) { html = value; },
     commentOn(path: string) { commentPath = path; },
     delayRestore(gate: Promise<void>) { restoreGate = gate; },
     fail(code: string) { failure = code; },
@@ -249,6 +251,35 @@ describe('standalone cloud editor', () => {
     expect(requests.some(r => r.path.includes('/snapshot'))).toBe(false);
   });
 
+  it('hides the general comment form only while annotating', async () => {
+    setup();
+    fireEvent.click(await screen.findByTestId('cloud-annotate-toggle'));
+    await screen.findByText('Review this');
+    expect(screen.queryByPlaceholderText('Add a comment…')).toBeNull();
+    fireEvent.click(screen.getByTestId('cloud-annotate-toggle'));
+    expect(screen.getByPlaceholderText('Add a comment…')).toBeTruthy();
+  });
+
+  it('keeps the visual selection, iframe and panel mounted across a local snapshot', async () => {
+    const { preview, requests } = setup();
+    preview('<h1 id="title">Before</h1>');
+    fireEvent.click(await screen.findByRole('button', { name: 'Visual Edit' }));
+    const frame = await screen.findByTitle('Preview') as HTMLIFrameElement;
+    const panel = screen.getByTestId('cloud-visual-edit-panel');
+    const doc = frame.contentDocument!;
+    Object.defineProperty(doc, 'URL', { value: 'about:srcdoc' });
+    doc.body.innerHTML = '<h1 id="title">Before</h1>';
+    fireEvent.load(frame);
+    fireEvent.click(doc.getElementById('title')!);
+    fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'After' } });
+    click('Save');
+    await waitFor(() => expect(screen.queryByTestId('cloud-visual-dirty-badge')).toBeNull());
+    expect(requests.find(r => r.path === base + '/snapshot')?.body.source).toBe('visual');
+    expect(frame.isConnected && panel.isConnected).toBe(true);
+    expect(screen.getByDisplayValue('After')).toBeTruthy();
+    expect(requests.filter(r => r.path.startsWith(base + '/file?'))).toHaveLength(1);
+  });
+
   it('keeps the Pilot answer and draft while a remote revision waits for its manifest', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     const { advance, requests } = setup({}, '/projects/p', 'en', {}, { workspaceMemberId: 'm', pilotEnabled: true });
@@ -261,8 +292,10 @@ describe('standalone cloud editor', () => {
     let release!: () => void;
     advance(new Promise<void>(resolve => { release = resolve; }));
     await act(() => vi.advanceTimersByTimeAsync(2500));
-    expect(screen.queryByRole('button', { name: 'AI · Ask' })).toBeNull();
+    expect(ask().value).toBe('Next question');
+    expect(screen.getByTitle('Preview').getAttribute('srcdoc')).toContain('content v2');
     await act(async () => { release(); });
+    expect((await screen.findByTitle('Preview')).getAttribute('srcdoc')).toContain('content v3');
     await screen.findByRole('button', { name: 'AI · Ask' });
     expect(screen.getByText('Try a two-column layout.')).toBeTruthy();
     expect(ask().value).toBe('Next question');

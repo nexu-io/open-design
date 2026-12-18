@@ -39,6 +39,8 @@ export interface DesignCloudSessionState {
   activeViewers?: Viewers;
   /** Last loaded manifest. Compare its revision with headRevision before using it. */
   project: DesignProjectDetail | null;
+  /** Identifies the loaded document. Live visual edits survive their own snapshot. */
+  documentRevision?: string;
   headRevision: string | null;
   currentVersionId: string | null;
   remoteHeadRevision: string | null;
@@ -63,6 +65,9 @@ export interface DesignCloudControllerOptions {
     hasUnsavedChanges: boolean;
   }) => void;
   onStateChange?: (state: DesignCloudSessionState) => void;
+  /** Keep the editable base pinned until a matching remote manifest is available. */
+  loadRemoteProject?: () => Promise<DesignProjectDetail>;
+  onManifestError?: (error: unknown) => void;
   onPollError?: (error: unknown) => void;
   onAccessDenied?: (error: DesignCloudApiError) => void;
 }
@@ -78,6 +83,8 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
   let viewingFile: string | undefined;
   let disposed = false;
   let mutating = false;
+  let loadingRevision: string | undefined;
+  let manifestFailed = false;
   let edits = 0;
   let retry: { key: string; requestId: string } | undefined;
   let initializing: Promise<DesignCloudSessionState> | undefined;
@@ -95,6 +102,16 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
     return remote;
   }
 
+  // A manifest and a state read can straddle a permission change. Neither may
+  // re-grant a capability already denied by the other.
+  function sharedCapabilities(project: DesignProjectDetail, current: DesignProjectState['capabilities']) {
+    const capabilities = { ...project.capabilities };
+    for (const key of Object.keys(capabilities) as (keyof typeof capabilities)[]) {
+      capabilities[key] = capabilities[key] && current[key] === true;
+    }
+    return capabilities;
+  }
+
   function initialize() {
     if (disposed) return Promise.reject(new Error('Project session disposed'));
     if (state.project) return Promise.resolve(state);
@@ -104,13 +121,9 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
           throw new Error('Project scope mismatch');
         }
         scopedState(remote);
-        // These reads run in parallel. Neither response proves it saw a later permission change.
-        const capabilities = { ...project.capabilities };
-        for (const key of Object.keys(capabilities) as (keyof typeof capabilities)[]) {
-          capabilities[key] = capabilities[key] && remote.capabilities[key] === true;
-        }
+        const capabilities = sharedCapabilities(project, remote.capabilities);
         update({
-          project, projectMode: project.projectMode, headRevision: project.headRevision,
+          project, documentRevision: project.headRevision, projectMode: project.projectMode, headRevision: project.headRevision,
           currentVersionId: project.currentVersionId, remoteHeadRevision: project.headRevision,
           capabilities, activeViewers: remote.activeViewers ?? [],
         });
@@ -125,23 +138,56 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
     if (disposed || !previousRevision || !remoteHeadRevision) return;
     if (BigInt(nextState.headRevision) < BigInt(remoteHeadRevision)) return;
     const changed = previousRevision !== nextState.headRevision;
-    const notify = changed && (!hasUnsavedChanges || remoteHeadRevision !== nextState.headRevision);
+    const waiting = changed && !!options.loadRemoteProject;
+    const notify = changed && (remoteHeadRevision !== nextState.headRevision ||
+      (!hasUnsavedChanges && loadingRevision !== nextState.headRevision));
     const projectMode = nextState.projectMode ?? state.projectMode;
     const keys = Object.keys(nextState.capabilities) as (keyof DesignProjectState['capabilities'])[];
     // Avoid a React update every 2.5 seconds when the editor state is unchanged.
     if (!notify && state.accessDenied === null && nextState.headRevision === remoteHeadRevision &&
         projectMode === state.projectMode && sameViewers(state.activeViewers, nextState.activeViewers) &&
-        (hasUnsavedChanges || nextState.currentVersionId === state.currentVersionId) &&
+        (hasUnsavedChanges || waiting || nextState.currentVersionId === state.currentVersionId) &&
         keys.every(key => state.capabilities?.[key] === nextState.capabilities[key])) return;
     update({
       accessDenied: null,
       capabilities: nextState.capabilities, projectMode, activeViewers: nextState.activeViewers ?? [],
       remoteHeadRevision: nextState.headRevision,
-      ...(!hasUnsavedChanges && {
+      ...(!hasUnsavedChanges && !waiting && {
+        ...(changed && { documentRevision: nextState.headRevision }),
         headRevision: nextState.headRevision, currentVersionId: nextState.currentVersionId,
       }),
     });
     if (notify) options.onRemoteRevisionChange?.({ previousRevision, nextState, hasUnsavedChanges });
+    if (!notify || hasUnsavedChanges || !options.loadRemoteProject) return;
+    const revision = nextState.headRevision;
+    loadingRevision = revision;
+    void options.loadRemoteProject().then(project => {
+      if (disposed || state.accessDenied || !state.capabilities ||
+          state.remoteHeadRevision !== revision || state.headRevision === revision) return;
+      if (project.workspaceId !== client.workspaceId || project.projectId !== projectId) {
+        throw new Error('Project scope mismatch');
+      }
+      if (project.headRevision !== revision) return; // Reconcile on the next regular poll.
+      update({
+        capabilities: sharedCapabilities(project, state.capabilities),
+        projectMode: state.projectMode === 'archived' ? 'archived' : project.projectMode,
+        // A draft started during the read still belongs to the previous revision.
+        ...(!state.hasUnsavedChanges && !mutating && {
+          project, headRevision: revision, documentRevision: revision, currentVersionId: project.currentVersionId,
+        }),
+      });
+    }).catch(error => {
+      if (disposed || state.remoteHeadRevision !== revision || state.headRevision === revision) return;
+      restrictOnDenial(error);
+      if (!state.accessDenied && state.hasUnsavedChanges) return;
+      // The error view retries with a fresh controller. A successful state
+      // poll must not restart this failed read or clear a manifest denial.
+      manifestFailed = true;
+      stopPolling();
+      if (!state.accessDenied) options.onManifestError?.(error);
+    }).finally(() => {
+      if (loadingRevision === revision) loadingRevision = undefined;
+    });
   }
 
   function cancelPoll() {
@@ -171,7 +217,7 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
   }
 
   function pollNow(): Promise<void> {
-    if (disposed || mutating || !state.project) return Promise.resolve();
+    if (disposed || manifestFailed || mutating || !state.project) return Promise.resolve();
     if (poll) return poll.promise;
     const controller = new AbortController();
     const promise = readState(controller.signal)
@@ -197,7 +243,7 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
   }
 
   function startPolling() {
-    if (disposed || timer !== undefined) return;
+    if (disposed || manifestFailed || timer !== undefined) return;
     timer = setInterval(tick, pollIntervalMs);
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', refreshOnReturn);
     if (typeof window !== 'undefined') window.addEventListener('focus', refreshOnReturn);
@@ -246,6 +292,9 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
     if (!(save ? state.capabilities?.canWrite : state.capabilities?.canRestoreVersion)) {
       throw new Error('Project is read-only for this operation');
     }
+    if (!save && state.remoteHeadRevision !== state.headRevision) {
+      throw new Error('Cannot restore while a newer revision is pending');
+    }
     if (mutating) throw new Error('Project mutation already in progress');
     mutating = true;
     cancelPoll();
@@ -276,6 +325,7 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
       const { revision, versionId, version } = result;
       update({
         headRevision: revision, remoteHeadRevision: revision, currentVersionId: versionId,
+        ...(save?.source !== 'visual' && { documentRevision: revision }),
         project: {
           ...state.project, headRevision: revision, currentVersionId: versionId,
           filesManifest: version.files_manifest, updatedAt: version.created_at,

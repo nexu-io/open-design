@@ -374,7 +374,6 @@ function ProjectSession({
   const { t, locale } = useI18n();
   const [controller, setController] = useState<DesignCloudProjectController>();
   const [state, setState] = useState<DesignCloudSessionState>();
-  const [detail, setDetail] = useState<DesignProjectDetail>();
   const [error, setError] = useState<SessionError | null>(null);
   const [attempt, retry] = useState(0);
   const discard = useRef(editorCopy[locale][3]);
@@ -407,23 +406,13 @@ function ProjectSession({
           void refreshSession();
         }
       },
-      onRemoteRevisionChange: ({ hasUnsavedChanges, nextState }) => {
-        if (hasUnsavedChanges) return;
-        // Only a clean remote advance needs a new manifest. Local commits return their own.
-        void client.getProject(projectId).then(next => {
-          if (!live || session.getState().headRevision !== nextState.headRevision) return;
-          if (next.headRevision === nextState.headRevision) setDetail(next);
-          else void session.pollNow();
-        }, cause => {
-          if (live && session.getState().headRevision === nextState.headRevision) {
-            setError(classifySessionError(cause));
-          }
-        });
+      loadRemoteProject: (): Promise<DesignProjectDetail> => client.getProject(projectId),
+      onManifestError: cause => {
+        if (live) setError(classifySessionError(cause));
       },
     });
     setController(session);
     setState(undefined);
-    setDetail(undefined);
     setError(null);
     void session.initialize().then(() => {
       if (live) session.startPolling();
@@ -458,7 +447,7 @@ function ProjectSession({
     navigate({ kind: 'home', view: 'projects' });
   };
 
-  const project = detail && detail.headRevision === state?.headRevision ? detail : state?.project;
+  const project = state?.project;
   if (error === 'denied') return <div className={styles.state} role="alert" data-testid="cloud-access-denied-view">
     {editorCopy[locale][5]}
     <Button type="button" onClick={() => {
@@ -477,20 +466,18 @@ function ProjectSession({
     projectMode: state.projectMode ?? project.projectMode };
   return <CloudPilotSession enabled={pilotEnabled} client={client} project={current}
     onRunCompleted={() => { void controller.pollNow(); }}>
-    {/* A clean poll advances the revision before the matching manifest arrives. */}
-    {project.headRevision !== state.headRevision ? <div className={styles.state} role="status">{t('common.loading')}</div> :
-      <CloudProjectSessionBody controller={controller} state={state} fileName={activeFile}
-        onSelectFile={setActiveFile} source={showSource} onSourceChange={setShowSource}
-        projectAuthorizationKey={projectAuthorizationKey}
-        onLeaveRevoked={leaveToProjects}
-        onReload={() => { if (!controller.hasUnsavedChanges || window.confirm(discard.current)) retry(n => n + 1); }}
-        cloud={{
-          client, project: current, onForkSuccess: openProject,
-          onVisibilityChange: updated => setVisibility(updated.visibility),
-          workspaceReadOnly: readOnlyState.readOnly,
-          workspaceBillingFrozen: readOnlyState.billingFrozen,
-          canManageBilling: readOnlyState.canManageBilling,
-          workspaceBillingUrl: readOnlyState.billingUrl,
-        }} />}
+    <CloudProjectSessionBody controller={controller} state={state} fileName={activeFile}
+      onSelectFile={setActiveFile} source={showSource} onSourceChange={setShowSource}
+      projectAuthorizationKey={projectAuthorizationKey}
+      onLeaveRevoked={leaveToProjects}
+      onReload={() => { if (!controller.hasUnsavedChanges || window.confirm(discard.current)) retry(n => n + 1); }}
+      cloud={{
+        client, project: current, onForkSuccess: openProject,
+        onVisibilityChange: updated => setVisibility(updated.visibility),
+        workspaceReadOnly: readOnlyState.readOnly,
+        workspaceBillingFrozen: readOnlyState.billingFrozen,
+        canManageBilling: readOnlyState.canManageBilling,
+        workspaceBillingUrl: readOnlyState.billingUrl,
+      }} />
   </CloudPilotSession>;
 }

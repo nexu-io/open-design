@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { hashed } from '../helpers/chat-mirror-cascade';
 import { CloudDocument } from '../../src/components/cloud/CloudDocument';
+import styles from '../../src/components/cloud/CloudEditor.module.css';
 import { I18nProvider } from '../../src/i18n';
 import {
   DesignCloudApiError,
@@ -644,7 +648,12 @@ describe('CloudDocument visual editing (WP2)', () => {
     const composer = await screen.findByTestId('cloud-annotate-composer');
     expect(composer).toBeTruthy();
     fireEvent.change(screen.getByLabelText('New canvas comment'), { target: { value: 'Enlarge hero title' } });
+    // A late iframe load re-describes the same element during PNG capture.
+    let finishCapture!: (png: string) => void;
+    capturePreview.mockReturnValueOnce(new Promise<string>(resolve => { finishCapture = resolve; }));
     fireEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+    fireEvent.load(iframe);
+    await act(async () => finishCapture('data:image/png;base64,iVBORw0KGgo='));
     await waitFor(() => expect(h.comments.save).toHaveBeenCalledTimes(1));
     expect(capturePreview).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('cloud-annotate-composer')).toBeNull();
@@ -671,9 +680,21 @@ describe('CloudDocument visual editing (WP2)', () => {
     // Composer stays hidden while actively dragging (zero layout shift!)
     expect(screen.queryByTestId('cloud-annotate-composer')).toBeNull();
     fireEvent.pointerUp(svg, { clientX: 250, clientY: 180, pointerId: 1 });
+    // OPEND-7723: model the light-theme ghost ink restored by cloud-ui.css's later
+    // revert-layer reset. jsdom does not apply cascade layers.
+    const css = readFileSync(resolve(__dirname, '../../src/components/cloud/CloudEditor.module.css'), 'utf8');
+    render(<style>{hashed(css, styles) + '\nbutton[data-odui-component] { color: #121212; }'}</style>);
+    const tools = screen.getByTestId('cloud-annotate-toolbar').querySelectorAll('button');
+    expect(tools).toHaveLength(4);
+    for (const tool of tools) expect(getComputedStyle(tool).color).toBe('rgb(255, 255, 255)');
+    expect(getComputedStyle(screen.getByRole('button', { name: 'Box' })).backgroundColor)
+      .not.toBe(getComputedStyle(screen.getByRole('button', { name: 'Draw' })).backgroundColor);
+    expect(screen.getByLabelText('New canvas comment')).toHaveValue('');
     fireEvent.change(await screen.findByLabelText('New canvas comment'), { target: { value: 'Tighten card padding' } });
     fireEvent.click(screen.getByRole('button', { name: 'Post comment' }));
     await waitFor(() => expect(h.comments.save).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId('cloud-annotate-composer')).toBeNull();
+    expect(screen.queryByText('Clear mark')).toBeNull();
     expect((h.comments.save as ReturnType<typeof vi.fn>).mock.calls[1]![5]).toMatchObject({
       previewDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
       anchorExtra: expect.objectContaining({
@@ -694,9 +715,12 @@ describe('CloudDocument visual editing (WP2)', () => {
     expect(screen.queryByTestId('cloud-annotate-composer')).toBeNull();
     fireEvent.pointerMove(penSvg, { clientX: 160, clientY: 180, pointerId: 2 });
     fireEvent.pointerUp(penSvg, { clientX: 160, clientY: 180, pointerId: 2 });
+    expect(screen.getByLabelText('New canvas comment')).toHaveValue('');
     fireEvent.change(await screen.findByLabelText('New canvas comment'), { target: { value: 'Align logo curve' } });
     fireEvent.click(screen.getByRole('button', { name: 'Post comment' }));
     await waitFor(() => expect(h.comments.save).toHaveBeenCalledTimes(3));
+    expect(screen.queryByTestId('cloud-annotate-composer')).toBeNull();
+    expect(screen.queryByText('Clear mark')).toBeNull();
     const penOpts = (h.comments.save as ReturnType<typeof vi.fn>).mock.calls[2]![5];
     expect(penOpts.previewDataUrl).toBeUndefined();
     expect(penOpts.anchorExtra.annotation.marks).toHaveLength(1);

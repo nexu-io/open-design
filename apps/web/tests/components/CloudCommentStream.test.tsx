@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useEffect, useRef, useState } from 'react';
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CloudCommentStream } from '../../src/comments/CloudCommentStream';
 import { CloudComments } from '../../src/comments/CloudComments';
@@ -42,6 +42,41 @@ function makeRow(overrides: Partial<DesignCommentRecord> = {}): DesignCommentRec
 }
 
 describe('CloudCommentStream & container-scoped CloudComments (WP3)', () => {
+  it('keeps card actions usable with single and multiple AI selections, including edits during annotation', async () => {
+    const rows = [makeRow(), makeRow({ commentId: 'c-2', status: 'pending_review' })];
+    const client = {
+      workspaceId: 'ws-1', listComments: vi.fn().mockResolvedValue(rows), createComment: vi.fn(),
+      updateComment: vi.fn().mockResolvedValue({ ...rows[0], body: 'Edited' }), deleteComment: vi.fn(),
+    };
+    function Harness({ annotateMode = false }: { annotateMode?: boolean }) {
+      const comments = useCloudComments({ client, projectId: 'proj-1', canComment: true });
+      return <I18nProvider initial="en"><CloudCommentStream comments={comments} workspaceId="ws-1"
+        projectId="proj-1" headRevision="2" canWrite annotateMode={annotateMode} /></I18nProvider>;
+    }
+    const { rerender } = render(<Harness />);
+    fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'Unsent draft' } });
+    rerender(<Harness annotateMode />);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    const first = within(screen.getByTestId('cloud-comment-card-c-1'));
+    const second = within(screen.getByTestId('cloud-comment-card-c-2'));
+    for (const card of [first, second]) {
+      fireEvent.click(card.getByRole('checkbox'));
+      expect(card.getByRole('checkbox')).toBeChecked();
+      for (const name of ['Edit', 'Resolve', 'Delete']) {
+        expect(card.getByRole('button', { name })).toBeEnabled();
+      }
+    }
+    expect(second.getByRole('button', { name: 'Reopen' })).toBeEnabled();
+    fireEvent.click(first.getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Edited' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Edited');
+    expect(client.updateComment).toHaveBeenCalledWith('proj-1', 'c-1', { body: 'Edited' });
+    expect(screen.queryByRole('textbox')).toBeNull();
+    rerender(<Harness />);
+    expect(screen.getByRole('textbox')).toHaveValue('Unsent draft');
+  });
+
   it('renders preview thumbnails, stale/broken-anchor badges, Close button, filter switching without lockout, and batch AI handoff', async () => {
     const row1 = makeRow({ commentId: 'c-1', body: 'Make hero bolder' });
     const row2 = makeRow({
