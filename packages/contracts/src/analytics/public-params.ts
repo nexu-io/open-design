@@ -186,6 +186,21 @@ export const ANALYTICS_HEADER_MCP_SESSION_ID =
 //   `installationId` is the anonymous id Langfuse and PostHog both key
 //   off of. Echoed when present so the web client uses the same anonymous
 //   identity PostHog already saw on prior runs.
+export interface WebLensPublicConfig {
+  readonly app: string;
+  readonly environment: string;
+  readonly release?: string;
+  readonly scopeId?: string;
+  readonly tracker?: {
+    readonly spmA: string;
+    readonly endpoint?: string;
+  };
+  readonly monitor?: {
+    readonly dsn: string;
+    readonly tracesSampleRate?: number;
+  };
+}
+
 export interface AnalyticsConfigResponse {
   enabled: boolean;
   env: string;
@@ -197,5 +212,10 @@ export interface AnalyticsConfigResponse {
    * `'browser'`: browser owns its anonymous identity locally (cloud mode) and skips the daemon hold.
    */
   identityMode?: 'daemon' | 'browser';
+  /**
+   * Browser-safe `@powerformer/lens/web` public configuration served by `cloud-api`.
+   * Omitted by the local daemon / desktop runtime so Lens stays a zero-cost no-op locally.
+   */
+  lens?: WebLensPublicConfig;
   inputAggregation?: import('./input-aggregation.js').InputAggregationTrial | null;
 }

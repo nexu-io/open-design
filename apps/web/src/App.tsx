@@ -1,6 +1,8 @@
 import { workbenchHost } from './platform/hosted-runtime';
 import { designLoginUrl } from './providers/design-cloud-client';
 import { useCloudWorkspaceSession } from './components/cloud/useCloudWorkspaceSession';
+import { CloudErrorBoundary } from './components/CloudErrorBoundary';
+import { syncCloudAuthSession, syncCloudLensContext } from './analytics/cloud-lens';
 import { ReferralEntryProvider } from './components/ReferralEntry';
 import { WorkspaceRemovalBoundary } from './components/WorkspaceRemovalBoundary';
 import { homeAutoSendIdentity, type HomeRequestConcurrencyRejection } from './runtime/home-auto-send-identity';
@@ -997,6 +999,58 @@ export function BrowserApp() {
   const { runtime, failed, workspaceRevoked, recovering, refresh, select, logout } = useCloudWorkspaceSession({
     shouldHoldRevokedWorkspace: () => holdRevokedDraft.current,
   });
+  useEffect(() => {
+    if (!runtime) return;
+    const host = workbenchHost();
+    const shellMode = host ? 'od-platform' : 'standalone';
+    if (!runtime.session.authenticated) {
+      syncCloudLensContext({
+        workspaceId: null,
+        workspaceRole: null,
+        authMode: runtime.session.mode,
+        hostKind: 'web',
+        shellMode,
+      });
+      syncCloudAuthSession({
+        authenticated: false,
+        mode: runtime.session.mode,
+      });
+      return;
+    }
+    let hostUserId: string | null = null;
+    if (host) {
+      try {
+        const account = host.snapshot().account;
+        if (account.state === 'signed-in') {
+          hostUserId = account.user?.id?.trim() || null;
+        }
+      } catch {
+        // Host mount may have been revoked; ignore best-effort read.
+      }
+    }
+    syncCloudLensContext({
+      workspaceId: runtime.context?.workspaceId ?? null,
+      workspaceRole: runtime.context?.role ?? null,
+      authMode: runtime.session.mode,
+      hostKind: 'web',
+      shellMode,
+    });
+    syncCloudAuthSession({
+      authenticated: true,
+      mode: runtime.session.mode,
+      credentialRevision: runtime.session.credentialRevision ?? null,
+      hostUserId,
+      resolveAppUserId:
+        runtime.session.mode === 'oidc' && !hostUserId
+          ? async () => {
+              const status = await fetchVelaLoginStatus();
+              return isAmrSessionAuthenticated(status)
+                ? status?.user?.id?.trim() || null
+                : null;
+            }
+          : undefined,
+    });
+  }, [runtime]);
   if (failed) return <div role="alert">{t('designs.statusRefreshFailed')} <Button onClick={() => void refresh()}>{t('preview.retry')}</Button></div>;
   if (runtime === undefined) return <div className="od-loading-shell">{t('common.loading')}</div>;
   if (!runtime) return <App />;
@@ -1015,12 +1069,13 @@ export function BrowserApp() {
       <Button onClick={() => void refresh()}>{t('preview.retry')}</Button></div>;
   }
   const member = session.mode === 'oidc' ? context.workspaceMemberId : undefined;
-  return <Suspense fallback={<div className="od-loading-shell">{t('common.loading')}</div>}>
-    <CloudWorkspace key={JSON.stringify([session.credentialRevision, context.workspaceId, member])}
+  const workspaceKey = JSON.stringify([session.credentialRevision, context.workspaceId, member]);
+  return <CloudErrorBoundary key={workspaceKey}><Suspense fallback={<div className="od-loading-shell">{t('common.loading')}</div>}>
+    <CloudWorkspace key={workspaceKey}
       context={context} workspaceMemberId={member} select={select} logout={logout} refreshSession={refresh}
       workspaceRevoked={workspaceRevoked} onUnsavedDraftChange={onUnsavedDraftChange}
       pilotEnabled={session.mode === 'oidc' && session.pilotEnabled === true} />
-  </Suspense>;
+  </Suspense></CloudErrorBoundary>;
 }
 
 export function App() {

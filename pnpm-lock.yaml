@@ -86,7 +86,7 @@ importers:
         version: 1.29.0(zod@4.4.2)
       '@powerformer/lens':
         specifier: 0.1.7
-        version: 0.1.7(@opentelemetry/api@1.9.1)(prom-client@15.1.3)
+        version: 0.1.7(@opentelemetry/api@1.9.1)(@sentry/browser@11.28.0)(prom-client@15.1.3)
       '@sentry/node':
         specifier: 11.28.0
         version: 11.28.0(rollup@4.60.2)
@@ -385,6 +385,12 @@ importers:
       '@opendesignai/shell-sdk':
         specifier: 0.1.0-alpha.2
         version: 0.1.0-alpha.2(@types/react@18.3.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@powerformer/lens':
+        specifier: 0.1.7
+        version: 0.1.7(@opentelemetry/api@1.9.1)(@sentry/browser@11.28.0)(prom-client@15.1.3)
+      '@sentry/browser':
+        specifier: 11.28.0
+        version: 11.28.0
       '@xterm/addon-fit':
         specifier: 0.10.0
         version: 0.10.0(@xterm/xterm@5.5.0)
@@ -3397,6 +3403,14 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@sentry/browser-utils@11.28.0':
+    resolution: {integrity: sha512-Ssl76m9cCySva3sttNfcWuQPkmHfxmoBG00TIjpcaCpak5+tGnTGy4/DPv+oEYTpf/zY+qL7gQM4GMtnu/gjxQ==}
+    engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
+
+  '@sentry/browser@11.28.0':
+    resolution: {integrity: sha512-La2/5PsuLGPXgcAqzUGnp5W1eqItLIUVLGBMQQIpiJPHa6sapbFgqjD6nnuqBcsYfD4pAEuYEy9pjs6H38ZNXw==}
+    engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
+
   '@sentry/bundler-plugins@11.28.0':
     resolution: {integrity: sha512-wY5j8HxVQAx1q/h5oe7vboaC18RU9UdG7ZN2pTMb1eTKr1u5RbWOIDPvX5E2CiFqWm4+/JfDoe1bbaL23F4z9g==}
     engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
@@ -3417,6 +3431,10 @@ packages:
     resolution: {integrity: sha512-IebFgw19/TPNorKvUY9GFjwTnKt5nSbgoc9qJLmsKIBMwMpQrCCN4JTjA/lG0hGCZarNPDrtRiqxBH/uxVsUUg==}
     engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
 
+  '@sentry/feedback@11.28.0':
+    resolution: {integrity: sha512-QSsFcF6zoc23aApHa+TrjW6ttMqY319IKXzbXOhx0qvFIdXAICZ6BR+EzbNQvFLcxAj7lNmhGxpU6eX7pKxLEg==}
+    engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
+
   '@sentry/node@11.28.0':
     resolution: {integrity: sha512-mvlrXL09P2spTpK/n0S+8Qr85qxBsKPiWPhhbYvGnJZnNCt65hKHqvFq7fg074Joy905E6CjE4+USZ1WRApEIA==}
     engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
@@ -3426,6 +3444,14 @@ packages:
     engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
     peerDependencies:
       '@opentelemetry/api': ^1.9.0
+
+  '@sentry/replay-canvas@11.28.0':
+    resolution: {integrity: sha512-4TCzI3kzMJLFTt4iZ/dCLShcppqX5w4O4v7SKMzAafkIA/fDpfRYto9oraiFgdr6nFaDPgiseU0C0PmplZ/Kyg==}
+    engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
+
+  '@sentry/replay@11.28.0':
+    resolution: {integrity: sha512-BSbLtjCdj5H1lqi95TjqeUKqnV5uus4zhiPOZPTpBV9ZPIEOn2uuuRbCQgV4DBoJnJNYxQkvZicYgfyW4S178g==}
+    engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
 
   '@sentry/server-runtime-injection@11.28.0':
     resolution: {integrity: sha512-H5ylLHRdNolYvzbjb4uKnaYiLTpHsZWY5xyHNcM2LOb6IZhV1/PDPUvJtHU10yHJZ1xYmsNL71/xEMHUqcBXbg==}
@@ -9064,11 +9090,12 @@ snapshots:
 
   '@posthog/types@1.374.2': {}
 
-  '@powerformer/lens@0.1.7(@opentelemetry/api@1.9.1)(prom-client@15.1.3)':
+  '@powerformer/lens@0.1.7(@opentelemetry/api@1.9.1)(@sentry/browser@11.28.0)(prom-client@15.1.3)':
     dependencies:
       '@powerformer/tracert': 0.10.2
     optionalDependencies:
       '@opentelemetry/api': 1.9.1
+      '@sentry/browser': 11.28.0
       prom-client: 15.1.3
 
   '@powerformer/tracert@0.10.2':
@@ -9463,6 +9490,21 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@4.60.2':
     optional: true
 
+  '@sentry/browser-utils@11.28.0':
+    dependencies:
+      '@sentry/conventions': 0.38.0
+      '@sentry/core': 11.28.0
+      web-vitals: 6.2.3
+
+  '@sentry/browser@11.28.0':
+    dependencies:
+      '@sentry/browser-utils': 11.28.0
+      '@sentry/conventions': 0.38.0
+      '@sentry/core': 11.28.0
+      '@sentry/feedback': 11.28.0
+      '@sentry/replay': 11.28.0
+      '@sentry/replay-canvas': 11.28.0
+
   '@sentry/bundler-plugins@11.28.0(rollup@4.60.2)':
     dependencies:
       '@sentry/core': 11.28.0
@@ -9478,6 +9520,10 @@ snapshots:
   '@sentry/core@11.28.0':
     dependencies:
       '@sentry/conventions': 0.38.0
+
+  '@sentry/feedback@11.28.0':
+    dependencies:
+      '@sentry/core': 11.28.0
 
   '@sentry/node@11.28.0(rollup@4.60.2)':
     dependencies:
@@ -9496,6 +9542,17 @@ snapshots:
     dependencies:
       '@opentelemetry/api': 1.9.1
       '@sentry/conventions': 0.38.0
+      '@sentry/core': 11.28.0
+
+  '@sentry/replay-canvas@11.28.0':
+    dependencies:
+      '@sentry/browser-utils': 11.28.0
+      '@sentry/core': 11.28.0
+      '@sentry/replay': 11.28.0
+
+  '@sentry/replay@11.28.0':
+    dependencies:
+      '@sentry/browser-utils': 11.28.0
       '@sentry/core': 11.28.0
 
   '@sentry/server-runtime-injection@11.28.0':

@@ -2,6 +2,8 @@ import {
   hostedResourceUrl, installWorkbenchHost,
   type WorkbenchFrameElement, type WorkbenchHost,
 } from '../src/platform/hosted-runtime';
+import { getCloudTraceHeaderOptions } from '../src/analytics/cloud-lens';
+import { wrapHostedCloudFetch } from '../src/analytics/cloud-trace';
 
 function scopedStorage(host: WorkbenchHost, area: 'local' | 'session', initial: string | null): Storage {
   let values = new Map<string, string>();
@@ -28,7 +30,22 @@ function scopedStorage(host: WorkbenchHost, area: 'local' | 'session', initial: 
 export async function connectFrame(): Promise<WorkbenchHost> {
   const frame = window.frameElement as WorkbenchFrameElement | null;
   if (!frame?.connectWorkbench) throw new Error('OpenDesign is not mounted by the platform shell.');
-  const host = frame.connectWorkbench(window);
+  const rawHost = frame.connectWorkbench(window);
+  // Preserve own property descriptors (notably dynamic getters such as
+  // `rawHost.embedded` that track `?embedded=1` across SPA navigations).
+  const descriptors = Object.getOwnPropertyDescriptors(rawHost);
+  descriptors.fetch = {
+    value: wrapHostedCloudFetch(rawHost.fetch.bind(rawHost), () =>
+      getCloudTraceHeaderOptions({ apiPrefix: rawHost.apiPrefix }),
+    ),
+    enumerable: true,
+    configurable: true,
+    writable: true,
+  };
+  const host: WorkbenchHost = Object.defineProperties(
+    Object.create(Object.getPrototypeOf(rawHost)),
+    descriptors,
+  );
   installWorkbenchHost(host);
   const [local, session] = await Promise.all([host.storage.read('local'), host.storage.read('session')]);
   // The legacy app reads Storage synchronously (including at module init).
