@@ -14288,6 +14288,36 @@ function HtmlViewer({
     }
   }
 
+  // Undo/redo must outlive the inspector. Deleting the selected element clears
+  // the selection, which unmounts `ManualEditPanel`; without a viewer-level
+  // binding the history entry that delete just pushed becomes unreachable.
+  // Inputs keep their native text undo: only shortcuts outside an editable
+  // field are treated as document history.
+  useEffect(() => {
+    if (!manualEditMode) return;
+    function onHistoryShortcut(event: KeyboardEvent) {
+      if (event.isComposing || event.altKey) return;
+      if (!event.metaKey && !event.ctrlKey) return;
+      const key = event.key.toLowerCase();
+      const redo = (key === 'z' && event.shiftKey) || (key === 'y' && !event.shiftKey);
+      const undo = key === 'z' && !event.shiftKey;
+      if (!undo && !redo) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('input, textarea, [contenteditable="true"]')) return;
+      if (undo) {
+        if (manualEditHistory.length === 0) return;
+        event.preventDefault();
+        void undoManualEdit();
+        return;
+      }
+      if (manualEditUndone.length === 0) return;
+      event.preventDefault();
+      void redoManualEdit();
+    }
+    window.addEventListener('keydown', onHistoryShortcut);
+    return () => window.removeEventListener('keydown', onHistoryShortcut);
+  }, [manualEditMode, manualEditHistory.length, manualEditUndone.length]);
+
   // Inspect-mode picker: same `od:comment-target` payload, different sink.
   // The bridge tags the message with a computed-style snapshot so the panel
   // can show real starting values for color / typography / spacing / radius.
@@ -16922,6 +16952,45 @@ function HtmlViewer({
       }}
     />
   ) : null;
+  // Visible whenever edit history exists but the inspector does not — the
+  // delete path clears the selection and takes the panel (and its undo button)
+  // with it. The bar mirrors the shortcuts above so both entry points agree.
+  const manualEditHistoryBar =
+    manualEditMode
+    && !manualEditPanelActive
+    && (manualEditHistory.length > 0 || manualEditUndone.length > 0) ? (
+      <div
+        className="manual-edit-history-bar"
+        data-testid="manual-edit-history-bar"
+      >
+        <button
+          type="button"
+          className="manual-edit-history-btn"
+          data-testid="manual-edit-history-undo"
+          aria-label={t('manualEdit.undo')}
+          title={t('manualEdit.undo')}
+          disabled={manualEditSaving || manualEditHistory.length === 0}
+          onClick={() => {
+            void undoManualEdit();
+          }}
+        >
+          <Icon name="undo" size={15} />
+        </button>
+        <button
+          type="button"
+          className="manual-edit-history-btn"
+          data-testid="manual-edit-history-redo"
+          aria-label={t('manualEdit.redo')}
+          title={t('manualEdit.redo')}
+          disabled={manualEditSaving || manualEditUndone.length === 0}
+          onClick={() => {
+            void redoManualEdit();
+          }}
+        >
+          <Icon name="redo" size={15} />
+        </button>
+      </div>
+    ) : null;
   const manualEditHoverAffordance =
     manualEditMode &&
     manualEditHoverTarget &&
@@ -18130,6 +18199,7 @@ function HtmlViewer({
             onMouseLeave={manualEditMode ? clearManualEditHover : undefined}
           >
             {manualEditPanel}
+            {manualEditHistoryBar}
             {manualEditHoverAffordance}
             {showDeckThumbnailRail && !deckThumbnailsCollapsed ? (
               <DeckThumbnailRail

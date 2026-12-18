@@ -683,6 +683,28 @@
   height: auto;
 }
 
+/* Undo/redo stays reachable after the inspector unmounts — deleting the
+   selected element clears the selection, and the panel used to take the only
+   history controls with it. */
+.manual-edit-workspace > .manual-edit-history-bar {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: var(--stroke-thin) solid var(--border);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--bg-panel) 94%, transparent);
+  box-shadow: var(--shadow-lg);
+}
+.manual-edit-history-bar .manual-edit-history-btn {
+  width: 32px;
+  height: 32px;
+}
+
 /* Hover affordance: a small "edit params" handle pinned to the hovered
    element so click-to-pin selection stays discoverable without the panel
    chasing the cursor. */
