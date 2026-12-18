@@ -6,6 +6,7 @@ import {
 import styles from './CloudProjectsHome.module.css';
 import type { WorkspaceCollabContext, WorkspaceDirectoryItem } from '@open-design/contracts';
 import { useEffect, useRef, useState } from 'react';
+import { workspaceLabel } from './workspace-label';
 import { useI18n } from '../../i18n';
 import { teamConsoleUrl } from '../EntryNavRail';
 import { cloudDirectory, type useCloudWorkspaceSession } from './useCloudWorkspaceSession';
@@ -39,7 +40,7 @@ export function CloudWorkspaceSwitcher({ context, select, disabled }: {
 
   const base = context.workspaceSettingsUrl;
   const current = items.find(row => row.workspaceId === context.workspaceId);
-  const name = current?.workspaceName || context.workspaceName || t('workspaceSwitcher.title');
+  const name = workspaceLabel(current?.workspaceName || context.workspaceName || '') || t('workspaceSwitcher.title');
 
   function switchTo(value: string) {
     const target = items.find(row => row.workspaceId === value);
@@ -61,7 +62,7 @@ export function CloudWorkspaceSwitcher({ context, select, disabled }: {
       <DropdownContent className={styles.directory}>
         <DropdownRadioGroup value={context.workspaceId} onValueChange={switchTo}>
           {items.map(row => <DropdownRadioItem key={row.workspaceMemberId} value={row.workspaceId}>
-            <bdi>{row.workspaceName}</bdi>
+            <bdi>{workspaceLabel(row.workspaceName)}</bdi>
           </DropdownRadioItem>)}
         </DropdownRadioGroup>
         {base && /^https?:\/\//.test(base) && <>

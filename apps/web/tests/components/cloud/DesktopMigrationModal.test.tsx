@@ -9,7 +9,7 @@ import type { CloudMigrationAdapter } from '../../../src/providers/cloud-migrati
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-function setup(offline = false, onOpenTarget?: (workspaceId: string, projectId: string) => Promise<void>) {
+function setup(offline = false, onOpenTarget?: (workspaceId: string, projectId: string) => Promise<void>, name = 'Mine') {
   const account = { desktopEmail: 'a@example.org', cloudEmail: 'b@example.org', matched: false, localProjectCount: 2 };
   const check = vi.fn().mockResolvedValue(account);
   if (offline) check.mockRejectedValueOnce(new Error());
@@ -20,7 +20,7 @@ function setup(offline = false, onOpenTarget?: (workspaceId: string, projectId: 
       return {
         items: [{ ...first, bucket: 'editable' }, { ...first, id: 'b', bucket: 'external_dir', sizeMb: 1.5 / 1024,
           externalFiles: [{ name: 'index.html', sizeMb: 147 / 1024 ** 2, included: false }] }],
-        workspaces: [{ id: 'w', name: 'Mine', kind: 'personal', description: '' },
+        workspaces: [{ id: 'w', name, kind: 'personal', description: '' },
           { id: 'v', name: 'Locked', kind: 'enterprise_locked', description: '', lockedReason: 'Viewer' }],
         excludedSecretsCount: 1, excludedSecretExamples: ['.env'], oversizedSkippedCount: 2,
       };
@@ -31,7 +31,7 @@ function setup(offline = false, onOpenTarget?: (workspaceId: string, projectId: 
       onProgress?.(50, 'Demo');
       return { ok: !partial, failedIds: partial ? ['b'] : [], uploadedIds: [sourceProjectId],
         migratedItems: [{ ...first, sourceProjectId, id: 'cloud-' + sourceProjectId, editable: true, workspaceId: onOpenTarget ? 'destination' : 'w',
-          sourceLabel: 'Desktop', migratedAt: '', workspaceName: 'Mine' }] };
+          sourceLabel: 'Desktop', migratedAt: '', workspaceName: name }] };
     }),
     setLocalSoftHide: vi.fn().mockResolvedValue(undefined),
     revokeUploadAuth: vi.fn().mockResolvedValue(undefined),
@@ -107,4 +107,52 @@ it('hands a different import destination to the tab-local selector', async () =>
   await screen.findByTestId('migration-open-cloud-b');
   click('open-cloud-b');
   await waitFor(() => expect(open).toHaveBeenCalledWith('destination', 'cloud-b'));
+});
+
+it.each(['99999', '0', '-1', '1.5'])('blocks invalid port %s before retrying', async value => {
+  const { adapter } = setup(true);
+  const input = await screen.findByTestId('migration-port') as HTMLInputElement;
+  fireEvent.change(input, { target: { value } });
+  click('retry');
+  expect(adapter.checkAccountMatch).toHaveBeenCalledTimes(1);
+  expect(input.getAttribute('aria-invalid')).toBe('true');
+  expect(screen.getByText(input.validationMessage)).toBeTruthy();
+  fireEvent.change(input, { target: { value: '43110' } });
+  expect(input.getAttribute('aria-invalid')).not.toBe('true');
+});
+
+it.each(['1', '65535'])('retries only on explicit request for port %s', async value => {
+  const { adapter } = setup(true);
+  const input = await screen.findByTestId('migration-port');
+  fireEvent.change(input, { target: { value } });
+  expect(adapter.checkAccountMatch).toHaveBeenCalledTimes(1);
+  click('retry');
+  await screen.findByTestId('migration-account');
+  expect(adapter.checkAccountMatch).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+  ['Team-Plus（Test）（（US$110.00））', 'Team-Plus（Test）（US$110.00）'],
+  ['Team（Test（（US$110.00））', 'Team（Test（（US$110.00））'],
+  ['Team）（（US$110.00））', 'Team）（（US$110.00））'],
+  ['Team-Plus（Test）（US$110.00））', 'Team-Plus（Test）（US$110.00）'],
+  ['Team-Plus（Test）（US$110.00）', 'Team-Plus（Test）（US$110.00）'],
+  ['Team（Test（US$110.00））', 'Team（Test（US$110.00））'],
+  ['Team（（Test））', 'Team（（Test））'],
+  ['Team（Test））', 'Team（Test））'],
+])('renders the workspace label for %s without changing its destination', async (name, expected) => {
+  const { adapter } = setup(false, undefined, name);
+  await screen.findByTestId('migration-account');
+  click('confirm-account');
+  click('next');
+  await screen.findByTestId('migration-project-b');
+  click('project-b');
+  click('next');
+  expect(get('workspace-w').closest('label')?.querySelector('bdi')?.textContent).toBe(expected);
+  click('upload');
+  const result = await screen.findByTestId('migration-open-cloud-b');
+  expect(result.querySelector('bdi:last-child')?.textContent).toBe(expected);
+  expect(adapter.startMigrationUpload).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: 'w' }));
+  const receipt = await vi.mocked(adapter.startMigrationUpload).mock.results[0]?.value;
+  expect(receipt?.migratedItems?.[0]?.workspaceName).toBe(name);
 });

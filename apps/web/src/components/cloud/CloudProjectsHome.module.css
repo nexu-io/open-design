@@ -184,6 +184,10 @@
 .migration small { color: var(--text-muted); font-size: 13px; }
 .migration section { margin-block: 16px 24px; }
 .migration label { display: flex; gap: 8px; align-items: center; padding-block: 6px; }
+.migration label > span, .migration input[type="number"] { min-width: 0; }
+.migration .portLabel { max-inline-size: 100%; }
+.migration .portLabel > span { flex: none; white-space: nowrap; }
+.migration .portLabel input { inline-size: 10ch; }
 .migration input:is([type="radio"], [type="checkbox"]) { width: auto; margin: 0; flex: none; accent-color: var(--accent); }
 .migration fieldset, .migration legend, .migration label { min-width: 0; max-width: 100%; }
 .migration fieldset { margin: 6px 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }

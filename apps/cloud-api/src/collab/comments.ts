@@ -90,7 +90,7 @@ export async function createComment(deps: CollabDeps, input: ProjectRef & {
       throw new CloudError('PAYLOAD_TOO_LARGE', `Comment anchor exceeds ${MAX_COMMENT_ANCHOR_BYTES} bytes`);
     }
     const previewPng = decodeCommentPreviewDataUrl(input.previewDataUrl);
-    const name = await deps.resolveDisplayName?.(context) ?? context.workspaceMemberId;
+    const name = await deps.resolveDisplayName?.(context) ?? context.displayName ?? context.workspaceMemberId;
     const { rows } = await tx.query<DesignCommentRecord>(
       `INSERT INTO design_project_comments
         (comment_id, project_id, author_app_user_id, author_member_id, author_display_name,

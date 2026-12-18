@@ -296,6 +296,7 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
     initialize, setDirty, saveSnapshot, restoreVersion, startPolling, stopPolling, pollNow,
     revokeAccess: (error: DesignCloudApiError) => { restrictOnDenial(error); },
     getState: () => state,
+    get mutating() { return mutating; },
     get hasUnsavedChanges() { return state.hasUnsavedChanges; },
     readFile: (path: string, opts?: DesignProjectFileOptions) => client.readProjectFile(projectId, path, opts),
     readFileText: (path: string, opts?: DesignProjectFileOptions) => client.readProjectFileText(projectId, path, opts),

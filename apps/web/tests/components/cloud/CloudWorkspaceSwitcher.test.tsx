@@ -6,10 +6,10 @@ import { I18nProvider } from '../../../src/i18n';
 import { workspaceContextFixture } from '../../helpers/workspace-context';
 
 const mount = () => render(<I18nProvider initial="en"><BrowserApp /></I18nProvider>);
-function setup(projects?: (workspace: string) => Promise<Response>) {
+function setup(projects?: (workspace: string) => Promise<Response>, teamName = 'Team') {
   history.replaceState(null, '', '/projects');
   const context = (id: string) => ({
-    ...workspaceContextFixture({ workspaceId: id, workspaceMemberId: 'member-' + id, workspaceName: id,
+    ...workspaceContextFixture({ workspaceId: id, workspaceMemberId: 'member-' + id, workspaceName: id === 'Team' ? teamName : id,
       workspaceType: id === 'Team' ? 'team' : 'personal', workspaceSettingsUrl: 'https://console.test/settings?workspaceId=' + id }),
     authFlow: 'browser_oidc', role: 'owner', permissions: { canInviteMembers: true, canManageMembers: true },
   });
@@ -333,4 +333,18 @@ it('shows loading instead of flashing a file-missing alert while recovering a cl
   expect(denied.textContent).toContain('revoked');
   fireEvent.click(screen.getByRole('button', { name: 'Back to projects' }));
   await screen.findByText('Personal project');
+});
+
+it.each([
+  'Team-Plus（Test）（US$110.00））',
+  'Team-Plus（Test）（（US$110.00））',
+])('corrects %s in the directory and selected option while retaining the workspace ID', async (name) => {
+  setup(undefined, name);
+  mount();
+  const label = 'Team-Plus（Test）（US$110.00）';
+  await openSwitcher();
+  const option = await screen.findByRole('menuitemradio', { name: label });
+  fireEvent.click(option);
+  await screen.findByText('Team project');
+  expect(switcher().textContent).toBe(label);
 });

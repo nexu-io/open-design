@@ -39,6 +39,9 @@ function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/proj
   let revision = 2;
   let detailGate: Promise<void> | undefined;
   let failure = '';
+  let commentPath = file.path;
+  let restoreGate: Promise<void> | undefined;
+  const restoredVersions = new Map<string, string>();
   let stateFailure = 0;
   const project = (): DesignProjectDetail => ({
     projectId: 'p', workspaceId: 'w', projectMode: 'editable', title: 'Demo', entryPath: file.path,
@@ -78,10 +81,15 @@ function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/proj
       case '/api/design/projects/copy/file': return new Response('fork');
       case base + '/comments': return ok([{
         commentId: 'note', projectId: 'p', authorDisplayName: 'Signed author', body: 'Review this',
-        anchor: {}, filePath: file.path, status: 'open', canManage: false,
+        anchor: { selector: '#hero' }, filePath: commentPath, status: 'open', canManage: false,
       }]);
-      case base + '/file': return new Response(url.searchParams.get('filePath') === markdown.path
-        ? '# Heading' : 'content ' + url.searchParams.get('versionId'));
+      case base + '/file': {
+        const path = url.searchParams.get('filePath');
+        const version = url.searchParams.get('versionId') ?? '';
+        if (path === markdown.path) return new Response('# Heading');
+        if (path === 'style.css') return new Response('/* ' + version + ' */');
+        return new Response('content ' + (restoredVersions.get(version) ?? version));
+      }
       case base + '/versions': return ok([revision, 1].map(n => ({
         version_id: 'v' + n, shelf_revision: String(n), files_manifest: [file], label: '', summary: '',
       })));
@@ -98,9 +106,13 @@ function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/proj
             : 410;
           return Response.json({ error: { code: failure, message: failure, retryable: status === 423, applied: false } }, { status });
         }
+        if (url.pathname.endsWith('/restore')) {
+          await restoreGate;
+          restoredVersions.set('v' + (revision + 1), 'v1');
+        }
         revision++;
         return ok({ revision: String(revision), versionId: 'v' + revision,
-          version: { files_manifest: [file], created_at: 'now' }, applied: true });
+          version: { files_manifest: extra.filesManifest ?? [file], created_at: 'now' }, applied: true });
       }
       default: throw new Error('Unexpected request ' + input);
     }
@@ -110,6 +122,8 @@ function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/proj
   const view = render(<I18nProvider initial={locale}><BrowserApp /></I18nProvider>);
   return {
     requests, view,
+    commentOn(path: string) { commentPath = path; },
+    delayRestore(gate: Promise<void>) { restoreGate = gate; },
     fail(code: string) { failure = code; },
     failState(status: number) { stateFailure = status; },
     advance(gate?: Promise<void>) { detailGate = gate; revision++; },
@@ -190,7 +204,10 @@ describe('standalone cloud editor', () => {
     fireEvent.change(screen.getByRole('combobox'), { target: { value: markdown.path } });
     await screen.findByDisplayValue('# Heading');
     fireEvent.change(code(), { target: { value: '# Edited' } });
-    expect((screen.getByRole('combobox') as HTMLSelectElement).disabled).toBe(true);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: file.path } });
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(code().value).toBe('# Edited');
     click('Preview');
     expect(screen.getByTitle('Preview').getAttribute('srcdoc')).toContain('Edited');
     click('Save');
@@ -291,8 +308,85 @@ describe('standalone cloud editor', () => {
     await screen.findByDisplayValue('content v3');
   });
 
+  it('keeps code through preview and confirms before discarding it for another file', async () => {
+    const css = { ...file, path: 'style.css', contentType: 'text/css' };
+    setup({}, '/projects/p', 'en', { filesManifest: [file, css] });
+    await openCode();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    fireEvent.change(code(), { target: { value: 'draft' } });
+    click('Preview');
+    expect(screen.getByTitle('Preview').getAttribute('srcdoc')).toContain('draft');
+    click('Code');
+    const select = screen.getByRole('combobox') as HTMLSelectElement;
+    expect(select.disabled).toBe(false);
+    fireEvent.change(select, { target: { value: css.path } });
+    expect(confirm).toHaveBeenCalledWith('Discard unsaved changes?');
+    expect(select.value).toBe(file.path);
+    expect(code().value).toBe('draft');
+    confirm.mockReturnValue(true);
+    fireEvent.change(select, { target: { value: css.path } });
+    await screen.findByDisplayValue('/* v2 */');
+    expect(select.value).toBe(css.path);
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    fireEvent.change(code(), { target: { value: 'body {}' } });
+    click('Save');
+    await screen.findByDisplayValue('/* v3 */');
+    expect(select.value).toBe(css.path);
+    fireEvent.change(select, { target: { value: file.path } });
+    expect(select.value).toBe(file.path);
+    await screen.findByDisplayValue('content v3');
+    expect(confirm).toHaveBeenCalledTimes(2);
+  });
+
+  it('only leaves the draft for a cross-file comment after confirmation', async () => {
+    const other = { ...file, path: 'other.html' };
+    const { commentOn } = setup({}, '/projects/p', 'en', { filesManifest: [file, other] });
+    commentOn(other.path);
+    await openCode();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    fireEvent.change(code(), { target: { value: 'draft' } });
+    click('Comments');
+    fireEvent.click(await screen.findByRole('button', { name: 'Locate' }));
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(code().value).toBe('draft');
+    confirm.mockReturnValue(true);
+    click('Locate');
+    await screen.findByTitle('Preview');
+    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe(other.path);
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+  });
+
+  it.each(['Code', 'Preview'])('guards history in %s and exits without restoring', async mode => {
+    const { requests } = setup({ canRestoreVersion: false });
+    await openCode();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    fireEvent.change(code(), { target: { value: 'draft' } });
+    click(mode);
+    click('Versions');
+    fireEvent.click(await screen.findByRole('button', { name: 'Version 2' }));
+    expect(confirm).not.toHaveBeenCalled();
+    click('Version 1');
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(button('Version 2').getAttribute('aria-current')).toBe('true');
+    if (mode === 'Code') expect(code().value).toBe('draft');
+    else expect(screen.getByTitle('Preview').getAttribute('srcdoc')).toContain('draft');
+    confirm.mockReturnValue(true);
+    click('Version 1');
+    expect(screen.getByText('Read-only')).toBeTruthy();
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    expect(screen.queryByText('Switch to this version')).toBeNull();
+    if (mode === 'Preview') expect((await screen.findByTitle('Preview')).getAttribute('srcdoc')).toContain('content v1');
+    click('Code');
+    await screen.findByDisplayValue('content v1');
+    expect(code().readOnly).toBe(true);
+    click('Current');
+    await screen.findByDisplayValue('content v2');
+    expect(code().readOnly).toBe(false);
+    expect(requests.some(r => r.path.endsWith('/restore'))).toBe(false);
+  });
+
   it('inspects a pinned version, surfaces collection and restores forward', async () => {
-    const { fail, requests } = setup();
+    const { fail, requests, delayRestore } = setup();
     await openCode();
     click('Versions');
     fireEvent.click(await screen.findByRole('button', { name: 'Version 1' }));
@@ -302,8 +396,16 @@ describe('standalone cloud editor', () => {
     await screen.findByText(/no longer available/);
     expect(code().readOnly).toBe(true);
     fail('');
+    click('Preview');
+    let release!: () => void;
+    delayRestore(new Promise<void>(resolve => { release = resolve; }));
     click('Switch to this version');
-    await screen.findByDisplayValue('content v3');
+    expect((button('Switch to this version') as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => { release(); });
+    click('Code');
+    await screen.findByDisplayValue('content v1');
+    expect(code().readOnly).toBe(false);
+    expect(requests.some(r => r.path.endsWith('versionId=v3'))).toBe(true);
     expect(requests.some(req => req.path === base + '/versions/v1/restore' && req.body.requestId)).toBe(true);
   });
 
