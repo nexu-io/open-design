@@ -1201,7 +1201,8 @@ addPortOptions(addSharedOptions(cli.command("run [app]", "Run apps or the local 
     async (appName: string | undefined, options: CliOptions) => {
       assertSupportedNodeRuntimeForStart();
       if (appName === "platform") {
-        if (options.prod || options.daemonPort != null || options.envFile) {
+        if (options.prod || options.daemonPort != null || options.envFile ||
+            options.namespace != null || options.toolsDevRoot != null || options.json != null) {
           throw new Error("run platform uses disposable fixtures and only supports --platform-root and --web-port");
         }
         return runPlatform(options.platformRoot ?? path.resolve(WORKSPACE_ROOT, "../od-platform"),

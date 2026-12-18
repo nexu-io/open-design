@@ -24,6 +24,17 @@ export function isolateSession(req: IncomingMessage, browserCookie: string, moti
   }
 }
 
+// A frame reload can race the parent's full reload. Never consume
+// connectWorkbench twice, even on a manual child-only refresh.
+export function guardFrameReload(html: string) {
+  const marker = 'src="./frame.tsx"></script>';
+  if (!html.includes(marker)) throw new Error('Missing frame.tsx script marker in shell/frame.html');
+  return html.replace(marker, `>
+    if (window.frameElement?.connectWorkbench) import('/shell/frame.tsx');
+    else if (window.parent !== window) window.parent.location.reload();
+  </script>`);
+}
+
 function designFrame(origin: URL, browserCookie: string, motionCookie: string): Plugin {
   return {
     name: 'design-local-frame',
@@ -43,13 +54,9 @@ function designFrame(origin: URL, browserCookie: string, motionCookie: string): 
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
         res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-        // A frame reload can race the parent's full reload. Never consume
-        // connectWorkbench twice, even on a manual child-only refresh.
-        void readFile(frameHtml, 'utf8').then(html => server.transformIndexHtml('/shell/frame.html',
-          html.replace('src="./frame.tsx"></script>', `>
-            if (window.frameElement?.connectWorkbench) import('/shell/frame.tsx');
-            else if (window.parent !== window) window.parent.location.reload();
-          </script>`))).then(body => res.end(body)).catch(next);
+        void readFile(frameHtml, 'utf8')
+          .then(html => server.transformIndexHtml('/shell/frame.html', guardFrameReload(html)))
+          .then(body => res.end(body)).catch(next);
       });
     },
     handleHotUpdate({ file, server, modules, timestamp }) {

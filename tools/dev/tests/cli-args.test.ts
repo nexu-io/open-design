@@ -53,11 +53,16 @@ describe("tools-dev CLI argument rewriting", () => {
 
   it("keeps platform fixtures separate from daemon configuration", () => {
     const run = (...args: string[]) => spawnSync(process.execPath,
-      ["--import", "tsx", "src/index.ts", "run", "platform", ...args],
+      ["--import", "tsx", "--", "src/index.ts", "run", "platform", ...args],
       { cwd: toolsDevRoot, encoding: "utf8" });
-    const production = run("--prod");
-    assert.equal(production.status, 1);
-    assert.match(production.stderr, /run platform uses disposable fixtures/);
+    for (const args of [
+      ["--prod"], ["--daemon-port", "1234"], ["--env-file", "local.env"],
+      ["--namespace", "demo"], ["--tools-dev-root", "demo"], ["--json"],
+    ]) {
+      const result = run(...args, "--platform-root", "missing-checkout");
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /only supports --platform-root and --web-port/, args.join(" "));
+    }
     const badPort = run("--web-port", "65536");
     assert.equal(badPort.status, 1);
     assert.match(badPort.stderr, /--web-port must be an integer/);
