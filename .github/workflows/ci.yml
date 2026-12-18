@@ -565,6 +565,14 @@ jobs:
       - name: Run UI P0 domain
         run: pnpm -C e2e exec tsx scripts/playwright.ts run-ui-group ${{ matrix.shard }}
 
+      - name: Show UI P0 domain results in the run summary
+        if: ${{ !cancelled() && hashFiles('e2e/ui/reports/results.json') != '' }}
+        continue-on-error: true
+        uses: Mattbusel/throng/actions/test-summary@5fc62f88f474d9072680c1f35a4ecf9566f3611a
+        with:
+          report: e2e/ui/reports/results.json
+          token: ""
+
       - name: Preserve project-runtime domain artifact
         if: ${{ success() && matrix.shard == 'project-runtime' }}
         uses: actions/upload-artifact@v7
