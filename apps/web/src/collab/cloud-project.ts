@@ -5,6 +5,10 @@ export interface CloudProjectContext {
   project: DesignProjectDetail;
   onForkSuccess: (copy: DesignProjectDetail) => void;
   onVisibilityChange?: (project: DesignProjectSummary) => void;
+  workspaceReadOnly?: boolean;
+  workspaceBillingFrozen?: boolean;
+  canManageBilling?: boolean;
+  workspaceBillingUrl?: string;
 }
 
 export function cloudProjectAccess({ capabilities, projectMode }: Pick<DesignProjectSummary, 'capabilities' | 'projectMode'>) {

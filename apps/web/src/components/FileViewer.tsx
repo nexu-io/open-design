@@ -13,6 +13,7 @@ import {
 import { getCloudCommentStreamCopy } from '../comments/cloud-comments-copy';
 import { CloudVersionList } from './cloud/CloudVersionList';
 import { editorCopy } from './cloud/editor-copy';
+import { workspaceReadOnlyCopy, workspaceReadOnlyMessage } from './cloud/workspace-readonly-copy';
 import editorStyles from './cloud/CloudEditor.module.css';
 import type { CloudCommentController } from '../comments/useCloudComments';
 import type { CloudProjectContext } from '../collab/cloud-project';
@@ -20998,6 +20999,16 @@ export function CloudFileViewer(props: CloudEditorProps) {
       {accessRevokedDraft}
       {onLeaveRevoked && <StudioButton size="xs" variant="secondary" type="button" onClick={onLeaveRevoked}>{t('project.backToProjects')}</StudioButton>}
     </div>}
+    {!revoked && !archived && props.cloud.workspaceReadOnly && <div role="status" className={`${editorStyles.row} ${editorStyles.notice}`} data-testid="cloud-editor-readonly-banner">
+      <span>{workspaceReadOnlyMessage(locale, {
+        readOnly: true,
+        billingFrozen: Boolean(props.cloud.workspaceBillingFrozen),
+        canManageBilling: Boolean(props.cloud.canManageBilling),
+      })}</span>
+      {props.cloud.workspaceBillingUrl && <a href={props.cloud.workspaceBillingUrl} target="_blank" rel="noopener noreferrer">
+        {workspaceReadOnlyCopy(locale).manageBilling}
+      </a>}
+    </div>}
     {!revoked && ahead && <div role="alert" className={editorStyles.notice}>{conflict} <StudioButton size="xs" variant="secondary" onClick={onReload}>{t('fileViewer.reload')}</StudioButton></div>}
     {!revoked && state.busy && <div role="alert" className={editorStyles.notice}>{busy}</div>}
     {error && <div role="alert" className={editorStyles.notice}>{error}</div>}
@@ -21086,6 +21097,7 @@ export function CloudFileViewer(props: CloudEditorProps) {
           }}>{format.toUpperCase()}</StudioButton>)}
         {!archived && panel === 'share' && <ShareTab t={t} cloudShare={{
           client, projectId, capabilities, currentRevision: headRevision, currentVersionId,
+          workspaceReadOnly: props.cloud.workspaceReadOnly,
         }} copyShareLink={async url => { await navigator.clipboard.writeText(url); return true; }} />}
       </aside>}
   </CloudStudio>;
