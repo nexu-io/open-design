@@ -3562,6 +3562,7 @@ function footerInputValueIcon(field: InputFieldSpec, value: string): IconName | 
 
 function modelOptionIcon(value: string, label: string): ModelOptionIconSpec {
   const normalized = `${value} ${label}`.toLowerCase();
+  if (value.startsWith('pixelrouter/')) return { label: 'PR', tone: 'router' };
   if (normalized.includes('dall-e')) return { label: 'OpenAI', tone: 'dalle', src: '/model-icons/openai.svg' };
   if (normalized.includes('gpt-image') || normalized.includes('openai') || normalized.includes('sora')) {
     return { label: 'OpenAI', tone: 'openai', src: '/model-icons/openai.svg' };
