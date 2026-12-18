@@ -1,3 +1,4 @@
+import type { AppVersionResponse } from '@open-design/contracts';
 import { allowsMcpManagement, dispatchMcpManagement } from './auth/mcp-routes.js';
 import { createMcpHttp } from './mcp/http.js';
 import type { McpEndpoint } from './mcp/registry.js';
@@ -22,7 +23,7 @@ import { handleProjectExport } from './export/http.js';
 import { AuthError } from './auth/common.js';
 import { authRoutes, type BrowserWorkspaceLookup } from './auth/routes.js';
 import { serveWeb } from './static-web.js';
-import { readiness, type Probes } from './health.js';
+import { readiness, version, type Probes } from './health.js';
 import { previewGuard } from './preview-guard.js';
 import { handlePublicationRequest, handlePublicShareRequest } from './share/http.js';
 import type { ShelfClient } from './shelf/client.js';
@@ -340,6 +341,11 @@ export function createApp(
         return;
       }
       if (mcp && path === '/mcp') return mcp(req, res);
+      if (get && path === '/api/version') {
+        return send(200, { version: {
+          version, channel: 'cloud', packaged: false, platform: process.platform, arch: process.arch,
+        } } satisfies AppVersionResponse);
+      }
       if (get && path === '/api/health/ready') {
         const result = await readiness(probes);
         return send(result.ok ? 200 : 503, result);

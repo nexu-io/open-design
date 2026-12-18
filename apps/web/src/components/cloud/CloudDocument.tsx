@@ -59,6 +59,7 @@ import {
   serializeExcalidrawSketchScene,
 } from '../sketch-model';
 import { CloudVisualEditPanel, type CloudVisualApplyOptions } from './CloudVisualEditPanel';
+import { projectStylesheets, renderPreviewMarkup } from './preview-stylesheets';
 import { assetUrl, usePreviewAssets } from './usePreviewAssets';
 import { editorCopy } from './editor-copy';
 import styles from './CloudEditor.module.css';
@@ -998,7 +999,7 @@ export function CloudDocument(props: Props) {
 }
 
 function CloudImage({ cloud, path, versionId, manifest }: Pick<Props, 'cloud' | 'path' | 'versionId' | 'manifest'>) {
-  const urls = usePreviewAssets(cloud, versionId, manifest, [path]);
+  const urls = usePreviewAssets(cloud, versionId, manifest, [path])?.urls;
   return <img alt={path} src={urls?.get(path)} />;
 }
 
@@ -1078,12 +1079,17 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
     return merged;
   }, [paths, stagedAssets]);
 
-  const assets = collectPreviewAssetPaths(markup, path, paths).filter(name => paths.has(name));
+  const sheets = useMemo(() => projectStylesheets(markup, path, paths), [markup, path, paths]);
+  const assets = useMemo(() => [...new Set([
+    ...collectPreviewAssetPaths(markup, path, paths).filter(name => paths.has(name)),
+    ...sheets.flatMap(sheet => sheet.path ? [sheet.path] : []),
+  ])], [markup, path, paths, sheets]);
   const syncMarkupBeforeAssetsCommit = useCallback(() => {
     // Flush any 60fps live edits into previewMarkup in the same batch before srcDoc reloads.
     onSyncPreviewMarkupRef.current();
   }, []);
-  const urls = usePreviewAssets(cloud, versionId, manifest, assets, syncMarkupBeforeAssetsCommit);
+  const loaded = usePreviewAssets(cloud, versionId, manifest, assets, syncMarkupBeforeAssetsCommit);
+  const urls = loaded?.urls;
 
   useEffect(() => () => {
     cleanupListenersRef.current?.();
@@ -1327,12 +1333,10 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
     }
   }, [inspect, selectedSelector, selectedElementId, ensureOutlines]);
 
-  const body = rewriteProjectAssetRefsToRawUrls(
-    markup,
-    path,
-    effectivePaths,
-    name => stagedAssets.get(name)?.dataUrl ?? assetUrl(urls?.get(name)),
-  );
+  const body = useMemo(() => renderPreviewMarkup(markup, sheets, loaded, html =>
+    rewriteProjectAssetRefsToRawUrls(html, path, effectivePaths,
+      name => stagedAssets.get(name)?.dataUrl ?? assetUrl(loaded?.urls.get(name)))),
+  [markup, sheets, loaded, path, effectivePaths, stagedAssets]);
   // The parent may inspect the DOM, but project scripts, forms and nested browsing contexts stay disabled.
   const policy = "default-src 'none'; style-src 'unsafe-inline' blob:; img-src data: blob:; font-src data: blob:; base-uri 'none'";
 
