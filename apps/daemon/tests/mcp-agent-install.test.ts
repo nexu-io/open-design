@@ -28,8 +28,9 @@ describe('agent slug guard', () => {
   it('accepts every documented slug and rejects others', () => {
     for (const s of AGENT_SLUGS) expect(isAgentSlug(s)).toBe(true);
     expect(isAgentSlug('not-an-agent')).toBe(false);
-    expect(AGENT_SLUGS).toHaveLength(17);
+    expect(AGENT_SLUGS).toHaveLength(18);
     expect(isAgentSlug('kiro')).toBe(true);
+    expect(isAgentSlug('omp')).toBe(true);
     expect(isAgentSlug('reasonix')).toBe(true);
     expect(isAgentSlug('raven')).toBe(true);
   });
@@ -143,6 +144,45 @@ describe('JSON-config agents', () => {
       type: 'stdio',
       env: {},
     });
+  });
+
+  it('omp merges a stdio entry into ~/.omp/agent/mcp.json', () => {
+    const plan = planAgentInstall('omp', SPEC, ctx());
+    if (plan.kind !== 'json') throw new Error('expected json');
+    expect(plan.configPath).toBe('/home/u/.omp/agent/mcp.json');
+    expect(plan.keyPath).toEqual(['mcpServers']);
+    expect(plan.serverKey).toBe('open-design');
+    expect(plan.entry).toEqual({
+      command: SPEC.command,
+      args: SPEC.args,
+      type: 'stdio',
+      env: SPEC.env,
+    });
+  });
+
+  it('omp install and removal preserve existing servers and settings', () => {
+    const plan = planAgentInstall('omp', SPEC_NO_ENV, ctx());
+    if (plan.kind !== 'json') throw new Error('expected json');
+    expect(plan.entry).not.toHaveProperty('env');
+    const existing = JSON.stringify({
+      $schema: 'https://raw.githubusercontent.com/can1357/oh-my-pi/main/packages/coding-agent/src/config/mcp-schema.json',
+      mcpServers: {
+        linear: { type: 'http', url: 'https://mcp.linear.app/mcp' },
+      },
+      disabledServers: ['unused'],
+    });
+
+    const installed = JSON.parse(applyJsonInstall(existing, plan));
+    expect(installed.$schema).toBe(JSON.parse(existing).$schema);
+    expect(installed.disabledServers).toEqual(['unused']);
+    expect(installed.mcpServers.linear).toEqual({
+      type: 'http',
+      url: 'https://mcp.linear.app/mcp',
+    });
+    expect(installed.mcpServers['open-design']).toEqual(plan.entry);
+
+    const removed = removeJsonInstall(JSON.stringify(installed), plan);
+    expect(JSON.parse(removed ?? '{}')).toEqual(JSON.parse(existing));
   });
 
   it('raven install and removal preserve existing config and sibling servers', () => {
