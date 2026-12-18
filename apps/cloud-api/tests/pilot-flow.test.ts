@@ -425,6 +425,57 @@ test('writable Pilot pure question without a new Shelf commit does not create a 
     assert.equal(updated!.head_revision, '2');
   });
 
+test('mounted writable Pilot revalidates the source for rw mount and persists the Shelf revision',
+  { skip: !database }, async t => {
+    const sid = randomToken();
+    const checkPlatform: CheckPlatformSource = async binding => binding.sid === sid && binding.writable;
+    const { db, env, projectId, shelf, remote, runtime } = await fixture(t, { writable: true, checkPlatform });
+    const { session } = await platformSessions(db, amr(env).lookup, checkPlatform).exchange({
+      iss: 'od-platform:local:design', sid, sub: 'alice', wid: 'team', mid: 'member',
+      iat: Math.floor(Date.now() / 1000), writable: true, role: 'editor',
+    }, () => {});
+    const input = { ...question, actor: browserPilotCredential(session, 'team'), workspaceId: 'team',
+      expectedMemberId: 'member', projectId };
+    const { shelf_project_id: shelfProjectId } = (await db.query(
+      'SELECT shelf_project_id FROM design_projects WHERE project_id = $1', [projectId])).rows[0]!;
+    await runtime.service.start(input);
+    assert.deepEqual(remote.mountedProjects, [{ shelfProjectId, name: 'design', access: 'rw' }]);
+    const { revision } = await shelf.commit({ projectId: shelfProjectId, requestId: 'edit', baseRevision: '2',
+      puts: [{ path: 'index.html', data: Buffer.from('Edited'), contentType: 'text/html' }] });
+    remote.committedRevisions = { [shelfProjectId]: revision };
+    const done = await runtime.service.get(input);
+    assert.equal(done.state, 'completed');
+    assert.equal(done.revision, revision);
+    assert.deepEqual((await db.query('SELECT source, created_by_member_id FROM design_project_versions WHERE version_id = $1',
+      [done.versionId])).rows, [{ source: 'agent', created_by_member_id: 'member' }]);
+  });
+
+test('mounted builtin tools require live write access and the exact member at attachment',
+  { skip: !database }, async t => {
+    let active = true;
+    const checkPlatform = async () => active;
+    const { db, env, projectId } = await fixture(t, { writable: true, checkPlatform });
+    const sessions = platformSessions(db, amr(env).lookup, checkPlatform);
+    const claims = { iss: 'od-platform:local:design', sid: randomToken(), sub: 'alice', wid: 'team', mid: 'member',
+      iat: Math.floor(Date.now() / 1000), writable: true, role: 'editor' as const };
+    const { session } = await sessions.exchange(claims, () => {});
+    const binding = { credentialKind: 'session', credentialId: session.id, credentialRevision: session.credentialRevision,
+      authUserId: session.authUserId, appUserId: session.appUserId, workspaceId: 'team', workspaceMemberId: 'member',
+      source: 'builtin', tool: 'design_pilot_write', action: 'project.write', projectId } as const;
+    const { bindBuiltinTool } = createDesignIntegration(env, db, undefined, checkPlatform);
+    const allow = () => true;
+    assert.equal(await createDesignIntegration(env, db).bindBuiltinTool(binding, allow).visible(), false);
+    assert.equal(await bindBuiltinTool({ ...binding, workspaceMemberId: 'other' }, allow).visible(), false);
+    assert.equal(await bindBuiltinTool({ ...binding, credentialRevision: 'old' }, allow).visible(), false);
+    const viewer = await sessions.exchange({ ...claims, sid: randomToken(), writable: false, role: 'viewer' }, () => {});
+    assert.equal(await bindBuiltinTool({ ...binding, credentialId: viewer.session.id,
+      credentialRevision: viewer.session.credentialRevision }, allow).visible(), false);
+    const tool = bindBuiltinTool(binding, allow);
+    assert.equal(await tool.visible(), true);
+    active = false;
+    await assert.rejects(tool.mount('rw', async () => assert.fail('revoked source attached')), { code: 'UNAUTHORIZED' });
+  });
+
 for (const denial of ['logout', 'account switch', 'workspace switch', 'removed'] as const) {
   test('mounted Pilot survives assertion expiry and cancels on ' + denial, { skip: !database }, async t => {
     t.mock.timers.enable({ apis: ['Date'], now: Date.now() });

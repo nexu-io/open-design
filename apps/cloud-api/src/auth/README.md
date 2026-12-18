@@ -227,7 +227,9 @@ browser payload.
    needs reconciliation. Never create another ID to recover it.
 4. For built-ins, use `integration.bindBuiltinTool(binding, policy)` with a
    server-side registry policy checking the tool and each requested action.
-   The original browser session is reloaded on each check. For external MCP,
+   Reload the original session on each check. Mounted Pilot requires live
+   source write access and the original member for both read and write
+   checks at mount and writeback. For external MCP,
    use `integration.bindTool(binding, resolver)` with the gateway's resolver.
    Resolve the current original credential and its tool restrictions on the
    server. MCP and browser credentials are distinct. Check visibility,

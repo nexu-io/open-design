@@ -80,7 +80,7 @@ export function createDesignIntegration(env: NodeJS.ProcessEnv, db: Transactiona
   }
 
   function bindBuiltinTool(binding: BuiltinToolBinding, policy: BuiltinToolPolicy) {
-    return bindTool(binding, createBuiltinToolResolver(db, policy));
+    return bindTool(binding, createBuiltinToolResolver(db, policy, checkPlatform));
   }
 
   // Resolve the hook at delivery time so the runtime's persistent Pilot cleanup runs first.
