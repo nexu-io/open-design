@@ -178,6 +178,9 @@
 .fill { flex: 1; }
 .panel { overflow: auto; padding: 0 14px; width: clamp(304px, 24vw, 352px); border-inline-start: 1px solid var(--line); }
 .panel > button { height: auto; min-height: 36px; white-space: normal; }
+.exportList { display: flex; flex-direction: column; gap: 8px; }
+.exportItem { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.exportHint { padding-inline-start: 28px; font-size: 12px; line-height: 1.4; color: var(--text-muted); }
 .panel :global(.chrome-unified-panel) { display: flex; flex-direction: column; width: auto; height: auto; gap: 12px; }
 .panel p { overflow-wrap: anywhere; margin: 0; }
 .visualPanel, .visualBody, .commentStream { display: flex; flex-direction: column; gap: 12px; }

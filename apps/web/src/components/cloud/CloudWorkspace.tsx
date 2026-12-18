@@ -221,7 +221,10 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
               })}</time>}
             </Button>
             <CloudProjectActions key={JSON.stringify([project.title, project.projectMode, project.isImported])}
-              project={project} client={client} onChanged={reload} />
+              project={project} client={client}
+              workspaceId={context.workspaceId} workspaceType={context.workspaceType}
+              oidc={oidc} workspaceReadOnly={workspaceReadOnly}
+              onChanged={reload} />
           </article>)}</div>
       </section>
     </div>

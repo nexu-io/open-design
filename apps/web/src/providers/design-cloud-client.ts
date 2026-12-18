@@ -148,6 +148,18 @@ export interface DesignForkInput {
   sourceVersionId?: string;
 }
 
+export interface DesignProjectMoveInput {
+  destinationWorkspaceId: string;
+  requestId?: string;
+}
+
+export interface DesignProjectMoveResult {
+  projectId: string;
+  workspaceId: string;
+  visibility: 'private' | 'team';
+  idempotentReplay: boolean;
+}
+
 // Write responses embed the original row. BIGINT revisions stay decimal strings.
 export interface DesignVersionRecord {
   version_id: string;
@@ -528,6 +540,12 @@ export function createDesignCloudClient(workspaceId: string, dev?: { userId: str
         project(id) + '/trash', 'POST', { workspaceId }),
     updateProjectVisibility: (id: string, visibility: DesignVisibilityInput) =>
       json<DesignProjectSummary>(project(id) + '/visibility', 'PATCH', { workspaceId, visibility }),
+    moveProject: (id: string, input: DesignProjectMoveInput) =>
+      json<DesignProjectMoveResult>(project(id) + '/move', 'POST', {
+        workspaceId,
+        destinationWorkspaceId: input.destinationWorkspaceId,
+        requestId: input.requestId ?? crypto.randomUUID(),
+      }),
     forkProject: (id: string, input: DesignForkInput) =>
       json<DesignProjectDetail>(project(id) + '/fork', 'POST', { ...input, workspaceId }),
     saveSnapshot: (id: string, input: DesignSnapshotInput) =>

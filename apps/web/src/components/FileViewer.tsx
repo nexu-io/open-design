@@ -13,6 +13,7 @@ import {
 import { getCloudCommentStreamCopy } from '../comments/cloud-comments-copy';
 import { CloudVersionList } from './cloud/CloudVersionList';
 import { editorCopy } from './cloud/editor-copy';
+import { projectMoveCopy } from './cloud/project-move-copy';
 import { workspaceReadOnlyCopy, workspaceReadOnlyMessage } from './cloud/workspace-readonly-copy';
 import editorStyles from './cloud/CloudEditor.module.css';
 import type { CloudCommentController } from '../comments/useCloudComments';
@@ -21088,11 +21089,23 @@ export function CloudFileViewer(props: CloudEditorProps) {
             setVersion(row.version_id === currentVersionId ? undefined : row);
           }}
         />}
-        {panel === 'export' && cloudExportMenuItems(capabilities).map(({ format, visible, enabled }) =>
-          visible && (!archived || (format === 'html' && /\.html?$/i.test(project.entryPath)) || format === 'zip') &&
-          <StudioButton size="sm" variant="ghost" icon={<RiDownloadLine />} key={format} disabled={!enabled || pending} onClick={() => {
-            if (format === 'html' || format === 'zip') download(format);
-          }}>{format.toUpperCase()}</StudioButton>)}
+        {panel === 'export' && <div className={editorStyles.exportList} data-testid="cloud-export-panel">
+          {cloudExportMenuItems(capabilities).map(({ format, visible, enabled, disabledReason }) => {
+            if (!visible || (archived && !((format === 'html' && /\.html?$/i.test(project.entryPath)) || format === 'zip'))) {
+              return null;
+            }
+            const comingSoon = disabledReason === 'unsupported-in-cloud';
+            const hint = comingSoon ? projectMoveCopy(locale).exportComingSoon : undefined;
+            return <div key={format} className={editorStyles.exportItem}>
+              <StudioButton size="sm" variant="ghost" icon={<RiDownloadLine />}
+                disabled={!enabled || pending} title={hint}
+                onClick={() => { if (format === 'html' || format === 'zip') download(format); }}>
+                {format.toUpperCase()}
+              </StudioButton>
+              {hint && <span className={editorStyles.exportHint}>{hint}</span>}
+            </div>;
+          })}
+        </div>}
         {!archived && panel === 'share' && <ShareTab t={t} cloudShare={{
           client, projectId, capabilities, currentRevision: headRevision, currentVersionId,
           workspaceReadOnly: props.cloud.workspaceReadOnly,
