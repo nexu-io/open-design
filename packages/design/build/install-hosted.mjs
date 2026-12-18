@@ -1,4 +1,6 @@
 // Compatibility entrypoint required by od-platform's build-test-app workflow.
-import { pnpm } from './pnpm.ts';
+import { checkSource, pnpm } from './pnpm.ts';
 
+const source = checkSource();
 pnpm('--filter', '@open-design/web...', 'install', '--frozen-lockfile', '--ignore-scripts');
+checkSource(source);

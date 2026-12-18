@@ -29,7 +29,7 @@ jobs:
           SOURCE: ${{ github.sha }}
         run: |
           node packages/design/build/install-hosted.mjs
-          node --test packages/design/tests/inventory.test.ts
+          node --test packages/design/tests/*.test.ts
           npm run build:design:hosted
           node packages/design/build/verify.ts packages/design/out/hosted "$SOURCE"
       - id: upload
@@ -43,7 +43,7 @@ jobs:
 
   provenance:
     needs: build
-    if: github.repository == 'nexu-io/open-design' && github.ref == 'refs/heads/cloud/main'
+    if: github.repository == 'nexu-io/open-design' && github.ref == 'refs/heads/cloud/main' && vars.ENABLE_DESIGN_HOSTED_BUILD == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

@@ -101,10 +101,12 @@ npm run build:design:hosted
 node packages/design/build/verify.ts packages/design/out/hosted "$SOURCE"
 ```
 
-The installer uses npm to launch the repo's pinned pnpm, installs the web
-dependency closure from the frozen lockfile and skips lifecycle scripts.
-The build runs focused tests and the existing dual build. It rejects a
-mismatched source or custom prefixes. Under `packages/design/out/hosted/`:
+Both entrypoints check the clean checkout before invoking npm. CI must
+supply the exact Design commit in SOURCE. The installer requires a numeric
+pnpm pin and disables lifecycle scripts in npm exec and the frozen web
+dependency install. The build runs focused tests and the existing dual
+build. It rejects custom prefixes. Extract the artifact into a dedicated
+directory, as verification rejects extra top-level entries. Under `packages/design/out/hosted/`:
 
 - `dist/` is the platform App packer input. Keep both hidden Vite descriptors
   and `frame-release.json`. The App embeds the same frame digest.

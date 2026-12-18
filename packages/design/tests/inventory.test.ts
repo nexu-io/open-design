@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
+import { retainFrame } from '../build/retain-frame.ts';
 import { describeHosted, frameDigest } from '../build/inventory.ts';
 
 const source = 'b'.repeat(40);
@@ -67,4 +69,45 @@ test('rejects mismatched manifests and incomplete compatibility data', async t =
   await assert.rejects(describeHosted(root, source), /Invalid hosted product/);
   await write('dist/.vite/design.json', '{}');
   await assert.rejects(describeHosted(root, source), /Invalid hosted product/);
+});
+
+test('rejects empty hidden directories outside the dist metadata allowlist', async t => {
+  const { root, frame } = await fixture(t);
+  for (const subdir of ['dist/.hidden', 'dist/assets/.vite', 'dist/.vite/.hidden', frame + '/.vite']) {
+    const dir = join(root, subdir);
+    await mkdir(dir, { recursive: true });
+    await assert.rejects(describeHosted(root, source), /Unsupported/);
+    await rm(dir, { recursive: true });
+  }
+});
+
+test('verifies only a regular inventory file and rejects unexpected root entries', async t => {
+  const { root, write } = await fixture(t);
+  const verify = () => spawnSync(process.execPath, [join(import.meta.dirname, '../build/verify.ts'), root, source],
+    { encoding: 'utf8' });
+  const bytes = JSON.stringify(await describeHosted(root, source), null, 2) + '\n';
+  await rm(join(root, 'work'), { recursive: true });
+  await write('frames/other.json', bytes);
+  await symlink('frames/other.json', join(root, 'inventory.json'));
+  assert.match(verify().stderr, /regular inventory/);
+  await rm(join(root, 'inventory.json'));
+  await write('inventory.json', bytes);
+  assert.equal(verify().status, 0);
+  await write('extra.js', 'unexpected');
+  assert.match(verify().stderr, /Unexpected hosted entry/);
+});
+
+test('never publishes a partial or corrupt frame and can retry without replacing history', async t => {
+  const { root, frame, revision, write } = await fixture(t);
+  const output = join(root, 'hosted');
+  const retain = () => retainFrame(join(root, 'work'), output, revision);
+  await write('work/index.html', 'incomplete');
+  await assert.rejects(retain(), /digest mismatch/);
+  assert.deepEqual(await readdir(join(output, 'frames')), []);
+  assert.equal((await readdir(root)).some(path => path.startsWith('.frame-build-')), false);
+  await write('work/index.html', 'hello');
+  await retain();
+  await write('work/index.html', 'replacement');
+  await retain();
+  assert.equal(await readFile(join(output, frame, 'index.html'), 'utf8'), 'hello');
 });

@@ -4,12 +4,17 @@ import { join, relative, sep } from 'node:path';
 
 type Files = Record<string, string>;
 
-async function inventory(root: string): Promise<Files> {
+async function inventory(root: string, allowVite = false): Promise<Files> {
   if (!(await lstat(root)).isDirectory()) throw Error('Expected a real directory');
   const paths: string[] = [];
   for (const entry of await readdir(root, { withFileTypes: true, recursive: true })) {
     const path = relative(root, join(entry.parentPath, entry.name)).split(sep).join('/');
-    if (entry.isDirectory()) continue;
+    if (entry.isDirectory()) {
+      if (entry.name.startsWith('.') && !(allowVite && path === '.vite')) {
+        throw Error('Unsupported hosted directory: ' + path);
+      }
+      continue;
+    }
     if (!entry.isFile() || path.length > 512 || /\.map(?:\/|$)/i.test(path)
       || !/^(?:\.vite\/(?:design|manifest)\.json|(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.[a-zA-Z0-9]+)$/.test(path)) {
       throw Error('Unsupported hosted file: ' + path);
@@ -36,7 +41,7 @@ export async function frameDigest(root: string) {
 export async function describeHosted(root: string, source: string) {
   if (!/^[0-9a-f]{40}$/.test(source)) throw Error('Expected a full source SHA');
   const dist = join(root, 'dist');
-  const files = await inventory(dist);
+  const files = await inventory(dist, true);
   const read = (file: string) => readFile(join(dist, file), 'utf8');
   const { revision } = JSON.parse(await read('frame-release.json'));
   if (typeof revision !== 'string' || !/^[0-9a-f]{64}$/.test(revision)
