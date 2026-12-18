@@ -132,6 +132,75 @@
 .ideas [data-art="1"] { background: linear-gradient(138deg, #122134 42%, #2266ac 45%, #142439 53%, #296baf 67%, #112239 70%); }
 .ideas [data-art="2"] { background: linear-gradient(60deg, #b6a490 25%, #634a37 26% 50%, #dbd2c6 52% 70%, #a7998b 72%); }
 .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 44px auto 0; max-width: 1680px; }
+.landing[data-section="projects"],
+.landing[data-section="systems"] {
+  padding-top: clamp(20px, 3vw, 32px);
+  background: none;
+}
+.landing[data-section="projects"] .panel,
+.landing[data-section="systems"] .panel {
+  margin-top: 0;
+}
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sectionTitle {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.sectionTitle h1 {
+  margin: 0;
+  color: var(--studio-strong);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.25;
+}
+.sectionTitle small {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.sectionActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sectionActions .search { margin-inline-start: 0; }
+.panel .sectionActions .actionBtn,
+.panel .bar .actionBtn {
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--tint);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+.panel .sectionActions .actionBtn:hover:not(:disabled),
+.panel .bar .actionBtn:hover:not(:disabled) {
+  background: var(--line);
+}
+.panel .sectionActions .actionBtn[data-tone="primary"] {
+  background: var(--studio-accent);
+  border-color: transparent;
+  color: var(--studio-bg);
+  font-weight: 600;
+}
+.panel .sectionActions .actionBtn[data-tone="primary"]:hover:not(:disabled) {
+  opacity: .9;
+}
 .panel h2 { font-size: 21px; line-height: 1.3; margin: 0; font-weight: 600; }
 .bar, .rail { gap: 4px; font-size: 13px; color: var(--text-muted); }
 .rail { flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }

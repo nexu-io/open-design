@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as runtime from '../../../src/platform/hosted-runtime';
 import { CloudWorkspace } from '../../../src/components/cloud/CloudWorkspace';
@@ -28,7 +28,8 @@ function setup(extra = {}, fail = false, dev = false) {
   });
   render(<I18nProvider initial="en"><CloudWorkspace context={context} workspaceMemberId={dev ? undefined : 'm'}
     pilotEnabled={false} select={vi.fn()} logout={vi.fn()} refreshSession={vi.fn()} /></I18nProvider>);
-  fireEvent.click(screen.getByRole('button', { name: /My designs/ }));
+  const designsTab = screen.queryByRole('button', { name: /My designs/ });
+  if (designsTab) fireEvent.click(designsTab);
   return writes;
 }
 
@@ -99,7 +100,7 @@ it('keeps rename but hides browser-only trash for a dev session', async () => {
   expect(options.queryByText('Delete')).toBeNull();
 });
 
-it.each([true, false])('delegates branding and sign-out only to a mounted host (%s)', async hosted => {
+it.each([true, false])('delegates header chrome only to a mounted host while keeping desktop import accessible (%s)', async hosted => {
   const host: Partial<runtime.WorkbenchHost> = {
     apiPrefix: '', fetch: (input, init) => fetch(input, init), subscribe: () => () => undefined,
   };
@@ -108,8 +109,60 @@ it.each([true, false])('delegates branding and sign-out only to a mounted host (
   await screen.findByText('Draft');
   expect(!!screen.queryByText('Open Design')).toBe(!hosted);
   expect(!!screen.queryByRole('button', { name: 'Sign out' })).toBe(!hosted);
-  expect(screen.getByText('Studio')).toBeTruthy();
+  expect(!!screen.queryByText('Studio')).toBe(!hosted);
   expect(screen.getByTestId('open-desktop-migration-button')).toBeTruthy();
+});
+
+it('switches between studio home, dedicated projects and dedicated brand kits on hosted shell route changes', async () => {
+  let href = '/';
+  const listeners = new Set<(snapshot: runtime.WorkbenchSnapshot) => void>();
+  const navigate = vi.fn(async (next: string) => {
+    href = next;
+    for (const listener of listeners) listener({ href } as runtime.WorkbenchSnapshot);
+    return true;
+  });
+  const host: Partial<runtime.WorkbenchHost> = {
+    apiPrefix: '',
+    fetch: (input, init) => fetch(input, init),
+    snapshot: () => ({ href } as runtime.WorkbenchSnapshot),
+    subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    navigate,
+  };
+  vi.spyOn(runtime, 'workbenchHost').mockReturnValue(host as runtime.WorkbenchHost);
+  vi.spyOn(runtime, 'workbenchPathname').mockImplementation(() => href);
+  const context = workspaceContextFixture({ workspaceId: 'w', workspaceMemberId: 'm' });
+  const system = { id: 'linear', name: 'Linear', category: 'Tools', description: '', swatches: ['#abc'], previewPages: [] };
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path.endsWith('/templates')) return Response.json([{ templateId: 'a', title: 'Store', builtIn: true, mode: 'prototype' }]);
+    if (path.endsWith('/design-systems')) return Response.json([system]);
+    if (path.endsWith('/projects')) return Response.json([{ projectId: 'p1', title: 'Coastal notes', projectMode: 'editable' }]);
+    return Response.json({});
+  });
+  render(<I18nProvider initial="en"><CloudWorkspace context={context} workspaceMemberId="m"
+    pilotEnabled={false} select={vi.fn()} logout={vi.fn()} refreshSession={vi.fn()} /></I18nProvider>);
+
+  // Hosted / renders Studio Hero + Discover templates without standalone top header.
+  expect(screen.getByRole('heading', { level: 1, name: 'Design anything, from visuals to live HTML' })).toBeTruthy();
+  await screen.findByText('Store');
+  expect(screen.queryByTestId('open-desktop-migration-button')).toBeNull();
+
+  // Shell navigates to /projects -> dedicated My designs view with immediate projects + desktop import.
+  await act(async () => { await navigate('/projects'); });
+  expect(screen.getByRole('heading', { level: 1, name: 'My designs' })).toBeTruthy();
+  expect(screen.queryByText('Discover templates')).toBeNull();
+  expect(await screen.findByText('Coastal notes')).toBeTruthy();
+  expect(screen.getByTestId('open-desktop-migration-button')).toBeTruthy();
+
+  // Shell navigates to /design-systems -> dedicated Brand kits view.
+  await act(async () => { await navigate('/design-systems'); });
+  expect(screen.getByRole('heading', { level: 1, name: 'Brand kits' })).toBeTruthy();
+  expect(screen.queryByText('Coastal notes')).toBeNull();
+  expect(await screen.findByText('Linear')).toBeTruthy();
+
+  // Shell navigates back to / -> restores Studio Hero + templates.
+  await act(async () => { await navigate('/'); });
+  expect(screen.getByRole('heading', { level: 1, name: 'Design anything, from visuals to live HTML' })).toBeTruthy();
+  expect(await screen.findByText('Store')).toBeTruthy();
 });
 
 it('shows Team and Private visibility badges on team workspace project cards only', async () => {
@@ -203,8 +256,8 @@ it('moves from My designs to an eligible personal workspace and refreshes', asyn
   expect(writes).toEqual(['POST /api/design/projects/p/move']);
 });
 
-function renderComposer() {
-  history.replaceState(null, '', '/projects');
+function renderComposer(path = '/') {
+  history.replaceState(null, '', path);
   const context = workspaceContextFixture({ workspaceId: 'w', workspaceMemberId: 'm' });
   const writes: unknown[] = [];
   const system = { id: 'linear', name: 'Linear', category: 'Tools', description: '', swatches: ['#abc'], previewPages: [] };

@@ -380,7 +380,7 @@ describe('standalone cloud editor', () => {
   });
 
   it('retries cloud requests without reloading the connected shell frame', async () => {
-    window.history.replaceState(null, '', '/projects');
+    window.history.replaceState(null, '', '/');
     let attempts = 0;
     const fetch = async (path: string) => {
       if (path.endsWith('/auth/session')) return Response.json({ authenticated: true, mode: 'dev' });

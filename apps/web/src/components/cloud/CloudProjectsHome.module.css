@@ -24,11 +24,6 @@
   justify-content: space-between;
   border-bottom: 1px solid var(--border);
 }
-.bar[data-hosted="true"] {
-  min-height: 48px;
-  padding-block: 4px;
-  background: var(--cloud-bar, var(--bg-panel));
-}
 .identity { min-width: 0; gap: 12px; }
 .identity strong { font-size: 17px; letter-spacing: -.5px; }
 .tools { margin-inline-start: auto; gap: 4px; }
