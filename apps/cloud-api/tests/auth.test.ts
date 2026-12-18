@@ -185,7 +185,12 @@ test('anonymous contracts and browser login, canonical membership, switching and
     request('/api/workspace/active', cookie, 'PUT', { workspaceId, workspaceMemberId });
   assert.equal((await active('other')).status, 403);
   assert.equal((await active('w1', 'stale')).status, 403);
+  assert.equal((await request('/api/workspace/active', cookie, 'PUT', {
+    workspaceId: 'w1', workspaceMemberId: 'm-w1', expectedCredentialRevision: 'stale',
+  })).status, 409);
+  assert.equal((await request(dir, cookie)).data.activeWorkspaceId, 'w0');
   const switched = (await active('w1', 'm-w1')).data;
+  assert.equal((await request(dir, cookie)).data.activeWorkspaceId, 'w1');
   assert.equal(switched.activeWorkspaceId, 'w1');
   assert.equal(switched.context.teamName, 'Workspace 1');
   assert.equal(switched.context.authFlow, 'browser_oidc');

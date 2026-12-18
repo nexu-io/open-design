@@ -19,6 +19,15 @@ function setup(projects?: (workspace: string) => Promise<Response>) {
     const headers = new Headers(init.headers);
     if (url.pathname === '/auth/session') return Response.json({ authenticated: state.authenticated, mode: 'oidc', credentialRevision: state.revision });
     if (url.pathname === '/api/workspace/directory') return Response.json({ items: state.items.map(context), activeWorkspaceId: state.active });
+    if (url.pathname === '/api/workspace/active' && init.method === 'PUT') {
+      const { workspaceId, workspaceMemberId, expectedCredentialRevision } = JSON.parse(String(init.body));
+      if (expectedCredentialRevision !== state.revision) return Response.json({}, { status: 409 });
+      if (state.stale || !state.items.includes(workspaceId) || workspaceMemberId !== 'member-' + workspaceId) {
+        return Response.json({}, { status: 403 });
+      }
+      state.active = workspaceId;
+      return Response.json({ activeWorkspaceId: workspaceId, context: context(workspaceId) });
+    }
     if (url.pathname === '/api/workspace/context') {
       const id = headers.get('x-od-workspace-id') ?? state.active;
       if (!state.items.includes(id)) return Response.json({}, { status: 403 });
@@ -53,17 +62,20 @@ async function switchTeam() {
   fireEvent.change(switcher(), { target: { value: 'Team' } });
 }
 
-it('pins a verified workspace in this tab across remounts without mutating the default', async () => {
-  const { send } = setup();
+it('persists only explicit switches and keeps an existing tab pinned across remounts', async () => {
+  const { state, send } = setup();
   const view = mount();
   await screen.findByText('Personal project');
   await switchTeam();
   await screen.findByText('Team project');
   expect(screen.getByRole('button', { name: 'Members' })).toBeTruthy();
+  expect(state.active).toBe('Team');
+  state.active = 'Personal'; // Another tab changed the session default.
   view.unmount();
   mount();
   await screen.findByText('Team project');
-  expect(send.mock.calls.some(([url]) => url.includes('/workspace/active'))).toBe(false);
+  expect(send.mock.calls.filter(([url]) => url.endsWith('/workspace/active'))).toHaveLength(1);
+  expect(state.active).toBe('Personal');
   const headers = new Headers(send.mock.calls.find(([url]) => url.endsWith('/Team/projects'))?.[1]?.headers);
   expect(headers.get('x-od-workspace-member-id')).toBe('member-Team');
 });
@@ -188,6 +200,7 @@ it('clears only cloud session state on sign-out and revalidates on sign-in', asy
   }));
   expect(Object.keys(sessionStorage)).toEqual(['unrelated']);
   state.revision = 'two';
+  state.active = 'Personal';
   state.authenticated = true;
   fireEvent(window, new Event('focus'));
   await screen.findByText('Personal project');
@@ -200,6 +213,7 @@ it('drops the previous session selection after an account change, even on reload
   await switchTeam();
   await screen.findByText('Team project');
   previous.unmount();
+  state.active = 'Personal';
   state.revision = 'two';
   sessionStorage.setItem('od.pilot.v1:old', 'old');
   mount();

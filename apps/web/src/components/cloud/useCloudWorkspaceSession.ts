@@ -47,6 +47,10 @@ async function verify(selection?: Selection, signal?: AbortSignal): Promise<Work
   const { context } = await request('/api/workspace/context', {
     signal, headers: selection ? workspaceScopeHeaders(selection) : undefined,
   });
+  return checkedContext(context, selection);
+}
+
+function checkedContext(context: WorkspaceCollabContext | null, selection?: Selection) {
   if (selection && (!context || context.workspaceId !== selection.workspaceId
     || context.workspaceMemberId !== selection.workspaceMemberId || context.memberStatus !== 'active'
     || context.lifecycleState === 'deleted' || context.lifecycleState === 'deleting')) {
@@ -164,7 +168,14 @@ export function useCloudWorkspaceSession(options: { shouldHoldRevokedWorkspace?:
     const session = current.current?.session;
     if (!session?.authenticated || session.mode !== 'oidc') throw new Error('No active account');
     const generation = ++epoch.current;
-    const context = await verify(target, signal);
+    // Only an explicit selection changes the session default. Focus and reload verify the tab's own scope.
+    const { workspaceId, workspaceMemberId } = target;
+    const result = await request('/api/workspace/active', {
+      method: 'PUT', signal, headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ workspaceId, workspaceMemberId, expectedCredentialRevision: session.credentialRevision }),
+    });
+    if (result.activeWorkspaceId !== workspaceId) throw new Error('Workspace selection mismatch');
+    const context = checkedContext(result.context, target);
     if (signal?.aborted || generation !== epoch.current) throw new Error('Selection superseded');
     publish({ session, context });
   }, [publish]);
