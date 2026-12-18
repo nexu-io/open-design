@@ -344,7 +344,7 @@ importers:
         specifier: 0.32.1
         version: 0.32.1
       '@base-ui/react':
-        specifier: ^1.7.0
+        specifier: 1.9.0
         version: 1.9.0(@types/react@18.3.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@excalidraw/excalidraw':
         specifier: 0.18.1
