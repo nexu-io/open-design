@@ -136,6 +136,7 @@ function makeHarness(overrides: {
         }
       : null,
     busy: overrides.busy ? new DesignCloudApiError(423, 'PROJECT_BUSY', 'Busy', true, false) : null,
+    accessDenied: null,
   };
 
   const comments: CloudCommentController = {

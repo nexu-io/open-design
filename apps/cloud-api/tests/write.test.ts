@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { test } from 'node:test';
+import { createProjectAccess } from '../src/auth/project-access.js';
+import { bindDesignTool } from '../src/auth/tools.js';
+import { ExternalMcpError } from '../src/contracts/external-mcp.js';
 import type { DesignAuthContext } from '../src/contracts/auth.js';
 import type { DesignVersionRecord, Queryable, QueryResultRow, TransactionalDb } from '../src/db/types.js';
 import type { ShelfOptions } from '../src/shelf/client.js';
 import { recordAgentChange, restoreVersion, saveSnapshot } from '../src/write/index.js';
 import { handleWriteRequest } from '../src/write/http.js';
+import { createMcpRequests } from '../src/write/mcp-requests.js';
+import { createSqlitePgDb } from './helpers/design-db.js';
 import { createMockAuthorizeDesign } from './helpers/fake-auth.js';
 import { createMemoryShelf } from './helpers/memory-shelf.js';
 
@@ -50,7 +56,15 @@ function database(shelfProjectId: string) {
           rows = row.project_id === values[0] ? [{ ...row }] : [];
         } else {
           assert.ok(locked, 'version operations require a transactional project lock');
-          if (statement.startsWith('SELECT * FROM design_project_versions')) {
+          if (statement.startsWith('SELECT * FROM design_mcp_requests WHERE project_id=$1 AND state NOT IN')) {
+            assert.ok(statement.endsWith('FOR UPDATE'));
+            assert.deepEqual(values, [row.project_id]);
+            rows = [];
+          } else if (statement.startsWith('SELECT 1 FROM design_mcp_requests WHERE project_id=$1 AND (request_id=$2')) {
+            assert.equal(values[0], row.project_id);
+            assert.equal(values.length, 3);
+            rows = [];
+          } else if (statement.startsWith('SELECT * FROM design_project_versions')) {
             const key = /WHERE project_id = \$1 AND (request_id|version_id|shelf_revision) = \$2$/
               .exec(statement)?.[1] as keyof DesignVersionRecord;
             assert.ok(key);
@@ -356,4 +370,118 @@ test('an orphaned Shelf replay cannot rewind an intervening Pilot backfill', asy
   assert.equal(state.project.current_version_id, turn.versionId);
   assert.equal(state.project.head_revision, '4');
   assert.equal(state.versions.length, 2);
+});
+
+test('entry transport waits for authorization and rejects a missing project without ordinary commit fallback', async () => {
+  const { projectId, shelf, calls } = await fixture();
+  const entry = { projectId, requestId: 'guarded', baseRevision: '1', path: 'index.html', content: 'edited' };
+  const denied = new Error('denied');
+  await assert.rejects(shelf.commitEntry({ ...entry, beforePost: async () => { throw denied; } }), denied);
+  assert.equal(calls.length, 0);
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let prepared = false;
+  const sending = shelf.commitEntry({ ...entry, beforePost: async () => { prepared = true; await gate; } });
+  assert.equal(prepared, true);
+  assert.equal(calls.length, 0);
+  release();
+  // The memory transport returns only a revision. The ordinary client still accepts it.
+  await assert.rejects(sending, { code: 'invalid_response' });
+  assert.equal(calls.length, 1);
+  assert.equal((await shelf.commit({ projectId, requestId: entry.requestId, baseRevision: '1',
+    puts: [{ path: entry.path, data: entry.content }] })).projectId, projectId);
+});
+
+test('ordinary browser snapshots still propagate a database lock timeout unchanged', async () => {
+  const { deps, route, calls } = await fixture();
+  const timeout = Object.assign(new Error('lock timeout'), { code: '55P03' });
+  deps.db.withTransaction = async () => { throw timeout; };
+  await assert.rejects(route('snapshot', first), error => error === timeout);
+  assert.equal(calls.length, 0);
+});
+
+test('all ordinary writers lock and recheck before the MCP fence and any receipt lookup', async t => {
+  const { deps, route, projectId, shelf, calls } = await fixture();
+  const db = createSqlitePgDb(t);
+  deps.db = db;
+  await db.query(`INSERT INTO design_projects
+    (project_id,workspace_id,owner_app_user_id,owner_member_id,visibility,title,shelf_project_id,shelf_scope_path,head_revision)
+    VALUES ('design','workspace','user','member','private','Test',$1,'scope',1)`, [projectId]);
+  const saved = await route('snapshot', first);
+  assert.equal(saved.status, 200);
+  const { versionId } = await saved.json();
+  const { revision } = await shelf.commit({ projectId, requestId: 'pilot', baseRevision: '2' });
+  const receipt = { ...project, requestId: 'pilot', shelfRevision: revision };
+  assert.equal((await route('agent-changes', receipt)).status, 200);
+  calls.length = 0;
+
+  const events: string[] = [];
+  const query = db.query;
+  db.query = <R extends QueryResultRow>(sql: string, values?: readonly unknown[]) => {
+    if (sql.includes('FROM design_projects') && sql.endsWith('FOR UPDATE')) events.push('project-lock');
+    if (sql.includes('FROM design_mcp_requests') && sql.endsWith('FOR UPDATE')) events.push('guard');
+    if (sql.includes('FROM design_project_versions')) events.push('receipt');
+    return query<R>(sql, values);
+  };
+  const authorize = deps.authorize;
+  deps.authorize = async request => {
+    const grant = await authorize(request);
+    if (request.db) { assert.equal(request.db, db); events.push('recheck'); }
+    return grant;
+  };
+  const binding = { ...project, appUserId: 'user', workspaceMemberId: 'member', authUserId: 'sub',
+    credentialId: 'origin', credentialRevision: '1', credentialKind: 'mcp', source: 'mcp',
+    tool: 'edit', action: 'project.write' } as const;
+  const edit = bindDesignTool({
+    async resolveCredential() { return { ...binding, allows: () => true, allowsTool: () => true }; },
+    authority: { async membership() { return actor; }, async preflight() { assert.fail('unexpected billing'); } },
+    resources: createProjectAccess(db),
+    transactionResources(tx) {
+      assert.equal(tx, db);
+      events.push('recheck');
+      return createProjectAccess(tx);
+    },
+  }, binding);
+  const writers = {
+    manual: (requestId: string) => route('snapshot', { ...first, requestId }),
+    visual: (requestId: string) => route('snapshot', { ...first, requestId, source: 'visual' }),
+    restore: (requestId: string) => route('versions/' + versionId + '/restore', { requestId }),
+    agent: (requestId: string) => route('agent-changes', { ...receipt, requestId }),
+    writeback: (requestId: string) => edit.writeback(deps, { ...receipt, requestId }),
+  };
+  // Until D1 lands the frozen guard is a no-op. With migration 0009, observe its real locking query.
+  const hasStore = existsSync(new URL('../migrations/0009_design_mcp_requests.sql', import.meta.url));
+  const beforeReceipt = ['project-lock', 'recheck', ...(hasStore ? ['guard'] : [])];
+  for (const [name, write] of Object.entries(writers)) {
+    events.length = 0;
+    const result = await write('pilot');
+    assert.equal((result instanceof Response ? await result.json() : result).idempotentReplay, true, name);
+    assert.deepEqual(events, [...beforeReceipt, 'receipt'], name);
+  }
+  assert.equal(calls.length, 0);
+  if (!hasStore) return;
+  const requests = createMcpRequests(db);
+  const claim = await requests.claim({ ...binding, tool: 'design_write_entry' }, {
+    requestId: 'd911f2c3-2eda-4a70-849d-e77a0d05d0e2', expectedRevision: revision, path: 'index.html', content: 'edit',
+  });
+  assert.ok(claim.state === 'acquired');
+  for (const code of ['PROJECT_BUSY', 'RECONCILIATION_REQUIRED'] as const) {
+    if (code === 'RECONCILIATION_REQUIRED') await requests.fail(claim.lease, { outcome: 'unknown', code });
+    for (const [name, write] of Object.entries(writers)) {
+      for (const requestId of ['pilot', 'another']) {
+        events.length = 0;
+        if (write === writers.writeback) {
+          await assert.rejects(write(requestId), err => err instanceof ExternalMcpError && err.failure.error.code === code);
+        } else {
+          const response = await write(requestId);
+          assert.ok(response instanceof Response);
+          assert.equal(response.status, code === 'PROJECT_BUSY' ? 423 : 409);
+          assert.equal((await response.json()).error.code, code);
+        }
+        assert.deepEqual(events, beforeReceipt, name);
+      }
+    }
+  }
+  assert.equal(calls.length, 0);
+  assert.equal((await db.query('SELECT * FROM design_project_versions')).rowCount, 2);
 });

@@ -989,7 +989,13 @@ const CloudWorkspace = lazy(() => import('./components/cloud/CloudWorkspace')
 // Resolve the browser lane before mounting any daemon-specific stores or onboarding.
 export function BrowserApp() {
   const { t } = useI18n();
-  const { runtime, failed, refresh, select, logout } = useCloudWorkspaceSession();
+  const holdRevokedDraft = useRef(false);
+  const onUnsavedDraftChange = useCallback((dirty: boolean) => {
+    holdRevokedDraft.current = dirty;
+  }, []);
+  const { runtime, failed, workspaceRevoked, recovering, refresh, select, logout } = useCloudWorkspaceSession({
+    shouldHoldRevokedWorkspace: () => holdRevokedDraft.current,
+  });
   if (failed) return <div role="alert">{t('designs.statusRefreshFailed')} <Button onClick={() => void refresh()}>{t('preview.retry')}</Button></div>;
   if (runtime === undefined) return <div className="od-loading-shell">{t('common.loading')}</div>;
   if (!runtime) return <App />;
@@ -999,12 +1005,16 @@ export function BrowserApp() {
     </a></div>;
   }
   const { context, session } = runtime;
-  if (!context?.workspaceId) return <div role="alert">{t('fileViewer.publishFileContentUnavailable')}
-    <Button onClick={() => void refresh()}>{t('preview.retry')}</Button></div>;
+  if (!context?.workspaceId) {
+    if (recovering) return <div className="od-loading-shell">{t('common.loading')}</div>;
+    return <div role="alert">{t('fileViewer.publishFileContentUnavailable')}
+      <Button onClick={() => void refresh()}>{t('preview.retry')}</Button></div>;
+  }
   const member = session.mode === 'oidc' ? context.workspaceMemberId : undefined;
   return <Suspense fallback={<div className="od-loading-shell">{t('common.loading')}</div>}>
     <CloudWorkspace key={JSON.stringify([session.credentialRevision, context.workspaceId, member])}
       context={context} workspaceMemberId={member} select={select} logout={logout} refreshSession={refresh}
+      workspaceRevoked={workspaceRevoked} onUnsavedDraftChange={onUnsavedDraftChange}
       pilotEnabled={session.mode === 'oidc' && session.pilotEnabled === true} />
   </Suspense>;
 }

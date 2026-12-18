@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CloudForkAction } from '../components/AppChromeHeader';
 import type { CloudCommentController } from '../comments/useCloudComments';
+import { CloudMcp } from '../components/cloud/CloudMcp';
 import { CloudComments } from '../comments/CloudComments';
 import { useI18n } from '../i18n';
 import { cloudProjectAccess, type CloudProjectContext } from './cloud-project';
@@ -42,6 +43,9 @@ export function CloudProjectActions({
   }
 
   return <>
+    {project.mcpEnabled && project.isOwner && client.workspaceMemberId === project.ownerMemberId &&
+      <CloudMcp key={JSON.stringify([client.workspaceId, client.workspaceMemberId, projectId])}
+        client={client} projectId={projectId} writable={!access.viewerOnly} />}
     {access.canChangeVisibility && <button type="button" className={styles.action} disabled={pending}
       role="switch" aria-checked={visibility === 'team'} aria-label={t('pluginsView.tab.team')}
       onClick={toggleVisibility}>

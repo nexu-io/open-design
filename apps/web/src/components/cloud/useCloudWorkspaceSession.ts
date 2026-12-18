@@ -55,16 +55,22 @@ async function verify(selection?: Selection, signal?: AbortSignal): Promise<Work
   return context;
 }
 
-export function useCloudWorkspaceSession() {
+export function useCloudWorkspaceSession(options: { shouldHoldRevokedWorkspace?: () => boolean } = {}) {
   const [runtime, setRuntime] = useState<Runtime | null>();
   const [failed, setFailed] = useState(false);
+  const [workspaceRevoked, setWorkspaceRevoked] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   const current = useRef<Runtime | null>();
   const epoch = useRef(0);
   const cloud = useRef(false);
+  const shouldHold = useRef(options.shouldHoldRevokedWorkspace);
+  shouldHold.current = options.shouldHoldRevokedWorkspace;
 
-  const publish = useCallback((value: Runtime | null) => {
+  const publish = useCallback((value: Runtime | null, keepRecovering = false) => {
     current.current = value;
     setFailed(false);
+    setWorkspaceRevoked(false);
+    if (!keepRecovering) setRecovering(false);
     setRuntime(value);
     if (!value || value.session.mode !== 'oidc') return;
     const { session: { credentialRevision: revision }, context } = value;
@@ -102,10 +108,20 @@ export function useCloudWorkspaceSession() {
       } catch (cause) {
         if (generation !== epoch.current) return;
         if (!(cause instanceof DesignCloudApiError && cause.status === 403 && revision)) throw cause;
+        if (shouldHold.current?.()) {
+          // Keep an editor with unsaved changes mounted in revoked read-only mode until the user leaves.
+          clearAccount();
+          setWorkspaceRevoked(true);
+          return;
+        }
         // A removed membership can invalidate even the session's restart default.
-        publish({ session, context: null });
+        setRecovering(true);
+        publish({ session, context: null }, true);
         const personal = (await cloudDirectory()).find(row => row.workspaceType === 'personal');
-        if (!personal || generation !== epoch.current) return;
+        if (!personal || generation !== epoch.current) {
+          if (generation === epoch.current) setRecovering(false);
+          return;
+        }
         context = await verify(personal);
       }
       if (generation !== epoch.current) return;
@@ -116,6 +132,7 @@ export function useCloudWorkspaceSession() {
       publish({ session, context });
     } catch (cause) {
       if (generation !== epoch.current) return;
+      setRecovering(false);
       if (cause instanceof DesignCloudApiError && cause.status === 401 && previous?.session.mode === 'oidc') {
         publish({ session: { authenticated: false, mode: 'oidc' }, context: null });
         return;
@@ -179,5 +196,5 @@ export function useCloudWorkspaceSession() {
     }
   }, [publish, refresh]);
 
-  return { runtime, failed, refresh, select, logout };
+  return { runtime, failed, workspaceRevoked, recovering, refresh, select, logout };
 }

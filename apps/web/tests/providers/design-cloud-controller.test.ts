@@ -399,3 +399,25 @@ it('rechecks the same project when a billing popup returns focus and detaches on
   win.dispatchEvent(new Event('focus'));
   expect(client.getProjectState).toHaveBeenCalledTimes(3);
 });
+
+it('locks capabilities and marks accessDenied immediately when saveSnapshot fails with 403 while keeping dirty state', async () => {
+  const onAccessDenied = vi.fn();
+  const { session, client } = setup();
+  const scoped = createDesignCloudProjectController({ client, projectId: 'p', onAccessDenied });
+  await scoped.initialize();
+  scoped.setDirty(true);
+  const denied = new DesignCloudApiError(403, 'WORKSPACE_FORBIDDEN', 'Removed from workspace', false, false);
+  client.saveSnapshot.mockRejectedValueOnce(denied);
+  await expect(scoped.saveSnapshot(draft)).rejects.toBe(denied);
+  expect(onAccessDenied).toHaveBeenCalledWith(denied);
+  expect(scoped.getState().accessDenied).toBe(denied);
+  expect(scoped.getState().hasUnsavedChanges).toBe(true);
+  expect(scoped.getState().capabilities).toEqual({
+    canWrite: false, canComment: false, canFork: false, canRestoreVersion: false,
+    canExport: false, canPublish: false, canStopShare: false, canManageProject: false,
+  });
+  await expect(scoped.saveSnapshot(draft)).rejects.toThrow('read-only');
+  expect(client.saveSnapshot).toHaveBeenCalledOnce();
+  scoped.dispose();
+  session.dispose();
+});

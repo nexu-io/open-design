@@ -1,3 +1,4 @@
+import { ExternalMcpError } from '../contracts/external-mcp.js';
 import { CloudError } from '../contracts/errors.js';
 import { getProjectPollingState, recordAgentChange, restoreVersion, saveSnapshot, type WriteDeps } from './index.js';
 
@@ -96,6 +97,13 @@ export async function handleWriteRequest(deps: WriteDeps, request: Request): Pro
   try {
     return Response.json(await dispatch(deps, request), { headers });
   } catch (error) {
+    if (error instanceof ExternalMcpError) {
+      const { code, message, retryable, retryAfterMs } = error.failure.error;
+      if (code === 'PROJECT_BUSY' || code === 'REQUEST_CONFLICT' || code === 'RECONCILIATION_REQUIRED') {
+        return Response.json({ error: { code, message, retryable, retryAfterMs, applied: false } },
+          { status: code === 'PROJECT_BUSY' ? 423 : 409, headers });
+      }
+    }
     if (!(error instanceof CloudError)) throw error;
     return Response.json(error.toJSON(), { status: error.status, headers });
   }
