@@ -48,6 +48,21 @@ describe("tools-dev CLI argument rewriting", () => {
     assert.deepEqual(rewriteCliArgsForDefaultStart(["--namespace", "demo", "logs"]), ["--namespace", "demo", "logs"]);
   });
 
+  it("keeps platform fixtures separate from daemon configuration", () => {
+    const run = (...args: string[]) => spawnSync(process.execPath,
+      ["--import", "tsx", "src/index.ts", "run", "platform", ...args],
+      { cwd: toolsDevRoot, encoding: "utf8" });
+    const production = run("--prod");
+    assert.equal(production.status, 1);
+    assert.match(production.stderr, /run platform uses disposable fixtures/);
+    const badPort = run("--web-port", "65536");
+    assert.equal(badPort.status, 1);
+    assert.match(badPort.stderr, /--web-port must be an integer/);
+    const missing = run("--platform-root", "missing-checkout");
+    assert.equal(missing.status, 1);
+    assert.match(missing.stderr, /Build od-platform/);
+  });
+
   it("does not require --env-file when parsing shared command options", () => {
     const result = spawnSync(process.execPath, ["--import", "tsx", "src/index.ts", "status", "not-an-app"], {
       cwd: toolsDevRoot,

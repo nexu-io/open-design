@@ -21,8 +21,10 @@
   "devDependencies": {
     "@types/node": "24.12.2",
     "@typescript/native": "npm:typescript@7.0.2",
+    "@vitejs/plugin-react": "6.3.1",
     "esbuild": "0.28.0",
-    "tsx": "4.22.3"
+    "tsx": "4.22.3",
+    "vite": "8.4.1"
   },
   "optionalDependencies": {
     "@powerformer/vela-cli": "0.1.15"
