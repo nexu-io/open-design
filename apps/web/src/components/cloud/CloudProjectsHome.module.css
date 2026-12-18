@@ -186,6 +186,8 @@
 }
 .dialog.dialog { width: 400px; border-radius: 18px; overflow-wrap: anywhere; }
 .dialog p span { display: block; margin-top: 6px; }
+.moveField { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; font-size: 13px; color: var(--text-muted); }
+.moveEmpty { margin: 12px 0 0; font-size: 13px; color: var(--text-muted); }
 .dialog [role="alert"], .migration [role="alert"] { color: var(--danger, #b23b36); }
 .migration {
   margin: auto;

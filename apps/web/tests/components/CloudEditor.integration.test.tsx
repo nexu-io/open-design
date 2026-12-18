@@ -545,3 +545,13 @@ it('withholds deletion and downloads without owner and export authority', async 
   expect(screen.queryByTestId('archived-download-zip-button')).toBeNull();
   expect(screen.queryByTestId('delete-imported-cloud-copy-button')).toBeNull();
 });
+
+it('shows coming-soon desktop hint for disabled PPTX and PDF exports in cloud mode', async () => {
+  setup({}, '/projects/p', 'zh-CN');
+  await screen.findByRole('tab', { name: '代码' });
+  click('导出');
+  const exportPanel = await screen.findByTestId('cloud-export-panel');
+  expect((screen.getByRole('button', { name: 'PPTX' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', { name: 'PDF' }) as HTMLButtonElement).disabled).toBe(true);
+  expect(exportPanel.textContent).toContain('即将上线（急用可暂在旧端导出）');
+});
