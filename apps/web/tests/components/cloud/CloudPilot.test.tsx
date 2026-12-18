@@ -312,3 +312,41 @@ it('discards the initial brief when Pilot is disabled', async () => {
   expect(client.startPilotRun).not.toHaveBeenCalled();
   expect(screen.queryByRole('alert')).toBeNull();
 });
+
+it.each([
+  ['failed', undefined, undefined, false],
+  ['cancelled', undefined, undefined, false],
+  ['completed', undefined, undefined, false],
+  ['completed', '3', undefined, false],
+  ['completed', '2', 'v2', false],
+  ['completed', '3', 'v3', true],
+] as const)('releases annotations only after a new version (%s, %s, %s)', async (state, revision, versionId, applied) => {
+  vi.useFakeTimers();
+  const client = api();
+  const review = { projectRevision: '2', commentIds: ['selected'] };
+  function Trigger() {
+    const pilot = useCloudPilotActions();
+    return <button onClick={() => void pilot.sendPrompt('private annotation', review)}>
+      {pilot.reviewReady?.commentIds.join(',') ?? 'Hand off'}
+    </button>;
+  }
+  const project = {
+    projectId: 'p', workspaceId: client.workspaceId, projectMode: 'editable' as const,
+    capabilities: { canWrite: true, canComment: true, canFork: true, canRestoreVersion: false, canExport: true,
+      canPublish: true, canStopShare: true, canManageProject: true },
+  };
+  const view = <I18nProvider initial="en"><CloudPilotSession client={client} project={project} enabled>
+    <CloudPilotSlot /><Trigger />
+  </CloudPilotSession></I18nProvider>;
+  const mounted = render(view);
+  await act(async () => { fireEvent.click(button('Hand off')); });
+  await act(() => vi.advanceTimersByTimeAsync(1500));
+  expect(button('Hand off')).toBeTruthy();
+  expect(JSON.stringify(sessionStorage)).not.toContain('private annotation');
+  mounted.unmount();
+  client.getPilotRun.mockImplementationOnce(async (_, requestId) => ({ requestId, state, revision, versionId }));
+  await act(async () => { render(view); });
+  expect(button(applied ? 'selected' : 'Hand off')).toBeTruthy();
+  expect(client.startPilotRun).toHaveBeenCalledTimes(1);
+  expect(Object.values(sessionStorage)).toHaveLength(0);
+});

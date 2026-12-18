@@ -189,6 +189,7 @@ export function useCloudComments(scope: CloudCommentScope | undefined, conversat
   async function batchSetStatus(
     commentIds: string[],
     status: DesignCommentStatus,
+    options?: { onlyOpen: boolean },
   ): Promise<DesignCommentRecord[] | null> {
     const snap = latestRef.current;
     const activeClient = snap.identity.client;
@@ -199,7 +200,7 @@ export function useCloudComments(scope: CloudCommentScope | undefined, conversat
     const manageableIds = new Set(
       activeComments.filter(row => row.canManage === true).map(row => row.commentId),
     );
-    const uniqueIds = [...new Set(commentIds.filter(id => manageableIds.has(id)))]
+    let uniqueIds = [...new Set(commentIds.filter(id => manageableIds.has(id)))]
       .slice(0, MAX_CLOUD_COMMENT_BATCH_IDS);
     if (uniqueIds.length === 0) return null;
 
@@ -213,6 +214,19 @@ export function useCloudComments(scope: CloudCommentScope | undefined, conversat
     }));
     let fallbackPartialUpdate = false;
     try {
+      // A collaborator may have resolved the annotation while Pilot was running.
+      // Refresh under the existing mutation guard and preserve manual status changes.
+      let fresh: DesignCommentRecord[] | undefined;
+      if (options?.onlyOpen) {
+        fresh = await activeClient.listComments(activeProjectId);
+        if (request !== sequence.current || latestRef.current.identity !== activeIdentity) return null;
+        const open = new Set(fresh.filter(row => row.status === 'open' && row.canManage).map(row => row.commentId));
+        uniqueIds = uniqueIds.filter(id => open.has(id));
+        if (!uniqueIds.length) {
+          setState({ identity: activeIdentity, comments: fresh });
+          return [];
+        }
+      }
       let updatedRows: DesignCommentRecord[];
       if (typeof activeClient.batchUpdateCommentsStatus === 'function') {
         const res = await activeClient.batchUpdateCommentsStatus(activeProjectId, { commentIds: uniqueIds, status });
@@ -231,7 +245,7 @@ export function useCloudComments(scope: CloudCommentScope | undefined, conversat
         const base = prev.identity === activeIdentity && prev.comments ? prev.comments : activeComments;
         return {
           identity: activeIdentity,
-          comments: base.map(item => byId.get(item.commentId) ?? item),
+          comments: (fresh ?? base).map(item => byId.get(item.commentId) ?? item),
         };
       });
       return updatedRows;

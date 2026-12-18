@@ -259,10 +259,12 @@ function CloudProjectSessionBody({
     projectAuthorizationKey={projectAuthorizationKey}
     onLeaveRevoked={onLeaveRevoked}
     onReload={onReload}
-    onSendBatchToAi={pilot.enabled ? async payload => {
-      const dispatched = await pilot.sendPrompt(payload.prompt);
-      return dispatched ? { handled: true, markPendingReview: true } : { handled: false };
-    } : undefined}
+    reviewReady={pilot.enabled ? pilot.reviewReady : undefined}
+    onSendBatchToAi={pilot.enabled ? async payload => ({
+      handled: await pilot.sendPrompt(payload.prompt, {
+        projectRevision: payload.projectRevision, commentIds: payload.commentIds,
+      }),
+    }) : undefined}
     cloud={cloud} />;
 }
 

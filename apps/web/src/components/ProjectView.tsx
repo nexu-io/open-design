@@ -2183,9 +2183,10 @@ export function reconcileProjectDetail(
 }
 
 // The standalone browser lane has no daemon conversations or local project stores.
-export function CloudProjectView({ viewer: Viewer, projectAuthorizationKey, ...props }: Omit<CloudEditorProps, 'comments'> & {
+export function CloudProjectView({ viewer: Viewer, projectAuthorizationKey, reviewReady, ...props }: Omit<CloudEditorProps, 'comments'> & {
   projectAuthorizationKey: string;
   viewer: React.ComponentType<CloudEditorProps>;
+  reviewReady?: { requestId: string; commentIds: string[] };
 }) {
   const { client, project } = props.cloud;
   const { projectId } = project;
@@ -2194,6 +2195,12 @@ export function CloudProjectView({ viewer: Viewer, projectAuthorizationKey, ...p
   const comments = useCloudComments({
     client, projectId, canComment: capabilities.canComment, authorityKey: projectAuthorizationKey,
   });
+  const consumed = useRef<string>();
+  useEffect(() => {
+    if (!reviewReady || consumed.current === reviewReady.requestId || !comments.comments || comments.pending) return;
+    consumed.current = reviewReady.requestId;
+    void comments.batchSetStatus(reviewReady.commentIds, 'pending_review', { onlyOpen: true });
+  }, [reviewReady, comments]);
   return <main className={editorStyles.workspace}>
     <Viewer
       {...props}

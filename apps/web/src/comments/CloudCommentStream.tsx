@@ -228,6 +228,7 @@ export function CloudCommentStream({
           return;
         }
         if (result?.handled) {
+          setSelectedIds(new Set());
           setHandoff(null);
           return;
         }
