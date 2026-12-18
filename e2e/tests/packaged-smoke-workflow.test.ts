@@ -412,6 +412,14 @@ async function renderFeishuBuildCard(env: Record<string, string>): Promise<Recor
   return payload;
 }
 
+it("requires the hosted Design opt-in for both build and provenance", async () => {
+  const path = join(workspaceRoot, ".github/workflows/design-hosted.yml");
+  const { jobs } = parseYaml(await readFile(path, "utf8"));
+  expect(jobs.build.if).toContain("vars.ENABLE_DESIGN_HOSTED_BUILD == 'true'");
+  expect(jobs.provenance.if).toBe(jobs.build.if);
+  expect(jobs.provenance.needs).toBe("build");
+});
+
 describe("packaged smoke workflow", () => {
   it("[P1] uses a supported Apple Silicon runner for release and prerelease smoke", async () => {
     for (const path of [releaseBetaWorkflowPath, releasePrereleaseWorkflowPath, releasePrereleaseSmokeWorkflowPath, releaseStableWorkflowPath]) {
