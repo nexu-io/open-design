@@ -5,6 +5,7 @@ import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from 'open-desi
 import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
+import { hostedPreviewUrl } from '../platform/hosted-runtime';
 import type { DesignCommentRecord } from '../providers/design-cloud-client';
 import editorStyles from '../components/cloud/CloudEditor.module.css';
 import {
@@ -340,7 +341,8 @@ export function CloudCommentStream({
           const staleByRev = isCloudCommentStale(row, headRevision);
           const brokenOnCanvas = Boolean(brokenAnchorIds?.has(row.commentId));
           const isStale = staleByRev || brokenOnCanvas;
-          const previewUrl = comments.getPreviewUrl(row);
+          const path = comments.getPreviewUrl(row);
+          const previewUrl = path && hostedPreviewUrl(path);
           const hasVisualPreview = Boolean(previewUrl && (row.hasPreview || meta.position || meta.region || meta.hasMarks));
           const previewFailed = failedPreviews.has(row.commentId);
           const canLocate = Boolean(

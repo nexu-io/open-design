@@ -5,6 +5,7 @@ import {
 import { Button } from 'open-design-ui';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useI18n } from '../../i18n';
+import { hostedPreviewUrl } from '../../platform/hosted-runtime';
 import type {
   DesignCloudClient,
   DesignSystemDetail,
@@ -66,6 +67,7 @@ export function CloudTemplateGalleryModal({
     () => (selectedId ? templates.find(item => item.templateId === selectedId) ?? null : null),
     [templates, selectedId],
   );
+  const previewUrl = selected ? hostedPreviewUrl(client.buildTemplatePreviewUrl(selected.templateId)) : undefined;
 
   return (
     <Dialog className={styles.modal} ariaLabelledBy={titleId} inertBackground closeOnEscape onClose={onClose}>
@@ -182,7 +184,7 @@ export function CloudTemplateGalleryModal({
               <span className={styles.note}>{copy.currentWorkspaceNote}</span>
               <a
                 className={styles.pill}
-                href={client.buildTemplatePreviewUrl(selected.templateId)}
+                href={previewUrl}
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -198,7 +200,7 @@ export function CloudTemplateGalleryModal({
               data-viewport={viewport}
               sandbox="allow-scripts"
               title={selected.title}
-              src={client.buildTemplatePreviewUrl(selected.templateId)}
+              src={previewUrl}
             />
           </div>
         </div>
@@ -423,7 +425,7 @@ export function CloudDesignSystemsModal({
                 className={styles.previewFrame}
                 sandbox="allow-scripts"
                 title={`${selected.name} — ${activeTab}`}
-                src={client.buildDesignSystemPreviewUrl(selected.id, activeTab)}
+                src={hostedPreviewUrl(client.buildDesignSystemPreviewUrl(selected.id, activeTab))}
               />
             </div>
           ) : (

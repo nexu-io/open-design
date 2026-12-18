@@ -21,6 +21,9 @@ export interface WorkbenchHost {
   readonly theme?: 'dark' | 'light';
   onSendToSuperAgent?(attachments: ReturnType<typeof designAttachments>): boolean | void;
   onRequestHostSidebarCollapse?(collapsed: boolean): void;
+  /** Only supply trusted blobs safe to open in a new tab, or PNG screenshots. */
+  resolvePreviewUrl?(url: string): string | undefined;
+  registerFullscreenToggle?(toggle: (() => void) | null): void;
   onToggleFullscreen?(fullscreen: boolean): void;
   onCompanionEvent?(event: CompanionEvent): boolean;
   apiPrefix: string;
@@ -80,4 +83,9 @@ export function legacyResourcePath(path: string): string {
 
 export function hostedAssetUrl(path: string): string {
   return runtime ? runtime.assetPrefix + path.replace(/^\//, '') : path;
+}
+
+export function hostedPreviewUrl(url: string): string {
+  const preview = runtime?.resolvePreviewUrl?.(url);
+  return preview && /^(?:blob:|data:image\/png;base64,)/i.test(preview) ? preview : url;
 }
