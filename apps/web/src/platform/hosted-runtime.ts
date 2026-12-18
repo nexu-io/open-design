@@ -3,7 +3,7 @@
  * never installs this runtime. Keep this boundary independent of Next and
  * of the daemon's authentication/authorization model.
  */
-import type { CompanionEvent, designAttachments } from './design-companion';
+import type { CompanionCommand, CompanionEvent, designAttachments } from './design-companion';
 import type { SessionAccount, JsonObject } from '@opendesignai/contracts';
 
 export interface WorkbenchSnapshot {
@@ -26,6 +26,7 @@ export interface WorkbenchHost {
   registerFullscreenToggle?(toggle: (() => void) | null): void;
   onToggleFullscreen?(fullscreen: boolean): void;
   onCompanionEvent?(event: CompanionEvent): boolean;
+  subscribeCompanionCommand?(listener: (command: CompanionCommand) => void): () => void;
   apiPrefix: string;
   assetPrefix: string;
   snapshot(): WorkbenchSnapshot;

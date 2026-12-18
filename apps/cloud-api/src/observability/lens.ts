@@ -108,7 +108,7 @@ export function normalizeHttpRoute(rawPath: string): string {
   if (projectMatch) {
     const rest = projectMatch[1] ?? '';
     if (!rest) return '/api/design/projects/:projectId';
-    if (/^\/(visibility|fork|move|export|snapshot|state|agent-changes|preview-token|trash|restore|delete|versions|file|publication)$/.test(rest)) {
+    if (/^\/(visibility|fork|move|export|snapshot|state|agent-changes|shelf-binding|preview-token|trash|restore|delete|versions|file|publication)$/.test(rest)) {
       return `/api/design/projects/:projectId${rest}`;
     }
     if (/^\/versions\/[^/]+\/restore$/.test(rest)) {

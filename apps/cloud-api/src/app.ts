@@ -41,6 +41,7 @@ export interface DesignRuntime extends CatalogDeps {
   observability?: CloudObservability;
   shelf: ShelfClient;
   bindAuthorize: (req: IncomingMessage, browser?: BrowserWorkspaceLookup) => AuthorizeDesign | Promise<AuthorizeDesign>;
+  isInternalCaller?: (req: IncomingMessage) => boolean;
   resolveDisplayName?: (ctx: DesignAuthContext) => string | Promise<string>;
   tokenStore?: ArchiveUploadTokenStore;
   requireUploadToken?: boolean;
@@ -179,6 +180,17 @@ async function dispatchCollab(
       await sendWebResponse(res, await handlers.createProjectFromTemplate(workspaceId, body));
       return true;
     }
+  }
+
+  const shelfBindingMatch = /^\/api\/design\/projects\/([^/]+)\/shelf-binding$/.exec(pathname);
+  if (shelfBindingMatch && method === 'GET') {
+    // Never expose Shelf project IDs to browser/cookie or mounted-platform requests.
+    if (browser || req.headers.cookie !== undefined || design.isInternalCaller?.(req) !== true) return false;
+    const workspaceId = resolveWorkspaceId(url, req);
+    await sendWebResponse(res, await handlers.getProjectShelfBinding({
+      workspaceId, projectId: decodeSegment(shelfBindingMatch[1]!),
+    }));
+    return true;
   }
 
   const commentPreviewMatch = /^\/api\/design\/projects\/([^/]+)\/comments\/([^/]+)\/preview$/.exec(pathname);
@@ -430,6 +442,10 @@ export function createApp(
             }, member);
             return send(200, { url: previewOrigin + '/private/' + token, expiresAt });
           }
+          if (/^\/api\/design\/projects\/[^/]+\/shelf-binding$/.test(url.pathname) &&
+              (req.method !== 'GET' || req.headers.cookie !== undefined || design.isInternalCaller?.(req) !== true)) {
+            return send(404, { error: 'NOT_FOUND' });
+          }
           const browser = await auth?.browserWorkspace(req);
           if (devBootstrap) {
             const authorize = await design.bindAuthorize(req, browser);
@@ -439,6 +455,10 @@ export function createApp(
             return send(200, path === '/auth/session'
               ? { authenticated: true, mode: 'dev' }
               : { context: { workspaceId: context.workspaceId } });
+          }
+
+          if (/^\/api\/design\/projects\/[^/]+\/shelf-binding$/.test(url.pathname) && browser) {
+            return send(404, { error: 'NOT_FOUND' });
           }
 
           const authorize = bindSelection(await design.bindAuthorize(req, browser), req.headers, url.searchParams);
