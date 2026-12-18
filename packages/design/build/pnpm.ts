@@ -11,7 +11,10 @@ export function checkSource(previous?: string) {
   const { SOURCE, GITHUB_ACTIONS, CI } = process.env;
   if (((GITHUB_ACTIONS === 'true' || CI === 'true' || SOURCE !== undefined) && SOURCE !== source)
     || (previous !== undefined && previous !== source)
-    || git('status', '--porcelain', '--untracked-files=normal')) {
+    || git('status', '--porcelain', '--untracked-files=normal')
+    // Vite copies the entire public tree. Deliberately omit --exclude-standard
+    // so ignored files in reused checkouts cannot enter a reviewed build.
+    || git('ls-files', '--others', '-z', '--', 'apps/web/public')) {
     throw Error('Build the exact clean Design checkout');
   }
   return source;

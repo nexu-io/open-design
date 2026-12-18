@@ -10,7 +10,9 @@ if (process.env.OD_SHELL_API_PREFIX || process.env.OD_SHELL_ASSET_PREFIX) {
 }
 pnpm('--filter', '@open-design/web^...', '--workspace-concurrency=4', '--if-present', 'run', 'build');
 pnpm('--filter', '@open-design/web', 'test', 'tests/shell/', 'tests/providers/design-cloud-client.test.ts',
-  'tests/components/CloudEditor.integration.test.tsx', 'tests/components/cloud/CloudWorkspaceSwitcher.test.tsx');
+  'tests/components/CloudEditor.integration.test.tsx', 'tests/components/cloud/CloudWorkspaceSwitcher.test.tsx',
+  'tests/components/cloud/CloudWorkspace.test.tsx');
+checkSource(source);
 pnpm('--filter', '@open-design/web', 'build:shell');
 checkSource(source);
 

@@ -101,12 +101,14 @@ npm run build:design:hosted
 node packages/design/build/verify.ts packages/design/out/hosted "$SOURCE"
 ```
 
-Both entrypoints check the clean checkout before invoking npm. CI must
-supply the exact Design commit in SOURCE. The installer requires a numeric
-pnpm pin and disables lifecycle scripts in npm exec and the frozen web
-dependency install. The build runs focused tests and the existing dual
-build. It rejects custom prefixes. Extract the artifact into a dedicated
-directory, as verification rejects extra top-level entries. Under `packages/design/out/hosted/`:
+Both entrypoints check the clean checkout before invoking npm. Vite copies
+the entire `apps/web/public` tree, so the check rejects untracked files there
+even when Git ignores them. CI must supply the exact Design commit in SOURCE.
+The installer requires a numeric pnpm pin and disables lifecycle scripts in
+npm exec and the frozen web dependency install. The build runs focused tests
+and the existing dual build. It rejects custom prefixes. Extract the artifact
+into a dedicated directory, as verification rejects extra top-level entries.
+Under `packages/design/out/hosted/`:
 
 - `dist/` is the platform App packer input. Keep both hidden Vite descriptors
   and `frame-release.json`. The App embeds the same frame digest.
@@ -132,8 +134,8 @@ reviewed SHA and `HOSTED` pointing to the extracted artifact.
 gh attestation verify "$HOSTED/inventory.json" --repo nexu-io/open-design \
   --cert-identity https://github.com/nexu-io/open-design/.github/workflows/design-hosted.yml@refs/heads/cloud/main \
   --source-ref refs/heads/cloud/main --source-digest "$SOURCE" --deny-self-hosted-runners \
-  --predicate-type https://slsa.dev/provenance/v1
-node packages/design/build/verify.ts "$HOSTED" "$SOURCE"
+  --predicate-type https://slsa.dev/provenance/v1 &&
+  node packages/design/build/verify.ts "$HOSTED" "$SOURCE"
 ```
 
 This provenance covers the Design build. The platform rebuilds the same

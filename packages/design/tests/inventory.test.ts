@@ -111,3 +111,27 @@ test('never publishes a partial or corrupt frame and can retry without replacing
   await retain();
   assert.equal(await readFile(join(output, frame, 'index.html'), 'utf8'), 'hello');
 });
+
+test('the documented verification requires both attestation and a matching inventory', async t => {
+  const { root, write } = await fixture(t);
+  await rm(join(root, 'work'), { recursive: true });
+  await write('inventory.json', JSON.stringify(await describeHosted(root, source), null, 2) + '\n');
+  const cwd = join(import.meta.dirname, '../../..');
+  const readme = await readFile(join(cwd, 'apps/web/shell/README.md'), 'utf8');
+  const commands = [...readme.matchAll(/```sh\n([\s\S]*?)```/g)]
+    .find(match => match[1]?.includes('gh attestation verify'))?.[1];
+  assert.ok(commands);
+  const verify = (status: number) => spawnSync('sh', ['-c', 'gh() { return ' + status + '; }\n' + commands], {
+    cwd, encoding: 'utf8', env: { PATH: process.env.PATH, HOSTED: root, SOURCE: source },
+  });
+  const unsigned = verify(23);
+  assert.equal(unsigned.status, 23);
+  assert.doesNotMatch(unsigned.stdout, /Verified hosted Design/);
+  const signed = verify(0);
+  assert.equal(signed.status, 0, signed.stderr);
+  assert.match(signed.stdout, /Verified hosted Design/);
+  await write('inventory.json', '{}');
+  const tampered = verify(0);
+  assert.notEqual(tampered.status, 0);
+  assert.match(tampered.stderr, /Hosted inventory mismatch/);
+});
