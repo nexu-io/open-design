@@ -20864,7 +20864,7 @@ export function CloudFileViewer(props: CloudEditorProps) {
   const { t, locale } = useI18n();
   const archived = project.projectMode === 'archived';
   const copy = migrationCopy[locale];
-  const [conflict, busy, purged, , , , accessRevokedDraft] = editorCopy[locale];
+  const [conflict, busy, purged, discard, , , accessRevokedDraft] = editorCopy[locale];
   const revoked = Boolean(state.accessDenied);
   const [panel, setPanel] = useState<CloudPanel | undefined>(commentsOpen ? 'comments' : undefined);
   const [annotateMode, setAnnotateMode] = useState(false);
@@ -20909,6 +20909,23 @@ export function CloudFileViewer(props: CloudEditorProps) {
     });
     return () => abort.abort();
   }, [controller, panel, headRevision, t]);
+
+  // Only a change of document identity unmounts CloudDocument and loses its draft.
+  function canLeaveDocument() {
+    if (revoked || pending || controller.mutating) return false;
+    if (!dirty) return true;
+    if (!window.confirm(discard)) return false;
+    controller.setDirty(false);
+    return true;
+  }
+
+  function selectFile(next: string) {
+    if (next === path) return true;
+    if (!manifest.some(file => file.path === next) || !canLeaveDocument()) return false;
+    onSelectFile(next);
+    setError('');
+    return true;
+  }
 
   function toggle(next: CloudPanel) {
     const resolved = panel === next ? undefined : next;
@@ -20965,7 +20982,7 @@ export function CloudFileViewer(props: CloudEditorProps) {
   return <CloudStudio {...props} path={path} manifest={manifest} panel={panel} toggle={toggle}
     annotate={annotateMode} onAnnotate={canAnnotateHtml ? toggleAnnotate : undefined}
     dirty={dirty} pending={pending} revoked={revoked} historical={!!version}
-    onSelectFile={file => { onSelectFile(file); setError(''); }}
+    onSelectFile={selectFile}
     notices={<>
     {archived && <div className={`${editorStyles.row} ${editorStyles.notice}`} data-testid="archived-project-banner">
       <strong>{copy.banner}</strong>
@@ -20982,9 +20999,10 @@ export function CloudFileViewer(props: CloudEditorProps) {
     {error && <div role="alert" className={editorStyles.notice}>{error}</div>}
     {version && <div className={`${editorStyles.row} ${editorStyles.version}`}>
       <strong>{t('fileViewer.versions.versionLabel', { version: version.shelf_revision })}</strong>
+      <span>{t('critiqueTheater.readOnly')}</span>
       <StudioButton size="xs" variant="secondary" disabled={pending} onClick={() => { setVersion(undefined); setError(''); }}>{t('fileViewer.versions.current')}</StudioButton>
-      {capabilities.canRestoreVersion && project.projectMode === 'editable' &&
-        <StudioButton size="xs" variant="secondary" disabled={pending || dirty} onClick={() => void run(async () => {
+      {!revoked && capabilities.canRestoreVersion && project.projectMode === 'editable' &&
+        <StudioButton size="xs" variant="secondary" disabled={pending || dirty || agentBusy} onClick={() => void run(async () => {
           await controller.restoreVersion(version.version_id);
           setVersion(undefined);
         }, t('fileViewer.versions.restoreFailed'))}>{t('fileViewer.versions.restore')}</StudioButton>}
@@ -21015,6 +21033,7 @@ export function CloudFileViewer(props: CloudEditorProps) {
             projectId={projectId}
             headRevision={headRevision}
             currentFilePath={path}
+            canLocateFile={target => manifest.some(file => file.path === target && /\.html?$/i.test(target))}
             canWrite={capabilities.canWrite}
             agentBusy={agentBusy}
             focusedCommentId={focusedCommentId}
@@ -21028,11 +21047,9 @@ export function CloudFileViewer(props: CloudEditorProps) {
             }}
             onSendBatchToAi={onSendBatchToAi}
             onLocateComment={row => {
-              setFocusedCommentId(row.commentId);
               const targetFilePath = row.filePath || path || '';
-              if (row.filePath && row.filePath !== path) {
-                onSelectFile(row.filePath);
-              }
+              if (!selectFile(targetFilePath)) return;
+              setFocusedCommentId(row.commentId);
               setSource(false);
               const meta = readCloudCommentAnchorMeta(row);
               if (meta.selector && meta.selector !== 'body' && targetFilePath) {
@@ -21048,9 +21065,13 @@ export function CloudFileViewer(props: CloudEditorProps) {
           />
         )}
         {panel === 'versions' && <CloudVersionList
-          history={history} versionId={versionId} disabled={dirty || pending}
+          history={history} versionId={versionId} disabled={pending}
           memberId={client.workspaceMemberId} authors={props.comments.comments}
-          onSelect={row => { setError(''); setVersion(row.version_id === currentVersionId ? undefined : row); }}
+          onSelect={row => {
+            if (versionId === row.version_id || !canLeaveDocument()) return;
+            setError('');
+            setVersion(row.version_id === currentVersionId ? undefined : row);
+          }}
         />}
         {panel === 'export' && cloudExportMenuItems(capabilities).map(({ format, visible, enabled }) =>
           visible && (!archived || (format === 'html' && /\.html?$/i.test(project.entryPath)) || format === 'zip') &&

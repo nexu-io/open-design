@@ -22,7 +22,8 @@ import styles from './CloudEditor.module.css';
 
 export type CloudPanel = 'versions' | 'share' | 'export' | 'inspect' | 'comments';
 
-type StudioProps = Pick<CloudEditorProps, 'cloud' | 'comments' | 'source' | 'onSourceChange' | 'onSelectFile'> & {
+type StudioProps = Pick<CloudEditorProps, 'cloud' | 'comments' | 'source' | 'onSourceChange'> & {
+  onSelectFile: (path: string) => void | boolean;
   manifest: CloudEditorProps['cloud']['project']['filesManifest'];
   path?: string;
   panel?: CloudPanel;
@@ -122,8 +123,8 @@ export function CloudStudio({
             const Icon = file.contentType?.startsWith('image/') ? RiImageLine
               : /\.(html?|css|js|json)$/i.test(file.path) ? RiFileCodeLine : RiFileTextLine;
             return <Button key={file.path} size="sm" variant="ghost" icon={<Icon />}
-              aria-current={file.path === path ? 'page' : undefined} disabled={dirty || pending}
-              title={file.path} onClick={() => { onSelectFile(file.path); closeDrawer(); }}>
+              aria-current={file.path === path ? 'page' : undefined} disabled={revoked || pending}
+              title={file.path} onClick={() => { if (onSelectFile(file.path) !== false) closeDrawer(); }}>
               <bdi>{file.path}{archived && ` · ${file.sizeBytes} B · ${file.contentType || 'application/octet-stream'}`}</bdi>
             </Button>;
           })}

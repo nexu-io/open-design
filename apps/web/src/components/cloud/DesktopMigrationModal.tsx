@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { workspaceLabel } from './workspace-label';
 import { useI18n } from '../../i18n';
 import {
   createCloudMigrationAdapter, createHttpDesktopMigrationBridge, type AccountMatchResult,
@@ -34,8 +35,9 @@ export function DesktopMigrationModal({ adapter, workspaceId, onClose, onComplet
   const dialog = useRef<HTMLDialogElement>(null);
   const service = useRef<CloudMigrationAdapter>();
   const [step, setStep] = useState(1);
-  const [port, setPort] = useState('');
-  const [attempt, retry] = useState(0);
+  const portInput = useRef<HTMLInputElement>(null);
+  const [portError, setPortError] = useState('');
+  const [attempt, retry] = useState<{ port?: number }>({});
   const [account, setAccount] = useState<AccountMatchResult>();
   const [confirmed, confirmAccount] = useState(false);
   const [scan, setScan] = useState<LocalScanResult>();
@@ -60,7 +62,7 @@ export function DesktopMigrationModal({ adapter, workspaceId, onClose, onComplet
       setError(false);
       setBusy(true);
       const api = adapter ?? createCloudMigrationAdapter({
-        bridge: port ? createHttpDesktopMigrationBridge('http://127.0.0.1:' + port) : undefined, lockedReason,
+        bridge: attempt.port ? createHttpDesktopMigrationBridge('http://127.0.0.1:' + attempt.port) : undefined, lockedReason,
       });
       service.current = api;
       const match = await api.checkAccountMatch();
@@ -141,11 +143,24 @@ export function DesktopMigrationModal({ adapter, workspaceId, onClose, onComplet
             checked={confirmed} onChange={e => confirmAccount(e.target.checked)} /> {copy.mismatch}</label>}
         </div>}
         {error && <div className={styles.row}>
-          <label dir="ltr">127.0.0.1:<input data-testid="migration-port" type="number" min="1" max="65535"
-            placeholder="43110" value={port} onChange={e => setPort(e.target.value)} /></label>
+          <label dir="ltr" className={styles.portLabel}>
+            <span>127.0.0.1:</span>
+            <input ref={portInput} data-testid="migration-port" type="number" min="1" max="65535" step="1"
+              placeholder="43110" defaultValue={attempt.port} aria-invalid={!!portError} aria-describedby={portError ? 'migration-port-error' : undefined}
+              onChange={() => setPortError('')} />
+          </label>
           <button data-testid="migration-retry" onClick={() => {
-            setAccount(undefined); confirmAccount(false); retry(n => n + 1);
+            const input = portInput.current!;
+            if (!input.checkValidity()) {
+              setPortError(input.validationMessage);
+              input.focus();
+              return;
+            }
+            setAccount(undefined);
+            confirmAccount(false);
+            retry({ port: input.value ? input.valueAsNumber : undefined });
           }}>{t('preview.retry')}</button>
+          {portError && <span id="migration-port-error" role="alert">{portError}</span>}
         </div>}
       </>}
       {step === 2 && scan && <>
@@ -172,7 +187,7 @@ export function DesktopMigrationModal({ adapter, workspaceId, onClose, onComplet
         {scan.workspaces.map(w => <label key={w.id} className={styles.item}>
           <input type="radio" name="workspace" data-testid={`migration-workspace-${w.id}`}
             disabled={busy || !!imports.length || w.kind === 'enterprise_locked'} checked={target === w.id}
-            onChange={() => setTarget(w.id)} /> <span><bdi>{w.name}</bdi> {w.lockedReason}</span>
+            onChange={() => setTarget(w.id)} /> <span><bdi>{workspaceLabel(w.name)}</bdi> {w.lockedReason}</span>
         </label>)}
         <div role="status" data-testid="migration-progress">
           <progress max="100" value={progress.percent} /> {progress.percent}% <bdi>{progress.message}</bdi>
@@ -184,7 +199,7 @@ export function DesktopMigrationModal({ adapter, workspaceId, onClose, onComplet
         <h3 role="status" data-testid="migration-completed">{t('tasks.filter.done')} · {imports.length}</h3>
         {imports.map(item => <div key={item.id} className={styles.item}>
           <button disabled={busy} data-testid={`migration-open-${item.id}`} onClick={() => void run(() => open(item))}>
-            {t('fileViewer.open')} · <bdi>{item.title}</bdi> · <bdi>{item.workspaceName}</bdi>
+            {t('fileViewer.open')} · <bdi>{item.title}</bdi> · <bdi>{workspaceLabel(item.workspaceName)}</bdi>
           </button>
         </div>)}
         <label><input type="checkbox" data-testid="migration-hide" checked={hidden} disabled={busy || (!imports.length && !hidden)}

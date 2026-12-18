@@ -26,6 +26,7 @@ export interface CloudCommentStreamProps {
   projectId: string;
   headRevision: string;
   currentFilePath?: string;
+  canLocateFile?: (path: string) => boolean;
   canWrite: boolean;
   agentBusy?: boolean;
   focusedCommentId?: string | null;
@@ -43,6 +44,7 @@ export function CloudCommentStream({
   projectId,
   headRevision,
   currentFilePath,
+  canLocateFile,
   canWrite,
   agentBusy = false,
   focusedCommentId = null,
@@ -342,7 +344,7 @@ export function CloudCommentStream({
             && !meta.region
             && !meta.hasMarks
             && !brokenOnCanvas
-            && (!currentFilePath || row.filePath === currentFilePath),
+            && (!currentFilePath || row.filePath === currentFilePath || (row.filePath && canLocateFile?.(row.filePath))),
           );
           const isFocused = focusedCommentId === row.commentId;
           const isChecked = selectedIds.has(row.commentId);

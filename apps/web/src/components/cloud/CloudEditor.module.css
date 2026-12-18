@@ -46,6 +46,9 @@
   white-space: normal;
 }
 .migration label > span, .migration input[type="number"] { min-width: 0; }
+.migration .portLabel { max-inline-size: 100%; }
+.migration .portLabel > span { flex: none; white-space: nowrap; }
+.migration .portLabel input { inline-size: 10ch; }
 .migration input[type="checkbox"], .migration input[type="radio"] {
   width: auto;
   margin: 0;

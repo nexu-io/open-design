@@ -64,7 +64,9 @@ function record(value: unknown): Record<string, unknown> {
 
 function sessionLookup(data: unknown): Lookup {
   const result = record(data);
-  const user = field(record(result.user).id);
+  const profile = record(result.user);
+  const user = field(profile.id);
+  const displayName = field(profile.name);
   if (!user || result.session === null) unauthorized();
   const session = record(result.session);
   if (session.userId !== undefined && session.userId !== user) unauthorized();
@@ -89,7 +91,9 @@ function sessionLookup(data: unknown): Lookup {
     if (!membership || (membership.userId !== undefined && membership.userId !== user)) forbidden();
     if (membership.status !== undefined && membership.status !== 'active') forbidden();
     const role = field(membership.workspaceRole ?? membership.role);
-    return actor(user, workspaceId, role, field(membership.workspaceMemberId ?? membership.memberId) || user, membership)(workspaceId);
+    const member = field(membership.workspaceMemberId ?? membership.memberId) || user;
+    const context = actor(user, workspaceId, role, member, membership)(workspaceId);
+    return displayName ? { ...context, displayName } : context;
   };
 }
 
