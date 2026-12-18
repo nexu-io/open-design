@@ -91,7 +91,7 @@
   flex-direction: column;
   overflow: auto;
   font-size: 13px;
-  font-weight: 400;
+  font-weight: 500;
 }
 /* The unlayered legacy button rules in primitives.css otherwise beat the
    library's utility layer, even for padding and background on icon buttons. */
@@ -163,7 +163,7 @@
 }
 .surface iframe, .source, .surface > img { border: none; width: 100%; flex: 1; min-height: 0; object-fit: contain; background: white; }
 .surface > a { margin: 8px auto; }
-.source { color: inherit; background: transparent; padding: 18px; resize: none; font: 13px/1.65 ui-monospace, monospace; tab-size: 2; }
+.source { color: inherit; background: transparent; padding: 18px; resize: none; font: 500 13px/1.65 ui-monospace, monospace; tab-size: 2; }
 .toolbar { padding: 8px 12px; border-block-start: 1px solid var(--line); }
 .fill { flex: 1; }
 .panel { overflow: auto; padding: 0 14px; width: clamp(304px, 24vw, 352px); border-inline-start: 1px solid var(--line); }

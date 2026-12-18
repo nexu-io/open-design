@@ -16,7 +16,7 @@ export const editorCopy: Record<Locale, Messages> = {
     'This version is no longer available.',
     'Discard unsaved changes?',
     'Save failed',
-    'Project access lost.',
+    'Project access revoked.',
     'Access revoked. Copy your read-only draft before leaving.',
   ],
   'zh-CN': [
