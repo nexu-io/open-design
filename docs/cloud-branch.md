@@ -62,9 +62,11 @@ pnpm tools-dev run platform
 
 | 看到的页面 | 对应配置与检查方法 |
 | --- | --- |
-| 云工作台 | 新命令默认开启 `platformSession`。打开 **Coastal notes**，切换代码和预览，可看到样例正文。 |
+| 云工作台 | 新命令默认开启 `platformSession`。在 Design Studio 首页选择 **我的设计（My designs）**，打开 **Coastal notes**，切换代码和预览，可看到样例正文。旧版首页直接列出项目。 |
 | 本地欢迎页 | 旧的纯挂载夹具未开启 `platformSession`，两次云会话探测均返回 404，且本地没有项目。该模式只能检查壳与 frame。 |
 | OpenDesign platform session unavailable | 要求平台会话的挂载（包括 #9995）在壳无法提供会话时不会创建 frame。检查平台分支和构建结果、访问地址及浏览器 Cookie，重启本地命令后重新打开 /design。 |
+
+要调试嵌入画布，在项目地址末尾加上 `?embedded=1`，例如 `/design/projects/<id>?embedded=1`。本地壳默认不接管 `od:design-companion` 事件。首页提交提示词只创建项目，画布批注选择 **Send to AI** 后可复制提示词。展开文件抽屉和切换全屏仍由画布处理。
 
 一个 Vite 进程同时服务壳、`/shell/App.ts` 和开发态 frame。修改 React 组件走 Fast Refresh，修改 `frame.html`、`frame.tsx` 或挂载入口会刷新顶层壳，重新建立一次性连接。修改后端需重启命令，修改平台源码还需在平台仓重跑构建。dev-runtime 要求 Vite 8，React 插件提供 Fast Refresh，两者仅是 tools-dev 的开发依赖。`build:shell` 仍用 Vite 7。这条路径直接加载源码和平台 dist，不能用来验证发布包注册或交付。
 
