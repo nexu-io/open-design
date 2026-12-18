@@ -380,11 +380,11 @@ importers:
         specifier: workspace:*
         version: link:../../packages/sidecar-proto
       '@opendesignai/contracts':
-        specifier: 0.1.0-alpha.2
-        version: 0.1.0-alpha.2
+        specifier: 0.1.0-alpha.5
+        version: 0.1.0-alpha.5
       '@opendesignai/shell-sdk':
-        specifier: 0.1.0-alpha.2
-        version: 0.1.0-alpha.2(@types/react@18.3.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+        specifier: 0.1.0-alpha.5
+        version: 0.1.0-alpha.5(@openfeature/core@1.12.0)(@types/react@18.3.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@powerformer/lens':
         specifier: 0.1.7
         version: 0.1.7(@opentelemetry/api@1.9.1)(@sentry/browser@11.28.0)(prom-client@15.1.3)
@@ -619,6 +619,8 @@ importers:
       vitest:
         specifier: 4.1.6
         version: 4.1.6(@opentelemetry/api@1.9.1)(@types/node@24.12.2)(jsdom@29.1.1)(vite@7.3.3(@types/node@24.12.2)(jiti@2.6.1)(lightningcss@1.32.0)(tsx@4.22.3)(yaml@2.9.0))
+
+  packages/design: {}
 
   packages/diagnostics:
     dependencies:
@@ -2696,11 +2698,11 @@ packages:
   '@nodable/entities@2.1.0':
     resolution: {integrity: sha512-nyT7T3nbMyBI/lvr6L5TyWbFJAI9FTgVRakNoBqCD+PmID8DzFrrNdLLtHMwMszOtqZa8PAOV24ZqDnQrhQINA==}
 
-  '@opendesignai/contracts@0.1.0-alpha.2':
-    resolution: {integrity: sha512-gHRSn+g+6pbT1L0fOIjowmjk5MRPqXZLxmsbdmqRCUc9J8L5OjZJwVmnCZau9v17B0KGAz2kMXubczcRa3NErA==}
+  '@opendesignai/contracts@0.1.0-alpha.5':
+    resolution: {integrity: sha512-MrOQLK0oUdjLYsQzkLygXgCLwdEsMKG1YCePXuAQ5vbp/iltiuiMJG2MQeIGzZU7BxdYhfz4Y1sPDRZWtuebRg==}
 
-  '@opendesignai/shell-sdk@0.1.0-alpha.2':
-    resolution: {integrity: sha512-QXsB0l5GWDQfLds+TzU65NuvqQ8qVYvFTEnubZJPXHORaPRADM8LreWhH0TBNc4JpeiGhQagjR+vl9+Q8D+JMw==}
+  '@opendesignai/shell-sdk@0.1.0-alpha.5':
+    resolution: {integrity: sha512-7GWjQgPkVf7oABNhnUUmWwpUT5CJaBX62H6Brq88t35lz5H42D9uHxMYoQNf5tYCM3zP8c1Qpmbx4XZ5MvIfFg==}
     peerDependencies:
       '@types/react': ^19.2.0
       react: ^19.2.0
@@ -2712,6 +2714,14 @@ packages:
         optional: true
       react-dom:
         optional: true
+
+  '@openfeature/core@1.12.0':
+    resolution: {integrity: sha512-7PCPzyd1OC19begz30+CRknFB0ChtyaZUhk7YWrk+Bov1fpVw0HYkTXtoxxsvPfDZB9P9WsT7uixN+Z8f9+bcA==}
+
+  '@openfeature/web-sdk@1.10.0':
+    resolution: {integrity: sha512-qf+JmJSnaslhegNwoDDLn2Cf72P6cIobuAQPUb61MSkzJOZuVLU6f9pv/90FlLcK6UDtp6od//xZHW712rBrmg==}
+    peerDependencies:
+      '@openfeature/core': ^1.12.0
 
   '@opentelemetry/api-logs@0.208.0':
     resolution: {integrity: sha512-CjruKY9V6NMssL/T1kAFgzosF1v9o6oeN+aX5JB/C/xPNtmgIJqcXHG7fA82Ou1zCpWGl4lROQUKwUNE1pMCyg==}
@@ -9190,17 +9200,26 @@ snapshots:
 
   '@nodable/entities@2.1.0': {}
 
-  '@opendesignai/contracts@0.1.0-alpha.2':
+  '@opendesignai/contracts@0.1.0-alpha.5':
     dependencies:
       lightningcss-wasm: 1.33.0
 
-  '@opendesignai/shell-sdk@0.1.0-alpha.2(@types/react@18.3.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
+  '@opendesignai/shell-sdk@0.1.0-alpha.5(@openfeature/core@1.12.0)(@types/react@18.3.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
-      '@opendesignai/contracts': 0.1.0-alpha.2
+      '@opendesignai/contracts': 0.1.0-alpha.5
+      '@openfeature/web-sdk': 1.10.0(@openfeature/core@1.12.0)
     optionalDependencies:
       '@types/react': 18.3.28
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
+    transitivePeerDependencies:
+      - '@openfeature/core'
+
+  '@openfeature/core@1.12.0': {}
+
+  '@openfeature/web-sdk@1.10.0(@openfeature/core@1.12.0)':
+    dependencies:
+      '@openfeature/core': 1.12.0
 
   '@opentelemetry/api-logs@0.208.0':
     dependencies:

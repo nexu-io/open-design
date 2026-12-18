@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createFakeHost } from '@opendesignai/contracts/testing';
+import { mount } from '../../shell/App';
 import { I18nProvider } from '../../src/i18n';
 import { LOCALES, type Locale } from '../../src/i18n/types';
 import { editorCopy } from '../../src/components/cloud/editor-copy';
 import { BrowserApp } from '../../src/App';
 import type { DesignProjectCapabilities, DesignProjectDetail } from '../../src/providers/design-cloud-client';
 import * as hosted from '../../src/platform/hosted-runtime';
+import { workspaceContextFixture } from '../helpers/workspace-context';
 import * as exportsApi from '../../src/runtime/exports';
 
 beforeAll(() => {
@@ -137,6 +140,105 @@ async function openCode() {
   await screen.findByDisplayValue('content v2');
 }
 
+async function mountedEditor(query = '') {
+  const initial = '/design/projects/p' + query;
+  history.replaceState(null, '', initial);
+  const targets: string[] = [];
+  const shell = createFakeHost({
+    product: 'design', env: { features: { platformSession: true } },
+    state: { account: { state: 'signed-in', user: { id: 'user' },
+      workspace: { id: 'w', name: 'Workspace', role: 'editor' } } },
+    handlers: { 'chrome@1': { navigate: ({ to }) => {
+      targets.push(String(to));
+      return { ok: true, data: null };
+    } } },
+  });
+  const el = document.createElement('div');
+  document.body.append(el);
+  const handle = await mount(el, shell.context());
+  const frame = el.querySelector<hosted.WorkbenchFrameElement>('iframe')!;
+  const host = frame.connectWorkbench!(frame.contentWindow!);
+  vi.spyOn(hosted, 'workbenchHost').mockReturnValue(host);
+  vi.spyOn(hosted, 'workbenchPathname').mockImplementation(() => new URL(host.snapshot().href, location.origin).pathname);
+  vi.spyOn(host, 'fetch').mockImplementation(async (input, init) => {
+    const path = String(input).slice(host.apiPrefix.length);
+    if (path === '/auth/session') return Response.json({ authenticated: true, mode: 'oidc', credentialRevision: 'r1' });
+    if (path === '/api/workspace/context') return Response.json({
+      context: workspaceContextFixture({ workspaceId: 'w', workspaceMemberId: 'm' }),
+    });
+    return fetch(path, init);
+  });
+  const { requests, view } = setup({}, initial);
+  return {
+    targets, requests, host,
+    async arrive(index: number) {
+      await waitFor(() => expect(targets[index]).toBeDefined());
+      await act(async () => {
+        history.replaceState(null, '', targets[index]!);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+    },
+    async dispose() {
+      view.unmount();
+      await handle.unmount();
+      el.remove();
+      history.replaceState(null, '', '/');
+    },
+  };
+}
+
+it.each([false, true])('guards new edits while the shell delays a file switch (discard: %s)', async discard => {
+  const editor = await mountedEditor();
+  try {
+    await openCode();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(discard);
+    click(markdown.path);
+    await waitFor(() => expect(editor.targets).toEqual(['/design/projects/p/files/readme.md']));
+    fireEvent.change(code(), { target: { value: 'typed after navigation' } });
+    await editor.arrive(0);
+    expect(confirm).toHaveBeenCalledExactlyOnceWith('Discard unsaved changes?');
+    if (discard) {
+      await screen.findByDisplayValue('# Heading');
+      expect((button('Save') as HTMLButtonElement).disabled).toBe(true);
+    } else {
+      await editor.arrive(1);
+      expect(editor.host.snapshot().href).toBe('/projects/p');
+      expect(location.pathname).toBe('/design/projects/p');
+      expect(code().value).toBe('typed after navigation');
+      click('Save');
+      await waitFor(() => expect(editor.requests.find(r => r.path === base + '/snapshot')?.body.puts)
+        .toMatchObject([{ path: file.path, content: 'typed after navigation' }]));
+    }
+  } finally { await editor.dispose(); }
+});
+
+it('does not repeat a confirmed discard without further edits', async () => {
+  const editor = await mountedEditor();
+  try {
+    await openCode();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    fireEvent.change(code(), { target: { value: 'original draft' } });
+    click(markdown.path);
+    await editor.arrive(0);
+    await screen.findByDisplayValue('# Heading');
+    expect(confirm).toHaveBeenCalledOnce();
+  } finally { await editor.dispose(); }
+});
+
+it('preserves only the embedded opt-in on a mounted file deep link', async () => {
+  const editor = await mountedEditor('?other=value&embedded=1#old');
+  try {
+    await openCode();
+    expect(editor.host.embedded).toBe(true);
+    click('Files');
+    click(markdown.path);
+    await editor.arrive(0);
+    expect(editor.host.snapshot().href).toBe('/projects/p/files/readme.md?embedded=1');
+    expect(editor.host.embedded).toBe(true);
+    await screen.findByDisplayValue('# Heading');
+  } finally { await editor.dispose(); }
+});
+
 describe('standalone cloud editor', () => {
   it.each(['local', 'snapshot'])('follows the %s companion theme and keeps Super Agent in fullscreen', async mode => {
     const snapshot = { theme: 'light' } as hosted.WorkbenchSnapshot;
@@ -148,7 +250,16 @@ describe('standalone cloud editor', () => {
     const host: Partial<hosted.WorkbenchHost> = {
       apiPrefix: '', embedded: true, onSendToSuperAgent, onRequestHostSidebarCollapse, onToggleFullscreen,
       ...(mode === 'local' ? { theme: 'light' as const, registerFullscreenToggle } : { snapshot: () => snapshot }),
-      fetch: (input, init) => fetch(input, init), setLeaveGuard: vi.fn(),
+      fetch: async (input, init) => {
+        if (String(input).endsWith('/auth/session')) return Response.json({
+          authenticated: true, mode: 'oidc', credentialRevision: 'r1', pilotEnabled: true,
+        });
+        if (String(input).endsWith('/workspace/context')) return Response.json({
+          context: workspaceContextFixture({ workspaceId: 'w', workspaceMemberId: 'm' }),
+        });
+        return fetch(input, init);
+      },
+      setLeaveGuard: vi.fn(),
       subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     };
     vi.spyOn(hosted, 'workbenchHost').mockReturnValue(host as hosted.WorkbenchHost);
@@ -383,8 +494,12 @@ describe('standalone cloud editor', () => {
     window.history.replaceState(null, '', '/projects');
     let attempts = 0;
     const fetch = async (path: string) => {
-      if (path.endsWith('/auth/session')) return Response.json({ authenticated: true, mode: 'dev' });
-      if (path.endsWith('/workspace/context')) return Response.json({ context: { workspaceId: 'w' } });
+      if (path.endsWith('/auth/session')) return Response.json({
+        authenticated: true, mode: 'oidc', credentialRevision: 'r1',
+      });
+      if (path.endsWith('/workspace/context')) return Response.json({
+        context: workspaceContextFixture({ workspaceId: 'w', workspaceMemberId: 'm' }),
+      });
       if (path.endsWith('/templates')) return ++attempts === 1 ? new Response(null, { status: 503 })
         : Response.json([{ templateId: 'portfolio', title: 'Portfolio' }]);
       return Response.json([]);

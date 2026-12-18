@@ -30,7 +30,7 @@ export interface WorkbenchHost {
   assetPrefix: string;
   snapshot(): WorkbenchSnapshot;
   subscribe(listener: (snapshot: WorkbenchSnapshot) => void): () => void;
-  navigate(path: string, replace?: boolean): Promise<boolean>;
+  navigate(path: string, replace?: boolean, options?: { fileLink?: boolean }): Promise<boolean>;
   back(fallback: string): Promise<boolean>;
   setLeaveGuard(guard: (() => Promise<boolean>) | null): void;
   fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;

@@ -1,16 +1,23 @@
 // @vitest-environment jsdom
 import { webcrypto } from 'node:crypto';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assertContract, checkProduct, createFakeHost } from '@opendesignai/contracts/testing';
 import { mount } from '../../shell/App';
 import manifest from '../../shell/open-design.json';
 import type { WorkbenchFrameElement } from '../../src/platform/hosted-runtime';
 import { insideProduct, shellHref, workbenchPrefixes } from '../../shell/paths';
 
+const account = { state: 'signed-in' as const, user: { id: 'fixture' },
+  workspace: { id: 'space', name: 'Workspace', role: 'editor' as const } };
+const sharedHost = { env: { features: { platformSession: true } }, state: { account } };
+
 describe('OpenDesign shell product', () => {
+  beforeEach(() => { vi.stubGlobal('crypto', webcrypto); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
   it('passes the published platform mount, remount and global-effects contract', async () => {
     const report = await checkProduct({
-      manifest, load: () => ({ mount }),
+      manifest, host: sharedHost, load: () => ({ mount }),
       async exercise({ element }) {
         const frame = element.querySelector<WorkbenchFrameElement>('iframe')!;
         expect(frame.getAttribute('src')).toBe('/api/design/__od_frame/development/index.html');
@@ -26,12 +33,76 @@ describe('OpenDesign shell product', () => {
     expect(report.runtimeChecks?.every(check => check.status !== 'fail')).toBe(true);
   });
 
+  it('waits for an account event without flashing an error or accepting a stale lookup', async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>(resolve => { finish = resolve; });
+    const getAccount = vi.fn(async () => {
+      await pending;
+      return { ok: true as const, data: { state: 'signed-out' } };
+    });
+    const host = createFakeHost({ product: 'design', ...sharedHost, handlers: { 'session@1': { getAccount } } });
+    const el = document.createElement('div');
+    document.body.append(el);
+    const rendered = vi.fn();
+    const mounting = mount(el, host.context()).then(handle => { rendered(); return handle; });
+    try {
+      await vi.waitFor(() => expect(getAccount).toHaveBeenCalledOnce());
+      expect(el.textContent).toBe('');
+      expect(rendered).not.toHaveBeenCalled();
+      host.emit('session@1', 'accountChanged', account);
+      await mounting;
+      const frame = el.querySelector<WorkbenchFrameElement>('iframe');
+      expect(frame?.connectWorkbench).toBeTypeOf('function');
+      finish();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(el.querySelector('iframe')).toBe(frame);
+    } finally {
+      finish();
+      await (await mounting).unmount();
+      el.remove();
+    }
+  });
+
+  it('settles on an unavailable status when the initial session request fails', async () => {
+    const host = createFakeHost({ product: 'design', ...sharedHost, handlers: {
+      'session@1': { getAccount: () => { throw new Error('offline'); } },
+    } });
+    const el = document.createElement('div');
+    const handle = await mount(el, host.context());
+    try {
+      expect(el.textContent).toContain('unavailable');
+      expect(el.querySelector('iframe')).toBeNull();
+    } finally {
+      await handle.unmount();
+    }
+  });
+
+  it.each([
+    { ...account, user: { id: '  ' } },
+    { ...account, workspace: { ...account.workspace, id: '\t' } },
+    { ...account, workspace: { id: 'space', name: 'Workspace' } },
+    { ...account, workspace: { ...account.workspace, role: ' ' } },
+    { ...account, workspace: { ...account.workspace, role: 'unknown' } },
+  ])('rejects an incomplete shell identity %#', async invalid => {
+    const host = createFakeHost({ product: 'design', ...sharedHost, handlers: {
+      'session@1': { getAccount: () => ({ ok: true, data: invalid }) },
+    } });
+    const el = document.createElement('div');
+    const handle = await mount(el, host.context());
+    try {
+      expect(el.textContent).toContain('unavailable');
+      expect(el.querySelector('iframe')).toBeNull();
+    } finally {
+      await handle.unmount();
+    }
+  });
+
   it('uses a nested mount path and reflects shell account/locale/route changes', async () => {
     const oldPath = location.pathname;
     history.replaceState(null, '', '/studio/design/projects');
     const host = createFakeHost({
       product: 'design', basePath: '/studio/design',
-      state: { account: { state: 'signed-in', user: { id: 'fixture' } }, locale: 'en' },
+      ...sharedHost,
       handlers: { 'chrome@1': {
         navigate: ({ to }) => {
           history.pushState(null, '', String(to));
@@ -58,8 +129,8 @@ describe('OpenDesign shell product', () => {
       await vi.waitFor(() => expect(listener).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'dark' })));
       document.documentElement.dataset.theme = 'system';
       await vi.waitFor(() => expect(listener).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'light' })));
-      host.emit('session@1', 'accountChanged', { state: 'signed-out' });
-      expect(bridge.snapshot().account.state).toBe('signed-out');
+      bridge.signIn();
+      await vi.waitFor(() => expect(host.state.chrome).toContainEqual({ method: 'requestSignIn', params: { returnTo: '/studio/design/projects' } }));
       host.emit('i18n@1', 'localeChanged', { locale: 'zh-CN' });
       expect(bridge.snapshot().locale).toBe('zh-CN');
       expect(await bridge.navigate('/design-systems')).toBe(true);
@@ -80,10 +151,10 @@ describe('OpenDesign shell product', () => {
     }
   });
 
-  it.each([false, true])('reports daemon 401 only for a shared session authority (%s)', async (shared) => {
+  it.each([false, true])('gates the frame and reports cloud 401 to the shell (enabled=%s)', async (shared) => {
     const host = createFakeHost({
       product: 'design', env: { features: { platformSession: shared } },
-      state: { account: { state: 'signed-in', user: { id: 'fixture' } } },
+      state: { account },
     });
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(null, { status: 401 }));
     vi.stubGlobal('fetch', fetchMock);
@@ -91,7 +162,11 @@ describe('OpenDesign shell product', () => {
     document.body.append(el);
     const handle = await mount(el, host.context());
     try {
-      await vi.waitFor(() => expect(el.querySelector('iframe')).not.toBeNull());
+      if (!shared) {
+        expect(el.querySelector('iframe')).toBeNull();
+        expect(fetchMock).not.toHaveBeenCalled();
+        return;
+      }
       const frame = el.querySelector<WorkbenchFrameElement>('iframe')!;
       const connection = frame.connectWorkbench!(frame.contentWindow!);
       expect((await connection.fetch('/api/design/api/health')).status).toBe(401);
@@ -111,11 +186,9 @@ describe('OpenDesign shell product', () => {
   });
 
   it('revokes the frame and partitions storage on shared account/workspace changes', async () => {
-    vi.stubGlobal('crypto', webcrypto);
-    const firstAccount = { state: 'signed-in' as const, user: { id: 'fixture-a' } };
     const host = createFakeHost({
       product: 'design', env: { features: { platformSession: true } },
-      state: { account: firstAccount },
+      state: { account },
     });
     const el = document.createElement('div');
     document.body.append(el);
@@ -129,7 +202,17 @@ describe('OpenDesign shell product', () => {
       const old = await connected();
       await old.bridge.storage.write('local', 'account-a-value');
       expect(await old.bridge.storage.read('local')).toBe('account-a-value');
-      host.emit('session@1', 'accountChanged', { state: 'signed-in', user: { id: 'fixture-b' } });
+      await old.bridge.storage.write('session', 'draft');
+      host.emit('session@1', 'accountChanged', { ...account, workspace: { ...account.workspace, id: 'team' } });
+      const team = await connected();
+      expect(await team.bridge.storage.read('session')).toBeNull();
+      expect(await team.bridge.storage.read('local')).toBeNull();
+      await team.bridge.storage.write('session', 'team-draft');
+      host.emit('session@1', 'accountChanged', { ...account, workspace: { ...account.workspace, id: 'team', role: 'viewer' } });
+      const viewer = await connected();
+      expect(await viewer.bridge.storage.read('session')).toBeNull();
+      expect(() => team.bridge.snapshot()).toThrow();
+      host.emit('session@1', 'accountChanged', { ...account, user: { id: 'fixture-b' } });
       const replacement = await connected();
       expect(replacement.frame).not.toBe(old.frame);
       expect(old.frame.isConnected).toBe(false);
@@ -139,7 +222,10 @@ describe('OpenDesign shell product', () => {
       host.emit('session@1', 'accountChanged', { state: 'signed-out' });
       await vi.waitFor(() => expect(el.querySelector('iframe')).toBeNull());
       expect(el.textContent).toContain('Sign in');
-      host.emit('session@1', 'accountChanged', firstAccount);
+      host.emit('session@1', 'accountChanged', { state: 'signed-in', user: account.user });
+      await vi.waitFor(() => expect(el.textContent).toContain('unavailable'));
+      expect(el.querySelector('iframe')).toBeNull();
+      host.emit('session@1', 'accountChanged', account);
       const returned = await connected();
       expect(await returned.bridge.storage.read('local')).toBe('account-a-value');
     } finally {
@@ -154,7 +240,7 @@ describe('OpenDesign shell product', () => {
     history.replaceState({ idx: 0 }, '', '/design');
     let busy = false;
     const host = createFakeHost({
-      product: 'design',
+      product: 'design', ...sharedHost,
       handlers: { 'chrome@1': {
         navigate: ({ to }) => {
           if (!busy) {
@@ -197,7 +283,7 @@ describe('OpenDesign shell product', () => {
     history.replaceState(null, '', '/design/projects');
     const el = document.createElement('div');
     document.body.append(el);
-    const handle = await mount(el, createFakeHost({ product: 'design', basePath: '/design' }).context());
+    const handle = await mount(el, createFakeHost({ product: 'design', basePath: '/design', ...sharedHost }).context());
     try {
       const frame = el.querySelector<WorkbenchFrameElement>('iframe')!;
       const bridge = frame.connectWorkbench!(frame.contentWindow!);
@@ -226,7 +312,9 @@ describe('OpenDesign shell product', () => {
   it('scopes companion events to the live mount and restores shell layout on teardown', async () => {
     const el = document.createElement('div');
     document.body.append(el);
-    const host = createFakeHost({ product: 'design', env: { features: { embedded: true } } });
+    const host = createFakeHost({
+      product: 'design', state: sharedHost.state, env: { features: { ...sharedHost.env.features, embedded: true } },
+    });
     const handle = await mount(el, host.context());
     try {
       const frame = el.querySelector<WorkbenchFrameElement>('iframe')!;

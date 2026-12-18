@@ -2,7 +2,7 @@ import { confirmLeave, type ShellSdk } from '@opendesignai/shell-sdk';
 import { insideProduct, shellHref } from './paths';
 
 type Guard = () => Promise<boolean>;
-type Pending = { target: string | null; finish(ok: boolean): void };
+type Pending = { target: string | null; recheckGuard: boolean; finish(ok: boolean): void };
 
 export function createWorkbenchNavigation(sdk: ShellSdk, basePath: string, publish: () => void) {
   const current = () => insideProduct(basePath, location.href);
@@ -55,9 +55,9 @@ export function createWorkbenchNavigation(sdk: ShellSdk, basePath: string, publi
       const request = pending;
       if (request) request.finish(request.target === null || request.target === next);
     };
-    // Only an exact, already guarded route is approved. Back has no known
-    // target and never grants approval to an arbitrary future popstate.
-    if (!guard || pending?.target === next) { commit(); return; }
+    // An exact target can reuse approval only when the caller doesn't need
+    // a fresh check. The old file may still be edited while chrome is busy.
+    if (!guard || (pending?.target === next && !pending.recheckGuard)) { commit(); return; }
     void guard().catch(() => false).then(ok => {
       if (!active || ticket !== sequence) return;
       if (ok) commit();
@@ -82,7 +82,7 @@ export function createWorkbenchNavigation(sdk: ShellSdk, basePath: string, publi
   // chrome.navigate returns an acknowledgement, not a commit receipt. The
   // shell ignores concurrent navigation while busy, so serialize requests
   // until the previous URL actually commits (or is rejected/times out).
-  function waitForRoute(action: () => Promise<{ ok: boolean }>, target: string | null) {
+  function waitForRoute(action: () => Promise<{ ok: boolean }>, target: string | null, recheckGuard = false) {
     return new Promise<boolean>(resolve => {
       const timer = window.setTimeout(() => finish(false), 5000);
       const finish = (ok: boolean) => {
@@ -90,7 +90,7 @@ export function createWorkbenchNavigation(sdk: ShellSdk, basePath: string, publi
         if (pending?.finish === finish) pending = undefined;
         resolve(ok);
       };
-      pending = { target, finish };
+      pending = { target, recheckGuard, finish };
       void Promise.resolve().then(async () => {
         if (!active || pending?.finish !== finish) return;
         const result = await action();
@@ -125,12 +125,12 @@ export function createWorkbenchNavigation(sdk: ShellSdk, basePath: string, publi
 
   return {
     href: () => href,
-    navigate(path: string, replace: boolean | undefined, valid: () => boolean) {
+    navigate(path: string, replace: boolean | undefined, valid: () => boolean, recheckGuard = false) {
       return enqueue(valid, () => {
         const to = shellHref(basePath, path);
         return href === path
           ? Promise.resolve(true)
-          : waitForRoute(() => sdk.chrome.navigate({ to, replace }), path);
+          : waitForRoute(() => sdk.chrome.navigate({ to, replace }), path, recheckGuard);
       });
     },
     back(fallback: string, valid: () => boolean) {

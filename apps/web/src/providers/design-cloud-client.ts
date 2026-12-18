@@ -358,6 +358,16 @@ export function logoutDesignSession() {
 // A workbench host alone does not establish OIDC. Probe only when explicitly
 // requested, never at module load, and keep signed-out cloud distinct from local.
 export async function getDesignAuthSession(): Promise<DesignAuthSession | null> {
+  // A mounted product has exactly one cloud authority. Reject local HTML,
+  // dev sessions and incomplete authenticated responses before probing context.
+  if (workbenchHost()) {
+    const session = await json<DesignAuthSession>('/auth/session');
+    if (session?.mode !== 'oidc' || typeof session.authenticated !== 'boolean'
+      || (session.authenticated && (typeof session.credentialRevision !== 'string' || !session.credentialRevision.trim()))) {
+      throw new Error('Invalid hosted session');
+    }
+    return session;
+  }
   if (typeof window === 'undefined' || window.openDesignDesktop) return null;
   for (const path of ['/auth/session', '/api/auth/session']) {
     try {

@@ -13,13 +13,15 @@ const FRAME_REVISION = typeof __OD_FRAME_REVISION__ === 'string' ? __OD_FRAME_RE
 const TOKEN_NAMES = ['--od-font-sans', '--od-font-mono', '--od-color-accent', '--od-color-surface', '--od-color-text'];
 
 function sessionIdentity(account: SessionAccount): string | null {
-  return account.state === 'signed-in' && account.user?.id
-    ? JSON.stringify([account.user.id, account.workspace?.id ?? null, account.workspace?.role ?? null])
+  const { user, workspace } = account;
+  return account.state === 'signed-in' && typeof user?.id === 'string' && user.id.trim()
+    && typeof workspace?.id === 'string' && workspace.id.trim()
+    && ['owner', 'admin', 'editor', 'viewer'].includes(workspace.role)
+    ? JSON.stringify([user.id, workspace.id, workspace.role])
     : null;
 }
 
 async function storageKey(identity: string): Promise<string> {
-  if (identity === 'local') return 'workbench-state';
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identity));
   return 'workbench-state:' + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
@@ -40,7 +42,7 @@ export async function mount(el: HTMLElement, ctx: MountContext): Promise<MountHa
   let locales = [ctx.locale];
   let frame: WorkbenchFrameElement | null = null;
   let generation = 0;
-  let identity: string | null = sharedSession ? null : 'local';
+  let identity: string | null = null;
   let lifetime: AbortController | null = null;
   const storageWrites = new Map<string, Promise<void>>();
   const listeners = new Set<(snapshot: WorkbenchSnapshot) => void>();
@@ -56,13 +58,13 @@ export async function mount(el: HTMLElement, ctx: MountContext): Promise<MountHa
     if (active) for (const listener of listeners) listener(snapshot());
   };
   const navigation = createWorkbenchNavigation(sdk, ctx.basePath, publish);
+  const embeddedByUrl = () => new URL(navigation.href(), location.origin).searchParams.get('embedded') === '1';
   function signIn() {
     if (active) void sdk.chrome.requestSignIn({ returnTo: shellHref(ctx.basePath, navigation.href()) });
   }
 
-  // Each frame has its own revocable lifetime and storage partition. The
-  // local daemon mode deliberately retains its legacy local preferences;
-  // shared-session mode must never reuse state across users/workspaces.
+  // A platform session gates the frame. Only the gateway authenticates
+  // requests. The shell identity partitions storage and revokes stale UI.
   let resetLayout: (() => void) | undefined;
   function revokeFrame() {
     resetLayout?.();
@@ -80,13 +82,14 @@ export async function mount(el: HTMLElement, ctx: MountContext): Promise<MountHa
     const ticket = generation;
     const boundIdentity = identity;
     if (!boundIdentity) {
+      const canSignIn = sharedSession && (account.state === 'signed-out' || account.state === 'reauth-required');
       root.render(createElement('div', {
         ref: (node: HTMLDivElement | null) => { if (node) onRendered?.(); },
         role: 'status',
         style: { padding: 24 },
       },
-      account.state === 'unavailable' ? 'OpenDesign platform session unavailable.' : 'Sign in to open OpenDesign.',
-      createElement('button', { type: 'button', onClick: signIn }, 'Sign in')));
+      canSignIn ? 'Sign in to open OpenDesign.' : 'OpenDesign platform session unavailable.',
+      canSignIn && createElement('button', { type: 'button', onClick: signIn }, 'Sign in')));
       return;
     }
     const connectionLifetime = new AbortController();
@@ -117,8 +120,7 @@ export async function mount(el: HTMLElement, ctx: MountContext): Promise<MountHa
           const host: WorkbenchHost = {
             apiPrefix, assetPrefix,
             get embedded() {
-              return ctx.env.features.embedded === true
-                || new URL(navigation.href(), location.origin).searchParams.get('embedded') === '1';
+              return ctx.env.features.embedded === true || embeddedByUrl();
             },
             onCompanionEvent(detail) {
               if (!valid()) return false;
@@ -145,7 +147,10 @@ export async function mount(el: HTMLElement, ctx: MountContext): Promise<MountHa
               listener(snapshot());
               return () => listeners.delete(listener);
             },
-            navigate(path, replace) { return navigation.navigate(path, replace, valid); },
+            navigate(path, replace, { fileLink = false } = {}) {
+              const target = fileLink && embeddedByUrl() ? path + '?embedded=1' : path;
+              return navigation.navigate(target, replace, valid, fileLink);
+            },
             back(fallback) { return navigation.back(fallback, valid); },
             setLeaveGuard(guard) { if (valid()) navigation.setGuard(guard); },
             async fetch(input, init) {
@@ -158,7 +163,7 @@ export async function mount(el: HTMLElement, ctx: MountContext): Promise<MountHa
                 ? AbortSignal.any([connectionLifetime.signal, init.signal])
                 : connectionLifetime.signal;
               const response = await (sdk.fetch ?? shellFetch)(input, { ...init, signal });
-              if (valid() && sharedSession && response.status === 401) {
+              if (valid() && response.status === 401) {
                 void sdk.session.reportAuthFailure({ status: 401, returnTo: shellHref(ctx.basePath, navigation.href()) });
               }
               if (!valid()) throw new DOMException('OpenDesign session changed', 'AbortError');
@@ -207,7 +212,7 @@ export async function mount(el: HTMLElement, ctx: MountContext): Promise<MountHa
   function updateAccount(next: SessionAccount) {
     if (!active) return;
     account = next;
-    const nextIdentity = sharedSession ? sessionIdentity(account) : 'local';
+    const nextIdentity = sharedSession ? sessionIdentity(account) : null;
     if (identity !== nextIdentity) {
       revokeFrame();
       identity = nextIdentity;
@@ -221,9 +226,13 @@ export async function mount(el: HTMLElement, ctx: MountContext): Promise<MountHa
     sdk.session.on('accountChanged', next => { accountChanged = true; updateAccount(next); }),
     sdk.i18n.on('localeChanged', next => { locale = next.locale; publish(); }),
   ];
-  void sdk.session.getAccount().then(result => {
-    if (active && result.ok && !accountChanged) updateAccount(result.data);
-  });
+  // Commit the first account event or lookup result before declaring the mount ready.
+  // An event supersedes any in-flight snapshot, including a failed one.
+  if (sharedSession) {
+    void sdk.session.getAccount().then(result => {
+      if (active && !accountChanged) updateAccount(result.ok ? result.data : { state: 'unavailable' });
+    });
+  } else renderWorkbench(initialRendered);
   void sdk.i18n.listLocales().then(result => {
     if (active && result.ok && result.data.locales.length) {
       locales = result.data.locales.map(item => item.code);
@@ -232,7 +241,6 @@ export async function mount(el: HTMLElement, ctx: MountContext): Promise<MountHa
   });
   const theme = new MutationObserver(publish);
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  renderWorkbench(initialRendered);
   await ready;
   initialRendered = undefined;
 
