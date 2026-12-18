@@ -144,14 +144,15 @@ describe('standalone cloud editor', () => {
     const onSendToSuperAgent = vi.fn();
     const onRequestHostSidebarCollapse = vi.fn();
     const onToggleFullscreen = vi.fn();
+    const registerFullscreenToggle = vi.fn<NonNullable<hosted.WorkbenchHost['registerFullscreenToggle']>>();
     const host: Partial<hosted.WorkbenchHost> = {
       apiPrefix: '', embedded: true, onSendToSuperAgent, onRequestHostSidebarCollapse, onToggleFullscreen,
-      ...(mode === 'local' ? { theme: 'light' as const } : { snapshot: () => snapshot }),
+      ...(mode === 'local' ? { theme: 'light' as const, registerFullscreenToggle } : { snapshot: () => snapshot }),
       fetch: (input, init) => fetch(input, init), setLeaveGuard: vi.fn(),
       subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     };
     vi.spyOn(hosted, 'workbenchHost').mockReturnValue(host as hosted.WorkbenchHost);
-    setup({}, '/projects/p', 'en', {}, { workspaceMemberId: 'm', pilotEnabled: true });
+    const { view } = setup({}, '/projects/p', 'en', {}, { workspaceMemberId: 'm', pilotEnabled: true });
     await screen.findByTitle('Preview');
     const theme = () => button('Files').closest('[data-theme]')?.getAttribute('data-theme');
     expect(theme()).toBe('light');
@@ -159,6 +160,10 @@ describe('standalone cloud editor', () => {
       act(() => listeners.forEach(fn => fn({ ...snapshot, theme: 'dark' })));
       expect(theme()).toBe('dark');
     }
+    click('Files');
+    expect(onRequestHostSidebarCollapse).toHaveBeenLastCalledWith(true);
+    click('Files');
+    expect(onRequestHostSidebarCollapse).toHaveBeenLastCalledWith(false);
     click('Comments');
     fireEvent.click(await screen.findByText('Send to AI'));
     expect(onRequestHostSidebarCollapse).toHaveBeenLastCalledWith(true);
@@ -176,6 +181,16 @@ describe('standalone cloud editor', () => {
     expect(onToggleFullscreen).toHaveBeenLastCalledWith(false);
     click('Close');
     expect(onRequestHostSidebarCollapse).toHaveBeenLastCalledWith(false);
+    if (mode === 'local') {
+      expect(registerFullscreenToggle).toHaveBeenCalledOnce();
+      const toggle = registerFullscreenToggle.mock.calls[0]![0]!;
+      act(() => toggle());
+      expect(onToggleFullscreen).toHaveBeenLastCalledWith(true);
+      act(() => toggle());
+      expect(onToggleFullscreen).toHaveBeenLastCalledWith(false);
+      view.unmount();
+      expect(registerFullscreenToggle).toHaveBeenLastCalledWith(null);
+    }
   });
 
   it('preserves a source draft through refresh cancellation and fullscreen changes', async () => {

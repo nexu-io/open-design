@@ -26,6 +26,7 @@ import styles from './CloudEditor.module.css';
 export type CloudPanel = 'versions' | 'share' | 'export' | 'inspect' | 'comments';
 
 type StudioProps = Pick<CloudEditorProps, 'cloud' | 'state' | 'comments' | 'source' | 'onSourceChange' | 'onReload'> & {
+  onFilesOpenChange: (open: boolean) => void;
   companion: boolean;
   embedded: boolean;
   theme?: 'dark' | 'light';
@@ -48,7 +49,7 @@ type StudioProps = Pick<CloudEditorProps, 'cloud' | 'state' | 'comments' | 'sour
 const compact = '(max-width: 900px)';
 
 export function CloudStudio({
-  companion, embedded, theme, onToggleFullscreen, onReload, cloud, state, comments, source, onSourceChange, onSelectFile, manifest, path, panel, toggle,
+  onFilesOpenChange, companion, embedded, theme, onToggleFullscreen, onReload, cloud, state, comments, source, onSourceChange, onSelectFile, manifest, path, panel, toggle,
   annotate, onAnnotate, dirty, pending, revoked, historical, notices, children,
 }: StudioProps) {
   const { t, locale } = useI18n();
@@ -57,6 +58,7 @@ export function CloudStudio({
   const archived = project.projectMode === 'archived';
   const fileId = useId();
   const [filesOpen, setFilesOpen] = useState(!embedded);
+  useEffect(() => { onFilesOpenChange(embedded && filesOpen); }, [onFilesOpenChange, embedded, filesOpen]);
   useEffect(() => {
     if (embedded && panel) setFilesOpen(false);
   }, [embedded, panel]);

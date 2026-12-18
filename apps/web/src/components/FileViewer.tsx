@@ -20996,7 +20996,15 @@ export function CloudFileViewer(props: CloudEditorProps) {
     setFullscreen(value => !value);
   }
 
-  const collapseNavigation = fullscreen || (!!panel && (panel !== 'inspect' || inspectable));
+  const [fileDrawer, setFileDrawer] = useState(false);
+  const fullscreenToggle = useRef(toggleFullscreen);
+  useEffect(() => { fullscreenToggle.current = toggleFullscreen; });
+  useEffect(() => {
+    if (!companion || !host?.registerFullscreenToggle) return;
+    host.registerFullscreenToggle(() => fullscreenToggle.current());
+    return () => host.registerFullscreenToggle?.(null);
+  }, [companion, host]);
+  const collapseNavigation = fullscreen || fileDrawer || (!!panel && (panel !== 'inspect' || inspectable));
   useEffect(() => {
     if (companion) host?.onCompanionEvent?.({ type: 'layout', fullscreen, collapseNavigation });
   }, [companion, host, fullscreen, collapseNavigation]);
@@ -21022,7 +21030,7 @@ export function CloudFileViewer(props: CloudEditorProps) {
     && !(archived && (panel === 'comments' || panel === 'share')),
   );
 
-  return <CloudStudio {...props} embedded={embedded} companion={companion}
+  return <CloudStudio {...props} onFilesOpenChange={setFileDrawer} embedded={embedded} companion={companion}
     theme={host?.theme ?? (companion ? snapshotTheme : undefined)}
     onToggleFullscreen={companion ? toggleFullscreen : undefined}
     onReload={() => { if (!controller.mutating) onReload(); }}
