@@ -14,8 +14,9 @@ const logoutKey = 'od.cloud.logout.v1';
 function clearAccount() {
   try {
     sessionStorage.removeItem(selectionKey);
-    for (const key of Object.keys(sessionStorage)) {
-      if (key.startsWith('od.pilot.v1:')) sessionStorage.removeItem(key);
+    for (let i = sessionStorage.length - 1; i >= 0; i--) {
+      const key = sessionStorage.key(i);
+      if (key?.startsWith('od.pilot.v1:') || key?.startsWith('od.pilot.init.v1:')) sessionStorage.removeItem(key);
     }
   } catch { /* A storage-restricted tab has no persisted selection. */ }
 }

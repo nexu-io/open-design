@@ -37,6 +37,14 @@ function remember(key: string, id?: string) {
   } catch { /* Storage may be disabled. The current editor can still follow the run. */ }
 }
 
+function initialKey(client: PilotClient, projectId: string) {
+  return 'od.pilot.init.v1:' + JSON.stringify([client.workspaceId, client.workspaceMemberId, projectId]);
+}
+
+export function setInitialPrompt(client: PilotClient, projectId: string, prompt?: string) {
+  if (client.workspaceMemberId) remember(initialKey(client, projectId), prompt);
+}
+
 function restore(key: string) {
   try {
     const id = sessionStorage.getItem(key);
@@ -93,11 +101,27 @@ export function CloudPilotSession({
       setRun({ requestId: saved, state: 'queued' });
       void request('read', saved);
     }
+    // Consume only on the committed mount. StrictMode replays and immediately
+    // cleans up the first effect, which would otherwise abort the initial POST.
+    let live = true;
+    queueMicrotask(() => {
+      if (!live || !client.workspaceMemberId || workspaceId !== client.workspaceId) return;
+      const slot = initialKey(client, projectId);
+      let prompt;
+      try {
+        prompt = sessionStorage.getItem(slot);
+        if (prompt) sessionStorage.removeItem(slot);
+      } catch { return; }
+      // A tab duplicated during load inherits sessionStorage. Both copies must
+      // claim the same first run in the server's workspace/project/request key.
+      if (prompt && key && !saved) void sendPrompt(prompt, projectId);
+    });
     return () => {
+      live = false;
       clearTimeout(timer.current);
       operation.current?.abort();
     };
-  }, [key, client]);
+  }, [key, client, projectId, workspaceId]);
 
   async function request(action: 'start' | 'read' | 'cancel', requestId: string, busyRetries = 0, overrideText?: string): Promise<boolean> {
     if (!key) return false;
@@ -152,7 +176,7 @@ export function CloudPilotSession({
   }
 
   const disabled = pending !== undefined || active || error === 'denied';
-  async function sendPrompt(promptText: string): Promise<boolean> {
+  async function sendPrompt(promptText: string, initialRequestId?: string): Promise<boolean> {
     const trimmed = promptText.trim();
     if (!key || disabled || !trimmed || trimmed.includes('\0') || trimmed.length > 32768) return false;
     setOpen(true);
@@ -161,7 +185,7 @@ export function CloudPilotSession({
       return false;
     }
     setRun(undefined);
-    return request('start', crypto.randomUUID(), 0, trimmed);
+    return request('start', initialRequestId ?? crypto.randomUUID(), 0, trimmed);
   }
   function submitComposer() {
     if (!canSend) return;

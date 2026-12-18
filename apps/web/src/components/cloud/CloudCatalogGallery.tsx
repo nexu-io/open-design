@@ -21,6 +21,7 @@ export function CloudTemplateGalleryModal({
   initialTemplateId,
   creating,
   workspaceReadOnly,
+  onAttachTemplate,
   onSelectTemplate,
   onClose,
 }: {
@@ -29,6 +30,7 @@ export function CloudTemplateGalleryModal({
   initialTemplateId?: string;
   creating?: string;
   workspaceReadOnly?: boolean;
+  onAttachTemplate?: (item: DesignTemplate) => void;
   onSelectTemplate: (templateId: string) => void;
   onClose: () => void;
 }) {
@@ -83,6 +85,12 @@ export function CloudTemplateGalleryModal({
           {selected?.category && <span className={styles.pill}>{selected.category}</span>}
         </div>
         <div className={styles.modalHeaderRight}>
+          {selected && onAttachTemplate && (
+            <Button size="sm" variant="secondary" disabled={!!creating || workspaceReadOnly}
+              onClick={() => onAttachTemplate(selected)}>
+              {locale.startsWith('zh') ? "附加到输入框" : "Attach to prompt"}
+            </Button>
+          )}
           {selected && (
             <Button
               size="sm"
@@ -207,6 +215,7 @@ export function CloudDesignSystemsModal({
   initialSystemId,
   creating,
   workspaceReadOnly,
+  onAttachSystem,
   onCreateWithSystem,
   onClose,
 }: {
@@ -215,6 +224,7 @@ export function CloudDesignSystemsModal({
   initialSystemId?: string;
   creating?: string;
   workspaceReadOnly?: boolean;
+  onAttachSystem?: (item: DesignSystemSummary) => void;
   onCreateWithSystem: (system: DesignSystemSummary) => void;
   onClose: () => void;
 }) {
@@ -298,6 +308,12 @@ export function CloudDesignSystemsModal({
           <span className={styles.pill}>{copy.readOnlyBadge}</span>
         </div>
         <div className={styles.modalHeaderRight}>
+          {selected && onAttachSystem && (
+            <Button size="sm" variant="secondary" disabled={!!creating || workspaceReadOnly}
+              onClick={() => onAttachSystem(selected)}>
+              {locale.startsWith('zh') ? "设为风格与主题" : "Set as style & theme"}
+            </Button>
+          )}
           {selected && (
             <Button
               size="sm"

@@ -4,9 +4,9 @@ import { isBrowserWorkspace } from '../../collab/workspace-identity';
 import { CloudMemberConsole } from './CloudMemberConsole';
 import { CloudWorkspaceSwitcher } from './CloudWorkspaceSwitcher';
 import { cloudDirectory, type useCloudWorkspaceSession } from './useCloudWorkspaceSession';
-import { CloudPilotSession, useCloudPilotActions } from './CloudPilot';
+import { CloudPilotSession, setInitialPrompt, useCloudPilotActions } from './CloudPilot';
 import { DesktopMigrationModal } from './DesktopMigrationModal';
-import { ArrowUpFromLine, File, FolderOpen, LayoutTemplate, Lock, LogOut, Plus, Users } from 'lucide-react';
+import { ArrowUpFromLine, File, Lock, LogOut, Users } from 'lucide-react';
 import { Button, Divider } from 'open-design-ui';
 import { cloudLabels } from '../../collab/cloud-labels';
 import { CloudProjectActions } from './CloudProjectActions';
@@ -17,13 +17,9 @@ import { useI18n } from '../../i18n';
 import { navigate, registerNavigationGuard, useRoute } from '../../router';
 import {
   createDesignCloudClient, DesignCloudApiError, type DesignCloudClient, type DesignProjectDetail,
-  type DesignProjectSummary, type DesignSystemSummary, type DesignTemplate,
+  type DesignProjectSummary, type DesignSystemSummary, type DesignTemplate, type DesignTemplateProjectInput,
 } from '../../providers/design-cloud-client';
-import { catalogCopy } from './catalog-copy';
-import {
-  CloudDesignSystemsModal, CloudDesignSystemsStrip, CloudTemplateGalleryModal,
-} from './CloudCatalogGallery';
-import catalogStyles from './CloudCatalogGallery.module.css';
+import { CloudDesignLanding } from './CloudDesignLanding';
 import {
   createDesignCloudProjectController, type DesignCloudProjectController, type DesignCloudSessionState,
 } from '../../providers/design-cloud-controller';
@@ -33,14 +29,6 @@ import { editorCopy } from './editor-copy';
 // Both browser entries lazy-load this module only for a cloud workspace.
 import './cloud-ui.css';
 import styles from './CloudProjectsHome.module.css';
-
-function templateName({ templateId, title }: DesignTemplate, locale: string) {
-  if (locale === 'zh-CN' || locale === 'zh-TW') {
-    if (templateId === 'blank' && title === 'Blank page') return locale === 'zh-CN' ? '空白页' : '空白頁';
-    if (templateId === 'portfolio' && title === 'Portfolio') return '作品集';
-  }
-  return title;
-}
 
 function openProject({ projectId }: DesignProjectSummary) {
   navigate({ kind: 'project', projectId, fileName: null });
@@ -77,7 +65,7 @@ export function CloudWorkspace({
     onUnsavedDraftChange?.(false);
     if (workspaceRevoked) void actions.refreshSession();
   }, [route.kind, workspaceRevoked, onUnsavedDraftChange, actions.refreshSession]);
-  if (route.kind !== 'project') return <Projects {...actions} client={client} />;
+  if (route.kind !== 'project') return <Projects pilotEnabled={pilotEnabled && !isCompanion(host)} {...actions} client={client} />;
   const key = JSON.stringify([workspaceId, workspaceMemberId, route.projectId]);
   return <ProjectSession key={key} projectAuthorizationKey={key} client={client} context={actions.context}
     projectId={route.projectId} fileName={route.fileName} pilotEnabled={pilotEnabled && !companion}
@@ -85,7 +73,7 @@ export function CloudWorkspace({
     refreshSession={actions.refreshSession} />;
 }
 
-function Projects({ client, context, select, logout, refreshSession }: WorkspaceActions & { client: DesignCloudClient }) {
+function Projects({ client, context, select, logout, refreshSession, pilotEnabled }: WorkspaceActions & { client: DesignCloudClient; pilotEnabled: boolean }) {
   const hosted = workbenchHost() !== undefined;
   const oidc = !!client.workspaceMemberId && isBrowserWorkspace(context);
   const mounted = useRef(false);
@@ -102,15 +90,10 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
   const [projects, setProjects] = useState<DesignProjectSummary[]>();
   const [templates, setTemplates] = useState<DesignTemplate[]>([]);
   const [designSystems, setDesignSystems] = useState<DesignSystemSummary[]>([]);
-  const [templateGalleryOpen, setTemplateGalleryOpen] = useState(false);
-  const [templateGalleryInitialId, setTemplateGalleryInitialId] = useState<string>();
-  const [systemsGalleryOpen, setSystemsGalleryOpen] = useState(false);
-  const [systemsGalleryInitialId, setSystemsGalleryInitialId] = useState<string>();
   const [creating, setCreating] = useState<string>();
   const [error, setError] = useState(false);
   const [listError, setListError] = useState(false);
   const recheckingAccess = useRef(false);
-  const catalogLabels = catalogCopy(locale);
 
   useEffect(() => {
     let current = true;
@@ -157,34 +140,22 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
     return () => { current = false; };
   }, [client, revision, refreshSession, verifiedContext]);
 
-  async function create(templateId: string) {
-    if (workspaceReadOnly) return;
-    setCreating(templateId);
+  async function create(input: Omit<DesignTemplateProjectInput, 'requestId'>, prompt?: string) {
+    if (workspaceReadOnly || creating) return;
+    setCreating(input.designSystemId ? 'ds:' + input.designSystemId : input.templateId);
     try {
-      const project = await client.createTemplateProject({ templateId, requestId: crypto.randomUUID() });
-      if (mounted.current) {
-        setTemplateGalleryOpen(false);
-        openProject(project);
-      }
-    } catch { setError(true); setCreating(undefined); }
-  }
-
-  async function createWithDesignSystem(system: DesignSystemSummary) {
-    if (workspaceReadOnly) return;
-    const key = `ds:${system.id}`;
-    setCreating(key);
-    try {
-      const project = await client.createTemplateProject({
-        templateId: 'blank',
-        designSystemId: system.id,
-        title: system.name,
-        requestId: crypto.randomUUID(),
+      const project = await client.createTemplateProject({ ...input, requestId: crypto.randomUUID() });
+      if (!mounted.current) return;
+      if (prompt && pilotEnabled) setInitialPrompt(client, project.projectId, prompt);
+      navigate({ kind: 'project', projectId: project.projectId, fileName: null }, {
+        onCancel: () => {
+          if (prompt) setInitialPrompt(client, project.projectId, undefined);
+          if (mounted.current) { setCreating(undefined); setError(true); reload(); }
+        },
       });
-      if (mounted.current) {
-        setSystemsGalleryOpen(false);
-        openProject(project);
-      }
-    } catch { setError(true); setCreating(undefined); }
+    } catch {
+      if (mounted.current) { setError(true); setCreating(undefined); }
+    }
   }
 
   return <main className={styles.home}>
@@ -230,74 +201,9 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
           reload();
         }}>{t('preview.retry')}</Button>
       </div>}
-      {!!templates.length && <section>
-        <div className={catalogStyles.sectionHead}>
-          <h2>{t('entry.navNewProject')}</h2>
-          {templates.length > 2 && (
-            <Button size="sm" variant="ghost" data-testid="browse-all-templates-button" onClick={() => {
-              setTemplateGalleryInitialId(undefined);
-              setTemplateGalleryOpen(true);
-            }}>
-              {catalogLabels.browseAllTemplates} ({templates.length})
-            </Button>
-          )}
-        </div>
-        <div className={styles.templates}>{templates.slice(0, 4).map(template =>
-          <Button variant="plain" className={styles.template} key={template.templateId} disabled={!!creating || workspaceReadOnly}
-            aria-busy={creating === template.templateId} onClick={() => {
-              if (template.templateId === 'blank' || template.templateId === 'portfolio') {
-                void create(template.templateId);
-              } else {
-                setTemplateGalleryInitialId(template.templateId);
-                setTemplateGalleryOpen(true);
-              }
-            }}>
-            <span aria-hidden="true" className={styles.sample} data-template={template.templateId}>
-              {template.templateId === 'blank' ? <Plus /> : template.templateId === 'portfolio' ? <span /> : <LayoutTemplate />}
-            </span>
-            <bdi>{creating === template.templateId ? t('common.loading') : templateName(template, locale)}</bdi>
-          </Button>)}</div>
-      </section>}
-      <CloudDesignSystemsStrip
-        systems={designSystems}
-        onOpenGallery={() => {
-          setSystemsGalleryInitialId(undefined);
-          setSystemsGalleryOpen(true);
-        }}
-        onSelectSystem={systemId => {
-          setSystemsGalleryInitialId(systemId);
-          setSystemsGalleryOpen(true);
-        }}
-      />
-      {templateGalleryOpen && (
-        <CloudTemplateGalleryModal
-          client={client}
-          templates={templates}
-          initialTemplateId={templateGalleryInitialId}
-          creating={creating}
-          workspaceReadOnly={workspaceReadOnly}
-          onSelectTemplate={id => void create(id)}
-          onClose={() => setTemplateGalleryOpen(false)}
-        />
-      )}
-      {systemsGalleryOpen && (
-        <CloudDesignSystemsModal
-          client={client}
-          systems={designSystems}
-          initialSystemId={systemsGalleryInitialId}
-          creating={creating}
-          workspaceReadOnly={workspaceReadOnly}
-          onCreateWithSystem={system => void createWithDesignSystem(system)}
-          onClose={() => setSystemsGalleryOpen(false)}
-        />
-      )}
-      <section>
-        <h2>{t('entry.navProjects')}</h2>
-        {!projects && !listError && <div className={styles.empty} role="status">{t('common.loading')}</div>}
-        {projects?.length === 0 && !listError && <div className={styles.empty}>
-          <FolderOpen size={24} />{t('designs.emptyNoProjects')}
-        </div>}
-        <div className={styles.grid}>{projects?.map(project =>
+      <CloudDesignLanding hosted={hosted} pilotEnabled={pilotEnabled} client={client} templates={templates} systems={designSystems}
+        projects={projects} workspaceReadOnly={workspaceReadOnly} creating={creating}
+        create={create} renderProject={project =>
           <article className={styles.card} key={project.projectId}>
             <Button variant="plain" className={styles.open} onClick={() => openProject(project)}>
               <span className={styles.cover} data-template={project.templateId}>
@@ -325,8 +231,8 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
               workspaceId={context.workspaceId} workspaceType={context.workspaceType}
               oidc={oidc} workspaceReadOnly={workspaceReadOnly}
               onChanged={reload} />
-          </article>)}</div>
-      </section>
+          </article>
+        } />
     </div>
   </main>;
 }
@@ -447,6 +353,10 @@ function ProjectSession({
     navigate({ kind: 'home', view: 'projects' });
   };
 
+  useEffect(() => {
+    if (error) setInitialPrompt(client, projectId, undefined);
+  }, [error, client, projectId]);
+
   const project = state?.project;
   if (error === 'denied') return <div className={styles.state} role="alert" data-testid="cloud-access-denied-view">
     {editorCopy[locale][5]}
@@ -464,7 +374,7 @@ function ProjectSession({
   const readOnlyState = workspaceReadOnlyState(context);
   const current = { ...project, visibility: visibility ?? project.visibility, capabilities: state.capabilities ?? project.capabilities,
     projectMode: state.projectMode ?? project.projectMode };
-  return <CloudPilotSession enabled={pilotEnabled} client={client} project={current}
+  return <CloudPilotSession enabled={pilotEnabled && !readOnlyState.readOnly} client={client} project={current}
     hasUnsavedChanges={state.hasUnsavedChanges}
     onDiscardUnsaved={() => controller.setDirty(false)}
     onRunCompleted={() => { void controller.pollNow(); }}>

@@ -57,6 +57,15 @@ function setup(projects?: (workspace: string) => Promise<Response>, teamName = '
 }
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); sessionStorage.clear(); localStorage.clear(); });
 const switcher = () => screen.getByRole('button', { name: /^Workspaces ·/ });
+async function findProject(title: string) {
+  // A verified switch remounts the whole landing page. Wait for the target
+  // identity before selecting its tab, even if the old grid is still visible.
+  if (title === 'Team project') await screen.findByRole('button', { name: /^Workspaces · Team/ });
+  if (title === 'Personal project') await screen.findByRole('button', { name: 'Workspaces · Personal' });
+  const tab = await screen.findByRole('button', { name: /My designs/ });
+  if (tab.getAttribute('aria-pressed') !== 'true') fireEvent.click(tab);
+  return screen.findByText(title);
+}
 async function openSwitcher() {
   await waitFor(() => expect((switcher() as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(switcher());
@@ -69,15 +78,15 @@ async function switchTeam() {
 it('persists only explicit switches and keeps an existing tab pinned across remounts', async () => {
   const { state, send } = setup();
   const view = mount();
-  await screen.findByText('Personal project');
+  await findProject('Personal project');
   await switchTeam();
-  await screen.findByText('Team project');
+  await findProject('Team project');
   expect(screen.getByRole('button', { name: 'Members' })).toBeTruthy();
   expect(state.active).toBe('Team');
   state.active = 'Personal'; // Another tab changed the session default.
   view.unmount();
   mount();
-  await screen.findByText('Team project');
+  await findProject('Team project');
   expect(send.mock.calls.filter(([url]) => url.endsWith('/workspace/active'))).toHaveLength(1);
   expect(state.active).toBe('Personal');
   const headers = new Headers(send.mock.calls.find(([url]) => url.endsWith('/Team/projects'))?.[1]?.headers);
@@ -105,7 +114,7 @@ it('refreshes only the verified tab list once on return, including arrivals and 
   let titles = ['Moved away'];
   const { state, send } = setup(async () => Response.json(titles.map(title => ({ title, projectId: title }))));
   mount();
-  await screen.findByText('Moved away');
+  await findProject('Moved away');
   state.active = 'Team';
   titles = ['Moved here'];
   const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
@@ -117,7 +126,7 @@ it('refreshes only the verified tab list once on return, including arrivals and 
     fireEvent(window, new Event('focus'));
     fireEvent(window, new Event('pageshow'));
   });
-  await screen.findByText('Moved here');
+  await findProject('Moved here');
   expect(screen.queryByText('Moved away')).toBeNull();
   expect(send.mock.calls.filter(([url]) => url.endsWith('/Personal/projects'))).toHaveLength(2);
   expect(send.mock.calls.some(([url]) => url.endsWith('/Team/projects'))).toBe(false);
@@ -134,7 +143,7 @@ it('ignores a late project list after a newer foreground check or a workspace sw
     ? new Promise<Response>(resolve => pending.push(resolve))
     : Response.json([{ projectId: 'p', title: workspace + ' project' }]));
   mount();
-  await screen.findByText('Personal project');
+  await findProject('Personal project');
   pause = true;
   await act(async () => { fireEvent(window, new Event('focus')); });
   await waitFor(() => expect(pending).toHaveLength(1));
@@ -146,7 +155,7 @@ it('ignores a late project list after a newer foreground check or a workspace sw
   await act(async () => { fireEvent(window, new Event('pageshow')); });
   await waitFor(() => expect(pending).toHaveLength(2));
   await switchTeam();
-  await screen.findByText('Team project');
+  await findProject('Team project');
   await act(async () => { pending[1]!(Response.json([{ projectId: 'old', title: 'Stale' }])); });
   expect(screen.queryByText('Stale')).toBeNull();
   expect(screen.getByText('Team project')).toBeTruthy();
@@ -158,7 +167,7 @@ it('clears denied cards without looping when the membership still verifies', asy
     ? Response.json({ error: { code: 'FORBIDDEN' } }, { status: 403 })
     : Response.json([{ projectId: 'p', title: 'Private project' }]));
   mount();
-  await screen.findByText('Private project');
+  await findProject('Private project');
   denied = true;
   await act(async () => { fireEvent(window, new Event('focus')); });
   await screen.findByRole('alert');
@@ -166,13 +175,14 @@ it('clears denied cards without looping when the membership still verifies', asy
   expect(send.mock.calls.filter(([url]) => url.endsWith('/Personal/projects'))).toHaveLength(3);
   denied = false;
   await act(async () => { fireEvent(window, new Event('focus')); });
-  await screen.findByText('Private project');
+  await findProject('Private project');
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
 it('rejects replacement membership instead of showing that workspace', async () => {
   const { state, send } = setup();
   mount();
+  await findProject('Personal project');
   state.stale = true;
   await switchTeam();
   await screen.findByRole('alert');
@@ -184,10 +194,10 @@ it('recovers a removed team to a verified personal workspace', async () => {
   const { state } = setup();
   mount();
   await switchTeam();
-  await screen.findByText('Team project');
+  await findProject('Team project');
   state.items = ['Personal'];
   fireEvent(window, new Event('focus'));
-  await screen.findByText('Personal project');
+  await findProject('Personal project');
   expect(screen.queryByText('Team project')).toBeNull();
 });
 
@@ -195,8 +205,9 @@ it('clears only cloud session state on sign-out and revalidates on sign-in', asy
   const { state, send } = setup();
   mount();
   await switchTeam();
-  await screen.findByText('Team project');
+  await findProject('Team project');
   sessionStorage.setItem('od.pilot.v1:old', 'old');
+  sessionStorage.setItem('od.pilot.init.v1:old', 'brief');
   sessionStorage.setItem('unrelated', 'keep');
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
   await screen.findByRole('link', { name: 'Sign in' });
@@ -208,7 +219,7 @@ it('clears only cloud session state on sign-out and revalidates on sign-in', asy
   state.active = 'Personal';
   state.authenticated = true;
   fireEvent(window, new Event('focus'));
-  await screen.findByText('Personal project');
+  await findProject('Personal project');
   expect(screen.queryByText('Team project')).toBeNull();
 });
 
@@ -216,13 +227,13 @@ it('drops the previous session selection after an account change, even on reload
   const { state } = setup();
   const previous = mount();
   await switchTeam();
-  await screen.findByText('Team project');
+  await findProject('Team project');
   previous.unmount();
   state.active = 'Personal';
   state.revision = 'two';
   sessionStorage.setItem('od.pilot.v1:old', 'old');
   mount();
-  await screen.findByText('Personal project');
+  await findProject('Personal project');
   expect(sessionStorage.getItem('od.pilot.v1:old')).toBeNull();
   fireEvent(window, new StorageEvent('storage', { key: 'od.cloud.logout.v1', newValue: 'one' }));
   expect(screen.getByText('Personal project')).toBeTruthy();
@@ -233,7 +244,7 @@ it('drops the previous session selection after an account change, even on reload
 it('never lets a late switch reopen content after sign-out in another tab', async () => {
   const { send } = setup();
   mount();
-  await screen.findByText('Personal project');
+  await findProject('Personal project');
   let respond!: (response: Response) => void;
   send.mockImplementationOnce(() => new Promise(resolve => { respond = resolve; }));
   await switchTeam();
@@ -251,7 +262,7 @@ it('never lets a late switch reopen content after sign-out in another tab', asyn
 it('revalidates an editor without discarding a dirty draft or bypassing the back guard', async () => {
   const { state, send } = setup();
   mount();
-  fireEvent.click(await screen.findByText('Personal project'));
+  fireEvent.click(await findProject('Personal project'));
   fireEvent.change(await screen.findByDisplayValue('existing draft'), { target: { value: 'unsaved' } });
   state.active = 'Team';
   await act(async () => { fireEvent(window, new Event('focus')); });
@@ -264,16 +275,16 @@ it('revalidates an editor without discarding a dirty draft or bypassing the back
   expect(screen.getByDisplayValue('unsaved')).toBeTruthy();
   confirm.mockReturnValue(true);
   fireEvent.click(screen.getByRole('button', { name: 'Back to projects' }));
-  await screen.findByText('Personal project');
+  await findProject('Personal project');
   await switchTeam();
-  await screen.findByText('Team project');
+  await findProject('Team project');
 });
 
 it('keeps a dirty draft read-only after team removal on focus and recovers to personal when leaving', async () => {
   const { state } = setup();
   mount();
   await switchTeam();
-  fireEvent.click(await screen.findByText('Team project'));
+  fireEvent.click(await findProject('Team project'));
   const textarea = await screen.findByDisplayValue('existing draft') as HTMLTextAreaElement;
   fireEvent.change(textarea, { target: { value: 'unsaved team work' } });
   state.items = ['Personal'];
@@ -287,7 +298,7 @@ it('keeps a dirty draft read-only after team removal on focus and recovers to pe
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
   fireEvent.click(screen.getAllByRole('button', { name: 'Back to projects' })[0]!);
   await waitFor(() => expect(confirm).toHaveBeenCalledOnce());
-  await screen.findByText('Personal project');
+  await findProject('Personal project');
   expect(screen.queryByText('Team project')).toBeNull();
 });
 
@@ -295,7 +306,7 @@ it('still unmounts a dirty draft immediately when signed out in another tab', as
   const { state } = setup();
   mount();
   await switchTeam();
-  fireEvent.click(await screen.findByText('Team project'));
+  fireEvent.click(await findProject('Team project'));
   const textarea = await screen.findByDisplayValue('existing draft') as HTMLTextAreaElement;
   fireEvent.change(textarea, { target: { value: 'secret draft' } });
   state.authenticated = false;
@@ -308,7 +319,7 @@ it('shows loading instead of flashing a file-missing alert while recovering a cl
   const { state, send } = setup();
   mount();
   await switchTeam();
-  fireEvent.click(await screen.findByText('Team project'));
+  fireEvent.click(await findProject('Team project'));
   await screen.findByDisplayValue('existing draft');
   state.items = ['Personal'];
   let releaseDirectory!: () => void;
@@ -332,7 +343,7 @@ it('shows loading instead of flashing a file-missing alert while recovering a cl
   const denied = await screen.findByTestId('cloud-access-denied-view');
   expect(denied.textContent).toContain('revoked');
   fireEvent.click(screen.getByRole('button', { name: 'Back to projects' }));
-  await screen.findByText('Personal project');
+  await findProject('Personal project');
 });
 
 it.each([
@@ -345,6 +356,6 @@ it.each([
   await openSwitcher();
   const option = await screen.findByRole('menuitemradio', { name: label });
   fireEvent.click(option);
-  await screen.findByText('Team project');
+  await findProject('Team project');
   expect(switcher().textContent).toBe(label);
 });

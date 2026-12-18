@@ -192,6 +192,37 @@ describe('OpenDesign shell product', () => {
     }
   });
 
+  it('relays landing prompts only on a live mount without enabling embedded controls', async () => {
+    const previous = location.href;
+    history.replaceState(null, '', '/design/projects');
+    const el = document.createElement('div');
+    document.body.append(el);
+    const handle = await mount(el, createFakeHost({ product: 'design', basePath: '/design' }).context());
+    try {
+      const frame = el.querySelector<WorkbenchFrameElement>('iframe')!;
+      const bridge = frame.connectWorkbench!(frame.contentWindow!);
+      expect(bridge.snapshot().href).toBe('/projects');
+      expect(bridge.embedded).toBe(false);
+      const prompt = { type: 'prompt' as const, prompt: 'Design a store', scenario: 'prototype' };
+      expect(bridge.onCompanionEvent!(prompt)).toBe(false);
+      const events: unknown[] = [];
+      el.addEventListener('od:design-companion', event => {
+        events.push((event as CustomEvent).detail);
+        event.preventDefault();
+      });
+      expect(bridge.onCompanionEvent!(prompt)).toBe(true);
+      expect(bridge.onCompanionEvent!({ type: 'attachments', attachments: [] })).toBe(false);
+      expect(bridge.onCompanionEvent!({ type: 'layout', fullscreen: true, collapseNavigation: true })).toBe(false);
+      await handle.unmount();
+      expect(bridge.onCompanionEvent!(prompt)).toBe(false);
+      expect(events).toEqual([prompt]);
+    } finally {
+      await handle.unmount();
+      el.remove();
+      history.replaceState(null, '', previous);
+    }
+  });
+
   it('scopes companion events to the live mount and restores shell layout on teardown', async () => {
     const el = document.createElement('div');
     document.body.append(el);

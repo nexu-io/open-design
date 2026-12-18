@@ -132,6 +132,7 @@ export interface DesignTemplate {
   description?: string;
   category?: string;
   scenario?: string;
+  mode?: string;
   tags?: readonly string[];
   builtIn?: boolean;
   files?: { path: string; content: string; contentType: string }[];
