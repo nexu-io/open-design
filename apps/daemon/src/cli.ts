@@ -5,6 +5,7 @@ import { basename } from 'node:path';
 import { runDaemonCliStartup, startDaemonRuntime } from './daemon-startup.js';
 import { runLiveArtifactsMcpServer } from './mcp-live-artifacts-server.js';
 import { runCloudPilot } from './cloud-pilot/cli.js';
+import { runCloudMcp } from './cloud-mcp/cli.js';
 import { runArtifactsCli } from './artifacts-cli.js';
 import { runResource } from './resource-cli.js';
 import { runProjectHandoff } from './handoff-cli.js';
@@ -429,6 +430,8 @@ const SUBCOMMAND_MAP = {
   workspace: runWorkspace,
   'cloud-migration': runCloudMigration,
   pilot: runCloudPilot,
+  'design-mcp': runCloudMcp,
+  'design-entry': async args => (await import('./cloud-mcp-entry/cli.js')).runDesignEntry(args),
   automation: runAutomation,
   automations: runAutomation,
   memory: runMemory,

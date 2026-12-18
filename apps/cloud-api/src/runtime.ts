@@ -1,4 +1,11 @@
+import { BlockList, isIP } from 'node:net';
+import { httpUrl } from './auth/common.js';
+import { DesignAccessError, validId } from './auth/design-authorize.js';
+import { createMcpHandlers } from './mcp/handlers.js';
+import type { McpEndpoint } from './mcp/registry.js';
+import { createMcpRequests } from './write/mcp-requests.js';
 import { pilotRuntime } from './pilot/runtime.js';
+import { withMcpRevocations } from './auth/mcp-credentials.js';
 import { createDesignIntegration } from './auth/integration.js';
 import { createDbArchiveUploadTokenStore } from './archive/tokens.js';
 import { timingSafeEqual } from 'node:crypto';
@@ -10,7 +17,7 @@ import {
   adaptContractAAuthorizer, computeProjectCapabilities, type DesignAuthContext, type DesignOperation,
 } from './contracts/auth.js';
 import { CloudError } from './contracts/errors.js';
-import { createPgDatabase, type Queryable } from './db/types.js';
+import { createPgDatabase, type Queryable, type TransactionalDb } from './db/types.js';
 import { ShelfClient } from './shelf/client.js';
 import { createS3Client, s3Options } from './storage/s3.js';
 import type { CloudObservability } from './observability/lens.js';
@@ -188,6 +195,80 @@ function bindRuntime(
   };
 }
 
+// C1 treats invalid networks as untrusted. Reject the whole opt-in here so a bad
+// configuration cannot silently leave a visible but unreachable endpoint.
+function proxyCidrs(raw: string | undefined) {
+  if (raw === undefined) return [];
+  const cidrs = raw.split(',').map(value => value.trim());
+  const networks = new BlockList();
+  for (const value of cidrs) {
+    const [ip, bits, ...extra] = value.split('/');
+    const family = ip && isIP(ip);
+    if (!family || ip.includes('%') || extra.length || !bits || !/^[1-9]\d{0,2}$/.test(bits) ||
+        Number(bits) > (family === 4 ? 32 : 128)) return;
+    networks.addSubnet(ip, Number(bits), family === 4 ? 'ipv4' : 'ipv6');
+  }
+  // Check both address families directly, including catch-alls split across prefixes.
+  if (networks.check('::', 'ipv6') && networks.check('ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff', 'ipv6')) return;
+  if (networks.check('0.0.0.0') && networks.check('255.255.255.255')) return;
+  return cidrs;
+}
+
+function disabled(setting: string) {
+  console.error('External MCP disabled: missing or invalid ' + setting);
+  return undefined;
+}
+
+function externalMcp(env: NodeJS.ProcessEnv, db: TransactionalDb, shelf: ShelfClient,
+  integration: DesignRuntime['integration'], baseUrl: string) {
+  if (env.DESIGN_EXTERNAL_MCP_ENABLED !== 'true') return;
+  if (env.APP_PUBLIC_ORIGIN !== 'https://open-design-cloud.powerformer.net') return disabled('APP_PUBLIC_ORIGIN');
+  if (env.AUTH_MODE !== 'oidc') return disabled('AUTH_MODE');
+  // Match authRoutes' prerequisites without starting a second OIDC or Redis client.
+  if (!env.OIDC_CLIENT_ID?.trim() || !env.OIDC_CLIENT_SECRET?.trim() ||
+      (!env.REDIS_URL?.trim() && !env.REDIS_HOST?.trim() && env.NODE_ENV !== 'test')) return disabled('OIDC');
+  try {
+    httpUrl(env.OIDC_ISSUER ?? '');
+    httpUrl(env.OIDC_CALLBACK_URL ?? '');
+  } catch {
+    return disabled('OIDC');
+  }
+  const projects = (env.DESIGN_EXTERNAL_MCP_PROJECT_IDS ?? '').split(',').map(value => value.trim());
+  if (projects.some(id => !validId(id) || /[\\/*]/.test(id))) return disabled('DESIGN_EXTERNAL_MCP_PROJECT_IDS');
+  const admitted = new Set(projects);
+  const allowsProject = (workspaceId: string, projectId: string) => validId(workspaceId) && admitted.has(projectId);
+  const trustedProxyCidrs = proxyCidrs(env.DESIGN_EXTERNAL_MCP_TRUSTED_PROXY_CIDRS);
+  if (!trustedProxyCidrs) return disabled('DESIGN_EXTERNAL_MCP_TRUSTED_PROXY_CIDRS');
+  // Each writer can need two connections. Leave headroom in the default pool of ten.
+  const limit = env.DESIGN_EXTERNAL_MCP_MAX_CONCURRENT_WRITES ?? '2';
+  if (!/^[1-4]$/.test(limit)) return disabled('DESIGN_EXTERNAL_MCP_MAX_CONCURRENT_WRITES');
+  const url = URL.parse(baseUrl);
+  if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+    return disabled('Shelf URL');
+  }
+  const credentials = integration?.mcpCredentials;
+  const bindTool = integration?.bindTool;
+  const requests = createMcpRequests(db);
+  if (!credentials || !bindTool || ![credentials.create, credentials.list, credentials.revoke,
+    credentials.authenticate, credentials.resolveCredential, credentials.lockForPublication, bindTool,
+    db.query, db.withTransaction, shelf.listFiles, shelf.commitEntry, shelf.readFileStream,
+    requests.claim, requests.assertWritable, requests.assertHeld, requests.complete, requests.fail]
+    .every(fn => typeof fn === 'function')) return disabled('MCP dependencies');
+  const handlers = createMcpHandlers({ db, shelf, credentials, bindTool, requests, allowsProject,
+    maxConcurrentWrites: Number(limit) });
+  return {
+    allowsProject, trustedProxyCidrs, bindTool, handlers,
+    credentials: {
+      resolveCredential: credentials.resolveCredential,
+      async authenticate(bearer: string) {
+        const subject = await credentials.authenticate(bearer);
+        if (!allowsProject(subject.workspaceId, subject.projectId)) throw new CloudError('FORBIDDEN', 'Project unavailable');
+        return subject;
+      },
+    },
+  } satisfies McpEndpoint & { allowsProject: typeof allowsProject };
+}
+
 function originTarget(rawUrl: string | undefined): string[] | undefined {
   if (!rawUrl?.trim()) return undefined;
   const parsed = URL.parse(rawUrl.trim());
@@ -226,6 +307,16 @@ export function createRuntimeFromEnv(
   });
   const shelf = new ShelfClient({ baseUrl, ...(token && { token }), ...(shelfFetch && { fetch: shelfFetch }) });
   const integration = mode === 'oidc' ? createDesignIntegration(env, db, amrFetch) : undefined;
+  const designDb = integration?.mcpCredentials ? withMcpRevocations(db) : db;
+  const mcp = externalMcp(env, designDb, shelf, integration, baseUrl);
+  if (integration?.mcpCredentials) {
+    // Retain revocation and lookup even when endpoint configuration prevents new issuance.
+    const { create } = integration.mcpCredentials;
+    integration.mcpCredentials.create = async ({ workspaceId, browser }, { projectId, scopes }) => {
+      if (!mcp?.allowsProject(workspaceId, projectId)) throw new DesignAccessError('FORBIDDEN', 'Project unavailable');
+      return create({ workspaceId, browser }, { projectId, scopes });
+    };
+  }
   const pilot = pilotRuntime(env, db, shelf, integration?.pilot, pilotFetch);
   if (pilot && integration) {
     const handle = integration.onMemberChange;
@@ -239,7 +330,9 @@ export function createRuntimeFromEnv(
   }
   return {
     design: {
-      db, bindAuthorize: bindRuntime(env, mode, db, amrFetch),
+      db: designDb,
+      ...(mcp && { mcp }),
+      bindAuthorize: bindRuntime(env, mode, db, amrFetch),
       ...(integration && { integration }),
       ...(pilot && { pilotRuns: pilot.service }),
       ...(mode === 'dev' && { devBootstrap: true }),

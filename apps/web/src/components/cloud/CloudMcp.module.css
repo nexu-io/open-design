@@ -1,0 +1,28 @@
+.manager {
+  inline-size: min(480px, 92vw);
+  max-block-size: 85dvh;
+  box-sizing: border-box;
+  padding: 22px;
+  font-size: 14px;
+  line-height: 1.5;
+  box-shadow: 0 12px 48px #0002;
+}
+.manager h2 { font-size: 18px; margin: 0; }
+.manager button { margin: 0; }
+.manager article { margin-block-start: 16px; padding-block-end: 0; font-size: 13px; }
+.manager code { display: block; font-size: 13px; user-select: all; white-space: normal; }
+.manager article code { margin-block: 6px 2px; }
+.manager [role="alert"] { color: var(--danger, #ad352c); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.row select { width: auto; flex: 1; min-inline-size: 0; max-inline-size: 100%; cursor: pointer; }
+.row select:dir(rtl) { background-position: left 10px center; padding-inline: 10px 32px; }
+.config {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  padding: 12px;
+  margin-block: 16px;
+  background: var(--bg-subtle, #f6f6f6);
+  border-radius: 8px;
+}
+.config button { margin-block-start: 6px; }

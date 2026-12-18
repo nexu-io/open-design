@@ -125,3 +125,4 @@ export * from './runtime/comment-identity-selector.js';
 export * from './api/commentPreparation.js';
 export * from './api/cloud-migration.js';
 export type { DesignPilotStart, DesignPilotRun } from './api/cloud-pilot.js';
+export type * from './api/cloud-mcp.js';

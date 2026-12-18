@@ -152,3 +152,78 @@ test('upgrading a Contract A lane preserves prior move and Pilot receipts and st
       await client.end();
     }
   });
+
+test('0009 follows prior migrations and only applies its request ledger once', async () => {
+  const name = '0009_design_mcp_requests.sql';
+  const files = await listMigrationFiles();
+  assert.equal(files[files.indexOf(name) - 1], '0008_design_mcp_credentials.sql');
+  const applied = new Set<string>();
+  let count = 0;
+  const query = async (sql: string, values: string[]) => {
+    if (sql.startsWith('INSERT INTO')) {
+      if (values[1] || applied.has(values[0]!)) return { rowCount: 0 };
+      applied.add(values[0]!);
+      return { rowCount: 1 };
+    }
+    if (sql.includes('CREATE TABLE design_mcp_requests')) count++;
+  };
+  await migrate({ query: query as Client['query'] });
+  await migrate({ query: query as Client['query'] });
+  assert.equal(count, 1);
+});
+
+test('0008–0010 preserve 0007 comments, projects, versions and migration receipts on upgrade and rerun',
+  { skip: !process.env.TEST_DATABASE_URL }, async t => {
+    const previous = await mkdtemp(join(tmpdir(), 'cloud-after-0007-'));
+    t.after(() => rm(previous, { recursive: true }));
+    const migration = '0008_design_mcp_credentials.sql';
+    for (const file of await listMigrationFiles()) {
+      if (file < migration) {
+        await writeFile(join(previous, file), await readFile(new URL('../migrations/' + file, import.meta.url)));
+      }
+    }
+    const client = new Client({ connectionString: process.env.TEST_DATABASE_URL! });
+    const schema = 'upgrade_' + randomUUID().replaceAll('-', '');
+    await client.connect();
+    try {
+      await client.query('CREATE SCHEMA ' + schema);
+      await client.query('SET search_path TO ' + schema);
+      await migrate(client, previous);
+      assert.equal((await client.query("SELECT to_regclass('design_mcp_requests') AS ledger")).rows[0].ledger, null);
+      await client.query(`INSERT INTO design_projects
+        (project_id,workspace_id,owner_app_user_id,owner_member_id,visibility,title,shelf_project_id,
+         shelf_scope_path,head_revision,current_version_id)
+        VALUES ('p','w','u','m','private','Existing','s','scope',2,'v2')`);
+      await client.query(`INSERT INTO design_project_versions
+        (project_id,version_id,shelf_revision,source,request_id,created_by_app_user_id,created_by_member_id,files_manifest)
+        VALUES ('p','v1',1,'init','create','u','m','[]'),
+               ('p','v2',2,'manual','save','u','m','[{"path":"index.html","sizeBytes":4}]')`);
+      await client.query(`INSERT INTO design_project_comments
+        (comment_id, project_id, author_app_user_id, author_member_id, author_display_name, body, status, preview_png)
+        VALUES ('c', 'p', 'u', 'm', 'Owner', 'Existing comment', 'pending_review', $1)`, [Buffer.from([1, 2, 3])]);
+      const snapshot = async () => (await client.query(`SELECT to_jsonb(p) AS project, to_jsonb(v) AS version,
+        to_jsonb(c) AS comment FROM design_projects p JOIN design_project_versions v USING (project_id)
+        JOIN design_project_comments c USING (project_id) ORDER BY v.shelf_revision`)).rows;
+      const before = await snapshot();
+      assert.equal(before.length, 2);
+      const history = async () => (await client.query(`SELECT version, applied_at::text AS applied_at
+        FROM opendesign_schema_migrations ORDER BY version`)).rows;
+      const original = await history();
+      assert.equal(original.at(-1)?.version, '0007_design_comments_preview_and_review.sql');
+      await migrate(client);
+      assert.deepEqual(await snapshot(), before);
+      assert.equal((await client.query('SELECT * FROM design_mcp_requests')).rowCount, 0);
+      const first = await history();
+      assert.deepEqual(first.slice(0, original.length), original);
+      assert.deepEqual(first.map(row => row.version), await listMigrationFiles());
+      for (const table of ['design_mcp_credentials', 'design_mcp_requests', 'design_mcp_usage']) {
+        assert.equal((await client.query('SELECT to_regclass($1) AS name', [table])).rows[0].name, table);
+      }
+      await migrate(client);
+      assert.deepEqual(await history(), first);
+      assert.deepEqual(await snapshot(), before);
+    } finally {
+      try { await client.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE'); }
+      finally { await client.end(); }
+    }
+  });

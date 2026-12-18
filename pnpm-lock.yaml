@@ -81,6 +81,9 @@ importers:
       '@aws-sdk/client-s3':
         specifier: 3.1050.0
         version: 3.1050.0
+      '@modelcontextprotocol/sdk':
+        specifier: 1.29.0
+        version: 1.29.0(zod@4.4.2)
       '@powerformer/lens':
         specifier: 0.1.7
         version: 0.1.7(@opentelemetry/api@1.9.1)(prom-client@15.1.3)

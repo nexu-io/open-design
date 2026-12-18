@@ -68,6 +68,8 @@ export function bindDesignTool(host: DesignToolHost, binding: DesignToolBinding)
   const commentId = action === 'comment.manage' ? binding.commentId : undefined;
   const target = { workspaceId, projectId, expectedMemberId: workspaceMemberId };
 
+  const entryWriter = source === 'mcp' && tool === 'design_write_entry' && action === 'project.write';
+
   async function check(operation: ToolAction, db?: Queryable, also?: 'project.read' | 'project.write'): Promise<DesignAccessGrant> {
     if (!(source === 'mcp' && credentialKind === 'mcp' || source === 'builtin' && credentialKind === 'session') ||
         ![tool, credentialId, credentialRevision, authUserId, appUserId, workspaceId, workspaceMemberId, projectId].every(validId)) denied();
@@ -83,21 +85,30 @@ export function bindDesignTool(host: DesignToolHost, binding: DesignToolBinding)
         break;
       default: return denied();
     }
-    const principal = await host.resolveCredential(credentialId, workspaceId, credentialKind);
-    if (!principal || principal.credentialKind !== credentialKind ||
-        principal.credentialId !== credentialId || principal.credentialRevision !== credentialRevision ||
-        principal.authUserId !== authUserId || principal.appUserId !== appUserId) {
-      throw new DesignAccessError('UNAUTHORIZED', 'Tool identity unavailable');
+    async function resolve() {
+      const principal = await host.resolveCredential(credentialId, workspaceId, credentialKind);
+      if (!principal || principal.credentialKind !== credentialKind ||
+          principal.credentialId !== credentialId || principal.credentialRevision !== credentialRevision ||
+          principal.authUserId !== authUserId || principal.appUserId !== appUserId) {
+        throw new DesignAccessError('UNAUTHORIZED', 'Tool identity unavailable');
+      }
+      if (principal.workspaceId !== workspaceId || typeof principal.allows !== 'function' ||
+          principal.allowsTool?.(source, tool, Object.freeze(request)) !== true) denied();
+      // A mount must not combine read and write scopes from different credential lookups.
+      if (also) {
+        const required = Object.freeze({ ...target, action: also });
+        if (principal.allowsTool(source, tool, required) !== true || principal.allows(required) !== true) denied();
+      }
+      if (entryWriter && principal.allows({ ...target, action: 'project.read' }) !== true) denied();
+      return principal;
     }
-    if (principal.workspaceId !== workspaceId || typeof principal.allows !== 'function' ||
-        principal.allowsTool?.(source, tool, Object.freeze(request)) !== true) denied();
-    // A mount must not combine read and write scopes from different credential lookups.
-    if (also) {
-      const required = Object.freeze({ ...target, action: also });
-      if (principal.allowsTool(source, tool, required) !== true || principal.allows(required) !== true) denied();
-    }
-    return createDesignAuthorize({ authUserId, appUserId, workspaceId, allows: op => principal.allows(op) },
+    const principal = await resolve();
+    if (entryWriter && db && !host.transactionResources) denied();
+    const grant = await createDesignAuthorize({ authUserId, appUserId, workspaceId, allows: op => principal.allows(op) },
       host.authority, db && host.transactionResources ? host.transactionResources(db) : host.resources)(request);
+    // AMR may have taken us past revocation or expiry. Check the original PAT again.
+    if (entryWriter && (await resolve()).allows(request) !== true) denied();
+    return grant;
   }
 
   return {
@@ -111,8 +122,8 @@ export function bindDesignTool(host: DesignToolHost, binding: DesignToolBinding)
         throw error;
       }
     },
-    async run<T>(execute: (grant: DesignAccessGrant) => Promise<T>) {
-      return execute(await check(action));
+    async run<T>(execute: (grant: DesignAccessGrant) => Promise<T>, tx?: Queryable) {
+      return execute(await check(action, tx));
     },
     async mount<T>(access: 'ro' | 'rw', attach: (grant: DesignAccessGrant, mode: 'ro' | 'rw') => Promise<T>) {
       if (access !== 'ro' && access !== 'rw') denied();
@@ -132,7 +143,7 @@ export function bindDesignTool(host: DesignToolHost, binding: DesignToolBinding)
     /** Record a trusted Shelf receipt through domain 3. Guard the actual commit with run() too. */
     async writeback(deps: Omit<WriteDeps, 'authorize'>, receipt: AgentChangeInput) {
       const input = { ...receipt };
-      if (action !== 'project.write' || !validId(input.requestId) ||
+      if (entryWriter || action !== 'project.write' || !validId(input.requestId) ||
           input.workspaceId !== workspaceId || input.projectId !== projectId) denied();
       await check('project.write');
       const authorize: WriteDeps['authorize'] = access => adaptContractAAuthorizer(async request => {

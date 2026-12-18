@@ -45,7 +45,7 @@ import {
   type AnalyticsClientType,
 } from '@open-design/contracts/analytics';
 import { isResolvedAppVersion } from './app-version';
-import { scrubExceptionList, scrubFilePath } from './scrub';
+import { scrubExceptionList, scrubFilePath, scrubMcpTokens } from './scrub';
 import { InputAggregation } from './input-aggregation';
 import { openInputAggregationStore } from './input-aggregation-store';
 import { inputAggregationSender, inputTelemetryCapture } from './input-aggregation-transport';
@@ -459,7 +459,7 @@ export function reportSafetyEvent(
     enqueue(eventName, { ...properties, $insert_id: typeof properties.event_id === 'string' ? properties.event_id : randomId() });
     return;
   }
-  reportExperienceEvent(eventName, properties);
+  reportExperienceEvent(eventName, scrubMcpTokens(properties));
   const merged: Record<string, unknown> = {
     ...properties,
     $current_url: scrubUrl(
@@ -570,7 +570,7 @@ function sendSafetyPayload(destination: string, payload: unknown): void {
     void fetch(destination, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: scrubMcpTokens(JSON.stringify(payload)),
       keepalive: true,
       // No credentials — PostHog ingest uses the public `phc_` key as the
       // auth surface; cookies are irrelevant and sending them would just
