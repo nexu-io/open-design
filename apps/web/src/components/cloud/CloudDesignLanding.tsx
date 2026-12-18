@@ -206,9 +206,10 @@ export function CloudDesignLanding({ client, templates, systems, projects, creat
   const disabled = workspaceReadOnly || !!creating;
   const [label, placeholder, ...ideas] = labels[scene];
   const blank = zh ? '空白页' : 'Blank page';
-  const attach = zh ? '附加到输入框' : 'Attach to prompt';
-  const filter = tab === 'projects' ? (zh ? '筛选项目…' : 'Filter projects…')
-    : tab === 'systems' ? (zh ? '筛选品牌套件…' : 'Filter brand kits…') : (zh ? '筛选模板…' : 'Filter templates…');
+  const useLabel = t('pluginCard.use');
+  const remixLabel = t('pluginCard.duplicate');
+  const filter = tab === 'projects' ? t('chat.referenceProject.search')
+    : tab === 'systems' ? copy.searchSystems : copy.searchTemplates;
   const needle = query.toLowerCase().trim();
   const matches = (...values: (string | undefined)[]) => !needle || values.join(' ').toLowerCase().includes(needle);
   const catalog = useMemo(() => {
@@ -279,15 +280,15 @@ export function CloudDesignLanding({ client, templates, systems, projects, creat
           }} />
         <div className={styles.toolbar}>
           <Dropdown>
-            <DropdownTrigger disabled={disabled} aria-label={zh ? '快速开始' : 'Quick start'} className={styles.plus}><Plus size={16} /></DropdownTrigger>
+            <DropdownTrigger disabled={disabled} aria-label={t('entry.navNewProject')} className={styles.plus}><Plus size={16} /></DropdownTrigger>
             <DropdownContent>
               <DropdownItem onClick={() => void create({ templateId: 'blank' })}>{blank}</DropdownItem>
               <DropdownItem onClick={() => void create({ templateId: 'portfolio' })}>{zh ? '作品集' : 'Portfolio'}</DropdownItem>
-              <DropdownItem onClick={() => setGallery({ kind: 'templates' })}>{zh ? '选择模板' : 'Pick template'}</DropdownItem>
+              <DropdownItem onClick={() => setGallery({ kind: 'templates' })}>{copy.browseAllTemplates}</DropdownItem>
             </DropdownContent>
           </Dropdown>
           <button disabled={disabled || !systems.length} onClick={() => setGallery({ kind: 'systems' })}>
-            <Brush size={14} />{zh ? '风格与主题' : 'Style & Theme'}<ChevronDown size={14} />
+            <Brush size={14} />{t('chat.plus.designSystem')}<ChevronDown size={14} />
           </button>
           <span className={styles.agent}>{hosted || pilotEnabled
             ? <><Sparkles size={14} />{hosted ? 'Super Agent' : 'Pilot'}</>
@@ -309,11 +310,11 @@ export function CloudDesignLanding({ client, templates, systems, projects, creat
       <h2>{zh ? '探索模板' : 'Discover templates'}</h2>
       <div className={styles.bar}>
         <CategoryRail active={tab}>
-          {tabButton('all', zh ? '全部模板' : 'All templates', templates.length)}
+          {tabButton('all', t('pluginsHome.allCategory', { label: t('entry.tabTemplates') }), templates.length)}
           {categories.map(id => tabButton(id, labels[id][0]!, catalog[id]?.length ?? 0))}
         </CategoryRail>
-        {tabButton('projects', zh ? '我的设计' : 'My designs', projects?.length ?? 0)}
-        {tabButton('systems', zh ? '品牌套件' : 'Brand kits', systems.length)}
+        {tabButton('projects', t('entry.tabDesigns'), projects?.length ?? 0)}
+        {tabButton('systems', t('entry.tabDesignSystems'), systems.length)}
         <label className={styles.search}><Search size={14} /><input type="search" placeholder={filter} aria-label={filter}
           value={query} onChange={e => setQuery(e.target.value)} /></label>
       </div>
@@ -328,8 +329,8 @@ export function CloudDesignLanding({ client, templates, systems, projects, creat
             item={item}
             fallbackSrc={client.buildTemplatePreviewUrl(item.templateId)}
             categoryLabel={labels[category(item)][0]!}
-            attachLabel={attach}
-            useLabel={copy.useTemplate}
+            attachLabel={useLabel}
+            useLabel={remixLabel}
             disabled={disabled}
             onOpen={() => setGallery({ kind: 'templates', id: item.templateId })}
             onAttach={() => { attachTemplate(item); focusPrompt(); }}

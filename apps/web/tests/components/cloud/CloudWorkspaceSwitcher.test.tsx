@@ -62,7 +62,7 @@ async function findProject(title: string) {
   // identity before selecting its tab, even if the old grid is still visible.
   if (title === 'Team project') await screen.findByRole('button', { name: /^Workspaces · Team/ });
   if (title === 'Personal project') await screen.findByRole('button', { name: 'Workspaces · Personal' });
-  const tab = await screen.findByRole('button', { name: /My designs/ });
+  const tab = await screen.findByRole('button', { name: /Designs/ });
   if (tab.getAttribute('aria-pressed') !== 'true') fireEvent.click(tab);
   return screen.findByText(title);
 }

@@ -319,7 +319,7 @@ describe('standalone cloud editor', () => {
 
   it('resolves OIDC and workspace before mounting the project and saving a pinned snapshot', async () => {
     const { requests } = setup({}, '/projects');
-    fireEvent.click(await screen.findByRole('button', { name: /My designs/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Designs/ }));
     fireEvent.click(await screen.findByText('Demo'));
     await openCode();
     expect(requests.map(req => req.path)).toContain(base + '/file?workspaceId=w&filePath=index.html&versionId=v2');
@@ -637,7 +637,7 @@ it('shows archive badges and downloads a pinned authenticated ZIP without editin
   const { requests } = setup({}, '/projects', 'en', {
     projectMode: 'archived', isImported: true, entryPath: markdown.path, filesManifest: [markdown],
   });
-  fireEvent.click(await screen.findByRole('button', { name: /My designs/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Designs/ }));
   expect(await screen.findByText('Desktop import')).toBeTruthy();
   fireEvent.click(screen.getByText('Read-only archive'));
   await screen.findByTestId('archived-project-banner');

@@ -88,7 +88,7 @@ export function CloudTemplateGalleryModal({
           {selected && onAttachTemplate && (
             <Button size="sm" variant="secondary" disabled={!!creating || workspaceReadOnly}
               onClick={() => onAttachTemplate(selected)}>
-              {locale.startsWith('zh') ? "附加到输入框" : "Attach to prompt"}
+              {t('pluginCard.use')}
             </Button>
           )}
           {selected && (
@@ -99,7 +99,7 @@ export function CloudTemplateGalleryModal({
               loading={creating === selected.templateId}
               onClick={() => onSelectTemplate(selected.templateId)}
             >
-              {copy.useTemplate}
+              {t('pluginCard.duplicate')}
             </Button>
           )}
           <Button size="sm" variant="ghost" icon={<X size={16} />} aria-label={t('common.close')} onClick={onClose} />
@@ -311,7 +311,7 @@ export function CloudDesignSystemsModal({
           {selected && onAttachSystem && (
             <Button size="sm" variant="secondary" disabled={!!creating || workspaceReadOnly}
               onClick={() => onAttachSystem(selected)}>
-              {locale.startsWith('zh') ? "设为风格与主题" : "Set as style & theme"}
+              {t('pluginCard.use')}
             </Button>
           )}
           {selected && (
