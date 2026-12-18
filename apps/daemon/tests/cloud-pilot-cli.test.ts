@@ -10,11 +10,21 @@ import { describe, expect, it } from 'vitest';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const session = 's'.repeat(43);
 
+function isExpectedPipeClose(error: unknown): boolean {
+  const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+  return code === 'ECONNRESET' || code === 'EPIPE';
+}
+
 async function invoke(origin: string, args: string[], input = '') {
   const child = spawn(process.execPath, ['--import', 'tsx', 'src/cli.ts', 'pilot', ...args,
     '--json', '--session-fd', '3'], { cwd: root, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] });
   const auth = child.stdio[3]!;
   if (!('end' in auth)) throw new Error('Expected a writable pipe');
+  // On Linux, stdio[3] is an AF_UNIX socketpair: when the child exits before reading
+  // fd 3 (e.g. rejecting `..` traversal in argv), closing the unread peer emits ECONNRESET.
+  // Likewise, non-start subcommands exit without reading stdin (EPIPE).
+  auth.on('error', error => { if (!isExpectedPipeClose(error)) throw error; });
+  child.stdin!.on('error', error => { if (!isExpectedPipeClose(error)) throw error; });
   const result = once(child, 'close');
   let out = '', err = '';
   child.stdout!.on('data', data => { out += data; });
@@ -22,6 +32,7 @@ async function invoke(origin: string, args: string[], input = '') {
   auth.end(JSON.stringify({ origin, session, workspaceId: 'team', workspaceMemberId: 'member' }));
   child.stdin!.end(input);
   const [code] = await result;
+  auth.destroy();
   expect(out + err).not.toContain(session);
   return { code, output: JSON.parse(out) };
 }
