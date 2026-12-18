@@ -1,5 +1,6 @@
 import type { WorkspaceCollabContext } from '@open-design/contracts';
 import { workbenchHost } from '../../platform/hosted-runtime';
+import { cloudLabels } from '../../collab/cloud-labels';
 import { isBrowserWorkspace } from '../../collab/workspace-identity';
 import { CloudMemberConsole } from './CloudMemberConsole';
 import { CloudWorkspaceSwitcher } from './CloudWorkspaceSwitcher';
@@ -193,6 +194,7 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
                   {Array.from(project.title.trim())[0] || <File />}
                 </span>
                 <span className={styles.badges}>
+                  <span>{project.visibility === 'team' ? t('pluginsView.tab.team') : cloudLabels[locale][1]}</span>
                   {project.projectMode === 'archived' && <span>{copy.archive}</span>}
                   {project.isImported && <span>{copy.imported}</span>}
                 </span>

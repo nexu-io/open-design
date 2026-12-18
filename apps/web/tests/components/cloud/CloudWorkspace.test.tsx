@@ -8,7 +8,7 @@ import { workspaceContextFixture } from '../../helpers/workspace-context';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-function setup(extra = {}, fail = false, dev = false) {
+function setup(extra = {}, fail = false, dev = false, locale: 'en' | 'zh-CN' = 'en') {
   history.replaceState(null, '', '/projects');
   const context = { ...workspaceContextFixture({ workspaceId: 'w', workspaceMemberId: 'm' }),
     workspaceName: 'Studio', authFlow: 'browser_oidc' };
@@ -26,13 +26,22 @@ function setup(extra = {}, fail = false, dev = false) {
     else removed = true;
     return Response.json({});
   });
-  render(<I18nProvider initial="en"><CloudWorkspace context={context} workspaceMemberId={dev ? undefined : 'm'}
+  render(<I18nProvider initial={locale}><CloudWorkspace context={context} workspaceMemberId={dev ? undefined : 'm'}
     pilotEnabled={false} select={vi.fn()} logout={vi.fn()} refreshSession={vi.fn()} /></I18nProvider>);
   return writes;
 }
 
+it.each([
+  ['en', 'team', 'Team'], ['en', 'private', 'Private'],
+  ['zh-CN', 'team', '团队'], ['zh-CN', 'private', '私有'],
+] as const)('shows %s visibility for %s without a trash entry', async (locale, visibility, label) => {
+  setup({ visibility }, false, false, locale);
+  expect(within(await screen.findByRole('article')).getByText(label)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /trash|回收站/i })).toBeNull();
+});
+
 async function menu() {
-  fireEvent.click(await screen.findByRole('button', { name: /More actions/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /More actions|更多操作/ }));
   return within(await screen.findByRole('menu'));
 }
 
@@ -51,14 +60,16 @@ it('renames from the card menu, validates the title and reloads without opening 
   expect(location.pathname).toBe('/projects');
 });
 
-it('cancels without a request, then moves a regular project to trash only after confirmation', async () => {
-  const writes = setup();
-  fireEvent.click((await menu()).getByText('Delete'));
-  fireEvent.click(await screen.findByText('Cancel'));
+it.each([
+  ['en', 'Delete', 'Cancel'], ['zh-CN', '删除', '取消'],
+] as const)('soft deletes only after confirming %s with %s', async (locale, label, cancel) => {
+  const writes = setup({}, false, false, locale);
+  fireEvent.click((await menu()).getByText(label));
+  fireEvent.click(await screen.findByText(cancel));
   expect(writes).toEqual([]);
-  fireEvent.click((await menu()).getByText('Delete'));
-  fireEvent.click(await screen.findByRole('button', { name: 'Move to trash' }));
-  await screen.findByText('No projects yet.');
+  fireEvent.click((await menu()).getByText(label));
+  fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: label }));
+  await waitFor(() => expect(screen.queryByText('Draft')).toBeNull());
   expect(writes).toEqual(['POST /api/design/projects/p/trash']);
 });
 
@@ -78,13 +89,13 @@ it.each([{ isOwner: false }, { capabilities: { canManageProject: false, canWrite
   'hides actions without management rights %j', async extra => {
     setup(extra);
     await screen.findByText('Draft');
-    expect(screen.queryByRole('button', { name: /More actions/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /More actions|更多操作/ })).toBeNull();
   });
 
 it('keeps the project and shows an error on denied deletion', async () => {
   setup({}, true);
   fireEvent.click((await menu()).getByText('Delete'));
-  fireEvent.click(await screen.findByRole('button', { name: 'Move to trash' }));
+  fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
   await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
   expect(screen.getByRole('alertdialog')).toBeTruthy();
 });

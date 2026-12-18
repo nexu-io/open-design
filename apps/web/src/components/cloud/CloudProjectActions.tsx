@@ -3,19 +3,10 @@ import { Ellipsis, Pencil, Trash2 } from 'lucide-react';
 import { Button, Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from 'open-design-ui';
 import { useId, useState } from 'react';
 import { useI18n } from '../../i18n';
-import type { Locale } from '../../i18n/types';
 import type { DesignCloudClient, DesignProjectSummary } from '../../providers/design-cloud-client';
 import { canDeleteImportedCopy } from './DeleteImportedCopy';
 import { migrationCopy } from './migration-copy';
 import styles from './CloudProjectsHome.module.css';
-
-const trashLabel: Record<Locale, string> = {
-  en: 'Move to trash', 'zh-CN': '移入回收站', 'zh-TW': '移到垃圾桶', id: 'Pindahkan ke sampah',
-  de: 'In den Papierkorb', 'pt-BR': 'Mover para a lixeira', 'es-ES': 'Mover a la papelera',
-  ru: 'В корзину', fa: 'انتقال به سطل زباله', ar: 'نقل إلى المهملات', ja: 'ゴミ箱に移動', ko: '휴지통으로 이동',
-  pl: 'Przenieś do kosza', hu: 'Áthelyezés a kukába', fr: 'Mettre à la corbeille', uk: 'У кошик',
-  tr: 'Çöp kutusuna taşı', th: 'ย้ายไปถังขยะ', it: 'Sposta nel cestino',
-};
 
 interface Props {
   client: DesignCloudClient;
@@ -92,7 +83,7 @@ export function CloudProjectActions({ client, project, onChanged }: Props) {
       <DialogFooter>
         <Button type="button" disabled={pending} onClick={close}>{t('common.cancel')}</Button>
         <Button type="submit" loading={pending} disabled={invalid} variant={editing ? 'primary' : 'danger'}>
-          {editing ? t('common.save') : imported ? copy.remove : trashLabel[locale]}
+          {editing ? t('common.save') : imported ? copy.remove : t('common.delete')}
         </Button>
       </DialogFooter>
     </Dialog>}
