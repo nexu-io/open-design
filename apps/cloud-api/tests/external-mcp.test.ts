@@ -24,11 +24,13 @@ import { CloudError } from '../src/contracts/errors.js';
 import { ExternalMcpError } from '../src/contracts/external-mcp.js';
 import { migrate } from '../src/db/migrate.js';
 import { createPgDatabase, type DesignVersionRecord } from '../src/db/types.js';
+import { createMcpHandlers } from '../src/mcp/handlers.js';
 import type { McpHandlers } from '../src/mcp/registry.js';
 import { createRuntimeAuthorizer, createRuntimeFromEnv } from '../src/runtime.js';
 import { ShelfClient, ShelfError } from '../src/shelf/client.js';
 import { commitSnapshot, type AgentSnapshotDeps } from '../src/write/agent-snapshot.js';
 import { getProjectPollingState } from '../src/write/index.js';
+import { inspectMcpIncident, closeMcpIncident, type FrozenRestore } from '../src/write/mcp-reconciliation.js';
 import { createMcpRequests } from '../src/write/mcp-requests.js';
 import { createMemoryShelf } from './helpers/memory-shelf.js';
 
@@ -154,7 +156,7 @@ async function physicalStore(path: string) {
       assert.equal(req.method, 'GET');
       assert.equal(route.pathname, '/v1/projects/' + projectId + '/files');
       const revision = route.searchParams.get('revision')!;
-      assert.equal(revision, '2');
+      assert.equal(revision, String(BigInt(attempts.at(-1)!.base) + 1n));
       if (!route.searchParams.has('cursor')) return Response.json({ revision, files: [], nextCursor: 'next' });
       const page = await memory.listFiles({ projectId, revision });
       if (control.fault === 'digest') page.files[0]!.blobSha256 = digest('wrong');
@@ -171,7 +173,7 @@ async function physicalStore(path: string) {
   return { memory, projectId, head, attempts, control, shelf };
 }
 
-async function fixture(t: TestContext, path = 'index.html') {
+async function fixture(t: TestContext, path = 'index.html', realUsage = false) {
   const { db, url, schema, beforeDrop } = await database(t);
   const store = await physicalStore(path);
   const { memory, control } = store;
@@ -270,6 +272,13 @@ async function fixture(t: TestContext, path = 'index.html') {
       },
       design_write_entry: (binding, args) => commitSnapshot(writer, binding, args),
     };
+    if (realUsage) {
+      handlers.design_write_entry = createMcpHandlers({
+        ...writer, shelf: { ...writer.shelf, readFileStream: memory.readFileStream.bind(memory) },
+        allowsProject: (workspace, project) => workspace === ref.workspaceId && project === ref.projectId,
+        maxConcurrentWrites: 1,
+      }).design_write_entry;
+    }
     return { credentials, bindTool: integration.bindTool, handlers,
       allowsProject: (workspace: string, project: string) => workspace === ref.workspaceId && project === ref.projectId };
   }
@@ -288,7 +297,7 @@ async function fixture(t: TestContext, path = 'index.html') {
     const { rows: [p] } = await db.query<State>(`SELECT head_revision AS r, current_version_id AS v,
       (SELECT count(*)::int FROM design_project_versions WHERE project_id=p.project_id) AS n,
       (SELECT files_manifest->0->>'blobSha256' FROM design_project_versions WHERE version_id=p.current_version_id) AS h,
-      (SELECT count(*)::int FROM test_success) AS events FROM design_projects p WHERE project_id='chain-10'`);
+      (SELECT count(*)::int FROM ${realUsage ? 'design_mcp_usage' : 'test_success'}) AS events FROM design_projects p WHERE project_id='chain-10'`);
     assert.ok(p);
     const physical = await store.head();
     return { ...p, s: physical.revision, physicalHash: physical.files[0]!.blobSha256,
@@ -861,32 +870,144 @@ for (const fault of ['lost', 'rollback', 'commit response', 'expired', 'successo
   });
 }
 
-// These assertions guard containment only. A physical head ahead of Design remains
-// an unresolved acceptance failure, even if every diagnostic assertion holds.
-test.todo('10-14 UNRESOLVED: remote revocation and the physical Shelf write are not atomic');
+// Only the version service can freeze the physical project, suppress the orphan
+// and register an independent maintenance restore. Simulate its *postconditions*.
+async function restoredBaseline(f: Fixture): Promise<FrozenRestore> {
+  const { memory, projectId } = f.store;
+  const operationId = 'mcp-v1-restore-' + randomUUID();
+  const row = await f.record();
+  const { revision } = await memory.commit({ projectId, baseRevision: '2', requestId: operationId,
+    puts: [{ path: f.input.path, data: 'old' }] });
+  assert.equal(revision, '3');
+  memory.lockProject(projectId);
+  memory.purgeRevision(projectId, '2');
+  await f.db.query(`INSERT INTO design_project_versions
+    (version_id,project_id,shelf_revision,source,restored_from_version_id,request_id,
+     created_by_app_user_id,created_by_member_id,files_manifest)
+    SELECT 'v3',project_id,3,'restore',version_id,$1,'maintenance','operator',files_manifest
+      FROM design_project_versions WHERE version_id='v1'`, [operationId]);
+  await f.db.query("UPDATE design_projects SET head_revision=3,current_version_id='v3' WHERE project_id='chain-10'");
+  return { operationId, shelfProjectId: projectId, requestKey: row.request_key as string, generation: '1',
+    baseRevision: '1', orphanRevision: '2', restoredRevision: '3', entrySha256: digest(f.input.content),
+    frozen: true, orphanIsolated: true, replayDisabled: true };
+}
+
+async function revokedWrite(t: TestContext, change: string) {
+  const f = await fixture(t, 'index.html', true);
+  const before = await f.observe();
+  const gate = barrier();
+  f.control.accepted = gate.pause;
+  const reply = await gate.during(f.call(), async () => {
+    assert.equal((await f.store.head()).revision, '2');
+    await invalidate(f, change);
+  });
+  assert.equal(denied(reply, 'RECONCILIATION_REQUIRED').retryable, false);
+  const after = await f.observe();
+  assert.deepEqual(after, { ...before, s: '2', physicalHash: digest(f.input.content), attempts: 1, effects: 1 });
+  const row = await f.record();
+  assert.deepEqual([row.state, row.generation, row.design_revision, row.shelf_revision], ['committed', '1', '1', '2']);
+  assert.equal(row.failure_code, change === 'member' ? 'WORKSPACE_FORBIDDEN' : 'UNAUTHORIZED');
+  await assertWarning(f, 'committed', row.failure_code);
+  denied(await f.call(), 'UNAUTHORIZED', 'WORKSPACE_FORBIDDEN');
+  assert.deepEqual(await f.observe(), after);
+  t.diagnostic(JSON.stringify({ verdict: 'UNRESOLVED', change, before, after, observedAt: new Date().toISOString(),
+    state: row.state, generation: row.generation, failure: row.failure_code }));
+  const incident = { projectId: ref.projectId, requestId: f.input.requestId, generation: '1' };
+  return { f, incident, row };
+}
+
 for (const change of ['member', 'revoke', 'expire']) {
-  test('10-14 divergence diagnostic only / ' + change, pg, async t => {
-    const f = await fixture(t);
-    const before = await f.observe();
-    const gate = barrier();
-    f.control.accepted = gate.pause;
-    const reply = await gate.during(f.call(), async () => {
-      assert.equal((await f.store.head()).revision, '2');
-      await invalidate(f, change);
-    });
-    denied(reply, 'RECONCILIATION_REQUIRED');
-    const after = await f.observe();
-    assert.deepEqual(after, { ...before, s: '2', physicalHash: digest(f.input.content), attempts: 1, effects: 1 });
-    const row = await f.record();
-    assert.deepEqual([row.state, row.generation, row.design_revision, row.shelf_revision], ['committed', '1', '1', '2']);
-    assert.equal(row.failure_code, change === 'member' ? 'WORKSPACE_FORBIDDEN' : 'UNAUTHORIZED');
-    await assertWarning(f, 'committed', row.failure_code);
+  test('10-14 isolate until independent recovery / ' + change, pg, async t => {
+    const { f, incident, row } = await revokedWrite(t, change);
+    const shelf = f.store.memory;
+    const diagnosis = await inspectMcpIncident(f.db, shelf, incident);
+    assert.deepEqual(diagnosis, { state: 'committed', failureCode: row.failure_code, designHead: '1',
+      physicalHead: '2', orphanRevision: '2', successRecorded: false });
+    assert.deepEqual(await f.record(), row);
+    await assert.rejects(closeMcpIncident(f.db, shelf, incident, async () => null), pending);
+    if (change !== 'member') {
+      const fresh = { authorization: 'Bearer ' + (await f.issue()).bearer };
+      denied(await f.call({ ...f.input, requestId: randomUUID() }, write, f.send, fresh), 'RECONCILIATION_REQUIRED');
+      assert.equal((await f.rest('/file?filePath=index.html')).text, 'old');
+    }
+    const proof = await restoredBaseline(f);
+    const save = () => f.rest('/snapshot', { requestId: randomUUID(), expectedRevision: '3',
+      puts: [{ path: 'index.html', content: 'owner edit' }] });
+    if (change !== 'member') assert.equal((await save()).json().error.code, 'RECONCILIATION_REQUIRED');
+    const close = () => closeMcpIncident(f.db, shelf, incident, async () => proof);
+    assert.deepEqual((await Promise.all([close(), close()])).sort(), ['already_closed', 'closed']);
+    const saved = await f.record();
+    assert.deepEqual([saved.state, saved.failure_code, saved.shelf_revision, saved.design_revision,
+      saved.recovery_operation_id, saved.recovery_version_id], ['quarantined', row.failure_code, '2', '1', proof.operationId, 'v3']);
+    const recovered = await f.observe();
+    assert.deepEqual(recovered, { n: 2, r: '3', v: 'v3', h: digest('old'), s: '3', physicalHash: digest('old'),
+      attempts: 1, effects: 1, events: 0 });
+    assert.equal((await f.db.query('SELECT 1 FROM design_mcp_usage')).rowCount, 0);
+    assert.equal((await f.db.query('SELECT 1 FROM design_project_versions WHERE shelf_revision=2')).rowCount, 0);
+    t.diagnostic(JSON.stringify({ verdict: 'RESTORED_WITH_VERSION_SERVICE_FIXTURE', change, recovered }));
+    shelf.unlockProject(f.store.projectId);
     denied(await f.call(), 'UNAUTHORIZED', 'WORKSPACE_FORBIDDEN');
-    assert.deepEqual(await f.observe(), after);
-    t.diagnostic(JSON.stringify({ verdict: 'UNRESOLVED', change, before, after, observedAt: new Date().toISOString(),
-      state: row.state, generation: row.generation, failure: row.failure_code }));
+    // Reestablish browser access only after testing that closure did not restore membership.
+    if (change === 'member') {
+      f.member.workspaceMemberId = 'member';
+      denied(await f.call(), 'REQUEST_CONFLICT', 'UNAUTHORIZED');
+    }
+    const access = { authorization: 'Bearer ' + (await f.issue()).bearer };
+    denied(await f.call(f.input, write, f.send, access), 'REQUEST_CONFLICT');
+    assert.equal((await f.rest('/agent-changes', { requestId: randomUUID(), shelfRevision: '2' })).json().error.code,
+      'REQUEST_CONFLICT');
+    assert.equal((await save()).status, 200);
+    assert.equal((await f.rest('/file?filePath=index.html')).text, 'owner edit');
+    const next = { ...f.input, expectedRevision: '4', requestId: randomUUID(), content: 'new authorized edit' };
+    assert.equal(result(await f.call(next, write, f.send, access)).revision, '5');
+    assert.deepEqual((await f.db.query('SELECT request_id FROM design_mcp_usage')).rows, [{ request_id: next.requestId }]);
+    assert.equal(await close(), 'already_closed');
+    assert.deepEqual(await f.record(), saved);
   });
 }
+
+test('10-14 conflicting evidence, stale generation or a later head cannot lift the fence', pg, async t => {
+  const { f, incident } = await revokedWrite(t, 'revoke');
+  const unavailable = { listFiles: async () => { throw new Error('private-upstream-error'); } };
+  assert.equal((await inspectMcpIncident(f.db, unavailable, incident)).physicalHead, null);
+  const proof = await restoredBaseline(f);
+  await assert.rejects(closeMcpIncident(f.db, unavailable, incident, async () => proof), pending);
+  const close = (patch: Partial<typeof proof> = {}, generation = '1') =>
+    closeMcpIncident(f.db, f.store.memory, { ...incident, generation }, async () => ({ ...proof, ...patch }));
+  await assert.rejects(close({}, '2'), pending);
+  await assert.rejects(closeMcpIncident(f.db, f.store.memory, incident, async () => {
+    throw new Error('private-upstream-error');
+  }), pending);
+  await assert.rejects(closeMcpIncident(f.db, {
+    async listFiles(input) {
+      const page = await f.store.memory.listFiles(input);
+      if (input.revision) page.files[0]!.blobSha256 = digest('wrong');
+      return page;
+    },
+  }, incident, async () => proof), pending);
+  for (const patch of [{ operationId: 'other' }, { shelfProjectId: 'other' }, { requestKey: 'other' },
+    { generation: '2' }, { baseRevision: '2' }, { orphanRevision: '3' }, { restoredRevision: '4' },
+    { entrySha256: digest('wrong') }, { frozen: false }, { orphanIsolated: false }, { replayDisabled: false }]) {
+    await assert.rejects(close(patch), pending);
+  }
+  await assert.rejects(closeMcpIncident(f.db, f.store.memory, incident, async () => null), pending);
+  await f.db.query(`INSERT INTO design_mcp_usage VALUES ('chain-10',$1,'bad','mcp','design_write_entry',
+    'actor','team','member','success',now())`, [incident.requestId]);
+  await assert.rejects(close(), pending);
+  await f.db.query('DELETE FROM design_mcp_usage WHERE request_id=$1', [incident.requestId]);
+  await f.db.query("UPDATE design_project_versions SET created_by_member_id='member' WHERE version_id='v3'");
+  await assert.rejects(close(), pending);
+  await f.db.query("UPDATE design_project_versions SET created_by_member_id='operator',files_manifest='[]' WHERE version_id='v3'");
+  await assert.rejects(close(), pending);
+  await f.db.query(`UPDATE design_project_versions SET files_manifest=(SELECT files_manifest FROM design_project_versions
+    WHERE version_id='v1') WHERE version_id='v3'`);
+  f.store.memory.unlockProject(f.store.projectId);
+  await f.store.memory.commit({ projectId: f.store.projectId, baseRevision: '3', requestId: randomUUID(), puts: [] });
+  await assert.rejects(close(), pending);
+  assert.equal((await f.record()).state, 'committed');
+  const blocked = await f.rest('/snapshot', { requestId: randomUUID(), expectedRevision: '3' });
+  assert.equal(blocked.json().error.code, 'RECONCILIATION_REQUIRED');
+});
 
 test('10-14 inverse order: publication holds the PAT through commit before revocation', pg, async t => {
   const f = await fixture(t);
@@ -1107,6 +1228,12 @@ test('10-10 a publication waiting on the PAT lock checks wall time after the wai
   const { n, r, s, effects, events } = await f.observe();
   assert.deepEqual([n, r, s, effects, events], [1, '1', '2', 1, 0]);
   t.diagnostic('10-14 UNRESOLVED: expiry during final lock wait, Design=1 Shelf=2');
+  const proof = await restoredBaseline(f);
+  const incident = { projectId: ref.projectId, requestId: f.input.requestId, generation: '1' };
+  assert.equal(await closeMcpIncident(f.db, f.store.memory, incident, async () => proof), 'closed');
+  const after = await inspectMcpIncident(f.db, f.store.memory, incident);
+  assert.deepEqual([after.state, after.designHead, after.physicalHead, after.successRecorded],
+    ['quarantined', '3', '3', false]);
 });
 
 // Use the production factory, including admission and the real usage migration, as

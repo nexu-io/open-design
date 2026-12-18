@@ -57,7 +57,7 @@ function conflict(): never {
   } });
 }
 
-function reconcile(): never {
+export function reconcile(): never {
   throw new ExternalMcpError({ error: {
     code: 'RECONCILIATION_REQUIRED', message: 'Project write requires reconciliation', retryable: false,
   } });
@@ -113,14 +113,18 @@ async function assertWritable(tx: Queryable, projectId: string, lease?: McpReque
   reconcile();
 }
 
+export function lostAuthority(row: RequestRow) {
+  return ['UNAUTHORIZED', 'FORBIDDEN', 'WORKSPACE_FORBIDDEN', 'INSUFFICIENT_SCOPE', 'PROJECT_NOT_FOUND']
+    .includes(row.failure_code ?? '');
+}
+
 function recoveryDeadline(row: RequestRow, now: Date) {
   // Expiry alone proves nothing about a POST. A verified receipt must still be
   // protected against eviction and successor writes for the entire recovery.
   if (row.verified_generation !== row.generation || !row.replay_until || !(row.replay_until > now) ||
       row.verified_head !== String(BigInt(row.expected_revision) + 1n) ||
       (row.shelf_revision !== null && row.shelf_revision !== row.verified_head) ||
-      ['UNAUTHORIZED', 'FORBIDDEN', 'WORKSPACE_FORBIDDEN', 'INSUFFICIENT_SCOPE', 'PROJECT_NOT_FOUND']
-        .includes(row.failure_code ?? '')) reconcile();
+      lostAuthority(row)) reconcile();
   return new Date(Math.min(now.getTime() + leaseMs, row.replay_until.getTime()));
 }
 
@@ -151,7 +155,7 @@ export function createMcpRequests(db: TransactionalDb): McpRequests {
         if (!owner || project.project_mode !== 'editable') throw new CloudError('FORBIDDEN', 'Project is not writable');
 
         const row = await request(tx, projectId, key);
-        if (row && !matches(row, id)) conflict();
+        if (row && (row.state === 'quarantined' || !matches(row, id))) conflict();
         if (row?.state === 'completed') {
           return { state: 'completed', result: {
             projectId, requestId, versionId: row.design_version_id!, revision: row.shelf_revision!, idempotentReplay: true,
@@ -274,7 +278,7 @@ export async function guardOtherWrite(tx: Queryable, write: {
   if (write.source === 'agent' || write.agentRevision !== undefined) {
     if (!write.agentRevision) conflict();
     const receipt = await tx.query(`SELECT 1 FROM design_mcp_requests
-      WHERE project_id=$1 AND (request_id=$2 OR (state='completed' AND shelf_revision=$3))`,
+      WHERE project_id=$1 AND (request_id=$2 OR (state IN ('completed','quarantined') AND shelf_revision=$3))`,
       [write.projectId, write.requestId, write.agentRevision]);
     if (receipt.rows.length) conflict();
   }

@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
+import { copyFile, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { Client, Pool } from 'pg';
 import { ExternalMcpError } from '../src/contracts/external-mcp.js';
-import { migrate } from '../src/db/migrate.js';
+import { listMigrationFiles, migrate } from '../src/db/migrate.js';
 import { createPgDatabase, type Queryable, type TransactionalDb } from '../src/db/types.js';
 import { createMcpRequests, guardOtherWrite, type McpRequestLease, type McpWriteBinding } from '../src/write/mcp-requests.js';
 import { handleWriteRequest } from '../src/write/http.js';
@@ -254,7 +257,12 @@ test('10-07/12 concurrent PostgreSQL claims serialize and stale holders cannot p
     try {
       await client.query('CREATE SCHEMA ' + schema);
       await client.query('SET search_path TO ' + schema);
-      await migrate(client);
+      const prior = await mkdtemp(join(tmpdir(), 'mcp-before-quarantine-'));
+      t.after(() => rm(prior, { recursive: true, force: true }));
+      for (const file of await listMigrationFiles()) {
+        if (file < '0011_') await copyFile(new URL('../migrations/' + file, import.meta.url), join(prior, file));
+      }
+      await migrate(client, prior);
       url.searchParams.set('options', '-c search_path=' + schema);
       const pool = new Pool({ connectionString: url.href, max: 4 });
       try {
@@ -273,7 +281,15 @@ test('10-07/12 concurrent PostgreSQL claims serialize and stale holders cannot p
         await guardOtherWrite(db, other);
         const old = await acquire();
         assert.equal(old.generation, '2');
+        // Upgrade a populated request table. The existing live fence must survive both runs.
+        const before = (await client.query('SELECT * FROM design_mcp_requests')).rows;
         await migrate(client);
+        await migrate(client);
+        assert.deepEqual((await client.query('SELECT * FROM design_mcp_requests')).rows, [
+          { ...before[0], recovery_operation_id: null, recovery_version_id: null, reconciled_at: null },
+        ]);
+        await assert.rejects(db.query("UPDATE design_mcp_requests SET state='quarantined'"),
+          { code: '23514', constraint: 'design_mcp_quarantine_evidence' });
         await assert.rejects(db.query('UPDATE design_mcp_requests SET generation=0'), { code: '23514' });
         await assert.rejects(db.query("UPDATE design_mcp_requests SET state='completed'"), { code: '23514' });
         await assert.rejects(db.query('UPDATE design_mcp_requests SET verified_head=18'), { code: '23514' });

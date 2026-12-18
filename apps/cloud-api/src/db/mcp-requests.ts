@@ -18,9 +18,10 @@ export interface RequestRow {
   entry_path: string;
   entry_sha256: string;
   entry_bytes: number;
-  state: 'acquired' | 'recovering' | 'completed' | 'not_applied' | 'unknown' | 'committed';
+  state: 'acquired' | 'recovering' | 'completed' | 'not_applied' | 'unknown' | 'committed' | 'quarantined';
   generation: string;
   expires_at: Date;
+  design_revision: string;
   design_version_id: string | null;
   shelf_revision: string | null;
   failure_code: string | null;
@@ -62,5 +63,5 @@ export async function request(tx: Queryable, projectId: string, key: string) {
 
 export async function pending(tx: Queryable, projectId: string) {
   return (await tx.query<RequestRow>(`SELECT * FROM design_mcp_requests WHERE project_id=$1
-    AND state NOT IN ('not_applied','completed') FOR UPDATE`, [projectId])).rows[0];
+    AND state NOT IN ('not_applied','completed','quarantined') FOR UPDATE`, [projectId])).rows[0];
 }
