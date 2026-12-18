@@ -25,6 +25,11 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
+.systemCard, .galleryCard {
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .systemCard {
   display: flex;
   flex-direction: column;
@@ -163,6 +168,7 @@
   min-height: 240px;
 }
 .galleryCard {
+  align-items: stretch;
   display: flex;
   flex-direction: column;
   align-items: stretch;
