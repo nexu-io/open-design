@@ -1,4 +1,9 @@
-import { Button, Select } from '@open-design/components';
+import { ChevronDown, Plus } from 'lucide-react';
+import {
+  Button, Dropdown, DropdownContent, DropdownItem, DropdownRadioGroup, DropdownRadioItem,
+  DropdownSeparator, DropdownTrigger,
+} from 'open-design-ui';
+import styles from './CloudProjectsHome.module.css';
 import type { WorkspaceCollabContext, WorkspaceDirectoryItem } from '@open-design/contracts';
 import { useEffect, useRef, useState } from 'react';
 import { workspaceLabel } from './workspace-label';
@@ -34,26 +39,41 @@ export function CloudWorkspaceSwitcher({ context, select, disabled }: {
   }, [context, attempt]);
 
   const base = context.workspaceSettingsUrl;
+  const current = items.find(row => row.workspaceId === context.workspaceId);
+  const name = workspaceLabel(current?.workspaceName || context.workspaceName || '') || t('workspaceSwitcher.title');
+
+  function switchTo(value: string) {
+    const target = items.find(row => row.workspaceId === value);
+    if (!target || target === current || pending || disabled) return;
+    setPending(true);
+    const abort = new AbortController();
+    switching.current = abort;
+    void select(target, abort.signal).catch(() => {
+      if (!abort.signal.aborted) setFailed(true);
+    }).finally(() => { if (!abort.signal.aborted) setPending(false); });
+  }
+
   return <>
-    <Select aria-label={t('workspaceSwitcher.title')} value={context.workspaceId}
-      style={{ maxInlineSize: 'min(20rem, 100%)' }}
-      disabled={pending || disabled || items.length < 2}
-      onChange={event => {
-        const target = items.find(row => row.workspaceId === event.target.value);
-        if (!target) return;
-        setPending(true);
-        const abort = new AbortController();
-        switching.current = abort;
-        void select(target, abort.signal).catch(() => {
-          if (!abort.signal.aborted) setFailed(true);
-        }).finally(() => { if (!abort.signal.aborted) setPending(false); });
-      }}>
-      {items.length === 0 && <option value={context.workspaceId}>{workspaceLabel(context.workspaceName ?? '')}</option>}
-      {items.map(row => <option key={row.workspaceMemberId} value={row.workspaceId}>{workspaceLabel(row.workspaceName)}</option>)}
-    </Select>
-    {base && /^https?:\/\//.test(base) && (items.length >= 50
-      ? <span>{t('workspaceSwitcher.limitReached')}</span>
-      : <a href={teamConsoleUrl(base, 'create-team')} target="_blank" rel="noopener noreferrer">{t('workspaceSwitcher.createTeam')}</a>)}
+    <Dropdown>
+      <DropdownTrigger className={styles.switcher} aria-label={t('workspaceSwitcher.title') + ' · ' + name}
+        disabled={pending || disabled || !current}>
+        <bdi>{name}</bdi><ChevronDown size={14} />
+      </DropdownTrigger>
+      <DropdownContent className={styles.directory}>
+        <DropdownRadioGroup value={context.workspaceId} onValueChange={switchTo}>
+          {items.map(row => <DropdownRadioItem key={row.workspaceMemberId} value={row.workspaceId}>
+            <bdi>{workspaceLabel(row.workspaceName)}</bdi>
+          </DropdownRadioItem>)}
+        </DropdownRadioGroup>
+        {base && /^https?:\/\//.test(base) && <>
+          <DropdownSeparator />
+          {items.length >= 50 ? <DropdownItem disabled>{t('workspaceSwitcher.limitReached')}</DropdownItem>
+            : <DropdownItem icon={<Plus />} render={<a href={teamConsoleUrl(base, 'create-team')} target="_blank" rel="noopener noreferrer" />}>
+              {t('workspaceSwitcher.createTeam')}
+            </DropdownItem>}
+        </>}
+      </DropdownContent>
+    </Dropdown>
     {failed && <span role="alert">{t('designs.statusRefreshFailed')} <Button variant="secondary" size="sm"
       onClick={() => retry(value => value + 1)}>{t('preview.retry')}</Button></span>}
   </>;

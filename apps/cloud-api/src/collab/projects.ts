@@ -100,6 +100,39 @@ export async function getProjectDetail(deps: CollabDeps, input: ProjectRef) {
   return { ...metadata(context, row), filesManifest: current.files_manifest };
 }
 
+export async function renameProject(deps: CollabDeps, ref: ProjectRef, value: string) {
+  const title = value.trim();
+  if (!title || title.length > 200 || /[\x00-\x1f\x7f]/.test(title)) {
+    throw new CloudError('INVALID_ARGUMENT', 'Invalid project title');
+  }
+  const { row, context: actor } = await readProject(deps, ref);
+  if (row.owner_member_id !== actor.workspaceMemberId || row.owner_app_user_id !== actor.appUserId) {
+    throw new CloudError('FORBIDDEN', 'Owner required');
+  }
+  return deps.db.withTransaction(async tx => {
+    const params = [ref.workspaceId, ref.projectId, actor.appUserId, actor.workspaceMemberId];
+    const where = 'workspace_id = $1 AND project_id = $2 AND owner_app_user_id = $3 AND owner_member_id = $4 AND deleted_at IS NULL';
+    const [locked] = (await tx.query<DesignProjectRecord>(
+      'SELECT * FROM design_projects WHERE ' + where + ' FOR UPDATE', params,
+    )).rows;
+    if (!locked) missingProject();
+    const { context } = await deps.authorizeDesign({
+      operation: 'project.write', workspaceId: ref.workspaceId, project: access(locked),
+      expectedMemberId: actor.workspaceMemberId, db: tx,
+    });
+    if (context.workspaceId !== ref.workspaceId || context.appUserId !== actor.appUserId ||
+        !computeProjectCapabilities(context, access(locked)).canWrite) {
+      throw new CloudError('FORBIDDEN', 'Project write denied');
+    }
+    if (locked.title !== row.title) throw new CloudError('CONFLICT', 'Project title changed');
+    const { rows } = await tx.query<DesignProjectRecord>(
+      "UPDATE design_projects SET title = $5, updated_at = NOW() WHERE " + where + " AND project_mode = 'editable' RETURNING *",
+      [...params, title],
+    );
+    return metadata(context, rows[0] ?? missingProject());
+  });
+}
+
 export async function updateProjectVisibility(deps: CollabDeps, input: ProjectRef & { visibility: Visibility }) {
   const { row, project } = await readProject(deps, input);
   const { context } = await deps.authorizeDesign({

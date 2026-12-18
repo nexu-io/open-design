@@ -5,7 +5,7 @@ import {
 } from './comments.js';
 import {
   createProjectFromTemplate, forkProject, getProjectDetail, listWorkspaceProjects,
-  updateProjectVisibility, type CollabDeps, type ProjectRef,
+  renameProject, updateProjectVisibility, type CollabDeps, type ProjectRef,
 } from './projects.js';
 import { listTemplates } from './templates.js';
 
@@ -67,6 +67,13 @@ export function createCollabHandlers(deps: CollabDeps) {
       });
     }, 201),
     getProjectDetail: (ref: ProjectRef) => respond(() => getProjectDetail(deps, ref)),
+    renameProject: (ref: ProjectRef, json: unknown) => respond(() => {
+      const data = object(json);
+      if (Object.keys(data).some(key => key !== 'workspaceId' && key !== 'title')) {
+        throw new CloudError('INVALID_ARGUMENT', 'Only title can be changed');
+      }
+      return renameProject(deps, ref, field(data, 'title'));
+    }),
     updateProjectVisibility: (ref: ProjectRef, json: unknown) => respond(() =>
       updateProjectVisibility(deps, { ...ref, visibility: visibility(object(json)) })),
     forkProject: (ref: ProjectRef, json: unknown) => respond(() => {

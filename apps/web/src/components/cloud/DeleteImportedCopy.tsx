@@ -1,7 +1,12 @@
+import { Button } from 'open-design-ui';
 import { useState } from 'react';
 import { useI18n } from '../../i18n';
 import type { DesignCloudClient, DesignProjectSummary } from '../../providers/design-cloud-client';
 import { migrationCopy } from './migration-copy';
+
+export function canDeleteImportedCopy(project: DesignProjectSummary) {
+  return project.isImported && project.isOwner && project.capabilities.canManageProject;
+}
 
 export function DeleteImportedCopy({ client, project, onDeleted }: {
   client: DesignCloudClient; project: DesignProjectSummary; onDeleted(): void;
@@ -9,7 +14,7 @@ export function DeleteImportedCopy({ client, project, onDeleted }: {
   const { locale, t } = useI18n();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
-  if (!project.isImported || !project.isOwner || !project.capabilities.canManageProject) return null;
+  if (!canDeleteImportedCopy(project)) return null;
   const copy = migrationCopy[locale];
   async function remove() {
     if (!window.confirm([copy.remove + '?', project.title, copy.preserved].join('\n'))) return;
@@ -21,9 +26,9 @@ export function DeleteImportedCopy({ client, project, onDeleted }: {
     } catch { setError(true); setPending(false); }
   }
   return <>
-    <button data-testid="delete-imported-cloud-copy-button" disabled={pending} onClick={() => void remove()}>
+    <Button variant="ghost" size="sm" data-testid="delete-imported-cloud-copy-button" disabled={pending} onClick={() => void remove()}>
       {copy.remove}
-    </button>
+    </Button>
     {error && <span role="alert">{t('designs.status.failed')}</span>}
   </>;
 }

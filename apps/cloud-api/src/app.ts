@@ -194,6 +194,12 @@ async function dispatchCollab(
     await sendWebResponse(res, detail);
     return true;
   }
+  if (!sub && method === 'PATCH') {
+    const body = await readJsonBody(req, 8192);
+    const workspaceId = resolveWorkspaceId(url, req, body);
+    await sendWebResponse(res, await handlers.renameProject({ workspaceId, projectId }, body));
+    return true;
+  }
   if (sub === 'visibility' && method === 'PATCH' && !commentRaw) {
     const body = await readJsonBody(req);
     const workspaceId = resolveWorkspaceId(url, req, body);

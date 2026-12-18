@@ -383,3 +383,18 @@ describe('Pilot session scope', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 });
+
+it('scopes rename and soft deletion to the verified workspace and membership', async () => {
+  const scoped = createDesignCloudClient(workspaceId, undefined, 'member');
+  send.mockResolvedValueOnce(Response.json({ title: 'New' })).mockResolvedValueOnce(Response.json({ action: 'trash' }));
+  await expect(scoped.renameProject(id, 'New')).resolves.toMatchObject({ title: 'New' });
+  await scoped.trashProject(id);
+  expect(send.mock.calls.map(([url, init]) => [url, init?.method, JSON.parse(String(init?.body))])).toEqual([
+    [project, 'PATCH', { workspaceId, title: 'New' }], [project + '/trash', 'POST', { workspaceId }],
+  ]);
+  for (const [, init] of send.mock.calls) {
+    const headers = new Headers(init?.headers);
+    expect(headers.get('x-od-workspace-id')).toBe(workspaceId);
+    expect(headers.get('x-od-workspace-member-id')).toBe('member');
+  }
+});

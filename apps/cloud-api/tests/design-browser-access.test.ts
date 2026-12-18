@@ -99,9 +99,9 @@ async function browser(t: TestContext, db = createSqlitePgDb(t), sessions = memo
   t.after(() => { server.closeAllConnections(); server.close(); });
   const addr = server.address();
   assert(addr && typeof addr !== 'string');
-  const call = (path: string, body?: object, headers = {}) => localFetch('http://127.0.0.1:' + addr.port + path, {
+  const call = (path: string, body?: object, headers = {}, method = 'POST') => localFetch('http://127.0.0.1:' + addr.port + path, {
     redirect: 'manual', headers: { cookie, origin, 'content-type': 'application/json', ...headers },
-    ...(body && { method: 'POST', body: JSON.stringify(body) }),
+    ...(body && { method, body: JSON.stringify(body) }),
   });
   const login = await call('/auth/login');
   assert.equal(login.status, 302);
@@ -369,6 +369,88 @@ test('concurrent project creation and fork retries share a single PostgreSQL rec
       }
       assert.equal((await admin.query('SELECT project_id FROM design_projects')).rowCount, 3);
       assert.equal((await admin.query('SELECT version_id FROM design_project_versions')).rowCount, 3);
+    } finally {
+      await pool.end();
+      await admin.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE');
+      await admin.end();
+    }
+  });
+
+test('PATCH renames only live editable projects in the verified owner membership', async t => {
+  const db = createSqlitePgDb(t);
+  const { path, call, state } = await browser(t, db);
+  const headers = { 'x-od-workspace-id': 'team', 'x-od-workspace-member-id': 'team-member' };
+  const patch = (body: object, scope = headers) => call(path, body, scope, 'PATCH');
+  for (const body of [{}, { title: '  ' }, { title: 42 }, { title: 'x'.repeat(201) },
+    { title: 'new', visibility: 'team' }]) {
+    assert.equal((await patch(body)).status, 400);
+  }
+  const valid = { title: '  作品集  ' };
+  assert.equal((await patch(valid, { ...headers, 'x-od-workspace-member-id': 'old' })).status, 404);
+  assert.equal((await patch({ ...valid, workspaceId: 'personal' })).status, 403);
+  state.team.lifecycleState = 'locked';
+  assert.equal((await patch(valid)).status, 403);
+  state.team.lifecycleState = 'active';
+  const original = await (await call(path, undefined, headers)).json();
+  assert.equal(original.title, 'Team project');
+  const result = await patch(valid);
+  assert.equal(result.status, 200);
+  assert.equal((await result.json()).title, '作品集');
+  const saved = await (await call(path, undefined, headers)).json();
+  assert.deepEqual(saved, { ...original, title: '作品集', updatedAt: saved.updatedAt });
+  await db.query("UPDATE design_projects SET owner_member_id='other', visibility='team'");
+  assert.equal((await patch(valid)).status, 403);
+  await db.query("UPDATE design_projects SET owner_member_id='team-member', project_mode='archived'");
+  assert.equal((await patch(valid)).status, 403);
+  assert.equal((await call(path + '/trash', {}, headers)).status, 200);
+  assert.equal((await patch(valid)).status, 404);
+});
+
+test('a rename rechecks ownership and the original title after waiting for the project lock', async t => {
+  const db = createSqlitePgDb(t);
+  const { path, call } = await browser(t, db);
+  const patch = () => call(path, { title: 'New', workspaceId: 'team' }, {}, 'PATCH');
+  const transaction = db.withTransaction.bind(db);
+  let mutation = "UPDATE design_projects SET title='Concurrent'";
+  db.withTransaction = async action => {
+    await db.query(mutation);
+    return transaction(action);
+  };
+  assert.equal((await patch()).status, 409);
+  mutation = "UPDATE design_projects SET owner_app_user_id='another'";
+  assert.equal((await patch()).status, 404);
+  assert.equal((await db.query('SELECT title FROM design_projects')).rows[0]?.title, 'Concurrent');
+});
+
+test('concurrent PostgreSQL renames from the same title cannot overwrite one another',
+  { skip: !database, timeout: 10000 }, async t => {
+    const schema = 'rename_' + randomUUID().replaceAll('-', '');
+    const admin = new Client({ connectionString: database! });
+    await admin.connect();
+    await admin.query('CREATE SCHEMA ' + schema);
+    const url = new URL(database!);
+    url.searchParams.set('options', '-c search_path=' + schema);
+    const pool = new Pool({ connectionString: url.href });
+    try {
+      await admin.query('SET search_path TO ' + schema);
+      await migrate(admin);
+      const db = createPgDatabase(pool);
+      const { path, call } = await browser(t, db);
+      // Start both transactions only once both requests have read the original title.
+      const transaction = db.withTransaction.bind(db);
+      let release!: () => void;
+      const ready = new Promise<void>(resolve => { release = resolve; });
+      let arrivals = 0;
+      db.withTransaction = async action => {
+        if (++arrivals === 2) release();
+        await ready;
+        return transaction(action);
+      };
+      const results = await Promise.all(['First', 'Second'].map(title =>
+        call(path, { title, workspaceId: 'team' }, {}, 'PATCH')));
+      assert.deepEqual(results.map(result => result.status).sort(), [200, 409]);
+      const winner = await results.find(result => result.ok)!.json();
+      assert.equal((await admin.query('SELECT title FROM design_projects')).rows[0].title, winner.title);
     } finally {
       await pool.end();
       await admin.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE');

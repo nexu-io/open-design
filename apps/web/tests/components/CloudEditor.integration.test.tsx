@@ -267,7 +267,7 @@ describe('standalone cloud editor', () => {
     } as unknown as hosted.WorkbenchHost);
     render(<I18nProvider initial="en"><BrowserApp /></I18nProvider>);
     fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('+ Portfolio')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Portfolio' })).toBeTruthy();
     expect(attempts).toBe(2);
   });
 
