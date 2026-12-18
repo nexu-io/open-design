@@ -135,6 +135,10 @@ export interface DesignTemplate {
   mode?: string;
   tags?: readonly string[];
   builtIn?: boolean;
+  previewPosterUrl?: string;
+  previewVideoUrl?: string;
+  previewDurationMs?: number;
+  previewHoldMs?: number;
   files?: { path: string; content: string; contentType: string }[];
 }
 
