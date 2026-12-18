@@ -573,6 +573,15 @@ describe('CloudDocument visual editing (WP2)', () => {
         canManage: true,
       },
     ];
+    h.comments.comments.push({
+      ...h.comments.comments[0]!,
+      commentId: 'pin-region',
+      anchor: {
+        region: { x: 80, y: 80, width: 400, height: 240 },
+        viewport: { width: 1400, height: 1000 },
+        scroll: { x: 0, y: 120 },
+      },
+    });
     (h.comments.save as ReturnType<typeof vi.fn>).mockResolvedValue({
       id: 'c-created',
       projectId: 'proj-1',
@@ -649,6 +658,13 @@ describe('CloudDocument visual editing (WP2)', () => {
     vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue({
       left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600, x: 0, y: 0, toJSON: () => {},
     });
+    // A scaled iframe inset from the stage has its own CSS-pixel viewport.
+    vi.spyOn(iframe.parentElement!, 'getBoundingClientRect').mockReturnValue(svg.getBoundingClientRect());
+    vi.spyOn(iframe, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 700, 500));
+    Object.defineProperties(iframe, { clientWidth: { value: 1400 }, clientHeight: { value: 1000 } });
+    fireEvent.load(iframe);
+    const regionPin = await screen.findByTestId('cloud-canvas-pin-pin-region');
+    expect([regionPin.style.left, regionPin.style.top]).toEqual(['250px', '60px']);
     fireEvent.pointerDown(svg, { clientX: 50, clientY: 60, pointerId: 1, button: 0, pointerType: 'mouse' });
     fireEvent.pointerMove(svg, { clientX: 250, clientY: 180, pointerId: 1 });
     // Composer stays hidden while actively dragging (zero layout shift!)
@@ -660,7 +676,8 @@ describe('CloudDocument visual editing (WP2)', () => {
     expect((h.comments.save as ReturnType<typeof vi.fn>).mock.calls[1]![5]).toMatchObject({
       previewDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
       anchorExtra: expect.objectContaining({
-        region: expect.objectContaining({ width: expect.any(Number), height: expect.any(Number) }),
+        region: { x: 80, y: 80, width: 400, height: 240 },
+        viewport: { width: 1400, height: 1000 },
         scroll: { x: 0, y: 120 },
       }),
     });
@@ -683,6 +700,7 @@ describe('CloudDocument visual editing (WP2)', () => {
     expect(penOpts.previewDataUrl).toBeUndefined();
     expect(penOpts.anchorExtra.annotation.marks).toHaveLength(1);
     expect(penOpts.anchorExtra.annotation.marks[0].kind).toBe('pen');
+    expect(penOpts.anchorExtra.annotation.marks[0].points[0]).toEqual({ x: 0.1, y: 0.2 });
     expect(penOpts.anchorExtra.scroll).toEqual({ x: 0, y: 120 });
   });
 });

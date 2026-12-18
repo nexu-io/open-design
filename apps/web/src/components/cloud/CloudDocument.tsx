@@ -7,6 +7,7 @@ import { renderMarkdownToSafeHtml } from '../../artifacts/markdown';
 import { cloudProjectAccess } from '../../collab/cloud-project';
 import {
   captureCloudPreviewPng,
+  cloudAnnotationMapper,
   readCloudCommentAnchorMeta,
   sanitizePenMarks,
   type CloudCommentBox,
@@ -480,7 +481,8 @@ export function CloudDocument(props: Props) {
   }, [inspect, source, html, writable, handleVisualShortcut]);
 
   const handlePinsLayout = useCallback((pins: CanvasPinLayout[], brokenIds: Set<string>) => {
-    setCanvasPins(pins);
+    const { toStage } = cloudAnnotationMapper(stageRef.current, previewRef.current?.getIframe() ?? null);
+    setCanvasPins(pins.map(pin => ({ ...pin, ...toStage(pin) })));
     onBrokenAnchorsChange?.(brokenIds);
   }, [onBrokenAnchorsChange]);
 
@@ -554,21 +556,22 @@ export function CloudDocument(props: Props) {
     const stageRect = stageRef.current?.getBoundingClientRect();
     const width = Math.max(1, Math.round(iframe?.clientWidth || stageRect?.width || 1024));
     const height = Math.max(1, Math.round(iframe?.clientHeight || stageRect?.height || 640));
-    return { iframe, width, height };
+    const { toFrame } = cloudAnnotationMapper(stageRef.current, iframe);
+    const regionPixels = (region: CloudCommentBox) => {
+      const start = toFrame(region);
+      const end = toFrame({ x: region.x + region.width, y: region.y + region.height });
+      return {
+        x: Math.round(start.x * width),
+        y: Math.round(start.y * height),
+        width: Math.round((end.x - start.x) * width),
+        height: Math.round((end.y - start.y) * height),
+      };
+    };
+    return { iframe, width, height, toFrame, regionPixels };
   }, []);
 
-  const draftRegionPx = useMemo<CloudCommentBox | null>(() => {
-    if (!draftRegionNorm) return null;
-    const stageRect = stageRef.current?.getBoundingClientRect();
-    const vw = Math.max(1, Math.round(previewRef.current?.getIframe()?.clientWidth || stageRect?.width || 800));
-    const vh = Math.max(1, Math.round(previewRef.current?.getIframe()?.clientHeight || stageRect?.height || 600));
-    return {
-      x: Math.round(draftRegionNorm.x * vw),
-      y: Math.round(draftRegionNorm.y * vh),
-      width: Math.round(draftRegionNorm.width * vw),
-      height: Math.round(draftRegionNorm.height * vh),
-    };
-  }, [draftRegionNorm]);
+  const draftRegionPx = useMemo(() => draftRegionNorm && getStageViewport().regionPixels(draftRegionNorm),
+    [draftRegionNorm, getStageViewport]);
 
   const hasAnnotateAnchor = showAnnotateControls && !isDrawing && (
     (annotateTool === 'element' && Boolean(selected))
@@ -579,7 +582,7 @@ export function CloudDocument(props: Props) {
   const submitAnnotatedComment = useCallback(async () => {
     if (!showAnnotateControls || submittingAnnotation || !annotateNote.trim()) return;
     const submitPath = path;
-    const { iframe, width: vw, height: vh } = getStageViewport();
+    const { iframe, width: vw, height: vh, toFrame, regionPixels } = getStageViewport();
     const scrollPos = previewRef.current?.getScrollPosition() ?? { x: 0, y: 0 };
 
     let target: PreviewCommentTarget | null = null;
@@ -595,12 +598,7 @@ export function CloudDocument(props: Props) {
       target = { ...toCommentTarget(submitPath, selected), position: liveRect };
       highlightBox = liveRect;
     } else if (annotateTool === 'region' && draftRegionNorm) {
-      const regionBox: CloudCommentBox = {
-        x: Math.round(draftRegionNorm.x * vw),
-        y: Math.round(draftRegionNorm.y * vh),
-        width: Math.round(draftRegionNorm.width * vw),
-        height: Math.round(draftRegionNorm.height * vh),
-      };
+      const regionBox = regionPixels(draftRegionNorm);
       target = {
         filePath: submitPath,
         selector: 'body',
@@ -613,7 +611,7 @@ export function CloudDocument(props: Props) {
       highlightBox = regionBox;
       anchorExtra.region = regionBox;
     } else if (annotateTool === 'pen' && draftMarks.length > 0) {
-      const cleanMarks = sanitizePenMarks(draftMarks);
+      const cleanMarks = sanitizePenMarks(draftMarks.map(mark => ({ ...mark, points: mark.points.map(toFrame) })));
       if (cleanMarks.length === 0) return;
       const firstPt = cleanMarks[0]!.points[0]!;
       const box: CloudCommentBox = {
