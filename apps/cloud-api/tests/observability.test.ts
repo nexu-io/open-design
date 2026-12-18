@@ -254,9 +254,21 @@ test('dedicated internal metrics server serves only GET /metrics and rejects inv
   assert.equal((await fetch(`${metricsBase}/api/health/live`)).status, 404);
 });
 
-test('aborted pre-header requests preserve ALS trace_id and classify as 499 aborted instead of 200', async t => {
+test('aborted pre-header requests preserve ALS trace_id and classify as 499 aborted in logs and OTLP spans', async t => {
   const logs: StructuredLogEntry[] = [];
-  const obs = createCloudObservability({}, { accessLogs: true, logSink: entry => logs.push(entry) });
+  const otlpBatches: OtlpExportTraceServiceRequest[] = [];
+  const obs = createCloudObservability(
+    { OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: 'http://otlp.local/v1/traces' },
+    {
+      accessLogs: true,
+      logSink: entry => logs.push(entry),
+      otlpFlushIntervalMs: 0,
+      otlpFetch: async (_input, init) => {
+        otlpBatches.push(JSON.parse(String(init?.body ?? '{}')) as OtlpExportTraceServiceRequest);
+        return new Response('{}', { status: 200 });
+      },
+    },
+  );
   t.after(() => obs.shutdown(1000));
 
   const incomingTraceId = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -288,6 +300,14 @@ test('aborted pre-header requests preserve ALS trace_id and classify as 499 abor
   assert.equal(abortLog.aborted, true);
   assert.equal(abortLog.trace_id, incomingTraceId);
   assert.equal(abortLog.request_id, 'req_aborted_1');
+
+  const shutdownResult = await obs.shutdown(2000);
+  assert.equal(shutdownResult.ok, true);
+  const spans = otlpBatches.flatMap(b => b.resourceSpans.flatMap(rs => rs.scopeSpans.flatMap(ss => ss.spans)));
+  const serverSpan = spans.find(s => s.kind === 2 && s.traceId === incomingTraceId);
+  assert(serverSpan, 'expected OTLP SERVER span for aborted request');
+  const statusAttr = serverSpan.attributes.find(a => a.key === 'http.response.status_code');
+  assert.deepEqual(statusAttr?.value, { intValue: '499' });
 });
 
 test('OTLP propagates traceparent to Shelf and AMR (scoped by target origin) and exports spans on shutdown', async t => {

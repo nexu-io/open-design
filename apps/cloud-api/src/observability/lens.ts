@@ -354,6 +354,14 @@ export function createCloudObservability(
       const startedNs = process.hrtime.bigint();
       let recorded = false;
 
+      // Run before Lens's own `close` listener so pre-header client disconnects
+      // record HTTP 499 (not default statusCode 200) on the exported OTLP SERVER span.
+      res.prependOnceListener('close', () => {
+        if (!res.writableFinished && !res.headersSent) {
+          res.statusCode = 499;
+        }
+      });
+
       // Bind to the active AsyncLocalStorage store so trace_id/span_id/request_id remain
       // intact even when `finish` or `close` fires from an async libuv socket callback.
       const recordCompletion = AsyncLocalStorage.bind(() => {
