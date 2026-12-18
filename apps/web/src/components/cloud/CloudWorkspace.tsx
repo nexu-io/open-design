@@ -65,7 +65,10 @@ export function CloudWorkspace({
     onUnsavedDraftChange?.(false);
     if (workspaceRevoked) void actions.refreshSession();
   }, [route.kind, workspaceRevoked, onUnsavedDraftChange, actions.refreshSession]);
-  if (route.kind !== 'project') return <Projects pilotEnabled={pilotEnabled && !isCompanion(host)} {...actions} client={client} />;
+  if (route.kind !== 'project') {
+    const view = route.kind === 'home' ? route.view : 'home';
+    return <Projects view={view} pilotEnabled={pilotEnabled && !isCompanion(host)} {...actions} client={client} />;
+  }
   const key = JSON.stringify([workspaceId, workspaceMemberId, route.projectId]);
   return <ProjectSession key={key} projectAuthorizationKey={key} client={client} context={actions.context}
     projectId={route.projectId} fileName={route.fileName} pilotEnabled={pilotEnabled && !companion}
@@ -73,8 +76,13 @@ export function CloudWorkspace({
     refreshSession={actions.refreshSession} />;
 }
 
-function Projects({ client, context, select, logout, refreshSession, pilotEnabled }: WorkspaceActions & { client: DesignCloudClient; pilotEnabled: boolean }) {
+function Projects({ view, client, context, select, logout, refreshSession, pilotEnabled }: WorkspaceActions & {
+  view: string;
+  client: DesignCloudClient;
+  pilotEnabled: boolean;
+}) {
   const hosted = workbenchHost() !== undefined;
+  const section = view === 'design-systems' ? 'systems' : hosted && view === 'projects' ? 'projects' : 'home';
   const oidc = !!client.workspaceMemberId && isBrowserWorkspace(context);
   const mounted = useRef(false);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -159,23 +167,21 @@ function Projects({ client, context, select, logout, refreshSession, pilotEnable
   }
 
   return <main className={styles.home}>
-    <header className={styles.bar} data-hosted={hosted}>
+    {!hosted && <header className={styles.bar}>
       <div className={styles.identity}>
-        {!hosted && <>
-          <img alt="" src="/logo-mark.svg" width="30" height="30" />
-          <strong>Open Design</strong>
-          {oidc && <Divider orientation="vertical" />}
-        </>}
+        <img alt="" src="/logo-mark.svg" width="30" height="30" />
+        <strong>Open Design</strong>
+        {oidc && <Divider orientation="vertical" />}
         {oidc && <CloudWorkspaceSwitcher context={context} select={select} disabled={!!creating} />}
       </div>
       <div className={styles.tools}>
         {oidc && <CloudMemberConsole context={context} />}
         <Button size="sm" variant="secondary" icon={<ArrowUpFromLine />} data-testid="open-desktop-migration-button"
           disabled={!!creating || workspaceReadOnly} onClick={() => setMigrating(true)}>{copy.start}</Button>
-        {!hosted && <Button size="sm" variant="ghost" icon={<LogOut />} aria-label={t('settings.amrLogout')}
-          title={t('settings.amrLogout')} onClick={() => void logout().catch(() => setError(true))} />}
+        <Button size="sm" variant="ghost" icon={<LogOut />} aria-label={t('settings.amrLogout')}
+          title={t('settings.amrLogout')} onClick={() => void logout().catch(() => setError(true))} />
       </div>
-    </header>
+    </header>}
     {migrating && <DesktopMigrationModal workspaceId={client.workspaceId} onClose={() => setMigrating(false)} onCompleted={reload}
       onOpenTarget={oidc ? async (destination, projectId) => {
         const target = (await cloudDirectory()).find(row => row.workspaceId === destination);
@@ -201,8 +207,9 @@ function Projects({ client, context, select, logout, refreshSession, pilotEnable
           reload();
         }}>{t('preview.retry')}</Button>
       </div>}
-      <CloudDesignLanding hosted={hosted} pilotEnabled={pilotEnabled} client={client} templates={templates} systems={designSystems}
+      <CloudDesignLanding hosted={hosted} section={section} pilotEnabled={pilotEnabled} client={client} templates={templates} systems={designSystems}
         projects={projects} workspaceReadOnly={workspaceReadOnly} creating={creating}
+        importLabel={copy.start} onImportDesktop={hosted ? () => setMigrating(true) : undefined}
         create={create} renderProject={project =>
           <article className={styles.card} key={project.projectId}>
             <Button variant="plain" className={styles.open} onClick={() => openProject(project)}>

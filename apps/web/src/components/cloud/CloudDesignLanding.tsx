@@ -1,8 +1,9 @@
-import { ArrowUp, Brush, ChevronDown, ChevronLeft, ChevronRight, Plus, Search, Sparkles, X } from 'lucide-react';
+import { ArrowUp, ArrowUpFromLine, Brush, ChevronDown, ChevronLeft, ChevronRight, Plus, Search, Sparkles, X } from 'lucide-react';
 import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from 'open-design-ui';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../../i18n';
 import { workbenchHost } from '../../platform/hosted-runtime';
+import { navigate } from '../../router';
 import type {
   DesignCloudClient, DesignProjectSummary, DesignSystemSummary, DesignTemplate, DesignTemplateProjectInput,
 } from '../../providers/design-cloud-client';
@@ -13,6 +14,7 @@ import { DesignDeckArtwork } from './DesignDeckArtwork';
 import styles from './CloudDesignLanding.module.css';
 
 type Tab = typeof categories[number] | 'all' | 'projects' | 'systems';
+type Section = 'home' | 'projects' | 'systems';
 type Gallery = { kind: 'templates' | 'systems'; id?: string };
 
 interface Props {
@@ -22,8 +24,11 @@ interface Props {
   projects?: DesignProjectSummary[];
   creating?: string;
   hosted: boolean;
+  section?: Section;
   pilotEnabled: boolean;
   workspaceReadOnly: boolean;
+  importLabel?: string;
+  onImportDesktop?: () => void;
   create(input: Omit<DesignTemplateProjectInput, 'requestId'>, prompt?: string): Promise<void>;
   renderProject(project: DesignProjectSummary): ReactNode;
 }
@@ -80,19 +85,32 @@ function rank(item: DesignTemplate) {
   return index < 0 ? (['blank', 'portfolio'].includes(item.templateId) ? 100 : 50) : index;
 }
 
-export function CloudDesignLanding({ client, templates, systems, projects, creating, hosted, pilotEnabled, workspaceReadOnly, create, renderProject }: Props) {
+export function CloudDesignLanding({
+  client, templates, systems, projects, creating, hosted, section = 'home', pilotEnabled, workspaceReadOnly,
+  importLabel, onImportDesktop, create, renderProject,
+}: Props) {
   const { locale, t } = useI18n();
   const zh = locale.startsWith('zh');
   const copy = catalogCopy(locale);
   const labels = sceneCopy(zh);
+  const dedicated = hosted && section !== 'home';
+  const defaultTab: Tab = section === 'projects' ? 'projects' : section === 'systems' ? 'systems' : 'prototype';
   const [scene, setScene] = useState<Scene>('prototype');
-  const [tab, setTab] = useState<Tab>('prototype');
+  const [tab, setTab] = useState<Tab>(defaultTab);
   const [query, setQuery] = useState('');
   const [gallery, setGallery] = useState<Gallery>();
   const [template, attachTemplate] = useState<DesignTemplate>();
   const [system, attachSystem] = useState<DesignSystemSummary>();
   const [prompt, setPrompt] = useState('');
   const input = useRef<HTMLTextAreaElement>(null);
+  const prevSection = useRef<Section>(section);
+  useEffect(() => {
+    if (prevSection.current === section) return;
+    prevSection.current = section;
+    setTab(defaultTab);
+    setQuery('');
+    setGallery(undefined);
+  }, [section, defaultTab]);
   const disabled = workspaceReadOnly || !!creating;
   const [label, placeholder, ...ideas] = labels[scene];
   const blank = zh ? '空白页' : 'Blank page';
@@ -148,8 +166,14 @@ export function CloudDesignLanding({ client, templates, systems, projects, creat
     void create(project, text);
   }
   const modal = { client, workspaceReadOnly, creating, onClose: () => setGallery(undefined) };
-  return <div className={styles.landing}>
-    <section className={styles.hero}>
+  const importButton = onImportDesktop && importLabel ? (
+    <button type="button" className={styles.actionBtn} data-testid="open-desktop-migration-button"
+      disabled={disabled} onClick={onImportDesktop}>
+      <ArrowUpFromLine size={14} />{importLabel}
+    </button>
+  ) : null;
+  return <div className={styles.landing} data-section={dedicated ? section : 'home'}>
+    {!dedicated && <section className={styles.hero}>
       <h1>{zh ? '从视觉大片到交互 HTML，一站式设计' : 'Design anything, from visuals to live HTML'}</h1>
       <div className={styles.dock} role="group" aria-label={zh ? '设计场景' : 'Design scenarios'}>
         {scenes.map(id => <button key={id} aria-pressed={scene === id} onClick={() => {
@@ -194,19 +218,36 @@ export function CloudDesignLanding({ client, templates, systems, projects, creat
           <Sparkles size={14} />{zh ? '随机灵感' : 'Surprise me'}
         </button>
       </div>
-    </section>
+    </section>}
     <section className={styles.panel}>
-      <h2>{zh ? '探索模板' : 'Discover templates'}</h2>
-      <div className={styles.bar}>
-        <CategoryRail active={tab}>
-          {tabButton('all', zh ? '全部模板' : 'All templates', templates.length)}
-          {categories.map(id => tabButton(id, labels[id][0]!, catalog[id]?.length ?? 0))}
-        </CategoryRail>
-        {tabButton('projects', zh ? '我的设计' : 'My designs', projects?.length ?? 0)}
-        {tabButton('systems', zh ? '品牌套件' : 'Brand kits', systems.length)}
-        <label className={styles.search}><Search size={14} /><input type="search" placeholder={filter} aria-label={filter}
-          value={query} onChange={e => setQuery(e.target.value)} /></label>
-      </div>
+      {dedicated ? <div className={styles.sectionHead}>
+        <div className={styles.sectionTitle}>
+          <h1>{section === 'projects' ? (zh ? '我的设计' : 'My designs') : (zh ? '品牌套件' : 'Brand kits')}</h1>
+          <small>{section === 'projects' ? (projects?.length ?? 0) : systems.length}</small>
+        </div>
+        <div className={styles.sectionActions}>
+          <label className={styles.search}><Search size={14} /><input type="search" placeholder={filter} aria-label={filter}
+            value={query} onChange={e => setQuery(e.target.value)} /></label>
+          {section === 'projects' && <>
+            <button type="button" className={styles.actionBtn} data-tone="primary" disabled={disabled}
+              onClick={() => void create({ templateId: 'blank' })}><Plus size={14} />{blank}</button>
+            {importButton}
+          </>}
+        </div>
+      </div> : <>
+        <h2>{zh ? '探索模板' : 'Discover templates'}</h2>
+        <div className={styles.bar}>
+          <CategoryRail active={tab}>
+            {tabButton('all', zh ? '全部模板' : 'All templates', templates.length)}
+            {categories.map(id => tabButton(id, labels[id][0]!, catalog[id]?.length ?? 0))}
+          </CategoryRail>
+          {tabButton('projects', zh ? '我的设计' : 'My designs', projects?.length ?? 0)}
+          {tabButton('systems', zh ? '品牌套件' : 'Brand kits', systems.length)}
+          {hosted && tab === 'projects' && importButton}
+          <label className={styles.search}><Search size={14} /><input type="search" placeholder={filter} aria-label={filter}
+            value={query} onChange={e => setQuery(e.target.value)} /></label>
+        </div>
+      </>}
       <div className={styles.grid}>
         {tab === 'projects' ? visibleProjects?.map(renderProject) : tab === 'systems' ? visibleSystems.map(item =>
           <button key={item.id} className={styles.tile} onClick={() => setGallery({ kind: 'systems', id: item.id })}>
@@ -234,7 +275,11 @@ export function CloudDesignLanding({ client, templates, systems, projects, creat
     {gallery?.kind === 'templates' && <CloudTemplateGalleryModal {...modal} templates={templates} initialTemplateId={gallery.id}
       onAttachTemplate={item => { attachTemplate(item); focusPrompt(); }} onSelectTemplate={templateId => void create({ templateId })} />}
     {gallery?.kind === 'systems' && <CloudDesignSystemsModal {...modal} systems={systems} initialSystemId={gallery.id}
-      onAttachSystem={item => { attachSystem(item); focusPrompt(); }}
+      onAttachSystem={item => {
+        attachSystem(item);
+        if (dedicated) navigate({ kind: 'home', view: 'home' });
+        focusPrompt();
+      }}
       onCreateWithSystem={item => void create({ templateId: 'blank', title: item.name, designSystemId: item.id })} />}
   </div>;
 }
