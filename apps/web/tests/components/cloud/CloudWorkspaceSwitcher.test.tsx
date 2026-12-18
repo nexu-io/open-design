@@ -25,9 +25,13 @@ function setup(projects?: (workspace: string) => Promise<Response>) {
       return Response.json({ context: { ...context(id), ...(state.stale && id === 'Team' && { workspaceMemberId: 'other' }) } });
     }
     if (url.pathname.startsWith('/api/design/projects/p')) {
+      const ws = headers.get('x-od-workspace-id') ?? url.searchParams.get('workspaceId') ?? 'Personal';
+      if (!state.items.includes(ws)) {
+        return Response.json({ error: { code: 'WORKSPACE_FORBIDDEN', message: 'Removed' } }, { status: 403 });
+      }
       if (url.pathname.endsWith('/comments')) return Response.json([]);
       if (url.pathname.endsWith('/file')) return new Response('existing draft');
-      return Response.json({ projectId: 'p', workspaceId: 'Personal', projectMode: 'editable',
+      return Response.json({ projectId: 'p', workspaceId: ws, projectMode: 'editable',
         capabilities: { canWrite: true, canComment: false }, currentVersionId: 'v1',
         headRevision: '1', title: 'Editor', filesManifest: [{ path: 'notes.txt', contentType: 'text/plain' }] });
     }
@@ -244,4 +248,39 @@ it('revalidates an editor without discarding a dirty draft or bypassing the back
   await screen.findByText('Personal project');
   await switchTeam();
   await screen.findByText('Team project');
+});
+
+it('keeps a dirty draft read-only after team removal on focus and recovers to personal when leaving', async () => {
+  const { state } = setup();
+  mount();
+  await switchTeam();
+  fireEvent.click(await screen.findByText('Team project'));
+  const textarea = await screen.findByDisplayValue('existing draft') as HTMLTextAreaElement;
+  fireEvent.change(textarea, { target: { value: 'unsaved team work' } });
+  state.items = ['Personal'];
+  await act(async () => { fireEvent(window, new Event('focus')); });
+  const banner = await screen.findByTestId('cloud-access-revoked-banner');
+  expect(banner.textContent).toContain('revoked');
+  expect(textarea.value).toBe('unsaved team work');
+  expect(textarea.readOnly).toBe(true);
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  expect(sessionStorage.getItem('od.cloud.workspace.v1')).toBeNull();
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Back to projects' })[0]!);
+  await waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+  await screen.findByText('Personal project');
+  expect(screen.queryByText('Team project')).toBeNull();
+});
+
+it('still unmounts a dirty draft immediately when signed out in another tab', async () => {
+  const { state } = setup();
+  mount();
+  await switchTeam();
+  fireEvent.click(await screen.findByText('Team project'));
+  const textarea = await screen.findByDisplayValue('existing draft') as HTMLTextAreaElement;
+  fireEvent.change(textarea, { target: { value: 'secret draft' } });
+  state.authenticated = false;
+  fireEvent(window, new StorageEvent('storage', { key: 'od.cloud.logout.v1', newValue: 'one' }));
+  await screen.findByRole('link', { name: 'Sign in' });
+  expect(screen.queryByDisplayValue('secret draft')).toBeNull();
 });

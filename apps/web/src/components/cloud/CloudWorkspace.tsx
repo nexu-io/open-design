@@ -31,16 +31,28 @@ type WorkspaceActions = Pick<ReturnType<typeof useCloudWorkspaceSession>, 'selec
   refreshSession: () => Promise<void>;
 };
 
-export function CloudWorkspace({ workspaceMemberId, pilotEnabled, ...actions }: WorkspaceActions & {
-  workspaceMemberId?: string; pilotEnabled: boolean;
+export function CloudWorkspace({
+  workspaceMemberId, pilotEnabled, workspaceRevoked = false, onUnsavedDraftChange, ...actions
+}: WorkspaceActions & {
+  workspaceMemberId?: string;
+  pilotEnabled: boolean;
+  workspaceRevoked?: boolean;
+  onUnsavedDraftChange?: (dirty: boolean) => void;
 }) {
   const { workspaceId } = actions.context;
   const route = useRoute();
   const client = useMemo(() => createDesignCloudClient(workspaceId, undefined, workspaceMemberId ?? undefined), [workspaceId, workspaceMemberId]);
+  useEffect(() => {
+    if (route.kind === 'project') return;
+    onUnsavedDraftChange?.(false);
+    if (workspaceRevoked) void actions.refreshSession();
+  }, [route.kind, workspaceRevoked, onUnsavedDraftChange, actions.refreshSession]);
   if (route.kind !== 'project') return <Projects {...actions} client={client} />;
   const key = JSON.stringify([workspaceId, workspaceMemberId, route.projectId]);
   return <ProjectSession key={key} projectAuthorizationKey={key} client={client}
-    projectId={route.projectId} fileName={route.fileName} pilotEnabled={pilotEnabled} refreshSession={actions.refreshSession} />;
+    projectId={route.projectId} fileName={route.fileName} pilotEnabled={pilotEnabled}
+    workspaceRevoked={workspaceRevoked} onUnsavedDraftChange={onUnsavedDraftChange}
+    refreshSession={actions.refreshSession} />;
 }
 
 function Projects({ client, context, select, logout, refreshSession }: WorkspaceActions & { client: DesignCloudClient }) {
@@ -145,34 +157,60 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
 interface SessionProps {
   refreshSession: () => Promise<void>;
   pilotEnabled: boolean;
+  workspaceRevoked: boolean;
+  onUnsavedDraftChange?: (dirty: boolean) => void;
   client: DesignCloudClient;
   projectId: string;
   projectAuthorizationKey: string;
   fileName: string | null;
 }
 
-function ProjectSession({ client, projectId, projectAuthorizationKey, fileName, pilotEnabled, refreshSession }: SessionProps) {
+type SessionError = 'denied' | 'unavailable';
+
+function classifySessionError(cause: unknown): SessionError {
+  return cause instanceof DesignCloudApiError && [401, 403, 404].includes(cause.status)
+    ? 'denied' : 'unavailable';
+}
+
+function ProjectSession({
+  client, projectId, projectAuthorizationKey, fileName, pilotEnabled,
+  workspaceRevoked, onUnsavedDraftChange, refreshSession,
+}: SessionProps) {
   const { t, locale } = useI18n();
   const [controller, setController] = useState<DesignCloudProjectController>();
   const [state, setState] = useState<DesignCloudSessionState>();
   const [detail, setDetail] = useState<DesignProjectDetail>();
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<SessionError | null>(null);
   const [attempt, retry] = useState(0);
   const discard = useRef(editorCopy[locale][3]);
   discard.current = editorCopy[locale][3];
+  const denialRechecked = useRef(false);
   const [visibility, setVisibility] = useState<DesignProjectSummary['visibility']>();
   const [activeFile, setActiveFile] = useState(fileName);
   const [showSource, setShowSource] = useState(false);
   useEffect(() => { setActiveFile(fileName); }, [fileName]);
+  useEffect(() => () => { onUnsavedDraftChange?.(false); }, [onUnsavedDraftChange]);
+  useEffect(() => {
+    if (!state?.accessDenied) denialRechecked.current = false;
+  }, [state?.accessDenied]);
 
   useEffect(() => {
     let live = true;
+    denialRechecked.current = false;
     const session = createDesignCloudProjectController({
-      client, projectId, onStateChange: setState,
-      onPollError: cause => {
-        if (!live || !(cause instanceof DesignCloudApiError) || ![401, 403, 404].includes(cause.status)) return;
-        setError(true);
-        void refreshSession();
+      client, projectId,
+      onStateChange: next => {
+        onUnsavedDraftChange?.(next.hasUnsavedChanges);
+        setState(next);
+      },
+      onAccessDenied: cause => {
+        if (!live) return;
+        onUnsavedDraftChange?.(session.hasUnsavedChanges);
+        if (!session.hasUnsavedChanges) setError('denied');
+        if (!denialRechecked.current || cause.status === 401) {
+          denialRechecked.current = true;
+          void refreshSession();
+        }
       },
       onRemoteRevisionChange: ({ hasUnsavedChanges, nextState }) => {
         if (hasUnsavedChanges) return;
@@ -181,18 +219,25 @@ function ProjectSession({ client, projectId, projectAuthorizationKey, fileName, 
           if (!live || session.getState().headRevision !== nextState.headRevision) return;
           if (next.headRevision === nextState.headRevision) setDetail(next);
           else void session.pollNow();
-        }, () => {
-          if (live && session.getState().headRevision === nextState.headRevision) setError(true);
+        }, cause => {
+          if (live && session.getState().headRevision === nextState.headRevision) {
+            setError(classifySessionError(cause));
+          }
         });
       },
     });
     setController(session);
     setState(undefined);
     setDetail(undefined);
-    setError(false);
+    setError(null);
     void session.initialize().then(() => {
       if (live) session.startPolling();
-    }, () => { if (live) setError(true); });
+    }, cause => {
+      if (!live) return;
+      const kind = classifySessionError(cause);
+      setError(kind);
+      if (kind === 'denied') void refreshSession();
+    });
     const beforeUnload = (event: BeforeUnloadEvent) => {
       if (session.hasUnsavedChanges) { event.preventDefault(); event.returnValue = true; }
     };
@@ -204,12 +249,32 @@ function ProjectSession({ client, projectId, projectAuthorizationKey, fileName, 
       unregister();
       window.removeEventListener('beforeunload', beforeUnload);
     };
-  }, [client, projectId, attempt, refreshSession]);
+  }, [client, projectId, attempt, refreshSession, onUnsavedDraftChange]);
+
+  useEffect(() => {
+    if (!workspaceRevoked || !controller) return;
+    if (!controller.getState().accessDenied) {
+      controller.revokeAccess(new DesignCloudApiError(403, 'WORKSPACE_FORBIDDEN', 'Workspace membership changed', false, false));
+    }
+    if (!controller.hasUnsavedChanges) setError('denied');
+  }, [workspaceRevoked, controller]);
+
+  const leaveToProjects = () => {
+    navigate({ kind: 'home', view: 'projects' });
+  };
 
   const project = detail && detail.headRevision === state?.headRevision ? detail : state?.project;
-  if (error) return <div className={styles.home} role="alert">{t('fileViewer.publishFileContentUnavailable')}
+  if (error === 'denied') return <div className={styles.home} role="alert" data-testid="cloud-access-denied-view">
+    {editorCopy[locale][5]}
+    <button type="button" onClick={() => {
+      onUnsavedDraftChange?.(false);
+      navigate({ kind: 'home', view: 'projects' });
+      void refreshSession();
+    }}>{t('project.backToProjects')}</button>
+  </div>;
+  if (error === 'unavailable') return <div className={styles.home} role="alert">{t('fileViewer.publishFileContentUnavailable')}
     <button onClick={() => retry(n => n + 1)}>{t('preview.retry')}</button>
-    <button onClick={() => navigate({ kind: 'home', view: 'projects' })}>{t('project.backToProjects')}</button>
+    <button onClick={leaveToProjects}>{t('project.backToProjects')}</button>
   </div>;
   if (!controller || !state || !project) return <p>{t('common.loading')}</p>;
   const current = { ...project, visibility: visibility ?? project.visibility, capabilities: state.capabilities ?? project.capabilities,
@@ -220,6 +285,7 @@ function ProjectSession({ client, projectId, projectAuthorizationKey, fileName, 
       <CloudProjectView viewer={CloudFileViewer} controller={controller} state={state} fileName={activeFile}
         onSelectFile={setActiveFile} source={showSource} onSourceChange={setShowSource}
         projectAuthorizationKey={projectAuthorizationKey}
+        onLeaveRevoked={leaveToProjects}
         onReload={() => { if (!controller.hasUnsavedChanges || window.confirm(discard.current)) retry(n => n + 1); }}
         cloud={{
           client, project: current, onForkSuccess: openProject,

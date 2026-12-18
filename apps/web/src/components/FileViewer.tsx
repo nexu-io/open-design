@@ -20843,6 +20843,7 @@ export interface CloudEditorProps {
   onSourceChange: (source: boolean) => void;
   comments: CloudCommentController;
   onReload: () => void;
+  onLeaveRevoked?: () => void;
   agentBusy?: boolean;
   commentsOpen?: boolean;
   onCommentsOpenChange?: (open: boolean) => void;
@@ -20854,7 +20855,7 @@ type CloudPanel = 'versions' | 'share' | 'export' | 'inspect' | 'comments';
 // Keep cloud reads and writes outside the local file watch, autosave and publication effects.
 export function CloudFileViewer(props: CloudEditorProps) {
   const {
-    controller, state, cloud: { project, client }, fileName, onReload,
+    controller, state, cloud: { project, client }, fileName, onReload, onLeaveRevoked,
     commentsOpen, onCommentsOpenChange, onSendBatchToAi, agentBusy = false,
   } = props;
   const { projectId, workspaceId, capabilities, currentVersionId, headRevision, filesManifest } = project;
@@ -20862,7 +20863,8 @@ export function CloudFileViewer(props: CloudEditorProps) {
   const archived = project.projectMode === 'archived';
   const copy = migrationCopy[locale];
   const commentCopy = getCloudCommentStreamCopy(locale);
-  const [conflict, busy, purged] = editorCopy[locale];
+  const [conflict, busy, purged, , , , accessRevokedDraft] = editorCopy[locale];
+  const revoked = Boolean(state.accessDenied);
   const [panel, setPanel] = useState<CloudPanel | undefined>(commentsOpen ? 'comments' : undefined);
   const [annotateMode, setAnnotateMode] = useState(false);
   const [focusedCommentId, setFocusedCommentId] = useState<string | null>(null);
@@ -20950,9 +20952,17 @@ export function CloudFileViewer(props: CloudEditorProps) {
     ['share', t('common.share')],
   ] as const;
 
+  useEffect(() => {
+    if (!revoked) return;
+    setAnnotateMode(false);
+    setPanel(prev => (prev === 'inspect' ? prev : undefined));
+    onCommentsOpenChange?.(false);
+  }, [revoked, onCommentsOpenChange]);
+
   const showSidePanel = Boolean(
     panel
     && panel !== 'inspect'
+    && !revoked
     && !(archived && (panel === 'comments' || panel === 'share')),
   );
 
@@ -20977,11 +20987,16 @@ export function CloudFileViewer(props: CloudEditorProps) {
         onClick={toggleAnnotate}>{commentCopy.annotate}</button>}
       <span className={editorStyles.fill} />
       {dirty && <small>{t('sketch.tooltipDirty')}</small>}
-      {tabs.filter(([name]) => !archived || name !== 'share').map(([name, label]) => <button key={name} aria-pressed={panel === name}
+      {tabs.filter(([name]) => !archived || name !== 'share').map(([name, label]) => <button key={name}
+        disabled={revoked} aria-pressed={panel === name}
         onClick={() => toggle(name)}>{label}</button>)}
     </div>
-    {ahead && <div role="alert" className={editorStyles.notice}>{conflict} <button onClick={onReload}>{t('fileViewer.reload')}</button></div>}
-    {state.busy && <div role="alert" className={editorStyles.notice}>{busy}</div>}
+    {revoked && <div role="alert" className={editorStyles.notice} data-testid="cloud-access-revoked-banner">
+      {accessRevokedDraft}
+      {onLeaveRevoked && <button type="button" onClick={onLeaveRevoked}>{t('project.backToProjects')}</button>}
+    </div>}
+    {!revoked && ahead && <div role="alert" className={editorStyles.notice}>{conflict} <button onClick={onReload}>{t('fileViewer.reload')}</button></div>}
+    {!revoked && state.busy && <div role="alert" className={editorStyles.notice}>{busy}</div>}
     {error && <div role="alert" className={editorStyles.notice}>{error}</div>}
     {version && <div className={editorStyles.row}>
       <strong>{t('fileViewer.versions.versionLabel', { version: version.shelf_revision })}</strong>

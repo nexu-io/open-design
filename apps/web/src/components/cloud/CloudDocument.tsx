@@ -312,7 +312,7 @@ export function CloudDocument(props: Props) {
       setPanelSyncVersion(n => n + 1);
       return true;
     } catch (cause) {
-      if (!(cause instanceof DesignCloudApiError && [409, 423].includes(cause.status))) {
+      if (!(cause instanceof DesignCloudApiError && [401, 403, 404, 409, 423].includes(cause.status))) {
         setError(editorCopy[locale][4]);
       }
       return false;

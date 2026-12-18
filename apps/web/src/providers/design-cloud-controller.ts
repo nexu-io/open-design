@@ -36,6 +36,7 @@ export interface DesignCloudSessionState {
   hasUnsavedChanges: boolean;
   conflict: DesignCloudConflict | null;
   busy: DesignCloudApiError | null;
+  accessDenied: DesignCloudApiError | null;
 }
 
 export interface DesignCloudControllerOptions {
@@ -52,6 +53,7 @@ export interface DesignCloudControllerOptions {
   }) => void;
   onStateChange?: (state: DesignCloudSessionState) => void;
   onPollError?: (error: unknown) => void;
+  onAccessDenied?: (error: DesignCloudApiError) => void;
 }
 
 /** One controller per authorized workspace/project lifetime. Draft bytes stay in the editor. */
@@ -60,6 +62,7 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
   let state: DesignCloudSessionState = {
     project: null, headRevision: null, currentVersionId: null, remoteHeadRevision: null,
     projectMode: null, capabilities: null, hasUnsavedChanges: false, conflict: null, busy: null,
+    accessDenied: null,
   };
   let disposed = false;
   let mutating = false;
@@ -114,10 +117,12 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
     const projectMode = nextState.projectMode ?? state.projectMode;
     const keys = Object.keys(nextState.capabilities) as (keyof DesignProjectState['capabilities'])[];
     // Avoid a React update every 2.5 seconds when the editor state is unchanged.
-    if (!notify && nextState.headRevision === remoteHeadRevision && projectMode === state.projectMode &&
+    if (!notify && state.accessDenied === null && nextState.headRevision === remoteHeadRevision &&
+        projectMode === state.projectMode &&
         (hasUnsavedChanges || nextState.currentVersionId === state.currentVersionId) &&
         keys.every(key => state.capabilities?.[key] === nextState.capabilities[key])) return;
     update({
+      accessDenied: null,
       capabilities: nextState.capabilities, projectMode,
       remoteHeadRevision: nextState.headRevision,
       ...(!hasUnsavedChanges && {
@@ -135,10 +140,15 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
   function restrictOnDenial(error: unknown) {
     if (!(error instanceof DesignCloudApiError) || ![401, 403, 404].includes(error.status)) return;
     // A failed access check must not fall back to the manifest's old capabilities.
-    update({ capabilities: {
-      canWrite: false, canComment: false, canFork: false, canRestoreVersion: false,
-      canExport: false, canPublish: false, canStopShare: false, canManageProject: false,
-    } });
+    update({
+      accessDenied: error,
+      busy: null,
+      capabilities: {
+        canWrite: false, canComment: false, canFork: false, canRestoreVersion: false,
+        canExport: false, canPublish: false, canStopShare: false, canManageProject: false,
+      },
+    });
+    options.onAccessDenied?.(error);
   }
 
   function pollNow(): Promise<void> {
@@ -231,6 +241,9 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
           await recordConflict(String(save.expectedRevision), error);
         } else if (error.status === 423) {
           update({ busy: error });
+        } else if ([401, 403, 404].includes(error.status)) {
+          retry = undefined;
+          restrictOnDenial(error);
         } else if (save && !error.retryable && !error.applied) {
           retry = undefined;
         }
@@ -281,6 +294,7 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
 
   return {
     initialize, setDirty, saveSnapshot, restoreVersion, startPolling, stopPolling, pollNow,
+    revokeAccess: (error: DesignCloudApiError) => { restrictOnDenial(error); },
     getState: () => state,
     get hasUnsavedChanges() { return state.hasUnsavedChanges; },
     readFile: (path: string, opts?: DesignProjectFileOptions) => client.readProjectFile(projectId, path, opts),
