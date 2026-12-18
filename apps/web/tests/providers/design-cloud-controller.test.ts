@@ -112,6 +112,23 @@ describe('cloud project session', () => {
     session.dispose();
   });
 
+  it.each([403, 500])('stops polling after a terminal manifest error (%i)', async status => {
+    const { client } = setup();
+    const error = new DesignCloudApiError(status, 'FAILED', 'Manifest failed', false, false);
+    const loadRemoteProject = vi.fn().mockRejectedValue(error);
+    const onManifestError = vi.fn();
+    const session = createDesignCloudProjectController({ client, projectId: 'p', loadRemoteProject, onManifestError });
+    await session.initialize();
+    client.getProjectState.mockResolvedValue(remote('2'));
+    session.startPolling();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(loadRemoteProject).toHaveBeenCalledOnce();
+    expect(client.getProjectState).toHaveBeenCalledTimes(2);
+    if (status === 403) expect(session.getState().accessDenied).toBe(error);
+    else expect(onManifestError).toHaveBeenCalledExactlyOnceWith(error);
+    session.dispose();
+  });
+
   it.each(['draft', 'revoked', 'superseded'] as const)('ignores a late manifest after %s', async reason => {
     const { client } = setup();
     const pending = deferred<DesignProjectDetail>();

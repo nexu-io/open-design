@@ -84,6 +84,7 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
   let disposed = false;
   let mutating = false;
   let loadingRevision: string | undefined;
+  let manifestFailed = false;
   let edits = 0;
   let retry: { key: string; requestId: string } | undefined;
   let initializing: Promise<DesignCloudSessionState> | undefined;
@@ -178,7 +179,12 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
     }).catch(error => {
       if (disposed || state.remoteHeadRevision !== revision || state.headRevision === revision) return;
       restrictOnDenial(error);
-      if (!state.accessDenied && !state.hasUnsavedChanges) options.onManifestError?.(error);
+      if (!state.accessDenied && state.hasUnsavedChanges) return;
+      // The error view retries with a fresh controller. A successful state
+      // poll must not restart this failed read or clear a manifest denial.
+      manifestFailed = true;
+      stopPolling();
+      if (!state.accessDenied) options.onManifestError?.(error);
     }).finally(() => {
       if (loadingRevision === revision) loadingRevision = undefined;
     });
@@ -211,7 +217,7 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
   }
 
   function pollNow(): Promise<void> {
-    if (disposed || mutating || !state.project) return Promise.resolve();
+    if (disposed || manifestFailed || mutating || !state.project) return Promise.resolve();
     if (poll) return poll.promise;
     const controller = new AbortController();
     const promise = readState(controller.signal)
@@ -237,7 +243,7 @@ export function createDesignCloudProjectController(options: DesignCloudControlle
   }
 
   function startPolling() {
-    if (disposed || timer !== undefined) return;
+    if (disposed || manifestFailed || timer !== undefined) return;
     timer = setInterval(tick, pollIntervalMs);
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', refreshOnReturn);
     if (typeof window !== 'undefined') window.addEventListener('focus', refreshOnReturn);
