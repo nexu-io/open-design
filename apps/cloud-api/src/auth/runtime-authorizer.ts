@@ -25,7 +25,9 @@ function membership(identity: Identity, workspaceId: string): DesignAuthContext 
     throw new DesignAccessError('WORKSPACE_FORBIDDEN', 'Current membership required');
   }
   const { workspaceMemberId, workspaceType, role, lifecycleState, effectiveWriteAccess } = ws;
+  const displayName = typeof identity.name === 'string' ? identity.name.trim() : '';
   return {
+    ...(displayName && { displayName }),
     appUserId: identity.appUserId, workspaceId, workspaceMemberId, workspaceType, role, membershipVersion: null,
     effectiveWriteAccess: lifecycleState === 'locked' ? 'read_only' : effectiveWriteAccess,
   };

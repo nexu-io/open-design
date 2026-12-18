@@ -16,7 +16,10 @@ export function normalizeVisibility(input: ProjectVisibility | 'workspace'): Pro
 }
 
 // Storage fixtures mutate membership state between operations. Grants remain read-only.
-export type DesignAuthContext = { -readonly [K in keyof ContractAContext]: ContractAContext[K] };
+export type DesignAuthContext = { -readonly [K in keyof ContractAContext]: ContractAContext[K] } & {
+  /** Verified session profile for attribution only. Never used for access decisions. */
+  displayName?: string;
+};
 export type DesignOperation = ContractADesignOperation['action'] | 'share.stop';
 
 export interface ProjectAccess {

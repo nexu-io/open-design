@@ -401,6 +401,77 @@ test('buildDesignCommentBatchHandoff prefers actionable non-resolved comments an
   assert.equal('previewUrl' in handoff.items[1]!, false);
 });
 
+test('a configured comment name resolver takes precedence over session names', async t => {
+  const { alice, bob, bobCtx } = createFixture(t);
+  bobCtx.displayName = 'Session Bob';
+  const { projectId } = await createProjectFromTemplate(alice, starter);
+  const comment = await createComment(bob, { workspaceId, projectId, body: 'Hello' });
+  assert.equal(comment.authorDisplayName, 'User bob');
+});
+
+for (const mode of ['oidc', 'amr'] as const) {
+  test(`HTTP comments use verified ${mode} names for annotations and panel posts`, async t => {
+    const { alice, db, shelf } = createFixture(t);
+    const project = await createProjectFromTemplate(alice, starter);
+    let name: string | null = '  林 Bob  ';
+    const bind = createRuntimeAuthorizer(
+      { AUTH_MODE: 'oidc', AMR_API_INTERNAL_URL: 'https://amr.example.test' }, db,
+      async () => Response.json({
+        user: { id: 'bob', name },
+        session: { userId: 'bob', workspaceId, workspaceMemberId: 'member-bob', role: 'member' },
+      }),
+    );
+    const server = createApp(
+      'https://preview.opendesign.test',
+      { postgres: async () => {}, redis: async () => {}, storage: async () => {} },
+      {
+        db, shelf,
+        bindAuthorize(req) {
+          if (mode === 'amr') return bind(req);
+          return bind(req, async () => ({
+            authUserId: 'auth-bob', appUserId: 'bob', name, email: 'bob@example.test', image: null,
+            workspaces: [],
+            workspace: {
+              workspaceId, workspaceName: 'Design Team', workspaceType: 'team', workspaceMemberId: 'member-bob',
+              role: 'member', effectiveWriteAccess: 'writable', lifecycleState: 'active',
+            },
+          }));
+        },
+      },
+    );
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => {
+      server.closeAllConnections();
+      server.close();
+    });
+    const addr = server.address();
+    assert(addr && typeof addr === 'object');
+    const url = `http://127.0.0.1:${addr.port}/api/design/projects/${project.projectId}/comments?workspaceId=${workspaceId}`;
+    const headers = { cookie: 'session=test', 'content-type': 'application/json' };
+    type Comment = { commentId: string; authorDisplayName: string };
+    async function post(extra: Record<string, unknown>, expected: string) {
+      const res = await fetch(url, {
+        method: 'POST', headers,
+        body: JSON.stringify({ body: 'Check this', authorDisplayName: 'fake', ...extra }),
+      });
+      assert.equal(res.status, 201);
+      const created = await res.json() as Comment;
+      assert.equal(created.authorDisplayName, expected);
+      const list = await fetch(url, { headers });
+      assert.equal(list.status, 200);
+      const comments = await list.json() as Comment[];
+      assert.equal(comments.find(c => c.commentId === created.commentId)?.authorDisplayName, expected);
+    }
+    await post({ anchor: { slideIndex: 1 }, previewDataUrl: VALID_PNG_DATA_URL }, '林 Bob');
+    await post({}, '林 Bob');
+    name = '   ';
+    await post({}, 'member-bob');
+    name = null;
+    await post({}, 'member-bob');
+  });
+}
+
 test('HTTP E2E: preview GET/HEAD headers, CSP sandbox, private isolation, and owner batch-status', async t => {
   const { alice, db, shelf } = createFixture(t);
   const project = await createProjectFromTemplate(alice, starter);
