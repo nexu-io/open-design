@@ -57,7 +57,8 @@ it('cancels without a request, then moves a regular project to trash only after 
   fireEvent.click(await screen.findByText('Cancel'));
   expect(writes).toEqual([]);
   fireEvent.click((await menu()).getByText('Delete'));
-  fireEvent.click(await screen.findByRole('button', { name: 'Move to trash' }));
+  const dialog = await screen.findByRole('alertdialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
   await screen.findByText('No projects yet.');
   expect(writes).toEqual(['POST /api/design/projects/p/trash']);
 });
@@ -84,7 +85,8 @@ it.each([{ isOwner: false }, { capabilities: { canManageProject: false, canWrite
 it('keeps the project and shows an error on denied deletion', async () => {
   setup({}, true);
   fireEvent.click((await menu()).getByText('Delete'));
-  fireEvent.click(await screen.findByRole('button', { name: 'Move to trash' }));
+  const dialog = await screen.findByRole('alertdialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
   await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
   expect(screen.getByRole('alertdialog')).toBeTruthy();
 });
@@ -107,4 +109,82 @@ it.each([true, false])('delegates branding and sign-out only to a mounted host (
   expect(!!screen.queryByRole('button', { name: 'Sign out' })).toBe(!hosted);
   expect(screen.getByText('Studio')).toBeTruthy();
   expect(screen.getByTestId('open-desktop-migration-button')).toBeTruthy();
+});
+
+it('shows Team and Private visibility badges on team workspace project cards only', async () => {
+  history.replaceState(null, '', '/projects');
+  const teamCtx = { ...workspaceContextFixture({ workspaceId: 'w', workspaceMemberId: 'm', workspaceType: 'team' }),
+    workspaceName: 'Studio', authFlow: 'browser_oidc' };
+  const rows = [
+    { projectId: 'p1', title: 'Shared Doc', visibility: 'team', projectMode: 'editable', isOwner: true,
+      capabilities: { canWrite: true, canManageProject: true } },
+    { projectId: 'p2', title: 'Secret Doc', visibility: 'private', projectMode: 'editable', isOwner: true,
+      capabilities: { canWrite: true, canManageProject: true } },
+  ];
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path.endsWith('/templates')) return Response.json([]);
+    if (path.endsWith('/projects')) return Response.json(rows);
+    return Response.json({});
+  });
+  const { unmount } = render(<I18nProvider initial="en"><CloudWorkspace context={teamCtx} workspaceMemberId="m"
+    pilotEnabled={false} select={vi.fn()} logout={vi.fn()} refreshSession={vi.fn()} /></I18nProvider>);
+  await screen.findByText('Shared Doc');
+  expect(screen.getByText('Team')).toBeTruthy();
+  expect(screen.getByText('Private')).toBeTruthy();
+  unmount();
+
+  const personalCtx = { ...workspaceContextFixture({ workspaceId: 'w', workspaceMemberId: 'm', workspaceType: 'personal' }),
+    workspaceName: 'Personal', authFlow: 'browser_oidc' };
+  render(<I18nProvider initial="en"><CloudWorkspace context={personalCtx} workspaceMemberId="m"
+    pilotEnabled={false} select={vi.fn()} logout={vi.fn()} refreshSession={vi.fn()} /></I18nProvider>);
+  await screen.findByText('Secret Doc');
+  expect(screen.queryByText('Private')).toBeNull();
+});
+
+it('shows frozen banner, disables creation/import and gates billing link by role in a locked workspace', async () => {
+  history.replaceState(null, '', '/projects');
+  const postCalls: string[] = [];
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {
+    if (init.method === 'POST') postCalls.push(path);
+    if (path.endsWith('/templates')) return Response.json([{ templateId: 'blank', title: 'Blank page' }]);
+    if (path.endsWith('/projects')) return Response.json([]);
+    return Response.json({});
+  });
+
+  const ownerFrozen = {
+    ...workspaceContextFixture({
+      workspaceId: 'w-frozen', workspaceMemberId: 'm-owner', role: 'owner',
+      lifecycleState: 'locked', billingState: 'locked',
+      workspaceSettingsUrl: 'https://open-design.powerformer.net/cloud/settings?workspaceId=w-frozen',
+      permissions: {
+        canManageMembers: false, canManageBilling: true, canInviteMembers: false,
+        canManageAutoRecharge: false, canShareProjects: false, canWriteSyncedFiles: false,
+        canViewWorkspaceSettings: true, canManageSharedResources: false,
+      },
+    }),
+    workspaceName: 'Frozen Team', authFlow: 'browser_oidc',
+  };
+  const { unmount } = render(<I18nProvider initial="en"><CloudWorkspace context={ownerFrozen} workspaceMemberId="m-owner"
+    pilotEnabled={false} select={vi.fn()} logout={vi.fn()} refreshSession={vi.fn()} /></I18nProvider>);
+  const banner = await screen.findByTestId('cloud-workspace-readonly-banner');
+  expect(banner.textContent).toContain('read-only due to billing status');
+  expect(within(banner).getByRole('link', { name: 'Manage billing' }).getAttribute('href'))
+    .toBe('https://open-design.powerformer.net/cloud/settings?workspaceId=w-frozen');
+  const blankBtn = await screen.findByRole('button', { name: 'Blank page' }) as HTMLButtonElement;
+  expect(blankBtn.disabled).toBe(true);
+  expect((screen.getByTestId('open-desktop-migration-button') as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(blankBtn);
+  expect(postCalls).toEqual([]);
+  unmount();
+
+  const memberFrozen = {
+    ...ownerFrozen,
+    role: 'member' as const,
+    permissions: { ...ownerFrozen.permissions, canManageBilling: false },
+  };
+  render(<I18nProvider initial="en"><CloudWorkspace context={memberFrozen} workspaceMemberId="m-member"
+    pilotEnabled={false} select={vi.fn()} logout={vi.fn()} refreshSession={vi.fn()} /></I18nProvider>);
+  const memberBanner = await screen.findByTestId('cloud-workspace-readonly-banner');
+  expect(memberBanner.textContent).toContain('Contact the workspace owner');
+  expect(within(memberBanner).queryByRole('link', { name: 'Manage billing' })).toBeNull();
 });
