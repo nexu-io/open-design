@@ -4,7 +4,7 @@ import { isBrowserWorkspace } from '../../collab/workspace-identity';
 import { CloudMemberConsole } from './CloudMemberConsole';
 import { CloudWorkspaceSwitcher } from './CloudWorkspaceSwitcher';
 import { cloudDirectory, type useCloudWorkspaceSession } from './useCloudWorkspaceSession';
-import { CloudPilotSession } from './CloudPilot';
+import { CloudPilotSession, useCloudPilotActions } from './CloudPilot';
 import { DesktopMigrationModal } from './DesktopMigrationModal';
 import { ArrowUpFromLine, File, FolderOpen, LayoutTemplate, LogOut, Plus } from 'lucide-react';
 import { Button, Divider } from 'open-design-ui';
@@ -221,6 +221,23 @@ interface SessionProps {
   fileName: string | null;
 }
 
+function CloudProjectSessionBody({
+  controller, state, fileName, onSelectFile, source, onSourceChange,
+  projectAuthorizationKey, onLeaveRevoked, onReload, cloud,
+}: Omit<Parameters<typeof CloudProjectView>[0], 'viewer' | 'onSendBatchToAi'>) {
+  const pilot = useCloudPilotActions();
+  return <CloudProjectView viewer={CloudFileViewer} controller={controller} state={state} fileName={fileName}
+    onSelectFile={onSelectFile} source={source} onSourceChange={onSourceChange}
+    projectAuthorizationKey={projectAuthorizationKey}
+    onLeaveRevoked={onLeaveRevoked}
+    onReload={onReload}
+    onSendBatchToAi={pilot.enabled ? async payload => {
+      const dispatched = await pilot.sendPrompt(payload.prompt);
+      return dispatched ? { handled: true, markPendingReview: true } : { handled: false };
+    } : undefined}
+    cloud={cloud} />;
+}
+
 type SessionError = 'denied' | 'unavailable';
 
 function classifySessionError(cause: unknown): SessionError {
@@ -335,10 +352,11 @@ function ProjectSession({
   if (!controller || !state || !project) return <div className={styles.state} role="status">{t('common.loading')}</div>;
   const current = { ...project, visibility: visibility ?? project.visibility, capabilities: state.capabilities ?? project.capabilities,
     projectMode: state.projectMode ?? project.projectMode };
-  return <CloudPilotSession enabled={pilotEnabled} client={client} project={current}>
+  return <CloudPilotSession enabled={pilotEnabled} client={client} project={current}
+    onRunCompleted={() => { void controller.pollNow(); }}>
     {/* A clean poll advances the revision before the matching manifest arrives. */}
     {project.headRevision !== state.headRevision ? <div className={styles.state} role="status">{t('common.loading')}</div> :
-      <CloudProjectView viewer={CloudFileViewer} controller={controller} state={state} fileName={activeFile}
+      <CloudProjectSessionBody controller={controller} state={state} fileName={activeFile}
         onSelectFile={setActiveFile} source={showSource} onSourceChange={setShowSource}
         projectAuthorizationKey={projectAuthorizationKey}
         onLeaveRevoked={leaveToProjects}

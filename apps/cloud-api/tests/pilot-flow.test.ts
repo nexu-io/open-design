@@ -23,7 +23,7 @@ const workspace = {
 const teamB = { ...workspace, workspaceId: 'team-b', workspaceMemberId: 'member-b', workspaceName: 'Team B' };
 const usage = { input: 6, output: 3, total: 9, cost: 0.012 };
 
-async function fixture(t: TestContext) {
+async function fixture(t: TestContext, options: { writable?: boolean } = {}) {
   const schema = 'pilot_flow_' + randomUUID().replaceAll('-', '');
   const admin = new Client({ connectionString: database! });
   await admin.connect();
@@ -72,7 +72,8 @@ async function fixture(t: TestContext) {
   const calls: string[] = [];
   const remote = {
     status: 'completed', funding: 200, lostInput: false, revokeFailure: false, cancelId: '',
-    shortLease: false, async onInput() {}, async onRenew() {}, async onStatus() {},
+    shortLease: false, mountedProjects: undefined as unknown, committedRevisions: undefined as Record<string, string> | undefined,
+    async onInput() {}, async onRenew() {}, async onStatus() {},
   };
   const grants = '/api/internal/pilot/authorizations';
   t.mock.method(globalThis, 'fetch', async (url: URL, init: RequestInit) => {
@@ -117,7 +118,8 @@ async function fixture(t: TestContext) {
     assert.equal(headers.get('authorization'), 'Bearer ' + grant.token);
     if (path === '/v1/models') return Response.json({ models: [{ provider: 'vela', id: 'eligible', default: true }] });
     if (path === '/v1/sessions') {
-      assert.equal(body.projects, undefined);
+      remote.mountedProjects = body.projects;
+      if (!options.writable) assert.equal(body.projects, undefined);
       return Response.json({ sessionId });
     }
     if (path === root + '/inputs' && init.method === 'POST') {
@@ -140,6 +142,7 @@ async function fixture(t: TestContext) {
       assert.equal(url.searchParams.get('requestId'), inputId);
       await remote.onStatus();
       return Response.json({ requestId: inputId, state: remote.status, finalCursor: cursor,
+        ...(remote.status === 'completed' && remote.committedRevisions && { revisions: remote.committedRevisions }),
         ...(remote.status === 'failed' && { reason: 'quota_exceeded', error: { message: 'private detail' } }) });
     }
     assert.equal(path, root + '/history');
@@ -149,7 +152,8 @@ async function fixture(t: TestContext) {
   const db = createPgDatabase(pool);
   const shelf = createMemoryShelf();
   const integration = createDesignIntegration(env, db);
-  runtime = pilotRuntime(env, db, shelf, integration.pilot);
+  runtime = pilotRuntime(env, db, shelf, integration.pilot, undefined,
+    options.writable ? integration.bindBuiltinTool : undefined);
   assert(runtime);
   server = createApp('https://preview.test', { postgres: undefined, redis: undefined, storage: undefined }, {
     db, shelf, appPublicOrigin: origin, integration, pilotRuns: runtime.service, bindAuthorize: createRuntimeAuthorizer(env, db),
@@ -181,7 +185,7 @@ async function fixture(t: TestContext) {
     try { await worker.reconcile(); }
     finally { await worker.close(); }
   }
-  return { request, recover, base: path + '/pilot/runs', bob, calls, pool, grants, root, runtime, remote };
+  return { request, recover, base: path + '/pilot/runs', projectId, shelf, bob, calls, pool, grants, root, runtime, remote };
 }
 
 test('private project Pilot run binds the browser, dispatches once and revokes before returning the result',
@@ -362,4 +366,57 @@ test('removal racing a terminal receipt hides the answer without trying to cance
     assert.equal((await request(base + '/run')).status, 403);
     assert.equal(calls.filter(call => call === 'DELETE ' + grants + '/od_test').length, 1);
     assert.ok(!calls.includes('POST ' + root + '/cancel'));
+  });
+
+test('writable Pilot mounts Shelf rw, backfills committed agent revision into PG and replays idempotently',
+  { skip: !database }, async t => {
+    const { request, base, projectId, shelf, pool, remote } = await fixture(t, { writable: true });
+    const { rows: [proj] } = await pool.query<{ shelf_project_id: string; head_revision: string }>(
+      'SELECT shelf_project_id, head_revision FROM design_projects WHERE project_id = $1', [projectId]);
+    assert.equal(proj!.head_revision, '2');
+
+    const started = await request(base, question);
+    assert.equal(started.status, 200);
+    assert.deepEqual(remote.mountedProjects, [{ shelfProjectId: proj!.shelf_project_id, name: 'design', access: 'rw' }]);
+
+    // Simulate Pilot editing index.html on the mounted Shelf workspace -> revision 3
+    const committed = await shelf.commit({
+      projectId: proj!.shelf_project_id,
+      requestId: 'pilot-shelf-edit-3',
+      baseRevision: '2',
+      puts: [{ path: 'index.html', data: Buffer.from('<main style="color:blue">AI Edited</main>'), contentType: 'text/html' }],
+    });
+    assert.equal(committed.revision, '3');
+    remote.committedRevisions = { [proj!.shelf_project_id]: '3' };
+
+    const done = await (await request(base + '/run')).json();
+    assert.equal(done.state, 'completed');
+    assert.equal(done.text, 'Reviewed');
+    assert.equal(done.revision, '3');
+    assert.ok(done.versionId);
+
+    // Idempotent replay returns identical revision and versionId
+    assert.deepEqual(await (await request(base + '/run')).json(), done);
+
+    // PG head_revision & versions table updated with source='agent'
+    const { rows: [updated] } = await pool.query<{ head_revision: string; current_version_id: string }>(
+      'SELECT head_revision, current_version_id FROM design_projects WHERE project_id = $1', [projectId]);
+    assert.equal(updated!.head_revision, '3');
+    assert.equal(updated!.current_version_id, done.versionId);
+    const { rows: [ver] } = await pool.query<{ source: string; shelf_revision: string }>(
+      'SELECT source, shelf_revision FROM design_project_versions WHERE version_id = $1', [done.versionId]);
+    assert.deepEqual(ver, { source: 'agent', shelf_revision: '3' });
+  });
+
+test('writable Pilot pure question without a new Shelf commit does not create a spurious version',
+  { skip: !database }, async t => {
+    const { request, base, projectId, pool } = await fixture(t, { writable: true });
+    assert.equal((await request(base, question)).status, 200);
+    const done = await (await request(base + '/run')).json();
+    assert.equal(done.state, 'completed');
+    assert.equal(done.revision, undefined);
+    assert.equal(done.versionId, undefined);
+    const { rows: [updated] } = await pool.query<{ head_revision: string }>(
+      'SELECT head_revision FROM design_projects WHERE project_id = $1', [projectId]);
+    assert.equal(updated!.head_revision, '2');
   });

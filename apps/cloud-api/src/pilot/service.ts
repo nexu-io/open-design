@@ -5,7 +5,8 @@ import { DesignAccessError } from '../auth/design-authorize.js';
 import type { createDesignPilot, DesignPilotBinding, DesignPilotLease } from '../auth/pilot.js';
 import { CloudError } from '../contracts/errors.js';
 import type { TransactionalDb } from '../db/types.js';
-import type { PilotClient, PilotStatus } from './client.js';
+import type { PilotClient, PilotProject, PilotStatus } from './client.js';
+import type { PilotPreparedTurn } from './context.js';
 import type { PilotHttpService, PilotRunInput, PilotRunView } from './http.js';
 import type { PilotRun, PilotRunKey, PilotRunStore } from './store.js';
 
@@ -15,7 +16,10 @@ interface Options {
   store: PilotRunStore;
   client: PilotClient;
   sealSecret: string;
-  context(binding: DesignPilotBinding, text: string): Promise<string>;
+  context(binding: DesignPilotBinding, text: string): Promise<string | PilotPreparedTurn>;
+  mount?(binding: DesignPilotBinding, project: PilotProject): Promise<PilotProject>;
+  resolveProject?(binding: DesignPilotBinding): Promise<{ shelfProjectId: string; headRevision: string } | null>;
+  writeback?(binding: DesignPilotBinding, receipt: { shelfRevision: string; summary: string }): Promise<{ versionId: string; revision: string }>;
   locks: TransactionalDb;
 }
 
@@ -70,7 +74,7 @@ function verifyCaller(run: PilotRun, input: PilotRunInput) {
 }
 
 /** One session per request. Never reuse a remote session across projects or grants. */
-export function createPilotRuns({ access, store, client, context, locks, sealSecret }: Options) {
+export function createPilotRuns({ access, store, client, context, mount, resolveProject, writeback, locks, sealSecret }: Options) {
   const { seal, open } = sealer(sealSecret);
   // Keep lock connections separate from business queries. Progress checkpoints must survive
   // process death, so they commit independently of this advisory transaction.
@@ -93,9 +97,24 @@ export function createPilotRuns({ access, store, client, context, locks, sealSec
 
   async function settle(run: PilotRun, lease: DesignPilotLease, status?: PilotStatus) {
     if (status) {
-      const result = { requestId: run.binding.requestId, state: status.state,
+      let written: { versionId: string; revision: string } | undefined;
+      if (status.state === 'completed' && status.revisions && writeback && resolveProject) {
+        const target = await resolveProject(run.binding);
+        const committedRevision = target ? status.revisions[target.shelfProjectId] : undefined;
+        if (target && committedRevision && BigInt(committedRevision) > BigInt(target.headRevision)) {
+          written = await writeback(run.binding, {
+            shelfRevision: committedRevision,
+            summary: (status.text ?? '').trim().slice(0, 200),
+          });
+        }
+      }
+      const result: PilotRunView = { requestId: run.binding.requestId, state: status.state,
         ...(status.state === 'failed' && status.reason === 'quota_exceeded' && { reason: status.reason }),
-        ...(status.state === 'completed' && { text: status.text, usage: status.usage }) };
+        ...(status.state === 'completed' && {
+          text: status.text,
+          usage: status.usage,
+          ...(written && { revision: written.revision, versionId: written.versionId }),
+        }) };
       run = await store.update(run, { state: 'settling', sealedResult: seal(run, 'result', result) });
     }
     const { state } = open<PilotRunView>(run, 'result');
@@ -132,14 +151,17 @@ export function createPilotRuns({ access, store, client, context, locks, sealSec
     const guard = access.revocation.track(binding, () => { invalidated = true; });
     try {
       await guard.check();
-      const body = await context(binding, text);
+      const prepared = await context(binding, text);
+      const body = typeof prepared === 'string' ? prepared : prepared.input;
+      const project = typeof prepared === 'string' ? undefined
+        : mount ? await mount(binding, prepared.project) : prepared.project;
       lease = await access.issue(binding);
       const { grant } = lease;
       run = await store.update(run, { grantId: grant.id, grantExpiresAt: new Date(grant.expires),
         sealedGrant: seal(run, 'grant', grant) });
       assertActive(run);
       await guard.check();
-      const sessionId = await client.create(grant.token, 'design-' + digest(keyOf(run.binding)));
+      const sessionId = await client.create(grant.token, 'design-' + digest(keyOf(run.binding)), project);
       run = await store.update(run, { sessionId });
       assertActive(run);
       await guard.check();
