@@ -25,6 +25,7 @@ import styles from './CloudEditor.module.css';
 export type CloudPanel = 'versions' | 'share' | 'export' | 'inspect' | 'comments';
 
 type StudioProps = Pick<CloudEditorProps, 'cloud' | 'comments' | 'source' | 'onSourceChange' | 'onReload'> & {
+  companion: boolean;
   embedded: boolean;
   theme?: 'dark' | 'light';
   onToggleFullscreen?: () => void;
@@ -46,7 +47,7 @@ type StudioProps = Pick<CloudEditorProps, 'cloud' | 'comments' | 'source' | 'onS
 const compact = '(max-width: 900px)';
 
 export function CloudStudio({
-  embedded, theme, onToggleFullscreen, onReload, cloud, comments, source, onSourceChange, onSelectFile, manifest, path, panel, toggle,
+  companion, embedded, theme, onToggleFullscreen, onReload, cloud, comments, source, onSourceChange, onSelectFile, manifest, path, panel, toggle,
   annotate, onAnnotate, dirty, pending, revoked, historical, notices, children,
 }: StudioProps) {
   const { t, locale } = useI18n();
@@ -77,10 +78,10 @@ export function CloudStudio({
   const mark = getCloudCommentStreamCopy(locale).annotate;
   const back = t('project.backToProjects');
   const share = t('common.share');
-  return <section className={styles.editor} data-embedded={embedded} data-theme={theme ?? (embedded || onToggleFullscreen ? 'dark' : undefined)}>
+  return <section className={styles.editor} data-embedded={embedded} data-theme={theme}>
     <header className={styles.header}>
       <div className={styles.identity}>
-        {!embedded && <Button size="xs" variant="ghost" icon={<RiArrowLeftLine />} title={back} aria-label={back}
+        {!companion && <Button size="xs" variant="ghost" icon={<RiArrowLeftLine />} title={back} aria-label={back}
           onClick={() => navigate({ kind: 'home', view: 'projects' })} />}
         <Button size="xs" variant="ghost" icon={filesOpen ? <RiSidebarFoldLine /> : <RiSidebarUnfoldLine />}
           aria-expanded={filesOpen} aria-controls={fileId} aria-label={filesLabel} title={filesLabel}
@@ -152,7 +153,7 @@ export function CloudStudio({
             </Button>;
           })}
         </nav>
-        {!embedded && path && !historical && !revoked && !access.viewerOnly && <CloudPilotSlot />}
+        {!companion && path && !historical && !revoked && !access.viewerOnly && <CloudPilotSlot />}
       </aside>
       {filesOpen && <div className={styles.scrim} onClick={closeDrawer} />}
       {children}

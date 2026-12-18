@@ -322,24 +322,6 @@
   .commentPreviewModal { width: 90vw; }
 }
 
-.editor[data-theme="dark"] {
-  /* UI utilities normally resolve these aliases at :root, which can be light in a standalone preview. */
-  --color-text-0: var(--od-strong);
-  --color-text-1: var(--od-text);
-  --color-text-2: var(--od-muted);
-  --color-bg-0: var(--od-bg);
-  --color-surface: var(--od-panel);
-  --color-hover: var(--od-hover);
-  --color-disabled: var(--od-disabled);
-  --color-foreground-disabled: var(--od-foreground-disabled);
-  --color-border: var(--od-border);
-  --bg-panel: #141516;
-  --bg-subtle: #1c1d1f;
-  --border: #26282b;
-  --veil-canvas: #0c0d0e;
-  color: var(--text);
-  background: var(--bg-panel);
-}
 .editor[data-embedded="true"] .header {
   display: flex;
   flex: none;
@@ -356,7 +338,6 @@
 .editor[data-embedded="true"] .files:not([hidden]) { width: 196px; position: static; }
 .editor[data-embedded="true"] .scrim { display: none; }
 .editor[data-embedded="true"] .panel { width: min(276px, 92vw); height: auto; }
-.editor[data-theme="dark"] .surface iframe { color-scheme: light; }
 @media (prefers-reduced-motion: no-preference) {
   .editor[data-embedded="true"] :is(.files, .panel) { animation: slideIn .16s ease-out; }
   .editor[data-embedded="true"] .files { --slide: -100%; }

@@ -1,4 +1,5 @@
 import type { WorkspaceCollabContext } from '@open-design/contracts';
+import { standaloneCompanion } from '../../platform/design-companion';
 import { workbenchHost } from '../../platform/hosted-runtime';
 import { isBrowserWorkspace } from '../../collab/workspace-identity';
 import { CloudMemberConsole } from './CloudMemberConsole';
@@ -54,7 +55,8 @@ export function CloudWorkspace({
 }) {
   const { workspaceId } = actions.context;
   const route = useRoute();
-  const theme = workbenchHost()?.theme;
+  const host = workbenchHost();
+  const theme = host ? host.theme : route.kind === 'project' && standaloneCompanion() ? 'dark' : undefined;
   useLayoutEffect(() => {
     if (!theme) return;
     const root = document.documentElement;

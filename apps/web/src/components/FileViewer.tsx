@@ -1,4 +1,4 @@
-import { designAttachments } from '../platform/design-companion';
+import { designAttachments, standaloneCompanion } from '../platform/design-companion';
 import { CloudStudio, type CloudPanel } from './cloud/CloudStudio';
 import { Button as StudioButton } from 'open-design-ui/button';
 import { RiCloseLine, RiDownloadLine } from 'open-design-ui/icons';
@@ -20868,7 +20868,11 @@ export function CloudFileViewer(props: CloudEditorProps) {
   const [conflict, busy, purged, discard, , , accessRevokedDraft] = editorCopy[locale];
   const revoked = Boolean(state.accessDenied);
   const host = workbenchHost();
-  const companion = host ? !!host.embedded : new URLSearchParams(location.search).get('embedded') === '1';
+  const companion = host ? !!host.embedded : standaloneCompanion();
+  const [snapshotTheme, setSnapshotTheme] = useState(() => host?.snapshot?.().theme);
+  useEffect(() => {
+    if (companion && !host?.theme) return host?.subscribe(next => setSnapshotTheme(next.theme));
+  }, [companion, host]);
   const [fullscreen, setFullscreen] = useState(false);
   const embedded = companion && !fullscreen;
   const [panel, setPanel] = useState<CloudPanel | undefined>(commentsOpen ? 'comments' : undefined);
@@ -21012,7 +21016,8 @@ export function CloudFileViewer(props: CloudEditorProps) {
     && !(archived && (panel === 'comments' || panel === 'share')),
   );
 
-  return <CloudStudio {...props} embedded={embedded} theme={host?.theme}
+  return <CloudStudio {...props} embedded={embedded} companion={companion}
+    theme={host?.theme ?? (companion ? snapshotTheme : undefined)}
     onToggleFullscreen={companion ? toggleFullscreen : undefined}
     onReload={() => { if (!controller.mutating) onReload(); }}
     path={path} manifest={manifest} panel={panel} toggle={toggle}
@@ -21081,7 +21086,7 @@ export function CloudFileViewer(props: CloudEditorProps) {
               setAnnotateMode(false);
               onCommentsOpenChange?.(false);
             }}
-            onSendBatchToAi={embedded ? batch => {
+            onSendBatchToAi={companion ? batch => {
               if (!host) return;
               const attachments = designAttachments(batch, host.apiPrefix);
               const handled = host.onSendToSuperAgent

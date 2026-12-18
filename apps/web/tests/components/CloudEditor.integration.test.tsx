@@ -136,18 +136,27 @@ async function openCode() {
 }
 
 describe('standalone cloud editor', () => {
-  it('injects companion controls locally without a platform frame or gateway', async () => {
+  it.each(['local', 'snapshot'])('follows the %s companion theme and keeps Super Agent in fullscreen', async mode => {
+    const snapshot = { theme: 'light' } as hosted.WorkbenchSnapshot;
+    const listeners = new Set<(next: hosted.WorkbenchSnapshot) => void>();
     const onSendToSuperAgent = vi.fn();
     const onRequestHostSidebarCollapse = vi.fn();
     const onToggleFullscreen = vi.fn();
     const host: Partial<hosted.WorkbenchHost> = {
-      apiPrefix: '', embedded: true, theme: 'light', onSendToSuperAgent, onRequestHostSidebarCollapse, onToggleFullscreen,
-      fetch: (input, init) => fetch(input, init), subscribe: () => () => {}, setLeaveGuard: vi.fn(),
+      apiPrefix: '', embedded: true, onSendToSuperAgent, onRequestHostSidebarCollapse, onToggleFullscreen,
+      ...(mode === 'local' ? { theme: 'light' as const } : { snapshot: () => snapshot }),
+      fetch: (input, init) => fetch(input, init), setLeaveGuard: vi.fn(),
+      subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     };
     vi.spyOn(hosted, 'workbenchHost').mockReturnValue(host as hosted.WorkbenchHost);
-    setup();
+    setup({}, '/projects/p', 'en', {}, { workspaceMemberId: 'm', pilotEnabled: true });
     await screen.findByTitle('Preview');
-    expect(button('Files').closest('[data-embedded]')?.getAttribute('data-theme')).toBe('light');
+    const theme = () => button('Files').closest('[data-theme]')?.getAttribute('data-theme');
+    expect(theme()).toBe('light');
+    if (mode === 'snapshot') {
+      act(() => listeners.forEach(fn => fn({ ...snapshot, theme: 'dark' })));
+      expect(theme()).toBe('dark');
+    }
     click('Comments');
     fireEvent.click(await screen.findByText('Send to AI'));
     expect(onRequestHostSidebarCollapse).toHaveBeenLastCalledWith(true);
@@ -157,6 +166,10 @@ describe('standalone cloud editor', () => {
     click('More actions');
     fireEvent.click(await screen.findByText('Fullscreen'));
     expect(onToggleFullscreen).toHaveBeenLastCalledWith(true);
+    expect(screen.queryByRole('button', { name: 'Back to projects' })).toBeNull();
+    expect(screen.queryByText('AI · Ask')).toBeNull();
+    click('Send to AI');
+    expect(onSendToSuperAgent).toHaveBeenCalledTimes(2);
     click('Exit fullscreen');
     expect(onToggleFullscreen).toHaveBeenLastCalledWith(false);
     click('Close');
