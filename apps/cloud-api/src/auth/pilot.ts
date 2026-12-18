@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { CloudError } from '../contracts/errors.js';
 import type { Queryable } from '../db/types.js';
+import { livePlatformIdentity, type CheckPlatformSource } from './platform-session.js';
 import { liveBrowserIdentity, type Session } from './session.js';
 import type { DesignAuthContext, DesignBillingScope } from './design-auth-context.js';
 import {
@@ -64,9 +65,15 @@ export function browserPilotCredential(session: Session, workspaceId: string): D
 }
 
 /** Server-side continuation lookup only. Do not use this to authenticate browser requests or MCP. */
-export function createBrowserPilotResolver(db: Queryable): DesignPilotOptions['resolveCredential'] {
+export function createBrowserPilotResolver(db: Queryable, checkPlatform?: CheckPlatformSource): DesignPilotOptions['resolveCredential'] {
   return async (id, workspaceId, kind) => {
     if (kind !== 'session' || !validId(id) || !validId(workspaceId)) return null;
+    if (id.startsWith('platform:')) {
+      const session = await livePlatformIdentity(db, id, workspaceId, checkPlatform, true);
+      if (!session) return null;
+      const actor = browserPrincipal(session, workspaceId);
+      return { ...actor, allows: request => actor.allows(request) && request.expectedMemberId === session.workspaceMemberId };
+    }
     const session = await liveBrowserIdentity(db, id);
     return session ? browserPrincipal(session, workspaceId) : null;
   };

@@ -21,7 +21,10 @@ export function createSqlitePgDb(t: TestContext): TransactionalDb {
   sql.exec(
     'CREATE INDEX IF NOT EXISTS design_comments_project_status ON design_project_comments (project_id, status, created_at ASC);',
   );
-  for (const migration of ['0005_design_project_moves.sql', '0009_design_mcp_requests.sql']) {
+  for (const migration of [
+    '0005_design_project_moves.sql', '0009_design_mcp_requests.sql', '0012_design_platform_sessions.sql',
+    '0013_design_platform_member_removals.sql',
+  ]) {
     sql.exec(readFileSync(new URL('../../migrations/' + migration, import.meta.url), 'utf8')
       .replaceAll('TIMESTAMPTZ', 'TEXT')
       .replaceAll('JSONB', 'TEXT')
@@ -36,6 +39,7 @@ export function createSqlitePgDb(t: TestContext): TransactionalDb {
 
   const adapter: TransactionalDb = {
     async query<R extends QueryResultRow>(text: string, values: readonly unknown[] = []) {
+      if (text.startsWith('SELECT pg_advisory_xact_lock(')) return { rows: [] as R[], rowCount: 1 };
       if (text.startsWith('SET LOCAL lock_timeout')) return { rows: [] as R[], rowCount: null };
       const args: unknown[] = [];
       const statement = text

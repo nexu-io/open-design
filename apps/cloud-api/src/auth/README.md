@@ -12,7 +12,7 @@ current write grant remains writable.
 
 1. Use `AUTH_MODE=oidc` with the existing OIDC, Redis, PostgreSQL, AMR and
    Shelf configuration. Apply the cloud migrations through
-   `0006_pilot_runs.sql` to the isolated Design database.
+   `0013_design_platform_member_removals.sql` to the isolated Design database.
    The runner recognizes previous move and Pilot filenames by their exact receipts.
    Leave old receipts in place. Existing Shelf project IDs are retained.
 2. Read `GET /api/workspace/directory`. Validate the selection with
@@ -72,6 +72,81 @@ The transfer preserves project visibility. Authorize the next read afresh.
 Missing evidence leaves ownership unchanged. A subsequent visit retries
 pending transfers. This recovery path does not guarantee immediate delivery
 of console events to workers.
+
+## Mounted Design request assertions
+
+The standalone listener keeps browser OIDC. With `DESIGN_PLATFORM_VERIFIER_FILE`
+unset, no mounted listener exists. An isolated test deployment needs explicit
+`AUTH_MODE=oidc`, the existing AMR, Redis, PostgreSQL and Shelf settings, a
+separate `DESIGN_PLATFORM_PORT`, and an absolute path to a JSON verifier file.
+An unset or blank `DESIGN_PLATFORM_HOST` defaults to loopback. Keep the port
+distinct from both `PORT` and `METRICS_PORT`. Restrict ingress to the gateway.
+Use a separate preview hostname from both the standalone and platform hosts.
+Leave static frames and browser login on their own routes.
+Keep the external MCP endpoint and project token management on the standalone
+listener. Never log the assertion or archive token.
+
+The file contains a `partition` of `local`, `fixed-test` or `shared-test` and
+a nonempty `keys` array. Each entry specifies a unique `kid`, an Ed25519
+SPKI public PEM in `spki`, and integer Unix seconds `start` and `end` up to
+24 hours apart. Local tests also require an exact loopback `localOrigin`.
+Pin separate keys per partition. Load new keys on every verifier before
+changing the signer. Retire old keys after the last assertion expires.
+Restart without the verifier setting to remove the listener.
+
+The gateway validates its source session on every request and signs the
+exact upstream target, method, origin, selected headers and body for 30
+seconds. Each retry needs a new assertion. Share a non-evicting Redis store
+among replicas for nonce consumption. The server buffers at most 16 MiB
+of JSON or 100 MiB for an archive blob per request. Bound concurrent uploads
+at ingress. No browser credential is issued.
+
+Mounted `GET /api/analytics/config` requires the same signed request and
+live membership as other mounted reads. It returns the standalone browser
+configuration. Lens accepts a single W3C version 00 `traceparent`,
+`x-request-id` (up to 128 characters), `x-tracert-session-id` and
+`x-tracert-anonymous-id` (up to 256 each). IDs may contain ASCII letters,
+digits, dots, underscores, colons and hyphens. Invalid or repeated values
+are dropped before instrumentation. These unsigned fields are only for
+correlation and never enter the authenticated handler request.
+
+A unique prior OIDC mapping in `design_auth_sessions` supplies a candidate AMR
+subject. Without one, access is denied. AMR must independently confirm the
+account, workspace and member. The directory is limited to that workspace.
+Switch in the host, then request a fresh session. Conflicting selections
+issued in the same second require a new assertion in a later second.
+The only read-only exceptions to the write requirement are POST
+`/auth/logout` and PUT `/api/workspace/active`. Both require a signed
+origin and body. Logout revokes the source binding. Confirmation rejects a
+mismatched `expectedCredentialRevision` with 409 `SESSION_CHANGED`.
+Issuing a preview token requires a writable platform assertion. Keep
+logout records for as long as the source session can be used.
+
+Apply migration 0013 before enabling mounted traffic on any replica. A
+confirmed removal permanently blocks the former workspace, member and app
+user tuple, including source sessions that have never connected. A rejoin
+requires a new membership. Keep removal records independently of session
+expiry. Replicas sharing a database must be able to record removals even
+when only the standalone listener is enabled. A failed session update
+leaves `sessions_revoked_at` null for retry on an owner's next team visit.
+If the removal itself cannot be recorded, restore database access and
+redeliver the trusted event after local cleanup. Do not repeat the AMR
+mutation or infer a removal from a logout.
+
+Version 1 has no logout notification or delegated authority. Without a
+signed logout, a previously issued request can remain valid for its short
+lifetime plus clock skew. The stock server disables mounted Pilot and
+private preview. A host with independent access to live source sessions can
+supply `CheckPlatformSource` to `createRuntimeFromEnv` on every replica and
+worker. It must check the exact issuer, source session, subject, active
+workspace and permissions, returning false on revocation and throwing on
+outage. Continuations also check the Design session, original membership,
+project and applicable AMR billing. A fresh request renews the seven-day
+Design session. A worker cannot extend it.
+
+Run the cloud-api tests with a disposable `TEST_DATABASE_URL` and an isolated
+Redis Unix socket in `TEST_PLATFORM_REDIS_SOCKET` to include cross-replica
+replay and worker recovery tests.
 
 ## Cloud project questions
 
@@ -162,7 +237,9 @@ browser payload.
    needs reconciliation. Never create another ID to recover it.
 4. For built-ins, use `integration.bindBuiltinTool(binding, policy)` with a
    server-side registry policy checking the tool and each requested action.
-   The original browser session is reloaded on each check. For external MCP,
+   Reload the original session on each check. Mounted Pilot requires live
+   source write access and the original member for both read and write
+   checks at mount and writeback. For external MCP,
    use `integration.bindTool(binding, resolver)` with the gateway's resolver.
    Resolve the current original credential and its tool restrictions on the
    server. MCP and browser credentials are distinct. Check visibility,

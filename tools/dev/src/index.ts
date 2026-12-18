@@ -72,12 +72,14 @@ import { rewriteCliArgsForDefaultStart } from "./cli-args.js";
 import { ensureDaemonGateForDesktop } from "./desktop-auth-gate.js";
 import { loadWorkspaceLocalEnv } from "./local-env.js";
 import { resolveSharedPortsFromRunningState } from "./shared-ports.js";
+import { runPlatform } from "./platform.js";
 import { resolveDevVelaEnv } from "./vela-runtime.js";
 
 type CliOptions = ToolDevOptions & {
   envFile?: string | string[];
   expr?: string;
   noEnvFile?: boolean;
+  platformRoot?: string;
   parentPid?: number;
   path?: string;
   selector?: string;
@@ -1193,12 +1195,23 @@ addPortOptions(addSharedOptions(cli.command("start [app]", "Start daemon, web, d
     },
   );
 
-addPortOptions(addSharedOptions(cli.command("run [app]", "Start apps and keep this command alive until interrupted"))).action(
-  async (appName: string | undefined, options: CliOptions) => {
-    assertSupportedNodeRuntimeForStart();
-    await runForeground(resolveToolDevConfig(options), appName, options);
-  },
-);
+addPortOptions(addSharedOptions(cli.command("run [app]", "Run apps or the local Design platform until interrupted")))
+  .option("--platform-root <path>", "built od-platform checkout for run platform (default: ../od-platform)")
+  .action(
+    async (appName: string | undefined, options: CliOptions) => {
+      assertSupportedNodeRuntimeForStart();
+      if (appName === "platform") {
+        if (options.prod || options.daemonPort != null || options.envFile ||
+            options.namespace != null || options.toolsDevRoot != null || options.json != null) {
+          throw new Error("run platform uses disposable fixtures and only supports --platform-root and --web-port");
+        }
+        return runPlatform(options.platformRoot ?? path.resolve(WORKSPACE_ROOT, "../od-platform"),
+          parsePortOption(options.webPort, "--web-port") ?? 18746);
+      }
+      if (options.platformRoot) throw new Error("--platform-root requires run platform");
+      await runForeground(resolveToolDevConfig(options), appName, options);
+    },
+  );
 
 addSharedOptions(cli.command("status [app]", "Show app status for daemon, web, desktop, or all")).action(
   async (appName: string | undefined, options: CliOptions) => {
@@ -1263,11 +1276,13 @@ cli.help();
 
 const rawCliArgs = process.argv.slice(2);
 const cliArgs = rawCliArgs[0] === "--" ? rawCliArgs.slice(1) : rawCliArgs;
-loadWorkspaceLocalEnv({
-  args: cliArgs,
-  log: (message) => process.stderr.write(`${message}\n`),
-  workspaceRoot: WORKSPACE_ROOT,
-});
 process.argv.splice(2, process.argv.length - 2, ...rewriteCliArgsForDefaultStart(cliArgs));
-
-cli.parse();
+cli.parse(process.argv, { run: false });
+if (cli.matchedCommandName !== "run" || cli.args[0] !== "platform") {
+  loadWorkspaceLocalEnv({
+    args: cliArgs,
+    log: (message) => process.stderr.write(`${message}\n`),
+    workspaceRoot: WORKSPACE_ROOT,
+  });
+}
+cli.runMatchedCommand();

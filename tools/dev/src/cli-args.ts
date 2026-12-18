@@ -5,6 +5,7 @@ const OPTIONS_WITH_VALUE = new Set([
   "--expr",
   "--namespace",
   "--parent-pid",
+  "--platform-root",
   "--path",
   "--selector",
   "--timeout",

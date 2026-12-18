@@ -6,6 +6,7 @@ import type { McpEndpoint } from './mcp/registry.js';
 import { createMcpRequests } from './write/mcp-requests.js';
 import { pilotRuntime } from './pilot/runtime.js';
 import { withMcpRevocations } from './auth/mcp-credentials.js';
+import type { CheckPlatformSource } from './auth/platform-session.js';
 import { createDesignIntegration } from './auth/integration.js';
 import { createDbArchiveUploadTokenStore } from './archive/tokens.js';
 import { timingSafeEqual } from 'node:crypto';
@@ -285,6 +286,7 @@ function originTarget(rawUrl: string | undefined): string[] | undefined {
 export function createRuntimeFromEnv(
   env: NodeJS.ProcessEnv,
   observability?: CloudObservability,
+  checkPlatform?: CheckPlatformSource,
 ): {
   design?: DesignRuntime;
   s3?: ReturnType<typeof createS3Client>;
@@ -326,7 +328,7 @@ export function createRuntimeFromEnv(
     ...(pilotTargets && { targets: pilotTargets }),
   });
   const shelf = new ShelfClient({ baseUrl, ...(token && { token }), ...(shelfFetch && { fetch: shelfFetch }) });
-  const integration = mode === 'oidc' ? createDesignIntegration(env, db, amrFetch) : undefined;
+  const integration = mode === 'oidc' ? createDesignIntegration(env, db, amrFetch, checkPlatform) : undefined;
   const designDb = integration?.mcpCredentials ? withMcpRevocations(db) : db;
   const mcp = externalMcp(env, designDb, shelf, integration, baseUrl);
   if (integration?.mcpCredentials) {

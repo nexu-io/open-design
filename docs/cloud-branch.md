@@ -13,46 +13,90 @@
 使用 Node.js 24 和 Corepack，以下命令在仓库根目录执行。先按
 [Daemon data directory contract](../AGENTS.md#daemon-data-directory-contract)
 设置独立的 `OD_DATA_DIR`，仅用样例数据和模拟账号。以下端口为本地示例，若已占用请同步替换。
-额外允许的回环来源用于下一节的壳联调，单跑独立版时可省略。
 
 ```sh
 corepack enable
 pnpm install --frozen-lockfile
-OD_ALLOWED_ORIGINS=http://127.0.0.1:8410 pnpm tools-dev run web \
+pnpm tools-dev run web \
   --no-env-file --namespace cloud-design --daemon-port 8457 --web-port 8475
 ```
 
-访问 http://127.0.0.1:8475 ，确认项目列表、项目打开与预览。保持服务运行。
+访问 http://127.0.0.1:8475 ，确认项目列表、项目打开与预览。
 
 ## 在本地壳中加载
 
-另开终端构建挂载包和工作台资源，启动只供本机使用的转发服务。
+上云团队日常调试只需在 open-design 根目录运行 `pnpm tools-dev run platform`，等终端显示 Ready 后打开 <http://127.0.0.1:18746/design>。首次使用先按下文准备两个仓库。平台侧的构建与排障见 [od-platform 本地联调指南](https://github.com/nexu-io/od-platform/blob/feat/design-trace-headers/docs/design-local.md)。
+
+该命令直接启动壳、挂载模块和真实的 cloud-api 挂载监听，无需先运行独立版、Next.js、daemon 或 `shell:serve-local`。只在本机运行，使用独立的浏览器窗口和合成数据。
+
+### 首次准备
+
+将两个仓库检出到同一父目录，目录分别名为 `open-design` 和 `od-platform`。只加载可信的本地检出。下表列出相关 PR 合入前的组合。
+
+| 要调试的内容 | open-design | od-platform |
+| --- | --- | --- |
+| 启动平台壳、项目列表、编辑保存、预览、热更新 | [#10027](https://github.com/nexu-io/open-design/pull/10027) 的 `feat/design-dev-platform`，已包含 [#9994](https://github.com/nexu-io/open-design/pull/9994) 的挂载验签 | [#373](https://github.com/nexu-io/od-platform/pull/373) 的 `feat/design-dev-runtime` |
+| 同时验证项目改名、分析配置和追踪头 | 同上 | [#377](https://github.com/nexu-io/od-platform/pull/377) 的 `feat/design-trace-headers`，包含 #373 |
+| 同时验证平台会话门禁和文件切换 | 在 #10027 的本地临时分支整合 [#9995](https://github.com/nexu-io/open-design/pull/9995)，重新安装依赖 | 同上 |
+
+#10027 合入 `cloud/main` 后，直接在上云开发分支上运行。托管构建 [#9996](https://github.com/nexu-io/open-design/pull/9996) 不参与日常启动。平台主干具备本地签名和 Motion 接口后可改用该主干。命令读取平台检出的 `packages/dev-runtime/dist`，切换平台分支或提交后请重新执行 `pnpm build`，再重启 Design。
+
+平台使用 Node.js 26，Design 使用 Node.js 24，分别按各自仓库的 `packageManager` 安装 pnpm。需要本机 Docker Engine 28 或更新版本（本地 socket，支持回环端口映射和 tmpfs），以及 PostgreSQL 16 镜像。Docker 28 以前的版本存在[回环发布端口可从同网段访问的问题](https://docs.docker.com/engine/network/port-publishing/)。
+
+在 od-platform 根目录使用 Node.js 26 执行一次。
 
 ```sh
-pnpm --filter @open-design/web build:shell
-pnpm --filter @open-design/web shell:serve-local --port 8411 \
-  --daemon-origin http://127.0.0.1:8457 --shell-origin http://127.0.0.1:8410
+git switch feat/design-dev-runtime
+pnpm install --frozen-lockfile
+pnpm build
 ```
 
-在 od-platform 的本地开发工作区完成以下配置。
+在 open-design 根目录使用 Node.js 24 执行一次。当前开发入口位于基于 #9994 的 `feat/design-dev-platform`。
 
-1. 将本仓库生成的 `.tmp/od-platform-shell/product` 作为本地包引入，使组合文件所在目录可以解析
-   `@opendesignai/design`。保留配套的 `frames` 目录，供上面的转发服务读取。
-2. 令构建壳时的 `OD_COMPOSE` 指向内容为 `{"products":["@opendesignai/design"]}` 的本地组合文件。
-   令网关的 `OD_REGISTRY_PATH` 指向下方本地注册表。按平台开发流程构建壳并启动本地网关，监听 `127.0.0.1:8410`。
+```sh
+git switch feat/design-dev-platform
+corepack enable
+pnpm install --frozen-lockfile
+docker pull postgres:16
+```
 
-   ```json
-   {"products":[{"name":"design","serviceUrl":"http://127.0.0.1:8411"}],"home":"/design"}
-   ```
+### 日常启动
 
-3. 访问 http://127.0.0.1:8410/design ，检查项目导航、前进后退、切换语言、卸载重挂及相对资源预览。
-   同时确认独立页仍可打开。默认壳路径对应 `/api/design`。自定义前缀需同步配置网关与构建时的
-   `OD_SHELL_API_PREFIX`、`OD_SHELL_ASSET_PREFIX`，详见[壳接入说明](../apps/web/shell/README.md)。
+在 open-design 根目录执行以下命令。
 
-壳会话不能代替 daemon 授权。本地转发服务仅限回环联调，不接共享环境。固定 Test 的隔离服务只允许合成项目，
-使用独立入口和访问策略。此分支不自动启用共享服务。
+```sh
+pnpm tools-dev run platform
+```
+
+平台目录不在相邻位置时传 `--platform-root /path/to/od-platform`。端口占用时传 `--web-port 18747`，按终端地址打开，保留主机名 `127.0.0.1`。
+
+| 看到的页面 | 对应配置与检查方法 |
+| --- | --- |
+| 云工作台 | 新命令默认开启 `platformSession`。在 Design Studio 首页选择 **我的设计（Designs）**，打开 **Coastal notes**，切换代码和预览，可看到样例正文。旧版首页直接列出项目。 |
+| 本地欢迎页 | 旧的纯挂载夹具未开启 `platformSession`，两次云会话探测均返回 404，且本地没有项目。该模式只能检查壳与 frame。 |
+| OpenDesign platform session unavailable | 要求平台会话的挂载（包括 #9995）在壳无法提供会话时不会创建 frame。检查平台分支和构建结果、访问地址及浏览器 Cookie，重启本地命令后重新打开 /design。 |
+
+在 **代码（Code）** 中修改 `index.html`，保存后切到 **预览（Preview）**，刷新页面确认改动仍在。调试 Fast Refresh 时可以临时修改 `apps/web/src/components/cloud/CloudStudio.tsx` 中的项目标题显示文字，观察编辑器原地更新，随后撤回临时修改。
+
+在浏览器网络面板按 `/api/design/` 筛选。正常启动时，`auth/session`、`api/workspace/context` 和 `api/design/workspaces/team/projects` 依次返回 200。保存时检查 `POST …/snapshot`。#373 单独运行时，`GET /api/design/api/analytics/config` 会返回 404，项目读写和预览仍可用。需要验证该请求或项目改名时，切到 #377 并重新构建平台。若提示找不到 dev-runtime，请核对平台目录、Node 版本以及构建产物。
+
+要调试嵌入画布，在项目地址末尾加上 `?embedded=1`，例如 `/design/projects/<id>?embedded=1`。本地壳默认不接管 `od:design-companion` 事件。首页提交提示词只创建项目，画布批注选择 **Send to AI** 后可复制提示词。展开文件抽屉和切换全屏仍由画布处理。
+
+一个 Vite 进程同时服务壳、`/shell/App.ts` 和开发态 frame。修改 React 组件走 Fast Refresh，修改 `frame.html`、`frame.tsx` 或挂载入口会刷新顶层壳，重新建立一次性连接。修改后端需重启命令，修改平台源码还需在平台仓重跑构建。dev-runtime 要求 Vite 8，React 插件提供 Fast Refresh，两者仅是 tools-dev 的开发依赖。`build:shell` 仍用 Vite 7。这条路径直接加载源码和平台 dist，不能用来验证发布包注册或交付。
+
+在 #9995 对齐依赖前，壳的 contracts 为 `0.1.0-alpha.5`，Design 为 `0.1.0-alpha.2`。如果启动时提示 `[od-dev-runtime] WARN: load`，且仅有上述版本差异、`negotiation.load` 为 true、`degraded` 和 `problems` 都为空，可继续使用。其他协商错误需要核对平台提交和构建结果。请保留本地检出，已发布的 alpha.3 不提供此入口依赖的接口。
+
+启动时命令会创建一次性 PostgreSQL、唯一的合成 OIDC 到 AMR 身份映射和内存 AMR、Shelf 替身。平台提供临时签名密钥和 Motion 会话。浏览器 Cookie 只用于本机网关会话，挂载监听只接受验签通过的请求。本地 cloud-api 不使用终端的 OTLP、Sentry 或 Tracert 配置。无需配置 .env、真实账号或任何部署凭据。签名窗口约四小时，过期后重启。Ctrl+C 会移除临时容器和密钥，样例及其修改随之清空。画布预览使用项目文件，不覆盖独立私有预览票据、Pilot 或真实计费。
 
 ## 快速回归
+
+在完成上述本地壳准备后，可用回环 OTLP 接收器验证样例写入和项目读取均无遥测外发。测试使用独立的临时 PostgreSQL 容器。
+
+```sh
+TEST_OD_PLATFORM_ROOT="$(cd ../od-platform && pwd)" pnpm --filter @open-design/cloud-api exec tsx --test tests/dev-platform.test.ts
+```
+
+独立 Web 回归如下。
 
 ```sh
 pnpm --filter @open-design/web test tests/shell/ tests/router.test.ts tests/router.navigate.test.tsx tests/components/FileViewer.preview-base-scope-expiry.test.tsx

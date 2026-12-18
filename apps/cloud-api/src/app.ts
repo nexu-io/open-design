@@ -21,6 +21,7 @@ import { CloudError } from './contracts/errors.js';
 import type { TransactionalDb } from './db/types.js';
 import { handleProjectExport } from './export/http.js';
 import { AuthError } from './auth/common.js';
+import type { platformBoundary, RequestAuth } from './auth/platform.js';
 import { authRoutes, type BrowserWorkspaceLookup } from './auth/routes.js';
 import { resolveWebDistDir, serveWeb, type StaticAssetFallback } from './static-web.js';
 import { readiness, version, type Probes } from './health.js';
@@ -29,7 +30,9 @@ import { handlePublicationRequest, handlePublicShareRequest } from './share/http
 import type { ShelfClient } from './shelf/client.js';
 import { listProjectVersions, streamProjectFile } from './write/reads.js';
 import { handleWriteRequest } from './write/http.js';
-import { createCloudObservability, normalizeHttpRoute, type CloudObservability } from './observability/lens.js';
+import {
+  createCloudObservability, filterMountedTelemetry, normalizeHttpRoute, type CloudObservability,
+} from './observability/lens.js';
 
 export interface DesignRuntime extends CatalogDeps {
   db: TransactionalDb;
@@ -294,16 +297,27 @@ export function createApp(
   authArg?: ReturnType<typeof authRoutes>,
   observability?: CloudObservability,
   appOptions?: CreateAppOptions,
+  mounted?: ReturnType<typeof platformBoundary>,
 ) {
-  const design = typeof designOrWebDir === 'string' ? undefined : designOrWebDir;
+  let design = typeof designOrWebDir === 'string' ? undefined : designOrWebDir;
+  // MCP and its owner-only discovery header belong to the standalone listener.
+  // Keep the shared database's revocation hooks on both listeners.
+  if (mounted && design?.mcp) {
+    design = { ...design };
+    delete design.mcp;
+  }
   const webDistDir = typeof designOrWebDir === 'string' ? designOrWebDir : resolveWebDistDir();
+  const isPreview = previewGuard(origin);
+  if (mounted && isPreview(new URL(mounted.origin).host)) {
+    throw new Error('PREVIEW_PUBLIC_ORIGIN must use a separate host from the mounted application');
+  }
   const providedObs = observability ?? design?.observability;
   const ownedObs = providedObs ? undefined : createCloudObservability(process.env, {
     accessLogs: process.env.LENS_ACCESS_LOG === 'true',
   });
   const obs = providedObs ?? ownedObs!;
   const amrOrigin = URL.parse((process.env.AMR_API_INTERNAL_URL || process.env.OPENDESIGN_API_URL || '').trim())?.origin;
-  const auth = authArg !== undefined
+  const standalone = mounted ? undefined : authArg !== undefined
     ? authArg
     : process.env.AUTH_MODE === 'oidc'
       ? authRoutes(process.env, undefined, {
@@ -312,7 +326,6 @@ export function createApp(
         fetcher: obs.createFetch({ spanNamePrefix: 'amr', ...(amrOrigin && { targets: [`${amrOrigin}/`] }) }),
       })
       : undefined;
-  const isPreview = previewGuard(origin);
   const baseFallback = appOptions?.staticFallback ?? design?.staticFallback;
   const staticFallback: StaticAssetFallback | undefined = baseFallback
     ? {
@@ -325,8 +338,15 @@ export function createApp(
       }
     : undefined;
   const mcp = design?.mcp && createMcpHttp(design.mcp, design.appPublicOrigin);
-  const server = createServer((req, res) => {
-    obs.instrument(req, res, async () => {
+  const server = createServer((input, res) => {
+    let req = input;
+    let auth: RequestAuth | undefined = standalone;
+    // Verification uses headersDistinct, independent of the headers exposed to telemetry.
+    if (mounted) {
+      delete input.headers['x-od-design-assertion'];
+      filterMountedTelemetry(input);
+    }
+    obs.instrument(input, res, async () => {
       res.setHeader('Cache-Control', 'no-store');
       const send = (status: number, body: object) => {
         res.statusCode = status;
@@ -334,6 +354,21 @@ export function createApp(
         res.end(JSON.stringify(body));
       };
 
+      if (mounted) {
+        if (isPreview(input.headers.host ?? '')) {
+          input.resume();
+          return send(403, { error: 'PREVIEW_ORIGIN_ISOLATED' });
+        }
+        try {
+          const verified = await mounted.prepare(input);
+          if (!verified) return send(200, { ok: true });
+          ({ request: req, auth } = verified);
+        } catch (error) {
+          input.resume();
+          if (error instanceof AuthError) return send(error.status, { error: error.message });
+          return send(503, { error: 'AUTH_UNAVAILABLE' });
+        }
+      }
       const path = req.url?.split('?', 1)[0] ?? '';
       const get = req.method === 'GET';
       if (get && path === '/api/health/live') {
@@ -409,7 +444,7 @@ export function createApp(
           if (path.includes('/mcp-tokens') &&
               await dispatchMcpManagement(req, url, { design, auth, readJsonBody, send })) return;
           const run = await dispatchPilot(req, url, {
-            auth, service: design.pilotRuns, appPublicOrigin: design.appPublicOrigin, readJsonBody,
+            auth, service: design.pilotRuns, appPublicOrigin: mounted?.origin ?? design.appPublicOrigin, readJsonBody,
           });
           if (run) return send(200, run);
           const issuePreview = /^\/api\/design\/projects\/([^/]+)\/preview-token$/.exec(path);
@@ -574,7 +609,7 @@ export function createApp(
     });
   });
   server.once('close', () => {
-    void auth?.close().catch(() => obs.lens.log('error', 'session_db_shutdown_failed'));
+    void standalone?.close().catch(() => obs.lens.log('error', 'session_db_shutdown_failed'));
     if (ownedObs) void ownedObs.shutdown(1000).catch(() => {});
   });
   return server;
