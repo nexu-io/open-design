@@ -7,6 +7,7 @@ import type { CaptureErrorContext, PrimitiveTagValue } from '@powerformer/lens';
 import {
   createNodeLens,
   createPromClientAdapter,
+  parseTraceparent,
   type NodeLensClient,
   type NodePropagatingFetchOptions,
   type PromClientLike,
@@ -73,6 +74,24 @@ const STATIC_EXACT_ROUTES = new Set([
 
 const SCOPE_ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/;
 const SAFE_ERROR_CODE_PATTERN = /^[A-Za-z0-9_.-]{1,64}$/;
+
+// Lens runs before mounted authentication. Discard ambiguous correlation data
+// before it can be echoed, logged or propagated. Never change headersDistinct.
+export function filterMountedTelemetry(req: IncomingMessage) {
+  const trace = req.headersDistinct.traceparent;
+  if (trace && (trace.length !== 1 || trace[0]?.length !== 55 || parseTraceparent(trace[0])?.version !== '00')) {
+    delete req.headers.traceparent;
+  }
+  for (const name of ['x-request-id', 'x-tracert-session-id', 'x-tracert-anonymous-id']) {
+    const values = req.headersDistinct[name];
+    if (!values) continue;
+    const value = values[0];
+    const limit = name === 'x-request-id' ? 128 : 256;
+    if (values.length !== 1 || !value || value.length > limit || !/^[A-Za-z0-9._:-]+$/.test(value)) {
+      delete req.headers[name];
+    }
+  }
+}
 
 function normalizeHttpMethod(rawMethod: string | undefined): string {
   const upper = (rawMethod || 'GET').toUpperCase();

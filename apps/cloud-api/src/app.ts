@@ -30,7 +30,9 @@ import { handlePublicationRequest, handlePublicShareRequest } from './share/http
 import type { ShelfClient } from './shelf/client.js';
 import { listProjectVersions, streamProjectFile } from './write/reads.js';
 import { handleWriteRequest } from './write/http.js';
-import { createCloudObservability, normalizeHttpRoute, type CloudObservability } from './observability/lens.js';
+import {
+  createCloudObservability, filterMountedTelemetry, normalizeHttpRoute, type CloudObservability,
+} from './observability/lens.js';
 
 export interface DesignRuntime extends CatalogDeps {
   db: TransactionalDb;
@@ -340,7 +342,10 @@ export function createApp(
     let req = input;
     let auth: RequestAuth | undefined = standalone;
     // Verification uses headersDistinct, independent of the headers exposed to telemetry.
-    if (mounted) delete input.headers['x-od-design-assertion'];
+    if (mounted) {
+      delete input.headers['x-od-design-assertion'];
+      filterMountedTelemetry(input);
+    }
     obs.instrument(input, res, async () => {
       res.setHeader('Cache-Control', 'no-store');
       const send = (status: number, body: object) => {

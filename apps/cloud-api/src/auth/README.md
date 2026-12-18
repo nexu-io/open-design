@@ -101,6 +101,15 @@ among replicas for nonce consumption. The server buffers at most 16 MiB
 of JSON or 100 MiB for an archive blob per request. Bound concurrent uploads
 at ingress. No browser credential is issued.
 
+Mounted `GET /api/analytics/config` requires the same signed request and
+live membership as other mounted reads. It returns the standalone browser
+configuration. Lens accepts a single W3C version 00 `traceparent`,
+`x-request-id` (up to 128 characters), `x-tracert-session-id` and
+`x-tracert-anonymous-id` (up to 256 each). IDs may contain ASCII letters,
+digits, dots, underscores, colons and hyphens. Invalid or repeated values
+are dropped before instrumentation. These unsigned fields are only for
+correlation and never enter the authenticated handler request.
+
 A unique prior OIDC mapping in `design_auth_sessions` supplies a candidate AMR
 subject. Without one, access is denied. AMR must independently confirm the
 account, workspace and member. The directory is limited to that workspace.

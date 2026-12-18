@@ -17,6 +17,7 @@ import { authRoutes } from '../src/auth/routes.js';
 import { postgresSessions } from '../src/auth/session.js';
 import { migrate } from '../src/db/migrate.js';
 import { createPgDatabase } from '../src/db/types.js';
+import { createCloudObservability, type CloudObservability } from '../src/observability/lens.js';
 import { createRuntimeAuthorizer } from '../src/runtime.js';
 import { createSqlitePgDb } from './helpers/design-db.js';
 import { createMemoryShelf } from './helpers/memory-shelf.js';
@@ -203,7 +204,8 @@ test('wire verifier binds the raw request, fails closed, and consumes a nonce on
   assert.equal((await call(signed())).status, 401);
 });
 
-async function fixture(t: TestContext, redis = false, checkPlatform?: CheckPlatformSource) {
+async function fixture(t: TestContext, redis = false, checkPlatform?: CheckPlatformSource,
+  observability?: CloudObservability) {
   const schema = 'mounted_' + randomUUID().replaceAll('-', '');
   const admin = new Client({ connectionString: database! });
   await admin.connect();
@@ -271,10 +273,71 @@ async function fixture(t: TestContext, redis = false, checkPlatform?: CheckPlatf
       }, () => now * 1000), amr);
     }
     return listen(t, createApp('https://preview.test', { postgres: undefined, redis: undefined, storage: undefined },
-      design, undefined, undefined, undefined, boundary));
+      design, undefined, observability, undefined, boundary));
   }
   return { call: await replica(), replica, state, db, sessions, identity, cookie, integration: design.integration };
 }
+
+test('only authenticated mounted GET can load the browser analytics configuration', { skip: !database }, async t => {
+  const obs = createCloudObservability({ NODE_ENV: 'test', WEB_TRACERT_SPMA: 'design' }, { accessLogs: false });
+  t.after(() => obs.shutdown(1000));
+  const { call, state } = await fixture(t, false, undefined, obs);
+  const path = '/api/analytics/config';
+  const viewer = { role: 'viewer', scopes: ['projects:read'] };
+  const config = signed(path, viewer);
+  const unsigned = signed(path);
+  delete unsigned.headers[header];
+  assert.equal((await call(unsigned, { 'x-request-id': 'req_1' })).status, 401);
+  assert.equal((await call(config, { cookie: 'od_session=invalid' })).status, 401);
+  assert.deepEqual(await call(config), { status: 200, data: obs.getAnalyticsConfig() });
+  assert.equal((await call(config, { 'x-tracert-session-id': 'other' })).status, 401);
+  for (const method of ['HEAD', 'POST', 'PUT', 'PATCH', 'DELETE']) {
+    assert.equal((await call(signed(path, {}, undefined, method === 'HEAD' ? {} : { origin }, method))).status, 404, method);
+  }
+  for (const other of [path + '/', '/api/analytics/events', '/api/version', '/metrics']) {
+    assert.equal((await call(signed(other))).status, 404);
+  }
+  state.removed = true;
+  assert.equal((await call(signed(path, viewer))).status, 403);
+});
+
+test('mounted telemetry accepts bounded correlation IDs and drops malformed or duplicate values before Lens',
+  { skip: !database }, async t => {
+    const obs = createCloudObservability({ NODE_ENV: 'test' }, { accessLogs: false });
+    t.after(() => obs.shutdown(1000));
+    const contexts: ReturnType<typeof obs.lens.getContext>[] = [];
+    const { call } = await fixture(t, false, async () => { contexts.push(obs.lens.getContext()); return true; }, obs);
+    const trace = '4bf92f3577b34da6a3ce929d0e0e4736';
+    const valid = { traceparent: `00-${trace}-00f067aa0ba902b7-01`, 'x-request-id': 'req_1.a-b',
+      'x-tracert-session-id': 'sess_1', 'x-tracert-anonymous-id': 'anon_1' };
+    const request = signed('/auth/me');
+    const read = await call(request, valid);
+    assert.equal(read.status, 200);
+    assert.equal(read.data.user.appUserId, 'alice');
+    const first = contexts.pop()!;
+    assert.equal(first.traceId, trace);
+    assert.equal(first.requestId, valid['x-request-id']);
+    assert.equal(first.sessionId, 'sess_1');
+    assert.equal(first.anonymousId, 'anon_1');
+    assert.equal((await call(request, { ...valid, 'x-request-id': 'new' })).status, 401);
+    const long = 'a'.repeat(257);
+    for (const invalid of [
+      { traceparent: `ff-${trace}-00f067aa0ba902b7-01`, 'x-request-id': 'bad id',
+        'x-tracert-session-id': 'a,b', 'x-tracert-anonymous-id': 'a/b' },
+      { traceparent: valid.traceparent + long, 'x-request-id': long.slice(0, 129),
+        'x-tracert-session-id': long, 'x-tracert-anonymous-id': long },
+      Object.fromEntries(Object.entries(valid).map(([key, value]) => [key, [value, value]])),
+    ]) {
+      assert.equal((await call(signed(), invalid)).status, 200);
+      const current = contexts.pop()!;
+      assert.notEqual(current.traceId, trace);
+      assert.match(current.requestId!, /^req_[0-9a-f-]{36}$/);
+      assert.equal(current.sessionId, null);
+      assert.equal(current.anonymousId, null);
+    }
+    assert.equal((await call(signed('/api/design/workspaces/team/projects', { role: 'viewer' }, {}), valid)).status, 401);
+    assert.equal((await call(signed(), { ...valid, 'x-od-workspace-id': 'other' })).status, 401);
+  });
 
 test('read-only sessions can revoke themselves without bypassing signed origin, body or replay checks',
   { skip: !database }, async t => {

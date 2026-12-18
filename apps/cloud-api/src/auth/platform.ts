@@ -22,9 +22,9 @@ export function platformBoundary(env: NodeJS.ProcessEnv, design: DesignRuntime,
   const sessions = platformSessions(design.db, identity.lookup, design.integration?.checkPlatform);
   const billing = createBilling(env, fetcher);
   const continued = !!design.integration?.checkPlatform;
-  const routes = new Set(['/auth/session', '/auth/me', '/api/workspace/directory', '/api/workspace/context',
-    '/api/workspace/members/console', '/api/workspace/billing', '/api/workspace/billing/preflight',
-    '/api/workspace/billing/request-concurrency']);
+  const routes = new Set(['/auth/session', '/auth/me', '/api/analytics/config', '/api/workspace/directory',
+    '/api/workspace/context', '/api/workspace/members/console', '/api/workspace/billing',
+    '/api/workspace/billing/preflight', '/api/workspace/billing/request-concurrency']);
 
   async function prepare(input: IncomingMessage) {
     const { request, url, claims, checkTime, expectedCredentialRevision } = await verifier.authenticate(input);
