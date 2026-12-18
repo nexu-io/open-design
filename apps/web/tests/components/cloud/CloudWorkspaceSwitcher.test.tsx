@@ -6,7 +6,7 @@ import { I18nProvider } from '../../../src/i18n';
 import { workspaceContextFixture } from '../../helpers/workspace-context';
 
 const mount = () => render(<I18nProvider initial="en"><BrowserApp /></I18nProvider>);
-function setup() {
+function setup(projects?: (workspace: string) => Promise<Response>) {
   history.replaceState(null, '', '/projects');
   const context = (id: string) => ({
     ...workspaceContextFixture({ workspaceId: id, workspaceMemberId: 'member-' + id, workspaceName: id,
@@ -32,7 +32,10 @@ function setup() {
         headRevision: '1', title: 'Editor', filesManifest: [{ path: 'notes.txt', contentType: 'text/plain' }] });
     }
     if (url.pathname === '/api/design/templates') return Response.json([]);
-    if (url.pathname.endsWith('/projects')) return Response.json([{ projectId: 'p', title: headers.get('x-od-workspace-id') + ' project' }]);
+    if (url.pathname.endsWith('/projects')) {
+      const workspace = headers.get('x-od-workspace-id')!;
+      return projects ? projects(workspace) : Response.json([{ projectId: 'p', title: workspace + ' project' }]);
+    }
     if (url.pathname === '/api/integrations/vela/logout') { state.authenticated = false; return Response.json({ ok: true }); }
     throw Error('Unexpected request ' + path);
   });
@@ -75,6 +78,75 @@ it('refreshes the directory on return from AMR without importing another tab’s
   await screen.findByRole('option', { name: 'Team' });
   expect((switcher() as HTMLSelectElement).value).toBe('Personal');
   expect(send.mock.calls.some(([url]) => url.endsWith('/Team/projects'))).toBe(false);
+});
+
+it('refreshes only the verified tab list once on return, including arrivals and departures', async () => {
+  let titles = ['Moved away'];
+  const { state, send } = setup(async () => Response.json(titles.map(title => ({ title, projectId: title }))));
+  mount();
+  await screen.findByText('Moved away');
+  state.active = 'Team';
+  titles = ['Moved here'];
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+  await act(async () => { fireEvent(document, new Event('visibilitychange')); });
+  expect(screen.getByText('Moved away')).toBeTruthy();
+  hidden.mockReturnValue(false);
+  await act(async () => {
+    fireEvent(document, new Event('visibilitychange'));
+    fireEvent(window, new Event('focus'));
+    fireEvent(window, new Event('pageshow'));
+  });
+  await screen.findByText('Moved here');
+  expect(screen.queryByText('Moved away')).toBeNull();
+  expect(send.mock.calls.filter(([url]) => url.endsWith('/Personal/projects'))).toHaveLength(2);
+  expect(send.mock.calls.some(([url]) => url.endsWith('/Team/projects'))).toBe(false);
+  expect(send.mock.calls.filter(([url]) => url.endsWith('/templates'))).toHaveLength(1);
+  titles = [];
+  await act(async () => { fireEvent(window, new Event('focus')); });
+  await waitFor(() => expect(screen.queryByText('Moved here')).toBeNull());
+});
+
+it('ignores a late project list after a newer foreground check or a workspace switch', async () => {
+  const pending: ((response: Response) => void)[] = [];
+  let pause = false;
+  setup(async workspace => pause && workspace === 'Personal'
+    ? new Promise<Response>(resolve => pending.push(resolve))
+    : Response.json([{ projectId: 'p', title: workspace + ' project' }]));
+  mount();
+  await screen.findByText('Personal project');
+  pause = true;
+  await act(async () => { fireEvent(window, new Event('focus')); });
+  await waitFor(() => expect(pending).toHaveLength(1));
+  pause = false;
+  await act(async () => { fireEvent(document, new Event('visibilitychange')); });
+  await act(async () => { pending[0]!(Response.json([{ projectId: 'old', title: 'Stale' }])); });
+  expect(screen.getByText('Personal project')).toBeTruthy();
+  pause = true;
+  await act(async () => { fireEvent(window, new Event('pageshow')); });
+  await waitFor(() => expect(pending).toHaveLength(2));
+  await switchTeam();
+  await screen.findByText('Team project');
+  await act(async () => { pending[1]!(Response.json([{ projectId: 'old', title: 'Stale' }])); });
+  expect(screen.queryByText('Stale')).toBeNull();
+  expect(screen.getByText('Team project')).toBeTruthy();
+});
+
+it('clears denied cards without looping when the membership still verifies', async () => {
+  let denied = false;
+  const { send } = setup(async () => denied
+    ? Response.json({ error: { code: 'FORBIDDEN' } }, { status: 403 })
+    : Response.json([{ projectId: 'p', title: 'Private project' }]));
+  mount();
+  await screen.findByText('Private project');
+  denied = true;
+  await act(async () => { fireEvent(window, new Event('focus')); });
+  await screen.findByRole('alert');
+  expect(screen.queryByText('Private project')).toBeNull();
+  expect(send.mock.calls.filter(([url]) => url.endsWith('/Personal/projects'))).toHaveLength(3);
+  denied = false;
+  await act(async () => { fireEvent(window, new Event('focus')); });
+  await screen.findByText('Private project');
+  expect(screen.queryByRole('alert')).toBeNull();
 });
 
 it('rejects replacement membership instead of showing that workspace', async () => {
@@ -154,7 +226,7 @@ it('never lets a late switch reopen content after sign-out in another tab', asyn
 
 
 it('revalidates an editor without discarding a dirty draft or bypassing the back guard', async () => {
-  const { state } = setup();
+  const { state, send } = setup();
   mount();
   fireEvent.click(await screen.findByText('Personal project'));
   fireEvent.change(await screen.findByDisplayValue('existing draft'), { target: { value: 'unsaved' } });
@@ -162,6 +234,7 @@ it('revalidates an editor without discarding a dirty draft or bypassing the back
   await act(async () => { fireEvent(window, new Event('focus')); });
   expect(screen.getByDisplayValue('unsaved')).toBeTruthy();
   expect(screen.queryByRole('combobox', { name: 'Workspaces' })).toBeNull();
+  expect(send.mock.calls.filter(([url]) => url.endsWith('/Personal/projects'))).toHaveLength(1);
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
   fireEvent.click(screen.getByRole('button', { name: 'Back to projects' }));
   await waitFor(() => expect(confirm).toHaveBeenCalled());
