@@ -132,6 +132,9 @@ it.each(['1', '65535'])('retries only on explicit request for port %s', async va
 });
 
 it.each([
+  ['Team-Plus（Test）（（US$110.00））', 'Team-Plus（Test）（US$110.00）'],
+  ['Team（Test（（US$110.00））', 'Team（Test（（US$110.00））'],
+  ['Team）（（US$110.00））', 'Team）（（US$110.00））'],
   ['Team-Plus（Test）（US$110.00））', 'Team-Plus（Test）（US$110.00）'],
   ['Team-Plus（Test）（US$110.00）', 'Team-Plus（Test）（US$110.00）'],
   ['Team（Test（US$110.00））', 'Team（Test（US$110.00））'],

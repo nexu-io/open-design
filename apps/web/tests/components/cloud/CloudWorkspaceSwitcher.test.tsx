@@ -330,8 +330,11 @@ it('shows loading instead of flashing a file-missing alert while recovering a cl
   await screen.findByText('Personal project');
 });
 
-it('shows the corrected amount in the directory and selected option while retaining the workspace ID', async () => {
-  setup(undefined, 'Team-Plus（Test）（US$110.00））');
+it.each([
+  'Team-Plus（Test）（US$110.00））',
+  'Team-Plus（Test）（（US$110.00））',
+])('corrects %s in the directory and selected option while retaining the workspace ID', async (name) => {
+  setup(undefined, name);
   mount();
   const label = 'Team-Plus（Test）（US$110.00）';
   const option = await screen.findByRole('option', { name: label });
