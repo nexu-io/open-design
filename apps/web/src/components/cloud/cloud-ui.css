@@ -6,3 +6,13 @@ button[data-odui-component],
 [data-odui-component] button[data-slot] {
   all: revert-layer;
 }
+
+html[data-theme="dark"] {
+  --cloud-bar: #0c0d0e;
+  --bg-panel: #141516;
+  --cloud-card: #1c1d1f;
+  --bg-elevated: var(--cloud-card);
+  --bg-subtle: var(--cloud-card);
+  --border: #26282b;
+  --veil-canvas: var(--cloud-bar);
+}
