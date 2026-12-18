@@ -17,7 +17,7 @@ import { createMemoryShelf } from '../tests/helpers/memory-shelf.js';
 
 const host = '127.0.0.1';
 
-type DockerResult = { status: number | null; stdout: string; stderr: string; error?: Error };
+type DockerResult = { status: number | null; stdout: string; stderr: string; error?: Error; signal?: NodeJS.Signals | null };
 
 function runDocker(args: string[], password: string): DockerResult {
   // pnpm can exit before its child on Ctrl+C. Keep Docker out of the
@@ -46,7 +46,13 @@ export function postgres(cleanup: AsyncDisposableStack, run = runDocker) {
     if (removed) return;
     removed = true;
     try {
-      const result = run(['rm', '-f', name], password);
+      const args = ['rm', '-f', name];
+      let result = run(args, password);
+      // Closing the terminal immediately after Ctrl+C can signal a child
+      // before it detaches. Retry that interrupted removal once.
+      if (!result.error && result.signal && ['SIGHUP', 'SIGINT', 'SIGTERM'].includes(result.signal)) {
+        result = run(args, password);
+      }
       if (result.error) throw result.error;
       // Docker --rm may have already removed a stopped container.
       if (result.status !== 0 && !result.stderr.trim().endsWith('No such container: ' + name)) {

@@ -70,7 +70,7 @@ test('local Design startup, seeding and project reads never export to the termin
     assert.deepEqual(requests, []);
   });
 
-for (const scenario of ['failed run', 'timeout', 'already removed', 'removal failed', 'exit before disposal']) {
+for (const scenario of ['failed run', 'timeout', 'already removed', 'removal failed', 'exit before disposal', 'terminal hangup']) {
   test('disposable PostgreSQL cleanup handles ' + scenario, async t => {
     const env = process.env;
     process.env = { DOCKER_HOST: 'unix:///local-test' };
@@ -86,6 +86,9 @@ for (const scenario of ['failed run', 'timeout', 'already removed', 'removal fai
       }
       if (args[0] === 'rm') {
         removals++;
+        if (scenario === 'terminal hangup' && removals === 1) {
+          return { status: null, signal: 'SIGHUP', stdout: '', stderr: '' };
+        }
         if (scenario === 'already removed') return { status: 1, stdout: '', stderr: 'No such container: ' + args[2] };
         if (scenario === 'removal failed') return { status: 1, stdout: '', stderr: 'unreachable' };
       }
@@ -101,7 +104,7 @@ for (const scenario of ['failed run', 'timeout', 'already removed', 'removal fai
     }
     if (scenario === 'removal failed') await assert.rejects(cleanup.disposeAsync(), /Could not remove/);
     else await cleanup.disposeAsync();
-    assert.equal(removals, scenario === 'failed run' ? 0 : 1);
+    assert.equal(removals, scenario === 'failed run' ? 0 : scenario === 'terminal hangup' ? 2 : 1);
     assert.deepEqual(process.listeners('exit'), before);
   });
 }
