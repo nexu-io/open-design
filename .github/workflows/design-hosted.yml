@@ -1,0 +1,63 @@
+name: Build hosted Design
+
+on:
+  push:
+    branches: [cloud/main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    if: github.repository == 'nexu-io/open-design' && github.ref == 'refs/heads/cloud/main' && vars.ENABLE_DESIGN_HOSTED_BUILD == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Test and build the checked-out module and frame
+        env:
+          SOURCE: ${{ github.sha }}
+        run: |
+          node packages/design/build/install-hosted.mjs
+          node --test packages/design/tests/inventory.test.ts
+          npm run build:design:hosted
+          node packages/design/build/verify.ts packages/design/out/hosted "$SOURCE"
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: design-hosted-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: packages/design/out/hosted
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 90
+
+  provenance:
+    needs: build
+    if: github.repository == 'nexu-io/open-design' && github.ref == 'refs/heads/cloud/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/hosted
+      # Sign only the data inventory. The platform independently signs the release.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          create-storage-record: false
+          subject-path: ${{ runner.temp }}/hosted/inventory.json

@@ -73,6 +73,8 @@ const residualAllowedExactPaths = new Set([
   "packages/agui-adapter/esbuild.config.mjs",
   "packages/contracts/esbuild.config.mjs",
   "packages/diagnostics/esbuild.config.mjs",
+  // od-platform build-test-app invokes this exact bootstrap path before install.
+  "packages/design/build/install-hosted.mjs",
   "packages/download/esbuild.config.mjs",
   "packages/host/esbuild.config.mjs",
   "packages/launcher-proto/esbuild.config.mjs",

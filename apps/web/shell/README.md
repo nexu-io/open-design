@@ -89,3 +89,51 @@ Run the contract, lifecycle and cloud session checks with
 with a loopback platform shell and mock the cloud service and shell account
 summary. The old daemon-only service fixture and synthetic Test image do not
 provide the mounted cloud session contract. Keep them off the cloud route.
+
+## Hosted CI artifact
+
+From a clean Linux checkout of the reviewed commit, run the platform entrypoints.
+
+```sh
+export SOURCE="$(git rev-parse HEAD)"
+node packages/design/build/install-hosted.mjs
+npm run build:design:hosted
+node packages/design/build/verify.ts packages/design/out/hosted "$SOURCE"
+```
+
+The installer uses npm to launch the repo's pinned pnpm, installs the web
+dependency closure from the frozen lockfile and skips lifecycle scripts.
+The build runs focused tests and the existing dual build. It rejects a
+mismatched source or custom prefixes. Under `packages/design/out/hosted/`:
+
+- `dist/` is the platform App packer input. Keep both hidden Vite descriptors
+  and `frame-release.json`. The App embeds the same frame digest.
+- `frames/<revision>/` is the trusted static tree. Retain it separately for
+  every reachable release. Never serve its HTML via the App asset handler.
+- `inventory.json` binds the source commit, shared package ranges, App files
+  and current frame files by SHA-256. Verification ignores older sibling
+  revisions. Only use the revision listed in the verified inventory.
+
+The Design-specific platform packer can also consume the original
+`.tmp/od-platform-shell/` layout from the same run. It copies the frame
+descriptor into the module before packing. A job collecting only `dist/`
+still needs the separate frame tree for delivery.
+
+The `design-hosted.yml` workflow is opt-in via `ENABLE_DESIGN_HOSTED_BUILD`.
+It builds only on `cloud/main`, retains a unique artifact for 90 days subject
+to repository limits, and attests the inventory in a separate job. Verify
+the downloaded inventory before comparing the full tree with the reviewed
+checkout's verifier. Run from a trusted checkout with `SOURCE` set to the
+reviewed SHA and `HOSTED` pointing to the extracted artifact.
+
+```sh
+gh attestation verify "$HOSTED/inventory.json" --repo nexu-io/open-design \
+  --cert-identity https://github.com/nexu-io/open-design/.github/workflows/design-hosted.yml@refs/heads/cloud/main \
+  --source-ref refs/heads/cloud/main --source-digest "$SOURCE" --deny-self-hosted-runners \
+  --predicate-type https://slsa.dev/provenance/v1
+node packages/design/build/verify.ts "$HOSTED" "$SOURCE"
+```
+
+This provenance covers the Design build. The platform rebuilds the same
+commit, signs its own release descriptor and owns long-term archival.
+Do not retire an older frame when a CI artifact expires.
