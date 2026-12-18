@@ -47,15 +47,19 @@ function segment(raw: string): string {
 
 // The run record may contain credential bindings and leases. Never serialize it directly.
 function publicRun(run: PilotRunView, requestId: string): PilotRunView {
-  const { state, text, usage } = run;
+  const { state, text, usage, revision, versionId } = run;
   if (run.requestId !== requestId || !states.includes(state) ||
       (text !== undefined && typeof text !== 'string') ||
+      (revision !== undefined && (typeof revision !== 'string' || !/^[1-9]\d{0,18}$/.test(revision))) ||
+      (versionId !== undefined && !validId(versionId)) ||
       (usage !== undefined && (!usage || !Number.isFinite(usage.cost) || usage.cost < 0 ||
         ![usage.input, usage.output, usage.total].every(value => Number.isSafeInteger(value) && value >= 0)))) {
     throw new CloudError('SERVICE_UNAVAILABLE', 'Invalid Pilot response');
   }
   return { requestId, state, ...(text !== undefined && { text }),
     ...(state === 'failed' && run.reason === 'quota_exceeded' && { reason: run.reason }),
+    ...(state === 'completed' && revision !== undefined && { revision }),
+    ...(state === 'completed' && versionId !== undefined && { versionId }),
     ...(usage && { usage: { input: usage.input, output: usage.output, total: usage.total, cost: usage.cost } }) };
 }
 

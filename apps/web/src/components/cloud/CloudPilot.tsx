@@ -12,6 +12,19 @@ import styles from './CloudPilot.module.css';
 const PilotPanel = createContext<ReactNode>(null);
 export function CloudPilotSlot() { return useContext(PilotPanel); }
 
+export interface CloudPilotActions {
+  enabled: boolean;
+  busy: boolean;
+  sendPrompt(promptText: string): Promise<boolean>;
+}
+
+const PilotActionsContext = createContext<CloudPilotActions>({
+  enabled: false,
+  busy: false,
+  sendPrompt: async () => false,
+});
+export function useCloudPilotActions() { return useContext(PilotActionsContext); }
+
 const statuses = {
   queued: 'designs.status.queued', running: 'designs.status.running',
   completed: 'designs.status.succeeded', cancelled: 'designs.status.canceled', failed: 'designs.status.failed',
@@ -37,12 +50,13 @@ interface Props {
   enabled: boolean;
   client: PilotClient;
   project: Pick<DesignProjectSummary, 'projectId' | 'workspaceId' | 'projectMode' | 'capabilities'>;
+  onRunCompleted?: (run: DesignPilotRun) => void;
   children: ReactNode;
 }
 
 // The enclosing ProjectSession is keyed by workspace, member and project. File
 // and revision changes remount the document slot, never the request owner.
-export function CloudPilotSession({ client, project, enabled, children }: Props) {
+export function CloudPilotSession({ client, project, enabled, onRunCompleted, children }: Props) {
   const { projectId, workspaceId } = project;
   const key = enabled && client.workspaceMemberId && workspaceId === client.workspaceId && !cloudProjectAccess(project).viewerOnly
     ? 'od.pilot.v1:' + JSON.stringify([workspaceId, client.workspaceMemberId, projectId]) : null;
@@ -55,6 +69,8 @@ export function CloudPilotSession({ client, project, enabled, children }: Props)
   const [error, setError] = useState<'refresh' | 'denied' | 'failed' | 'quota'>();
   const operation = useRef<AbortController>();
   const timer = useRef<ReturnType<typeof setTimeout>>();
+  const onRunCompletedRef = useRef(onRunCompleted);
+  onRunCompletedRef.current = onRunCompleted;
   const active = run?.state === 'queued' || run?.state === 'running';
 
   useEffect(() => {
@@ -74,8 +90,8 @@ export function CloudPilotSession({ client, project, enabled, children }: Props)
     };
   }, [key, client]);
 
-  async function request(action: 'start' | 'read' | 'cancel', requestId: string, busyRetries = 0) {
-    if (!key) return;
+  async function request(action: 'start' | 'read' | 'cancel', requestId: string, busyRetries = 0, overrideText?: string): Promise<boolean> {
+    if (!key) return false;
     clearTimeout(timer.current);
     // A cancel supersedes an in-flight poll. Leaving the editor only stops
     // browser work; cancellation on the service requires an explicit action.
@@ -86,19 +102,24 @@ export function CloudPilotSession({ client, project, enabled, children }: Props)
     setPending(action === 'read' ? undefined : action);
     setError(undefined);
     if (action === 'start') remember(key, requestId);
+    const promptText = (overrideText ?? draft).trim();
     try {
       const next = await (action === 'start'
-        ? client.startPilotRun(projectId, { requestId, text: draft.trim() }, signal)
+        ? client.startPilotRun(projectId, { requestId, text: promptText }, signal)
         : action === 'cancel' ? client.cancelPilotRun(projectId, requestId, signal)
         : client.getPilotRun(projectId, requestId, signal));
-      if (signal.aborted) return;
+      if (signal.aborted) return false;
       setRun(next);
-      if (action === 'start') setDraft('');
+      if (action === 'start' && overrideText === undefined) setDraft('');
       if (next.state === 'queued' || next.state === 'running') {
         timer.current = setTimeout(() => void request('read', requestId), 1500);
-      } else remember(key);
+      } else {
+        remember(key);
+        if (next.state === 'completed') onRunCompletedRef.current?.(next);
+      }
+      return true;
     } catch (cause) {
-      if (signal.aborted) return;
+      if (signal.aborted) return false;
       const status = cause instanceof DesignCloudApiError ? cause.status : 0;
       if (status === 423 && busyRetries < 3) {
         // A busy start might already have dispatched. Read it back. A busy cancellation
@@ -115,16 +136,31 @@ export function CloudPilotSession({ client, project, enabled, children }: Props)
         setRun(previous => previous?.requestId === requestId ? previous : { requestId, state: 'queued' });
         setError('refresh');
       }
+      return false;
     } finally {
       if (!signal.aborted) setPending(undefined);
     }
   }
 
   const disabled = pending !== undefined || active || error === 'denied';
+  async function sendPrompt(promptText: string): Promise<boolean> {
+    const trimmed = promptText.trim();
+    if (!key || disabled || !trimmed || trimmed.includes('\0') || trimmed.length > 32768) return false;
+    setOpen(true);
+    setRun(undefined);
+    return request('start', crypto.randomUUID(), 0, trimmed);
+  }
+  const pilotActions: CloudPilotActions = {
+    enabled: Boolean(key),
+    busy: Boolean(key) && (pending !== undefined || active),
+    sendPrompt,
+  };
   const text = draft.trim();
   const canSend = !disabled && !!text && !text.includes('\0');
   const status = pending ? t('common.loading') : run && !error
-    ? run.state === 'failed' && run.reason === 'quota_exceeded' ? t('chat.amrBalanceGate.modelFunding') : t(statuses[run.state])
+    ? run.state === 'failed' && run.reason === 'quota_exceeded' ? t('chat.amrBalanceGate.modelFunding')
+      : run.state === 'completed' && run.revision ? `${t(statuses[run.state])} · v${run.revision}`
+      : t(statuses[run.state])
     : null;
   const content = key && <section className={styles.pilot}>
     <div className={styles.row}>
@@ -160,5 +196,7 @@ export function CloudPilotSession({ client, project, enabled, children }: Props)
       </form>
     </div>
   </section>;
-  return <PilotPanel.Provider value={content}>{children}</PilotPanel.Provider>;
+  return <PilotActionsContext.Provider value={pilotActions}>
+    <PilotPanel.Provider value={content}>{children}</PilotPanel.Provider>
+  </PilotActionsContext.Provider>;
 }
