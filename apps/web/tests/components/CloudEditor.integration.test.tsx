@@ -7,6 +7,7 @@ import { editorCopy } from '../../src/components/cloud/editor-copy';
 import { BrowserApp } from '../../src/App';
 import type { DesignProjectCapabilities, DesignProjectDetail } from '../../src/providers/design-cloud-client';
 import * as hosted from '../../src/platform/hosted-runtime';
+import { workspaceContextFixture } from '../helpers/workspace-context';
 import * as exportsApi from '../../src/runtime/exports';
 
 beforeAll(() => {
@@ -148,7 +149,16 @@ describe('standalone cloud editor', () => {
     const host: Partial<hosted.WorkbenchHost> = {
       apiPrefix: '', embedded: true, onSendToSuperAgent, onRequestHostSidebarCollapse, onToggleFullscreen,
       ...(mode === 'local' ? { theme: 'light' as const, registerFullscreenToggle } : { snapshot: () => snapshot }),
-      fetch: (input, init) => fetch(input, init), setLeaveGuard: vi.fn(),
+      fetch: async (input, init) => {
+        if (String(input).endsWith('/auth/session')) return Response.json({
+          authenticated: true, mode: 'oidc', credentialRevision: 'r1', pilotEnabled: true,
+        });
+        if (String(input).endsWith('/workspace/context')) return Response.json({
+          context: workspaceContextFixture({ workspaceId: 'w', workspaceMemberId: 'm' }),
+        });
+        return fetch(input, init);
+      },
+      setLeaveGuard: vi.fn(),
       subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     };
     vi.spyOn(hosted, 'workbenchHost').mockReturnValue(host as hosted.WorkbenchHost);
@@ -383,8 +393,12 @@ describe('standalone cloud editor', () => {
     window.history.replaceState(null, '', '/projects');
     let attempts = 0;
     const fetch = async (path: string) => {
-      if (path.endsWith('/auth/session')) return Response.json({ authenticated: true, mode: 'dev' });
-      if (path.endsWith('/workspace/context')) return Response.json({ context: { workspaceId: 'w' } });
+      if (path.endsWith('/auth/session')) return Response.json({
+        authenticated: true, mode: 'oidc', credentialRevision: 'r1',
+      });
+      if (path.endsWith('/workspace/context')) return Response.json({
+        context: workspaceContextFixture({ workspaceId: 'w', workspaceMemberId: 'm' }),
+      });
       if (path.endsWith('/templates')) return ++attempts === 1 ? new Response(null, { status: 503 })
         : Response.json([{ templateId: 'portfolio', title: 'Portfolio' }]);
       return Response.json([]);

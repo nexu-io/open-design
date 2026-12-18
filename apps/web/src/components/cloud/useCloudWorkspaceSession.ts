@@ -80,7 +80,7 @@ export function useCloudWorkspaceSession(options: { shouldHoldRevokedWorkspace?:
     if (!value || value.session.mode !== 'oidc') return;
     const { session: { credentialRevision: revision }, context } = value;
     if (!context) { clearAccount(); return; }
-    if (!revision || !context.workspaceMemberId) return;
+    if (workbenchHost() || !revision || !context.workspaceMemberId) return;
     try {
       const { workspaceId, workspaceMemberId } = context;
       sessionStorage.setItem(selectionKey, JSON.stringify({ revision, workspaceId, workspaceMemberId }));
@@ -94,7 +94,7 @@ export function useCloudWorkspaceSession(options: { shouldHoldRevokedWorkspace?:
       const session: Session | null = await getDesignAuthSession();
       if (generation !== epoch.current) return;
       if (!session) {
-        if (cloud.current) throw new Error('Cloud session unavailable');
+        if (workbenchHost() || cloud.current) throw new Error('Cloud session unavailable');
         publish(null);
         return;
       }
@@ -106,7 +106,10 @@ export function useCloudWorkspaceSession(options: { shouldHoldRevokedWorkspace?:
         setRuntime(undefined);
         current.current = undefined;
       }
-      const selected = revision ? current.current?.context ?? restore(revision) : undefined;
+      // The shell selects the active workspace. Never restore a standalone
+      // tab choice or substitute a personal workspace after a denial.
+      const hosted = !!workbenchHost();
+      const selected = revision ? current.current?.context ?? (hosted ? undefined : restore(revision)) : undefined;
       let context: WorkspaceCollabContext | null;
       try {
         context = await verify(selected);
@@ -120,6 +123,10 @@ export function useCloudWorkspaceSession(options: { shouldHoldRevokedWorkspace?:
           return;
         }
         // A removed membership can invalidate even the session's restart default.
+        if (hosted) {
+          publish({ session, context: null });
+          return;
+        }
         setRecovering(true);
         publish({ session, context: null }, true);
         const personal = (await cloudDirectory()).find(row => row.workspaceType === 'personal');
@@ -130,7 +137,9 @@ export function useCloudWorkspaceSession(options: { shouldHoldRevokedWorkspace?:
         context = await verify(personal);
       }
       if (generation !== epoch.current) return;
-      if (revision && (!context?.workspaceMemberId || context.memberStatus !== 'active')) {
+      if (revision && (!context?.workspaceMemberId || context.memberStatus !== 'active'
+        || (hosted && (!context.workspaceId?.trim() || !context.workspaceMemberId.trim()
+          || context.lifecycleState === 'deleted' || context.lifecycleState === 'deleting')))) {
         publish({ session, context: null });
         return;
       }
@@ -163,7 +172,7 @@ export function useCloudWorkspaceSession(options: { shouldHoldRevokedWorkspace?:
     window.addEventListener('focus', onFocus);
     window.addEventListener('pageshow', onFocus);
     document.addEventListener('visibilitychange', onFocus);
-    window.addEventListener('storage', onStorage);
+    if (!workbenchHost()) window.addEventListener('storage', onStorage);
     return () => {
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('pageshow', onFocus);
