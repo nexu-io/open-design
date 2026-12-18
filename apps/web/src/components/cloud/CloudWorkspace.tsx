@@ -465,6 +465,8 @@ function ProjectSession({
   const current = { ...project, visibility: visibility ?? project.visibility, capabilities: state.capabilities ?? project.capabilities,
     projectMode: state.projectMode ?? project.projectMode };
   return <CloudPilotSession enabled={pilotEnabled} client={client} project={current}
+    hasUnsavedChanges={state.hasUnsavedChanges}
+    onDiscardUnsaved={() => controller.setDirty(false)}
     onRunCompleted={() => { void controller.pollNow(); }}>
     <CloudProjectSessionBody controller={controller} state={state} fileName={activeFile}
       onSelectFile={setActiveFile} source={showSource} onSourceChange={setShowSource}

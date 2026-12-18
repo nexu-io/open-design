@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { CloudPilotSession, CloudPilotSlot, useCloudPilotActions } from '../../../src/components/cloud/CloudPilot';
 import { I18nProvider, tForLanguageTag } from '../../../src/i18n';
@@ -252,4 +252,34 @@ it('dispatches annotation handoff prompts directly into Pilot, shows committed r
   expect(screen.getByText('Applied annotation changes')).toBeTruthy();
   expect(screen.getByText('Completed · v3')).toBeTruthy();
   expect(onRunCompleted).toHaveBeenCalledWith(expect.objectContaining({ state: 'completed', revision: '3', versionId: 'v3' }));
+});
+
+it('intercepts Pilot prompt submission when visual/code edits are unsaved (OPEND-7753)', async () => {
+  const client = api();
+  client.startPilotRun.mockResolvedValue({ requestId: 'r', state: 'completed', text: 'Done', revision: '2' });
+  const onDiscardUnsaved = vi.fn();
+  const project = {
+    projectId: 'p', workspaceId: client.workspaceId, projectMode: 'editable' as const,
+    capabilities: { canWrite: true, canComment: true, canFork: true, canRestoreVersion: false, canExport: true,
+      canPublish: true, canStopShare: true, canManageProject: true },
+  };
+  render(<I18nProvider initial="zh-CN">
+    <CloudPilotSession enabled client={client} project={project} hasUnsavedChanges onDiscardUnsaved={onDiscardUnsaved}>
+      <CloudPilotSlot />
+    </CloudPilotSession>
+  </I18nProvider>);
+
+  fireEvent.click(screen.getByRole('button', { name: /AI ·/ }));
+  const input = screen.getByRole('textbox');
+  fireEvent.change(input, { target: { value: '调整配色' } });
+  fireEvent.click(screen.getByRole('button', { name: '发送' }));
+
+  expect(screen.getByTestId('pilot-unsaved-guard')).toBeTruthy();
+  expect(client.startPilotRun).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: '放弃修改并发送' }));
+  expect(onDiscardUnsaved).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(client.startPilotRun).toHaveBeenCalledWith(
+    'p', { requestId: expect.any(String), text: '调整配色' }, expect.any(AbortSignal),
+  ));
 });

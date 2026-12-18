@@ -50,20 +50,25 @@ interface Props {
   enabled: boolean;
   client: PilotClient;
   project: Pick<DesignProjectSummary, 'projectId' | 'workspaceId' | 'projectMode' | 'capabilities'>;
+  hasUnsavedChanges?: boolean;
+  onDiscardUnsaved?: () => void;
   onRunCompleted?: (run: DesignPilotRun) => void;
   children: ReactNode;
 }
 
 // The enclosing ProjectSession is keyed by workspace, member and project. File
 // and revision changes remount the document slot, never the request owner.
-export function CloudPilotSession({ client, project, enabled, onRunCompleted, children }: Props) {
+export function CloudPilotSession({
+  client, project, enabled, hasUnsavedChanges = false, onDiscardUnsaved, onRunCompleted, children,
+}: Props) {
   const { projectId, workspaceId } = project;
   const key = enabled && client.workspaceMemberId && workspaceId === client.workspaceId && !cloudProjectAccess(project).viewerOnly
     ? 'od.pilot.v1:' + JSON.stringify([workspaceId, client.workspaceMemberId, projectId]) : null;
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const panelId = useId();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
+  const [pendingPrompt, setPendingPrompt] = useState<{ text: string; fromComposer: boolean } | null>(null);
   const [run, setRun] = useState<DesignPilotRun>();
   const [pending, setPending] = useState<'start' | 'cancel'>();
   const [error, setError] = useState<'refresh' | 'denied' | 'failed' | 'quota'>();
@@ -72,6 +77,10 @@ export function CloudPilotSession({ client, project, enabled, onRunCompleted, ch
   const onRunCompletedRef = useRef(onRunCompleted);
   onRunCompletedRef.current = onRunCompleted;
   const active = run?.state === 'queued' || run?.state === 'running';
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) setPendingPrompt(null);
+  }, [hasUnsavedChanges]);
 
   useEffect(() => {
     setDraft('');
@@ -147,14 +156,40 @@ export function CloudPilotSession({ client, project, enabled, onRunCompleted, ch
     const trimmed = promptText.trim();
     if (!key || disabled || !trimmed || trimmed.includes('\0') || trimmed.length > 32768) return false;
     setOpen(true);
+    if (hasUnsavedChanges) {
+      setPendingPrompt({ text: trimmed, fromComposer: false });
+      return false;
+    }
     setRun(undefined);
     return request('start', crypto.randomUUID(), 0, trimmed);
+  }
+  function submitComposer() {
+    if (!canSend) return;
+    if (hasUnsavedChanges) {
+      setPendingPrompt({ text, fromComposer: true });
+      return;
+    }
+    setRun(undefined);
+    void request('start', crypto.randomUUID());
+  }
+  function confirmDiscardAndSend() {
+    if (!pendingPrompt) return;
+    const queued = pendingPrompt;
+    setPendingPrompt(null);
+    onDiscardUnsaved?.();
+    setRun(undefined);
+    if (queued.fromComposer) {
+      void request('start', crypto.randomUUID());
+    } else {
+      void request('start', crypto.randomUUID(), 0, queued.text);
+    }
   }
   const pilotActions: CloudPilotActions = {
     enabled: Boolean(key),
     busy: Boolean(key) && (pending !== undefined || active),
     sendPrompt,
   };
+  const isZh = locale === 'zh-CN' || locale === 'zh-TW';
   const text = draft.trim();
   const canSend = !disabled && !!text && !text.includes('\0');
   const status = pending ? t('common.loading') : run && !error
@@ -173,6 +208,19 @@ export function CloudPilotSession({ client, project, enabled, onRunCompleted, ch
       </Button>}
     </div>
     <div id={panelId} hidden={!open}>
+      {pendingPrompt && <div role="alert" className={styles.unsavedGuard} data-testid="pilot-unsaved-guard">
+        <p>{isZh
+          ? '画布有未保存的修改，直接发给 AI 可能会覆盖这些修改。请先保存，或放弃修改后继续。'
+          : 'You have unsaved edits. Sending to AI may overwrite them. Save first, or discard and continue.'}</p>
+        <div className={styles.row}>
+          <Button type="button" size="xs" variant="secondary" onClick={() => setPendingPrompt(null)}>
+            {isZh ? '取消（先去保存）' : 'Cancel (save first)'}
+          </Button>
+          <Button type="button" size="xs" variant="primary" onClick={confirmDiscardAndSend}>
+            {isZh ? '放弃修改并发送' : 'Discard & send'}
+          </Button>
+        </div>
+      </div>}
       {run?.text && <div className={styles.reply} dir="auto">{run.text}</div>}
       {error && <div role="alert" className={styles.row}>
         {error === 'denied' ? t('chat.runError.title.readOnlyAccess')
@@ -184,9 +232,7 @@ export function CloudPilotSession({ client, project, enabled, onRunCompleted, ch
       </div>}
       <form className={styles.prompt} onSubmit={event => {
         event.preventDefault();
-        if (!canSend) return;
-        setRun(undefined);
-        void request('start', crypto.randomUUID());
+        submitComposer();
       }}>
         <Textarea rows={2} dir="auto" maxLength={32768} value={draft} disabled={disabled}
           aria-label={t('chat.mode.chat.title')} placeholder={t('chat.mode.chat.label') + '…'}
