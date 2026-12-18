@@ -5,7 +5,7 @@ import { stopPublicationOnProjectMove } from '../share/publication.js';
 import type { CollabDeps, ProjectRef } from './projects.js';
 
 type MoveInput = ProjectRef & { destinationWorkspaceId: unknown; requestId: unknown };
-type MoveDeps = Pick<CollabDeps, 'db' | 'authorizeDesign'>;
+type MoveDeps = Pick<CollabDeps, 'db' | 'authorizeDesign' | 'presence'>;
 
 function missing(): never {
   throw new CloudError('PROJECT_NOT_FOUND', 'Project not found');
@@ -19,14 +19,14 @@ async function receipt(tx: Queryable, projectId: string, requestId: string) {
 }
 
 /** Move the ownership binding only. Versions and comments stay attached to the same project ID. */
-export async function moveProject({ db, authorizeDesign }: MoveDeps, input: MoveInput) {
+export async function moveProject({ db, authorizeDesign, presence }: MoveDeps, input: MoveInput) {
   const { projectId, workspaceId, destinationWorkspaceId, requestId } = input;
   if (!validId(projectId) || !validId(workspaceId) || !validId(destinationWorkspaceId) ||
       !validId(requestId) || requestId.length > 256 || workspaceId === destinationWorkspaceId) {
     throw new CloudError('INVALID_ARGUMENT', 'Invalid project move');
   }
   const { context: actor } = await authorizeDesign({ operation: 'workspace.read', workspaceId });
-  return db.withTransaction(async tx => {
+  const result = await db.withTransaction(async tx => {
     const [row] = (await tx.query<DesignProjectRecord>(
       `SELECT * FROM design_projects WHERE project_id = $1 AND owner_app_user_id = $2
        AND workspace_id IN ($3, $4) AND deleted_at IS NULL FOR UPDATE`,
@@ -102,4 +102,6 @@ export async function moveProject({ db, authorizeDesign }: MoveDeps, input: Move
     );
     return { projectId, workspaceId: destinationWorkspaceId, visibility, idempotentReplay: false };
   });
+  if (actor.workspaceType === 'team' && !result.idempotentReplay) await presence?.clear(input);
+  return result;
 }

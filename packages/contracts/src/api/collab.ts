@@ -94,6 +94,15 @@ export interface CollabPresenceMember {
   heartbeatAt?: string;
 }
 
+/** Stable cloud /state projection. Lease timestamps stay in the presence store. */
+export interface DesignActiveViewer {
+  memberId: string;
+  displayName: string;
+  role: CollabMemberRole;
+  avatarUrl?: string | null;
+  filePath?: string | null;
+}
+
 /** GET /api/projects/:id/presence and the heartbeat response body. */
 export interface CollabPresenceResponse {
   present: CollabPresenceMember[];

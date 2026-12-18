@@ -126,6 +126,8 @@ describe('workspace and project requests', () => {
       { workspaceId, visibility: 'private' }],
     ['fork', () => client.forkProject(id, fork), project + '/fork', 'POST', { workspaceId, ...fork }],
     ['state', () => client.getProjectState(id), project + '/state' + scope, 'GET'],
+    ['viewing', () => client.getProjectState(id, undefined, 'a b/#.html'), project + '/state' + scope + '&filePath=a+b%2F%23.html', 'GET'],
+    ['oversized', () => client.getProjectState(id, undefined, 'x'.repeat(513)), project + '/state' + scope, 'GET'],
     ['versions', () => client.listVersions(id), project + '/versions' + scope, 'GET'],
     ['snapshot', () => client.saveSnapshot(id, snapshot), project + '/snapshot', 'POST', { workspaceId, ...snapshot }],
     ['restore', () => client.restoreVersion(id, 'v/1', restore), project + '/versions/v%2F1/restore', 'POST',

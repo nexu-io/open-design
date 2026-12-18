@@ -1,3 +1,4 @@
+import { viewer, type PresenceStore } from '../collab/presence.js';
 import { randomUUID } from 'node:crypto';
 import { computeProjectCapabilities, type AuthorizeDesign } from '../contracts/auth.js';
 import { CloudError } from '../contracts/errors.js';
@@ -9,6 +10,7 @@ import { guardOtherWrite } from './mcp-requests.js';
 
 export interface WriteDeps {
   db: TransactionalDb;
+  presence?: PresenceStore | undefined;
   // Bound to the originating actor, including for Pilot completion callbacks.
   authorize: AuthorizeDesign;
   shelf: Pick<ShelfClient, 'commit' | 'listFiles'>;
@@ -53,7 +55,8 @@ function access(row: AccessRow) {
 }
 
 export async function getProjectPollingState(
-  { db, authorize }: Pick<WriteDeps, 'db' | 'authorize'>, { workspaceId, projectId }: ProjectInput,
+  { db, authorize, presence }: Pick<WriteDeps, 'db' | 'authorize' | 'presence'>,
+  { workspaceId, projectId, filePath }: ProjectInput & { filePath?: string | null },
 ) {
   type State = AccessRow & Pick<DesignProjectRecord, 'head_revision' | 'current_version_id' | 'updated_at'> &
     { version_count: string; open_comment_count: string };
@@ -67,7 +70,21 @@ export async function getProjectPollingState(
   const project = access(row);
   const { context } = await authorize({ operation: 'project.read', workspaceId, project });
   requireProject(row, context.workspaceId);
+  let activeViewers;
+  if (presence && context.workspaceType === 'team' && project.visibility === 'team') {
+    try {
+      // Authorization can wait on AMR. Serialize the short lease write with
+      // visibility, trash and move updates so a stale poll cannot undo DEL.
+      activeViewers = await db.withTransaction(async tx => {
+        const current = await tx.query(`SELECT 1 FROM design_projects
+          WHERE project_id = $1 AND workspace_id = $2 AND visibility = 'team'
+            AND deleted_at IS NULL FOR SHARE`, [projectId, workspaceId]);
+        if (current.rows.length) return presence.touch({ workspaceId, projectId }, viewer(context, filePath));
+      });
+    } catch { console.warn('Presence unavailable'); }
+  }
   return {
+    ...(activeViewers && { activeViewers }),
     projectId, headRevision: row.head_revision, currentVersionId: row.current_version_id,
     updatedAt: row.updated_at.toISOString(), versionCount: Number(row.version_count),
     openCommentCount: Number(row.open_comment_count), capabilities: computeProjectCapabilities(context, project),

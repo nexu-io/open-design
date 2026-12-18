@@ -5,7 +5,7 @@ import type { DesignProjectRecord } from '../db/types.js';
 import { stopPublicationOnProjectMove } from '../share/publication.js';
 import type { CollabDeps, ProjectRef } from './projects.js';
 
-type TrashDeps = Pick<CollabDeps, 'db' | 'authorizeDesign'>;
+type TrashDeps = Pick<CollabDeps, 'db' | 'authorizeDesign' | 'presence'>;
 type TrashCommand = ProjectRef & { action: 'trash' | 'restore' | 'delete'; deletedAt?: unknown };
 type TrashRow = Pick<DesignProjectRecord, 'project_id' | 'owner_member_id' | 'project_mode' | 'visibility' | 'title'>;
 
@@ -49,7 +49,7 @@ export async function changeProjectTrash(deps: TrashDeps, input: TrashCommand) {
   const actor = await owner(deps, workspaceId);
   const params = [workspaceId, actor.appUserId, actor.workspaceMemberId, projectId];
   const where = `${owned} AND project_id = $4`;
-  return deps.db.withTransaction(async tx => {
+  const result = await deps.db.withTransaction(async tx => {
     const [row] = (await tx.query<TrashRow & { trash_stamp: string | null }>(
       `SELECT ${fields} FROM design_projects WHERE ${where} FOR UPDATE`, params,
     )).rows;
@@ -91,4 +91,6 @@ export async function changeProjectTrash(deps: TrashDeps, input: TrashCommand) {
     }
     return { projectId, workspaceId, action, deletedAt: null };
   });
+  if (actor.workspaceType === 'team' && action === 'trash') await deps.presence?.clear(input);
+  return result;
 }
