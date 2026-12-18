@@ -22,7 +22,12 @@ const server = createApp(
   observability,
 );
 server.listen(port, host, () => {
-  observability.lens.log('info', 'cloud_api_listening', { host, port });
+  observability.lens.log('info', 'cloud_api_listening', {
+    host,
+    port,
+    tracert_enabled: observability.tracertEnabled,
+    sentry_enabled: observability.sentryEnabled,
+  });
 });
 metrics?.server.listen(metrics.port, metrics.host, () => {
   observability.lens.log('info', 'cloud_api_metrics_listening', { host: metrics.host, port: metrics.port });
@@ -53,5 +58,32 @@ function shutdown(signal: NodeJS.Signals) {
     metrics?.server.closeAllConnections();
   }, 5000).unref();
 }
+let fatalExiting = false;
+function fatalShutdown(mechanism: 'uncaughtException' | 'unhandledRejection', error: unknown) {
+  if (fatalExiting) return;
+  fatalExiting = true;
+  closing = true;
+  process.exitCode = 1;
+  try {
+    observability.captureError(error, {
+      area: 'process',
+      level: 'fatal',
+      tags: { mechanism },
+    });
+  } catch {
+    // Ignore secondary telemetry failures while tearing down a fatal process error.
+  }
+  if (server.listening) server.close();
+  if (metrics?.server.listening) metrics.server.close();
+  const hardExit = setTimeout(() => process.exit(1), 2500);
+  hardExit.unref();
+  void observability.shutdown(2000).finally(() => {
+    clearTimeout(hardExit);
+    process.exit(1);
+  });
+}
+
 process.once('SIGTERM', () => shutdown('SIGTERM'));
 process.once('SIGINT', () => shutdown('SIGINT'));
+process.on('unhandledRejection', reason => fatalShutdown('unhandledRejection', reason));
+process.on('uncaughtException', error => fatalShutdown('uncaughtException', error));

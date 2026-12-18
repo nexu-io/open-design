@@ -15,6 +15,7 @@
     "@aws-sdk/client-s3": "3.1050.0",
     "@modelcontextprotocol/sdk": "1.29.0",
     "@powerformer/lens": "0.1.7",
+    "@sentry/node": "11.28.0",
     "ioredis": "5.10.0",
     "jose": "6.2.3",
     "pg": "8.20.0",

@@ -192,5 +192,10 @@ export interface AnalyticsConfigResponse {
   key: string | null;
   host: string | null;
   installationId?: string | null;
+  /**
+   * `'daemon'` (default when omitted): browser waits up to 60s for daemon-issued `installationId`.
+   * `'browser'`: browser owns its anonymous identity locally (cloud mode) and skips the daemon hold.
+   */
+  identityMode?: 'daemon' | 'browser';
   inputAggregation?: import('./input-aggregation.js').InputAggregationTrial | null;
 }

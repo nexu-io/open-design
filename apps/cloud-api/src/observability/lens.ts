@@ -3,7 +3,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import * as promClient from 'prom-client';
-import type { CaptureErrorContext } from '@powerformer/lens';
+import type { CaptureErrorContext, PrimitiveTagValue } from '@powerformer/lens';
 import {
   createNodeLens,
   createPromClientAdapter,
@@ -12,6 +12,23 @@ import {
   type PromClientLike,
   type StructuredLogEntry,
 } from '@powerformer/lens/node';
+import {
+  readCloudAnalyticsConfig,
+  type CloudAnalyticsConfigResponse,
+  type CloudWebLensPublicConfig,
+} from './analytics-config.js';
+import {
+  firstNonEmpty,
+  isSensitiveKey,
+  sanitizeSensitiveRecord,
+  sanitizeSensitiveText,
+  scrubCloudApiText,
+} from './sanitize.js';
+import { createCloudSentryReporter, type CloudSentryTransport } from './sentry.js';
+import { createCloudTracertTracker } from './tracert.js';
+
+export { scrubCloudApiText, readCloudAnalyticsConfig };
+export type { CloudAnalyticsConfigResponse, CloudWebLensPublicConfig };
 
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version?: string };
 
@@ -24,6 +41,7 @@ const ALLOWED_HTTP_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DE
 const STATIC_EXACT_ROUTES = new Set([
   '/api/health/live',
   '/api/health/ready',
+  '/api/analytics/config',
   '/metrics',
   '/api/design/templates',
   '/api/design/trash',
@@ -52,20 +70,8 @@ const STATIC_EXACT_ROUTES = new Set([
   '/auth/me',
 ]);
 
-/**
- * Redacts cloud-api specific secrets that generic SDK scrubbers may miss:
- * K8s postgres/redis connection URIs (including dotless service hostnames),
- * 5-part `alg: "dir"` JWE capability tokens, `/private/<token>` paths,
- * Pilot `amr-grant-*` bearer tokens, and AWS STS `ASIA*` keys.
- */
-export function scrubCloudApiText(raw: string): string {
-  return raw
-    .replace(/\b(postgres(?:ql)?|rediss?):\/\/[^@\s"'<>]+@/gi, '$1://[redacted]@')
-    .replace(/\beyJ[\w-]+\.[\w-]*\.[\w-]+\.[\w-]+\.[\w-]+\b/g, '[redacted jwe]')
-    .replace(/\/private\/[^\s"'<>?#]+/g, '/private/[redacted]')
-    .replace(/\bamr-grant-[A-Za-z0-9_-]+\b/g, '[redacted grant]')
-    .replace(/\bASIA[A-Z0-9]{16}\b/g, '[redacted aws key]');
-}
+const SCOPE_ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/;
+const SAFE_ERROR_CODE_PATTERN = /^[A-Za-z0-9_.-]{1,64}$/;
 
 function normalizeHttpMethod(rawMethod: string | undefined): string {
   const upper = (rawMethod || 'GET').toUpperCase();
@@ -182,8 +188,8 @@ export function parseOtlpHeaders(raw: string | undefined): Record<string, string
 }
 
 function parseSampleRate(env: NodeJS.ProcessEnv): number {
-  const raw = env.LENS_OTLP_SAMPLE_RATE ?? env.OTEL_TRACES_SAMPLER_ARG;
-  if (!raw?.trim()) return 1;
+  const raw = firstNonEmpty(env.LENS_OTLP_SAMPLE_RATE, env.OTEL_TRACES_SAMPLER_ARG);
+  if (!raw) return 1;
   const parsed = Number(raw);
   return Number.isFinite(parsed) ? Math.min(1, Math.max(0, parsed)) : 1;
 }
@@ -205,27 +211,66 @@ function extractMetricsToken(req: IncomingMessage): string | undefined {
   return undefined;
 }
 
-function toSafeError(error: unknown, safeMessage?: string): Error {
+function toSafeError(
+  error: unknown,
+  safeMessage?: string,
+  depth = 0,
+  seen: WeakSet<object> = new WeakSet(),
+): Error {
   if (safeMessage) {
     const safe = new Error(safeMessage);
-    safe.name = error instanceof Error && error.name ? error.name : 'Error';
+    safe.name = 'Error';
     delete safe.stack;
     return safe;
   }
   if (error instanceof Error) {
-    const cloned = new Error(scrubCloudApiText(error.message || ''));
-    cloned.name = error.name || 'Error';
+    const cloned = new Error(sanitizeSensitiveText(error.message || ''));
+    cloned.name = sanitizeSensitiveText(error.name || 'Error');
     if (error.stack) {
-      cloned.stack = scrubCloudApiText(error.stack);
+      cloned.stack = sanitizeSensitiveText(error.stack);
     } else {
       delete cloned.stack;
     }
+    if (depth < 4 && 'cause' in error && error.cause !== undefined) {
+      seen.add(error);
+      if (typeof error.cause !== 'object' || error.cause === null || !seen.has(error.cause)) {
+        cloned.cause = toSafeError(error.cause, undefined, depth + 1, seen);
+      }
+    }
     return cloned;
   }
-  const fallback = new Error(scrubCloudApiText(typeof error === 'string' ? error : String(error)));
+  let fallbackText: string;
+  if (typeof error === 'string') {
+    fallbackText = error;
+  } else {
+    try {
+      fallbackText = String(error);
+    } catch {
+      fallbackText = '[unprintable error]';
+    }
+  }
+  const fallback = new Error(sanitizeSensitiveText(fallbackText));
   fallback.name = 'UnknownError';
   delete fallback.stack;
   return fallback;
+}
+
+function sanitizeTags(
+  raw: Record<string, PrimitiveTagValue> | undefined,
+  errorCode: string | undefined,
+): Record<string, PrimitiveTagValue> | undefined {
+  if (!raw && !errorCode) return undefined;
+  const out: Record<string, PrimitiveTagValue> = {};
+  if (raw) {
+    for (const [key, value] of Object.entries(raw)) {
+      if (isSensitiveKey(key)) continue;
+      out[key] = typeof value === 'string' ? sanitizeSensitiveText(value) : value;
+    }
+  }
+  if (errorCode) {
+    out.error_code = errorCode;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 export interface SafeCaptureOptions {
@@ -244,6 +289,12 @@ export interface CloudObservabilityOptions {
   readonly otlpFetch?: typeof fetch;
   /** Optional flush interval override for OTLP trace exporter. */
   readonly otlpFlushIntervalMs?: number;
+  /** Optional custom fetch implementation for Tracert node ingestion tests. */
+  readonly tracertFetch?: typeof fetch;
+  /** Optional flush interval override for Tracert batch transport. */
+  readonly tracertFlushIntervalMs?: number;
+  /** Optional custom Sentry transport factory for unit/integration tests. */
+  readonly sentryTransport?: CloudSentryTransport;
   /** Optional token override for inline `/metrics` auth (min 16 bytes). */
   readonly metricsToken?: string;
 }
@@ -251,12 +302,16 @@ export interface CloudObservabilityOptions {
 export interface CloudObservability {
   readonly lens: NodeLensClient;
   readonly registry: promClient.Registry;
+  readonly tracertEnabled: boolean;
+  readonly sentryEnabled: boolean;
   createFetch(options?: NodePropagatingFetchOptions): typeof fetch;
   captureError(error: unknown, context?: CaptureErrorContext, options?: SafeCaptureOptions): void;
+  getAnalyticsConfig(): CloudAnalyticsConfigResponse;
   renderMetrics(): Promise<{ contentType: string; body: string }>;
   canServeInlineMetrics(req: IncomingMessage): boolean;
   instrument(req: IncomingMessage, res: ServerResponse, run: () => Promise<unknown> | unknown): void;
   createMetricsServer(env?: NodeJS.ProcessEnv): { server: Server; host: string; port: number } | undefined;
+  flush(timeoutMs?: number): Promise<{ ok: boolean }>;
   shutdown(timeoutMs?: number): Promise<{ ok: boolean }>;
 }
 
@@ -269,22 +324,54 @@ export function createCloudObservability(
     promClient.collectDefaultMetrics({ register: registry, prefix: `${METRIC_PREFIX}_` });
   }
 
-  const app = env.LENS_APP_NAME?.trim() || 'open-design-cloud-api';
-  const environment = env.LENS_ENVIRONMENT?.trim() || env.NODE_ENV?.trim() || 'production';
-  const release = env.LENS_RELEASE?.trim() || env.APP_VERSION?.trim() || pkg.version;
+  const app = firstNonEmpty(env.LENS_APP_NAME) ?? 'open-design-cloud-api';
+  const environment = firstNonEmpty(env.LENS_ENVIRONMENT, env.NODE_ENV) ?? 'production';
+  const release = firstNonEmpty(env.LENS_RELEASE, env.APP_VERSION) ?? pkg.version;
+  const rawScopeId = firstNonEmpty(env.LENS_SCOPE_ID, env.TRACERT_SCOPE_ID);
+  const scopeId = rawScopeId && SCOPE_ID_PATTERN.test(rawScopeId) ? rawScopeId : undefined;
+  const scopeIdInvalid = Boolean(rawScopeId && !scopeId);
   const tracesEndpoint = resolveOtlpTracesEndpoint(env);
   const otlpHeaders = parseOtlpHeaders(env.OTEL_EXPORTER_OTLP_HEADERS);
   const sampleRate = parseSampleRate(env);
   const accessLogs = options.accessLogs ?? env.LENS_ACCESS_LOG !== 'false';
-  const rawMetricsToken = (options.metricsToken ?? env.METRICS_TOKEN)?.trim();
+  const rawMetricsToken = firstNonEmpty(options.metricsToken, env.METRICS_TOKEN);
   const metricsTokenTooShort = Boolean(rawMetricsToken && Buffer.byteLength(rawMetricsToken) < MIN_METRICS_TOKEN_BYTES);
   const metricsToken = rawMetricsToken && !metricsTokenTooShort ? rawMetricsToken : undefined;
 
+  const configWarnings: string[] = [];
+  if (scopeIdInvalid) {
+    configWarnings.push('invalid_scope_id');
+  }
+  const analyticsConfig = readCloudAnalyticsConfig(env, {
+    ...(release && { release }),
+    onConfigWarning: reason => configWarnings.push(reason),
+  });
   let lensRef: NodeLensClient | undefined;
+  const tracertHandle = createCloudTracertTracker(env, {
+    environment,
+    ...(release && { release }),
+    ...(scopeId && { scopeId }),
+    ...(scopeIdInvalid && { scopeIdInvalid: true }),
+    ...(options.tracertFetch && { fetchImpl: options.tracertFetch }),
+    ...(options.tracertFlushIntervalMs !== undefined && { flushIntervalMs: options.tracertFlushIntervalMs }),
+    onConfigWarning: reason => configWarnings.push(reason),
+    onEventDropped: reason => lensRef?.log('warn', 'tracert_event_dropped', { reason }),
+  });
+  const sentryReporter = createCloudSentryReporter(env, {
+    app,
+    environment,
+    ...(release && { release }),
+    ...(scopeId && { scopeId }),
+    ...(options.sentryTransport && { transport: options.sentryTransport }),
+    onConfigWarning: reason => configWarnings.push(reason),
+  });
+
   const lens = createNodeLens({
     app,
     environment,
     ...(release && { release }),
+    ...(scopeId && { scopeId }),
+    ...(tracertHandle && { tracker: tracertHandle.tracker }),
     prometheus: createPromClientAdapter(promClient as unknown as PromClientLike, {
       register: registry,
       prefix: METRIC_PREFIX,
@@ -299,9 +386,17 @@ export function createCloudObservability(
         ...(options.otlpFetch && { fetchImpl: options.otlpFetch }),
         onError(error) {
           lensRef?.log('warn', 'otlp_export_failed', {
-            reason: scrubCloudApiText(error instanceof Error ? error.message : 'export_error'),
+            reason: sanitizeSensitiveText(error instanceof Error ? error.message : 'export_error'),
           });
         },
+      },
+    }),
+    ...(sentryReporter && {
+      onShutdown: async timeoutMs => {
+        const closed = await sentryReporter.close(timeoutMs);
+        if (!closed) {
+          throw new Error('sentry_shutdown_timeout');
+        }
       },
     }),
     ...(options.logSink && { logSink: options.logSink }),
@@ -311,19 +406,50 @@ export function createCloudObservability(
   if (metricsTokenTooShort) {
     lens.log('warn', 'metrics_token_too_short', { min_bytes: MIN_METRICS_TOKEN_BYTES });
   }
+  for (const reason of configWarnings) {
+    lens.log('warn', 'observability_config_warning', { reason });
+  }
 
   const middleware = lens.httpMiddleware();
+  let shutdownPromise: Promise<{ ok: boolean }> | undefined;
 
   function captureError(error: unknown, context?: CaptureErrorContext, captureOptions?: SafeCaptureOptions): void {
     const safeError = toSafeError(error, captureOptions?.safeMessage);
-    const errorCode = error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
-      ? error.code
-      : undefined;
-    const mergedTags = errorCode ? { ...context?.tags, error_code: errorCode } : context?.tags;
-    lens.captureError(safeError, {
-      ...context,
-      ...(mergedTags && { tags: mergedTags }),
-    });
+    const rawCode =
+      error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
+        ? error.code.trim()
+        : undefined;
+    const errorCode =
+      rawCode && SAFE_ERROR_CODE_PATTERN.test(rawCode) && sanitizeSensitiveText(rawCode) === rawCode
+        ? rawCode
+        : undefined;
+    const safeTags = sanitizeTags(context?.tags, errorCode);
+    const safeExtra = context?.extra ? sanitizeSensitiveRecord(context.extra) : undefined;
+    const mergedContext: CaptureErrorContext | undefined =
+      context || safeTags || safeExtra
+        ? {
+            ...(context?.level && { level: context.level }),
+            ...(context?.area && { area: sanitizeSensitiveText(context.area) }),
+            ...(context?.feature && { feature: sanitizeSensitiveText(context.feature) }),
+            ...(safeTags && { tags: safeTags }),
+            ...(safeExtra && { extra: safeExtra }),
+          }
+        : undefined;
+    lens.captureError(safeError, mergedContext);
+    if (sentryReporter) {
+      const snapshot = lens.getContext();
+      if (snapshot.consent !== 'denied') {
+        sentryReporter.captureException({
+          error: safeError,
+          ...(mergedContext?.level && { level: mergedContext.level }),
+          ...(mergedContext?.area && { area: mergedContext.area }),
+          ...(mergedContext?.feature && { feature: mergedContext.feature }),
+          ...(safeTags && { tags: safeTags }),
+          ...(safeExtra && { extra: safeExtra }),
+          snapshot,
+        });
+      }
+    }
   }
 
   async function renderMetrics() {
@@ -458,19 +584,67 @@ export function createCloudObservability(
     return { server, host, port };
   }
 
+  const guardedLens: NodeLensClient = {
+    ...lens,
+    identify(userId, traits) {
+      lens.identify(userId, traits ? sanitizeSensitiveRecord(traits) : traits);
+    },
+    track(event, properties, trackOptions) {
+      lens.track(event, properties ? sanitizeSensitiveRecord(properties) : properties, trackOptions);
+    },
+    captureError(error, context) {
+      captureError(error, context);
+    },
+    log(level, message, fields) {
+      lens.log(level, sanitizeSensitiveText(message), fields ? sanitizeSensitiveRecord(fields) : fields);
+    },
+    shutdown(timeoutMs) {
+      return shutdown(timeoutMs);
+    },
+  };
+
+  async function shutdown(timeoutMs = 5000): Promise<{ ok: boolean }> {
+    if (!shutdownPromise) {
+      shutdownPromise = lens.shutdown(timeoutMs);
+      return shutdownPromise;
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        shutdownPromise,
+        new Promise<{ ok: boolean }>(resolve => {
+          timer = setTimeout(() => resolve({ ok: false }), Math.max(0, timeoutMs));
+          timer.unref();
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   return {
-    lens,
+    lens: guardedLens,
     registry,
+    tracertEnabled: Boolean(tracertHandle),
+    sentryEnabled: Boolean(sentryReporter),
     createFetch(fetchOptions) {
       return lens.createFetch(fetchOptions);
     },
     captureError,
+    getAnalyticsConfig() {
+      return analyticsConfig;
+    },
     renderMetrics,
     canServeInlineMetrics,
     instrument,
     createMetricsServer,
-    async shutdown(timeoutMs = 5000) {
-      return lens.shutdown(timeoutMs);
+    async flush(timeoutMs = 2000) {
+      const [lensResult, sentryOk] = await Promise.all([
+        lens.flush({ timeoutMs }),
+        sentryReporter ? sentryReporter.flush(timeoutMs) : Promise.resolve(true),
+      ]);
+      return { ok: lensResult.ok && sentryOk };
     },
+    shutdown,
   };
 }
