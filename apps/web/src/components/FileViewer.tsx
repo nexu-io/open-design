@@ -1,7 +1,13 @@
 import { DeleteImportedCopy } from './cloud/DeleteImportedCopy';
 import { migrationCopy } from './cloud/migration-copy';
 import { navigate as navigateCloud } from '../router';
-import { CloudDocument } from './cloud/CloudDocument';
+import { CloudDocument, type CloudLocateRequest } from './cloud/CloudDocument';
+import { CloudCommentStream } from '../comments/CloudCommentStream';
+import {
+  readCloudCommentAnchorMeta,
+  type CloudCommentBatchSendHandler,
+} from '../comments/cloud-comment-handoff';
+import { getCloudCommentStreamCopy } from '../comments/cloud-comments-copy';
 import { editorCopy } from './cloud/editor-copy';
 import editorStyles from './cloud/CloudEditor.module.css';
 import type { CloudCommentController } from '../comments/useCloudComments';
@@ -20837,19 +20843,31 @@ export interface CloudEditorProps {
   onSourceChange: (source: boolean) => void;
   comments: CloudCommentController;
   onReload: () => void;
+  agentBusy?: boolean;
+  commentsOpen?: boolean;
+  onCommentsOpenChange?: (open: boolean) => void;
+  onSendBatchToAi?: CloudCommentBatchSendHandler;
 }
 
-type CloudPanel = 'versions' | 'share' | 'export' | 'inspect';
+type CloudPanel = 'versions' | 'share' | 'export' | 'inspect' | 'comments';
 
 // Keep cloud reads and writes outside the local file watch, autosave and publication effects.
 export function CloudFileViewer(props: CloudEditorProps) {
-  const { controller, state, cloud: { project, client }, fileName, onReload } = props;
-  const { projectId, capabilities, currentVersionId, headRevision, filesManifest } = project;
+  const {
+    controller, state, cloud: { project, client }, fileName, onReload,
+    commentsOpen, onCommentsOpenChange, onSendBatchToAi, agentBusy = false,
+  } = props;
+  const { projectId, workspaceId, capabilities, currentVersionId, headRevision, filesManifest } = project;
   const { t, locale } = useI18n();
   const archived = project.projectMode === 'archived';
   const copy = migrationCopy[locale];
+  const commentCopy = getCloudCommentStreamCopy(locale);
   const [conflict, busy, purged] = editorCopy[locale];
-  const [panel, setPanel] = useState<CloudPanel>();
+  const [panel, setPanel] = useState<CloudPanel | undefined>(commentsOpen ? 'comments' : undefined);
+  const [annotateMode, setAnnotateMode] = useState(false);
+  const [focusedCommentId, setFocusedCommentId] = useState<string | null>(null);
+  const [brokenAnchorIds, setBrokenAnchorIds] = useState<Set<string>>(() => new Set());
+  const [locateRequest, setLocateRequest] = useState<CloudLocateRequest | null>(null);
   const [history, setHistory] = useState<DesignVersionRecord[]>();
   const [version, setVersion] = useState<DesignVersionRecord>();
   const [error, setError] = useState('');
@@ -20861,6 +20879,21 @@ export function CloudFileViewer(props: CloudEditorProps) {
   const dirty = state.hasUnsavedChanges;
   const ahead = !!state.conflict || (dirty && state.remoteHeadRevision !== headRevision);
   const versionId = version?.version_id ?? currentVersionId ?? undefined;
+  const canAnnotateHtml = !archived && !version && Boolean(path && /\.html?$/i.test(path)) && capabilities.canComment;
+
+  useEffect(() => {
+    if (commentsOpen === undefined) return;
+    if (commentsOpen) {
+      setPanel('comments');
+    } else {
+      setPanel(prev => (prev === 'comments' ? undefined : prev));
+      setAnnotateMode(false);
+    }
+  }, [commentsOpen]);
+
+  useEffect(() => {
+    if (source || !canAnnotateHtml) setAnnotateMode(false);
+  }, [source, canAnnotateHtml]);
 
   useEffect(() => {
     if (panel !== 'versions') return;
@@ -20875,7 +20908,22 @@ export function CloudFileViewer(props: CloudEditorProps) {
   }, [controller, panel, headRevision, t]);
 
   function toggle(next: CloudPanel) {
-    setPanel(panel === next ? undefined : next);
+    const resolved = panel === next ? undefined : next;
+    setPanel(resolved);
+    if (resolved !== 'comments') setAnnotateMode(false);
+    onCommentsOpenChange?.(resolved === 'comments');
+    setError('');
+  }
+
+  function toggleAnnotate() {
+    if (annotateMode) {
+      setAnnotateMode(false);
+      return;
+    }
+    setSource(false);
+    setPanel('comments');
+    onCommentsOpenChange?.(true);
+    setAnnotateMode(true);
     setError('');
   }
 
@@ -20902,6 +20950,12 @@ export function CloudFileViewer(props: CloudEditorProps) {
     ['share', t('common.share')],
   ] as const;
 
+  const showSidePanel = Boolean(
+    panel
+    && panel !== 'inspect'
+    && !(archived && (panel === 'comments' || panel === 'share')),
+  );
+
   return <section className={editorStyles.editor}>
     {archived && <div className={`${editorStyles.row} ${editorStyles.notice}`} data-testid="archived-project-banner">
       <strong>{copy.banner}</strong>
@@ -20918,6 +20972,9 @@ export function CloudFileViewer(props: CloudEditorProps) {
       <button aria-pressed={source} onClick={() => setSource(true)}>{t('fileViewer.source')}</button>
       {!archived && path && /\.html?$/i.test(path) && <button aria-pressed={panel === 'inspect'}
         onClick={() => { setSource(false); toggle('inspect'); }}>{t('manualEdit.title')}</button>}
+      {canAnnotateHtml && <button aria-pressed={annotateMode}
+        data-testid="cloud-annotate-toggle"
+        onClick={toggleAnnotate}>{commentCopy.annotate}</button>}
       <span className={editorStyles.fill} />
       {dirty && <small>{t('sketch.tooltipDirty')}</small>}
       {tabs.filter(([name]) => !archived || name !== 'share').map(([name, label]) => <button key={name} aria-pressed={panel === name}
@@ -20938,8 +20995,56 @@ export function CloudFileViewer(props: CloudEditorProps) {
     <div className={editorStyles.body}>
       {path && <CloudDocument key={JSON.stringify([path, versionId, version ? 'history' : headRevision])}
         {...props} path={path} manifest={manifest} versionId={versionId} historical={!!version}
-        inspect={!archived && panel === 'inspect'} />}
-      {panel && panel !== 'inspect' && <aside className={editorStyles.panel}>
+        inspect={!archived && panel === 'inspect'}
+        annotate={canAnnotateHtml && annotateMode}
+        focusedCommentId={focusedCommentId}
+        locateRequest={locateRequest}
+        onBrokenAnchorsChange={setBrokenAnchorIds}
+        onPinClick={commentId => {
+          setFocusedCommentId(commentId);
+          setPanel('comments');
+          onCommentsOpenChange?.(true);
+        }} />}
+      {showSidePanel && <aside className={editorStyles.panel}>
+        {panel === 'comments' && !archived && (
+          <CloudCommentStream
+            comments={props.comments}
+            workspaceId={workspaceId}
+            projectId={projectId}
+            headRevision={headRevision}
+            currentFilePath={path}
+            canWrite={capabilities.canWrite}
+            agentBusy={agentBusy}
+            focusedCommentId={focusedCommentId}
+            brokenAnchorIds={brokenAnchorIds}
+            onFocusComment={setFocusedCommentId}
+            onStartAnnotate={canAnnotateHtml ? () => { setSource(false); setAnnotateMode(true); } : undefined}
+            onClose={() => {
+              setPanel(undefined);
+              setAnnotateMode(false);
+              onCommentsOpenChange?.(false);
+            }}
+            onSendBatchToAi={onSendBatchToAi}
+            onLocateComment={row => {
+              setFocusedCommentId(row.commentId);
+              const targetFilePath = row.filePath || path || '';
+              if (row.filePath && row.filePath !== path) {
+                onSelectFile(row.filePath);
+              }
+              setSource(false);
+              const meta = readCloudCommentAnchorMeta(row);
+              if (meta.selector && meta.selector !== 'body' && targetFilePath) {
+                setLocateRequest({
+                  commentId: row.commentId,
+                  filePath: targetFilePath,
+                  selector: meta.selector,
+                  elementId: meta.elementId,
+                  seq: Date.now(),
+                });
+              }
+            }}
+          />
+        )}
         {panel === 'versions' && <>
           {!history && t('fileViewer.versions.loading')}
           {history?.length === 0 && t('fileViewer.versions.empty')}

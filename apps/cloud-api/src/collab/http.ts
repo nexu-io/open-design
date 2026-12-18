@@ -1,5 +1,8 @@
 import { CloudError } from '../contracts/errors.js';
-import { createComment, deleteComment, listComments, updateComment } from './comments.js';
+import { isDesignCommentStatus } from './comment-preview.js';
+import {
+  batchUpdateCommentsStatus, createComment, deleteComment, getCommentPreview, listComments, updateComment,
+} from './comments.js';
 import {
   createProjectFromTemplate, forkProject, getProjectDetail, listWorkspaceProjects,
   updateProjectVisibility, type CollabDeps, type ProjectRef,
@@ -42,6 +45,15 @@ async function respond(action: () => Promise<unknown>, status = 200) {
   }
 }
 
+async function respondBinary(action: () => Promise<Response>) {
+  try {
+    return await action();
+  } catch (error) {
+    if (error instanceof CloudError) return Response.json(error.toJSON(), { status: error.status });
+    throw error;
+  }
+}
+
 // Bind to request-scoped auth. The router supplies path parameters separately from parsed JSON.
 export function createCollabHandlers(deps: CollabDeps) {
   return {
@@ -70,16 +82,49 @@ export function createCollabHandlers(deps: CollabDeps) {
       return createComment(deps, {
         ...ref, body: field(data, 'body'), ...optional(data, 'filePath'),
         ...('anchor' in data && { anchor: object(data.anchor) }),
+        ...('previewDataUrl' in data && { previewDataUrl: data.previewDataUrl }),
       });
     }, 201),
+    getCommentPreview: (ref: ProjectRef & { commentId: string }, headOnly = false) => respondBinary(async () => {
+      const preview = await getCommentPreview(deps, ref);
+      const headers: Record<string, string> = {
+        'Content-Type': preview.contentType,
+        'Content-Length': String(preview.body.length),
+        'Cache-Control': 'private, no-store',
+        'Cross-Origin-Resource-Policy': 'same-origin',
+        'X-Content-Type-Options': 'nosniff',
+        ...(preview.contentType.startsWith('image/svg+xml') && {
+          'Content-Security-Policy': "sandbox; default-src 'none'",
+        }),
+        ...(preview.slideIndex !== undefined && {
+          'X-OpenDesign-Slide-Index': String(preview.slideIndex),
+        }),
+      };
+      return new Response(headOnly ? null : new Uint8Array(preview.body), { status: 200, headers });
+    }),
     updateComment: (ref: ProjectRef & { commentId: string }, json: unknown) => respond(() => {
       const data = object(json);
       const status = data.status;
-      if (status !== undefined && status !== 'open' && status !== 'resolved') {
+      if (status !== undefined && !isDesignCommentStatus(status)) {
         throw new CloudError('INVALID_ARGUMENT', 'Invalid comment status');
       }
       return updateComment(deps, {
         ...ref, ...optional(data, 'body'), ...(status !== undefined && { status }),
+      });
+    }),
+    batchUpdateCommentsStatus: (ref: ProjectRef, json: unknown) => respond(() => {
+      const data = object(json);
+      const status = data.status;
+      if (!isDesignCommentStatus(status)) {
+        throw new CloudError('INVALID_ARGUMENT', 'Invalid comment status');
+      }
+      if (!Array.isArray(data.commentIds)) {
+        throw new CloudError('INVALID_ARGUMENT', 'commentIds must be an array');
+      }
+      return batchUpdateCommentsStatus(deps, {
+        ...ref,
+        commentIds: data.commentIds as string[],
+        status,
       });
     }),
     deleteComment: (ref: ProjectRef & { commentId: string }) => respond(() => deleteComment(deps, ref)),

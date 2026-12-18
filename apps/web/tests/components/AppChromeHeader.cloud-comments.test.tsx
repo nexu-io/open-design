@@ -184,4 +184,36 @@ describe('signed project comments', () => {
     expect(client.deleteComment).toHaveBeenCalledExactlyOnceWith('p', 'b');
     expect(client.createComment).not.toHaveBeenCalled();
   });
+
+  it('displays pending_review status, maps preview status to needs_review, and keeps Resolve available until resolved', async () => {
+    const target = {
+      filePath: 'index.html', elementId: 'hero', selector: '#hero', label: 'Hero', text: '', htmlHint: '',
+      position: { x: 1, y: 2, width: 3, height: 4 },
+    };
+    const pendingRow: DesignCommentRecord = {
+      ...row, commentId: 'pr-1', body: 'Check AI fix', authorDisplayName: 'Kai',
+      filePath: 'index.html', anchor: target, status: 'pending_review', canManage: true,
+    };
+    const client = {
+      listComments: vi.fn().mockResolvedValue([pendingRow]),
+      createComment: vi.fn(),
+      updateComment: vi.fn().mockResolvedValue({ ...pendingRow, status: 'resolved' }),
+      deleteComment: vi.fn(),
+    };
+    const { result } = renderHook(() => useCloudComments({ client, projectId: 'p', canComment: true }));
+    await waitFor(() => expect(result.current.previews).toHaveLength(1));
+    expect(result.current.previews[0]!.status).toBe('needs_review');
+
+    function Comments(scope: CloudCommentScope) {
+      const controller = useCloudComments(scope);
+      return <CloudComments {...controller} />;
+    }
+    render(<Comments client={client} projectId="p" canComment={true} />);
+    fireEvent.click(screen.getByText('Comments'));
+    await screen.findByText('Kai');
+    expect(screen.getByText(/Pending review/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Resolve'));
+    await screen.findByText(/Resolved/);
+    expect(client.updateComment).toHaveBeenCalledWith('p', 'pr-1', { status: 'resolved' });
+  });
 });

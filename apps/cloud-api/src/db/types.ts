@@ -89,6 +89,8 @@ export interface DesignVersionRecord {
   created_at: Date;
 }
 
+export type DesignCommentStatus = 'open' | 'pending_review' | 'resolved';
+
 export interface DesignCommentRecord {
   comment_id: string;
   project_id: string;
@@ -98,8 +100,10 @@ export interface DesignCommentRecord {
   file_path: string;
   anchor: Record<string, unknown>;
   body: string;
-  status: 'open' | 'resolved';
+  status: DesignCommentStatus;
   shelf_revision: string | null;
+  preview_png?: Uint8Array | Buffer | null;
+  has_preview?: boolean | number;
   created_at: Date;
   updated_at: Date;
 }

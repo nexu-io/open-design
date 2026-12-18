@@ -8,7 +8,20 @@ export function createSqlitePgDb(t: TestContext): TransactionalDb {
   const sql = new DatabaseSync(':memory:');
   t.after(() => sql.close());
   sql.exec('PRAGMA foreign_keys = ON;');
-  for (const migration of ['0003_design_core.sql', '0005_design_project_moves.sql']) {
+  sql.exec(readFileSync(new URL('../../migrations/0003_design_core.sql', import.meta.url), 'utf8')
+    .replace(
+      "status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved'))",
+      "status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'pending_review', 'resolved'))",
+    )
+    .replaceAll('TIMESTAMPTZ', 'TEXT')
+    .replaceAll('JSONB', 'TEXT')
+    .replaceAll('::jsonb', '')
+    .replaceAll('NOW()', 'CURRENT_TIMESTAMP'));
+  sql.exec('ALTER TABLE design_project_comments ADD COLUMN preview_png BLOB;');
+  sql.exec(
+    'CREATE INDEX IF NOT EXISTS design_comments_project_status ON design_project_comments (project_id, status, created_at ASC);',
+  );
+  for (const migration of ['0005_design_project_moves.sql']) {
     sql.exec(readFileSync(new URL('../../migrations/' + migration, import.meta.url), 'utf8')
       .replaceAll('TIMESTAMPTZ', 'TEXT')
       .replaceAll('JSONB', 'TEXT')
