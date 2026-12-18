@@ -60,7 +60,7 @@ it('uses the gateway workspace and its verified member, ignoring saved tab choic
     revision: 'r1', workspaceId: 'personal', workspaceMemberId: 'other',
   }));
   const { send, direct } = open(Response.json(session));
-  fireEvent.click(await screen.findByRole('button', { name: /My designs/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Designs\b/ }));
   await screen.findByText('Team project');
   expect(send.mock.calls[1]?.[1]?.headers).toBeUndefined();
   const projects = send.mock.calls.find(([path]) => path.endsWith('/projects'));
