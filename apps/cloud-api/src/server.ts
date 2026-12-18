@@ -2,6 +2,7 @@ import { createApp } from './app.js';
 import { createProbes } from './health.js';
 import { createCloudObservability } from './observability/lens.js';
 import { createRuntimeFromEnv } from './runtime.js';
+import { resolveWebDistDir, syncImmutableStaticAssetsToS3 } from './static-web.js';
 
 const host = process.env.BIND_HOST ?? '0.0.0.0';
 const port = Number(process.env.PORT ?? 4173);
@@ -20,7 +21,9 @@ const server = createApp(
   runtime.design,
   undefined,
   observability,
+  runtime.staticFallback ? { staticFallback: runtime.staticFallback } : undefined,
 );
+const syncController = new AbortController();
 server.listen(port, host, () => {
   observability.lens.log('info', 'cloud_api_listening', {
     host,
@@ -28,6 +31,22 @@ server.listen(port, host, () => {
     tracert_enabled: observability.tracertEnabled,
     sentry_enabled: observability.sentryEnabled,
   });
+  if (runtime.s3) {
+    void syncImmutableStaticAssetsToS3(resolveWebDistDir(process.env), runtime.s3, {
+      signal: syncController.signal,
+    }).then(result => {
+      observability.lens.log('info', 'static_web_s3_sync_completed', {
+        uploaded: result.uploaded,
+        skipped: result.skipped,
+      });
+    }).catch(error => {
+      if (syncController.signal.aborted) return;
+      observability.lens.log('warn', 'static_web_s3_sync_failed', {
+        message: error instanceof Error ? error.message : String(error),
+      });
+      observability.captureError(error, { area: 'static_web_s3_sync' });
+    });
+  }
 });
 metrics?.server.listen(metrics.port, metrics.host, () => {
   observability.lens.log('info', 'cloud_api_metrics_listening', { host: metrics.host, port: metrics.port });
@@ -37,6 +56,7 @@ let closing = false;
 function shutdown(signal: NodeJS.Signals) {
   if (closing) return;
   closing = true;
+  syncController.abort();
   observability.lens.log('info', 'cloud_api_shutdown_started', { signal });
 
   const closeServer = (target: typeof server | undefined) => new Promise<void>(resolve => {
@@ -63,6 +83,7 @@ function fatalShutdown(mechanism: 'uncaughtException' | 'unhandledRejection', er
   if (fatalExiting) return;
   fatalExiting = true;
   closing = true;
+  syncController.abort();
   process.exitCode = 1;
   try {
     observability.captureError(error, {
