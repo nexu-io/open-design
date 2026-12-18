@@ -8,6 +8,7 @@ import {
   type CloudCommentBatchSendHandler,
 } from '../comments/cloud-comment-handoff';
 import { getCloudCommentStreamCopy } from '../comments/cloud-comments-copy';
+import { CloudVersionList } from './cloud/CloudVersionList';
 import { editorCopy } from './cloud/editor-copy';
 import editorStyles from './cloud/CloudEditor.module.css';
 import type { CloudCommentController } from '../comments/useCloudComments';
@@ -21060,15 +21061,11 @@ export function CloudFileViewer(props: CloudEditorProps) {
             }}
           />
         )}
-        {panel === 'versions' && <>
-          {!history && t('fileViewer.versions.loading')}
-          {history?.length === 0 && t('fileViewer.versions.empty')}
-          {history?.map(row => <button key={row.version_id} disabled={dirty || pending}
-            aria-current={versionId === row.version_id}
-            onClick={() => { setError(''); setVersion(row.version_id === currentVersionId ? undefined : row); }}>
-            {t('fileViewer.versions.versionLabel', { version: row.shelf_revision })} {row.label || row.summary}
-          </button>)}
-        </>}
+        {panel === 'versions' && <CloudVersionList
+          history={history} versionId={versionId} disabled={dirty || pending}
+          memberId={client.workspaceMemberId} authors={props.comments.comments}
+          onSelect={row => { setError(''); setVersion(row.version_id === currentVersionId ? undefined : row); }}
+        />}
         {panel === 'export' && cloudExportMenuItems(capabilities).map(({ format, visible, enabled }) =>
           visible && (!archived || (format === 'html' && /\.html?$/i.test(project.entryPath)) || format === 'zip') &&
           <button key={format} disabled={!enabled || pending} onClick={() => {

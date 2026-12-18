@@ -10,15 +10,17 @@ export function CloudMemberConsole({ context }: { context: WorkspaceCollabContex
   const active = useRef<AbortController | null>(null);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  const members = !!context && canOpenBrowserConsole(context, 'members');
+  const invite = !!context && canOpenBrowserConsole(context, 'invite');
+  // Focus refreshes the same membership with a new object while the handoff can be in flight.
   useEffect(() => {
     setPending(false);
     setFailed(false);
     return () => { active.current?.abort(); active.current = null; };
-  }, [context]);
+  }, [context?.workspaceId, context?.workspaceMemberId, context?.workspaceSettingsUrl,
+    context?.workspaceType, context?.lifecycleState, context?.role, members, invite]);
 
   if (!context) return null;
-  const members = canOpenBrowserConsole(context, 'members');
-  const invite = canOpenBrowserConsole(context, 'invite');
   if (!members && !invite) return null;
 
   async function open(intent: 'members' | 'invite') {

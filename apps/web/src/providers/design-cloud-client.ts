@@ -159,6 +159,7 @@ export interface DesignVersionRecord {
   request_id: string | null;
   created_by_app_user_id: string;
   created_by_member_id: string;
+  created_by_display_name?: string | null;
   files_manifest: DesignManifestFile[];
   created_at: string;
 }

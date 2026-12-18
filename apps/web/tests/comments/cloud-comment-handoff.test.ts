@@ -180,6 +180,69 @@ describe('cloud-comment-handoff protocol helpers (WP3)', () => {
     expect(estimatePngDataUrlBytes('data:image/svg+xml;base64,AAAA')).toBe(Number.POSITIVE_INFINITY);
   });
 
+  it('OPEND-7719 preserves local styles in cascade order, scroll and the original body transform without fetching assets', async () => {
+    const doc = document.implementation.createHTMLDocument();
+    Object.defineProperty(doc, 'URL', { value: 'about:srcdoc' });
+    doc.head.innerHTML = '<link rel="stylesheet" href="blob:http://localhost/portfolio">' +
+      '<style>h1 { margin: 4px } p { background: image-set("https://evil.example/tracker" 1x) }</style>' +
+      '<link rel="stylesheet" href="https://evil.example/theme.css">';
+    doc.body.innerHTML = '<main><h1>Selected work</h1></main>';
+    doc.body.style.transform = 'translateY(7px)';
+    doc.documentElement.setAttribute('onload', 'bad()');
+    doc.body.setAttribute('style', doc.body.style.cssText + '; background: url(https://evil.example/a)');
+    const sheet = new CSSStyleSheet();
+    sheet.insertRule('main { margin: 12vh auto; padding: 2rem; font: 1.25rem system-ui; background: url(https://evil.example/b) }');
+    sheet.insertRule('@media (min-width: 800px) { main { color: red; background: url(https://evil.example/c) } }');
+    const link = doc.querySelector('link')!;
+    Object.defineProperty(link, 'sheet', { value: sheet });
+    const inline = new CSSStyleSheet();
+    inline.insertRule('h1 { margin: 4px }');
+    inline.insertRule('p { background: image-set("https://evil.example/tracker" 1x) }');
+    Object.defineProperty(doc.querySelector('style')!, 'sheet', { value: inline });
+    const iframe = { contentDocument: doc, clientWidth: 940, clientHeight: 597,
+      contentWindow: { scrollX: 12, scrollY: 64 } } as HTMLIFrameElement;
+    let svg = '';
+    vi.stubGlobal('Image', class {
+      onload?: () => void;
+      set src(url: string) { svg = decodeURIComponent(url); this.onload?.(); }
+    });
+    const ctx = { drawImage: vi.fn(), save: vi.fn(), restore: vi.fn(), fillRect: vi.fn(), strokeRect: vi.fn() };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,AAAA');
+    const box = { x: 25, y: 116, width: 255, height: 75 };
+    expect(await captureCloudPreviewPng(iframe, { box })).toBeTruthy();
+    expect(svg).toMatch(/margin: 12vh auto.*padding: 2rem.*margin: 4px/s);
+    expect(svg).toMatch(/@media.*color: red/s);
+    expect(svg).toContain('translateY(7px)');
+    expect(svg).toContain('x="-12" y="-64"');
+    expect(svg).not.toMatch(/<link|evil.example|blob:|onload=|image-set/i);
+    expect(ctx.strokeRect).toHaveBeenCalledWith(25 * (880 / 940), 116 * (559 / 597), 255 * (880 / 940), 75 * (559 / 597));
+    expect(doc.querySelector('link')).toBe(link);
+    expect(sheet.cssRules[0]!.cssText).toContain('evil.example');
+
+    vi.mocked(HTMLCanvasElement.prototype.toDataURL).mockReturnValue('data:image/png;base64,' + 'A'.repeat(700_000));
+    expect(await captureCloudPreviewPng(iframe, { box })).toBeUndefined();
+    expect(ctx.drawImage).toHaveBeenCalledTimes(3);
+  });
+
+  it('rejects opaque and over-budget stylesheets before rasterization', async () => {
+    const doc = document.implementation.createHTMLDocument();
+    Object.defineProperty(doc, 'URL', { value: 'about:srcdoc' });
+    doc.head.innerHTML = '<link rel="stylesheet" href="style.css">';
+    const iframe = { contentDocument: doc } as HTMLIFrameElement;
+    const image = vi.fn();
+    vi.stubGlobal('Image', image);
+    const link = doc.querySelector('link')!;
+    for (const sheet of [
+      { get cssRules() { throw new DOMException('opaque', 'SecurityError'); } },
+      { cssRules: [{ type: CSSRule.STYLE_RULE, cssText: 'a'.repeat(1_500_001) }] },
+    ]) {
+      Object.defineProperty(link, 'sheet', { configurable: true, value: sheet });
+      expect(await captureCloudPreviewPng(iframe)).toBeUndefined();
+    }
+    expect(image).not.toHaveBeenCalled();
+  });
+
   it('captureCloudPreviewPng enforces about:srcdoc guard, strips scripts/handlers/external imgs, and falls back gracefully', async () => {
     // 1. Non-about:srcdoc iframe is strictly rejected
     const badIframe = document.createElement('iframe');

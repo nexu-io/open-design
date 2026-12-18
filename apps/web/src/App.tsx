@@ -1,3 +1,4 @@
+import { workbenchHost } from './platform/hosted-runtime';
 import { designLoginUrl } from './providers/design-cloud-client';
 import { useCloudWorkspaceSession } from './components/cloud/useCloudWorkspaceSession';
 import { ReferralEntryProvider } from './components/ReferralEntry';
@@ -1000,9 +1001,12 @@ export function BrowserApp() {
   if (runtime === undefined) return <div className="od-loading-shell">{t('common.loading')}</div>;
   if (!runtime) return <App />;
   if (!runtime.session.authenticated) {
-    return <div className="od-loading-shell"><a href={designLoginUrl(location.pathname + location.search)}>
-      {t('settings.amrSignIn')}
-    </a></div>;
+    // The shell connection is single-use. Only the host can navigate for login and restore the route.
+    const host = workbenchHost();
+    return <div className="od-loading-shell">{host
+      ? <Button onClick={host.signIn}>{t('settings.amrSignIn')}</Button>
+      : <a href={designLoginUrl(location.pathname + location.search)}>{t('settings.amrSignIn')}</a>}
+    </div>;
   }
   const { context, session } = runtime;
   if (!context?.workspaceId) {

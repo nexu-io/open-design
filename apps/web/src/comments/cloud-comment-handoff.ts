@@ -359,6 +359,90 @@ export function sanitizePenMarks(marks: CloudCommentPenMark[]): CloudCommentPenM
   return out;
 }
 
+// Work from parsed CSSOM, never fetching links or copying raw stylesheet text.
+// Disallow escapes/comments as well as URL and string-based image functions.
+const RESOURCE_CSS = /\\|\/\*|@import|(?:url|src|(?:-webkit-)?image-set|image|paint|element)\s*\(/i;
+
+function captureDeclarations(style: CSSStyleDeclaration): string {
+  if (!RESOURCE_CSS.test(style.cssText)) return style.cssText;
+  const clean = document.createElement('div').style;
+  for (const name of Array.from(style)) {
+    const value = style.getPropertyValue(name);
+    if (!RESOURCE_CSS.test(value)) clean.setProperty(name, value, style.getPropertyPriority(name));
+  }
+  return clean.cssText;
+}
+
+function captureRule(rule: CSSRule): string {
+  let css = rule.cssText;
+  if (rule.type === CSSRule.STYLE_RULE) {
+    if (RESOURCE_CSS.test(css)) {
+      const { selectorText, style } = rule as CSSStyleRule;
+      css = selectorText + '{' + captureDeclarations(style) + '}';
+    }
+  } else if (/^@(media|supports|layer|container)\b/i.test(css) && 'cssRules' in rule) {
+    // A background URL in one child must not discard its siblings' layout.
+    const header = css.slice(0, css.indexOf('{'));
+    css = header + '{' + Array.from((rule as CSSGroupingRule).cssRules, captureRule).join('\n') + '}';
+  } else {
+    return '';
+  }
+  return RESOURCE_CSS.test(css) ? '' : css;
+}
+
+function inlineCaptureStyles(doc: Document, clone: HTMLElement) {
+  const sources = doc.querySelectorAll<HTMLStyleElement | HTMLLinkElement>('style, link');
+  let remaining = MAX_CAPTURE_SERIALIZED_CHARS;
+  clone.querySelectorAll('style, link').forEach((node, index) => {
+    const source = sources[index]!;
+    const sheet = source.sheet;
+    if (!sheet || sheet.disabled || (sheet.href && new URL(sheet.href).origin !== location.origin)) {
+      node.remove();
+      return;
+    }
+    const rules: string[] = [];
+    // Accessing cssRules on an opaque sheet throws. Let capture fall back in that case.
+    for (const rule of sheet.cssRules) {
+      remaining -= rule.cssText.length;
+      if (remaining < 0) throw new Error('Preview CSS exceeds capture budget');
+      rules.push(captureRule(rule));
+    }
+    const style = clone.ownerDocument.createElement('style');
+    if (source.media) style.media = source.media;
+    style.textContent = rules.join('\n');
+    node.replaceWith(style);
+  });
+}
+
+/** Drafts are stage fractions, anchors are iframe CSS pixels, and pins render back on the stage. */
+export function cloudAnnotationMapper(stage: HTMLElement | null, iframe: HTMLIFrameElement | null) {
+  const overlay = stage?.getBoundingClientRect();
+  const frame = iframe?.getBoundingClientRect();
+  type Point = { x: number; y: number };
+  const identity = (point: Point) => point;
+  if (!stage || !iframe || !overlay?.width || !overlay.height || !frame?.width || !frame.height) {
+    return { toFrame: identity, toStage: identity };
+  }
+
+  const clamp = (n: number) => Math.max(0, Math.min(1, n));
+  const left = frame.left - overlay.left;
+  const top = frame.top - overlay.top;
+  const frameScaleX = frame.width / (iframe.clientWidth || frame.width);
+  const frameScaleY = frame.height / (iframe.clientHeight || frame.height);
+  const stageScaleX = overlay.width / (stage.clientWidth || overlay.width);
+  const stageScaleY = overlay.height / (stage.clientHeight || overlay.height);
+  return {
+    toFrame: ({ x, y }: Point) => ({
+      x: clamp((x * overlay.width - left) / frame.width),
+      y: clamp((y * overlay.height - top) / frame.height),
+    }),
+    toStage: ({ x, y }: Point) => ({
+      x: (left + x * frameScaleX) / stageScaleX,
+      y: (top + y * frameScaleY) / stageScaleY,
+    }),
+  };
+}
+
 function drawAnnotationOverlay(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -431,17 +515,23 @@ export async function captureCloudPreviewPng(
   const scrollY = iframe.contentWindow?.scrollY ?? 0;
 
   try {
-    const clone = doc.documentElement.cloneNode(true) as HTMLElement;
+    // Import into an inert document so cloning cannot initiate subresource loads.
+    const clone = document.implementation.createHTMLDocument().importNode(doc.documentElement, true);
+    inlineCaptureStyles(doc, clone);
     clone.querySelectorAll(
-      `script, iframe, object, embed, link, base, meta[http-equiv], video, audio, source, image, ` +
+      `script, template, iframe, object, embed, link, base, meta[http-equiv], video, audio, source, image, animate, set, animateTransform, animateMotion, ` +
       `[${VISUAL_OUTLINE_ATTR}], [data-om-hover], [data-om-visual-outline]`,
     ).forEach(node => node.remove());
 
     // Strip inline event handlers and non-raster/oversized image sources to prevent canvas taint or OOM.
-    clone.querySelectorAll('*').forEach(el => {
+    [clone, ...Array.from(clone.querySelectorAll('*'))].forEach(el => {
+      if (el.hasAttribute('style') && 'style' in el) {
+        el.setAttribute('style', captureDeclarations((el as HTMLElement).style));
+      }
       for (const attr of Array.from(el.attributes)) {
         const lower = attr.name.toLowerCase();
-        if (lower.startsWith('on') || lower === 'srcset') {
+        if (lower.startsWith('on') || ['srcset', 'href', 'xlink:href', 'background', 'poster'].includes(lower)
+          || (lower === 'src' && el.localName !== 'img') || RESOURCE_CSS.test(attr.value)) {
           el.removeAttribute(attr.name);
         }
       }
@@ -453,17 +543,11 @@ export async function captureCloudPreviewPng(
       }
     });
 
-    const body = clone.querySelector('body');
-    if (body && (scrollX || scrollY)) {
-      body.style.transform = `translate(${-scrollX}px, ${-scrollY}px)`;
-      body.style.transformOrigin = 'top left';
-    }
-    clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
     const serialized = new XMLSerializer().serializeToString(clone);
     if (serialized.length > MAX_CAPTURE_SERIALIZED_CHARS) return undefined;
 
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${vw}" height="${vh}">` +
-      `<foreignObject x="0" y="0" width="${vw}" height="${vh}">${serialized}</foreignObject></svg>`;
+      `<foreignObject x="${-scrollX}" y="${-scrollY}" overflow="visible" width="${vw}" height="${vh}">${serialized}</foreignObject></svg>`;
     const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 
     const img = await new Promise<HTMLImageElement | null>(resolve => {
@@ -494,7 +578,7 @@ export async function captureCloudPreviewPng(
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, outW, outH);
       ctx.drawImage(img, 0, 0, outW, outH);
-      drawAnnotationOverlay(ctx, outW, outH, scale, scale, highlight);
+      drawAnnotationOverlay(ctx, outW, outH, outW / vw, outH / vh, highlight);
       const dataUrl = canvas.toDataURL('image/png');
       if (estimatePngDataUrlBytes(dataUrl) <= MAX_CLOUD_COMMENT_PREVIEW_BYTES) {
         return dataUrl;

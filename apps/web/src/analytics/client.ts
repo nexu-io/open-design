@@ -237,12 +237,14 @@ export function bootstrapExceptionTracking(context: AnalyticsContext): Promise<v
       }
       const telemetryEnv = cfg.env || 'unknown';
       const installationId = typeof cfg.installationId === 'string' && cfg.installationId ? cfg.installationId : null;
+      const expectsDaemonIdentity = cfg.identityMode !== 'browser';
       const distinctId = installationId || context.anonymousId;
       const hostStartupContext = await getOpenDesignHost()?.startup?.context().catch(() => null);
       setExceptionTrackingContext({
-        // Fresh install that has not opted out: the renderer mints the
+        // Fresh daemon install that has not opted out: the renderer mints the
         // installation id shortly after; hold stability metrics until then.
-        identityPending: installationId == null && cfg.enabled === true,
+        // Cloud mode (`identityMode: 'browser'`) owns its local anonymousId immediately.
+        identityPending: expectsDaemonIdentity && installationId == null && cfg.enabled === true,
         apiKey: cfg.key,
         host: cfg.host,
         distinctId,
@@ -420,8 +422,12 @@ export async function getAnalyticsClient(
             apiKey: cfgKey,
             host: cfgHost,
             distinctId,
-            // Re-bridging must not end the first-session hold (OPEND-4220).
-            identityPending: !(typeof cfg.installationId === 'string' && cfg.installationId) && cfg.enabled === true,
+            // Re-bridging must not end the first-session hold (OPEND-4220) in daemon mode,
+            // while cloud mode (`identityMode: 'browser'`) never waits for a daemon installationId.
+            identityPending:
+              cfg.identityMode !== 'browser' &&
+              !(typeof cfg.installationId === 'string' && cfg.installationId) &&
+              cfg.enabled === true,
             clientType: context.clientType,
             osName: detectBrowserOsName(),
             appVersion: context.appVersion,

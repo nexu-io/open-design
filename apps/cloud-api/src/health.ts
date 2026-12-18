@@ -4,7 +4,7 @@ import { Redis } from 'ioredis';
 import { Client } from 'pg';
 import { readFileSync } from 'node:fs';
 
-const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+export const { version }: { version: string } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const timeout = 3000;
 type Probe = (signal: AbortSignal) => Promise<void>;
 export type Probes = Record<'postgres' | 'redis' | 'storage', Probe | undefined>;

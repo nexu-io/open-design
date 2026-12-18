@@ -489,6 +489,8 @@ export interface WorkspaceDirectoryResponse {
 export interface WorkspaceActiveRequest {
   workspaceId: string;
   workspaceMemberId: string;
+  /** Reject a stale tab's selection after the signed-in session changes. */
+  expectedCredentialRevision?: string;
 }
 
 export interface WorkspaceActiveResponse {

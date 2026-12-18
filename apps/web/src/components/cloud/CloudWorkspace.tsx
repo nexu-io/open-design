@@ -1,4 +1,5 @@
 import type { WorkspaceCollabContext } from '@open-design/contracts';
+import { workbenchHost } from '../../platform/hosted-runtime';
 import { isBrowserWorkspace } from '../../collab/workspace-identity';
 import { CloudMemberConsole } from './CloudMemberConsole';
 import { CloudWorkspaceSwitcher } from './CloudWorkspaceSwitcher';
@@ -22,8 +23,8 @@ import {
 import { CloudFileViewer } from '../FileViewer';
 import { CloudProjectView } from '../ProjectView';
 import { editorCopy } from './editor-copy';
-// The standalone shell loads this route without the Next root layout.
-import 'open-design-ui/styles.css';
+// Both browser entries lazy-load this module only for a cloud workspace.
+import './cloud-ui.css';
 import styles from './CloudProjectsHome.module.css';
 
 function templateName({ templateId, title }: DesignTemplate, locale: string) {
@@ -75,6 +76,7 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
   const copy = migrationCopy[locale];
   const [migrating, setMigrating] = useState(false);
   const [revision, refresh] = useState(0);
+  const [catalogAttempt, retryCatalog] = useState(0);
   const reload = () => refresh(n => n + 1);
   const [projects, setProjects] = useState<DesignProjectSummary[]>();
   const [templates, setTemplates] = useState<DesignTemplate[]>([]);
@@ -93,7 +95,7 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
       if (cause instanceof DesignCloudApiError && [401, 403].includes(cause.status)) void refreshSession();
     });
     return () => { current = false; };
-  }, [client, refreshSession]);
+  }, [client, refreshSession, catalogAttempt]);
 
   // A foreground session check publishes a fresh context even when the tab keeps its client.
   // Reload only the list. A move in another tab can change either side of the catalog.
@@ -156,7 +158,14 @@ function Projects({ client, context, select, logout, refreshSession }: Workspace
     <div className={styles.content}>
       {(error || listError) && <div role="alert" className={styles.notice}>
         {listError ? t('entry.projectsLoadFailed') : t('designs.status.failed')}
-        <Button size="sm" onClick={() => location.reload()}>{t('preview.retry')}</Button>
+        <Button size="sm" onClick={() => {
+          if (!workbenchHost()) return location.reload();
+          // Reloading the frame would drop its single-use connection to the shell.
+          setError(false);
+          setListError(false);
+          retryCatalog(n => n + 1);
+          reload();
+        }}>{t('preview.retry')}</Button>
       </div>}
       {!!templates.length && <section>
         <h2>{t('entry.navNewProject')}</h2>

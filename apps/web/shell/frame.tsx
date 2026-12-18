@@ -14,7 +14,7 @@ async function start() {
   const host = await connectFrame();
   // Import only after installing the document-local transport and storage:
   // the legacy module graph reads browser facilities at module evaluation.
-  const [{ App }, { I18nProvider, resolveSystemLocale }, { HostedAnalyticsProvider }] = await Promise.all([
+  const [{ BrowserApp }, { I18nProvider, resolveSystemLocale }, { HostedAnalyticsProvider }] = await Promise.all([
     import('../src/App'), import('../src/i18n'), import('../src/analytics/provider'),
   ]);
   function Workbench({ host }: { host: WorkbenchHost }) {
@@ -40,7 +40,7 @@ async function start() {
               <button onClick={host.openSettings}>Platform settings</button>
             </div>
           )}
-          <App />
+          <BrowserApp />
         </HostedAnalyticsProvider>
       </I18nProvider>
     );
