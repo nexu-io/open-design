@@ -19,6 +19,10 @@ export interface DesignTemplateSummary {
   mode?: string;
   tags?: readonly string[];
   builtIn?: boolean;
+  previewPosterUrl?: string;
+  previewVideoUrl?: string;
+  previewDurationMs?: number;
+  previewHoldMs?: number;
 }
 
 export interface DesignTemplate extends DesignTemplateSummary {
@@ -48,6 +52,8 @@ export interface DesignSystemDetail extends DesignSystemSummary {
 
 const CATALOG_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,127}$/i;
 const SAFE_PREVIEW_PAGES = new Set(['colors.html', 'typography.html', 'spacing.html', 'components.html']);
+const SAFE_BAKED_ASSET_PATH = /^[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)+$/i;
+const DEFAULT_BAKED_PREVIEWS_BASE_URL = 'https://repo-assets.open-design.ai/plugin-previews';
 const SWATCH_TOKEN_ORDER = ['--bg', '--surface', '--fg', '--accent', '--primary', '--border'] as const;
 const HEX_COLOR_PATTERN = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
@@ -111,6 +117,87 @@ function resolveCatalogDir(envKey: string, folderName: string): string | null {
     }
   }
   return null;
+}
+
+function resolveCatalogFile(envKey: string, relativePath: string): string | null {
+  const configured = process.env[envKey]?.trim();
+  if (configured && existsSync(configured)) return path.resolve(configured);
+  for (const base of REPO_ROOT_CANDIDATES) {
+    const candidate = path.resolve(base, relativePath);
+    try {
+      if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
+    } catch {
+      // Ignore inaccessible candidate paths.
+    }
+  }
+  return null;
+}
+
+interface BakedPreviewMeta {
+  previewPosterUrl?: string;
+  previewVideoUrl?: string;
+  previewDurationMs?: number;
+  previewHoldMs?: number;
+}
+
+const bakedPreviewCache = new Map<string, ReadonlyMap<string, BakedPreviewMeta>>();
+
+function resolveBakedPreviewBaseUrl(): string {
+  const raw = process.env.OD_PLUGIN_PREVIEWS_BASE_URL?.trim();
+  const base = raw && /^https?:\/\//i.test(raw) ? raw : DEFAULT_BAKED_PREVIEWS_BASE_URL;
+  return base.replace(/\/+$/, '');
+}
+
+function safeBakedUrl(baseUrl: string, rel: unknown): string | undefined {
+  if (typeof rel !== 'string') return undefined;
+  const trimmed = rel.trim().replace(/^\/+/, '');
+  if (!trimmed || trimmed.includes('..') || !SAFE_BAKED_ASSET_PATH.test(trimmed)) return undefined;
+  return `${baseUrl}/${trimmed}`;
+}
+
+function positiveFiniteMs(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+function loadBakedPreviewMap(): ReadonlyMap<string, BakedPreviewMeta> {
+  const manifestPath = resolveCatalogFile('OD_PLUGIN_PREVIEWS_MANIFEST', 'data/plugin-previews/manifest.json');
+  const baseUrl = resolveBakedPreviewBaseUrl();
+  const cacheKey = `${manifestPath ?? '__none__'}|${baseUrl}`;
+  const cached = bakedPreviewCache.get(cacheKey);
+  if (cached) return cached;
+
+  const map = new Map<string, BakedPreviewMeta>();
+  if (manifestPath) {
+    const raw = readUtf8(manifestPath);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as {
+          previews?: Record<string, { video?: unknown; poster?: unknown; durationMs?: unknown; holdMs?: unknown }>;
+        };
+        const previews = parsed.previews;
+        if (previews && typeof previews === 'object') {
+          for (const [key, entry] of Object.entries(previews)) {
+            if (!entry || typeof entry !== 'object') continue;
+            const previewPosterUrl = safeBakedUrl(baseUrl, entry.poster);
+            const previewVideoUrl = safeBakedUrl(baseUrl, entry.video);
+            if (!previewPosterUrl && !previewVideoUrl) continue;
+            const previewDurationMs = positiveFiniteMs(entry.durationMs);
+            const previewHoldMs = positiveFiniteMs(entry.holdMs);
+            map.set(key, {
+              ...(previewPosterUrl ? { previewPosterUrl } : {}),
+              ...(previewVideoUrl ? { previewVideoUrl } : {}),
+              ...(previewDurationMs !== undefined ? { previewDurationMs } : {}),
+              ...(previewHoldMs !== undefined ? { previewHoldMs } : {}),
+            });
+          }
+        }
+      } catch {
+        // Ignore malformed manifest and fall back to HTML previews.
+      }
+    }
+  }
+  bakedPreviewCache.set(cacheKey, map);
+  return map;
 }
 
 function readUtf8(filePath: string): string | null {
@@ -225,7 +312,8 @@ const templateCache = new Map<string, { list: readonly BundledTemplateRecord[]; 
 const designSystemCache = new Map<string, { list: readonly BundledDesignSystemRecord[]; byId: ReadonlyMap<string, BundledDesignSystemRecord> }>();
 
 function loadTemplateIndex(rootDir: string | null) {
-  const cacheKey = rootDir ?? '__builtin_only__';
+  const bakedPreviews = loadBakedPreviewMap();
+  const cacheKey = `${rootDir ?? '__builtin_only__'}|${bakedPreviews.size}|${resolveBakedPreviewBaseUrl()}`;
   const cached = templateCache.get(cacheKey);
   if (cached) return cached;
 
@@ -265,6 +353,7 @@ function loadTemplateIndex(rootDir: string | null) {
       const title = tplMeta?.name?.trim() || titleFromSlug(entry.name);
       const description = tplMeta?.tagline?.trim() || fm.description?.slice(0, 220);
       const tags = [...new Set([...(tplMeta?.mood ?? []), ...(tplMeta?.occasion ?? []), ...fm.tags])].slice(0, 8);
+      const baked = bakedPreviews.get(`example-${entry.name}`) ?? bakedPreviews.get(entry.name);
       const record: BundledTemplateRecord = {
         summary: {
           templateId: entry.name,
@@ -275,6 +364,7 @@ function loadTemplateIndex(rootDir: string | null) {
           ...(fm.mode ? { mode: fm.mode } : {}),
           ...(fm.scenario ? { scenario: fm.scenario } : {}),
           ...(tags.length ? { tags } : {}),
+          ...(baked ?? {}),
           builtIn: true,
         },
         htmlPath,

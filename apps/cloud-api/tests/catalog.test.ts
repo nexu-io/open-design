@@ -26,6 +26,11 @@ describe('Bundled design templates & 152 read-only design systems (PRD 3.4)', ()
     assert.equal(dashboard.mode, 'prototype');
     assert.equal(dashboard.entryPath, 'index.html');
     assert.ok(dashboard.description && dashboard.description.length > 10);
+    assert.match(dashboard.previewPosterUrl ?? '', /^https:\/\/repo-assets\.open-design\.ai\/plugin-previews\/example-dashboard\/[0-9a-f]{16}\/poster\.jpg$/);
+    assert.match(dashboard.previewVideoUrl ?? '', /^https:\/\/repo-assets\.open-design\.ai\/plugin-previews\/example-dashboard\/[0-9a-f]{16}\/preview\.mp4$/);
+    assert.ok((dashboard.previewHoldMs ?? 0) > 0);
+    assert.ok((dashboard.previewDurationMs ?? 0) > 0);
+    assert.equal(summaries[0]?.previewVideoUrl, undefined, 'starter blank template has no baked clip');
 
     const soft = 'web-prototype-taste-soft';
     assert.match(readBundledTemplatePreviewHtml(soft), /<noscript><style>.reveal/);

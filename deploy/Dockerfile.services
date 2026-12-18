@@ -65,6 +65,7 @@ COPY apps/cloud-api/package.json apps/cloud-api/
 COPY apps/cloud-api/migrations apps/cloud-api/migrations
 COPY design-templates ./design-templates
 COPY design-systems ./design-systems
+COPY data/plugin-previews/manifest.json ./data/plugin-previews/manifest.json
 COPY --from=web /app/apps/web/out apps/web/out
 USER 1000:1000
 EXPOSE 4173

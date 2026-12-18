@@ -28,18 +28,128 @@ interface Props {
   renderProject(project: DesignProjectSummary): ReactNode;
 }
 
-function Preview({ src, title }: { src: string; title: string }) {
+function Preview({
+  template, fallbackSrc, hovering,
+}: {
+  template: DesignTemplate;
+  fallbackSrc: string;
+  hovering: boolean;
+}) {
   const host = useRef<HTMLSpanElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const [visible, setVisible] = useState(false);
+  const [mediaFailed, setMediaFailed] = useState(false);
+  const [videoReady, setVideoReady] = useState(false);
+
+  const posterUrl = template.previewPosterUrl;
+  const videoUrl = template.previewVideoUrl;
+  const holdMs = template.previewHoldMs;
+  const useBaked = !mediaFailed && Boolean(posterUrl || videoUrl);
+  const idlePlays = Boolean(videoUrl && holdMs != null && holdMs > 0);
+  const showVideo = visible && useBaked && Boolean(videoUrl) && (idlePlays || hovering);
+
+  useEffect(() => {
+    setMediaFailed(false);
+    setVideoReady(false);
+  }, [posterUrl, videoUrl]);
+
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
     const observer = new IntersectionObserver(([entry]) => setVisible(!!entry?.isIntersecting));
     observer.observe(host.current!);
     return () => observer.disconnect();
   }, []);
+
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v || !showVideo || holdMs == null || holdMs <= 0) return;
+    const holdSec = holdMs / 1000;
+    const clamp = (t: number) => {
+      if (hovering) {
+        if (t < holdSec) v.currentTime = holdSec;
+      } else if (t >= holdSec) {
+        v.currentTime = 0;
+      }
+    };
+    type RVFCVideo = HTMLVideoElement & {
+      requestVideoFrameCallback?: (cb: (now: number, meta: { mediaTime: number }) => void) => number;
+      cancelVideoFrameCallback?: (id: number) => void;
+    };
+    const vv = v as RVFCVideo;
+    clamp(v.currentTime);
+    if (typeof vv.requestVideoFrameCallback === 'function') {
+      let id = 0;
+      const tick = (_now: number, meta: { mediaTime: number }) => {
+        clamp(meta?.mediaTime ?? v.currentTime);
+        id = vv.requestVideoFrameCallback!(tick);
+      };
+      id = vv.requestVideoFrameCallback(tick);
+      return () => vv.cancelVideoFrameCallback?.(id);
+    }
+    const onTime = () => clamp(v.currentTime);
+    v.addEventListener('timeupdate', onTime);
+    return () => v.removeEventListener('timeupdate', onTime);
+  }, [showVideo, hovering, holdMs]);
+
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v || !showVideo) return;
+    const tryPlay = () => {
+      const p = v.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    };
+    tryPlay();
+    v.addEventListener('canplay', tryPlay);
+    return () => {
+      v.removeEventListener('canplay', tryPlay);
+      v.pause();
+    };
+  }, [showVideo]);
+
   return <span ref={host} className={styles.thumb}>
-    {visible && <iframe src={src} title={title} sandbox="" loading="lazy" tabIndex={-1} aria-hidden="true" />}
+    {visible && (useBaked ? <>
+      {posterUrl && (
+        <img src={posterUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
+          onError={() => setMediaFailed(true)} />
+      )}
+      {showVideo && videoUrl && (
+        <video ref={videoRef} src={videoUrl} poster={posterUrl} muted playsInline loop preload="metadata"
+          data-ready={videoReady ? 'true' : undefined}
+          onLoadedData={() => setVideoReady(true)}
+          onError={() => { if (!posterUrl) setMediaFailed(true); }} />
+      )}
+    </> : (
+      <iframe src={fallbackSrc} title={template.title} sandbox="" loading="lazy" tabIndex={-1} aria-hidden="true" />
+    ))}
   </span>;
+}
+
+function TemplateTile({
+  item, fallbackSrc, categoryLabel, attachLabel, useLabel, disabled, onOpen, onAttach, onUse,
+}: {
+  item: DesignTemplate;
+  fallbackSrc: string;
+  categoryLabel: string;
+  attachLabel: string;
+  useLabel: string;
+  disabled: boolean;
+  onOpen(): void;
+  onAttach(): void;
+  onUse(): void;
+}) {
+  const [hovering, setHovering] = useState(false);
+  return <article className={styles.tile}
+    onMouseEnter={() => setHovering(true)}
+    onMouseLeave={() => setHovering(false)}>
+    <button className={styles.view} onClick={onOpen}>
+      <Preview template={item} fallbackSrc={fallbackSrc} hovering={hovering} />
+      <strong>{item.title}</strong><small>{categoryLabel} · {item.scenario ?? item.category ?? 'HTML'}</small>
+    </button>
+    <div className={styles.actions}>
+      <button disabled={disabled} onClick={onAttach}>{attachLabel}</button>
+      <button disabled={disabled} onClick={onUse}>{useLabel}</button>
+    </div>
+  </article>;
 }
 
 function CategoryRail({ children, active }: { children: ReactNode; active: Tab }) {
@@ -213,16 +323,18 @@ export function CloudDesignLanding({ client, templates, systems, projects, creat
             <span className={styles.thumb}>{item.swatches.map((color, i) => <i key={i} style={{ backgroundColor: color }} />)}</span>
             <strong>{item.name}</strong><small>{item.category} · {copy.readOnlyBadge}</small>
           </button>) : visibleTemplates.map(item =>
-          <article key={item.templateId} className={styles.tile}>
-            <button className={styles.view} onClick={() => setGallery({ kind: 'templates', id: item.templateId })}>
-              <Preview src={client.buildTemplatePreviewUrl(item.templateId)} title={item.title} />
-              <strong>{item.title}</strong><small>{labels[category(item)][0]} · {item.scenario ?? item.category ?? 'HTML'}</small>
-            </button>
-            <div className={styles.actions}>
-              <button disabled={disabled} onClick={() => { attachTemplate(item); focusPrompt(); }}>{attach}</button>
-              <button disabled={disabled} onClick={() => void create({ templateId: item.templateId })}>{copy.useTemplate}</button>
-            </div>
-          </article>)}
+          <TemplateTile
+            key={item.templateId}
+            item={item}
+            fallbackSrc={client.buildTemplatePreviewUrl(item.templateId)}
+            categoryLabel={labels[category(item)][0]!}
+            attachLabel={attach}
+            useLabel={copy.useTemplate}
+            disabled={disabled}
+            onOpen={() => setGallery({ kind: 'templates', id: item.templateId })}
+            onAttach={() => { attachTemplate(item); focusPrompt(); }}
+            onUse={() => void create({ templateId: item.templateId })}
+          />)}
       </div>
       {tab === 'projects' && !projects && <p role="status">{t('common.loading')}</p>}
       {tab === 'projects' && !projects?.length && projects ? <div className={styles.empty}>
