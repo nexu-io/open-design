@@ -1,0 +1,7 @@
+{
+  "name": "@open-design/design-hosted",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Build and verification entry points for the hosted Design workbench."
+}
