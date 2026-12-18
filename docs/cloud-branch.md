@@ -29,7 +29,9 @@ pnpm tools-dev run web \
 
 ### 首次准备
 
-将两个仓库检出到同一父目录。平台需要 [`feat/design-dev-runtime`](https://github.com/nexu-io/od-platform/pull/373)（基于 od-platform #356，提供本地签名和 Motion 会话），当前平台主干和已发布的 alpha.3 缺少这些接口。请只加载可信的本地检出。平台使用 Node.js 26，Design 使用 Node.js 24，分别按各自仓库的 `packageManager` 安装 pnpm。需要本机 Docker Engine 28 或更新版本（本地 socket，支持回环端口映射和 tmpfs），以及 PostgreSQL 16 镜像。Docker 28 以前的版本存在[回环发布端口可从同网段访问的问题](https://docs.docker.com/engine/network/port-publishing/)。
+将两个仓库检出到同一父目录。平台需要 [`feat/design-dev-runtime`](https://github.com/nexu-io/od-platform/pull/373)（基于 od-platform #356，提供本地签名和 Motion 会话），当前平台主干和已发布的 alpha.3 缺少这些接口。请只加载可信的本地检出。已验证的平台提交为 `a8dbad95f6869654e5b520a73fcf92df57f38db8`。命令读取该检出的 `packages/dev-runtime/dist`，切换平台分支或提交后请重新执行 `pnpm build`，再重启 Design。
+
+平台使用 Node.js 26，Design 使用 Node.js 24，分别按各自仓库的 `packageManager` 安装 pnpm。需要本机 Docker Engine 28 或更新版本（本地 socket，支持回环端口映射和 tmpfs），以及 PostgreSQL 16 镜像。Docker 28 以前的版本存在[回环发布端口可从同网段访问的问题](https://docs.docker.com/engine/network/port-publishing/)。
 
 在 od-platform 根目录使用 Node.js 26 执行一次。
 
@@ -64,11 +66,21 @@ pnpm tools-dev run platform
 | 本地欢迎页 | 旧的纯挂载夹具未开启 `platformSession`，两次云会话探测均返回 404，且本地没有项目。该模式只能检查壳与 frame。 |
 | OpenDesign platform session unavailable | 要求平台会话的挂载（包括 #9995）在壳无法提供会话时不会创建 frame。检查平台分支和构建结果、访问地址及浏览器 Cookie，重启本地命令后重新打开 /design。 |
 
-一个 Vite 进程同时服务壳、`/shell/App.ts` 和开发态 frame。修改 React 组件走 Fast Refresh，修改 `frame.html`、`frame.tsx` 或挂载入口会刷新顶层壳，重新建立一次性连接。修改后端需重启命令，修改平台源码还需在平台仓重跑构建。dev-runtime 要求 Vite 8，React 插件提供 Fast Refresh，两者仅是 tools-dev 的开发依赖。`build:shell` 仍用 Vite 7。这条路径直接加载源码和平台 dist，当前 SDK 版本差异会产生协商警告，不能用来验证发布包注册或交付。
+一个 Vite 进程同时服务壳、`/shell/App.ts` 和开发态 frame。修改 React 组件走 Fast Refresh，修改 `frame.html`、`frame.tsx` 或挂载入口会刷新顶层壳，重新建立一次性连接。修改后端需重启命令，修改平台源码还需在平台仓重跑构建。dev-runtime 要求 Vite 8，React 插件提供 Fast Refresh，两者仅是 tools-dev 的开发依赖。`build:shell` 仍用 Vite 7。这条路径直接加载源码和平台 dist，不能用来验证发布包注册或交付。
 
-启动时命令会创建一次性 PostgreSQL、唯一的合成 OIDC 到 AMR 身份映射和内存 AMR、Shelf 替身。平台提供临时签名密钥和 Motion 会话。浏览器 Cookie 只用于本机网关会话，挂载监听只接受验签通过的请求。无需配置 .env、真实账号或任何部署凭据。签名窗口约四小时，过期后重启。Ctrl+C 会移除临时容器和密钥，样例及其修改随之清空。画布预览使用项目文件，不覆盖独立私有预览票据、Pilot 或真实计费。
+在 #9995 对齐依赖前，壳的 contracts 为 `0.1.0-alpha.5`，Design 为 `0.1.0-alpha.2`。如果启动时提示 `[od-dev-runtime] WARN: load`，且仅有上述版本差异、`negotiation.load` 为 true、`degraded` 和 `problems` 都为空，可继续使用。其他协商错误需要核对平台提交和构建结果。请保留本地检出，已发布的 alpha.3 不提供此入口依赖的接口。
+
+启动时命令会创建一次性 PostgreSQL、唯一的合成 OIDC 到 AMR 身份映射和内存 AMR、Shelf 替身。平台提供临时签名密钥和 Motion 会话。浏览器 Cookie 只用于本机网关会话，挂载监听只接受验签通过的请求。本地 cloud-api 不使用终端的 OTLP、Sentry 或 Tracert 配置。无需配置 .env、真实账号或任何部署凭据。签名窗口约四小时，过期后重启。Ctrl+C 会移除临时容器和密钥，样例及其修改随之清空。画布预览使用项目文件，不覆盖独立私有预览票据、Pilot 或真实计费。
 
 ## 快速回归
+
+在完成上述本地壳准备后，可用回环 OTLP 接收器验证样例写入和项目读取均无遥测外发。测试使用独立的临时 PostgreSQL 容器。
+
+```sh
+TEST_OD_PLATFORM_ROOT="$(cd ../od-platform && pwd)" pnpm --filter @open-design/cloud-api exec tsx --test tests/dev-platform.test.ts
+```
+
+独立 Web 回归如下。
 
 ```sh
 pnpm --filter @open-design/web test tests/shell/ tests/router.test.ts tests/router.navigate.test.tsx tests/components/FileViewer.preview-base-scope-expiry.test.tsx

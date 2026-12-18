@@ -11,21 +11,28 @@ import { platformVerifier, type PlatformConfig } from '../src/auth/platform-asse
 import { postgresSessions } from '../src/auth/session.js';
 import { migrate } from '../src/db/migrate.js';
 import { createPgDatabase } from '../src/db/types.js';
+import { createCloudObservability } from '../src/observability/lens.js';
 import { createRuntimeAuthorizer } from '../src/runtime.js';
 import { createMemoryShelf } from '../tests/helpers/memory-shelf.js';
 
 const host = '127.0.0.1';
 
-function postgres(cleanup: AsyncDisposableStack) {
-  const password = randomUUID();
+type DockerResult = { status: number | null; stdout: string; stderr: string; error?: Error };
+
+function runDocker(args: string[], password: string): DockerResult {
   // pnpm can exit before its child on Ctrl+C. Keep Docker out of the
   // terminal process group so SIGHUP cannot interrupt container removal.
   const options = {
     encoding: 'utf8', detached: true, timeout: 30_000,
     env: { ...process.env, POSTGRES_PASSWORD: password },
   } as const;
+  return spawnSync('docker', args, options);
+}
+
+export function postgres(cleanup: AsyncDisposableStack, run = runDocker) {
+  const password = randomUUID();
   const docker = (...args: string[]) => {
-    const result = spawnSync('docker', args, options);
+    const result = run(args, password);
     if (result.error) throw result.error;
     if (result.status !== 0) throw new Error(`docker ${args[0]} failed. Check local Docker and docker pull postgres:16.`);
     return result.stdout.trim();
@@ -34,15 +41,33 @@ function postgres(cleanup: AsyncDisposableStack) {
     docker('context', 'inspect', '--format', '{{.Endpoints.docker.Host}}');
   if (!/^(unix|npipe):/.test(endpoint)) throw new Error('Use a local Docker socket for run platform');
   const name = 'od-design-' + randomUUID();
-  const remove = () => docker('rm', '-f', name);
-  // Also handle fatal errors while the foreground command owns the container.
+  let removed = false;
+  const remove = () => {
+    if (removed) return;
+    removed = true;
+    try {
+      const result = run(['rm', '-f', name], password);
+      if (result.error) throw result.error;
+      // Docker --rm may have already removed a stopped container.
+      if (result.status !== 0 && !result.stderr.trim().endsWith('No such container: ' + name)) {
+        throw new Error('Could not remove local PostgreSQL container ' + name);
+      }
+    } finally {
+      process.off('exit', remove);
+    }
+  };
+  try {
+    docker('run', '--name', name, '--pull=never', '--rm', '-d', '-e', 'POSTGRES_PASSWORD',
+      '--tmpfs', '/var/lib/postgresql/data', '-p', host + '::5432', 'postgres:16');
+  } catch (error) {
+    // A timed-out client may have created the container before losing the reply.
+    if ((error as NodeJS.ErrnoException).code === 'ETIMEDOUT') {
+      try { remove(); } catch { console.error('Check for leftover local PostgreSQL container ' + name); }
+    }
+    throw error;
+  }
   process.once('exit', remove);
-  cleanup.defer(() => {
-    remove();
-    process.off('exit', remove);
-  });
-  docker('run', '--name', name, '--pull=never', '--rm', '-d', '-e', 'POSTGRES_PASSWORD',
-    '--tmpfs', '/var/lib/postgresql/data', '-p', host + '::5432', 'postgres:16');
+  cleanup.defer(remove);
   const address = docker('port', name, '5432/tcp');
   if (!/^127\.0\.0\.1:\d+$/.test(address)) throw new Error('Expected loopback PostgreSQL');
   return 'postgresql://postgres:' + password + '@' + address + '/postgres';
@@ -95,8 +120,13 @@ export async function startDesign(origin: string, keys: PlatformConfig['keys'],
     return true;
   });
   const boundary = platformBoundary(env, design, verifier, amr);
+  // Never inherit collector endpoints, credentials or analytics from the terminal.
+  const observability = createCloudObservability({
+    NODE_ENV: 'development', SENTRY_ENABLED: 'false', TRACERT_ENABLED: 'false',
+  }, { accessLogs: false });
+  cleanup.defer(async () => { await observability.shutdown(); });
   const app = createApp('https://preview.invalid', { postgres: undefined, redis: undefined, storage: undefined },
-    design, undefined, undefined, boundary);
+    design, undefined, observability, boundary);
   app.listen(0, host);
   cleanup.defer(() => app[Symbol.asyncDispose]());
   await once(app, 'listening');

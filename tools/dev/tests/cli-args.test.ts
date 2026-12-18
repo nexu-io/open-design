@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { rewriteCliArgsForDefaultStart } from "../src/cli-args.js";
+import { platformDiagnostic, runPlatform } from "../src/platform.js";
 
 const toolsDevRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -60,7 +63,8 @@ describe("tools-dev CLI argument rewriting", () => {
     assert.match(badPort.stderr, /--web-port must be an integer/);
     const missing = run("--platform-root", "missing-checkout");
     assert.equal(missing.status, 1);
-    assert.match(missing.stderr, /Build od-platform/);
+    assert.match(missing.stderr, /ERR_MODULE_NOT_FOUND.*Build od-platform/);
+    assert.doesNotMatch(missing.stderr, /missing-checkout/);
   });
 
   it("does not require --env-file when parsing shared command options", () => {
@@ -72,5 +76,30 @@ describe("tools-dev CLI argument rewriting", () => {
     assert.equal(result.status, 1);
     assert.match(result.stderr, /unsupported tools-dev app: not-an-app/);
     assert.doesNotMatch(result.stderr, /option `--env-file <path>` value is missing/);
+  });
+});
+
+describe("local platform diagnostics", () => {
+  it("reports the failing module without exposing its error text or checkout path", async t => {
+    const checkout = await mkdtemp(path.join(tmpdir(), "local-platform-"));
+    t.after(() => rm(checkout, { recursive: true, force: true }));
+    const dist = path.join(checkout, "packages/dev-runtime/dist");
+    await mkdir(dist, { recursive: true });
+    await writeFile(path.join(dist, "vite.js"), "export function odDevShell() {}");
+    await writeFile(path.join(dist, "index.js"), 'throw new SyntaxError("private diagnostic");');
+    await assert.rejects(runPlatform(checkout, 18746), (error: Error) => {
+      assert.match(error.message, /index\.js \(SyntaxError\)/);
+      assert.doesNotMatch(error.message, /private diagnostic|local-platform-/);
+      return true;
+    });
+  });
+
+  it("preserves the negotiation result and replaces the incompatible installation hint", () => {
+    const result = "[od-dev-runtime] WARN: load\nversionMismatch: true";
+    const message = result + "\nAlign versions with npm install -D @opendesignai/dev-runtime@alpha.";
+    assert.ok(platformDiagnostic(message).startsWith(result));
+    assert.match(platformDiagnostic(message), /docs\/cloud-branch\.md/);
+    assert.doesNotMatch(platformDiagnostic(message), /npm install/);
+    assert.equal(platformDiagnostic("unrelated warning"), "unrelated warning");
   });
 });
