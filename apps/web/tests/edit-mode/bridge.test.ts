@@ -841,6 +841,47 @@ describe('manual edit bridge target normalization', () => {
     dom.window.close();
   });
 
+  it('forwards undo and redo chords pressed inside the iframe, skipping editable fields', () => {
+    const posts: Array<{ type?: string; action?: string }> = [];
+    const dom = new JSDOM(
+      `<main data-od-source-path="path-0"><h1 data-od-source-path="path-0-0">Plain title</h1></main>${buildManualEditBridge(true)}`,
+      { runScripts: 'dangerously', url: 'http://localhost' },
+    );
+    dom.window.parent.postMessage = ((message: unknown) => {
+      posts.push(message as { type?: string; action?: string });
+    }) as typeof dom.window.parent.postMessage;
+    const fire = (target: EventTarget, init: KeyboardEventInit) =>
+      target.dispatchEvent(
+        new dom.window.KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }),
+      );
+    const shortcuts = () => posts.filter((message) => message.type === 'od-edit-history-shortcut');
+
+    // The keyboard guard suppresses host listeners during inline text editing;
+    // this detector lives on documentElement, so target checks preserve native
+    // text undo instead of doubling it.
+    fire(dom.window.document.body, { key: 'z', ctrlKey: true });
+    fire(dom.window.document.body, { key: 'z', metaKey: true });
+    fire(dom.window.document.body, { key: 'z', ctrlKey: true, shiftKey: true });
+    fire(dom.window.document.body, { key: 'y', ctrlKey: true });
+    expect(shortcuts().map((message) => message.action)).toEqual(['undo', 'undo', 'redo', 'redo']);
+
+    const input = dom.window.document.createElement('input');
+    dom.window.document.body.appendChild(input);
+    fire(input, { key: 'z', ctrlKey: true });
+    const editable = dom.window.document.createElement('div');
+    editable.setAttribute('contenteditable', 'true');
+    editable.textContent = 'editable';
+    dom.window.document.body.appendChild(editable);
+    fire(editable, { key: 'z', ctrlKey: true });
+    expect(shortcuts().length).toBe(4);
+
+    fire(dom.window.document.body, { key: 'z' });
+    fire(dom.window.document.body, { key: 'c', ctrlKey: true });
+    expect(shortcuts().length).toBe(4);
+
+    dom.window.close();
+  });
+
   it('prefers the deepest source-mapped child over an annotated group on hover', async () => {
     const posts: Array<{ type?: string; target?: { id: string; label?: string } }> = [];
     const dom = new JSDOM(

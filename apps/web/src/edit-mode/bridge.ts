@@ -1279,6 +1279,22 @@ export function buildManualEditBridge(enabled: boolean): string {
     screenshotTap.left = false;
     screenshotTap.right = false;
   });
+  // Undo/redo chords pressed with keyboard focus inside the iframe never reach
+  // the host window listener, so the viewer-level history binding would look
+  // dead right after the canvas takes focus. Forward the non-editable chords and
+  // let the host re-validate the sending frame. An input/textarea/contenteditable
+  // target keeps its native text undo instead.
+  document.documentElement.addEventListener('keydown', function(ev){
+    if (!enabled || ev.isComposing || ev.altKey) return;
+    if (!ev.metaKey && !ev.ctrlKey) return;
+    var key = String(ev.key || '').toLowerCase();
+    var undo = key === 'z' && !ev.shiftKey;
+    var redo = (key === 'z' && ev.shiftKey) || (key === 'y' && !ev.shiftKey);
+    if (!undo && !redo) return;
+    var target = ev.target;
+    if (target && target.closest && target.closest('input, textarea, [contenteditable="true"]')) return;
+    window.parent.postMessage({ type: 'od-edit-history-shortcut', action: undo ? 'undo' : 'redo' }, '*');
+  }, true);
   function bootEditBridge(){
     annotateBrandKitRuntimeTargets();
     postTargets();
