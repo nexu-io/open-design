@@ -1,3 +1,4 @@
+import type { CheckPlatformSource } from './platform-session.js';
 import { createPrivatePreview } from './private-preview.js';
 import { transferRemovedMemberProjects } from '../collab/transfer.js';
 import type { TransactionalDb } from '../db/types.js';
@@ -14,7 +15,8 @@ import {
 } from './tools.js';
 
 /** Trusted worker entry points. No HTTP handler can supply a credential resolver or a member event. */
-export function createDesignIntegration(env: NodeJS.ProcessEnv, db: TransactionalDb, fetcher?: typeof fetch) {
+export function createDesignIntegration(env: NodeJS.ProcessEnv, db: TransactionalDb, fetcher?: typeof fetch,
+  checkPlatform?: CheckPlatformSource) {
   const origin = env.AMR_API_INTERNAL_URL || env.OPENDESIGN_API_URL;
   const internalToken = env.OPENDESIGN_INTERNAL_API_TOKEN || env.OPENDESIGN_S2S_API_KEY;
   const serviceToken = env.OPENDESIGN_PILOT_SERVICE_TOKEN;
@@ -25,10 +27,10 @@ export function createDesignIntegration(env: NodeJS.ProcessEnv, db: Transactiona
   const mcpCredentials = authority && (env.AUTH_MODE || 'oidc') === 'oidc' && env.DESIGN_EXTERNAL_MCP_ENABLED === 'true'
     ? createMcpCredentials({ db, authority, resources }) : undefined;
   const secret = env.DESIGN_PRIVATE_PREVIEW_SECRET;
-  const preview = authority && secret ? createPrivatePreview({ db, authority, secret }) : undefined;
+  const preview = authority && secret ? createPrivatePreview({ db, authority, secret, ...(checkPlatform && { checkPlatform }) }) : undefined;
   const pilot = origin && internalToken && authority
     ? createDesignPilot({
-      authority, resources, resolveCredential: createBrowserPilotResolver(db),
+      authority, resources, resolveCredential: createBrowserPilotResolver(db, checkPlatform),
       metering: createDesignMetering({
         origin, internalToken, ...(serviceToken && { serviceToken }), ...(fetcher && { fetcher }),
       }),
@@ -39,6 +41,11 @@ export function createDesignIntegration(env: NodeJS.ProcessEnv, db: Transactiona
     if (mcpCredentials && event.memberChange === 'removed') {
       await revokeMemberCredentials(db, event.workspaceId, event.memberId, event.appUserId)
         .catch(() => console.warn('MCP credential revocation needs reconciliation'));
+    }
+    if (event.memberChange === 'removed' && (env.DESIGN_PLATFORM_VERIFIER_FILE || checkPlatform)) {
+      await db.query(`UPDATE design_platform_sessions SET revoked_at = NOW() WHERE workspace_id = $1
+        AND workspace_member_id = $2 AND app_user_id = $3 AND revoked_at IS NULL`,
+      [event.workspaceId, event.memberId, event.appUserId]);
     }
     const checked = await pilot?.revocation.handle(event);
     if (checked && (checked.cancelFailed || checked.unavailable)) {
@@ -64,7 +71,7 @@ export function createDesignIntegration(env: NodeJS.ProcessEnv, db: Transactiona
   // Resolve the hook at delivery time so the runtime's persistent Pilot cleanup runs first.
   const integration = {
     ...(mcpCredentials && { mcpCredentials }),
-    pilot, preview, bindTool, bindBuiltinTool, onMemberChange,
+    checkPlatform, pilot, preview, bindTool, bindBuiltinTool, onMemberChange,
     reconcileMemberRemovals: createRemovalReconciler(db, authority, (event): Promise<void> => integration.onMemberChange(event)),
   };
   return integration;

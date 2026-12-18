@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { EncryptJWT, jwtDecrypt } from 'jose';
 import type { Queryable } from '../db/types.js';
 import { createDesignAuthorize, DesignAccessError, validId, type DesignAuthority } from './design-authorize.js';
-import type { Session } from './session.js';
+import { livePlatformIdentity, type CheckPlatformSource } from './platform-session.js';
+import { liveBrowserIdentity, type Session } from './session.js';
 
 export interface PrivatePreviewTarget {
   workspaceId: string;
@@ -18,6 +19,7 @@ interface PreviewOptions {
   /** Dedicated random server secret, independent of public links and browser sessions. */
   secret: string;
   now?: () => number;
+  checkPlatform?: CheckPlatformSource;
 }
 
 type Viewer = Pick<Session, 'id' | 'authUserId' | 'appUserId' | 'credentialRevision'>;
@@ -50,7 +52,7 @@ function checkedTarget({ workspaceId, projectId, versionId, path }: PrivatePrevi
 /** Issue on the authenticated app origin. Verify every isolated GET/HEAD, including subresources,
  * before serving with private, no-store. Never forward cookies or expose the internal Shelf locator.
  */
-export function createPrivatePreview({ db, authority, secret, now = Date.now }: PreviewOptions) {
+export function createPrivatePreview({ db, authority, secret, checkPlatform, now = Date.now }: PreviewOptions) {
   if (!secret || Buffer.byteLength(secret.trim()) < 32) throw new Error('Private preview secret required');
   const key = createHash('sha256').update(audience).update('\0').update(secret).digest();
 
@@ -58,10 +60,10 @@ export function createPrivatePreview({ db, authority, secret, now = Date.now }: 
     const { id, authUserId, appUserId, credentialRevision } = viewer;
     if (![id, authUserId, appUserId, credentialRevision].every(validId)) invalid();
     const { workspaceId, projectId, versionId, path } = target;
-    const { rows } = await db.query<Viewer>(`SELECT id, auth_user_id AS "authUserId",
-      app_user_id AS "appUserId", credential_revision AS "credentialRevision"
-      FROM design_auth_sessions WHERE id = $1 AND revoked_at IS NULL AND expires_at > NOW()`, [id]);
-    const live = rows[0];
+    const mounted = id.startsWith('platform:');
+    const platform = mounted && await livePlatformIdentity(db, id, workspaceId, checkPlatform, false);
+    if (mounted && (!platform || platform.workspaceMemberId !== expectedMemberId)) invalid();
+    const live = mounted ? platform : await liveBrowserIdentity(db, id);
     if (!live || live.id !== id || live.appUserId !== appUserId || live.authUserId !== authUserId ||
         live.credentialRevision !== credentialRevision) invalid();
 

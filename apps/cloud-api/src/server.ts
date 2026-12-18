@@ -1,3 +1,4 @@
+import { configuredPlatform } from './auth/platform.js';
 import { createApp } from './app.js';
 import { createProbes } from './health.js';
 import { createCloudObservability } from './observability/lens.js';
@@ -15,6 +16,10 @@ const observability = createCloudObservability(process.env, {
 });
 const metrics = observability.createMetricsServer(process.env);
 const runtime = createRuntimeFromEnv(process.env, observability);
+const platform = configuredPlatform(process.env, runtime.design);
+const mounted = platform && createApp(process.env.PREVIEW_PUBLIC_ORIGIN, createProbes(process.env),
+  runtime.design, undefined, observability, undefined, platform.boundary);
+if (platform) mounted?.listen(platform.port, platform.host);
 const server = createApp(
   process.env.PREVIEW_PUBLIC_ORIGIN,
   createProbes(process.env),
@@ -65,8 +70,8 @@ function shutdown(signal: NodeJS.Signals) {
     target.closeIdleConnections();
   });
 
-  void Promise.all([closeServer(server), closeServer(metrics?.server)])
-    .then(() => runtime.close())
+  void Promise.all([closeServer(server), closeServer(metrics?.server), closeServer(mounted)])
+    .then(() => Promise.all([platform?.close(), runtime.close()]))
     .catch(error => {
       observability.captureError(error, { area: 'shutdown' });
       process.exitCode = 1;
@@ -75,6 +80,7 @@ function shutdown(signal: NodeJS.Signals) {
 
   setTimeout(() => {
     server.closeAllConnections();
+    mounted?.closeAllConnections();
     metrics?.server.closeAllConnections();
   }, 5000).unref();
 }
@@ -95,6 +101,7 @@ function fatalShutdown(mechanism: 'uncaughtException' | 'unhandledRejection', er
     // Ignore secondary telemetry failures while tearing down a fatal process error.
   }
   if (server.listening) server.close();
+  if (mounted?.listening) mounted.close();
   if (metrics?.server.listening) metrics.server.close();
   const hardExit = setTimeout(() => process.exit(1), 2500);
   hardExit.unref();

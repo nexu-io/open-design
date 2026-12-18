@@ -6,6 +6,9 @@ import { Client, Pool } from 'pg';
 import { createApp } from '../src/app.js';
 import { randomToken } from '../src/auth/common.js';
 import { createDesignIntegration } from '../src/auth/integration.js';
+import { amr } from '../src/auth/identity.js';
+import { browserPilotCredential } from '../src/auth/pilot.js';
+import { platformSessions, type CheckPlatformSource } from '../src/auth/platform-session.js';
 import { authRoutes } from '../src/auth/routes.js';
 import { postgresSessions } from '../src/auth/session.js';
 import { migrate } from '../src/db/migrate.js';
@@ -23,7 +26,7 @@ const workspace = {
 const teamB = { ...workspace, workspaceId: 'team-b', workspaceMemberId: 'member-b', workspaceName: 'Team B' };
 const usage = { input: 6, output: 3, total: 9, cost: 0.012 };
 
-async function fixture(t: TestContext, options: { writable?: boolean } = {}) {
+async function fixture(t: TestContext, options: { writable?: boolean; checkPlatform?: CheckPlatformSource } = {}) {
   const schema = 'pilot_flow_' + randomUUID().replaceAll('-', '');
   const admin = new Client({ connectionString: database! });
   await admin.connect();
@@ -72,7 +75,7 @@ async function fixture(t: TestContext, options: { writable?: boolean } = {}) {
   const calls: string[] = [];
   const remote = {
     status: 'completed', funding: 200, lostInput: false, revokeFailure: false, cancelId: '',
-    shortLease: false, mountedProjects: undefined as unknown, committedRevisions: undefined as Record<string, string> | undefined,
+    removed: false, shortLease: false, mountedProjects: undefined as unknown, committedRevisions: undefined as Record<string, string> | undefined,
     async onInput() {}, async onRenew() {}, async onStatus() {},
   };
   const grants = '/api/internal/pilot/authorizations';
@@ -82,6 +85,7 @@ async function fixture(t: TestContext, options: { writable?: boolean } = {}) {
     const body = init.body ? JSON.parse(String(init.body)) : undefined;
     if (url.origin === env.AMR_API_INTERNAL_URL) {
       if (path.startsWith('/api/internal/identity/')) {
+        if (remote.removed) return Response.json({ error: 'workspace_not_found' }, { status: 404 });
         const selected = url.searchParams.get('workspaceId');
         assert.ok(selected === 'team' || selected === teamB.workspaceId);
         const person = path.endsWith('/sub-alice') ? 'alice' : 'bob';
@@ -151,7 +155,7 @@ async function fixture(t: TestContext, options: { writable?: boolean } = {}) {
 
   const db = createPgDatabase(pool);
   const shelf = createMemoryShelf();
-  const integration = createDesignIntegration(env, db);
+  const integration = createDesignIntegration(env, db, undefined, options.checkPlatform);
   runtime = pilotRuntime(env, db, shelf, integration.pilot, undefined,
     options.writable ? integration.bindBuiltinTool : undefined);
   assert(runtime);
@@ -180,12 +184,12 @@ async function fixture(t: TestContext, options: { writable?: boolean } = {}) {
   });
   assert.equal(write.status, 200);
   async function recover() {
-    const worker = pilotRuntime(env, db, shelf, createDesignIntegration(env, db).pilot);
+    const worker = pilotRuntime(env, db, shelf, createDesignIntegration(env, db, undefined, options.checkPlatform).pilot);
     assert(worker);
     try { await worker.reconcile(); }
     finally { await worker.close(); }
   }
-  return { request, recover, base: path + '/pilot/runs', projectId, shelf, bob, calls, pool, grants, root, runtime, remote };
+  return { db, env, request, recover, base: path + '/pilot/runs', projectId, shelf, bob, calls, pool, grants, root, runtime, remote };
 }
 
 test('private project Pilot run binds the browser, dispatches once and revokes before returning the result',
@@ -420,3 +424,37 @@ test('writable Pilot pure question without a new Shelf commit does not create a 
       'SELECT head_revision FROM design_projects WHERE project_id = $1', [projectId]);
     assert.equal(updated!.head_revision, '2');
   });
+
+for (const denial of ['logout', 'account switch', 'workspace switch', 'removed'] as const) {
+  test('mounted Pilot survives assertion expiry and cancels on ' + denial, { skip: !database }, async t => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+    let sourceUser = 'alice';
+    const { db, env, projectId, calls, pool, grants, root, runtime, recover, remote } =
+      await fixture(t, { checkPlatform: async binding => binding.appUserId === sourceUser && binding.workspaceId === 'team' });
+    const mount = platformSessions(db, amr(env).lookup);
+    const claims = { iss: 'od-platform:local:design', sid: randomToken(), sub: 'alice', wid: 'team', mid: 'member',
+      iat: Math.floor(Date.now() / 1000), writable: true, role: 'editor' as const };
+    const expiry = (claims.iat + 30) * 1000;
+    const { session } = await mount.exchange(claims, () => assert.ok(Date.now() < expiry));
+    remote.status = 'processing';
+    remote.shortLease = true;
+    const actor = browserPilotCredential(session, 'team');
+    await runtime.service.start({ ...question, actor, workspaceId: 'team', expectedMemberId: 'member', projectId });
+    t.mock.timers.tick(31_000);
+    assert.ok(Date.now() > expiry);
+    // A replacement worker has only persisted state. It must renew through AMR without the original assertion.
+    await recover();
+    assert.ok(calls.includes('POST ' + grants + '/od_test/renew'));
+    assert.equal((await pool.query('SELECT state FROM design_pilot_runs')).rows[0].state, 'running');
+    if (denial === 'logout') await mount.logout(claims);
+    if (denial === 'account switch') sourceUser = 'bob';
+    if (denial === 'workspace switch') {
+      await mount.exchange({ ...claims, iat: claims.iat + 1, wid: 'team-b', mid: 'member-b' }, () => {});
+    }
+    if (denial === 'removed') remote.removed = true;
+    await recover();
+    assert.deepEqual(calls.slice(-2), ['POST ' + root + '/cancel', 'DELETE ' + grants + '/od_test']);
+    assert.deepEqual((await pool.query('SELECT state, sealed_grant FROM design_pilot_runs')).rows,
+      [{ state: 'failed', sealed_grant: null }]);
+  });
+}

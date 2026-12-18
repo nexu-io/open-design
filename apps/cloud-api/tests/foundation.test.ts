@@ -34,12 +34,13 @@ test('default migrations apply design core once with external identities and sco
   await migrate(db);
   const files = await listMigrationFiles();
   assert.deepEqual([...versions], files);
-  assert.deepEqual(files.slice(0, 10), [
+  assert.deepEqual(files.slice(0, 12), [
     '0001_init.sql', '0002_auth_sessions.sql', '0003_design_core.sql',
     '0004_archive_upload_tokens.sql', '0005_design_project_moves.sql', '0006_pilot_runs.sql',
     '0007_design_comments_preview_and_review.sql',
     '0008_design_mcp_credentials.sql',
     '0009_design_mcp_requests.sql', '0010_design_mcp_usage.sql',
+    '0011_design_mcp_quarantine.sql', '0012_design_platform_sessions.sql',
   ]);
   assert.equal(statements.filter(s => s === sql).length, 1);
   assert.equal(statements.filter(s => s === commentsSql).length, 1);

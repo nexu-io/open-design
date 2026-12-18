@@ -57,7 +57,8 @@ export function createBilling(env: NodeJS.ProcessEnv, fetcher?: typeof fetch) {
   let revision = 0n;
 
   return async function readBilling(path: string, params: URLSearchParams, headers: IncomingHttpHeaders,
-    session: Session | null | undefined): Promise<{ status: number; body: object }> {
+    session: Session | null | undefined, resolve?: (workspaceId: string) => ReturnType<typeof identity.lookup>,
+  ): Promise<{ status: number; body: object }> {
     const wallet = path === '/api/integrations/vela/wallet';
     if (!session) {
       if (wallet) return { status: 200, body: walletResponse() };
@@ -72,7 +73,7 @@ export function createBilling(env: NodeJS.ProcessEnv, fetcher?: typeof fetch) {
     }
     const { authUserId, appUserId } = session;
     const member = async () => {
-      const current = await identity.lookup(authUserId, workspaceId, false);
+      const current = await (resolve ? resolve(workspaceId) : identity.lookup(authUserId, workspaceId, false));
       if (!current || current.appUserId !== appUserId) throw new AuthError(401, 'UNAUTHORIZED');
       const ws = current.workspace;
       if (!ws || ws.lifecycleState === 'deleted' || ws.lifecycleState === 'deleting' ||

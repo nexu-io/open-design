@@ -12,7 +12,7 @@ current write grant remains writable.
 
 1. Use `AUTH_MODE=oidc` with the existing OIDC, Redis, PostgreSQL, AMR and
    Shelf configuration. Apply the cloud migrations through
-   `0006_pilot_runs.sql` to the isolated Design database.
+   `0012_design_platform_sessions.sql` to the isolated Design database.
    The runner recognizes previous move and Pilot filenames by their exact receipts.
    Leave old receipts in place. Existing Shelf project IDs are retained.
 2. Read `GET /api/workspace/directory`. Validate the selection with
@@ -72,6 +72,55 @@ The transfer preserves project visibility. Authorize the next read afresh.
 Missing evidence leaves ownership unchanged. A subsequent visit retries
 pending transfers. This recovery path does not guarantee immediate delivery
 of console events to workers.
+
+## Mounted Design request assertions
+
+The standalone listener keeps browser OIDC. With `DESIGN_PLATFORM_VERIFIER_FILE`
+unset, no mounted listener exists. An isolated test deployment needs explicit
+`AUTH_MODE=oidc`, the existing AMR, Redis, PostgreSQL and Shelf settings, a
+separate `DESIGN_PLATFORM_PORT`, and an absolute path to a JSON verifier file.
+`DESIGN_PLATFORM_HOST` defaults to loopback. Restrict ingress to the gateway.
+Leave static frames, the preview host and browser login on their own routes.
+Keep the external MCP endpoint and project token management on the standalone
+listener. Never log the assertion or archive token.
+
+The file contains a `partition` of `local`, `fixed-test` or `shared-test` and
+a nonempty `keys` array. Each entry specifies a unique `kid`, an Ed25519
+SPKI public PEM in `spki`, and integer Unix seconds `start` and `end` up to
+24 hours apart. Local tests also require an exact loopback `localOrigin`.
+Pin separate keys per partition. Load new keys on every verifier before
+changing the signer. Retire old keys after the last assertion expires.
+Restart without the verifier setting to remove the listener.
+
+The gateway validates its source session on every request and signs the
+exact upstream target, method, origin, selected headers and body for 30
+seconds. Each retry needs a new assertion. Share a non-evicting Redis store
+among replicas for nonce consumption. The server buffers at most 16 MiB
+of JSON or 100 MiB for an archive blob per request. Bound concurrent uploads
+at ingress. No browser credential is issued.
+
+A unique prior OIDC mapping in `design_auth_sessions` supplies a candidate AMR
+subject. Without one, access is denied. AMR must independently confirm the
+account, workspace and member. The directory is limited to that workspace.
+Switch in the host, then request a fresh session. Conflicting selections
+issued in the same second require a new assertion in a later second.
+A signed POST to `/auth/logout` revokes the source binding. Keep revocation
+records for as long as the source session can be used.
+
+Version 1 has no logout notification or delegated authority. Without a
+signed logout, a previously issued request can remain valid for its short
+lifetime plus clock skew. The stock server disables mounted Pilot and
+private preview. A host with independent access to live source sessions can
+supply `CheckPlatformSource` to `createRuntimeFromEnv` on every replica and
+worker. It must check the exact issuer, source session, subject, active
+workspace and permissions, returning false on revocation and throwing on
+outage. Continuations also check the Design session, original membership,
+project and applicable AMR billing. A fresh request renews the seven-day
+Design session. A worker cannot extend it.
+
+Run the cloud-api tests with a disposable `TEST_DATABASE_URL` and an isolated
+Redis Unix socket in `TEST_PLATFORM_REDIS_SOCKET` to include cross-replica
+replay and worker recovery tests.
 
 ## Cloud project questions
 
