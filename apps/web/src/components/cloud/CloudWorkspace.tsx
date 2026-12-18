@@ -288,7 +288,13 @@ function ProjectSession({
   const [visibility, setVisibility] = useState<DesignProjectSummary['visibility']>();
   const [activeFile, setActiveFile] = useState(fileName);
   const [showSource, setShowSource] = useState(false);
-  useEffect(() => { setActiveFile(fileName); }, [fileName]);
+  const hosted = !!workbenchHost();
+  useEffect(() => { if (!hosted) setActiveFile(fileName); }, [fileName, hosted]);
+  // The project controller survives a file change. Clear the previous
+  // document's dirty flag only after the shell has accepted the switch.
+  useLayoutEffect(() => {
+    if (hosted && controller?.hasUnsavedChanges) controller.setDirty(false);
+  }, [hosted, controller, fileName]);
   useEffect(() => () => { onUnsavedDraftChange?.(false); }, [onUnsavedDraftChange]);
   useEffect(() => {
     if (!state?.accessDenied) denialRechecked.current = false;
@@ -378,8 +384,10 @@ function ProjectSession({
     hasUnsavedChanges={state.hasUnsavedChanges}
     onDiscardUnsaved={() => controller.setDirty(false)}
     onRunCompleted={() => { void controller.pollNow(); }}>
-    <CloudProjectSessionBody controller={controller} state={state} fileName={activeFile}
-      onSelectFile={setActiveFile} source={showSource} onSourceChange={setShowSource}
+    <CloudProjectSessionBody controller={controller} state={state} fileName={hosted ? fileName : activeFile}
+      onSelectFile={hosted
+        ? path => navigate({ kind: 'project', projectId, fileName: path })
+        : setActiveFile} source={showSource} onSourceChange={setShowSource}
       projectAuthorizationKey={projectAuthorizationKey}
       onLeaveRevoked={leaveToProjects}
       onReload={() => { if (!controller.hasUnsavedChanges || window.confirm(discard.current)) retry(n => n + 1); }}

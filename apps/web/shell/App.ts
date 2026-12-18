@@ -58,6 +58,7 @@ export async function mount(el: HTMLElement, ctx: MountContext): Promise<MountHa
     if (active) for (const listener of listeners) listener(snapshot());
   };
   const navigation = createWorkbenchNavigation(sdk, ctx.basePath, publish);
+  const embeddedByUrl = () => new URL(navigation.href(), location.origin).searchParams.get('embedded') === '1';
   function signIn() {
     if (active) void sdk.chrome.requestSignIn({ returnTo: shellHref(ctx.basePath, navigation.href()) });
   }
@@ -119,8 +120,7 @@ export async function mount(el: HTMLElement, ctx: MountContext): Promise<MountHa
           const host: WorkbenchHost = {
             apiPrefix, assetPrefix,
             get embedded() {
-              return ctx.env.features.embedded === true
-                || new URL(navigation.href(), location.origin).searchParams.get('embedded') === '1';
+              return ctx.env.features.embedded === true || embeddedByUrl();
             },
             onCompanionEvent(detail) {
               if (!valid()) return false;
@@ -147,7 +147,10 @@ export async function mount(el: HTMLElement, ctx: MountContext): Promise<MountHa
               listener(snapshot());
               return () => listeners.delete(listener);
             },
-            navigate(path, replace) { return navigation.navigate(path, replace, valid); },
+            navigate(path, replace, { fileLink = false } = {}) {
+              const target = fileLink && embeddedByUrl() ? path + '?embedded=1' : path;
+              return navigation.navigate(target, replace, valid, fileLink);
+            },
             back(fallback) { return navigation.back(fallback, valid); },
             setLeaveGuard(guard) { if (valid()) navigation.setGuard(guard); },
             async fetch(input, init) {

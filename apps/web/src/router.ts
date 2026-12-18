@@ -456,7 +456,10 @@ function commitNavigation(route: Route, opts: NavigationOptions = {}): void {
   if (target === workbenchPathname()) { observeNavigation(() => opts.onCancel?.('same_route')); return; }
   const host = workbenchHost();
   if (host) {
-    void host.navigate(target, opts.replace).then(ok => {
+    const navigation = route.kind === 'project' && route.fileName
+      ? host.navigate(target, opts.replace, { fileLink: true })
+      : host.navigate(target, opts.replace);
+    void navigation.then(ok => {
       if (ok) opts.onCommit?.();
       else opts.onCancel?.('guard_rejected');
     }).catch(() => opts.onCancel?.('guard_rejected'));
