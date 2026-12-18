@@ -126,7 +126,7 @@ export async function startDesign(origin: string, keys: PlatformConfig['keys'],
   }, { accessLogs: false });
   cleanup.defer(async () => { await observability.shutdown(); });
   const app = createApp('https://preview.invalid', { postgres: undefined, redis: undefined, storage: undefined },
-    design, undefined, observability, boundary);
+    design, undefined, observability, undefined, boundary);
   app.listen(0, host);
   cleanup.defer(() => app[Symbol.asyncDispose]());
   await once(app, 'listening');
