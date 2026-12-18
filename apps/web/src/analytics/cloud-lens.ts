@@ -64,6 +64,16 @@ export interface CloudLensContextPatch {
   locale?: string | null;
 }
 
+export interface CloudAuthSessionSync {
+  authenticated: boolean;
+  mode: string;
+  credentialRevision?: string | null;
+  /** Non-PII canonical app user ID supplied directly by a hosted shell, if available. */
+  hostUserId?: string | null;
+  /** Lazy resolver for the canonical cross-workspace `appUserId` (never `workspaceMemberId`). */
+  resolveAppUserId?: () => Promise<string | null>;
+}
+
 export interface InitCloudWebLensOptions {
   appVersion?: string;
   locale?: string;
@@ -160,6 +170,10 @@ let pendingPreviewOrigin: string | null = null;
 let pendingUserId: string | null | undefined = undefined;
 let pendingContext: CloudLensContextPatch = {};
 let pendingConsent: ConsentState | null = null;
+let pendingAuthSession: CloudAuthSessionSync | null = null;
+let resolvedAuthRevision: string | null = null;
+let authResolveGeneration = 0;
+let isCapturingCloudException = false;
 let activeHostedListenersTeardown: (() => void) | null = null;
 let hostedMountCount = 0;
 let activeForwarderTeardown: (() => void) | null = null;
@@ -704,6 +718,7 @@ export function initCloudWebLens(
   if (lens && Object.keys(pendingContext).length > 0) {
     applyContextPatchToLens(lens, pendingContext);
   }
+  maybeResolveStandaloneAppUserId();
 
   // Always install ref-counted lightweight W3C traceparent + x-request-id +
   // X-Tracert-* propagation on same-origin `/api/` and `/auth/` even when
@@ -904,6 +919,57 @@ export function setCloudLensConsent(granted: boolean): void {
   }
 }
 
+function maybeResolveStandaloneAppUserId(): void {
+  const session = pendingAuthSession;
+  if (!session || !session.authenticated || session.mode !== 'oidc') return;
+  if (isCloudObservabilityIsolated()) return;
+  if (!runtime || runtime.hosted || (!runtime.hasTracker && !runtime.hasMonitor)) return;
+  const revKey = session.credentialRevision?.trim() || '__oidc__';
+  if (resolvedAuthRevision === revKey) return;
+  if (resolvedAuthRevision !== null) {
+    // Credential changed; clear stale account identity before resolving the new one.
+    setCloudLensUserId(null);
+  }
+  if (!session.resolveAppUserId) return;
+  const gen = ++authResolveGeneration;
+  void session
+    .resolveAppUserId()
+    .then((appUserId) => {
+      if (gen !== authResolveGeneration || isCloudObservabilityIsolated()) return;
+      resolvedAuthRevision = revKey;
+      setCloudLensUserId(appUserId?.trim() || null);
+    })
+    .catch(() => {
+      // Best-effort: never fail product auth flow if status lookup fails.
+    });
+}
+
+/**
+ * Synchronizes cloud authentication state to canonical `appUserId` (never
+ * workspace-scoped `workspaceMemberId`, so switching personal/team workspaces
+ * keeps one continuous user identity matching desktop and backend `cloud-api`).
+ *
+ * Only invokes `resolveAppUserId` when standalone Cloud Lens is actively
+ * enabled, avoiding unnecessary network requests in uninstrumented builds/tests.
+ */
+export function syncCloudAuthSession(session: CloudAuthSessionSync): void {
+  pendingAuthSession = session;
+  if (!session.authenticated || session.mode !== 'oidc') {
+    authResolveGeneration += 1;
+    resolvedAuthRevision = null;
+    setCloudLensUserId(null);
+    return;
+  }
+  const hostUserId = session.hostUserId?.trim() || null;
+  if (hostUserId) {
+    authResolveGeneration += 1;
+    resolvedAuthRevision = session.credentialRevision?.trim() || '__host__';
+    setCloudLensUserId(hostUserId);
+    return;
+  }
+  maybeResolveStandaloneAppUserId();
+}
+
 /** Synchronizes non-PII opaque user identity with Cloud Lens (resets on logout). */
 export function setCloudLensUserId(userId: string | null): void {
   const normalized = userId?.trim() || null;
@@ -959,105 +1025,116 @@ export function captureCloudException(
   },
 ): boolean {
   if (!cloudModeDetected) return false;
+  if (isCapturingCloudException) return true;
   if (isCloudObservabilityIsolated() || !runtime || runtime.consent === 'denied') {
     return true;
   }
 
-  const details = extractErrorDetails(error, meta.message);
-  if (isIgnorableCloudException(error, details, runtime.previewOrigin, meta.filename)) {
-    return true;
-  }
-
-  if (runtime.hasMonitor && runtime.lens) {
-    // When Sentry monitor is active, `@sentry/browser`'s default
-    // `globalHandlersIntegration` already captures `window.onerror` and
-    // `window.onunhandledrejection` directly; avoid sending duplicates.
-    if (meta.source === 'window_error' || meta.source === 'unhandled_rejection') {
+  isCapturingCloudException = true;
+  try {
+    const details = extractErrorDetails(error, meta.message);
+    if (isIgnorableCloudException(error, details, runtime.previewOrigin, meta.filename)) {
       return true;
     }
+
+    if (runtime.hasMonitor && runtime.lens) {
+      // When Sentry monitor is active, `@sentry/browser`'s default
+      // `globalHandlersIntegration` already captures `window.onerror` and
+      // `window.onunhandledrejection` directly; avoid sending duplicates.
+      if (meta.source === 'window_error' || meta.source === 'unhandled_rejection') {
+        return true;
+      }
+      try {
+        const componentHint = extractComponentHint(meta.componentStack);
+        if (meta.source === 'react_error_boundary') {
+          runtime.lens
+            .createReactErrorHandlers()
+            .onCaughtError(error, { componentStack: meta.componentStack });
+        } else {
+          runtime.lens.captureError(error, {
+            area: meta.source,
+            tags: {
+              error_source: meta.source,
+              ...(componentHint ? { component_hint: componentHint } : {}),
+            },
+          });
+        }
+      } catch {
+        // Best-effort.
+      }
+      return true;
+    }
+
+    // Fallback path when WEB_SENTRY_DSN is not configured: emit scrubbed & bounded
+    // summary to Tracert (or via the parent shell host in hosted mode) so
+    // frontend crashes are never completely invisible.
+    const canEmitViaLens = Boolean(runtime.hasTracker && runtime.lens);
+    const canEmitViaHost = Boolean(runtime.hosted && runtime.hostedTrack);
+    if (!canEmitViaLens && !canEmitViaHost) {
+      return true;
+    }
+
+    if (runtime.fallbackCount >= MAX_FALLBACK_EXCEPTIONS_PER_SESSION) {
+      return true;
+    }
+
+    const scrubbedName = scrubStringValue(details.name).slice(0, 64) || 'Error';
+    const scrubbedMessage = scrubStringValue(details.message).slice(0, 200) || 'Unknown error';
+    const routePath = normalizeRoutePath();
+    const componentHint = extractComponentHint(meta.componentStack);
+    const signature = `${meta.source}|${scrubbedName}|${scrubbedMessage}|${routePath}`;
+    const now = meta.nowMs ?? Date.now();
+    const lastSeen = runtime.fallbackDedupe.get(signature);
+    if (lastSeen !== undefined && now - lastSeen < FALLBACK_EXCEPTION_DEDUPE_WINDOW_MS) {
+      return true;
+    }
+
+    // Keep dedupe map bounded so pathological unique messages cannot leak memory.
+    if (runtime.fallbackDedupe.size >= 100) {
+      const oldestKey = runtime.fallbackDedupe.keys().next().value;
+      if (oldestKey !== undefined) runtime.fallbackDedupe.delete(oldestKey);
+    }
+    runtime.fallbackDedupe.set(signature, now);
+    runtime.fallbackCount += 1;
+
+    const payload: WebClientExceptionPayload = {
+      error_source: meta.source,
+      error_name: scrubbedName,
+      error_message: scrubbedMessage,
+      route_path: routePath,
+      ...(componentHint ? { component_hint: componentHint } : {}),
+      app_release: runtime.release,
+    };
+
     try {
-      const componentHint = extractComponentHint(meta.componentStack);
-      if (meta.source === 'react_error_boundary') {
-        runtime.lens
-          .createReactErrorHandlers()
-          .onCaughtError(error, { componentStack: meta.componentStack });
-      } else {
-        runtime.lens.captureError(error, {
-          area: meta.source,
-          tags: {
-            error_source: meta.source,
-            ...(componentHint ? { component_hint: componentHint } : {}),
-          },
-        });
+      if (canEmitViaLens && runtime.lens) {
+        runtime.lens.track(
+          WEB_CLIENT_EXCEPTION_EVENT,
+          payload as unknown as Properties,
+        );
+      } else if (canEmitViaHost && runtime.hostedTrack) {
+        const activeWorkspaceId =
+          typeof pendingContext.workspaceId === 'string' && pendingContext.workspaceId.trim()
+            ? pendingContext.workspaceId.trim()
+            : undefined;
+        const hostProps: Record<string, string> = {
+          error_source: payload.error_source,
+          error_name: payload.error_name,
+          error_message: payload.error_message,
+          route_path: payload.route_path,
+          app_release: payload.app_release,
+          ...(payload.component_hint ? { component_hint: payload.component_hint } : {}),
+          ...(activeWorkspaceId ? { workspace_id: activeWorkspaceId } : {}),
+        };
+        runtime.hostedTrack(WEB_CLIENT_EXCEPTION_EVENT, hostProps);
       }
     } catch {
       // Best-effort.
     }
     return true;
+  } finally {
+    isCapturingCloudException = false;
   }
-
-  // Fallback path when WEB_SENTRY_DSN is not configured: emit scrubbed & bounded
-  // summary to Tracert (or via the parent shell host in hosted mode) so
-  // frontend crashes are never completely invisible.
-  const canEmitViaLens = Boolean(runtime.hasTracker && runtime.lens);
-  const canEmitViaHost = Boolean(runtime.hosted && runtime.hostedTrack);
-  if (!canEmitViaLens && !canEmitViaHost) {
-    return true;
-  }
-
-  if (runtime.fallbackCount >= MAX_FALLBACK_EXCEPTIONS_PER_SESSION) {
-    return true;
-  }
-
-  const scrubbedName = scrubStringValue(details.name).slice(0, 64) || 'Error';
-  const scrubbedMessage = scrubStringValue(details.message).slice(0, 200) || 'Unknown error';
-  const routePath = normalizeRoutePath();
-  const componentHint = extractComponentHint(meta.componentStack);
-  const signature = `${meta.source}|${scrubbedName}|${scrubbedMessage}|${routePath}`;
-  const now = meta.nowMs ?? Date.now();
-  const lastSeen = runtime.fallbackDedupe.get(signature);
-  if (lastSeen !== undefined && now - lastSeen < FALLBACK_EXCEPTION_DEDUPE_WINDOW_MS) {
-    return true;
-  }
-
-  // Keep dedupe map bounded so pathological unique messages cannot leak memory.
-  if (runtime.fallbackDedupe.size >= 100) {
-    const oldestKey = runtime.fallbackDedupe.keys().next().value;
-    if (oldestKey !== undefined) runtime.fallbackDedupe.delete(oldestKey);
-  }
-  runtime.fallbackDedupe.set(signature, now);
-  runtime.fallbackCount += 1;
-
-  const payload: WebClientExceptionPayload = {
-    error_source: meta.source,
-    error_name: scrubbedName,
-    error_message: scrubbedMessage,
-    route_path: routePath,
-    ...(componentHint ? { component_hint: componentHint } : {}),
-    app_release: runtime.release,
-  };
-
-  try {
-    if (canEmitViaLens && runtime.lens) {
-      runtime.lens.track(
-        WEB_CLIENT_EXCEPTION_EVENT,
-        payload as unknown as Properties,
-      );
-    } else if (canEmitViaHost && runtime.hostedTrack) {
-      const hostProps: Record<string, string> = {
-        error_source: payload.error_source,
-        error_name: payload.error_name,
-        error_message: payload.error_message,
-        route_path: payload.route_path,
-        app_release: payload.app_release,
-        ...(payload.component_hint ? { component_hint: payload.component_hint } : {}),
-      };
-      runtime.hostedTrack(WEB_CLIENT_EXCEPTION_EVENT, hostProps);
-    }
-  } catch {
-    // Best-effort.
-  }
-  return true;
 }
 
 /** Releases active Cloud Lens runtime & hosted error listeners. */
@@ -1088,6 +1165,10 @@ export function resetCloudWebLensForTests(): void {
   pendingUserId = undefined;
   pendingContext = {};
   pendingConsent = null;
+  pendingAuthSession = null;
+  resolvedAuthRevision = null;
+  authResolveGeneration += 1;
+  isCapturingCloudException = false;
   standaloneMountCount = 0;
   standaloneEverMounted = false;
   cachedStandaloneConfig = null;

@@ -41,6 +41,22 @@ export interface CloudTraceHeaderOptions extends CloudTraceTargetOptions {
 
 const TRACE_FETCH_MARKER = Symbol.for('@open-design/web/cloud-trace-fetch');
 const HEX_CHARS = '0123456789abcdef';
+const pendingCloudRequestIds: string[] = [];
+
+/**
+ * Queues a one-shot `x-request-id` for the immediately following same-origin
+ * cloud `fetch` within the current synchronous turn (auto-expires on next
+ * microtask so unconsumed IDs never leak onto unrelated later requests).
+ */
+export function queuePendingCloudRequestId(requestId: string | null | undefined): void {
+  const trimmed = requestId?.trim();
+  if (!trimmed) return;
+  pendingCloudRequestIds.push(trimmed);
+  queueMicrotask(() => {
+    const idx = pendingCloudRequestIds.indexOf(trimmed);
+    if (idx !== -1) pendingCloudRequestIds.splice(idx, 1);
+  });
+}
 
 function randomHexBytes(byteLength: number): string {
   const bytes = new Uint8Array(byteLength);
@@ -206,7 +222,7 @@ export function buildCloudTraceHeaders(
     changed = true;
   }
   if (!merged.has(REQUEST_ID_HEADER)) {
-    const reqId = options.requestId?.trim() || randomUUID();
+    const reqId = options.requestId?.trim() || pendingCloudRequestIds.shift() || randomUUID();
     merged.set(REQUEST_ID_HEADER, reqId);
     changed = true;
   }
@@ -379,6 +395,7 @@ export function wrapHostedCloudFetch(
 
 /** Test-only reset helper to guarantee clean module state across isolated tests. */
 export function resetCloudTraceFetchForTests(): void {
+  pendingCloudRequestIds.length = 0;
   if (installedFetch) {
     const current = installedFetch;
     installedFetch = null;

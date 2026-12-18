@@ -12,6 +12,7 @@ import {
   installCloudTraceFetch,
   isAllowedCloudTraceTarget,
   isIsolatedPublicOrPreviewLocation,
+  queuePendingCloudRequestId,
   resetCloudTraceFetchForTests,
   wrapHostedCloudFetch,
 } from '../../src/analytics/cloud-trace';
@@ -32,6 +33,7 @@ import {
   resetCloudWebLensForTests,
   scrubCloudProperties,
   setCloudLensUserId,
+  syncCloudAuthSession,
   syncCloudLensContext,
 } from '../../src/analytics/cloud-lens';
 import { CloudErrorBoundary } from '../../src/components/CloudErrorBoundary';
@@ -820,5 +822,130 @@ describe('cloud-lens observability, fallback exception scrubbing, and shell tear
       safe_key: 'ok',
       count: 3,
     });
+  });
+
+  it('correlates queued track requestId onto the next same-origin cloud fetch without leaking to third-party or later requests', async () => {
+    const baseFetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response('{}'));
+    window.fetch = baseFetch as unknown as typeof fetch;
+
+    const release = installCloudTraceFetch(() => ({}));
+    queuePendingCloudRequestId('req-join-001');
+
+    // Foreign S3 upload must NOT consume or receive the queued requestId
+    await window.fetch('https://s3.amazonaws.com/bucket/file?X-Amz-Signature=abc', { method: 'PUT' });
+    expect(baseFetch.mock.calls[0]?.[1]?.headers).toBeUndefined();
+
+    // Immediately following same-origin API call MUST reuse req-join-001
+    queuePendingCloudRequestId('req-join-002');
+    const p1 = window.fetch('/api/design/workspaces/ws1/projects', { method: 'POST' });
+    const p2 = window.fetch('/api/design/workspaces/ws1/projects', { method: 'GET' });
+    await Promise.all([p1, p2]);
+
+    const h1 = new Headers(baseFetch.mock.calls[1]?.[1]?.headers);
+    const h2 = new Headers(baseFetch.mock.calls[2]?.[1]?.headers);
+    expect(h1.get(REQUEST_ID_HEADER)).toBe('req-join-002');
+    expect(h2.get(REQUEST_ID_HEADER)).not.toBe('req-join-002');
+    expect(h2.get(REQUEST_ID_HEADER)).toBeTruthy();
+
+    // Unconsumed requestId auto-expires on next microtask
+    queuePendingCloudRequestId('req-expired-003');
+    await Promise.resolve();
+    await window.fetch('/api/workspace/context');
+    const h3 = new Headers(baseFetch.mock.calls[3]?.[1]?.headers);
+    expect(h3.get(REQUEST_ID_HEADER)).not.toBe('req-expired-003');
+
+    release();
+  });
+
+  it('binds canonical appUserId once per credentialRevision across workspace switches and prevents synchronous exception re-entrancy', async () => {
+    const mock = makeMockLens();
+    const resolveAppUserId = vi.fn(async () => 'app-user-canonical-42');
+
+    // Calling syncCloudAuthSession before Lens is active does NOT trigger network fetches
+    syncCloudAuthSession({
+      authenticated: true,
+      mode: 'oidc',
+      credentialRevision: 'rev-1',
+      resolveAppUserId,
+    });
+    expect(resolveAppUserId).not.toHaveBeenCalled();
+
+    const teardown = initCloudWebLens(
+      {
+        enabled: false,
+        env: 'prod',
+        key: null,
+        host: null,
+        installationId: null,
+        identityMode: 'browser',
+        lens: {
+          app: 'open-design-cloud-web',
+          environment: 'prod',
+          tracker: { spmA: 'a_od_cloud_prod' },
+        },
+      },
+      { createLensImpl: () => mock.client },
+    );
+
+    await waitFor(() => {
+      expect(mock.client.getContext().userId).toBe('app-user-canonical-42');
+    });
+    expect(mock.client.identify).toHaveBeenCalledTimes(1);
+    expect((mock.client.identify as ReturnType<typeof vi.fn>).mock.calls[0]?.[0]).toBe(
+      'app-user-canonical-42',
+    );
+    expect(resolveAppUserId).toHaveBeenCalledTimes(1);
+
+    // Switching workspaces with the same credentialRevision keeps the SAME user_id and makes zero extra fetches
+    syncCloudLensContext({ workspaceId: 'ws-team-2', workspaceRole: 'member' });
+    syncCloudAuthSession({
+      authenticated: true,
+      mode: 'oidc',
+      credentialRevision: 'rev-1',
+      resolveAppUserId,
+    });
+    expect(resolveAppUserId).toHaveBeenCalledTimes(1);
+
+    // Logout resets identity cleanly
+    syncCloudAuthSession({ authenticated: false, mode: 'oidc' });
+    expect(mock.client.reset).toHaveBeenCalledTimes(1);
+
+    // Synchronous re-entrancy guard: if track() triggers another captureCloudException, it short-circuits
+    let trackCallCount = 0;
+    (mock.client.track as ReturnType<typeof vi.fn>).mockImplementation(() => {
+      trackCallCount += 1;
+      if (trackCallCount === 1) {
+        captureCloudException(new Error('Re-entrant boom'), { source: 'window_error' });
+      }
+    });
+    captureCloudException(new Error('Outer boom'), { source: 'handled_exception' });
+    expect(trackCallCount).toBe(1);
+
+    teardown();
+
+    // Hosted fallback exception includes active workspace_id when present
+    const hostedTrack = vi.fn();
+    syncCloudLensContext({ workspaceId: 'ws-hosted-9' });
+    const hostedTeardown = initCloudWebLens(
+      {
+        enabled: false,
+        env: 'test',
+        key: null,
+        host: null,
+        installationId: null,
+        identityMode: 'browser',
+        lens: { app: 'open-design-cloud-web', environment: 'test' },
+      },
+      { hosted: true, apiPrefix: '/api/design', hostedTrack },
+    );
+    captureCloudException(new Error('Hosted workspace boom'), { source: 'handled_exception' });
+    expect(hostedTrack).toHaveBeenCalledWith(
+      WEB_CLIENT_EXCEPTION_EVENT,
+      expect.objectContaining({
+        workspace_id: 'ws-hosted-9',
+        error_source: 'handled_exception',
+      }),
+    );
+    hostedTeardown();
   });
 });

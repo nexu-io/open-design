@@ -2,7 +2,7 @@ import { workbenchHost } from './platform/hosted-runtime';
 import { designLoginUrl } from './providers/design-cloud-client';
 import { useCloudWorkspaceSession } from './components/cloud/useCloudWorkspaceSession';
 import { CloudErrorBoundary } from './components/CloudErrorBoundary';
-import { setCloudLensUserId, syncCloudLensContext } from './analytics/cloud-lens';
+import { syncCloudAuthSession, syncCloudLensContext } from './analytics/cloud-lens';
 import { ReferralEntryProvider } from './components/ReferralEntry';
 import { WorkspaceRemovalBoundary } from './components/WorkspaceRemovalBoundary';
 import { homeAutoSendIdentity, type HomeRequestConcurrencyRejection } from './runtime/home-auto-send-identity';
@@ -1001,7 +1001,8 @@ export function BrowserApp() {
   });
   useEffect(() => {
     if (!runtime) return;
-    const shellMode = workbenchHost() ? 'od-platform' : 'standalone';
+    const host = workbenchHost();
+    const shellMode = host ? 'od-platform' : 'standalone';
     if (!runtime.session.authenticated) {
       syncCloudLensContext({
         workspaceId: null,
@@ -1010,10 +1011,23 @@ export function BrowserApp() {
         hostKind: 'web',
         shellMode,
       });
-      setCloudLensUserId(null);
+      syncCloudAuthSession({
+        authenticated: false,
+        mode: runtime.session.mode,
+      });
       return;
     }
-    const memberId = runtime.session.mode === 'oidc' ? runtime.context?.workspaceMemberId ?? null : null;
+    let hostUserId: string | null = null;
+    if (host) {
+      try {
+        const account = host.snapshot().account;
+        if (account.state === 'signed-in') {
+          hostUserId = account.user?.id?.trim() || null;
+        }
+      } catch {
+        // Host mount may have been revoked; ignore best-effort read.
+      }
+    }
     syncCloudLensContext({
       workspaceId: runtime.context?.workspaceId ?? null,
       workspaceRole: runtime.context?.role ?? null,
@@ -1021,7 +1035,21 @@ export function BrowserApp() {
       hostKind: 'web',
       shellMode,
     });
-    setCloudLensUserId(memberId);
+    syncCloudAuthSession({
+      authenticated: true,
+      mode: runtime.session.mode,
+      credentialRevision: runtime.session.credentialRevision ?? null,
+      hostUserId,
+      resolveAppUserId:
+        runtime.session.mode === 'oidc' && !hostUserId
+          ? async () => {
+              const status = await fetchVelaLoginStatus();
+              return isAmrSessionAuthenticated(status)
+                ? status?.user?.id?.trim() || null
+                : null;
+            }
+          : undefined,
+    });
   }, [runtime]);
   if (failed) return <div role="alert">{t('designs.statusRefreshFailed')} <Button onClick={() => void refresh()}>{t('preview.retry')}</Button></div>;
   if (runtime === undefined) return <div className="od-loading-shell">{t('common.loading')}</div>;

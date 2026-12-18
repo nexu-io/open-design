@@ -44,6 +44,7 @@ import {
   setCloudLensUserId,
   syncCloudLensContext,
 } from './cloud-lens';
+import { queuePendingCloudRequestId } from './cloud-trace';
 import { APP_VERSION_PLACEHOLDER } from './app-version';
 import {
   patchExceptionTrackingAppVersion,
@@ -325,6 +326,7 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
       const insertId = options?.insertId ?? randomUUID();
       const requestId = options?.requestId ?? null;
       if (isCloudLensModeActive()) {
+        if (requestId) queuePendingCloudRequestId(requestId);
         captureCloudEvent(
           event,
           {
@@ -504,7 +506,10 @@ export function HostedAnalyticsProvider({ host, children }: { host: WorkbenchHos
   }, [host]);
 
   const value = useMemo<AnalyticsContextValue>(() => ({
-    track: (event) => host.track(event, {}),
+    track: (event, _properties, options) => {
+      if (options?.requestId) queuePendingCloudRequestId(options.requestId);
+      host.track(event, {});
+    },
     setConsent: () => undefined,
     setIdentity: () => undefined,
     setConfigureGlobals: () => undefined,
