@@ -13,6 +13,7 @@ import {
 } from '../comments/cloud-comment-handoff';
 import { getCloudCommentStreamCopy } from '../comments/cloud-comments-copy';
 import { CloudVersionList } from './cloud/CloudVersionList';
+import { CloudSpeakerNotes } from './cloud/CloudSpeakerNotes';
 import { editorCopy } from './cloud/editor-copy';
 import { projectMoveCopy } from './cloud/project-move-copy';
 import { workspaceReadOnlyCopy, workspaceReadOnlyMessage } from './cloud/workspace-readonly-copy';
@@ -21081,6 +21082,7 @@ export function CloudFileViewer(props: CloudEditorProps) {
       {showSidePanel && <aside className={editorStyles.panel}>
         {panel && panel !== 'comments' && <div className={editorStyles.visualHeader}>
           <strong>{panel === 'versions' ? t('fileViewer.versions.title')
+            : panel === 'notes' ? t('fileViewer.speakerNotes')
             : panel === 'export' ? t('pluginsHome.facet.export') : t('common.share')}</strong>
           <StudioButton variant="ghost" size="xs" icon={<RiCloseLine />} aria-label={t('common.close')} onClick={() => toggle(panel)} />
         </div>}
@@ -21128,6 +21130,17 @@ export function CloudFileViewer(props: CloudEditorProps) {
                 });
               }
             }}
+          />
+        )}
+        {panel === 'notes' && !archived && path && (
+          <CloudSpeakerNotes
+            client={client}
+            controller={controller}
+            projectId={projectId}
+            filePath={path}
+            headRevision={headRevision}
+            versionId={versionId}
+            readOnly={revoked || !!version || !capabilities.canWrite || Boolean(props.cloud.workspaceReadOnly)}
           />
         )}
         {panel === 'versions' && <CloudVersionList

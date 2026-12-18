@@ -20,3 +20,14 @@
 .prompt:focus-within { border-color: var(--text-muted); }
 .prompt textarea { min-width: 0; resize: none; padding: 4px; border: none; background: transparent; line-height: 1.5; }
 .reply { max-height: 20dvh; padding: 6px; overflow: auto; white-space: pre-wrap; line-height: 1.55; }
+.unsavedGuard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background: #e3a42320;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.unsavedGuard p { margin: 0; }

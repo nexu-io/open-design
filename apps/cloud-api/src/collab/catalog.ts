@@ -370,6 +370,9 @@ function loadDesignSystemIndex(rootDir: string | null) {
           : existsSync(path.join(dir, 'design-tokens.json')) ? 'design-tokens.json' : null;
 
         const previewPages: DesignSystemPreviewPage[] = [];
+        if (existsSync(path.join(dir, 'components.html'))) {
+          previewPages.push({ path: 'components.html', role: 'components', title: 'Components' });
+        }
         for (const page of manifest.preview?.pages ?? []) {
           const baseName = page.path ? path.basename(page.path) : '';
           if (SAFE_PREVIEW_PAGES.has(baseName) && existsSync(path.join(dir, 'preview', baseName))) {
@@ -379,9 +382,6 @@ function loadDesignSystemIndex(rootDir: string | null) {
               title: page.title || titleFromSlug(baseName.replace(/\.html$/, '')),
             });
           }
-        }
-        if (existsSync(path.join(dir, 'components.html'))) {
-          previewPages.push({ path: 'components.html', role: 'components', title: 'Components' });
         }
 
         const record: BundledDesignSystemRecord = {
@@ -467,6 +467,23 @@ export function getBundledDesignSystem(
   };
 }
 
+const TOKENS_LINK_PATTERN = /<link\b[^>]*\bhref=["'](?:\.\.?\/)?tokens\.css["'][^>]*\/?>/gi;
+
+function inlineDesignSystemTokens(html: string, tokensCss: string | null): string {
+  if (!tokensCss) return html;
+  const safeCss = tokensCss.replace(/<\/style/gi, '<\\/style');
+  const styleTag = `<style data-od-inlined="tokens.css">\n${safeCss}\n</style>`;
+  if (TOKENS_LINK_PATTERN.test(html)) {
+    TOKENS_LINK_PATTERN.lastIndex = 0;
+    return html.replace(TOKENS_LINK_PATTERN, () => styleTag);
+  }
+  const headClose = /<\/head>/i.exec(html);
+  if (headClose) {
+    return html.slice(0, headClose.index) + styleTag + '\n' + html.slice(headClose.index);
+  }
+  return styleTag + '\n' + html;
+}
+
 export function readBundledDesignSystemPreviewHtml(
   id: string,
   page: string,
@@ -487,7 +504,21 @@ export function readBundledDesignSystemPreviewHtml(
   }
   const html = readUtf8(resolved);
   if (html === null) throw new CloudError('NOT_FOUND', 'Design system preview not found');
-  return html;
+  const tokensCss = record.tokensFile ? readUtf8(path.join(record.dir, record.tokensFile)) : null;
+  return inlineDesignSystemTokens(html, tokensCss);
+}
+
+export function readBundledDesignSystemComponentsHtml(
+  id: string,
+  rootDir = resolveCatalogDir('OD_DESIGN_SYSTEMS_DIR', 'design-systems'),
+): string | null {
+  if (!validCatalogId(id)) return null;
+  const record = loadDesignSystemIndex(rootDir).byId.get(id);
+  if (!record) return null;
+  const html = readUtf8(path.join(record.dir, 'components.html'));
+  if (!html) return null;
+  const tokensCss = record.tokensFile ? readUtf8(path.join(record.dir, record.tokensFile)) : null;
+  return inlineDesignSystemTokens(html, tokensCss);
 }
 
 function escapeHtml(text: string): string {

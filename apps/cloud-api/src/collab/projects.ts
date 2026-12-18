@@ -7,7 +7,11 @@ import {
 import { CloudError } from '../contracts/errors.js';
 import type { DesignProjectRecord, DesignVersionRecord, ManifestFileEntry, Queryable, TransactionalDb } from '../db/types.js';
 import { mapShelfErrorToCloudError, type ShelfClient, type ShelfFile } from '../shelf/client.js';
-import { buildDesignSystemStarterHtml, getBundledDesignSystem } from './catalog.js';
+import {
+  buildDesignSystemStarterHtml,
+  getBundledDesignSystem,
+  readBundledDesignSystemComponentsHtml,
+} from './catalog.js';
 import { resolveTemplate, type CatalogDeps } from './templates.js';
 
 export interface CollabDeps extends CatalogDeps {
@@ -255,7 +259,8 @@ export async function createProjectFromTemplate(deps: CollabDeps, input: {
     const system = getBundledDesignSystem(input.designSystemId, deps.designSystemsDir);
     defaultTitle = input.templateId === 'blank' ? system.name : `${template.title} · ${system.name}`;
     if (input.templateId === 'blank') {
-      files = [{ path: 'index.html', data: buildDesignSystemStarterHtml(system), contentType: 'text/html' }];
+      const componentsHtml = readBundledDesignSystemComponentsHtml(input.designSystemId, deps.designSystemsDir);
+      files = [{ path: 'index.html', data: componentsHtml ?? buildDesignSystemStarterHtml(system), contentType: 'text/html' }];
     }
     if (system.tokensCss && !files.some(f => f.path === 'tokens.css')) {
       files.push({ path: 'tokens.css', data: system.tokensCss, contentType: 'text/css' });

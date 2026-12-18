@@ -43,6 +43,7 @@ describe('Bundled design templates & 152 read-only design systems (PRD 3.4)', ()
     assert.ok(airbnb);
     assert.equal(airbnb.readOnly, true);
     assert.ok(airbnb.swatches.length >= 3);
+    assert.equal(airbnb.previewPages[0]?.path, 'components.html');
     assert.ok(airbnb.previewPages.some(page => page.path === 'colors.html'));
 
     const detail = getBundledDesignSystem('airbnb');
@@ -51,6 +52,8 @@ describe('Bundled design templates & 152 read-only design systems (PRD 3.4)', ()
 
     const preview = readBundledDesignSystemPreviewHtml('airbnb', 'colors.html');
     assert.match(preview, /<html|<!doctype html/i);
+    assert.match(preview, /data-od-inlined="tokens\.css"/);
+    assert.doesNotMatch(preview, /href=["']\.\.\/tokens\.css["']/i);
 
     assert.throws(() => readBundledDesignSystemPreviewHtml('airbnb', '../manifest.json'), /not found/i);
     assert.throws(() => getBundledDesignSystem('../etc/passwd'), /not found/i);
@@ -122,10 +125,17 @@ describe('Bundled design templates & 152 read-only design systems (PRD 3.4)', ()
       requestId: randomUUID(),
     });
     assert.equal(dsCreateRes.status, 201);
-    const dsProject = await dsCreateRes.json() as { workspaceId: string; title: string; filesManifest: Array<{ path: string }> };
+    const dsProject = await dsCreateRes.json() as {
+      projectId: string;
+      workspaceId: string;
+      title: string;
+      filesManifest: Array<{ path: string; sizeBytes: number }>;
+    };
     assert.equal(dsProject.workspaceId, 'ws-team-cat');
     assert.equal(dsProject.title, 'Airbnb');
     const paths = dsProject.filesManifest.map(f => f.path).sort();
     assert.deepEqual(paths, ['DESIGN.md', 'index.html', 'tokens.css']);
+    const indexEntry = dsProject.filesManifest.find(f => f.path === 'index.html');
+    assert.ok(indexEntry && indexEntry.sizeBytes > 10_000, 'should seed rich official components.html');
   });
 });

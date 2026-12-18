@@ -1,6 +1,6 @@
 // The hosted frame loads the app without the Next layout.
 import 'open-design-ui/styles.css';
-import { Ellipsis, Maximize, Minimize, RefreshCw } from 'lucide-react';
+import { Ellipsis, Maximize, Minimize, NotebookPen, RefreshCw } from 'lucide-react';
 import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from 'open-design-ui';
 import { Button } from 'open-design-ui/button';
 import { Divider } from 'open-design-ui/divider';
@@ -23,7 +23,7 @@ import { CloudPilotSlot } from './CloudPilot';
 import { getCloudVisualEditCopy } from './visual-edit-copy';
 import styles from './CloudEditor.module.css';
 
-export type CloudPanel = 'versions' | 'share' | 'export' | 'inspect' | 'comments';
+export type CloudPanel = 'versions' | 'share' | 'export' | 'inspect' | 'comments' | 'notes';
 
 type StudioProps = Pick<CloudEditorProps, 'cloud' | 'state' | 'comments' | 'source' | 'onSourceChange' | 'onReload'> & {
   companion: boolean;
@@ -116,6 +116,12 @@ export function CloudStudio({
         </>}
         {!revoked && <CloudProjectActions {...cloud} header comments={comments}
           commentsOpen={panel === 'comments'} onOpenComments={() => toggle('comments')} />}
+        {!archived && path && /\.html?$/i.test(path) && (
+          <Button size="xs" variant="ghost" icon={<NotebookPen size={15} />}
+            title={t('fileViewer.speakerNotes')} aria-label={t('fileViewer.speakerNotes')}
+            data-testid="cloud-speaker-notes-toggle"
+            disabled={revoked} aria-pressed={panel === 'notes'} onClick={() => toggle('notes')} />
+        )}
         {([
           ['versions', t('fileViewer.versions.title'), RiHistoryLine],
           ['export', t('pluginsHome.facet.export'), RiDownloadLine],

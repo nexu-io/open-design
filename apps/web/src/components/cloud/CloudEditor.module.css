@@ -117,7 +117,7 @@
   padding: 4px 14px;
   border-block-end: 1px solid var(--line);
 }
-.modes { isolation: isolate; }
+.modes { isolation: isolate; min-width: 0; max-width: 100%; }
 .identity, .tools { display: flex; align-items: center; gap: 3px; min-width: 0; }
 .identity strong, .files bdi, .visualElLabel, .visualBreadcrumb button span, .annotateComposer .badge {
   white-space: nowrap;
@@ -316,9 +316,10 @@
 .commentComposer:focus-within, .annotateComposer:focus-within { border-color: var(--text-muted); }
 .commentComposer .row { flex-wrap: nowrap; }
 
-@media (max-width: 900px) {
-  .header { grid-template-columns: minmax(0, 1fr) auto; gap: 4px; padding-inline: 8px; }
-  .tools { grid-column: 1 / -1; justify-self: stretch; justify-content: safe center; flex-wrap: wrap; }
+@media (max-width: 960px) {
+  .header { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding-inline: 10px; }
+  .modes { justify-self: end; flex-shrink: 0; }
+  .tools { grid-column: 1 / -1; justify-self: stretch; justify-content: flex-start; flex-wrap: wrap; }
   .tools > button { flex: none; }
   .files:not([hidden]) { position: absolute; inset-block: 0; inset-inline-start: 0; z-index: 10; width: min(280px, 85vw); }
   .scrim { display: block; position: absolute; inset: 0; background: #0002; z-index: 9; }

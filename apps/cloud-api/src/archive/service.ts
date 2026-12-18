@@ -220,17 +220,38 @@ export async function finalizeArchiveImport(deps: ArchiveDependencies, input: Fi
     throw mapShelfErrorToCloudError(error);
   }
 
+const LOCAL_IMPORT_SUFFIX = '（本地导入）';
+
+function disambiguateImportTitle(rawTitle: string, existingTitles: ReadonlySet<string>): string {
+  const base = rawTitle.trim().slice(0, 200);
+  if (!existingTitles.has(base)) return base;
+  const withSuffix = (suffix: string) => base.slice(0, Math.max(1, 200 - suffix.length)) + suffix;
+  const first = withSuffix(LOCAL_IMPORT_SUFFIX);
+  if (!existingTitles.has(first)) return first;
+  for (let index = 2; index < 1000; index++) {
+    const candidate = withSuffix(`（本地导入 ${index}）`);
+    if (!existingTitles.has(candidate)) return candidate;
+  }
+  return withSuffix(`（本地导入 ${Date.now()}）`);
+}
+
   const { projectId: shelfId, revision } = created;
   try {
     const project = await db.withTransaction(async tx => {
       await checkToken(tx);
       await deps.authorize({ operation: 'project.create', workspaceId, expectedMemberId: workspaceMemberId, db: tx });
+      const existingRows = await tx.query<{ title: string }>(
+        'SELECT title FROM design_projects WHERE workspace_id = $1 AND deleted_at IS NULL',
+        [workspaceId],
+      );
+      const existingTitles = new Set(existingRows.rows.map(row => row.title.trim()));
+      const finalTitle = disambiguateImportTitle(title, existingTitles);
       const result = await tx.query<DesignProjectRecord>(
         `INSERT INTO design_projects
          (project_id, workspace_id, owner_app_user_id, owner_member_id, visibility, project_mode,
           title, entry_path, shelf_project_id, shelf_scope_path, head_revision, current_version_id, source_archive_key)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
-        [projectId, workspaceId, appUserId, workspaceMemberId, visibility, projectMode, title,
+        [projectId, workspaceId, appUserId, workspaceMemberId, visibility, projectMode, finalTitle,
           entryPath, shelfId, scopePath, revision, versionId, sourceArchiveKey],
       );
       await tx.query(
