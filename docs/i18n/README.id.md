@@ -123,6 +123,7 @@ Tinjau dan sempurnakan proyek yang dihasilkan, lalu gunakan kembali untuk rilis,
 | [Kimi CLI](https://github.com/MoonshotAI/kimi-cli) | ✅ Didukung | `od mcp install kimi` |
 | [Kiro](https://kiro.dev) | ✅ Didukung | `od mcp install kiro` |
 | [Pi Agent](https://github.com/badlogic/pi-mono) | ✅ Didukung | `od mcp install pi` |
+| [Oh My Pi](https://github.com/can1357/oh-my-pi) | ✅ Didukung | `od mcp install omp` |
 | [Mistral Vibe CLI](https://github.com/mistralai/mistral-vibe) | ✅ Didukung | `od mcp install vibe` |
 | [Hermes Agent](https://github.com/nousresearch/hermes-agent) | ✅ Didukung | `od mcp install hermes` |
 

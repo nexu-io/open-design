@@ -109,6 +109,7 @@ OpenDesign 是**首個協作式 AI 設計 Agent 工作台**。從需求簡述開
 | [Kimi CLI](https://github.com/MoonshotAI/kimi-cli) | ✅ 已支援 | `od mcp install kimi` |
 | [Kiro](https://kiro.dev) | ✅ 已支援 | `od mcp install kiro` |
 | [Pi Agent](https://github.com/badlogic/pi-mono) | ✅ 已支援 | `od mcp install pi` |
+| [Oh My Pi](https://github.com/can1357/oh-my-pi) | ✅ 已支援 | `od mcp install omp` |
 | [Mistral Vibe CLI](https://github.com/mistralai/mistral-vibe) | ✅ 已支援 | `od mcp install vibe` |
 | [Hermes Agent](https://github.com/nousresearch/hermes-agent) | ✅ 已支援 | `od mcp install hermes` |
 
