@@ -140,6 +140,35 @@ let context: ExceptionTrackingContext | null = null;
 let installationDistinctId: string | null = null;
 const buffer: BufferedSafetyEvent[] = [];
 let installed = false;
+type CloudExceptionForwarder = (
+  error: unknown,
+  meta: {
+    source: 'window_error' | 'unhandled_rejection' | 'handled_exception';
+    message?: string;
+    filename?: string;
+  },
+) => boolean;
+let cloudExceptionForwarder: CloudExceptionForwarder | null = null;
+
+/**
+ * Registers the Cloud Lens exception forwarder so cloud mode routes browser
+ * exceptions to Lens instead of buffering/sending them to PostHog. Returns an
+ * idempotent teardown callback.
+ */
+export function setCloudExceptionForwarder(
+  forwarder: CloudExceptionForwarder | null,
+): () => void {
+  cloudExceptionForwarder = forwarder;
+  if (forwarder) {
+    // Discard pre-bootstrap PostHog buffer items so cloud mode never leaks them.
+    buffer.length = 0;
+  }
+  return () => {
+    if (cloudExceptionForwarder === forwarder) {
+      cloudExceptionForwarder = null;
+    }
+  };
+}
 let inputAggregation: { instance: InputAggregation; destination: string; unsubscribeShutdown?: () => void } | null = null;
 let retiringInputAggregation: Promise<void> = Promise.resolve();
 let inputAggregationTimer: ReturnType<typeof setInterval> | null = null;
@@ -333,8 +362,19 @@ export function installErrorHandlers(): void {
   installed = true;
 
   window.addEventListener('error', (event) => {
-    captureException(event.error, event.message || 'Uncaught error', {
-      filename: typeof event.filename === 'string' ? event.filename : undefined,
+    const message = event.message || 'Uncaught error';
+    const filename = typeof event.filename === 'string' ? event.filename : undefined;
+    if (
+      cloudExceptionForwarder?.(event.error ?? event.message, {
+        source: 'window_error',
+        message,
+        filename,
+      })
+    ) {
+      return;
+    }
+    captureException(event.error, message, {
+      filename,
       lineno: typeof event.lineno === 'number' ? event.lineno : undefined,
       colno: typeof event.colno === 'number' ? event.colno : undefined,
     });
@@ -344,6 +384,9 @@ export function installErrorHandlers(): void {
     const reason = event.reason;
     const fallback =
       typeof reason === 'string' ? reason : 'Unhandled promise rejection';
+    if (cloudExceptionForwarder?.(reason, { source: 'unhandled_rejection', message: fallback })) {
+      return;
+    }
     captureException(reason, fallback);
   });
 }
@@ -352,7 +395,11 @@ export function installErrorHandlers(): void {
 // want it visible in PostHog (e.g. an ErrorBoundary's componentDidCatch).
 // Unhandled errors go through the window listeners above.
 export function reportHandledException(error: unknown, message?: string): void {
-  captureException(error, message || defaultMessage(error), { handled: true });
+  const resolvedMessage = message || defaultMessage(error);
+  if (cloudExceptionForwarder?.(error, { source: 'handled_exception', message: resolvedMessage })) {
+    return;
+  }
+  captureException(error, resolvedMessage, { handled: true });
 }
 
 interface CaptureMetadata {

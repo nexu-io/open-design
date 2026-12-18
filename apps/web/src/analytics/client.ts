@@ -21,6 +21,17 @@ import {
 import { pinFirstSessionForCapture } from './identity';
 import { registerChatReplaySessionSource } from '../observability/chat-context';
 import { coalescedGet } from '../lib/coalesced-get';
+import {
+  ensureStandaloneCloudLensActive,
+  isCloudAnalyticsConfig,
+  isCloudLensModeActive,
+  isCloudObservabilityIsolated,
+  isPreviewOriginIsolatedResponse,
+  markCloudObservabilityIsolated,
+  registerStandaloneCloudLens,
+  setCloudLensConsent,
+  setCloudLensUserId,
+} from './cloud-lens';
 
 interface AnalyticsContext {
   anonymousId: string;
@@ -117,6 +128,9 @@ let pendingPersonProperties: Record<string, unknown> | null = null;
 export function setAnalyticsUserId(userId: string | null): void {
   if (registeredUserId === userId) return;
   registeredUserId = userId;
+  if (isCloudLensModeActive()) {
+    setCloudLensUserId(userId);
+  }
   if (lastRegisterPayload) {
     if (userId) {
       lastRegisterPayload = { ...lastRegisterPayload, user_id: userId };
@@ -191,7 +205,13 @@ function flushPersonProperties(): void {
 // read /api/analytics/config at boot; share one request per burst instead of
 // issuing two identical GETs (Batch A §4.3). `null` mirrors the endpoint's
 // non-ok answer; network failures propagate to each caller's own handler.
-function fetchAnalyticsConfigShared(): Promise<AnalyticsConfigResponse | null> {
+let cloudConfigSettled = false;
+
+export function fetchAnalyticsConfigShared(): Promise<AnalyticsConfigResponse | null> {
+  if (isCloudObservabilityIsolated()) {
+    cloudConfigSettled = true;
+    return Promise.resolve(null);
+  }
   // ttl 0: share only genuinely concurrent readers. A later sequential call
   // (e.g. re-init right after the user grants consent) must observe the
   // just-flipped daemon answer, not a sub-second-old disabled snapshot.
@@ -199,8 +219,17 @@ function fetchAnalyticsConfigShared(): Promise<AnalyticsConfigResponse | null> {
     'analytics-config',
     async () => {
       const res = await fetch('/api/analytics/config');
+      if (await isPreviewOriginIsolatedResponse(res)) {
+        markCloudObservabilityIsolated();
+        cloudConfigSettled = true;
+        return null;
+      }
       if (!res.ok) return null;
-      return (await res.json()) as AnalyticsConfigResponse;
+      const parsed = (await res.json()) as AnalyticsConfigResponse;
+      if (isCloudAnalyticsConfig(parsed)) {
+        cloudConfigSettled = true;
+      }
+      return parsed;
     },
     0,
   );
@@ -229,6 +258,17 @@ export function bootstrapExceptionTracking(context: AnalyticsContext): Promise<v
       const cfg = await fetchAnalyticsConfigShared();
       if (!cfg) {
         clearExceptionTrackingContext();
+        return;
+      }
+      if (isCloudAnalyticsConfig(cfg)) {
+        // Cloud mode (`identityMode: 'browser'` or `lens`) drops PostHog
+        // completely; exception handling is owned by `@powerformer/lens/web`.
+        clearExceptionTrackingContext();
+        registerStandaloneCloudLens(cfg, {
+          appVersion: cfg.lens?.release || context.appVersion,
+          locale: context.locale,
+        });
+        if (registeredUserId) setCloudLensUserId(registeredUserId);
         return;
       }
       if (!cfg.key || !cfg.host) {
@@ -270,6 +310,10 @@ export async function getAnalyticsClient(
 ): Promise<PostHog | null> {
   if (client) return client;
   if (initPromise) return initPromise;
+  if (cloudConfigSettled && isCloudLensModeActive()) {
+    ensureStandaloneCloudLensActive(context.locale);
+    return null;
+  }
   // PR #1428 reviewer (Siri-Ray): the first /api/analytics/config response
   // is cached forever if it resolves to null. On first launch before the
   // user accepts the privacy banner the daemon returns enabled=false, this
@@ -281,6 +325,14 @@ export async function getAnalyticsClient(
     try {
       const cfg = await fetchAnalyticsConfigShared();
       if (!cfg) return null;
+      if (isCloudAnalyticsConfig(cfg)) {
+        registerStandaloneCloudLens(cfg, {
+          appVersion: cfg.lens?.release || context.appVersion,
+          locale: context.locale,
+        });
+        if (registeredUserId) setCloudLensUserId(registeredUserId);
+        return null;
+      }
       if (!cfg.enabled || !cfg.key || !cfg.host) return null;
       const telemetryEnv = cfg.env || 'unknown';
       const distinctId =
@@ -471,7 +523,7 @@ export async function getAnalyticsClient(
   // opt-in event, it runs before the provider re-calls this function, and it
   // reopens the read itself. See `applyConsent`.
   void pending.then((result) => {
-    if (!result && !consentDecisionApplied) initPromise = null;
+    if (!result && !consentDecisionApplied && !cloudConfigSettled) initPromise = null;
   });
   return pending;
 }
@@ -512,7 +564,11 @@ export function applyConsent(consentGranted: boolean): void {
   const newlyGranted = consentGranted && (!consentDecisionApplied || !lastConsentGranted);
   consentDecisionApplied = true;
   lastConsentGranted = consentGranted;
-  if (newlyGranted && !client) initPromise = null;
+  if (isCloudLensModeActive()) {
+    setCloudLensConsent(consentGranted);
+    return;
+  }
+  if (newlyGranted && !client && !cloudConfigSettled) initPromise = null;
 
   if (!client) return;
   try {

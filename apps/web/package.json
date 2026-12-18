@@ -44,6 +44,8 @@
     "@open-design/sidecar-proto": "workspace:*",
     "@opendesignai/contracts": "0.1.0-alpha.2",
     "@opendesignai/shell-sdk": "0.1.0-alpha.2",
+    "@powerformer/lens": "0.1.7",
+    "@sentry/browser": "11.28.0",
     "@xterm/addon-fit": "0.10.0",
     "@xterm/xterm": "5.5.0",
     "dompurify": "3.4.2",

@@ -2,6 +2,7 @@ import type {
   DesignActiveViewer, DesignMcpCreateTokenResponse, DesignMcpListTokensResponse, DesignMcpRevokeTokenResponse,
   DesignMcpScopes, DesignPilotRun, DesignPilotStart,
 } from '@open-design/contracts';
+import { registerCloudPreviewOrigin } from '../analytics/cloud-lens';
 import { workspaceScopeHeaders } from '../collab/workspace-identity';
 import { workbenchHost } from '../platform/hosted-runtime';
 
@@ -472,6 +473,7 @@ export function createDesignCloudClient(workspaceId: string, dev?: { userId: str
       throw new DesignCloudApiError(502, 'INVALID_PREVIEW', 'Invalid preview ticket', false, false);
     }
     previewOrigin = url.origin;
+    registerCloudPreviewOrigin(url.origin);
     // Only the origin returned by our own issuer receives the ticket. Never hand the URL to project markup.
     const response = await fetch(url.href, { signal, mode: 'cors', credentials: 'omit', redirect: 'error',
       cache: 'no-store', referrerPolicy: 'no-referrer' });

@@ -31,10 +31,29 @@ import {
   setAnalyticsUserId,
   setConfigureGlobals,
 } from './client';
+import {
+  acquireStandaloneCloudMount,
+  attachHostedCloudErrorListeners,
+  captureCloudEvent,
+  initCloudWebLens,
+  isCloudAnalyticsConfig,
+  isCloudLensModeActive,
+  isCloudObservabilityIsolated,
+  isPreviewOriginIsolatedResponse,
+  markCloudObservabilityIsolated,
+  setCloudLensUserId,
+  syncCloudLensContext,
+} from './cloud-lens';
 import { APP_VERSION_PLACEHOLDER } from './app-version';
-import { patchExceptionTrackingAppVersion, patchExceptionTrackingDistinctId } from './error-tracking';
+import {
+  patchExceptionTrackingAppVersion,
+  patchExceptionTrackingDistinctId,
+} from './error-tracking';
 import { setChatCorrelation } from '../observability/chat-context';
-import type { AnalyticsConfigureGlobals } from '@open-design/contracts/analytics';
+import type {
+  AnalyticsConfigResponse,
+  AnalyticsConfigureGlobals,
+} from '@open-design/contracts/analytics';
 import {
   detectClientType,
   getAnonymousId,
@@ -193,10 +212,13 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
   // shared with Langfuse. The fetch wrapper below picks this up so daemon
   // server-side captures end up on the same person record.
   const [resolvedAnonId, setResolvedAnonId] = useState<string | null>(null);
+  useEffect(() => acquireStandaloneCloudMount(), []);
+
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       const resolvedAppVersion = await resolveAppVersionForCapture(appVersion);
+      if (cancelled) return;
       patchExceptionTrackingAppVersion(resolvedAppVersion);
       // Bridge the always-on error tracker to /api/analytics/config so any
       // exceptions buffered since module load (see client-app.tsx) can flush
@@ -266,6 +288,12 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
   // every track call site.
   useEffect(() => {
     let cancelled = false;
+    if (isCloudLensModeActive()) {
+      syncCloudLensContext({ locale });
+      return () => {
+        cancelled = true;
+      };
+    }
     void (async () => {
       const resolvedAppVersion = await resolveAppVersionForCapture(appVersion);
       const client = await getAnalyticsClient({
@@ -296,6 +324,19 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
     (event, properties, options) => {
       const insertId = options?.insertId ?? randomUUID();
       const requestId = options?.requestId ?? null;
+      if (isCloudLensModeActive()) {
+        captureCloudEvent(
+          event,
+          {
+            ...properties,
+            ...(appVersion !== APP_VERSION_PLACEHOLDER
+              ? { app_version: appVersion, ui_version: appVersion }
+              : {}),
+          },
+          { insertId, requestId },
+        );
+        return;
+      }
       // Attach request_id to the in-flight fetch wrapper too, so the daemon
       // can stitch click→result pairs without the caller threading it.
       if (typeof window !== 'undefined' && requestId) {
@@ -335,6 +376,18 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
           locale: locale,
           appVersion: resolvedAppVersion,
         });
+        if (isCloudLensModeActive()) {
+          captureCloudEvent(
+            event,
+            {
+              ...properties,
+              app_version: resolvedAppVersion,
+              ui_version: resolvedAppVersion,
+            },
+            { insertId, requestId },
+          );
+          return;
+        }
         capture(client, {
           event,
           properties: {
@@ -365,7 +418,7 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
           // will see no x-od-analytics-* headers → readAnalyticsContext
           // returns null → no events emitted, even if POSTHOG_KEY is set.
           setResolvedAnonId(null);
-        } else {
+        } else if (!isCloudLensModeActive()) {
           // Re-trigger client init: getAnalyticsClient's null-cache fix
           // (client.ts) allows a fresh /api/analytics/config fetch when
           // the previous response was enabled=false. Resolved id propagates
@@ -414,12 +467,50 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
 /** The platform owns analytics identity and consent for hosted UI.
  * Event payload migration is intentionally separate from the legacy schema. */
 export function HostedAnalyticsProvider({ host, children }: { host: WorkbenchHost; children: ReactNode }) {
+  useEffect(() => {
+    if (isCloudObservabilityIsolated()) return;
+    let cancelled = false;
+    let teardownCloudLens: (() => void) | null = null;
+    let teardownHostedErrors: (() => void) | null = null;
+    const prefix = host.apiPrefix ? host.apiPrefix.replace(/\/+$/, '') : '';
+    const configUrl = `${prefix}/api/analytics/config`;
+    void (async () => {
+      try {
+        const res = await host.fetch(configUrl);
+        if (cancelled || !res) return;
+        if (await isPreviewOriginIsolatedResponse(res)) {
+          markCloudObservabilityIsolated();
+          return;
+        }
+        if (!res.ok) return;
+        const cfg = (await res.json()) as AnalyticsConfigResponse | null;
+        if (cancelled || !isCloudAnalyticsConfig(cfg)) return;
+        teardownCloudLens = initCloudWebLens(cfg, {
+          locale: host.snapshot().locale,
+          hosted: true,
+          apiPrefix: host.apiPrefix,
+          hostedTrack: (event, properties) => host.track(event, properties),
+        });
+        teardownHostedErrors = attachHostedCloudErrorListeners();
+      } catch {
+        // Best-effort: host mount may be revoked mid-flight.
+      }
+    })();
+    return () => {
+      cancelled = true;
+      teardownHostedErrors?.();
+      teardownCloudLens?.();
+    };
+  }, [host]);
+
   const value = useMemo<AnalyticsContextValue>(() => ({
     track: (event) => host.track(event, {}),
     setConsent: () => undefined,
     setIdentity: () => undefined,
     setConfigureGlobals: () => undefined,
-    setUserId: () => undefined,
+    setUserId: (userId: string | null) => {
+      if (isCloudLensModeActive()) setCloudLensUserId(userId);
+    },
     anonymousId: randomUUID(),
     sessionId: randomUUID(),
     newRequestId: () => randomUUID(),
