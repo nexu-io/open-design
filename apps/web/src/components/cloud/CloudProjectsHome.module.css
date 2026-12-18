@@ -65,6 +65,8 @@
   gap: 24px 16px;
 }
 .templates .template {
+  display: flex;
+  align-items: center;
   justify-content: start;
   gap: 14px;
   height: auto;
