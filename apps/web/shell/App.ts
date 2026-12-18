@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { connectShell, shellFetch } from '@opendesignai/shell-sdk';
 import type { MountContext, MountHandle, SessionAccount } from '@opendesignai/contracts';
 import type { WorkbenchFrameElement, WorkbenchHost, WorkbenchSnapshot } from '../src/platform/hosted-runtime';
+import { parseCompanionCommand, type CompanionCommand } from '../src/platform/design-companion';
 import { shellHref, workbenchPrefixes } from './paths';
 import { createWorkbenchNavigation } from './navigation';
 
@@ -64,9 +65,17 @@ export async function mount(el: HTMLElement, ctx: MountContext): Promise<MountHa
   // local daemon mode deliberately retains its legacy local preferences;
   // shared-session mode must never reuse state across users/workspaces.
   let resetLayout: (() => void) | undefined;
+  let resetContext: (() => void) | undefined;
+  let detachCommandListener: (() => void) | undefined;
+  const commandListeners = new Set<(command: CompanionCommand) => void>();
   function revokeFrame() {
-    resetLayout?.();
+    const layoutReset = resetLayout;
+    const contextReset = resetContext;
     resetLayout = undefined;
+    resetContext = undefined;
+    detachCommandListener?.();
+    detachCommandListener = undefined;
+    commandListeners.clear();
     generation++;
     lifetime?.abort();
     lifetime = null;
@@ -74,6 +83,9 @@ export async function mount(el: HTMLElement, ctx: MountContext): Promise<MountHa
     frame = null;
     listeners.clear();
     navigation.revoke();
+    // Emit teardown resets only after invalidating listeners so synchronous host callbacks cannot re-enter the revoked frame.
+    layoutReset?.();
+    contextReset?.();
   }
 
   function renderWorkbench(onRendered?: () => void) {
@@ -114,6 +126,14 @@ export async function mount(el: HTMLElement, ctx: MountContext): Promise<MountHa
           }
           connected = true;
           delete mountedFrame.connectWorkbench;
+          const onCommand = (event: Event) => {
+            if (!valid() || event.target !== el || !(event instanceof CustomEvent)) return;
+            const command = parseCompanionCommand(event.detail);
+            if (!command) return;
+            for (const listener of [...commandListeners]) listener(command);
+          };
+          el.addEventListener('od:design-companion-command', onCommand);
+          detachCommandListener = () => el.removeEventListener('od:design-companion-command', onCommand);
           const host: WorkbenchHost = {
             apiPrefix, assetPrefix,
             get embedded() {
@@ -122,8 +142,8 @@ export async function mount(el: HTMLElement, ctx: MountContext): Promise<MountHa
             },
             onCompanionEvent(detail) {
               if (!valid()) return false;
-              // The landing page can hand off a prompt before the editor is embedded.
-              if (!host.embedded && detail.type !== 'prompt'
+              // Landing prompts and active-project context can relay before the editor is embedded.
+              if (!host.embedded && detail.type !== 'prompt' && detail.type !== 'context'
                 && (detail.type !== 'layout' || detail.fullscreen || detail.collapseNavigation)) return false;
               // Only the mount owner can acknowledge receipt via preventDefault.
               const emit = (data: typeof detail) => !el.dispatchEvent(new CustomEvent('od:design-companion', {
@@ -132,8 +152,16 @@ export async function mount(el: HTMLElement, ctx: MountContext): Promise<MountHa
               if (detail.type === 'layout') {
                 resetLayout = detail.collapseNavigation || detail.fullscreen
                   ? () => emit({ type: 'layout', fullscreen: false, collapseNavigation: false }) : undefined;
+              } else if (detail.type === 'context') {
+                resetContext = detail.project
+                  ? () => emit({ type: 'context', project: null }) : undefined;
               }
               return emit(detail);
+            },
+            subscribeCompanionCommand(listener) {
+              if (!valid()) return () => undefined;
+              commandListeners.add(listener);
+              return () => { commandListeners.delete(listener); };
             },
             snapshot() {
               if (!valid()) throw new Error('OpenDesign mount is no longer active');
@@ -145,7 +173,17 @@ export async function mount(el: HTMLElement, ctx: MountContext): Promise<MountHa
               listener(snapshot());
               return () => listeners.delete(listener);
             },
-            navigate(path, replace) { return navigation.navigate(path, replace, valid); },
+            navigate(path, replace) {
+              let target = path;
+              if (host.embedded) {
+                const parsed = new URL(target, 'https://workbench.invalid');
+                if (parsed.searchParams.get('embedded') !== '1') {
+                  parsed.searchParams.set('embedded', '1');
+                  target = parsed.pathname + parsed.search + parsed.hash;
+                }
+              }
+              return navigation.navigate(target, replace, valid);
+            },
             back(fallback) { return navigation.back(fallback, valid); },
             setLeaveGuard(guard) { if (valid()) navigation.setGuard(guard); },
             async fetch(input, init) {

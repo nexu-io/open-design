@@ -4,7 +4,7 @@ import {
   batchUpdateCommentsStatus, createComment, deleteComment, getCommentPreview, listComments, updateComment,
 } from './comments.js';
 import {
-  createProjectFromTemplate, forkProject, getProjectDetail, listWorkspaceProjects,
+  createProjectFromTemplate, forkProject, getProjectDetail, getProjectShelfBinding, listWorkspaceProjects,
   renameProject, updateProjectVisibility, type CollabDeps, type ProjectRef,
 } from './projects.js';
 import {
@@ -99,6 +99,7 @@ export function createCollabHandlers(deps: CollabDeps) {
       });
     }, 201),
     getProjectDetail: (ref: ProjectRef) => respond(() => getProjectDetail(deps, ref)),
+    getProjectShelfBinding: (ref: ProjectRef) => respond(() => getProjectShelfBinding(deps, ref)),
     renameProject: (ref: ProjectRef, json: unknown) => respond(() => {
       const data = object(json);
       if (Object.keys(data).some(key => key !== 'workspaceId' && key !== 'title')) {

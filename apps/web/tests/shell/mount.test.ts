@@ -224,9 +224,21 @@ describe('OpenDesign shell product', () => {
   });
 
   it('scopes companion events to the live mount and restores shell layout on teardown', async () => {
+    const previous = location.href;
+    history.replaceState(null, '', '/design/projects/p1?embedded=1');
     const el = document.createElement('div');
     document.body.append(el);
-    const host = createFakeHost({ product: 'design', env: { features: { embedded: true } } });
+    const host = createFakeHost({
+      product: 'design', basePath: '/design',
+      env: { features: { embedded: true } },
+      handlers: { 'chrome@1': {
+        navigate: ({ to }) => {
+          history.pushState(null, '', String(to));
+          window.dispatchEvent(new PopStateEvent('popstate'));
+          return { ok: true, data: null };
+        },
+      } },
+    });
     const handle = await mount(el, host.context());
     try {
       const frame = el.querySelector<WorkbenchFrameElement>('iframe')!;
@@ -242,12 +254,59 @@ describe('OpenDesign shell product', () => {
       expect(bridge.onCompanionEvent!(batch)).toBe(true);
       const layout = { type: 'layout' as const, fullscreen: true, collapseNavigation: true };
       bridge.onCompanionEvent!(layout);
+      // Preserves embedded=1 query opt-in across companion navigations.
+      expect(await bridge.navigate('/projects/p2')).toBe(true);
+      expect(host.calls.some(call => call.kind === 'invoke' && call.capability === 'chrome@1'
+        && call.method === 'navigate' && (call.params as { to?: string })?.to === '/design/projects/p2?embedded=1')).toBe(true);
+      const contextEvent = {
+        type: 'context' as const,
+        project: {
+          projectId: 'p1', workspaceId: 'w1', title: 'Landing', entryPath: 'index.html',
+          headRevision: '3', currentVersionId: 'v3', activeFile: 'index.html', canWrite: true,
+        },
+      };
+      expect(bridge.onCompanionEvent!(contextEvent)).toBe(true);
+      const commands: unknown[] = [];
+      const offCommand = bridge.subscribeCompanionCommand!(command => commands.push(command));
+      // Re-entrant commands dispatched synchronously during teardown context reset must not reach the revoked frame.
+      el.addEventListener('od:design-companion', event => {
+        const detail = (event as CustomEvent).detail as { type?: string; project?: unknown } | undefined;
+        if (detail?.type === 'context' && detail.project === null) {
+          el.dispatchEvent(new CustomEvent('od:design-companion-command', { detail: { type: 'refresh', projectId: 'stale' } }));
+        }
+      });
+      el.dispatchEvent(new CustomEvent('od:design-companion-command', { detail: { type: 'refresh', projectId: 'p1', revision: '4' } }));
+      el.dispatchEvent(new CustomEvent('od:design-companion-command', { detail: { type: 'select-file', projectId: 'p1', filePath: 'styles.css' } }));
+      el.dispatchEvent(new CustomEvent('od:design-companion-command', { detail: { type: 'open-project', projectId: 'p2', filePath: null } }));
+      // Bubbling commands from child nodes and invalid/traversal payloads are ignored.
+      const child = document.createElement('span');
+      el.append(child);
+      child.dispatchEvent(new CustomEvent('od:design-companion-command', { detail: { type: 'refresh', projectId: 'p1' }, bubbles: true }));
+      child.remove();
+      el.dispatchEvent(new CustomEvent('od:design-companion-command', { detail: { type: 'select-file', filePath: '../secret.txt' } }));
+      el.dispatchEvent(new CustomEvent('od:design-companion-command', { detail: { type: 'open-project', projectId: '../bad' } }));
+      expect(commands).toEqual([
+        { type: 'refresh', projectId: 'p1', revision: '4' },
+        { type: 'select-file', projectId: 'p1', filePath: 'styles.css' },
+        { type: 'open-project', projectId: 'p2', filePath: null },
+      ]);
+      // Keep command listener subscribed across unmount to prove teardown revokes before resetting context.
       await handle.unmount();
+      offCommand();
       expect(bridge.onCompanionEvent!(batch)).toBe(false);
-      expect(events).toEqual([batch, layout, { type: 'layout', fullscreen: false, collapseNavigation: false }]);
+      el.dispatchEvent(new CustomEvent('od:design-companion-command', { detail: { type: 'refresh', projectId: 'p1' } }));
+      expect(commands).toHaveLength(3);
+      expect(events).toEqual([
+        batch,
+        layout,
+        contextEvent,
+        { type: 'layout', fullscreen: false, collapseNavigation: false },
+        { type: 'context', project: null },
+      ]);
     } finally {
       await handle.unmount();
       el.remove();
+      history.replaceState(null, '', previous);
     }
   });
 

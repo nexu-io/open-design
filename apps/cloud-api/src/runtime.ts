@@ -8,7 +8,7 @@ import { pilotRuntime } from './pilot/runtime.js';
 import { withMcpRevocations } from './auth/mcp-credentials.js';
 import { createDesignIntegration } from './auth/integration.js';
 import { createDbArchiveUploadTokenStore } from './archive/tokens.js';
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import { createPresenceStore } from './collab/presence.js';
 import { Pool } from 'pg';
@@ -98,6 +98,33 @@ function sessionLookup(data: unknown): Lookup {
     const avatarUrl = field(profile.image) || field(profile.avatarUrl);
     return { ...context, ...(displayName && { displayName }), ...(avatarUrl && { avatarUrl }) };
   };
+}
+
+const BROWSER_OR_PROXY_HEADERS = [
+  'cookie',
+  'origin',
+  'referer',
+  'sec-fetch-site',
+  'sec-fetch-dest',
+  'x-od-design-assertion',
+  'x-forwarded-for',
+  'x-forwarded-host',
+] as const;
+
+function sha256(value: string) {
+  return createHash('sha256').update(value).digest();
+}
+
+export function isInternalApiRequest(env: NodeJS.ProcessEnv, req: IncomingMessage): boolean {
+  if (BROWSER_OR_PROXY_HEADERS.some(name => req.headers[name] !== undefined)) return false;
+  const secret = env.OPENDESIGN_INTERNAL_API_TOKEN?.trim();
+  const supplied = field(req.headers['x-internal-api-token']) || req.headers.authorization?.match(/^Bearer (.+)$/i)?.[1];
+  if (!secret || !supplied || !timingSafeEqual(sha256(supplied), sha256(secret))) return false;
+  return Boolean(
+    field(req.headers['x-od-user-id']) &&
+    field(req.headers['x-od-workspace-id']) &&
+    field(req.headers['x-od-workspace-role']),
+  );
 }
 
 async function authenticate(
@@ -356,6 +383,7 @@ export function createRuntimeFromEnv(
       db: designDb, presence,
       ...(mcp && { mcp }),
       bindAuthorize: bindRuntime(env, mode, db, amrFetch),
+      ...(mode === 'oidc' && { isInternalCaller: req => isInternalApiRequest(env, req) }),
       ...(integration && { integration }),
       ...(pilot && { pilotRuns: pilot.service }),
       ...(mode === 'dev' && { devBootstrap: true }),

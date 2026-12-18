@@ -65,6 +65,13 @@ export function CloudWorkspace({
     onUnsavedDraftChange?.(false);
     if (workspaceRevoked) void actions.refreshSession();
   }, [route.kind, workspaceRevoked, onUnsavedDraftChange, actions.refreshSession]);
+  useEffect(() => host?.subscribeCompanionCommand?.(command => {
+    if (command.type === 'open-project') {
+      navigate({ kind: 'project', projectId: command.projectId, fileName: command.filePath ?? null });
+    } else if (command.type === 'refresh' && command.projectId && (route.kind !== 'project' || route.projectId !== command.projectId)) {
+      navigate({ kind: 'project', projectId: command.projectId, fileName: null });
+    }
+  }), [host, route]);
   if (route.kind !== 'project') return <Projects pilotEnabled={pilotEnabled && !isCompanion(host)} {...actions} client={client} />;
   const key = JSON.stringify([workspaceId, workspaceMemberId, route.projectId]);
   return <ProjectSession key={key} projectAuthorizationKey={key} client={client} context={actions.context}
@@ -288,7 +295,15 @@ function ProjectSession({
   const [visibility, setVisibility] = useState<DesignProjectSummary['visibility']>();
   const [activeFile, setActiveFile] = useState(fileName);
   const [showSource, setShowSource] = useState(false);
-  useEffect(() => { setActiveFile(fileName); }, [fileName]);
+  const previousFileName = useRef(fileName);
+  useEffect(() => {
+    if (previousFileName.current !== fileName) {
+      previousFileName.current = fileName;
+      // Route-level file switches already cleared the navigation guard; drop the previous document's dirty bit.
+      if (controller?.hasUnsavedChanges) controller.setDirty(false);
+    }
+    setActiveFile(fileName);
+  }, [fileName, controller]);
   useEffect(() => () => { onUnsavedDraftChange?.(false); }, [onUnsavedDraftChange]);
   useEffect(() => {
     if (!state?.accessDenied) denialRechecked.current = false;
@@ -356,6 +371,76 @@ function ProjectSession({
   useEffect(() => {
     if (error) setInitialPrompt(client, projectId, undefined);
   }, [error, client, projectId]);
+
+  const companionHost = workbenchHost();
+  const companionProject = state?.project;
+  const companionReadOnly = workspaceReadOnlyState(context).readOnly;
+  const companionCanWrite = !companionReadOnly
+    && (state?.projectMode ?? companionProject?.projectMode) === 'editable'
+    && Boolean((state?.capabilities ?? companionProject?.capabilities)?.canWrite);
+  const companionManifest = companionProject?.filesManifest;
+  const companionFile = activeFile && companionManifest?.some(f => f.path === activeFile)
+    ? activeFile
+    : companionProject?.entryPath ?? companionManifest?.[0]?.path ?? null;
+  const companionUnavailable = error !== null || Boolean(state?.accessDenied);
+  useEffect(() => {
+    if (!companionHost?.onCompanionEvent) return;
+    if (companionUnavailable) {
+      companionHost.onCompanionEvent({ type: 'context', project: null });
+      return;
+    }
+    if (!companionProject) return;
+    companionHost.onCompanionEvent({
+      type: 'context',
+      project: {
+        projectId: companionProject.projectId,
+        workspaceId: companionProject.workspaceId,
+        title: companionProject.title,
+        entryPath: companionProject.entryPath,
+        headRevision: String(companionProject.headRevision),
+        currentVersionId: companionProject.currentVersionId,
+        activeFile: companionFile,
+        canWrite: companionCanWrite,
+      },
+    });
+  }, [
+    companionHost,
+    companionUnavailable,
+    companionProject?.projectId,
+    companionProject?.workspaceId,
+    companionProject?.title,
+    companionProject?.entryPath,
+    companionProject?.headRevision,
+    companionProject?.currentVersionId,
+    companionFile,
+    companionCanWrite,
+  ]);
+  useEffect(() => () => {
+    companionHost?.onCompanionEvent?.({ type: 'context', project: null });
+  }, [companionHost]);
+  useEffect(() => companionHost?.subscribeCompanionCommand?.(command => {
+    if (command.projectId && command.projectId !== projectId) return;
+    if (command.type === 'refresh') {
+      if (!controller) return;
+      void controller.pollNow().then(() => {
+        if (!command.revision) return;
+        const head = controller.getState().project?.headRevision;
+        if (head && BigInt(head) < BigInt(command.revision)) {
+          void controller.pollNow();
+        }
+      });
+    } else if (command.type === 'select-file') {
+      if (!controller || companionUnavailable || !companionProject || controller.mutating) return;
+      if (!companionProject.filesManifest.some(file => file.path === command.filePath)) return;
+      if (command.filePath === companionFile) return;
+      navigate({ kind: 'project', projectId, fileName: command.filePath }, {
+        onCommit: () => {
+          controller.setDirty(false);
+          setActiveFile(command.filePath);
+        },
+      });
+    }
+  }), [companionHost, controller, projectId, companionUnavailable, companionProject, companionFile]);
 
   const project = state?.project;
   if (error === 'denied') return <div className={styles.state} role="alert" data-testid="cloud-access-denied-view">

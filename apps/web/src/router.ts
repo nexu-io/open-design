@@ -463,13 +463,16 @@ function commitNavigation(route: Route, opts: NavigationOptions = {}): void {
     return;
   }
   const index = readHistoryIndex();
+  // Preserve explicit standalone `?embedded=1` companion opt-in across in-app navigations.
+  const embedded = new URLSearchParams(window.location.search).get('embedded') === '1';
+  const nextUrl = embedded ? target + '?embedded=1' : target;
   // `replace` keeps the current depth (it swaps the entry in place); a push
   // adds one level so the entry we are leaving becomes the "previous layer".
   const nextState: HistoryState = { odIndex: opts.replace ? index : index + 1 };
   if (opts.replace) {
-    window.history.replaceState(nextState, '', target);
+    window.history.replaceState(nextState, '', nextUrl);
   } else {
-    window.history.pushState(nextState, '', target);
+    window.history.pushState(nextState, '', nextUrl);
   }
   acceptedHistoryLocation = readHistoryLocation();
   opts.onCommit?.();

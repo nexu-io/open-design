@@ -107,6 +107,21 @@ export async function getProjectDetail(deps: CollabDeps, input: ProjectRef) {
   return { ...metadata(context, row), filesManifest: current.files_manifest };
 }
 
+/** Internal S2S only: exposes Shelf binding for trusted platform/SuperAgent sandbox mounts. */
+export async function getProjectShelfBinding(deps: CollabDeps, input: ProjectRef) {
+  const { context, row } = await readProject(deps, input);
+  const meta = metadata(context, row);
+  const ownerMatches = row.owner_app_user_id === context.appUserId && row.owner_member_id === context.workspaceMemberId;
+  const canWrite = ownerMatches && meta.capabilities.canWrite;
+  return {
+    ...meta,
+    capabilities: { ...meta.capabilities, canWrite },
+    shelfProjectId: row.shelf_project_id,
+    shelfScopePath: row.shelf_scope_path,
+    access: canWrite ? 'rw' as const : 'ro' as const,
+  };
+}
+
 export async function renameProject(deps: CollabDeps, ref: ProjectRef, value: string) {
   const title = value.trim();
   if (!title || title.length > 200 || /[\x00-\x1f\x7f]/.test(title)) {
