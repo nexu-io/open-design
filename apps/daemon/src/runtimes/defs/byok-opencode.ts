@@ -34,4 +34,5 @@ export const byokOpenCodeAgentDef = {
   eventParser: 'opencode',
   externalMcpInjection: 'opencode-env-content',
   supportsCustomModel: true,
+  byokProvider: 'opencode',
 } satisfies RuntimeAgentDef;

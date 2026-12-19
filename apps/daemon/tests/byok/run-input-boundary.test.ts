@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { byokOpenCodeAgentDef } from '../../src/runtimes/defs/byok-opencode.js';
+import { opencodeAgentDef } from '../../src/runtimes/defs/opencode.js';
+import type { RuntimeAgentDef } from '../../src/runtimes/types.js';
 import {
   __forTestHasCompleteByokOpenCodeConfig,
   __forTestWithoutSensitiveRunInput,
@@ -34,6 +37,40 @@ describe('BYOK run input boundary', () => {
         requiresApiKey: false,
       },
     })).toBe(true);
+  });
+
+  describe('local profiles', () => {
+    const defs = new Map<string, RuntimeAgentDef>([
+      ['team-byok', { ...byokOpenCodeAgentDef, id: 'team-byok', baseAgentId: 'byok-opencode' }],
+      ['team-opencode', { ...opencodeAgentDef, id: 'team-opencode', baseAgentId: 'opencode' }],
+    ]);
+    const getAgentDef = (id: string) => defs.get(id) ?? null;
+
+    it('requires a provider for a profile that inherits the BYOK capability', () => {
+      expect(__forTestHasCompleteByokOpenCodeConfig(
+        { agentId: 'team-byok', model: 'example-model' },
+        getAgentDef,
+      )).toBe(false);
+      expect(__forTestHasCompleteByokOpenCodeConfig(
+        {
+          agentId: 'team-byok',
+          model: 'example-model',
+          byokProvider: {
+            protocol: 'openai',
+            apiKey: 'local-only-secret',
+            baseUrl: 'https://llm.example.test/v1',
+          },
+        },
+        getAgentDef,
+      )).toBe(true);
+    });
+
+    it('does not require a provider for a profile on another runtime', () => {
+      expect(__forTestHasCompleteByokOpenCodeConfig(
+        { agentId: 'team-opencode', model: 'example-model' },
+        getAgentDef,
+      )).toBe(true);
+    });
   });
 
   it('removes credential-bearing and server-owned fields before persistence', () => {

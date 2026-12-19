@@ -244,6 +244,21 @@ export type RuntimeAgentDef = {
   // `session/set_model` and rejects free-form ids). Defaults to allowing
   // custom input (undefined === true) so most adapters keep today's UX.
   supportsCustomModel?: boolean;
+  // The runtime takes a per-run BYOK provider configuration from the web
+  // client and injects it into the CLI. Declared by the built-in
+  // `byok-opencode` definition and inherited by local profiles that extend
+  // it, so the daemon and web client select BYOK behavior by capability
+  // rather than by agent id. Mirrored on `AgentInfo.byokProvider`.
+  byokProvider?: 'opencode';
+  // The shipped runtime a local profile extends. Unset on shipped
+  // definitions. Launch behavior that belongs to the runtime family (spawn
+  // env, OpenCode plugins) reads `runtimeBaseAgentId(def)` instead of
+  // `def.id`; selection and run ownership keep using `def.id`.
+  baseAgentId?: string;
+  // True when a local profile did not set its own `bin` and therefore
+  // resolves its executable the same way as `baseAgentId` (its `*_BIN`
+  // override and any packaged executable).
+  inheritsBaseExecutable?: boolean;
   // When `true`, the daemon trusts this adapter's CLI to carry its own
   // multi-turn conversation memory across spawn invocations (today only
   // `agy -c`). The chat composer skips the rendered web transcript on
@@ -361,6 +376,11 @@ export type DetectedAgent = Omit<
   | 'inactivityTimeoutMs'
   | 'firstOutputTimeoutMs'
   | 'authProbe'
+  // Local-profile launch details. The profile id and the inherited
+  // `byokProvider` capability are what the web client needs; how the daemon
+  // resolves the executable stays here.
+  | 'baseAgentId'
+  | 'inheritsBaseExecutable'
 > & {
   models: RuntimeModelOption[];
   modelsSource: RuntimeModelSource;

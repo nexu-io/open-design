@@ -32,6 +32,17 @@ export interface OpenCodeByokProviderConfig {
   config: Record<string, unknown>;
 }
 
+/**
+ * Whether a runtime definition takes a per-run BYOK provider config for
+ * OpenCode. Reads the declared capability, so the built-in `byok-opencode`
+ * agent and every local profile that extends it answer the same way.
+ */
+export function usesOpenCodeByokProvider(
+  def: { byokProvider?: string } | null | undefined,
+): boolean {
+  return def?.byokProvider === 'opencode';
+}
+
 export function opencodeByokModelId(model: string | null | undefined): string | null {
   const trimmed = typeof model === 'string' ? model.trim() : '';
   if (!trimmed || trimmed.toLowerCase() === 'default') return null;
