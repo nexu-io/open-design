@@ -806,6 +806,9 @@ export interface Dict {
   'settings.designSystemsProjectPath': string;
   'settings.designSystemsImportGithub': string;
   'settings.designSystemsImportProject': string;
+  'settings.designSystemsImportErrorInvalid': string;
+  'settings.designSystemsImportErrorInternal': string;
+  'settings.designSystemsImportErrorDetails': string;
   'settings.designSystemsImportedStatus': string;
   'settings.designSystemsViewImported': string;
   'settings.designSystemsCategory': string;
