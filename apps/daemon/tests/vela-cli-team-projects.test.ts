@@ -2362,6 +2362,113 @@ describe('Vela CLI team-project catalog adapter', () => {
     expect(calls).toEqual([['remove', 'p1']]);
   });
 
+  it('drops a log line ok when the real answer only carries project', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const withRow = (stdout: string) => createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        if (args[0] === 'remove') return stdout;
+        if (args[0] === 'get') return JSON.stringify({ projectId: 'p1', workspaceId: 'team-1' });
+        throw new Error('network unreachable');
+      },
+    });
+    const withoutRow = (stdout: string) => createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        if (args[0] === 'remove') return stdout;
+        if (args[0] === 'get') {
+          throw new Error('API request failed with status 404: team_project_not_found');
+        }
+        return JSON.stringify({ workspaceId: 'team-1', projects: [] });
+      },
+    });
+    const cases = [
+      // A log line's `ok:false` cannot turn the null answer into a failure.
+      '{"project":null}\n{"level":"warn","ok":false}\n',
+      '{"project":null}\n{"level":"warn","ok":false,"project":null}\n',
+      // Nor can its `ok:true` turn the null answer into a success.
+      '{"project":null}\n{"level":"info","ok":true}\n',
+    ];
+
+    for (const stdout of cases) {
+      await expect(withRow(stdout).remove('p1', principal)).rejects.toThrow(
+        'TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE',
+      );
+      await expect(withoutRow(stdout).remove('p1', principal)).resolves.toBeUndefined();
+    }
+  });
+
+  it('keeps the real ok answer authoritative next to a level verdict', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const succeeded = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        if (args[0] === 'remove') {
+          return '{"ok":true}\n{"level":"warn","ok":false,"project":null}\n';
+        }
+        if (args[0] === 'get') return JSON.stringify({ projectId: 'p1', workspaceId: 'team-1' });
+        throw new Error('network unreachable');
+      },
+    });
+    const failedCalls: string[][] = [];
+    const failed = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        failedCalls.push(args);
+        return '{"ok":false}\n{"level":"info","ok":true,"project":null}\n';
+      },
+    });
+
+    // ok:true wins for the outcome, the level null still forces a read.
+    await expect(succeeded.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE',
+    );
+    // ok:false is a failure answer; a log line cannot upgrade it.
+    await expect(failed.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
+    );
+    expect(failedCalls).toEqual([['remove', 'p1']]);
+  });
+
+  it('reads numeric level-tagged verdicts at either end of the pino range', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+
+    for (const level of [10, 60]) {
+      const calls: string[][] = [];
+      const catalog = createVelaCliTeamProjectCatalog({
+        supportsTeamProjects: () => true,
+        run: async (args) => {
+          calls.push(args);
+          if (args[0] === 'remove') return `{"level":${level},"ok":true,"project":null}`;
+          if (args[0] === 'get') {
+            return JSON.stringify({ projectId: 'p1', workspaceId: 'team-1' });
+          }
+          throw new Error('network unreachable');
+        },
+      });
+
+      await expect(catalog.remove('p1', principal)).rejects.toThrow(
+        'TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE',
+      );
+      expect(calls.map((args) => args[0])).toEqual(['remove', 'get']);
+    }
+  });
+
   it('keeps Vela workspace context authoritative over legacy transport flags', () => {
     expect(shouldUseVelaCliTeamProjectCatalog({
       OD_WORKSPACE_CONTEXT_SOURCE: 'vela',

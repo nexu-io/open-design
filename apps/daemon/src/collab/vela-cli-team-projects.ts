@@ -728,10 +728,14 @@ function parseCatalogRecords(
     if (decided === null) return null;
     if (levelledVerdicts.length === 0) return decided;
     // Keep the level-tagged decision fields (a warning row is still a row),
-    // but never let a log line's `ok` decide over the real answer.
+    // but never let a log line's `ok` decide over the real answer. When the
+    // real answer only carries `project`, it has no `ok` to prefer: the log
+    // line's value is dropped so the null still confirms instead of failing.
     const merged = mergeCatalogVerdicts([...plainVerdicts, ...levelledVerdicts]);
     if (merged === null) return null;
-    return has(decided, 'ok') ? { ...merged, ok: decided.ok } : merged;
+    if (has(decided, 'ok')) return { ...merged, ok: decided.ok };
+    delete merged.ok;
+    return merged;
   }
   if (levelledVerdicts.length > 0) return decideCatalogVerdict(levelledVerdicts);
   // A single plain row (for example a `get --json` payload) is not a verdict,
