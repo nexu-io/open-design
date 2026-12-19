@@ -105,6 +105,7 @@ OpenDesign คือ**พื้นที่ทำงานร่วมกับ�
 | [GitHub Copilot CLI](https://github.com/features/copilot/cli) | ✅ Supported | `od mcp install copilot` |
 | [OpenCode](https://opencode.ai/) | ✅ Supported | `od mcp install opencode` |
 | [OpenClaw](https://github.com/openclaw/openclaw) | ✅ Supported | `od mcp install openclaw` |
+| [ZCode](https://github.com/zai-org/ZCode) | ✅ Supported | `od mcp install zcode` |
 | [Antigravity](https://antigravity.google) | ✅ Supported | `od mcp install antigravity` |
 | [Cline](https://github.com/cline/cline) | ✅ Supported | `od mcp install cline` |
 | [Trae](https://www.trae.ai/) | ✅ Supported | `od mcp install trae` |
@@ -261,7 +262,7 @@ Live dashboard, decision room, KPI wall — artifact หน้าเดียว
 # One-line install into the agent you're using:
 curl -fsSL https://open-design.ai/install.sh | sh -s <agent>
 # <agent> = claude | codex | reasonix | raven | cursor | copilot | openclaw | antigravity
-#         | pi | vibe | hermes | cline | kimi | kiro | trae | opencode
+#         | pi | vibe | hermes | cline | kimi | kiro | trae | opencode | zcode
 ```
 
 จากนั้นใน agent:

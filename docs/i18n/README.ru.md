@@ -105,6 +105,7 @@ OpenDesign — **первое совместное рабочее простра
 | [GitHub Copilot CLI](https://github.com/features/copilot/cli) | ✅ Поддерживается | `od mcp install copilot` |
 | [OpenCode](https://opencode.ai/) | ✅ Поддерживается | `od mcp install opencode` |
 | [OpenClaw](https://github.com/openclaw/openclaw) | ✅ Поддерживается | `od mcp install openclaw` |
+| [ZCode](https://github.com/zai-org/ZCode) | ✅ Поддерживается | `od mcp install zcode` |
 | [Antigravity](https://antigravity.google) | ✅ Поддерживается | `od mcp install antigravity` |
 | [Cline](https://github.com/cline/cline) | ✅ Поддерживается | `od mcp install cline` |
 | [Trae](https://www.trae.ai/) | ✅ Поддерживается | `od mcp install trae` |
@@ -261,7 +262,7 @@ OpenDesign — **первое совместное рабочее простра
 # Установка одной командой в агент, которым вы пользуетесь:
 od mcp install <agent>
 # <agent> = claude | codex | reasonix | raven | cursor | copilot | openclaw | antigravity
-#         | pi | vibe | hermes | cline | kimi | kiro | trae | opencode
+#         | pi | vibe | hermes | cline | kimi | kiro | trae | opencode | zcode
 
 # Аналогичная установка через hosted shell-скрипт:
 curl -fsSL https://open-design.ai/install.sh | sh -s <agent>
