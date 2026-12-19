@@ -3685,7 +3685,7 @@ export function registerProjectRoutes(app: Express, ctx: RegisterProjectRoutesDe
       return {
         status: 409,
         code: 'TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE',
-        message: 'the team catalog still lists this project; remove it in the team workspace or ask a team administrator to clear the catalog entry',
+        message: 'the team catalog still lists this project; remove it in the team workspace or ask a team administrator to clear the catalog entry. If a team administrator also cannot clear it, contact support or file an issue',
       };
     }
     if (text.includes('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED')) {

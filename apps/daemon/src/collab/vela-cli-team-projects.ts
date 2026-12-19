@@ -15,6 +15,13 @@ import { parseCommentFileState } from './comment-file-facts.js';
 
 const PROJECT_RESOURCE_PREFIX = 'project-';
 
+/**
+ * Wall-clock budget for the bounded get/list reads that confirm a catalog
+ * removal. A hung CLI must settle as "unverified" instead of parking the
+ * delete request forever.
+ */
+const CATALOG_CONFIRM_TIMEOUT_MS = 15_000;
+
 /** Latest paired CLI only: no catalog/list or root-upload fallback. */
 export async function ensurePrivateVelaTeamProject(
   projectId: string,
@@ -43,6 +50,7 @@ export async function registerVelaTeamProjectResource(
 export type RunVelaTeamProjects = (
   args: string[],
   workspaceId?: string,
+  options?: { timeoutMs?: number },
 ) => Promise<string>;
 export type RunVelaResources = (
   args: string[],
@@ -176,6 +184,54 @@ export function createVelaCliTeamProjectCatalog(
       : [];
   }
 
+  /**
+   * Raw catalog rows for removal verification, without the display projection
+   * that `list()` applies.
+   *
+   * `list()` hides rows a reader should not see: `visibility !== 'team'`,
+   * rows without a readable published version (for example `syncState:
+   * failed`), and rows missing display fields. A removal that reused those
+   * filtered rows would read a still-present hidden row as an empty catalog
+   * and report a false success (#9418), so this reader validates the transport
+   * envelope and the workspace scope only. Anything it cannot trust — a
+   * non-array `projects`, a foreign workspace, an unparseable row — returns
+   * `null` (unverified) rather than an empty row set.
+   */
+  async function readCatalogRows(
+    workspaceId: string,
+  ): Promise<Record<string, unknown>[] | null> {
+    const resolvedWorkspaceId = requireWorkspaceId(workspaceId);
+    let payload: TeamProjectsListWire;
+    try {
+      const stdout = await run(
+        ['list'],
+        resolvedWorkspaceId,
+        { timeoutMs: CATALOG_CONFIRM_TIMEOUT_MS },
+      );
+      const trimmed = stdout.trim();
+      if (!trimmed) return null;
+      const record = recordObject(JSON.parse(trimmed));
+      if (!record) return null;
+      payload = record as TeamProjectsListWire;
+    } catch {
+      return null;
+    }
+    if (payload.workspaceId !== undefined && payload.workspaceId !== resolvedWorkspaceId) {
+      return null;
+    }
+    if (!Array.isArray(payload.projects)) return null;
+    const rows: Record<string, unknown>[] = [];
+    for (const value of payload.projects) {
+      const row = recordObject(value);
+      if (!row) return null;
+      if (row.workspaceId !== undefined && row.workspaceId !== resolvedWorkspaceId) {
+        return null;
+      }
+      rows.push(row);
+    }
+    return rows;
+  }
+
   let exactLookupUnavailable = false;
 
   return {
@@ -281,22 +337,24 @@ export function createVelaCliTeamProjectCatalog(
         // JSON-looking output that carries no verdict (or cannot be parsed) is
         // not proof of success. Plain text or empty output keeps the pre-guard
         // legacy behavior.
-        if (stdout.includes('{')) throw new Error('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED');
+        if (looksLikeCatalogJson(stdout)) throw new Error('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED');
         return;
+      }
+      // An explicit failure answer is never success, even when it also carries
+      // `project: null`; the null is not evidence that the row is gone.
+      if (verdict.ok === false) {
+        throw new Error('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED');
       }
       if (verdict.project === null) {
         const exists = await catalogRowExistsAfterRemove(
           projectId,
           workspaceId,
           run,
-          () => list(workspaceId),
+          () => readCatalogRows(workspaceId),
         );
         if (exists === true) throw new Error('TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE');
         if (exists === null) throw new Error('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED');
         return;
-      }
-      if (verdict.ok === false) {
-        throw new Error('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED');
       }
     },
   };
@@ -602,7 +660,14 @@ function toVelaSyncState(value: string): VelaTeamProjectSyncState {
   return 'pending_upload';
 }
 
-/** Parse the CLI's result object, preferring the one that carries the verdict. */
+/**
+ * Parse the CLI's result object.
+ *
+ * Diagnostics can print their own JSON around the verdict, and a warning that
+ * carries `project: null` must not outrank the actual result. Prefer the last
+ * record with a boolean `ok` (the CLI's verdict shape), then fall back to the
+ * first record that carries `project`.
+ */
 function parseCatalogJson(stdout: string): Record<string, unknown> | null {
   const trimmed = stdout.trim();
   if (!trimmed) return null;
@@ -626,10 +691,27 @@ function parseCatalogJson(stdout: string): Record<string, unknown> | null {
   }
   const has = (record: Record<string, unknown>, key: string) =>
     Object.prototype.hasOwnProperty.call(record, key);
-  return records.find((record) => has(record, 'project'))
-    ?? records.find((record) => has(record, 'ok'))
+  return records.filter((record) => typeof record.ok === 'boolean').at(-1)
+    ?? records.find((record) => has(record, 'project'))
     ?? records.at(-1)
     ?? null;
+}
+
+/**
+ * Whether stdout looks like it was trying to be a catalog verdict.
+ *
+ * A bare `{` anywhere is too broad: plain-text legacy successes such as
+ * `removed p1 from team {team-1}` contain one and would become a permanent
+ * unverified failure. Only a line that starts a JSON object, or output naming
+ * the verdict fields, is treated as a malformed verdict.
+ */
+function looksLikeCatalogJson(stdout: string): boolean {
+  return stdout.split('\n').some((line) => {
+    const trimmed = line.trim();
+    return trimmed.startsWith('{')
+      || trimmed.includes('"ok"')
+      || trimmed.includes('"project"');
+  });
 }
 
 /** One bounded read after a `project: null` remove answer. */
@@ -637,10 +719,14 @@ async function catalogRowExistsAfterRemove(
   projectId: string,
   workspaceId: string,
   run: RunVelaTeamProjects,
-  listRows: () => Promise<TeamProject[]>,
+  readRows: () => Promise<Record<string, unknown>[] | null>,
 ): Promise<boolean | null> {
   try {
-    const record = parseCatalogJson(await run(['get', projectId, '--json'], workspaceId));
+    const record = parseCatalogJson(await run(
+      ['get', projectId, '--json'],
+      workspaceId,
+      { timeoutMs: CATALOG_CONFIRM_TIMEOUT_MS },
+    ));
     if (record?.projectId === projectId) {
       // Same workspace check as the shared list/get paths: a foreign row is
       // not evidence about this workspace, so the answer stays unverified.
@@ -651,12 +737,11 @@ async function catalogRowExistsAfterRemove(
     // `team_project_not_found` (and an older CLI without `get`) must not
     // short-circuit: #9418's orphan row may be listed while get cannot read it.
   }
-  try {
-    const rows = await listRows();
-    return rows.some((row) => row.projectId === projectId);
-  } catch {
-    return null;
-  }
+  // Raw rows, not the display projection: a hidden row still proves the
+  // catalog was not actually emptied.
+  const rows = await readRows();
+  if (rows === null) return null;
+  return rows.some((row) => row.projectId === projectId);
 }
 
 function recordObject(value: unknown): Record<string, unknown> | null {
@@ -852,10 +937,13 @@ function fallbackProjectId(
   return suffix;
 }
 
-const defaultRunVelaTeamProjects: RunVelaTeamProjects = (args, workspaceId) =>
+const defaultRunVelaTeamProjects: RunVelaTeamProjects = (args, workspaceId, options) =>
   runVelaCommand(
     ['team-projects', ...args],
-    velaWorkspaceCommandOptions(workspaceId),
+    {
+      ...velaWorkspaceCommandOptions(workspaceId),
+      ...(options?.timeoutMs ? { timeoutMs: options.timeoutMs } : {}),
+    },
   );
 
 const defaultRunVelaResources: RunVelaResources = (args, workspaceId) =>

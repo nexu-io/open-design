@@ -956,7 +956,13 @@ export function createCollabRuntime(options: CreateCollabRuntimeOptions = {}): C
           published.delete(projectId);
           rememberTeamShare(projectId, captured, 'sync_failed');
           refreshProjectAggregate(projectId);
-          options.onError?.({ projectId, error, principal: captured });
+          try {
+            options.onError?.({ projectId, error, principal: captured });
+          } catch {
+            // The catalog verdict is the failure the caller must see. A
+            // persistence error here would replace INCOMPLETE/UNVERIFIED with
+            // an unrelated error and change the HTTP mapping.
+          }
           throw error;
         }
         forgetTeamShareState(projectId, [captured]);
