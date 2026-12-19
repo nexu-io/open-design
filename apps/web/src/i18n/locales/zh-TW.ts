@@ -1,6 +1,11 @@
 import type { Dict } from "../types";
 
 export const zhTW: Dict = {
+  "figmaImport.creating": "正在建立…",
+  "figmaImport.urlFailed": "無法開始 Figma 匯入",
+  "figmaImport.urlFailedDetail": "無法開始 Figma 匯入：{detail}",
+  "figmaImport.urlKept": "你的 Figma 連結與備註已保留，請修正問題後再試一次。",
+  "figmaImport.projectKept": "為本次匯入建立的專案已保留。你可以在專案介面中將其刪除。",
   "referral.notice.label": "重設卡邀請提示",
   "referral.notice.registered": "48 小時內首次訂閱，即可獲得一張重設卡",
   "referral.notice.pending": "首次訂閱已完成，重設卡等待發放。",

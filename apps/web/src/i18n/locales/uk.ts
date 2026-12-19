@@ -1,6 +1,11 @@
 import type { Dict } from '../types';
 
 export const uk: Dict = {
+  'figmaImport.creating': 'Створення…',
+  'figmaImport.urlFailed': 'Не вдалося запустити імпорт із Figma',
+  'figmaImport.urlFailedDetail': 'Не вдалося запустити імпорт із Figma: {detail}',
+  'figmaImport.urlKept': 'Ваш URL Figma і нотатки збережено — усуньте проблему й спробуйте ще раз.',
+  'figmaImport.projectKept': 'Проєкт, створений для цього імпорту, збережено. Ви можете видалити його в розділі «Проєкти».',
   "referral.notice.label": "Сповіщення про картку скидання",
   "referral.notice.registered": "Отримайте картку скидання з першою підпискою протягом 48 годин",
   "referral.notice.pending": "Першу підписку оформлено. Картка очікує на видачу.",

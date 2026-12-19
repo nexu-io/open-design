@@ -3379,17 +3379,19 @@ export function HomeView({
               // The homepage has no project yet; create a bare one to decode
               // the Figma file into, then navigate into it.
               try {
+                const writeContext = resolvedWorkspaceContextForWrite(workspaceContextState);
                 const { project } = await createProject({
                   name: 'Imported from Figma',
                   skillId: null,
                   designSystemId: null,
-                  workspaceContext: resolvedWorkspaceContextForWrite(workspaceContextState),
+                  workspaceContext: writeContext,
                 });
                 return project.id;
               } catch {
                 return null;
               }
             }}
+            projectCreatedForImport
             onImported={(result, projectId) => {
               void (async () => {
                 await patchProject(projectId, { pendingPrompt: result.suggestedPrompt }, workspaceContext);
@@ -3397,23 +3399,19 @@ export function HomeView({
                 onOpenProject(projectId);
               })();
             }}
-            onFigmaUrl={(url, notes) => {
-              void (async () => {
-                const reshapePrompt = `Migrate the Figma file at ${url} into a responsive webpage using its design system.${notes ? ` ${notes}` : ''}`;
-                try {
-                  const { project } = await createProject({
-                    name: 'Imported from Figma',
-                    skillId: null,
-                    designSystemId: null,
-                    pendingPrompt: reshapePrompt,
-                    workspaceContext: resolvedWorkspaceContextForWrite(workspaceContextState),
-                  });
-                  setFigmaModalOpen(false);
-                  onOpenProject(project.id);
-                } catch {
-                  setFigmaModalOpen(false);
-                }
-              })();
+            onFigmaUrl={async (url, notes) => {
+              const reshapePrompt = `Migrate the Figma file at ${url} into a responsive webpage using its design system.${notes ? ` ${notes}` : ''}`;
+              // No local catch: a rejected create keeps the modal open with
+              // the user's URL + notes so the failure stays actionable.
+              const { project } = await createProject({
+                name: 'Imported from Figma',
+                skillId: null,
+                designSystemId: null,
+                pendingPrompt: reshapePrompt,
+                workspaceContext: resolvedWorkspaceContextForWrite(workspaceContextState),
+              });
+              setFigmaModalOpen(false);
+              onOpenProject(project.id);
             }}
           />
         ) : null}

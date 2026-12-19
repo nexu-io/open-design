@@ -1,6 +1,11 @@
 import type { Dict } from '../types';
 
 export const ar: Dict = {
+  'figmaImport.creating': 'جارٍ الإنشاء…',
+  'figmaImport.urlFailed': 'تعذّر بدء الاستيراد من Figma',
+  'figmaImport.urlFailedDetail': 'تعذّر بدء الاستيراد من Figma: {detail}',
+  'figmaImport.urlKept': 'تم الاحتفاظ برابط Figma وملاحظاتك — أصلح المشكلة ثم أعد المحاولة.',
+  'figmaImport.projectKept': 'تم الاحتفاظ بالمشروع الذي أُنشئ لهذا الاستيراد. يمكنك حذفه من قسم المشاريع.',
   "referral.notice.label": "إشعار بطاقة إعادة الضبط",
   "referral.notice.registered": "احصل على بطاقة إعادة ضبط عند اشتراكك الأول خلال 48 ساعة",
   "referral.notice.pending": "اكتمل اشتراكك الأول والبطاقة بانتظار الإصدار.",

@@ -7,8 +7,8 @@
 // delegated to the host (`onFigmaUrl`), which routes it through the existing
 // od-figma-migration scenario (OAuth lives in the run pipeline).
 //
-// Copy is intentionally inline (matching LibraryUploadModal); only the "+"
-// menu entry label is i18n-keyed.
+// Copy is inline, matching LibraryUploadModal, except the failure/notice lines
+// this dialog now has to show — those are i18n-keyed (`figmaImport.*`).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -16,6 +16,7 @@ import { motion } from 'motion/react';
 import type { FigmaImportResult, WorkspaceCollabContext } from '@open-design/contracts';
 import { Button } from '@open-design/components';
 import { Icon } from './Icon';
+import { useT } from '../i18n';
 import { modalOverlay, modalContent } from '../motion';
 import { importProjectFigma } from '../providers/registry';
 import styles from './FigmaImportModal.module.css';
@@ -30,9 +31,13 @@ interface Props {
   workspaceContext?: WorkspaceCollabContext | null;
   /** Fired after a successful `.fig` import with the snapshot + project id. */
   onImported: (result: FigmaImportResult, projectId: string) => void;
+  /** True when the host created a project just for this import; on a decode
+   *  failure the error says that project was kept (deletion stays in the
+   *  existing Projects UI). Omit for imports into an existing project. */
+  projectCreatedForImport?: boolean;
   /** Fired when the user submits a Figma URL instead of a file; omit to hide
-   *  the URL tab. */
-  onFigmaUrl?: (url: string, notes: string) => void;
+   *  the URL tab. May be async; a rejection keeps the modal open. */
+  onFigmaUrl?: (url: string, notes: string) => void | Promise<void>;
 }
 
 type Mode = 'file' | 'url';
@@ -40,13 +45,27 @@ type Status = 'idle' | 'importing' | 'done' | 'error';
 
 const FIGMA_URL_RE = /^https:\/\/(?:www\.)?figma\.com\/(?:file|design)\/[A-Za-z0-9]+/;
 
+function errorDetail(error: unknown): string {
+  if (error instanceof Error) return error.message.trim();
+  return typeof error === 'string' ? error.trim() : '';
+}
+
+/** A host/daemon message may or may not already end in punctuation; two
+ *  sentences must not run together, and a message must not end in `..`. */
+function sentence(text: string): string {
+  const trimmed = text.trim();
+  return /[.!?…]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
+
 export function FigmaImportModal({
   onClose,
   resolveProjectId,
   workspaceContext = null,
   onImported,
+  projectCreatedForImport = false,
   onFigmaUrl,
 }: Props) {
+  const t = useT();
   const [mode, setMode] = useState<Mode>('file');
   const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState('');
@@ -56,6 +75,9 @@ export function FigmaImportModal({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<FigmaImportResult | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Synchronous latch: two clicks in the same render pass both read `false`
+  // from `status`, so React state alone cannot keep an import single-shot.
+  const inFlightRef = useRef(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -66,7 +88,7 @@ export function FigmaImportModal({
   }, [onClose, status]);
 
   const pickFile = useCallback((files: File[]) => {
-    if (files.length === 0) return;
+    if (inFlightRef.current || files.length === 0) return;
     const fig = files.find((f) => f.name.toLowerCase().endsWith('.fig'));
     if (!fig) {
       setError('That isn’t a .fig file. Export your Figma file as .fig (File → Save local copy) and drop it here.');
@@ -78,41 +100,76 @@ export function FigmaImportModal({
   }, []);
 
   const runImport = useCallback(async () => {
-    if (!file) return;
+    if (!file || inFlightRef.current) return;
+    inFlightRef.current = true;
     setStatus('importing');
     setError(null);
-    const projectId = await resolveProjectId();
-    if (!projectId) {
-      setStatus('error');
-      setError('Could not open a project to import into.');
-      return;
-    }
-    const outcome = await importProjectFigma(
-      projectId,
-      file,
-      notes ? { notes } : undefined,
-      workspaceContext,
-    );
-    if (!outcome.ok) {
-      setStatus('error');
-      setError(outcome.error);
-      return;
-    }
-    setResult(outcome.result);
-    setStatus('done');
-    // Hand the snapshot + prompt to the host (prefill composer / navigate).
-    onImported(outcome.result, projectId);
-  }, [file, notes, onImported, resolveProjectId, workspaceContext]);
+    try {
+      const projectId = await resolveProjectId();
+      if (!projectId) {
+        setStatus('error');
+        setError('Could not open a project to import into.');
+        return;
+      }
 
-  const submitUrl = useCallback(() => {
+      const outcome = await importProjectFigma(
+        projectId,
+        file,
+        notes ? { notes } : undefined,
+        workspaceContext,
+      );
+
+      if (!outcome.ok) {
+        // A failed import never deletes anything on its own. When the host
+        // created a project just for this import, say it was kept so the user
+        // can remove it through the regular Projects UI.
+        setStatus('error');
+        setError(
+          projectCreatedForImport
+            ? `${sentence(outcome.error)} ${t('figmaImport.projectKept')}`
+            : outcome.error,
+        );
+        return;
+      }
+
+      setResult(outcome.result);
+      setStatus('done');
+      // Hand the snapshot + prompt to the host (prefill composer / navigate).
+      onImported(outcome.result, projectId);
+    } finally {
+      inFlightRef.current = false;
+    }
+  }, [file, notes, onImported, projectCreatedForImport, resolveProjectId, t, workspaceContext]);
+
+  const submitUrl = useCallback(async () => {
+    if (inFlightRef.current) return;
     const trimmed = url.trim();
     if (!FIGMA_URL_RE.test(trimmed)) {
       setError('Enter a Figma file URL (https://figma.com/file/… or /design/…).');
       return;
     }
-    onFigmaUrl?.(trimmed, notes.trim());
+    if (!onFigmaUrl) {
+      onClose();
+      return;
+    }
+    inFlightRef.current = true;
+    setStatus('importing');
+    setError(null);
+    try {
+      await onFigmaUrl(trimmed, notes.trim());
+    } catch (thrown) {
+      const detail = errorDetail(thrown);
+      const lead = detail
+        ? t('figmaImport.urlFailedDetail', { detail })
+        : t('figmaImport.urlFailed');
+      setStatus('error');
+      setError(`${sentence(lead)} ${t('figmaImport.urlKept')}`);
+      return;
+    } finally {
+      inFlightRef.current = false;
+    }
     onClose();
-  }, [url, notes, onFigmaUrl, onClose]);
+  }, [url, notes, onFigmaUrl, onClose, t]);
 
   const importing = status === 'importing';
 
@@ -252,7 +309,7 @@ export function FigmaImportModal({
               rows={2}
             />
 
-            {error ? <p className={styles.error}>{error}</p> : null}
+            {error ? <p className={styles.error} role="alert">{error}</p> : null}
 
             <footer className={styles.foot}>
               <Button variant="ghost" onClick={onClose} disabled={importing}>Cancel</Button>
@@ -261,7 +318,9 @@ export function FigmaImportModal({
                   {importing ? (<><Icon name="spinner" size={14} className={styles.spin} /> Decoding…</>) : 'Import & build'}
                 </Button>
               ) : (
-                <Button onClick={submitUrl} disabled={!url.trim()}>Import & build</Button>
+                <Button onClick={() => void submitUrl()} disabled={!url.trim() || importing}>
+                  {importing ? (<><Icon name="spinner" size={14} className={styles.spin} /> {t('figmaImport.creating')}</>) : 'Import & build'}
+                </Button>
               )}
             </footer>
           </>

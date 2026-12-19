@@ -1,6 +1,11 @@
 import type { Dict } from '../types';
 
 export const fa: Dict = {
+  'figmaImport.creating': 'در حال ایجاد…',
+  'figmaImport.urlFailed': 'شروع درون‌ریزی Figma ممکن نشد',
+  'figmaImport.urlFailedDetail': 'شروع درون‌ریزی Figma ممکن نشد: {detail}',
+  'figmaImport.urlKept': 'پیوند Figma و یادداشت‌های شما حفظ شد — مشکل را برطرف کنید و دوباره تلاش کنید.',
+  'figmaImport.projectKept': 'پروژه‌ای که برای این درون‌ریزی ساخته شد حفظ شد. می‌توانید آن را از بخش پروژه‌ها حذف کنید.',
   "referral.notice.label": "اعلان کارت بازنشانی",
   "referral.notice.registered": "با اولین اشتراک خود در ۴۸ ساعت، یک کارت بازنشانی دریافت کنید",
   "referral.notice.pending": "اولین اشتراک شما تکمیل شد و کارت در انتظار صدور است.",
