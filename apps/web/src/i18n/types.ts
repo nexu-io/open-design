@@ -1542,6 +1542,7 @@ export interface Dict {
   'homeWorkingDir.hint': string;
   'homeWorkingDir.missing': string;
   'homeWorkingDir.applyFailed': string;
+  'homeWorkingDir.applyFailedWithReason': string;
   'workingDirPicker.title': string;
   'workingDirPicker.homeTitle': string;
   'workingDirPicker.processing': string;
