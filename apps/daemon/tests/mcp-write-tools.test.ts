@@ -417,3 +417,141 @@ describe('formatDaemonError (shared error mapper)', () => {
     expect(text).toContain('409');
   });
 });
+
+describe('public MCP edit_file', () => {
+  afterEach(() => {
+    _resetMcpWorkspaceContextCacheForTests();
+    vi.unstubAllGlobals();
+    globalThis.fetch = originalFetch;
+  });
+
+  it('posts targeted edits to /api/projects/:id/files/edit', async () => {
+    const base = nextBaseUrl();
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
+      if (url.endsWith('/api/projects')) {
+        return new Response(
+          JSON.stringify({ projects: [{ id: 'project-1', name: 'Demo' }] }),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({ file: { name: 'page.html', path: 'page.html' } }),
+        { status: 200 },
+      );
+    });
+    vi.stubGlobal('fetch', withDirectory(fetchMock));
+
+    const result = await handleMcpToolCall(base, 'edit_file', {
+      project: 'Demo',
+      path: 'page.html',
+      oldText: '<h1>Before</h1>',
+      newText: '<h1>After $& $$</h1>',
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [editUrl, editInit] = fetchMock.mock.calls[1]!;
+    expect(editUrl).toBe(`${base}/api/projects/project-1/files/edit`);
+    expect(editInit?.method).toBe('POST');
+    expect(JSON.parse(String(editInit?.body))).toEqual({
+      path: 'page.html',
+      oldText: '<h1>Before</h1>',
+      newText: '<h1>After $& $$</h1>',
+    });
+  });
+
+  it('allows empty newText to delete a matched snippet', async () => {
+    const base = nextBaseUrl();
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
+      if (url.endsWith('/api/projects')) {
+        return new Response(
+          JSON.stringify({ projects: [{ id: 'project-1', name: 'Demo' }] }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ file: { name: 'page.html' } }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', withDirectory(fetchMock));
+
+    const result = await handleMcpToolCall(base, 'edit_file', {
+      project: 'Demo',
+      path: 'page.html',
+      oldText: '<p>drop</p>',
+      newText: '',
+    });
+
+    expect(result.isError).toBeUndefined();
+    const [, editInit] = fetchMock.mock.calls[1]!;
+    expect(JSON.parse(String(editInit?.body))).toEqual({
+      path: 'page.html',
+      oldText: '<p>drop</p>',
+      newText: '',
+    });
+  });
+
+  it('surfaces daemon edit errors cleanly via formatDaemonError', async () => {
+    const base = nextBaseUrl();
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
+      if (url.endsWith('/api/projects')) {
+        return new Response(
+          JSON.stringify({ projects: [{ id: 'project-1', name: 'Demo' }] }),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          error: {
+            code: 'EDIT_AMBIGUOUS',
+            message: 'oldText matched multiple times in "page.html".',
+          },
+        }),
+        { status: 409 },
+      );
+    });
+    vi.stubGlobal('fetch', withDirectory(fetchMock));
+
+    const result = await handleMcpToolCall(base, 'edit_file', {
+      project: 'Demo',
+      path: 'page.html',
+      oldText: '<p>dup</p>',
+      newText: '<p>one</p>',
+    });
+
+    expect(result).toMatchObject({ isError: true });
+    const text = firstText(result as { content: Array<{ text: string }> });
+    expect(text).toContain('EDIT_AMBIGUOUS');
+    expect(text).toContain('409');
+  });
+
+  it('rejects invalid arguments or identical oldText/newText before reading or writing', async () => {
+    const base = nextBaseUrl();
+    const fetchMock = vi.fn(async () => {
+      throw new Error('should not reach network');
+    });
+    vi.stubGlobal('fetch', withDirectory(fetchMock));
+
+    const emptyOld = await handleMcpToolCall(base, 'edit_file', {
+      project: 'Demo',
+      path: 'page.html',
+      oldText: '',
+      newText: 'x',
+    });
+    expect(emptyOld).toMatchObject({ isError: true });
+
+    const missingNew = await handleMcpToolCall(base, 'edit_file', {
+      project: 'Demo',
+      path: 'page.html',
+      oldText: 'a',
+    });
+    expect(missingNew).toMatchObject({ isError: true });
+
+    const noopEdit = await handleMcpToolCall(base, 'edit_file', {
+      project: 'Demo',
+      path: 'page.html',
+      oldText: 'same',
+      newText: 'same',
+    });
+    expect(noopEdit).toMatchObject({ isError: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
