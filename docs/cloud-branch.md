@@ -54,6 +54,8 @@ docker pull postgres:16
 
 ### 同时挂载 Design、Game 和 Motion
 
+本地 `/motion` 挂载独立 `openmotion` 检出的前端。首发生产和常规测试站的网关只挂 Game，`/motion` 由 Game 内置的 Motion 工作室承载。两者版本不同，不能用本地编辑器的表现判断首发站点是否通过验收。
+
 在 `open-design` 的父目录，用 Node.js 26 准备两份可信的独立检出。Game 安装器要求两个 node_modules 目录均不存在。
 
 ```sh
