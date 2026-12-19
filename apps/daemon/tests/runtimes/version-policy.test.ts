@@ -132,6 +132,10 @@ describe('runtime version policy', () => {
     // Still off the line, still warns. The point is to stop pinning, not to
     // stop checking.
     ['0.2.0-rc.1', 'untested-version'],
+    // With @open-design/dsh-runtime 0.1.0, --probe, --models and --stdio
+    // ready pass on this alpha. A mocked text delta yields usage and a
+    // completed result without text: the SDK removed assistant/chunk.
+    ['0.3.0-alpha.1', 'untested-version'],
     ['0.0.9', 'untested-version'],
   ] as const)('accepts %s on the shipped DeepSeek Harness policy', async (version, reason) => {
     const dir = mkdtempSync(path.join(tmpdir(), 'od-dsh-version-'));
