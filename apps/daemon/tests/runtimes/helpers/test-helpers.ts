@@ -81,6 +81,7 @@ export const copilot = requireAgent('copilot');
 export const cursorAgent = requireAgent('cursor-agent');
 export const kiro = requireAgent('kiro');
 export const kilo = requireAgent('kilo');
+export const junie = requireAgent('junie');
 export const vibe = requireAgent('vibe');
 export const devin = requireAgent('devin');
 export const pi = requireAgent('pi');
