@@ -2606,13 +2606,10 @@ async function testAgentConnectionInternal(
             : {}),
         },
       );
-      // Connection tests should validate the adapter's core CLI path, not
-      // fail on unrelated user-installed OpenCode plugins. `opencode run
-      // --pure` keeps the smoke test isolated while regular chat runs retain
-      // the user's full plugin environment.
-      if ((input.agentId === 'opencode' || input.agentId === 'mimo') && !args.includes('--pure')) {
-        args.push('--pure');
-      }
+      // No `--pure` here: plugins such as Magpie register their models through
+      // an OpenCode plugin, so disabling plugins makes a model that model
+      // discovery and real runs resolve fail with ProviderModelNotFoundError.
+      // The connection test must run the same environment as a real run.
       if ((input.agentId === 'opencode' || input.agentId === 'mimo') && !args.includes('--title')) {
         args.push('--title', 'Connection test');
       }
