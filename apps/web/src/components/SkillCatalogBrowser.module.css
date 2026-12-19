@@ -1,0 +1,200 @@
+/* "Browse catalog" tab of the Skills screen (SkillCatalogBrowser.tsx).
+   Rows reuse the shared `.skills-row*` selectors so catalog entries line up
+   with the installed list; this module owns only what the catalog adds. */
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.muted {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-12);
+}
+
+.meta {
+  color: var(--text-faint);
+  font-size: var(--font-size-12);
+}
+
+.code {
+  font-family: var(--mono);
+  font-size: var(--font-size-12);
+  overflow-wrap: anywhere;
+}
+
+.sources {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sourceList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sourceItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: var(--font-size-12);
+}
+
+.sourceName {
+  color: var(--text-strong);
+  font-weight: 500;
+}
+
+.badgeWarn,
+.badgeError {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+.badgeWarn {
+  color: var(--amber);
+  background: var(--amber-bg);
+}
+
+.badgeError {
+  color: var(--red);
+  background: var(--red-bg);
+}
+
+.noticeSuccess,
+.noticeError {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-md, 8px);
+  font-size: var(--font-size-13);
+}
+
+.noticeSuccess {
+  color: var(--green);
+  background: var(--green-bg);
+  border: 1px solid var(--green-border);
+}
+
+.noticeError {
+  color: var(--red);
+  background: var(--red-bg);
+  border: 1px solid var(--red-border);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+  font-size: var(--font-size-13);
+}
+
+.facts dt {
+  color: var(--text-muted);
+}
+
+.facts dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.plainList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.warnText {
+  color: var(--amber);
+}
+
+.scriptsWarning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md, 8px);
+  color: var(--amber);
+  background: var(--amber-bg);
+  font-size: var(--font-size-13);
+}
+
+.scriptsWarning > :first-child {
+  flex: none;
+  margin-top: 2px;
+}
+
+.fileList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.fileList li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+
+.fileList li > :nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+}
+
+.fileExecutable {
+  color: var(--amber) !important;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.tabs {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-subtle);
+}
+
+.tab {
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--text-muted);
+  background: transparent;
+  font: inherit;
+  font-size: var(--font-size-13);
+  cursor: pointer;
+  transition: background-color 200ms cubic-bezier(0.23, 1, 0.32, 1), color 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.tab:hover {
+  color: var(--text-strong);
+}
+
+.tabActive {
+  color: var(--text-strong);
+  background: var(--bg-panel);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}

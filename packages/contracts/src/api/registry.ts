@@ -764,6 +764,122 @@ export interface InstallSkillResponse {
   skill: SkillSummary;
 }
 
+// ---------------------------------------------------------------------------
+// Skill catalogs (GET /api/skills/catalog, preview, install)
+//
+// A skill catalog is a static JSON document an administrator lists through
+// the `skillCatalogs` app setting or the `OD_SKILL_CATALOGS` environment
+// variable. Each entry names one Agent Skills folder in a public GitHub
+// repository, pinned to a full commit SHA. Users browse and install from the
+// configured catalogs only; they cannot add sources.
+// ---------------------------------------------------------------------------
+
+/** Where the active catalog list comes from. `env` locks the app setting. */
+export type SkillCatalogSourceOrigin = 'env' | 'config' | 'none';
+
+export interface SkillCatalogEntry {
+  /** Stable within its catalog; `[a-z0-9][a-z0-9._-]*`. */
+  id: string;
+  /** Must equal the `name` in the folder's SKILL.md frontmatter. */
+  name: string;
+  description: string;
+  author?: string;
+  /** License the catalog declares; the preview shows what the files say. */
+  license?: string;
+  tags: string[];
+  /** Normalized `github:owner/repo/path@<sha>` reference. */
+  source: string;
+  owner: string;
+  repo: string;
+  /** Repository-relative folder, `''` for the repository root. */
+  path: string;
+  /** Full 40-character commit SHA. */
+  commit: string;
+  /** `https://github.com/owner/repo/tree/<sha>/<path>` */
+  url: string;
+}
+
+export interface SkillCatalogSummary {
+  /** Short hash of the catalog URL, used in API paths. */
+  id: string;
+  url: string;
+  name: string;
+  description?: string;
+  entries: SkillCatalogEntry[];
+  /** Epoch ms of the last successful fetch, absent if never fetched. */
+  fetchedAt?: number;
+  /** True when this listing comes from cache because the refresh failed. */
+  stale: boolean;
+  /** Fetch or validation problem for this catalog, if any. */
+  error?: string;
+  /** Entries dropped because they failed validation. */
+  skippedEntries: number;
+}
+
+export interface SkillCatalogListResponse {
+  origin: SkillCatalogSourceOrigin;
+  catalogs: SkillCatalogSummary[];
+  /** Configured values that were ignored (not HTTPS, malformed, over the limit). */
+  invalidSources: string[];
+}
+
+export interface SkillCatalogPreviewFile {
+  /** Path relative to the skill folder, `/`-separated. */
+  path: string;
+  size: number;
+  /** Executable bit, shebang, or a script/binary extension. */
+  executable: boolean;
+}
+
+export interface SkillCatalogPreviewLicense {
+  /** Path of the license file relative to the repository root. */
+  file: string;
+  /** `folder` when the skill ships its own license, `repository` otherwise. */
+  scope: 'folder' | 'repository';
+  /** Best-effort SPDX id detected from the text, e.g. `MIT`. */
+  spdx?: string;
+}
+
+export interface SkillCatalogPreview {
+  catalogId: string;
+  entry: SkillCatalogEntry;
+  /** `name` from the SKILL.md frontmatter at the pinned commit. */
+  skillName: string;
+  /** `license` from the SKILL.md frontmatter, if present. */
+  frontmatterLicense?: string;
+  licenses: SkillCatalogPreviewLicense[];
+  files: SkillCatalogPreviewFile[];
+  totalBytes: number;
+  /** Files flagged as scripts or executables. */
+  scripts: string[];
+  /** SKILL.md source, truncated to a fixed size. */
+  skillMarkdown: string;
+  skillMarkdownTruncated: boolean;
+}
+
+export interface SkillCatalogPreviewResponse {
+  preview: SkillCatalogPreview;
+}
+
+export interface SkillCatalogInstallRequest {
+  catalogId: string;
+  entryId: string;
+  /**
+   * The normalized `source` of the entry the user previewed
+   * (`github:owner/repo/path@<sha>`). A commit alone is not enough: the same
+   * commit can hold several skill folders. If the catalog now points the
+   * entry at a different repository, folder or commit, the daemon answers 409
+   * instead of installing content the user has not seen.
+   */
+  source: string;
+}
+
+export interface SkillCatalogInstallResponse {
+  skill: SkillSummary;
+  /** The pinned source that was installed. */
+  entry: { source: string; commit: string };
+}
+
 export interface InstallDesignSystemResponse {
   designSystem: DesignSystemSummary;
 }
