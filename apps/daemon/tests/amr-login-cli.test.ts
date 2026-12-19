@@ -131,6 +131,27 @@ describe('od amr login CLI', () => {
     expect(JSON.parse(result.stdout)).toEqual({ ok: true });
   });
 
+  it('reports the operator opt-out the same way for login, status and logout', async () => {
+    stub.setResponder(() => ({
+      status: 403,
+      body: {
+        error: {
+          code: 'MANAGED_CLOUD_DISABLED',
+          message: 'OpenDesign-managed cloud agents are disabled on this instance by its administrator (OD_DISABLE_MANAGED_CLOUD).',
+        },
+      },
+    }));
+
+    for (const sub of ['login', 'status', 'logout']) {
+      stub.requests.length = 0;
+      const result = await runCli(['amr', sub, '--json', '--daemon-url', stub.baseUrl]);
+      expect(result.code, sub).not.toBe(0);
+      expect(`${result.stdout}${result.stderr}`, sub).toContain('MANAGED_CLOUD_DISABLED');
+      // The first refused call ends the command; nothing else is attempted.
+      expect(stub.requests, sub).toHaveLength(1);
+    }
+  });
+
   it('starts browser login through the daemon and returns the activation state as JSON', async () => {
     stub.setResponder((req) => {
       if (req.method === 'POST' && req.url === '/api/integrations/vela/login') {

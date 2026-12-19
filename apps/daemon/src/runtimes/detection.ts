@@ -18,6 +18,7 @@ import {
   resolveAmrOpenCodeExecutable,
 } from './executables.js';
 import { resolveAmrProfile } from '../integrations/vela.js';
+import { isManagedCloudAgentDisabled } from '../integrations/managed-cloud-policy.js';
 import {
   buildAuthDiagnostic,
   buildCompatibilityDiagnostic,
@@ -857,17 +858,29 @@ function rememberDetectedLiveModels(
   rememberLiveModels(agent.id, agent.models, scope);
 }
 
+/**
+ * The runtime defs this daemon may offer. A managed cloud agent the operator
+ * disabled with `OD_DISABLE_MANAGED_CLOUD` is not probed at all, so detection
+ * never starts its CLI and the web/CLI agent lists never show it.
+ */
+export function offeredAgentDefs(
+  env: NodeJS.ProcessEnv = process.env,
+): RuntimeAgentDef[] {
+  return AGENT_DEFS.filter((def) => !isManagedCloudAgentDisabled(def.id, env));
+}
+
 export async function detectAgents(
   configuredEnvByAgent: Record<string, Record<string, string>> = {},
 ) {
+  const defs = offeredAgentDefs();
   const results = await Promise.all(
-    AGENT_DEFS.map((def) => detectAgent(def, configuredEnvForAgent(configuredEnvByAgent, def.id))),
+    defs.map((def) => detectAgent(def, configuredEnvForAgent(configuredEnvByAgent, def.id))),
   );
   // Refresh the validation cache from whatever we just surfaced to the UI
   // so /api/chat can accept any model the user could have just picked,
   // including ones that only showed up after a CLI re-auth.
   for (const [index, agent] of results.entries()) {
-    const def = AGENT_DEFS[index];
+    const def = defs[index];
     if (!def) continue;
     rememberDetectedLiveModels(def, configuredEnvForAgent(configuredEnvByAgent, def.id), agent);
   }
@@ -883,7 +896,7 @@ export async function detectAgents(
 export async function* detectAgentsStream(
   configuredEnvByAgent: Record<string, Record<string, string>> = {},
 ): AsyncGenerator<DetectedAgent> {
-  const tagged = AGENT_DEFS.map((def, index) =>
+  const tagged = offeredAgentDefs().map((def, index) =>
     detectAgent(def, configuredEnvForAgent(configuredEnvByAgent, def.id)).then((agent) => {
       rememberDetectedLiveModels(def, configuredEnvForAgent(configuredEnvByAgent, def.id), agent);
       return { index, agent };

@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import type { StockSearchAttempt, StockSlotResult, StockSearchReport, StockSearchRequest } from '@open-design/contracts';
 import { searchVelaStockPhotos, type VelaStockSearchInput, type StockSearchServiceReport } from './vela-stock-search.js';
+import { ManagedCloudDisabledError } from '../integrations/managed-cloud-policy.js';
 export type { StockProvider, StockOrientation, StockRateLimit, StockSearchAttempt, StockSlot, StockSlotResult, StockSearchReport } from '@open-design/contracts';
 
 export type StockSearchOptions = StockSearchRequest & {
@@ -109,7 +110,10 @@ export async function stockSearch(options: StockSearchOptions): Promise<StockSea
   try {
     report = await (options.search ?? searchVelaStockPhotos)({ slots: options.slots, requestTimeoutMs, budgetMs,
       concurrency, ...(options.workspaceId ? { workspaceId: options.workspaceId } : {}) });
-  } catch {
+  } catch (error) {
+    // The operator's opt-out (#9729) is a decision, not an outage: report it
+    // as such instead of the generic "service unavailable" fallback.
+    if (error instanceof ManagedCloudDisabledError) throw error;
     throw new StockSearchServiceError('stock search service unavailable; use web search for missing slots');
   }
   const outDir = options.outDir ?? 'assets/stock';

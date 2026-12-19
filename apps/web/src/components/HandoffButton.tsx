@@ -22,6 +22,7 @@ import { copyToClipboard } from '../lib/copy-to-clipboard';
 import { Icon } from './Icon';
 import { EditorIcon } from './EditorIcon';
 import { AgentIcon } from './AgentIcon';
+import { useManagedCloudDisabled } from './use-managed-cloud-disabled';
 import { useProjectCollabContext } from '../collab/collab-context';
 
 const PREFERRED_EDITOR_KEY = 'open-design:preferred-editor';
@@ -168,9 +169,15 @@ function cliDisplayName(agent: Pick<CliTarget, 'id' | 'name'>): string {
   return agent.id === 'amr' ? 'OpenDesign' : agent.name;
 }
 
-function mergeCliTargets(agents: AgentInfo[] | undefined): CliTarget[] {
+export function mergeCliTargets(
+  agents: AgentInfo[] | undefined,
+  options: { managedCloudDisabled?: boolean } = {},
+): CliTarget[] {
   const byId = new Map<string, CliTarget>();
   for (const target of FALLBACK_CLI_TARGETS) {
+    // #9729: the daemon no longer lists the managed agent when the operator
+    // turned it off, so the static fallback must not bring it back.
+    if (options.managedCloudDisabled && target.id === 'amr') continue;
     byId.set(target.id, target);
   }
   for (const agent of agents ?? []) {
@@ -440,7 +447,11 @@ export function HandoffButton({
   const primaryTitle = primary
     ? t('handoff.openInTarget', { target: primary.label })
     : t('handoff.action');
-  const cliTargets = useMemo(() => mergeCliTargets(agents), [agents]);
+  const managedCloudDisabled = useManagedCloudDisabled();
+  const cliTargets = useMemo(
+    () => mergeCliTargets(agents, { managedCloudDisabled }),
+    [agents, managedCloudDisabled],
+  );
   const availableCliTargets = cliTargets.filter((cli) => cli.available);
   const unavailableCliTargets = cliTargets.filter((cli) => !cli.available);
   const selectedFramework =
