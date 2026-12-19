@@ -679,9 +679,11 @@ function isDiagnosticRecord(record: Record<string, unknown>): boolean {
  * Diagnostics can print their own JSON around the verdict, including an `ok`
  * field. Diagnostic records are excluded first, so a trailing warning can
  * neither outrank nor flip the result. Among the remaining records only a
- * top-level boolean `ok` is a verdict: several records that disagree are
- * ambiguous and return `null` (unverified) instead of guessing. When no
- * boolean verdict exists, the first record that carries `project` is used.
+ * top-level boolean `ok` is a verdict; several records with the same `ok` are
+ * merged by value (never by record order), and a disagreement about either
+ * `ok` or `project` is a conflict that returns `null` (unverified). A
+ * `project: null` in any candidate survives the merge, so it still forces the
+ * caller's get/list confirmation instead of collapsing into success.
  */
 function parseCatalogJson(stdout: string): Record<string, unknown> | null {
   const trimmed = stdout.trim();
@@ -696,7 +698,9 @@ function parseCatalogJson(stdout: string): Record<string, unknown> | null {
     if (lineStart >= 0 && lineEnd > lineStart) candidates.push(line.slice(lineStart, lineEnd + 1));
   }
   const records: Record<string, unknown>[] = [];
-  for (const candidate of candidates) {
+  // The whole-output, brace-slice, and per-line candidates can describe the
+  // same JSON; dedupe so one record is not mistaken for several.
+  for (const candidate of new Set(candidates)) {
     try {
       const record = recordObject(JSON.parse(candidate));
       if (record) records.push(record);
@@ -714,13 +718,62 @@ function parseCatalogJson(stdout: string): Record<string, unknown> | null {
   }
   const okRecords = verdicts.filter((record) => typeof record.ok === 'boolean');
   if (okRecords.length > 0) {
-    const outcomes = new Set(okRecords.map((record) => record.ok));
-    if (outcomes.size > 1) return null;
-    return okRecords.at(-1) ?? null;
+    if (new Set(okRecords.map((record) => record.ok)).size > 1) return null;
+    return mergeCatalogVerdicts(okRecords);
   }
-  return verdicts.find((record) => has(record, 'project'))
-    ?? verdicts.at(-1)
-    ?? null;
+  const projectRecords = verdicts.filter((record) => has(record, 'project'));
+  if (projectRecords.length > 0) return mergeCatalogVerdicts(projectRecords);
+  // A single plain row (for example a `get --json` payload) is not a verdict,
+  // but callers still read it as the row. More than one is ambiguous.
+  return verdicts.length === 1 ? verdicts[0] ?? null : null;
+}
+
+/**
+ * Combine same-valued verdict records without relying on their order.
+ *
+ * Every field that appears in more than one record must agree; a field that
+ * disagrees is dropped, except `project`, where disagreement (null vs a row,
+ * or two different rows) makes the whole answer unverified. Dropping a
+ * conflicting non-verdict field keeps the merge commutative.
+ */
+function mergeCatalogVerdicts(
+  records: Record<string, unknown>[],
+): Record<string, unknown> | null {
+  const projectValues = records
+    .filter((record) => Object.prototype.hasOwnProperty.call(record, 'project'))
+    .map((record) => record.project);
+  if (projectValues.some((value) => !jsonValuesEqual(value, projectValues[0]))) {
+    return null;
+  }
+  const merged: Record<string, unknown> = {};
+  const keys = new Set(records.flatMap((record) => Object.keys(record)));
+  for (const key of keys) {
+    const values = records
+      .filter((record) => Object.prototype.hasOwnProperty.call(record, key))
+      .map((record) => record[key]);
+    if (values.every((value) => jsonValuesEqual(value, values[0]))) {
+      merged[key] = values[0];
+    }
+  }
+  return merged;
+}
+
+/** Structural equality for parsed JSON values. */
+function jsonValuesEqual(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return Array.isArray(left) && Array.isArray(right)
+      && left.length === right.length
+      && left.every((value, index) => jsonValuesEqual(value, right[index]));
+  }
+  const leftRecord = recordObject(left);
+  const rightRecord = recordObject(right);
+  if (!leftRecord || !rightRecord) return false;
+  const leftKeys = Object.keys(leftRecord);
+  const rightKeys = Object.keys(rightRecord);
+  return leftKeys.length === rightKeys.length
+    && leftKeys.every((key) => Object.prototype.hasOwnProperty.call(rightRecord, key)
+      && jsonValuesEqual(leftRecord[key], rightRecord[key]));
 }
 
 /**
