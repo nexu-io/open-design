@@ -689,6 +689,51 @@ describe('Vela CLI team-project catalog adapter', () => {
     ]);
   });
 
+  it('rejects a remove that reports no catalog row instead of forgetting the share', async () => {
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async () => JSON.stringify({ ok: true, project: null }),
+    });
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+
+    await expect(catalog.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_NOT_FOUND',
+    );
+  });
+
+  it('accepts a remove that returns the deleted catalog row and tolerates non-JSON output', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const deleted = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async () => JSON.stringify({
+        ok: true,
+        project: { projectId: 'p1', workspaceId: 'team-1' },
+      }),
+    });
+    const legacy = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async () => 'removed p1\n',
+    });
+    const silent = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async () => '',
+    });
+
+    await expect(deleted.remove('p1', principal)).resolves.toBeUndefined();
+    await expect(legacy.remove('p1', principal)).resolves.toBeUndefined();
+    await expect(silent.remove('p1', principal)).resolves.toBeUndefined();
+  });
+
   it('falls back to vela resource shared when the CLI lacks team-projects', async () => {
     const scopedId = `project-${Buffer.from(
       JSON.stringify(['team-1', 'member-owner', 'p-fallback']),

@@ -263,7 +263,19 @@ export function createVelaCliTeamProjectCatalog(
       // The resource adapter removes the resource-index row in compatibility
       // mode; there is no separate catalog row to delete.
       if (!(await supportsTeamProjects(workspaceId))) return;
-      await run(['remove', projectId], workspaceId);
+      const stdout = await run(['remove', projectId], workspaceId);
+      // `vela team-projects remove` answers `{ "ok": true, "project": null }`
+      // when it found no catalog row to delete. Treating that as success lets
+      // the caller drop its local share state while the hub row survives as an
+      // orphan (#9418). Only an explicit null is a failure; older CLI builds
+      // that print nothing (or plain text) keep their previous success path.
+      const trimmed = stdout.trim();
+      if (trimmed.startsWith('{')) {
+        const payload = JSON.parse(trimmed) as { project?: unknown };
+        if (payload.project === null) {
+          throw new Error('TEAM_PROJECT_CATALOG_REMOVE_NOT_FOUND');
+        }
+      }
     },
   };
 }
