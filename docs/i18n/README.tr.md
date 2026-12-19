@@ -1,6 +1,8 @@
 <h1 align="center">OpenDesign: ilk iş birliğine dayalı yapay zekâ tasarım ajanı çalışma alanı</h1>
 
-> ✨ **[OpenDesign Go ile GitHub’da 100K yıldızı kutluyoruz](https://open-design.ai/pricing/)** — Go kredileri iki katına çıktı: **İlk ay 8 ABD doları karşılığında uygun Design Plan modelleri için aylık 120 ABD dolarına kadar kredi**. GPT-6 Luna, DeepSeek V4.1 Flash, GLM-5.3 Flash-X ve MiMo V2.6 Flash dahil 10’dan fazla modelde kullanın. Tüm bireysel planlar Codex, Claude Code, DSH, OpenCode ve diğer araçlar için API erişimi içerir.
+> 🎬 **[Seedance 2.6 OpenTV’de yayında · OpenDesign web planlarıyla %90’a varan tasarruf](https://open-design.ai/tr/pricing/?utm_source=github&utm_medium=referral&utm_campaign=seedance_26_launch&utm_content=readme_od_top_tr)** — Aylık ve yıllık Pro ve üzeri planlarda Seedance 2.6 ile video üretimi 7 gün boyunca %50 indirimli. Yıllık Ultra planının (ilk yıl ayda 400 ABD doları) tüm çok modlu kredilerini kullandığınızda 720p videolarda resmî fiyata göre %90’a kadar tasarruf edebilirsiniz. [Yıllık planlarda %60’a varan indirim](https://open-design.ai/tr/pricing/?utm_source=github&utm_medium=referral&utm_campaign=seedance_26_launch&utm_content=readme_od_top_plans_tr)
+>
+> ✨ **[OpenDesign Go ile GitHub’da 100K yıldızı kutluyoruz](https://open-design.ai/pricing/)** — Go kredileri iki katına çıktı: **İlk ay 8 ABD doları karşılığında uygun Design Plan modelleri için aylık 140 ABD dolarına kadar kredi**. GPT-6 Luna, DeepSeek V4.1 Flash, GLM-5.3 Flash-X ve MiMo V2.6 Flash dahil 10’dan fazla modelde kullanın. Tüm bireysel planlar Codex, Claude Code, DSH, OpenCode ve diğer araçlar için API erişimi içerir.
 
 <p align="center">
   <img src="../../docs/assets/readme-hero-design-agent.webp" alt="OpenDesign: ilk iş birliğine dayalı yapay zekâ tasarım ajanı çalışma alanı" width="100%" />

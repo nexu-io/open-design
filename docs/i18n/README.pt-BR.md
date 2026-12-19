@@ -1,6 +1,8 @@
 <h1 align="center">OpenDesign: o primeiro espaço de trabalho colaborativo com agentes de design com IA</h1>
 
-> ✨ **[Celebrando 100K estrelas no GitHub com OpenDesign Go](https://open-design.ai/pricing/)** — Os créditos do Go dobraram: **US$ 8 no primeiro mês, com até US$ 120 em créditos mensais para modelos elegíveis do Design Plan**. Use-os em mais de 10 modelos, incluindo GPT-6 Luna, DeepSeek V4.1 Flash, GLM-5.3 Flash-X e MiMo V2.6 Flash. Todos os planos pessoais incluem acesso à API para Codex, Claude Code, DSH, OpenCode e outros.
+> 🎬 **[Seedance 2.6 estreia no OpenTV · Economize até 90% com os planos do site do OpenDesign](https://open-design.ai/pt-br/pricing/?utm_source=github&utm_medium=referral&utm_campaign=seedance_26_launch&utm_content=readme_od_top_pt-br)** — Assinantes do Pro ou superior, com pagamento mensal ou anual, têm 50% de desconto por 7 dias ao gerar vídeos com o Seedance 2.6. Usando todos os créditos multimodais do Ultra anual (US$ 400 por mês no primeiro ano), você economiza até 90% em vídeos em 720p em relação à tarifa oficial. [Até 60% de desconto nos planos anuais](https://open-design.ai/pt-br/pricing/?utm_source=github&utm_medium=referral&utm_campaign=seedance_26_launch&utm_content=readme_od_top_plans_pt-br)
+>
+> ✨ **[Celebrando 100K estrelas no GitHub com OpenDesign Go](https://open-design.ai/pricing/)** — Os créditos do Go dobraram: **US$ 8 no primeiro mês, com até US$ 140 em créditos mensais para modelos elegíveis do Design Plan**. Use-os em mais de 10 modelos, incluindo GPT-6 Luna, DeepSeek V4.1 Flash, GLM-5.3 Flash-X e MiMo V2.6 Flash. Todos os planos pessoais incluem acesso à API para Codex, Claude Code, DSH, OpenCode e outros.
 
 <p align="center">
   <img src="../../docs/assets/readme-hero-design-agent.webp" alt="OpenDesign: o primeiro espaço de trabalho colaborativo com agentes de design com IA" width="100%" />
