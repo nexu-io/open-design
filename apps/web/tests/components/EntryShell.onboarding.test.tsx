@@ -113,8 +113,14 @@ function baseConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   } as AppConfig;
 }
 
+type AgentFeedControl = {
+  setAgents: (agents: AgentInfo[]) => void;
+  setAgentsLoading: (loading: boolean) => void;
+};
+
 function renderOnboarding(
   overrides: Partial<React.ComponentProps<typeof EntryShell>> = {},
+  captureAgentFeed?: (control: AgentFeedControl) => void,
 ) {
   window.history.replaceState(null, '', '/onboarding');
   const props: React.ComponentProps<typeof EntryShell> = {
@@ -155,10 +161,17 @@ function renderOnboarding(
 
   function Harness() {
     const [config, setConfig] = useState(props.config);
+    // The parent owns the cold-start discovery stream: tests settle it through
+    // these setters instead of re-rendering with static props.
+    const [agents, setAgents] = useState<AgentInfo[]>(props.agents);
+    const [agentsLoading, setAgentsLoading] = useState(props.agentsLoading ?? false);
+    captureAgentFeed?.({ setAgents, setAgentsLoading });
     return (
       <I18nProvider initial="en">
         <EntryShell
           {...props}
+          agents={agents}
+          agentsLoading={agentsLoading}
           config={config}
           onConfigPersist={(next) => {
             props.onConfigPersist(next);
@@ -2671,4 +2684,95 @@ it.each([
   expect(screen.queryByRole('heading', { name: /^Invite colleagues for free\.\s*Design together\.$/ })).toBeNull();
   expect(props.onAgentChange).not.toHaveBeenCalled();
   expect(props.onCompleteOnboarding).not.toHaveBeenCalled();
+});
+
+describe('EntryShell onboarding Local CLI scan reuse', () => {
+  async function openLocalSetup() {
+    fireEvent.click(await screen.findByRole('button', { name: /^Local AI$/ }));
+    expect(await screen.findByText('Local CLI')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /Claude Code/ })).toBeTruthy();
+  }
+
+  it('reuses the completed scan when re-entering the Local runtime (#2646)', async () => {
+    globalThis.fetch = vi.fn(async () => jsonResponse({})) as typeof fetch;
+    const props = renderOnboarding();
+
+    await openLocalSetup();
+    // The first Local selection runs the scan exactly once.
+    expect(trackedEvents('onboarding_runtime_scan_result')).toHaveLength(1);
+
+    // Back to the welcome screen, then choose Local again.
+    fireEvent.click(screen.getByRole('button', { name: /^Back$/ }));
+    await openLocalSetup();
+
+    // The completed scan is reused: no second scan ran, detection was never
+    // re-requested, and the panel is not back in its scanning state.
+    expect(trackedEvents('onboarding_runtime_scan_result')).toHaveLength(1);
+    expect(props.onRefreshAgents).not.toHaveBeenCalled();
+    expect(screen.queryByText('Scanning...')).toBeNull();
+  });
+
+  it('still re-runs detection from the explicit Rescan button (#2646)', async () => {
+    globalThis.fetch = vi.fn(async () => jsonResponse({})) as typeof fetch;
+    const props = renderOnboarding();
+
+    await openLocalSetup();
+    expect(trackedEvents('onboarding_runtime_scan_result')).toHaveLength(1);
+    expect(props.onRefreshAgents).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /Rescan/ }));
+
+    // Rescan is the user-triggered path: it must force a fresh detection.
+    await waitFor(() => {
+      expect(props.onRefreshAgents).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(trackedEvents('onboarding_runtime_scan_result')).toHaveLength(2);
+    });
+  });
+
+  it('rehydrates a setup-required agent that discovery found while Local was away (#2646)', async () => {
+    globalThis.fetch = vi.fn(async () => jsonResponse({})) as typeof fetch;
+    let feed!: AgentFeedControl;
+    const props = renderOnboarding(
+      {
+        // Cold-start discovery has surfaced nothing but AMR so far.
+        agents: [amrAgent()],
+        agentsLoading: true,
+        onRefreshAgents: vi.fn(() => [amrAgent(), dshSetupRequiredAgent()]),
+      },
+      (control) => {
+        feed = control;
+      },
+    );
+
+    // Entering Local while discovery is still running reuses the pending scan
+    // instead of asking for detection itself.
+    fireEvent.click(await screen.findByRole('button', { name: /^Local AI$/ }));
+    expect(await screen.findByText('This usually takes 5-10 seconds.')).toBeTruthy();
+    expect(props.onRefreshAgents).not.toHaveBeenCalled();
+
+    // Leave before discovery settles; the pending scan stays pending.
+    fireEvent.click(screen.getByRole('button', { name: /^Back$/ }));
+    await screen.findByRole('button', { name: /^Local AI$/ });
+
+    // Discovery settles with nothing runnable: only the harness that still
+    // needs its companion setup.
+    await act(async () => {
+      feed.setAgents([amrAgent(), dshSetupRequiredAgent()]);
+      feed.setAgentsLoading(false);
+    });
+
+    // Re-entering Local must rehydrate that candidate on screen; otherwise the
+    // panel falls back to "No agents detected" and hides companion setup.
+    fireEvent.click(screen.getByRole('button', { name: /^Local AI$/ }));
+    expect(await screen.findByText('DeepSeek Harness')).toBeTruthy();
+    expect(screen.getByText('Connection setup required')).toBeTruthy();
+    expect(screen.queryByText(/No agents detected yet/)).toBeNull();
+    expect(props.onRefreshAgents).not.toHaveBeenCalled();
+
+    // The chip is the only entry point to the companion setup dialog.
+    fireEvent.click(screen.getByRole('button', { name: /DeepSeek Harness/ }));
+    expect(await screen.findByTestId('deepseek-harness-setup-dialog')).toBeTruthy();
+  });
 });
