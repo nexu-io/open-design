@@ -329,6 +329,12 @@ using `Authorization: Bearer <OD_API_TOKEN>`.
 
 The Sealos App Store template runs the published OpenDesign Docker image with persistent workspace storage and Basic Auth on the public proxy. For custom public or shared Docker deployments, follow the reverse-proxy and `OPEN_DESIGN_ALLOWED_ORIGINS` guidance in [`deploy/README.md`](deploy/README.md#local-compose).
 
+### Deploy on Weeny Cloud
+
+[![Deploy on Weeny Cloud](https://weeny.cloud/deploy-on-weeny-cloud.svg)](https://weeny.cloud/deploy/open-design)
+
+The installer runs the published OpenDesign Docker image on a Weeny Cloud VM with private HTTPS and persistent workspace storage. The [setup guide](https://weeny.cloud/recipes/open-design) walks through retrieving the generated API token and opening the workspace.
+
 ### 🧑‍💻 Run from source
 
 ```bash
