@@ -28,6 +28,12 @@ type ScriptBlock = {
 
 const SCRIPT_OPEN_RE = /<script\b[^>]*>/gi;
 const SCRIPT_CLOSE_RE = /<\/script\s*>/gi;
+// One definition of "a slide" and "its notes element" for both the reader
+// (`extractInlineSlideNotes`) and the writer (`syncInlineSlideNotes`), so what
+// the editor saves is exactly what it reads back.
+const SLIDE_SECTION_RE = /<section\b(?=[^>]*\bclass\s*=\s*(["'])[^"']*\bslide\b[^"']*\1)[^>]*>[\s\S]*?<\/section>/gi;
+const NOTES_OPEN_RE = /<(aside|div)\b([^>]*)>/gi;
+const NOTES_CLASS_TOKENS = new Set(['notes', 'speaker-notes']);
 const SPEAKER_NOTES_ID_RE = /\bid\s*=\s*(?:"speaker-notes"|'speaker-notes'|speaker-notes)(?=[\s/>])/i;
 
 export function normalizeSpeakerNotes(notes: readonly string[], slideCount = 0): string[] {
@@ -60,6 +66,10 @@ export function removeSpeakerNotesFromHtml(source: string): string {
  * one before. Consuming the adjacent whitespace makes the two round-trip.
  */
 function removeSpeakerNotesBlockAndPadding(source: string): string {
+  return removeSpeakerNotesJsonBlockAndPadding(removeInlineSlideNotes(source));
+}
+
+function removeSpeakerNotesJsonBlockAndPadding(source: string): string {
   const block = findSpeakerNotesScriptBlock(source);
   if (!block) return source;
   let start = block.start;
@@ -86,8 +96,18 @@ export function sourcesDifferOnlyInSpeakerNotes(a: string, b: string): boolean {
   return removeSpeakerNotesBlockAndPadding(a) === removeSpeakerNotesBlockAndPadding(b);
 }
 
+/**
+ * Writes `notes` into the `#speaker-notes` JSON block AND, when the deck keeps
+ * notes inline, into each slide's own `.notes` element. The html-ppt deck
+ * runtime reads the inline element for its N overlay and S presenter window,
+ * so updating only the JSON left the deck showing the old text (#7524).
+ */
 export function upsertSpeakerNotesInHtml(source: string, notes: readonly string[]): string {
   const normalized = normalizeSpeakerNotes(notes);
+  return upsertSpeakerNotesJson(syncInlineSlideNotes(source, normalized), normalized);
+}
+
+function upsertSpeakerNotesJson(source: string, normalized: readonly string[]): string {
   const json = safeJsonForScript(normalized);
   const block = findSpeakerNotesScriptBlock(source);
   if (block) {
@@ -633,13 +653,83 @@ function findSpeakerNotesScriptBlock(source: string): ScriptBlock | null {
   return null;
 }
 
+type InlineNotesMatch = { start: number; openEnd: number; innerEnd: number; end: number };
+
+function hasNotesClassToken(attrs: string): boolean {
+  const cls = /\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+  const value = cls?.[1] ?? cls?.[2] ?? '';
+  return value.split(/\s+/).some((token) => NOTES_CLASS_TOKENS.has(token));
+}
+
+/**
+ * Locates the first notes element (`aside`/`div` carrying a whole `notes` or
+ * `speaker-notes` class token) at or after `from`, and walks same-name tags to
+ * find its balanced closing tag, so nested `<div>`s stay inside the note.
+ */
+function findInlineNotes(block: string, from = 0): InlineNotesMatch | null {
+  const open = new RegExp(NOTES_OPEN_RE.source, 'gi');
+  open.lastIndex = from;
+  for (let m = open.exec(block); m; m = open.exec(block)) {
+    if (!hasNotesClassToken(m[2] ?? '')) continue;
+    const name = (m[1] ?? '').toLowerCase();
+    const openEnd = m.index + m[0].length;
+    const tag = new RegExp(String.raw`<(/?)${name}\b[^>]*>`, 'gi');
+    tag.lastIndex = openEnd;
+    let depth = 1;
+    for (let t = tag.exec(block); t; t = tag.exec(block)) {
+      if (t[1]) depth -= 1;
+      else if (!t[0].endsWith('/>')) depth += 1;
+      if (depth === 0) return { start: m.index, openEnd, innerEnd: t.index, end: t.index + t[0].length };
+    }
+    return null;
+  }
+  return null;
+}
+
 function extractInlineSlideNotes(source: string): string[] {
-  const slideBlocks = source.match(/<section\b(?=[^>]*\bclass\s*=\s*(["'])[^"']*\bslide\b[^"']*\1)[^>]*>[\s\S]*?<\/section>/gi) ?? [];
+  const slideBlocks = source.match(SLIDE_SECTION_RE) ?? [];
   const blocks = slideBlocks.length > 0 ? slideBlocks : [source];
   return blocks.map((block) => {
-    const noteMatch = /<(?:aside|div)\b(?=[^>]*\bclass\s*=\s*(["'])[^"']*\bnotes\b[^"']*\1)[^>]*>([\s\S]*?)<\/(?:aside|div)>/i.exec(block);
-    return noteMatch ? stripHtmlToText(noteMatch[2] ?? '') : '';
+    const found = findInlineNotes(block);
+    return found ? stripHtmlToText(block.slice(found.openEnd, found.innerEnd)) : '';
   });
+}
+
+function removeInlineSlideNotes(source: string): string {
+  return source.replace(SLIDE_SECTION_RE, (block) => {
+    let out = block;
+    for (let found = findInlineNotes(out); found; found = findInlineNotes(out, found.start)) {
+      out = out.slice(0, found.start) + out.slice(found.end);
+    }
+    return out;
+  });
+}
+
+/**
+ * Mirrors `notes` into per-slide `.notes` elements, but only for a deck that
+ * already keeps its notes inline — a JSON-only deck (deck-stage) is left alone.
+ * A slide whose note text already matches is not rewritten, so rich markup the
+ * model authored survives edits to other slides.
+ */
+function syncInlineSlideNotes(source: string, notes: readonly string[]): string {
+  const slides = source.match(SLIDE_SECTION_RE) ?? [];
+  if (!slides.some((block) => findInlineNotes(block))) return source;
+  let index = 0;
+  return source.replace(SLIDE_SECTION_RE, (block) => {
+    const note = notes[index++] ?? '';
+    const found = findInlineNotes(block);
+    if (found) {
+      if (stripHtmlToText(block.slice(found.openEnd, found.innerEnd)) === note.trim()) return block;
+      return `${block.slice(0, found.openEnd)}${noteToInlineHtml(note)}${block.slice(found.innerEnd)}`;
+    }
+    if (!note.trim()) return block;
+    const close = block.toLowerCase().lastIndexOf('</section>');
+    return `${block.slice(0, close)}<aside class="notes">${noteToInlineHtml(note)}</aside>${block.slice(close)}`;
+  });
+}
+
+function noteToInlineHtml(note: string): string {
+  return escapeHtml(note.trim()).replace(/\r\n?|\n/g, '<br>');
 }
 
 function stripHtmlToText(value: string): string {
