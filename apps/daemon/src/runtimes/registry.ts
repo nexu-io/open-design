@@ -2,6 +2,7 @@ import { amrAgentDef } from './defs/amr.js';
 import { claudeAgentDef } from './defs/claude.js';
 import { codexAgentDef } from './defs/codex.js';
 import { devinAgentDef } from './defs/devin.js';
+import { freehandAgentDef } from './defs/freehand.js';
 import { opencodeAgentDef } from './defs/opencode.js';
 import { byokOpenCodeAgentDef } from './defs/byok-opencode.js';
 import { hermesAgentDef } from './defs/hermes.js';
@@ -42,6 +43,7 @@ export const SHIPPED_AGENT_DEFS: RuntimeAgentDef[] = [
   claudeAgentDef,
   codexAgentDef,
   devinAgentDef,
+  freehandAgentDef,
   opencodeAgentDef,
   byokOpenCodeAgentDef,
   hermesAgentDef,

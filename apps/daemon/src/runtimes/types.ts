@@ -156,6 +156,8 @@ export type RuntimeAgentDef = {
     runtimeContext?: RuntimeContext,
   ) => string[];
   streamFormat: string;
+  // The ACP agent selects its model at launch and does not implement model selection RPCs.
+  acpModelViaArgs?: boolean;
   fallbackBins?: string[];
   versionProbeTimeoutMs?: number;
   versionPolicy?: RuntimeVersionPolicy;
