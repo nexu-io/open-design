@@ -41,8 +41,13 @@ const PATTERNS: readonly Pattern[] = [
   // covers most "sk-..." secrets a user might paste into a prompt.
   { name: 'sk_key', regex: /\bsk-(?:proj-|live-|test-|ant-)?[A-Za-z0-9_-]{20,}\b/g },
 
-  // GitHub personal / OAuth / server / user-server / refresh tokens.
-  { name: 'github_token', regex: /\bgh[opsur]_[A-Za-z0-9]{36,251}\b/g },
+  // GitHub personal (classic `ghp_` and fine-grained `github_pat_`), OAuth,
+  // server / user-server / refresh tokens. Fine-grained PATs embed an
+  // underscore between their 22-char id and 59-char secret segments.
+  {
+    name: 'github_token',
+    regex: /\b(?:gh[opsur]_[A-Za-z0-9]{36,251}|github_pat_[A-Za-z0-9_]{22,255})\b/g,
+  },
 
   // GitHub legacy 40-hex personal access tokens that ship with no prefix
   // are indistinguishable from a sha1 hash, so we don't try to match them
