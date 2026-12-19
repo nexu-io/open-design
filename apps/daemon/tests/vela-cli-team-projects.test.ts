@@ -967,7 +967,7 @@ describe('Vela CLI team-project catalog adapter', () => {
     expect(calls).toEqual([['remove', 'p1']]);
   });
 
-  it('does not let an earlier failure warning mask the real success answer', async () => {
+  it('treats an earlier unlabeled ok:false and a later ok:true as ambiguous', async () => {
     const principal = {
       memberId: 'member-owner',
       teamId: 'team-1',
@@ -980,7 +980,11 @@ describe('Vela CLI team-project catalog adapter', () => {
         '{"ok":false,"error":"retrying"}\n{"ok":true,"project":{"projectId":"p1"}}\n',
     });
 
-    await expect(catalog.remove('p1', principal)).resolves.toBeUndefined();
+    // Without a diagnostic `level`, both records are verdicts. Guessing which
+    // one is real would hide either a failure or a false success.
+    await expect(catalog.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
+    );
   });
 
   it('treats an explicit failure verdict as unverified before any null confirmation', async () => {
@@ -1020,6 +1024,148 @@ describe('Vela CLI team-project catalog adapter', () => {
     });
 
     await expect(catalog.remove('p1', principal)).resolves.toBeUndefined();
+  });
+
+  it('keeps a plain-text success that mentions the word project', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async () => 'removed p1; "project" metadata refreshed\n',
+    });
+
+    await expect(catalog.remove('p1', principal)).resolves.toBeUndefined();
+  });
+
+  it('ignores a trailing diagnostic ok:false after a real success', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const calls: string[][] = [];
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        calls.push(args);
+        return '{"ok":true,"project":{"projectId":"p1"}}\n{"level":"warn","ok":false,"message":"cache stale"}\n';
+      },
+    });
+
+    await expect(catalog.remove('p1', principal)).resolves.toBeUndefined();
+    expect(calls).toEqual([['remove', 'p1']]);
+  });
+
+  it('ignores a trailing diagnostic ok:true after a real failure', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const calls: string[][] = [];
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        calls.push(args);
+        return '{"ok":false,"error":"forbidden"}\n{"level":"warn","ok":true}\n';
+      },
+    });
+
+    await expect(catalog.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
+    );
+    expect(calls).toEqual([['remove', 'p1']]);
+  });
+
+  it('refuses to guess when non-diagnostic ok verdicts disagree', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const calls: string[][] = [];
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        calls.push(args);
+        return '{"ok":true,"project":{"projectId":"p1"}}\n{"ok":false,"error":"partial"}\n';
+      },
+    });
+
+    await expect(catalog.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
+    );
+    expect(calls).toEqual([['remove', 'p1']]);
+  });
+
+  it('treats a non-boolean ok as ambiguous rather than success', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async () => '{"ok":"false"}\n',
+    });
+
+    await expect(catalog.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
+    );
+  });
+
+  it('reports unverified when the list envelope is a failure', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        if (args[0] === 'remove') return JSON.stringify({ ok: true, project: null });
+        if (args[0] === 'get') {
+          throw new Error('API request failed with status 404: team_project_not_found');
+        }
+        return JSON.stringify({ ok: false, error: 'forbidden' });
+      },
+    });
+
+    await expect(catalog.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
+    );
+  });
+
+  it('passes the confirmation budget to get/list and treats timeouts as unverified', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const seenTimeouts: number[] = [];
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args, _workspaceId, options) => {
+        if (args[0] === 'remove') return JSON.stringify({ ok: true, project: null });
+        seenTimeouts.push(options?.timeoutMs ?? -1);
+        throw new Error(`vela command timed out after ${options?.timeoutMs}ms`);
+      },
+    });
+
+    await expect(catalog.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
+    );
+    expect(seenTimeouts).toEqual([15_000, 15_000]);
   });
 
   it('prefers the verdict object over a trailing JSON warning line', async () => {

@@ -958,10 +958,16 @@ export function createCollabRuntime(options: CreateCollabRuntimeOptions = {}): C
           refreshProjectAggregate(projectId);
           try {
             options.onError?.({ projectId, error, principal: captured });
-          } catch {
+          } catch (persistError) {
             // The catalog verdict is the failure the caller must see. A
             // persistence error here would replace INCOMPLETE/UNVERIFIED with
-            // an unrelated error and change the HTTP mapping.
+            // an unrelated error and change the HTTP mapping. Log it instead
+            // of dropping it silently: the lost `sync_failed` state stays
+            // diagnosable.
+            console.warn(
+              '[od] team project catalog removal state persistence failed:',
+              String(persistError),
+            );
           }
           throw error;
         }

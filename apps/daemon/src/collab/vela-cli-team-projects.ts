@@ -113,6 +113,7 @@ type TeamProjectWire = {
 type TeamProjectsListWire = {
   workspaceId?: unknown;
   projects?: unknown;
+  ok?: unknown;
 };
 
 type SharedResourceWire = {
@@ -194,8 +195,9 @@ export function createVelaCliTeamProjectCatalog(
    * filtered rows would read a still-present hidden row as an empty catalog
    * and report a false success (#9418), so this reader validates the transport
    * envelope and the workspace scope only. Anything it cannot trust — a
-   * non-array `projects`, a foreign workspace, an unparseable row — returns
-   * `null` (unverified) rather than an empty row set.
+   * failure envelope (`ok: false`), a non-array `projects`, a foreign
+   * workspace, an unparseable row — returns `null` (unverified) rather than an
+   * empty row set.
    */
   async function readCatalogRows(
     workspaceId: string,
@@ -216,6 +218,7 @@ export function createVelaCliTeamProjectCatalog(
     } catch {
       return null;
     }
+    if (payload.ok === false) return null;
     if (payload.workspaceId !== undefined && payload.workspaceId !== resolvedWorkspaceId) {
       return null;
     }
@@ -660,13 +663,25 @@ function toVelaSyncState(value: string): VelaTeamProjectSyncState {
   return 'pending_upload';
 }
 
+const DIAGNOSTIC_LEVELS = new Set(['warn', 'error', 'debug', 'info']);
+
+/**
+ * A diagnostic envelope (`{"level":"warn",...}`) may repeat or contradict the
+ * verdict fields; it is not the result and must not be read as one.
+ */
+function isDiagnosticRecord(record: Record<string, unknown>): boolean {
+  return typeof record.level === 'string' && DIAGNOSTIC_LEVELS.has(record.level);
+}
+
 /**
  * Parse the CLI's result object.
  *
- * Diagnostics can print their own JSON around the verdict, and a warning that
- * carries `project: null` must not outrank the actual result. Prefer the last
- * record with a boolean `ok` (the CLI's verdict shape), then fall back to the
- * first record that carries `project`.
+ * Diagnostics can print their own JSON around the verdict, including an `ok`
+ * field. Diagnostic records are excluded first, so a trailing warning can
+ * neither outrank nor flip the result. Among the remaining records only a
+ * top-level boolean `ok` is a verdict: several records that disagree are
+ * ambiguous and return `null` (unverified) instead of guessing. When no
+ * boolean verdict exists, the first record that carries `project` is used.
  */
 function parseCatalogJson(stdout: string): Record<string, unknown> | null {
   const trimmed = stdout.trim();
@@ -691,9 +706,20 @@ function parseCatalogJson(stdout: string): Record<string, unknown> | null {
   }
   const has = (record: Record<string, unknown>, key: string) =>
     Object.prototype.hasOwnProperty.call(record, key);
-  return records.filter((record) => typeof record.ok === 'boolean').at(-1)
-    ?? records.find((record) => has(record, 'project'))
-    ?? records.at(-1)
+  const verdicts = records.filter((record) => !isDiagnosticRecord(record));
+  // Only a top-level boolean `ok` is a verdict; other shapes (for example
+  // `"false"` or `OK`) are ambiguous and must not seed a success.
+  if (verdicts.some((record) => has(record, 'ok') && typeof record.ok !== 'boolean')) {
+    return null;
+  }
+  const okRecords = verdicts.filter((record) => typeof record.ok === 'boolean');
+  if (okRecords.length > 0) {
+    const outcomes = new Set(okRecords.map((record) => record.ok));
+    if (outcomes.size > 1) return null;
+    return okRecords.at(-1) ?? null;
+  }
+  return verdicts.find((record) => has(record, 'project'))
+    ?? verdicts.at(-1)
     ?? null;
 }
 
@@ -702,15 +728,15 @@ function parseCatalogJson(stdout: string): Record<string, unknown> | null {
  *
  * A bare `{` anywhere is too broad: plain-text legacy successes such as
  * `removed p1 from team {team-1}` contain one and would become a permanent
- * unverified failure. Only a line that starts a JSON object, or output naming
- * the verdict fields, is treated as a malformed verdict.
+ * unverified failure, and so would ordinary log lines that merely mention
+ * `"project"` or `"ok"`. Only a line that opens a JSON object, or a line
+ * carrying the verdict field syntax, is treated as a malformed verdict.
  */
 function looksLikeCatalogJson(stdout: string): boolean {
   return stdout.split('\n').some((line) => {
     const trimmed = line.trim();
     return trimmed.startsWith('{')
-      || trimmed.includes('"ok"')
-      || trimmed.includes('"project"');
+      || /\{\s*"(?:ok|project)"\s*:/.test(trimmed);
   });
 }
 
