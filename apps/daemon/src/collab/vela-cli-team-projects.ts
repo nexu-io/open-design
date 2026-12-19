@@ -664,16 +664,21 @@ function toVelaSyncState(value: string): VelaTeamProjectSyncState {
 }
 
 const DIAGNOSTIC_LEVELS = new Set(['warn', 'warning', 'error', 'debug', 'info']);
+/** pino-style numeric levels: 40 warn, 50 error, 60 fatal. */
+const DIAGNOSTIC_LEVEL_MIN = 40;
 
 /**
  * A diagnostic envelope (`{"level":"warn",...}`) may repeat or contradict the
- * verdict fields; it is not the result and must not be read as one. The level
- * is matched case-insensitively and tolerates surrounding whitespace; numeric
- * levels are not treated as diagnostics.
+ * verdict fields; it is not the result and must not be read as one. String
+ * levels are matched case-insensitively and tolerate surrounding whitespace;
+ * numeric pino levels at warn and above (>= 40) are diagnostics too.
  */
 function isDiagnosticRecord(record: Record<string, unknown>): boolean {
-  return typeof record.level === 'string'
-    && DIAGNOSTIC_LEVELS.has(record.level.trim().toLowerCase());
+  const { level } = record;
+  if (typeof level === 'string') {
+    return DIAGNOSTIC_LEVELS.has(level.trim().toLowerCase());
+  }
+  return typeof level === 'number' && Number.isFinite(level) && level >= DIAGNOSTIC_LEVEL_MIN;
 }
 
 /**
@@ -684,9 +689,12 @@ function isDiagnosticRecord(record: Record<string, unknown>): boolean {
  * trailing warning can neither outrank nor flip the result. A verdict record
  * either answers `ok` or carries the `project` row; both shapes participate in
  * one structural merge, never in record order. Disagreement about `ok`,
- * `project`, or `workspaceId` is a conflict that returns `null` (unverified).
- * A `project: null` in any candidate survives the merge, so it still forces the
- * caller's get/list confirmation instead of collapsing into success.
+ * `project`, `projectId`, or `workspaceId` is a conflict that returns `null`
+ * (unverified). For a remove verdict that means `UNVERIFIED`; for the `get`
+ * confirmation read it means the answer cannot be trusted as a row and the
+ * raw list decides instead. A `project: null` in any candidate survives the
+ * merge, so it still forces the caller's get/list confirmation instead of
+ * collapsing into success.
  */
 function parseCatalogJson(stdout: string): Record<string, unknown> | null {
   const trimmed = stdout.trim();
@@ -719,37 +727,77 @@ function parseCatalogJson(stdout: string): Record<string, unknown> | null {
 /**
  * Read the JSON records from one command's stdout.
  *
- * The whole output is the authoritative value when it parses: a nested object
- * inside a pretty-printed result must never be promoted to a verdict. A
- * warning prefix still gets the brace-slice fallback, and per-line records are
- * only for genuinely line-oriented multi-object output. Diagnostics are
- * filtered later, so a trailing JSON warning line is still handled there.
+ * The whole output is authoritative when it parses as a JSON value: a nested
+ * object inside a pretty-printed result must never be promoted to a verdict,
+ * and a top-level array is not a catalog answer. Otherwise a small scanner
+ * extracts every complete top-level object, so a text prefix, a text suffix, a
+ * pretty-printed object, or several line-oriented objects all work without
+ * promoting a nested `project`. Diagnostics are filtered later, so a trailing
+ * JSON warning object is still handled there.
  */
 function readCatalogJsonRecords(trimmed: string): Record<string, unknown>[] {
-  const whole = parseCatalogRecord(trimmed);
-  if (whole) return [whole];
-  const start = trimmed.indexOf('{');
-  const end = trimmed.lastIndexOf('}');
-  if (start > 0 && end > start) {
-    const sliced = parseCatalogRecord(trimmed.slice(start, end + 1));
-    if (sliced) return [sliced];
+  const whole = parseJsonValue(trimmed);
+  if (whole.parsed) {
+    const record = recordObject(whole.value);
+    return record ? [record] : [];
   }
   const records: Record<string, unknown>[] = [];
-  for (const line of trimmed.split('\n')) {
-    const lineTrimmed = line.trim();
-    if (!lineTrimmed.startsWith('{') || !lineTrimmed.endsWith('}')) continue;
-    const record = parseCatalogRecord(lineTrimmed);
+  for (const candidate of scanTopLevelJsonObjects(trimmed)) {
+    const record = parseCatalogRecord(candidate);
     if (record) records.push(record);
   }
   return records;
 }
 
-function parseCatalogRecord(text: string): Record<string, unknown> | null {
+function parseJsonValue(text: string): { parsed: boolean; value: unknown } {
   try {
-    return recordObject(JSON.parse(text));
+    return { parsed: true, value: JSON.parse(text) };
   } catch {
-    return null;
+    return { parsed: false, value: null };
   }
+}
+
+function parseCatalogRecord(text: string): Record<string, unknown> | null {
+  const parsed = parseJsonValue(text);
+  return parsed.parsed ? recordObject(parsed.value) : null;
+}
+
+/**
+ * Every complete `{...}` span at nesting depth 0.
+ *
+ * Braces inside strings and escapes are ignored, nested objects stay part of
+ * their enclosing span, and a span that never closes (truncated output) is
+ * dropped. Prefix/suffix prose is skipped rather than parsed.
+ */
+function scanTopLevelJsonObjects(text: string): string[] {
+  const objects: string[] = [];
+  let depth = 0;
+  let start = -1;
+  let inString = false;
+  let escaped = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') {
+      inString = true;
+    } else if (char === '{') {
+      if (depth === 0) start = index;
+      depth += 1;
+    } else if (char === '}') {
+      if (depth === 0) continue;
+      depth -= 1;
+      if (depth === 0 && start >= 0) {
+        objects.push(text.slice(start, index + 1));
+        start = -1;
+      }
+    }
+  }
+  return objects;
 }
 
 /**
