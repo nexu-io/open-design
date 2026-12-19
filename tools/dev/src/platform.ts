@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { WORKSPACE_ROOT } from "./config.js";
 
-const rebuild = "Build od-platform feat/design-dev-runtime with pnpm build and pass --platform-root <checkout>.";
+const rebuild = "Build od-platform from the matching branch in docs/cloud-branch.md with pnpm build and pass --platform-root <checkout>.";
 
 async function loadRuntime(checkout: string) {
   const dist = resolve(checkout, "packages/dev-runtime/dist");
@@ -57,9 +57,16 @@ export function registerSigningCleanup(signal: AbortSignal, cleanup: AsyncDispos
   else signal.addEventListener("abort", onAbort, { once: true });
 }
 
-export async function runPlatform(checkout: string, port: number) {
+export async function runPlatform(checkout: string, port: number, apps = "design") {
+  if (apps !== "design" && apps !== "design,game,motion") {
+    throw new Error("Use --apps design or --apps design,game,motion");
+  }
+  const studios = apps !== "design";
   const origin = new URL(`http://127.0.0.1:${port}`);
   const runtime = await loadRuntime(checkout);
+  if (studios && typeof runtime.buildLocalStudios !== "function") {
+    throw new Error(`Missing buildLocalStudios. Use a checkout containing od-platform #401. ${rebuild}`);
+  }
   const { tsImport } = await import("tsx/esm/api");
   const [{ createServer, createLogger }, { default: react }, cloud, web] = await Promise.all([
     import("vite"), import("@vitejs/plugin-react"),
@@ -72,17 +79,23 @@ export async function runPlatform(checkout: string, port: number) {
   for (const signal of signals) process.on(signal, shutdown);
   const cleanup = new AsyncDisposableStack();
   try {
+    let studioShell: string | undefined;
+    if (studios) {
+      const built = await runtime.buildLocalStudios(resolve(WORKSPACE_ROOT, ".."), stop.signal);
+      cleanup.defer(built.dispose);
+      studioShell = built.shellDir;
+    }
     const key = runtime.createLocalDesignKey();
     registerSigningCleanup(stop.signal, cleanup, key.dispose);
     const motion = await runtime.startLocalMotionSession({
-      origin: origin.origin, appUserId: "alice", workspaceId: "team",
+      studios, origin: origin.origin, appUserId: "alice", workspaceId: "team",
       displayName: "Local designer", workspaceName: "Local studio",
     });
     cleanup.defer(motion.close);
     const serviceUrl = await cloud.startDesign(origin.origin, [key.verificationKey], cleanup, stop.signal);
     const shell = runtime.odDevShell({
-      serviceUrl, localDesign: { motionUrl: motion.motionUrl, origin: origin.origin, signing: key.signing },
-      manifestPath: "shell/open-design.json", entry: "/shell/App.ts", home: "/design",
+      serviceUrl, localDesign: { studioShell, motionUrl: motion.motionUrl, origin: origin.origin, signing: key.signing },
+      manifestPath: "shell/open-design.json", entry: "/shell/App.ts", home: studios ? "/motion/explore" : "/design",
       strictNegotiation: true, features: { platformSession: true },
       services: { product: "/motion-api", auth: "/auth" }, sharedSessionCookies: { motion: "om_session" },
     });
@@ -92,12 +105,13 @@ export async function runPlatform(checkout: string, port: number) {
     customLogger.warn = (message, options) => warn(platformDiagnostic(message), options);
     customLogger.error = (message, options) => error(platformDiagnostic(message), options);
     const server = await createServer({
-      ...web.platformConfig(origin, cookie, motion.cookie, react(), shell), customLogger,
+      ...web.platformConfig(origin, cookie, motion.cookie, react(), shell, studios), customLogger,
     });
     cleanup.defer(() => server.close());
     server.httpServer?.once("close", shutdown);
     await server.listen();
     await cloud.seedDesign(origin.origin, cookie, stop.signal);
+    if (studios) console.log("Local fixtures only. Start as guest. Sign in uses Local designer. Routes: /design /studios/game /motion/explore");
     console.log(`Ready ${origin.origin}/design`);
     if (!stop.signal.aborted) await new Promise<void>(done => stop.signal.addEventListener("abort", () => done()));
   } catch (error) {

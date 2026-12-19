@@ -79,6 +79,7 @@ type CliOptions = ToolDevOptions & {
   envFile?: string | string[];
   expr?: string;
   noEnvFile?: boolean;
+  apps?: string;
   platformRoot?: string;
   parentPid?: number;
   path?: string;
@@ -1196,6 +1197,7 @@ addPortOptions(addSharedOptions(cli.command("start [app]", "Start daemon, web, d
   );
 
 addPortOptions(addSharedOptions(cli.command("run [app]", "Run apps or the local Design platform until interrupted")))
+  .option("--apps <list>", "local platform products: design (default) or design,game,motion")
   .option("--platform-root <path>", "built od-platform checkout for run platform (default: ../od-platform)")
   .action(
     async (appName: string | undefined, options: CliOptions) => {
@@ -1203,11 +1205,12 @@ addPortOptions(addSharedOptions(cli.command("run [app]", "Run apps or the local 
       if (appName === "platform") {
         if (options.prod || options.daemonPort != null || options.envFile ||
             options.namespace != null || options.toolsDevRoot != null || options.json != null) {
-          throw new Error("run platform uses disposable fixtures and only supports --platform-root and --web-port");
+          throw new Error("run platform uses disposable fixtures and only supports --platform-root and --web-port plus --apps");
         }
         return runPlatform(options.platformRoot ?? path.resolve(WORKSPACE_ROOT, "../od-platform"),
-          parsePortOption(options.webPort, "--web-port") ?? 18746);
+          parsePortOption(options.webPort, "--web-port") ?? 18746, options.apps);
       }
+      if (options.apps !== undefined) throw new Error("--apps requires run platform");
       if (options.platformRoot) throw new Error("--platform-root requires run platform");
       await runForeground(resolveToolDevConfig(options), appName, options);
     },
