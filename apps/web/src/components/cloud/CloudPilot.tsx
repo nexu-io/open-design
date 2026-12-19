@@ -12,10 +12,14 @@ import styles from './CloudPilot.module.css';
 const PilotPanel = createContext<ReactNode>(null);
 export function CloudPilotSlot() { return useContext(PilotPanel); }
 
+type AnnotationBatch = { projectRevision: string; commentIds: string[] };
+type PendingBatch = AnnotationBatch & { requestId: string };
+
 export interface CloudPilotActions {
+  reviewReady?: PendingBatch;
   enabled: boolean;
   busy: boolean;
-  sendPrompt(promptText: string): Promise<boolean>;
+  sendPrompt(promptText: string, batch?: AnnotationBatch): Promise<boolean>;
 }
 
 const PilotActionsContext = createContext<CloudPilotActions>({
@@ -52,6 +56,15 @@ function restore(key: string) {
   } catch { return null; }
 }
 
+// Keep the association through refresh without persisting prompts, comment text or previews.
+function restoreBatch(key: string, requestId: string): PendingBatch | undefined {
+  try {
+    const batch = JSON.parse(sessionStorage.getItem(key + ':annotations') ?? 'null');
+    if (batch?.requestId === requestId && typeof batch.projectRevision === 'string' &&
+      Array.isArray(batch.commentIds) && batch.commentIds.every((id: unknown) => typeof id === 'string')) return batch;
+  } catch { /* No recoverable batch. */ }
+}
+
 type PilotClient = Pick<DesignCloudClient,
   'workspaceId' | 'workspaceMemberId' | 'startPilotRun' | 'getPilotRun' | 'cancelPilotRun'>;
 interface Props {
@@ -76,10 +89,12 @@ export function CloudPilotSession({
   const panelId = useId();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
-  const [pendingPrompt, setPendingPrompt] = useState<{ text: string; fromComposer: boolean } | null>(null);
+  const [pendingPrompt, setPendingPrompt] = useState<{ text: string; fromComposer: boolean; batch?: AnnotationBatch } | null>(null);
   const [run, setRun] = useState<DesignPilotRun>();
   const [pending, setPending] = useState<'start' | 'cancel'>();
   const [error, setError] = useState<'refresh' | 'denied' | 'failed' | 'quota'>();
+  const annotations = useRef<PendingBatch>();
+  const [reviewReady, setReviewReady] = useState<PendingBatch>();
   const operation = useRef<AbortController>();
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const onRunCompletedRef = useRef(onRunCompleted);
@@ -96,6 +111,9 @@ export function CloudPilotSession({
     setError(undefined);
     setPending(undefined);
     const saved = key && restore(key);
+    setPendingPrompt(null);
+    setReviewReady(undefined);
+    annotations.current = key && saved ? restoreBatch(key, saved) : undefined;
     setOpen(Boolean(saved));
     if (saved) {
       setRun({ requestId: saved, state: 'queued' });
@@ -114,7 +132,7 @@ export function CloudPilotSession({
       } catch { return; }
       // A tab duplicated during load inherits sessionStorage. Both copies must
       // claim the same first run in the server's workspace/project/request key.
-      if (prompt && key && !saved) void sendPrompt(prompt, projectId);
+      if (prompt && key && !saved) void sendPrompt(prompt, undefined, projectId);
     });
     return () => {
       live = false;
@@ -122,6 +140,20 @@ export function CloudPilotSession({
       operation.current?.abort();
     };
   }, [key, client, projectId, workspaceId]);
+
+  function startAnnotation(text: string, batch?: AnnotationBatch) {
+    if (!key) return Promise.resolve(false);
+    const requestId = crypto.randomUUID();
+    annotations.current = batch && { requestId, projectRevision: batch.projectRevision, commentIds: batch.commentIds };
+    remember(key + ':annotations', JSON.stringify(annotations.current));
+    return request('start', requestId, 0, text);
+  }
+
+  function clearRequest(scope: string) {
+    annotations.current = undefined;
+    remember(scope + ':annotations');
+    remember(scope);
+  }
 
   async function request(action: 'start' | 'read' | 'cancel', requestId: string, busyRetries = 0, overrideText?: string): Promise<boolean> {
     if (!key) return false;
@@ -147,8 +179,14 @@ export function CloudPilotSession({
       if (next.state === 'queued' || next.state === 'running') {
         timer.current = setTimeout(() => void request('read', requestId), 1500);
       } else {
-        remember(key);
-        if (next.state === 'completed') onRunCompletedRef.current?.(next);
+        const batch = annotations.current;
+        clearRequest(key);
+        if (next.state === 'completed') {
+          if (batch?.requestId === requestId && next.requestId === requestId && next.versionId &&
+            next.revision && /^\d+$/.test(next.revision) && /^\d+$/.test(batch.projectRevision) &&
+            BigInt(next.revision) > BigInt(batch.projectRevision)) setReviewReady(batch);
+          onRunCompletedRef.current?.(next);
+        }
       }
       return true;
     } catch (cause) {
@@ -160,7 +198,7 @@ export function CloudPilotSession({
         setRun(previous => previous ?? { requestId, state: 'queued' });
         timer.current = setTimeout(() => void request(action === 'cancel' ? 'cancel' : 'read', requestId, busyRetries + 1), 1500 * 2 ** busyRetries);
       } else if ([401, 402, 403, 404, 410].includes(status) || (action === 'start' && status >= 400 && status < 500)) {
-        remember(key);
+        clearRequest(key);
         setRun(undefined);
         setError(status === 402 ? 'quota' : status === 401 || status === 403 ? 'denied' : 'failed');
       } else {
@@ -176,16 +214,16 @@ export function CloudPilotSession({
   }
 
   const disabled = pending !== undefined || active || error === 'denied';
-  async function sendPrompt(promptText: string, initialRequestId?: string): Promise<boolean> {
+  async function sendPrompt(promptText: string, batch?: AnnotationBatch, initialRequestId?: string): Promise<boolean> {
     const trimmed = promptText.trim();
     if (!key || disabled || !trimmed || trimmed.includes('\0') || trimmed.length > 32768) return false;
     setOpen(true);
     if (hasUnsavedChanges) {
-      setPendingPrompt({ text: trimmed, fromComposer: false });
+      setPendingPrompt({ text: trimmed, fromComposer: false, batch });
       return false;
     }
     setRun(undefined);
-    return request('start', initialRequestId ?? crypto.randomUUID(), 0, trimmed);
+    return initialRequestId ? request('start', initialRequestId, 0, trimmed) : startAnnotation(trimmed, batch);
   }
   function submitComposer() {
     if (!canSend) return;
@@ -205,13 +243,14 @@ export function CloudPilotSession({
     if (queued.fromComposer) {
       void request('start', crypto.randomUUID());
     } else {
-      void request('start', crypto.randomUUID(), 0, queued.text);
+      void startAnnotation(queued.text, queued.batch);
     }
   }
   const pilotActions: CloudPilotActions = {
     enabled: Boolean(key),
     busy: Boolean(key) && (pending !== undefined || active),
     sendPrompt,
+    reviewReady,
   };
   const isZh = locale === 'zh-CN' || locale === 'zh-TW';
   const text = draft.trim();

@@ -39,6 +39,8 @@ function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/proj
     canWrite: true, canExport: true, canComment: true, canPublish: true, canStopShare: true,
     canManageProject: true, canFork: true, canRestoreVersion: true, ...overrides,
   };
+  let pilotSent = false;
+  let annotationRun: 'text' | 'commit' | 'resolved' | undefined;
   let revision = 2;
   let detailGate: Promise<void> | undefined;
   let failure = '';
@@ -61,7 +63,10 @@ function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/proj
     switch (url.pathname) {
       case '/auth/session': return ok({ authenticated: true, mode: session.mode ?? 'oidc', pilotEnabled: session.pilotEnabled });
       case '/api/workspace/context': return ok({ context: { workspaceId: 'w', workspaceMemberId: session.workspaceMemberId } });
-      case base + '/pilot/runs': return ok({ requestId: body.requestId, state: 'completed', text: 'Try a two-column layout.' });
+      case base + '/pilot/runs':
+        pilotSent = true;
+        return ok({ requestId: body.requestId, state: 'completed', text: 'Try a two-column layout.',
+        ...(annotationRun && annotationRun !== 'text' && { versionId: 'v3', revision: '3' }) });
       case '/api/design/workspaces/w/projects': return ok([project()]);
       case '/api/design/templates': return ok([]);
       case '/api/workspaces/w/archives/projects/p': return ok({ deleted: true, projectId: 'p' });
@@ -83,9 +88,11 @@ function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/proj
       case '/api/design/projects/copy/state': return ok({ ...project(), projectId: 'copy', title: 'Forked' });
       case '/api/design/projects/copy/comments': return ok([]);
       case '/api/design/projects/copy/file': return new Response('fork');
+      case base + '/comments/batch-status': return ok({ comments: [] });
       case base + '/comments': return ok([{
         commentId: 'note', projectId: 'p', authorDisplayName: 'Signed author', body: 'Review this',
-        anchor: { selector: '#hero' }, filePath: commentPath, status: 'open', canManage: false,
+        anchor: { selector: '#hero' }, filePath: commentPath,
+        status: pilotSent && annotationRun === 'resolved' ? 'resolved' : 'open', canManage: !!annotationRun,
       }]);
       case base + '/file': {
         const path = url.searchParams.get('filePath');
@@ -126,6 +133,7 @@ function setup(overrides: Partial<DesignProjectCapabilities> = {}, path = '/proj
   const view = render(<I18nProvider initial={locale}><BrowserApp /></I18nProvider>);
   return {
     requests, view,
+    annotation(mode: 'text' | 'commit' | 'resolved') { annotationRun = mode; },
     preview(value: string) { html = value; },
     commentOn(path: string) { commentPath = path; },
     delayRestore(gate: Promise<void>) { restoreGate = gate; },
@@ -352,6 +360,20 @@ describe('standalone cloud editor', () => {
     await openCode();
     expect(screen.queryByRole('button', { name: 'AI · Ask' })).toBeNull();
     expect(requests.some(r => r.path.includes('/pilot/'))).toBe(false);
+  });
+
+  it.each(['text', 'commit', 'resolved'] as const)('marks only a committed annotation handoff for review (%s)', async mode => {
+    const { requests, annotation } = setup({}, '/projects/p', 'en', {}, { workspaceMemberId: 'm', pilotEnabled: true });
+    annotation(mode);
+    fireEvent.click(await screen.findByRole('button', { name: 'Comments' }));
+    await screen.findByText('Review this');
+    click('Send to AI');
+    await screen.findByText('Try a two-column layout.');
+    const writes = () => requests.filter(r => r.path.endsWith('/comments/batch-status'));
+    if (mode === 'commit') {
+      await waitFor(() => expect(writes()).toHaveLength(1));
+      expect(writes()[0]?.body).toMatchObject({ status: 'pending_review', commentIds: ['note'] });
+    } else expect(writes()).toHaveLength(0);
   });
 
   it('shows Pilot in the authenticated editor and preserves its reply across file changes without saving it', async () => {
