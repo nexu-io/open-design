@@ -1279,11 +1279,29 @@ export function buildManualEditBridge(enabled: boolean): string {
     screenshotTap.left = false;
     screenshotTap.right = false;
   });
+  // Inline editors are contenteditable="plaintext-only"; ordinary editable
+  // hosts use "" or "true". Walk to the nearest contenteditable attribute
+  // (a nested "false" island wins over its editable ancestor), and treat
+  // document.designMode as editable too, so a chord over text being edited
+  // keeps the browser's native undo instead of reaching the host.
+  function isInlineTextTarget(target){
+    if (document.designMode === 'on') return true;
+    if (target && target.closest && target.closest('input, textarea')) return true;
+    var node = target;
+    while (node && node !== document) {
+      if (node.getAttribute) {
+        var value = node.getAttribute('contenteditable');
+        if (value !== null) return value !== 'false';
+      }
+      node = node.parentElement;
+    }
+    return false;
+  }
   // Undo/redo chords pressed with keyboard focus inside the iframe never reach
   // the host window listener, so the viewer-level history binding would look
   // dead right after the canvas takes focus. Forward the non-editable chords and
-  // let the host re-validate the sending frame. An input/textarea/contenteditable
-  // target keeps its native text undo instead.
+  // let the host re-validate the sending frame. An inline text editor keeps its
+  // native undo instead.
   document.documentElement.addEventListener('keydown', function(ev){
     if (!enabled || ev.isComposing || ev.altKey) return;
     if (!ev.metaKey && !ev.ctrlKey) return;
@@ -1292,7 +1310,7 @@ export function buildManualEditBridge(enabled: boolean): string {
     var redo = (key === 'z' && ev.shiftKey) || (key === 'y' && !ev.shiftKey);
     if (!undo && !redo) return;
     var target = ev.target;
-    if (target && target.closest && target.closest('input, textarea, [contenteditable="true"]')) return;
+    if (isInlineTextTarget(target)) return;
     window.parent.postMessage({ type: 'od-edit-history-shortcut', action: undo ? 'undo' : 'redo' }, '*');
   }, true);
   function bootEditBridge(){

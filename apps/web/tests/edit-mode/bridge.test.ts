@@ -844,7 +844,7 @@ describe('manual edit bridge target normalization', () => {
   it('forwards undo and redo chords pressed inside the iframe, skipping editable fields', () => {
     const posts: Array<{ type?: string; action?: string }> = [];
     const dom = new JSDOM(
-      `<main data-od-source-path="path-0"><h1 data-od-source-path="path-0-0">Plain title</h1></main>${buildManualEditBridge(true)}`,
+      `<main data-od-source-path="path-0"><h1 data-od-id="title" data-od-source-path="path-0-0">Plain title</h1></main>${buildManualEditBridge(true)}`,
       { runScripts: 'dangerously', url: 'http://localhost' },
     );
     dom.window.parent.postMessage = ((message: unknown) => {
@@ -868,16 +868,57 @@ describe('manual edit bridge target normalization', () => {
     const input = dom.window.document.createElement('input');
     dom.window.document.body.appendChild(input);
     fire(input, { key: 'z', ctrlKey: true });
+    expect(shortcuts().length).toBe(4);
+
+    // Ordinary (non-plaintext) editable hosts keep native undo as well.
     const editable = dom.window.document.createElement('div');
-    editable.setAttribute('contenteditable', 'true');
+    editable.setAttribute('contenteditable', '');
     editable.textContent = 'editable';
     dom.window.document.body.appendChild(editable);
     fire(editable, { key: 'z', ctrlKey: true });
     expect(shortcuts().length).toBe(4);
 
+    // Enter inline editing the way a user does — by clicking the text — so the
+    // bridge itself produces `contenteditable="plaintext-only"`.
+    const title = dom.window.document.querySelector('[data-od-id="title"]') as HTMLElement;
+    title.dispatchEvent(new dom.window.MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 8,
+      clientY: 8,
+    }));
+    expect(title.getAttribute('contenteditable')).toBe('plaintext-only');
+    fire(title, { key: 'z', ctrlKey: true });
+    // A child node inside the inline editor still resolves to the editable host.
+    const label = dom.window.document.createElement('span');
+    label.textContent = 'nested';
+    title.appendChild(label);
+    fire(label, { key: 'z', ctrlKey: true });
+    expect(shortcuts().length).toBe(4);
+
+    // designMode makes the whole document editable, so native undo owns it.
+    Object.defineProperty(dom.window.document, 'designMode', {
+      configurable: true,
+      value: 'on',
+    });
+    fire(dom.window.document.body, { key: 'z', ctrlKey: true });
+    expect(shortcuts().length).toBe(4);
+    Object.defineProperty(dom.window.document, 'designMode', {
+      configurable: true,
+      value: 'off',
+    });
+
+    // Leaving inline editing returns the chord to the host history.
+    dom.window.dispatchEvent(new dom.window.MessageEvent('message', {
+      data: { type: 'od-edit-text-finish', commit: false },
+    }));
+    expect(title.hasAttribute('contenteditable')).toBe(false);
+    fire(dom.window.document.body, { key: 'z', ctrlKey: true });
+    expect(shortcuts().length).toBe(5);
+
     fire(dom.window.document.body, { key: 'z' });
     fire(dom.window.document.body, { key: 'c', ctrlKey: true });
-    expect(shortcuts().length).toBe(4);
+    expect(shortcuts().length).toBe(5);
 
     dom.window.close();
   });

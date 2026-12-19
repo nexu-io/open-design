@@ -14315,7 +14315,7 @@ function HtmlViewer({
       const undo = key === 'z' && !event.shiftKey;
       if (!undo && !redo) return;
       const target = event.target instanceof Element ? event.target : null;
-      if (target?.closest('input, textarea, [contenteditable="true"]')) return;
+      if (target?.closest('input, textarea, [contenteditable]:not([contenteditable="false"])')) return;
       if (undo) {
         if (manualEditHistory.length === 0) return;
         event.preventDefault();
