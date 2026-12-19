@@ -167,15 +167,17 @@ const defaultRetryDelay = (ms: number): Promise<void> =>
  *    bytes and fail with a generic network error. That is exactly why every
  *    packaged icon font rendered as tofu squares while plain fetch() of the
  *    same TTF returned 200 — the fetch path never re-decodes. Classic
- *    protocol.handle-proxy pitfall.
+ *    protocol.handle-proxy pitfall. `content-length` is only stale when the
+ *    body was encoded; otherwise it must survive, because Chromium sizes
+ *    media on non-HTTP schemes from it and cannot seek without it (#9713).
  * 2. Stamp `Access-Control-Allow-Origin: *`. Font loads are CORS-mode
  *    requests per the CSS Fonts spec; od:// is reachable only from this
  *    app's own renderer, so the wildcard leaks nothing.
  */
 function sanitizeProxyResponseHeaders(headers: Headers): Headers {
   const out = new Headers(headers);
+  if (out.has("content-encoding")) out.delete("content-length");
   out.delete("content-encoding");
-  out.delete("content-length");
   out.delete("transfer-encoding");
   out.set("Access-Control-Allow-Origin", "*");
   return out;
