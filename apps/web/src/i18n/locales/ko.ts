@@ -749,6 +749,7 @@ export const ko: Dict = {
   'settings.maxTokens': '최대 토큰 수 (선택 사항)',
   'settings.maxTokensHint': '최대 응답 길이입니다. 비워 두면 모델 기본값을 사용합니다.',
   'settings.apiHint': '이 기기에 로컬로 저장됩니다.',
+  'settings.bedrockHint': 'Bedrock 키는 로컬에 저장됩니다. IAM을 사용하려면 이 칸을 비우고 데몬에서 OD_BEDROCK_IAM=1을 설정하세요.',
   'settings.skipForNow': '지금은 건너뛰기',
   'settings.getStarted': '시작하기',
   'settings.envConfigure': '모델 및 제공업체',

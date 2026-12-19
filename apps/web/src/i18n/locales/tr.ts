@@ -749,6 +749,7 @@ export const tr: Dict = {
   'settings.maxTokens': 'Maks. token (isteğe bağlı)',
   'settings.maxTokensHint': 'Maksimum yanıt uzunluğu. Model varsayılanını kullanmak için boş bırakın.',
   'settings.apiHint': 'Bu cihazda yerel olarak saklanır.',
+  'settings.bedrockHint': 'Bedrock anahtarı bu cihazda saklanır. IAM için alanı boş bırakın ve yerel hizmette OD_BEDROCK_IAM=1 ayarını yapın.',
   'settings.skipForNow': 'Şimdilik atla',
   'settings.getStarted': 'Başla',
   'settings.envConfigure': 'Modeller ve sağlayıcılar',

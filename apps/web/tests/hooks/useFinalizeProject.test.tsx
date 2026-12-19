@@ -101,6 +101,15 @@ describe('useFinalizeProject', () => {
     expect(headers.get('x-od-workspace-can-write-synced-files')).toBe('true');
   });
 
+  it('retains Bedrock as the finalize endpoint without a browser key', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(SUCCESS_BODY));
+    const { result } = renderHook(() => useFinalizeProject('p1'));
+    await act(async () => {
+      await result.current.trigger({ ...REQUEST, protocol: 'bedrock', apiKey: '', model: 'chat/openai.gpt-oss-20b' });
+    });
+    expect(fetchSpy.mock.calls[0]![0]).toBe('/api/projects/p1/finalize/bedrock');
+  });
+
   it('routes provider-aware requests to the matching finalize endpoint', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({
       ...SUCCESS_BODY,

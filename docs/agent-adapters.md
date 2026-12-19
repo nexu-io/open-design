@@ -221,6 +221,10 @@ authentication, and the boundary between REST and MCP.
 - There is no daemon-owned fallback loop or daemon implementation of
   `Read`/`Write`/`Edit` tools, and this profile is not an automatic recovery
   target for failed local agents.
+- [Amazon Bedrock](amazon-bedrock.md) keeps authentication and protocol
+  translation in the daemon. The child receives a temporary loopback URL
+  and run token. When available, `--standalone` gives the run its own
+  server and `--file` passes validated image attachments to OpenCode.
 
 ### 5.3 Codex
 

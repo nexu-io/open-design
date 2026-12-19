@@ -10,7 +10,7 @@ import type {
   OrbitConfig,
   PetConfig,
 } from '../types';
-import { resolveFixedOriginBaseUrl } from './apiProtocols';
+import { BEDROCK_MANTLE_MODELS, BEDROCK_RUNTIME_MODELS, resolveFixedOriginBaseUrl } from './apiProtocols';
 import {
   DEFAULT_ACCENT_COLOR,
   FORCED_APP_THEME,
@@ -225,6 +225,18 @@ export const KNOWN_PROVIDERS: KnownProvider[] = [
       'anthropic/claude-3.7-sonnet',
       'anthropic/claude-3.5-sonnet',
     ],
+  },
+  {
+    label: 'Amazon Bedrock Runtime',
+    protocol: 'bedrock',
+    baseUrl: 'https://bedrock-runtime.us-east-1.amazonaws.com',
+    preferredModels: BEDROCK_RUNTIME_MODELS,
+  },
+  {
+    label: 'Amazon Bedrock Mantle',
+    protocol: 'bedrock',
+    baseUrl: 'https://bedrock-mantle.us-east-1.api.aws',
+    preferredModels: BEDROCK_MANTLE_MODELS,
   },
   {
     label: 'Azure OpenAI',
@@ -603,38 +615,18 @@ function isValidOrbitTime(time: string): boolean {
   return hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59;
 }
 
-function isBedrockRuntimeBaseUrl(baseUrl: string): boolean {
+function isBedrockBaseUrl(baseUrl: string): boolean {
   try {
-    const hostname = new URL(baseUrl).hostname.toLowerCase();
-    return (
-      /^bedrock-runtime(?:-fips)?[.-].*\.amazonaws\.com(?:\.cn)?$/.test(hostname)
-      || /^bedrock-runtime(?:-fips)?[.-].*\.api\.aws$/.test(hostname)
-    );
+    const host = new URL(baseUrl).hostname;
+    return /^bedrock-runtime\.[a-z0-9-]+\.amazonaws\.com$/.test(host)
+      || /^bedrock-mantle\.[a-z0-9-]+\.api\.aws$/.test(host);
   } catch {
     return false;
   }
 }
-
-function downgradeUnsupportedChatProtocol(config: AppConfig): boolean {
-  if (
-    config.apiProtocol !== 'bedrock'
-    && !isBedrockRuntimeBaseUrl(config.baseUrl)
-  ) {
-    return false;
-  }
-
-  config.apiProtocol = DEFAULT_CONFIG.apiProtocol;
-  config.apiKey = DEFAULT_CONFIG.apiKey;
-  config.apiVersion = DEFAULT_CONFIG.apiVersion;
-  config.baseUrl = DEFAULT_CONFIG.baseUrl;
-  config.model = DEFAULT_CONFIG.model;
-  config.apiProviderBaseUrl = DEFAULT_CONFIG.apiProviderBaseUrl;
-  delete config.apiProtocolConfigs?.bedrock;
-  return true;
-}
-
 function inferApiProtocol(model: string, baseUrl: string): ApiProtocol {
   try {
+    if (isBedrockBaseUrl(baseUrl)) return 'bedrock';
     const normalized = (baseUrl || '').toLowerCase();
     // Any config pointing at ollama.com should resolve to the new ollama
     // protocol so both chat and the connection test hit the native Ollama
@@ -791,9 +783,6 @@ export function loadConfig(): AppConfig {
       ) || migratedConfig;
     }
 
-    const downgradedUnsupportedChatProtocol =
-      downgradeUnsupportedChatProtocol(merged);
-
     // Fixed-origin gateways (e.g. AIHubMix) hide the Base URL field, so a config
     // persisted before the origin was auto-resolved can carry an empty baseUrl.
     // Backfill it here so every consumer (Settings form, top-bar switcher, chat)
@@ -803,8 +792,8 @@ export function loadConfig(): AppConfig {
       merged.baseUrl = resolveFixedOriginBaseUrl(merged.apiProtocol, merged.baseUrl);
     }
 
-    if (migratedConfig || downgradedUnsupportedChatProtocol) {
-      // Best-effort re-persist of the migrated / downgraded config. A localStorage
+    if (migratedConfig) {
+      // Best-effort re-persist of the migrated config. A localStorage
       // write failure here (quota exceeded, private-mode storage disabled) must not
       // fall through to the outer catch and discard the valid config we just
       // parsed — that would silently reset the user to defaults for the session.

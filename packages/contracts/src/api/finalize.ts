@@ -20,6 +20,7 @@ export const FINALIZE_SCHEMA_VERSION = 1;
  * tested or listed before finalized-design synthesis supports them.
  */
 export type FinalizeProviderProtocol =
+  | 'bedrock'
   | 'anthropic'
   | 'openai'
   | 'azure'

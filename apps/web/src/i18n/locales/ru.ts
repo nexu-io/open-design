@@ -749,6 +749,7 @@ export const ru: Dict = {
   'settings.maxTokens': 'Макс. токенов (опционально)',
   'settings.maxTokensHint': 'Максимальная длина ответа. Оставьте поле пустым, чтобы использовать значение модели по умолчанию.',
   'settings.apiHint': 'Хранится локально на этом устройстве.',
+  'settings.bedrockHint': 'Ключ Bedrock хранится локально. Для IAM оставьте поле пустым и задайте OD_BEDROCK_IAM=1 в настройках локальной службы.',
   'settings.skipForNow': 'Пропустить сейчас',
   'settings.getStarted': 'Начать',
   'settings.envConfigure': 'Модели и провайдеры',

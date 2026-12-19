@@ -2082,14 +2082,14 @@ export function registerFinalizeRoutes(app: Express, ctx: RegisterFinalizeRoutes
           res,
           400,
           'BAD_REQUEST',
-          'provider must be one of anthropic|openai|azure|google|ollama',
+          'provider must be one of anthropic|openai|azure|google|ollama|bedrock',
         );
       }
       if (bodyProtocol !== undefined && bodyProtocol !== protocol) {
         return sendApiError(res, 400, 'BAD_REQUEST', 'body protocol must match route provider');
       }
 
-      if (typeof apiKey !== 'string' || !apiKey.trim()) {
+      if (typeof apiKey !== 'string' || (protocol !== 'bedrock' && !apiKey.trim())) {
         return sendApiError(res, 400, 'BAD_REQUEST', 'apiKey is required');
       }
       if (typeof model !== 'string' || !model.trim()) {

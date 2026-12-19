@@ -754,7 +754,7 @@ function missingByokModelFetchFields(
   const missing: ByokRequiredField[] = [];
   // AIHubMix publishes its catalogue on a public endpoint, so its model list
   // loads without a key (the user shouldn't need to paste a key just to browse
-  // models). Bedrock uses a static model seed until AWS auth lands in BYOK.
+  // models). Bedrock also supports daemon-side IAM without a pasted key.
   // Every other protocol fetches /v1/models behind the key.
   if (protocol !== 'aihubmix' && protocol !== 'bedrock' && !config.apiKey.trim()) missing.push('api_key');
   if (!config.baseUrl.trim()) missing.push('base_url');
@@ -1213,6 +1213,7 @@ export function updateCurrentApiProtocolConfig(
 ): AppConfig {
   const protocol = config.apiProtocol ?? 'anthropic';
   const clearedApiKey =
+    protocol !== 'bedrock' &&
     patch.apiKey !== undefined &&
     !patch.apiKey.trim() &&
     Boolean(currentApiProtocolConfig(config).apiKey.trim());
@@ -1425,7 +1426,7 @@ export function shouldEnableSettingsSave(
       cfg.agentId && agents.find((a) => a.id === cfg.agentId)?.available,
     );
   }
-  return Boolean(cfg.apiKey.trim() && cfg.model.trim() && isBaseUrlValid);
+  return Boolean((cfg.apiProtocol === 'bedrock' || cfg.apiKey.trim()) && cfg.model.trim() && isBaseUrlValid);
 }
 
 /**
@@ -2749,6 +2750,8 @@ export function SettingsDialog({
   };
 
   const handleAutoTestProvider = () => {
+    // A blank key can authorize a billable IAM call. Require an explicit Test.
+    if (apiProtocol === 'bedrock' && !cfg.apiKey.trim()) return;
     if (providerTestState.status === 'running') {
       return;
     }
@@ -5621,7 +5624,7 @@ export function SettingsDialog({
                 apiProtocol={apiProtocol}
                 inputRef={apiKeyInputRef}
                 labels={{
-                  apiHint: t('settings.apiHint'),
+                  apiHint: apiProtocol === 'bedrock' ? t('settings.bedrockHint') : t('settings.apiHint'),
                   apiKey: t('settings.apiKey'),
                   apiKeyCleaned: t('settings.apiKeyCleaned'),
                   apiKeyGetLink: t('settings.apiKeyGetLink', {

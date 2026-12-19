@@ -26,6 +26,7 @@ import { workspaceProjectHeaders } from '../collab/workspace-identity';
 // own retry/timeout layer always wins under normal failure modes.
 const FETCH_TIMEOUT_MS = 130_000;
 const FINALIZE_PROTOCOLS = new Set<FinalizeProviderProtocol>([
+  'bedrock',
   'anthropic',
   'openai',
   'azure',

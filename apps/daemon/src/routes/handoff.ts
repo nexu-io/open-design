@@ -43,13 +43,16 @@ export function registerHandoffRoutes(app: Express, ctx: RegisterHandoffRoutesDe
   } = ctx.handoff;
 
   app.post('/api/projects/:id/handoff', async (req, res) => {
-    const { conversationId, apiKey, baseUrl, model, maxTokens } = req.body || {};
+    const { conversationId, apiKey, baseUrl, model, maxTokens, protocol } = req.body || {};
     try {
       if (!isSafeId(req.params.id)) {
         return sendApiError(res, 400, 'BAD_REQUEST', 'invalid project id');
       }
 
-      if (typeof apiKey !== 'string' || !apiKey.trim()) {
+      if (protocol !== undefined && protocol !== 'bedrock' && protocol !== 'anthropic') {
+        return sendApiError(res, 400, 'BAD_REQUEST', 'Unknown handoff protocol');
+      }
+      if (typeof apiKey !== 'string' || (protocol !== 'bedrock' && !apiKey.trim())) {
         return sendApiError(res, 400, 'BAD_REQUEST', 'apiKey is required');
       }
       if (typeof model !== 'string' || !model.trim()) {
@@ -118,6 +121,7 @@ export function registerHandoffRoutes(app: Express, ctx: RegisterHandoffRoutesDe
       try {
         result = await synthesizeHandoffPrompt(db, PROJECTS_DIR, req.params.id, {
           conversationId,
+          ...(protocol === 'bedrock' ? { protocol } : {}),
           apiKey,
           baseUrl,
           model,

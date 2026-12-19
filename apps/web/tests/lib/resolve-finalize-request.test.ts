@@ -8,6 +8,17 @@ import {
 import { DEFAULT_CONFIG } from '../../src/state/config';
 
 describe('resolve-finalize-request', () => {
+  it('keeps the Bedrock provider and model for IAM finalization', () => {
+    const config = {
+      ...DEFAULT_CONFIG, apiProtocol: 'bedrock' as const, model: 'converse/us.amazon.nova-lite-v1:0',
+      baseUrl: 'https://bedrock-runtime.us-east-1.amazonaws.com', apiKey: '',
+    };
+    expect(isFinalizeByokConfigured(config)).toBe(true);
+    expect(buildFinalizeRequest(config)).toMatchObject({
+      protocol: 'bedrock', model: config.model, baseUrl: config.baseUrl, apiKey: '',
+    });
+  });
+
   it('returns null when BYOK credentials are missing', () => {
     expect(
       buildFinalizeRequest({

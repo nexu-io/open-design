@@ -3660,15 +3660,17 @@ describe('ProjectView conversation run isolation', () => {
     }));
   });
 
-  it('keeps Bedrock BYOK chats on the client-side unsupported path', async () => {
+  it.each(['', 'fixture'])('routes Bedrock BYOK chats via OpenCode with credential %s', async (apiKey) => {
     listMessages.mockResolvedValue([]);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
 
+    const baseUrl = 'https://bedrock-mantle.us-east-1.api.aws';
+    const model = 'messages/anthropic.claude-haiku-4-5';
     renderProjectView({
       ...config,
       mode: 'api',
       apiProtocol: 'bedrock',
-      apiKey: '',
-      model: 'anthropic.claude-3-5-sonnet-20240620-v1:0',
+      apiKey, baseUrl, model,
     });
 
     await waitFor(() => expect(screen.getByTestId('active-conversation').textContent).toBe('conv-a'));
@@ -3676,12 +3678,11 @@ describe('ProjectView conversation run isolation', () => {
 
     fireEvent.click(screen.getByTestId('send-message'));
 
-    await waitFor(() =>
-      expect(screen.getByTestId('chat-error').textContent).toBe(
-        'AWS Bedrock BYOK chat requires AWS credential signing and is not supported by the current API-key proxy.',
-      ),
-    );
-    expect(streamViaDaemon).not.toHaveBeenCalled();
+    await waitFor(() => expect(streamViaDaemon).toHaveBeenCalledTimes(1));
+    expect(streamViaDaemon).toHaveBeenCalledWith(expect.objectContaining({
+      agentId: 'byok-opencode', model,
+      byokProvider: expect.objectContaining({ protocol: 'bedrock', baseUrl, apiKey, model }),
+    }));
   });
 
   it('converges a daemon chat back to idle when the first AMR run fails authentication', async () => {

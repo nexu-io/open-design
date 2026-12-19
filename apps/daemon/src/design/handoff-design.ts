@@ -29,7 +29,9 @@ import type {
 import fs from 'node:fs';
 import { getProject } from '../db.js';
 import {
-  callAnthropicWithRetry,
+  callFinalizeProviderWithRetry,
+  defaultBaseUrlForFinalizeProtocol,
+  extractTokenUsage,
   DEFAULT_TIMEOUT_MS,
   extractDesignMd,
   FinalizeUpstreamError,
@@ -44,7 +46,6 @@ import { exportProjectTranscript } from '../transcript-export.js';
 // FinalizeAnthropicRequest/Response.
 export type { HandoffRequest, HandoffResponse };
 
-const DEFAULT_BASE_URL = 'https://api.anthropic.com';
 const DEFAULT_MAX_TOKENS = 4096;
 
 /**
@@ -60,6 +61,7 @@ export class EmptyTranscriptError extends Error {
 }
 
 export interface HandoffOptions {
+  protocol?: 'anthropic' | 'bedrock';
   /**
    * The conversation to summarize. Handoff is conversation-scoped — only
    * this conversation's transcript is exported and synthesized.
@@ -146,7 +148,7 @@ type Db = Database.Database;
  *   1. export the project's transcript via PR #493's primitive,
  *   2. truncate it to fit the prompt budget,
  *   3. build the system + user prompts,
- *   4. call Anthropic with the same retry posture as finalize,
+ *   4. call the selected provider with the same retries as finalize,
  *   5. extract the synthesised body + token usage.
  *
  * Network / parse failures rewrap as `FinalizeUpstreamError(502)` so the
@@ -166,7 +168,8 @@ export async function synthesizeHandoffPrompt(
   }
 
   const now = options.now ?? (() => new Date());
-  const baseUrl = options.baseUrl ?? DEFAULT_BASE_URL;
+  const protocol = options.protocol ?? 'anthropic';
+  const baseUrl = options.baseUrl ?? defaultBaseUrlForFinalizeProtocol(protocol);
   const maxTokens = options.maxTokens ?? DEFAULT_MAX_TOKENS;
 
   const transcriptResult = exportProjectTranscript(db, projectsRoot, projectId, {
@@ -215,7 +218,7 @@ export async function synthesizeHandoffPrompt(
 
     let response: Response;
     try {
-      response = await callAnthropicWithRetry(callParams);
+      response = await callFinalizeProviderWithRetry({ ...callParams, protocol });
     } catch (err: unknown) {
       if (err instanceof FinalizeUpstreamError) throw err;
       const errName =
@@ -245,16 +248,12 @@ export async function synthesizeHandoffPrompt(
       throw new FinalizeUpstreamError(
         502,
         '',
-        `upstream Anthropic returned non-JSON body: ${message}`,
+        `upstream ${protocol === 'bedrock' ? 'Bedrock' : 'Anthropic'} returned non-JSON body: ${message}`,
       );
     }
 
-    const prompt = extractDesignMd(payload);
-    const usage = (payload as {
-      usage?: { input_tokens?: number; output_tokens?: number };
-    }).usage ?? {};
-    const inputTokens = typeof usage.input_tokens === 'number' ? usage.input_tokens : 0;
-    const outputTokens = typeof usage.output_tokens === 'number' ? usage.output_tokens : 0;
+    const prompt = extractDesignMd(payload, protocol);
+    const { inputTokens, outputTokens } = extractTokenUsage(payload, protocol);
 
     return {
       prompt,

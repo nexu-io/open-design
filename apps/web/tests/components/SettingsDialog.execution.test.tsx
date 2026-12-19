@@ -675,7 +675,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
     expect(screen.getByRole('tab', { name: 'Ollama Cloud' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'SenseAudio' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'AIHubMix' })).toBeTruthy();
-    expect(screen.queryByRole('tab', { name: 'AWS Bedrock' })).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Amazon Bedrock' })).toBeTruthy();
     expect(screen.getByLabelText('Provider preset')).toBeTruthy();
     expect(screen.getByLabelText('Model')).toBeTruthy();
     const baseUrlInput = screen.getByLabelText('Base URL') as HTMLInputElement;
@@ -713,6 +713,15 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
         .getByRole('link', { name: 'Get key ↗' })
         .getAttribute('href'),
     ).toBe('https://platform.openai.com/api-keys');
+  });
+
+  it.each(['en', 'zh-CN', 'ar'] as const)('explains Bedrock IAM in the %s settings', locale => {
+    renderSettingsDialog({}, { locale });
+    fireEvent.click(screen.getByRole('tab', { name: 'Amazon Bedrock' }));
+    const hint = screen.getByText(/OD_BEDROCK_IAM=1/);
+    if (locale === 'en') expect(hint.textContent).toBe(en['settings.bedrockHint']);
+    else expect(hint.textContent).not.toBe(en['settings.bedrockHint']);
+    expect(screen.getByDisplayValue('https://bedrock-runtime.us-east-1.amazonaws.com')).toBeTruthy();
   });
 
   it('isolates API key draft and visibility by BYOK provider preset', () => {

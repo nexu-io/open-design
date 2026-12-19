@@ -749,6 +749,7 @@ export const hu: Dict = {
   'settings.maxTokens': 'Max tokenek (opcionális)',
   'settings.maxTokensHint': 'Maximális válaszhossz. Hagyd üresen a modell alapértelmezésének használatához.',
   'settings.apiHint': 'Helyben, ezen az eszközön tárolva.',
+  'settings.bedrockHint': 'A Bedrock-kulcsot helyben tároljuk. Az IAM használatához hagyja üresen a mezőt, és állítsa be az OD_BEDROCK_IAM=1 értéket a helyi szolgáltatásban.',
   'settings.skipForNow': 'Most kihagyom',
   'settings.getStarted': 'Kezdjük',
   'settings.envConfigure': 'Modellek és szolgáltatók',
