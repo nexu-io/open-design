@@ -105,6 +105,30 @@ export function authRoutes(env: NodeJS.ProcessEnv, sessions = postgresSessions(e
     return resolve;
   }
 
+  // Repair only an implicit, revoked OD selection. A caller-supplied workspace or
+  // member is an authorization boundary and must never fall back to another one.
+  async function lookupSession(session: Session, target: string | null | undefined,
+    includeWorkspaces: boolean, recover: boolean) {
+    try {
+      return await identity.lookup(session.authUserId, target, includeWorkspaces);
+    } catch (error) {
+      if (!recover || !target || !(error instanceof AuthError) || error.message !== 'WORKSPACE_FORBIDDEN') throw error;
+      const account = await identity.lookup(session.authUserId);
+      if (!account || account.appUserId !== session.appUserId) return null;
+      if (account.workspaces.some(row => row.workspaceId === target)) throw error;
+      const personal = account.workspaces.find(row => row.workspaceType === 'personal' && row.lifecycleState === 'active');
+      if (!personal) throw error;
+      const current = account.workspace?.workspaceId === personal.workspaceId
+        ? account : await identity.lookup(session.authUserId, personal.workspaceId);
+      if (!current || current.appUserId !== session.appUserId) return null;
+      if (current.workspace?.workspaceType !== 'personal' || current.workspace.lifecycleState !== 'active') throw error;
+      // A concurrent explicit selection by another tab wins over recovery.
+      await sessions.select(session.id, personal.workspaceId, target);
+      session.activeWorkspaceId = personal.workspaceId;
+      return current;
+    }
+  }
+
   async function handle(req: IncomingMessage, res: ServerResponse, path: string,
     send: (status: number, value: object) => void) {
     const get = req.method === 'GET';
@@ -188,7 +212,9 @@ export function authRoutes(env: NodeJS.ProcessEnv, sessions = postgresSessions(e
     }
     const target = typeof requested === 'string' ? requested
       : isContext || path === '/auth/me' ? session?.activeWorkspaceId : undefined;
-    const current = session && await identity.lookup(session.authUserId, target, directory || path === '/auth/me');
+    const implicit = get && (isContext || path === '/auth/me') &&
+      req.headers['x-od-workspace-id'] === undefined && req.headers['x-od-workspace-member-id'] === undefined;
+    const current = session && await lookupSession(session, target, directory || path === '/auth/me', implicit);
     if (session && (!current || session.appUserId !== current.appUserId)) {
       await sessions.revoke(session.id);
       setCookie('od_session', '', '/', 0);

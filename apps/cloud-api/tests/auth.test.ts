@@ -146,8 +146,45 @@ async function fixture(t: TestContext, design?: DesignRuntime) {
     assert.equal((await request(callback, tx)).status, 400);
     return { cookie: result.cookies[1]!.split(';')[0]!, location: result.location };
   }
-  return { request, state, start, signIn };
+  return { request, state, start, signIn, workspaces };
 }
+
+test('revoked session default recovers personal reads and never redirects scoped requests', async t => {
+  const { request, signIn, workspaces } = await fixture(t);
+  const { cookie } = await signIn();
+  const select = (workspaceId: string) =>
+    request('/api/workspace/active', cookie, 'PUT', { workspaceId, workspaceMemberId: 'm-' + workspaceId });
+  assert.equal((await select('w1')).status, 200);
+  const removed = workspaces.splice(1, 1)[0]!;
+  const explicit = () => request('/api/workspace/context', cookie, 'GET', undefined,
+    { 'x-od-workspace-id': 'w1', 'x-od-workspace-member-id': 'm-w1' });
+  assert.equal((await explicit()).status, 403);
+  assert.equal((await select('w1')).status, 403);
+  const [me, context] = await Promise.all([request('/auth/me', cookie), request('/api/workspace/context', cookie)]);
+  assert.equal(me.status, 200);
+  assert.equal(me.data.activeWorkspaceId, 'w0');
+  assert.equal(me.data.workspace.workspaceMemberId, 'm-w0');
+  assert.equal(context.data.context.workspaceId, 'w0');
+  assert.equal((await explicit()).status, 403);
+  workspaces.push(removed);
+  assert.equal((await request('/auth/me', cookie)).data.activeWorkspaceId, 'w0');
+  assert.equal((await select('w2')).status, 200);
+  assert.equal((await request('/auth/me', cookie)).data.activeWorkspaceId, 'w2');
+});
+
+test('a lost workspace never selects a different team or revives a disabled account', async t => {
+  const { request, signIn, workspaces, state } = await fixture(t);
+  const { cookie } = await signIn();
+  assert.equal((await request('/api/workspace/active', cookie, 'PUT', { workspaceId: 'w1' })).status, 200);
+  workspaces.splice(1, 1);
+  workspaces[0]!.workspaceType = 'team';
+  assert.equal((await request('/auth/me', cookie)).status, 403);
+  workspaces[0]!.workspaceType = 'personal';
+  state.inactive = true;
+  assert.equal((await request('/auth/me', cookie)).status, 401);
+  state.inactive = false;
+  assert.equal((await request('/auth/me', cookie)).status, 401);
+});
 
 test('anonymous contracts and browser login, canonical membership, switching and guarded logout', async t => {
   const { request, signIn, state } = await fixture(t);

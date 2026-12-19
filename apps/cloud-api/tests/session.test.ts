@@ -47,6 +47,11 @@ test('Postgres migration, hashed persistent sessions, expiry and revocation', { 
       assert.equal(row.expires_at - row.created_at, 604800000);
       await sessions.select(session.id, 'w1');
       assert.equal((await sessions.read(token))?.activeWorkspaceId, 'w1');
+      await assert.rejects(sessions.select(session.id, 'personal', 'removed'), /SESSION_CHANGED/);
+      assert.equal((await sessions.read(token))?.activeWorkspaceId, 'w1');
+      await sessions.select(session.id, 'personal', 'w1');
+      await sessions.select(session.id, 'personal', 'w1');
+      assert.equal((await sessions.read(token))?.activeWorkspaceId, 'personal');
       await sessions.revoke(session.id);
       assert.equal(await sessions.read(token), null);
       const other = await sessions.create(identity);

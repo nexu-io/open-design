@@ -55,9 +55,11 @@ export function postgresSessions(env: NodeJS.ProcessEnv) {
     async revoke(id: string) {
       await db.query('UPDATE design_auth_sessions SET revoked_at = NOW() WHERE id = $1 AND revoked_at IS NULL', [id]);
     },
-    async select(id: string, workspaceId: string) {
+    async select(id: string, workspaceId: string, replaceOnly?: string) {
       const result = await db.query(`UPDATE design_auth_sessions SET active_workspace_id = $2
-        WHERE id = $1 AND revoked_at IS NULL AND expires_at > NOW()`, [id, workspaceId]);
+        WHERE id = $1 AND revoked_at IS NULL AND expires_at > NOW()
+          AND ($3::text IS NULL OR active_workspace_id IN ($3, $2))`, [id, workspaceId, replaceOnly ?? null]);
+      if (!result.rowCount && replaceOnly) throw new AuthError(409, 'SESSION_CHANGED');
       if (!result.rowCount) throw new AuthError(401, 'UNAUTHORIZED');
     },
     close: () => db.end(),
