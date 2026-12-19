@@ -363,6 +363,11 @@ export function deleteLibraryAsset(db: SqliteDb, id: string): void {
   db.prepare(`DELETE FROM library_assets WHERE id = ?`).run(id);
 }
 
+/** Escape LIKE's `%` and `_` wildcards (and the `\` escape itself) for `ESCAPE '\'`. */
+function escapeLikePattern(text: string): string {
+  return text.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
 export function listLibraryAssets(db: SqliteDb, filter: LibraryAssetFilter = {}): LibraryAssetRecord[] {
   const where: string[] = [];
   const args: unknown[] = [];
@@ -379,11 +384,25 @@ export function listLibraryAssets(db: SqliteDb, filter: LibraryAssetFilter = {})
     args.push(filter.date);
   }
   if (filter.q) {
-    const like = `%${filter.q}%`;
+    // Match the search text literally: escape LIKE's wildcards, and search tags
+    // by their decoded values so JSON escaping and the array's own punctuation
+    // never decide a match. LIKE stays ASCII case-insensitive, as before.
+    const like = `%${escapeLikePattern(filter.q)}%`;
+    // Tags are stored with JSON.stringify, which escapes character by character,
+    // so a tag containing the text always contains its JSON-escaped form. That
+    // makes a raw LIKE on tags_json a safe, cheap prefilter before json_each.
+    const encodedLike = `%${escapeLikePattern(JSON.stringify(filter.q).slice(1, -1))}%`;
     where.push(
-      '(a.caption LIKE ? OR a.ocr_text LIKE ? OR a.source_title LIKE ? OR a.tags_json LIKE ? OR a.source_url LIKE ?)',
+      `(a.caption LIKE ? ESCAPE '\\' OR a.ocr_text LIKE ? ESCAPE '\\' OR a.source_title LIKE ? ESCAPE '\\'
+        OR a.source_url LIKE ? ESCAPE '\\'
+        OR (a.tags_json LIKE ? ESCAPE '\\' AND EXISTS (
+          SELECT 1 FROM json_each(
+            CASE WHEN json_valid(a.tags_json) THEN a.tags_json ELSE '[]' END
+          ) AS tag
+          WHERE tag.type = 'text' AND tag.value LIKE ? ESCAPE '\\'
+        )))`,
     );
-    args.push(like, like, like, like, like);
+    args.push(like, like, like, like, encodedLike, like);
   }
   if (filter.tag) {
     where.push('a.tags_json LIKE ?');
