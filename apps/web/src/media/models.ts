@@ -51,6 +51,7 @@ export type MediaProviderId =
   | 'fishaudio'
   | 'senseaudio'
   | 'aihubmix'
+  | 'atlascloud'
   | 'tavily'
   | 'leonardo'
   | 'stub';
@@ -269,6 +270,18 @@ export const MEDIA_PROVIDERS: MediaProvider[] = [
     integrated: true,
     defaultBaseUrl: 'https://api.senseaudio.cn',
     docsUrl: 'https://docs.senseaudio.cn',
+  },
+  {
+    id: 'atlascloud',
+    label: 'Atlas Cloud',
+    hint: 'FLUX / Seedance and any other model from the Atlas Cloud image + video catalogue',
+    integrated: true,
+    credentialsRequired: true,
+    settingsVisible: true,
+    defaultBaseUrl: 'https://api.atlascloud.ai',
+    docsUrl: 'https://www.atlascloud.ai/docs',
+    supportsCustomModel: true,
+    customModelPlaceholder: 'atlascloud/black-forest-labs/flux-dev',
   },
   {
     id: 'aihubmix',
@@ -525,6 +538,10 @@ export const IMAGE_MODELS: MediaModel[] = [
   { id: 'recraft-v3-fal', label: 'recraft-v3', hint: 'Fal · Recraft v3 · vector + illustration', provider: 'fal', caps: ['t2i'] },
   { id: 'sd-3.5', label: 'stable-diffusion-3.5', hint: 'Fal · SD 3.5', provider: 'fal', caps: ['t2i'] },
 
+  // Atlas Cloud image models — pass atlascloud/<model> for any other catalogue model.
+  { id: 'atlascloud/black-forest-labs/flux-schnell', label: 'flux-schnell (Atlas Cloud)', hint: 'Atlas Cloud · FLUX Schnell · fastest / cheapest', provider: 'atlascloud', caps: ['t2i'] },
+  { id: 'atlascloud/black-forest-labs/flux-2-pro/text-to-image', label: 'flux-2-pro (Atlas Cloud)', hint: 'Atlas Cloud · FLUX.2 Pro', provider: 'atlascloud', caps: ['t2i'] },
+
   // Leonardo.ai models
   { id: 'leonardo-phoenix', label: 'Phoenix', hint: 'Leonardo · versatile', provider: 'leonardo', caps: ['t2i'] },
   { id: 'leonardo-kino-xl', label: 'Kino XL', hint: 'Leonardo · cinematic', provider: 'leonardo', caps: ['t2i'] },
@@ -641,6 +658,7 @@ export const VIDEO_MODELS: MediaModel[] = [
   { id: 'kling-2.1-t2v-fal', label: 'kling-2.1 (fal)', hint: 'Fal · Kling 2.1 Pro text-to-video', provider: 'fal', caps: ['t2v'] },
   { id: 'sora-2', label: 'sora-2', hint: 'Fal · OpenAI Sora 2', provider: 'fal', caps: ['t2v'] },
   { id: 'sora-2-pro', label: 'sora-2-pro', hint: 'Fal · OpenAI Sora 2 Pro', provider: 'fal', caps: ['t2v'] },
+  { id: 'atlascloud/bytedance/seedance-2.5-flash/text-to-video', label: 'seedance-2.5-flash (Atlas Cloud)', hint: 'Atlas Cloud · Seedance 2.5 Flash text-to-video', provider: 'atlascloud', caps: ['t2v'] },
 
   // MiniMax video.
   { id: 'minimax-video-01', label: 'video-01', hint: 'MiniMax · Hailuo', provider: 'minimax', caps: ['t2v', 'i2v'] },
