@@ -1436,8 +1436,25 @@ export function previewOverlayTransform(
 function previewScaleShellStyle(
   viewport: PreviewViewportId,
   previewScale: number,
+  options?: { isDeck?: boolean },
 ): CSSProperties & Record<string, string | number> {
   if (viewport === 'desktop') {
+    // Decks render on a fixed slide canvas and zoom is optical-only, so the
+    // shell keeps the full canvas size and `transform: scale()` actually
+    // scales it. The `${100 / scale}%` inverse below would cancel the scale
+    // out algebraically and leave the slide visually stuck at 100% (#5805);
+    // the `.comment-frame-clip` wrapper already clips zoom-in overflow.
+    if (options?.isDeck) {
+      return {
+        width: '100%',
+        height: '100%',
+        transform: `scale(${previewScale})`,
+        transformOrigin: '0 0',
+      };
+    }
+    // Non-deck HTML previews keep the inverse-percentage shell: the layout box
+    // grows by 1/scale so content reflows, then `scale()` shrinks it back to
+    // fit the clip (browser-zoom semantics for the #5751 auto-fit flow).
     return {
       width: `${100 / previewScale}%`,
       height: `${100 / previewScale}%`,
@@ -1453,11 +1470,53 @@ function previewScaleShellStyle(
   };
 }
 
-function manualEditPreviewShellStyle(
+/**
+ * The viewport the rail's iframe thumbnails render at.
+ *
+ * Thumbnails must see the same viewport as the main iframe or a
+ * viewport-dependent deck (e.g. a `@media (max-width: 900px)` column switch)
+ * lays out differently in the rail than in the preview. The main iframe's box
+ * is the canvas divided by the scale for HTML previews, but kept at canvas size
+ * for decks, whose zoom is optical — so the deck branch must not divide.
+ */
+export function deckThumbnailRenderViewportSize(
+  previewViewport: PreviewViewportId,
+  previewScale: number,
+  canvasSize: DeckThumbnailViewport | null,
+  isDeck: boolean,
+): DeckThumbnailViewport | null {
+  const preset = PREVIEW_VIEWPORT_PRESETS.find((item) => item.id === previewViewport);
+  if (preset?.width && preset.height) {
+    return { width: preset.width, height: preset.height };
+  }
+  if (!canvasSize) return null;
+  if (isDeck) {
+    return {
+      width: Math.max(1, Math.round(canvasSize.width)),
+      height: Math.max(1, Math.round(canvasSize.height)),
+    };
+  }
+  const scale = Number.isFinite(previewScale) && previewScale > 0 ? previewScale : 1;
+  return {
+    width: Math.max(1, Math.round(canvasSize.width / scale)),
+    height: Math.max(1, Math.round(canvasSize.height / scale)),
+  };
+}
+
+export function manualEditPreviewShellStyle(
   viewport: PreviewViewportId,
   previewScale: number,
   frozenWidth: number | null,
+  options?: { isDeck?: boolean },
 ): CSSProperties & Record<string, string | number> {
+  // A deck's zoom is optical (see previewScaleShellStyle). Multiplying the
+  // frozen box by 1/scale to survive `scale()` would hand the deck's own
+  // fit-to-viewport a scale-sized viewport, which expands the slide again: the
+  // toolbar still reads 50% while the edit canvas renders at 100%. Entering
+  // Edit must not change the optical size, so a deck keeps the preview shell.
+  if (viewport === 'desktop' && options?.isDeck) {
+    return previewScaleShellStyle(viewport, previewScale, { isDeck: true });
+  }
   if (viewport === 'desktop' && frozenWidth) {
     return {
       width: `${frozenWidth / previewScale}px`,
@@ -10362,18 +10421,15 @@ function HtmlViewer({
       : null,
   });
   const previewScale = previewZoomPercent / 100;
-  const deckThumbnailRenderViewport = useMemo(() => {
-    const preset = PREVIEW_VIEWPORT_PRESETS.find((item) => item.id === previewViewport);
-    if (preset?.width && preset.height) {
-      return { width: preset.width, height: preset.height };
-    }
-    if (!deckThumbnailCanvasSize) return null;
-    const scale = Number.isFinite(previewScale) && previewScale > 0 ? previewScale : 1;
-    return {
-      width: Math.max(1, Math.round(deckThumbnailCanvasSize.width / scale)),
-      height: Math.max(1, Math.round(deckThumbnailCanvasSize.height / scale)),
-    };
-  }, [deckThumbnailCanvasSize, previewScale, previewViewport]);
+  const deckThumbnailRenderViewport = useMemo(
+    () => deckThumbnailRenderViewportSize(
+      previewViewport,
+      previewScale,
+      deckThumbnailCanvasSize,
+      effectiveDeck,
+    ),
+    [deckThumbnailCanvasSize, effectiveDeck, previewScale, previewViewport],
+  );
   previewContentMeasurementContextRef.current = {
     canvasWidth: boardPreviewCanvasSize?.width ?? 0,
     previewScale,
@@ -18157,8 +18213,8 @@ function HtmlViewer({
                 <div
                   style={
                     manualEditMode
-                      ? manualEditPreviewShellStyle(previewViewport, previewScale, manualEditViewportWidth)
-                      : previewScaleShellStyle(previewViewport, previewScale)
+                      ? manualEditPreviewShellStyle(previewViewport, previewScale, manualEditViewportWidth, { isDeck: effectiveDeck })
+                      : previewScaleShellStyle(previewViewport, previewScale, { isDeck: effectiveDeck })
                   }
                 >
                   <PreviewDrawOverlay
