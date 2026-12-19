@@ -2,14 +2,14 @@
   "$schema": "https://open-design.ai/schemas/marketplace.v1.json",
   "specVersion": "1.0.0",
   "name": "open-design-community",
-  "version": "0.2.10",
+  "version": "0.2.11",
   "owner": {
     "name": "OpenDesign Community",
     "url": "https://open-design.ai/marketplace/community"
   },
   "metadata": {
     "description": "Default community plugin registry seed. Entries here are discoverable by default but remain restricted until the user installs and trusts them.",
-    "version": "0.2.10"
+    "version": "0.2.11"
   },
   "plugins": [
     {
@@ -139,6 +139,36 @@
         "design-to-code"
       ],
       "description": "Hand an Open Design project off to OpenCode as an offline-complete bundle: a verbatim project mirror, the design system materialized with real font binaries, and a machine-enforced adherence config."
+    },
+    {
+      "name": "community/do-design",
+      "title": "do-design",
+      "version": "0.3.1",
+      "source": "github:qmamushroof/do-design@v0.3.1/skills/do-design",
+      "publisher": {
+        "id": "qmamushroof",
+        "github": "qmamushroof",
+        "url": "https://github.com/qmamushroof"
+      },
+      "homepage": "https://github.com/qmamushroof/do-design",
+      "license": "Apache-2.0",
+      "capabilitiesSummary": [
+        "prompt:inject",
+        "fs:read",
+        "fs:write",
+        "bash",
+        "network"
+      ],
+      "tags": [
+        "community",
+        "create",
+        "prototype",
+        "design-system",
+        "accessibility",
+        "ui-ux",
+        "handoff"
+      ],
+      "description": "End-to-end UI/UX design: MCQ interview, product research, brief and IA, design system (tokens + components), clickable responsive prototype, verified audit and developer handoff for web, mobile, desktop and 13 more surfaces."
     }
   ]
 }
