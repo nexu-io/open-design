@@ -265,16 +265,21 @@ export function createVelaCliTeamProjectCatalog(
       if (!(await supportsTeamProjects(workspaceId))) return;
       const stdout = await run(['remove', projectId], workspaceId);
       // `vela team-projects remove` answers `{ "ok": true, "project": null }`
-      // when it found no catalog row to delete. Treating that as success lets
-      // the caller drop its local share state while the hub row survives as an
-      // orphan (#9418). Only an explicit null is a failure; older CLI builds
-      // that print nothing (or plain text) keep their previous success path.
-      const trimmed = stdout.trim();
-      if (trimmed.startsWith('{')) {
-        const payload = JSON.parse(trimmed) as { project?: unknown };
-        if (payload.project === null) {
-          throw new Error('TEAM_PROJECT_CATALOG_REMOVE_NOT_FOUND');
-        }
+      // both when it deleted nothing and when the row was already gone (retry
+      // or concurrent delete), so null alone is not proof of failure. Confirm
+      // with one bounded get/list read: a row that still exists is the failure
+      // this guard exists for; an absent row is idempotent success. Anything
+      // the read cannot settle becomes a retryable unverified error instead of
+      // a false success or a false permanent failure (#9418).
+      const payload = parseCatalogJson(stdout);
+      if (payload?.project === null) {
+        const exists = await catalogRowExistsAfterRemove(projectId, workspaceId, run);
+        if (exists === true) throw new Error('TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE');
+        if (exists === null) throw new Error('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED');
+        return;
+      }
+      if (payload?.ok === false) {
+        throw new Error('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED');
       }
     },
   };
@@ -578,6 +583,53 @@ function hasReadablePublishedVersion(record: TeamProjectWire): boolean {
 function toVelaSyncState(value: string): VelaTeamProjectSyncState {
   if (value === 'syncing' || value === 'synced' || value === 'failed') return value;
   return 'pending_upload';
+}
+
+type TeamProjectsRun = (args: string[], workspaceId: string) => Promise<string>;
+
+/** Parse the CLI's JSON object even when a warning line or indentation surrounds it. */
+function parseCatalogJson(stdout: string): Record<string, unknown> | null {
+  const trimmed = stdout.trim();
+  if (!trimmed) return null;
+  const candidates = [trimmed];
+  const start = trimmed.indexOf('{');
+  const end = trimmed.lastIndexOf('}');
+  if (start > 0 && end > start) candidates.push(trimmed.slice(start, end + 1));
+  for (const line of trimmed.split('\n').reverse()) {
+    const lineStart = line.indexOf('{');
+    const lineEnd = line.lastIndexOf('}');
+    if (lineStart >= 0 && lineEnd > lineStart) candidates.push(line.slice(lineStart, lineEnd + 1));
+  }
+  for (const candidate of candidates) {
+    try {
+      const record = recordObject(JSON.parse(candidate));
+      if (record) return record;
+    } catch {
+      // Malformed output keeps the pre-guard behavior; try the next candidate.
+    }
+  }
+  return null;
+}
+
+/** One bounded read after a `project: null` remove answer. */
+async function catalogRowExistsAfterRemove(
+  projectId: string,
+  workspaceId: string,
+  run: TeamProjectsRun,
+): Promise<boolean | null> {
+  try {
+    const record = parseCatalogJson(await run(['get', projectId, '--json'], workspaceId));
+    if (record?.projectId === projectId) return true;
+  } catch (error) {
+    if (isAuthoritativeTeamProjectNotFound(error)) return false;
+  }
+  try {
+    const payload = parseCatalogJson(await run(['list'], workspaceId));
+    if (!Array.isArray(payload?.projects)) return null;
+    return payload.projects.some((row) => recordObject(row)?.projectId === projectId);
+  } catch {
+    return null;
+  }
 }
 
 function recordObject(value: unknown): Record<string, unknown> | null {

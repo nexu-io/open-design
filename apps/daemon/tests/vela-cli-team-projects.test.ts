@@ -689,24 +689,99 @@ describe('Vela CLI team-project catalog adapter', () => {
     ]);
   });
 
-  it('rejects a remove that reports no catalog row instead of forgetting the share', async () => {
-    const catalog = createVelaCliTeamProjectCatalog({
-      supportsTeamProjects: () => true,
-      run: async () => JSON.stringify({ ok: true, project: null }),
-    });
+  it('rejects a null remove answer only when a bounded read still finds the catalog row', async () => {
     const principal = {
       memberId: 'member-owner',
       teamId: 'team-1',
       role: 'owner' as const,
       lifecycleState: 'active' as const,
     };
+    const calls: string[][] = [];
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        calls.push(args);
+        if (args[0] === 'remove') return JSON.stringify({ ok: true, project: null });
+        if (args[0] === 'get') {
+          return JSON.stringify({ projectId: 'p1', workspaceId: 'team-1', ownerMemberId: 'member-owner', visibility: 'team', createdAt: '2026-07-01T00:00:00.000Z' });
+        }
+        return '{}';
+      },
+    });
 
     await expect(catalog.remove('p1', principal)).rejects.toThrow(
-      'TEAM_PROJECT_CATALOG_REMOVE_NOT_FOUND',
+      'TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE',
+    );
+    expect(calls.map((args) => args[0])).toEqual(['remove', 'get']);
+  });
+
+  it('treats a null remove answer as success when the row is already gone', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        if (args[0] === 'remove') return JSON.stringify({ ok: true, project: null });
+        throw new Error('Command failed: vela team-projects get p1 --json\nError: API request failed with status 404: team_project_not_found\n');
+      },
+    });
+
+    await expect(catalog.remove('p1', principal)).resolves.toBeUndefined();
+  });
+
+  it('falls back to the catalog list when get is unavailable and still finds the row', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        if (args[0] === 'remove') return JSON.stringify({ ok: true, project: null });
+        if (args[0] === 'get') throw new Error('unknown command "get"');
+        return JSON.stringify({ workspaceId: 'team-1', projects: [{ projectId: 'p1', workspaceId: 'team-1', ownerMemberId: 'member-owner', visibility: 'team', createdAt: '2026-07-01T00:00:00.000Z' }] });
+      },
+    });
+
+    await expect(catalog.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE',
     );
   });
 
-  it('accepts a remove that returns the deleted catalog row and tolerates non-JSON output', async () => {
+  it('reports an unverified remove when no read can settle whether the row survived', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const unreadable = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        if (args[0] === 'remove') return 'warning: deprecated flag\n{"ok":true,"project":null}';
+        throw new Error('network unreachable');
+      },
+    });
+    const refused = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async () => JSON.stringify({ ok: false, error: 'forbidden' }),
+    });
+
+    await expect(unreadable.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
+    );
+    await expect(refused.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
+    );
+  });
+
+  it('accepts a remove that returns the deleted row and tolerates legacy or malformed output', async () => {
     const principal = {
       memberId: 'member-owner',
       teamId: 'team-1',
@@ -720,9 +795,17 @@ describe('Vela CLI team-project catalog adapter', () => {
         project: { projectId: 'p1', workspaceId: 'team-1' },
       }),
     });
+    const noProjectKey = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async () => JSON.stringify({ ok: true }),
+    });
     const legacy = createVelaCliTeamProjectCatalog({
       supportsTeamProjects: () => true,
       run: async () => 'removed p1\n',
+    });
+    const malformed = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async () => '{"ok":true,"project":null',
     });
     const silent = createVelaCliTeamProjectCatalog({
       supportsTeamProjects: () => true,
@@ -730,8 +813,32 @@ describe('Vela CLI team-project catalog adapter', () => {
     });
 
     await expect(deleted.remove('p1', principal)).resolves.toBeUndefined();
+    await expect(noProjectKey.remove('p1', principal)).resolves.toBeUndefined();
     await expect(legacy.remove('p1', principal)).resolves.toBeUndefined();
+    await expect(malformed.remove('p1', principal)).resolves.toBeUndefined();
     await expect(silent.remove('p1', principal)).resolves.toBeUndefined();
+  });
+
+  it('reads a multi-line null remove answer after a warning prefix', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        if (args[0] === 'remove') {
+          return 'warning: token refreshed\n{\n  "ok": true,\n  "project": null\n}\n';
+        }
+        return JSON.stringify({ projectId: 'p1', workspaceId: 'team-1', ownerMemberId: 'member-owner', visibility: 'team', createdAt: '2026-07-01T00:00:00.000Z' });
+      },
+    });
+
+    await expect(catalog.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE',
+    );
   });
 
   it('falls back to vela resource shared when the CLI lacks team-projects', async () => {
