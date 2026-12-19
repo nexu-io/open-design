@@ -670,19 +670,20 @@ const DIAGNOSTIC_LEVELS = new Set(['warn', 'error', 'debug', 'info']);
  * verdict fields; it is not the result and must not be read as one.
  */
 function isDiagnosticRecord(record: Record<string, unknown>): boolean {
-  return typeof record.level === 'string' && DIAGNOSTIC_LEVELS.has(record.level);
+  return typeof record.level === 'string'
+    && DIAGNOSTIC_LEVELS.has(record.level.toLowerCase());
 }
 
 /**
  * Parse the CLI's result object.
  *
  * Diagnostics can print their own JSON around the verdict, including an `ok`
- * field. Diagnostic records are excluded first, so a trailing warning can
- * neither outrank nor flip the result. Among the remaining records only a
- * top-level boolean `ok` is a verdict; several records with the same `ok` are
- * merged by value (never by record order), and a disagreement about either
- * `ok` or `project` is a conflict that returns `null` (unverified). A
- * `project: null` in any candidate survives the merge, so it still forces the
+ * field. Diagnostic records (any `level` case) are excluded first, so a
+ * trailing warning can neither outrank nor flip the result. A verdict record
+ * either answers `ok` or carries the `project` row; both shapes participate in
+ * one structural merge, never in record order. Disagreement about `ok`,
+ * `project`, or `workspaceId` is a conflict that returns `null` (unverified).
+ * A `project: null` in any candidate survives the merge, so it still forces the
  * caller's get/list confirmation instead of collapsing into success.
  */
 function parseCatalogJson(stdout: string): Record<string, unknown> | null {
@@ -693,9 +694,13 @@ function parseCatalogJson(stdout: string): Record<string, unknown> | null {
   const end = trimmed.lastIndexOf('}');
   if (start > 0 && end > start) candidates.push(trimmed.slice(start, end + 1));
   for (const line of trimmed.split('\n')) {
-    const lineStart = line.indexOf('{');
-    const lineEnd = line.lastIndexOf('}');
-    if (lineStart >= 0 && lineEnd > lineStart) candidates.push(line.slice(lineStart, lineEnd + 1));
+    // Only a whole object on its own line is a candidate. Slicing braces out
+    // of the middle of a pretty-printed line would turn a nested `{"project":
+    // null}` (metadata, diagnostics) into a phantom verdict record.
+    const lineTrimmed = line.trim();
+    if (lineTrimmed.startsWith('{') && lineTrimmed.endsWith('}')) {
+      candidates.push(lineTrimmed);
+    }
   }
   const records: Record<string, unknown>[] = [];
   // The whole-output, brace-slice, and per-line candidates can describe the
@@ -711,41 +716,50 @@ function parseCatalogJson(stdout: string): Record<string, unknown> | null {
   const has = (record: Record<string, unknown>, key: string) =>
     Object.prototype.hasOwnProperty.call(record, key);
   const verdicts = records.filter((record) => !isDiagnosticRecord(record));
+  // A project-only record is a verdict too: `{ "project": null }` must merge
+  // with an `{ "ok": true }` answer instead of being dropped.
+  const verdictRecords = verdicts.filter(
+    (record) => has(record, 'ok') || has(record, 'project'),
+  );
   // Only a top-level boolean `ok` is a verdict; other shapes (for example
   // `"false"` or `OK`) are ambiguous and must not seed a success.
-  if (verdicts.some((record) => has(record, 'ok') && typeof record.ok !== 'boolean')) {
+  if (verdictRecords.some((record) => has(record, 'ok') && typeof record.ok !== 'boolean')) {
     return null;
   }
-  const okRecords = verdicts.filter((record) => typeof record.ok === 'boolean');
+  const okRecords = verdictRecords.filter((record) => typeof record.ok === 'boolean');
   if (okRecords.length > 0) {
     if (new Set(okRecords.map((record) => record.ok)).size > 1) return null;
-    return mergeCatalogVerdicts(okRecords);
+    return mergeCatalogVerdicts(verdictRecords);
   }
-  const projectRecords = verdicts.filter((record) => has(record, 'project'));
-  if (projectRecords.length > 0) return mergeCatalogVerdicts(projectRecords);
+  if (verdictRecords.length > 0) return mergeCatalogVerdicts(verdictRecords);
   // A single plain row (for example a `get --json` payload) is not a verdict,
   // but callers still read it as the row. More than one is ambiguous.
   return verdicts.length === 1 ? verdicts[0] ?? null : null;
 }
 
 /**
- * Combine same-valued verdict records without relying on their order.
+ * Combine verdict records without relying on their order.
  *
- * Every field that appears in more than one record must agree; a field that
- * disagrees is dropped, except `project`, where disagreement (null vs a row,
- * or two different rows) makes the whole answer unverified. Dropping a
- * conflicting non-verdict field keeps the merge commutative.
+ * `project` and `workspaceId` are decision fields: if the records disagree
+ * (null vs a row, two different rows, or two different workspaces) the whole
+ * answer is unverified, because dropping the disagreement would let a foreign
+ * row pass the caller's workspace check. Every other field that appears in more
+ * than one record must also agree; a conflicting one is dropped, which keeps
+ * the merge commutative.
  */
 function mergeCatalogVerdicts(
   records: Record<string, unknown>[],
 ): Record<string, unknown> | null {
-  const projectValues = records
-    .filter((record) => Object.prototype.hasOwnProperty.call(record, 'project'))
-    .map((record) => record.project);
-  if (projectValues.some((value) => !jsonValuesEqual(value, projectValues[0]))) {
-    return null;
-  }
-  const merged: Record<string, unknown> = {};
+  const conflicts = (key: string): boolean => {
+    const values = records
+      .filter((record) => Object.prototype.hasOwnProperty.call(record, key))
+      .map((record) => record[key]);
+    return values.some((value) => !jsonValuesEqual(value, values[0]));
+  };
+  if (conflicts('project') || conflicts('workspaceId')) return null;
+  // Null-prototype output: a `__proto__` key in the CLI's JSON becomes an own
+  // property instead of touching a prototype.
+  const merged = Object.create(null) as Record<string, unknown>;
   const keys = new Set(records.flatMap((record) => Object.keys(record)));
   for (const key of keys) {
     const values = records

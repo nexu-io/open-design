@@ -1136,7 +1136,9 @@ describe('Vela CLI team-project catalog adapter', () => {
         if (args[0] === 'get') {
           throw new Error('API request failed with status 404: team_project_not_found');
         }
-        return JSON.stringify({ ok: false, error: 'forbidden' });
+        // A failure envelope that still carries an empty `projects` array must
+        // not read as an empty catalog; only `ok: false` decides this.
+        return JSON.stringify({ ok: false, projects: [] });
       },
     });
 
@@ -1329,6 +1331,295 @@ describe('Vela CLI team-project catalog adapter', () => {
     });
 
     await expect(catalog.remove('p1', principal)).resolves.toBeUndefined();
+  });
+
+  it('merges an ok answer with a project-only null in both orders', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const orders = [
+      '{"ok":true}\n{"project":null}\n',
+      '{"project":null}\n{"ok":true}\n',
+    ];
+    const row = JSON.stringify({
+      workspaceId: 'team-1',
+      projects: [{
+        projectId: 'p1',
+        workspaceId: 'team-1',
+        ownerMemberId: 'member-owner',
+        visibility: 'team',
+        createdAt: '2026-07-01T00:00:00.000Z',
+      }],
+    });
+    const notFound = () => {
+      throw new Error('API request failed with status 404: team_project_not_found');
+    };
+
+    for (const stdout of orders) {
+      const calls: string[][] = [];
+      const catalogWith = (list: () => string) => createVelaCliTeamProjectCatalog({
+        supportsTeamProjects: () => true,
+        run: async (args) => {
+          calls.push(args);
+          if (args[0] === 'remove') return stdout;
+          if (args[0] === 'get') return notFound();
+          return list();
+        },
+      });
+
+      // The project-only null must survive the merge and force a read.
+      await expect(catalogWith(() => row).remove('p1', principal)).rejects.toThrow(
+        'TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE',
+      );
+      expect(calls.map((args) => args[0])).toEqual(['remove', 'get', 'list']);
+
+      calls.length = 0;
+      await expect(
+        catalogWith(() => JSON.stringify({ workspaceId: 'team-1', projects: [] }))
+          .remove('p1', principal),
+      ).resolves.toBeUndefined();
+      expect(calls.map((args) => args[0])).toEqual(['remove', 'get', 'list']);
+    }
+  });
+
+  it('treats ok plus conflicting project-only records as unverified', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const calls: string[][] = [];
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        calls.push(args);
+        return '{"ok":true}\n{"project":null}\n{"project":{"projectId":"p1"}}\n';
+      },
+    });
+
+    await expect(catalog.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
+    );
+    expect(calls).toEqual([['remove', 'p1']]);
+  });
+
+  it('confirms a lone project-only null through get/list', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const catalogWith = (
+      get: () => string,
+      list: () => string,
+    ) => createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        if (args[0] === 'remove') return '{"project":null}\n';
+        if (args[0] === 'get') return get();
+        return list();
+      },
+    });
+    const row = JSON.stringify({
+      workspaceId: 'team-1',
+      projects: [{
+        projectId: 'p1',
+        workspaceId: 'team-1',
+        ownerMemberId: 'member-owner',
+        visibility: 'team',
+        createdAt: '2026-07-01T00:00:00.000Z',
+      }],
+    });
+    const notFound = () => {
+      throw new Error('API request failed with status 404: team_project_not_found');
+    };
+    const unreachable = () => {
+      throw new Error('network unreachable');
+    };
+
+    await expect(catalogWith(notFound, () => row).remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE',
+    );
+    await expect(
+      catalogWith(notFound, () => JSON.stringify({ workspaceId: 'team-1', projects: [] }))
+        .remove('p1', principal),
+    ).resolves.toBeUndefined();
+    await expect(catalogWith(unreachable, unreachable).remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
+    );
+  });
+
+  it('reports unverified when get returns conflicting workspaces', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const calls: string[][] = [];
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        calls.push(args);
+        if (args[0] === 'remove') return JSON.stringify({ ok: true, project: null });
+        if (args[0] === 'get') {
+          return '{"projectId":"p1","workspaceId":"team-1","project":null}\n'
+            + '{"projectId":"p1","workspaceId":"team-2","project":null}\n';
+        }
+        throw new Error('network unreachable');
+      },
+    });
+
+    // Dropping the workspace disagreement would leave team-1 and let the get
+    // answer pass the caller's workspace check.
+    await expect(catalog.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
+    );
+    expect(calls.map((args) => args[0])).toEqual(['remove', 'get', 'list']);
+  });
+
+  it('ignores an upper-case diagnostic level', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const calls: string[][] = [];
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        calls.push(args);
+        return '{"ok":true,"project":{"projectId":"p1"}}\n{"level":"WARN","ok":false}\n';
+      },
+    });
+
+    await expect(catalog.remove('p1', principal)).resolves.toBeUndefined();
+    expect(calls).toEqual([['remove', 'p1']]);
+  });
+
+  it('does not extract a nested project object from a pretty-printed line', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const calls: string[][] = [];
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        calls.push(args);
+        return '{\n'
+          + '  "ok": true,\n'
+          + '  "project": {"projectId": "p1"},\n'
+          + '  "metadata": {"project": null}\n'
+          + '}\n';
+      },
+    });
+
+    // The nested `{"project": null}` inside metadata is not a second verdict.
+    await expect(catalog.remove('p1', principal)).resolves.toBeUndefined();
+    expect(calls).toEqual([['remove', 'p1']]);
+  });
+
+  it('treats two different concrete project objects as a conflict', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const calls: string[][] = [];
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        calls.push(args);
+        return '{"ok":true,"project":{"projectId":"p1"}}\n{"ok":true,"project":{"projectId":"p2"}}\n';
+      },
+    });
+
+    await expect(catalog.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
+    );
+    expect(calls).toEqual([['remove', 'p1']]);
+  });
+
+  it('compares project values structurally', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const cases: Array<{ stdout: string; outcome: 'success' | 'unverified' }> = [
+      {
+        stdout: '{"ok":true,"project":{"tags":["a","b"]}}\n{"ok":true,"project":{"tags":["b","a"]}}\n',
+        outcome: 'unverified',
+      },
+      {
+        stdout: '{"ok":true,"project":{"version":1}}\n{"ok":true,"project":{"version":"1"}}\n',
+        outcome: 'unverified',
+      },
+      {
+        // JSON `1` and `1.0` parse to the same number.
+        stdout: '{"ok":true,"project":{"version":1}}\n{"ok":true,"project":{"version":1.0}}\n',
+        outcome: 'success',
+      },
+    ];
+
+    for (const { stdout, outcome } of cases) {
+      const catalog = createVelaCliTeamProjectCatalog({
+        supportsTeamProjects: () => true,
+        run: async () => stdout,
+      });
+      if (outcome === 'success') {
+        await expect(catalog.remove('p1', principal)).resolves.toBeUndefined();
+      } else {
+        await expect(catalog.remove('p1', principal)).rejects.toThrow(
+          'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
+        );
+      }
+    }
+  });
+
+  it('reads a single-line get row once after candidate dedupe', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const calls: string[][] = [];
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        calls.push(args);
+        if (args[0] === 'remove') return JSON.stringify({ ok: true, project: null });
+        if (args[0] === 'get') {
+          return JSON.stringify({
+            projectId: 'p1',
+            workspaceId: 'team-1',
+            ownerMemberId: 'member-owner',
+            visibility: 'team',
+            createdAt: '2026-07-01T00:00:00.000Z',
+          });
+        }
+        throw new Error('network unreachable');
+      },
+    });
+
+    // Without dedupe the single get row parses twice, the fallback sees two
+    // records, and the answer is only decided by the (unreachable) list.
+    await expect(catalog.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE',
+    );
+    expect(calls.map((args) => args[0])).toEqual(['remove', 'get']);
   });
 
   it('prefers the verdict object over a trailing JSON warning line', async () => {
