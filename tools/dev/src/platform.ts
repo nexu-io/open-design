@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { WORKSPACE_ROOT } from "./config.js";
 
-const rebuild = "Build od-platform feat/design-gateway with pnpm build and pass --platform-root <checkout>.";
+const rebuild = "Build od-platform from the matching branch in docs/cloud-branch.md with pnpm build and pass --platform-root <checkout>.";
 
 async function loadRuntime(checkout: string) {
   const dist = resolve(checkout, "packages/dev-runtime/dist");
@@ -64,6 +64,9 @@ export async function runPlatform(checkout: string, port: number, apps = "design
   const studios = apps !== "design";
   const origin = new URL(`http://127.0.0.1:${port}`);
   const runtime = await loadRuntime(checkout);
+  if (studios && typeof runtime.buildLocalStudios !== "function") {
+    throw new Error(`Missing buildLocalStudios. Use a checkout containing od-platform #401. ${rebuild}`);
+  }
   const { tsImport } = await import("tsx/esm/api");
   const [{ createServer, createLogger }, { default: react }, cloud, web] = await Promise.all([
     import("vite"), import("@vitejs/plugin-react"),
@@ -78,7 +81,6 @@ export async function runPlatform(checkout: string, port: number, apps = "design
   try {
     let studioShell: string | undefined;
     if (studios) {
-      if (typeof runtime.buildLocalStudios !== "function") throw new Error(`Missing local studio builder. ${rebuild}`);
       const built = await runtime.buildLocalStudios(resolve(WORKSPACE_ROOT, ".."), stop.signal);
       cleanup.defer(built.dispose);
       studioShell = built.shellDir;

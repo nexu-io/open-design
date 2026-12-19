@@ -122,6 +122,18 @@ describe("local platform signing cleanup", () => {
 });
 
 describe("local platform diagnostics", () => {
+  it("identifies the required runtime when the checkout only supports Design", async t => {
+    const checkout = await mkdtemp(path.join(tmpdir(), "local-platform-"));
+    t.after(() => rm(checkout, { recursive: true, force: true }));
+    const dist = path.join(checkout, "packages/dev-runtime/dist");
+    await mkdir(dist, { recursive: true });
+    await writeFile(path.join(dist, "vite.js"), "export function odDevShell() {}");
+    await writeFile(path.join(dist, "index.js"),
+      "export function createLocalDesignKey() {} export function startLocalMotionSession() {}");
+    await assert.rejects(runPlatform(checkout, 18746, "design,game,motion"),
+      /Missing buildLocalStudios.*od-platform #401.*docs\/cloud-branch\.md/);
+  });
+
   it("reports the failing module without exposing its error text or checkout path", async t => {
     const checkout = await mkdtemp(path.join(tmpdir(), "local-platform-"));
     t.after(() => rm(checkout, { recursive: true, force: true }));
