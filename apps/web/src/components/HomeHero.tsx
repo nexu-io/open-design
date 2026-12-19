@@ -3580,6 +3580,7 @@ function modelOptionIcon(value: string, label: string): ModelOptionIconSpec {
     return { label: 'FLUX', tone: 'flux', src: '/model-icons/flux.svg' };
   }
   if (normalized.includes('openrouter')) return { label: 'OpenRouter', tone: 'router', src: '/model-icons/openrouter.svg' };
+  if (normalized.includes('genmagic')) return { label: 'GM', tone: 'router' };
   if (normalized.includes('imagerouter') || normalized.includes('/')) return { label: 'IR', tone: 'router' };
   if (normalized.includes('eleven')) {
     return { label: 'ElevenLabs', tone: 'elevenlabs', src: '/model-icons/elevenlabs.svg' };
