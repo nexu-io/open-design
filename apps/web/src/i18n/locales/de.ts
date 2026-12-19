@@ -2959,6 +2959,8 @@ export const de: Dict = {
   'preview.errorTitle': 'Beispiel konnte nicht geladen werden.',
   'preview.errorBody': 'Das Beispiel-HTML konnte nicht abgerufen werden. Stelle sicher, dass OpenDesign läuft, und versuche es erneut.',
   'preview.retry': 'Erneut versuchen',
+  'preview.videoLoadFailed': 'Video „{name}“ konnte nicht geladen werden.',
+  'preview.audioLoadFailed': 'Audio „{name}“ konnte nicht geladen werden.',
   'preview.unavailableTitle': 'Für {noun} ist keine Vorschau verfügbar.',
   'preview.unavailableBody': 'Führe den Prompt im Chat aus, um {kind}-Output zu erzeugen.',
   'preview.nounSkill': 'diesen Skill',

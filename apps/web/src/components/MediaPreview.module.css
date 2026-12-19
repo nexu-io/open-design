@@ -1,0 +1,8 @@
+/* Load-failure state for the video and audio file previews in FileViewer. */
+.loadError {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
