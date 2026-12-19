@@ -6,8 +6,10 @@ import { startAmrTerminalReportDeliveryAfterBind, startServer } from '../src/ser
 describe('/api/version', () => {
   let server: http.Server;
   let baseUrl: string;
+  const previousInstanceName = process.env.OD_INSTANCE_NAME;
 
   beforeAll(async () => {
+    delete process.env.OD_INSTANCE_NAME;
     const started = await startServer({ port: 0, returnServer: true }) as {
       url: string;
       server: http.Server;
@@ -16,7 +18,11 @@ describe('/api/version', () => {
     server = started.server;
   });
 
-  afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  afterAll(() => new Promise<void>((resolve) => {
+    if (previousInstanceName === undefined) delete process.env.OD_INSTANCE_NAME;
+    else process.env.OD_INSTANCE_NAME = previousInstanceName;
+    server.close(() => resolve());
+  }));
 
   it('starts terminal delivery only after a valid listener bind', () => {
     const start = vi.fn();
@@ -41,7 +47,38 @@ describe('/api/version', () => {
         arch: expect.any(String),
         capabilities: { slideRenderer: expect.any(Boolean) },
       },
+      instance: { name: null },
     });
+  });
+
+  // #9730: the daemon is the single source of the optional instance name. It
+  // reads OD_INSTANCE_NAME when it starts and serves the normalized value.
+  it('reports the configured instance name, normalized, once the daemon starts with it', async () => {
+    process.env.OD_INSTANCE_NAME = '  Atelier   Éloïse —\tstaging!  ';
+    const started = await startServer({ port: 0, returnServer: true }) as { url: string; server: http.Server };
+    try {
+      const res = await fetch(`${started.url}/api/version`);
+      const json = await res.json() as { instance?: { name?: unknown } };
+
+      expect(json.instance).toEqual({ name: 'Atelier Éloïse — staging!' });
+    } finally {
+      delete process.env.OD_INSTANCE_NAME;
+      await new Promise<void>((resolve) => started.server.close(() => resolve()));
+    }
+  });
+
+  it('reports no instance name when OD_INSTANCE_NAME is only whitespace', async () => {
+    process.env.OD_INSTANCE_NAME = ' \t\n ';
+    const started = await startServer({ port: 0, returnServer: true }) as { url: string; server: http.Server };
+    try {
+      const res = await fetch(`${started.url}/api/version`);
+      const json = await res.json() as { instance?: { name?: unknown } };
+
+      expect(json.instance).toEqual({ name: null });
+    } finally {
+      delete process.env.OD_INSTANCE_NAME;
+      await new Promise<void>((resolve) => started.server.close(() => resolve()));
+    }
   });
 
   // The export routes 501 on exactly `typeof desktopSlideRenderer !== 'function'`.
