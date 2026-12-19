@@ -4,7 +4,7 @@
 //   1. A successful submit → poll → download cycle (t2v)
 //   2. A failed job (status=failed / expired)
 //   3. Model ID prefix stripping (openrouter/ → bare slug)
-//   4. Attribution headers (HTTP-Referer, X-Title) on every request
+//   4. Attribution headers (HTTP-Referer, X-OpenRouter-Title) on every request
 //   5. Progress callback invocation
 
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -183,14 +183,16 @@ describe('openrouter video generation', () => {
 
     // Submit headers
     const submitHeaders = fetchMock.mock.calls[0]![1].headers;
-    expect(submitHeaders['HTTP-Referer']).toBe('https://opendesign.dev');
-    expect(submitHeaders['X-Title']).toBe('OpenDesign');
+    expect(submitHeaders['HTTP-Referer']).toBe('https://open-design.ai');
+    expect(submitHeaders['X-OpenRouter-Title']).toBe('OpenDesign');
+    expect(submitHeaders['X-Title']).toBeUndefined();
     expect(submitHeaders.authorization).toBe('Bearer sk-or-test-key-1234');
 
     // Poll headers
     const pollHeaders = fetchMock.mock.calls[1]![1].headers;
-    expect(pollHeaders['HTTP-Referer']).toBe('https://opendesign.dev');
-    expect(pollHeaders['X-Title']).toBe('OpenDesign');
+    expect(pollHeaders['HTTP-Referer']).toBe('https://open-design.ai');
+    expect(pollHeaders['X-OpenRouter-Title']).toBe('OpenDesign');
+    expect(pollHeaders['X-Title']).toBeUndefined();
   });
 
   it('throws on a failed job with error details', async () => {
@@ -637,8 +639,9 @@ describe('openrouter image generation', () => {
     await generateMedia(imageArgs());
 
     const headers = fetchMock.mock.calls[0]![1].headers;
-    expect(headers['HTTP-Referer']).toBe('https://opendesign.dev');
-    expect(headers['X-Title']).toBe('OpenDesign');
+    expect(headers['HTTP-Referer']).toBe('https://open-design.ai');
+    expect(headers['X-OpenRouter-Title']).toBe('OpenDesign');
+    expect(headers['X-Title']).toBeUndefined();
     expect(headers.authorization).toBe('Bearer sk-or-img-test-key');
   });
 
