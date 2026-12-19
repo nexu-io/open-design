@@ -1734,6 +1734,46 @@ describe('InlineModelSwitcher AMR row', () => {
     expect(onApiModelChange).toHaveBeenCalledWith('gpt-5.5');
   });
 
+  it('keeps two BYOK ids with the same display name apart', () => {
+    const cacheKey = providerModelsCacheKey(
+      'anthropic',
+      baseConfig.baseUrl,
+      'sk-test',
+      '',
+    );
+    renderSwitcher(
+      {
+        mode: 'api',
+        apiKey: 'sk-test',
+        model: 'upstream-a/qwen',
+      },
+      [amrAgent],
+      {
+        [cacheKey]: [
+          { id: 'upstream-a/qwen', label: 'Qwen 3' },
+          { id: 'upstream-b/qwen', label: 'Qwen 3' },
+          { id: 'claude-3-5-haiku-latest', label: 'Claude 3.5 Haiku' },
+        ],
+      },
+    );
+
+    fireEvent.click(screen.getByTestId('inline-model-switcher-chip'));
+    fireEvent.click(screen.getByTestId('inline-model-switcher-api-model'));
+    const modelPopover = screen.getByTestId(
+      'inline-model-switcher-api-model-popover',
+    );
+    expect(
+      within(modelPopover).getByRole('option', { name: 'Qwen 3 (upstream-a/qwen)' }),
+    ).toBeTruthy();
+    expect(
+      within(modelPopover).getByRole('option', { name: 'Qwen 3 (upstream-b/qwen)' }),
+    ).toBeTruthy();
+    // A display name nobody else uses stays as the endpoint sent it.
+    expect(
+      within(modelPopover).getByRole('option', { name: 'Claude 3.5 Haiku' }),
+    ).toBeTruthy();
+  });
+
   it('lists fetched BYOK provider models from the shared cache', () => {
     const cacheKey = providerModelsCacheKey(
       'anthropic',

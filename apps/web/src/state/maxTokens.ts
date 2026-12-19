@@ -1,3 +1,4 @@
+import { MAX_ADVERTISED_OUTPUT_TOKENS } from '@open-design/contracts';
 import type { AppConfig } from '../types';
 import litellmData from './litellm-models.json';
 
@@ -80,8 +81,111 @@ const OVERRIDES: Record<string, number> = {
   'rnj-1:8b': 131072,
 };
 
-export function modelMaxTokensDefault(model: string): number {
-  return OVERRIDES[model] ?? LITELLM_MODELS[model] ?? FALLBACK_MAX_TOKENS;
+// Output ceilings reported by a provider's own /models catalogue, keyed by
+// `${protocol}|${baseUrl}` and then model id. They only fill the gap for ids
+// that neither OVERRIDES nor LiteLLM know about, such as gateway aliases or
+// router "combos" whose name the operator picked, so those models stop
+// falling back to 8192. Kept in localStorage so the value survives a reload
+// before the catalogue is fetched again.
+const DISCOVERED_LIMITS_STORAGE_KEY = 'open-design:discovered-output-limits:v1';
+
+type DiscoveredLimits = Record<string, Record<string, number>>;
+
+/** The provider connection a discovered limit belongs to. */
+export interface DiscoveryEndpoint {
+  protocol?: string | undefined;
+  baseUrl?: string | undefined;
+}
+
+let discoveredLimits: DiscoveredLimits | null = null;
+
+function endpointKey(endpoint: DiscoveryEndpoint | undefined): string | null {
+  const protocol = endpoint?.protocol?.trim();
+  const baseUrl = endpoint?.baseUrl?.trim().replace(/\/+$/, '');
+  return protocol && baseUrl ? `${protocol}|${baseUrl}` : null;
+}
+
+function boundedLimit(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {
+    return undefined;
+  }
+  return value <= MAX_ADVERTISED_OUTPUT_TOKENS ? value : undefined;
+}
+
+function loadDiscoveredLimits(): DiscoveredLimits {
+  if (discoveredLimits) return discoveredLimits;
+  discoveredLimits = {};
+  try {
+    const raw = globalThis.localStorage?.getItem(DISCOVERED_LIMITS_STORAGE_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      for (const [key, models] of Object.entries(parsed)) {
+        if (!models || typeof models !== 'object' || Array.isArray(models)) continue;
+        const slot: Record<string, number> = {};
+        for (const [model, limit] of Object.entries(models)) {
+          const bounded = boundedLimit(limit);
+          if (bounded) slot[model] = bounded;
+        }
+        if (Object.keys(slot).length > 0) discoveredLimits[key] = slot;
+      }
+    }
+  } catch {
+    // Storage unavailable or corrupt: start empty, discovery refills it.
+  }
+  return discoveredLimits;
+}
+
+/**
+ * Record the output ceilings a provider advertised in its model catalogue.
+ * Replaces the whole slot for that protocol and base URL, so models the
+ * provider no longer lists (or no longer reports a limit for) are dropped.
+ */
+export function rememberDiscoveredOutputLimits(
+  endpoint: DiscoveryEndpoint,
+  models: ReadonlyArray<{ id: string; maxOutputTokens?: number | undefined }>,
+): void {
+  const key = endpointKey(endpoint);
+  if (!key) return;
+  const slot: Record<string, number> = {};
+  for (const model of models) {
+    const bounded = boundedLimit(model.maxOutputTokens);
+    if (model.id && bounded) slot[model.id] = bounded;
+  }
+  const limits = loadDiscoveredLimits();
+  if (Object.keys(slot).length > 0) {
+    limits[key] = slot;
+  } else if (limits[key]) {
+    delete limits[key];
+  } else {
+    return;
+  }
+  try {
+    globalThis.localStorage?.setItem(DISCOVERED_LIMITS_STORAGE_KEY, JSON.stringify(limits));
+  } catch {
+    // Best effort: the in-memory copy still applies for this session.
+  }
+}
+
+/** Test-only: forget the in-memory copy so the next read reloads storage. */
+export function resetDiscoveredOutputLimitsForTests(): void {
+  discoveredLimits = null;
+}
+
+function discoveredMaxTokens(
+  model: string,
+  endpoint: DiscoveryEndpoint | undefined,
+): number | undefined {
+  const key = endpointKey(endpoint);
+  return key ? loadDiscoveredLimits()[key]?.[model] : undefined;
+}
+
+export function modelMaxTokensDefault(model: string, endpoint?: DiscoveryEndpoint): number {
+  return (
+    OVERRIDES[model] ??
+    LITELLM_MODELS[model] ??
+    discoveredMaxTokens(model, endpoint) ??
+    FALLBACK_MAX_TOKENS
+  );
 }
 
 function isValidOverride(value: number | undefined): value is number {
@@ -93,10 +197,13 @@ function isValidOverride(value: number | undefined): value is number {
   );
 }
 
-export function effectiveMaxTokens(cfg: Pick<AppConfig, 'maxTokens' | 'model'>): number {
+export function effectiveMaxTokens(
+  cfg: Pick<AppConfig, 'maxTokens' | 'model'> &
+    Partial<Pick<AppConfig, 'apiProtocol' | 'baseUrl'>>,
+): number {
   // Out-of-range or non-integer overrides (stale localStorage, hand-edited
   // config, future schema drift) fall back to the model default rather
   // than silently shipping an invalid `max_tokens` upstream.
   if (isValidOverride(cfg.maxTokens)) return cfg.maxTokens;
-  return modelMaxTokensDefault(cfg.model);
+  return modelMaxTokensDefault(cfg.model, { protocol: cfg.apiProtocol, baseUrl: cfg.baseUrl });
 }
