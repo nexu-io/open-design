@@ -85,11 +85,11 @@ test('mount is absent by default and configuration pins a partition, algorithm a
   }
 });
 
-async function listenerConfig(t: TestContext) {
+async function listenerConfig(t: TestContext, verifier = config) {
   const dir = await mkdtemp(join(tmpdir(), 'design-listener-'));
   t.after(() => rm(dir, { recursive: true }));
   const file = join(dir, 'verifier.json');
-  await writeFile(file, JSON.stringify(config));
+  await writeFile(file, JSON.stringify(verifier));
   const env = { AUTH_MODE: 'oidc', DESIGN_PLATFORM_VERIFIER_FILE: file, DESIGN_PLATFORM_PORT: '4510',
     AMR_API_INTERNAL_URL: 'https://amr.test', OPENDESIGN_INTERNAL_API_TOKEN: randomToken(),
     REDIS_HOST: '127.0.0.1', DATABASE_URL: 'postgresql://127.0.0.1:1/unused' };
@@ -107,6 +107,22 @@ test('empty or blank mounted hosts stay on loopback and explicit hosts are trimm
   assert.equal(configure({}).host, '127.0.0.1');
   for (const host of ['', '  ', '\t']) assert.equal(configure({ DESIGN_PLATFORM_HOST: host }).host, '127.0.0.1');
   assert.equal(configure({ DESIGN_PLATFORM_HOST: ' ::1 ' }).host, '::1');
+});
+
+test('fixed Test binds the internal listener to its own verifier partition', async t => {
+  const options = { DESIGN_PLATFORM_HOST: '0.0.0.0', DESIGN_PLATFORM_PARTITION: 'fixed-test' };
+  const fixed = await listenerConfig(t, { partition: 'fixed-test', keys: config.keys });
+  assert.equal(fixed(options).boundary.origin, 'https://apps-test.powerformer.net');
+  assert.throws(() => fixed({ DESIGN_PLATFORM_HOST: options.DESIGN_PLATFORM_HOST }), /partition/);
+  assert.throws(() => fixed({ DESIGN_PLATFORM_PARTITION: 'shared-test' }), /partition/);
+  const shared = await listenerConfig(t, { partition: 'shared-test', keys: config.keys });
+  assert.throws(() => shared(options), /partition/);
+  assert.equal(shared({ ...options, DESIGN_PLATFORM_PARTITION: 'shared-test' }).boundary.origin,
+    'https://apps.open-design.powerformer.net');
+  const local = await listenerConfig(t);
+  assert.throws(() => local(options), /partition/);
+  assert.throws(() => local({ ...options, DESIGN_PLATFORM_PARTITION: 'local' }), /partition/);
+  assert.throws(() => configuredPlatform(options), /partition/);
 });
 
 test('mounted listener rejects collisions with default, custom and metrics ports', async t => {

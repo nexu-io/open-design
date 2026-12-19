@@ -88,7 +88,11 @@ export function platformBoundary(env: NodeJS.ProcessEnv, design: DesignRuntime,
 // or teach the standalone server to select an auth mode from a client header.
 export function configuredPlatform(env: NodeJS.ProcessEnv, design?: DesignRuntime, fetcher?: typeof fetch) {
   const file = env.DESIGN_PLATFORM_VERIFIER_FILE;
-  if (!file) return;
+  const partition = env.DESIGN_PLATFORM_PARTITION;
+  if (!file) {
+    if (partition !== undefined) throw new Error('Missing mounted Design partition verifier');
+    return;
+  }
   const port = Number(env.DESIGN_PLATFORM_PORT);
   const host = env.DESIGN_PLATFORM_HOST?.trim() || '127.0.0.1';
   if (!design || !isAbsolute(file) || !Number.isInteger(port) || port < 1 || port > 65535 ||
@@ -98,6 +102,10 @@ export function configuredPlatform(env: NodeJS.ProcessEnv, design?: DesignRuntim
   let config: PlatformConfig;
   try { config = JSON.parse(readFileSync(file, 'utf8')); }
   catch { throw new Error('Cannot read Design verification settings'); }
+  if (config?.partition !== (partition ?? 'local') ||
+      (config.partition === 'local' && host !== '127.0.0.1' && host !== '::1')) {
+    throw new Error('Invalid mounted Design partition or host');
+  }
   const options = { lazyConnect: true, connectTimeout: 3000, commandTimeout: 4000, maxRetriesPerRequest: 1,
     ...(env.REDIS_PASSWORD && { password: env.REDIS_PASSWORD }) };
   const redis = env.REDIS_URL ? new Redis(env.REDIS_URL, options)
