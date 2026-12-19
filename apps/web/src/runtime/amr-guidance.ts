@@ -152,6 +152,26 @@ export function amrConsoleUrlForProfile(
   return AMR_CONSOLE_URL_BY_PROFILE[normalized] ?? DEFAULT_AMR_RECHARGE_URL;
 }
 
+// A restored transcript may have been imported. Only open the canonical dashboard
+// of a known console, preserving the key workspace even across profile switches.
+export function restoredKeyRechargeUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !URL.canParse(value)) return undefined;
+  const url = new URL(value);
+  const workspace = url.searchParams.get('workspaceId');
+  if (!workspace?.trim() || url.username || url.password || url.hash) return undefined;
+  const consoles = Object.values(AMR_CONSOLE_URL_BY_PROFILE);
+  if (runtimeAmrConsoleOrigin) consoles.push(runtimeAmrConsoleOrigin + AMR_CONSOLE_PATH);
+  for (const consoleUrl of consoles) {
+    if (!URL.canParse(consoleUrl)) continue;
+    const target = new URL(consoleUrl);
+    target.search = '';
+    target.searchParams.set('workspaceId', workspace);
+    target.searchParams.set('billing', 'recharge');
+    if (target.href === value) return value;
+  }
+  return undefined;
+}
+
 /** The referral surface shares the selected console's origin, basename, and query. */
 export function amrReferralUrlForProfile(profile: string | null | undefined, expectedAppUserId?: string): string {
   const url = new URL(amrConsoleUrlForProfile(profile));

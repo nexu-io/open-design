@@ -1075,6 +1075,13 @@ export interface WorkspaceBillingPreflight {
   funding: 'coding_plan' | 'wallet' | 'gateway';
   /** Fresh read-only feedback. Never use this to cancel an already running task. */
   fundingCheck?: 'available' | 'insufficient' | 'unknown';
+  apiWalletEnabled?: boolean;
+  taskCheck?: 'ready' | 'requires_recovery' | 'insufficient' | 'model_denied' | 'task_limit' | 'unknown';
+  billingAction?: {
+    reason: 'first_recharge_required' | 'insufficient_balance' | 'model_funding_unavailable';
+    primaryAction?: 'upgrade' | 'recharge';
+    rechargeUrl?: string;
+  };
   codingPlan: {
     workspaceId: string;
     generatedAt: string;

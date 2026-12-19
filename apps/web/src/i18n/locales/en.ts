@@ -154,6 +154,8 @@ export const en: Dict = {
   'chat.amrError.authMessage': 'Your OpenDesign Cloud account isn\'t authorized yet. Authorize it and this run retries automatically.',
   'chat.amrError.balanceMessage': 'Your OpenDesign Cloud allowance has run out. Top up to keep this run going.',
   'chat.amrError.authorizeCta': 'Authorize & retry',
+  'chat.amrBalanceGate.modelFunding': "The current model has no available allowance.",
+  'chat.velaKeyBillingReturn': 'Open billing in the workspace that owns this API key. Once the top-up arrives, retry with the same key.',
   'chat.amrError.rechargeCta': 'Top up',
   "chat.amrConcurrencyCard.available": "Available concurrency",
   "chat.amrConcurrencyCard.full": "Full",

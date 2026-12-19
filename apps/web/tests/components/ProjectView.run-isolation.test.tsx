@@ -107,6 +107,10 @@ function stubAuthoritativePersonalWorkspaceBalance(balanceUsd: string): void {
   const observedAt = '2026-07-26T00:00:00.000Z';
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(String(input), 'http://localhost');
+    if (url.pathname === '/api/workspace/billing/preflight') {
+      // This legacy balance fixture leaves model admission to Vela.
+      return new Response(null, { status: 404 });
+    }
     if (url.pathname !== '/api/workspace/billing') {
       throw new Error(`Unexpected fetch: ${String(input)}`);
     }
@@ -3112,6 +3116,35 @@ describe('ProjectView conversation run isolation', () => {
         expect.objectContaining({ role: 'user', content: 'hello from b' }),
       ]),
     }));
+  });
+
+  it('retains a queued AMR send after a preflight notice until an explicit retry', async () => {
+    conversationAMessages = [];
+    const key = 'od:chat-queued-sends:project-1:v1';
+    const item = { id: 'pending', conversationId: 'conv-a', prompt: 'keep this prompt',
+      attachments: [], commentAttachments: [], createdAt: 1 };
+    window.localStorage.setItem(key, JSON.stringify([item]));
+    const originalFetch = globalThis.fetch;
+    let reads = 0;
+    invalidateAmrFundingFeedback();
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), 'http://localhost');
+      if (url.pathname === '/api/workspace/billing/preflight' && ++reads === 1) {
+        return Promise.resolve(new Response('{}', { status: 503 }));
+      }
+      return originalFetch(input, init);
+    }));
+    const agents: AgentInfo[] = [{ id: 'amr', name: 'AMR', bin: 'amr', available: true,
+      models: [{ id: 'glm-5', label: 'GLM 5' }] }];
+    renderProjectView({ ...config, agentId: 'amr' }, project, agents);
+    await waitFor(() => expect(reads).toBeGreaterThan(0));
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem(key) ?? '[]'))
+      .toEqual([expect.objectContaining({ ...item, manualStartOnly: true })]));
+    expect(reads).toBe(1);
+    expect(streamViaDaemon).not.toHaveBeenCalled();
+    expect(screen.getByTestId('user-messages').textContent).not.toContain(item.prompt);
+    fireEvent.click(await screen.findByTestId('send-queued-0'));
+    await waitFor(() => expect(streamViaDaemon).toHaveBeenCalledTimes(1));
   });
 
   it.each(['available', 'insufficient'] as const)(

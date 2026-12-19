@@ -1341,7 +1341,7 @@ test('[P0] retrying a failed run does not duplicate the original user message', 
 
   const projectId = `retry-dedup-${crypto.randomUUID()}`;
   await createProjectViaApi(page, projectId, 'Retry dedup restore', {
-    accountBalanceUsd: '20.00', accountCredits: 2_000, accountPlan: 'plus',
+    accountBalanceUsd: '20.00', accountCredits: 2_000, accountPlan: 'plus', fundingCheck: 'available',
   });
   await gotoProject(page, projectId);
   await expect.poll(async () => page.evaluate((key) => {

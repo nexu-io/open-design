@@ -1,3 +1,4 @@
+import { keyRechargeFromError, type KeyRecharge } from '@open-design/contracts';
 import type { ChatMessage } from '../types';
 import type {
   RunFailureAction,
@@ -6,6 +7,7 @@ import type {
 } from '@open-design/contracts';
 
 export interface RunFailureClassificationFields {
+  keyRecharge?: KeyRecharge;
   failureCategory?: RunFailureCategory | null;
   failureDetail?: RunFailureDetail | null;
   /** The daemon's verdict on the same failure: the action it recommends, and
@@ -28,17 +30,21 @@ export function runFailureFieldsFromError(
   err: unknown,
 ): RunFailureClassificationFields | undefined {
   const e = err as {
+    code?: unknown;
+    details?: unknown;
     failureCategory?: RunFailureCategory | null;
     failureDetail?: RunFailureDetail | null;
     failureAction?: RunFailureAction | null;
     retryable?: boolean | null;
   } | null;
   if (!e) return undefined;
+  const keyRecharge = keyRechargeFromError(e);
   const retryable = typeof e.retryable === 'boolean' ? e.retryable : undefined;
-  if (!e.failureCategory && !e.failureDetail && !e.failureAction && retryable === undefined) {
+  if (!keyRecharge && !e.failureCategory && !e.failureDetail && !e.failureAction && retryable === undefined) {
     return undefined;
   }
   return {
+    ...(keyRecharge ? { keyRecharge } : {}),
     ...(e.failureCategory ? { failureCategory: e.failureCategory } : {}),
     ...(e.failureDetail ? { failureDetail: e.failureDetail } : {}),
     ...(e.failureAction ? { failureAction: e.failureAction } : {}),
@@ -84,6 +90,7 @@ export function appendErrorStatusEvent(
       ...(failure?.failureAction ? { failureAction: failure.failureAction } : {}),
       ...(typeof failure?.retryable === 'boolean' ? { retryable: failure.retryable } : {}),
       ...(tail ? { stderrTail: tail } : {}),
+      ...(failure?.keyRecharge ? { keyRecharge: failure.keyRecharge } : {}),
     };
     if (JSON.stringify(merged) === JSON.stringify(last)) return message;
     const nextEvents = events.slice();
@@ -104,6 +111,7 @@ export function appendErrorStatusEvent(
         ...(failure?.failureAction ? { failureAction: failure.failureAction } : {}),
         ...(typeof failure?.retryable === 'boolean' ? { retryable: failure.retryable } : {}),
         ...(tail ? { stderrTail: tail } : {}),
+        ...(failure?.keyRecharge ? { keyRecharge: failure.keyRecharge } : {}),
       },
     ],
   };

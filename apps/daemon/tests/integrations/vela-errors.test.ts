@@ -1,3 +1,4 @@
+import { runSseEventToPersistedAgentEvent } from '../../src/runtimes/chat-run-messages.js';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -6,6 +7,7 @@ import {
   classifyAmrAccountFailure,
   classifyAmrAccountFailureDetails,
   classifyAmrAccountFailureSignal,
+  velaKeyBalanceError,
 } from '../../src/integrations/vela-errors.js';
 
 describe('AMR account failure classification', () => {
@@ -75,6 +77,19 @@ describe('AMR account failure classification', () => {
       code: 'AMR_INSUFFICIENT_BALANCE',
       action: 'recharge',
       actionUrl: DEFAULT_AMR_RECHARGE_URL,
+    });
+  });
+
+  it('keeps the reason, destination and original message of a Vela wallet rejection', () => {
+    const rechargeUrl = 'https://open-design.ai/cloud/dashboard?billing=recharge&workspaceId=ws1';
+    const message = 'This model requires an API top-up. Retry with the same key.';
+    const failure = classifyAmrAccountFailureSignal({
+      details: { code: 'insufficient_balance', statusCode: 402, billingReason: 'model_funding_unavailable', rechargeUrl },
+      errorMessage: message,
+    });
+    expect(failure?.message).toBe(message);
+    expect(amrAccountFailureDetails(failure!)).toMatchObject({
+      status: 402, billingReason: 'model_funding_unavailable', rechargeUrl,
     });
   });
 
@@ -457,5 +472,64 @@ describe('AMR account failure classification', () => {
     ]) {
       expect(classifyAmrAccountFailure(text)).toBeNull();
     }
+  });
+});
+
+
+describe('manual Vela Key billing response', () => {
+  const link = 'https://amr-link.open-design.ai/v1';
+  const target = 'https://open-design.ai/cloud/dashboard?workspaceId=key-workspace&billing=recharge';
+  const message = 'Recharge the workspace belonging to this key.';
+  const frame = (rechargeUrl?: string, workspaceId?: string, errorMessage = message) => JSON.stringify({
+    type: 'error',
+    error: { name: 'APIError', data: {
+      statusCode: 402,
+      responseBody: JSON.stringify({ error: { code: 'insufficient_balance', message: errorMessage,
+        details: { billing_reason: 'insufficient_balance', recharge_url: rechargeUrl, workspace_id: workspaceId } } }),
+    } },
+  });
+
+  it('persists only the validated recharge action for a manual key failure', () => {
+    for (const url of [target, 'https://example.org/dashboard?workspaceId=key-workspace&billing=recharge']) {
+      const wallet = velaKeyBalanceError(link, frame(url, 'key-workspace'));
+      const code = 'AMR_INSUFFICIENT_BALANCE';
+      expect(runSseEventToPersistedAgentEvent('error', { error: { code, ...wallet } })).toEqual({
+        kind: 'status', label: 'error', code, detail: message, keyRecharge: url === target ? { url } : {},
+      });
+    }
+  });
+
+  it('uses the key endpoint and its workspace when the desktop is set to test', () => {
+    vi.stubEnv('OPEN_DESIGN_AMR_PROFILE', 'test');
+    try {
+      expect(velaKeyBalanceError(link, frame(target, 'key-workspace'))).toEqual({
+        message, details: { kind: 'vela_key_balance', status: 402,
+          billingReason: 'insufficient_balance', rechargeUrl: target },
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it.each([undefined, 'https://example.org/cloud/dashboard?workspaceId=a&billing=recharge'])(
+    'retains the original message without offering a missing or foreign destination', (url) => {
+      const result = velaKeyBalanceError(link, frame(url, 'key-workspace'));
+      expect(result?.message).toBe(message);
+      expect(result?.details).not.toHaveProperty('rechargeUrl');
+    },
+  );
+
+  it.each([
+    [target, undefined],
+    [target, 'another-workspace'],
+    [`${target}&workspaceId=another-workspace`, 'key-workspace'],
+  ])('keeps the 402 guidance without an unverified workspace action', (url, workspaceId) => {
+    expect(velaKeyBalanceError(link, frame(url, workspaceId, `${message} ${url}`))).toEqual({
+      message, details: { kind: 'vela_key_balance', status: 402, billingReason: 'insufficient_balance' },
+    });
+  });
+
+  it('preserves the existing third-party error path even for an identical response body', () => {
+    expect(velaKeyBalanceError('https://api.example.org/v1', frame(target, 'key-workspace'))).toBeNull();
   });
 });

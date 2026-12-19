@@ -135,17 +135,22 @@ describe('D0 gen53 / client VIEW-015 and RUN-003 current Home funding', () => {
 
 describe('client RUN-003 parallel authoritative Home reads', () => {
   it.each([
+    'wallet ready ignores full',
+    'wallet recovering ignores full',
     'full with pending funding',
     'full with rejected funding',
     'counter failure keeps authoritative funding',
     'counter rejection keeps authoritative funding',
     'available starts once',
+    'legacy unsupported starts once',
+    'service unavailable keeps the draft',
     'insufficient keeps the draft',
     'workspace changes before the counter resolves',
     'model changes before the counter resolves',
     'account changes before the counter resolves',
   ] as const)('%s', async (scenario) => {
     const a = context(`parallel-A-${scenario}`), b = context(`parallel-B-${scenario}`);
+    const wallet = scenario.startsWith('wallet');
     const counter = deferred<Response>();
     let rejectFunding!: (reason: Error) => void;
     let resolveFunding!: (value: Response) => void;
@@ -159,7 +164,9 @@ describe('client RUN-003 parallel authoritative Home reads', () => {
       if (url.includes('/billing/preflight?')) {
         if (sent) { sendFundingReads++; return funding; }
         backgroundReads++;
-        return response({ preflight: preflight(a, 'available', '100') });
+        return response({ preflight: { ...preflight(a, 'available', '100'),
+          ...(wallet ? { apiWalletEnabled: true, taskCheck: 'ready' } : {}),
+        } });
       }
       if (url.includes('/api/workspace/billing?')) return response({ summary: null,
         workspaceBalance: { workspaceId: current.workspaceId, workspaceMemberId: current.workspaceMemberId,
@@ -197,8 +204,8 @@ describe('client RUN-003 parallel authoritative Home reads', () => {
       else await act(async () => counter.resolve(scenario === 'counter failure keeps authoritative funding'
         ? new Response('{}', { status: 503 })
         : response({ requestConcurrencyHint: { workspaceId: a.workspaceId,
-          workspaceMemberId: a.workspaceMemberId, status: isFull ? 'full' : 'available',
-          running: isFull ? 10 : 0, limit: 10, observedAt: new Date().toISOString() } })));
+          workspaceMemberId: a.workspaceMemberId, status: isFull || wallet ? 'full' : 'available',
+          running: isFull || wallet ? 10 : 0, limit: 10, observedAt: new Date().toISOString() } })));
       if (isFull) {
         // A slow/hung/failed funds read must not delay an authoritative full
         // counter, and its late completion cannot create a project or send.
@@ -210,10 +217,18 @@ describe('client RUN-003 parallel authoritative Home reads', () => {
         });
         expect(begin).not.toHaveBeenCalled(); expect(create).not.toHaveBeenCalled();
       } else {
-        await act(async () => resolveFunding(response({ preflight: preflight(a,
-          scenario === 'insufficient keeps the draft' ? 'insufficient' : 'available',
-          scenario === 'insufficient keeps the draft' ? '0' : '100') })));
-        if (scenario === 'available starts once' || scenario === 'counter failure keeps authoritative funding' || scenario === 'counter rejection keeps authoritative funding') {
+        if (wallet) expect(screen.queryByTestId('amr-concurrency-dialog')).toBeNull();
+        const fundingResponse = scenario === 'legacy unsupported starts once'
+          ? Response.json({ error: 'billing_preflight_unsupported' }, { status: 404 })
+          : scenario === 'service unavailable keeps the draft'
+            ? Response.json({ error: 'billing_preflight_unavailable' }, { status: 503 })
+            : response({ preflight: {
+                ...preflight(a, wallet || scenario === 'insufficient keeps the draft' ? 'insufficient' : 'available',
+                  scenario === 'insufficient keeps the draft' ? '0' : '100'),
+                ...(wallet ? { apiWalletEnabled: true, taskCheck: scenario === 'wallet ready ignores full' ? 'ready' : 'requires_recovery' } : {}),
+              } });
+        await act(async () => resolveFunding(fundingResponse));
+        if (wallet || scenario.endsWith('starts once') || scenario === 'counter failure keeps authoritative funding' || scenario === 'counter rejection keeps authoritative funding') {
           await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
           expect(begin).toHaveBeenCalledTimes(1);
         } else {

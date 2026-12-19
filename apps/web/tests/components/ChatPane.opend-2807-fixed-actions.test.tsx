@@ -5,6 +5,7 @@
 import {cleanup,fireEvent,render,screen,within} from '@testing-library/react';
 import {forwardRef,type ComponentProps} from 'react';
 import {afterEach,describe,expect,it,vi} from 'vitest';
+import { appendErrorStatusEvent, runFailureFieldsFromError } from '../../src/runtime/chat-events';
 import {ChatPane} from '../../src/components/ChatPane';
 import {zhCN} from '../../src/i18n/locales/zh-CN';
 import type {AgentEvent,AppConfig,ChatMessage} from '../../src/types';
@@ -98,4 +99,56 @@ describe('OPEND-2807 fixed actions override the old recovery ladder',()=>{
   expect(screen.getByTestId('assistant-role')).toBeTruthy();expect(screen.getByText('运行失败')).toBeTruthy();
   expect(message).toEqual(before);
  });
+});
+
+it.each([
+  ['https://open-design.ai/cloud/dashboard?workspaceId=key-workspace&billing=recharge', true],
+  ['https://example.org/cloud/dashboard?workspaceId=key-workspace&billing=recharge', false],
+  [undefined, false],
+] as const)('restores only trusted manual-key recharge actions after reload (%s)', (rechargeUrl, linked) => {
+  const code = 'AMR_INSUFFICIENT_BALANCE';
+  const detail = 'Payment required';
+  const message = failedTurn('byok-opencode', errorEvent({ code, detail }));
+  const failure = runFailureFieldsFromError({ code, details: { kind: 'vela_key_balance', status: 402, rechargeUrl } });
+  const restored = JSON.parse(JSON.stringify(appendErrorStatusEvent(message, detail, code, failure)));
+  expect(restored.events).toHaveLength(message.events!.length);
+  renderPane(restored);
+  const card = within(screen.getByTestId('chat-run-error-card'));
+  expect(card.getByText(/Payment required/)).toBeVisible();
+  expect(card.getByText(/API 密钥所属工作区/)).toBeVisible();
+  expect(Boolean(card.queryByRole('button', { name: '充值' }))).toBe(linked);
+  expect(card.queryByRole('button', { name: '切换到 OpenDesign Cloud' })).toBeNull();
+});
+
+it.each([true, false])('keeps manual Vela key recovery in the original workspace (link present %s)', async (withLink) => {
+  const message = failedTurn('byok-opencode', errorEvent({ code: 'AMR_INSUFFICIENT_BALANCE' }));
+  const url = 'https://open-design.ai/cloud/dashboard?workspaceId=key-workspace&billing=recharge';
+  const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ ok: true }));
+  try {
+    renderPane(message, { error: 'Payment required', errorSourceAssistantId: message.id, keyRecharge: withLink ? { url } : {} });
+    const card = within(screen.getByTestId('chat-run-error-card'));
+    expect(card.getByText(/Payment required/)).toBeVisible();
+    expect(card.getByText(/API 密钥所属工作区/)).toBeVisible();
+    expect(card.queryByRole('button', { name: '切换到 OpenDesign Cloud' })).toBeNull();
+    if (withLink) {
+      fireEvent.click(card.getByRole('button', { name: '充值' }));
+      await vi.waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/system/open-external',
+        expect.objectContaining({ body: JSON.stringify({ url }) })));
+      expect(fetcher.mock.calls.map(([path]) => String(path))).not.toContain('/api/amr/web-intent');
+    } else {
+      expect(card.queryByRole('button', { name: '充值' })).toBeNull();
+    }
+  } finally {
+    fetcher.mockRestore();
+  }
+});
+
+it('shows a third-party payment message without a Vela recharge action', () => {
+  const message = failedTurn('byok-opencode', errorEvent({
+    code: 'PROVIDER_PAYMENT_REQUIRED', detail: 'Add credits in the provider console.', retryable: false,
+  }));
+  renderPane(message, { error: 'Add credits in the provider console.', errorSourceAssistantId: message.id });
+  const card = within(screen.getByTestId('chat-run-error-card'));
+  expect(card.getByText('Add credits in the provider console.')).toBeVisible();
+  expect(card.queryByRole('button', { name: '充值' })).toBeNull();
 });
