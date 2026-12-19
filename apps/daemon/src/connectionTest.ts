@@ -938,6 +938,54 @@ function smokeFailureDetail(sample: string): string {
     : 'Provider returned a 2xx response without assistant text';
 }
 
+// An Anthropic `/v1/messages` turn is only a real completion when its
+// `content` array carries at least one block with renderable payload — a
+// non-empty `text` or `thinking` string, or a structured tool block. An
+// empty array, or blocks whose text/thinking is blank, is the contentless
+// turn described in issue #9470: the upstream returns `stop_reason: end_turn`
+// and bills `output_tokens` while handing the agent nothing, which then
+// stalls or aborts mid-task. We detect that shape so the connection test can
+// report it as an upstream failure instead of a false "valid completion".
+function hasRenderableAnthropicBlock(content: readonly unknown[]): boolean {
+  return content.some((block) => {
+    if (!block || typeof block !== 'object') return false;
+    const b = block as {
+      type?: unknown;
+      text?: unknown;
+      thinking?: unknown;
+      signature?: unknown;
+      data?: unknown;
+    };
+    if (b.type === 'text') {
+      return typeof b.text === 'string' && b.text.trim().length > 0;
+    }
+    if (b.type === 'thinking') {
+      // A visible thinking block carries non-empty text. When the probe hits
+      // its `max_tokens` cap mid-reasoning, Anthropic can instead return a
+      // *signed* thinking block: an empty `thinking` string plus a non-empty
+      // `signature` that lets the reasoning resume. That is a genuine, billed
+      // turn — not the empty-turn defect #9470 is about — so accept either the
+      // visible text or the signature.
+      if (typeof b.thinking === 'string' && b.thinking.trim().length > 0) return true;
+      return typeof b.signature === 'string' && b.signature.length > 0;
+    }
+    if (b.type === 'redacted_thinking') {
+      // Encrypted reasoning the API emits when it withholds the thinking text
+      // (e.g. a safety flag). The opaque `data` payload is the real, billed
+      // output, so its presence means the turn produced content.
+      return typeof b.data === 'string' && b.data.length > 0;
+    }
+    // tool_use / server_tool_use / tool_result blocks are genuine output
+    // even without assistant text — their presence means the turn was not
+    // the empty, billed turn #9470 is about.
+    return (
+      b.type === 'tool_use'
+      || b.type === 'server_tool_use'
+      || b.type === 'tool_result'
+    );
+  });
+}
+
 function inspectProviderCompletion(
   protocol: ConnectionTestProtocol,
   data: unknown,
@@ -978,9 +1026,59 @@ function inspectProviderCompletion(
   }
 
   if (protocol === 'anthropic') {
+    const content = (obj as { content?: unknown }).content;
+    const stopReason =
+      typeof (obj as { stop_reason?: unknown }).stop_reason === 'string'
+        ? (obj as { stop_reason: string }).stop_reason
+        : '';
+    // `stop_reason: "refusal"` with an empty content array is a documented,
+    // deliberate response: the endpoint reached the model, authenticated, and
+    // the model declined this specific prompt. That proves the configuration
+    // works, so it must NOT be mistaken for the silent empty-turn defect
+    // (#9470) and reported as an upstream failure. Surface the refusal and let
+    // the test pass. Checked before the empty-content branch because a refusal
+    // legitimately carries no content blocks.
+    if (stopReason === 'refusal') {
+      return {
+        valid: true,
+        sample: 'model declined the smoke prompt (stop_reason: refusal)',
+      };
+    }
+    // A 200 whose content array holds no renderable block is the silent
+    // empty-turn defect from issue #9470 — the upstream billed a turn it
+    // never produced. Capacity/upstream faults should surface as 5xx, so we
+    // treat this signature as an upstream failure rather than reporting a
+    // false green here.
+    if (Array.isArray(content) && !hasRenderableAnthropicBlock(content)) {
+      // Only assert a charge when the response carries billing evidence.
+      // A 200 with no `usage` field (or no positive `output_tokens`) is still
+      // the empty-turn defect, but claiming output tokens were billed without
+      // the provider reporting any would be unfounded (#9470 QA).
+      const usage = (obj as { usage?: unknown }).usage;
+      const billedOutputTokens =
+        usage && typeof usage === 'object'
+          ? (usage as { output_tokens?: unknown }).output_tokens
+          : undefined;
+      const hasBillingEvidence =
+        typeof billedOutputTokens === 'number' && billedOutputTokens > 0;
+      // Describe what the provider actually sent: an empty array, or blocks
+      // that carry nothing renderable (e.g. a single blank text block).
+      const received =
+        content.length === 0
+          ? 'an empty content array'
+          : 'only blank content blocks (no usable content)';
+      const detail = hasBillingEvidence
+        ? `Provider returned HTTP 200 with ${received} — the upstream produced a contentless turn; the provider reported ${billedOutputTokens} output tokens. Treating as an upstream failure; retry or switch models.`
+        : `Provider returned HTTP 200 with ${received} — the upstream produced a contentless turn. Treating as an upstream failure; retry or switch models.`;
+      return {
+        valid: false,
+        kind: 'upstream_unavailable',
+        detail,
+      };
+    }
     return {
       valid:
-        Array.isArray((obj as { content?: unknown }).content) ||
+        Array.isArray(content) ||
         typeof (obj as { stop_reason?: unknown }).stop_reason === 'string',
       sample: 'valid completion',
     };
