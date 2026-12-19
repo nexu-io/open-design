@@ -2101,6 +2101,166 @@ describe('Vela CLI team-project catalog adapter', () => {
     ]);
   });
 
+  it('fails closed when remove prints JSON in a non-object shape', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const cases: string[] = [
+      '[{"error":"forbidden"}]',
+      '[]',
+      '[{"ok":true}]',
+      '[{"project":null}]',
+      'null',
+    ];
+
+    for (const stdout of cases) {
+      const calls: string[][] = [];
+      const catalog = createVelaCliTeamProjectCatalog({
+        supportsTeamProjects: () => true,
+        run: async (args) => {
+          calls.push(args);
+          return stdout;
+        },
+      });
+
+      // A printed array or scalar is an answer, not silence, so it neither
+      // succeeds nor triggers the confirmation reads.
+      await expect(catalog.remove('p1', principal)).rejects.toThrow(
+        'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
+      );
+      expect(calls).toEqual([['remove', 'p1']]);
+    }
+  });
+
+  it('lets the raw list decide when get answers with an array', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const calls: string[][] = [];
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        calls.push(args);
+        if (args[0] === 'remove') return JSON.stringify({ ok: true, project: null });
+        if (args[0] === 'get') return '[{"projectId":"p1"}]';
+        return JSON.stringify({
+          workspaceId: 'team-1',
+          projects: [{ projectId: 'p1', workspaceId: 'team-1' }],
+        });
+      },
+    });
+
+    await expect(catalog.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE',
+    );
+    expect(calls.map((args) => args[0])).toEqual(['remove', 'get', 'list']);
+  });
+
+  it('ignores pino info-level and unknown string-level log records', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const info = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        if (args[0] === 'remove') {
+          return '{"level":30,"message":"starting"}\n{"ok":true,"project":null}\n';
+        }
+        if (args[0] === 'get') return JSON.stringify({ projectId: 'p1', workspaceId: 'team-1' });
+        throw new Error('network unreachable');
+      },
+    });
+    const calls: string[][] = [];
+    const notice = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        calls.push(args);
+        return '{"level":"notice","ok":false,"message":"advisory"}\n'
+          + '{"ok":true,"project":{"projectId":"p1"}}\n';
+      },
+    });
+
+    // The info line is a log record; the surviving null still confirms.
+    await expect(info.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE',
+    );
+    // An unknown string level is still a log record, so its `ok:false` cannot
+    // veto the real success answer.
+    await expect(notice.remove('p1', principal)).resolves.toBeUndefined();
+    expect(calls).toEqual([['remove', 'p1']]);
+  });
+
+  it('tolerates a get row without workspaceId as an older CLI build', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const calls: string[][] = [];
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        calls.push(args);
+        if (args[0] === 'remove') return JSON.stringify({ ok: true, project: null });
+        if (args[0] === 'get') return JSON.stringify({ projectId: 'p1' });
+        throw new Error('network unreachable');
+      },
+    });
+
+    await expect(catalog.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE',
+    );
+    expect(calls.map((args) => args[0])).toEqual(['remove', 'get']);
+  });
+
+  it('extracts only complete top-level objects from noisy output', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const cases: Array<{ stdout: string; expected: string }> = [
+      {
+        // Braces inside a string must not change the nesting depth.
+        stdout: 'removed p1\n{"ok":true,"project":null,"message":"braces { } and } here"}\n',
+        expected: 'TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE',
+      },
+      {
+        // Escaped quotes must not end the string early.
+        stdout: 'removed p1\n{"ok":true,"project":null,"message":"say \\"{ok:true}\\""}\n',
+        expected: 'TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE',
+      },
+      {
+        // A nested object inside a diagnostic is never promoted.
+        stdout: '{"level":"warn","meta":{"project":null}}\n{"ok":true,"project":null}\n',
+        expected: 'TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE',
+      },
+    ];
+
+    for (const { stdout, expected } of cases) {
+      const catalog = createVelaCliTeamProjectCatalog({
+        supportsTeamProjects: () => true,
+        run: async (args) => {
+          if (args[0] === 'remove') return stdout;
+          if (args[0] === 'get') return JSON.stringify({ projectId: 'p1', workspaceId: 'team-1' });
+          throw new Error('network unreachable');
+        },
+      });
+      await expect(catalog.remove('p1', principal)).rejects.toThrow(expected);
+    }
+  });
+
   it('keeps Vela workspace context authoritative over legacy transport flags', () => {
     expect(shouldUseVelaCliTeamProjectCatalog({
       OD_WORKSPACE_CONTEXT_SOURCE: 'vela',

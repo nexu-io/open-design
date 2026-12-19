@@ -219,6 +219,8 @@ export function createVelaCliTeamProjectCatalog(
       return null;
     }
     if (payload.ok === false) return null;
+    // Older CLI builds omit `workspaceId`; the command is workspace-scoped, so
+    // only a populated, different value is a mismatch.
     if (payload.workspaceId !== undefined && payload.workspaceId !== resolvedWorkspaceId) {
       return null;
     }
@@ -282,6 +284,9 @@ export function createVelaCliTeamProjectCatalog(
           projectId,
           '--json',
         ], resolvedWorkspaceId);
+        // A missing `workspaceId` is an older CLI build, not a foreign row:
+        // the command is already workspace-scoped, so it is tolerated. Only a
+        // populated, different value is a mismatch.
         if (payload.workspaceId !== undefined && payload.workspaceId !== resolvedWorkspaceId) {
           throw new Error('incomplete team project catalog: workspace mismatch');
         }
@@ -330,7 +335,7 @@ export function createVelaCliTeamProjectCatalog(
       // this guard exists for; an absent row is idempotent success. Anything
       // the read cannot settle becomes a retryable unverified error instead of
       // a false success or a false permanent failure (#9418).
-      const payload = parseCatalogJson(stdout);
+      const { verdict: payload, nonObjectJson } = readCatalogJsonVerdict(stdout);
       const verdict = payload !== null
         && (Object.prototype.hasOwnProperty.call(payload, 'project')
           || Object.prototype.hasOwnProperty.call(payload, 'ok'))
@@ -338,9 +343,12 @@ export function createVelaCliTeamProjectCatalog(
         : null;
       if (!verdict) {
         // JSON-looking output that carries no verdict (or cannot be parsed) is
-        // not proof of success. Plain text or empty output keeps the pre-guard
-        // legacy behavior.
-        if (looksLikeCatalogJson(stdout)) throw new Error('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED');
+        // not proof of success. JSON in an unsupported shape (a top-level
+        // array or scalar) is a printed answer too, so it fails closed. Plain
+        // text or empty output keeps the pre-guard legacy behavior.
+        if (nonObjectJson || looksLikeCatalogJson(stdout)) {
+          throw new Error('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED');
+        }
         return;
       }
       // An explicit failure answer is never success, even when it also carries
@@ -663,21 +671,19 @@ function toVelaSyncState(value: string): VelaTeamProjectSyncState {
   return 'pending_upload';
 }
 
-const DIAGNOSTIC_LEVELS = new Set(['warn', 'warning', 'error', 'debug', 'info']);
-/** pino-style numeric levels: 40 warn, 50 error, 60 fatal. */
-const DIAGNOSTIC_LEVEL_MIN = 40;
+/** pino-style numeric levels: 10 trace, 20 debug, 30 info, 40 warn, 50 error. */
+const DIAGNOSTIC_LEVEL_MIN = 10;
 
 /**
  * A diagnostic envelope (`{"level":"warn",...}`) may repeat or contradict the
- * verdict fields; it is not the result and must not be read as one. String
- * levels are matched case-insensitively and tolerate surrounding whitespace;
- * numeric pino levels at warn and above (>= 40) are diagnostics too.
+ * verdict fields; it is not the result and must not be read as one. Any string
+ * level (matched case-insensitively, surrounding whitespace ignored) or any
+ * finite numeric level marks a log record, so `"notice"`, `30`, and `40` are
+ * all diagnostics. A catalog verdict carries `ok`/`project`, never a severity.
  */
 function isDiagnosticRecord(record: Record<string, unknown>): boolean {
   const { level } = record;
-  if (typeof level === 'string') {
-    return DIAGNOSTIC_LEVELS.has(level.trim().toLowerCase());
-  }
+  if (typeof level === 'string') return true;
   return typeof level === 'number' && Number.isFinite(level) && level >= DIAGNOSTIC_LEVEL_MIN;
 }
 
@@ -697,9 +703,28 @@ function isDiagnosticRecord(record: Record<string, unknown>): boolean {
  * collapsing into success.
  */
 function parseCatalogJson(stdout: string): Record<string, unknown> | null {
+  return readCatalogJsonVerdict(stdout).verdict;
+}
+
+/**
+ * Read one command's stdout as a verdict, keeping "no JSON at all" apart from
+ * "JSON in a shape a catalog answer never takes" (a top-level array, a string,
+ * a number, `null`). The caller must not treat the second case as legacy
+ * success: `[{"error":"forbidden"}]` is a printed answer, not silence.
+ */
+function readCatalogJsonVerdict(stdout: string): {
+  verdict: Record<string, unknown> | null;
+  nonObjectJson: boolean;
+} {
   const trimmed = stdout.trim();
-  if (!trimmed) return null;
-  const records = readCatalogJsonRecords(trimmed);
+  if (!trimmed) return { verdict: null, nonObjectJson: false };
+  const { records, nonObjectJson } = readCatalogJsonRecords(trimmed);
+  return { verdict: parseCatalogRecords(records), nonObjectJson };
+}
+
+function parseCatalogRecords(
+  records: Record<string, unknown>[],
+): Record<string, unknown> | null {
   const has = (record: Record<string, unknown>, key: string) =>
     Object.prototype.hasOwnProperty.call(record, key);
   const verdicts = records.filter((record) => !isDiagnosticRecord(record));
@@ -735,18 +760,23 @@ function parseCatalogJson(stdout: string): Record<string, unknown> | null {
  * promoting a nested `project`. Diagnostics are filtered later, so a trailing
  * JSON warning object is still handled there.
  */
-function readCatalogJsonRecords(trimmed: string): Record<string, unknown>[] {
+function readCatalogJsonRecords(trimmed: string): {
+  records: Record<string, unknown>[];
+  nonObjectJson: boolean;
+} {
   const whole = parseJsonValue(trimmed);
   if (whole.parsed) {
     const record = recordObject(whole.value);
-    return record ? [record] : [];
+    // A top-level array or scalar is JSON, but never a catalog answer: report
+    // it so the caller fails closed instead of falling back to legacy success.
+    return { records: record ? [record] : [], nonObjectJson: record === null };
   }
   const records: Record<string, unknown>[] = [];
   for (const candidate of scanTopLevelJsonObjects(trimmed)) {
     const record = parseCatalogRecord(candidate);
     if (record) records.push(record);
   }
-  return records;
+  return { records, nonObjectJson: false };
 }
 
 function parseJsonValue(text: string): { parsed: boolean; value: unknown } {
