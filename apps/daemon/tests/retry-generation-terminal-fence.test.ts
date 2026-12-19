@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const spawnState = vi.hoisted(() => ({
   target: '',
   targetSpawnCount: 0,
+  closeFirstAttempt: null as (() => void) | null,
   staleCloseAfterRetrySpawn: false,
 }));
 
@@ -27,23 +28,31 @@ vi.mock('node:child_process', async (importOriginal) => {
 
       spawnState.targetSpawnCount += 1;
       if (spawnState.targetSpawnCount > 1) {
-        return actual.spawn(command, args, options);
+        const retry = actual.spawn(command, args, options);
+        // A fixed delay can expire during retry preparation on a busy runner.
+        // Emit the old close only after the replacement process has spawned.
+        if (spawnState.closeFirstAttempt) retry.once('spawn', spawnState.closeFirstAttempt);
+        return retry;
       }
 
       const child = new EventEmitter() as EventEmitterType & {
         pid: number;
-        stdin: PassThroughType;
+        stdin: PassThroughType | null;
         stdout: PassThroughType;
         stderr: PassThroughType;
+        stdio: [PassThroughType | null, PassThroughType, PassThroughType];
         exitCode: number | null;
         signalCode: NodeJS.Signals | null;
         killed: boolean;
         kill: (signal?: NodeJS.Signals) => boolean;
       };
       child.pid = 2_000_000_000;
-      child.stdin = new PassThrough();
+      // Match spawn's aliases so the Linux FIFO writer can attach to both
+      // stdin and stdio[0] before the simulated first-attempt error fires.
+      child.stdin = typeof options?.stdio?.[0] === 'number' ? null : new PassThrough();
       child.stdout = new PassThrough();
       child.stderr = new PassThrough();
+      child.stdio = [child.stdin, child.stdout, child.stderr];
       child.exitCode = null;
       child.signalCode = null;
       child.killed = false;
@@ -55,11 +64,12 @@ vi.mock('node:child_process', async (importOriginal) => {
       setImmediate(() => {
         child.emit('error', new Error('HTTP 503 Service Unavailable before first token'));
       });
-      setTimeout(() => {
+      spawnState.closeFirstAttempt = () => {
+        spawnState.closeFirstAttempt = null;
         child.exitCode = 1;
         spawnState.staleCloseAfterRetrySpawn = spawnState.targetSpawnCount > 1;
         child.emit('close', 1, null);
-      }, 1_200).unref();
+      };
 
       return child;
     }),
@@ -89,6 +99,7 @@ describe('same-run retry generation terminal fence', () => {
     binDir = null;
     spawnState.target = '';
     spawnState.targetSpawnCount = 0;
+    spawnState.closeFirstAttempt = null;
     spawnState.staleCloseAfterRetrySpawn = false;
     restoreEnv(originalEnv);
   });
