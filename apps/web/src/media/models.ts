@@ -36,6 +36,7 @@ export type MediaProviderId =
   | 'nanobanana'
   | 'imagerouter'
   | 'openrouter'
+  | 'pixeldojo'
   | 'custom-image'
   | 'comfyui'
   | 'bfl'
@@ -153,6 +154,16 @@ export const MEDIA_PROVIDERS: MediaProvider[] = [
     settingsVisible: true,
     defaultBaseUrl: 'https://openrouter.ai/api/v1',
     docsUrl: 'https://openrouter.ai/settings/keys',
+  },
+  {
+    id: 'pixeldojo',
+    label: 'PixelDojo',
+    hint: 'Image and video generation with an optional reference image',
+    integrated: true,
+    credentialsRequired: true,
+    settingsVisible: true,
+    defaultBaseUrl: 'https://pixeldojo.ai/api/v1',
+    docsUrl: 'https://pixeldojo.ai/api-platform',
   },
   {
     id: 'custom-image',
@@ -492,6 +503,8 @@ export const IMAGE_MODELS: MediaModel[] = [
   { id: 'openrouter/black-forest-labs/flux-1.1-pro', label: 'flux-1.1-pro (OR)', hint: 'OpenRouter · BFL', provider: 'openrouter', caps: ['t2i'] },
   { id: 'openrouter/recraft/recraft-v3', label: 'recraft-v3 (OR)', hint: 'OpenRouter · Recraft', provider: 'openrouter', caps: ['t2i'] },
 
+  { id: 'pixeldojo/p-image', label: 'P-Image (PixelDojo)', hint: 'PixelDojo · Pruna', provider: 'pixeldojo', caps: ['t2i', 'i2i'] },
+
   // Custom OpenAI-compatible image generation + edit endpoints.
   {
     id: 'custom-image',
@@ -599,6 +612,8 @@ export const VIDEO_MODELS: MediaModel[] = [
   { id: 'openrouter/google/veo-3.1', label: 'veo-3.1 (OR)', hint: 'OpenRouter · Google', provider: 'openrouter', caps: ['t2v', 'i2v', 'audio'] },
   { id: 'openrouter/alibaba/wan-2.7', label: 'wan-2.7 (OR)', hint: 'OpenRouter · Alibaba', provider: 'openrouter', caps: ['t2v', 'i2v'] },
   { id: 'openrouter/kwaivgi/kling-v3.0-pro', label: 'kling-v3.0-pro (OR)', hint: 'OpenRouter · Kuaishou', provider: 'openrouter', caps: ['t2v', 'i2v'] },
+
+  { id: 'pixeldojo/p-video', label: 'P-Video (PixelDojo)', hint: 'PixelDojo · Pruna', provider: 'pixeldojo', caps: ['t2v', 'i2v'] },
 
   // ImageRouter — routed video models.
   {

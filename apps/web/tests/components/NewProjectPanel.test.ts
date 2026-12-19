@@ -4,6 +4,16 @@ import { supportedModels } from '../../src/components/NewProjectPanel';
 import { AUDIO_MODELS_BY_KIND, IMAGE_MODELS, VIDEO_MODELS } from '../../src/media/models';
 
 describe('NewProjectPanel image provider visibility', () => {
+  it('offers PixelDojo for generation and reference images without changing defaults', () => {
+    for (const surface of ['image', 'video'] as const) {
+      const models = supportedModels(surface, surface === 'image' ? IMAGE_MODELS : VIDEO_MODELS);
+      const routes = models.filter((model) => model.provider === 'pixeldojo');
+      expect(routes.map((model) => model.id)).toEqual(['pixeldojo/p-' + surface]);
+      expect(routes[0]?.default).toBeFalsy();
+      expect(routes[0]?.caps).toEqual(surface === 'image' ? ['t2i', 'i2i'] : ['t2v', 'i2v']);
+    }
+  });
+
   it('shows Vela image models without exposing Codex image models', () => {
     const imageModels = supportedModels('image', IMAGE_MODELS);
     expect(imageModels.some((model) => model.provider === 'vela')).toBe(true);
