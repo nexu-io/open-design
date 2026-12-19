@@ -1,5 +1,5 @@
 import type { WorkspaceCollabContext } from '@open-design/contracts';
-import { readVelaControlApiContext } from '../integrations/vela.js';
+import { readVelaControlApiContext, velaApiUrl } from '../integrations/vela.js';
 import { mapVelaWorkspaceContext } from './vela-workspace-context.js';
 
 // Daemon half of the desktop invite hand-off ("桌面唤起和本地恢复", C's lane in
@@ -56,7 +56,7 @@ export async function consumeInviteContinuation(
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   try {
-    const response = await fetchImpl(new URL(consumePath(trimmed), session.apiUrl), {
+    const response = await fetchImpl(velaApiUrl(session.apiUrl, consumePath(trimmed)), {
       method: 'POST',
       headers: { authorization: `Bearer ${session.controlKey}` },
       signal: controller.signal,
