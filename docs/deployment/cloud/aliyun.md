@@ -145,13 +145,13 @@ Set `OPEN_DESIGN_ALLOWED_ORIGINS` in `deploy/.env` to the public URL so CORS cle
 
 ## Path B — Deploy to ACK
 
-[Container Service for Kubernetes (容器服务 ACK)](https://www.alibabacloud.com/product/kubernetes) is the right choice when you need:
+Use [Container Service for Kubernetes (容器服务 ACK)](https://www.alibabacloud.com/product/kubernetes)
+if you already operate workloads on Kubernetes. Start with the manifest below or
+the [OpenDesign Helm chart](../../../charts/open-design/README.md).
 
-- Horizontal scaling beyond a single VM.
-- High availability across availability zones.
-- Standard Kubernetes tooling (`kubectl`, Helm) for ops.
-
-OpenDesign does not yet ship an official Helm chart. The minimal manifest below is a starting point — production users should harden it (resource limits, PodDisruptionBudget, NetworkPolicy, persistent storage class).
+Run one OpenDesign replica per writable workspace. Shared storage alone cannot
+coordinate project file writes across daemons. Keep independent deployments on
+separate data volumes and avoid importing the same writable folder into both.
 
 > **Required env for Kubernetes:** the daemon defaults to `OD_BIND_HOST=127.0.0.1`, which makes the readiness probe (and the Service) unable to reach the container. To make the Pod reachable inside the cluster you must set `OD_BIND_HOST=0.0.0.0`, and the daemon's bound-API-token guard then requires `OD_API_TOKEN` to be set whenever it binds to a non-loopback interface. Both env vars are reflected in the manifest below.
 >
@@ -174,7 +174,9 @@ kind: Deployment
 metadata:
   name: open-design
 spec:
-  replicas: 1  # OpenDesign uses local SQLite; multi-replica needs shared storage
+  replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels: { app: open-design }
   template:
@@ -225,7 +227,10 @@ spec:
 
 Apply with `kubectl apply -f open-design.yaml`. Front the Service with an Ingress (NGINX Ingress Controller is preinstalled on ACK Pro) and an ACM-issued certificate. With `OD_API_TOKEN` set, every `/api/*` request from non-loopback origins must carry an `Authorization: Bearer <token>` header — wire that into your Ingress / proxy auth layer.
 
-> **Note on `replicas: 1`:** before changing storage paths or shared persistent storage, you MUST read root [`AGENTS.md`](../../../AGENTS.md) → **Daemon data directory contract**. Running multiple replicas without shared persistent daemon storage will diverge state. A multi-replica ACK topology needs an external database; that is out of scope for this guide.
+> **Upgrades:** `Recreate` stops the old Pod before starting its replacement
+> during a Deployment update, so expect a brief interruption. Before changing
+> storage settings, read the
+> [daemon data directory contract](../../../AGENTS.md#daemon-data-directory-contract).
 
 ## Path C — ROS templates
 
@@ -290,7 +295,6 @@ See [`docs/install-guide.md`](../../install-guide.md) for the full topology and 
 This guide is intentionally docs-only. Tracked under #1025, contributions welcome:
 
 - A first-party ROS template for one-click ECS provisioning.
-- An official Helm chart for ACK with multi-replica safety (external DB or shared volume topology).
 - An end-to-end one-click script equivalent to `deploy/scripts/install.sh` but targeting ECS via the `aliyun` CLI.
 - A Chinese-language sibling of this file at `docs/deployment/cloud/aliyun.zh-CN.md` once the English content stabilises.
 - Verification screenshots under `docs/screenshots/deployment/aliyun/`, mirroring the Docker layout.
