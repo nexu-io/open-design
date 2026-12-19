@@ -1214,7 +1214,21 @@ export function registerStaticResourceRoutes(app: Express, ctx: RegisterStaticRe
       if (denyTeamSkillMutation(res, authority, skill.id, skill.teamSynced === true)) return;
       if (!await enforceSkillWorkspaceMutation(req, res, req.params.id, 'delete')) return;
       const result = await uninstallById(req.params.id, USER_SKILLS_DIR, SKILLS_DIR, 'skill');
-      if (!result.ok) return res.status(result.status || 400).json({ error: result.error });
+      if (!result.ok) {
+        // Same `{ error: { code, message } }` envelope as the 404 above so
+        // clients can localize every delete failure. Statuses are unchanged:
+        // 403 built-in refusal → BAD_REQUEST (the request named an item that
+        // cannot be deleted; no authorization is involved), 404 → NOT_FOUND,
+        // and a status-less filesystem removal failure keeps its 400 but is
+        // INTERNAL_ERROR, because nothing about the request was wrong.
+        const status = result.status || 400;
+        const code = result.status === 404
+          ? 'NOT_FOUND'
+          : result.status === undefined
+            ? 'INTERNAL_ERROR'
+            : 'BAD_REQUEST';
+        return sendApiError(res, status, code, result.error);
+      }
       // Clean up the binding row too — `workspace_resources` has no
       // FOREIGN KEY ... ON DELETE CASCADE (see db.ts's doc comment on the
       // table), so skipping this would leave an orphan binding that
@@ -1224,7 +1238,7 @@ export function registerStaticResourceRoutes(app: Express, ctx: RegisterStaticRe
       deleteWorkspaceResourceByResourceId(db, 'skill', req.params.id);
       res.json({ ok: true });
     } catch (err: any) {
-      res.status(500).json({ error: String(err) });
+      sendApiError(res, 500, 'INTERNAL_ERROR', String(err));
     }
   });
 
