@@ -947,7 +947,7 @@ describe('Vela CLI team-project catalog adapter', () => {
     );
   });
 
-  it('prefers a later boolean verdict over an earlier warning object', async () => {
+  it('treats a level-tagged project:null and a real row as a conflict', async () => {
     const principal = {
       memberId: 'member-owner',
       teamId: 'team-1',
@@ -963,7 +963,11 @@ describe('Vela CLI team-project catalog adapter', () => {
       },
     });
 
-    await expect(catalog.remove('p1', principal)).resolves.toBeUndefined();
+    // The level-tagged record still carries a verdict field, so its null is
+    // not dropped: null vs a row is a conflict, not a success.
+    await expect(catalog.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
+    );
     expect(calls).toEqual([['remove', 'p1']]);
   });
 
@@ -1558,7 +1562,7 @@ describe('Vela CLI team-project catalog adapter', () => {
       lifecycleState: 'active' as const,
     };
 
-    for (const level of [' WARN ', 'warning', 40, 50]) {
+    for (const level of [' WARN ', 'warning', 10, 40, 50, 60]) {
       const calls: string[][] = [];
       const catalog = createVelaCliTeamProjectCatalog({
         supportsTeamProjects: () => true,
@@ -2114,6 +2118,9 @@ describe('Vela CLI team-project catalog adapter', () => {
       '[{"ok":true}]',
       '[{"project":null}]',
       'null',
+      '"forbidden"',
+      '123',
+      'true',
     ];
 
     for (const stdout of cases) {
@@ -2259,6 +2266,100 @@ describe('Vela CLI team-project catalog adapter', () => {
       });
       await expect(catalog.remove('p1', principal)).rejects.toThrow(expected);
     }
+  });
+
+  it('reads a level-tagged verdict instead of discarding it as a log record', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const compactCalls: string[][] = [];
+    const compact = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        compactCalls.push(args);
+        if (args[0] === 'remove') return '{"level":"info","ok":true,"project":null}';
+        if (args[0] === 'get') return JSON.stringify({ projectId: 'p1', workspaceId: 'team-1' });
+        throw new Error('network unreachable');
+      },
+    });
+    const prefixedCalls: string[][] = [];
+    const prefixed = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        prefixedCalls.push(args);
+        if (args[0] === 'remove') return 'info: {"level":"info","ok":true,"project":null}';
+        if (args[0] === 'get') return JSON.stringify({ projectId: 'p1', workspaceId: 'team-1' });
+        throw new Error('network unreachable');
+      },
+    });
+    const deletedCalls: string[][] = [];
+    const deleted = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        deletedCalls.push(args);
+        return '{"level":"warn","ok":true,"project":{"projectId":"p1"}}';
+      },
+    });
+
+    await expect(compact.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE',
+    );
+    expect(compactCalls.map((args) => args[0])).toEqual(['remove', 'get']);
+    // Same answer behind a text prefix: the scanner finds it and confirms too.
+    await expect(prefixed.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE',
+    );
+    expect(prefixedCalls.map((args) => args[0])).toEqual(['remove', 'get']);
+    // A level-tagged answer that already carries the deleted row is success.
+    await expect(deleted.remove('p1', principal)).resolves.toBeUndefined();
+    expect(deletedCalls).toEqual([['remove', 'p1']]);
+  });
+
+  it('confirms a level-tagged project:null when the row is gone', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        if (args[0] === 'remove') return '{"level":"info","ok":true,"project":null}';
+        if (args[0] === 'get') {
+          throw new Error('API request failed with status 404: team_project_not_found');
+        }
+        return JSON.stringify({ workspaceId: 'team-1', projects: [] });
+      },
+    });
+
+    await expect(catalog.remove('p1', principal)).resolves.toBeUndefined();
+  });
+
+  it('keeps a level-tagged project conflict unverified', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const calls: string[][] = [];
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        calls.push(args);
+        return '{"ok":true,"project":null}\n'
+          + '{"level":"warn","ok":true,"project":{"projectId":"p1"}}\n';
+      },
+    });
+
+    await expect(catalog.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
+    );
+    expect(calls).toEqual([['remove', 'p1']]);
   });
 
   it('keeps Vela workspace context authoritative over legacy transport flags', () => {

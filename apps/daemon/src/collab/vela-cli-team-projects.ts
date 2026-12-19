@@ -671,33 +671,20 @@ function toVelaSyncState(value: string): VelaTeamProjectSyncState {
   return 'pending_upload';
 }
 
-/** pino-style numeric levels: 10 trace, 20 debug, 30 info, 40 warn, 50 error. */
-const DIAGNOSTIC_LEVEL_MIN = 10;
-
-/**
- * A diagnostic envelope (`{"level":"warn",...}`) may repeat or contradict the
- * verdict fields; it is not the result and must not be read as one. Any string
- * level (matched case-insensitively, surrounding whitespace ignored) or any
- * finite numeric level marks a log record, so `"notice"`, `30`, and `40` are
- * all diagnostics. A catalog verdict carries `ok`/`project`, never a severity.
- */
-function isDiagnosticRecord(record: Record<string, unknown>): boolean {
-  const { level } = record;
-  if (typeof level === 'string') return true;
-  return typeof level === 'number' && Number.isFinite(level) && level >= DIAGNOSTIC_LEVEL_MIN;
-}
-
 /**
  * Parse the CLI's result object.
  *
- * Diagnostics can print their own JSON around the verdict, including an `ok`
- * field. Diagnostic records (any `level` case) are excluded first, so a
- * trailing warning can neither outrank nor flip the result. A verdict record
- * either answers `ok` or carries the `project` row; both shapes participate in
- * one structural merge, never in record order. Disagreement about `ok`,
- * `project`, `projectId`, or `workspaceId` is a conflict that returns `null`
- * (unverified). For a remove verdict that means `UNVERIFIED`; for the `get`
- * confirmation read it means the answer cannot be trusted as a row and the
+ * A log envelope (`{"level":"warn","message":…}`) and the verdict can share
+ * stdout. The `level` field alone is not what makes a record a diagnostic: a
+ * real answer may report its own level (`{"level":"info","ok":true,
+ * "project":null}`), and dropping it would turn a null answer into silence.
+ * So a record is a diagnostic only when it carries `level` without `ok` or
+ * `project`. Records without `level` outrank level-tagged verdicts; the
+ * level-tagged ones are still merged in for the decision fields
+ * (`project`/`projectId`/`workspaceId`), so a hidden row cannot be lost, while
+ * their `ok` can never veto the non-level result. Disagreement about a decision
+ * field is a conflict that returns `null` (unverified): for a remove verdict
+ * that means `UNVERIFIED`, and for the `get` confirmation read it means the
  * raw list decides instead. A `project: null` in any candidate survives the
  * merge, so it still forces the caller's get/list confirmation instead of
  * collapsing into success.
@@ -727,26 +714,47 @@ function parseCatalogRecords(
 ): Record<string, unknown> | null {
   const has = (record: Record<string, unknown>, key: string) =>
     Object.prototype.hasOwnProperty.call(record, key);
-  const verdicts = records.filter((record) => !isDiagnosticRecord(record));
   // A project-only record is a verdict too: `{ "project": null }` must merge
   // with an `{ "ok": true }` answer instead of being dropped.
-  const verdictRecords = verdicts.filter(
-    (record) => has(record, 'ok') || has(record, 'project'),
-  );
+  const isVerdict = (record: Record<string, unknown>) =>
+    has(record, 'ok') || has(record, 'project');
+  const plain = records.filter((record) => !has(record, 'level'));
+  const levelled = records.filter((record) => has(record, 'level'));
+  const plainVerdicts = plain.filter(isVerdict);
+  const levelledVerdicts = levelled.filter(isVerdict);
+
+  if (plainVerdicts.length > 0) {
+    const decided = decideCatalogVerdict(plainVerdicts);
+    if (decided === null) return null;
+    if (levelledVerdicts.length === 0) return decided;
+    // Keep the level-tagged decision fields (a warning row is still a row),
+    // but never let a log line's `ok` decide over the real answer.
+    const merged = mergeCatalogVerdicts([...plainVerdicts, ...levelledVerdicts]);
+    if (merged === null) return null;
+    return has(decided, 'ok') ? { ...merged, ok: decided.ok } : merged;
+  }
+  if (levelledVerdicts.length > 0) return decideCatalogVerdict(levelledVerdicts);
+  // A single plain row (for example a `get --json` payload) is not a verdict,
+  // but callers still read it as the row. More than one is ambiguous.
+  return plain.length === 1 ? plain[0] ?? null : null;
+}
+
+function decideCatalogVerdict(
+  verdictRecords: Record<string, unknown>[],
+): Record<string, unknown> | null {
+  const has = (record: Record<string, unknown>, key: string) =>
+    Object.prototype.hasOwnProperty.call(record, key);
   // Only a top-level boolean `ok` is a verdict; other shapes (for example
   // `"false"` or `OK`) are ambiguous and must not seed a success.
   if (verdictRecords.some((record) => has(record, 'ok') && typeof record.ok !== 'boolean')) {
     return null;
   }
   const okRecords = verdictRecords.filter((record) => typeof record.ok === 'boolean');
-  if (okRecords.length > 0) {
-    if (new Set(okRecords.map((record) => record.ok)).size > 1) return null;
-    return mergeCatalogVerdicts(verdictRecords);
+  if (okRecords.length > 0
+    && new Set(okRecords.map((record) => record.ok)).size > 1) {
+    return null;
   }
-  if (verdictRecords.length > 0) return mergeCatalogVerdicts(verdictRecords);
-  // A single plain row (for example a `get --json` payload) is not a verdict,
-  // but callers still read it as the row. More than one is ambiguous.
-  return verdicts.length === 1 ? verdicts[0] ?? null : null;
+  return mergeCatalogVerdicts(verdictRecords);
 }
 
 /**
