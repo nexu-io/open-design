@@ -1483,7 +1483,7 @@ describe('Vela CLI team-project catalog adapter', () => {
     expect(calls.map((args) => args[0])).toEqual(['remove', 'get', 'list']);
   });
 
-  it('ignores an upper-case diagnostic level', async () => {
+  it('treats conflicting project ids from get as unverified', async () => {
     const principal = {
       memberId: 'member-owner',
       teamId: 'team-1',
@@ -1495,12 +1495,63 @@ describe('Vela CLI team-project catalog adapter', () => {
       supportsTeamProjects: () => true,
       run: async (args) => {
         calls.push(args);
-        return '{"ok":true,"project":{"projectId":"p1"}}\n{"level":"WARN","ok":false}\n';
+        if (args[0] === 'remove') return JSON.stringify({ ok: true, project: null });
+        if (args[0] === 'get') {
+          return '{"projectId":"p1","workspaceId":"team-1","project":null}\n'
+            + '{"projectId":"p2","workspaceId":"team-1","project":null}\n';
+        }
+        throw new Error('network unreachable');
       },
     });
 
+    // The get answer cannot be attributed to one project, so it must not be
+    // silently reduced to a row for `p1`.
+    await expect(catalog.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
+    );
+    expect(calls.map((args) => args[0])).toEqual(['remove', 'get', 'list']);
+  });
+
+  it('keeps __proto__ from touching a prototype during merge', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async () =>
+        '{"__proto__":{"polluted":true},"ok":true,"project":{"projectId":"p1"}}\n'
+        + '{"ok":true,"project":{"projectId":"p1"}}\n',
+    });
+
     await expect(catalog.remove('p1', principal)).resolves.toBeUndefined();
-    expect(calls).toEqual([['remove', 'p1']]);
+    expect(({} as { polluted?: unknown }).polluted).toBeUndefined();
+  });
+
+  it('ignores a diagnostic level regardless of case and whitespace', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+
+    for (const level of [' WARN ', 'warning']) {
+      const calls: string[][] = [];
+      const catalog = createVelaCliTeamProjectCatalog({
+        supportsTeamProjects: () => true,
+        run: async (args) => {
+          calls.push(args);
+          return '{"ok":true,"project":{"projectId":"p1"}}\n'
+            + `{"level":${JSON.stringify(level)},"ok":false}\n`;
+        },
+      });
+
+      await expect(catalog.remove('p1', principal)).resolves.toBeUndefined();
+      expect(calls).toEqual([['remove', 'p1']]);
+    }
   });
 
   it('does not extract a nested project object from a pretty-printed line', async () => {
@@ -1524,6 +1575,62 @@ describe('Vela CLI team-project catalog adapter', () => {
     });
 
     // The nested `{"project": null}` inside metadata is not a second verdict.
+    await expect(catalog.remove('p1', principal)).resolves.toBeUndefined();
+    expect(calls).toEqual([['remove', 'p1']]);
+  });
+
+  it('does not promote a nested project object out of pretty-printed output', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const calls: string[][] = [];
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        calls.push(args);
+        return '{\n'
+          + '  "error": "forbidden",\n'
+          + '  "metadata": [\n'
+          + '    {"project": {"projectId": "p1"}}\n'
+          + '  ]\n'
+          + '}\n';
+      },
+    });
+
+    // The whole output parses, so the nested project array entry is metadata,
+    // not a verdict; no get/list read may turn it into success.
+    await expect(catalog.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
+    );
+    expect(calls).toEqual([['remove', 'p1']]);
+  });
+
+  it('does not confirm a nested project null in pretty-printed output', async () => {
+    const principal = {
+      memberId: 'member-owner',
+      teamId: 'team-1',
+      role: 'owner' as const,
+      lifecycleState: 'active' as const,
+    };
+    const calls: string[][] = [];
+    const catalog = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async (args) => {
+        calls.push(args);
+        return '{\n'
+          + '  "ok": true,\n'
+          + '  "metadata": [\n'
+          + '    {"project": null}\n'
+          + '  ]\n'
+          + '}\n';
+      },
+    });
+
+    // The top-level verdict carries no project null, so this must not become
+    // an INCOMPLETE confirmation read.
     await expect(catalog.remove('p1', principal)).resolves.toBeUndefined();
     expect(calls).toEqual([['remove', 'p1']]);
   });

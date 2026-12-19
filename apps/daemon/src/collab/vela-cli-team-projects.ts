@@ -663,15 +663,17 @@ function toVelaSyncState(value: string): VelaTeamProjectSyncState {
   return 'pending_upload';
 }
 
-const DIAGNOSTIC_LEVELS = new Set(['warn', 'error', 'debug', 'info']);
+const DIAGNOSTIC_LEVELS = new Set(['warn', 'warning', 'error', 'debug', 'info']);
 
 /**
  * A diagnostic envelope (`{"level":"warn",...}`) may repeat or contradict the
- * verdict fields; it is not the result and must not be read as one.
+ * verdict fields; it is not the result and must not be read as one. The level
+ * is matched case-insensitively and tolerates surrounding whitespace; numeric
+ * levels are not treated as diagnostics.
  */
 function isDiagnosticRecord(record: Record<string, unknown>): boolean {
   return typeof record.level === 'string'
-    && DIAGNOSTIC_LEVELS.has(record.level.toLowerCase());
+    && DIAGNOSTIC_LEVELS.has(record.level.trim().toLowerCase());
 }
 
 /**
@@ -689,30 +691,7 @@ function isDiagnosticRecord(record: Record<string, unknown>): boolean {
 function parseCatalogJson(stdout: string): Record<string, unknown> | null {
   const trimmed = stdout.trim();
   if (!trimmed) return null;
-  const candidates = [trimmed];
-  const start = trimmed.indexOf('{');
-  const end = trimmed.lastIndexOf('}');
-  if (start > 0 && end > start) candidates.push(trimmed.slice(start, end + 1));
-  for (const line of trimmed.split('\n')) {
-    // Only a whole object on its own line is a candidate. Slicing braces out
-    // of the middle of a pretty-printed line would turn a nested `{"project":
-    // null}` (metadata, diagnostics) into a phantom verdict record.
-    const lineTrimmed = line.trim();
-    if (lineTrimmed.startsWith('{') && lineTrimmed.endsWith('}')) {
-      candidates.push(lineTrimmed);
-    }
-  }
-  const records: Record<string, unknown>[] = [];
-  // The whole-output, brace-slice, and per-line candidates can describe the
-  // same JSON; dedupe so one record is not mistaken for several.
-  for (const candidate of new Set(candidates)) {
-    try {
-      const record = recordObject(JSON.parse(candidate));
-      if (record) records.push(record);
-    } catch {
-      // Try the next candidate; a trailing warning object must not win.
-    }
-  }
+  const records = readCatalogJsonRecords(trimmed);
   const has = (record: Record<string, unknown>, key: string) =>
     Object.prototype.hasOwnProperty.call(record, key);
   const verdicts = records.filter((record) => !isDiagnosticRecord(record));
@@ -738,14 +717,51 @@ function parseCatalogJson(stdout: string): Record<string, unknown> | null {
 }
 
 /**
+ * Read the JSON records from one command's stdout.
+ *
+ * The whole output is the authoritative value when it parses: a nested object
+ * inside a pretty-printed result must never be promoted to a verdict. A
+ * warning prefix still gets the brace-slice fallback, and per-line records are
+ * only for genuinely line-oriented multi-object output. Diagnostics are
+ * filtered later, so a trailing JSON warning line is still handled there.
+ */
+function readCatalogJsonRecords(trimmed: string): Record<string, unknown>[] {
+  const whole = parseCatalogRecord(trimmed);
+  if (whole) return [whole];
+  const start = trimmed.indexOf('{');
+  const end = trimmed.lastIndexOf('}');
+  if (start > 0 && end > start) {
+    const sliced = parseCatalogRecord(trimmed.slice(start, end + 1));
+    if (sliced) return [sliced];
+  }
+  const records: Record<string, unknown>[] = [];
+  for (const line of trimmed.split('\n')) {
+    const lineTrimmed = line.trim();
+    if (!lineTrimmed.startsWith('{') || !lineTrimmed.endsWith('}')) continue;
+    const record = parseCatalogRecord(lineTrimmed);
+    if (record) records.push(record);
+  }
+  return records;
+}
+
+function parseCatalogRecord(text: string): Record<string, unknown> | null {
+  try {
+    return recordObject(JSON.parse(text));
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Combine verdict records without relying on their order.
  *
- * `project` and `workspaceId` are decision fields: if the records disagree
- * (null vs a row, two different rows, or two different workspaces) the whole
- * answer is unverified, because dropping the disagreement would let a foreign
- * row pass the caller's workspace check. Every other field that appears in more
- * than one record must also agree; a conflicting one is dropped, which keeps
- * the merge commutative.
+ * `project`, `projectId`, and `workspaceId` are decision fields: if the
+ * records disagree (null vs a row, two different rows, two different ids, or
+ * two different workspaces) the whole answer is unverified, because dropping
+ * the disagreement would let a foreign or ambiguous row pass the caller's
+ * identity/workspace check. Every other field that appears in more than one
+ * record must also agree; a conflicting one is dropped, which keeps the merge
+ * commutative.
  */
 function mergeCatalogVerdicts(
   records: Record<string, unknown>[],
@@ -756,7 +772,7 @@ function mergeCatalogVerdicts(
       .map((record) => record[key]);
     return values.some((value) => !jsonValuesEqual(value, values[0]));
   };
-  if (conflicts('project') || conflicts('workspaceId')) return null;
+  if (conflicts('project') || conflicts('projectId') || conflicts('workspaceId')) return null;
   // Null-prototype output: a `__proto__` key in the CLI's JSON becomes an own
   // property instead of touching a prototype.
   const merged = Object.create(null) as Record<string, unknown>;
