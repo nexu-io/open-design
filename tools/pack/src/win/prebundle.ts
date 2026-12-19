@@ -25,7 +25,7 @@ export const WIN_PREBUNDLE_ENTRYPOINTS_DIR_NAME = "prebundle-entrypoints";
 // that. Keep every entry equal to the daemon's corresponding exact pin.
 export const WIN_PREBUNDLE_RUNTIME_DEPENDENCIES = {
   "@ffmpeg-installer/ffmpeg": "1.1.0",
-  "better-sqlite3": "12.10.0",
+  "better-sqlite3": "13.2.0",
   "blake3-wasm": "2.1.5",
   "hyperframes": "0.8.1",
   "gsap": "3.14.2",

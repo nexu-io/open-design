@@ -42,6 +42,8 @@ export const ELECTRON_BUILDER_FILE_PATTERNS = [
   "!**/node_modules/better-sqlite3/build/Release/obj/**",
   "!**/node_modules/better-sqlite3/deps",
   "!**/node_modules/better-sqlite3/deps/**",
+  "!**/node_modules/better-sqlite3/prebuilds",
+  "!**/node_modules/better-sqlite3/prebuilds/**",
 ] as const;
 // Keep Electron native UI resources aligned with the Web UI locale set.
 // Electron uses underscore-separated locale ids; its base "es" resource
