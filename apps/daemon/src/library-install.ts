@@ -190,15 +190,20 @@ async function installFromLocal(localPath, userDir, manifest) {
 export async function uninstallById(id, userDir, builtInDir, kind) {
   const listFn = kind === 'skill' ? listSkills : listDesignSystems;
 
-  // Check if it's a built-in item
-  const builtIn = await listFn(builtInDir);
-  if (builtIn.some((s) => s.id === id)) {
-    return { ok: false, error: 'Cannot uninstall built-in items', status: 403 };
-  }
-
-  // Find in user directory
+  // Skills: the user directory comes first in the catalog's root order, so
+  // a user copy whose id equals a built-in's shadows the built-in, and
+  // removing that copy is how the built-in comes back. Only a skill id with
+  // no user copy falls through to the built-in guard. Design systems do not
+  // shadow (user entries are catalogued as `user:<dir>`), so a plain id that
+  // names a built-in always hits the guard.
   const installed = await listFn(userDir);
   const item = installed.find((s) => s.id === id);
+  if (!item || kind !== 'skill') {
+    const builtIn = await listFn(builtInDir);
+    if (builtIn.some((s) => s.id === id)) {
+      return { ok: false, error: 'Cannot uninstall built-in items', status: 403 };
+    }
+  }
   if (!item) {
     return { ok: false, error: 'Not found in user-installed items', status: 404 };
   }
