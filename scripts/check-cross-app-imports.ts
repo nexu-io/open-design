@@ -2,6 +2,7 @@ import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import * as ts from "@typescript/native/unstable/ast";
 import { parseSource, forEachNativeSource } from "./lib/typescript/source.ts";
+import { findDirectoriesWithoutTrackedFiles } from "./lib/git-tracked-files.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 
@@ -25,6 +26,9 @@ const crossAppImportSourceExtensions = new Set([".ts", ".tsx", ".mts", ".cts", "
 export type AppDirectoryRegistry = {
   // app directory name under apps/ (e.g. "daemon") -> package name (e.g. "@open-design/daemon")
   packageNameByDirectory: Map<string, string>;
+  // app directories with no git-tracked file (a leftover ignored build or
+  // dependency tree). Not app boundaries: skipped, and named in the passing line.
+  untrackedDirectories: string[];
 };
 
 export type CrossAppImportViolation = {
@@ -288,11 +292,18 @@ export async function loadAppDirectoryRegistry(
   appsRoot = path.join(repoRoot, "apps"),
 ): Promise<AppDirectoryRegistry> {
   const packageNameByDirectory = new Map<string, string>();
+  const directoryNames = (await readdir(appsRoot, { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+  const untracked = await findDirectoriesWithoutTrackedFiles(appsRoot, directoryNames);
+  const untrackedDirectories = directoryNames
+    .filter((name) => untracked.has(name))
+    .sort();
 
-  for (const entry of await readdir(appsRoot, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
+  for (const entry of directoryNames) {
+    if (untrackedDirectories.includes(entry)) continue;
 
-    const manifestPath = path.join(appsRoot, entry.name, "package.json");
+    const manifestPath = path.join(appsRoot, entry, "package.json");
     let manifest: { name?: unknown };
     try {
       manifest = JSON.parse(await readFile(manifestPath, "utf8")) as { name?: unknown };
@@ -305,10 +316,10 @@ export async function loadAppDirectoryRegistry(
       throw new Error(`Failed to load app package manifest at ${manifestPath}: package name must be a non-empty string`);
     }
 
-    packageNameByDirectory.set(entry.name, manifest.name);
+    packageNameByDirectory.set(entry, manifest.name);
   }
 
-  return { packageNameByDirectory };
+  return { packageNameByDirectory, untrackedDirectories };
 }
 
 async function collectAppSourceFiles(directory: string): Promise<string[]> {
@@ -359,6 +370,12 @@ export async function checkCrossAppImports(): Promise<boolean> {
     return false;
   }
 
-  console.log("Cross-app import check passed: apps do not import another app's private implementation.");
+  const skipped = registry.untrackedDirectories;
+  console.log(
+    "Cross-app import check passed: apps do not import another app's private implementation."
+      + (skipped.length > 0
+        ? ` Skipped untracked leftover directories: ${skipped.map((name) => `apps/${name}`).join(", ")}.`
+        : ""),
+  );
   return true;
 }
