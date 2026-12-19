@@ -357,6 +357,36 @@ describe('EntryShell navigation shortcuts', () => {
     window.localStorage.removeItem('od.entry.railOpen');
   });
 
+  it('opens Skills directly from a personal workspace and reselects it after a tab switch', ({ onTestFinished }) => {
+    const context = workspaceContextFixture({
+      workspaceType: 'personal',
+      workspaceId: 'personal',
+      workspaceMemberId: 'member',
+    });
+    const workspace = vi.spyOn(workspaceContextModule, 'useWorkspaceContext')
+      .mockReturnValue({ context, loading: false });
+    onTestFinished(() => workspace.mockRestore());
+    window.localStorage.setItem('od.entry.railOpen', 'true');
+    globalThis.fetch = vi.fn(async () => jsonResponse({}));
+    renderHome();
+
+    const shortcut = screen.getByTestId('entry-nav-skills');
+    expect(shortcut.getAttribute('aria-label')).toBe('Skills');
+    expect(shortcut.hasAttribute('aria-current')).toBe(false);
+    fireEvent.click(shortcut);
+    expect(window.location.pathname).toBe('/integrations');
+    expect(screen.getByTestId('integrations-tab-skills').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('skills-new')).toBeTruthy();
+    expect(shortcut.getAttribute('aria-current')).toBe('page');
+
+    fireEvent.click(screen.getByTestId('integrations-tab-connectors'));
+    expect(shortcut.hasAttribute('aria-current')).toBe(false);
+    expect(screen.queryByTestId('skills-new')).toBeNull();
+    fireEvent.click(shortcut);
+    expect(screen.getByTestId('skills-new')).toBeTruthy();
+    expect(shortcut.getAttribute('aria-current')).toBe('page');
+  });
+
   it('leaves the rail unchanged when the composer owns Cmd/Ctrl+B', async () => {
     window.localStorage.setItem('od.entry.railOpen', 'false');
     renderHome();

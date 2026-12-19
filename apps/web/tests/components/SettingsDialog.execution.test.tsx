@@ -431,7 +431,8 @@ function renderIntegrationsView(
   const view = render(
     <IntegrationsView
       config={{ ...baseConfig, ...initial }}
-      initialTab={options.initialTab ?? 'mcp'}
+      activeTab={options.initialTab ?? 'mcp'}
+      onTabChange={vi.fn()}
       onConfigPersist={onConfigPersist}
       onPersistComposioKey={onPersistComposioKey}
     />,
