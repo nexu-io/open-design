@@ -1059,6 +1059,7 @@ async function callLocalCli(provider, system, user, options) {
       cwd,
       shell: false,
       windowsVerbatimArguments: invocation.windowsVerbatimArguments,
+      windowsHide: true,
     });
 
     const finish = (err, text) => {

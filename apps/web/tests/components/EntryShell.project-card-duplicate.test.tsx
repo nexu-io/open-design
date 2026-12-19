@@ -81,7 +81,7 @@ function baseConfig(): AppConfig {
     apiKey: '',
     baseUrl: '',
     model: '',
-    theme: 'system',
+    theme: 'light',
   } as unknown as AppConfig;
 }
 

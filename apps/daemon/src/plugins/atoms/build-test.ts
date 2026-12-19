@@ -208,6 +208,7 @@ function runShell(args: RunShellArgs): Promise<BuildTestCommandResult> {
     const child = launcher('sh', ['-c', args.command], {
       cwd: args.cwd,
       stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
     });
     let buffer = '';
     let truncated = false;

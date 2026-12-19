@@ -28,6 +28,7 @@
   /* Entry ground shares the app surface — the nav rail is a solid panel now,
      so the page behind it no longer needs a tinted ground to float on. */
   --entry-ground: var(--bg);
+  --entry-content-surface: rgba(255, 255, 255, 0.85);
   --border: #dbdbdb;
   --border-strong: #bdbdbd;
   --border-selected: #a3a3a3;
@@ -233,6 +234,7 @@
   --bg-fill-secondary: rgba(255, 255, 255, 0.10);
   --bg-fill: rgba(255, 255, 255, 0.16);
   --bg-elevated: #353535;
+  --entry-content-surface: color-mix(in srgb, var(--bg) 85%, transparent);
   --glass-regular: rgba(53, 53, 53, 0.66);
   --glass-edge-highlight: color-mix(in srgb, #fff 14%, transparent);
   --border: #5c5c5c;
@@ -296,6 +298,7 @@
     --bg-fill-secondary: rgba(255, 255, 255, 0.10);
     --bg-fill: rgba(255, 255, 255, 0.16);
     --bg-elevated: #353535;
+    --entry-content-surface: color-mix(in srgb, var(--bg) 85%, transparent);
     --glass-regular: rgba(53, 53, 53, 0.66);
     --glass-edge-highlight: color-mix(in srgb, #fff 14%, transparent);
     --border: #5c5c5c;
@@ -345,4 +348,154 @@
     --code-header-bg: #1e1e20;
     --code-body-bg: #18181b;
   }
+}
+
+/* Named palettes. `data-theme` still carries the tone so every existing
+   light/dark rule keeps working; these blocks only remap the core tokens. */
+[data-theme-id="midnight"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --bg-app: #000000;
+  --bg-panel: #0a0a0c;
+  --bg-subtle: #141418;
+  --bg-muted: #1e1e24;
+  --bg-fill-tertiary: rgba(255, 255, 255, 0.05);
+  --bg-fill-secondary: rgba(255, 255, 255, 0.09);
+  --bg-fill: rgba(255, 255, 255, 0.15);
+  --bg-elevated: #0a0a0c;
+  --entry-content-surface: color-mix(in srgb, var(--bg) 90%, transparent);
+  --glass-regular: rgba(10, 10, 12, 0.72);
+  --glass-edge-highlight: color-mix(in srgb, #fff 10%, transparent);
+  --border: #26262c;
+  --border-strong: #3a3a44;
+  --border-selected: #5a5a68;
+  --border-soft: #1a1a20;
+
+  --text: #d8d8de;
+  --text-strong: #ffffff;
+  --text-muted: #9a9aa6;
+  --text-soft: #6c6c78;
+  --text-faint: #3c3c46;
+
+  --accent-contrast: #000000;
+
+  --shadow-xs: 0 1px 0 rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 6px 24px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.8), 0 8px 16px rgba(0, 0, 0, 0.55);
+
+  --code-header-bg: #08080a;
+  --code-body-bg: #000000;
+}
+
+[data-theme-id="nord"] {
+  color-scheme: dark;
+  --bg: #2e3440;
+  --bg-app: #2e3440;
+  --bg-panel: #3b4252;
+  --bg-subtle: #434c5e;
+  --bg-muted: #4c566a;
+  --bg-fill-tertiary: rgba(236, 239, 244, 0.06);
+  --bg-fill-secondary: rgba(236, 239, 244, 0.1);
+  --bg-fill: rgba(236, 239, 244, 0.16);
+  --bg-elevated: #3b4252;
+  --entry-content-surface: color-mix(in srgb, var(--bg-panel) 85%, transparent);
+  --glass-regular: rgba(59, 66, 82, 0.66);
+  --glass-edge-highlight: color-mix(in srgb, #eceff4 14%, transparent);
+  --border: #4c566a;
+  --border-strong: #5e6a82;
+  --border-selected: #88c0d0;
+  --border-soft: #3b4252;
+
+  --text: #e5e9f0;
+  --text-strong: #eceff4;
+  --text-muted: #c0c8d6;
+  --text-soft: #8f9aab;
+  --text-faint: #5e6a82;
+
+  --accent-contrast: #2e3440;
+
+  --shadow-xs: 0 1px 0 rgba(20, 24, 32, 0.25);
+  --shadow-sm: 0 1px 2px rgba(20, 24, 32, 0.35), 0 1px 3px rgba(20, 24, 32, 0.25);
+  --shadow-md: 0 6px 24px rgba(20, 24, 32, 0.45), 0 2px 6px rgba(20, 24, 32, 0.3);
+  --shadow-lg: 0 24px 60px rgba(20, 24, 32, 0.65), 0 8px 16px rgba(20, 24, 32, 0.35);
+
+  --code-header-bg: #2b303b;
+  --code-body-bg: #272c36;
+}
+
+[data-theme-id="sepia"] {
+  color-scheme: light;
+  --bg: #f6eedc;
+  --bg-app: #f6eedc;
+  --bg-panel: #efe4cc;
+  --bg-subtle: #e7dbc0;
+  --bg-muted: #dccbaa;
+  --bg-fill-tertiary: rgba(61, 52, 40, 0.04);
+  --bg-fill-secondary: rgba(61, 52, 40, 0.08);
+  --bg-fill: rgba(61, 52, 40, 0.14);
+  --bg-elevated: #efe4cc;
+  --entry-content-surface: color-mix(in srgb, var(--bg) 88%, transparent);
+  --glass-regular: rgba(246, 238, 220, 0.72);
+  --glass-edge-highlight: color-mix(in srgb, #fffaf0 65%, transparent);
+  --border: #d8c8a8;
+  --border-strong: #bfae8b;
+  --border-selected: #8a6f45;
+  --border-soft: #e2d5b9;
+
+  --text: #4a3f30;
+  --text-strong: #2b2318;
+  --text-muted: #6b5b45;
+  --text-soft: #8a7a60;
+  --text-faint: #b3a284;
+
+  --accent-contrast: #f6eedc;
+  --selected: #6b4f2a;
+  --selected-soft: color-mix(in srgb, #6b4f2a 12%, transparent);
+
+  --shadow-xs: 0 1px 0 rgba(66, 52, 30, 0.05);
+  --shadow-sm: 0 1px 2px rgba(66, 52, 30, 0.07), 0 1px 3px rgba(66, 52, 30, 0.05);
+  --shadow-md: 0 6px 24px rgba(66, 52, 30, 0.1), 0 2px 6px rgba(66, 52, 30, 0.06);
+  --shadow-lg: 0 24px 60px rgba(66, 52, 30, 0.2), 0 8px 16px rgba(66, 52, 30, 0.1);
+
+  --code-header-bg: #e7dbc0;
+  --code-body-bg: #f6eedc;
+}
+
+[data-theme-id="contrast"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --bg-app: #000000;
+  --bg-panel: #000000;
+  --bg-subtle: #1a1a1a;
+  --bg-muted: #2a2a2a;
+  --bg-fill-tertiary: rgba(255, 255, 255, 0.08);
+  --bg-fill-secondary: rgba(255, 255, 255, 0.14);
+  --bg-fill: rgba(255, 255, 255, 0.22);
+  --bg-elevated: #000000;
+  --entry-content-surface: color-mix(in srgb, var(--bg) 92%, transparent);
+  --glass-regular: rgba(0, 0, 0, 0.85);
+  --glass-edge-highlight: color-mix(in srgb, #ffffff 30%, transparent);
+  --border: #ffffff;
+  --border-strong: #ffffff;
+  --border-selected: #ffff00;
+  --border-soft: #9a9a9a;
+
+  --text: #ffffff;
+  --text-strong: #ffffff;
+  --text-muted: #ffffff;
+  --text-soft: #e6e6e6;
+  --text-faint: #b3b3b3;
+
+  --accent-contrast: #000000;
+  --selected: #ffff00;
+  --selected-soft: color-mix(in srgb, #ffff00 22%, transparent);
+
+  --shadow-xs: 0 1px 0 rgba(0, 0, 0, 0.6);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.7), 0 1px 3px rgba(0, 0, 0, 0.6);
+  --shadow-md: 0 6px 24px rgba(0, 0, 0, 0.8), 0 2px 6px rgba(0, 0, 0, 0.7);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.9), 0 8px 16px rgba(0, 0, 0, 0.8);
+
+  --code-header-bg: #000000;
+  --code-body-bg: #000000;
 }

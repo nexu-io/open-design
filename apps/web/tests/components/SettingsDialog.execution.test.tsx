@@ -5433,14 +5433,9 @@ describe('SettingsDialog notifications interactions', () => {
   });
 });
 
-// Was 'SettingsDialog appearance interactions'. The eight theme/accent cases
-// this block opened with are retired: the product removed theme selection
-// outright ("主题设置不要了，因为 workspace 功能不支持暗色主题，要干掉"), which
-// also formally overturns the NON-ALIGNMENT #9 note that had argued for keeping
-// the segmented control as the last "follow system" entry point. The document
-// theme/accent teardown went with them — nothing here writes those any more.
-// What survives is the AMR draft-reconciliation coverage that merely happened
-// to live in this block.
+// Was 'SettingsDialog appearance interactions'. Theme selection now lives in
+// its own Appearance section; this block keeps the AMR draft-reconciliation
+// coverage that merely happened to live here.
 describe('SettingsDialog draft reconciliation', () => {
   afterEach(() => {
     cleanup();
@@ -5508,8 +5503,8 @@ describe('SettingsDialog draft reconciliation', () => {
 
     // Any committed edit will do — this test is about what the draft carries
     // when it autosaves, not about which control fired it. It used to ride the
-    // Appearance theme control; with theme selection removed, the notifications
-    // completion-sound toggle is the equivalent one-click persisted edit.
+    // Appearance theme control; the notifications completion-sound toggle is
+    // the equivalent one-click persisted edit.
     fireEvent.click(
       within(screen.getByRole('group', { name: 'Completion sound' })).getByRole('button', {
         name: 'inactive',

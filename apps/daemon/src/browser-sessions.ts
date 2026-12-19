@@ -128,7 +128,7 @@ export function createBrowserSessionService() {
     }
     const id = randomUUID();
     const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'od-browser-session-'));
-    const child = spawn(executablePath, buildSystemBrowserLaunchArgs(profileDir), { stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(executablePath, buildSystemBrowserLaunchArgs(profileDir), { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
 
     let output = '';
     const websocketUrl = await new Promise<string>((resolve, reject) => {
