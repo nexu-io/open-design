@@ -195,13 +195,24 @@ export function cmsHostReleaseFingerprint(
   ).digest('hex')}`;
 }
 
+/**
+ * Fingerprints the CMS host inputs only when every one of them exists under
+ * `workspaceRoot`. Packaged servers that load this config at runtime (the Linux
+ * web sidecar runs the copied web package, where the workspace root resolves to
+ * `node_modules/`) keep only part of the source tree, so a partial tree must
+ * yield no fingerprint rather than throw ENOENT while loading the config.
+ */
+export function cmsHostReleaseFromWorkspace(workspaceRoot: string): string | undefined {
+  const inputPath = (file: (typeof CMS_HOST_RELEASE_INPUTS)[number]) => resolve(workspaceRoot, file);
+  if (!CMS_HOST_RELEASE_INPUTS.every((file) => existsSync(inputPath(file)))) return undefined;
+  return cmsHostReleaseFingerprint((file) => readFileSync(inputPath(file)));
+}
+
 const nextConfig: NextConfig = {
   env: {
     // Embedded in the client at build time. Packaged servers use the already
     // compiled client and need not retain source files to load this config.
-    NEXT_PUBLIC_CMS_HOST_RELEASE: existsSync(resolve(WEB_ROOT, 'src/components/touchpoint-component.ts'))
-      ? cmsHostReleaseFingerprint((file) => readFileSync(resolve(WORKSPACE_ROOT, file)))
-      : undefined,
+    NEXT_PUBLIC_CMS_HOST_RELEASE: cmsHostReleaseFromWorkspace(WORKSPACE_ROOT),
   },
   allowedDevOrigins: configuredAllowedDevHosts(),
   outputFileTracingRoot: WORKSPACE_ROOT,
