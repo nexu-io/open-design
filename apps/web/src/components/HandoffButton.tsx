@@ -810,7 +810,9 @@ export function HandoffButton({
                         data-testid={`handoff-menu-item-${editor.id}`}
                         onClick={() => void launch(editor)}
                         disabled={busy === editor.id}
-                        title={t('handoff.notDetectedTitle', { target: editor.label })}
+                        title={editor.id === 'kiro'
+                          ? t('handoff.notInstalled')
+                          : t('handoff.notDetectedTitle', { target: editor.label })}
                       >
                         {busy === editor.id ? (
                           <Icon name="spinner" size={24} />

@@ -18,6 +18,7 @@ interface Props {
 const IMAGE_ICONS: Record<string, { mono?: boolean }> = {
   cursor: {},
   vscode: {},
+  kiro: {},
   qoder: {},
   xcode: {},
   finder: {},
