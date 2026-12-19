@@ -1303,10 +1303,54 @@ describe('sandboxed preview Blob exports', () => {
     const revokeSpy = URL.revokeObjectURL as ReturnType<typeof vi.fn>;
     revokeSpy.mockClear();
 
-    await exportAsPdf('<p>test</p>', 'Blocked');
+    const outcome = await exportAsPdf('<p>test</p>', 'Blocked');
 
+    expect(outcome).toBe('failed');
     expect(alert).toHaveBeenCalledWith('Popup blocked! Click the popup-blocked icon in your browser address bar (or browser menu), choose "Always allow pop-ups" for this site, then retry Export PDF.');
     expect(revokeSpy).toHaveBeenCalledWith('blob:test');
+  });
+
+  // The exporter must tell its caller what it actually did: the share menus
+  // pick their feedback from this outcome, so a path that reports the wrong
+  // one sends users looking for a window that never opened (or hides a
+  // failure behind a success toast).
+  it('reports the print-window outcome when the programmatic PDF path falls back to the popup', async () => {
+    const outcome = await exportAsPdf('<p>test</p>', 'Popup fallback');
+
+    expect(outcome).toBe('print-window');
+    expect(openCalls).toEqual([['', '_blank']]);
+  });
+
+  it('reports a failure when the desktop PDF bridge reports an error', async () => {
+    const printPdfMock = vi.fn().mockResolvedValue({ ok: false, reason: 'print failed' });
+    const restoreHost = installMockOpenDesignHost({
+      host: { pdf: { print: printPdfMock } },
+    });
+
+    try {
+      const outcome = await exportAsPdf('<p>test</p>', 'Desktop failure');
+      expect(outcome).toBe('failed');
+    } finally {
+      restoreHost();
+    }
+
+    expect(openCalls).toEqual([]);
+  });
+
+  it('reports a desktop save when the host PDF bridge acknowledged one', async () => {
+    const printPdfMock = vi.fn().mockResolvedValue({ ok: true });
+    const restoreHost = installMockOpenDesignHost({
+      host: { pdf: { print: printPdfMock } },
+    });
+
+    try {
+      const outcome = await exportAsPdf('<p>test</p>', 'Desktop save');
+      expect(outcome).toBe('desktop');
+    } finally {
+      restoreHost();
+    }
+
+    expect(openCalls).toEqual([]);
   });
 
   it('uses the desktop native print bridge when the host PDF bridge is available', async () => {
