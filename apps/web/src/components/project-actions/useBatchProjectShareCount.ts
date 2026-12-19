@@ -14,8 +14,9 @@ type BatchRead = { scope: string; count: number | null; failed: boolean };
  * A batch confirmation cannot claim zero shared links until every selected
  * project's authoritative history has been read for the same account. A failed
  * read keeps the destructive confirmation locked; closing/reopening retries.
- * Without a workspace identity no count is known (as for single-card delete);
- * the daemon still owns the final stop-before-delete authorization.
+ * Without a workspace identity there is no publication principal: the daemon
+ * answers share-state with 409 and cannot publish, so zero links are visible to
+ * this caller. The daemon still owns the final stop-before-delete authorization.
  */
 export function useBatchProjectShareCount(
   ids: readonly string[],
@@ -64,6 +65,7 @@ export function useBatchProjectShareCount(
     };
   }, [scope, context, generation]);
   const needsRead = ids.length > 0;
+  if (needsRead && !context) return { count: 0, pending: false, failed: false, generation };
   const current = result?.scope === scope ? result : null;
   return {
     count: current?.count ?? null,
