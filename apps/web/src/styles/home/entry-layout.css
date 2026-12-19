@@ -277,6 +277,28 @@
   .entry-shell--no-header .entry.entry--rail-open .entry-main--scroll {
     margin-left: 12px;
   }
+  /* On phones and portrait tablets this is the only width there is, so the
+     toggle opens the rail as an overlay drawer instead (#9798). EntryShell
+     keeps the docked preference untouched here and drives a drawer state of
+     its own (see useEntryRailDrawerViewport): `.entry--rail-drawer` plus a
+     scrim. The drawer hangs below the tab chrome so the toggle that closes it
+     stays reachable. */
+  .entry-shell--no-header .entry.entry--rail-drawer .entry-nav-rail {
+    position: fixed;
+    top: var(--workspace-tabs-chrome-height, 44px);
+    bottom: 0;
+    left: 0;
+    width: min(var(--entry-rail-width, 236px), 85vw);
+    overflow: visible;
+    pointer-events: auto;
+    z-index: 41;
+  }
+  .entry-rail-scrim {
+    position: fixed;
+    inset: var(--workspace-tabs-chrome-height, 44px) 0 0 0;
+    z-index: 40;
+    background: var(--scrim-tint);
+  }
 }
 /* Topbar panel toggle — the single affordance left visible when the rail
    is collapsed. Sits at the left edge of the sticky topbar and is hidden

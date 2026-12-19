@@ -15,6 +15,8 @@ import {
   AMR_LOGIN_STATUS_EVENT,
   AMR_LOGIN_TIMEOUT_MS,
 } from '../../src/components/amrLoginPolling';
+import { ENTRY_RAIL_TOGGLE_EVENT } from '../../src/components/entryRailBridge';
+import { ENTRY_RAIL_DRAWER_QUERY } from '../../src/components/useEntryRailDrawerViewport';
 import { I18nProvider } from '../../src/i18n';
 import { fetchProjectFiles } from '../../src/providers/registry';
 import type { AgentInfo, AppConfig } from '../../src/types';
@@ -374,6 +376,78 @@ describe('EntryShell navigation shortcuts', () => {
     });
 
     expect(entry?.classList.contains('entry--rail-open')).toBe(false);
+  });
+});
+
+describe('EntryShell rail on narrow viewports (#9798)', () => {
+  const originalMatchMedia = window.matchMedia;
+
+  function stubViewport(narrow: boolean) {
+    window.matchMedia = ((query: string) => ({
+      matches: narrow && query === ENTRY_RAIL_DRAWER_QUERY,
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+  }
+
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+    window.localStorage.removeItem('od.entry.railOpen');
+  });
+
+  function toggleRail() {
+    act(() => {
+      window.dispatchEvent(new CustomEvent(ENTRY_RAIL_TOGGLE_EVENT));
+    });
+  }
+
+  it('opens the rail as a drawer, keeps the docked preference, and closes on the scrim', () => {
+    stubViewport(true);
+    window.localStorage.setItem('od.entry.railOpen', 'false');
+    renderHome();
+    const entry = document.querySelector('.entry');
+
+    toggleRail();
+    expect(entry?.classList.contains('entry--rail-drawer')).toBe(true);
+    expect(entry?.classList.contains('entry--rail-open')).toBe(true);
+    expect(window.localStorage.getItem('od.entry.railOpen')).toBe('false');
+
+    fireEvent.click(screen.getByTestId('entry-rail-scrim'));
+    expect(entry?.classList.contains('entry--rail-drawer')).toBe(false);
+    expect(entry?.classList.contains('entry--rail-open')).toBe(false);
+    expect(screen.queryByTestId('entry-rail-scrim')).toBeNull();
+  });
+
+  it('starts closed even when the docked rail was left open, and closes on Escape', () => {
+    stubViewport(true);
+    window.localStorage.setItem('od.entry.railOpen', 'true');
+    renderHome();
+    const entry = document.querySelector('.entry');
+    expect(entry?.classList.contains('entry--rail-open')).toBe(false);
+
+    toggleRail();
+    expect(entry?.classList.contains('entry--rail-drawer')).toBe(true);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(entry?.classList.contains('entry--rail-drawer')).toBe(false);
+    expect(window.localStorage.getItem('od.entry.railOpen')).toBe('true');
+  });
+
+  it('still docks and persists the rail on wide viewports', () => {
+    stubViewport(false);
+    window.localStorage.setItem('od.entry.railOpen', 'false');
+    renderHome();
+    const entry = document.querySelector('.entry');
+
+    toggleRail();
+    expect(entry?.classList.contains('entry--rail-open')).toBe(true);
+    expect(entry?.classList.contains('entry--rail-drawer')).toBe(false);
+    expect(screen.queryByTestId('entry-rail-scrim')).toBeNull();
+    expect(window.localStorage.getItem('od.entry.railOpen')).toBe('true');
   });
 });
 
