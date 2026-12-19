@@ -12,6 +12,18 @@ import type { ReleaseChannel } from "@open-design/release";
 export const OPEN_DESIGN_HOST_GLOBAL = "__od__";
 export const OPEN_DESIGN_HOST_VERSION = 2;
 
+/**
+ * Main-process → renderer channel for a resolved `opendesign://workspace/open`
+ * target. The payload is an in-app route (`{ path }`), never an absolute URL:
+ * the renderer's router stays the only layer that decides how to navigate.
+ */
+export const OPEN_DESIGN_HOST_DEEPLINK_OPEN_EVENT = "od:deeplink:navigate";
+
+export type OpenDesignHostDeeplinkTarget = {
+  /** Renderer route, relative to the web app origin (e.g. `/projects/<id>`). */
+  path: string;
+};
+
 export const OPEN_DESIGN_HOST_CLIENT_TYPES = Object.freeze({
   DESKTOP: "desktop",
 } as const);
@@ -413,6 +425,11 @@ export type OpenDesignHostBridge = {
     page(options?: OpenDesignHostCaptureOptions): Promise<OpenDesignHostCaptureResult>;
   };
   client: OpenDesignHostClient;
+  // Optional so web builds and older desktop hosts keep the same contract.
+  // Carries a deeplink-resolved route; the renderer keeps routing authority.
+  deeplink?: {
+    subscribeOpen(listener: (target: OpenDesignHostDeeplinkTarget) => void): () => void;
+  };
   pdf: {
     print(html: string, nonce?: string, options?: OpenDesignHostPdfPrintOptions): Promise<OpenDesignHostActionResult>;
   };

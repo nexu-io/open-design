@@ -1213,10 +1213,14 @@ async function runDesktopMainWithTiming(
   removeDiagnosticsIpc = registerDesktopDiagnosticsIpc({
     discoverDaemonBaseUrl: resolveDaemonBaseUrl(options),
   });
-  // Route opendesign:// team-invite deeplinks to the daemon (desktop wake-up).
+  // Route opendesign:// deeplinks to the daemon (desktop wake-up) and hand a
+  // validated project target to the renderer, which owns the actual navigation.
   registerInviteDeeplink({
     resolveDaemonBaseUrl: resolveDaemonBaseUrl(options),
     focus: () => focusDesktopForDeeplink(desktop),
+    navigate: (path) => {
+      desktop?.navigate(path);
+    },
     onCompleted: (outcome) => {
       console.info("[open-design desktop] invite deeplink continuation completed", outcome);
     },
