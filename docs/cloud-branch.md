@@ -25,42 +25,55 @@ pnpm tools-dev run web \
 
 ## 在本地壳中加载
 
-上云团队日常调试只需在 open-design 根目录运行 `pnpm tools-dev run platform`，等终端显示 Ready 后打开 <http://127.0.0.1:18746/design>。首次使用先按下文准备两个仓库。平台侧的构建与排障见 [od-platform 本地联调指南](https://github.com/nexu-io/od-platform/blob/feat/design-trace-headers/docs/design-local.md)。
+上云团队日常调试只需在 open-design 根目录运行 `pnpm tools-dev run platform`，等终端显示 Ready 后打开 <http://127.0.0.1:18746/design>。首次使用先按下文准备两个仓库。平台侧的构建与排障见 [od-platform 本地联调指南](https://github.com/nexu-io/od-platform/blob/feat/design-gateway/docs/design-local.md)。
 
 该命令直接启动壳、挂载模块和真实的 cloud-api 挂载监听，无需先运行独立版、Next.js、daemon 或 `shell:serve-local`。只在本机运行，使用独立的浏览器窗口和合成数据。
 
 ### 首次准备
 
-将两个仓库检出到同一父目录，目录分别名为 `open-design` 和 `od-platform`。只加载可信的本地检出。下表列出相关 PR 合入前的组合。
-
-| 要调试的内容 | open-design | od-platform |
-| --- | --- | --- |
-| 启动平台壳、项目列表、编辑保存、预览、热更新 | [#10027](https://github.com/nexu-io/open-design/pull/10027) 的 `feat/design-dev-platform`，已包含 [#9994](https://github.com/nexu-io/open-design/pull/9994) 的挂载验签 | [#373](https://github.com/nexu-io/od-platform/pull/373) 的 `feat/design-dev-runtime` |
-| 同时验证项目改名、分析配置和追踪头 | 同上 | [#377](https://github.com/nexu-io/od-platform/pull/377) 的 `feat/design-trace-headers`，包含 #373 |
-| 同时验证平台会话门禁和文件切换 | 在 #10027 的本地临时分支整合 [#9995](https://github.com/nexu-io/open-design/pull/9995)，重新安装依赖 | 同上 |
-
-#10027 合入 `cloud/main` 后，直接在上云开发分支上运行。托管构建 [#9996](https://github.com/nexu-io/open-design/pull/9996) 不参与日常启动。平台主干具备本地签名和 Motion 接口后可改用该主干。命令读取平台检出的 `packages/dev-runtime/dist`，切换平台分支或提交后请重新执行 `pnpm build`，再重启 Design。
+将两个仓库检出到同一父目录，目录分别名为 `open-design` 和 `od-platform`。只加载可信的本地检出。三产品支持合入前使用 `open-design` 的 `feat/cloud-platform-apps` 和 `od-platform` 的 `feat/local-three-products`，替换下列分支名。切换平台提交后重新构建平台。
 
 平台使用 Node.js 26，Design 使用 Node.js 24，分别按各自仓库的 `packageManager` 安装 pnpm。需要本机 Docker Engine 28 或更新版本（本地 socket，支持回环端口映射和 tmpfs），以及 PostgreSQL 16 镜像。Docker 28 以前的版本存在[回环发布端口可从同网段访问的问题](https://docs.docker.com/engine/network/port-publishing/)。
 
 在 od-platform 根目录使用 Node.js 26 执行一次。
 
 ```sh
-git switch feat/design-dev-runtime
+git switch feat/design-gateway
 pnpm install --frozen-lockfile
 pnpm build
 ```
 
-在 open-design 根目录使用 Node.js 24 执行一次。当前开发入口位于基于 #9994 的 `feat/design-dev-platform`。
+在 open-design 根目录使用 Node.js 24 执行一次。
 
 ```sh
-git switch feat/design-dev-platform
+git switch cloud/main
 corepack enable
 pnpm install --frozen-lockfile
 docker pull postgres:16
 ```
 
-### 日常启动
+### 同时挂载 Design、Game 和 Motion
+
+在 `open-design` 的父目录，用 Node.js 26 准备两份可信的独立检出。Game 安装器要求两个 node_modules 目录均不存在。
+
+```sh
+git clone -b pilot/mfe --single-branch https://github.com/nexu-io/opengame.git
+git clone -b pilot/mfe --single-branch https://github.com/nexu-io/openmotion.git
+(cd opengame && node packages/game/build/install-hosted.mjs)
+(cd openmotion && npm ci --no-audit --no-fund)
+```
+
+切回 Node.js 24，在 `open-design` 根目录启动。
+
+```sh
+pnpm tools-dev run platform --apps design,game,motion
+```
+
+看到 Ready 后用无痕窗口打开 <http://127.0.0.1:18746/design>。初始为游客，Design 和 Motion 编辑器要求登录。点击 **Sign in** 使用合成账号 Local designer，检查 Design 项目编辑、Game 生成输入框（`/studios/game`）和探索页（`/studios/game/explore`）、Motion 首页（`/motion`）、模板库（`/motion/templates`）和样例编辑器（`/motion/editor`）。从产品切换器往返各工作室，退出后重新检查私有页面。详见[平台三产品回归步骤](https://github.com/nexu-io/od-platform/blob/feat/design-gateway/docs/design-local.md#三产品联调)。
+
+Game 和 Motion 每次启动从相邻检出构建，修改后重启。缺少 builder 时重建平台，构建失败时检查两份产品的目录名、Git 分支和依赖。`--platform-root` 仅指定平台。此模式使用回环模拟后端，外站资源可能被浏览器拦截，远程封面、真实生成、计费、Motion 持久化和导出不在联调范围内。不要配置 `OPENDESIGN_API_URL`、真实凭据或公网代理。真实 Test 账户登录和签名包分发请在获准访问的 Test 站验证。
+
+### 只启动 Design
 
 在 open-design 根目录执行以下命令。
 

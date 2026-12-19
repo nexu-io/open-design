@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import type { IncomingMessage } from 'node:http';
 import { resolve } from 'node:path';
+import { isInAppPath } from '@opendesignai/contracts';
 import type { InlineConfig, Plugin } from 'vite';
 
 const root = resolve(import.meta.dirname, '..');
@@ -35,7 +36,7 @@ export function guardFrameReload(html: string) {
   </script>`);
 }
 
-function designFrame(origin: URL, browserCookie: string, motionCookie: string): Plugin {
+function designFrame(origin: URL, browserCookie: string, motionCookie: string, studios: boolean): Plugin {
   return {
     name: 'design-local-frame',
     configureServer(server) {
@@ -47,7 +48,22 @@ function designFrame(origin: URL, browserCookie: string, motionCookie: string): 
         isolateSession(req, browserCookie, motionCookie);
         if (path === '/od-notifications-sw.js') return res.writeHead(404).end();
         if (path === '/motion-api/tracking') return res.writeHead(204).end();
-        if (req.headers['sec-fetch-dest'] === 'document' && (path === '/design' || path?.startsWith('/design/'))) {
+        if (studios) {
+          res.setHeader('Content-Security-Policy', "default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://" + origin.host + "; form-action 'self'; base-uri 'self'");
+          if (path === '/auth/login' && req.method === 'GET') {
+            const query = new URL(req.url ?? '/', origin).searchParams;
+            if (query.get('prompt') === 'none' || req.headers['sec-fetch-dest'] !== 'document') {
+              return res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' }).end();
+            }
+            const target = query.get('returnTo') ?? '/';
+            res.setHeader('Set-Cookie', browserCookie + '; HttpOnly; SameSite=Strict; Path=/');
+            return res.writeHead(302, { Location: isInAppPath(target) ? new URL(target, origin).href : '/', 'Cache-Control': 'no-store' }).end();
+          }
+          if (path === '/auth/logout' && req.method === 'POST') {
+            res.setHeader('Set-Cookie', browserCookie.split('=')[0] + '=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/');
+            return res.writeHead(204).end();
+          }
+        } else if (req.headers['sec-fetch-dest'] === 'document' && (path === '/design' || path?.startsWith('/design/'))) {
           res.setHeader('Set-Cookie', browserCookie + '; HttpOnly; SameSite=Strict; Path=/');
         }
         if (path !== framePath) return next();
@@ -70,13 +86,13 @@ function designFrame(origin: URL, browserCookie: string, motionCookie: string): 
 
 // tools-dev supplies the runtime plugins and Vite 8. build:shell stays on Vite 7.
 export function platformConfig(origin: URL, browserCookie: string, motionCookie: string,
-  react: Plugin[], shell: Plugin): InlineConfig {
+  react: Plugin[], shell: Plugin, studios = false): InlineConfig {
   return {
     root, configFile: false, envDir: false,
     server: { host: origin.hostname, port: Number(origin.port), strictPort: true, cors: false },
     resolve: { alias: { '@': root }, dedupe: ['react', 'react-dom'] },
     optimizeDeps: { entries: ['shell/App.ts', 'shell/frame.tsx'] },
     define: { __OD_SHELL_ASSET_PREFIX__: JSON.stringify(prefix), 'process.env.NEXT_PUBLIC_CMS_HOST_RELEASE': 'undefined' },
-    plugins: [react, designFrame(origin, browserCookie, motionCookie), shell],
+    plugins: [react, designFrame(origin, browserCookie, motionCookie, studios), shell],
   };
 }

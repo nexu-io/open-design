@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
-import { IncomingMessage } from 'node:http';
+import { IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
 import { describe, expect, it, vi } from 'vitest';
 import { guardFrameReload, isolateSession, platformConfig } from '../../shell/vite.platform';
@@ -24,6 +24,37 @@ describe('Design development shell', () => {
     expect(req.headers.cookie).toBe(match ? 'om_session=synthetic' : undefined);
     expect(req.headersDistinct.cookie).toEqual(match ? ['om_session=synthetic'] : undefined);
     expect(req.rawHeaders).toEqual(['Host', 'localhost', ...(match ? ['Cookie', 'om_session=synthetic'] : [])]);
+  });
+
+  it('keeps guest navigation and silent probes unsigned until a top-level sign-in', () => {
+    const origin = new URL('http://127.0.0.1:18746');
+    function request(path: string, dest = 'document', method = 'GET', studios = true) {
+      const config = platformConfig(origin, 'local=one', 'om_session=synthetic', [], { name: 'shell' }, studios);
+      const plugin = config.plugins?.[1];
+      if (!plugin || !('configureServer' in plugin) || typeof plugin.configureServer !== 'function') throw Error('Missing hook');
+      const req = new IncomingMessage(new Socket());
+      req.url = path;
+      req.method = method;
+      req.headers.host = origin.host;
+      req.headers['sec-fetch-dest'] = dest;
+      const res = new ServerResponse(req);
+      const use = (middleware: (req: IncomingMessage, res: ServerResponse, next: () => void) => void) =>
+        middleware(req, res, () => {});
+      Reflect.apply(plugin.configureServer, {}, [{ middlewares: { use } }]);
+      return res;
+    }
+    expect(request('/design', 'document', 'GET', false).getHeader('Set-Cookie')).toContain('local=one');
+    for (const route of ['/design', '/motion', '/studios/game', '/auth/login?prompt=none']) {
+      const res = request(route);
+      expect(res.getHeader('Set-Cookie')).toBeUndefined();
+      expect(res.getHeader('Content-Security-Policy')).toContain("connect-src 'self' ws://127.0.0.1:18746");
+    }
+    expect(request('/auth/login', 'iframe').getHeader('Set-Cookie')).toBeUndefined();
+    const login = request('/auth/login?returnTo=%2Fstudios%2Fgame');
+    expect(login.getHeader('Location')).toBe(origin.origin + '/studios/game');
+    expect(login.getHeader('Set-Cookie')).toContain('local=one; HttpOnly; SameSite=Strict');
+    expect(request('/auth/login?returnTo=//example.invalid').getHeader('Location')).toBe('/');
+    expect(request('/auth/logout', 'empty', 'POST').getHeader('Set-Cookie')).toContain('Max-Age=0');
   });
 
   it('only forces a full shell remount for bootstrap changes', () => {

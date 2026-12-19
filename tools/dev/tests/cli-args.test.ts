@@ -63,6 +63,13 @@ describe("tools-dev CLI argument rewriting", () => {
       assert.equal(result.status, 1);
       assert.match(result.stderr, /only supports --platform-root and --web-port/, args.join(" "));
     }
+    for (const list of ["game", "design,game", "design,game,motion,other"]) {
+      const invalid = run("--apps", list, "--platform-root", "missing-checkout");
+      assert.equal(invalid.status, 1);
+      assert.match(invalid.stderr, /Use --apps design or --apps design,game,motion/);
+    }
+    const all = run("--apps", "design,game,motion", "--platform-root", "missing-checkout");
+    assert.match(all.stderr, /ERR_MODULE_NOT_FOUND.*Build od-platform/);
     const badPort = run("--web-port", "65536");
     assert.equal(badPort.status, 1);
     assert.match(badPort.stderr, /--web-port must be an integer/);
