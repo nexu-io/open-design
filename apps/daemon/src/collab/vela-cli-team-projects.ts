@@ -272,13 +272,19 @@ export function createVelaCliTeamProjectCatalog(
       // the read cannot settle becomes a retryable unverified error instead of
       // a false success or a false permanent failure (#9418).
       const payload = parseCatalogJson(stdout);
-      if (!payload) {
-        // JSON-looking output that cannot be parsed is not proof of success.
-        // Plain text or empty output keeps the pre-guard legacy behavior.
+      const verdict = payload !== null
+        && (Object.prototype.hasOwnProperty.call(payload, 'project')
+          || Object.prototype.hasOwnProperty.call(payload, 'ok'))
+        ? payload
+        : null;
+      if (!verdict) {
+        // JSON-looking output that carries no verdict (or cannot be parsed) is
+        // not proof of success. Plain text or empty output keeps the pre-guard
+        // legacy behavior.
         if (stdout.includes('{')) throw new Error('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED');
         return;
       }
-      if (payload.project === null) {
+      if (verdict.project === null) {
         const exists = await catalogRowExistsAfterRemove(
           projectId,
           workspaceId,
@@ -289,7 +295,7 @@ export function createVelaCliTeamProjectCatalog(
         if (exists === null) throw new Error('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED');
         return;
       }
-      if (payload.ok === false) {
+      if (verdict.ok === false) {
         throw new Error('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED');
       }
     },

@@ -643,7 +643,7 @@ describe('Vela CLI team-project catalog adapter', () => {
       supportsTeamProjects: () => true,
       run: async (args) => {
         calls.push(args);
-        return '{}';
+        return args[0] === 'remove' ? '{"ok":true}' : '{}';
       },
     });
     const principal = {
@@ -866,6 +866,10 @@ describe('Vela CLI team-project catalog adapter', () => {
       supportsTeamProjects: () => true,
       run: async () => '{"ok":true,"project":null',
     });
+    const warningOnly = createVelaCliTeamProjectCatalog({
+      supportsTeamProjects: () => true,
+      run: async () => '{"level":"warn","message":"no verdict"}',
+    });
     const legacy = createVelaCliTeamProjectCatalog({
       supportsTeamProjects: () => true,
       run: async () => 'removed p1\n',
@@ -876,6 +880,9 @@ describe('Vela CLI team-project catalog adapter', () => {
     });
 
     await expect(truncated.remove('p1', principal)).rejects.toThrow(
+      'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
+    );
+    await expect(warningOnly.remove('p1', principal)).rejects.toThrow(
       'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
     );
     await expect(legacy.remove('p1', principal)).resolves.toBeUndefined();
