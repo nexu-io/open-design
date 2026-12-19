@@ -1,5 +1,5 @@
 ---
-name: magazine-web-ppt
+name: guizang-ppt
 en_name: "Write a Brand-to-Revenue Story like a Growth Strategy Lead"
 zh_name: "像增长策略负责人一样写品牌到收入故事"
 description: |
@@ -294,7 +294,7 @@ Modify based on user feedback: the template's CSS is highly parameterized, and 9
 ## Resource file tour
 
 ```
-magazine-web-ppt/
+guizang-ppt/
 ├── SKILL.md              ← you are reading this
 ├── assets/
 │   ├── template.html     ← the complete runnable template (seed file)
