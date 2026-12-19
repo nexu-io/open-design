@@ -18,6 +18,7 @@ import {
   DESKTOP_UPDATE_CHANNELS,
   DESKTOP_UPDATE_STATES,
   SIDECAR_SOURCES,
+  type DesktopUpdateStatusSnapshot,
 } from "@open-design/sidecar-proto";
 import type { ReleaseChannel } from "@open-design/release";
 
@@ -1205,6 +1206,101 @@ describe("desktop updater", () => {
       const rechecked = await updater.checkForUpdates();
       expect(rechecked.state).toBe(DESKTOP_UPDATE_STATES.DOWNLOADED);
       expect(rechecked.downloadPath).toEqual(expect.any(String));
+    } finally {
+      await fixture.close();
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
+  it("leaves an install queued behind a manual cache clear idle instead of erroring (#9848)", async () => {
+    const root = makeRoot();
+    const fixture = await createUpdaterFixture();
+    try {
+      const updater = createDesktopUpdater({
+        arch: "arm64",
+        downloadRoot: root,
+        env: updaterEnv(fixture.metadataUrl),
+        source: SIDECAR_SOURCES.TOOLS_PACK,
+      });
+      const checked = await updater.checkForUpdates();
+      expect(checked.state).toBe(DESKTOP_UPDATE_STATES.DOWNLOADED);
+      const seenStates: string[] = [];
+      const unsubscribe = updater.subscribe(() => seenStates.push(updater.snapshot().state));
+
+      // The install is requested while the clear is still running, so the
+      // serialized queue runs it after the clear has emptied the store.
+      const clearing = updater.clearCache();
+      const installing = updater.installUpdate();
+      const [cleared, installed] = await Promise.all([clearing, installing]);
+      unsubscribe();
+
+      expect(cleared.state).toBe(DESKTOP_UPDATE_STATES.IDLE);
+      expect(installed.state).toBe(DESKTOP_UPDATE_STATES.IDLE);
+      expect(installed.error).toBeUndefined();
+      expect(installed.installResult).toBeUndefined();
+      expect(seenStates).not.toContain(DESKTOP_UPDATE_STATES.ERROR);
+      expect(await readdir(join(root, "releases"))).toEqual([]);
+    } finally {
+      await fixture.close();
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
+  it("leaves an install requested while a manual cache clear runs idle instead of erroring (#9848)", async () => {
+    const root = makeRoot();
+    const fixture = await createUpdaterFixture();
+    try {
+      let installing: Promise<DesktopUpdateStatusSnapshot> | null = null;
+      const logger = {
+        error: vi.fn(),
+        info: vi.fn((_message: string, fields?: { event?: string }) => {
+          if (fields?.event === "manual-cache-clear-start") installing = updater.installUpdate();
+        }),
+        warn: vi.fn(),
+      };
+      const updater = createDesktopUpdater(
+        {
+          arch: "arm64",
+          downloadRoot: root,
+          env: updaterEnv(fixture.metadataUrl),
+          source: SIDECAR_SOURCES.TOOLS_PACK,
+        },
+        { logger },
+      );
+      const checked = await updater.checkForUpdates();
+      expect(checked.state).toBe(DESKTOP_UPDATE_STATES.DOWNLOADED);
+
+      const cleared = await updater.clearCache();
+      expect(installing).not.toBeNull();
+      const installed = await installing!;
+
+      expect(cleared.state).toBe(DESKTOP_UPDATE_STATES.IDLE);
+      expect(installed.state).toBe(DESKTOP_UPDATE_STATES.IDLE);
+      expect(installed.error).toBeUndefined();
+    } finally {
+      await fixture.close();
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
+  it("still reports update-not-downloaded for an install requested after a manual cache clear", async () => {
+    const root = makeRoot();
+    const fixture = await createUpdaterFixture();
+    try {
+      const updater = createDesktopUpdater({
+        arch: "arm64",
+        downloadRoot: root,
+        env: updaterEnv(fixture.metadataUrl),
+        source: SIDECAR_SOURCES.TOOLS_PACK,
+      });
+      const checked = await updater.checkForUpdates();
+      expect(checked.state).toBe(DESKTOP_UPDATE_STATES.DOWNLOADED);
+      await updater.clearCache();
+
+      const installed = await updater.installUpdate();
+
+      expect(installed.state).toBe(DESKTOP_UPDATE_STATES.ERROR);
+      expect(installed.error?.code).toBe("update-not-downloaded");
     } finally {
       await fixture.close();
       rmSync(root, { force: true, recursive: true });
