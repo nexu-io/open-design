@@ -272,13 +272,24 @@ export function createVelaCliTeamProjectCatalog(
       // the read cannot settle becomes a retryable unverified error instead of
       // a false success or a false permanent failure (#9418).
       const payload = parseCatalogJson(stdout);
-      if (payload?.project === null) {
-        const exists = await catalogRowExistsAfterRemove(projectId, workspaceId, run);
+      if (!payload) {
+        // JSON-looking output that cannot be parsed is not proof of success.
+        // Plain text or empty output keeps the pre-guard legacy behavior.
+        if (stdout.includes('{')) throw new Error('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED');
+        return;
+      }
+      if (payload.project === null) {
+        const exists = await catalogRowExistsAfterRemove(
+          projectId,
+          workspaceId,
+          run,
+          () => list(workspaceId),
+        );
         if (exists === true) throw new Error('TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE');
         if (exists === null) throw new Error('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED');
         return;
       }
-      if (payload?.ok === false) {
+      if (payload.ok === false) {
         throw new Error('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED');
       }
     },
@@ -585,9 +596,7 @@ function toVelaSyncState(value: string): VelaTeamProjectSyncState {
   return 'pending_upload';
 }
 
-type TeamProjectsRun = (args: string[], workspaceId: string) => Promise<string>;
-
-/** Parse the CLI's JSON object even when a warning line or indentation surrounds it. */
+/** Parse the CLI's result object, preferring the one that carries the verdict. */
 function parseCatalogJson(stdout: string): Record<string, unknown> | null {
   const trimmed = stdout.trim();
   if (!trimmed) return null;
@@ -595,38 +604,50 @@ function parseCatalogJson(stdout: string): Record<string, unknown> | null {
   const start = trimmed.indexOf('{');
   const end = trimmed.lastIndexOf('}');
   if (start > 0 && end > start) candidates.push(trimmed.slice(start, end + 1));
-  for (const line of trimmed.split('\n').reverse()) {
+  for (const line of trimmed.split('\n')) {
     const lineStart = line.indexOf('{');
     const lineEnd = line.lastIndexOf('}');
     if (lineStart >= 0 && lineEnd > lineStart) candidates.push(line.slice(lineStart, lineEnd + 1));
   }
+  const records: Record<string, unknown>[] = [];
   for (const candidate of candidates) {
     try {
       const record = recordObject(JSON.parse(candidate));
-      if (record) return record;
+      if (record) records.push(record);
     } catch {
-      // Malformed output keeps the pre-guard behavior; try the next candidate.
+      // Try the next candidate; a trailing warning object must not win.
     }
   }
-  return null;
+  const has = (record: Record<string, unknown>, key: string) =>
+    Object.prototype.hasOwnProperty.call(record, key);
+  return records.find((record) => has(record, 'project'))
+    ?? records.find((record) => has(record, 'ok'))
+    ?? records.at(-1)
+    ?? null;
 }
 
 /** One bounded read after a `project: null` remove answer. */
 async function catalogRowExistsAfterRemove(
   projectId: string,
   workspaceId: string,
-  run: TeamProjectsRun,
+  run: RunVelaTeamProjects,
+  listRows: () => Promise<TeamProject[]>,
 ): Promise<boolean | null> {
   try {
     const record = parseCatalogJson(await run(['get', projectId, '--json'], workspaceId));
-    if (record?.projectId === projectId) return true;
-  } catch (error) {
-    if (isAuthoritativeTeamProjectNotFound(error)) return false;
+    if (record?.projectId === projectId) {
+      // Same workspace check as the shared list/get paths: a foreign row is
+      // not evidence about this workspace, so the answer stays unverified.
+      if (record.workspaceId !== undefined && record.workspaceId !== workspaceId) return null;
+      return true;
+    }
+  } catch {
+    // `team_project_not_found` (and an older CLI without `get`) must not
+    // short-circuit: #9418's orphan row may be listed while get cannot read it.
   }
   try {
-    const payload = parseCatalogJson(await run(['list'], workspaceId));
-    if (!Array.isArray(payload?.projects)) return null;
-    return payload.projects.some((row) => recordObject(row)?.projectId === projectId);
+    const rows = await listRows();
+    return rows.some((row) => row.projectId === projectId);
   } catch {
     return null;
   }

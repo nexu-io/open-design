@@ -956,6 +956,7 @@ export function createCollabRuntime(options: CreateCollabRuntimeOptions = {}): C
           published.delete(projectId);
           rememberTeamShare(projectId, captured, 'sync_failed');
           refreshProjectAggregate(projectId);
+          options.onError?.({ projectId, error, principal: captured });
           throw error;
         }
         forgetTeamShareState(projectId, [captured]);

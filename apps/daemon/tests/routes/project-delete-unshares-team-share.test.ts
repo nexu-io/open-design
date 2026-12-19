@@ -29,6 +29,7 @@ import {
   getWorkspaceProjectByProjectId,
   insertProject,
   listWorkspaceProjects,
+  updateWorkspaceProject,
   openDatabase,
 } from '../../src/db.js';
 import { removeProjectDir } from '../../src/projects.js';
@@ -120,6 +121,11 @@ async function startServer(
   const collab = createCollabRuntime({
     adapter: hub.adapter,
     teamProjectCatalog: hub.teamProjectCatalog,
+    onError: ({ projectId, principal }) => {
+      if (principal?.teamId) {
+        updateWorkspaceProject(db, principal.teamId, projectId, { syncState: 'sync_failed' });
+      }
+    },
   });
 
   const app = express();
@@ -617,6 +623,7 @@ describe('member-side convergence after an owner unshare (spec 04 §11, known ga
     // deleting them would recreate the unreachable orphan this guards.
     expect(getProject(db, projectId)).toBeTruthy();
     expect(getWorkspaceProjectByProjectId(db, projectId)).toBeTruthy();
+    expect(getWorkspaceProjectByProjectId(db, projectId)?.syncState).toBe('sync_failed');
   });
 
   it('returns a retryable 503 when the catalog remove cannot be verified', async () => {

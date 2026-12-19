@@ -4,8 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { trackedCommentFilePaths } from '../../collab/local-comment-files.js';
 import { CommentPreparationError, prepareCommentIdentity } from '../../services/comment-preparation.js';
 import { ProjectPublicFileStopPendingError } from '../../collab/project-public-file-stop.js';
-import type { ProjectDeleteResponse } from '@open-design/contracts';
-import type { ApiErrorCode } from '@open-design/contracts';
+import type { ApiErrorCode, ProjectDeleteResponse } from '@open-design/contracts';
 import { publicFileMutationHandler } from '../public-file-mutation-handler.js';
 import { createPublicFileMutations, type PublicFileMutations } from '../../collab/public-file-mutations.js';
 import { rm } from 'node:fs/promises';
@@ -3686,7 +3685,7 @@ export function registerProjectRoutes(app: Express, ctx: RegisterProjectRoutesDe
       return {
         status: 409,
         code: 'TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE',
-        message: 'the team catalog still lists this project; retry the delete or remove it from the team workspace',
+        message: 'the team catalog still lists this project; remove it in the team workspace or ask a team administrator to clear the catalog entry',
       };
     }
     if (text.includes('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED')) {
