@@ -205,6 +205,14 @@ async function listModelCatalog(ctx: Context): Promise<ModelCatalogEntry[]> {
   return catalog;
 }
 
+/**
+ * DSH ≤ 0.2 streams `assistant/chunk` deltas. DSH 0.3.x removed that event and
+ * only emits the assembled `assistant/message`, so the answer text would never
+ * reach the host. Tracking whether this process saw a delta lets one adapter
+ * serve both lines without duplicating text.
+ */
+let sawStreamDelta = false;
+
 function emitSessionEvent(
   output: Output,
   request: ExecuteCommand,
@@ -215,6 +223,7 @@ function emitSessionEvent(
   switch (event.type) {
     case 'assistant/chunk': {
       const chunk = event.data.chunk;
+      sawStreamDelta = true;
       if (chunk.type === 'text-delta' && chunk.text !== '') {
         writeFrame(output, { v: 1, type: 'text', request_id: request.request_id, content: chunk.text });
       } else if (chunk.type === 'reasoning-delta' && chunk.text !== '') {
@@ -232,20 +241,42 @@ function emitSessionEvent(
         arguments: event.data.arguments,
       });
       return;
-    case 'tool/result':
+    case 'tool/result': {
+      const message = event.data.message;
+      // DSH ≤ 0.2 carried the call correlation in `content[0]`; DSH 0.3.x moved
+      // `toolCallId` and `isError` onto the message itself.
+      const legacy = message.content[0] as unknown as
+        | { toolCallId?: string; isError?: boolean }
+        | undefined;
+      const callId = String(
+        (message as unknown as { toolCallId?: string }).toolCallId ?? legacy?.toolCallId,
+      );
       writeFrame(output, {
         v: 1,
         type: 'tool_result',
         request_id: request.request_id,
-        call_id: String(event.data.message.content[0].toolCallId),
+        call_id: callId,
         name: event.data.error?.name ?? 'tool',
-        output: contentText(event.data.message.content[0].content),
-        is_error: event.data.message.content[0].isError === true,
+        output: contentText(message.content),
+        is_error:
+          (message as unknown as { isError?: boolean }).isError === true ||
+          legacy?.isError === true,
       });
       return;
-    case 'assistant/message':
+    }
+    case 'assistant/message': {
       if (event.data.usage) writeFrame(output, usageFrame(request.request_id, provider, model, event.data.usage));
+      if (!sawStreamDelta) {
+        for (const block of event.data.message.content) {
+          if (block.type === 'text' && block.text !== '') {
+            writeFrame(output, { v: 1, type: 'text', request_id: request.request_id, content: block.text });
+          } else if (block.type === 'reasoning' && block.text !== '') {
+            writeFrame(output, { v: 1, type: 'thinking', request_id: request.request_id, content: block.text });
+          }
+        }
+      }
       return;
+    }
     default:
       return;
   }
@@ -258,6 +289,7 @@ async function execute(
   onHandle: (handle: AgentHandle | undefined) => void,
   signal: AbortSignal,
 ): Promise<void> {
+  sawStreamDelta = false;
   const defaultSelection = ctx.agentDefaultModel.currentSelection();
   const baseSelection = request.model
     ? { provider: request.model.provider, model: request.model.id }
@@ -280,6 +312,11 @@ async function execute(
     emitSessionEvent(output, request, selection.provider, selection.model, event);
     if (event.type === 'assistant/chunk' && event.data.chunk.type === 'text-delta') {
       assistantOutput += event.data.chunk.text;
+    }
+    if (event.type === 'assistant/message' && !sawStreamDelta) {
+      for (const block of event.data.message.content) {
+        if (block.type === 'text') assistantOutput += block.text;
+      }
     }
     if (event.type === 'turn/end') turnEnd = event;
   };
