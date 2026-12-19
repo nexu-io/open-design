@@ -76,7 +76,8 @@ of console events to workers.
 ## Mounted Design request assertions
 
 The standalone listener keeps browser OIDC. With `DESIGN_PLATFORM_VERIFIER_FILE`
-unset, no mounted listener exists. An isolated test deployment needs explicit
+and `DESIGN_PLATFORM_PARTITION` unset, no mounted listener exists.
+An isolated test deployment needs explicit
 `AUTH_MODE=oidc`, the existing AMR, Redis, PostgreSQL and Shelf settings, a
 separate `DESIGN_PLATFORM_PORT`, and an absolute path to a JSON verifier file.
 An unset or blank `DESIGN_PLATFORM_HOST` defaults to loopback. Keep the port
@@ -86,13 +87,20 @@ Leave static frames and browser login on their own routes.
 Keep the external MCP endpoint and project token management on the standalone
 listener. Never log the assertion or archive token.
 
+For the fixed Test gateway, set `DESIGN_PLATFORM_PARTITION=fixed-test` on
+the API container independently of the verifier volume. Use the internal
+listener on `DESIGN_PLATFORM_HOST=0.0.0.0` and `DESIGN_PLATFORM_PORT=4510`
+behind a ClusterIP Service with gateway-only ingress. The shared Test site
+requires its own `shared-test` pin. Startup fails if the file is missing or
+belongs to another site. The default partition is `local`, which requires
+a numeric loopback listener. Remove both settings to disable the mount.
+
 The file contains a `partition` of `local`, `fixed-test` or `shared-test` and
 a nonempty `keys` array. Each entry specifies a unique `kid`, an Ed25519
 SPKI public PEM in `spki`, and integer Unix seconds `start` and `end` up to
 24 hours apart. Local tests also require an exact loopback `localOrigin`.
 Pin separate keys per partition. Load new keys on every verifier before
 changing the signer. Retire old keys after the last assertion expires.
-Restart without the verifier setting to remove the listener.
 
 The gateway validates its source session on every request and signs the
 exact upstream target, method, origin, selected headers and body for 30
