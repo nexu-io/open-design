@@ -1,6 +1,8 @@
 <h1 align="center">OpenDesign: Workspace Kolaboratif Agen Desain AI Pertama</h1>
 
-> ✨ **[Merayakan 100 ribu bintang GitHub bersama OpenDesign Go](https://open-design.ai/pricing/)** — Kredit Go digandakan: **$8 untuk bulan pertama, dengan kredit bulanan hingga $120 untuk model Design Plan yang memenuhi syarat**. Gunakan untuk 10+ model, termasuk GPT-6 Luna, DeepSeek V4.1 Flash, GLM-5.3 Flash-X, dan MiMo V2.6 Flash. Semua paket personal menyertakan akses API untuk Codex, Claude Code, DSH, OpenCode, dan lainnya.
+> 🎬 **[Seedance 2.6 hadir di OpenTV · Hemat hingga 90% dengan paket di situs OpenDesign](https://open-design.ai/pricing/?utm_source=github&utm_medium=referral&utm_campaign=seedance_26_launch&utm_content=readme_od_top_id)** — Pelanggan Pro ke atas, baik bulanan maupun tahunan, mendapat diskon 50% selama 7 hari untuk membuat video dengan Seedance 2.6. Jika semua kredit multimodal Ultra tahunan (US$400 per bulan pada tahun pertama) digunakan, biaya video 720p bisa hingga 90% lebih rendah dari tarif resmi. [Hemat hingga 60% untuk paket tahunan](https://open-design.ai/pricing/?utm_source=github&utm_medium=referral&utm_campaign=seedance_26_launch&utm_content=readme_od_top_plans_id)
+>
+> ✨ **[Merayakan 100 ribu bintang GitHub bersama OpenDesign Go](https://open-design.ai/pricing/)** — Kredit Go digandakan: **$8 untuk bulan pertama, dengan kredit bulanan hingga $140 untuk model Design Plan yang memenuhi syarat**. Gunakan untuk 10+ model, termasuk GPT-6 Luna, DeepSeek V4.1 Flash, GLM-5.3 Flash-X, dan MiMo V2.6 Flash. Semua paket personal menyertakan akses API untuk Codex, Claude Code, DSH, OpenCode, dan lainnya.
 
 <p align="center">
   <img src="../../docs/assets/readme-hero-design-agent.webp" alt="OpenDesign: Workspace Kolaboratif Agen Desain AI Pertama" width="100%" />

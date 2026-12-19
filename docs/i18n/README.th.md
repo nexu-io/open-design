@@ -1,6 +1,8 @@
 <h1 align="center">OpenDesign: พื้นที่ทำงานร่วมกับเอเจนต์ออกแบบ AI แห่งแรก</h1>
 
-> ✨ **[ฉลอง 100K ดาวบน GitHub กับ OpenDesign Go](https://open-design.ai/pricing/)** — เพิ่มเครดิต Go เป็นสองเท่า: **เดือนแรกเพียง 8 ดอลลาร์สหรัฐ พร้อมเครดิตรายเดือนสูงสุด 120 ดอลลาร์สหรัฐสำหรับโมเดลที่รองรับใน Design Plan** ใช้ได้กับโมเดลมากกว่า 10 รุ่น เช่น GPT-6 Luna, DeepSeek V4.1 Flash, GLM-5.3 Flash-X และ MiMo V2.6 Flash แพ็กเกจส่วนบุคคลทุกแบบมีสิทธิ์ใช้ API กับ Codex, Claude Code, DSH, OpenCode และเครื่องมืออื่น ๆ
+> 🎬 **[Seedance 2.6 เปิดตัวบน OpenTV · ประหยัดสูงสุด 90% ด้วยแพ็กเกจบนเว็บไซต์ OpenDesign](https://open-design.ai/pricing/?utm_source=github&utm_medium=referral&utm_campaign=seedance_26_launch&utm_content=readme_od_top_th)** — สมาชิก Pro ขึ้นไปทั้งรายเดือนและรายปีรับส่วนลด 50% สำหรับการสร้างวิดีโอด้วย Seedance 2.6 เป็นเวลา 7 วัน เมื่อใช้เครดิตมัลติโมดัลของแพ็กเกจ Ultra รายปีครบทั้งหมด (เดือนละ 400 ดอลลาร์สหรัฐในปีแรก) คุณจะประหยัดค่าวิดีโอ 720p ได้สูงสุด 90% เมื่อเทียบกับราคาทางการ [แพ็กเกจรายปีลดสูงสุด 60%](https://open-design.ai/pricing/?utm_source=github&utm_medium=referral&utm_campaign=seedance_26_launch&utm_content=readme_od_top_plans_th)
+>
+> ✨ **[ฉลอง 100K ดาวบน GitHub กับ OpenDesign Go](https://open-design.ai/pricing/)** — เพิ่มเครดิต Go เป็นสองเท่า: **เดือนแรกเพียง 8 ดอลลาร์สหรัฐ พร้อมเครดิตรายเดือนสูงสุด 140 ดอลลาร์สหรัฐสำหรับโมเดลที่รองรับใน Design Plan** ใช้ได้กับโมเดลมากกว่า 10 รุ่น เช่น GPT-6 Luna, DeepSeek V4.1 Flash, GLM-5.3 Flash-X และ MiMo V2.6 Flash แพ็กเกจส่วนบุคคลทุกแบบมีสิทธิ์ใช้ API กับ Codex, Claude Code, DSH, OpenCode และเครื่องมืออื่น ๆ
 
 <p align="center">
   <img src="../../docs/assets/readme-hero-design-agent.webp" alt="OpenDesign: พื้นที่ทำงานร่วมกับเอเจนต์ออกแบบ AI แห่งแรก" width="100%" />
