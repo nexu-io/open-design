@@ -92,6 +92,24 @@ The image intentionally does not bundle Claude/Codex/Gemini CLI binaries. Keep
 those outside the image, or build a separate private runtime layer if a server
 deployment needs local code-agent CLIs installed in the container.
 
+## Single-user passkey gate (optional)
+
+For personal HTTPS deployments where you do not want a browser Basic Auth prompt
+or to store `OD_API_TOKEN` in a browser password manager, layer
+`docker-compose.passkey.yml` on top of `docker-compose.yml`:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.passkey.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.passkey.yml \
+  exec open-design-auth node /app/server.ts --generate-enroll
+```
+
+It places an `open-design-auth` WebAuthn sidecar in front of OpenDesign, binds
+access to a single device passkey registered through a one-time, self-burning
+enrollment URL, rejects external `Basic`/`Bearer` headers, and preserves
+sandboxed artifact previews. See [`passkey-auth/README.md`](passkey-auth/README.md)
+for full setup, reverse-proxy requirements, and device reset instructions.
+
 ## Linux: mounting host agent CLIs
 
 On Linux you can mount host-installed agent CLIs (Claude Code, opencode, Codex,
