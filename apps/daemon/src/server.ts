@@ -750,6 +750,7 @@ import {
   SandboxImportedProjectError,
   sanitizeName,
   sanitizePath,
+  resolveProjectWriteName,
   searchProjectFiles,
   stageProjectDirsForDelete,
   resolveProjectFilePath,
@@ -9084,6 +9085,7 @@ export async function startServer({
     writeProjectFile,
     sanitizeName,
     sanitizePath,
+    resolveProjectWriteName,
     listTabs,
     setTabs,
   };
