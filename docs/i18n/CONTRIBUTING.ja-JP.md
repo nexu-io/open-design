@@ -105,7 +105,7 @@ Design template はユーザーに直接見える面であるため、厳しく�
 1. **実際の `example.html` を同梱すること。** 手作りで、ディスクから直接開けて、デザイナーが実際に納品するレベルの見た目であること。Lorem ipsum や `<svg><rect/></svg>` のプレースホルダー hero は不可。自分で example を作れないなら、その template はまだ準備できていません。
 2. **本文で anti-AI-slop チェックリストをパスすること。** 紫グラデーション、汎用 emoji アイコン、左ボーダー付き角丸カード、Inter を *display* フォントとして使用、架空の統計データは不可。完全なリストは README の **anti-AI-slop 機構**セクションを参照。
 3. **正直なプレースホルダー。** エージェントが実数値を持たない場合は `—` またはラベル付きグレーブロックを書き、「10 倍高速」とは書かない。
-4. **`references/checklist.md` を持つこと。** 少なくとも P0 ゲート（エージェントが `<artifact>` を出力する前にパスすべき項目）を含む。フォーマットは [`design-templates/guizang-ppt/references/checklist.md`](../../design-templates/guizang-ppt/) または [`design-templates/dating-web/references/checklist.md`](../../design-templates/dating-web/) を参考にしてください。
+4. **`references/checklist.md` を持つこと。** 少なくとも P0 ゲート（エージェントが `<artifact>` を出力する前にパスすべき項目）を含む。フォーマットは [`design-templates/guizang-ppt/references/checklist.md`](../../design-templates/guizang-ppt/references/checklist.md) または [`design-templates/web-prototype/references/checklist.md`](../../design-templates/web-prototype/references/checklist.md) を参考にしてください。
 5. **スクリーンショットを追加。** template が featured の場合、`docs/screenshots/skills/<skill>.png` に配置。PNG、約 1024×640 Retina、実際の `example.html` からズームアウトしたブラウザ縮尺でキャプチャ。
 6. **単一の自己完結フォルダであること。** 他の template が既に使用しているもの以外の CDN インポート禁止。ライセンスのないフォント禁止。約 250 KB を超える画像禁止。
 
