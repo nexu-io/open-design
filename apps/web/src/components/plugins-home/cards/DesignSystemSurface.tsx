@@ -8,7 +8,8 @@
 
 import { useEffect, useState } from 'react';
 import { isVisualStabilityMode } from '../../../utils/visualStability';
-import { workspaceResourceUrl } from '../../../collab/workspace-identity';
+import { workspaceAccountScopedCacheKey } from '../../../collab/workspace-identity';
+import { designSystemShowcaseUrl, fetchDesignSystemShowcaseFrameUrl } from '../../../providers/registry';
 import type { DesignPreviewSpec } from '../preview';
 
 interface Props {
@@ -17,48 +18,64 @@ interface Props {
 }
 
 export function DesignSystemSurface({ preview, inView }: Props) {
-  const [ready, setReady] = useState(() => isVisualStabilityMode());
+  if (!preview.designSystemId) return <DesignPatch preview={preview} />;
+  return (
+    <ShowcaseCard
+      key={JSON.stringify([preview.designSystemId, workspaceAccountScopedCacheKey(preview.workspaceContext)])}
+      id={preview.designSystemId}
+      preview={preview}
+      inView={inView}
+    />
+  );
+}
+
+function ShowcaseCard({ id, preview, inView }: Props & { id: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const { workspaceContext } = preview;
 
   useEffect(() => {
-    if (!preview.designSystemId) return;
-    if (isVisualStabilityMode()) {
-      setReady(true);
+    const eager = isVisualStabilityMode();
+    if (!inView && !eager) {
+      setSrc(null);
       return;
     }
-    if (!inView) {
-      setReady(false);
-      return;
+    const controller = new AbortController();
+    function load() {
+      if (location.protocol !== 'od:') {
+        setSrc(designSystemShowcaseUrl(id, workspaceContext));
+        return;
+      }
+      void fetchDesignSystemShowcaseFrameUrl(id, workspaceContext, controller.signal).then((url) => {
+        if (!controller.signal.aborted) setSrc(url);
+      });
     }
-    const id = window.setTimeout(() => setReady(true), 520);
-    return () => window.clearTimeout(id);
-  }, [inView, preview.designSystemId]);
+    const timer = eager ? undefined : window.setTimeout(load, 520);
+    if (eager) load();
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [id, inView, workspaceContext]);
 
-  if (preview.designSystemId) {
-    return (
-      <div className="plugins-home__design plugins-home__design--showcase">
-        <div className="plugins-home__design-showcase">
-          {ready ? (
-            <iframe
-              title={`${preview.brand} showcase preview`}
-              src={workspaceResourceUrl(
-                `/api/design-systems/${encodeURIComponent(preview.designSystemId)}/showcase`,
-                preview.workspaceContext,
-              )}
-              sandbox="allow-scripts"
-              loading="lazy"
-              tabIndex={-1}
-              aria-hidden
-              className="plugins-home__design-iframe"
-            />
-          ) : (
-            <DesignPatch preview={preview} />
-          )}
-        </div>
+  return (
+    <div className="plugins-home__design plugins-home__design--showcase">
+      <div className="plugins-home__design-showcase">
+        {src ? (
+          <iframe
+            title={`${preview.brand} showcase preview`}
+            src={src}
+            sandbox="allow-scripts"
+            loading="lazy"
+            tabIndex={-1}
+            aria-hidden
+            className="plugins-home__design-iframe"
+          />
+        ) : (
+          <DesignPatch preview={preview} />
+        )}
       </div>
-    );
-  }
-
-  return <DesignPatch preview={preview} />;
+    </div>
+  );
 }
 
 function DesignPatch({ preview }: { preview: DesignPreviewSpec }) {
