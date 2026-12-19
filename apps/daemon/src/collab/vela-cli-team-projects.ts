@@ -15,6 +15,13 @@ import { parseCommentFileState } from './comment-file-facts.js';
 
 const PROJECT_RESOURCE_PREFIX = 'project-';
 
+/**
+ * Wall-clock budget for the bounded get/list reads that confirm a catalog
+ * removal. A hung CLI must settle as "unverified" instead of parking the
+ * delete request forever.
+ */
+const CATALOG_CONFIRM_TIMEOUT_MS = 15_000;
+
 /** Latest paired CLI only: no catalog/list or root-upload fallback. */
 export async function ensurePrivateVelaTeamProject(
   projectId: string,
@@ -43,6 +50,7 @@ export async function registerVelaTeamProjectResource(
 export type RunVelaTeamProjects = (
   args: string[],
   workspaceId?: string,
+  options?: { timeoutMs?: number },
 ) => Promise<string>;
 export type RunVelaResources = (
   args: string[],
@@ -105,6 +113,7 @@ type TeamProjectWire = {
 type TeamProjectsListWire = {
   workspaceId?: unknown;
   projects?: unknown;
+  ok?: unknown;
 };
 
 type SharedResourceWire = {
@@ -176,6 +185,58 @@ export function createVelaCliTeamProjectCatalog(
       : [];
   }
 
+  /**
+   * Raw catalog rows for removal verification, without the display projection
+   * that `list()` applies.
+   *
+   * `list()` hides rows a reader should not see: `visibility !== 'team'`,
+   * rows without a readable published version (for example `syncState:
+   * failed`), and rows missing display fields. A removal that reused those
+   * filtered rows would read a still-present hidden row as an empty catalog
+   * and report a false success (#9418), so this reader validates the transport
+   * envelope and the workspace scope only. Anything it cannot trust — a
+   * failure envelope (`ok: false`), a non-array `projects`, a foreign
+   * workspace, an unparseable row — returns `null` (unverified) rather than an
+   * empty row set.
+   */
+  async function readCatalogRows(
+    workspaceId: string,
+  ): Promise<Record<string, unknown>[] | null> {
+    const resolvedWorkspaceId = requireWorkspaceId(workspaceId);
+    let payload: TeamProjectsListWire;
+    try {
+      const stdout = await run(
+        ['list'],
+        resolvedWorkspaceId,
+        { timeoutMs: CATALOG_CONFIRM_TIMEOUT_MS },
+      );
+      const trimmed = stdout.trim();
+      if (!trimmed) return null;
+      const record = recordObject(JSON.parse(trimmed));
+      if (!record) return null;
+      payload = record as TeamProjectsListWire;
+    } catch {
+      return null;
+    }
+    if (payload.ok === false) return null;
+    // Older CLI builds omit `workspaceId`; the command is workspace-scoped, so
+    // only a populated, different value is a mismatch.
+    if (payload.workspaceId !== undefined && payload.workspaceId !== resolvedWorkspaceId) {
+      return null;
+    }
+    if (!Array.isArray(payload.projects)) return null;
+    const rows: Record<string, unknown>[] = [];
+    for (const value of payload.projects) {
+      const row = recordObject(value);
+      if (!row) return null;
+      if (row.workspaceId !== undefined && row.workspaceId !== resolvedWorkspaceId) {
+        return null;
+      }
+      rows.push(row);
+    }
+    return rows;
+  }
+
   let exactLookupUnavailable = false;
 
   return {
@@ -223,6 +284,9 @@ export function createVelaCliTeamProjectCatalog(
           projectId,
           '--json',
         ], resolvedWorkspaceId);
+        // A missing `workspaceId` is an older CLI build, not a foreign row:
+        // the command is already workspace-scoped, so it is tolerated. Only a
+        // populated, different value is a mismatch.
         if (payload.workspaceId !== undefined && payload.workspaceId !== resolvedWorkspaceId) {
           throw new Error('incomplete team project catalog: workspace mismatch');
         }
@@ -263,7 +327,46 @@ export function createVelaCliTeamProjectCatalog(
       // The resource adapter removes the resource-index row in compatibility
       // mode; there is no separate catalog row to delete.
       if (!(await supportsTeamProjects(workspaceId))) return;
-      await run(['remove', projectId], workspaceId);
+      const stdout = await run(['remove', projectId], workspaceId);
+      // `vela team-projects remove` answers `{ "ok": true, "project": null }`
+      // both when it deleted nothing and when the row was already gone (retry
+      // or concurrent delete), so null alone is not proof of failure. Confirm
+      // with one bounded get/list read: a row that still exists is the failure
+      // this guard exists for; an absent row is idempotent success. Anything
+      // the read cannot settle becomes a retryable unverified error instead of
+      // a false success or a false permanent failure (#9418).
+      const { verdict: payload, nonObjectJson } = readCatalogJsonVerdict(stdout);
+      const verdict = payload !== null
+        && (Object.prototype.hasOwnProperty.call(payload, 'project')
+          || Object.prototype.hasOwnProperty.call(payload, 'ok'))
+        ? payload
+        : null;
+      if (!verdict) {
+        // JSON-looking output that carries no verdict (or cannot be parsed) is
+        // not proof of success. JSON in an unsupported shape (a top-level
+        // array or scalar) is a printed answer too, so it fails closed. Plain
+        // text or empty output keeps the pre-guard legacy behavior.
+        if (nonObjectJson || looksLikeCatalogJson(stdout)) {
+          throw new Error('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED');
+        }
+        return;
+      }
+      // An explicit failure answer is never success, even when it also carries
+      // `project: null`; the null is not evidence that the row is gone.
+      if (verdict.ok === false) {
+        throw new Error('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED');
+      }
+      if (verdict.project === null) {
+        const exists = await catalogRowExistsAfterRemove(
+          projectId,
+          workspaceId,
+          run,
+          () => readCatalogRows(workspaceId),
+        );
+        if (exists === true) throw new Error('TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE');
+        if (exists === null) throw new Error('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED');
+        return;
+      }
     },
   };
 }
@@ -568,6 +671,278 @@ function toVelaSyncState(value: string): VelaTeamProjectSyncState {
   return 'pending_upload';
 }
 
+/**
+ * Parse the CLI's result object.
+ *
+ * A log envelope (`{"level":"warn","message":…}`) and the verdict can share
+ * stdout. The `level` field alone is not what makes a record a diagnostic: a
+ * real answer may report its own level (`{"level":"info","ok":true,
+ * "project":null}`), and dropping it would turn a null answer into silence.
+ * So a record is a diagnostic only when it carries `level` without `ok` or
+ * `project`. Records without `level` outrank level-tagged verdicts; the
+ * level-tagged ones are still merged in for the decision fields
+ * (`project`/`projectId`/`workspaceId`), so a hidden row cannot be lost, while
+ * their `ok` can never veto the non-level result. Disagreement about a decision
+ * field is a conflict that returns `null` (unverified): for a remove verdict
+ * that means `UNVERIFIED`, and for the `get` confirmation read it means the
+ * raw list decides instead. A `project: null` in any candidate survives the
+ * merge, so it still forces the caller's get/list confirmation instead of
+ * collapsing into success.
+ */
+function parseCatalogJson(stdout: string): Record<string, unknown> | null {
+  return readCatalogJsonVerdict(stdout).verdict;
+}
+
+/**
+ * Read one command's stdout as a verdict, keeping "no JSON at all" apart from
+ * "JSON in a shape a catalog answer never takes" (a top-level array, a string,
+ * a number, `null`). The caller must not treat the second case as legacy
+ * success: `[{"error":"forbidden"}]` is a printed answer, not silence.
+ */
+function readCatalogJsonVerdict(stdout: string): {
+  verdict: Record<string, unknown> | null;
+  nonObjectJson: boolean;
+} {
+  const trimmed = stdout.trim();
+  if (!trimmed) return { verdict: null, nonObjectJson: false };
+  const { records, nonObjectJson } = readCatalogJsonRecords(trimmed);
+  return { verdict: parseCatalogRecords(records), nonObjectJson };
+}
+
+function parseCatalogRecords(
+  records: Record<string, unknown>[],
+): Record<string, unknown> | null {
+  const has = (record: Record<string, unknown>, key: string) =>
+    Object.prototype.hasOwnProperty.call(record, key);
+  // A project-only record is a verdict too: `{ "project": null }` must merge
+  // with an `{ "ok": true }` answer instead of being dropped.
+  const isVerdict = (record: Record<string, unknown>) =>
+    has(record, 'ok') || has(record, 'project');
+  const plain = records.filter((record) => !has(record, 'level'));
+  const levelled = records.filter((record) => has(record, 'level'));
+  const plainVerdicts = plain.filter(isVerdict);
+  const levelledVerdicts = levelled.filter(isVerdict);
+
+  if (plainVerdicts.length > 0) {
+    const decided = decideCatalogVerdict(plainVerdicts);
+    if (decided === null) return null;
+    if (levelledVerdicts.length === 0) return decided;
+    // Keep the level-tagged decision fields (a warning row is still a row),
+    // but never let a log line's `ok` decide over the real answer. When the
+    // real answer only carries `project`, it has no `ok` to prefer: the log
+    // line's value is dropped so the null still confirms instead of failing.
+    const merged = mergeCatalogVerdicts([...plainVerdicts, ...levelledVerdicts]);
+    if (merged === null) return null;
+    if (has(decided, 'ok')) return { ...merged, ok: decided.ok };
+    delete merged.ok;
+    return merged;
+  }
+  if (levelledVerdicts.length > 0) return decideCatalogVerdict(levelledVerdicts);
+  // A single plain row (for example a `get --json` payload) is not a verdict,
+  // but callers still read it as the row. More than one is ambiguous.
+  return plain.length === 1 ? plain[0] ?? null : null;
+}
+
+function decideCatalogVerdict(
+  verdictRecords: Record<string, unknown>[],
+): Record<string, unknown> | null {
+  const has = (record: Record<string, unknown>, key: string) =>
+    Object.prototype.hasOwnProperty.call(record, key);
+  // Only a top-level boolean `ok` is a verdict; other shapes (for example
+  // `"false"` or `OK`) are ambiguous and must not seed a success.
+  if (verdictRecords.some((record) => has(record, 'ok') && typeof record.ok !== 'boolean')) {
+    return null;
+  }
+  const okRecords = verdictRecords.filter((record) => typeof record.ok === 'boolean');
+  if (okRecords.length > 0
+    && new Set(okRecords.map((record) => record.ok)).size > 1) {
+    return null;
+  }
+  return mergeCatalogVerdicts(verdictRecords);
+}
+
+/**
+ * Read the JSON records from one command's stdout.
+ *
+ * The whole output is authoritative when it parses as a JSON value: a nested
+ * object inside a pretty-printed result must never be promoted to a verdict,
+ * and a top-level array is not a catalog answer. Otherwise a small scanner
+ * extracts every complete top-level object, so a text prefix, a text suffix, a
+ * pretty-printed object, or several line-oriented objects all work without
+ * promoting a nested `project`. Diagnostics are filtered later, so a trailing
+ * JSON warning object is still handled there.
+ */
+function readCatalogJsonRecords(trimmed: string): {
+  records: Record<string, unknown>[];
+  nonObjectJson: boolean;
+} {
+  const whole = parseJsonValue(trimmed);
+  if (whole.parsed) {
+    const record = recordObject(whole.value);
+    // A top-level array or scalar is JSON, but never a catalog answer: report
+    // it so the caller fails closed instead of falling back to legacy success.
+    return { records: record ? [record] : [], nonObjectJson: record === null };
+  }
+  const records: Record<string, unknown>[] = [];
+  for (const candidate of scanTopLevelJsonObjects(trimmed)) {
+    const record = parseCatalogRecord(candidate);
+    if (record) records.push(record);
+  }
+  return { records, nonObjectJson: false };
+}
+
+function parseJsonValue(text: string): { parsed: boolean; value: unknown } {
+  try {
+    return { parsed: true, value: JSON.parse(text) };
+  } catch {
+    return { parsed: false, value: null };
+  }
+}
+
+function parseCatalogRecord(text: string): Record<string, unknown> | null {
+  const parsed = parseJsonValue(text);
+  return parsed.parsed ? recordObject(parsed.value) : null;
+}
+
+/**
+ * Every complete `{...}` span at nesting depth 0.
+ *
+ * Braces inside strings and escapes are ignored, nested objects stay part of
+ * their enclosing span, and a span that never closes (truncated output) is
+ * dropped. Prefix/suffix prose is skipped rather than parsed.
+ */
+function scanTopLevelJsonObjects(text: string): string[] {
+  const objects: string[] = [];
+  let depth = 0;
+  let start = -1;
+  let inString = false;
+  let escaped = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') {
+      inString = true;
+    } else if (char === '{') {
+      if (depth === 0) start = index;
+      depth += 1;
+    } else if (char === '}') {
+      if (depth === 0) continue;
+      depth -= 1;
+      if (depth === 0 && start >= 0) {
+        objects.push(text.slice(start, index + 1));
+        start = -1;
+      }
+    }
+  }
+  return objects;
+}
+
+/**
+ * Combine verdict records without relying on their order.
+ *
+ * `project`, `projectId`, and `workspaceId` are decision fields: if the
+ * records disagree (null vs a row, two different rows, two different ids, or
+ * two different workspaces) the whole answer is unverified, because dropping
+ * the disagreement would let a foreign or ambiguous row pass the caller's
+ * identity/workspace check. Every other field that appears in more than one
+ * record must also agree; a conflicting one is dropped, which keeps the merge
+ * commutative.
+ */
+function mergeCatalogVerdicts(
+  records: Record<string, unknown>[],
+): Record<string, unknown> | null {
+  const conflicts = (key: string): boolean => {
+    const values = records
+      .filter((record) => Object.prototype.hasOwnProperty.call(record, key))
+      .map((record) => record[key]);
+    return values.some((value) => !jsonValuesEqual(value, values[0]));
+  };
+  if (conflicts('project') || conflicts('projectId') || conflicts('workspaceId')) return null;
+  // Null-prototype output: a `__proto__` key in the CLI's JSON becomes an own
+  // property instead of touching a prototype.
+  const merged = Object.create(null) as Record<string, unknown>;
+  const keys = new Set(records.flatMap((record) => Object.keys(record)));
+  for (const key of keys) {
+    const values = records
+      .filter((record) => Object.prototype.hasOwnProperty.call(record, key))
+      .map((record) => record[key]);
+    if (values.every((value) => jsonValuesEqual(value, values[0]))) {
+      merged[key] = values[0];
+    }
+  }
+  return merged;
+}
+
+/** Structural equality for parsed JSON values. */
+function jsonValuesEqual(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return Array.isArray(left) && Array.isArray(right)
+      && left.length === right.length
+      && left.every((value, index) => jsonValuesEqual(value, right[index]));
+  }
+  const leftRecord = recordObject(left);
+  const rightRecord = recordObject(right);
+  if (!leftRecord || !rightRecord) return false;
+  const leftKeys = Object.keys(leftRecord);
+  const rightKeys = Object.keys(rightRecord);
+  return leftKeys.length === rightKeys.length
+    && leftKeys.every((key) => Object.prototype.hasOwnProperty.call(rightRecord, key)
+      && jsonValuesEqual(leftRecord[key], rightRecord[key]));
+}
+
+/**
+ * Whether stdout looks like it was trying to be a catalog verdict.
+ *
+ * A bare `{` anywhere is too broad: plain-text legacy successes such as
+ * `removed p1 from team {team-1}` contain one and would become a permanent
+ * unverified failure, and so would ordinary log lines that merely mention
+ * `"project"` or `"ok"`. Only a line that opens a JSON object, or a line
+ * carrying the verdict field syntax, is treated as a malformed verdict.
+ */
+function looksLikeCatalogJson(stdout: string): boolean {
+  return stdout.split('\n').some((line) => {
+    const trimmed = line.trim();
+    return trimmed.startsWith('{')
+      || /\{\s*"(?:ok|project)"\s*:/.test(trimmed);
+  });
+}
+
+/** One bounded read after a `project: null` remove answer. */
+async function catalogRowExistsAfterRemove(
+  projectId: string,
+  workspaceId: string,
+  run: RunVelaTeamProjects,
+  readRows: () => Promise<Record<string, unknown>[] | null>,
+): Promise<boolean | null> {
+  try {
+    const record = parseCatalogJson(await run(
+      ['get', projectId, '--json'],
+      workspaceId,
+      { timeoutMs: CATALOG_CONFIRM_TIMEOUT_MS },
+    ));
+    if (record?.projectId === projectId) {
+      // Same workspace check as the shared list/get paths: a foreign row is
+      // not evidence about this workspace, so the answer stays unverified.
+      if (record.workspaceId !== undefined && record.workspaceId !== workspaceId) return null;
+      return true;
+    }
+  } catch {
+    // `team_project_not_found` (and an older CLI without `get`) must not
+    // short-circuit: #9418's orphan row may be listed while get cannot read it.
+  }
+  // Raw rows, not the display projection: a hidden row still proves the
+  // catalog was not actually emptied.
+  const rows = await readRows();
+  if (rows === null) return null;
+  return rows.some((row) => row.projectId === projectId);
+}
+
 function recordObject(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? value as Record<string, unknown>
@@ -761,10 +1136,13 @@ function fallbackProjectId(
   return suffix;
 }
 
-const defaultRunVelaTeamProjects: RunVelaTeamProjects = (args, workspaceId) =>
+const defaultRunVelaTeamProjects: RunVelaTeamProjects = (args, workspaceId, options) =>
   runVelaCommand(
     ['team-projects', ...args],
-    velaWorkspaceCommandOptions(workspaceId),
+    {
+      ...velaWorkspaceCommandOptions(workspaceId),
+      ...(options?.timeoutMs ? { timeoutMs: options.timeoutMs } : {}),
+    },
   );
 
 const defaultRunVelaResources: RunVelaResources = (args, workspaceId) =>
