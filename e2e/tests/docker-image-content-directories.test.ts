@@ -36,7 +36,7 @@ describe("deploy/Dockerfile content directories", () => {
 
     // `assets` is copied wholesale in build but selectively in runtime, so it is
     // matched loosely; the rest are whole-directory copies in both stages.
-    for (const dir of ["skills", "design-systems", "craft", "prompt-templates", "data"]) {
+    for (const dir of ["skills", "design-templates", "plugins/registry", "design-systems", "craft", "prompt-templates", "data"]) {
       expect(build, `build stage should COPY ${dir}`).toMatch(
         new RegExp(`^COPY ${dir} \\./${dir}$`, "m"),
       );
