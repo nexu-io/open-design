@@ -9,10 +9,12 @@
 // PRIVACY: a caller never supplies a storage key or a path. It supplies an id;
 // the daemon resolves the key internally and never reveals it.
 //
-// SAFETY: only image / video / audio bytes are served inline. Anything else —
-// SVG and any future HTML source snapshot included — is forced to
-// `application/octet-stream` with an attachment disposition, so a snapshot can
-// never execute script in the app's own origin.
+// SAFETY: only image / video / audio bytes are served inline. SVG is the one
+// scriptable type that still has to be renderable — a `.svg` card draws the
+// snapshot through `<img>` — so it is served under a sandboxing CSP and keeps
+// its attachment disposition. Everything else, any future HTML source snapshot
+// included, is forced to `application/octet-stream` with an attachment
+// disposition, so a snapshot can never execute script in the app's own origin.
 
 import type { Express, Request, Response } from 'express';
 
@@ -26,6 +28,7 @@ import {
   type ChatArtifactSnapshotRow,
 } from '../../chat-artifacts/store.js';
 import { projectChatArtifactRefs } from '../../chat-artifacts/refs.js';
+import { snapshotResponseContent } from '../../chat-artifacts/content-disposition.js';
 import type {
   ChatArtifactFailureCode,
   ChatArtifactSnapshotMetadata,
@@ -36,9 +39,6 @@ export interface RegisterProjectChatArtifactRoutesDeps
   extends RouteDeps<'db' | 'http' | 'paths' | 'projectStore'> {
   authorizeProjectRequest: AuthorizeProjectRequest;
 }
-
-/** Mime types safe to hand a browser inline from the app's own origin. */
-const INLINE_SAFE_MIME = /^(?:image\/(?:png|jpeg|gif|webp|avif)|video\/[a-z0-9.+-]+|audio\/[a-z0-9.+-]+)$/iu;
 
 export function registerProjectChatArtifactRoutes(
   app: Express,
@@ -225,14 +225,20 @@ export function registerProjectChatArtifactRoutes(
     }
 
     const declared = blob.mime ?? snapshot.mime ?? '';
-    const inline = INLINE_SAFE_MIME.test(declared);
+    const content = snapshotResponseContent(declared);
     res.set('ETag', etag);
     res.set('Cache-Control', 'private, max-age=31536000, immutable');
     res.set('X-Content-Type-Options', 'nosniff');
-    res.set('Content-Type', inline ? declared : 'application/octet-stream');
+    res.set('Content-Type', content.contentType);
     res.set('Content-Length', String(blob.byteSize));
-    if (!inline) {
+    if (content.contentSecurityPolicy) {
+      // SVG renders through `<img>`, but the same URL is a document when it is
+      // navigated to directly; the CSP covers that second case.
+      res.set('Content-Security-Policy', content.contentSecurityPolicy);
+    }
+    if (content.attachment) {
       // Never let a snapshot render as a document in the app's own origin.
+      // `<img>` ignores the disposition, so the SVG card still draws.
       res.set('Content-Disposition', `attachment; filename="${safeFilename(snapshot)}"`);
     }
     const stream = blobs.createBlobReadStream(blob.storageKey);
