@@ -5,6 +5,7 @@ import {
 } from './helpers/test-helpers.js';
 import { writeAntigravityModelSelection } from '../../src/runtimes/defs/antigravity.js';
 import { parseOpenCodeModels } from '../../src/runtimes/defs/opencode.js';
+import { pinOpenCodeWorkspaceEnv } from '../../src/runtimes/opencode-permissions.js';
 import { agentCapabilities } from '../../src/runtimes/capabilities.js';
 import {
   getRememberedLiveModels,
@@ -301,6 +302,25 @@ test('opencode omits --dir when the installed CLI does not advertise it (OpenCod
     if (previous === undefined) agentCapabilities.delete('opencode');
     else agentCapabilities.set('opencode', previous);
   }
+});
+
+test('opencode pins PWD to the project cwd for its child process', () => {
+  // OpenCode 2 resolves its workspace from `options.root ?? process.env.PWD ??
+  // process.cwd()`. spawn({ cwd }) does not update PWD, so the daemon's own
+  // launch directory would otherwise win.
+  assert.deepEqual(
+    pinOpenCodeWorkspaceEnv({ PWD: '/repo', PATH: '/bin' }, '/projects/p1', 'opencode'),
+    { PWD: '/projects/p1', PATH: '/bin' },
+  );
+  assert.deepEqual(
+    pinOpenCodeWorkspaceEnv({ PWD: '/repo' }, '/projects/p1', 'byok-opencode'),
+    { PWD: '/projects/p1' },
+  );
+  // Other agents keep the inherited environment untouched.
+  assert.deepEqual(
+    pinOpenCodeWorkspaceEnv({ PWD: '/repo' }, '/projects/p1', 'codex'),
+    { PWD: '/repo' },
+  );
 });
 
 test('opencode omits optional flags when capability state is unknown (fail-closed)', () => {

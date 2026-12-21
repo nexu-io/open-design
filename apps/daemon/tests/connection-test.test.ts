@@ -3983,6 +3983,7 @@ process.stdin.on('end', () => {
   it('omits OpenCode run flags the installed CLI no longer advertises (OpenCode 2)', async () => {
     const markerDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'od-opencode-v2-argv-'));
     const argvFile = path.join(markerDir, 'argv.json');
+    const workspaceFile = path.join(markerDir, 'workspace.json');
     try {
       await withFakeOpenCode(
         `
@@ -4000,6 +4001,7 @@ if (args.includes('--help')) {
   process.exit(0);
 }
 fs.writeFileSync(${JSON.stringify(argvFile)}, JSON.stringify(args));
+fs.writeFileSync(${JSON.stringify(workspaceFile)}, JSON.stringify({ pwd: process.env.PWD, cwd: process.cwd(), pwdReal: process.env.PWD ? fs.realpathSync(process.env.PWD) : null, cwdReal: fs.realpathSync(process.cwd()) }));
 process.stdin.resume();
 process.stdin.on('end', () => console.log(JSON.stringify({ type: 'text', part: { text: 'ok' } })));
 `,
@@ -4024,6 +4026,19 @@ process.stdin.on('end', () => console.log(JSON.stringify({ type: 'text', part: {
           expect(argv).not.toContain('--dir');
           expect(argv).not.toContain('--pure');
           expect(argv).not.toContain('--variant');
+          const workspace = JSON.parse(await fsp.readFile(workspaceFile, 'utf8')) as {
+            pwd?: string;
+            cwd: string;
+            pwdReal: string | null;
+            cwdReal: string;
+          };
+          // OpenCode 2 reads PWD before cwd; the spawn must not leak the
+          // daemon's own launch directory into the child. Compare real paths:
+          // macOS reports /var/... for PWD but /private/var/... for cwd, and
+          // the probe temp dir is removed before this assertion runs.
+          expect(workspace.pwd).toBeDefined();
+          expect(workspace.pwdReal).toBe(workspace.cwdReal);
+          expect(path.isAbsolute(workspace.pwd ?? '')).toBe(true);
         },
       );
     } finally {

@@ -47,6 +47,7 @@ import {
   OPENCODE_SKIP_PERMISSIONS_FLAG,
   OPENCODE_VARIANT_FLAG,
   OPENCODE_WORKSPACE_DIR_FLAG,
+  pinOpenCodeWorkspaceEnv,
 } from './runtimes/opencode-permissions.js';
 import { agentStdinPromptPayload } from './runtimes/chat-run-lifecycle.js';
 import { agentCliEnvForAgent, validateAgentCliEnv } from './app-config.js';
@@ -2669,15 +2670,19 @@ async function testAgentConnectionInternal(
       def.promptViaStdin || def.streamFormat === 'acp-json-rpc' || def.streamFormat === 'dsh-profile-jsonl'
         ? 'pipe'
         : 'ignore';
-    const baseEnv = spawnEnvForAgent(
+    const baseEnv = pinOpenCodeWorkspaceEnv(
+      spawnEnvForAgent(
+        input.agentId,
+        {
+          ...process.env,
+          ...(def.env || {}),
+        },
+        configuredAgentEnv,
+        undefined,
+        { resolvedBin: executableResolution.selectedPath },
+      ),
+      tempDir,
       input.agentId,
-      {
-        ...process.env,
-        ...(def.env || {}),
-      },
-      configuredAgentEnv,
-      undefined,
-      { resolvedBin: executableResolution.selectedPath },
     );
     const liveModelScope = input.agentId === 'amr' ? resolveAmrProfile(baseEnv) : null;
     const mmdRouteLaunchEnv = input.agentId === 'claude'

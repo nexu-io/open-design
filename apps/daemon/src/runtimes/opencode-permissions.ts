@@ -152,6 +152,28 @@ export function appendOpenCodeWorkspaceDir(
   args.push(OPENCODE_WORKSPACE_DIR_FLAG, cwd);
 }
 
+const OPENCODE_WORKSPACE_AGENTS = new Set(['opencode', 'byok-opencode']);
+
+/**
+ * Pin `PWD` to the directory a run was started for.
+ *
+ * OpenCode 2 resolves its workspace from `options.root ?? process.env.PWD ??
+ * process.cwd()`. `spawn({ cwd })` changes the child's cwd but not `PWD`, so a
+ * daemon launched from the repository root would hand OpenCode the repository
+ * as its workspace even though the project directory is the cwd. Setting `PWD`
+ * keeps every resolution input pointed at the same directory; OpenCode 1
+ * ignores it.
+ */
+export function pinOpenCodeWorkspaceEnv<T extends NodeJS.ProcessEnv>(
+  env: T,
+  cwd: string | null | undefined,
+  agentId: string,
+): T {
+  if (!OPENCODE_WORKSPACE_AGENTS.has(agentId)) return env;
+  if (typeof cwd !== 'string' || cwd.length === 0) return env;
+  return { ...env, PWD: cwd };
+}
+
 /**
  * System temporary directories a headless OpenCode run may use.
  *
