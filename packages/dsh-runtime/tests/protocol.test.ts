@@ -414,5 +414,128 @@ describe('@open-design/dsh-runtime protocol', () => {
     ]);
   });
 
+  test('resets assembled-message fallback at each step boundary', () => {
+    const chunks: string[] = [];
+    const output = { write: (chunk: string) => { chunks.push(chunk); return true; } };
+    const request = {
+      v: 1, type: 'execute', request_id: 'run-steps', cwd: '/project', prompt: 'hi', mcp_servers: [],
+    } as never;
+    const state = { text: false, thinking: false, toolNames: new Map<string, string>() };
+    const emit = (event: unknown) => internals.emitSessionEvent(
+      output,
+      request,
+      'deepseek-official',
+      'deepseek-v4-flash',
+      event as never,
+      state,
+    );
 
+    emit({ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'first' }] } } });
+    emit({ type: 'step/start', data: {} });
+    emit({ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'second' }] } } });
+
+    const frames = chunks.map((chunk) => JSON.parse(chunk) as { type: string; content?: string });
+    assert.deepEqual(frames.map((frame) => frame.content), ['first', 'second']);
+  });
+
+  test('emits live DSH 0.3 stream and remembers tool names for results', async () => {
+    const chunks: string[] = [];
+    const output = { write: (chunk: string) => { chunks.push(chunk); return true; } };
+    let sessionListener: ((session: { id: unknown }, event: unknown) => void) | undefined;
+    let assistantStreamListener: ((payload: unknown) => void) | undefined;
+    let notifyFollowup!: () => void;
+    const followupStarted = new Promise<void>((resolve) => { notifyFollowup = resolve; });
+    let releaseFollowup!: () => void;
+    const followupGate = new Promise<void>((resolve) => { releaseFollowup = resolve; });
+    const handle = {
+      agent: {
+        session: { seq: 0 },
+        whenIdle: async () => {},
+        followup: async () => { notifyFollowup(); await followupGate; },
+        cancel: () => {},
+      },
+      dispose: async () => {},
+    };
+    const agentCtx = {
+      on: (event: string, listener: (payload: unknown) => void) => {
+        if (event === 'agent/assistant-stream') assistantStreamListener = listener;
+        return () => {};
+      },
+    };
+    const ctx = {
+      agentDefaultModel: {
+        currentSelection: () => ({ provider: 'deepseek-official', model: 'deepseek-v4-flash' }),
+      },
+      agents: {
+        resume: async (options: { setup: (ctx: unknown) => void }) => {
+          options.setup(agentCtx);
+          return handle;
+        },
+      },
+      on: (event: string, listener: (session: { id: unknown }, event: unknown) => void) => {
+        if (event === 'session/event') sessionListener = listener;
+        return () => {};
+      },
+      sessions: { flush: async () => {} },
+    };
+    const execution = internals.execute(ctx as never, {
+      v: 1,
+      type: 'execute',
+      request_id: 'run-live',
+      cwd: '/project',
+      prompt: 'hi',
+      mcp_servers: [],
+      resume_session_id: 'session-1',
+    } as never, output, () => {}, new AbortController().signal);
+
+    await followupStarted;
+    assistantStreamListener?.({ frame: { type: 'chunk', chunk: { type: 'text-delta', text: 'ok' } } });
+    sessionListener?.({ id: 'session-1' }, {
+      seq: 1,
+      type: 'tool/call',
+      data: { callId: 'call-1', name: 'write', arguments: '{}' },
+    });
+    sessionListener?.({ id: 'session-1' }, {
+      seq: 2,
+      type: 'tool/result',
+      data: {
+        message: {
+          role: 'tool',
+          toolCallId: 'call-1',
+          isError: false,
+          content: [{ type: 'text', text: 'done' }],
+        },
+      },
+    });
+    sessionListener?.({ id: 'session-1' }, {
+      seq: 3,
+      type: 'assistant/message',
+      data: {
+        usage: { inputTokens: 1, outputTokens: 1 },
+        message: { content: [{ type: 'text', text: 'ok' }] },
+      },
+    });
+    sessionListener?.({ id: 'session-1' }, {
+      seq: 4,
+      type: 'turn/end',
+      data: { reason: { kind: 'completed' } },
+    });
+    releaseFollowup();
+    await execution;
+
+    const frames = chunks.map((chunk) => JSON.parse(chunk) as Record<string, unknown>);
+    assert.ok(frames.some((frame) => frame.type === 'text' && frame.content === 'ok'));
+    assert.deepEqual(frames.find((frame) => frame.type === 'tool_result'), {
+      v: 1,
+      type: 'tool_result',
+      request_id: 'run-live',
+      call_id: 'call-1',
+      name: 'write',
+      output: 'done',
+      is_error: false,
+    });
+    const result = frames.at(-1);
+    assert.equal(result?.type, 'result');
+    assert.equal(result?.output, 'ok');
+  });
 });
