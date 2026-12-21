@@ -110,19 +110,33 @@ function shelfDigest(value: string) {
   return hex.toLowerCase();
 }
 
+// ValidateProjectPath in amr-shelf uses project-relative slash-separated paths.
+// Apply Design's control character and URL checks without restricting asset extensions.
+function validReceiptPath(value: unknown): value is string {
+  return typeof value === 'string' && !/[\\\p{Cc}\p{Cs}]/u.test(value) &&
+    !/^[a-z][a-z0-9+.-]*:/i.test(value.trimStart()) &&
+    value.split('/').every(part => part.trim() !== '' && part !== '.' && part !== '..');
+}
+
 // Shelf's CommitResult omits projectId. Bind it to the requested project only
 // when its FileMetadata list confirms the exact entry sent to that URL.
 function confirmsEntry(files: unknown, entry: string, content: string): boolean {
   if (!Array.isArray(files)) return false;
   const paths = new Set<string>();
   for (const file of files) {
-    if (typeof file?.path !== 'string' || !file.path || paths.has(file.path) ||
+    if (!validReceiptPath(file?.path) || paths.has(file.path) ||
         !Number.isSafeInteger(file.size) || file.size < 0 || typeof file.etag !== 'string' ||
         (file.contentType !== undefined && typeof file.contentType !== 'string')) return false;
     paths.add(file.path);
     const sha = shelfDigest(file.etag);
     if (file.path === entry && (file.size !== Buffer.byteLength(content) ||
         sha !== createHash('sha256').update(content).digest('hex'))) return false;
+  }
+  // A file cannot also be a directory, regardless of receipt order.
+  for (const name of paths) {
+    for (let i = name.indexOf('/'); i !== -1; i = name.indexOf('/', i + 1)) {
+      if (paths.has(name.slice(0, i))) return false;
+    }
   }
   return paths.has(entry);
 }

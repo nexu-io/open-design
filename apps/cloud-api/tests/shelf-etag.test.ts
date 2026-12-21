@@ -77,6 +77,20 @@ test('entry commits bind the Shelf CommitResult to the requested project, next r
   assert.deepEqual(await send(receipt), expected);
   assert.deepEqual(await send(expected), expected);
   assert.deepEqual(await send({ ...receipt, projectId: 'sample' }), expected);
+  const asset = { ...css, path: '资源/主题 v2/style.css' };
+  assert.deepEqual(await send({ ...receipt, files: [edited, asset, css] }), expected);
+  for (const path of [
+    '../style.css', '/style.css', './style.css', 'assets/../style.css', 'assets/./style.css',
+    'assets//style.css', 'assets/', 'assets\\style.css', 'style\0.css', 'C:/style.css',
+    'file:/style.css', 'https://other/style.css', 'index.html/style.css', 'assets/ /style.css',
+    'style\n.css', 'style\ud800.css', '.', '..', '',
+  ]) {
+    const sibling = { ...css, path };
+    await assert.rejects(send({ ...receipt, files: [edited, sibling] }), { status: 502, code: 'invalid_response' }, path);
+    await assert.rejects(send({ ...expected, files: [sibling, edited] }), { status: 502, code: 'invalid_response' }, path);
+  }
+  await assert.rejects(send({ ...receipt, files: [asset, edited, { ...css, path: '资源' }] }),
+    { status: 502, code: 'invalid_response' });
   for (const invalid of [
     null, { revision: '2' }, { ...receipt, projectId: null }, { ...receipt, projectId: 'other' },
     { ...expected, files: [css] }, { ...expected, files: null },

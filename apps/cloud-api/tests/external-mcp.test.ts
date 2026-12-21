@@ -154,9 +154,12 @@ async function physicalStore(path: string) {
         // Shelf CommitResult carries the committed file metadata but no projectId.
         const { revision } = result;
         const { files } = await memory.listFiles({ projectId, revision });
-        return Response.json({ revision, files: files.map(file => ({
+        const metadata = files.map(file => ({
           path: file.path, size: file.sizeBytes, etag: '"sha256:' + file.blobSha256 + '"',
-        })) });
+        }));
+        // Corrupt only the POST receipt. The pinned GET would return a clean manifest.
+        if (control.fault === 'sibling') metadata.push({ ...metadata[0]!, path: '../style.css' });
+        return Response.json({ revision, files: metadata });
       }
       assert.equal(req.method, 'GET');
       assert.equal(route.pathname, '/v1/projects/' + projectId + '/files');
@@ -1143,7 +1146,7 @@ test('10-15 POST /move carries only registered history and keeps the write fence
   assert.deepEqual(await f.observe(), before);
 });
 
-for (const fault of ['missing', 'foreign', 'jump', 'page', 'digest']) {
+for (const fault of ['missing', 'foreign', 'jump', 'sibling', 'page', 'digest']) {
   test('10-16 malformed Shelf evidence is not a publication: ' + fault, pg, async t => {
     const f = await fixture(t);
     const before = await f.observe();

@@ -61,7 +61,10 @@ C1 拒绝额外字段，B 再校验内容和真实入口。requestId 用小写�
 1. **C1 → F → B**。通过 authenticate 和 run 后，F 调用 `commitSnapshot(deps,binding,input)`。B 固定输入副本，校验写绑定，使用原 resolver 和 bindTool 再验权，确保服务端直接调用也不能跳过。事务复核沿用 `auth/tools.ts` 的 check 和 `adaptContractAAuthorizer`，通过 tx 读取资源。不得把外部回执交给 writeback 或先做普通 snapshot 再补 agent-changes。
 2. **B → D1**。D1 的 `claim(binding,input)` 在独立短事务持久化原绑定、摘要、基线、状态和代次。请求记录只由 D1 持有，B 传原始业务号，D1 返回给 B 的 lease.key 用于 PG 与 Shelf。相同键已完成时严查绑定与载荷，返回前再验原权限，命中只读原回执。首次 acquired 或合法接管 recovering 才返回 lease。先落持久化的项目写保护，再允许任何外部副作用，进程死亡或主事务回滚不能造成隔离空窗。
 3. **B 的 append 事务**。统一锁顺序为项目行 → 请求行 → 最终 PAT 行。短事务需要多行时也遵循此顺序，撤销仅锁 PAT，设有限等待。锁项目后按 tx 重取项目并检查原空间、原成员、所有者、editable、writable 和项目未删除。D1 的 `assertWritable(tx,projectId,lease)` 排除其他未决写，`assertHeld(tx,lease)` 核对原请求、代次和有效期。核对入口、清单、基线及已登记结果，不走普通 append 按 requestId 或 revision 直接返回旧行的捷径。
-4. **B → Shelf**。只用锁定行的 shelf_project_id 和原 baseRevision。AgentShelf.commitEntry 序列化一个内联 put，禁止预上传或隐式重试。紧邻实际 POST 调用并等待 beforePost，在其中再次 assertHeld、复核原 PAT、AMR 成员和项目写权限，最后检查有效期。发生撤权、过期、服务不可用或代次失效都不得派发。校验回执明确包含匹配的 Shelf 项目和恰为基线加一的 revision，不能使用现有 commit 对缺失 projectId 的回填。按该 revision 分页 listFiles，逐页核对 revision，并验证入口摘要与长度。
+4. **B → Shelf**。只用锁定行的 shelf_project_id 和原 baseRevision。AgentShelf.commitEntry 序列化一个内联 put，禁止预上传或隐式重试。紧邻实际 POST 调用并等待 beforePost，在其中再次 assertHeld、复核原 PAT、AMR 成员和项目写权限，最后检查有效期。发生撤权、过期、服务不可用或代次失效都不得派发。回执的 `revision` 必须恰为基线加一。显式返回的 `projectId` 必须与锁定的物理项目一致。Shelf 的 `CommitResult`（amr-shelf b0e3a001）省略此字段时，必须先验证 `files`，才能采用本次 POST 路径绑定的项目。仅返回版本号时拒绝。
+   - 只要回执含 `files`，就逐项校验整棵项目文件树的元数据。入口必须唯一，路径、UTF-8 字节数和 SHA-256 均须匹配本次提交。项目可包含其他目录和其他扩展名的文件。
+   - 每条路径都须相对项目根目录，用斜线分段。拒绝绝对路径、盘符或 URL 前缀、反斜线、控制字符、无效 Unicode、空白段、空段、`.` 和 `..` 段。路径不能重复，文件不能同时充当目录。不得规范化后再接受。
+   - 回执通过后按该 revision 分页 listFiles，逐页核对 revision，并独立验证入口摘要与长度。回执异常时即使后续清单正确也不能登记。
 5. **B → A → D1 → F**。发布前再验 AMR 与锁定项目，在同一 tx 复核代次并调用 `lockForPublication(tx,binding)`，A 锁原 PAT 行、比对全部绑定、scope、修订、撤销与实际时钟（等待后用 clock_timestamp()，不能依赖事务开始时间）。撤销先持锁则登记失败，登记先持锁且通过复核则撤销等待该事务结束。插入唯一 source=agent 版本，记原 appUserId、memberId，推进 head/currentVersionId。首次登记的 result 含原业务号且 idempotentReplay=false。D1 的 `complete(tx,lease,result)` 和 F 的 `recordSuccess(tx,binding,result)` 与版本同事务提交，任一失败都回滚。提交确认后才能返回成功。纯写回仅记原空间一次成功，不发 Pilot grant、不扣模型费。
 6. **浏览器**。干净页沿用已有 /state 轮询，按已登记 versionId 取清单和预览。脏稿提示远端变化并保留本地编辑。历史预览和已发布分享保持原版。当前可见页轮询间隔为 2500 ms，实际刷新耗时另记。
 
