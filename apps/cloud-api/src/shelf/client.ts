@@ -110,6 +110,23 @@ function shelfDigest(value: string) {
   return hex.toLowerCase();
 }
 
+// Shelf's CommitResult omits projectId. Bind it to the requested project only
+// when its FileMetadata list confirms the exact entry sent to that URL.
+function confirmsEntry(files: unknown, entry: string, content: string): boolean {
+  if (!Array.isArray(files)) return false;
+  const paths = new Set<string>();
+  for (const file of files) {
+    if (typeof file?.path !== 'string' || !file.path || paths.has(file.path) ||
+        !Number.isSafeInteger(file.size) || file.size < 0 || typeof file.etag !== 'string' ||
+        (file.contentType !== undefined && typeof file.contentType !== 'string')) return false;
+    paths.add(file.path);
+    const sha = shelfDigest(file.etag);
+    if (file.path === entry && (file.size !== Buffer.byteLength(content) ||
+        sha !== createHash('sha256').update(content).digest('hex'))) return false;
+  }
+  return paths.has(entry);
+}
+
 function normalizeManifestEntry(raw: unknown): ManifestFileEntry {
   if (!raw || typeof raw !== 'object') throw new ShelfError(502, 'invalid_response', 'Invalid file metadata');
   const item = raw as Record<string, unknown>;
@@ -230,10 +247,13 @@ export class ShelfClient {
     await beforePost();
     const response = await this.request(route, { method: 'POST', body, headers });
     const receipt = await response.json();
-    if (receipt?.projectId !== projectId || receipt.revision !== String(BigInt(baseRevision) + 1n)) {
+    const hasProject = receipt?.projectId !== undefined;
+    if (receipt?.revision !== String(BigInt(baseRevision) + 1n) ||
+        (hasProject && receipt.projectId !== projectId) ||
+        (receipt.files === undefined ? !hasProject : !confirmsEntry(receipt.files, entry, content))) {
       throw new ShelfError(502, 'invalid_response', 'Invalid entry receipt');
     }
-    return { projectId: receipt.projectId, revision: receipt.revision };
+    return { projectId, revision: receipt.revision };
   }
 
   async commit({ projectId, requestId, baseRevision, puts = [], wirePuts = [], deletes = [] }: {

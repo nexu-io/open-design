@@ -150,8 +150,13 @@ async function physicalStore(path: string) {
           case 'missing': return Response.json({ revision: result.revision });
           case 'foreign': return Response.json({ ...result, projectId: 'other' });
           case 'jump': return Response.json({ ...result, revision: '3' });
-          default: return Response.json(result);
         }
+        // Shelf CommitResult carries the committed file metadata but no projectId.
+        const { revision } = result;
+        const { files } = await memory.listFiles({ projectId, revision });
+        return Response.json({ revision, files: files.map(file => ({
+          path: file.path, size: file.sizeBytes, etag: '"sha256:' + file.blobSha256 + '"',
+        })) });
       }
       assert.equal(req.method, 'GET');
       assert.equal(route.pathname, '/v1/projects/' + projectId + '/files');

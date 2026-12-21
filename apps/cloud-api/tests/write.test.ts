@@ -372,7 +372,7 @@ test('an orphaned Shelf replay cannot rewind an intervening Pilot backfill', asy
   assert.equal(state.versions.length, 2);
 });
 
-test('entry transport waits for authorization and rejects a missing project without ordinary commit fallback', async () => {
+test('entry transport waits for authorization and accepts the Shelf CommitResult without another POST', async () => {
   const { projectId, shelf, calls } = await fixture();
   const entry = { projectId, requestId: 'guarded', baseRevision: '1', path: 'index.html', content: 'edited' };
   const denied = new Error('denied');
@@ -385,8 +385,8 @@ test('entry transport waits for authorization and rejects a missing project with
   assert.equal(prepared, true);
   assert.equal(calls.length, 0);
   release();
-  // The memory transport returns only a revision. The ordinary client still accepts it.
-  await assert.rejects(sending, { code: 'invalid_response' });
+  // The wire response contains revision and files. The project is bound by the request URL.
+  assert.deepEqual(await sending, { projectId, revision: '2' });
   assert.equal(calls.length, 1);
   assert.equal((await shelf.commit({ projectId, requestId: entry.requestId, baseRevision: '1',
     puts: [{ path: entry.path, data: entry.content }] })).projectId, projectId);

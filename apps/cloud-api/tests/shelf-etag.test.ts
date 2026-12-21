@@ -59,3 +59,34 @@ test('file reads round-trip the exact Shelf ETag with If-None-Match, including w
       { status: 'not_modified', etag, revision: '1' });
   }
 });
+
+test('entry commits bind the Shelf CommitResult to the requested project, next revision and UTF-8 bytes', async () => {
+  const entry = { projectId: 'sample', requestId: 'edit', baseRevision: '1', path: file.path,
+    content: '<main>新</main>', async beforePost() {} };
+  // amr-shelf CommitResult and FileMetadata from services/shelf/pkg/contract/contract.go.
+  const edited = { path: entry.path, size: 16, contentType: 'text/html',
+    etag: '"sha256:857bbfe65cf7b3351e29b8f31c5ab547b84d7a68fec070bbf0448dc157adba63"' };
+  const css = { path: 'style.css', size: 159, etag: '"sha256:' + sha + '"' };
+  const receipt = { revision: '2', files: [css, edited] };
+  const send = (body: unknown) => new ShelfClient({ baseUrl: 'https://shelf.invalid', fetch: async (url, init) => {
+    assert.equal(String(url), 'https://shelf.invalid/v1/projects/sample/commits');
+    assert.equal(init?.method, 'POST');
+    return Response.json(body);
+  } }).commitEntry(entry);
+  const expected = { projectId: entry.projectId, revision: '2' };
+  assert.deepEqual(await send(receipt), expected);
+  assert.deepEqual(await send(expected), expected);
+  assert.deepEqual(await send({ ...receipt, projectId: 'sample' }), expected);
+  for (const invalid of [
+    null, { revision: '2' }, { ...receipt, projectId: null }, { ...receipt, projectId: 'other' },
+    { ...expected, files: [css] }, { ...expected, files: null },
+    ...['1', '3', '02', 2, null].map(revision => ({ ...receipt, revision })),
+    ...[null, {}, [], [css], [edited, edited], [edited, null], [edited, css, css],
+      [edited, { ...css, size: -1 }], [edited, { ...css, etag: 'invalid' }],
+      [{ ...edited, size: entry.content.length }], [{ ...edited, etag: css.etag }],
+      [{ ...edited, path: 'other.html' }], [{ ...edited, contentType: 1 }],
+    ].map(files => ({ ...receipt, files })),
+  ]) {
+    await assert.rejects(send(invalid), { status: 502, code: 'invalid_response' }, JSON.stringify(invalid));
+  }
+});
