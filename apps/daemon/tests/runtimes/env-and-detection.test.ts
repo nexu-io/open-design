@@ -9,6 +9,8 @@ import {
 } from './helpers/test-helpers.js';
 import { isCursorAuthFailureText } from '../../src/runtimes/auth.js';
 import { agentCapabilities } from '../../src/runtimes/capabilities.js';
+import { copilotAgentDef } from '../../src/runtimes/defs/copilot.js';
+import { detectAgent } from '../../src/runtimes/detection.js';
 import { getRememberedLiveModels } from '../../src/runtimes/models.js';
 
 const fsTest = process.platform === 'win32' ? test.skip : test;
@@ -614,6 +616,57 @@ test('detectAgents includes sanitized install and docs metadata from split runti
         'https://www.kimi.com/code/docs/en/kimi-cli/guides/getting-started.html?aff=open-design',
       );
     });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test.each(['live', 'empty', 'unsupported'])('Copilot model discovery handles a %s ACP catalog', async (catalog) => {
+  const dir = mkdtempSync(join(tmpdir(), 'od-detect-copilot-'));
+  try {
+    const windows = process.platform === 'win32';
+    const bin = join(dir, windows ? 'copilot.cmd' : 'copilot');
+    const script = windows ? join(dir, 'fake-copilot.cjs') : bin;
+    writeFileSync(script, [
+      ...(windows ? [] : ['#!/usr/bin/env node']),
+      'const { createInterface } = require("node:readline");',
+      'if (process.argv[2] === "--version") {',
+      '  console.log("GitHub Copilot CLI 1.0.130-1.");',
+      '  process.exit(0);',
+      '}',
+      'if (process.argv[2] !== "--acp" || process.env.OD_TEST_COPILOT_CATALOG === "unsupported") process.exit(1);',
+      'const models = process.env.OD_TEST_COPILOT_CATALOG === "live" ? [',
+      '  { modelId: "gpt-5.3-codex", name: "GPT-5.3-Codex" },',
+      '  { modelId: "gemini-4-neon", name: "Gemini 4 Neon" },',
+      '] : [];',
+      'createInterface({ input: process.stdin }).on("line", (line) => {',
+      '  const { id, method } = JSON.parse(line);',
+      '  let result;',
+      '  if (method === "initialize") result = { protocolVersion: 1 };',
+      '  else if (method === "session/new") result = { sessionId: "model-probe", models: { availableModels: models } };',
+      '  else process.exit(1);',
+      '  console.log(JSON.stringify({ jsonrpc: "2.0", id, result }));',
+      '});',
+    ].join('\n'));
+    if (windows) {
+      writeFileSync(bin, '@echo off\r\nnode "%~dp0fake-copilot.cjs" %*\r\n');
+    } else {
+      chmodSync(bin, 0o755);
+    }
+
+    const detected = await detectAgent(copilotAgentDef, {
+      COPILOT_BIN: bin,
+      OD_TEST_COPILOT_CATALOG: catalog,
+    });
+
+    assert.equal(detected.available, true);
+    assert.equal(detected.modelsSource, catalog === 'live' ? 'live' : 'fallback');
+    assert.deepEqual(
+      detected.models.map(({ id }) => id),
+      catalog === 'live'
+        ? ['default', 'gpt-5.3-codex', 'gemini-4-neon']
+        : copilotAgentDef.fallbackModels.map(({ id }) => id),
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
