@@ -76,6 +76,7 @@ import {
   spawnEnvForAgent,
 } from './agents.js';
 import { agentCliEnvForAgent, readAppConfig } from './app-config.js';
+import { ensureDetectedRuntimeCapabilities } from './runtimes/detection.js';
 import { createJsonEventStreamHandler } from './runtimes/json-event-stream.js';
 
 const SYSTEM_PROMPT = `You are a memory extractor for a personal AI design assistant.
@@ -1020,12 +1021,16 @@ async function callLocalCli(provider, system, user, options) {
     // `--file <prompt-file> "<message>"` made OpenCode treat the message
     // text as a second attachment and exit with "File not found". Bare
     // `opencode run --format json` reads the message from stdin instead.
+    const capabilities = await ensureDetectedRuntimeCapabilities(
+      def.id,
+      configuredAgentEnv,
+    );
     args = def.buildArgs(
       '',
       [],
       [],
       { model: provider.model },
-      { cwd },
+      { cwd, capabilities },
     );
     parseStdout = (raw) => extractJsonEventText(def.eventParser || def.id, raw, def.name);
   } else {

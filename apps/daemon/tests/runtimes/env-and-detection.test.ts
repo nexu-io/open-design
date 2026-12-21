@@ -9,6 +9,7 @@ import {
 } from './helpers/test-helpers.js';
 import { isCursorAuthFailureText } from '../../src/runtimes/auth.js';
 import { agentCapabilities } from '../../src/runtimes/capabilities.js';
+import { ensureDetectedRuntimeCapabilities } from '../../src/runtimes/detection.js';
 import { getRememberedLiveModels } from '../../src/runtimes/models.js';
 
 const fsTest = process.platform === 'win32' ? test.skip : test;
@@ -1073,6 +1074,126 @@ test('detectAgents records Antigravity permission capability from stderr help ou
     });
   } finally {
     agentCapabilities.delete('antigravity');
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a failed --help capability probe is not cached and the next call retries', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'od-opencode-capability-retry-'));
+  const previous = agentCapabilities.get('opencode');
+  try {
+    agentCapabilities.delete('opencode');
+    const marker = join(dir, 'help-succeeded');
+    const bin = join(dir, process.platform === 'win32' ? 'opencode.cmd' : 'opencode');
+    if (process.platform === 'win32') {
+      writeFileSync(
+        bin,
+        '@echo off\r\n' +
+          'if not "%~1"=="run" goto version\r\n' +
+          'if not "%~2"=="--help" goto version\r\n' +
+          `if not exist "${marker}" (\r\n` +
+          `  echo transient>"${marker}"\r\n` +
+          '  echo transient help failure 1>&2\r\n' +
+          '  exit /b 1\r\n' +
+          ')\r\n' +
+          'echo   --dir 1>&2\r\n' +
+          'echo   --pure 1>&2\r\n' +
+          'echo   --variant 1>&2\r\n' +
+          'echo   --dangerously-skip-permissions 1>&2\r\n' +
+          'exit /b 0\r\n' +
+          ':version\r\n' +
+          'if "%~1"=="--version" echo 1.0.0\r\n' +
+          'exit /b 0\r\n',
+      );
+    } else {
+      writeFileSync(
+        bin,
+        '#!/bin/sh\n' +
+          'if [ "$1" = "run" ] && [ "$2" = "--help" ]; then\n' +
+          `  if [ ! -f "${marker}" ]; then\n` +
+          `    touch "${marker}"\n` +
+          '    echo transient help failure >&2\n' +
+          '    exit 1\n' +
+          '  fi\n' +
+          '  echo "  --dir <path>" >&2\n' +
+          '  echo "  --pure" >&2\n' +
+          '  echo "  --variant <name>" >&2\n' +
+          '  echo "  --dangerously-skip-permissions" >&2\n' +
+          '  exit 0\n' +
+          'fi\n' +
+          'if [ "$1" = "--version" ]; then echo 1.0.0; exit 0; fi\n' +
+          'exit 0\n',
+      );
+      chmodSync(bin, 0o755);
+    }
+    const configuredEnv = { OPENCODE_BIN: bin };
+
+    const failed = await ensureDetectedRuntimeCapabilities('opencode', configuredEnv);
+    assert.equal(failed, null);
+    assert.equal(agentCapabilities.has('opencode'), false);
+    assert.deepEqual(
+      opencode.buildArgs('design a dashboard', [], [], {}, {
+        cwd: '/projects/p1',
+        capabilities: failed,
+      }),
+      ['run', '--format', 'json'],
+    );
+
+    const retried = await ensureDetectedRuntimeCapabilities('opencode', configuredEnv);
+    assert.deepEqual(retried, {
+      skipPermissions: true,
+      workspaceDir: true,
+      pureMode: true,
+      variant: true,
+    });
+    assert.deepEqual(
+      opencode.buildArgs('design a dashboard', [], [], {}, {
+        cwd: '/projects/p1',
+        capabilities: retried,
+      }),
+      [
+        'run',
+        '--format',
+        'json',
+        '--dangerously-skip-permissions',
+        '--dir',
+        '/projects/p1',
+      ],
+    );
+  } finally {
+    if (previous === undefined) agentCapabilities.delete('opencode');
+    else agentCapabilities.set('opencode', previous);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('MiMo advertises only the --pure capability on its run --help probe', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'od-mimo-capability-'));
+  const previous = agentCapabilities.get('mimo');
+  try {
+    agentCapabilities.delete('mimo');
+    const bin = join(dir, process.platform === 'win32' ? 'mimo.cmd' : 'mimo');
+    if (process.platform === 'win32') {
+      writeFileSync(
+        bin,
+        '@echo off\r\nif "%~1"=="run" if "%~2"=="--help" echo   --pure 1>&2 & exit /b 0\r\nif "%~1"=="--version" echo mimo 1.0.0 & exit /b 0\r\nexit /b 0\r\n',
+      );
+    } else {
+      writeFileSync(
+        bin,
+        '#!/bin/sh\n' +
+          'if [ "$1" = "run" ] && [ "$2" = "--help" ]; then echo "  --pure" >&2; exit 0; fi\n' +
+          'if [ "$1" = "--version" ]; then echo "mimo 1.0.0"; exit 0; fi\n' +
+          'exit 0\n',
+      );
+      chmodSync(bin, 0o755);
+    }
+
+    const capabilities = await ensureDetectedRuntimeCapabilities('mimo', { MIMO_BIN: bin });
+    assert.deepEqual(capabilities, { pureMode: true });
+  } finally {
+    if (previous === undefined) agentCapabilities.delete('mimo');
+    else agentCapabilities.set('mimo', previous);
     rmSync(dir, { recursive: true, force: true });
   }
 });

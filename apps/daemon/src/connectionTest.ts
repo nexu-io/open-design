@@ -41,8 +41,13 @@ import { createClaudeStreamHandler } from './runtimes/claude-stream.js';
 import { diagnoseClaudeCliFailure } from './claude-diagnostics.js';
 import { createCopilotStreamHandler } from './copilot-stream.js';
 import { createJsonEventStreamHandler } from './runtimes/json-event-stream.js';
-import { agentCapabilities } from './runtimes/capabilities.js';
 import { ensureDetectedRuntimeCapabilities } from './runtimes/detection.js';
+import {
+  OPENCODE_PURE_FLAG,
+  OPENCODE_SKIP_PERMISSIONS_FLAG,
+  OPENCODE_VARIANT_FLAG,
+  OPENCODE_WORKSPACE_DIR_FLAG,
+} from './runtimes/opencode-permissions.js';
 import { agentStdinPromptPayload } from './runtimes/chat-run-lifecycle.js';
 import { agentCliEnvForAgent, validateAgentCliEnv } from './app-config.js';
 import {
@@ -64,7 +69,7 @@ import {
 } from './integrations/openai-chat-token-params.js';
 import { aihubmixHeaders } from './integrations/aihubmix.js';
 import type { AgentCliEnvPrefs } from './app-config.js';
-import type { RuntimeAgentDef } from './runtimes/types.js';
+import type { RuntimeAgentDef, RuntimeCapabilityMap } from './runtimes/types.js';
 import { preparePromptFileForAgent, type PreparedPromptFile } from './runtimes/prompt-file.js';
 import { configuredAllowedInternalHosts } from './origin-validation.js';
 import {
@@ -2577,20 +2582,29 @@ async function testAgentConnectionInternal(
     };
   };
 
+  let capabilities: RuntimeCapabilityMap | null = null;
   try {
-    if (
-      input.agentId === 'opencode'
-      || input.agentId === 'mimo'
-      || input.agentId === 'byok-opencode'
-    ) {
+    const usesOpenCodeRunFlags = Boolean(
+      def.helpArgs?.includes('--help')
+      && def.capabilityFlags
+      && (
+        OPENCODE_SKIP_PERMISSIONS_FLAG in def.capabilityFlags
+        || OPENCODE_WORKSPACE_DIR_FLAG in def.capabilityFlags
+        || OPENCODE_PURE_FLAG in def.capabilityFlags
+        || OPENCODE_VARIANT_FLAG in def.capabilityFlags
+      ),
+    );
+    if (usesOpenCodeRunFlags) {
       if (input.agentId === 'opencode') await prepareOpenCodeConnectionTestCwd(tempDir);
       // Optional flags (`--dir`, `--pure`, `--variant`) are gated on the
       // `run --help` capability map. Normal chat runs probe it before
       // buildArgs; a connection test can be the first thing a fresh daemon
       // serves, so establish the same answer here or the argv would assume
       // flags the installed OpenCode no longer has (OpenCode 2 dropped all
-      // three).
-      await ensureDetectedRuntimeCapabilities(input.agentId, configuredAgentEnv);
+      // three). Capture the returned map directly instead of re-reading the
+      // process-wide cache after the next await: another concurrent test can
+      // probe a different OPENCODE_BIN in between.
+      capabilities = await ensureDetectedRuntimeCapabilities(input.agentId, configuredAgentEnv);
     }
     let args: string[];
     try {
@@ -2613,6 +2627,7 @@ async function testAgentConnectionInternal(
         },
         {
           cwd: tempDir,
+          capabilities,
           ...(promptFile ? { promptFilePath: promptFile.path } : {}),
           ...(antigravityLogFilePath
             ? { agentLogFilePath: antigravityLogFilePath }
@@ -2626,7 +2641,7 @@ async function testAgentConnectionInternal(
       // advertise the flag get it; OpenCode 2 removed it.
       if (
         (input.agentId === 'opencode' || input.agentId === 'mimo')
-        && agentCapabilities.get(input.agentId)?.pureMode === true
+        && capabilities?.pureMode === true
         && !args.includes('--pure')
       ) {
         args.push('--pure');

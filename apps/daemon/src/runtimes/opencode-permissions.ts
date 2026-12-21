@@ -2,17 +2,21 @@ import { lstat, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { agentCapabilities } from './capabilities.js';
 import { execAgentFile } from './invocation.js';
-import type { RuntimeAgentDef } from './types.js';
+import type {
+  RuntimeAgentDef,
+  RuntimeCapabilityMap,
+  RuntimeContext,
+} from './types.js';
 
 export const OPENCODE_SKIP_PERMISSIONS_FLAG = '--dangerously-skip-permissions';
 export const OPENCODE_WORKSPACE_DIR_FLAG = '--dir';
 export const OPENCODE_PURE_FLAG = '--pure';
 export const OPENCODE_VARIANT_FLAG = '--variant';
 
-// OpenCode 2 removed `--dir`, `--pure`, and `--variant` from `opencode run`
-// (2.6.6 advertises none of them), so every optional flag is gated on what the
-// installed build actually lists in `run --help`.
-export const OPENCODE_PERMISSION_CAPABILITY = {
+// Adapters declare only the capability keys their own argv uses. `pureMode` is
+// consumed by connection tests, `variant` by the OpenCode adapter, and
+// `workspaceDir`/`skipPermissions` by both OpenCode adapters.
+export const OPENCODE_RUN_CAPABILITY = {
   helpArgs: ['run', '--help'],
   capabilityFlags: {
     [OPENCODE_SKIP_PERMISSIONS_FLAG]: 'skipPermissions',
@@ -22,8 +26,24 @@ export const OPENCODE_PERMISSION_CAPABILITY = {
   },
 } satisfies Pick<RuntimeAgentDef, 'helpArgs' | 'capabilityFlags'>;
 
-export function appendOpenCodePermissionBypass(args: string[], agentId: string): void {
-  if (agentCapabilities.get(agentId)?.skipPermissions) {
+/**
+ * Capabilities for one buildArgs call. Runtime callers pass the map returned by
+ * ensureDetectedRuntimeCapabilities for this exact launch scope; the global map
+ * fallback exists only for tests and direct callers without a resolved scope.
+ */
+export function resolveOpenCodeCapabilities(
+  runtimeContext: RuntimeContext | undefined,
+  fallbackAgentId: string,
+): RuntimeCapabilityMap | null | undefined {
+  if (runtimeContext?.capabilities !== undefined) return runtimeContext.capabilities;
+  return agentCapabilities.get(fallbackAgentId);
+}
+
+export function appendOpenCodePermissionBypass(
+  args: string[],
+  capabilities: RuntimeCapabilityMap | null | undefined,
+): void {
+  if (capabilities?.skipPermissions === true) {
     args.push(OPENCODE_SKIP_PERMISSIONS_FLAG);
   }
 }
@@ -113,21 +133,22 @@ async function nearestGitAncestor(from: string): Promise<string | null> {
  * `no_artifact`. `permission.external_directory` cannot catch it either — once
  * the repository is the worktree, writing inside it is an in-project write.
  *
- * Sent only when the installed OpenCode advertises `--dir` in `run --help`
- * (the `workspaceDir` capability). OpenCode 2 removed the flag: there the
- * process cwd already decides where relative writes land (verified against
- * 2.6.6 by writing from a nested directory inside a Git worktree), so passing
- * it would only make the spawn fail with "Unrecognized flag: --dir". An
- * unknown capability keeps the legacy behavior, since a V1 build that fails
- * to advertise it still needs the pin.
+ * Capability policy: optional flags are fail-closed. A flag is emitted only
+ * when the installed CLI positively advertised it in `run --help`; an unknown
+ * capability or a failed probe omits the flag so a V2 build never receives an
+ * "Unrecognized flag" argv. OpenCode 2 removed `--dir` too: there the process
+ * cwd already decides where relative writes land (verified against 2.6.6 by
+ * writing from a nested directory inside a Git worktree). A V1 build whose
+ * probe fails transiently omits the flag for that run and is re-probed on the
+ * next `ensureDetectedRuntimeCapabilities` call.
  */
 export function appendOpenCodeWorkspaceDir(
   args: string[],
   cwd: string | null | undefined,
-  agentId: string,
+  capabilities: RuntimeCapabilityMap | null | undefined,
 ): void {
   if (typeof cwd !== 'string' || cwd.length === 0) return;
-  if (agentCapabilities.get(agentId)?.workspaceDir === false) return;
+  if (capabilities?.workspaceDir !== true) return;
   args.push(OPENCODE_WORKSPACE_DIR_FLAG, cwd);
 }
 

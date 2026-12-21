@@ -163,6 +163,10 @@ async function withFakeOpenCode<T>(script: string, run: () => Promise<T>): Promi
   return withFakeAgent('opencode', script, run);
 }
 
+async function withFakeMimo<T>(script: string, run: () => Promise<T>): Promise<T> {
+  return withFakeAgent('mimo', script, run);
+}
+
 async function withFakeCursorAgent<T>(script: string, run: () => Promise<T>): Promise<T> {
   return withFakeAgent('cursor-agent', script, run);
 }
@@ -4020,6 +4024,44 @@ process.stdin.on('end', () => console.log(JSON.stringify({ type: 'text', part: {
           expect(argv).not.toContain('--dir');
           expect(argv).not.toContain('--pure');
           expect(argv).not.toContain('--variant');
+        },
+      );
+    } finally {
+      await fsp.rm(markerDir, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps --pure for MiMo connection tests when the CLI advertises it', async () => {
+    const markerDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'od-mimo-pure-argv-'));
+    const argvFile = path.join(markerDir, 'argv.json');
+    try {
+      await withFakeMimo(
+        `
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+if (args[0] === '--version') {
+  console.log('mimo 1.0.0');
+  process.exit(0);
+}
+if (args.includes('--help')) {
+  console.error('Usage: mimo run [options]');
+  console.error('  --pure        run without external plugins');
+  process.exit(0);
+}
+fs.writeFileSync(${JSON.stringify(argvFile)}, JSON.stringify(args));
+process.stdin.resume();
+process.stdin.on('end', () => console.log(JSON.stringify({ type: 'text', part: { text: 'ok' } })));
+`,
+        async () => {
+          const result = await testAgentConnection({ agentId: 'mimo' });
+          expect(result).toMatchObject({
+            ok: true,
+            kind: 'success',
+            agentName: 'MiMo Code',
+          });
+          const argv = JSON.parse(await fsp.readFile(argvFile, 'utf8')) as string[];
+          expect(argv).toContain('--pure');
+          expect(argv).toContain('--title');
         },
       );
     } finally {
