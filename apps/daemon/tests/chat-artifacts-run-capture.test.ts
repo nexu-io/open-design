@@ -95,7 +95,7 @@ describe('run terminal chat artifact capture', () => {
     expect(image?.workspaceArtifactId).toBeTruthy();
     expect(image).not.toHaveProperty('openPolicy');
     expect(image?.snapshotUrl)
-      .toBe(`/api/projects/proj-1/chat-artifact-snapshots/${image?.snapshotId}/content?v=2`);
+      .toBe(`/api/projects/proj-1/chat-artifact-snapshots/${image?.snapshotId}/content`);
 
     expect(html?.displayPolicy).toBe('latest_with_static_preview');
     expect(html?.workspaceArtifactId).toBeTruthy();

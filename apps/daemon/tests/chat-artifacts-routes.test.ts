@@ -105,10 +105,10 @@ describe('chat artifact snapshot routes', () => {
     // file, so there is nothing per-ref to announce.
     expect(ref).not.toHaveProperty('openPolicy');
     expect(ref.snapshotState).toBe('ready');
-    // The `?v=` marker is part of the contract: a cached octet-stream response
-    // must never answer for the SVG variant of the same snapshot id (#10059).
+    // A raster snapshot's answer did not change, so its URL stays stable and
+    // keeps the immutable cache it already had (#10059 only versions SVG).
     expect(ref.snapshotUrl)
-      .toBe(`/api/projects/${projectId}/chat-artifact-snapshots/${snapshotId}/content?v=2`);
+      .toBe(`/api/projects/${projectId}/chat-artifact-snapshots/${snapshotId}/content`);
     // No absolute path, no storage key, anywhere in the payload.
     const serialized = JSON.stringify(body);
     expect(serialized).not.toContain(process.env.OD_DATA_DIR!);
