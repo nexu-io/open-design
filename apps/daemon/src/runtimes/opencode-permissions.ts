@@ -6,11 +6,19 @@ import type { RuntimeAgentDef } from './types.js';
 
 export const OPENCODE_SKIP_PERMISSIONS_FLAG = '--dangerously-skip-permissions';
 export const OPENCODE_WORKSPACE_DIR_FLAG = '--dir';
+export const OPENCODE_PURE_FLAG = '--pure';
+export const OPENCODE_VARIANT_FLAG = '--variant';
 
+// OpenCode 2 removed `--dir`, `--pure`, and `--variant` from `opencode run`
+// (2.6.6 advertises none of them), so every optional flag is gated on what the
+// installed build actually lists in `run --help`.
 export const OPENCODE_PERMISSION_CAPABILITY = {
   helpArgs: ['run', '--help'],
   capabilityFlags: {
     [OPENCODE_SKIP_PERMISSIONS_FLAG]: 'skipPermissions',
+    [OPENCODE_WORKSPACE_DIR_FLAG]: 'workspaceDir',
+    [OPENCODE_PURE_FLAG]: 'pureMode',
+    [OPENCODE_VARIANT_FLAG]: 'variant',
   },
 } satisfies Pick<RuntimeAgentDef, 'helpArgs' | 'capabilityFlags'>;
 
@@ -105,16 +113,21 @@ async function nearestGitAncestor(from: string): Promise<string | null> {
  * `no_artifact`. `permission.external_directory` cannot catch it either — once
  * the repository is the worktree, writing inside it is an in-project write.
  *
- * Sent unconditionally, matching the BYOK OpenCode definition that already
- * carried this workaround. Gating it on the `--help` capability probe would
- * turn a missing flag back into the silent data-loss bug; an OpenCode build
- * without `--dir` should fail loudly at spawn instead.
+ * Sent only when the installed OpenCode advertises `--dir` in `run --help`
+ * (the `workspaceDir` capability). OpenCode 2 removed the flag: there the
+ * process cwd already decides where relative writes land (verified against
+ * 2.6.6 by writing from a nested directory inside a Git worktree), so passing
+ * it would only make the spawn fail with "Unrecognized flag: --dir". An
+ * unknown capability keeps the legacy behavior, since a V1 build that fails
+ * to advertise it still needs the pin.
  */
 export function appendOpenCodeWorkspaceDir(
   args: string[],
   cwd: string | null | undefined,
+  agentId: string,
 ): void {
   if (typeof cwd !== 'string' || cwd.length === 0) return;
+  if (agentCapabilities.get(agentId)?.workspaceDir === false) return;
   args.push(OPENCODE_WORKSPACE_DIR_FLAG, cwd);
 }
 

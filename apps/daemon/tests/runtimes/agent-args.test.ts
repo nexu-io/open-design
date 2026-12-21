@@ -254,6 +254,19 @@ test('opencode omits --dir for a run with no project directory', () => {
   assert.equal(args.includes('--dir'), false);
 });
 
+test('opencode omits --dir when the installed CLI does not advertise it (OpenCode 2)', () => {
+  // OpenCode 2 dropped `--dir` from `opencode run`; the process cwd already
+  // decides where relative writes land. Sending the flag would make the spawn
+  // fail with "Unrecognized flag: --dir".
+  agentCapabilities.set('opencode', { workspaceDir: false });
+  try {
+    const args = opencode.buildArgs('design a dashboard', [], [], {}, { cwd: '/projects/p1' });
+    assert.deepEqual(args, ['run', '--format', 'json']);
+  } finally {
+    agentCapabilities.delete('opencode');
+  }
+});
+
 // Copilot reads the prompt from stdin when `-p` is omitted entirely
 // (upstream copilot-cli issue #1046, confirmed working as
 // `echo "..." | copilot --model <id>`). The earlier `-p -` attempt

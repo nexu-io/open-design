@@ -3912,6 +3912,13 @@ if (args[0] === 'models') {
   console.log('github-copilot/gpt-4o');
   process.exit(0);
 }
+if (args.includes('--help')) {
+  console.error('Usage: opencode run [options]');
+  console.error('  --dir <path>  working directory');
+  console.error('  --pure        run without external plugins');
+  console.error('  --variant <name>  model variant');
+  process.exit(0);
+}
 fs.writeFileSync(${JSON.stringify(argvFile)}, JSON.stringify(args));
 let stdin = '';
 process.stdin.setEncoding('utf8');
@@ -3962,6 +3969,57 @@ process.stdin.on('end', () => {
             'Connection test',
           ]);
           await expect(fsp.readFile(stdinFile, 'utf8')).resolves.toBe('Reply with only: ok');
+        },
+      );
+    } finally {
+      await fsp.rm(markerDir, { recursive: true, force: true });
+    }
+  });
+
+  it('omits OpenCode run flags the installed CLI no longer advertises (OpenCode 2)', async () => {
+    const markerDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'od-opencode-v2-argv-'));
+    const argvFile = path.join(markerDir, 'argv.json');
+    try {
+      await withFakeOpenCode(
+        `
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+if (args[0] === 'models') {
+  console.log('github-copilot/gpt-4o');
+  process.exit(0);
+}
+if (args.includes('--help')) {
+  // OpenCode 2 keeps only these run flags; --dir/--pure/--variant are gone.
+  console.error('Usage: opencode run [options]');
+  console.error('  --format <mode>  output format');
+  console.error('  --title <title>  session title');
+  process.exit(0);
+}
+fs.writeFileSync(${JSON.stringify(argvFile)}, JSON.stringify(args));
+process.stdin.resume();
+process.stdin.on('end', () => console.log(JSON.stringify({ type: 'text', part: { text: 'ok' } })));
+`,
+        async () => {
+          const res = await realFetch(`${baseUrl}/api/test/connection`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              mode: 'agent',
+              agentId: 'opencode',
+              model: 'github-copilot/gpt-4o',
+            }),
+          });
+          expect(res.status).toBe(200);
+          await expect(res.json()).resolves.toMatchObject({
+            ok: true,
+            kind: 'success',
+            agentName: 'OpenCode',
+          });
+          const argv = JSON.parse(await fsp.readFile(argvFile, 'utf8')) as string[];
+          expect(argv.slice(0, 3)).toEqual(['run', '--format', 'json']);
+          expect(argv).not.toContain('--dir');
+          expect(argv).not.toContain('--pure');
+          expect(argv).not.toContain('--variant');
         },
       );
     } finally {

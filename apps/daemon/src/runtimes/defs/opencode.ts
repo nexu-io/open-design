@@ -5,6 +5,7 @@ import {
   appendOpenCodeWorkspaceDir,
 } from '../opencode-permissions.js';
 import { getRememberedLiveModels } from '../models.js';
+import { agentCapabilities } from '../capabilities.js';
 import type { RuntimeAgentDef, RuntimeModelOption } from '../types.js';
 
 const OPENCODE_VARIANT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
@@ -142,7 +143,7 @@ export const opencodeAgentDef = {
         'json',
       ];
       appendOpenCodePermissionBypass(args, 'opencode');
-      appendOpenCodeWorkspaceDir(args, runtimeContext.cwd);
+      appendOpenCodeWorkspaceDir(args, runtimeContext.cwd, 'opencode');
       // Capture-style resume: OpenCode mints its own session id (reported on
       // the stream as `sessionID`, e.g. `ses_...`). On a follow-up turn the
       // daemon continues that session with `-s <id>` instead of re-sending the
@@ -160,7 +161,8 @@ export const opencodeAgentDef = {
       if (options.model && options.model !== 'default') {
         args.push('-m', options.model);
       }
-      if (supportsOpenCodeVariant(options.model, options.reasoning)) {
+      if (supportsOpenCodeVariant(options.model, options.reasoning)
+        && agentCapabilities.get('opencode')?.variant !== false) {
         args.push('--variant', options.reasoning);
       }
       return args;

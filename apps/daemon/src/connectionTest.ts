@@ -41,6 +41,8 @@ import { createClaudeStreamHandler } from './runtimes/claude-stream.js';
 import { diagnoseClaudeCliFailure } from './claude-diagnostics.js';
 import { createCopilotStreamHandler } from './copilot-stream.js';
 import { createJsonEventStreamHandler } from './runtimes/json-event-stream.js';
+import { agentCapabilities } from './runtimes/capabilities.js';
+import { ensureDetectedRuntimeCapabilities } from './runtimes/detection.js';
 import { agentStdinPromptPayload } from './runtimes/chat-run-lifecycle.js';
 import { agentCliEnvForAgent, validateAgentCliEnv } from './app-config.js';
 import {
@@ -2576,8 +2578,19 @@ async function testAgentConnectionInternal(
   };
 
   try {
-    if (input.agentId === 'opencode' || input.agentId === 'mimo') {
+    if (
+      input.agentId === 'opencode'
+      || input.agentId === 'mimo'
+      || input.agentId === 'byok-opencode'
+    ) {
       if (input.agentId === 'opencode') await prepareOpenCodeConnectionTestCwd(tempDir);
+      // Optional flags (`--dir`, `--pure`, `--variant`) are gated on the
+      // `run --help` capability map. Normal chat runs probe it before
+      // buildArgs; a connection test can be the first thing a fresh daemon
+      // serves, so establish the same answer here or the argv would assume
+      // flags the installed OpenCode no longer has (OpenCode 2 dropped all
+      // three).
+      await ensureDetectedRuntimeCapabilities(input.agentId, configuredAgentEnv);
     }
     let args: string[];
     try {
@@ -2609,8 +2622,13 @@ async function testAgentConnectionInternal(
       // Connection tests should validate the adapter's core CLI path, not
       // fail on unrelated user-installed OpenCode plugins. `opencode run
       // --pure` keeps the smoke test isolated while regular chat runs retain
-      // the user's full plugin environment.
-      if ((input.agentId === 'opencode' || input.agentId === 'mimo') && !args.includes('--pure')) {
+      // the user's full plugin environment. Only OpenCode builds that still
+      // advertise the flag get it; OpenCode 2 removed it.
+      if (
+        (input.agentId === 'opencode' || input.agentId === 'mimo')
+        && agentCapabilities.get(input.agentId)?.pureMode === true
+        && !args.includes('--pure')
+      ) {
         args.push('--pure');
       }
       if ((input.agentId === 'opencode' || input.agentId === 'mimo') && !args.includes('--title')) {

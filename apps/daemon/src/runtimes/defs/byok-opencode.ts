@@ -2,6 +2,7 @@ import { opencodeByokModelId } from '../byok-opencode.js';
 import {
   OPENCODE_PERMISSION_CAPABILITY,
   appendOpenCodePermissionBypass,
+  appendOpenCodeWorkspaceDir,
 } from '../opencode-permissions.js';
 import { DEFAULT_MODEL_OPTION } from './shared.js';
 import type { RuntimeAgentDef } from '../types.js';
@@ -22,7 +23,7 @@ export const byokOpenCodeAgentDef = {
       // projects live under the development repository in local runs, so
       // relying on spawn({ cwd }) alone can make Write/Edit target the repo
       // root instead of the selected project.
-      args.push('--dir', runtimeContext.cwd);
+      appendOpenCodeWorkspaceDir(args, runtimeContext.cwd, 'byok-opencode');
     }
     appendOpenCodePermissionBypass(args, 'byok-opencode');
     const model = opencodeByokModelId(options.model);
