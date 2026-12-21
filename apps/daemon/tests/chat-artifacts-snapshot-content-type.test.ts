@@ -1,4 +1,5 @@
-// What the snapshot content route may hand a browser inline.
+// What the snapshot content route may hand a browser inline, and for how long
+// it may cache that answer.
 //
 // Issue #10059: `.svg` is a `sketch` artifact, so its chat card renders the
 // frozen snapshot through `<img>`. The route forced every non-raster type to
@@ -10,31 +11,43 @@
 // the attachment disposition: `<img>` still renders it, while a direct
 // navigation downloads it instead of rendering a scriptable document in the
 // app's own origin. Everything else keeps the octet-stream download.
+//
+// CACHE is pinned here too: the same snapshot id used to answer with a
+// year-long immutable octet-stream, so a browser that cached that answer kept
+// the broken image after the daemon changed. The SVG variant must therefore
+// carry its own validator and revalidate, and the projected URL must move.
 
 import type http from 'node:http';
+import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { startServer } from '../src/server.js';
 import { closeDatabase, openDatabase } from '../src/db.js';
 import { createChatArtifactBlobStore } from '../src/chat-artifacts/blob-store.js';
 import { captureChatArtifactSnapshotFromBytes } from '../src/chat-artifacts/capture.js';
+import { markSnapshotReady } from '../src/chat-artifacts/store.js';
+import { SANDBOXED_IMAGE_CSP } from '../src/chat-artifacts/snapshot-delivery.js';
 
 const SVG_BYTES = Buffer.from(
   '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8">'
   + '<rect width="8" height="8" fill="red"/></svg>',
   'utf8',
 );
-const HTML_BYTES = Buffer.from('<!doctype html><html><body>cover</body></html>', 'utf8');
+const SVG_WITH_CHARSET_BYTES = Buffer.from(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><circle cx="2" cy="2" r="2"/></svg>',
+  'utf8',
+);
+const HTML_BYTES = Buffer.from('<!doctype html><html><body>snapshot</body></html>', 'utf8');
 
-const SANDBOXED_SVG_CSP =
-  "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:";
+const digestOf = (buf: Buffer) => `sha256:${createHash('sha256').update(buf).digest('hex')}`;
 
 describe('chat artifact snapshot renderability', () => {
   let server: http.Server;
   let baseUrl: string;
   const projectId = 'proj-snapshot-content-type';
   let svgSnapshotId = '';
-  let htmlCoverSnapshotId = '';
+  let svgWithCharsetSnapshotId = '';
+  let htmlSnapshotId = '';
 
   beforeAll(async () => {
     const started = (await startServer({ port: 0, returnServer: true })) as {
@@ -67,31 +80,53 @@ describe('chat artifact snapshot renderability', () => {
     expect(svg.state).toBe('ready');
     svgSnapshotId = svg.snapshotId;
 
-    // A cover is the one way a document-shaped type reaches the store without
-    // being the artifact's original bytes. It exists here as the counter-
-    // control for "not every type got cheaper to inline".
-    const cover = await captureChatArtifactSnapshotFromBytes({ db, blobs }, {
+    // A declared type may carry parameters; the parameters must not change
+    // which type this is, and must survive on the response.
+    const svgWithCharset = await captureChatArtifactSnapshotFromBytes({ db, blobs }, {
       projectId,
-      projectRelativePath: 'deck.html',
+      projectRelativePath: 'icons/badge.svg',
+      kind: 'sketch',
+      mime: 'image/svg+xml; charset=utf-8',
+      bytes: SVG_WITH_CHARSET_BYTES,
+    });
+    expect(svgWithCharset.state).toBe('ready');
+    svgWithCharsetSnapshotId = svgWithCharset.snapshotId;
+
+    // A document-shaped type only reaches the content column through legacy
+    // rows, so seed one from bytes that are already installed: capture as a
+    // cover, then promote the same digest to the content column.
+    const documentBytes = await captureChatArtifactSnapshotFromBytes({ db, blobs }, {
+      projectId,
+      projectRelativePath: 'notes.html',
       kind: 'html',
       mime: 'text/html; charset=utf-8',
       bytes: HTML_BYTES,
       role: 'thumbnail',
       advanceWorkspaceLatest: false,
     });
-    expect(cover.state).toBe('ready');
-    htmlCoverSnapshotId = cover.snapshotId;
-  }, 60_000);
+    expect(documentBytes.state).toBe('ready');
+    expect(documentBytes.contentDigest).toBe(digestOf(HTML_BYTES));
+    htmlSnapshotId = documentBytes.snapshotId;
+    markSnapshotReady(db, {
+      id: htmlSnapshotId,
+      contentDigest: documentBytes.contentDigest ?? null,
+    });
+  });
 
   afterAll(async () => {
-    closeDatabase();
+    // Close the listening socket and its keep-alive connections FIRST: the
+    // global fetch dispatcher leaves sockets open, and closing the database
+    // underneath them is what made this hook intermittently sit until timeout.
+    server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
+    closeDatabase();
   }, 60_000);
 
+  const contentUrl = (snapshotId: string) =>
+    `${baseUrl}/api/projects/${projectId}/chat-artifact-snapshots/${snapshotId}/content`;
+
   it('serves an SVG snapshot as a renderable image under a sandboxing CSP', async () => {
-    const res = await fetch(
-      `${baseUrl}/api/projects/${projectId}/chat-artifact-snapshots/${svgSnapshotId}/content`,
-    );
+    const res = await fetch(contentUrl(svgSnapshotId));
     expect(res.status).toBe(200);
     // An <img> can only render a real image type.
     expect(res.headers.get('content-type')).toBe('image/svg+xml');
@@ -101,18 +136,50 @@ describe('chat artifact snapshot renderability', () => {
     expect(res.headers.get('content-disposition')).toContain('mark.svg');
     // And if anything ever does render it, the document gets no script and no
     // network access.
-    expect(res.headers.get('content-security-policy')).toBe(SANDBOXED_SVG_CSP);
+    expect(res.headers.get('content-security-policy')).toBe(SANDBOXED_IMAGE_CSP);
     expect(Buffer.from(await res.arrayBuffer())).toEqual(SVG_BYTES);
   });
 
+  it('gives the SVG variant its own validator and a revalidating cache', async () => {
+    const res = await fetch(contentUrl(svgSnapshotId));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('etag')).toBe(`"${digestOf(SVG_BYTES)}-sandboxed-image"`);
+    expect(res.headers.get('cache-control')).toBe('private, no-cache');
+  });
+
+  it('does not answer the old octet-stream validator for the SVG variant', async () => {
+    // The pre-fix response was cached under the bare digest with `immutable`.
+    // A browser still holding that validator must be given the new answer, not
+    // a 304 that leaves the broken image in place.
+    const stale = await fetch(contentUrl(svgSnapshotId), {
+      headers: { 'if-none-match': `"${digestOf(SVG_BYTES)}"` },
+    });
+    expect(stale.status).toBe(200);
+    expect(stale.headers.get('content-type')).toBe('image/svg+xml');
+
+    const current = await fetch(contentUrl(svgSnapshotId), {
+      headers: { 'if-none-match': `"${digestOf(SVG_BYTES)}-sandboxed-image"` },
+    });
+    expect(current.status).toBe(304);
+  });
+
+  it('keeps the declared parameters on an SVG type', async () => {
+    const res = await fetch(contentUrl(svgWithCharsetSnapshotId));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/svg+xml; charset=utf-8');
+    expect(res.headers.get('content-security-policy')).toBe(SANDBOXED_IMAGE_CSP);
+    expect(Buffer.from(await res.arrayBuffer())).toEqual(SVG_WITH_CHARSET_BYTES);
+  });
+
   it('still serves a document-shaped snapshot as an attachment', async () => {
-    const res = await fetch(
-      `${baseUrl}/api/projects/${projectId}/chat-artifact-snapshots/${htmlCoverSnapshotId}/thumbnail`,
-    );
+    const res = await fetch(contentUrl(htmlSnapshotId));
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('application/octet-stream');
     expect(res.headers.get('content-disposition')).toContain('attachment');
     expect(res.headers.get('content-security-policy')).toBeNull();
+    // The generic download answer is still genuinely immutable.
+    expect(res.headers.get('etag')).toBe(`"${digestOf(HTML_BYTES)}"`);
+    expect(res.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
     expect(Buffer.from(await res.arrayBuffer())).toEqual(HTML_BYTES);
   });
 });

@@ -28,8 +28,17 @@ const PROJECT_FILE_KINDS: ReadonlySet<string> = new Set<ProjectFileKind>([
   'pdf', 'document', 'presentation', 'spreadsheet', 'binary',
 ]);
 
+/**
+ * Bumped whenever the `/content` response contract changes for a snapshot id
+ * that already has one. Clients cache that URL, so a changed answer must be
+ * addressed by a URL the old cache never saw (#10059: an SVG snapshot used to
+ * be an octet-stream download, and an immutable cached copy kept it broken
+ * after the daemon started rendering it).
+ */
+const SNAPSHOT_CONTENT_URL_VERSION = '2';
+
 export function chatArtifactSnapshotContentUrl(projectId: string, snapshotId: string): string {
-  return `/api/projects/${encodeURIComponent(projectId)}/chat-artifact-snapshots/${encodeURIComponent(snapshotId)}/content`;
+  return `/api/projects/${encodeURIComponent(projectId)}/chat-artifact-snapshots/${encodeURIComponent(snapshotId)}/content?v=${SNAPSHOT_CONTENT_URL_VERSION}`;
 }
 
 export function chatArtifactSnapshotThumbnailUrl(projectId: string, snapshotId: string): string {

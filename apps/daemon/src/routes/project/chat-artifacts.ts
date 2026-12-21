@@ -28,7 +28,7 @@ import {
   type ChatArtifactSnapshotRow,
 } from '../../chat-artifacts/store.js';
 import { projectChatArtifactRefs } from '../../chat-artifacts/refs.js';
-import { snapshotResponseContent } from '../../chat-artifacts/content-disposition.js';
+import { snapshotResponse } from '../../chat-artifacts/snapshot-delivery.js';
 import type {
   ChatArtifactFailureCode,
   ChatArtifactSnapshotMetadata,
@@ -214,29 +214,33 @@ export function registerProjectChatArtifactRoutes(
       });
     }
 
-    const etag = `"${digest}"`;
-    // Content addressing makes this genuinely immutable: the bytes behind this
-    // id can never change, so a conditional request is always answerable.
+    const declared = blob.mime ?? snapshot.mime ?? '';
+    const delivery = snapshotResponse(declared);
+    // A variant answer must never share the digest's strong ETag: a browser
+    // holding the old octet-stream response would otherwise revalidate it as
+    // fresh and keep the broken image.
+    const etag = `"${digest}${delivery.etagVariant}"`;
+    // Content addressing makes the generic download answer genuinely immutable:
+    // the bytes behind this id can never change, so a conditional request is
+    // always answerable. The variant answer revalidates instead.
     if (req.headers['if-none-match'] === etag) {
       res.status(304);
       res.set('ETag', etag);
-      res.set('Cache-Control', 'private, max-age=31536000, immutable');
+      res.set('Cache-Control', delivery.cacheControl);
       return res.end();
     }
 
-    const declared = blob.mime ?? snapshot.mime ?? '';
-    const content = snapshotResponseContent(declared);
     res.set('ETag', etag);
-    res.set('Cache-Control', 'private, max-age=31536000, immutable');
+    res.set('Cache-Control', delivery.cacheControl);
     res.set('X-Content-Type-Options', 'nosniff');
-    res.set('Content-Type', content.contentType);
+    res.set('Content-Type', delivery.contentType);
     res.set('Content-Length', String(blob.byteSize));
-    if (content.contentSecurityPolicy) {
+    if (delivery.contentSecurityPolicy) {
       // SVG renders through `<img>`, but the same URL is a document when it is
       // navigated to directly; the CSP covers that second case.
-      res.set('Content-Security-Policy', content.contentSecurityPolicy);
+      res.set('Content-Security-Policy', delivery.contentSecurityPolicy);
     }
-    if (content.attachment) {
+    if (delivery.attachment) {
       // Never let a snapshot render as a document in the app's own origin.
       // `<img>` ignores the disposition, so the SVG card still draws.
       res.set('Content-Disposition', `attachment; filename="${safeFilename(snapshot)}"`);
