@@ -46,6 +46,7 @@ interface VersionManifestState {
   entries: VersionEntry[];
   currentVersionId: string | null;
   deletedAt?: number;
+  deletedArtifactManifest?: string;
 }
 
 export interface CreateProjectFileVersionOptions {
@@ -62,6 +63,7 @@ export interface ProjectFileVersionLockContext {
   safeName: string;
   createVersion: (content: string, options?: CreateProjectFileVersionOptions) => Promise<ProjectFileVersion>;
   ensureCurrentVersion: (content: string, options?: CreateProjectFileVersionOptions) => Promise<ProjectFileVersion | null>;
+  deletedManifestFor: (versionId: string) => Promise<string | undefined>;
   matchVersionContent: (content: string, versionId?: string) => Promise<ProjectFileVersionContentMatch>;
 }
 
@@ -167,6 +169,12 @@ export async function withProjectFileVersionLock<T>(
         createProjectFileVersionUnlocked(projectsRoot, projectId, safeName, content, options),
       ensureCurrentVersion: (content, options = {}) =>
         ensureCurrentProjectFileVersionUnlocked(projectsRoot, projectId, safeName, content, options),
+      deletedManifestFor: async (versionId) => {
+        const state = await readVersionManifestState(projectsRoot, projectId, safeName);
+        return state.deletedAt && state.entries.some(entry => entry.id === versionId)
+          ? state.deletedArtifactManifest
+          : undefined;
+      },
       matchVersionContent: (content, versionId) =>
         resolveProjectFileVersionContentMatchUnlocked(
           projectsRoot,
@@ -345,6 +353,8 @@ function normalizeManifestState(raw: unknown, fileName: string): VersionManifest
     : NaN;
   if (Number.isFinite(deletedAt) && deletedAt > 0) {
     state.deletedAt = deletedAt;
+    const manifest = (raw as { deletedArtifactManifest?: unknown }).deletedArtifactManifest;
+    if (typeof manifest === 'string') state.deletedArtifactManifest = manifest;
   }
   return state;
 }
@@ -372,25 +382,11 @@ async function writeVersionManifest(
   projectId: string,
   fileName: string,
   entries: VersionEntry[],
-  options: { currentVersionId: string | null; deletedAt?: number },
+  options: Omit<VersionManifestState, 'entries'>,
 ): Promise<void> {
   const root = versionRootFor(projectsRoot, projectId, fileName);
   await mkdir(root, { recursive: true });
-  const manifest: {
-    schemaVersion: number;
-    fileName: string;
-    currentVersionId: string | null;
-    entries: VersionEntry[];
-    deletedAt?: number;
-  } = {
-    schemaVersion: 2,
-    fileName,
-    currentVersionId: options.currentVersionId,
-    entries,
-  };
-  if (typeof options.deletedAt === 'number' && Number.isFinite(options.deletedAt)) {
-    manifest.deletedAt = options.deletedAt;
-  }
+  const manifest = { schemaVersion: 2, fileName, ...options, entries };
   await writeFile(path.join(root, VERSION_MANIFEST), JSON.stringify(manifest, null, 2));
 }
 
@@ -565,6 +561,7 @@ export async function markProjectFileVersionStoreDeleted(
   projectId: string,
   fileName: string,
   metadata?: unknown,
+  deletedArtifactManifest?: string,
 ): Promise<void> {
   const safeName = validateUserFileName(fileName);
   if (!/\.html?$/i.test(safeName)) return;
@@ -575,6 +572,7 @@ export async function markProjectFileVersionStoreDeleted(
     await writeVersionManifest(projectsRoot, projectId, safeName, state.entries, {
       currentVersionId: state.currentVersionId,
       deletedAt: Date.now(),
+      ...(deletedArtifactManifest ? { deletedArtifactManifest } : {}),
     });
   });
 }

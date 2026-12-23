@@ -63,6 +63,75 @@ describe('project file version routes', () => {
     await fs.writeFile(path.join(projectDir, '.file-versions'), 'blocked');
   }
 
+  const artifactManifest = {
+    kind: 'deck', renderer: 'deck-html', title: 'Previous deck', exports: ['html', 'pdf'],
+  };
+
+  async function createDeckProject() {
+    const projectId = await createProject();
+    const url = `${baseUrl}/api/projects/${projectId}`;
+    const created = await fetch(`${url}/files`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: 'index.html',
+        content: '<html><body><section class="slide">One</section><section class="slide">Two</section></body></html>',
+        artifactManifest,
+      }),
+    });
+    expect(created.status).toBe(200);
+    await expect(created.json()).resolves.toMatchObject({ file: { artifactKind: 'deck', artifactManifest } });
+
+    return { url, projectId };
+  }
+
+  it.each(['direct', 'alias', 'new sidecar'])('recovers a deleted deck without overwriting unrelated JSON (%s)', async mode => {
+    const { url, projectId } = await createDeckProject();
+    const versions = `${url}/files/index.html/versions`;
+    const checkpoint = await fetch(versions, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ source: 'manual' }),
+    });
+    expect(checkpoint.status).toBe(200);
+    const { version } = await checkpoint.json() as { version: { id: string } };
+    const dir = path.join(projectsRoot(), projectId);
+    const name = mode === 'alias' ? 'alias.html' : 'index.html';
+    if (mode === 'alias') await fs.symlink('index.html', path.join(dir, name));
+    expect((await fetch(`${url}/files/${name}`, { method: 'DELETE' })).status).toBe(200);
+    const sidecar = path.join(dir, 'index.html.artifact.json');
+    if (mode === 'new sidecar') await fs.writeFile(sidecar, '{"unrelated":true}');
+    const restored = await fetch(`${versions}/${version.id}/restore`, { method: 'POST' });
+    expect(restored.status).toBe(200);
+    if (mode === 'new sidecar') {
+      expect(await fs.readFile(sidecar, 'utf8')).toBe('{"unrelated":true}');
+    } else {
+      await expect(restored.json()).resolves.toMatchObject({ file: { artifactKind: 'deck', artifactManifest } });
+    }
+  });
+
+  it('does not reuse a deleted deck manifest when uploading plain HTML at the same path', async () => {
+    const { url } = await createDeckProject();
+    const deleted = await fetch(`${url}/raw/index.html`, { method: 'DELETE' });
+    expect(deleted.status).toBe(200);
+    await expect((await fetch(`${url}/files`)).json()).resolves.toEqual({ files: [] });
+
+    const form = new FormData();
+    const page = new Blob(['<html><body><h1>New product page</h1></body></html>'], { type: 'text/html' });
+    const names = ['index.html', 'control.html'];
+    for (const name of names) form.append('files', page, name);
+    const uploaded = await fetch(`${url}/upload`, { method: 'POST', body: form });
+    expect(uploaded.status).toBe(200);
+    const listed = await fetch(`${url}/files`);
+    expect(listed.status).toBe(200);
+    await expect(listed.json()).resolves.toMatchObject({
+      files: expect.arrayContaining(names.map((name) => expect.objectContaining({
+        name, kind: 'html', artifactKind: 'html',
+        artifactManifest: expect.objectContaining({ kind: 'html', renderer: 'html', title: name, entry: name }),
+      }))),
+    });
+  });
+
   it('lists and restores HTML history after the working file is deleted', async () => {
     const projectId = await createProject();
     await writeProjectFile(projectId, 'brand.html', '<html><body>recover me</body></html>');
