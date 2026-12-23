@@ -1,5 +1,6 @@
 import { projectKindFromMetadataToTracking } from '@open-design/contracts/analytics';
 import {
+  collectArtifactPaths,
   countDesignSystemPreviewModules,
   countNewArtifacts,
   countWrittenFiles,
@@ -350,6 +351,18 @@ export function runArtifactCountForRun(run: {
 }): number {
   if (run?.sideEffectLedger) return run.sideEffectLedger.artifactPaths.size;
   return countNewArtifacts(Array.isArray(run?.events) ? run.events : []);
+}
+
+// Distinct artifact paths the run itself wrote, with the same ledger-preferred
+// / event-scan-fallback contract as the counts above. The filesystem snapshot
+// diff is the primary attribution source; this is the run-scoped evidence used
+// when concurrent runs make the whole-tree diff ambiguous.
+export function runArtifactPathsForRun(run: {
+  sideEffectLedger?: RunSideEffectLedger;
+  events?: unknown;
+}): string[] {
+  if (run?.sideEffectLedger) return [...run.sideEffectLedger.artifactPaths];
+  return collectArtifactPaths(Array.isArray(run?.events) ? run.events : []);
 }
 
 // Truncation-proof all-file-types write count, same ledger-preferred contract.
