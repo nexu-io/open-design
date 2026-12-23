@@ -27,6 +27,7 @@
  */
 import {
   canReachWorkspaceBillingEntrance,
+  isWorkspaceCodingPlanTier,
   type WorkspaceBillingSummary,
   type WorkspaceBillingPreflight,
   type WorkspaceCollabContext,
@@ -154,8 +155,8 @@ function scopedFundingPlanTier(
     || preflight.workspaceId !== context.workspaceId
     || preflight.workspaceMemberId !== context.workspaceMemberId
     || plan?.workspaceId !== context.workspaceId || plan.eligible !== true
-    || !['go', 'plus', 'pro', 'max'].includes(plan.tier ?? '')) return null;
-  return plan.tier ?? null;
+    || !isWorkspaceCodingPlanTier(plan.tier)) return null;
+  return plan.tier;
 }
 
 /** A full counter proves the refusal, not the subscription tier. Keep that

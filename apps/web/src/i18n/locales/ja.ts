@@ -951,6 +951,7 @@ export const ja: Dict = {
   "entry.billingTierPro": "Pro",
   "entry.billingTierPlus": "Plus",
   "entry.billingTierMax": "Max",
+  "entry.billingTierUltra": "Ultra",
   "entry.billingTierGo": "Go",
   "entry.billingFamilyCreator": "クリエイター会員",
   "entry.creditsAria": "{tier} · credits remaining",
