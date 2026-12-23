@@ -2671,10 +2671,11 @@ export function projectFileUrl(
 
 /**
  * Mint the daemon-owned, project-scoped preview capability and return its
- * directory URL for srcDoc relative-resource resolution. Project ownership is
- * persisted by the daemon, so the browser must not duplicate that authority in
- * query parameters or headers. The opaque preview scope authorizes subsequent
- * asset navigation without exposing Workspace identifiers in iframe URLs.
+ * directory URL for srcDoc relative-resource resolution. The mint request
+ * carries explicit Workspace headers so the daemon freshly verifies exact
+ * membership against the project's persisted binding; the returned opaque
+ * preview scope then authorizes subsequent asset navigation without exposing
+ * Workspace identifiers in iframe URLs.
  */
 export interface ProjectPreviewBaseScope {
   href: string;
@@ -2697,7 +2698,7 @@ function previewCapabilityHref(pathname: string): string {
 export async function fetchProjectPreviewBaseHref(
   projectId: string,
   name: string,
-  _workspaceContext?: WorkspaceCollabContext | null,
+  workspaceContext?: WorkspaceCollabContext | null,
 ): Promise<ProjectPreviewBaseScope | null> {
   const params = new URLSearchParams({ file: name });
   const requestUrl =
@@ -2705,6 +2706,7 @@ export async function fetchProjectPreviewBaseHref(
   try {
     const response = await fetch(requestUrl, {
       cache: 'no-store',
+      ...(workspaceContext ? { headers: workspaceProjectHeaders(workspaceContext) } : {}),
     });
     if (!response.ok) return null;
     const body = (await response.json()) as ProjectPreviewUrlResponse;

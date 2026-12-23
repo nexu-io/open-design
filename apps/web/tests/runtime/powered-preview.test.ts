@@ -95,6 +95,40 @@ describe('resolvePoweredBaseOrigin', () => {
     }))));
     expect(await resolvePoweredPreviewUrl('project-a', 'index.html')).toBeNull();
   });
+
+  it('appends workspace navigation scope when workspaceContext is provided', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      supported: true,
+      baseOrigin: 'http://127.0.0.1:17456',
+      pathPrefix: 'powered',
+      projectOrigins: true,
+    }))));
+    const url = await resolvePoweredPreviewUrl('project-a', 'caustic-pool.html', {
+      workspaceId: 'ws-1',
+      workspaceType: 'personal',
+      workspaceMemberId: 'member-1',
+      role: 'owner',
+      memberStatus: 'active',
+      lifecycleState: 'active',
+      billingState: 'active',
+      planId: 'max',
+      providerMode: 'platform_credits',
+      seatSummary: { seatLimit: 1, usedSeats: 1, availableSeats: 0, isSeatFull: true },
+      permissions: {
+        canManageMembers: false,
+        canManageBilling: true,
+        canInviteMembers: false,
+        canManageAutoRecharge: false,
+        canShareProjects: true,
+        canWriteSyncedFiles: true,
+        canViewWorkspaceSettings: true,
+        canManageSharedResources: false,
+      },
+    });
+    expect(url).toBe(
+      `${projectOrigin('project-a')}/api/projects/project-a/powered/caustic-pool.html?workspaceId=ws-1&workspaceMemberId=member-1`,
+    );
+  });
 });
 
 describe('buildProjectPoweredFileUrl', () => {
