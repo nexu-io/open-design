@@ -63,7 +63,7 @@ function renderRail(props: {
   );
 }
 
-const ALL_TIERS: PlanBadgeTier[] = ['free', 'go', 'plus', 'pro', 'max', 'team'];
+const ALL_TIERS: PlanBadgeTier[] = ['free', 'go', 'plus', 'pro', 'max', 'ultra', 'team'];
 
 /**
  * Read back WHICH wordmark a slot is drawing.

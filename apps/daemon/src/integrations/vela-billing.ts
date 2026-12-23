@@ -1,13 +1,14 @@
-import type {
-  WorkspaceBillingPreflight,
-  WorkspaceRequestConcurrencyHint,
-  WorkspaceBillingCatalog,
-  WorkspaceBillingRevisionClock,
-  WorkspaceBillingSnapshot,
-  WorkspaceBillingState,
-  WorkspaceBillingSummary,
-  WorkspaceTeamBillingPlanId,
-  WorkspaceWalletBalance,
+import {
+  isWorkspaceCodingPlanTier,
+  type WorkspaceBillingPreflight,
+  type WorkspaceRequestConcurrencyHint,
+  type WorkspaceBillingCatalog,
+  type WorkspaceBillingRevisionClock,
+  type WorkspaceBillingSnapshot,
+  type WorkspaceBillingState,
+  type WorkspaceBillingSummary,
+  type WorkspaceTeamBillingPlanId,
+  type WorkspaceWalletBalance,
 } from '@open-design/contracts';
 import { runVelaCommand, velaCommandStderr } from './vela-command.js';
 import { readVelaControlApiContext, readVelaRuntimeLinkContext } from './vela.js';
@@ -216,15 +217,113 @@ async function fetchAuthenticatedFundingCheck(
     if (response.status === 401 || response.status === 403) {
       throw new Error(`API request failed with status ${response.status}: workspace funding authorization rejected`);
     }
-    if (!response.ok) return null;
+    if (!response.ok) {
+      console.warn('[vela-billing] funding-check HTTP error', {
+        code: 'funding_check_http_error',
+        status: response.status,
+      });
+      return null;
+    }
     const preview = parseBillingPreflight(await response.text(), workspaceId, modelId);
     // An advisory preview without the endpoint's explicit result is not proof
     // of send-time funding. Never derive this field from wallet or DP values.
-    return preview?.fundingCheck === undefined ? null : preview;
+    if (preview && preview.fundingCheck === undefined) {
+      console.warn('[vela-billing] funding-check rejected', {
+        code: 'missing_funding_verdict',
+        field: 'fundingCheck',
+      });
+      return null;
+    }
+    return preview;
   } catch (error) {
     if (isVelaWorkspaceAuthorizationError(error)) throw error;
     return null;
   }
+}
+
+function sanitizedPreflightDiagnosticValue(value: unknown): string {
+  if (typeof value !== 'string') return `<${typeof value}>`;
+  const trimmed = value.trim();
+  if (!trimmed) return '<empty>';
+  return /^[a-z0-9._-]{1,32}$/i.test(trimmed) ? trimmed : '<redacted>';
+}
+
+function billingPreflightRejection(
+  raw: unknown,
+  workspaceId: string,
+  modelId: string | null,
+): { code: string; field: string; detail?: string } | null {
+  if (!isObjectRecord(raw)) {
+    return { code: 'invalid_preflight_payload', field: 'root' };
+  }
+  const date = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value));
+  const credits = (value: unknown) => typeof value === 'string' && /^\d+$/.test(value);
+  if (raw.schemaVersion !== 1) return { code: 'invalid_schema_version', field: 'schemaVersion' };
+  if (raw.workspaceId !== workspaceId) return { code: 'workspace_id_mismatch', field: 'workspaceId' };
+  if (typeof raw.workspaceMemberId !== 'string' || !raw.workspaceMemberId.trim()) {
+    return { code: 'missing_workspace_member_id', field: 'workspaceMemberId' };
+  }
+  if (raw.modelId !== modelId) return { code: 'model_id_mismatch', field: 'modelId' };
+  if (!date(raw.generatedAt)) return { code: 'invalid_generated_at', field: 'generatedAt' };
+  if (typeof raw.balanceUsd !== 'string' || !/^-?\d+(\.\d+)?$/.test(raw.balanceUsd)) {
+    return { code: 'invalid_balance_usd', field: 'balanceUsd' };
+  }
+  if (typeof raw.funding !== 'string' || !['coding_plan', 'wallet', 'gateway'].includes(raw.funding)) {
+    return {
+      code: 'unsupported_funding',
+      field: 'funding',
+      detail: sanitizedPreflightDiagnosticValue(raw.funding),
+    };
+  }
+  if (
+    raw.fundingCheck !== undefined
+    && (typeof raw.fundingCheck !== 'string' || !['available', 'insufficient', 'unknown'].includes(raw.fundingCheck))
+  ) {
+    return {
+      code: 'unsupported_funding_check',
+      field: 'fundingCheck',
+      detail: sanitizedPreflightDiagnosticValue(raw.fundingCheck),
+    };
+  }
+  if (raw.modelCovered !== null && typeof raw.modelCovered !== 'boolean') {
+    return { code: 'invalid_model_covered', field: 'modelCovered' };
+  }
+  const plan = isObjectRecord(raw.codingPlan) ? raw.codingPlan : null;
+  if (!plan) return { code: 'missing_coding_plan', field: 'codingPlan' };
+  if (plan.workspaceId !== workspaceId) {
+    return { code: 'coding_plan_workspace_id_mismatch', field: 'codingPlan.workspaceId' };
+  }
+  if (!date(plan.generatedAt)) {
+    return { code: 'invalid_coding_plan_generated_at', field: 'codingPlan.generatedAt' };
+  }
+  if (typeof plan.eligible !== 'boolean') {
+    return { code: 'invalid_coding_plan_eligible', field: 'codingPlan.eligible' };
+  }
+  if (plan.tier !== null && !isWorkspaceCodingPlanTier(plan.tier)) {
+    return {
+      code: 'unsupported_coding_plan_tier',
+      field: 'codingPlan.tier',
+      detail: sanitizedPreflightDiagnosticValue(plan.tier),
+    };
+  }
+  if (!Array.isArray(plan.windows)) {
+    return { code: 'invalid_coding_plan_windows', field: 'codingPlan.windows' };
+  }
+  if (raw.funding === 'coding_plan' && plan.windows.length === 0) {
+    return { code: 'empty_coding_plan_windows', field: 'codingPlan.windows' };
+  }
+  const windowsValid = plan.windows.every((w) =>
+    isObjectRecord(w) &&
+    typeof w.policyId === 'string' && w.policyId.length > 0 &&
+    typeof w.durationSeconds === 'number' && Number.isSafeInteger(w.durationSeconds) && w.durationSeconds > 0 &&
+    typeof w.resetMode === 'string' && ['activity_triggered', 'anchored_recurring'].includes(w.resetMode) &&
+    credits(w.usedCredits) && credits(w.remainingCredits) && credits(w.limitCredits) &&
+    BigInt(w.limitCredits as string) > 0n && BigInt(w.remainingCredits as string) <= BigInt(w.limitCredits as string) &&
+    (w.windowStart === null || date(w.windowStart)) && (w.resetsAt === null || date(w.resetsAt)));
+  if (!windowsValid) {
+    return { code: 'invalid_coding_plan_window', field: 'codingPlan.windows' };
+  }
+  return null;
 }
 
 export function parseBillingPreflight(
@@ -232,35 +331,22 @@ export function parseBillingPreflight(
   workspaceId: string,
   modelId: string | null,
 ): WorkspaceBillingPreflight | null {
+  let raw: unknown;
   try {
-    const raw = JSON.parse(stdout) as WorkspaceBillingPreflight;
-    const plan = raw.codingPlan;
-    const date = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value));
-    const credits = (value: unknown) => typeof value === 'string' && /^\d+$/.test(value);
-    if (
-      raw.schemaVersion !== 1 || raw.workspaceId !== workspaceId ||
-      !raw.workspaceMemberId?.trim() || raw.modelId !== modelId || !date(raw.generatedAt) ||
-      typeof raw.balanceUsd !== 'string' || !/^-?\d+(\.\d+)?$/.test(raw.balanceUsd) ||
-      !['coding_plan', 'wallet', 'gateway'].includes(raw.funding) ||
-      (raw.fundingCheck !== undefined && !['available', 'insufficient', 'unknown'].includes(raw.fundingCheck)) ||
-      (raw.modelCovered !== null && typeof raw.modelCovered !== 'boolean') ||
-      !plan || plan.workspaceId !== workspaceId || !date(plan.generatedAt) ||
-      typeof plan.eligible !== 'boolean' ||
-      (plan.tier !== null && !['go', 'plus', 'pro', 'max'].includes(plan.tier)) ||
-      !Array.isArray(plan.windows) ||
-      (raw.funding === 'coding_plan' && plan.windows.length === 0) ||
-      !plan.windows.every((w) =>
-          typeof w.policyId === 'string' && w.policyId.length > 0 &&
-          Number.isSafeInteger(w.durationSeconds) && w.durationSeconds > 0 &&
-          ['activity_triggered', 'anchored_recurring'].includes(w.resetMode) &&
-          credits(w.usedCredits) && credits(w.remainingCredits) && credits(w.limitCredits) &&
-          BigInt(w.limitCredits) > 0n && BigInt(w.remainingCredits) <= BigInt(w.limitCredits) &&
-          (w.windowStart === null || date(w.windowStart)) && (w.resetsAt === null || date(w.resetsAt)))
-    ) return null;
-    return raw;
+    raw = JSON.parse(stdout);
   } catch {
+    console.warn('[vela-billing] billing preflight rejected', {
+      code: 'invalid_json',
+      field: 'root',
+    });
     return null;
   }
+  const rejection = billingPreflightRejection(raw, workspaceId, modelId);
+  if (rejection) {
+    console.warn('[vela-billing] billing preflight rejected', rejection);
+    return null;
+  }
+  return raw as WorkspaceBillingPreflight;
 }
 
 export class VelaWorkspaceBillingSnapshotUnsupportedError extends Error {
