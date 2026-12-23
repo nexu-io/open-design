@@ -143,8 +143,8 @@
     {
       "name": "community/do-design",
       "title": "do-design",
-      "version": "0.3.1",
-      "source": "github:qmamushroof/do-design@v0.3.1/skills/do-design",
+      "version": "0.4.0",
+      "source": "github:qmamushroof/do-design@v0.4.0/skills/do-design",
       "publisher": {
         "id": "qmamushroof",
         "github": "qmamushroof",
