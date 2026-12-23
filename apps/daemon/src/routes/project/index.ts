@@ -1,4 +1,5 @@
 import { withCommentFileDeletion, type CommentFileDeletion } from '../../collab/comment-file-deletion.js';
+import { projectPoweredPreviewHostname } from '../../http/powered-preview-origin.js';
 import { injectMotionSourcePlayer, isMotionVideoComposition, markMotionHostedPreview, MOTION_PREVIEW_OUTPUT_HEADER } from '@open-design/contracts/runtime/motion-source-player';
 import { createHash, randomUUID } from 'node:crypto';
 import { trackedCommentFilePaths } from '../../collab/local-comment-files.js';
@@ -6555,6 +6556,7 @@ export function registerProjectFileRoutes(app: Express, ctx: RegisterProjectFile
     ownerFilePath: string,
     workspaceId: string,
     workspaceMemberId: string,
+    routeSegment: 'raw' | 'powered' = 'raw',
   ): string {
     const assetAttr = /(\s)(src|poster|data-src)(\s*=\s*)(["'])([^"']*)\4/gi;
     const linkTag = /<link\b[^>]*>/gi;
@@ -6581,7 +6583,7 @@ export function registerProjectFileRoutes(app: Express, ctx: RegisterProjectFile
       if (!resolved || resolved === '..' || resolved.startsWith('../') || path.posix.isAbsolute(resolved)) {
         return ref;
       }
-      const scoped = `/api/projects/${encodeURIComponent(projectId)}/raw/`
+      const scoped = `/api/projects/${encodeURIComponent(projectId)}/${routeSegment}/`
         + `${encodeProjectPathForUrl(resolved)}?${scopeQuery}`;
       if (!suffix) return scoped;
       if (suffix.startsWith('#')) return `${scoped}${suffix}`;
@@ -7277,6 +7279,50 @@ export function registerProjectFileRoutes(app: Express, ctx: RegisterProjectFile
     res.sendStatus(204);
   });
 
+  function poweredSubresourceRequestWithRefererScope(req: any, projectId: string): any {
+    const queryWorkspaceId = typeof req.query?.workspaceId === 'string'
+      ? req.query.workspaceId.trim()
+      : '';
+    const queryMemberId = typeof req.query?.workspaceMemberId === 'string'
+      ? req.query.workspaceMemberId.trim()
+      : '';
+    const headerWorkspaceId = req.get?.('x-od-workspace-id')?.trim?.() ?? '';
+    const headerMemberId = req.get?.('x-od-workspace-member-id')?.trim?.() ?? '';
+    if (queryWorkspaceId || queryMemberId || headerWorkspaceId || headerMemberId) {
+      return req;
+    }
+    const rawHost = Array.isArray(req.headers?.host) ? req.headers.host[0] : req.headers?.host;
+    const rawReferer = Array.isArray(req.headers?.referer) ? req.headers.referer[0] : req.headers?.referer;
+    if (typeof rawHost !== 'string' || typeof rawReferer !== 'string') return req;
+    const expectedHostname = projectPoweredPreviewHostname(projectId);
+    let refererUrl: URL;
+    try {
+      refererUrl = new URL(rawReferer);
+    } catch {
+      return req;
+    }
+    if (
+      (refererUrl.protocol !== 'http:' && refererUrl.protocol !== 'https:')
+      || refererUrl.host.toLowerCase() !== rawHost.trim().toLowerCase()
+      || refererUrl.hostname.toLowerCase() !== expectedHostname
+    ) {
+      return req;
+    }
+    const expectedPrefix = `/api/projects/${encodeURIComponent(projectId)}/powered/`;
+    if (!refererUrl.pathname.startsWith(expectedPrefix)) return req;
+    const workspaceId = refererUrl.searchParams.get('workspaceId')?.trim() ?? '';
+    const workspaceMemberId = refererUrl.searchParams.get('workspaceMemberId')?.trim() ?? '';
+    if (!workspaceId || !workspaceMemberId) return req;
+    return {
+      query: {
+        ...req.query,
+        workspaceId,
+        workspaceMemberId,
+      },
+      get: req.get.bind(req),
+    };
+  }
+
   // "Powered preview" file serving. Mirrors /raw but stamps every response
   // (the HTML document AND its relatively-referenced worker/wasm/asset
   // subresources, which resolve under the same /powered/ prefix) with the
@@ -7293,8 +7339,9 @@ export function registerProjectFileRoutes(app: Express, ctx: RegisterProjectFile
       if (!project) {
         return sendApiError(res, 404, 'PROJECT_NOT_FOUND', 'project not found');
       }
+      const authorityRequest = poweredSubresourceRequestWithRefererScope(req, projectId);
       if (!await authorizeProjectRequest(
-        req,
+        authorityRequest,
         res,
         projectId,
         { mode: 'read', allowNavigationQuery: true },
@@ -7331,7 +7378,33 @@ export function registerProjectFileRoutes(app: Express, ctx: RegisterProjectFile
             const html = Buffer.isBuffer(transformed) ? transformed.toString('utf8') : String(transformed);
             res.setHeader(MOTION_PREVIEW_OUTPUT_HEADER, isMotionVideoComposition(html) ? 'video' : 'html');
           }
-          return applyUrlPreviewBridgesToHtml(transformed, file.mime, req.query.odPreviewBridge, req.query.odMotionPreview);
+          const bridged = applyUrlPreviewBridgesToHtml(transformed, file.mime, req.query.odPreviewBridge, req.query.odMotionPreview);
+          if (!/^text\/html(?:;|$)/i.test(file.mime)) {
+            return bridged;
+          }
+          const headerContext = workspaceProjectContextFromRequest(req);
+          const workspaceId = typeof authorityRequest.query?.workspaceId === 'string'
+            ? authorityRequest.query.workspaceId.trim()
+            : headerContext && headerContext !== 'missing'
+              ? headerContext.workspaceId
+              : null;
+          const workspaceMemberId = typeof authorityRequest.query?.workspaceMemberId === 'string'
+            ? authorityRequest.query.workspaceMemberId.trim()
+            : headerContext && headerContext !== 'missing'
+              ? headerContext.workspaceMemberId
+              : null;
+          let html = Buffer.isBuffer(bridged) ? bridged.toString('utf8') : String(bridged);
+          if (workspaceId && workspaceMemberId) {
+            html = rewriteWorkspaceScopedHtmlAssetUrls(
+              html,
+              projectId,
+              relPath,
+              workspaceId,
+              workspaceMemberId,
+              'powered',
+            );
+          }
+          return html;
         },
       );
     } catch (err: any) {
