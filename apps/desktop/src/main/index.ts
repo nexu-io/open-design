@@ -76,7 +76,7 @@ import {
   exportDiagnosticsToFile,
   registerDesktopDiagnosticsIpc,
 } from "./diagnostics.js";
-import { notifyDesktopExternalShow } from "./external-show.js";
+import { notifyDesktopExternalShow, registerDesktopActivation } from "./external-show.js";
 
 // Re-export pure URL-policy helpers so the packaged workspace's
 // vitest can pin their behaviour without spinning up a full Electron
@@ -206,6 +206,8 @@ export type DesktopMainOptions = {
   /** Immutable endpoint binding supplied by the packaged runtime. */
   amrEndpointBinding?: AmrEndpointBinding;
   electronReadyAtMs?: number;
+  /** The packaged macOS host pairs activation with foreground user intent. */
+  activationManagedByHost?: boolean;
   /** Carries the packaged process origin and sidecar phases into desktop. */
   startupTiming?: StartupTiming | null;
   beforeShutdown?: (record?: (event: UpdateLifecycleObservation) => Promise<void>) => Promise<void>;
@@ -1249,9 +1251,7 @@ async function runDesktopMainWithTiming(
     shutdownAndExit();
   });
 
-  app.on("activate", () => {
-    desktop?.show();
-  });
+  registerDesktopActivation(app, () => desktop?.show(), options.activationManagedByHost);
 
   return {
     invoke,

@@ -22,3 +22,13 @@ export function notifyDesktopExternalShow(
     onError(error);
   }
 }
+
+/** A host that owns activation intent must be the only automatic window-show handler. */
+export function registerDesktopActivation(
+  app: { on(event: "activate", listener: () => void): unknown },
+  show: () => void,
+  managedByHost = false,
+): void {
+  if (managedByHost) return;
+  app.on("activate", show);
+}
