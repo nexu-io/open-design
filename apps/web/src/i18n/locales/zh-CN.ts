@@ -953,6 +953,7 @@ export const zhCN: Dict = {
   "entry.billingTierPro": "专业版",
   "entry.billingTierPlus": "标准版",
   "entry.billingTierMax": "旗舰版",
+  "entry.billingTierUltra": "Ultra",
   "entry.billingTierGo": "轻享版",
   "entry.billingFamilyCreator": "创作会员",
   "entry.creditsAria": "{tier} · 可用额度",

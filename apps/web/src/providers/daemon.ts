@@ -1289,7 +1289,7 @@ export const VELA_TOP_PLAN_TIER = 'max';
 export function canUpgradeVelaPlan(plan?: string | null): boolean {
   const normalized = plan?.trim().toLowerCase();
   if (!normalized) return false;
-  return normalized !== VELA_TOP_PLAN_TIER;
+  return normalized !== VELA_TOP_PLAN_TIER && normalized !== 'ultra';
 }
 
 /**

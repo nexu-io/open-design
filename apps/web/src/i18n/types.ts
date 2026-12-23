@@ -1289,6 +1289,7 @@ export interface Dict {
   'entry.billingTierPro': string;
   'entry.billingTierPlus': string;
   'entry.billingTierMax': string;
+  'entry.billingTierUltra': string;
   'entry.billingTierGo': string;
   'entry.billingFamilyCreator': string;
   'entry.creditsAria': string;

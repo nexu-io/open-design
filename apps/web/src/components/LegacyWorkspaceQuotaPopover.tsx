@@ -17,7 +17,7 @@ export function LegacyWorkspaceQuotaPopover({ view, context, profile, consoleOri
   const { t } = useI18n();
   const workspaceId = context?.workspaceId;
   const consoleUrl = quotaPopoverConsoleUrl(profile, workspaceId, 'console', consoleOrigin);
-  const max = view.tier === 'max';
+  const max = view.tier === 'max' || view.tier === 'ultra';
   // Preserve base EntryNavRail's locked/past-due recovery priority.
   const actionUrl = context?.billingRecovery?.recoveryUrl?.trim()
     || quotaPopoverConsoleUrl(profile, workspaceId, max ? 'console' : 'plans', consoleOrigin);

@@ -89,6 +89,39 @@ describe('Vela billing preflight adapter', () => {
     expect(await fetchVelaBillingFundingCheck('ws', 'model', { run })).toEqual(wallet);
   });
 
+  it.each(['go', 'plus', 'pro', 'max', 'ultra'] as const)(
+    'accepts codingPlan.tier %s in preflight and funding-check payloads',
+    async (tier) => {
+      const payload = {
+        ...preview,
+        fundingCheck: 'available' as const,
+        codingPlan: { ...preview.codingPlan, tier },
+      };
+      const run = vi.fn(async () => JSON.stringify(payload));
+      expect(await fetchVelaBillingFundingCheck('ws', 'model', { run })).toEqual(payload);
+    },
+  );
+
+  it('rejects unknown codingPlan.tier and emits a sanitized diagnostic warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const bad = {
+      ...preview,
+      workspaceMemberId: 'secret-member-id',
+      codingPlan: { ...preview.codingPlan, tier: 'enterprise' },
+    };
+    expect(parseBillingPreflight(JSON.stringify(bad), 'ws', 'model')).toBeNull();
+    expect(warn).toHaveBeenCalledWith(
+      '[vela-billing] billing preflight rejected',
+      expect.objectContaining({
+        code: 'unsupported_coding_plan_tier',
+        field: 'codingPlan.tier',
+        detail: 'enterprise',
+      }),
+    );
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('secret-member-id');
+    warn.mockRestore();
+  });
+
   it('rejects mismatched identity, model and malformed quota evidence', () => {
     for (const change of [
       { workspaceId: 'other' },
