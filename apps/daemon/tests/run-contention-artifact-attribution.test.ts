@@ -17,6 +17,7 @@ import {
   runArtifactPathsForRun,
 } from '../src/runtimes/run-lifecycle-analytics.js';
 import { runTouchedArtifactPaths } from '../src/runtimes/chat-run-records.js';
+import { createChatRunService } from '../src/runtimes/runs.js';
 
 // The touched-paths reader is pure, but its module also re-exports DB-backed
 // deliverable helpers. Keep this unit test off the native SQLite binding.
@@ -51,6 +52,16 @@ function ledgerWriting(filePath: string) {
     data: { type: 'tool_result', toolUseId: `toolu_${filePath}`, isError: false },
   });
   return ledger;
+}
+
+function makeRunService(runsLogDir: string) {
+  return createChatRunService({
+    createSseResponse: () => ({ send: vi.fn(() => true), end: vi.fn(), cleanup: vi.fn() }),
+    createSseErrorPayload: (code: string, message: string) => ({ error: { code, message } }),
+    shutdownGraceMs: 10,
+    ttlMs: 60_000,
+    runsLogDir: runsLogDir as any,
+  });
 }
 
 describe('overlapping runs keep their own artifact attribution', () => {
@@ -141,6 +152,78 @@ describe('overlapping runs keep their own artifact attribution', () => {
       runStatus: 'succeeded',
       artifactCount: 0,
       concurrentRun: true,
+    })).resolves.toEqual({ valid: false, validation: 'unverified_concurrent_run' });
+  });
+
+  it('keeps contention evidence across durable reload so a cold status read validates the same result', async () => {
+    const { projectsRoot, projectId, projectRoot } = projectFixture();
+    fs.writeFileSync(path.join(projectRoot, 'check', 'a.html'), '<main>Page A</main>');
+    const runsLogDir = fs.mkdtempSync(path.join(os.tmpdir(), 'od-contention-durable-'));
+    temporaryRoots.push(runsLogDir);
+    const runs = makeRunService(runsLogDir);
+
+    const attributed = runs.create({ projectId, conversationId: 'c-attributed' }) as any;
+    attributed.status = 'succeeded';
+    attributed.artifactCount = 1;
+    attributed.artifactPaths = ['check/a.html'];
+    attributed.artifactOutcome = {
+      artifactCount: 1,
+      designSystemCreated: false,
+      previewModuleCount: 0,
+      filesWritten: 1,
+      filesWrittenSource: 'tool_stream',
+      filesWrittenUnknown: true,
+      contended: true,
+    };
+    runs.persistState(attributed);
+
+    const unattributed = runs.create({ projectId, conversationId: 'c-unattributed' }) as any;
+    unattributed.status = 'succeeded';
+    unattributed.artifactCount = 0;
+    unattributed.artifactOutcome = {
+      artifactCount: 0,
+      designSystemCreated: false,
+      previewModuleCount: 0,
+      filesWritten: 0,
+      filesWrittenSource: 'tool_stream',
+      filesWrittenUnknown: true,
+      contended: true,
+    };
+    runs.persistState(unattributed);
+
+    // The persisted state carries the fact that the snapshot diff was skipped.
+    // A fresh service simulates the daemon after a restart or a terminal-cache
+    // eviction; keep the cold read through the same validation the status route
+    // performs.
+    const coldService = makeRunService(runsLogDir);
+    const coldAttributed = coldService.get(attributed.id);
+    const coldUnattributed = coldService.get(unattributed.id);
+    expect(coldAttributed?.status).toBe('succeeded');
+    expect(coldAttributed?.artifactOutcome?.contended).toBe(true);
+    expect(coldUnattributed?.artifactOutcome?.contended).toBe(true);
+
+    const coldTouched = runTouchedArtifactPaths(coldAttributed!);
+    expect(coldTouched).toEqual(['check/a.html']);
+    if (!coldTouched?.length) throw new Error('cold read lost the run-owned artifactPaths');
+    await expect(validateRunDeliverable({
+      projectsRoot,
+      projectId,
+      projectMetadata: { kind: 'prototype' },
+      runStatus: coldAttributed!.status,
+      artifactCount: coldAttributed!.artifactCount,
+      touchedPaths: coldTouched,
+      allowIndependentOutput: coldAttributed!.artifactOutcome?.contended === true,
+      concurrentRun: coldAttributed!.artifactOutcome?.contended === true,
+    })).resolves.toMatchObject({ valid: true, validation: 'valid', entryFile: 'check/a.html' });
+
+    await expect(validateRunDeliverable({
+      projectsRoot,
+      projectId,
+      projectMetadata: { kind: 'prototype' },
+      runStatus: coldUnattributed!.status,
+      artifactCount: coldUnattributed!.artifactCount,
+      allowIndependentOutput: coldUnattributed!.artifactOutcome?.contended === true,
+      concurrentRun: coldUnattributed!.artifactOutcome?.contended === true,
     })).resolves.toEqual({ valid: false, validation: 'unverified_concurrent_run' });
   });
 });
