@@ -1,6 +1,8 @@
 <h1 align="center">OpenDesign: der erste kollaborative Arbeitsbereich für KI-Design-Agenten</h1>
 
-> ✨ **[100.000 GitHub-Sterne feiern mit OpenDesign Go](https://open-design.ai/pricing/)** — Das Go-Guthaben wird verdoppelt: **8 US-Dollar im ersten Monat für bis zu 120 US-Dollar monatliches Guthaben für berechtigte Design-Plan-Modelle**. Nutzbar für mehr als 10 Modelle, darunter GPT-6 Luna, DeepSeek V4.1 Flash, GLM-5.3 Flash-X und MiMo V2.6 Flash. Alle persönlichen Tarife enthalten API-Zugang für Codex, Claude Code, DSH, OpenCode und weitere Tools.
+> 🎬 **[Seedance 2.6 startet auf OpenTV · Mit den Webtarifen von OpenDesign bis zu 90 % sparen](https://open-design.ai/de/pricing/?utm_source=github&utm_medium=referral&utm_campaign=seedance_26_launch&utm_content=readme_od_top_de)** — Ab Pro kostet die Videogenerierung mit Seedance 2.6 im Monats- und Jahresabo 7 Tage lang die Hälfte. Wer im ersten Jahr des Ultra-Jahresabos (400 US-Dollar pro Monat) alle multimodalen Credits nutzt, spart bei 720p-Videos bis zu 90 % gegenüber dem offiziellen Preis. [Bis zu 60 % Rabatt im Jahresabo](https://open-design.ai/de/pricing/?utm_source=github&utm_medium=referral&utm_campaign=seedance_26_launch&utm_content=readme_od_top_plans_de)
+>
+> ✨ **[100.000 GitHub-Sterne feiern mit OpenDesign Go](https://open-design.ai/pricing/)** — Das Go-Guthaben wird verdoppelt: **8 US-Dollar im ersten Monat für bis zu 140 US-Dollar monatliches Guthaben für berechtigte Design-Plan-Modelle**. Nutzbar für mehr als 10 Modelle, darunter GPT-6 Luna, DeepSeek V4.1 Flash, GLM-5.3 Flash-X und MiMo V2.6 Flash. Alle persönlichen Tarife enthalten API-Zugang für Codex, Claude Code, DSH, OpenCode und weitere Tools.
 
 <p align="center">
   <img src="../../docs/assets/readme-hero-design-agent.webp" alt="OpenDesign: der erste kollaborative Arbeitsbereich für KI-Design-Agenten" width="100%" />
@@ -21,7 +23,7 @@
   <a href="QUICKSTART.de.md"><img alt="quickstart" src="https://img.shields.io/badge/quickstart-3%20commands-green?style=flat" /></a>
 </p>
 
-<p align="center"><a href="../../README.md">English</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português</a> · <b>Deutsch</b> · <a href="README.fr.md">Français</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ko.md">한국어</a> · <a href="README.ja-JP.md">日本語</a> · <a href="README.ar.md">العربية</a> · <a href="README.ru.md">Русский</a> · <a href="README.uk.md">Українська</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.th.md">ภาษาไทย</a></p>
+<p align="center"><a href="../../README.md">English</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português</a> · <b>Deutsch</b> · <a href="README.fr.md">Français</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ko.md">한국어</a> · <a href="README.ja-JP.md">日本語</a> · <a href="README.ar.md">العربية</a> · <a href="README.ru.md">Русский</a> · <a href="README.uk.md">Українська</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.th.md">ภาษาไทย</a> · <a href="README.id.md">Bahasa Indonesia</a></p>
 
 ---
 

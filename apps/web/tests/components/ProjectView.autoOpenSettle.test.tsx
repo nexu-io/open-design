@@ -1217,7 +1217,7 @@ describe('ProjectView auto-open settle watcher lifecycle', () => {
   // Every exit below it that does not become a turn has to hand the held
   // evaluation back, not just the hard/unavailable gate verdicts above it.
   async function sendParkedOnFunding(turn: Awaited<ReturnType<typeof armedAmrWatch>>) {
-    const funding = deferred<{ kind: string; preflight: null }>();
+    const funding = deferred<{ kind: string; preflight: null; notice?: string }>();
     checkAmrFundingEvidence.mockReturnValueOnce(funding.promise);
     const sendPropsB = await waitForSend();
     let sendB!: Promise<void>;
@@ -1233,7 +1233,7 @@ describe('ProjectView auto-open settle watcher lifecycle', () => {
     expect(openRequestKeys().map((key) => key.name)).not.toContain('index.html');
 
     return {
-      settle: async (verdict: { kind: string; preflight: null }) => {
+      settle: async (verdict: { kind: string; preflight: null; notice?: string }) => {
         await act(async () => {
           funding.resolve(verdict);
           await sendB;
@@ -1282,6 +1282,20 @@ describe('ProjectView auto-open settle watcher lifecycle', () => {
 
     // The balance gate allowed it; the funding read is what turns it away.
     await parked.settle({ kind: 'insufficient', preflight: null });
+
+    expect(streamViaDaemon).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(openRequestKeys().map((key) => key.name)).toContain('index.html'),
+    );
+  });
+
+  it('lets the held watch open again when the funding read stops the parked send with a notice', async () => {
+    const turn = await armedAmrWatch('project-amr-funding-notice');
+    const parked = await sendParkedOnFunding(turn);
+
+    // Not a balance refusal: the funding service could not answer, so the send
+    // ends with an error notice and no run.
+    await parked.settle({ kind: 'unknown', preflight: null, notice: 'home.amrGateUnavailable' });
 
     expect(streamViaDaemon).toHaveBeenCalledTimes(1);
     await waitFor(() =>

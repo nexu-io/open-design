@@ -8,6 +8,11 @@ import { I18nProvider } from '../../src/i18n';
 import { workspaceContextFixture } from '../helpers/workspace-context';
 import { quotaPopoverConsoleUrl } from '../../src/runtime/workspace-quota-links';
 
+vi.mock('../../src/providers/registry', async () => {
+  const actual = await vi.importActual<typeof import('../../src/providers/registry')>('../../src/providers/registry');
+  return { ...actual, openExternalUrl: async (url: string) => { window.open(url, '_blank', 'noopener,noreferrer'); return true; } };
+});
+
 const context = workspaceContextFixture({ workspaceId: 'a', workspaceMemberId: 'member-a', planId: 'free', billingState: 'free', role: 'owner' });
 function response(mode: unknown = 'shared', tier = 'free', balance = '0'): WorkspaceBillingResponse {
   const at = new Date().toISOString();
@@ -76,7 +81,7 @@ it.each(['owner', 'admin', 'member'] as const)('%s keeps zero wallet while share
   expect(screen.getByText('未订阅')).toBeTruthy();
   expect(screen.getByText('$0.00')).toBeTruthy();
   mounted.rerender(panel(response('shared'), role));
-  expect(screen.getByRole('region', { name: 'Design Plan 额度' })).toBeTruthy();
+  expect(screen.getByRole('region', { name: 'Coding Plan 额度' })).toBeTruthy();
   expect(screen.getByText('订阅套餐后可用')).toBeTruthy();
   expect(screen.queryByText('未订阅')).toBeNull();
   expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('0');

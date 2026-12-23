@@ -107,6 +107,10 @@ function stubAuthoritativePersonalWorkspaceBalance(balanceUsd: string): void {
   const observedAt = '2026-07-26T00:00:00.000Z';
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(String(input), 'http://localhost');
+    if (url.pathname === '/api/workspace/billing/preflight') {
+      // This legacy balance fixture leaves model admission to Vela.
+      return new Response(null, { status: 404 });
+    }
     if (url.pathname !== '/api/workspace/billing') {
       throw new Error(`Unexpected fetch: ${String(input)}`);
     }

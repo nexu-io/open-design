@@ -1,3 +1,4 @@
+import { openExternalUrl } from "../providers/registry";
 import { homeAutoSendIdentity, stableIdentityDigest, type HomeRequestConcurrencyRejection } from '../runtime/home-auto-send-identity';
 import { withLiveArtifactDeliveries } from '../runtime/live-artifact-delivery';
 import { readAmrRequestConcurrency } from '../runtime/amr-request-concurrency';
@@ -124,6 +125,7 @@ import type {
   TrackingRunRecoveryActionType,
 } from '@open-design/contracts/analytics';
 import { useAnalytics } from '../analytics/provider';
+import { useWorkspaceContentView } from '../analytics/use-workspace-content-view';
 import { savedCommentIds } from '@open-design/contracts/analytics';
 import { observeAnalytics } from '../analytics/observe';
 import {
@@ -192,7 +194,7 @@ import {
   isAmrBalanceGateScope,
   type AmrBalanceGateScope,
 } from '../runtime/amr-balance-gate';
-import { checkAmrFundingEvidence, readFreshAmrFundingEvidence } from '../runtime/amr-funding-feedback';
+import { type FundingEvidence, hasLegacyAmrPreflight, checkAmrFundingEvidence, readFreshAmrFundingEvidence } from '../runtime/amr-funding-feedback';
 import {
   amrBalanceBlockedDialog,
   amrBalanceDialogUpgradeIntent,
@@ -522,6 +524,8 @@ type ProjectChatSendMeta = ChatSendMeta & {
   composerOwnedDraft?: true;
   /** Only Home auto-send owns the original Home input and initial request. */
   initialHomeSend?: true;
+  /** Continue the visible placeholder's clock on the first send only. Not queued. */
+  homeHandoffStartedAt?: number;
   /** Stable task lineage for retries, resumes and clarification answers. */
   taskAnalytics?: ChatTaskExecutionAnalytics;
   /** Explicit daemon-issued OD Next continuation handle. */
@@ -2518,6 +2522,13 @@ export function ProjectView({
     projectVisibility: projectWorkspaceVisibility(projectWorkspaceScopeState.scope),
     presenceFilePath: project?.metadata?.entryFile ?? null,
   });
+  useWorkspaceContentView({
+    context: projectRunWorkspaceContext?.workspaceId === project.workspaceId ? projectRunWorkspaceContext : null,
+    pageName: 'project',
+    active: !projectReadsHeld && !projectCollab.materializationPending,
+    ready: !workspaceContextState.loading && !workspaceContextState.identityChangePending
+      && !workspaceContextState.failure && !projectWorkspaceScopeState.loading,
+  });
   // A Team-bound placeholder is safe to render and comment around, but its
   // empty tree is never a writer authority. Reuse the established viewer-only
   // gates for content/run/project mutations until the daemon's own status poll
@@ -2806,6 +2817,7 @@ export function ProjectView({
   const [paneError, setPaneError] = useState<{
     message: string;
     sourceAssistantId: string | null;
+    keyRecharge?: { url?: string };
   } | null>(null);
   const error = paneError?.message ?? null;
   const errorSourceAssistantId = paneError?.sourceAssistantId ?? null;
@@ -2823,8 +2835,11 @@ export function ProjectView({
       };
     });
   }, []);
-  const setRunError = useCallback((message: string, sourceAssistantId: string) => {
-    setPaneError({ message, sourceAssistantId });
+  const setRunError = useCallback((message: string, sourceAssistantId: string, err?: Error) => {
+    const details = (err as { details?: { kind?: string; rechargeUrl?: string } } | undefined)?.details;
+    setPaneError({ message, sourceAssistantId,
+      ...(details?.kind === 'vela_key_balance' ? { keyRecharge: { url: details.rechargeUrl } } : {}),
+    });
   }, []);
   const [artifact, setArtifact] = useState<Artifact | null>(null);
   const [filesRefresh, setFilesRefresh] = useState(0);
@@ -3018,6 +3033,9 @@ export function ProjectView({
     intentGeneration: number; draft: RejectedComposerSend;
   } | null>(null);
   const latestRequestSendRef = useRef(new Map<string, string>());
+  const mediaFundingDraftRef = useRef<(NonNullable<typeof fundingRejectedComposerSend> & {
+    assistantId: string;
+  }) | null>(null);
   // Sign-in blocks and live gateway funding rejections share these dialogs.
   // `conversationId` remembers whose sign-in queue may resume. Funding
   // recovery leaves paused sends under explicit user control.
@@ -3049,6 +3067,8 @@ export function ProjectView({
       failureAuthorityKey?: string;
       fundingRunKey?: string;
       fundingSource?: 'preflight' | 'gateway';
+      apiWalletEnabled?: boolean;
+      billingAction?: WorkspaceBillingPreflight['billingAction'];
       stage: 'before_run' | 'mid_run';
       workspaceContext?: WorkspaceCollabContext | null;
     } | null
@@ -3299,7 +3319,17 @@ export function ProjectView({
    * 落点复用 `workspaceUpgradeUrl` / `workspaceAutoRechargeUrl` 这两个唯一决策点,
    * 免得升级卡和账号菜单、设置面板各自长出一条不一样的链接。
    */
-  const handleAmrBalanceCardUpgrade = useCallback(() => {
+  const shownFundingFailuresRef = useRef(new Map<string, typeof amrBalanceGateBlock>());
+  const handleAmrBalanceCardUpgrade = useCallback((messageId?: string) => {
+    if (messageId) {
+      const key = `${currentWorkspaceAccountGeneration()}:${activeConversationId}:${messageId}`;
+      const walletBlock = shownFundingFailuresRef.current.get(key);
+      if (walletBlock?.apiWalletEnabled && walletBlock.failureAuthorityKey === projectRunAuthorityKey) {
+        setAmrBalanceGateBlock({ ...walletBlock, dialog: amrBalanceBlockedDialog(amrBalanceBranchRef.current),
+          workspaceContext: projectRunBillingAuthorityContext });
+        return;
+      }
+    }
     const branch = amrBalanceBranchRef.current;
     const intent = amrBalanceUpgradeIntent(branch);
     if (intent === 'ask_owner') {
@@ -3338,13 +3368,10 @@ export function ProjectView({
       resolvedDeviceId: getResolvedDeviceId(),
       installationId: config.installationId,
     });
-    window.open(
-      attributedAmrUrl(url, attribution, deviceId),
-      '_blank',
-      'noopener,noreferrer',
-    );
+    void openExternalUrl(
+      attributedAmrUrl(url, attribution, deviceId));
   }, [
-    amrBalanceCardProfile,
+    amrBalanceCardProfile, activeConversationId, projectRunAuthorityKey,
     config.agentCliEnv?.amr?.OPEN_DESIGN_AMR_PROFILE,
     analytics.track,
     config.installationId,
@@ -3795,7 +3822,6 @@ export function ProjectView({
   }, [project.id]);
   const projectRunAuthorityKeyRef = useRef(projectRunAuthorityKey);
   projectRunAuthorityKeyRef.current = projectRunAuthorityKey;
-  const shownFundingFailuresRef = useRef(new Set<string>());
   const fundingDialogContext = {
     isAmr: config.mode === 'daemon' && config.agentId === 'amr',
     profile: workspaceQuotaStatus?.profile?.trim() || (amrProfile !== undefined
@@ -3848,6 +3874,7 @@ export function ProjectView({
     source?: 'preflight' | 'gateway';
     modelId?: string | null;
     preflight?: WorkspaceBillingPreflight | null;
+    walletRefusal?: { billingReason?: string; rechargeUrl?: string; status?: number };
   }) => {
     if (
       input.code !== AMR_INSUFFICIENT_BALANCE_CODE
@@ -3876,28 +3903,64 @@ export function ProjectView({
         previous?.fundingRunKey === input.runKey ? { ...previous, fundingSource: source, stage: 'mid_run' } : previous);
       return;
     }
-    shownFundingFailuresRef.current.add(key);
+    shownFundingFailuresRef.current.set(key, null);
     const { branch: displayBranch, scope, workspaceContext, modelId, profile, consoleOrigin } = fundingDialogContextRef.current;
-    const branch = source === 'preflight'
-      ? withAmrFundingPlan(displayBranch, workspaceContext, input.preflight)
-      : displayBranch;
-    setAmrBalanceGateBlock({
-      reason: 'insufficient',
-      dialog: amrBalanceBlockedDialog(branch),
-      upgradeIntent: amrBalanceDialogUpgradeIntent(branch),
-      snapshot: null,
-      profile,
-      consoleOrigin,
-      modelId,
-      fundingScope: scope,
-      workspaceContext,
-      conversationId: input.conversationId,
-      failureAuthorityKey: input.authorityKey,
-      fundingRunKey: input.runKey,
-      fundingSource: source,
-      stage: source === 'preflight' ? 'before_run' : 'mid_run',
-    });
+    const refusedModel = input.modelId ?? modelId;
+    const reason = input.walletRefusal?.billingReason;
+    const gatewayAction: WorkspaceBillingPreflight['billingAction'] =
+      reason === 'first_recharge_required' || reason === 'insufficient_balance' || reason === 'model_funding_unavailable'
+        ? { reason, ...(input.walletRefusal?.rechargeUrl ? { rechargeUrl: input.walletRefusal.rechargeUrl } : {}) }
+        : undefined;
+    const walletRefusal = Boolean(gatewayAction || input.preflight?.apiWalletEnabled
+      || (!input.preflight && input.walletRefusal?.status === 402));
+    const present = (preflight?: WorkspaceBillingPreflight | null) => {
+      const branch = withAmrFundingPlan(displayBranch, workspaceContext, preflight);
+      const block: NonNullable<typeof amrBalanceGateBlock> = {
+        reason: 'insufficient', dialog: amrBalanceBlockedDialog(branch),
+        upgradeIntent: amrBalanceDialogUpgradeIntent(branch), snapshot: null,
+        profile, consoleOrigin, modelId: refusedModel, fundingScope: scope, workspaceContext,
+        apiWalletEnabled: preflight?.apiWalletEnabled || walletRefusal,
+        billingAction: (preflight?.taskCheck === 'insufficient' ? preflight.billingAction : undefined) ?? gatewayAction,
+        conversationId: input.conversationId, failureAuthorityKey: input.authorityKey,
+        fundingRunKey: input.runKey, fundingSource: source,
+        stage: source === 'preflight' ? 'before_run' : 'mid_run',
+      };
+      if (source === 'gateway' && block.apiWalletEnabled) shownFundingFailuresRef.current.set(key, block);
+      setAmrBalanceGateBlock(block);
+    };
+    // An explicit model/balance refusal already explains the failure. Only
+    // Free upgrade eligibility or an unexplained 402 needs a scoped read.
+    if (scope && source === 'gateway' && (walletRefusal || input.walletRefusal?.status === 402)
+      && (!gatewayAction || gatewayAction.reason === 'first_recharge_required')
+      && input.preflight?.taskCheck !== 'insufficient') {
+      const selection = fundingSelectionRef.current.generation;
+      const isCurrent = () => mountedRef.current && fundingSelectionRef.current.generation === selection
+        && messagesConversationIdRef.current === input.conversationId
+        && currentWorkspaceAccountGeneration() === input.accountGeneration;
+      void readFreshAmrFundingEvidence(scope, refusedModel, isCurrent).then(({ preflight }) => {
+        if (isCurrent()) present(preflight ?? input.preflight);
+      });
+    } else {
+      present(input.preflight);
+    }
   }, [project.id, requireManualStartAfterFundingRefusal]);
+  const showMediaFundingFailure = useCallback((messageId: string, model: string, error: { status?: number; billingReason?: string; rechargeUrl?: string }) => {
+    if (!activeConversationId) return;
+    const original = mediaFundingDraftRef.current;
+    if (original && original.assistantId === messageId && original.conversationId === activeConversationId
+      && original.authorityKey === projectRunAuthorityKey
+      && original.accountGeneration === currentWorkspaceAccountGeneration()
+      && original.intentGeneration === concurrencyIntentRef.current.generation
+      && original.draft.nonce === latestRequestSendRef.current.get(activeConversationId)) {
+      mediaFundingDraftRef.current = null;
+      setFundingRejectedComposerSend(original);
+    }
+    showAmrFundingFailure({
+      code: AMR_INSUFFICIENT_BALANCE_CODE, runKey: messageId, conversationId: activeConversationId,
+      authorityKey: projectRunAuthorityKey, accountGeneration: currentWorkspaceAccountGeneration(),
+      modelId: model, walletRefusal: error,
+    });
+  }, [activeConversationId, projectRunAuthorityKey, showAmrFundingFailure]);
   useEffect(() => {
     if (amrBalanceGateBlock?.failureAuthorityKey === undefined) return;
     if (amrBalanceGateBlock.conversationId !== activeConversationId
@@ -7705,6 +7768,7 @@ export function ProjectView({
               requestOpenTurnArtifacts(turnArtifacts.open, turnArtifacts.focused, 'internal');
             }
             const deliveryOutcome = resolveDesignDeliveryOutcome({
+              projectRoot: projectDetail.resolvedDir,
               sessionMode: message.sessionMode,
               runStatus: 'succeeded',
               content: replayedContent,
@@ -8247,6 +8311,7 @@ export function ProjectView({
                 const deliveryContent = needsFullReplay ? replayedContent : message.content;
                 const deliveryEvents = needsFullReplay ? replayedEvents : message.events;
                 const deliveryOutcome = resolveDesignDeliveryOutcome({
+                  projectRoot: projectDetail.resolvedDir,
                   sessionMode: message.sessionMode,
                   runStatus: 'succeeded',
                   content: deliveryContent,
@@ -8298,6 +8363,7 @@ export function ProjectView({
                   code: errorCode, runKey: message.id, conversationId: reattachConversationId,
                   authorityKey: projectRunAuthorityKey,
                   accountGeneration: reattachAccountGeneration,
+                  walletRefusal: (err as Error & { details?: { billingReason?: string; rechargeUrl?: string; status?: number } }).details,
                 });
               }
               if (keepManualFileWritesForRecovery) manualFileWriteRegistration.release(true);
@@ -8305,7 +8371,7 @@ export function ProjectView({
               textBuffer.cancel();
               unregisterTextBuffer();
               if (runMayFinalize) {
-                setRunError(err.message, message.id);
+                setRunError(err.message, message.id, err);
                 appendAssistantErrorEvent(
                   message.id,
                   err.message,
@@ -9396,7 +9462,7 @@ export function ProjectView({
       const fundingIdentityIsCurrent = () => modelRequestIdentityIsCurrent()
         && fundingDialogContextRef.current.modelId === fundingModelId
         && fundingSelectionRef.current.generation === fundingSelectionGeneration;
-      const fundingFeedback = config.mode === 'daemon' && assistantAgentId === 'amr'
+      const fundingFeedback: Promise<FundingEvidence> = config.mode === 'daemon' && assistantAgentId === 'amr'
         ? checkAmrFundingEvidence(amrBalanceCardScope, fundingModelId, fundingIdentityIsCurrent)
         : Promise.resolve({ kind: 'unknown' as const, preflight: null });
       const refreshConcurrencyPlanProof = (isCurrent: () => boolean) => {
@@ -9427,9 +9493,14 @@ export function ProjectView({
           ]);
           // The original funding refusal path below still owns draft rollback,
           // queue pause and the dialog. Only its wait for a non-decisive hint
-          // is skipped; a full hint that arrives first keeps its fast path.
+          // is skipped. A legacy full hint applies only on the old funding path.
           hint = firstDecision.source === 'hint' ? firstDecision.result
-            : firstDecision.funding.kind === 'insufficient' ? null : await hintRequest;
+            : firstDecision.funding.kind === 'insufficient' || firstDecision.funding.preflight?.apiWalletEnabled
+              ? null : await hintRequest;
+          if (hint?.status === 'full' && !hasLegacyAmrPreflight(amrBalanceCardScope, fundingModelId)) {
+            const funding = await fundingFeedback;
+            if (funding.preflight?.apiWalletEnabled || funding.notice) hint = null;
+          }
         } finally {
           amrConcurrencyReadsRef.current.delete(runConversationId);
         }
@@ -9486,7 +9557,7 @@ export function ProjectView({
        * OPEND-2615 那个症状。两件事必须绑在一起。
        */
       setChatSeed(null);
-      const startedAt = Date.now();
+      const startedAt = (meta?.initialHomeSend ? meta.homeHandoffStartedAt : undefined) ?? Date.now();
       const previousConversation = conversationsRef.current.find(
         (conversation) => conversation.id === runConversationId,
       );
@@ -9527,6 +9598,13 @@ export function ProjectView({
           : apiProtocolModelLabel(config.apiProtocol, config.model);
       const preTurnFileNames = projectFiles.map((f) => f.name);
       const assistantId = meta?.assistantMessageId ?? randomUUID();
+      mediaFundingDraftRef.current = amrGateApplies && meta?.composerOwnedDraft && !retryTarget
+        ? {
+            assistantId, conversationId: runConversationId, authorityKey: projectRunAuthorityKey,
+            accountGeneration: sendAccountGeneration, intentGeneration: sendIntentGeneration,
+            draft: { nonce: clientRequestId, text: prompt, attachments: effectiveAttachments, commentAttachments, meta },
+          }
+        : null;
       const assistantMsg: ChatMessage = {
         id: assistantId,
         role: 'assistant',
@@ -9789,6 +9867,13 @@ export function ProjectView({
           }
           if (streamingConversationIdRef.current !== runConversationId) {
             abandonAutoOpenSendIntent();
+            return false;
+          }
+          if (funding.notice && gate.kind !== 'hard') {
+            abandonAutoOpenSendIntent();
+            setError(t(funding.notice));
+            retractPaintedTurn();
+            if (meta?.composerOwnedDraft) amrGateBlockedRequestRef.current = clientRequestId;
             return false;
           }
           if (funding.kind === 'insufficient' && gate.kind !== 'hard') {
@@ -10966,6 +11051,7 @@ export function ProjectView({
                 traceObjectFiles,
               };
               const deliveryOutcome = resolveDesignDeliveryOutcome({
+                projectRoot: projectDetail.resolvedDir,
                 sessionMode: deliveryCandidate.sessionMode,
                 runStatus: deliveryCandidate.runStatus,
                 content: deliveryCandidate.content,
@@ -11051,12 +11137,15 @@ export function ProjectView({
           // later model/tool request running out of funds keeps its run history.
           const unstarted = !observedModelWork && !streamedText.trim() && !latestAssistantMsg.content.trim()
             && !(latestAssistantMsg.events ?? []).some((event) => event.kind !== 'status' && event.kind !== 'done_key');
+          const keyBalanceRefusal = (err as { details?: { kind?: string } }).details?.kind === 'vela_key_balance';
           if (errorCode === AMR_INSUFFICIENT_BALANCE_CODE
-            && config.mode === 'daemon' && assistantAgentId === 'amr'
+            && (keyBalanceRefusal || (config.mode === 'daemon' && assistantAgentId === 'amr'))
             && meta?.composerOwnedDraft && unstarted && canRestoreRejectedInput
             && runMayFinalize && !controller.signal.aborted && !cancelController.signal.aborted
             && latestRequestSendRef.current.get(runConversationId) === clientRequestId
-            && modelRequestIdentityIsCurrent()
+            && (keyBalanceRefusal
+              ? currentWorkspaceAccountGeneration() === sendAccountGeneration && projectRunAuthorityKeyRef.current === projectRunAuthorityKey
+              : modelRequestIdentityIsCurrent())
             && concurrencyIntentRef.current.generation === sendIntentGeneration
             && activeConversationIdRef.current === runConversationId
             && messagesConversationIdRef.current === runConversationId) {
@@ -11071,7 +11160,9 @@ export function ProjectView({
             showAmrFundingFailure({
               code: errorCode, runKey: assistantId,
               conversationId: runConversationId, authorityKey: projectRunAuthorityKey,
-              accountGeneration: sendAccountGeneration,
+              accountGeneration: sendAccountGeneration, modelId: fundingModelId,
+              preflight: (await fundingFeedback).preflight,
+              walletRefusal: (err as Error & { details?: { billingReason?: string; rechargeUrl?: string; status?: number } }).details,
             });
           }
           const limitDetail = (err as Error & { failureDetail?: string }).failureDetail;
@@ -11084,7 +11175,7 @@ export function ProjectView({
             && messagesConversationIdRef.current === runConversationId) {
             const key = `request-limit:${sendAccountGeneration}:${runConversationId}:${assistantId}`;
             if (!shownFundingFailuresRef.current.has(key)) {
-              shownFundingFailuresRef.current.add(key);
+              shownFundingFailuresRef.current.set(key, null);
               // A later model in an active tool workflow can also hit Link's
               // limit. Keep its history, but never re-inject the whole prompt.
               setConcurrencyRejection({
@@ -11173,7 +11264,7 @@ export function ProjectView({
           const duplicateEnrichmentRejected =
             errorCode === 'DESIGN_SYSTEM_ENRICHMENT_IN_PROGRESS';
           if (runMayFinalize) {
-            if (!duplicateEnrichmentRejected) setRunError(err.message, assistantId);
+            if (!duplicateEnrichmentRejected) setRunError(err.message, assistantId, err);
             appendAssistantErrorEvent(
               assistantId,
               err.message,
@@ -12238,6 +12329,10 @@ export function ProjectView({
                 conversationId, authorityKey, accountGeneration,
                 source: 'preflight', modelId, preflight: evidence.preflight,
               });
+              return;
+            }
+            if (evidence.notice) {
+              setError(t(evidence.notice));
               return;
             }
             if (currentConversationBusyRef.current) {
@@ -14784,6 +14879,7 @@ export function ProjectView({
     selectedAssistantIdentity,
     creationHandoffMessageIds,
   );
+  const homeHandoffStartedAt = creationHandoffMessages.find((message) => message.role === 'assistant')?.startedAt;
   const creationHandoffTurnShown = optimisticFirstTurn !== null && messages.length === 0;
   const chatPaneConversationKey =
     activeConversationId
@@ -14950,6 +15046,7 @@ export function ProjectView({
         ...(context ? { context } : {}),
         ...homeAutoSendIdentity(project.id),
         initialHomeSend: true,
+        homeHandoffStartedAt,
         acceptDurableQueue: true,
         // Only reuse Home's decision for the exact persisted project scope.
         // A workspace/member mismatch falls through to handleSend's normal gate.
@@ -14997,6 +15094,7 @@ export function ProjectView({
     projectRunHasBillableAmrPrincipal,
     projectRunBillingContext,
     projectRunPreflightContext,
+    homeHandoffStartedAt,
     handleSend,
   ]);
 
@@ -15206,6 +15304,7 @@ export function ProjectView({
               }
               queuedItems={currentConversationQueuedItems}
               error={conversationLoadError ?? error}
+              keyRecharge={paneError?.keyRecharge}
               errorSourceAssistantId={
                 conversationLoadError ? null : errorSourceAssistantId
               }
@@ -15403,6 +15502,7 @@ export function ProjectView({
               amrBalanceAudience={amrBalanceBranch.audience}
               amrBalanceCardUnavailable={amrBalanceFailureWalletUnavailable}
               onAmrBalanceUpgrade={handleAmrBalanceCardUpgrade}
+              onMediaFundingFailure={showMediaFundingFailure}
               showByokRecoveryAction={
                 config.mode === 'api' &&
                 daemonLive &&
@@ -15724,6 +15824,7 @@ export function ProjectView({
          * 可以直接发给所有者的话 —— 在此之前这一档只有一颗「暂不需要」(§6.Y)。
          */
         <AmrOwnerTopUpDialog
+          modelFundingUnavailable={amrBalanceGateBlock?.apiWalletEnabled && amrBalanceGateBlock.billingAction?.reason === 'model_funding_unavailable'}
           stage={amrBalanceGateBlock?.stage ?? 'unknown'}
           workspaceContext={amrBalanceGateBlock?.workspaceContext === undefined
             ? projectRunBillingAuthorityContext : amrBalanceGateBlock.workspaceContext}
@@ -15737,9 +15838,13 @@ export function ProjectView({
       {amrBalanceGateBlock?.dialog === 'upgrade' ? (
         <AmrBalanceDialog
           reason={amrBalanceGateBlock.reason}
+          projectId={project.id}
+          conversationId={amrBalanceGateBlock.conversationId}
           stage={amrBalanceGateBlock.stage}
           manualSendOnRecovery={amrBalanceGateBlock.reason === 'insufficient'}
           modelId={amrBalanceGateBlock.modelId}
+          apiWalletEnabled={amrBalanceGateBlock.apiWalletEnabled}
+          billingAction={amrBalanceGateBlock.billingAction}
           fundingScope={amrBalanceGateBlock.fundingScope}
           balanceUsd={amrBalanceGateBlock.snapshot?.balanceUsd ?? null}
           profile={amrBalanceGateBlock.snapshot?.profile ?? (amrBalanceGateBlock.profile !== undefined
@@ -16262,6 +16367,7 @@ function stripQueueOnlyFromMeta(
     // 草稿,而队列里那条反而被扔掉。见 `composerOwnedDraft` 的说明。
     composerOwnedDraft: _composerOwnedDraft,
     initialHomeSend: _initialHomeSend,
+    homeHandoffStartedAt: _homeHandoffStartedAt,
     ...rest
   } = meta as ProjectChatSendMeta;
   return Object.keys(rest).length > 0 ? rest : undefined;
@@ -16959,7 +17065,7 @@ export function amrInsufficientBalanceFailure(
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i];
     if (!message || message.role !== 'assistant') continue;
-    if (message.runStatus !== 'failed') return null;
+    if (message.runStatus !== 'failed' || message.agentId === 'byok-opencode') return null;
     const events = message.events ?? [];
     for (let j = events.length - 1; j >= 0; j--) {
       const event = events[j];

@@ -470,7 +470,27 @@
 
 /* --- Japanese Comfort Pass --- */
 :lang(ja) {
-  --sans: "Inter", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Meiryo", "Source Han Sans JP", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --sans: "Albert Sans", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Yu Gothic", "YuGothic", "Meiryo", "Source Han Sans JP", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --serif: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Source Han Serif JP", Georgia, serif;
+}
+
+:lang(ja) :is(
+  h1,
+  h2,
+  h3,
+  .onboarding-cloud__body,
+  .onboarding-view__panel-head p,
+  .onboarding-view__setup-head p,
+  .onboarding-view__scan-hint,
+  .onboarding-view__empty-slice,
+  .home-hero__subtitle
+) {
+  word-break: auto-phrase;
+}
+
+:lang(ja) :is(h1, h2) {
+  font-family: var(--sans);
+  letter-spacing: -0.01em;
 }
 
 /* --- Arabic & Persian Comfort Pass --- */

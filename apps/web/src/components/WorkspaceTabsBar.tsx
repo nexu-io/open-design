@@ -249,6 +249,14 @@ function shouldDeferShortcutToProjectWorkspace(): boolean {
   return document.querySelector('[data-testid="file-workspace"]') !== null;
 }
 
+export function clearSavedWorkspaceTabs(): void {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Tabs can still be reset in memory when storage is unavailable.
+  }
+}
+
 export function openWorkspaceTab(route: Route): void {
   window.dispatchEvent(
     new CustomEvent<{ route: Route }>(OPEN_WORKSPACE_TAB_EVENT, {
@@ -2627,7 +2635,7 @@ export function WorkspaceTabsBar({
             targets live in EntryShell's tree, so the clicks travel as window
             events (see entryRailBridge). The classes are the rail's own, so
             the controls keep their look. */}
-        {!tabsDockEl && !settingsPageChrome ? (
+        {!tabsDockEl && !settingsPageChrome && !onboardingActive ? (
           <div className="entry-nav-rail__search-row workspace-tabs-rail-actions">
             <button
               type="button"

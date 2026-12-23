@@ -2,7 +2,9 @@
 
 <h1 align="center">OpenDesign: أول مساحة عمل تعاونية لوكلاء التصميم بالذكاء الاصطناعي</h1>
 
-> ✨ **[نحتفل بـ 100 ألف نجمة على GitHub مع OpenDesign Go](https://open-design.ai/pricing/)** — ضاعفنا رصيد Go: **8 دولارات أمريكية للشهر الأول، مع رصيد شهري يصل إلى 120 دولارًا أمريكيًا لنماذج Design Plan المؤهلة**. استخدمه مع أكثر من 10 نماذج، منها GPT-6 Luna وDeepSeek V4.1 Flash وGLM-5.3 Flash-X وMiMo V2.6 Flash. تشمل جميع الخطط الفردية الوصول إلى واجهة API لاستخدامها مع Codex وClaude Code وDSH وOpenCode وغيرها.
+> 🎬 **[إطلاق Seedance 2.6 على OpenTV · وفّر حتى 90% مع خطط موقع OpenDesign](https://open-design.ai/pricing/?utm_source=github&utm_medium=referral&utm_campaign=seedance_26_launch&utm_content=readme_od_top_ar)** — يحصل مشتركو Pro والخطط الأعلى، شهريًا أو سنويًا، على خصم 50% لمدة 7 أيام عند إنشاء فيديو باستخدام Seedance 2.6. عند استخدام كامل رصيد الوسائط المتعددة في خطة Ultra السنوية (400 دولار شهريًا في السنة الأولى)، يمكنك توفير ما يصل إلى 90% من السعر الرسمي لفيديو بدقة 720p. [خصم يصل إلى 60% على الخطط السنوية](https://open-design.ai/pricing/?utm_source=github&utm_medium=referral&utm_campaign=seedance_26_launch&utm_content=readme_od_top_plans_ar)
+>
+> ✨ **[نحتفل بـ 100 ألف نجمة على GitHub مع OpenDesign Go](https://open-design.ai/pricing/)** — ضاعفنا رصيد Go: **8 دولارات أمريكية للشهر الأول، مع رصيد شهري يصل إلى 140 دولارًا أمريكيًا لنماذج Design Plan المؤهلة**. استخدمه مع أكثر من 10 نماذج، منها GPT-6 Luna وDeepSeek V4.1 Flash وGLM-5.3 Flash-X وMiMo V2.6 Flash. تشمل جميع الخطط الفردية الوصول إلى واجهة API لاستخدامها مع Codex وClaude Code وDSH وOpenCode وغيرها.
 
 <p align="center">
   <img src="../../docs/assets/readme-hero-design-agent.webp" alt="OpenDesign: أول مساحة عمل تعاونية لوكلاء التصميم بالذكاء الاصطناعي" width="100%" />
@@ -23,7 +25,7 @@
   <a href="../../QUICKSTART.md"><img alt="quickstart" src="https://img.shields.io/badge/quickstart-3%20commands-green?style=flat" /></a>
 </p>
 
-<p align="center"><a href="../../README.md">English</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ko.md">한국어</a> · <a href="README.ja-JP.md">日本語</a> · <b>العربية</b> · <a href="README.ru.md">Русский</a> · <a href="README.uk.md">Українська</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.th.md">ภาษาไทย</a></p>
+<p align="center"><a href="../../README.md">English</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ko.md">한국어</a> · <a href="README.ja-JP.md">日本語</a> · <b>العربية</b> · <a href="README.ru.md">Русский</a> · <a href="README.uk.md">Українська</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.th.md">ภาษาไทย</a> · <a href="README.id.md">Bahasa Indonesia</a></p>
 
 ---
 

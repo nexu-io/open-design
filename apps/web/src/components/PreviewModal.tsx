@@ -602,7 +602,11 @@ export function PreviewModal({
                       disabled={primaryAction.disabled || primaryAction.busy}
                       aria-haspopup="menu"
                       aria-expanded={primaryMenuOpen}
-                      aria-label={`More ways to ${primaryAction.label}`}
+                      aria-label={
+                        t('common.close') === '閉じる'
+                          ? `その他の使い方：${primaryAction.label}`
+                          : `More ways to ${primaryAction.label}`
+                      }
                       {...(primaryAction.testId
                         ? { 'data-testid': `${primaryAction.testId}-menu` }
                         : {})}

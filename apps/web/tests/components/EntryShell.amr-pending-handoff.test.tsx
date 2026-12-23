@@ -38,6 +38,11 @@ import { EntryShellWithGateHost } from '../helpers/entry-shell-gate-host';
 import { setHomeHeroPrompt } from '../helpers/home-hero-lexical';
 import { workspaceDirectoryFixture } from '../helpers/workspace-context';
 
+vi.mock('../../src/providers/registry', async () => {
+  const actual = await vi.importActual<typeof import('../../src/providers/registry')>('../../src/providers/registry');
+  return { ...actual, openExternalUrl: async (url: string) => { window.open(url, '_blank', 'noopener,noreferrer'); return true; } };
+});
+
 vi.mock('../../src/runtime/amr-balance-gate', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/runtime/amr-balance-gate')>();
   return { ...actual, checkAmrBalanceGate: vi.fn() };
@@ -441,6 +446,7 @@ describe('OPEND-2614 · funded Home handoff precedes the remaining AMR sign-in g
         finish(response);
       });
       if (result === 'insufficient') await screen.findByTestId('amr-balance-dialog');
+      else if (result === 'forbidden') await screen.findByText('Access forbidden. Verify your account, region, or organization.');
       else await screen.findByText("Couldn't confirm your OpenDesign Cloud balance. Try sending again.");
       expect(h.onBeginProjectCreation).not.toHaveBeenCalled();
       expect(h.onCreateProject).not.toHaveBeenCalled();

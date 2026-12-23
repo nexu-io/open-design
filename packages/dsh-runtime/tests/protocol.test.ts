@@ -334,4 +334,85 @@ describe('@open-design/dsh-runtime protocol', () => {
     assert.equal(frames.at(-1)?.status, 'cancelled');
     assert.equal(frames.at(-1)?.error, undefined);
   });
+  test('maps the assembled DSH 0.3 assistant message to frames', () => {
+    const chunks: string[] = [];
+    const output = { write: (chunk: string) => { chunks.push(chunk); return true; } };
+    const request = {
+      v: 1, type: 'execute', request_id: 'run-1', cwd: '/project', prompt: 'hi', mcp_servers: [],
+    } as never;
+    internals.emitSessionEvent(output, request, 'deepseek-official', 'deepseek-v4-flash', {
+      type: 'assistant/message',
+      data: {
+        message: {
+          content: [
+            { type: 'reasoning', text: 'plan' },
+            { type: 'text', text: 'answer' },
+          ],
+        },
+      },
+    } as never);
+    const frames = chunks.map((chunk) => JSON.parse(chunk) as { type: string; content?: string });
+    assert.deepEqual(frames.map((frame) => frame.type), ['thinking', 'text']);
+    assert.equal(frames[1]?.content, 'answer');
+  });
+
+  test('reads tool results from both DSH event layouts', () => {
+    const chunks: string[] = [];
+    const output = { write: (chunk: string) => { chunks.push(chunk); return true; } };
+    const request = {
+      v: 1, type: 'execute', request_id: 'run-1', cwd: '/project', prompt: 'hi', mcp_servers: [],
+    } as never;
+    internals.emitSessionEvent(output, request, 'deepseek-official', 'deepseek-v4-flash', {
+      type: 'tool/result',
+      data: {
+        message: { toolCallId: 'call-new', isError: true, content: [{ type: 'text', text: 'boom' }] },
+      },
+    } as never);
+    internals.emitSessionEvent(output, request, 'deepseek-official', 'deepseek-v4-flash', {
+      type: 'tool/result',
+      data: {
+        message: {
+          content: [{
+            type: 'tool-result',
+            toolCallId: 'call-old',
+            content: [{ type: 'text', text: 'legacy' }],
+            isError: false,
+          }],
+        },
+      },
+    } as never);
+    const frames = chunks.map((chunk) => JSON.parse(chunk) as Record<string, unknown>);
+    assert.deepEqual(frames, [
+      {
+        v: 1, type: 'tool_result', request_id: 'run-1',
+        call_id: 'call-new', name: 'tool', output: 'boom', is_error: true,
+      },
+      {
+        v: 1, type: 'tool_result', request_id: 'run-1',
+        call_id: 'call-old', name: 'tool', output: 'legacy', is_error: false,
+      },
+    ]);
+  });
+
+  test('does not duplicate text when the host still streams chunks', () => {
+    const chunks: string[] = [];
+    const output = { write: (chunk: string) => { chunks.push(chunk); return true; } };
+    const request = {
+      v: 1, type: 'execute', request_id: 'run-1', cwd: '/project', prompt: 'hi', mcp_servers: [],
+    } as never;
+    internals.emitSessionEvent(output, request, 'deepseek-official', 'deepseek-v4-flash', {
+      type: 'assistant/chunk',
+      data: { chunk: { type: 'text-delta', text: 'ans' } },
+    } as never);
+    internals.emitSessionEvent(output, request, 'deepseek-official', 'deepseek-v4-flash', {
+      type: 'assistant/message',
+      data: { message: { content: [{ type: 'text', text: 'answer' }] } },
+    } as never);
+    const frames = chunks.map((chunk) => JSON.parse(chunk) as { type: string; content?: string });
+    assert.deepEqual(frames, [
+      { v: 1, type: 'text', request_id: 'run-1', content: 'ans' },
+    ]);
+  });
+
+
 });

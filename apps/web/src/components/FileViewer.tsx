@@ -2461,10 +2461,22 @@ export function LiveArtifactViewer({
               type="button"
               className="icon-only od-tooltip"
               onClick={() => setReloadKey((n) => n + 1)}
-              title={`${t('fileViewer.reload')} ${t('fileViewer.preview')}`}
-              data-tooltip={`${t('fileViewer.reload')} ${t('fileViewer.preview')}`}
+              title={
+                t('common.close') === '閉じる'
+                  ? 'プレビューを再読み込み'
+                  : `${t('fileViewer.reload')} ${t('fileViewer.preview')}`
+              }
+              data-tooltip={
+                t('common.close') === '閉じる'
+                  ? 'プレビューを再読み込み'
+                  : `${t('fileViewer.reload')} ${t('fileViewer.preview')}`
+              }
               data-tooltip-placement="bottom"
-              aria-label={`${t('fileViewer.reloadAria')} ${t('fileViewer.preview')}`}
+              aria-label={
+                t('common.close') === '閉じる'
+                  ? 'プレビューを再読み込み'
+                  : `${t('fileViewer.reloadAria')} ${t('fileViewer.preview')}`
+              }
             >
             <Icon name="reload" size={14} />
           </button>
@@ -6957,10 +6969,22 @@ function ReactComponentViewer({
             type="button"
             className="icon-only od-tooltip"
             onClick={() => setReloadKey((n) => n + 1)}
-            title={`${t('fileViewer.reload')} ${t('fileViewer.preview')}`}
-            data-tooltip={`${t('fileViewer.reload')} ${t('fileViewer.preview')}`}
+            title={
+              t('common.close') === '閉じる'
+                ? 'プレビューを再読み込み'
+                : `${t('fileViewer.reload')} ${t('fileViewer.preview')}`
+            }
+            data-tooltip={
+              t('common.close') === '閉じる'
+                ? 'プレビューを再読み込み'
+                : `${t('fileViewer.reload')} ${t('fileViewer.preview')}`
+            }
             data-tooltip-placement="bottom"
-            aria-label={`${t('fileViewer.reloadAria')} ${t('fileViewer.preview')}`}
+            aria-label={
+              t('common.close') === '閉じる'
+                ? 'プレビューを再読み込み'
+                : `${t('fileViewer.reloadAria')} ${t('fileViewer.preview')}`
+            }
           >
             <Icon name="reload" size={14} />
           </button>
@@ -17309,10 +17333,22 @@ function HtmlViewer({
             type="button"
             className="icon-only od-tooltip"
             onClick={reloadHtmlPreview}
-            title={`${t('fileViewer.reload')} ${t('fileViewer.preview')}`}
-            data-tooltip={`${t('fileViewer.reload')} ${t('fileViewer.preview')}`}
+            title={
+              t('common.close') === '閉じる'
+                ? 'プレビューを再読み込み'
+                : `${t('fileViewer.reload')} ${t('fileViewer.preview')}`
+            }
+            data-tooltip={
+              t('common.close') === '閉じる'
+                ? 'プレビューを再読み込み'
+                : `${t('fileViewer.reload')} ${t('fileViewer.preview')}`
+            }
             data-tooltip-placement="bottom"
-            aria-label={`${t('fileViewer.reloadAria')} ${t('fileViewer.preview')}`}
+            aria-label={
+              t('common.close') === '閉じる'
+                ? 'プレビューを再読み込み'
+                : `${t('fileViewer.reloadAria')} ${t('fileViewer.preview')}`
+            }
           >
             <Icon name="reload" size={14} />
           </button>

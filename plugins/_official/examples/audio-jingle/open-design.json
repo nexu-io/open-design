@@ -29,7 +29,7 @@
   "description_i18n": {
     "zh-CN": "音频生成技能——铃声、背景音、旁白和音效。将音乐请求路由到 Suno V5 / Udio / Lyria，语音转 MiniMax TTS / FishAudio / ElevenLabs V3，音效转 ElevenLabs SFX 或 AudioCraft。输出为保存到项目文件夹的单个 MP3/WAV 文件。",
     "zh-TW": "音訊生成技能——鈴聲、背景音、旁白和音效。將音樂請求路由到 Suno V5 / Udio / Lyria，語音轉 MiniMax TTS / FishAudio / ElevenLabs V3，音效轉 ElevenLabs SFX 或 AudioCraft。輸出為儲存到專案資料夾的單個 MP3/WAV 檔案。",
-    "ja": "オーディオ生成スキル——ジングル、ベッド、ナレーション、効果音。音楽リクエストを Suno V5 / Udio / Lyria に、音声を MiniMax TTS / FishAudio / ElevenLabs V3 に、効果音を ElevenLabs SFX または AudioCraft にルーティング。出力はプロジェクトフォルダに保存される単一の MP3/WAV ファイルです。",
+    "ja": "オーディオ生成スキル — ジングル、BGM、ナレーション、効果音に対応。音楽生成は Suno V5 / Udio / Lyria、音声合成は MiniMax TTS / FishAudio / ElevenLabs V3、効果音は ElevenLabs SFX または AudioCraft に自動ルーティングし、プロジェクトフォルダに MP3/WAV ファイルを保存します。",
     "ko": "오디오 생성 기능 — 징글, 베드, 보이스오버 및 음향 효과. 음악 요청은 Suno V5 / Udio / Lyria로, 음성은 MiniMax TTS / FishAudio / ElevenLabs V3로, 효과음은 ElevenLabs SFX 또는 AudioCraft로 라우팅. 출력은 프로젝트 폴더에 저장되는 하나의 MP3/WAV 파일입니다.",
     "de": "Audio-Generierungsfunktion — Jingles, Betten, Voiceover und Soundeffekte. Leitet Musikanfragen an Suno V5 / Udio / Lyria, Sprache an MiniMax TTS / FishAudio / ElevenLabs V3 und SFX an ElevenLabs SFX oder AudioCraft weiter. Ausgabe ist eine MP3/WAV-Datei im Projektordner.",
     "fr": "Fonction de génération audio — jingles, lits sonores, voix off et effets sonores. Achemine les demandes musicales vers Suno V5 / Udio / Lyria, la parole vers MiniMax TTS / FishAudio / ElevenLabs V3, et les SFX vers ElevenLabs SFX ou AudioCraft. La sortie est un fichier MP3/WAV enregistré dans le dossier du projet.",
@@ -85,7 +85,8 @@
     "useCase": {
       "query": {
         "en": "A 30-second upbeat indie-pop jingle for a coffee shop launch — warm\nelectric piano lead, brushed drums, gentle bass, a single sun-soaked\n\"ahhh\" choir on the chorus. No vocals. Loop-friendly tail.",
-        "zh-CN": "使用这个插件完成以下任务：A 30-second upbeat indie-pop jingle for a coffee shop launch — warm\nelectric piano lead, brushed drums, gentle bass, a single sun-soaked\n\"ahhh\" choir on the chorus. No vocals. Loop-friendly tail."
+        "zh-CN": "使用这个插件完成以下任务：A 30-second upbeat indie-pop jingle for a coffee shop launch — warm\nelectric piano lead, brushed drums, gentle bass, a single sun-soaked\n\"ahhh\" choir on the chorus. No vocals. Loop-friendly tail.",
+        "ja": "カフェのオープン記念に向けた、30 秒の軽快なインディーポップ風ジングルを作成してください。温かみのあるエレピのリード、ブラシドラム、やさしいベース、サビに陽だまりのような「あー」のコーラスを 1 つだけ重ね、ボーカルなしでループしやすい余韻に仕上げてください。"
       },
       "exampleOutputs": [
         {

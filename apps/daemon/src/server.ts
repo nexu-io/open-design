@@ -298,6 +298,7 @@ import { recoverAuthorizedTeamProjectPromotions } from './collab/team-mirror-pro
 import {
   amrAccountFailureDetails,
   classifyAmrAccountFailureSignal,
+  velaKeyBalanceError,
 } from './integrations/vela-errors.js';
 import { AMR_DEFAULT_MODEL_CATALOG_WAIT_MS, amrModelLoadingCache, amrRunModels } from './runtimes/amr-model-cache.js';
 import {
@@ -514,7 +515,7 @@ import {
   cursorAuthGuidance,
   normalizeDeepSeekHarnessFailure,
 } from './runtimes/auth.js';
-import { readOpenCodeServiceFailure } from './runtimes/opencode-log.js';
+import { readOpenCodePaymentFailure, readOpenCodeServiceFailure } from './runtimes/opencode-log.js';
 import { applyOpenCodeEventPlugin } from './runtimes/opencode-event-plugin.js';
 import { resolveOpenCodeEditBaseDirs } from './runtimes/opencode-permissions.js';
 import { createAgentStderrVisibilityFilter } from './amr-stderr-filter.js';
@@ -1068,6 +1069,7 @@ import { createShareAliasReservations } from './collab/share-alias-reservation.j
 import { createSharePublicationCompletion } from './collab/share-publication-completion.js';
 import { resolvePublicShareLink } from './collab/public-share-viewer-url.js';
 import { ensurePublicShareProject } from './collab/public-share-project-bootstrap.js';
+import { createLocalPublicShareOwnership } from './collab/local-public-share-ownership.js';
 import { createVelaProjectShareState } from './collab/vela-project-share-state.js';
 import { registerPublicFileStopRetryRoutes } from './routes/public-file-stop-retry.js';
 import { runPinnedVelaCommand } from './collab/vela-pinned-command.js';
@@ -5598,13 +5600,8 @@ export async function startServer({
   const recordPublicFilePublication = createPublicFilePublicationRecorder(
     db, publicFilePublicationStore, enqueuePublishedFileComments,
   );
-  const resolveLocalProjectOwner = (projectId: string, workspaceId: string): string | null => {
-    const binding = getWorkspaceProjectByProjectId(db, projectId);
-    if (!binding || binding.workspaceId !== workspaceId || binding.resourceState !== 'active'
-      || binding.cloudTombstonedAt != null || !getProject(db, projectId)
-      || projectIsUnmaterializedSharedPlaceholder(projectId)) return null;
-    return typeof binding.createdByWorkspaceMemberId === 'string' ? binding.createdByWorkspaceMemberId : null;
-  };
+  const localPublicShareOwnership = createLocalPublicShareOwnership(db, projectId =>
+    revokedTeamProjectMirrors.has(projectId) || (ownedContentSync?.isApplying(projectId) ?? false));
   const collabSyncRoutes = registerCollabSyncRoutes(app, {
     collab,
     publicFilePublicationStore,
@@ -5618,7 +5615,7 @@ export async function startServer({
     // (slug + revision token read back after the write), so a half-written
     // publication cannot enqueue work that later resolves against nothing.
     recordPublicFilePublication,
-    resolveLocalPublicShareOwner: resolveLocalProjectOwner,
+    ...localPublicShareOwnership,
     resolvePublicShareLink: (projectId, slug, amr) => resolvePublicShareLink(projectId, slug, amr, process.env, configuredAmrEnv()),
     sharePublishing: {
       sourceFileId: (scope, project) => localCommentFiles.identity(scope.projectId, scope.filePath, project?.metadata?._commentFiles),
@@ -8352,6 +8349,7 @@ export async function startServer({
   let automaticDiagnostics: AutomaticDiagnostics | null = null;
   const telemetry = registerTelemetryRoutes(app, {
     dataDir: RUNTIME_DATA_DIR,
+    db,
     namespace: runtime?.namespace,
     readAppConfig,
     writeAppConfig,
@@ -14884,11 +14882,11 @@ export async function startServer({
       // generic stall message. Bound to this run via `since` so a stale or
       // concurrent session's error can't be misattributed. See issue #982.
       let stallPayload = null;
-      if (agentId === 'opencode') {
+      if (agentId === 'opencode' || agentId === 'byok-opencode') {
         const logFailure = readOpenCodeServiceFailure(spawnedAgentEnv, {
           since: run.createdAt,
         });
-        if (logFailure) {
+        if (logFailure && (agentId === 'opencode' || logFailure.code === 'PROVIDER_PAYMENT_REQUIRED')) {
           stallPayload = createSseErrorPayload(
             logFailure.code,
             logFailure.message,
@@ -16223,6 +16221,22 @@ export async function startServer({
         agentStreamErrorObservedBeforeCancellation = true;
         run.runtimeFailureObservedBeforeCancellation = true;
         clearInactivityWatchdog();
+        if (def.id === 'byok-opencode' && byokProvider?.baseUrl && typeof ev.raw === 'string') {
+          const wallet = velaKeyBalanceError(byokProvider.baseUrl, ev.raw);
+          if (wallet) {
+            send('error', createSseErrorPayload('AMR_INSUFFICIENT_BALANCE', wallet.message, {
+              details: wallet.details, retryable: false,
+            }));
+            return;
+          }
+          const providerPaymentFailure = readOpenCodePaymentFailure(ev.raw);
+          if (providerPaymentFailure) {
+            send('error', createSseErrorPayload('PROVIDER_PAYMENT_REQUIRED', providerPaymentFailure, {
+              retryable: false,
+            }));
+            return;
+          }
+        }
         const authFailure = classifyAgentAuthFailure(agentId, failureText);
         if (authFailure?.status === 'missing') {
           send('error', createSseErrorPayload(
@@ -17385,10 +17399,10 @@ export async function startServer({
           // so recover it before falling back to the generic rewrite.
           // See issue #982.
           const openCodeFailure =
-            def.id === 'opencode'
+            def.id === 'opencode' || def.id === 'byok-opencode'
               ? readOpenCodeServiceFailure(spawnedAgentEnv, { since: run.createdAt })
               : null;
-          if (openCodeFailure) {
+          if (openCodeFailure && (def.id === 'opencode' || openCodeFailure.code === 'PROVIDER_PAYMENT_REQUIRED')) {
             send('error', createSseErrorPayload(
               openCodeFailure.code,
               openCodeFailure.message,

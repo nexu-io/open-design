@@ -347,7 +347,7 @@ describe("CMS modal host cleanup", () => {
 });
 
 describe("TestCampaignModal host guards", () => {
-	it("reopens only after an explicit Test replay and never clears impression history", async () => {
+	it("keeps a recorded Test activity closed without a replay button or clearing impression history", async () => {
 		const subject = "explicit-test-replay";
 		const key = `touchpoint-displayed:v1:${subject}:activity-1`;
 		localStorage.setItem(key, "1");
@@ -356,17 +356,33 @@ describe("TestCampaignModal host guards", () => {
 		const decision = runtime() as TestDecision;
 		authorizeMount(decision);
 		render(<ProductionCampaignModal authenticated sessionSubject={subject} />);
-		expect(screen.queryByRole("dialog")).toBeNull();
-		fireEvent.click(screen.getByRole("button", { name: "Reopen test activity" }));
-		await screen.findByRole("dialog");
-		fireEvent.keyDown(document, { key: "Escape" });
-		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-		expect(localStorage.getItem(key)).toBe("1");
-		fireEvent.click(screen.getByRole("button", { name: "Reopen test activity" }));
-		await screen.findByRole("dialog");
-		act(() => clearTestRuntimeSession());
 		expect(screen.queryByRole("button", { name: "Reopen test activity" })).toBeNull();
 		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(localStorage.getItem(key)).toBe("1");
+		localStorage.removeItem(key);
+	});
+
+	it("shows an authorized Test activity once and never offers replay after closing or remounting", async () => {
+		const subject = "no-home-test-replay";
+		const key = `touchpoint-displayed:v1:${subject}:activity-1`;
+		localStorage.removeItem(key);
+		vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue({ length: 1 } as DOMRectList);
+		vi.spyOn(touchpointComponent, "verifyWebTouchpoint").mockResolvedValue({
+			entryUrl: "blob:test-campaign", resourceUrls: new Map(), dispose: vi.fn(),
+		} as never);
+		vi.spyOn(OpenDesignTouchpointElement.prototype, "mount").mockResolvedValue();
+		authorizeMount(runtime() as TestDecision);
+		const view = render(<ProductionCampaignModal authenticated sessionSubject={subject} />);
+		await screen.findByRole("dialog");
+		await waitFor(() => expect(localStorage.getItem(key)).toBe("1"));
+		fireEvent.keyDown(document, { key: "Escape" });
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(screen.queryByRole("button", { name: "Reopen test activity" })).toBeNull();
+		view.unmount();
+		render(<ProductionCampaignModal authenticated sessionSubject={subject} />);
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(screen.queryByRole("button", { name: "Reopen test activity" })).toBeNull();
+		expect(localStorage.getItem(key)).toBe("1");
 		localStorage.removeItem(key);
 	});
 
@@ -1419,12 +1435,16 @@ describe("negotiated immutable Test context", () => {
 	it("rejects a re-acquired context that switches tester within one selection", async () => {
 		let posts = 0;
 		const member = (seed: string, tester: string) => ({ ...context(seed), testerMemberId: tester });
+		// The follow-up decision agrees with the foreign context, so only the
+		// selection's tester pin can reject it (a drift repair clears `context`).
 		const mock = server({
 			context: () => json(++posts === 1 ? member("one", "member-1") : member("two", "member-2")),
-			decision: () => json({ ...decision("two"), testContext: member("two", "member-1") }),
+			decision: url => new URL(url, "http://localhost").searchParams.get("contextToken") === context("two").contextToken
+				? json({ ...decision("two"), testContext: member("two", "member-2") })
+				: json({ ...decision("two"), testContext: member("two", "member-1") }),
 		});
 		vi.stubGlobal("fetch", mock); await start(); await failed();
-		expect(contextCalls(mock)).toBe(2);
+		expect(contextCalls(mock)).toBe(2); expect(runtimeCalls(mock)).toHaveLength(1);
 		expect(diagnostics.some(item => item.code === "touchpoint_decision_mismatch")).toBe(true);
 	});
 
