@@ -46,6 +46,32 @@ describe('Codex Copilot credentials for GUI launches', () => {
   it('preserves an explicit token and does not read another account', () => {
     expect(spawnEnvForAgent('codex', { CODEX_HOME: codexHome, GITHUB_TOKEN: 'inherited' }, {}, {}).GITHUB_TOKEN)
       .toBe('inherited');
+    expect(spawnEnvForAgent('codex', { CODEX_HOME: codexHome }, { GITHUB_TOKEN: 'configured' }, {}).GITHUB_TOKEN)
+      .toBe('configured');
+    expect(execFileSyncMock).not.toHaveBeenCalled();
+  });
+
+  it('does not borrow host GitHub credentials in sandbox mode or when skipped', () => {
+    const sandboxDataDir = mkdtempSync(path.join(tmpdir(), 'od-codex-sandbox-'));
+    try {
+      const sandboxEnv = spawnEnvForAgent(
+        'codex',
+        { CODEX_HOME: codexHome, OD_SANDBOX_MODE: '1', OD_DATA_DIR: sandboxDataDir },
+        {},
+        {},
+      );
+      expect(sandboxEnv.GITHUB_TOKEN).toBeUndefined();
+    } finally {
+      rmSync(sandboxDataDir, { recursive: true, force: true });
+    }
+    const readOnlyEnv = spawnEnvForAgent(
+      'codex',
+      { CODEX_HOME: codexHome },
+      {},
+      {},
+      { skipExternalAuthLookup: true },
+    );
+    expect(readOnlyEnv.GITHUB_TOKEN).toBeUndefined();
     expect(execFileSyncMock).not.toHaveBeenCalled();
   });
 

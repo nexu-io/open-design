@@ -950,6 +950,8 @@ export function createRunAnalyticsLifecycle(
                     (appCfgAtFinish as { agentCliEnv?: AgentCliEnv }).agentCliEnv,
                     'codex',
                   ),
+                  undefined,
+                  { skipExternalAuthLookup: true },
                 ).CODEX_HOME;
                 const codexUsage = await readCodexRolloutFirstCall({ codexHome, sessionId });
                 return codexUsage

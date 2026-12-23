@@ -24,6 +24,8 @@ type SpawnEnvOptions = {
   resolvedBin?: string | null;
   /** Login replaces credentials, and sends no stored keys to its device-auth endpoint. */
   allowAmrCredentialMismatch?: boolean;
+  /** Skip external CLI credential lookups on read-only paths (e.g. resolving CODEX_HOME). */
+  skipExternalAuthLookup?: boolean;
 };
 
 const RUNTIME_MODULE_PROJECT_ROOT = resolveProjectRootFromNestedModule(
@@ -197,8 +199,12 @@ export function spawnEnvForAgent(
       if (home) env.CODEX_HOME = path.join(home, '.codex');
     }
     const finalized = finalizeRuntimeEnv(env, sandboxRuntime);
-    // Isolated sandbox launches must not borrow the host's GitHub account.
-    if (!sandboxRuntime) applyCodexCopilotAuth(finalized);
+    // Isolated sandbox launches must not borrow the host's GitHub account, and
+    // read-only callers (diagnostics, analytics, config normalization) do not
+    // need to fork `gh` synchronously on the event loop.
+    if (!sandboxRuntime && !options.skipExternalAuthLookup) {
+      applyCodexCopilotAuth(finalized);
+    }
     return finalized;
   }
   if (agentId === 'opencode' || agentId === 'byok-opencode') {
