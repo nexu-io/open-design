@@ -7,6 +7,7 @@ import { readAppConfigSync } from '../app-config.js';
 import { resolveProjectRelativePath } from '../home-expansion.js';
 import { expandConfiguredEnv } from './paths.js';
 import { resolveAmrOpenCodeExecutable } from './executables.js';
+import { applyCodexCopilotAuth } from './codex-copilot-auth.js';
 import { prepareAmrMacKeychainLauncher } from './macos-isolated-keychain.js';
 import { applyAmrEndpointBinding, assertAmrBindingCredentials } from '../integrations/amr-endpoint-binding.js';
 import { amrVelaProfileEnv } from '../integrations/vela-profile.js';
@@ -195,7 +196,10 @@ export function spawnEnvForAgent(
       const home = os.homedir();
       if (home) env.CODEX_HOME = path.join(home, '.codex');
     }
-    return finalizeRuntimeEnv(env, sandboxRuntime);
+    const finalized = finalizeRuntimeEnv(env, sandboxRuntime);
+    // Isolated sandbox launches must not borrow the host's GitHub account.
+    if (!sandboxRuntime) applyCodexCopilotAuth(finalized);
+    return finalized;
   }
   if (agentId === 'opencode' || agentId === 'byok-opencode') {
     stripKeysCaseInsensitive(env, [
