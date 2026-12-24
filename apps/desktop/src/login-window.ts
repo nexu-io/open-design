@@ -136,7 +136,8 @@ export async function signInWindow(
     explanation = dialog.showMessageBox(win, {
       type: "info", signal, buttons: [zh ? "知道了" : "OK"],
       message: zh ? `${provider} 用户请输入同一个邮箱，收验证码设一个密码，就能进原来的账号。` :
-        `Use the same ${provider} email address, verify the code we send you and set a password to access your existing account.`,
+        `Use the same ${provider} email address, verify the code we send you and set a password to access your existing account.` +
+        (target === "apple" ? "\n\nIf you chose Hide My Email, this beta can't open that account yet. Using a different email creates a new account." : ""),
       detail: zh ? "已经设过密码的用户直接输入密码即可。" : "If you already have a password, enter it directly.",
     }).then(() => {
       // The provider button can leave the page waiting for a redirect.

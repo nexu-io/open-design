@@ -196,7 +196,7 @@ it("blocks Google, explains email sign-in and restores the login form", async ()
   const a = start();
   assert.ok(a.blocked("will-frame-navigate", google));
   await tick();
-  assert.match(a.messages[0], /Google email/);
+  assert.equal(a.messages[0], "Use the same Google email address, verify the code we send you and set a password to access your existing account.");
   assert.deepEqual(a.child.urls, [studio + "auth/login", studio + "auth/login"]);
   a.controller.abort();
   assert.equal(await a.attempt, undefined);
@@ -213,6 +213,9 @@ it("blocks Apple authorization with same-email guidance for links, redirects and
     await tick();
     assert.equal(a.messages.length, 1);
     assert.match(a.messages[0], /same Apple email|Apple 用户请输入同一个邮箱/);
+    if (event !== "popup") {
+      assert.match(a.messages[0], /If you chose Hide My Email, this beta can't open that account yet\. Using a different email creates a new account\.$/);
+    }
     assert.deepEqual(a.child.urls, [studio + "auth/login", studio + "auth/login"]);
     assert.ok(!allowLoginResource(url));
     a.child.destroy();
