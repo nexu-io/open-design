@@ -11,9 +11,9 @@ import { guardClose } from "../dist/close.js";
 const root = process.env.OD_SMOKE_ROOT;
 app.setPath("appData", root);
 mkdirSync(join(root, "dist"));
-copyFileSync(new URL("../../../packaging/internal/internal.cjs", import.meta.url), join(root, "internal.cjs"));
+copyFileSync(new URL("../../../packaging/internal/internal.mjs", import.meta.url), join(root, "internal.mjs"));
 writeFileSync(join(root, "dist/electron.js"), "");
-await import(pathToFileURL(join(root, "internal.cjs")));
+await import(pathToFileURL(join(root, "internal.mjs")));
 const exit = app.exit.bind(app);
 app.whenReady().then(async () => {
   const exits = [];

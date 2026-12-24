@@ -69,6 +69,8 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
     }
     async function decide(): Promise<void> {
       if (view.isCrashed() || view.isLoadingMainFrame()) return confirmClose();
+      // No editor exists while the initial partition is being prepared.
+      if (!view.getURL()) return finish("allow");
       if (!registered.has(view)) {
         const protocol = view.session.protocol;
         protocol.handle("od-close", () => new Response(null, { status: 204 }));

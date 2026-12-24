@@ -194,6 +194,6 @@ export async function openAccountWindows(
   } else {
     // A process can die between Chromium committing a cookie and the ownership write.
     await profile.cookies.remove(studio, "om_session");
-    first.open();
+    if (await waitForIdle(first.win)) first.open();
   }
 }
