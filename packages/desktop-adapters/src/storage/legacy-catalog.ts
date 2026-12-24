@@ -8,6 +8,11 @@ export interface LegacyProject {
   readonly external: boolean;
 }
 
+export function validProjectId(id: unknown): id is string {
+  return typeof id === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(id) && !id.endsWith(".") &&
+    !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(id);
+}
+
 // SQLite may initialize -shm even on a read-only WAL connection. Only give
 // SQLite a private, checkpointed copy. Never run the old daemon's migrations.
 export function readLegacyCatalog(snapshot: Buffer, scratch: string): LegacyProject[] {
@@ -27,12 +32,12 @@ export function readLegacyCatalog(snapshot: Buffer, scratch: string): LegacyProj
       const rows = db.prepare("SELECT id, name, metadata_json, created_at, updated_at FROM projects LIMIT 1001");
       for (const row of rows.iterate()) {
         const { id, name, metadata_json: metadata } = row;
-        if (projects.length >= 1000 || typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(id) ||
+        if (projects.length >= 1000 || !validProjectId(id) ||
             typeof name !== "string" || !name.trim() || name.length > 1024 ||
             (metadata !== null && typeof metadata !== "string")) throw new Error("Invalid project");
         const info = metadata === null ? {} : JSON.parse(metadata);
         if (!info || typeof info !== "object" || Array.isArray(info)) throw new Error("Invalid metadata");
-        projects.push({ id, name, external: Object.hasOwn(info, "baseDir") });
+        projects.push({ id, name, external: info.baseDir != null && info.baseDir !== "" });
       }
       if (new Set(projects.map(p => p.id.toLowerCase())).size !== projects.length) throw new Error("Duplicate id");
       return projects;

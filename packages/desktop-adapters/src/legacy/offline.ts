@@ -4,7 +4,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, sep } from "node:path";
-import { readLegacyCatalog, type LegacyProject } from "../storage/legacy-catalog.js";
+import { readLegacyCatalog, validProjectId, type LegacyProject } from "../storage/legacy-catalog.js";
 
 const MiB = 1024 * 1024;
 const digest = (bytes: Buffer): string => createHash("sha256").update(bytes).digest("hex");
@@ -100,15 +100,21 @@ export function verifyOffline(bytes: Buffer, expectedSha256: string): boolean {
   try {
     const { format, version, project, files } = JSON.parse(bytes.toString("utf8"));
     if (format !== "od-project-v1" || typeof version !== "string" || !supported.test(version) ||
-        typeof project.id !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(project.id) ||
+        !validProjectId(project.id) ||
         typeof project.name !== "string" || !project.name.trim() || project.name.length > 1024 ||
         project.external !== false || !Array.isArray(files) || files.length > 4096) return false;
     const paths = new Set<string>();
+    const folders = new Set<string>();
     let remaining = 32 * MiB;
     for (const entry of files) {
       const parts = entry.path.split("/");
       const path = entry.path.normalize("NFC").toLowerCase();
-      if (parts.length > 33 || !parts.every(safeName) || paths.has(path)) return false;
+      if (parts.length > 33 || !parts.every(safeName) || paths.has(path) || folders.has(path)) return false;
+      for (let i = path.indexOf("/"); i >= 0; i = path.indexOf("/", i + 1)) {
+        const parent = path.slice(0, i);
+        if (paths.has(parent)) return false;
+        folders.add(parent);
+      }
       paths.add(path);
       const content = Buffer.from(entry.base64, "base64");
       remaining -= content.length;
