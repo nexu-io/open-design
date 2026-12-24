@@ -1,0 +1,52 @@
+import { cpSync, existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { basename, join } from 'node:path';
+
+const manifest = dir => JSON.parse(readFileSync(join(dir, 'package.json')));
+const copy = (from, to) => cpSync(from, to, {
+  recursive: true, errorOnExist: true, force: false,
+  filter: file => !/\.(?:map|[cm]?ts)$/.test(file) && !['demo.js', 'node_modules'].includes(basename(file)),
+});
+
+export function stage(root, app, version) {
+  const desktop = join(root, 'apps/desktop');
+  const shell = manifest(desktop);
+  if (shell.main !== 'dist/electron.js' || shell.devDependencies?.electron !== version ||
+      !existsSync(join(desktop, shell.main))) throw Error('Expected the current desktop Electron entry');
+  copy(join(desktop, 'dist'), join(app, 'dist'));
+  copy(join(desktop, 'distributions'), join(app, 'distributions'));
+
+  // Follow pnpm's installed links from each owner, never through the output tree.
+  // Refuse conflicting resolutions rather than silently flatten incompatible versions.
+  const installed = new Map();
+  function visit(owner) {
+    const pkg = manifest(owner);
+    const required = { ...pkg.dependencies, ...pkg.peerDependencies };
+    const resolver = createRequire(join(owner, 'package.json'));
+    for (const name of Object.keys({ ...required, ...pkg.optionalDependencies })) {
+      if (!/^(?:@[\w.-]+\/)?[\w-][\w.-]*$/.test(name)) throw Error('Invalid dependency name');
+      const found = resolver.resolve.paths(name)?.map(path => join(path, name))
+        .find(path => existsSync(join(path, 'package.json')));
+      if (!found && (pkg.optionalDependencies?.[name] || pkg.peerDependenciesMeta?.[name]?.optional)) continue;
+      if (!found) throw Error('Missing production dependency: ' + name);
+      const source = realpathSync(found);
+      if (installed.get(name) === source) continue;
+      if (installed.has(name)) throw Error('Conflicting production dependency: ' + name);
+      installed.set(name, source);
+      const dest = join(app, 'node_modules', name);
+      if (name.startsWith('@open-design/')) {
+        copy(join(source, 'dist'), join(dest, 'dist'));
+        copy(join(source, 'package.json'), join(dest, 'package.json'));
+      } else copy(source, dest);
+      const output = manifest(dest);
+      const entry = output.exports?.['.']?.import ?? output.main;
+      if (typeof entry === 'string' && !existsSync(join(dest, entry))) throw Error('Missing entry: ' + name);
+      visit(source);
+    }
+  }
+  visit(desktop);
+  writeFileSync(join(app, 'package.json'), JSON.stringify({
+    name: 'open-design-internal', productName: 'Open Design Internal', type: 'module',
+    version: shell.version, main: 'internal.cjs', dependencies: shell.dependencies,
+  }));
+}

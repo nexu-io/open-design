@@ -1,0 +1,51 @@
+name: next-internal
+on:
+  pull_request:
+    branches: [next]
+  merge_group:
+    branches: [next]
+  push:
+    branches: [next]
+
+permissions:
+  contents: read
+concurrency:
+  group: next-internal-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target: darwin-arm64
+          - os: macos-15-intel
+            target: darwin-x64
+          - os: windows-2025
+            target: win32-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Build, scan public outputs and logs, rehearse installation and launch
+        id: verify
+        shell: bash
+        run: bash packaging/internal/verify.sh ${{ matrix.target }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Open-Design-internal-test-${{ runner.os == 'macOS' && 'unsigned-adhoc-only-内部测试、未签名（仅临时签名）' || 'unsigned-内部测试、未签名' }}-${{ matrix.target }}
+          path: |
+            ${{ steps.verify.outputs.archive }}
+            ${{ steps.verify.outputs.screenshot }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
