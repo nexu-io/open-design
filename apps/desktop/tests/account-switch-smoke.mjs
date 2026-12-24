@@ -397,8 +397,8 @@ async function check() {
       await write(b, "B only");
       if (safe) {
         const items = Menu.getApplicationMenu().items.flatMap(item => item.submenu?.items ?? []);
-        items.find(item => item.label === "Check for updates").click();
-        assert.match(notices.at(-1), /do not update automatically/);
+        assert.ok(!items.some(item => item.label.startsWith("Check for updates")));
+        assert.ok(!notices.some(message => /update/i.test(message)));
         assert.ok(items.some(item => item.label === "Export diagnostics"));
         assert.ok(items.some(item => item.label === "View or export legacy data"));
         assert.deepEqual(await read(b), ["B only", "B only"]);

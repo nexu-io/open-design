@@ -87,8 +87,8 @@ app.once("browser-window-created", (_, win) => {
     const items = Menu.getApplicationMenu().items.flatMap(item => item.submenu?.items ?? []);
     const click = label => items.find(i => i.label === label).click();
     const before = requests.length;
-    click("Check for updates");
-    assert.match(messages.at(-1).message, /do not update automatically/);
+    assert.ok(!items.some(item => item.label.startsWith("Check for updates")));
+    assert.ok(!messages.some(item => /update/i.test(item.message)));
     assert.equal(requests.length, before);
     for (const [label, name] of [["Export diagnostics", "diagnostics.zip"], ["View or export legacy data", "legacy-project.json"]]) {
       const output = new Promise(resolve => { finished = resolve; });
@@ -108,7 +108,7 @@ app.once("browser-window-created", (_, win) => {
     click("Export diagnostics");
     assert.match(await refused.promise, /already exists/);
     assert.deepEqual(readFileSync(join(root, "diagnostics.zip")), original);
-    console.log("PASS menu, redacted ZIP, legacy export, offline update notice, protocol dispatch and conflict");
+    console.log("PASS menu, redacted ZIP, legacy export, hidden update entry, protocol dispatch and conflict");
     app.exit(0);
   })().catch(error => { console.error(error); app.exit(1); });
 });
