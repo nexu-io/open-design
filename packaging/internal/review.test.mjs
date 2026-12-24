@@ -21,7 +21,7 @@ test('one checkout, current tree only', () => {
 test('Mac identity is updated before signing and the captured page has a label', () => {
   const build = source('build.mjs');
   assert.ok(build.includes('identity.py') && build.indexOf('identity.py') < build.indexOf('signBundle(join'));
-  assert.match(source('internal.cjs'), /insertCSS/);
+  assert.match(source('internal.mjs'), /insertCSS/);
   assert.match(source('Install.command'), /内部测试、未签名/);
 });
 
@@ -67,6 +67,7 @@ test('production graph includes new transitive dependencies, fails closed on mis
   put('dist/electron.js', 'export {}');
   put('dist/demo.js', 'export {}');
   put('distributions/opendesign.json', {});
+  put('../../contracts/legacy-handoff-v1.json', {});
   put('node_modules/foo/package.json', { name: 'foo', main: 'index.js', dependencies: { bar: '1' } });
   put('node_modules/foo/index.js', 'export {}');
   assert.throws(() => stage(root, join(root, 'incomplete'), 'test'), /bar/);

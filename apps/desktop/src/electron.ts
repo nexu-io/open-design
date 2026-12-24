@@ -1,3 +1,6 @@
+import { attachLinks } from "./deep-links.js";
+import { armStartup } from "./startup.js";
+import { supportMenu } from "./support-menu.js";
 import { attachDownloads } from "./downloads.js";
 import { attachQuit } from "./quit.js";
 import { app, BrowserWindow, session } from "electron";
@@ -13,6 +16,7 @@ const root = join(app.getPath("userData"), "unified-v1");
 const profileDir = join(root, "profile");
 mkdirSync(profileDir, { recursive: true });
 app.setPath("userData", profileDir);
+if (app.isReady()) throw Error("Session setup ran after ready");
 app.setPath("sessionData", profileDir);
 const args = sanitizeProcessArgv(process.argv, protocols);
 if (app.isPackaged && args.rejectedFlags.length) {
@@ -25,9 +29,12 @@ if (app.isPackaged && args.rejectedFlags.length) {
     if (win?.isMinimized()) win.restore();
     win?.focus();
   });
-  const runtime = bootstrapDesktopShell(root);
+  const links = attachLinks(args.deepLinks);
+  const startup = armStartup(root, app.getVersion());
+  const runtime = bootstrapDesktopShell(root, undefined, { startup, route: links.route });
+  const safeMode = runtime.getState().boot.safeModeActive;
   app.setAppUserModelId(runtime.manifest.appId);
-  if (runtime.policy.disableHardwareAcceleration) app.disableHardwareAcceleration();
+  if (safeMode || runtime.policy.disableHardwareAcceleration) app.disableHardwareAcceleration();
   fireAndLog(app.whenReady().then(() => {
     const profile = session.fromPartition("persist:studio-v1");
     profile.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
@@ -40,9 +47,13 @@ if (app.isPackaged && args.rejectedFlags.length) {
       },
     });
     const zh = app.getLocale().startsWith("zh");
-    const login = installMenu(win, zh);
-    const open = attachStudio(win, zh, login);
+    const login = installMenu(win, zh, supportMenu(win, zh, runtime));
+    const open = attachStudio(win, zh, login, safeMode);
     attachQuit(win, runtime, attachDownloads(win, runtime.manifest.storageOrigins));
+    win.once("ready-to-show", () => {
+      runtime.dispatch({ type: "BOOT_GUI_HEALTHY", headless: false, monotonicNowMs: Math.round(performance.now()) });
+    });
     open();
+    links.bind(runtime, win, zh);
   }).catch(() => app.exit(1)), "startup");
 }

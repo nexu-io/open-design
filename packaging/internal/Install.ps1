@@ -35,7 +35,7 @@ if ([Console]::ReadLine() -cne 'INSTALL') { exit 27 }
 $payload = Join-Path $PSScriptRoot 'payload'
 $manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'files.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 function Confirm-Payload([string]$folder) {
-    foreach ($file in 'Open Design Internal.exe','resources/app/internal.cjs','resources/app/package.json',
+    foreach ($file in 'Open Design Internal.exe','resources/app/internal.mjs','resources/app/package.json',
              'resources/app/dist/electron.js','resources/app/distributions/opendesign.json') {
         if (!(Test-Path -LiteralPath (Join-Path $folder $file) -PathType Leaf)) { throw 'Incomplete installer' }
     }

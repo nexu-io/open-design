@@ -1,7 +1,7 @@
-const { app } = require('electron');
-const { writeFileSync } = require('node:fs');
-const { join } = require('node:path');
-const { setTimeout: delay } = require('node:timers/promises');
+import { app } from "electron";
+import { writeFileSync, realpathSync } from "node:fs";
+import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 const title = process.platform === 'darwin'
   ? 'Open Design · internal test · 内部测试、未签名（仅 ad-hoc 签名，没有开发者证书、没有公证）'
   : 'Open Design · 内部测试、未签名 · internal test / unsigned';
@@ -9,6 +9,7 @@ const smoke = process.argv.includes('--internal-install-smoke');
 const profile = smoke ? join(process.cwd(), 'smoke-profile') : join(app.getPath('appData'), 'Open Design Internal');
 app.setPath('userData', profile);
 if (smoke) {
+  if (app.isReady()) throw Error('GPU switch ran after ready');
   app.disableHardwareAcceleration();
   app.on('session-created', session => {
     session.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] },
@@ -30,7 +31,7 @@ async function capture(win) {
     }
     if (contrast < 100) continue;
     if (win.getTitle() !== title) throw Error('Missing internal window label');
-    writeFileSync('installed.png', frame.toPNG(), { flag: 'wx' });
+    writeFileSync(process.argv.includes('--smoke-restart') ? 'restart.png' : 'installed.png', frame.toPNG(), { flag: 'wx' });
     app.quit();
     return;
   }
@@ -47,8 +48,12 @@ app.on('browser-window-created', (_event, win) => {
       ' !important; position:fixed; inset:0 0 auto; z-index:2147483647; text-align:center;' +
       ' font:600 14px/34px system-ui; background:#ffdf93; color:#241900; pointer-events:none }';
     label(banner, { cssOrigin: 'user' }).then(() => {
+      if (smoke) {
+        const expected = join(profile, 'unified-v1', 'profile', 'Partitions', 'studio-v1');
+        if (realpathSync.native(win.webContents.session.storagePath) !== realpathSync.native(expected)) throw Error('Wrong Studio partition');
+      }
       if (smoke && win.webContents.getURL().startsWith('data:text/html')) return capture(win);
     }).catch(error => { console.error(error); app.exit(1); });
   });
 });
-import('./dist/electron.js').catch(error => { console.error(error); app.exit(1); });
+await import('./dist/electron.js').catch(error => { console.error(error); app.exit(1); });
