@@ -4,7 +4,7 @@ import { appId, internalName, displayName } from "./next-identity.js";
 import { attachLinks } from "./deep-links.js";
 import { armStartup, configureDesktopPaths } from "./startup.js";
 import { supportMenu } from "./support-menu.js";
-import { attachLocalAgents } from "./local-agents.js";
+import { attachLocalAgents } from "./agent-connect.js";
 import { app, BrowserWindow } from "electron";
 import { fireAndLog, sanitizeProcessArgv } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell, loadDistributionManifest } from "./main.js";
@@ -68,7 +68,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
     });
     const zh = app.getLocale().startsWith("zh");
     attachContextMenu(win, zh, runtime.manifest.storageOrigins);
-    installMenu(win, login, zh, [...supportMenu(win, zh, runtime), ...attachLocalAgents(win, zh, runtime)],
+    installMenu(win, login, zh, [...supportMenu(win, zh, runtime), ...attachLocalAgents(win, zh, runtime, ready)],
       ready, [preferencesMenu(win, zh, forcedOff)]);
     const open = attachStudio(win, zh, login, safeMode);
     win.once("ready-to-show", () => {
