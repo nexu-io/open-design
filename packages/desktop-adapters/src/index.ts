@@ -12,6 +12,18 @@ export {
 } from "./os-security/handle-guard.js";
 export type { IssueHandleRequest, ScopedHandleRecord } from "./os-security/handle-guard.js";
 
+export {
+  buildWindowsProtocolCommand,
+  parseExternalDeepLink,
+  sanitizeProcessArgv,
+} from "./os-security/protocol-guard.js";
+export type {
+  ExternalDeepLinkResult,
+  ParsedExternalDeepLink,
+  RejectedExternalDeepLink,
+  SanitizedArgvResult,
+} from "./os-security/protocol-guard.js";
+
 export { fireAndLog, redactError, redactSensitiveText } from "./redaction/redact.js";
 
 export { SafeJsonFile } from "./storage/safe-json-file.js";
@@ -24,14 +36,24 @@ export {
 } from "./storage/data-layout.js";
 export type { DataLayoutManifest, DesktopStoragePaths } from "./storage/data-layout.js";
 
-export { HardenedSqliteStore } from "./storage/sqlite-store.js";
-export type { PersistedDraftRecord, SqliteOpenReport } from "./storage/sqlite-store.js";
+export { HardenedSqliteStore, IncompatibleSqliteSchemaError } from "./storage/sqlite-store.js";
+export type {
+  PersistedDraftRecord,
+  SqliteOpenOptions,
+  SqliteOpenReport,
+} from "./storage/sqlite-store.js";
 
 export { executeStorageEffects } from "./storage/effect-executor.js";
 export type { EffectExecutionRecord } from "./storage/effect-executor.js";
 
 export { preparePinnedTransfer } from "./transfer/index.js";
 export type { TransferPlan } from "./transfer/index.js";
+export {
+  fetchHttpText,
+  httpsGetWithCustomCa,
+  parsePacProxyDirective,
+} from "./transfer/network-proxy.js";
+export type { HttpsGetResult, PacProxyRoute } from "./transfer/network-proxy.js";
 
 export { resolveEffectiveUpdateArch } from "./updater/index.js";
 export type { EffectiveUpdateArchResult } from "./updater/index.js";

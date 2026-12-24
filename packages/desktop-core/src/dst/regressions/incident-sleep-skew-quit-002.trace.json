@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "incidentId": "sleep-skew-quit-002",
+  "description": "10-day sleep + clock skew + active upload reconcile + Rosetta ARM64 cross-arch migration disabling delta + manifest_pending + headless crash sentinel preservation.",
+  "initialOptions": {
+    "shellVersion": "1.0.0",
+    "gpuFingerprintHash": "gpu_rosetta_m3",
+    "currentArch": "x64",
+    "runningUnderArm64Translation": true
+  },
+  "inputs": [
+    { "type": "BOOT_PRE_READY", "shellVersion": "1.0.0", "gpuFingerprintHash": "gpu_rosetta_m3", "crashCountOnDisk": 2, "monotonicNowMs": 100 },
+    { "type": "BOOT_GUI_HEALTHY", "headless": true, "monotonicNowMs": 200 },
+    { "type": "BOOT_GUI_HEALTHY", "headless": false, "monotonicNowMs": 300 },
+    { "type": "ACCOUNT_SWITCH", "targetAccountId": "acc_1", "monotonicNowMs": 400 },
+    { "type": "SESSION_HYDRATED", "monotonicNowMs": 500 },
+    { "type": "OUTBOX_EVENT", "outboxId": "ob_sleep_1", "event": { "kind": "START", "accountId": "acc_1", "bindRequestId": "req_s1", "expectedRevision": "rev_1" }, "monotonicNowMs": 600 },
+    { "type": "OUTBOX_EVENT", "outboxId": "ob_sleep_1", "event": { "kind": "VERIFIED_ON_DISK" }, "monotonicNowMs": 650 },
+    { "type": "OUTBOX_EVENT", "outboxId": "ob_sleep_1", "event": { "kind": "UPLOAD_INIT", "uploadId": "upl_s1" }, "monotonicNowMs": 700 },
+    { "type": "POWER_RESUMED", "sleepDurationMs": 864000000, "clockSkewMs": 900000, "monotonicNowMs": 800 },
+    { "type": "UPDATE_FEED_SEEN", "version": "1.0.3", "listedInReleasesJson": false, "arm64MigrationEnabled": true, "monotonicNowMs": 900 },
+    { "type": "OUTBOX_EVENT", "outboxId": "ob_sleep_1", "event": { "kind": "SIMULATED_KILL_9" }, "monotonicNowMs": 950 }
+  ]
+}

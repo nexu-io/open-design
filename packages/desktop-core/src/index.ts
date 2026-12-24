@@ -14,17 +14,34 @@ export type {
   TraceContext,
 } from "./auth/authorize.js";
 
-export { evaluatePolicyCore } from "./policy/evaluate-policy.js";
+export {
+  canonicalizeJson,
+  evaluatePolicyCore,
+  signPolicyEnvelope,
+  verifySignedEnvelope,
+} from "./policy/evaluate-policy.js";
 export type {
   ConfigEnvelopePayload,
   PolicyEvaluationInput,
   PolicySnapshot,
+  PolicyTrustAnchors,
   ReleasesEnvelopePayload,
+  RootKeyId,
+  RootTakeoverPayload,
+  SignedPolicyEnvelope,
   TightenOnlyMdmOverrides,
 } from "./policy/evaluate-policy.js";
 
 export { DisposableScope } from "./scope/disposable-scope.js";
 export type { DisposableResource, ScopeKind } from "./scope/disposable-scope.js";
+export { HANDLE_OPS, ScopedHandleTable } from "./scope/handle-table.js";
+export type {
+  CoreScopedHandle,
+  HandleOpFlag,
+  HandleResolveResult,
+  IssueCoreHandleParams,
+  ScopedHandleBinding,
+} from "./scope/handle-table.js";
 
 export { coordinateKernel } from "./reducer/coordinate-kernel.js";
 export { reduceBootSlice } from "./reducer/boot.js";
