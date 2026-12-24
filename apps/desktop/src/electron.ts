@@ -50,7 +50,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
   const safeMode = runtime.getState().boot.safeModeActive;
   app.setAppUserModelId(testBuild ? appId : runtime.manifest.appId);
   if (safeMode || runtime.policy.disableHardwareAcceleration) app.disableHardwareAcceleration();
-  fireAndLog(app.whenReady().then(() => openAccountWindows(root, runtime, (profile, login) => {
+  fireAndLog(app.whenReady().then(() => openAccountWindows(root, runtime, (profile, login, ready) => {
     profile.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
     profile.setPermissionCheckHandler(() => false);
     const win = new BrowserWindow({
@@ -66,7 +66,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
       if (details.reason !== "clean-exit") recordStartupCrash();
     });
     const zh = app.getLocale().startsWith("zh");
-    installMenu(login, zh, supportMenu(win, zh, runtime));
+    installMenu(win, login, zh, supportMenu(win, zh, runtime), ready);
     const open = attachStudio(win, zh, login, safeMode);
     win.once("ready-to-show", () => {
       // A recovery page can paint after the original renderer has crashed.

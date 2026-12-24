@@ -25,7 +25,7 @@ const localPage = (message: string): string => "data:text/html;charset=utf-8," +
 
 export async function openAccountWindows(
   root: string, runtime: DesktopShellRuntime,
-  createWindow: (profile: Session, login: () => void) => { win: BrowserWindow; open: () => void },
+  createWindow: (profile: Session, login: () => void, ready: () => boolean) => { win: BrowserWindow; open: () => void },
 ): Promise<void> {
   const file = new SafeJsonFile({
     filePath: join(root, "studio-profiles.json"), schema, currentReaderVersion: 1, currentWriterVersion: 1,
@@ -73,7 +73,7 @@ export async function openAccountWindows(
   }
 
   function create(profile: Session) {
-    const { win, open } = createWindow(profile, login);
+    const { win, open } = createWindow(profile, login, () => !signingIn && idle());
     const downloads = attachDownloads(win, runtime.manifest.storageOrigins);
     const cancel = (): void => signingIn?.abort();
     app.on("before-quit", cancel);

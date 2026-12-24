@@ -63,7 +63,7 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
         choice = dialog.showMessageBoxSync(win, {
           type: "none", defaultId: 0, cancelId: 0,
           message: zh ? "可能还有未发送的内容或未保存的更改，离开后会丢失。仍要离开吗？" : "Leaving will discard any unsent text or unsaved changes. Leave anyway?",
-          buttons: zh ? ["取消", "放弃更改并关闭"] : ["Cancel", "Discard and close"],
+          buttons: zh ? ["取消", "放弃更改并离开"] : ["Cancel", "Discard and leave"],
         });
       } catch { return cancel(); }
       finish(choice === 1 ? "discard" : "cancel");

@@ -1,14 +1,11 @@
-import { displayName } from "./next-identity.js";
-import { Menu, type MenuItemConstructorOptions } from "electron";
+import { Menu, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
+import { attachMenuNavigation } from "./menu-navigation.js";
+import { desktopMenu } from "./desktop-menu.js";
 
-export function installMenu(login: () => void, zh: boolean, support: MenuItemConstructorOptions[]): void {
-  const items: MenuItemConstructorOptions[] = [
-    { role: "about", label: zh ? `关于 ${displayName}` : `About ${displayName}` },
-    { label: zh ? "登录" : "Sign in", click: login },
-    ...support,
-  ];
-  items.push({ type: "separator" }, { role: "quit" });
-  Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: displayName, submenu: items }, { role: "editMenu" }, { role: "windowMenu" },
-  ]));
+export function installMenu(
+  win: BrowserWindow, login: () => void, zh: boolean, support: MenuItemConstructorOptions[], ready: () => boolean,
+  preferences: MenuItemConstructorOptions[] = [],
+): void {
+  const navigate = attachMenuNavigation(win, zh, ready);
+  Menu.setApplicationMenu(Menu.buildFromTemplate(desktopMenu(process.platform, zh, login, navigate, support, preferences)));
 }
