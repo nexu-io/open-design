@@ -48,27 +48,35 @@ test('installed entry resolves only after the shell finishes pre-ready setup', a
   assert.match(app.about.copyright, /测试版、未签名/);
   // The shell owns the initial title. The login window can still set its
   // own domain title without a second packaged load handler overwriting it.
-  const events = {};
-  let icon;
-  const win = {
-    setIcon(path) { icon = path; }, setTitle(value) { this.title = value; },
-    on(event, callback) { events[event] = callback; },
-    webContents: { on() { assert.fail('Unexpected packaged page handler'); } },
-  };
-  const previous = process.resourcesPath;
-  try {
-    if (process.platform === 'win32') process.resourcesPath = root;
-    app['browser-window-created']({}, win);
-    if (process.platform === 'win32') assert.equal(icon, join(root, 'icon.png'));
-  } finally {
-    if (process.platform === 'win32') process.resourcesPath = previous;
+  for (const child of [false, true]) {
+    const events = {};
+    let icon;
+    const win = {
+      getParentWindow: () => child ? {} : null,
+      setIcon(path) { icon = path; }, setTitle(value) { this.title = value; },
+      on(event, callback) { events[event] = callback; },
+      webContents: {
+        session: { isPersistent: () => !child },
+        getURL: () => child ? 'https://open-design.ai/cloud/login' : 'https://open-design.ai/studio/',
+        on() { assert.fail('Unexpected packaged page handler'); },
+        insertCSS() { assert.fail('Unexpected packaged banner'); },
+      },
+    };
+    const previous = process.resourcesPath;
+    try {
+      if (process.platform === 'win32') process.resourcesPath = root;
+      app['browser-window-created']({}, win);
+      if (process.platform === 'win32') assert.equal(icon, join(root, 'icon.png'));
+    } finally {
+      if (process.platform === 'win32') process.resourcesPath = previous;
+    }
+    assert.equal(win.title, 'OpenDesign');
+    let prevented = false;
+    events['page-title-updated']({ preventDefault() { prevented = true; } });
+    assert.ok(prevented);
+    if (child) win.setTitle('open-design.ai — OpenDesign');
+    assert.equal(win.title, child ? 'open-design.ai — OpenDesign' : 'OpenDesign');
   }
-  assert.equal(win.title, 'OpenDesign');
-  let prevented = false;
-  events['page-title-updated']({ preventDefault() { prevented = true; } });
-  assert.ok(prevented);
-  win.setTitle('open-design.ai — OpenDesign');
-  assert.equal(win.title, 'open-design.ai — OpenDesign');
   const order = [...app.paths];
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(order, ['userData', 'sessionData']);
