@@ -6,8 +6,8 @@ import {
   openSync,
   readFileSync,
 } from "node:fs";
-import { assertNoSymlinkPath } from "../os-security/handle-guard.js";
 import { fileURLToPath } from "node:url";
+import { assertNoSymlinkPath } from "../os-security/handle-guard.js";
 
 /**
  * Band 2 (legacy): Read-only loader for contracts/legacy-handoff-v1.json and legacy 0.27.x inspection.

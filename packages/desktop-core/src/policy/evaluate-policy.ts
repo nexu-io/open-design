@@ -465,10 +465,6 @@ export function evaluatePolicyCore(input: PolicyEvaluationInput): PolicySnapshot
   );
 
   const builtInOrigins = new Set(builtInDefaults.privilegedDocuments.map((rule) => rule.origin));
-  const configOriginsWithinBuiltIn =
-    candidateConfig !== null &&
-    candidateConfig.privilegedDocuments.every((rule) => builtInOrigins.has(rule.origin));
-
   const parsedRuntimeDocs =
     candidateConfig !== null
       ? parseRuntimePrivilegedDocuments(candidateConfig.privilegedDocuments)
@@ -477,7 +473,7 @@ export function evaluatePolicyCore(input: PolicyEvaluationInput): PolicySnapshot
   const configValid =
     candidateConfig !== null &&
     parsedRuntimeDocs !== null &&
-    configOriginsWithinBuiltIn &&
+    parsedRuntimeDocs.every((rule) => builtInOrigins.has(rule.origin)) &&
     candidateConfig.sequence >= configFloor &&
     isWithinValidityWindow(candidateConfig.notBeforeMs, candidateConfig.notAfterMs, wallClockMs);
 
