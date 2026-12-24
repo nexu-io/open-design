@@ -159,8 +159,10 @@ app.whenReady().then(async () => {
   await probe(missing, false);
   assert.deepEqual(messages, []);
   await probe(missing, true);
-  assert.match(messages.pop(), /failed|失败/);
-  for (const [source, expected] of [[missing, /failed|失败/], [probeFeed.source, /No updates|暂无/]]) {
+  assert.match(messages.pop(), /No updates available|暂无可用更新/);
+  const wrongKey = { ...probeFeed.source, publicKeyPem: feed.source.publicKeyPem };
+  for (const [source, expected] of [[missing, /No updates available|暂无可用更新/],
+    [wrongKey, /failed|失败/], [probeFeed.source, /No updates|暂无/]]) {
     const count = probeFeed.requests();
     const startup = probe(source, false);
     await probe(source, true);
@@ -176,7 +178,9 @@ app.whenReady().then(async () => {
   probeFeed.close();
   assert.match(messages.shift(), /Checking|正在检查/);
   assert.match(messages.shift(), /No updates|暂无/);
-  console.log("PASS silent automatic 404, manual failure and single concurrent check");
+  await probe(probeFeed.source, true);
+  assert.match(messages.pop(), /failed|失败/);
+  console.log("PASS silent automatic 404, manual no update, signature and offline failures, single concurrent check");
   const check = () => checkForUpdate(win, runtime, quit, feed.source, target, async staged => {
     assert.equal(dirname(dirname(staged.file)), root);
     assert.ok(!readdirSync(profile).some(name => name.startsWith("od-update-")));

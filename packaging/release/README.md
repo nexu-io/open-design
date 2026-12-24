@@ -165,7 +165,7 @@ gh api --method DELETE "repos/$repo/releases/$stale"
 
 ### 范围与版本
 
-- 固定地址为 `https://github.com/nexu-io/open-design/releases/download/desktop-next-updates/`。每个文件只允许一次 302 到 `https://release-assets.githubusercontent.com/`。清单上限 16 KiB，包上限 1 GiB。客户端核对 Ed25519 签名、时间、目标、递增版本、长度和 SHA-256，再核对平台签名。404、离线、过期或校验失败时继续使用原版本，自动检查不弹错误，手动检查提示失败。每次打开应用自动检查一次。
+- 固定地址为 `https://github.com/nexu-io/open-design/releases/download/desktop-next-updates/`。每个文件只允许一次 302 到 `https://release-assets.githubusercontent.com/`。清单上限 16 KiB，包上限 1 GiB。客户端核对 Ed25519 签名、时间、目标、递增版本、长度和 SHA-256，再核对平台签名。清单返回 404 时，手动检查提示「暂无可用更新」。安装包返回 404、离线、清单过期或校验失败时，手动检查提示失败。以上情况均继续使用原版本，自动检查不弹错误。每次打开应用自动检查一次。
 - 真升级测试用 `1.0.0-beta.999`，永不正式发布，只在隔离账号和本地假 GitHub 用。正式下一版为 `1.0.0-beta.2`。测试结束恢复隔离环境快照，不能把 .999 自动降到 .2。禁止同平台同版本换包。Mac 用 Homebrew OpenSSL 和匹配架构的 Node 跑 `PATH="$(brew --prefix openssl@3)/bin:$PATH" node apps/desktop/tests/update-mac.mjs "$OLD_ZIP" 1.0.0-beta.1 "$TEST_ZIP" 1.0.0-beta.999`，仅影响临时目录，验证草稿和旧包恢复。
 - 复核了 main@9b62052db1 和 next@6689a812a5 的 56 和 4 个工作流。上表之外增加了仅匹配 next-beta-publish 分支的同名工作流。两边都没有 release、create 或匹配本标签的 push。规则 30412919 只禁止更新、删除 desktop-next-v*，本标签创建和删除均未覆盖。保护规则与发布权限须在操作前重新确认。
 - 必须是 prerelease 且 latest=false。旧客户端默认读取上文独立 metadata，main 的 apps/web/src/providers/registry.ts 经 daemon 只取 releases/latest，tools/release/src/metadata/prepare-stable.ts 枚举后排除预发布。仓外下载页若直接列举 releases 仍可看到它，发布前须由官网负责人核对过滤规则。
@@ -228,7 +228,7 @@ security find-generic-password -s "$KEY_SERVICE" -a "$KEY_ACCOUNT" -w | base64 -
 
 ```bash
 previous="$(gh api "repos/$repo/releases/latest" --jq .tag_name)"
-gh release create "$tag" -R "$repo" --target "$APPROVED_SHA" --prerelease --latest=false --title "Desktop Next Updates" --notes "Signed desktop beta update assets"
+gh release create "$tag" -R "$repo" --target "$APPROVED_SHA" --prerelease --latest=false --title "Desktop Next Updates" --notes "These files are for automatic updates. To install OpenDesign, download the installer from the separate desktop beta release."
 test "$(gh release view "$tag" -R "$repo" --json isPrerelease --jq .isPrerelease)" = true
 test "$(gh api "repos/$repo/releases/latest" --jq .tag_name)" = "$previous"
 ```

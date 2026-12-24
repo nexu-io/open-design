@@ -66,6 +66,7 @@ export async function githubStage(root, bytes, target, version) {
     }
     assert.equal(req.headers.host, assets);
     assert.equal(req.url, "/" + name + "?signed=fixture");
+    if (mode === (json ? "manifest-404" : "package-404")) return res.writeHead(404).end();
     if (mode === (json ? "manifest-hop" : "package-hop")) {
       return res.writeHead(302, { location: "https://" + assets + "/again" }).end();
     }
@@ -96,7 +97,7 @@ export async function githubStage(root, bytes, target, version) {
     }
     assert.equal(requests, 0);
     for (mode of ["host", "downgrade", "user", "port", "standardPort", "legacy", "manifest-hop", "package-hop", "large-json",
-      "oversize", "sha", "signature", "rollback", "good"]) {
+      "manifest-404", "package-404", "oversize", "sha", "signature", "rollback", "good"]) {
       requests = 0;
       if (mode === "good") {
         const staged = await check();
@@ -104,10 +105,10 @@ export async function githubStage(root, bytes, target, version) {
         assert.equal(requests, 4);
         return staged;
       }
-      if (mode === "rollback") assert.equal(await check(), undefined);
+      if (mode === "rollback" || mode === "manifest-404") assert.equal(await check(), undefined);
       else await assert.rejects(check(), /redirect|unavailable|Oversized|Invalid update bytes|signature/);
       assert.equal(requests, ["host", "downgrade", "user", "port", "standardPort", "legacy"].includes(mode) ? 1 :
-        ["package-hop", "oversize", "sha"].includes(mode) ? 4 : 2, mode);
+        ["package-hop", "package-404", "oversize", "sha"].includes(mode) ? 4 : 2, mode);
     }
   } finally {
     Agent.prototype.createConnection = connect;

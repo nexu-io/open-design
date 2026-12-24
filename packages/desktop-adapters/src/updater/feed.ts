@@ -51,7 +51,10 @@ export function checkReleaseTime(item: UpdateRelease): void {
       item.notAfterMs - item.notBeforeMs > 14 * 86400000) throw Error("Invalid release window");
 }
 
-async function receive(url: URL, limit: number, signal: AbortSignal, write: (chunk: Uint8Array) => Promise<void>): Promise<number> {
+async function receive(
+  kind: "manifest" | "package", url: URL, limit: number, signal: AbortSignal,
+  write: (chunk: Uint8Array) => Promise<void>,
+): Promise<number | undefined> {
   const request = (url: URL) => new Promise<IncomingMessage>((resolve, reject) => {
     const get = url.protocol === "https:" ? httpsGet : httpGet;
     get(url, { signal, agent: false, rejectUnauthorized: true }, resolve).on("error", reject);
@@ -69,6 +72,7 @@ async function receive(url: URL, limit: number, signal: AbortSignal, write: (chu
   }
   if (response.statusCode !== 200) {
     response.destroy();
+    if (kind === "manifest" && response.statusCode === 404) return;
     throw Error("Update unavailable");
   }
   let total = 0;
@@ -110,8 +114,9 @@ export async function stageUpdate(
   const signal = AbortSignal.any([abort, AbortSignal.timeout(600000)]);
   const chunks: Uint8Array[] = [];
   const name = target.platform + "-" + target.arch;
-  await receive(new URL(name + ".json", url), 16384, AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-    async chunk => { chunks.push(chunk); });
+  const manifestSize = await receive("manifest", new URL(name + ".json", url), 16384,
+    AbortSignal.any([signal, AbortSignal.timeout(15000)]), async chunk => { chunks.push(chunk); });
+  if (manifestSize === undefined) return;
   const envelope = JSON.parse(Buffer.concat(chunks).toString("utf8"));
   if (!verifySignedEnvelope(envelope, source.publicKeyPem, "generic") || envelope.keyId !== "primary") {
     throw Error("Invalid release signature");
@@ -134,7 +139,7 @@ export async function stageUpdate(
     const handle = await open(file, "wx", 0o600);
     try {
       const hash = createHash("sha256");
-      const length = await receive(new URL(filename, url), item.size, signal, async chunk => {
+      const length = await receive("package", new URL(filename, url), item.size, signal, async chunk => {
         hash.update(chunk);
         await handle.writeFile(chunk);
       });
