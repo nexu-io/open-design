@@ -191,11 +191,29 @@ it("keeps the native sidebar width and puts collapse above the brand and search"
   assert.doesNotMatch(css, /--om-app-sidebar-width|306px/);
   assert.match(css, /:not\(:has\(\.om-app-shell > \[data-bf-top-banner\][^{]*\.om-app-sidebar-head \{\s*display: grid/);
   assert.match(css, /height: 88px[^}]*repeat\(2, 44px\)/);
-  assert.match(css, /button\[data-slot=icon-button\] \{ grid-area: 1 \/ 3/);
-  assert.match(css, /\.om-app-brand \{ grid-area: 2 \/ 1/);
+  assert.match(css, /button\[data-slot=icon-button\]:not\(\.om-workspace-search-trigger\) \{ grid-area: 1 \/ 3/);
+  assert.match(css, /\.om-app-brand \{\s*grid-area: 2 \/ 1/);
   assert.match(css, /\.om-workspace-search-trigger \{ grid-area: 2 \/ 3/);
   assert.match(css, /&::before, &::after \{[^}]*app-region: drag/);
   assert.match(css, /&::before \{ grid-area: 1 \/ 1 \/ 2 \/ 3/);
   assert.match(css, /&::after \{ grid-area: 2 \/ 2/);
   assert.doesNotMatch(buildDesktopChromeCss(true), /grid-area|display: contents/);
+});
+
+it("keeps inline search on the second row without moving its close button into the toggle cell", () => {
+  const css = buildDesktopChromeCss(false);
+  assert.ok(css.includes(".om-app-sidebar-head-actions:last-child > .om-sidebar-search:first-child > input"));
+  assert.match(css, /> \.om-sidebar-search \{\s*grid-area: 2 \/ 1 \/ 3 \/ 4[^}]*width: 100%/);
+  assert.match(css, /:has\(> \.om-app-sidebar-head-actions > \.om-sidebar-search\)::after \{ display: none/);
+  assert.ok(css.includes("> .om-app-sidebar-head-actions > span.contents > button[data-slot=icon-button]:not(.om-workspace-search-trigger)"));
+  assert.doesNotMatch(css, /\.om-app-sidebar-head-actions button\[data-slot=icon-button\]/);
+});
+
+it("requires two known, single-button slots and constrains the brand before the fixed action column", () => {
+  const css = buildDesktopChromeCss(false);
+  const fallback = css.split("--om-desktop-safe-top: 44px")[0];
+  assert.ok(fallback.includes("> span.contents:first-child > button[data-slot=button].om-workspace-search-trigger:only-child"));
+  assert.ok(fallback.includes("> span.contents:nth-child(2):last-child > button[data-slot=icon-button]:not(.om-workspace-search-trigger):only-child"));
+  assert.match(css, /minmax\(0, max-content\) 1fr 28px/);
+  assert.match(css, /grid-area: 2 \/ 1 !important;[^}]*min-width: 0[^}]*max-width: 100%[^}]*overflow: hidden/);
 });

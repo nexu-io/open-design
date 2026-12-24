@@ -52,13 +52,15 @@ function reserveTop(scope: string): string {
 export function buildDesktopChromeCss(fullscreen: boolean): string {
   if (fullscreen) return noDrag;
 
-  // Both controls sit inside display:contents tooltip wrappers. Require
-  // the known layout before promoting them into the header grid.
+  // Search replaces the first tooltip with an inline editor. Match exactly
+  // two action slots so an extra control cannot share a grid cell.
   const actions = ".om-app-sidebar-head-actions";
-  const search = ".om-workspace-search-trigger";
-  const toggle = "button[data-slot=icon-button]";
-  const expanded = `:has(${row} ${sidebar} > .om-app-brand + ${actions} ${search})` +
-    `:has(${row} ${actions} ${toggle}):has(${row} ${stage})`;
+  const search = "button[data-slot=button].om-workspace-search-trigger";
+  const toggle = "button[data-slot=icon-button]:not(.om-workspace-search-trigger)";
+  const slots = `${row} ${sidebar} > .om-app-brand:first-child + ${actions}:last-child`;
+  const expanded = `:has(${slots} > span.contents:first-child > ${search}:only-child,
+    ${slots} > .om-sidebar-search:first-child > input)` +
+    `:has(${slots} > span.contents:nth-child(2):last-child > ${toggle}:only-child):has(${row} ${stage})`;
   const compact = `:has(${row} ${collapsed} .om-app-collapsed-bar-left)`;
   const overlay = `:has(${details}, ${portals}, [data-stage-filters][data-stage-pinned],
     ${collapsed}[data-variant=overlay])`;
@@ -94,14 +96,25 @@ export function buildDesktopChromeCss(fullscreen: boolean): string {
     ${inset}${compact} ${row} ${collapsed} {
       padding-left: 84px !important;
     }
+    /* Keep the original action group reachable even if its shape changes. */
+    ${fallback} ${row} ${sidebar} > .om-app-brand {
+      flex-shrink: 1 !important; min-width: 0 !important; overflow: hidden !important;
+    }
     html${twoRows} ${row} ${sidebar} {
       display: grid !important; height: ${2 * rowHeight}px !important;
-      grid-template: repeat(2, ${rowHeight}px) / max-content 1fr 28px !important;
+      grid-template: repeat(2, ${rowHeight}px) / minmax(0, max-content) 1fr 28px !important;
       gap: 0 !important; align-items: center !important;
-      & > ${actions} { display: contents !important; }
-      & > ${actions} ${toggle} { grid-area: 1 / 3 !important; }
-      & > .om-app-brand { grid-area: 2 / 1 !important; }
-      & > ${actions} ${search} { grid-area: 2 / 3 !important; }
+      & > ${actions}, & > ${actions} > span.contents { display: contents !important; }
+      & > ${actions} > span.contents > ${toggle} { grid-area: 1 / 3 !important; }
+      & > .om-app-brand {
+        grid-area: 2 / 1 !important; min-width: 0 !important;
+        max-width: 100% !important; overflow: hidden !important;
+      }
+      & > ${actions} > span.contents > ${search} { grid-area: 2 / 3 !important; }
+      & > ${actions} > .om-sidebar-search {
+        grid-area: 2 / 1 / 3 / 4 !important; width: 100% !important; min-width: 0 !important;
+      }
+      &:has(> ${actions} > .om-sidebar-search)::after { display: none !important; }
       /* Only the two unoccupied grid cells can start window drags. */
       &::before, &::after {
         content: "" !important; height: 100% !important;
