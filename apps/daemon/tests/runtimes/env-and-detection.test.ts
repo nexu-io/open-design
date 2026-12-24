@@ -1167,6 +1167,49 @@ test('a failed --help capability probe is not cached and the next call retries',
   }
 });
 
+fsTest('a failed re-detection after a good OpenCode 2 probe never brings --dir back', async () => {
+  // Reported on PR #10067: a run started fine, then its retry was spawned with
+  // `--dir` because a later failed help probe replaced the good answer.
+  const dir = mkdtempSync(join(tmpdir(), 'od-opencode-capability-regress-'));
+  const previous = agentCapabilities.get('opencode');
+  try {
+    agentCapabilities.delete('opencode');
+    const failHelp = join(dir, 'fail-help');
+    const bin = join(dir, 'opencode');
+    writeFileSync(
+      bin,
+      '#!/bin/sh\n' +
+        'if [ "$1" = "run" ] && [ "$2" = "--help" ]; then\n' +
+        `  if [ -f "${failHelp}" ]; then exit 1; fi\n` +
+        '  echo "  --auto  Auto-approve permissions" >&2\n' +
+        '  exit 0\n' +
+        'fi\n' +
+        'if [ "$1" = "--version" ]; then echo "opencode v2.6.6"; fi\n' +
+        'exit 0\n',
+    );
+    chmodSync(bin, 0o755);
+    const configuredEnv = { OPENCODE_BIN: bin };
+    const argvFor = (capabilities: Awaited<ReturnType<typeof ensureDetectedRuntimeCapabilities>>) =>
+      opencode.buildArgs('design a dashboard', [], [], {}, { cwd: '/projects/p1', capabilities });
+
+    const good = await ensureDetectedRuntimeCapabilities('opencode', configuredEnv);
+    assert.equal(good?.workspaceDir, false);
+    assert.deepEqual(argvFor(good), ['run', '--format', 'json']);
+
+    writeFileSync(failHelp, '');
+    await detectAgents({ opencode: configuredEnv });
+    assert.equal(agentCapabilities.has('opencode'), false);
+
+    const retried = await ensureDetectedRuntimeCapabilities('opencode', configuredEnv);
+    assert.equal(retried, null);
+    assert.deepEqual(argvFor(retried), ['run', '--format', 'json']);
+  } finally {
+    if (previous === undefined) agentCapabilities.delete('opencode');
+    else agentCapabilities.set('opencode', previous);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('MiMo advertises only the --pure capability on its run --help probe', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'od-mimo-capability-'));
   const previous = agentCapabilities.get('mimo');
