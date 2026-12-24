@@ -13,7 +13,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { OutboxEntry } from "@open-design/desktop-core";
 import { assertNoSymlinkPath } from "../os-security/handle-guard.js";
-import { isProcessAlive, withFileLock } from "./file-lock.js";
+import { withFileLock } from "./file-lock.js";
 
 // Checked under BEGIN IMMEDIATE against the actual row, never effect timestamps.
 // Rebinding is a separate edge that requires a newly claimed request ID.
@@ -144,6 +144,22 @@ function makeOwnedProbeDir(dbPath: string): string {
   );
   mkdirSync(probeDir, { mode: 0o700 });
   return probeDir;
+}
+
+function isProcessAlive(pid: number): boolean {
+  if (!Number.isSafeInteger(pid) || pid <= 0) {
+    return false;
+  }
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err: unknown) {
+    const code = (err as NodeJS.ErrnoException | null)?.code;
+    if (code === "EPERM") {
+      return true;
+    }
+    return false;
+  }
 }
 
 function cleanupOrphanedProbeDirs(dbPath: string): void {
