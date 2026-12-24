@@ -8,18 +8,24 @@ import { dirname, join } from "node:path";
 import assert from "node:assert/strict";
 import { bootstrapDesktopShell } from "../dist/main.js";
 import { configureDesktopPaths } from "../dist/startup.js";
-import { attachQuit } from "../dist/quit.js";
+import { attachQuit, requestRestart } from "../dist/quit.js";
 import { attachUpdater, checkForUpdate } from "../dist/updater.js";
 import { loopback } from "./update-source.mjs";
 
-const base = process.env.OD_SMOKE_ROOT;
-assert.ok(base);
-assert.equal(app.getPath("userData"), base);
-const root = configureDesktopPaths(app);
-assert.equal(root, join(base, "unified-v1"));
-const profile = join(root, "profile");
-assert.equal(app.getPath("userData"), profile);
-assert.equal(app.getPath("sessionData"), profile);
+let root, profile;
+try {
+  const base = process.env.OD_SMOKE_ROOT;
+  assert.ok(base);
+  assert.equal(app.getPath("userData"), base);
+  root = configureDesktopPaths(app);
+  assert.equal(root, join(base, "unified-v1"));
+  profile = join(root, "profile");
+  assert.equal(app.getPath("userData"), profile);
+  assert.equal(app.getPath("sessionData"), profile);
+} catch {
+  console.error("Update smoke profile setup failed");
+  app.exit(1);
+}
 const marker = join(root, "installed");
 const old = "1.0.0-beta.9", next = "1.0.0-beta.10";
 const draft = { draftId: "editor", revision: 1, payloadJson: '"saved text"', updatedAtMs: 1234 };
@@ -37,8 +43,50 @@ app.whenReady().then(async () => {
   let stopped = false, disposed = false, installed = false, prompts = 0, decisions = 0;
   Object.assign(child, { pid: 2147483647, kill() { stopped = true; child.emit("exit"); } });
   runtime.appScope.addCleanup(() => { disposed = true; });
-  const quit = attachQuit(win, runtime, { closing: false, children: new Set([child]) });
+  let feedbackDisposals = 0, relaunches = 0;
+  app.relaunch = () => { relaunches++; };
+  app.once("quit", () => {
+    assert.equal(feedbackDisposals, 1);
+    assert.equal(relaunches, 0);
+  });
+  const resumed = Promise.withResolvers();
+  const quit = attachQuit(win, runtime, {
+    closing: false, children: new Set([child]), disposeFeedback() { feedbackDisposals++; },
+  }, { async settle() {}, resume: resumed.resolve });
   const mode = process.argv.at(-1);
+  if (mode === "--interleaved") {
+    const install = async () => { installed = true; };
+    const view = win.webContents;
+    await view.loadURL("data:text/html,<textarea></textarea>");
+    await view.executeJavaScript("document.querySelector('textarea').focus()");
+    await view.insertText("unsent");
+    dialog.showMessageBoxSync = () => { prompts++; return 0; };
+    requestRestart(win);
+    assert.equal(await quit(install), false, "an update cannot override a pending restart");
+    await resumed.promise;
+    assert.equal(prompts, 1);
+    const pending = quit(install);
+    requestRestart(win);
+    assert.equal(await pending, false);
+    assert.equal(prompts, 2);
+    assert.equal(runtime.getState().quit.phase, "Idle");
+    const close = win.close;
+    win.close = () => { throw Error("close failed"); };
+    assert.equal(await quit(install), false);
+    win.close = close;
+    const exit = app.quit;
+    app.quit = () => { throw Error("quit failed"); };
+    requestRestart(win);
+    app.quit = exit;
+    await view.executeJavaScript("document.querySelector('textarea').value = ''");
+    app.once("quit", () => {
+      assert.equal(runtime.getState().quit.reason, "user-quit");
+      assert.equal(installed, false);
+      assert.equal(prompts, 2);
+      console.log("PASS --interleaved veto and exceptions leave ordinary quit free of both actions");
+    });
+    return win.close();
+  }
   if (mode === "--timeout") {
     // The last synchronous allow precedes the deadline. Its ACK microtask
     // lands exactly on the deadline, so the reducer rejects that consent.
@@ -57,7 +105,9 @@ app.whenReady().then(async () => {
       };
       return "";
     };
-    assert.equal(await quit(async () => { installed = true; }), false);
+    const pending = quit(async () => { installed = true; });
+    requestRestart(win);
+    assert.equal(await pending, false);
     assert.equal(runtime.getState().quit.phase, "Idle");
     app.once("quit", () => {
       assert.equal(runtime.getState().quit.reason, "user-quit");
@@ -148,6 +198,7 @@ app.whenReady().then(async () => {
   assert.ok(!installed && !stopped && !win.isDestroyed());
   console.log("PASS WAL failure cancels installation");
   runtime.shellStore.checkpointWal = checkpoint;
+  win.once("close", () => requestRestart(win));
   app.once("quit", () => {
     assert.ok(installed);
     console.log("PASS Electron", process.versions.electron, old, "->", next, "after stop and disposal");

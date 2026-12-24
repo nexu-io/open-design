@@ -49,6 +49,12 @@ export function stopChild(child: UtilityProcess, graceMs: number, expedite?: Abo
   });
 }
 
+const restartRequests = new WeakMap<BrowserWindow, () => void>();
+
+export function requestRestart(win: BrowserWindow): void {
+  if (!win.isDestroyed() && win.isEnabled()) restartRequests.get(win)?.();
+}
+
 export function attachQuit(
   win: BrowserWindow, runtime: DesktopShellRuntime, downloads: Downloads,
   login?: { settle(): Promise<void>; resume(): void },
@@ -79,20 +85,31 @@ export function attachQuit(
   }
 
   let flushUntil = 0;
-  let update: { install(): Promise<void>; finish(installed: boolean): void } | undefined;
-  function cancelUpdate(): void {
-    update?.finish(false);
-    update = undefined;
+  // One window can own only one post-quit action. Late responses from
+  // another dialog must not replace an in-flight or ordinary close.
+  let intent: "restart" | { install(): Promise<void>; finish(installed: boolean): void } | undefined;
+  function clearIntent(): void {
+    if (intent && intent !== "restart") intent.finish(false);
+    intent = undefined;
   }
-  guardClose(win, runtime, until => { flushUntil = until; begin(false); }, () => {
-    cancelUpdate();
+  function resume(): void {
+    clearIntent();
     login?.resume();
-  }, () => !!update);
+  }
+  function canRequest(): boolean {
+    return !closing && !intent && !win.isDestroyed() && getState().quit.phase === "Idle";
+  }
+  restartRequests.set(win, () => {
+    if (!canRequest()) return;
+    intent = "restart";
+    try { app.quit(); } catch { resume(); }
+  });
+  guardClose(win, runtime, until => { flushUntil = until; begin(false); }, resume, () => typeof intent === "object");
 
   function begin(system: boolean, discard = false): void {
     if (getState().quit.phase === "Terminated") return;
     if (system && fast) return;
-    if (system) cancelUpdate();
+    if (system) clearIntent();
     if (system || !closing) {
       fast = system;
       expires = Math.min(expires, now() + (fast ? 3000 : 9000));
@@ -106,7 +123,7 @@ export function attachQuit(
     }
     if (closing) return;
     closing = downloads.closing = true;
-    fireAndLog(shutdown(discard).catch(() => app.exit(1)), "shutdown");
+    fireAndLog(shutdown(discard).catch(() => { clearIntent(); app.exit(1); }), "shutdown");
   }
   win.on("query-session-end", () => begin(true));
   win.on("session-end", () => begin(true));
@@ -123,15 +140,16 @@ export function attachQuit(
   app.on("window-all-closed", allClosed);
   app.on("will-quit", willQuit);
   win.once("closed", () => {
+    restartRequests.delete(win);
     if (closing) return;
-    cancelUpdate();
+    clearIntent();
     powerMonitor.off("shutdown", systemQuit);
     app.off("window-all-closed", allClosed);
     app.off("will-quit", willQuit);
   });
 
   function failed(attempt: number): void {
-    cancelUpdate();
+    clearIntent();
     clearTimeout(deadline);
     expires = Infinity;
     dispatch({ type: "QUIT_FLUSH_FAILED", attempt, monotonicNowMs: now() });
@@ -147,7 +165,7 @@ export function attachQuit(
     } catch { /* Keep the editor open. */ }
     closing = downloads.closing = false;
     if (choice === 1 || choice === 2) begin(false, choice === 2);
-    else login?.resume();
+    else resume();
   }
 
   async function shutdown(discard: boolean): Promise<void> {
@@ -168,6 +186,7 @@ export function attachQuit(
     }
     if (!discard && !ok && interactive && !fast) return failed(attempt);
     const drain = completeStage(runtime, attempt, "flush-drafts").find(effect => effect.type === "DRAIN_IO");
+    downloads.disposeFeedback();
     if (interactive && !win.isDestroyed()) win.destroy();
     const stopping = Promise.allSettled([
       ...Array.from(downloads.children, child => stopChild(child, fast ? 200 : 1500, expedite.signal)),
@@ -181,17 +200,20 @@ export function attachQuit(
     runtime.appScope.dispose("shell_shutdown");
     const terminated = getState().quit.phase === "Terminated";
     let installFailed = false;
-    if (ok && terminated && !fast && install && update) {
+    const restart = intent === "restart" && !install && interactive && !discard;
+    if (ok && terminated && !fast && install && typeof intent === "object") {
+      const update = intent;
       clearTimeout(deadline);
       expires = Infinity;
       try {
         await update.install();
         update.finish(true);
+        intent = undefined;
       } catch {
-        cancelUpdate();
+        clearIntent();
         installFailed = true;
       }
-    } else cancelUpdate();
+    } else clearIntent();
     // Resolve the install decision before waiting for the updater's finally.
     // Ordinary quit also aborts preparations in any retired account window.
     await within(drainUpdates(), 2500);
@@ -201,13 +223,14 @@ export function attachQuit(
     else {
       if (installFailed) dialog.showErrorBox("OpenDesign", app.getLocale().startsWith("zh") ?
         "更新失败，请重新打开应用。" : "Update failed. Please reopen the app.");
+      else if (restart) app.relaunch(app.isPackaged ? { args: [] } : {});
       app.quit();
     }
   }
 
   return install => new Promise(resolve => {
-    if (closing || update || win.isDestroyed() || getState().quit.phase !== "Idle") return resolve(false);
-    update = { install, finish: resolve };
-    try { win.close(); } catch { cancelUpdate(); }
+    if (!canRequest()) return resolve(false);
+    intent = { install, finish: resolve };
+    try { win.close(); } catch { resume(); }
   });
 }

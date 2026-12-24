@@ -10,6 +10,7 @@ import type { DesktopShellRuntime } from "./main.js";
 import { attachDownloads } from "./downloads.js";
 import { attachUpdater } from "./updater.js";
 import { attachQuit } from "./quit.js";
+import { cancelMenuNavigation } from "./menu-navigation.js";
 import { confirmLeave } from "./close.js";
 import { flushStore } from "./shutdown.js";
 import { requestLogin } from "./login-action.js";
@@ -26,7 +27,7 @@ const localPage = (message: string): string => "data:text/html;charset=utf-8," +
 
 export async function openAccountWindows(
   root: string, runtime: DesktopShellRuntime,
-  createWindow: (profile: Session, login: () => void) => { win: BrowserWindow; open: () => void },
+  createWindow: (profile: Session, login: () => void, ready: () => boolean) => { win: BrowserWindow; open: () => void },
 ): Promise<void> {
   const file = new SafeJsonFile({
     filePath: join(root, "studio-profiles.json"), schema, currentReaderVersion: 1, currentWriterVersion: 1,
@@ -74,7 +75,7 @@ export async function openAccountWindows(
   }
 
   function create(profile: Session) {
-    const { win, open } = createWindow(profile, login);
+    const { win, open } = createWindow(profile, login, () => !signingIn && idle());
     const downloads = attachDownloads(win, runtime.manifest.storageOrigins);
     const cancel = (): void => signingIn?.abort();
     app.on("before-quit", cancel);
@@ -92,6 +93,7 @@ export async function openAccountWindows(
     attachUpdater(win, runtime, quitForUpdate);
     function login(): void {
       if (signingIn || !idle() || win.isDestroyed()) return;
+      cancelMenuNavigation(win);
       signingIn = new AbortController();
       fireAndLog(change(signingIn.signal).catch(() => {
         if (!win.isDestroyed() && idle()) dialog.showErrorBox(displayName, zh ?
@@ -135,15 +137,16 @@ export async function openAccountWindows(
         // The local document also keeps quit and recovery available during commit.
         const allow = (event: Electron.Event): void => event.preventDefault();
         if (decision === "discard") win.webContents.once("will-prevent-unload", allow);
+        downloads.closing = true;
         try { await win.loadURL(interim); }
         finally { if (!win.isDestroyed()) win.webContents.off("will-prevent-unload", allow); }
         if (win.isDestroyed()) return;
         if (win.webContents.getURL() !== interim) throw Error("Editor still active");
         retired = true;
+        downloads.disposeFeedback();
         win.webContents.navigationHistory.clear();
         if (!await waitForIdle(win)) return;
         if (effects.some(effect => effect.type === "REVOKE_ACCOUNT_SCOPE")) {
-          downloads.closing = true;
           effects = drained();
         }
         if (effects.some(effect => effect.type === "CLEAR_SESSION_PARTITIONS")) {
@@ -171,6 +174,7 @@ export async function openAccountWindows(
         next.open();
       } catch (error) {
         if (!await waitForIdle(next.win)) return;
+        if (!retired) downloads.closing = false;
         if (!retired && previous) {
           // The old document is intact. Retarget the drain to restore its projection.
           const effects = start(previous);
