@@ -37,14 +37,15 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       - name: Build, scan public outputs and logs, rehearse installation and launch
+        id: verify
         shell: bash
         run: bash packaging/internal/verify.sh ${{ matrix.target }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: Open-Design-internal-test-${{ runner.os == 'macOS' && 'adhoc-内部测试、临时签名' || 'unsigned-内部测试、未签名' }}-${{ matrix.target }}
           path: |
-            out/internal/Open-Design-*.zip
-            installed.png
+            ${{ steps.verify.outputs.archive }}
+            ${{ steps.verify.outputs.screenshot }}
           if-no-files-found: error
           compression-level: 0
           retention-days: 3

@@ -30,20 +30,21 @@ echo '若旧版曾移动或改名、放在外置盘，请停止安装。确认�
 read -r answer && [[ "$answer" == INSTALL ]] || exit 27
 verify() {
   local contents="$1/Contents"
-  [[ -x "$contents/MacOS/Open Design Internal" ]]
-  [[ "$(plutil -extract CFBundleIdentifier raw -o - "$contents/Info.plist")" == io.open-design.desktop.internal ]]
+  local binary="$contents/MacOS/Open Design Internal" file
+  [[ -f "$binary" && -x "$binary" ]] || return 1
+  [[ "$(plutil -extract CFBundleIdentifier raw -o - "$contents/Info.plist")" == io.open-design.desktop.internal ]] || return 1
   for file in internal.cjs package.json dist/electron.js distributions/opendesign.json; do
-    [[ -s "$contents/Resources/app/$file" ]]
+    [[ -f "$contents/Resources/app/$file" && -s "$contents/Resources/app/$file" ]] || return 1
   done
-  codesign --verify --deep --strict "$1"
+  codesign --verify --deep --strict "$1" || return 1
 }
 source_app='payload/Open Design Internal.app'
-verify "$source_app"
+verify "$source_app" || exit 1
 mkdir -p "$HOME/Applications"
 stage=$(mktemp -d "$HOME/Applications/.od-install.XXXXXXXX")
 copy="$stage/Open Design Internal.app"
 ditto "$source_app" "$copy"
-verify "$copy"
+verify "$copy" || exit 1
 # Foundation refuses an existing destination even after a concurrent install.
 osascript -l JavaScript - "$copy" "$destination" <<'JXA'
 ObjC.import('Foundation');

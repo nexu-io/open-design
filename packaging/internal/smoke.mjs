@@ -1,15 +1,17 @@
+import { archivePath, digest, verifiedArchive } from './output.mjs';
 import { scanTree } from './public-scan.mjs';
 import { inventory } from './inventory.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 
 const mac = process.platform === 'darwin';
 const target = process.platform + '-' + process.arch;
-const label = mac ? 'adhoc-内部测试、临时签名' : 'unsigned-内部测试、未签名';
-const archive = resolve('out/internal/Open-Design-internal-test-' + label + '-' + target + '.zip');
+const out = resolve(process.env.OD_INTERNAL_OUT);
+const archive = archivePath(out);
+const expected = digest(archive);
 const cwd = mkdtempSync(join(tmpdir(), 'install [1] '));
 const home = join(cwd, 'test user');
 const base = join(home, mac ? 'Applications' : 'Programs');
@@ -25,8 +27,8 @@ const env = mac ? { HOME: home, PATH: '/usr/bin:/bin:/usr/sbin:/sbin', TMPDIR: c
 if (mac) execFileSync('ditto', ['-x', '-k', archive, cwd]);
 else execFileSync('7z', ['x', archive, '-o' + cwd]);
 
-scanTree(cwd, JSON.parse(readFileSync('out/internal/addresses.json')));
-assert.deepEqual(inventory(cwd), JSON.parse(readFileSync('out/internal/inventory.json')));
+scanTree(cwd, JSON.parse(readFileSync(join(out, 'addresses.json'))));
+assert.deepEqual(inventory(cwd), JSON.parse(readFileSync(join(out, 'inventory.json'))));
 console.log('Extracted installer passed public output scan and inventory check');
 
 function install(input = 'INSTALL\n') {
@@ -64,6 +66,17 @@ renameSync(binary, join(cwd, 'held'));
 assert.notEqual(install(), 0);
 absent();
 renameSync(join(cwd, 'held'), binary);
+if (mac) {
+  const mode = statSync(binary).mode & 0o777;
+  chmodSync(binary, mode & ~0o111);
+  try {
+    assert.notEqual(install(), 0);
+    absent();
+  } finally {
+    chmodSync(binary, mode);
+  }
+  console.log('Rejected non-executable app without reserving the destination');
+}
 const entry = join(payload, mac ? 'Contents/Resources/app/internal.cjs' : 'resources/app/internal.cjs');
 const original = readFileSync(entry);
 writeFileSync(entry, '\n', { flag: 'a' });
@@ -83,9 +96,10 @@ if (mac) {
   execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', '--verbose=2', dest], { stdio: 'inherit' });
   console.log('Installed codesign --verify --deep --strict passed:', target);
 }
-execFileSync(exe, ['--internal-install-smoke'], { env, timeout: 60000, stdio: 'inherit' });
-assert.ok(statSync('installed.png').size > 1024);
-assert.ok(statSync('smoke-profile/unified-v1/profile').isDirectory());
+execFileSync(exe, ['--internal-install-smoke'], { cwd: out, env, timeout: 60000, stdio: 'inherit' });
+const screenshot = join(out, 'installed.png');
+assert.ok(statSync(screenshot).size > 1024);
+assert.ok(statSync(join(out, 'smoke-profile/unified-v1/profile')).isDirectory());
 console.log('Blocked moved legacy, missing binary, damaged entry and repeat install. Launched:', target);
 
 if (!mac) {
@@ -95,3 +109,10 @@ if (!mac) {
   console.log('Uninstalled CI copy:', target);
 }
 assert.equal(readFileSync(join(cwd, 'preserved/version'), 'utf8'), '0.27.4');
+
+scanTree(screenshot);
+const verified = verifiedArchive(out, expected);
+if (process.env.GITHUB_OUTPUT) {
+  appendFileSync(process.env.GITHUB_OUTPUT, `archive=${verified}\nscreenshot=${screenshot}\n`);
+}
+console.log('Verified single installer ZIP, SHA-256', expected);

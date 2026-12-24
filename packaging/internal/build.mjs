@@ -1,3 +1,4 @@
+import { archivePath } from './output.mjs';
 import assert from 'node:assert/strict';
 import { inventory } from './inventory.mjs';
 import { scanTree } from './public-scan.mjs';
@@ -20,9 +21,10 @@ const hashes = {
 };
 if (target !== process.argv[2] || !hashes[target]) throw Error('Unexpected runner architecture');
 const src = import.meta.dirname;
-const out = resolve('out/internal');
+const out = resolve(process.env.OD_INTERNAL_OUT);
 const stage = join(out, 'installer');
-const zip = join(out, 'electron.zip');
+mkdirSync(join(out, 'runtime'));
+const zip = join(out, 'runtime', 'electron.zip');
 const base = 'https://github.com/electron/electron/releases/download/v' + version;
 mkdirSync(stage, { recursive: true });
 run('curl', ['-fLsS', '--retry', '3', '-o', zip, base + '/electron-v' + version + '-' + target + '.zip']);
@@ -58,7 +60,6 @@ if (mac) signBundle(join(root, '..'));
 assert.deepEqual(inventory(payload, true), allowedNative);
 if (!mac) writeFileSync(join(stage, 'files.json'), JSON.stringify(inventory(payload)));
 writeFileSync(join(out, 'inventory.json'), JSON.stringify(inventory(stage)));
-const label = mac ? 'adhoc-内部测试、临时签名' : 'unsigned-内部测试、未签名';
-const archive = join(out, 'Open-Design-internal-test-' + label + '-' + target + '.zip');
+const archive = archivePath(out);
 if (mac) run('ditto', ['-c', '-k', stage, archive]);
 else run('7z', ['a', '-tzip', archive, 'Install.cmd', 'Install.ps1', 'files.json', 'payload'], { cwd: stage });
