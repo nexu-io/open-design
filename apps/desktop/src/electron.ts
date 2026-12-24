@@ -58,7 +58,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
       show: false, width: 1200, height: 800, title: testBuild ? displayName : runtime.manifest.productName,
       webPreferences: {
         session: profile, sandbox: true, contextIsolation: true, nodeIntegration: false,
-        navigateOnDragDrop: false,
+        navigateOnDragDrop: false, spellcheck: process.platform === "darwin",
       },
     });
     installStudioPermissions(win.webContents);

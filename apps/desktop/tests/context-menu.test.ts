@@ -4,7 +4,8 @@ import { registerHooks } from "node:module";
 import { it } from "node:test";
 
 const electron = "data:text/javascript," + encodeURIComponent(`
-  export const app = {}, clipboard = {}, dialog = {}, Menu = {}, shell = {},
+  import { EventEmitter } from "node:events";
+  export const app = new EventEmitter(), clipboard = {}, dialog = {}, Menu = {}, shell = {},
     net = {}, BrowserWindow = {}, session = {};
 `);
 const hooks = registerHooks({
@@ -12,8 +13,8 @@ const hooks = registerHooks({
     return name === "electron" ? { url: electron, shortCircuit: true } : next(name, context);
   },
 });
-const { Menu, shell, clipboard } = await import(electron);
-const { attachContextMenu } = await import("../dist/context-menu.js");
+const { app, Menu, shell, clipboard, dialog } = await import(electron);
+const { attachContextMenu, configureSpelling } = await import("../dist/context-menu.js");
 hooks.deregister();
 
 function fixture(zh = false) {
@@ -21,14 +22,17 @@ function fixture(zh = false) {
   const calls: string[] = [];
   const record = (text: string) => calls.push(text);
   shell.openExternal = async (text: string) => record(text);
-  clipboard.writeText = record;
+  clipboard.writeText = async (text: string) => record(text);
   const view = Object.assign(new EventEmitter(), {
-    mainFrame: {}, getURL: () => source, isDestroyed: () => false,
+    mainFrame: { url: source, detached: false, isDestroyed: () => false },
+    getURL: () => source, isDestroyed: () => false, isCrashed: () => false,
+    undo: () => record("undo"), redo: () => record("redo"), cut: () => record("cut"),
+    copy: () => record("copy"), paste: () => record("paste"), selectAll: () => record("all"),
     replaceMisspelling: record, pasteAndMatchStyle: () => record("plain"),
     session: { spellCheckerEnabled: true, addWordToSpellCheckerDictionary: record },
     downloadURL: record, copyImageAt: (x: number, y: number) => record([x, y].join()),
   });
-  const win = Object.assign(new EventEmitter(), { webContents: view });
+  const win = Object.assign(new EventEmitter(), { webContents: view, isDestroyed: () => false, isEnabled: () => true });
   attachContextMenu(win, zh, ["https://assets.open-design.ai"]);
   function show(input: object, defaultPrevented = false) {
     const actions = new Map<string, () => void>();
@@ -38,7 +42,7 @@ function fixture(zh = false) {
       },
     });
     view.emit("context-menu", { defaultPrevented }, {
-      frame: view.mainFrame, editFlags: {}, linkURL: "", dictionarySuggestions: [], ...input,
+      frame: view.mainFrame, frameURL: source, selectionText: "", editFlags: {}, linkURL: "", dictionarySuggestions: [], ...input,
     });
     return actions;
   }
@@ -69,7 +73,7 @@ it("restricts external actions and rebuilds billing links only for the Studio ma
     assert.ok(!show({ linkURL }).has("Open in Browser"));
   }
   const linkURL = handoff + "?billing=recharge&expectedSession=discard&ticket=discard";
-  assert.ok(!show({ linkURL, frame: {} }).has("Open in Browser"));
+  assert.ok(!show({ linkURL, frame: { url: "about:srcdoc", isDestroyed: () => false }, frameURL: "about:srcdoc" }).has("Open in Browser"));
   const open = show({ linkURL }).get("Open in Browser")!;
   open();
   open();
@@ -93,4 +97,84 @@ it("offers image saving only for eligible download origins and cleans up on clos
   assert.deepEqual(calls, ["8,9", srcURL]);
   win.emit("closed");
   assert.equal(view.listenerCount("context-menu"), 0);
+});
+
+for (const platform of ["darwin", "win32", "linux"]) {
+  it("configures all new spelling sessions on " + platform, t => {
+    t.mock.property(process, "platform", platform);
+    t.after(() => app.removeAllListeners());
+    configureSpelling();
+    for (const partition of ["persist:studio", "transfer", "offline", "login-test"]) {
+      const profile = {
+        partition, spellCheckerEnabled: true, languages: ["en-US"],
+        setSpellCheckerLanguages(languages: string[]) { this.languages = languages; },
+      };
+      app.emit("session-created", profile);
+      assert.equal(profile.spellCheckerEnabled, platform === "darwin");
+      assert.deepEqual(profile.languages, platform === "darwin" ? ["en-US"] : []);
+    }
+  });
+}
+
+it("copies only rebuilt billing URLs and rejects authentication and malformed payment links", () => {
+  const { show, calls } = fixture();
+  const root = "https://open-design.ai";
+  const handoff = root + "/studio/auth/upgrade-handoff";
+  show({ linkURL: handoff + "?billing=recharge&expectedSession=discard&ticket=discard#discard" }).get("Copy Link")!();
+  show({ linkURL: root + "/zh/pricing?plan=pro&code=discard" }).get("Copy Link")!();
+  assert.deepEqual(calls, [handoff + "?billing=recharge&requireAuth=1", root + "/zh/pricing?plan=pro"]);
+  for (const linkURL of [handoff + "?billing=invalid", root + "/pricing?requireAuth=1", root + "/studio/auth/login",
+    root + "/studio/auth/callback?code=discard", root + "/studio/%61uth/login", "https://apps.open-design.ai/auth/login"]) {
+    assert.equal(show({ linkURL }).size, 0);
+  }
+});
+
+it("blocks browser and download actions from child frames and rejects stale callbacks", () => {
+  const { show, view, win, calls } = fixture();
+  const input = { linkURL: "https://example.org/", mediaType: "image", hasImageContents: true,
+    srcURL: "https://assets.open-design.ai/a", isEditable: true, editFlags: { canPaste: true } };
+  assert.equal(show({ ...input, frame: null }).size, 0);
+  assert.equal(show({ ...input, frameURL: "about:blank" }).size, 0);
+  for (const url of ["about:srcdoc", "https://example.org/", view.mainFrame.url]) {
+    const frame = { ...view.mainFrame, url };
+    const actions = show({ ...input, frame, frameURL: url });
+    assert.deepEqual([...actions.keys()], ["Paste", "Paste as Plain Text", "Copy Image", "Copy Link"]);
+    frame.url += "#changed";
+    for (const run of actions.values()) run();
+  }
+  for (const disable of [
+    () => { win.isEnabled = () => false; }, () => { win.isDestroyed = () => true; },
+    () => { view.isCrashed = () => true; }, () => { view.isDestroyed = () => true; },
+    () => { view.mainFrame.detached = true; }, () => { view.mainFrame.isDestroyed = () => true; },
+  ]) {
+    const actions = show(input);
+    assert.equal(actions.size, 6);
+    disable();
+    assert.equal(show(input).size, 0);
+    for (const run of actions.values()) run();
+    win.isEnabled = () => true;
+    win.isDestroyed = view.isDestroyed = view.isCrashed = view.mainFrame.isDestroyed = () => false;
+    view.mainFrame.detached = false;
+  }
+  assert.deepEqual(calls, []);
+});
+
+it("executes each enabled editing command and skips canvas and blank selections", () => {
+  const { show, calls } = fixture();
+  const editFlags = { canUndo: true, canRedo: true, canCut: true, canPaste: true, canSelectAll: true, canCopy: true };
+  for (const run of show({ isEditable: true, editFlags }).values()) run();
+  show({ selectionText: "selected", editFlags }).get("Copy")!();
+  assert.deepEqual(calls, ["undo", "redo", "cut", "copy", "paste", "plain", "all", "copy"]);
+  assert.equal(show({ selectionText: "  ", editFlags }).size, 0);
+  assert.equal(show({ mediaType: "canvas", selectionText: "selected", editFlags }).size, 0);
+});
+
+it("reports browser failures without including the URL or exception", async () => {
+  const { show } = fixture();
+  const errors: string[] = [];
+  dialog.showErrorBox = (_title: string, message: string) => errors.push(message);
+  shell.openExternal = async () => { throw Error("private"); };
+  show({ linkURL: "https://open-design.ai/pricing?plan=plus" }).get("Open in Browser")!();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(errors, ["Could not open the browser. Please visit open-design.ai/pricing."]);
 });
