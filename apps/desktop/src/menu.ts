@@ -1,3 +1,4 @@
+import { displayName } from "./next-identity.js";
 import { dialog, Menu, shell, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
 import { fireAndLog } from "@open-design/desktop-adapters";
 import { signIn } from "./login.js";
@@ -19,16 +20,17 @@ export function installMenu(win: BrowserWindow, zh: boolean, support: MenuItemCo
       // Navigation failures belong to the recovery page after sign-in commits.
       return win.loadURL(studio).catch(() => undefined);
     }).catch(() => {
-      if (!win.isDestroyed()) dialog.showErrorBox("Open Design", zh ? "登录未完成，请重试。" : "Sign-in did not complete. Please try again.");
+      if (!win.isDestroyed()) dialog.showErrorBox(displayName, zh ? "登录未完成，请重试。" : "Sign-in did not complete. Please try again.");
     }).finally(() => { active = false; }), "login");
   }
   const items: MenuItemConstructorOptions[] = [
+    { role: "about", label: zh ? `关于 ${displayName}` : `About ${displayName}` },
     { label: zh ? "在浏览器中登录" : "Sign in with browser", click: login },
     ...support,
   ];
   items.push({ type: "separator" }, { role: "quit" });
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: "Open Design", submenu: items }, { role: "editMenu" }, { role: "windowMenu" },
+    { label: displayName, submenu: items }, { role: "editMenu" }, { role: "windowMenu" },
   ]));
   return login;
 }

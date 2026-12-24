@@ -1,3 +1,4 @@
+import { appId, internalName, displayName } from "./next-identity.js";
 import { attachLinks } from "./deep-links.js";
 import { armStartup } from "./startup.js";
 import { supportMenu } from "./support-menu.js";
@@ -29,7 +30,8 @@ if (app.isPackaged && args.rejectedFlags.length) {
     if (win?.isMinimized()) win.restore();
     win?.focus();
   });
-  const links = attachLinks(args.deepLinks);
+  const testBuild = app.name === internalName;
+  const links = attachLinks(args.deepLinks, testBuild);
   const startup = armStartup(root, app.getVersion());
   const runtime = bootstrapDesktopShell(root, undefined, { startup, route: links.route });
   // Multiple failed child processes still represent a single failed launch.
@@ -46,14 +48,14 @@ if (app.isPackaged && args.rejectedFlags.length) {
     if (code === 0 && !crashedBeforeGui && !runtime.getState().boot.guiReady) startup.restore();
   });
   const safeMode = runtime.getState().boot.safeModeActive;
-  app.setAppUserModelId(runtime.manifest.appId);
+  app.setAppUserModelId(testBuild ? appId : runtime.manifest.appId);
   if (safeMode || runtime.policy.disableHardwareAcceleration) app.disableHardwareAcceleration();
   fireAndLog(app.whenReady().then(() => {
     const profile = session.fromPartition("persist:studio-v1");
     profile.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
     profile.setPermissionCheckHandler(() => false);
     const win = new BrowserWindow({
-      width: 1200, height: 800, title: runtime.manifest.productName,
+      width: 1200, height: 800, title: testBuild ? displayName : runtime.manifest.productName,
       webPreferences: {
         session: profile, sandbox: true, contextIsolation: true, nodeIntegration: false,
         navigateOnDragDrop: false,
