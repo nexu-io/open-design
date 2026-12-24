@@ -108,6 +108,7 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
 
 export function guardClose(
   win: BrowserWindow, runtime: DesktopShellRuntime, onConsent: (until: number) => void, onCancel?: () => void,
+  updating?: () => boolean,
 ): void {
   const view = win.webContents;
   trackEdits(view);
@@ -117,8 +118,9 @@ export function guardClose(
     if (win.isDestroyed() || runtime.getState().quit.phase === "Terminated") return;
     event.preventDefault();
     if (pending || runtime.getState().quit.phase !== "Idle") return;
+    const reason = updating?.() ? "auto-update" : "user-quit";
     const effects = runtime.dispatch({
-      type: "QUIT_REQUESTED", reason: "user-quit", webContentsIds: [webContentsId], monotonicNowMs: now(),
+      type: "QUIT_REQUESTED", reason, webContentsIds: [webContentsId], monotonicNowMs: now(),
     });
     const prompt = effects.find(effect => effect.type === "ASK_WEBCONTENTS_BEFOREUNLOAD");
     if (!prompt) return;
@@ -140,7 +142,7 @@ export function guardClose(
         runtime.dispatch({ type: "BEFOREUNLOAD_TIMEOUT", attempt, monotonicNowMs: started });
         if (decision !== "discard" || runtime.getState().quit.phase !== "Idle") return;
         effects = runtime.dispatch({
-          type: "QUIT_REQUESTED", reason: "user-quit", webContentsIds: [], monotonicNowMs: started,
+          type: "QUIT_REQUESTED", reason, webContentsIds: [], monotonicNowMs: started,
         });
       }
       if (runtime.getState().quit.phase === "FlushDrafts") {

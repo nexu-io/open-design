@@ -56,7 +56,7 @@ export function armStartup(root: string, version: string): { crashes: number; cl
 }
 
 export function initialState(shellVersion: string, crashCountOnDisk: number): KernelState {
-  const initial = createInitialKernelState({ shellVersion });
+  const initial = createInitialKernelState({ shellVersion, currentArch: process.arch === "x64" ? "x64" : "arm64" });
   return dispatchKernel(initial, {
     type: "BOOT_PRE_READY", shellVersion, gpuFingerprintHash: initial.boot.gpuFingerprintHash,
     crashCountOnDisk, monotonicNowMs: Math.round(performance.now()),
