@@ -12,7 +12,7 @@ app.whenReady().then(async () => {
   const win = new BrowserWindow({ show: false });
   const view = win.webContents;
   let approvals = 0, prompts = 0;
-  guardClose(win, runtime, () => { approvals++; });
+  guardClose(win, runtime, () => { approvals++; win.destroy(); });
   dialog.showMessageBoxSync = (_, options) => { prompts++; return options.cancelId; };
   await view.loadURL("data:text/html,<textarea>edited</textarea>");
   await view.executeJavaScript(`window.onbeforeunload = () => {

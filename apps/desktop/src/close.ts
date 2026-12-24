@@ -18,12 +18,88 @@ const observe = `(() => {
   return true;
 })()`;
 
+const now = (): number => Math.round(performance.now());
+const registered = new WeakSet<Electron.WebContents>();
+type Decision = "cancel" | "allow" | "discard";
+
+export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000): Promise<Decision> {
+  const view = win.webContents;
+  return new Promise(resolve => {
+    let settled = false;
+    let vetoed = false;
+    function veto(): void { vetoed = true; }
+    const probe = "od-close://local/" + view.id + "/" + deadline;
+    function navigation(event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>): void {
+      if (event.url !== probe) cancel();
+    }
+    function finish(decision: "cancel" | "allow" | "discard"): void {
+      if (settled) return;
+      const started = now();
+      if (decision === "allow" && started >= deadline) return confirmClose();
+      settled = true;
+      clearTimeout(timer);
+      view.off("did-start-navigation", navigation);
+      view.off("will-prevent-unload", veto);
+      view.off("render-process-gone", confirmClose);
+      win.off("closed", cancel);
+      resolve(decision);
+    }
+    win.once("closed", cancel);
+    function cancel(): void { finish("cancel"); }
+    const timer = setTimeout(confirmClose, Math.max(0, deadline - now()));
+    view.on("did-start-navigation", navigation);
+    view.once("will-prevent-unload", veto);
+    view.once("render-process-gone", confirmClose);
+    function confirmClose(): void {
+      if (settled || win.isDestroyed()) return;
+      clearTimeout(timer);
+      view.off("render-process-gone", confirmClose);
+      const zh = app.getLocale().startsWith("zh");
+      let choice: number;
+      try {
+        choice = dialog.showMessageBoxSync(win, {
+          type: "none", defaultId: 0, cancelId: 0,
+          message: zh ? "可能有未保存的更改。仍要关闭吗？" : "Close and discard any unsaved changes?",
+          buttons: zh ? ["取消", "放弃更改并关闭"] : ["Cancel", "Discard and close"],
+        });
+      } catch { return cancel(); }
+      finish(choice === 1 ? "discard" : "cancel");
+    }
+    async function decide(): Promise<void> {
+      if (view.isCrashed() || view.isLoadingMainFrame()) return confirmClose();
+      if (!registered.has(view)) {
+        const protocol = view.session.protocol;
+        protocol.handle("od-close", () => new Response(null, { status: 204 }));
+        registered.add(view);
+        win.once("closed", () => protocol.unhandle("od-close"));
+      }
+      const frames = view.mainFrame.framesInSubtree;
+      const run = (frame: Electron.WebFrameMain, code: string) => frame === view.mainFrame
+        ? view.executeJavaScriptInIsolatedWorld(1001, [{ code }])
+        : frame.executeJavaScript(code);
+      const ready = await Promise.all(frames.map(frame => run(frame, observe)));
+      if (settled || win.isDestroyed()) return;
+      if (!ready.every(value => value === true) || view.isLoadingMainFrame() || view.isCrashed()) return confirmClose();
+      const decision = Promise.all(frames.map(frame => run(frame, "window.closeDecision")));
+      // Both a veto and the no-content response can reject loadURL. Neither
+      // outcome by itself grants permission to discard the current document.
+      void view.loadURL(probe).catch(() => undefined);
+      const allowed: unknown = await decision;
+      if (settled || win.isDestroyed()) return;
+      const current = view.mainFrame.framesInSubtree;
+      if (vetoed || !Array.isArray(allowed) || !allowed.every(value => value === true) ||
+          frames.length !== current.length || frames.some(frame => !current.includes(frame))) return confirmClose();
+      finish("allow");
+    }
+    setImmediate(() => {
+      if (!settled) void decide().catch(confirmClose);
+    });
+  });
+}
+
 export function guardClose(win: BrowserWindow, runtime: DesktopShellRuntime, onConsent: (until: number) => void): void {
   const view = win.webContents;
   const webContentsId = view.id;
-  const now = (): number => Math.round(performance.now());
-  const protocol = view.session.protocol;
-  let registered = false;
   let pending = false;
   function request(event: Electron.Event): void {
     if (win.isDestroyed() || runtime.getState().quit.phase === "Terminated") return;
@@ -36,23 +112,9 @@ export function guardClose(win: BrowserWindow, runtime: DesktopShellRuntime, onC
     if (!prompt) return;
     const { attempt, consentDeadlineMs } = runtime.getState().quit;
     pending = true;
-    let settled = false;
-    let vetoed = false;
-    function veto(): void { vetoed = true; }
-    const probe = "od-close://local/" + webContentsId + "/" + attempt;
-    function navigation(event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>): void {
-      if (event.url !== probe) cancel();
-    }
-    function finish(decision: "cancel" | "allow" | "discard"): void {
-      if (settled) return;
-      const started = now();
-      if (decision === "allow" && (consentDeadlineMs === null || started >= consentDeadlineMs)) return confirmClose();
-      settled = true;
+    void confirmLeave(win, consentDeadlineMs ?? now()).then(decision => {
       pending = false;
-      clearTimeout(timer);
-      view.off("did-start-navigation", navigation);
-      view.off("will-prevent-unload", veto);
-      view.off("render-process-gone", confirmClose);
+      const started = now();
       const quit = runtime.getState().quit;
       if (quit.phase !== "BeforeUnload" || quit.attempt !== attempt || win.isDestroyed()) return;
       let effects = runtime.dispatch({
@@ -71,53 +133,12 @@ export function guardClose(win: BrowserWindow, runtime: DesktopShellRuntime, onC
       }
       if (runtime.getState().quit.phase === "FlushDrafts") {
         onConsent(flushDeadline(effects, started));
-        win.destroy();
       }
-    }
-    function cancel(): void { finish("cancel"); }
-    const timer = setTimeout(confirmClose, prompt.timeoutMs);
-    view.on("did-start-navigation", navigation);
-    view.once("will-prevent-unload", veto);
-    view.once("render-process-gone", confirmClose);
-    function confirmClose(): void {
-      if (settled || win.isDestroyed() || runtime.getState().quit.phase !== "BeforeUnload") return;
-      clearTimeout(timer);
-      view.off("render-process-gone", confirmClose);
-      const zh = app.getLocale().startsWith("zh");
-      let choice: number;
-      try {
-        choice = dialog.showMessageBoxSync(win, {
-          type: "none", defaultId: 0, cancelId: 0,
-          message: zh ? "可能有未保存的更改。仍要关闭吗？" : "Close and discard any unsaved changes?",
-          buttons: zh ? ["取消", "放弃更改并关闭"] : ["Cancel", "Discard and close"],
-        });
-      } catch { return cancel(); }
-      finish(choice === 1 ? "discard" : "cancel");
-    }
-    async function decide(): Promise<void> {
-      if (view.isCrashed() || view.isLoadingMainFrame() || view.mainFrame.frames.length) return confirmClose();
-      if (!registered) {
-        protocol.handle("od-close", () => new Response(null, { status: 204 }));
-        registered = true;
-      }
-      const ready: unknown = await view.executeJavaScriptInIsolatedWorld(1001, [{ code: observe }]);
-      if (settled || win.isDestroyed()) return;
-      if (ready !== true || view.isLoadingMainFrame() || view.isCrashed()) return confirmClose();
-      const decision = view.executeJavaScriptInIsolatedWorld(1001, [{ code: "window.closeDecision" }]);
-      // Both a veto and the no-content response can reject loadURL. Neither
-      // outcome by itself grants permission to discard the current document.
-      void view.loadURL(probe).catch(() => undefined);
-      const allowed: unknown = await decision;
-      if (settled || win.isDestroyed()) return;
-      if (vetoed || allowed !== true || view.mainFrame.frames.length) return confirmClose();
-      finish("allow");
-    }
-    void decide().catch(confirmClose);
+    });
   }
   win.on("close", request);
   app.on("before-quit", request);
   win.once("closed", () => {
     app.off("before-quit", request);
-    if (registered) protocol.unhandle("od-close");
   });
 }
