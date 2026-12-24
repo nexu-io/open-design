@@ -280,3 +280,33 @@ it("aborts a pending modal when login begins even if Windows disabled its parent
   assert.ok(signal.aborted);
   f.win.emit("closed");
 });
+
+it("aborts an open Studio prompt on SPA exit without suppressing the next session window", { timeout: 5000 }, async () => {
+  const f = setup();
+  let url = "https://open-design.ai/studio/mcp-setup";
+  Object.assign(f.win.webContents, { getURL: () => url });
+  const opened = Promise.withResolvers<AbortSignal>();
+  const done = Promise.withResolvers<void>();
+  dialog.showMessageBox = async (_, { signal }) => {
+    opened.resolve(signal);
+    await new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
+    done.resolve();
+    return { response: 0 };
+  };
+  f.attach();
+  f.win.webContents.emit("did-navigate-in-page", {}, url, true);
+  const signal = await opened.promise;
+  url = "https://open-design.ai/studio/explore";
+  f.win.webContents.emit("did-navigate-in-page", {}, url, true);
+  assert.ok(signal.aborted);
+  await done.promise;
+  await new Promise(resolve => setImmediate(resolve));
+  f.win.emit("closed");
+  const next = Promise.withResolvers<void>();
+  dialog.showMessageBox = async () => { next.resolve(); return { response: 1 }; };
+  f.attach();
+  url = "https://open-design.ai/studio/settings/mcp";
+  f.win.webContents.emit("did-navigate-in-page", {}, url, true);
+  await next.promise;
+  f.win.emit("closed");
+});

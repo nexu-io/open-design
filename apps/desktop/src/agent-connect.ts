@@ -6,6 +6,7 @@ import { agentPaths, recoveryWarning } from "./agent-recovery.js";
 import { findAgent, invocation, runAgent, type Command, type Program } from "./agent-cli.js";
 import { backupPath, endpoint, type Agent } from "./agent-config.js";
 import { changeAgent, inspect, type Action } from "./agent-change.js";
+import { attachAgentIntent, type AgentIntent } from "./agent-intent.js";
 import type { DesktopShellRuntime } from "./main.js";
 
 let busy = false;
@@ -30,31 +31,39 @@ export function attachLocalAgents(
   view.on("did-navigate", navigate);
   win.once("closed", () => { stop(); view.off("did-navigate", navigate); app.off("before-quit", stop); });
 
-  async function click(): Promise<void> {
+  async function click(intent?: AgentIntent): Promise<void> {
     const { phase, activeAccountId, hydrationId } = runtime.getState().session;
     const controller = new AbortController();
     const { signal } = controller;
     let prompting = false;
     function current(): boolean {
       const { session, boot, quit } = runtime.getState();
-      return !signal.aborted && !win.isDestroyed() && (prompting || win.isEnabled()) && ready() && !boot.safeModeActive &&
+      return !signal.aborted && (!intent || confirmed || intent.current()) && !win.isDestroyed() && (prompting || win.isEnabled()) && ready() && !boot.safeModeActive &&
         quit.phase === "Idle" && session.phase !== "Draining" && session.phase === phase &&
         session.activeAccountId === activeAccountId && session.hydrationId === hydrationId;
     }
     if (busy || !current()) return;
     busy = true;
     active = controller;
+    const leave = (_: unknown, _url: string, main: boolean): void => {
+      if (main && intent && !confirmed && !intent.current()) stop();
+    };
+    view.on("did-navigate-in-page", leave);
     const timer = setInterval(() => { if (!current()) stop(); }, 100);
     async function ask(message: string, detail: string, buttons = [zh ? "好" : "OK"]): Promise<number> {
       if (!current()) return 0;
       prompting = true;
       let response: number;
       try {
-        ({ response } = await dialog.showMessageBox(win, {
+        const prompt = dialog.showMessageBox(win, {
           title, message, detail, buttons, noLink: true, defaultId: 0, cancelId: 0, signal,
-        }));
+        });
+        intent?.shown();
+        ({ response } = await prompt);
       } finally { prompting = false; }
-      return current() ? response : 0;
+      if (!current()) return 0;
+      intent?.answered();
+      return response;
     }
     const account = zh ? "连接对本机系统用户生效，与桌面账号无关。登录的是你在浏览器里选的账号。" :
       "This connection belongs to your OS user, independently of the desktop account. Choose your account in the browser.";
@@ -133,10 +142,12 @@ export function attachLocalAgents(
         (backup ? "\n" + backup : "")).catch(() => {});
     } finally {
       clearInterval(timer);
+      view.off("did-navigate-in-page", leave);
       confirmed = false;
       busy = false;
       active = undefined;
     }
   }
-  return [{ label: title, click }];
+  attachAgentIntent(win, runtime, () => !busy && ready(), click);
+  return [{ label: title, click: () => click() }];
 }

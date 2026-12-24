@@ -1,0 +1,162 @@
+// Run with ELECTRON_BIN under Xvfb. Chromium resolves the Studio host to the offline HTTPS fixture.
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { X509Certificate, createHash } from "node:crypto";
+import { once } from "node:events";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { createServer } from "node:https";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+
+if (!process.versions.electron) {
+  const root = mkdtempSync(join(tmpdir(), "agent-intent-"));
+  const key = join(root, "fixture.key");
+  const cert = execFileSync(
+    "openssl",
+    [
+      "req",
+      "-x509",
+      "-nodes",
+      "-newkey",
+      "rsa:2048",
+      "-days",
+      "1",
+      "-keyout",
+      key,
+      "-subj",
+      "/CN=open-design.ai",
+      "-addext",
+      "subjectAltName=DNS:open-design.ai,DNS:other.test",
+    ],
+    { stdio: ["ignore", "pipe", "ignore"] },
+  );
+  const pin = createHash("sha256")
+    .update(new X509Certificate(cert).publicKey.export({ type: "spki", format: "der" }))
+    .digest("base64");
+  const server = createServer({ cert, key: readFileSync(key) }, (req, res) => {
+    if (req.url.endsWith("?fixture=404")) res.statusCode = 404;
+    res.setHeader("Content-Type", "text/html");
+    res.end("<title>Offline Studio</title><body>Studio</body>");
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const dest = "127.0.0.1:" + server.address().port;
+  const child = spawn(
+    process.env.ELECTRON_BIN ?? "electron",
+    [
+      "--no-proxy-server",
+      "--host-resolver-rules=MAP open-design.ai:443 " + dest + ", MAP * ~NOTFOUND",
+      "--ignore-certificate-errors-spki-list=" + pin,
+      fileURLToPath(import.meta.url),
+    ],
+    { stdio: "inherit", env: { ...process.env, OD_SMOKE_ROOT: root }, timeout: 30000 },
+  );
+  const [code] = await once(child, "exit");
+  server.close();
+  assert.equal(code, 0);
+} else {
+  const { app, BrowserWindow, dialog, Menu, session } = await import("electron");
+  const { attachLocalAgents } = await import("../dist/agent-connect.js");
+  assert.ok(process.env.OD_SMOKE_ROOT);
+  app.setPath("userData", process.env.OD_SMOKE_ROOT);
+  app
+    .whenReady()
+    .then(async () => {
+      const profile = session.fromPartition("agent-intent-fixture");
+
+      const win = new BrowserWindow({
+        show: false,
+        webPreferences: {
+          session: profile,
+          sandbox: true,
+          contextIsolation: true,
+          nodeIntegration: false,
+        },
+      });
+      const state = { boot: {}, quit: { phase: "Idle" }, session: { phase: "SignedOut", activeAccountId: null } };
+      const runtime = { dataRootDir: process.env.OD_SMOKE_ROOT, getState: () => state };
+      const menu = Menu.buildFromTemplate(attachLocalAgents(win, false, runtime, () => true));
+      const view = win.webContents;
+      // Observe admission synchronously too, before executable discovery can finish.
+      const { attachAgentIntent } = await import("../dist/agent-intent.js");
+      let admissions = 0;
+      attachAgentIntent(win, { ...runtime }, () => true, async () => { admissions++; });
+      const messages = [];
+      let prompt = Promise.withResolvers();
+      dialog.showMessageBox = async (_, options) => {
+        messages.push(options);
+        prompt.resolve();
+        return { response: 0 };
+      };
+      const studio = "https://open-design.ai/studio/";
+      const { attachStudio } = await import("../dist/studio.js");
+      attachStudio(win, false, () => {});
+      await win.loadURL(studio);
+      const navigate = (path) => view.executeJavaScript(`history.pushState({}, "", ${JSON.stringify(path)})`);
+      await navigate("/studio/settings/mcp");
+      state.session = { phase: "Active", activeAccountId: "fixture" };
+      await navigate("/studio/explore");
+      async function addChild() {
+        const child = once(view, "did-frame-finish-load");
+        await view.executeJavaScript(`void document.body.appendChild(Object.assign(document.createElement("iframe"),
+          { src: "/studio/mcp-setup/claude" }))`);
+        await child;
+        return view.mainFrame.frames[0];
+      }
+      for (const javascript of [
+        'window.open("/studio/mcp-setup/codex")',
+        'top.location.href = "/studio/mcp-setup/codex"',
+      ]) {
+        const frame = await addChild();
+        await frame.executeJavaScript('history.pushState({}, "", "/studio/settings/mcp")');
+        const loaded = once(view, "did-finish-load");
+        await frame.executeJavaScript(`void setTimeout(() => { ${javascript} }, 0)`);
+        await loaded;
+        assert.equal(view.getURL(), studio + "mcp-setup/codex");
+        await navigate("/studio/mcp-setup?host=codex");
+        await navigate("/studio/explore");
+        assert.equal(messages.length, 0);
+      }
+      const recovered = once(view, "did-finish-load");
+      await view.executeJavaScript('void setTimeout(() => location.assign("/studio/settings/mcp?fixture=404"), 0)');
+      await recovered;
+      await win.loadURL(studio);
+      assert.equal(messages.length, 0);
+      assert.equal(admissions, 0);
+      await view.executeJavaScript('history.pushState({}, "", "/studio/mcp-setup/codex?setup=manual")');
+      await prompt.promise;
+      await setImmediate();
+      assert.equal(view.getURL(), studio + "mcp-setup/codex?setup=manual");
+      assert.equal(messages.length, 1);
+      assert.equal(messages[0].defaultId, 0);
+      assert.equal(messages[0].cancelId, 0);
+      assert.equal(
+        await view.executeJavaScript("typeof require + '/' + typeof window.opendesign"),
+        "undefined/undefined",
+      );
+      await navigate("/studio/explore");
+      await win.loadURL(studio + "settings/mcp");
+      assert.equal(messages.length, 1);
+      prompt = Promise.withResolvers();
+      menu.items[0].click();
+      await prompt.promise;
+      assert.equal(messages.length, 2);
+      assert.equal(messages[0].detail, messages[1].detail);
+      await navigate("/studio/explore");
+      const count = admissions;
+      const full = once(view, "did-finish-load");
+      await view.executeJavaScript('void setTimeout(() => location.assign("/studio/settings/mcp"), 0)');
+      await full;
+      assert.equal(admissions, count + 1);
+      assert.equal(messages.length, 2);
+      win.destroy();
+      console.log("PASS offline Studio SPA, subframe, cancellation and native menu");
+      app.exit(0);
+    })
+    .catch((error) => {
+      console.error(error.name, error.stack?.match(/agent-intent-smoke.mjs:(\d+)/)?.[1]);
+      app.exit(1);
+    });
+}
