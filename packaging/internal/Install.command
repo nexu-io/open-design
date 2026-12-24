@@ -68,3 +68,5 @@ fi
 move_exclusive "$copy" "$destination"
 installed=yes
 echo "@DISPLAY@ 已安装到 $destination"
+echo "@DISPLAY@ 和已安装的 Open Design 是两个应用，互不影响。"
+echo "@DISPLAY@ and the installed Open Design are separate apps. Neither affects the other."

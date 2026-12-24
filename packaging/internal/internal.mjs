@@ -48,6 +48,7 @@ async function capture(win) {
 }
 
 app.on('browser-window-created', (_event, win) => {
+  if (process.platform === 'win32') win.setIcon(join(process.resourcesPath, 'icon.png'));
   win.setTitle(title);
   win.on('page-title-updated', event => event.preventDefault());
   const label = win.webContents.insertCSS.bind(win.webContents);
