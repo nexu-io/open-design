@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, lstatSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import { join, posix, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,16 +31,18 @@ interface GuardRuleResult {
 const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 function walkFiles(dir: string, out: string[] = []): string[] {
-  if (!existsSync(dir)) return out;
-  for (const entry of readdirSync(dir)) {
-    if (entry === "node_modules" || entry === "dist" || entry === ".git") continue;
-    const full = join(dir, entry);
-    const st = statSync(full);
-    if (st.isDirectory()) {
-      walkFiles(full, out);
-    } else {
-      out.push(full);
+  const stat = lstatSync(dir, {throwIfNoEntry:false});
+  if (!stat) return out;
+  if (stat.isSymbolicLink()) {
+    flag("F1", rel(dir), "Symlink in guarded tree");
+  } else if (stat.isDirectory()) {
+    for (const entry of readdirSync(dir)) {
+      if (entry === "node_modules" || entry === ".git") continue;
+      if (entry === "dist" && roots.includes(rel(dir))) continue;
+      walkFiles(join(dir, entry), out);
     }
+  } else {
+    out.push(dir);
   }
   return out;
 }
@@ -49,8 +51,8 @@ function rel(absPath: string): string {
   return relative(REPO_ROOT, absPath).replaceAll("\\", "/");
 }
 
-const codeFile = /\.[cm]?[jt]s$/;
-const testFile = /\.test\.[cm]?[jt]s$/;
+const codeFile = /\.[cm]?[jt]sx?$/;
+const testFile = /\.test\.[cm]?[jt]sx?$/;
 const roots = ["packages/bridge-contract", "packages/desktop-core", "packages/desktop-adapters", "apps/desktop"];
 const bands = new Map<string, number>([
   ["os-security", 0], ["redaction", 0], ["storage", 1],
@@ -67,7 +69,7 @@ function flag(rule: string, file: string, message: string) {
   failures.get(rule)!.push({ ruleId, file, message });
 }
 
-function checkEdge(file: string, spec: string) {
+function checkEdge(file: string, spec: string, production: boolean) {
   const deny = (reason: string) => flag("F1", file, reason + " (" + spec + ")");
   const owner = file.split("/").slice(0, 2).join("/");
   const local = spec.startsWith(".");
@@ -79,13 +81,13 @@ function checkEdge(file: string, spec: string) {
   if (dest.startsWith("apps/") && dest !== owner) return deny("Cannot depend on another app");
   if (owner.startsWith("packages/") && dest.startsWith("packages/") && dest !== owner &&
       (roots.indexOf(dest) < 0 || roots.indexOf(dest) >= roots.indexOf(owner))) return deny("Upward dependency");
+  if (!production) return;
+  if (local && target.startsWith(owner + "/tests/")) return deny("Production dependency on test code");
   if (owner === roots[0] && !local && !/^zod(\/|$)/.test(spec)) return deny("Only zod is allowed in T0");
   if (owner === roots[1] && (/^electron(\/|$)/.test(spec) || ((isBuiltin(spec) || isBuiltin("node:" + spec)) && !pureBuiltins.has(spec)))) return deny("T1 must be free of IO");
   const fromSlice = slice.exec(file)?.[1];
-  if (fromSlice && owner === dest && (!local || /\/src\/index\b/.test(target) ||
+  if (fromSlice && owner === dest && (!local || /\/src\/(?:index|reducer\/(?:coordinate-kernel|index))\b/.test(target) ||
       (slice.test(target) && slice.exec(target)?.[1] !== fromSlice))) return deny("Slice dependency");
-  if (owner === roots[2] && file.startsWith(owner + "/src/") && file.split("/").length > 4 &&
-      !bands.has(file.split("/")[3]!)) return deny("Unknown adapter band");
   if (owner === roots[2] && dest === owner) {
     const from = file.split("/")[3]!;
     const to = target.split("/")[3]!;
@@ -118,10 +120,13 @@ function name(node: ts.Node): string | undefined {
   if (ts.isParenthesizedExpression(node)) return name(node.expression);
 }
 
-function inspect(file: string, source: ts.SourceFile) {
+function inspect(file: string, source: ts.SourceFile, compiled: boolean, resolver: ReturnType<API["createModuleResolver"]>) {
   const desktop = /^(packages|apps)\//.test(file);
-  const production = !testFile.test(file);
-  const realTest = /\.real\.test\.[cm]?[jt]s$/.test(file);
+  const harness = /^(packages|apps)\/[^/]+\/tests\//.test(file) && !compiled;
+  const production = desktop ? !harness : !testFile.test(file);
+  const band = /^packages\/desktop-adapters\/src\/([^/]+)\//.exec(file)?.[1];
+  if (band && !bands.has(band)) flag("F1", file, "Unknown adapter band");
+  const realTest = /\.real\.test\.[cm]?[jt]sx?$/.test(file);
   const f2 = (message: string) => flag("F2", file, message);
   const f3 = (message: string) => flag("F3", file, message);
   const auth = file === "packages/desktop-core/src/auth/authorize.ts";
@@ -130,13 +135,18 @@ function inspect(file: string, source: ts.SourceFile) {
   const aliases = new Set(["AuthorizedCall"]);
   const mockObjects = new Set(["mock", "vi", "jest"]);
   function dependency(arg: ts.Node | undefined, exporting = false) {
-    const raw = literal(arg);
-    if (raw === undefined) {
-      if (production) flag("F1", file, "Module specifier must be a literal");
-      return;
+    let raw = arg && constant(arg);
+    if (desktop && production && literal(arg) === undefined) flag("F1", file, "Module specifier must be a literal");
+    if (raw === undefined) return;
+    if (raw.startsWith("#") && desktop) {
+      const dir = posix.dirname(file);
+      const resolved = resolver.resolveModuleName(raw, join(REPO_ROOT, dir)).resolvedModule;
+      if (!resolved) return flag("F1", file, "Unresolved internal alias " + raw);
+      const target = rel(resolved.resolvedFileName).replace(/^((?:packages|apps)\/[^/]+)\/dist\//, "$1/src/");
+      raw = "./" + posix.relative(dir, target);
     }
     const spec = raw.replace(/^node:/, "");
-    if (production && desktop) checkEdge(file, spec);
+    if (desktop) checkEdge(file, spec, production);
     if (production && spec === "sqlite" && (!storage || exporting)) f2("SQLite is private to storage");
     if (spec === "vm" || spec === "wasi") f3("Forbidden module " + spec);
   }
@@ -234,22 +244,37 @@ function scan() {
       if (typeof name === "string") appNames.set(name, "apps/" + app);
     }
   }
+  for (const entry of readdirSync(join(REPO_ROOT, "packages"), {withFileTypes:true})) {
+    const dir = "packages/" + entry.name;
+    if (entry.isDirectory() && entry.name !== "node_modules" && !roots.includes(dir)) flag("F1", dir, "Unexpected package");
+  }
   const api = new API();
   try {
-    for (const dir of ["packages", "apps", "contracts", "plugins/l2a-packs", "scripts", "e2e"]) {
+    const compiled = new Set<string>();
+    for (const root of roots) {
+      const config = join(REPO_ROOT, root, "tsconfig.json");
+      if (existsSync(config)) for (const path of api.parseConfigFile(config).fileNames) compiled.add(rel(path));
+    }
+    using resolver = api.createModuleResolver(api.parseCommandLine(["--module", "nodenext"]).options);
+    for (const dir of ["packages", "apps", "contracts", "plugins/l2a-packs", "scripts", "packaging", ".github/workflows", "e2e"]) {
       for (const path of walkFiles(join(REPO_ROOT, dir))) {
-        if (!codeFile.test(path)) continue;
         const file = rel(path);
-        if (dir === "contracts" || dir === "plugins/l2a-packs") {
+        if (codeFile.test(path) && (dir === "contracts" || dir === "plugins/l2a-packs")) {
           flag("F1", file, "Data-only directory");
           continue;
         }
+        const release = dir === "packaging" || dir === ".github/workflows" || /^(?:apps\/[^/]+\/)?scripts\//.test(file);
+        if (!release && !codeFile.test(path)) continue;
         const text = readFileSync(path, "utf8");
-        if (dir === "scripts" && !testFile.test(file) && /\bCLOUDFLARE_R2_RELEASES_/.test(text)) {
+        if (release && !testFile.test(file) && /\bCLOUDFLARE_R2_RELEASES_/.test(text)) {
           flag("F3", file, "Legacy release secret reference");
         }
+        if (!codeFile.test(path)) continue;
+        // createSourceFile recovers from syntax errors without exposing diagnostics.
+        const result = api.transpileModule(text, {fileName:path, reportDiagnostics:true});
+        for (const error of result.diagnostics ?? []) flag("F1", file, "Syntax: " + error.text);
         using parsed = api.createSourceFile(path, text);
-        inspect(file, parsed.sourceFile);
+        inspect(file, parsed.sourceFile, compiled.has(file), resolver);
         if (file === "packages/bridge-contract/src/errors.ts") checkCatalog(file, parsed.sourceFile);
       }
     }
@@ -272,7 +297,8 @@ function checkQuarantine() {
     if (q.blocksStableRelease === true && q.maxEntries === 3 && Array.isArray(q.entries) &&
         q.entries.length <= 3 && q.entries.every((entry: Record<string, unknown>) =>
           typeof entry.firstQuarantinedAt === "string" && Date.parse(entry.firstQuarantinedAt) <= now &&
-          typeof entry.expiresAt === "string" && Date.parse(entry.expiresAt) > now)) return;
+          typeof entry.expiresAt === "string" && Date.parse(entry.expiresAt) > now &&
+          Date.parse(entry.expiresAt) - Date.parse(entry.firstQuarantinedAt) <= 14 * 86400_000)) return;
   } catch {
     // Missing and malformed files are violations too.
   }
@@ -297,7 +323,8 @@ const RULES: readonly {
         const pkg = JSON.parse(readFileSync(join(REPO_ROOT, file), "utf8"));
         if (!closed(pkg.exports) || !pkg.exports?.["."]) flag("F1", file, "Expected a closed exports map");
       }
-      if (/products\//.test(readFileSync(join(REPO_ROOT, "pnpm-workspace.yaml"), "utf8"))) {
+      const workspace = readFileSync(join(REPO_ROOT, "pnpm-workspace.yaml"), "utf8").replace(/#.*$/gm, "");
+      if (/(?:^|[\s[,])["']?(?:\.\/)?products(?:\/|["'\s,\]]|$)/m.test(workspace)) {
         flag("F1", "pnpm-workspace.yaml", "Exclude products");
       }
       return failures.get("F1") ?? [];
@@ -325,11 +352,6 @@ const RULES: readonly {
     },
     run() {
       checkQuarantine();
-      for (const wf of walkFiles(join(REPO_ROOT, ".github/workflows"))) {
-        if (/\.ya?ml$/.test(wf) && /\bCLOUDFLARE_R2_RELEASES_/.test(readFileSync(wf, "utf8"))) {
-          flag("F3", rel(wf), "Legacy release secret reference");
-        }
-      }
       return failures.get("F3") ?? [];
     },
   },

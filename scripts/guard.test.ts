@@ -45,7 +45,7 @@ it("passes closed exports, fresh quarantine, downward edges, valid entrypoints a
     [shell + "/ipc-transport.ts"]: 'import {ipcMain} from "electron"',
     [core + "/auth/authorize.ts"]: 'declare const AUTHORIZED_BRAND: unique symbol;',
     [shell + "/ok.js"]: 'protocol.handle("app", handler); const env = {MODE:process.env.MODE};',
-    [shell + "/x.test.ts"]: 'import(variable); import "node:sqlite"',
+    "apps/desktop/tests/x.test.ts": 'import(variable); import "node:sqlite"',
     [shell + "/x.real.test.cts"]: 'mock.module("node:path")',
     [quarantine]: JSON.stringify({ ...JSON.parse(read(quarantine)), entries: [{
       firstQuarantinedAt: new Date().toISOString(), expiresAt: new Date(Date.now()+60000).toISOString(),
@@ -126,4 +126,58 @@ it("rejects missing, malformed, overflowing and expired quarantine records", () 
 });
 it("rejects a missing catalog translation", () => {
   assert.ok(guard({[errors]:read(errors).replace(/zh: "[^"]+"/, 'zh: ""')}).includes("F5 " + errors));
+});
+
+const regressions = {
+  F1: {
+    [core + "/p.test.ts"]: 'import "fs"',
+    [core + "/dist/a.ts"]: 'import "fs"',
+    [core + "/a.tsx"]: 'import "node:fs"',
+    [core + "/type.ts"]: 'type S=import("node:fs").Stats',
+    [core + "/edge.ts"]: 'import "../tests/x.js"',
+    [core + "/reducer/boot.ts"]: 'import "./coordinate-kernel.js"',
+    [core + "/reducer/session.ts"]: 'import "./index.js"',
+    [adapters + "/unknown/p.ts"]: 'export const x=1',
+    [adapters + "/storage/edge.ts"]: 'import "#telemetry"',
+    "contracts/x.tsx": "", "plugins/l2a-packs/x.jsx": "",
+    "scripts/error.ts": "const x = ;", "packaging/error.js": "export const = ;",
+    "pnpm-workspace.yaml": 'packages:\n - "products"',
+    "apps/desktop/package.json": '{"exports":{".":"./x.js","./*":"./x.js"}}',
+    [shell + "/other.ts"]: 'import "@demo/other"',
+  },
+};
+for (const [rule, changes] of Object.entries(regressions)) {
+  it(rule + " covers production and alias regressions", () => {
+    const actual = guard({
+      [core + "/index.ts"]: 'import "./p.test.js"',
+      "apps/other/package.json": '{"name":"@demo/other"}',
+      "packages/desktop-adapters/package.json": JSON.stringify({
+        ...JSON.parse(read("packages/desktop-adapters/package.json")), imports: {"#telemetry":"./dist/telemetry/index.js"},
+      }),
+      ...changes,
+    });
+    assert.deepEqual(Object.keys(changes).filter(file => !actual.includes(rule + " " + file)), []);
+  });
+}
+it("rejects an additional package even without imports", () => {
+  assert.ok(guard({"packages/fifth/src/index.ts":""}).includes("F1 packages/fifth"));
+});
+
+it("checks independent quarantine limits against otherwise valid records", () => {
+  const fresh = {firstQuarantinedAt:new Date().toISOString(), expiresAt:new Date(Date.now()+600000).toISOString()};
+  const check = (change: object) => guard({[quarantine]:JSON.stringify({...JSON.parse(read(quarantine)), ...change})});
+  assert.deepEqual(check({entries:Array(3).fill(fresh)}), []);
+  for (const change of [{entries:Array(4).fill(fresh)}, {maxEntries:4}, {blocksStableRelease:false},
+    {entries:[{...fresh, expiresAt:new Date(Date.now()+15*86400000).toISOString()}]},
+    {entries:[{...fresh, firstQuarantinedAt:new Date(Date.now()+300000).toISOString()}]}]) {
+    assert.deepEqual(check(change), ["F3 " + quarantine], JSON.stringify(change));
+  }
+});
+it("checks missing catalog, families, brake exclusions, translations and code independently", () => {
+  const source = read(errors);
+  for (const content of [null, source.replace('"FORBIDDEN"', '"INVALID"'),
+    source.replace(/(BRAKE_EXCLUDED_SUBCODES[^;]+)"network_offline"/, '$1"clock_skew"'),
+    source.replace(/en: "[^"]+"/, 'en: ""'), source.replace('code: "UNAUTHORIZED"', 'code: "FORBIDDEN"')]) {
+    assert.ok(guard({[errors]:content}).includes("F5 " + errors));
+  }
 });
