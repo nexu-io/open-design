@@ -10,7 +10,7 @@ import { fireAndLog, sanitizeProcessArgv } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell, loadDistributionManifest } from "./main.js";
 import { installMenu } from "./menu.js";
 import { attachWindowChrome, windowChromeOptions } from "./window-chrome.js";
-import { attachStudio } from "./studio.js";
+import { attachStudio, installStudioPermissions } from "./studio.js";
 
 const { protocols } = loadDistributionManifest();
 const root = join(app.getPath("userData"), "unified-v1");
@@ -51,8 +51,6 @@ if (app.isPackaged && args.rejectedFlags.length) {
   app.setAppUserModelId(testBuild ? appId : runtime.manifest.appId);
   if (safeMode || runtime.policy.disableHardwareAcceleration) app.disableHardwareAcceleration();
   fireAndLog(app.whenReady().then(() => openAccountWindows(root, runtime, (profile, login) => {
-    profile.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
-    profile.setPermissionCheckHandler(() => false);
     const win = new BrowserWindow({
       ...windowChromeOptions(process.platform),
       show: false, width: 1200, height: 800, title: testBuild ? displayName : runtime.manifest.productName,
@@ -61,6 +59,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
         navigateOnDragDrop: false,
       },
     });
+    installStudioPermissions(win.webContents);
     attachWindowChrome(win, process.platform);
     win.webContents.on("render-process-gone", (_, details) => {
       if (details.reason !== "clean-exit") recordStartupCrash();
