@@ -44,7 +44,7 @@ const resources = join(root, mac ? 'Resources' : 'resources');
 rmSync(join(resources, 'default_app.asar'));
 const appVersion = JSON.parse(readFileSync('apps/desktop/package.json')).version;
 if (mac) run('python3', [join(src, 'identity.py'), root, appVersion, displayName, appId]);
-else run('python', [join(src, 'version-info.py'), join(root, internalName + '.exe'), displayName, appVersion]);
+else run('python', [join(src, 'version-info.py'), join(root, internalName + '.exe'), displayName]);
 const allowedNative = inventory(payload, true);
 const runtime = mac
   ? join(root, 'Frameworks/Electron Framework.framework/Versions/A/Electron Framework')
