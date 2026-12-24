@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { prepareMacUpdate, stageUpdate } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell, loadDistributionManifest } from "../dist/main.js";
 import { appId } from "../dist/next-identity.js";
+import { githubStage } from "./update-github.mjs";
 import { loopback } from "./update-source.mjs";
 
 assert.equal(process.platform, "darwin");
@@ -33,11 +34,14 @@ function launch(bundle, expected, restart) {
   assert.ok(statSync(join(root, restart ? "restart.png" : "installed.png")).size > 1024);
 }
 execFileSync("/usr/bin/ditto", ["-x", "-k", realpathSync(oldZip), root], { env });
-const server = await loopback(readFileSync(newZip), version);
+const bytes = readFileSync(newZip);
+const server = await loopback(bytes, version);
 try {
-  const staged = await stageUpdate(server.source, { version: current, platform: "darwin", arch: process.arch },
+  const local = await stageUpdate(server.source, { version: current, platform: "darwin", arch: process.arch },
     root, new AbortController().signal, () => true);
-  assert.ok(staged, "Expected a newer same-architecture beta");
+  assert.ok(local, "Expected a newer same-architecture beta");
+  await local.dispose();
+  const staged = await githubStage(root, bytes, { version: current, platform: "darwin", arch: process.arch }, version);
   const prepared = await prepareMacUpdate(staged.file, staged.item, installed, current,
     loadDistributionManifest().signing.appleTeamId, appId);
   await staged.dispose();

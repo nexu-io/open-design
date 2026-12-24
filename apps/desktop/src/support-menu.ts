@@ -2,6 +2,7 @@ import { app, dialog, type BrowserWindow, type MenuItemConstructorOptions } from
 import { join } from "node:path";
 import { exportDiagnosticBundle, fireAndLog } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
+import { manualUpdate } from "./updater.js";
 import { inspectNamespace } from "./legacy.js";
 
 export function supportMenu(win: BrowserWindow, zh: boolean, runtime: DesktopShellRuntime): MenuItemConstructorOptions[] {
@@ -62,9 +63,24 @@ export function supportMenu(win: BrowserWindow, zh: boolean, runtime: DesktopShe
     }), "support-menu") };
   }
   return [
-    item(t("检查更新", "Check for updates"), () => dialog.showMessageBox(win, {
-      message: t("内部测试版不自动更新，请装新包", "Internal builds do not update automatically. Install a new package."),
-    })),
+    {
+      label: t("检查更新…", "Check for updates…"),
+      click(entry) {
+        const check = manualUpdate(win);
+        if (!check) {
+          fireAndLog(dialog.showMessageBox(win, {
+            message: t("内部测试版不自动更新，请装新包", "Internal builds do not update automatically. Install a new package."),
+          }), "update-info");
+          return;
+        }
+        entry.enabled = false;
+        entry.label = t("正在检查更新…", "Checking for updates…");
+        fireAndLog(check().finally(() => {
+          entry.label = t("检查更新…", "Check for updates…");
+          entry.enabled = true;
+        }), "manual-update");
+      },
+    },
     item(t("导出诊断信息", "Export diagnostics"), () => save("diagnostics.zip",
       path => exportDiagnosticBundle(path, runtime.getState(), runtime.shellStore),
       t("导出诊断信息（请选择新文件，不覆盖已有文件）", "Export diagnostics to a new file (no overwrite)")), diagnosticError),

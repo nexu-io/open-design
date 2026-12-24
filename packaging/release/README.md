@@ -158,3 +158,106 @@ gh api --method DELETE "repos/$repo/releases/$stale"
 | next-beta-rehearsal | next-signing |
 
 内置 `GITHUB_TOKEN` 的 Release 操作也不会派生普通工作流。发版前若基线有变化，重新检查两个分支的事件和匹配规则。旧版 [updater/config.ts](https://github.com/nexu-io/open-design/blob/9b62052db1238c0566b7087552e494636193cb7a/apps/desktop/src/main/updater/config.ts#L117-L119) 默认从 `https://releases.open-design.ai/<channel>/latest/metadata.json` 取更新地址，可被 `OD_UPDATE_METADATA_URL` 显式覆盖。[updater.ts](https://github.com/nexu-io/open-design/blob/9b62052db1238c0566b7087552e494636193cb7a/apps/desktop/src/main/updater.ts#L823) 读取该地址，默认不查询 GitHub Releases。
+
+## desktop-next-updates
+
+这是独立的更新通道。以下操作均需先获主人及公司相应审批，分开审批密钥、建标签与预发布、灰度范围、替换清单和撤回。禁止开启 shell 跟踪、记录管道内容或打印下载跳转地址。只用获批的发布身份。先在仓库根目录运行 `pnpm typecheck` 构建本地工具，失败就停，不影响线上。
+
+### 范围与版本
+
+- 固定地址为 `https://github.com/nexu-io/open-design/releases/download/desktop-next-updates/`。每个文件只允许一次 302 到 `https://release-assets.githubusercontent.com/`。清单上限 16 KiB，包上限 1 GiB。客户端核对 Ed25519 签名、时间、目标、递增版本、长度和 SHA-256，再核对平台签名。404、离线、过期或校验失败时继续使用原版本，自动检查不弹错误，手动检查提示失败。每次打开应用自动检查一次。
+- 真升级测试用 `1.0.0-beta.999`，永不正式发布，只在隔离账号和本地假 GitHub 用。正式下一版为 `1.0.0-beta.2`。测试结束恢复隔离环境快照，不能把 .999 自动降到 .2。禁止同平台同版本换包。Mac 用 Homebrew OpenSSL 和匹配架构的 Node 跑 `PATH="$(brew --prefix openssl@3)/bin:$PATH" node apps/desktop/tests/update-mac.mjs "$OLD_ZIP" 1.0.0-beta.1 "$TEST_ZIP" 1.0.0-beta.999`，仅影响临时目录，验证草稿和旧包恢复。
+- 复核了 main@9b62052db1 和 next@6689a812a5 的 56 和 4 个工作流。上表之外增加了仅匹配 next-beta-publish 分支的同名工作流。两边都没有 release、create 或匹配本标签的 push。规则 30412919 只禁止更新、删除 desktop-next-v*，本标签创建和删除均未覆盖。保护规则与发布权限须在操作前重新确认。
+- 必须是 prerelease 且 latest=false。旧客户端默认读取上文独立 metadata，main 的 apps/web/src/providers/registry.ts 经 daemon 只取 releases/latest，tools/release/src/metadata/prepare-stable.ts 枚举后排除预发布。仓外下载页若直接列举 releases 仍可看到它，发布前须由官网负责人核对过滤规则。
+
+### 密钥保管与轮换
+
+现有钥匙串条目无需重建。仅首次或获批轮换时，由密钥保管人在 Mac 上选择未用过的服务名，使用 Homebrew OpenSSL 生成独立 Ed25519 PKCS8 PEM，经管道存入登录钥匙串。以下生成示例使用新的服务名，不覆盖旧条目。失败时停止，撤回时停用新条目，保留旧条目至迁移验收。不要单独运行任何私钥管道的前半段。
+
+```bash
+set +x
+set -euo pipefail
+OPENSSL="$(brew --prefix openssl@3)/bin/openssl"
+export KEY_SERVICE=od-next-update-key-v2
+"$OPENSSL" genpkey -algorithm Ed25519 | swift -e '
+import Foundation
+import Security
+let pem = FileHandle.standardInput.readDataToEndOfFile()
+guard !pem.isEmpty else { exit(1) }
+let item: [String: Any] = [
+  kSecClass as String: kSecClassGenericPassword,
+  kSecAttrService as String: ProcessInfo.processInfo.environment["KEY_SERVICE"]!,
+  kSecAttrAccount as String: "heggria",
+  kSecValueData as String: pem.base64EncodedData()
+]
+guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { exit(1) }
+'
+security find-generic-password -s "$KEY_SERVICE" -a heggria -w | base64 -d |
+  "$OPENSSL" pkey -pubout -out replacement-public.pem
+"$OPENSSL" pkey -pubin -in replacement-public.pem -outform DER | shasum -a 256
+```
+
+两人比对公钥指纹，独立 PR 替换客户端公钥和指纹断言。用旧钥签发内含新公钥的过渡版本，保留旧清单直至试点完成。随后将下面签名和续签管道的服务名、公钥文件换成新值，按相同流程签发更高版本。单清单不支持双签，错过过渡版的客户端需线下安装。切换失败时暂停清单，按各自信任的钥匙分发修复包。疑似泄露时立即撤下清单，通过独立可信渠道发新钥安装包。
+
+### 签名和灰度
+
+在 Mac 发布机用以下变量。每个平台分别执行，目标只取 darwin-arm64、darwin-x64、win32-x64，Windows 用已签名的 exe。先独立核实公证或 Authenticode、包内版本、架构和批准的摘要。输出目录必须全新。签名只生成本地副本和清单，失败时弃用该目录。公钥来自已复核构建，不能从下载端取信。
+
+```bash
+set +x
+set -euo pipefail
+repo=nexu-io/open-design
+tag=desktop-next-updates
+url="https://github.com/$repo/releases/download/$tag/"
+target=darwin-arm64
+version=1.0.0-beta.2
+ext=zip
+file="OpenDesign-$version-$target.$ext"
+out="upload-$target-$version"
+tool=packaging/release/update-feed.mjs
+node --input-type=module -e 'import {source} from "./apps/desktop/dist/update-source.js"; process.stdout.write(source.publicKeyPem)' > public.pem
+digest="$(shasum -a 256 "$file" | cut -d ' ' -f1)"
+test "$digest" = "$APPROVED_SHA256"
+security find-generic-password -s od-next-update-key -a heggria -w | base64 -d |
+  node packaging/release/update-feed.mjs sign "$target" "$version" public.pem "$file" 24 "$out"
+```
+
+仅首次创建，APPROVED_SHA 是获批完整提交。该命令会公开标签和预发布。创建错误时停止上传并交发布负责人撤回预发布。后续只复用它。读回确认 prerelease 为 true，latest 仍指向原正式版。
+
+```bash
+previous="$(gh api "repos/$repo/releases/latest" --jq .tag_name)"
+gh release create "$tag" -R "$repo" --target "$APPROVED_SHA" --prerelease --latest=false --title "Desktop Next Updates" --notes "Signed desktop beta update assets"
+test "$(gh release view "$tag" -R "$repo" --json isPrerelease --jq .isPrerelease)" = true
+test "$(gh api "repos/$repo/releases/latest" --jq .tag_name)" = "$previous"
+```
+
+先发不可变包。公开后可被下载，未列入清单前不会触发更新。若已存在，只核对原包，不覆盖。摘要不符时停止，保留原清单。再发清单并用客户端同一下载器核验线上版本、目标、时间窗、签名、大小和批准摘要。verify 只在临时目录下载并清理，不启动安装器。失败时立即按下节撤回。
+
+```bash
+gh release upload "$tag" -R "$repo" "$out/$digest.$ext"
+test "$(gh release download "$tag" -R "$repo" -p "$digest.$ext" -O - | shasum -a 256 | cut -d ' ' -f1)" = "$digest"
+gh release upload "$tag" -R "$repo" "$out/$target.json" --clobber
+node "$tool" verify "$target" "$version" public.pem "$url" "$digest"
+```
+
+灰度只靠分批分发启用公钥的引导包和逐平台上传清单。同平台所有已启用客户端都能收到，不能按账号或百分比分组。先限内部，再按批准名单，最后扩大分发。每轮确认重启、草稿、取消、签名和恢复正常再推进。替换清单有短暂 404 窗口，不能保证原子切换。
+
+### 续签与撤回
+
+发布负责人跟踪每个平台的 notAfterMs，密钥保管人按批准窗口续签。有效期从签署开始计，1 到 336 小时。到期后拒绝下载和安装，保留当前应用和草稿，续签后下次启动或手动检查恢复。是否每周续签由主人决定，下面只给手动命令。使用同一份已核实包，重新确认批准摘要，更新清单并复验，失败时撤回。
+
+```bash
+renew="renew-$target-$(date -u +%Y%m%dT%H%M%SZ)"
+test "$(shasum -a 256 "$file" | cut -d ' ' -f1)" = "$digest"
+security find-generic-password -s od-next-update-key -a heggria -w | base64 -d |
+  node packaging/release/update-feed.mjs sign "$target" "$version" public.pem "$file" 336 "$renew"
+gh release upload "$tag" -R "$repo" "$renew/$target.json" --clobber
+node "$tool" verify "$target" "$version" public.pem "$url" "$digest"
+```
+
+撤回只移除受影响平台清单，不动标签、包或用户数据。发布负责人获批后执行，确认匿名请求返回 404。缓存和已下载副本可能在有效期内继续工作，通知用户选择稍后。恢复时重新上传仍有效的已审清单并执行 verify，或发布更高版本修复，不能降级。
+
+```bash
+gh release delete-asset "$tag" "$target.json" -R "$repo" --yes
+test "$(curl -s -o /dev/null -w '%{http_code}' "$url$target.json")" = 404
+```
