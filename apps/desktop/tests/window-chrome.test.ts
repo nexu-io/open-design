@@ -110,7 +110,9 @@ it("separates campaign dragging from the stretched link and the close button", (
 
 it("gives the promoted navigation row full-height drag gaps outside its buttons", () => {
   const css = buildDesktopChromeCss(false);
-  assert.match(css, /\.om-app-sidebar-head \{\s*gap: 0[^}]*order: 1[^}]*\}\s*&::after \{[^}]*align-self: stretch[^}]*app-region: drag/);
+  const gap = ".om-app-sidebar-head:not(:has(> .om-app-sidebar-head-actions > .om-sidebar-search)) {";
+  assert.ok(css.includes(gap), "the campaign sidebar spacer must not compete with inline search");
+  assert.match(css.split(gap)[1], /^\s*gap: 0[^}]*order: 1[^}]*\}\s*&::after \{[^}]*align-self: stretch[^}]*app-region: drag/);
   assert.doesNotMatch(css, /\.om-stage-top-right-bar \{[^}]*pointer-events: auto/);
   assert.match(css, /\.om-stage-top-right-bar::before,[^{}]*\.om-app-collapsed-bar::before \{ height: 100%/);
 });

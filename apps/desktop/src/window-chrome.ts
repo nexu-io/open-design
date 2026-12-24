@@ -84,8 +84,8 @@ export function buildDesktopChromeCss(fullscreen: boolean): string {
         -webkit-app-region: drag !important;
       }
     }
-    /* Fill the gap between the logo and actions without covering either. */
-    ${promoted}${expanded} ${row} ${sidebar} {
+    /* Inline search replaces the logo and needs the entire flex row. */
+    ${promoted}${expanded} ${row} ${sidebar}:not(:has(> ${actions} > .om-sidebar-search)) {
       gap: 0 !important;
       & > ${actions} { order: 1 !important; }
       &::after {
