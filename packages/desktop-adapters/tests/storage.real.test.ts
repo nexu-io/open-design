@@ -6,13 +6,17 @@ import { describe, it } from "node:test";
 import { coordinateKernel, createInitialKernelState } from "@open-design/desktop-core";
 import {
   HardenedSqliteStore,
+  IncompatibleSqliteSchemaError,
   TelemetryGate,
+  buildWindowsProtocolCommand,
   executeStorageEffects,
   initializeDesktopDataLayout,
   issueScopedFileHandle,
+  parseExternalDeepLink,
   readPinnedHandleBytes,
   redactSensitiveText,
   resolveAccountDbPath,
+  sanitizeProcessArgv,
 } from "@open-design/desktop-adapters";
 
 describe("@open-design/desktop-adapters (real OS disk + node:sqlite, zero mocks)", () => {
@@ -111,6 +115,63 @@ describe("@open-design/desktop-adapters (real OS disk + node:sqlite, zero mocks)
     }
   });
 
+  it("proves CI v(prev) SQLite downgrade compatibility (1.1 -> 1.0) and fail-closed refusal on breaking v2.0", () => {
+    const tempBase = mkdtempSync(join(tmpdir(), "od-next-vprev-"));
+    try {
+      const dbPath = join(tempBase, "account-state.sqlite");
+
+      // Step 1: v1.1 writer writes additive column (minReaderVersion=1, writerVersion=2).
+      const writer11 = HardenedSqliteStore.open(dbPath, {
+        readerVersion: 2,
+        writerVersion: 2,
+        minReaderVersion: 1,
+      });
+      writer11.saveDraft({
+        draftId: "draft_v11",
+        revision: 4,
+        payloadJson: JSON.stringify({ title: "中文画布" }),
+        updatedAtMs: 1_700_000_000_000,
+      });
+      writer11.checkpointWal();
+      writer11.close();
+
+      // Step 2: v(prev) v1.0 reader opens exact same SQLite file cleanly with zero data loss!
+      const reader10 = HardenedSqliteStore.open(dbPath, {
+        readerVersion: 1,
+        writerVersion: 1,
+        minReaderVersion: 1,
+      });
+      assert.equal(reader10.openReport.quarantinedFromPath, null);
+      assert.equal(reader10.openReport.minReaderVersion, 1);
+      assert.equal(reader10.openReport.writerVersion, 2);
+      const readBack = reader10.getDraft("draft_v11");
+      assert.equal(readBack?.revision, 4);
+      assert.equal(readBack?.payloadJson, JSON.stringify({ title: "中文画布" }));
+      reader10.close();
+
+      // Step 3: Breaking v2.0 schema (minReaderVersion=2) refuses v1.0 reader fail-closed WITHOUT quarantining DB.
+      const writer20 = HardenedSqliteStore.open(dbPath, {
+        readerVersion: 2,
+        writerVersion: 3,
+        minReaderVersion: 2,
+      });
+      writer20.close();
+
+      assert.throws(
+        () =>
+          HardenedSqliteStore.open(dbPath, {
+            readerVersion: 1,
+            writerVersion: 1,
+            minReaderVersion: 1,
+          }),
+        IncompatibleSqliteSchemaError,
+      );
+      assert.equal(existsSync(dbPath), true);
+    } finally {
+      rmSync(tempBase, { recursive: true, force: true });
+    }
+  });
+
   it("defeats t0 -> t1 symlink swap TOCTOU with O_NOFOLLOW + (dev, ino) handle pinning", () => {
     const tempBase = mkdtempSync(join(tmpdir(), "od-next-handle-"));
     try {
@@ -140,6 +201,51 @@ describe("@open-design/desktop-adapters (real OS disk + node:sqlite, zero mocks)
     } finally {
       rmSync(tempBase, { recursive: true, force: true });
     }
+  });
+
+  it("enforces Windows `--` protocol terminator and external `od://` untrusted-input boundary", () => {
+    assert.equal(
+      buildWindowsProtocolCommand("C:\\Users\\Alice\\AppData\\Local\\Programs\\Open Design\\Open Design.exe"),
+      '"C:\\Users\\Alice\\AppData\\Local\\Programs\\Open Design\\Open Design.exe" -- "%1"',
+    );
+
+    const sanitized = sanitizeProcessArgv(
+      [
+        "--no-sandbox",
+        "--gpu-launcher=calc.exe",
+        "--",
+        "od://studio/project/p_1",
+        "javascript:alert(1)",
+      ],
+      ["od", "opendesign", "openmotion"],
+    );
+    assert.deepEqual(sanitized.rejectedFlags, ["--no-sandbox", "--gpu-launcher=calc.exe"]);
+    assert.deepEqual(sanitized.deepLinks, ["od://studio/project/p_1"]);
+
+    const normal = parseExternalDeepLink("od://studio/project/p_1", ["od", "opendesign", "openmotion"]);
+    assert.equal(normal.ok, true);
+    if (normal.ok) assert.equal(normal.disposition, "focus-and-route");
+
+    const sensitive = parseExternalDeepLink("od://admin/export-legacy", ["od"]);
+    assert.equal(sensitive.ok, true);
+    if (sensitive.ok) assert.equal(sensitive.disposition, "confirm-ui");
+
+    assert.deepEqual(parseExternalDeepLink("file:///etc/passwd", ["od"]), {
+      ok: false,
+      reason: "scheme_not_allowed",
+    });
+    assert.deepEqual(parseExternalDeepLink("od://studio/../../secret", ["od"]), {
+      ok: false,
+      reason: "path_traversal",
+    });
+    assert.deepEqual(parseExternalDeepLink("od://studio/%2e%2e/%2e%2e/secret", ["od"]), {
+      ok: false,
+      reason: "path_traversal",
+    });
+    assert.deepEqual(parseExternalDeepLink("od://studio/p\r\n--inspect", ["od"]), {
+      ok: false,
+      reason: "control_chars",
+    });
   });
 
   it("redacts file://, POSIX/Win paths, Bearer, GitHub tokens, AWS keys, and JWTs", () => {

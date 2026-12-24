@@ -7,7 +7,7 @@ export interface InvariantViolation {
 
 /**
  * CODEOWNERS-protected invariant oracle checked on EVERY transition of Seeded DST
- * and symbolic regression trace replay.
+ * and symbolic regression trace replay across all (a)-(i) cross-cutting collisions.
  */
 export function checkKernelInvariants(
   prev: Readonly<KernelState>,
@@ -130,6 +130,36 @@ export function checkKernelInvariants(
     violations.push({
       code: "INV_7_COHORT_BRAKE_NOT_TRIPPED",
       message: "Dual-window Cohort-Completion threshold breached without tripping auto-brake",
+    });
+  }
+
+  // INV-8: SafeMode suppresses update feeds and starting new outbox jobs.
+  if (prev.boot.safeModeActive && input.type === "UPDATE_FEED_SEEN" && effects.length > 0) {
+    violations.push({
+      code: "INV_8_SAFEMODE_ALLOWED_UPDATE",
+      message: "SafeMode must suppress UPDATE_FEED_SEEN effects",
+    });
+  }
+  if (
+    prev.boot.safeModeActive &&
+    input.type === "OUTBOX_EVENT" &&
+    input.event.kind === "START" &&
+    next.outbox.entries[input.outboxId] !== prev.outbox.entries[input.outboxId]
+  ) {
+    violations.push({
+      code: "INV_8_SAFEMODE_STARTED_OUTBOX",
+      message: "SafeMode must block starting new outbox jobs",
+    });
+  }
+
+  // INV-9: Cross-arch ARM64 translation migration MUST disable delta updates.
+  if (
+    next.updater.effectiveArch !== next.updater.currentArch &&
+    next.updater.crossArchDeltaAllowed
+  ) {
+    violations.push({
+      code: "INV_9_CROSS_ARCH_DELTA_ALLOWED",
+      message: "Cross-architecture ARM64 migration must forbid delta updates",
     });
   }
 

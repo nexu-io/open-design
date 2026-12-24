@@ -3,10 +3,18 @@ import { basename, dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { OutboxEntry } from "@open-design/desktop-core";
 
+export interface SqliteOpenOptions {
+  readonly readerVersion?: number | undefined;
+  readonly writerVersion?: number | undefined;
+  readonly minReaderVersion?: number | undefined;
+}
+
 export interface SqliteOpenReport {
   readonly dbPath: string;
   readonly journalMode: string;
   readonly quarantinedFromPath: string | null;
+  readonly minReaderVersion: number;
+  readonly writerVersion: number;
 }
 
 export interface PersistedDraftRecord {
@@ -14,6 +22,20 @@ export interface PersistedDraftRecord {
   readonly revision: number;
   readonly payloadJson: string;
   readonly updatedAtMs: number;
+}
+
+export class IncompatibleSqliteSchemaError extends Error {
+  public readonly readerVersion: number;
+  public readonly requiredMinReaderVersion: number;
+
+  public constructor(readerVersion: number, requiredMinReaderVersion: number) {
+    super(
+      `Incompatible SQLite schema: readerVersion=${String(readerVersion)} < minReaderVersion=${String(requiredMinReaderVersion)}`,
+    );
+    this.name = "IncompatibleSqliteSchemaError";
+    this.readerVersion = readerVersion;
+    this.requiredMinReaderVersion = requiredMinReaderVersion;
+  }
 }
 
 function applyHardenedPragmas(db: DatabaseSync): string {
@@ -58,9 +80,19 @@ function quarantineCorruptDb(dbPath: string): string {
   return quarantinedMain;
 }
 
+function readMetaNumber(db: DatabaseSync, key: string): number | null {
+  const row = db
+    .prepare("SELECT value FROM schema_meta WHERE key = ?")
+    .get(key) as { value?: string } | undefined;
+  if (row?.value === undefined) return null;
+  const parsed = Number(row.value);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
 /**
  * Band 1 (storage): Only module in the repository allowed to import `node:sqlite` (enforced by guard.ts F2).
- * NEVER imports Band 2 (`telemetry/`); returns structured SqliteOpenReport for caller reporting.
+ * Supports (minReaderVersion, writerVersion) downgrade safety and lossless quarantine-<ts>/ recovery.
+ * NEVER imports Band 2 (`telemetry/`).
  */
 export class HardenedSqliteStore {
   private readonly db: DatabaseSync;
@@ -71,7 +103,11 @@ export class HardenedSqliteStore {
     this.openReport = openReport;
   }
 
-  public static open(dbPath: string): HardenedSqliteStore {
+  public static open(dbPath: string, options?: SqliteOpenOptions): HardenedSqliteStore {
+    const readerVersion = options?.readerVersion ?? 1;
+    const writerVersion = options?.writerVersion ?? 1;
+    const minReaderVersion = options?.minReaderVersion ?? 1;
+
     mkdirSync(dirname(dbPath), { recursive: true });
     let quarantinedFromPath: string | null = null;
     let db: DatabaseSync;
@@ -90,6 +126,10 @@ export class HardenedSqliteStore {
 
     const journalMode = applyHardenedPragmas(db);
     db.exec(`
+      CREATE TABLE IF NOT EXISTS schema_meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS outbox_entries (
         outbox_id TEXT PRIMARY KEY,
         account_id TEXT NOT NULL,
@@ -114,10 +154,40 @@ export class HardenedSqliteStore {
       );
     `);
 
+    const existingMinReader = readMetaNumber(db, "min_reader_version");
+    const existingWriter = readMetaNumber(db, "writer_version");
+
+    if (existingMinReader !== null && readerVersion < existingMinReader) {
+      db.close();
+      throw new IncompatibleSqliteSchemaError(readerVersion, existingMinReader);
+    }
+
+    const effectiveMinReader = Math.max(existingMinReader ?? minReaderVersion, minReaderVersion);
+    const effectiveWriter = Math.max(existingWriter ?? writerVersion, writerVersion);
+
+    db.prepare(
+      `INSERT INTO schema_meta (key, value) VALUES (?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    ).run("min_reader_version", String(effectiveMinReader));
+    db.prepare(
+      `INSERT INTO schema_meta (key, value) VALUES (?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    ).run("writer_version", String(effectiveWriter));
+
+    // Additive forward-compatible column for writerVersion >= 2 (v(prev) v1 reader safely ignores it).
+    if (writerVersion >= 2) {
+      const cols = db.prepare("PRAGMA table_info(canvas_drafts);").all() as { name?: string }[];
+      if (!cols.some((col) => col.name === "metadata_json")) {
+        db.exec("ALTER TABLE canvas_drafts ADD COLUMN metadata_json TEXT NOT NULL DEFAULT '{}';");
+      }
+    }
+
     return new HardenedSqliteStore(db, {
       dbPath,
       journalMode,
       quarantinedFromPath,
+      minReaderVersion: effectiveMinReader,
+      writerVersion: effectiveWriter,
     });
   }
 
