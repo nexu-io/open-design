@@ -4,18 +4,24 @@ import { it } from "node:test";
 import { attachAgentIntent, isAgentIntent } from "../dist/agent-intent.js";
 
 const root = "https://open-design.ai/studio/";
+const live = root + "mcp/";
 const setup = root + "mcp-setup";
 const settings = root + "settings/mcp";
 
 it("accepts only literal Studio MCP routes and recognized client hints", () => {
-  for (const url of [settings, setup, setup + "/codex?setup=manual", setup + "/claude",
+  for (const url of [live, live + "?host=codex", live + "#x",
+    settings, settings + "/", setup, setup + "/", setup + "/codex?setup=manual", setup + "/claude",
     setup + "?host=codex", settings + "?host=claude#help"]) assert.ok(isAgentIntent(url), url);
   for (const url of [
     "http://open-design.ai/studio/mcp-setup", "https://apps.open-design.ai/studio/mcp-setup",
     "https://open-design.ai.example/studio/settings/mcp", "https://u:p@open-design.ai/studio/mcp-setup",
     "https://open-design.ai:443/studio/mcp-setup", "https://open-design.ai:8080/studio/mcp-setup",
     "https://open-design.ai@somewhere.test/studio/mcp-setup", "https://open-design.ai/mcp-setup",
-    settings + "/", setup + "/cursor", setup + "/codex/other", setup + "/%63odex", setup + "/../mcp-setup",
+    root + "mcp", root + "mcp?host=codex", live + "x", live + "/", live + "../settings",
+    "https://other.test/studio/mcp/", "https://open-design.ai:443/studio/mcp/",
+    "https://open-design.ai:8080/studio/mcp/", "https://u:p@open-design.ai/studio/mcp/",
+    live + "?host=other", live + "?host=codex&client=claude",
+    settings + "//", setup + "//", setup + "/codex/", setup + "/cursor", setup + "/codex/other", setup + "/%63odex", setup + "/../mcp-setup",
     settings + "/codex", setup + "?host=other", setup + "?client=custom", setup + "?host=claude&host=codex",
     setup + "/claude?host=codex", setup + "?CLIENT=evil", settings + "?Host=claude",
     root + "explore#/studio/mcp-setup", root + "mcp-setup%2fcodex", root + "unknown",
