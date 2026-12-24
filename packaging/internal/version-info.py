@@ -1,8 +1,9 @@
-"""Set the two Explorer display strings in the pinned Windows Electron executable."""
+"""Set Explorer display strings and icons in the pinned Windows Electron executable."""
 from ctypes import WINFUNCTYPE, WinDLL, WinError, get_last_error, create_string_buffer, string_at
 from ctypes.wintypes import BOOL, DWORD, HANDLE, LPCWSTR, LPVOID, WORD
 from struct import pack, unpack_from
 import sys
+from windows_icons import GROUP, ICON, resources
 
 path, display = sys.argv[1:]
 kernel = WinDLL("kernel32", use_last_error=True)
@@ -62,7 +63,20 @@ resource = api("FindResourceW", HANDLE, HANDLE, LPVOID, LPVOID)(module, 1, 16)
 loaded = api("LoadResource", HANDLE, HANDLE, HANDLE)(module, resource)
 size = api("SizeofResource", DWORD, HANDLE, HANDLE)(module, resource)
 raw = string_at(api("LockResource", LPVOID, HANDLE)(loaded), size)
+# Replace the existing group under its original ID and language. Windows
+# uses the first group for Explorer and shortcuts with icon index zero.
+groups = []
+name_callback = WINFUNCTYPE(BOOL, HANDLE, LPVOID, LPVOID, LPVOID)
+collect_name = name_callback(lambda _h, _t, name, _p: groups.append(name) or True)
+api("EnumResourceNamesW", BOOL, HANDLE, LPVOID, name_callback, LPVOID)(module, GROUP, collect_name, None)
+group_id, = groups
+if group_id > 65535:
+    raise ValueError("Expected a numeric Electron icon group")
+languages.clear()
+api("EnumResourceLanguagesW", BOOL, HANDLE, LPVOID, LPVOID, callback, LPVOID)(module, GROUP, group_id, collect, None)
+icon_lang, = languages
 api("FreeLibrary", BOOL, HANDLE)(module)
+group, images = resources()
 changed = set()
 info = rename_strings(raw, changed)
 if changed != {"FileDescription", "ProductName"}:
@@ -70,8 +84,11 @@ if changed != {"FileDescription", "ProductName"}:
 update = api("BeginUpdateResourceW", HANDLE, LPCWSTR, BOOL)(path, False)
 finish = api("EndUpdateResourceW", BOOL, HANDLE, BOOL)
 try:
-    api("UpdateResourceW", BOOL, HANDLE, LPVOID, LPVOID, WORD, LPVOID, DWORD)(
-        update, 16, 1, lang, create_string_buffer(info), len(info))
+    write = api("UpdateResourceW", BOOL, HANDLE, LPVOID, LPVOID, WORD, LPVOID, DWORD)
+    write(update, 16, 1, lang, create_string_buffer(info), len(info))
+    for number, image in images.items():
+        write(update, ICON, number, icon_lang, create_string_buffer(image), len(image))
+    write(update, GROUP, group_id, icon_lang, create_string_buffer(group), len(group))
 except Exception:
     finish(update, True)
     raise
