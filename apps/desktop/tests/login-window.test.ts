@@ -215,6 +215,8 @@ it("blocks Apple authorization with same-email guidance for links, redirects and
     assert.match(a.messages[0], /same Apple email|Apple 用户请输入同一个邮箱/);
     if (event !== "popup") {
       assert.match(a.messages[0], /If you chose Hide My Email, this beta can't open that account yet\. Using a different email creates a new account\.$/);
+    } else {
+      assert.match(a.messages[0], /\n\n当时选了「隐藏邮件地址」的，这一版还进不了原来的账号；换别的邮箱会新建一个账号。$/);
     }
     assert.deepEqual(a.child.urls, [studio + "auth/login", studio + "auth/login"]);
     assert.ok(!allowLoginResource(url));
