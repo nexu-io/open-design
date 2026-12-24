@@ -84,8 +84,17 @@ export function reduceOutboxSlice(
       });
     }
 
-    case "UPLOAD_COMMIT_202": {
+    case "UPLOAD_COMMIT_STARTED": {
       if (existing === undefined || existing.phase !== "UPLOADING" || existing.uploadId === null) {
+        return [state, []];
+      }
+      return withEntry(state, { ...existing, phase: "COMMITTING" });
+    }
+
+    case "UPLOAD_COMMIT_202": {
+      // Older traces recorded only the response, without the request boundary.
+      if (!existing || existing.uploadId === null ||
+          (existing.phase !== "UPLOADING" && existing.phase !== "COMMITTING")) {
         return [state, []];
       }
       return withEntry(state, {
