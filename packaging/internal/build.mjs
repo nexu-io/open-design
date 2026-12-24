@@ -1,0 +1,46 @@
+import { execFileSync as run } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { copyFileSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const platform = process.platform;
+const mac = platform === 'darwin';
+const target = platform + '-' + process.arch;
+const version = '46.0.0-beta.7';
+const hashes = {
+  'darwin-arm64': '1d5387fb3c44ebaaffce0093de20c58e68265898adaf80ea3f430bfca32f7f90',
+  'darwin-x64': '8512dde2f9325be40c5a73de25cdf6294b54f2a4b76f4d46f99665a66764c196',
+  'win32-x64': 'e677d1fa5545792c55f8c9a2afddcdf185e53391f8756df00caa6541315f5649',
+};
+if (target !== process.argv[2] || !hashes[target]) throw Error('Unexpected runner architecture');
+const src = import.meta.dirname;
+const out = resolve('out/internal');
+const stage = join(out, 'installer');
+const zip = join(out, 'electron.zip');
+const base = 'https://github.com/electron/electron/releases/download/v' + version;
+mkdirSync(stage, { recursive: true });
+run('curl', ['-fLsS', '--retry', '3', '-o', zip, base + '/electron-v' + version + '-' + target + '.zip']);
+if (createHash('sha256').update(readFileSync(zip)).digest('hex') !== hashes[target]) {
+  throw Error('Electron checksum mismatch');
+}
+const payload = join(stage, 'payload');
+mkdirSync(payload);
+if (mac) run('ditto', ['-x', '-k', zip, payload]);
+else run('tar', ['-xf', zip, '-C', payload]);
+const root = mac ? join(payload, 'Open Design Internal.app', 'Contents') : payload;
+if (mac) renameSync(join(payload, 'Electron.app'), join(root, '..'));
+else renameSync(join(root, 'electron.exe'), join(root, 'Open Design Internal.exe'));
+const resources = join(root, mac ? 'Resources' : 'resources');
+rmSync(join(resources, 'default_app.asar'));
+const app = join(resources, 'app');
+mkdirSync(app);
+writeFileSync(join(app, 'package.json'), JSON.stringify({
+  name: 'open-design-internal', productName: 'Open Design Internal',
+  version: '1.0.0-alpha.0', main: 'internal.cjs',
+}));
+copyFileSync(join(src, 'internal.cjs'), join(app, 'internal.cjs'));
+copyFileSync(join(src, mac ? 'Install.command' : 'Install.ps1'), join(stage, mac ? 'Install.command' : 'Install.ps1'));
+if (!mac) copyFileSync(join(src, 'Install.cmd'), join(stage, 'Install.cmd'));
+const archive = join(out, 'Open-Design-内部测试、未签名-' + target + '.zip');
+if (mac) run('ditto', ['-c', '-k', stage, archive]);
+else run('tar', ['-a', '-cf', archive, '-C', stage, 'Install.cmd', 'Install.ps1', 'payload']);
