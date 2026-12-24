@@ -54,6 +54,11 @@ interface Entry {
   base64: string;
 }
 
+function safeName(name: string): boolean {
+  return !!name && !name.startsWith(".") && !/[\\/:*?"<>|\u0000-\u001f\ufffd]|[ .]$/.test(name) &&
+    !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(name);
+}
+
 function collect(root: string): Entry[] {
   const entries: Entry[] = [];
   let remaining = 32 * MiB;
@@ -66,7 +71,7 @@ function collect(root: string): Entry[] {
         if (--budget < 0) throw new Error("Entry limit");
         const name = item.name;
         if (name.startsWith(".")) continue;
-        if (/[\\/:*?"<>|\u0000-\u001f\ufffd]|[ .]$/.test(name)) throw new Error("Unsafe name");
+        if (!safeName(name)) throw new Error("Unsafe name");
         const path = join(folder, name);
         if (item.isDirectory()) walk(path, prefix + name + "/", depth + 1);
         else {
@@ -88,12 +93,29 @@ export interface OfflinePackage {
   readonly sha256: string;
 }
 
+const supported = /^0\.27\.(0|[1-9]\d*)$/;
+
 export function verifyOffline(bytes: Buffer, expectedSha256: string): boolean {
-  if (digest(bytes) !== expectedSha256) return false;
+  if (bytes.length > 64 * MiB || digest(bytes) !== expectedSha256) return false;
   try {
-    const bundle = JSON.parse(bytes.toString("utf8"));
-    return bundle.format === "od-project-v1" && Array.isArray(bundle.files) &&
-      bundle.files.every((entry: Entry) => digest(Buffer.from(entry.base64, "base64")) === entry.sha256);
+    const { format, version, project, files } = JSON.parse(bytes.toString("utf8"));
+    if (format !== "od-project-v1" || typeof version !== "string" || !supported.test(version) ||
+        typeof project.id !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(project.id) ||
+        typeof project.name !== "string" || !project.name.trim() || project.name.length > 1024 ||
+        project.external !== false || !Array.isArray(files) || files.length > 4096) return false;
+    const paths = new Set<string>();
+    let remaining = 32 * MiB;
+    for (const entry of files) {
+      const parts = entry.path.split("/");
+      const path = entry.path.normalize("NFC").toLowerCase();
+      if (parts.length > 33 || !parts.every(safeName) || paths.has(path)) return false;
+      paths.add(path);
+      const content = Buffer.from(entry.base64, "base64");
+      remaining -= content.length;
+      if (remaining < 0 || content.length > 16 * MiB || content.toString("base64") !== entry.base64 ||
+          digest(content) !== entry.sha256) return false;
+    }
+    return true;
   } catch {
     return false;
   }
@@ -108,7 +130,7 @@ export interface LegacyView {
 // Internal host only. The host supplies a canonical product root and version
 // from install detection. No receipt, environment override or renderer paths.
 export function openLegacy027(productRoot: string, namespace: string, version: string): LegacyView {
-  if (!/^0\.27\.(0|[1-9]\d*)$/.test(version)) throw new Error("Unsupported legacy version");
+  if (typeof version !== "string" || !supported.test(version)) throw new Error("Unsupported legacy version");
   if (!["release-stable", "release-stable-intel", "release-stable-win"].includes(namespace)) {
     throw new Error("Unknown namespace");
   }
@@ -136,6 +158,7 @@ export function openLegacy027(productRoot: string, namespace: string, version: s
       const bytes = encode();
       const sha256 = digest(bytes);
       if (digest(encode()) !== sha256) throw new Error("Changed project");
+      if (!verifyOffline(bytes, sha256)) throw new Error("Invalid offline package");
       check();
       return { bytes, sha256 };
     },

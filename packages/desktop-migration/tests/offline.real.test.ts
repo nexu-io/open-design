@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
-  mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync,
+  linkSync, mkdirSync, mkdtempSync, symlinkSync, truncateSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync,
 } from "node:fs";
 import { devNull, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -64,3 +64,77 @@ for (const ns of ["release-stable", "release-stable-intel", "release-stable-win"
     assert.equal(verifyOffline(Buffer.concat([pkg.bytes, Buffer.of(0)]), pkg.sha256), false);
   });
 }
+
+test("reject unsupported versions and receipt-derived namespaces", t => {
+  const f = fixture(t);
+  const before = f.hash();
+  for (const version of ["", "0.28.0", "0.27.x", "1.0.0"]) {
+    assert.throws(() => openLegacy027(f.product, "release-stable-win", version), /Unsupported/);
+  }
+  assert.throws(() => openLegacy027(f.product, "../user-data", "0.27.4"), /namespace/);
+  assert.equal(f.hash(), before);
+});
+
+for (const [reason, setup] of Object.entries({
+  corrupt: (db: string) => truncateSync(db, 200),
+  future: (db: string) => sql(db, "PRAGMA user_version=42"),
+  journal: (db: string) => writeFileSync(db + "-journal", "busy"),
+  wal: (db: string) => writeFileSync(db + "-wal", "pending"),
+  metadata: (db: string) => sql(db, "UPDATE projects SET metadata_json='{'"),
+  traversal: (db: string) => sql(db, "UPDATE projects SET id='../outside' WHERE id='p-1'"),
+  view: (db: string) => sql(db, "ALTER TABLE projects RENAME TO old; CREATE VIEW projects AS SELECT * FROM old"),
+})) {
+  test("reject " + reason + " without changing any original bytes", t => {
+    const f = fixture(t);
+    setup(f.db);
+    const before = f.hash();
+    assert.throws(f.open, /Invalid|Uncheckpointed/);
+    assert.equal(f.hash(), before);
+  });
+}
+
+function sql(db: string, query: string) {
+  return execFileSync("sqlite3", ["-batch", "-init", devNull, db, query], { encoding: "utf8" });
+}
+
+test("match the old query and refuse a stale catalog after listing", t => {
+  const f = fixture(t);
+  const view = f.open();
+  assert.deepEqual(view.projects.map(p => p.id + "|" + p.name).sort(),
+    sql(f.db, "SELECT id,name FROM projects ORDER BY id").trim().split(/\r?\n/));
+  sql(f.db, "UPDATE projects SET name='changed'");
+  assert.throws(() => view.exportProject("p-1"), /Changed catalog/);
+});
+
+test("bound sparse file and database reads before allocation", t => {
+  const f = fixture(t);
+  const file = join(f.folder, "large.bin");
+  writeFileSync(file, "");
+  truncateSync(file, 2 ** 32);
+  assert.throws(() => f.open().exportProject("p-1"), /Size limit/);
+  truncateSync(f.db, 2 ** 32);
+  assert.throws(f.open, /Size limit/);
+});
+
+test("reject links, alias roots and non-members", t => {
+  const f = fixture(t);
+  const view = f.open();
+  assert.throws(() => view.exportProject("../user-data"), /Unavailable/);
+  const alias = join(f.base, "alias");
+  symlinkSync(f.product, alias, "junction");
+  assert.throws(() => openLegacy027(alias, "release-stable-win", "0.27.4"), /Unsafe/);
+  symlinkSync(f.data, join(f.folder, "redirect"), "junction");
+  assert.throws(() => view.exportProject("p-1"), /Unsafe/);
+  linkSync(f.db, join(f.base, "other"));
+  assert.throws(f.open, /Unsafe/);
+});
+
+test("verify structure and individual hashes even with a recomputed envelope hash", t => {
+  const pkg = fixture(t).open().exportProject("p-1");
+  for (const patch of [{ path: "../bad" }, { base64: "AAAA" }, { sha256: "" }, { path: "NUL.txt" }]) {
+    const bundle = JSON.parse(pkg.bytes.toString());
+    Object.assign(bundle.files[0], patch);
+    const bytes = Buffer.from(JSON.stringify(bundle));
+    assert.equal(verifyOffline(bytes, createHash("sha256").update(bytes).digest("hex")), false);
+  }
+});
