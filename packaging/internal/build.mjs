@@ -1,3 +1,4 @@
+import { checkAddition } from './check.mjs';
 import { stage as stageShell } from './stage.mjs';
 import { execFileSync as run } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -39,6 +40,8 @@ stageShell(resolve(process.argv[3] ?? '.'), app, version);
 copyFileSync(join(src, 'internal.cjs'), join(app, 'internal.cjs'));
 copyFileSync(join(src, mac ? 'Install.command' : 'Install.ps1'), join(stage, mac ? 'Install.command' : 'Install.ps1'));
 if (!mac) copyFileSync(join(src, 'Install.cmd'), join(stage, 'Install.cmd'));
+checkAddition(app);
+for (const file of mac ? ['Install.command'] : ['Install.cmd', 'Install.ps1']) checkAddition(join(stage, file));
 const archive = join(out, 'Open-Design-内部测试、未签名-' + target + '.zip');
 if (mac) run('ditto', ['-c', '-k', stage, archive]);
 else run('7z', ['a', '-tzip', archive, 'Install.cmd', 'Install.ps1', 'payload'], { cwd: stage });

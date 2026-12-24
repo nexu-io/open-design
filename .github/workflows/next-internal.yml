@@ -56,6 +56,7 @@ jobs:
           pnpm install --frozen-lockfile --ignore-scripts
           pnpm run build
           pnpm run guard -- --json
+      - run: node --test packaging/internal/check.test.mjs
       - name: Build unsigned internal installer
         run: node packaging/internal/build.mjs ${{ matrix.target }} ${{ steps.preview.outcome == 'success' && '.tmp/shell' || '.' }}
       - name: Rehearse overwrite protection and launch installed app
