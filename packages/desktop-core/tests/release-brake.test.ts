@@ -76,3 +76,19 @@ it("returns distinct CLI statuses for invalid, insufficient, braking and healthy
   assert.equal(healthy.status, 0);
   assert.equal(JSON.parse(healthy.stdout).brake, false);
 });
+
+it("retains the original INV-7 on historical client snapshots", async () => {
+  const { checkKernelInvariants, createInitialKernelState } = await import("@open-design/desktop-core");
+  const prev = createInitialKernelState();
+  for (const [size, verified] of [[100, 96], [200, 191], [101, 0], [201, 0]]) {
+    const stats = { installStarted: size, bootVerified: verified };
+    const empty = { installStarted: 0, bootVerified: 0 };
+    const next = { ...prev, updater: {
+      ...prev.updater, immediateCohort30m: size < 200 ? stats : empty,
+      onQuitCohort72h: size >= 200 ? stats : empty, autoBrakeTripped: false,
+    } };
+    const codes = checkKernelInvariants(prev, { type: "NETWORK_STATUS", online: true, monotonicNowMs: 1 },
+      next, []).map((v) => v.code);
+    assert.deepEqual(codes, ["INV_7_COHORT_BRAKE_NOT_TRIPPED"]);
+  }
+});
