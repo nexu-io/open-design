@@ -101,8 +101,8 @@ export interface KernelState {
 export type OutboxTransition =
   | { readonly kind: "START"; readonly accountId: string; readonly bindRequestId: string; readonly expectedRevision: string }
   | { readonly kind: "VERIFIED_ON_DISK" }
+  | { readonly kind: "UPLOAD_COMMIT_STARTED"; readonly uploadId: string }
   | { readonly kind: "UPLOAD_INIT"; readonly uploadId: string }
-  | { readonly kind: "UPLOAD_COMMIT_STARTED" }
   | { readonly kind: "UPLOAD_COMMIT_202" }
   | { readonly kind: "FINALIZED" }
   | { readonly kind: "BIND_OK" }

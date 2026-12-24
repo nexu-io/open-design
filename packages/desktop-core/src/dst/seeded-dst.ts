@@ -48,7 +48,7 @@ function progressOutbox(
   const accountId = state.session.activeAccountId;
   if (!accountId) {
     const targetAccountId = state.session.pendingAccountId ?? ACCOUNTS[prng.nextInt(2)]!;
-    const hydrated = { type: "SESSION_HYDRATED", accountId: targetAccountId, monotonicNowMs } as const;
+    const hydrated = { type: "SESSION_HYDRATED", outbox: [], accountId: targetAccountId, monotonicNowMs } as const;
     return state.session.phase === "Hydrating"
       ? hydrated
       : { type: "ACCOUNT_SWITCH", targetAccountId, monotonicNowMs };

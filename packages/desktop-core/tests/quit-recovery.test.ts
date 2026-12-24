@@ -3,30 +3,31 @@ import { it } from "node:test";
 import * as core from "@open-design/desktop-core";
 
 const quit = { type: "QUIT_REQUESTED", reason: "auto-update", webContentsIds: [], monotonicNowMs: 10 } as const;
-const stages = ["flush-drafts", "drain-io", "stop-processes"].map(stage =>
-  ({ type: "QUIT_STAGE_COMPLETE", stage, attempt: 1, monotonicNowMs: 11 }));
+const stages = (["flush-drafts", "drain-io", "stop-processes"] as const).map(stage =>
+  ({ type: "QUIT_STAGE_COMPLETE", stage, attempt: 1, monotonicNowMs: 11 } as const));
 const login = (accountId: string) => [
   { type: "ACCOUNT_SWITCH", targetAccountId: accountId, monotonicNowMs: 1 },
-  { type: "SESSION_HYDRATED", accountId, monotonicNowMs: 2 },
+  { type: "SESSION_HYDRATED", outbox: [], accountId, monotonicNowMs: 2 },
 ] as const;
-const job = (kind: string) => ({
+const job = (kind: core.OutboxTransition["kind"]) => ({
   type: "OUTBOX_EVENT", outboxId: "ob_1", monotonicNowMs: 3,
   event: { kind, accountId: "a", bindRequestId: "r", expectedRevision: "1", uploadId: "u",
     nextRevision: "2", nextBindRequestId: "r2" },
-});
-const binding = [...login("a"), ...["START", "VERIFIED_ON_DISK", "UPLOAD_INIT",
-  "UPLOAD_COMMIT_STARTED", "UPLOAD_COMMIT_202", "FINALIZED"].map(job)];
-function replay(inputs) {
+} as const);
+const binding = [...login("a"), ...(["START", "VERIFIED_ON_DISK", "UPLOAD_INIT",
+  "UPLOAD_COMMIT_STARTED", "UPLOAD_COMMIT_202", "FINALIZED"] as const).map(job)];
+function replay(inputs: readonly core.KernelInput[]) {
   return core.replaySymbolicTrace({ schemaVersion: 1, incidentId: "shutdown", description: "", inputs });
 }
 
 it("replays a completion once after cancellation in either delivery order", () => {
   for (const drain of [true, false]) {
     const prefix = [...(drain ? login("a") : []), login("b")[0], quit];
-    const complete = drain ? { type: "SESSION_DRAIN_COMPLETE", monotonicNowMs: 12 } : login("b")[1];
-    const fail = { type: "QUIT_FLUSH_FAILED", attempt: 1, monotonicNowMs: 13 };
+    const complete = drain ? { type: "SESSION_DRAIN_COMPLETE", monotonicNowMs: 12 } as const : login("b")[1];
+    const fail = { type: "QUIT_FLUSH_FAILED", attempt: 1, monotonicNowMs: 13 } as const;
     const control = replay([...prefix, fail, complete]);
     const delayed = replay([...prefix, complete, complete, fail]);
+    assert.equal(control.finalPrefixState.session.phase, drain ? "Hydrating" : "Active");
     assert.deepEqual(delayed.finalPrefixState.session, control.finalPrefixState.session);
     assert.deepEqual(delayed.prefixEffects, control.prefixEffects);
     assert.equal(replay([...prefix, complete, ...stages]).finalPrefixState.deferredCompletion, null);
@@ -48,8 +49,8 @@ it("M22 enforces the 5000 ms watchdog even if consent wins the timer race", () =
   assert.equal(effects[0].timeoutMs, 5000);
   for (const elapsed of [4999, 5000, 5001]) {
     const monotonicNowMs = quit.monotonicNowMs + elapsed;
-    const ack = { type: "WEBCONTENTS_UNLOAD_ACK", attempt: 1, webContentsId: 1, vetoed: false, monotonicNowMs };
-    const timeout = { type: "BEFOREUNLOAD_TIMEOUT", attempt: 1, monotonicNowMs };
+    const ack = { type: "WEBCONTENTS_UNLOAD_ACK", attempt: 1, webContentsId: 1, vetoed: false, monotonicNowMs } as const;
+    const timeout = { type: "BEFOREUNLOAD_TIMEOUT", attempt: 1, monotonicNowMs } as const;
     const [next] = core.coordinateKernel(asked, ack);
     assert.equal(next.quit.phase, elapsed < 5000 ? "FlushDrafts" : "BeforeUnload");
     if (elapsed < 5000) continue;
