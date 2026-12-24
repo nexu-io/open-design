@@ -45,6 +45,8 @@ $uninstall = Join-Path $root "Uninstall $($identity.internalName).exe"
 Confirm-Signature $uninstall
 Confirm-Signature (Join-Path $root "$($identity.internalName).exe")
 Confirm-Inventory $stage $root
+. (Join-Path $PSScriptRoot 'registration.ps1')
+Confirm-Registration
 Get-ChildItem -LiteralPath $root -File -Recurse -Force |
     Where-Object { $_.Extension -in '.exe', '.dll', '.node', '.ocx', '.sys' } |
     ForEach-Object { Confirm-Signature $_.FullName ([IO.Path]::GetRelativePath($root, $_.FullName)) }
@@ -54,6 +56,7 @@ Copy-Item -LiteralPath $uninstall -Destination $copy
 try {
     Confirm-Signature $copy
     $proc = Start-Process -FilePath $copy -ArgumentList "/S _?=$root" -PassThru -Wait
+    foreach ($entry in @($links) + $key) { if (Test-Path -LiteralPath $entry) { throw "Registration remains" } }
     if ($proc.ExitCode -ne 0 -or (Test-Path -LiteralPath $root)) { throw "Uninstall failed ($($proc.ExitCode))" }
 } finally {
     Remove-Item -LiteralPath $copy -Force

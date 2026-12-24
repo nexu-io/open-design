@@ -3,7 +3,7 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, read
 import { basename, join, resolve } from 'node:path';
 import { digest } from '../internal/output.mjs';
 
-import { displayName, internalName } from '../../apps/desktop/src/next-identity.ts';
+import { displayName, internalName, appId, packageName } from '../../apps/desktop/src/next-identity.ts';
 import { inventory } from '../internal/inventory.mjs';
 
 export const main = internalName + '.exe';
@@ -62,26 +62,33 @@ export function prepare(root, compiler, run = spawnSync, { fixture = false } = {
   if (!fixture && !existsSync(icon)) throw Error('Missing packaging/internal/icons/icon.ico from #10111');
   const payload = join(root, 'payload');
   const files = [];
-  const dirs = [];
+  const names = new Set();
   for (const item of readdirSync(payload, { recursive: true, withFileTypes: true })) {
     const rel = join(item.parentPath, item.name).slice(payload.length + 1);
-    if (/[$"\r\n]/.test(rel) || (!item.isFile() && !item.isDirectory())) throw Error('Invalid NSIS path');
-    (item.isDirectory() ? dirs : files).push(rel);
+    const key = rel.toLowerCase();
+    if (/[$"\r\n:]/.test(rel) || names.has(key) || key === uninstall.toLowerCase() ||
+        (!item.isFile() && !item.isDirectory())) throw Error('Invalid NSIS path');
+    names.add(key);
+    if (item.isFile()) files.push(rel);
   }
-  if (!files.includes(main) || files.includes(uninstall)) throw Error('Unexpected beta payload');
-  const install = dirs.sort().map(dir => 'CreateDirectory "$INSTDIR\\' + dir + '"');
-  for (const file of [...files, uninstall]) install.push('StrCpy $9 "' + file + '"', 'Call ExtractEntry');
-  const remove = files.map(file => 'Delete "$INSTDIR\\' + file + '"');
-  for (const dir of dirs.reverse()) remove.push('RMDir "$INSTDIR\\' + dir + '"');
-  writeFileSync(join(root, 'install.nsh'), '\uFEFF' + install.join('\n'));
-  writeFileSync(join(root, 'remove.nsh'), '\uFEFF' + remove.join('\n'));
-  writeFileSync(join(root, 'identity.json'), JSON.stringify({ internalName, files }));
-  copyFileSync(join(import.meta.dirname, 'beta.nsi'), join(root, 'beta.nsi'));
+  if (!files.includes(main)) throw Error('Unexpected beta payload');
+  const metadata = join(payload, 'resources/app/package.json');
+  const pkg = fixture && !existsSync(metadata)
+    ? { name: packageName, productName: internalName, version: '1.0.0-beta.1' }
+    : JSON.parse(readFileSync(metadata, 'utf8'));
+  if (pkg.name !== packageName || pkg.productName !== internalName ||
+      !/^\d+\.\d+\.\d+-(alpha|beta)\.\d+$/.test(pkg.version)) throw Error('Unexpected package identity');
+  writeFileSync(join(root, 'identity.json'), JSON.stringify({
+    internalName, appId, packageName, version: pkg.version, display: displayName + ' Beta',
+    files, offset,
+  }));
+  for (const file of ['beta.nsi', 'setup-files.ps1', 'registration.ps1', 'link.cs'])
+    copyFileSync(join(import.meta.dirname, file), join(root, file));
   function checked(tool, args) {
     if (run(tool, args, { cwd: root, stdio: 'inherit', timeout: 300000 }).status !== 0)
       throw Error('NSIS packaging failed');
   }
-  const args = ['/DDISPLAY=' + displayName, '/DINTERNAL=' + internalName, '/DPAYLOAD_OFFSET=' + offset, 'beta.nsi'];
+  const args = ['/DDISPLAY=' + displayName, '/DINTERNAL=' + internalName, 'beta.nsi'];
   args.unshift(fixture ? '/DUNSIGNED_FIXTURE' : '/DAPP_ICON=' + icon);
   checked(compiler, ['/DGENERATE', ...args]);
   checked(join(root, 'generate.exe'), []);

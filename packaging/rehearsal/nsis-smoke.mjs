@@ -26,7 +26,11 @@ process.env.FIXTURE = stage;
 process.env.INSTALLED = root;
 function checkInstalled() {
   execFileSync('pwsh', ['-NoProfile', '-Command',
-    '. ./packaging/rehearsal/inventory.ps1; Confirm-Inventory $env:FIXTURE $env:INSTALLED'],
+    `$ErrorActionPreference = 'Stop'; $stage = $env:FIXTURE
+    . ./packaging/rehearsal/inventory.ps1
+    Confirm-Inventory $stage $env:INSTALLED
+    . ./packaging/rehearsal/registration.ps1
+    Confirm-Registration`],
     { stdio: 'pipe', timeout: 30000 });
 }
 checkInstalled();
@@ -38,3 +42,33 @@ const copy = join(stage, 'remove-test.exe');
 copyFileSync(join(root, uninstall), copy);
 execFileSync(copy, ['/S', '_?=' + root], { windowsVerbatimArguments: true, timeout: 60000 });
 assert.ok(!existsSync(root));
+
+// A locked payload must leave a retryable uninstall. Preserve unrelated files,
+// a retargeted shortcut and an unrelated login command under our own value name.
+execFileSync(join(stage, setup), ['/S'], { timeout: 60000 });
+execFileSync('pwsh', ['-NoProfile', '-Command', `
+  $ErrorActionPreference = 'Stop'
+  $stage = $env:FIXTURE
+  . ./packaging/rehearsal/registration.ps1
+  $copy = Join-Path $stage 'remove-test.exe'
+  $handle = [IO.File]::Open($exe, 'Open', 'Read', 'None')
+  try {
+    if (!(Start-Process $copy -ArgumentList "/S _?=$root" -Wait -PassThru).ExitCode) { throw 'Ignored lock' }
+    Confirm-Registration
+  } finally { $handle.Dispose() }
+  $foreign = Join-Path $root 'not-in-manifest.txt'
+  [IO.File]::WriteAllText($foreign, 'keep')
+  $shortcut = $shell.CreateShortcut($links[0])
+  $shortcut.TargetPath = $copy
+  $shortcut.Save()
+  if (!(Test-Path $runKey)) { New-Item $runKey | Out-Null }
+  New-ItemProperty -LiteralPath $runKey -Name $id -Value $copy | Out-Null
+  if ((Start-Process $copy -ArgumentList "/S _?=$root" -Wait -PassThru).ExitCode) { throw 'Retry failed' }
+  if ([IO.File]::ReadAllText($foreign) -ne 'keep' -or $shell.CreateShortcut($links[0]).TargetPath -ne $copy -or
+      (Get-Item $runKey).GetValue($id) -ne $copy -or (Test-Path $links[1]) -or (Test-Path $key) -or
+      (Test-Path $exe) -or (Test-Path $uninstall)) { throw 'Incorrect ownership cleanup' }
+  (Get-Item $runKey).DeleteValue($id)
+  [IO.File]::Delete($links[0])
+  [IO.File]::Delete($foreign)
+  [IO.Directory]::Delete($root)
+`], { timeout: 120000 });
