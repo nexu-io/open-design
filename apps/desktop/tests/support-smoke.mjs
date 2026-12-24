@@ -1,5 +1,5 @@
 // Run with Electron after building, OD_SMOKE_ROOT=<empty directory>. No network or OS registration.
-import { app, dialog, Menu, session } from "electron";
+import { app, dialog, Menu } from "electron";
 import { setImmediate as tick } from "node:timers/promises";
 import { once } from "node:events";
 import assert from "node:assert/strict";
@@ -25,8 +25,8 @@ mkdirSync(join(ns, "data/projects/p.demo"), { recursive: true });
 writeFileSync(join(ns, "data/app.sqlite"), gunzipSync(Buffer.from(SYNTHETIC_LEGACY_027_SQLITE_GZ_BASE64, "base64")));
 writeFileSync(join(ns, "data/projects/p.demo/file.txt"), "local");
 const requests = [];
-app.on("ready", () => {
-  session.fromPartition("persist:studio-v1").webRequest.onBeforeRequest(
+app.on("session-created", profile => {
+  profile.webRequest.onBeforeRequest(
     { urls: ["https://*/*", "http://*/*"] }, ({ url }, done) => { requests.push(url); done({ cancel: true }); });
 });
 const messages = [], errors = [];

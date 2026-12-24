@@ -1,6 +1,6 @@
 import { displayName, internalName } from './dist/next-identity.js';
 import { app } from "electron";
-import { writeFileSync, realpathSync } from "node:fs";
+import { writeFileSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 const title = displayName;
@@ -52,18 +52,43 @@ app.on('browser-window-created', (_event, win) => {
   win.setTitle(title);
   win.on('page-title-updated', event => event.preventDefault());
   const label = win.webContents.insertCSS.bind(win.webContents);
-  win.webContents.on('did-finish-load', () => win.setTitle(title));
+  let generation = 0;
+  win.webContents.on('did-start-navigation', event => {
+    if (event.isMainFrame && !event.isSameDocument) generation++;
+  });
   win.webContents.on('did-finish-load', () => {
+    win.setTitle(title);
+    const document = ++generation;
+    const current = () => !win.isDestroyed() && !win.webContents.isDestroyed() && document === generation;
     const banner = 'body::before { content: ' + JSON.stringify(displayName + ' · ' + notice) +
       ' !important; position:fixed; inset:0 0 auto; z-index:2147483647; text-align:center;' +
       ' font:600 14px/34px system-ui; background:#ffdf93; color:#241900; pointer-events:none }';
-    label(banner, { cssOrigin: 'user' }).then(() => {
-      if (smoke) {
-        const expected = join(profile, 'unified-v1', 'profile', 'Partitions', 'studio-v1');
-        if (realpathSync.native(win.webContents.session.storagePath) !== realpathSync.native(expected)) throw Error('Wrong Studio partition');
+    async function applyLabel() {
+      for (let attempt = 0; attempt < 2 && current(); attempt++) {
+        try {
+          await label(banner, { cssOrigin: 'user' });
+        } catch (error) {
+          if (smoke) throw error;
+          if (!current()) return;
+          if (attempt === 0) { await delay(100); continue; }
+          console.warn('Internal banner unavailable. Keeping the native window title.');
+          return;
+        }
+        if (smoke && current()) {
+          const root = join(profile, 'unified-v1');
+          const { guest, owner, active } = JSON.parse(readFileSync(join(root, 'studio-profiles.json'), 'utf8')).data;
+          if (!/^[a-f0-9-]{36}$/.test(guest) || owner !== null || active !== null) throw Error('Unexpected smoke profile');
+          const expected = join(root, 'profile', 'Partitions', 'studio-v2-guest-' + guest);
+          if (realpathSync.native(win.webContents.session.storagePath) !== realpathSync.native(expected)) throw Error('Wrong Studio partition');
+          if (win.webContents.getURL().startsWith('data:text/html')) await capture(win);
+        }
+        return;
       }
-      if (smoke && win.webContents.getURL().startsWith('data:text/html')) return capture(win);
-    }).catch(error => { console.error(error); app.exit(1); });
+    }
+    applyLabel().catch(() => {
+      console.error('Internal window label or capture failed.');
+      if (smoke) app.exit(1);
+    });
   });
 });
 await import('./dist/electron.js').catch(error => { console.error(error); app.exit(1); });

@@ -13,7 +13,7 @@ export async function overwriteSmoke(root, localUrl) {
   };
   const fork = utilityProcess.fork;
   try {
-    const downloads = attachDownloads({ webContents: view, isDestroyed: () => false }, ["https://assets.open-design.ai"]);
+    const downloads = attachDownloads(Object.assign(new EventEmitter(), { webContents: view, isDestroyed: () => false }), ["https://assets.open-design.ai"]);
     for (const mode of ["new", "just-created", "existing", "changed", "during"]) {
       const target = join(folder, mode + ".txt");
       const firstCopy = join(folder, mode + " (1).txt");

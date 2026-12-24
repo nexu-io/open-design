@@ -1,0 +1,162 @@
+import assert from "node:assert/strict";
+import { EventEmitter, once } from "node:events";
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { it, type TestContext } from "node:test";
+import { setImmediate as tick } from "node:timers/promises";
+import { deriveAccountKey } from "@open-design/desktop-adapters";
+import { bootstrapDesktopShell } from "../dist/main.js";
+
+// Supply the browser boundary and an already verified login. Use the real
+// account, quit and close handlers, kernel, profile file and SQLite store.
+const native = "data:text/javascript," + encodeURIComponent(`
+  import { EventEmitter } from "node:events";
+  export const app = new EventEmitter(), powerMonitor = new EventEmitter();
+  export const dialog = {}, session = {}, net = {}, BrowserWindow = {}, utilityProcess = {}, powerSaveBlocker = {};
+  export const requestLogin = () => app.candidate;
+`);
+const hooks = registerHooks({
+  resolve(name, context, next) {
+    return name === "electron" || name === "./login-action.js" ? { url: native, shortCircuit: true } : next(name, context);
+  },
+});
+const { app, dialog, session, powerMonitor } = await import(native);
+const { openAccountWindows } = await import("../dist/account-windows.js");
+hooks.deregister();
+
+async function setup(t: TestContext) {
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "account-switch-")));
+  const runtime = bootstrapDesktopShell(root);
+  const events = new EventEmitter();
+  const profiles = new Map();
+  const log: string[] = [];
+  const state = () => runtime.getState().session;
+  const disk = () => JSON.parse(readFileSync(join(root, "studio-profiles.json"), "utf8")).data;
+  const snapshot = () => [state().phase, state().activeAccountId, disk().active];
+  const quit = () => app.emit("before-quit", { preventDefault() {} });
+  const exited = Promise.withResolvers<number>();
+  app.exit = exited.resolve;
+  app.quit = () => exited.resolve(0);
+  app.getLocale = () => "en";
+  dialog.showMessageBoxSync = () => 1;
+  dialog.showErrorBox = () => events.emit("error", Error("Unexpected sign-in failure"));
+  session.fromPartition = (name: string) => {
+    if (!profiles.has(name)) profiles.set(name, Object.assign(new EventEmitter(), {
+      name, webRequest: { onHeadersReceived() {} },
+      cookies: { async remove() {}, async flushStore() {} },
+      flushStorageData() {}, async closeAllConnections() {},
+    }));
+    return profiles.get(name);
+  };
+  t.after(() => {
+    app.removeAllListeners();
+    powerMonitor.removeAllListeners();
+    runtime.appScope.dispose();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  let login: () => void;
+  let current;
+  await openAccountWindows(root, runtime, (profile, signIn) => {
+    login = signIn;
+    log.push("window:" + state().phase);
+    let destroyed = false, url = "";
+    const win = Object.assign(new EventEmitter(), {
+      webContents: Object.assign(new EventEmitter(), {
+        id: log.length, session: profile, isCrashed: () => false, isLoadingMainFrame: () => true,
+        isDestroyed: () => destroyed, getURL: () => url, navigationHistory: { clear() {} },
+      }),
+      isDestroyed: () => destroyed, destroy() { destroyed = true; win.emit("closed"); },
+      show() {}, setEnabled() {},
+      async loadURL(next: string) {
+        url = next;
+        if (decodeURIComponent(url).includes("Signing in")) events.emit("interim");
+        else events.emit("recovery");
+      },
+    });
+    current = win;
+    return { win, open: () => events.emit("open", profile) };
+  });
+  async function attempt(id: string, expected = "open", commit = async () => {}) {
+    const ready = once(events, expected);
+    app.candidate = { accountId: id, async commit() { log.push("commit:" + state().phase); await commit(); } };
+    login();
+    const [profile] = await ready;
+    await tick();
+    return profile;
+  }
+  return { attempt, state, disk, snapshot, quit, events, runtime, log, exited: exited.promise, window: () => current };
+}
+
+const budget = { timeout: 7000 };
+it("blocks old START throughout storage drain and commits only after revocation", budget, async t => {
+  const f = await setup(t);
+  const a = await f.attempt("A");
+  f.log.length = 0;
+  a.flushStorageData = () => f.log.push("storage:" + f.state().phase);
+  a.cookies.flushStore = async () => {
+    const effects = f.runtime.dispatch({ type: "OUTBOX_EVENT", outboxId: "job", monotonicNowMs: Math.round(performance.now()),
+      event: { kind: "START", accountId: "A", bindRequestId: "r2", expectedRevision: "7" } });
+    f.log.push("cookies:" + f.state().phase + ":" + effects.length);
+  };
+  const load = f.runtime.shellStore.loadOutbox.bind(f.runtime.shellStore);
+  f.runtime.shellStore.loadOutbox = id => { f.log.push("hydrate:" + id); return load(id); };
+  const b = await f.attempt("B");
+  assert.notEqual(a, b);
+  assert.deepEqual(f.log, ["storage:Draining", "cookies:Draining:0", "commit:Hydrating", "window:Hydrating", "hydrate:B"]);
+  assert.deepEqual(f.snapshot(), ["Active", "B", "B"]);
+});
+
+for (const failure of ["commit", "hydrate"]) it(`returns to signed out on B ${failure} failure`, budget, async t => {
+  const f = await setup(t);
+  await f.attempt("A");
+  const fail = async () => { throw Error("storage unavailable"); };
+  if (failure === "hydrate") f.runtime.shellStore.loadOutbox = fail;
+  await f.attempt("B", "recovery", failure === "commit" ? fail : undefined);
+  assert.deepEqual(f.snapshot(), ["SignedOut", null, null]);
+  assert.match(f.window().webContents.getURL(), /^data:/);
+});
+
+it("allows B to inherit the guest partition after A fails to commit", budget, async t => {
+  const f = await setup(t);
+  const guest = f.window().webContents.session;
+  await f.attempt("A", "recovery", async () => { throw Error("disk"); });
+  assert.equal(f.disk().owner, null);
+  assert.equal(await f.attempt("B"), guest);
+  assert.equal(f.disk().owner, deriveAccountKey("B"));
+  assert.deepEqual(f.snapshot(), ["Active", "B", "B"]);
+});
+
+it("resumes the verified login when quit is cancelled during the interim navigation", budget, async t => {
+  const f = await setup(t);
+  let prompts = 0;
+  dialog.showMessageBoxSync = () => ++prompts === 1 ? 1 : 0;
+  f.events.once("interim", f.quit);
+  await f.attempt("A");
+  assert.equal(prompts, 2);
+  assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+  assert.equal(f.runtime.getState().quit.phase, "Idle");
+});
+
+for (const discard of [false, true]) it(discard ? "discards a stalled cookie write with one prompt" :
+  "does not persist B when quitting during its cookie write", budget, async t => {
+  const f = await setup(t);
+  await f.attempt("A");
+  const gate = Promise.withResolvers<void>();
+  let prompts = 0;
+  dialog.showMessageBoxSync = (_, options) => options.buttons.length === 3 ? (++prompts === 1 ? 2 : 0) : 1;
+  const closed = f.attempt("B", "committing", async () => { f.events.emit("committing"); await gate.promise; });
+  await closed;
+  f.quit();
+  await tick();
+  assert.equal(f.runtime.getState().quit.phase, "FlushDrafts");
+  if (!discard) gate.resolve();
+  assert.equal(await f.exited, 0);
+  assert.equal(prompts, Number(discard));
+  assert.equal(f.window().isDestroyed(), true);
+  assert.equal(f.runtime.getState().quit.phase, "Terminated");
+  assert.equal(f.state().activeAccountId, null);
+  assert.equal(f.disk().active, null);
+});

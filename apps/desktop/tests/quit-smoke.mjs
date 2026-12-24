@@ -22,7 +22,7 @@ app.whenReady().then(async () => {
   const hold = new Promise(() => {});
   const win = new EventEmitter();
   win.webContents = Object.assign(new EventEmitter(), {
-    id: 10, session: {
+    id: 10, isDestroyed: () => true, session: {
       flushStorageData() { if (mode === "throw") throw new Error("flush failed"); },
       cookies: { flushStore: () => mode === "stall" || mode === "upgrade-drain" ? hold : Promise.resolve() },
     },
