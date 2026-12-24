@@ -146,3 +146,46 @@ it("rejects missing or stale attempt numbers at every live stage", () => {
   }
   assert.equal(s.quit.phase, "Terminated");
 });
+
+it("keeps outstanding windows pending when an empty duplicate quit arrives", () => {
+  const s = simulation();
+  s.step({ ...request, webContentsIds: [1, 2] });
+  s.step(ack);
+  assert.deepEqual(s.step({ ...request, reason: "user-quit", webContentsIds: [] }), []);
+  assert.deepEqual(s.quit.pendingWebContentsIds, [2]);
+  s.step({ ...ack, webContentsId: 2, vetoed: true });
+  assert.equal(s.quit.phase, "Idle");
+  assert.deepEqual(s.finish(1), []);
+});
+
+it("blocks new jobs, session callbacks, update feeds and wake work after consent", () => {
+  const initial = createInitialKernelState();
+  for (const phase of ["FlushDrafts", "DrainIo", "StopProcesses"] as const) {
+    const state = {
+      ...initial,
+      quit: { ...initial.quit, phase, attempt: 1 },
+      session: { ...initial.session, phase: "Active" as const, activeAccountId: "a" },
+    };
+    const events: KernelInput[] = [
+      { type: "OUTBOX_EVENT", outboxId: "late", event: {
+        kind: "START", accountId: "a", bindRequestId: "r", expectedRevision: "1",
+      }, monotonicNowMs: 1 },
+      { type: "POWER_RESUMED", sleepDurationMs: 30_000, clockSkewMs: 500_000, monotonicNowMs: 1 },
+      { type: "UPDATE_FEED_SEEN", version: "2", listedInReleasesJson: false,
+        arm64MigrationEnabled: false, monotonicNowMs: 1 },
+      { type: "SESSION_DRAIN_COMPLETE", monotonicNowMs: 1 },
+      { type: "SESSION_HYDRATED", accountId: "b", monotonicNowMs: 1 },
+    ];
+    for (const input of events) {
+      const before = input.type === "SESSION_DRAIN_COMPLETE" || input.type === "SESSION_HYDRATED"
+        ? { ...state, session: {
+          ...state.session, pendingAccountId: "b", deferredDeepLinks: ["od://project"],
+          phase: input.type === "SESSION_DRAIN_COMPLETE" ? "Draining" as const : "Hydrating" as const,
+        } } : state;
+      const [next, effects] = coordinateKernel(before, input);
+      assert.deepEqual(effects, [], input.type);
+      assert.deepEqual(next, { ...before, lastMonotonicMs: 1 });
+      assert.deepEqual(checkKernelInvariants(before, input, next, effects), []);
+    }
+  }
+});

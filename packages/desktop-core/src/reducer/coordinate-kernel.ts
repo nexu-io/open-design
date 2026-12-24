@@ -27,14 +27,17 @@ export function coordinateKernel(
     return [state, []];
   }
 
-  // Hard Priority 2: Active non-Idle shutdown suppresses new account switches & non-recovery deep links.
+  // Hard Priority 2: After consent, suppress new work while outstanding I/O drains.
   const isQuitting =
     state.quit.phase === "FlushDrafts" ||
     state.quit.phase === "DrainIo" ||
     state.quit.phase === "StopProcesses";
   if (
     isQuitting &&
-    (input.type === "ACCOUNT_SWITCH" || input.type === "DEEPLINK")
+    (input.type === "ACCOUNT_SWITCH" || input.type === "DEEPLINK" ||
+      input.type === "SESSION_DRAIN_COMPLETE" || input.type === "SESSION_HYDRATED" ||
+      input.type === "POWER_RESUMED" || input.type === "UPDATE_FEED_SEEN" ||
+      (input.type === "OUTBOX_EVENT" && input.event.kind === "START"))
   ) {
     return [{ ...state, lastMonotonicMs: nextMonotonicMs }, []];
   }

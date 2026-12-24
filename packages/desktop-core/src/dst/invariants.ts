@@ -103,6 +103,17 @@ export function checkKernelInvariants(
     });
   }
 
+  if ((prev.quit.phase === "FlushDrafts" || prev.quit.phase === "DrainIo" ||
+       prev.quit.phase === "StopProcesses") &&
+      (input.type === "ACCOUNT_SWITCH" || input.type === "DEEPLINK" ||
+       input.type === "SESSION_DRAIN_COMPLETE" || input.type === "SESSION_HYDRATED" ||
+       input.type === "POWER_RESUMED" || input.type === "UPDATE_FEED_SEEN" ||
+       (input.type === "OUTBOX_EVENT" && input.event.kind === "START")) &&
+      (effects.length > 0 || next.session !== prev.session || next.outbox !== prev.outbox ||
+       next.updater !== prev.updater || next.clockSkewDetected !== prev.clockSkewDetected)) {
+    violations.push({ code: "INV_1_WORK_DURING_QUIT", message: "New work started after quit consent" });
+  }
+
   // INV-2: Zero cross-account visibility & no new account-scoped work started during Draining.
   if (
     input.type === "OUTBOX_EVENT" &&
