@@ -1,26 +1,37 @@
-const { app, BrowserWindow } = require('electron');
+const { app } = require('electron');
 const { writeFileSync } = require('node:fs');
 const { join } = require('node:path');
+const { setTimeout: delay } = require('node:timers/promises');
 const title = 'Open Design · 内部测试、未签名';
+const smoke = process.argv.includes('--internal-install-smoke');
 app.setPath('userData', join(app.getPath('appData'), 'Open Design Internal'));
-app.on('window-all-closed', () => app.quit());
-app.whenReady().then(async () => {
-  const win = new BrowserWindow({
-    title, width: 640, height: 400,
-    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+if (smoke) {
+  app.disableHardwareAcceleration();
+  app.on('session-created', session => {
+    session.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] },
+      (_details, respond) => respond({ cancel: true }));
   });
-  const html = `<!doctype html><meta charset="utf-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-    <title>${title}</title>
-    <body style="background:#162139;color:white;font:16px system-ui;margin:64px">
-      <strong style="color:#ffce80">内部测试、未签名</strong>
-      <h1>Open Design</h1><p>安装验证窗口 · ${process.platform} / ${process.arch}</p>
-      <p>此版本仅用于验证安装与启动，未连接工作室。</p></body>`;
-  await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
-  if (process.argv.includes('--internal-install-smoke')) {
-    const frame = await win.webContents.capturePage();
-    if (frame.isEmpty() || win.getTitle() !== title) throw Error('Missing install window');
+}
+
+async function capture(win) {
+  // Virtual displays may not have submitted a compositor frame at did-finish-load.
+  for (let attempt = 0; attempt < 20; attempt++) {
+    await delay(250);
+    const frame = await win.webContents.capturePage().catch(() => null);
+    if (!frame || frame.isEmpty()) continue;
+    if (win.getTitle() !== title) throw Error('Missing internal window label');
     writeFileSync('installed.png', frame.toPNG(), { flag: 'wx' });
     app.quit();
+    return;
   }
-}).catch(error => { console.error(error); app.exit(1); });
+  throw Error('No installed window frame');
+}
+
+app.on('browser-window-created', (_event, win) => {
+  win.setTitle(title);
+  win.on('page-title-updated', event => event.preventDefault());
+  if (smoke) win.webContents.once('did-finish-load', () => {
+    capture(win).catch(error => { console.error(error); app.exit(1); });
+  });
+});
+import('./dist/electron.js').catch(error => { console.error(error); app.exit(1); });

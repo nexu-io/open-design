@@ -1,6 +1,7 @@
+import { stage as stageShell } from './stage.mjs';
 import { execFileSync as run } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const platform = process.platform;
@@ -34,10 +35,7 @@ const resources = join(root, mac ? 'Resources' : 'resources');
 rmSync(join(resources, 'default_app.asar'));
 const app = join(resources, 'app');
 mkdirSync(app);
-writeFileSync(join(app, 'package.json'), JSON.stringify({
-  name: 'open-design-internal', productName: 'Open Design Internal',
-  version: '1.0.0-alpha.0', main: 'internal.cjs',
-}));
+stageShell(resolve(process.argv[3] ?? '.'), app, version);
 copyFileSync(join(src, 'internal.cjs'), join(app, 'internal.cjs'));
 copyFileSync(join(src, mac ? 'Install.command' : 'Install.ps1'), join(stage, mac ? 'Install.command' : 'Install.ps1'));
 if (!mac) copyFileSync(join(src, 'Install.cmd'), join(stage, 'Install.cmd'));

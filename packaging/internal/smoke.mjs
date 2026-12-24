@@ -13,7 +13,11 @@ const base = join(home, mac ? 'Applications' : 'Programs');
 const legacy = join(base, mac ? 'Open Design.app' : 'Open Design');
 const dest = join(base, mac ? 'Open Design Internal.app' : 'Open Design Internal');
 const exe = join(dest, mac ? 'Contents/MacOS/Electron' : 'Open Design Internal.exe');
-const env = { ...process.env, CI: 'true', ...(mac ? { HOME: home } : { LOCALAPPDATA: home }) };
+const env = mac ? { HOME: home, PATH: '/usr/bin:/bin' } : {
+  CI: 'true', LOCALAPPDATA: home, SystemRoot: process.env.SystemRoot,
+  PATH: process.env.PATH, TEMP: cwd, TMP: cwd, USERPROFILE: process.env.USERPROFILE,
+  PSModulePath: process.env.PSModulePath, PATHEXT: process.env.PATHEXT,
+};
 if (mac) execFileSync('ditto', ['-x', '-k', archive, cwd]);
 else execFileSync('7z', ['x', archive, '-o' + cwd]);
 
