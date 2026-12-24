@@ -12,6 +12,8 @@ assert.ok(root);
 mkdirSync(root, { recursive: true });
 app.setPath("userData", root);
 const first = !process.argv.includes("--restart");
+const testMenu = first && process.argv.includes("--with-adapters")
+  ? await (await import("./menu-smoke.mjs")).menuFixture(root) : undefined;
 app.on("ready", () => {
   const profile = session.fromPartition("persist:studio-v1");
   profile.webRequest.onBeforeRequest({ urls: ["https://*/*", "http://*/*"] }, ({ url }, done) => done({ cancel: new URL(url).hostname !== "127.0.0.1" }));
@@ -32,6 +34,7 @@ app.once("browser-window-created", (_, win) => {
       const png = (await win.capturePage()).toPNG();
       writeFileSync(join(process.env.OD_SHOTS, "recovery.png"), png);
     }
+    if (testMenu) await testMenu();
     if (!first) {
       const cookies = await profile.cookies.get({ url: "http://127.0.0.1/studio/", name: "om_session" });
       assert.equal(cookies.length, 1);
