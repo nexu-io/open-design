@@ -38,7 +38,8 @@ app.whenReady().then(async () => {
     // Match the full referrer of same-origin Studio-to-pricing navigations.
     res.setHeader("Referrer-Policy", "unsafe-url").end(`<style>body{margin:0}button,a,iframe{display:block;width:180px;height:50px;border:0}</style>
       <button>View plans</button><a>Billing</a><iframe src="/studio/preview"></iframe>
-      <iframe sandbox="allow-scripts allow-popups" src="/studio/sandbox"></iframe>`);
+      <iframe sandbox="allow-scripts allow-popups" src="/studio/sandbox"></iframe>
+      <iframe srcdoc="<script>onmessage=({data})=>setTimeout(()=>window.open(data,'_blank'),50)</script>"></iframe>`);
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -64,6 +65,9 @@ app.whenReady().then(async () => {
   });
   await win.loadURL(local);
   const run = code => view.executeJavaScript(code);
+  function press(y) {
+    for (const type of ["mouseDown", "mouseUp"]) view.sendInputEvent({ type, x: 20, y, button: "left", clickCount: 1 });
+  }
   async function click(url, target = "popup") {
     await run(`(() => {
       const url = ${JSON.stringify(url)};
@@ -74,22 +78,21 @@ app.whenReady().then(async () => {
       document.querySelector("a").href = url;
       frames[0].document.querySelector("button").onclick = frames[0].Function("window.open(" + JSON.stringify(url) + ", '_blank')");
     })()`);
-    const y = { popup: 20, fallback: 20, link: 70, child: 115 }[target];
-    for (const type of ["mouseDown", "mouseUp"]) view.sendInputEvent({ type, x: 20, y, button: "left", clickCount: 1 });
+    press({ popup: 20, fallback: 20, link: 70, child: 115 }[target]);
     await delay(90);
   }
   await run(`window.open("${pricing}", "_blank"); true`);
   await delay(90);
   assert.equal(opened.length, 0, "script-only popup");
-  for (const frame of [0, 1]) {
+  for (const frame of [0, 1, 2]) {
     const count = popups.length;
     await run(`document.querySelector("button").onclick = () => {
-      frames[${frame}].postMessage("${pricing}?plan=${frame ? "plus" : "ultra"}", "*");
+      frames[${frame}].postMessage("${pricing}?plan=${["ultra", "plus", "pro"][frame]}", "*");
     }; true`);
-    for (const type of ["mouseDown", "mouseUp"]) view.sendInputEvent({ type, x: 20, y: 20, button: "left", clickCount: 1 });
+    press(20);
     await delay(180);
     assert.equal(popups.length, count + 1, "child attempted a popup");
-    assert.equal(popups.at(-1), frame ? "" : studio + "preview");
+    assert.equal(popups.at(-1), [studio + "preview", "", studio][frame]);
   }
   assert.equal(opened.length, 0, "children cannot use a main-document button click");
   const plan = handoff + "?targetPath=%2Fdashboard&billing=plan";
@@ -136,10 +139,30 @@ app.whenReady().then(async () => {
     link.rel = "noreferrer";
     link.onclick = () => { link.href = "${origin}/zh/pricing/?plan=plus&od_entry_id=click"; };
     true`);
-  for (const type of ["mouseDown", "mouseUp"]) view.sendInputEvent({ type, x: 20, y: 70, button: "left", clickCount: 1 });
+  press(70);
   await delay(120);
   assert.equal(popups.at(-1), "");
   assert.deepEqual(opened.slice(8), [origin + "/zh/pricing/?plan=plus"]);
+  await run(`link.onclick = event => {
+    event.preventDefault();
+    window.open("${origin}/ja/pricing/", "_blank", "noreferrer");
+  }; true`);
+  press(70);
+  await delay(120);
+  assert.equal(opened.length, 9, "noreferrer cannot substitute another payment URL");
+
+  // With no subframe sharing the page referrer, a button can still await
+  // the in-flight Studio configuration probe before opening a popup.
+  await run(`new Promise(resolve => {
+    const frame = document.querySelectorAll("iframe")[2];
+    frame.onload = () => resolve(true);
+    frame.contentWindow.location.replace("${local}preview");
+  })`);
+  await run(`document.querySelector("button").onclick = () =>
+    setTimeout(() => window.open("${origin}/de/pricing/", "_blank"), 400); true`);
+  press(20);
+  await delay(590);
+  assert.deepEqual(opened.slice(9), [origin + "/de/pricing/"]);
   server.close();
   win.destroy();
   console.log("PASS billing links, filtering, deduplication, login and browser failure");
