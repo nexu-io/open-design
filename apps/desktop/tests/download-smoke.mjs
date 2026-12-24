@@ -13,8 +13,14 @@ export async function overwriteSmoke(root, localUrl) {
   };
   const fork = utilityProcess.fork;
   try {
-    const downloads = attachDownloads(Object.assign(new EventEmitter(), { webContents: view, isDestroyed: () => false }), ["https://assets.open-design.ai"]);
+    const bars = [];
+    const win = Object.assign(new EventEmitter(), {
+      webContents: view, isDestroyed: () => false, isFocused: () => true,
+      setProgressBar(value) { bars.push(value); },
+    });
+    const downloads = attachDownloads(win, ["https://assets.open-design.ai"]);
     for (const mode of ["new", "just-created", "existing", "changed", "during"]) {
+      bars.length = 0;
       const target = join(folder, mode + ".txt");
       const firstCopy = join(folder, mode + " (1).txt");
       const notices = [];
@@ -42,10 +48,12 @@ export async function overwriteSmoke(root, localUrl) {
         return child;
       };
       view.session.emit("will-download", { preventDefault() {} }, {
-        getURL: () => "https://assets.open-design.ai/file", getFilename: () => mode,
+        getInitiatorOrigin: () => "https://open-design.ai", getURL: () => "https://assets.open-design.ai/file", getFilename: () => mode,
       }, view);
       if (mode === "just-created") writeFileSync(target, "concurrent");
       await downloads.pending;
+      assert.equal(bars.at(-1), starts ? -1 : undefined);
+      if (starts) assert.ok(bars.includes(1), "worker reported all bytes");
       assert.equal(starts, mode === "just-created" ? 0 : 1, mode);
       assert.equal(prompts, ["new", "during"].includes(mode) ? 0 : 1, mode);
       assert.equal(errors, 0, mode);

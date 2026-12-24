@@ -28,7 +28,8 @@ app.whenReady().then(async () => {
     assert.equal(runtime.getState().quit.phase, "Idle");
     return mode === "retry" ? 1 : mode === "discard" ? 2 : 0;
   };
-  const downloads = { children: new Set(), closing: false };
+  let disposed = 0;
+  const downloads = { children: new Set(), closing: false, disposeFeedback() { disposed++; } };
   attachQuit(win, runtime, downloads);
   await win.loadURL("data:text/html,<textarea>draft</textarea>");
   await delay(50);
@@ -40,6 +41,7 @@ app.whenReady().then(async () => {
   if (mode !== "retry" && mode !== "discard") {
     assert.equal(runtime.getState().quit.phase, "Idle");
     assert.equal(downloads.closing, false);
+    assert.equal(disposed, 0);
     assert.equal(win.isEnabled(), true);
     assert.equal(await win.webContents.executeJavaScript("document.querySelector('textarea').value"), "draft");
     await delay(50);
@@ -47,6 +49,7 @@ app.whenReady().then(async () => {
   }
   assert.equal(await done.promise, 0);
   assert.ok(win.isDestroyed());
+  assert.equal(disposed, 1);
   assert.equal(runtime.getState().quit.phase, "Terminated");
   assert.deepEqual(destroyed, mode === "discard" ? [false] : [false, false]);
   console.log("PASS flush before destroy", mode);

@@ -374,6 +374,8 @@ async function check() {
     assert.equal(await a.webContents.executeJavaScript("sessionStorage.pendingIntent"), "guest draft");
     await write(a, "A only");
     const profile = a.webContents.session;
+    const bounds = { x: 90, y: 80, width: 900, height: 640 };
+    if (mode === "window-state") a.setBounds(bounds);
     account = "B";
     if (mode === "cancel") await a.webContents.executeJavaScript("window.onbeforeunload = () => false; true", true);
     login();
@@ -391,6 +393,7 @@ async function check() {
       const b = await editor();
       assert.deepEqual(await read(b), [undefined, ""]);
       assert.notEqual(b.webContents.session, profile);
+      if (mode === "window-state") assert.deepEqual(b.getBounds(), bounds);
       await write(b, "B only");
       if (safe) {
         const items = Menu.getApplicationMenu().items.flatMap(item => item.submenu?.items ?? []);
@@ -406,6 +409,7 @@ async function check() {
       const restored = await editor();
       assert.deepEqual(await read(restored), ["A only", "A only"]);
       assert.equal(restored.webContents.session, profile);
+      if (mode === "window-state") assert.deepEqual(restored.getBounds(), bounds);
       assert.deepEqual(commits, ["A", "B", "A"]);
       profile.flushStorageData();
       if (safe) {
