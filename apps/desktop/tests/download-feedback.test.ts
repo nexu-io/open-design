@@ -270,3 +270,30 @@ it("removes timed-out Windows notifications on account reset and ignores late cl
   note.emit("click");
   assert.deepEqual(calls, before);
 });
+
+it("offers the interrupted file even without done, and never cancels a resumed transfer", async t => {
+  const { begin, downloads, bars } = setup(t);
+  const item = Object.assign(begin(), { canResume: () => true, resume() { this.emit("updated", {}, "progressing"); } });
+  item.emit("updated", {}, "interrupted");
+  assert.equal(bars.at(-1), -1);
+  assert.equal(downloads.directCount, 1);
+  const choice = Promise.withResolvers<{ response: number }>();
+  dialog.showMessageBox = (_: unknown, options: Electron.MessageBoxOptions) => {
+    assert.match(options.detail!, /export.txt/);
+    assert.deepEqual(options.buttons, ["稍后处理", "取消下载", "继续下载"]);
+    return choice.promise;
+  };
+  assert.ok(downloads.offerInterruptedDownload());
+  item.resume();
+  choice.resolve({ response: 1 });
+  await choice.promise;
+  assert.equal(item.cancelled, false);
+  assert.equal(downloads.offerInterruptedDownload(), false);
+  item.emit("updated", {}, "interrupted");
+  assert.ok(downloads.offerInterruptedDownload());
+  await Promise.resolve();
+  assert.equal(item.cancelled, true);
+  assert.equal(downloads.directCount, 1);
+  item.emit("done", {}, "cancelled");
+  assert.equal(downloads.directCount, 0);
+});

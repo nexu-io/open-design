@@ -8,6 +8,9 @@ import { dirname, join } from "node:path";
 import assert from "node:assert/strict";
 import { bootstrapDesktopShell } from "../dist/main.js";
 import { configureDesktopPaths } from "../dist/startup.js";
+import { attachDownloads } from "../dist/downloads.js";
+import { changeAgent } from "../dist/agent-change.js";
+import { endpoint } from "../dist/agent-config.js";
 import { attachQuit, requestRestart } from "../dist/quit.js";
 import { attachUpdater, checkForUpdate } from "../dist/updater.js";
 import { loopback } from "./update-source.mjs";
@@ -165,7 +168,53 @@ app.whenReady().then(async () => {
     assert.equal(downloads.directCount, 1);
     assert.equal(runtime.getState().quit.phase, "Idle");
     downloads.directCount = 0;
+    win.webContents.getURL = () => {
+      win.webContents.getURL = getURL;
+      const deadline = runtime.getState().quit.consentDeadlineMs;
+      performance.now = () => deadline + 1;
+      downloads.directCount = 1;
+      return "";
+    };
+    assert.equal(await attempt(), false);
+    performance.now = clock;
+    assert.equal(runtime.getState().quit.phase, "Idle");
+    assert.equal(notices, 7);
+    downloads.directCount = 0;
+    // The connection is over, but a failed add is still compensating.
+    let configured = false;
+    const removing = Promise.withResolvers(), release = Promise.withResolvers();
+    const change = changeAgent("codex", join(root, "absent"), join(root, "backup"), "add", false, async op => {
+      if (op === "add") { configured = true; throw Error("fixture"); }
+      if (op === "remove") { removing.resolve(); await release.promise; configured = false; }
+      return configured ? JSON.stringify({ name: "opendesign", transport: { type: "streamable_http", url: endpoint } }) : "";
+    }, new AbortController().signal);
+    await removing.promise;
+    assert.equal(await attempt(), false);
+    assert.equal(notices, 8);
+    release.resolve();
+    await assert.rejects(change, /fixture/);
+    console.log("PASS pending compensation alone vetoes restart");
+
+    const live = attachDownloads(win, []);
+    Object.defineProperty(downloads, "directCount", { get: () => live.directCount });
+    downloads.offerInterruptedDownload = live.offerInterruptedDownload;
+    const item = Object.assign(new EventEmitter(), {
+      getURL: () => "blob:https://open-design.ai/fixture", getInitiatorOrigin: () => "https://open-design.ai",
+      isPaused: () => false, getReceivedBytes: () => 1, getTotalBytes: () => 2, getFilename: () => "draft.pdf",
+      canResume: () => true, cancel() { item.emit("done", {}, "cancelled"); },
+    });
+    win.webContents.getURL = () => "https://open-design.ai/studio/";
+    win.webContents.session.emit("will-download", { preventDefault: assert.fail }, item, win.webContents);
+    win.webContents.getURL = getURL;
+    item.emit("updated", {}, "interrupted");
+    assert.equal(live.directCount, 1);
+    let prompt;
+    dialog.showMessageBox = async (_, options) => { prompt = options; return { response: 1 }; };
+    assert.equal(await attempt(), false);
+    assert.match(prompt.detail, /draft.pdf/);
+    assert.equal(live.directCount, 0);
     assert.deepEqual(runtime.shellStore.getDraft("editor"), draft);
+    console.log("PASS interrupted download named and cancelled before retry");
     console.log("PASS busy and unknown activity veto before close, during consent and on late discard");
   }
   const listeners = win.listenerCount("ready-to-show");

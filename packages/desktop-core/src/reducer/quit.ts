@@ -119,6 +119,11 @@ export function reduceQuitSlice(
       }, []];
     }
 
+    case "QUIT_AGENT_CLEANUP":
+      if (input.attempt !== attempt || state.phase !== "StopProcesses" ||
+          input.settled === true || !state.pendingUpdateInstall) return [state, []];
+      return [{ ...state, pendingUpdateInstall: false }, []];
+
     case "QUIT_STAGE_COMPLETE": {
       const osBudget = osDeadlineMs === null ? null
         : Math.max(0, Math.min(1_000, osDeadlineMs - input.monotonicNowMs));

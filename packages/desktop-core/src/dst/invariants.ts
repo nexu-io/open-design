@@ -146,7 +146,14 @@ export function checkKernelInvariants(
 
   const starting = input.type === "QUIT_REQUESTED" && (prev.quit.phase === "Idle" ||
     (prev.quit.phase === "BeforeUnload" && input.reason === "os-session-end"));
-  const cancelling = input.type === "WEBCONTENTS_UNLOAD_ACK" && input.attempt === prev.quit.attempt &&
+  const cleanupVeto = input.type === "QUIT_AGENT_CLEANUP" && input.attempt === prev.quit.attempt &&
+    prev.quit.phase === "StopProcesses" && input.settled !== true;
+  if (input.type === "QUIT_AGENT_CLEANUP" && (effects.length !== 0 ||
+      next.quit.phase !== prev.quit.phase || next.quit.attempt !== prev.quit.attempt ||
+      (!cleanupVeto && next.quit !== prev.quit))) {
+    violations.push({ code: "INV_1_INSTALL_INTENT", message: "Cleanup advanced or restarted shutdown" });
+  }
+  const cancelling = cleanupVeto || input.type === "WEBCONTENTS_UNLOAD_ACK" && input.attempt === prev.quit.attempt &&
     prev.quit.phase === "BeforeUnload" && prev.quit.pendingWebContentsIds.includes(input.webContentsId) &&
     input.vetoed || (input.type === "BEFOREUNLOAD_TIMEOUT" && prev.quit.phase === "BeforeUnload" ||
       input.type === "QUIT_FLUSH_FAILED" && prev.quit.phase === "FlushDrafts") &&
