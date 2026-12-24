@@ -2,10 +2,14 @@ import { coordinateKernel } from "../reducer/coordinate-kernel.js";
 import {
   createInitialKernelState,
   type KernelEffect,
-  type KernelInput,
+  type KernelInput as LiveInput,
   type KernelState,
 } from "../reducer/types.js";
 import { assertKernelInvariants } from "./invariants.js";
+
+// Generate a read result, then tag it with the simulated request at dispatch.
+type Hydration = Extract<LiveInput, { type: "SESSION_HYDRATED" }>;
+type KernelInput = Exclude<LiveInput, Hydration> | Omit<Hydration, "hydrationId">;
 
 /**
  * Deterministic SplitMix64 PRNG (zero Math.random, 100% reproducible by bigint seed).
@@ -40,6 +44,13 @@ const OUTBOX_IDS = ["ob_1", "ob_2"] as const;
 const DEEPLINKS = ["od://studio/project/p_1", "od://auth/callback?state=s1", "openmotion://open/m_1"] as const;
 
 export function generateAdversarialInput(
+  prng: SeededPrng, state: Readonly<KernelState>, step: number, monotonicNowMs: number,
+): LiveInput {
+  const input = sampleInput(prng, state, step, monotonicNowMs);
+  return input.type === "SESSION_HYDRATED" ? { ...input, hydrationId: state.session.hydrationId } : input;
+}
+
+function sampleInput(
   prng: SeededPrng,
   state: Readonly<KernelState>,
   step: number,

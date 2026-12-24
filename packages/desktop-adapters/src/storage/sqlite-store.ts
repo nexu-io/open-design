@@ -3,6 +3,22 @@ import { basename, dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { OutboxEntry } from "@open-design/desktop-core";
 
+// Checked under BEGIN IMMEDIATE against the actual row, never effect timestamps.
+// Rebinding is a separate edge that requires a newly claimed request ID.
+const forwardEdges: Record<OutboxEntry["phase"], readonly OutboxEntry["phase"][]> = {
+  EXECUTING: ["INTERRUPTED_RETRYABLE", "VERIFIED_ON_DISK"],
+  INTERRUPTED_RETRYABLE: ["EXECUTING", "VERIFIED_ON_DISK"],
+  VERIFIED_ON_DISK: ["UPLOADING"],
+  UPLOADING: ["UPLOADING", "COMMITTING", "FINALIZING"],
+  COMMITTING: ["FINALIZING"],
+  FINALIZING: ["BINDING"],
+  BINDING: ["SUCCEEDED", "NEEDS_RESOLUTION"],
+  SUCCEEDED: [],
+  NEEDS_RESOLUTION: [],
+};
+
+export class StaleOutboxWriteError extends Error {}
+
 export interface SqliteOpenOptions {
   readonly readerVersion?: number | undefined;
   readonly writerVersion?: number | undefined;
@@ -207,15 +223,17 @@ export class HardenedSqliteStore {
     try {
       const old = this.getOutbox(entry.outboxId);
       if (old && old.accountId !== entry.accountId) throw new Error("Outbox account mismatch");
-      if (old && entry.phase === "EXECUTING" && (old.phase !== "INTERRUPTED_RETRYABLE" ||
-          entry.bindRequestId !== old.bindRequestId || entry.expectedRevision !== old.expectedRevision)) {
-        throw new Error("Cannot overwrite committed outbox progress");
+      if (old && old.uploadId !== null && old.uploadId !== entry.uploadId) {
+        throw new StaleOutboxWriteError("Cannot overwrite committed upload progress");
       }
       if (old && old.bindRequestId === entry.bindRequestId) {
         if (old.expectedRevision !== entry.expectedRevision) throw new Error("Bind request revision mismatch");
+        if (!forwardEdges[old.phase].includes(entry.phase)) {
+          throw new StaleOutboxWriteError("Cannot overwrite committed outbox progress");
+        }
       } else {
         if (old && (old.phase !== "NEEDS_RESOLUTION" || entry.phase !== "BINDING")) {
-          throw new Error("Unexpected bind request change");
+          throw new StaleOutboxWriteError("Unexpected bind request change");
         }
         const claimed = this.db.prepare(
           "INSERT OR IGNORE INTO outbox_bind_requests(account_id, bind_request_id, outbox_id) VALUES (?, ?, ?)",

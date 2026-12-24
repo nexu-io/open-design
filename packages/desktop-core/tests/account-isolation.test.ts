@@ -7,8 +7,8 @@ import {
 
 const switchTo = (targetAccountId: string | null) =>
   ({ type: "ACCOUNT_SWITCH", targetAccountId, monotonicNowMs: 1 }) as const;
-const hydrated = (accountId: string) =>
-  ({ type: "SESSION_HYDRATED", outbox: [], accountId, monotonicNowMs: 2 }) as const;
+const hydrated = (accountId: string, hydrationId = 1) =>
+  ({ type: "SESSION_HYDRATED", hydrationId, outbox: [], accountId, monotonicNowMs: 2 }) as const;
 const drain = { type: "SESSION_DRAIN_COMPLETE", monotonicNowMs: 3 } as const;
 const link = { type: "DEEPLINK", url: "od://project/private", source: "cold", monotonicNowMs: 3 } as const;
 const job = (event: OutboxTransition, outboxId = "shared") =>
@@ -39,7 +39,7 @@ it("unloads account work and rejects late callbacks even after an ID is reused",
   assert.deepEqual(s.step(late), []);
   s.step(drain);
   assert.deepEqual(Object.keys(s.state.outbox.entries), []);
-  s.step(hydrated("b"));
+  s.step(hydrated("b", 2));
   assert.deepEqual(s.step(late), []);
   assert.deepEqual(s.step(start("a")), []);
   s.step(start("b"));
@@ -71,7 +71,7 @@ it("drops deferred links on logout or a changed hydration target and ignores sta
     const [unchanged, effects] = coordinateKernel(state, hydrated("a"));
     assert.equal(unchanged.session, state.session);
     assert.deepEqual(effects, []);
-    const [ready, replay] = coordinateKernel(unchanged, hydrated("b"));
+    const [ready, replay] = coordinateKernel(unchanged, hydrated("b", 2));
     assert.equal(ready.session.activeAccountId, "b");
     assert.deepEqual(replay, []);
   }
@@ -84,7 +84,7 @@ it("discards the prior drain target's queue and replays only the current target'
   s.step(switchTo("c"));
   s.step(drain);
   s.step({ ...link, url: "od://project/current" });
-  assert.deepEqual(s.step(hydrated("c")), [
+  assert.deepEqual(s.step(hydrated("c", 2)), [
     { type: "ROUTE_DEEPLINK", url: "od://project/current", ordering: "concurrent" },
   ]);
 });
@@ -161,14 +161,14 @@ it("restores seven durable phases before accepting an A-B-A duplicate START", ()
     assert.equal(entry.phase, phase);
     s.step(switchTo("b"));
     s.step(drain);
-    s.step({ ...hydrated("b"), outbox: [entry] });
+    s.step({ ...hydrated("b", 2), outbox: [entry] });
     assert.equal(s.state.session.phase, "Hydrating");
-    s.step(hydrated("b"));
+    s.step(hydrated("b", 2));
     s.step(switchTo("a"));
     s.step(drain);
-    s.step({ ...hydrated("a"), outbox: [entry, entry] });
+    s.step({ ...hydrated("a", 3), outbox: [entry, entry] });
     assert.equal(s.state.session.phase, "Hydrating");
-    s.step({ ...hydrated("a"), outbox: [entry] });
+    s.step({ ...hydrated("a", 3), outbox: [entry] });
     assert.deepEqual(s.step(start("a")), []);
     assert.deepEqual(s.state.outbox.entries.shared, entry);
   }
@@ -225,4 +225,30 @@ it("accepts only a same-key same-revision retry after an interrupted execution",
   assert.deepEqual(s.step(job({ ...start("a").event, expectedRevision: "v2" })), []);
   assert.deepEqual(s.step(job({ ...start("a").event, bindRequestId: "changed" })), []);
   assert.equal(s.step(start("a"))[0]?.entry.phase, "EXECUTING");
+});
+
+it("L3 accepts a hydration exactly once when the target changes from A to B and back", () => {
+  const [first, effects] = coordinateKernel(createInitialKernelState(), switchTo("a"));
+  const old = effects[0];
+  assert.equal(old?.type, "HYDRATE_ACCOUNT");
+  const [other] = coordinateKernel(first, switchTo("b"));
+  const [pending, requests] = coordinateKernel(other, switchTo("a"));
+  const current = requests[0];
+  assert.equal(current?.type, "HYDRATE_ACCOUNT");
+  assert.notEqual(current.hydrationId, old.hydrationId);
+  const [queued] = coordinateKernel(pending, link);
+  for (const hydrationId of [undefined, old.hydrationId, current.hydrationId + 1]) {
+    const [ignored, none] = coordinateKernel(queued, { ...hydrated("a"), hydrationId });
+    assert.equal(ignored.session, queued.session);
+    assert.equal(ignored.outbox, queued.outbox);
+    assert.deepEqual(none, []);
+  }
+  const fresh = { ...hydrated("a"), hydrationId: current.hydrationId };
+  const [active, routes] = coordinateKernel(queued, fresh);
+  assert.equal(active.session.phase, "Active");
+  assert.equal(routes.length, 1);
+  const [duplicate, none] = coordinateKernel(active, fresh);
+  assert.equal(duplicate.session, active.session);
+  assert.equal(duplicate.outbox, active.outbox);
+  assert.deepEqual(none, []);
 });

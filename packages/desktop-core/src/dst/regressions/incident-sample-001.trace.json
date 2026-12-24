@@ -12,7 +12,7 @@
     { "type": "BOOT_PRE_READY", "shellVersion": "1.0.0", "gpuFingerprintHash": "gpu_apple_m4", "crashCountOnDisk": 0, "monotonicNowMs": 100 },
     { "type": "BOOT_GUI_HEALTHY", "headless": false, "monotonicNowMs": 250 },
     { "type": "ACCOUNT_SWITCH", "targetAccountId": "acc_1", "monotonicNowMs": 300 },
-    { "type": "SESSION_HYDRATED", "outbox": [], "accountId": "acc_1", "monotonicNowMs": 450 },
+    { "type": "SESSION_HYDRATED", "hydrationId": 1, "outbox": [], "accountId": "acc_1", "monotonicNowMs": 450 },
     { "type": "DRAFT_FLUSHED", "accountId": "acc_1", "draftId": "draft_1", "revision": 7, "monotonicNowMs": 500 },
     { "type": "OUTBOX_EVENT", "outboxId": "ob_1", "event": { "kind": "START", "accountId": "acc_1", "bindRequestId": "req_01", "expectedRevision": "rev_1" }, "monotonicNowMs": 550 },
     { "type": "OUTBOX_EVENT", "outboxId": "ob_1", "event": { "accountId": "acc_1", "kind": "VERIFIED_ON_DISK" }, "monotonicNowMs": 600 },
@@ -25,6 +25,6 @@
     { "type": "QUIT_REQUESTED", "reason": "auto-update", "webContentsIds": [101], "monotonicNowMs": 900 },
     { "type": "WEBCONTENTS_UNLOAD_ACK", "webContentsId": 101, "vetoed": true, "monotonicNowMs": 950 },
     { "type": "SESSION_DRAIN_COMPLETE", "monotonicNowMs": 1000 },
-    { "type": "SESSION_HYDRATED", "outbox": [], "accountId": "acc_2", "monotonicNowMs": 1150 }
+    { "type": "SESSION_HYDRATED", "hydrationId": 2, "outbox": [], "accountId": "acc_2", "monotonicNowMs": 1150 }
   ]
 }

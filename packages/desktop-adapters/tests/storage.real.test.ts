@@ -66,7 +66,7 @@ describe("@open-design/desktop-adapters (real OS disk + node:sqlite, zero mocks)
         targetAccountId: "acc_alice_1",
         monotonicNowMs: 100,
       });
-      [state] = coordinateKernel(state, { type: "SESSION_HYDRATED", outbox: store.loadOutbox("acc_alice_1"), accountId: "acc_alice_1", monotonicNowMs: 200 });
+      [state] = coordinateKernel(state, { type: "SESSION_HYDRATED", hydrationId: state.session.hydrationId, outbox: store.loadOutbox("acc_alice_1"), accountId: "acc_alice_1", monotonicNowMs: 200 });
 
       const [, startEffects] = coordinateKernel(state, {
         type: "OUTBOX_EVENT",
@@ -89,8 +89,12 @@ describe("@open-design/desktop-adapters (real OS disk + node:sqlite, zero mocks)
       assert.equal(persisted?.localArtifactRetained, true);
 
       assert.ok(persisted);
-      store.upsertOutbox({ ...persisted, phase: "NEEDS_RESOLUTION", jobState: "NEEDS_RESOLUTION" });
-      const rebound = { ...persisted, phase: "BINDING", bindRequestId: "req_real_2", expectedRevision: "rev_2",
+      store.upsertOutbox({ ...persisted, phase: "VERIFIED_ON_DISK" });
+      for (const phase of ["UPLOADING", "FINALIZING", "BINDING"] as const) {
+        store.upsertOutbox({ ...persisted, phase, uploadId: "upload" });
+      }
+      store.upsertOutbox({ ...persisted, uploadId: "upload", phase: "NEEDS_RESOLUTION", jobState: "NEEDS_RESOLUTION" });
+      const rebound = { ...persisted, uploadId: "upload", phase: "BINDING", bindRequestId: "req_real_2", expectedRevision: "rev_2",
         previousBindRequestIds: [persisted.bindRequestId] } as const;
       store.upsertOutbox(rebound);
       assert.deepEqual(store.getOutbox("ob_real_1"), rebound);
@@ -279,15 +283,14 @@ it("protects durable progress and bind history across account store reopens", ()
       localArtifactRetained: true } as const;
     store.upsertOutbox(base);
     for (const phase of ["VERIFIED_ON_DISK", "UPLOADING", "COMMITTING", "FINALIZING",
-      "BINDING", "NEEDS_RESOLUTION", "SUCCEEDED"] as const) {
+      "BINDING", "NEEDS_RESOLUTION"] as const) {
       store.upsertOutbox({ ...base, phase, uploadId: phase === "VERIFIED_ON_DISK" ? null : "u" });
       store.close();
       store = HardenedSqliteStore.open(path);
       assert.throws(() => store.upsertOutbox(base), /progress/);
       assert.equal(store.getOutbox("shared")?.phase, phase);
     }
-    store.upsertOutbox({ ...base, phase: "NEEDS_RESOLUTION" });
-    const second = { ...base, phase: "BINDING", bindRequestId: "r2", expectedRevision: "v2" } as const;
+    const second = { ...base, uploadId: "u", phase: "BINDING", bindRequestId: "r2", expectedRevision: "v2" } as const;
     store.upsertOutbox(second);
     store.close();
     store = HardenedSqliteStore.open(path);
@@ -295,8 +298,15 @@ it("protects durable progress and bind history across account store reopens", ()
     assert.deepEqual(store.loadOutbox("bob"), []);
     assert.throws(() => store.upsertOutbox({ ...base, outboxId: "other" }), /request/);
     store.upsertOutbox({ ...second, phase: "NEEDS_RESOLUTION" });
-    assert.throws(() => store.upsertOutbox({ ...base, phase: "BINDING", expectedRevision: "v3" }), /request/);
+    assert.throws(() => store.upsertOutbox({ ...base, uploadId: "u", phase: "BINDING", expectedRevision: "v3" }), /request/);
     assert.equal(store.getOutbox("shared")?.bindRequestId, "r2");
+    const third = { ...second, bindRequestId: "r3", expectedRevision: "v3" };
+    store.upsertOutbox(third);
+    store.upsertOutbox({ ...third, phase: "SUCCEEDED", jobState: "SUCCEEDED" });
+    store.close();
+    store = HardenedSqliteStore.open(path);
+    assert.throws(() => store.upsertOutbox(base), /progress/);
+    assert.equal(store.getOutbox("shared")?.phase, "SUCCEEDED");
   } finally {
     store.close();
     rmSync(root, { recursive: true, force: true });
@@ -321,7 +331,7 @@ it("hydrates A from the reopened store before a repeated START and a late confli
       store.close();
       store = HardenedSqliteStore.open(path(accountId));
     }
-    await step({ type: "SESSION_HYDRATED", accountId, outbox: store.loadOutbox(accountId), monotonicNowMs: 3 });
+    await step({ type: "SESSION_HYDRATED", hydrationId: state.session.hydrationId, accountId, outbox: store.loadOutbox(accountId), monotonicNowMs: 3 });
   };
   const job = (event: import("@open-design/desktop-core").OutboxTransition) =>
     step({ type: "OUTBOX_EVENT", outboxId: "same", event, monotonicNowMs: 4 });
@@ -352,3 +362,66 @@ it("hydrates A from the reopened store before a repeated START and a late confli
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+for (const outcome of ["BIND_OK", "BIND_409_CONFLICT"] as const) {
+  it(`L1/L2 keeps ${outcome} after stale hydration and serial effect replay`, async () => {
+    const root = mkdtempSync(join(tmpdir(), "od-late-"));
+    const path = resolveAccountDbPath(root, "alice");
+    let store = HardenedSqliteStore.open(path);
+    let state = createInitialKernelState();
+    const reduce = (input: import("@open-design/desktop-core").KernelInput) => {
+      const [next, effects] = coordinateKernel(state, input);
+      state = next;
+      return effects;
+    };
+    const request = (targetAccountId: string) => {
+      let effects = reduce({ type: "ACCOUNT_SWITCH", targetAccountId, monotonicNowMs: 1 });
+      if (state.session.phase === "Draining") {
+        effects = reduce({ type: "SESSION_DRAIN_COMPLETE", monotonicNowMs: 2 });
+      }
+      const load = effects.find(e => e.type === "HYDRATE_ACCOUNT");
+      assert.ok(load);
+      return { type: "SESSION_HYDRATED", accountId: load.accountId, hydrationId: load.hydrationId,
+        outbox: store.loadOutbox(load.accountId), monotonicNowMs: 3 } as const;
+    };
+    const job = async (event: import("@open-design/desktop-core").OutboxTransition) => {
+      const effects = reduce({ type: "OUTBOX_EVENT", outboxId: "j", event, monotonicNowMs: 4 });
+      await executeStorageEffects(effects, store);
+      return effects;
+    };
+    try {
+      reduce(request("alice"));
+      const start = await job({ kind: "START", accountId: "alice", bindRequestId: "r", expectedRevision: "1" });
+      state = createInitialKernelState();
+      const stale = request("alice");
+      reduce(stale);
+      const early = await job({ kind: "VERIFIED_ON_DISK", accountId: "alice" });
+      const uploading = await job({ kind: "UPLOAD_INIT", accountId: "alice", uploadId: "u" });
+      for (const kind of ["UPLOAD_COMMIT_STARTED", "UPLOAD_COMMIT_202", "FINALIZED"] as const) {
+        await job({ kind, accountId: "alice", uploadId: "u" });
+      }
+      await job({ kind: outcome, accountId: "alice", bindRequestId: "r" });
+      const saved = store.getOutbox("j");
+      assert.equal(saved?.phase, outcome === "BIND_OK" ? "SUCCEEDED" : "NEEDS_RESOLUTION");
+      assert.equal(saved.uploadId, "u");
+      reduce(request("bob"));
+      const fresh = request("alice");
+      reduce(stale);
+      assert.equal(state.session.phase, "Hydrating");
+      reduce(fresh);
+      assert.deepEqual(state.outbox.entries.j, saved);
+      assert.deepEqual(await job({ kind: "VERIFIED_ON_DISK", accountId: "alice" }), []);
+      await assert.rejects(executeStorageEffects(start, store), { reloadedOutbox: saved });
+      for (const old of [early, uploading]) {
+        const [result] = await executeStorageEffects(old, store);
+        assert.deepEqual(result?.reloadedOutbox, saved);
+      }
+      store.close();
+      store = HardenedSqliteStore.open(path);
+      assert.deepEqual(store.getOutbox("j"), saved);
+    } finally {
+      store.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+}

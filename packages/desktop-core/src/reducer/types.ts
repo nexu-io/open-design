@@ -53,6 +53,7 @@ export interface BootState {
 
 export interface SessionState {
   readonly phase: SessionPhase;
+  readonly hydrationId: number;
   readonly activeAccountId: string | null;
   readonly pendingAccountId: string | null;
   readonly deferredDeepLinks: readonly string[];
@@ -120,7 +121,7 @@ export type KernelInput =
   | { readonly type: "DEEPLINK"; readonly url: string; readonly source: "cold" | "second-instance"; readonly monotonicNowMs: number }
   | { readonly type: "ACCOUNT_SWITCH"; readonly targetAccountId: string | null; readonly monotonicNowMs: number }
   | { readonly type: "SESSION_DRAIN_COMPLETE"; readonly monotonicNowMs: number }
-  | { readonly type: "SESSION_HYDRATED"; readonly outbox: readonly OutboxEntry[]; readonly accountId: string; readonly monotonicNowMs: number }
+  | { readonly type: "SESSION_HYDRATED"; readonly hydrationId: number; readonly outbox: readonly OutboxEntry[]; readonly accountId: string; readonly monotonicNowMs: number }
   | { readonly type: "NETWORK_STATUS"; readonly online: boolean; readonly monotonicNowMs: number }
   | { readonly type: "DRAFT_FLUSHED"; readonly accountId: string; readonly draftId: string; readonly revision: number; readonly monotonicNowMs: number }
   | { readonly type: "QUIT_REQUESTED"; readonly reason: ShutdownReason; readonly webContentsIds: readonly number[]; readonly monotonicNowMs: number }
@@ -137,7 +138,7 @@ export type KernelEffect =
   | { readonly type: "FLUSH_SQLITE"; readonly accountId: string | null; readonly budgetMs: number; readonly ordering: "serial" }
   | { readonly type: "REVOKE_ACCOUNT_SCOPE"; readonly accountId: string; readonly ordering: "serial" }
   | { readonly type: "CLEAR_SESSION_PARTITIONS"; readonly ordering: "serial" }
-  | { readonly type: "HYDRATE_ACCOUNT"; readonly accountId: string; readonly ordering: "serial" }
+  | { readonly type: "HYDRATE_ACCOUNT"; readonly hydrationId: number; readonly accountId: string; readonly ordering: "serial" }
   | { readonly type: "ROUTE_DEEPLINK"; readonly url: string; readonly ordering: "concurrent" }
   | { readonly type: "ASK_WEBCONTENTS_BEFOREUNLOAD"; readonly webContentsIds: readonly number[]; readonly timeoutMs: number; readonly ordering: "concurrent" }
   | { readonly type: "DRAIN_IO"; readonly budgetMs: number; readonly ordering: "serial" }
@@ -172,6 +173,7 @@ export function createInitialKernelState(options?: {
     },
     session: {
       phase: "SignedOut",
+      hydrationId: 0,
       activeAccountId: null,
       pendingAccountId: null,
       deferredDeepLinks: [],

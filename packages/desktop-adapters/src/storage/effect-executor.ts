@@ -1,10 +1,11 @@
-import type { KernelEffect } from "@open-design/desktop-core";
-import type { HardenedSqliteStore } from "./sqlite-store.js";
+import type { KernelEffect, OutboxEntry } from "@open-design/desktop-core";
+import { StaleOutboxWriteError, type HardenedSqliteStore } from "./sqlite-store.js";
 
 export interface EffectExecutionRecord {
   readonly effectType: KernelEffect["type"];
   readonly ordering: KernelEffect["ordering"];
   readonly sequenceIndex: number;
+  readonly reloadedOutbox?: OutboxEntry;
 }
 
 /**
@@ -21,7 +22,20 @@ export async function executeStorageEffects(
   for (const effect of effects) {
     if (effect.ordering === "serial") {
       if (effect.type === "PERSIST_OUTBOX") {
-        store.upsertOutbox(effect.entry);
+        try {
+          store.upsertOutbox(effect.entry);
+        } catch (error) {
+          if (!(error instanceof StaleOutboxWriteError)) throw error;
+          // The transaction rolled back. Return the durable row to the dispatcher
+          // so it can reconcile the projection without retrying the stale write.
+          const reloadedOutbox = store.getOutbox(effect.outboxId);
+          if (!reloadedOutbox || reloadedOutbox.accountId !== effect.entry.accountId) throw error;
+          // A rejected START must still stop the caller from launching an executor.
+          if (effect.entry.phase === "EXECUTING") throw Object.assign(error, { reloadedOutbox });
+          executed.push({ effectType: effect.type, ordering: effect.ordering, sequenceIndex, reloadedOutbox });
+          sequenceIndex += 1;
+          continue;
+        }
       } else if (effect.type === "FLUSH_SQLITE") {
         store.checkpointWal();
       }

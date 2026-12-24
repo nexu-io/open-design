@@ -38,6 +38,11 @@ export function replaySymbolicTrace(
   suffixFuzzSeeds = 100,
   suffixStepsPerSeed = 12,
 ): TraceReplayResult {
+  // Schema-v1 fixtures predate hydration IDs. An untagged read can represent
+  // the first load only. Never retag a duplicate with the current generation.
+  fixture = { ...fixture, inputs: fixture.inputs.map(input =>
+    input.type === "SESSION_HYDRATED" && input.hydrationId === undefined
+      ? { ...input, hydrationId: 1 } : input) };
   let state: Readonly<KernelState> = createInitialKernelState(fixture.initialOptions);
   const prefixEffects: KernelEffect[] = [];
 

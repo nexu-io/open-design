@@ -42,10 +42,11 @@ export function reduceSessionSlice(
       const next: SessionState = {
         ...state,
         phase: "Hydrating",
+        hydrationId: state.hydrationId + 1,
         deferredDeepLinks,
         pendingAccountId: input.targetAccountId,
       };
-      return [next, [{ type: "HYDRATE_ACCOUNT", accountId: input.targetAccountId, ordering: "serial" }]];
+      return [next, [{ type: "HYDRATE_ACCOUNT", hydrationId: next.hydrationId, accountId: input.targetAccountId, ordering: "serial" }]];
     }
 
     case "SESSION_DRAIN_COMPLETE": {
@@ -54,6 +55,7 @@ export function reduceSessionSlice(
       if (state.pendingAccountId !== null) {
         effects.push({
           type: "HYDRATE_ACCOUNT",
+          hydrationId: state.hydrationId + 1,
           accountId: state.pendingAccountId,
           ordering: "serial",
         });
@@ -61,6 +63,7 @@ export function reduceSessionSlice(
           {
             ...state,
             phase: "Hydrating",
+            hydrationId: state.hydrationId + 1,
             activeAccountId: null,
           },
           effects,
@@ -79,7 +82,8 @@ export function reduceSessionSlice(
     }
 
     case "SESSION_HYDRATED": {
-      if (state.phase !== "Hydrating" || state.pendingAccountId === null || input.accountId !== state.pendingAccountId) {
+      if (state.phase !== "Hydrating" || state.pendingAccountId === null ||
+          input.accountId !== state.pendingAccountId || input.hydrationId !== state.hydrationId) {
         return [state, []];
       }
       const replayEffects: KernelEffect[] = state.deferredDeepLinks.map((url) => ({

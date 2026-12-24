@@ -22,6 +22,12 @@ export function coordinateKernel(
 ): readonly [Readonly<KernelState>, readonly KernelEffect[]] {
   const nextMonotonicMs = Math.max(state.lastMonotonicMs, input.monotonicNowMs);
 
+  // Reject obsolete reads before they can publish rows or occupy the quit replay slot.
+  if (state.quit.phase !== "Terminated" && input.type === "SESSION_HYDRATED" &&
+      (state.session.phase !== "Hydrating" || input.hydrationId !== state.session.hydrationId)) {
+    return [{ ...state, lastMonotonicMs: nextMonotonicMs }, []];
+  }
+
   // Hard Priority 1: Once terminated, ignore all further inputs.
   if (state.quit.phase === "Terminated") {
     return [state, []];
