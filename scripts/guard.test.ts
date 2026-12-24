@@ -128,6 +128,28 @@ it("rejects a missing catalog translation", () => {
   assert.ok(guard({[errors]:read(errors).replace(/zh: "[^"]+"/, 'zh: ""')}).includes("F5 " + errors));
 });
 
+it("distinguishes harnesses, local names, selected keys and workspace exclusions", () => {
+  assert.deepEqual(guard({
+    "scripts/check.ts": 'import(path); fetch(url)',
+    "e2e/smoke.spec.ts": 'fetch(url)',
+    "apps/desktop/tests/http.test.ts": 'fetch(url)',
+    "packages/desktop-adapters/tests/db-helper.ts": 'import "node:sqlite"',
+    "packages/desktop-adapters/tests/local.real.test.ts": 'mock.method(clock, "now")',
+    [core + "/local.ts"]: 'const rules={require(s:string){return s}}; rules.require("fs")',
+    [shell + "/local.ts"]: `
+      interface Status {ipcMain:boolean; safeStorage:boolean}
+      const codec = {encryptString(s:string){return s}};
+      const flags = {fetch:true, safeStorage:false, ipcMain:false};
+      function fetch(n:number){return n+1} fetch(1);
+      function run(fetch: Function) { fetch() }
+      const {K}=process.env; "K" in process.env; (process.env).KEY; child.process.env;
+      import {env} from "node:process"; env.KEY;
+      const value = x as Parameters<typeof normal>[0];
+    `,
+    "pnpm-workspace.yaml": 'packages:\n  - "!products/**" # products/foo',
+  }), []);
+});
+
 const regressions = {
   F1: {
     [core + "/p.test.ts"]: 'import "fs"',
@@ -144,6 +166,39 @@ const regressions = {
     "pnpm-workspace.yaml": 'packages:\n - "products"',
     "apps/desktop/package.json": '{"exports":{".":"./x.js","./*":"./x.js"}}',
     [shell + "/other.ts"]: 'import "@demo/other"',
+  },
+  F2: {
+    [shell + "/io.test.ts"]: 'import "node:sqlite"',
+    [shell + "/bus.tsx"]: 'import {ipcMain} from "electron"',
+    [shell + "/all.ts"]: 'export * from "electron"',
+    [shell + "/type.ts"]: 'type A=AuthorizedCall<string>; const a=x as A',
+    [shell + "/readonly.ts"]: 'const a=x as Readonly<AuthorizedCall<string>>',
+    [shell + "/param.ts"]: 'cap.handle(x as Parameters<typeof cap.handle>[0])',
+    [shell + "/any.ts"]: 'const f=(x:unknown):AuthorizedCall<string>=>x as any',
+    [shell + "/ipc-transport.ts"]: 'import {ipcMain as bus} from "electron"; export default bus',
+    [adapters + "/storage/a.ts"]: 'import {DatabaseSync as DB} from "node:sqlite"; export default DB',
+    [adapters + "/storage/b.ts"]: 'import {DatabaseSync} from "node:sqlite"; export const Leak=DatabaseSync',
+    [adapters + "/os-security/a.ts"]: 'export function leak(el){return el.safeStorage}',
+    [adapters + "/os-security/b.ts"]: 'const method="encryptString"; safeStorage[method]("x")',
+    "packages/desktop-adapters/tests/x.test.ts": 's.encryptString("x")',
+  },
+  F3: {
+    [shell + "/a.jsx"]: 'import "node:vm"',
+    [shell + "/b.ts"]: 'global.fetch(url)',
+    [shell + "/c.ts"]: 'const get=globalThis.fetch; get(url)',
+    [shell + "/d.ts"]: 'fetch.call(null,url)',
+    [shell + "/e.ts"]: 'const get=fetch; get(url)',
+    [shell + "/f.ts"]: 'import {env as vars} from "node:process"; const opts={...vars}',
+    [shell + "/g.ts"]: 'const {env}=process; const opts={...env}',
+    [shell + "/h.ts"]: 'const p=session.protocol; p.handle("https",h)',
+    [shell + "/i.ts"]: 'import {protocol as p} from "electron"; p.handle("https",h)',
+    "apps/desktop/tests/x.test.ts": 'import("node:"+"vm")',
+    "apps/desktop/tests/a.real.test.ts": 'const m=mock; m.module("node:fs")',
+    "apps/desktop/tests/b.real.test.ts": 'import fs from "fs"; vi.spyOn(fs,"readFileSync")',
+    "apps/desktop/tests/c.real.test.ts": 'import fs from "fs"; const m=mock; m.method(fs,"readFileSync")',
+    "scripts/release.sh": "CLOUDFLARE_R2_RELEASES_EXAMPLE",
+    "packaging/release.ps1": "CLOUDFLARE_R2_RELEASES_EXAMPLE",
+    "apps/desktop/scripts/release.ts": "process.env.CLOUDFLARE_R2_RELEASES_EXAMPLE",
   },
 };
 for (const [rule, changes] of Object.entries(regressions)) {
