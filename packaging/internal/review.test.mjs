@@ -52,6 +52,16 @@ test('Install.cmd clears the inherited module path locally before Windows PowerS
   assert.ok(lines.indexOf('setlocal') >= 0 && lines.indexOf('setlocal') < reset && reset < launch);
 });
 
+test('Install.cmd scopes execution policy to the installer and reports policy refusal', () => {
+  const launcher = source('Install.cmd');
+  assert.match(launcher, /^powershell\.exe -NoProfile -ExecutionPolicy Bypass /im);
+  assert.doesNotMatch(launcher + source('Install.ps1'), /Set-ExecutionPolicy|Unblock-File|Set-ItemProperty/i);
+  assert.match(launcher, /MachinePolicy.*UserPolicy/);
+  assert.match(launcher, /联系.*管理员/);
+  assert.match(launcher, /contact.*administrator/i);
+  assert.match(launcher, /if not defined CI pause/i);
+});
+
 test('damaged payloads cannot be promoted by either installer', () => {
   assert.match(source('Install.command'), /codesign --verify --deep --strict/);
   assert.match(source('Install.ps1'), /Get-FileHash/);

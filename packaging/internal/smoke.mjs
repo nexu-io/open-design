@@ -146,8 +146,24 @@ if (mac) {
         ($env:PSModulePath -split ';') -notcontains (Join-Path $PSHOME 'Modules')) { exit 1 }
     [Console]::Write($env:PSModulePath)
   `], { encoding: 'utf8' });
-  assert.equal(install('INSTALL\n', { ...env, PSModulePath: modulePath }), 0);
-  console.log('Installed via Install.cmd with the PowerShell 7 module path');
+  const restricted = { ...env, PSModulePath: modulePath, PSExecutionPolicyPreference: 'Restricted' };
+  const zone = '[ZoneTransfer]\r\nZoneId=3\r\n';
+  for (const file of ['Install.cmd', 'Install.ps1', 'files.json', 'payload/' + executable, 'payload/resources/app/internal.mjs']) {
+    writeFileSync(join(cwd, file) + ':Zone.Identifier', zone);
+  }
+  // Control: exercise a real Windows PowerShell refusal without changing Group Policy.
+  const launcher = readFileSync(join(cwd, 'Install.cmd'), 'utf8');
+  writeFileSync(join(cwd, 'Restricted.cmd'), launcher.replace(' -ExecutionPolicy Bypass', ''));
+  const refused = spawnSync('cmd.exe', ['/d', '/c', 'Restricted.cmd'], {
+    cwd, env: restricted, input: 'INSTALL\r\n', encoding: 'utf8', timeout: 30000,
+  });
+  if (refused.error) throw refused.error;
+  assert.equal(refused.status, 28, refused.stdout + refused.stderr);
+  assert.match(refused.stdout, /MachinePolicy\/UserPolicy.*contact your administrator/);
+  absent();
+  assert.equal(install('INSTALL\r\n', restricted), 0);
+  assert.equal(readFileSync(join(cwd, 'Install.ps1:Zone.Identifier'), 'utf8'), zone);
+  console.log('Installed with Restricted, a PowerShell 7 module path and Internet zone markers');
 }
 assert.deepEqual(legacyState(), before);
 const testData = join(home, mac ? 'Library/Application Support/' + internalName : internalName);
