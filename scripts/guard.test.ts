@@ -76,8 +76,8 @@ const cases: Record<string, Record<string, string>> = {
     [adapters + "/updater/index.ts"]: 'import "@open-design/desktop-shell"',
     "apps/studio/src/index.ts": 'import "../../desktop/src/main.js"',
     "apps/studio/src/b.ts": 'import "@open-design/desktop-shell"',
-    "packages/desktop-core/package.json": '{"exports":null}',
-    "apps/desktop/package.json": '{"exports":{"./*":"./src/*"}}',
+    "packages/desktop-core/package.json": '{"name":"@open-design/desktop-core","exports":null}',
+    "apps/desktop/package.json": '{"name":"@open-design/desktop-shell","exports":{"./*":"./src/*"}}',
     "pnpm-workspace.yaml": 'packages: ["products/*"]',
   },
   F2: {
@@ -167,7 +167,7 @@ const regressions = {
     "contracts/x.tsx": "", "plugins/l2a-packs/x.jsx": "",
     "scripts/error.ts": "const x = ;", "packaging/error.js": "export const = ;",
     "pnpm-workspace.yaml": 'packages:\n - "products"',
-    "apps/desktop/package.json": '{"exports":{".":"./x.js","./*":"./x.js"}}',
+    "apps/desktop/package.json": '{"name":"@open-design/desktop-shell","exports":{".":"./x.js","./*":"./x.js"}}',
     [shell + "/other.ts"]: 'import "@demo/other"',
   },
   F2: {
@@ -308,4 +308,115 @@ it("accepts valid declarations and JSX and fails closed on parser errors", () =>
   const injected = read("scripts/guard.ts").replace("api.createSourceFile(path, text)",
     '(() => { throw new Error("parser unavailable") })()');
   assert.ok(guard({"scripts/guard.ts":injected, [file]:""}).includes("F1 " + file));
+});
+
+it("applies module rules to Node loader factories and builtin aliases", () => {
+  const factory = 'import {createRequire as make} from "node:module";';
+  const files = {
+    [core + "/alias.ts"]: 'const load=process.getBuiltinModule; load("node:fs")',
+    [core + "/destruct.ts"]: 'const {getBuiltinModule:load}=process; load("fs")',
+    [adapters + "/storage/band.ts"]: factory + 'const req=make(import.meta.url); req("../telemetry/index.js")',
+    [shell + "/db.ts"]: factory + 'const req=make(import.meta.url); req("node:sqlite")',
+    [shell + "/direct.ts"]: factory + 'make(import.meta.url)("node:sqlite")',
+    [shell + "/vm.ts"]: factory + 'const require=make(import.meta.url); require("node:vm")',
+    [shell + "/wasi.ts"]: 'import mod from "node:module"; const {createRequire:r}=mod; r(import.meta.url)("node:wasi")',
+  };
+  const [alias, destruct, band, db, direct, vm, wasi] = Object.keys(files);
+  assert.deepEqual(guard(files).sort(), [
+    "F1 " + alias, "F1 " + destruct, "F1 " + band, "F2 " + db, "F2 " + direct, "F3 " + vm, "F3 " + wasi,
+  ].sort());
+  assert.deepEqual(guard({
+    [core + "/ok.ts"]: 'const {getBuiltinModule:load}=process; load("node:crypto")',
+    [shell + "/ok.ts"]: factory + 'const req=make(import.meta.url); req("node:path")',
+    [core + "/local.ts"]: 'function createRequire(){return (s:string)=>s} createRequire()("node:fs")',
+  }), []);
+});
+
+it("recognizes test context mocks, destructured methods and IO prototypes", () => {
+  const tests = "packages/desktop-adapters/tests/";
+  const setup = 'import test from "node:test"; import fs from "node:fs";';
+  const files = {
+    [tests + "context.real.test.ts"]: setup + 'test("x",({mock})=>mock.method(fs,"existsSync"))',
+    [tests + "module.real.test.ts"]: setup + 'test("x",({mock:m})=>m.module("node:fs",{}))',
+    [tests + "method.real.test.ts"]: setup + 'import {mock} from "node:test"; const {module:stub}=mock; stub("fs",{})',
+    [tests + "child.real.test.ts"]: 'import {ChildProcess} from "node:child_process"; mock.method(ChildProcess.prototype,"kill")',
+    [tests + "stream.real.test.ts"]: setup + 'mock.method(fs.ReadStream.prototype,"close")',
+    [tests + "vi.real.test.ts"]: 'import {vi} from "vitest"; vi.doMock("node:sqlite")',
+  };
+  assert.deepEqual(guard(files).sort(), Object.keys(files).map(file => "F3 " + file).sort());
+  assert.deepEqual(guard({
+    [tests + "ok.real.test.ts"]: setup + 'test("x",({mock})=>mock.method(Clock.prototype,"now")); vi.doMock("path")',
+    [tests + "unit.test.ts"]: setup + 'test("x",({mock})=>mock.method(fs,"existsSync"))',
+  }), []);
+});
+
+it("checks exported containers and subclasses without treating instances as constructors", () => {
+  const db = 'import {DatabaseSync as DB} from "node:sqlite";';
+  const files = {
+    [adapters + "/storage/arrow.ts"]: db + 'export const leak=()=>({db:DB})',
+    [adapters + "/storage/default.ts"]: db + 'export default ({db:DB} as const)',
+    [adapters + "/storage/array.ts"]: db + 'export const leak=[DB] satisfies unknown[]',
+    [adapters + "/storage/class.ts"]: db + 'export class MyDb extends DB {}',
+    [shell + "/ipc-transport.ts"]: 'import {ipcMain} from "electron"; export const leak=()=>({ipcMain})',
+    [adapters + "/os-security/list.ts"]: 'import {safeStorage} from "electron"; export default [{safeStorage}]',
+  };
+  assert.deepEqual(guard(files).sort(), Object.keys(files).map(file => "F2 " + file).sort());
+  assert.deepEqual(guard({
+    [adapters + "/storage/ok.ts"]: db + 'export class Store extends Base {} export const info=()=>({keys:["db"],db:new DB(":memory:")})',
+  }), []);
+});
+
+it("checks inherited authorization, never assertions and extracted handler parameters", () => {
+  const files = {
+    [shell + "/extends.ts"]: 'interface Forged extends AuthorizedCall<string> {} const a=x as Forged',
+    [shell + "/never.ts"]: 'const a:AuthorizedCall<string>=x as unknown as never',
+    [shell + "/alias.ts"]: 'const h=cap.handle; const a=x as Parameters<typeof h>[0]',
+    [shell + "/destruct.ts"]: 'const {handle:h}=cap; const a=x as Parameters<typeof h>[0]',
+  };
+  assert.deepEqual(guard(files).sort(), Object.keys(files).map(file => "F2 " + file).sort());
+  assert.deepEqual(guard({[shell + "/ok.ts"]:`
+    interface Status extends Base {} const s=x as Status;
+    const n:number=x as never; const {parse:p}=parser; const a=x as Parameters<typeof p>[0];
+  `}), []);
+});
+
+it("uses the referenced build config, including transitive file references", () => {
+  const file = "packages/desktop-core/tests/p.test.ts";
+  const config = "packages/desktop-core/tsconfig.build.json";
+  const files = {
+    "tsconfig.json": '{"files":[],"references":[{"path":"./build"}]}',
+    "build/tsconfig.json": '{"files":[],"references":[{"path":"../packages/desktop-core/tsconfig.build.json"}]}',
+    [config]: '{"include":["tests/**/*.ts"]}',
+    "packages/desktop-core/tsconfig.json": '{"include":["src/**/*.ts"]}',
+    [core + "/ok.ts"]: "",
+    [file]: 'import "node:fs"',
+  };
+  assert.deepEqual(guard(files), ["F1 " + file]);
+  assert.deepEqual(guard({...files, [config]:'{"include":["src/**/*.ts"]}',
+    "packages/desktop-core/tsconfig.json":'{"include":["tests/**/*.ts"]}'}), []);
+});
+
+it("detects mismatched package names and reverse imports", () => {
+  const manifest = "packages/desktop-adapters/package.json";
+  const file = core + "/up.ts";
+  const renamed = JSON.stringify({...JSON.parse(read(manifest)), name:"@acme/adapters"});
+  assert.deepEqual(guard({[manifest]:renamed, [file]:'import "@acme/adapters"'}).sort(),
+    ["F1 " + manifest, "F1 " + file]);
+});
+
+it("detects workspace globs that include products", () => {
+  const workspace = "pnpm-workspace.yaml";
+  assert.deepEqual(guard({[workspace]:'packages:\n  - "products*"'}), ["F1 " + workspace]);
+  assert.deepEqual(guard({[workspace]:'packages: ["!products*", "products-demo"]'}), []);
+});
+
+it("guards packaging network and environment use while allowing selected keys", () => {
+  assert.deepEqual(guard({
+    "packaging/internal/net.mjs": "fetch(url)",
+    "packaging/internal/env.ts": "const options={...process.env}",
+  }).sort(), ["F3 packaging/internal/env.ts", "F3 packaging/internal/net.mjs"]);
+  assert.deepEqual(guard({
+    "packaging/internal/ok.mjs": "const options={MODE:process.env.MODE}; client.fetch(url)",
+    "scripts/check.mjs": "fetch(url)",
+  }), []);
 });

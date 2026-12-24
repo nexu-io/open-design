@@ -60,7 +60,7 @@ const bands = new Map<string, number>([
 ]);
 const slice = /^packages\/desktop-core\/src\/reducer\/(boot|session|quit|outbox|updater)(?:\.|$)/;
 const pureBuiltins = new Set(["crypto", "async_hooks"]);
-const appNames = new Map([["@open-design/desktop-shell", "apps/desktop"]]);
+const workspaceNames = new Map([["@open-design/desktop-shell", "apps/desktop"]]);
 const failures = new Map<string, GuardViolation[]>();
 
 function flag(rule: string, file: string, message: string) {
@@ -75,7 +75,7 @@ function checkEdge(file: string, spec: string, production: boolean) {
   const local = spec.startsWith(".");
   const packageName = spec.split("/").slice(0, spec.startsWith("@") ? 2 : 1).join("/");
   const target = local ? posix.join(posix.dirname(file), spec.split(/[?#]/)[0]!) :
-    appNames.get(packageName) ?? spec.replace(/^@open-design\//, "packages/");
+    workspaceNames.get(packageName) ?? spec.replace(/^@open-design\//, "packages/");
   const dest = target.split("/").slice(0, 2).join("/");
   if (local && dest !== owner) return deny("Use declared workspace entrypoints only");
   if (dest.startsWith("apps/") && dest !== owner) return deny("Cannot depend on another app");
@@ -127,7 +127,7 @@ function bindings(source: ts.SourceFile) {
   function collect(n: ts.Node, scope: ts.Node) {
     if (ts.isVariableDeclaration(n) || ts.isParameterDeclaration(n) || ts.isBindingElement(n) ||
         ts.isFunctionDeclaration(n) || ts.isImportSpecifier(n) || ts.isImportClause(n) ||
-        ts.isNamespaceImport(n) || ts.isTypeAliasDeclaration(n)) {
+        ts.isNamespaceImport(n) || ts.isTypeAliasDeclaration(n) || ts.isInterfaceDeclaration(n)) {
       if (n.name && ts.isIdentifier(n.name)) {
         if (!scopes.has(scope)) scopes.set(scope, new Map());
         scopes.get(scope)!.set(n.name.text, n);
@@ -158,13 +158,24 @@ function bindings(source: ts.SourceFile) {
     if (!obj || !ts.isObjectLiteralExpression(obj)) return;
     return obj.properties.find(p => member && "name" in p && key(p.name) === member);
   }
+  function memberOrigin(base: string, member?: string): string {
+    if (base === "process" && member === "env") return "process.env";
+    if (io.test(base)) return base;
+    if (member === "createRequire" && base !== "module") return "";
+    if (member === "getBuiltinModule" && base !== "process") return "";
+    return member ?? "";
+  }
   function origin(n: ts.Node, depth = 0): string {
     if (depth > 12) return ""; // Bound cyclic and deeply indirect initializers.
     const next = (child: ts.Node) => origin(child, depth + 1);
     if (ts.isParenthesizedExpression(n) || ts.isAsExpression(n) || ts.isNonNullExpression(n) ||
         ts.isAwaitExpression(n)) return next(n.expression);
-    if (ts.isCallExpression(n) && (n.expression.kind === ts.SyntaxKind.ImportKeyword || name(n.expression) === "require")) {
-      return literal(n.arguments[0])?.replace(/^node:/, "") ?? "";
+    if (ts.isCallExpression(n)) {
+      const loader = next(n.expression);
+      if (loader === "createRequire") return "require";
+      if (n.expression.kind === ts.SyntaxKind.ImportKeyword || loader === "require" || loader === "getBuiltinModule") {
+        return literal(n.arguments[0])?.replace(/^node:/, "") ?? "";
+      }
     }
     if (ts.isAccessExpression(n)) {
       const base = next(n.expression), member = key(n);
@@ -172,11 +183,8 @@ function bindings(source: ts.SourceFile) {
       if (field && ts.isMethodDeclaration(field)) return "";
       if (field && ts.isPropertyAssignment(field)) return next(field.initializer);
       if (["globalThis", "global", "window", "self"].includes(base)) return member ?? "";
-      if (base === "process" && member === "env") return "process.env";
-      if (base === "fs" && member === "promises") return "fs/promises";
-      if (base === "sqlite") return base;
       if (member === "fetch" || member === "process" || (member === "require" && base !== "module")) return "";
-      return member ?? "";
+      return memberOrigin(base, member);
     }
     if (!ts.isIdentifier(n)) return "";
     const d = lookup(n);
@@ -185,25 +193,25 @@ function bindings(source: ts.SourceFile) {
       let p: ts.Node = d;
       while (!ts.isImportDeclaration(p)) p = p.parent;
       const mod = literal(p.moduleSpecifier)?.replace(/^node:/, "") ?? "";
-      if (!ts.isImportSpecifier(d) || mod === "sqlite" || io.test(mod)) return mod;
+      if (!ts.isImportSpecifier(d)) return mod;
       const member = d.propertyName?.text ?? d.name.text;
-      if (mod === "process" && member === "env") return "process.env";
-      return member === "fetch" ? "" : member;
+      return member === "fetch" ? "" : memberOrigin(mod, member);
     }
     if (ts.isVariableDeclaration(d) && d.initializer) return next(d.initializer);
+    if (ts.isBindingElement(d) && ts.isParameterDeclaration(d.parent.parent) &&
+        key(d.propertyName ?? d.name) === "mock") return "mock";
     if (ts.isBindingElement(d) && ts.isVariableDeclaration(d.parent.parent) && d.parent.parent.initializer) {
       const base = next(d.parent.parent.initializer), member = key(d.propertyName ?? d.name);
-      if (base === "process" && member === "env") return "process.env";
-      if (base === "fs" && member === "promises") return "fs/promises";
-      if (base === "sqlite") return base;
+      if (member && mockReceivers.has(base)) return "mock." + member;
       if (member === "fetch" && !["globalThis", "global", "window", "self"].includes(base)) return "";
-      return member ?? "";
+      return memberOrigin(base, member);
     }
     return "";
   }
   return {lookup, key, origin};
 }
 
+const mockReceivers = new Set(["mock", "vi", "jest", "vitest"]);
 const io = /^(?:node:)?(?:fs|sqlite|child_process)(?:\/|$)/;
 
 function isReference(n: ts.Identifier) {
@@ -236,13 +244,17 @@ function inspect(file: string, source: ts.SourceFile, compiled: boolean, resolve
   function privilegedType(n: ts.Node, seen = new Set<ts.Node>()): boolean {
     if (seen.has(n)) return false;
     seen.add(n);
+    if (ts.isExpressionWithTypeArguments(n) && origin(n.expression) === "AuthorizedCall") return true;
     if (ts.isTypeReferenceNode(n)) {
       const id = ts.isIdentifier(n.typeName) ? n.typeName : n.typeName.right;
       if (id.text === "AuthorizedCall" || origin(id) === "AuthorizedCall") return true;
       const d = ts.isIdentifier(id) && lookup(id);
       if (d && ts.isTypeAliasDeclaration(d) && privilegedType(d.type, seen)) return true;
-      if (id.text === "Parameters" && n.typeArguments?.some(t =>
-        ts.isTypeQueryNode(t) && ts.isQualifiedName(t.exprName) && t.exprName.right.text === "handle")) return true;
+      if (d && ts.isInterfaceDeclaration(d) && d.heritageClauses?.some(clause =>
+        clause.types.some(base => privilegedType(base, seen)))) return true;
+      if (id.text === "Parameters" && n.typeArguments?.some(t => ts.isTypeQueryNode(t) &&
+          (ts.isQualifiedName(t.exprName) ? t.exprName.right.text === "handle" :
+            !!lookup(t.exprName) && origin(t.exprName) === "handle"))) return true;
     }
     return !!n.forEachChild(child => privilegedType(child, seen) || undefined);
   }
@@ -268,10 +280,17 @@ function inspect(file: string, source: ts.SourceFile, compiled: boolean, resolve
     return false;
   }
   function leaks(n: ts.Node): boolean {
+    if (ts.isParenthesizedExpression(n) || ts.isAsExpression(n) || ts.isTypeAssertion(n) ||
+        ts.isSatisfiesExpression(n) || ts.isNonNullExpression(n) || ts.isSpreadElement(n)) return leaks(n.expression);
     if (sensitive.has(origin(n))) return true;
+    if (ts.isArrayLiteralExpression(n)) return n.elements.some(leaks);
+    if (ts.isClassDeclaration(n) || ts.isClassExpression(n)) return !!n.heritageClauses?.some(clause =>
+      clause.token === ts.SyntaxKind.ExtendsKeyword && clause.types.some(base =>
+        ts.isExpressionWithTypeArguments(base) && leaks(base.expression)));
     if (ts.isArrowFunction(n) && !ts.isBlock(n.body)) return leaks(n.body);
     if (ts.isObjectLiteralExpression(n)) return n.properties.some(p =>
-      ts.isPropertyAssignment(p) ? leaks(p.initializer) : ts.isShorthandPropertyAssignment(p) && leaks(p.name));
+      ts.isPropertyAssignment(p) ? leaks(p.initializer) :
+        ts.isSpreadAssignment(p) ? leaks(p.expression) : ts.isShorthandPropertyAssignment(p) && leaks(p.name));
     return false;
   }
   function dependency(arg: ts.Node | undefined, exporting = false) {
@@ -299,12 +318,14 @@ function inspect(file: string, source: ts.SourceFile, compiled: boolean, resolve
     if (ts.isExternalModuleReference(n)) dependency(n.expression);
     if (ts.isImportTypeNode(n) && ts.isLiteralTypeNode(n.argument)) dependency(n.argument.literal);
     if (production && !auth && (ts.isAsExpression(n) || ts.isTypeAssertion(n)) &&
-        ((privilegedType(n.type) && !rebindsContainer(n.expression, n.type)) || (n.type.kind === ts.SyntaxKind.AnyKeyword && typedContext(n)))) {
+        ((privilegedType(n.type) && !rebindsContainer(n.expression, n.type)) ||
+         ((n.type.kind === ts.SyntaxKind.AnyKeyword || n.type.kind === ts.SyntaxKind.NeverKeyword) && typedContext(n)))) {
       f2("Only authorize.ts may mint AuthorizedCall");
     }
     if (production && (
         (ts.isExportSpecifier(n) && leaks(n.propertyName ?? n.name)) ||
         (ts.isExportAssignment(n) && leaks(n.expression)) ||
+        (ts.isClassDeclaration(n) && n.getModifiers()?.some(m => m.kind === ts.SyntaxKind.ExportKeyword) && leaks(n)) ||
         (ts.isVariableDeclaration(n) && n.initializer && n.parent.parent.getModifiers()?.some(m => m.kind === ts.SyntaxKind.ExportKeyword) && leaks(n.initializer)) ||
         (ts.isReturnStatement(n) && n.expression && leaks(n.expression)))) {
       f2("Cannot re-export a privileged binding");
@@ -320,7 +341,7 @@ function inspect(file: string, source: ts.SourceFile, compiled: boolean, resolve
       if (member === "AUTHORIZED_BRAND" && !auth) f2("Authorization brand outside authorize.ts");
     }
     if (member && ["isEncryptionAvailable", "encryptString", "decryptString"].includes(member)) f2("Use async safeStorage");
-    if (desktop && production && (access || reference)) {
+    if ((desktop || file.startsWith("packaging/")) && production && (access || reference)) {
       const value = origin(n);
       if (value === "process.env" && !selectedKey(n)) f3("Select individual environment keys");
       if (value === "fetch") f3("Use the network adapter");
@@ -330,14 +351,20 @@ function inspect(file: string, source: ts.SourceFile, compiled: boolean, resolve
       const method = key(callee);
       const receiver = ts.isAccessExpression(callee) ? origin(callee.expression) : "";
       const arg = n.arguments[0];
-      if (callee.kind === ts.SyntaxKind.ImportKeyword || origin(callee) === "require" || method === "getBuiltinModule") dependency(arg);
+      const target = origin(callee);
+      if (callee.kind === ts.SyntaxKind.ImportKeyword || target === "require" ||
+          target === "getBuiltinModule" || method === "getBuiltinModule") dependency(arg);
       if (receiver === "protocol" && method === "handle" && (!arg || (constant(arg)?.toLowerCase() ?? "https") === "https")) {
         f3("Use a literal non-HTTPS protocol");
       }
-      if (realTest && method && ["mock", "vi", "jest", "vitest"].includes(receiver)) {
-        const target = arg && constant(arg);
-        if ((["method", "spyOn"].includes(method) && arg && io.test(origin(arg))) ||
-            (["mock", "mockModule", "module"].includes(method) && (!target || io.test(target)))) f3("L-1: forbidden real-test mock");
+      const mockMethod = mockReceivers.has(receiver) ? method :
+        target.startsWith("mock.") ? target.slice(5) : undefined;
+      if (realTest && mockMethod) {
+        const spec = arg && constant(arg);
+        if ((["method", "spyOn"].includes(mockMethod) && arg && io.test(origin(arg))) ||
+            (["mock", "mockModule", "module", "doMock"].includes(mockMethod) && (!spec || io.test(spec)))) {
+          f3("L-1: forbidden real-test mock");
+        }
       }
     }
     n.forEachChild(visit);
@@ -380,27 +407,52 @@ function checkCatalog(file: string, source: ts.SourceFile) {
   }
 }
 
+// Follow the same project graph as tsc -b. Unreferenced test configs must
+// not turn harness-only files into production sources.
+function compiledFiles(api: API) {
+  const compiled = new Set<string>();
+  const visited = new Set<string>();
+  function visit(path: string) {
+    const config = lstatSync(path, {throwIfNoEntry:false})?.isDirectory() ? join(path, "tsconfig.json") : path;
+    if (visited.has(config)) return;
+    visited.add(config);
+    if (!existsSync(config)) return flag("F1", rel(config), "Missing referenced build configuration");
+    const project = api.parseConfigFile(config);
+    for (const file of project.fileNames) compiled.add(rel(file));
+    for (const ref of project.projectReferences ?? []) visit(ref.path);
+  }
+  const root = join(REPO_ROOT, "tsconfig.json");
+  if (existsSync(root)) visit(root);
+  else for (const dir of roots) {
+    const config = join(REPO_ROOT, dir, "tsconfig.json");
+    if (existsSync(config)) visit(config);
+  }
+  return compiled;
+}
+
 function scan() {
   for (const app of readdirSync(join(REPO_ROOT, "apps"))) {
     const manifest = join(REPO_ROOT, "apps", app, "package.json");
     if (existsSync(manifest)) {
       const { name } = JSON.parse(readFileSync(manifest, "utf8"));
-      if (typeof name === "string") appNames.set(name, "apps/" + app);
+      if (typeof name === "string") workspaceNames.set(name, "apps/" + app);
     }
   }
   for (const entry of readdirSync(join(REPO_ROOT, "packages"), {withFileTypes:true})) {
     const dir = "packages/" + entry.name;
     if (entry.isDirectory() && entry.name !== "node_modules" && !roots.includes(dir)) flag("F1", dir, "Unexpected package");
   }
+  for (const root of roots) {
+    const file = root + "/package.json";
+    const pkg = JSON.parse(readFileSync(join(REPO_ROOT, file), "utf8"));
+    const expected = root === "apps/desktop" ? "@open-design/desktop-shell" : root.replace("packages/", "@open-design/");
+    if (pkg.name !== expected) flag("F1", file, "Expected package name " + expected);
+    if (typeof pkg.name === "string") workspaceNames.set(pkg.name, root);
+    if (!closed(pkg.exports) || !pkg.exports?.["."]) flag("F1", file, "Expected a closed exports map");
+  }
   const api = new API();
   try {
-    const compiled = new Set<string>();
-    for (const root of roots) {
-      const config = join(REPO_ROOT, root, "tsconfig.json");
-      if (!existsSync(config)) continue;
-      const project = api.parseConfigFile(config);
-      for (const path of project.fileNames) compiled.add(rel(path));
-    }
+    const compiled = compiledFiles(api);
     using resolver = api.createModuleResolver(api.parseCommandLine(["--module", "nodenext"]).options);
     for (const dir of ["packages", "apps", "contracts", "plugins/l2a-packs", "scripts", "packaging", ".github/workflows", "e2e"]) {
       for (const path of walkFiles(join(REPO_ROOT, dir))) {
@@ -471,13 +523,8 @@ const RULES: readonly {
       exitOracle: "Permanent architectural DAG: 4-package tiers + 3-band desktop-adapters + pure contracts/.",
     },
     run() {
-      for (const root of roots) {
-        const file = root + "/package.json";
-        const pkg = JSON.parse(readFileSync(join(REPO_ROOT, file), "utf8"));
-        if (!closed(pkg.exports) || !pkg.exports?.["."]) flag("F1", file, "Expected a closed exports map");
-      }
       const workspace = readFileSync(join(REPO_ROOT, "pnpm-workspace.yaml"), "utf8").replace(/#.*$/gm, "");
-      if (/(?:^|[\s[,])["']?(?:\.\/)?products(?:\/|["'\s,\]]|$)/m.test(workspace)) {
+      if (/(?:^|[\s[,])["']?(?:\.\/)?products(?:\/|\*|["'\s,\]]|$)/m.test(workspace)) {
         flag("F1", "pnpm-workspace.yaml", "Exclude products");
       }
       return failures.get("F1") ?? [];
