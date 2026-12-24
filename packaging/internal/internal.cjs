@@ -41,14 +41,36 @@ app.on('browser-window-created', (_event, win) => {
   win.setTitle(title);
   win.on('page-title-updated', event => event.preventDefault());
   const label = win.webContents.insertCSS.bind(win.webContents);
-  win.webContents.on('did-finish-load', () => win.setTitle(title));
+  let generation = 0;
+  win.webContents.on('did-start-navigation', event => {
+    if (event.isMainFrame && !event.isSameDocument) generation++;
+  });
   win.webContents.on('did-finish-load', () => {
+    win.setTitle(title);
+    const document = ++generation;
+    const current = () => !win.isDestroyed() && !win.webContents.isDestroyed() && document === generation;
     const banner = 'body::before { content: ' + JSON.stringify(title) +
       ' !important; position:fixed; inset:0 0 auto; z-index:2147483647; text-align:center;' +
       ' font:600 14px/34px system-ui; background:#ffdf93; color:#241900; pointer-events:none }';
-    label(banner, { cssOrigin: 'user' }).then(() => {
-      if (smoke && win.webContents.getURL().startsWith('data:text/html')) return capture(win);
-    }).catch(error => { console.error(error); app.exit(1); });
+    async function applyLabel() {
+      for (let attempt = 0; attempt < 2 && current(); attempt++) {
+        try {
+          await label(banner, { cssOrigin: 'user' });
+        } catch (error) {
+          if (smoke) throw error;
+          if (!current()) return;
+          if (attempt === 0) { await delay(100); continue; }
+          console.warn('Internal banner unavailable. Keeping the native window title.');
+          return;
+        }
+        if (smoke && current() && win.webContents.getURL().startsWith('data:text/html')) await capture(win);
+        return;
+      }
+    }
+    applyLabel().catch(() => {
+      console.error('Internal window label or capture failed.');
+      if (smoke) app.exit(1);
+    });
   });
 });
 import('./dist/electron.js').catch(error => { console.error(error); app.exit(1); });
