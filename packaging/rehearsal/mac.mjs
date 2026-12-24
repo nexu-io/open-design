@@ -1,3 +1,4 @@
+import { displayName } from '../../apps/desktop/src/next-identity.ts';
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -74,6 +75,6 @@ if (import.meta.main) {
   delete process.env.APPLE_ID;
   delete process.env.APPLE_APP_SPECIFIC_PASSWORD;
   delete process.env.APPLE_TEAM_ID;
-  notarize(resolve('out/rehearsal/installer/payload/Open Design Beta.app'),
-    resolve('out/rehearsal/Open-Design-Beta.zip'), env);
+  notarize(resolve('out/rehearsal/installer/payload', displayName + '.app'),
+    resolve('out/rehearsal/OpenDesign.zip'), env);
 }

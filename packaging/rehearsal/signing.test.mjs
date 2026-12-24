@@ -4,7 +4,8 @@ import { basename, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { notarize } from './mac.mjs';
-import { signer, build } from './windows.mjs';
+import { inventory } from "../internal/inventory.mjs";
+import { signer, build, prepare, main, uninstall, setup, offset } from './windows.mjs';
 
 function temp(t) {
   const root = mkdtempSync(join(tmpdir(), 'fake-tools-'));
@@ -16,15 +17,19 @@ test('fixed rehearsal branch, approved next SHA, read-only, sealed uploads only'
   const yaml = readFileSync(new URL('../../.github/workflows/next-signing.yml', import.meta.url), 'utf8');
   assert.match(yaml, /\non:\n  push:\n    branches: \[next-beta-rehearsal\]\n\npermissions:\n  contents: read\n\nconcurrency:/);
   assert.ok(yaml.includes("github.repository == 'nexu-io/open-design' && github.event_name == 'push' && !github.event.deleted && github.ref == 'refs/heads/next-beta-rehearsal'"));
-  assert.ok(yaml.includes("vars.NEXT_BETA_SIGNING_SHA == github.sha && matrix.environment || ''"));
+  assert.match(yaml, /sign:\n    needs: preflight/);
+  assert.match(yaml, /environment: \$\{\{ matrix.environment \}\}/);
+  assert.doesNotMatch(yaml.split('  preflight:')[0], /environment:|secrets\./);
+  assert.doesNotMatch(yaml, /vars\.(?!NEXT_BETA_REQUEST_SIGNING)/);
+  assert.ok(yaml.indexOf('windows.mjs prepare') < yaml.indexOf('secrets.NEXT_BETA_CERTUM_EMAIL'));
   assert.ok(yaml.includes('ref: refs/heads/next'));
   assert.ok(yaml.includes('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"'));
   assert.ok(yaml.includes('path: ${{ matrix.artifact }}.cms'));
-  assert.equal(yaml.match(/steps.ready.outputs.sign == 'true'/g).length, 6);
-  assert.equal(yaml.match(/secrets\.NEXT_BETA_/g).length, 14);
+  assert.equal(yaml.match(/secrets\.NEXT_BETA_/g).length, 8);
   assert.doesNotMatch(yaml, /secrets\.(?!NEXT_BETA_)/);
-  assert.equal(yaml.match(/uses: [\w/-]+@[a-f0-9]{40}/g).length, 4);
-  assert.equal(yaml.match(/artifact: out\/rehearsal\/(installer\/Open-Design-Beta-Setup.exe|Open-Design-Beta.zip)\n/g).length, 3);
+  assert.equal(yaml.match(/\buses:/g).length, 8);
+  assert.equal(yaml.match(/uses: [\w/-]+@[a-f0-9]{40}/g).length, 8);
+  assert.equal(yaml.match(/-aes-256-gcm -keyid/g).length, 2);
   assert.doesNotMatch(yaml, /: write|pull_request|workflow_dispatch|actions\/cache|GITHUB_ENV/);
 });
 
@@ -70,6 +75,10 @@ test('rotate only on TSA failure and keep diagnostics private', t => {
       return { status: 0 };
     }
     assert.equal(options.env.CERTUM_OTP, 'fake');
+    for (const key of ['TEMP', 'TMP', 'HOME', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'XDG_CACHE_HOME', 'XDG_RUNTIME_DIR']) {
+      assert.equal(options.env[key], join(root, env.SESSION, key));
+      writeFileSync(join(options.env[key], 'session.json'), 'fake');
+    }
     urls.push(args[1]);
     if (urls.length === 1) return { status: 1, stderr: 'Error: signing failed\n\nCaused by:\n    0: timestamping file' };
     mkdirSync(args[5], { recursive: true });
@@ -90,13 +99,19 @@ test('rotate only on TSA failure and keep diagnostics private', t => {
   assert.throws(() => signer({ ...windows(root), CERTUM_OTP: '' }), /configuration/);
 });
 
-for (const missing of ['Open Design Beta.exe', 'Uninstall Open Design Beta.exe', 'Open-Design-Beta-Setup.exe', 'elevate.exe', 'test.dll', null]) {
+for (const missing of [main, uninstall, setup, 'elevate.exe', 'test.dll', 'addon.node', null]) {
   test('NSIS must sign and verify every target, invalid=' + missing, t => {
     const root = temp(t);
     mkdirSync(join(root, 'payload'));
-    for (const name of ['Open Design Beta.exe', 'test.dll', 'elevate.exe', 'vendor.dll'])
+    for (const name of [main, 'test.dll', 'elevate.exe', 'vendor.dll', 'addon.node'])
       writeFileSync(join(root, 'payload', name), 'original');
     const signed = [];
+    writeFileSync(join(root, 'files.json'), JSON.stringify(inventory(join(root, 'payload'))));
+    prepare(root, 'compiler', (tool, args) => {
+      if (tool !== 'compiler') writeFileSync(join(root, uninstall), 'uninstaller');
+      else if (!args.includes('/DGENERATE')) writeFileSync(join(root, setup), 'stub');
+      return { status: 0 };
+    });
     const run = (tool, args) => {
       if (tool === 'verify') {
         const path = args.at(-1);
@@ -106,6 +121,17 @@ for (const missing of ['Open Design Beta.exe', 'Uninstall Open Design Beta.exe',
       if (basename(tool) === 'ssign.exe') {
         mkdirSync(args[5], { recursive: true });
         signed.push(basename(args[6]));
+        if (basename(args[6]) === setup) {
+          const bytes = readFileSync(args[6]);
+          const entries = JSON.parse(readFileSync(join(root, 'identity.json'))).files;
+          let pos = offset;
+          for (const file of [...entries, uninstall]) {
+            const size = bytes.readInt32LE(pos);
+            assert.equal(bytes.toString('utf8', pos + 4, pos + 4 + size), file === 'vendor.dll' ? 'original' : 'signed');
+            pos += 4 + size;
+          }
+          assert.equal(pos, bytes.length);
+        }
         writeFileSync(join(args[5], basename(args[6])), 'signed');
       }
       return { status: 0 };
@@ -115,8 +141,7 @@ for (const missing of ['Open Design Beta.exe', 'Uninstall Open Design Beta.exe',
     if (missing) assert.throws(invoke, /verification failed/);
     else {
       invoke();
-      assert.deepEqual(signed.sort(), ['Open Design Beta.exe', 'Open-Design-Beta-Setup.exe',
-        'Uninstall Open Design Beta.exe', 'elevate.exe', 'test.dll']);
+      assert.deepEqual(signed.sort(), [main, setup, uninstall, 'elevate.exe', 'test.dll', 'addon.node'].sort());
     }
   });
 }

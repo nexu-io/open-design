@@ -1,11 +1,15 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, mkdirSync, readFileSync, readdirSync, statSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { digest } from '../internal/output.mjs';
 
-const main = 'Open Design Beta.exe';
-const uninstall = 'Uninstall Open Design Beta.exe';
-const setup = 'Open-Design-Beta-Setup.exe';
+import { displayName, internalName } from '../../apps/desktop/src/next-identity.ts';
+import { inventory } from '../internal/inventory.mjs';
+
+export const main = internalName + '.exe';
+export const uninstall = 'Uninstall ' + main;
+export const setup = 'OpenDesign-Setup.exe';
+export const offset = 4 * 1024 * 1024;
 const servers = ['http://time.certum.pl', 'http://timestamp.digicert.com', 'http://timestamp.sectigo.com'];
 // Match only the first cause reported by ssign 0.1.12, never a login response.
 const tsaFailure = /^Error: signing failed\r?\n\r?\nCaused by:\r?\n {4}(?:0: )?timestamping /;
@@ -18,6 +22,12 @@ export function signer(env, run = spawnSync, pause = ms => Atomics.wait(new Int3
       !CERTUM_EMAIL?.trim() || !CERTUM_OTP?.trim() || env.CERTUM_TOKEN ||
       !/^od-sign-[a-f0-9]{32}$/.test(SESSION)) throw Error('Invalid Certum configuration');
   const session = join(RUNNER_TEMP, SESSION);
+  // ssign-core 0.1.8 session.rs: XDG_RUNTIME_DIR, HOME/.cache, Windows temp_dir().
+  const privateEnv = { SystemRoot: env.SystemRoot, CERTUM_EMAIL, CERTUM_OTP };
+  for (const name of ['XDG_RUNTIME_DIR', 'XDG_CACHE_HOME', 'HOME', 'USERPROFILE', 'TEMP', 'TMP', 'LOCALAPPDATA', 'APPDATA']) {
+    privateEnv[name] = join(session, name);
+    mkdirSync(privateEnv[name], { recursive: true });
+  }
   const output = join(session, 'signed');
   let preferred = 0;
   return file => {
@@ -26,8 +36,8 @@ export function signer(env, run = spawnSync, pause = ms => Atomics.wait(new Int3
       const index = (preferred + i) % servers.length;
       try {
         const result = run(join(RUNNER_TEMP, 'tools', 'ssign.exe'),
-          ['--timestamp-url', servers[index], '--name', 'Open Design Beta', '--output-dir', output, file],
-          { env: { ...env, CERTUM_EMAIL, CERTUM_OTP, XDG_RUNTIME_DIR: session },
+          ['--timestamp-url', servers[index], '--name', displayName, '--output-dir', output, file],
+          { env: privateEnv,
             stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8', timeout: 180000 });
         if (result.status !== 0) {
           if (tsaFailure.test(result.stderr)) continue;
@@ -47,62 +57,86 @@ export function signer(env, run = spawnSync, pause = ms => Atomics.wait(new Int3
   };
 }
 
+export function prepare(root, compiler, run = spawnSync) {
+  const payload = join(root, 'payload');
+  const files = [];
+  const dirs = [];
+  for (const item of readdirSync(payload, { recursive: true, withFileTypes: true })) {
+    const rel = join(item.parentPath, item.name).slice(payload.length + 1);
+    if (/[$"\r\n]/.test(rel) || (!item.isFile() && !item.isDirectory())) throw Error('Invalid NSIS path');
+    (item.isDirectory() ? dirs : files).push(rel);
+  }
+  if (!files.includes(main) || files.includes(uninstall)) throw Error('Unexpected beta payload');
+  const install = dirs.sort().map(dir => 'CreateDirectory "$INSTDIR\\' + dir + '"');
+  for (const file of [...files, uninstall]) install.push('StrCpy $9 "' + file + '"', 'Call ExtractEntry');
+  const remove = files.map(file => 'Delete "$INSTDIR\\' + file + '"');
+  for (const dir of dirs.reverse()) remove.push('RMDir "$INSTDIR\\' + dir + '"');
+  writeFileSync(join(root, 'install.nsh'), '\uFEFF' + install.join('\n'));
+  writeFileSync(join(root, 'remove.nsh'), '\uFEFF' + remove.join('\n'));
+  writeFileSync(join(root, 'identity.json'), JSON.stringify({ internalName, files }));
+  copyFileSync(join(import.meta.dirname, 'beta.nsi'), join(root, 'beta.nsi'));
+  function checked(tool, args) {
+    if (run(tool, args, { cwd: root, stdio: 'inherit', timeout: 300000 }).status !== 0)
+      throw Error('NSIS packaging failed');
+  }
+  const args = ['/DDISPLAY=' + displayName, '/DINTERNAL=' + internalName, '/DPAYLOAD_OFFSET=' + offset, 'beta.nsi'];
+  checked(compiler, ['/DGENERATE', ...args]);
+  checked(join(root, 'generate.exe'), []);
+  checked(compiler, args);
+  if (statSync(join(root, setup)).size > offset) throw Error('NSIS stub too large');
+}
+
 export function build(root, env, sign, run = spawnSync) {
   const payload = join(root, 'payload');
+  const { files } = JSON.parse(readFileSync(join(root, 'identity.json')));
   const vendors = {};
-  const remove = [];
-  const dirs = new Set();
-  const files = readdirSync(payload, { recursive: true, withFileTypes: true });
   sign(join(payload, main));
-  for (const item of files) {
-    const file = join(item.parentPath, item.name);
-    const rel = file.slice(payload.length + 1);
-    if (/[$"\r\n]/.test(rel) || (!item.isFile() && !item.isDirectory())) throw Error('Invalid NSIS path');
-    if (item.isDirectory()) { dirs.add(rel); continue; }
-    remove.push('Delete "$INSTDIR\\' + rel + '"');
-    if (rel === main || !/\.(exe|dll)$/i.test(rel)) continue;
-    // Preserve a trusted vendor signature even when its timestamp needs review.
-    // verify.ps1 reports timestamp warnings against the installed, hash-bound copy.
+  for (const rel of files) {
+    const file = join(payload, rel);
+    if (rel === main || !/\.(exe|dll|node|ocx|sys)$/i.test(rel)) continue;
     if (run(env.SIGNTOOL, ['verify', '/pa', '/all', file], { stdio: 'ignore' }).status === 0) {
       vendors[rel] = digest(file);
     } else sign(file);
   }
-  for (const dir of [...dirs].sort().reverse()) remove.push('RMDir "$INSTDIR\\' + dir + '"');
-  writeFileSync(join(root, 'remove.nsh'), '\uFEFF' + remove.join('\n'));
+  const uninstaller = join(root, uninstall);
+  sign(uninstaller);
   writeFileSync(join(root, 'vendors.json'), JSON.stringify(vendors));
-  copyFileSync(join(import.meta.dirname, 'beta.nsi'), join(root, 'beta.nsi'));
-  function checked(tool, args) {
-    if (run(tool, args, { cwd: root, stdio: 'ignore', timeout: 300000 }).status !== 0)
-      throw Error('NSIS packaging failed');
+  // Signing and relabelling change hashes. Bind the final install to the build file set.
+  const expected = JSON.parse(readFileSync(join(root, 'files.json')));
+  const actual = inventory(payload);
+  if (JSON.stringify(Object.keys(expected).sort()) !== JSON.stringify(Object.keys(actual).sort()))
+    throw Error('Payload file set changed');
+  writeFileSync(join(root, 'files.json'), JSON.stringify({ ...actual, [uninstall]: digest(uninstaller) }));
+  const installer = join(root, setup);
+  appendFileSync(installer, Buffer.alloc(offset - statSync(installer).size));
+  for (const file of [...files.map(rel => join(payload, rel)), uninstaller]) {
+    const bytes = readFileSync(file);
+    const length = Buffer.alloc(4);
+    length.writeInt32LE(bytes.length);
+    appendFileSync(installer, length);
+    appendFileSync(installer, bytes);
   }
-  checked(env.COMPILER, ['/DGENERATE', 'beta.nsi']);
-  checked(join(root, 'generate.exe'), []);
-  sign(join(root, uninstall));
-  checked(env.COMPILER, ['beta.nsi']);
-  sign(join(root, setup));
+  sign(installer);
 }
 
 if (import.meta.main) {
-  const env = {
-    RUNNER_ENVIRONMENT: process.env.RUNNER_ENVIRONMENT,
-    RUNNER_OS: process.env.RUNNER_OS,
-    RUNNER_TEMP: process.env.RUNNER_TEMP,
-    SESSION: process.env.SESSION,
-    SIGNTOOL: process.env.SIGNTOOL,
-    COMPILER: process.env.COMPILER,
-    CERTUM_EMAIL: process.env.CERTUM_EMAIL,
-    CERTUM_OTP: process.env.CERTUM_OTP,
-    CERTUM_TOKEN: process.env.CERTUM_TOKEN,
-    SystemRoot: process.env.SystemRoot,
-    USERPROFILE: process.env.USERPROFILE,
-    TEMP: process.env.TEMP,
-    TMP: process.env.TMP,
-    LOCALAPPDATA: process.env.LOCALAPPDATA,
-    APPDATA: process.env.APPDATA,
-  };
-  delete process.env.CERTUM_EMAIL;
-  delete process.env.CERTUM_OTP;
-  delete process.env.CERTUM_TOKEN;
-  const sign = signer(env);
-  build(resolve('out/rehearsal/installer'), env, sign);
+  const root = resolve('out/rehearsal/installer');
+  if (process.argv[2] === 'prepare') prepare(root, process.env.COMPILER);
+  else if (process.argv[2] === 'sign') {
+    const env = {
+      RUNNER_ENVIRONMENT: process.env.RUNNER_ENVIRONMENT,
+      RUNNER_OS: process.env.RUNNER_OS,
+      RUNNER_TEMP: process.env.RUNNER_TEMP,
+      SESSION: process.env.SESSION,
+      SIGNTOOL: process.env.SIGNTOOL,
+      CERTUM_EMAIL: process.env.CERTUM_EMAIL,
+      CERTUM_OTP: process.env.CERTUM_OTP,
+      CERTUM_TOKEN: process.env.CERTUM_TOKEN,
+      SystemRoot: process.env.SystemRoot,
+    };
+    delete process.env.CERTUM_EMAIL;
+    delete process.env.CERTUM_OTP;
+    delete process.env.CERTUM_TOKEN;
+    build(root, env, signer(env));
+  } else throw Error('Expected prepare or sign');
 }

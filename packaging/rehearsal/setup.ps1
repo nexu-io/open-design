@@ -1,11 +1,12 @@
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or !$IsWindows -or
-    $env:WINDOWS_SIGNER -cne 'ssign' -or !$env:WINDOWS_PUBLISHER.Trim()) { throw 'Invalid Windows signing configuration' }
+    $env:WINDOWS_SIGNER -cne 'ssign' -or !$env:WINDOWS_PUBLISHER.Trim() -or
+    $env:WINDOWS_PUBLISHER -match '[*?]|^\s*CN=') { throw 'Invalid Windows signing configuration' }
 
 # OpenTV scripts/windows-signing/signing.json, ssign v0.1.12
 $zip = Join-Path $env:RUNNER_TEMP ssign.zip
 Invoke-WebRequest 'https://github.com/Le-Syl21/ssign/releases/download/v0.1.12/ssign-windows-x86_64.zip' -OutFile $zip
-if ((Get-FileHash $zip).Hash -ne '3f0b435fc705d3ab9009633abb7ea08f8975decafcf36d704c0f0a12efc461e7') {
+if ((Get-FileHash -Algorithm SHA256 $zip).Hash -ne '3f0b435fc705d3ab9009633abb7ea08f8975decafcf36d704c0f0a12efc461e7') {
     throw 'Unexpected ssign digest'
 }
 Expand-Archive $zip (Join-Path $env:RUNNER_TEMP tools)
@@ -15,11 +16,13 @@ if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.GetNameInfo('SimpleName',
     throw 'Invalid Windows SDK SignTool'
 }
 "signTool=$verifier" >> $env:GITHUB_OUTPUT
-$compiler = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
-if (!(Test-Path -LiteralPath $compiler)) {
-    choco install nsis --version=3.11 -y --no-progress
-    if ($LASTEXITCODE) { throw 'Missing NSIS' }
+$archive = Join-Path $env:RUNNER_TEMP nsis.zip
+Invoke-WebRequest 'https://downloads.sourceforge.net/project/nsis/NSIS%203/3.11/nsis-3.11.zip' -OutFile $archive
+if ((Get-FileHash -Algorithm SHA256 $archive).Hash -ne 'c7d27f780ddb6cffb4730138cd1591e841f4b7edb155856901cdf5f214394fa1') {
+    throw 'Unexpected NSIS digest'
 }
+Expand-Archive $archive (Join-Path $env:RUNNER_TEMP nsis)
+$compiler = Join-Path $env:RUNNER_TEMP 'nsis/nsis-3.11/makensis.exe'
 "compiler=$compiler" >> $env:GITHUB_OUTPUT
 
 # ssign caches a bearer token under XDG_RUNTIME_DIR. Restrict inheritance first.

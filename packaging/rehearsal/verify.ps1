@@ -1,6 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $stage = Resolve-Path 'out/rehearsal/installer'
-$root = Join-Path $env:LOCALAPPDATA 'Programs/Open Design Beta'
+$identity = Get-Content -Raw (Join-Path $stage identity.json) | ConvertFrom-Json
+$root = Join-Path $env:LOCALAPPDATA "Programs/$($identity.internalName)"
 $vendors = Get-Content -Raw (Join-Path $stage vendors.json) | ConvertFrom-Json -AsHashtable
 function Confirm-Signature([string]$Path, [string]$Relative) {
     $vendor = $Relative -and $vendors.ContainsKey($Relative)
@@ -32,18 +33,24 @@ function Confirm-Signature([string]$Path, [string]$Relative) {
     }
     $script:thumbprint = $cert.Thumbprint
 }
-$setup = Join-Path $stage 'Open-Design-Beta-Setup.exe'
+$setup = Join-Path $stage 'OpenDesign-Setup.exe'
 Confirm-Signature $setup
 if (Test-Path -LiteralPath $root) { throw 'Expected a clean install' }
 if ((Start-Process $setup -ArgumentList '/S' -PassThru -Wait).ExitCode) { throw 'Installation failed' }
-$uninstall = Join-Path $root 'Uninstall Open Design Beta.exe'
+$uninstall = Join-Path $root "Uninstall $($identity.internalName).exe"
 Confirm-Signature $uninstall
-Confirm-Signature (Join-Path $root 'Open Design Beta.exe')
+Confirm-Signature (Join-Path $root "$($identity.internalName).exe")
 Get-ChildItem -LiteralPath $root -File -Recurse -Force |
     Where-Object { $_.Extension -in '.exe', '.dll' } |
     ForEach-Object { Confirm-Signature $_.FullName ([IO.Path]::GetRelativePath($root, $_.FullName)) }
-if ((Start-Process $uninstall -ArgumentList '/S' -PassThru -Wait).ExitCode -or (Test-Path -LiteralPath $root)) {
-    throw 'Uninstall failed'
+# NSIS Chapter 3.2.2: run a copy so it can remove the original. _?= must be last and unquoted.
+$copy = Join-Path $env:RUNNER_TEMP ('od-uninstall-' + [guid]::NewGuid().ToString('N') + '.exe')
+Copy-Item -LiteralPath $uninstall -Destination $copy
+try {
+    Confirm-Signature $copy
+    $proc = Start-Process -FilePath $copy -ArgumentList "/S _?=$root" -PassThru -Wait
+    if ($proc.ExitCode -ne 0 -or (Test-Path -LiteralPath $root)) { throw "Uninstall failed ($($proc.ExitCode))" }
+} finally {
+    Remove-Item -LiteralPath $copy -Force
 }
-# A vendor timestamp warning must not become the GitHub shell exit status.
 exit 0
