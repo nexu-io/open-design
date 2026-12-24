@@ -6,7 +6,7 @@
 
 1. 管理员限制 `next-beta-publish` 分支只允许指定发布人快进推送，禁止强推、删除和其他写入。标签规则禁止修改和删除 `desktop-next-v*`，不限制创建，不加绕过。限制有权修改草稿的人。审批到公开期间只允许下文指定的建标签操作，禁止手工改附件、正文、环境或保护规则。
 2. 管理员预先准备 `next-beta-publish-signing` 和 `next-beta-publish` 两个环境。各自设置独立审核人、禁止自批、禁止管理员绕过，选定分支策略只能有一条，类型为 branch，精确匹配 `next-beta-publish`。工作流在建草稿前读取两套保护规则，每次签名和公开时复查相应环境。不要放宽演练环境的分支规则。
-3. 签名管理员核实 `packaging/rehearsal/public.json` 中所选平台的 `appleTeamId` 或 `windowsPublisher` 已通过评审。工作流从本次提交读取清单和签名身份，两个签名作业都用 `packaging/rehearsal/label.mjs` 写入「测试版 · Beta」，CI 验证用户可见文案不含 rehearsal。参考 [签名演练及验签步骤](../rehearsal/README.md)。苹果作业仅引用四个组织凭据 `APPLE_SIGNING_CERTIFICATE_BASE64`、`APPLE_SIGNING_CERTIFICATE_PASSWORD`、`APPLE_ID` 和 `APPLE_APP_SPECIFIC_PASSWORD`。Windows 作业仅引用新签名环境中的 `NEXT_BETA_CERTUM_EMAIL` 和 `NEXT_BETA_CERTUM_OTP`，由凭据管理员配置。公开环境不需要签名凭据。任何私钥、口令、登录响应和带签名的下载地址都不得进仓库或日志。
+3. 签名管理员核实 `packaging/rehearsal/public.json` 中所选平台的 `appleTeamId` 或 `windowsPublisher` 已通过评审。工作流从本次提交读取清单和签名身份，两个签名作业都用 `packaging/rehearsal/label.mjs` 在「关于」窗口写入「测试版 · Beta」。CI 验证文案不含 rehearsal，客户端不向页面添加测试版横幅。参考 [签名演练及验签步骤](../rehearsal/README.md)。苹果作业仅引用四个组织凭据 `APPLE_SIGNING_CERTIFICATE_BASE64`、`APPLE_SIGNING_CERTIFICATE_PASSWORD`、`APPLE_ID` 和 `APPLE_APP_SPECIFIC_PASSWORD`。Windows 作业仅引用新签名环境中的 `NEXT_BETA_CERTUM_EMAIL` 和 `NEXT_BETA_CERTUM_OTP`，由凭据管理员配置。公开环境不需要签名凭据。任何私钥、口令、登录响应和带签名的下载地址都不得进仓库或日志。
 4. 内置 `GITHUB_TOKEN` 只负责管理 Release 和核验标签。GitHub 只向有推送权限的调用方展示草稿，故涉及草稿的作业使用 `contents: write`。读取环境保护规则的作业另用 `actions: read`。不使用个人令牌，不保留检出凭据。首次上线前确认仓库允许将已发布版本转回草稿，特别检查不可变发布策略。
 
 GitHub 在[创建](https://docs.github.com/en/rest/releases/releases#create-a-release)和[更新](https://docs.github.com/en/rest/releases/releases#update-a-release) Release 时检查目标提交相对默认分支的工作流变更。内置令牌无法取得修改工作流的权限。两个请求都省略 `target_commitish`，草稿沿用默认分支，更新保留原目标。实际构建提交由正文和发布人提前创建的标签共同确认。

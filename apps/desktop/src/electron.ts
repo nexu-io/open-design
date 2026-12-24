@@ -54,14 +54,14 @@ if (app.isPackaged && args.rejectedFlags.length) {
     profile.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
     profile.setPermissionCheckHandler(() => false);
     const win = new BrowserWindow({
-      ...windowChromeOptions(process.platform, testBuild),
+      ...windowChromeOptions(process.platform),
       show: false, width: 1200, height: 800, title: testBuild ? displayName : runtime.manifest.productName,
       webPreferences: {
         session: profile, sandbox: true, contextIsolation: true, nodeIntegration: false,
         navigateOnDragDrop: false,
       },
     });
-    attachWindowChrome(win, process.platform, testBuild);
+    attachWindowChrome(win, process.platform);
     win.webContents.on("render-process-gone", (_, details) => {
       if (details.reason !== "clean-exit") recordStartupCrash();
     });

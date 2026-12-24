@@ -21,10 +21,11 @@ test('one checkout, current tree only', () => {
   assert.doesNotMatch(source('build.mjs'), /argv\[3\]/);
 });
 
-test('Mac identity is updated before signing and the captured page has a label', () => {
+test('Mac identity is updated before signing and the unsigned notice stays in About', () => {
   const build = source('build.mjs');
   assert.ok(build.includes('identity.py') && build.indexOf('identity.py') < build.indexOf('signBundle(join'));
-  assert.match(source('internal.mjs'), /insertCSS/);
+  assert.match(source('internal.mjs'), /setAboutPanelOptions\(\{[^}]*copyright: notice/);
+  assert.doesNotMatch(source('internal.mjs'), /insertCSS|body::before/);
   assert.match(source('Install.command'), /测试版、未签名/);
 });
 
