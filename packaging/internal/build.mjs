@@ -43,8 +43,9 @@ else renameSync(join(root, 'electron.exe'), join(root, internalName + '.exe'));
 const resources = join(root, mac ? 'Resources' : 'resources');
 rmSync(join(resources, 'default_app.asar'));
 const appVersion = JSON.parse(readFileSync('apps/desktop/package.json')).version;
-if (mac) run('python3', [join(src, 'identity.py'), root, appVersion, displayName, appId]);
+if (mac) run('python3', [join(src, 'identity.py'), root, appVersion, displayName, appId], { stdio: 'inherit' });
 else run('python', [join(src, 'version-info.py'), join(root, internalName + '.exe'), displayName]);
+if (!mac) copyFileSync(join(src, 'icons/icon.png'), join(resources, 'icon.png'));
 const allowedNative = inventory(payload, true);
 const runtime = mac
   ? join(root, 'Frameworks/Electron Framework.framework/Versions/A/Electron Framework')
