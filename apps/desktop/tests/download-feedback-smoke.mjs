@@ -31,7 +31,7 @@ app.whenReady().then(async () => {
     return id;
   };
   win.isFocused = () => true; // Keep the host's notification center quiet.
-  attachDownloads(win, []);
+  const downloads = attachDownloads(win, []);
   const trigger = () => win.webContents.executeJavaScript(`
     (() => {
       const a = document.createElement("a");
@@ -52,12 +52,14 @@ app.whenReady().then(async () => {
     const path = join(process.env.OD_SMOKE_ROOT, cancel ? "cancel.txt" : "saved.txt");
     const done = Promise.withResolvers();
     profile.once("will-download", (_, item) => {
+      assert.equal(downloads.directCount, 1);
       item.setSavePath(path);
       once(item, "done").then(([, state]) => done.resolve(state));
       if (cancel) item.cancel();
     });
     await trigger();
     assert.equal(await done.promise, cancel ? "cancelled" : "completed");
+    assert.equal(downloads.directCount, 0);
     if (!cancel) assert.equal(readFileSync(path, "utf8"), "local export");
     assert.equal(ids.length, cancel ? 2 : 1);
     assert.equal(powerSaveBlocker.isStarted(ids.at(-1)), false);

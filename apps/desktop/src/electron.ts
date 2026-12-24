@@ -1,3 +1,4 @@
+import { confirmRevealBackup } from "./updater.js";
 import { checkBackups } from "./agent-recovery.js";
 import { hardwareAccelerationEnabled, preferencesMenu } from "./preferences.js";
 import { openAccountWindows } from "./account-windows.js";
@@ -7,7 +8,7 @@ import { armStartup, configureDesktopPaths } from "./startup.js";
 import { supportMenu } from "./support-menu.js";
 import { attachLocalAgents } from "./agent-connect.js";
 import { app, BrowserWindow, dialog, shell } from "electron";
-import { fireAndLog, sanitizeProcessArgv } from "@open-design/desktop-adapters";
+import { fireAndLog, locateUpdateBackup, sanitizeProcessArgv } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell, loadDistributionManifest } from "./main.js";
 import { installMenu } from "./menu.js";
 import { attachWindowChrome, windowChromeOptions } from "./window-chrome.js";
@@ -49,6 +50,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
   });
   let recovery = checkBackups(root);
   const safeMode = runtime.getState().boot.safeModeActive;
+  let checkUpdateBackup = safeMode && app.isPackaged;
   app.setAppUserModelId(testBuild ? appId : runtime.manifest.appId);
   const forcedOff = safeMode || runtime.policy.disableHardwareAcceleration;
   if (forcedOff || !hardwareAccelerationEnabled()) app.disableHardwareAcceleration();
@@ -69,6 +71,22 @@ if (app.isPackaged && args.rejectedFlags.length) {
       if (details.reason !== "clean-exit") recordStartupCrash();
     });
     const zh = app.getLocale().startsWith("zh");
+    if (checkUpdateBackup) win.once("show", () => {
+      if (!checkUpdateBackup) return;
+      checkUpdateBackup = false;
+      const abort = new AbortController();
+      win.once("closed", () => abort.abort());
+      fireAndLog(locateUpdateBackup({
+        platform: process.platform, arch: process.arch, version: app.getVersion(), execPath: process.execPath,
+        dataRoot: root, team: runtime.manifest.signing.appleTeamId, identifier: appId,
+      }, abort.signal).then(async backup => {
+        if (!backup || abort.signal.aborted || !win.isEnabled() || runtime.getState().quit.phase !== "Idle") return;
+        if (await confirmRevealBackup(win, backup.previous, zh, abort.signal) &&
+            !abort.signal.aborted && win.isEnabled() && runtime.getState().quit.phase === "Idle") {
+          shell.showItemInFolder(backup.path);
+        }
+      }).catch(() => {}), "update_recovery");
+    });
     if (recovery) win.once("show", () => {
       const notice = recovery;
       if (!notice) return;
