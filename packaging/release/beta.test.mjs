@@ -31,17 +31,81 @@ test('only the dedicated push reaches the draft, signing and publication have se
   assert.match(workflow, /\non:\n  push:\n    branches: \[next-beta-publish\]\n\npermissions: \{\}/);
   assert.ok(workflow.includes("github.repository == 'nexu-io/open-design' && github.event_name == 'push' && !github.event.deleted && github.ref == 'refs/heads/next-beta-publish'"));
   assert.doesNotMatch(workflow, /workflow_dispatch|upload-artifact|download-artifact|actions: write|CLOUDFLARE|\.cms/);
-  const [draft, sign, assemble, publish] = workflow.split(/\n  (?:sign|assemble|publish):\n/);
+  const [draft, apple, windows, assemble, publish] = workflow.split(/\n  (?:sign-apple|sign-windows|assemble|publish):\n/);
   assert.doesNotMatch(draft + assemble + publish, /secrets\./);
-  assert.match(sign, /environment: next-beta-publish-signing\n/);
-  assert.match(publish, /needs: \[draft, sign, assemble\]\n    environment: next-beta-publish\n/);
-  assert.equal(sign.split('      - name: ').filter(step => step.includes('secrets.')).length, 2);
-  for (const op of ['internal/build.mjs', 'rehearsal/label.mjs', 'rehearsal/mac.mjs cleanup',
-    'rehearsal/setup.ps1', 'rehearsal/windows.mjs sign', 'rehearsal/verify.ps1']) {
-    assert.ok(sign.includes(op) && sign.indexOf(op) < sign.indexOf('beta.mjs upload'));
+  assert.match(draft, /timeout-minutes: 10/);
+  assert.match(assemble, /needs: \[draft, sign-apple, sign-windows\]/);
+  assert.match(publish, /needs: \[draft, sign-apple, sign-windows, assemble\]/);
+  assert.match(publish, /environment: next-beta-publish\n/);
+  const secrets = job => [...job.matchAll(/secrets\.(\w+)/g)].map(match => match[1]);
+  assert.deepEqual(secrets(apple), ['APPLE_SIGNING_CERTIFICATE_BASE64', 'APPLE_SIGNING_CERTIFICATE_PASSWORD',
+    'APPLE_ID', 'APPLE_APP_SPECIFIC_PASSWORD']);
+  assert.deepEqual(secrets(windows), ['NEXT_BETA_CERTUM_EMAIL', 'NEXT_BETA_CERTUM_OTP']);
+  assert.doesNotMatch(apple, /CERTUM|win32|windows-2025/i);
+  assert.doesNotMatch(windows, /APPLE_|darwin|macos-15/i);
+  for (const [job, group, operations] of [
+    [apple, 'apple', ['rehearsal/mac.mjs cleanup']],
+    [windows, 'windows', ['rehearsal/setup.ps1', 'rehearsal/windows.mjs sign', 'rehearsal/verify.ps1']],
+  ]) {
+    assert.ok(job.includes("    if: github.run_attempt == 1 && needs.draft.outputs." + group + " == 'true'\n"));
+    assert.match(job, /environment: next-beta-publish-signing\n/);
+    assert.equal(job.split('      - name: ').filter(step => step.includes('secrets.')).length, 1);
+    for (const op of ['internal/build.mjs', 'rehearsal/label.mjs', ...operations])
+      assert.ok(job.includes(op) && job.indexOf(op) < job.indexOf('beta.mjs upload'));
   }
-  assert.equal(workflow.match(/persist-credentials: false/g).length, 4);
-  assert.equal(workflow.match(/ref: \$\{\{ github.sha \}\}\s+fetch-depth: 0/g).length, 4);
+  for (const job of [draft, apple, windows, assemble, publish])
+    assert.match(job, /^    if: (?:>-\n      )?github\.run_attempt == 1 && /m);
+  assert.equal(workflow.match(/persist-credentials: false/g).length, 5);
+  assert.equal(workflow.match(/ref: \$\{\{ github.sha \}\}\s+fetch-depth: 0/g).length, 5);
+  const ci = readFileSync(new URL('../../.github/workflows/next-ci.yml', import.meta.url), 'utf8');
+  assert.ok(ci.split('\n  next-gate:')[0].includes('run: node --test packaging/release/*.test.mjs'));
+});
+
+test('both downstream job conditions allow only intentional skips and require selected signers', () => {
+  for (const name of ['assemble', 'publish']) {
+    const job = workflow.split('\n  ' + name + ':\n')[1];
+    const condition = job.match(/    if: >-\n((?:      .*\n)+)/)[1].trim().replace(/\s+/g, ' ');
+    // The explicit status function overrides the default success() on skipped dependencies.
+    assert.ok(condition.includes('!cancelled()'));
+    function allows(apple, windows, a, w, assembled = 'success', cancelled = false, attempt = 1) {
+      const expression = condition.replace('!cancelled()', String(!cancelled) + ' == true')
+        .replace('github.run_attempt', String(attempt)).replace('needs.draft.result', 'success')
+        .replaceAll('needs.draft.outputs.apple', String(apple)).replaceAll('needs.draft.outputs.windows', String(windows))
+        .replaceAll('needs.sign-apple.result', a).replaceAll('needs.sign-windows.result', w)
+        .replace('needs.assemble.result', assembled);
+      // Only equality, parentheses, AND and OR remain, with the same precedence in Bash.
+      assert.match(expression, /^[a-z0-9 '()=&|]+$/);
+      const { status } = spawnSync('/bin/bash', ['-c', '[[ ' + expression + ' ]]']);
+      assert.ok(status === 0 || status === 1);
+      return status === 0;
+    }
+    assert.ok(allows(true, false, 'success', 'skipped'));
+    assert.ok(allows(false, true, 'skipped', 'success'));
+    assert.ok(allows(true, true, 'success', 'success'));
+    assert.ok(!allows(false, false, 'skipped', 'skipped'));
+    assert.ok(!allows(true, true, 'success', 'success', 'success', true));
+    assert.ok(!allows(true, true, 'success', 'success', 'success', false, 2));
+    for (const result of ['skipped', 'failure', 'cancelled']) {
+      assert.ok(!allows(true, true, result, 'success'));
+      assert.ok(!allows(true, true, 'success', result));
+      if (name === 'publish') assert.ok(!allows(true, true, 'success', 'success', result));
+    }
+  }
+});
+
+test('shared label script writes the user-facing Beta notice', t => {
+  const cwd = temp(t);
+  const app = join(cwd, 'out/rehearsal/installer/payload',
+    process.platform === 'darwin' ? 'OpenDesign.app/Contents/Resources' : 'resources', 'app');
+  mkdirSync(app, { recursive: true });
+  const file = join(app, 'internal.mjs');
+  writeFileSync(file, readFileSync(new URL('../internal/internal.mjs', import.meta.url)));
+  const label = fileURLToPath(new URL('../rehearsal/label.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [label], { cwd, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  const entry = readFileSync(file, 'utf8');
+  assert.ok(entry.includes("const notice = '测试版 · Beta';"));
+  assert.doesNotMatch(entry, /rehearsal/i);
 });
 
 function temp(t) {
@@ -59,7 +123,7 @@ case "$*" in
   *) exit 2 ;;
 esac\n`, { mode: 0o700 });
   const gates = [...workflow.matchAll(/run: \|\n(          test "\$GITHUB_RUN_ATTEMPT".*\n(?:          .*\n)+)/g)];
-  assert.equal(gates.length, 4);
+  assert.equal(gates.length, 5);
   for (const [, gate] of gates) {
     const run = patch => spawnSync('/bin/bash', ['-e', '-c', gate], { cwd, env: {
       PATH: cwd, GITHUB_RUN_ATTEMPT: '1', GITHUB_REPOSITORY: 'nexu-io/open-design',
@@ -95,6 +159,8 @@ function fakeGh() {
     send(fault === 'tag' ? [{ ref: 'refs/tags/desktop-next-v1.0.0-beta.7' }] : []);
   } else if (path.startsWith('git/ref/tags/')) {
     send({ object: { type: 'commit', sha: process.env.GITHUB_SHA } });
+  } else if (path === 'releases/latest') {
+    send({ id: fault === 'latest' && !read().draft ? 88 : 77 });
   } else if (path.startsWith('releases?')) {
     if (fault === 'exists') console.log('desktop-next-v1.0.0-beta.7');
   } else if (path === 'releases' && method === 'POST') {
@@ -124,8 +190,13 @@ function fixture(t, manifest = request) {
     mkdirSync(join(cwd, dir), { recursive: true });
   const put = (path, value) => writeFileSync(join(cwd, path), JSON.stringify(value));
   const read = path => readFileSync(join(cwd, path), 'utf8');
-  put('packaging/release/beta.json', manifest);
-  put('packaging/rehearsal/public.json', { appleTeamId: 'ABCDE12345', windowsPublisher: 'Example' });
+  writeFileSync(join(cwd, 'git'), `#!/bin/sh
+test "$1" = show && test "$2" = "$GITHUB_SHA:packaging/release/beta.json" && exec /bin/cat reviewed-beta
+test "$1" = show && test "$2" = "$GITHUB_SHA:packaging/rehearsal/public.json" && exec /bin/cat reviewed-public
+exit 2
+`, { mode: 0o700 });
+  put('reviewed-beta', manifest);
+  put('reviewed-public', { appleTeamId: 'ABCDE12345', windowsPublisher: 'Example' });
   put('apps/desktop/package.json', { version: '1.0.0-alpha.0' });
   writeFileSync(join(cwd, 'gh'), '#!' + process.execPath + '\n(' + fakeGh.toString() + ')()', { mode: 0o700 });
   put('event', { deleted: false, ref: 'refs/heads/next-beta-publish', after: sha });
@@ -140,19 +211,27 @@ function fixture(t, manifest = request) {
     });
     assert.equal(result.status, failure ? 1 : 0, step + ' ' + result.stderr);
     assert.doesNotMatch(result.stdout + result.stderr, /PRIVATE_/);
+    return result.stderr;
   }
   const outputs = () => Object.fromEntries(read('outputs').trim().split('\n').map(line => line.split(/=(.*)/s)));
   function assemble() {
     run('draft');
     assert.equal(state().draft, true);
     env.DRAFT_ID = outputs().id;
-    for (const file of JSON.parse(outputs().matrix).include) {
+    const jobs = JSON.parse(outputs().matrix).include;
+    assert.equal(outputs().apple, String(manifest.platforms.includes('apple')));
+    assert.equal(outputs().windows, String(manifest.platforms.includes('windows')));
+    assert.ok(jobs.every(file => file.group === 'apple'));
+    if (outputs().windows === 'true') jobs.push({ group: 'windows', target: 'win32-x64' });
+    for (const file of jobs) {
       run('prepare', file.target);
       assert.equal(JSON.parse(read('apps/desktop/package.json')).version, version);
       put(file.group === 'apple' ? 'out/rehearsal/OpenDesign.zip' : 'out/rehearsal/installer/OpenDesign-Setup.exe', file.target);
       run('upload', file.target);
     }
-    env.SIGNED = JSON.stringify(outputs());
+    env.SIGNED_ARM64 = outputs().arm64;
+    env.SIGNED_INTEL = outputs().intel;
+    env.SIGNED_WINDOWS = outputs().windows;
     run('assemble');
     env.SUMS_ID = outputs().sums;
   }
@@ -173,7 +252,7 @@ test('a deleted branch, fork, replay, or manual invocation cannot call GitHub', 
 test('empty manifest or missing signer identity fails before any GitHub operation', t => {
   for (const data of [{}, request]) {
     const f = fixture(t, data);
-    f.put('packaging/rehearsal/public.json', {});
+    f.put('reviewed-public', {});
     f.run('draft', '', true);
     assert.ok(!existsSync(join(f.cwd, 'calls')));
   }
@@ -188,7 +267,7 @@ test('no draft on duplicate tag/release, bad protection or CLI error', t => {
 for (const platforms of [['apple'], ['windows'], ['apple', 'windows']]) {
   test('verified draft to non-latest prerelease for ' + platforms, t => {
     const f = fixture(t, { version, platforms });
-    if (platforms.length === 1) f.put('packaging/rehearsal/public.json', platforms[0] === 'apple'
+    if (platforms.length === 1) f.put('reviewed-public', platforms[0] === 'apple'
       ? { appleTeamId: 'ABCDE12345' } : { windowsPublisher: 'Example' });
     f.assemble();
     const draft = f.state();
@@ -228,4 +307,19 @@ test('refuse changed draft, unknown assets, swapped bytes, lost approval or a la
     f.run('publish', '', true);
   }
   assert.doesNotMatch(f.read('calls'), /PATCH/);
+});
+
+test('read only committed inputs, report missing signing outputs and detect a moved Latest', t => {
+  const f = fixture(t, { version, platforms: ['windows'] });
+  f.put('packaging/release/beta.json', {});
+  f.put('packaging/rehearsal/public.json', {});
+  f.assemble();
+  const evidence = f.env.SIGNED_WINDOWS;
+  f.env.SIGNED_WINDOWS = '';
+  assert.match(f.run('publish', '', true), /Missing signing output for win32-x64/);
+  assert.doesNotMatch(f.read('calls'), /PATCH/);
+  f.env.SIGNED_WINDOWS = evidence;
+  assert.match(f.run('publish', '', true, 'latest'), /Latest release ID changed after publication/);
+  assert.equal(f.read('calls').match(/GET releases\/latest/g).length, 2);
+  assert.equal(f.state().draft, false);
 });

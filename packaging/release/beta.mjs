@@ -89,7 +89,10 @@ function createDraft(data) {
   validateRelease(data, draft, draft.id);
   check(!draft.assets.length, 'Expected an empty draft');
   output('id', draft.id);
-  output('matrix', JSON.stringify({ include: data.files }));
+  const apple = data.files.filter(f => f.group === 'apple');
+  output('apple', apple.length > 0);
+  output('windows', data.files.some(f => f.group === 'windows'));
+  output('matrix', JSON.stringify({ include: apple }));
 }
 
 async function digest(path) {
@@ -137,9 +140,14 @@ async function verifyInventory(draft, expected) {
   }
 }
 
-function reviewedIdentity(group) {
+function reviewedJson(path) {
+  const result = spawnSync('git', ['show', process.env.GITHUB_SHA + ':' + path], { encoding: 'utf8' });
+  check(result.status === 0, 'Cannot read reviewed ' + path);
+  return JSON.parse(result.stdout);
+}
+
+function reviewedIdentity(group, { appleTeamId, windowsPublisher }) {
   // Direct draft upload needs no CMS recipient. Use the same reviewed signer pins as the rehearsal.
-  const { appleTeamId, windowsPublisher } = JSON.parse(readFileSync('packaging/rehearsal/public.json'));
   if (group === 'apple') {
     check(typeof appleTeamId === 'string' && /^[A-Z0-9]{10}$/.test(appleTeamId), 'Invalid Apple team');
     return ['team', appleTeamId];
@@ -158,8 +166,9 @@ async function main(command, target) {
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH));
   check(event.deleted === false && event.ref === process.env.GITHUB_REF && event.after === process.env.GITHUB_SHA,
     'Expected a non-deletion push to the exact release branch');
-  const data = plan(JSON.parse(readFileSync('packaging/release/beta.json')));
-  for (const file of data.files) reviewedIdentity(file.group);
+  const data = plan(reviewedJson('packaging/release/beta.json'));
+  const pins = reviewedJson('packaging/rehearsal/public.json');
+  for (const file of data.files) reviewedIdentity(file.group, pins);
   if (command === 'draft') return createDraft(data);
   const id = Number(process.env.DRAFT_ID);
   check(validId(id), 'Missing draft ID');
@@ -172,7 +181,7 @@ async function main(command, target) {
     const draft = current();
     check(!draft.assets.some(a => a.name === file.name), 'Refusing to replace an asset');
     if (command === 'prepare') {
-      output(...reviewedIdentity(file.group));
+      output(...reviewedIdentity(file.group, pins));
       const path = 'apps/desktop/package.json';
       const manifest = JSON.parse(readFileSync(path));
       writeFileSync(path, JSON.stringify({ ...manifest, version: data.version }, null, 2) + '\n');
@@ -184,10 +193,11 @@ async function main(command, target) {
   }
 
   check(command === 'assemble' || command === 'publish', 'Unexpected release step');
-  const signed = JSON.parse(process.env.SIGNED);
+  const signed = { arm64: process.env.SIGNED_ARM64, intel: process.env.SIGNED_INTEL, windows: process.env.SIGNED_WINDOWS };
   const expected = data.files.map(file => {
+    check(signed[file.slot], 'Missing signing output for ' + file.target);
     const evidence = JSON.parse(signed[file.slot]);
-    check(evidence.name === file.name, 'Missing platform evidence');
+    check(evidence?.name === file.name, 'Unexpected signing output for ' + file.target);
     return evidence;
   });
   const sums = expected.map(f => f.hash + '  ' + f.name + '\n').join('');
@@ -205,9 +215,12 @@ async function main(command, target) {
   protection(branch);
   expected.push({ id: Number(process.env.SUMS_ID), name: 'SHA256SUMS', size: Buffer.byteLength(sums), hash: sha256(sums) });
   await verifyInventory(current(), expected);
+  const latest = api('releases/latest').id;
+  check(validId(latest), 'Missing Latest release ID');
   noTag(data.tag);
   checkAssets(current(), expected);
   const result = api('releases/' + id, 'PATCH', { ...releaseFields(data), draft: false });
+  check(api('releases/latest').id === latest, 'Latest release ID changed after publication');
   checkAssets(validateRelease(data, result, id, false), expected);
   let { object } = api('git/ref/tags/' + data.tag);
   if (object.type === 'tag' && /^[a-f0-9]{40}$/.test(object.sha)) object = api('git/tags/' + object.sha).object;

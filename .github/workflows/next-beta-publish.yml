@@ -11,13 +11,16 @@ concurrency:
 
 jobs:
   draft:
-    if: github.repository == 'nexu-io/open-design' && github.event_name == 'push' && !github.event.deleted && github.ref == 'refs/heads/next-beta-publish'
+    if: github.run_attempt == 1 && github.repository == 'nexu-io/open-design' && github.event_name == 'push' && !github.event.deleted && github.ref == 'refs/heads/next-beta-publish'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       actions: read
       contents: write
     outputs:
       id: ${{ steps.draft.outputs.id }}
+      apple: ${{ steps.draft.outputs.apple }}
+      windows: ${{ steps.draft.outputs.windows }}
       matrix: ${{ steps.draft.outputs.matrix }}
     steps:
       - name: Require ephemeral GitHub runner
@@ -44,8 +47,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node packaging/release/beta.mjs draft
 
-  sign:
+  sign-apple:
     needs: draft
+    if: github.run_attempt == 1 && needs.draft.outputs.apple == 'true'
     environment: next-beta-publish-signing
     permissions:
       actions: read
@@ -60,7 +64,6 @@ jobs:
     outputs:
       arm64: ${{ steps.upload.outputs.arm64 }}
       intel: ${{ steps.upload.outputs.intel }}
-      windows: ${{ steps.upload.outputs.windows }}
     steps:
       - name: Require ephemeral GitHub runner
         shell: bash
@@ -123,6 +126,68 @@ jobs:
         env:
           MAC_SESSION: ${{ steps.mac.outputs.session }}
         run: node packaging/rehearsal/mac.mjs cleanup
+      - name: Send verified installer straight to this run's private draft
+        id: upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node packaging/release/beta.mjs upload ${{ matrix.target }}
+
+  sign-windows:
+    needs: draft
+    if: github.run_attempt == 1 && needs.draft.outputs.windows == 'true'
+    environment: next-beta-publish-signing
+    permissions:
+      actions: read
+      contents: write
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      DRAFT_ID: ${{ needs.draft.outputs.id }}
+    outputs:
+      windows: ${{ steps.upload.outputs.windows }}
+    steps:
+      - name: Require ephemeral GitHub runner
+        shell: bash
+        run: test "$RUNNER_ENVIRONMENT" = github-hosted
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require first attempt and reviewed next history
+        shell: bash
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = 1 || { echo "::error::Reruns cannot reuse approval"; exit 1; }
+          test "$GITHUB_REF" = refs/heads/next-beta-publish
+          test "$GITHUB_REPOSITORY" = nexu-io/open-design
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/next || { echo "::error::Commit missing from origin/next"; exit 1; }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Build with locked dependencies and check packaging
+        shell: bash
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm run build
+          pnpm run guard -- --json
+          node packaging/internal/guard-packaging.mjs
+          node --test packaging/rehearsal/*.test.mjs
+      - name: Check draft, select pinned identity and inject the reviewed beta version
+        id: reviewed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node packaging/release/beta.mjs prepare win32-x64
+      - name: Package the selected architecture
+        shell: bash
+        env:
+          OD_INTERNAL_OUT: out/rehearsal
+        run: |
+          mkdir -p out/rehearsal
+          node packaging/internal/build.mjs win32-x64
+          node packaging/rehearsal/label.mjs
       - name: Prepare pinned ssign and private session
         if: runner.os == 'Windows'
         id: tools
@@ -161,10 +226,17 @@ jobs:
         id: upload
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node packaging/release/beta.mjs upload ${{ matrix.target }}
+        run: node packaging/release/beta.mjs upload win32-x64
 
   assemble:
-    needs: [draft, sign]
+    needs: [draft, sign-apple, sign-windows]
+    if: >-
+      github.run_attempt == 1 && !cancelled() && needs.draft.result == 'success' &&
+      (needs.draft.outputs.apple == 'true' || needs.draft.outputs.windows == 'true') &&
+      ((needs.draft.outputs.apple == 'true' && needs.sign-apple.result == 'success') ||
+       (needs.draft.outputs.apple == 'false' && needs.sign-apple.result == 'skipped')) &&
+      ((needs.draft.outputs.windows == 'true' && needs.sign-windows.result == 'success') ||
+       (needs.draft.outputs.windows == 'false' && needs.sign-windows.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -193,11 +265,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DRAFT_ID: ${{ needs.draft.outputs.id }}
-          SIGNED: ${{ toJSON(needs.sign.outputs) }}
+          SIGNED_ARM64: ${{ needs.sign-apple.outputs.arm64 }}
+          SIGNED_INTEL: ${{ needs.sign-apple.outputs.intel }}
+          SIGNED_WINDOWS: ${{ needs.sign-windows.outputs.windows }}
         run: node packaging/release/beta.mjs assemble
 
   publish:
-    needs: [draft, sign, assemble]
+    needs: [draft, sign-apple, sign-windows, assemble]
+    if: >-
+      github.run_attempt == 1 && !cancelled() && needs.draft.result == 'success' &&
+      (needs.draft.outputs.apple == 'true' || needs.draft.outputs.windows == 'true') &&
+      ((needs.draft.outputs.apple == 'true' && needs.sign-apple.result == 'success') ||
+       (needs.draft.outputs.apple == 'false' && needs.sign-apple.result == 'skipped')) &&
+      ((needs.draft.outputs.windows == 'true' && needs.sign-windows.result == 'success') ||
+       (needs.draft.outputs.windows == 'false' && needs.sign-windows.result == 'skipped')) &&
+      needs.assemble.result == 'success'
     environment: next-beta-publish
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -225,6 +307,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DRAFT_ID: ${{ needs.draft.outputs.id }}
-          SIGNED: ${{ toJSON(needs.sign.outputs) }}
+          SIGNED_ARM64: ${{ needs.sign-apple.outputs.arm64 }}
+          SIGNED_INTEL: ${{ needs.sign-apple.outputs.intel }}
+          SIGNED_WINDOWS: ${{ needs.sign-windows.outputs.windows }}
           SUMS_ID: ${{ needs.assemble.outputs.sums }}
         run: node packaging/release/beta.mjs publish

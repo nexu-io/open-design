@@ -48,6 +48,8 @@ jobs:
 
       - name: Exercise signing with fake tools only
         run: node --test packaging/rehearsal/*.test.mjs
+      - name: Exercise beta publication with fake tools only
+        run: node --test packaging/release/*.test.mjs
       - name: Reject mismatched Windows signing identities
         shell: pwsh
         run: ./packaging/rehearsal/publisher.test.ps1

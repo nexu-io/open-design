@@ -4,9 +4,9 @@
 
 ## 首次启用
 
-1. 管理员限制 `next-beta-publish` 分支只允许指定发布人快进推送，禁止强推、删除和其他写入。限制 `desktop-next-v*` 标签的创建、修改与删除，在允许本仓工作流创建新标签的同时禁止移动已有标签。限制有权修改草稿的人。审批到公开期间禁止手工改附件、标签、环境或保护规则。
+1. 管理员限制 `next-beta-publish` 分支只允许指定发布人快进推送，禁止强推、删除和其他写入。标签规则禁止修改和删除 `desktop-next-v*`，不限制创建，不加绕过。限制有权修改草稿的人。审批到公开期间禁止手工改附件、标签、环境或保护规则。
 2. 管理员预先准备 `next-beta-publish-signing` 和 `next-beta-publish` 两个环境。各自设置独立审核人、禁止自批、禁止管理员绕过，选定分支策略只能有一条，类型为 branch，精确匹配 `next-beta-publish`。工作流在建草稿前读取两套保护规则，每次签名和公开时复查相应环境。不要放宽演练环境的分支规则。
-3. 签名管理员核实 `packaging/rehearsal/public.json` 中所选平台的 `appleTeamId` 或 `windowsPublisher` 已通过评审，且签名版标签已切换为 Beta。参考 [签名演练及验签步骤](../rehearsal/README.md)。苹果沿用四个组织凭据，Windows 在新签名环境使用 `NEXT_BETA_CERTUM_EMAIL` 和 `NEXT_BETA_CERTUM_OTP`，由凭据管理员配置。公开环境不需要签名凭据。任何私钥、口令、登录响应和带签名的下载地址都不得进仓库或日志。
+3. 签名管理员核实 `packaging/rehearsal/public.json` 中所选平台的 `appleTeamId` 或 `windowsPublisher` 已通过评审。工作流从本次提交读取清单和签名身份，两个签名作业都用 `packaging/rehearsal/label.mjs` 写入「测试版 · Beta」，CI 验证用户可见文案不含 rehearsal。参考 [签名演练及验签步骤](../rehearsal/README.md)。苹果作业仅引用四个组织凭据 `APPLE_SIGNING_CERTIFICATE_BASE64`、`APPLE_SIGNING_CERTIFICATE_PASSWORD`、`APPLE_ID` 和 `APPLE_APP_SPECIFIC_PASSWORD`。Windows 作业仅引用新签名环境中的 `NEXT_BETA_CERTUM_EMAIL` 和 `NEXT_BETA_CERTUM_OTP`，由凭据管理员配置。公开环境不需要签名凭据。任何私钥、口令、登录响应和带签名的下载地址都不得进仓库或日志。
 4. 核对仓库允许工作流用内置 `GITHUB_TOKEN` 管理草稿和创建目标标签。GitHub 只向有推送权限的调用方展示草稿，故涉及草稿的作业使用 `contents: write`。读取环境保护规则的作业另用 `actions: read`。不使用个人令牌，不保留检出凭据。首次上线前确认仓库允许将已发布版本转回草稿，特别检查不可变发布策略。
 
 ## 每一版
@@ -17,7 +17,7 @@
 {"version":"1.0.0-beta.1","platforms":["apple","windows"]}
 ```
 
-授权发布人等清单和签名相关 PR 合入 `next`，确认该提交的测试和真实签名演练结果。涉及 Windows 时先与 OpenTV 错峰。下面在仓库根目录的同一 Bash 会话执行。先记录原 Latest，逐字核对完整提交、清单、签名身份和批准记录。
+授权发布人等清单和签名相关 PR 合入 `next`，确认该提交的测试和真实签名演练结果。以下命令均在仓库根目录的同一 Bash 会话中执行。先记录原 Latest，逐字核对完整提交、清单、签名身份和批准记录。
 
 ```bash
 set -euo pipefail
@@ -29,10 +29,15 @@ git show "$sha:packaging/release/beta.json"
 git show "$sha:packaging/rehearsal/public.json" | jq '{appleTeamId, windowsPublisher}'
 tag=desktop-next-v$(git show "$sha:packaging/release/beta.json" | jq -er .version)
 latest=$(gh api "repos/$repo/releases/latest" --jq .id)
+```
+
+仅选择了 Windows 时需要查询 OpenTV 队列，推送前和批准签名前都要确认 Certum 签名错峰。只发苹果时跳过此步。
+
+```bash
 gh run list -R nexu-io/opentv --workflow desktop-candidate.yml --limit 10
 ```
 
-仅在上述 SHA 获批且核对一致后推一次。默认分支没有该工作流，故使用专用分支。所有作业均拒绝重跑和不在 `origin/next` 历史中的提交。
+仅在上述 SHA 获批且核对一致后推一次。默认分支没有该工作流，故使用专用分支。首次执行下方推送会在远端创建 `next-beta-publish` 并立即触发发布流程，无需预建分支。之后只能快进。所有作业在分配机器前拒绝重跑，检出后拒绝不在 `origin/next` 历史中的提交。
 
 ```bash
 git push origin "$sha:refs/heads/next-beta-publish"
@@ -49,14 +54,14 @@ read -r -p '本轮草稿 ID ' draft
 gh api "repos/$repo/releases/$draft" --jq '{tag_name,target_commitish,draft,prerelease,body,assets:[.assets[]|{id,name,size,digest}]}'
 ```
 
-公开后核对 Release、原 Latest、标签和实际下载。先在干净临时目录中验证校验文件与审批摘要一致，再校验安装包。macOS 可用 `shasum -a 256 -c SHA256SUMS`。实际安装仍需按演练手册验证系统签名、首次启动及与旧客户端共存。
+工作流自动比对公开前后的 Latest ID，若不一致会报错，此时新版本可能已经公开。发布人还需核对 Release、原 Latest、标签和实际下载。先在干净临时目录中验证校验文件与审批摘要一致，再校验安装包。macOS 可用 `shasum -a 256 -c SHA256SUMS`。实际安装仍需按演练手册验证系统签名、首次启动及与旧客户端共存。
 
 ```bash
 gh api "repos/$repo/releases/tags/$tag" | jq -e --argjson id "$draft" --arg sha "$sha" \
   '.id == $id and .prerelease and (.draft | not) and .target_commitish == $sha'
 test "$(gh api "repos/$repo/releases/latest" --jq .id)" = "$latest"
 git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}"
-work=$(mktemp -d "${TMPDIR:?}/desktop-beta.XXXXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/desktop-beta.XXXXXXXX")
 gh release download "$tag" -R "$repo" --dir "$work"
 cat "$work/SHA256SUMS"
 (cd "$work" && sha256sum -c SHA256SUMS)
@@ -73,12 +78,36 @@ cat "$work/SHA256SUMS"
 gh api "repos/$repo/releases/$draft" | jq -e --arg tag "$tag" --arg sha "$sha" \
   '.tag_name == $tag and .target_commitish == $sha and .prerelease and (.draft | not) and (.immutable != true)'
 printf '%s' '{"draft":true,"prerelease":true,"make_latest":"false"}' | \
-  gh api --method PATCH "repos/$repo/releases/$draft" --input - --jq '{id,draft,prerelease}'
+  gh api --method PATCH "repos/$repo/releases/$draft" -H 'Content-Type: application/json' --input - --jq '{id,draft,prerelease}'
 gh api "repos/$repo/releases/$draft" | jq -e '.draft and .prerelease'
 curl -sS -o /dev/null -w '%{http_code}\n' "https://api.github.com/repos/$repo/releases/tags/$tag"
 ```
 
 最后一条从未登录视角应返回 404。同时核对原安装包链接不可再下载，且原 Latest 未改变。GitHub 未提供绑定附件集合与发布操作的原子事务，审批至发布期间必须冻结其他写入。工作流在公开前后均比对附件记录。
+
+### 清理失败运行留下的草稿
+
+发布人先确认运行已结束，按已审批的版本和提交查找草稿，核对正文中的运行编号和附件。已公开后撤下的版本保留，不按失败草稿处理。
+
+```bash
+gh api --paginate "repos/$repo/releases?per_page=100" | jq --arg tag "$tag" --arg sha "$sha" \
+  '.[] | select(.draft and .tag_name == $tag and .target_commitish == $sha) | {id,body,assets:[.assets[].name]}'
+```
+
+**删除草稿及其附件须单独获批。** 冻结其他写入，核对没有对应标签，再按批准的草稿 ID 和运行编号执行。工作流不自动清理。
+
+```bash
+read -r -p '获批清理的草稿 ID ' stale
+read -r -p '对应的失败运行编号 ' run
+[[ $stale =~ ^[1-9][0-9]*$ && $run =~ ^[1-9][0-9]*$ ]]
+[[ $tag =~ ^desktop-next-v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]
+refs=$(git ls-remote --tags origin "refs/tags/$tag")
+test -z "$refs"
+gh api "repos/$repo/releases/$stale" | jq -e --arg tag "$tag" --arg sha "$sha" --arg run "$run" \
+  '.draft and .prerelease and .tag_name == $tag and .target_commitish == $sha and
+   .author.login == "github-actions[bot]" and .body == ("OpenDesign desktop beta · " + $sha + " · run " + $run)'
+gh api --method DELETE "repos/$repo/releases/$stale"
+```
 
 ## 复用范围和旧版隔离
 
