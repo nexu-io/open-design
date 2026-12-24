@@ -101,7 +101,7 @@ if (mac) {
   absent();
   console.log('Rejected non-executable source and staged Renderer without reserving the destination');
 }
-const entry = join(payload, mac ? 'Contents/Resources/app/internal.cjs' : 'resources/app/internal.cjs');
+const entry = join(payload, mac ? 'Contents/Resources/app/internal.mjs' : 'resources/app/internal.mjs');
 const original = readFileSync(entry);
 writeFileSync(entry, '\n', { flag: 'a' });
 assert.notEqual(install(), 0);
@@ -121,6 +121,8 @@ if (mac) {
   console.log('Installed codesign --verify --deep --strict passed:', target);
 }
 execFileSync(exe, ['--internal-install-smoke'], { cwd: out, env, timeout: 60000, stdio: 'inherit' });
+execFileSync(exe, ['--internal-install-smoke', '--smoke-restart'], { cwd: out, env, timeout: 60000, stdio: 'inherit' });
+assert.ok(statSync(join(out, 'restart.png')).size > 1024);
 const screenshot = join(out, 'installed.png');
 assert.ok(statSync(screenshot).size > 1024);
 assert.ok(statSync(join(out, 'smoke-profile/unified-v1/profile')).isDirectory());

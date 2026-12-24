@@ -41,7 +41,7 @@ verify() {
     [[ -f "$bundle/MacOS/$executable" && -x "$bundle/MacOS/$executable" ]] || return 1
   done
   [[ "$(plutil -extract CFBundleIdentifier raw -o - "$contents/Info.plist")" == io.open-design.desktop.internal ]] || return 1
-  for file in internal.cjs package.json dist/electron.js distributions/opendesign.json; do
+  for file in internal.mjs package.json dist/electron.js distributions/opendesign.json; do
     [[ -f "$contents/Resources/app/$file" && -s "$contents/Resources/app/$file" ]] || return 1
   done
   codesign --verify --deep --strict "$1" || return 1

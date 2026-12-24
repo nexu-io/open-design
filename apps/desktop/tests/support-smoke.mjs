@@ -1,0 +1,116 @@
+// Run with Electron after building, OD_SMOKE_ROOT=<empty directory>. No network or OS registration.
+import { app, dialog, Menu, session } from "electron";
+import { setImmediate as tick } from "node:timers/promises";
+import { once } from "node:events";
+import assert from "node:assert/strict";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
+import { SYNTHETIC_LEGACY_027_SQLITE_GZ_BASE64 } from "../dist/demo.js";
+import { registerOd } from "../dist/deep-links.js";
+import { armStartup } from "../dist/startup.js";
+
+const root = process.env.OD_SMOKE_ROOT;
+assert.ok(root);
+const early = process.argv.includes("--quit-before-paint");
+const safe = process.argv.includes("--safe-test");
+const data = join(root, "unified-v1");
+mkdirSync(data, { recursive: true });
+app.setPath("userData", root);
+app.commandLine.appendSwitch("lang", "en-US");
+if (safe) for (let i = 0; i < 3; i++) armStartup(data, app.getVersion());
+else if (!early) process.argv.push("od://studio/project/cold");
+const ns = join(root, "Open Design/namespaces/release-stable");
+mkdirSync(join(ns, "data/projects/p.demo"), { recursive: true });
+writeFileSync(join(ns, "data/app.sqlite"), gunzipSync(Buffer.from(SYNTHETIC_LEGACY_027_SQLITE_GZ_BASE64, "base64")));
+writeFileSync(join(ns, "data/projects/p.demo/file.txt"), "local");
+const requests = [];
+app.on("ready", () => {
+  session.fromPartition("persist:studio-v1").webRequest.onBeforeRequest(
+    { urls: ["https://*/*", "http://*/*"] }, ({ url }, done) => { requests.push(url); done({ cancel: true }); });
+});
+const messages = [], errors = [];
+dialog.showErrorBox = (_, message) => errors.push(message);
+dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [ns] });
+dialog.showSaveDialog = async (_, options) => ({ canceled: false, filePath: join(root, options.defaultPath) });
+let finished;
+dialog.showMessageBox = async (_, options) => {
+  messages.push(options);
+  if (options.message === "Export complete") finished(options.detail);
+  return { response: options.detail?.includes("p.demo") ? 1 : 0 };
+};
+app.once("browser-window-created", (_, win) => {
+  void (async () => {
+    if (early) {
+      dialog.showMessageBoxSync = () => 1;
+      const gpu = process.argv.includes("--gpu-crash");
+      const renderer = process.argv.includes("--renderer-crash");
+      const recovery = process.argv.includes("--recovery-paint");
+      const shown = once(win, "ready-to-show");
+      if (!recovery) win.once("ready-to-show", () => app.exit(2));
+      const count = () => JSON.parse(readFileSync(join(data, "boot-sentinel.json"))).data.crashes;
+      const history = count() - 1;
+      if (history >= 3) assert.equal(app.isHardwareAccelerationEnabled(), false);
+      app.once("quit", () => {
+        const expected = history + Number(gpu || renderer);
+        console.log("boot history", history, "disk", count(), "expected", expected);
+        assert.equal(count(), expected);
+        console.log("PASS pre-paint quit");
+      });
+      await tick();
+      if (gpu) app.emit("child-process-gone", {}, { type: "GPU", reason: "crashed" });
+      if (renderer) win.webContents.emit("render-process-gone", {}, { reason: "crashed" });
+      if (recovery) await shown;
+      return app.quit();
+    }
+    const view = win.webContents;
+    const shown = once(win, "ready-to-show");
+    do { await once(view, "did-finish-load"); } while (!view.getURL().startsWith("data:"));
+    await shown;
+    assert.equal(JSON.parse(readFileSync(join(data, "boot-sentinel.json"))).data.crashes, 0);
+    if (safe) {
+      assert.equal(app.isHardwareAccelerationEnabled(), false);
+      assert.match(await view.executeJavaScript("document.body.innerText"), /Safe mode.*|安全模式/);
+      assert.deepEqual(requests, []);
+      console.log("PASS safe mode, disabled GPU, healthy reset");
+      return app.exit(0);
+    }
+    assert.equal(registerOd({ getApplicationNameForProtocol: () => "Legacy", setAsDefaultProtocolClient: assert.fail }), false);
+    assert.equal(registerOd({ getApplicationNameForProtocol: () => "", setAsDefaultProtocolClient: scheme => scheme === "od" }), true);
+    app.emit("second-instance", {}, ["desktop", "od://studio/project/warm"]);
+    app.emit("open-url", { preventDefault() {} }, "od://studio/project/mac");
+    app.emit("open-url", { preventDefault() {} }, "od://auth/callback?state=ignored");
+    await tick();
+    assert.equal(errors.length, 0);
+    assert.equal(messages.filter(m => m.type === "warning").length, 1);
+    assert.deepEqual(messages.filter(m => m.detail).map(m => m.detail), ["cold", "warm", "mac"].map(id => "https://open-design.ai/studio/project/" + id));
+    const items = Menu.getApplicationMenu().items[0].submenu.items;
+    const click = label => items.find(i => i.label === label).click();
+    const before = requests.length;
+    click("Check for updates");
+    assert.match(messages.at(-1).message, /do not update automatically/);
+    assert.equal(requests.length, before);
+    for (const [label, name] of [["Export diagnostics", "diagnostics.zip"], ["View or export legacy data", "legacy-project.json"]]) {
+      const output = new Promise(resolve => { finished = resolve; });
+      click(label);
+      const path = await output;
+      assert.equal(path, join(root, name));
+      const bytes = readFileSync(path);
+      if (name.endsWith(".zip")) {
+        assert.equal(bytes.readUInt32LE(0), 0x04034b50);
+        assert.ok(!bytes.includes(root) && !bytes.includes("p.demo") && !bytes.includes("od://"));
+      } else assert.ok(bytes.includes("p.demo"));
+    }
+    assert.equal(errors.length, 0);
+    const original = readFileSync(join(root, "diagnostics.zip"));
+    const refused = Promise.withResolvers();
+    dialog.showErrorBox = (_, message) => refused.resolve(message);
+    click("Export diagnostics");
+    assert.match(await refused.promise, /already exists/);
+    assert.deepEqual(readFileSync(join(root, "diagnostics.zip")), original);
+    console.log("PASS menu, redacted ZIP, legacy export, offline update notice, protocol dispatch and conflict");
+    app.exit(0);
+  })().catch(error => { console.error(error); app.exit(1); });
+});
+setTimeout(() => { console.error("support smoke timed out", errors); app.exit(1); }, 15000);
+await import("../dist/electron.js");

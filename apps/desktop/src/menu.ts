@@ -3,7 +3,7 @@ import { fireAndLog } from "@open-design/desktop-adapters";
 import { signIn } from "./login.js";
 import { studio } from "./studio.js";
 
-export function installMenu(win: BrowserWindow, zh: boolean): () => void {
+export function installMenu(win: BrowserWindow, zh: boolean, support: MenuItemConstructorOptions[] = []): () => void {
   const profile = win.webContents.session;
   const cancel = new AbortController();
   win.once("closed", () => cancel.abort());
@@ -24,6 +24,7 @@ export function installMenu(win: BrowserWindow, zh: boolean): () => void {
   }
   const items: MenuItemConstructorOptions[] = [
     { label: zh ? "在浏览器中登录" : "Sign in with browser", click: login },
+    ...support,
   ];
   items.push({ type: "separator" }, { role: "quit" });
   Menu.setApplicationMenu(Menu.buildFromTemplate([

@@ -1,3 +1,6 @@
+import { attachLinks } from "./deep-links.js";
+import { armStartup } from "./startup.js";
+import { supportMenu } from "./support-menu.js";
 import { attachDownloads } from "./downloads.js";
 import { attachQuit } from "./quit.js";
 import { app, BrowserWindow, session } from "electron";
@@ -13,6 +16,7 @@ const root = join(app.getPath("userData"), "unified-v1");
 const profileDir = join(root, "profile");
 mkdirSync(profileDir, { recursive: true });
 app.setPath("userData", profileDir);
+if (app.isReady()) throw Error("Session setup ran after ready");
 app.setPath("sessionData", profileDir);
 const args = sanitizeProcessArgv(process.argv, protocols);
 if (app.isPackaged && args.rejectedFlags.length) {
@@ -25,9 +29,25 @@ if (app.isPackaged && args.rejectedFlags.length) {
     if (win?.isMinimized()) win.restore();
     win?.focus();
   });
-  const runtime = bootstrapDesktopShell(root);
+  const links = attachLinks(args.deepLinks);
+  const startup = armStartup(root, app.getVersion());
+  const runtime = bootstrapDesktopShell(root, undefined, { startup, route: links.route });
+  // Multiple failed child processes still represent a single failed launch.
+  let crashedBeforeGui = false;
+  function recordStartupCrash(): void {
+    if (crashedBeforeGui || runtime.getState().boot.guiReady) return;
+    crashedBeforeGui = true;
+    runtime.dispatch({ type: "BOOT_CRASH_BEFORE_GUI", monotonicNowMs: Math.round(performance.now()) });
+  }
+  app.on("child-process-gone", (_, details) => {
+    if (details.type === "GPU" && details.reason !== "clean-exit") recordStartupCrash();
+  });
+  app.once("quit", (_, code) => {
+    if (code === 0 && !crashedBeforeGui && !runtime.getState().boot.guiReady) startup.restore();
+  });
+  const safeMode = runtime.getState().boot.safeModeActive;
   app.setAppUserModelId(runtime.manifest.appId);
-  if (runtime.policy.disableHardwareAcceleration) app.disableHardwareAcceleration();
+  if (safeMode || runtime.policy.disableHardwareAcceleration) app.disableHardwareAcceleration();
   fireAndLog(app.whenReady().then(() => {
     const profile = session.fromPartition("persist:studio-v1");
     profile.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
@@ -39,10 +59,19 @@ if (app.isPackaged && args.rejectedFlags.length) {
         navigateOnDragDrop: false,
       },
     });
+    win.webContents.on("render-process-gone", (_, details) => {
+      if (details.reason !== "clean-exit") recordStartupCrash();
+    });
     const zh = app.getLocale().startsWith("zh");
-    const login = installMenu(win, zh);
-    const open = attachStudio(win, zh, login);
+    const login = installMenu(win, zh, supportMenu(win, zh, runtime));
+    const open = attachStudio(win, zh, login, safeMode);
     attachQuit(win, runtime, attachDownloads(win, runtime.manifest.storageOrigins));
+    win.once("ready-to-show", () => {
+      // A recovery page can paint after the original renderer has crashed.
+      if (crashedBeforeGui) return;
+      runtime.dispatch({ type: "BOOT_GUI_HEALTHY", headless: false, monotonicNowMs: Math.round(performance.now()) });
+    });
     open();
+    links.bind(runtime, win, zh);
   }).catch(() => app.exit(1)), "startup");
 }
