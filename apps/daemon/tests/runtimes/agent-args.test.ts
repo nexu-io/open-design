@@ -671,18 +671,19 @@ test('antigravity passes prompt via -p argument (print mode)', () => {
     'write hello world',
   ]);
 
-  // No `--model` flag exists upstream, so buildArgs argv must stay the
-  // same regardless of which label the user picks.
+  // Keep the settings-based selection path compatible with older CLIs.
   // Pass a temp antigravitySettingsPath so buildArgs does not touch the
   // real ~/.gemini/antigravity-cli/settings.json during a unit test run.
   const settingsDir = mkdtempSync(join(tmpdir(), 'od-agy-argv-'));
   try {
     const withModel = antigravity.buildArgs('hi', [], [], {
-      model: 'Gemini 3.1 Pro (High)',
+      model: 'Claude Sonnet 5.5 (Medium)',
     }, {
       agentLogFilePath: '/tmp/od-agy-test.log',
       antigravitySettingsPath: join(settingsDir, 'settings.json'),
     });
+    const settings = JSON.parse(readFileSync(join(settingsDir, 'settings.json'), 'utf8'));
+    assert.equal(settings.model, 'Claude Sonnet 5.5 (Medium)');
     assert.equal(withModel.includes('--model'), false);
     assert.deepEqual(withModel, [
       '--log-file',
@@ -716,32 +717,37 @@ test('antigravity passes prompt via -p argument (print mode)', () => {
 
   assert.equal(antigravity.maxPromptArgBytes, undefined);
 
-  // Picker exposes the synthetic Default + the 8 labels agy's TUI
-  // Switch-Model surfaces for consumer-tier accounts. The set is small
-  // enough to ship statically; revisit when upstream adds an `agy
-  // models` subcommand (also tracked under issue #35).
+  // agy settings require the display column as the selector, including effort.
+  assert.equal(antigravity.fallbackModels[0]?.id, 'default');
+  const labels = [
+    'Gemini Neon (High)',
+    'Gemini Neon (XHigh)',
+    'Gemini Neon (Medium)',
+    'Gemini Neon (Low)',
+    'Gemini Carbon (Medium)',
+    'Gemini Carbon (High)',
+    'Gemini Carbon (Low)',
+    'Gemini Helium (High)',
+    'Gemini Helium (XHigh)',
+    'Gemini Helium (Medium)',
+    'Gemini Helium (Low)',
+    'Gemini Hydrogen (High)',
+    'Gemini Hydrogen (XHigh)',
+    'Gemini Hydrogen (Medium)',
+    'Gemini Hydrogen (Low)',
+    'Orchestrator (Neon)',
+    'Orchestrator (Carbon)',
+    'Claude Opus 5.5 (Low)',
+    'Claude Opus 5.5 (Medium)',
+    'Claude Opus 5.5 (High)',
+    'Claude Sonnet 5.5 (Low)',
+    'Claude Sonnet 5.5 (Medium)',
+    'Claude Sonnet 5.5 (High)',
+  ];
   assert.deepEqual(
-    antigravity.fallbackModels.map((m) => m.id),
-    [
-      'default',
-      'Gemini 3.1 Pro (High)',
-      'Gemini 3.1 Pro (Low)',
-      'Gemini 3.5 Flash (High)',
-      'Gemini 3.5 Flash (Medium)',
-      'Gemini 3.5 Flash (Low)',
-      'Claude Sonnet 5.5 (Thinking)',
-      'Claude Opus 5.5 (Thinking)',
-      'Claude Sonnet 4.6 (Thinking)',
-      'Claude Opus 4.6 (Thinking)',
-      'GPT-OSS 120B (Medium)',
-    ],
+    antigravity.fallbackModels.slice(1),
+    labels.map((label) => ({ id: label, label })),
   );
-
-  // `agy` v1.0.3 has no `--model` flag (upstream #35), no `models`
-  // subcommand, and no `/model` slash command — a user-typed model id
-  // would be silently ignored at spawn, looking like an OD bug. The
-  // settings UI hides the "Custom (fill below)" option when this is
-  // `false`. Remove this opt-out once upstream wires #35.
   assert.equal(antigravity.supportsCustomModel, false);
 });
 

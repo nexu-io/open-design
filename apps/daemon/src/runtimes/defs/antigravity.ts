@@ -14,34 +14,36 @@ import type { RuntimeAgentDef } from '../types.js';
 
 const ANTIGRAVITY_SKIP_PERMISSIONS_FLAG = '--dangerously-skip-permissions';
 
-// `agy` v1.0.3 still has no `--model` flag (upstream issue #35), but the
-// TUI's Switch-Model picker writes the choice to its settings.json, and
-// every `agy -p` invocation re-reads that file on startup — verified by
-// capturing the `--log-file` line `Propagating selected model override to
-// backend: label="<model>"`. So we can route OD's model picker through
-// settings.json: when the user picks a concrete model in Settings, the
-// daemon writes the label into agy's settings.json right before spawn,
-// and the resulting print-mode run uses that model.
-//
-// Two ids the picker exposes are special:
-//   - 'default'         : leave settings.json untouched, so agy keeps
-//                         whatever the user last picked in its own TUI.
-//                         (Respects user choice when they switch models
-//                         from `agy` directly.)
-//   - any other id      : the literal display label agy expects (e.g.
-//                         "Gemini 3.1 Pro (High)", "Claude Sonnet 4.6
-//                         (Thinking)"). We persist it before spawn.
-//
-// `supportsCustomModel: false` because the label set is a server-side
-// enum — a typed id agy doesn't recognise resolves to a silent
-// `availableModels` cache miss + empty print-mode output, which surfaces
-// to the user as a generic "empty response" error.
-//
-// The model labels mirror what `Switch Model` in agy's TUI lists
-// (https://antigravity.google/docs/models/). Claude Sonnet 5.5 and Opus 5.5
-// are available on Google AI Pro (non-trial) and Ultra plans; 4.6 remains
-// available until scheduled sunset on November 2, 2026. Upstream programmatic
-// catalog discovery via `agy models` is tracked under #8546.
+// Keep the settings-based selector for compatibility with older agy versions.
+// For non-default models the daemon writes the literal display label to
+// settings.json before spawn. An unknown label can produce empty print output.
+// Snapshot of the display column of agy models (1.6.4, 2026-12-24).
+const ANTIGRAVITY_MODEL_LABELS = [
+  'Gemini Neon (High)',
+  'Gemini Neon (XHigh)',
+  'Gemini Neon (Medium)',
+  'Gemini Neon (Low)',
+  'Gemini Carbon (Medium)',
+  'Gemini Carbon (High)',
+  'Gemini Carbon (Low)',
+  'Gemini Helium (High)',
+  'Gemini Helium (XHigh)',
+  'Gemini Helium (Medium)',
+  'Gemini Helium (Low)',
+  'Gemini Hydrogen (High)',
+  'Gemini Hydrogen (XHigh)',
+  'Gemini Hydrogen (Medium)',
+  'Gemini Hydrogen (Low)',
+  'Orchestrator (Neon)',
+  'Orchestrator (Carbon)',
+  'Claude Opus 5.5 (Low)',
+  'Claude Opus 5.5 (Medium)',
+  'Claude Opus 5.5 (High)',
+  'Claude Sonnet 5.5 (Low)',
+  'Claude Sonnet 5.5 (Medium)',
+  'Claude Sonnet 5.5 (High)',
+];
+
 const ANTIGRAVITY_SETTINGS_PATH = join(
   homedir(),
   '.gemini',
@@ -181,25 +183,7 @@ export const antigravityAgentDef = {
   },
   fallbackModels: [
     DEFAULT_MODEL_OPTION,
-    { id: 'Gemini 3.1 Pro (High)', label: 'Gemini 3.1 Pro (High)' },
-    { id: 'Gemini 3.1 Pro (Low)', label: 'Gemini 3.1 Pro (Low)' },
-    { id: 'Gemini 3.5 Flash (High)', label: 'Gemini 3.5 Flash (High)' },
-    { id: 'Gemini 3.5 Flash (Medium)', label: 'Gemini 3.5 Flash (Medium)' },
-    { id: 'Gemini 3.5 Flash (Low)', label: 'Gemini 3.5 Flash (Low)' },
-    {
-      id: 'Claude Sonnet 5.5 (Thinking)',
-      label: 'Claude Sonnet 5.5 (Thinking)',
-    },
-    {
-      id: 'Claude Opus 5.5 (Thinking)',
-      label: 'Claude Opus 5.5 (Thinking)',
-    },
-    {
-      id: 'Claude Sonnet 4.6 (Thinking)',
-      label: 'Claude Sonnet 4.6 (Thinking)',
-    },
-    { id: 'Claude Opus 4.6 (Thinking)', label: 'Claude Opus 4.6 (Thinking)' },
-    { id: 'GPT-OSS 120B (Medium)', label: 'GPT-OSS 120B (Medium)' },
+    ...ANTIGRAVITY_MODEL_LABELS.map((label) => ({ id: label, label })),
   ],
   supportsCustomModel: false,
   // We deliberately do NOT opt into `resumesSessionViaCli` / agy's `-c`
