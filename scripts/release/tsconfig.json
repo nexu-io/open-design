@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "rootDir": ".."
+  },
+  "include": ["*.ts", "../release-brake.test.ts"],
+  "references": [{ "path": "../../packages/bridge-contract" }]
+}

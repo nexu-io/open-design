@@ -1,6 +1,10 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { extname, join, relative } from "node:path";
+import { existsSync, readdirSync, readFileSync, lstatSync } from "node:fs";
+import { isBuiltin } from "node:module";
+import { join, posix, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { API } from "typescript/sync";
+import * as ts from "typescript/ast";
 
 type RuleTier = "PERMANENT_PHYSICS" | "TEMPORARY_SCAFFOLD";
 
@@ -27,16 +31,18 @@ interface GuardRuleResult {
 const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 function walkFiles(dir: string, out: string[] = []): string[] {
-  if (!existsSync(dir)) return out;
-  for (const entry of readdirSync(dir)) {
-    if (entry === "node_modules" || entry === "dist" || entry === ".git") continue;
-    const full = join(dir, entry);
-    const st = statSync(full);
-    if (st.isDirectory()) {
-      walkFiles(full, out);
-    } else {
-      out.push(full);
+  const stat = lstatSync(dir, {throwIfNoEntry:false});
+  if (!stat) return out;
+  if (stat.isSymbolicLink()) {
+    flag("F1", rel(dir), "Symlink in guarded tree");
+  } else if (stat.isDirectory()) {
+    for (const entry of readdirSync(dir)) {
+      if (entry === "node_modules" || entry === ".git") continue;
+      if (entry === "dist" && roots.includes(rel(dir))) continue;
+      walkFiles(join(dir, entry), out);
     }
+  } else {
+    out.push(dir);
   }
   return out;
 }
@@ -45,27 +51,463 @@ function rel(absPath: string): string {
   return relative(REPO_ROOT, absPath).replaceAll("\\", "/");
 }
 
-function extractImports(source: string): string[] {
-  const results: string[] = [];
-  const patterns = [
-    /\b(?:import|export)\s+(?:type\s+)?[\s\S]*?\bfrom\s+["']([^"']+)["']/g,
-    /\bimport\s+["']([^"']+)["']/g,
-    /\bimport\(\s*["']([^"']+)["']\s*\)/g,
-    /\brequire\(\s*["']([^"']+)["']\s*\)/g,
-  ];
-  for (const re of patterns) {
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(source)) !== null) {
-      if (m[1] !== undefined) results.push(m[1]);
-    }
-  }
-  return results;
+const codeFile = /\.[cm]?[jt]sx?$/;
+const testFile = /\.test\.[cm]?[jt]sx?$/;
+const roots = ["packages/bridge-contract", "packages/desktop-core", "packages/desktop-adapters", "apps/desktop"];
+const bands = new Map<string, number>([
+  ["os-security", 0], ["redaction", 0], ["storage", 1],
+  ["transfer", 2], ["updater", 2], ["legacy", 2], ["telemetry", 2], ["observability", 2],
+]);
+const slice = /^packages\/desktop-core\/src\/reducer\/(boot|session|quit|outbox|updater)(?:\.|$)/;
+const pureBuiltins = new Set(["crypto", "async_hooks"]);
+const workspaceNames = new Map([["@open-design/desktop-shell", "apps/desktop"]]);
+const failures = new Map<string, GuardViolation[]>();
+
+function flag(rule: string, file: string, message: string) {
+  const ruleId = RULES.find(r => r.meta.id.startsWith(rule + "-"))!.meta.id;
+  if (!failures.has(rule)) failures.set(rule, []);
+  failures.get(rule)!.push({ ruleId, file, message });
 }
 
-function stripComments(source: string): string {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/(^|[^:])\/\/.*$/gm, "$1");
+function checkEdge(file: string, spec: string, production: boolean) {
+  const deny = (reason: string) => flag("F1", file, reason + " (" + spec + ")");
+  const owner = file.split("/").slice(0, 2).join("/");
+  const local = spec.startsWith(".");
+  const packageName = spec.split("/").slice(0, spec.startsWith("@") ? 2 : 1).join("/");
+  const target = local ? posix.join(posix.dirname(file), spec.split(/[?#]/)[0]!) :
+    workspaceNames.get(packageName) ?? spec.replace(/^@open-design\//, "packages/");
+  const dest = target.split("/").slice(0, 2).join("/");
+  if (local && dest !== owner) return deny("Use declared workspace entrypoints only");
+  if (dest.startsWith("apps/") && dest !== owner) return deny("Cannot depend on another app");
+  if (owner.startsWith("packages/") && dest.startsWith("packages/") && dest !== owner &&
+      (roots.indexOf(dest) < 0 || roots.indexOf(dest) >= roots.indexOf(owner))) return deny("Upward dependency");
+  if (!production) return;
+  if (local && target.startsWith(owner + "/tests/")) return deny("Production dependency on test code");
+  if (owner === roots[0] && !local && !/^zod(\/|$)/.test(spec)) return deny("Only zod is allowed in T0");
+  if (owner === roots[1] && (/^electron(\/|$)/.test(spec) || ((isBuiltin(spec) || isBuiltin("node:" + spec)) && !pureBuiltins.has(spec)))) return deny("T1 must be free of IO");
+  const fromSlice = slice.exec(file)?.[1];
+  if (fromSlice && owner === dest && (!local || /\/src\/(?:index|reducer\/(?:coordinate-kernel|index))\b/.test(target) ||
+      (slice.test(target) && slice.exec(target)?.[1] !== fromSlice))) return deny("Slice dependency");
+  if (owner === roots[2] && dest === owner) {
+    const from = file.split("/")[3]!;
+    const to = target.split("/")[3]!;
+    const band = bands.get(from);
+    // Only the outer composition root may aggregate bands. A band may never
+    // import the package barrel, including through its own workspace alias.
+    if (band !== undefined && (!local || !target.startsWith(owner + "/src/") ||
+        (from !== to && (bands.get(to) ?? Infinity) >= band))) deny("Adapter band boundary");
+  }
+}
+
+function literal(node?: ts.Node): string | undefined {
+  if (node && ts.isStringLiteralLikeNode(node)) return node.text;
+}
+
+function constant(node: ts.Node): string | undefined {
+  if (ts.isParenthesizedExpression(node)) return constant(node.expression);
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    const left = constant(node.left), right = constant(node.right);
+    if (left !== undefined && right !== undefined) return left + right;
+  }
+  return literal(node);
+}
+
+function name(node: ts.Node): string | undefined {
+  if (ts.isIdentifier(node)) return node.text;
+  if (ts.isPropertyAccessExpression(node)) return node.name.text;
+  if (ts.isElementAccessExpression(node)) return constant(node.argumentExpression);
+  if (ts.isComputedPropertyName(node)) return constant(node.expression);
+  if (ts.isParenthesizedExpression(node)) return name(node.expression);
+}
+
+// File-local bindings only. Resolve declarations before uses so that a later
+// function declaration or a nested parameter can shadow a global.
+function bindings(source: ts.SourceFile) {
+  const scopes = new Map<ts.Node, Map<string, ts.Node>>();
+  function collect(n: ts.Node, scope: ts.Node) {
+    if (ts.isVariableDeclaration(n) || ts.isParameterDeclaration(n) || ts.isBindingElement(n) ||
+        ts.isFunctionDeclaration(n) || ts.isImportSpecifier(n) || ts.isImportClause(n) ||
+        ts.isNamespaceImport(n) || ts.isTypeAliasDeclaration(n) || ts.isInterfaceDeclaration(n)) {
+      if (n.name && ts.isIdentifier(n.name)) {
+        if (!scopes.has(scope)) scopes.set(scope, new Map());
+        scopes.get(scope)!.set(n.name.text, n);
+      }
+    }
+    const inner = ts.isBlock(n) || ts.isFunctionLikeDeclaration(n) ? n : scope;
+    n.forEachChild(child => collect(child, inner));
+  }
+  collect(source, source);
+  function lookup(n: ts.Identifier) {
+    for (let p: ts.Node | undefined = n.parent; p; p = p.parent) {
+      const found = scopes.get(p)?.get(n.text);
+      if (found) return found;
+    }
+  }
+  function key(n?: ts.Node): string | undefined {
+    if (!n) return;
+    if (ts.isElementAccessExpression(n) || ts.isComputedPropertyName(n)) {
+      const expr = ts.isElementAccessExpression(n) ? n.argumentExpression : n.expression;
+      const d = ts.isIdentifier(expr) && lookup(expr);
+      if (d && ts.isVariableDeclaration(d) && d.initializer) return constant(d.initializer);
+    }
+    return name(n) ?? literal(n);
+  }
+  function localField(n: ts.Node, member?: string) {
+    const d = ts.isIdentifier(n) && lookup(n);
+    const obj = d && ts.isVariableDeclaration(d) ? d.initializer : n;
+    if (!obj || !ts.isObjectLiteralExpression(obj)) return;
+    return obj.properties.find(p => member && "name" in p && key(p.name) === member);
+  }
+  function memberOrigin(base: string, member?: string): string {
+    if (base === "process" && member === "env") return "process.env";
+    if (io.test(base)) return base;
+    if (member === "createRequire" && base !== "module") return "";
+    if (member === "getBuiltinModule" && base !== "process") return "";
+    return member ?? "";
+  }
+  function origin(n: ts.Node, depth = 0): string {
+    if (depth > 12) return ""; // Bound cyclic and deeply indirect initializers.
+    const next = (child: ts.Node) => origin(child, depth + 1);
+    if (ts.isParenthesizedExpression(n) || ts.isAsExpression(n) || ts.isNonNullExpression(n) ||
+        ts.isAwaitExpression(n)) return next(n.expression);
+    if (ts.isCallExpression(n)) {
+      const loader = next(n.expression);
+      if (loader === "createRequire") return "require";
+      if (n.expression.kind === ts.SyntaxKind.ImportKeyword || loader === "require" || loader === "getBuiltinModule") {
+        return literal(n.arguments[0])?.replace(/^node:/, "") ?? "";
+      }
+    }
+    if (ts.isAccessExpression(n)) {
+      const base = next(n.expression), member = key(n);
+      const field = localField(n.expression, member);
+      if (field && ts.isMethodDeclaration(field)) return "";
+      if (field && ts.isPropertyAssignment(field)) return next(field.initializer);
+      if (["globalThis", "global", "window", "self"].includes(base)) return member ?? "";
+      if (member === "fetch" || member === "process" || (member === "require" && base !== "module")) return "";
+      return memberOrigin(base, member);
+    }
+    if (!ts.isIdentifier(n)) return "";
+    const d = lookup(n);
+    if (!d) return n.text;
+    if (ts.isImportSpecifier(d) || ts.isImportClause(d) || ts.isNamespaceImport(d)) {
+      let p: ts.Node = d;
+      while (!ts.isImportDeclaration(p)) p = p.parent;
+      const mod = literal(p.moduleSpecifier)?.replace(/^node:/, "") ?? "";
+      if (!ts.isImportSpecifier(d)) return mod;
+      const member = d.propertyName?.text ?? d.name.text;
+      return member === "fetch" ? "" : memberOrigin(mod, member);
+    }
+    if (ts.isVariableDeclaration(d) && d.initializer) return next(d.initializer);
+    if (ts.isBindingElement(d) && ts.isParameterDeclaration(d.parent.parent) &&
+        key(d.propertyName ?? d.name) === "mock") return "mock";
+    if (ts.isBindingElement(d) && ts.isVariableDeclaration(d.parent.parent) && d.parent.parent.initializer) {
+      const base = next(d.parent.parent.initializer), member = key(d.propertyName ?? d.name);
+      if (member && mockReceivers.has(base)) return "mock." + member;
+      if (member === "fetch" && !["globalThis", "global", "window", "self"].includes(base)) return "";
+      return memberOrigin(base, member);
+    }
+    return "";
+  }
+  return {lookup, key, origin};
+}
+
+const mockReceivers = new Set(["mock", "vi", "jest", "vitest"]);
+const io = /^(?:node:)?(?:fs|sqlite|child_process)(?:\/|$)/;
+
+function isReference(n: ts.Identifier) {
+  const p = n.parent;
+  if (ts.isShorthandPropertyAssignment(p)) return true;
+  return !("name" in p && p.name === n) && !ts.isImportSpecifier(p) && !ts.isBindingElement(p);
+}
+
+function selectedKey(n: ts.Node): boolean {
+  while (ts.isParenthesizedExpression(n.parent)) n = n.parent;
+  const p = n.parent;
+  return (ts.isAccessExpression(p) && p.expression === n) ||
+    (ts.isBinaryExpression(p) && p.right === n && p.operatorToken.kind === ts.SyntaxKind.InKeyword) ||
+    (ts.isVariableDeclaration(p) && ts.isObjectBindingPattern(p.name) && p.name.elements.every(e => !e.dotDotDotToken));
+}
+
+function inspect(file: string, source: ts.SourceFile, compiled: boolean, resolver: ReturnType<API["createModuleResolver"]>) {
+  const desktop = /^(packages|apps)\//.test(file);
+  const harness = /^(packages|apps)\/[^/]+\/tests\//.test(file) && !compiled;
+  const production = desktop ? !harness : !testFile.test(file);
+  const band = /^packages\/desktop-adapters\/src\/([^/]+)\//.exec(file)?.[1];
+  if (band && !bands.has(band)) flag("F1", file, "Unknown adapter band");
+  const realTest = /\.real\.test\.[cm]?[jt]sx?$/.test(file);
+  const f2 = (message: string) => flag("F2", file, message);
+  const f3 = (message: string) => flag("F3", file, message);
+  const auth = file === "packages/desktop-core/src/auth/authorize.ts";
+  const storage = file.startsWith("packages/desktop-adapters/src/storage/");
+  const {lookup, key, origin} = bindings(source);
+  const sensitive = new Set(["ipcMain", "safeStorage", "AUTHORIZED_BRAND", "sqlite", "electron"]);
+  function privilegedType(n: ts.Node, seen = new Set<ts.Node>()): boolean {
+    if (seen.has(n)) return false;
+    seen.add(n);
+    if (ts.isExpressionWithTypeArguments(n) && origin(n.expression) === "AuthorizedCall") return true;
+    if (ts.isTypeReferenceNode(n)) {
+      const id = ts.isIdentifier(n.typeName) ? n.typeName : n.typeName.right;
+      if (id.text === "AuthorizedCall" || origin(id) === "AuthorizedCall") return true;
+      const d = ts.isIdentifier(id) && lookup(id);
+      if (d && ts.isTypeAliasDeclaration(d) && privilegedType(d.type, seen)) return true;
+      if (d && ts.isInterfaceDeclaration(d) && d.heritageClauses?.some(clause =>
+        clause.types.some(base => privilegedType(base, seen)))) return true;
+      if (id.text === "Parameters" && n.typeArguments?.some(t => ts.isTypeQueryNode(t) &&
+          (ts.isQualifiedName(t.exprName) ? t.exprName.right.text === "handle" :
+            !!lookup(t.exprName) && origin(t.exprName) === "handle"))) return true;
+    }
+    return !!n.forEachChild(child => privilegedType(child, seen) || undefined);
+  }
+  // Rebinding a parameter already typed with the same generic container
+  // preserves its existing authorization argument (e.g. handler registration).
+  function rebindsContainer(expr: ts.Node, type: ts.TypeNode): boolean {
+    if (!ts.isTypeReferenceNode(type) || !ts.isIdentifier(type.typeName) || !type.typeArguments) return false;
+    while (ts.isAsExpression(expr) || ts.isParenthesizedExpression(expr)) expr = expr.expression;
+    const d = ts.isIdentifier(expr) && lookup(expr);
+    const before = d && ts.isParameterDeclaration(d) && d.type;
+    if (!before || !ts.isTypeReferenceNode(before) || !ts.isIdentifier(before.typeName) ||
+        before.typeName.text !== type.typeName.text || !before.typeArguments) return false;
+    return type.typeArguments.some((arg, i) => privilegedType(arg) &&
+      !!before.typeArguments?.[i] && privilegedType(before.typeArguments[i]));
+  }
+  function typedContext(n: ts.Node): boolean {
+    for (let p = n.parent; p; p = p.parent) {
+      if (ts.isVariableDeclaration(p) || ts.isFunctionLikeDeclaration(p)) {
+        if (p.type && privilegedType(p.type)) return true;
+        if (!ts.isArrowFunction(p) && !ts.isFunctionExpression(p)) break;
+      }
+    }
+    return false;
+  }
+  function leaks(n: ts.Node): boolean {
+    if (ts.isParenthesizedExpression(n) || ts.isAsExpression(n) || ts.isTypeAssertion(n) ||
+        ts.isSatisfiesExpression(n) || ts.isNonNullExpression(n) || ts.isSpreadElement(n)) return leaks(n.expression);
+    if (sensitive.has(origin(n))) return true;
+    if (ts.isArrayLiteralExpression(n)) return n.elements.some(leaks);
+    if (ts.isClassDeclaration(n) || ts.isClassExpression(n)) return !!n.heritageClauses?.some(clause =>
+      clause.token === ts.SyntaxKind.ExtendsKeyword && clause.types.some(base =>
+        ts.isExpressionWithTypeArguments(base) && leaks(base.expression)));
+    if (ts.isArrowFunction(n) && !ts.isBlock(n.body)) return leaks(n.body);
+    if (ts.isObjectLiteralExpression(n)) return n.properties.some(p =>
+      ts.isPropertyAssignment(p) ? leaks(p.initializer) :
+        ts.isSpreadAssignment(p) ? leaks(p.expression) : ts.isShorthandPropertyAssignment(p) && leaks(p.name));
+    return false;
+  }
+  function dependency(arg: ts.Node | undefined, exporting = false) {
+    let raw = arg && constant(arg);
+    if (desktop && production && literal(arg) === undefined) flag("F1", file, "Module specifier must be a literal");
+    if (raw === undefined) return;
+    if (raw.startsWith("#") && desktop) {
+      const dir = posix.dirname(file);
+      const resolved = resolver.resolveModuleName(raw, join(REPO_ROOT, dir)).resolvedModule;
+      if (!resolved) return flag("F1", file, "Unresolved internal alias " + raw);
+      const target = rel(resolved.resolvedFileName).replace(/^((?:packages|apps)\/[^/]+)\/dist\//, "$1/src/");
+      raw = "./" + posix.relative(dir, target);
+    }
+    const spec = raw.replace(/^node:/, "");
+    if (desktop) checkEdge(file, spec, production);
+    if (production && spec === "sqlite" && (!storage || exporting)) f2("SQLite is private to storage");
+    if (spec === "vm" || spec === "wasi") f3("Forbidden module " + spec);
+  }
+  function visit(n: ts.Node): void {
+    if (ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) {
+      if (n.moduleSpecifier) dependency(n.moduleSpecifier, ts.isExportDeclaration(n));
+      if (production && ts.isExportDeclaration(n) && literal(n.moduleSpecifier) === "electron" &&
+          (!n.exportClause || ts.isNamespaceExport(n.exportClause))) f2("Cannot re-export Electron");
+    }
+    if (ts.isExternalModuleReference(n)) dependency(n.expression);
+    if (ts.isImportTypeNode(n) && ts.isLiteralTypeNode(n.argument)) dependency(n.argument.literal);
+    if (production && !auth && (ts.isAsExpression(n) || ts.isTypeAssertion(n)) &&
+        ((privilegedType(n.type) && !rebindsContainer(n.expression, n.type)) ||
+         ((n.type.kind === ts.SyntaxKind.AnyKeyword || n.type.kind === ts.SyntaxKind.NeverKeyword) && typedContext(n)))) {
+      f2("Only authorize.ts may mint AuthorizedCall");
+    }
+    if (production && (
+        (ts.isExportSpecifier(n) && leaks(n.propertyName ?? n.name)) ||
+        (ts.isExportAssignment(n) && leaks(n.expression)) ||
+        (ts.isClassDeclaration(n) && n.getModifiers()?.some(m => m.kind === ts.SyntaxKind.ExportKeyword) && leaks(n)) ||
+        (ts.isVariableDeclaration(n) && n.initializer && n.parent.parent.getModifiers()?.some(m => m.kind === ts.SyntaxKind.ExportKeyword) && leaks(n.initializer)) ||
+        (ts.isReturnStatement(n) && n.expression && leaks(n.expression)))) {
+      f2("Cannot re-export a privileged binding");
+    }
+    const access = ts.isAccessExpression(n);
+    const reference = ts.isIdentifier(n) && isReference(n);
+    const member = access ? origin(n) :
+      ts.isImportSpecifier(n) || ts.isBindingElement(n) || ts.isExportSpecifier(n) ? key(n.propertyName ?? n.name) :
+      ts.isIdentifier(n) && (reference || n.text === "AUTHORIZED_BRAND") ? n.text : undefined;
+    if (production && member) {
+      if (member === "ipcMain" && file !== "apps/desktop/src/ipc-transport.ts") f2("ipcMain outside transport");
+      if (member === "safeStorage" && !file.startsWith("packages/desktop-adapters/src/os-security/")) f2("safeStorage outside os-security");
+      if (member === "AUTHORIZED_BRAND" && !auth) f2("Authorization brand outside authorize.ts");
+    }
+    if (member && ["isEncryptionAvailable", "encryptString", "decryptString"].includes(member)) f2("Use async safeStorage");
+    if ((desktop || file.startsWith("packaging/")) && production && (access || reference)) {
+      const value = origin(n);
+      if (value === "process.env" && !selectedKey(n)) f3("Select individual environment keys");
+      if (value === "fetch") f3("Use the network adapter");
+    }
+    if (ts.isCallExpression(n)) {
+      const callee = n.expression;
+      const method = key(callee);
+      const receiver = ts.isAccessExpression(callee) ? origin(callee.expression) : "";
+      const arg = n.arguments[0];
+      const target = origin(callee);
+      if (callee.kind === ts.SyntaxKind.ImportKeyword || target === "require" ||
+          target === "getBuiltinModule" || method === "getBuiltinModule") dependency(arg);
+      if (receiver === "protocol" && method === "handle" && (!arg || (constant(arg)?.toLowerCase() ?? "https") === "https")) {
+        f3("Use a literal non-HTTPS protocol");
+      }
+      const mockMethod = mockReceivers.has(receiver) ? method :
+        target.startsWith("mock.") ? target.slice(5) : undefined;
+      if (realTest && mockMethod) {
+        const spec = arg && constant(arg);
+        if ((["method", "spyOn"].includes(mockMethod) && arg && io.test(origin(arg))) ||
+            (["mock", "mockModule", "module", "doMock"].includes(mockMethod) && (!spec || io.test(spec)))) {
+          f3("L-1: forbidden real-test mock");
+        }
+      }
+    }
+    n.forEachChild(visit);
+  }
+  visit(source);
+}
+
+function checkCatalog(file: string, source: ts.SourceFile) {
+  const expected = {
+    ERROR_FAMILIES: "UNAUTHORIZED FORBIDDEN INVALID_INPUT CONFLICT LIFECYCLE_CANCELLED PRECONDITION_FAILED QUOTA_EXCEEDED TRANSIENT_IO EXEC_FAILED INTERNAL_ERROR",
+    WELL_KNOWN_SUBCODES: "user_cancelled network_offline clock_skew shell_upgrade_required account_switching active_cloud_job storage_corrupt",
+    BRAKE_EXCLUDED_SUBCODES: "user_cancelled network_offline",
+  };
+  const declarations = new Map<string, ts.Expression>();
+  for (const statement of source.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    for (const decl of statement.declarationList.declarations) {
+      let value = decl.initializer;
+      while (value && (ts.isParenthesizedExpression(value) || ts.isAsExpression(value))) value = value.expression;
+      if (ts.isIdentifier(decl.name) && value) declarations.set(decl.name.text, value);
+    }
+  }
+  for (const [id, values] of Object.entries(expected)) {
+    const node = declarations.get(id);
+    if (!node || !ts.isArrayLiteralExpression(node) ||
+        JSON.stringify(node.elements.map(literal).sort()) !== JSON.stringify(values.split(" ").sort())) flag("F5", file, "Invalid " + id);
+  }
+  function get(node: ts.Node | undefined, key: string) {
+    if (node && ts.isObjectLiteralExpression(node)) {
+      for (const field of node.properties) {
+        if (ts.isPropertyAssignment(field) && (name(field.name) ?? literal(field.name)) === key) return field.initializer;
+      }
+    }
+  }
+  for (const code of expected.ERROR_FAMILIES.split(" ")) {
+    const entry = get(declarations.get("ERROR_CATALOG"), code);
+    const messages = get(entry, "messages");
+    if (literal(get(entry, "code")) !== code || !literal(get(messages, "zh"))?.trim() ||
+        !literal(get(messages, "en"))?.trim()) flag("F5", file, "Incomplete catalog entry " + code);
+  }
+}
+
+// Follow the same project graph as tsc -b. Unreferenced test configs must
+// not turn harness-only files into production sources.
+function compiledFiles(api: API) {
+  const compiled = new Set<string>();
+  const visited = new Set<string>();
+  function visit(path: string) {
+    const config = lstatSync(path, {throwIfNoEntry:false})?.isDirectory() ? join(path, "tsconfig.json") : path;
+    if (visited.has(config)) return;
+    visited.add(config);
+    if (!existsSync(config)) return flag("F1", rel(config), "Missing referenced build configuration");
+    const project = api.parseConfigFile(config);
+    for (const file of project.fileNames) compiled.add(rel(file));
+    for (const ref of project.projectReferences ?? []) visit(ref.path);
+  }
+  const root = join(REPO_ROOT, "tsconfig.json");
+  if (existsSync(root)) visit(root);
+  else for (const dir of roots) {
+    const config = join(REPO_ROOT, dir, "tsconfig.json");
+    if (existsSync(config)) visit(config);
+  }
+  return compiled;
+}
+
+function scan() {
+  for (const app of readdirSync(join(REPO_ROOT, "apps"))) {
+    const manifest = join(REPO_ROOT, "apps", app, "package.json");
+    if (existsSync(manifest)) {
+      const { name } = JSON.parse(readFileSync(manifest, "utf8"));
+      if (typeof name === "string") workspaceNames.set(name, "apps/" + app);
+    }
+  }
+  for (const entry of readdirSync(join(REPO_ROOT, "packages"), {withFileTypes:true})) {
+    const dir = "packages/" + entry.name;
+    if (entry.isDirectory() && entry.name !== "node_modules" && !roots.includes(dir)) flag("F1", dir, "Unexpected package");
+  }
+  for (const root of roots) {
+    const file = root + "/package.json";
+    const pkg = JSON.parse(readFileSync(join(REPO_ROOT, file), "utf8"));
+    const expected = root === "apps/desktop" ? "@open-design/desktop-shell" : root.replace("packages/", "@open-design/");
+    if (pkg.name !== expected) flag("F1", file, "Expected package name " + expected);
+    if (typeof pkg.name === "string") workspaceNames.set(pkg.name, root);
+    if (!closed(pkg.exports) || !pkg.exports?.["."]) flag("F1", file, "Expected a closed exports map");
+  }
+  const api = new API();
+  try {
+    const compiled = compiledFiles(api);
+    using resolver = api.createModuleResolver(api.parseCommandLine(["--module", "nodenext"]).options);
+    for (const dir of ["packages", "apps", "contracts", "plugins/l2a-packs", "scripts", "packaging", ".github/workflows", "e2e"]) {
+      for (const path of walkFiles(join(REPO_ROOT, dir))) {
+        const file = rel(path);
+        if (codeFile.test(path) && (dir === "contracts" || dir === "plugins/l2a-packs")) {
+          flag("F1", file, "Data-only directory");
+          continue;
+        }
+        const release = dir === "packaging" || dir === ".github/workflows" || /^(?:apps\/[^/]+\/)?scripts\//.test(file);
+        if (!release && !codeFile.test(path)) continue;
+        const text = readFileSync(path, "utf8");
+        if (release && !testFile.test(file) && /\bCLOUDFLARE_R2_RELEASES_/.test(text)) {
+          flag("F3", file, "Legacy release secret reference");
+        }
+        if (!codeFile.test(path)) continue;
+        try {
+          // createSourceFile recovers without diagnostics. Use an emittable
+          // filename for the syntax pass because TS cannot emit a .d.ts.
+          const fileName = path.replace(/\.d(\.[cm]?ts)$/, "$1");
+          const result = api.transpileModule(text, {fileName, reportDiagnostics:true});
+          for (const error of result.diagnostics ?? []) flag("F1", file, "Syntax: " + error.text);
+          using parsed = api.createSourceFile(path, text);
+          inspect(file, parsed.sourceFile, compiled.has(file), resolver);
+          if (file === "packages/bridge-contract/src/errors.ts") checkCatalog(file, parsed.sourceFile);
+        } catch (error) {
+          const reason = error instanceof Error ? error.message.split("\n")[0] : "unknown error";
+          flag("F1", file, "Source inspection failed: " + reason);
+        }
+      }
+    }
+  } finally {
+    api.close();
+  }
+}
+
+function closed(value: unknown): boolean {
+  if (typeof value === "string") return value.startsWith("./") && !value.includes("*");
+  return !!value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length > 0 &&
+    Object.entries(value).every(([key, target]) => !key.includes("*") && closed(target));
+}
+
+function checkQuarantine() {
+  const file = "e2e/quarantine.json";
+  try {
+    const q = JSON.parse(readFileSync(join(REPO_ROOT, file), "utf8"));
+    const now = Date.now();
+    if (q.blocksStableRelease === true && q.maxEntries === 3 && Array.isArray(q.entries) &&
+        q.entries.length <= 3 && q.entries.every((entry: Record<string, unknown>) =>
+          typeof entry.firstQuarantinedAt === "string" && Date.parse(entry.firstQuarantinedAt) <= now &&
+          typeof entry.expiresAt === "string" && Date.parse(entry.expiresAt) > now &&
+          Date.parse(entry.expiresAt) - Date.parse(entry.firstQuarantinedAt) <= 14 * 86400_000)) return;
+  } catch {
+    // Missing and malformed files are violations too.
+  }
+  flag("F3", file, "L-2: missing, invalid, expired or oversized quarantine");
 }
 
 const RULES: readonly {
@@ -81,142 +523,11 @@ const RULES: readonly {
       exitOracle: "Permanent architectural DAG: 4-package tiers + 3-band desktop-adapters + pure contracts/.",
     },
     run() {
-      const violations: GuardViolation[] = [];
-
-      // 1. contracts/ must contain zero .ts/.js/.mjs/.cjs
-      for (const file of walkFiles(join(REPO_ROOT, "contracts"))) {
-        if ([".ts", ".js", ".mjs", ".cjs"].includes(extname(file))) {
-          violations.push({
-            ruleId: "F1-check-4pkg-dag",
-            file: rel(file),
-            message: "contracts/ must be pure JSON/data (zero .ts/.js files)",
-          });
-        }
+      const workspace = readFileSync(join(REPO_ROOT, "pnpm-workspace.yaml"), "utf8").replace(/#.*$/gm, "");
+      if (/(?:^|[\s[,])["']?(?:\.\/)?products(?:\/|\*|["'\s,\]]|$)/m.test(workspace)) {
+        flag("F1", "pnpm-workspace.yaml", "Exclude products");
       }
-
-      // 2. pnpm-workspace.yaml must exclude products/**
-      const wsYaml = readFileSync(join(REPO_ROOT, "pnpm-workspace.yaml"), "utf8");
-      if (/products\//.test(wsYaml)) {
-        violations.push({
-          ruleId: "F1-check-4pkg-dag",
-          file: "pnpm-workspace.yaml",
-          message: "products/** must remain excluded from root pnpm-workspace.yaml",
-        });
-      }
-
-      // 3. Closed exports check on all 4 packages
-      for (const pkgRel of [
-        "packages/bridge-contract/package.json",
-        "packages/desktop-core/package.json",
-        "packages/desktop-adapters/package.json",
-        "apps/desktop/package.json",
-      ]) {
-        const pkg = JSON.parse(readFileSync(join(REPO_ROOT, pkgRel), "utf8")) as { exports?: unknown };
-        if (pkg.exports === undefined || typeof pkg.exports !== "object") {
-          violations.push({
-            ruleId: "F1-check-4pkg-dag",
-            file: pkgRel,
-            message: "Workspace package must declare closed `exports` map",
-          });
-        }
-      }
-
-      // 4. Tier boundaries across src/ files
-      const coreForbidden = new Set([
-        "electron",
-        "node:fs",
-        "node:fs/promises",
-        "node:sqlite",
-        "node:net",
-        "node:http",
-        "node:https",
-        "node:child_process",
-        "@open-design/desktop-adapters",
-        "@open-design/desktop-shell",
-      ]);
-
-      for (const file of walkFiles(join(REPO_ROOT, "packages/bridge-contract/src"))) {
-        if (!file.endsWith(".ts")) continue;
-        const imports = extractImports(stripComments(readFileSync(file, "utf8")));
-        for (const spec of imports) {
-          if (spec.startsWith("@open-design/") || spec === "electron" || spec.startsWith("node:")) {
-            violations.push({
-              ruleId: "F1-check-4pkg-dag",
-              file: rel(file),
-              message: `T0 bridge-contract cannot import '${spec}'`,
-            });
-          }
-        }
-      }
-
-      for (const file of walkFiles(join(REPO_ROOT, "packages/desktop-core/src"))) {
-        if (!file.endsWith(".ts")) continue;
-        const imports = extractImports(stripComments(readFileSync(file, "utf8")));
-        const r = rel(file);
-        for (const spec of imports) {
-          if (coreForbidden.has(spec)) {
-            violations.push({
-              ruleId: "F1-check-4pkg-dag",
-              file: r,
-              message: `T1 desktop-core must remain 100% pure Node (forbidden import '${spec}')`,
-            });
-          }
-        }
-        // 5 slice reducers must never cross-import each other
-        const sliceMatch = /^packages\/desktop-core\/src\/reducer\/(boot|session|quit|outbox|updater)\.ts$/.exec(r);
-        if (sliceMatch !== null) {
-          const selfSlice = sliceMatch[1];
-          for (const spec of imports) {
-            const targetMatch = /^\.\/(boot|session|quit|outbox|updater)(?:\.js)?$/.exec(spec);
-            if (targetMatch !== null && targetMatch[1] !== selfSlice) {
-              violations.push({
-                ruleId: "F1-check-4pkg-dag",
-                file: r,
-                message: `Pure slice reducer '${selfSlice}' must not import sibling slice '${targetMatch[1]}'`,
-              });
-            }
-          }
-        }
-      }
-
-      // 5. packages/desktop-adapters 3-Band Internal DAG
-      // Band 0: os-security, redaction (0 sibling band imports)
-      // Band 1: storage (Band 0 ONLY — NEVER Band 2)
-      // Band 2: transfer, updater, legacy, telemetry (Band 0 + Band 1 ONLY — NO Band 2 <-> Band 2)
-      const bandOf = (dirName: string): 0 | 1 | 2 | null => {
-        if (dirName === "os-security" || dirName === "redaction") return 0;
-        if (dirName === "storage") return 1;
-        if (dirName === "transfer" || dirName === "updater" || dirName === "legacy" || dirName === "telemetry") return 2;
-        return null;
-      };
-
-      for (const file of walkFiles(join(REPO_ROOT, "packages/desktop-adapters/src"))) {
-        if (!file.endsWith(".ts")) continue;
-        const r = rel(file);
-        const m = /^packages\/desktop-adapters\/src\/([^/]+)\//.exec(r);
-        if (m === null) continue;
-        const srcDir = m[1]!;
-        const srcBand = bandOf(srcDir);
-        if (srcBand === null) continue;
-
-        const imports = extractImports(stripComments(readFileSync(file, "utf8")));
-        for (const spec of imports) {
-          const sibMatch = /^\.\.\/([^/]+)(?:\/|$)/.exec(spec);
-          if (sibMatch === null) continue;
-          const targetDir = sibMatch[1]!;
-          const targetBand = bandOf(targetDir);
-          if (targetBand === null || targetDir === srcDir) continue;
-          if (targetBand >= srcBand) {
-            violations.push({
-              ruleId: "F1-check-4pkg-dag",
-              file: r,
-              message: `desktop-adapters 3-band DAG violation: Band ${String(srcBand)} (${srcDir}) cannot import Band ${String(targetBand)} (${targetDir})`,
-            });
-          }
-        }
-      }
-
-      return violations;
+      return failures.get("F1") ?? [];
     },
   },
   {
@@ -228,57 +539,7 @@ const RULES: readonly {
       exitOracle: "Permanent single-chokepoint security boundaries (ipcMain, node:sqlite, async safeStorage, AUTHORIZED_BRAND).",
     },
     run() {
-      const violations: GuardViolation[] = [];
-      const srcFiles = [
-        ...walkFiles(join(REPO_ROOT, "packages")),
-        ...walkFiles(join(REPO_ROOT, "apps")),
-      ].filter((f) => f.endsWith(".ts") && !rel(f).includes("/tests/"));
-
-      const syncSafeStorageRe = /\b(?:isEncryptionAvailable|encryptString|decryptString)\s*\(/;
-
-      for (const file of srcFiles) {
-        const r = rel(file);
-        const code = stripComments(readFileSync(file, "utf8"));
-        const imports = extractImports(code);
-
-        if (/\bipcMain\b/.test(code) && r !== "apps/desktop/src/ipc-transport.ts") {
-          violations.push({
-            ruleId: "F2-check-chokepoints",
-            file: r,
-            message: "Only apps/desktop/src/ipc-transport.ts may touch ipcMain",
-          });
-        }
-        if (imports.includes("node:sqlite") && !r.startsWith("packages/desktop-adapters/src/storage/")) {
-          violations.push({
-            ruleId: "F2-check-chokepoints",
-            file: r,
-            message: "Only packages/desktop-adapters/src/storage/ may import node:sqlite",
-          });
-        }
-        if (/\bsafeStorage\b/.test(code) && !r.startsWith("packages/desktop-adapters/src/os-security/")) {
-          violations.push({
-            ruleId: "F2-check-chokepoints",
-            file: r,
-            message: "Only packages/desktop-adapters/src/os-security/ may access safeStorage",
-          });
-        }
-        if (syncSafeStorageRe.test(code)) {
-          violations.push({
-            ruleId: "F2-check-chokepoints",
-            file: r,
-            message: "Synchronous safeStorage APIs are removed in Electron 46; use *Async()",
-          });
-        }
-        if (/\bAUTHORIZED_BRAND\b/.test(code) && r !== "packages/desktop-core/src/auth/authorize.ts") {
-          violations.push({
-            ruleId: "F2-check-chokepoints",
-            file: r,
-            message: "Only packages/desktop-core/src/auth/authorize.ts may declare/use AUTHORIZED_BRAND",
-          });
-        }
-      }
-
-      return violations;
+      return failures.get("F2") ?? [];
     },
   },
   {
@@ -290,76 +551,8 @@ const RULES: readonly {
       exitOracle: "Permanent OS attack-surface bans + L-1 real-test no-mock + L-2 quarantine cap.",
     },
     run() {
-      const violations: GuardViolation[] = [];
-      const allCode = [
-        ...walkFiles(join(REPO_ROOT, "packages")),
-        ...walkFiles(join(REPO_ROOT, "apps")),
-      ].filter((f) => f.endsWith(".ts"));
-
-      for (const file of allCode) {
-        const r = rel(file);
-        const code = stripComments(readFileSync(file, "utf8"));
-        const imports = extractImports(code);
-
-        if (imports.includes("node:vm") || imports.includes("node:wasi")) {
-          violations.push({
-            ruleId: "F3-check-security-and-anticheat",
-            file: r,
-            message: "node:vm and node:wasi are permanently forbidden",
-          });
-        }
-        if (/protocol\.handle\(\s*["']https["']/.test(code)) {
-          violations.push({
-            ruleId: "F3-check-security-and-anticheat",
-            file: r,
-            message: "protocol.handle('https') is forbidden on main window session",
-          });
-        }
-        if (/\.\.\.\s*process\.env\b/.test(code)) {
-          violations.push({
-            ruleId: "F3-check-security-and-anticheat",
-            file: r,
-            message: "Spreading ...process.env into child processes is forbidden; use explicit allowlist",
-          });
-        }
-        if (r.endsWith(".real.test.ts")) {
-          if (/(?:vi|mock)\.mock(?:Module)?\(\s*["']node:(?:fs|sqlite|child_process)["']/.test(code)) {
-            violations.push({
-              ruleId: "F3-check-security-and-anticheat",
-              file: r,
-              message: "L-1 violation: *.real.test.ts must NEVER mock node:fs, node:sqlite, or node:child_process",
-            });
-          }
-        }
-      }
-
-      const quarantinePath = join(REPO_ROOT, "e2e/quarantine.json");
-      if (existsSync(quarantinePath)) {
-        const q = JSON.parse(readFileSync(quarantinePath, "utf8")) as { entries?: unknown[] };
-        if (!Array.isArray(q.entries) || q.entries.length > 3) {
-          violations.push({
-            ruleId: "F3-check-security-and-anticheat",
-            file: "e2e/quarantine.json",
-            message: "L-2 violation: e2e/quarantine.json must contain <= 3 entries",
-          });
-        }
-      }
-
-      // Cross-track #89 defense: CLOUDFLARE_R2_RELEASES_* sit at repo level for 0.27.x main;
-      // forbid next workflows from ever referencing legacy 0.27.x R2 secrets.
-      for (const wf of walkFiles(join(REPO_ROOT, ".github/workflows"))) {
-        if (!wf.endsWith(".yml") && !wf.endsWith(".yaml")) continue;
-        const wfContent = readFileSync(wf, "utf8");
-        if (/\bCLOUDFLARE_R2_RELEASES_/.test(wfContent)) {
-          violations.push({
-            ruleId: "F3-check-security-and-anticheat",
-            file: rel(wf),
-            message: "next workflows must NEVER reference legacy repo-level CLOUDFLARE_R2_RELEASES_* secrets; use release-next scoped secrets",
-          });
-        }
-      }
-
-      return violations;
+      checkQuarantine();
+      return failures.get("F3") ?? [];
     },
   },
   {
@@ -371,40 +564,9 @@ const RULES: readonly {
       exitOracle: "Permanent parity check for 10 algebraic error families (en/zh) and brake denominator exclusions.",
     },
     run() {
-      const violations: GuardViolation[] = [];
-      const errorsPath = join(REPO_ROOT, "packages/bridge-contract/src/errors.ts");
-      const content = readFileSync(errorsPath, "utf8");
-      const requiredFamilies = [
-        "UNAUTHORIZED",
-        "FORBIDDEN",
-        "INVALID_INPUT",
-        "CONFLICT",
-        "LIFECYCLE_CANCELLED",
-        "PRECONDITION_FAILED",
-        "QUOTA_EXCEEDED",
-        "TRANSIENT_IO",
-        "EXEC_FAILED",
-        "INTERNAL_ERROR",
-      ];
-      for (const fam of requiredFamilies) {
-        if (!content.includes(`${fam}: {`)) {
-          violations.push({
-            ruleId: "F5-check-error-catalog",
-            file: "packages/bridge-contract/src/errors.ts",
-            message: `ERROR_CATALOG missing entry for '${fam}'`,
-          });
-        }
-      }
-      const enMatches = content.match(/\ben:\s*"[^"]+"/g) ?? [];
-      const zhMatches = content.match(/\bzh:\s*"[^"]+"/g) ?? [];
-      if (enMatches.length < 10 || zhMatches.length < 10) {
-        violations.push({
-          ruleId: "F5-check-error-catalog",
-          file: "packages/bridge-contract/src/errors.ts",
-          message: `Expected >=10 en and >=10 zh error catalog strings, found en=${String(enMatches.length)} zh=${String(zhMatches.length)}`,
-        });
-      }
-      return violations;
+      const file = "packages/bridge-contract/src/errors.ts";
+      if (!existsSync(join(REPO_ROOT, file))) flag("F5", file, "Missing catalog");
+      return failures.get("F5") ?? [];
     },
   },
   {
@@ -439,6 +601,7 @@ const RULES: readonly {
   },
 ];
 
+scan();
 const jsonMode = process.argv.includes("--json");
 const allViolations: GuardViolation[] = [];
 const ruleResults: GuardRuleResult[] = [];
@@ -468,4 +631,4 @@ if (jsonMode) {
   }
 }
 
-process.exit(ok ? 0 : 1);
+process.exitCode = ok ? 0 : 1;
