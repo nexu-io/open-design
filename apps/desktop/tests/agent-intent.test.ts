@@ -17,6 +17,7 @@ it("accepts only literal Studio MCP routes and recognized client hints", () => {
     "https://open-design.ai@somewhere.test/studio/mcp-setup", "https://open-design.ai/mcp-setup",
     settings + "/", setup + "/cursor", setup + "/codex/other", setup + "/%63odex", setup + "/../mcp-setup",
     settings + "/codex", setup + "?host=other", setup + "?client=custom", setup + "?host=claude&host=codex",
+    setup + "/claude?host=codex", setup + "?CLIENT=evil", settings + "?Host=claude",
     root + "explore#/studio/mcp-setup", root + "mcp-setup%2fcodex", root + "unknown",
   ]) assert.equal(isAgentIntent(url), false, url);
 });
@@ -26,13 +27,14 @@ function fixture() {
     quit: { phase: "Idle" } };
   const runtime = { getState: () => state };
   let url = root, enabled = true, ready = true;
-  const view = Object.assign(new EventEmitter(), { getURL: () => url });
+  const view = Object.assign(new EventEmitter(), { mainFrame: {}, getURL: () => url });
   const win = Object.assign(new EventEmitter(), { webContents: view, isDestroyed: () => false, isEnabled: () => enabled });
   let count = 0, dismiss: () => void, current: () => boolean;
-  const bind = () => attachAgentIntent(win, runtime, () => ready, async (cancel, fresh) => {
+  const bind = () => attachAgentIntent(win, runtime, () => ready, async intent => {
     count++;
-    dismiss = cancel;
-    current = fresh;
+    dismiss = intent.answered;
+    current = intent.current;
+    intent.shown();
   });
   bind();
   return {
@@ -42,7 +44,11 @@ function fixture() {
       if (main) url = next;
       view.emit("did-navigate-in-page", {}, next, main);
     },
-    load(next: string) { url = next; view.emit("did-navigate", {}, next, 200, "OK"); },
+    load(next: string, status = 200, initiator: unknown = view.mainFrame) {
+      view.emit("did-start-navigation", { isMainFrame: true, isSameDocument: false, initiator });
+      url = next;
+      view.emit("did-navigate", {}, next, status, "fixture");
+    },
   };
 }
 
@@ -52,6 +58,7 @@ it("ignores stale and child events, repeated SPA visits and rapid re-entry", () 
   f.view.emit("did-navigate", {}, setup);
   assert.equal(f.count(), 0);
   f.visit(setup);
+  assert.equal(f.count(), 1);
   f.visit(setup + "?host=claude");
   f.load(settings);
   assert.equal(f.count(), 1);
@@ -85,4 +92,51 @@ it("requires an active desktop account, ready window, normal boot and idle quit"
     f.visit(setup);
     assert.equal(f.count(), 0);
   }
+});
+
+it("does not consume a visit while busy or signed out", () => {
+  const f = fixture();
+  f.allow(false);
+  f.visit(setup);
+  f.allow(true);
+  f.state.session.phase = "SignedOut";
+  f.visit(settings);
+  assert.equal(f.count(), 0);
+  f.state.session.phase = "Active";
+  f.visit(setup + "/codex");
+  assert.equal(f.count(), 1);
+});
+
+it("requires a successful document before admitting full or in-page events", () => {
+  for (const code of [-1, 0, 199, 400, 401, 403, 404, 500, NaN]) {
+    const f = fixture();
+    f.load(setup, code);
+    f.visit(settings);
+    assert.equal(f.count(), 0);
+    f.load(settings, 200);
+    assert.equal(f.count(), 1);
+  }
+});
+
+it("rejects child-initiated top loads and unattributed popup forwarding, including route normalization", () => {
+  for (const source of [{}, null]) {
+    const f = fixture();
+    f.load(setup, 200, source);
+    f.visit(setup + "?host=claude");
+    assert.equal(f.count(), 0);
+    f.visit(root);
+    f.visit(settings);
+    assert.equal(f.count(), 1);
+  }
+});
+
+it("suppresses repeat prompts after a non-cancel answer, including a fresh window", () => {
+  const f = fixture();
+  f.visit(setup);
+  f.dismiss();
+  f.win.emit("closed");
+  assert.equal(f.view.listenerCount("did-start-navigation"), 0);
+  f.bind();
+  f.load(settings);
+  assert.equal(f.count(), 1);
 });
