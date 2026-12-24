@@ -1,6 +1,6 @@
 import { displayName } from "./next-identity.js";
 import { fileURLToPath } from "node:url";
-import { paymentUrl } from "./payment.js";
+import { browserTarget, matchesClick, type LinkClick } from "./external-link.js";
 import { net, BrowserWindow, session, shell, dialog, type WebContents } from "electron";
 import { fireAndLog } from "@open-design/desktop-adapters";
 
@@ -56,6 +56,29 @@ p{line-height:1.6;color:#576171;margin:0 0 28px}a{display:inline-block;backgroun
 <a href="${studio}">${safe ? t(zh,"Open Studio","打开 Studio") : t(zh,"Try again","重试")}</a></main></html>`);
 }
 
+// The popup, navigation and native context menu paths share one per-view cooldown.
+const recent = new WeakMap<WebContents, Set<string>>();
+
+export async function openInBrowser(view: WebContents, raw: string, zh: boolean, live?: () => boolean): Promise<void> {
+  const target = browserTarget(raw);
+  if (!target || view.isDestroyed() || !isStudioSite(view.getURL()) ||
+      (target.billing && !view.getURL().startsWith(studio))) return;
+  const opened = recent.get(view) ?? new Set<string>();
+  if (opened.has(target.url)) return;
+  recent.set(view, opened);
+  opened.add(target.url);
+  setTimeout(() => opened.delete(target.url), 1500).unref();
+  try {
+    await shell.openExternal(target.url);
+  } catch {
+    if (view.isDestroyed() || (live && !live())) return;
+    dialog.showErrorBox(displayName, target.billing ? t(zh,
+      "Could not open the browser. Please visit open-design.ai/pricing.",
+      "无法打开浏览器，请前往 open-design.ai/pricing 操作。") :
+      t(zh, "Could not open the browser.", "无法打开浏览器。"));
+  }
+}
+
 export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void, safe = false): () => void {
   const view = win.webContents;
   const recovery = recoveryPage(zh);
@@ -82,44 +105,34 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   }
   const profile = view.session;
   const preload = profile.registerPreloadScript({
-    type: "frame", matches: [studio + "*"],
+    type: "frame", matches: [studio + "*", "https://apps.open-design.ai/*"],
     filePath: fileURLToPath(new URL("./payment-preload.cjs", import.meta.url)),
   });
   view.once("destroyed", () => profile.unregisterPreloadScript(preload));
-  const recent = new Set<string>();
-  async function openPayment(raw: string, popupReferrer?: string): Promise<void> {
-    const url = paymentUrl(raw);
+  async function openClicked(raw: string, popupReferrer?: string): Promise<void> {
+    const popupAt = popupReferrer === undefined ? undefined : Date.now();
+    const target = browserTarget(raw);
     const source = view.getURL();
-    if (!url || !isStudioSite(source) || !source.startsWith(studio)) return;
-    // will-navigate gives us the initiator. For popups require the referring
-    // Studio document. With noreferrer, bind anchor clicks to their destination.
-    if (popupReferrer && (!isStudioSite(popupReferrer) ||
-        popupReferrer.split("#")[0] !== source.split("#")[0])) return;
-    const noReferrer = popupReferrer === "";
-    // Same-origin srcdoc/about:blank frames can inherit the parent's exact
-    // referrer. In that case accept only a synchronous popup or a matching link.
+    if (!target || !isStudioSite(source) || (target.billing && !source.startsWith(studio))) return;
+    // Cross-origin links normally send only the origin. Billing keeps the
+    // stricter same-document check, including its existing noreferrer rules.
+    if (popupReferrer && popupReferrer.split("#")[0] !== source.split("#")[0] &&
+        (target.billing || popupReferrer !== new URL(source).origin + "/")) return;
     const main = view.mainFrame;
-    const ambiguous = popupReferrer && main.framesInSubtree.some(frame => frame !== main &&
+    const ambiguous = target.billing && popupReferrer && main.framesInSubtree.some(frame => frame !== main &&
       frame.origin === main.origin && (frame.url.startsWith("about:") || frame.url.split("#")[0] === main.url.split("#")[0]));
-    const code = `window.takePaymentClick?.(${noReferrer}, ${ambiguous ? Date.now() : "undefined"})`;
-    const clicked: unknown = await view.executeJavaScriptInIsolatedWorld(999, [{ code }])
-      .catch(() => false);
-    if (typeof clicked === "string" ? paymentUrl(clicked) !== url : clicked !== true) return;
-    if (view.isDestroyed() || view.getURL() !== source || recent.has(url)) return;
-    recent.add(url);
-    setTimeout(() => recent.delete(url), 1500).unref();
-    try {
-      await shell.openExternal(url);
-    } catch {
-      dialog.showErrorBox(displayName, t(zh,
-        "Could not open the browser. Please visit open-design.ai/pricing.",
-        "无法打开浏览器，请前往 open-design.ai/pricing 操作。"));
-    }
+    const ambiguousAt = ambiguous ? Date.now() : undefined;
+    const clicked: LinkClick | undefined = await view.executeJavaScriptInIsolatedWorld(999, [
+      { code: "window.takeLinkClick?.()" },
+    ]).catch(() => undefined);
+    if (!matchesClick(target, clicked, popupAt, popupReferrer === "", ambiguousAt)) return;
+    if (view.isDestroyed() || view.mainFrame !== main || view.getURL() !== source) return;
+    await openInBrowser(view, raw, zh);
   }
   view.on("will-navigate", e => {
     if (!isStudioSite(e.url)) e.preventDefault();
     if (isLogin(e.url)) login();
-    else if (e.isMainFrame && e.initiator === view.mainFrame) void openPayment(e.url);
+    else if (e.isMainFrame && e.initiator === view.mainFrame) void openClicked(e.url);
   });
   view.on("will-redirect", e => {
     if (!e.isMainFrame || isStudioSite(e.url)) return;
@@ -129,7 +142,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   view.setWindowOpenHandler(({ url, postBody, referrer }) => {
     if (isLogin(url)) login();
     else if (isStudioSite(url)) load(url);
-    else if (!postBody) void openPayment(url, referrer.url);
+    else if (!postBody) void openClicked(url, referrer.url);
     return { action: "deny" };
   });
   view.on("did-fail-load", (_, code, _description, url, main) => {
