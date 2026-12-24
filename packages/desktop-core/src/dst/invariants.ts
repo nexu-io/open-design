@@ -114,6 +114,21 @@ export function checkKernelInvariants(
     violations.push({ code: "INV_1_WORK_DURING_QUIT", message: "New work started after quit consent" });
   }
 
+  const starting = input.type === "QUIT_REQUESTED" && (prev.quit.phase === "Idle" ||
+    (prev.quit.phase === "BeforeUnload" && input.reason === "os-session-end"));
+  const cancelling = input.type === "WEBCONTENTS_UNLOAD_ACK" && input.attempt === prev.quit.attempt &&
+    prev.quit.phase === "BeforeUnload" && prev.quit.pendingWebContentsIds.includes(input.webContentsId) &&
+    input.vetoed || (input.type === "BEFOREUNLOAD_TIMEOUT" && prev.quit.phase === "BeforeUnload" ||
+      input.type === "QUIT_FLUSH_FAILED" && prev.quit.phase === "FlushDrafts") &&
+    input.attempt === prev.quit.attempt;
+  const expectedInstall = starting ? input.reason === "auto-update" :
+    !cancelling && prev.quit.pendingUpdateInstall;
+  if (next.quit.pendingUpdateInstall !== expectedInstall ||
+      effects.some((effect) => effect.type === "QUIT_AND_INSTALL" &&
+        (effect.installUpdate !== expectedInstall || next.quit.phase !== "Terminated"))) {
+    violations.push({ code: "INV_1_INSTALL_INTENT", message: "Installation intent changed during shutdown" });
+  }
+
   // INV-2: Zero cross-account visibility & no new account-scoped work started during Draining.
   if (
     input.type === "OUTBOX_EVENT" &&
@@ -154,8 +169,16 @@ export function checkKernelInvariants(
     violations.push({ code: "INV_1_AFTER_TERMINATION", message: "Terminated kernel accepted work" });
   }
 
+  if (input.type === "OUTBOX_EVENT") {
+    const entry = next.outbox.entries[input.outboxId];
+    if (entry && entry !== prev.outbox.entries[input.outboxId] &&
+        !effects.some((e) => e.type === "PERSIST_OUTBOX" && e.entry === entry && e.outboxId === input.outboxId)) {
+      violations.push({ code: "INV_4_MISSING_PERSIST", message: "Outbox transition lacks a durable write" });
+    }
+  }
+
   // INV-4: Zero silent 409 double-write or overwrite — BIND_409_CONFLICT MUST land in NEEDS_RESOLUTION retaining local artifact.
-  if (prev.quit.phase !== "Terminated" && input.type === "OUTBOX_EVENT" && input.event.kind === "BIND_409_CONFLICT") {
+  if (input.type === "OUTBOX_EVENT" && input.event.kind === "BIND_409_CONFLICT") {
     const prevEntry = prev.outbox.entries[input.outboxId];
     const nextEntry = next.outbox.entries[input.outboxId];
     if (prevEntry?.phase === "BINDING") {

@@ -189,3 +189,34 @@ it("blocks new jobs, session callbacks, update feeds and wake work after consent
     }
   }
 });
+
+it("detects install intent changes at acceptance and every successful stage", () => {
+  for (const reason of ["auto-update", "user-quit"] as const) {
+    let state = createInitialKernelState();
+    const inputs: KernelInput[] = [{ ...request, reason }, ack, ...stages.map((stage) => ({
+      type: "QUIT_STAGE_COMPLETE" as const, stage, attempt: 1, monotonicNowMs: 3,
+    }))];
+    for (const input of inputs) {
+      const [next, effects] = coordinateKernel(state, input);
+      const flipped = { ...next, quit: { ...next.quit, pendingUpdateInstall: !next.quit.pendingUpdateInstall } };
+      assert.ok(checkKernelInvariants(state, input, flipped, effects)
+        .some((v) => v.code === "INV_1_INSTALL_INTENT"), input.type);
+      state = next;
+    }
+  }
+});
+
+it("checks stale vetoes separately from current vetoes and cancels multi-window timeouts", () => {
+  const [state] = coordinateKernel(createInitialKernelState(), { ...request, webContentsIds: [1, 2] });
+  const veto = { ...ack, vetoed: true };
+  const missing = { ...veto, attempt: undefined };
+  const [unchanged, ignored] = coordinateKernel(state, missing);
+  assert.equal(unchanged.quit, state.quit);
+  assert.deepEqual(checkKernelInvariants(state, missing, unchanged, ignored), []);
+  const [cancelled] = coordinateKernel(state, veto);
+  assert.equal(checkKernelInvariants(state, veto, state, [])[0]?.code, "INV_1_VETO_NOT_ABORTED");
+  assert.equal(checkKernelInvariants(state, { ...veto, attempt: 0 }, cancelled, [])[0]?.code, "INV_1_STALE_QUIT");
+  const [timedOut] = coordinateKernel(state, { type: "BEFOREUNLOAD_TIMEOUT", attempt: 1, monotonicNowMs: 5001 });
+  assert.equal(timedOut.quit.phase, "Idle");
+  assert.equal(timedOut.quit.pendingUpdateInstall, false);
+});

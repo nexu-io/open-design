@@ -48,6 +48,16 @@ describe("@open-design/desktop-core", () => {
       const hits = summary.seedsReaching[phase] ?? 0;
       assert.ok(hits >= 100, `${phase} reached by only ${hits} seeds`);
     }
+    for (const phase of ["UPLOADING", "COMMITTING", "FINALIZING", "BINDING", "SUCCEEDED",
+      "NEEDS_RESOLUTION", "BEFOREUNLOAD_TIMEOUT", "QUIT_FLUSH_FAILED"]) {
+      const paths = summary.distinctPaths[phase] ?? 0;
+      assert.ok(paths >= 100, `${phase} reached by only ${paths} distinct event paths`);
+    }
+    for (const phase of ["UPLOADING", "COMMITTING", "BINDING", "NEEDS_RESOLUTION", "SUCCEEDED",
+      "BEFOREUNLOAD_TIMEOUT", "QUIT_FLUSH_FAILED"]) {
+      const paths = summary.randomPaths[phase] ?? 0;
+      assert.ok(paths >= 10, `${phase} reached by only ${paths} distinct random paths`);
+    }
     assert.ok(summary.durationMs < 5_000, `DST exceeded 5s budget: ${String(summary.durationMs)}ms`);
   });
 

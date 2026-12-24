@@ -43,61 +43,81 @@ const ACCOUNTS = ["acc_1", "acc_2"] as const;
 const OUTBOX_IDS = ["ob_1", "ob_2"] as const;
 const DEEPLINKS = ["od://studio/project/p_1", "od://auth/callback?state=s1", "openmotion://open/m_1"] as const;
 
-// Half the seeds retain unrestricted fuzzing. The others build a reachable
-// prefix before returning to adversarial traffic, including stale callbacks.
+function progressOutbox(
+  prng: SeededPrng, state: Readonly<KernelState>, outboxId: string, monotonicNowMs: number,
+): KernelInput | undefined {
+  const accountId = state.session.activeAccountId;
+  if (!accountId) {
+    return state.session.phase === "Hydrating"
+      ? { type: "SESSION_HYDRATED", monotonicNowMs }
+      : { type: "ACCOUNT_SWITCH", targetAccountId: ACCOUNTS[prng.nextInt(2)]!, monotonicNowMs };
+  }
+  const phase = state.outbox.entries[outboxId]?.phase;
+  let event: OutboxTransition;
+  switch (phase) {
+    case undefined:
+      event = { kind: "START", accountId, bindRequestId: `req_${prng.nextUint32()}`, expectedRevision: "rev_1" };
+      break;
+    case "EXECUTING":
+      event = prng.scenario === 2 || prng.nextInt(5) === 0
+        ? { kind: "SIMULATED_KILL_9" } : { kind: "VERIFIED_ON_DISK" };
+      break;
+    case "INTERRUPTED_RETRYABLE": event = { kind: "VERIFIED_ON_DISK" }; break;
+    case "VERIFIED_ON_DISK": event = { kind: "UPLOAD_INIT", uploadId: `upl_${prng.nextUint32()}` }; break;
+    case "UPLOADING": event = { kind: "UPLOAD_COMMIT_STARTED" }; break;
+    case "COMMITTING": event = { kind: "UPLOAD_COMMIT_202" }; break;
+    case "FINALIZING": event = { kind: "FINALIZED" }; break;
+    case "BINDING": event = prng.nextBool() ? { kind: "BIND_409_CONFLICT" } : { kind: "BIND_OK" }; break;
+    default: return;
+  }
+  return { type: "OUTBOX_EVENT", outboxId, event, monotonicNowMs };
+}
+
+// Interleave unrelated activity with an upload or a pending shutdown.
+function interference(prng: SeededPrng, attempt: number, monotonicNowMs: number): KernelInput {
+  switch (prng.nextInt(4)) {
+    case 0: return { type: "NETWORK_STATUS", online: prng.nextBool(), monotonicNowMs };
+    case 1: return { type: "POWER_RESUMED", sleepDurationMs: 30_000, clockSkewMs: 0, monotonicNowMs };
+    case 2: return { type: "WEBCONTENTS_UNLOAD_ACK", attempt: attempt - 1,
+      webContentsId: 101, vetoed: prng.nextBool(), monotonicNowMs };
+    default: return { type: "QUIT_STAGE_COMPLETE", attempt: attempt - 1, stage: "flush-drafts", monotonicNowMs };
+  }
+}
+
 function guidedInput(
   prng: SeededPrng, state: Readonly<KernelState>, step: number, monotonicNowMs: number,
 ): KernelInput | undefined {
-  const scenario = prng.scenario;
+  const { scenario } = prng;
+  const { attempt, phase, pendingWebContentsIds } = state.quit;
   if (scenario >= 6) return;
   if (scenario < 3) {
-    const accountId = ACCOUNTS[scenario % 2]!;
-    if (step === 0) return { type: "ACCOUNT_SWITCH", targetAccountId: accountId, monotonicNowMs };
-    if (step === 1) return { type: "SESSION_HYDRATED", monotonicNowMs };
-    const outboxId = OUTBOX_IDS[scenario % 2]!;
-    const phase = state.outbox.entries[outboxId]?.phase;
-    let event: OutboxTransition;
-    switch (phase) {
-      case undefined:
-        event = { kind: "START", accountId, bindRequestId: "req_seed", expectedRevision: "rev_1" };
-        break;
-      case "EXECUTING":
-        event = scenario === 2 ? { kind: "SIMULATED_KILL_9" } : { kind: "VERIFIED_ON_DISK" };
-        break;
-      case "INTERRUPTED_RETRYABLE": event = { kind: "VERIFIED_ON_DISK" }; break;
-      case "VERIFIED_ON_DISK": event = { kind: "UPLOAD_INIT", uploadId: `upl_${prng.nextUint32()}` }; break;
-      case "UPLOADING": event = { kind: "UPLOAD_COMMIT_STARTED" }; break;
-      case "COMMITTING": event = { kind: "UPLOAD_COMMIT_202" }; break;
-      case "FINALIZING": event = { kind: "FINALIZED" }; break;
-      case "BINDING": event = scenario === 1 ? { kind: "BIND_409_CONFLICT" } : { kind: "BIND_OK" }; break;
-      default: return;
-    }
-    return { type: "OUTBOX_EVENT", outboxId, event, monotonicNowMs };
+    if (prng.nextInt(3) === 0) return interference(prng, attempt, monotonicNowMs);
+    return progressOutbox(prng, state, OUTBOX_IDS[scenario % 2]!, monotonicNowMs);
   }
-
-  const attempt = state.quit.attempt;
-  if (scenario === 3 && step > 0) {
-    if (attempt !== 1 || state.quit.phase !== "BeforeUnload") return;
-    if (step === 1) prng.timeoutAtMs = state.lastMonotonicMs + 5_000;
+  if (step === 0) {
+    prng.timeoutAtMs = monotonicNowMs + 5_000;
+    return { type: "QUIT_REQUESTED", reason: "auto-update",
+      webContentsIds: prng.nextBool() ? [101, 102] : [101, 102, 103], monotonicNowMs };
+  }
+  if (attempt !== 1 || phase === "Idle") return;
+  if (scenario === 3 && phase === "BeforeUnload") {
     return monotonicNowMs >= prng.timeoutAtMs
       ? { type: "BEFOREUNLOAD_TIMEOUT", attempt, monotonicNowMs }
-      : { type: "NETWORK_STATUS", online: prng.nextBool(), monotonicNowMs };
+      : interference(prng, attempt, monotonicNowMs);
   }
-  switch (step) {
-    case 0: return { type: "QUIT_REQUESTED", reason: "auto-update", webContentsIds: [101], monotonicNowMs };
-    case 1:
-      return { type: "WEBCONTENTS_UNLOAD_ACK", attempt, webContentsId: 101, vetoed: false, monotonicNowMs };
-    case 2:
-      if (scenario === 4) return { type: "QUIT_FLUSH_FAILED", attempt, monotonicNowMs };
-      break;
+  if (phase === "BeforeUnload") {
+    if (prng.nextBool()) return interference(prng, attempt, monotonicNowMs);
+    return { type: "WEBCONTENTS_UNLOAD_ACK", attempt, vetoed: false, monotonicNowMs,
+      webContentsId: pendingWebContentsIds[prng.nextInt(pendingWebContentsIds.length)]! };
   }
-  if (scenario !== 5) return;
-  switch (step) {
-    case 2: return { type: "QUIT_STAGE_COMPLETE", attempt, stage: "flush-drafts", monotonicNowMs };
-    case 3: return { type: "QUIT_STAGE_COMPLETE", attempt, stage: "drain-io", monotonicNowMs };
-    case 4: return { type: "QUIT_REQUESTED", reason: "user-quit", webContentsIds: [101], monotonicNowMs };
-    case 5: return { type: "WEBCONTENTS_UNLOAD_ACK", attempt, webContentsId: 101, vetoed: true, monotonicNowMs };
-    case 6: return { type: "QUIT_STAGE_COMPLETE", attempt, stage: "stop-processes", monotonicNowMs };
+  if (phase === "FlushDrafts") {
+    if (scenario === 4) return { type: "QUIT_FLUSH_FAILED", attempt, monotonicNowMs };
+    return { type: "QUIT_STAGE_COMPLETE", attempt, stage: "flush-drafts", monotonicNowMs };
+  }
+  if (phase === "DrainIo") return { type: "QUIT_STAGE_COMPLETE", attempt, stage: "drain-io", monotonicNowMs };
+  if (phase === "StopProcesses") {
+    if (prng.nextBool()) return { type: "QUIT_REQUESTED", reason: "user-quit", webContentsIds: [101], monotonicNowMs };
+    return { type: "QUIT_STAGE_COMPLETE", attempt, stage: "stop-processes", monotonicNowMs };
   }
 }
 
@@ -109,6 +129,17 @@ export function generateAdversarialInput(
 ): KernelInput {
   const guided = guidedInput(prng, state, step, monotonicNowMs);
   if (guided) return guided;
+  // No scenario prefix on these seeds. Sample both valid next edges and arbitrary events.
+  if (prng.scenario >= 6 && prng.nextInt(10) < 5) {
+    const progress = progressOutbox(prng, state, "ob_1", monotonicNowMs);
+    if (progress) return progress;
+  }
+  if (state.quit.phase === "FlushDrafts" && prng.nextInt(8) === 0) {
+    return { type: "QUIT_FLUSH_FAILED", attempt: state.quit.attempt, monotonicNowMs };
+  }
+  if (state.quit.phase === "BeforeUnload" && monotonicNowMs >= prng.timeoutAtMs) {
+    return { type: "BEFOREUNLOAD_TIMEOUT", attempt: state.quit.attempt, monotonicNowMs };
+  }
   const roll = prng.nextInt(16);
   const acc = ACCOUNTS[prng.nextInt(ACCOUNTS.length)]!;
   const outboxId = OUTBOX_IDS[prng.nextInt(OUTBOX_IDS.length)]!;
@@ -171,6 +202,7 @@ export function generateAdversarialInput(
         monotonicNowMs,
       };
     case 9:
+      if (state.quit.phase === "Idle") prng.timeoutAtMs = monotonicNowMs + 5_000;
       return {
         type: "QUIT_REQUESTED",
         reason: prng.nextInt(3) === 0 ? "auto-update" : prng.nextBool() ? "user-quit" : "os-session-end",
@@ -246,6 +278,8 @@ export function generateAdversarialInput(
 }
 
 export interface DstRunSummary {
+  readonly distinctPaths: Readonly<Record<string, number>>;
+  readonly randomPaths: Readonly<Record<string, number>>;
   readonly seedsReaching: Readonly<Record<string, number>>;
   readonly seedsRun: number;
   readonly totalTransitions: number;
@@ -260,13 +294,28 @@ export function runSeededDst(
 ): DstRunSummary {
   const startedAt = performance.now();
   const seedsReaching: Record<string, number> = {};
+  const paths = new Map<string, Set<string>>();
+  const randomPaths = new Map<string, Set<string>>();
+  const counts = (map: Map<string, Set<string>>) =>
+    Object.fromEntries([...map].map(([key, values]) => [key, values.size]));
   let totalTransitions = 0;
   let totalEffects = 0;
 
   for (let i = 0; i < seedCount; i += 1) {
     const reached = new Set<string>();
+    const path: string[] = [];
     const seed = startSeed + i;
     const prng = new SeededPrng(seed);
+    function record(key: string): void {
+      if (reached.has(key)) return;
+      reached.add(key);
+      // The first arrival counts once. Ignore clocks, generated IDs and payloads.
+      const prefix = path.join("/");
+      for (const map of prng.scenario >= 6 ? [paths, randomPaths] : [paths]) {
+        if (!map.has(key)) map.set(key, new Set());
+        map.get(key)!.add(prefix);
+      }
+    }
     let state: Readonly<KernelState> = createInitialKernelState({
       currentArch: prng.nextBool() ? "arm64" : "x64",
       runningUnderArm64Translation: prng.nextBool(),
@@ -279,12 +328,14 @@ export function runSeededDst(
       const [nextState, effects]: readonly [Readonly<KernelState>, readonly KernelEffect[]] =
         coordinateKernel(state, input);
       assertKernelInvariants(state, input, nextState, effects);
+      path.push(input.type === "OUTBOX_EVENT" ? input.event.kind :
+        input.type === "QUIT_STAGE_COMPLETE" ? input.stage : input.type);
       reached.add(nextState.quit.phase);
       reached.add(nextState.session.phase);
-      for (const entry of Object.values(nextState.outbox.entries)) reached.add(entry.phase);
+      for (const entry of Object.values(nextState.outbox.entries)) record(entry.phase);
       if ((input.type === "BEFOREUNLOAD_TIMEOUT" && state.quit.phase === "BeforeUnload") ||
           (input.type === "QUIT_FLUSH_FAILED" && state.quit.phase === "FlushDrafts")) {
-        if (nextState.quit.phase === "Idle") reached.add(input.type);
+        if (nextState.quit.phase === "Idle") record(input.type);
       }
       state = nextState;
       totalTransitions += 1;
@@ -294,6 +345,8 @@ export function runSeededDst(
   }
 
   return {
+    distinctPaths: counts(paths),
+    randomPaths: counts(randomPaths),
     seedsReaching,
     seedsRun: seedCount,
     totalTransitions,
