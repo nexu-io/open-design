@@ -3,7 +3,7 @@ import { app, BrowserWindow, dialog, Menu } from "electron";
 import http from "node:http";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync, copyFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync, copyFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { join } from "node:path";
 import { homedir, tmpdir } from "node:os";
@@ -22,7 +22,11 @@ mkdirSync(bin, { recursive: true });
 for (const name of ["codex", "claude"]) {
   const file = process.env["REAL_" + name.toUpperCase()];
   assert.ok(file);
-  copyFileSync(file, join(bin, name));
+  // Exercise npm's hoisted optional package with no Node interpreter on the CLI PATH.
+  const native = name === "codex" ? join(home, ".local/lib/node_modules/@openai/codex-linux-" + process.arch,
+    "vendor", (process.arch === "arm64" ? "aarch64" : "x86_64") + "-unknown-linux-musl", "bin") : bin;
+  mkdirSync(native, { recursive: true });
+  copyFileSync(file, join(native, name));
 }
 
 const token = randomUUID();
@@ -101,7 +105,7 @@ const base = "http://127.0.0.1:" + server.address().port;
 // Simulate a browser only for the real CLI's loopback authorization URL.
 subscribe("child_process", ({ process: child }) => {
   child.once("spawn", () => {
-    if (!child.spawnargs.includes("login")) return;
+    if (!child.spawnargs.includes("add")) return;
     let opened = false;
     for (const stream of [child.stdout, child.stderr])
       createInterface({ input: stream }).on("line", (line) => {
@@ -129,7 +133,7 @@ hooks.deregister();
 app
   .whenReady()
   .then(async () => {
-    const win = new BrowserWindow({ show: true });
+    const win = new BrowserWindow({ show: false });
     const runtime = {
       dataRootDir: join(home, "desktop"),
       getState: () => ({ session: { phase: "Active", activeAccountId: "test" }, boot: {}, quit: { phase: "Idle" } }),
@@ -138,7 +142,7 @@ app
     Menu.setApplicationMenu(menu);
     const files = [join(home, ".claude/.claude.json"), join(home, ".codex/config.toml")];
     const originals = [
-      '{ "mcpServers": { "local": { "type": "http", "url":"http://127.0.0.1:1" } } }\n',
+      '{ "migrationVersion":14, "numStartups":42, "mcpServers": { "local": { "type": "http", "url":"http://127.0.0.1:1" } } }\n',
       '# preserved\nmcp_oauth_credentials_store = "file"\n',
     ];
     for (const i of [1, 0]) {
@@ -153,7 +157,7 @@ app
           assert.equal(options.cancelId, 0);
 
           if (count === 3 || options.buttons.length === 1) result.resolve(options.detail);
-          return { response: count === 1 ? i + 1 : count === 2 ? action : 0 };
+          return { response: count === 1 ? i + 1 : count === 2 ? (i ? action : 1) : 0 };
         };
         menu.items[0].click();
         const detail = await result.promise;
@@ -163,7 +167,7 @@ app
               ? i
                 ? "Connected."
                 : "Enter /mcp in Claude Code to sign in."
-              : "Original configuration restored."),
+              : "Local entry removed."),
         );
         await new Promise((resolve) => setImmediate(resolve));
         if (action === 1 && i === 1) {
@@ -201,8 +205,19 @@ app
           proc.kill();
           if (!called) throw Error("No call");
         }
-        if (action === 1) assert.ok(readFileSync(file, "utf8").includes(base + "/mcp"));
-        else assert.equal(readFileSync(file, "utf8"), originals[i]);
+        const text = readFileSync(file, "utf8");
+        assert.equal(text.includes(base + "/mcp"), action === 1);
+        assert.deepEqual(readdirSync(join(runtime.dataRootDir, "agent-backups")), []);
+        if (i === 1) {
+          assert.match(text, /mcp_oauth_credentials_store = "file"/);
+          if (action === 1) appendFileSync(file, '\n[projects."/project"]\ntrust_level = "trusted"\n');
+          else assert.match(text, /trust_level = "trusted"/);
+        } else {
+          const value = JSON.parse(text);
+          assert.equal(value.mcpServers.local.url, "http://127.0.0.1:1");
+          if (action === 1) writeFileSync(file, JSON.stringify({ ...value, numStartups: 43 }));
+          else assert.equal(value.numStartups, 43);
+        }
       }
     }
     win.destroy();
@@ -211,6 +226,6 @@ app
     app.exit(0);
   })
   .catch((error) => {
-    console.error("Agent smoke failed", error.name);
+    console.error("Agent smoke failed", error.name, error.stack?.match(/local-agents-smoke.mjs:(\d+)/)?.[1]);
     app.exit(1);
   });
