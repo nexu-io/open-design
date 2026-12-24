@@ -5,9 +5,12 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { githubServer } from "../../apps/desktop/tests/update-github.mjs";
+import { githubServer } from "./update-github.mjs";
 import { it } from "node:test";
-import { verifySignedEnvelope } from "../../packages/desktop-core/dist/index.js";
+import { verifySignedEnvelope } from "@open-design/desktop-core";
+
+// The publish draft runs before install or build. Exercise the CLI here after the desktop build.
+const tool = join(import.meta.dirname, "../../../packaging/release/update-feed.mjs");
 
 it("signs the copied beta bytes via stdin and refuses wrong keys and invalid windows", t => {
   const root = mkdtempSync(join(tmpdir(), "feed-cli-"));
@@ -25,7 +28,7 @@ it("signs the copied beta bytes via stdin and refuses wrong keys and invalid win
     const out = join(root, target);
     writeFileSync(file, bytes);
     function run(hours, key = privateKey) {
-      return spawnSync(process.execPath, [join(import.meta.dirname, "update-feed.mjs"), "sign",
+      return spawnSync(process.execPath, [tool, "sign",
         target, version, pub, file, hours, out + hours], {
         input: key.export({ type: "pkcs8", format: "pem" }), encoding: "utf8",
       });
@@ -55,7 +58,6 @@ it("verifies a signed CLI upload through both asset redirects and rejects unexpe
   const pub = join(root, "test.pem"), file = join(root, "test.zip"), out = join(root, "upload");
   const bytes = Buffer.from("signed package fixture");
   const digest = createHash("sha256").update(bytes).digest("hex");
-  const tool = join(import.meta.dirname, "update-feed.mjs");
   const target = "darwin-arm64", version = "1.0.0-beta.999";
   const url = "https://github.com/nexu-io/open-design/releases/download/desktop-next-updates/";
   writeFileSync(pub, publicKey.export({ type: "spki", format: "pem" }));
