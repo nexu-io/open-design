@@ -128,6 +128,7 @@ export type KernelInput =
   | { readonly type: "QUIT_REQUESTED"; readonly reason: ShutdownReason; readonly webContentsIds: readonly number[]; readonly monotonicNowMs: number }
   | { readonly type: "WEBCONTENTS_UNLOAD_ACK"; readonly attempt: number; readonly webContentsId: number; readonly vetoed: boolean; readonly monotonicNowMs: number }
   | { readonly type: "BEFOREUNLOAD_TIMEOUT" | "QUIT_FLUSH_FAILED"; readonly attempt: number; readonly monotonicNowMs: number }
+  | { readonly type: "QUIT_AGENT_CLEANUP"; readonly attempt: number; readonly settled: boolean; readonly monotonicNowMs: number }
   | { readonly type: "QUIT_STAGE_COMPLETE"; readonly attempt: number; readonly stage: "flush-drafts" | "drain-io" | "stop-processes"; readonly monotonicNowMs: number }
   | { readonly type: "OUTBOX_EVENT"; readonly outboxId: string; readonly event: OutboxTransition; readonly monotonicNowMs: number }
   | { readonly type: "POWER_RESUMED"; readonly sleepDurationMs: number; readonly clockSkewMs: number; readonly monotonicNowMs: number }
