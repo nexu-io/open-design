@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+import { inventory } from './inventory.mjs';
+
+const installer = readFileSync(join(import.meta.dirname, 'Install.ps1'), 'utf8');
+const binary = 'Open Design Beta.exe';
+const anchor = 'Confirm-Destination $previous';
+const stopPipeline = `
+$ErrorActionPreference = 'Stop'
+$gate = [Threading.ManualResetEvent]::new($false)
+$ps = [PowerShell]::Create()
+try {
+    $ps.Runspace.SessionStateProxy.SetVariable('gate', $gate)
+    $null = $ps.AddCommand((Join-Path $PSScriptRoot 'Install.ps1'))
+    $operation = $ps.BeginInvoke()
+    if (!$gate.WaitOne(15000)) { throw "Installer missed stop point: $($ps.Streams.Error)" }
+    $ps.Stop()
+    if ($ps.InvocationStateInfo.State -ne 'Stopped') { throw 'Pipeline did not stop' }
+    [Console]::WriteLine('PipelineStopped')
+} finally { $ps.Dispose() }
+`;
+
+function upgrade(t, injection, stop = false) {
+  const root = mkdtempSync(join(tmpdir(), 'beta upgrade '));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
+  const programs = join(root, 'Programs');
+  const dest = join(programs, 'Open Design Beta');
+  const payload = join(root, 'payload');
+  for (const dir of [dest, payload]) {
+    for (const name of [binary, 'resources/app/internal.mjs', 'resources/app/dist/electron.js',
+      'resources/app/distributions/opendesign.json', 'resources/app/package.json']) {
+      const file = join(dir, name);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, name.endsWith('package.json') ? JSON.stringify({
+        name: 'open-design-beta', productName: 'Open Design Beta', main: 'internal.mjs',
+      }) : dir === dest ? 'v1' : 'v2');
+    }
+  }
+  writeFileSync(join(dest, 'beta-files.json'), JSON.stringify(inventory(dest)));
+  const original = inventory(dest);
+  writeFileSync(join(root, 'files.json'), JSON.stringify(inventory(payload)));
+  assert.ok(installer.includes(anchor));
+  writeFileSync(join(root, 'Install.ps1'), installer.replace(anchor, () => anchor + '\n' + injection + '\n'));
+  writeFileSync(join(root, 'stop.ps1'), stopPipeline);
+  const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-File', stop ? 'stop.ps1' : 'Install.ps1'], {
+    cwd: root, input: 'INSTALL\r\n', encoding: 'utf8', timeout: 45000, env: { ...process.env, LOCALAPPDATA: root },
+  });
+  if (result.error) throw result.error;
+  const output = result.stdout + result.stderr;
+  const backups = readdirSync(programs).filter(name => name.endsWith('.previous')).map(name => join(programs, name));
+  return { dest, original, backups, output, status: result.status };
+}
+
+const windows = { skip: process.platform !== 'win32' };
+test('Windows PowerShell 5.1 pipeline stop restores the complete previous app', windows, t => {
+  const r = upgrade(t, `
+    if ($PSVersionTable.PSVersion.ToString() -notlike '5.1.*') { throw 'Expected Windows PowerShell 5.1' }
+    $null = $gate.Set()
+    Start-Sleep -Seconds 60`, true);
+  assert.match(r.output, /PipelineStopped/);
+  assert.deepEqual(r.backups, []);
+  assert.deepEqual(inventory(r.dest), r.original);
+});
+
+test('Windows rollback conflict and locked staging cleanup preserve recovery path', windows, t => {
+  const r = upgrade(t, `
+    $lock = [IO.File]::OpenRead((Join-Path $stage 'Open Design Beta.exe'))
+    $null = [IO.Directory]::CreateDirectory($destination)
+    [IO.File]::WriteAllText((Join-Path $destination 'occupied'), 'other')`);
+  assert.notEqual(r.status, 0);
+  assert.equal(r.backups.length, 1, r.output);
+  assert.deepEqual(inventory(r.backups[0]), r.original);
+  assert.equal(readFileSync(join(r.dest, 'occupied'), 'utf8'), 'other');
+  assert.ok(r.output.includes(r.backups[0]), r.output);
+});
+
+const lockOld = "$lock = [IO.File]::OpenRead((Join-Path $previous 'Open Design Beta.exe'))";
+test('Windows locked previous file warns without failing a committed upgrade', windows, t => {
+  const r = upgrade(t, lockOld);
+  assert.equal(readFileSync(join(r.dest, binary), 'utf8'), 'v2');
+  assert.equal(r.status, 0, r.output);
+  assert.equal(r.backups.length, 1);
+  assert.ok(r.output.includes(r.backups[0]), r.output);
+});
+
+test('Windows retries cleanup until a temporary file handle closes', windows, t => {
+  const r = upgrade(t, lockOld + `
+    $release = [PowerShell]::Create()
+    $null = $release.AddScript('param($handle) [Threading.Thread]::Sleep(600); $handle.Dispose()').AddArgument($lock)
+    $null = $release.BeginInvoke()`);
+  assert.equal(r.status, 0, r.output);
+  assert.deepEqual(r.backups, []);
+  assert.equal(readFileSync(join(r.dest, binary), 'utf8'), 'v2');
+});
