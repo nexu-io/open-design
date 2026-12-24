@@ -63,7 +63,8 @@ export function bootstrapDesktopShell(
     getState: () => state,
     shutdown(reason = "user-quit") {
       const result = shutdownLocal(runtime, reason);
-      if (result === "complete" && !state.boot.guiReady) gui?.startup.clear();
+      if (result === "complete" && !state.boot.guiReady &&
+          state.boot.consecutiveBootCrashes === gui?.startup.crashes) gui.startup.restore();
       return result;
     },
   };

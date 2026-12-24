@@ -43,12 +43,24 @@ app.once("browser-window-created", (_, win) => {
   void (async () => {
     if (early) {
       dialog.showMessageBoxSync = () => 1;
-      win.once("ready-to-show", () => app.exit(2));
+      const gpu = process.argv.includes("--gpu-crash");
+      const renderer = process.argv.includes("--renderer-crash");
+      const recovery = process.argv.includes("--recovery-paint");
+      const shown = once(win, "ready-to-show");
+      if (!recovery) win.once("ready-to-show", () => app.exit(2));
+      const count = () => JSON.parse(readFileSync(join(data, "boot-sentinel.json"))).data.crashes;
+      const history = count() - 1;
+      if (history >= 3) assert.equal(app.isHardwareAccelerationEnabled(), false);
       app.once("quit", () => {
-        assert.equal(JSON.parse(readFileSync(join(data, "boot-sentinel.json"))).data.crashes, 0);
-        console.log("PASS clean quit before first paint");
+        const expected = history + Number(gpu || renderer);
+        console.log("boot history", history, "disk", count(), "expected", expected);
+        assert.equal(count(), expected);
+        console.log("PASS pre-paint quit");
       });
       await tick();
+      if (gpu) app.emit("child-process-gone", {}, { type: "GPU", reason: "crashed" });
+      if (renderer) win.webContents.emit("render-process-gone", {}, { reason: "crashed" });
+      if (recovery) await shown;
       return app.quit();
     }
     const view = win.webContents;

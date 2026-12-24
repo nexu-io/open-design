@@ -21,7 +21,7 @@ export function localPolicy(manifest: DistributionManifest): PolicySnapshot {
 }
 
 // Only the GUI lock owner arms the sentinel. A demo or second instance cannot clear it.
-export function armStartup(root: string, version: string): { crashes: number; clear(): void } {
+export function armStartup(root: string, version: string): { crashes: number; clear(): void; restore(): void } {
   const filePath = join(root, "boot-sentinel.json");
   const file = new SafeJsonFile({
     filePath,
@@ -44,7 +44,7 @@ export function armStartup(root: string, version: string): { crashes: number; cl
       renameSync(filePath, filePath + ".corrupt-" + randomUUID());
     } catch {
       console.warn("Startup sentinel unavailable, leaving it untouched");
-      return { crashes, clear() {} };
+      return { crashes, clear() {}, restore() {} };
     }
   }
   function persist(count: number): void {
@@ -52,7 +52,7 @@ export function armStartup(root: string, version: string): { crashes: number; cl
     catch { console.warn("Unable to persist startup sentinel"); }
   }
   persist(crashes + 1);
-  return { crashes, clear: () => persist(0) };
+  return { crashes, clear: () => persist(0), restore: () => persist(crashes) };
 }
 
 export function initialState(shellVersion: string, crashCountOnDisk: number): KernelState {
