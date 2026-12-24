@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { verifySignedEnvelope } from "@open-design/desktop-core";
 import { z } from "zod";
 
+export const updateFeedUrl = "https://github.com/nexu-io/open-design/releases/download/desktop-next-updates/";
+
 const release = z.strictObject({
   product: z.literal("opendesign-next-test"),
   platform: z.enum(["darwin", "win32"]),
@@ -34,10 +36,12 @@ export interface UpdateTarget {
 }
 
 // Only the release pipeline's bounded beta versions are eligible.
+export function isUpdateVersion(version: string): boolean {
+  return /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})-beta\.(0|[1-9]\d{0,5})$/.test(version);
+}
+
 function parts(version: string): number[] {
-  if (!/^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})-beta\.(0|[1-9]\d{0,5})$/.test(version)) {
-    throw Error("Invalid beta version");
-  }
+  if (!isUpdateVersion(version)) throw Error("Invalid beta version");
   return version.split(/\.|-beta\./).map(Number);
 }
 
@@ -48,10 +52,21 @@ export function checkReleaseTime(item: UpdateRelease): void {
 }
 
 async function receive(url: URL, limit: number, signal: AbortSignal, write: (chunk: Uint8Array) => Promise<void>): Promise<number> {
-  const response = await new Promise<IncomingMessage>((resolve, reject) => {
+  const request = (url: URL) => new Promise<IncomingMessage>((resolve, reject) => {
     const get = url.protocol === "https:" ? httpsGet : httpGet;
     get(url, { signal, agent: false, rejectUnauthorized: true }, resolve).on("error", reject);
   });
+  let response = await request(url);
+  if (response.statusCode === 302 && url.href.startsWith(updateFeedUrl)) {
+    response.destroy();
+    const location = response.headers.location;
+    // Check raw authority too, since URL normalizes an explicit :443 away.
+    if (!location?.startsWith("https://release-assets.githubusercontent.com/")) throw Error("Invalid asset redirect");
+    const asset = new URL(location);
+    if (asset.hash) throw Error("Invalid asset redirect");
+    // Fresh request with the original deadline. Never forward headers or follow a second hop.
+    response = await request(asset);
+  }
   if (response.statusCode !== 200) {
     response.destroy();
     throw Error("Update unavailable");
@@ -87,7 +102,7 @@ export async function stageUpdate(
 ): Promise<{ item: UpdateRelease; file: string; dispose(): Promise<void> } | undefined> {
   if (!source.url || !source.publicKeyPem) return;
   const url = new URL(source.url);
-  if ((url.protocol !== "https:" && !(url.protocol === "http:" && url.hostname === "127.0.0.1")) ||
+  if ((source.url !== updateFeedUrl && !(url.protocol === "http:" && url.hostname === "127.0.0.1")) ||
       url.username || url.password || url.search || url.hash || !url.pathname.endsWith("/") ||
       !source.publicKeyPem.startsWith("-----BEGIN PUBLIC KEY-----") ||
       createPublicKey(source.publicKeyPem).asymmetricKeyType !== "ed25519") throw Error("Invalid update source");
