@@ -18,7 +18,7 @@ export function loginItem(host: LoginHost, platform: NodeJS.Platform, exe: strin
       // a directory inside an extracted archive. Limit this to the install roots.
       const parent = posix.resolve(posix.dirname(exe), "../../..");
       return host.isInApplicationsFolder() &&
-        (parent === "/Applications" || parent === posix.join(homedir(), "Applications"));
+        ["/Applications", posix.join(homedir(), "Applications")].some(root => parent === root || parent.startsWith(root + "/"));
     }
     return !!local && win32.relative(win32.join(local, "Programs", internalName, internalName + ".exe"), exe) === "";
   }

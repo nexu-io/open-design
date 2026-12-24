@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { homedir } from "node:os";
 import { it } from "node:test";
 import { loginItem } from "../dist/login-item.js";
 
@@ -24,6 +25,8 @@ it("requires an installed copy before registration but permits removal", () => {
   assert.equal(loginItem(host, "win32", "C:/Temp/OpenDesign Next Test.exe", local).set(true), "install");
   host.isInApplicationsFolder = () => true;
   assert.equal(loginItem(host, "darwin", "/Downloads" + bundle, undefined).set(true), "install");
+  assert.equal(loginItem(host, "win32", installed, undefined).set(true), "install");
+  assert.equal(loginItem(host, "linux", "", undefined).read(), undefined);
   host.isPackaged = false;
   assert.equal(loginItem(host, "win32", installed, local).set(true), "install");
   assert.deepEqual(writes, []);
@@ -35,14 +38,16 @@ it("reflects macOS approval and external changes without caching intent", () => 
   const { host, state, writes } = fixture();
   const item = loginItem(host, "darwin", bundle, undefined);
   assert.equal(item.read()?.enabled, false);
-  assert.equal(item.set(true), "denied");
-  state.status = "requires-approval";
+  host.setLoginItemSettings = ({ openAtLogin }) => { writes.push(openAtLogin); state.status = "requires-approval"; };
+  assert.equal(loginItem(host, "darwin", process.platform === "win32" ? bundle : homedir() + bundle, undefined).set(true), "approval");
+  host.setLoginItemSettings = ({ openAtLogin }) => { writes.push(openAtLogin); };
   assert.equal(item.set(true), "approval");
   assert.equal(item.read()?.enabled, false);
   state.status = "enabled";
   assert.equal(item.read()?.enabled, true);
+  assert.equal(loginItem(host, "darwin", bundle.replace("/OpenDesign.app", "/Tools/OpenDesign.app"), undefined).set(true), undefined);
   assert.equal(item.set(false), "denied");
-  assert.deepEqual(writes, [true, false]);
+  assert.deepEqual(writes, [true, true, false]);
 });
 
 it("checks Windows startup deactivation and handles OS errors", () => {
