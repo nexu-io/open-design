@@ -1,5 +1,7 @@
 import { net } from "electron";
 import { createWriteStream } from "node:fs";
+import { statfs } from "node:fs/promises";
+import { dirname } from "node:path";
 import { pipeline } from "node:stream/promises";
 
 // Receives only the main process's approved URL and temporary destination.
@@ -10,7 +12,25 @@ process.parentPort.once("message", async ({ data }) => {
       signal: AbortSignal.timeout(120_000),
     });
     if (response.status !== 200 || !response.body) throw new Error("Download failed");
-    await pipeline(response.body, createWriteStream(data.path, { flags: "wx", mode: 0o600 }));
+    const length = Number(response.headers.get("content-length"));
+    const volume = dirname(data.path);
+    async function checkSpace(bytes: number): Promise<void> {
+      const stats = await statfs(volume);
+      if (stats.bavail * stats.bsize < bytes) throw new Error("Insufficient disk space");
+    }
+    if (length > 0) await checkSpace(length);
+    await pipeline(response.body, async function* (chunks) {
+      let remaining = 0;
+      for await (const chunk of chunks) {
+        if (remaining < chunk.byteLength) {
+          const stats = await statfs(volume);
+          remaining = Math.min(stats.bavail * stats.bsize, 8 * 1024 * 1024);
+          if (remaining < chunk.byteLength) await checkSpace(chunk.byteLength);
+        }
+        remaining -= chunk.byteLength;
+        yield chunk;
+      }
+    }, createWriteStream(data.path, { flags: "wx", mode: 0o600 }));
     process.exit(0);
   } catch {
     process.exit(1);

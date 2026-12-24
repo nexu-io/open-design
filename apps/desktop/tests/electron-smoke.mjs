@@ -1,5 +1,5 @@
 // Run with Electron after building. No account or external requests.
-import { app, session, utilityProcess } from "electron";
+import { app, session, utilityProcess, dialog } from "electron";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -67,6 +67,8 @@ app.once("browser-window-created", (_, win) => {
       const transfer = fork("../dist/download-worker.js");
       transfer.once("spawn", () => transfer.postMessage({ url, path }));
       assert.deepEqual(await once(transfer, "exit"), [0]);
+      const { overwriteSmoke } = await import("./download-smoke.mjs");
+      await overwriteSmoke(root, url);
       server.close();
       assert.equal(readFileSync(path, "utf8"), "test download");
       assert.equal((await options.session.cookies.get({ url, name: "unexpected" })).length, 0);
@@ -88,12 +90,23 @@ app.once("browser-window-created", (_, win) => {
     console.log("PASS", process.versions.electron, first ? "launch" : "restart", "offline recovery and navigation policy");
     if (first) {
       await view.executeJavaScript('window.onbeforeunload = () => false; true', true);
+      let prompts = 0;
+      dialog.showMessageBoxSync = (_, options) => {
+        assert.equal(options.cancelId, 0);
+        return prompts++;
+      };
       const veto = once(view, "will-prevent-unload");
       win.close();
       await veto;
       assert.ok(!win.isDestroyed());
-      await view.executeJavaScript('window.onbeforeunload = null');
-      console.log("PASS unload veto");
+      assert.equal(prompts, 1);
+      await view.executeJavaScript("true", true);
+      const closed = once(win, "closed");
+      win.close();
+      await closed;
+      assert.equal(prompts, 2);
+      console.log("PASS cancel then discard unsaved changes");
+      return;
     }
     win.close();
   })().catch(error => { console.error(error); app.exit(1); });

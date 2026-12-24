@@ -1,22 +1,36 @@
 import { dialog, powerSaveBlocker, session, utilityProcess, type BrowserWindow, type UtilityProcess } from "electron";
-import { link, mkdtemp, rm } from "node:fs/promises";
+import { link, lstat, mkdtemp, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fireAndLog } from "@open-design/desktop-adapters";
 import { isStudioSite } from "./studio.js";
 
-export function attachDownloads(win: BrowserWindow, origins: readonly string[]): Set<UtilityProcess> {
+export interface Downloads {
+  children: Set<UtilityProcess>;
+  pending: Promise<void> | undefined;
+  closing: boolean;
+}
+
+function suggestion(raw: string): string {
+  const name = raw.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").replace(/[. ]+$/, "");
+  if (!name || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) return "download";
+  if (Buffer.byteLength(name) <= 240) return name;
+  const suffix = /\.[a-z0-9]{1,12}$/i.exec(name)?.[0] ?? "";
+  return Array.from(name).slice(0, 56).join("") + suffix;
+}
+
+export function attachDownloads(win: BrowserWindow, origins: readonly string[]): Downloads {
   const children = new Set<UtilityProcess>();
   const isolated = session.fromPartition("transfer", { cache: false });
   isolated.webRequest.onHeadersReceived((details, done) => {
     const headers = Object.entries(details.responseHeaders ?? {}).filter(([key]) => key.toLowerCase() !== "set-cookie");
     done({ responseHeaders: Object.fromEntries(headers) });
   });
-  let busy = false;
+  const downloads: Downloads = { children, pending: undefined, closing: false };
   win.webContents.session.on("will-download", (event, item, source) => {
     const url = item.getURL();
     const target = URL.parse(url);
-    if (win.isDestroyed() || source !== win.webContents || !isStudioSite(source.getURL()) ||
+    if (downloads.closing || win.isDestroyed() || source !== win.webContents || !isStudioSite(source.getURL()) ||
         !target || target.username || target.password) {
       event.preventDefault();
       return;
@@ -24,23 +38,25 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     // Chromium owns blob URLs and authenticated same-origin exports, including Save As.
     if ((target.protocol === "blob:" || target.protocol === "https:") &&
         target.origin === new URL(source.getURL()).origin) return;
-    const filename = item.getFilename().replace(/[\\/:*?"<>|\x00-\x1f]/g, "_");
+    const filename = suggestion(item.getFilename());
     event.preventDefault();
-    if (busy || target.protocol !== "https:" || !origins.includes(target.origin)) return;
-    busy = true;
-    fireAndLog(save(url, filename).catch(() => {
-      if (!win.isDestroyed()) dialog.showErrorBox("Open Design", "Download failed / 下载失败");
-    }).finally(() => { busy = false; }), "download");
+    if (downloads.pending || target.protocol !== "https:" || !origins.includes(target.origin)) return;
+    downloads.pending = save(url, filename).catch(() => {
+      if (!downloads.closing && !win.isDestroyed()) dialog.showErrorBox("Open Design", "Download failed / 下载失败");
+    }).finally(() => { downloads.pending = undefined; });
+    fireAndLog(downloads.pending, "download");
   });
 
   async function save(url: string, filename: string): Promise<void> {
-    const result = await dialog.showSaveDialog(win, { defaultPath: filename });
-    if (result.canceled || win.isDestroyed()) return;
+    const result = await dialog.showSaveDialog(win, { defaultPath: filename, properties: ["showOverwriteConfirmation", "dontAddToRecent"] });
+    if (result.canceled || downloads.closing || win.isDestroyed()) return;
+    const original = await lstat(result.filePath, { throwIfNoEntry: false, bigint: true });
+    if (original && !original.isFile()) throw new Error("Invalid destination");
     const directory = await mkdtemp(join(dirname(result.filePath), ".od-download-"));
     const path = join(directory, "part");
     const blocker = powerSaveBlocker.start("prevent-app-suspension");
     try {
-      if (win.isDestroyed()) return;
+      if (downloads.closing || win.isDestroyed()) return;
       const child = utilityProcess.fork(fileURLToPath(new URL("./download-worker.js", import.meta.url)), [], {
         session: isolated, env: {}, allowLoadingUnsignedLibraries: false, stdio: "ignore",
       });
@@ -51,11 +67,19 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
       });
       if (code !== 0) throw new Error("Transfer failed");
       // Publish only a complete file and never overwrite a concurrently created destination.
-      await link(path, result.filePath);
+      if (downloads.closing) return;
+      if (!original) {
+        await link(path, result.filePath);
+      } else {
+        const current = await lstat(result.filePath, { bigint: true });
+        if (!current.isFile() || current.dev !== original.dev || current.ino !== original.ino ||
+            current.ctimeNs !== original.ctimeNs) throw new Error("Destination changed");
+        await rename(path, result.filePath);
+      }
     } finally {
       powerSaveBlocker.stop(blocker);
       await rm(directory, { recursive: true, force: true });
     }
   }
-  return children;
+  return downloads;
 }

@@ -1,3 +1,4 @@
+import type { KernelEffect } from "@open-design/desktop-core";
 import type { DesktopShellRuntime } from "./main.js";
 
 export function quitAttempt(runtime: DesktopShellRuntime): number {
@@ -7,9 +8,9 @@ export function quitAttempt(runtime: DesktopShellRuntime): number {
 
 export function completeStage(
   runtime: DesktopShellRuntime, attempt: number, stage: "flush-drafts" | "drain-io" | "stop-processes",
-): void {
+): readonly KernelEffect[] {
   const input = { type: "QUIT_STAGE_COMPLETE" as const, attempt, stage, monotonicNowMs: Math.round(performance.now()) };
-  runtime.dispatch(input);
+  return runtime.dispatch(input);
 }
 
 // Headless callers have no window, network session or utility processes to drain.
