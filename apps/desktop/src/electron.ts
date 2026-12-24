@@ -56,6 +56,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
     profile.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
     profile.setPermissionCheckHandler(() => false);
     const win = new BrowserWindow({
+      minWidth: 480, minHeight: 480,
       ...windowChromeOptions(process.platform),
       show: false, width: 1200, height: 800, title: testBuild ? displayName : runtime.manifest.productName,
       webPreferences: {

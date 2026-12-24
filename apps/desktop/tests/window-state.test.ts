@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempDisposableSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { it } from "node:test";
+import { after, it } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
 const native = "data:text/javascript," + encodeURIComponent(`
@@ -26,7 +26,9 @@ const external = { x: -2560, y: 0, width: 2560, height: 1440 };
 const large = { x: -2400, y: 80, width: 1920, height: 1100 };
 
 function fixture() {
-  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "window-state-")));
+  const dir = mkdtempDisposableSync(join(tmpdir(), "window-state-"));
+  after(() => dir.remove());
+  const root = realpathSync.native(dir.path);
   const path = join(root, "window-state.json");
   const attach = createWindowState(root);
   const areas = [primary, external];
@@ -34,13 +36,13 @@ function fixture() {
   screen.getAllDisplays = () => areas.map(workArea => ({ workArea }));
   function open() {
     const win = Object.assign(new EventEmitter(), {
-      bounds: center, max: false, full: false,
+      bounds: center, max: false, full: false, minimized: false,
       setBounds: (bounds: typeof center) => { win.bounds = bounds; },
       getBounds: () => win.bounds, getNormalBounds: () => win.bounds,
       isFullScreen: () => win.full, isMaximized: () => win.max,
-      isMinimized: () => false, isDestroyed: () => false,
-      maximize() { win.max = true; },
-      setFullScreen(value: boolean) { win.full = value; },
+      isMinimized: () => win.minimized, isDestroyed: () => false,
+      maximize() { win.max = true; win.emit("maximize"); },
+      setFullScreen(value: boolean) { win.full = value; win.emit(value ? "enter-full-screen" : "leave-full-screen"); },
     });
     attach(win);
     win.emit("show");
@@ -53,9 +55,9 @@ function fixture() {
 it("centers invalid or unavailable frames and fits a small primary work area", () => {
   const { open, areas, path } = fixture();
   for (const bounds of [null, { ...center, x: 4000 }, { ...center, y: 0 }, { ...center, width: 320 },
-    { ...center, height: 20 }, { ...center, width: 1800 }, { ...center, x: "10" }]) {
+    { ...center, height: 20 }, { ...center, x: "10" }]) {
     writeFileSync(path, bounds ? JSON.stringify({ minReaderVersion: 1, writerVersion: 1,
-      data: { bounds, maximized: true, fullscreen: true } }) : "{");
+      data: { bounds, maximized: false, fullscreen: false } }) : "{");
     const win = open();
     assert.deepEqual(win.bounds, center);
     assert.equal(win.max || win.full, false);
@@ -125,6 +127,129 @@ it("retains normal bounds when native fullscreen and maximized frames replace th
   win.emit("closed");
   const next = open();
   assert.deepEqual(next.bounds, center);
-  assert.ok(next.max && next.full);
+  assert.ok(next.full && !next.max);
+  next.setFullScreen(false);
+  assert.ok(next.max);
   next.emit("closed");
+});
+
+const normal = { x: 90, y: 80, width: 900, height: 640 };
+
+it("replaces truncated, empty, headerless and invalid preferences on the next save", () => {
+  const { open, path, disk } = fixture();
+  for (const raw of ["{", "", "null", "{}", '{"minReaderVersion":1,"writerVersion":1,"data":{}}']) {
+    writeFileSync(path, raw);
+    const win = open();
+    assert.deepEqual(win.bounds, center);
+    win.bounds = normal;
+    win.emit("close");
+    win.emit("closed");
+    assert.deepEqual(disk().bounds, normal);
+    const reopened = open();
+    assert.deepEqual(reopened.bounds, normal);
+    reopened.emit("closed");
+  }
+});
+
+it("leaves future versions and symlinks untouched during recovery", () => {
+  const { open, path } = fixture();
+  for (const raw of ['{"minReaderVersion":2,"writerVersion":2}', '{"minReaderVersion":2}']) {
+    writeFileSync(path, raw);
+    const win = open();
+    win.emit("close");
+    win.emit("closed");
+    assert.equal(readFileSync(path, "utf8"), raw);
+  }
+  const link = fixture();
+  writeFileSync(path, "{");
+  symlinkSync(path, link.path);
+  const win = link.open();
+  win.emit("close");
+  win.emit("closed");
+  assert.equal(realpathSync.native(link.path), path);
+  assert.equal(readFileSync(path, "utf8"), "{");
+});
+
+it("keeps snapped, slightly overhanging and spanning frames through work area changes", () => {
+  const { open, areas } = fixture();
+  for (const frame of [
+    { x: -7, y: 24, width: 974, height: 907 },
+    { ...center, x: 241 },
+    { x: -540, y: 80, width: 1200, height: 800 },
+    { x: 40, y: 24, width: 1360, height: 900 },
+  ]) {
+    const first = open();
+    first.bounds = frame;
+    first.emit("close");
+    first.emit("closed");
+    const win = open();
+    assert.deepEqual(win.bounds, frame);
+    areas[0] = { ...primary, height: 896 };
+    screen.emit("display-metrics-changed");
+    assert.deepEqual(win.bounds, frame);
+    win.emit("closed");
+    areas[0] = primary;
+  }
+});
+
+it("clamps oversize frames on a reachable screen and respects platform minimum width", () => {
+  const { open } = fixture();
+  const win = open();
+  win.bounds = { ...center, width: 1800 };
+  screen.emit("display-metrics-changed");
+  assert.deepEqual(win.bounds, { ...center, width: primary.width, x: primary.x });
+  win.bounds = { ...normal, width: 600 };
+  screen.emit("display-metrics-changed");
+  assert.deepEqual(win.bounds, process.platform === "darwin" ? center : { ...normal, width: 600 });
+  win.emit("closed");
+});
+
+it("samples geometry immediately before minimize, maximize and nested fullscreen", () => {
+  const { open, disk } = fixture();
+  const win = open();
+  win.bounds = normal;
+  win.emit("move");
+  win.minimized = true;
+  win.bounds = primary;
+  win.emit("close");
+  assert.deepEqual(disk().bounds, normal);
+  win.minimized = false;
+  win.bounds = large;
+  win.emit("resize");
+  win.bounds = external;
+  win.maximize();
+  win.getNormalBounds = () => external;
+  win.bounds = { ...external, height: external.height + 24 };
+  win.setFullScreen(true);
+  win.emit("close");
+  assert.deepEqual(disk(), { bounds: large, maximized: true, fullscreen: true });
+  win.emit("closed");
+});
+
+it("rechecks the normal frame on unplug for both account handoff and cold restore", () => {
+  for (const handoff of [true, false]) {
+    for (const mode of ["maximized", "fullscreen", "minimized"]) {
+      const { open, areas, disk } = fixture();
+      const win = open();
+      win.bounds = large;
+      win.emit("move");
+      if (mode === "maximized") win.maximize();
+      if (mode === "fullscreen") win.setFullScreen(true);
+      if (mode === "minimized") win.minimized = true;
+      win.emit("close");
+      assert.deepEqual(disk().bounds, large);
+      areas.pop();
+      screen.emit("display-removed");
+      if (!handoff) win.emit("closed");
+      const next = open();
+      if (handoff) win.emit("closed");
+      assert.equal(next.max, mode === "maximized");
+      assert.equal(next.full, mode === "fullscreen");
+      next.max = false;
+      next.emit("unmaximize");
+      next.setFullScreen(false);
+      assert.deepEqual(next.bounds, center);
+      next.emit("closed");
+    }
+  }
 });

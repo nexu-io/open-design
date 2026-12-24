@@ -1,7 +1,7 @@
 // Run with Electron, a fresh OD_SMOKE_ROOT and a desktop window manager.
 import { app, BrowserWindow } from "electron";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createWindowState } from "../dist/window-state.js";
@@ -16,6 +16,7 @@ app.whenReady().then(async () => {
     attach(win);
     return win;
   }
+  writeFileSync(join(root, "window-state.json"), "{");
   const attach = createWindowState(root);
   const first = open(attach);
   first.show();
@@ -58,6 +59,27 @@ app.whenReady().then(async () => {
     assert.deepEqual(reopened.getBounds(), normal);
     reopened.close();
   }
+  const stacked = open(createWindowState(root));
+  stacked.show();
+  await delay(400);
+  stacked.maximize();
+  await delay(150);
+  stacked.setFullScreen(true);
+  await delay(1200);
+  stacked.close();
+  assert.deepEqual(disk(), { bounds: normal, maximized: true, fullscreen: true });
+  const zoomed = open(createWindowState(root));
+  zoomed.show();
+  await delay(1200);
+  assert.ok(zoomed.isFullScreen());
+  zoomed.setFullScreen(false);
+  await delay(1200);
+  assert.ok(zoomed.isMaximized());
+  zoomed.unmaximize();
+  await delay(600);
+  console.log("stacked restore", zoomed.getBounds());
+  assert.deepEqual(zoomed.getBounds(), normal);
+  zoomed.close();
   const last = open(createWindowState(root));
   last.show();
   await delay(400);

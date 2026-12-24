@@ -9,10 +9,26 @@ const schema = z.strictObject({
 });
 type State = z.infer<typeof schema>;
 
-function fits({ x, y, width, height }: Rectangle): boolean {
-  return width >= (process.platform === "darwin" ? 720 : 480) && height >= 480 &&
-    screen.getAllDisplays().some(({ workArea: area }) =>
-      x >= area.x && y >= area.y && x + width <= area.x + area.width && y + height <= area.y + area.height);
+// Work in DIP. Keep a reachable title strip, including across adjacent displays.
+// A snapped Windows frame can extend a few pixels beyond the work area.
+function visibleBounds(frame: Rectangle): Rectangle {
+  const { x, y, width, height } = frame;
+  if (width < (process.platform === "darwin" ? 720 : 480) || height < 480) return centered();
+  const areas = screen.getAllDisplays().map(display => display.workArea);
+  const overlap = (area: Rectangle) => Math.min(x + width, area.x + area.width) - Math.max(x, area.x);
+  const candidates = areas.filter(area => overlap(area) >= 160 && y >= area.y - 8 && y + 36 <= area.y + area.height);
+  const area = candidates.sort((a, b) => overlap(b) - overlap(a))[0];
+  if (!area) return centered();
+
+  const covered = candidates.reduce((sum, part) => sum + overlap(part), 0);
+  if (width <= covered + 16 && y + height <= area.y + area.height + 16) return frame;
+  const w = Math.min(width, area.width);
+  const h = Math.min(height, area.height);
+  return {
+    x: Math.max(area.x, Math.min(x, area.x + area.width - w)),
+    y: Math.max(area.y, Math.min(y, area.y + area.height - h)),
+    width: w, height: h,
+  };
 }
 
 function centered(): Rectangle {
@@ -29,7 +45,7 @@ function centered(): Rectangle {
 export function createWindowState(root: string) {
   const file = new SafeJsonFile({
     filePath: join(root, "window-state.json"), schema, currentReaderVersion: 1, currentWriterVersion: 1,
-    lockTimeoutMs: 0, maxRenameAttempts: 1,
+    lockTimeoutMs: 0, maxRenameAttempts: 2, replaceMalformedHeader: true,
   });
   function read(): State | undefined {
     try { return file.read()?.data; }
@@ -40,28 +56,31 @@ export function createWindowState(root: string) {
   let current: (() => State) | undefined;
   return function attachWindowState(win: BrowserWindow): void {
     const saved = current?.() ?? read();
-    const restored = saved && (current || fits(saved.bounds)) ? saved : undefined;
-    let bounds = restored?.bounds ?? centered();
+    let bounds = saved ? visibleBounds(saved.bounds) : centered();
+    let stable = bounds;
+    let maximized = saved?.maximized ?? false;
+    let entering = saved?.fullscreen ?? false;
+    let timer: NodeJS.Timeout | undefined;
+    let settle: NodeJS.Timeout | undefined;
+    let lastWrite = current ? undefined : JSON.stringify(saved);
+
     win.setBounds(bounds);
     win.once("show", () => {
-      if (restored?.maximized) win.maximize();
-      if (restored?.fullscreen) win.setFullScreen(true);
+      // Enter fullscreen directly. Restore zoom only after leaving the native Space.
+      if (entering) win.setFullScreen(true);
+      else if (maximized) win.maximize();
+    });
+    win.on("enter-full-screen", () => { entering = false; });
+    win.on("leave-full-screen", () => {
+      entering = false;
+      if (maximized && !win.isMaximized()) win.maximize();
     });
 
-    let timer: NodeJS.Timeout | undefined;
-    let lastWrite: string | undefined;
-    let maximized = restored?.maximized ?? false;
     function snapshot(): State {
-      const fullscreen = win.isFullScreen();
-      // Some window managers return the maximized frame even from getNormalBounds().
+      const fullscreen = entering || win.isFullScreen();
       if (!fullscreen && !win.isMinimized()) {
         maximized = win.isMaximized();
         if (!maximized) bounds = win.getBounds();
-      }
-      if ((maximized || fullscreen) && !win.isMinimized()) {
-        const normal = win.getNormalBounds();
-        const frame = win.getBounds();
-        if (normal.width !== frame.width || normal.height !== frame.height) bounds = normal;
       }
       return { bounds, maximized, fullscreen };
     }
@@ -82,6 +101,28 @@ export function createWindowState(root: string) {
       clearTimeout(timer);
       timer = setTimeout(flush, 300);
     }
+    function geometryChanged(): void {
+      if (!entering && !win.isFullScreen() && !win.isMaximized() && !win.isMinimized()) {
+        bounds = win.getBounds();
+        clearTimeout(settle);
+        settle = setTimeout(() => { stable = bounds; }, 40);
+      }
+      schedule();
+    }
+    function modeChanged(): void {
+      clearTimeout(settle);
+      if (win.isMaximized() && !win.isFullScreen()) maximized = true;
+      // X11 may deliver the entire maximized frame as ordinary move/resize
+      // events just before maximize. Discard that transient frame only.
+      const frame = win.getBounds();
+      if (process.platform === "linux" && bounds.width === frame.width && bounds.height === frame.height &&
+          screen.getAllDisplays().some(({ workArea }) =>
+            Math.abs(frame.x - workArea.x) <= 32 && Math.abs(frame.y - workArea.y) <= 32 &&
+            Math.abs(frame.width - workArea.width) <= 32 && Math.abs(frame.height - workArea.height) <= 32)) {
+        bounds = stable;
+      }
+      schedule();
+    }
     let displayChanged = false;
     function displayChange(): void {
       displayChanged = true;
@@ -91,17 +132,22 @@ export function createWindowState(root: string) {
       if (!displayChanged) return;
       if (win.isDestroyed() || win.isMinimized() || win.isMaximized() || win.isFullScreen()) return;
       displayChanged = false;
-      if (!fits(win.getBounds())) win.setBounds(centered());
+      const frame = win.getBounds();
+      const repaired = visibleBounds(frame);
+      if (frame !== repaired) win.setBounds(repaired);
     }
 
     win.on("restore", repair);
     win.on("unmaximize", repair);
     win.on("leave-full-screen", repair);
-    win.on("move", schedule);
-    win.on("resize", schedule);
-    win.on("maximize", schedule);
-    win.on("unmaximize", schedule);
-    win.on("enter-full-screen", schedule);
+    win.on("move", geometryChanged);
+    win.on("resize", geometryChanged);
+    win.on("maximize", modeChanged);
+    win.on("unmaximize", () => {
+      if (!entering && !win.isFullScreen()) maximized = false;
+      schedule();
+    });
+    win.on("enter-full-screen", modeChanged);
     win.on("leave-full-screen", schedule);
     win.on("close", flush);
     win.on("query-session-end", flush);
@@ -113,6 +159,7 @@ export function createWindowState(root: string) {
     screen.on("display-metrics-changed", displayChange);
     win.once("closed", () => {
       clearTimeout(timer);
+      clearTimeout(settle);
       if (current === snapshot) current = undefined;
       app.off("before-quit", flush);
       powerMonitor.off("shutdown", flush);
