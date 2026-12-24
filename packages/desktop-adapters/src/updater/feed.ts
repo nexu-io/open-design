@@ -1,5 +1,5 @@
 import { createHash, createPublicKey } from "node:crypto";
-import { mkdtemp, open, rm, statfs } from "node:fs/promises";
+import { mkdtemp, open, readdir, rm, rmdir, statfs, unlink } from "node:fs/promises";
 import { get as httpGet, type IncomingMessage } from "node:http";
 import { get as httpsGet } from "node:https";
 import { join } from "node:path";
@@ -63,6 +63,22 @@ async function receive(url: URL, limit: number, signal: AbortSignal, write: (chu
     await write(chunk);
   }
   return total;
+}
+
+// Only reclaim the exact download layout. Never recursively sweep a user
+// directory or an adjacent Mac rollback bundle, which may be the only copy.
+export async function cleanUpdateStaging(parent: string): Promise<void> {
+  for (const entry of await readdir(parent, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !/^od-update-[A-Za-z0-9]{6}$/.test(entry.name)) continue;
+    const dir = join(parent, entry.name);
+    try {
+      const files = await readdir(dir, { withFileTypes: true });
+      if (files.length === 1 && files[0]!.isFile() && /^[a-f0-9]{64}\.(zip|exe)$/.test(files[0]!.name)) {
+        await unlink(join(dir, files[0]!.name));
+      }
+      await rmdir(dir);
+    } catch { /* Locked by a helper, or contains unrelated data. */ }
+  }
 }
 
 export async function stageUpdate(

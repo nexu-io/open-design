@@ -1,6 +1,8 @@
 // Real Electron, Chromium profile, reducer and WAL. Substitute the OS installer and dialog choices.
 import { app, BrowserWindow, dialog } from "electron";
 import { EventEmitter } from "node:events";
+import { readdirSync } from "node:fs";
+import { setTimeout as delay } from "node:timers/promises";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import assert from "node:assert/strict";
@@ -29,6 +31,34 @@ app.whenReady().then(async () => {
   Object.assign(child, { pid: 2147483647, kill() { stopped = true; child.emit("exit"); } });
   runtime.appScope.addCleanup(() => { disposed = true; });
   const quit = attachQuit(win, runtime, { closing: false, children: new Set([child]) });
+  const mode = process.argv.at(-1);
+  if (mode === "--timeout") {
+    // The last synchronous allow precedes the deadline. Its ACK microtask
+    // lands exactly on the deadline, so the reducer rejects that consent.
+    const view = win.webContents;
+    const url = view.getURL.bind(view);
+    view.getURL = () => {
+      view.getURL = url;
+      const deadline = runtime.getState().quit.consentDeadlineMs;
+      const now = performance.now.bind(performance);
+      const offset = deadline - now();
+      let first = true;
+      performance.now = () => {
+        if (first) { first = false; return deadline - 1; }
+        performance.now = () => now() + offset;
+        return deadline;
+      };
+      return "";
+    };
+    assert.equal(await quit(async () => { installed = true; }), false);
+    assert.equal(runtime.getState().quit.phase, "Idle");
+    app.once("quit", () => {
+      assert.equal(runtime.getState().quit.reason, "user-quit");
+      assert.equal(installed, false);
+      console.log("PASS --timeout releases install request before ordinary quit");
+    });
+    return win.close();
+  }
   const listeners = win.listenerCount("ready-to-show");
   attachUpdater(win, runtime, quit);
   assert.equal(win.listenerCount("ready-to-show"), listeners);
@@ -39,6 +69,30 @@ app.whenReady().then(async () => {
   runtime.shellStore.saveDraft(draft);
   const feed = await loopback(Buffer.from(next), next);
   const target = { platform: "darwin", arch: process.arch, version: old };
+  if (mode === "--prepare" || mode === "--install-error") {
+    let cleaned = false, failed = false;
+    dialog.showMessageBox = async () => ({ response: 1 });
+    dialog.showErrorBox = () => { failed = true; };
+    await view.executeJavaScript("document.querySelector('textarea').value = ''");
+    app.once("quit", () => {
+      assert.ok(cleaned);
+      assert.equal(failed, mode === "--install-error");
+      assert.ok(!readdirSync(root).some(name => name.startsWith("od-update-")));
+      console.log("PASS", mode, "shutdown waited for cleanup");
+    });
+    await checkForUpdate(win, runtime, quit, feed.source, target, async (staged, _, team, signal) => {
+      if (mode === "--prepare") {
+        const aborted = new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
+        win.close();
+        await aborted;
+      }
+      return {
+        async install() { throw Error("install failure"); },
+        async discard() { await delay(80); await staged.dispose(); cleaned = true; },
+      };
+    });
+    return feed.close();
+  }
   const check = () => checkForUpdate(win, runtime, quit, feed.source, target, async staged => {
     assert.equal(await readFile(staged.file, "utf8"), next);
     return {
@@ -60,6 +114,7 @@ app.whenReady().then(async () => {
   for (const blocked of [
     { ...runtime, getState: () => ({ ...state, boot: { ...state.boot, safeModeActive: true } }) },
     { ...runtime, policy: { ...runtime.policy, disableAutoUpdates: true } },
+    { ...runtime, policy: { ...runtime.policy, primaryRootRevoked: true } },
   ]) {
     await checkForUpdate(win, blocked, quit, feed.source, target, () => assert.fail("blocked"));
   }

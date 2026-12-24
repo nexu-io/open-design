@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync } from "node:crypto";
 import { once } from "node:events";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile, symlink } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
 import { signPolicyEnvelope } from "@open-design/desktop-core";
-import { stageUpdate } from "@open-design/desktop-adapters";
+import { cleanUpdateStaging, stageUpdate } from "@open-design/desktop-adapters";
 
 it("requires a fresh signed newer beta and verifies every byte before handing off", async t => {
   const root = await mkdtemp(join(tmpdir(), "update-feed-"));
@@ -54,7 +54,9 @@ it("requires a fresh signed newer beta and verifies every byte before handing of
   await assert.rejects(check(), /signature/);
   envelope = { ...sign(), signatureBase64: "" };
   await assert.rejects(check(), /signature/);
-  for (const change of [{ arch: "arm64" }, { platform: "darwin" }, { version: "1.0.0-beta.010" },
+  envelope = signPolicyEnvelope(item, privateKey.export({ type: "pkcs8", format: "pem" }).toString(), "recovery");
+  await assert.rejects(check(), /signature/);
+  for (const change of [{ notAfterMs: Date.now() + 15 * 86400000 }, { arch: "arm64" }, { platform: "darwin" }, { version: "1.0.0-beta.010" },
     { notAfterMs: Date.now() - 1 }, { notBeforeMs: Date.now() + 30000 }, { size: 2 ** 31 }]) {
     envelope = sign(change);
     await assert.rejects(check());
@@ -82,4 +84,21 @@ it("requires a fresh signed newer beta and verifies every byte before handing of
   assert.deepEqual(await readFile(staged.file), bytes);
   await staged.dispose();
   assert.deepEqual(await readdir(root), []);
+});
+
+it("cleans interrupted updater downloads without touching unrelated data or linked directories", async t => {
+  const root = await mkdtemp(join(tmpdir(), "update-sweep-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const partial = await mkdtemp(join(root, "od-update-"));
+  const other = await mkdtemp(join(root, "od-update-"));
+  const previous = await mkdtemp(join(root, ".od-rollback-"));
+  const blob = "a".repeat(64) + ".zip";
+  await writeFile(join(partial, blob), "partial");
+  await writeFile(join(other, "draft"), "saved");
+  await writeFile(join(previous, blob), "previous");
+  await symlink(previous, join(root, "od-update-LINK01"), "junction");
+  await cleanUpdateStaging(root);
+  await assert.rejects(readdir(partial), { code: "ENOENT" });
+  assert.equal(await readFile(join(other, "draft"), "utf8"), "saved");
+  assert.equal(await readFile(join(previous, blob), "utf8"), "previous");
 });

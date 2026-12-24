@@ -1,7 +1,7 @@
 // Two existing signed, stapled beta ZIPs. Never launch via LaunchServices.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { renameSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, statSync, readdirSync } from "node:fs";
+import { rmSync, renameSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, statSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { prepareMacUpdate, stageUpdate } from "@open-design/desktop-adapters";
@@ -15,6 +15,7 @@ assert.ok(oldZip && current && newZip && version);
 const temp = realpathSync(tmpdir());
 assert.ok(!temp.split("/").includes("Applications"));
 const root = mkdtempSync(join(temp, "od-mac-upgrade-"));
+process.on("exit", () => rmSync(root, { recursive: true, force: true }));
 const home = join(root, "home");
 mkdirSync(home);
 const env = {

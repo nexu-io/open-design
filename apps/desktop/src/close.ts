@@ -123,14 +123,17 @@ export function guardClose(
       type: "QUIT_REQUESTED", reason, webContentsIds: [webContentsId], monotonicNowMs: now(),
     });
     const prompt = effects.find(effect => effect.type === "ASK_WEBCONTENTS_BEFOREUNLOAD");
-    if (!prompt) return;
+    if (!prompt) return onCancel?.();
     const { attempt, consentDeadlineMs } = runtime.getState().quit;
     pending = true;
     void confirmLeave(win, consentDeadlineMs ?? now()).then(decision => {
       pending = false;
       const started = now();
       const quit = runtime.getState().quit;
-      if (quit.phase !== "BeforeUnload" || quit.attempt !== attempt || win.isDestroyed()) return;
+      if (quit.phase !== "BeforeUnload" || quit.attempt !== attempt || win.isDestroyed()) {
+        if (quit.phase === "Idle" && !win.isDestroyed()) onCancel?.();
+        return;
+      }
       let effects = runtime.dispatch({
         type: "WEBCONTENTS_UNLOAD_ACK", attempt, webContentsId, vetoed: decision === "cancel", monotonicNowMs: started,
       });
@@ -140,14 +143,13 @@ export function guardClose(
       if (runtime.getState().quit.phase === "BeforeUnload" &&
           quit.consentDeadlineMs !== null && started >= quit.consentDeadlineMs) {
         runtime.dispatch({ type: "BEFOREUNLOAD_TIMEOUT", attempt, monotonicNowMs: started });
-        if (decision !== "discard" || runtime.getState().quit.phase !== "Idle") return;
+        if (decision !== "discard" || runtime.getState().quit.phase !== "Idle") return onCancel?.();
         effects = runtime.dispatch({
           type: "QUIT_REQUESTED", reason, webContentsIds: [], monotonicNowMs: started,
         });
       }
-      if (runtime.getState().quit.phase === "FlushDrafts") {
-        onConsent(flushDeadline(effects, started));
-      }
+      if (runtime.getState().quit.phase !== "FlushDrafts") return onCancel?.();
+      onConsent(flushDeadline(effects, started));
     });
   }
   win.on("close", request);
