@@ -73,7 +73,7 @@ export async function checkForUpdate(
   try {
     // The shell already holds the single-instance lock. Never sweep again
     // during account switches, when another window could still be staging.
-    const parent = app.getPath("userData");
+    const parent = runtime.dataRootDir;
     await (sweep ??= cleanUpdateStaging(parent).catch(() => {}));
     if (!available()) return;
     staged = await stageUpdate(feed, target, parent, abort.signal, item => {

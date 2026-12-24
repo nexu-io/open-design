@@ -4,15 +4,22 @@ import { EventEmitter } from "node:events";
 import { readdirSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import assert from "node:assert/strict";
 import { bootstrapDesktopShell } from "../dist/main.js";
+import { configureDesktopPaths } from "../dist/startup.js";
 import { attachQuit } from "../dist/quit.js";
 import { attachUpdater, checkForUpdate } from "../dist/updater.js";
 import { loopback } from "./update-source.mjs";
 
-const root = process.env.OD_SMOKE_ROOT;
-app.setPath("userData", root);
+const base = process.env.OD_SMOKE_ROOT;
+assert.ok(base);
+assert.equal(app.getPath("userData"), base);
+const root = configureDesktopPaths(app);
+assert.equal(root, join(base, "unified-v1"));
+const profile = join(root, "profile");
+assert.equal(app.getPath("userData"), profile);
+assert.equal(app.getPath("sessionData"), profile);
 const marker = join(root, "installed");
 const old = "1.0.0-beta.9", next = "1.0.0-beta.10";
 const draft = { draftId: "editor", revision: 1, payloadJson: '"saved text"', updatedAtMs: 1234 };
@@ -94,6 +101,8 @@ app.whenReady().then(async () => {
     return feed.close();
   }
   const check = () => checkForUpdate(win, runtime, quit, feed.source, target, async staged => {
+    assert.equal(dirname(dirname(staged.file)), root);
+    assert.ok(!readdirSync(profile).some(name => name.startsWith("od-update-")));
     assert.equal(await readFile(staged.file, "utf8"), next);
     return {
       discard: staged.dispose,
@@ -122,6 +131,7 @@ app.whenReady().then(async () => {
   console.log("PASS safe mode and managed disable issued zero requests");
   await check();
   assert.equal(decisions, 1);
+  console.log("PASS staged under desktop root outside Chromium profile");
   assert.equal(prompts, 0);
   await check();
   assert.equal(prompts, 1);

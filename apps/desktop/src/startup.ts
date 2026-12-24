@@ -1,10 +1,21 @@
 import { randomUUID } from "node:crypto";
-import { lstatSync, realpathSync, renameSync } from "node:fs";
+import { lstatSync, mkdirSync, realpathSync, renameSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { z } from "zod";
 import { SafeJsonFile } from "@open-design/desktop-adapters";
 import { type PolicySnapshot, type KernelState, createInitialKernelState, dispatchKernel, evaluatePolicyCore } from "@open-design/desktop-core";
 import type { DistributionManifest } from "@open-design/bridge-contract";
+
+// Capture the desktop root before Electron redirects its storage to Chromium's profile.
+export function configureDesktopPaths(app: Pick<Electron.App, "getPath" | "setPath" | "isReady">): string {
+  const root = join(app.getPath("userData"), "unified-v1");
+  const profileDir = join(root, "profile");
+  mkdirSync(profileDir, { recursive: true });
+  app.setPath("userData", profileDir);
+  if (app.isReady()) throw Error("Session setup ran after ready");
+  app.setPath("sessionData", profileDir);
+  return root;
+}
 
 export function localPolicy(manifest: DistributionManifest): PolicySnapshot {
   const policy = evaluatePolicyCore({

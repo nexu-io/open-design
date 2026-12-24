@@ -8,8 +8,8 @@ import electron from "electron";
 const root = mkdtempSync(join(tmpdir(), "update-restart-"));
 process.on("exit", () => rmSync(root, { recursive: true, force: true }));
 for (const mode of ["--timeout", "--prepare", "--install-error", "--upgrade", "--restart"]) {
-  const result = spawnSync(electron, [...process.argv.slice(2), join(import.meta.dirname, "update-smoke.mjs"), mode], {
-    timeout: 30000, encoding: "utf8", env: { ...process.env, HOME: root, OD_SMOKE_ROOT: root },
+  const result = spawnSync(electron, [...process.argv.slice(2), "--user-data-dir=" + root, join(import.meta.dirname, "update-smoke.mjs"), mode], {
+    timeout: 30000, encoding: "utf8", env: { ...process.env, HOME: root, XDG_CONFIG_HOME: root, OD_SMOKE_ROOT: root },
   });
   console.log(result.stdout);
   assert.equal(result.status, 0, result.stderr);
