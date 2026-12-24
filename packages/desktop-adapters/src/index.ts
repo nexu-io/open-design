@@ -36,7 +36,11 @@ export {
 } from "./storage/data-layout.js";
 export type { DataLayoutManifest, DesktopStoragePaths } from "./storage/data-layout.js";
 
-export { HardenedSqliteStore, IncompatibleSqliteSchemaError } from "./storage/sqlite-store.js";
+export {
+  HardenedSqliteStore,
+  IncompatibleSqliteSchemaError,
+  SqliteRecoveryRequiredError,
+} from "./storage/sqlite-store.js";
 export type {
   PersistedDraftRecord,
   SqliteOpenOptions,

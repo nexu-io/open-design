@@ -268,13 +268,14 @@ export function readPinnedHandleBytes(
   }
 
   const runtimeState = handleStates.get(handle);
-  if (runtimeState !== undefined) {
-    if (runtimeState.revoked) {
-      throw new Error("Handle revoked");
-    }
-    if ((runtimeState.opsMask & requiredOp) !== requiredOp) {
-      throw new Error("Handle operation forbidden");
-    }
+  if (runtimeState === undefined) {
+    throw new Error("Handle unknown or unissued");
+  }
+  if (runtimeState.revoked) {
+    throw new Error("Handle revoked");
+  }
+  if ((runtimeState.opsMask & requiredOp) !== requiredOp) {
+    throw new Error("Handle operation forbidden");
   }
 
   if (callerBinding !== undefined) {
@@ -289,6 +290,7 @@ export function readPinnedHandleBytes(
   }
 
   assertNoSymlinkPath(handle.canonicalPath);
+  assertNotSensitiveRoot(handle.canonicalPath);
 
   const flags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0);
   const fd = openSync(handle.canonicalPath, flags);
