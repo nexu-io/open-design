@@ -1,4 +1,4 @@
-import { dialog, powerSaveBlocker, session, utilityProcess, type BrowserWindow, type UtilityProcess } from "electron";
+import { app, dialog, powerSaveBlocker, session, utilityProcess, type BrowserWindow, type UtilityProcess } from "electron";
 import { link, lstat, mkdtemp, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -50,8 +50,23 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
   async function save(url: string, filename: string): Promise<void> {
     const result = await dialog.showSaveDialog(win, { defaultPath: filename, properties: ["showOverwriteConfirmation", "dontAddToRecent"] });
     if (result.canceled || downloads.closing || win.isDestroyed()) return;
-    const original = await lstat(result.filePath, { throwIfNoEntry: false, bigint: true });
-    if (original && !original.isFile()) throw new Error("Invalid destination");
+    const original = await lstat(result.filePath, { bigint: true }).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return undefined;
+    });
+    if (downloads.closing || win.isDestroyed()) return;
+    if (original) {
+      if (!original.isFile()) throw new Error("Invalid destination");
+      // Save As cannot attest to the version we first observed after the dialog returned.
+      const zh = app.getLocale().startsWith("zh");
+      const choice = await dialog.showMessageBox(win, {
+        type: "none", defaultId: 0, cancelId: 0,
+        message: zh ? "替换此文件？" : "Replace this file?",
+        detail: [result.filePath, original.size + " bytes", original.mtime.toLocaleString()].join("\n"),
+        buttons: zh ? ["取消", "替换"] : ["Cancel", "Replace"],
+      });
+      if (choice.response !== 1 || downloads.closing || win.isDestroyed()) return;
+    }
     const directory = await mkdtemp(join(dirname(result.filePath), ".od-download-"));
     const path = join(directory, "part");
     const blocker = powerSaveBlocker.start("prevent-app-suspension");

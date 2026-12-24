@@ -93,18 +93,20 @@ app.once("browser-window-created", (_, win) => {
     console.log("PASS", first ? "file drop and draft save" : "draft restored");
     console.log("PASS", process.versions.electron, first ? "launch" : "restart", "offline recovery and navigation policy");
     if (first) {
-      await view.executeJavaScript('window.onbeforeunload = () => false; true', true);
+      await view.executeJavaScript('window.onbeforeunload = () => { const until = performance.now() + 1400; while (performance.now() < until) {} return false; }; true', true);
       let prompts = 0;
+      const canceled = Promise.withResolvers();
       dialog.showMessageBoxSync = (_, options) => {
         assert.equal(options.cancelId, 0);
+        canceled.resolve();
         return prompts++;
       };
-      const veto = once(view, "will-prevent-unload");
+      app.quit();
       win.close();
-      await veto;
+      await canceled.promise;
       assert.ok(!win.isDestroyed());
       assert.equal(prompts, 1);
-      await view.executeJavaScript("true", true);
+      await view.executeJavaScript("window.onbeforeunload = () => false; true", true);
       const closed = once(win, "closed");
       win.close();
       await closed;

@@ -1,5 +1,6 @@
+import { guardClose } from "./close.js";
 import { completeStage, quitAttempt } from "./shutdown.js";
-import { app, dialog, powerMonitor, type BrowserWindow, type UtilityProcess } from "electron";
+import { app, powerMonitor, type BrowserWindow, type UtilityProcess } from "electron";
 import { fireAndLog } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
 import type { Downloads } from "./downloads.js";
@@ -50,42 +51,12 @@ async function within(work: Promise<unknown>, ms: number): Promise<boolean> {
 
 export function attachQuit(win: BrowserWindow, runtime: DesktopShellRuntime, downloads: Downloads): void {
   const view = win.webContents;
-  const webContentsId = view.id;
   const profile = view.session;
   const { dispatch, getState } = runtime;
   let closing = false;
   let fast = false;
   let deadline: NodeJS.Timeout | undefined;
-  win.on("close", () => {
-    if (closing || getState().quit.phase !== "Idle") return;
-    const effects = dispatch({ type: "QUIT_REQUESTED", reason: "user-quit", webContentsIds: [webContentsId], monotonicNowMs: now() });
-    const prompt = effects.find(effect => effect.type === "ASK_WEBCONTENTS_BEFOREUNLOAD");
-    if (!prompt) return;
-    const attempt = quitAttempt(runtime);
-    function finish(vetoed: boolean): void {
-      clearTimeout(timer);
-      view.off("will-prevent-unload", veto);
-      win.off("closed", closed);
-      const ack = { type: "WEBCONTENTS_UNLOAD_ACK" as const, attempt, webContentsId, vetoed, monotonicNowMs: now() };
-      dispatch(ack);
-    }
-    function veto(event: Electron.Event): void {
-      clearTimeout(timer);
-      if (fast) { event.preventDefault(); return; }
-      const zh = app.getLocale().startsWith("zh");
-      const choice = dialog.showMessageBoxSync(win, {
-        type: "none", defaultId: 0, cancelId: 0,
-        message: zh ? "有未保存的更改。仍要关闭吗？" : "Close and discard unsaved changes?",
-        buttons: zh ? ["取消", "放弃更改并关闭"] : ["Cancel", "Discard and close"],
-      });
-      if (choice === 1) event.preventDefault();
-      else finish(true);
-    }
-    const closed = (): void => finish(false);
-    const timer = setTimeout(() => finish(true), prompt.timeoutMs);
-    view.once("will-prevent-unload", veto);
-    win.once("closed", closed);
-  });
+  guardClose(win, runtime);
 
   function begin(system: boolean): void {
     if (getState().quit.phase === "Terminated") return;
