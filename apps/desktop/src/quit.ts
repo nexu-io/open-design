@@ -1,3 +1,4 @@
+import { completeStage, quitAttempt } from "./shutdown.js";
 import { app, dialog, type BrowserWindow, type UtilityProcess } from "electron";
 import { fireAndLog } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
@@ -30,16 +31,12 @@ export function attachQuit(win: BrowserWindow, runtime: DesktopShellRuntime, chi
   const webContentsId = view.id;
   const profile = view.session;
   const { dispatch, getState } = runtime;
-  function currentAttempt(): number {
-    const { quit } = getState();
-    return "attempt" in quit && typeof quit.attempt === "number" ? quit.attempt : 0;
-  }
   win.on("close", () => {
     if (getState().quit.phase !== "Idle") return;
     const effects = dispatch({ type: "QUIT_REQUESTED", reason: "user-quit", webContentsIds: [webContentsId], monotonicNowMs: now() });
     const prompt = effects.find(effect => effect.type === "ASK_WEBCONTENTS_BEFOREUNLOAD");
     if (!prompt) return;
-    const attempt = currentAttempt();
+    const attempt = quitAttempt(runtime);
     function finish(vetoed: boolean): void {
       clearTimeout(timer);
       view.off("will-prevent-unload", veto);
@@ -71,21 +68,17 @@ export function attachQuit(win: BrowserWindow, runtime: DesktopShellRuntime, chi
     if (getState().quit.phase === "Idle") {
       dispatch({ type: "QUIT_REQUESTED", reason: "user-quit", webContentsIds: [], monotonicNowMs: now() });
     }
-    const attempt = currentAttempt();
-    function complete(stage: "flush-drafts" | "drain-io" | "stop-processes"): void {
-      const input = { type: "QUIT_STAGE_COMPLETE" as const, attempt, stage, monotonicNowMs: now() };
-      dispatch(input);
-    }
+    const attempt = quitAttempt(runtime);
     if (getState().quit.phase !== "FlushDrafts") throw new Error("Unload pending");
     profile.flushStorageData();
     runtime.shellStore.checkpointWal();
-    complete("flush-drafts");
+    completeStage(runtime, attempt, "flush-drafts");
     await profile.cookies.flushStore();
-    complete("drain-io");
+    completeStage(runtime, attempt, "drain-io");
     await Promise.all(Array.from(children, child => stopChild(child, 1500)));
-    runtime.appScope.dispose("shell_shutdown");
-    complete("stop-processes");
+    completeStage(runtime, attempt, "stop-processes");
     if (getState().quit.phase !== "Terminated") throw new Error("Shutdown incomplete");
+    runtime.appScope.dispose("shell_shutdown");
     app.quit();
   }
 }

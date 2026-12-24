@@ -59,8 +59,14 @@ export class CapabilityIpcTransport {
   ): () => void {
     const channel = "od:capability:invoke";
     ipcMain.handle(channel, async (event, payload) => {
-      const resolved = resolveEnvelope(event, payload);
-      return await this.dispatch(resolved.capabilityName, resolved.envelope, resolved.policy);
+      try {
+        const resolved = resolveEnvelope(event, payload);
+        return await this.dispatch(resolved.capabilityName, resolved.envelope, resolved.policy);
+      } catch {
+        return runWithTraceContext(() => ({
+          ok: false, error: createCanonicalError("INVALID_INPUT", getCurrentIncidentId()),
+        }), Math.round(performance.now()));
+      }
     });
     return () => {
       ipcMain.removeHandler(channel);
@@ -78,7 +84,15 @@ export class CapabilityIpcTransport {
       if (cap === undefined) {
         return { ok: false, error: createCanonicalError("FORBIDDEN", incidentId) };
       }
-      const auth = authorizeCapabilityCall(cap, envelope, policy, this.rateLimiter, incidentId);
+      let auth;
+      try {
+        if (!boundedInput(envelope.rawInput)) {
+          return { ok: false, error: createCanonicalError("INVALID_INPUT", incidentId) };
+        }
+        auth = authorizeCapabilityCall(cap, envelope, policy, this.rateLimiter, incidentId);
+      } catch {
+        return { ok: false, error: createCanonicalError("INVALID_INPUT", incidentId) };
+      }
       if (!auth.ok) {
         return { ok: false, error: auth.error };
       }
@@ -95,4 +109,22 @@ export class CapabilityIpcTransport {
   public exportManifest(): CapabilitiesManifest {
     return exportCapabilitiesManifest([...this.capabilities.values()]);
   }
+}
+
+// Structured clone permits graphs. Bound traversal before recursive JSON validators.
+function boundedInput(root: unknown): boolean {
+  const ancestors = new WeakSet<object>();
+  let remaining = 16_384;
+  function visit(value: unknown, depth: number): boolean {
+    if (--remaining < 0 || depth > 64) return false;
+    if (value === null || typeof value !== "object") return true;
+    if (ancestors.has(value) || ArrayBuffer.isView(value) || value instanceof ArrayBuffer) return false;
+    ancestors.add(value);
+    for (const key in value) {
+      if (Object.hasOwn(value, key) && !visit(Reflect.get(value, key), depth + 1)) return false;
+    }
+    ancestors.delete(value);
+    return true;
+  }
+  return visit(root, 0);
 }

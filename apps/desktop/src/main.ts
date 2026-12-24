@@ -1,3 +1,4 @@
+import { shutdownLocal } from "./shutdown.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
@@ -63,14 +64,11 @@ export function bootstrapDesktopShell(dataRootDir: string): DesktopShellRuntime 
   const transport = new CapabilityIpcTransport();
   transport.register(createHostInfoCapability(manifest, () => state.boot.safeModeActive));
 
-  return {
+  const runtime: DesktopShellRuntime = {
     manifest, policy, appScope, transport, shellStore,
     dispatch(input) { const [next, effects] = coordinateKernel(state, input); state = next; return effects; },
     getState: () => state,
-    shutdown(reason: "user-quit" | "os-session-end" = "user-quit") {
-      [state] = coordinateKernel(state, { type: "QUIT_REQUESTED", reason, webContentsIds: [], monotonicNowMs: Math.round(performance.now()) });
-      shellStore.checkpointWal();
-      appScope.dispose("shell_shutdown");
-    },
+    shutdown(reason = "user-quit") { shutdownLocal(runtime, reason); },
   };
+  return runtime;
 }
