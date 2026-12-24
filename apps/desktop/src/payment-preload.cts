@@ -18,20 +18,31 @@ if (window === window.top) {
       at: performance.now(), started: Date.now(), button, ...(anchor && { anchor }),
     };
     click = pending;
+    // Register during capture so existing window-level delegates run first.
+    const end = (current: Event): void => {
+      if (current !== event) return;
+      pending.taskEnd = Date.now();
+      // A child can answer postMessage in the same millisecond as dispatch.
+      // Close this clock tick before yielding to it, only for unbound buttons
+      // with child frames. Fail closed if the wall clock stalls.
+      if (pending.button && !pending.anchor && window.length) {
+        const limit = performance.now() + 2;
+        while (Date.now() === pending.taskEnd) {
+          if (performance.now() >= limit) { pending.button = false; break; }
+        }
+      }
+    };
+    window.addEventListener(event.type, end);
     // window.open synchronously reaches the main handler before this task
     // returns. Keep that boundary for popups with an ambiguous referrer.
     setTimeout(() => {
+      window.removeEventListener(event.type, end);
       pending.taskEnd ??= Date.now();
       pending.finished = Date.now();
     }, 0);
   };
   for (const type of ["click", "auxclick"]) {
     EventTarget.prototype.addEventListener.call(window, type, remember, true);
-    // End ordinary button authorization at the end of dispatch. The timer
-    // above covers handlers which stop propagation before reaching window.
-    window.addEventListener(type, event => {
-      if (event.isTrusted && click) click.taskEnd = Date.now();
-    });
   }
   window.addEventListener("blur", clear);
   window.addEventListener("pagehide", clear);

@@ -93,11 +93,14 @@ class Events {
   addEventListener(type: string, fn: Function) {
     this.handlers.set(type, [...this.handlers.get(type) ?? [], fn]);
   }
+  removeEventListener(type: string, fn: Function) {
+    this.handlers.set(type, this.handlers.get(type)?.filter(handler => handler !== fn) ?? []);
+  }
   emit(type: string, event: object, during?: () => void) {
-    const [capture, ...rest] = this.handlers.get(type) ?? [];
+    const [capture] = this.handlers.get(type) ?? [];
     capture?.(event);
     during?.();
-    for (const fn of rest) fn(event);
+    for (const fn of this.handlers.get(type)?.slice(1) ?? []) fn(event);
   }
 }
 const window = Object.assign(new Events(), {
@@ -190,12 +193,12 @@ it("requires a fresh real main-frame click and denies POST, redirects, frame nav
   assert.deepEqual(f.opened, [docs]);
 });
 
-it("tolerates button clock skew once and rejects popups outside the 50 ms margin", async t => {
+it("accepts the dispatch boundary once and rejects early and late button popups", async t => {
   const f = fixture(t);
   const button = new Element();
   let now = 10000;
   t.mock.method(Date, "now", () => now);
-  for (const offset of [-51, 50, 51, -20, 20]) {
+  for (const offset of [-20, -1, 0, 1, 10, 20, 50]) {
     now += 200;
     f.click(button);
     now += offset;
@@ -203,17 +206,18 @@ it("tolerates button clock skew once and rejects popups outside the 50 ms margin
     f.open(docs);
     await setImmediate();
   }
-  assert.deepEqual(f.opened, [site + "-20", site + "20"]);
+  assert.deepEqual(f.opened, [site + "0"]);
 });
 
 it("allows only the first synchronous ordinary popup from a button", async t => {
   const f = fixture(t);
   const button = new Element();
   f.click(button, true, () => f.navigate(docs));
-  f.click(button, true, () => {
-    f.open(site);
-    f.open(docs);
-  });
+  t.mock.method(Date, "now", () => 10000);
+  f.click(button, true, () => f.open(docs)); // No dispatch end yet.
+  f.click(button);
+  f.open(site);
+  f.open(docs);
   await setImmediate();
   assert.deepEqual(f.opened, [site]);
 });

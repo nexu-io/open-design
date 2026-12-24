@@ -56,7 +56,12 @@ app.whenReady().then(async () => {
     if (req.url === "/studio/preview" || req.url === "/studio/sandbox") {
       res.setHeader("Referrer-Policy", req.url.endsWith("sandbox") ? "no-referrer" : "unsafe-url");
       res.end(`<button>Plans</button><script>
-        onmessage = ({ data }) => setTimeout(() => window.open(data, "_blank"), 50);
+        onmessage = ({ data }) => {
+          if (typeof data === "string") return setTimeout(() => window.open(data, "_blank"), 50);
+          const openLink = () => window.open(data.url, "_blank");
+          if (data.delay === null) openLink();
+          else setTimeout(openLink, data.delay);
+        };
       </script>`);
       return;
     }
@@ -268,7 +273,10 @@ app.whenReady().then(async () => {
   await check("one popup per click", `action.onclick=()=>{window.open("${base}first");window.open("${base}second")}`, 20, base + "first", 2);
   await check("delayed button", `action.onclick=()=>setTimeout(()=>window.open("${base}later"),100)`, 20, undefined, 1);
   await check("child", `frames[0].document.querySelector("button").onclick=frames[0].Function('window.open("${base}child")')`, 115);
-  await check("child borrows button", `action.onclick=()=>frames[1].postMessage("${base}borrow","*")`, 20, undefined, 1);
+  for (const delay of [null, 0, 1, 10, 50]) {
+    await check("child borrows button " + (delay ?? "immediately"),
+      `action.onclick=()=>frames[1].postMessage({url:"${base}borrow-${delay}",delay:${delay}},"*")`, 20, undefined, 1);
+  }
   await check("POST", `action.onclick=()=>{
     const form=document.createElement("form"); form.method="post"; form.target="_blank";
     form.action="${base}post"; form.innerHTML="<input name=x value=y>"; document.body.append(form); form.submit();
