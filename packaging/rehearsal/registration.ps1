@@ -11,6 +11,7 @@ $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $links = foreach ($folder in 'Programs','DesktopDirectory') {
     Join-Path ([Environment]::GetFolderPath($folder)) "$($identity.display).lnk"
 }
+$receipt = Join-Path $root $identity.receipt
 $values = [ordered]@{
     InstallLocation = $root
     UninstallString = '"' + $uninstall + '"'
@@ -29,7 +30,9 @@ function Test-BetaLink($path) {
     $shortcut = $shell.CreateShortcut($path)
     return $shortcut.TargetPath -ieq $exe -and !$shortcut.Arguments -and [BetaLink]::AppId($path, '') -ceq $id
 }
-function Confirm-Registration {
+function Confirm-Registration($version = $identity.version, $digest = (Get-FileHash -LiteralPath $receipt).Hash) {
+    $values.DisplayVersion = $version
+    $values.Inventory = $digest
     $record = Get-ItemProperty -LiteralPath $key
     foreach ($field in $values.Keys) {
         if ($record.$field -cne $values[$field]) { throw 'Unexpected uninstall registration' }
@@ -38,35 +41,38 @@ function Confirm-Registration {
         if (!(Test-BetaLink $link)) { throw 'Unexpected shortcut' }
     }
 }
-function Register-Beta {
-    $created = @()
-    $registered = $false
-    try {
-        foreach ($link in $links) {
-            $temp = Join-Path (Split-Path -Parent $link) ("$([guid]::NewGuid()).lnk")
-            try {
-                $shortcut = $shell.CreateShortcut($temp)
-                $shortcut.TargetPath = $exe
-                $shortcut.WorkingDirectory = $root
-                $shortcut.Save()
-                [void][BetaLink]::AppId($temp, $id)
-                [IO.File]::Move($temp, $link)
-                $created += $link
-            } finally { [IO.File]::Delete($temp) }
+function Register-Beta($digest) {
+    $values.Inventory = $digest
+    foreach ($link in $links) {
+        if (Test-Path -LiteralPath $link) {
+            if (!(Test-BetaLink $link)) { throw 'Foreign shortcut' }
+            continue
         }
-        $parent = Split-Path -Parent $key
-        if (!(Test-Path -LiteralPath $parent)) { New-Item -Path $parent | Out-Null }
-        New-Item -Path $key | Out-Null
-        $registered = $true
-        foreach ($field in $values.Keys) {
-            New-ItemProperty -LiteralPath $key -Name $field -Value $values[$field] | Out-Null
-        }
-        Confirm-Registration
-    } catch {
-        if ($registered) { Remove-Item -LiteralPath $key }
-        foreach ($link in $created) { if (Test-BetaLink $link) { [IO.File]::Delete($link) } }
-        throw
+        $temp = Join-Path (Split-Path -Parent $link) ("$([guid]::NewGuid()).lnk")
+        try {
+            $shortcut = $shell.CreateShortcut($temp)
+            $shortcut.TargetPath = $exe
+            $shortcut.WorkingDirectory = $root
+            $shortcut.Save()
+            [void][BetaLink]::AppId($temp, $id)
+            [IO.File]::Move($temp, $link)
+            Set-Phase 'shortcut'
+        } finally { [IO.File]::Delete($temp) }
     }
+    $parent = Split-Path -Parent $key
+    if (!(Test-Path -LiteralPath $parent)) { New-Item -Path $parent | Out-Null }
+    if (!(Test-Path -LiteralPath $key)) { New-Item -Path $key | Out-Null }
+    $existing = Get-Item -LiteralPath $key
+    foreach ($field in $existing.GetValueNames()) {
+        if (!$values.Contains($field) -or $existing.GetValue($field) -cne $values[$field]) { throw 'Foreign registration' }
+    }
+    foreach ($field in $values.Keys) {
+        if ($null -eq $existing.GetValue($field)) {
+            New-ItemProperty -LiteralPath $key -Name $field -Value $values[$field] | Out-Null
+            Set-Phase 'registration'
+        }
+    }
+    Confirm-Registration $identity.version $digest
 }
 function Unregister-Beta {
     foreach ($link in $links) {
@@ -74,11 +80,15 @@ function Unregister-Beta {
     }
     if (Test-Path -LiteralPath $runKey) {
         $run = Get-Item -LiteralPath $runKey
-        if ($run.GetValue($id) -in $exe, ('"' + $exe + '"')) { $run.DeleteValue($id) }
+        if ($run.GetValue($id) -in $exe, ('"' + $exe + '"')) { Remove-ItemProperty -LiteralPath $runKey -Name $id }
     }
     if (Test-Path -LiteralPath $key) {
-        $record = Get-ItemProperty -LiteralPath $key
-        if ($record.InstallLocation -ieq $root -and $record.UninstallString -ieq $values.UninstallString -and
-            $record.QuietUninstallString -ieq $values.QuietUninstallString) { Remove-Item -LiteralPath $key }
+        $record = Get-Item -LiteralPath $key
+        foreach ($field in $values.Keys) {
+            if ($record.GetValue($field) -ceq $values[$field]) {
+                Remove-ItemProperty -LiteralPath $key -Name $field
+            }
+        }
+        if (!$record.ValueCount -and !$record.SubKeyCount) { Remove-Item -LiteralPath $key }
     }
 }

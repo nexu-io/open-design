@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { internalName } from '../../apps/desktop/src/next-identity.ts';
+import { internalName, packageName } from '../../apps/desktop/src/next-identity.ts';
 import { inventory } from '../internal/inventory.mjs';
 import { build, main, prepare, setup, uninstall } from './windows.mjs';
 
@@ -18,6 +18,10 @@ mkdirSync(join(payload, 'nested folder'), { recursive: true });
 writeFileSync(join(payload, main), Buffer.alloc(131073, 7));
 writeFileSync(join(payload, 'nested folder', '测试.txt'), 'OpenDesign');
 writeFileSync(join(payload, 'empty'), '');
+mkdirSync(join(payload, 'resources/app'), { recursive: true });
+writeFileSync(join(payload, 'resources/app/package.json'), JSON.stringify({
+  name: packageName, productName: internalName, version: '1.0.0-beta.17',
+}));
 writeFileSync(join(stage, 'files.json'), JSON.stringify(inventory(payload)));
 prepare(stage, process.env.COMPILER, undefined, { fixture: true });
 build(stage, {}, () => {});
@@ -29,6 +33,13 @@ function runFixture(file, args, options = {}) {
     throw error;
   }
 }
+// Interrupt the same transaction at each durable boundary. Every retry must
+// resume a verified tree, including partial links and a partially written key.
+for (const phase of ['prepared', 'promoted', 'shortcut', 'registration', 'verified']) {
+  process.env.OD_FIXTURE_STOP = phase;
+  assert.throws(() => execFileSync(join(stage, setup), ['/S'], { timeout: 60000 }), { status: 23 });
+}
+delete process.env.OD_FIXTURE_STOP;
 runFixture(join(stage, setup), ['/S']);
 assert.deepEqual(inventory(root), JSON.parse(readFileSync(join(stage, 'files.json'))));
 process.env.FIXTURE = stage;
@@ -49,7 +60,15 @@ writeFileSync(join(root, 'empty'), '');
 checkInstalled();
 const copy = join(stage, 'remove-test.exe');
 copyFileSync(join(root, uninstall), copy);
-runFixture(copy, ['/S', '_?=' + root], { windowsVerbatimArguments: true });
+execFileSync('pwsh', ['-NoProfile', '-Command', `
+  $ErrorActionPreference = 'Stop'
+  $stage = $env:FIXTURE
+  . ./packaging/rehearsal/registration.ps1
+  $cmd = (Get-ItemProperty -LiteralPath $key).QuietUninstallString
+  if ($cmd -cne ('"' + $uninstall + '" /S')) { throw 'Bad quiet command' }
+  $p = Start-Process -FilePath $env:ComSpec -ArgumentList ('/d /s /c "' + $cmd + '"') -Wait -PassThru
+  if ($p.ExitCode -or (Test-Path $key)) { throw 'Registered uninstall failed' }
+`], { timeout: 60000 });
 assert.ok(!existsSync(root));
 
 // A locked payload must leave a retryable uninstall. Preserve unrelated files,
@@ -67,6 +86,9 @@ execFileSync('pwsh', ['-NoProfile', '-Command', `
   } finally { $handle.Dispose() }
   $foreign = Join-Path $root 'not-in-manifest.txt'
   [IO.File]::WriteAllText($foreign, 'keep')
+  $changed = Join-Path $root 'resources/app/package.json'
+  [IO.File]::WriteAllText($changed, 'changed')
+  New-ItemProperty -LiteralPath $key -Name Foreign -Value 'keep' | Out-Null
   $shortcut = $shell.CreateShortcut($links[0])
   $shortcut.TargetPath = $copy
   $shortcut.Save()
@@ -74,9 +96,15 @@ execFileSync('pwsh', ['-NoProfile', '-Command', `
   New-ItemProperty -LiteralPath $runKey -Name $id -Value $copy | Out-Null
   if ((Start-Process $copy -ArgumentList "/S _?=$root" -Wait -PassThru).ExitCode) { throw 'Retry failed' }
   if ([IO.File]::ReadAllText($foreign) -ne 'keep' -or $shell.CreateShortcut($links[0]).TargetPath -ne $copy -or
-      (Get-Item $runKey).GetValue($id) -ne $copy -or (Test-Path $links[1]) -or (Test-Path $key) -or
+      (Get-Item $runKey).GetValue($id) -ne $copy -or (Test-Path $links[1]) -or
+      (Get-Item $key).GetValue('Foreign') -ne 'keep' -or (Get-Item $key).ValueCount -ne 1 -or
+      [IO.File]::ReadAllText($changed) -ne 'changed' -or
       (Test-Path $exe) -or (Test-Path $uninstall)) { throw 'Incorrect ownership cleanup' }
-  (Get-Item $runKey).DeleteValue($id)
+  Remove-ItemProperty -LiteralPath $runKey -Name $id
+  Remove-ItemProperty -LiteralPath $key -Name Foreign
+  [IO.File]::Delete($changed)
+  [IO.Directory]::Delete((Join-Path $root 'resources/app'))
+  [IO.Directory]::Delete((Join-Path $root 'resources'))
   [IO.File]::Delete($links[0])
   [IO.File]::Delete($foreign)
   [IO.Directory]::Delete($root)

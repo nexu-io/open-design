@@ -54,7 +54,12 @@ test('real extraction, registration collision, retry and manifest-only uninstall
     $Source = Join-Path $stage 'OpenDesign-Setup.exe'
     $name = $identity.internalName
     $uninstall = Join-Path $root "Uninstall $name.exe"
-    $entries = @($identity.files) + "Uninstall $name.exe"
+    $receipt = Join-Path $root $identity.receipt
+    $intent = Join-Path $stage 'pending'
+    $values = @{}
+    function Get-ItemPropertyValue { Get-Digest $receipt }
+    function Set-Phase($phase) { if ($phase -eq $stop) { throw 'Interrupted' } }
+    $entries = @($identity.files) + "Uninstall $name.exe" + $identity.receipt
     $links = @('collision.lnk')
     $key = 'fixture-key'
     function Register-Beta {}
@@ -63,13 +68,19 @@ test('real extraction, registration collision, retry and manifest-only uninstall
     New-Item collision.lnk | Out-Null
     try { Install-Beta; throw 'Missed collision' } catch { if ($_.Exception.Message -ne 'Registration exists') { throw } }
     $links = @()
+    foreach ($stop in 'prepared','promoted','verified') {
+        try { Install-Beta; throw 'Missed interruption' } catch { if ($_.Exception.Message -ne 'Interrupted') { throw } }
+        if (!(Test-Path $intent)) { throw 'No durable intent' }
+    }
+    $stop = ''
     Install-Beta
     if ((Get-FileHash (Join-Path $root "$name.exe")).Hash -ne (Get-FileHash "payload/$name.exe").Hash) { throw 'Bad extraction' }
     $Source = Join-Path $stage "Uninstall $name.exe"
     New-Item installed/keep | Out-Null
+    Set-Content installed/resources/app/package.json 'foreign'
     Uninstall-Beta
   `], { cwd: stage, encoding: 'utf8' });
-  assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(Object.keys(inventory(join(stage, 'installed'))), ['keep']);
+  assert.equal(result.status, 10, result.stderr);
+  assert.deepEqual(Object.keys(inventory(join(stage, 'installed'))), ['keep', 'resources/app/package.json']);
   assert.ok(inventory(payload)[main]);
 });

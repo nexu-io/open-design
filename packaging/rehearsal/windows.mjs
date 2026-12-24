@@ -8,6 +8,7 @@ import { inventory } from '../internal/inventory.mjs';
 
 export const main = internalName + '.exe';
 export const uninstall = 'Uninstall ' + main;
+export const receipt = 'next-beta-files.json';
 export const setup = 'OpenDesign-Setup.exe';
 export const offset = 4 * 1024 * 1024;
 const servers = ['http://time.certum.pl', 'http://timestamp.digicert.com', 'http://timestamp.sectigo.com'];
@@ -66,7 +67,7 @@ export function prepare(root, compiler, run = spawnSync, { fixture = false } = {
   for (const item of readdirSync(payload, { recursive: true, withFileTypes: true })) {
     const rel = join(item.parentPath, item.name).slice(payload.length + 1);
     const key = rel.toLowerCase();
-    if (/[$"\r\n:]/.test(rel) || names.has(key) || key === uninstall.toLowerCase() ||
+    if (/[$"\r\n:]/.test(rel) || names.has(key) || key === uninstall.toLowerCase() || key === receipt ||
         (!item.isFile() && !item.isDirectory())) throw Error('Invalid NSIS path');
     names.add(key);
     if (item.isFile()) files.push(rel);
@@ -80,7 +81,7 @@ export function prepare(root, compiler, run = spawnSync, { fixture = false } = {
       !/^\d+\.\d+\.\d+-(alpha|beta)\.\d+$/.test(pkg.version)) throw Error('Unexpected package identity');
   writeFileSync(join(root, 'identity.json'), JSON.stringify({
     internalName, appId, packageName, version: pkg.version, display: displayName + ' Beta',
-    files, offset,
+    files, offset, receipt, fixture,
   }));
   for (const file of ['beta.nsi', 'setup-files.ps1', 'registration.ps1', 'link.cs'])
     copyFileSync(join(import.meta.dirname, file), join(root, file));
@@ -116,10 +117,13 @@ export function build(root, env, sign, run = spawnSync) {
   const actual = inventory(payload);
   if (JSON.stringify(Object.keys(expected).sort()) !== JSON.stringify(Object.keys(actual).sort()))
     throw Error('Payload file set changed');
-  writeFileSync(join(root, 'files.json'), JSON.stringify({ ...actual, [uninstall]: digest(uninstaller) }));
+  const manifest = join(root, receipt);
+  const hashes = { ...actual, [uninstall]: digest(uninstaller) };
+  writeFileSync(manifest, JSON.stringify(hashes));
+  writeFileSync(join(root, 'files.json'), JSON.stringify({ ...hashes, [receipt]: digest(manifest) }));
   const installer = join(root, setup);
   appendFileSync(installer, Buffer.alloc(offset - statSync(installer).size));
-  for (const file of [...files.map(rel => join(payload, rel)), uninstaller]) {
+  for (const file of [...files.map(rel => join(payload, rel)), uninstaller, manifest]) {
     const bytes = readFileSync(file);
     const length = Buffer.alloc(4);
     length.writeInt32LE(bytes.length);
