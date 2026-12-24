@@ -60,6 +60,27 @@ it("removes only byte-identical copies and remembers acknowledged leftovers acro
   assert.equal(checkBackups(root, paths)?.directory, directory);
 });
 
+it("reports but never discards an identical backup under a linked data ancestor", () => {
+  const { root, paths } = fixture();
+  const alias = join(fixture().root, "Application Support");
+  symlinkSync(root, alias, "junction");
+  const data = join(alias, "unified-v1");
+  const directory = join(data, "agent-backups");
+  const backup = backupPath(data, "claude");
+  writeFileSync(paths.claude, "{}");
+  saveBackup(backup, "{}");
+
+  const notice = checkBackups(data, paths);
+  assert.equal(notice?.directory, directory);
+  assert.equal(recoveryLocation(data), directory);
+  assert.ok(recoveryWarning(data, true)?.includes(directory));
+  assert.ok(recoveryWarning(data, false, backup)?.includes(backup));
+  notice.acknowledge();
+  assert.equal(checkBackups(data, paths), undefined);
+  assert.equal(recoveryLocation(data, backup), backup);
+  assert.equal(readConfig(backup), "{}");
+});
+
 it("ignores foreign names, directories, shared files and symlinks including the backup directory", () => {
   const { root, paths, directory } = fixture();
   mkdirSync(directory);
@@ -82,6 +103,8 @@ it("ignores foreign names, directories, shared files and symlinks including the 
   const real = backupPath(root, "claude");
   saveBackup(real, "{}");
   assert.equal(checkBackups(other.root, paths), undefined);
+  assert.equal(recoveryLocation(other.root), undefined);
+  assert.equal(recoveryWarning(other.root, true), undefined);
   assert.ok(existsSync(real));
   const alias = join(root, "alias");
   symlinkSync(root, alias, "junction");

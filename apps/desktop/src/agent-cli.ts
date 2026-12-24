@@ -1,6 +1,7 @@
 import { execFile, spawn } from "node:child_process";
 import { constants } from "node:fs";
 import { access, readdir, realpath, stat } from "node:fs/promises";
+import { userInfo } from "node:os";
 import { delimiter, dirname, isAbsolute, join, posix, relative, sep, win32 } from "node:path";
 import { endpoint, type Agent } from "./agent-config.js";
 
@@ -131,9 +132,17 @@ export function runAgent(program: Program, home: string, cwd: string, command: C
   signal.throwIfAborted();
   const { file } = program;
   const env: NodeJS.ProcessEnv = { HOME: home, PATH: [dirname(file), ...system].join(delimiter) };
-  for (const key of ["CODEX_HOME", "CLAUDE_CONFIG_DIR", "SystemRoot", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "TEMP", "TMP", "TMPDIR",
-    "DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "LANG"]) {
+  // Claude Code uses USER to select the same Keychain account as the terminal.
+  const accountKeys = windows ? ["USER", "LOGNAME", "USERNAME"] : ["USER", "LOGNAME"];
+  for (const key of [...accountKeys, "CODEX_HOME", "CLAUDE_CONFIG_DIR", "SystemRoot", "USERPROFILE", "LOCALAPPDATA", "APPDATA",
+    "TEMP", "TMP", "TMPDIR", "DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "LANG"]) {
     if (process.env[key]) env[key] = process.env[key];
+  }
+  if (accountKeys.some(key => !env[key])) {
+    try {
+      const { username } = userInfo();
+      if (username) for (const key of accountKeys) env[key] ??= username;
+    } catch { /* Leave unavailable names unset. */ }
   }
   return new Promise((resolve, reject) => {
     const child = spawn(file, invocation(program, command).slice(1), { cwd, env, windowsHide: true, shell: false,

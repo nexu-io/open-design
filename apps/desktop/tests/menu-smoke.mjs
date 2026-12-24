@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { setImmediate as tick } from "node:timers/promises";
 import { app, BrowserWindow, dialog, Menu } from "electron";
+import { desktopMenu } from "../dist/desktop-menu.js";
 import { installMenu } from "../dist/menu.js";
 import { guardClose } from "../dist/close.js";
 import { bootstrapDesktopShell } from "../dist/main.js";
@@ -62,6 +63,23 @@ app.whenReady().then(async () => {
   await go("help", "settings/help");
   base = studio;
   await win.loadURL(studio);
+  // Exercise both native role actions even on Linux. AppKit key dispatch
+  // and its injected full-screen row still need a physical Mac check.
+  for (const zh of [false, true]) {
+    const template = desktopMenu("darwin", zh, () => {}, () => {}, [], []);
+    const display = Menu.buildFromTemplate(template[3].submenu).items;
+    const zoom = display.filter(item => item.role === "zoomin");
+    assert.deepEqual(zoom.map(item => item.visible), [true, false]);
+    assert.equal(zoom[1].acceleratorWorksWhenHidden, true);
+    const level = view.getZoomLevel();
+    for (const [index, item] of zoom.entries()) {
+      item.click({}, win, view);
+      await tick();
+      assert.equal(view.getZoomLevel(), level + (index + 1) * 0.5);
+    }
+    view.setZoomLevel(level);
+  }
+  console.log("PASS both macOS zoom roles in English and Chinese with one visible item");
   await view.executeJavaScript("history.pushState({}, '', 'explore')");
   for (const [id, path] of [["back", ""], ["forward", "explore"]]) {
     const moved = once(view, "did-navigate-in-page");

@@ -101,7 +101,7 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
       file.write({ ...(current?.data ?? schema.parse({})), [key]: item.checked });
     } catch {
       item.checked = read()[key];
-      return notice(zh ? "无法保存偏好设置。" : "Could not save preferences.");
+      return notice(zh ? "无法保存桌面选项。" : "Could not save desktop options.");
     }
     if (key === "hardwareAcceleration") void prompt({
       message: zh ? "重启应用后，硬件加速设置才会生效。" : "Restart the app to apply hardware acceleration changes.",
@@ -142,5 +142,5 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
     win.off("focus", refresh);
     submenu.off("menu-will-show", refresh);
   });
-  return { label: zh ? "偏好设置" : "Preferences", submenu };
+  return { label: zh ? "桌面选项" : "Desktop Options", submenu };
 }
