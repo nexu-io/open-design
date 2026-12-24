@@ -1,7 +1,7 @@
 // After pnpm build, pipe a single release snapshot to this offline evaluator.
 // Exit 1 requests a brake, 2 indicates invalid input, 3 requires more evidence.
 import { readFileSync } from "node:fs";
-import { evaluateReleaseBrake } from "../dist/release/brake.js";
+import { evaluateReleaseBrake } from "./brake.ts";
 
 try {
   const result = evaluateReleaseBrake(JSON.parse(readFileSync(0, "utf8")));

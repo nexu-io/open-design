@@ -27,16 +27,12 @@ function counts(): Counts {
   return { eligible: 0, verified: 0, pending: 0, unopened: 0, excluded: 0 };
 }
 
-type Decision = Counts & { status: "insufficient" | "watch" | "healthy" | "brake" };
+type Decision = Counts & { status: "insufficient" | "healthy" | "brake" };
 
 function decide(stats: Counts, minimum: number, target: number): Decision {
   const { eligible: n, verified } = stats;
   if (n < minimum) return { ...stats, status: "insufficient" };
-  if (verified / n >= target) return { ...stats, status: "healthy" };
-  // One-sided 95% score test, equivalent to the Wilson upper bound below target.
-  const deficit = n * target - verified;
-  const significant = deficit > 1.645 * Math.sqrt(n * target * (1 - target));
-  return { ...stats, status: significant ? "brake" : "watch" };
+  return { ...stats, status: verified / n < target ? "brake" : "healthy" };
 }
 
 export interface ReleaseDecision {
@@ -66,14 +62,24 @@ export function evaluateReleaseBrake(raw: unknown): ReleaseDecision {
       throw new Error("Inconsistent install timeline");
     }
     const stats = deferred ? onQuit : immediate;
-    const deadline = startedAtMs + (deferred ? 72 * 60 : 30) * 60_000;
-    if (isExcludedFromBrakeDenominator(exclusion)) stats.excluded++;
-    else if (deadline > asOfMs) stats.pending++;
-    else if (deferred && (reopenedAtMs === undefined || reopenedAtMs > deadline)) stats.unopened++;
-    else {
-      stats.eligible++;
-      if (verifiedAtMs !== undefined && verifiedAtMs <= deadline) stats.verified++;
+    if (isExcludedFromBrakeDenominator(exclusion)) {
+      stats.excluded++;
+      continue;
     }
+    const graceMs = 30 * 60_000;
+    const reopenDeadline = startedAtMs + 72 * 60 * 60_000;
+    if (deferred && (reopenedAtMs === undefined || reopenedAtMs > reopenDeadline)) {
+      if (asOfMs < reopenDeadline) stats.pending++;
+      else stats.unopened++;
+      continue;
+    }
+    const verifyDeadline = (deferred ? reopenedAtMs! : startedAtMs) + graceMs;
+    if (asOfMs < verifyDeadline || (deferred && asOfMs < reopenDeadline)) {
+      stats.pending++;
+      continue;
+    }
+    stats.eligible++;
+    if (verifiedAtMs !== undefined && verifiedAtMs <= verifyDeadline) stats.verified++;
   }
   const immediate30m = decide(immediate, 100, 0.97);
   const onQuit72h = decide(onQuit, 200, 0.96);

@@ -201,24 +201,7 @@ export function checkKernelInvariants(
     }
   }
 
-  // INV-7: Retain the original oracle for pre-migration snapshots. Current
-  // clients never collect cohorts. Release decisions use release/brake.ts.
-  type Window = { readonly installStarted: number; readonly bootVerified: number };
-  const snapshot: KernelState["updater"] & {
-    readonly immediateCohort30m?: Window;
-    readonly onQuitCohort72h?: Window;
-    readonly autoBrakeTripped?: boolean;
-  } = next.updater;
-  const c30 = snapshot.immediateCohort30m;
-  const c72 = snapshot.onQuitCohort72h;
-  const shouldTrip30 = c30 && c30.installStarted >= 100 && c30.bootVerified / c30.installStarted < 0.97;
-  const shouldTrip72 = c72 && c72.installStarted >= 200 && c72.bootVerified / c72.installStarted < 0.96;
-  if ((shouldTrip30 || shouldTrip72) && !snapshot.autoBrakeTripped) {
-    violations.push({
-      code: "INV_7_COHORT_BRAKE_NOT_TRIPPED",
-      message: "Dual-window Cohort-Completion threshold breached without tripping auto-brake",
-    });
-  }
+  // INV-7 now runs on release-wide samples in scripts/release-brake.test.ts.
 
   // INV-8: SafeMode suppresses update feeds and starting new outbox jobs.
   if (prev.boot.safeModeActive && input.type === "UPDATE_FEED_SEEN" && effects.length > 0) {
