@@ -168,6 +168,7 @@ export function attachQuit(
     }
     if (!discard && !ok && interactive && !fast) return failed(attempt);
     const drain = completeStage(runtime, attempt, "flush-drafts").find(effect => effect.type === "DRAIN_IO");
+    downloads.disposeFeedback();
     if (interactive && !win.isDestroyed()) win.destroy();
     const stopping = Promise.allSettled([
       ...Array.from(downloads.children, child => stopChild(child, fast ? 200 : 1500, expedite.signal)),

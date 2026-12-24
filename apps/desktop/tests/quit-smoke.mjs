@@ -46,7 +46,8 @@ app.whenReady().then(async () => {
   dialog.showErrorBox = () => {};
   const timer = setTimeout(() => done.reject(new Error("shutdown deadline exceeded")), 4500);
   try {
-    attachQuit(win, runtime, { children, closing: false, pending: upgrading ? hold : undefined });
+    let feedbackDisposals = 0;
+    attachQuit(win, runtime, { children, closing: false, pending: upgrading ? hold : undefined, disposeFeedback() { feedbackDisposals++; } });
     const event = { preventDefault() {} };
     if (mode === "power") powerMonitor.emit("shutdown", event);
     else if (mode === "windows") {
@@ -70,6 +71,7 @@ app.whenReady().then(async () => {
     assert.equal(stopped, 1);
     if (mode === "upgrade-stop") assert.equal(stubbornExited, true);
     assert.equal(disposals, 1);
+    assert.equal(feedbackDisposals, 1);
     assert.equal(runtime.getState().quit.phase, "Terminated");
     assert.equal(code, upgrading || ["stall", "throw", "checkpoint-failure", "busy"].includes(mode) ? 1 : 0);
     console.log("PASS shutdown", mode);
