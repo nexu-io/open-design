@@ -46,7 +46,10 @@ export function attachDownloadFeedback(win: BrowserWindow): { start(): Transfer;
       body: basename(path).replace(/[\p{Bidi_Control}\p{Cc}]/gu, "_"),
     });
     const forget = (): void => { notes.delete(note); };
-    note.once("close", forget);
+    note.once("close", event => {
+      // A timed-out Windows banner can still be clicked or cleared in Action Center.
+      if (event?.reason !== "timedOut") forget();
+    });
     note.once("failed", forget);
     note.once("click", () => {
       if (!notes.delete(note) || win.isDestroyed()) return;

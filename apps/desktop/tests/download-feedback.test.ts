@@ -233,3 +233,25 @@ it("retires notifications and interrupted items while allowing reuse of the same
   begin().emit("done", {}, "completed");
   assert.equal(app.notes.length, 2);
 });
+
+it("reveals a completed download when clicked in Windows Action Center after timeout", t => {
+  const { begin, path, calls } = setup(t);
+  writeFileSync(path, "saved");
+  begin().emit("done", {}, "completed");
+  const note = app.notes[0];
+  note.emit("close", { reason: "timedOut" });
+  note.emit("click");
+  assert.deepEqual(calls.slice(-4), ["restore", "show", "focus", path]);
+});
+
+it("removes timed-out Windows notifications on account reset and ignores late clicks", t => {
+  const { begin, downloads, calls } = setup(t);
+  begin().emit("done", {}, "completed");
+  const note = app.notes[0];
+  note.emit("close", { reason: "timedOut" });
+  downloads.disposeFeedback();
+  assert.equal(note.closed, true);
+  const before = calls.slice();
+  note.emit("click");
+  assert.deepEqual(calls, before);
+});
