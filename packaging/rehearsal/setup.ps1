@@ -1,4 +1,15 @@
+param([switch]$CompilerOnly)
 $ErrorActionPreference = 'Stop'
+$archive = Join-Path $env:RUNNER_TEMP nsis.zip
+Invoke-WebRequest 'https://downloads.sourceforge.net/project/nsis/NSIS%203/3.11/nsis-3.11.zip' -OutFile $archive
+if ((Get-FileHash -Algorithm SHA256 $archive).Hash -ne 'c7d27f780ddb6cffb4730138cd1591e841f4b7edb155856901cdf5f214394fa1') {
+    throw 'Unexpected NSIS digest'
+}
+Expand-Archive $archive (Join-Path $env:RUNNER_TEMP nsis)
+$compiler = Join-Path $env:RUNNER_TEMP 'nsis/nsis-3.11/makensis.exe'
+"compiler=$compiler" >> $env:GITHUB_OUTPUT
+
+if ($CompilerOnly) { return }
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or !$IsWindows -or
     $env:WINDOWS_SIGNER -cne 'ssign' -or !$env:WINDOWS_PUBLISHER.Trim() -or
     $env:WINDOWS_PUBLISHER -match '[*?]|^\s*CN=') { throw 'Invalid Windows signing configuration' }
@@ -16,15 +27,6 @@ if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.GetNameInfo('SimpleName',
     throw 'Invalid Windows SDK SignTool'
 }
 "signTool=$verifier" >> $env:GITHUB_OUTPUT
-$archive = Join-Path $env:RUNNER_TEMP nsis.zip
-Invoke-WebRequest 'https://downloads.sourceforge.net/project/nsis/NSIS%203/3.11/nsis-3.11.zip' -OutFile $archive
-if ((Get-FileHash -Algorithm SHA256 $archive).Hash -ne 'c7d27f780ddb6cffb4730138cd1591e841f4b7edb155856901cdf5f214394fa1') {
-    throw 'Unexpected NSIS digest'
-}
-Expand-Archive $archive (Join-Path $env:RUNNER_TEMP nsis)
-$compiler = Join-Path $env:RUNNER_TEMP 'nsis/nsis-3.11/makensis.exe'
-"compiler=$compiler" >> $env:GITHUB_OUTPUT
-
 # ssign caches a bearer token under XDG_RUNTIME_DIR. Restrict inheritance first.
 $name = 'od-sign-' + [guid]::NewGuid().ToString('N')
 $dir = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP $name)

@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { basename, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { notarize } from './mac.mjs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { signBundle } from '../internal/adhoc.mjs';
+import { checkApproval, requireProtection } from './environment.mjs';
+import { cleanup, notarize } from './mac.mjs';
 import { inventory } from "../internal/inventory.mjs";
 import { signer, build, prepare, main, uninstall, setup, offset } from './windows.mjs';
 
@@ -33,17 +35,32 @@ test('fixed rehearsal branch, approved next SHA, read-only, sealed uploads only'
   assert.doesNotMatch(yaml, /: write|pull_request|workflow_dispatch|actions\/cache|GITHUB_ENV/);
 });
 
-for (const outcome of ['Accepted', 'Invalid', 'bad staple', 'bad signature']) {
+for (const outcome of ['Accepted', 'Invalid', 'bad staple', 'bad signature', 'bad spctl', 'wrong identity',
+  'no identity', 'two identities', 'wrong final team']) {
   test('Apple tools ' + outcome, t => {
     const root = temp(t);
-    const env = { RUNNER_ENVIRONMENT: 'github-hosted', RUNNER_OS: 'macOS', RUNNER_TEMP: root,
+    const env = { MAC_SESSION: 'od-mac-' + 'a'.repeat(32), RUNNER_ENVIRONMENT: 'github-hosted', RUNNER_OS: 'macOS', RUNNER_TEMP: root,
       APPLE_ID: 'fake', APPLE_TEAM_ID: 'TEAM', APPLE_APP_SPECIFIC_PASSWORD: 'fake',
       APPLE_SIGNING_CERTIFICATE_BASE64: 'ZmFrZQ==', APPLE_SIGNING_CERTIFICATE_PASSWORD: 'fake' };
     const calls = [];
     const run = (tool, args, options) => {
       assert.equal(options.env.APPLE_ID, undefined);
       calls.push(args[0]);
-      if (args[0] === 'find-identity') return { status: 0, stdout: 'A'.repeat(40) + ' "Developer ID Application: Fake (TEAM)"' };
+      if (args[0] === 'find-identity') {
+        assert.equal(existsSync(join(options.env.TMPDIR, 'developer.p12')), false);
+        const team = outcome === 'wrong identity' ? 'OTHER' : 'TEAM';
+        const line = 'A'.repeat(40) + ' "Developer ID Application: Fake (' + team + ')"\n';
+        return { status: 0, stdout: line.repeat(outcome === 'no identity' ? 0 : outcome === 'two identities' ? 2 : 1) };
+      }
+      if (args[0] === '--force') {
+        assert.deepEqual(args.slice(5, 9), ['--timestamp', '--options', 'runtime', '--entitlements']);
+        assert.equal(basename(args[9]), 'jit.plist');
+      }
+      if (args[0] === '--verify') {
+        assert.deepEqual(args.slice(1, 5), ['--deep', '--strict', '-R', 'anchor apple generic and certificate leaf[subject.OU] = "TEAM"']);
+        if (outcome === 'wrong final team' && calls.includes('stapler')) return { status: 1 };
+      }
+      if (args[0] === '--assess' && outcome === 'bad spctl') return { status: 1 };
       if (args[0] === 'notarytool') return { status: 0, stdout: JSON.stringify({ status: outcome === 'Invalid' ? outcome : 'Accepted' }) };
       if ((args[1] === 'validate' && outcome === 'bad staple') || (args[0] === '--verify' && outcome === 'bad signature'))
         return { status: 1, stderr: 'private diagnostic' };
@@ -52,9 +69,9 @@ for (const outcome of ['Accepted', 'Invalid', 'bad staple', 'bad signature']) {
     const invoke = () => notarize('Beta.app', 'beta.zip', env, run, (app, sign) => sign(app));
     if (outcome === 'Accepted') {
       invoke();
-      assert.deepEqual(calls.slice(-6), ['notarytool', 'stapler', 'stapler', '--assess', '-c', 'delete-keychain']);
+      assert.deepEqual(calls.slice(-7), ['notarytool', 'stapler', 'stapler', '--verify', '--assess', '-c', 'delete-keychain']);
     } else {
-      assert.throws(invoke, /failed|rejected/);
+      assert.throws(invoke, /failed|rejected|Unexpected Developer ID/);
       assert.ok(calls.filter(arg => arg === '-c').length < 2);
     }
     assert.equal(calls.at(-1), 'delete-keychain');
@@ -145,3 +162,92 @@ for (const missing of [main, uninstall, setup, 'elevate.exe', 'test.dll', 'addon
     }
   });
 }
+
+test('nested helpers and frameworks retain the supplied signer inside out', t => {
+  const app = join(temp(t), 'Example.app');
+  const framework = join(app, 'Frameworks', 'Example.framework');
+  const helper = join(framework, 'Helpers', 'Example Helper.app');
+  mkdirSync(helper, { recursive: true });
+  const calls = [];
+  signBundle(app, file => calls.push(file));
+  assert.deepEqual(calls, [helper, framework, app]);
+});
+
+test('independent Mac cleanup removes an interrupted import', t => {
+  const root = temp(t);
+  const env = { MAC_SESSION: 'od-mac-' + 'b'.repeat(32), RUNNER_TEMP: root };
+  const dir = join(root, env.MAC_SESSION);
+  mkdirSync(dir);
+  for (const name of ['developer.p12', 'temp.keychain-db']) writeFileSync(join(dir, name), 'fake');
+  let called = false;
+  cleanup(env, (tool, args) => {
+    assert.equal(tool, '/usr/bin/security');
+    assert.deepEqual(args, ['delete-keychain', join(dir, 'temp.keychain-db')]);
+    called = true;
+    return { status: 0 };
+  });
+  assert.ok(called);
+  assert.deepEqual(readdirSync(root), []);
+  assert.throws(() => cleanup({ ...env, MAC_SESSION: '..' }), /Invalid Mac session/);
+});
+
+test('both environments require independent reviewers and only the exact branch', () => {
+  const policy = { total_count: 1, branch_policies: [{ type: 'branch', name: 'next-beta-rehearsal' }] };
+  const approval = { type: 'required_reviewers', reviewers: [{}], prevent_self_review: true };
+  const info = { protection_rules: [approval], deployment_branch_policy: { custom_branch_policies: true, protected_branches: false } };
+  requireProtection(info, policy);
+  for (const override of [{ reviewers: [] }, { prevent_self_review: false }, { type: 'wait_timer' }])
+    assert.throws(() => requireProtection({ ...info, protection_rules: [{ ...approval, ...override }] }, policy));
+  for (const invalid of [{}, { ...policy, total_count: 2 }, { ...policy, branch_policies: [{ type: 'tag', name: 'next-beta-rehearsal' }] },
+    { ...policy, branch_policies: [{ type: 'branch', name: '*' }] }]) assert.throws(() => requireProtection(info, invalid));
+  assert.throws(() => requireProtection({}, policy));
+  const sha = 'a'.repeat(40);
+  assert.throws(() => checkApproval(() => undefined, sha), /approval/);
+  assert.throws(() => checkApproval(() => 'b'.repeat(40), sha), /approval/);
+  assert.throws(() => checkApproval(key => key === 'APPROVED_SIGNING_SHA' ? sha : '', sha));
+});
+
+const source = file => readFileSync(new URL(file, import.meta.url), 'utf8');
+test('runner, session cleanup and approval gates cannot be dropped', () => {
+  const yaml = source('../../.github/workflows/next-signing.yml');
+  assert.match(yaml, /cancel-in-progress: false/);
+  assert.equal(yaml.match(/test "\$RUNNER_ENVIRONMENT" = github-hosted/g).length, 3);
+  assert.match(yaml, /always\(\) && runner.os == 'Windows'[^]*?Remove-Item -LiteralPath .*SESSION/);
+  assert.match(yaml, /always\(\) && runner.os == 'macOS'[^]*?mac.mjs cleanup/);
+  assert.match(yaml, /environment.mjs preflight/);
+  assert.match(yaml, /environment.mjs "\$\{\{ matrix.environment \}\}"/);
+  assert.match(source('environment.mjs'), /for \(const name of environments\) requireProtection/);
+  assert.match(source('environment.mjs'), /read\(name, '\/variables\/' \+ key\)/);
+  assert.match(source('environment.mjs'), /cert.fingerprint256 !== get\('BETA_RECIPIENT_SHA256'\)/);
+});
+
+test('official Windows downloads are pinned before extraction and the session is private', () => {
+  const script = source('setup.ps1');
+  assert.doesNotMatch(script, /choco|winget/i);
+  assert.equal(script.match(/Invoke-WebRequest/g).length, 2);
+  for (const [file, hash] of [
+    ['zip', '3f0b435fc705d3ab9009633abb7ea08f8975decafcf36d704c0f0a12efc461e7'],
+    ['archive', 'c7d27f780ddb6cffb4730138cd1591e841f4b7edb155856901cdf5f214394fa1'],
+  ]) {
+    const download = script.indexOf('-OutFile $' + file);
+    const check = script.indexOf("(Get-FileHash -Algorithm SHA256 $" + file + ").Hash -ne '" + hash + "'");
+    const extract = script.indexOf('Expand-Archive $' + file);
+    assert.ok(download > 0 && download < check && check < extract && script.slice(check, extract).includes('throw'));
+  }
+  for (const guard of ['SetAccessRuleProtection($true, $false)', 'Set-Acl -LiteralPath', 'AreAccessRulesProtected',
+    '$rules.Count -ne 1', 'IdentityReference -ne $sid', 'Microsoft Corporation', 'CN='])
+    assert.ok(script.includes(guard), guard);
+});
+
+test('installer and installed-file checks require signer, TSA, inventory and real uninstall exit', () => {
+  assert.ok(source('beta.nsi').includes('StrCmp $INSTDIR "${ROOT}" +2\n  Abort'));
+  const ps = source('verify.ps1');
+  assert.doesNotMatch(ps, /function Confirm-Signature[^\n]*\{\s*return/);
+  for (const guard of ['verify /pa /all', 'Get-AuthenticodeSignature', 'SignerCertificate', 'TimeStamperCertificate',
+    '$cert.Issuer -notlike \'*Certum*\'', '-cne $env:WINDOWS_PUBLISHER', '$script:thumbprint -ne $cert.Thumbprint',
+    '$tsa.Count -ne 1', "$tsa[0] -cnotin 'Asseco Data Systems S.A.', 'DigiCert, Inc.', 'Sectigo Limited'",
+    'Confirm-Signature $setup', 'Confirm-Signature $uninstall', 'Confirm-Inventory $stage $root',
+    "'.node', '.ocx', '.sys'", 'vendorCert.Subject', 'vendorCert.Issuer', 'vendorCert.Thumbprint',
+    'Copy-Item -LiteralPath $uninstall', '"/S _?=$root" -PassThru -Wait', '$proc.ExitCode -ne 0', 'Test-Path -LiteralPath $root'])
+    assert.ok(ps.includes(guard), guard);
+});

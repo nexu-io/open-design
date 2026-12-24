@@ -130,15 +130,25 @@ jobs:
           openssl cms -encrypt -binary -aes-256-gcm -keyid -outform DER -in .node-version \
             -out out/rehearsal/probe.cms -recip out/rehearsal/recipient.pem -keyopt rsa_padding_mode:oaep
           node packaging/rehearsal/label.mjs
+      - name: Reserve a private Mac session name
+        id: mac
+        if: runner.os == 'macOS'
+        run: echo "session=od-mac-$(openssl rand -hex 16)" >> "$GITHUB_OUTPUT"
       - name: Developer ID, notarization and Gatekeeper
         if: runner.os == 'macOS'
         env:
+          MAC_SESSION: ${{ steps.mac.outputs.session }}
           APPLE_SIGNING_CERTIFICATE_BASE64: ${{ secrets.NEXT_BETA_APPLE_SIGNING_CERTIFICATE_BASE64 }}
           APPLE_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.NEXT_BETA_APPLE_SIGNING_CERTIFICATE_PASSWORD }}
           APPLE_ID: ${{ secrets.NEXT_BETA_APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.NEXT_BETA_APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.NEXT_BETA_APPLE_TEAM_ID }}
         run: node packaging/rehearsal/mac.mjs
+      - name: Remove temporary Apple credentials
+        if: always() && runner.os == 'macOS' && steps.mac.outputs.session != ''
+        env:
+          MAC_SESSION: ${{ steps.mac.outputs.session }}
+        run: node packaging/rehearsal/mac.mjs cleanup
       - name: Prepare pinned ssign and private session
         if: runner.os == 'Windows'
         id: tools

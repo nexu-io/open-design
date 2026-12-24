@@ -1,4 +1,5 @@
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'inventory.ps1')
 $stage = Resolve-Path 'out/rehearsal/installer'
 $identity = Get-Content -Raw (Join-Path $stage identity.json) | ConvertFrom-Json
 $root = Join-Path $env:LOCALAPPDATA "Programs/$($identity.internalName)"
@@ -12,6 +13,8 @@ function Confirm-Signature([string]$Path, [string]$Relative) {
     if ($sig.Status -ne 'Valid') { throw "Untrusted file $Path" }
     if ($vendor) {
         if ((Get-FileHash -LiteralPath $Path).Hash -ne $vendors[$Relative]) { throw 'Vendor file changed' }
+        $vendorCert = $sig.SignerCertificate
+        Write-Host "Vendor $Relative subject=$($vendorCert.Subject) issuer=$($vendorCert.Issuer) thumbprint=$($vendorCert.Thumbprint)"
         & $env:SIGNTOOL verify /pa /all /tw $Path *> $null
         $result = $LASTEXITCODE
         if ($result -notin 0, 2) { throw "Vendor verification failed on $Relative" }
@@ -40,8 +43,9 @@ if ((Start-Process $setup -ArgumentList '/S' -PassThru -Wait).ExitCode) { throw 
 $uninstall = Join-Path $root "Uninstall $($identity.internalName).exe"
 Confirm-Signature $uninstall
 Confirm-Signature (Join-Path $root "$($identity.internalName).exe")
+Confirm-Inventory $stage $root
 Get-ChildItem -LiteralPath $root -File -Recurse -Force |
-    Where-Object { $_.Extension -in '.exe', '.dll' } |
+    Where-Object { $_.Extension -in '.exe', '.dll', '.node', '.ocx', '.sys' } |
     ForEach-Object { Confirm-Signature $_.FullName ([IO.Path]::GetRelativePath($root, $_.FullName)) }
 # NSIS Chapter 3.2.2: run a copy so it can remove the original. _?= must be last and unquoted.
 $copy = Join-Path $env:RUNNER_TEMP ('od-uninstall-' + [guid]::NewGuid().ToString('N') + '.exe')
