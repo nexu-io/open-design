@@ -110,7 +110,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   });
   view.once("destroyed", () => profile.unregisterPreloadScript(preload));
   async function openClicked(raw: string, popupReferrer?: string): Promise<void> {
-    const popupAt = popupReferrer === undefined ? undefined : performance.timeOrigin + performance.now();
+    const popupAt = popupReferrer === undefined ? undefined : Date.now();
     const target = browserTarget(raw);
     const source = view.getURL();
     if (!target || !isStudioSite(source) || (target.billing && !source.startsWith(studio))) return;
