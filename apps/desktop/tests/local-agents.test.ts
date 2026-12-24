@@ -1,29 +1,28 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import { linkSync, mkdirSync, mkdtempSync, realpathSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { it } from "node:test";
+import { backupPath, endpoint, readConfig, saveBackup } from "../dist/agent-config.js";
+import { changeAgent } from "../dist/agent-change.js";
+import { args, codexBinaries, codexStatus, findAgent, runAgent } from "../dist/agent-cli.js";
 
 const fixture = "data:text/javascript," + encodeURIComponent(`
-  export const app = { isPackaged: false }, dialog = {}, io = {};
-  export const userInfo = () => ({ homedir: io.home });
-  export const lstat = path => io.stat(path);
+  import { EventEmitter } from 'node:events';
+  export const app = new EventEmitter(), dialog = {};
 `);
-async function load(url: string) {
-  const hooks = registerHooks({
-    resolve(name, context, next) {
-      return context.parentURL === url && ["electron", "node:fs/promises", "node:os"].includes(name)
-        ? { url: fixture, shortCircuit: true } : next(name, context);
-    },
-  });
-  try { return (await import(url)).attachLocalAgents; }
-  finally { hooks.deregister(); }
-}
-const { app, dialog, io } = await import(fixture);
-const attach = await load(new URL("../dist/local-agents.js", import.meta.url).href);
-const home = process.platform === "win32" ? "C:\\Users\\fixture" : "/home/fixture";
-const directory = { isSymbolicLink: () => false, isDirectory: () => true, isFile: () => false };
+const hooks = registerHooks({
+  resolve(name, context, next) {
+    return name === "electron" ? { url: fixture, shortCircuit: true } : next(name, context);
+  },
+});
+const { attachLocalAgents } = await import("../dist/agent-connect.js");
+hooks.deregister();
+const { dialog } = await import(fixture);
 
-function setup() {
+function setup(ready = () => true) {
   const state = {
     boot: { safeModeActive: false }, quit: { phase: "Idle" },
     session: { phase: "Active", activeAccountId: "A", hydrationId: 1 },
@@ -31,110 +30,253 @@ function setup() {
   const win = Object.assign(new EventEmitter(), {
     isDestroyed: () => false, isEnabled: () => true, webContents: new EventEmitter(),
   });
-  const runtime = { getState: () => state };
-  const messages = [], calls: string[] = [];
-  app.isPackaged = false;
-  io.home = home;
-  io.stat = (path: string) => { calls.push(path); return directory; };
-  dialog.showMessageBox = async (_, options) => { messages.push(options); return { response: 1 }; };
-  const click = () => attach(win, true, runtime, true)[0].click;
-  return { win, runtime, messages, state, calls, click };
+  const runtime = { getState: () => state, dataRootDir: tmpdir() };
+  return { state, win, attach: () => attachLocalAgents(win, true, runtime, ready) };
 }
 
-it("refuses defaults, packaged overrides and safe mode without listeners", () => {
-  const { win, runtime, state } = setup();
-  assert.deepEqual(attach(win, false, runtime), []);
-  app.isPackaged = true;
-  assert.deepEqual(attach(win, false, runtime, true), []);
-  app.isPackaged = false;
-  state.boot.safeModeActive = true;
-  assert.deepEqual(attach(win, false, runtime, true), []);
-  assert.deepEqual(win.eventNames(), []);
-  assert.deepEqual(win.webContents.eventNames(), []);
-});
-
-it("rejects unsafe roots before lstat and never passes OS errors to the dialog", async () => {
-  for (const root of ["/", "/etc", "/home/..", "\\\\host\\share", "\\\\?\\C:\\Users\\x", "\\\\.\\disk"]) {
-    const { click, messages, calls } = setup();
-    io.home = root;
-    await click()();
-    assert.equal(calls.length, 0);
-    assert.equal(messages[1].detail.match(/无法确认/g).length, 6);
-  }
-  const { click, messages } = setup();
-  io.stat = () => { throw Error("private-path"); };
-  await click()();
-  assert.ok(!JSON.stringify(messages).includes("private-path"));
-  assert.equal(messages[1].detail.match(/无法确认/g).length, 6);
-});
-
-it("stops at a linked profile ancestor and rejects hard links and non-directories", async () => {
-  const { click, messages, calls } = setup();
-  io.stat = path => { calls.push(path); return { isSymbolicLink: () => true }; };
-  await click()();
-  assert.equal(new Set(calls).size, 1);
-  assert.equal(messages[1].detail.match(/无法确认/g).length, 6);
-  const second = setup();
-  io.stat = path => {
-    if (path.endsWith(".claude")) throw { code: "ENOENT" };
-    if (path.endsWith(".json") || path.endsWith(".cursor")) {
-      return { ...directory, isFile: () => true, isDirectory: () => false, nlink: 2 };
-    }
-    return directory;
-  };
-  await second.click()();
-  assert.match(second.messages[1].detail, /Claude Code — 无法确认.*Codex — 发现痕迹.*Cursor — 无法确认/s);
-  assert.ok(second.messages.every(m => m.noLink));
-});
-
-it("cancels before I/O, serializes clicks and invalidates pending confirmations", async () => {
-  const { click, messages, calls, win } = setup();
-  const run = click();
-  dialog.showMessageBox = async () => ({ response: 0 });
+it("blocks safe mode, draining, disabled windows and pending quits", async () => {
+  const f = setup();
+  f.state.boot.safeModeActive = true;
+  assert.deepEqual(f.attach(), []);
+  assert.deepEqual(f.win.eventNames(), []);
+  f.state.boot.safeModeActive = false;
+  let prompts = 0;
+  dialog.showMessageBox = async () => { prompts++; return { response: 0 }; };
+  const run = f.attach()[0].click;
+  f.state.quit.phase = "FlushDrafts";
   await run();
-  dialog.showMessageBox = async (_, options) => { messages.push(options); return { response: 1 }; };
-  const first = run();
-  const second = run();
-  win.webContents.emit("did-navigate");
-  await Promise.all([first, second]);
-  assert.equal(messages.length, 1);
-  assert.equal(calls.length, 0);
-  win.emit("closed");
-  assert.equal(win.webContents.listenerCount("did-navigate"), 0);
+  f.state.quit.phase = "Idle";
+  f.state.session.phase = "Draining";
+  await run();
+  f.state.session.phase = "Active";
+  f.win.isEnabled = () => false;
+  await run();
+  assert.equal(prompts, 0);
+  f.win.emit("closed");
 });
 
-it("blocks global menu clicks during shutdown or drain and drops stale scan results", async () => {
+it("serializes prompts, defaults to cancel and invalidates stale confirmations", async () => {
   for (const change of [
-    f => f.state.quit.phase = "FlushDrafts",
-    f => f.state.session.phase = "Draining",
-    f => f.state.boot.safeModeActive = true,
-    f => f.win.isEnabled = () => false,
-    f => f.win.isDestroyed = () => true,
-    f => f.state.session.activeAccountId = "B",
-    f => f.state.session.hydrationId++,
-    f => f.win.emit("closed"),
+    f => f.state.session.activeAccountId = "B", f => f.state.session.hydrationId++,
+    f => f.win.emit("close"), f => f.win.webContents.emit("did-navigate"), f => f.state.boot.safeModeActive = true,
   ]) {
     const f = setup();
-    const run = f.click();
-    io.stat = path => { f.calls.push(path); change(f); return directory; };
-    await run();
-    assert.equal(f.messages.length, 1);
-    assert.equal(f.calls.length, 1);
-    if (f.state.quit.phase !== "Idle" || f.state.session.phase === "Draining" ||
-        f.state.boot.safeModeActive || !f.win.isEnabled() || f.win.isDestroyed()) {
-      await run();
-      assert.equal(f.messages.length, 1);
+    let prompts = 0;
+    dialog.showMessageBox = async (_, options) => {
+      assert.equal(options.cancelId, 0);
+      assert.equal(options.defaultId, 0);
+      assert.ok(options.noLink);
+      prompts++;
+      change(f);
+      return { response: 1 };
+    };
+    const run = f.attach()[0].click;
+    await Promise.all([run(), run()]);
+    assert.equal(prompts, 1);
+    f.win.emit("closed");
+    assert.equal(f.win.webContents.listenerCount("did-navigate"), 0);
+  }
+});
+
+it("rejects unsafe profile roots and linked or shared configuration", async () => {
+  for (const home of ["/", "/etc", "/home/..", "\\\\host\\share"]) {
+    assert.equal(await findAgent("codex", home), undefined);
+  }
+  const root = mkdtempSync(join(realpathSync(tmpdir()), "agent-"));
+  const file = join(root, "config");
+  writeFileSync(file, "{}");
+  linkSync(file, file + "-link");
+  assert.throws(() => readConfig(file));
+  mkdirSync(join(root, "directory"));
+  assert.throws(() => readConfig(join(root, "directory")));
+  symlinkSync(root, join(root, "alias"), "junction");
+  writeFileSync(join(root, "other"), "valid");
+  assert.equal(readConfig(join(root, "alias", "other")), "valid");
+  assert.throws(() => readConfig(join(root, "alias")));
+});
+
+it("keeps private recovery copies only for incomplete operations", () => {
+  const root = mkdtempSync(join(tmpdir(), "agent-"));
+  const path = backupPath(root, "codex");
+  const text = '# original\r\nmodel = "old"\r\n';
+  const discard = saveBackup(path, text);
+  if (process.platform !== "win32") assert.equal(statSync(path).mode & 0o777, 0o600);
+  assert.equal(readConfig(path), text);
+  assert.throws(() => saveBackup(path, "changed"));
+  discard();
+  assert.equal(readConfig(path), undefined);
+  saveBackup(path, undefined)();
+  assert.equal(readConfig(path), undefined);
+});
+
+it("allows Claude migrations and subsequent user edits while disconnecting only the matching URL", async () => {
+  const root = mkdtempSync(join(tmpdir(), "agent-"));
+  const path = join(root, ".claude.json");
+  const backup = backupPath(root, "claude");
+  const signal = new AbortController().signal;
+  const original = { migrationVersion: 14, numStartups: 42, mcpServers: { local: { url: "other" } } };
+  writeFileSync(path, JSON.stringify(original));
+  const run = async key => {
+    const current = JSON.parse(readFileSync(path, "utf8"));
+    assert.deepEqual(JSON.parse(readFileSync(backup, "utf8")), current);
+    if (key === "add") {
+      current.migrationVersion = 15;
+      current.mcpServers.opendesign = { type: "http", url: endpoint };
+    } else if (key === "remove") delete current.mcpServers.opendesign;
+    else throw Error("logout failed");
+    writeFileSync(path, JSON.stringify(current));
+    return "";
+  };
+  assert.equal(await changeAgent("claude", path, backup, "add", true, run, signal), "manual");
+  assert.equal(readConfig(backup), undefined);
+  const edited = JSON.parse(readFileSync(path, "utf8"));
+  edited.numStartups++;
+  writeFileSync(path, JSON.stringify(edited));
+  assert.equal(await changeAgent("claude", path, backup, "remove", true, run, signal), "revoke");
+  assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { ...original, numStartups: 43, migrationVersion: 15 });
+  assert.equal(readConfig(backup), undefined);
+});
+
+it("continues after Codex keyring failure and verifies the URL again before remove", async () => {
+  for (const concurrent of [false, true]) {
+    const root = mkdtempSync(join(tmpdir(), "agent-"));
+    const path = join(root, "config.toml");
+    const backup = backupPath(root, "codex");
+    const original = '[projects."/repo"]\ntrust_level = "trusted"\n';
+    writeFileSync(path, original);
+    let url = endpoint;
+    const calls: string[] = [];
+    const run = async key => {
+      calls.push(key);
+      if (key === "logout") {
+        if (concurrent) url = "elsewhere";
+        throw Error("keyring unavailable");
+      }
+      if (key === "remove") url = "";
+      return url ? JSON.stringify({ name: "opendesign", enabled: true, transport: { type: "streamable_http", url } }) : "";
+    };
+    const pending = changeAgent("codex", path, backup, "remove", true, run, new AbortController().signal);
+    if (concurrent) {
+      await assert.rejects(pending);
+      assert.deepEqual(calls, ["get", "logout", "get"]);
+      assert.equal(readConfig(backup), original);
+    } else {
+      assert.equal(await pending, "revoke");
+      assert.deepEqual(calls, ["get", "logout", "get", "remove", "get"]);
+      assert.equal(readConfig(backup), undefined);
     }
   }
 });
 
-it("bounds a stalled probe and schedules no further work after timeout", async () => {
-  const { click, messages, calls } = setup();
-  const pending = Promise.withResolvers();
-  io.stat = path => { calls.push(path); return pending.promise; };
-  await click()();
-  assert.equal(messages[1].detail.match(/无法确认/g).length, 6);
-  pending.resolve(directory);
-  await new Promise(resolve => setImmediate(resolve));
-  assert.equal(calls.length, 1);
+it("does not run a mutation on invalid JSON or an existing foreign entry", async () => {
+  assert.equal(codexStatus('{"name":"opendesign","transport":{"url":"elsewhere"}}'), "conflict");
+  const root = mkdtempSync(join(tmpdir(), "agent-"));
+  const path = join(root, "config");
+  for (const text of ['{"mcpServers":{"opendesign":{}}}', '[]', '{', '{"mcpServers":null}']) {
+    writeFileSync(path, text);
+    let calls = 0;
+    await assert.rejects(changeAgent("claude", path, backupPath(root, "claude"), "add", true,
+      async () => { calls++; return ""; }, new AbortController().signal));
+    assert.equal(calls, 0);
+    assert.equal(readConfig(path), text);
+  }
+});
+
+it("waits for the aborted add to settle before rollback and keeps unrelated edits", async () => {
+  const root = mkdtempSync(join(tmpdir(), "agent-"));
+  const path = join(root, "config");
+  const backup = backupPath(root, "claude");
+  writeFileSync(path, "{}");
+  const controller = new AbortController();
+  const closed = Promise.withResolvers<void>();
+  const started = Promise.withResolvers<void>();
+  const calls: string[] = [];
+  const run = async (key, signal) => {
+    calls.push(key);
+    if (key === "add") {
+      started.resolve();
+      await closed.promise;
+      writeFileSync(path, JSON.stringify({ mcpServers: { opendesign: { type: "http", url: endpoint } }, numStartups: 9 }));
+      signal.throwIfAborted();
+    }
+    assert.equal(key, "remove");
+    assert.ok(!signal.aborted);
+    writeFileSync(path, '{"numStartups":9}');
+    return "";
+  };
+  const pending = changeAgent("claude", path, backup, "add", false, run, controller.signal);
+  await started.promise;
+  controller.abort();
+  assert.deepEqual(calls, ["add"]);
+  assert.equal(readConfig(backup), "{}");
+  closed.resolve();
+  await assert.rejects(pending);
+  assert.deepEqual(calls, ["add", "remove"]);
+  assert.equal(readConfig(backup), undefined);
+  assert.equal(readConfig(path), '{"numStartups":9}');
+});
+
+it("uses fixed, user-scoped commands and the registered resource", () => {
+  assert.deepEqual(args("claude", "add"), ["mcp", "add", "--scope", "user", "--transport", "http", "opendesign", endpoint]);
+  assert.deepEqual(args("claude", "remove"), ["mcp", "remove", "--scope", "user", "opendesign"]);
+  assert.deepEqual(args("codex", "add"), ["mcp", "add", "opendesign", "--url", endpoint]);
+  assert.deepEqual(args("codex", "remove"), ["mcp", "remove", "opendesign"]);
+});
+
+it("preserves Volta argv[0] and invokes nvm/fnm JS with their own Node", { skip: process.platform === "win32" }, async () => {
+  for (const prefix of [".volta", ".nvm/versions/node/v22.12.0", ".local/share/fnm/node-versions/v22.12.0/installation"]) {
+    const home = realpathSync(mkdtempSync(join(tmpdir(), "agent-")));
+    const bin = join(home, prefix, "bin");
+    mkdirSync(bin, { recursive: true });
+    const shim = prefix === ".volta";
+    if (shim) {
+      writeFileSync(join(bin, "volta-shim"), '#!/bin/sh\nprintf "%s" "${0##*/}"\n', { mode: 0o700 });
+      symlinkSync("volta-shim", join(bin, "claude"));
+    } else {
+      const module = join(home, prefix, "lib/node_modules/@anthropic-ai/claude-code");
+      mkdirSync(module, { recursive: true });
+      writeFileSync(join(module, "cli.js"), 'process.stdout.write("claude")', { mode: 0o600 });
+      writeFileSync(join(bin, "node"), '#!/bin/sh\nprintf "%s" "$1"\n', { mode: 0o700 });
+    }
+    const program = await findAgent("claude", home);
+    assert.ok(program);
+    assert.equal(program.file, join(bin, shim ? "claude" : "node"));
+    const result = await runAgent(program, home, home, "version", new AbortController().signal);
+    assert.equal(result, shim ? "claude" : join(home, prefix, "lib/node_modules/@anthropic-ai/claude-code/cli.js"));
+  }
+});
+
+it("resolves npm nested, hoisted and bundled Codex binaries without a Node shim", () => {
+  for (const [platform, arch, triple] of [
+    ["linux", "x64", "x86_64-unknown-linux-musl"], ["darwin", "arm64", "aarch64-apple-darwin"],
+    ["win32", "x64", "x86_64-pc-windows-msvc"], ["win32", "arm64", "aarch64-pc-windows-msvc"],
+  ]) {
+    const modules = platform === "win32" ? "C:/Users/Test/AppData/Roaming/npm/node_modules" : "/usr/local/lib/node_modules";
+    const files = codexBinaries(modules, platform, arch).map(path => path.replaceAll("\\", "/"));
+    const suffix = "/vendor/" + triple + "/bin/codex" + (platform === "win32" ? ".exe" : "");
+    const target = "/@openai/codex-" + platform + "-" + arch;
+    assert.ok(files.includes(modules + "/@openai/codex/node_modules" + target + suffix));
+    assert.ok(files.includes(modules + target + suffix));
+    assert.ok(files.includes(modules + "/@openai/codex" + suffix));
+  }
+});
+
+it("aborts a pending modal when login begins even if Windows disabled its parent", { timeout: 5000 }, async () => {
+  let ready = true;
+  const f = setup(() => ready);
+  const opened = Promise.withResolvers<AbortSignal>();
+  dialog.showMessageBox = async (_, { signal }) => {
+    f.win.isEnabled = () => false;
+    opened.resolve(signal);
+    await new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
+    return { response: 0 };
+  };
+  const pending = f.attach()[0].click();
+  const signal = await opened.promise;
+  await new Promise(resolve => setTimeout(resolve, 150));
+  assert.equal(signal.aborted, false);
+  ready = false;
+  await pending;
+  assert.ok(signal.aborted);
+  f.win.emit("closed");
 });

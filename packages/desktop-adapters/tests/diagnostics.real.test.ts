@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
@@ -11,6 +11,10 @@ it("exports only fixed diagnostic counters and runtime facts from a populated pr
   const dir = mkdtempSync(join(tmpdir(), "private-profile-"));
   const store = HardenedSqliteStore.open(join(dir, "account-name.db"));
   try {
+    const backup = "codex-a81104a6-c5e6-40d8-9aaa-058db479a503.bak";
+    const secret = "fake-key-only-in-the-recovery-copy";
+    mkdirSync(join(dir, "agent-backups"));
+    writeFileSync(join(dir, "agent-backups", backup), secret, { mode: 0o600 });
     const markers = [
       "Bearer fixture-only", "Cookie: sid=fixture", "private draft", "alice@example.test",
       "file:///private/var/profile", "C:\\Users\\private-name", "ghp_fixture", "eyJfixture.payload.fixture",
@@ -49,7 +53,7 @@ it("exports only fixed diagnostic counters and runtime facts from a populated pr
     assert.equal(crc32(data), original.readUInt32LE(central + 16));
     assert.equal(data.length, original.readUInt32LE(central + 24));
     const raw = data.toString("utf8");
-    for (const marker of [...markers, dir, "private-id", "sensitive-event", "1.0.0-private"]) {
+    for (const marker of [...markers, "agent-backups", backup, secret, dir, "private-id", "sensitive-event", "1.0.0-private"]) {
       assert.ok(!original.includes(marker));
     }
     assert.deepEqual(JSON.parse(raw), {

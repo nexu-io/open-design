@@ -1,11 +1,12 @@
+import { checkBackups } from "./agent-recovery.js";
 import { hardwareAccelerationEnabled, preferencesMenu } from "./preferences.js";
 import { openAccountWindows } from "./account-windows.js";
 import { appId, internalName, displayName } from "./next-identity.js";
 import { attachLinks } from "./deep-links.js";
 import { armStartup, configureDesktopPaths } from "./startup.js";
 import { supportMenu } from "./support-menu.js";
-import { attachLocalAgents } from "./local-agents.js";
-import { app, BrowserWindow } from "electron";
+import { attachLocalAgents } from "./agent-connect.js";
+import { app, BrowserWindow, dialog, shell } from "electron";
 import { fireAndLog, sanitizeProcessArgv } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell, loadDistributionManifest } from "./main.js";
 import { installMenu } from "./menu.js";
@@ -46,6 +47,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
   app.once("quit", (_, code) => {
     if (code === 0 && !crashedBeforeGui && !runtime.getState().boot.guiReady) startup.restore();
   });
+  let recovery = checkBackups(root);
   const safeMode = runtime.getState().boot.safeModeActive;
   app.setAppUserModelId(testBuild ? appId : runtime.manifest.appId);
   const forcedOff = safeMode || runtime.policy.disableHardwareAcceleration;
@@ -67,8 +69,24 @@ if (app.isPackaged && args.rejectedFlags.length) {
       if (details.reason !== "clean-exit") recordStartupCrash();
     });
     const zh = app.getLocale().startsWith("zh");
+    if (recovery) win.once("show", () => {
+      const notice = recovery;
+      if (!notice) return;
+      recovery = undefined;
+      const reveal = process.platform === "darwin" ? zh ? "在访达中显示" : "Show in Finder" :
+        zh ? "显示文件夹" : "Show folder";
+      void dialog.showMessageBox(win, {
+        message: zh ? "上次操作留下了本机 Agent 配置备份" : "Local agent backups remain from an earlier operation",
+        detail: (zh ? "备份可能含有密钥。请核对后手动删除不再需要的备份。" :
+          "Backups may contain secrets. Review them and manually delete any you no longer need.") + "\n" + notice.directory,
+        buttons: [zh ? "关闭" : "Close", reveal], defaultId: 0, cancelId: 0, noLink: true,
+      }).then(({ response }) => {
+        if (response === 1) shell.showItemInFolder(notice.directory);
+        notice.acknowledge();
+      }).catch(() => {});
+    });
     attachContextMenu(win, zh, runtime.manifest.storageOrigins);
-    installMenu(win, login, zh, [...supportMenu(win, zh, runtime), ...attachLocalAgents(win, zh, runtime)],
+    installMenu(win, login, zh, [...supportMenu(win, zh, runtime), ...attachLocalAgents(win, zh, runtime, ready)],
       ready, [preferencesMenu(win, zh, forcedOff)]);
     const open = attachStudio(win, zh, login, safeMode);
     win.once("ready-to-show", () => {
