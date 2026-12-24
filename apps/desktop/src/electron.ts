@@ -6,7 +6,10 @@ const studio = "https://open-design.ai/studio/";
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  await app.whenReady();
+  void app.whenReady().then(start);
+}
+
+function start(): void {
   const runtime = bootstrapDesktopShell(join(app.getPath("userData"), "unified-v1"));
   const profile = session.fromPartition("persist:studio-v1");
   profile.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
