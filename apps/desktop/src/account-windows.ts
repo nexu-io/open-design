@@ -1,33 +1,26 @@
 import { app, type BrowserWindow, dialog, session, type Session } from "electron";
+import { EventEmitter } from "node:events";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { z } from "zod";
 import { deriveAccountKey, fireAndLog, SafeJsonFile } from "@open-design/desktop-adapters";
+import type { KernelEffect } from "@open-design/desktop-core";
 import type { DesktopShellRuntime } from "./main.js";
 import { attachDownloads } from "./downloads.js";
 import { attachQuit } from "./quit.js";
 import { confirmLeave } from "./close.js";
 import { flushStore } from "./shutdown.js";
 import { requestLogin } from "./login-action.js";
+import { studio } from "./studio.js";
 
 const schema = z.strictObject({
   guest: z.string().uuid(),
   owner: z.string().regex(/^[0-9a-f]{24}$/).nullable(),
-  active: z.string().min(1).nullable(),
+  active: z.string().min(1).nullable(), // Last successfully hydrated account, for startup only.
 });
 const now = (): number => Math.round(performance.now());
-
-async function activate(runtime: DesktopShellRuntime, targetAccountId: string): Promise<void> {
-  let effects = runtime.dispatch({ type: "ACCOUNT_SWITCH", targetAccountId, monotonicNowMs: now() });
-  if (runtime.getState().session.phase === "Draining") {
-    // The previous window and its listeners were already flushed and revoked.
-    effects = runtime.dispatch({ type: "SESSION_DRAIN_COMPLETE", monotonicNowMs: now() });
-  }
-  const hydrate = effects.find(effect => effect.type === "HYDRATE_ACCOUNT");
-  if (hydrate) await runtime.runAccountEffect(hydrate);
-  const current = runtime.getState().session;
-  if (current.phase !== "Active" || current.activeAccountId !== targetAccountId) throw new Error("Account unavailable");
-}
+const localPage = (message: string): string => "data:text/html;charset=utf-8," + encodeURIComponent(
+  `<meta http-equiv="Content-Security-Policy" content="default-src 'none'"><p>${message}</p>`);
 
 export async function openAccountWindows(
   root: string, runtime: DesktopShellRuntime,
@@ -36,19 +29,49 @@ export async function openAccountWindows(
   const file = new SafeJsonFile({
     filePath: join(root, "studio-profiles.json"), schema, currentReaderVersion: 1, currentWriterVersion: 1,
   });
-  // Never assign the old mixed studio-v1 storage to an unverified account.
-  let state = file.read()?.data ?? file.write({ guest: randomUUID(), owner: null, active: null }).data;
+  const initial = file.read()?.data ?? file.write({ guest: randomUUID(), owner: null, active: null }).data;
   const zh = app.getLocale().startsWith("zh");
+  const recovery = localPage(zh ? "登录未完成，请从菜单重新登录。" : "Sign-in incomplete. Retry from the menu.");
+  const interim = localPage(zh ? "正在登录…" : "Signing in…");
   let signingIn: AbortController | undefined;
   let committing: Promise<void> | undefined;
-  let deferred: (() => Promise<void>) | undefined;
+  const lifecycle = new EventEmitter();
   const idle = (): boolean => runtime.getState().quit.phase === "Idle";
+  const start = (targetAccountId: string | null) =>
+    runtime.dispatch({ type: "ACCOUNT_SWITCH", targetAccountId, monotonicNowMs: now() });
+  const drained = () => runtime.dispatch({ type: "SESSION_DRAIN_COMPLETE", monotonicNowMs: now() });
 
-  function create(key: string | null) {
-    // Studio assigns anonymous drafts to the first confirmed identity. Pin
-    // that key to the guest partition instead of copying live IndexedDB files.
-    const partition = !key || !state.owner || key === state.owner ? "guest-" + state.guest : key;
-    const profile = session.fromPartition("persist:studio-v2-" + partition);
+  // Only the kernel owns the pending account and replays interrupted completions.
+  // A window waiting for quit cancellation may continue only while it still exists.
+  function waitForIdle(win: BrowserWindow): Promise<boolean> {
+    if (win.isDestroyed() || idle()) return Promise.resolve(!win.isDestroyed());
+    return new Promise(resolve => {
+      function settle(): void {
+        win.off("closed", settle);
+        lifecycle.off("resume", settle);
+        resolve(!win.isDestroyed() && idle());
+      }
+      win.once("closed", settle);
+      lifecycle.once("resume", settle);
+    });
+  }
+
+  function profileFor(key: string | null): Session {
+    const { guest, owner } = file.read()!.data;
+    const partition = !key || !owner || key === owner ? "guest-" + guest : key;
+    return session.fromPartition("persist:studio-v2-" + partition);
+  }
+
+  async function hydrate(effects: readonly KernelEffect[], id: string, win: BrowserWindow): Promise<boolean> {
+    const load = effects.find(effect => effect.type === "HYDRATE_ACCOUNT");
+    if (load) await runtime.runAccountEffect(load);
+    if (!await waitForIdle(win)) return false;
+    const current = runtime.getState().session;
+    if (current.phase !== "Active" || current.activeAccountId !== id) throw Error("Account unavailable");
+    return true;
+  }
+
+  function create(profile: Session) {
     const { win, open } = createWindow(profile, login);
     const downloads = attachDownloads(win, runtime.manifest.storageOrigins);
     const cancel = (): void => signingIn?.abort();
@@ -58,10 +81,10 @@ export async function openAccountWindows(
     attachQuit(win, runtime, downloads, {
       async settle() { cancel(); await committing; },
       resume() {
-        if (!win.isDestroyed()) win.setEnabled(true);
-        const action = deferred;
-        deferred = undefined;
-        if (action) fireAndLog(action(), "resume-sign-in");
+        if (!win.isDestroyed()) {
+          win.setEnabled(true);
+          lifecycle.emit("resume");
+        }
       },
     });
     function login(): void {
@@ -82,70 +105,93 @@ export async function openAccountWindows(
       }
       const decision = await confirmLeave(win, undefined, signal);
       if (decision === "cancel" || signal.aborted || !idle()) return;
+      const previous = runtime.getState().session.activeAccountId;
+      const target = deriveAccountKey(candidate.accountId);
+      let next = { win, open };
+      let retired = false;
       win.setEnabled(false);
       try {
+        let effects = start(candidate.accountId);
+        const flush = effects.find(effect => effect.type === "FLUSH_SQLITE");
+        const until = now() + (flush?.budgetMs ?? 2000);
         profile.flushStorageData();
         await profile.cookies.flushStore();
-        if (signal.aborted || !idle() || win.isDestroyed()) return;
-        if (downloads.pending || flushStore(runtime, now() + 2000) !== "complete") throw new Error("Storage busy");
-        const target = deriveAccountKey(candidate.accountId);
-        let next = { win, open };
-        if (!state.owner || key === target || (!key && state.owner === target)) {
-          // Studio stores the guest's pending intent in sessionStorage. Retire
-          // the document while preserving this tab's storage namespace.
-          const interim = "data:text/html;charset=utf-8," + encodeURIComponent(
-            `<meta http-equiv="Content-Security-Policy" content="default-src 'none'"><p>${zh ? "正在登录…" : "Signing in…"}</p>`);
-          const allow = (event: Electron.Event): void => event.preventDefault();
-          if (decision === "discard") win.webContents.once("will-prevent-unload", allow);
-          try { await win.loadURL(interim); }
-          finally { if (!win.isDestroyed()) win.webContents.off("will-prevent-unload", allow); }
-          if (win.isDestroyed() || signal.aborted || !idle() || win.webContents.getURL() !== interim) return;
-          win.webContents.navigationHistory.clear();
-          if (!state.owner) state = file.write({ ...state, owner: target }).data;
-        } else {
-          next = create(target);
+        if (!await waitForIdle(win)) return;
+        if (downloads.pending || flushStore(runtime, until) !== "complete") throw Error("Storage busy");
+
+        // Revoke the outgoing editor without losing the guest tab's sessionStorage.
+        // The local document also keeps quit and recovery available during commit.
+        const allow = (event: Electron.Event): void => event.preventDefault();
+        if (decision === "discard") win.webContents.once("will-prevent-unload", allow);
+        try { await win.loadURL(interim); }
+        finally { if (!win.isDestroyed()) win.webContents.off("will-prevent-unload", allow); }
+        if (win.isDestroyed()) return;
+        if (win.webContents.getURL() !== interim) throw Error("Editor still active");
+        retired = true;
+        win.webContents.navigationHistory.clear();
+        if (!await waitForIdle(win)) return;
+        if (effects.some(effect => effect.type === "REVOKE_ACCOUNT_SCOPE")) {
+          downloads.closing = true;
+          effects = drained();
+        }
+        if (effects.some(effect => effect.type === "CLEAR_SESSION_PARTITIONS")) {
+          // Disconnect the old network session, keeping its durable drafts intact.
+          await profile.closeAllConnections();
+          if (!await waitForIdle(win)) return;
+          file.write({ ...file.read()!.data, active: null });
+        }
+        const destination = profileFor(target);
+        win.setEnabled(true);
+        committing = candidate.commit(destination);
+        try { await committing; }
+        finally { committing = undefined; }
+        if (!await waitForIdle(win)) return;
+        if (destination !== profile) {
+          next = create(destination);
           win.destroy();
           next.win.show();
         }
-        if (!win.isDestroyed() && idle()) win.setEnabled(true);
-        async function publish(success: boolean): Promise<void> {
-          if (next.win.isDestroyed()) return;
-          // The kernel suspends new account switches while a quit flush runs.
-          // Publish once if that quit is subsequently cancelled.
-          if (!idle()) {
-            deferred = () => publish(success);
-            return;
-          }
-          if (success) {
-            try {
-              await activate(runtime, targetId);
-              next.open();
-              return;
-            } catch { /* Keep the new partition off Studio until activation succeeds. */ }
-          }
-          const message = zh ? "登录未完成，请从菜单重新登录。" : "Sign-in incomplete. Retry from the menu.";
-          await next.win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(
-            `<meta http-equiv="Content-Security-Policy" content="default-src 'none'"><p>${message}</p>`));
+        if (!await hydrate(effects, candidate.accountId, next.win)) return;
+        const mapping = file.read()!.data;
+        file.write({ ...mapping, owner: mapping.owner ?? target, active: candidate.accountId });
+        next.open();
+      } catch (error) {
+        if (!await waitForIdle(next.win)) return;
+        if (!retired && previous) {
+          // The old document is intact. Retarget the drain to restore its projection.
+          const effects = start(previous);
+          await hydrate(runtime.getState().session.phase === "Draining" ? drained() : effects, previous, win);
+          throw error;
         }
-        const targetId = candidate.accountId;
-        committing = candidate.commit(next.win.webContents.session).then(() => {
-          state = file.write({ ...state, active: targetId }).data;
-        });
-        try {
-          await committing;
-        } catch {
-          return publish(false);
-        } finally { committing = undefined; }
-        await publish(true);
+        start(null);
+        if (runtime.getState().session.phase === "Draining") drained();
+        if (!retired) throw error;
+        await next.win.loadURL(recovery);
+        const mapping = file.read()!.data;
+        if (mapping.active) file.write({ ...mapping, active: null });
       } finally {
-        if (!win.isDestroyed() && idle()) win.setEnabled(true);
+        if (!next.win.isDestroyed() && idle()) next.win.setEnabled(true);
       }
     }
     return { win, open };
   }
 
-  if (state.active) await activate(runtime, state.active);
-  const initial = create(state.active ? deriveAccountKey(state.active) : null);
-  initial.win.show();
-  initial.open();
+  const profile = profileFor(initial.active ? deriveAccountKey(initial.active) : null);
+  const first = create(profile);
+  first.win.show();
+  if (initial.active) {
+    try {
+      if (await hydrate(start(initial.active), initial.active, first.win)) first.open();
+    } catch {
+      start(null);
+      file.write({ ...initial, active: null });
+      await first.win.loadURL(recovery);
+    }
+  } else if (initial.owner) {
+    await first.win.loadURL(recovery);
+  } else {
+    // A process can die between Chromium committing a cookie and the ownership write.
+    await profile.cookies.remove(studio, "om_session");
+    first.open();
+  }
 }

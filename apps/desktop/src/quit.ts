@@ -148,13 +148,13 @@ export function attachQuit(
     let ok = true;
     const interactive = !fast && !view.isDestroyed();
     if (interactive) win.setEnabled(false);
-    if (login && !await within(login.settle(), flushUntil - now())) ok = false;
     if (!discard) {
+      if (login && !await within(login.settle(), flushUntil - now())) ok = false;
       try { profile.flushStorageData(); } catch { ok = false; }
       if (flushStore(runtime, Math.min(flushUntil, expires - 150)) !== "complete") ok = false;
       if (interactive && ok && !await within(Promise.resolve().then(() => profile.cookies.flushStore()), flushUntil - now())) ok = false;
     }
-    if (!ok && interactive && !fast) return failed(attempt);
+    if (!discard && !ok && interactive && !fast) return failed(attempt);
     const drain = completeStage(runtime, attempt, "flush-drafts").find(effect => effect.type === "DRAIN_IO");
     if (interactive && !win.isDestroyed()) win.destroy();
     const stopping = Promise.allSettled([
