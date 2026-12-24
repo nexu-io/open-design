@@ -233,6 +233,22 @@ test('both environments require independent reviewers and only the exact branch'
 });
 
 const source = file => readFileSync(new URL(file, import.meta.url), 'utf8');
+
+test('signed About panel and window banner share the Beta notice', t => {
+  const cwd = temp(t);
+  const app = join(cwd, 'out/rehearsal/installer/payload',
+    process.platform === 'darwin' ? 'OpenDesign.app/Contents/Resources' : 'resources', 'app');
+  mkdirSync(app, { recursive: true });
+  const file = join(app, 'internal.mjs');
+  writeFileSync(file, source('../internal/internal.mjs'));
+  execFileSync(process.execPath, [join(import.meta.dirname, 'label.mjs')], { cwd });
+  const entry = readFileSync(file, 'utf8');
+  assert.ok(entry.includes("const notice = '测试版 · Beta';"));
+  assert.match(entry, /app\.setAboutPanelOptions\(\{[^}]*copyright: notice/);
+  assert.ok(entry.includes("JSON.stringify(displayName + ' · ' + notice)"));
+  assert.doesNotMatch(entry, /Signing rehearsal|未签名|unsigned/i);
+});
+
 test('runner, session cleanup and approval gates cannot be dropped', () => {
   const yaml = source('../../.github/workflows/next-signing.yml');
   assert.match(yaml, /cancel-in-progress: false/);

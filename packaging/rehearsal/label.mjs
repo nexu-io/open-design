@@ -6,6 +6,6 @@ const file = join('out/rehearsal/installer/payload', process.platform === 'darwi
   ? displayName + '.app/Contents/Resources' : 'resources', 'app/internal.mjs');
 const entry = readFileSync(file, 'utf8');
 const updated = entry.replace(/const notice = process\.platform[^;]+;/,
-  "const notice = '测试版 · Signing rehearsal';");
+  "const notice = '测试版 · Beta';");
 if (updated === entry || updated.includes('未签名')) throw Error('Unexpected beta label');
 writeFileSync(file, updated);
