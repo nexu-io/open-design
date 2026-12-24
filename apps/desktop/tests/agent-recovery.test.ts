@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { it } from "node:test";
 import { changeAgent, drainAgentChanges } from "../dist/agent-change.js";
 import { backupPath, endpoint, readConfig, saveBackup } from "../dist/agent-config.js";
-import { checkBackups, recoveryLocation } from "../dist/agent-recovery.js";
+import { checkBackups, recoveryLocation, recoveryWarning } from "../dist/agent-recovery.js";
 
 function fixture() {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "recovery-")));
@@ -51,6 +51,11 @@ it("removes only byte-identical copies and remembers acknowledged leftovers acro
   notice.acknowledge();
   assert.equal(checkBackups(root, paths), undefined);
   assert.equal(recoveryLocation(root), directory);
+  assert.ok(recoveryWarning(root, true)?.includes(directory));
+  assert.match(recoveryWarning(root, true), /密钥.*手动删除/);
+  assert.match(recoveryWarning(root, false), /secrets.*Delete/);
+  assert.equal(recoveryWarning(root, false, same), undefined);
+  assert.ok(!readConfig(join(root, "agent-backups-seen.json")).includes("# private"));
   saveBackup(backupPath(root, "codex"), "# new");
   assert.equal(checkBackups(root, paths)?.directory, directory);
 });
@@ -61,6 +66,8 @@ it("ignores foreign names, directories, shared files and symlinks including the 
   writeFileSync(paths.claude, "{}");
   const foreign = join(directory, "claude-other.bak");
   writeFileSync(foreign, "{}");
+  const unrelated = join(directory, "claude-00000000-0000-0000-0000-000000000000.bak");
+  writeFileSync(unrelated, "{}");
   mkdirSync(backupPath(root, "claude"));
   const shared = backupPath(root, "claude");
   linkSync(foreign, shared);
@@ -68,7 +75,7 @@ it("ignores foreign names, directories, shared files and symlinks including the 
   if (process.platform !== "win32") symlinkSync(paths.claude, linked);
   assert.equal(checkBackups(root, paths), undefined);
   assert.equal(recoveryLocation(root), undefined);
-  assert.ok(existsSync(shared) && existsSync(foreign));
+  assert.ok(existsSync(shared) && existsSync(foreign) && existsSync(unrelated));
   if (process.platform !== "win32") assert.ok(existsSync(linked));
   const other = fixture();
   symlinkSync(directory, other.directory, "junction");

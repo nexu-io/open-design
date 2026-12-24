@@ -1,0 +1,67 @@
+// Linux Electron under Xvfb with a disposable HOME and CLAUDE_CONFIG_DIR.
+import { app, BrowserWindow, dialog } from "electron";
+import assert from "node:assert/strict";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync, watch } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { bootstrapDesktopShell } from "../dist/main.js";
+import { attachLocalAgents } from "../dist/agent-connect.js";
+import { attachQuit } from "../dist/quit.js";
+import { endpoint } from "../dist/agent-config.js";
+
+const home = homedir();
+assert.ok(home.startsWith(tmpdir() + "/"));
+const config = join(home, ".claude");
+assert.equal(process.env.CLAUDE_CONFIG_DIR, config);
+const stalled = process.argv.at(-1) === "timeout";
+const file = join(config, ".claude.json");
+const root = join(home, "desktop");
+app.setPath("userData", root);
+mkdirSync(config, { recursive: true });
+mkdirSync(join(home, ".local/bin"), { recursive: true });
+writeFileSync(file, "{}", { flag: "wx" });
+writeFileSync(join(home, ".local/bin/claude"), `#!/bin/sh
+case "$1 $2" in
+  "--version ") echo 1.0.0 ;;
+  "mcp --help") echo add ;;
+  "mcp add")
+    printf '%s' '{"mcpServers":{"opendesign":{"type":"http","url":"${endpoint}"}}}' > "$CLAUDE_CONFIG_DIR/.claude.json"
+    touch "$CLAUDE_CONFIG_DIR/started"
+    exec sleep 20 ;;
+  "mcp remove")
+    sleep ${stalled ? 15 : 0.3}
+    printf '{}' > "$CLAUDE_CONFIG_DIR/.claude.json" ;;
+  *) exit 1 ;;
+esac
+`, { mode: 0o700, flag: "wx" });
+
+app.whenReady().then(async () => {
+  const runtime = bootstrapDesktopShell(root);
+  const win = new BrowserWindow({ show: false });
+  const [menu] = attachLocalAgents(win, false, runtime, () => true);
+  attachQuit(win, runtime, { children: new Set(), closing: false, disposeFeedback() {} });
+  const started = Promise.withResolvers();
+  const watcher = watch(config, (_, name) => { if (name === "started") started.resolve(); });
+  dialog.showMessageBox = async (_, options) => {
+    assert.equal(options.defaultId, 0);
+    assert.ok(["Check Claude Code", "Add and sign in"].includes(options.buttons[1]));
+    return { response: 1 };
+  };
+  const timer = setTimeout(() => app.exit(2), 9000);
+  void menu.click();
+  await started.promise;
+  watcher.close();
+  const start = performance.now();
+  app.once("quit", (_, code) => {
+    clearTimeout(timer);
+    assert.equal(code, 0);
+    const elapsed = performance.now() - start;
+    assert.ok(elapsed < 6000);
+    if (stalled) assert.ok(elapsed >= 3500);
+    assert.equal(readFileSync(file, "utf8") === "{}", !stalled);
+    assert.equal(readdirSync(join(root, "agent-backups")).length, stalled ? 1 : 0);
+    console.log("PASS agent quit", stalled ? "timeout" : "rollback", Math.round(elapsed), "ms");
+  });
+  if (stalled) app.quit();
+  else win.close();
+}).catch(error => { console.error(error); app.exit(1); });

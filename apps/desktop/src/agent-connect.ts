@@ -1,9 +1,8 @@
-import { agentPaths, recoveryLocation } from "./agent-recovery.js";
 import { app, dialog, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
 import { mkdirSync } from "node:fs";
-import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { agentPaths, recoveryWarning } from "./agent-recovery.js";
 import { findAgent, invocation, runAgent, type Command, type Program } from "./agent-cli.js";
 import { backupPath, endpoint, type Agent } from "./agent-config.js";
 import { changeAgent, inspect, type Action } from "./agent-change.js";
@@ -19,7 +18,7 @@ export function attachLocalAgents(
   if (runtime.getState().boot.safeModeActive) return [];
   const title = zh ? "连接本机 Agent" : "Connect a local agent";
   const cancel = zh ? "取消" : "Cancel";
-  const home = homedir();
+  const { home, claude, codex } = agentPaths();
   const cwd = join(runtime.dataRootDir, "agent-run");
   let active: AbortController | undefined;
   let confirmed = false;
@@ -64,16 +63,12 @@ export function attachLocalAgents(
       const agents: Agent[] = ["claude", "codex"];
       const names = ["Claude Code", "Codex"];
       const files = await Promise.all(agents.map(agent => findAgent(agent, home)));
-      const configs = agentPaths();
-      const paths = agents.map(agent => configs[agent]);
-      const location = recoveryLocation(runtime.dataRootDir);
-      const warning = location && (zh ? "备份可能含有密钥。不再需要时请手动删除。" :
-        "Backups may contain secrets. Delete them manually when no longer needed.") + "\n" + location;
+      const paths = [claude, codex];
       const options = files.flatMap((file, i) => file ? [i] : []);
       const preview = files.map((file, i) => names[i] + " — " + (file ?
         [command(file, "version"), command(file, "help"), ...i ? [command(file, "get")] : [],
           paths[i]].join("\n") : zh ? "未找到" : "Not found")).join("\n\n");
-      const choice = await ask(title, [account, endpoint, warning, preview].filter(Boolean).join("\n\n"),
+      const choice = await ask(title, [account, endpoint, recoveryWarning(runtime.dataRootDir, zh), preview].filter(Boolean).join("\n\n"),
         [cancel, ...options.map(i => (zh ? "检查 " : "Check ") + names[i])]);
       const index = options[choice - 1];
       if (index === undefined) return;
@@ -133,8 +128,8 @@ export function attachLocalAgents(
       await ask(label, result === "manual" ? manual : result === "revoke" ? revoke :
         result === "removed" ? zh ? "已移除本机配置。" : "Local entry removed." : zh ? "已连接。" : "Connected.");
     } catch {
-      await ask(title, (zh ? "未完成。请检查版本和配置。如有备份，请核对后手动恢复。" :
-        "Could not finish. Check the version and configuration. Review any backup before restoring manually.") +
+      if (backup) backup = recoveryWarning(runtime.dataRootDir, zh, backup) ?? "";
+      await ask(title, (zh ? "未完成。请检查版本和配置。" : "Could not finish. Check the version and configuration.") +
         (backup ? "\n" + backup : "")).catch(() => {});
     } finally {
       clearInterval(timer);

@@ -12,20 +12,26 @@ export async function inspect(agent: Agent, path: string, run: Run, signal: Abor
 
 // A window can disappear before its CLI closes. Keep the operation visible
 // to shutdown until compensation and backup disposal have both finished.
-const pending = new Map<string, Promise<unknown>>();
+const pending = new Map<string, { operation: Promise<unknown>; cleanup: AbortController }>();
 
 export function drainAgentChanges(): Promise<unknown> {
-  return Promise.allSettled(pending.values());
+  return Promise.allSettled(Array.from(pending.values(), change => change.operation));
+}
+
+export function stopAgentCleanup(): void {
+  for (const change of pending.values()) change.cleanup.abort();
 }
 
 export function backupInUse(path: string): boolean {
   return pending.has(path);
 }
 
-export async function changeAgent(...args: Parameters<typeof applyChange>): ReturnType<typeof applyChange> {
-  const backup = args[2];
-  const operation = applyChange(...args);
-  pending.set(backup, operation);
+export async function changeAgent(
+  agent: Agent, path: string, backup: string, action: Action, logout: boolean, run: Run, signal: AbortSignal,
+): ReturnType<typeof applyChange> {
+  const cleanup = new AbortController();
+  const operation = applyChange(agent, path, backup, action, logout, run, signal, cleanup.signal);
+  pending.set(backup, { operation, cleanup });
   try { return await operation; }
   finally { pending.delete(backup); }
 }
@@ -33,7 +39,7 @@ export async function changeAgent(...args: Parameters<typeof applyChange>): Retu
 // Run a compensating remove only after the failed child closed. Never replay
 // a whole snapshot over edits made by the user or by the agent's migrations.
 async function applyChange(
-  agent: Agent, path: string, backup: string, action: Action, logout: boolean, run: Run, signal: AbortSignal,
+  agent: Agent, path: string, backup: string, action: Action, logout: boolean, run: Run, signal: AbortSignal, shutdown: AbortSignal,
 ): Promise<"connected" | "removed" | "revoke" | "manual"> {
   const status = (check: AbortSignal) => inspect(agent, path, run, check);
   const requireState = async (expected: Status, check: AbortSignal): Promise<void> => {
@@ -52,7 +58,7 @@ async function applyChange(
       await run("add", signal);
       await requireState("connected", signal);
     } catch (error) {
-      const cleanup = AbortSignal.timeout(30_000);
+      const cleanup = AbortSignal.any([shutdown, AbortSignal.timeout(30_000)]);
       const after = await status(cleanup);
       if (after === "connected") {
         await run("remove", cleanup);

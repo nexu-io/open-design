@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { lstatSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 export type Agent = "claude" | "codex";
@@ -13,7 +13,14 @@ export function readConfig(path: string): string | undefined {
   const entry = lstatSync(path, { throwIfNoEntry: false });
   if (!entry) return;
   if (!entry.isFile() || entry.nlink !== 1 || entry.size > 16_777_216) throw Error("Unsafe configuration");
-  const bytes = readFileSync(path);
+  const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  let bytes: Buffer;
+  try {
+    const opened = fstatSync(fd);
+    if (entry.dev !== opened.dev || entry.ino !== opened.ino || opened.nlink !== 1 ||
+        opened.size !== entry.size || !opened.isFile()) throw Error("Configuration changed");
+    bytes = readFileSync(fd);
+  } finally { closeSync(fd); }
   const text = bytes.toString();
   if (!bytes.equals(Buffer.from(text))) throw Error("Invalid encoding");
   return text;
