@@ -9,6 +9,7 @@ import type { KernelEffect } from "@open-design/desktop-core";
 import type { DesktopShellRuntime } from "./main.js";
 import { attachDownloads } from "./downloads.js";
 import { attachQuit } from "./quit.js";
+import { cancelMenuNavigation } from "./menu-navigation.js";
 import { confirmLeave } from "./close.js";
 import { flushStore } from "./shutdown.js";
 import { requestLogin } from "./login-action.js";
@@ -25,7 +26,7 @@ const localPage = (message: string): string => "data:text/html;charset=utf-8," +
 
 export async function openAccountWindows(
   root: string, runtime: DesktopShellRuntime,
-  createWindow: (profile: Session, login: () => void) => { win: BrowserWindow; open: () => void },
+  createWindow: (profile: Session, login: () => void, ready: () => boolean) => { win: BrowserWindow; open: () => void },
 ): Promise<void> {
   const file = new SafeJsonFile({
     filePath: join(root, "studio-profiles.json"), schema, currentReaderVersion: 1, currentWriterVersion: 1,
@@ -73,7 +74,7 @@ export async function openAccountWindows(
   }
 
   function create(profile: Session) {
-    const { win, open } = createWindow(profile, login);
+    const { win, open } = createWindow(profile, login, () => !signingIn && idle());
     const downloads = attachDownloads(win, runtime.manifest.storageOrigins);
     const cancel = (): void => signingIn?.abort();
     app.on("before-quit", cancel);
@@ -90,6 +91,7 @@ export async function openAccountWindows(
     });
     function login(): void {
       if (signingIn || !idle() || win.isDestroyed()) return;
+      cancelMenuNavigation(win);
       signingIn = new AbortController();
       fireAndLog(change(signingIn.signal).catch(() => {
         if (!win.isDestroyed() && idle()) dialog.showErrorBox(displayName, zh ?

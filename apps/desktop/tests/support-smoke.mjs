@@ -84,7 +84,7 @@ app.once("browser-window-created", (_, win) => {
     assert.equal(errors.length, 0);
     assert.equal(messages.filter(m => m.type === "warning").length, 1);
     assert.deepEqual(messages.filter(m => m.detail).map(m => m.detail), ["cold", "warm", "mac"].map(id => "https://open-design.ai/studio/project/" + id));
-    const items = Menu.getApplicationMenu().items[0].submenu.items;
+    const items = Menu.getApplicationMenu().items.flatMap(item => item.submenu?.items ?? []);
     const click = label => items.find(i => i.label === label).click();
     const before = requests.length;
     click("Check for updates");

@@ -57,7 +57,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
   app.setAppUserModelId(testBuild ? appId : runtime.manifest.appId);
   const forcedOff = safeMode || runtime.policy.disableHardwareAcceleration;
   if (forcedOff || !hardwareAccelerationEnabled()) app.disableHardwareAcceleration();
-  fireAndLog(app.whenReady().then(() => openAccountWindows(root, runtime, (profile, login) => {
+  fireAndLog(app.whenReady().then(() => openAccountWindows(root, runtime, (profile, login, ready) => {
     const win = new BrowserWindow({
       minWidth: 480, minHeight: 480,
       ...windowChromeOptions(process.platform),
@@ -75,7 +75,8 @@ if (app.isPackaged && args.rejectedFlags.length) {
     });
     const zh = app.getLocale().startsWith("zh");
     attachContextMenu(win, zh, runtime.manifest.storageOrigins);
-    installMenu(login, zh, [preferencesMenu(win, zh, forcedOff), ...supportMenu(win, zh, runtime), ...attachLocalAgents(win, zh, runtime)]);
+    installMenu(win, login, zh, [...supportMenu(win, zh, runtime), ...attachLocalAgents(win, zh, runtime)],
+      ready, [preferencesMenu(win, zh, forcedOff)]);
     const open = attachStudio(win, zh, login, safeMode);
     win.once("ready-to-show", () => {
       // A recovery page can paint after the original renderer has crashed.
