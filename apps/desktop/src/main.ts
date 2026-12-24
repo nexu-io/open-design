@@ -14,6 +14,7 @@ import { createHostInfoCapability } from "./capabilities.js";
 import { CapabilityIpcTransport } from "./ipc-transport.js";
 
 export interface DesktopShellRuntime {
+  readonly dataRootDir: string;
   readonly manifest: DistributionManifest;
   readonly policy: PolicySnapshot;
   readonly appScope: DisposableScope;
@@ -47,7 +48,7 @@ export function bootstrapDesktopShell(
   transport.register(createHostInfoCapability(manifest, () => state.boot.safeModeActive));
 
   const runtime: DesktopShellRuntime = {
-    manifest, policy, appScope, transport, shellStore,
+    dataRootDir: paths.rootDir, manifest, policy, appScope, transport, shellStore,
     dispatch(input) {
       const { deferredCompletion } = state;
       const [next, effects] = dispatchKernel(state, input);

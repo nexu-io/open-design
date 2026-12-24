@@ -2,12 +2,10 @@ import { hardwareAccelerationEnabled, preferencesMenu } from "./preferences.js";
 import { openAccountWindows } from "./account-windows.js";
 import { appId, internalName, displayName } from "./next-identity.js";
 import { attachLinks } from "./deep-links.js";
-import { armStartup } from "./startup.js";
+import { armStartup, configureDesktopPaths } from "./startup.js";
 import { supportMenu } from "./support-menu.js";
 import { attachLocalAgents } from "./local-agents.js";
 import { app, BrowserWindow } from "electron";
-import { join } from "node:path";
-import { mkdirSync } from "node:fs";
 import { fireAndLog, sanitizeProcessArgv } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell, loadDistributionManifest } from "./main.js";
 import { installMenu } from "./menu.js";
@@ -17,12 +15,7 @@ import { attachContextMenu, configureSpelling } from "./context-menu.js";
 import { createWindowState } from "./window-state.js";
 
 const { protocols } = loadDistributionManifest();
-const root = join(app.getPath("userData"), "unified-v1");
-const profileDir = join(root, "profile");
-mkdirSync(profileDir, { recursive: true });
-app.setPath("userData", profileDir);
-if (app.isReady()) throw Error("Session setup ran after ready");
-app.setPath("sessionData", profileDir);
+const root = configureDesktopPaths(app);
 configureSpelling();
 const args = sanitizeProcessArgv(process.argv, protocols);
 if (app.isPackaged && args.rejectedFlags.length) {

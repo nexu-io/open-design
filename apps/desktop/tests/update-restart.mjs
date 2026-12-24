@@ -1,0 +1,18 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import assert from "node:assert/strict";
+import electron from "electron";
+
+const root = realpathSync.native(mkdtempSync(join(tmpdir(), "update-restart-")));
+process.on("exit", () => rmSync(root, { recursive: true, force: true }));
+for (const mode of ["--timeout", "--interleaved", "--prepare", "--install-error", "--upgrade", "--restart"]) {
+  const result = spawnSync(electron, [...process.argv.slice(2), "--user-data-dir=" + root, join(import.meta.dirname, "update-smoke.mjs"), mode], {
+    timeout: 30000, encoding: "utf8", env: { ...process.env, HOME: root, XDG_CONFIG_HOME: root, OD_SMOKE_ROOT: root },
+  });
+  console.log(result.stdout);
+  assert.equal(result.status, 0, result.stderr);
+  const expected = { "--upgrade": "after stop and disposal", "--restart": "SQLite draft restored" };
+  assert.ok(result.stdout.includes(expected[mode] ?? "PASS " + mode));
+}

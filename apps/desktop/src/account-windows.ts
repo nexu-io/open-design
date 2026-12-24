@@ -8,6 +8,7 @@ import { deriveAccountKey, fireAndLog, SafeJsonFile } from "@open-design/desktop
 import type { KernelEffect } from "@open-design/desktop-core";
 import type { DesktopShellRuntime } from "./main.js";
 import { attachDownloads } from "./downloads.js";
+import { attachUpdater } from "./updater.js";
 import { attachQuit } from "./quit.js";
 import { cancelMenuNavigation } from "./menu-navigation.js";
 import { confirmLeave } from "./close.js";
@@ -80,7 +81,7 @@ export async function openAccountWindows(
     app.on("before-quit", cancel);
     win.on("close", cancel);
     win.once("closed", () => app.off("before-quit", cancel));
-    attachQuit(win, runtime, downloads, {
+    const quitForUpdate = attachQuit(win, runtime, downloads, {
       async settle() { cancel(); await committing; },
       resume() {
         if (!win.isDestroyed()) {
@@ -89,6 +90,7 @@ export async function openAccountWindows(
         }
       },
     });
+    attachUpdater(win, runtime, quitForUpdate);
     function login(): void {
       if (signingIn || !idle() || win.isDestroyed()) return;
       cancelMenuNavigation(win);
