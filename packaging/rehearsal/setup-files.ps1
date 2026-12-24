@@ -1,5 +1,7 @@
 param([ValidateSet('install','uninstall')]$Action, [string]$Source)
 $ErrorActionPreference = 'Stop'
+# Do not inherit a PowerShell 7 module path from the caller.
+$env:PSModulePath = Join-Path $PSHOME 'Modules'
 $stage = $PSScriptRoot
 . (Join-Path $stage 'registration.ps1')
 $entries = @($identity.files) + "Uninstall $name.exe"
@@ -8,6 +10,14 @@ function Confirm-Directory($path) {
     $attributes = [IO.File]::GetAttributes($path)
     if (!($attributes -band [IO.FileAttributes]::Directory) -or
         ($attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Unsafe directory' }
+}
+
+function Get-Digest($path) {
+    if ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected link' }
+    $hash = [Security.Cryptography.SHA256]::Create()
+    $stream = [IO.File]::OpenRead($path)
+    try { return [BitConverter]::ToString($hash.ComputeHash($stream)).Replace('-', '') }
+    finally { $stream.Dispose(); $hash.Dispose() }
 }
 
 function Expand-Payload($target) {
@@ -64,7 +74,7 @@ function Uninstall-Beta {
             $path
         }
     }
-    if ((Get-FileHash -LiteralPath $uninstall).Hash -ne (Get-FileHash -LiteralPath $Source).Hash) {
+    if ((Get-Digest $uninstall) -ne (Get-Digest $Source)) {
         throw 'Different installed uninstaller'
     }
     foreach ($path in $files) { if ($path -ine $uninstall) { [IO.File]::Delete($path) } }
