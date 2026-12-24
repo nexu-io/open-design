@@ -36,11 +36,47 @@ const httpsOriginSchema = z
   .url()
   .refine((value) => value.startsWith("https://"), "Origin must use https://");
 
+export const STUDIO_ORIGIN: "https://apps.open-design.ai" = "https://apps.open-design.ai";
+
 export const PrivilegedDocumentRuleSchema: z.ZodType<PrivilegedDocumentRule> = z.strictObject({
-  origin: httpsOriginSchema,
-  pathPrefix: z.string().startsWith("/"),
-  excludedPathPrefixes: z.array(z.string().startsWith("/")),
+  origin: z.literal(STUDIO_ORIGIN),
+  pathPrefix: z.literal("/"),
+  excludedPathPrefixes: z.array(z.string().startsWith("/")).refine((paths) => paths.includes("/auth/")),
 });
+
+// Only the original two-entry bundle has a migration path. Discard its obsolete
+// public-site rule before it reaches policy evaluation, even on an offline boot.
+const oldPublicSiteRule = z.strictObject({
+  origin: z.literal("https://open-design.ai"),
+  pathPrefix: z.literal("/studio/"),
+  excludedPathPrefixes: z.tuple([z.literal("/studio/auth/")]),
+});
+const bundledDocuments = z.union([
+  z.tuple([PrivilegedDocumentRuleSchema]),
+  z.tuple([PrivilegedDocumentRuleSchema, oldPublicSiteRule]).transform(([studio]) => [studio]),
+]);
+
+/** Apply the same ceiling when runtime policy replaces the built-in defaults. */
+export function isPrivilegedStudioDocument(
+  origin: string,
+  pathname: string,
+  rules: readonly PrivilegedDocumentRule[],
+): boolean {
+  if (origin !== STUDIO_ORIGIN || !pathname.startsWith("/") || pathname.startsWith("//")) return false;
+  if (/[\\?#]|%(?:25|2e|2f|5c)/i.test(pathname)) return false;
+  let path: string;
+  try {
+    path = decodeURIComponent(pathname);
+  } catch {
+    return false;
+  }
+  if (path.split("/").some((part) => part === "." || part === "..")) return false;
+  if (rules.length !== 1) return false;
+  const rule = PrivilegedDocumentRuleSchema.safeParse(rules[0]);
+  return rule.success && !rule.data.excludedPathPrefixes.some((prefix) =>
+    path.startsWith(prefix) || (prefix.endsWith("/") && path === prefix.slice(0, -1)),
+  );
+}
 
 export const DistributionManifestSchema: z.ZodType<DistributionManifest> = z.strictObject({
   distributionId: z.string().regex(/^[a-z0-9-]+$/),
@@ -51,7 +87,7 @@ export const DistributionManifestSchema: z.ZodType<DistributionManifest> = z.str
     .string()
     .regex(/^[1-9]\d*\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/, "Unified shell version must be >= 1.0.0"),
   protocols: z.array(z.string().regex(/^[a-z][a-z0-9+.-]*$/)).min(1),
-  privilegedDocuments: z.array(PrivilegedDocumentRuleSchema).min(1),
+  privilegedDocuments: bundledDocuments,
   storageOrigins: z.array(httpsOriginSchema).min(1),
   signing: z.strictObject({
     appleTeamId: z.string().regex(/^[A-Z0-9]{10}$/),

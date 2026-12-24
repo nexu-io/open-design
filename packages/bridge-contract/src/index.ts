@@ -18,7 +18,12 @@ export type {
   WellKnownSubcode,
 } from "./errors.js";
 
-export { DistributionManifestSchema, PrivilegedDocumentRuleSchema } from "./manifest.js";
+export {
+  DistributionManifestSchema,
+  PrivilegedDocumentRuleSchema,
+  STUDIO_ORIGIN,
+  isPrivilegedStudioDocument,
+} from "./manifest.js";
 export type {
   DistributionManifest,
   PrivilegedDocumentRule,
