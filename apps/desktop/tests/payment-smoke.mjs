@@ -55,7 +55,7 @@ app.whenReady().then(async () => {
   const handle = view.setWindowOpenHandler.bind(view);
   const popups = [];
   view.setWindowOpenHandler = callback => handle(details => {
-    const url = details.referrer.url.replace(local, studio);
+    const url = details.referrer.url.replace(new URL(local).origin, origin);
     popups.push(url);
     return callback({ ...details, referrer: { ...details.referrer, url } });
   });
@@ -178,8 +178,53 @@ app.whenReady().then(async () => {
   press(70, "middle");
   await delay(120);
   assert.deepEqual(opened.slice(11), [origin + "/ja/pricing/"]);
+
+  // Use the browser's normal origin-only referrer for cross-origin links.
+  const docs = "https://github.com/nexu-io/openmotion/tree/main/docs";
+  const base = "https://example.org/";
+  await run(`document.head.insertAdjacentHTML("beforeend", '<meta name="referrer" content="strict-origin-when-cross-origin">');
+    const action = document.querySelector("button");
+    link.innerHTML = "<strong>AI reply</strong>";
+    document.body.insertAdjacentHTML("beforeend", "<textarea></textarea>");
+    document.querySelector("textarea").focus();
+    window.unloads = 0;
+    window.onbeforeunload = () => { window.unloads++; return "draft"; };
+    true`);
+  await view.insertText("unsent draft");
+  const expected = [...opened];
+  async function check(label, setup, y, destination) {
+    await run(setup + "; true");
+    if (y) press(y);
+    await delay(130);
+    if (destination) expected.push(destination);
+    assert.deepEqual(opened, expected, label);
+    assert.equal(actualURL(), local);
+    assert.equal(await run("window.unloads"), 0, label);
+    assert.equal(await run("document.querySelector('textarea').value"), "unsent draft");
+  }
+  await check("no click", `window.open("${base}automatic")`);
+  await check("Help Documentation", `link.href="${docs}"; link.rel="noopener noreferrer"`, 70, docs);
+  await check("AI reply in a new tab", `link.rel=""; link.href="${base}reply"`, 70, base + "reply");
+  await check("same tab", `link.target="_self"; link.href="${base}current"`, 70, base + "current");
+  await check("rewritten href", `link.onclick=()=>{link.href="${base}final"}`, 70, base + "final");
+  await check("substitution", `link.onclick=e=>{e.preventDefault();window.open("${base}wrong")}`, 70);
+  await check("synchronous button", `action.onclick=()=>window.open("${base}button","_blank","noreferrer")`, 20, base + "button");
+  await check("one popup per click", `action.onclick=()=>{window.open("${base}first");window.open("${base}second")}`, 20, base + "first");
+  await check("delayed button", `action.onclick=()=>setTimeout(()=>window.open("${base}later"),0)`, 20);
+  await check("child", `frames[0].document.querySelector("button").onclick=frames[0].Function('window.open("${base}child")')`, 115);
+  await check("child borrows button", `action.onclick=()=>frames[1].postMessage("${base}borrow","*")`, 20);
+  await check("POST", `action.onclick=()=>{
+    const form=document.createElement("form"); form.method="post"; form.target="_blank";
+    form.action="${base}post"; form.innerHTML="<input name=x value=y>"; document.body.append(form); form.submit();
+  }`, 20);
+  for (const url of ["http://example.org/", "file:///fixture", "javascript:void(0)", "data:,fixture", "od://fixture",
+    "custom:fixture", "https://127.1/", "https://10.1.1.1/", "https://localhost/", "https://user@example.org/"]) {
+    await check("blocked " + url, `action.onclick=()=>window.open(${JSON.stringify(url)})`, 20);
+  }
+  await check("browser failure", `action.onclick=()=>window.open("${base}?private=fixture&plan=max")`, 20, base + "?private=fixture&plan=max");
+  assert.deepEqual(notices.slice(1), ["Could not open the browser."]);
   server.close();
   win.destroy();
-  console.log("PASS billing links, filtering, deduplication, login and browser failure");
+  console.log("PASS ordinary and billing links, filtering, deduplication, login and browser failure");
   app.exit(0);
 }).catch(error => { console.error(error); app.exit(1); });
