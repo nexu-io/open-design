@@ -52,7 +52,7 @@ function upgrade(t, injection, stop = false) {
   if (result.error) throw result.error;
   const output = result.stdout + result.stderr;
   const backups = readdirSync(programs).filter(name => name.endsWith('.previous')).map(name => join(programs, name));
-  return { dest, original, backups, output, status: result.status };
+  return { dest, original, backups, output, warnings: result.stderr, status: result.status };
 }
 
 const windows = { skip: process.platform !== 'win32' };
@@ -61,6 +61,7 @@ test('Windows PowerShell 5.1 pipeline stop restores the complete previous app', 
     if ($PSVersionTable.PSVersion.ToString() -notlike '5.1.*') { throw 'Expected Windows PowerShell 5.1' }
     $null = $gate.Set()
     Start-Sleep -Seconds 60`, true);
+  assert.equal(r.status, 0, r.output);
   assert.match(r.output, /PipelineStopped/);
   assert.deepEqual(r.backups, []);
   assert.deepEqual(inventory(r.dest), r.original);
@@ -74,8 +75,11 @@ test('Windows rollback conflict and locked staging cleanup preserve recovery pat
   assert.notEqual(r.status, 0);
   assert.equal(r.backups.length, 1, r.output);
   assert.deepEqual(inventory(r.backups[0]), r.original);
+  const staging = r.backups[0].slice(0, -'.previous'.length);
+  assert.equal(readFileSync(join(staging, binary), 'utf8'), 'v2');
+  assert.ok(r.warnings.split(/\r?\n/).some(line => line.includes(staging) && !line.includes(r.backups[0])), r.output);
   assert.equal(readFileSync(join(r.dest, 'occupied'), 'utf8'), 'other');
-  assert.ok(r.output.includes(r.backups[0]), r.output);
+  assert.ok(r.warnings.includes(r.backups[0]), r.output);
 });
 
 const lockOld = "$lock = [IO.File]::OpenRead((Join-Path $previous 'Open Design Beta.exe'))";
@@ -84,7 +88,7 @@ test('Windows locked previous file warns without failing a committed upgrade', w
   assert.equal(readFileSync(join(r.dest, binary), 'utf8'), 'v2');
   assert.equal(r.status, 0, r.output);
   assert.equal(r.backups.length, 1);
-  assert.ok(r.output.includes(r.backups[0]), r.output);
+  assert.ok(r.warnings.includes(r.backups[0]), r.output);
 });
 
 test('Windows retries cleanup until a temporary file handle closes', windows, t => {

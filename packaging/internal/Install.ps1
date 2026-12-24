@@ -55,10 +55,33 @@ function Confirm-Destination([string]$folder) {
         Confirm-Payload $folder $previousFiles
     }
 }
+# A scanner may briefly deny rename or deletion. Keep retries bounded and
+# avoid pipeline-dependent cmdlets while unwinding a stopped pipeline.
+function Invoke-FileChange([scriptblock]$action) {
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
+        try {
+            & $action
+            return
+        } catch {
+            $cause = $_.Exception.GetBaseException()
+            if ($attempt -eq 5 -or ($cause -isnot [IO.IOException] -and
+                $cause -isnot [UnauthorizedAccessException])) { throw }
+            [Threading.Thread]::Sleep(400)
+        }
+    }
+}
+function Remove-InstallerDirectory([string]$folder) {
+    try {
+        Invoke-FileChange { [IO.Directory]::Delete($folder, $true) }
+    } catch {
+        [Console]::Error.WriteLine("警告：未能完成清理，请稍后手动删除 $folder")
+    }
+}
 Confirm-Destination $destination
 Confirm-Payload $payload $manifest
 $stage = Join-Path $programs ('.od-install-' + [Guid]::NewGuid())
 $previous = $stage + '.previous'
+$promoted = $false
 [IO.Directory]::CreateDirectory($stage) | Out-Null
 try {
     Get-ChildItem -LiteralPath $payload -Force | ForEach-Object {
@@ -68,20 +91,23 @@ try {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'files.json') -Destination (Join-Path $stage 'beta-files.json')
     Confirm-Destination $destination
     if (Test-Path -LiteralPath $destination) {
-        [IO.Directory]::Move($destination, $previous)
+        [Console]::WriteLine("升级期间的备份位置：$previous")
+        Invoke-FileChange { [IO.Directory]::Move($destination, $previous) }
     }
-    try {
-        if (Test-Path -LiteralPath $previous) { Confirm-Destination $previous }
-        [IO.Directory]::Move($stage, $destination)
-    } catch {
-        if (Test-Path -LiteralPath $previous) {
-            try { [IO.Directory]::Move($previous, $destination) }
-            catch { throw "请从 $previous 恢复测试版。" }
-        }
-        throw
-    }
-    if (Test-Path -LiteralPath $previous) { [IO.Directory]::Delete($previous, $true) }
+    if (Test-Path -LiteralPath $previous) { Confirm-Destination $previous }
+    Invoke-FileChange { [IO.Directory]::Move($stage, $destination) }
+    $promoted = $true
 } finally {
-    if (Test-Path -LiteralPath $stage) { [IO.Directory]::Delete($stage, $true) }
+    # Ctrl+C can bypass catch. Never delete an uncommitted backup, even if
+    # a different process has occupied the destination during rollback.
+    if (!$promoted -and [IO.Directory]::Exists($previous)) {
+        try {
+            Invoke-FileChange { [IO.Directory]::Move($previous, $destination) }
+        } catch {
+            [Console]::Error.WriteLine("无法自动回滚，请从 $previous 恢复测试版。")
+        }
+    }
+    if ([IO.Directory]::Exists($stage)) { Remove-InstallerDirectory $stage }
+    if ($promoted -and [IO.Directory]::Exists($previous)) { Remove-InstallerDirectory $previous }
 }
 Write-Host "已安装到 $destination"
