@@ -60,17 +60,52 @@ test('fixed rehearsal branch, approved next SHA, read-only, sealed uploads only'
   assert.doesNotMatch(yaml, /: write|pull_request|workflow_dispatch|actions\/cache|GITHUB_ENV/);
 });
 
+const system = '/Library/Keychains/System.keychain';
+const login = '/Users/Test User/Library/Keychains/login.keychain-db';
+const original = '    "' + login + '"\n';
+const submission = '12345678-1234-1234-1234-123456789abc';
+const intermediates = {
+  'DeveloperIDCA.cer': '7AFC9D01A62F03A2DE9637936D4AFE68090D2DE18D03F29C88CFB0B1BA63587F',
+  'DeveloperIDG2CA.cer': 'F16CD3C54C7F83CEA4BF1A3E6A0819C8AAA8E4A1528FD144715F350643D2DF3A',
+};
+
+test('only the Apple PKI Developer ID G1 and G2 public intermediates are bundled', () => {
+  for (const [file, digest] of Object.entries(intermediates)) {
+    const bytes = readFileSync(join(import.meta.dirname, file));
+    const cert = new X509Certificate(bytes);
+    assert.deepEqual(bytes, cert.raw);
+    assert.equal(cert.fingerprint256.replaceAll(':', ''), digest);
+    assert.equal(cert.ca, true);
+    assert.match(cert.issuer, /CN=Apple Root CA/);
+    assert.match(cert.subject, /CN=Developer ID Certification Authority/);
+  }
+});
+
+const mac = root => ({ MAC_SESSION: 'od-mac-' + 'a'.repeat(32), RUNNER_ENVIRONMENT: 'github-hosted', RUNNER_OS: 'macOS',
+  RUNNER_TEMP: root, HOME: '/Users/Test User', APPLE_ID: 'private@example.org', APPLE_TEAM_ID: 'TEAM',
+  APPLE_APP_SPECIFIC_PASSWORD: 'test-app-pass', APPLE_SIGNING_CERTIFICATE_BASE64: 'ZmFrZQ==',
+  APPLE_SIGNING_CERTIFICATE_PASSWORD: 'test-cert-pass' });
+
 for (const outcome of ['Accepted', 'Invalid', 'bad staple', 'bad signature', 'bad spctl', 'wrong identity',
   'no identity', 'two identities', 'wrong final team']) {
   test('Apple tools ' + outcome, t => {
     const root = temp(t);
-    const env = { MAC_SESSION: 'od-mac-' + 'a'.repeat(32), RUNNER_ENVIRONMENT: 'github-hosted', RUNNER_OS: 'macOS', RUNNER_TEMP: root,
-      APPLE_ID: 'fake', APPLE_TEAM_ID: 'TEAM', APPLE_APP_SPECIFIC_PASSWORD: 'fake',
-      APPLE_SIGNING_CERTIFICATE_BASE64: 'ZmFrZQ==', APPLE_SIGNING_CERTIFICATE_PASSWORD: 'fake' };
+    const env = mac(root);
     const calls = [];
+    const lists = [];
+    const imports = [];
     const run = (tool, args, options) => {
       assert.equal(options.env.APPLE_ID, undefined);
+      assert.equal(options.env.HOME, env.HOME);
       calls.push(args[0]);
+      if (args[0] === 'set-keychain-settings')
+        assert.deepEqual(args, ['set-keychain-settings', join(root, env.MAC_SESSION, 'temp.keychain-db')]);
+      if (args[0] === 'list-keychains') {
+        lists.push(args);
+        return { status: 0, stdout: original };
+      }
+      if (args[0] === 'import') imports.push(basename(args[1]));
+      if (args[0] === 'find-certificate') return { status: 0, stdout: '' };
       if (args[0] === 'find-identity') {
         assert.equal(existsSync(join(options.env.TMPDIR, 'developer.p12')), false);
         const team = outcome === 'wrong identity' ? 'OTHER' : 'TEAM';
@@ -82,27 +117,243 @@ for (const outcome of ['Accepted', 'Invalid', 'bad staple', 'bad signature', 'ba
         assert.equal(basename(args[9]), 'jit.plist');
       }
       if (args[0] === '--verify') {
-        assert.deepEqual(args.slice(1, 5), ['--deep', '--strict', '-R', 'anchor apple generic and certificate leaf[subject.OU] = "TEAM"']);
+        assert.deepEqual(args.slice(1, 5), ['--deep', '--strict', '-R', '=anchor apple generic and certificate leaf[subject.OU] = "TEAM"']);
         if (outcome === 'wrong final team' && calls.includes('stapler')) return { status: 1 };
       }
-      if (args[0] === '--assess' && outcome === 'bad spctl') return { status: 1 };
-      if (args[0] === 'notarytool') return { status: 0, stdout: JSON.stringify({ status: outcome === 'Invalid' ? outcome : 'Accepted' }) };
+      if (args[0] === '-c') assert.deepEqual(args.slice(1, 4), ['-k', '--sequesterRsrc', '--keepParent']);
+      if (args[0] === '--assess' && outcome === 'bad spctl') return { status: 1, stderr: 'assessment rejected' };
+      if (args[0] === 'notarytool') {
+        if (args[1] === 'log') {
+          assert.equal(args[2], submission);
+          return { status: 0, stdout: JSON.stringify({ issues: [{ path: 'Beta.app', message: 'Missing timestamp' }],
+            private: 'unfiltered metadata' }) };
+        }
+        assert.ok(args.includes('--no-s3-acceleration'));
+        return { status: 0, stdout: JSON.stringify({ id: submission, status: outcome === 'Invalid' ? outcome : 'Accepted' }) };
+      }
       if ((args[1] === 'validate' && outcome === 'bad staple') || (args[0] === '--verify' && outcome === 'bad signature'))
-        return { status: 1, stderr: 'private diagnostic' };
+        return { status: 1, stderr: 'invalid ticket or signature' };
       return { status: 0 };
     };
     const invoke = () => notarize('Beta.app', 'beta.zip', env, run, (app, sign) => sign(app));
     if (outcome === 'Accepted') {
       invoke();
-      assert.deepEqual(calls.slice(-7), ['notarytool', 'stapler', 'stapler', '--verify', '--assess', '-c', 'delete-keychain']);
+      assert.equal(calls.filter(arg => arg === '--verify').length, 2);
+      assert.ok(!calls.includes('15'));
+      assert.deepEqual(calls.slice(-8), ['notarytool', 'stapler', 'stapler', '--verify', '--assess', '-c', 'list-keychains', 'delete-keychain']);
     } else {
-      assert.throws(invoke, /failed|rejected|Unexpected Developer ID/);
+      const expected = {
+        Invalid: new RegExp('rejected: Invalid, submission ' + submission + ' Beta.app Missing timestamp$'),
+        'bad signature': /codesign failed \(exit 1\): invalid ticket or signature/,
+        'bad staple': /stapler failed \(exit 1\): invalid ticket or signature/,
+        'bad spctl': /spctl failed \(exit 1\): assessment rejected/,
+      };
+      assert.throws(invoke, expected[outcome] ?? /failed|Unexpected Developer ID/);
       assert.ok(calls.filter(arg => arg === '-c').length < 2);
     }
+    assert.deepEqual(calls.slice(0, 4), ['list-keychains', 'create-keychain', 'set-keychain-settings', 'unlock-keychain']);
+    assert.deepEqual(imports, ['developer.p12', ...Object.keys(intermediates)]);
+    assert.ok(calls.lastIndexOf('import') < calls.indexOf('list-keychains', 1));
+    assert.ok(calls.indexOf('list-keychains', 1) < calls.indexOf('find-identity'));
+    assert.deepEqual(lists, [
+      ['list-keychains', '-d', 'user'],
+      ['list-keychains', '-d', 'user', '-s', join(root, env.MAC_SESSION, 'temp.keychain-db'), login, system],
+      ['list-keychains', '-d', 'user', '-s', login],
+    ]);
     assert.equal(calls.at(-1), 'delete-keychain');
     assert.deepEqual(readdirSync(root), []);
   });
 }
+
+function fakeApple(override) {
+  return (tool, args, options) => {
+    const result = override(tool, args, options);
+    if (result) return result;
+    if (args[0] === 'list-keychains') return { status: 0, stdout: original };
+    if (args[0] === 'find-identity') return { status: 0, stdout: 'A'.repeat(40) + ' "Developer ID Application: Fake (TEAM)"' };
+    if (args[0] === 'notarytool') return { status: 0, stdout: JSON.stringify({ status: 'Accepted', id: submission }) };
+    return { status: 0, stdout: '' };
+  };
+}
+
+test('first codesign failure retains the reason, scrubs stderr and restores the exact search list', t => {
+  const env = mac(temp(t));
+  const lists = [];
+  let generated;
+  const run = fakeApple((tool, args) => {
+    if (args[0] === 'create-keychain') generated = args[2];
+    if (args[0] === 'list-keychains') {
+      lists.push(args);
+      return { status: 0, stdout: original + '    "' + system + '"\n' };
+    }
+    if (tool === '/usr/bin/codesign') return { status: 1, stderr: [
+      'unable to build chain to self-signed root', 'errSecInternalComponent', env.APPLE_ID,
+      env.APPLE_SIGNING_CERTIFICATE_PASSWORD, env.APPLE_APP_SPECIFIC_PASSWORD, generated,
+      env.APPLE_SIGNING_CERTIFICATE_BASE64, 'someone@example.org', 'Bearer sensitive',
+      'Developer ID Application: Private Name (TEAM)', '-----BEGIN CERTIFICATE-----', 'secretpart', '-----END CERTIFICATE-----',
+      'https://example.org/signed-link', 'a useful message '.repeat(250), 'end marker',
+    ].join('\n') };
+  });
+  assert.throws(() => notarize('Beta.app', 'beta.zip', env, run, (app, sign) => sign(app)), error => {
+    assert.match(error.message, /codesign failed \(exit 1\): unable to build chain to self-signed root errSecInternalComponent/);
+    assert.doesNotMatch(error.message, /example|test-app|test-cert|ZmFrZQ|sensitive|Private Name|CERTIFICATE|secretpart|signed-link|end marker/);
+    assert.ok(!error.message.includes(generated) && error.message.length < 1650);
+    return true;
+  });
+  assert.deepEqual(lists[1].slice(5), [login, system]);
+  assert.deepEqual(lists.at(-1), ['list-keychains', '-d', 'user', '-s', login, system]);
+  assert.deepEqual(readdirSync(env.RUNNER_TEMP), []);
+});
+
+for (const failure of ['import', 'submit', 'log']) {
+  test('no arguments or raw diagnostics from ' + failure, t => {
+    const env = mac(temp(t));
+    const run = fakeApple((tool, args) => {
+      if (args[0] === failure || args[1] === failure) {
+        return { status: 12, stdout: 'confidential', stderr: args.join(' ') + ' confidential' };
+      }
+      if (args[1] === 'submit') return { status: 1, stdout: JSON.stringify({ status: 'Invalid', id: submission }) };
+    });
+    const expected = failure === 'log' ? 'Notarization rejected: Invalid, submission ' + submission + ' (notarytool failed (exit 12))'
+      : failure === 'import' ? 'security failed (exit 12)' : 'notarytool failed (exit 12): [redacted]';
+    assert.throws(() => notarize('Beta.app', 'beta.zip', env, run, (app, sign) => sign(app)), { message: expected });
+    assert.deepEqual(readdirSync(env.RUNNER_TEMP), []);
+  });
+}
+
+for (const marker of ['abortedUpload', 'deadlineExceeded', 'ECONNRESET', 'ETIMEDOUT', 'network connection was lost']) {
+  test('retry transient upload failures only, then accept: ' + marker, t => {
+    const env = mac(temp(t));
+    const waits = [];
+    let attempts = 0;
+    const run = fakeApple((tool, args) => {
+      if (tool === '/bin/sleep') waits.push(args);
+      if (args[1] !== 'submit') return;
+      assert.ok(args.includes('--no-s3-acceleration'));
+      if (++attempts === 1) return { status: 1, stderr: marker };
+      if (attempts === 2) return { status: 1, stdout: marker };
+    });
+    notarize('Beta.app', 'beta.zip', env, run, (app, sign) => sign(app));
+    assert.equal(attempts, 3);
+    assert.deepEqual(waits, [['15'], ['15']]);
+  });
+}
+
+for (const [reason, limit] of [['abortedUpload', 3], ['HTTP status code: 401', 1], ['Agreement required', 1]]) {
+  test('bound notary retries and sanitize non-JSON errors: ' + reason, t => {
+    const env = mac(temp(t));
+    const waits = [];
+    let attempts = 0;
+    const run = fakeApple((tool, args) => {
+      if (tool === '/bin/sleep') waits.push(args);
+      if (args[1] !== 'submit') return;
+      attempts++;
+      const message = reason.includes('401') ? reason + '. Incorrect Apple ID or password.' : reason;
+      const output = [message, args.join(' '), env.APPLE_ID, env.APPLE_APP_SPECIFIC_PASSWORD,
+        'https://example.org/signed-link', 'Bearer sensitive'].join('\n');
+      return reason === 'Agreement required' ? { status: 1, stdout: output } : { status: 1, stderr: output };
+    });
+    assert.throws(() => notarize('Beta.app', 'beta.zip', env, run, (app, sign) => sign(app)), error => {
+      assert.ok(error.message.includes(reason));
+      assert.doesNotMatch(error.message, /--apple-id|--password|--team-id|example|test-app|signed-link|sensitive/);
+      return true;
+    });
+    assert.equal(attempts, limit);
+    assert.deepEqual(waits, Array(limit - 1).fill(['15']));
+    assert.deepEqual(readdirSync(env.RUNNER_TEMP), []);
+  });
+}
+
+test('a rejected submission is never resubmitted even with a transient warning', t => {
+  const env = mac(temp(t));
+  const calls = [];
+  const run = fakeApple((tool, args) => {
+    if (args[0] !== 'notarytool') return;
+    calls.push(args[1]);
+    if (args[1] === 'submit') return { status: 1, stdout: JSON.stringify({ status: 'Invalid', id: submission }), stderr: 'ETIMEDOUT' };
+    return { status: 0, stdout: '{"issues":[]}' };
+  });
+  assert.throws(() => notarize('Beta.app', 'beta.zip', env, run, (app, sign) => sign(app)), /Notarization rejected: Invalid/);
+  assert.deepEqual(calls, ['submit', 'log']);
+});
+
+test('stapler preserves stdout errors alongside stderr after the last ticket retry', t => {
+  const env = mac(temp(t));
+  const waits = [];
+  let attempts = 0;
+  const run = fakeApple((tool, args) => {
+    if (tool === '/bin/sleep') waits.push(args);
+    if (args[1] !== 'staple') return;
+    attempts++;
+    return { status: 65, stderr: 'warning\n' + env.APPLE_ID, stdout: 'Record not found. Error 65.\n' + env.APPLE_APP_SPECIFIC_PASSWORD };
+  });
+  assert.throws(() => notarize('Beta.app', 'beta.zip', env, run, (app, sign) => sign(app)), {
+    message: 'stapler failed (exit 65): warning [redacted] Record not found. Error 65. [redacted]',
+  });
+  assert.equal(attempts, 7);
+  assert.deepEqual(waits, Array(6).fill(['15']));
+  assert.deepEqual(readdirSync(env.RUNNER_TEMP), []);
+});
+
+test('a cancelled tool restores an initially empty search list and removes the session', t => {
+  const env = mac(temp(t));
+  const calls = [];
+  const run = fakeApple((tool, args) => {
+    calls.push(args);
+    if (args[0] === 'list-keychains') return { status: 0, stdout: '' };
+    if (args[0] === 'create-keychain') assert.equal(readFileSync(join(env.RUNNER_TEMP, env.MAC_SESSION, 'search-list.txt'), 'utf8'), '');
+    if (args[0] === '--force') return { status: null, signal: 'SIGTERM' };
+  });
+  assert.throws(() => notarize('Beta.app', 'beta.zip', { ...env, RUNNER_ENVIRONMENT: 'self-hosted' }, run), /hosted macOS/);
+  assert.deepEqual(calls, []);
+  assert.throws(() => notarize('Beta.app', 'beta.zip', env, run, (app, sign) => sign(app)), /codesign failed/);
+  assert.deepEqual(calls.at(-2), ['list-keychains', '-d', 'user', '-s']);
+  assert.equal(calls.at(-1)[0], 'delete-keychain');
+  assert.deepEqual(readdirSync(env.RUNNER_TEMP), []);
+});
+
+test('a failed restore keeps the private snapshot for the separate cleanup retry', t => {
+  const env = mac(temp(t));
+  const dir = join(env.RUNNER_TEMP, env.MAC_SESSION);
+  const run = fakeApple((tool, args) => {
+    if (args[0] === 'list-keychains' && args[4] === login) return { status: 2, stderr: 'confidential' };
+    if (args[0] === 'import') return { status: 1 };
+  });
+  assert.throws(() => notarize('Beta.app', 'beta.zip', env, run), { message: 'security failed (exit 2)' });
+  assert.deepEqual(readdirSync(dir), ['search-list.txt']);
+  const restored = [];
+  cleanup(env, fakeApple((tool, args) => { restored.push(args); }));
+  assert.deepEqual(restored, [['list-keychains', '-d', 'user', '-s', login]]);
+  assert.deepEqual(readdirSync(env.RUNNER_TEMP), []);
+});
+
+test('avoid duplicate imports, sign unmarked Mach-O and Helper apps before parent, retry ticket propagation', t => {
+  const root = temp(t);
+  const env = mac(root);
+  const app = join(root, 'Beta.app');
+  const helper = join(app, 'Contents/Frameworks/Test Helper.app');
+  const resources = join(app, 'Contents/Resources');
+  const native = join(resources, 'native');
+  mkdirSync(helper, { recursive: true });
+  mkdirSync(resources, { recursive: true });
+  writeFileSync(native, Buffer.from('cffaedfe', 'hex'), { mode: 0o600 });
+  const imports = [];
+  const signatures = [];
+  let attempts = 0, waits = 0;
+  const run = fakeApple((tool, args) => {
+    if (args[0] === 'find-certificate') return { status: 0, stdout: 'SHA-256 hash: ' + intermediates['DeveloperIDG2CA.cer'] + '\n' };
+    if (args[0] === 'import') imports.push(basename(args[1]));
+    if (tool === '/usr/bin/file') return { status: 0, stdout: 'Mach-O 64-bit bundle arm64' };
+    if (args[0] === '--force') signatures.push([args.at(-1), args.includes('--entitlements')]);
+    if (args[1] === 'staple') return { status: ++attempts < 7 ? 1 : 0 };
+    if (tool === '/bin/sleep') waits++;
+  });
+  notarize(app, 'beta.zip', env, run);
+  assert.deepEqual(imports, ['developer.p12', 'DeveloperIDCA.cer']);
+  assert.deepEqual(signatures, [[native, false], [helper, true], [app, true]]);
+  assert.equal(attempts, 7);
+  assert.equal(waits, 6);
+});
 
 const windows = root => ({ RUNNER_ENVIRONMENT: 'github-hosted', RUNNER_OS: 'Windows', RUNNER_TEMP: root,
   SESSION: 'od-sign-' + 'a'.repeat(32), CERTUM_EMAIL: 'fake', CERTUM_OTP: 'fake', COMPILER: 'makensis', SIGNTOOL: 'verify' });
@@ -200,20 +451,22 @@ test('nested helpers and frameworks retain the supplied signer inside out', t =>
   assert.deepEqual(calls, [helper, framework, app]);
 });
 
-test('independent Mac cleanup removes an interrupted import', t => {
+test('independent Mac cleanup restores the interrupted session before disposing of credentials', t => {
   const root = temp(t);
-  const env = { MAC_SESSION: 'od-mac-' + 'b'.repeat(32), RUNNER_TEMP: root };
+  const { MAC_SESSION, RUNNER_TEMP, RUNNER_ENVIRONMENT, RUNNER_OS, HOME } = mac(root);
+  const env = { MAC_SESSION, RUNNER_TEMP, RUNNER_ENVIRONMENT, RUNNER_OS, HOME };
   const dir = join(root, env.MAC_SESSION);
   mkdirSync(dir);
   for (const name of ['developer.p12', 'temp.keychain-db']) writeFileSync(join(dir, name), 'fake');
-  let called = false;
+  writeFileSync(join(dir, 'search-list.txt'), original + '  "' + system + '"\n');
+  const called = [];
+  assert.throws(() => cleanup({ ...env, RUNNER_ENVIRONMENT: 'self-hosted' }, fakeApple(() => {})), /hosted macOS/);
   cleanup(env, (tool, args) => {
     assert.equal(tool, '/usr/bin/security');
-    assert.deepEqual(args, ['delete-keychain', join(dir, 'temp.keychain-db')]);
-    called = true;
+    called.push(args);
     return { status: 0 };
   });
-  assert.ok(called);
+  assert.deepEqual(called, [['list-keychains', '-d', 'user', '-s', login, system], ['delete-keychain', join(dir, 'temp.keychain-db')]]);
   assert.deepEqual(readdirSync(root), []);
   assert.throws(() => cleanup({ ...env, MAC_SESSION: '..' }), /Invalid Mac session/);
 });
