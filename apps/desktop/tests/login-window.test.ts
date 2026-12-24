@@ -47,6 +47,7 @@ const amr = "https://amr-api.open-design.ai/api/";
 const github = "https://github.com/";
 const challenge = "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/turnstile";
 const google = "https://accounts.google.com/o/oauth2/v2/auth";
+const apple = "https://appleid.apple.com/auth/authorize";
 const marker = "private-fixture";
 const cookie = { name: "om_session", value: marker, httpOnly: true, secure: true, path: "/studio" };
 
@@ -64,7 +65,7 @@ it("allows login documents, GitHub 2FA and framed Turnstile only in their intend
     "https://open-design.ai.evil.test/cloud/login", "https://user@github.com/login", "https://github.com:444/login",
     "https://github.com.evil.test/login", github + "other/repo", studio + "project", studio + "auth/desktop/start",
     cloud + "login%2fadmin", cloud + "settings", amr + "authz", amr + "v1/auth/providers",
-    "https://github.githubassets.com/login", "https://appleid.apple.com/auth/authorize", "not a URL"]) {
+    "https://github.githubassets.com/login", "https://appleid.apple.com/account", "not a URL"]) {
     assert.equal(loginDestination(url), "deny", url);
   }
   assert.ok(allowLoginResource(amr + "v1/auth/providers"));
@@ -74,7 +75,7 @@ it("allows login documents, GitHub 2FA and framed Turnstile only in their intend
   assert.ok(!allowLoginResource("https://other.test/collect"));
 });
 
-function start() {
+function start(zh = false) {
   const messages: string[] = [];
   const cookies = [{ ...cookie }];
   let cleared = false, calls = 0;
@@ -110,7 +111,7 @@ function start() {
   };
   const parent = { isDestroyed: () => false };
   const controller = new AbortController();
-  const attempt = requestLogin(parent, false, controller.signal);
+  const attempt = requestLogin(parent, zh, controller.signal);
   const child = session.child;
   const view = child.webContents;
   const blocked = (event: string, url: string, isMainFrame = true) => {
@@ -126,6 +127,34 @@ function start() {
   return { pending, attempt, child, parent, controller, view, messages, identity, cookies, blocked, finish,
     cleared: () => cleared, calls: () => calls };
 }
+
+it("denies login documents in subframes and ambiguous resource paths before URL normalization", async () => {
+  const a = start();
+  const check = (resourceType: string, url: string, cancel: boolean) => {
+    let result;
+    a.pending.webRequest.check({ resourceType, url }, decision => { result = decision.cancel; });
+    assert.equal(result, cancel, url);
+  };
+  for (const url of [cloud + "login", studio + "auth/login", amr + "auth/oauth2/authorize",
+    github + "login", github + "session", google, apple, "https://challenges.cloudflare.com/turnstile/v0/api.js"]) {
+    assert.equal(loginDestination(url, false), "deny", url);
+    assert.ok(a.blocked("will-frame-navigate", url, false));
+    assert.ok(a.blocked("will-redirect", url, false));
+    check("subFrame", url, true);
+  }
+  check("subFrame", challenge, false);
+  for (const base of [cloud, amr + "auth/"]) {
+    for (const suffix of ["login%2fadmin", "x%5Cy", "x\\y", "x//y", "x/%2e/login", "x/%2E%2e/login", "x%252fy"]) {
+      assert.ok(!allowLoginResource(base + suffix), base + suffix);
+      check("xhr", base + suffix, true);
+    }
+    check("xhr", base + "login?redirect=%2fcloud%2flogin", false);
+    check("script", base + "assets/valid%20name.js", false);
+  }
+  a.child.destroy();
+  await a.attempt;
+  assert.deepEqual(a.messages, []);
+});
 
 it("keeps the editor intact, denies privileges, popups and external redirects, and cancels on close", async () => {
   const a = start();
@@ -173,6 +202,113 @@ it("blocks Google, explains email sign-in and restores the login form", async ()
   assert.equal(await a.attempt, undefined);
   assert.equal(a.child.closed, true);
   assert.equal(a.messages.length, 1);
+});
+
+it("blocks Apple authorization with same-email guidance for links, redirects and popups", async () => {
+  for (const event of ["will-frame-navigate", "will-redirect", "popup"]) {
+    const a = start(event === "popup");
+    const url = apple + "?state=" + marker;
+    if (event === "popup") assert.equal(a.child.open({ url }).action, "deny");
+    else assert.ok(a.blocked(event, url));
+    await tick();
+    assert.equal(a.messages.length, 1);
+    assert.match(a.messages[0], /same Apple email|Apple 用户请输入同一个邮箱/);
+    assert.deepEqual(a.child.urls, [studio + "auth/login", studio + "auth/login"]);
+    assert.ok(!allowLoginResource(url));
+    a.child.destroy();
+    await a.attempt;
+  }
+});
+
+it("waits for a delayed provider dialog to close before showing a timeout", async t => {
+  let timeout: AbortController;
+  t.mock.method(AbortSignal, "timeout", () => timeout.signal);
+  for (const provider of [google, apple]) {
+    timeout = new AbortController();
+    const a = start();
+    const closing = Promise.withResolvers<{ response: number }>();
+    const prompts: string[] = [];
+    dialog.showMessageBox = async (_, options) => {
+      prompts.push(options.message);
+      return prompts.length === 1 ? closing.promise : { response: 1 };
+    };
+    assert.ok(a.blocked("will-frame-navigate", provider));
+    assert.ok(a.blocked("will-frame-navigate", provider));
+    timeout.abort();
+    await tick();
+    await tick();
+    assert.ok(a.child.closed);
+    assert.equal(prompts.length, 1);
+    closing.resolve({ response: 0 });
+    assert.equal(await a.attempt, undefined);
+    assert.equal(prompts.length, 2);
+    assert.match(prompts[1], /timed out/);
+    assert.deepEqual(a.child.urls, [studio + "auth/login"]);
+  }
+});
+
+it("gives each Cloud sign-in document a fresh deadline after a slow first hop", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const route of ["login", "register", "forgot-password"]) {
+    const a = start();
+    t.mock.timers.tick(25_000);
+    await tick();
+    assert.ok(!a.child.closed);
+    a.view.emit("did-navigate", {}, cloud + "login", 200);
+    t.mock.timers.tick(18_000);
+    a.view.emit("did-navigate", {}, cloud + route + "/?step=1", 200);
+    t.mock.timers.tick(19_999);
+    await tick();
+    assert.ok(!a.child.closed);
+    t.mock.timers.tick(1);
+    assert.equal(await a.attempt, undefined);
+    assert.match(a.messages[0], /security check/);
+  }
+});
+
+it("times out a new in-page challenge but leaves reused verification alone", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const route of ["login", "register", "forgot-password"]) {
+    const a = start();
+    a.view.emit("did-navigate", {}, cloud + "login", 200);
+    a.pending.webRequest.completed({ resourceType: "subFrame", statusCode: 200 });
+    a.view.emit("did-navigate-in-page", {}, cloud + route + "?step=2", true);
+    t.mock.timers.tick(25_000);
+    await tick();
+    assert.ok(!a.child.closed);
+    const request = route === "register"
+      ? { resourceType: "script", url: "https://challenges.cloudflare.com/turnstile/v0/api.js" }
+      : { resourceType: "subFrame", url: challenge };
+    a.pending.webRequest.check(request, ({ cancel }) => assert.ok(!cancel));
+    t.mock.timers.tick(19_999);
+    await tick();
+    assert.ok(!a.child.closed);
+    t.mock.timers.tick(1);
+    assert.equal(await a.attempt, undefined);
+    assert.match(a.messages[0], /security check/);
+  }
+});
+
+it("disarms the challenge before slow outbound navigation and ignores late challenge failures", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const kind of ["will-frame-navigate", "will-redirect", "popup", "request", "in-page", "document"]) {
+    const a = start();
+    a.view.emit("did-navigate", {}, cloud + "login", 200);
+    t.mock.timers.tick(19_000);
+    const url = kind === "will-redirect" ? amr + "auth/oauth2/authorize" : github + "login";
+    if (kind === "popup") a.child.open({ url });
+    else if (kind === "request") a.pending.webRequest.check({ resourceType: "mainFrame", url }, ({ cancel }) => assert.ok(!cancel));
+    else if (kind === "in-page") a.view.emit("did-navigate-in-page", {}, cloud + "verify-email", true);
+    else if (kind === "document") a.view.emit("did-navigate", {}, cloud + "verify-email", 200);
+    else assert.ok(!a.blocked(kind, url));
+    a.pending.webRequest.error({ resourceType: "script", error: "net::ERR_FAILED" });
+    t.mock.timers.tick(25_000);
+    await tick();
+    assert.ok(!a.child.closed, kind);
+    a.child.destroy();
+    await a.attempt;
+    assert.deepEqual(a.messages, []);
+  }
 });
 
 it("offers a retry for a missing or failed challenge without timing out a loaded widget", async t => {
@@ -258,7 +394,7 @@ it("never forwards page logs, URL parameters, cookie values or raw errors to dia
 
 it("closes a timed-out login before a single retry prompt, even when the browser dialog closes late", async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const timeout = new AbortController();
+  let timeout = new AbortController();
   t.mock.method(AbortSignal, "timeout", () => timeout.signal);
   const a = start();
   t.mock.timers.tick(3000);
@@ -269,8 +405,7 @@ it("closes a timed-out login before a single retry prompt, even when the browser
   assert.equal(a.messages.length, 1);
   assert.match(a.messages[0], /timed out/);
 
-  const second = new AbortController();
-  t.mock.method(AbortSignal, "timeout", () => second.signal);
+  timeout = new AbortController();
   const opened = Promise.withResolvers<void>();
   shell.openExternal = async () => { opened.resolve(); };
   const closing = Promise.withResolvers<{ response: number }>();
@@ -283,7 +418,7 @@ it("closes a timed-out login before a single retry prompt, even when the browser
   await opened.promise;
   t.mock.timers.tick(3000);
   assert.equal(prompts.length, 1);
-  second.abort();
+  timeout.abort();
   await tick();
   assert.equal(prompts.length, 1);
   closing.resolve({ response: 1 });

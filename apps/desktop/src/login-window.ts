@@ -8,17 +8,28 @@ export class ChallengeError extends Error {}
 export class LoginCancelled extends Error {}
 export class GatewayError extends Error {}
 
-type Destination = "login" | "callback" | "studio" | "google" | "deny";
+type Destination = "login" | "callback" | "studio" | "google" | "apple" | "deny";
+
+// URL parsing normalizes backslashes and encoded dot segments. Inspect the
+// original path first. OAuth query values may legitimately contain escapes.
+function ambiguousPath(raw: string): boolean {
+  const address = raw.split(/[?#]/, 1)[0]!;
+  return !/^https:\/\//i.test(address) || /\\|\/\/|%(?:25)*(?:2f|5c|2e)/i.test(address.slice(8));
+}
 
 export function loginDestination(raw: string, main = true): Destination {
   const url = URL.parse(raw);
   if (!url || url.protocol !== "https:" || url.username || url.password || url.port) return "deny";
   const path = url.pathname;
-  if (/%|\\|\/\//.test(path)) return "deny";
+  if (ambiguousPath(raw) || path.includes("%")) return "deny";
+  if (!main) {
+    return url.hostname === "challenges.cloudflare.com" && path.startsWith("/cdn-cgi/challenge-platform/")
+      ? "login" : "deny";
+  }
   switch (url.hostname) {
     case "open-design.ai":
-      if (/^\/studio\/?$/.test(path) && main) return "studio";
-      if (/^\/studio\/auth\/callback\/?$/.test(path) && main) return "callback";
+      if (/^\/studio\/?$/.test(path)) return "studio";
+      if (/^\/studio\/auth\/callback\/?$/.test(path)) return "callback";
       if (/^\/studio\/auth\/login\/?$/.test(path) ||
           /^\/cloud\/(login|register|verify-email|forgot-password|reset-password(?:\/[\w-]+)?)\/?$/.test(path)) return "login";
       break;
@@ -30,10 +41,9 @@ export function loginDestination(raw: string, main = true): Destination {
           /^\/(login|sessions)\/(two-factor|verified-device|trusted-device|passkey|webauthn)(\/[\w-]+)*\/?$/.test(path)) return "login";
       break;
     case "accounts.google.com":
-      if (main) return "google";
-      break;
-    case "challenges.cloudflare.com":
-      if (!main && path.startsWith("/cdn-cgi/challenge-platform/")) return "login";
+      return "google";
+    case "appleid.apple.com":
+      if (path === "/auth/authorize") return "apple";
       break;
   }
   return "deny";
@@ -43,6 +53,7 @@ export function loginDestination(raw: string, main = true): Destination {
 export function allowLoginResource(raw: string): boolean {
   const url = URL.parse(raw);
   if (!url || url.protocol !== "https:" || url.username || url.password || url.port) return false;
+  if ((url.hostname === "open-design.ai" || url.hostname === "amr-api.open-design.ai") && ambiguousPath(raw)) return false;
   switch (url.hostname) {
     case "open-design.ai":
       return url.pathname.startsWith("/cloud/") || /^\/studio\/auth\/(login|callback|me|session)\/?$/.test(url.pathname);
@@ -94,7 +105,8 @@ export async function signInWindow(
   const start = "https://open-design.ai/studio/auth/login";
   let callback = false;
   let domain = "open-design.ai";
-  let explaining = false;
+  let explanation: Promise<void> | undefined;
+  let challengePage = false;
   let challengeTimer: NodeJS.Timeout | undefined;
   const challengeFailed = () => result.reject(new ChallengeError());
   function stopChallengeTimer(): void {
@@ -102,43 +114,53 @@ export async function signInWindow(
     challengeTimer = undefined;
   }
 
+  function leaveChallengePage(): void {
+    challengePage = false;
+    stopChallengeTimer();
+  }
+  function watchChallenge(): void {
+    if (challengePage) challengeTimer ??= setTimeout(challengeFailed, 20_000);
+  }
   function load(url: string): void {
     if (win.isDestroyed()) return;
-    if (url === start) challengeTimer ??= setTimeout(challengeFailed, 20_000);
+    leaveChallengePage();
     void win.loadURL(url).catch(error => {
       // A newer navigation or a blocked redirect can interrupt loadURL.
       if (error?.errno !== -3) fail();
     });
   }
-  function explainGoogle(): void {
-    if (explaining) return;
-    explaining = true;
-    stopChallengeTimer();
-    void dialog.showMessageBox(win, {
+  function explainEmail(target: "google" | "apple"): void {
+    if (explanation) return;
+    leaveChallengePage();
+    const provider = target === "google" ? "Google" : "Apple";
+    explanation = dialog.showMessageBox(win, {
       type: "info", signal, buttons: [zh ? "知道了" : "OK"],
-      message: zh ? "Google 用户请输入同一个邮箱，收验证码设一个密码，就能进原来的账号。" :
-        "Use the same Google email address, verify the code we send you and set a password to access your existing account.",
+      message: zh ? `${provider} 用户请输入同一个邮箱，收验证码设一个密码，就能进原来的账号。` :
+        `Use the same ${provider} email address, verify the code we send you and set a password to access your existing account.`,
       detail: zh ? "已经设过密码的用户直接输入密码即可。" : "If you already have a password, enter it directly.",
     }).then(() => {
-      explaining = false;
       // The provider button can leave the page waiting for a redirect.
       if (!signal.aborted) load(start);
-    }).catch(fail);
+    }).catch(fail).finally(() => { explanation = undefined; });
   }
   function blocked(target: Destination): boolean {
-    return target === "deny" || target === "google" || (target === "studio" && !callback);
+    return target === "deny" || target === "google" || target === "apple" || (target === "studio" && !callback);
   }
   function guard(event: Electron.Event<{ url: string; isMainFrame: boolean }>, redirect: boolean): void {
     const target = loginDestination(event.url, event.isMainFrame);
     if (blocked(target)) {
       event.preventDefault();
-      if (target === "google") explainGoogle();
+      if (target === "google" || target === "apple") explainEmail(target);
       else if (redirect && event.isMainFrame) fail();
       return;
     }
-    if (event.isMainFrame && target !== "studio") callback = target === "callback";
+    if (event.isMainFrame) {
+      leaveChallengePage();
+      if (target !== "studio") callback = target === "callback";
+    } else watchChallenge();
   }
-  function arrived(url: string): void {
+  function arrived(url: string, inPage = false): void {
+    leaveChallengePage();
     const target = loginDestination(url);
     if (target === "studio" && callback) {
       void readCookie().then(result.resolve, fail);
@@ -146,7 +168,12 @@ export async function signInWindow(
     }
     if (target !== "login" && target !== "callback") return fail();
     callback = target === "callback";
-    domain = new URL(url).hostname;
+    const page = new URL(url);
+    domain = page.hostname;
+    challengePage = domain === "open-design.ai" && /^\/cloud\/(login|register|forgot-password)\/?$/.test(page.pathname);
+    // A history update can reuse a completed widget. Only start a fresh
+    // in-page deadline when a new Turnstile script or frame actually loads.
+    if (!inPage) watchChallenge();
     win.setTitle(title(domain));
   }
 
@@ -156,20 +183,24 @@ export async function signInWindow(
     // A 401 during Cloudflare's optional private access token probe is normal.
     const challenge = { urls: ["https://challenges.cloudflare.com/*"] };
     pending.webRequest.onCompleted(challenge, ({ resourceType, statusCode }) => {
-      if (explaining) return;
+      if (!challengePage) return;
       if (resourceType === "subFrame" && statusCode >= 200 && statusCode < 300) stopChallengeTimer();
       if (statusCode >= 400 && (resourceType === "script" || resourceType === "subFrame" ||
           (resourceType === "xhr" && statusCode !== 401))) challengeFailed();
     });
     pending.webRequest.onErrorOccurred(challenge, ({ resourceType, error }) => {
-      if (!explaining && error !== "net::ERR_ABORTED" &&
+      if (challengePage && error !== "net::ERR_ABORTED" &&
           (resourceType === "script" || resourceType === "subFrame" || resourceType === "xhr")) challengeFailed();
     });
     pending.webRequest.onBeforeRequest(({ resourceType, url }, respond) => {
       if (resourceType === "mainFrame" || resourceType === "subFrame") {
         const target = loginDestination(url, resourceType === "mainFrame");
-        respond({ cancel: blocked(target) });
+        const cancel = blocked(target);
+        if (!cancel && resourceType === "mainFrame") leaveChallengePage();
+        if (!cancel && resourceType === "subFrame") watchChallenge();
+        respond({ cancel });
       } else {
+        if (resourceType === "script" && url.startsWith("https://challenges.cloudflare.com/turnstile/")) watchChallenge();
         respond({ cancel: !allowLoginResource(url) });
       }
     });
@@ -184,20 +215,15 @@ export async function signInWindow(
     view.setWindowOpenHandler(({ url }) => {
       const target = loginDestination(url);
       if (target === "login") load(url);
-      if (target === "google") explainGoogle();
+      if (target === "google" || target === "apple") explainEmail(target);
       return { action: "deny" };
     });
     view.on("did-navigate", (_, url, status) => {
       if (status === 502) result.reject(new GatewayError());
       else if (status >= 400) fail();
-      else {
-        if (/^https:\/\/open-design\.ai\/cloud\/login\/?(?:[?#]|$)/.test(url)) {
-          challengeTimer ??= setTimeout(challengeFailed, 20_000);
-        } else stopChallengeTimer();
-        arrived(url);
-      }
+      else arrived(url);
     });
-    view.on("did-navigate-in-page", (_, url, main) => { if (main) arrived(url); });
+    view.on("did-navigate-in-page", (_, url, main) => { if (main) arrived(url, true); });
     view.on("did-fail-load", (_, code, _description, _url, main) => {
       if (main && code !== -3) fail();
     });
@@ -205,7 +231,7 @@ export async function signInWindow(
     load(start);
     return await result.promise;
   } finally {
-    stopChallengeTimer();
+    leaveChallengePage();
     signal.removeEventListener("abort", fail);
     if (!win.isDestroyed()) win.destroy();
     pending.webRequest.onBeforeRequest(null);
@@ -215,5 +241,6 @@ export async function signInWindow(
     // Warnings emitted while destroying the window run on the next tick.
     await new Promise<void>(resolve => setImmediate(resolve));
     process.off("warning", redactNavigationWarning);
+    await explanation;
   }
 }
