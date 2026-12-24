@@ -100,6 +100,15 @@ export async function openAccountWindows(
     async function change(signal: AbortSignal): Promise<void> {
       const candidate = await requestLogin(win, zh, signal);
       if (!candidate || signal.aborted || !idle()) return;
+      const session = runtime.getState().session;
+      if (session.phase === "Active" && session.activeAccountId === candidate.accountId) {
+        // requestLogin already verified the identity in a separate partition.
+        // Refresh the cookie in place and let quit wait for the write.
+        committing = candidate.commit(profile);
+        try { await committing; }
+        finally { committing = undefined; }
+        return;
+      }
       if (downloads.pending) {
         dialog.showErrorBox(displayName, zh ? "请在下载完成后重新登录。" : "Sign in again when the download finishes.");
         return;
