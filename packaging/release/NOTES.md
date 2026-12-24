@@ -1,6 +1,6 @@
 OpenDesign 新客户端（测试版）
 
-- 这是测试版，只有苹果电脑版，要求 macOS 13 或更新。Apple 芯片下载文件名带 arm64 的，Intel 下载带 x64 的。
+- 这是测试版，只有苹果电脑版，要求 macOS 13 或更新。Apple 芯片下载文件名带 arm64 的，Intel 下载带 x64 的。Intel 版还没有在 Intel 电脑上实测过，遇到问题请告诉我们。
 - 安装：双击解压，把 OpenDesign 拖到「应用程序」，再打开。
 - 它和你现在用的老版是两个应用，可以同时装，不会覆盖老版，也不会动老版的数据。
 - 这一版不会把老版的本地作品搬过来。云端作品登录后就能看到。
@@ -13,7 +13,7 @@ OpenDesign 新客户端（测试版）
 
 New OpenDesign desktop app (beta)
 
-- This beta is available for Mac only and requires macOS 13 or later. If your Mac has Apple silicon, download the file with arm64 in its name. If it has an Intel processor, choose the file with x64 in its name.
+- This beta is available for Mac only and requires macOS 13 or later. If your Mac has Apple silicon, download the file with arm64 in its name. If it has an Intel processor, choose the file with x64 in its name. We haven’t tested the Intel version on an Intel Mac yet. Please let us know if you run into any problems.
 - To install, double-click the ZIP file to unzip it, drag OpenDesign to Applications, then open the app.
 - You can keep both apps installed. The beta won’t replace the version you use now or change its data.
 - This version doesn’t bring over projects stored locally in the older app. Sign in to see your cloud projects.
