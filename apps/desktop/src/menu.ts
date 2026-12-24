@@ -4,7 +4,7 @@ import { Menu, type MenuItemConstructorOptions } from "electron";
 export function installMenu(login: () => void, zh: boolean, support: MenuItemConstructorOptions[]): void {
   const items: MenuItemConstructorOptions[] = [
     { role: "about", label: zh ? `关于 ${displayName}` : `About ${displayName}` },
-    { label: zh ? "在浏览器中登录" : "Sign in with browser", click: login },
+    { label: zh ? "登录" : "Sign in", click: login },
     ...support,
   ];
   items.push({ type: "separator" }, { role: "quit" });

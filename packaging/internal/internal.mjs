@@ -57,6 +57,9 @@ app.on('browser-window-created', (_event, win) => {
     if (event.isMainFrame && !event.isSameDocument) generation++;
   });
   win.webContents.on('did-finish-load', () => {
+    // Leave the hosted sign-in child in control of its domain title and layout.
+    if (win.getParentWindow() && !win.webContents.session.isPersistent() &&
+        win.webContents.getURL().startsWith('https://')) return;
     win.setTitle(title);
     const document = ++generation;
     const current = () => !win.isDestroyed() && !win.webContents.isDestroyed() && document === generation;

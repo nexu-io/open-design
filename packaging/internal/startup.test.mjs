@@ -55,6 +55,35 @@ test('installed entry resolves only after the shell finishes pre-ready setup', a
       assert.equal(icon, join(root, 'icon.png'));
     } finally { process.resourcesPath = previous; }
   }
+  // Only the hosted sign-in child should skip the packaged title and banner.
+  for (const child of [false, true]) {
+    const events = {};
+    let labels = 0;
+    let title;
+    let icon;
+    const win = {
+      getParentWindow: () => child ? {} : null,
+      setIcon(path) { icon = path; }, setTitle(value) { title = value; }, on() {}, isDestroyed: () => false,
+      webContents: {
+        on(event, callback) { events[event] = callback; },
+        getURL: () => child ? 'https://open-design.ai/cloud/login' : 'https://open-design.ai/studio/',
+        session: { isPersistent: () => !child }, isDestroyed: () => false,
+        async insertCSS() { labels++; },
+      },
+    };
+    const previous = process.resourcesPath;
+    try {
+      if (process.platform === 'win32') process.resourcesPath = root;
+      app['browser-window-created']({}, win);
+      if (process.platform === 'win32') assert.equal(icon, join(root, 'icon.png'));
+    } finally {
+      if (process.platform === 'win32') process.resourcesPath = previous;
+    }
+    win.setTitle('open-design.ai — OpenDesign');
+    events['did-finish-load']();
+    assert.equal(labels, child ? 0 : 1);
+    assert.equal(title, child ? 'open-design.ai — OpenDesign' : 'OpenDesign');
+  }
   const order = [...app.paths];
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(order, ['userData', 'sessionData']);
