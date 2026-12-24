@@ -1,6 +1,7 @@
 // Studio's hosted billing builders use these exact destinations. Never forward
 // the raw URL, a nested return URL, a session binding or a one-time ticket.
-const target = /^\/(?:dashboard|cloud\/dashboard|plans|(?:(?:zh|ja|ko|de|fr|ru|es|pt-br|it|tr)\/)?pricing)\/?$/;
+const pricing = /^\/(?:(?:zh|ja|ko|de|fr|ru|es|pt-br|it|tr)\/)?pricing\/?$/;
+const consoleTarget = /^\/(?:dashboard|cloud\/dashboard|plans)\/?$/;
 const identity = /^[A-Za-z0-9_-]{1,128}$/;
 const selections = {
   billing: /^(plan|recharge)$/,
@@ -16,7 +17,7 @@ export function paymentUrl(raw: string): string | undefined {
   if (!url || url.protocol !== "https:" || url.origin !== "https://open-design.ai" ||
       url.username || url.password) return;
   const handoff = /^\/studio\/auth\/upgrade-handoff\/?$/.test(url.pathname);
-  if (!handoff && !/^\/pricing\/?$/.test(url.pathname)) return;
+  if (!handoff && !pricing.test(url.pathname)) return;
   const clean = new URL(url.pathname, url.origin);
   const input = url.searchParams;
   const output = clean.searchParams;
@@ -37,12 +38,14 @@ export function paymentUrl(raw: string): string | undefined {
   }
   const [path, duplicate] = input.getAll("targetPath");
   if (path !== undefined) {
-    if (!handoff || duplicate !== undefined || !target.test(path)) return;
+    if (!handoff || duplicate !== undefined || (!pricing.test(path) && !consoleTarget.test(path))) return;
     output.set("targetPath", path);
   }
   // expectedSession only authenticates a retry in the original cookie jar.
   // Preserve the requirement to sign in without transferring that binding.
-  if (handoff && (input.has("expectedSession") || input.getAll("requireAuth").includes("1"))) {
+  const auth = input.getAll("requireAuth");
+  if (auth.length > 1 || (auth.length === 1 && auth[0] !== "1")) return;
+  if (handoff && (input.has("expectedSession") || auth.length === 1)) {
     output.set("requireAuth", "1");
   }
   return clean.href;

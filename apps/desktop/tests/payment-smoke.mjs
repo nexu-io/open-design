@@ -19,7 +19,7 @@ shell.openExternal = async url => {
 };
 dialog.showErrorBox = (_, message) => notices.push(message);
 app.whenReady().then(async () => {
-  const win = new BrowserWindow({ show: false, webPreferences: { partition: "billing-test", sandbox: true, contextIsolation: true } });
+  const win = new BrowserWindow({ show: true, webPreferences: { partition: "billing-test", sandbox: true, contextIsolation: true } });
   const view = win.webContents;
   const server = createServer((req, res) => {
     if (req.url === "/studio/redirect") {
@@ -27,8 +27,18 @@ app.whenReady().then(async () => {
       res.writeHead(302, { location: pricing + "?plan=pro" }).end();
       return;
     }
-    res.setHeader("Content-Type", "text/html").end(`<style>body{margin:0}button,a,iframe{display:block;width:180px;height:50px;border:0}</style>
-      <button>View plans</button><a>Billing</a><iframe srcdoc="<button>Plans</button>"></iframe>`);
+    res.setHeader("Content-Type", "text/html");
+    if (req.url === "/studio/preview" || req.url === "/studio/sandbox") {
+      res.setHeader("Referrer-Policy", req.url.endsWith("sandbox") ? "no-referrer" : "unsafe-url");
+      res.end(`<button>Plans</button><script>
+        onmessage = ({ data }) => setTimeout(() => window.open(data, "_blank"), 50);
+      </script>`);
+      return;
+    }
+    // Match the full referrer of same-origin Studio-to-pricing navigations.
+    res.setHeader("Referrer-Policy", "unsafe-url").end(`<style>body{margin:0}button,a,iframe{display:block;width:180px;height:50px;border:0}</style>
+      <button>View plans</button><a>Billing</a><iframe src="/studio/preview"></iframe>
+      <iframe sandbox="allow-scripts allow-popups" src="/studio/sandbox"></iframe>`);
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -41,6 +51,13 @@ app.whenReady().then(async () => {
   view.session.registerPreloadScript = options => register({ ...options, matches: ["http://127.0.0.1/studio/*"] });
   const actualURL = view.getURL.bind(view);
   view.getURL = () => actualURL() === local ? studio : actualURL();
+  const handle = view.setWindowOpenHandler.bind(view);
+  const popups = [];
+  view.setWindowOpenHandler = callback => handle(details => {
+    const url = details.referrer.url.replace(local, studio);
+    popups.push(url);
+    return callback({ ...details, referrer: { ...details.referrer, url } });
+  });
   attachStudio(win, false, () => { logins++; });
   view.on("will-redirect", event => {
     if (event.url === pricing + "?plan=pro") intercepted++;
@@ -64,6 +81,17 @@ app.whenReady().then(async () => {
   await run(`window.open("${pricing}", "_blank"); true`);
   await delay(90);
   assert.equal(opened.length, 0, "script-only popup");
+  for (const frame of [0, 1]) {
+    const count = popups.length;
+    await run(`document.querySelector("button").onclick = () => {
+      frames[${frame}].postMessage("${pricing}?plan=${frame ? "plus" : "ultra"}", "*");
+    }; true`);
+    for (const type of ["mouseDown", "mouseUp"]) view.sendInputEvent({ type, x: 20, y: 20, button: "left", clickCount: 1 });
+    await delay(180);
+    assert.equal(popups.length, count + 1, "child attempted a popup");
+    assert.equal(popups.at(-1), frame ? "" : studio + "preview");
+  }
+  assert.equal(opened.length, 0, "children cannot use a main-document button click");
   const plan = handoff + "?targetPath=%2Fdashboard&billing=plan";
   await click(plan + "&expectedSession=fixture-private-session&requireAuth=1&expectedAppUserId=A&expectedExternalWorkspaceId=W&ticket=fixture-private-ticket");
   assert.equal(opened.length, 1, "View plans should open the system browser");
@@ -102,6 +130,16 @@ app.whenReady().then(async () => {
   assert.equal(notices.length, 1);
   assert.match(notices[0], /open-design\.ai\/pricing/);
   assert.ok(!notices[0].includes("fixture-private"));
+  await run(`const link = document.querySelector("a");
+    link.href = "${pricing}?plan=pro";
+    link.target = "_blank";
+    link.rel = "noreferrer";
+    link.onclick = () => { link.href = "${origin}/zh/pricing/?plan=plus&od_entry_id=click"; };
+    true`);
+  for (const type of ["mouseDown", "mouseUp"]) view.sendInputEvent({ type, x: 20, y: 70, button: "left", clickCount: 1 });
+  await delay(120);
+  assert.equal(popups.at(-1), "");
+  assert.deepEqual(opened.slice(8), [origin + "/zh/pricing/?plan=plus"]);
   server.close();
   win.destroy();
   console.log("PASS billing links, filtering, deduplication, login and browser failure");

@@ -68,13 +68,20 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   });
   view.once("destroyed", () => profile.unregisterPreloadScript(preload));
   const recent = new Set<string>();
-  async function openPayment(raw: string): Promise<void> {
+  async function openPayment(raw: string, popupReferrer?: string): Promise<void> {
     const url = paymentUrl(raw);
     const source = view.getURL();
     if (!url || !isStudioSite(source) || !source.startsWith(studio)) return;
-    const clicked = await view.executeJavaScriptInIsolatedWorld(999, [{ code: "window.takePaymentClick?.()" }])
+    // will-navigate gives us the initiator. For popups require the referring
+    // Studio document or, with noreferrer, the exact clicked destination.
+    if (popupReferrer && (!isStudioSite(popupReferrer) ||
+        popupReferrer.split("#")[0] !== source.split("#")[0])) return;
+    const requireAnchor = popupReferrer === "";
+    const code = requireAnchor ? "window.takePaymentClick?.(true)" : "window.takePaymentClick?.(false)";
+    const clicked: unknown = await view.executeJavaScriptInIsolatedWorld(999, [{ code }])
       .catch(() => false);
-    if (clicked !== true || view.isDestroyed() || view.getURL() !== source || recent.has(url)) return;
+    if (requireAnchor ? typeof clicked !== "string" || paymentUrl(clicked) !== url : clicked !== true) return;
+    if (view.isDestroyed() || view.getURL() !== source || recent.has(url)) return;
     recent.add(url);
     setTimeout(() => recent.delete(url), 1500).unref();
     try {
@@ -95,10 +102,10 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     e.preventDefault();
     if (isLogin(e.url)) login();
   });
-  view.setWindowOpenHandler(({ url, postBody }) => {
+  view.setWindowOpenHandler(({ url, postBody, referrer }) => {
     if (isLogin(url)) login();
     else if (isStudioSite(url)) load(url);
-    else if (!postBody) void openPayment(url);
+    else if (!postBody) void openPayment(url, referrer.url);
     return { action: "deny" };
   });
   view.on("did-fail-load", (_, code, _description, url, main) => {

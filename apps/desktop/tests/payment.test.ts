@@ -8,6 +8,9 @@ const handoff = root + "/studio/auth/upgrade-handoff";
 it("keeps hosted plans, recharge, campaign and workspace selections without session material", () => {
   for (const path of ["/dashboard", "/cloud/dashboard", "/plans", "/pricing",
     ...["zh", "ja", "ko", "de", "fr", "ru", "es", "pt-br", "it", "tr"].map(tag => "/" + tag + "/pricing")]) {
+    if (path.endsWith("/pricing")) {
+      assert.equal(paymentUrl(root + path + "/?plan=plus&ticket=private"), root + path + "/?plan=plus");
+    }
     const expected = new URLSearchParams({
       targetPath: path, billing: "plan", plan: "plus", plan_id: "plus", billing_cycle: "yearly",
       billing_interval: "yearly", interval: "yearly", expectedAppUserId: "usr_app_42",
@@ -28,9 +31,10 @@ it("keeps hosted plans, recharge, campaign and workspace selections without sess
 it("rejects lookalikes, ambiguous account expectations and nested destinations", () => {
   for (const raw of ["http://open-design.ai/pricing", "https://open-design.ai.invalid/pricing",
     "https://open-design.ai:444/pricing", "https://apps.open-design.ai/pricing", "https://user:pass@open-design.ai/pricing",
-    "file:///pricing", "not a URL", ...["/pricing/details", "/studio/pricing", "/dashboard", "/studio/auth/login",
+    "file:///pricing", "not a URL", ...["/pricing/details", "/xx/pricing/", "/zh/pricing/buy", "/studio/pricing", "/dashboard", "/studio/auth/login",
       "/studio/auth/upgrade-handoff/x", "/studio/auth/upgrade-handoff%2F", "/studio/auth/upgrade-handoff-old"].map(p => root + p),
-    ...["targetPath=//example.org", "targetPath=/dashboard%3Fticket%3Dx", "targetPath=/pricing/buy",
+    ...["requireAuth=0", "requireAuth=", "requireAuth=true", "requireAuth=1&requireAuth=1",
+      "requireAuth=1&requireAuth=0", "requireAuth=0&expectedSession=private", "targetPath=//example.org", "targetPath=/dashboard%3Fticket%3Dx", "targetPath=/pricing/buy",
       "expectedAppUserId=A&expectedAppUserId=B", "expectedExternalWorkspaceId=A&expectedWorkspaceId=B", "expectedExternalWorkspaceId=", "expectedAppUserId=bad%26id",
       "billing=anything", "plan=plus%23fragment", "interval=private"].map(q => handoff + "?" + q)]) {
     assert.equal(paymentUrl(raw), undefined);
