@@ -85,34 +85,34 @@ test('Setup restores a launchable previous app and draft with missing or retarge
         $links = @(Join-Path $programs "shortcut-$step")
         $retargeted = $step -in 2,4
         if ($retargeted) { [IO.File]::WriteAllText($links[0], 'foreign') }
-        $state = @{ phase = 'pending'; id = [guid]::NewGuid().ToString('N'); before = $old; after = $new; oldHash = $before }
+        $state = @{ id = [guid]::NewGuid().ToString('N'); before = $old; version = $new; oldHash = $before }
         $work = Join-Path $programs ".$id.$($state.id)"
         $incoming = Join-Path $work incoming
         $previous = Join-Path $work previous
-        $state.newHash = Payload $incoming $new
+        $state.digest = Payload $incoming $new
         $state.oldDirectory = Get-DirectoryId $root
-        $state.newDirectory = Get-DirectoryId $incoming
+        $state.directory = Get-DirectoryId $incoming
         if ($step -eq 5) {
-            Upgrade-Beta $work $state $incoming
-            Confirm-Record $new $state.newHash
-            Confirm-Tree $root $new $state.newHash
+            Upgrade-Beta $state $incoming
+            Confirm-Record $new $state.digest
+            Confirm-Tree $root $new $state.digest
             Confirm-Tree $previous $old $before
             if (!(Test-Path (Join-Path $work 'committed.json'))) { throw 'Commit missing' }
             break
         }
-        Save-Intent $journal $state
+        Save-Intent $state 'switching'
         if ($step -ge 1) { Move-Tree $root $previous }
         if ($step -ge 2) { Move-Tree $incoming $root }
         if ($step -eq 2) {
             [IO.File]::WriteAllText((Join-Path $root app), 'foreign')
-            try { Restore-Interrupted; throw 'Moved foreign directory' }
+            try { Invoke-Setup install; throw 'Moved foreign directory' }
             catch { if ($_.Exception.Message -ne 'Different installation') { throw } }
             if (!(Test-Path $previous) -or !(Test-Path $journal)) { throw 'Lost recovery state' }
             [IO.File]::WriteAllText((Join-Path $root app), $new)
         }
         if ($step -ge 3) { $record.DisplayVersion = $new }
-        if ($step -ge 4) { $record.Inventory = $state.newHash }
-        try { Restore-Interrupted; throw 'Recovery missed' }
+        if ($step -ge 4) { $record.Inventory = $state.digest }
+        try { Invoke-Setup install; throw 'Recovery missed' }
         catch { if ($_.Exception.Message -notlike 'Previous version restored*') { throw } }
         if (Test-Path $journal) { throw 'Intent remains' }
         Confirm-Record $old $before
@@ -122,7 +122,7 @@ test('Setup restores a launchable previous app and draft with missing or retarge
         & node (Join-Path $root probe.mjs) $data read
         if ($LASTEXITCODE) { throw 'Restored app or draft unavailable' }
     }
-    try { Start-Upgrade; throw 'Reinstall accepted' }
+    try { Get-UpgradeBase; throw 'Reinstall accepted' }
     catch { if ($_.Exception.Message -ne 'Expected a higher version') { throw } }
     [IO.File]::WriteAllText((Join-Path $root 'next-test-files.json'), '{}')
     try { Confirm-Files $root $record.Inventory; throw 'ZIP accepted' }

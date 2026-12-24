@@ -68,7 +68,8 @@ function Repair-Links {
     }
 }
 
-function Register-Beta($digest) {
+function Register-Beta($version, $digest) {
+    $values.DisplayVersion = $version
     $values.Inventory = $digest
     foreach ($link in $links) {
         if (Test-Path -LiteralPath $link) {
@@ -88,9 +89,11 @@ function Register-Beta($digest) {
             Set-Phase 'registration'
         }
     }
-    Confirm-Registration $identity.version $digest
+    Confirm-Registration $version $digest
 }
-function Unregister-Beta {
+function Unregister-Beta($version, $digest) {
+    $values.DisplayVersion = $version
+    $values.Inventory = $digest
     foreach ($link in $links) {
         if (Test-BetaLink $link) { [IO.File]::Delete($link) }
     }

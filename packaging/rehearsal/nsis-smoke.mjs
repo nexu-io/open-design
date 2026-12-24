@@ -10,21 +10,25 @@ import { build, main, prepare, setup, uninstall } from './windows.mjs';
 
 assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted');
 assert.equal(process.platform, 'win32');
-const stage = mkdtempSync(join(process.env.RUNNER_TEMP, 'nsis-smoke-'));
 const root = join(process.env.LOCALAPPDATA, 'Programs', internalName);
 assert.ok(!existsSync(root));
-const payload = join(stage, 'payload');
-mkdirSync(join(payload, 'nested folder'), { recursive: true });
-writeFileSync(join(payload, main), Buffer.alloc(131073, 7));
-writeFileSync(join(payload, 'nested folder', '测试.txt'), 'OpenDesign');
-writeFileSync(join(payload, 'empty'), '');
-mkdirSync(join(payload, 'resources/app'), { recursive: true });
-writeFileSync(join(payload, 'resources/app/package.json'), JSON.stringify({
-  name: packageName, productName: internalName, version: '1.0.0-beta.17',
-}));
-writeFileSync(join(stage, 'files.json'), JSON.stringify(inventory(payload)));
-prepare(stage, process.env.COMPILER, undefined, { fixture: true });
-build(stage, {}, () => {});
+function makeFixture(version) {
+  const stage = mkdtempSync(join(process.env.RUNNER_TEMP, 'nsis-smoke-'));
+  const payload = join(stage, 'payload');
+  mkdirSync(join(payload, 'nested folder'), { recursive: true });
+  writeFileSync(join(payload, main), Buffer.alloc(131073, 7));
+  writeFileSync(join(payload, 'nested folder', '测试.txt'), 'OpenDesign');
+  writeFileSync(join(payload, 'empty'), '');
+  mkdirSync(join(payload, 'resources/app'), { recursive: true });
+  writeFileSync(join(payload, 'resources/app/package.json'), JSON.stringify({
+    name: packageName, productName: internalName, version,
+  }));
+  writeFileSync(join(stage, 'files.json'), JSON.stringify(inventory(payload)));
+  prepare(stage, process.env.COMPILER, undefined, { fixture: true });
+  build(stage, {}, () => {});
+  return stage;
+}
+let stage = makeFixture('1.0.0-beta.17');
 function runFixture(file, args, options = {}) {
   try { execFileSync(file, args, { ...options, timeout: 60000 }); }
   catch (error) {
@@ -59,16 +63,22 @@ writeFileSync(join(root, 'empty'), 'changed');
 assert.throws(checkInstalled);
 writeFileSync(join(root, 'empty'), '');
 checkInstalled();
-const copy = join(stage, 'remove-test.exe');
+let copy = join(stage, 'remove-test.exe');
 copyFileSync(join(root, uninstall), copy);
 // A new Setup must resume the old uninstaller even if the registration, receipt
 // or uninstaller has already gone away. Use a copy to observe real exit codes.
-for (const phase of ['unregister', 'unregistered', 'receipt-removed', 'uninstaller-removed']) {
+for (const phase of ['removing', 'payload-removed', 'unregister', 'unregistered', 'receipt-removed', 'uninstaller-removed']) {
   process.env.OD_FIXTURE_STOP = phase;
   assert.throws(() => execFileSync(copy, ['/S', '_?=' + root], {
     windowsVerbatimArguments: true, timeout: 60000,
   }), { status: 23 });
   delete process.env.OD_FIXTURE_STOP;
+  if (phase === 'unregistered') {
+    stage = makeFixture('1.0.0-beta.18');
+    process.env.FIXTURE = stage;
+    copy = join(stage, 'remove-test.exe');
+    copyFileSync(join(stage, uninstall), copy);
+  }
   runFixture(join(stage, setup), ['/S']);
   checkInstalled();
 }
