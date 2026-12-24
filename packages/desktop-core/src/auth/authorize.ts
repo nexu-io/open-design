@@ -12,6 +12,8 @@ import {
   type PrivilegedDocumentRule,
   type VerifiedCallContext,
 } from "@open-design/bridge-contract";
+import type { SessionPhase } from "../reducer/types.js";
+import type { PolicySnapshot } from "../policy/evaluate-policy.js";
 
 declare const AUTHORIZED_BRAND: unique symbol;
 declare const INCIDENT_ID_BRAND: unique symbol;
@@ -89,13 +91,18 @@ export interface RawInvocationEnvelope {
   readonly edgePrivilegeHeader: string | null;
   readonly accountId: string | null;
   readonly workspaceId: string | null;
-  readonly isDrainingAccount: boolean;
+  // Host observations only. A Studio URL or role cannot establish window ownership.
+  readonly isPrivilegedView: boolean;
+  readonly isMainFrame: boolean;
+  readonly safeMode: boolean;
+  readonly sessionPhase: SessionPhase;
   readonly rawInput: unknown;
   readonly monotonicNowMs: number;
   readonly hitlApproved?: ((fact: ConfirmationFact) => boolean) | undefined;
 }
 
 export interface PolicyAdmissionInput {
+  readonly source: PolicySnapshot["source"];
   readonly privilegedDocuments: readonly PrivilegedDocumentRule[];
   readonly effectivePolicyDigest: string;
 }
@@ -201,11 +208,17 @@ export function authorizeCapabilityCall<TIn extends JsonControlValue, TOut exten
 ): AuthorizeResult<TIn> {
   const incidentId = incidentIdOverride ?? traceStorage.getStore()?.incidentId ?? "inc_unscoped00";
 
-  if (envelope.isDrainingAccount && envelope.accountId !== null) {
+  if (envelope.sessionPhase !== "SignedOut" && envelope.sessionPhase !== "Active" &&
+      envelope.sessionPhase !== "OfflineReadOnly") {
     return {
       ok: false,
       error: createCanonicalError("LIFECYCLE_CANCELLED", incidentId, "account_switching"),
     };
+  }
+
+  if (policy.source !== "verified-envelopes" || envelope.safeMode !== false ||
+      envelope.isPrivilegedView !== true || envelope.isMainFrame !== true) {
+    return { ok: false, error: createCanonicalError("FORBIDDEN", incidentId) };
   }
 
   // Fail-closed for non-web-frame callers (local-agent / cloud-runner are unimplemented in P1).

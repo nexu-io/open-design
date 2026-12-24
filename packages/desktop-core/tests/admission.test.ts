@@ -7,11 +7,11 @@ import * as core from "@open-design/desktop-core";
 
 const origin = "https://apps.open-design.ai";
 const privilegedDocuments = [{ origin, pathPrefix: "/", excludedPathPrefixes: ["/auth/"] }];
-const policy = { privilegedDocuments, effectivePolicyDigest: "digest" };
+const policy = { source: "verified-envelopes" as const, privilegedDocuments, effectivePolicyDigest: "digest" };
 const frame = { kind: "web-frame", viewRole: "studio-main", frameToken: "frame", docGeneration: 1 } as const;
 const envelope = {
   caller: frame, origin, pathname: "/", edgePrivilegeHeader: "studio-v1", accountId: null,
-  workspaceId: null, isDrainingAccount: false, rawInput: { text: "ok" }, monotonicNowMs: 1,
+  workspaceId: null, isPrivilegedView: true, isMainFrame: true, safeMode: false, sessionPhase: "SignedOut" as const, rawInput: { text: "ok" }, monotonicNowMs: 1,
 };
 const make = () => defineCapability<{text:string}, string, core.AuthorizedCall<{text:string}>>({
   name: "test.echo", allowedRoles: ["studio-main", "recovery-workbench"], rateLimitClass: "standard",
