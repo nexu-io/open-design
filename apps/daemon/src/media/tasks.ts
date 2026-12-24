@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3';
+import { MEDIA_FAILURE_NEXT_STEPS, type MediaFailureNextStep } from '@open-design/contracts';
 
 export type MediaTaskStatus =
   | 'queued'
@@ -14,6 +15,8 @@ export interface MediaTaskError {
   message: string;
   status?: number;
   code?: string;
+  billingReason?: string;
+  rechargeUrl?: string;
   /**
    * Optional hint about what a content-safety policy objected to, forwarded
    * only when the upstream supplier proved it. Absent means "not proven", not
@@ -27,11 +30,25 @@ export interface MediaTaskError {
    * `false` licenses telling a user that retrying is pointless.
    */
   retryable?: boolean;
+  /**
+   * What the reader should do next. This is the field a user-facing sentence
+   * and an agent's retry decision are both built from -- `code` names the
+   * failure, `nextStep` answers it.
+   */
+  nextStep?: MediaFailureNextStep;
 }
 
 export interface MediaTaskRow {
   id: string;
   projectId: string;
+  /**
+   * Monotonic creation order (SQLite's rowid). Only the ordering it induces is
+   * meaningful — never persist or display the value. It exists because
+   * `started_at` ties on every parallel fan-out, and a tie broken by storage
+   * order lets a batch's cells swap places between two reads.
+   */
+  sequence: number;
+  runId?: string;
   status: MediaTaskStatus;
   surface?: string;
   model?: string;
@@ -47,6 +64,7 @@ export interface MediaTaskRow {
 export interface MediaTaskInsert {
   id: string;
   projectId: string;
+  runId?: string;
   status?: MediaTaskStatus;
   surface?: string;
   model?: string;
@@ -60,6 +78,7 @@ export interface MediaTaskInsert {
 }
 
 export interface MediaTaskPatch {
+  runId?: string | null;
   status?: MediaTaskStatus;
   surface?: string | null;
   model?: string | null;
@@ -74,6 +93,8 @@ export interface MediaTaskPatch {
 interface RawMediaTaskRow {
   id: string;
   projectId: string;
+  sequence: number;
+  runId: string | null;
   status: string;
   surface: string | null;
   model: string | null;
@@ -98,7 +119,9 @@ const TERMINAL_STATUSES = new Set(['done', 'failed', 'interrupted']);
 
 const COLS = `
   id,
+  rowid AS sequence,
   project_id AS projectId,
+  run_id AS runId,
   status,
   surface,
   model,
@@ -116,6 +139,7 @@ export function migrateMediaTasks(db: Database.Database): void {
     CREATE TABLE IF NOT EXISTS media_tasks (
       id TEXT PRIMARY KEY,
       project_id TEXT NOT NULL,
+      run_id TEXT,
       status TEXT NOT NULL CHECK (status IN
         ('queued','running','done','failed','interrupted')),
       surface TEXT,
@@ -136,6 +160,10 @@ export function migrateMediaTasks(db: Database.Database): void {
     CREATE INDEX IF NOT EXISTS idx_media_tasks_status
       ON media_tasks(status, updated_at DESC);
   `);
+  const columns = db.prepare(`PRAGMA table_info(media_tasks)`).all() as Array<{ name: string }>;
+  if (!columns.some((column) => column.name === 'run_id')) {
+    db.exec(`ALTER TABLE media_tasks ADD COLUMN run_id TEXT`);
+  }
 }
 
 export function insertMediaTask(
@@ -148,12 +176,13 @@ export function insertMediaTask(
   const startedAt = input.startedAt ?? now;
   db.prepare(
     `INSERT INTO media_tasks
-       (id, project_id, status, surface, model, progress_json, file_json,
+       (id, project_id, run_id, status, surface, model, progress_json, file_json,
         error_json, started_at, ended_at, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     input.id,
     input.projectId,
+    input.runId ?? null,
     status,
     input.surface ?? null,
     input.model ?? null,
@@ -193,6 +222,7 @@ export function updateMediaTask(
   db.prepare(
     `UPDATE media_tasks
         SET status = ?,
+            run_id = ?,
             surface = ?,
             model = ?,
             progress_json = ?,
@@ -204,6 +234,7 @@ export function updateMediaTask(
       WHERE id = ?`,
   ).run(
     status,
+    'runId' in patch ? patch.runId ?? null : existing.runId ?? null,
     'surface' in patch ? patch.surface ?? null : existing.surface ?? null,
     'model' in patch ? patch.model ?? null : existing.model ?? null,
     JSON.stringify(patch.progress ?? existing.progress),
@@ -298,6 +329,7 @@ function normalizeRow(raw: RawMediaTaskRow): MediaTaskRow {
   const row: MediaTaskRow = {
     id: raw.id,
     projectId: raw.projectId,
+    sequence: Number(raw.sequence),
     status: raw.status as MediaTaskStatus,
     progress: parseArray(raw.progressJson),
     file: parseJson(raw.fileJson),
@@ -309,6 +341,7 @@ function normalizeRow(raw: RawMediaTaskRow): MediaTaskRow {
   };
   if (raw.surface !== null) row.surface = raw.surface;
   if (raw.model !== null) row.model = raw.model;
+  if (raw.runId !== null) row.runId = raw.runId;
   return row;
 }
 
@@ -341,6 +374,18 @@ function isMediaTaskErrorSubject(value: unknown): value is MediaTaskErrorSubject
 }
 
 /**
+ * Validated on read for the same reason `subject` is: the value crosses a JSON
+ * column, and a row written by a newer daemon must not smuggle a next step
+ * this build has no copy for into an API response.
+ */
+function isMediaFailureNextStep(value: unknown): value is MediaFailureNextStep {
+  return (
+    typeof value === 'string'
+    && (MEDIA_FAILURE_NEXT_STEPS as readonly string[]).includes(value)
+  );
+}
+
+/**
  * Rebuild a persisted error. Every field the write path stores has to be
  * reconstructed here or it silently disappears the moment a task is read back
  * from SQLite -- which is every daemon restart and every cache rehydration,
@@ -356,11 +401,14 @@ function normalizeError(value: unknown): MediaTaskError | null {
   const error: MediaTaskError = { message };
   if (typeof obj.status === 'number') error.status = obj.status;
   if (typeof obj.code === 'string') error.code = obj.code;
+  if (typeof obj.billingReason === 'string') error.billingReason = obj.billingReason;
+  if (typeof obj.rechargeUrl === 'string') error.rechargeUrl = obj.rechargeUrl;
   if (isMediaTaskErrorSubject(obj.subject)) error.subject = obj.subject;
   // Only an explicit boolean survives: absent must stay absent, because
   // "the producer did not say" and "the producer said retrying is pointless"
   // are different answers to a client.
   if (typeof obj.retryable === 'boolean') error.retryable = obj.retryable;
+  if (isMediaFailureNextStep(obj.nextStep)) error.nextStep = obj.nextStep;
   return error;
 }
 

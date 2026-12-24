@@ -1,6 +1,6 @@
 {
   "name": "@open-design/desktop",
-  "version": "0.20.3",
+  "version": "0.27.4",
   "private": true,
   "type": "module",
   "main": "./dist/main/index.js",
@@ -19,6 +19,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.tests.json --noEmit"
   },
   "dependencies": {
+    "@open-design/contracts": "workspace:*",
     "@open-design/diagnostics": "workspace:*",
     "@open-design/download": "workspace:*",
     "@open-design/host": "workspace:*",
@@ -30,8 +31,8 @@
   },
   "devDependencies": {
     "@types/node": "24.12.2",
+    "@typescript/native": "npm:typescript@7.0.2",
     "electron": "41.3.0",
-    "typescript": "6.0.3",
     "vitest": "4.1.6"
   },
   "engines": {

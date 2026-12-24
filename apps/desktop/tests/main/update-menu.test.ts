@@ -3,9 +3,11 @@ import type { DesktopUpdateStatusSnapshot } from "@open-design/sidecar-proto";
 
 import {
   DEFAULT_DESKTOP_UPDATE_MENU_LABELS,
+  JA_DESKTOP_UPDATE_MENU_LABELS,
   deriveDesktopUpdateMenuItem,
   desktopUpdateMenuItemKey,
   parseDesktopUpdateMenuLabels,
+  resolveDesktopUpdateMenuLabelsForLocale,
 } from "../../src/main/update-menu.js";
 
 function status(
@@ -135,5 +137,11 @@ describe("macOS update menu", () => {
     expect(parseDesktopUpdateMenuLabels({ ...DEFAULT_DESKTOP_UPDATE_MENU_LABELS, extra: "ignored" })).toEqual(
       DEFAULT_DESKTOP_UPDATE_MENU_LABELS,
     );
+  });
+
+  it("initializes Japanese macOS menu labels when OS locale is Japanese", () => {
+    expect(resolveDesktopUpdateMenuLabelsForLocale("ja-JP")).toEqual(JA_DESKTOP_UPDATE_MENU_LABELS);
+    expect(resolveDesktopUpdateMenuLabelsForLocale("ja")).toEqual(JA_DESKTOP_UPDATE_MENU_LABELS);
+    expect(resolveDesktopUpdateMenuLabelsForLocale("en-US")).toEqual(DEFAULT_DESKTOP_UPDATE_MENU_LABELS);
   });
 });

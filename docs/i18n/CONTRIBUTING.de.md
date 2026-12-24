@@ -4,7 +4,7 @@ Danke, dass Sie über einen Beitrag nachdenken. OD ist bewusst klein gehalten �
 
 Dieser Leitfaden zeigt, wo Sie für welche Art Beitrag suchen sollten und welche Messlatte ein PR vor dem Merge erfüllen muss.
 
-<p align="center"><a href="../../CONTRIBUTING.md">English</a> · <a href="CONTRIBUTING.pt-BR.md">Português (Brasil)</a> · <b>Deutsch</b> · <a href="CONTRIBUTING.fr.md">Français</a> · <a href="CONTRIBUTING.zh-CN.md">简体中文</a> · <a href="CONTRIBUTING.ja-JP.md">日本語</a> · <a href="CONTRIBUTING.ko.md">한국어</a> · <a href="CONTRIBUTING.th.md">ภาษาไทย</a></p>
+<p align="center"><a href="../../CONTRIBUTING.md">English</a> · <a href="CONTRIBUTING.pt-BR.md">Português (Brasil)</a> · <b>Deutsch</b> · <a href="CONTRIBUTING.fr.md">Français</a> · <a href="CONTRIBUTING.zh-CN.md">简体中文</a> · <a href="CONTRIBUTING.ja-JP.md">日本語</a> · <a href="CONTRIBUTING.ko.md">한국어</a> · <a href="CONTRIBUTING.th.md">ภาษาไทย</a> · <a href="CONTRIBUTING.id.md">Bahasa Indonesia</a></p>
 
 ---
 
@@ -218,7 +218,12 @@ Wir sind beim Formatting nicht pedantisch (Prettier on save ist okay), aber zwei
 Außerdem:
 
 - **Nicht erzählen.** Kein `// import the module`, kein `// loop through items`.
-- **TypeScript** für `apps/web/src/`. Der daemon (`apps/daemon/`) ist plain ESM JavaScript mit JSDoc, wenn Typen wichtig sind.
+- **TypeScript-first.** Verwende TypeScript für projekteigene Einstiegspunkte,
+  Module, Skripte, Tests, Reporter und Konfigurationen, einschließlich des Codes
+  in `apps/web/src/` und `apps/daemon/src/`. Neue `.js`-, `.mjs`- oder
+  `.cjs`-Dateien sind nur als generierte Dateien, eingebundener Fremdcode oder
+  aus ausdrücklich dokumentierten Kompatibilitätsgründen zulässig und müssen
+  `pnpm guard` bestehen.
 - **Keine neuen Top-Level Dependencies** ohne Absatz in der PR-Beschreibung, was sie bringen und wie viele Bytes sie kosten.
 - **Vor dem Push `pnpm typecheck` ausführen.** CI tut es auch.
 

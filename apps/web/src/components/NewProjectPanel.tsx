@@ -43,9 +43,11 @@ import {
   DEFAULT_IMAGE_MODEL,
   DEFAULT_VIDEO_MODEL,
   findProvider,
+  imageModelIdForPromptTemplate,
   IMAGE_MODELS,
   MEDIA_ASPECTS,
   type MediaModel,
+  velaImageModelOptions,
   VIDEO_LENGTHS_SEC,
   VIDEO_MODELS,
 } from '../media/models';
@@ -55,6 +57,8 @@ import {
   useAIHubMixVideoModels,
   useAIHubMixAudioModels,
 } from '../media/aihubmix-image-models';
+import { mergeVelaModels, useVelaMediaModels } from '../media/vela-models';
+import { useWorkspaceContext } from '../collab/useWorkspaceContext';
 import { formatPickAndImportFailure } from '../utils/pickAndImportError';
 import { useBrandsByDesignSystemId } from '../runtime/brands';
 import { BrandPreviewCard } from './BrandPreviewCard';
@@ -62,6 +66,7 @@ import { Icon } from './Icon';
 import { Skeleton } from './Loading';
 import { Toast } from './Toast';
 import { useOpenFolderImport } from './useOpenFolderImport';
+import { hostFolderPickerErrorMessage } from './host-folder-picker-error';
 
 // Snapshot of a curated prompt template, captured at New Project time and
 // folded into ProjectMetadata.promptTemplate. The user may have edited the
@@ -362,6 +367,8 @@ export function NewProjectPanel({
   const [startTemplateId, setStartTemplateId] = useState<string | null>(null);
   const [imageModel, setImageModel] = useState(DEFAULT_IMAGE_MODEL);
   const [imageAspect, setImageAspect] = useState<MediaAspect>('1:1');
+  const [imageResolution, setImageResolution] = useState('');
+  const [imageQuality, setImageQuality] = useState('');
   const [videoModel, setVideoModel] = useState(DEFAULT_VIDEO_MODEL);
   const [videoModelTouched, setVideoModelTouched] = useState(false);
   const [videoAspect, setVideoAspect] = useState<MediaAspect>('16:9');
@@ -565,20 +572,52 @@ export function NewProjectPanel({
   // stays on the default seedance — the agent then dispatches the wrong
   // model and the render path mismatches the prompt.
   function handleImagePromptTemplate(pick: PromptTemplatePick | null) {
-    setImagePromptTemplate(pick);
-    const m = pick?.summary.model;
-    // Accept catalogued ids plus any live AIHubMix catalogue id (aihubmix-*),
-    // which renders dynamically and won't appear in the static IMAGE_MODELS.
-    if (m && (IMAGE_MODELS.some((x) => x.id === m) || m.startsWith('aihubmix-'))) setImageModel(m);
+    const rawModel = pick?.summary.model;
+    const normalizedModel = rawModel
+      ? imageModelIdForPromptTemplate(rawModel)
+      : undefined;
+    const normalizedPick =
+      pick && normalizedModel && normalizedModel !== rawModel
+        ? { ...pick, summary: { ...pick.summary, model: normalizedModel } }
+        : pick;
+    setImagePromptTemplate(normalizedPick);
+    const m = normalizedModel;
+    // Accept catalogued ids plus any live AIHubMix / Vela catalogue id,
+    // which render dynamically and won't appear in the static IMAGE_MODELS.
+    if (m && (IMAGE_MODELS.some((x) => x.id === m) || m.startsWith('aihubmix-') || m.startsWith('vela/'))) handleImageModel(m);
     const a = pick?.summary.aspect;
     if (a && (MEDIA_ASPECTS as readonly string[]).includes(a)) {
-      setImageAspect(a as MediaAspect);
+      const targetModel = m ?? imageModel;
+      const velaOptions = velaImageModelOptions(targetModel);
+      if (!velaOptions || velaOptions.aspects.includes(a as MediaAspect)) {
+        handleImageAspect(a as MediaAspect);
+      }
+    }
+  }
+  function handleImageModel(id: string) {
+    setImageModel(id);
+    const options = velaImageModelOptions(id);
+    const nextAspect =
+      options && !options.aspects.includes(imageAspect)
+        ? (options.defaultAspect ?? options.aspects[0] ?? '1:1')
+        : imageAspect;
+    if (nextAspect !== imageAspect) setImageAspect(nextAspect);
+    const allowedResolutions = options?.aspectResolutions?.[nextAspect] ?? options?.resolutions;
+    if (!options || !allowedResolutions?.includes(imageResolution)) setImageResolution('');
+    if (!options?.qualities?.includes(imageQuality)) setImageQuality('');
+  }
+  function handleImageAspect(aspect: MediaAspect) {
+    setImageAspect(aspect);
+    const options = velaImageModelOptions(imageModel);
+    const allowedResolutions = options?.aspectResolutions?.[aspect] ?? options?.resolutions;
+    if (imageResolution && (!options || !allowedResolutions?.includes(imageResolution))) {
+      setImageResolution('');
     }
   }
   function handleVideoPromptTemplate(pick: PromptTemplatePick | null) {
     setVideoPromptTemplate(pick);
     const m = pick?.summary.model;
-    if (m && VIDEO_MODELS.some((x) => x.id === m)) {
+    if (m && (VIDEO_MODELS.some((x) => x.id === m) || m.startsWith('vela/'))) {
       setVideoModel(m);
       setVideoModelTouched(true);
     }
@@ -594,26 +633,25 @@ export function NewProjectPanel({
 
   // The HyperFrames skill renders HTML compositions through a local
   // `npx hyperframes render` path, which dispatches under the
-  // `hyperframes-html` model — not seedance/veo/sora. When the resolved
-  // skill for the video tab is hyperframes, default `videoModel` so the
-  // model dropdown matches the actual render path. Once the user has
-  // explicitly chosen a model (via the dropdown or by picking a template
-  // that declares a model), `videoModelTouched` latches and this effect
-  // becomes a no-op for the rest of the panel session — re-entering the
-  // Media tab's Video surface no longer silently rewrites their override back to
-  // hyperframes-html.
+  // `hyperframes-html` model — not seedance/veo/sora. Derive the effective
+  // video model synchronously so child MediaModelCards sees `hyperframes-html`
+  // on initial mount instead of auto-selecting the first ready cloud model and
+  // latching `videoModelTouched`.
+  const effectiveVideoModel =
+    tab === 'media'
+    && mediaSurface === 'video'
+    && skillIdForTab === 'hyperframes'
+    && !videoModelTouched
+    && !videoPromptTemplate
+    && VIDEO_MODELS.some((m) => m.id === 'hyperframes-html')
+      ? 'hyperframes-html'
+      : videoModel;
+
   useEffect(() => {
-    if (tab !== 'media' || mediaSurface !== 'video') return;
-    if (skillIdForTab !== 'hyperframes') return;
-    if (videoModelTouched) return;
-    if (videoPromptTemplate) return;
-    if (!VIDEO_MODELS.some((m) => m.id === 'hyperframes-html')) return;
-    setVideoModel('hyperframes-html');
-    // Intentionally leaving videoPromptTemplate / videoModel out of deps
-    // so this only fires when the user toggles the tab or the skill
-    // resolution shifts — not whenever the user changes the dropdown.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, mediaSurface, skillIdForTab, videoModelTouched]);
+    if (effectiveVideoModel === 'hyperframes-html' && videoModel !== 'hyperframes-html') {
+      setVideoModel('hyperframes-html');
+    }
+  }, [effectiveVideoModel, videoModel]);
 
   const canCreate =
     !loading && (tab !== 'template' || templateId != null);
@@ -738,7 +776,9 @@ export function NewProjectPanel({
       templates,
       imageModel,
       imageAspect,
-      videoModel,
+      imageResolution,
+      imageQuality,
+      videoModel: effectiveVideoModel,
       videoAspect,
       videoLength,
       audioKind,
@@ -794,7 +834,7 @@ export function NewProjectPanel({
         }
         if ('canceled' in result && result.canceled) return;
         setWorkingDirError({
-          message: `Couldn't open the folder picker (${'reason' in result ? result.reason : 'host unavailable'}). Please update OpenDesign and try again.`,
+          message: hostFolderPickerErrorMessage(result),
         });
         return;
       }
@@ -1062,20 +1102,25 @@ export function NewProjectPanel({
             surface="image"
             imageModel={imageModel}
             imageAspect={imageAspect}
+            imageResolution={imageResolution}
+            imageQuality={imageQuality}
             mediaProviders={mediaProviders}
-            onImageModel={setImageModel}
-            onImageAspect={setImageAspect}
+            onImageModel={handleImageModel}
+            onImageAspect={handleImageAspect}
+            onImageResolution={setImageResolution}
+            onImageQuality={setImageQuality}
           />
         ) : null}
 
         {tab === 'media' && mediaSurface === 'video' ? (
           <MediaProjectOptions
             surface="video"
-            videoModel={videoModel}
+            videoModel={effectiveVideoModel}
             videoAspect={videoAspect}
             videoLength={videoLength}
             mediaProviders={mediaProviders}
             onVideoModel={handleVideoModel}
+            onAutoVideoModel={setVideoModel}
             onVideoAspect={setVideoAspect}
             onVideoLength={setVideoLength}
           />
@@ -2633,9 +2678,13 @@ function MediaProjectOptions(props:
       surface: 'image';
       imageModel: string;
       imageAspect: MediaAspect;
+      imageResolution: string;
+      imageQuality: string;
       mediaProviders?: Record<string, MediaProviderCredentials>;
       onImageModel: (value: string) => void;
       onImageAspect: (value: MediaAspect) => void;
+      onImageResolution: (value: string) => void;
+      onImageQuality: (value: string) => void;
     }
   | {
       surface: 'video';
@@ -2644,6 +2693,7 @@ function MediaProjectOptions(props:
       videoLength: number;
       mediaProviders?: Record<string, MediaProviderCredentials>;
       onVideoModel: (value: string) => void;
+      onAutoVideoModel?: (value: string) => void;
       onVideoAspect: (value: MediaAspect) => void;
       onVideoLength: (value: number) => void;
     }
@@ -2661,25 +2711,56 @@ function MediaProjectOptions(props:
     }
 ) {
   const t = useT();
+  const workspaceContextState = useWorkspaceContext();
+  const velaModels = useVelaMediaModels({
+    workspaceId: workspaceContextState.context?.workspaceId,
+    accountKey: workspaceContextState.accountGeneration ?? workspaceContextState.context?.workspaceMemberId,
+  });
   const aihubmixImageModels = useAIHubMixImageModels();
   const aihubmixVideoModels = useAIHubMixVideoModels();
   const aihubmixAudioModels = useAIHubMixAudioModels();
 
   if (props.surface === 'image') {
+    const velaOptions = velaImageModelOptions(props.imageModel);
+    const allowedResolutions =
+      velaOptions?.aspectResolutions?.[props.imageAspect] ?? velaOptions?.resolutions;
     return (
       <div className="newproj-media-options">
         <MediaModelCards
           label={t('newproj.modelLabel')}
-          models={supportedModels('image', mergeAihubmixModels(IMAGE_MODELS, aihubmixImageModels))}
+          models={supportedModels('image', mergeAihubmixModels(mergeVelaModels(IMAGE_MODELS, velaModels?.image ?? null), aihubmixImageModels))}
           mediaProviders={props.mediaProviders}
           value={props.imageModel}
           onChange={props.onImageModel}
         />
         <AspectCards
           label={t('newproj.aspectLabel')}
+          aspects={velaOptions?.aspects}
           value={props.imageAspect}
           onChange={props.onImageAspect}
         />
+        {allowedResolutions && allowedResolutions.length > 0 ? (
+          <OptionCards
+            label={t('homeHero.footer.resolution')}
+            value={props.imageResolution}
+            onChange={props.onImageResolution}
+            options={[
+              { value: '', title: t('common.default') },
+              ...allowedResolutions.map((res) => ({ value: res, title: res })),
+            ]}
+          />
+        ) : null}
+        {velaOptions?.qualities && velaOptions.qualities.length > 0 ? (
+          <OptionCards
+            label={t('automations.filterQuality')}
+            value={props.imageQuality}
+            onChange={props.onImageQuality}
+            options={[
+              { value: '', title: t('common.default') },
+              ...velaOptions.qualities.map((tier) => ({ value: tier, title: tier })),
+            ]}
+          />
+        ) : null}
       </div>
     );
   }
@@ -2689,10 +2770,12 @@ function MediaProjectOptions(props:
       <div className="newproj-media-options">
         <MediaModelCards
           label={t('newproj.modelLabel')}
-          models={supportedModels('video', mergeAihubmixModels(VIDEO_MODELS, aihubmixVideoModels))}
+          models={supportedModels('video', mergeAihubmixModels(mergeVelaModels(VIDEO_MODELS, velaModels?.video ?? null), aihubmixVideoModels))}
           mediaProviders={props.mediaProviders}
           value={props.videoModel}
+          preferredFallbackModelId="hyperframes-html"
           onChange={props.onVideoModel}
+          onAutoSelect={props.onAutoVideoModel}
         />
         <AspectCards
           label={t('newproj.aspectLabel')}
@@ -2763,7 +2846,7 @@ function MediaProjectOptions(props:
 export function supportedModels(surface: 'image' | 'video' | 'audio', models: MediaModel[]): MediaModel[] {
   const supportedProviders: Record<'image' | 'video' | 'audio', Set<string>> = {
     image: new Set(['vela', 'openai', 'volcengine', 'grok', 'nanobanana', 'openrouter', 'imagerouter', 'leonardo', 'custom-image', 'aihubmix', 'minimax']),
-    video: new Set(['volcengine', 'hyperframes', 'grok', 'openrouter', 'imagerouter', 'aihubmix']),
+    video: new Set(['vela', 'volcengine', 'hyperframes', 'grok', 'openrouter', 'imagerouter', 'aihubmix']),
     audio: new Set(['minimax', 'fishaudio', 'senseaudio', 'elevenlabs', 'openai', 'volcengine', 'aihubmix']),
   };
   return models.filter((model) => {
@@ -2777,13 +2860,17 @@ function MediaModelCards({
   models,
   mediaProviders,
   value,
+  preferredFallbackModelId,
   onChange,
+  onAutoSelect,
 }: {
   label: string;
   models: MediaModel[];
   mediaProviders?: Record<string, MediaProviderCredentials>;
   value: string;
+  preferredFallbackModelId?: string;
   onChange: (value: string) => void;
+  onAutoSelect?: (value: string) => void;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -2837,16 +2924,26 @@ function MediaModelCards({
     }
     return null;
   }, [groups, value]);
-  const firstAvailableModelId = groups[0]?.models[0]?.id ?? null;
+  const fallbackModelId = useMemo(() => {
+    if (preferredFallbackModelId) {
+      for (const group of groups) {
+        if (group.models.some((m) => m.id === preferredFallbackModelId)) {
+          return preferredFallbackModelId;
+        }
+      }
+    }
+    return groups[0]?.models[0]?.id ?? null;
+  }, [groups, preferredFallbackModelId]);
 
   useEffect(() => {
     if (selected) return;
-    if (firstAvailableModelId) {
-      onChange(firstAvailableModelId);
+    const applyFallback = onAutoSelect ?? onChange;
+    if (fallbackModelId) {
+      applyFallback(fallbackModelId);
       return;
     }
-    if (value) onChange('');
-  }, [firstAvailableModelId, onChange, selected, value]);
+    if (value) applyFallback('');
+  }, [fallbackModelId, onAutoSelect, onChange, selected, value]);
 
   const filteredGroups = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -2999,10 +3096,12 @@ function MediaModelCards({
 
 function AspectCards({
   label,
+  aspects,
   value,
   onChange,
 }: {
   label: string;
+  aspects?: readonly MediaAspect[];
   value: MediaAspect;
   onChange: (value: MediaAspect) => void;
 }) {
@@ -3017,7 +3116,7 @@ function AspectCards({
     <div className="newproj-media-field">
       <div className="newproj-label">{label}</div>
       <div className="newproj-aspect-segmented" role="radiogroup" aria-label={label}>
-        {MEDIA_ASPECTS.map((aspect) => {
+        {(aspects ?? MEDIA_ASPECTS).map((aspect) => {
           const active = value === aspect;
           return (
             <button
@@ -3087,6 +3186,8 @@ function buildMetadata(input: {
   templates: ProjectTemplate[];
   imageModel: string;
   imageAspect: MediaAspect;
+  imageResolution?: string;
+  imageQuality?: string;
   videoModel: string;
   videoAspect: MediaAspect;
   videoLength: number;
@@ -3151,10 +3252,14 @@ function buildMetadata(input: {
   if (input.tab === 'media') {
     if (input.mediaSurface === 'image') {
       const imageModel = input.imageModel.trim();
+      const imageResolution = input.imageResolution?.trim();
+      const imageQuality = input.imageQuality?.trim();
       return {
         kind,
         ...(imageModel ? { imageModel } : {}),
         imageAspect: input.imageAspect,
+        ...(imageResolution ? { imageResolution } : {}),
+        ...(imageQuality ? { imageQuality } : {}),
         ...buildPromptTemplateMetadata(input.promptTemplate),
         ...inspirations,
       };

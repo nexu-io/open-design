@@ -6,6 +6,34 @@ import {
 } from '../../src/runtime/design-delivery';
 
 describe('resolveDesignDeliveryOutcome', () => {
+  it('accepts an existing-project verification report after editing only a temporary probe', () => {
+    expect(resolveDesignDeliveryOutcome({
+      sessionMode: 'design',
+      runStatus: 'succeeded',
+      content: 'Verified the portrait and landscape layouts. No project files changed.',
+      events: [{
+        kind: 'tool_use', id: 'probe-edit', name: 'Edit',
+        input: { filePath: '/tmp/od-probe/cdp.mjs', oldString: '800', newString: '1080' },
+      }],
+      projectRoot: '/Users/test/projects/prototype',
+      producedFileCount: 0,
+      traceObjectFileCount: 0,
+      artifactCount: 0,
+    })).toBe('report_only');
+  });
+
+  it('still rejects missing delivery when the verification turn also edited the project', () => {
+    expect(resolveDesignDeliveryOutcome({
+      sessionMode: 'design', runStatus: 'succeeded', content: 'Finished verification.',
+      projectRoot: '/Users/test/projects/prototype',
+      events: [
+        { kind: 'tool_use', id: 'probe', name: 'Edit', input: { filePath: '/tmp/od-probe/cdp.mjs' } },
+        { kind: 'tool_use', id: 'project', name: 'Edit', input: { filePath: '/Users/test/projects/prototype/index.html' } },
+      ],
+      producedFileCount: 0, traceObjectFileCount: 0, artifactCount: 0,
+    })).toBe('no_result');
+  });
+
   it('treats a text answer without any file-write attempt as a report-only result', () => {
     // Image analysis / report-only audits legitimately end with prose and no
     // new project file (#5714, #5718). Only fail delivery when the agent
@@ -166,7 +194,8 @@ describe('resolveDesignDeliveryOutcome', () => {
       resolveDesignDeliveryOutcome({
         sessionMode: 'design',
         runStatus: 'succeeded',
-        content: '<question-form id="brief">{"questions":[]}</question-form>',
+        content:
+          '<question-form id="brief">{"questions":[{"id":"surface","label":"Which surface?"}]}</question-form>',
         events: [],
         producedFileCount: 0,
         traceObjectFileCount: 0,
@@ -194,6 +223,40 @@ describe('resolveDesignDeliveryOutcome', () => {
         traceObjectFileCount: 0,
       }),
     ).toBe('awaiting_input');
+  });
+
+  it('keeps a legacy child-tag clarification turn awaiting input', () => {
+    expect(
+      resolveDesignDeliveryOutcome({
+        sessionMode: 'design',
+        runStatus: 'succeeded',
+        content: [
+          '<question-form id="audio">',
+          '<question-select id="format" label="Format">',
+          '<option value="mp3">MP3</option>',
+          '</question-select>',
+          '<question-text id="mood" label="Mood" />',
+          '</question-form>',
+        ].join(''),
+        events: [],
+        producedFileCount: 0,
+        traceObjectFileCount: 0,
+      }),
+    ).toBe('awaiting_input');
+  });
+
+  it('does not report a malformed closed question form as a successful text answer', () => {
+    expect(
+      resolveDesignDeliveryOutcome({
+        sessionMode: 'design',
+        runStatus: 'succeeded',
+        content:
+          '<question-form><question-select id="format"><option>MP3</question-select></question-form>',
+        events: [],
+        producedFileCount: 0,
+        traceObjectFileCount: 0,
+      }),
+    ).toBe('no_result');
   });
 
   it('does not latch a no-clarification turn to awaiting_input on a stray open tag', () => {
@@ -251,6 +314,16 @@ describe('resolveDesignDeliveryOutcome', () => {
         traceObjectFileCount: 0,
       }),
     ).toBe('awaiting_input');
+    expect(
+      resolveDesignDeliveryOutcome({
+        sessionMode: 'design',
+        runStatus: 'succeeded',
+        content: 'Quick brief first.\n<question-form id="brief"><question-se',
+        events: [],
+        producedFileCount: 0,
+        traceObjectFileCount: 0,
+      }),
+    ).toBe('awaiting_input');
   });
 
   it('does not impose artifact delivery on Chat/Plan or already-failed runs', () => {
@@ -301,7 +374,8 @@ describe('resolveDesignDeliveryOutcome', () => {
       designDeliveryVerificationPending({
         sessionMode: 'design',
         runStatus: 'succeeded',
-        content: '<question-form id="brief">{"questions":[]}</question-form>',
+        content:
+          '<question-form id="brief">{"questions":[{"id":"surface","label":"Which surface?"}]}</question-form>',
         events: [],
       }),
     ).toBe(false);
