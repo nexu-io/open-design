@@ -42,6 +42,6 @@ copyFileSync(join(src, mac ? 'Install.command' : 'Install.ps1'), join(stage, mac
 if (!mac) copyFileSync(join(src, 'Install.cmd'), join(stage, 'Install.cmd'));
 checkAddition(app);
 for (const file of mac ? ['Install.command'] : ['Install.cmd', 'Install.ps1']) checkAddition(join(stage, file));
-const archive = join(out, 'Open-Design-内部测试、未签名-' + target + '.zip');
+const archive = join(out, 'Open-Design-internal-test-unsigned-内部测试、未签名-' + target + '.zip');
 if (mac) run('ditto', ['-c', '-k', stage, archive]);
 else run('7z', ['a', '-tzip', archive, 'Install.cmd', 'Install.ps1', 'payload'], { cwd: stage });

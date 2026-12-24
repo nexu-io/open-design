@@ -1,5 +1,5 @@
 ﻿$ErrorActionPreference = 'Stop'
-Write-Host 'Open Design · 内部测试、未签名'
+Write-Host 'Open Design · 内部测试、未签名 · internal test / unsigned'
 if (!$env:LOCALAPPDATA) { throw 'Missing LOCALAPPDATA' }
 $programs = Join-Path $env:LOCALAPPDATA 'Programs'
 $keys = @(

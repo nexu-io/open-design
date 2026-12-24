@@ -1,3 +1,4 @@
+import { scan, scanTree } from './public-scan.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -16,4 +17,20 @@ test('rejects PE, ELF, Mach-O and universal binaries disguised as JS', t => {
     writeFileSync(file, Buffer.from(magic, 'hex'));
     assert.throws(() => checkAddition(dir), /Unexpected native binary/);
   }
+});
+
+
+test('public output gate blocks private hosts, credentials and test identities without echoing them', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'public-scan-'));
+  t.after(() => rmSync(dir, { recursive: true }));
+  const file = join(dir, 'build.log');
+  for (const encoding of ['utf8', 'utf16le']) {
+    writeFileSync(file, 'https://preview.powerformer.net/', encoding);
+    assert.throws(() => scanTree(dir), { message: 'Public output blocked: domain' });
+  }
+  for (const sample of ['10.30.1.2', '172.31.0.2', '192.168.0.4', 'fd12:3456::1',
+    'test.runner@example.invalid', 'api_key="synthetic-value"', 'ghp_' + 'a'.repeat(30)]) {
+    assert.throws(() => scan(sample), /Public output blocked/);
+  }
+  scan('Open Design internal test / unsigned');
 });

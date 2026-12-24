@@ -1,3 +1,4 @@
+import { scanTree } from './public-scan.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
@@ -6,7 +7,7 @@ import { tmpdir } from 'node:os';
 
 const mac = process.platform === 'darwin';
 const target = process.platform + '-' + process.arch;
-const archive = resolve('out/internal/Open-Design-内部测试、未签名-' + target + '.zip');
+const archive = resolve('out/internal/Open-Design-internal-test-unsigned-内部测试、未签名-' + target + '.zip');
 const cwd = mkdtempSync(join(tmpdir(), 'internal install '));
 const home = join(cwd, 'test user');
 const base = join(home, mac ? 'Applications' : 'Programs');
@@ -20,6 +21,9 @@ const env = mac ? { HOME: home, PATH: '/usr/bin:/bin' } : {
 };
 if (mac) execFileSync('ditto', ['-x', '-k', archive, cwd]);
 else execFileSync('7z', ['x', archive, '-o' + cwd]);
+
+scanTree(cwd);
+console.log('Extracted installer passed public output scan');
 
 function install() {
   const result = mac
