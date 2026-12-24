@@ -1,4 +1,5 @@
 name: Beta signing rehearsal
+run-name: OpenDesign rehearsal — review ${{ github.sha }} — attempt ${{ github.run_attempt }}
 on:
   push:
     branches: [next-beta-rehearsal]
@@ -21,11 +22,15 @@ jobs:
         run: test "$RUNNER_ENVIRONMENT" = github-hosted
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/heads/next
+          ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
-      - name: Require the exact next tip
+      - name: Require first attempt and reviewed next history
         shell: bash
-        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = 1 || { echo "::error::Reruns cannot reuse signing approval"; exit 1; }
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/next || { echo "::error::Commit missing from origin/next"; exit 1; }
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -57,11 +62,15 @@ jobs:
         run: test "$RUNNER_ENVIRONMENT" = github-hosted
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/heads/next
+          ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
-      - name: Require the exact next tip
+      - name: Require first attempt and reviewed next history
         shell: bash
-        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = 1 || { echo "::error::Reruns cannot reuse signing approval"; exit 1; }
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/next || { echo "::error::Commit missing from origin/next"; exit 1; }
       - name: Require both protected environments before binding either
         env:
           GH_TOKEN: ${{ github.token }}
@@ -94,11 +103,15 @@ jobs:
         run: test "$RUNNER_ENVIRONMENT" = github-hosted
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/heads/next
+          ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
-      - name: Require the exact next tip
+      - name: Require first attempt and reviewed next history
         shell: bash
-        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = 1 || { echo "::error::Reruns cannot reuse signing approval"; exit 1; }
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/next || { echo "::error::Commit missing from origin/next"; exit 1; }
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -116,12 +129,9 @@ jobs:
           node --test packaging/rehearsal/*.test.mjs
           mkdir -p out/rehearsal
           node packaging/internal/build.mjs ${{ matrix.target }}
-      - name: Verify approval and recipient in the protected environment
+      - name: Validate the reviewed signing identities and recipient
+        id: reviewed
         shell: bash
-        env:
-          APPROVED_SIGNING_SHA: ${{ secrets.APPROVED_SIGNING_SHA }}
-          BETA_RECIPIENT_CERT: ${{ secrets.BETA_RECIPIENT_CERT }}
-          BETA_RECIPIENT_SHA256: ${{ secrets.BETA_RECIPIENT_SHA256 }}
         run: |
           node packaging/rehearsal/environment.mjs "${{ matrix.environment }}"
           if [[ "$RUNNER_OS" == macOS ]]; then
@@ -143,7 +153,7 @@ jobs:
           APPLE_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.NEXT_BETA_APPLE_SIGNING_CERTIFICATE_PASSWORD }}
           APPLE_ID: ${{ secrets.NEXT_BETA_APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.NEXT_BETA_APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.NEXT_BETA_APPLE_TEAM_ID }}
+          APPLE_TEAM_ID: ${{ steps.reviewed.outputs.team }}
         run: node packaging/rehearsal/mac.mjs
       - name: Remove temporary Apple credentials
         if: always() && runner.os == 'macOS' && steps.mac.outputs.session != ''
@@ -154,8 +164,8 @@ jobs:
         if: runner.os == 'Windows'
         id: tools
         env:
-          WINDOWS_SIGNER: ${{ secrets.WINDOWS_SIGNER }}
-          WINDOWS_PUBLISHER: ${{ secrets.WINDOWS_PUBLISHER }}
+          WINDOWS_SIGNER: ssign
+          WINDOWS_PUBLISHER: ${{ steps.reviewed.outputs.publisher }}
         run: ./packaging/rehearsal/setup.ps1
       - name: Compile NSIS before Certum login
         if: runner.os == 'Windows'
@@ -181,7 +191,7 @@ jobs:
       - name: Verify actual installation and uninstall
         if: runner.os == 'Windows'
         env:
-          WINDOWS_PUBLISHER: ${{ secrets.WINDOWS_PUBLISHER }}
+          WINDOWS_PUBLISHER: ${{ steps.reviewed.outputs.publisher }}
           SIGNTOOL: ${{ steps.tools.outputs.signTool }}
         run: ./packaging/rehearsal/verify.ps1
       # Actions artifacts in this public repository are readable outside the team.
@@ -194,6 +204,7 @@ jobs:
             prefix=$(brew --prefix openssl@3)
             export PATH="$prefix/bin:$PATH"
           fi
+          node packaging/rehearsal/environment.mjs check-recipient
           openssl cms -encrypt -binary -aes-256-gcm -keyid -outform DER -in "$PACKAGE" \
             -out "$PACKAGE.cms" -recip out/rehearsal/recipient.pem -keyopt rsa_padding_mode:oaep
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

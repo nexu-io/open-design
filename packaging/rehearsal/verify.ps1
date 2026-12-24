@@ -1,5 +1,6 @@
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'inventory.ps1')
+. (Join-Path $PSScriptRoot 'publisher.ps1')
 $stage = Resolve-Path 'out/rehearsal/installer'
 $identity = Get-Content -Raw (Join-Path $stage identity.json) | ConvertFrom-Json
 $root = Join-Path $env:LOCALAPPDATA "Programs/$($identity.internalName)"
@@ -25,11 +26,11 @@ function Confirm-Signature([string]$Path, [string]$Relative) {
     }
     if (!$sig.TimeStamperCertificate) { throw "Missing timestamp on $Path" }
     $cert = $sig.SignerCertificate
+    Confirm-Publisher ($cert.GetNameInfo('SimpleName', $false)) $env:WINDOWS_PUBLISHER
     $tsa = @($sig.TimeStamperCertificate.IssuerName.EnumerateRelativeDistinguishedNames() |
         Where-Object { !$_.HasMultipleElements -and $_.GetSingleElementType().Value -eq '2.5.4.10' } |
         ForEach-Object { $_.GetSingleElementValue() })
     if ($cert.Issuer -notlike '*Certum*' -or
-        $cert.GetNameInfo('SimpleName', $false) -cne $env:WINDOWS_PUBLISHER -or
         ($script:thumbprint -and $script:thumbprint -ne $cert.Thumbprint) -or
         $tsa.Count -ne 1 -or $tsa[0] -cnotin 'Asseco Data Systems S.A.', 'DigiCert, Inc.', 'Sectigo Limited') {
         throw "Unexpected Certum publisher or timestamp issuer on $Path"

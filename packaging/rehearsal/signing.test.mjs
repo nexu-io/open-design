@@ -4,7 +4,9 @@ import { basename, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { signBundle } from '../internal/adhoc.mjs';
-import { checkApproval, requireProtection } from './environment.mjs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { X509Certificate } from 'node:crypto';
+import { checkPublic, requireProtection } from './environment.mjs';
 import { cleanup, notarize } from './mac.mjs';
 import { inventory } from "../internal/inventory.mjs";
 import { signer, build, prepare, main, uninstall, setup, offset } from './windows.mjs';
@@ -24,13 +26,18 @@ test('fixed rehearsal branch, approved next SHA, read-only, sealed uploads only'
   assert.doesNotMatch(yaml.split('  preflight:')[0], /environment:|secrets\./);
   assert.doesNotMatch(yaml, /vars\.(?!NEXT_BETA_REQUEST_SIGNING)/);
   assert.ok(yaml.indexOf('windows.mjs prepare') < yaml.indexOf('secrets.NEXT_BETA_CERTUM_EMAIL'));
-  assert.ok(yaml.includes('ref: refs/heads/next'));
+  assert.ok(yaml.includes('run-name: OpenDesign rehearsal — review ${{ github.sha }}'));
+  assert.equal(yaml.match(/ref: \$\{\{ github.sha \}\}\s+fetch-depth: 0/g).length, 3);
   assert.ok(yaml.includes('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"'));
   assert.ok(yaml.includes('path: ${{ matrix.artifact }}.cms'));
-  assert.equal(yaml.match(/secrets\.NEXT_BETA_/g).length, 7);
-  for (const key of ['APPROVED_SIGNING_SHA', 'BETA_RECIPIENT_CERT', 'BETA_RECIPIENT_SHA256', 'WINDOWS_SIGNER', 'WINDOWS_PUBLISHER'])
-    assert.ok(yaml.includes(key + ': ${{ secrets.' + key + ' }}'));
-  assert.equal(yaml.match(/WINDOWS_PUBLISHER: \$\{\{ secrets.WINDOWS_PUBLISHER \}\}/g).length, 2);
+  assert.deepEqual([...yaml.matchAll(/secrets\.(\w+)/g)].map(match => match[1]), [
+    'NEXT_BETA_APPLE_SIGNING_CERTIFICATE_BASE64', 'NEXT_BETA_APPLE_SIGNING_CERTIFICATE_PASSWORD',
+    'NEXT_BETA_APPLE_ID', 'NEXT_BETA_APPLE_APP_SPECIFIC_PASSWORD', 'NEXT_BETA_CERTUM_EMAIL', 'NEXT_BETA_CERTUM_OTP',
+  ]);
+  assert.ok(yaml.includes('WINDOWS_SIGNER: ssign'));
+  assert.equal(yaml.match(/WINDOWS_PUBLISHER: \$\{\{ steps.reviewed.outputs.publisher \}\}/g).length, 2);
+  assert.ok(yaml.includes('APPLE_TEAM_ID: ${{ steps.reviewed.outputs.team }}'));
+  assert.ok(yaml.includes('environment.mjs check-recipient'));
   assert.ok(yaml.includes('GH_TOKEN: ${{ github.token }}'));
   assert.equal(yaml.match(/\buses:/g).length, 8);
   assert.equal(yaml.match(/uses: [\w/-]+@[a-f0-9]{40}/g).length, 8);
@@ -208,10 +215,6 @@ test('both environments require independent reviewers and only the exact branch'
   for (const invalid of [{}, { ...policy, total_count: 2 }, { ...policy, branch_policies: [{ type: 'tag', name: 'next-beta-rehearsal' }] },
     { ...policy, branch_policies: [{ type: 'branch', name: '*' }] }]) assert.throws(() => requireProtection(info, invalid));
   assert.throws(() => requireProtection({}, policy));
-  const sha = 'a'.repeat(40);
-  assert.throws(() => checkApproval(() => undefined, sha), /approval/);
-  assert.throws(() => checkApproval(() => 'b'.repeat(40), sha), /approval/);
-  assert.throws(() => checkApproval(key => key === 'APPROVED_SIGNING_SHA' ? sha : '', sha));
 });
 
 const source = file => readFileSync(new URL(file, import.meta.url), 'utf8');
@@ -225,8 +228,8 @@ test('runner, session cleanup and approval gates cannot be dropped', () => {
   assert.match(yaml, /environment.mjs "\$\{\{ matrix.environment \}\}"/);
   assert.match(source('environment.mjs'), /for \(const name of environments\) requireProtection/);
   assert.doesNotMatch(source('environment.mjs'), /\/variables\//);
-  assert.match(source('environment.mjs'), /checkApproval\(key => process.env\[key\]/);
-  assert.match(source('environment.mjs'), /cert.fingerprint256 !== get\('BETA_RECIPIENT_SHA256'\)/);
+  assert.ok(source('environment.mjs').includes('HEAD:packaging/rehearsal/public.json'));
+  assert.doesNotMatch(source('environment.mjs'), /process\.env(?!\.(GH_TOKEN|GITHUB_OUTPUT)\b)/);
 });
 
 test('official Windows downloads are pinned before extraction and the session is private', () => {
@@ -257,10 +260,66 @@ test('installer and installed-file checks require signer, TSA, inventory and rea
   const ps = source('verify.ps1');
   assert.doesNotMatch(ps, /function Confirm-Signature[^\n]*\{\s*return/);
   for (const guard of ['verify /pa /all', 'Get-AuthenticodeSignature', 'SignerCertificate', 'TimeStamperCertificate',
-    '$cert.Issuer -notlike \'*Certum*\'', '-cne $env:WINDOWS_PUBLISHER', '$script:thumbprint -ne $cert.Thumbprint',
+    '$cert.Issuer -notlike \'*Certum*\'', "Confirm-Publisher ($cert.GetNameInfo('SimpleName', $false)) $env:WINDOWS_PUBLISHER", '$script:thumbprint -ne $cert.Thumbprint',
     '$tsa.Count -ne 1', "$tsa[0] -cnotin 'Asseco Data Systems S.A.', 'DigiCert, Inc.', 'Sectigo Limited'",
     'Confirm-Signature $setup', 'Confirm-Signature $uninstall', 'Confirm-Inventory $stage $root',
     "'.node', '.ocx', '.sys'", 'vendorCert.Subject', 'vendorCert.Issuer', 'vendorCert.Thumbprint',
     'Copy-Item -LiteralPath $uninstall', '"/S _?=$root" -PassThru -Wait', '$proc.ExitCode -ne 0', 'Test-Path -LiteralPath $root'])
     assert.ok(ps.includes(guard), guard);
+});
+
+test('preflight and sign reject reruns and revisions outside next, but allow a reviewed ancestor', t => {
+  const cwd = temp(t);
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trim();
+  git('init', '-q');
+  function commit(label) {
+    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+      '-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty', '-m', label);
+    return git('rev-parse', 'HEAD');
+  }
+  const base = commit('base');
+  const tip = commit('tip');
+  git('update-ref', 'refs/remotes/origin/next', tip);
+  const other = commit('outside');
+  const yaml = source('../../.github/workflows/next-signing.yml');
+  const gates = [...yaml.matchAll(/Require first attempt and reviewed next history\n +shell: bash\n +run: \|\n((?: {10}[^\n]+\n)+)/g)];
+  assert.equal(gates.length, 3);
+  for (const [, script] of gates) {
+    function check(sha, attempt) {
+      return spawnSync('bash', ['-ec', script], { cwd,
+        env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, GITHUB_SHA: sha, GITHUB_RUN_ATTEMPT: attempt } }).status;
+    }
+    assert.equal(check(other, '1'), 1);
+    git('checkout', '-q', '--detach', base);
+    assert.equal(check(base, '1'), 0);
+    assert.equal(check(tip, '1'), 1);
+    assert.equal(check(base, '2'), 1);
+    git('checkout', '-q', '--detach', other);
+  }
+});
+
+test('reviewed public pins cannot be supplied by fallback secrets or a replacement recipient', () => {
+  // Generate ephemeral test identities. No private key is persisted or printed.
+  const cert = () => execFileSync('openssl', ['req', '-new', '-x509', '-newkey', 'rsa:3072',
+    '-nodes', '-keyout', process.platform === 'win32' ? 'NUL' : '/dev/null',
+    '-days', '1', '-subj', '/CN=fixture'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  const recipientCertificate = cert();
+  const pins = { recipientCertificate, recipientSha256: new X509Certificate(recipientCertificate).fingerprint256,
+    appleTeamId: 'EXAMPLE123', windowsPublisher: 'Fixture Publisher' };
+  assert.equal(checkPublic(pins).appleTeamId, pins.appleTeamId);
+  assert.equal(checkPublic(pins).windowsPublisher, pins.windowsPublisher);
+  for (const field of Object.keys(pins))
+    assert.throws(() => checkPublic({ ...pins, [field]: '' }), new RegExp(field));
+  assert.throws(() => checkPublic({ ...pins, recipientCertificate: cert() }), /mismatch/);
+  assert.throws(() => checkPublic({ ...pins, windowsPublisher: '*CN=Fixture*' }), /SimpleName/);
+  const fallback = {
+    BETA_RECIPIENT_CERT: recipientCertificate, BETA_RECIPIENT_SHA256: pins.recipientSha256,
+    WINDOWS_PUBLISHER: pins.windowsPublisher, NEXT_BETA_APPLE_TEAM_ID: pins.appleTeamId,
+  };
+  const probe = "import { checkPublic } from './packaging/rehearsal/environment.mjs'; checkPublic({});";
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', probe], {
+    cwd: new URL('../../', import.meta.url), env: { ...fallback, SystemRoot: process.env.SystemRoot }, encoding: 'utf8',
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Missing packaging\/rehearsal\/public.json fields/);
 });
