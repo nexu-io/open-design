@@ -4,6 +4,7 @@ import { displayName } from "./next-identity.js";
 // Switch back after the website can redirect to the loopback callback (#804).
 export const useSystemBrowser: boolean = false;
 
+export class ChallengeError extends Error {}
 export class LoginCancelled extends Error {}
 export class GatewayError extends Error {}
 
@@ -94,9 +95,16 @@ export async function signInWindow(
   let callback = false;
   let domain = "open-design.ai";
   let explaining = false;
+  let challengeTimer: NodeJS.Timeout | undefined;
+  const challengeFailed = () => result.reject(new ChallengeError());
+  function stopChallengeTimer(): void {
+    clearTimeout(challengeTimer);
+    challengeTimer = undefined;
+  }
 
   function load(url: string): void {
     if (win.isDestroyed()) return;
+    if (url === start) challengeTimer ??= setTimeout(challengeFailed, 20_000);
     void win.loadURL(url).catch(error => {
       // A newer navigation or a blocked redirect can interrupt loadURL.
       if (error?.errno !== -3) fail();
@@ -105,12 +113,12 @@ export async function signInWindow(
   function explainGoogle(): void {
     if (explaining) return;
     explaining = true;
+    stopChallengeTimer();
     void dialog.showMessageBox(win, {
       type: "info", signal, buttons: [zh ? "知道了" : "OK"],
-      message: zh ? "Google 不支持在应用内登录。请用 Google 账号的邮箱登录。" :
-        "Google doesn’t support in-app sign-in. Enter your Google email address instead.",
-      detail: zh ? "已有密码就输入密码。还没设过密码，请用邮件验证码验证后设置密码，仍是原来的账号。" :
-        "Use your existing password. If you haven’t set one, verify your email and create a password for the same account.",
+      message: zh ? "Google 用户请输入同一个邮箱，收验证码设一个密码，就能进原来的账号。" :
+        "Use the same Google email address, verify the code we send you and set a password to access your existing account.",
+      detail: zh ? "已经设过密码的用户直接输入密码即可。" : "If you already have a password, enter it directly.",
     }).then(() => {
       explaining = false;
       // The provider button can leave the page waiting for a redirect.
@@ -144,6 +152,19 @@ export async function signInWindow(
 
   try {
     process.prependListener("warning", redactNavigationWarning);
+    // Observe only the widget transport. The site owns the verification result.
+    // A 401 during Cloudflare's optional private access token probe is normal.
+    const challenge = { urls: ["https://challenges.cloudflare.com/*"] };
+    pending.webRequest.onCompleted(challenge, ({ resourceType, statusCode }) => {
+      if (explaining) return;
+      if (resourceType === "subFrame" && statusCode >= 200 && statusCode < 300) stopChallengeTimer();
+      if (statusCode >= 400 && (resourceType === "script" || resourceType === "subFrame" ||
+          (resourceType === "xhr" && statusCode !== 401))) challengeFailed();
+    });
+    pending.webRequest.onErrorOccurred(challenge, ({ resourceType, error }) => {
+      if (!explaining && error !== "net::ERR_ABORTED" &&
+          (resourceType === "script" || resourceType === "subFrame" || resourceType === "xhr")) challengeFailed();
+    });
     pending.webRequest.onBeforeRequest(({ resourceType, url }, respond) => {
       if (resourceType === "mainFrame" || resourceType === "subFrame") {
         const target = loginDestination(url, resourceType === "mainFrame");
@@ -169,7 +190,12 @@ export async function signInWindow(
     view.on("did-navigate", (_, url, status) => {
       if (status === 502) result.reject(new GatewayError());
       else if (status >= 400) fail();
-      else arrived(url);
+      else {
+        if (/^https:\/\/open-design\.ai\/cloud\/login\/?(?:[?#]|$)/.test(url)) {
+          challengeTimer ??= setTimeout(challengeFailed, 20_000);
+        } else stopChallengeTimer();
+        arrived(url);
+      }
     });
     view.on("did-navigate-in-page", (_, url, main) => { if (main) arrived(url); });
     view.on("did-fail-load", (_, code, _description, _url, main) => {
@@ -179,9 +205,12 @@ export async function signInWindow(
     load(start);
     return await result.promise;
   } finally {
+    stopChallengeTimer();
     signal.removeEventListener("abort", fail);
     if (!win.isDestroyed()) win.destroy();
     pending.webRequest.onBeforeRequest(null);
+    pending.webRequest.onCompleted(null);
+    pending.webRequest.onErrorOccurred(null);
     pending.off("will-download", denyDownload);
     // Warnings emitted while destroying the window run on the next tick.
     await new Promise<void>(resolve => setImmediate(resolve));

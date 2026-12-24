@@ -135,6 +135,9 @@ export async function verifyLogin(
       },
     };
   } finally {
-    await pending.clearStorageData().catch(() => undefined);
+    await Promise.allSettled([
+      pending.clearAuthCache(),
+      pending.clearData().catch(() => pending.clearStorageData()),
+    ]);
   }
 }

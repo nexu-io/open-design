@@ -1,6 +1,6 @@
 import { dialog, shell, type BrowserWindow } from "electron";
 import { GatewayError, verifyLogin, type VerifiedLogin } from "./login.js";
-import { LoginCancelled, useSystemBrowser } from "./login-window.js";
+import { ChallengeError, LoginCancelled, useSystemBrowser } from "./login-window.js";
 import { studio } from "./studio.js";
 
 export async function requestLogin(win: BrowserWindow, zh: boolean, cancel: AbortSignal): Promise<VerifiedLogin | undefined> {
@@ -45,9 +45,11 @@ export async function requestLogin(win: BrowserWindow, zh: boolean, cancel: Abor
       await waiting;
       const message = timeout.aborted
         ? (zh ? "登录超时，请重试。" : "Sign-in timed out. Please retry.")
-        : error instanceof GatewayError
-          ? (zh ? "登录服务暂时不可用（502），请重试。" : "Sign-in service unavailable (502). Please retry.")
-          : (zh ? "登录失败，请检查网络后重试。" : "Sign-in failed. Check your connection and retry.");
+        : error instanceof ChallengeError
+          ? (zh ? "人机验证未能加载或验证失败，请检查网络后重试。" : "The security check failed or did not load. Check your connection and retry.")
+          : error instanceof GatewayError
+            ? (zh ? "登录服务暂时不可用（502），请重试。" : "Sign-in service unavailable (502). Please retry.")
+            : (zh ? "登录失败，请检查网络后重试。" : "Sign-in failed. Check your connection and retry.");
       if (!await retry(message, cancel)) return;
     } finally {
       if (timer) clearTimeout(timer);

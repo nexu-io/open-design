@@ -80,7 +80,11 @@ function start() {
   let cleared = false, calls = 0;
   const identity = { authenticated: true, user: { id: "A" }, activeWorkspaceId: "W" };
   const pending = Object.assign(new EventEmitter(), {
-    webRequest: { onBeforeRequest(fn) { this.check = fn; } },
+    webRequest: {
+      onBeforeRequest(fn) { this.check = fn; },
+      onCompleted(filter, fn) { this.completed = fn; },
+      onErrorOccurred(filter, fn) { this.error = fn; },
+    },
     setPermissionRequestHandler(fn) { this.permission = fn; },
     setPermissionCheckHandler(fn) { this.allowed = fn; },
     setDevicePermissionHandler(fn) { this.device = fn; },
@@ -92,7 +96,8 @@ function start() {
       assert.ok(session.child.closed);
       return Response.json(++calls === 1 ? { authenticated: true, user: { id: "A" }, activeWorkspaceId: "W" } : identity);
     },
-    async clearStorageData() { cleared = true; },
+    async clearData() { cleared = true; },
+    async clearAuthCache() { this.authCleared = true; },
   });
   session.fromPartition = (name, options) => {
     assert.match(name, /^login-[a-f0-9]{32}$/);
@@ -144,7 +149,7 @@ it("keeps the editor intact, denies privileges, popups and external redirects, a
   a.child.destroy();
   assert.equal(await a.attempt, undefined);
   assert.equal(a.calls(), 0);
-  assert.ok(a.cleared());
+  assert.ok(a.cleared() && a.pending.authCleared);
   assert.deepEqual(a.messages, []);
 });
 
@@ -168,6 +173,32 @@ it("blocks Google, explains email sign-in and restores the login form", async ()
   assert.equal(await a.attempt, undefined);
   assert.equal(a.child.closed, true);
   assert.equal(a.messages.length, 1);
+});
+
+it("offers a retry for a missing or failed challenge without timing out a loaded widget", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const mode of ["missing", "script", "frame", "xhr", "loaded"]) {
+    const a = start();
+    a.view.emit("did-navigate", {}, cloud + "login?state=" + marker, 200);
+    const requests = a.pending.webRequest;
+    t.mock.timers.tick(19_999);
+    assert.equal(a.child.isDestroyed(), false);
+    if (mode === "missing") t.mock.timers.tick(1);
+    if (mode === "script") requests.error({ resourceType: "script", error: "net::ERR_FAILED" });
+    if (mode === "frame") requests.completed({ resourceType: "subFrame", statusCode: 503 });
+    if (mode === "xhr") requests.completed({ resourceType: "xhr", statusCode: 403 });
+    if (mode === "loaded") {
+      requests.completed({ resourceType: "subFrame", statusCode: 200 });
+      requests.completed({ resourceType: "xhr", statusCode: 401 });
+      t.mock.timers.tick(30_000);
+      await tick();
+      assert.ok(!a.child.isDestroyed());
+      a.child.destroy();
+    }
+    assert.equal(await a.attempt, undefined);
+    assert.equal(a.messages.length, mode === "loaded" ? 0 : 1);
+    if (mode !== "loaded") assert.match(a.messages[0], /security check/);
+  }
 });
 
 it("rejects missing, duplicate, unsafe or changed cookies and mismatched accounts or workspaces", async () => {
