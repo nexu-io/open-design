@@ -1,7 +1,7 @@
-import { app, clipboard, dialog, Menu, shell, type BrowserWindow, type ContextMenuParams, type MenuItemConstructorOptions } from "electron";
+import { app, clipboard, dialog, Menu, type BrowserWindow, type ContextMenuParams, type MenuItemConstructorOptions } from "electron";
 import { displayName } from "./next-identity.js";
-import { paymentUrl } from "./payment.js";
-import { isStudioSite, studio } from "./studio.js";
+import { browserTarget } from "./external-link.js";
+import { isStudioSite, openInBrowser, studio } from "./studio.js";
 
 // Electron's Hunspell dictionaries otherwise download from Google's CDN.
 // Apply before any account, sign-in or recovery renderer starts. macOS uses
@@ -25,11 +25,11 @@ function linkActions(raw: string, source: string, main: boolean): { copy: string
     // Only ordinary Studio routes can be copied verbatim. Never fall back to
     // the original URL on malformed billing handoffs or authentication links.
     if (isStudioSite(raw)) return { copy: url.href };
-    const clean = paymentUrl(raw);
+    const clean = browserTarget(raw)?.url;
     if (!clean) return;
     return canOpen && source.startsWith(studio) ? { copy: clean, open: clean } : { copy: clean };
   }
-  return canOpen ? { copy: url.href, open: url.href } : { copy: url.href };
+  return canOpen && browserTarget(raw) ? { copy: url.href, open: raw } : { copy: url.href };
 }
 
 function downloadable(raw: string, source: string, origins: readonly string[]): boolean {
@@ -41,7 +41,6 @@ function downloadable(raw: string, source: string, origins: readonly string[]): 
 
 export function attachContextMenu(win: BrowserWindow, zh: boolean, origins: readonly string[]): void {
   const view = win.webContents;
-  const recent = new Set<string>();
   // Chromium emits this event only when the page lets the default action run.
   view.on("context-menu", show);
   win.once("closed", () => view.off("context-menu", show));
@@ -102,14 +101,7 @@ export function attachContextMenu(win: BrowserWindow, zh: boolean, origins: read
       });
       const target = link.open;
       if (target) action(zh ? "在浏览器打开" : "Open in Browser", () => {
-        if (recent.has(target)) return;
-        recent.add(target);
-        setTimeout(() => recent.delete(target), 1500).unref();
-        void shell.openExternal(target).catch(() => {
-          if (!live()) return;
-          const fallback = paymentUrl(target) ? (zh ? "请前往 open-design.ai/pricing 操作。" : " Please visit open-design.ai/pricing.") : "";
-          dialog.showErrorBox(displayName, (zh ? "无法打开浏览器。" : "Could not open the browser.") + fallback);
-        });
+        void openInBrowser(view, target, zh, live);
       });
     }
     if (items.some(item => item.enabled)) Menu.buildFromTemplate(items).popup({ window: win, frame });
