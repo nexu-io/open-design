@@ -63,3 +63,6 @@ export type { LegacyHandoffContractSummary } from "./legacy/index.js";
 
 export { TelemetryGate } from "./telemetry/index.js";
 export { exportDiagnosticBundle } from "./telemetry/diagnostics.js";
+
+export { checkLocalUpdate } from "./updater/local-update.js";
+export type { LocalUpdateOptions, LocalUpdatePhase, LocalUpdateResult } from "./updater/local-update.js";
