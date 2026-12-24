@@ -113,9 +113,9 @@ export type KernelInput =
   | { readonly type: "NETWORK_STATUS"; readonly online: boolean; readonly monotonicNowMs: number }
   | { readonly type: "DRAFT_FLUSHED"; readonly accountId: string; readonly draftId: string; readonly revision: number; readonly monotonicNowMs: number }
   | { readonly type: "QUIT_REQUESTED"; readonly reason: ShutdownReason; readonly webContentsIds: readonly number[]; readonly monotonicNowMs: number }
-  | { readonly type: "WEBCONTENTS_UNLOAD_ACK"; readonly webContentsId: number; readonly vetoed: boolean; readonly monotonicNowMs: number }
+  | { readonly type: "WEBCONTENTS_UNLOAD_ACK"; readonly attempt?: number; readonly webContentsId: number; readonly vetoed: boolean; readonly monotonicNowMs: number }
   | { readonly type: "BEFOREUNLOAD_TIMEOUT" | "QUIT_FLUSH_FAILED"; readonly attempt: number; readonly monotonicNowMs: number }
-  | { readonly type: "QUIT_STAGE_COMPLETE"; readonly stage: "flush-drafts" | "drain-io" | "stop-processes"; readonly monotonicNowMs: number }
+  | { readonly type: "QUIT_STAGE_COMPLETE"; readonly attempt?: number; readonly stage: "flush-drafts" | "drain-io" | "stop-processes"; readonly monotonicNowMs: number }
   | { readonly type: "OUTBOX_EVENT"; readonly outboxId: string; readonly event: OutboxTransition; readonly monotonicNowMs: number }
   | { readonly type: "POWER_RESUMED"; readonly sleepDurationMs: number; readonly clockSkewMs: number; readonly monotonicNowMs: number }
   | { readonly type: "UPDATE_FEED_SEEN"; readonly version: string; readonly listedInReleasesJson: boolean; readonly arm64MigrationEnabled: boolean; readonly monotonicNowMs: number };

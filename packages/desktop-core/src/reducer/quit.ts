@@ -5,6 +5,9 @@ export function reduceQuitSlice(
   input: KernelInput,
   activeAccountId: string | null,
 ): SliceResult<QuitState> {
+  // Old symbolic traces omit attempt. Live callbacks can echo the attempt
+  // captured when the effect was dispatched, including successful replies.
+  if ("attempt" in input && input.attempt !== state.attempt) return [state, []];
   switch (input.type) {
     case "QUIT_REQUESTED": {
       // Only an OS shutdown can preempt the cancellable prompt. Once flushing,
@@ -84,7 +87,7 @@ export function reduceQuitSlice(
     case "BEFOREUNLOAD_TIMEOUT":
     case "QUIT_FLUSH_FAILED": {
       const expected = input.type === "BEFOREUNLOAD_TIMEOUT" ? "BeforeUnload" : "FlushDrafts";
-      if (state.phase !== expected || input.attempt !== state.attempt) return [state, []];
+      if (state.phase !== expected) return [state, []];
       // Missing consent or durability must never be treated as success.
       return [{
         ...state, phase: "Idle", reason: null, pendingWebContentsIds: [],

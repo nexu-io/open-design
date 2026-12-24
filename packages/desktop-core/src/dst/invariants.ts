@@ -17,10 +17,17 @@ export function checkKernelInvariants(
 ): readonly InvariantViolation[] {
   const violations: InvariantViolation[] = [];
 
+  if ("attempt" in input && input.attempt !== prev.quit.attempt) {
+    if (next.quit !== prev.quit || effects.length > 0) {
+      violations.push({ code: "INV_1_STALE_QUIT", message: "Stale callback changed shutdown" });
+    }
+  }
+
   // INV-1: Zero veto override — a webContents beforeunload veto MUST unconditionally abort quit & update install.
   if (
     prev.quit.phase === "BeforeUnload" &&
     input.type === "WEBCONTENTS_UNLOAD_ACK" &&
+    (input.attempt === undefined || input.attempt === prev.quit.attempt) &&
     input.vetoed &&
     prev.quit.pendingWebContentsIds.includes(input.webContentsId)
   ) {
@@ -48,6 +55,7 @@ export function checkKernelInvariants(
     });
   }
   if (prev.quit.phase === "StopProcesses" && input.type === "QUIT_STAGE_COMPLETE" &&
+      (input.attempt === undefined || input.attempt === prev.quit.attempt) &&
       input.stage === "stop-processes" &&
       (next.quit.phase !== "Terminated" || effects.length !== 1 ||
        effects[0]?.type !== "QUIT_AND_INSTALL" || effects[0].installUpdate !== prev.quit.pendingUpdateInstall)) {

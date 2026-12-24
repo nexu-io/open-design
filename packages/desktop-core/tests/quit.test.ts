@@ -41,6 +41,10 @@ it("aborts safely on timeout or flush failure and ignores stale failures on retr
     for (let attempt = 1; attempt <= 2; attempt++) {
       [state] = coordinateKernel(state, request);
       if (type === "QUIT_FLUSH_FAILED") [state] = coordinateKernel(state, ack);
+      const lateSuccess = type === "BEFOREUNLOAD_TIMEOUT"
+        ? { ...ack, attempt: attempt - 1 }
+        : { type: "QUIT_STAGE_COMPLETE", stage: "flush-drafts", attempt: attempt - 1, monotonicNowMs: 5 } as const;
+      assert.deepEqual(coordinateKernel(state, lateSuccess)[0].quit, state.quit);
       const failure = { type, attempt, monotonicNowMs: 5001 };
       const [stale] = coordinateKernel(state, { ...failure, attempt: attempt - 1 });
       assert.deepEqual(stale.quit, state.quit);

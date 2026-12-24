@@ -273,7 +273,10 @@ export function runSeededDst(
       reached.add(nextState.quit.phase);
       reached.add(nextState.session.phase);
       for (const entry of Object.values(nextState.outbox.entries)) reached.add(entry.phase);
-      if (input.type === "BEFOREUNLOAD_TIMEOUT" || input.type === "QUIT_FLUSH_FAILED") reached.add(input.type);
+      if ((input.type === "BEFOREUNLOAD_TIMEOUT" && state.quit.phase === "BeforeUnload") ||
+          (input.type === "QUIT_FLUSH_FAILED" && state.quit.phase === "FlushDrafts")) {
+        if (nextState.quit.phase === "Idle") reached.add(input.type);
+      }
       state = nextState;
       totalTransitions += 1;
       totalEffects += effects.length;
