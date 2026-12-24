@@ -10,7 +10,7 @@ version = sys.argv[2].split("-")[0]
 for contents in [*root.glob("Frameworks/*.app/Contents"), root]:
     info = contents / "Info.plist"
     fields = plistlib.loads(info.read_bytes())
-    previous = fields["CFBundleExecutable"]
+    previous = fields.get("CFBundleExecutable", fields["CFBundleName"])
     if not previous.startswith("Electron"):
         raise ValueError("Unexpected Electron executable")
     executable = previous.replace("Electron", name, 1)

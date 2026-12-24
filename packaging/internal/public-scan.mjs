@@ -8,22 +8,23 @@ const rules = {
   domain: new RegExp(['power', 'former'].join('') + '\\.(?:net|com)', 'i'),
   address: /\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b|\b(?:fc|fd)[a-f0-9]{2}:[a-f0-9:]{2,}:/i,
   key: /-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|\b(?:gh[pousr]_|github_pat_|sk-|xox[baprs]-)[\w-]{20,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/,
-  assignment: /\b(?:password|api[_-]?key|access[_-]?token|client[_-]?secret)\s*=\s*[a-z0-9_+.-]{6,}|\beyJ[\w-]{8,}\.[\w-]+\.[\w-]+/i,
+  unquoted: /\b(?:password|api[_-]?key|access[_-]?token|client[_-]?secret)\s*=\s*[a-z0-9_+.-]{6,}/i,
+  jwt: /\beyJ[\w-]{8,}\.[\w-]+\.[\w-]+/i,
   credential: /\b(?:password|api[_-]?key|access[_-]?token|client[_-]?secret)\b["']?\s*[:=]\s*["'][^"'\s]{6,}["']|\bBearer [\w.-]{18,}/i,
   account: /\b(?:test|qa|demo|smoke|sandbox)[\w.+-]{0,60}@[\w.-]+\.[a-z]{2,}|\btest[_-]?(?:user|account|login)\b["']?\s*[:=]\s*["'][^"']+/i,
 };
 
 export function scan(text, addresses) {
   for (const [kind, pattern] of Object.entries(rules)) {
-    if (kind === 'address' && addresses) {
-      for (const match of text.matchAll(new RegExp(pattern.source, 'gi'))) addresses.update(match[0] + '\n');
+    if ((kind === 'address' || kind === 'unquoted') && addresses) {
+      for (const match of text.matchAll(new RegExp(pattern.source, 'gi'))) addresses.update(kind + ':' + match[0] + '\n');
       continue;
     }
     if (pattern.test(text)) throw Error('Public output blocked: ' + kind);
   }
 }
 
-// Chromium embeds RFC network ranges as constants. Compare their ordered
+// Chromium embeds RFC ranges and JS password assignments. Compare their ordered
 // matches only in the same digest-pinned upstream executable, never app files.
 export function scanTree(root, baseline = {}, path = root) {
   const stat = lstatSync(path);

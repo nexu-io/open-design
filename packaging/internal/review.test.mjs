@@ -86,3 +86,34 @@ test('the workflow gates the actual installed main and packaging scripts', async
     assert.throws(() => inspect(probe), /F[23]/);
   }
 });
+
+test('unquoted assignments stay blocked outside the pinned runtime and on mutation', () => {
+  const dir = temp(), file = join(dir, 'runtime');
+  const baseline = { runtime: null };
+  writeFileSync(file, 'password=placeholder');
+  assert.throws(() => scanTree(dir), /blocked: unquoted/);
+  scanTree(dir, baseline);
+  scanTree(dir, baseline);
+  writeFileSync(file, 'password=changedvalue');
+  assert.throws(() => scanTree(dir, baseline), /Changed runtime/);
+});
+
+test('Electron helpers without an explicit executable inherit their bundle name', { skip: process.platform === 'win32' }, async () => {
+  const { execFileSync } = await import('node:child_process');
+  const contents = join(temp(), 'Contents');
+  for (const suffix of ['', ' Helper (Renderer)']) {
+    const base = suffix ? join(contents, 'Frameworks/Electron' + suffix + '.app/Contents') : contents;
+    mkdirSync(join(base, 'MacOS'), { recursive: true });
+    writeFileSync(join(base, 'MacOS/Electron' + suffix), 'fixture');
+    writeFileSync(join(base, 'Info.plist'), `<?xml version="1.0"?>
+      <plist version="1.0"><dict><key>CFBundleName</key><string>Electron${suffix}</string>
+      <key>CFBundleIdentifier</key><string>com.github.Electron${suffix ? '.helper' : ''}</string>
+      <key>ElectronAsarIntegrity</key><dict/></dict></plist>`);
+  }
+  execFileSync('python3', [join(import.meta.dirname, 'identity.py'), contents, '1.0.0-alpha.0']);
+  const info = readFileSync(join(contents, 'Info.plist'), 'utf8');
+  assert.match(info, /io\.open-design\.desktop\.internal/);
+  assert.doesNotMatch(info, /Electron/);
+  const helper = 'Open Design Internal Helper (Renderer)';
+  assert.ok(existsSync(join(contents, 'Frameworks', helper + '.app/Contents/MacOS', helper)));
+});
