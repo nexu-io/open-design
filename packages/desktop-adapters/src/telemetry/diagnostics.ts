@@ -1,10 +1,70 @@
-import { open, unlink } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { link, lstat, open, readlink, realpath, unlink } from "node:fs/promises";
+import { dirname, isAbsolute, join, parse, resolve, sep } from "node:path";
 import { crc32 } from "node:zlib";
 import type { KernelState } from "@open-design/desktop-core";
+import { redactSensitiveText } from "../redaction/redact.js";
 import type { HardenedSqliteStore } from "../storage/sqlite-store.js";
+
+export interface ExportDiagnosticBundleOptions {
+  readonly signal?: AbortSignal | undefined;
+}
+
+interface DirectoryIdentity {
+  readonly normalized: string;
+  readonly real: string;
+  readonly dev: bigint;
+  readonly ino: bigint;
+}
 
 function count(value: number): number | null {
   return Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    signal.throwIfAborted();
+  }
+}
+
+async function isAllowedSystemSymlink(segmentPath: string): Promise<boolean> {
+  if (process.platform !== "darwin") return false;
+  if (segmentPath !== "/var" && segmentPath !== "/tmp") return false;
+  const target = await readlink(segmentPath);
+  const expected = segmentPath === "/var" ? "private/var" : "private/tmp";
+  return target === expected || target === `/${expected}`;
+}
+
+async function assertSafeParentDirectory(rawDir: string): Promise<DirectoryIdentity> {
+  if (!isAbsolute(rawDir) || rawDir.includes("\0") || rawDir.split(/[\\/]/).includes("..")) {
+    throw new Error("Invalid diagnostic bundle parent directory");
+  }
+  const normalized = resolve(rawDir);
+  const { root } = parse(normalized);
+  const remainder = normalized.slice(root.length);
+  const parts = remainder.length > 0 ? remainder.split(sep).filter(Boolean) : [];
+  let current = root;
+  for (const part of parts) {
+    current = current === root ? `${root}${part}` : join(current, part);
+    const st = await lstat(current);
+    if (st.isSymbolicLink()) {
+      if (!(await isAllowedSystemSymlink(current))) {
+        throw new Error("Symlink rejected in diagnostic bundle parent path");
+      }
+    } else if (!st.isDirectory()) {
+      throw new Error("Invalid diagnostic bundle parent directory");
+    }
+  }
+  const finalStat = await lstat(normalized, { bigint: true });
+  if (finalStat.isSymbolicLink() || !finalStat.isDirectory()) {
+    throw new Error("Invalid diagnostic bundle parent directory");
+  }
+  return {
+    normalized,
+    real: await realpath(normalized),
+    dev: finalStat.dev,
+    ino: finalStat.ino,
+  };
 }
 
 // ZIP32 STORE, one fixed member, no host paths, timestamps or extra fields.
@@ -37,7 +97,44 @@ export async function exportDiagnosticBundle(
   filePath: string,
   state: Readonly<KernelState>,
   store: HardenedSqliteStore,
+  options?: ExportDiagnosticBundleOptions,
 ): Promise<void> {
+  const signal = options?.signal;
+  throwIfAborted(signal);
+
+  if (
+    typeof filePath !== "string" ||
+    filePath.length === 0 ||
+    filePath.includes("\0") ||
+    !isAbsolute(filePath) ||
+    filePath.endsWith("/") ||
+    filePath.endsWith("\\") ||
+    filePath.split(/[\\/]/).includes("..")
+  ) {
+    throw new Error("Diagnostic bundle path must be an absolute file path");
+  }
+
+  const targetPath = resolve(filePath);
+  const parentDir = dirname(targetPath);
+  const parentIdentity = await assertSafeParentDirectory(parentDir);
+
+  let targetExists = false;
+  try {
+    await lstat(targetPath);
+    targetExists = true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      throw error;
+    }
+  }
+  if (targetExists) {
+    throw Object.assign(new Error(`EEXIST: file already exists, open '${targetPath}'`), {
+      code: "EEXIST",
+    });
+  }
+
+  throwIfAborted(signal);
+
   // Build a closed summary. Never serialize a state subtree, DB row, log or error string.
   const { boot, outbox, quit } = state;
   const report = {
@@ -57,17 +154,34 @@ export async function exportDiagnosticBundle(
     quarantined: store.openReport.quarantinedFromPath !== null,
     writerVersion: count(store.openReport.writerVersion),
   };
-  const bytes = diagnosticZip(Buffer.from(JSON.stringify(report)));
-  const file = await open(filePath, "wx", 0o600);
+  const sanitizedJson = redactSensitiveText(JSON.stringify(report));
+  const bytes = diagnosticZip(Buffer.from(sanitizedJson, "utf8"));
+
+  throwIfAborted(signal);
+
+  const tmpPath = join(parentIdentity.normalized, `.diagnostics-${randomBytes(12).toString("hex")}.tmp`);
+  const file = await open(tmpPath, "wx", 0o600);
   try {
     try {
-      await file.writeFile(bytes);
+      throwIfAborted(signal);
+      await file.writeFile(bytes, signal !== undefined ? { signal } : undefined);
+      throwIfAborted(signal);
       await file.sync();
     } finally {
       await file.close();
     }
-  } catch (error) {
-    await unlink(filePath).catch(() => {});
-    throw error;
+    throwIfAborted(signal);
+    const currentParent = await assertSafeParentDirectory(parentDir);
+    if (
+      currentParent.dev !== parentIdentity.dev ||
+      currentParent.ino !== parentIdentity.ino ||
+      currentParent.real !== parentIdentity.real
+    ) {
+      throw new Error("Diagnostic bundle parent directory changed during export");
+    }
+    throwIfAborted(signal);
+    await link(tmpPath, targetPath);
+  } finally {
+    await unlink(tmpPath).catch(() => {});
   }
 }

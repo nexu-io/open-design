@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { createServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it, type TestContext } from "node:test";
-import { checkLocalUpdate, type LocalUpdatePhase } from "@open-design/desktop-adapters";
+import * as adapters from "@open-design/desktop-adapters";
+import { checkLocalUpdate, type LocalUpdatePhase } from "./rehearsal/local-update.ts";
 
 const bytes = Buffer.from("inert update test fixture");
 const sha256 = createHash("sha256").update(bytes).digest("hex");
@@ -53,7 +54,9 @@ it("discovers, downloads and verifies a newer pinned fixture and stops before in
   assert.equal(result.filePath, join(options.stagingDir, "1.10.0-" + sha256.slice(0, 12), "package.bin"));
   assert.deepEqual(await readFile(result.filePath), bytes);
   if (process.platform !== "win32") assert.equal((await stat(result.filePath)).mode & 0o777, 0o600);
-  await assert.rejects(checkLocalUpdate(options), { code: "EEXIST" });
+  const rechecked = await checkLocalUpdate(options);
+  assert.deepEqual(rechecked, result);
+  assert.deepEqual(paths, ["/latest.json", "/package.bin", "/latest.json"]);
   assert.deepEqual(await readFile(result.filePath), bytes);
 });
 
@@ -102,4 +105,87 @@ it("rejects untrusted metadata, invalid ports and redirects before download", as
   }
   assert.deepEqual(paths, Array(8).fill("/latest.json"));
   assert.deepEqual(await readdir(options.stagingDir), []);
+});
+
+it("keeps checkLocalUpdate rehearsal out of @open-design/desktop-adapters production exports", () => {
+  assert.equal("checkLocalUpdate" in adapters, false);
+});
+
+it("rejects trailing-slash symlinks, parent symlinks, and mid-download TOCTOU stagingDir swaps", async (t) => {
+  if (process.platform === "win32") return;
+  const root = await mkdtemp(join(tmpdir(), "od-update-sym-"));
+  const victim = join(root, "victim");
+  const victimSub = join(victim, "sub");
+  const directLink = join(root, "direct-link");
+  const parentLink = join(root, "parent-link");
+  await mkdir(victimSub, { recursive: true });
+  await symlink(victim, directLink);
+  await symlink(victim, parentLink);
+  t.after(() => rm(root, { force: true, recursive: true }));
+
+  const { options } = await fixture(t, (path, res) => {
+    res.end(path === "/latest.json" ? JSON.stringify(release) : bytes);
+  });
+
+  await assert.rejects(checkLocalUpdate({ ...options, stagingDir: `${directLink}/` }));
+  assert.deepEqual(await readdir(victim), ["sub"]);
+  assert.deepEqual(await readdir(victimSub), []);
+
+  await assert.rejects(checkLocalUpdate({ ...options, stagingDir: join(parentLink, "sub") }));
+  assert.deepEqual(await readdir(victimSub), []);
+
+  // TOCTOU swap while /package.bin is in flight
+  const toctouDir = join(root, "live-staging");
+  const movedAside = join(root, "moved-aside");
+  const toctouVictim = join(root, "toctou-victim");
+  await mkdir(toctouDir);
+  await mkdir(toctouVictim);
+  const { options: toctouOpts } = await fixture(t, (path, res) => {
+    if (path === "/latest.json") {
+      res.end(JSON.stringify(release));
+      return;
+    }
+    res.write(bytes.subarray(0, 8));
+    void (async () => {
+      await rename(toctouDir, movedAside);
+      await symlink(toctouVictim, toctouDir);
+      res.end(bytes.subarray(8));
+    })();
+  });
+  await assert.rejects(checkLocalUpdate({ ...toctouOpts, stagingDir: toctouDir }));
+  assert.deepEqual(await readdir(toctouVictim), []);
+});
+
+it("recovers automatically from crash leftovers and deduplicates concurrent and repeated downloads", async (t) => {
+  let pkgHits = 0;
+  const { options } = await fixture(t, (path, res) => {
+    if (path === "/latest.json") {
+      res.end(JSON.stringify(release));
+      return;
+    }
+    pkgHits += 1;
+    setTimeout(() => res.end(bytes), 30);
+  });
+
+  // Simulate SIGKILL leftover partial staging directory
+  const targetDir = join(options.stagingDir, `${release.version}-${sha256.slice(0, 12)}`);
+  await mkdir(targetDir, { mode: 0o700 });
+  await writeFile(join(targetDir, "package.part"), Buffer.from("half-written"));
+
+  // 10 concurrent calls must recover the crash leftover and only download /package.bin once
+  const results = await Promise.all(
+    Array.from({ length: 10 }, () => checkLocalUpdate(options)),
+  );
+  assert.equal(pkgHits, 1, `Expected 1 /package.bin download, got ${String(pkgHits)}`);
+  for (const res of results) {
+    assert.equal(res.phase, "awaiting-install");
+    assert.equal(res.version, release.version);
+    assert.equal(res.filePath, join(targetDir, "package.bin"));
+  }
+  assert.deepEqual(await readFile(join(targetDir, "package.bin")), bytes);
+
+  // Subsequent re-check reuses verified staged artifact without re-downloading /package.bin
+  const rechecked = await checkLocalUpdate(options);
+  assert.equal(rechecked.phase, "awaiting-install");
+  assert.equal(pkgHits, 1);
 });

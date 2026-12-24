@@ -1,5 +1,9 @@
 import { createHash, sign, verify } from "node:crypto";
-import type { PrivilegedDocumentRule } from "@open-design/bridge-contract";
+import {
+  PrivilegedDocumentRuleSchema,
+  isPrivilegedStudioDocument,
+  type PrivilegedDocumentRule,
+} from "@open-design/bridge-contract";
 
 export type RootKeyId = "primary" | "recovery";
 
@@ -148,6 +152,29 @@ function isWithinValidityWindow(notBeforeMs: number, notAfterMs: number, wallClo
   return wallClockMs >= notBeforeMs - CLOCK_SKEW_NOT_BEFORE_GRACE_MS && wallClockMs <= notAfterMs;
 }
 
+function isValidRuntimePrivilegedDocuments(
+  docs: readonly PrivilegedDocumentRule[],
+): boolean {
+  if (!Array.isArray(docs) || docs.length > 1) return false;
+  if (docs.length === 0) return true;
+  const parsed = PrivilegedDocumentRuleSchema.safeParse(docs[0]);
+  if (!parsed.success) return false;
+  return (
+    !isPrivilegedStudioDocument(parsed.data.origin, "/auth", [parsed.data]) &&
+    !isPrivilegedStudioDocument(parsed.data.origin, "/auth/callback", [parsed.data])
+  );
+}
+
+function sanitizeBuiltInPrivilegedDocuments(
+  docs: readonly PrivilegedDocumentRule[],
+): readonly PrivilegedDocumentRule[] {
+  const valid = docs.flatMap((rule) => {
+    const parsed = PrivilegedDocumentRuleSchema.safeParse(rule);
+    return parsed.success ? [parsed.data] : [];
+  });
+  return valid.length === 1 ? valid : [];
+}
+
 function tightenPrivilegedDocuments(
   docs: readonly PrivilegedDocumentRule[],
   mdmAllowedOrigins: readonly string[] | undefined,
@@ -225,14 +252,17 @@ export function evaluatePolicyCore(input: PolicyEvaluationInput): PolicySnapshot
   const configValid =
     candidateConfig !== null &&
     candidateConfig.sequence >= configFloor &&
-    isWithinValidityWindow(candidateConfig.notBeforeMs, candidateConfig.notAfterMs, wallClockMs);
+    isWithinValidityWindow(candidateConfig.notBeforeMs, candidateConfig.notAfterMs, wallClockMs) &&
+    isValidRuntimePrivilegedDocuments(candidateConfig.privilegedDocuments);
 
   const releasesValid =
     candidateReleases !== null &&
     candidateReleases.sequence >= releasesFloor &&
     isWithinValidityWindow(candidateReleases.notBeforeMs, candidateReleases.notAfterMs, wallClockMs);
 
-  const baseDocs = configValid ? candidateConfig.privilegedDocuments : builtInDefaults.privilegedDocuments;
+  const baseDocs = configValid
+    ? candidateConfig.privilegedDocuments
+    : sanitizeBuiltInPrivilegedDocuments(builtInDefaults.privilegedDocuments);
   const privilegedDocuments = tightenPrivilegedDocuments(baseDocs, mdm?.allowedOrigins);
 
   const disableHardwareAcceleration =

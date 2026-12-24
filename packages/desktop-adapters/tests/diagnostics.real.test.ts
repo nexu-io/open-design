@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, statSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
@@ -14,6 +14,8 @@ it("exports only fixed diagnostic counters and runtime facts from a populated pr
     const markers = [
       "Bearer fixture-only", "Cookie: sid=fixture", "private draft", "alice@example.test",
       "file:///private/var/profile", "C:\\Users\\private-name", "ghp_fixture", "eyJfixture.payload.fixture",
+      "10.42.0.99", "192.168.1.50", "https://api.example.test/cb?code=sec123&token=tok456",
+      "Authorization: Basic dXNlcjpwYXNz", "sk-live-secret987654", "Bearer%20encodedtoken",
     ];
     const text = markers.join(" ");
     store.saveDraft({ draftId: "private-id", revision: 1, payloadJson: JSON.stringify(text), updatedAtMs: 1 });
@@ -31,6 +33,7 @@ it("exports only fixed diagnostic counters and runtime facts from a populated pr
       exportDiagnosticBundle(output, state, store),
     ]);
     assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
+    assert.equal(readdirSync(dir).some((name) => name.includes(".tmp")), false);
     const original = readFileSync(output);
     const name = Buffer.from("diagnostics.json");
     const end = original.subarray(-22);
@@ -59,9 +62,51 @@ it("exports only fixed diagnostic counters and runtime facts from a populated pr
       assert.equal(statSync(output).mode & 0o777, 0o600);
       symlinkSync(output, join(dir, "link"));
       await assert.rejects(exportDiagnosticBundle(join(dir, "link"), state, store), { code: "EEXIST" });
+      symlinkSync(join(dir, "nonexistent-target"), join(dir, "dangling"));
+      await assert.rejects(exportDiagnosticBundle(join(dir, "dangling"), state, store), { code: "EEXIST" });
+      assert.equal(existsSync(join(dir, "nonexistent-target")), false);
     }
     assert.deepEqual(readFileSync(output), original);
     assert.equal(store.getDraft("private-id")?.payloadJson, JSON.stringify(text));
+  } finally {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it("rejects parent symlinks, relative paths, and honors AbortSignal cancellation atomically", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "diag-hardening-"));
+  const store = HardenedSqliteStore.open(join(dir, "shell.db"));
+  const state = createInitialKernelState({ shellVersion: "1.0.0" });
+  try {
+    await assert.rejects(exportDiagnosticBundle("relative-diagnostics.zip", state, store));
+
+    // AbortSignal cancellation leaves no output and no temp files
+    const cancelledPath = join(dir, "cancelled.zip");
+    const controller = new AbortController();
+    controller.abort();
+    await assert.rejects(
+      exportDiagnosticBundle(cancelledPath, state, store, { signal: controller.signal }),
+      (err: unknown) => err instanceof Error && err.name === "AbortError",
+    );
+    assert.equal(existsSync(cancelledPath), false);
+    assert.equal(readdirSync(dir).some((name) => name.includes(".tmp")), false);
+
+    if (process.platform !== "win32") {
+      const victimDir = join(dir, "victim");
+      const parentLink = join(dir, "parent-link");
+      mkdirSync(victimDir);
+      symlinkSync(victimDir, parentLink);
+      await assert.rejects(exportDiagnosticBundle(join(parentLink, "escaped.zip"), state, store));
+      assert.deepEqual(readdirSync(victimDir), []);
+    }
+
+    // Active non-aborted signal succeeds cleanly without temp file residue
+    const okPath = join(dir, "ok.zip");
+    const active = new AbortController();
+    await exportDiagnosticBundle(okPath, state, store, { signal: active.signal });
+    assert.equal(existsSync(okPath), true);
+    assert.equal(readdirSync(dir).some((name) => name.includes(".tmp")), false);
   } finally {
     store.close();
     rmSync(dir, { recursive: true, force: true });

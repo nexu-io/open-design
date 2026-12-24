@@ -56,26 +56,40 @@ const bundledDocuments = z.union([
   z.tuple([PrivilegedDocumentRuleSchema, oldPublicSiteRule]).transform(([studio]) => [studio]),
 ]);
 
+const FORBIDDEN_RAW_PATH_RE = /[\\?#;\u0000-\u0020\u007f-\u009f\s]|%(?:25|2e|2f|5c)/iu;
+const FORBIDDEN_DECODED_PATH_RE = /[\\?#;%\u0000-\u0020\u007f-\u009f\s\u200b-\u200f\u2028-\u202f\ufeff]/u;
+
 /** Apply the same ceiling when runtime policy replaces the built-in defaults. */
 export function isPrivilegedStudioDocument(
   origin: string,
   pathname: string,
   rules: readonly PrivilegedDocumentRule[],
 ): boolean {
-  if (origin !== STUDIO_ORIGIN || !pathname.startsWith("/") || pathname.startsWith("//")) return false;
-  if (/[\\?#]|%(?:25|2e|2f|5c)/i.test(pathname)) return false;
+  if (origin !== STUDIO_ORIGIN || !pathname.startsWith("/") || pathname.includes("//")) return false;
+  if (FORBIDDEN_RAW_PATH_RE.test(pathname)) return false;
   let path: string;
   try {
     path = decodeURIComponent(pathname);
   } catch {
     return false;
   }
+  if (!path.startsWith("/") || path.includes("//") || FORBIDDEN_DECODED_PATH_RE.test(path)) {
+    return false;
+  }
   if (path.split("/").some((part) => part === "." || part === "..")) return false;
   if (rules.length !== 1) return false;
   const rule = PrivilegedDocumentRuleSchema.safeParse(rules[0]);
-  return rule.success && !rule.data.excludedPathPrefixes.some((prefix) =>
-    path.startsWith(prefix) || (prefix.endsWith("/") && path === prefix.slice(0, -1)),
-  );
+  if (!rule.success) return false;
+  const normalizedPath = path.toLowerCase();
+  return !rule.data.excludedPathPrefixes.some((prefix) => {
+    const normalizedPrefix = prefix.toLowerCase();
+    const base = normalizedPrefix.endsWith("/") ? normalizedPrefix.slice(0, -1) : normalizedPrefix;
+    return (
+      normalizedPath.startsWith(normalizedPrefix) ||
+      normalizedPath === base ||
+      normalizedPath.startsWith(`${base}/`)
+    );
+  });
 }
 
 export const DistributionManifestSchema: z.ZodType<DistributionManifest> = z.strictObject({
