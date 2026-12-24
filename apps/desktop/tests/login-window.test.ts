@@ -1,0 +1,262 @@
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import { registerHooks } from "node:module";
+import { it } from "node:test";
+import { setImmediate as tick } from "node:timers/promises";
+
+const native = "data:text/javascript," + encodeURIComponent(`
+  import { EventEmitter } from "node:events";
+  export const dialog = {}, session = {}, shell = {}, net = {};
+  export class BrowserWindow extends EventEmitter {
+    constructor(options) {
+      super();
+      this.options = options;
+      this.urls = [];
+      this.webContents = Object.assign(new EventEmitter(), {
+        setWindowOpenHandler: fn => this.open = fn,
+      });
+      session.child = this;
+    }
+    setTitle(title) { this.title = title; }
+    async loadURL(url) { this.urls.push(url); }
+    isDestroyed() { return !!this.closed; }
+    destroy() { this.closed = true; this.emit("closed"); }
+  }
+`);
+const windowModule = new URL("../dist/login-window.js", import.meta.url);
+const browser = "data:text/javascript," + encodeURIComponent(
+  `export * from "${windowModule.href}"; export const useSystemBrowser = true;`);
+const hooks = registerHooks({
+  resolve(name, context, next) {
+    if (name === "electron") return { url: native, shortCircuit: true };
+    if (name === "./login-window.js" && context.parentURL?.endsWith("?browser")) {
+      return { url: browser, shortCircuit: true };
+    }
+    return next(name, context);
+  },
+});
+const { dialog, session, shell } = await import(native);
+const { loginDestination, allowLoginResource } = await import(windowModule.href);
+const { requestLogin } = await import("../dist/login-action.js");
+const { requestLogin: requestBrowser } = await import("../dist/login-action.js?browser");
+hooks.deregister();
+
+const studio = "https://open-design.ai/studio/";
+const cloud = "https://open-design.ai/cloud/";
+const amr = "https://amr-api.open-design.ai/api/";
+const github = "https://github.com/";
+const challenge = "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/turnstile";
+const google = "https://accounts.google.com/o/oauth2/v2/auth";
+const marker = "private-fixture";
+const cookie = { name: "om_session", value: marker, httpOnly: true, secure: true, path: "/studio" };
+
+it("allows login documents, GitHub 2FA and framed Turnstile only in their intended contexts", () => {
+  for (const url of [studio + "auth/login", cloud + "login?redirect=x", cloud + "register", cloud + "verify-email",
+    amr + "auth/oauth2/authorize", amr + "auth/callback/github", github + "login/oauth/authorize",
+    github + "login", github + "session", github + "sessions/two-factor", github + "sessions/two-factor/otp",
+    github + "sessions/verified-device"]) assert.equal(loginDestination(url), "login", url);
+  assert.equal(loginDestination(challenge, false), "login");
+  assert.equal(loginDestination(studio + "auth/callback", false), "deny");
+  assert.equal(loginDestination(studio + "auth/callback"), "callback");
+  assert.equal(loginDestination(studio), "studio");
+  assert.equal(loginDestination(google), "google");
+  for (const url of [challenge, "file:///login", "javascript:alert(1)", "http://open-design.ai/cloud/login",
+    "https://open-design.ai.evil.test/cloud/login", "https://user@github.com/login", "https://github.com:444/login",
+    "https://github.com.evil.test/login", github + "other/repo", studio + "project", studio + "auth/desktop/start",
+    cloud + "login%2fadmin", cloud + "settings", amr + "authz", amr + "v1/auth/providers",
+    "https://github.githubassets.com/login", "https://appleid.apple.com/auth/authorize", "not a URL"]) {
+    assert.equal(loginDestination(url), "deny", url);
+  }
+  assert.ok(allowLoginResource(amr + "v1/auth/providers"));
+  assert.ok(allowLoginResource("https://github.githubassets.com/assets/login.js"));
+  assert.ok(!allowLoginResource(google));
+  assert.ok(!allowLoginResource(github + "other/repo"));
+  assert.ok(!allowLoginResource("https://other.test/collect"));
+});
+
+function start() {
+  const messages: string[] = [];
+  const cookies = [{ ...cookie }];
+  let cleared = false, calls = 0;
+  const identity = { authenticated: true, user: { id: "A" }, activeWorkspaceId: "W" };
+  const pending = Object.assign(new EventEmitter(), {
+    webRequest: { onBeforeRequest(fn) { this.check = fn; } },
+    setPermissionRequestHandler(fn) { this.permission = fn; },
+    setPermissionCheckHandler(fn) { this.allowed = fn; },
+    setDevicePermissionHandler(fn) { this.device = fn; },
+    cookies: { async get() { return cookies; } },
+    async fetch(url, options) {
+      assert.equal(url, studio + "auth/me");
+      assert.equal(options.redirect, "error");
+      assert.equal(options.credentials, "include");
+      assert.ok(session.child.closed);
+      return Response.json(++calls === 1 ? { authenticated: true, user: { id: "A" }, activeWorkspaceId: "W" } : identity);
+    },
+    async clearStorageData() { cleared = true; },
+  });
+  session.fromPartition = (name, options) => {
+    assert.match(name, /^login-[a-f0-9]{32}$/);
+    assert.equal(options.cache, false);
+    return pending;
+  };
+  dialog.showMessageBox = async (_, options) => {
+    messages.push(options.message);
+    return { response: 1 };
+  };
+  const parent = { isDestroyed: () => false };
+  const controller = new AbortController();
+  const attempt = requestLogin(parent, false, controller.signal);
+  const child = session.child;
+  const view = child.webContents;
+  const blocked = (event: string, url: string, isMainFrame = true) => {
+    let prevented = false;
+    view.emit(event, { url, isMainFrame, preventDefault() { prevented = true; } });
+    return prevented;
+  };
+  function finish() {
+    assert.ok(!blocked("will-frame-navigate", studio + "auth/callback?code=" + marker));
+    assert.ok(!blocked("will-redirect", studio));
+    view.emit("did-navigate", {}, studio, 200);
+  }
+  return { pending, attempt, child, parent, controller, view, messages, identity, cookies, blocked, finish,
+    cleared: () => cleared, calls: () => calls };
+}
+
+it("keeps the editor intact, denies privileges, popups and external redirects, and cancels on close", async () => {
+  const a = start();
+  const { webPreferences: prefs, parent } = a.child.options;
+  assert.equal(parent, a.parent);
+  assert.equal(prefs.session, a.pending);
+  assert.ok(prefs.sandbox && prefs.contextIsolation && !prefs.nodeIntegration && !prefs.preload);
+  assert.equal(a.pending.allowed(), false);
+  assert.equal(a.pending.device(), false);
+  a.pending.permission(null, "camera", allowed => assert.equal(allowed, false));
+  assert.deepEqual(a.child.urls, [studio + "auth/login"]);
+  assert.ok(a.blocked("will-frame-navigate", "https://other.test/?code=" + marker));
+  assert.ok(a.blocked("will-frame-navigate", "https://other.test/", false));
+  assert.ok(a.blocked("will-frame-navigate", studio));
+  assert.ok(!a.blocked("will-frame-navigate", challenge, false));
+  assert.equal(a.child.open({ url: "https://other.test/" }).action, "deny");
+  assert.equal(a.child.open({ url: github + "login" }).action, "deny");
+  assert.deepEqual(a.child.urls, [studio + "auth/login", github + "login"]);
+  a.view.emit("did-navigate", {}, github + "login?state=" + marker, 200);
+  assert.equal(a.child.title, "github.com — OpenDesign");
+  a.child.destroy();
+  assert.equal(await a.attempt, undefined);
+  assert.equal(a.calls(), 0);
+  assert.ok(a.cleared());
+  assert.deepEqual(a.messages, []);
+});
+
+it("blocks an external redirect and offers retry instead of waiting on a blank window", async () => {
+  const a = start();
+  assert.ok(a.blocked("will-redirect", "https://other.test/?code=" + marker));
+  assert.equal(await a.attempt, undefined);
+  assert.equal(a.calls(), 0);
+  assert.equal(a.messages.length, 1);
+  assert.match(a.messages[0], /failed/);
+  assert.ok(a.child.closed);
+});
+
+it("blocks Google, explains email sign-in and restores the login form", async () => {
+  const a = start();
+  assert.ok(a.blocked("will-frame-navigate", google));
+  await tick();
+  assert.match(a.messages[0], /Google email/);
+  assert.deepEqual(a.child.urls, [studio + "auth/login", studio + "auth/login"]);
+  a.controller.abort();
+  assert.equal(await a.attempt, undefined);
+  assert.equal(a.child.closed, true);
+  assert.equal(a.messages.length, 1);
+});
+
+it("rejects missing, duplicate, unsafe or changed cookies and mismatched accounts or workspaces", async () => {
+  for (const mode of ["missing", "duplicate", "insecure", "scriptable", "rotation", "account", "workspace", "signed-out"]) {
+    const a = start();
+    if (mode === "missing") a.cookies.length = 0;
+    if (mode === "duplicate") a.cookies.push({ ...cookie, path: "/studio/auth" });
+    if (mode === "insecure") a.cookies[0].secure = false;
+    if (mode === "scriptable") a.cookies[0].httpOnly = false;
+    if (mode === "rotation") {
+      const fetch = a.pending.fetch;
+      a.pending.fetch = (...args) => {
+        a.cookies[0] = { ...cookie, value: "rotated" };
+        return fetch(...args);
+      };
+    }
+    if (mode === "account") a.identity.user.id = "B";
+    if (mode === "workspace") a.identity.activeWorkspaceId = "other";
+    if (mode === "signed-out") a.identity.authenticated = false;
+    a.finish();
+    assert.equal(await a.attempt, undefined, mode);
+    assert.ok(a.cleared());
+    assert.equal(a.messages.length, 1);
+    assert.match(a.messages[0], /failed/);
+  }
+});
+
+it("only commits a verified cookie to the chosen account profile", async () => {
+  const a = start();
+  a.finish();
+  const candidate = await a.attempt;
+  assert.equal(candidate?.accountId, "A");
+  assert.ok(a.cleared());
+  assert.equal(a.calls(), 2);
+  const writes = [];
+  await candidate.commit({ cookies: { async set(c) { writes.push(c); }, async flushStore() { writes.push("flush"); } } });
+  assert.deepEqual(writes, [{ ...cookie, url: studio, sameSite: undefined }, "flush"]);
+});
+
+it("never forwards page logs, URL parameters, cookie values or raw errors to diagnostics", async t => {
+  const output: unknown[] = [];
+  for (const name of ["log", "info", "warn", "error", "debug"] as const) {
+    t.mock.method(console, name, (...args) => output.push(...args));
+  }
+  const a = start();
+  assert.ok(a.blocked("console-message", marker));
+  const warning = Object.assign(new Error("Failed to load URL: " + studio + "?code=" + marker), { name: "electron" });
+  process.emit("warning", warning);
+  assert.ok(!String(warning.stack).includes(marker));
+  assert.ok(!warning.message.includes(marker));
+  a.pending.fetch = async () => { throw new Error("failed ?code=" + marker); };
+  a.finish();
+  assert.equal(await a.attempt, undefined);
+  assert.ok(!JSON.stringify(output).includes(marker));
+  assert.ok(!JSON.stringify(a.messages).includes(marker));
+});
+
+it("closes a timed-out login before a single retry prompt, even when the browser dialog closes late", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const timeout = new AbortController();
+  t.mock.method(AbortSignal, "timeout", () => timeout.signal);
+  const a = start();
+  t.mock.timers.tick(3000);
+  assert.deepEqual(a.messages, []);
+  timeout.abort();
+  assert.equal(await a.attempt, undefined);
+  assert.ok(a.child.closed);
+  assert.equal(a.messages.length, 1);
+  assert.match(a.messages[0], /timed out/);
+
+  const second = new AbortController();
+  t.mock.method(AbortSignal, "timeout", () => second.signal);
+  const opened = Promise.withResolvers<void>();
+  shell.openExternal = async () => { opened.resolve(); };
+  const closing = Promise.withResolvers<{ response: number }>();
+  const prompts: string[] = [];
+  dialog.showMessageBox = async (_, options) => {
+    prompts.push(options.message);
+    return prompts.length === 1 ? closing.promise : { response: 1 };
+  };
+  const attempt = requestBrowser(a.parent, false, a.controller.signal);
+  await opened.promise;
+  t.mock.timers.tick(3000);
+  assert.equal(prompts.length, 1);
+  second.abort();
+  await tick();
+  assert.equal(prompts.length, 1);
+  closing.resolve({ response: 1 });
+  assert.equal(await attempt, undefined);
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[1], /timed out/);
+});

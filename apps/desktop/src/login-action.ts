@@ -1,5 +1,6 @@
 import { dialog, shell, type BrowserWindow } from "electron";
 import { GatewayError, verifyLogin, type VerifiedLogin } from "./login.js";
+import { LoginCancelled, useSystemBrowser } from "./login-window.js";
 import { studio } from "./studio.js";
 
 export async function requestLogin(win: BrowserWindow, zh: boolean, cancel: AbortSignal): Promise<VerifiedLogin | undefined> {
@@ -17,9 +18,10 @@ export async function requestLogin(win: BrowserWindow, zh: boolean, cancel: Abor
     const timeout = AbortSignal.timeout(300_000);
     const signal = AbortSignal.any([cancel, timeout, attempt.signal]);
     let restart = false;
+    let waiting: Promise<void> | undefined;
     // The system browser cannot report a blank error page to Electron.
-    const timer = setTimeout(() => {
-      void retry(zh ? "请在浏览器中完成登录。如果页面空白或显示 502，可重试。" :
+    const timer = useSystemBrowser && setTimeout(() => {
+      waiting = retry(zh ? "请在浏览器中完成登录。如果页面空白或显示 502，可重试。" :
         "Finish signing in in your browser. Retry if the page is blank or shows 502.", signal).then(again => {
         if (signal.aborted) return;
         restart = again;
@@ -27,17 +29,20 @@ export async function requestLogin(win: BrowserWindow, zh: boolean, cancel: Abor
       }).catch(() => attempt.abort());
     }, 3000);
     try {
-      const result = await verifyLogin(studio, url => shell.openExternal(url), signal);
+      const result = await verifyLogin(studio, useSystemBrowser ? url => shell.openExternal(url) : { parent: win, zh }, signal);
       signal.throwIfAborted();
       return result;
     } catch (error) {
-      clearTimeout(timer);
-      if (cancel.aborted) return;
+      if (timer) clearTimeout(timer);
+      if (cancel.aborted || error instanceof LoginCancelled) return;
       if (attempt.signal.aborted) {
         if (restart) continue;
         return;
       }
       attempt.abort();
+      // Native dialogs close asynchronously even after their signal aborts.
+      // Do not stack the timeout or failure prompt over the browser prompt.
+      await waiting;
       const message = timeout.aborted
         ? (zh ? "登录超时，请重试。" : "Sign-in timed out. Please retry.")
         : error instanceof GatewayError
@@ -45,8 +50,9 @@ export async function requestLogin(win: BrowserWindow, zh: boolean, cancel: Abor
           : (zh ? "登录失败，请检查网络后重试。" : "Sign-in failed. Check your connection and retry.");
       if (!await retry(message, cancel)) return;
     } finally {
-      clearTimeout(timer);
+      if (timer) clearTimeout(timer);
       attempt.abort();
+      await waiting;
     }
   }
   return;

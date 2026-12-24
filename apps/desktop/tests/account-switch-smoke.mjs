@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { deriveAccountKey } from "@open-design/desktop-adapters";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { armStartup } from "../dist/startup.js";
+import { registerHooks } from "node:module";
 import { get } from "node:http";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
@@ -13,6 +14,21 @@ import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 
 const mode = process.argv.at(-1);
+// Keep exercising the loopback path, including its browser-only retries.
+// Other scenarios run through the default window and can be replayed with --system-browser.
+const browser = mode === "callback" || mode === "blank" || process.argv.includes("--system-browser");
+if (browser) {
+  const module = new URL("../dist/login-window.js", import.meta.url);
+  const source = `export * from "${module.href}"; export const useSystemBrowser = true;`;
+  registerHooks({
+    resolve(name, context, next) {
+      if (name === "./login-window.js" && context.parentURL?.endsWith("/login-action.js")) {
+        return { url: "data:text/javascript," + encodeURIComponent(source), shortCircuit: true };
+      }
+      return next(name, context);
+    },
+  });
+}
 const pending = mode === "pending" || mode === "resume";
 const studio = "https://open-design.ai/studio/";
 const root = process.env.OD_SMOKE_ROOT;
@@ -43,6 +59,27 @@ setTimeout(() => {
   exit(1);
 }, 20000);
 app.on("browser-window-created", (_, win) => {
+  if (win.getParentWindow()) {
+    assert.ok(!browser);
+    const view = win.webContents;
+    assert.ok(!view.session.storagePath);
+    // Supply navigation events locally, leaving the real session, cookies,
+    // child window and editor lifecycle in place.
+    win.loadURL = async url => {
+      assert.equal(url, studio + "auth/login");
+      launches++;
+      launched.resolve();
+      if (mode === "window-close" || (mode === "timeout" && launches === 1)) return;
+      view.emit("did-navigate", {}, "https://open-design.ai/cloud/login", 200);
+      view.emit("will-redirect", { isMainFrame: true, url: studio + "auth/callback" });
+      await view.session.cookies.set({
+        url: studio, name: "om_session", value: "test-" + account, httpOnly: true, secure: true, path: "/studio",
+      });
+      view.emit("will-redirect", { isMainFrame: true, url: studio });
+      view.emit("did-navigate", {}, studio, 200);
+    };
+    return;
+  }
   if (ownerQuit) {
     // Hold the recovery navigation until quit destroys its frame.
     win.loadURL = async url => {
@@ -105,6 +142,7 @@ function callback(url) {
   });
 }
 shell.openExternal = async raw => {
+  assert.ok(browser);
   launches++;
   const start = new URL(raw);
   assert.equal(start.origin + start.pathname, studio + "auth/desktop/start");
@@ -138,7 +176,7 @@ dialog.showMessageBoxSync = () => { prompts++; decision.resolve(); return Number
 const current = () => BrowserWindow.getAllWindows()[0];
 function login() {
   readyPage = Promise.withResolvers();
-  Menu.getApplicationMenu().items[0].submenu.items.find(item => item.label === "Sign in with browser").click();
+  Menu.getApplicationMenu().items[0].submenu.items.find(item => item.label === "Sign in").click();
 }
 async function editor() {
   const win = current();
@@ -210,6 +248,24 @@ async function check() {
   await first.webContents.executeJavaScript("sessionStorage.pendingIntent = \"guest draft\"");
   if (mode === "callback") await first.webContents.executeJavaScript("window.onbeforeunload = () => { const end = performance.now() + 600; while(performance.now() < end){}; return false; }; true", true);
   login();
+  if (mode === "window-close") {
+    await launched.promise;
+    const [child] = first.getChildWindows();
+    login();
+    await delay(100);
+    assert.equal(launches, 1);
+    assert.deepEqual(first.getChildWindows(), [child]);
+    assert.deepEqual(await read(first), ["guest", "guest"]);
+    child.close();
+    await delay(100);
+    assert.ok(child.isDestroyed());
+    assert.deepEqual(commits, []);
+    assert.deepEqual(notices, []);
+    assert.deepEqual(await read(first), ["guest", "guest"]);
+    assert.equal(await first.webContents.executeJavaScript("sessionStorage.pendingIntent"), "guest draft");
+    console.log("PASS single sign-in window and unchanged editor after close");
+    return exit(0);
+  }
   // Only the cookie hook may end this scenario. Never edit the guest page again.
   if (mode === "kill-before-commit") return;
   if (mode === "callback" || pending) {

@@ -1,13 +1,14 @@
 import { displayName } from "./next-identity.js";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
-import { session, type Session } from "electron";
+import { session, type BrowserWindow, type Session } from "electron";
+import { GatewayError, signInWindow } from "./login-window.js";
 import { z } from "zod";
 
 const user = z.object({ id: z.string().min(1) });
 const exchange = z.object({ ok: z.literal(true), user, workspaceId: z.string().min(1) });
 const identity = z.object({ authenticated: z.literal(true), user, activeWorkspaceId: z.string().min(1) });
-export class GatewayError extends Error {}
+export { GatewayError } from "./login-window.js";
 const failed = (): Error => new Error("Studio sign-in did not complete");
 
 function callback(start: URL, launch: (url: string) => Promise<void>, signal: AbortSignal): Promise<string> {
@@ -67,40 +68,58 @@ export interface VerifiedLogin {
   commit(profile: Session): Promise<void>;
 }
 
+type Launch = ((url: string) => Promise<void>) | { parent: BrowserWindow; zh: boolean };
+
 export async function verifyLogin(
-  base: string, launch: (url: string) => Promise<void>, signal: AbortSignal,
+  base: string, launch: Launch, signal: AbortSignal,
 ): Promise<VerifiedLogin> {
-  const codeVerifier = randomBytes(32).toString("base64url");
+  signal.throwIfAborted();
   base = new URL(base).href.replace(/\/?$/, "/");
-  const start = new URL("auth/desktop/start", base);
-  start.searchParams.set("code_challenge", createHash("sha256").update(codeVerifier).digest("base64url"));
-  start.searchParams.set("code_challenge_method", "S256");
-  const code = await callback(start, launch, signal);
-  const options = {
-    credentials: "include", redirect: "error", cache: "no-store", bypassCustomProtocolHandlers: true,
-    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-  } as const;
-  // No persistent state is exposed to exchange or verification responses.
   const pending = session.fromPartition("login-" + randomBytes(16).toString("hex"), { cache: false });
   try {
-    const response = await pending.fetch(new URL("auth/desktop/exchange", base).href, {
-      ...options, method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code, codeVerifier, redirectUri: start.searchParams.get("redirect_uri") }),
-    });
-    if (response.status === 502) throw new GatewayError();
-    if (!response.ok) throw failed();
-    const expected = exchange.parse(await response.json());
-    const filter = { url: base, name: "om_session" };
-    const cookies = await pending.cookies.get(filter);
-    const cookie = cookies[0];
-    if (cookies.length !== 1 || !cookie?.value || !cookie.httpOnly) throw failed();
-    const me = await pending.fetch(new URL("auth/me", base).href, options);
-    if (me.status === 502) throw new GatewayError();
-    if (!me.ok) throw failed();
-    const actual = identity.parse(await me.json());
-    if (expected.user.id !== actual.user.id || expected.workspaceId !== actual.activeWorkspaceId) throw failed();
-    const verified = await pending.cookies.get(filter);
-    if (verified.length !== 1 || verified[0]?.value !== cookie.value) throw failed();
+    const browser = typeof launch === "function";
+    async function readCookie(): Promise<Electron.Cookie> {
+      // Reject shadow cookies, including a narrower Path=/studio/auth that
+      // could authenticate /me as a different user from the editor.
+      const cookies = await pending.cookies.get({ url: new URL("auth/me", base).href, name: "om_session" });
+      const cookie = cookies[0];
+      if (cookies.length !== 1 || !cookie?.value || !cookie.httpOnly || (!browser && !cookie.secure) ||
+          !new URL(base).pathname.startsWith(cookie.path ?? "/")) throw failed();
+      return cookie;
+    }
+    let handoff, landed;
+    if (browser) {
+      const codeVerifier = randomBytes(32).toString("base64url");
+      const start = new URL("auth/desktop/start", base);
+      start.searchParams.set("code_challenge", createHash("sha256").update(codeVerifier).digest("base64url"));
+      start.searchParams.set("code_challenge_method", "S256");
+      const code = await callback(start, launch, signal);
+      handoff = { code, codeVerifier, redirectUri: start.searchParams.get("redirect_uri") };
+    } else {
+      landed = await signInWindow(launch.parent, launch.zh, pending, signal, readCookie);
+    }
+    signal.throwIfAborted();
+    const options = {
+      credentials: "include", redirect: "error", cache: "no-store", bypassCustomProtocolHandlers: true,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+    } as const;
+    async function request(path: string, body?: string): Promise<unknown> {
+      const response = await pending.fetch(new URL(path, base).href, {
+        ...options, ...(body && { method: "POST", headers: { "Content-Type": "application/json" }, body }),
+      });
+      if (response.status === 502) throw new GatewayError();
+      if (!response.ok) throw failed();
+      return response.json();
+    }
+    const exchanged = handoff && exchange.parse(await request("auth/desktop/exchange", JSON.stringify(handoff)));
+    const cookie = landed ?? await readCookie();
+    // In-window OAuth has no desktop exchange. Pin its first authenticated
+    // identity and require the same user and workspace on confirmation.
+    const expected = exchanged ?? identity.parse(await request("auth/me"));
+    const actual = identity.parse(await request("auth/me"));
+    const workspace = "workspaceId" in expected ? expected.workspaceId : expected.activeWorkspaceId;
+    if (expected.user.id !== actual.user.id || workspace !== actual.activeWorkspaceId) throw failed();
+    if ((await readCookie()).value !== cookie.value) throw failed();
     options.signal.throwIfAborted();
     return {
       accountId: actual.user.id,
