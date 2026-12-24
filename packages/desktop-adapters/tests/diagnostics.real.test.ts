@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync, symlinkSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
-import { gunzipSync } from "node:zlib";
+import { crc32 } from "node:zlib";
 import { createInitialKernelState } from "@open-design/desktop-core";
 import { exportDiagnosticBundle, HardenedSqliteStore } from "@open-design/desktop-adapters";
 
@@ -11,7 +11,10 @@ it("exports only fixed diagnostic counters and runtime facts from a populated pr
   const dir = mkdtempSync(join(tmpdir(), "private-profile-"));
   const store = HardenedSqliteStore.open(join(dir, "account-name.db"));
   try {
-    const markers = ["Bearer fixture-only", "Cookie: sid=fixture", "private draft", "alice@example.test"];
+    const markers = [
+      "Bearer fixture-only", "Cookie: sid=fixture", "private draft", "alice@example.test",
+      "file:///private/var/profile", "C:\\Users\\private-name", "ghp_fixture", "eyJfixture.payload.fixture",
+    ];
     const text = markers.join(" ");
     store.saveDraft({ draftId: "private-id", revision: 1, payloadJson: JSON.stringify(text), updatedAtMs: 1 });
     store.enqueueTelemetryEvent("sensitive-event", JSON.stringify({ text }), 2);
@@ -22,16 +25,29 @@ it("exports only fixed diagnostic counters and runtime facts from a populated pr
       session: { ...initial.session, activeAccountId: text, deferredDeepLinks: [text] },
       updater: { ...initial.updater, brakeReason: text },
     };
-    const output = join(dir, "diagnostics.json.gz");
+    const output = join(dir, "diagnostics.zip");
     const results = await Promise.allSettled([
       exportDiagnosticBundle(output, state, store),
       exportDiagnosticBundle(output, state, store),
     ]);
     assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
     const original = readFileSync(output);
-    const raw = gunzipSync(original).toString("utf8");
+    const name = Buffer.from("diagnostics.json");
+    const end = original.subarray(-22);
+    assert.equal(end.readUInt32LE(0), 0x06054b50);
+    assert.equal(end.readUInt16LE(10), 1);
+    const central = end.readUInt32LE(16);
+    assert.equal(original.readUInt32LE(central), 0x02014b50);
+    assert.deepEqual(original.subarray(central + 46, -22), name);
+    assert.equal(original.readUInt32LE(0), 0x04034b50);
+    assert.equal(original.readUInt16LE(8), 0); // STORE
+    assert.deepEqual(original.subarray(30, 30 + name.length), name);
+    const data = original.subarray(30 + name.length, central);
+    assert.equal(crc32(data), original.readUInt32LE(central + 16));
+    assert.equal(data.length, original.readUInt32LE(central + 24));
+    const raw = data.toString("utf8");
     for (const marker of [...markers, dir, "private-id", "sensitive-event", "1.0.0-private"]) {
-      assert.ok(!raw.includes(marker));
+      assert.ok(!original.includes(marker));
     }
     assert.deepEqual(JSON.parse(raw), {
       schemaVersion: 1, platform: process.platform, arch: process.arch, node: process.versions.node,
