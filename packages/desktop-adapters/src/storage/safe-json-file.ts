@@ -4,6 +4,7 @@ import {
   closeSync,
   fstatSync,
   fsyncSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   openSync,
@@ -12,9 +13,10 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { z } from "zod";
 import { assertNoSymlinkPath } from "../os-security/handle-guard.js";
+import { sleepSyncMs, withFileLock } from "./file-lock.js";
 
 export interface VersionedJsonEnvelope<T> {
   readonly minReaderVersion: number;
@@ -30,11 +32,10 @@ export interface SafeJsonFileOptions<T> {
   readonly maxRenameAttempts?: number | undefined;
 }
 
-const SLEEP_ARRAY = new Int32Array(new SharedArrayBuffer(4));
+const DEFAULT_JSON_LOCK_TIMEOUT_MS = 5_000;
 
-function sleepSyncMs(delayMs: number): void {
-  if (delayMs <= 0) return;
-  Atomics.wait(SLEEP_ARRAY, 0, 0, delayMs);
+function resolveJsonLockPath(filePath: string): string {
+  return join(dirname(filePath), `.${basename(filePath)}.od-lock`);
 }
 
 /**
@@ -189,73 +190,157 @@ export class SafeJsonFile<T> {
     }
     const validated = this.opts.schema.parse(data);
 
-    // Validate existing version header before touching disk or creating temp files.
-    const existingHeader = this.readExistingHeader();
+    // Reject symlinks before touching directories or creating lock/temp files.
+    assertNoSymlinkPath(this.opts.filePath);
     mkdirSync(dirname(this.opts.filePath), { recursive: true });
     assertNoSymlinkPath(this.opts.filePath);
 
-    const effectiveMinReader =
-      existingHeader !== null
-        ? Math.max(existingHeader.minReaderVersion, minReaderVersion)
-        : minReaderVersion;
-    const effectiveWriter =
-      existingHeader !== null
-        ? Math.max(existingHeader.writerVersion, this.opts.currentWriterVersion)
-        : this.opts.currentWriterVersion;
+    return withFileLock(
+      resolveJsonLockPath(this.opts.filePath),
+      DEFAULT_JSON_LOCK_TIMEOUT_MS,
+      () => {
+        const existingHeader = this.readExistingHeader();
+        const effectiveMinReader =
+          existingHeader !== null
+            ? Math.max(existingHeader.minReaderVersion, minReaderVersion)
+            : minReaderVersion;
+        const effectiveWriter =
+          existingHeader !== null
+            ? Math.max(existingHeader.writerVersion, this.opts.currentWriterVersion)
+            : this.opts.currentWriterVersion;
 
-    const envelope: VersionedJsonEnvelope<T> = {
-      minReaderVersion: effectiveMinReader,
-      writerVersion: effectiveWriter,
-      data: validated,
-    };
+        const envelope: VersionedJsonEnvelope<T> = {
+          minReaderVersion: effectiveMinReader,
+          writerVersion: effectiveWriter,
+          data: validated,
+        };
 
-    const tempPath = `${this.opts.filePath}.${String(process.pid)}.${randomBytes(8).toString("hex")}.tmp`;
-    const tempFlags =
-      fsConstants.O_WRONLY |
-      fsConstants.O_CREAT |
-      fsConstants.O_EXCL |
-      (fsConstants.O_NOFOLLOW ?? 0);
-    const fd = openSync(tempPath, tempFlags, 0o600);
-    try {
-      writeFileSync(fd, `${JSON.stringify(envelope, null, 2)}\n`, "utf8");
-      fsyncSync(fd);
-    } finally {
-      closeSync(fd);
-    }
-
-    const attempts = Math.max(1, this.opts.maxRenameAttempts ?? 25);
-    let lastError: unknown;
-    for (let attempt = 0; attempt < attempts; attempt += 1) {
-      try {
-        const latestHeader = this.readExistingHeader();
-        if (
-          latestHeader !== null &&
-          (latestHeader.minReaderVersion > envelope.minReaderVersion ||
-            latestHeader.writerVersion > envelope.writerVersion)
-        ) {
-          throw new Error(
-            `Concurrent storage schema upgrade detected: refusing to lower version (${String(latestHeader.minReaderVersion)}, ${String(latestHeader.writerVersion)})`,
-          );
+        const tempPath = `${this.opts.filePath}.${String(process.pid)}.${randomBytes(8).toString("hex")}.tmp`;
+        const tempFlags =
+          fsConstants.O_WRONLY |
+          fsConstants.O_CREAT |
+          fsConstants.O_EXCL |
+          (fsConstants.O_NOFOLLOW ?? 0);
+        const fd = openSync(tempPath, tempFlags, 0o600);
+        try {
+          writeFileSync(fd, `${JSON.stringify(envelope, null, 2)}\n`, "utf8");
+          fsyncSync(fd);
+        } finally {
+          closeSync(fd);
         }
-        renameSync(tempPath, this.opts.filePath);
-        return envelope;
-      } catch (err: unknown) {
-        lastError = err;
-        const code = (err as NodeJS.ErrnoException | null)?.code;
-        if (code !== "EPERM" && code !== "EBUSY" && code !== "EACCES") {
-          break;
-        }
-        if (attempt + 1 < attempts) {
-          sleepSyncMs(Math.min(250, 25 * (attempt + 1)));
-        }
-      }
-    }
 
-    try {
-      unlinkSync(tempPath);
-    } catch {
-      // Best-effort temp cleanup.
+        const attempts = Math.max(1, this.opts.maxRenameAttempts ?? 25);
+        let lastError: unknown;
+        for (let attempt = 0; attempt < attempts; attempt += 1) {
+          try {
+            const latestHeader = this.readExistingHeader();
+            if (
+              latestHeader !== null &&
+              (latestHeader.minReaderVersion > envelope.minReaderVersion ||
+                latestHeader.writerVersion > envelope.writerVersion)
+            ) {
+              throw new Error(
+                `Concurrent storage schema upgrade detected: refusing to lower version (${String(latestHeader.minReaderVersion)}, ${String(latestHeader.writerVersion)})`,
+              );
+            }
+            renameSync(tempPath, this.opts.filePath);
+            return envelope;
+          } catch (err: unknown) {
+            lastError = err;
+            const code = (err as NodeJS.ErrnoException | null)?.code;
+            if (code !== "EPERM" && code !== "EBUSY" && code !== "EACCES") {
+              break;
+            }
+            if (attempt + 1 < attempts) {
+              sleepSyncMs(Math.min(250, 25 * (attempt + 1)));
+            }
+          }
+        }
+
+        try {
+          unlinkSync(tempPath);
+        } catch {
+          // Best-effort temp cleanup.
+        }
+        throw lastError;
+      },
+    );
+  }
+
+  /**
+   * Atomically creates the file ONLY if it does not yet exist, never overwriting an existing file.
+   * If another writer wins the creation race, re-reads and returns the winner's validated envelope.
+   */
+  public writeIfMissing(data: T, minReaderVersion = 1): VersionedJsonEnvelope<T> {
+    if (!Number.isSafeInteger(minReaderVersion) || minReaderVersion < 1) {
+      throw new Error("minReaderVersion must be a positive safe integer");
     }
-    throw lastError;
+    const validated = this.opts.schema.parse(data);
+
+    assertNoSymlinkPath(this.opts.filePath);
+    mkdirSync(dirname(this.opts.filePath), { recursive: true });
+    assertNoSymlinkPath(this.opts.filePath);
+
+    return withFileLock(
+      resolveJsonLockPath(this.opts.filePath),
+      DEFAULT_JSON_LOCK_TIMEOUT_MS,
+      () => {
+        const existing = this.read();
+        if (existing !== null) {
+          return existing;
+        }
+
+        const envelope: VersionedJsonEnvelope<T> = {
+          minReaderVersion,
+          writerVersion: this.opts.currentWriterVersion,
+          data: validated,
+        };
+
+        const tempPath = `${this.opts.filePath}.${String(process.pid)}.${randomBytes(8).toString("hex")}.tmp`;
+        const tempFlags =
+          fsConstants.O_WRONLY |
+          fsConstants.O_CREAT |
+          fsConstants.O_EXCL |
+          (fsConstants.O_NOFOLLOW ?? 0);
+        const fd = openSync(tempPath, tempFlags, 0o600);
+        try {
+          writeFileSync(fd, `${JSON.stringify(envelope, null, 2)}\n`, "utf8");
+          fsyncSync(fd);
+        } finally {
+          closeSync(fd);
+        }
+
+        try {
+          try {
+            linkSync(tempPath, this.opts.filePath);
+            return envelope;
+          } catch (err: unknown) {
+            const code = (err as NodeJS.ErrnoException | null)?.code;
+            if (code === "EEXIST") {
+              const winner = this.read();
+              if (winner !== null) {
+                return winner;
+              }
+              throw err;
+            }
+            if (code === "EXDEV" || code === "ENOSYS" || code === "ENOTSUP" || code === "EPERM") {
+              const winner = this.read();
+              if (winner !== null) {
+                return winner;
+              }
+              renameSync(tempPath, this.opts.filePath);
+              return envelope;
+            }
+            throw err;
+          }
+        } finally {
+          try {
+            unlinkSync(tempPath);
+          } catch {
+            // Best-effort temp cleanup (also expected when renameSync fallback moved tempPath).
+          }
+        }
+      },
+    );
   }
 }

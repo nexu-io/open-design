@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { DisposableScope, HANDLE_OPS } from "@open-design/desktop-core";
-import { SafeJsonFile, HardenedSqliteStore, IncompatibleSqliteSchemaError, loadLegacyHandoffContract, resolveSafeFilePath, issueScopedFileHandle,
+import { SafeJsonFile, HardenedSqliteStore, IncompatibleSqliteSchemaError, initializeDesktopDataLayout, loadLegacyHandoffContract, resolveSafeFilePath, issueScopedFileHandle,
   readPinnedHandleBytes, parseExternalDeepLink, sanitizeProcessArgv, redactSensitiveText, redactError, parsePacProxyDirective,
   executeStorageEffects } from "@open-design/desktop-adapters";
 
@@ -378,4 +378,510 @@ it("refuses SafeJsonFile downgrade write when existing header has higher minRead
   assert.throws(() => make(1).write("v1 default"), /Incompatible|schema|version/i);
   assert.equal(readFileSync(filePath).equals(original), true);
   assert.equal(make(2).read()?.data, "v2 contents");
+});
+
+it("prevents concurrent SafeJsonFile and data-layout downgrade reversals across processes (J2, J3)", async () => {
+  using dir = temp();
+  const modUrl = new URL("../dist/index.js", import.meta.url).href;
+  const workerScript = `
+    import { createRequire } from "node:module";
+    import { SafeJsonFile, initializeDesktopDataLayout } from ${JSON.stringify(modUrl)};
+    const { z } = createRequire(${JSON.stringify(modUrl)})("zod");
+    process.once("disconnect", () => process.exit(0));
+    process.on("message", ({ mode, path, version }) => {
+      try {
+        if (mode === "json") {
+          const f = new SafeJsonFile({ filePath: path, schema: z.string(), currentReaderVersion: version, currentWriterVersion: version });
+          f.write("data" + version, version);
+        } else {
+          initializeDesktopDataLayout(path, version, version);
+        }
+        process.send({ ok: true });
+      } catch (err) {
+        process.send({ ok: false, message: String(err) });
+      }
+    });
+    process.send("ready");
+  `;
+  const workers = [1, 2].map(() =>
+    spawn(process.execPath, ["--input-type=module", "-e", workerScript], {
+      stdio: ["ignore", "ignore", "inherit", "ipc"],
+    }),
+  );
+  try {
+    await Promise.all(workers.map((w) => once(w, "message")));
+    for (let i = 0; i < 60; i += 1) {
+      const filePath = join(dir.path, `state-${String(i)}.json`);
+      new SafeJsonFile({ filePath, schema: z.string(), currentReaderVersion: 1, currentWriterVersion: 1 }).write("seed", 1);
+      const [r1, r2] = await Promise.all(
+        workers.map((w, idx) => {
+          const p = once(w, "message").then((m) => m[0] as { ok: boolean; message?: string });
+          w.send({ mode: "json", path: filePath, version: idx + 1 });
+          return p;
+        }),
+      );
+      assert.equal(r2.ok, true, `v2 write failed on iter ${String(i)}: ${String(r2.message)}`);
+      const final = JSON.parse(readFileSync(filePath, "utf8")) as {
+        minReaderVersion: number;
+        writerVersion: number;
+        data: string;
+      };
+      assert.equal(final.minReaderVersion, 2, `J2 reversal on iter ${String(i)} (r1=${JSON.stringify(r1)}): ${JSON.stringify(final)}`);
+      assert.equal(final.writerVersion, 2);
+      assert.equal(final.data, "data2");
+    }
+
+    // J3: concurrent initializeDesktopDataLayout creation must not overwrite v2 writerVersion with v1.
+    for (let i = 0; i < 30; i += 1) {
+      const rootDir = join(dir.path, `layout-${String(i)}`);
+      mkdirSync(rootDir);
+      const [r1, r2] = await Promise.all(
+        workers.map((w, idx) => {
+          const p = once(w, "message").then((m) => m[0] as { ok: boolean; message?: string });
+          w.send({ mode: "layout", path: rootDir, version: idx + 1 });
+          return p;
+        }),
+      );
+      assert.equal(r1.ok, true, `v1 layout failed: ${String(r1.message)}`);
+      assert.equal(r2.ok, true, `v2 layout failed: ${String(r2.message)}`);
+      const layoutRaw = JSON.parse(readFileSync(join(rootDir, "data-layout.json"), "utf8")) as {
+        minReaderVersion: number;
+        writerVersion: number;
+      };
+      assert.ok(layoutRaw.writerVersion === 1 || layoutRaw.writerVersion === 2);
+      assert.equal(layoutRaw.minReaderVersion, 1);
+    }
+
+    // J3 deterministic check: writeIfMissing never overwrites an existing v2 layout file.
+    const detDir = join(dir.path, "layout-det");
+    mkdirSync(detDir);
+    initializeDesktopDataLayout(detDir, 2, 2);
+    initializeDesktopDataLayout(detDir, 1, 1);
+    const detRaw = JSON.parse(readFileSync(join(detDir, "data-layout.json"), "utf8")) as { writerVersion: number };
+    assert.equal(detRaw.writerVersion, 2);
+  } finally {
+    for (const w of workers) w.disconnect();
+  }
+});
+
+it("blocks already-open v1 SQLite connection after v2 upgrade and rejects same-revision draft payload conflicts (V3)", () => {
+  using dir = temp();
+  const dbPath = join(dir.path, "live-v3.db");
+  const oldConn = HardenedSqliteStore.open(dbPath);
+  oldConn.saveDraft({ draftId: "d", revision: 1, payloadJson: '"seed"', updatedAtMs: 100 });
+
+  const modUrl = new URL("../dist/index.js", import.meta.url).href;
+  const upRes = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+        import { HardenedSqliteStore } from ${JSON.stringify(modUrl)};
+        const s = HardenedSqliteStore.open(process.argv[1], { readerVersion: 2, writerVersion: 2, minReaderVersion: 2 });
+        s.saveDraft({ draftId: "d", revision: 8, payloadJson: '"new"', updatedAtMs: 800 });
+        s.close();
+      `,
+      dbPath,
+    ],
+    { encoding: "utf8", timeout: 10_000 },
+  );
+  assert.equal(upRes.status, 0, upRes.stderr);
+
+  assert.throws(() => HardenedSqliteStore.open(dbPath), IncompatibleSqliteSchemaError);
+  assert.throws(
+    () => oldConn.saveDraft({ draftId: "d", revision: 7, payloadJson: '"lower"', updatedAtMs: 700 }),
+    IncompatibleSqliteSchemaError,
+  );
+  assert.throws(() => oldConn.getDraft("d"), IncompatibleSqliteSchemaError);
+  assert.throws(
+    () => oldConn.saveDraft({ draftId: "d", revision: 8, payloadJson: '"stale"', updatedAtMs: 100 }),
+    IncompatibleSqliteSchemaError,
+  );
+  oldConn.close();
+
+  const v2Conn = HardenedSqliteStore.open(dbPath, { readerVersion: 2, writerVersion: 2, minReaderVersion: 2 });
+  try {
+    assert.deepEqual(v2Conn.getDraft("d"), {
+      draftId: "d",
+      revision: 8,
+      payloadJson: '"new"',
+      updatedAtMs: 800,
+    });
+    // Same-revision idempotent retry succeeds; conflicting payload at same revision must throw.
+    v2Conn.saveDraft({ draftId: "d", revision: 8, payloadJson: '"new"', updatedAtMs: 850 });
+    assert.equal(v2Conn.getDraft("d")?.updatedAtMs, 850);
+    assert.throws(
+      () => v2Conn.saveDraft({ draftId: "d", revision: 8, payloadJson: '"conflicting"', updatedAtMs: 900 }),
+      /conflict|revision/i,
+    );
+    assert.equal(v2Conn.getDraft("d")?.payloadJson, '"new"');
+  } finally {
+    v2Conn.close();
+  }
+});
+
+it("serializes corrupt DB quarantine and rebuild across processes so healthy DB is never re-quarantined (Q1)", async () => {
+  using dir = temp();
+  const modUrl = new URL("../dist/index.js", import.meta.url).href;
+  const workerScript = `
+    import { HardenedSqliteStore } from ${JSON.stringify(modUrl)};
+    const s = HardenedSqliteStore.open(process.argv[1]);
+    s.saveDraft({ draftId: process.argv[2], revision: 9, payloadJson: JSON.stringify(process.argv[2]), updatedAtMs: 900 });
+    const q = s.openReport.quarantinedFromPath;
+    s.close();
+    process.stdout.write(JSON.stringify({ quarantined: q !== null }));
+  `;
+  for (let i = 0; i < 10; i += 1) {
+    const runDir = join(dir.path, `q1-${String(i)}`);
+    mkdirSync(runDir);
+    const dbPath = join(runDir, "account.db");
+    const broken = Buffer.alloc(4096, 0x71);
+    writeFileSync(dbPath, broken);
+
+    const children = ["w1", "w2"].map((id) =>
+      spawn(process.execPath, ["--input-type=module", "-e", workerScript, dbPath, id], {
+        stdio: ["ignore", "pipe", "pipe"],
+      }),
+    );
+    const results = await Promise.all(
+      children.map(async (c) => {
+        let out = "";
+        let err = "";
+        c.stdout.on("data", (d: Buffer) => { out += d.toString(); });
+        c.stderr.on("data", (d: Buffer) => { err += d.toString(); });
+        const [code] = await once(c, "close");
+        assert.equal(code, 0, err);
+        return JSON.parse(out) as { quarantined: boolean };
+      }),
+    );
+    const quarantineCount = results.filter((r) => r.quarantined).length;
+    assert.equal(quarantineCount, 1, `Expected exactly 1 quarantine on iter ${String(i)}, got ${String(quarantineCount)}`);
+    const qDirs = readdirSync(runDir).filter((f) => f.startsWith("quarantine-"));
+    assert.equal(qDirs.length, 1);
+    assert.equal(readFileSync(join(runDir, qDirs[0]!, "account.db")).equals(broken), true);
+
+    const check = HardenedSqliteStore.open(dbPath);
+    try {
+      assert.equal(check.openReport.quarantinedFromPath, null);
+      assert.equal(check.getDraft("w1")?.payloadJson, '"w1"');
+      assert.equal(check.getDraft("w2")?.payloadJson, '"w2"');
+    } finally {
+      check.close();
+    }
+  }
+
+  // Q1 external-replacement defense-in-depth: if the corrupt file's (dev, ino) is replaced before quarantine,
+  // re-verify and open the healthy replacement instead of quarantining it.
+  const extDir = join(dir.path, "q1-ext-replace");
+  mkdirSync(extDir);
+  const extDb = join(extDir, "account.db");
+  writeFileSync(extDb, Buffer.alloc(4096, 0x71));
+  const distSqliteUrl = new URL("../dist/storage/sqlite-store.js", import.meta.url).href;
+  const extRes = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+        import assert from "node:assert/strict";
+        import { Session } from "node:inspector";
+        import { readFileSync, renameSync } from "node:fs";
+        import { fileURLToPath } from "node:url";
+        import { HardenedSqliteStore } from ${JSON.stringify(modUrl)};
+        const url = ${JSON.stringify(distSqliteUrl)};
+        const lineNumber = readFileSync(fileURLToPath(url), "utf8").split("\\n").findIndex((s) => s.includes("quarantinedFromPath = quarantineCorruptDb"));
+        assert(lineNumber >= 0);
+        const s = new Session();
+        s.connect();
+        let hits = 0;
+        s.post("Debugger.enable");
+        s.post("Debugger.setBreakpointByUrl", { url, lineNumber });
+        s.on("Debugger.paused", () => {
+          if (++hits === 1) {
+            const replacement = process.argv[1] + ".replacement";
+            const fresh = HardenedSqliteStore.open(replacement);
+            fresh.saveDraft({ draftId: "d", revision: 9, payloadJson: '"committed"', updatedAtMs: 900 });
+            fresh.close();
+            renameSync(replacement, process.argv[1]);
+          }
+          s.post("Debugger.resume");
+        });
+        const store = HardenedSqliteStore.open(process.argv[1]);
+        assert.equal(store.openReport.quarantinedFromPath, null);
+        assert.equal(store.getDraft("d")?.payloadJson, '"committed"');
+        store.close();
+        s.disconnect();
+      `,
+      extDb,
+    ],
+    { encoding: "utf8", timeout: 10_000 },
+  );
+  assert.equal(extRes.status, 0, extRes.stderr);
+  assert.deepEqual(
+    readdirSync(extDir).filter((f) => f.startsWith("quarantine-")),
+    [],
+  );
+});
+
+it("avoids sidecar creation on incompatible WAL refusal (R1)", () => {
+  using dir = temp();
+  const r1Dir = join(dir.path, "r1");
+  mkdirSync(r1Dir);
+  const r1Db = join(r1Dir, "db");
+  HardenedSqliteStore.open(r1Db, { readerVersion: 2, writerVersion: 2, minReaderVersion: 2 }).close();
+  const r1Before = readdirSync(r1Dir).sort();
+  const r1MainBefore = readFileSync(r1Db);
+  assert.throws(() => HardenedSqliteStore.open(r1Db), IncompatibleSqliteSchemaError);
+  assert.deepEqual(readdirSync(r1Dir).sort(), r1Before);
+  assert.equal(readFileSync(r1Db).equals(r1MainBefore), true);
+});
+
+it("recovers from hot rollback journals and still refuses incompatible v2 hot journals untouched (U4, U5)", () => {
+  using dir = temp();
+  // U4: hot rollback journal in TRUNCATE mode recovers cleanly on first Store.open() without 776.
+  const u4Dir = join(dir.path, "u4");
+  mkdirSync(u4Dir);
+  const u4Db = join(u4Dir, "db");
+  const u4Init = HardenedSqliteStore.open(u4Db);
+  u4Init.saveDraft({ draftId: "d", revision: 4, payloadJson: '"original"', updatedAtMs: 400 });
+  u4Init.close();
+  const setTruncate = new DatabaseSync(u4Db);
+  setTruncate.exec("PRAGMA journal_mode=TRUNCATE;");
+  setTruncate.close();
+  const hotRes = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+        import { DatabaseSync } from "node:sqlite";
+        const db = new DatabaseSync(process.argv[1]);
+        db.exec("PRAGMA journal_mode=TRUNCATE; PRAGMA cache_size=5; BEGIN IMMEDIATE; ALTER TABLE canvas_drafts ADD COLUMN metadata_json TEXT NOT NULL DEFAULT '{}'; UPDATE schema_meta SET value='2'; INSERT INTO canvas_drafts VALUES ('scratch',1,zeroblob(1048576),0,'{}');");
+        process.kill(process.pid, "SIGKILL");
+      `,
+      u4Db,
+    ],
+    { encoding: "utf8", timeout: 10_000 },
+  );
+  assert.equal(hotRes.signal, "SIGKILL", hotRes.stderr);
+  assert.equal(existsSync(`${u4Db}-journal`), true);
+  assert.ok(readFileSync(`${u4Db}-journal`).length > 0);
+  const u4Recovered = HardenedSqliteStore.open(u4Db);
+  try {
+    assert.equal(u4Recovered.openReport.quarantinedFromPath, null);
+    assert.equal(u4Recovered.openReport.minReaderVersion, 1);
+    assert.equal(u4Recovered.openReport.writerVersion, 1);
+    assert.deepEqual(u4Recovered.getDraft("d"), {
+      draftId: "d",
+      revision: 4,
+      payloadJson: '"original"',
+      updatedAtMs: 400,
+    });
+  } finally {
+    u4Recovered.close();
+  }
+
+  // U5 incompatible v2 with hot rollback journal: v1 must still refuse without modifying main or journal.
+  const u5Dir = join(dir.path, "u5-incompat");
+  mkdirSync(u5Dir);
+  const u5Db = join(u5Dir, "db");
+  const u5Init = HardenedSqliteStore.open(u5Db, { readerVersion: 2, writerVersion: 2, minReaderVersion: 2 });
+  u5Init.saveDraft({ draftId: "d", revision: 5, payloadJson: '"v2-orig"', updatedAtMs: 500 });
+  u5Init.close();
+  const u5SetTrunc = new DatabaseSync(u5Db);
+  u5SetTrunc.exec("PRAGMA journal_mode=TRUNCATE;");
+  u5SetTrunc.close();
+  const u5Hot = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+        import { DatabaseSync } from "node:sqlite";
+        const db = new DatabaseSync(process.argv[1]);
+        db.exec("PRAGMA journal_mode=TRUNCATE; PRAGMA cache_size=5; BEGIN IMMEDIATE; INSERT INTO canvas_drafts VALUES ('scratch',1,zeroblob(1048576),0,'{}');");
+        process.kill(process.pid, "SIGKILL");
+      `,
+      u5Db,
+    ],
+    { encoding: "utf8", timeout: 10_000 },
+  );
+  assert.equal(u5Hot.signal, "SIGKILL", u5Hot.stderr);
+  const u5MainBefore = readFileSync(u5Db);
+  const u5JournalBefore = readFileSync(`${u5Db}-journal`);
+  assert.throws(() => HardenedSqliteStore.open(u5Db), IncompatibleSqliteSchemaError);
+  assert.equal(readFileSync(u5Db).equals(u5MainBefore), true);
+  assert.equal(readFileSync(`${u5Db}-journal`).equals(u5JournalBefore), true);
+  const u5Reopen = HardenedSqliteStore.open(u5Db, { readerVersion: 2, writerVersion: 2, minReaderVersion: 2 });
+  try {
+    assert.equal(u5Reopen.getDraft("d")?.payloadJson, '"v2-orig"');
+  } finally {
+    u5Reopen.close();
+  }
+});
+
+it("reclaims orphaned probe dirs after SIGKILL and leaves zero probe leftovers on concurrent open/close (R2, R3)", () => {
+  using dir = temp();
+  // R3: orphaned probe dir from a crashed dead-PID process is reclaimed on next Store.open().
+  const r3Dir = join(dir.path, "r3");
+  mkdirSync(r3Dir);
+  const r3Db = join(r3Dir, "db");
+  killWriterWithCommittedWal(r3Db, 2);
+  const modUrl = new URL("../dist/index.js", import.meta.url).href;
+  const distSqliteUrl = new URL("../dist/storage/sqlite-store.js", import.meta.url).href;
+  const orphanRes = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+        import { Session } from "node:inspector";
+        import { readFileSync } from "node:fs";
+        import { fileURLToPath } from "node:url";
+        import { HardenedSqliteStore } from ${JSON.stringify(modUrl)};
+        const url = ${JSON.stringify(distSqliteUrl)};
+        const lineNumber = readFileSync(fileURLToPath(url), "utf8").split("\\n").findIndex((s) => s.includes("readAndValidateExistingSchemaMeta(roDb"));
+        const s = new Session();
+        s.connect();
+        s.post("Debugger.enable");
+        s.post("Debugger.setBreakpointByUrl", { url, lineNumber });
+        s.on("Debugger.paused", () => process.kill(process.pid, "SIGKILL"));
+        HardenedSqliteStore.open(process.argv[1], { readerVersion: 2, writerVersion: 2, minReaderVersion: 2 });
+      `,
+      r3Db,
+    ],
+    { encoding: "utf8", timeout: 10_000 },
+  );
+  assert.equal(orphanRes.signal, "SIGKILL", orphanRes.stderr);
+  assert.ok(
+    readdirSync(r3Dir).some((f) => f.startsWith(".od-sqlite-probe-")),
+    "Expected orphaned probe dir right after SIGKILL",
+  );
+  const r3Recovered = HardenedSqliteStore.open(r3Db, { readerVersion: 2, writerVersion: 2, minReaderVersion: 2 });
+  try {
+    assert.equal(r3Recovered.getDraft("draft_wal")?.payloadJson, '{"text":"committed"}');
+    r3Recovered.saveDraft({ draftId: "draft_wal", revision: 10, payloadJson: '"after restart"', updatedAtMs: 200 });
+  } finally {
+    r3Recovered.close();
+  }
+  assert.deepEqual(
+    readdirSync(r3Dir).filter((f) => f.startsWith(".od-sqlite-probe-")),
+    [],
+    "Orphaned probe directory must be reclaimed on next open",
+  );
+
+  // R2 deterministic: -wal disappears right before linkSync (simulating another already-open connection closing);
+  // preflight cleans up probe dir, retries cleanly, and leaves zero probe leftovers.
+  const r2Dir = join(dir.path, "r2");
+  mkdirSync(r2Dir);
+  const r2Db = join(r2Dir, "db");
+  killWriterWithCommittedWal(r2Db, 1);
+  const r2Res = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+        import assert from "node:assert/strict";
+        import { Session } from "node:inspector";
+        import { readFileSync } from "node:fs";
+        import { DatabaseSync } from "node:sqlite";
+        import { fileURLToPath } from "node:url";
+        import { HardenedSqliteStore } from ${JSON.stringify(modUrl)};
+        const url = ${JSON.stringify(distSqliteUrl)};
+        const lineNumber = readFileSync(fileURLToPath(url), "utf8").split("\\n").findIndex((s) => s.includes("linkSync(dbPath, targetPath)"));
+        assert(lineNumber >= 0);
+        const alreadyOpen = new DatabaseSync(process.argv[1]);
+        const s = new Session();
+        s.connect();
+        let hits = 0;
+        s.post("Debugger.enable");
+        s.post("Debugger.setBreakpointByUrl", { url, lineNumber });
+        s.on("Debugger.paused", () => {
+          if (++hits === 1) {
+            alreadyOpen.prepare("PRAGMA wal_checkpoint(TRUNCATE);").get();
+            alreadyOpen.close();
+          }
+          s.post("Debugger.resume");
+        });
+        const store = HardenedSqliteStore.open(process.argv[1]);
+        assert.equal(store.getDraft("draft_wal")?.payloadJson, '{"text":"committed"}');
+        store.close();
+        s.disconnect();
+      `,
+      r2Db,
+    ],
+    { encoding: "utf8", timeout: 10_000 },
+  );
+  assert.equal(r2Res.status, 0, r2Res.stderr);
+  assert.deepEqual(
+    readdirSync(r2Dir).filter((f) => f.startsWith(".od-sqlite-probe-") || f.startsWith("od-sqlite-probe-")),
+    [],
+    "Zero probe leftovers after concurrent WAL removal",
+  );
+});
+
+it("prevents concurrent cross-account outbox field mixing on first insert (O1)", async () => {
+  using dir = temp();
+  const modUrl = new URL("../dist/index.js", import.meta.url).href;
+  const workerScript = `
+    import { HardenedSqliteStore } from ${JSON.stringify(modUrl)};
+    process.once("disconnect", () => process.exit(0));
+    process.on("message", ({ dbPath, idx }) => {
+      const s = HardenedSqliteStore.open(dbPath);
+      try {
+        s.upsertOutbox({
+          outboxId: "job",
+          accountId: "account" + idx,
+          phase: "EXECUTING",
+          jobState: "RUNNING",
+          uploadId: null,
+          bindRequestId: "req" + idx,
+          expectedRevision: "rev" + idx,
+          localArtifactRetained: true,
+        });
+        process.send({ ok: true });
+      } catch (err) {
+        process.send({ ok: false, message: String(err) });
+      } finally {
+        s.close();
+      }
+    });
+    process.send("ready");
+  `;
+  const workers = [1, 2].map(() =>
+    spawn(process.execPath, ["--input-type=module", "-e", workerScript], {
+      stdio: ["ignore", "ignore", "inherit", "ipc"],
+    }),
+  );
+  try {
+    await Promise.all(workers.map((w) => once(w, "message")));
+    for (let i = 0; i < 30; i += 1) {
+      const dbPath = join(dir.path, `outbox-${String(i)}.db`);
+      HardenedSqliteStore.open(dbPath).close();
+      const [r1, r2] = await Promise.all(
+        workers.map((w, idx) => {
+          const p = once(w, "message").then((m) => m[0] as { ok: boolean; message?: string });
+          w.send({ dbPath, idx: idx + 1 });
+          return p;
+        }),
+      );
+      assert.equal([r1.ok, r2.ok].filter(Boolean).length, 1, `Expected exactly 1 winner on iter ${String(i)}: ${JSON.stringify([r1, r2])}`);
+      const loser = r1.ok ? r2 : r1;
+      assert.match(loser.message ?? "", /cross-account/i);
+      const check = HardenedSqliteStore.open(dbPath);
+      try {
+        const row = check.getOutbox("job");
+        assert.ok(row !== null);
+        const winnerNum = row.accountId === "account1" ? "1" : "2";
+        assert.equal(row.bindRequestId, `req${winnerNum}`, `Mixed outbox row: ${JSON.stringify(row)}`);
+        assert.equal(row.expectedRevision, `rev${winnerNum}`, `Mixed outbox row: ${JSON.stringify(row)}`);
+      } finally {
+        check.close();
+      }
+    }
+  } finally {
+    for (const w of workers) w.disconnect();
+  }
 });
