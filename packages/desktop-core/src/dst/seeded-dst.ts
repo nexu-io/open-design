@@ -48,26 +48,28 @@ function progressOutbox(
 ): KernelInput | undefined {
   const accountId = state.session.activeAccountId;
   if (!accountId) {
+    const targetAccountId = state.session.pendingAccountId ?? ACCOUNTS[prng.nextInt(2)]!;
+    const hydrated = { type: "SESSION_HYDRATED", accountId: targetAccountId, monotonicNowMs } as const;
     return state.session.phase === "Hydrating"
-      ? { type: "SESSION_HYDRATED", monotonicNowMs }
-      : { type: "ACCOUNT_SWITCH", targetAccountId: ACCOUNTS[prng.nextInt(2)]!, monotonicNowMs };
+      ? hydrated
+      : { type: "ACCOUNT_SWITCH", targetAccountId, monotonicNowMs };
   }
   const phase = state.outbox.entries[outboxId]?.phase;
-  let event: OutboxTransition;
+  let event: OutboxTransition & { readonly accountId: string };
   switch (phase) {
     case undefined:
-      event = { kind: "START", accountId, bindRequestId: `req_${prng.nextUint32()}`, expectedRevision: "rev_1" };
+      event = { accountId, kind: "START", bindRequestId: `req_${prng.nextUint32()}`, expectedRevision: "rev_1" };
       break;
     case "EXECUTING":
       event = prng.scenario === 2 || prng.nextInt(5) === 0
-        ? { kind: "SIMULATED_KILL_9" } : { kind: "VERIFIED_ON_DISK" };
+        ? { accountId, kind: "SIMULATED_KILL_9" } : { accountId, kind: "VERIFIED_ON_DISK" };
       break;
-    case "INTERRUPTED_RETRYABLE": event = { kind: "VERIFIED_ON_DISK" }; break;
-    case "VERIFIED_ON_DISK": event = { kind: "UPLOAD_INIT", uploadId: `upl_${prng.nextUint32()}` }; break;
-    case "UPLOADING": event = { kind: "UPLOAD_COMMIT_STARTED" }; break;
-    case "COMMITTING": event = { kind: "UPLOAD_COMMIT_202" }; break;
-    case "FINALIZING": event = { kind: "FINALIZED" }; break;
-    case "BINDING": event = prng.nextBool() ? { kind: "BIND_409_CONFLICT" } : { kind: "BIND_OK" }; break;
+    case "INTERRUPTED_RETRYABLE": event = { accountId, kind: "VERIFIED_ON_DISK" }; break;
+    case "VERIFIED_ON_DISK": event = { accountId, kind: "UPLOAD_INIT", uploadId: `upl_${prng.nextUint32()}` }; break;
+    case "UPLOADING": event = { accountId, kind: "UPLOAD_COMMIT_STARTED" }; break;
+    case "COMMITTING": event = { accountId, kind: "UPLOAD_COMMIT_202" }; break;
+    case "FINALIZING": event = { accountId, kind: "FINALIZED" }; break;
+    case "BINDING": event = prng.nextBool() ? { accountId, kind: "BIND_409_CONFLICT" } : { accountId, kind: "BIND_OK" }; break;
     default: return;
   }
   return { type: "OUTBOX_EVENT", outboxId, event, monotonicNowMs };
