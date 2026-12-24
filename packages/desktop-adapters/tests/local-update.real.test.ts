@@ -154,6 +154,35 @@ it("rejects trailing-slash symlinks, parent symlinks, and mid-download TOCTOU st
   });
   await assert.rejects(checkLocalUpdate({ ...toctouOpts, stagingDir: toctouDir }));
   assert.deepEqual(await readdir(toctouVictim), []);
+
+  // TOCTOU swap to a brand-new real directory (inode change) during download
+  const inodeDir = join(root, "inode-staging");
+  const inodeMoved = join(root, "inode-moved");
+  await mkdir(inodeDir);
+  const { options: inodeOpts } = await fixture(t, (path, res) => {
+    if (path === "/latest.json") {
+      res.end(JSON.stringify(release));
+      return;
+    }
+    res.write(bytes.subarray(0, 8));
+    void (async () => {
+      await rename(inodeDir, inodeMoved);
+      await mkdir(inodeDir);
+      res.end(bytes.subarray(8));
+    })();
+  });
+  await assert.rejects(checkLocalUpdate({ ...inodeOpts, stagingDir: inodeDir }));
+  assert.deepEqual(await readdir(inodeDir), []);
+
+  // Pre-planted symlink at the versioned release directory inside stagingDir
+  const { options: plantedOpts } = await fixture(t, (path, res) => {
+    res.end(path === "/latest.json" ? JSON.stringify(release) : bytes);
+  });
+  const plantedVictim = join(root, "planted-victim");
+  await mkdir(plantedVictim);
+  await symlink(plantedVictim, join(plantedOpts.stagingDir, `${release.version}-${sha256.slice(0, 12)}`));
+  await assert.rejects(checkLocalUpdate(plantedOpts));
+  assert.deepEqual(await readdir(plantedVictim), []);
 });
 
 it("recovers automatically from crash leftovers and deduplicates concurrent and repeated downloads", async (t) => {
@@ -167,12 +196,20 @@ it("recovers automatically from crash leftovers and deduplicates concurrent and 
     setTimeout(() => res.end(bytes), 30);
   });
 
-  // Simulate SIGKILL leftover partial staging directory
-  const targetDir = join(options.stagingDir, `${release.version}-${sha256.slice(0, 12)}`);
+  // Simulate SIGKILL leftover partial staging directory + stale dead-PID lockfile
+  const releaseKey = `${release.version}-${sha256.slice(0, 12)}`;
+  const targetDir = join(options.stagingDir, releaseKey);
   await mkdir(targetDir, { mode: 0o700 });
   await writeFile(join(targetDir, "package.part"), Buffer.from("half-written"));
+  await writeFile(join(options.stagingDir, `.lock-${releaseKey}`), JSON.stringify({ pid: 999999999, createdAtMs: 0 }));
 
-  // 10 concurrent calls must recover the crash leftover and only download /package.bin once
+  // 10 concurrent calls (plus 1 aborted caller) recover cleanly with only 1 /package.bin download
+  const aborted = new AbortController();
+  aborted.abort();
+  await assert.rejects(
+    checkLocalUpdate({ ...options, signal: aborted.signal }),
+    (err: unknown) => err instanceof Error && err.name === "AbortError",
+  );
   const results = await Promise.all(
     Array.from({ length: 10 }, () => checkLocalUpdate(options)),
   );
@@ -183,9 +220,17 @@ it("recovers automatically from crash leftovers and deduplicates concurrent and 
     assert.equal(res.filePath, join(targetDir, "package.bin"));
   }
   assert.deepEqual(await readFile(join(targetDir, "package.bin")), bytes);
+  assert.deepEqual(await readdir(options.stagingDir), [releaseKey]);
+
+  // Corrupt package.bin left by a crash is also recovered automatically
+  await writeFile(join(targetDir, "package.bin"), Buffer.from("corrupt"));
+  const recovered = await checkLocalUpdate(options);
+  assert.equal(recovered.phase, "awaiting-install");
+  assert.equal(pkgHits, 2);
+  assert.deepEqual(await readFile(join(targetDir, "package.bin")), bytes);
 
   // Subsequent re-check reuses verified staged artifact without re-downloading /package.bin
   const rechecked = await checkLocalUpdate(options);
   assert.equal(rechecked.phase, "awaiting-install");
-  assert.equal(pkgHits, 1);
+  assert.equal(pkgHits, 2);
 });

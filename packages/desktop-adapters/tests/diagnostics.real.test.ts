@@ -94,12 +94,25 @@ it("rejects parent symlinks, relative paths, and honors AbortSignal cancellation
 
     if (process.platform !== "win32") {
       const victimDir = join(dir, "victim");
+      const victimNested = join(victimDir, "nested");
       const parentLink = join(dir, "parent-link");
-      mkdirSync(victimDir);
+      mkdirSync(victimNested, { recursive: true });
       symlinkSync(victimDir, parentLink);
       await assert.rejects(exportDiagnosticBundle(join(parentLink, "escaped.zip"), state, store));
-      assert.deepEqual(readdirSync(victimDir), []);
+      await assert.rejects(exportDiagnosticBundle(join(parentLink, "nested", "escaped.zip"), state, store));
+      assert.deepEqual(readdirSync(victimDir), ["nested"]);
+      assert.deepEqual(readdirSync(victimNested), []);
     }
+
+    await assert.rejects(exportDiagnosticBundle(`${join(dir, "trailing")}/`, state, store));
+
+    // 10 concurrent exports on the same path: exactly 1 succeeds atomically, zero temp files remain
+    const racePath = join(dir, "race.zip");
+    const raceResults = await Promise.allSettled(
+      Array.from({ length: 10 }, () => exportDiagnosticBundle(racePath, state, store)),
+    );
+    assert.equal(raceResults.filter((r) => r.status === "fulfilled").length, 1);
+    assert.equal(readdirSync(dir).some((name) => name.includes(".tmp")), false);
 
     // Active non-aborted signal succeeds cleanly without temp file residue
     const okPath = join(dir, "ok.zip");

@@ -182,6 +182,17 @@ export async function exportDiagnosticBundle(
     throwIfAborted(signal);
     await link(tmpPath, targetPath);
   } finally {
-    await unlink(tmpPath).catch(() => {});
+    try {
+      const currentParent = await assertSafeParentDirectory(parentDir);
+      if (
+        currentParent.dev === parentIdentity.dev &&
+        currentParent.ino === parentIdentity.ino &&
+        currentParent.real === parentIdentity.real
+      ) {
+        await unlink(tmpPath).catch(() => {});
+      }
+    } catch {
+      // Never unlink across a swapped parent directory.
+    }
   }
 }

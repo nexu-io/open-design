@@ -152,17 +152,20 @@ function isWithinValidityWindow(notBeforeMs: number, notAfterMs: number, wallClo
   return wallClockMs >= notBeforeMs - CLOCK_SKEW_NOT_BEFORE_GRACE_MS && wallClockMs <= notAfterMs;
 }
 
-function isValidRuntimePrivilegedDocuments(
+function parseRuntimePrivilegedDocuments(
   docs: readonly PrivilegedDocumentRule[],
-): boolean {
-  if (!Array.isArray(docs) || docs.length > 1) return false;
-  if (docs.length === 0) return true;
+): readonly PrivilegedDocumentRule[] | null {
+  if (!Array.isArray(docs) || docs.length > 1) return null;
+  if (docs.length === 0) return [];
   const parsed = PrivilegedDocumentRuleSchema.safeParse(docs[0]);
-  if (!parsed.success) return false;
-  return (
-    !isPrivilegedStudioDocument(parsed.data.origin, "/auth", [parsed.data]) &&
-    !isPrivilegedStudioDocument(parsed.data.origin, "/auth/callback", [parsed.data])
-  );
+  if (!parsed.success) return null;
+  if (
+    isPrivilegedStudioDocument(parsed.data.origin, "/auth", [parsed.data]) ||
+    isPrivilegedStudioDocument(parsed.data.origin, "/auth/callback", [parsed.data])
+  ) {
+    return null;
+  }
+  return [parsed.data];
 }
 
 function sanitizeBuiltInPrivilegedDocuments(
@@ -249,11 +252,16 @@ export function evaluatePolicyCore(input: PolicyEvaluationInput): PolicySnapshot
     input.previousReleasesSequence ?? 0,
   );
 
+  const parsedRuntimeDocs =
+    candidateConfig !== null
+      ? parseRuntimePrivilegedDocuments(candidateConfig.privilegedDocuments)
+      : null;
+
   const configValid =
     candidateConfig !== null &&
+    parsedRuntimeDocs !== null &&
     candidateConfig.sequence >= configFloor &&
-    isWithinValidityWindow(candidateConfig.notBeforeMs, candidateConfig.notAfterMs, wallClockMs) &&
-    isValidRuntimePrivilegedDocuments(candidateConfig.privilegedDocuments);
+    isWithinValidityWindow(candidateConfig.notBeforeMs, candidateConfig.notAfterMs, wallClockMs);
 
   const releasesValid =
     candidateReleases !== null &&
@@ -261,7 +269,7 @@ export function evaluatePolicyCore(input: PolicyEvaluationInput): PolicySnapshot
     isWithinValidityWindow(candidateReleases.notBeforeMs, candidateReleases.notAfterMs, wallClockMs);
 
   const baseDocs = configValid
-    ? candidateConfig.privilegedDocuments
+    ? parsedRuntimeDocs
     : sanitizeBuiltInPrivilegedDocuments(builtInDefaults.privilegedDocuments);
   const privilegedDocuments = tightenPrivilegedDocuments(baseDocs, mdm?.allowedOrigins);
 

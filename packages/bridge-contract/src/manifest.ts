@@ -57,7 +57,7 @@ const bundledDocuments = z.union([
 ]);
 
 const FORBIDDEN_RAW_PATH_RE = /[\\?#;\u0000-\u0020\u007f-\u009f\s]|%(?:25|2e|2f|5c)/iu;
-const FORBIDDEN_DECODED_PATH_RE = /[\\?#;%\u0000-\u0020\u007f-\u009f\s\u200b-\u200f\u2028-\u202f\ufeff]/u;
+const FORBIDDEN_DECODED_PATH_RE = /[\\?#;%\p{Cc}\p{Cf}\p{Zl}\p{Zp}\s]/u;
 
 /** Apply the same ceiling when runtime policy replaces the built-in defaults. */
 export function isPrivilegedStudioDocument(
