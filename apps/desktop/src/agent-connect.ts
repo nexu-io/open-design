@@ -40,7 +40,9 @@ export function attachLocalAgents(
     let prompting = false;
     function current(): boolean {
       const { session, boot, quit } = runtime.getState();
-      return !signal.aborted && (!intent || confirmed || intent.current()) && !win.isDestroyed() && (prompting || win.isEnabled()) && ready() && !boot.safeModeActive &&
+      // Other modal sheets temporarily disable the parent during a confirmed command.
+      return !signal.aborted && (!intent || confirmed || intent.current()) && !win.isDestroyed() &&
+        (confirmed || prompting || win.isEnabled()) && ready() && !boot.safeModeActive &&
         quit.phase === "Idle" && session.phase !== "Draining" && session.phase === phase &&
         session.activeAccountId === activeAccountId && session.hydrationId === hydrationId;
     }
