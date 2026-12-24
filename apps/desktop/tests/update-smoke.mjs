@@ -150,6 +150,23 @@ app.whenReady().then(async () => {
     });
     return feed.close();
   }
+  const probeFeed = await loopback(Buffer.from(next), next);
+  const messages = [];
+  dialog.showMessageBox = async (_, options) => { messages.push(options.message); return { response: 0 }; };
+  const probe = (source, manual) => checkForUpdate(win, runtime, quit, source,
+    { ...target, version: next }, assert.fail, manual);
+  const missing = { ...probeFeed.source, url: probeFeed.source.url + "missing/" };
+  await probe(missing, false);
+  assert.deepEqual(messages, []);
+  await probe(missing, true);
+  assert.match(messages.pop(), /failed|失败/);
+  const before = probeFeed.requests();
+  await Promise.all([probe(probeFeed.source, true), probe(probeFeed.source, true)]);
+  assert.equal(probeFeed.requests(), before + 1);
+  probeFeed.close();
+  assert.match(messages.shift(), /Checking|正在检查/);
+  assert.match(messages.shift(), /No updates|暂无/);
+  console.log("PASS silent automatic 404, manual failure and single concurrent check");
   const check = () => checkForUpdate(win, runtime, quit, feed.source, target, async staged => {
     assert.equal(dirname(dirname(staged.file)), root);
     assert.ok(!readdirSync(profile).some(name => name.startsWith("od-update-")));

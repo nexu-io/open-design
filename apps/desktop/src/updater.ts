@@ -42,15 +42,20 @@ export function manualUpdate(win: BrowserWindow): (() => Promise<void>) | undefi
   return checks.get(win);
 }
 
-export function attachUpdater(
-  win: BrowserWindow, runtime: DesktopShellRuntime,
-  quit: (install: () => Promise<void>) => Promise<boolean>,
-): void {
+export function updateTarget(): UpdateTarget | undefined {
   const { platform, arch } = process;
   if (!source.url || !source.publicKeyPem || !app.isPackaged ||
       (platform !== "darwin" && platform !== "win32") || (arch !== "arm64" && arch !== "x64") ||
       (platform === "win32" && arch !== "x64") || !source.url.startsWith("https://")) return;
-  const target: UpdateTarget = { platform, arch, version: app.getVersion() };
+  return { platform, arch, version: app.getVersion() };
+}
+
+export function attachUpdater(
+  win: BrowserWindow, runtime: DesktopShellRuntime,
+  quit: (install: () => Promise<void>) => Promise<boolean>,
+): void {
+  const target = updateTarget();
+  if (!target) return;
   const check = (manual: boolean) => checkForUpdate(win, runtime, quit, source, target, prepare, manual);
   checks.set(win, () => check(true));
   win.once("ready-to-show", () => {

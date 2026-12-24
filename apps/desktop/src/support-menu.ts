@@ -2,7 +2,7 @@ import { app, dialog, type BrowserWindow, type MenuItemConstructorOptions } from
 import { join } from "node:path";
 import { exportDiagnosticBundle, fireAndLog } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
-import { manualUpdate } from "./updater.js";
+import { manualUpdate, updateTarget } from "./updater.js";
 import { inspectNamespace } from "./legacy.js";
 
 export function supportMenu(win: BrowserWindow, zh: boolean, runtime: DesktopShellRuntime): MenuItemConstructorOptions[] {
@@ -64,7 +64,7 @@ export function supportMenu(win: BrowserWindow, zh: boolean, runtime: DesktopShe
   }
   return [
     {
-      label: t("检查更新…", "Check for updates…"),
+      label: updateTarget() ? t("检查更新…", "Check for updates…") : t("检查更新", "Check for updates"),
       click(entry) {
         const check = manualUpdate(win);
         if (!check) {
