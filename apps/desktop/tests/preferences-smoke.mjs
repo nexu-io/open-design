@@ -78,9 +78,11 @@ app.whenReady().then(async () => {
   writeFileSync(file, original);
   console.log("PASS repair", corrupt.length, "corrupt files, preserve future versions and links");
   const locked = preferencesMenu(win, true, true);
+  assert.equal(locked.label, "桌面选项");
   assert.equal(locked.submenu.items[1].enabled, false);
   assert.equal(locked.submenu.items[1].checked, false);
   const prefs = preferencesMenu(win, false, false);
+  assert.equal(prefs.label, "Desktop Options");
   Menu.setApplicationMenu(Menu.buildFromTemplate([prefs]));
   const [, gpu, notify] = prefs.submenu.items;
   assert.equal(gpu.checked, false);
