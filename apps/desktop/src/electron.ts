@@ -1,3 +1,4 @@
+import { hardwareAccelerationEnabled, preferencesMenu } from "./preferences.js";
 import { openAccountWindows } from "./account-windows.js";
 import { appId, internalName, displayName } from "./next-identity.js";
 import { attachLinks } from "./deep-links.js";
@@ -54,7 +55,8 @@ if (app.isPackaged && args.rejectedFlags.length) {
   });
   const safeMode = runtime.getState().boot.safeModeActive;
   app.setAppUserModelId(testBuild ? appId : runtime.manifest.appId);
-  if (safeMode || runtime.policy.disableHardwareAcceleration) app.disableHardwareAcceleration();
+  const forcedOff = safeMode || runtime.policy.disableHardwareAcceleration;
+  if (forcedOff || !hardwareAccelerationEnabled()) app.disableHardwareAcceleration();
   fireAndLog(app.whenReady().then(() => openAccountWindows(root, runtime, (profile, login) => {
     const win = new BrowserWindow({
       minWidth: 480, minHeight: 480,
@@ -73,7 +75,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
     });
     const zh = app.getLocale().startsWith("zh");
     attachContextMenu(win, zh, runtime.manifest.storageOrigins);
-    installMenu(login, zh, [...supportMenu(win, zh, runtime), ...attachLocalAgents(win, zh, runtime)]);
+    installMenu(login, zh, [preferencesMenu(win, zh, forcedOff), ...supportMenu(win, zh, runtime), ...attachLocalAgents(win, zh, runtime)]);
     const open = attachStudio(win, zh, login, safeMode);
     win.once("ready-to-show", () => {
       // A recovery page can paint after the original renderer has crashed.

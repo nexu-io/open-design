@@ -48,6 +48,14 @@ export function stopChild(child: UtilityProcess, graceMs: number, expedite?: Abo
   });
 }
 
+const restarting = new WeakSet<BrowserWindow>();
+
+export function requestRestart(win: BrowserWindow): void {
+  if (win.isDestroyed() || !win.isEnabled() || restarting.has(win)) return;
+  restarting.add(win);
+  app.quit();
+}
+
 export function attachQuit(
   win: BrowserWindow, runtime: DesktopShellRuntime, downloads: Downloads,
   login?: { settle(): Promise<void>; resume(): void },
@@ -78,7 +86,11 @@ export function attachQuit(
   }
 
   let flushUntil = 0;
-  guardClose(win, runtime, until => { flushUntil = until; begin(false); }, login?.resume);
+  function resume(): void {
+    restarting.delete(win);
+    login?.resume();
+  }
+  guardClose(win, runtime, until => { flushUntil = until; begin(false); }, resume);
 
   function begin(system: boolean, discard = false): void {
     if (getState().quit.phase === "Terminated") return;
@@ -135,7 +147,7 @@ export function attachQuit(
     } catch { /* Keep the editor open. */ }
     closing = downloads.closing = false;
     if (choice === 1 || choice === 2) begin(false, choice === 2);
-    else login?.resume();
+    else resume();
   }
 
   async function shutdown(discard: boolean): Promise<void> {
@@ -169,6 +181,10 @@ export function attachQuit(
     clearTimeout(deadline);
     if (!ok || getState().quit.phase !== "Terminated") app.exit(1);
     else if (fast) app.exit(0);
-    else app.quit();
+    else {
+      // Only a successful interactive shutdown may schedule a new process.
+      if (restarting.has(win)) app.relaunch(app.isPackaged ? { args: [] } : {});
+      app.quit();
+    }
   }
 }
