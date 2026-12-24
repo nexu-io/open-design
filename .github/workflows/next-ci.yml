@@ -25,6 +25,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 1
           persist-credentials: false
 
       - name: Setup pnpm
@@ -47,6 +48,9 @@ jobs:
 
       - name: Run standalone architecture & security guard
         run: pnpm run guard -- --json
+
+      - name: Verify contracts/legacy-handoff-v1.json parity against origin/main
+        run: pnpm run check:legacy-parity -- --json
 
       - name: Smoke test zero-account demo
         run: pnpm run dev:demo

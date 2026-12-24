@@ -11,8 +11,9 @@
   "scripts": {
     "build": "tsc -b",
     "typecheck": "tsc -b",
-    "test": "pnpm run build && node --test packages/bridge-contract/tests/*.test.ts packages/desktop-core/tests/*.test.ts packages/desktop-adapters/tests/*.test.ts apps/desktop/tests/*.test.ts",
+    "test": "pnpm run build && node --test packages/bridge-contract/tests/*.test.ts packages/desktop-core/tests/*.test.ts packages/desktop-adapters/tests/*.test.ts apps/desktop/tests/*.test.ts scripts/*.test.ts",
     "guard": "node scripts/guard.ts",
+    "check:legacy-parity": "node scripts/check-legacy-handoff-parity.ts --fetch-branch main --peer-ref origin/main --allow-main-bootstrap-source-verify",
     "dev:demo": "pnpm run build && OD_DEMO_MODE=1 node apps/desktop/dist/demo.js"
   },
   "devDependencies": {
