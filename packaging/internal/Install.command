@@ -32,6 +32,14 @@ verify() {
   local contents="$1/Contents"
   local binary="$contents/MacOS/Open Design Internal" file
   [[ -f "$binary" && -x "$binary" ]] || return 1
+  local suffix name bundle executable
+  for suffix in '' ' (GPU)' ' (Plugin)' ' (Renderer)'; do
+    name="Open Design Internal Helper$suffix"
+    bundle="$contents/Frameworks/$name.app/Contents"
+    executable=$(plutil -extract CFBundleExecutable raw -o - "$bundle/Info.plist") || return 1
+    [[ "$executable" == "$name" ]] || return 1
+    [[ -f "$bundle/MacOS/$executable" && -x "$bundle/MacOS/$executable" ]] || return 1
+  done
   [[ "$(plutil -extract CFBundleIdentifier raw -o - "$contents/Info.plist")" == io.open-design.desktop.internal ]] || return 1
   for file in internal.cjs package.json dist/electron.js distributions/opendesign.json; do
     [[ -f "$contents/Resources/app/$file" && -s "$contents/Resources/app/$file" ]] || return 1

@@ -76,6 +76,30 @@ if (mac) {
     chmodSync(binary, mode);
   }
   console.log('Rejected non-executable app without reserving the destination');
+  const helper = 'Open Design Internal Helper (Renderer)';
+  const relative = join('Contents/Frameworks', helper + '.app', 'Contents/MacOS', helper);
+  const renderer = join(payload, relative);
+  const originalMode = statSync(renderer).mode & 0o777;
+  chmodSync(renderer, 0o644);
+  try {
+    assert.equal(install(), 1);
+    absent();
+  } finally {
+    chmodSync(renderer, originalMode);
+  }
+  // Inject the same fault only after the system copy has succeeded.
+  const staged = spawnSync('/bin/bash', ['-c', `
+    ditto() {
+      /usr/bin/ditto "$@" && chmod 0644 "$2/$helper" && touch "$HOME/injected" || exit 90
+    }
+    source ./Install.command
+  `, './Install.command'], {
+    cwd, env: { ...env, helper: relative }, input: 'INSTALL\n', timeout: 120000,
+  });
+  assert.equal(staged.status, 1);
+  assert.ok(statSync(join(home, 'injected')).isFile());
+  absent();
+  console.log('Rejected non-executable source and staged Renderer without reserving the destination');
 }
 const entry = join(payload, mac ? 'Contents/Resources/app/internal.cjs' : 'resources/app/internal.cjs');
 const original = readFileSync(entry);

@@ -8,12 +8,22 @@ import { test } from 'node:test';
 const temp = () => mkdtempSync(join(tmpdir(), 'internal-review-'));
 const source = file => readFileSync(join(import.meta.dirname, file), 'utf8');
 
-test('source and staged Mac executables require execute permission even in conditional calls',
-  { skip: process.platform === 'win32' }, () => {
-    const script = source('Install.command');
-    const verify = script.slice(script.indexOf('verify() {'), script.indexOf('source_app='));
-    for (const name of ['source.app', 'copy.app']) {
+for (const name of ['source.app', 'copy.app']) {
+  test(`${name} requires execute permission on the main binary and all four Helpers`,
+    { skip: process.platform === 'win32' }, () => {
+      const script = source('Install.command');
+      const verify = script.slice(script.indexOf('verify() {'), script.indexOf('source_app='));
       const app = join(temp(), name);
+      const binaries = [join(app, 'Contents/MacOS/Open Design Internal')];
+      for (const suffix of [' (Renderer)', '', ' (GPU)', ' (Plugin)']) {
+        const helper = 'Open Design Internal Helper' + suffix;
+        const contents = join(app, 'Contents/Frameworks', helper + '.app', 'Contents');
+        mkdirSync(join(contents, 'MacOS'), { recursive: true });
+        writeFileSync(join(contents, 'Info.plist'), helper);
+        const path = join(contents, 'MacOS', helper);
+        writeFileSync(path, 'fixture');
+        binaries.push(path);
+      }
       for (const file of ['MacOS/Open Design Internal', 'Resources/app/internal.cjs',
         'Resources/app/package.json', 'Resources/app/dist/electron.js', 'Resources/app/distributions/opendesign.json']) {
         const path = join(app, 'Contents', file);
@@ -22,17 +32,20 @@ test('source and staged Mac executables require execute permission even in condi
       }
       // Isolate the mode check from signing. Native CI also exercises the real signed bundle.
       const run = () => spawnSync('bash', ['-c', `set -eu
-        plutil() { echo io.open-design.desktop.internal; }
+        plutil() { if [[ "$2" == CFBundleExecutable ]]; then cat "$6"; else echo io.open-design.desktop.internal; fi; }
         codesign() { return 0; }
         ${verify}
         if verify "$1"; then exit 0; else exit 1; fi`, 'verify', app]).status;
-      const binary = join(app, 'Contents/MacOS/Open Design Internal');
-      chmodSync(binary, 0o644);
-      assert.equal(run(), 1);
-      chmodSync(binary, 0o755);
+      for (const binary of binaries) chmodSync(binary, 0o755);
       assert.equal(run(), 0);
-    }
-  });
+      for (const binary of binaries) {
+        chmodSync(binary, 0o644);
+        assert.equal(run(), 1, binary);
+        chmodSync(binary, 0o755);
+        assert.equal(run(), 0);
+      }
+    });
+}
 
 test('workflow uploads one exact verified ZIP and excludes a pre-existing archive', async () => {
   const root = temp();
