@@ -219,3 +219,13 @@ it("requires two known, single-button slots and constrains the brand before the 
   assert.match(css, /minmax\(0, max-content\) 1fr 28px/);
   assert.match(css, /grid-area: 2 \/ 1 !important;[^}]*min-width: 0[^}]*max-width: 100%[^}]*overflow: hidden/);
 });
+
+it("ignores only empty Base UI markers between inline search and the final toggle", () => {
+  const css = buildDesktopChromeCss(false);
+  const markers = "span[data-base-ui-focus-guard]:empty, span[aria-owns]:empty";
+  const second = `span.contents:nth-child(2 of :not(${markers})):last-child`;
+  const toggle = "button[data-slot=icon-button]:not(.om-workspace-search-trigger):only-child";
+  assert.match(css, /\.om-sidebar-search:first-child > input\):has\([^{}]*span\.contents:nth-child\(2 of/);
+  assert.ok(css.includes(`> ${second} > ${toggle}`));
+  assert.ok(css.includes("span.contents:nth-child(2):last-child"), "closed search still needs exactly two slots");
+});

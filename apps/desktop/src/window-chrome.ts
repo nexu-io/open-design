@@ -58,9 +58,14 @@ export function buildDesktopChromeCss(fullscreen: boolean): string {
   const search = "button[data-slot=button].om-workspace-search-trigger";
   const toggle = "button[data-slot=icon-button]:not(.om-workspace-search-trigger)";
   const slots = `${row} ${sidebar} > .om-app-brand:first-child + ${actions}:last-child`;
-  const expanded = `:has(${slots} > span.contents:first-child > ${search}:only-child,
-    ${slots} > .om-sidebar-search:first-child > input)` +
-    `:has(${slots} > span.contents:nth-child(2):last-child > ${toggle}:only-child):has(${row} ${stage})`;
+  const closed = `:has(${slots} > span.contents:first-child > ${search}:only-child)` +
+    `:has(${slots} > span.contents:nth-child(2):last-child > ${toggle}:only-child)`;
+  // Base UI inserts empty focus and ownership markers while results are open.
+  // Count every other sibling so a third action still triggers the safe strip.
+  const markers = "span[data-base-ui-focus-guard]:empty, span[aria-owns]:empty";
+  const editing = `:has(${slots} > .om-sidebar-search:first-child > input)` +
+    `:has(${slots} > span.contents:nth-child(2 of :not(${markers})):last-child > ${toggle}:only-child)`;
+  const expanded = `:is(${closed}, ${editing}):has(${row} ${stage})`;
   const compact = `:has(${row} ${collapsed} .om-app-collapsed-bar-left)`;
   const overlay = `:has(${details}, ${portals}, [data-stage-filters][data-stage-pinned],
     ${collapsed}[data-variant=overlay])`;
