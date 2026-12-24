@@ -68,8 +68,30 @@ export function buildDesktopChromeCss(fullscreen: boolean): string {
   const fallback = `html:is(${overlay}, :not(${compact}):not(${expanded})):not(${twoRows})`;
   const normal = `html:not(${overlay})`;
   const inset = `${normal}:not(:has(${notice}))`;
+  const promoted = `${normal}:has(${notice})`;
   return noDrag + reserveTop(fallback) + `
-    ${normal} ${notice}, ${inset}${compact} ${row} ${collapsed} {
+    /* The campaign link stretches to its positioned ancestor. Confine it
+       to the content and reserve a real drag target beside the lights. */
+    ${normal} ${notice} {
+      --od-drag-width: clamp(128px, 14vw, 184px);
+      padding-left: var(--od-drag-width) !important;
+      & > div:has(> a) { position: relative !important; }
+      &::after {
+        content: "" !important; position: absolute !important; inset: 0 auto 0 0 !important;
+        width: var(--od-drag-width) !important; pointer-events: auto !important;
+        -webkit-app-region: drag !important;
+      }
+    }
+    /* Fill the gap between the logo and actions without covering either. */
+    ${promoted}${expanded} ${row} ${sidebar} {
+      gap: 0 !important;
+      & > ${actions} { order: 1 !important; }
+      &::after {
+        content: "" !important; flex: 1 1 0 !important; align-self: stretch !important;
+        -webkit-app-region: drag !important;
+      }
+    }
+    ${inset}${compact} ${row} ${collapsed} {
       padding-left: 84px !important;
     }
     html${twoRows} ${row} ${sidebar} {
@@ -88,6 +110,8 @@ export function buildDesktopChromeCss(fullscreen: boolean): string {
       &::before { grid-area: 1 / 1 / 2 / 3 !important; }
       &::after { grid-area: 2 / 2 !important; }
     }
+    ${promoted}${expanded} ${row} ${stage}::before,
+    ${promoted}${compact} ${row} ${collapsed}::before { height: 100% !important; }
     ${normal}${compact} ${row} .om-app-collapsed-bar-left { order: -1 !important; }
     ${normal}${compact} ${row} ${collapsed}::before,
     ${normal}${expanded} ${row} ${stage}::before {

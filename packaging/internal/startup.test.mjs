@@ -46,25 +46,23 @@ test('installed entry resolves only after the shell finishes pre-ready setup', a
   assert.equal(app.name, 'OpenDesign');
   assert.equal(app.about.applicationName, 'OpenDesign');
   assert.match(app.about.copyright, /测试版、未签名/);
-  if (process.platform === 'win32') {
-    let icon;
-    const win = { setIcon(path) { icon = path; }, setTitle() {}, on() {}, webContents: { on() {} } };
-    const previous = process.resourcesPath;
-    try {
-      process.resourcesPath = root;
-      app['browser-window-created']({}, win);
-      assert.equal(icon, join(root, 'icon.png'));
-    } finally { process.resourcesPath = previous; }
-  }
   // The shell owns the initial title. The login window can still set its
   // own domain title without a second packaged load handler overwriting it.
   const events = {};
+  let icon;
   const win = {
-    setIcon() {}, setTitle(value) { this.title = value; },
+    setIcon(path) { icon = path; }, setTitle(value) { this.title = value; },
     on(event, callback) { events[event] = callback; },
     webContents: { on() { assert.fail('Unexpected packaged page handler'); } },
   };
-  app['browser-window-created']({}, win);
+  const previous = process.resourcesPath;
+  try {
+    if (process.platform === 'win32') process.resourcesPath = root;
+    app['browser-window-created']({}, win);
+    if (process.platform === 'win32') assert.equal(icon, join(root, 'icon.png'));
+  } finally {
+    if (process.platform === 'win32') process.resourcesPath = previous;
+  }
   assert.equal(win.title, 'OpenDesign');
   let prevented = false;
   events['page-title-updated']({ preventDefault() { prevented = true; } });

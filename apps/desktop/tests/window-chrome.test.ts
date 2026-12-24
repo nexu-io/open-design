@@ -88,7 +88,7 @@ it("leaves Windows native chrome and content alone", async () => {
 it("only marks shell-owned boxes draggable and excludes pinned filters and expanded hit areas", () => {
   const css = buildDesktopChromeCss(false);
   const drag = css.split("}").filter(rule => rule.includes("app-region: drag"));
-  assert.equal(drag.length, 3);
+  assert.equal(drag.length, 5);
   for (const rule of drag) {
     assert.match(rule, /::(?:before|after)\s*\{\s*content: ""/);
     assert.doesNotMatch(rule, /data-bf-top-banner\]::before/);
@@ -97,6 +97,22 @@ it("only marks shell-owned boxes draggable and excludes pinned filters and expan
   assert.doesNotMatch(buildDesktopChromeCss(true), /app-region: drag/);
   assert.match(css, /html:not\(:has\([^{}]*\[data-stage-filters\]\[data-stage-pinned\][^{}]*\.om-stage-top-right-bar::before/);
   assert.match(css, /\.om-app-collapsed-bar::before,[^{]+\{[^}]*flex: 1 1 0/);
+});
+
+it("separates campaign dragging from the stretched link and the close button", () => {
+  const css = buildDesktopChromeCss(false);
+  assert.match(css, /\[data-bf-top-banner\] \{\s*--od-drag-width: clamp\(128px, 14vw, 184px\)/);
+  assert.match(css, /padding-left: var\(--od-drag-width\)[^}]*> div:has\(> a\) \{ position: relative/);
+  assert.match(css, /&::after \{[^}]*width: var\(--od-drag-width\)[^}]*app-region: drag/);
+  assert.match(css, /\[data-bf-top-banner\] \*[^{}]*::after[^{}]*\{[^}]*app-region: no-drag/);
+  assert.doesNotMatch(buildDesktopChromeCss(true), /--od-drag-width|app-region: drag/);
+});
+
+it("gives the promoted navigation row full-height drag gaps outside its buttons", () => {
+  const css = buildDesktopChromeCss(false);
+  assert.match(css, /\.om-app-sidebar-head \{\s*gap: 0[^}]*order: 1[^}]*\}\s*&::after \{[^}]*align-self: stretch[^}]*app-region: drag/);
+  assert.doesNotMatch(css, /\.om-stage-top-right-bar \{[^}]*pointer-events: auto/);
+  assert.match(css, /\.om-stage-top-right-bar::before,[^{}]*\.om-app-collapsed-bar::before \{ height: 100%/);
 });
 
 it("covers the cold blank window and committed page before DOM ready", async () => {
