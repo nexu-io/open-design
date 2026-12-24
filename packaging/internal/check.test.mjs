@@ -49,3 +49,18 @@ test('canonicalizes aliased temp roots without permitting escapes', t => {
   symlinkSync(dir, join(root, 'nested', 'outside'), 'junction');
   assert.throws(() => scanTree(join(alias, 'nested')), /External link/);
 });
+
+test('only identical runtime address matches at the pinned path pass', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'baseline-'));
+  t.after(() => rmSync(dir, { recursive: true }));
+  const file = join(dir, 'runtime');
+  const baseline = { runtime: null };
+  writeFileSync(file, '192.168.0.0/16');
+  scanTree(dir, baseline);
+  scanTree(dir, baseline);
+  writeFileSync(file, '192.168.0.1');
+  assert.throws(() => scanTree(dir, baseline), /Changed runtime address list/);
+  writeFileSync(file, '192.168.0.0/16');
+  writeFileSync(join(dir, 'extra'), '192.168.0.0/16');
+  assert.throws(() => scanTree(dir, baseline), /blocked: address/);
+});

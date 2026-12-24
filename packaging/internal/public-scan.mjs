@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -10,13 +11,19 @@ const rules = {
   account: /\b(?:test|qa|demo|smoke|sandbox)[\w.+-]{0,60}@[\w.-]+\.[a-z]{2,}|\btest[_-]?(?:user|account|login)\b["']?\s*[:=]\s*["'][^"']+/i,
 };
 
-export function scan(text) {
+export function scan(text, addresses) {
   for (const [kind, pattern] of Object.entries(rules)) {
+    if (kind === 'address' && addresses) {
+      for (const match of text.matchAll(new RegExp(pattern.source, 'gi'))) addresses.update(match[0] + '\n');
+      continue;
+    }
     if (pattern.test(text)) throw Error('Public output blocked: ' + kind);
   }
 }
 
-export function scanTree(root, path = root) {
+// Chromium embeds RFC network ranges as constants. Compare their ordered
+// matches only in the same digest-pinned upstream executable, never app files.
+export function scanTree(root, baseline = {}, path = root) {
   const stat = lstatSync(path);
   scan(relative(root, path));
   if (stat.isSymbolicLink()) {
@@ -25,18 +32,25 @@ export function scanTree(root, path = root) {
     return; // Framework symlinks point at files visited in the same tree.
   }
   if (stat.isDirectory()) {
-    for (const name of readdirSync(path)) scanTree(root, join(path, name));
+    for (const name of readdirSync(path)) scanTree(root, baseline, join(path, name));
     return;
   }
   if (!stat.isFile()) throw Error('Unexpected file type');
+  const name = relative(root, path);
+  const addresses = Object.hasOwn(baseline, name) ? createHash('sha256') : undefined;
   const bytes = readFileSync(path);
   for (let i = 0; i < bytes.length; i += 1024 * 1024) {
     const part = bytes.subarray(i, i + 1024 * 1024 + 1024);
-    scan(part.toString('latin1'));
+    scan(part.toString('latin1'), addresses);
     if (part.includes(0)) {
-      scan(part.toString('utf16le'));
-      scan(part.toString('utf16le', 1));
+      scan(part.toString('utf16le'), addresses);
+      scan(part.toString('utf16le', 1), addresses);
     }
+  }
+  if (addresses) {
+    const digest = addresses.digest('hex');
+    if (baseline[name] === null) baseline[name] = digest;
+    else if (baseline[name] !== digest) throw Error('Changed runtime address list');
   }
 }
 

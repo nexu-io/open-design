@@ -2,7 +2,9 @@ const { app } = require('electron');
 const { writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
-const title = 'Open Design · 内部测试、未签名 · internal test / unsigned';
+const title = process.platform === 'darwin'
+  ? 'Open Design · internal test · 内部测试 · ad-hoc 签名，没有开发者证书、没有公证'
+  : 'Open Design · 内部测试、未签名 · internal test / unsigned';
 const smoke = process.argv.includes('--internal-install-smoke');
 app.setPath('userData', join(app.getPath('appData'), 'Open Design Internal'));
 if (smoke) {
