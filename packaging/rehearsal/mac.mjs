@@ -22,7 +22,8 @@ function diagnostic(text, secrets) {
   return text.slice(0, 8192).replace(/-----BEGIN [^-]+-----[\s\S]*?(?:-----END [^-]+-----|$)/g, '[redacted]')
     .replace(/Developer ID Application: [^"\r\n]+/g, 'Developer ID Application: [redacted]')
     .replace(/https?:\/\/\S+|\S+@\S+|[A-Za-z0-9+/_=-]{48,}/gi, '[redacted]')
-    .replace(/^.*(?:password|token|authorization|apple[-_ ]?id|bearer|private key|api[-_ ]?key).*$/gim, '[redacted]')
+    .replace(/^.*(?:password|token|authorization|apple[-_ ]?id|bearer|private key|api[-_ ]?key).*$/gim,
+      line => line.match(/\bHTTP status code: \d{3}\b/i)?.[0] ?? '[redacted]')
     .replace(/[\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 1600);
 }
 
@@ -39,8 +40,9 @@ function tools(env, run, secrets) {
     } catch { throw Error(name + ' failed to start'); }
     if (name === 'notarytool' && args[1] === 'submit') return result;
     if (result.status !== 0) {
-      const detail = ['codesign', 'stapler', 'spctl'].includes(name)
-        ? diagnostic(result.stderr || (name === 'stapler' && result.stdout) || '', secrets) : '';
+      const detail = name === 'stapler'
+        ? diagnostic([result.stderr, result.stdout].filter(Boolean).join('\n'), secrets)
+        : ['codesign', 'spctl'].includes(name) ? diagnostic(result.stderr || '', secrets) : '';
       throw Error(name + ' failed (exit ' + result.status + ')' + (detail ? ': ' + detail : ''));
     }
     return result.stdout;
@@ -48,13 +50,28 @@ function tools(env, run, secrets) {
 }
 
 function submit(bundle, credentials, checked, secrets) {
-  const result = checked('xcrun', 'notarytool', 'submit', bundle, ...credentials, '--wait', '--output-format', 'json');
-  const failure = result.status === 0 ? 'Invalid notarization result' : 'notarytool failed (exit ' + result.status + ')';
+  const transient = /abortedUpload|deadlineExceeded|network connection was lost|ECONNRESET|ETIMEDOUT/i;
   let status, id;
-  try { ({ status, id } = JSON.parse(result.stdout)); } catch { throw Error(failure); }
-  if (status === 'Accepted' && result.status === 0) return;
-  if (!['Invalid', 'Rejected'].includes(status) ||
-      typeof id !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) throw Error(failure);
+  for (let attempt = 1; ; attempt++) {
+    const result = checked('xcrun', 'notarytool', 'submit', bundle, ...credentials,
+      '--wait', '--output-format', 'json', '--no-s3-acceleration');
+    const failure = result.status === 0 ? 'Invalid notarization result' : 'notarytool failed (exit ' + result.status + ')';
+    let response;
+    try { response = JSON.parse(result.stdout); } catch { /* Upload failures can be plain text. */ }
+    status = response?.status;
+    id = response?.id;
+    if (status === 'Accepted' && result.status === 0) return;
+    if (['Invalid', 'Rejected'].includes(status) && typeof id === 'string' &&
+        /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) break;
+    // Never resubmit a known submission or retry a cancelled process.
+    if (!id && !status && result.status > 0 && attempt < 3 &&
+        (transient.test(result.stderr) || transient.test(result.stdout))) {
+      checked('sleep', '15');
+      continue;
+    }
+    const detail = response === undefined ? diagnostic(result.stderr || result.stdout || '', secrets) : '';
+    throw Error(failure + (detail ? ': ' + detail : ''));
+  }
   const reason = 'Notarization rejected: ' + status + ', submission ' + id;
   let issues;
   try {
@@ -104,6 +121,7 @@ export function notarize(app, archive, env, run = spawnSync, walk = signMacBundl
     writeFileSync(cert, Buffer.from(p12, 'base64'), { mode: 0o600 });
     checked('security', 'create-keychain', '-p', key, chain);
     created = true;
+    checked('security', 'set-keychain-settings', chain);
     checked('security', 'unlock-keychain', '-p', key, chain);
     checked('security', 'import', cert, '-k', chain, '-P', pass, '-T', '/usr/bin/codesign');
     rmSync(cert, { force: true });
@@ -126,15 +144,15 @@ export function notarize(app, archive, env, run = spawnSync, walk = signMacBundl
     walk(app, sign, checked);
     if (!/^[A-Z0-9]+$/.test(team)) throw Error('Invalid Team ID');
     const verify = () => checked('codesign', '--verify', '--deep', '--strict', '-R',
-      'anchor apple generic and certificate leaf[subject.OU] = "' + team + '"', app);
+      '=anchor apple generic and certificate leaf[subject.OU] = "' + team + '"', app);
     verify();
     zip(bundle);
     submit(bundle, ['--apple-id', id, '--team-id', team, '--password', password], checked, secrets);
     for (let attempt = 1; ; attempt++) {
       try { checked('xcrun', 'stapler', 'staple', app); break; }
       catch (error) {
-        if (attempt === 5) throw error;
-        checked('sleep', '5');
+        if (attempt === 7) throw error;
+        checked('sleep', '15');
       }
     }
     checked('xcrun', 'stapler', 'validate', app);
