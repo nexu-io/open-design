@@ -43,7 +43,7 @@ export type {
   ScopedHandleBinding,
 } from "./scope/handle-table.js";
 
-export { coordinateKernel, dispatchKernel } from "./reducer/coordinate-kernel.js";
+export { dispatchKernel } from "./reducer/coordinate-kernel.js";
 export { reduceBootSlice } from "./reducer/boot.js";
 export { reduceOutboxSlice } from "./reducer/outbox.js";
 export { reduceQuitSlice } from "./reducer/quit.js";

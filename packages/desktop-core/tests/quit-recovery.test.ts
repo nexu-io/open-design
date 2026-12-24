@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import * as core from "@open-design/desktop-core";
+import { coordinateKernel } from "../dist/reducer/coordinate-kernel.js";
 
 const quit = { type: "QUIT_REQUESTED", reason: "auto-update", webContentsIds: [], monotonicNowMs: 10 } as const;
 const stages = (["flush-drafts", "drain-io", "stop-processes"] as const).map(stage =>
@@ -45,13 +46,13 @@ it("blocks user rebind throughout stopping while still accepting in-flight confl
 });
 
 it("M22 enforces the 5000 ms watchdog even if consent wins the timer race", () => {
-  const [asked, effects] = core.coordinateKernel(core.createInitialKernelState(), { ...quit, webContentsIds: [1] });
+  const [asked, effects] = coordinateKernel(core.createInitialKernelState(), { ...quit, webContentsIds: [1] });
   assert.equal(effects[0].timeoutMs, 5000);
   for (const elapsed of [4999, 5000, 5001]) {
     const monotonicNowMs = quit.monotonicNowMs + elapsed;
     const ack = { type: "WEBCONTENTS_UNLOAD_ACK", attempt: 1, webContentsId: 1, vetoed: false, monotonicNowMs } as const;
     const timeout = { type: "BEFOREUNLOAD_TIMEOUT", attempt: 1, monotonicNowMs } as const;
-    const [next] = core.coordinateKernel(asked, ack);
+    const [next] = coordinateKernel(asked, ack);
     assert.equal(next.quit.phase, elapsed < 5000 ? "FlushDrafts" : "BeforeUnload");
     if (elapsed < 5000) continue;
     for (const order of [[ack, timeout], [timeout, ack]]) {
@@ -75,14 +76,19 @@ it("hands the persisted binding to the next process without consuming late 409s"
   const { finalPrefixState: done, prefixEffects } = replay([...binding, quit, ...stages, conflict]);
   const lastWrite = prefixEffects.filter(e => e.type === "PERSIST_OUTBOX").at(-1);
   assert.equal(done.terminatedOutbox.entries.ob_1, lastWrite.entry);
-  const [ignored, none] = core.coordinateKernel(done, conflict);
+  const [ignored, none] = coordinateKernel(done, conflict);
   assert.equal(ignored, done);
   assert.deepEqual(none, []);
   const fresh = { ...replay(login("a")).finalPrefixState, outbox: done.terminatedOutbox };
-  const [next, writes] = core.coordinateKernel(fresh, conflict);
+  const [next, writes] = coordinateKernel(fresh, conflict);
   core.assertKernelInvariants(fresh, conflict, next, writes);
   assert.equal(writes.length, 1);
   assert.equal(writes[0].entry.phase, "NEEDS_RESOLUTION");
   assert.equal(writes[0].entry.localArtifactRetained, true);
   core.runSeededDst(1, 194, 3006);
+});
+
+it("exposes only the dispatcher for public kernel transitions", () => {
+  assert.equal(typeof core.dispatchKernel, "function");
+  assert.equal(Object.hasOwn(core, "coordinateKernel"), false);
 });

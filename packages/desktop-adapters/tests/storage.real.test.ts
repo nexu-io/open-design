@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync, symlinkSync, unlinkSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { coordinateKernel, createInitialKernelState } from "@open-design/desktop-core";
+import { dispatchKernel, createInitialKernelState } from "@open-design/desktop-core";
 import {
   HardenedSqliteStore,
   IncompatibleSqliteSchemaError,
@@ -59,16 +59,16 @@ describe("@open-design/desktop-adapters (real OS disk + node:sqlite, zero mocks)
       assert.equal(store.queryPragma("trusted_schema"), "0");
       assert.equal(store.queryPragma("busy_timeout"), "5000");
 
-      // Real L2 Effect Conformance: drive coordinateKernel -> executeStorageEffects -> real SQLite readback.
+      // Real L2 Effect Conformance: drive dispatchKernel -> executeStorageEffects -> real SQLite readback.
       let state = createInitialKernelState();
-      [state] = coordinateKernel(state, {
+      [state] = dispatchKernel(state, {
         type: "ACCOUNT_SWITCH",
         targetAccountId: "acc_alice_1",
         monotonicNowMs: 100,
       });
-      [state] = coordinateKernel(state, { type: "SESSION_HYDRATED", monotonicNowMs: 200 });
+      [state] = dispatchKernel(state, { type: "SESSION_HYDRATED", monotonicNowMs: 200 });
 
-      const [, startEffects] = coordinateKernel(state, {
+      const [, startEffects] = dispatchKernel(state, {
         type: "OUTBOX_EVENT",
         outboxId: "ob_real_1",
         event: {

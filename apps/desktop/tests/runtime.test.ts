@@ -101,10 +101,15 @@ it("does not enter a legacy five-second checkpoint during shutdown", t => {
   assert.equal(called, false);
 });
 
-it("resumes the switch from A to B after a no-window quit fails to flush", t => {
+function sessionFixture(t: TestContext) {
   const runtime = fixture(t);
   let time = runtime.getState().lastMonotonicMs;
   const send = input => runtime.dispatch({ ...input, monotonicNowMs: ++time });
+  return { runtime, send };
+}
+
+it("resumes the switch from A to B after a no-window quit fails to flush", t => {
+  const { runtime, send } = sessionFixture(t);
   send({ type: "ACCOUNT_SWITCH", targetAccountId: "A" });
   send({ type: "SESSION_HYDRATED", accountId: "A", outbox: [] });
   assert.equal(runtime.getState().session.activeAccountId, "A");
@@ -120,4 +125,43 @@ it("resumes the switch from A to B after a no-window quit fails to flush", t => 
   send({ type: "SESSION_HYDRATED", accountId: "B", outbox: [] });
   assert.equal(runtime.getState().session.phase, "Active");
   assert.equal(runtime.getState().session.activeAccountId, "B");
+});
+
+it("activates a hydrated account exactly once after quit cancellation", t => {
+  const { runtime, send } = sessionFixture(t);
+  send({ type: "ACCOUNT_SWITCH", targetAccountId: "B" });
+  send({ type: "DEEPLINK", url: "od://project/fixture" });
+  send({ type: "QUIT_REQUESTED", reason: "user-quit", webContentsIds: [] });
+  const { attempt } = runtime.getState().quit;
+  assert.deepEqual(send({ type: "SESSION_HYDRATED", accountId: "B", outbox: [] }), []);
+  assert.equal(runtime.getState().session.phase, "Hydrating");
+  const failure = { type: "QUIT_FLUSH_FAILED", attempt };
+  const effects = send(failure);
+  const { quit, session, deferredCompletion } = runtime.getState();
+  assert.equal(quit.phase, "Idle");
+  assert.equal(session.phase, "Active");
+  assert.equal(session.activeAccountId, "B");
+  assert.equal(deferredCompletion, null);
+  assert.deepEqual(effects.map(e => e.url), ["od://project/fixture"]);
+  assert.deepEqual(send(failure), []);
+});
+
+it("finishes sign-out once after quit cancellation without reloading an account", t => {
+  const { runtime, send } = sessionFixture(t);
+  send({ type: "ACCOUNT_SWITCH", targetAccountId: "A" });
+  send({ type: "SESSION_HYDRATED", accountId: "A", outbox: [] });
+  send({ type: "ACCOUNT_SWITCH", targetAccountId: null });
+  send({ type: "QUIT_REQUESTED", reason: "user-quit", webContentsIds: [] });
+  const { attempt } = runtime.getState().quit;
+  assert.deepEqual(send({ type: "SESSION_DRAIN_COMPLETE" }), []);
+  assert.equal(runtime.getState().session.phase, "Draining");
+  const failure = { type: "QUIT_FLUSH_FAILED", attempt };
+  assert.deepEqual(send(failure).map(e => e.type), ["CLEAR_SESSION_PARTITIONS"]);
+  const { quit, session, deferredCompletion } = runtime.getState();
+  assert.equal(quit.phase, "Idle");
+  assert.equal(session.phase, "SignedOut");
+  assert.equal(session.activeAccountId, null);
+  assert.equal(session.pendingAccountId, null);
+  assert.equal(deferredCompletion, null);
+  assert.deepEqual(send(failure), []);
 });
