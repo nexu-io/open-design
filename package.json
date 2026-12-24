@@ -1,0 +1,22 @@
+{
+  "name": "open-design-next",
+  "private": true,
+  "version": "1.0.0-alpha.0",
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=26.13.1",
+    "pnpm": ">=12.21.0"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b",
+    "test": "pnpm run build && node --test packages/bridge-contract/tests/*.test.ts packages/desktop-core/tests/*.test.ts packages/desktop-adapters/tests/*.test.ts apps/desktop/tests/*.test.ts",
+    "guard": "node scripts/guard.ts",
+    "dev:demo": "pnpm run build && OD_DEMO_MODE=1 node apps/desktop/dist/demo.js"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "distributionId": "opendesign-unified",
+  "productName": "Open Design",
+  "appId": "io.open-design.desktop",
+  "nsisGuid": "7d8c2f40-6b4e-4d8a-9c52-1a3e9f0b4c12",
+  "minReleaseVersion": "1.0.0",
+  "protocols": ["od", "opendesign", "openmotion"],
+  "privilegedDocuments": [
+    {
+      "origin": "https://apps.open-design.ai",
+      "pathPrefix": "/",
+      "excludedPathPrefixes": ["/auth/"]
+    },
+    {
+      "origin": "https://open-design.ai",
+      "pathPrefix": "/studio/",
+      "excludedPathPrefixes": ["/studio/auth/"]
+    }
+  ],
+  "storageOrigins": [
+    "https://assets.open-design.ai",
+    "https://uploads.open-design.ai"
+  ],
+  "signing": {
+    "appleTeamId": "236R69AWW2",
+    "winPublisher": "CN=Open Design Inc.",
+    "rootPublicKeys": {
+      "primary": "ed25519:pending-a2b-offline-root-ceremony-primary",
+      "recovery": "ed25519:pending-a2b-offline-root-ceremony-recovery"
+    }
+  }
+}

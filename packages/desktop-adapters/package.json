@@ -1,0 +1,18 @@
+{
+  "name": "@open-design/desktop-adapters",
+  "version": "1.0.0-alpha.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "@open-design/source": "./src/index.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@open-design/bridge-contract": "workspace:*",
+    "@open-design/desktop-core": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

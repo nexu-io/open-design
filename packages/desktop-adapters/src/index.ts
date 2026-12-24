@@ -1,0 +1,42 @@
+export { AsyncSecretStore } from "./os-security/safe-storage.js";
+export type {
+  DecryptedSecretResult,
+  Electron46AsyncSafeStorage,
+  SecretTupleBinding,
+} from "./os-security/safe-storage.js";
+
+export {
+  issueScopedFileHandle,
+  readPinnedHandleBytes,
+  resolveSafeFilePath,
+} from "./os-security/handle-guard.js";
+export type { IssueHandleRequest, ScopedHandleRecord } from "./os-security/handle-guard.js";
+
+export { fireAndLog, redactError, redactSensitiveText } from "./redaction/redact.js";
+
+export { SafeJsonFile } from "./storage/safe-json-file.js";
+export type { SafeJsonFileOptions, VersionedJsonEnvelope } from "./storage/safe-json-file.js";
+
+export {
+  deriveAccountKey,
+  initializeDesktopDataLayout,
+  resolveAccountDbPath,
+} from "./storage/data-layout.js";
+export type { DataLayoutManifest, DesktopStoragePaths } from "./storage/data-layout.js";
+
+export { HardenedSqliteStore } from "./storage/sqlite-store.js";
+export type { PersistedDraftRecord, SqliteOpenReport } from "./storage/sqlite-store.js";
+
+export { executeStorageEffects } from "./storage/effect-executor.js";
+export type { EffectExecutionRecord } from "./storage/effect-executor.js";
+
+export { preparePinnedTransfer } from "./transfer/index.js";
+export type { TransferPlan } from "./transfer/index.js";
+
+export { resolveEffectiveUpdateArch } from "./updater/index.js";
+export type { EffectiveUpdateArchResult } from "./updater/index.js";
+
+export { loadLegacyHandoffContract } from "./legacy/index.js";
+export type { LegacyHandoffContractSummary } from "./legacy/index.js";
+
+export { TelemetryGate } from "./telemetry/index.js";

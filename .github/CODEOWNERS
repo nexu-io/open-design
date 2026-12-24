@@ -1,0 +1,5 @@
+# Phase 1 strictly locks ONLY the 3 irreversible anti-cheat / handoff anchors.
+# Post-Phase-1 freeze adds authorize.ts and afterPack allowlist.
+/contracts/legacy-handoff-v1.json @nexu-io/core-maintainers
+/packages/desktop-core/src/dst/invariants.ts @nexu-io/core-maintainers
+/e2e/quarantine.json @nexu-io/core-maintainers

@@ -1,0 +1,69 @@
+name: next-ci
+
+on:
+  push:
+    branches:
+      - next
+  pull_request:
+    branches:
+      - next
+  merge_group:
+
+permissions: {}
+
+concurrency:
+  group: next-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/next' }}
+
+jobs:
+  verify:
+    name: Build, DST & Guard
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ".node-version"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck (tsc -b)
+        run: pnpm run typecheck
+
+      - name: Run unit, 5000-seed DST, and real SQLite tests
+        run: pnpm test
+
+      - name: Run standalone architecture & security guard
+        run: pnpm run guard -- --json
+
+      - name: Smoke test zero-account demo
+        run: pnpm run dev:demo
+
+  next-gate:
+    name: next-gate
+    if: always()
+    needs:
+      - verify
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Fail-closed aggregate gate
+        shell: bash
+        run: |
+          if [ "${{ needs.verify.result }}" != "success" ]; then
+            echo "next-gate FAILED: verify=${{ needs.verify.result }}" >&2
+            exit 1
+          fi
+          echo "next-gate PASSED"

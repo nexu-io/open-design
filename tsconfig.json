@@ -1,0 +1,9 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/bridge-contract" },
+    { "path": "./packages/desktop-core" },
+    { "path": "./packages/desktop-adapters" },
+    { "path": "./apps/desktop" }
+  ]
+}

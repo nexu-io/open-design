@@ -1,0 +1,102 @@
+import type { KernelEffect, KernelInput, QuitState, SliceResult } from "./types.js";
+
+export function reduceQuitSlice(
+  state: QuitState,
+  input: KernelInput,
+  activeAccountId: string | null,
+): SliceResult<QuitState> {
+  switch (input.type) {
+    case "QUIT_REQUESTED": {
+      if (state.phase === "Terminated") return [state, []];
+      const pendingUpdateInstall = input.reason === "auto-update";
+
+      if (input.reason === "os-session-end" || input.webContentsIds.length === 0) {
+        const budgetMs = input.reason === "os-session-end" ? 1_000 : 2_000;
+        return [
+          {
+            phase: "FlushDrafts",
+            reason: input.reason,
+            pendingWebContentsIds: [],
+            vetoedByWebContentsId: null,
+            pendingUpdateInstall,
+          },
+          [{ type: "FLUSH_SQLITE", accountId: activeAccountId, budgetMs, ordering: "serial" }],
+        ];
+      }
+
+      const uniqueIds = [...new Set(input.webContentsIds)];
+      return [
+        {
+          phase: "BeforeUnload",
+          reason: input.reason,
+          pendingWebContentsIds: uniqueIds,
+          vetoedByWebContentsId: null,
+          pendingUpdateInstall,
+        },
+        [
+          {
+            type: "ASK_WEBCONTENTS_BEFOREUNLOAD",
+            webContentsIds: uniqueIds,
+            timeoutMs: 5_000,
+            ordering: "concurrent",
+          },
+        ],
+      ];
+    }
+
+    case "WEBCONTENTS_UNLOAD_ACK": {
+      if (state.phase !== "BeforeUnload") return [state, []];
+      if (!state.pendingWebContentsIds.includes(input.webContentsId)) return [state, []];
+
+      if (input.vetoed) {
+        // Any veto unconditionally aborts shutdown AND pending auto-update install.
+        return [
+          {
+            phase: "Idle",
+            reason: null,
+            pendingWebContentsIds: [],
+            vetoedByWebContentsId: input.webContentsId,
+            pendingUpdateInstall: false,
+          },
+          [],
+        ];
+      }
+
+      const remaining = state.pendingWebContentsIds.filter((id) => id !== input.webContentsId);
+      if (remaining.length > 0) {
+        return [{ ...state, pendingWebContentsIds: remaining }, []];
+      }
+
+      return [
+        { ...state, phase: "FlushDrafts", pendingWebContentsIds: [] },
+        [{ type: "FLUSH_SQLITE", accountId: activeAccountId, budgetMs: 2_000, ordering: "serial" }],
+      ];
+    }
+
+    case "QUIT_STAGE_COMPLETE": {
+      const fastBudget = state.reason === "os-session-end";
+      if (input.stage === "flush-drafts" && state.phase === "FlushDrafts") {
+        return [
+          { ...state, phase: "DrainIo" },
+          [{ type: "DRAIN_IO", budgetMs: fastBudget ? 1_000 : 3_000, ordering: "serial" }],
+        ];
+      }
+      if (input.stage === "drain-io" && state.phase === "DrainIo") {
+        return [
+          { ...state, phase: "StopProcesses" },
+          [{ type: "STOP_PROCESSES", budgetMs: fastBudget ? 1_000 : 4_000, ordering: "serial" }],
+        ];
+      }
+      if (input.stage === "stop-processes" && state.phase === "StopProcesses") {
+        return [
+          { ...state, phase: "Terminated" },
+          [{ type: "QUIT_AND_INSTALL", installUpdate: state.pendingUpdateInstall, ordering: "serial" }],
+        ];
+      }
+      return [state, []];
+    }
+
+    default:
+      return [state, []];
+  }
+}

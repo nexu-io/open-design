@@ -1,0 +1,19 @@
+{
+  "name": "@open-design/desktop-shell",
+  "version": "1.0.0-alpha.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/main.d.ts",
+      "@open-design/source": "./src/main.ts",
+      "import": "./dist/main.js"
+    }
+  },
+  "dependencies": {
+    "@open-design/bridge-contract": "workspace:*",
+    "@open-design/desktop-adapters": "workspace:*",
+    "@open-design/desktop-core": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

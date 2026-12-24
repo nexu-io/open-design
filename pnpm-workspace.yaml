@@ -1,0 +1,16 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+allowBuilds:
+  electron: true
+  esbuild: true
+
+minimumReleaseAge: 1440
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
+strictPeerDependencies: true
+resolutionMode: highest
+
+overrides:
+  undici: ">=7.30.5"
