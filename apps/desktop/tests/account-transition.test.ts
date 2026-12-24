@@ -14,7 +14,7 @@ import { bootstrapDesktopShell } from "../dist/main.js";
 const native = "data:text/javascript," + encodeURIComponent(`
   import { EventEmitter } from "node:events";
   export const app = new EventEmitter(), powerMonitor = new EventEmitter();
-  export const dialog = {}, session = {}, net = {}, BrowserWindow = {}, utilityProcess = {}, powerSaveBlocker = {};
+  export const dialog = {}, shell = {}, session = {}, net = {}, BrowserWindow = {}, utilityProcess = {}, powerSaveBlocker = {};
   export const requestLogin = () => app.candidate;
 `);
 const hooks = registerHooks({
