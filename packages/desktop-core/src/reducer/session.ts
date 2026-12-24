@@ -29,7 +29,7 @@ export function reduceSessionSlice(
           pendingAccountId: input.targetAccountId,
         };
         const effects: KernelEffect[] = [
-          { type: "FLUSH_SQLITE", accountId: state.activeAccountId, budgetMs: 2_000, ordering: "serial" },
+          { type: "FLUSH_SQLITE", attempt: null, accountId: state.activeAccountId, budgetMs: 2_000, ordering: "serial" },
           { type: "REVOKE_ACCOUNT_SCOPE", accountId: state.activeAccountId, ordering: "serial" },
         ];
         return [next, effects];

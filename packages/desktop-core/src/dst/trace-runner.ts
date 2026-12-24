@@ -1,4 +1,4 @@
-import { coordinateKernel } from "../reducer/coordinate-kernel.js";
+import { dispatchKernel } from "../reducer/coordinate-kernel.js";
 import {
   createInitialKernelState,
   type KernelEffect,
@@ -7,6 +7,9 @@ import {
 } from "../reducer/types.js";
 import { assertKernelInvariants } from "./invariants.js";
 import { SeededPrng, generateAdversarialInput } from "./seeded-dst.js";
+
+type Callback = Extract<KernelInput, { type: "WEBCONTENTS_UNLOAD_ACK" | "QUIT_STAGE_COMPLETE" }>;
+type LegacyCallback<T extends Callback> = T extends Callback ? Omit<T, "attempt"> : never;
 
 export interface SymbolicTraceFixture {
   readonly schemaVersion: 1;
@@ -18,7 +21,7 @@ export interface SymbolicTraceFixture {
     readonly currentArch?: "arm64" | "x64";
     readonly runningUnderArm64Translation?: boolean;
   };
-  readonly inputs: readonly KernelInput[];
+  readonly inputs: readonly (KernelInput | LegacyCallback<Callback>)[];
 }
 
 export interface TraceReplayResult {
@@ -46,9 +49,11 @@ export function replaySymbolicTrace(
   let state: Readonly<KernelState> = createInitialKernelState(fixture.initialOptions);
   const prefixEffects: KernelEffect[] = [];
 
-  for (const input of fixture.inputs) {
-    const [nextState, effects] = coordinateKernel(state, input);
-    assertKernelInvariants(state, input, nextState, effects);
+  for (const recorded of fixture.inputs) {
+    const input: KernelInput =
+      (recorded.type === "WEBCONTENTS_UNLOAD_ACK" || recorded.type === "QUIT_STAGE_COMPLETE") &&
+      !("attempt" in recorded) ? { ...recorded, attempt: state.quit.attempt } : recorded;
+    const [nextState, effects] = dispatchKernel(state, input, assertKernelInvariants);
     state = nextState;
     prefixEffects.push(...effects);
   }
@@ -63,8 +68,7 @@ export function replaySymbolicTrace(
     for (let step = 0; step < suffixStepsPerSeed; step += 1) {
       monotonicNowMs += 100 + prng.nextInt(400);
       const input = generateAdversarialInput(prng, fuzzState, step, monotonicNowMs);
-      const [nextState, effects] = coordinateKernel(fuzzState, input);
-      assertKernelInvariants(fuzzState, input, nextState, effects);
+      const [nextState, effects] = dispatchKernel(fuzzState, input, assertKernelInvariants);
       fuzzState = nextState;
     }
   }

@@ -33,14 +33,26 @@ export function coordinateKernel(
     return [state, []];
   }
 
-  // Hard Priority 2: Active non-Idle shutdown suppresses new account switches & non-recovery deep links.
+  // Hard Priority 2: After consent, suppress new work while outstanding I/O drains.
   const isQuitting =
     state.quit.phase === "FlushDrafts" ||
     state.quit.phase === "DrainIo" ||
     state.quit.phase === "StopProcesses";
+  // Only a failed flush can return to Idle. Hold a matching, one-shot completion
+  // until then. No account switch can change the target during this barrier.
+  if (state.quit.phase === "FlushDrafts" && !state.deferredCompletion &&
+      ((input.type === "SESSION_DRAIN_COMPLETE" && state.session.phase === "Draining") ||
+       (input.type === "SESSION_HYDRATED" && state.session.phase === "Hydrating" &&
+        (!("accountId" in input) || input.accountId === state.session.pendingAccountId)))) {
+    return [{ ...state, lastMonotonicMs: nextMonotonicMs,
+      deferredCompletion: { attempt: state.quit.attempt, target: state.session.pendingAccountId, input } }, []];
+  }
   if (
     isQuitting &&
-    (input.type === "ACCOUNT_SWITCH" || input.type === "DEEPLINK")
+    (input.type === "ACCOUNT_SWITCH" || input.type === "DEEPLINK" ||
+      input.type === "SESSION_DRAIN_COMPLETE" || input.type === "SESSION_HYDRATED" ||
+      input.type === "POWER_RESUMED" || input.type === "UPDATE_FEED_SEEN" ||
+      (input.type === "OUTBOX_EVENT" && (input.event.kind === "START" || input.event.kind === "USER_REBIND")))
   ) {
     return [{ ...state, lastMonotonicMs: nextMonotonicMs }, []];
   }
@@ -86,9 +98,20 @@ export function coordinateKernel(
 
     case "QUIT_REQUESTED":
     case "WEBCONTENTS_UNLOAD_ACK":
+    case "BEFOREUNLOAD_TIMEOUT":
+    case "QUIT_FLUSH_FAILED":
     case "QUIT_STAGE_COMPLETE": {
-      const [quit, effects] = reduceQuitSlice(state.quit, input, state.session.activeAccountId);
-      return [{ ...state, quit, lastMonotonicMs: nextMonotonicMs }, effects];
+      const [quit, effects] = reduceQuitSlice(
+        state.quit, { ...input, monotonicNowMs: nextMonotonicMs }, state.session.activeAccountId,
+      );
+      // The last PERSIST_OUTBOX already owns the durable copy. Transfer the
+      // entire projection unchanged and retire this process's callback targets.
+      if (quit.phase === "Terminated") {
+        return [{ ...state, quit, lastMonotonicMs: nextMonotonicMs, deferredCompletion: null,
+          terminatedOutbox: state.outbox, outbox: { entries: {} } }, effects];
+      }
+      return [{ ...state, quit, lastMonotonicMs: nextMonotonicMs,
+        deferredCompletion: quit.phase === "DrainIo" ? null : state.deferredCompletion }, effects];
     }
 
     case "OUTBOX_EVENT": {
@@ -129,7 +152,6 @@ export function coordinateKernel(
       ];
     }
 
-    case "UPDATE_COHORT_SAMPLE":
     case "UPDATE_FEED_SEEN": {
       const [updater, effects] = reduceUpdaterSlice(state.updater, input);
       return [{ ...state, updater, lastMonotonicMs: nextMonotonicMs }, effects];
@@ -138,4 +160,23 @@ export function coordinateKernel(
     default:
       return assertNever(input);
   }
+}
+
+/** Run one external input and any cancellation follow-up as separate transitions. */
+export function dispatchKernel(
+  state: Readonly<KernelState>,
+  input: KernelInput,
+  observe?: (prev: KernelState, input: KernelInput, next: KernelState, effects: readonly KernelEffect[]) => void,
+): readonly [Readonly<KernelState>, readonly KernelEffect[]] {
+  const [next, effects] = coordinateKernel(state, input);
+  observe?.(state, input, next, effects);
+  const pending = next.deferredCompletion;
+  if (!pending || next.quit.phase !== "Idle") return [next, effects];
+  const ready = { ...next, deferredCompletion: null };
+  if (pending.attempt !== next.quit.attempt || pending.target !== next.session.pendingAccountId) {
+    return [ready, effects];
+  }
+  const [resumed, followUp] = coordinateKernel(ready, pending.input);
+  observe?.(ready, pending.input, resumed, followUp);
+  return [resumed, [...effects, ...followUp]];
 }
