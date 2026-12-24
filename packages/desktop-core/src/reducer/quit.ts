@@ -5,16 +5,27 @@ export function reduceQuitSlice(
   input: KernelInput,
   activeAccountId: string | null,
 ): SliceResult<QuitState> {
-  // Old symbolic traces omit attempt. Live callbacks can echo the attempt
-  // captured when the effect was dispatched, including successful replies.
-  if ("attempt" in input && input.attempt !== state.attempt) return [state, []];
+  const { attempt, osDeadlineMs } = state;
+  if ((input.type === "WEBCONTENTS_UNLOAD_ACK" || input.type === "QUIT_STAGE_COMPLETE" ||
+       input.type === "BEFOREUNLOAD_TIMEOUT" || input.type === "QUIT_FLUSH_FAILED") &&
+      input.attempt !== attempt) return [state, []];
+
   switch (input.type) {
     case "QUIT_REQUESTED": {
-      // Only an OS shutdown can preempt the cancellable prompt. Once flushing,
-      // never restart a stage or replace the accepted install decision.
-      if (state.phase !== "Idle" &&
-          !(state.phase === "BeforeUnload" && input.reason === "os-session-end")) {
-        return [state, []];
+      const os = input.reason === "os-session-end";
+      if (state.phase === "Terminated") return [state, []];
+      if (state.phase !== "Idle") {
+        if (!os || osDeadlineMs !== null) return [state, []];
+        if (state.phase !== "BeforeUnload") {
+          // Re-arm the running timer concurrently. Never queue behind or repeat the stage.
+          return [
+            { ...state, osDeadlineMs: input.monotonicNowMs + 3_000 },
+            [{
+              type: "TIGHTEN_QUIT_DEADLINE", attempt, phase: state.phase,
+              deadlineMs: input.monotonicNowMs + 1_000, ordering: "concurrent",
+            }],
+          ];
+        }
       }
       const pendingUpdateInstall = input.reason === "auto-update";
 
@@ -22,21 +33,23 @@ export function reduceQuitSlice(
         const budgetMs = input.reason === "os-session-end" ? 1_000 : 2_000;
         return [
           {
-            attempt: state.attempt + 1,
+            attempt: attempt + 1,
+            osDeadlineMs: os ? input.monotonicNowMs + 3_000 : null,
             phase: "FlushDrafts",
             reason: input.reason,
             pendingWebContentsIds: [],
             vetoedByWebContentsId: null,
             pendingUpdateInstall,
           },
-          [{ type: "FLUSH_SQLITE", accountId: activeAccountId, budgetMs, ordering: "serial" }],
+          [{ type: "FLUSH_SQLITE", attempt: attempt + 1, accountId: activeAccountId, budgetMs, ordering: "serial" }],
         ];
       }
 
       const uniqueIds = [...new Set(input.webContentsIds)];
       return [
         {
-          attempt: state.attempt + 1,
+          attempt: attempt + 1,
+          osDeadlineMs: null,
           phase: "BeforeUnload",
           reason: input.reason,
           pendingWebContentsIds: uniqueIds,
@@ -46,6 +59,7 @@ export function reduceQuitSlice(
         [
           {
             type: "ASK_WEBCONTENTS_BEFOREUNLOAD",
+            attempt: attempt + 1,
             webContentsIds: uniqueIds,
             timeoutMs: 5_000,
             ordering: "concurrent",
@@ -62,7 +76,8 @@ export function reduceQuitSlice(
         // Any veto unconditionally aborts shutdown AND pending auto-update install.
         return [
           {
-            attempt: state.attempt,
+            attempt,
+            osDeadlineMs: null,
             phase: "Idle",
             reason: null,
             pendingWebContentsIds: [],
@@ -80,7 +95,7 @@ export function reduceQuitSlice(
 
       return [
         { ...state, phase: "FlushDrafts", pendingWebContentsIds: [] },
-        [{ type: "FLUSH_SQLITE", accountId: activeAccountId, budgetMs: 2_000, ordering: "serial" }],
+        [{ type: "FLUSH_SQLITE", attempt, accountId: activeAccountId, budgetMs: 2_000, ordering: "serial" }],
       ];
     }
 
@@ -90,29 +105,30 @@ export function reduceQuitSlice(
       if (state.phase !== expected) return [state, []];
       // Missing consent or durability must never be treated as success.
       return [{
-        ...state, phase: "Idle", reason: null, pendingWebContentsIds: [],
+        ...state, osDeadlineMs: null, phase: "Idle", reason: null, pendingWebContentsIds: [],
         pendingUpdateInstall: false,
       }, []];
     }
 
     case "QUIT_STAGE_COMPLETE": {
-      const fastBudget = state.reason === "os-session-end";
+      const osBudget = osDeadlineMs === null ? null
+        : Math.max(0, Math.min(1_000, osDeadlineMs - input.monotonicNowMs));
       if (input.stage === "flush-drafts" && state.phase === "FlushDrafts") {
         return [
           { ...state, phase: "DrainIo" },
-          [{ type: "DRAIN_IO", budgetMs: fastBudget ? 1_000 : 3_000, ordering: "serial" }],
+          [{ type: "DRAIN_IO", attempt, budgetMs: osBudget ?? 3_000, ordering: "serial" }],
         ];
       }
       if (input.stage === "drain-io" && state.phase === "DrainIo") {
         return [
           { ...state, phase: "StopProcesses" },
-          [{ type: "STOP_PROCESSES", budgetMs: fastBudget ? 1_000 : 4_000, ordering: "serial" }],
+          [{ type: "STOP_PROCESSES", attempt, budgetMs: osBudget ?? 4_000, ordering: "serial" }],
         ];
       }
       if (input.stage === "stop-processes" && state.phase === "StopProcesses") {
         return [
           { ...state, phase: "Terminated" },
-          [{ type: "QUIT_AND_INSTALL", installUpdate: state.pendingUpdateInstall, ordering: "serial" }],
+          [{ type: "QUIT_AND_INSTALL", attempt, installUpdate: state.pendingUpdateInstall, ordering: "serial" }],
         ];
       }
       return [state, []];

@@ -8,6 +8,9 @@ import {
 import { assertKernelInvariants } from "./invariants.js";
 import { SeededPrng, generateAdversarialInput } from "./seeded-dst.js";
 
+type Callback = Extract<KernelInput, { type: "WEBCONTENTS_UNLOAD_ACK" | "QUIT_STAGE_COMPLETE" }>;
+type LegacyCallback<T extends Callback> = T extends Callback ? Omit<T, "attempt"> : never;
+
 export interface SymbolicTraceFixture {
   readonly schemaVersion: 1;
   readonly incidentId: string;
@@ -18,7 +21,7 @@ export interface SymbolicTraceFixture {
     readonly currentArch?: "arm64" | "x64";
     readonly runningUnderArm64Translation?: boolean;
   };
-  readonly inputs: readonly KernelInput[];
+  readonly inputs: readonly (KernelInput | LegacyCallback<Callback>)[];
 }
 
 export interface TraceReplayResult {
@@ -41,7 +44,10 @@ export function replaySymbolicTrace(
   let state: Readonly<KernelState> = createInitialKernelState(fixture.initialOptions);
   const prefixEffects: KernelEffect[] = [];
 
-  for (const input of fixture.inputs) {
+  for (const recorded of fixture.inputs) {
+    const input: KernelInput =
+      (recorded.type === "WEBCONTENTS_UNLOAD_ACK" || recorded.type === "QUIT_STAGE_COMPLETE") &&
+      !("attempt" in recorded) ? { ...recorded, attempt: state.quit.attempt } : recorded;
     const [nextState, effects] = coordinateKernel(state, input);
     assertKernelInvariants(state, input, nextState, effects);
     state = nextState;

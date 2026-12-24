@@ -17,7 +17,9 @@ export function checkKernelInvariants(
 ): readonly InvariantViolation[] {
   const violations: InvariantViolation[] = [];
 
-  if ("attempt" in input && input.attempt !== prev.quit.attempt) {
+  if ((input.type === "WEBCONTENTS_UNLOAD_ACK" || input.type === "QUIT_STAGE_COMPLETE" ||
+       input.type === "BEFOREUNLOAD_TIMEOUT" || input.type === "QUIT_FLUSH_FAILED") &&
+      input.attempt !== prev.quit.attempt) {
     if (next.quit !== prev.quit || effects.length > 0) {
       violations.push({ code: "INV_1_STALE_QUIT", message: "Stale callback changed shutdown" });
     }
@@ -27,7 +29,7 @@ export function checkKernelInvariants(
   if (
     prev.quit.phase === "BeforeUnload" &&
     input.type === "WEBCONTENTS_UNLOAD_ACK" &&
-    (input.attempt === undefined || input.attempt === prev.quit.attempt) &&
+    input.attempt === prev.quit.attempt &&
     input.vetoed &&
     prev.quit.pendingWebContentsIds.includes(input.webContentsId)
   ) {
@@ -45,17 +47,43 @@ export function checkKernelInvariants(
     }
   }
 
+  const now = Math.max(prev.lastMonotonicMs, input.monotonicNowMs);
+  const tightening = input.type === "QUIT_REQUESTED" && input.reason === "os-session-end" &&
+    prev.quit.osDeadlineMs === null && (prev.quit.phase === "FlushDrafts" ||
+      prev.quit.phase === "DrainIo" || prev.quit.phase === "StopProcesses");
+  if (tightening && (next.quit.osDeadlineMs !== now + 3_000 ||
+      effects.length !== 1 || effects[0]?.type !== "TIGHTEN_QUIT_DEADLINE" ||
+      effects[0].deadlineMs !== now + 1_000 || effects[0].phase !== prev.quit.phase ||
+      effects[0].attempt !== prev.quit.attempt || effects[0].ordering !== "concurrent")) {
+    violations.push({ code: "INV_1_OS_TAKEOVER", message: "OS takeover did not cap the in-flight stage" });
+  }
+  for (const effect of effects) {
+    if (effect.type === "DRAIN_IO" || effect.type === "STOP_PROCESSES" ||
+        effect.type === "ASK_WEBCONTENTS_BEFOREUNLOAD" || effect.type === "QUIT_AND_INSTALL" ||
+        (effect.type === "FLUSH_SQLITE" && input.type !== "ACCOUNT_SWITCH")) {
+      if (effect.attempt !== next.quit.attempt) {
+        violations.push({ code: "INV_1_UNTAGGED_EFFECT", message: "Quit effect lacks the active attempt" });
+      }
+      if ("budgetMs" in effect && next.quit.osDeadlineMs !== null &&
+          effect.budgetMs > Math.max(0, Math.min(1_000, next.quit.osDeadlineMs - now))) {
+        violations.push({ code: "INV_1_OS_BUDGET", message: "Stage exceeds the OS shutdown deadline" });
+      }
+    }
+  }
+
   if (input.type === "QUIT_REQUESTED" && prev.quit.phase !== "Idle" &&
       !(prev.quit.phase === "BeforeUnload" && input.reason === "os-session-end") &&
       (next.quit.phase !== prev.quit.phase || next.quit.reason !== prev.quit.reason ||
-       next.quit.pendingUpdateInstall !== prev.quit.pendingUpdateInstall || effects.length > 0)) {
+       next.quit.pendingUpdateInstall !== prev.quit.pendingUpdateInstall ||
+       next.quit.attempt !== prev.quit.attempt || (!tightening &&
+        (effects.length > 0 || next.quit.osDeadlineMs !== prev.quit.osDeadlineMs)))) {
     violations.push({
       code: "INV_1_QUIT_REENTERED",
       message: "Repeated quit changed the active shutdown or repeated its effects",
     });
   }
   if (prev.quit.phase === "StopProcesses" && input.type === "QUIT_STAGE_COMPLETE" &&
-      (input.attempt === undefined || input.attempt === prev.quit.attempt) &&
+      input.attempt === prev.quit.attempt &&
       input.stage === "stop-processes" &&
       (next.quit.phase !== "Terminated" || effects.length !== 1 ||
        effects[0]?.type !== "QUIT_AND_INSTALL" || effects[0].installUpdate !== prev.quit.pendingUpdateInstall)) {

@@ -67,7 +67,9 @@ export function coordinateKernel(
     case "BEFOREUNLOAD_TIMEOUT":
     case "QUIT_FLUSH_FAILED":
     case "QUIT_STAGE_COMPLETE": {
-      const [quit, effects] = reduceQuitSlice(state.quit, input, state.session.activeAccountId);
+      const [quit, effects] = reduceQuitSlice(
+        state.quit, { ...input, monotonicNowMs: nextMonotonicMs }, state.session.activeAccountId,
+      );
       return [{ ...state, quit, lastMonotonicMs: nextMonotonicMs }, effects];
     }
 

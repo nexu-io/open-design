@@ -14,6 +14,7 @@ import { assertKernelInvariants } from "./invariants.js";
 export class SeededPrng {
   private state: bigint;
   public readonly scenario: number;
+  public timeoutAtMs: number = Infinity;
 
   public constructor(seed: bigint | number) {
     this.state = BigInt.asUintN(64, BigInt(seed));
@@ -64,7 +65,7 @@ function guidedInput(
         event = scenario === 2 ? { kind: "SIMULATED_KILL_9" } : { kind: "VERIFIED_ON_DISK" };
         break;
       case "INTERRUPTED_RETRYABLE": event = { kind: "VERIFIED_ON_DISK" }; break;
-      case "VERIFIED_ON_DISK": event = { kind: "UPLOAD_INIT", uploadId: "upl_seed" }; break;
+      case "VERIFIED_ON_DISK": event = { kind: "UPLOAD_INIT", uploadId: `upl_${prng.nextUint32()}` }; break;
       case "UPLOADING": event = { kind: "UPLOAD_COMMIT_STARTED" }; break;
       case "COMMITTING": event = { kind: "UPLOAD_COMMIT_202" }; break;
       case "FINALIZING": event = { kind: "FINALIZED" }; break;
@@ -75,22 +76,28 @@ function guidedInput(
   }
 
   const attempt = state.quit.attempt;
+  if (scenario === 3 && step > 0) {
+    if (attempt !== 1 || state.quit.phase !== "BeforeUnload") return;
+    if (step === 1) prng.timeoutAtMs = state.lastMonotonicMs + 5_000;
+    return monotonicNowMs >= prng.timeoutAtMs
+      ? { type: "BEFOREUNLOAD_TIMEOUT", attempt, monotonicNowMs }
+      : { type: "NETWORK_STATUS", online: prng.nextBool(), monotonicNowMs };
+  }
   switch (step) {
     case 0: return { type: "QUIT_REQUESTED", reason: "auto-update", webContentsIds: [101], monotonicNowMs };
     case 1:
-      if (scenario === 3) return { type: "BEFOREUNLOAD_TIMEOUT", attempt, monotonicNowMs };
-      return { type: "WEBCONTENTS_UNLOAD_ACK", webContentsId: 101, vetoed: false, monotonicNowMs };
+      return { type: "WEBCONTENTS_UNLOAD_ACK", attempt, webContentsId: 101, vetoed: false, monotonicNowMs };
     case 2:
       if (scenario === 4) return { type: "QUIT_FLUSH_FAILED", attempt, monotonicNowMs };
       break;
   }
   if (scenario !== 5) return;
   switch (step) {
-    case 2: return { type: "QUIT_STAGE_COMPLETE", stage: "flush-drafts", monotonicNowMs };
-    case 3: return { type: "QUIT_STAGE_COMPLETE", stage: "drain-io", monotonicNowMs };
+    case 2: return { type: "QUIT_STAGE_COMPLETE", attempt, stage: "flush-drafts", monotonicNowMs };
+    case 3: return { type: "QUIT_STAGE_COMPLETE", attempt, stage: "drain-io", monotonicNowMs };
     case 4: return { type: "QUIT_REQUESTED", reason: "user-quit", webContentsIds: [101], monotonicNowMs };
-    case 5: return { type: "WEBCONTENTS_UNLOAD_ACK", webContentsId: 101, vetoed: true, monotonicNowMs };
-    case 6: return { type: "QUIT_STAGE_COMPLETE", stage: "stop-processes", monotonicNowMs };
+    case 5: return { type: "WEBCONTENTS_UNLOAD_ACK", attempt, webContentsId: 101, vetoed: true, monotonicNowMs };
+    case 6: return { type: "QUIT_STAGE_COMPLETE", attempt, stage: "stop-processes", monotonicNowMs };
   }
 }
 
@@ -173,6 +180,7 @@ export function generateAdversarialInput(
     case 10:
       return {
         type: "WEBCONTENTS_UNLOAD_ACK",
+        attempt: state.quit.attempt - (prng.nextInt(5) === 0 ? 1 : 0),
         webContentsId: prng.nextBool() ? 101 : 102,
         vetoed: prng.nextBool(),
         monotonicNowMs,
@@ -181,6 +189,7 @@ export function generateAdversarialInput(
       const stages = ["flush-drafts", "drain-io", "stop-processes"] as const;
       return {
         type: "QUIT_STAGE_COMPLETE",
+        attempt: state.quit.attempt - (prng.nextInt(5) === 0 ? 1 : 0),
         stage: stages[prng.nextInt(stages.length)]!,
         monotonicNowMs,
       };
