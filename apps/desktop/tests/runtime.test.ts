@@ -49,3 +49,29 @@ it("normalizes envelope resolution failures before returning to the caller", asy
   assert.equal(result.ok, false);
   assert.equal(result.error.code, "INVALID_INPUT");
 });
+
+it("rejects cycles before resolving the IPC envelope", async t => {
+  const runtime = fixture(t);
+  let invoke;
+  let calls = 0;
+  runtime.transport.bindIpcMain({
+    handle(_channel, listener) { invoke = listener; },
+    removeHandler() {},
+  }, () => { calls++; throw new Error("unexpected envelope"); });
+  const payload = [];
+  payload.push(payload);
+  const result = await invoke({}, structuredClone(payload));
+  assert.equal(result.error.code, "INVALID_INPUT");
+  assert.equal(calls, 0);
+});
+
+it("completes cleanup once even when the shutdown checkpoint fails", t => {
+  const runtime = fixture(t);
+  let cleanups = 0;
+  runtime.appScope.addCleanup(() => { cleanups++; });
+  runtime.shellStore.checkpointWal = () => { throw new Error("busy"); };
+  assert.throws(() => runtime.shutdown(), /busy/);
+  runtime.shutdown("os-session-end");
+  assert.equal(runtime.getState().quit.phase, "Terminated");
+  assert.equal(cleanups, 1);
+});

@@ -17,9 +17,12 @@ export function shutdownLocal(runtime: DesktopShellRuntime, reason: "user-quit" 
   if (runtime.getState().quit.phase !== "Idle") return;
   runtime.dispatch({ type: "QUIT_REQUESTED", reason, webContentsIds: [], monotonicNowMs: Math.round(performance.now()) });
   const attempt = quitAttempt(runtime);
-  runtime.shellStore.checkpointWal();
-  completeStage(runtime, attempt, "flush-drafts");
-  completeStage(runtime, attempt, "drain-io");
-  completeStage(runtime, attempt, "stop-processes");
-  if (runtime.getState().quit.phase === "Terminated") runtime.appScope.dispose("shell_shutdown");
+  try {
+    if (runtime.shellStore.checkpointWal().busy) throw new Error("Checkpoint busy");
+  } finally {
+    completeStage(runtime, attempt, "flush-drafts");
+    completeStage(runtime, attempt, "drain-io");
+    completeStage(runtime, attempt, "stop-processes");
+    if (runtime.getState().quit.phase === "Terminated") runtime.appScope.dispose("shell_shutdown");
+  }
 }

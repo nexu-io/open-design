@@ -60,6 +60,7 @@ export class CapabilityIpcTransport {
     const channel = "od:capability:invoke";
     ipcMain.handle(channel, async (event, payload) => {
       try {
+        if (!boundedInput(payload)) throw new TypeError("Invalid control payload");
         const resolved = resolveEnvelope(event, payload);
         return await this.dispatch(resolved.capabilityName, resolved.envelope, resolved.policy);
       } catch {
@@ -119,6 +120,8 @@ function boundedInput(root: unknown): boolean {
     if (--remaining < 0 || depth > 64) return false;
     if (value === null || typeof value !== "object") return true;
     if (ancestors.has(value) || ArrayBuffer.isView(value) || value instanceof ArrayBuffer) return false;
+    const proto = Object.getPrototypeOf(value);
+    if (!Array.isArray(value) && proto !== null && proto !== Object.prototype) return false;
     ancestors.add(value);
     for (const key in value) {
       if (Object.hasOwn(value, key) && !visit(Reflect.get(value, key), depth + 1)) return false;

@@ -42,11 +42,16 @@ export async function loginSmoke(profile) {
         return res.end();
       }
       used = code;
-      res.setHeader("Set-Cookie", "om_session=fixture; HttpOnly; Path=/studio; Max-Age=300");
+      if (mode !== "missing") {
+        const value = mode === "success" ? "fixture" : "unverified";
+        res.setHeader("Set-Cookie", "om_session=" + value + "; HttpOnly; Path=/studio; Max-Age=300");
+      }
+      if (mode === "503") res.writeHead(503);
       return res.end(JSON.stringify({ ok: true, user: { id: "A" }, workspaceId: "W" }));
     }
     assert.equal(pathname, "/studio/auth/me");
-    assert.match(req.headers.cookie ?? "", /om_session=fixture/);
+    assert.match(req.headers.cookie ?? "", /om_session=(fixture|unverified)/);
+    if (mode === "interrupted") return;
     res.end(JSON.stringify({
       authenticated: true, user: { id: mode === "account" ? "B" : "A" },
       activeWorkspaceId: mode === "workspace" ? "X" : "W",
@@ -56,19 +61,20 @@ export async function loginSmoke(profile) {
   await once(server, "listening");
   const base = "http://127.0.0.1:" + server.address().port + "/studio/";
   try {
-    for (mode of ["success", "replay", "state", "account", "workspace", "timeout", "success"]) {
+    for (mode of ["503", "interrupted", "success", "replay", "state", "account", "workspace", "missing", "503", "interrupted", "timeout", "success"]) {
+      const values = async () => (await profile.cookies.get({url: base, name: "om_session"})).map(c => c.value);
+      const previous = await values();
       const before = exchanges;
       const attempt = signIn(base, profile, async url => {
         callback = (await navigate(url)).location;
+        if (mode === "success") assert.equal((await navigate(new URL("/favicon.ico", callback))).status, 404);
         if (mode !== "timeout") await navigate(callback);
-      }, AbortSignal.timeout(mode === "timeout" ? 150 : 3000));
+      }, AbortSignal.timeout(["timeout", "interrupted", "state"].includes(mode) ? 350 : 3000));
       if (mode === "success") await attempt;
       else await assert.rejects(attempt);
       assert.equal(exchanges - before, ["state", "timeout"].includes(mode) ? 0 : 1);
       await assert.rejects(navigate(callback), { code: "ECONNREFUSED" });
-      if (mode === "account" || mode === "workspace") {
-        assert.equal((await profile.cookies.get({url: base, name: "om_session"})).length, 0);
-      }
+      assert.deepEqual(await values(), mode === "success" ? ["fixture"] : previous);
       console.log("PASS login", mode, "and closed callback listener");
     }
   } finally {
