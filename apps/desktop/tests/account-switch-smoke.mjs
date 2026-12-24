@@ -1,6 +1,9 @@
 // Exercise the real menu, callback server, persistent Chromium sessions and window lifecycle.
 // Local browser and Studio substitutes, dialog choices and controlled storage delays or failures.
 import { app, BrowserWindow, dialog, Menu, shell } from "electron";
+import { join } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
+import { armStartup } from "../dist/startup.js";
 import { get } from "node:http";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
@@ -12,7 +15,21 @@ const pending = mode === "pending" || mode === "resume";
 const studio = "https://open-design.ai/studio/";
 const root = process.env.OD_SMOKE_ROOT;
 app.setPath("userData", root);
+app.commandLine.appendSwitch("lang", "en-US");
+const safe = mode === "safe-switch";
+const data = join(root, "unified-v1");
+if (safe) for (let i = 0; i < 3; i++) armStartup(data, app.getVersion());
 const exit = app.exit.bind(app);
+const pages = [];
+let readyPage;
+app.on("browser-window-created", (_, win) => {
+  win.webContents.on("did-finish-load", () => {
+    const url = win.webContents.getURL();
+    if (!url.startsWith("data:") || !decodeURIComponent(url).includes("<a href=")) return;
+    pages.push(decodeURIComponent(url));
+    readyPage?.resolve();
+  });
+});
 const committing = Promise.withResolvers(), release = Promise.withResolvers();
 const launched = Promise.withResolvers();
 const commits = [], notices = [];
@@ -23,6 +40,10 @@ app.on("session-created", profile => {
   if (profile.storagePath) {
     profile.cookies.set = async cookie => {
       commits.push(account);
+      if (mode === "kill-before-commit") {
+        writeFileSync(join(root, "before-commit"), "guest");
+        process.kill(process.pid, "SIGKILL");
+      }
       if (pending) { committing.resolve(); await release.promise; }
       return set(cookie);
     };
@@ -62,6 +83,11 @@ if (mode === "timeout") {
 }
 dialog.showErrorBox = () => notices.push("no retry");
 dialog.showMessageBox = async (_, options) => {
+  if (safe) {
+    assert.equal(_, current());
+    notices.push(options.message);
+    return { response: 0 };
+  }
   notices.push(options.message);
   assert.match(options.buttons.join(" "), /Retry|重试/);
   return { response: options.buttons.findIndex(label => /Retry|重试/.test(label)) };
@@ -95,7 +121,21 @@ async function check() {
     console.log("PASS last account restored");
     return exit(0);
   }
+  if (mode === "restart-guest") {
+    assert.equal(JSON.parse(readFileSync(join(data, "studio-profiles.json"))).data.owner, null);
+    assert.deepEqual(await read(first), ["guest", "guest"]);
+    account = "B";
+    readyPage = Promise.withResolvers();
+    login();
+    await readyPage.promise;
+    assert.deepEqual(await read(await editor()), ["guest", "guest"]);
+    assert.deepEqual(commits, ["B"]);
+    console.log("PASS B inherits guest draft after killed A commit");
+    return exit(0);
+  }
   await write(first, "guest");
+  if (mode === "kill-before-commit") first.webContents.session.flushStorageData();
+  if (safe) readyPage = Promise.withResolvers();
   await first.webContents.executeJavaScript("sessionStorage.pendingIntent = \"guest draft\"");
   if (mode === "callback") await first.webContents.executeJavaScript("window.onbeforeunload = () => { const end = performance.now() + 600; while(performance.now() < end){}; return false; }; true", true);
   login();
@@ -132,7 +172,7 @@ async function check() {
     assert.equal(launches, 2);
     assert.deepEqual(commits, ["A"]);
   } else {
-    await delay(650);
+    if (safe) await readyPage.promise; else await delay(650);
     const a = await editor();
     assert.deepEqual(await read(a), ["guest", "guest"]);
     assert.equal(await a.webContents.executeJavaScript("sessionStorage.pendingIntent"), "guest draft");
@@ -140,8 +180,9 @@ async function check() {
     const profile = a.webContents.session;
     account = "B";
     if (mode === "cancel") await a.webContents.executeJavaScript("window.onbeforeunload = () => false; true", true);
+    if (safe) readyPage = Promise.withResolvers();
     login();
-    await delay(650);
+    if (safe) await readyPage.promise; else await delay(650);
     if (mode === "cancel") {
       assert.deepEqual(commits, ["A"]);
       assert.equal(prompts, 1);
@@ -153,14 +194,28 @@ async function check() {
       assert.deepEqual(await read(b), [undefined, ""]);
       assert.notEqual(b.webContents.session, profile);
       await write(b, "B only");
+      if (safe) {
+        const items = Menu.getApplicationMenu().items[0].submenu.items;
+        items.find(item => item.label === "Check for updates").click();
+        assert.match(notices.at(-1), /do not update automatically/);
+        assert.ok(items.some(item => item.label === "Export diagnostics"));
+        assert.ok(items.some(item => item.label === "View or export legacy data"));
+        assert.deepEqual(await read(b), ["B only", "B only"]);
+        readyPage = Promise.withResolvers();
+      }
       account = "A";
       login();
-      await delay(650);
+      if (safe) await readyPage.promise; else await delay(650);
       const restored = await editor();
       assert.deepEqual(await read(restored), ["A only", "A only"]);
       assert.equal(restored.webContents.session, profile);
       assert.deepEqual(commits, ["A", "B", "A"]);
       profile.flushStorageData();
+      if (safe) {
+        assert.equal(app.isHardwareAccelerationEnabled(), false);
+        assert.equal(pages.length, 4);
+        for (const page of pages) assert.match(page, /Safe mode/);
+      }
     }
   }
   console.log("PASS real Studio account menu", mode);
