@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { armStartup } from "../dist/startup.js";
 import { get } from "node:http";
 import { once } from "node:events";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 
@@ -235,8 +236,10 @@ async function check() {
     if (mode === "callback") await callback(target).catch(() => {});
     if (pending) {
       await locked.promise;
-      assert.ok(current() && !current().isDestroyed(), "quit must wait for the cookie write");
-      assert.equal(current().isEnabled(), false, "prevent new edits during the final flush");
+      // Keep the write pending long enough to expose premature teardown or resume.
+      await delay(250);
+      assert.ok(!first.isDestroyed(), "quit must wait for the cookie write");
+      assert.equal(first.isEnabled(), false, "prevent new edits during the final flush");
       release.resolve();
     }
     if (mode === "resume") {
@@ -266,6 +269,8 @@ async function check() {
     login();
     if (mode === "cancel") {
       await decision.promise;
+      // A rejected switch must stay cancelled after the dialog returns.
+      await delay(650);
       assert.deepEqual(commits, ["A"]);
       assert.equal(prompts, 1);
       assert.equal(current(), a);
