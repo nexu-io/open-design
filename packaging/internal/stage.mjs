@@ -4,9 +4,9 @@ import { createRequire } from 'node:module';
 import { basename, join } from 'node:path';
 
 const manifest = dir => JSON.parse(readFileSync(join(dir, 'package.json')));
-const copy = (from, to) => cpSync(from, to, {
+const copy = (from, to, excludedFile) => cpSync(from, to, {
   recursive: true, errorOnExist: true, force: false,
-  filter: file => !/\.(?:map|[cm]?ts)$/.test(file) && !['demo.js', 'node_modules'].includes(basename(file)),
+  filter: file => file !== excludedFile && !/\.(?:map|[cm]?ts)$/.test(file) && !['demo.js', 'node_modules'].includes(basename(file)),
 });
 
 export function stage(root, app, version) {
@@ -14,7 +14,8 @@ export function stage(root, app, version) {
   const shell = manifest(desktop);
   if (shell.main !== 'dist/electron.js' || shell.devDependencies?.electron !== version ||
       !existsSync(join(desktop, shell.main))) throw Error('Expected the current desktop Electron entry');
-  copy(join(desktop, 'dist'), join(app, 'dist'));
+  // The generic bridge factory is not a shipping preload. Keep the isolated UI scripts.
+  copy(join(desktop, 'dist'), join(app, 'dist'), join(desktop, 'dist/preload.js'));
   copy(join(desktop, 'distributions'), join(app, 'distributions'));
 
   // Follow pnpm's installed links from each owner, never through the output tree.
