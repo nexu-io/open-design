@@ -26,6 +26,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
     win?.focus();
   });
   const runtime = bootstrapDesktopShell(root);
+  app.setAppUserModelId(runtime.manifest.appId);
   if (runtime.policy.disableHardwareAcceleration) app.disableHardwareAcceleration();
   fireAndLog(app.whenReady().then(() => {
     const profile = session.fromPartition("persist:studio-v1");
@@ -39,7 +40,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
       },
     });
     const zh = app.getLocale().startsWith("zh");
-    const login = installMenu(win, runtime, zh);
+    const login = installMenu(win, zh);
     const open = attachStudio(win, zh, login);
     attachQuit(win, runtime, attachDownloads(win, runtime.manifest.storageOrigins));
     open();

@@ -2,11 +2,13 @@ import { net, BrowserWindow } from "electron";
 import { fireAndLog } from "@open-design/desktop-adapters";
 
 export const studio: string = "https://open-design.ai/studio/";
-const origins = new Set(["https://open-design.ai", "https://apps.open-design.ai"]);
 
 export function isStudioSite(raw: string): boolean {
   const url = URL.parse(raw);
-  return !!url && url.protocol === "https:" && !url.username && !url.password && origins.has(url.origin);
+  if (!url || url.username || url.password || /%2f|%5c/i.test(url.pathname)) return false;
+  const path = url.origin === "https://apps.open-design.ai" ? url.pathname :
+    url.origin === new URL(studio).origin && url.pathname.startsWith("/studio/") ? url.pathname.slice(7) : null;
+  return path !== null && !/^\/auth(?:\/|$)/.test(path);
 }
 
 function t(zh: boolean, en: string, cn: string): string {
@@ -39,7 +41,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void)
   }
   function isLogin(raw: string): boolean {
     const url = URL.parse(raw);
-    return isStudioSite(raw) && url?.origin === new URL(studio).origin &&
+    return !!url && !url.username && !url.password && url.origin === new URL(studio).origin &&
       /^\/studio\/auth\/login\/?$/.test(url.pathname);
   }
   view.on("will-navigate", e => {
