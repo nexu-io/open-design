@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import {
   containsBinaryPayload,
   createCanonicalError,
+  isPrivilegedStudioDocument,
   type CallerPrincipal,
   type CanonicalError,
   type CapabilityDefinition,
@@ -106,13 +107,7 @@ export function isPrivilegedDocumentAllowed(
   pathname: string,
   rules: readonly PrivilegedDocumentRule[],
 ): boolean {
-  for (const rule of rules) {
-    if (rule.origin !== origin) continue;
-    if (!pathname.startsWith(rule.pathPrefix)) continue;
-    const excluded = rule.excludedPathPrefixes.some((prefix) => pathname.startsWith(prefix));
-    if (!excluded) return true;
-  }
-  return false;
+  return isPrivilegedStudioDocument(origin, pathname, rules);
 }
 
 function principalKeyOf(caller: CallerPrincipal): string {

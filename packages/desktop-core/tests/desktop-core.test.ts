@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import { defineCapability } from "@open-design/bridge-contract";
+import { defineCapability, STUDIO_ORIGIN } from "@open-design/bridge-contract";
 import {
   DisposableScope,
   HANDLE_OPS,
@@ -120,8 +120,7 @@ describe("@open-design/desktop-core", () => {
       notBeforeMs: nowMs + 12 * 3_600_000,
       notAfterMs: nowMs + 14 * 86_400_000,
       privilegedDocuments: [
-        { origin: "https://apps.open-design.ai", pathPrefix: "/", excludedPathPrefixes: ["/auth/"] },
-        { origin: "https://open-design.ai", pathPrefix: "/studio/", excludedPathPrefixes: ["/studio/auth/"] },
+        { origin: STUDIO_ORIGIN, pathPrefix: "/", excludedPathPrefixes: ["/auth/"] },
       ],
       disableHardwareAcceleration: false,
     };
@@ -156,6 +155,39 @@ describe("@open-design/desktop-core", () => {
     assert.equal(verified.privilegedDocuments.length, 1);
     assert.equal(verified.disableHardwareAcceleration, true);
     assert.equal(verified.arm64MigrationEnabled.darwin, true);
+
+    // 1b. MDM tighten-only narrowing can remove Studio origin when excluded.
+    const mdmTightened = evaluatePolicyCore({
+      builtInDefaults,
+      trustAnchors,
+      signedConfig,
+      signedReleases,
+      mdm: { allowedOrigins: [] },
+      wallClockMs: nowMs,
+    });
+    assert.equal(mdmTightened.source, "verified-envelopes");
+    assert.equal(mdmTightened.privilegedDocuments.length, 0);
+
+    // 1c. Signed runtime config attempting to add public-site /studio/ MUST be rejected fail-closed.
+    const widenedConfig = signPolicyEnvelope(
+      {
+        ...configPayload,
+        privilegedDocuments: [
+          { origin: "https://open-design.ai", pathPrefix: "/studio/", excludedPathPrefixes: ["/studio/auth/"] },
+        ],
+      },
+      primary.privateKeyPem,
+      "primary",
+    );
+    const widenedResult = evaluatePolicyCore({
+      builtInDefaults,
+      trustAnchors,
+      signedConfig: widenedConfig,
+      signedReleases,
+      wallClockMs: nowMs,
+    });
+    assert.equal(widenedResult.source, "built-in");
+    assert.deepEqual(widenedResult.privilegedDocuments, builtInDefaults.privilegedDocuments);
 
     // 2. Single-byte tamper on signedConfig MUST fail verification and fall back safely.
     const tamperedConfig = {
@@ -333,9 +365,9 @@ describe("@open-design/desktop-core", () => {
     const policy = {
       privilegedDocuments: [
         {
-          origin: "https://open-design.ai",
-          pathPrefix: "/studio/",
-          excludedPathPrefixes: ["/studio/auth/"],
+          origin: STUDIO_ORIGIN,
+          pathPrefix: "/",
+          excludedPathPrefixes: ["/auth/"],
         },
       ],
       effectivePolicyDigest: "digest_abc123",
@@ -350,8 +382,8 @@ describe("@open-design/desktop-core", () => {
           pingCap,
           {
             caller: { kind: "web-frame", viewRole: "studio-main", frameToken: "f_std", docGeneration: 1 },
-            origin: "https://open-design.ai",
-            pathname: "/studio/canvas",
+            origin: STUDIO_ORIGIN,
+            pathname: "/canvas",
             edgePrivilegeHeader: "studio-v1",
             accountId: "acc_1",
             workspaceId: "ws_1",
@@ -368,8 +400,8 @@ describe("@open-design/desktop-core", () => {
         pingCap,
         {
           caller: { kind: "web-frame", viewRole: "studio-main", frameToken: "f_std", docGeneration: 1 },
-          origin: "https://open-design.ai",
-          pathname: "/studio/canvas",
+          origin: STUDIO_ORIGIN,
+          pathname: "/canvas",
           edgePrivilegeHeader: "studio-v1",
           accountId: "acc_1",
           workspaceId: "ws_1",
@@ -388,8 +420,8 @@ describe("@open-design/desktop-core", () => {
         pingCap,
         {
           caller: { kind: "web-frame", viewRole: "studio-main", frameToken: "f_std", docGeneration: 1 },
-          origin: "https://open-design.ai",
-          pathname: "/studio/canvas",
+          origin: STUDIO_ORIGIN,
+          pathname: "/canvas",
           edgePrivilegeHeader: "studio-v1",
           accountId: "acc_1",
           workspaceId: "ws_1",
@@ -407,8 +439,8 @@ describe("@open-design/desktop-core", () => {
         openExternalCap,
         {
           caller: { kind: "web-frame", viewRole: "studio-main", frameToken: "f_ext", docGeneration: 1 },
-          origin: "https://open-design.ai",
-          pathname: "/studio/canvas",
+          origin: STUDIO_ORIGIN,
+          pathname: "/canvas",
           edgePrivilegeHeader: null,
           accountId: "acc_1",
           workspaceId: "ws_1",
@@ -428,8 +460,8 @@ describe("@open-design/desktop-core", () => {
           openExternalCap,
           {
             caller: { kind: "web-frame", viewRole: "studio-main", frameToken: "f_ext", docGeneration: 1 },
-            origin: "https://open-design.ai",
-            pathname: "/studio/canvas",
+            origin: STUDIO_ORIGIN,
+            pathname: "/canvas",
             edgePrivilegeHeader: "studio-v1",
             accountId: "acc_1",
             workspaceId: "ws_1",
@@ -448,8 +480,8 @@ describe("@open-design/desktop-core", () => {
         openExternalCap,
         {
           caller: { kind: "web-frame", viewRole: "studio-main", frameToken: "f_ext", docGeneration: 1 },
-          origin: "https://open-design.ai",
-          pathname: "/studio/canvas",
+          origin: STUDIO_ORIGIN,
+          pathname: "/canvas",
           edgePrivilegeHeader: "studio-v1",
           accountId: "acc_1",
           workspaceId: "ws_1",

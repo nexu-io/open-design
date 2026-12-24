@@ -77,3 +77,5 @@ export type {
 } from "./storage/legacy-catalog.js";
 
 export { TelemetryGate } from "./telemetry/index.js";
+export { exportDiagnosticBundle } from "./telemetry/diagnostics.js";
+export type { ExportDiagnosticBundleOptions } from "./telemetry/diagnostics.js";
