@@ -11,7 +11,7 @@ import { bootstrapDesktopShell } from "../dist/main.js";
 // Stub only native dialogs and app events. Exercise the kernel and on-disk exports.
 const electron = "data:text/javascript," + encodeURIComponent(`
   import { EventEmitter } from "node:events";
-  export const app = new EventEmitter(), dialog = {}, net = {}, BrowserWindow = {}, session = {};
+  export const app = new EventEmitter(), dialog = {}, shell = {}, net = {}, BrowserWindow = {}, session = {};
 `);
 const hooks = registerHooks({
   resolve(name, context, next) {

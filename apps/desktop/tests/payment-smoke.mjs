@@ -1,0 +1,109 @@
+// Run after build under Electron/Xvfb. Only the loopback fixture is reachable.
+import { app, BrowserWindow, dialog, shell } from "electron";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
+import { attachStudio, studio } from "../dist/studio.js";
+
+app.setPath("userData", process.env.OD_SMOKE_ROOT);
+app.on("window-all-closed", () => {});
+const origin = new URL(studio).origin;
+const handoff = studio + "auth/upgrade-handoff";
+const pricing = origin + "/pricing";
+const opened = [], notices = [];
+let logins = 0, redirects = 0, intercepted = 0;
+shell.openExternal = async url => {
+  opened.push(url);
+  if (url.endsWith("plan=max")) throw Error("fixture-private-error");
+};
+dialog.showErrorBox = (_, message) => notices.push(message);
+app.whenReady().then(async () => {
+  const win = new BrowserWindow({ show: false, webPreferences: { partition: "billing-test", sandbox: true, contextIsolation: true } });
+  const view = win.webContents;
+  const server = createServer((req, res) => {
+    if (req.url === "/studio/redirect") {
+      redirects++;
+      res.writeHead(302, { location: pricing + "?plan=pro" }).end();
+      return;
+    }
+    res.setHeader("Content-Type", "text/html").end(`<style>body{margin:0}button,a,iframe{display:block;width:180px;height:50px;border:0}</style>
+      <button>View plans</button><a>Billing</a><iframe srcdoc="<button>Plans</button>"></iframe>`);
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const local = "http://127.0.0.1:" + server.address().port + "/studio/";
+  view.session.webRequest.onBeforeRequest({ urls: ["https://*/*", "http://*/*"] },
+    ({ url }, done) => done({ cancel: !url.startsWith(local) }));
+  // Stand in for the deployed source origin only. Keep the real preload,
+  // renderer events, destination checks and navigation decisions.
+  const register = view.session.registerPreloadScript.bind(view.session);
+  view.session.registerPreloadScript = options => register({ ...options, matches: ["http://127.0.0.1/studio/*"] });
+  const actualURL = view.getURL.bind(view);
+  view.getURL = () => actualURL() === local ? studio : actualURL();
+  attachStudio(win, false, () => { logins++; });
+  view.on("will-redirect", event => {
+    if (event.url === pricing + "?plan=pro") intercepted++;
+  });
+  await win.loadURL(local);
+  const run = code => view.executeJavaScript(code);
+  async function click(url, target = "popup") {
+    await run(`(() => {
+      const url = ${JSON.stringify(url)};
+      const button = document.querySelector("button");
+      button.onclick = () => {
+        if (!window.open(url, "_blank") && ${target === "fallback"}) location.assign(url);
+      };
+      document.querySelector("a").href = url;
+      frames[0].document.querySelector("button").onclick = frames[0].Function("window.open(" + JSON.stringify(url) + ", '_blank')");
+    })()`);
+    const y = { popup: 20, fallback: 20, link: 70, child: 115 }[target];
+    for (const type of ["mouseDown", "mouseUp"]) view.sendInputEvent({ type, x: 20, y, button: "left", clickCount: 1 });
+    await delay(90);
+  }
+  await run(`window.open("${pricing}", "_blank"); true`);
+  await delay(90);
+  assert.equal(opened.length, 0, "script-only popup");
+  const plan = handoff + "?targetPath=%2Fdashboard&billing=plan";
+  await click(plan + "&expectedSession=fixture-private-session&requireAuth=1&expectedAppUserId=A&expectedExternalWorkspaceId=W&ticket=fixture-private-ticket");
+  assert.equal(opened.length, 1, "View plans should open the system browser");
+  const query = new URL(opened[0]).searchParams;
+  assert.equal(query.get("expectedAppUserId"), "A");
+  assert.equal(query.get("expectedExternalWorkspaceId"), "W");
+  assert.equal(query.get("requireAuth"), "1");
+  assert.ok(!opened[0].includes("fixture-private"));
+  await click(handoff + "?targetPath=%2Fdashboard&billing=recharge", "link");
+  await click(handoff + "/?targetPath=%2Fzh%2Fpricing&plan=plus");
+  await click(pricing + "/?plan=pro&code=fixture-private-code", "link");
+  await click(pricing + "/?plan=pro", "link");
+  assert.equal(opened.length, 4);
+  assert.equal(new URL(opened[1]).searchParams.get("billing"), "recharge");
+  assert.equal(new URL(opened[2]).searchParams.get("targetPath"), "/zh/pricing");
+  assert.equal(opened[3], pricing + "/?plan=pro");
+  for (const invalid of ["https://open-design.ai.invalid/pricing", "http://open-design.ai/pricing",
+    pricing + "/buy", handoff + "/nested", "https://user@open-design.ai/pricing"]) await click(invalid);
+  await click(pricing + "?plan=ultra", "child");
+  await click(handoff + "?targetPath=%2Fpricing", "child");
+  await view.loadURL(local + "redirect").catch(() => {});
+  await delay(90);
+  assert.equal(redirects, 1);
+  assert.equal(intercepted, 1);
+  assert.equal(view.getURL(), studio);
+  assert.equal(opened.length, 4);
+  await click(handoff + "?targetPath=%2Fpricing", "fallback");
+  await click(handoff + "?targetPath=%2Fplans", "popup");
+  await click(handoff + "?targetPath=%2Fcloud%2Fdashboard", "popup");
+  assert.deepEqual(opened.slice(4).map(url => new URL(url).searchParams.get("targetPath")),
+    ["/pricing", "/plans", "/cloud/dashboard"]);
+  await click(studio + "auth/login");
+  assert.equal(logins, 1);
+  await click(pricing + "?plan=max");
+  assert.equal(opened.length, 8);
+  assert.equal(notices.length, 1);
+  assert.match(notices[0], /open-design\.ai\/pricing/);
+  assert.ok(!notices[0].includes("fixture-private"));
+  server.close();
+  win.destroy();
+  console.log("PASS billing links, filtering, deduplication, login and browser failure");
+  app.exit(0);
+}).catch(error => { console.error(error); app.exit(1); });

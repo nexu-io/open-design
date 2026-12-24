@@ -1,5 +1,7 @@
 import { displayName } from "./next-identity.js";
-import { net, BrowserWindow, session } from "electron";
+import { fileURLToPath } from "node:url";
+import { paymentUrl } from "./payment.js";
+import { net, BrowserWindow, session, shell, dialog } from "electron";
 import { fireAndLog } from "@open-design/desktop-adapters";
 
 export const studio: string = "https://open-design.ai/studio/";
@@ -59,18 +61,44 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     return !!url && !url.username && !url.password && url.origin === new URL(studio).origin &&
       /^\/studio\/auth\/login\/?$/.test(url.pathname);
   }
+  const profile = view.session;
+  const preload = profile.registerPreloadScript({
+    type: "frame", matches: [studio + "*"],
+    filePath: fileURLToPath(new URL("./payment-preload.cjs", import.meta.url)),
+  });
+  view.once("destroyed", () => profile.unregisterPreloadScript(preload));
+  const recent = new Set<string>();
+  async function openPayment(raw: string): Promise<void> {
+    const url = paymentUrl(raw);
+    const source = view.getURL();
+    if (!url || !isStudioSite(source) || !source.startsWith(studio)) return;
+    const clicked = await view.executeJavaScriptInIsolatedWorld(999, [{ code: "window.takePaymentClick?.()" }])
+      .catch(() => false);
+    if (clicked !== true || view.isDestroyed() || view.getURL() !== source || recent.has(url)) return;
+    recent.add(url);
+    setTimeout(() => recent.delete(url), 1500).unref();
+    try {
+      await shell.openExternal(url);
+    } catch {
+      dialog.showErrorBox(displayName, t(zh,
+        "Could not open the browser. Please visit open-design.ai/pricing.",
+        "无法打开浏览器，请前往 open-design.ai/pricing 操作。"));
+    }
+  }
   view.on("will-navigate", e => {
     if (!isStudioSite(e.url)) e.preventDefault();
     if (isLogin(e.url)) login();
+    else if (e.isMainFrame && e.initiator === view.mainFrame) void openPayment(e.url);
   });
   view.on("will-redirect", e => {
     if (!e.isMainFrame || isStudioSite(e.url)) return;
     e.preventDefault();
     if (isLogin(e.url)) login();
   });
-  view.setWindowOpenHandler(({ url }) => {
+  view.setWindowOpenHandler(({ url, postBody }) => {
     if (isLogin(url)) login();
     else if (isStudioSite(url)) load(url);
+    else if (!postBody) void openPayment(url);
     return { action: "deny" };
   });
   view.on("did-fail-load", (_, code, _description, url, main) => {
