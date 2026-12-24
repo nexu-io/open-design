@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it, type TestContext } from "node:test";
+import { flushStore } from "../dist/shutdown.js";
 import { bootstrapDesktopShell } from "../dist/main.js";
 
 function fixture(t: TestContext) {
@@ -93,11 +94,11 @@ it("reports a completed checkpoint within the ordinary budget", t => {
   assert.ok(budget > 0 && budget <= 2000);
 });
 
-it("does not enter a legacy five-second checkpoint during shutdown", t => {
+it("skips the checkpoint if browser storage exhausted the flush budget", t => {
   const runtime = fixture(t);
   let called = false;
   runtime.shellStore.checkpointWal = () => { called = true; return { busy: 0 }; };
-  assert.equal(runtime.shutdown("os-session-end"), "busy");
+  assert.equal(flushStore(runtime, performance.now() - 1), "busy");
   assert.equal(called, false);
 });
 

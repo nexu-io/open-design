@@ -120,7 +120,7 @@ export function attachQuit(win: BrowserWindow, runtime: DesktopShellRuntime, dow
     ]).then(results => { if (results.some(result => result.status === "rejected")) ok = false; });
     try { profile.flushStorageData(); } catch { ok = false; }
     const result = flushStore(runtime, Math.min(flushUntil, expires - 150));
-    if (result === "failed" || (result === "busy" && runtime.shellStore.checkpointWal.length !== 0)) ok = false;
+    if (result !== "complete") ok = false;
     const drain = completeStage(runtime, attempt, "flush-drafts").find(effect => effect.type === "DRAIN_IO");
     if (!await within(Promise.resolve().then(() => profile.cookies.flushStore()), drain?.budgetMs ?? 0)) ok = false;
     const stop = completeStage(runtime, attempt, "drain-io").find(effect => effect.type === "STOP_PROCESSES");

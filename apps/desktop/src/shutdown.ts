@@ -19,12 +19,8 @@ export function flushStore(runtime: DesktopShellRuntime, until: number): FlushRe
   const store = runtime.shellStore;
   const remaining = Math.floor(until - performance.now());
   if (remaining <= 0) return "busy";
-  // The legacy no-argument adapter can block for 5s. Keep the committed WAL
-  // intact until the budget-aware checkpoint from #10104 is available.
-  if (store.checkpointWal.length === 0) return "busy";
   try {
-    const checkpoint: (budgetMs: number) => { busy: number } = store.checkpointWal.bind(store);
-    return checkpoint(remaining).busy || performance.now() > until ? "busy" : "complete";
+    return store.checkpointWal(remaining).busy || performance.now() > until ? "busy" : "complete";
   } catch {
     return "failed";
   }
