@@ -1,7 +1,7 @@
 import { displayName } from "./next-identity.js";
 import { fileURLToPath } from "node:url";
 import { paymentUrl } from "./payment.js";
-import { net, BrowserWindow, session, shell, dialog } from "electron";
+import { net, BrowserWindow, session, shell, dialog, type WebContents } from "electron";
 import { fireAndLog } from "@open-design/desktop-adapters";
 
 export const studio: string = "https://open-design.ai/studio/";
@@ -16,6 +16,25 @@ export function isStudioSite(raw: string): boolean {
   try {
     return !/^\/+auth(?:\/|$)/i.test(decodeURIComponent(path));
   } catch { return false; }
+}
+
+export function installStudioPermissions(view: WebContents): void {
+  const profile = view.session;
+  const origin = new URL(studio).origin;
+  const inStudio = (url: string) => url.startsWith(studio) && isStudioSite(url);
+  function allowed(
+    contents: WebContents | null, permission: string,
+    details: { isMainFrame: boolean; requestingUrl?: string },
+  ): boolean {
+    return permission === "clipboard-sanitized-write" && contents === view && !view.isDestroyed() &&
+      details.isMainFrame === true && !!details.requestingUrl && inStudio(details.requestingUrl) &&
+      inStudio(view.getURL());
+  }
+  // Only checks supply a separate origin. Requests identify the document by URL and frame.
+  profile.setPermissionCheckHandler((contents, permission, requestingOrigin, details) =>
+    (requestingOrigin === origin || requestingOrigin === origin + "/") && allowed(contents, permission, details));
+  profile.setPermissionRequestHandler((contents, permission, respond, details) =>
+    respond(allowed(contents, permission, details)));
 }
 
 function t(zh: boolean, en: string, cn: string): string {

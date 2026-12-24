@@ -10,7 +10,7 @@ import { fireAndLog, sanitizeProcessArgv } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell, loadDistributionManifest } from "./main.js";
 import { installMenu } from "./menu.js";
 import { attachWindowChrome, windowChromeOptions } from "./window-chrome.js";
-import { attachStudio } from "./studio.js";
+import { attachStudio, installStudioPermissions } from "./studio.js";
 import { createWindowState } from "./window-state.js";
 
 const { protocols } = loadDistributionManifest();
@@ -53,8 +53,6 @@ if (app.isPackaged && args.rejectedFlags.length) {
   app.setAppUserModelId(testBuild ? appId : runtime.manifest.appId);
   if (safeMode || runtime.policy.disableHardwareAcceleration) app.disableHardwareAcceleration();
   fireAndLog(app.whenReady().then(() => openAccountWindows(root, runtime, (profile, login) => {
-    profile.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
-    profile.setPermissionCheckHandler(() => false);
     const win = new BrowserWindow({
       minWidth: 480, minHeight: 480,
       ...windowChromeOptions(process.platform),
@@ -64,6 +62,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
         navigateOnDragDrop: false,
       },
     });
+    installStudioPermissions(win.webContents);
     attachWindowState(win);
     attachWindowChrome(win, process.platform);
     win.webContents.on("render-process-gone", (_, details) => {
