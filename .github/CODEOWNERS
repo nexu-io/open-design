@@ -3,3 +3,7 @@
 /contracts/legacy-handoff-v1.json @nexu-io/core-maintainers
 /packages/desktop-core/src/dst/invariants.ts @nexu-io/core-maintainers
 /e2e/quarantine.json @nexu-io/core-maintainers
+# Release brake: thresholds and their tests decide whether a release may proceed.
+/scripts/release/brake.ts @nexu-io/core-maintainers
+/scripts/release/release-brake.ts @nexu-io/core-maintainers
+/scripts/release-brake.test.ts @nexu-io/core-maintainers
