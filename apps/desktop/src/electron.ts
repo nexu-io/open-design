@@ -1,6 +1,5 @@
-import { attachDownloads } from "./downloads.js";
-import { attachQuit } from "./quit.js";
-import { app, BrowserWindow, session } from "electron";
+import { openAccountWindows } from "./account-windows.js";
+import { app, BrowserWindow } from "electron";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
 import { fireAndLog, sanitizeProcessArgv } from "@open-design/desktop-adapters";
@@ -28,21 +27,19 @@ if (app.isPackaged && args.rejectedFlags.length) {
   const runtime = bootstrapDesktopShell(root);
   app.setAppUserModelId(runtime.manifest.appId);
   if (runtime.policy.disableHardwareAcceleration) app.disableHardwareAcceleration();
-  fireAndLog(app.whenReady().then(() => {
-    const profile = session.fromPartition("persist:studio-v1");
+  fireAndLog(app.whenReady().then(() => openAccountWindows(root, runtime, (profile, login) => {
     profile.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
     profile.setPermissionCheckHandler(() => false);
     const win = new BrowserWindow({
-      width: 1200, height: 800, title: runtime.manifest.productName,
+      show: false, width: 1200, height: 800, title: runtime.manifest.productName,
       webPreferences: {
         session: profile, sandbox: true, contextIsolation: true, nodeIntegration: false,
         navigateOnDragDrop: false,
       },
     });
     const zh = app.getLocale().startsWith("zh");
-    const login = installMenu(win, zh);
+    installMenu(login, zh);
     const open = attachStudio(win, zh, login);
-    attachQuit(win, runtime, attachDownloads(win, runtime.manifest.storageOrigins));
-    open();
-  }).catch(() => app.exit(1)), "startup");
+    return { win, open };
+  })).catch(() => app.exit(1)), "startup");
 }

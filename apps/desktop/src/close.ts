@@ -22,7 +22,7 @@ const now = (): number => Math.round(performance.now());
 const registered = new WeakSet<Electron.WebContents>();
 type Decision = "cancel" | "allow" | "discard";
 
-export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000): Promise<Decision> {
+export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000, signal?: AbortSignal): Promise<Decision> {
   const view = win.webContents;
   return new Promise(resolve => {
     let settled = false;
@@ -42,11 +42,13 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
       view.off("will-prevent-unload", veto);
       view.off("render-process-gone", confirmClose);
       win.off("closed", cancel);
+      signal?.removeEventListener("abort", cancel);
       resolve(decision);
     }
     win.once("closed", cancel);
     function cancel(): void { finish("cancel"); }
     const timer = setTimeout(confirmClose, Math.max(0, deadline - now()));
+    signal?.addEventListener("abort", cancel, { once: true });
     view.on("did-start-navigation", navigation);
     view.once("will-prevent-unload", veto);
     view.once("render-process-gone", confirmClose);

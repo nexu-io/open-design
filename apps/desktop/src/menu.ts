@@ -1,27 +1,6 @@
-import { dialog, Menu, shell, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
-import { fireAndLog } from "@open-design/desktop-adapters";
-import { signIn } from "./login.js";
-import { studio } from "./studio.js";
+import { Menu, type MenuItemConstructorOptions } from "electron";
 
-export function installMenu(win: BrowserWindow, zh: boolean): () => void {
-  const profile = win.webContents.session;
-  const cancel = new AbortController();
-  win.once("closed", () => cancel.abort());
-  let active = false;
-  function login(): void {
-    if (active || win.isDestroyed()) return;
-    active = true;
-    const signal = AbortSignal.any([cancel.signal, AbortSignal.timeout(300_000)]);
-    fireAndLog(signIn(studio, profile, url => shell.openExternal(url), signal).then(() => {
-      if (win.isDestroyed()) return;
-      if (win.isMinimized()) win.restore();
-      win.focus();
-      // Navigation failures belong to the recovery page after sign-in commits.
-      return win.loadURL(studio).catch(() => undefined);
-    }).catch(() => {
-      if (!win.isDestroyed()) dialog.showErrorBox("Open Design", zh ? "登录未完成，请重试。" : "Sign-in did not complete. Please try again.");
-    }).finally(() => { active = false; }), "login");
-  }
+export function installMenu(login: () => void, zh: boolean): void {
   const items: MenuItemConstructorOptions[] = [
     { label: zh ? "在浏览器中登录" : "Sign in with browser", click: login },
   ];
@@ -29,5 +8,4 @@ export function installMenu(win: BrowserWindow, zh: boolean): () => void {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: "Open Design", submenu: items }, { role: "editMenu" }, { role: "windowMenu" },
   ]));
-  return login;
 }

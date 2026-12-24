@@ -27,7 +27,10 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     done({ responseHeaders: Object.fromEntries(headers) });
   });
   const downloads: Downloads = { children, pending: undefined, closing: false };
-  win.webContents.session.on("will-download", (event, item, source) => {
+  const profile = win.webContents.session;
+  profile.on("will-download", onDownload);
+  win.once("closed", () => profile.off("will-download", onDownload));
+  function onDownload(event: Electron.Event, item: Electron.DownloadItem, source: Electron.WebContents): void {
     const url = item.getURL();
     const target = URL.parse(url);
     if (downloads.closing || win.isDestroyed() || source !== win.webContents || !isStudioSite(source.getURL()) ||
@@ -45,7 +48,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
       if (!downloads.closing && !win.isDestroyed()) dialog.showErrorBox("Open Design", "Download failed / 下载失败");
     }).finally(() => { downloads.pending = undefined; });
     fireAndLog(downloads.pending, "download");
-  });
+  }
 
   async function save(url: string, filename: string): Promise<void> {
     const result = await dialog.showSaveDialog(win, { defaultPath: filename, properties: ["showOverwriteConfirmation", "dontAddToRecent"] });

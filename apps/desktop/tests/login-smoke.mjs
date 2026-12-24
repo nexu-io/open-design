@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createServer, get } from "node:http";
 import { once } from "node:events";
 import assert from "node:assert/strict";
-import { signIn } from "../dist/login.js";
+import { verifyLogin } from "../dist/login.js";
 
 function navigate(url) {
   return new Promise((resolve, reject) => {
@@ -71,7 +71,7 @@ export async function loginSmoke(profile, crash = false) {
       const values = async () => (await profile.cookies.get({url: base, name: "om_session"})).map(c => c.value);
       const previous = await values();
       const before = exchanges;
-      const attempt = signIn(base, profile, async url => {
+      const attempt = verifyLogin(base, async url => {
         callback = (await navigate(url)).location;
         if (mode === "success") {
           assert.equal((await navigate(new URL("/favicon.ico", callback))).status, 404);
@@ -80,7 +80,7 @@ export async function loginSmoke(profile, crash = false) {
         }
         if (mode !== "timeout") await navigate(callback);
       }, AbortSignal.timeout(["timeout", "interrupted", "state"].includes(mode) ? 350 : 3000));
-      if (mode === "success") await attempt;
+      if (mode === "success") await (await attempt).commit(profile);
       else await assert.rejects(attempt);
       assert.equal(exchanges - before, ["state", "timeout"].includes(mode) ? 0 : 1);
       await assert.rejects(navigate(callback), { code: "ECONNREFUSED" });

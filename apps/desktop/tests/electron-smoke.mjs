@@ -12,8 +12,7 @@ assert.ok(root);
 mkdirSync(root, { recursive: true });
 app.setPath("userData", root);
 const first = !process.argv.includes("--restart");
-app.on("ready", () => {
-  const profile = session.fromPartition("persist:studio-v1");
+app.on("session-created", profile => {
   profile.webRequest.onBeforeRequest({ urls: ["https://*/*", "http://*/*"] }, ({ url }, done) => done({ cancel: new URL(url).hostname !== "127.0.0.1" }));
 });
 app.once("browser-window-created", (_, win) => {

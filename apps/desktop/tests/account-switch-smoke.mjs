@@ -1,0 +1,153 @@
+// Exercise the real menu, callback server, persistent Chromium sessions and window lifecycle.
+// Only the external browser, remote Studio responses and native dialog choices are local substitutes.
+import { app, BrowserWindow, dialog, Menu, shell } from "electron";
+import { get } from "node:http";
+import { once } from "node:events";
+import { fileURLToPath } from "node:url";
+import { setTimeout as delay } from "node:timers/promises";
+import assert from "node:assert/strict";
+
+const mode = process.argv.at(-1);
+const studio = "https://open-design.ai/studio/";
+const root = process.env.OD_SMOKE_ROOT;
+app.setPath("userData", root);
+const exit = app.exit.bind(app);
+const committing = Promise.withResolvers(), release = Promise.withResolvers();
+const launched = Promise.withResolvers();
+const commits = [], notices = [];
+let account = "A", prompts = 0, launches = 0, discard = false;
+app.on("session-created", profile => {
+  profile.webRequest.onBeforeRequest({ urls: ["https://*/*", "http://*/*"] }, (_, done) => done({ cancel: true }));
+  const set = profile.cookies.set.bind(profile.cookies);
+  if (profile.storagePath) {
+    profile.cookies.set = async cookie => {
+      commits.push(account);
+      if (mode === "pending") { committing.resolve(); await release.promise; }
+      return set(cookie);
+    };
+  }
+  profile.fetch = async url => {
+    if (mode === "failure" && launches === 1) return new Response(null, { status: 502 });
+    if (url.endsWith("/exchange")) {
+      await set({ url: studio, name: "om_session", value: "test-" + account, httpOnly: true, secure: true, path: "/studio" });
+      return Response.json({ ok: true, user: { id: account }, workspaceId: "workspace" });
+    }
+    assert.equal(url, studio + "auth/me");
+    return Response.json({ authenticated: true, user: { id: account }, activeWorkspaceId: "workspace" });
+  };
+});
+function callback(url) {
+  return new Promise((resolve, reject) => {
+    get(url, { headers: { "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" } }, res => {
+      res.resume();
+      resolve(res.statusCode);
+    }).on("error", reject);
+  });
+}
+shell.openExternal = async raw => {
+  launches++;
+  const start = new URL(raw);
+  assert.equal(start.origin + start.pathname, studio + "auth/desktop/start");
+  const target = new URL(start.searchParams.get("redirect_uri"));
+  target.searchParams.set("code", "test");
+  target.searchParams.set("state", start.searchParams.get("state"));
+  launched.resolve(target);
+  if (mode === "callback" || (["blank", "timeout"].includes(mode) && launches === 1)) return;
+  assert.equal(await callback(target), 200);
+};
+if (mode === "timeout") {
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  AbortSignal.timeout = ms => timeout(ms === 300000 ? 100 : ms);
+}
+dialog.showErrorBox = () => notices.push("no retry");
+dialog.showMessageBox = async (_, options) => {
+  notices.push(options.message);
+  assert.match(options.buttons.join(" "), /Retry|重试/);
+  return { response: options.buttons.findIndex(label => /Retry|重试/.test(label)) };
+};
+dialog.showMessageBoxSync = () => { prompts++; return Number(discard); };
+const current = () => BrowserWindow.getAllWindows()[0];
+const login = () => Menu.getApplicationMenu().items[0].submenu.items[0].click();
+async function editor() {
+  const win = current();
+  await win.loadFile(fileURLToPath(new URL("./editor-fixture.html", import.meta.url)));
+  await win.webContents.executeJavaScript("ready.then(() => true)");
+  return win;
+}
+const read = win => win.webContents.executeJavaScript("[localStorage.draft, field.value]");
+async function write(win, text) {
+  await win.webContents.executeJavaScript(`ready.then(db => new Promise(resolve => {
+    localStorage.draft = field.value = ${JSON.stringify(text)};
+    const tx = db.transaction("drafts", "readwrite");
+    tx.oncomplete = () => resolve(true);
+    tx.objectStore("drafts").put(field.value, "current");
+  }))`);
+}
+const initial = once(app, "browser-window-created");
+await import("../dist/electron.js");
+async function check() {
+  const [, first] = await initial;
+  await once(first.webContents, "did-finish-load");
+  await editor();
+  await write(first, "guest");
+  await first.webContents.executeJavaScript("sessionStorage.pendingIntent = \"guest draft\"");
+  if (mode === "callback") await first.webContents.executeJavaScript("window.onbeforeunload = () => { const end = performance.now() + 600; while(performance.now() < end){}; return false; }; true", true);
+  login();
+  if (mode === "callback" || mode === "pending") {
+    const target = await launched.promise;
+    if (mode === "pending") await committing.promise;
+    const quit = Promise.withResolvers();
+    app.exit = code => quit.resolve(code);
+    app.on("quit", () => quit.resolve(0));
+    const original = app.quit.bind(app);
+    app.quit = () => quit.resolve(0);
+    discard = true;
+    original();
+    if (mode === "callback") await callback(target).catch(() => {});
+    await delay(250);
+    if (mode === "pending") {
+      assert.ok(current() && !current().isDestroyed(), "quit must wait for the cookie write");
+      release.resolve();
+    } else assert.deepEqual(commits, []);
+    assert.equal(await quit.promise, 0);
+  } else if (["failure", "timeout", "blank"].includes(mode)) {
+    await delay(mode === "blank" ? 4000 : 650);
+    assert.equal(notices.length, 1);
+    assert.match(notices[0], mode === "timeout" ? /timed out|超时/i : /502/);
+    assert.equal(launches, 2);
+    assert.deepEqual(commits, ["A"]);
+  } else {
+    await delay(650);
+    const a = await editor();
+    assert.deepEqual(await read(a), ["guest", "guest"]);
+    assert.equal(await a.webContents.executeJavaScript("sessionStorage.pendingIntent"), "guest draft");
+    await write(a, "A only");
+    const profile = a.webContents.session;
+    account = "B";
+    if (mode === "cancel") await a.webContents.executeJavaScript("window.onbeforeunload = () => false; true", true);
+    login();
+    await delay(650);
+    if (mode === "cancel") {
+      assert.deepEqual(commits, ["A"]);
+      assert.equal(prompts, 1);
+      assert.equal(current(), a);
+      assert.deepEqual(await read(a), ["A only", "A only"]);
+      assert.equal((await profile.cookies.get({ url: studio, name: "om_session" }))[0].value, "test-A");
+    } else {
+      const b = await editor();
+      assert.deepEqual(await read(b), [undefined, ""]);
+      assert.notEqual(b.webContents.session, profile);
+      await write(b, "B only");
+      account = "A";
+      login();
+      await delay(650);
+      const restored = await editor();
+      assert.deepEqual(await read(restored), ["A only", "A only"]);
+      assert.equal(restored.webContents.session, profile);
+      assert.deepEqual(commits, ["A", "B", "A"]);
+    }
+  }
+  console.log("PASS real Studio account menu", mode);
+  exit(0);
+}
+void check().catch(error => { console.error(error); exit(1); });

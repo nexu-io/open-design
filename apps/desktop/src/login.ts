@@ -6,6 +6,7 @@ import { z } from "zod";
 const user = z.object({ id: z.string().min(1) });
 const exchange = z.object({ ok: z.literal(true), user, workspaceId: z.string().min(1) });
 const identity = z.object({ authenticated: z.literal(true), user, activeWorkspaceId: z.string().min(1) });
+export class GatewayError extends Error {}
 const failed = (): Error => new Error("Studio sign-in did not complete");
 
 function callback(start: URL, launch: (url: string) => Promise<void>, signal: AbortSignal): Promise<string> {
@@ -60,9 +61,14 @@ function callback(start: URL, launch: (url: string) => Promise<void>, signal: Ab
   });
 }
 
-export async function signIn(
-  base: string, profile: Session, launch: (url: string) => Promise<void>, signal: AbortSignal,
-): Promise<void> {
+export interface VerifiedLogin {
+  accountId: string;
+  commit(profile: Session): Promise<void>;
+}
+
+export async function verifyLogin(
+  base: string, launch: (url: string) => Promise<void>, signal: AbortSignal,
+): Promise<VerifiedLogin> {
   const codeVerifier = randomBytes(32).toString("base64url");
   base = new URL(base).href.replace(/\/?$/, "/");
   const start = new URL("auth/desktop/start", base);
@@ -80,6 +86,7 @@ export async function signIn(
       ...options, method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ code, codeVerifier, redirectUri: start.searchParams.get("redirect_uri") }),
     });
+    if (response.status === 502) throw new GatewayError();
     if (!response.ok) throw failed();
     const expected = exchange.parse(await response.json());
     const filter = { url: base, name: "om_session" };
@@ -87,21 +94,26 @@ export async function signIn(
     const cookie = cookies[0];
     if (cookies.length !== 1 || !cookie?.value || !cookie.httpOnly) throw failed();
     const me = await pending.fetch(new URL("auth/me", base).href, options);
+    if (me.status === 502) throw new GatewayError();
     if (!me.ok) throw failed();
     const actual = identity.parse(await me.json());
     if (expected.user.id !== actual.user.id || expected.workspaceId !== actual.activeWorkspaceId) throw failed();
     const verified = await pending.cookies.get(filter);
     if (verified.length !== 1 || verified[0]?.value !== cookie.value) throw failed();
     options.signal.throwIfAborted();
-    // This single write is the commit point. A subsequent flush cannot undo it.
-    await profile.cookies.set({
-      url: base, name: cookie.name, value: cookie.value, httpOnly: true,
-      secure: !!cookie.secure, sameSite: cookie.sameSite,
-      ...(cookie.path && { path: cookie.path }),
-      ...(!cookie.hostOnly && cookie.domain && { domain: cookie.domain }),
-      ...(cookie.expirationDate && { expirationDate: cookie.expirationDate }),
-    });
-    await profile.cookies.flushStore().catch(() => undefined);
+    return {
+      accountId: actual.user.id,
+      async commit(profile) {
+        await profile.cookies.set({
+          url: base, name: cookie.name, value: cookie.value, httpOnly: true,
+          secure: !!cookie.secure, sameSite: cookie.sameSite,
+          ...(cookie.path && { path: cookie.path }),
+          ...(!cookie.hostOnly && cookie.domain && { domain: cookie.domain }),
+          ...(cookie.expirationDate && { expirationDate: cookie.expirationDate }),
+        });
+        await profile.cookies.flushStore();
+      },
+    };
   } finally {
     await pending.clearStorageData().catch(() => undefined);
   }
