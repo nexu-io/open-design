@@ -4,18 +4,53 @@ import type { DesktopShellRuntime } from "./main.js";
 
 export type AccountEffect = Extract<KernelEffect, { type: "HYDRATE_ACCOUNT" | "PERSIST_OUTBOX" }>;
 
+// Read an existing request's status. This port cannot submit an artifact or rebind it.
+export type LookupBinding = (
+  request: Pick<OutboxEntry, "accountId" | "outboxId" | "bindRequestId" | "expectedRevision">,
+) => Promise<number>;
+
+async function recoverConflict(
+  runtime: DesktopShellRuntime, entry: OutboxEntry, hydrationId: number, lookup: LookupBinding,
+): Promise<void> {
+  const { accountId, outboxId, bindRequestId, expectedRevision } = entry;
+  function current(): boolean {
+    const { session, quit, boot, outbox } = runtime.getState();
+    return session.phase === "Active" && session.activeAccountId === accountId &&
+      session.hydrationId === hydrationId && outbox.entries[outboxId] === entry &&
+      quit.phase === "Idle" && !boot.safeModeActive;
+  }
+  if (!current()) return;
+  // A failed lookup is inconclusive. Leave the durable request for the next load.
+  const status = await lookup({ accountId, outboxId, bindRequestId, expectedRevision }).catch(() => undefined);
+  if (status !== 409 || !current()) return;
+  const effects = runtime.dispatch({
+    type: "OUTBOX_EVENT", outboxId, event: { kind: "BIND_409_CONFLICT", accountId, bindRequestId },
+    monotonicNowMs: Math.round(performance.now()),
+  });
+  for (const effect of effects) {
+    if (effect.type === "PERSIST_OUTBOX") await runtime.runAccountEffect(effect);
+  }
+}
+
 export async function runAccountEffect(
   runtime: DesktopShellRuntime,
   effect: AccountEffect,
   publish: (state: Readonly<KernelState>) => void,
+  lookupBinding?: LookupBinding,
 ): Promise<readonly KernelEffect[]> {
   if (effect.type === "HYDRATE_ACCOUNT") {
     // Capture both values from the request, never from the session at completion.
     const { accountId, hydrationId } = effect;
     const outbox = await runtime.shellStore.loadOutbox(accountId);
-    return runtime.dispatch({
+    const effects = runtime.dispatch({
       type: "SESSION_HYDRATED", accountId, hydrationId, outbox, monotonicNowMs: Math.round(performance.now()),
     });
+    if (lookupBinding) {
+      for (const row of outbox) {
+        if (row.phase === "BINDING") await recoverConflict(runtime, row, hydrationId, lookupBinding);
+      }
+    }
+    return effects;
   }
 
   const { entry, outboxId } = effect;

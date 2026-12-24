@@ -1,4 +1,4 @@
-import { runAccountEffect, type AccountEffect } from "./account-effects.js";
+import { runAccountEffect, type AccountEffect, type LookupBinding } from "./account-effects.js";
 import { shutdownLocal, type FlushResult } from "./shutdown.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -35,7 +35,7 @@ export function loadDistributionManifest(): DistributionManifest {
   return DistributionManifestSchema.parse(JSON.parse(readFileSync(manifestPath, "utf8")));
 }
 
-export function bootstrapDesktopShell(dataRootDir: string): DesktopShellRuntime {
+export function bootstrapDesktopShell(dataRootDir: string, lookupBinding?: LookupBinding): DesktopShellRuntime {
   const manifest = loadDistributionManifest();
   const appScope = new DisposableScope("app", manifest.distributionId);
   const { paths } = initializeDesktopDataLayout(dataRootDir, 1, 1);
@@ -69,7 +69,7 @@ export function bootstrapDesktopShell(dataRootDir: string): DesktopShellRuntime 
   const runtime: DesktopShellRuntime = {
     manifest, policy, appScope, transport, shellStore,
     dispatch(input) { const [next, effects] = dispatchKernel(state, input); state = next; return effects; },
-    runAccountEffect(effect) { return runAccountEffect(runtime, effect, next => { state = next; }); },
+    runAccountEffect(effect) { return runAccountEffect(runtime, effect, next => { state = next; }, lookupBinding); },
     getState: () => state,
     shutdown(reason = "user-quit") { return shutdownLocal(runtime, reason); },
   };
