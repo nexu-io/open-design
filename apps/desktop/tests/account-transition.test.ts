@@ -160,3 +160,17 @@ for (const discard of [false, true]) it(discard ? "discards a stalled cookie wri
   assert.equal(f.state().activeAccountId, null);
   assert.equal(f.disk().active, null);
 });
+
+it("refreshes a verified active account without retiring or reopening its editor", budget, async t => {
+  const f = await setup(t);
+  await f.attempt("A");
+  const win = f.window();
+  f.log.length = 0;
+  dialog.showMessageBoxSync = () => { f.log.push("prompt"); return 1; };
+  f.events.on("interim", () => f.log.push("retired"));
+  f.events.on("open", () => f.log.push("opened"));
+  await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
+  assert.deepEqual(f.log, ["commit:Active"]);
+  assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+  assert.equal(f.window(), win);
+});

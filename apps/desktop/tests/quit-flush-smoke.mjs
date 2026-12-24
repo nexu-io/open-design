@@ -10,7 +10,6 @@ app.whenReady().then(async () => {
   const mode = process.argv.at(-1);
   const runtime = bootstrapDesktopShell(process.env.OD_SMOKE_ROOT);
   const win = new BrowserWindow({ show: false });
-  await win.loadURL("data:text/html,<textarea>draft</textarea>");
   const events = [], destroyed = [];
   const dispatch = runtime.dispatch;
   runtime.dispatch = input => { events.push(input.type); return dispatch(input); };
@@ -31,6 +30,7 @@ app.whenReady().then(async () => {
   };
   const downloads = { children: new Set(), closing: false };
   attachQuit(win, runtime, downloads);
+  await win.loadURL("data:text/html,<textarea>draft</textarea>");
   await delay(50);
   win.close();
   await delay(350);
