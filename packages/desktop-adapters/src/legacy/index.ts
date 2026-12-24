@@ -7,6 +7,7 @@ import {
   readFileSync,
 } from "node:fs";
 import { assertNoSymlinkPath } from "../os-security/handle-guard.js";
+import { fileURLToPath } from "node:url";
 
 /**
  * Band 2 (legacy): Read-only loader for contracts/legacy-handoff-v1.json and legacy 0.27.x inspection.
@@ -19,7 +20,10 @@ export interface LegacyHandoffContractSummary {
   readonly minReleaseVersion: string;
   readonly windowsUninstallRegistryKey: string;
   readonly macosAppBundleName: string;
+  readonly stableNamespaces: readonly [string, string, string];
 }
+
+const DEFAULT_CONTRACT_URL = new URL("../../../../contracts/legacy-handoff-v1.json", import.meta.url);
 
 export function loadLegacyHandoffContract(contractFilePath: string): LegacyHandoffContractSummary {
   // Reject dangling symlinks and symlinked ancestors BEFORE opening (never gate on existsSync).
@@ -57,8 +61,8 @@ export function loadLegacyHandoffContract(contractFilePath: string): LegacyHando
     contractId: string;
     source: { legacyVersion: string };
     unifiedTarget: { minReleaseVersion: string };
-    windows: { uninstallRegistryKey: string };
-    macos: { appBundleName: string };
+    windows: { uninstallRegistryKey: string; stableNamespace: string };
+    macos: { appBundleName: string; stableNamespace: string; intelNamespace: string };
   };
   return {
     schemaVersion: raw.schemaVersion,
@@ -67,5 +71,20 @@ export function loadLegacyHandoffContract(contractFilePath: string): LegacyHando
     minReleaseVersion: raw.unifiedTarget.minReleaseVersion,
     windowsUninstallRegistryKey: raw.windows.uninstallRegistryKey,
     macosAppBundleName: raw.macos.appBundleName,
+    stableNamespaces: [
+      raw.macos.stableNamespace,
+      raw.macos.intelNamespace,
+      raw.windows.stableNamespace,
+    ],
   };
+}
+
+let cachedStableNamespaces: readonly string[] | null = null;
+
+export function getLegacyStableNamespaces(): readonly string[] {
+  if (cachedStableNamespaces !== null) return cachedStableNamespaces;
+  const contractPath = fileURLToPath(DEFAULT_CONTRACT_URL);
+  const summary = loadLegacyHandoffContract(contractPath);
+  cachedStableNamespaces = Object.freeze([...summary.stableNamespaces]);
+  return cachedStableNamespaces;
 }

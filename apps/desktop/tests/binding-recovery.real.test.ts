@@ -101,7 +101,7 @@ it("recovers A's late 409 by looking up r2 after B drains without rebinding", as
   assert.deepEqual(requests, ["POST /A/r2 7"]);
 
   await activate("A");
-  const conflict = { ...binding, phase: "NEEDS_RESOLUTION", jobState: "NEEDS_RESOLUTION", localArtifactRetained: true };
+  const conflict = { ...binding, rowVersion: binding.rowVersion + 1, phase: "NEEDS_RESOLUTION", jobState: "NEEDS_RESOLUTION", localArtifactRetained: true };
   assert.equal(getState().outbox.entries.job.phase, "NEEDS_RESOLUTION");
   assert.deepEqual(getState().outbox.entries, { job: conflict });
   assert.deepEqual(store.loadOutbox("A"), [conflict]);
@@ -130,10 +130,10 @@ it("ignores a late lookup after A is reactivated and the newer lookup fails", as
     rmSync(root, { recursive: true, force: true });
   });
   const row = {
-    accountId: "A", outboxId: "job", phase: "BINDING", jobState: "RUNNING", uploadId: "upload",
+    accountId: "A", outboxId: "job", rowVersion: 1, phase: "BINDING", jobState: "RUNNING", uploadId: "upload",
     bindRequestId: "r2", expectedRevision: "7", localArtifactRetained: true,
   } as const;
-  runtime.shellStore.upsertOutbox(row);
+  runtime.shellStore.upsertOutbox(row, 0);
   const send = input => runtime.dispatch({ ...input, monotonicNowMs: Math.round(performance.now()) });
   const [first] = send({ type: "ACCOUNT_SWITCH", targetAccountId: "A" });
   const pending = runtime.runAccountEffect(first);

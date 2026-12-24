@@ -2,6 +2,7 @@ import { createHash, createPublicKey, sign, verify } from "node:crypto";
 import { z } from "zod";
 import {
   PrivilegedDocumentRuleSchema,
+  isPrivilegedStudioDocument,
   type PrivilegedDocumentRule,
 } from "@open-design/bridge-contract";
 
@@ -300,6 +301,32 @@ function isWithinValidityWindow(notBeforeMs: number, notAfterMs: number, wallClo
   return wallClockMs >= notBeforeMs - CLOCK_SKEW_NOT_BEFORE_GRACE_MS && wallClockMs <= notAfterMs;
 }
 
+function parseRuntimePrivilegedDocuments(
+  docs: readonly PrivilegedDocumentRule[],
+): readonly PrivilegedDocumentRule[] | null {
+  if (!Array.isArray(docs) || docs.length > 1) return null;
+  if (docs.length === 0) return [];
+  const parsed = PrivilegedDocumentRuleSchema.safeParse(docs[0]);
+  if (!parsed.success) return null;
+  if (
+    isPrivilegedStudioDocument(parsed.data.origin, "/auth", [parsed.data]) ||
+    isPrivilegedStudioDocument(parsed.data.origin, "/auth/callback", [parsed.data])
+  ) {
+    return null;
+  }
+  return [parsed.data];
+}
+
+function sanitizeBuiltInPrivilegedDocuments(
+  docs: readonly PrivilegedDocumentRule[],
+): readonly PrivilegedDocumentRule[] {
+  const valid = docs.flatMap((rule) => {
+    const parsed = PrivilegedDocumentRuleSchema.safeParse(rule);
+    return parsed.success ? [parsed.data] : [];
+  });
+  return valid.length === 1 ? valid : [];
+}
+
 function tightenPrivilegedDocuments(
   docs: readonly PrivilegedDocumentRule[],
   mdmAllowedOrigins: readonly string[] | undefined,
@@ -442,8 +469,14 @@ export function evaluatePolicyCore(input: PolicyEvaluationInput): PolicySnapshot
     candidateConfig !== null &&
     candidateConfig.privilegedDocuments.every((rule) => builtInOrigins.has(rule.origin));
 
+  const parsedRuntimeDocs =
+    candidateConfig !== null
+      ? parseRuntimePrivilegedDocuments(candidateConfig.privilegedDocuments)
+      : null;
+
   const configValid =
     candidateConfig !== null &&
+    parsedRuntimeDocs !== null &&
     configOriginsWithinBuiltIn &&
     candidateConfig.sequence >= configFloor &&
     isWithinValidityWindow(candidateConfig.notBeforeMs, candidateConfig.notAfterMs, wallClockMs);
@@ -456,7 +489,9 @@ export function evaluatePolicyCore(input: PolicyEvaluationInput): PolicySnapshot
   // Atomic pair semantics: both config and releases must validate together, else fall back cleanly to built-in.
   const pairValid = configValid && releasesValid;
 
-  const baseDocs = pairValid ? candidateConfig.privilegedDocuments : builtInDefaults.privilegedDocuments;
+  const baseDocs = pairValid
+    ? parsedRuntimeDocs
+    : sanitizeBuiltInPrivilegedDocuments(builtInDefaults.privilegedDocuments);
   const privilegedDocuments = tightenPrivilegedDocuments(baseDocs, mdm?.allowedOrigins);
 
   const disableHardwareAcceleration =

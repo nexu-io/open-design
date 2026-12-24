@@ -197,10 +197,11 @@ for (const rejectedStart of [false, true]) {
     const start = job("START");
     if (!rejectedStart) await runtime.runAccountEffect(start);
     const pending = rejectedStart ? start : job("VERIFIED_ON_DISK");
-    const saved = { ...start.entry, phase: "VERIFIED_ON_DISK" };
-    runtime.shellStore.upsertOutbox(saved);
-    const advanced = { ...saved, phase: "UPLOADING", uploadId: "upload" };
-    runtime.shellStore.upsertOutbox(advanced);
+    const prior = rejectedStart ? 0 : start.entry.rowVersion;
+    const saved = { ...start.entry, rowVersion: prior + 1, phase: "VERIFIED_ON_DISK" };
+    runtime.shellStore.upsertOutbox(saved, prior);
+    const advanced = { ...saved, rowVersion: saved.rowVersion + 1, phase: "UPLOADING", uploadId: "upload" };
+    runtime.shellStore.upsertOutbox(advanced, saved.rowVersion);
     if (rejectedStart) await assert.rejects(runtime.runAccountEffect(pending), { reloadedOutbox: advanced });
     else await runtime.runAccountEffect(pending);
     assert.deepEqual(runtime.getState().outbox.entries.job, advanced);
@@ -228,9 +229,9 @@ it("does not publish a rejected write from the previous account after revocation
   const [start] = send({ type: "OUTBOX_EVENT", outboxId: "job", event: {
     kind: "START", accountId: "A", bindRequestId: "r1", expectedRevision: "1",
   } });
-  runtime.shellStore.upsertOutbox({ ...start.entry, phase: "VERIFIED_ON_DISK" });
+  runtime.shellStore.upsertOutbox({ ...start.entry, phase: "VERIFIED_ON_DISK" }, 0);
   const pending = runtime.runAccountEffect(start);
   send({ type: "ACCOUNT_SWITCH", targetAccountId: "B" });
-  await assert.rejects(pending, /committed outbox progress/);
+  await assert.rejects(pending, /Stale outbox request cannot overwrite committed progress/);
   assert.deepEqual(runtime.getState().outbox.entries, {});
 });

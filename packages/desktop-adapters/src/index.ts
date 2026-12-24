@@ -65,4 +65,21 @@ export type { EffectiveUpdateArchResult } from "./updater/index.js";
 export { loadLegacyHandoffContract } from "./legacy/index.js";
 export type { LegacyHandoffContractSummary } from "./legacy/index.js";
 
+export {
+  openLegacy027,
+  verifyOffline,
+  writeOfflinePackageAtomic,
+} from "./legacy/offline.js";
+export type { LegacyView, OfflinePackage } from "./legacy/offline.js";
+
+export { LegacyAdapterError } from "./storage/legacy-catalog.js";
+export type {
+  LegacyErrorCode,
+  LegacyProject,
+  SkippedLegacyProject,
+  SkippedLegacyReason,
+} from "./storage/legacy-catalog.js";
+
 export { TelemetryGate } from "./telemetry/index.js";
+export { exportDiagnosticBundle } from "./telemetry/diagnostics.js";
+export type { ExportDiagnosticBundleOptions } from "./telemetry/diagnostics.js";

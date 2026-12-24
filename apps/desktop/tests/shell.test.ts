@@ -21,6 +21,7 @@ describe("@open-design/desktop-shell", () => {
     assert.equal(report.distributionId, "opendesign-unified");
     assert.equal(report.hostInfoOk, true);
     assert.equal(report.legacyContractVersion, "0.27.4");
+    assert.equal(report.legacyOfflineExportOk, true);
     assert.equal(report.sqliteJournalMode, "wal");
   });
 });

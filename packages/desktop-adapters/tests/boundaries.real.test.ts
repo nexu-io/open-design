@@ -108,19 +108,19 @@ it("updates outbox bind_request_id on conflict and blocks cross-account overwrit
   using dir = temp();
   const store = HardenedSqliteStore.open(join(dir.path,"outbox"));
   try {
-    const base = {outboxId:"ob_1",accountId:"acc_1",phase:"EXECUTING" as const,jobState:"RUNNING" as const,
+    const base = {outboxId:"ob_1",rowVersion:1,accountId:"acc_1",phase:"EXECUTING" as const,jobState:"RUNNING" as const,
       uploadId:null,bindRequestId:"req_1",expectedRevision:"rev_1",localArtifactRetained:true};
-    store.upsertOutbox(base, 100);
-    assert.throws(() => store.upsertOutbox({...base,bindRequestId:"req_2",expectedRevision:"rev_2"}, 150), /Unexpected bind request/);
-    store.upsertOutbox({...base,phase:"VERIFIED_ON_DISK"}, 160);
+    store.upsertOutbox(base, 0, 100);
+    assert.throws(() => store.upsertOutbox({...base,rowVersion:2,bindRequestId:"req_2",expectedRevision:"rev_2"}, 1, 150), /Unexpected bind request/);
+    store.upsertOutbox({...base,rowVersion:2,phase:"VERIFIED_ON_DISK"}, 1, 160);
     const uploaded = {...base, uploadId:"upload_1"};
-    store.upsertOutbox({...uploaded,phase:"UPLOADING"}, 170);
-    store.upsertOutbox({...uploaded,phase:"FINALIZING"}, 180);
-    store.upsertOutbox({...uploaded,phase:"BINDING"}, 190);
-    store.upsertOutbox({...uploaded,phase:"NEEDS_RESOLUTION"}, 195);
-    store.upsertOutbox({...uploaded,phase:"BINDING",bindRequestId:"req_2",expectedRevision:"rev_2"}, 200);
+    store.upsertOutbox({...uploaded,rowVersion:3,phase:"UPLOADING"}, 2, 170);
+    store.upsertOutbox({...uploaded,rowVersion:4,phase:"FINALIZING"}, 3, 180);
+    store.upsertOutbox({...uploaded,rowVersion:5,phase:"BINDING"}, 4, 190);
+    store.upsertOutbox({...uploaded,rowVersion:6,phase:"NEEDS_RESOLUTION"}, 5, 195);
+    store.upsertOutbox({...uploaded,rowVersion:7,phase:"BINDING",bindRequestId:"req_2",expectedRevision:"rev_2"}, 6, 200);
     assert.equal(store.getOutbox("ob_1")?.bindRequestId, "req_2");
-    assert.throws(()=>store.upsertOutbox({...base,accountId:"acc_2",bindRequestId:"req_3"}, 300), /cross-account/i);
+    assert.throws(()=>store.upsertOutbox({...base,rowVersion:8,accountId:"acc_2",bindRequestId:"req_3"}, 7, 300), /Outbox account mismatch/);
   } finally {store.close();}
 });
 it("parses resolved proxy directives in order and rejects scripts and invalid ports", () => {

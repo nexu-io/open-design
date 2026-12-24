@@ -23,7 +23,7 @@ export async function executeStorageEffects(
     if (effect.ordering === "serial") {
       if (effect.type === "PERSIST_OUTBOX") {
         try {
-          store.upsertOutbox(effect.entry);
+          store.upsertOutbox(effect.entry, effect.expectedRowVersion);
         } catch (error) {
           if (!(error instanceof StaleOutboxWriteError)) throw error;
           // The transaction rolled back. Return the durable row to the dispatcher

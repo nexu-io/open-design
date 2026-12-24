@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import {
   containsBinaryPayload,
   createCanonicalError,
+  isPrivilegedStudioDocument,
   type CallerPrincipal,
   type CanonicalError,
   type CapabilityDefinition,
@@ -172,104 +173,12 @@ export class ViewRateLimiter {
   }
 }
 
-const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
-const DOT_SEGMENT_RE = /(?:^|\/)\.\.?(?:\/|$)/;
-const PERCENT_ENCODING_RE = /%[0-9a-fA-F]{2}/;
-
-function normalizePathPrefix(prefix: string): string {
-  const lower = prefix.toLowerCase();
-  if (lower === "/") return "/";
-  return lower.endsWith("/") ? lower.slice(0, -1) : lower;
-}
-
-function matchesSegmentPrefix(lowerPathname: string, normalizedPrefix: string): boolean {
-  if (normalizedPrefix === "/") return lowerPathname.startsWith("/");
-  return lowerPathname === normalizedPrefix || lowerPathname.startsWith(`${normalizedPrefix}/`);
-}
-
-function isCanonicalHttpsOrigin(origin: string): boolean {
-  if (!origin.startsWith("https://")) return false;
-  const parsed = URL.parse(origin);
-  return parsed !== null && parsed.origin === origin;
-}
-
-function validateAndCollectPathForms(pathname: string): readonly string[] | null {
-  if (
-    !pathname.startsWith("/") ||
-    pathname.includes("\\") ||
-    pathname.includes("?") ||
-    pathname.includes("#") ||
-    pathname.includes("//") ||
-    CONTROL_CHAR_RE.test(pathname) ||
-    DOT_SEGMENT_RE.test(pathname)
-  ) {
-    return null;
-  }
-
-  const forms: string[] = [pathname.toLowerCase()];
-  let current = pathname;
-  for (let round = 0; round < 3; round += 1) {
-    const hasEncodedPercent =
-      round === 0 ? current.includes("%") : PERCENT_ENCODING_RE.test(current);
-    if (!hasEncodedPercent) break;
-    let decoded: string;
-    try {
-      decoded = decodeURIComponent(current);
-    } catch {
-      return null;
-    }
-    if (
-      !decoded.startsWith("/") ||
-      decoded.includes("\\") ||
-      decoded.includes("?") ||
-      decoded.includes("#") ||
-      decoded.includes("//") ||
-      CONTROL_CHAR_RE.test(decoded) ||
-      DOT_SEGMENT_RE.test(decoded)
-    ) {
-      return null;
-    }
-    if (decoded === current) break;
-    current = decoded;
-    forms.push(current.toLowerCase());
-  }
-
-  // Reject deeply nested percent-encoding smuggling attempts.
-  if (PERCENT_ENCODING_RE.test(current)) {
-    return null;
-  }
-
-  return forms;
-}
-
 export function isPrivilegedDocumentAllowed(
   origin: string,
   pathname: string,
   rules: readonly PrivilegedDocumentRule[],
 ): boolean {
-  if (!isCanonicalHttpsOrigin(origin)) {
-    return false;
-  }
-  const pathForms = validateAndCollectPathForms(pathname);
-  if (pathForms === null) {
-    return false;
-  }
-
-  for (const rule of rules) {
-    if (rule.origin !== origin) continue;
-    const normAllow = normalizePathPrefix(rule.pathPrefix);
-    const allAllowed = pathForms.every((form) => matchesSegmentPrefix(form, normAllow));
-    if (!allAllowed) continue;
-
-    const anyExcluded = rule.excludedPathPrefixes.some((prefix) => {
-      const normExcl = normalizePathPrefix(prefix);
-      return pathForms.some((form) => matchesSegmentPrefix(form, normExcl));
-    });
-    if (!anyExcluded) {
-      return true;
-    }
-  }
-  return false;
+  return isPrivilegedStudioDocument(origin, pathname, rules);
 }
 
 function principalKeyOf(caller: CallerPrincipal): string {

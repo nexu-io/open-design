@@ -32,6 +32,8 @@ export type OutboxPhase =
   | "NEEDS_RESOLUTION";
 
 export interface OutboxEntry {
+  /** Local persistence generation, independent of the cloud revision and bind key. */
+  readonly rowVersion: number;
   readonly outboxId: string;
   readonly accountId: string;
   readonly phase: OutboxPhase;
@@ -144,7 +146,7 @@ export type KernelEffect =
   | { readonly type: "DRAIN_IO"; readonly attempt: number; readonly budgetMs: number; readonly ordering: "serial" }
   | { readonly type: "STOP_PROCESSES"; readonly attempt: number; readonly budgetMs: number; readonly ordering: "serial" }
   | { readonly type: "QUIT_AND_INSTALL"; readonly attempt: number; readonly installUpdate: boolean; readonly ordering: "serial" }
-  | { readonly type: "PERSIST_OUTBOX"; readonly outboxId: string; readonly entry: OutboxEntry; readonly ordering: "serial" }
+  | { readonly type: "PERSIST_OUTBOX"; readonly expectedRowVersion: number; readonly outboxId: string; readonly entry: OutboxEntry; readonly ordering: "serial" }
   | { readonly type: "RECONCILE_AFTER_WAKE"; readonly refreshPolicy: boolean; readonly resetStaleUploads: boolean; readonly ordering: "concurrent" }
   | { readonly type: "REFRESH_RELEASES_ENVELOPE"; readonly pendingVersion: string; readonly ordering: "concurrent" };
 
