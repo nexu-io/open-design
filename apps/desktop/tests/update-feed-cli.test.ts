@@ -21,19 +21,19 @@ it("signs the copied beta bytes via stdin and refuses wrong keys and invalid win
   writeFileSync(pub, pem);
   const bytes = Buffer.from("fixture");
   const digest = createHash("sha256").update(bytes).digest("hex");
-  const version = "1.0.0-beta.999";
+  const version = "1.0.0-beta.998";
   for (const target of ["darwin-arm64", "darwin-x64", "win32-x64"]) {
     const ext = target === "win32-x64" ? ".exe" : ".zip";
     const file = join(root, "input" + ext);
     const out = join(root, target);
     writeFileSync(file, bytes);
-    function run(hours, key = privateKey) {
+    function run(hours, key = privateKey, candidate = version) {
       return spawnSync(process.execPath, [tool, "sign",
-        target, version, pub, file, hours, out + hours], {
+        target, candidate, pub, file, hours, out + hours], {
         input: key.export({ type: "pkcs8", format: "pem" }), encoding: "utf8",
       });
     }
-    for (const result of [run("0"), run("337"), run("1", generateKeyPairSync("ed25519").privateKey)]) {
+    for (const result of [run("24", privateKey, "1.0.0-beta.999"), run("0"), run("337"), run("1", generateKeyPairSync("ed25519").privateKey)]) {
       assert.equal(result.status, 1);
       assert.equal(result.stdout, "");
       assert.equal(result.stderr, "Update feed failed. Check inputs and release integrity.\n");
@@ -58,7 +58,7 @@ it("verifies a signed CLI upload through both asset redirects and rejects unexpe
   const pub = join(root, "test.pem"), file = join(root, "test.zip"), out = join(root, "upload");
   const bytes = Buffer.from("signed package fixture");
   const digest = createHash("sha256").update(bytes).digest("hex");
-  const target = "darwin-arm64", version = "1.0.0-beta.999";
+  const target = "darwin-arm64", version = "1.0.0-beta.998";
   const url = "https://github.com/nexu-io/open-design/releases/download/desktop-next-updates/";
   writeFileSync(pub, publicKey.export({ type: "spki", format: "pem" }));
   writeFileSync(file, bytes);
@@ -88,6 +88,7 @@ it("verifies a signed CLI upload through both asset redirects and rejects unexpe
   `);
   const verify = (expected, sha) => promisify(execFile)(process.execPath,
     ["--import", preload, tool, "verify", target, expected, pub, url, sha], { timeout: 15000 });
+  await assert.rejects(verify("1.0.0-beta.999", digest), { code: 1 });
   await assert.rejects(verify(version, "invalid"), { code: 1 });
   assert.equal(requests, 0);
   await assert.rejects(verify("1.0.0-beta.2", digest), { code: 1 });
