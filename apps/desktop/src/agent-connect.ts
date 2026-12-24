@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { args, codexStatus, findAgent, runAgent, type Command } from "./agent-cli.js";
 import { claudeStatus, configuration, connectedConfig, endpoint, readConfig, reconcileClaude, type Agent } from "./agent-config.js";
+import { attachAgentIntent } from "./agent-intent.js";
 import type { DesktopShellRuntime } from "./main.js";
 
 let busy = false;
@@ -24,13 +25,13 @@ export function attachLocalAgents(
   view.on("did-navigate", stop);
   win.once("closed", () => { stop(); view.off("did-navigate", stop); app.off("before-quit", stop); });
 
-  async function click(): Promise<void> {
+  async function click(dismiss?: () => void, onPage?: () => boolean): Promise<void> {
     const { phase, activeAccountId, hydrationId } = runtime.getState().session;
     const controller = new AbortController();
     const { signal } = controller;
     function current(): boolean {
       const { session, boot, quit } = runtime.getState();
-      return !signal.aborted && !win.isDestroyed() && win.isEnabled() && ready() && !boot.safeModeActive &&
+      return !signal.aborted && (!onPage || onPage()) && !win.isDestroyed() && win.isEnabled() && ready() && !boot.safeModeActive &&
         quit.phase === "Idle" && session.phase !== "Draining" && session.phase === phase &&
         session.activeAccountId === activeAccountId && session.hydrationId === hydrationId;
     }
@@ -46,6 +47,7 @@ export function attachLocalAgents(
         title, message, detail, buttons, noLink: true, defaultId: 0, cancelId: 0, signal,
       });
       prompting = false;
+      if (response === 0 && buttons[0] === cancel && !signal.aborted) dismiss?.();
       return current() ? response : 0;
     }
     const account = zh ? "配置对这台电脑的当前系统用户生效，与桌面账号无关。登录的是你在浏览器里选的账号。" :
@@ -141,5 +143,6 @@ export function attachLocalAgents(
       active = undefined;
     }
   }
-  return [{ label: title, click }];
+  attachAgentIntent(win, runtime, ready, click);
+  return [{ label: title, click: () => click() }];
 }
