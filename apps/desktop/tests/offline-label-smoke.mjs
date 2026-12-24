@@ -1,0 +1,53 @@
+// Exercise the packaged label handler with real windows and a controlled late CSS rejection.
+import { app, BrowserWindow, dialog } from "electron";
+import assert from "node:assert/strict";
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { setTimeout as delay } from "node:timers/promises";
+import { bootstrapDesktopShell } from "../dist/main.js";
+import { displayName, internalName } from "../dist/next-identity.js";
+import { guardClose } from "../dist/close.js";
+
+const root = process.env.OD_SMOKE_ROOT;
+app.setPath("appData", root);
+app.setName(internalName);
+mkdirSync(join(root, "dist"));
+copyFileSync(new URL("../../../packaging/internal/internal.mjs", import.meta.url), join(root, "internal.mjs"));
+copyFileSync(new URL("../dist/next-identity.js", import.meta.url), join(root, "dist/next-identity.js"));
+writeFileSync(join(root, "dist/electron.js"), "");
+await import(pathToFileURL(join(root, "internal.mjs")));
+const exit = app.exit.bind(app);
+app.whenReady().then(async () => {
+  const exits = [];
+  app.exit = code => exits.push(code);
+  const runtime = bootstrapDesktopShell(root);
+  const editor = new BrowserWindow({ show: false });
+  await editor.loadURL("data:text/html,<textarea>edited</textarea>");
+  guardClose(editor, runtime, () => assert.fail("must retain editor"));
+  const late = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  const original = Object.getPrototypeOf(editor.webContents).insertCSS;
+  // Install the delay before the packaged handler captures the bound method.
+  const proto = Object.getPrototypeOf(editor.webContents);
+  proto.insertCSS = () => { started.resolve(); return late.promise; };
+  const offline = new BrowserWindow({ parent: editor, show: false });
+  proto.insertCSS = original;
+  await offline.loadURL("data:text/html,offline");
+  await started.promise;
+  offline.destroy();
+  late.reject(new Error("frame gone"));
+  await delay(100);
+  assert.deepEqual(exits, []);
+  assert.equal(editor.getTitle(), displayName);
+  await editor.webContents.executeJavaScript("document.querySelector('textarea').value='still editable';window.onbeforeunload=()=>false;true", true);
+  let prompts = 0;
+  dialog.showMessageBoxSync = () => { prompts++; return 0; };
+  editor.close();
+  await delay(250);
+  assert.equal(prompts, 1);
+  assert.equal(await editor.webContents.executeJavaScript("document.querySelector('textarea').value"), "still editable");
+  runtime.appScope.dispose();
+  console.log("PASS late offline panel label does not exit the editor");
+  exit(0);
+}).catch(error => { console.error(error); exit(1); });

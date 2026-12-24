@@ -17,7 +17,7 @@ app.whenReady().then(async () => {
   let approvals = 0, prompts = 0;
   guardClose(win, runtime, until => {
     assert.ok(until > performance.now());
-    approvals++;
+    approvals++; win.destroy();
   });
   await view.loadURL("data:text/html,<textarea>edited</textarea>");
   const originalUrl = view.getURL();
@@ -37,9 +37,10 @@ app.whenReady().then(async () => {
     view.forcefullyCrashRenderer();
     await gone;
     assert.ok(view.isCrashed());
-  } else if (mode === "frame") {
+  } else if (mode === "frame" || mode === "dirty-frame") {
     await view.loadURL("data:text/html,<iframe></iframe>");
     assert.equal(view.mainFrame.frames.length, 1);
+    if (mode === "dirty-frame") await view.mainFrame.frames[0].executeJavaScript("window.onbeforeunload = () => false; true", true);
   } else if (mode === "empty") {
     await view.executeJavaScript("window.onbeforeunload = () => ''; true", true);
   } else if (mode === "prevent") {
@@ -65,18 +66,18 @@ app.whenReady().then(async () => {
     if (mode === "human") Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5100);
     return 1;
   };
-  if (["clean", "frame"].includes(mode) && view.isLoadingMainFrame()) await once(view, "did-stop-loading");
+  if (["clean", "frame", "dirty-frame"].includes(mode) && view.isLoadingMainFrame()) await once(view, "did-stop-loading");
   if (mode === "clean") assert.equal(view.isLoadingMainFrame(), false);
   win.close();
   const wait = mode.startsWith("slow") ? Number(mode.slice(4)) + 250 : 250;
   await delay(wait);
-  if (mode === "clean") {
+  if (mode === "clean" || mode === "frame") {
     assert.equal(prompts, 0, "clean page must close without prompting");
     assert.equal(approvals, 1);
     assert.ok(win.isDestroyed());
     assert.equal(runtime.getState().quit.phase, "FlushDrafts");
     runtime.appScope.dispose();
-    console.log("PASS close consent clean", prompts);
+    console.log("PASS close consent", mode, prompts);
     return app.exit(0);
   }
   assert.equal(prompts, 1, mode + " must offer cancellation");
@@ -90,6 +91,8 @@ app.whenReady().then(async () => {
     assert.equal(await view.executeJavaScript("document.querySelector('textarea').value"), "edited");
   }
   app.quit();
+  assert.equal(prompts, 1, "before-quit must return before opening a dialog");
+  assert.ok(!win.isDestroyed());
   await delay(wait);
   assert.equal(prompts, 2);
   assert.equal(approvals, 1, mode + " must honor discard");

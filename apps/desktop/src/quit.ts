@@ -1,6 +1,6 @@
 import { guardClose } from "./close.js";
 import { completeStage, flushDeadline, flushStore } from "./shutdown.js";
-import { app, powerMonitor, type BrowserWindow, type UtilityProcess } from "electron";
+import { app, dialog, powerMonitor, type BrowserWindow, type UtilityProcess } from "electron";
 import { fireAndLog } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
 import type { Downloads } from "./downloads.js";
@@ -48,7 +48,10 @@ export function stopChild(child: UtilityProcess, graceMs: number, expedite?: Abo
   });
 }
 
-export function attachQuit(win: BrowserWindow, runtime: DesktopShellRuntime, downloads: Downloads): void {
+export function attachQuit(
+  win: BrowserWindow, runtime: DesktopShellRuntime, downloads: Downloads,
+  login?: { settle(): Promise<void>; resume(): void },
+): void {
   const view = win.webContents;
   const profile = view.session;
   const { dispatch, getState } = runtime;
@@ -75,9 +78,9 @@ export function attachQuit(win: BrowserWindow, runtime: DesktopShellRuntime, dow
   }
 
   let flushUntil = 0;
-  guardClose(win, runtime, until => { flushUntil = until; });
+  guardClose(win, runtime, until => { flushUntil = until; begin(false); }, login?.resume);
 
-  function begin(system: boolean): void {
+  function begin(system: boolean, discard = false): void {
     if (getState().quit.phase === "Terminated") return;
     if (system && fast) return;
     if (system || !closing) {
@@ -93,19 +96,49 @@ export function attachQuit(win: BrowserWindow, runtime: DesktopShellRuntime, dow
     }
     if (closing) return;
     closing = downloads.closing = true;
-    fireAndLog(shutdown().catch(() => app.exit(1)), "shutdown");
+    fireAndLog(shutdown(discard).catch(() => app.exit(1)), "shutdown");
   }
   win.on("query-session-end", () => begin(true));
   win.on("session-end", () => begin(true));
-  powerMonitor.on("shutdown", (event?: Electron.Event) => { event?.preventDefault(); begin(true); });
-  app.on("window-all-closed", () => app.quit());
-  app.on("will-quit", event => {
+  function systemQuit(event?: Electron.Event): void { event?.preventDefault(); begin(true); }
+  function allClosed(): void {
+    if (!closing) setImmediate(() => app.quit());
+  }
+  function willQuit(event: Electron.Event): void {
     if (getState().quit.phase === "Terminated") return;
     event.preventDefault();
     begin(false);
+  }
+  powerMonitor.on("shutdown", systemQuit);
+  app.on("window-all-closed", allClosed);
+  app.on("will-quit", willQuit);
+  win.once("closed", () => {
+    if (closing) return;
+    powerMonitor.off("shutdown", systemQuit);
+    app.off("window-all-closed", allClosed);
+    app.off("will-quit", willQuit);
   });
 
-  async function shutdown(): Promise<void> {
+  function failed(attempt: number): void {
+    clearTimeout(deadline);
+    expires = Infinity;
+    dispatch({ type: "QUIT_FLUSH_FAILED", attempt, monotonicNowMs: now() });
+    win.setEnabled(true);
+    const zh = app.getLocale().startsWith("zh");
+    let choice = 0;
+    try {
+      choice = dialog.showMessageBoxSync(win, {
+        type: "none", defaultId: 0, cancelId: 0,
+        message: zh ? "无法保存本地数据。退出可能会丢失更改。" : "Local data could not be saved. Quitting may lose changes.",
+        buttons: zh ? ["继续编辑", "重试", "放弃更改并退出"] : ["Keep editing", "Retry", "Discard and quit"],
+      });
+    } catch { /* Keep the editor open. */ }
+    closing = downloads.closing = false;
+    if (choice === 1 || choice === 2) begin(false, choice === 2);
+    else login?.resume();
+  }
+
+  async function shutdown(discard: boolean): Promise<void> {
     if (fast || getState().quit.phase === "Idle") {
       const started = now();
       const effects = dispatch({ type: "QUIT_REQUESTED", reason: fast ? "os-session-end" : "user-quit", webContentsIds: [], monotonicNowMs: started });
@@ -113,16 +146,22 @@ export function attachQuit(win: BrowserWindow, runtime: DesktopShellRuntime, dow
     }
     const { attempt } = getState().quit;
     let ok = true;
-    // Stop transfers immediately so a stalled cookie store cannot delay cleanup.
+    const interactive = !fast && !view.isDestroyed();
+    if (interactive) win.setEnabled(false);
+    if (!discard) {
+      if (login && !await within(login.settle(), flushUntil - now())) ok = false;
+      try { profile.flushStorageData(); } catch { ok = false; }
+      if (flushStore(runtime, Math.min(flushUntil, expires - 150)) !== "complete") ok = false;
+      if (interactive && ok && !await within(Promise.resolve().then(() => profile.cookies.flushStore()), flushUntil - now())) ok = false;
+    }
+    if (!discard && !ok && interactive && !fast) return failed(attempt);
+    const drain = completeStage(runtime, attempt, "flush-drafts").find(effect => effect.type === "DRAIN_IO");
+    if (interactive && !win.isDestroyed()) win.destroy();
     const stopping = Promise.allSettled([
       ...Array.from(downloads.children, child => stopChild(child, fast ? 200 : 1500, expedite.signal)),
       downloads.pending,
     ]).then(results => { if (results.some(result => result.status === "rejected")) ok = false; });
-    try { profile.flushStorageData(); } catch { ok = false; }
-    const result = flushStore(runtime, Math.min(flushUntil, expires - 150));
-    if (result !== "complete") ok = false;
-    const drain = completeStage(runtime, attempt, "flush-drafts").find(effect => effect.type === "DRAIN_IO");
-    if (!await within(Promise.resolve().then(() => profile.cookies.flushStore()), drain?.budgetMs ?? 0)) ok = false;
+    if (!interactive && !await within(Promise.resolve().then(() => profile.cookies.flushStore()), drain?.budgetMs ?? 0)) ok = false;
     const stop = completeStage(runtime, attempt, "drain-io").find(effect => effect.type === "STOP_PROCESSES");
     if (!await within(stopping, stop?.budgetMs ?? 0)) ok = false;
     completeStage(runtime, attempt, "stop-processes");

@@ -1,0 +1,277 @@
+name: Beta signing rehearsal
+run-name: OpenDesign rehearsal — review ${{ github.sha }} — attempt ${{ github.run_attempt }}
+on:
+  push:
+    branches: [next-beta-rehearsal]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: next-beta-signing
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    if: github.repository == 'nexu-io/open-design' && github.event_name == 'push' && !github.event.deleted && github.ref == 'refs/heads/next-beta-rehearsal'
+    outputs:
+      platform: ${{ steps.select.outputs.platform }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Require ephemeral GitHub runner
+        shell: bash
+        run: test "$RUNNER_ENVIRONMENT" = github-hosted
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require first attempt and reviewed next history
+        shell: bash
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = 1 || { echo "::error::Reruns cannot reuse signing approval"; exit 1; }
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/next || { echo "::error::Commit missing from origin/next"; exit 1; }
+      - name: Check only the selected protected environment
+        id: select
+        shell: bash
+        env:
+          REQUEST: ${{ vars.NEXT_BETA_REQUEST_SIGNING }}
+          GH_TOKEN: ${{ github.token }}
+        run: node packaging/rehearsal/environment.mjs preflight "$REQUEST"
+
+  dry-run:
+    needs: preflight
+    if: needs.preflight.outputs.platform == 'none'
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - name: Require ephemeral GitHub runner
+        shell: bash
+        run: test "$RUNNER_ENVIRONMENT" = github-hosted
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require first attempt and reviewed next history
+        shell: bash
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = 1 || { echo "::error::Reruns cannot reuse signing approval"; exit 1; }
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/next || { echo "::error::Commit missing from origin/next"; exit 1; }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Stage the current beta without signing credentials
+        shell: bash
+        env:
+          OD_INTERNAL_OUT: out/rehearsal
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm run build
+          pnpm run guard -- --json
+          node packaging/internal/guard-packaging.mjs
+          node --test packaging/rehearsal/*.test.mjs
+          mkdir -p out/rehearsal
+          node packaging/internal/build.mjs win32-x64
+
+  apple:
+    needs: preflight
+    if: needs.preflight.outputs.platform == 'apple'
+    environment: next-beta-apple
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target: darwin-arm64
+          - os: macos-15-intel
+            target: darwin-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - name: Require ephemeral GitHub runner
+        shell: bash
+        run: test "$RUNNER_ENVIRONMENT" = github-hosted
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require first attempt and reviewed next history
+        shell: bash
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = 1 || { echo "::error::Reruns cannot reuse signing approval"; exit 1; }
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/next || { echo "::error::Commit missing from origin/next"; exit 1; }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Stage the current beta without signing credentials
+        shell: bash
+        env:
+          OD_INTERNAL_OUT: out/rehearsal
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm run build
+          pnpm run guard -- --json
+          node packaging/internal/guard-packaging.mjs
+          node --test packaging/rehearsal/*.test.mjs
+          mkdir -p out/rehearsal
+          node packaging/internal/build.mjs ${{ matrix.target }}
+      - name: Validate the reviewed signing identities and recipient
+        id: reviewed
+        shell: bash
+        run: |
+          node packaging/rehearsal/environment.mjs prepare apple
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            prefix=$(brew --prefix openssl@3)
+            export PATH="$prefix/bin:$PATH"
+          fi
+          openssl cms -encrypt -binary -aes-256-gcm -keyid -outform DER -in .node-version \
+            -out out/rehearsal/probe.cms -recip out/rehearsal/recipient.pem -keyopt rsa_padding_mode:oaep
+          node packaging/rehearsal/label.mjs
+      - name: Reserve a private Mac session name
+        id: mac
+        if: runner.os == 'macOS'
+        run: echo "session=od-mac-$(openssl rand -hex 16)" >> "$GITHUB_OUTPUT"
+      - name: Developer ID, notarization and Gatekeeper
+        if: runner.os == 'macOS'
+        env:
+          MAC_SESSION: ${{ steps.mac.outputs.session }}
+          APPLE_SIGNING_CERTIFICATE_BASE64: ${{ secrets.APPLE_SIGNING_CERTIFICATE_BASE64 }}
+          APPLE_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_SIGNING_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ steps.reviewed.outputs.team }}
+        run: node packaging/rehearsal/mac.mjs
+      - name: Remove temporary Apple credentials
+        if: always() && runner.os == 'macOS' && steps.mac.outputs.session != ''
+        env:
+          MAC_SESSION: ${{ steps.mac.outputs.session }}
+        run: node packaging/rehearsal/mac.mjs cleanup
+      # Actions artifacts in this public repository are readable outside the team.
+      - name: Seal for the approved internal recipient
+        shell: bash
+        env:
+          PACKAGE: out/rehearsal/OpenDesign.zip
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            prefix=$(brew --prefix openssl@3)
+            export PATH="$prefix/bin:$PATH"
+          fi
+          node packaging/rehearsal/environment.mjs check-recipient apple
+          openssl cms -encrypt -binary -aes-256-gcm -keyid -outform DER -in "$PACKAGE" \
+            -out "$PACKAGE.cms" -recip out/rehearsal/recipient.pem -keyopt rsa_padding_mode:oaep
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: OpenDesign-rehearsal-${{ matrix.target }}
+          path: out/rehearsal/OpenDesign.zip.cms
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  windows:
+    needs: preflight
+    if: needs.preflight.outputs.platform == 'windows'
+    environment: next-beta-certum
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - name: Require ephemeral GitHub runner
+        shell: bash
+        run: test "$RUNNER_ENVIRONMENT" = github-hosted
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require first attempt and reviewed next history
+        shell: bash
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = 1 || { echo "::error::Reruns cannot reuse signing approval"; exit 1; }
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/next || { echo "::error::Commit missing from origin/next"; exit 1; }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Stage the current beta without signing credentials
+        shell: bash
+        env:
+          OD_INTERNAL_OUT: out/rehearsal
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm run build
+          pnpm run guard -- --json
+          node packaging/internal/guard-packaging.mjs
+          node --test packaging/rehearsal/*.test.mjs
+          mkdir -p out/rehearsal
+          node packaging/internal/build.mjs win32-x64
+      - name: Validate the reviewed signing identities and recipient
+        id: reviewed
+        shell: bash
+        run: |
+          node packaging/rehearsal/environment.mjs prepare windows
+          openssl cms -encrypt -binary -aes-256-gcm -keyid -outform DER -in .node-version \
+            -out out/rehearsal/probe.cms -recip out/rehearsal/recipient.pem -keyopt rsa_padding_mode:oaep
+          node packaging/rehearsal/label.mjs
+      - name: Prepare pinned ssign and private session
+        if: runner.os == 'Windows'
+        id: tools
+        env:
+          WINDOWS_SIGNER: ssign
+          WINDOWS_PUBLISHER: ${{ steps.reviewed.outputs.publisher }}
+        run: ./packaging/rehearsal/setup.ps1
+      - name: Compile NSIS before Certum login
+        if: runner.os == 'Windows'
+        env:
+          COMPILER: ${{ steps.tools.outputs.compiler }}
+        run: node packaging/rehearsal/windows.mjs prepare
+      - name: Sign Windows payload and both NSIS executables
+        if: runner.os == 'Windows'
+        env:
+          CERTUM_EMAIL: ${{ secrets.NEXT_BETA_CERTUM_EMAIL }}
+          CERTUM_OTP: ${{ secrets.NEXT_BETA_CERTUM_OTP }}
+          SESSION: ${{ steps.tools.outputs.session }}
+          SIGNTOOL: ${{ steps.tools.outputs.signTool }}
+        run: node packaging/rehearsal/windows.mjs sign
+      - name: Remove private session
+        shell: pwsh
+        if: always() && runner.os == 'Windows' && steps.tools.outputs.session != ''
+        env:
+          SESSION: ${{ steps.tools.outputs.session }}
+        run: |
+          if ($env:SESSION -cnotmatch '^od-sign-[a-f0-9]{32}$') { throw 'Invalid session' }
+          Remove-Item -LiteralPath (Join-Path $env:RUNNER_TEMP $env:SESSION) -Recurse -Force -ErrorAction Stop
+      - name: Verify actual installation and uninstall
+        if: runner.os == 'Windows'
+        env:
+          WINDOWS_PUBLISHER: ${{ steps.reviewed.outputs.publisher }}
+          SIGNTOOL: ${{ steps.tools.outputs.signTool }}
+        run: ./packaging/rehearsal/verify.ps1
+      # Actions artifacts in this public repository are readable outside the team.
+      - name: Seal for the approved internal recipient
+        shell: bash
+        env:
+          PACKAGE: out/rehearsal/installer/OpenDesign-Setup.exe
+        run: |
+          node packaging/rehearsal/environment.mjs check-recipient windows
+          openssl cms -encrypt -binary -aes-256-gcm -keyid -outform DER -in "$PACKAGE" \
+            -out "$PACKAGE.cms" -recip out/rehearsal/recipient.pem -keyopt rsa_padding_mode:oaep
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: OpenDesign-rehearsal-win32-x64
+          path: out/rehearsal/installer/OpenDesign-Setup.exe.cms
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1

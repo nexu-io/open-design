@@ -1,0 +1,311 @@
+// Exercise the real menu, callback server, persistent Chromium sessions and window lifecycle.
+// Local browser and Studio substitutes, dialog choices and controlled storage delays or failures.
+import { app, BrowserWindow, dialog, Menu, shell } from "electron";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { deriveAccountKey } from "@open-design/desktop-adapters";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { armStartup } from "../dist/startup.js";
+import { get } from "node:http";
+import { once } from "node:events";
+import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+
+const mode = process.argv.at(-1);
+const pending = mode === "pending" || mode === "resume";
+const studio = "https://open-design.ai/studio/";
+const root = process.env.OD_SMOKE_ROOT;
+app.setPath("userData", root);
+app.commandLine.appendSwitch("lang", "en-US");
+const safe = mode === "safe-switch" || mode === "cold-safe";
+const data = join(root, "unified-v1");
+const cold = mode.startsWith("cold-");
+const ownerQuit = mode === "owner-quit";
+const coldChoice = Promise.withResolvers();
+const targets = [], routed = [];
+if (cold) process.argv.push("od://studio/project/cold");
+if (ownerQuit || (cold && mode !== "cold-guest")) {
+  mkdirSync(data, { recursive: true });
+  writeFileSync(join(data, "studio-profiles.json"), JSON.stringify({
+    minReaderVersion: 1, writerVersion: 1,
+    data: { guest: randomUUID(), owner: deriveAccountKey("A"), active: ownerQuit ? null : "A" },
+  }));
+}
+if (ownerQuit) armStartup(data, app.getVersion());
+if (safe) for (let i = 0; i < 3; i++) armStartup(data, app.getVersion());
+const exit = app.exit.bind(app);
+const pages = [];
+let readyPage = Promise.withResolvers();
+const decision = Promise.withResolvers();
+setTimeout(() => {
+  console.error("Timed out waiting for", mode === "kill-before-commit" ? "SIGKILL before cookie commit" : mode);
+  exit(1);
+}, 20000);
+app.on("browser-window-created", (_, win) => {
+  if (ownerQuit) {
+    // Hold the recovery navigation until quit destroys its frame.
+    win.loadURL = async url => {
+      assert.match(decodeURIComponent(url), /Sign-in incomplete/);
+      const closed = once(win, "closed");
+      setImmediate(() => app.quit());
+      await closed;
+      throw Object.assign(Error("ERR_ABORTED"), { errno: -3 });
+    };
+    return;
+  }
+  if (cold) {
+    const load = win.loadURL.bind(win);
+    win.loadURL = async url => {
+      if (url.startsWith(studio)) routed.push(url);
+      else await load(url);
+    };
+  }
+  win.webContents.on("did-finish-load", () => {
+    const url = win.webContents.getURL();
+    if (!url.startsWith("data:") || !decodeURIComponent(url).includes("<a href=")) return;
+    pages.push(decodeURIComponent(url));
+    readyPage.resolve(win);
+  });
+});
+const committing = Promise.withResolvers(), release = Promise.withResolvers();
+const launched = Promise.withResolvers();
+const commits = [], notices = [];
+let account = "A", prompts = 0, launches = 0, discard = false;
+app.on("session-created", profile => {
+  profile.webRequest.onBeforeRequest({ urls: ["https://*/*", "http://*/*"] }, (_, done) => done({ cancel: true }));
+  const set = profile.cookies.set.bind(profile.cookies);
+  if (profile.storagePath) {
+    profile.cookies.set = async cookie => {
+      commits.push(account);
+      if (mode === "kill-before-commit") {
+        writeFileSync(join(root, "before-commit"), "guest");
+        process.kill(process.pid, "SIGKILL");
+      }
+      if (pending) { committing.resolve(); await release.promise; }
+      return set(cookie);
+    };
+  }
+  profile.fetch = async url => {
+    if (mode === "failure" && launches === 1) return new Response(null, { status: 502 });
+    if (url.endsWith("/exchange")) {
+      await set({ url: studio, name: "om_session", value: "test-" + account, httpOnly: true, secure: true, path: "/studio" });
+      return Response.json({ ok: true, user: { id: account }, workspaceId: "workspace" });
+    }
+    assert.equal(url, studio + "auth/me");
+    return Response.json({ authenticated: true, user: { id: account }, activeWorkspaceId: "workspace" });
+  };
+});
+function callback(url) {
+  return new Promise((resolve, reject) => {
+    get(url, { headers: { "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" } }, res => {
+      res.resume();
+      resolve(res.statusCode);
+    }).on("error", reject);
+  });
+}
+shell.openExternal = async raw => {
+  launches++;
+  const start = new URL(raw);
+  assert.equal(start.origin + start.pathname, studio + "auth/desktop/start");
+  const target = new URL(start.searchParams.get("redirect_uri"));
+  target.searchParams.set("code", "test");
+  target.searchParams.set("state", start.searchParams.get("state"));
+  launched.resolve(target);
+  if (mode === "callback" || (["blank", "timeout"].includes(mode) && launches === 1)) return;
+  assert.equal(await callback(target), 200);
+};
+if (mode === "timeout") {
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  AbortSignal.timeout = ms => timeout(ms === 300000 ? 100 : ms);
+}
+dialog.showErrorBox = () => notices.push("no retry");
+dialog.showMessageBox = async (_, options) => {
+  if (cold && options.detail) {
+    targets.push(options.detail);
+    return coldChoice.promise;
+  }
+  if (safe) {
+    assert.equal(_, current());
+    notices.push(options.message);
+    return { response: 0 };
+  }
+  notices.push(options.message);
+  assert.match(options.buttons.join(" "), /Retry|重试/);
+  return { response: options.buttons.findIndex(label => /Retry|重试/.test(label)) };
+};
+dialog.showMessageBoxSync = () => { prompts++; decision.resolve(); return Number(discard); };
+const current = () => BrowserWindow.getAllWindows()[0];
+function login() {
+  readyPage = Promise.withResolvers();
+  Menu.getApplicationMenu().items[0].submenu.items.find(item => item.label === "Sign in with browser").click();
+}
+async function editor() {
+  const win = current();
+  await win.loadFile(fileURLToPath(new URL("./editor-fixture.html", import.meta.url)));
+  await win.webContents.executeJavaScript("ready.then(() => true)");
+  return win;
+}
+const read = win => win.webContents.executeJavaScript("[localStorage.draft, field.value]");
+async function write(win, text) {
+  await win.webContents.executeJavaScript(`ready.then(db => new Promise(resolve => {
+    localStorage.draft = field.value = ${JSON.stringify(text)};
+    const tx = db.transaction("drafts", "readwrite");
+    tx.oncomplete = () => resolve(true);
+    tx.objectStore("drafts").put(field.value, "current");
+  }))`);
+}
+const initial = once(app, "browser-window-created");
+await import("../dist/electron.js");
+async function check() {
+  const [, first] = await initial;
+  if (ownerQuit) {
+    discard = true;
+    app.once("quit", (_, code) => {
+      const count = JSON.parse(readFileSync(join(data, "boot-sentinel.json"))).data.crashes;
+      console.log("owner quit", code, "history", count);
+      assert.equal(code, 0);
+      assert.equal(count, 1);
+      console.log("PASS owner recovery quit before paint");
+    });
+    return;
+  }
+  assert.equal(await readyPage.promise, first);
+  if (cold) {
+    const target = studio + "project/cold";
+    assert.deepEqual(targets, safe ? [] : [target]);
+    if (safe) assert.match(pages[0], /Safe mode/);
+    if (mode === "cold-switch") {
+      account = "B";
+      login();
+      assert.notEqual(await readyPage.promise, first);
+      assert.deepEqual(commits, ["B"]);
+      assert.ok(first.isDestroyed());
+    }
+    coldChoice.resolve({ response: 1 });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(routed, safe || mode === "cold-switch" ? [] : [target]);
+    console.log("PASS startup link", mode);
+    return exit(0);
+  }
+  await editor();
+  if (mode === "restart") {
+    assert.deepEqual(await read(first), ["A only", "A only"]);
+    console.log("PASS last account restored");
+    return exit(0);
+  }
+  if (mode === "restart-guest") {
+    assert.equal(JSON.parse(readFileSync(join(data, "studio-profiles.json"))).data.owner, null);
+    assert.deepEqual(await read(first), ["guest", "guest"]);
+    account = "B";
+    login();
+    await readyPage.promise;
+    assert.deepEqual(await read(await editor()), ["guest", "guest"]);
+    assert.deepEqual(commits, ["B"]);
+    console.log("PASS B inherits guest draft after killed A commit");
+    return exit(0);
+  }
+  await write(first, "guest");
+  if (mode === "kill-before-commit") first.webContents.session.flushStorageData();
+  await first.webContents.executeJavaScript("sessionStorage.pendingIntent = \"guest draft\"");
+  if (mode === "callback") await first.webContents.executeJavaScript("window.onbeforeunload = () => { const end = performance.now() + 600; while(performance.now() < end){}; return false; }; true", true);
+  login();
+  // Only the cookie hook may end this scenario. Never edit the guest page again.
+  if (mode === "kill-before-commit") return;
+  if (mode === "callback" || pending) {
+    const target = await launched.promise;
+    if (pending) await committing.promise;
+    const quit = Promise.withResolvers();
+    app.exit = code => quit.resolve(code);
+    app.on("quit", () => quit.resolve(0));
+    const original = app.quit.bind(app);
+    app.quit = () => quit.resolve(0);
+    if (mode === "resume") {
+      first.webContents.session.flushStorageData = () => { throw new Error("disk unavailable"); };
+    }
+    discard = mode !== "resume";
+    const locked = Promise.withResolvers();
+    if (pending) {
+      const enable = first.setEnabled.bind(first);
+      first.setEnabled = enabled => {
+        enable(enabled);
+        if (!enabled) locked.resolve();
+      };
+    }
+    original();
+    if (mode === "callback") await callback(target).catch(() => {});
+    if (pending) {
+      await locked.promise;
+      // Keep the write pending long enough to expose premature teardown or resume.
+      await delay(250);
+      assert.ok(!first.isDestroyed(), "quit must wait for the cookie write");
+      assert.equal(first.isEnabled(), false, "prevent new edits during the final flush");
+      release.resolve();
+    }
+    if (mode === "resume") {
+      assert.equal(await readyPage.promise, first);
+      assert.equal(prompts, 1);
+      assert.equal(await first.webContents.executeJavaScript("document.querySelector('a')?.href"), studio,
+        "keeping the editor after a failed quit should resume the committed sign-in");
+    } else {
+      assert.equal(await quit.promise, 0);
+      if (mode === "callback") assert.deepEqual(commits, []);
+    }
+  } else if (["failure", "timeout", "blank"].includes(mode)) {
+    assert.equal(await readyPage.promise, first);
+    assert.equal(notices.length, 1);
+    assert.match(notices[0], mode === "timeout" ? /timed out|超时/i : /502/);
+    assert.equal(launches, 2);
+    assert.deepEqual(commits, ["A"]);
+  } else {
+    assert.equal(await readyPage.promise, first);
+    const a = await editor();
+    assert.deepEqual(await read(a), ["guest", "guest"]);
+    assert.equal(await a.webContents.executeJavaScript("sessionStorage.pendingIntent"), "guest draft");
+    await write(a, "A only");
+    const profile = a.webContents.session;
+    account = "B";
+    if (mode === "cancel") await a.webContents.executeJavaScript("window.onbeforeunload = () => false; true", true);
+    login();
+    if (mode === "cancel") {
+      await decision.promise;
+      // A rejected switch must stay cancelled after the dialog returns.
+      await delay(650);
+      assert.deepEqual(commits, ["A"]);
+      assert.equal(prompts, 1);
+      assert.equal(current(), a);
+      assert.deepEqual(await read(a), ["A only", "A only"]);
+      assert.equal((await profile.cookies.get({ url: studio, name: "om_session" }))[0].value, "test-A");
+    } else {
+      assert.notEqual(await readyPage.promise, a);
+      const b = await editor();
+      assert.deepEqual(await read(b), [undefined, ""]);
+      assert.notEqual(b.webContents.session, profile);
+      await write(b, "B only");
+      if (safe) {
+        const items = Menu.getApplicationMenu().items[0].submenu.items;
+        items.find(item => item.label === "Check for updates").click();
+        assert.match(notices.at(-1), /do not update automatically/);
+        assert.ok(items.some(item => item.label === "Export diagnostics"));
+        assert.ok(items.some(item => item.label === "View or export legacy data"));
+        assert.deepEqual(await read(b), ["B only", "B only"]);
+      }
+      account = "A";
+      login();
+      assert.notEqual(await readyPage.promise, b);
+      const restored = await editor();
+      assert.deepEqual(await read(restored), ["A only", "A only"]);
+      assert.equal(restored.webContents.session, profile);
+      assert.deepEqual(commits, ["A", "B", "A"]);
+      profile.flushStorageData();
+      if (safe) {
+        assert.equal(app.isHardwareAccelerationEnabled(), false);
+        assert.equal(pages.length, 4);
+        for (const page of pages) assert.match(page, /Safe mode/);
+      }
+    }
+  }
+  console.log("PASS real Studio account menu", mode);
+  exit(0);
+}
+void check().catch(error => { console.error(error); exit(1); });

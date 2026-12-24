@@ -36,6 +36,15 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
+      - name: Prepare pinned NSIS only
+        id: nsis
+        if: runner.os == 'Windows'
+        run: ./packaging/rehearsal/setup.ps1 -CompilerOnly
+      - name: Exercise the unsigned NSIS fixture without credentials
+        if: runner.os == 'Windows'
+        env:
+          COMPILER: ${{ steps.nsis.outputs.compiler }}
+        run: node packaging/rehearsal/nsis-smoke.mjs
       - name: Build, scan public outputs and logs, rehearse installation and launch
         id: verify
         shell: bash

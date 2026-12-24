@@ -261,6 +261,19 @@ assert.deepEqual(inventory(oldData), before[1]);
 rmSync(dest, { recursive: true });
 absent();
 
+// Use the same pinned Electron archive as the installer build. The account
+// fixtures must run outside the installed application and its user profile.
+const testRuntime = mkdtempSync(join(tmpdir(), 'account-electron-'));
+try {
+  const zip = join(out, 'runtime', 'electron.zip');
+  if (mac) execFileSync('ditto', ['-x', '-k', zip, testRuntime]);
+  else execFileSync('7z', ['x', zip, '-o' + testRuntime]);
+  const electron = join(testRuntime, mac ? 'Electron.app/Contents/MacOS/Electron' : 'electron.exe');
+  execFileSync(process.execPath, ['apps/desktop/tests/account-restart.mjs', electron], { timeout: 110000, stdio: 'inherit' });
+} finally {
+  rmSync(testRuntime, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+}
+
 scanTree(screenshot);
 const verified = verifiedArchive(out, expected);
 if (process.env.GITHUB_OUTPUT) {

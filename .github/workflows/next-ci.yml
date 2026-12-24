@@ -46,6 +46,12 @@ jobs:
       - name: Run unit, 5000-seed DST, and real SQLite tests
         run: pnpm test
 
+      - name: Exercise signing with fake tools only
+        run: node --test packaging/rehearsal/*.test.mjs
+      - name: Reject mismatched Windows signing identities
+        shell: pwsh
+        run: ./packaging/rehearsal/publisher.test.ps1
+
       - name: Run standalone architecture & security guard
         run: pnpm run guard -- --json
 
