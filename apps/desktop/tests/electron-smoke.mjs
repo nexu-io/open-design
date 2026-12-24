@@ -10,7 +10,7 @@ import { once } from "node:events";
 const root = process.env.OD_SMOKE_ROOT;
 assert.ok(root);
 mkdirSync(root, { recursive: true });
-app.setPath("appData", root);
+app.setPath("userData", root);
 const first = !process.argv.includes("--restart");
 app.on("ready", () => {
   const profile = session.fromPartition("persist:studio-v1");
@@ -67,7 +67,29 @@ app.once("browser-window-created", (_, win) => {
       assert.equal((await options.session.cookies.get({ url, name: "unexpected" })).length, 0);
       console.log("PASS isolated download");
     }
+    await view.loadFile(fileURLToPath(new URL("./editor-fixture.html", import.meta.url)));
+    if (first) {
+      view.debugger.attach();
+      const data = { items: [], files: [join(root, "fixture-download")], dragOperationsMask: 1 };
+      const saved = once(view, "page-title-updated");
+      for (const type of ["dragEnter", "dragOver", "drop"]) {
+        await view.debugger.sendCommand("Input.dispatchDragEvent", { type, x: 60, y: 60, data });
+      }
+      await saved;
+      view.debugger.detach();
+    }
+    assert.equal(await view.executeJavaScript('document.querySelector("textarea").value'), "test download");
+    console.log("PASS", first ? "file drop and draft save" : "draft restored");
     console.log("PASS", process.versions.electron, first ? "launch" : "restart", "offline recovery and navigation policy");
+    if (first) {
+      await view.executeJavaScript('window.onbeforeunload = () => false; true', true);
+      const veto = once(view, "will-prevent-unload");
+      win.close();
+      await veto;
+      assert.ok(!win.isDestroyed());
+      await view.executeJavaScript('window.onbeforeunload = null');
+      console.log("PASS unload veto");
+    }
     win.close();
   })().catch(error => { console.error(error); app.exit(1); });
 });

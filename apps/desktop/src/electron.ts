@@ -7,8 +7,8 @@ import { fireAndLog, sanitizeProcessArgv } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell, loadDistributionManifest } from "./main.js";
 import { attachStudio, isAuthReturn } from "./studio.js";
 
-const { protocols, appId } = loadDistributionManifest();
-const root = join(app.getPath("appData"), appId, "v1");
+const { protocols } = loadDistributionManifest();
+const root = join(app.getPath("userData"), "unified-v1");
 const profileDir = join(root, "profile");
 mkdirSync(profileDir, { recursive: true });
 app.setPath("userData", profileDir);

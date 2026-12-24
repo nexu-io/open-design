@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Offline editor fixture</title>
+<textarea aria-label="Draft" style="width:90vw;height:80vh"></textarea>
+<script>
+const field = document.querySelector("textarea");
+field.value = localStorage.getItem("draft") ?? "";
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", async e => {
+  e.preventDefault();
+  const file = e.dataTransfer.files[0];
+  field.value = await file.text();
+  localStorage.setItem("draft", field.value);
+  document.title = "saved";
+});
+</script>
