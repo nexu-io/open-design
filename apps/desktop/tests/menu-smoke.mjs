@@ -48,6 +48,7 @@ app.whenReady().then(async () => {
     return discard ? 1 : options.cancelId;
   };
   const go = async (id, path) => {
+    if (view.isLoadingMainFrame()) await once(view, "did-stop-loading");
     const loaded = once(view, "did-finish-load");
     click(id);
     await loaded;
@@ -142,14 +143,25 @@ app.whenReady().then(async () => {
   await win.loadURL(studio);
   discard = false;
   await view.executeJavaScript(`window.onbeforeunload = () => {
+    console.log("menu probe entered beforeunload");
     const until = performance.now() + 300;
     while (performance.now() < until) {}
   }; true`, true);
-  const probing = once(view, "did-start-navigation");
+  const entered = Promise.withResolvers();
+  view.on("console-message", event => {
+    if (event.message === "menu probe entered beforeunload") entered.resolve();
+  });
+  let started = false;
+  const probing = once(view, "did-start-navigation").then(([event]) => {
+    started = true;
+    return event;
+  });
   click("new");
-  const [navigation] = await probing;
-  assert.ok(navigation.url.startsWith("od-close:"));
+  await entered.promise;
+  assert.equal(started, false);
   win.close();
+  const navigation = await probing;
+  assert.ok(navigation.url.startsWith("od-close:"));
   await consent.promise;
   assert.equal(prompts, 8);
   assert.equal(view.getURL(), studio);
