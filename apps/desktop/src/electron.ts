@@ -11,6 +11,7 @@ import { bootstrapDesktopShell, loadDistributionManifest } from "./main.js";
 import { installMenu } from "./menu.js";
 import { attachWindowChrome, windowChromeOptions } from "./window-chrome.js";
 import { attachStudio } from "./studio.js";
+import { attachContextMenu, configureSpelling } from "./context-menu.js";
 
 const { protocols } = loadDistributionManifest();
 const root = join(app.getPath("userData"), "unified-v1");
@@ -19,6 +20,7 @@ mkdirSync(profileDir, { recursive: true });
 app.setPath("userData", profileDir);
 if (app.isReady()) throw Error("Session setup ran after ready");
 app.setPath("sessionData", profileDir);
+configureSpelling();
 const args = sanitizeProcessArgv(process.argv, protocols);
 if (app.isPackaged && args.rejectedFlags.length) {
   app.exit(1);
@@ -66,6 +68,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
       if (details.reason !== "clean-exit") recordStartupCrash();
     });
     const zh = app.getLocale().startsWith("zh");
+    attachContextMenu(win, zh, runtime.manifest.storageOrigins);
     installMenu(login, zh, supportMenu(win, zh, runtime));
     const open = attachStudio(win, zh, login, safeMode);
     win.once("ready-to-show", () => {
