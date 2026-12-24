@@ -3,10 +3,11 @@ const { writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
 const title = process.platform === 'darwin'
-  ? 'Open Design · internal test · 内部测试 · ad-hoc 签名，没有开发者证书、没有公证'
+  ? 'Open Design · internal test · 内部测试、未签名（仅 ad-hoc 签名，没有开发者证书、没有公证）'
   : 'Open Design · 内部测试、未签名 · internal test / unsigned';
 const smoke = process.argv.includes('--internal-install-smoke');
-app.setPath('userData', join(app.getPath('appData'), 'Open Design Internal'));
+const profile = smoke ? join(process.cwd(), 'smoke-profile') : join(app.getPath('appData'), 'Open Design Internal');
+app.setPath('userData', profile);
 if (smoke) {
   app.disableHardwareAcceleration();
   app.on('session-created', session => {
@@ -39,9 +40,15 @@ async function capture(win) {
 app.on('browser-window-created', (_event, win) => {
   win.setTitle(title);
   win.on('page-title-updated', event => event.preventDefault());
+  const label = win.webContents.insertCSS.bind(win.webContents);
   win.webContents.on('did-finish-load', () => win.setTitle(title));
-  if (smoke) win.webContents.once('did-finish-load', () => {
-    capture(win).catch(error => { console.error(error); app.exit(1); });
+  win.webContents.on('did-finish-load', () => {
+    const banner = 'body::before { content: ' + JSON.stringify(title) +
+      ' !important; position:fixed; inset:0 0 auto; z-index:2147483647; text-align:center;' +
+      ' font:600 14px/34px system-ui; background:#ffdf93; color:#241900; pointer-events:none }';
+    label(banner, { cssOrigin: 'user' }).then(() => {
+      if (smoke && win.webContents.getURL().startsWith('data:text/html')) return capture(win);
+    }).catch(error => { console.error(error); app.exit(1); });
   });
 });
 import('./dist/electron.js').catch(error => { console.error(error); app.exit(1); });

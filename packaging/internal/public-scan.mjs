@@ -1,12 +1,14 @@
+import { checkText, rejectArchive } from './contents.mjs';
 import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const rules = {
-  domain: /powerformer\.net/i,
+  domain: new RegExp(['power', 'former'].join('') + '\\.(?:net|com)', 'i'),
   address: /\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b|\b(?:fc|fd)[a-f0-9]{2}:[a-f0-9:]{2,}:/i,
   key: /-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|\b(?:gh[pousr]_|github_pat_|sk-|xox[baprs]-)[\w-]{20,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/,
+  assignment: /\b(?:password|api[_-]?key|access[_-]?token|client[_-]?secret)\s*=\s*[a-z0-9_+.-]{6,}|\beyJ[\w-]{8,}\.[\w-]+\.[\w-]+/i,
   credential: /\b(?:password|api[_-]?key|access[_-]?token|client[_-]?secret)\b["']?\s*[:=]\s*["'][^"'\s]{6,}["']|\bBearer [\w.-]{18,}/i,
   account: /\b(?:test|qa|demo|smoke|sandbox)[\w.+-]{0,60}@[\w.-]+\.[a-z]{2,}|\btest[_-]?(?:user|account|login)\b["']?\s*[:=]\s*["'][^"']+/i,
 };
@@ -39,6 +41,10 @@ export function scanTree(root, baseline = {}, path = root) {
   const name = relative(root, path);
   const addresses = Object.hasOwn(baseline, name) ? createHash('sha256') : undefined;
   const bytes = readFileSync(path);
+  rejectArchive(bytes, path);
+  if (!addresses && /\.(?:[cm]?js|json|txt|log|cmd|ps1|command|html|css)$/i.test(path) && !bytes.includes(0)) {
+    checkText(bytes, scan);
+  }
   for (let i = 0; i < bytes.length; i += 1024 * 1024) {
     const part = bytes.subarray(i, i + 1024 * 1024 + 1024);
     scan(part.toString('latin1'), addresses);

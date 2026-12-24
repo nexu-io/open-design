@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { inventory } from './inventory.mjs';
 import { scanTree } from './public-scan.mjs';
 import { signBundle } from './adhoc.mjs';
 import { checkAddition } from './check.mjs';
@@ -36,6 +38,8 @@ if (mac) renameSync(join(payload, 'Electron.app'), join(root, '..'));
 else renameSync(join(root, 'electron.exe'), join(root, 'Open Design Internal.exe'));
 const resources = join(root, mac ? 'Resources' : 'resources');
 rmSync(join(resources, 'default_app.asar'));
+if (mac) run('python3', [join(src, 'identity.py'), root, JSON.parse(readFileSync('apps/desktop/package.json')).version]);
+const allowedNative = inventory(payload, true);
 const runtime = mac
   ? join(root, 'Frameworks/Electron Framework.framework/Versions/A/Electron Framework')
   : join(root, 'Open Design Internal.exe');
@@ -44,14 +48,17 @@ scanTree(stage, baseline, runtime);
 writeFileSync(join(out, 'addresses.json'), JSON.stringify(baseline));
 const app = join(resources, 'app');
 mkdirSync(app);
-stageShell(resolve(process.argv[3] ?? '.'), app, version);
+stageShell(resolve('.'), app, version);
 copyFileSync(join(src, 'internal.cjs'), join(app, 'internal.cjs'));
 copyFileSync(join(src, mac ? 'Install.command' : 'Install.ps1'), join(stage, mac ? 'Install.command' : 'Install.ps1'));
 if (!mac) copyFileSync(join(src, 'Install.cmd'), join(stage, 'Install.cmd'));
 checkAddition(app);
 for (const file of mac ? ['Install.command'] : ['Install.cmd', 'Install.ps1']) checkAddition(join(stage, file));
 if (mac) signBundle(join(root, '..'));
+assert.deepEqual(inventory(payload, true), allowedNative);
+if (!mac) writeFileSync(join(stage, 'files.json'), JSON.stringify(inventory(payload)));
+writeFileSync(join(out, 'inventory.json'), JSON.stringify(inventory(stage)));
 const label = mac ? 'adhoc-内部测试、临时签名' : 'unsigned-内部测试、未签名';
 const archive = join(out, 'Open-Design-internal-test-' + label + '-' + target + '.zip');
 if (mac) run('ditto', ['-c', '-k', stage, archive]);
-else run('7z', ['a', '-tzip', archive, 'Install.cmd', 'Install.ps1', 'payload'], { cwd: stage });
+else run('7z', ['a', '-tzip', archive, 'Install.cmd', 'Install.ps1', 'files.json', 'payload'], { cwd: stage });

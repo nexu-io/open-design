@@ -2,13 +2,8 @@ name: next-internal
 on:
   pull_request:
     branches: [next]
-    paths:
-      - .github/workflows/next-internal.yml
-      - packaging/internal/**
-      - apps/desktop/**
-      - packages/**
-      - contracts/legacy-handoff-v1.json
-      - pnpm-lock.yaml
+  merge_group:
+    branches: [next]
   push:
     branches: [next]
 
@@ -36,15 +31,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Temporary integration for this draft only. Never ship an unrelated PR on push.
-      - name: Use pinned shell from PR 10099 until next contains the entry
-        if: github.event.pull_request.number == 10098 && hashFiles('apps/desktop/src/electron.ts') == ''
-        id: preview
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: 01bd38b4dc2290325554e6ae7d96c3298d0051bb
-          path: .tmp/shell
-          persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -52,7 +38,7 @@ jobs:
           package-manager-cache: false
       - name: Build, scan public outputs and logs, rehearse installation and launch
         shell: bash
-        run: bash packaging/internal/verify.sh ${{ matrix.target }} ${{ steps.preview.outcome == 'success' && '.tmp/shell' || '.' }}
+        run: bash packaging/internal/verify.sh ${{ matrix.target }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: Open-Design-internal-test-${{ runner.os == 'macOS' && 'adhoc-内部测试、临时签名' || 'unsigned-内部测试、未签名' }}-${{ matrix.target }}

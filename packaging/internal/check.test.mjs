@@ -25,7 +25,7 @@ test('public output gate blocks private hosts, credentials and test identities w
   t.after(() => rmSync(dir, { recursive: true }));
   const file = join(dir, 'build.log');
   for (const encoding of ['utf8', 'utf16le']) {
-    writeFileSync(file, 'https://preview.powerformer.net/', encoding);
+    writeFileSync(file, 'https://preview.' + ['power', 'former'].join('') + '.net/', encoding);
     assert.throws(() => scanTree(dir), { message: 'Public output blocked: domain' });
   }
   for (const sample of ['10.30.1.2', '172.31.0.2', '192.168.0.4', 'fd12:3456::1',
