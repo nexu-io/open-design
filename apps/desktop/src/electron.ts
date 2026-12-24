@@ -12,6 +12,7 @@ import { bootstrapDesktopShell, loadDistributionManifest } from "./main.js";
 import { installMenu } from "./menu.js";
 import { attachWindowChrome, windowChromeOptions } from "./window-chrome.js";
 import { attachStudio, installStudioPermissions } from "./studio.js";
+import { attachContextMenu, configureSpelling } from "./context-menu.js";
 import { createWindowState } from "./window-state.js";
 
 const { protocols } = loadDistributionManifest();
@@ -21,6 +22,7 @@ mkdirSync(profileDir, { recursive: true });
 app.setPath("userData", profileDir);
 if (app.isReady()) throw Error("Session setup ran after ready");
 app.setPath("sessionData", profileDir);
+configureSpelling();
 const args = sanitizeProcessArgv(process.argv, protocols);
 if (app.isPackaged && args.rejectedFlags.length) {
   app.exit(1);
@@ -60,7 +62,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
       show: false, width: 1200, height: 800, title: testBuild ? displayName : runtime.manifest.productName,
       webPreferences: {
         session: profile, sandbox: true, contextIsolation: true, nodeIntegration: false,
-        navigateOnDragDrop: false,
+        navigateOnDragDrop: false, spellcheck: process.platform === "darwin",
       },
     });
     installStudioPermissions(win.webContents);
@@ -70,6 +72,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
       if (details.reason !== "clean-exit") recordStartupCrash();
     });
     const zh = app.getLocale().startsWith("zh");
+    attachContextMenu(win, zh, runtime.manifest.storageOrigins);
     installMenu(login, zh, [...supportMenu(win, zh, runtime), ...attachLocalAgents(win, zh, runtime)]);
     const open = attachStudio(win, zh, login, safeMode);
     win.once("ready-to-show", () => {
