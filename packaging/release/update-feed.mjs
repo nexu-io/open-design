@@ -43,7 +43,7 @@ async function main() {
     }
     if (size !== input.size) throw Error();
     const sha256 = hash.digest("hex");
-    const notBeforeMs = Date.now();
+    const notBeforeMs = Date.now() - 10 * 60000;
     const envelope = signPolicyEnvelope({
       product: "opendesign-next-test", platform, arch, version, size, sha256,
       notBeforeMs, notAfterMs: notBeforeMs + Number(hours) * 3600000,

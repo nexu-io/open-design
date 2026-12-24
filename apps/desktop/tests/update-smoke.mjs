@@ -160,6 +160,16 @@ app.whenReady().then(async () => {
   assert.deepEqual(messages, []);
   await probe(missing, true);
   assert.match(messages.pop(), /failed|失败/);
+  for (const [source, expected] of [[missing, /failed|失败/], [probeFeed.source, /No updates|暂无/]]) {
+    const count = probeFeed.requests();
+    const startup = probe(source, false);
+    await probe(source, true);
+    assert.equal(probeFeed.requests(), count + 1);
+    assert.equal(messages.length, 1);
+    assert.match(messages.pop(), expected);
+    await startup;
+  }
+  console.log("PASS manual checks join startup and report the final result");
   const before = probeFeed.requests();
   await Promise.all([probe(probeFeed.source, true), probe(probeFeed.source, true)]);
   assert.equal(probeFeed.requests(), before + 1);

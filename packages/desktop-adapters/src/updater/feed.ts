@@ -36,10 +36,12 @@ export interface UpdateTarget {
 }
 
 // Only the release pipeline's bounded beta versions are eligible.
+export function isUpdateVersion(version: string): boolean {
+  return /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})-beta\.(0|[1-9]\d{0,5})$/.test(version);
+}
+
 function parts(version: string): number[] {
-  if (!/^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})-beta\.(0|[1-9]\d{0,5})$/.test(version)) {
-    throw Error("Invalid beta version");
-  }
+  if (!isUpdateVersion(version)) throw Error("Invalid beta version");
   return version.split(/\.|-beta\./).map(Number);
 }
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createHash, generateKeyPairSync } from "node:crypto";
+import { createHash, generateKeyPairSync, X509Certificate } from "node:crypto";
 import { once } from "node:events";
 import { writeFile } from "node:fs/promises";
 import { Agent, createServer } from "node:https";
@@ -11,9 +11,7 @@ import { stageUpdate } from "@open-design/desktop-adapters";
 const base = "https://github.com/nexu-io/open-design/releases/download/desktop-next-updates/";
 const assets = "release-assets.githubusercontent.com";
 
-
-// Route only the sockets to loopback. Keep the real HTTPS request, SNI and hostname checks.
-export async function githubStage(root, bytes, target, version) {
+export async function githubServer(root, handle) {
   const config = join(root, "tls.cnf");
   await writeFile(config, `[req]
 distinguished_name=dn
@@ -28,7 +26,14 @@ subjectAltName=DNS:github.com,DNS:${assets}
     "-config", config, "-days", "1"]);
   assert.equal(tls.status, 0);
   const key = tls.stdout;
-  const cert = key.subarray(key.indexOf("-----BEGIN CERTIFICATE-----"));
+  const cert = new X509Certificate(key.subarray(key.indexOf("-----BEGIN CERTIFICATE-----"))).toString();
+  const server = createServer({ key, cert }, handle);
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  return { server, cert };
+}
+
+export async function githubStage(root, bytes, target, version) {
   const pair = generateKeyPairSync("ed25519");
   const source = { url: base, publicKeyPem: pair.publicKey.export({ type: "spki", format: "pem" }) };
   const item = {
@@ -41,7 +46,7 @@ subjectAltName=DNS:github.com,DNS:${assets}
   const manifest = target.platform + "-" + target.arch + ".json";
   const file = item.sha256 + (target.platform === "darwin" ? ".zip" : ".exe");
   let mode, requests;
-  const server = createServer({ key, cert }, (req, res) => {
+  const { server, cert } = await githubServer(root, (req, res) => {
     requests++;
     assert.equal(req.headers.cookie, undefined);
     assert.equal(req.headers.authorization, undefined);
@@ -74,8 +79,7 @@ subjectAltName=DNS:github.com,DNS:${assets}
     if (mode === "signature") envelope.signatureBase64 = Buffer.alloc(64).toString("base64");
     res.end(JSON.stringify(envelope));
   });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
+  // Route only sockets to loopback. Keep the real HTTPS request, SNI and hostname checks.
   const connect = Agent.prototype.createConnection;
   Agent.prototype.createConnection = function (options) {
     assert.equal(options.rejectUnauthorized, true);

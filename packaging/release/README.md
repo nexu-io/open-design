@@ -172,13 +172,13 @@ gh api --method DELETE "repos/$repo/releases/$stale"
 
 ### 密钥保管与轮换
 
-现有钥匙串条目无需重建。仅首次或获批轮换时，由密钥保管人在 Mac 上选择未用过的服务名，使用 Homebrew OpenSSL 生成独立 Ed25519 PKCS8 PEM，经管道存入登录钥匙串。以下生成示例使用新的服务名，不覆盖旧条目。失败时停止，撤回时停用新条目，保留旧条目至迁移验收。不要单独运行任何私钥管道的前半段。
+将尖括号占位符替换为获批的条目名与保管账号，现有钥匙串条目无需重建。仅首次或获批轮换时，由密钥保管人在 Mac 上选择未用过的服务名，使用 Homebrew OpenSSL 生成独立 Ed25519 PKCS8 PEM，经管道存入登录钥匙串。以下生成示例使用新的服务名，不覆盖旧条目。失败时停止，撤回时停用新条目，保留旧条目至迁移验收。不要单独运行任何私钥管道的前半段。
 
 ```bash
 set +x
 set -euo pipefail
 OPENSSL="$(brew --prefix openssl@3)/bin/openssl"
-export KEY_SERVICE=od-next-update-key-v2
+export KEY_SERVICE="<new-service>" KEY_ACCOUNT="<account>"
 "$OPENSSL" genpkey -algorithm Ed25519 | swift -e '
 import Foundation
 import Security
@@ -187,12 +187,12 @@ guard !pem.isEmpty else { exit(1) }
 let item: [String: Any] = [
   kSecClass as String: kSecClassGenericPassword,
   kSecAttrService as String: ProcessInfo.processInfo.environment["KEY_SERVICE"]!,
-  kSecAttrAccount as String: "heggria",
+  kSecAttrAccount as String: ProcessInfo.processInfo.environment["KEY_ACCOUNT"]!,
   kSecValueData as String: pem.base64EncodedData()
 ]
 guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { exit(1) }
 '
-security find-generic-password -s "$KEY_SERVICE" -a heggria -w | base64 -d |
+security find-generic-password -s "$KEY_SERVICE" -a "$KEY_ACCOUNT" -w | base64 -d |
   "$OPENSSL" pkey -pubout -out replacement-public.pem
 "$OPENSSL" pkey -pubin -in replacement-public.pem -outform DER | shasum -a 256
 ```
@@ -206,6 +206,8 @@ security find-generic-password -s "$KEY_SERVICE" -a heggria -w | base64 -d |
 ```bash
 set +x
 set -euo pipefail
+KEY_SERVICE="<active-service>"
+KEY_ACCOUNT="<account>"
 repo=nexu-io/open-design
 tag=desktop-next-updates
 url="https://github.com/$repo/releases/download/$tag/"
@@ -218,7 +220,7 @@ tool=packaging/release/update-feed.mjs
 node --input-type=module -e 'import {source} from "./apps/desktop/dist/update-source.js"; process.stdout.write(source.publicKeyPem)' > public.pem
 digest="$(shasum -a 256 "$file" | cut -d ' ' -f1)"
 test "$digest" = "$APPROVED_SHA256"
-security find-generic-password -s od-next-update-key -a heggria -w | base64 -d |
+security find-generic-password -s "$KEY_SERVICE" -a "$KEY_ACCOUNT" -w | base64 -d |
   node packaging/release/update-feed.mjs sign "$target" "$version" public.pem "$file" 24 "$out"
 ```
 
@@ -244,12 +246,12 @@ node "$tool" verify "$target" "$version" public.pem "$url" "$digest"
 
 ### 续签与撤回
 
-发布负责人跟踪每个平台的 notAfterMs，密钥保管人按批准窗口续签。有效期从签署开始计，1 到 336 小时。到期后拒绝下载和安装，保留当前应用和草稿，续签后下次启动或手动检查恢复。是否每周续签由主人决定，下面只给手动命令。使用同一份已核实包，重新确认批准摘要，更新清单并复验，失败时撤回。
+发布负责人跟踪每个平台的 notAfterMs，密钥保管人按批准窗口续签。有效期为 1 到 336 小时。起点提前到签署前 10 分钟以兼容稍慢的客户端时钟，到期时间也相应提前 10 分钟，总时长不超过 14 天。到期后拒绝下载和安装，保留当前应用和草稿，续签后下次启动或手动检查恢复。是否每周续签由主人决定，下面只给手动命令。使用同一份已核实包，重新确认批准摘要，更新清单并复验，失败时撤回。
 
 ```bash
 renew="renew-$target-$(date -u +%Y%m%dT%H%M%SZ)"
 test "$(shasum -a 256 "$file" | cut -d ' ' -f1)" = "$digest"
-security find-generic-password -s od-next-update-key -a heggria -w | base64 -d |
+security find-generic-password -s "$KEY_SERVICE" -a "$KEY_ACCOUNT" -w | base64 -d |
   node packaging/release/update-feed.mjs sign "$target" "$version" public.pem "$file" 336 "$renew"
 gh release upload "$tag" -R "$repo" "$renew/$target.json" --clobber
 node "$tool" verify "$target" "$version" public.pem "$url" "$digest"

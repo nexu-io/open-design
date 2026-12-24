@@ -62,17 +62,13 @@ export function supportMenu(win: BrowserWindow, zh: boolean, runtime: DesktopShe
       ));
     }), "support-menu") };
   }
-  return [
-    {
-      label: updateTarget() ? t("检查更新…", "Check for updates…") : t("检查更新", "Check for updates"),
+  const updates: MenuItemConstructorOptions[] = [];
+  if (updateTarget()) {
+    updates.push({
+      label: t("检查更新…", "Check for updates…"),
       click(entry) {
         const check = manualUpdate(win);
-        if (!check) {
-          fireAndLog(dialog.showMessageBox(win, {
-            message: t("内部测试版不自动更新，请装新包", "Internal builds do not update automatically. Install a new package."),
-          }), "update-info");
-          return;
-        }
+        if (!check) return;
         entry.enabled = false;
         entry.label = t("正在检查更新…", "Checking for updates…");
         fireAndLog(check().finally(() => {
@@ -80,7 +76,10 @@ export function supportMenu(win: BrowserWindow, zh: boolean, runtime: DesktopShe
           entry.enabled = true;
         }), "manual-update");
       },
-    },
+    });
+  }
+  return [
+    ...updates,
     item(t("导出诊断信息", "Export diagnostics"), () => save("diagnostics.zip",
       path => exportDiagnosticBundle(path, runtime.getState(), runtime.shellStore),
       t("导出诊断信息（请选择新文件，不覆盖已有文件）", "Export diagnostics to a new file (no overwrite)")), diagnosticError),

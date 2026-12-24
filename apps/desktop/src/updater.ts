@@ -1,7 +1,7 @@
 import { app, dialog, type BrowserWindow } from "electron";
 import { resolve } from "node:path";
 import {
-  cleanUpdateStaging, checkReleaseTime, prepareMacUpdate, prepareWindowsUpdate, stageUpdate,
+  cleanUpdateStaging, checkReleaseTime, isUpdateVersion, prepareMacUpdate, prepareWindowsUpdate, stageUpdate,
   type UpdateSource, type UpdateTarget,
 } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
@@ -28,6 +28,7 @@ async function prepare(staged: Staged, target: UpdateTarget, team: string, signa
 
 // A retired account window can still be releasing its staging directory.
 const active = new Map<AbortController, Promise<void>>();
+const automatic = new WeakMap<BrowserWindow, () => Promise<void>>();
 let sweep: Promise<void> | undefined;
 
 export async function drainUpdates(): Promise<void> {
@@ -47,7 +48,8 @@ export function updateTarget(): UpdateTarget | undefined {
   if (!source.url || !source.publicKeyPem || !app.isPackaged ||
       (platform !== "darwin" && platform !== "win32") || (arch !== "arm64" && arch !== "x64") ||
       (platform === "win32" && arch !== "x64") || !source.url.startsWith("https://")) return;
-  return { platform, arch, version: app.getVersion() };
+  const version = app.getVersion();
+  if (isUpdateVersion(version)) return { platform, arch, version };
 }
 
 export function attachUpdater(
@@ -83,10 +85,17 @@ export async function checkForUpdate(
       await dialog.showMessageBox(win, { signal: abort.signal, message: app.getLocale().startsWith("zh") ? cn : en });
     }
   };
+  // A manual click joins only its own window's startup check.
+  const join = automatic.get(win);
+  if (manual && join) return join();
   if (active.size) return notice("正在检查更新…", "Checking for updates…");
   if (!available()) return notice("暂时无法检查更新。", "Cannot check for updates right now.");
   const cleanup = Promise.withResolvers<void>();
   active.set(abort, cleanup.promise);
+  if (!manual) automatic.set(win, () => {
+    manual = true;
+    return cleanup.promise;
+  });
   win.once("closed", cancel);
   let staged: Staged | undefined;
   let prepared: Prepared | undefined;
@@ -123,6 +132,7 @@ export async function checkForUpdate(
     if (!abort.signal.aborted) console.warn("Desktop update unavailable");
     await notice("检查更新失败，请稍后重试。", "Update check failed. Try again later.").catch(() => {});
   } finally {
+    automatic.delete(win);
     win.off("closed", cancel);
     try {
       if (!installed) await (prepared ? prepared.discard() : staged?.dispose());
