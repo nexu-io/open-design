@@ -155,12 +155,15 @@ export function isExcludedFromBrakeDenominator(subcode: string | undefined): boo
 export const CanonicalErrorSchema: z.ZodType<CanonicalError> = z.strictObject({
   code: z.enum(ERROR_FAMILIES),
   subcode: z
-    .string()
+    .string().max(128)
     .refine(isValidErrorSubcode, "Subcode must be a WellKnownSubcode or <capability>.<snake_case>")
     .optional(),
   retryable: z.boolean(),
-  incidentId: z.string().min(8).max(128),
-  messageKey: z.string().min(1).max(128),
+  incidentId: z.string().min(8).max(128).regex(/^\S+$/),
+  messageKey: z.string().min(1).max(192),
+}).refine(e => {
+  const key = "desktop.error." + e.code.toLowerCase() + (e.subcode ? "." + e.subcode : "");
+  return e.retryable === ERROR_CATALOG[e.code].retryable && e.messageKey === key;
 }) as z.ZodType<CanonicalError>;
 
 export function createCanonicalError(

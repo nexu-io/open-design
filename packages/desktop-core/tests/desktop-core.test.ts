@@ -11,6 +11,7 @@ import {
   ScopedHandleTable,
   ViewRateLimiter,
   authorizeCapabilityCall,
+  consumeAuthorizedCall,
   createInitialKernelState,
   evaluatePolicyCore,
   getCurrentIncidentId,
@@ -96,6 +97,12 @@ describe("@open-design/desktop-core", () => {
   it("verifies real synchronous Ed25519 2-envelope TUF, tamper rejection, 24h clock skew, one-way recovery takeover, and MDM tighten-only", () => {
     const primary = createTestEd25519Pair();
     const recovery = createTestEd25519Pair();
+    const release = createTestEd25519Pair();
+    const recoveryRelease = createTestEd25519Pair();
+    const releaseTrustAnchors = {
+      primaryRootPublicKeyPem: release.publicKeyPem,
+      recoveryRootPublicKeyPem: recoveryRelease.publicKeyPem,
+    };
     const nowMs = Date.UTC(2026, 11, 23, 12, 0, 0);
 
     const builtInDefaults = {
@@ -118,13 +125,12 @@ describe("@open-design/desktop-core", () => {
       notAfterMs: nowMs + 14 * 86_400_000,
       privilegedDocuments: [
         { origin: "https://apps.open-design.ai", pathPrefix: "/", excludedPathPrefixes: ["/auth/"] },
-        { origin: "https://open-design.ai", pathPrefix: "/studio/", excludedPathPrefixes: ["/studio/auth/"] },
       ],
       disableHardwareAcceleration: false,
     };
     const releasesPayload: ReleasesEnvelopePayload = {
       sequence: 8,
-      notBeforeMs: nowMs - 3_600_000,
+      notBeforeMs: nowMs,
       notAfterMs: nowMs + 14 * 86_400_000,
       recommendedMinShellVersion: "1.0.1",
       requiredMinShellVersion: "1.0.0",
@@ -133,12 +139,13 @@ describe("@open-design/desktop-core", () => {
     };
 
     const signedConfig = signPolicyEnvelope(configPayload, primary.privateKeyPem, "primary");
-    const signedReleases = signPolicyEnvelope(releasesPayload, primary.privateKeyPem, "primary");
+    const signedReleases = signPolicyEnvelope(releasesPayload, release.privateKeyPem, "primary");
 
     // 1. Valid Ed25519 dual-envelope + MDM tighten-only narrowing.
     const verified = evaluatePolicyCore({
       builtInDefaults,
       trustAnchors,
+      releaseTrustAnchors,
       signedConfig,
       signedReleases,
       mdm: {
@@ -162,6 +169,7 @@ describe("@open-design/desktop-core", () => {
     const tamperedResult = evaluatePolicyCore({
       builtInDefaults,
       trustAnchors,
+      releaseTrustAnchors,
       signedConfig: tamperedConfig,
       signedReleases,
       wallClockMs: nowMs,
@@ -173,6 +181,7 @@ describe("@open-design/desktop-core", () => {
     const expiredResult = evaluatePolicyCore({
       builtInDefaults,
       trustAnchors,
+      releaseTrustAnchors,
       signedConfig,
       signedReleases,
       wallClockMs: configPayload.notAfterMs + 1,
@@ -183,6 +192,7 @@ describe("@open-design/desktop-core", () => {
     const rollbackResult = evaluatePolicyCore({
       builtInDefaults,
       trustAnchors,
+      releaseTrustAnchors,
       signedConfig,
       signedReleases,
       previousConfigSequence: 20,
@@ -200,6 +210,7 @@ describe("@open-design/desktop-core", () => {
     const afterTakeoverPrimaryRejected = evaluatePolicyCore({
       builtInDefaults,
       trustAnchors,
+      releaseTrustAnchors,
       takeoverCertificate: takeoverCert,
       signedConfig, // signed by primary -> MUST be rejected now!
       signedReleases, // signed by primary -> MUST be rejected now!
@@ -217,11 +228,12 @@ describe("@open-design/desktop-core", () => {
     );
     const recoveryReleases = signPolicyEnvelope(
       { ...releasesPayload, sequence: 15 },
-      recovery.privateKeyPem,
+      recoveryRelease.privateKeyPem,
       "recovery",
     );
     const afterTakeoverRecoveryAccepted = evaluatePolicyCore({
       builtInDefaults,
+      releaseTrustAnchors,
       trustAnchors: { ...trustAnchors, primaryRevokedByTakeover: true },
       signedConfig: recoveryConfig,
       signedReleases: recoveryReleases,
@@ -306,7 +318,7 @@ describe("@open-design/desktop-core", () => {
         assert.equal(call.ctx.incidentId, getCurrentIncidentId());
         return { ok: true };
       },
-    });
+    }, consumeAuthorizedCall);
     const openExternalCap = defineCapability<
       { url: string },
       { opened: boolean },
@@ -325,14 +337,14 @@ describe("@open-design/desktop-core", () => {
       async handle() {
         return { opened: true };
       },
-    });
+    }, consumeAuthorizedCall);
 
     const policy = {
       privilegedDocuments: [
         {
-          origin: "https://open-design.ai",
-          pathPrefix: "/studio/",
-          excludedPathPrefixes: ["/studio/auth/"],
+          origin: "https://apps.open-design.ai",
+          pathPrefix: "/",
+          excludedPathPrefixes: ["/auth/"],
         },
       ],
       effectivePolicyDigest: "digest_abc123",
@@ -347,8 +359,8 @@ describe("@open-design/desktop-core", () => {
           pingCap,
           {
             caller: { kind: "web-frame", viewRole: "studio-main", frameToken: "f_std", docGeneration: 1 },
-            origin: "https://open-design.ai",
-            pathname: "/studio/canvas",
+            origin: "https://apps.open-design.ai",
+            pathname: "/canvas",
             edgePrivilegeHeader: "studio-v1",
             accountId: "acc_1",
             workspaceId: "ws_1",
@@ -365,8 +377,8 @@ describe("@open-design/desktop-core", () => {
         pingCap,
         {
           caller: { kind: "web-frame", viewRole: "studio-main", frameToken: "f_std", docGeneration: 1 },
-          origin: "https://open-design.ai",
-          pathname: "/studio/canvas",
+          origin: "https://apps.open-design.ai",
+          pathname: "/canvas",
           edgePrivilegeHeader: "studio-v1",
           accountId: "acc_1",
           workspaceId: "ws_1",
@@ -385,8 +397,8 @@ describe("@open-design/desktop-core", () => {
         pingCap,
         {
           caller: { kind: "web-frame", viewRole: "studio-main", frameToken: "f_std", docGeneration: 1 },
-          origin: "https://open-design.ai",
-          pathname: "/studio/canvas",
+          origin: "https://apps.open-design.ai",
+          pathname: "/canvas",
           edgePrivilegeHeader: "studio-v1",
           accountId: "acc_1",
           workspaceId: "ws_1",
@@ -404,8 +416,8 @@ describe("@open-design/desktop-core", () => {
         openExternalCap,
         {
           caller: { kind: "web-frame", viewRole: "studio-main", frameToken: "f_ext", docGeneration: 1 },
-          origin: "https://open-design.ai",
-          pathname: "/studio/canvas",
+          origin: "https://apps.open-design.ai",
+          pathname: "/canvas",
           edgePrivilegeHeader: null,
           accountId: "acc_1",
           workspaceId: "ws_1",
@@ -425,8 +437,8 @@ describe("@open-design/desktop-core", () => {
           openExternalCap,
           {
             caller: { kind: "web-frame", viewRole: "studio-main", frameToken: "f_ext", docGeneration: 1 },
-            origin: "https://open-design.ai",
-            pathname: "/studio/canvas",
+            origin: "https://apps.open-design.ai",
+            pathname: "/canvas",
             edgePrivilegeHeader: "studio-v1",
             accountId: "acc_1",
             workspaceId: "ws_1",
@@ -445,8 +457,8 @@ describe("@open-design/desktop-core", () => {
         openExternalCap,
         {
           caller: { kind: "web-frame", viewRole: "studio-main", frameToken: "f_ext", docGeneration: 1 },
-          origin: "https://open-design.ai",
-          pathname: "/studio/canvas",
+          origin: "https://apps.open-design.ai",
+          pathname: "/canvas",
           edgePrivilegeHeader: "studio-v1",
           accountId: "acc_1",
           workspaceId: "ws_1",

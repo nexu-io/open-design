@@ -10,11 +10,6 @@
       "origin": "https://apps.open-design.ai",
       "pathPrefix": "/",
       "excludedPathPrefixes": ["/auth/"]
-    },
-    {
-      "origin": "https://open-design.ai",
-      "pathPrefix": "/studio/",
-      "excludedPathPrefixes": ["/studio/auth/"]
     }
   ],
   "storageOrigins": [
