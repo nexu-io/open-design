@@ -1,0 +1,127 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempDisposableSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { it } from "node:test";
+
+const core = "packages/desktop-core/src";
+const adapters = "packages/desktop-adapters/src";
+const shell = "apps/desktop/src";
+const errors = "packages/bridge-contract/src/errors.ts";
+const quarantine = "e2e/quarantine.json";
+const baseline = [
+  "scripts/guard.ts", "package.json", ".node-version", "mise.toml", "AGENTS.md",
+  "pnpm-workspace.yaml", quarantine, errors, "packages/bridge-contract/package.json",
+  "packages/desktop-core/package.json", "packages/desktop-adapters/package.json", "apps/desktop/package.json",
+];
+const read = (file: string) => readFileSync(join(import.meta.dirname, "..", file), "utf8");
+
+function guard(changes: Record<string, string | null>) {
+  using temp = mkdtempDisposableSync(join(tmpdir(), "guard-"));
+  const cwd = temp.path;
+  symlinkSync(join(import.meta.dirname, "../node_modules"), join(cwd, "node_modules"), "junction");
+  for (const [file, content] of Object.entries({
+    ...Object.fromEntries(baseline.map(file => [file, read(file)])), ...changes,
+  })) {
+    if (content === null) continue;
+    mkdirSync(dirname(join(cwd, file)), { recursive: true });
+    writeFileSync(join(cwd, file), content);
+  }
+  const run = spawnSync(process.execPath, ["scripts/guard.ts", "--json"], { cwd, encoding: "utf8" });
+  assert.ok(run.stdout, run.stderr);
+  const report = JSON.parse(run.stdout);
+  assert.equal(run.status, report.ok ? 0 : 1);
+  return report.violations.map((v: {ruleId: string; file: string}) => v.ruleId.slice(0, 2) + " " + v.file);
+}
+
+it("passes closed exports, fresh quarantine, downward edges, valid entrypoints and actual tests", () => {
+  assert.deepEqual(guard({
+    [core + "/ok.mts"]: 'import "crypto"; /* import "fs" */ const text = "ipcMain";',
+    [core + "/reducer/boot.ts"]: 'import "./types.js"',
+    [adapters + "/transfer/index.ts"]: 'import "../storage/index.js"',
+    [adapters + "/storage/index.ts"]: 'import "sqlite"; import "../os-security/foo.js"',
+    [adapters + "/os-security/foo.ts"]: 'safeStorage.encryptStringAsync("ok")',
+    [shell + "/ipc-transport.ts"]: 'import {ipcMain} from "electron"',
+    [core + "/auth/authorize.ts"]: 'declare const AUTHORIZED_BRAND: unique symbol;',
+    [shell + "/ok.js"]: 'protocol.handle("app", handler); const env = {MODE:process.env.MODE};',
+    [shell + "/x.test.ts"]: 'import(variable); import "node:sqlite"',
+    [shell + "/x.real.test.cts"]: 'mock.module("node:path")',
+    [quarantine]: JSON.stringify({ ...JSON.parse(read(quarantine)), entries: [{
+      firstQuarantinedAt: new Date().toISOString(), expiresAt: new Date(Date.now()+60000).toISOString(),
+    }] }),
+  }), []);
+});
+
+const cases: Record<string, Record<string, string>> = {
+  F1: {
+    "contracts/x.mts": "", "plugins/l2a-packs/code.cjs": "",
+    "packages/bridge-contract/src/a.js": 'import "crypto"',
+    [core + "/a.mjs"]: 'export * from "fs/promises"',
+    [core + "/b.cts"]: 'require(`node:net`)',
+    [core + "/c.mts"]: 'import(`fs`)',
+    [core + "/d.ts"]: 'process.getBuiltinModule("node:child_process")',
+    [core + "/e.js"]: 'import("node:" + "fs")',
+    [core + "/f.ts"]: 'import(moduleName)',
+    [core + "/g.ts"]: 'const a="/*"; import "fs"; const b="*/"',
+    [core + "/h.ts"]: 'import "../../desktop-adapters/src/storage/store.js"',
+    [core + "/reducer/boot.ts"]: 'import "../reducer/quit.js"',
+    "packages/desktop-core/tests/helper.ts": 'import "@open-design/desktop-adapters"',
+    [adapters + "/storage/sub/file.ts"]: 'export * from "../../telemetry/index.js"',
+    [adapters + "/storage/barrel.ts"]: 'import "../index.js"',
+    [adapters + "/transfer/index.ts"]: 'import "@open-design/desktop-adapters"',
+    [adapters + "/os-security/a.ts"]: 'import "../redaction/redact.js"',
+    [adapters + "/updater/index.ts"]: 'import "@open-design/desktop-shell"',
+    "apps/studio/src/index.ts": 'import "../../desktop/src/main.js"',
+    "apps/studio/src/b.ts": 'import "@open-design/desktop-shell"',
+    "packages/desktop-core/package.json": '{"exports":null}',
+    "apps/desktop/package.json": '{"exports":{"./*":"./src/*"}}',
+    "pnpm-workspace.yaml": 'packages: ["products/*"]',
+  },
+  F2: {
+    [shell + "/tests/foo.mts"]: 'import {ipcMain as bus} from "electron"',
+    [shell + "/ipc-transport.ts"]: 'export {ipcMain as bus} from "electron"',
+    [shell + "/a.cjs"]: 'el["ipc"+"Main"]',
+    [shell + "/b.ts"]: 'el["safe"+"Storage"]',
+    [shell + "/c.ts"]: 'const AUTHORIZED_BRAND = Symbol()',
+    [shell + "/d.ts"]: 'const f = x as unknown as AuthorizedCall<Input>',
+    [shell + "/e.cts"]: 'import(`sqlite`)',
+    [adapters + "/os-security/s.ts"]: 's["encryptString"]("x")',
+    [adapters + "/storage/b.ts"]: 'export {DatabaseSync} from "node:sqlite"',
+  },
+  F3: {
+    [shell + "/a.js"]: 'require("vm")',
+    [shell + "/b.cts"]: 'export * from "node:wasi"',
+    [shell + "/c.ts"]: 'protocol["handle"](`https`, handler)',
+    [shell + "/d.ts"]: 'const scheme="https"; protocol.handle(scheme, handler)',
+    [shell + "/e.ts"]: 'spawn("cmd", {env:process.env})',
+    [shell + "/f.ts"]: 'Object.assign({}, process.env)',
+    [shell + "/g.ts"]: 'const env = process.env; spawn("cmd", {...env})',
+    [shell + "/h.ts"]: 'fetch(url)',
+    [shell + "/i.ts"]: 'globalThis.fetch(url)',
+    [shell + "/j.ts"]: 'const options = {...process.env}',
+    [shell + "/a.real.test.mts"]: 'mock.module("fs/promises")',
+    [shell + "/b.real.test.cts"]: 'vi.mock(`node:sqlite`)',
+    [shell + "/c.real.test.ts"]: 't.mock.module("node:child_process")',
+    ".github/workflows/test.yaml": "CLOUDFLARE_R2_RELEASES_EXAMPLE",
+    "scripts/publish.mjs": "process.env.CLOUDFLARE_R2_RELEASES_EXAMPLE",
+  },
+  F4: { "AGENTS.md": "line\n".repeat(151), "mise.toml": "" },
+  F5: { [errors]: read(errors).replace('"clock_skew"', '"drift"') },
+};
+for (const [rule, changes] of Object.entries(cases)) {
+  it(rule + " reports every violating fixture by path", () => {
+    const actual = guard(changes);
+    assert.deepEqual(Object.keys(changes).filter(file => !actual.includes(rule + " " + file)), []);
+  });
+}
+it("rejects missing, malformed, overflowing and expired quarantine records", () => {
+  const expired = {firstQuarantinedAt:"2020-01-01", expiresAt:"2020-01-02"};
+  for (const content of [null, "{", ...[[expired], Array(4).fill(expired), [{}]].map(entries =>
+    JSON.stringify({...JSON.parse(read(quarantine)), entries}))]) {
+    assert.ok(guard({[quarantine]:content}).includes("F3 " + quarantine));
+  }
+});
+it("rejects a missing catalog translation", () => {
+  assert.ok(guard({[errors]:read(errors).replace(/zh: "[^"]+"/, 'zh: ""')}).includes("F5 " + errors));
+});
