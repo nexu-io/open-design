@@ -41,11 +41,14 @@ function Confirm-Payload([string]$folder) {
     }
     $files = @(Get-ChildItem -LiteralPath $folder -File -Recurse -Force)
     if (!$files.Count -or $files.Count -ne @($manifest.PSObject.Properties).Count) { throw 'Payload file count mismatch' }
-    foreach ($file in $files) {
-        $name = $file.FullName.Substring($folder.Length + 1).Replace('\','/')
-        if ((Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne $manifest.PSObject.Properties[$name].Value) {
-            throw 'Payload integrity mismatch'
-        }
+    foreach ($entry in $manifest.PSObject.Properties) {
+        $name = $entry.Name
+        if ($name -match '(^/|\\|:|(^|/)\.{1,2}(/|$))') { throw 'Invalid manifest path' }
+        $path = [IO.Path]::Combine($folder, $name.Replace('/','\'))
+        $stream = [IO.File]::OpenRead($path)
+        try { $digest = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash }
+        finally { $stream.Dispose() }
+        if ($digest -ne $entry.Value) { throw "Payload integrity mismatch at $name" }
     }
 }
 Confirm-Payload $payload
