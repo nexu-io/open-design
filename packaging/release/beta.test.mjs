@@ -12,6 +12,7 @@ const script = fileURLToPath(new URL('beta.mjs', import.meta.url));
 const version = '1.0.0-beta.7';
 const tag = 'desktop-next-v' + version;
 const sha = 'a'.repeat(40);
+const notes = '测试版说明。\n\nBeta notes.';
 const request = { version, platforms: ['apple', 'windows'] };
 
 test('only canonical beta versions and platform selections can produce a tag and paths', () => {
@@ -157,14 +158,22 @@ function fakeGh() {
       protection_rules: [{ type: 'required_reviewers', prevent_self_review: fault !== 'self', reviewers: [{}] }] });
   } else if (path.startsWith('git/matching-refs/')) {
     send(fault === 'tag' ? [{ ref: 'refs/tags/desktop-next-v1.0.0-beta.7' }] : []);
-  } else if (path.startsWith('git/ref/tags/')) {
-    send({ object: { type: 'commit', sha: process.env.GITHUB_SHA } });
+  } else if (path === 'git/ref/tags/desktop-next-v1.0.0-beta.7' && method === 'GET') {
+    if (fault === 'missing-tag') process.exit(1);
+    const wrong = fault === 'wrong-tag' || (fault === 'moved-tag' && !read().draft);
+    send({ ref: 'refs/tags/desktop-next-v1.0.0-beta.7', object: fault.startsWith('annotated')
+      ? { type: 'tag', sha: 'c'.repeat(40) }
+      : { type: 'commit', sha: wrong ? 'b'.repeat(40) : process.env.GITHUB_SHA } });
+  } else if (path === 'git/tags/' + 'c'.repeat(40) && method === 'GET') {
+    send({ object: { type: 'commit', sha: fault === 'annotated-wrong' ? 'b'.repeat(40) : process.env.GITHUB_SHA } });
   } else if (path === 'releases/latest') {
     send({ id: fault === 'latest' && !read().draft ? 88 : 77 });
   } else if (path.startsWith('releases?')) {
     if (fault === 'exists') console.log('desktop-next-v1.0.0-beta.7');
   } else if (path === 'releases' && method === 'POST') {
-    const draft = { ...JSON.parse(fs.readFileSync(0)), assets: [], id: 88, author: { login: 'github-actions[bot]' } };
+    const input = JSON.parse(fs.readFileSync(0));
+    fs.writeFileSync('create-input', JSON.stringify(input));
+    const draft = { target_commitish: 'main', ...input, assets: [], id: 88, author: { login: 'github-actions[bot]' } };
     save(draft); send(draft);
   } else if (path === 'releases/88' && method === 'GET') {
     send(read());
@@ -179,7 +188,10 @@ function fakeGh() {
   } else if (path.startsWith('releases/assets/') && get('-H') === 'Accept: application/octet-stream') {
     process.stdout.write(fs.readFileSync(path.split('/').at(-1)));
   } else if (method === 'PATCH' && path === 'releases/88') {
-    const release = { ...read(), ...JSON.parse(fs.readFileSync(0)) };
+    const input = JSON.parse(fs.readFileSync(0));
+    fs.writeFileSync('publish-input', JSON.stringify(input));
+    const release = { ...read(), ...input };
+    if (fault === 'changed-body') release.body = 'changed';
     save(release); send(release);
   } else process.exit(2);
 }
@@ -192,10 +204,13 @@ function fixture(t, manifest = request) {
   const read = path => readFileSync(join(cwd, path), 'utf8');
   writeFileSync(join(cwd, 'git'), `#!/bin/sh
 test "$1" = show && test "$2" = "$GITHUB_SHA:packaging/release/beta.json" && exec /bin/cat reviewed-beta
+test "$1" = show && test "$2" = "$GITHUB_SHA:packaging/release/NOTES.md" && test "$FAULT" != missing-notes && exec /bin/cat reviewed-notes
 test "$1" = show && test "$2" = "$GITHUB_SHA:packaging/rehearsal/public.json" && exec /bin/cat reviewed-public
 exit 2
 `, { mode: 0o700 });
   put('reviewed-beta', manifest);
+  writeFileSync(join(cwd, 'reviewed-notes'), notes + '\n');
+  writeFileSync(join(cwd, 'packaging/release/NOTES.md'), 'Unreviewed working copy');
   put('reviewed-public', { appleTeamId: 'ABCDE12345', windowsPublisher: 'Example' });
   put('apps/desktop/package.json', { version: '1.0.0-alpha.0' });
   writeFileSync(join(cwd, 'gh'), '#!' + process.execPath + '\n(' + fakeGh.toString() + ')()', { mode: 0o700 });
@@ -258,6 +273,14 @@ test('empty manifest or missing signer identity fails before any GitHub operatio
   }
 });
 
+test('missing or blank committed release notes stop before creating a draft', t => {
+  const f = fixture(t);
+  assert.match(f.run('draft', '', true, 'missing-notes'), /NOTES\.md/);
+  writeFileSync(join(f.cwd, 'reviewed-notes'), ' \n\t');
+  assert.match(f.run('draft', '', true), /NOTES\.md/);
+  assert.ok(!existsSync(join(f.cwd, 'calls')));
+});
+
 test('no draft on duplicate tag/release, bad protection or CLI error', t => {
   const f = fixture(t);
   for (const fault of ['tag', 'exists', 'bypass', 'self', 'policy', 'api']) f.run('draft', '', true, fault);
@@ -279,7 +302,11 @@ for (const platforms of [['apple'], ['windows'], ['apple', 'windows']]) {
     const release = f.state();
     assert.equal(release.draft, false);
     assert.equal(release.tag_name, tag);
-    assert.equal(release.target_commitish, sha);
+    assert.equal(release.target_commitish, 'main');
+    for (const path of ['create-input', 'publish-input'])
+      assert.ok(!Object.hasOwn(JSON.parse(f.read(path)), 'target_commitish'));
+    assert.equal(draft.body, notes + '\n\nOpenDesign desktop beta · ' + sha + ' · run 42');
+    assert.equal(release.body, draft.body);
     assert.equal(release.prerelease, true);
     assert.equal(release.make_latest, 'false');
     f.run('publish', '', true);
@@ -287,13 +314,35 @@ for (const platforms of [['apple'], ['windows'], ['apple', 'windows']]) {
   });
 }
 
-test('refuse changed draft, unknown assets, swapped bytes, lost approval or a late tag', t => {
+test('publish requires the exact pre-existing tag and follows an annotated tag before and after PATCH', t => {
+  const f = fixture(t, { version, platforms: ['windows'] });
+  f.assemble();
+  for (const fault of ['missing-tag', 'wrong-tag', 'annotated-wrong']) f.run('publish', '', true, fault);
+  assert.doesNotMatch(f.read('calls'), /PATCH/);
+  const before = f.read('calls').length;
+  f.run('publish', '', false, 'annotated');
+  const calls = f.read('calls').slice(before).split('\n').filter(line => /git\/|PATCH/.test(line));
+  const verify = ['GET git/ref/tags/' + tag, 'GET git/tags/' + 'c'.repeat(40)];
+  assert.deepEqual(calls, [...verify, 'PATCH releases/88', ...verify]);
+});
+
+test('detect changed tag or release notes after publication', t => {
+  for (const fault of ['moved-tag', 'changed-body']) {
+    const f = fixture(t, { version, platforms: ['windows'] });
+    f.assemble();
+    f.run('publish', '', true, fault);
+    assert.equal(f.state().draft, false);
+  }
+});
+
+test('refuse changed draft, unknown assets, swapped bytes or lost approval', t => {
   const f = fixture(t, { version, platforms: ['windows'] });
   f.assemble();
   const draft = f.state();
   f.run('upload', 'win32-x64', true);
   f.run('prepare', 'darwin-arm64', true);
-  for (const patch of [{ draft: false }, { tag_name: 'v1' }, { target_commitish: 'b'.repeat(40) },
+  for (const patch of [{ draft: false }, { tag_name: 'v1' }, { body: draft.body.replace(sha, 'b'.repeat(40)) },
+    { body: draft.body.replace(notes, 'Edited notes') },
     { body: 'other run' }, { assets: [...draft.assets, { name: 'latest.yml' }] }, { assets: draft.assets.slice(1) },
     ...[{ size: 1 }, { id: 99 }, { digest: 'sha256:' + 'b'.repeat(64) }].map(change =>
       ({ assets: [{ ...draft.assets[0], ...change }, draft.assets[1]] }))]) {
@@ -301,7 +350,7 @@ test('refuse changed draft, unknown assets, swapped bytes, lost approval or a la
     f.run('publish', '', true);
   }
   f.put('state', draft);
-  for (const fault of ['self', 'tag']) f.run('publish', '', true, fault);
+  f.run('publish', '', true, 'self');
   for (const id of [f.env.SUMS_ID, '300']) {
     writeFileSync(join(f.cwd, id), 'x'.repeat(f.read(id).length));
     f.run('publish', '', true);

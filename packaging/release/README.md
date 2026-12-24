@@ -4,10 +4,12 @@
 
 ## 首次启用
 
-1. 管理员限制 `next-beta-publish` 分支只允许指定发布人快进推送，禁止强推、删除和其他写入。标签规则禁止修改和删除 `desktop-next-v*`，不限制创建，不加绕过。限制有权修改草稿的人。审批到公开期间禁止手工改附件、标签、环境或保护规则。
+1. 管理员限制 `next-beta-publish` 分支只允许指定发布人快进推送，禁止强推、删除和其他写入。标签规则禁止修改和删除 `desktop-next-v*`，不限制创建，不加绕过。限制有权修改草稿的人。审批到公开期间只允许下文指定的建标签操作，禁止手工改附件、正文、环境或保护规则。
 2. 管理员预先准备 `next-beta-publish-signing` 和 `next-beta-publish` 两个环境。各自设置独立审核人、禁止自批、禁止管理员绕过，选定分支策略只能有一条，类型为 branch，精确匹配 `next-beta-publish`。工作流在建草稿前读取两套保护规则，每次签名和公开时复查相应环境。不要放宽演练环境的分支规则。
 3. 签名管理员核实 `packaging/rehearsal/public.json` 中所选平台的 `appleTeamId` 或 `windowsPublisher` 已通过评审。工作流从本次提交读取清单和签名身份，两个签名作业都用 `packaging/rehearsal/label.mjs` 写入「测试版 · Beta」，CI 验证用户可见文案不含 rehearsal。参考 [签名演练及验签步骤](../rehearsal/README.md)。苹果作业仅引用四个组织凭据 `APPLE_SIGNING_CERTIFICATE_BASE64`、`APPLE_SIGNING_CERTIFICATE_PASSWORD`、`APPLE_ID` 和 `APPLE_APP_SPECIFIC_PASSWORD`。Windows 作业仅引用新签名环境中的 `NEXT_BETA_CERTUM_EMAIL` 和 `NEXT_BETA_CERTUM_OTP`，由凭据管理员配置。公开环境不需要签名凭据。任何私钥、口令、登录响应和带签名的下载地址都不得进仓库或日志。
-4. 核对仓库允许工作流用内置 `GITHUB_TOKEN` 管理草稿和创建目标标签。GitHub 只向有推送权限的调用方展示草稿，故涉及草稿的作业使用 `contents: write`。读取环境保护规则的作业另用 `actions: read`。不使用个人令牌，不保留检出凭据。首次上线前确认仓库允许将已发布版本转回草稿，特别检查不可变发布策略。
+4. 内置 `GITHUB_TOKEN` 只负责管理 Release 和核验标签。GitHub 只向有推送权限的调用方展示草稿，故涉及草稿的作业使用 `contents: write`。读取环境保护规则的作业另用 `actions: read`。不使用个人令牌，不保留检出凭据。首次上线前确认仓库允许将已发布版本转回草稿，特别检查不可变发布策略。
+
+GitHub 在[创建](https://docs.github.com/en/rest/releases/releases#create-a-release)和[更新](https://docs.github.com/en/rest/releases/releases#update-a-release) Release 时检查目标提交相对默认分支的工作流变更。内置令牌无法取得修改工作流的权限。两个请求都省略 `target_commitish`，草稿沿用默认分支，更新保留原目标。实际构建提交由正文和发布人提前创建的标签共同确认。
 
 ## 每一版
 
@@ -17,7 +19,9 @@
 {"version":"1.0.0-beta.1","platforms":["apple","windows"]}
 ```
 
-授权发布人等清单和签名相关 PR 合入 `next`，确认该提交的测试和真实签名演练结果。以下命令均在仓库根目录的同一 Bash 会话中执行。先记录原 Latest，逐字核对完整提交、清单、签名身份和批准记录。
+发布人同时审阅本目录的 `NOTES.md`，确认说明与所选安装包一致。工作流从事件提交读取说明，缺失或空白时在创建草稿前停止。正文在说明后空一行，附完整提交和运行编号。
+
+授权发布人等清单、说明和签名相关 PR 合入 `next`，确认该提交的测试和真实签名演练结果。以下命令在仓库根目录的 Bash 会话中执行。先记录原 Latest，逐字核对完整提交、清单、签名身份和批准记录。
 
 ```bash
 set -euo pipefail
@@ -26,6 +30,9 @@ git fetch origin refs/heads/next
 sha=$(git rev-parse FETCH_HEAD)
 echo "$sha"
 git show "$sha:packaging/release/beta.json"
+notes=$(git show "$sha:packaging/release/NOTES.md" | jq -Rrs 'sub("\\s+$"; "")')
+test -n "$notes"
+printf '%s\n' "$notes"
 git show "$sha:packaging/rehearsal/public.json" | jq '{appleTeamId, windowsPublisher}'
 tag=desktop-next-v$(git show "$sha:packaging/release/beta.json" | jq -er .version)
 latest=$(gh api "repos/$repo/releases/latest" --jq .id)
@@ -46,19 +53,42 @@ gh run list -R "$repo" --branch next-beta-publish --commit "$sha" --limit 5
 
 - **草稿**。工作流先拒绝同名 tag、公开版或草稿，再预留一个空草稿给并行签名机。草稿绑定本次运行、SHA 和 tag。只有具有写权限的人能看到草稿及附件。
 - **签名审批**。签名审核人在 Actions 的 Review deployments 核对完整 SHA、运行编号、attempt 1、目标平台和所选签名身份，批准 `next-beta-publish-signing`。托管机使用锁定依赖构建，临时注入清单版本，复用演练的 Developer ID、公证、装订、Gatekeeper 或 Certum、NSIS、安装与卸载检查。清理签名会话后，直接向指定草稿 ID 上传最终 ZIP 或 EXE，核对服务端返回的大小与 SHA-256。没有明文 Actions 附件，也不保存签名机之间共享的解密私钥。原演练流程仍对 Actions 附件做 CMS 加密。若沿用加密附件中转，需额外安排接收人解密、重新验签和上传，或让另一台机器持有解密私钥，故这里选择直传。
-- **公开审批**。组装作业按签名机输出的附件编号、文件名、大小和摘要逐个下载复核，上传 `SHA256SUMS`。发布审核人从运行摘要取得草稿 ID 和 SHA-256，核对下列结果和平台验签记录。全部相符才批准 `next-beta-publish`。工作流再次下载所有文件，核对清单原文、文件集合、摘要、目标 SHA 和 tag，按草稿 ID 调用 API，将 `draft` 设为 `false`，`prerelease` 设为 `true`，`make_latest` 设为字符串 `"false"`。这对应 CLI 的 `--prerelease --latest=false`。不另开 Release。
+- **公开前核对**。组装作业按签名机输出的附件编号、文件名、大小和摘要逐个下载复核，上传 `SHA256SUMS`。发布审核人从运行摘要取得草稿 ID 和 SHA-256，核对下列结果、用户说明和平台验签记录。此时先不要点击环境批准。
 
 ```bash
 read -r -p '本轮草稿 ID ' draft
-[[ $draft =~ ^[1-9][0-9]*$ ]]
-gh api "repos/$repo/releases/$draft" --jq '{tag_name,target_commitish,draft,prerelease,body,assets:[.assets[]|{id,name,size,digest}]}'
+read -r -p '本轮 Actions 运行编号 ' run
+[[ $draft =~ ^[1-9][0-9]*$ && $run =~ ^[1-9][0-9]*$ ]]
+body=$(printf '%s\n\nOpenDesign desktop beta · %s · run %s' "$notes" "$sha" "$run")
+gh api "repos/$repo/actions/runs/$run" | jq -e --arg sha "$sha" \
+  '.head_sha == $sha and .head_branch == "next-beta-publish" and .run_attempt == 1'
+gh api "repos/$repo/releases/$draft" | jq -e --arg tag "$tag" --arg body "$body" \
+  'select(.draft and .prerelease and .tag_name == $tag and .body == $body) |
+   {tag_name,body,assets:[.assets[]|{id,name,size,digest}]}'
 ```
+
+### 第二次批准后、点击公开环境批准前建标签
+
+**取得本次公开的第二次授权后**，由指定发布人使用已获授权的 `open-design-crew` GitHub App 身份，在本次运行的 `GITHUB_SHA` 上创建轻量标签。只在已由该应用提供认证的受控会话执行，需有 Contents 和 Workflows 写权限。不得用个人身份替代，不向工作流传入应用凭据。标签会立即公开，建草稿前或签名中都不要提前创建。
+
+```bash
+[[ $tag =~ ^desktop-next-v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ && $sha =~ ^[a-f0-9]{40}$ ]]
+test -n "${GH_TOKEN:-}"
+gh api --method POST "repos/$repo/git/refs" -f ref="refs/tags/$tag" -f sha="$sha" \
+  --jq '{ref,object}'
+git ls-remote --exit-code --tags origin "refs/tags/$tag" "refs/tags/$tag^{}" | \
+  awk -v sha="$sha" '$1 == sha { found=1 } END { exit !found }'
+```
+
+若已存在同名标签、创建失败或指向错误，停止并拒绝本轮公开，禁止改删标签。通过新 PR 换下一个版本号，重新推送并审批。
+
+**公开审批**。审核人独立核对远端标签所指完整 SHA 后，才在 Actions 中批准 `next-beta-publish`。工作流重新下载并核对全部文件和正文，检查标签存在且指向本次提交，附注标签先解引用。通过后按草稿 ID 仅更新 `draft=false`、`prerelease=true` 和 `make_latest="false"`，公开后复核标签和正文。
 
 工作流自动比对公开前后的 Latest ID，若不一致会报错，此时新版本可能已经公开。发布人还需核对 Release、原 Latest、标签和实际下载。先在干净临时目录中验证校验文件与审批摘要一致，再校验安装包。macOS 可用 `shasum -a 256 -c SHA256SUMS`。实际安装仍需按演练手册验证系统签名、首次启动及与旧客户端共存。
 
 ```bash
-gh api "repos/$repo/releases/tags/$tag" | jq -e --argjson id "$draft" --arg sha "$sha" \
-  '.id == $id and .prerelease and (.draft | not) and .target_commitish == $sha'
+gh api "repos/$repo/releases/tags/$tag" | jq -e --argjson id "$draft" --arg body "$body" \
+  '.id == $id and .prerelease and (.draft | not) and .body == $body'
 test "$(gh api "repos/$repo/releases/latest" --jq .id)" = "$latest"
 git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}"
 work=$(mktemp -d "${TMPDIR:-/tmp}/desktop-beta.XXXXXXXX")
@@ -75,8 +105,8 @@ cat "$work/SHA256SUMS"
 
 ```bash
 [[ $tag =~ ^desktop-next-v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]
-gh api "repos/$repo/releases/$draft" | jq -e --arg tag "$tag" --arg sha "$sha" \
-  '.tag_name == $tag and .target_commitish == $sha and .prerelease and (.draft | not) and (.immutable != true)'
+gh api "repos/$repo/releases/$draft" | jq -e --arg tag "$tag" --arg body "$body" \
+  '.tag_name == $tag and .body == $body and .prerelease and (.draft | not) and (.immutable != true)'
 printf '%s' '{"draft":true,"prerelease":true,"make_latest":"false"}' | \
   gh api --method PATCH "repos/$repo/releases/$draft" -H 'Content-Type: application/json' --input - --jq '{id,draft,prerelease}'
 gh api "repos/$repo/releases/$draft" | jq -e '.draft and .prerelease'
@@ -91,7 +121,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' "https://api.github.com/repos/$repo/re
 
 ```bash
 gh api --paginate "repos/$repo/releases?per_page=100" | jq --arg tag "$tag" --arg sha "$sha" \
-  '.[] | select(.draft and .tag_name == $tag and .target_commitish == $sha) | {id,body,assets:[.assets[].name]}'
+  '.[] | select(.draft and .tag_name == $tag and (.body | contains("OpenDesign desktop beta · " + $sha + " · run "))) | {id,body,assets:[.assets[].name]}'
 ```
 
 **删除草稿及其附件须单独获批。** 冻结其他写入，核对没有对应标签，再按批准的草稿 ID 和运行编号执行。工作流不自动清理。
@@ -103,9 +133,9 @@ read -r -p '对应的失败运行编号 ' run
 [[ $tag =~ ^desktop-next-v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]
 refs=$(git ls-remote --tags origin "refs/tags/$tag")
 test -z "$refs"
-gh api "repos/$repo/releases/$stale" | jq -e --arg tag "$tag" --arg sha "$sha" --arg run "$run" \
-  '.draft and .prerelease and .tag_name == $tag and .target_commitish == $sha and
-   .author.login == "github-actions[bot]" and .body == ("OpenDesign desktop beta · " + $sha + " · run " + $run)'
+gh api "repos/$repo/releases/$stale" | jq -e --arg tag "$tag" --arg sha "$sha" --arg run "$run" --arg notes "$notes" \
+  '.draft and .prerelease and .tag_name == $tag and .author.login == "github-actions[bot]" and
+   .body == ($notes + "\n\nOpenDesign desktop beta · " + $sha + " · run " + $run)'
 gh api --method DELETE "repos/$repo/releases/$stale"
 ```
 

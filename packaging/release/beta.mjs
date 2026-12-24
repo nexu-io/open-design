@@ -64,16 +64,25 @@ function noTag(tag) {
   check(Array.isArray(refs) && !refs.some(r => r.ref.toLowerCase() === 'refs/tags/' + tag), 'Tag already exists');
 }
 
-function releaseFields({ tag, version }) {
-  return { tag_name: tag, target_commitish: process.env.GITHUB_SHA, name: 'OpenDesign ' + version,
-    body: 'OpenDesign desktop beta · ' + process.env.GITHUB_SHA + ' · run ' + process.env.GITHUB_RUN_ID,
+function verifyTag(tag) {
+  const ref = api('git/ref/tags/' + tag);
+  check(ref.ref === 'refs/tags/' + tag, 'Unexpected release tag');
+  let { object } = ref;
+  if (object.type === 'tag' && /^[a-f0-9]{40}$/.test(object.sha)) object = api('git/tags/' + object.sha).object;
+  check(object.type === 'commit' && object.sha === process.env.GITHUB_SHA, 'Release tag does not match reviewed commit');
+}
+
+// GITHUB_TOKEN cannot target workflow changes. The publisher creates the tag separately.
+function releaseFields({ tag, version, notes }) {
+  return { tag_name: tag, name: 'OpenDesign ' + version,
+    body: notes + '\n\nOpenDesign desktop beta · ' + process.env.GITHUB_SHA + ' · run ' + process.env.GITHUB_RUN_ID,
     prerelease: true, make_latest: 'false' };
 }
 
 function validateRelease(data, release, id, draft = true) {
   const fields = releaseFields(data);
   check(validId(id) && release.id === id && release.draft === draft && release.prerelease === true &&
-    release.tag_name === fields.tag_name && release.target_commitish === fields.target_commitish &&
+    release.tag_name === fields.tag_name &&
     release.name === fields.name && release.body === fields.body && release.author?.login === 'github-actions[bot]' &&
     Array.isArray(release.assets), 'Unexpected release identity, state or commit');
   return release;
@@ -140,10 +149,10 @@ async function verifyInventory(draft, expected) {
   }
 }
 
-function reviewedJson(path) {
+function reviewedText(path) {
   const result = spawnSync('git', ['show', process.env.GITHUB_SHA + ':' + path], { encoding: 'utf8' });
   check(result.status === 0, 'Cannot read reviewed ' + path);
-  return JSON.parse(result.stdout);
+  return result.stdout;
 }
 
 function reviewedIdentity(group, { appleTeamId, windowsPublisher }) {
@@ -166,8 +175,10 @@ async function main(command, target) {
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH));
   check(event.deleted === false && event.ref === process.env.GITHUB_REF && event.after === process.env.GITHUB_SHA,
     'Expected a non-deletion push to the exact release branch');
-  const data = plan(reviewedJson('packaging/release/beta.json'));
-  const pins = reviewedJson('packaging/rehearsal/public.json');
+  const data = plan(JSON.parse(reviewedText('packaging/release/beta.json')));
+  data.notes = reviewedText('packaging/release/NOTES.md').trimEnd();
+  check(data.notes, 'Empty packaging/release/NOTES.md');
+  const pins = JSON.parse(reviewedText('packaging/rehearsal/public.json'));
   for (const file of data.files) reviewedIdentity(file.group, pins);
   if (command === 'draft') return createDraft(data);
   const id = Number(process.env.DRAFT_ID);
@@ -217,14 +228,12 @@ async function main(command, target) {
   await verifyInventory(current(), expected);
   const latest = api('releases/latest').id;
   check(validId(latest), 'Missing Latest release ID');
-  noTag(data.tag);
   checkAssets(current(), expected);
-  const result = api('releases/' + id, 'PATCH', { ...releaseFields(data), draft: false });
+  verifyTag(data.tag);
+  const result = api('releases/' + id, 'PATCH', { draft: false, prerelease: true, make_latest: 'false' });
+  verifyTag(data.tag);
   check(api('releases/latest').id === latest, 'Latest release ID changed after publication');
   checkAssets(validateRelease(data, result, id, false), expected);
-  let { object } = api('git/ref/tags/' + data.tag);
-  if (object.type === 'tag' && /^[a-f0-9]{40}$/.test(object.sha)) object = api('git/tags/' + object.sha).object;
-  check(object.type === 'commit' && object.sha === process.env.GITHUB_SHA, 'Published tag mismatch');
   console.log('Verified prerelease https://github.com/nexu-io/open-design/releases/tag/' + data.tag);
 }
 
