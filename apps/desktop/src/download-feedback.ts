@@ -1,6 +1,7 @@
 import { app, Notification, powerSaveBlocker, shell, type BrowserWindow } from "electron";
 import { existsSync } from "node:fs";
 import { basename, isAbsolute } from "node:path";
+import { downloadNotificationsEnabled } from "./preferences.js";
 
 type Outcome = { state: "completed"; path: string } | { state: "failed" | "cancelled" };
 interface Transfer {
@@ -38,7 +39,7 @@ export function attachDownloadFeedback(win: BrowserWindow): { start(): Transfer;
   }
 
   function complete(path: string): void {
-    if (!isAbsolute(path) || win.isDestroyed() || win.isFocused()) return;
+    if (!isAbsolute(path) || win.isDestroyed() || win.isFocused() || !downloadNotificationsEnabled()) return;
     app.dock?.bounce("informational");
     if (!Notification.isSupported()) return;
     const note = new Notification({

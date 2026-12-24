@@ -23,7 +23,8 @@ it("rejects cyclic structured-clone input with a canonical error", async t => {
   const result = await runtime.transport.dispatch("host.info", {
     caller: { kind: "web-frame", viewRole: "studio-main", frameToken: "fixture", docGeneration: 1 },
     origin: "https://apps.open-design.ai", pathname: "/", edgePrivilegeHeader: "studio-v1",
-    accountId: null, workspaceId: null, isDrainingAccount: false, rawInput, monotonicNowMs: 1,
+    accountId: null, workspaceId: null, isPrivilegedView: false, isMainFrame: true,
+    safeMode: false, sessionPhase: "SignedOut", rawInput, monotonicNowMs: 1,
   }, runtime.policy);
   assert.equal(result.ok, false);
   if (!result.ok) assert.equal(result.error.code, "INVALID_INPUT");

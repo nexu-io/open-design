@@ -138,7 +138,8 @@ export function guardClose(
       if (runtime.getState().quit.phase === "BeforeUnload" &&
           quit.consentDeadlineMs !== null && started >= quit.consentDeadlineMs) {
         runtime.dispatch({ type: "BEFOREUNLOAD_TIMEOUT", attempt, monotonicNowMs: started });
-        if (decision !== "discard" || runtime.getState().quit.phase !== "Idle") return;
+        if (runtime.getState().quit.phase !== "Idle") return;
+        if (decision !== "discard") return onCancel?.();
         effects = runtime.dispatch({
           type: "QUIT_REQUESTED", reason: "user-quit", webContentsIds: [], monotonicNowMs: started,
         });

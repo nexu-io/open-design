@@ -14,7 +14,7 @@ import { bootstrapDesktopShell } from "../dist/main.js";
 const native = "data:text/javascript," + encodeURIComponent(`
   import { EventEmitter } from "node:events";
   export const app = new EventEmitter(), powerMonitor = new EventEmitter();
-  export const dialog = {}, shell = {}, session = {}, net = {}, BrowserWindow = {}, utilityProcess = {}, powerSaveBlocker = {};
+  export const Menu = {}, dialog = {}, shell = {}, session = {}, net = {}, BrowserWindow = {}, utilityProcess = {}, powerSaveBlocker = {};
   export class Notification extends EventEmitter {
     static isSupported() { return true; }
     show() { app.note = this; }

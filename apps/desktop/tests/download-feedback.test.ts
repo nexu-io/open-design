@@ -10,7 +10,7 @@ const native = "data:text/javascript," + encodeURIComponent(`
   import { EventEmitter } from "node:events";
   export const app = { getLocale: () => "zh-CN" }, net = {}, BrowserWindow = {};
   export const session = { fromPartition: () => ({ webRequest: { onHeadersReceived() {} } }) };
-  export const dialog = {}, utilityProcess = {}, shell = {}, powerSaveBlocker = {};
+  export const Menu = {}, powerMonitor = {}, dialog = {}, utilityProcess = {}, shell = {}, powerSaveBlocker = {};
   export class Notification extends EventEmitter {
     static isSupported() { return app.supported; }
     constructor(options) { super(); this.options = options; }
@@ -40,6 +40,7 @@ function setup(t: TestContext) {
     restore: () => calls.push("restore"), show: () => calls.push("show"), focus: () => calls.push("focus"),
     setProgressBar(n: number, options?: unknown) { bars.push(n); modes.push(options); },
   });
+  app.getPath = () => join(root, "profile");
   app.notes = [];
   app.supported = true;
   app.focus = () => {};
@@ -80,6 +81,20 @@ it("combines bytes, keeps one blocker, handles unknown size, interruption, resum
   assert.deepEqual(calls, ["prevent-app-suspension", "stop 0", "prevent-app-suspension", "stop 0"]);
   assert.equal(bars.at(-1), -1);
   assert.equal(app.notes.length, 0);
+});
+
+it("reads notification preferences at completion without interrupting progress or sleep prevention", t => {
+  const { begin, calls, bars } = setup(t);
+  const item = begin(100, 50);
+  assert.equal(bars.at(-1), 0.5);
+  assert.deepEqual(calls, ["prevent-app-suspension"]);
+  writeFileSync(join(app.getPath("userData"), "..", "preferences.json"), JSON.stringify({
+    minReaderVersion: 1, writerVersion: 1, data: { downloadNotifications: false },
+  }));
+  item.emit("done", {}, "completed");
+  assert.equal(app.notes.length, 0);
+  assert.equal(bars.at(-1), -1);
+  assert.deepEqual(calls, ["prevent-app-suspension", "stop 0"]);
 });
 
 it("bounces once, only notifies in background and safely restores a moved download", t => {
