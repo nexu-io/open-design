@@ -42,8 +42,10 @@ if (window === window.top) {
   window.navigation.addEventListener("navigate", event => {
     if (!event.isTrusted || !event.cancelable || event.downloadRequest !== null || event.formData) return;
     const destination = new URL(event.destination.url);
-    if (destination.protocol !== "https:" || destination.hostname === "open-design.ai" ||
-        destination.hostname === "apps.open-design.ai") return;
+    if (destination.protocol !== "https:" || destination.hostname === "apps.open-design.ai") return;
+    // Leave Studio navigation, sign-in and billing to their existing handlers.
+    if (destination.hostname === "open-design.ai" &&
+        /^\/(?:studio(?:\/|$)|(?:[^/]+\/)?pricing\/?$)/i.test(destination.pathname)) return;
     event.preventDefault();
     if (click?.anchor?.href === destination.href && performance.now() - click.at < 1000) {
       window.open(destination.href, "_blank", "noopener,noreferrer");
@@ -60,6 +62,7 @@ if (window === window.top) {
       // Read after the page's onClick has rewritten the destination.
       return {
         href: pending.anchor?.href, button: pending.button,
+        websiteHref: pending.anchor?.hostname === "open-design.ai" ? pending.anchor.getAttribute("href") ?? "" : undefined,
         started: performance.timeOrigin + pending.at,
         taskEnd: pending.taskEnd, finished: pending.finished,
       };

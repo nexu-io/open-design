@@ -212,6 +212,9 @@ app.whenReady().then(async () => {
   await check("Help Documentation", `link.href="${docs}"; link.rel="noopener noreferrer"`, 70, docs);
   await check("AI reply in a new tab", `link.rel=""; link.href="${base}reply"`, 70, base + "reply");
   await check("same tab", `link.target="_self"; link.href="${base}current"`, 70, base + "current");
+  await check("website terms in the same tab", `link.href="${origin}/terms/"`, 70, origin + "/terms/");
+  await check("website query", `link.href="${origin}/privacy/?code=fixture"`, 70);
+  await check("normalized website path", `link.href="${origin}/cloud/%2e%2e/faq/"`, 70);
   await check("rewritten href", `link.onclick=()=>{link.href="${base}final"}`, 70, base + "final");
   await check("substitution", `link.onclick=e=>{e.preventDefault();window.open("${base}wrong")}`, 70);
   await check("navigation substitution", `link.onclick=e=>{e.preventDefault();location.assign("${base}wrong")}`, 70);

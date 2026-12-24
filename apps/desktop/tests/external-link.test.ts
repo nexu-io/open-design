@@ -21,6 +21,33 @@ it("accepts ordinary public HTTPS URLs and keeps billing sanitization separate",
   }
 });
 
+it("opens query-free website pages while keeping authentication, billing and cloud routes private", () => {
+  const origin = "https://open-design.ai";
+  for (const path of ["/", "/terms/", "/privacy/", "/refund-policy/", "/faq/", "/about/", "/careers/",
+    "/affiliates/", "/cloud", "/cloud/", "/cloud/dashboard", "/cloud/dashboard/", "/terms/#section"]) {
+    assert.deepEqual(browserTarget(origin + path), { billing: false, url: origin + path });
+  }
+  for (const path of ["/?code=x", "/terms/?state=x", "/cloud/dashboard?token=x", "/faq/?other=x",
+    "/cloud/login", "/cloud/dashboard/settings", "/CLOUD/%6cogin", "/studio", "/studio/project",
+    "/API/user", "/auth/login", "/oauth", "/oAuth/authorize", "/pricing/other", "/zh/pricing/other",
+    "/%73tudio/auth/login", "/%41uth", "/a%70i/user", "/%70ricing", "/%2561uth", "/%zz",
+    "/x%2Fy", "/x%5cy", "/x%252fy", "/x/../terms", "/x/%2e./faq", "/x//y", "//terms/",
+    "/studio/auth/upgrade-handoff?billing=bad", "/pricing?requireAuth=1"]) {
+    assert.equal(browserTarget(origin + path), undefined, path);
+  }
+  assert.equal(browserTarget("https://apps.open-design.ai/terms/"), undefined);
+});
+
+it("keeps public IPv4 neighbors outside reserved prefix boundaries", () => {
+  for (const host of ["100.63.255.255", "100.128.0.0", "172.15.255.255", "172.32.0.0",
+    "192.169.0.1", "198.20.0.0", "223.255.255.255"]) {
+    assert.equal(browserTarget("https://" + host)?.billing, false, host);
+  }
+  for (const host of ["100.127.255.255", "172.16.0.0", "192.0.2.1", "198.19.255.255", "255.255.255.255"]) {
+    assert.equal(browserTarget("https://" + host), undefined, host);
+  }
+});
+
 it("rejects credentials, non-HTTPS, malformed hosts and long URLs before opening", () => {
   for (const url of ["http://example.org", "file:///fixture", "javascript:void(0)", "data:,x", "od://connect", "custom:open",
     "//example.org", "https://@example.org", "https://name:password@example.org", "https://example.org\\other",
