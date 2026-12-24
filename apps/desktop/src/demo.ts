@@ -1,9 +1,21 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadLegacyHandoffContract } from "@open-design/desktop-adapters";
+import { gunzipSync } from "node:zlib";
+import {
+  LegacyAdapterError,
+  loadLegacyHandoffContract,
+  openLegacy027,
+  verifyOffline,
+  writeOfflinePackageAtomic,
+} from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell } from "./main.js";
+
+// Tiny synthetic 0.27.4 app.sqlite fixture (1 project row `p.demo`, zero user data)
+// used exclusively by the zero-account demo sandbox to exercise offline legacy export.
+const SYNTHETIC_LEGACY_027_SQLITE_GZ_BASE64 =
+  "H4sIAAAAAAACE+1STUoDMRj9Mh3UCl2XIoUPRFAYKuIFrDWU4ljrdAS7CrGJZer82aSgS/EUHsNTeAg3vYIbcWmm7VARxJ0L7eN75H0vISF56Z65gZZ4lYwirnEfLCAEDhABjAQowALE0P7S/wQLao9PJfJuxARgQp7hl3EvyGq5WiUPG5pfhjIdJUPZ1yofrYZH6z5Fv37oUszd7UCgTy987Hitk7rXw2PaczDmkZzZ7VPDc9d1UF0HYcjmyx0UUgWDmKk7pWW0sFMZiyAeMLN/lOq5GUnNBdecDVUSz73+SHItBTNRtNo+bVLv01njVHw3ubNrrZQbVQJBLOStuglNpoyPdTLtWX4vtperLNe17H1KWZDkBUwt8bewSYqVrUzYdloTMkqODLEz+wGy+wqGZH2a/xuYWuLfoFioFGd/4gMrUKjvAAYAAA==";
 
 export interface DemoSandboxReport {
   readonly distributionId: string;
@@ -11,7 +23,34 @@ export interface DemoSandboxReport {
   readonly policyDigest: string;
   readonly hostInfoOk: boolean;
   readonly legacyContractVersion: string;
+  readonly legacyOfflineExportOk: boolean;
   readonly sqliteJournalMode: string;
+}
+
+function runSyntheticLegacyOfflineDemo(tempRoot: string, legacyVersion: string): boolean {
+  const canonicalTemp = realpathSync.native(tempRoot);
+  const legacyProductRoot = join(canonicalTemp, "legacy-demo", "Open Design");
+  const legacyDataDir = join(legacyProductRoot, "namespaces", "release-stable", "data");
+  const legacyProjectDir = join(legacyDataDir, "projects", "p.demo");
+  mkdirSync(legacyProjectDir, { recursive: true });
+  writeFileSync(
+    join(legacyDataDir, "app.sqlite"),
+    gunzipSync(Buffer.from(SYNTHETIC_LEGACY_027_SQLITE_GZ_BASE64, "base64")),
+  );
+  writeFileSync(join(legacyProjectDir, "canvas.txt"), "synthetic-demo-canvas", "utf8");
+
+  try {
+    const view = openLegacy027(legacyProductRoot, "release-stable", legacyVersion);
+    const pkg = view.exportProject("p.demo");
+    const exportFile = join(canonicalTemp, "legacy-demo-export.json");
+    writeOfflinePackageAtomic(exportFile, pkg);
+    return view.projects.length === 1 && verifyOffline(readFileSync(exportFile), pkg.sha256);
+  } catch (err) {
+    if (err instanceof LegacyAdapterError) {
+      throw new Error(`Demo legacy offline export failed (${err.code}): ${err.message}`);
+    }
+    throw err;
+  }
 }
 
 export async function runDemoSandbox(): Promise<DemoSandboxReport> {
@@ -46,6 +85,7 @@ export async function runDemoSandbox(): Promise<DemoSandboxReport> {
       new URL("../../../contracts/legacy-handoff-v1.json", import.meta.url),
     );
     const handoff = loadLegacyHandoffContract(handoffPath);
+    const legacyOfflineExportOk = runSyntheticLegacyOfflineDemo(tempRoot, handoff.legacyVersion);
 
     return {
       distributionId: runtime.manifest.distributionId,
@@ -53,6 +93,7 @@ export async function runDemoSandbox(): Promise<DemoSandboxReport> {
       policyDigest: runtime.policy.effectivePolicyDigest,
       hostInfoOk: response.ok,
       legacyContractVersion: handoff.legacyVersion,
+      legacyOfflineExportOk,
       sqliteJournalMode: runtime.shellStore.openReport.journalMode,
     };
   } finally {
