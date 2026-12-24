@@ -51,7 +51,7 @@ function fixture(zh = false) {
 
 it("limits suggestions, adds unknown words without suggestions and honors edit flags", () => {
   const { show, calls, view } = fixture(true);
-  const edit = { isEditable: true, misspelledWord: "wrod", spellcheckEnabled: true, editFlags: { canPaste: true } };
+  const edit = { isEditable: true, misspelledWord: "wrod", editFlags: { canPaste: true } };
   const actions = show({ ...edit, dictionarySuggestions: ["word", "2", "3", "4", "5", "6"] });
   assert.deepEqual([...actions.keys()], ["word", "2", "3", "4", "5", "加入词典", "粘贴", "粘贴为纯文本"]);
   actions.get("word")!();

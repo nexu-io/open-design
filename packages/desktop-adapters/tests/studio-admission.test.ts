@@ -26,12 +26,13 @@ function admitWith(
   origin: string,
   pathname: string,
   edgePrivilegeHeader: string | null,
+  source: "verified-envelopes" | "built-in" = "verified-envelopes",
 ) {
   return authorizeCapabilityCall(capability, {
     caller: { kind: "web-frame", viewRole: "studio-main", frameToken: "frame", docGeneration: 1 },
     origin, pathname, edgePrivilegeHeader, accountId: null, workspaceId: null,
-    isDrainingAccount: false, rawInput: {}, monotonicNowMs: 0,
-  }, { privilegedDocuments, effectivePolicyDigest: "fixture" }, new ViewRateLimiter());
+    isPrivilegedView: true, isMainFrame: true, safeMode: false, sessionPhase: "SignedOut", rawInput: {}, monotonicNowMs: 0,
+  }, { source, privilegedDocuments, effectivePolicyDigest: "fixture" }, new ViewRateLimiter());
 }
 
 it("rejects the shared site's Studio path and all auth/path bypass variants at the core capability boundary", () => {
@@ -169,7 +170,7 @@ it("rejects signed runtime policy configs that try to widen privilegedDocuments 
     });
     assert.equal(snapshot.source, "built-in");
     assert.deepEqual(snapshot.privilegedDocuments, manifest.privilegedDocuments);
-    const result = admitWith(snapshot.privilegedDocuments, probeOrigin, probePath, "studio-v1");
+    const result = admitWith(snapshot.privilegedDocuments, probeOrigin, probePath, "studio-v1", snapshot.source);
     assert.equal(result.ok, false, `Expected FORBIDDEN for ${probeOrigin}${probePath}`);
     if (!result.ok) assert.equal(result.error.code, "FORBIDDEN");
   }

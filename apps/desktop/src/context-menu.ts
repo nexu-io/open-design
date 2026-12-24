@@ -66,7 +66,7 @@ export function attachContextMenu(win: BrowserWindow, zh: boolean, origins: read
     }
     const flags = params.editFlags;
     if (params.isEditable) {
-      if (params.misspelledWord && params.spellcheckEnabled && view.session.spellCheckerEnabled) {
+      if (params.misspelledWord && view.session.spellCheckerEnabled) {
         for (const word of params.dictionarySuggestions.slice(0, 5)) {
           action(word, () => view.replaceMisspelling(word));
         }

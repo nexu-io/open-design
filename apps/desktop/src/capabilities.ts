@@ -11,17 +11,18 @@ import { consumeAuthorizedCall, type AuthorizedCall } from "@open-design/desktop
 export function createHostInfoCapability(
   manifest: DistributionManifest,
   isSafeMode: () => boolean,
+  getVersion: () => Promise<string> = async () => (await import("electron")).app.getVersion(),
 ): CapabilityDefinition<Record<string, never>, HostInfo, AuthorizedCall<Record<string, never>>> {
   return defineCapability<Record<string, never>, HostInfo, AuthorizedCall<Record<string, never>>>({
     name: "host.info",
-    allowedRoles: ["studio-main", "recovery-workbench"],
+    allowedRoles: ["studio-main"],
     rateLimitClass: "standard",
     inputSchema: z.strictObject({}),
     outputSchema: HostInfoSchema,
     async handle() {
       return {
         appId: manifest.appId,
-        shellVersion: manifest.minReleaseVersion,
+        shellVersion: await getVersion(),
         bridgeLevel: 1,
         platform:
           process.platform === "win32"
@@ -30,7 +31,7 @@ export function createHostInfoCapability(
               ? "linux"
               : "darwin",
         arch: process.arch === "x64" ? "x64" : "arm64",
-        features: ["jobs.v1"],
+        features: [],
         safeMode: isSafeMode(),
       };
     },

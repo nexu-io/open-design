@@ -99,13 +99,38 @@ app.whenReady().then(async () => {
     assert.equal(await run(text), expected, label);
     if (label === "Copy" || label === "Cut") assert.equal(await clipboard.readText(), "edit me");
   }
-  assert.deepEqual(await rightClick(1), ["Copy Link", "Open in Browser"]);
-  menu[1].click();
-  assert.deepEqual(await rightClick(2), ["Copy Link"]);
-  assert.deepEqual(await rightClick(3), ["Copy Link", "Open in Browser"]);
+  const mac = process.platform === "darwin";
+  if (mac) {
+    const checkWord = async () => {
+      await run("document.querySelector('textarea').select()");
+      await view.insertText("wrod ");
+      let labels;
+      for (let attempt = 0; attempt < 10; attempt++) {
+        await delay(200);
+        labels = await rightClick(0);
+        if (labels.includes("Add to Dictionary")) break;
+      }
+      const count = labels.indexOf("Add to Dictionary");
+      assert.ok(count > 0 && count <= 5, JSON.stringify(labels));
+      return labels[0];
+    };
+    const replacement = await checkWord();
+    await click(replacement);
+    assert.equal((await run(text)).trim(), replacement);
+    await checkWord();
+    const added = [];
+    profile.addWordToSpellCheckerDictionary = word => { added.push(word); return true; };
+    await click("Add to Dictionary");
+    assert.deepEqual(added, ["wrod"]);
+  }
+  const link = mac ? ["Copy", "Copy Link"] : ["Copy Link"];
+  assert.deepEqual(await rightClick(1), [...link, "Open in Browser"]);
+  await click("Open in Browser");
+  assert.deepEqual(await rightClick(2), link);
+  assert.deepEqual(await rightClick(3), [...link, "Open in Browser"]);
   await click("Copy Link");
   assert.equal(await clipboard.readText(), "https://open-design.ai/pricing?plan=pro");
-  menu[1].click();
+  await click("Open in Browser");
   assert.deepEqual(opened, ["https://example.org/", "https://open-design.ai/pricing?plan=pro"]);
   assert.deepEqual(await rightClick(4, false), []);
   assert.deepEqual(await rightClick(5, false), []);
