@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import assert from "node:assert/strict";
 import { UpdateLocationError } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell } from "../dist/main.js";
-import { configureDesktopPaths } from "../dist/startup.js";
+import { armStartup, configureDesktopPaths } from "../dist/startup.js";
 import { attachDownloads } from "../dist/downloads.js";
 import { changeAgent } from "../dist/agent-change.js";
 import { endpoint } from "../dist/agent-config.js";
@@ -34,6 +34,19 @@ const marker = join(root, "installed");
 const old = "1.0.0-beta.9", next = "1.0.0-beta.10";
 const draft = { draftId: "editor", revision: 1, payloadJson: '"saved text"', updatedAtMs: 1234 };
 app.whenReady().then(async () => {
+  if (process.argv.includes("--fail-before-window") || process.argv.includes("--safe-mode")) {
+    const startup = armStartup(root, next);
+    const runtime = bootstrapDesktopShell(root, undefined, { startup, route: assert.fail });
+    assert.equal(process.argv.at(-1), "--safe-mode");
+    assert.equal(runtime.getState().boot.safeModeActive, true);
+    assert.equal(startup.crashes, 3);
+    assert.equal(BrowserWindow.getAllWindows().length, 0);
+    assert.equal(await readFile(marker, "utf8"), next);
+    assert.deepEqual(runtime.shellStore.getDraft("editor"), draft);
+    console.log("PASS --safe-mode fresh process after three failed starts retained the original draft");
+    runtime.shutdown();
+    return app.exit(0);
+  }
   const runtime = bootstrapDesktopShell(root);
   if (process.argv.includes("--restart")) {
     assert.equal(await readFile(marker, "utf8"), next);
