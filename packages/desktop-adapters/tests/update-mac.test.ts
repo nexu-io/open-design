@@ -25,10 +25,15 @@ it("passes a literal codesign requirement and requires the notarized origin line
     await rm(root, { recursive: true, force: true });
   });
   let extract = false, candidate = "";
+  let readOnly = false, diskImage = false;
   let origin = "";
   const output = "fixture (" + team + "): accepted\nsource=Notarized Developer ID\n";
   const fake = async (tool: string, args: string[], options: { signal: AbortSignal }) => {
     if (options.signal) assert.equal(options.signal, controller.signal);
+    if (tool === "/bin/df") return { stdout: "Filesystem blocks used free capacity mounted\n/dev/disk8s1 42 2 40 5% /Volumes/Data\n" };
+    if (tool === "/sbin/mount") return { stdout: "/dev/disk8s1 on /Volumes/Data (apfs, local" + (readOnly ? ", read-only" : "") + ")" };
+    if (tool === "/usr/bin/hdiutil") return { stdout: "<key>images</key><array>" +
+      (diskImage ? "<dict><key>dev-entry</key><string>/dev/disk8s1</string></dict>" : "") + "</array>" };
     const bundle = args.at(-1)!;
     if (tool === "/usr/bin/codesign") {
       assert.ok(bundle === app || bundle === candidate);
@@ -53,7 +58,7 @@ it("passes a literal codesign requirement and requires the notarized origin line
   // Bind the adapter to fixture tool responses only in this test process.
   Object.assign(childProcess, { execFile: Object.assign(() => assert.fail(), { [promisify.custom]: fake }) });
   syncBuiltinESMExports();
-  const { prepareMacUpdate } = await import("../dist/updater/mac.js");
+  const { checkMacLocation, prepareMacUpdate } = await import("../dist/updater/mac.js");
   const prepare = (location = app, downloads?: string) => prepareMacUpdate("fixture.zip", {
     platform: "darwin", arch: "arm64", product: "opendesign-next-test", version: "1.0.0-beta.2",
     size: 1, sha256: "0".repeat(64), notBeforeMs: 0, notAfterMs: Date.now() + 60000,
@@ -66,17 +71,29 @@ it("passes a literal codesign requirement and requires the notarized origin line
   assert.deepEqual(await readdir(root), ["OpenDesign.app"]);
   controller = new AbortController();
   extract = true;
-  for (const location of ["/Volumes/Beta/OpenDesign.app", join(root, "AppTranslocation/d/OpenDesign.app")]) {
-    await assert.rejects(prepare(location), /Unsafe install location/);
-  }
+  const translocated = join(root, "AppTranslocation/d/OpenDesign.app");
+  await mkdir(translocated, { recursive: true });
+  await assert.rejects(prepare(translocated), /Unsafe install location/);
+  readOnly = true;
+  await assert.rejects(prepare(), /Unsafe install location/);
+  readOnly = false;
+  diskImage = true;
+  await assert.rejects(prepare(), /Unsafe install location/);
+  diskImage = false;
   await symlink(root, join(root, "alias"));
   await assert.rejects(prepare(join(root, "alias/OpenDesign.app")), /Unsafe install location/);
+  await assert.rejects(prepare(app, join(root, "alias")), /Unsafe install location/);
   await assert.rejects(prepare(app, root), /Unsafe install location/);
   const uid = process.getuid!;
   try {
     process.getuid = () => uid() + 1;
     await assert.rejects(prepare(), /Unsafe install location/);
   } finally { process.getuid = uid; }
+  // Exercise the same preflight against real directories on an owned,
+  // writable volume. Only the Apple tool responses are simulated.
+  const owned = join(root, "Volumes/Data/Owned/OpenDesign.app");
+  await mkdir(owned, { recursive: true });
+  await checkMacLocation(owned, join(root, "Downloads"), controller.signal);
   const prepared = await prepare();
   await prepared.recheck();
   if (process.getuid?.() !== 0) {

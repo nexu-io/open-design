@@ -249,7 +249,7 @@ app.whenReady().then(async () => {
         async install() { throw Error("install failure"); },
         async discard() { await delay(80); await staged.dispose(); cleaned = true; },
       };
-    });
+    }, false, async () => {});
     return feed.close();
   }
   const probeFeed = await loopback(Buffer.from(next), next);
@@ -262,6 +262,24 @@ app.whenReady().then(async () => {
   assert.deepEqual(messages, []);
   await probe(missing, true);
   assert.match(messages.pop(), /No updates available|暂无可用更新/);
+  let preflights = 0;
+  const rejectLocation = async () => { preflights++; throw new UpdateLocationError(); };
+  const withLocation = version => checkForUpdate(win, runtime, quit, feed.source,
+    { ...target, version }, assert.fail, false, rejectLocation);
+  const originalLocale = app.getLocale;
+  await withLocation(next);
+  assert.equal(preflights, 0);
+  assert.deepEqual(messages, []);
+  for (const [locale, expected] of [["en", /move.*Applications/], ["zh-CN", /移到「应用程序」/]]) {
+    app.getLocale = () => locale;
+    const requests = feed.requests();
+    await withLocation(old);
+    assert.equal(feed.requests(), requests + 1, "manifest only");
+    assert.match(messages.pop(), expected);
+  }
+  app.getLocale = originalLocale;
+  assert.equal(preflights, 2);
+  console.log("PASS invalid location: only manifest requested, bilingual notice, no check for current version");
   const wrongKey = { ...probeFeed.source, publicKeyPem: feed.source.publicKeyPem };
   for (const [source, expected] of [[missing, /No updates available|暂无可用更新/],
     [wrongKey, /failed|失败/], [probeFeed.source, /No updates|暂无/]]) {
@@ -298,7 +316,7 @@ app.whenReady().then(async () => {
         installed = true;
       },
     };
-  });
+  }, false, async () => {});
   const locationMessages = [];
   dialog.showMessageBox = async (_, options) => {
     if (!options.buttons) { locationMessages.push(options.message); return { response: 0 }; }
@@ -311,7 +329,7 @@ app.whenReady().then(async () => {
     async recheck() { rechecked = true; throw new UpdateLocationError(); },
     async discard() { discarded = true; await staged.dispose(); },
     install: assert.fail,
-  }));
+  }), false, async () => {});
   let closes = 0;
   win.on("close", () => { closes++; });
   await moved();

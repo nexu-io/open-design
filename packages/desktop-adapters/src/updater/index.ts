@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { isUpdateVersion, type stageUpdate, type UpdateSource, type UpdateTarget } from "./feed.js";
-import { prepareMacUpdate } from "./mac.js";
+import { checkMacLocation, prepareMacUpdate, UpdateLocationError } from "./mac.js";
 import { prepareWindowsUpdate } from "./windows.js";
 
 export function selectUpdateTarget(
@@ -11,15 +11,27 @@ export function selectUpdateTarget(
   if (platform === "win32" && arch === "x64") return { platform, arch, version };
 }
 
+function downloadDirectory(read: () => string): string {
+  try { return read(); } catch { throw new UpdateLocationError(); }
+}
+
+export async function checkUpdateLocation(
+  target: UpdateTarget, execPath: string, downloads: () => string, signal: AbortSignal,
+): Promise<void> {
+  if (target.platform === "darwin") {
+    await checkMacLocation(resolve(execPath, "../../.."), downloadDirectory(downloads), signal);
+  }
+}
+
 export async function prepareUpdate(
   staged: NonNullable<Awaited<ReturnType<typeof stageUpdate>>>, target: UpdateTarget,
-  host: { downloads: string; team: string; identifier: string; execPath: string; relaunch(execPath: string): void },
+  host: { downloads(): string; team: string; identifier: string; execPath: string; relaunch(execPath: string): void },
   signal: AbortSignal,
 ): Promise<{ recheck?(): Promise<void>; install(): Promise<void>; discard(): Promise<void> }> {
   if (target.platform !== staged.item.platform || target.arch !== staged.item.arch) throw Error("Wrong update target");
   if (target.platform === "darwin") {
     const mac = await prepareMacUpdate(staged.file, staged.item, resolve(host.execPath, "../../.."),
-      target.version, host.team, host.identifier, signal, host.downloads);
+      target.version, host.team, host.identifier, signal, downloadDirectory(host.downloads));
     await staged.dispose().catch(() => {});
     return {
       discard: mac.discard, recheck: mac.recheck,

@@ -49,7 +49,7 @@ export { reduceBootSlice } from "./reducer/boot.js";
 export { reduceOutboxSlice } from "./reducer/outbox.js";
 export { reduceQuitSlice } from "./reducer/quit.js";
 export { reduceSessionSlice } from "./reducer/session.js";
-export { canRestartForUpdate, reduceUpdaterSlice } from "./reducer/updater.js";
+export { canRestartForUpdate, canUpdateInPlace, reduceUpdaterSlice } from "./reducer/updater.js";
 export { assertNever, createInitialKernelState } from "./reducer/types.js";
 export type {
   BootState,

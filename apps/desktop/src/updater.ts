@@ -1,6 +1,6 @@
 import { app, dialog, type BrowserWindow } from "electron";
 import {
-  cleanUpdateStaging, checkReleaseTime, prepareUpdate, selectUpdateTarget, stageUpdate, UpdateLocationError,
+  checkUpdateLocation, cleanUpdateStaging, checkReleaseTime, prepareUpdate, selectUpdateTarget, stageUpdate, UpdateLocationError,
   type UpdateSource, type UpdateTarget,
 } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
@@ -51,6 +51,7 @@ export async function checkForUpdate(
   win: BrowserWindow, runtime: DesktopShellRuntime,
   quit: (install: () => Promise<void>) => Promise<boolean>,
   feed: UpdateSource, target: UpdateTarget, prepareInstall: typeof prepareUpdate, manual = false,
+  preflight: typeof checkUpdateLocation = checkUpdateLocation,
 ): Promise<void> {
   const abort = new AbortController();
   function cancel(): void { abort.abort(); }
@@ -86,19 +87,22 @@ export async function checkForUpdate(
     const parent = runtime.dataRootDir;
     await (sweep ??= cleanUpdateStaging(parent).catch(() => {}));
     if (!available()) return;
-    staged = await stageUpdate(feed, target, parent, abort.signal, item => {
+    const downloads = () => app.getPath("downloads");
+    staged = await stageUpdate(feed, target, parent, abort.signal, async item => {
       if (!available() || runtime.policy.revokedShellVersions.includes(item.version)) return false;
       // Each verified per-target manifest lists exactly one complete release.
       runtime.dispatch({
         type: "UPDATE_FEED_SEEN", version: item.version, listedInReleasesJson: true,
         arm64MigrationEnabled: false, monotonicNowMs: Math.round(performance.now()),
       });
-      return runtime.getState().updater.effectiveArch === item.arch;
+      if (runtime.getState().updater.effectiveArch !== item.arch) return false;
+      await preflight(target, process.execPath, downloads, abort.signal);
+      return available();
     });
     if (!available()) return;
     if (!staged) return await notice("暂无可用更新。", "No updates available.");
     prepared = await prepareInstall(staged, target, {
-      downloads: app.getPath("downloads"), team: runtime.manifest.signing.appleTeamId, identifier: appId, execPath: process.execPath,
+      downloads, team: runtime.manifest.signing.appleTeamId, identifier: appId, execPath: process.execPath,
       relaunch: execPath => app.relaunch({ execPath, args: [] }),
     }, abort.signal);
     if (!available()) return;

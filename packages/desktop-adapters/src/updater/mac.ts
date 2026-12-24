@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { access, constants, lstat, mkdtemp, open, readFile, realpath, rm, statfs } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
+import { canUpdateInPlace } from "@open-design/desktop-core";
 import { checkReleaseTime, type UpdateRelease } from "./feed.js";
 
 const run = promisify(execFile);
@@ -45,26 +46,67 @@ export class UpdateLocationError extends Error {
   constructor(message = "Unsafe install location") { super(message); }
 }
 
-async function writable(path: string): Promise<void> {
-  try { await access(path, constants.W_OK | constants.X_OK); }
-  catch { throw new UpdateLocationError(); }
+interface Directory { dev: bigint; ino: bigint; uid: bigint }
+
+async function directory(path: string): Promise<Directory> {
+  const entry = await lstat(path, { bigint: true }).catch(() => { throw new UpdateLocationError(); });
+  if (!entry.isDirectory() || await realpath(path).catch(() => undefined) !== path) throw new UpdateLocationError();
+  return { dev: entry.dev, ino: entry.ino, uid: entry.uid };
 }
 
-// Pin the actual directories across the prompt and quit. Never use a new
-// occupant of a path as the staged bundle or as a cleanup target.
-async function directory(path: string, systemApplications = false) {
-  const entry = await lstat(path, { bigint: true }).catch(() => { throw new UpdateLocationError(); });
-  const owner = process.getuid?.();
-  if (!entry.isDirectory() || await realpath(path).catch(() => undefined) !== path || owner === undefined ||
-      (entry.uid !== BigInt(owner) && !(systemApplications && path === "/Applications" && entry.uid === 0n))) {
+async function checkDirectory(path: string, expected: Directory) {
+  const actual = await directory(path);
+  if (actual.dev !== expected.dev || actual.ino !== expected.ino || actual.uid !== expected.uid) {
+    throw new UpdateLocationError("Install location changed");
+  }
+}
+
+async function volumeFacts(parent: string, signal?: AbortSignal) {
+  const probe = { ...options, timeout: 5000, maxBuffer: 1024 * 1024, signal };
+  // Match the exact device, including APFS slices. A disk image can itself
+  // be writable, and /Volumes can also contain a normal local data disk.
+  const { stdout } = await run("/bin/df", ["-P", parent], probe);
+  const device = stdout.split("\n")[1]?.split(/\s+/)[0];
+  if (!device || !/^\/dev\/disk\d+(?:s\d+)*$/.test(device)) throw new UpdateLocationError();
+  const [mounts, images] = await Promise.all([
+    run("/sbin/mount", [], probe), run("/usr/bin/hdiutil", ["info", "-plist"], probe),
+  ]);
+  const line = mounts.stdout.split("\n").find(row => row.startsWith(device + " on "));
+  const flags = /\(([^()]*)\)$/.exec(line ?? "")?.[1]?.split(/, */);
+  if (!flags || !images.stdout.includes("<key>images</key>")) throw new UpdateLocationError();
+  return {
+    local: flags.includes("local"), readOnly: flags.includes("read-only"),
+    diskImage: images.stdout.includes("<string>" + device + "</string>"),
+  };
+}
+
+export async function checkMacLocation(
+  installed: string, downloads: string, signal?: AbortSignal,
+): Promise<{ base: Directory; original: Directory }> {
+  const parent = dirname(installed);
+  try {
+    if (basename(installed) !== "OpenDesign.app" || !downloads) throw new UpdateLocationError();
+    const base = await directory(parent);
+    const original = await directory(installed);
+    const uid = process.getuid?.();
+    const paths = new Set([downloads, join(homedir(), "Downloads")]);
+    for (const path of [...paths]) {
+      try { paths.add(await realpath(path)); }
+      catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+    }
+    const writable = await access(parent, constants.W_OK | constants.X_OK).then(() => true, () => false);
+    if (!canUpdateInPlace({
+      ...await volumeFacts(parent, signal), writable, sameVolume: base.dev === original.dev,
+      parentOwner: base.uid, bundleOwner: original.uid, user: uid === undefined ? undefined : BigInt(uid),
+      systemApplications: parent === "/Applications", translocated: installed.includes("/AppTranslocation/"),
+      foreignHome: installed.startsWith("/Users/") && !installed.startsWith(homedir() + "/"),
+      inDownloads: [...paths].some(path => installed.toLowerCase().startsWith(join(path, "/").toLowerCase())),
+    })) throw new UpdateLocationError();
+    return { base, original };
+  } catch {
+    signal?.throwIfAborted();
     throw new UpdateLocationError();
   }
-  return { dev: entry.dev, ino: entry.ino };
-}
-
-async function checkDirectory(path: string, expected: Awaited<ReturnType<typeof directory>>, system = false) {
-  const actual = await directory(path, system);
-  if (actual.dev !== expected.dev || actual.ino !== expected.ino) throw new UpdateLocationError("Install location changed");
 }
 
 export async function prepareMacUpdate(
@@ -74,16 +116,7 @@ export async function prepareMacUpdate(
   if (item.platform !== "darwin") throw Error("Unsupported install");
   signal?.throwIfAborted();
   const parent = dirname(installed);
-  const inDownloads = [downloads, join(homedir(), "Downloads")].some(path =>
-    installed.toLowerCase().startsWith(join(path, "/").toLowerCase()));
-  if (basename(installed) !== "OpenDesign.app" || inDownloads || installed.includes("/AppTranslocation/") ||
-      installed.startsWith("/Volumes/") || (installed.startsWith("/Users/") && !installed.startsWith(homedir() + "/"))) {
-    throw new UpdateLocationError();
-  }
-  const base = await directory(parent, true);
-  const original = await directory(installed);
-  if (original.dev !== base.dev) throw new UpdateLocationError();
-  await writable(parent);
+  const { base, original } = await checkMacLocation(installed, downloads, signal);
   await verifyBundle(installed, current, item.arch, team, identifier, signal);
   const space = await statfs(dirname(installed));
   if (space.bavail * space.bsize < Math.max(600 * 1024 ** 2, item.size * 3)) throw Error("Insufficient install space");
@@ -95,10 +128,10 @@ export async function prepareMacUpdate(
   const candidate = join(folder, basename(installed));
   const staging = await directory(folder);
   let retain = false;
-  let replacement: Awaited<ReturnType<typeof directory>> | undefined;
+  let replacement: Directory | undefined;
   async function discard(): Promise<void> {
     if (retain) return;
-    await checkDirectory(parent, base, true);
+    await checkDirectory(parent, base);
     await checkDirectory(folder, staging);
     if (replacement) await checkDirectory(candidate, replacement);
     await rm(folder, { recursive: true, force: true });
@@ -106,25 +139,29 @@ export async function prepareMacUpdate(
   try {
     await run("/usr/bin/ditto", ["-x", "-k", file, folder], { ...options, signal });
     const next = replacement = await directory(candidate);
-    if (next.dev !== base.dev || staging.dev !== base.dev) throw new UpdateLocationError();
-    async function recheck(): Promise<void> {
-      await checkDirectory(parent, base, true);
+    if (next.dev !== base.dev || staging.dev !== base.dev || next.uid !== original.uid || staging.uid !== original.uid) throw new UpdateLocationError();
+    async function checkIdentities(): Promise<void> {
+      await checkDirectory(parent, base);
       await checkDirectory(folder, staging);
-      await writable(parent);
-      await writable(folder);
+      await access(folder, constants.W_OK | constants.X_OK).catch(() => { throw new UpdateLocationError(); });
       await checkDirectory(installed, original);
       await checkDirectory(candidate, next);
     }
     await verifyBundle(candidate, item.version, item.arch, team, identifier, signal);
-    await recheck();
+    await checkIdentities();
     signal?.throwIfAborted();
     return {
-      discard, recheck,
+      discard,
+      async recheck() {
+        await checkMacLocation(installed, downloads, signal);
+        await checkIdentities();
+      },
       async install() {
-        await recheck();
+        await checkMacLocation(installed, downloads);
+        await checkIdentities();
         await verifyBundle(installed, current, item.arch, team, identifier);
         await verifyBundle(candidate, item.version, item.arch, team, identifier);
-        await recheck();
+        await checkIdentities();
         checkReleaseTime(item);
         // If the helper dies after the syscall, the folder contains the old app.
         retain = true;
@@ -133,7 +170,7 @@ export async function prepareMacUpdate(
           await checkDirectory(installed, next);
           await checkDirectory(candidate, original);
         } catch (error) {
-          try { await recheck(); retain = false; } catch { /* Preserve both sides of an uncertain exchange. */ }
+          try { await checkIdentities(); retain = false; } catch { /* Preserve both sides of an uncertain exchange. */ }
           throw error;
         }
       },
