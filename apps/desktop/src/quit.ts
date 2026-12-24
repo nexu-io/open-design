@@ -1,3 +1,4 @@
+import { drainUpdates } from "./updater.js";
 import { guardClose } from "./close.js";
 import { completeStage, flushDeadline, flushStore } from "./shutdown.js";
 import { app, dialog, powerMonitor, type BrowserWindow, type UtilityProcess } from "electron";
@@ -51,7 +52,7 @@ export function stopChild(child: UtilityProcess, graceMs: number, expedite?: Abo
 export function attachQuit(
   win: BrowserWindow, runtime: DesktopShellRuntime, downloads: Downloads,
   login?: { settle(): Promise<void>; resume(): void },
-): void {
+): (install: () => Promise<void>) => Promise<boolean> {
   const view = win.webContents;
   const profile = view.session;
   const { dispatch, getState } = runtime;
@@ -78,11 +79,20 @@ export function attachQuit(
   }
 
   let flushUntil = 0;
-  guardClose(win, runtime, until => { flushUntil = until; begin(false); }, login?.resume);
+  let update: { install(): Promise<void>; finish(installed: boolean): void } | undefined;
+  function cancelUpdate(): void {
+    update?.finish(false);
+    update = undefined;
+  }
+  guardClose(win, runtime, until => { flushUntil = until; begin(false); }, () => {
+    cancelUpdate();
+    login?.resume();
+  }, () => !!update);
 
   function begin(system: boolean, discard = false): void {
     if (getState().quit.phase === "Terminated") return;
     if (system && fast) return;
+    if (system) cancelUpdate();
     if (system || !closing) {
       fast = system;
       expires = Math.min(expires, now() + (fast ? 3000 : 9000));
@@ -114,12 +124,14 @@ export function attachQuit(
   app.on("will-quit", willQuit);
   win.once("closed", () => {
     if (closing) return;
+    cancelUpdate();
     powerMonitor.off("shutdown", systemQuit);
     app.off("window-all-closed", allClosed);
     app.off("will-quit", willQuit);
   });
 
   function failed(attempt: number): void {
+    cancelUpdate();
     clearTimeout(deadline);
     expires = Infinity;
     dispatch({ type: "QUIT_FLUSH_FAILED", attempt, monotonicNowMs: now() });
@@ -164,11 +176,38 @@ export function attachQuit(
     if (!interactive && !await within(Promise.resolve().then(() => profile.cookies.flushStore()), drain?.budgetMs ?? 0)) ok = false;
     const stop = completeStage(runtime, attempt, "drain-io").find(effect => effect.type === "STOP_PROCESSES");
     if (!await within(stopping, stop?.budgetMs ?? 0)) ok = false;
-    completeStage(runtime, attempt, "stop-processes");
+    const install = completeStage(runtime, attempt, "stop-processes")
+      .some(effect => effect.type === "QUIT_AND_INSTALL" && effect.installUpdate && effect.attempt === attempt);
     runtime.appScope.dispose("shell_shutdown");
+    const terminated = getState().quit.phase === "Terminated";
+    let installFailed = false;
+    if (ok && terminated && !fast && install && update) {
+      clearTimeout(deadline);
+      expires = Infinity;
+      try {
+        await update.install();
+        update.finish(true);
+      } catch {
+        cancelUpdate();
+        installFailed = true;
+      }
+    } else cancelUpdate();
+    // Resolve the install decision before waiting for the updater's finally.
+    // Ordinary quit also aborts preparations in any retired account window.
+    await within(drainUpdates(), 2500);
     clearTimeout(deadline);
-    if (!ok || getState().quit.phase !== "Terminated") app.exit(1);
+    if (!ok || !terminated) app.exit(1);
     else if (fast) app.exit(0);
-    else app.quit();
+    else {
+      if (installFailed) dialog.showErrorBox("OpenDesign", app.getLocale().startsWith("zh") ?
+        "更新失败，请重新打开应用。" : "Update failed. Please reopen the app.");
+      app.quit();
+    }
   }
+
+  return install => new Promise(resolve => {
+    if (closing || update || win.isDestroyed() || getState().quit.phase !== "Idle") return resolve(false);
+    update = { install, finish: resolve };
+    try { win.close(); } catch { cancelUpdate(); }
+  });
 }

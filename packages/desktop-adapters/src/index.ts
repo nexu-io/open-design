@@ -83,3 +83,7 @@ export type {
 export { TelemetryGate } from "./telemetry/index.js";
 export { exportDiagnosticBundle } from "./telemetry/diagnostics.js";
 export type { ExportDiagnosticBundleOptions } from "./telemetry/diagnostics.js";
+export { cleanUpdateStaging, checkReleaseTime, stageUpdate } from "./updater/feed.js";
+export type { UpdateRelease, UpdateSource, UpdateTarget } from "./updater/feed.js";
+export { prepareMacUpdate } from "./updater/mac.js";
+export { prepareWindowsUpdate } from "./updater/windows.js";

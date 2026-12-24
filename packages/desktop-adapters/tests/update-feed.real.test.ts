@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+import { createHash, generateKeyPairSync } from "node:crypto";
+import { once } from "node:events";
+import { mkdtemp, readFile, readdir, rm, writeFile, symlink } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { it } from "node:test";
+import { signPolicyEnvelope } from "@open-design/desktop-core";
+import { cleanUpdateStaging, stageUpdate } from "@open-design/desktop-adapters";
+
+it("requires a fresh signed newer beta and verifies every byte before handing off", async t => {
+  const root = await mkdtemp(join(tmpdir(), "update-feed-"));
+  const bytes = Buffer.alloc(250000, 42);
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const target = { version: "1.0.0-beta.9", platform: "win32", arch: "x64" } as const;
+  const item = {
+    ...target, product: "opendesign-next-test", version: "1.0.0-beta.10",
+    size: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex"),
+    notBeforeMs: Date.now() - 5000, notAfterMs: Date.now() + 60000,
+  };
+  const sign = (changes = {}) => signPolicyEnvelope({ ...item, ...changes },
+    privateKey.export({ type: "pkcs8", format: "pem" }).toString(), "primary");
+  let envelope = sign(), downloads = 0, requests = 0;
+  let mode = "normal";
+  const server = createServer((req, res) => {
+    requests++;
+    assert.equal(req.headers.cookie, undefined);
+    if (req.url === "/win32-x64.json") return res.end(JSON.stringify(envelope));
+    downloads++;
+    if (mode === "redirect") return res.writeHead(302, { Location: "/other" }).end();
+    if (mode === "disconnect") {
+      res.write(bytes.subarray(0, 128));
+      return setImmediate(() => res.destroy());
+    }
+    res.end(bytes);
+  });
+  t.after(async () => {
+    server.close();
+    await rm(root, { recursive: true, force: true });
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const url = "http://127.0.0.1:" + (server.address() as AddressInfo).port + "/";
+  const source = { url, publicKeyPem: publicKey.export({ type: "spki", format: "pem" }).toString() };
+  const check = (feed = source, allow = true) =>
+    stageUpdate(feed, target, root, new AbortController().signal, () => allow);
+  assert.equal(await check({ ...source, url: "" }), undefined);
+  assert.equal(await check({ url, publicKeyPem: "" }), undefined);
+  await assert.rejects(check({ ...source, url: "http://example.invalid/" }));
+  assert.equal(requests, 0);
+  envelope.payload.size++;
+  await assert.rejects(check(), /signature/);
+  envelope = { ...sign(), signatureBase64: "" };
+  await assert.rejects(check(), /signature/);
+  envelope = signPolicyEnvelope(item, privateKey.export({ type: "pkcs8", format: "pem" }).toString(), "recovery");
+  await assert.rejects(check(), /signature/);
+  for (const change of [{ notAfterMs: Date.now() + 15 * 86400000 }, { arch: "arm64" }, { platform: "darwin" }, { version: "1.0.0-beta.010" },
+    { notAfterMs: Date.now() - 1 }, { notBeforeMs: Date.now() + 30000 }, { size: 2 ** 31 }]) {
+    envelope = sign(change);
+    await assert.rejects(check());
+  }
+  for (const version of ["1.0.0-beta.9", "1.0.0-beta.8", "0.9.0-beta.99"]) {
+    envelope = sign({ version });
+    assert.equal(await check(), undefined);
+  }
+  envelope = sign();
+  assert.equal(await check(source, false), undefined);
+  assert.equal(downloads, 0);
+  for (const change of [{ size: bytes.length + 1 }, { size: bytes.length - 1 }, { sha256: "0".repeat(64) }]) {
+    envelope = sign(change);
+    await assert.rejects(check());
+    assert.deepEqual(await readdir(root), []);
+  }
+  envelope = sign();
+  for (mode of ["disconnect", "redirect"]) {
+    await assert.rejects(check());
+    assert.deepEqual(await readdir(root), []);
+  }
+  mode = "normal";
+  const staged = await check();
+  assert.ok(staged);
+  assert.deepEqual(await readFile(staged.file), bytes);
+  await staged.dispose();
+  assert.deepEqual(await readdir(root), []);
+});
+
+it("cleans interrupted updater downloads without touching unrelated data or linked directories", async t => {
+  const root = await mkdtemp(join(tmpdir(), "update-sweep-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const partial = await mkdtemp(join(root, "od-update-"));
+  const other = await mkdtemp(join(root, "od-update-"));
+  const previous = await mkdtemp(join(root, ".od-rollback-"));
+  const blob = "a".repeat(64) + ".zip";
+  await writeFile(join(partial, blob), "partial");
+  await writeFile(join(other, "draft"), "saved");
+  await writeFile(join(previous, blob), "previous");
+  await symlink(previous, join(root, "od-update-LINK01"), "junction");
+  await cleanUpdateStaging(root);
+  await assert.rejects(readdir(partial), { code: "ENOENT" });
+  assert.equal(await readFile(join(other, "draft"), "utf8"), "saved");
+  assert.equal(await readFile(join(previous, blob), "utf8"), "previous");
+});
