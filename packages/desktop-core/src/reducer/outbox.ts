@@ -6,6 +6,15 @@ import type {
   SliceResult,
 } from "./types.js";
 
+function valid(value: string): boolean {
+  return typeof value === "string" && value.length > 0 && value === value.trim();
+}
+
+function used(state: OutboxState, id: string): boolean {
+  return Object.values(state.entries).some(entry =>
+    entry.bindRequestId === id || entry.previousBindRequestIds?.includes(id));
+}
+
 function withEntry(
   state: OutboxState,
   entry: OutboxEntry,
@@ -37,9 +46,20 @@ export function reduceOutboxSlice(
   const ev = input.event;
   if (!ev.accountId || (existing && existing.accountId !== ev.accountId)) return [state, []];
 
+  if ((ev.kind === "BIND_OK" || ev.kind === "BIND_409_CONFLICT") &&
+      ev.bindRequestId !== existing?.bindRequestId) return [state, []];
+  if ((ev.kind === "UPLOAD_COMMIT_STARTED" || ev.kind === "UPLOAD_COMMIT_202" || ev.kind === "FINALIZED") &&
+      (!valid(ev.uploadId) || ev.uploadId !== existing?.uploadId)) return [state, []];
+
   switch (ev.kind) {
     case "START": {
-      if (existing !== undefined && existing.phase !== "INTERRUPTED_RETRYABLE") {
+      if (!valid(ev.bindRequestId) || !valid(ev.expectedRevision) || !valid(input.outboxId)) return [state, []];
+      if (existing) {
+        if (existing.phase !== "INTERRUPTED_RETRYABLE" || existing.bindRequestId !== ev.bindRequestId ||
+            existing.expectedRevision !== ev.expectedRevision) return [state, []];
+        return withEntry(state, { ...existing, phase: "EXECUTING", jobState: "RUNNING" });
+      }
+      if (used(state, ev.bindRequestId)) {
         return [state, []];
       }
       return withEntry(state, {
@@ -70,6 +90,7 @@ export function reduceOutboxSlice(
     }
 
     case "UPLOAD_INIT": {
+      if (!valid(ev.uploadId)) return [state, []];
       if (
         existing === undefined ||
         (existing.phase !== "VERIFIED_ON_DISK" && existing.phase !== "UPLOADING")
@@ -85,8 +106,17 @@ export function reduceOutboxSlice(
       });
     }
 
-    case "UPLOAD_COMMIT_202": {
+    case "UPLOAD_COMMIT_STARTED": {
       if (existing === undefined || existing.phase !== "UPLOADING" || existing.uploadId === null) {
+        return [state, []];
+      }
+      return withEntry(state, { ...existing, phase: "COMMITTING" });
+    }
+
+    case "UPLOAD_COMMIT_202": {
+      // Older traces recorded only the response, without the request boundary.
+      if (!existing || existing.uploadId === null ||
+          (existing.phase !== "UPLOADING" && existing.phase !== "COMMITTING")) {
         return [state, []];
       }
       return withEntry(state, {
@@ -134,8 +164,7 @@ export function reduceOutboxSlice(
 
     case "USER_REBIND": {
       if (existing === undefined || existing.phase !== "NEEDS_RESOLUTION" ||
-          typeof ev.nextBindRequestId !== "string" || !ev.nextBindRequestId.trim() ||
-          ev.nextBindRequestId.trim() !== ev.nextBindRequestId || ev.nextBindRequestId === existing.bindRequestId) {
+          !valid(ev.nextBindRequestId) || !valid(ev.nextRevision) || used(state, ev.nextBindRequestId)) {
         return [state, []];
       }
       return withEntry(state, {
@@ -143,6 +172,7 @@ export function reduceOutboxSlice(
         phase: "BINDING",
         jobState: "RUNNING",
         expectedRevision: ev.nextRevision,
+        previousBindRequestIds: [...(existing.previousBindRequestIds ?? []), existing.bindRequestId],
         bindRequestId: ev.nextBindRequestId,
         localArtifactRetained: true,
       });

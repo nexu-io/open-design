@@ -83,7 +83,8 @@ export function generateAdversarialInput(
     case 5:
       return {
         type: "SESSION_HYDRATED",
-        accountId: state.session.pendingAccountId ?? acc,
+        accountId: prng.nextBool() ? (state.session.pendingAccountId ?? acc) : acc,
+        outbox: [],
         monotonicNowMs,
       };
     case 6:
@@ -145,22 +146,25 @@ export function generateAdversarialInput(
           monotonicNowMs,
         };
       }
-      const evRoll = prng.nextInt(7);
+      const evRoll = prng.nextInt(8);
+      const uploadId = existing.uploadId ?? "";
+      const bindRequestId = existing.bindRequestId;
       const events = [
         { kind: "VERIFIED_ON_DISK" as const },
         { kind: "UPLOAD_INIT" as const, uploadId: `upl_${String(step)}` },
-        { kind: "UPLOAD_COMMIT_202" as const },
-        { kind: "FINALIZED" as const },
-        { kind: "BIND_409_CONFLICT" as const },
+        { kind: "UPLOAD_COMMIT_202" as const, uploadId },
+        { kind: "FINALIZED" as const, uploadId },
+        { kind: "BIND_409_CONFLICT" as const, bindRequestId },
         { kind: "USER_REBIND" as const, nextBindRequestId: `rebind_${step}`, nextRevision: `rev_${String(step + 2)}` },
         { kind: "SIMULATED_KILL_9" as const },
+        { kind: "UPLOAD_COMMIT_STARTED" as const, uploadId },
       ] as const;
       return {
         type: "OUTBOX_EVENT",
         outboxId,
         event: {
-          accountId: existing.accountId,
-          ...(evRoll === 4 && prng.nextBool() ? { kind: "BIND_OK" as const } : events[evRoll]!),
+          accountId: prng.nextBool() ? existing.accountId : acc,
+          ...(evRoll === 4 && prng.nextBool() ? { kind: "BIND_OK" as const, bindRequestId } : events[evRoll]!),
         },
         monotonicNowMs,
       };

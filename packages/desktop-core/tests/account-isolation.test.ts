@@ -8,13 +8,13 @@ import {
 const switchTo = (targetAccountId: string | null) =>
   ({ type: "ACCOUNT_SWITCH", targetAccountId, monotonicNowMs: 1 }) as const;
 const hydrated = (accountId: string) =>
-  ({ type: "SESSION_HYDRATED", accountId, monotonicNowMs: 2 }) as const;
+  ({ type: "SESSION_HYDRATED", outbox: [], accountId, monotonicNowMs: 2 }) as const;
 const drain = { type: "SESSION_DRAIN_COMPLETE", monotonicNowMs: 3 } as const;
 const link = { type: "DEEPLINK", url: "od://project/private", source: "cold", monotonicNowMs: 3 } as const;
 const job = (event: OutboxTransition, outboxId = "shared") =>
   ({ type: "OUTBOX_EVENT", outboxId, event, monotonicNowMs: 4 }) as const;
 const start = (accountId: string, id?: string) => job({
-  kind: "START", accountId, bindRequestId: "original", expectedRevision: "1",
+  kind: "START", accountId, bindRequestId: id ?? "original", expectedRevision: "1",
 }, id);
 
 function simulation() {
@@ -95,7 +95,7 @@ it("requires a fresh bind request ID and persists it together with the revision"
   s.step(job({ kind: "VERIFIED_ON_DISK", accountId: "a" }));
   s.step(job({ kind: "UPLOAD_INIT", accountId: "a", uploadId: "upload" }));
   for (const kind of ["UPLOAD_COMMIT_202", "FINALIZED", "BIND_409_CONFLICT"] as const) {
-    s.step(job({ kind, accountId: "a" }));
+    s.step(progress(kind));
   }
   const rebind = (nextBindRequestId: string) => job({
     kind: "USER_REBIND", accountId: "a", nextRevision: "2", nextBindRequestId,
@@ -125,15 +125,104 @@ it("preserves an in-flight 409 in safe mode without permitting a new bind", () =
   s.step(start("a"));
   s.step(job({ kind: "VERIFIED_ON_DISK", accountId: "a" }));
   s.step(job({ kind: "UPLOAD_INIT", accountId: "a", uploadId: "upload" }));
-  s.step(job({ kind: "UPLOAD_COMMIT_202", accountId: "a" }));
-  s.step(job({ kind: "FINALIZED", accountId: "a" }));
+  s.step(progress("UPLOAD_COMMIT_202"));
+  s.step(progress("FINALIZED"));
   for (let i = 0; i < 3; i++) s.step({ type: "BOOT_CRASH_BEFORE_GUI", monotonicNowMs: 5 });
   assert.equal(s.state.boot.safeModeActive, true);
-  const [effect] = s.step(job({ kind: "BIND_409_CONFLICT", accountId: "a" }));
+  const [effect] = s.step(progress("BIND_409_CONFLICT"));
   assert.equal(effect?.type, "PERSIST_OUTBOX");
   assert.equal(s.state.outbox.entries.shared?.phase, "NEEDS_RESOLUTION");
   assert.equal(s.state.outbox.entries.shared?.localArtifactRetained, true);
   assert.deepEqual(s.step(job({
     kind: "USER_REBIND", accountId: "a", nextRevision: "2", nextBindRequestId: "new",
   })), []);
+});
+
+const progress = (kind: OutboxTransition["kind"], bindRequestId = "original", uploadId = "upload", accountId = "a") =>
+  job({ kind, accountId, bindRequestId, uploadId });
+const rebind = (nextBindRequestId: string, nextRevision = "2") =>
+  job({ kind: "USER_REBIND", accountId: "a", nextBindRequestId, nextRevision });
+const steps = ["VERIFIED_ON_DISK", "UPLOAD_INIT", "UPLOAD_COMMIT_STARTED", "UPLOAD_COMMIT_202", "FINALIZED"] as const;
+function binding() {
+  const s = simulation();
+  s.step(start("a"));
+  for (const kind of steps) s.step(progress(kind));
+  return s;
+}
+
+it("restores seven durable phases before accepting an A-B-A duplicate START", () => {
+  for (const [i, phase] of ["VERIFIED_ON_DISK", "UPLOADING", "COMMITTING", "FINALIZING",
+    "BINDING", "NEEDS_RESOLUTION", "SUCCEEDED"].entries()) {
+    const s = simulation();
+    s.step(start("a"));
+    for (const kind of steps.slice(0, i + 1)) s.step(progress(kind));
+    if (i > 4) s.step(progress(i === 5 ? "BIND_409_CONFLICT" : "BIND_OK"));
+    const entry = s.state.outbox.entries.shared!;
+    assert.equal(entry.phase, phase);
+    s.step(switchTo("b"));
+    s.step(drain);
+    s.step({ ...hydrated("b"), outbox: [entry] });
+    assert.equal(s.state.session.phase, "Hydrating");
+    s.step(hydrated("b"));
+    s.step(switchTo("a"));
+    s.step(drain);
+    s.step({ ...hydrated("a"), outbox: [entry, entry] });
+    assert.equal(s.state.session.phase, "Hydrating");
+    s.step({ ...hydrated("a"), outbox: [entry] });
+    assert.deepEqual(s.step(start("a")), []);
+    assert.deepEqual(s.state.outbox.entries.shared, entry);
+  }
+});
+
+it("makes COMMITTING durable and ignores stale upload responses", () => {
+  const s = simulation();
+  s.step(start("a"));
+  s.step(progress("VERIFIED_ON_DISK"));
+  s.step(progress("UPLOAD_INIT"));
+  assert.deepEqual(s.step(progress("UPLOAD_COMMIT_202", "original", "old")), []);
+  assert.equal(s.step(progress("UPLOAD_COMMIT_STARTED"))[0]?.entry.phase, "COMMITTING");
+  assert.deepEqual(s.step(progress("SIMULATED_KILL_9")), []);
+  assert.deepEqual(s.step(progress("UPLOAD_COMMIT_202", "original", "old")), []);
+  s.step(progress("UPLOAD_COMMIT_202"));
+  assert.deepEqual(s.step(progress("FINALIZED", "original", "old")), []);
+  assert.equal(s.state.outbox.entries.shared.phase, "FINALIZING");
+});
+
+it("keeps stale OK and 409 callbacks out of a fresh bind", () => {
+  const s = binding();
+  s.step(progress("BIND_409_CONFLICT"));
+  s.step(rebind("second"));
+  for (const kind of ["BIND_OK", "BIND_409_CONFLICT"] as const) assert.deepEqual(s.step(progress(kind)), []);
+  assert.equal(s.step(progress("BIND_OK", "second"))[0]?.entry.phase, "SUCCEEDED");
+});
+
+it("never reuses prior or sibling keys, even after a second conflict", () => {
+  const s = binding();
+  s.step(job({ ...start("a").event, bindRequestId: "sibling" }, "another"));
+  s.step(progress("BIND_409_CONFLICT"));
+  s.step(rebind("second"));
+  s.step(progress("BIND_409_CONFLICT", "second"));
+  for (const id of ["original", "sibling", "second"]) assert.deepEqual(s.step(rebind(id, "3")), []);
+  assert.deepEqual(s.step(rebind("third", " ")), []);
+  assert.equal(s.step(rebind("third", "3"))[0]?.entry.bindRequestId, "third");
+});
+
+it("distinguishes a foreign 409 from a current conflict without weakening either oracle", () => {
+  const s = binding();
+  const before = s.state;
+  const foreign = progress("BIND_409_CONFLICT", "original", "upload", "b");
+  assert.deepEqual(s.step(foreign), []);
+  const current = progress("BIND_409_CONFLICT");
+  assert.ok(checkKernelInvariants(before, current, before, []).some(v => v.code === "INV_4_409_NOT_NEEDS_RESOLUTION"));
+  const effects = s.step(current);
+  assert.ok(checkKernelInvariants(before, foreign, s.state, effects).some(v => v.code === "INV_2_FOREIGN_PROGRESS"));
+});
+
+it("accepts only a same-key same-revision retry after an interrupted execution", () => {
+  const s = simulation();
+  s.step(start("a"));
+  s.step(progress("SIMULATED_KILL_9"));
+  assert.deepEqual(s.step(job({ ...start("a").event, expectedRevision: "v2" })), []);
+  assert.deepEqual(s.step(job({ ...start("a").event, bindRequestId: "changed" })), []);
+  assert.equal(s.step(start("a"))[0]?.entry.phase, "EXECUTING");
 });

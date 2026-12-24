@@ -39,6 +39,7 @@ export interface OutboxEntry {
   readonly uploadId: string | null;
   readonly bindRequestId: string;
   readonly expectedRevision: string;
+  readonly previousBindRequestIds?: readonly string[];
   readonly localArtifactRetained: boolean;
 }
 
@@ -102,11 +103,12 @@ export interface KernelState {
 export type OutboxTransition = { readonly accountId: string } & (
   | { readonly kind: "START"; readonly bindRequestId: string; readonly expectedRevision: string }
   | { readonly kind: "VERIFIED_ON_DISK" }
+  | { readonly kind: "UPLOAD_COMMIT_STARTED"; readonly uploadId: string }
   | { readonly kind: "UPLOAD_INIT"; readonly uploadId: string }
-  | { readonly kind: "UPLOAD_COMMIT_202" }
-  | { readonly kind: "FINALIZED" }
-  | { readonly kind: "BIND_OK" }
-  | { readonly kind: "BIND_409_CONFLICT" }
+  | { readonly kind: "UPLOAD_COMMIT_202"; readonly uploadId: string }
+  | { readonly kind: "FINALIZED"; readonly uploadId: string }
+  | { readonly kind: "BIND_OK"; readonly bindRequestId: string }
+  | { readonly kind: "BIND_409_CONFLICT"; readonly bindRequestId: string }
   | { readonly kind: "USER_REBIND"; readonly nextRevision: string; readonly nextBindRequestId: string }
   | { readonly kind: "SIMULATED_KILL_9" }
 );
@@ -118,7 +120,7 @@ export type KernelInput =
   | { readonly type: "DEEPLINK"; readonly url: string; readonly source: "cold" | "second-instance"; readonly monotonicNowMs: number }
   | { readonly type: "ACCOUNT_SWITCH"; readonly targetAccountId: string | null; readonly monotonicNowMs: number }
   | { readonly type: "SESSION_DRAIN_COMPLETE"; readonly monotonicNowMs: number }
-  | { readonly type: "SESSION_HYDRATED"; readonly accountId: string; readonly monotonicNowMs: number }
+  | { readonly type: "SESSION_HYDRATED"; readonly outbox: readonly OutboxEntry[]; readonly accountId: string; readonly monotonicNowMs: number }
   | { readonly type: "NETWORK_STATUS"; readonly online: boolean; readonly monotonicNowMs: number }
   | { readonly type: "DRAFT_FLUSHED"; readonly accountId: string; readonly draftId: string; readonly revision: number; readonly monotonicNowMs: number }
   | { readonly type: "QUIT_REQUESTED"; readonly reason: ShutdownReason; readonly webContentsIds: readonly number[]; readonly monotonicNowMs: number }

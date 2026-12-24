@@ -58,6 +58,18 @@ export function coordinateKernel(
     case "SESSION_HYDRATED":
     case "NETWORK_STATUS":
     case "DRAFT_FLUSHED": {
+      if (input.type === "SESSION_HYDRATED" && state.session.phase === "Hydrating" &&
+          input.accountId === state.session.pendingAccountId) {
+        // Publish only after a complete, owner-checked read, including on A -> B -> A.
+        const rows = input.outbox;
+        if (!Array.isArray(rows) || rows.some(row => !row || row.accountId !== input.accountId) ||
+            new Set(rows.map(row => row.outboxId)).size !== rows.length) {
+          return [{ ...state, lastMonotonicMs: nextMonotonicMs }, []];
+        }
+        const entries = Object.fromEntries(rows.map(row => [row.outboxId, row]));
+        const [session, effects] = reduceSessionSlice(state.session, input);
+        return [{ ...state, session, outbox: { entries }, lastMonotonicMs: nextMonotonicMs }, effects];
+      }
       const [session, effects] = reduceSessionSlice(state.session, input);
       // Durable records stay in the owning account's store. Remove the in-memory
       // projection as soon as its scope is revoked, before the next hydration.

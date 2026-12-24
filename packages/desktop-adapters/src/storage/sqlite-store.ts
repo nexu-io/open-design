@@ -162,6 +162,17 @@ export class HardenedSqliteStore {
       throw new IncompatibleSqliteSchemaError(readerVersion, existingMinReader);
     }
 
+    // Backfill current keys from existing stores without rewriting their job rows.
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS outbox_bind_requests (
+        account_id TEXT NOT NULL, bind_request_id TEXT NOT NULL, outbox_id TEXT NOT NULL,
+        PRIMARY KEY(account_id, bind_request_id)
+      );
+      CREATE INDEX IF NOT EXISTS bind_history ON outbox_bind_requests(account_id, outbox_id);
+      INSERT OR IGNORE INTO outbox_bind_requests(account_id, bind_request_id, outbox_id)
+        SELECT account_id, bind_request_id, outbox_id FROM outbox_entries;
+    `);
+
     const effectiveMinReader = Math.max(existingMinReader ?? minReaderVersion, minReaderVersion);
     const effectiveWriter = Math.max(existingWriter ?? writerVersion, writerVersion);
 
@@ -192,6 +203,34 @@ export class HardenedSqliteStore {
   }
 
   public upsertOutbox(entry: OutboxEntry, nowMs: number = Date.now()): void {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const old = this.getOutbox(entry.outboxId);
+      if (old && old.accountId !== entry.accountId) throw new Error("Outbox account mismatch");
+      if (old && entry.phase === "EXECUTING" && (old.phase !== "INTERRUPTED_RETRYABLE" ||
+          entry.bindRequestId !== old.bindRequestId || entry.expectedRevision !== old.expectedRevision)) {
+        throw new Error("Cannot overwrite committed outbox progress");
+      }
+      if (old && old.bindRequestId === entry.bindRequestId) {
+        if (old.expectedRevision !== entry.expectedRevision) throw new Error("Bind request revision mismatch");
+      } else {
+        if (old && (old.phase !== "NEEDS_RESOLUTION" || entry.phase !== "BINDING")) {
+          throw new Error("Unexpected bind request change");
+        }
+        const claimed = this.db.prepare(
+          "INSERT OR IGNORE INTO outbox_bind_requests(account_id, bind_request_id, outbox_id) VALUES (?, ?, ?)",
+        ).run(entry.accountId, entry.bindRequestId, entry.outboxId);
+        if (!claimed.changes) throw new Error("Reused bind request");
+      }
+      this.writeOutbox(entry, nowMs);
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  private writeOutbox(entry: OutboxEntry, nowMs: number): void {
     const result = this.db
       .prepare(
         `INSERT INTO outbox_entries (
@@ -222,6 +261,11 @@ export class HardenedSqliteStore {
     if (result.changes === 0) throw new Error("Outbox account mismatch");
   }
 
+  public loadOutbox(accountId: string): readonly OutboxEntry[] {
+    const ids = this.db.prepare("SELECT outbox_id FROM outbox_entries WHERE account_id = ?").all(accountId);
+    return ids.map(row => this.getOutbox(String(row["outbox_id"]))!);
+  }
+
   public getOutbox(outboxId: string): OutboxEntry | null {
     const row = this.db
       .prepare(
@@ -231,7 +275,13 @@ export class HardenedSqliteStore {
       )
       .get(outboxId) as Record<string, unknown> | undefined;
     if (row === undefined) return null;
+    const previousBindRequestIds = this.db.prepare(
+      `SELECT bind_request_id FROM outbox_bind_requests
+       WHERE account_id = ? AND outbox_id = ? AND bind_request_id <> ? ORDER BY rowid`,
+    ).all(String(row["account_id"]), outboxId, String(row["bind_request_id"]))
+      .map(prior => String(prior["bind_request_id"]));
     return {
+      ...(previousBindRequestIds.length ? { previousBindRequestIds } : {}),
       outboxId: String(row["outbox_id"]),
       accountId: String(row["account_id"]),
       phase: String(row["phase"]) as OutboxEntry["phase"],
