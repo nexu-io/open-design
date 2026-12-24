@@ -45,21 +45,17 @@ test('Next identity covers taskbar, packaged profile, archive and installers', a
   }
 });
 
-test('Install.cmd clears the inherited module path locally before Windows PowerShell starts', () => {
-  const lines = source('Install.cmd').split(/\r?\n/).map(line => line.trim().toLowerCase());
-  const reset = lines.indexOf('set "psmodulepath="');
-  const launch = lines.findIndex(line => line.startsWith('powershell.exe '));
-  assert.ok(lines.indexOf('setlocal') >= 0 && lines.indexOf('setlocal') < reset && reset < launch);
-});
-
-test('Install.cmd scopes execution policy to the installer and reports policy refusal', () => {
-  const launcher = source('Install.cmd');
-  assert.match(launcher, /^powershell\.exe -NoProfile -ExecutionPolicy Bypass /im);
-  assert.doesNotMatch(launcher + source('Install.ps1'), /Set-ExecutionPolicy|Unblock-File|Set-ItemProperty/i);
-  assert.match(launcher, /MachinePolicy.*UserPolicy/);
-  assert.match(launcher, /联系.*管理员/);
-  assert.match(launcher, /contact.*administrator/i);
-  assert.match(launcher, /if not defined CI pause/i);
+test('packaged Install.cmd uses ASCII, CRLF and a direct PowerShell file invocation', () => {
+  assert.equal(renderInstaller('Install.cmd'), [
+    '@echo off',
+    'setlocal',
+    'set "PSModulePath="',
+    'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Install.ps1"',
+    'set "result=%errorlevel%"',
+    'if not defined CI pause',
+    'exit /b %result%',
+    '',
+  ].join('\r\n'));
 });
 
 test('damaged payloads cannot be promoted by either installer', () => {

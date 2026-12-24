@@ -59,7 +59,7 @@ stageShell(resolve('.'), app, version);
 copyFileSync(join(src, 'internal.mjs'), join(app, 'internal.mjs'));
 const script = mac ? 'Install.command' : 'Install.ps1';
 writeFileSync(join(stage, script), installer(script), { mode: 0o755 });
-if (!mac) copyFileSync(join(src, 'Install.cmd'), join(stage, 'Install.cmd'));
+if (!mac) writeFileSync(join(stage, 'Install.cmd'), installer('Install.cmd'));
 checkAddition(app);
 for (const file of mac ? ['Install.command'] : ['Install.cmd', 'Install.ps1']) checkAddition(join(stage, file));
 if (mac) signBundle(join(root, '..'));

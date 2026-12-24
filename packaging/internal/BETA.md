@@ -9,7 +9,7 @@
 | 可选清除测试版数据 | 另行删除 `~/Library/Application Support/OpenDesign Next Test`。若钥匙串中有 `OpenDesign Next Test Safe Storage`，核实名称后只删该项 | 另行删除 `%APPDATA%\OpenDesign Next Test`，包括该配置中的加密存储 |
 | 检查进程 | 在活动监视器核对主进程和 Helper 路径属于用户目录下的 OpenDesign.app | 任务管理器“详细信息”按映像路径核对测试版主进程和子进程 |
 
-Windows 请先确认测试包来源可信，完整解压后运行 `Install.cmd`。启动器仅为本次 Windows PowerShell 进程设置 `-ExecutionPolicy Bypass`，执行同目录的 `Install.ps1`，不修改用户或系统策略，也不移除下载标记。公司组策略仍优先。如果看到退出码 28，请联系管理员检查 `MachinePolicy` 和 `UserPolicy`。退出码 27 表示未确认安装。
+Windows 请先确认测试包来源可信，完整解压后运行 `Install.cmd`。启动器仅为本次 Windows PowerShell 进程设置 `-ExecutionPolicy Bypass`，执行同目录的 `Install.ps1`，不修改用户或系统策略，也不移除下载标记。公司组策略仍优先。如果 PowerShell 提示禁止运行脚本，请将窗口中的原始报错发给管理员，核查 `MachinePolicy` 和 `UserPolicy`。启动器原样返回 PowerShell 退出码，未确认安装时为 27。
 
 轻壳也显示为 OpenDesign。不要删除 `/Applications/OpenDesign.app`、Windows 公共快捷方式或 `OpenMotion` 数据。Windows 新端只运行 `OpenDesign Next Test.exe`。卸载默认保留数据。清除前请备份，勿删旧端或轻壳的目录、钥匙串项目或协议登记。旧端使用其原有卸载方式。
 
