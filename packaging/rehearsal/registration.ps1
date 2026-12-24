@@ -54,6 +54,8 @@ function Register-Beta {
                 $created += $link
             } finally { [IO.File]::Delete($temp) }
         }
+        $parent = Split-Path -Parent $key
+        if (!(Test-Path -LiteralPath $parent)) { New-Item -Path $parent | Out-Null }
         New-Item -Path $key | Out-Null
         $registered = $true
         foreach ($field in $values.Keys) {

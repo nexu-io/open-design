@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { internalName } from '../../apps/desktop/src/next-identity.ts';
 import { inventory } from '../internal/inventory.mjs';
@@ -20,7 +21,15 @@ writeFileSync(join(payload, 'empty'), '');
 writeFileSync(join(stage, 'files.json'), JSON.stringify(inventory(payload)));
 prepare(stage, process.env.COMPILER, undefined, { fixture: true });
 build(stage, {}, () => {});
-execFileSync(join(stage, setup), ['/S'], { timeout: 60000 });
+function runFixture(file, args, options = {}) {
+  try { execFileSync(file, args, { ...options, timeout: 60000 }); }
+  catch (error) {
+    const log = join(tmpdir(), 'od-nsis-fixture.log');
+    if (existsSync(log)) console.error(readFileSync(log, 'utf16le'));
+    throw error;
+  }
+}
+runFixture(join(stage, setup), ['/S']);
 assert.deepEqual(inventory(root), JSON.parse(readFileSync(join(stage, 'files.json'))));
 process.env.FIXTURE = stage;
 process.env.INSTALLED = root;
@@ -40,12 +49,12 @@ writeFileSync(join(root, 'empty'), '');
 checkInstalled();
 const copy = join(stage, 'remove-test.exe');
 copyFileSync(join(root, uninstall), copy);
-execFileSync(copy, ['/S', '_?=' + root], { windowsVerbatimArguments: true, timeout: 60000 });
+runFixture(copy, ['/S', '_?=' + root], { windowsVerbatimArguments: true });
 assert.ok(!existsSync(root));
 
 // A locked payload must leave a retryable uninstall. Preserve unrelated files,
 // a retargeted shortcut and an unrelated login command under our own value name.
-execFileSync(join(stage, setup), ['/S'], { timeout: 60000 });
+runFixture(join(stage, setup), ['/S']);
 execFileSync('pwsh', ['-NoProfile', '-Command', `
   $ErrorActionPreference = 'Stop'
   $stage = $env:FIXTURE

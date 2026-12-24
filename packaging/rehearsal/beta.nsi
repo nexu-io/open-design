@@ -21,6 +21,11 @@ Name "${DISPLAY}"
   Pop $0
   Pop $1
   StrCmp $0 0 done
+  !ifdef UNSIGNED_FIXTURE
+    FileOpen $2 "$TEMP\od-nsis-fixture.log" w
+    FileWriteUTF16LE $2 "$0 $1"
+    FileClose $2
+  !endif
   SetErrorLevel 1
   MessageBox MB_ICONSTOP "OpenDesign Beta ${action} failed. Close the app and retry. Check for existing files or shortcuts." /SD IDOK
   Abort
