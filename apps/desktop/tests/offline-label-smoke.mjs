@@ -6,12 +6,15 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { bootstrapDesktopShell } from "../dist/main.js";
+import { displayName, internalName } from "../dist/next-identity.js";
 import { guardClose } from "../dist/close.js";
 
 const root = process.env.OD_SMOKE_ROOT;
 app.setPath("appData", root);
+app.setName(internalName);
 mkdirSync(join(root, "dist"));
 copyFileSync(new URL("../../../packaging/internal/internal.mjs", import.meta.url), join(root, "internal.mjs"));
+copyFileSync(new URL("../dist/next-identity.js", import.meta.url), join(root, "dist/next-identity.js"));
 writeFileSync(join(root, "dist/electron.js"), "");
 await import(pathToFileURL(join(root, "internal.mjs")));
 const exit = app.exit.bind(app);
@@ -36,7 +39,7 @@ app.whenReady().then(async () => {
   late.reject(new Error("frame gone"));
   await delay(100);
   assert.deepEqual(exits, []);
-  assert.match(editor.getTitle(), /internal test/);
+  assert.equal(editor.getTitle(), displayName);
   await editor.webContents.executeJavaScript("document.querySelector('textarea').value='still editable';window.onbeforeunload=()=>false;true", true);
   let prompts = 0;
   dialog.showMessageBoxSync = () => { prompts++; return 0; };

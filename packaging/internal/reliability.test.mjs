@@ -1,3 +1,4 @@
+import { installer as renderInstaller } from './installer.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, truncateSync, writeFileSync } from 'node:fs';
@@ -11,12 +12,12 @@ const source = file => readFileSync(join(import.meta.dirname, file), 'utf8');
 for (const name of ['source.app', 'copy.app']) {
   test(`${name} requires execute permission on the main binary and all four Helpers`,
     { skip: process.platform === 'win32' }, () => {
-      const script = source('Install.command');
+      const script = renderInstaller('Install.command');
       const verify = script.slice(script.indexOf('verify() {'), script.indexOf('source_app='));
       const app = join(temp(), name);
-      const binaries = [join(app, 'Contents/MacOS/Open Design Internal')];
+      const binaries = [join(app, 'Contents/MacOS/OpenDesign')];
       for (const suffix of [' (Renderer)', '', ' (GPU)', ' (Plugin)']) {
-        const helper = 'Open Design Internal Helper' + suffix;
+        const helper = 'OpenDesign Helper' + suffix;
         const contents = join(app, 'Contents/Frameworks', helper + '.app', 'Contents');
         mkdirSync(join(contents, 'MacOS'), { recursive: true });
         writeFileSync(join(contents, 'Info.plist'), helper);
@@ -24,7 +25,7 @@ for (const name of ['source.app', 'copy.app']) {
         writeFileSync(path, 'fixture');
         binaries.push(path);
       }
-      for (const file of ['MacOS/Open Design Internal', 'Resources/app/internal.mjs',
+      for (const file of ['MacOS/OpenDesign', 'Resources/app/internal.mjs',
         'Resources/app/package.json', 'Resources/app/dist/electron.js', 'Resources/app/distributions/opendesign.json']) {
         const path = join(app, 'Contents', file);
         mkdirSync(join(path, '..'), { recursive: true });
@@ -32,11 +33,17 @@ for (const name of ['source.app', 'copy.app']) {
       }
       // Isolate the mode check from signing. Native CI also exercises the real signed bundle.
       const run = () => spawnSync('bash', ['-c', `set -eu
-        plutil() { if [[ "$2" == CFBundleExecutable ]]; then cat "$6"; else echo io.open-design.desktop.internal; fi; }
+        plutil() { cat "$6"; }
         codesign() { return 0; }
         ${verify}
         if verify "$1"; then exit 0; else exit 1; fi`, 'verify', app]).status;
       for (const binary of binaries) chmodSync(binary, 0o755);
+      // Same executable, same Helpers, even a valid signature cannot confer ownership.
+      for (const foreign of ['io.open-design.desktop', 'io.nexu.openmotion.desktop', 'io.open-design.desktop.beta']) {
+        writeFileSync(join(app, 'Contents/Info.plist'), foreign);
+        assert.equal(run(), 1);
+      }
+      writeFileSync(join(app, 'Contents/Info.plist'), 'io.open-design.desktop.next.test');
       assert.equal(run(), 0);
       for (const binary of binaries) {
         chmodSync(binary, 0o644);

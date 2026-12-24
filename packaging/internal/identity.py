@@ -3,8 +3,7 @@ import plistlib
 from pathlib import Path
 import sys
 
-name = "Open Design Internal"
-identifier = "io.open-design.desktop.internal"
+name, identifier = sys.argv[3:5]
 root = Path(sys.argv[1])
 version = sys.argv[2].split("-")[0]
 for contents in [*root.glob("Frameworks/*.app/Contents"), root]:
@@ -20,9 +19,7 @@ for contents in [*root.glob("Frameworks/*.app/Contents"), root]:
     fields.update(CFBundleName=executable, CFBundleDisplayName=executable,
                   CFBundleIdentifier=identifier + suffix, CFBundleExecutable=executable,
                   CFBundleVersion=version, CFBundleShortVersionString=version)
-    if contents == root:
-        fields["CFBundleURLTypes"] = [dict(CFBundleURLName=identifier, CFBundleURLSchemes=["od"],
-                                           CFBundleTypeRole="Viewer", LSHandlerRank="Alternate")]
+    fields.pop("CFBundleURLTypes", None)
     fields.pop("ElectronAsarIntegrity", None)
     (contents / "MacOS" / previous).rename(contents / "MacOS" / executable)
     info.write_bytes(plistlib.dumps(fields))

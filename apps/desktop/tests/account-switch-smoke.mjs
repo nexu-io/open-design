@@ -131,7 +131,7 @@ dialog.showMessageBox = async (_, options) => {
 };
 dialog.showMessageBoxSync = () => { prompts++; return Number(discard); };
 const current = () => BrowserWindow.getAllWindows()[0];
-const login = () => Menu.getApplicationMenu().items[0].submenu.items[0].click();
+const login = () => Menu.getApplicationMenu().items[0].submenu.items.find(item => item.label === "Sign in with browser").click();
 async function editor() {
   const win = current();
   await win.loadFile(fileURLToPath(new URL("./editor-fixture.html", import.meta.url)));

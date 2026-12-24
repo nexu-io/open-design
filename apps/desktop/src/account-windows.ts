@@ -1,3 +1,4 @@
+import { displayName } from "./next-identity.js";
 import { app, type BrowserWindow, dialog, session, type Session } from "electron";
 import { EventEmitter } from "node:events";
 import { randomUUID } from "node:crypto";
@@ -91,7 +92,7 @@ export async function openAccountWindows(
       if (signingIn || !idle() || win.isDestroyed()) return;
       signingIn = new AbortController();
       fireAndLog(change(signingIn.signal).catch(() => {
-        if (!win.isDestroyed() && idle()) dialog.showErrorBox("Open Design", zh ?
+        if (!win.isDestroyed() && idle()) dialog.showErrorBox(displayName, zh ?
           "无法切换账号。请检查本地存储后重试。" : "Cannot switch accounts. Check local storage and retry.");
       }).finally(() => { signingIn = undefined; }), "sign-in");
     }
@@ -100,7 +101,7 @@ export async function openAccountWindows(
       const candidate = await requestLogin(win, zh, signal);
       if (!candidate || signal.aborted || !idle()) return;
       if (downloads.pending) {
-        dialog.showErrorBox("Open Design", zh ? "请在下载完成后重新登录。" : "Sign in again when the download finishes.");
+        dialog.showErrorBox(displayName, zh ? "请在下载完成后重新登录。" : "Sign in again when the download finishes.");
         return;
       }
       const decision = await confirmLeave(win, undefined, signal);

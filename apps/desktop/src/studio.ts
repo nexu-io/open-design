@@ -1,3 +1,4 @@
+import { displayName } from "./next-identity.js";
 import { net, BrowserWindow, session } from "electron";
 import { fireAndLog } from "@open-design/desktop-adapters";
 
@@ -23,11 +24,11 @@ export function recoveryPage(zh: boolean, safe = false): string {
   return "data:text/html;charset=utf-8," + encodeURIComponent(`<!doctype html>
 <html lang="${zh ? "zh" : "en"}"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Open Design</title><style>
+<title>${displayName}</title><style>
 body{margin:0;display:grid;place-items:center;height:100vh;background:#f7f8fa;color:#1d2430;font:16px system-ui,sans-serif}
 main{width:min(430px,85vw)}b{font-size:15px}h1{letter-spacing:-.04em;margin:28px 0 10px;font-size:32px}
 p{line-height:1.6;color:#576171;margin:0 0 28px}a{display:inline-block;background:#233dd4;color:white;border-radius:9px;padding:12px 22px;text-decoration:none}
-</style><main><b>Open Design</b><h1>${safe ? t(zh,"Safe mode","安全模式") : t(zh,"Studio is unavailable","暂时无法打开 Studio")}</h1>
+</style><main><b>${displayName}</b><h1>${safe ? t(zh,"Safe mode","安全模式") : t(zh,"Studio is unavailable","暂时无法打开 Studio")}</h1>
 <p>${safe ? t(zh,
   "Three startups failed. Hardware acceleration is off. Open Studio here or restart to try normal mode. Export diagnostics from the menu if the problem returns.",
   "连续三次启动失败，已关闭硬件加速。可在此打开 Studio，或重启恢复正常模式。若再次失败，请从菜单导出诊断信息。") : t(zh,"Check your connection and try again. Your local data is still on this device.","请检查网络连接后重试。本地数据仍保留在这台设备上。")}</p>

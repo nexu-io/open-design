@@ -1,3 +1,4 @@
+import { displayName } from "./next-identity.js";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { session, type Session } from "electron";
@@ -48,7 +49,7 @@ function callback(start: URL, launch: (url: string) => Promise<void>, signal: Ab
         "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "Connection": "close",
         "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'", "Content-Type": "text/plain; charset=utf-8",
       });
-      res.end(valid ? "Return to Open Design. 请返回 Open Design。" : "Invalid sign-in. 登录无效。");
+      res.end(valid ? `Return to ${displayName}. 请返回 ${displayName}。` : "Invalid sign-in. 登录无效。");
       if (valid) finish(code);
     });
     server.listen(0, "127.0.0.1", () => {

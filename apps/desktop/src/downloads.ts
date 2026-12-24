@@ -1,3 +1,4 @@
+import { displayName } from "./next-identity.js";
 import { app, dialog, powerSaveBlocker, session, utilityProcess, type BrowserWindow, type UtilityProcess } from "electron";
 import { link, lstat, mkdtemp, rm } from "node:fs/promises";
 import { dirname, join, parse } from "node:path";
@@ -45,7 +46,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     event.preventDefault();
     if (downloads.pending || target.protocol !== "https:" || !origins.includes(target.origin)) return;
     downloads.pending = save(url, filename).catch(() => {
-      if (!downloads.closing && !win.isDestroyed()) dialog.showErrorBox("Open Design", "Download failed / 下载失败");
+      if (!downloads.closing && !win.isDestroyed()) dialog.showErrorBox(displayName, "Download failed / 下载失败");
     }).finally(() => { downloads.pending = undefined; });
     fireAndLog(downloads.pending, "download");
   }
