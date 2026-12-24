@@ -1,18 +1,14 @@
-import { runAccountEffect, type AccountEffect, type LookupBinding } from "./account-effects.js";
+import { resumeBindingRecovery, runAccountEffect, type AccountEffect, type LookupBinding } from "./account-effects.js";
 import { shutdownLocal, type FlushResult } from "./shutdown.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import {
-  DistributionManifestSchema,
-  type DistributionManifest,
-} from "@open-design/bridge-contract";
+import { DistributionManifestSchema, type DistributionManifest } from "@open-design/bridge-contract";
 import {
   DisposableScope,
   dispatchKernel,
   createInitialKernelState,
   evaluatePolicyCore,
-  type KernelState, type KernelInput, type KernelEffect,
-  type PolicySnapshot,
+  type KernelState, type KernelInput, type KernelEffect, type PolicySnapshot,
 } from "@open-design/desktop-core";
 import { HardenedSqliteStore, initializeDesktopDataLayout } from "@open-design/desktop-adapters";
 import { createHostInfoCapability } from "./capabilities.js";
@@ -68,7 +64,13 @@ export function bootstrapDesktopShell(dataRootDir: string, lookupBinding?: Looku
 
   const runtime: DesktopShellRuntime = {
     manifest, policy, appScope, transport, shellStore,
-    dispatch(input) { const [next, effects] = dispatchKernel(state, input); state = next; return effects; },
+    dispatch(input) {
+      const { deferredCompletion } = state;
+      const [next, effects] = dispatchKernel(state, input);
+      state = next;
+      resumeBindingRecovery(runtime, deferredCompletion, lookupBinding);
+      return effects;
+    },
     runAccountEffect(effect) { return runAccountEffect(runtime, effect, next => { state = next; }, lookupBinding); },
     getState: () => state,
     shutdown(reason = "user-quit") { return shutdownLocal(runtime, reason); },

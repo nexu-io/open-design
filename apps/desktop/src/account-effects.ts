@@ -1,5 +1,5 @@
-import { executeStorageEffects } from "@open-design/desktop-adapters";
-import type { KernelEffect, KernelState, OutboxEntry } from "@open-design/desktop-core";
+import { executeStorageEffects, fireAndLog } from "@open-design/desktop-adapters";
+import type { KernelEffect, KernelInput, KernelState, OutboxEntry } from "@open-design/desktop-core";
 import type { DesktopShellRuntime } from "./main.js";
 
 export type AccountEffect = Extract<KernelEffect, { type: "HYDRATE_ACCOUNT" | "PERSIST_OUTBOX" }>;
@@ -32,6 +32,27 @@ async function recoverConflict(
   }
 }
 
+type Hydration = Extract<KernelInput, { type: "SESSION_HYDRATED" }>;
+
+async function recoverBindings(runtime: DesktopShellRuntime, load: Hydration, lookup: LookupBinding): Promise<void> {
+  const { session, quit } = runtime.getState();
+  if (quit.phase !== "Idle" || session.phase !== "Active" || session.activeAccountId !== load.accountId ||
+      session.hydrationId !== load.hydrationId) return;
+  for (const row of load.outbox) {
+    if (row.phase === "BINDING") await recoverConflict(runtime, row, load.hydrationId, lookup);
+  }
+}
+
+// dispatchKernel consumes the deferred completion synchronously on cancellation.
+// Start the same read-only recovery only after the replayed state is published.
+export function resumeBindingRecovery(
+  runtime: DesktopShellRuntime, pending: KernelState["deferredCompletion"], lookup?: LookupBinding,
+): void {
+  if (lookup && pending?.input.type === "SESSION_HYDRATED" && runtime.getState().deferredCompletion === null) {
+    fireAndLog(recoverBindings(runtime, pending.input, lookup), "binding-recovery");
+  }
+}
+
 export async function runAccountEffect(
   runtime: DesktopShellRuntime,
   effect: AccountEffect,
@@ -42,14 +63,11 @@ export async function runAccountEffect(
     // Capture both values from the request, never from the session at completion.
     const { accountId, hydrationId } = effect;
     const outbox = await runtime.shellStore.loadOutbox(accountId);
-    const effects = runtime.dispatch({
+    const load: Hydration = {
       type: "SESSION_HYDRATED", accountId, hydrationId, outbox, monotonicNowMs: Math.round(performance.now()),
-    });
-    if (lookupBinding) {
-      for (const row of outbox) {
-        if (row.phase === "BINDING") await recoverConflict(runtime, row, hydrationId, lookupBinding);
-      }
-    }
+    };
+    const effects = runtime.dispatch(load);
+    if (lookupBinding) await recoverBindings(runtime, load, lookupBinding);
     return effects;
   }
 

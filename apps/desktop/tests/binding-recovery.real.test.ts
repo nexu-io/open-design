@@ -151,3 +151,60 @@ it("ignores a late lookup after A is reactivated and the newer lookup fails", as
   assert.deepEqual(runtime.getState().outbox.entries, { job: row });
   assert.deepEqual(runtime.shellStore.loadOutbox("A"), [row]);
 });
+
+it("checks r2 once when a canceled quit replays A's completed hydration", async t => {
+  const root = mkdtempSync(join(tmpdir(), "bind-quit-"));
+  const queries = [];
+  const runtime = bootstrapDesktopShell(root, async query => {
+    queries.push(query);
+    return 409;
+  });
+  t.after(() => {
+    runtime.appScope.dispose();
+    rmSync(root, { recursive: true, force: true });
+  });
+  const { shellStore: store, getState } = runtime;
+  const send = input => runtime.dispatch({ ...input, monotonicNowMs: Math.round(performance.now()) });
+  const [first] = send({ type: "ACCOUNT_SWITCH", targetAccountId: "A" });
+  await runtime.runAccountEffect(first);
+  const request = { accountId: "A", outboxId: "job", bindRequestId: "r2", expectedRevision: "7" };
+  for (const kind of ["START", "VERIFIED_ON_DISK", "UPLOAD_INIT", "UPLOAD_COMMIT_STARTED", "UPLOAD_COMMIT_202", "FINALIZED"]) {
+    const [persist] = send({ type: "OUTBOX_EVENT", outboxId: "job", event: { ...request, kind, uploadId: "up" } });
+    await runtime.runAccountEffect(persist);
+  }
+  const binding = store.getOutbox("job");
+  assert.equal(binding.phase, "BINDING");
+  async function switchTo(targetAccountId: string) {
+    await executeStorageEffects(send({ type: "ACCOUNT_SWITCH", targetAccountId }), store);
+    const load = send({ type: "SESSION_DRAIN_COMPLETE" }).find(e => e.type === "HYDRATE_ACCOUNT");
+    assert.ok(load);
+    return load;
+  }
+  await runtime.runAccountEffect(await switchTo("B"));
+  assert.equal(getState().session.activeAccountId, "B");
+  assert.deepEqual(send({ type: "OUTBOX_EVENT", outboxId: "job", event: {
+    kind: "BIND_409_CONFLICT", accountId: "A", bindRequestId: "r2",
+  } }), []);
+  const load = await switchTo("A");
+  send({ type: "QUIT_REQUESTED", reason: "user-quit", webContentsIds: [] });
+  const { attempt } = getState().quit;
+  await runtime.runAccountEffect(load);
+  assert.equal(getState().quit.phase, "FlushDrafts");
+  assert.equal(getState().deferredCompletion?.input.type, "SESSION_HYDRATED");
+  assert.deepEqual(store.getOutbox("job"), binding);
+  const failure = { type: "QUIT_FLUSH_FAILED", attempt };
+  assert.deepEqual(send({ ...failure, attempt: attempt - 1 }), []);
+  assert.equal(getState().quit.phase, "FlushDrafts");
+  assert.deepEqual(queries, []);
+  assert.deepEqual(send(failure), []);
+  assert.equal(getState().quit.phase, "Idle");
+  assert.equal(getState().session.activeAccountId, "A");
+  assert.equal(getState().session.phase, "Active");
+  assert.deepEqual(send(failure), []);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(queries, [request]);
+  const conflict = { ...binding, phase: "NEEDS_RESOLUTION", jobState: "NEEDS_RESOLUTION", rowVersion: binding.rowVersion + 1 };
+  assert.deepEqual(getState().outbox.entries.job, conflict);
+  assert.deepEqual(store.getOutbox("job"), conflict);
+  assert.deepEqual(store.loadOutbox("B"), []);
+});
