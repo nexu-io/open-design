@@ -137,6 +137,13 @@ app.whenReady().then(async () => {
   assert.deepEqual(await rightClick(6), ["Copy Image", "Save Image As…"]);
   await click("Copy Image");
   assert.ok(await clipboard.has("image/png"));
+  // Electron uses the real loopback document as the download initiator.
+  // Mirror the Studio URL supplied by view.getURL for both redirect cases.
+  const studioInitiator = (_, item) => {
+    assert.equal(item.getInitiatorOrigin(), new URL(local).origin);
+    item.getInitiatorOrigin = () => new URL(view.getURL()).origin;
+  };
+  profile.prependOnceListener("will-download", studioInitiator);
   const saved = once(profile, "will-download", { signal: AbortSignal.timeout(3000) });
   let allowed = false;
   profile.once("will-download", event => {
@@ -150,6 +157,7 @@ app.whenReady().then(async () => {
   // Present the same loopback response as an allowed same-origin URL to
   // will-download. Chromium still writes the actual response to disk.
   const path = join(process.env.OD_SMOKE_ROOT, "saved.svg");
+  profile.prependOnceListener("will-download", studioInitiator);
   profile.prependOnceListener("will-download", (_, item) => {
     assert.equal(item.getURL(), local + "test.svg");
     item.getURL = () => "https://open-design.ai/test.svg";

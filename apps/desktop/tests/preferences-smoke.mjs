@@ -29,7 +29,8 @@ app.whenReady().then(async () => {
   const runtime = bootstrapDesktopShell(root);
   const win = new BrowserWindow({ show: false });
   const resumed = Promise.withResolvers();
-  attachQuit(win, runtime, { children: new Set(), closing: false }, {
+  let feedbackDisposals = 0;
+  attachQuit(win, runtime, { children: new Set(), closing: false, disposeFeedback() { feedbackDisposals++; } }, {
     async settle() {}, resume: resumed.resolve,
   });
   await win.loadURL("data:text/html,<textarea autofocus></textarea>");
@@ -142,6 +143,7 @@ app.whenReady().then(async () => {
     assert.equal(code, 0);
     assert.equal(prompts, 2);
     assert.equal(launches, Number(restart));
+    assert.equal(feedbackDisposals, 1);
     console.log("PASS preferences pre-ready, defaults, notification toggle, unsent cancel, relaunches", launches);
   });
   if (restart) gpu.click();
