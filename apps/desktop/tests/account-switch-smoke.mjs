@@ -205,6 +205,54 @@ async function check() {
     console.log("PASS B inherits guest draft after killed A commit");
     return exit(0);
   }
+  if (mode === "unsent" || mode === "empty") {
+    const dirty = mode === "unsent";
+    let count = 0;
+    for (const target of ["A", "A", "B"]) {
+      account = target;
+      const same = commits.at(-1) === target;
+      const before = current();
+      const view = before.webContents;
+      await view.executeJavaScript("field.focus()");
+      if (dirty && await view.executeJavaScript("!field.value")) await view.insertText("private-marker-724");
+      const intact = () => view.executeJavaScript("field.value === 'private-marker-724'");
+      assert.equal(await intact(), dirty);
+      if (dirty && !same) {
+        discard = false;
+        const prior = [...commits];
+        const asked = Promise.withResolvers();
+        dialog.showMessageBoxSync = () => { prompts++; asked.resolve(); return Number(discard); };
+        login();
+        await Promise.race([asked.promise, readyPage.promise]);
+        await delay(50);
+        assert.equal(prompts, ++count);
+        assert.equal(current(), before);
+        assert.ok(await intact());
+        assert.deepEqual(commits, prior);
+        const cookies = await view.session.cookies.get({ url: studio, name: "om_session" });
+        assert.equal(cookies[0]?.value, prior.length ? "test-A" : undefined);
+      }
+      discard = true;
+      if (same) {
+        const refreshed = once(view.session.cookies, "changed");
+        login();
+        await refreshed;
+        await view.session.cookies.flushStore();
+        await delay(50);
+        assert.equal(current(), before);
+        assert.equal(await intact(), dirty);
+      } else {
+        login();
+        await readyPage.promise;
+        await editor();
+        if (dirty) count++;
+      }
+      assert.equal(prompts, count);
+    }
+    assert.deepEqual(commits, ["A", "A", "B"]);
+    console.log("PASS login, same account and switch", mode, prompts);
+    return exit(0);
+  }
   await write(first, "guest");
   if (mode === "kill-before-commit") first.webContents.session.flushStorageData();
   await first.webContents.executeJavaScript("sessionStorage.pendingIntent = \"guest draft\"");

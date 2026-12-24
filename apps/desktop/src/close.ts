@@ -1,5 +1,6 @@
 import { app, dialog, type BrowserWindow } from "electron";
 import type { DesktopShellRuntime } from "./main.js";
+import { hasUnsent, trackEdits } from "./unsent.js";
 import { flushDeadline } from "./shutdown.js";
 
 // Observe the browser's own event after all page handlers have run. A synthetic
@@ -61,7 +62,7 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
       try {
         choice = dialog.showMessageBoxSync(win, {
           type: "none", defaultId: 0, cancelId: 0,
-          message: zh ? "可能有未保存的更改。仍要关闭吗？" : "Close and discard any unsaved changes?",
+          message: zh ? "可能还有未发送的内容或未保存的更改，离开后会丢失。仍要离开吗？" : "Leaving will discard any unsent text or unsaved changes. Leave anyway?",
           buttons: zh ? ["取消", "放弃更改并关闭"] : ["Cancel", "Discard and close"],
         });
       } catch { return cancel(); }
@@ -71,6 +72,8 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
       if (view.isCrashed() || view.isLoadingMainFrame()) return confirmClose();
       // No editor exists while the initial partition is being prepared.
       if (!view.getURL()) return finish("allow");
+      if (await hasUnsent(view)) return confirmClose();
+      if (settled || win.isDestroyed()) return;
       if (!registered.has(view)) {
         const protocol = view.session.protocol;
         protocol.handle("od-close", () => new Response(null, { status: 204 }));
@@ -93,6 +96,8 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
       const current = view.mainFrame.framesInSubtree;
       if (vetoed || !Array.isArray(allowed) || !allowed.every(value => value === true) ||
           frames.length !== current.length || frames.some(frame => !current.includes(frame))) return confirmClose();
+      // Also catch edits made while a slow beforeunload handler ran.
+      if (await hasUnsent(view)) return confirmClose();
       finish("allow");
     }
     setImmediate(() => {
@@ -105,6 +110,7 @@ export function guardClose(
   win: BrowserWindow, runtime: DesktopShellRuntime, onConsent: (until: number) => void, onCancel?: () => void,
 ): void {
   const view = win.webContents;
+  trackEdits(view);
   const webContentsId = view.id;
   let pending = false;
   function request(event: Electron.Event): void {
