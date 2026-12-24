@@ -1,3 +1,4 @@
+import { drainAgentChanges } from "./agent-change.js";
 import { drainUpdates } from "./updater.js";
 import { guardClose } from "./close.js";
 import { completeStage, flushDeadline, flushStore } from "./shutdown.js";
@@ -194,7 +195,11 @@ export function attachQuit(
     ]).then(results => { if (results.some(result => result.status === "rejected")) ok = false; });
     if (!interactive && !await within(Promise.resolve().then(() => profile.cookies.flushStore()), drain?.budgetMs ?? 0)) ok = false;
     const stop = completeStage(runtime, attempt, "drain-io").find(effect => effect.type === "STOP_PROCESSES");
+    const stopUntil = now() + (stop?.budgetMs ?? 0);
     if (!await within(stopping, stop?.budgetMs ?? 0)) ok = false;
+    // CLI cleanup runs alongside the other children. Spend only the remaining
+    // stop budget and never veto a restart or install on a recovery timeout.
+    if (!fast) await within(drainAgentChanges(), stopUntil - now());
     const install = completeStage(runtime, attempt, "stop-processes")
       .some(effect => effect.type === "QUIT_AND_INSTALL" && effect.installUpdate && effect.attempt === attempt);
     runtime.appScope.dispose("shell_shutdown");

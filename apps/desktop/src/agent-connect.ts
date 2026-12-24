@@ -1,3 +1,4 @@
+import { agentPaths, recoveryLocation } from "./agent-recovery.js";
 import { app, dialog, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -63,13 +64,16 @@ export function attachLocalAgents(
       const agents: Agent[] = ["claude", "codex"];
       const names = ["Claude Code", "Codex"];
       const files = await Promise.all(agents.map(agent => findAgent(agent, home)));
-      const paths = [join(process.env.CLAUDE_CONFIG_DIR || home, ".claude.json"),
-        join(process.env.CODEX_HOME || join(home, ".codex"), "config.toml")];
+      const configs = agentPaths();
+      const paths = agents.map(agent => configs[agent]);
+      const location = recoveryLocation(runtime.dataRootDir);
+      const warning = location && (zh ? "备份可能含有密钥。不再需要时请手动删除。" :
+        "Backups may contain secrets. Delete them manually when no longer needed.") + "\n" + location;
       const options = files.flatMap((file, i) => file ? [i] : []);
       const preview = files.map((file, i) => names[i] + " — " + (file ?
         [command(file, "version"), command(file, "help"), ...i ? [command(file, "get")] : [],
           paths[i]].join("\n") : zh ? "未找到" : "Not found")).join("\n\n");
-      const choice = await ask(title, [account, endpoint, preview].join("\n\n"),
+      const choice = await ask(title, [account, endpoint, warning, preview].filter(Boolean).join("\n\n"),
         [cancel, ...options.map(i => (zh ? "检查 " : "Check ") + names[i])]);
       const index = options[choice - 1];
       if (index === undefined) return;
@@ -100,7 +104,7 @@ export function attachLocalAgents(
         "Local entry removed. Sign-out was not confirmed. Revoke access with the authorization service.";
       backup = backupPath(runtime.dataRootDir, agent);
       const details = [account, path, "opendesign → " + endpoint,
-        zh ? "临时私有备份，仅失败时保留供手动恢复" : "Private backup kept only on failure for manual recovery", backup];
+        zh ? "仅添加或断开时临时备份，失败时保留供手动恢复" : "Backup for add or disconnect only. Keep for manual recovery on failure.", backup];
       const actions: Action[] = [];
       const buttons = [cancel];
       if (!connected) {
@@ -123,6 +127,7 @@ export function attachLocalAgents(
       const answer = await ask(label + (connected ? zh ? " · 已连接" : " · Connected" : ""), details.join("\n"), buttons);
       const action = actions[answer - 1];
       if (!action || !current()) return;
+      if (action === "login") backup = "";
       confirmed = true;
       const result = await changeAgent(agent, path, backup, action, logout, run, signal);
       await ask(label, result === "manual" ? manual : result === "revoke" ? revoke :

@@ -10,9 +10,29 @@ export async function inspect(agent: Agent, path: string, run: Run, signal: Abor
   return agent === "claude" ? claudeStatus(text) : codexStatus(await run("get", signal));
 }
 
+// A window can disappear before its CLI closes. Keep the operation visible
+// to shutdown until compensation and backup disposal have both finished.
+const pending = new Map<string, Promise<unknown>>();
+
+export function drainAgentChanges(): Promise<unknown> {
+  return Promise.allSettled(pending.values());
+}
+
+export function backupInUse(path: string): boolean {
+  return pending.has(path);
+}
+
+export async function changeAgent(...args: Parameters<typeof applyChange>): ReturnType<typeof applyChange> {
+  const backup = args[2];
+  const operation = applyChange(...args);
+  pending.set(backup, operation);
+  try { return await operation; }
+  finally { pending.delete(backup); }
+}
+
 // Run a compensating remove only after the failed child closed. Never replay
 // a whole snapshot over edits made by the user or by the agent's migrations.
-export async function changeAgent(
+async function applyChange(
   agent: Agent, path: string, backup: string, action: Action, logout: boolean, run: Run, signal: AbortSignal,
 ): Promise<"connected" | "removed" | "revoke" | "manual"> {
   const status = (check: AbortSignal) => inspect(agent, path, run, check);
@@ -21,6 +41,11 @@ export async function changeAgent(
     check.throwIfAborted();
   };
   await requireState(action === "add" ? "missing" : "connected", signal);
+  if (action === "login") {
+    await run("login", signal);
+    await requireState("connected", signal);
+    return "connected";
+  }
   const discard = saveBackup(backup, readConfig(path));
   if (action === "add") {
     try {
@@ -39,12 +64,6 @@ export async function changeAgent(
     discard();
     // Codex add starts OAuth itself. Claude requires an interactive terminal.
     return agent === "claude" ? "manual" : "connected";
-  }
-  if (action === "login") {
-    await run("login", signal);
-    await requireState("connected", signal);
-    discard();
-    return "connected";
   }
   let revoke = !logout;
   if (logout) {
