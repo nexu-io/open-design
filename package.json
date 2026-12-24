@@ -17,6 +17,8 @@
     "dev:demo": "pnpm run build && OD_DEMO_MODE=1 node apps/desktop/dist/demo.js"
   },
   "devDependencies": {
+    "@open-design/bridge-contract": "workspace:*",
+    "zod": "4.6.7",
     "@types/node": "26.6.12",
     "typescript": "7.1.2"
   }

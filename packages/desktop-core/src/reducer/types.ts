@@ -1,4 +1,4 @@
-import type { JobState, WellKnownSubcode } from "@open-design/bridge-contract";
+import type { JobState } from "@open-design/bridge-contract";
 
 export type EffectOrdering = "serial" | "concurrent";
 
@@ -59,6 +59,9 @@ export interface SessionState {
 }
 
 export interface QuitState {
+  readonly consentDeadlineMs: number | null;
+  readonly osDeadlineMs: number | null;
+  readonly attempt: number;
   readonly phase: QuitPhase;
   readonly reason: ShutdownReason | null;
   readonly pendingWebContentsIds: readonly number[];
@@ -70,12 +73,6 @@ export interface OutboxState {
   readonly entries: Readonly<Record<string, OutboxEntry>>;
 }
 
-export interface CohortWindowStats {
-  readonly installStarted: number;
-  readonly bootVerified: number;
-  readonly excludedCount: number;
-}
-
 export interface UpdaterState {
   readonly currentArch: "arm64" | "x64";
   readonly runningUnderArm64Translation: boolean;
@@ -83,10 +80,6 @@ export interface UpdaterState {
   readonly effectiveArch: "arm64" | "x64";
   readonly crossArchDeltaAllowed: boolean;
   readonly manifestPendingVersion: string | null;
-  readonly immediateCohort30m: CohortWindowStats;
-  readonly onQuitCohort72h: CohortWindowStats;
-  readonly autoBrakeTripped: boolean;
-  readonly brakeReason: string | null;
 }
 
 export interface KernelState {
@@ -96,12 +89,19 @@ export interface KernelState {
   readonly outbox: OutboxState;
   readonly updater: UpdaterState;
   readonly lastMonotonicMs: number;
+  readonly terminatedOutbox: OutboxState | null;
+  readonly deferredCompletion: {
+    readonly attempt: number;
+    readonly target: string | null;
+    readonly input: Extract<KernelInput, { type: "SESSION_DRAIN_COMPLETE" | "SESSION_HYDRATED" }>;
+  } | null;
   readonly clockSkewDetected: boolean;
 }
 
 export type OutboxTransition =
   | { readonly kind: "START"; readonly accountId: string; readonly bindRequestId: string; readonly expectedRevision: string }
   | { readonly kind: "VERIFIED_ON_DISK" }
+  | { readonly kind: "UPLOAD_COMMIT_STARTED"; readonly uploadId: string }
   | { readonly kind: "UPLOAD_INIT"; readonly uploadId: string }
   | { readonly kind: "UPLOAD_COMMIT_202" }
   | { readonly kind: "FINALIZED" }
@@ -121,28 +121,28 @@ export type KernelInput =
   | { readonly type: "NETWORK_STATUS"; readonly online: boolean; readonly monotonicNowMs: number }
   | { readonly type: "DRAFT_FLUSHED"; readonly accountId: string; readonly draftId: string; readonly revision: number; readonly monotonicNowMs: number }
   | { readonly type: "QUIT_REQUESTED"; readonly reason: ShutdownReason; readonly webContentsIds: readonly number[]; readonly monotonicNowMs: number }
-  | { readonly type: "WEBCONTENTS_UNLOAD_ACK"; readonly webContentsId: number; readonly vetoed: boolean; readonly monotonicNowMs: number }
-  | { readonly type: "QUIT_STAGE_COMPLETE"; readonly stage: "flush-drafts" | "drain-io" | "stop-processes"; readonly monotonicNowMs: number }
+  | { readonly type: "WEBCONTENTS_UNLOAD_ACK"; readonly attempt: number; readonly webContentsId: number; readonly vetoed: boolean; readonly monotonicNowMs: number }
+  | { readonly type: "BEFOREUNLOAD_TIMEOUT" | "QUIT_FLUSH_FAILED"; readonly attempt: number; readonly monotonicNowMs: number }
+  | { readonly type: "QUIT_STAGE_COMPLETE"; readonly attempt: number; readonly stage: "flush-drafts" | "drain-io" | "stop-processes"; readonly monotonicNowMs: number }
   | { readonly type: "OUTBOX_EVENT"; readonly outboxId: string; readonly event: OutboxTransition; readonly monotonicNowMs: number }
   | { readonly type: "POWER_RESUMED"; readonly sleepDurationMs: number; readonly clockSkewMs: number; readonly monotonicNowMs: number }
-  | { readonly type: "UPDATE_COHORT_SAMPLE"; readonly window: "immediate-30m" | "on-quit-72h"; readonly outcome: "boot_verified" | "failed" | "excluded"; readonly subcode?: WellKnownSubcode | undefined; readonly monotonicNowMs: number }
   | { readonly type: "UPDATE_FEED_SEEN"; readonly version: string; readonly listedInReleasesJson: boolean; readonly arm64MigrationEnabled: boolean; readonly monotonicNowMs: number };
 
 export type KernelEffect =
   | { readonly type: "ENTER_SAFE_MODE"; readonly ordering: "serial" }
   | { readonly type: "CLEAR_BOOT_SENTINEL"; readonly ordering: "serial" }
-  | { readonly type: "FLUSH_SQLITE"; readonly accountId: string | null; readonly budgetMs: number; readonly ordering: "serial" }
+  | { readonly type: "FLUSH_SQLITE"; readonly attempt: number | null; readonly accountId: string | null; readonly budgetMs: number; readonly ordering: "serial" }
   | { readonly type: "REVOKE_ACCOUNT_SCOPE"; readonly accountId: string; readonly ordering: "serial" }
   | { readonly type: "CLEAR_SESSION_PARTITIONS"; readonly ordering: "serial" }
   | { readonly type: "HYDRATE_ACCOUNT"; readonly accountId: string; readonly ordering: "serial" }
   | { readonly type: "ROUTE_DEEPLINK"; readonly url: string; readonly ordering: "concurrent" }
-  | { readonly type: "ASK_WEBCONTENTS_BEFOREUNLOAD"; readonly webContentsIds: readonly number[]; readonly timeoutMs: number; readonly ordering: "concurrent" }
-  | { readonly type: "DRAIN_IO"; readonly budgetMs: number; readonly ordering: "serial" }
-  | { readonly type: "STOP_PROCESSES"; readonly budgetMs: number; readonly ordering: "serial" }
-  | { readonly type: "QUIT_AND_INSTALL"; readonly installUpdate: boolean; readonly ordering: "serial" }
+  | { readonly type: "ASK_WEBCONTENTS_BEFOREUNLOAD"; readonly attempt: number; readonly webContentsIds: readonly number[]; readonly timeoutMs: number; readonly ordering: "concurrent" }
+  | { readonly type: "TIGHTEN_QUIT_DEADLINE"; readonly attempt: number; readonly phase: "FlushDrafts" | "DrainIo" | "StopProcesses"; readonly deadlineMs: number; readonly ordering: "concurrent" }
+  | { readonly type: "DRAIN_IO"; readonly attempt: number; readonly budgetMs: number; readonly ordering: "serial" }
+  | { readonly type: "STOP_PROCESSES"; readonly attempt: number; readonly budgetMs: number; readonly ordering: "serial" }
+  | { readonly type: "QUIT_AND_INSTALL"; readonly attempt: number; readonly installUpdate: boolean; readonly ordering: "serial" }
   | { readonly type: "PERSIST_OUTBOX"; readonly outboxId: string; readonly entry: OutboxEntry; readonly ordering: "serial" }
   | { readonly type: "RECONCILE_AFTER_WAKE"; readonly refreshPolicy: boolean; readonly resetStaleUploads: boolean; readonly ordering: "concurrent" }
-  | { readonly type: "TRIP_UPDATE_AUTO_BRAKE"; readonly reason: string; readonly ordering: "serial" }
   | { readonly type: "REFRESH_RELEASES_ENVELOPE"; readonly pendingVersion: string; readonly ordering: "concurrent" };
 
 export type SliceResult<TSlice> = readonly [TSlice, readonly KernelEffect[]];
@@ -175,6 +175,9 @@ export function createInitialKernelState(options?: {
       flushedDraftRevisions: {},
     },
     quit: {
+      attempt: 0,
+      consentDeadlineMs: null,
+      osDeadlineMs: null,
       phase: "Idle",
       reason: null,
       pendingWebContentsIds: [],
@@ -191,12 +194,10 @@ export function createInitialKernelState(options?: {
       effectiveArch: currentArch,
       crossArchDeltaAllowed: true,
       manifestPendingVersion: null,
-      immediateCohort30m: { installStarted: 0, bootVerified: 0, excludedCount: 0 },
-      onQuitCohort72h: { installStarted: 0, bootVerified: 0, excludedCount: 0 },
-      autoBrakeTripped: false,
-      brakeReason: null,
     },
     lastMonotonicMs: 0,
+    deferredCompletion: null,
+    terminatedOutbox: null,
     clockSkewDetected: false,
   };
 }
