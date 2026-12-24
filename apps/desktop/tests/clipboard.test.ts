@@ -5,7 +5,7 @@ import { it } from "node:test";
 const hooks = registerHooks({
   resolve(name, context, next) {
     if (name === "electron") return {
-      url: "data:text/javascript,export const net = {}, BrowserWindow = {}, session = {};",
+      url: "data:text/javascript,export const net = {}, BrowserWindow = {}, session = {}, shell = {}, dialog = {};",
       shortCircuit: true,
     };
     return next(name, context);
