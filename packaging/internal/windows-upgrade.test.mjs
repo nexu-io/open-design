@@ -1,13 +1,14 @@
+import { installer as renderInstaller } from './installer.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { inventory } from './inventory.mjs';
 
-const installer = readFileSync(join(import.meta.dirname, 'Install.ps1'), 'utf8');
-const binary = 'Open Design Beta.exe';
+const installer = renderInstaller('Install.ps1');
+const binary = 'OpenDesign Next Test.exe';
 const anchor = 'Confirm-Destination $previous';
 const stopPipeline = `
 $ErrorActionPreference = 'Stop'
@@ -25,10 +26,10 @@ try {
 `;
 
 function upgrade(t, injection, stop = false) {
-  const root = mkdtempSync(join(tmpdir(), 'beta upgrade '));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'next upgrade ')));
   t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
   const programs = join(root, 'Programs');
-  const dest = join(programs, 'Open Design Beta');
+  const dest = join(programs, 'OpenDesign Next Test');
   const payload = join(root, 'payload');
   for (const dir of [dest, payload]) {
     for (const name of [binary, 'resources/app/internal.mjs', 'resources/app/dist/electron.js',
@@ -36,11 +37,11 @@ function upgrade(t, injection, stop = false) {
       const file = join(dir, name);
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, name.endsWith('package.json') ? JSON.stringify({
-        name: 'open-design-beta', productName: 'Open Design Beta', main: 'internal.mjs',
+        name: 'opendesign-next-test', productName: 'OpenDesign Next Test', main: 'internal.mjs',
       }) : dir === dest ? 'v1' : 'v2');
     }
   }
-  writeFileSync(join(dest, 'beta-files.json'), JSON.stringify(inventory(dest)));
+  writeFileSync(join(dest, 'next-test-files.json'), JSON.stringify(inventory(dest)));
   const original = inventory(dest);
   writeFileSync(join(root, 'files.json'), JSON.stringify(inventory(payload)));
   assert.ok(installer.includes(anchor));
@@ -69,7 +70,7 @@ test('Windows PowerShell 5.1 pipeline stop restores the complete previous app', 
 
 test('Windows rollback conflict and locked staging cleanup preserve recovery path', windows, t => {
   const r = upgrade(t, `
-    $lock = [IO.File]::OpenRead((Join-Path $stage 'Open Design Beta.exe'))
+    $lock = [IO.File]::OpenRead((Join-Path $stage 'OpenDesign Next Test.exe'))
     $null = [IO.Directory]::CreateDirectory($destination)
     [IO.File]::WriteAllText((Join-Path $destination 'occupied'), 'other')`);
   assert.notEqual(r.status, 0);
@@ -82,7 +83,7 @@ test('Windows rollback conflict and locked staging cleanup preserve recovery pat
   assert.ok(r.warnings.includes(r.backups[0]), r.output);
 });
 
-const lockOld = "$lock = [IO.File]::OpenRead((Join-Path $previous 'Open Design Beta.exe'))";
+const lockOld = "$lock = [IO.File]::OpenRead((Join-Path $previous 'OpenDesign Next Test.exe'))";
 test('Windows locked previous file warns without failing a committed upgrade', windows, t => {
   const r = upgrade(t, lockOld);
   assert.equal(readFileSync(join(r.dest, binary), 'utf8'), 'v2');

@@ -1,3 +1,5 @@
+import { displayName, internalName, appId } from '../../apps/desktop/src/next-identity.ts';
+import { legacyChannels } from './legacy-channels.mjs';
 import { archivePath, digest, verifiedArchive } from './output.mjs';
 import { scanTree } from './public-scan.mjs';
 import { inventory } from './inventory.mjs';
@@ -16,8 +18,8 @@ const cwd = mkdtempSync(join(tmpdir(), 'install [1] '));
 const home = join(cwd, 'test user');
 const base = join(home, mac ? 'Applications' : 'Programs');
 const legacy = join(base, mac ? 'Open Design.app' : 'Open Design');
-const dest = join(base, mac ? 'Open Design Beta.app' : 'Open Design Beta');
-const executable = mac ? 'Contents/MacOS/Open Design Beta' : 'Open Design Beta.exe';
+const dest = join(base, mac ? displayName + '.app' : internalName);
+const executable = mac ? 'Contents/MacOS/' + displayName : internalName + '.exe';
 const exe = join(dest, executable);
 const env = mac ? { HOME: home, PATH: '/usr/bin:/bin:/usr/sbin:/sbin', TMPDIR: cwd } : {
   CI: 'true', LOCALAPPDATA: home, APPDATA: home, SystemRoot: process.env.SystemRoot,
@@ -54,15 +56,41 @@ if (mac) {
     <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>io.open-design.desktop</string>
     <key>CFBundleShortVersionString</key><string>0.27.4</string></dict></plist>`);
 } else writeFileSync(join(legacy, 'Open Design.exe'), 'legacy fixture');
-const legacyState = () => [inventory(legacy), inventory(oldData)];
+// Include both products that can be mistaken for the display name and
+// every legacy channel family. The installer may never move a foreign tree.
+const neighbors = [legacy, oldData];
+for (const old of [...legacyChannels, { product: 'OpenDesign', id: 'io.nexu.openmotion.desktop', data: 'OpenMotion' }]) {
+  const data = join(home, mac ? 'Library/Application Support' : '', old.data ?? old.product);
+  mkdirSync(data, { recursive: true });
+  writeFileSync(join(data, 'marker'), old.id);
+  neighbors.push(data);
+  mkdirSync(dest);
+  if (mac) {
+    mkdirSync(join(dest, 'Contents'));
+    writeFileSync(join(dest, 'Contents/Info.plist'), `<?xml version="1.0"?>
+      <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>${old.id}</string></dict></plist>`);
+  } else {
+    mkdirSync(join(dest, 'resources/app'), { recursive: true });
+    writeFileSync(join(dest, 'resources/app/package.json'), JSON.stringify({ productName: old.product, name: old.id }));
+    writeFileSync(join(dest, old.product + '.exe'), old.id);
+  }
+  const contents = inventory(dest);
+  const inode = statSync(dest, { bigint: true }).ino;
+  assert.notEqual(install(), 0, old.id);
+  assert.deepEqual(inventory(dest), contents);
+  assert.equal(statSync(dest, { bigint: true }).ino, inode);
+  if (old.channel === 'stable' || (mac && old.data)) rmSync(dest, { recursive: true });
+  else {
+    const neighbor = join(base, old.product + (mac ? '.app' : ''));
+    renameSync(dest, neighbor);
+    neighbors.push(neighbor);
+  }
+}
+const legacyState = () => neighbors.map(path => inventory(path));
 const before = legacyState();
-renameSync(legacy, dest);
-assert.notEqual(install(), 0);
-renameSync(dest, legacy);
-assert.deepEqual(legacyState(), before);
 assert.equal(install('STOP\n'), 27);
 absent();
-const payload = mac ? join(cwd, 'payload/Open Design Beta.app') : join(cwd, 'payload');
+const payload = mac ? join(cwd, 'payload/' + displayName + '.app') : join(cwd, 'payload');
 const binary = join(payload, executable);
 renameSync(binary, join(cwd, 'held'));
 assert.notEqual(install(), 0);
@@ -78,7 +106,7 @@ if (mac) {
     chmodSync(binary, mode);
   }
   console.log('Rejected non-executable app without reserving the destination');
-  const helper = 'Open Design Beta Helper (Renderer)';
+  const helper = displayName + ' Helper (Renderer)';
   const relative = join('Contents/Frameworks', helper + '.app', 'Contents/MacOS', helper);
   const renderer = join(payload, relative);
   const originalMode = statSync(renderer).mode & 0o777;
@@ -111,9 +139,9 @@ absent();
 writeFileSync(entry, original);
 assert.equal(install(), 0);
 assert.deepEqual(legacyState(), before);
-const betaData = join(home, mac ? 'Library/Application Support/Open Design Beta' : 'Open Design Beta');
-mkdirSync(betaData, { recursive: true });
-writeFileSync(join(betaData, 'preferences'), 'beta data');
+const testData = join(home, mac ? 'Library/Application Support/' + internalName : internalName);
+mkdirSync(testData, { recursive: true });
+writeFileSync(join(testData, 'preferences'), 'beta data');
 {
   const installer = join(cwd, mac ? 'Install.command' : 'Install.ps1');
   const script = readFileSync(installer, 'utf8');
@@ -134,12 +162,17 @@ assert.deepEqual(legacyState(), before);
 if (mac) {
   const plist = join(dest, 'Contents/Info.plist');
   const field = name => execFileSync('plutil', ['-extract', name, 'raw', '-o', '-', plist], { encoding: 'utf8' }).trim();
-  assert.equal(field('CFBundleIdentifier'), 'io.open-design.desktop.beta');
-  assert.equal(field('CFBundleName'), 'Open Design Beta');
+  assert.equal(field('CFBundleIdentifier'), appId);
+  assert.equal(field('CFBundleName'), displayName);
   assert.throws(() => field('ElectronAsarIntegrity'));
   assert.throws(() => field('CFBundleURLTypes'));
   execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', '--verbose=2', dest], { stdio: 'inherit' });
   console.log('Installed codesign --verify --deep --strict passed:', target);
+} else {
+  const metadata = execFileSync('powershell.exe', ['-NoProfile', '-Command',
+    '$v = [Diagnostics.FileVersionInfo]::GetVersionInfo($env:CHECK_EXE); $v.FileDescription; $v.ProductName'],
+    { env: { ...env, CHECK_EXE: exe }, encoding: 'utf8' });
+  assert.deepEqual(metadata.trim().split(/\r?\n/), [displayName, displayName]);
 }
 execFileSync(exe, ['--internal-install-smoke'], { cwd: out, env, timeout: 60000, stdio: 'inherit' });
 execFileSync(exe, ['--internal-install-smoke', '--smoke-restart'], { cwd: out, env, timeout: 60000, stdio: 'inherit' });
@@ -151,7 +184,7 @@ console.log('Verified side-by-side install, upgrade and restart:', target);
 rmSync(dest, { recursive: true, maxRetries: 5, retryDelay: 500 });
 absent();
 assert.deepEqual(legacyState(), before);
-assert.equal(readFileSync(join(betaData, 'preferences'), 'utf8'), 'beta data');
+assert.equal(readFileSync(join(testData, 'preferences'), 'utf8'), 'beta data');
 assert.equal(install(), 0);
 const betaState = inventory(dest);
 rmSync(legacy, { recursive: true });

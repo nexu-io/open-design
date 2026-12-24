@@ -3,8 +3,7 @@ import plistlib
 from pathlib import Path
 import sys
 
-name = "Open Design Beta"
-identifier = "io.open-design.desktop.beta"
+name, identifier = sys.argv[3:5]
 root = Path(sys.argv[1])
 version = sys.argv[2].split("-")[0]
 for contents in [*root.glob("Frameworks/*.app/Contents"), root]:

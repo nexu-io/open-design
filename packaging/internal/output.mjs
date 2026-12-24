@@ -1,3 +1,4 @@
+import { displayName } from '../../apps/desktop/src/next-identity.ts';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,7 +11,7 @@ export function createRun(root) {
 
 export function archivePath(out) {
   const label = process.platform === 'darwin' ? 'unsigned-adhoc-only-测试版、未签名（仅临时签名）' : 'unsigned-测试版、未签名';
-  return join(out, `Open-Design-Beta-${label}-${process.platform}-${process.arch}.zip`);
+  return join(out, `${displayName}-${label}-${process.platform}-${process.arch}.zip`);
 }
 
 export const digest = path => createHash('sha256').update(readFileSync(path)).digest('hex');

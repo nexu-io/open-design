@@ -14,7 +14,7 @@ export function registerOd(client: Pick<typeof app, "getApplicationNameForProtoc
   return client.setAsDefaultProtocolClient("od", process.execPath, process.platform === "win32" ? ["--"] : []);
 }
 
-export function attachLinks(cold: readonly string[]): {
+export function attachLinks(cold: readonly string[], testBuild = false): {
   route(url: string): void;
   bind(runtime: DesktopShellRuntime, win: BrowserWindow, zh: boolean): void;
 } {
@@ -38,7 +38,7 @@ export function attachLinks(cold: readonly string[]): {
   return {
     route: url => route(url),
     bind(runtime, win, zh) {
-      if (app.isPackaged && app.name !== "Open Design Beta" && !process.argv.includes("--internal-install-smoke")) {
+      if (app.isPackaged && !testBuild && !process.argv.includes("--internal-install-smoke")) {
         try {
           if (!app.isDefaultProtocolClient("od") && !registerOd(app)) console.warn("od: handler unchanged");
         } catch { console.warn("od: registration unavailable"); }

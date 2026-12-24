@@ -23,9 +23,9 @@ const { attachLinks } = await import("../dist/deep-links.js");
 const { supportMenu } = await import("../dist/support-menu.js");
 hooks.deregister();
 
-function fixture(t: TestContext, cold: string[] = [], hydrating = false) {
+function fixture(t: TestContext, cold: string[] = [], hydrating = false, testBuild = false) {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), "native-dialogs-")));
-  const links = attachLinks(cold);
+  const links = attachLinks(cold, testBuild);
   const runtime = bootstrapDesktopShell(root, undefined, { startup: armStartup(root, "test"), route: links.route });
   const win = { isDestroyed: () => false, loadURL: assert.fail };
   t.after(() => {
@@ -118,14 +118,14 @@ for (const exists of [true, false]) {
   });
 }
 
-it("packaged Beta never attempts protocol registration even with no visible handler", t => {
+it("packaged test build never attempts protocol registration even with no visible handler", t => {
   let attempts = 0;
   Object.assign(app, {
-    name: "Open Design Beta", isPackaged: true,
+    name: "OpenDesign", isPackaged: true,
     isDefaultProtocolClient: () => false, getApplicationNameForProtocol: () => "",
     setAsDefaultProtocolClient: () => { attempts++; return true; },
   });
   t.after(() => { app.isPackaged = false; });
-  fixture(t);
+  fixture(t, [], false, true);
   assert.equal(attempts, 0);
 });

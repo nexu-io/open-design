@@ -1,3 +1,4 @@
+import { installer as renderInstaller } from './installer.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -25,14 +26,15 @@ test('Mac identity is updated before signing and the captured page has a label',
   assert.match(source('Install.command'), /测试版、未签名/);
 });
 
-test('Beta identity covers taskbar, packaged profile, archive and installers', async () => {
+test('Next identity covers taskbar, packaged profile, archive and installers', async () => {
   const { archivePath } = await import('./output.mjs');
-  assert.match(archivePath('.'), /Beta.*测试版/);
-  assert.match(source('../../apps/desktop/src/electron.ts'), /io\.open-design\.desktop\.beta/);
-  assert.match(source('internal.mjs'), /app.getPath\('appData'\), 'Open Design Beta'/);
+  assert.match(archivePath('.'), /OpenDesign-.*测试版/);
+  assert.match(source('../../apps/desktop/src/electron.ts'), /setAppUserModelId\(testBuild \? appId/);
+  assert.match(source('internal.mjs'), /app.getPath\('appData'\), internalName/);
   for (const file of ['Install.command', 'Install.ps1']) {
-    const script = source(file);
-    assert.match(script, /Open Design Beta/);
+    const script = renderInstaller(file);
+    assert.match(script, /OpenDesign/);
+    assert.doesNotMatch(script, /@[A-Z_]+@/);
     assert.match(script, /请先退出/);
     assert.doesNotMatch(script, /mdfind|HKCU|HKLM|Stop-LegacyInstall/);
   }
@@ -116,10 +118,10 @@ test('Electron helpers without an explicit executable inherit their bundle name'
       <key>CFBundleIdentifier</key><string>com.github.Electron${suffix ? '.helper' : ''}</string>
       <key>ElectronAsarIntegrity</key><dict/></dict></plist>`);
   }
-  execFileSync('python3', [join(import.meta.dirname, 'identity.py'), contents, '1.0.0-alpha.0']);
+  execFileSync('python3', [join(import.meta.dirname, 'identity.py'), contents, '1.0.0-alpha.0', 'OpenDesign', 'io.open-design.desktop.next.test']);
   const info = readFileSync(join(contents, 'Info.plist'), 'utf8');
-  assert.match(info, /io\.open-design\.desktop\.beta/);
+  assert.match(info, /io\.open-design\.desktop\.next\.test/);
   assert.doesNotMatch(info, /Electron|CFBundleURLTypes/);
-  const helper = 'Open Design Beta Helper (Renderer)';
+  const helper = 'OpenDesign Helper (Renderer)';
   assert.ok(existsSync(join(contents, 'Frameworks', helper + '.app/Contents/MacOS', helper)));
 });

@@ -1,14 +1,22 @@
+import { displayName, internalName } from './dist/next-identity.js';
 import { app } from "electron";
 import { writeFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-const title = process.platform === 'darwin'
-  ? 'Open Design · Beta · 测试版、未签名（仅 ad-hoc 签名，没有开发者证书、没有公证）'
-  : 'Open Design · 测试版、未签名 · Beta / unsigned';
+const title = displayName;
+const notice = process.platform === 'darwin'
+  ? '测试版、未签名（仅 ad-hoc 签名，没有开发者证书、没有公证）'
+  : '测试版、未签名 / unsigned';
 const smoke = process.argv.includes('--internal-install-smoke');
-if (app.name !== 'Open Design Beta') throw Error('Unexpected packaged identity');
-const profile = smoke ? join(process.cwd(), 'smoke-profile') : join(app.getPath('appData'), 'Open Design Beta');
+if (app.name !== internalName) throw Error('Unexpected packaged identity');
+const profile = smoke ? join(process.cwd(), 'smoke-profile') : join(app.getPath('appData'), internalName);
 app.setPath('userData', profile);
+// Electron 46 snapshots Browser::GetName() for KeychainPassword in
+// PostCreateMainMessageLoop. Change the UI name only after that snapshot.
+app.once('ready', () => {
+  app.setName(displayName);
+  app.setAboutPanelOptions({ applicationName: displayName, applicationVersion: app.getVersion(), copyright: notice });
+});
 if (smoke) {
   if (app.isReady()) throw Error('GPU switch ran after ready');
   app.disableHardwareAcceleration();
@@ -45,7 +53,7 @@ app.on('browser-window-created', (_event, win) => {
   const label = win.webContents.insertCSS.bind(win.webContents);
   win.webContents.on('did-finish-load', () => win.setTitle(title));
   win.webContents.on('did-finish-load', () => {
-    const banner = 'body::before { content: ' + JSON.stringify(title) +
+    const banner = 'body::before { content: ' + JSON.stringify(displayName + ' · ' + notice) +
       ' !important; position:fixed; inset:0 0 auto; z-index:2147483647; text-align:center;' +
       ' font:600 14px/34px system-ui; background:#ffdf93; color:#241900; pointer-events:none }';
     label(banner, { cssOrigin: 'user' }).then(() => {
