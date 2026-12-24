@@ -14,7 +14,7 @@ app.setPath("userData", root);
 const first = !process.argv.includes("--restart");
 app.on("ready", () => {
   const profile = session.fromPartition("persist:studio-v1");
-  profile.webRequest.onBeforeRequest({ urls: ["https://*/*", "http://*/*"] }, (_, done) => done({ cancel: true }));
+  profile.webRequest.onBeforeRequest({ urls: ["https://*/*", "http://*/*"] }, ({ url }, done) => done({ cancel: new URL(url).hostname !== "127.0.0.1" }));
 });
 app.once("browser-window-created", (_, win) => {
   const view = win.webContents;
@@ -25,22 +25,22 @@ app.once("browser-window-created", (_, win) => {
     assert.ok(view.getURL().startsWith("data:text/html"));
     assert.equal(await view.executeJavaScript("document.querySelector('a').href"), "https://open-design.ai/studio/");
     assert.equal(await view.executeJavaScript("typeof require"), "undefined");
-    const { isAuthReturn, isStudioSite } = await import("../dist/studio.js");
-    assert.ok(isAuthReturn("od://auth/callback?state=test", ["od"]));
-    assert.ok(!isAuthReturn("od://auth/../callback", ["od"]));
+    const { isStudioSite } = await import("../dist/studio.js");
     assert.ok(!isStudioSite("https://open-design.ai.attacker.invalid/studio/"));
     assert.ok(!isStudioSite("file:///etc/hosts"));
     if (process.env.OD_SHOTS) {
       const png = (await win.capturePage()).toPNG();
       writeFileSync(join(process.env.OD_SHOTS, "recovery.png"), png);
     }
-    const url = "https://fixture.invalid";
-    if (first) {
-      await profile.cookies.set({ url, name: "fixture", value: "persist", expirationDate: Date.now()/1000 + 300 });
-    } else {
-      assert.equal((await profile.cookies.get({ url, name: "fixture" }))[0]?.value, "persist");
+    if (!first) {
+      const cookies = await profile.cookies.get({ url: "http://127.0.0.1/studio/", name: "om_session" });
+      assert.equal(cookies.length, 1);
+      assert.ok(cookies[0].httpOnly && !cookies[0].session);
+      console.log("PASS persistent test login after restart");
     }
     if (first) {
+      const { loginSmoke } = await import("./login-smoke.mjs");
+      await loginSmoke(profile);
       const { stopChild } = await import("../dist/quit.js");
       const options = { env: {}, session: session.fromPartition("transfer") };
       const fork = path => utilityProcess.fork(fileURLToPath(new URL(path, import.meta.url)), [], options);

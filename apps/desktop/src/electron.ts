@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { mkdirSync } from "node:fs";
 import { fireAndLog, sanitizeProcessArgv } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell, loadDistributionManifest } from "./main.js";
-import { attachStudio, isAuthReturn } from "./studio.js";
+import { installMenu } from "./menu.js";
+import { attachStudio } from "./studio.js";
 
 const { protocols } = loadDistributionManifest();
 const root = join(app.getPath("userData"), "unified-v1");
@@ -19,21 +20,10 @@ if (app.isPackaged && args.rejectedFlags.length) {
 } else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  let onReturn: (() => void) | undefined;
-  let pending = args.deepLinks.some(url => isAuthReturn(url, protocols));
-  app.on("open-url", (event, url) => {
-    event.preventDefault();
-    if (!isAuthReturn(url, protocols)) return;
-    if (onReturn) onReturn();
-    else pending = true;
-  });
-  app.on("second-instance", (_, argv) => {
-    const next = sanitizeProcessArgv(argv, protocols);
-    if (next.rejectedFlags.length) return;
-    if (next.deepLinks.some(url => isAuthReturn(url, protocols))) {
-      if (onReturn) onReturn();
-      else pending = true;
-    } else BrowserWindow.getAllWindows()[0]?.focus();
+  app.on("second-instance", () => {
+    const win = BrowserWindow.getAllWindows()[0];
+    if (win?.isMinimized()) win.restore();
+    win?.focus();
   });
   const runtime = bootstrapDesktopShell(root);
   if (runtime.policy.disableHardwareAcceleration) app.disableHardwareAcceleration();
@@ -48,15 +38,10 @@ if (app.isPackaged && args.rejectedFlags.length) {
         navigateOnDragDrop: false,
       },
     });
-    const open = attachStudio(win, app.getLocale().startsWith("zh"));
-    onReturn = () => {
-      if (win.isDestroyed()) return;
-      if (win.isMinimized()) win.restore();
-      win.focus();
-      open(true);
-    };
+    const zh = app.getLocale().startsWith("zh");
+    const login = installMenu(win, runtime, zh);
+    const open = attachStudio(win, zh, login);
     attachQuit(win, runtime, attachDownloads(win, runtime.manifest.storageOrigins));
     open();
-    if (pending) onReturn();
   }).catch(() => app.exit(1)), "startup");
 }

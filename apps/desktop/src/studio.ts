@@ -1,5 +1,5 @@
-import { dialog, net, BrowserWindow } from "electron";
-import { fireAndLog, parseExternalDeepLink } from "@open-design/desktop-adapters";
+import { net, BrowserWindow } from "electron";
+import { fireAndLog } from "@open-design/desktop-adapters";
 
 export const studio: string = "https://open-design.ai/studio/";
 const origins = new Set(["https://open-design.ai", "https://apps.open-design.ai"]);
@@ -7,12 +7,6 @@ const origins = new Set(["https://open-design.ai", "https://apps.open-design.ai"
 export function isStudioSite(raw: string): boolean {
   const url = URL.parse(raw);
   return !!url && url.protocol === "https:" && !url.username && !url.password && origins.has(url.origin);
-}
-
-export function isAuthReturn(raw: string, protocols: readonly string[]): boolean {
-  const link = parseExternalDeepLink(raw, protocols);
-  return link.ok && link.host === "auth" && link.pathname === "/callback" &&
-    /^\w+:\/\/auth\/callback(?:\?|$)/.test(raw) && !raw.includes("#");
 }
 
 function t(zh: boolean, en: string, cn: string): string {
@@ -32,7 +26,7 @@ p{line-height:1.6;color:#576171;margin:0 0 28px}a{display:inline-block;backgroun
 <a href="${studio}">${t(zh,"Try again","重试")}</a></main></html>`);
 }
 
-export function attachStudio(win: BrowserWindow, zh: boolean): (callback?: boolean) => void {
+export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void): () => void {
   const view = win.webContents;
   const recovery = recoveryPage(zh);
   function load(url: string): void {
@@ -43,10 +37,19 @@ export function attachStudio(win: BrowserWindow, zh: boolean): (callback?: boole
   function recover(): void {
     if (!view.isDestroyed() && view.getURL() !== recovery) load(recovery);
   }
-  view.on("will-navigate", e => { if (!isStudioSite(e.url)) e.preventDefault(); });
+  function isLogin(raw: string): boolean {
+    const url = URL.parse(raw);
+    return isStudioSite(raw) && url?.origin === new URL(studio).origin &&
+      /^\/studio\/auth\/login\/?$/.test(url.pathname);
+  }
+  view.on("will-navigate", e => {
+    if (!isStudioSite(e.url) || isLogin(e.url)) e.preventDefault();
+    if (isLogin(e.url)) login();
+  });
   view.on("will-redirect", e => { if (e.isMainFrame && !isStudioSite(e.url)) e.preventDefault(); });
   view.setWindowOpenHandler(({ url }) => {
-    if (isStudioSite(url)) load(url);
+    if (isLogin(url)) login();
+    else if (isStudioSite(url)) load(url);
     return { action: "deny" };
   });
   view.on("did-fail-load", (_, code, _description, url, main) => {
@@ -80,11 +83,5 @@ export function attachStudio(win: BrowserWindow, zh: boolean): (callback?: boole
     }
   }, 3000);
   win.once("closed", () => { clearInterval(check); offline?.destroy(); });
-  return (callback = false) => {
-    if (callback && dialog.showMessageBoxSync(win, {
-      message: t(zh,"Return to Studio to check sign-in?","返回 Studio 检查登录状态？"),
-      buttons: [t(zh,"Cancel","取消"), t(zh,"Return","返回")], cancelId: 0, defaultId: 0,
-    }) !== 1) return;
-    load(studio);
-  };
+  return () => load(studio);
 }
