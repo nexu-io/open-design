@@ -1,7 +1,6 @@
 import { app, dialog, type BrowserWindow } from "electron";
-import { resolve } from "node:path";
 import {
-  cleanUpdateStaging, checkReleaseTime, isUpdateVersion, prepareMacUpdate, prepareWindowsUpdate, stageUpdate,
+  checkUpdateLocation, cleanUpdateStaging, checkReleaseTime, prepareUpdate, selectUpdateTarget, stageUpdate, UpdateLocationError,
   type UpdateSource, type UpdateTarget,
 } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
@@ -9,22 +8,7 @@ import { appId } from "./next-identity.js";
 import { source } from "./update-source.js";
 
 type Staged = NonNullable<Awaited<ReturnType<typeof stageUpdate>>>;
-type Prepared = { install(): Promise<void>; discard(): Promise<void> };
-
-async function prepare(staged: Staged, target: UpdateTarget, team: string, signal: AbortSignal): Promise<Prepared> {
-  if (target.platform === "darwin") {
-    const execPath = process.execPath;
-    const mac = await prepareMacUpdate(staged.file, staged.item, resolve(execPath, "../../.."),
-      target.version, team, appId, signal);
-    await staged.dispose().catch(() => {});
-    return {
-      discard: mac.discard,
-      async install() { await mac.install(); app.relaunch({ execPath, args: [] }); },
-    };
-  }
-  const install = await prepareWindowsUpdate(staged.file, staged.item, target.version, signal);
-  return { install, discard: staged.dispose };
-}
+type Prepared = Awaited<ReturnType<typeof prepareUpdate>>;
 
 // A retired account window can still be releasing its staging directory.
 const active = new Map<AbortController, Promise<void>>();
@@ -44,12 +28,8 @@ export function manualUpdate(win: BrowserWindow): (() => Promise<void>) | undefi
 }
 
 export function updateTarget(): UpdateTarget | undefined {
-  const { platform, arch } = process;
-  if (!source.url || !source.publicKeyPem || !app.isPackaged ||
-      (platform !== "darwin" && platform !== "win32") || (arch !== "arm64" && arch !== "x64") ||
-      (platform === "win32" && arch !== "x64") || !source.url.startsWith("https://")) return;
-  const version = app.getVersion();
-  if (isUpdateVersion(version)) return { platform, arch, version };
+  if (!app.isPackaged) return;
+  return selectUpdateTarget(source, process.platform, process.arch, app.getVersion());
 }
 
 export function attachUpdater(
@@ -58,7 +38,7 @@ export function attachUpdater(
 ): void {
   const target = updateTarget();
   if (!target) return;
-  const check = (manual: boolean) => checkForUpdate(win, runtime, quit, source, target, prepare, manual);
+  const check = (manual: boolean) => checkForUpdate(win, runtime, quit, source, target, prepareUpdate, manual);
   checks.set(win, () => check(true));
   win.once("ready-to-show", () => {
     if (started) return;
@@ -70,7 +50,8 @@ export function attachUpdater(
 export async function checkForUpdate(
   win: BrowserWindow, runtime: DesktopShellRuntime,
   quit: (install: () => Promise<void>) => Promise<boolean>,
-  feed: UpdateSource, target: UpdateTarget, prepareInstall: typeof prepare, manual = false,
+  feed: UpdateSource, target: UpdateTarget, prepareInstall: typeof prepareUpdate, manual = false,
+  preflight: typeof checkUpdateLocation = checkUpdateLocation,
 ): Promise<void> {
   const abort = new AbortController();
   function cancel(): void { abort.abort(); }
@@ -106,18 +87,24 @@ export async function checkForUpdate(
     const parent = runtime.dataRootDir;
     await (sweep ??= cleanUpdateStaging(parent).catch(() => {}));
     if (!available()) return;
-    staged = await stageUpdate(feed, target, parent, abort.signal, item => {
+    const downloads = () => app.getPath("downloads");
+    staged = await stageUpdate(feed, target, parent, abort.signal, async item => {
       if (!available() || runtime.policy.revokedShellVersions.includes(item.version)) return false;
       // Each verified per-target manifest lists exactly one complete release.
       runtime.dispatch({
         type: "UPDATE_FEED_SEEN", version: item.version, listedInReleasesJson: true,
         arm64MigrationEnabled: false, monotonicNowMs: Math.round(performance.now()),
       });
-      return runtime.getState().updater.effectiveArch === item.arch;
+      if (runtime.getState().updater.effectiveArch !== item.arch) return false;
+      await preflight(target, process.execPath, downloads, abort.signal);
+      return available();
     });
     if (!available()) return;
     if (!staged) return await notice("暂无可用更新。", "No updates available.");
-    prepared = await prepareInstall(staged, target, runtime.manifest.signing.appleTeamId, abort.signal);
+    prepared = await prepareInstall(staged, target, {
+      downloads, team: runtime.manifest.signing.appleTeamId, identifier: appId, execPath: process.execPath,
+      relaunch: execPath => app.relaunch({ execPath, args: [] }),
+    }, abort.signal);
     if (!available()) return;
     const zh = app.getLocale().startsWith("zh");
     const choice = await dialog.showMessageBox(win, {
@@ -126,9 +113,18 @@ export async function checkForUpdate(
       buttons: zh ? ["稍后", "重启并更新"] : ["Later", "Restart and update"],
     });
     if (choice.response !== 1 || !available()) return;
+    await prepared.recheck?.();
+    if (!available()) return;
     checkReleaseTime(staged.item);
     installed = await quit(prepared.install);
-  } catch {
+  } catch (error) {
+    if (error instanceof UpdateLocationError && available()) {
+      const message = app.getLocale().startsWith("zh")
+        ? "当前位置无法更新。请退出应用，把这版 OpenDesign 移到「应用程序」后重新打开。若有同名应用，请放进单独的文件夹，不要覆盖。"
+        : "Cannot update here. Quit and move this copy of OpenDesign to Applications, then reopen it. Use a separate folder if another app has the same name.";
+      await dialog.showMessageBox(win, { signal: abort.signal, message }).catch(() => {});
+      return;
+    }
     if (!abort.signal.aborted) console.warn("Desktop update unavailable");
     await notice("检查更新失败，请稍后重试。", "Update check failed. Try again later.").catch(() => {});
   } finally {

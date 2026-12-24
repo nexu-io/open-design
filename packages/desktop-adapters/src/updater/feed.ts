@@ -102,7 +102,7 @@ export async function cleanUpdateStaging(parent: string): Promise<void> {
 
 export async function stageUpdate(
   source: UpdateSource, target: UpdateTarget, parent: string, abort: AbortSignal,
-  admit: (item: UpdateRelease) => boolean,
+  admit: (item: UpdateRelease) => boolean | Promise<boolean>,
 ): Promise<{ item: UpdateRelease; file: string; dispose(): Promise<void> } | undefined> {
   if (!source.url || !source.publicKeyPem) return;
   const url = new URL(source.url);
@@ -127,7 +127,7 @@ export async function stageUpdate(
       (item.platform === "win32" && item.arch !== "x64")) throw Error("Wrong update target");
   const next = parts(item.version);
   const index = next.findIndex((n, i) => n !== current[i]);
-  if (index < 0 || next[index]! < current[index]! || !admit(item)) return;
+  if (index < 0 || next[index]! < current[index]! || !await admit(item)) return;
   // Match the local rehearsal's reserve for expansion and storage checkpoints.
   const space = await statfs(parent);
   if (space.bavail * space.bsize < Math.max(600 * 1024 ** 2, item.size * 3)) throw Error("Insufficient update space");
