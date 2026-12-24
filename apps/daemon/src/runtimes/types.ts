@@ -30,6 +30,11 @@ export type RuntimeBuildOptions = {
 
 export type RuntimeContext = {
   cwd?: string;
+  // Capability flags resolved for this runtime's launch scope by
+  // ensureDetectedRuntimeCapabilities. Optional flags in buildArgs should read
+  // this map when present instead of the process-wide agentCapabilities cache,
+  // which is keyed only by agent id and can be overwritten by another binary.
+  capabilities?: RuntimeCapabilityMap | null;
   // True when the current chat run has at least one prior persisted
   // assistant message in the same conversation — i.e. this isn't the
   // first user turn. Plain-streaming adapters that support a "continue

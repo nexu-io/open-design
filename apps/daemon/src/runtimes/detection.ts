@@ -151,6 +151,7 @@ export async function ensureDetectedRuntimeCapabilities(
   if (!agentId) return null;
   const def = AGENT_DEFS.find((candidate) => candidate.id === agentId);
   if (!def) return null;
+  if (!def.helpArgs || !def.capabilityFlags) return null;
   const context = runtimeVersionProbeContext(def, configuredAgentEnv);
   if (!context) return null;
   const remembered = agentCapabilities.get(agentId);
@@ -169,6 +170,9 @@ export async function ensureDetectedRuntimeCapabilities(
         agentCapabilities.set(def.id, caps);
         detectedRuntimeCapabilityScopes.set(def.id, context.scope);
       }
+      // A failed probe is unknown and is deliberately not cached: callers use
+      // the documented fail-closed argv policy for that run, and the next call
+      // retries instead of leaving the runtime stuck on an empty map.
       return caps ? { ...caps } : null;
     });
   detectedRuntimeCapabilityProbes.set(probeKey, probe);
@@ -507,9 +511,11 @@ async function probeCapabilities(
     }
     return caps;
   } catch {
-    // If --help fails, leave caps empty so buildArgs falls back to the safe
-    // baseline (no optional flags).
-    return {};
+    // A failed `--help` probe is unknown capability state, not an all-false
+    // answer. Return null so neither full detection nor the ensure path caches
+    // a fake map; optional flags stay off (fail-closed) and the next request
+    // retries the probe instead of sticking for the daemon lifetime.
+    return null;
   }
 }
 
@@ -727,16 +733,27 @@ async function probe(
       probeAgentAuthStatus(def, launch.launchPath, probeEnv),
       probeAmrOpenCodeVersion(def, probeEnv),
     ]);
-  // `probeCapabilities` returns null when the agent declares no help metadata;
-  // hidden-flag results still deserve to land, so only collapse to null when
-  // neither probe produced anything.
-  const caps =
-    helpCaps || Object.keys(hiddenCaps).length > 0
+  // `probeCapabilities` returns null on a failed `--help` probe. Do not publish
+  // a partial map (e.g. hidden flags alone) after a declared help probe failed:
+  // leave capability state empty so the next probe retries and argv stays
+  // fail-closed in the meantime.
+  const helpProbeFailed =
+    Boolean(def.helpArgs && def.capabilityFlags) && helpCaps === null;
+  const caps = helpProbeFailed
+    ? null
+    : helpCaps || Object.keys(hiddenCaps).length > 0
       ? { ...(helpCaps ?? {}), ...hiddenCaps }
       : null;
   const surfacedModelResult = withRememberedAmrModels(def, probeEnv, modelResult);
+  const capabilityScope = runtimeVersionProbeContext(def, configuredEnv)?.scope ?? '';
   if (caps) {
     agentCapabilities.set(def.id, caps);
+    detectedRuntimeCapabilityScopes.set(def.id, capabilityScope);
+  } else {
+    // A failed help probe must not leave a capability map cached from an
+    // earlier probe or binary; clear both the map and its scope.
+    agentCapabilities.delete(def.id);
+    detectedRuntimeCapabilityScopes.delete(def.id);
   }
   const authDiagnostic = auth ? buildAuthDiagnostic(def, auth) : null;
   const runtimeVersions: DetectedRuntimeVersions = {
@@ -760,7 +777,7 @@ async function probe(
   if (Object.keys(runtimeVersions).length > 0) {
     rememberRuntimeVersions(
       def.id,
-      runtimeVersionProbeContext(def, configuredEnv)?.scope ?? '',
+      capabilityScope,
       runtimeVersions,
     );
   }
