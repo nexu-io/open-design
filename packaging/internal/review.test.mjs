@@ -1,5 +1,7 @@
 import { installer as renderInstaller } from './installer.mjs';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { digest } from './output.mjs';
 import { test } from 'node:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -36,6 +38,9 @@ test('Next identity covers taskbar, packaged profile, archive and installers', a
     assert.match(script, /OpenDesign/);
     assert.doesNotMatch(script, /@[A-Z_]+@/);
     assert.match(script, /请先退出/);
+    const completion = script.slice(script.indexOf('OpenDesign 已安装到'));
+    assert.match(completion, /OpenDesign 和已安装的 Open Design 是两个应用，互不影响。/);
+    assert.ok(completion.includes('OpenDesign and the installed Open Design are separate apps. Neither affects the other.'));
     assert.doesNotMatch(script, /mdfind|HKCU|HKLM|Stop-LegacyInstall/);
   }
 });
@@ -107,7 +112,6 @@ test('unquoted assignments stay blocked outside the pinned runtime and on mutati
 });
 
 test('Electron helpers without an explicit executable inherit their bundle name', { skip: process.platform === 'win32' }, async () => {
-  const { execFileSync } = await import('node:child_process');
   const contents = join(temp(), 'Contents');
   for (const suffix of ['', ' Helper (Renderer)']) {
     const base = suffix ? join(contents, 'Frameworks/Electron' + suffix + '.app/Contents') : contents;
@@ -116,17 +120,46 @@ test('Electron helpers without an explicit executable inherit their bundle name'
     writeFileSync(join(base, 'Info.plist'), `<?xml version="1.0"?>
       <plist version="1.0"><dict><key>CFBundleName</key><string>Electron${suffix}</string>
       <key>CFBundleIdentifier</key><string>com.github.Electron${suffix ? '.helper' : ''}</string>
+      <key>CFBundleIconName</key><string>PreviousIcon</string>
       <key>ElectronAsarIntegrity</key><dict/></dict></plist>`);
   }
   mkdirSync(join(contents, 'Resources'));
-  execFileSync('python3', [join(import.meta.dirname, 'identity.py'), contents, '1.0.0-alpha.0', 'OpenDesign', 'io.open-design.desktop.next.test']);
+  writeFileSync(join(contents, 'Resources/Assets.car'), 'stale');
+  // Simulate actool succeeding with a catalog that names the wrong icon.
+  writeFileSync(join(contents, 'xcrun'), `#!/bin/sh
+echo catalog > "$4/Assets.car"
+echo '<plist version="1.0"><dict><key>CFBundleIconName</key><string>Other</string></dict></plist>' > "$4/Info.plist"
+`, { mode: 0o755 });
+  const log = execFileSync('python3', [join(import.meta.dirname, 'identity.py'), contents,
+    '1.0.0-alpha.0', 'OpenDesign', 'io.open-design.desktop.next.test'],
+    { env: { ...process.env, PATH: contents + ':' + process.env.PATH }, encoding: 'utf8' });
+  assert.match(log, /Layered AppIcon unavailable, using ICNS only: actool did not declare AppIcon/);
   const info = readFileSync(join(contents, 'Info.plist'), 'utf8');
   assert.match(info, /<key>CFBundleIconFile<\/key>\s*<string>OpenDesign\.icns<\/string>/);
-  assert.deepEqual(readFileSync(join(contents, 'Resources/OpenDesign.icns')),
-    readFileSync(join(import.meta.dirname, 'icons/icon.icns')));
-  assert.equal(info.includes('<string>AppIcon</string>'), existsSync(join(contents, 'Resources/Assets.car')));
+  assert.equal(digest(join(contents, 'Resources/OpenDesign.icns')), digest(join(import.meta.dirname, 'icons/icon.icns')));
+  assert.doesNotMatch(info, /CFBundleIconName/);
+  assert.equal(existsSync(join(contents, 'Resources/Assets.car')), false);
   assert.match(info, /io\.open-design\.desktop\.next\.test/);
   assert.doesNotMatch(info, /Electron|CFBundleURLTypes/);
   const helper = 'OpenDesign Helper (Renderer)';
   assert.ok(existsSync(join(contents, 'Frameworks', helper + '.app/Contents/MacOS', helper)));
+});
+
+test('Windows icon resources round-trip all six frames and reject a changed frame', () => {
+  const result = execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['-B', '-c', `
+from windows_icons import GROUP, resources, verify
+group, images = resources()
+def read(kind, number):
+    return group if kind == GROUP else images[number]
+verify(read, 1)
+images[1] = bytes([images[1][0] ^ 1]) + images[1][1:]
+try:
+    verify(read, 1)
+except ValueError as error:
+    print(error)
+else:
+    raise AssertionError("Accepted modified icon")
+`], { cwd: import.meta.dirname, encoding: 'utf8' });
+  assert.match(result, /matches all 6 ICO frames/);
+  assert.match(result, /differs from the source ICO/);
 });

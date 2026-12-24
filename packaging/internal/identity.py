@@ -5,6 +5,7 @@ import sys
 import subprocess
 import tempfile
 from shutil import copyfile
+from xml.parsers.expat import ExpatError
 
 
 def install_icons(contents, fields):
@@ -26,7 +27,11 @@ def install_icons(contents, fields):
             ], check=True, timeout=30)
             if not car.stat().st_size:
                 raise ValueError("empty Assets.car")
-        except (OSError, subprocess.SubprocessError, ValueError) as error:
+            partial = plistlib.loads((Path(temp) / "Info.plist").read_bytes())
+            if not isinstance(partial, dict) or partial.get("CFBundleIconName") != "AppIcon":
+                raise ValueError("actool did not declare AppIcon")
+        except (OSError, subprocess.SubprocessError, ValueError, plistlib.InvalidFileException, ExpatError) as error:
+            (resources / car.name).unlink(missing_ok=True)
             print(f"Layered AppIcon unavailable, using ICNS only: {error}")
             return
         copyfile(car, resources / car.name)
