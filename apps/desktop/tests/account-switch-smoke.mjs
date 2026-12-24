@@ -1,5 +1,5 @@
 // Exercise the real menu, callback server, persistent Chromium sessions and window lifecycle.
-// Only the external browser, remote Studio responses and native dialog choices are local substitutes.
+// Local browser and Studio substitutes, dialog choices and controlled storage delays or failures.
 import { app, BrowserWindow, dialog, Menu, shell } from "electron";
 import { get } from "node:http";
 import { once } from "node:events";
@@ -8,6 +8,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import assert from "node:assert/strict";
 
 const mode = process.argv.at(-1);
+const pending = mode === "pending" || mode === "resume";
 const studio = "https://open-design.ai/studio/";
 const root = process.env.OD_SMOKE_ROOT;
 app.setPath("userData", root);
@@ -22,7 +23,7 @@ app.on("session-created", profile => {
   if (profile.storagePath) {
     profile.cookies.set = async cookie => {
       commits.push(account);
-      if (mode === "pending") { committing.resolve(); await release.promise; }
+      if (pending) { committing.resolve(); await release.promise; }
       return set(cookie);
     };
   }
@@ -89,27 +90,41 @@ async function check() {
   const [, first] = await initial;
   await once(first.webContents, "did-finish-load");
   await editor();
+  if (mode === "restart") {
+    assert.deepEqual(await read(first), ["A only", "A only"]);
+    console.log("PASS last account restored");
+    return exit(0);
+  }
   await write(first, "guest");
   await first.webContents.executeJavaScript("sessionStorage.pendingIntent = \"guest draft\"");
   if (mode === "callback") await first.webContents.executeJavaScript("window.onbeforeunload = () => { const end = performance.now() + 600; while(performance.now() < end){}; return false; }; true", true);
   login();
-  if (mode === "callback" || mode === "pending") {
+  if (mode === "callback" || pending) {
     const target = await launched.promise;
-    if (mode === "pending") await committing.promise;
+    if (pending) await committing.promise;
     const quit = Promise.withResolvers();
     app.exit = code => quit.resolve(code);
     app.on("quit", () => quit.resolve(0));
     const original = app.quit.bind(app);
     app.quit = () => quit.resolve(0);
-    discard = true;
+    if (mode === "resume") {
+      first.webContents.session.flushStorageData = () => { throw new Error("disk unavailable"); };
+    }
+    discard = mode !== "resume";
     original();
     if (mode === "callback") await callback(target).catch(() => {});
     await delay(250);
-    if (mode === "pending") {
+    if (pending) {
       assert.ok(current() && !current().isDestroyed(), "quit must wait for the cookie write");
+      assert.equal(current().isEnabled(), false, "prevent new edits during the final flush");
       release.resolve();
     } else assert.deepEqual(commits, []);
-    assert.equal(await quit.promise, 0);
+    if (mode === "resume") {
+      await delay(450);
+      assert.equal(prompts, 1);
+      assert.equal(await first.webContents.executeJavaScript("document.querySelector('a')?.href"), studio,
+        "keeping the editor after a failed quit should resume the committed sign-in");
+    } else assert.equal(await quit.promise, 0);
   } else if (["failure", "timeout", "blank"].includes(mode)) {
     await delay(mode === "blank" ? 4000 : 650);
     assert.equal(notices.length, 1);
@@ -145,6 +160,7 @@ async function check() {
       assert.deepEqual(await read(restored), ["A only", "A only"]);
       assert.equal(restored.webContents.session, profile);
       assert.deepEqual(commits, ["A", "B", "A"]);
+      profile.flushStorageData();
     }
   }
   console.log("PASS real Studio account menu", mode);

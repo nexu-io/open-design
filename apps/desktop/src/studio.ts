@@ -40,9 +40,15 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void)
     // did-fail-load owns recovery. Never log a URL carrying authentication details.
     fireAndLog(view.loadURL(url).catch(() => undefined), "studio");
   }
+  function checkpoint(): void {
+    // Recovery must remain usable even when the same storage failure just
+    // cancelled quit. The next interactive close still requires a full flush.
+    try { view.session.flushStorageData(); }
+    catch { console.warn("Studio storage flush unavailable during offline recovery."); }
+  }
   function recover(): void {
     if (view.isDestroyed() || view.getURL() === recovery) return;
-    view.session.flushStorageData();
+    checkpoint();
     load(recovery);
   }
   function isLogin(raw: string): boolean {
@@ -81,7 +87,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void)
       notified = false;
       offline?.close();
     } else if (!notified && !offline && !view.isDestroyed() && isStudioSite(view.getURL()) && !view.isLoading()) {
-      view.session.flushStorageData();
+      checkpoint();
       notified = true;
       const panel = new BrowserWindow({
         parent: win, width: 600, height: 400, autoHideMenuBar: true,

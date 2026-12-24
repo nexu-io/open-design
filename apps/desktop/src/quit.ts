@@ -48,7 +48,10 @@ export function stopChild(child: UtilityProcess, graceMs: number, expedite?: Abo
   });
 }
 
-export function attachQuit(win: BrowserWindow, runtime: DesktopShellRuntime, downloads: Downloads, settleLogin?: () => Promise<void>): void {
+export function attachQuit(
+  win: BrowserWindow, runtime: DesktopShellRuntime, downloads: Downloads,
+  login?: { settle(): Promise<void>; resume(): void },
+): void {
   const view = win.webContents;
   const profile = view.session;
   const { dispatch, getState } = runtime;
@@ -75,7 +78,7 @@ export function attachQuit(win: BrowserWindow, runtime: DesktopShellRuntime, dow
   }
 
   let flushUntil = 0;
-  guardClose(win, runtime, until => { flushUntil = until; begin(false); });
+  guardClose(win, runtime, until => { flushUntil = until; begin(false); }, login?.resume);
 
   function begin(system: boolean, discard = false): void {
     if (getState().quit.phase === "Terminated") return;
@@ -120,6 +123,7 @@ export function attachQuit(win: BrowserWindow, runtime: DesktopShellRuntime, dow
     clearTimeout(deadline);
     expires = Infinity;
     dispatch({ type: "QUIT_FLUSH_FAILED", attempt, monotonicNowMs: now() });
+    win.setEnabled(true);
     const zh = app.getLocale().startsWith("zh");
     let choice = 0;
     try {
@@ -131,6 +135,7 @@ export function attachQuit(win: BrowserWindow, runtime: DesktopShellRuntime, dow
     } catch { /* Keep the editor open. */ }
     closing = downloads.closing = false;
     if (choice === 1 || choice === 2) begin(false, choice === 2);
+    else login?.resume();
   }
 
   async function shutdown(discard: boolean): Promise<void> {
@@ -142,7 +147,8 @@ export function attachQuit(win: BrowserWindow, runtime: DesktopShellRuntime, dow
     const { attempt } = getState().quit;
     let ok = true;
     const interactive = !fast && !view.isDestroyed();
-    if (settleLogin && !await within(settleLogin(), flushUntil - now())) ok = false;
+    if (interactive) win.setEnabled(false);
+    if (login && !await within(login.settle(), flushUntil - now())) ok = false;
     if (!discard) {
       try { profile.flushStorageData(); } catch { ok = false; }
       if (flushStore(runtime, Math.min(flushUntil, expires - 150)) !== "complete") ok = false;

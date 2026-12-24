@@ -99,7 +99,9 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
   });
 }
 
-export function guardClose(win: BrowserWindow, runtime: DesktopShellRuntime, onConsent: (until: number) => void): void {
+export function guardClose(
+  win: BrowserWindow, runtime: DesktopShellRuntime, onConsent: (until: number) => void, onCancel?: () => void,
+): void {
   const view = win.webContents;
   const webContentsId = view.id;
   let pending = false;
@@ -122,7 +124,7 @@ export function guardClose(win: BrowserWindow, runtime: DesktopShellRuntime, onC
       let effects = runtime.dispatch({
         type: "WEBCONTENTS_UNLOAD_ACK", attempt, webContentsId, vetoed: decision === "cancel", monotonicNowMs: started,
       });
-      if (decision === "cancel") return;
+      if (decision === "cancel") return onCancel?.();
       // The renderer deadline cannot expire a human decision. Retire the old
       // attempt and start a fresh flush only after explicit discard.
       if (runtime.getState().quit.phase === "BeforeUnload" &&

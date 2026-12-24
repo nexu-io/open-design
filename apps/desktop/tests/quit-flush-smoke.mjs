@@ -40,6 +40,7 @@ app.whenReady().then(async () => {
   if (mode !== "retry" && mode !== "discard") {
     assert.equal(runtime.getState().quit.phase, "Idle");
     assert.equal(downloads.closing, false);
+    assert.equal(win.isEnabled(), true);
     assert.equal(await win.webContents.executeJavaScript("document.querySelector('textarea').value"), "draft");
     await delay(50);
     win.close();

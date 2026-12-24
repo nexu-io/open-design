@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { z } from "zod";
 import { deriveAccountKey, fireAndLog, SafeJsonFile } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
-import { recoveryPage } from "./studio.js";
 import { attachDownloads } from "./downloads.js";
 import { attachQuit } from "./quit.js";
 import { confirmLeave } from "./close.js";
@@ -42,6 +41,7 @@ export async function openAccountWindows(
   const zh = app.getLocale().startsWith("zh");
   let signingIn: AbortController | undefined;
   let committing: Promise<void> | undefined;
+  let deferred: (() => Promise<void>) | undefined;
   const idle = (): boolean => runtime.getState().quit.phase === "Idle";
 
   function create(key: string | null) {
@@ -55,7 +55,15 @@ export async function openAccountWindows(
     app.on("before-quit", cancel);
     win.on("close", cancel);
     win.once("closed", () => app.off("before-quit", cancel));
-    attachQuit(win, runtime, downloads, async () => { cancel(); await committing; });
+    attachQuit(win, runtime, downloads, {
+      async settle() { cancel(); await committing; },
+      resume() {
+        if (!win.isDestroyed()) win.setEnabled(true);
+        const action = deferred;
+        deferred = undefined;
+        if (action) fireAndLog(action(), "resume-sign-in");
+      },
+    });
     function login(): void {
       if (signingIn || !idle() || win.isDestroyed()) return;
       signingIn = new AbortController();
@@ -99,23 +107,38 @@ export async function openAccountWindows(
           win.destroy();
           next.win.show();
         }
-        if (!win.isDestroyed()) win.setEnabled(true);
-        committing = candidate.commit(next.win.webContents.session).then(async () => {
-          state = file.write({ ...state, active: candidate.accountId }).data;
-          if (idle()) {
-            await activate(runtime, candidate.accountId);
-            next.open();
+        if (!win.isDestroyed() && idle()) win.setEnabled(true);
+        async function publish(success: boolean): Promise<void> {
+          if (next.win.isDestroyed()) return;
+          // The kernel suspends new account switches while a quit flush runs.
+          // Publish once if that quit is subsequently cancelled.
+          if (!idle()) {
+            deferred = () => publish(success);
+            return;
           }
+          if (success) {
+            try {
+              await activate(runtime, targetId);
+              next.open();
+              return;
+            } catch { /* Keep the new partition off Studio until activation succeeds. */ }
+          }
+          const message = zh ? "登录未完成，请从菜单重新登录。" : "Sign-in incomplete. Retry from the menu.";
+          await next.win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(
+            `<meta http-equiv="Content-Security-Policy" content="default-src 'none'"><p>${message}</p>`));
+        }
+        const targetId = candidate.accountId;
+        committing = candidate.commit(next.win.webContents.session).then(() => {
+          state = file.write({ ...state, active: targetId }).data;
         });
-        try { await committing; }
-        catch {
-          if (!next.win.isDestroyed() && idle()) {
-            await next.win.loadURL(recoveryPage(zh));
-            dialog.showErrorBox("Open Design", zh ? "登录未完成，请从菜单重新登录。" : "Sign-in incomplete. Retry from the menu.");
-          }
+        try {
+          await committing;
+        } catch {
+          return publish(false);
         } finally { committing = undefined; }
+        await publish(true);
       } finally {
-        if (!win.isDestroyed()) win.setEnabled(true);
+        if (!win.isDestroyed() && idle()) win.setEnabled(true);
       }
     }
     return { win, open };
