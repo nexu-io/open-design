@@ -19,6 +19,7 @@ export function reduceQuitSlice(
         const budgetMs = input.reason === "os-session-end" ? 1_000 : 2_000;
         return [
           {
+            attempt: state.attempt + 1,
             phase: "FlushDrafts",
             reason: input.reason,
             pendingWebContentsIds: [],
@@ -32,6 +33,7 @@ export function reduceQuitSlice(
       const uniqueIds = [...new Set(input.webContentsIds)];
       return [
         {
+          attempt: state.attempt + 1,
           phase: "BeforeUnload",
           reason: input.reason,
           pendingWebContentsIds: uniqueIds,
@@ -57,6 +59,7 @@ export function reduceQuitSlice(
         // Any veto unconditionally aborts shutdown AND pending auto-update install.
         return [
           {
+            attempt: state.attempt,
             phase: "Idle",
             reason: null,
             pendingWebContentsIds: [],
@@ -76,6 +79,17 @@ export function reduceQuitSlice(
         { ...state, phase: "FlushDrafts", pendingWebContentsIds: [] },
         [{ type: "FLUSH_SQLITE", accountId: activeAccountId, budgetMs: 2_000, ordering: "serial" }],
       ];
+    }
+
+    case "BEFOREUNLOAD_TIMEOUT":
+    case "QUIT_FLUSH_FAILED": {
+      const expected = input.type === "BEFOREUNLOAD_TIMEOUT" ? "BeforeUnload" : "FlushDrafts";
+      if (state.phase !== expected || input.attempt !== state.attempt) return [state, []];
+      // Missing consent or durability must never be treated as success.
+      return [{
+        ...state, phase: "Idle", reason: null, pendingWebContentsIds: [],
+        pendingUpdateInstall: false,
+      }, []];
     }
 
     case "QUIT_STAGE_COMPLETE": {

@@ -59,6 +59,7 @@ export interface SessionState {
 }
 
 export interface QuitState {
+  readonly attempt: number;
   readonly phase: QuitPhase;
   readonly reason: ShutdownReason | null;
   readonly pendingWebContentsIds: readonly number[];
@@ -103,6 +104,7 @@ export type OutboxTransition =
   | { readonly kind: "START"; readonly accountId: string; readonly bindRequestId: string; readonly expectedRevision: string }
   | { readonly kind: "VERIFIED_ON_DISK" }
   | { readonly kind: "UPLOAD_INIT"; readonly uploadId: string }
+  | { readonly kind: "UPLOAD_COMMIT_STARTED" }
   | { readonly kind: "UPLOAD_COMMIT_202" }
   | { readonly kind: "FINALIZED" }
   | { readonly kind: "BIND_OK" }
@@ -122,6 +124,7 @@ export type KernelInput =
   | { readonly type: "DRAFT_FLUSHED"; readonly accountId: string; readonly draftId: string; readonly revision: number; readonly monotonicNowMs: number }
   | { readonly type: "QUIT_REQUESTED"; readonly reason: ShutdownReason; readonly webContentsIds: readonly number[]; readonly monotonicNowMs: number }
   | { readonly type: "WEBCONTENTS_UNLOAD_ACK"; readonly webContentsId: number; readonly vetoed: boolean; readonly monotonicNowMs: number }
+  | { readonly type: "BEFOREUNLOAD_TIMEOUT" | "QUIT_FLUSH_FAILED"; readonly attempt: number; readonly monotonicNowMs: number }
   | { readonly type: "QUIT_STAGE_COMPLETE"; readonly stage: "flush-drafts" | "drain-io" | "stop-processes"; readonly monotonicNowMs: number }
   | { readonly type: "OUTBOX_EVENT"; readonly outboxId: string; readonly event: OutboxTransition; readonly monotonicNowMs: number }
   | { readonly type: "POWER_RESUMED"; readonly sleepDurationMs: number; readonly clockSkewMs: number; readonly monotonicNowMs: number }
@@ -175,6 +178,7 @@ export function createInitialKernelState(options?: {
       flushedDraftRevisions: {},
     },
     quit: {
+      attempt: 0,
       phase: "Idle",
       reason: null,
       pendingWebContentsIds: [],

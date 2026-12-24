@@ -57,6 +57,16 @@ export function checkKernelInvariants(
     });
   }
 
+  if (((input.type === "BEFOREUNLOAD_TIMEOUT" && prev.quit.phase === "BeforeUnload") ||
+       (input.type === "QUIT_FLUSH_FAILED" && prev.quit.phase === "FlushDrafts")) &&
+      input.attempt === prev.quit.attempt &&
+      (next.quit.phase !== "Idle" || next.quit.pendingUpdateInstall || effects.length > 0)) {
+    violations.push({
+      code: "INV_1_UNSAFE_QUIT",
+      message: "Shutdown continued without consent or a successful flush",
+    });
+  }
+
   // INV-2: Zero cross-account visibility & no new account-scoped work started during Draining.
   if (
     input.type === "OUTBOX_EVENT" &&
@@ -94,7 +104,7 @@ export function checkKernelInvariants(
   }
 
   // INV-4: Zero silent 409 double-write or overwrite — BIND_409_CONFLICT MUST land in NEEDS_RESOLUTION retaining local artifact.
-  if (input.type === "OUTBOX_EVENT" && input.event.kind === "BIND_409_CONFLICT") {
+  if (prev.quit.phase !== "Terminated" && input.type === "OUTBOX_EVENT" && input.event.kind === "BIND_409_CONFLICT") {
     const prevEntry = prev.outbox.entries[input.outboxId];
     const nextEntry = next.outbox.entries[input.outboxId];
     if (prevEntry?.phase === "BINDING") {

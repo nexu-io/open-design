@@ -34,3 +34,23 @@ it("keeps the install decision through duplicate quits and late vetoes", () => {
   assert.deepEqual(effects, [{ type: "QUIT_AND_INSTALL", installUpdate: true, ordering: "serial" }]);
   assert.deepEqual(coordinateKernel(done, finish), [done, []]);
 });
+
+it("aborts safely on timeout or flush failure and ignores stale failures on retry", () => {
+  for (const type of ["BEFOREUNLOAD_TIMEOUT", "QUIT_FLUSH_FAILED"] as const) {
+    let state = createInitialKernelState();
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      [state] = coordinateKernel(state, request);
+      if (type === "QUIT_FLUSH_FAILED") [state] = coordinateKernel(state, ack);
+      const failure = { type, attempt, monotonicNowMs: 5001 };
+      const [stale] = coordinateKernel(state, { ...failure, attempt: attempt - 1 });
+      assert.deepEqual(stale.quit, state.quit);
+      const [next, effects] = coordinateKernel(state, failure);
+      assert.equal(next.quit.phase, "Idle");
+      assert.equal(next.quit.pendingUpdateInstall, false);
+      assert.deepEqual(effects, []);
+      assert.deepEqual(next.session, state.session);
+      [state] = coordinateKernel(next, { type: "QUIT_STAGE_COMPLETE", stage: "flush-drafts", monotonicNowMs: 5002 });
+      assert.equal(state.quit.phase, "Idle");
+    }
+  }
+});
