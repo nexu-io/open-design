@@ -30,7 +30,7 @@ function callback(start: URL, launch: (url: string) => Promise<void>, signal: Ab
     server.on("request", (req, res) => {
       const host = new URL(start.searchParams.get("redirect_uri")!).host;
       const url = URL.parse(req.url ?? "", "http://" + host);
-      if (url?.pathname !== "/") {
+      if (url?.pathname !== "/callback") {
         res.writeHead(404, { Connection: "close" });
         res.end();
         return;
@@ -39,7 +39,8 @@ function callback(start: URL, launch: (url: string) => Promise<void>, signal: Ab
       const code = url?.searchParams.get("code") ?? "";
       const valid = !settled && req.method === "GET" && req.headers.host === host &&
         req.headers["sec-fetch-mode"] === "navigate" && req.headers["sec-fetch-dest"] === "document" &&
-        req.url?.startsWith("/?") && url?.searchParams.getAll("state").length === 1 &&
+        req.url?.startsWith("/callback?") && !url.hash && url.searchParams.size === 2 &&
+        url.searchParams.getAll("state").length === 1 &&
         url.searchParams.getAll("code").length === 1 && /^[\w-]{1,256}$/.test(code) &&
         returned.length === state.length && timingSafeEqual(returned, Buffer.from(state));
       res.writeHead(valid ? 200 : 400, {
@@ -52,7 +53,7 @@ function callback(start: URL, launch: (url: string) => Promise<void>, signal: Ab
     server.listen(0, "127.0.0.1", () => {
       const address = server.address();
       if (!address || typeof address === "string" || settled) return cancel();
-      start.searchParams.set("redirect_uri", "http://127.0.0.1:" + address.port + "/");
+      start.searchParams.set("redirect_uri", "http://127.0.0.1:" + address.port + "/callback");
       start.searchParams.set("state", state);
       launch(start.href).catch(cancel);
     });

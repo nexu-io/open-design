@@ -24,6 +24,7 @@ export async function loginSmoke(profile, crash = false) {
       challenge = searchParams.get("code_challenge");
       if (mode !== "replay") issued = randomBytes(32).toString("base64url");
       const url = new URL(redirect);
+      assert.match(redirect, /^http:\/\/127\.0\.0\.1:\d+\/callback$/);
       url.searchParams.set("code", issued);
       url.searchParams.set("state", mode === "state" ? "wrong" : searchParams.get("state"));
       res.writeHead(302, { location: url.href });
@@ -72,7 +73,11 @@ export async function loginSmoke(profile, crash = false) {
       const before = exchanges;
       const attempt = signIn(base, profile, async url => {
         callback = (await navigate(url)).location;
-        if (mode === "success") assert.equal((await navigate(new URL("/favicon.ico", callback))).status, 404);
+        if (mode === "success") {
+          assert.equal((await navigate(new URL("/favicon.ico", callback))).status, 404);
+          assert.equal((await navigate(callback.replace("/callback?", "/?"))).status, 404);
+          assert.equal((await navigate(callback + "&unexpected=1")).status, 400);
+        }
         if (mode !== "timeout") await navigate(callback);
       }, AbortSignal.timeout(["timeout", "interrupted", "state"].includes(mode) ? 350 : 3000));
       if (mode === "success") await attempt;
