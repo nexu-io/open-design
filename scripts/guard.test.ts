@@ -17,7 +17,7 @@ const baseline = [
 ];
 const read = (file: string) => readFileSync(join(import.meta.dirname, "..", file), "utf8");
 
-function guard(changes: Record<string, string | null>) {
+function guard(changes: Record<string, string | null>, setup?: (cwd: string) => void) {
   using temp = mkdtempDisposableSync(join(tmpdir(), "guard-"));
   const cwd = temp.path;
   symlinkSync(join(import.meta.dirname, "../node_modules"), join(cwd, "node_modules"), "junction");
@@ -28,6 +28,7 @@ function guard(changes: Record<string, string | null>) {
     mkdirSync(dirname(join(cwd, file)), { recursive: true });
     writeFileSync(join(cwd, file), content);
   }
+  setup?.(cwd);
   const run = spawnSync(process.execPath, ["scripts/guard.ts", "--json"], { cwd, encoding: "utf8" });
   assert.ok(run.stdout, run.stderr);
   const report = JSON.parse(run.stdout);
@@ -152,6 +153,8 @@ it("distinguishes harnesses, local names, selected keys and workspace exclusions
 
 const regressions = {
   F1: {
+    [core + "/module.cjs"]: 'module.require("node:fs")',
+    "packages/desktop-core/tests/up.test.ts": 'import "@open-design/desktop-adapters"',
     [core + "/p.test.ts"]: 'import "fs"',
     [core + "/dist/a.ts"]: 'import "fs"',
     [core + "/a.tsx"]: 'import "node:fs"',
@@ -174,6 +177,8 @@ const regressions = {
     [shell + "/type.ts"]: 'type A=AuthorizedCall<string>; const a=x as A',
     [shell + "/readonly.ts"]: 'const a=x as Readonly<AuthorizedCall<string>>',
     [shell + "/param.ts"]: 'cap.handle(x as Parameters<typeof cap.handle>[0])',
+    [shell + "/alias.ts"]: 'import type {AuthorizedCall as Call} from "pkg"; const a=x as Call<string>',
+    [shell + "/cast.ts"]: 'const a:AuthorizedCall<string>=x as any',
     [shell + "/any.ts"]: 'const f=(x:unknown):AuthorizedCall<string>=>x as any',
     [shell + "/ipc-transport.ts"]: 'import {ipcMain as bus} from "electron"; export default bus',
     [adapters + "/storage/a.ts"]: 'import {DatabaseSync as DB} from "node:sqlite"; export default DB',
@@ -195,6 +200,7 @@ const regressions = {
     "apps/desktop/tests/x.test.ts": 'import("node:"+"vm")',
     "apps/desktop/tests/a.real.test.ts": 'const m=mock; m.module("node:fs")',
     "apps/desktop/tests/b.real.test.ts": 'import fs from "fs"; vi.spyOn(fs,"readFileSync")',
+    "apps/desktop/tests/promises.real.test.ts": 'import fs from "node:fs"; mock.method(fs.promises, "readFile")',
     "apps/desktop/tests/c.real.test.ts": 'import fs from "fs"; const m=mock; m.method(fs,"readFileSync")',
     "scripts/release.sh": "CLOUDFLARE_R2_RELEASES_EXAMPLE",
     "packaging/release.ps1": "CLOUDFLARE_R2_RELEASES_EXAMPLE",
@@ -235,4 +241,71 @@ it("checks missing catalog, families, brake exclusions, translations and code in
     source.replace(/en: "[^"]+"/, 'en: ""'), source.replace('code: "UNAUTHORIZED"', 'code: "FORBIDDEN"')]) {
     assert.ok(guard({[errors]:content}).includes("F5 " + errors));
   }
+});
+
+it("checks test files included by the compiler and rejects links without following them", () => {
+  const file = "packages/desktop-core/tests/p.test.ts";
+  const config = "packages/desktop-core/tsconfig.json";
+  const fixtures = {[file]:'import "fs"', [config]:'{"include":["tests/**/*.ts"]}'};
+  assert.deepEqual(guard(fixtures), ["F1 " + file]);
+  assert.deepEqual(guard({...fixtures, [config]:'{"include":["src/**/*.ts"]}', [core+"/ok.ts"]:""}), []);
+  const link = core + "/linked.ts";
+  const root = "plugins/l2a-packs";
+  assert.deepEqual(guard({[core+"/ok.ts"]:""}, cwd => {
+    mkdirSync(join(cwd, "plugins"));
+    symlinkSync("missing", join(cwd, root), "dir");
+    symlinkSync("ok.ts", join(cwd, link));
+  }).sort(), ["F1 " + link, "F1 " + root]);
+});
+
+it("accepts downward NodeNext package imports and rejects unresolved aliases", () => {
+  const manifest = "packages/desktop-adapters/package.json";
+  const file = adapters + "/transfer/from.ts";
+  const fixtures = {
+    [manifest]:JSON.stringify({...JSON.parse(read(manifest)), imports:{"#db":"./src/storage/db.js"}}),
+    [adapters+"/storage/db.ts"]:"export const db=1",
+  };
+  assert.deepEqual(guard({...fixtures,[file]:'import "#db"'}), []);
+  assert.deepEqual(guard({...fixtures,[file]:'import "#missing"'}), ["F1 " + file]);
+});
+
+it("keeps large JSON reports intact and rejects merged catalog values", () => {
+  assert.equal(guard({[core+"/many.ts"]:'import "fs";\n'.repeat(1000)}).length, 1000);
+  assert.deepEqual(guard({[errors]:read(errors).replace(/"account_switching",\s*"active_cloud_job"/,
+    '"account_switching active_cloud_job"')}), ["F5 " + errors]);
+  assert.deepEqual(guard({[errors]:read(errors).replace("= [", "= ([").replace("] as const;", "] as const);")}), []);
+});
+
+it("checks sensitive returns, shadowing, and environment selection independently", () => {
+  const file = shell + "/ipc-transport.ts";
+  for (const text of ['export function leak(el){return el.ipcMain}',
+    'import {ipcMain as bus} from "electron"; const alias=bus; export {alias}',
+    'const {ipcMain: bus}=electron; export default bus',
+    'import {ipcMain} from "electron"; export const leak=()=>ipcMain']) {
+    assert.deepEqual(guard({[file]:text}), ["F2 " + file]);
+  }
+  assert.deepEqual(guard({[file]:`
+    const [,second]=items;
+    function local(fetch:Function) { fetch(url) }
+    function select(process:Config){return process.env}
+    const opts = {ipcMain:false, safeStorage:false}; console.log(opts.ipcMain, opts.safeStorage);
+    const codec = {encryptString(x:string){return x}}; codec.encryptString("ok");
+    const a = x as Wrapper<string>;
+  `}), []);
+  for (const text of ['function local(fetch:Function){fetch(url)} fetch(url)',
+    'const {K,...rest}=process.env', 'const {fetch:get}=globalThis; get(url)']) {
+    assert.deepEqual(guard({[file]:text}), ["F3 " + file]);
+  }
+});
+
+it("accepts valid declarations and JSX and fails closed on parser errors", () => {
+  const file = "scripts/parse.ts";
+  assert.deepEqual(guard({
+    "scripts/types.d.ts": "declare const setting: string",
+    [shell + "/view.tsx"]: "export const view = <div/>",
+    [shell + "/view.jsx"]: "export const view = <div/>",
+  }), []);
+  const injected = read("scripts/guard.ts").replace("api.createSourceFile(path, text)",
+    '(() => { throw new Error("parser unavailable") })()');
+  assert.ok(guard({"scripts/guard.ts":injected, [file]:""}).includes("F1 " + file));
 });

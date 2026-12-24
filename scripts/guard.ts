@@ -152,8 +152,14 @@ function bindings(source: ts.SourceFile) {
     }
     return name(n) ?? literal(n);
   }
+  function localField(n: ts.Node, member?: string) {
+    const d = ts.isIdentifier(n) && lookup(n);
+    const obj = d && ts.isVariableDeclaration(d) ? d.initializer : n;
+    if (!obj || !ts.isObjectLiteralExpression(obj)) return;
+    return obj.properties.find(p => member && "name" in p && key(p.name) === member);
+  }
   function origin(n: ts.Node, depth = 0): string {
-    if (depth > 12) return "";
+    if (depth > 12) return ""; // Bound cyclic and deeply indirect initializers.
     const next = (child: ts.Node) => origin(child, depth + 1);
     if (ts.isParenthesizedExpression(n) || ts.isAsExpression(n) || ts.isNonNullExpression(n) ||
         ts.isAwaitExpression(n)) return next(n.expression);
@@ -162,10 +168,14 @@ function bindings(source: ts.SourceFile) {
     }
     if (ts.isAccessExpression(n)) {
       const base = next(n.expression), member = key(n);
+      const field = localField(n.expression, member);
+      if (field && ts.isMethodDeclaration(field)) return "";
+      if (field && ts.isPropertyAssignment(field)) return next(field.initializer);
       if (["globalThis", "global", "window", "self"].includes(base)) return member ?? "";
       if (base === "process" && member === "env") return "process.env";
+      if (base === "fs" && member === "promises") return "fs/promises";
       if (base === "sqlite") return base;
-      if (member === "fetch" || member === "process" || member === "require") return "";
+      if (member === "fetch" || member === "process" || (member === "require" && base !== "module")) return "";
       return member ?? "";
     }
     if (!ts.isIdentifier(n)) return "";
@@ -184,6 +194,7 @@ function bindings(source: ts.SourceFile) {
     if (ts.isBindingElement(d) && ts.isVariableDeclaration(d.parent.parent) && d.parent.parent.initializer) {
       const base = next(d.parent.parent.initializer), member = key(d.propertyName ?? d.name);
       if (base === "process" && member === "env") return "process.env";
+      if (base === "fs" && member === "promises") return "fs/promises";
       if (base === "sqlite") return base;
       if (member === "fetch" && !["globalThis", "global", "window", "self"].includes(base)) return "";
       return member ?? "";
@@ -230,12 +241,22 @@ function inspect(file: string, source: ts.SourceFile, compiled: boolean, resolve
       if (id.text === "AuthorizedCall" || origin(id) === "AuthorizedCall") return true;
       const d = ts.isIdentifier(id) && lookup(id);
       if (d && ts.isTypeAliasDeclaration(d) && privilegedType(d.type, seen)) return true;
-      // A capability definition holds a handler, not a minted invocation.
-      if (id.text === "CapabilityDefinition") return false;
       if (id.text === "Parameters" && n.typeArguments?.some(t =>
         ts.isTypeQueryNode(t) && ts.isQualifiedName(t.exprName) && t.exprName.right.text === "handle")) return true;
     }
     return !!n.forEachChild(child => privilegedType(child, seen) || undefined);
+  }
+  // Rebinding a parameter already typed with the same generic container
+  // preserves its existing authorization argument (e.g. handler registration).
+  function rebindsContainer(expr: ts.Node, type: ts.TypeNode): boolean {
+    if (!ts.isTypeReferenceNode(type) || !ts.isIdentifier(type.typeName) || !type.typeArguments) return false;
+    while (ts.isAsExpression(expr) || ts.isParenthesizedExpression(expr)) expr = expr.expression;
+    const d = ts.isIdentifier(expr) && lookup(expr);
+    const before = d && ts.isParameterDeclaration(d) && d.type;
+    if (!before || !ts.isTypeReferenceNode(before) || !ts.isIdentifier(before.typeName) ||
+        before.typeName.text !== type.typeName.text || !before.typeArguments) return false;
+    return type.typeArguments.some((arg, i) => privilegedType(arg) &&
+      !!before.typeArguments?.[i] && privilegedType(before.typeArguments[i]));
   }
   function typedContext(n: ts.Node): boolean {
     for (let p = n.parent; p; p = p.parent) {
@@ -278,7 +299,7 @@ function inspect(file: string, source: ts.SourceFile, compiled: boolean, resolve
     if (ts.isExternalModuleReference(n)) dependency(n.expression);
     if (ts.isImportTypeNode(n) && ts.isLiteralTypeNode(n.argument)) dependency(n.argument.literal);
     if (production && !auth && (ts.isAsExpression(n) || ts.isTypeAssertion(n)) &&
-        (privilegedType(n.type) || (n.type.kind === ts.SyntaxKind.AnyKeyword && typedContext(n)))) {
+        ((privilegedType(n.type) && !rebindsContainer(n.expression, n.type)) || (n.type.kind === ts.SyntaxKind.AnyKeyword && typedContext(n)))) {
       f2("Only authorize.ts may mint AuthorizedCall");
     }
     if (production && (
@@ -290,7 +311,7 @@ function inspect(file: string, source: ts.SourceFile, compiled: boolean, resolve
     }
     const access = ts.isAccessExpression(n);
     const reference = ts.isIdentifier(n) && isReference(n);
-    const member = access ? key(n) :
+    const member = access ? origin(n) :
       ts.isImportSpecifier(n) || ts.isBindingElement(n) || ts.isExportSpecifier(n) ? key(n.propertyName ?? n.name) :
       ts.isIdentifier(n) && (reference || n.text === "AUTHORIZED_BRAND") ? n.text : undefined;
     if (production && member) {
@@ -334,14 +355,15 @@ function checkCatalog(file: string, source: ts.SourceFile) {
   for (const statement of source.statements) {
     if (!ts.isVariableStatement(statement)) continue;
     for (const decl of statement.declarationList.declarations) {
-      const value = decl.initializer;
-      if (ts.isIdentifier(decl.name) && value) declarations.set(decl.name.text, ts.isAsExpression(value) ? value.expression : value);
+      let value = decl.initializer;
+      while (value && (ts.isParenthesizedExpression(value) || ts.isAsExpression(value))) value = value.expression;
+      if (ts.isIdentifier(decl.name) && value) declarations.set(decl.name.text, value);
     }
   }
   for (const [id, values] of Object.entries(expected)) {
     const node = declarations.get(id);
     if (!node || !ts.isArrayLiteralExpression(node) ||
-        node.elements.map(literal).sort().join(" ") !== values.split(" ").sort().join(" ")) flag("F5", file, "Invalid " + id);
+        JSON.stringify(node.elements.map(literal).sort()) !== JSON.stringify(values.split(" ").sort())) flag("F5", file, "Invalid " + id);
   }
   function get(node: ts.Node | undefined, key: string) {
     if (node && ts.isObjectLiteralExpression(node)) {
@@ -375,7 +397,9 @@ function scan() {
     const compiled = new Set<string>();
     for (const root of roots) {
       const config = join(REPO_ROOT, root, "tsconfig.json");
-      if (existsSync(config)) for (const path of api.parseConfigFile(config).fileNames) compiled.add(rel(path));
+      if (!existsSync(config)) continue;
+      const project = api.parseConfigFile(config);
+      for (const path of project.fileNames) compiled.add(rel(path));
     }
     using resolver = api.createModuleResolver(api.parseCommandLine(["--module", "nodenext"]).options);
     for (const dir of ["packages", "apps", "contracts", "plugins/l2a-packs", "scripts", "packaging", ".github/workflows", "e2e"]) {
@@ -392,12 +416,19 @@ function scan() {
           flag("F3", file, "Legacy release secret reference");
         }
         if (!codeFile.test(path)) continue;
-        // createSourceFile recovers from syntax errors without exposing diagnostics.
-        const result = api.transpileModule(text, {fileName:path, reportDiagnostics:true});
-        for (const error of result.diagnostics ?? []) flag("F1", file, "Syntax: " + error.text);
-        using parsed = api.createSourceFile(path, text);
-        inspect(file, parsed.sourceFile, compiled.has(file), resolver);
-        if (file === "packages/bridge-contract/src/errors.ts") checkCatalog(file, parsed.sourceFile);
+        try {
+          // createSourceFile recovers without diagnostics. Use an emittable
+          // filename for the syntax pass because TS cannot emit a .d.ts.
+          const fileName = path.replace(/\.d(\.[cm]?ts)$/, "$1");
+          const result = api.transpileModule(text, {fileName, reportDiagnostics:true});
+          for (const error of result.diagnostics ?? []) flag("F1", file, "Syntax: " + error.text);
+          using parsed = api.createSourceFile(path, text);
+          inspect(file, parsed.sourceFile, compiled.has(file), resolver);
+          if (file === "packages/bridge-contract/src/errors.ts") checkCatalog(file, parsed.sourceFile);
+        } catch (error) {
+          const reason = error instanceof Error ? error.message.split("\n")[0] : "unknown error";
+          flag("F1", file, "Source inspection failed: " + reason);
+        }
       }
     }
   } finally {
@@ -553,4 +584,4 @@ if (jsonMode) {
   }
 }
 
-process.exit(ok ? 0 : 1);
+process.exitCode = ok ? 0 : 1;
