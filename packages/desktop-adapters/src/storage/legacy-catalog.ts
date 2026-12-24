@@ -252,7 +252,17 @@ export function readLegacyCatalog(
     }
 
     if (afterCopyVerify !== undefined) {
-      afterCopyVerify();
+      try {
+        afterCopyVerify();
+      } catch (verifyErr) {
+        if (verifyErr instanceof LegacyAdapterError) throw verifyErr;
+        const classified = classifyFsError(verifyErr, "verifying legacy catalog stability");
+        if (classified !== null) throw classified;
+        throw new LegacyAdapterError(
+          "LEGACY_CLIENT_ACTIVE",
+          "Legacy database changed during copy; 请先退出旧客户端",
+        );
+      }
     }
 
     if (hasWal || hasJournal) {

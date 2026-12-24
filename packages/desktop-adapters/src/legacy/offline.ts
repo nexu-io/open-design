@@ -47,10 +47,30 @@ const MAX_SNAPSHOT_ATTEMPTS = 3;
 const SNAPSHOT_RETRY_DELAY_MS = 25;
 
 const SUPPORTED_LEGACY_VERSION = /^0\.27\.(0|[1-9]\d*)$/;
-const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true });
+const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const SLEEP_BUFFER = new Int32Array(new SharedArrayBuffer(4));
 
 const digest = (bytes: Buffer): string => createHash("sha256").update(bytes).digest("hex");
+
+function getErrnoCode(err: unknown): string | undefined {
+  if (err && typeof err === "object" && "code" in err) {
+    const code = (err as { code?: unknown }).code;
+    return typeof code === "string" ? code : undefined;
+  }
+  return undefined;
+}
+
+function isCanonicalPathMatch(rawPath: string, realPath: string): boolean {
+  if (realPath === rawPath) return true;
+  return (
+    process.platform === "darwin" &&
+    (rawPath === "/var" ||
+      rawPath.startsWith("/var/") ||
+      rawPath === "/tmp" ||
+      rawPath.startsWith("/tmp/")) &&
+    realPath === "/private" + rawPath
+  );
+}
 
 function sleepSync(ms: number): void {
   Atomics.wait(SLEEP_BUFFER, 0, 0, ms);
@@ -88,18 +108,11 @@ function canonicalizeProductRoot(productRoot: string): string {
   } catch {
     throw new LegacyAdapterError("UNSAFE_PATH", "Unsafe legacy directory");
   }
-  if (real === clean) return real;
-  if (
-    process.platform === "darwin" &&
-    ((clean.startsWith("/var/") && real === "/private" + clean) ||
-      (clean.startsWith("/tmp/") && real === "/private" + clean))
-  ) {
-    return real;
-  }
+  if (isCanonicalPathMatch(clean, real)) return real;
   throw new LegacyAdapterError("UNSAFE_PATH", "Unsafe legacy directory");
 }
 
-function directory(dirPath: string): string {
+function directory(dirPath: string, opts?: { missingAsActive?: boolean }): string {
   if (!isAbsolute(dirPath)) {
     throw new LegacyAdapterError("UNSAFE_PATH", "Unsafe legacy directory");
   }
@@ -107,11 +120,34 @@ function directory(dirPath: string): string {
   try {
     stat = lstatSync(dirPath, { bigint: true });
   } catch (err) {
+    if (opts?.missingAsActive && getErrnoCode(err) === "ENOENT") {
+      throw new LegacyAdapterError(
+        "LEGACY_CLIENT_ACTIVE",
+        "Changed project: directory removed during export; 请先退出旧客户端",
+      );
+    }
     const classified = classifyFsError(err, "inspecting legacy directory");
     if (classified !== null) throw classified;
     throw new LegacyAdapterError("UNSAFE_PATH", "Unsafe legacy directory");
   }
-  if (stat.isSymbolicLink() || !stat.isDirectory() || realpathSync.native(dirPath) !== dirPath) {
+  if (stat.isSymbolicLink() || !stat.isDirectory()) {
+    throw new LegacyAdapterError("UNSAFE_PATH", "Unsafe legacy directory");
+  }
+  let real: string;
+  try {
+    real = realpathSync.native(dirPath);
+  } catch (err) {
+    if (getErrnoCode(err) === "ENOENT") {
+      throw new LegacyAdapterError(
+        "LEGACY_CLIENT_ACTIVE",
+        "Changed directory during read; 请先退出旧客户端",
+      );
+    }
+    const classified = classifyFsError(err, "inspecting legacy directory");
+    if (classified !== null) throw classified;
+    throw new LegacyAdapterError("UNSAFE_PATH", "Unsafe legacy directory");
+  }
+  if (real !== dirPath) {
     throw new LegacyAdapterError("UNSAFE_PATH", "Unsafe legacy directory");
   }
   return dirPath;
@@ -126,28 +162,76 @@ interface ReadFileSnapshot {
   readonly sha256: string;
 }
 
-function readRegularFile(filePath: string, limit: number): ReadFileSnapshot {
+function readRegularFile(
+  filePath: string,
+  limit: number,
+  opts?: { missingAsActive?: boolean },
+): ReadFileSnapshot {
   let stat;
   try {
     stat = lstatSync(filePath, { bigint: true });
   } catch (err) {
+    if (opts?.missingAsActive && getErrnoCode(err) === "ENOENT") {
+      throw new LegacyAdapterError(
+        "LEGACY_CLIENT_ACTIVE",
+        "Changed file: removed during read; 请先退出旧客户端",
+      );
+    }
     const classified = classifyFsError(err, "reading legacy file");
     if (classified !== null) throw classified;
     throw new LegacyAdapterError("UNSAFE_PATH", "Unsafe file");
   }
-  if (
-    stat.isSymbolicLink() ||
-    !stat.isFile() ||
-    stat.nlink !== 1n ||
-    realpathSync.native(filePath) !== filePath
-  ) {
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    throw new LegacyAdapterError("UNSAFE_PATH", "Unsafe file");
+  }
+  if (stat.nlink === 0n) {
+    throw new LegacyAdapterError(
+      "LEGACY_CLIENT_ACTIVE",
+      "Changed file: unlinked during read; 请先退出旧客户端",
+    );
+  }
+  if (stat.nlink !== 1n) {
+    throw new LegacyAdapterError("UNSAFE_PATH", "Unsafe file");
+  }
+  let real: string;
+  try {
+    real = realpathSync.native(filePath);
+  } catch (err) {
+    if (getErrnoCode(err) === "ENOENT") {
+      throw new LegacyAdapterError(
+        "LEGACY_CLIENT_ACTIVE",
+        "Changed file: removed during read; 请先退出旧客户端",
+      );
+    }
+    const classified = classifyFsError(err, "reading legacy file");
+    if (classified !== null) throw classified;
+    throw new LegacyAdapterError("UNSAFE_PATH", "Unsafe file");
+  }
+  if (real !== filePath) {
     throw new LegacyAdapterError("UNSAFE_PATH", "Unsafe file");
   }
   if (stat.size > BigInt(limit)) {
     throw new LegacyAdapterError("SIZE_LIMIT", "Size limit");
   }
   const expectedBytes = Number(stat.size);
-  const fd = openSync(filePath, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | constants.O_NONBLOCK);
+  let fd: number;
+  try {
+    fd = openSync(filePath, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | constants.O_NONBLOCK);
+  } catch (err) {
+    const code = getErrnoCode(err);
+    if (code === "ENOENT") {
+      throw new LegacyAdapterError(
+        "LEGACY_CLIENT_ACTIVE",
+        "Changed file: removed during read; 请先退出旧客户端",
+      );
+    }
+    if (code === "ELOOP") {
+      throw new LegacyAdapterError("UNSAFE_PATH", "Unsafe file");
+    }
+    const classified = classifyFsError(err, "reading legacy file");
+    if (classified !== null) throw classified;
+    throw new LegacyAdapterError("TEMP_IO_ERROR", "Storage I/O error while reading legacy file");
+  }
   try {
     const current = fstatSync(fd, { bigint: true });
     if (
@@ -156,20 +240,20 @@ function readRegularFile(filePath: string, limit: number): ReadFileSnapshot {
       current.ino !== stat.ino ||
       current.size !== stat.size
     ) {
-      throw new LegacyAdapterError("LEGACY_CLIENT_ACTIVE", "Changed file");
+      throw new LegacyAdapterError("LEGACY_CLIENT_ACTIVE", "Changed file; 请先退出旧客户端");
     }
     const bytes = Buffer.alloc(expectedBytes);
     let offset = 0;
     while (offset < expectedBytes) {
       const count = readSync(fd, bytes, offset, expectedBytes - offset, offset);
       if (count === 0) {
-        throw new LegacyAdapterError("LEGACY_CLIENT_ACTIVE", "Truncated file");
+        throw new LegacyAdapterError("LEGACY_CLIENT_ACTIVE", "Truncated file; 请先退出旧客户端");
       }
       offset += count;
     }
     const after = fstatSync(fd, { bigint: true });
     if (after.size !== stat.size || after.mtimeNs !== stat.mtimeNs) {
-      throw new LegacyAdapterError("LEGACY_CLIENT_ACTIVE", "Changed file");
+      throw new LegacyAdapterError("LEGACY_CLIENT_ACTIVE", "Changed file; 请先退出旧客户端");
     }
     return {
       bytes,
@@ -179,20 +263,59 @@ function readRegularFile(filePath: string, limit: number): ReadFileSnapshot {
       mtimeNs: stat.mtimeNs,
       sha256: digest(bytes),
     };
+  } catch (err) {
+    if (err instanceof LegacyAdapterError) throw err;
+    if (getErrnoCode(err) === "ENOENT") {
+      throw new LegacyAdapterError(
+        "LEGACY_CLIENT_ACTIVE",
+        "Changed file: removed during read; 请先退出旧客户端",
+      );
+    }
+    const classified = classifyFsError(err, "reading legacy file");
+    if (classified !== null) throw classified;
+    throw new LegacyAdapterError("TEMP_IO_ERROR", "Storage I/O error while reading legacy file");
   } finally {
     closeSync(fd);
   }
 }
 
 function readOptionalSidecar(filePath: string): ReadFileSnapshot | null {
-  const stat = lstatSync(filePath, { bigint: true, throwIfNoEntry: false });
+  let stat;
+  try {
+    stat = lstatSync(filePath, { bigint: true, throwIfNoEntry: false });
+  } catch (err) {
+    const classified = classifyFsError(err, "inspecting legacy database sidecar");
+    if (classified !== null) throw classified;
+    throw new LegacyAdapterError("UNSAFE_PATH", "Unsafe legacy database sidecar");
+  }
   if (stat === undefined) return null;
-  if (
-    stat.isSymbolicLink() ||
-    !stat.isFile() ||
-    stat.nlink !== 1n ||
-    realpathSync.native(filePath) !== filePath
-  ) {
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    throw new LegacyAdapterError("UNSAFE_PATH", "Unsafe legacy database sidecar");
+  }
+  if (stat.nlink === 0n) {
+    throw new LegacyAdapterError(
+      "LEGACY_CLIENT_ACTIVE",
+      "Legacy database sidecar removed during read; 请先退出旧客户端",
+    );
+  }
+  if (stat.nlink !== 1n) {
+    throw new LegacyAdapterError("UNSAFE_PATH", "Unsafe legacy database sidecar");
+  }
+  let real: string;
+  try {
+    real = realpathSync.native(filePath);
+  } catch (err) {
+    if (getErrnoCode(err) === "ENOENT") {
+      throw new LegacyAdapterError(
+        "LEGACY_CLIENT_ACTIVE",
+        "Legacy database sidecar removed during read; 请先退出旧客户端",
+      );
+    }
+    const classified = classifyFsError(err, "inspecting legacy database sidecar");
+    if (classified !== null) throw classified;
+    throw new LegacyAdapterError("UNSAFE_PATH", "Unsafe legacy database sidecar");
+  }
+  if (real !== filePath) {
     throw new LegacyAdapterError("UNSAFE_PATH", "Unsafe legacy database sidecar");
   }
   if (stat.size === 0n) {
@@ -205,7 +328,7 @@ function readOptionalSidecar(filePath: string): ReadFileSnapshot | null {
       sha256: digest(Buffer.alloc(0)),
     };
   }
-  return readRegularFile(filePath, MAX_CATALOG_BYTES);
+  return readRegularFile(filePath, MAX_CATALOG_BYTES, { missingAsActive: true });
 }
 
 interface CapturedCatalogState {
@@ -235,10 +358,14 @@ function computeCatalogDigest(
   return h.digest("hex");
 }
 
-function captureCatalogState(root: string): CapturedCatalogState {
-  const dir = directory(root);
+function captureCatalogState(
+  root: string,
+  opts?: { missingMainAsActive?: boolean },
+): CapturedCatalogState {
+  const missingAsActive = opts?.missingMainAsActive === true;
+  const dir = directory(root, { missingAsActive });
   const file = join(dir, "app.sqlite");
-  const main = readRegularFile(file, MAX_CATALOG_BYTES);
+  const main = readRegularFile(file, MAX_CATALOG_BYTES, { missingAsActive });
   const wal = readOptionalSidecar(file + "-wal");
   const journal = readOptionalSidecar(file + "-journal");
   return {
@@ -311,13 +438,33 @@ function validateRelativePath(relPath: string): boolean {
 
 function resolveProjectFolder(dataRoot: string, projectId: string): string {
   const projectsPath = join(dataRoot, "projects");
-  const projectsStat = lstatSync(projectsPath, { bigint: true, throwIfNoEntry: false });
+  let projectsStat;
+  try {
+    projectsStat = lstatSync(projectsPath, { bigint: true, throwIfNoEntry: false });
+  } catch (err) {
+    const classified = classifyFsError(err, "inspecting legacy projects directory");
+    if (classified !== null) throw classified;
+    throw new LegacyAdapterError("UNSAFE_PATH", "Unsafe legacy directory");
+  }
   if (projectsStat === undefined) {
     throw new LegacyAdapterError("PROJECT_FOLDER_MISSING", "Legacy projects directory not found");
   }
   const projectsRoot = directory(projectsPath);
 
-  const entries = readdirSync(projectsRoot, { withFileTypes: true });
+  let entries;
+  try {
+    entries = readdirSync(projectsRoot, { withFileTypes: true });
+  } catch (err) {
+    if (getErrnoCode(err) === "ENOENT") {
+      throw new LegacyAdapterError("PROJECT_FOLDER_MISSING", "Legacy projects directory not found");
+    }
+    const classified = classifyFsError(err, "listing legacy projects directory");
+    if (classified !== null) throw classified;
+    throw new LegacyAdapterError(
+      "TEMP_IO_ERROR",
+      "Storage I/O error while listing legacy projects directory",
+    );
+  }
   const exact = entries.find((entry) => entry.name === projectId);
   let matchedName: string;
   if (exact !== undefined) {
@@ -334,7 +481,46 @@ function resolveProjectFolder(dataRoot: string, projectId: string): string {
     matchedName = ciMatches[0]!.name;
   }
 
-  return directory(join(projectsRoot, matchedName));
+  return directory(join(projectsRoot, matchedName), { missingAsActive: true });
+}
+
+function openCheckedDir(folder: string, missingAsActive: boolean) {
+  const checked = directory(folder, { missingAsActive });
+  try {
+    return opendirSync(checked);
+  } catch (err) {
+    if (getErrnoCode(err) === "ENOENT") {
+      throw new LegacyAdapterError(
+        "LEGACY_CLIENT_ACTIVE",
+        "Changed project: directory removed during export; 请先退出旧客户端",
+      );
+    }
+    const classified = classifyFsError(err, "reading legacy project directory");
+    if (classified !== null) throw classified;
+    throw new LegacyAdapterError(
+      "TEMP_IO_ERROR",
+      "Storage I/O error while reading legacy project directory",
+    );
+  }
+}
+
+function readNextDirEntry(dir: ReturnType<typeof opendirSync>) {
+  try {
+    return dir.readSync();
+  } catch (err) {
+    if (getErrnoCode(err) === "ENOENT") {
+      throw new LegacyAdapterError(
+        "LEGACY_CLIENT_ACTIVE",
+        "Changed project: directory modified during export; 请先退出旧客户端",
+      );
+    }
+    const classified = classifyFsError(err, "reading legacy project directory");
+    if (classified !== null) throw classified;
+    throw new LegacyAdapterError(
+      "TEMP_IO_ERROR",
+      "Storage I/O error while reading legacy project directory",
+    );
+  }
 }
 
 function collect(root: string): { entries: Entry[]; pinned: PinnedFileMeta[] } {
@@ -350,9 +536,9 @@ function collect(root: string): { entries: Entry[]; pinned: PinnedFileMeta[] } {
     if (depth > MAX_DEPTH) {
       throw new LegacyAdapterError("DEPTH_LIMIT", "Depth limit");
     }
-    const dir = opendirSync(directory(folder));
+    const dir = openCheckedDir(folder, true);
     try {
-      for (let item; (item = dir.readSync()); ) {
+      for (let item; (item = readNextDirEntry(dir)); ) {
         const name = item.name;
         if (name.startsWith(".") || (item.isDirectory() && name.toLowerCase() === "node_modules")) {
           if (--skippedBudget < 0) {
@@ -391,7 +577,9 @@ function collect(root: string): { entries: Entry[]; pinned: PinnedFileMeta[] } {
             throw new LegacyAdapterError("PATH_CONFLICT", "Case or Unicode filename conflict");
           }
           seenPaths.add(normFile);
-          const snap = readRegularFile(absPath, Math.min(remaining, MAX_FILE_BYTES));
+          const snap = readRegularFile(absPath, Math.min(remaining, MAX_FILE_BYTES), {
+            missingAsActive: true,
+          });
           remaining -= snap.bytes.length;
           entries.push({
             path: relPath,
@@ -423,7 +611,10 @@ function hashFileChunked(filePath: string, expected: PinnedFileMeta): boolean {
   let stat;
   try {
     stat = lstatSync(filePath, { bigint: true });
-  } catch {
+  } catch (err) {
+    if (getErrnoCode(err) === "ENOENT") return false;
+    const classified = classifyFsError(err, "verifying legacy project file");
+    if (classified !== null) throw classified;
     return false;
   }
   if (
@@ -433,12 +624,32 @@ function hashFileChunked(filePath: string, expected: PinnedFileMeta): boolean {
     stat.dev !== expected.dev ||
     stat.ino !== expected.ino ||
     stat.size !== expected.size ||
-    stat.mtimeNs !== expected.mtimeNs ||
-    realpathSync.native(filePath) !== filePath
+    stat.mtimeNs !== expected.mtimeNs
   ) {
     return false;
   }
-  const fd = openSync(filePath, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | constants.O_NONBLOCK);
+  let real: string;
+  try {
+    real = realpathSync.native(filePath);
+  } catch (err) {
+    if (getErrnoCode(err) === "ENOENT") return false;
+    const classified = classifyFsError(err, "verifying legacy project file");
+    if (classified !== null) throw classified;
+    return false;
+  }
+  if (real !== filePath) {
+    return false;
+  }
+  let fd: number;
+  try {
+    fd = openSync(filePath, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | constants.O_NONBLOCK);
+  } catch (err) {
+    const code = getErrnoCode(err);
+    if (code === "ENOENT" || code === "ELOOP") return false;
+    const classified = classifyFsError(err, "verifying legacy project file");
+    if (classified !== null) throw classified;
+    return false;
+  }
   try {
     const cur = fstatSync(fd, { bigint: true });
     if (
@@ -463,6 +674,11 @@ function hashFileChunked(filePath: string, expected: PinnedFileMeta): boolean {
     const after = fstatSync(fd, { bigint: true });
     if (after.size !== expected.size || after.mtimeNs !== expected.mtimeNs) return false;
     return h.digest("hex") === expected.sha256;
+  } catch (err) {
+    if (getErrnoCode(err) === "ENOENT") return false;
+    const classified = classifyFsError(err, "verifying legacy project file");
+    if (classified !== null) throw classified;
+    return false;
   } finally {
     closeSync(fd);
   }
@@ -474,11 +690,14 @@ function verifyProjectTreeStable(root: string, pinned: readonly PinnedFileMeta[]
 
   function walkCheck(folder: string, prefix: string, depth: number): void {
     if (depth > MAX_DEPTH) {
-      throw new LegacyAdapterError("LEGACY_CLIENT_ACTIVE", "Changed project");
+      throw new LegacyAdapterError(
+        "LEGACY_CLIENT_ACTIVE",
+        "Changed project: directory depth changed during export; 请先退出旧客户端",
+      );
     }
-    const dir = opendirSync(directory(folder));
+    const dir = openCheckedDir(folder, true);
     try {
-      for (let item; (item = dir.readSync()); ) {
+      for (let item; (item = readNextDirEntry(dir)); ) {
         const name = item.name;
         if (name.startsWith(".") || (item.isDirectory() && name.toLowerCase() === "node_modules")) {
           continue;
@@ -740,13 +959,14 @@ export function writeOfflinePackageAtomic(targetPath: string, pkg: OfflinePackag
   if (!verifyOffline(pkg.bytes, pkg.sha256)) {
     throw new LegacyAdapterError("INVALID_PACKAGE", "Refusing to write invalid offline package");
   }
-  if (!isAbsolute(targetPath)) {
-    throw new LegacyAdapterError("UNSAFE_PATH", "Export target path must be absolute");
+  if (!isAbsolute(targetPath) || targetPath.endsWith("/") || targetPath.endsWith("\\")) {
+    throw new LegacyAdapterError("UNSAFE_PATH", "Export target path must be an absolute file path");
   }
   const parentDir = dirname(targetPath);
+  const cleanParent = stripTrailingSeparators(parentDir);
   let parentStat;
   try {
-    parentStat = lstatSync(parentDir, { bigint: true });
+    parentStat = lstatSync(cleanParent, { bigint: true });
   } catch (err) {
     const classified = classifyFsError(err, "preparing offline export directory");
     if (classified !== null) throw classified;
@@ -755,13 +975,31 @@ export function writeOfflinePackageAtomic(targetPath: string, pkg: OfflinePackag
   if (parentStat.isSymbolicLink() || !parentStat.isDirectory()) {
     throw new LegacyAdapterError("UNSAFE_PATH", "Export target directory must not be a symlink");
   }
-  const canonicalParent = realpathSync.native(parentDir);
+  let canonicalParent: string;
+  try {
+    canonicalParent = realpathSync.native(cleanParent);
+  } catch (err) {
+    const classified = classifyFsError(err, "preparing offline export directory");
+    if (classified !== null) throw classified;
+    throw new LegacyAdapterError("UNSAFE_PATH", "Export target directory is unavailable");
+  }
+  if (!isCanonicalPathMatch(cleanParent, canonicalParent)) {
+    throw new LegacyAdapterError("UNSAFE_PATH", "Export target directory must not traverse symlinks");
+  }
   const fileName = basename(targetPath);
   if (!fileName || fileName === "." || fileName === "..") {
     throw new LegacyAdapterError("UNSAFE_PATH", "Invalid export target filename");
   }
   const canonicalTarget = join(canonicalParent, fileName);
-  if (lstatSync(canonicalTarget, { throwIfNoEntry: false }) !== undefined) {
+  let existingTarget;
+  try {
+    existingTarget = lstatSync(canonicalTarget, { throwIfNoEntry: false });
+  } catch (err) {
+    const classified = classifyFsError(err, "checking offline export target");
+    if (classified !== null) throw classified;
+    throw new LegacyAdapterError("UNSAFE_PATH", "Export target path is unavailable");
+  }
+  if (existingTarget !== undefined) {
     throw new LegacyAdapterError("PATH_CONFLICT", "Export target file already exists");
   }
 
@@ -869,18 +1107,23 @@ export function openLegacy027(productRoot: string, namespace: string, version: s
   let baselineState: CapturedCatalogState | null = null;
 
   for (let attempt = 0; attempt < MAX_SNAPSHOT_ATTEMPTS; attempt++) {
-    const before = captureCatalogState(root);
+    let before: CapturedCatalogState | null = null;
     try {
+      before = captureCatalogState(root);
+      const snapshotBefore = before;
       const result = readLegacyCatalog(
         {
-          main: before.main.bytes,
-          wal: before.wal && before.wal.size > 0n ? before.wal.bytes : null,
-          journal: before.journal && before.journal.size > 0n ? before.journal.bytes : null,
+          main: snapshotBefore.main.bytes,
+          wal: snapshotBefore.wal && snapshotBefore.wal.size > 0n ? snapshotBefore.wal.bytes : null,
+          journal:
+            snapshotBefore.journal && snapshotBefore.journal.size > 0n
+              ? snapshotBefore.journal.bytes
+              : null,
         },
         scratch,
         () => {
-          const afterCopy = captureCatalogState(root);
-          if (!sameCatalogState(before, afterCopy)) {
+          const afterCopy = captureCatalogState(root, { missingMainAsActive: true });
+          if (!sameCatalogState(snapshotBefore, afterCopy)) {
             throw new LegacyAdapterError(
               "LEGACY_CLIENT_ACTIVE",
               "Legacy database changed during copy; 请先退出旧客户端",
@@ -888,18 +1131,36 @@ export function openLegacy027(productRoot: string, namespace: string, version: s
           }
         },
       );
-      const afterRead = captureCatalogState(root);
-      if (!sameCatalogState(before, afterRead)) {
+      const afterRead = captureCatalogState(root, { missingMainAsActive: true });
+      if (!sameCatalogState(snapshotBefore, afterRead)) {
         throw new LegacyAdapterError(
           "LEGACY_CLIENT_ACTIVE",
           "Legacy database changed while reading; 请先退出旧客户端",
         );
       }
       catalogResult = result;
-      baselineState = before;
+      baselineState = snapshotBefore;
       break;
     } catch (err) {
-      if (err instanceof LegacyAdapterError && err.code === "LEGACY_CLIENT_ACTIVE") {
+      let activeRace = err instanceof LegacyAdapterError && err.code === "LEGACY_CLIENT_ACTIVE";
+      if (
+        !activeRace &&
+        before !== null &&
+        err instanceof LegacyAdapterError &&
+        err.code === "CORRUPT_CATALOG"
+      ) {
+        try {
+          const afterErr = captureCatalogState(root, { missingMainAsActive: true });
+          if (!sameCatalogState(before, afterErr)) {
+            activeRace = true;
+          }
+        } catch (checkErr) {
+          if (checkErr instanceof LegacyAdapterError && checkErr.code === "LEGACY_CLIENT_ACTIVE") {
+            activeRace = true;
+          }
+        }
+      }
+      if (activeRace) {
         if (attempt + 1 < MAX_SNAPSHOT_ATTEMPTS) {
           sleepSync(SNAPSHOT_RETRY_DELAY_MS);
           continue;
@@ -926,7 +1187,18 @@ export function openLegacy027(productRoot: string, namespace: string, version: s
   const catalogSha256 = frozenBaseline.catalogSha256;
 
   function checkCatalogUnchanged(): void {
-    const current = captureCatalogState(root);
+    let current: CapturedCatalogState;
+    try {
+      current = captureCatalogState(root, { missingMainAsActive: true });
+    } catch (err) {
+      if (err instanceof LegacyAdapterError && err.code === "LEGACY_CLIENT_ACTIVE") {
+        throw new LegacyAdapterError(
+          "LEGACY_CLIENT_ACTIVE",
+          "Changed catalog: legacy database was modified; 请先退出旧客户端",
+        );
+      }
+      throw err;
+    }
     if (!sameCatalogState(frozenBaseline, current)) {
       throw new LegacyAdapterError(
         "LEGACY_CLIENT_ACTIVE",

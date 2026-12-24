@@ -622,6 +622,255 @@ describe("@open-design/desktop-adapters legacy 0.27.x offline recovery (real dis
       Object.assign(tampered.files[0]!, patch);
       assert.equal(verifyJson(tampered), false);
     }
+
+    // 10. P1-3: UTF-8 BOM prefix must be rejected (matches RFC 8259 / JSON.parse)
+    const withBom = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), pkg.bytes]);
+    assert.equal(verifyOffline(withBom, sha256(withBom)), false, "UTF-8 BOM package must be rejected");
+  });
+
+  it("P1-1: concurrent WAL writes, checkpoint -wal deletion, project file deletion, and EACCES never leak raw errors/paths or misclassify", async (t) => {
+    // 1. Large WAL continuous writer: every LEGACY_CLIENT_ACTIVE must retry & include '请先退出旧客户端'
+    {
+      const f = createFixture(t, "release-stable");
+      const db = new DatabaseSync(f.db);
+      db.exec("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; CREATE TABLE pad(id INTEGER PRIMARY KEY, b BLOB);");
+      const ins = db.prepare("INSERT INTO pad(b) VALUES (?)");
+      const big = Buffer.alloc(200_000, 0x33);
+      for (let i = 0; i < 20; i++) ins.run(big);
+      db.close();
+
+      const writer = spawn(
+        process.execPath,
+        [
+          "-e",
+          `
+          import { DatabaseSync } from "node:sqlite";
+          const db = new DatabaseSync(process.argv[1]);
+          db.exec("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;");
+          const stmt = db.prepare("UPDATE pad SET b = ? WHERE id = 1");
+          const b1 = Buffer.alloc(50_000, 0x41);
+          const b2 = Buffer.alloc(50_000, 0x42);
+          let n = 0;
+          process.stdout.write("READY\\n");
+          const iv = setInterval(() => {
+            try { stmt.run((n++ & 1) ? b1 : b2); } catch {}
+          }, 2);
+          setTimeout(() => clearInterval(iv), 8000);
+        `,
+          f.db,
+        ],
+        { stdio: ["ignore", "pipe", "pipe"] },
+      );
+      t.after(() => {
+        try {
+          writer.kill("SIGKILL");
+        } catch {
+          // already dead
+        }
+      });
+      await new Promise<void>((resolve, reject) => {
+        writer.stdout.on("data", (d: Buffer) => {
+          if (d.toString("utf8").includes("READY")) resolve();
+        });
+        writer.on("error", reject);
+      });
+
+      let sawActive = 0;
+      for (let i = 0; i < 12; i++) {
+        try {
+          f.open();
+        } catch (err) {
+          assert.ok(err instanceof LegacyAdapterError, `expected LegacyAdapterError, got ${String(err)}`);
+          assert.equal(err.code, "LEGACY_CLIENT_ACTIVE", `unexpected code ${err.code}: ${err.message}`);
+          assert.ok(
+            err.message.includes("请先退出旧客户端"),
+            `missing Chinese guidance: ${err.message}`,
+          );
+          assert.equal(err.message.includes(f.base), false, "must not leak path");
+          sawActive += 1;
+        }
+      }
+      assert.ok(sawActive > 0, "expected at least one LEGACY_CLIENT_ACTIVE hit");
+      writer.kill("SIGKILL");
+      await new Promise<void>((resolve) => writer.on("exit", () => resolve()));
+    }
+
+    // 2. Checkpoint/-wal deletion race: never raw ENOENT, never CORRUPT_CATALOG, never UNSAFE_PATH
+    {
+      const f = createFixture(t, "release-stable");
+      const writer = spawn(
+        process.execPath,
+        [
+          "-e",
+          `
+          import { DatabaseSync } from "node:sqlite";
+          const p = process.argv[1];
+          process.stdout.write("READY\\n");
+          const end = Date.now() + 4000;
+          let n = 0;
+          while (Date.now() < end) {
+            const db = new DatabaseSync(p);
+            db.exec("PRAGMA journal_mode=WAL;");
+            db.prepare("UPDATE projects SET updated_at = ? WHERE id = 'p.1'").run(1000 + (++n));
+            db.close();
+          }
+        `,
+          f.db,
+        ],
+        { stdio: ["ignore", "pipe", "pipe"] },
+      );
+      t.after(() => {
+        try {
+          writer.kill("SIGKILL");
+        } catch {
+          // already dead
+        }
+      });
+      await new Promise<void>((resolve, reject) => {
+        writer.stdout.on("data", (d: Buffer) => {
+          if (d.toString("utf8").includes("READY")) resolve();
+        });
+        writer.on("error", reject);
+      });
+
+      for (let i = 0; i < 120; i++) {
+        try {
+          f.open();
+        } catch (err) {
+          assert.ok(err instanceof LegacyAdapterError, `expected LegacyAdapterError, got ${String(err)}`);
+          assert.equal(err.code, "LEGACY_CLIENT_ACTIVE", `unexpected code ${err.code}: ${err.message}`);
+          assert.ok(
+            err.message.includes("请先退出旧客户端"),
+            `missing Chinese guidance: ${err.message}`,
+          );
+          assert.equal(err.message.includes(f.base), false, "must not leak path");
+        }
+      }
+      writer.kill("SIGKILL");
+      await new Promise<void>((resolve) => writer.on("exit", () => resolve()));
+    }
+
+    // 3. Concurrent project file create/delete race: never raw ENOENT or UNSAFE_PATH
+    {
+      const f = createFixture(t, "release-stable");
+      const view = f.open();
+      const target = join(f.folder, "ephemeral.bin");
+      const writer = spawn(
+        process.execPath,
+        [
+          "-e",
+          `
+          import { unlinkSync, writeFileSync } from "node:fs";
+          const p = process.argv[1];
+          const payload = Buffer.alloc(50_000, 0x44);
+          process.stdout.write("READY\\n");
+          const end = Date.now() + 3000;
+          while (Date.now() < end) {
+            try { writeFileSync(p, payload); } catch {}
+            try { unlinkSync(p); } catch {}
+          }
+        `,
+          target,
+        ],
+        { stdio: ["ignore", "pipe", "pipe"] },
+      );
+      t.after(() => {
+        try {
+          writer.kill("SIGKILL");
+        } catch {
+          // already dead
+        }
+      });
+      await new Promise<void>((resolve, reject) => {
+        writer.stdout.on("data", (d: Buffer) => {
+          if (d.toString("utf8").includes("READY")) resolve();
+        });
+        writer.on("error", reject);
+      });
+
+      for (let i = 0; i < 150; i++) {
+        try {
+          const pkg = view.exportProject("p.1");
+          assert.equal(verifyOffline(pkg.bytes, pkg.sha256), true);
+        } catch (err) {
+          assert.ok(err instanceof LegacyAdapterError, `expected LegacyAdapterError, got ${String(err)}`);
+          assert.equal(err.code, "LEGACY_CLIENT_ACTIVE", `unexpected code ${err.code}: ${err.message}`);
+          assert.ok(
+            err.message.includes("请先退出旧客户端"),
+            `missing Chinese guidance: ${err.message}`,
+          );
+          assert.equal(err.message.includes(f.base), false, "must not leak path");
+        }
+      }
+      writer.kill("SIGKILL");
+      await new Promise<void>((resolve) => writer.on("exit", () => resolve()));
+    }
+
+    // 4. Unreadable (chmod 0000) file and subdirectory throw sanitized TEMP_IO_ERROR without leaking path
+    if (process.platform !== "win32" && process.getuid?.() !== 0) {
+      const f = createFixture(t, "release-stable");
+      const view = f.open();
+      const lockedFile = join(f.folder, "locked.bin");
+      writeFileSync(lockedFile, "secret");
+      chmodSync(lockedFile, 0o000);
+      try {
+        assert.throws(
+          () => view.exportProject("p.1"),
+          (err: unknown) => {
+            assert.ok(err instanceof LegacyAdapterError, `expected LegacyAdapterError, got ${String(err)}`);
+            assert.equal(err.code, "TEMP_IO_ERROR");
+            assert.equal(err.message.includes(f.base), false, "must not leak raw path");
+            return true;
+          },
+        );
+      } finally {
+        chmodSync(lockedFile, 0o644);
+        rmSync(lockedFile, { force: true });
+      }
+
+      const lockedDir = join(f.folder, "locked-dir");
+      mkdirSync(lockedDir);
+      chmodSync(lockedDir, 0o000);
+      try {
+        assert.throws(
+          () => view.exportProject("p.1"),
+          (err: unknown) => {
+            assert.ok(err instanceof LegacyAdapterError, `expected LegacyAdapterError, got ${String(err)}`);
+            assert.equal(err.code, "TEMP_IO_ERROR");
+            assert.equal(err.message.includes(f.base), false, "must not leak raw path");
+            return true;
+          },
+        );
+      } finally {
+        chmodSync(lockedDir, 0o755);
+        rmSync(lockedDir, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("P1-2: writeOfflinePackageAtomic rejects symlinked ancestor directories and trailing slash paths", (t) => {
+    const f = createFixture(t, "release-stable");
+    const pkg = f.open().exportProject("p.1");
+
+    // 1. Symlinked ancestor: sym-dir -> victim, target = sym-dir/sub/out.json
+    const victim = join(f.base, "victim");
+    mkdirSync(join(victim, "sub"), { recursive: true });
+    const symAncestor = join(f.base, "sym-dir");
+    symlinkSync(victim, symAncestor);
+    const viaAncestor = join(symAncestor, "sub", "out.json");
+    assert.throws(
+      () => writeOfflinePackageAtomic(viaAncestor, pkg),
+      (err: unknown) => err instanceof LegacyAdapterError && err.code === "UNSAFE_PATH",
+    );
+    assert.equal(existsSync(join(victim, "sub", "out.json")), false, "must not write through symlink ancestor");
+
+    // 2. Trailing slash on targetPath must be rejected
+    const slashTarget = join(f.base, "trailing-slash.json") + "/";
+    assert.throws(
+      () => writeOfflinePackageAtomic(slashTarget, pkg),
+      (err: unknown) => err instanceof LegacyAdapterError && err.code === "UNSAFE_PATH",
+    );
+    assert.equal(existsSync(join(f.base, "trailing-slash.json")), false, "must not write file for trailing-slash path");
   });
 
   it("rejects symlinks, hardlinks, alias roots, and non-member export IDs", (t) => {
