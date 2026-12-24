@@ -35,7 +35,7 @@ function hasUnsent(doc: Document): boolean {
     if (el.matches("iframe,frame")) {
       if (!visible(el)) continue;
       const child = (el as HTMLIFrameElement).contentDocument;
-      if (!child || hasUnsent(child)) return true;
+      if (child && hasUnsent(child)) return true;
       continue;
     }
     // A child may accept input before load or replace its document. Inspect

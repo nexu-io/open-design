@@ -12,7 +12,7 @@ app.setPath("userData", process.env.OD_SMOKE_ROOT);
 app.on("window-all-closed", () => {});
 app.whenReady().then(async () => {
   const runtime = bootstrapDesktopShell(process.env.OD_SMOKE_ROOT);
-  const win = new BrowserWindow();
+  const win = new BrowserWindow({ show: false });
   const view = win.webContents;
   guardClose(win, runtime, () => win.destroy());
   let prompts = 0;
@@ -57,6 +57,32 @@ app.whenReady().then(async () => {
     assert.ok(await run("host.innerText.includes('private-marker-724')"));
     await run("host.textContent = ''");
     assert.equal(await confirmLeave(win), "allow");
+    assert.equal(prompts, 1);
+  } else if (mode === "frame-sandbox" || mode === "frame-cross-origin") {
+    const preview = createServer((_, res) => res.setHeader("Content-Type", "text/html").end("<p>Preview</p>"));
+    preview.listen(0, "127.0.0.1");
+    await once(preview, "listening");
+    const attrs = mode === "frame-sandbox" ? 'sandbox="allow-scripts" srcdoc="<p>Preview</p>"'
+      : `src="http://127.0.0.1:${preview.address().port}/"`;
+    const parent = createServer((_, res) => res.setHeader("Content-Type", "text/html").end(`<iframe ${attrs}></iframe>`));
+    parent.listen(0, "127.0.0.1");
+    await once(parent, "listening");
+    await win.loadURL("http://127.0.0.1:" + parent.address().port);
+    assert.ok(await run("document.querySelector('iframe').contentDocument === null"));
+    assert.ok(await view.mainFrame.frames[0].executeJavaScript("document.body.innerText === 'Preview'"));
+    assert.equal(await confirmLeave(win), "allow");
+    assert.equal(prompts, 0);
+    parent.close();
+    preview.close();
+  } else if (mode === "frame-nested") {
+    await run(`new Promise(resolve => {
+      const inner = frames[0].document.createElement("iframe");
+      inner.onload = () => resolve(true);
+      inner.srcdoc = "<textarea></textarea>";
+      frames[0].document.body.append(inner);
+    })`);
+    await input("frames[0].frames[0].document.querySelector('textarea')");
+    assert.equal(await confirmLeave(win), "cancel");
     assert.equal(prompts, 1);
   } else if (mode === "frame-controls") {
     await run(`const child = frames[0].document;
