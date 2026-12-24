@@ -5,7 +5,7 @@ import { scanTree } from './public-scan.mjs';
 import { inventory } from './inventory.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -182,17 +182,32 @@ if (mac) {
   assert.equal(png, digest(join(import.meta.dirname, 'icons/icon.png')));
   console.log('Installed window PNG matches source SHA256', png);
   // Shortcuts without a custom icon inherit the target EXE's first icon group.
-  execFileSync('powershell.exe', ['-NoProfile', '-Command', `
+  const shortcut = join(cwd, 'OpenDesign.lnk');
+  const saved = JSON.parse(execFileSync('powershell.exe', ['-NoProfile', '-Command', `
     $ErrorActionPreference = 'Stop'
     $shell = New-Object -ComObject WScript.Shell
     $link = $shell.CreateShortcut($env:CHECK_LINK)
     $link.TargetPath = $env:CHECK_EXE
     $link.Save()
     $saved = $shell.CreateShortcut($env:CHECK_LINK)
-    if ($saved.TargetPath -ne $env:CHECK_EXE -or $saved.IconLocation -notin @('', ',0', ', 0')) {
-      throw 'Shortcut does not inherit the installed executable icon'
-    }
-  `], { env: { ...env, CHECK_EXE: exe, CHECK_LINK: join(cwd, 'OpenDesign.lnk') } });
+    [Console]::OutputEncoding = [Text.Encoding]::UTF8
+    [Console]::WriteLine((@{
+      target = [Environment]::ExpandEnvironmentVariables($saved.TargetPath)
+      icon = [string]$saved.IconLocation
+    } | ConvertTo-Json -Compress))
+  `], { env: { ...env, CHECK_EXE: exe, CHECK_LINK: shortcut }, encoding: 'utf8' }).trim());
+  // WScript can expand a short TEMP path. Compare the actual files, then check
+  // MS-SHLLINK LinkFlags directly for an icon override, independent of COM formatting.
+  const link = readFileSync(shortcut);
+  assert.equal(link.readUInt32LE(0), 0x4c, 'Invalid Shell Link header');
+  const flags = link.readUInt32LE(0x14);
+  const targetMatches = realpathSync.native(saved.target) === realpathSync.native(exe);
+  console.log('Shortcut target matches:', targetMatches, 'literal path matches:', saved.target === exe,
+    'IconLocation:', JSON.stringify(saved.icon), 'LinkFlags:', flags.toString(16));
+  assert.ok(targetMatches, 'Shortcut must target the verified installed EXE');
+  // HasIconLocation and HasExpIcon select a separate icon path or environment block.
+  assert.equal(flags & (0x40 | 0x4000), 0, 'Shortcut overrides the installed executable icon');
+  assert.equal(link.readInt32LE(0x38), 0, 'Shortcut must use the first icon group');
   const metadata = execFileSync('powershell.exe', ['-NoProfile', '-Command',
     '$v = [Diagnostics.FileVersionInfo]::GetVersionInfo($env:CHECK_EXE); $v.FileDescription; $v.ProductName; $v.LegalCopyright'],
     { env: { ...env, CHECK_EXE: exe }, encoding: 'utf8' });
