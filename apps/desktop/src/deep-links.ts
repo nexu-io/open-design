@@ -38,7 +38,7 @@ export function attachLinks(cold: readonly string[]): {
   return {
     route: url => route(url),
     bind(runtime, win, zh) {
-      if (app.isPackaged && !process.argv.includes("--internal-install-smoke")) {
+      if (app.isPackaged && app.name !== "Open Design Beta" && !process.argv.includes("--internal-install-smoke")) {
         try {
           if (!app.isDefaultProtocolClient("od") && !registerOd(app)) console.warn("od: handler unchanged");
         } catch { console.warn("od: registration unavailable"); }

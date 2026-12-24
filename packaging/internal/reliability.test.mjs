@@ -14,9 +14,9 @@ for (const name of ['source.app', 'copy.app']) {
       const script = source('Install.command');
       const verify = script.slice(script.indexOf('verify() {'), script.indexOf('source_app='));
       const app = join(temp(), name);
-      const binaries = [join(app, 'Contents/MacOS/Open Design Internal')];
+      const binaries = [join(app, 'Contents/MacOS/Open Design Beta')];
       for (const suffix of [' (Renderer)', '', ' (GPU)', ' (Plugin)']) {
-        const helper = 'Open Design Internal Helper' + suffix;
+        const helper = 'Open Design Beta Helper' + suffix;
         const contents = join(app, 'Contents/Frameworks', helper + '.app', 'Contents');
         mkdirSync(join(contents, 'MacOS'), { recursive: true });
         writeFileSync(join(contents, 'Info.plist'), helper);
@@ -24,7 +24,7 @@ for (const name of ['source.app', 'copy.app']) {
         writeFileSync(path, 'fixture');
         binaries.push(path);
       }
-      for (const file of ['MacOS/Open Design Internal', 'Resources/app/internal.mjs',
+      for (const file of ['MacOS/Open Design Beta', 'Resources/app/internal.mjs',
         'Resources/app/package.json', 'Resources/app/dist/electron.js', 'Resources/app/distributions/opendesign.json']) {
         const path = join(app, 'Contents', file);
         mkdirSync(join(path, '..'), { recursive: true });
@@ -32,7 +32,7 @@ for (const name of ['source.app', 'copy.app']) {
       }
       // Isolate the mode check from signing. Native CI also exercises the real signed bundle.
       const run = () => spawnSync('bash', ['-c', `set -eu
-        plutil() { if [[ "$2" == CFBundleExecutable ]]; then cat "$6"; else echo io.open-design.desktop.internal; fi; }
+        plutil() { if [[ "$2" == CFBundleExecutable ]]; then cat "$6"; else echo io.open-design.desktop.beta; fi; }
         codesign() { return 0; }
         ${verify}
         if verify "$1"; then exit 0; else exit 1; fi`, 'verify', app]).status;

@@ -25,12 +25,15 @@ test('installed entry resolves only after the shell finishes pre-ready setup', a
   `);
   const dir = join(root, 'app');
   stage(root, dir, 'test');
+  const pkg = JSON.parse(readFileSync(join(dir, 'package.json')));
+  assert.equal(pkg.productName, 'Open Design Beta');
+  assert.equal(pkg.name, 'open-design-beta');
   const entry = JSON.parse(readFileSync(join(dir, 'package.json'))).main;
   copyFileSync(join(import.meta.dirname, entry), join(dir, entry));
   const fake = join(dir, 'node_modules/electron');
   mkdirSync(fake, { recursive: true });
   writeFileSync(join(fake, 'index.js'), `
-    exports.app = { paths: [], getPath: () => 'base', on() {}, isReady: () => false,
+    exports.app = { name: 'Open Design Beta', paths: [], getPath: () => 'base', on() {}, isReady: () => false,
       setPath(key) { this.paths.push(key); } };
   `);
   const { app } = await import(pathToFileURL(join(fake, 'index.js')));

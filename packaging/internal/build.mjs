@@ -35,16 +35,16 @@ const payload = join(stage, 'payload');
 mkdirSync(payload);
 if (mac) run('ditto', ['-x', '-k', zip, payload]);
 else run('7z', ['x', zip, '-o' + payload]);
-const root = mac ? join(payload, 'Open Design Internal.app', 'Contents') : payload;
+const root = mac ? join(payload, 'Open Design Beta.app', 'Contents') : payload;
 if (mac) renameSync(join(payload, 'Electron.app'), join(root, '..'));
-else renameSync(join(root, 'electron.exe'), join(root, 'Open Design Internal.exe'));
+else renameSync(join(root, 'electron.exe'), join(root, 'Open Design Beta.exe'));
 const resources = join(root, mac ? 'Resources' : 'resources');
 rmSync(join(resources, 'default_app.asar'));
 if (mac) run('python3', [join(src, 'identity.py'), root, JSON.parse(readFileSync('apps/desktop/package.json')).version]);
 const allowedNative = inventory(payload, true);
 const runtime = mac
   ? join(root, 'Frameworks/Electron Framework.framework/Versions/A/Electron Framework')
-  : join(root, 'Open Design Internal.exe');
+  : join(root, 'Open Design Beta.exe');
 const baseline = { [relative(stage, runtime)]: null };
 scanTree(stage, baseline, runtime);
 writeFileSync(join(out, 'addresses.json'), JSON.stringify(baseline));

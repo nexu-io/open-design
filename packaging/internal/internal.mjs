@@ -3,10 +3,11 @@ import { writeFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 const title = process.platform === 'darwin'
-  ? 'Open Design · internal test · 内部测试、未签名（仅 ad-hoc 签名，没有开发者证书、没有公证）'
-  : 'Open Design · 内部测试、未签名 · internal test / unsigned';
+  ? 'Open Design · Beta · 测试版、未签名（仅 ad-hoc 签名，没有开发者证书、没有公证）'
+  : 'Open Design · 测试版、未签名 · Beta / unsigned';
 const smoke = process.argv.includes('--internal-install-smoke');
-const profile = smoke ? join(process.cwd(), 'smoke-profile') : join(app.getPath('appData'), 'Open Design Internal');
+if (app.name !== 'Open Design Beta') throw Error('Unexpected packaged identity');
+const profile = smoke ? join(process.cwd(), 'smoke-profile') : join(app.getPath('appData'), 'Open Design Beta');
 app.setPath('userData', profile);
 if (smoke) {
   if (app.isReady()) throw Error('GPU switch ran after ready');

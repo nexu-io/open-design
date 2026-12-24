@@ -9,8 +9,8 @@ export function createRun(root) {
 }
 
 export function archivePath(out) {
-  const label = process.platform === 'darwin' ? 'unsigned-adhoc-only-内部测试、未签名（仅临时签名）' : 'unsigned-内部测试、未签名';
-  return join(out, `Open-Design-internal-test-${label}-${process.platform}-${process.arch}.zip`);
+  const label = process.platform === 'darwin' ? 'unsigned-adhoc-only-测试版、未签名（仅临时签名）' : 'unsigned-测试版、未签名';
+  return join(out, `Open-Design-Beta-${label}-${process.platform}-${process.arch}.zip`);
 }
 
 export const digest = path => createHash('sha256').update(readFileSync(path)).digest('hex');

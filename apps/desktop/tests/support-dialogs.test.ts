@@ -117,3 +117,15 @@ for (const exists of [true, false]) {
     if (exists) assert.equal(readFileSync(path, "utf8"), "preserve");
   });
 }
+
+it("packaged Beta never attempts protocol registration even with no visible handler", t => {
+  let attempts = 0;
+  Object.assign(app, {
+    name: "Open Design Beta", isPackaged: true,
+    isDefaultProtocolClient: () => false, getApplicationNameForProtocol: () => "",
+    setAsDefaultProtocolClient: () => { attempts++; return true; },
+  });
+  t.after(() => { app.isPackaged = false; });
+  fixture(t);
+  assert.equal(attempts, 0);
+});

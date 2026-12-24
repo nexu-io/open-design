@@ -36,7 +36,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
     if (code === 0 && !runtime.getState().boot.guiReady) startup.clear();
   });
   const safeMode = runtime.getState().boot.safeModeActive;
-  app.setAppUserModelId(runtime.manifest.appId);
+  app.setAppUserModelId(app.name === "Open Design Beta" ? "io.open-design.desktop.beta" : runtime.manifest.appId);
   if (safeMode || runtime.policy.disableHardwareAcceleration) app.disableHardwareAcceleration();
   fireAndLog(app.whenReady().then(() => {
     const profile = session.fromPartition("persist:studio-v1");

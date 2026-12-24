@@ -22,15 +22,20 @@ test('Mac identity is updated before signing and the captured page has a label',
   const build = source('build.mjs');
   assert.ok(build.includes('identity.py') && build.indexOf('identity.py') < build.indexOf('signBundle(join'));
   assert.match(source('internal.mjs'), /insertCSS/);
-  assert.match(source('Install.command'), /内部测试、未签名/);
+  assert.match(source('Install.command'), /测试版、未签名/);
 });
 
-test('moved installs are checked before either installer copies files', () => {
-  const mac = source('Install.command'), win = source('Install.ps1');
-  assert.match(mac, /io\.open-design\.desktop/);
-  assert.match(mac, /mdfind/);
-  assert.match(win, /Get-Process/);
-  for (const script of [mac, win]) assert.match(script, /移动或改名/);
+test('Beta identity covers taskbar, packaged profile, archive and installers', async () => {
+  const { archivePath } = await import('./output.mjs');
+  assert.match(archivePath('.'), /Beta.*测试版/);
+  assert.match(source('../../apps/desktop/src/electron.ts'), /io\.open-design\.desktop\.beta/);
+  assert.match(source('internal.mjs'), /app.getPath\('appData'\), 'Open Design Beta'/);
+  for (const file of ['Install.command', 'Install.ps1']) {
+    const script = source(file);
+    assert.match(script, /Open Design Beta/);
+    assert.match(script, /请先退出/);
+    assert.doesNotMatch(script, /mdfind|HKCU|HKLM|Stop-LegacyInstall/);
+  }
 });
 
 test('damaged payloads cannot be promoted by either installer', () => {
@@ -113,8 +118,8 @@ test('Electron helpers without an explicit executable inherit their bundle name'
   }
   execFileSync('python3', [join(import.meta.dirname, 'identity.py'), contents, '1.0.0-alpha.0']);
   const info = readFileSync(join(contents, 'Info.plist'), 'utf8');
-  assert.match(info, /io\.open-design\.desktop\.internal/);
-  assert.doesNotMatch(info, /Electron/);
-  const helper = 'Open Design Internal Helper (Renderer)';
+  assert.match(info, /io\.open-design\.desktop\.beta/);
+  assert.doesNotMatch(info, /Electron|CFBundleURLTypes/);
+  const helper = 'Open Design Beta Helper (Renderer)';
   assert.ok(existsSync(join(contents, 'Frameworks', helper + '.app/Contents/MacOS', helper)));
 });

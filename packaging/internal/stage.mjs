@@ -48,7 +48,7 @@ export function stage(root, app, version) {
   // dist/legacy/index.js resolves four parents up inside the flattened package tree.
   copy(join(root, 'contracts/legacy-handoff-v1.json'), join(app, 'node_modules/contracts/legacy-handoff-v1.json'));
   writeFileSync(join(app, 'package.json'), JSON.stringify({
-    name: 'open-design-internal', productName: 'Open Design Internal', type: 'module',
+    name: 'open-design-beta', productName: 'Open Design Beta', type: 'module',
     version: shell.version, main: 'internal.mjs', dependencies: shell.dependencies,
   }));
 }
