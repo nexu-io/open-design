@@ -69,7 +69,8 @@ export function checkKernelInvariants(
     if ((input.event.accountId !== prev.session.activeAccountId ||
          (oldEntry && oldEntry.accountId !== input.event.accountId) ||
          prev.session.phase === "Draining" ||
-         (prev.boot.safeModeActive && input.event.kind !== "SIMULATED_KILL_9")) &&
+         (prev.boot.safeModeActive && input.event.kind !== "SIMULATED_KILL_9" &&
+          input.event.kind !== "BIND_409_CONFLICT")) &&
         (next.outbox !== prev.outbox || effects.length > 0)) {
       violations.push({ code: "INV_2_FOREIGN_PROGRESS", message: "Blocked outbox callback changed state" });
     }

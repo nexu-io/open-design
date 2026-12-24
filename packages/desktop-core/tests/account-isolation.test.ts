@@ -119,3 +119,21 @@ it("supports outbox IDs that coincide with inherited object keys", () => {
     assert.equal(s.state.outbox.entries[id]?.phase, "EXECUTING");
   }
 });
+
+it("preserves an in-flight 409 in safe mode without permitting a new bind", () => {
+  const s = simulation();
+  s.step(start("a"));
+  s.step(job({ kind: "VERIFIED_ON_DISK", accountId: "a" }));
+  s.step(job({ kind: "UPLOAD_INIT", accountId: "a", uploadId: "upload" }));
+  s.step(job({ kind: "UPLOAD_COMMIT_202", accountId: "a" }));
+  s.step(job({ kind: "FINALIZED", accountId: "a" }));
+  for (let i = 0; i < 3; i++) s.step({ type: "BOOT_CRASH_BEFORE_GUI", monotonicNowMs: 5 });
+  assert.equal(s.state.boot.safeModeActive, true);
+  const [effect] = s.step(job({ kind: "BIND_409_CONFLICT", accountId: "a" }));
+  assert.equal(effect?.type, "PERSIST_OUTBOX");
+  assert.equal(s.state.outbox.entries.shared?.phase, "NEEDS_RESOLUTION");
+  assert.equal(s.state.outbox.entries.shared?.localArtifactRetained, true);
+  assert.deepEqual(s.step(job({
+    kind: "USER_REBIND", accountId: "a", nextRevision: "2", nextBindRequestId: "new",
+  })), []);
+});

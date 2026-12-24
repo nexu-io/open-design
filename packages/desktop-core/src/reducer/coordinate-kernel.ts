@@ -75,9 +75,12 @@ export function coordinateKernel(
 
     case "OUTBOX_EVENT": {
       // Carry the dispatching account on every callback, including retries.
+      // Safe mode still records a crash or an already-issued bind conflict.
+      // Neither action starts new work. INV-4 requires retaining the artifact.
+      const recovery = input.event.kind === "SIMULATED_KILL_9" || input.event.kind === "BIND_409_CONFLICT";
       if (input.event.accountId !== state.session.activeAccountId ||
           state.session.activeAccountId === null || state.session.phase === "Draining" ||
-          (state.boot.safeModeActive && input.event.kind !== "SIMULATED_KILL_9")) {
+          (state.boot.safeModeActive && !recovery)) {
         return [{ ...state, lastMonotonicMs: nextMonotonicMs }, []];
       }
       const [outbox, effects] = reduceOutboxSlice(state.outbox, input);
