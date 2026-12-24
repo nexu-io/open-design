@@ -111,7 +111,14 @@ it("updates outbox bind_request_id on conflict and blocks cross-account overwrit
     const base = {outboxId:"ob_1",accountId:"acc_1",phase:"EXECUTING" as const,jobState:"RUNNING" as const,
       uploadId:null,bindRequestId:"req_1",expectedRevision:"rev_1",localArtifactRetained:true};
     store.upsertOutbox(base, 100);
-    store.upsertOutbox({...base,bindRequestId:"req_2",expectedRevision:"rev_2"}, 200);
+    assert.throws(() => store.upsertOutbox({...base,bindRequestId:"req_2",expectedRevision:"rev_2"}, 150), /Unexpected bind request/);
+    store.upsertOutbox({...base,phase:"VERIFIED_ON_DISK"}, 160);
+    const uploaded = {...base, uploadId:"upload_1"};
+    store.upsertOutbox({...uploaded,phase:"UPLOADING"}, 170);
+    store.upsertOutbox({...uploaded,phase:"FINALIZING"}, 180);
+    store.upsertOutbox({...uploaded,phase:"BINDING"}, 190);
+    store.upsertOutbox({...uploaded,phase:"NEEDS_RESOLUTION"}, 195);
+    store.upsertOutbox({...uploaded,phase:"BINDING",bindRequestId:"req_2",expectedRevision:"rev_2"}, 200);
     assert.equal(store.getOutbox("ob_1")?.bindRequestId, "req_2");
     assert.throws(()=>store.upsertOutbox({...base,accountId:"acc_2",bindRequestId:"req_3"}, 300), /cross-account/i);
   } finally {store.close();}
