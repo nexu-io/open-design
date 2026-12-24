@@ -63,6 +63,25 @@ export function checkKernelInvariants(
     });
   }
 
+  if (input.type === "OUTBOX_EVENT") {
+    const oldEntry = Object.hasOwn(prev.outbox.entries, input.outboxId)
+      ? prev.outbox.entries[input.outboxId] : undefined;
+    if ((input.event.accountId !== prev.session.activeAccountId ||
+         (oldEntry && oldEntry.accountId !== input.event.accountId) ||
+         prev.session.phase === "Draining" ||
+         (prev.boot.safeModeActive && input.event.kind !== "SIMULATED_KILL_9")) &&
+        (next.outbox !== prev.outbox || effects.length > 0)) {
+      violations.push({ code: "INV_2_FOREIGN_PROGRESS", message: "Blocked outbox callback changed state" });
+    }
+  }
+  if (Object.values(next.outbox.entries).some((entry) => entry.accountId !== next.session.activeAccountId)) {
+    violations.push({ code: "INV_2_FOREIGN_ENTRY", message: "Inactive account outbox still loaded" });
+  }
+  if (input.type === "SESSION_HYDRATED" && input.accountId !== prev.session.pendingAccountId &&
+      (next.session !== prev.session || effects.length > 0)) {
+    violations.push({ code: "INV_2_STALE_HYDRATION", message: "Stale hydration changed account state" });
+  }
+
   // INV-3: Zero lost flushed drafts — committed draft revisions are strictly monotonic across crashes/quits/switches.
   for (const [draftKey, prevRev] of Object.entries(prev.session.flushedDraftRevisions)) {
     const nextRev = next.session.flushedDraftRevisions[draftKey];

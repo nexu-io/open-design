@@ -66,7 +66,7 @@ describe("@open-design/desktop-adapters (real OS disk + node:sqlite, zero mocks)
         targetAccountId: "acc_alice_1",
         monotonicNowMs: 100,
       });
-      [state] = coordinateKernel(state, { type: "SESSION_HYDRATED", monotonicNowMs: 200 });
+      [state] = coordinateKernel(state, { type: "SESSION_HYDRATED", accountId: "acc_alice_1", monotonicNowMs: 200 });
 
       const [, startEffects] = coordinateKernel(state, {
         type: "OUTBOX_EVENT",
@@ -87,6 +87,15 @@ describe("@open-design/desktop-adapters (real OS disk + node:sqlite, zero mocks)
       const persisted = store.getOutbox("ob_real_1");
       assert.equal(persisted?.phase, "EXECUTING");
       assert.equal(persisted?.localArtifactRetained, true);
+
+      assert.ok(persisted);
+      const rebound = { ...persisted, bindRequestId: "req_real_2", expectedRevision: "rev_2" };
+      store.upsertOutbox(rebound);
+      assert.deepEqual(store.getOutbox("ob_real_1"), rebound);
+      assert.throws(() => store.upsertOutbox({
+        ...rebound, accountId: "acc_bob_2", bindRequestId: "other",
+      }), /account mismatch/);
+      assert.deepEqual(store.getOutbox("ob_real_1"), rebound);
 
       // TelemetryGate (Band 2) writes redacted events into Band 1 store with zero circular import.
       const telemetry = new TelemetryGate(store);

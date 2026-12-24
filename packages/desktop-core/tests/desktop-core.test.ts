@@ -52,8 +52,11 @@ describe("@open-design/desktop-core", () => {
     assert.equal(r1.finalPrefixState.session.activeAccountId, "acc_2");
     assert.equal(r1.finalPrefixState.quit.phase, "Idle");
     assert.equal(r1.finalPrefixState.quit.pendingUpdateInstall, false);
-    assert.equal(r1.finalPrefixState.outbox.entries["ob_1"]?.phase, "NEEDS_RESOLUTION");
-    assert.equal(r1.finalPrefixState.outbox.entries["ob_1"]?.localArtifactRetained, true);
+    const persisted = r1.prefixEffects.findLast((e) => e.type === "PERSIST_OUTBOX");
+    assert.equal(persisted?.entry.phase, "NEEDS_RESOLUTION");
+    assert.equal(persisted?.entry.localArtifactRetained, true);
+    assert.equal(persisted?.entry.accountId, "acc_1");
+    assert.deepEqual(r1.finalPrefixState.outbox.entries, {});
 
     const f2Path = fileURLToPath(
       new URL("../src/dst/regressions/incident-sleep-skew-quit-002.trace.json", import.meta.url),

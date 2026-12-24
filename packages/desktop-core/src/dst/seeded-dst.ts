@@ -83,6 +83,7 @@ export function generateAdversarialInput(
     case 5:
       return {
         type: "SESSION_HYDRATED",
+        accountId: state.session.pendingAccountId ?? acc,
         monotonicNowMs,
       };
     case 6:
@@ -151,13 +152,16 @@ export function generateAdversarialInput(
         { kind: "UPLOAD_COMMIT_202" as const },
         { kind: "FINALIZED" as const },
         { kind: "BIND_409_CONFLICT" as const },
-        { kind: "USER_REBIND" as const, nextRevision: `rev_${String(step + 2)}` },
+        { kind: "USER_REBIND" as const, nextBindRequestId: `rebind_${step}`, nextRevision: `rev_${String(step + 2)}` },
         { kind: "SIMULATED_KILL_9" as const },
       ] as const;
       return {
         type: "OUTBOX_EVENT",
         outboxId,
-        event: evRoll === 4 && prng.nextBool() ? { kind: "BIND_OK" } : events[evRoll]!,
+        event: {
+          accountId: existing.accountId,
+          ...(evRoll === 4 && prng.nextBool() ? { kind: "BIND_OK" as const } : events[evRoll]!),
+        },
         monotonicNowMs,
       };
     }

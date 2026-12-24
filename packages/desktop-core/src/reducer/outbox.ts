@@ -33,8 +33,9 @@ export function reduceOutboxSlice(
     return [state, []];
   }
 
-  const existing = state.entries[input.outboxId];
+  const existing = Object.hasOwn(state.entries, input.outboxId) ? state.entries[input.outboxId] : undefined;
   const ev = input.event;
+  if (!ev.accountId || (existing && existing.accountId !== ev.accountId)) return [state, []];
 
   switch (ev.kind) {
     case "START": {
@@ -132,7 +133,9 @@ export function reduceOutboxSlice(
     }
 
     case "USER_REBIND": {
-      if (existing === undefined || existing.phase !== "NEEDS_RESOLUTION") {
+      if (existing === undefined || existing.phase !== "NEEDS_RESOLUTION" ||
+          typeof ev.nextBindRequestId !== "string" || !ev.nextBindRequestId.trim() ||
+          ev.nextBindRequestId.trim() !== ev.nextBindRequestId || ev.nextBindRequestId === existing.bindRequestId) {
         return [state, []];
       }
       return withEntry(state, {
@@ -140,6 +143,7 @@ export function reduceOutboxSlice(
         phase: "BINDING",
         jobState: "RUNNING",
         expectedRevision: ev.nextRevision,
+        bindRequestId: ev.nextBindRequestId,
         localArtifactRetained: true,
       });
     }

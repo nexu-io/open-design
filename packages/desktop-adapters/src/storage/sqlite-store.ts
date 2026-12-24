@@ -192,7 +192,7 @@ export class HardenedSqliteStore {
   }
 
   public upsertOutbox(entry: OutboxEntry, nowMs: number = Date.now()): void {
-    this.db
+    const result = this.db
       .prepare(
         `INSERT INTO outbox_entries (
            outbox_id, account_id, phase, job_state, upload_id,
@@ -202,9 +202,11 @@ export class HardenedSqliteStore {
            phase = excluded.phase,
            job_state = excluded.job_state,
            upload_id = excluded.upload_id,
+           bind_request_id = excluded.bind_request_id,
            expected_revision = excluded.expected_revision,
            local_artifact_retained = excluded.local_artifact_retained,
-           updated_at_ms = excluded.updated_at_ms`,
+           updated_at_ms = excluded.updated_at_ms
+         WHERE outbox_entries.account_id = excluded.account_id`,
       )
       .run(
         entry.outboxId,
@@ -217,6 +219,7 @@ export class HardenedSqliteStore {
         entry.localArtifactRetained ? 1 : 0,
         nowMs,
       );
+    if (result.changes === 0) throw new Error("Outbox account mismatch");
   }
 
   public getOutbox(outboxId: string): OutboxEntry | null {

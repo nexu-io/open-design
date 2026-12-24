@@ -59,7 +59,11 @@ export function coordinateKernel(
     case "NETWORK_STATUS":
     case "DRAFT_FLUSHED": {
       const [session, effects] = reduceSessionSlice(state.session, input);
-      return [{ ...state, session, lastMonotonicMs: nextMonotonicMs }, effects];
+      // Durable records stay in the owning account's store. Remove the in-memory
+      // projection as soon as its scope is revoked, before the next hydration.
+      const outbox = session.phase === "Draining" && state.session.phase !== "Draining"
+        ? { entries: {} } : state.outbox;
+      return [{ ...state, session, outbox, lastMonotonicMs: nextMonotonicMs }, effects];
     }
 
     case "QUIT_REQUESTED":
@@ -70,13 +74,10 @@ export function coordinateKernel(
     }
 
     case "OUTBOX_EVENT": {
-      // Hard Priority 4: Block starting new account-scoped outbox work while Draining or SafeMode.
-      if (
-        input.event.kind === "START" &&
-        (state.boot.safeModeActive ||
-          state.session.phase === "Draining" ||
-          state.session.activeAccountId !== input.event.accountId)
-      ) {
+      // Carry the dispatching account on every callback, including retries.
+      if (input.event.accountId !== state.session.activeAccountId ||
+          state.session.activeAccountId === null || state.session.phase === "Draining" ||
+          (state.boot.safeModeActive && input.event.kind !== "SIMULATED_KILL_9")) {
         return [{ ...state, lastMonotonicMs: nextMonotonicMs }, []];
       }
       const [outbox, effects] = reduceOutboxSlice(state.outbox, input);
