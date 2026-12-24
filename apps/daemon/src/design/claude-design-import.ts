@@ -24,7 +24,7 @@ type ImportedFile = { rawPath: string; targetPath: string; body: Buffer };
 
 const WINDOWS_INVALID_CHARS = /[<>:"|?*]/g;
 const EXTERNAL_REF_SCHEME = /^(?:https?|data|mailto|tel|javascript|blob|ftp|file|about):/i;
-const HTML_ATTR_REF = /\b(src|href|poster|data)=(["'])([^"']+)\2/gi;
+const HTML_ATTR_REF = /\b(src|href|poster|data)(\s*=\s*)(["'])([^"']+)\3/gi;
 const CSS_URL_REF = /url\(\s*(["']?)([^"')]+)\1\s*\)/gi;
 const CSS_IMPORT_REF = /(@import\s+)(["'])([^"']+)\2/gi;
 
@@ -91,11 +91,39 @@ export async function importClaudeDesignZip(zipPath: string, projectDir: string)
     return aSanitized - bSanitized;
   });
 
+  // Reserve every original destination path before allocating collision siblings
+  // so a duplicate or case-colliding entry never steals a later real file's name
+  // (e.g. docs/a.txt + docs/a.txt + docs/a-2.txt).
   const written: Array<{ rawPath: string; writtenPath: string; target: string; body: Buffer }> = [];
   const writtenPaths = new Set<string>();
   const renames = new Map<string, string>();
+  const deferredFiles: ImportedFile[] = [];
 
   for (const f of orderedFiles) {
+    const target = safeJoin(projectDir, f.targetPath);
+    await ensureDir(path.dirname(target));
+    try {
+      await writeFile(target, f.body, { flag: 'wx' });
+      writtenPaths.add(f.targetPath);
+      if (f.rawPath !== f.targetPath && !writtenPaths.has(f.rawPath)) {
+        renames.set(f.rawPath, f.targetPath);
+      }
+      written.push({
+        rawPath: f.rawPath,
+        writtenPath: f.targetPath,
+        target,
+        body: f.body,
+      });
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException | undefined)?.code === 'EEXIST') {
+        deferredFiles.push(f);
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  for (const f of deferredFiles) {
     const result = await writeFileWithoutOverwrite(projectDir, f.targetPath, f.body, ensureDir);
     writtenPaths.add(result.relPath);
     if (f.rawPath !== result.relPath && !writtenPaths.has(f.rawPath)) {
@@ -184,9 +212,9 @@ function rewriteRenamedReferences(
   if (isHtml) {
     result = result.replace(
       HTML_ATTR_REF,
-      (match, attr: string, quote: string, ref: string) => {
+      (match, attr: string, eq: string, quote: string, ref: string) => {
         const next = rewriteSingleRef(ref, fromRawFile, fromWrittenFile, renames);
-        return next === ref ? match : `${attr}=${quote}${next}${quote}`;
+        return next === ref ? match : `${attr}${eq}${quote}${next}${quote}`;
       },
     );
   }
@@ -252,7 +280,9 @@ function rewriteSingleRef(
   if (pathPart.startsWith('./') && !nextRelPath.startsWith('../') && !nextRelPath.startsWith('./')) {
     nextRelPath = `./${nextRelPath}`;
   }
-  const encodedNext = hasPercentEncoding ? encodeURI(nextRelPath) : nextRelPath;
+  const encodedNext = hasPercentEncoding
+    ? nextRelPath.split('/').map((segment) => encodeURIComponent(segment)).join('/')
+    : nextRelPath;
   return `${encodedNext}${suffix}`;
 }
 
