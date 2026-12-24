@@ -72,6 +72,16 @@ app.whenReady().then(async () => {
   };
   const quit = attachQuit(win, runtime, downloads, { async settle() {}, resume: resumed.resolve });
   const mode = process.argv.at(-1);
+  const failures = [];
+  let paused = false;
+  runtime.reports = {
+    record(code) {
+      if (code === "update.install") assert.ok(disposed && paused);
+      failures.push(code);
+    },
+    pause(value) { paused = value; },
+    finish() { assert.ok(paused); },
+  };
   if (mode === "--interleaved") {
     const install = async () => { installed = true; };
     const view = win.webContents;
@@ -263,6 +273,7 @@ app.whenReady().then(async () => {
     app.once("quit", () => {
       assert.ok(cleaned);
       assert.equal(failed, mode === "--install-error");
+      assert.deepEqual(failures, failed ? ["update.install"] : []);
       assert.ok(!readdirSync(root).some(name => name.startsWith("od-update-")));
       console.log("PASS", mode, "shutdown waited for cleanup");
     });
@@ -390,6 +401,8 @@ app.whenReady().then(async () => {
   assert.equal(runtime.getState().quit.pendingUpdateInstall, false);
   assert.equal(await view.executeJavaScript("document.querySelector('textarea').value"), "unsent text");
   assert.ok(!installed && !stopped);
+  assert.equal(paused, false);
+  assert.deepEqual(failures, ["update.stage", "update.stage"]);
   console.log("PASS Later and unsent veto retain editor and old version");
   await view.executeJavaScript("document.querySelector('textarea').value = ''");
   const checkpoint = runtime.shellStore.checkpointWal.bind(runtime.shellStore);
@@ -398,6 +411,7 @@ app.whenReady().then(async () => {
   assert.equal(prompts, 2);
   assert.equal(runtime.getState().quit.phase, "Idle");
   assert.ok(!installed && !stopped && !win.isDestroyed());
+  assert.equal(paused, false);
   console.log("PASS WAL failure cancels installation");
   runtime.shellStore.checkpointWal = checkpoint;
   win.once("close", () => requestRestart(win));

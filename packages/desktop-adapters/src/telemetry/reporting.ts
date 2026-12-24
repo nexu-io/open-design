@@ -1,0 +1,136 @@
+import { createHash } from "node:crypto";
+import { Worker } from "node:worker_threads";
+import type { HealthFault } from "@open-design/desktop-core";
+import type { Command, Instance, Result } from "./journal.js";
+import { sendEnvelope, type Destination } from "./sentry.js";
+import { shellVersion } from "./summary.js";
+
+export interface HealthReports {
+  readonly retentionDays: number;
+  readonly status: "loading" | "off" | "on" | "saving" | "uncertain";
+  consent(allow: boolean): Promise<boolean>;
+  record(fault: HealthFault | undefined): void;
+  pause(paused: boolean): void;
+  finish(clean: boolean): void;
+}
+
+interface Host {
+  root: string;
+  packaged: boolean;
+  version: string;
+  translated: boolean;
+  platform: string;
+  arch: string;
+}
+
+// The shell supplies host facts only. Destination and transport stay private
+// to the adapter; there is no runtime URL, environment override or IPC input.
+export function startReports(host: Host, destination?: Destination, send: typeof sendEnvelope = sendEnvelope): HealthReports | undefined {
+  const { root, version, arch } = host;
+  if (!destination || !host.packaged || host.platform !== "darwin" || !shellVersion(version) ||
+      (arch !== "x64" && arch !== "arm64") || !/^o\d+\.ingest(?:\.[a-z]{2})?\.sentry\.io$/.test(destination.host) ||
+      !/^\d+$/.test(destination.project) || !/^[a-f0-9]{32}$/.test(destination.publicKey) ||
+      !Number.isSafeInteger(destination.retentionDays) || destination.retentionDays < 1) return;
+  const receiver = destination;
+  const target = createHash("sha256").update(JSON.stringify(destination)).digest("hex");
+  const instance: Instance = { root, version, arch, chip: host.translated ? "arm64" : arch, target };
+  let worker: Worker;
+  try { worker = new Worker(new URL("./journal-worker.js", import.meta.url), { workerData: instance }); }
+  catch { return; }
+
+  let status: HealthReports["status"] = "loading";
+  let paused = false;
+  let finished = false;
+  let dead = false;
+  let active: AbortController | undefined;
+  let timer: NodeJS.Timeout | undefined;
+  const pending: ((result: Result) => void)[] = [];
+  function cancel(): void {
+    clearTimeout(timer);
+    timer = undefined;
+    active?.abort();
+    active = undefined;
+  }
+  function unavailable(): void {
+    dead = true;
+    cancel();
+    if (!finished) status = "uncertain";
+    for (const done of pending.splice(0)) done("failed");
+  }
+  worker.on("error", unavailable).on("exit", unavailable);
+  worker.on("message", (result: Result) => pending.shift()?.(result));
+  worker.unref();
+
+  function run(command: Command): Promise<Result> {
+    if (dead) return Promise.resolve("failed");
+    return new Promise(resolve => {
+      pending.push(resolve);
+      try { worker.postMessage(command); } catch { unavailable(); }
+    });
+  }
+  function fail(): void {
+    cancel();
+    status = "uncertain";
+  }
+  async function pump(): Promise<void> {
+    if (status !== "on" || active || timer || paused || finished) return;
+    const current = active = new AbortController();
+    const { signal } = current;
+    const next = await run("next");
+    if (signal.aborted) return;
+    if (next === "failed") return fail();
+    if (typeof next === "object" && "send" in next) {
+      const reply = await send(receiver, next.send, signal).catch(() => ({ status: 0, retryAfterMs: 0 }));
+      if (signal.aborted) return;
+      const result = await run({ id: next.send.id, ...reply });
+      if (signal.aborted) return;
+      if (result === "failed") return fail();
+      active = undefined;
+      return pump();
+    }
+    active = undefined;
+    if (typeof next === "object") {
+      timer = setTimeout(() => { timer = undefined; void pump(); }, Math.min(next.wait, 86_400_000)).unref();
+    }
+  }
+  void run("open").then(result => {
+    if (result === "failed") return fail();
+    status = result === "on" ? "on" : "off";
+    void pump();
+  });
+  return {
+    retentionDays: destination.retentionDays,
+    get status() { return status; },
+    async consent(allow) {
+      if (finished || status === "loading" || status === "saving" || (allow && status !== "off")) return false;
+      cancel();
+      status = "saving";
+      const result = await run(allow ? "allow" : "revoke");
+      if (result === "failed" || result === "partial") { fail(); return false; }
+      status = allow ? "on" : "off";
+      void pump();
+      return true;
+    },
+    record(fault) {
+      if (!fault || status !== "on" || finished) return;
+      // Bound memory while the disk is busy. Consent and quit bypass this limit.
+      if (pending.length >= 20 && !fault.startsWith("main.")) return;
+      void run(fault).then(result => {
+        if (status !== "on") return;
+        if (result === "failed") fail();
+        else void pump();
+      });
+    },
+    pause(value) {
+      paused = value;
+      if (paused) cancel();
+      else void pump();
+    },
+    finish(clean) {
+      if (finished) return;
+      finished = true;
+      cancel();
+      void run(clean ? "exit" : "interrupted");
+    },
+  };
+}
