@@ -50,6 +50,8 @@ test('real extraction, registration collision, retry and manifest-only uninstall
     $stage = (Get-Location).Path
     $identity = Get-Content -Raw identity.json | ConvertFrom-Json
     $programs = $stage
+    $id = $identity.appId
+    . ./transaction.ps1
     $root = Join-Path $stage 'installed'
     $Source = Join-Path $stage 'OpenDesign-Setup.exe'
     $name = $identity.internalName

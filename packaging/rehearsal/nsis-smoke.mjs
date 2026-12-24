@@ -50,7 +50,8 @@ function checkInstalled() {
     . ./packaging/rehearsal/inventory.ps1
     Confirm-Inventory $stage $env:INSTALLED
     . ./packaging/rehearsal/registration.ps1
-    Confirm-Registration`],
+    Confirm-Registration
+    if ([SetupDirectory]::Identity($root) -notmatch '^[0-9A-F]{8}:[0-9A-F]{16}$') { throw 'Bad file identity' }`],
     { stdio: 'pipe', timeout: 30000 });
 }
 checkInstalled();

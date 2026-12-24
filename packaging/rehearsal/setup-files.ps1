@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 $env:PSModulePath = Join-Path $PSHOME 'Modules'
 $stage = $PSScriptRoot
 . (Join-Path $stage 'registration.ps1')
+. (Join-Path $stage 'transaction.ps1')
 $entries = @($identity.files) + "Uninstall $name.exe" + $identity.receipt
 $intent = Join-Path $programs ".$id.installing"
 function Set-Phase($phase) {
@@ -85,6 +86,8 @@ function Confirm-Files($dir, $digest) {
 
 function Install-Beta {
     Set-Phase 'preflight'
+    if (!$identity.fixture) { Confirm-Publisher $Source }
+    Restore-Interrupted
     if (Test-Path -LiteralPath $intent) {
         if ([IO.File]::GetAttributes($intent) -band [IO.FileAttributes]::ReparsePoint) { throw 'Unsafe journal' }
         $state = Get-Content -Raw -Encoding UTF8 -LiteralPath $intent | ConvertFrom-Json
@@ -92,7 +95,7 @@ function Install-Beta {
             $state.setup -ne (Get-Digest $Source)) { throw 'Use the original Setup to recover' }
         $incoming = Join-Path $programs ('.od-install-' + $state.id)
     } else {
-        if (Test-Path -LiteralPath $root) { throw 'Installation exists' }
+        if (Test-Path -LiteralPath $root) { Start-Upgrade; return }
         foreach ($path in @($links) + $key) {
             if (Test-Path -LiteralPath $path) { throw 'Registration exists' }
         }
@@ -117,7 +120,7 @@ function Install-Beta {
         [IO.Directory]::Move($incoming, $root)
     }
     Set-Phase 'promoted'
-    Confirm-Files $root $state.digest
+    Confirm-Tree $root $identity.version $state.digest
     Register-Beta $state.digest
     Set-Phase 'verified'
     [IO.File]::Delete($intent)
@@ -126,7 +129,7 @@ function Install-Beta {
 function Uninstall-Beta {
     Confirm-Directory $root
     Set-Phase 'uninstall'
-    if (Test-Path -LiteralPath $intent) { throw 'Finish registration first' }
+    if ((Test-Path -LiteralPath $intent) -or (Test-Path -LiteralPath $journal)) { throw 'Finish setup first' }
     $values.Inventory = Get-Digest $receipt
     if ($values.Inventory -ine (Get-ItemPropertyValue -LiteralPath $key -Name Inventory)) { throw 'Changed receipt' }
     $hashes = Get-Content -Raw -Encoding UTF8 -LiteralPath $receipt | ConvertFrom-Json
