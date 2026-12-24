@@ -89,12 +89,33 @@ it("continues when the sentinel directory is read-only", { skip: process.getuid?
   attempt.clear();
 });
 
-it("three clean exits before first paint do not enter safe mode", t => {
-  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "boot-quit-")));
+for (const history of [0, 2, 3]) {
+  it(`three clean exits before first paint preserve ${history} prior crashes`, t => {
+    const root = realpathSync.native(mkdtempSync(join(tmpdir(), "boot-quit-")));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    for (let i = 0; i < history; i++) armStartup(root, "test");
+    for (let launch = 0; launch < 4; launch++) {
+      const runtime = bootstrapDesktopShell(root, undefined, { startup: armStartup(root, "test"), route: assert.fail });
+      const { safeModeActive, consecutiveBootCrashes } = runtime.getState().boot;
+      assert.equal(runtime.shutdown("user-quit"), "complete");
+      assert.equal(consecutiveBootCrashes, history);
+      assert.equal(safeModeActive, history === 3);
+    }
+  });
+}
+
+it("three pre-paint crashes followed by successful quit still trigger safe mode", t => {
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "boot-crash-")));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (let launch = 0; launch < 4; launch++) {
-    const runtime = bootstrapDesktopShell(root, undefined, { startup: armStartup(root, "test"), route: assert.fail });
-    assert.equal(runtime.getState().boot.safeModeActive, false);
+  const start = () => bootstrapDesktopShell(root, undefined, { startup: armStartup(root, "test"), route: assert.fail });
+  for (let launch = 0; launch < 3; launch++) {
+    const runtime = start();
+    runtime.dispatch({ type: "BOOT_CRASH_BEFORE_GUI", monotonicNowMs: Math.round(performance.now()) });
     assert.equal(runtime.shutdown("user-quit"), "complete");
   }
+  const fourth = start();
+  const { safeModeActive, consecutiveBootCrashes } = fourth.getState().boot;
+  fourth.appScope.dispose();
+  assert.equal(consecutiveBootCrashes, 3);
+  assert.equal(safeModeActive, true);
 });

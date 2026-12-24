@@ -34,8 +34,18 @@ if (app.isPackaged && args.rejectedFlags.length) {
   const links = attachLinks(args.deepLinks, testBuild);
   const startup = armStartup(root, app.getVersion());
   const runtime = bootstrapDesktopShell(root, undefined, { startup, route: links.route });
+  // Multiple failed child processes still represent a single failed launch.
+  let crashedBeforeGui = false;
+  function recordStartupCrash(): void {
+    if (crashedBeforeGui || runtime.getState().boot.guiReady) return;
+    crashedBeforeGui = true;
+    runtime.dispatch({ type: "BOOT_CRASH_BEFORE_GUI", monotonicNowMs: Math.round(performance.now()) });
+  }
+  app.on("child-process-gone", (_, details) => {
+    if (details.type === "GPU" && details.reason !== "clean-exit") recordStartupCrash();
+  });
   app.once("quit", (_, code) => {
-    if (code === 0 && !runtime.getState().boot.guiReady) startup.clear();
+    if (code === 0 && !crashedBeforeGui && !runtime.getState().boot.guiReady) startup.restore();
   });
   const safeMode = runtime.getState().boot.safeModeActive;
   app.setAppUserModelId(testBuild ? appId : runtime.manifest.appId);
@@ -51,11 +61,16 @@ if (app.isPackaged && args.rejectedFlags.length) {
         navigateOnDragDrop: false,
       },
     });
+    win.webContents.on("render-process-gone", (_, details) => {
+      if (details.reason !== "clean-exit") recordStartupCrash();
+    });
     const zh = app.getLocale().startsWith("zh");
     const login = installMenu(win, zh, supportMenu(win, zh, runtime));
     const open = attachStudio(win, zh, login, safeMode);
     attachQuit(win, runtime, attachDownloads(win, runtime.manifest.storageOrigins));
     win.once("ready-to-show", () => {
+      // A recovery page can paint after the original renderer has crashed.
+      if (crashedBeforeGui) return;
       runtime.dispatch({ type: "BOOT_GUI_HEALTHY", headless: false, monotonicNowMs: Math.round(performance.now()) });
     });
     open();
