@@ -74,6 +74,53 @@ it("rejects the shared site's Studio path and all auth/path bypass variants at t
   }
 });
 
+it("admits legitimate Studio document paths containing encoded spaces, CJK, ZWJ emoji, and punctuation while blocking double-encoded/Cf auth bypasses", () => {
+  const manifest = DistributionManifestSchema.parse(JSON.parse(readFileSync(
+    new URL("../../../apps/desktop/distributions/opendesign.json", import.meta.url), "utf8",
+  )));
+  const admit = (pathname: string) =>
+    admitWith(manifest.privilegedDocuments, STUDIO_ORIGIN, pathname, "studio-v1");
+
+  for (const pathname of [
+    "/projects/My%20Design",
+    "/file/abc123/Design%20System%20v2",
+    "/projects/%E8%AE%BE%E8%AE%A1%201",
+    "/projects/Hero%20Banner%20(Final)",
+    "/projects/50%25-off-banner",
+    "/projects/v1%2E0/canvas",
+    "/projects/Brand%231",
+    "/projects/Why%3F",
+    "/projects/A%3BB",
+    "/projects/icon-%F0%9F%91%A9%E2%80%8D%F0%9F%8E%A8",
+    "/projects/icon-%F0%9F%91%A8%E2%80%8D%F0%9F%91%A9%E2%80%8D%F0%9F%91%A7%E2%80%8D%F0%9F%91%A6",
+    "/projects/%E0%A4%95%E0%A5%8D%E2%80%8D%E0%A4%B7",
+    "/projects/hello%C2%A0world",
+    "/projects/%E8%AE%BE%E8%AE%A1%E3%80%80%E7%A8%BF",
+    new URL("https://apps.open-design.ai/projects/My Design").pathname,
+    new URL("https://apps.open-design.ai/file/abc123/Design System v2").pathname,
+    new URL("https://apps.open-design.ai/projects/设计 1").pathname,
+    new URL("https://apps.open-design.ai/projects/50%25-off-banner").pathname,
+    new URL("https://apps.open-design.ai/projects/icon-👩‍🎨").pathname,
+    new URL("https://apps.open-design.ai/projects/icon-👨‍👩‍👧‍👦").pathname,
+  ]) {
+    const result = admit(pathname);
+    assert.equal(result.ok, true, `Expected admitted for ${pathname}`);
+  }
+
+  for (const pathname of [
+    "/auth%E2%80%8B/callback",
+    "/au%E2%80%8Bth/callback",
+    "/%2561uth/callback",
+    "/%252e/auth",
+    "/auth%252fcallback",
+    "/;jsessionid=1/auth/callback",
+  ]) {
+    const result = admit(pathname);
+    assert.equal(result.ok, false, `Expected FORBIDDEN for ${pathname}`);
+    if (!result.ok) assert.equal(result.error.code, "FORBIDDEN");
+  }
+});
+
 it("rejects signed runtime policy configs that try to widen privilegedDocuments beyond Studio origin", () => {
   const manifest = DistributionManifestSchema.parse(JSON.parse(readFileSync(
     new URL("../../../apps/desktop/distributions/opendesign.json", import.meta.url), "utf8",

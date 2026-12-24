@@ -56,8 +56,63 @@ const bundledDocuments = z.union([
   z.tuple([PrivilegedDocumentRuleSchema, oldPublicSiteRule]).transform(([studio]) => [studio]),
 ]);
 
-const FORBIDDEN_RAW_PATH_RE = /[\\?#;\u0000-\u0020\u007f-\u009f\s]|%(?:25|2e|2f|5c)/iu;
-const FORBIDDEN_DECODED_PATH_RE = /[\\?#;%\p{Cc}\p{Cf}\p{Zl}\p{Zp}\s]/u;
+const FORBIDDEN_RAW_PATH_RE = /[\\?#\u0000-\u0020\u007f-\u009f\p{Zl}\p{Zp}]|%(?:2f|5c)/iu;
+const FORBIDDEN_DECODED_PATH_RE = /[\\\p{Cc}\p{Zl}\p{Zp}]/u;
+const PERCENT_RUN_RE = /(?:%[0-9a-f]{2})+/giu;
+
+function decodePercentRunsOnce(value: string): string {
+  return value.replace(PERCENT_RUN_RE, (run) => {
+    try {
+      return decodeURIComponent(run);
+    } catch {
+      return run;
+    }
+  });
+}
+
+function canonicalizeSegment(segment: string): string {
+  const withoutParams = segment.replace(/[;?#].*$/u, "");
+  return withoutParams.replace(/\p{Cf}+/gu, "").replace(/^\s+|\s+$/gu, "").toLowerCase();
+}
+
+function matchesExcludedPrefix(candidatePath: string, excludedPrefixes: readonly string[]): boolean {
+  return excludedPrefixes.some((prefix) => {
+    const normalizedPrefix = prefix.toLowerCase();
+    const base = normalizedPrefix.endsWith("/") ? normalizedPrefix.slice(0, -1) : normalizedPrefix;
+    return (
+      candidatePath.startsWith(normalizedPrefix) ||
+      candidatePath === base ||
+      candidatePath.startsWith(`${base}/`)
+    );
+  });
+}
+
+function isDecodedPathAllowed(
+  decodedPath: string,
+  excludedPrefixes: readonly string[],
+): boolean {
+  if (
+    !decodedPath.startsWith("/") ||
+    decodedPath.includes("//") ||
+    FORBIDDEN_DECODED_PATH_RE.test(decodedPath)
+  ) {
+    return false;
+  }
+  const rawSegments = decodedPath.split("/").slice(1);
+  if (rawSegments.some((part) => part === "." || part === "..")) return false;
+
+  const canonicalSegments = rawSegments.map(canonicalizeSegment);
+  if (canonicalSegments.some((part) => part === "." || part === "..")) return false;
+
+  const lowerPath = decodedPath.toLowerCase();
+  const canonicalPath = `/${canonicalSegments.join("/")}`;
+  const compactCanonicalPath = `/${canonicalSegments.filter(Boolean).join("/")}`;
+  return !(
+    matchesExcludedPrefix(lowerPath, excludedPrefixes) ||
+    matchesExcludedPrefix(canonicalPath, excludedPrefixes) ||
+    matchesExcludedPrefix(compactCanonicalPath, excludedPrefixes)
+  );
+}
 
 /** Apply the same ceiling when runtime policy replaces the built-in defaults. */
 export function isPrivilegedStudioDocument(
@@ -73,23 +128,19 @@ export function isPrivilegedStudioDocument(
   } catch {
     return false;
   }
-  if (!path.startsWith("/") || path.includes("//") || FORBIDDEN_DECODED_PATH_RE.test(path)) {
-    return false;
-  }
-  if (path.split("/").some((part) => part === "." || part === "..")) return false;
   if (rules.length !== 1) return false;
   const rule = PrivilegedDocumentRuleSchema.safeParse(rules[0]);
   if (!rule.success) return false;
-  const normalizedPath = path.toLowerCase();
-  return !rule.data.excludedPathPrefixes.some((prefix) => {
-    const normalizedPrefix = prefix.toLowerCase();
-    const base = normalizedPrefix.endsWith("/") ? normalizedPrefix.slice(0, -1) : normalizedPrefix;
-    return (
-      normalizedPath.startsWith(normalizedPrefix) ||
-      normalizedPath === base ||
-      normalizedPath.startsWith(`${base}/`)
-    );
-  });
+  const excludedPrefixes = rule.data.excludedPathPrefixes;
+
+  let candidate = path;
+  for (let pass = 0; pass < 4; pass += 1) {
+    if (!isDecodedPathAllowed(candidate, excludedPrefixes)) return false;
+    const next = decodePercentRunsOnce(candidate);
+    if (next === candidate) return true;
+    candidate = next;
+  }
+  return false;
 }
 
 export const DistributionManifestSchema: z.ZodType<DistributionManifest> = z.strictObject({

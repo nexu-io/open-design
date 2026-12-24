@@ -69,14 +69,50 @@ it("requires the dedicated HTTPS origin even if runtime policy names the public 
     "/auth\r/callback",
     "/auth\n/callback",
     "/auth /callback",
-    "/canvas;param=1",
+    "/auth%C2%A0/callback",
+    "/auth%E2%80%8B/callback",
+    "/au%E2%80%8Bth/callback",
+    "/%2561uth/callback",
+    "/%2541uth/callback",
+    "/%252e/auth",
+    "/canvas/%252e%252e/auth",
+    "/auth%252fcallback",
+    "/auth%253bjsessionid=1/callback",
+    "/auth%2500/callback",
+    "/%2561uth/50%25-off",
+    "/.%20/auth",
+    "/.%3B/auth",
+    "/;jsessionid=1/auth/callback",
     "/canvas%00",
-    "/canvas%20",
   ]) {
     assert.equal(isPrivilegedStudioDocument(STUDIO_ORIGIN, path, [studio]), false, path);
   }
   assert.equal(isPrivilegedStudioDocument(STUDIO_ORIGIN, "/", []), false);
   assert.equal(isPrivilegedStudioDocument(STUDIO_ORIGIN, "/", [{ ...studio, excludedPathPrefixes: [] }]), false);
-  assert.equal(isPrivilegedStudioDocument(STUDIO_ORIGIN, "/canvas", [studio]), true);
-  assert.equal(isPrivilegedStudioDocument(STUDIO_ORIGIN, "/author", [studio]), true);
+  for (const allowedPath of [
+    "/canvas",
+    "/author",
+    "/canvas%20",
+    "/canvas;param=1",
+    "/projects/My%20Design",
+    "/file/abc123/Design%20System%20v2",
+    "/projects/%E8%AE%BE%E8%AE%A1%201",
+    "/projects/Hero%20Banner%20(Final)",
+    "/projects/50%25-off-banner",
+    "/projects/v1%2E0/canvas",
+    "/projects/Brand%231",
+    "/projects/Why%3F",
+    "/projects/A%3BB",
+    "/projects/icon-%F0%9F%91%A9%E2%80%8D%F0%9F%8E%A8",
+    "/projects/icon-%F0%9F%91%A8%E2%80%8D%F0%9F%91%A9%E2%80%8D%F0%9F%91%A7%E2%80%8D%F0%9F%91%A6",
+    "/projects/%E0%A4%95%E0%A5%8D%E2%80%8D%E0%A4%B7",
+    "/projects/hello%C2%A0world",
+    "/projects/%E8%AE%BE%E8%AE%A1%E3%80%80%E7%A8%BF",
+    "/projects/design-caf%C3%A9",
+    new URL("https://apps.open-design.ai/projects/My Design").pathname,
+    new URL("https://apps.open-design.ai/projects/设计 1").pathname,
+    new URL("https://apps.open-design.ai/projects/icon-👩‍🎨").pathname,
+  ]) {
+    assert.equal(isPrivilegedStudioDocument(STUDIO_ORIGIN, allowedPath, [studio]), true, allowedPath);
+  }
 });

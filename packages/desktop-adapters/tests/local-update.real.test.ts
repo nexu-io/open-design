@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { mkdir, mkdtemp, readFile, readdir, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, open, readFile, readdir, rename, rm, stat, symlink, unlink, writeFile } from "node:fs/promises";
 import { createServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -233,4 +233,147 @@ it("recovers automatically from crash leftovers and deduplicates concurrent and 
   const rechecked = await checkLocalUpdate(options);
   assert.equal(rechecked.phase, "awaiting-install");
   assert.equal(pkgHits, 2);
+});
+
+it("isolates single-flight abort cleanup so immediate retry is never poisoned and leaves no lockfile behind", async (t) => {
+  let pkgHits = 0;
+  let releaseFirstPkg: (() => void) | undefined;
+  let firstPkgStarted: (() => void) | undefined;
+  const firstPkgReady = new Promise<void>((resolve) => {
+    firstPkgStarted = resolve;
+  });
+  const { options } = await fixture(t, (path, res) => {
+    if (path === "/latest.json") {
+      res.end(JSON.stringify(release));
+      return;
+    }
+    pkgHits += 1;
+    if (pkgHits === 1) {
+      res.writeHead(200, { "Content-Length": String(bytes.length) });
+      res.write(bytes.subarray(0, 4));
+      firstPkgStarted?.();
+      const timer = setTimeout(() => res.end(bytes.subarray(4)), 2_000);
+      releaseFirstPkg = () => clearTimeout(timer);
+      res.on("close", () => clearTimeout(timer));
+      return;
+    }
+    res.end(bytes);
+  });
+  t.after(() => releaseFirstPkg?.());
+
+  // D1: Caller 1 aborts mid-download; at rejection time lock is already gone and Caller 2 succeeds
+  const ac1 = new AbortController();
+  const p1 = checkLocalUpdate({ ...options, signal: ac1.signal });
+  await firstPkgReady;
+  ac1.abort();
+  await assert.rejects(p1, (err: unknown) => err instanceof Error && err.name === "AbortError");
+  assert.deepEqual(await readdir(options.stagingDir), []);
+
+  const caller2Res = await checkLocalUpdate(options);
+  assert.equal(caller2Res.phase, "awaiting-install");
+  assert.deepEqual(await readFile(caller2Res.filePath), bytes);
+  assert.deepEqual(await readdir(options.stagingDir), [`${release.version}-${sha256.slice(0, 12)}`]);
+
+  // D2: When two callers share a single-flight download and only Caller 1 aborts, Caller 2 succeeds with 1 fetch
+  await rm(join(options.stagingDir, `${release.version}-${sha256.slice(0, 12)}`), { recursive: true, force: true });
+  let d2PkgHits = 0;
+  let d2Started: (() => void) | undefined;
+  const d2Ready = new Promise<void>((resolve) => {
+    d2Started = resolve;
+  });
+  let finishD2: (() => void) | undefined;
+  const { options: d2Options } = await fixture(t, (path, res) => {
+    if (path === "/latest.json") {
+      res.end(JSON.stringify(release));
+      return;
+    }
+    d2PkgHits += 1;
+    res.writeHead(200, { "Content-Length": String(bytes.length) });
+    res.write(bytes.subarray(0, 4));
+    d2Started?.();
+    finishD2 = () => res.end(bytes.subarray(4));
+  });
+  const d2Ac = new AbortController();
+  const d2Caller1 = checkLocalUpdate({ ...d2Options, signal: d2Ac.signal });
+  const d2Caller2 = checkLocalUpdate(d2Options);
+  await d2Ready;
+  d2Ac.abort();
+  await assert.rejects(d2Caller1, (err: unknown) => err instanceof Error && err.name === "AbortError");
+  finishD2?.();
+  const d2Res = await d2Caller2;
+  assert.equal(d2Res.phase, "awaiting-install");
+  assert.equal(d2PkgHits, 1);
+  assert.deepEqual(await readFile(d2Res.filePath), bytes);
+});
+
+it("does not steal a freshly opened 0-byte lockfile during the holder write window", async (t) => {
+  const { options } = await fixture(t, (path, res) => {
+    res.end(path === "/latest.json" ? JSON.stringify(release) : bytes);
+  });
+  const releaseKey = `${release.version}-${sha256.slice(0, 12)}`;
+  const lockPath = join(options.stagingDir, `.lock-${releaseKey}`);
+
+  // D4: Simulate holder right after open("wx") before writeFile completes
+  const holderFh = await open(lockPath, "wx", 0o600);
+  let holderClosed = false;
+  t.after(async () => {
+    if (!holderClosed) await holderFh.close().catch(() => {});
+    await unlink(lockPath).catch(() => {});
+  });
+
+  const beforeNlink = (await holderFh.stat()).nlink;
+  assert.equal(beforeNlink, 1);
+
+  let processBSettled = false;
+  const processB = checkLocalUpdate(options).finally(() => {
+    processBSettled = true;
+  });
+
+  await new Promise((r) => setTimeout(r, 150));
+  const afterWindowNlink = (await holderFh.stat()).nlink;
+  assert.equal(afterWindowNlink, 1, "Fresh 0-byte lockfile must not be unlinked during write window");
+  assert.equal(processBSettled, false);
+
+  await holderFh.writeFile(JSON.stringify({ pid: process.pid, createdAtMs: Date.now() }));
+  await holderFh.close();
+  holderClosed = true;
+
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(processBSettled, false, "Process B must wait while live holder owns the lock");
+
+  await unlink(lockPath);
+  const res = await processB;
+  assert.equal(res.phase, "awaiting-install");
+  assert.deepEqual(await readFile(res.filePath), bytes);
+});
+
+it("cleans orphan .staging-* crash leftovers and recovers from recycled live-PID stale lockfiles", async (t) => {
+  const { options } = await fixture(t, (path, res) => {
+    res.end(path === "/latest.json" ? JSON.stringify(release) : bytes);
+  });
+  const releaseKey = `${release.version}-${sha256.slice(0, 12)}`;
+  const lockPath = join(options.stagingDir, `.lock-${releaseKey}`);
+
+  // D3a: Orphan .staging-crash123 directory + abandoned 0-byte lockfile
+  const orphanDir = join(options.stagingDir, ".staging-crash123");
+  await mkdir(orphanDir, { mode: 0o700 });
+  await writeFile(join(orphanDir, "package.bin"), Buffer.from("partial"));
+  await writeFile(lockPath, Buffer.alloc(0));
+
+  const res1 = await checkLocalUpdate(options);
+  assert.equal(res1.phase, "awaiting-install");
+  assert.deepEqual(await readdir(options.stagingDir), [releaseKey]);
+
+  // D3b: Stale lockfile held by a recycled live PID (30 days old) recovers without 5s timeout
+  await rm(join(options.stagingDir, releaseKey), { recursive: true, force: true });
+  await writeFile(
+    lockPath,
+    JSON.stringify({ pid: process.pid, createdAtMs: Date.now() - 30 * 86_400_000 }),
+  );
+  const startedAt = Date.now();
+  const res2 = await checkLocalUpdate(options);
+  const elapsedMs = Date.now() - startedAt;
+  assert.equal(res2.phase, "awaiting-install");
+  assert.ok(elapsedMs < 2_000, `Expected fast recovery from 30d stale lock, took ${String(elapsedMs)}ms`);
+  assert.deepEqual(await readdir(options.stagingDir), [releaseKey]);
 });
