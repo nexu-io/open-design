@@ -79,6 +79,7 @@ app.once("browser-window-created", (_, win) => {
       console.log("PASS isolated download");
     }
     await view.loadFile(fileURLToPath(new URL("./editor-fixture.html", import.meta.url)));
+    await view.executeJavaScript("ready.then(() => true)");
     if (first) {
       view.debugger.attach();
       const data = { items: [], files: [join(root, "fixture-download")], dragOperationsMask: 1 };
@@ -86,7 +87,9 @@ app.once("browser-window-created", (_, win) => {
       for (const type of ["dragEnter", "dragOver", "drop"]) {
         await view.debugger.sendCommand("Input.dispatchDragEvent", { type, x: 60, y: 60, data });
       }
-      await saved;
+      const [, title] = await saved;
+      assert.equal(title, "saved");
+      if (process.argv.includes("--crash-draft")) process.kill(process.pid, "SIGKILL");
       view.debugger.detach();
     }
     assert.equal(await view.executeJavaScript('document.querySelector("textarea").value'), "test download");

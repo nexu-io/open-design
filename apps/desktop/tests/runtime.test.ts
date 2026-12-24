@@ -69,9 +69,55 @@ it("completes cleanup once even when the shutdown checkpoint fails", t => {
   const runtime = fixture(t);
   let cleanups = 0;
   runtime.appScope.addCleanup(() => { cleanups++; });
-  runtime.shellStore.checkpointWal = () => { throw new Error("busy"); };
-  assert.throws(() => runtime.shutdown(), /busy/);
+  runtime.shellStore.checkpointWal = _budget => { throw new Error("busy"); };
+  assert.equal(runtime.shutdown(), "failed");
   runtime.shutdown("os-session-end");
   assert.equal(runtime.getState().quit.phase, "Terminated");
   assert.equal(cleanups, 1);
+});
+
+it("passes the remaining system budget and reports a busy checkpoint", t => {
+  const runtime = fixture(t);
+  let budget;
+  runtime.shellStore.checkpointWal = ms => { budget = ms; return { busy: 1 }; };
+  assert.equal(runtime.shutdown("os-session-end"), "busy");
+  assert.ok(budget > 0 && budget <= 1000);
+  assert.equal(runtime.getState().quit.phase, "Terminated");
+});
+
+it("reports a completed checkpoint within the ordinary budget", t => {
+  const runtime = fixture(t);
+  let budget;
+  runtime.shellStore.checkpointWal = ms => { budget = ms; return { busy: 0 }; };
+  assert.equal(runtime.shutdown(), "complete");
+  assert.ok(budget > 0 && budget <= 2000);
+});
+
+it("does not enter a legacy five-second checkpoint during shutdown", t => {
+  const runtime = fixture(t);
+  let called = false;
+  runtime.shellStore.checkpointWal = () => { called = true; return { busy: 0 }; };
+  assert.equal(runtime.shutdown("os-session-end"), "busy");
+  assert.equal(called, false);
+});
+
+it("resumes the switch from A to B after a no-window quit fails to flush", t => {
+  const runtime = fixture(t);
+  let time = runtime.getState().lastMonotonicMs;
+  const send = input => runtime.dispatch({ ...input, monotonicNowMs: ++time });
+  send({ type: "ACCOUNT_SWITCH", targetAccountId: "A" });
+  send({ type: "SESSION_HYDRATED", accountId: "A", outbox: [] });
+  assert.equal(runtime.getState().session.activeAccountId, "A");
+  send({ type: "ACCOUNT_SWITCH", targetAccountId: "B" });
+  send({ type: "QUIT_REQUESTED", reason: "user-quit", webContentsIds: [] });
+  const { attempt } = runtime.getState().quit;
+  assert.deepEqual(send({ type: "SESSION_DRAIN_COMPLETE" }), []);
+  const effects = send({ type: "QUIT_FLUSH_FAILED", attempt });
+  assert.equal(runtime.getState().quit.phase, "Idle");
+  assert.equal(runtime.getState().session.phase, "Hydrating");
+  assert.deepEqual(effects.filter(e => e.type === "HYDRATE_ACCOUNT").map(e => e.accountId), ["B"]);
+  assert.equal(runtime.getState().deferredCompletion, null);
+  send({ type: "SESSION_HYDRATED", accountId: "B", outbox: [] });
+  assert.equal(runtime.getState().session.phase, "Active");
+  assert.equal(runtime.getState().session.activeAccountId, "B");
 });

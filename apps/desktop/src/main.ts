@@ -1,4 +1,4 @@
-import { shutdownLocal } from "./shutdown.js";
+import { shutdownLocal, type FlushResult } from "./shutdown.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
@@ -7,7 +7,7 @@ import {
 } from "@open-design/bridge-contract";
 import {
   DisposableScope,
-  coordinateKernel,
+  dispatchKernel,
   createInitialKernelState,
   evaluatePolicyCore,
   type KernelState, type KernelInput, type KernelEffect,
@@ -25,7 +25,7 @@ export interface DesktopShellRuntime {
   readonly shellStore: HardenedSqliteStore;
   dispatch(input: KernelInput): readonly KernelEffect[];
   getState(): Readonly<KernelState>;
-  shutdown(reason?: "user-quit" | "os-session-end"): void;
+  shutdown(reason?: "user-quit" | "os-session-end"): FlushResult | undefined;
 }
 
 export function loadDistributionManifest(): DistributionManifest {
@@ -53,7 +53,7 @@ export function bootstrapDesktopShell(dataRootDir: string): DesktopShellRuntime 
   });
 
   let state = createInitialKernelState({ shellVersion: manifest.minReleaseVersion });
-  [state] = coordinateKernel(state, {
+  [state] = dispatchKernel(state, {
     type: "BOOT_PRE_READY",
     shellVersion: manifest.minReleaseVersion,
     gpuFingerprintHash: "gpu_default",
@@ -66,9 +66,9 @@ export function bootstrapDesktopShell(dataRootDir: string): DesktopShellRuntime 
 
   const runtime: DesktopShellRuntime = {
     manifest, policy, appScope, transport, shellStore,
-    dispatch(input) { const [next, effects] = coordinateKernel(state, input); state = next; return effects; },
+    dispatch(input) { const [next, effects] = dispatchKernel(state, input); state = next; return effects; },
     getState: () => state,
-    shutdown(reason = "user-quit") { shutdownLocal(runtime, reason); },
+    shutdown(reason = "user-quit") { return shutdownLocal(runtime, reason); },
   };
   return runtime;
 }

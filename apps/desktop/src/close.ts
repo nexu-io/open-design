@@ -1,6 +1,6 @@
 import { app, dialog, type BrowserWindow } from "electron";
 import type { DesktopShellRuntime } from "./main.js";
-import { quitAttempt } from "./shutdown.js";
+import { flushDeadline } from "./shutdown.js";
 
 // Query without starting Chromium's own close timer. Use the DOM's actual
 // BeforeUnloadEvent so both returnValue and legacy handler returns are honored.
@@ -10,7 +10,7 @@ const query = `(() => {
   return window.dispatchEvent(event) && !event.defaultPrevented && event.returnValue === "";
 })()`;
 
-export function guardClose(win: BrowserWindow, runtime: DesktopShellRuntime): void {
+export function guardClose(win: BrowserWindow, runtime: DesktopShellRuntime, onConsent: (until: number) => void): void {
   const view = win.webContents;
   const webContentsId = view.id;
   const now = (): number => Math.round(performance.now());
@@ -24,7 +24,7 @@ export function guardClose(win: BrowserWindow, runtime: DesktopShellRuntime): vo
     });
     const prompt = effects.find(effect => effect.type === "ASK_WEBCONTENTS_BEFOREUNLOAD");
     if (!prompt) return;
-    const attempt = quitAttempt(runtime);
+    const { attempt } = runtime.getState().quit;
     pending = true;
     let settled = false;
     function finish(allow: boolean): void {
@@ -36,8 +36,13 @@ export function guardClose(win: BrowserWindow, runtime: DesktopShellRuntime): vo
       view.off("render-process-gone", cancel);
       if (runtime.getState().quit.phase !== "BeforeUnload") return;
       const ack = { type: "WEBCONTENTS_UNLOAD_ACK" as const, attempt, webContentsId, vetoed: !allow, monotonicNowMs: now() };
-      runtime.dispatch(ack);
-      if (allow && runtime.getState().quit.phase === "FlushDrafts" && !win.isDestroyed()) win.destroy();
+      const effects = runtime.dispatch(ack);
+      if (runtime.getState().quit.phase === "BeforeUnload") {
+        runtime.dispatch({ type: "BEFOREUNLOAD_TIMEOUT", attempt, monotonicNowMs: now() });
+      } else if (allow && runtime.getState().quit.phase === "FlushDrafts" && !win.isDestroyed()) {
+        onConsent(flushDeadline(effects, ack.monotonicNowMs));
+        win.destroy();
+      }
     }
     function cancel(): void { finish(false); }
     const timer = setTimeout(cancel, prompt.timeoutMs);

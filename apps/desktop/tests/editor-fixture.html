@@ -1,16 +1,37 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>Offline editor fixture</title>
-<textarea aria-label="Draft" style="width:90vw;height:80vh"></textarea>
+<textarea aria-label="Draft" style="width:90vw;height:80vh" disabled></textarea>
 <script>
 const field = document.querySelector("textarea");
-field.value = localStorage.getItem("draft") ?? "";
+const ready = new Promise((resolve, reject) => {
+  const request = indexedDB.open("editor-fixture", 1);
+  request.onupgradeneeded = () => request.result.createObjectStore("drafts");
+  request.onerror = () => reject(request.error);
+  request.onsuccess = () => {
+    const db = request.result;
+    const read = db.transaction("drafts").objectStore("drafts").get("current");
+    read.onerror = () => reject(read.error);
+    read.onsuccess = () => {
+      field.value = read.result ?? "";
+      field.disabled = false;
+      resolve(db);
+    };
+  };
+});
 document.addEventListener("dragover", e => e.preventDefault());
 document.addEventListener("drop", async e => {
   e.preventDefault();
   const file = e.dataTransfer.files[0];
-  field.value = await file.text();
-  localStorage.setItem("draft", field.value);
-  document.title = "saved";
+  try {
+    const db = await ready;
+    field.value = await file.text();
+    const tx = db.transaction("drafts", "readwrite", { durability: "strict" });
+    tx.oncomplete = () => { document.title = "saved"; };
+    tx.onabort = () => { document.title = "save failed"; };
+    tx.objectStore("drafts").put(field.value, "current");
+  } catch {
+    document.title = "save failed";
+  }
 });
 </script>

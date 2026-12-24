@@ -1,5 +1,5 @@
 import { guardClose } from "./close.js";
-import { completeStage, quitAttempt } from "./shutdown.js";
+import { completeStage, flushDeadline, flushStore } from "./shutdown.js";
 import { app, powerMonitor, type BrowserWindow, type UtilityProcess } from "electron";
 import { fireAndLog } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
@@ -7,12 +7,19 @@ import type { Downloads } from "./downloads.js";
 
 const now = (): number => Math.round(performance.now());
 
-export function stopChild(child: UtilityProcess, graceMs: number): Promise<void> {
+export function stopChild(child: UtilityProcess, graceMs: number, expedite?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
-    const until = now() + graceMs;
+    let until = now() + graceMs;
+    let forced = false;
+    function shorten(): void {
+      until = Math.min(until, now() + 200);
+      clearTimeout(force);
+      force = setTimeout(kill, Math.max(0, until - now()));
+    }
     function finish(error?: unknown): void {
       clearTimeout(force);
       clearTimeout(deadline);
+      expedite?.removeEventListener("abort", shorten);
       child.off("spawn", terminate);
       child.off("exit", exited);
       if (error) reject(error);
@@ -21,7 +28,8 @@ export function stopChild(child: UtilityProcess, graceMs: number): Promise<void>
     function exited(): void { finish(); }
     function kill(): void {
       const pid = child.pid;
-      if (pid === undefined) return;
+      if (pid === undefined || forced) return;
+      forced = true;
       try { process.kill(pid, "SIGKILL"); }
       catch (error) { if ((error as NodeJS.ErrnoException).code !== "ESRCH") finish(error); }
     }
@@ -31,7 +39,8 @@ export function stopChild(child: UtilityProcess, graceMs: number): Promise<void>
         try { child.kill(); } catch (error) { finish(error); }
       }
     }
-    const force = setTimeout(kill, graceMs);
+    let force = setTimeout(kill, graceMs);
+    expedite?.addEventListener("abort", shorten, { once: true });
     const deadline = setTimeout(() => finish(new Error("Utility did not exit")), graceMs + 1000);
     child.once("exit", exited);
     if (child.pid === undefined) child.once("spawn", terminate);
@@ -39,35 +48,51 @@ export function stopChild(child: UtilityProcess, graceMs: number): Promise<void>
   });
 }
 
-async function within(work: Promise<unknown>, ms: number): Promise<boolean> {
-  let timer: NodeJS.Timeout | undefined;
-  try {
-    return await Promise.race([
-      work.then(() => true, () => false),
-      new Promise<false>(resolve => { timer = setTimeout(() => resolve(false), ms); }),
-    ]);
-  } finally { clearTimeout(timer); }
-}
-
 export function attachQuit(win: BrowserWindow, runtime: DesktopShellRuntime, downloads: Downloads): void {
   const view = win.webContents;
   const profile = view.session;
   const { dispatch, getState } = runtime;
+  const expedite = new AbortController();
   let closing = false;
   let fast = false;
   let deadline: NodeJS.Timeout | undefined;
-  guardClose(win, runtime);
+  let expires = Infinity;
+  let tighten: (() => void) | undefined;
+  // Leave time for scope disposal even if a pending operation never settles.
+  async function within(work: Promise<unknown>, budgetMs: number): Promise<boolean> {
+    let timer: NodeJS.Timeout | undefined;
+    let until = now() + budgetMs;
+    const timeout = new Promise<false>(resolve => {
+      tighten = () => {
+        clearTimeout(timer);
+        until = Math.min(until, expires - 150, fast ? now() + 1000 : Infinity);
+        timer = setTimeout(() => resolve(false), Math.max(0, until - now()));
+      };
+      tighten();
+    });
+    try { return await Promise.race([work.then(() => true, () => false), timeout]); }
+    finally { clearTimeout(timer); tighten = undefined; }
+  }
+
+  let flushUntil = 0;
+  guardClose(win, runtime, until => { flushUntil = until; });
 
   function begin(system: boolean): void {
     if (getState().quit.phase === "Terminated") return;
-    if (system && !fast) {
-      fast = true;
+    if (system && fast) return;
+    if (system || !closing) {
+      fast = system;
+      expires = Math.min(expires, now() + (fast ? 3000 : 9000));
       clearTimeout(deadline);
-      deadline = setTimeout(() => app.exit(1), 3000);
+      deadline = setTimeout(() => app.exit(1), Math.max(0, expires - now()));
+      if (closing) {
+        dispatch({ type: "QUIT_REQUESTED", reason: "os-session-end", webContentsIds: [], monotonicNowMs: now() });
+        tighten?.();
+        expedite.abort();
+      }
     }
     if (closing) return;
     closing = downloads.closing = true;
-    deadline ??= setTimeout(() => app.exit(1), 9000);
     fireAndLog(shutdown().catch(() => app.exit(1)), "shutdown");
   }
   win.on("query-session-end", () => begin(true));
@@ -82,18 +107,20 @@ export function attachQuit(win: BrowserWindow, runtime: DesktopShellRuntime, dow
 
   async function shutdown(): Promise<void> {
     if (fast || getState().quit.phase === "Idle") {
-      dispatch({ type: "QUIT_REQUESTED", reason: fast ? "os-session-end" : "user-quit", webContentsIds: [], monotonicNowMs: now() });
+      const started = now();
+      const effects = dispatch({ type: "QUIT_REQUESTED", reason: fast ? "os-session-end" : "user-quit", webContentsIds: [], monotonicNowMs: started });
+      flushUntil = flushDeadline(effects, started);
     }
-    const attempt = quitAttempt(runtime);
+    const { attempt } = getState().quit;
     let ok = true;
     // Stop transfers immediately so a stalled cookie store cannot delay cleanup.
     const stopping = Promise.allSettled([
-      ...Array.from(downloads.children, child => stopChild(child, fast ? 200 : 1500)),
+      ...Array.from(downloads.children, child => stopChild(child, fast ? 200 : 1500, expedite.signal)),
       downloads.pending,
     ]).then(results => { if (results.some(result => result.status === "rejected")) ok = false; });
     try { profile.flushStorageData(); } catch { ok = false; }
-    // SQLite commits already live in the WAL. Close the store via appScope below.
-    // A synchronous TRUNCATE here can block the event loop for the 5s busy timeout.
+    const result = flushStore(runtime, Math.min(flushUntil, expires - 150));
+    if (result === "failed" || (result === "busy" && runtime.shellStore.checkpointWal.length !== 0)) ok = false;
     const drain = completeStage(runtime, attempt, "flush-drafts").find(effect => effect.type === "DRAIN_IO");
     if (!await within(Promise.resolve().then(() => profile.cookies.flushStore()), drain?.budgetMs ?? 0)) ok = false;
     const stop = completeStage(runtime, attempt, "drain-io").find(effect => effect.type === "STOP_PROCESSES");
