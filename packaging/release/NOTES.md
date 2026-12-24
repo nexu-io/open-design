@@ -6,7 +6,6 @@ OpenDesign 新客户端（测试版）
 - 这一版不会把老版的本地作品搬过来。云端作品登录后就能看到。
 - 登录请用邮箱或 GitHub。平时用 Google 登录的，请输入和当初一模一样的邮箱，收 6 位验证码、设一个密码，就能进原来的账号，作品和积分都在。以前设过密码的，会直接让你输密码。如果页面让你填名字，多半是邮箱输错了，请先别继续。用 Apple 登录、没有隐藏邮箱的，也这样做。当时选了「隐藏邮件地址」的，这一版还登不进原来的账号，请先继续用老版；不要改用自己的真实邮箱，那会新建一个账号。忘了密码可以点「忘记密码」，但它会让你在其他地方退出登录。
 - 输入框里没发送的文字只留在当前窗口，电脑突然断电或强制退出会丢，重要内容请先发送。
-- 页面里通往其他网站的链接（比如帮助页里的文档）直接点还打不开，请右键选「在浏览器打开」。
 - 升级套餐和充值会在浏览器里打开。请确认浏览器里登录的是同一个账号，付完款后，在客户端菜单里点「显示 → 刷新」就能看到；没变化就退出重开。
 - 右键菜单、下载进度和完成通知、窗口大小和位置记忆都有了。菜单里可以新建、前进、后退、刷新和缩放，应用菜单的「桌面选项」里可以改开机启动、下载通知和硬件加速。
 - 每次打开时，客户端会检查新版，下载好后问你要不要重启安装；也可以在菜单里点「检查更新…」。万一更新不了，先退出应用，重新下载安装包，替换掉原来装的这一版就行，登录还在。
@@ -22,7 +21,6 @@ New OpenDesign desktop app (beta)
 - This version doesn’t bring over projects stored locally in the older app. Sign in to see your cloud projects.
 - Sign in with your email address or GitHub. If you normally use Google, enter exactly the same email address, use the six-digit code sent to your inbox, and set a password. You’ll be back in your existing account with your projects and credits. If you’ve set a password before, you’ll be asked for it instead. If the page asks for your name, the email address is probably different, so stop there. Follow the same steps if you use Apple and shared your email address. If you chose “Hide My Email,” you can’t access your existing account in this beta yet. Please keep using the older app. Entering your real email address would create a new account. You can use “Forgot password,” but it will sign you out everywhere else.
 - Unsent text stays in the current window. A power outage or force quit will erase it, so send anything important first.
-- Links to other websites, such as the documentation on the Help page, don’t open when you click them yet. Right-click the link and choose Open in Browser.
 - Plan upgrades and credit purchases open in your browser. Make sure you’re signed in to the same account there. After you pay, choose View > Reload in the app to see the change. If nothing changes, quit the app and reopen it.
 - This version adds a right-click menu, download progress and completion notifications, and remembers your window size and position. You can create, go back or forward, reload and zoom from the menu. Under Desktop Options in the app menu, you can change open at login, download notifications and hardware acceleration.
 - The app checks for updates each time you open it. When one has downloaded, it asks you to restart to install it. You can also choose Check for updates… from the menu. If an update doesn’t work, quit the app, download it again, and replace this beta with the new copy. You’ll stay signed in.
