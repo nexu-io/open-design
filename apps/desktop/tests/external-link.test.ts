@@ -54,7 +54,6 @@ const { attachStudio, studio } = await import("../dist/studio.js");
 const { attachContextMenu } = await import("../dist/context-menu.js");
 hooks.deregister();
 
-
 class Element {
   matches(selector: string) { return selector.includes("button"); }
 }
@@ -74,7 +73,10 @@ class Events {
     for (const fn of rest) fn(event);
   }
 }
-const window = Object.assign(new Events(), { navigation: new Events(), top: {} });
+const window = Object.assign(new Events(), {
+  navigation: new Events(), top: {}, open: (_url: string) => {},
+  takeLinkClick: (): unknown => undefined,
+});
 window.top = window;
 Object.assign(globalThis, { window, document: new Events(), Element, HTMLAnchorElement: Anchor, EventTarget: Events });
 await import("../dist/payment-preload.cjs");
@@ -117,7 +119,8 @@ function fixture(t: import("node:test").TestContext) {
     });
     view.emit("context-menu", {}, { frame: mainFrame, frameURL: studio, selectionText: "", editFlags: {}, linkURL: url });
   }
-  return { opened, click, anchor, open, navigate, context, window, Element };
+  window.open = url => open(url);
+  return { opened, click, anchor, open, navigate, context };
 }
 
 it("matches the final anchor href and shares a cooldown with the native menu and billing", async t => {
@@ -162,7 +165,7 @@ it("requires a fresh real main-frame click and denies POST, redirects, frame nav
 
 it("allows only the first synchronous ordinary popup from a button", async t => {
   const f = fixture(t);
-  const button = new f.Element();
+  const button = new Element();
   f.click(button);
   f.open(docs);
   f.click(button, true, () => f.navigate(docs));
@@ -172,4 +175,28 @@ it("allows only the first synchronous ordinary popup from a button", async t => 
   });
   await setImmediate();
   assert.deepEqual(f.opened, [site]);
+});
+
+it("cancels same-tab external navigation before unload and forwards only the clicked destination", async t => {
+  const f = fixture(t);
+  function sameTab(url: string) {
+    let cancelled = false;
+    window.navigation.emit("navigate", {
+      destination: { url }, isTrusted: true, cancelable: true, downloadRequest: null,
+      preventDefault() { cancelled = true; },
+    });
+    return cancelled;
+  }
+  assert.ok(sameTab(docs));
+  f.click();
+  assert.ok(sameTab(site));
+  assert.equal(sameTab(studio), false);
+  assert.equal(sameTab(studio + "auth/login"), false);
+  assert.equal(sameTab(pricing), false);
+  await setImmediate();
+  assert.deepEqual(f.opened, []);
+  f.click();
+  assert.ok(sameTab(docs));
+  await setImmediate();
+  assert.deepEqual(f.opened, [docs]);
 });

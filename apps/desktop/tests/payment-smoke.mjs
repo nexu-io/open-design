@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
+import { hasUnsent, trackEdits } from "../dist/unsent.js";
 import { attachStudio, studio } from "../dist/studio.js";
 
 app.setPath("userData", process.env.OD_SMOKE_ROOT);
@@ -59,6 +60,7 @@ app.whenReady().then(async () => {
     popups.push(url);
     return callback({ ...details, referrer: { ...details.referrer, url } });
   });
+  trackEdits(view);
   attachStudio(win, false, () => { logins++; });
   view.on("will-redirect", event => {
     if (event.url === pricing + "?plan=pro") intercepted++;
@@ -190,6 +192,7 @@ app.whenReady().then(async () => {
     window.unloads = 0;
     window.onbeforeunload = () => { window.unloads++; return "draft"; };
     true`);
+  assert.equal(await hasUnsent(view), false);
   await view.insertText("unsent draft");
   const expected = [...opened];
   async function check(label, setup, y, destination) {
@@ -199,15 +202,19 @@ app.whenReady().then(async () => {
     if (destination) expected.push(destination);
     assert.deepEqual(opened, expected, label);
     assert.equal(actualURL(), local);
+    assert.equal(await hasUnsent(view), true, label);
     assert.equal(await run("window.unloads"), 0, label);
     assert.equal(await run("document.querySelector('textarea').value"), "unsent draft");
   }
   await check("no click", `window.open("${base}automatic")`);
+  await check("automatic navigation", `location.assign("${base}automatic")`);
+  await check("untrusted click", `link.href="${base}synthetic"; link.click()`);
   await check("Help Documentation", `link.href="${docs}"; link.rel="noopener noreferrer"`, 70, docs);
   await check("AI reply in a new tab", `link.rel=""; link.href="${base}reply"`, 70, base + "reply");
   await check("same tab", `link.target="_self"; link.href="${base}current"`, 70, base + "current");
   await check("rewritten href", `link.onclick=()=>{link.href="${base}final"}`, 70, base + "final");
   await check("substitution", `link.onclick=e=>{e.preventDefault();window.open("${base}wrong")}`, 70);
+  await check("navigation substitution", `link.onclick=e=>{e.preventDefault();location.assign("${base}wrong")}`, 70);
   await check("synchronous button", `action.onclick=()=>window.open("${base}button","_blank","noreferrer")`, 20, base + "button");
   await check("one popup per click", `action.onclick=()=>{window.open("${base}first");window.open("${base}second")}`, 20, base + "first");
   await check("delayed button", `action.onclick=()=>setTimeout(()=>window.open("${base}later"),0)`, 20);

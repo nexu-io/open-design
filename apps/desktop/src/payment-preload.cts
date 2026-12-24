@@ -41,12 +41,13 @@ if (window === window.top) {
   // as a target=_blank link. No page data is passed through a new bridge.
   window.navigation.addEventListener("navigate", event => {
     if (!event.isTrusted || !event.cancelable || event.downloadRequest !== null || event.formData) return;
-    if (!click || performance.now() - click.at >= 1000) return;
     const destination = new URL(event.destination.url);
     if (destination.protocol !== "https:" || destination.hostname === "open-design.ai" ||
         destination.hostname === "apps.open-design.ai") return;
     event.preventDefault();
-    if (click.anchor?.href === destination.href) window.open(destination.href, "_blank", "noopener,noreferrer");
+    if (click?.anchor?.href === destination.href && performance.now() - click.at < 1000) {
+      window.open(destination.href, "_blank", "noopener,noreferrer");
+    }
   });
   Object.assign(window, {
     takeLinkClick() {
