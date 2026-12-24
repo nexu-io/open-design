@@ -45,6 +45,19 @@ test('Next identity covers taskbar, packaged profile, archive and installers', a
   }
 });
 
+test('packaged Install.cmd uses ASCII, CRLF and a direct PowerShell file invocation', () => {
+  assert.equal(renderInstaller('Install.cmd'), [
+    '@echo off',
+    'setlocal',
+    'set "PSModulePath="',
+    'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Install.ps1"',
+    'set "result=%errorlevel%"',
+    'if not defined CI pause',
+    'exit /b %result%',
+    '',
+  ].join('\r\n'));
+});
+
 test('damaged payloads cannot be promoted by either installer', () => {
   assert.match(source('Install.command'), /codesign --verify --deep --strict/);
   assert.match(source('Install.ps1'), /Get-FileHash/);
