@@ -1,4 +1,6 @@
-import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { lstatSync, realpathSync, renameSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { z } from "zod";
 import { SafeJsonFile } from "@open-design/desktop-adapters";
 import { type PolicySnapshot, type KernelState, createInitialKernelState, dispatchKernel, evaluatePolicyCore } from "@open-design/desktop-core";
@@ -20,21 +22,37 @@ export function localPolicy(manifest: DistributionManifest): PolicySnapshot {
 
 // Only the GUI lock owner arms the sentinel. A demo or second instance cannot clear it.
 export function armStartup(root: string, version: string): { crashes: number; clear(): void } {
+  const filePath = join(root, "boot-sentinel.json");
   const file = new SafeJsonFile({
-    filePath: join(root, "boot-sentinel.json"),
+    filePath,
     schema: z.strictObject({ version: z.string(), crashes: z.number().int().nonnegative() }),
     currentReaderVersion: 1, currentWriterVersion: 1,
   });
-  const previous = file.read()?.data;
-  const crashes = previous?.version === version ? previous.crashes : 0;
-  file.write({ version, crashes: crashes + 1 });
-  return {
-    crashes,
-    clear() {
-      try { file.write({ version, crashes: 0 }); }
-      catch { console.warn("Unable to clear startup sentinel"); }
-    },
-  };
+  let crashes = 0;
+  try {
+    const previous = file.read();
+    if (previous && previous.writerVersion !== 1) throw Error("Unknown sentinel version");
+    if (previous?.data.version === version) crashes = previous.data.crashes;
+  } catch {
+    // Treat unreadable evidence as one unfinished launch. Only move a regular
+    // file in the lock owner's directory. Never follow or replace a link.
+    crashes = 1;
+    try {
+      if (realpathSync.native(root) !== resolve(root) || !lstatSync(filePath).isFile()) {
+        throw Error("Unsafe sentinel");
+      }
+      renameSync(filePath, filePath + ".corrupt-" + randomUUID());
+    } catch {
+      console.warn("Startup sentinel unavailable, leaving it untouched");
+      return { crashes, clear() {} };
+    }
+  }
+  function persist(count: number): void {
+    try { file.write({ version, crashes: count }); }
+    catch { console.warn("Unable to persist startup sentinel"); }
+  }
+  persist(crashes + 1);
+  return { crashes, clear: () => persist(0) };
 }
 
 export function initialState(shellVersion: string, crashCountOnDisk: number): KernelState {

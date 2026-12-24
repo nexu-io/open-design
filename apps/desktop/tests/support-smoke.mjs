@@ -1,5 +1,6 @@
 // Run with Electron after building, OD_SMOKE_ROOT=<empty directory>. No network or OS registration.
 import { app, dialog, Menu, session } from "electron";
+import { setImmediate as tick } from "node:timers/promises";
 import { once } from "node:events";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -11,13 +12,14 @@ import { armStartup } from "../dist/startup.js";
 
 const root = process.env.OD_SMOKE_ROOT;
 assert.ok(root);
+const early = process.argv.includes("--quit-before-paint");
 const safe = process.argv.includes("--safe-test");
 const data = join(root, "unified-v1");
 mkdirSync(data, { recursive: true });
 app.setPath("userData", root);
 app.commandLine.appendSwitch("lang", "en-US");
 if (safe) for (let i = 0; i < 3; i++) armStartup(data, app.getVersion());
-else process.argv.push("od://studio/project/cold");
+else if (!early) process.argv.push("od://studio/project/cold");
 const ns = join(root, "Open Design/namespaces/release-stable");
 mkdirSync(join(ns, "data/projects/p.demo"), { recursive: true });
 writeFileSync(join(ns, "data/app.sqlite"), gunzipSync(Buffer.from(SYNTHETIC_LEGACY_027_SQLITE_GZ_BASE64, "base64")));
@@ -39,6 +41,16 @@ dialog.showMessageBox = async (_, options) => {
 };
 app.once("browser-window-created", (_, win) => {
   void (async () => {
+    if (early) {
+      dialog.showMessageBoxSync = () => 1;
+      win.once("ready-to-show", () => app.exit(2));
+      app.once("quit", () => {
+        assert.equal(JSON.parse(readFileSync(join(data, "boot-sentinel.json"))).data.crashes, 0);
+        console.log("PASS clean quit before first paint");
+      });
+      await tick();
+      return app.quit();
+    }
     const view = win.webContents;
     const shown = once(win, "ready-to-show");
     do { await once(view, "did-finish-load"); } while (!view.getURL().startsWith("data:"));
@@ -56,8 +68,10 @@ app.once("browser-window-created", (_, win) => {
     app.emit("second-instance", {}, ["desktop", "od://studio/project/warm"]);
     app.emit("open-url", { preventDefault() {} }, "od://studio/project/mac");
     app.emit("open-url", { preventDefault() {} }, "od://auth/callback?state=ignored");
-    assert.equal(errors.length, 1);
-    assert.deepEqual(messages.map(m => m.detail), ["cold", "warm", "mac"].map(id => "https://open-design.ai/studio/project/" + id));
+    await tick();
+    assert.equal(errors.length, 0);
+    assert.equal(messages.filter(m => m.type === "warning").length, 1);
+    assert.deepEqual(messages.filter(m => m.detail).map(m => m.detail), ["cold", "warm", "mac"].map(id => "https://open-design.ai/studio/project/" + id));
     const items = Menu.getApplicationMenu().items[0].submenu.items;
     const click = label => items.find(i => i.label === label).click();
     const before = requests.length;
@@ -75,7 +89,13 @@ app.once("browser-window-created", (_, win) => {
         assert.ok(!bytes.includes(root) && !bytes.includes("p.demo") && !bytes.includes("od://"));
       } else assert.ok(bytes.includes("p.demo"));
     }
-    assert.equal(errors.length, 1);
+    assert.equal(errors.length, 0);
+    const original = readFileSync(join(root, "diagnostics.zip"));
+    const refused = Promise.withResolvers();
+    dialog.showErrorBox = (_, message) => refused.resolve(message);
+    click("Export diagnostics");
+    assert.match(await refused.promise, /already exists/);
+    assert.deepEqual(readFileSync(join(root, "diagnostics.zip")), original);
     console.log("PASS menu, redacted ZIP, legacy export, offline update notice, protocol dispatch and conflict");
     app.exit(0);
   })().catch(error => { console.error(error); app.exit(1); });

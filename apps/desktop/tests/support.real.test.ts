@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { armStartup } from "../dist/startup.js";
 import { bootstrapDesktopShell } from "../dist/main.js";
 
@@ -44,4 +44,57 @@ it("replays project links in order only after the requested account hydrates", t
   const { hydrationId } = runtime.getState().session;
   runtime.dispatch({ type: "SESSION_HYDRATED", hydrationId, accountId: "owner", outbox: [], monotonicNowMs: 3 });
   assert.deepEqual(routed, ["od://studio/project/cold", "od://studio/project/second-instance"]);
+});
+
+for (const [label, bytes] of Object.entries({
+  truncated: "{",
+  empty: "",
+  invalid: JSON.stringify({ minReaderVersion: 1, writerVersion: 1, data: { version: "test", crashes: -1 } }),
+  future: JSON.stringify({ minReaderVersion: 2, writerVersion: 2, data: { version: "test", crashes: 42 } }),
+})) {
+  it(`preserves sentinel bytes (${label}) and counts one incomplete launch`, t => {
+    const root = realpathSync.native(mkdtempSync(join(tmpdir(), "boot-damage-")));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const path = join(root, "boot-sentinel.json");
+    writeFileSync(path, bytes);
+    const start = () => armStartup(root, "test");
+    assert.equal(start().crashes, 1);
+    const [backup] = readdirSync(root).filter(name => name.startsWith("boot-sentinel.json.corrupt-"));
+    assert.ok(backup);
+    assert.equal(readFileSync(join(root, backup), "utf8"), bytes);
+    assert.equal(start().crashes, 2);
+    const runtime = bootstrapDesktopShell(root, undefined, { startup: start(), route: assert.fail });
+    assert.equal(runtime.getState().boot.safeModeActive, true);
+    runtime.appScope.dispose();
+  });
+}
+
+it("continues without writing through a sentinel symlink", t => {
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "boot-link-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const target = join(root, "other");
+  writeFileSync(target, "untouched");
+  symlinkSync(target, join(root, "boot-sentinel.json"));
+  armStartup(root, "test").clear();
+  assert.equal(readFileSync(target, "utf8"), "untouched");
+});
+
+it("continues when the sentinel directory is read-only", { skip: process.getuid?.() === 0 || process.platform === "win32" }, t => {
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "boot-readonly-")));
+  t.after(() => { chmodSync(root, 0o700); rmSync(root, { recursive: true, force: true }); });
+  armStartup(root, "test");
+  chmodSync(root, 0o500);
+  const attempt = armStartup(root, "test");
+  assert.equal(attempt.crashes, 1);
+  attempt.clear();
+});
+
+it("three clean exits before first paint do not enter safe mode", t => {
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "boot-quit-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (let launch = 0; launch < 4; launch++) {
+    const runtime = bootstrapDesktopShell(root, undefined, { startup: armStartup(root, "test"), route: assert.fail });
+    assert.equal(runtime.getState().boot.safeModeActive, false);
+    assert.equal(runtime.shutdown("user-quit"), "complete");
+  }
 });

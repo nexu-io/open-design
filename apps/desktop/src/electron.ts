@@ -32,6 +32,9 @@ if (app.isPackaged && args.rejectedFlags.length) {
   const links = attachLinks(args.deepLinks);
   const startup = armStartup(root, app.getVersion());
   const runtime = bootstrapDesktopShell(root, undefined, { startup, route: links.route });
+  app.once("quit", (_, code) => {
+    if (code === 0 && !runtime.getState().boot.guiReady) startup.clear();
+  });
   const safeMode = runtime.getState().boot.safeModeActive;
   app.setAppUserModelId(runtime.manifest.appId);
   if (safeMode || runtime.policy.disableHardwareAcceleration) app.disableHardwareAcceleration();

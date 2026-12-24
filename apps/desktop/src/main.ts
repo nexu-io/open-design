@@ -61,7 +61,11 @@ export function bootstrapDesktopShell(
     },
     runAccountEffect(effect) { return runAccountEffect(runtime, effect, next => { state = next; }, lookupBinding); },
     getState: () => state,
-    shutdown(reason = "user-quit") { return shutdownLocal(runtime, reason); },
+    shutdown(reason = "user-quit") {
+      const result = shutdownLocal(runtime, reason);
+      if (result === "complete" && !state.boot.guiReady) gui?.startup.clear();
+      return result;
+    },
   };
   return runtime;
 }

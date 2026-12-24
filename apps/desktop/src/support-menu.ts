@@ -6,8 +6,8 @@ import { inspectNamespace } from "./legacy.js";
 
 export function supportMenu(win: BrowserWindow, zh: boolean, runtime: DesktopShellRuntime): MenuItemConstructorOptions[] {
   const t = (cn: string, en: string) => zh ? cn : en;
-  async function save(defaultPath: string, write: (path: string) => Promise<void> | void) {
-    const result = await dialog.showSaveDialog(win, { defaultPath });
+  async function save(defaultPath: string, write: (path: string) => Promise<void> | void, title?: string) {
+    const result = await dialog.showSaveDialog(win, title ? { defaultPath, title } : { defaultPath });
     if (result.canceled || !result.filePath || win.isDestroyed()) return;
     await write(result.filePath);
     if (!win.isDestroyed()) await dialog.showMessageBox(win, {
@@ -47,9 +47,15 @@ export function supportMenu(win: BrowserWindow, zh: boolean, runtime: DesktopShe
     }
   }
 
-  function item(label: string, action: () => Promise<unknown>): MenuItemConstructorOptions {
-    return { label, click: () => fireAndLog(action().catch(() => {
-      if (!win.isDestroyed()) dialog.showErrorBox(label, t(
+  function diagnosticError(error: unknown): string {
+    return (error as NodeJS.ErrnoException | null)?.code === "EEXIST"
+      ? t("文件已存在，未覆盖。请使用新的文件名。", "File already exists. Choose a new name. The original file was preserved.")
+      : t("诊断信息导出失败。请检查目标目录的写入权限和可用空间。", "Could not export diagnostics. Check folder permissions and free space.");
+  }
+
+  function item(label: string, action: () => Promise<unknown>, describe?: (error: unknown) => string): MenuItemConstructorOptions {
+    return { label, click: () => fireAndLog(action().catch(error => {
+      if (!win.isDestroyed()) dialog.showErrorBox(label, describe?.(error) ?? t(
         "操作失败。请检查源目录，并在旧版目录外选择新的文件名。",
         "Check the source folder and select a new file outside the legacy folder.",
       ));
@@ -60,7 +66,8 @@ export function supportMenu(win: BrowserWindow, zh: boolean, runtime: DesktopShe
       message: t("内部测试版不自动更新，请装新包", "Internal builds do not update automatically. Install a new package."),
     })),
     item(t("导出诊断信息", "Export diagnostics"), () => save("diagnostics.zip",
-      path => exportDiagnosticBundle(path, runtime.getState(), runtime.shellStore))),
+      path => exportDiagnosticBundle(path, runtime.getState(), runtime.shellStore),
+      t("导出诊断信息（请选择新文件，不覆盖已有文件）", "Export diagnostics to a new file (no overwrite)")), diagnosticError),
     item(t("查看／导出旧版数据", "View or export legacy data"), legacy),
   ];
 }
