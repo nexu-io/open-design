@@ -135,10 +135,11 @@ export async function openAccountWindows(
           effects = drained();
         }
         if (effects.some(effect => effect.type === "CLEAR_SESSION_PARTITIONS")) {
-          // Disconnect the old network session, keeping its durable drafts intact.
+          // Retire the restart pointer in the same turn as the kernel. A quit
+          // may complete while Chromium disconnects the old network session.
+          file.write({ ...file.read()!.data, active: null });
           await profile.closeAllConnections();
           if (!await waitForIdle(win)) return;
-          file.write({ ...file.read()!.data, active: null });
         }
         const destination = profileFor(target);
         win.setEnabled(true);
@@ -154,6 +155,7 @@ export async function openAccountWindows(
         if (!await hydrate(effects, candidate.accountId, next.win)) return;
         const mapping = file.read()!.data;
         file.write({ ...mapping, owner: mapping.owner ?? target, active: candidate.accountId });
+        if (next.win === win) downloads.closing = false;
         next.open();
       } catch (error) {
         if (!await waitForIdle(next.win)) return;
