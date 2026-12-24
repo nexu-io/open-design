@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { linkSync, mkdirSync, mkdtempSync, realpathSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
-import { tmpdir } from "node:os";
+import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
 import { backupPath, endpoint, readConfig, saveBackup } from "../dist/agent-config.js";
@@ -221,6 +221,33 @@ it("uses fixed, user-scoped commands and the registered resource", () => {
   assert.deepEqual(args("claude", "remove"), ["mcp", "remove", "--scope", "user", "opendesign"]);
   assert.deepEqual(args("codex", "add"), ["mcp", "add", "opendesign", "--url", endpoint]);
   assert.deepEqual(args("codex", "remove"), ["mcp", "remove", "opendesign"]);
+});
+
+it("passes only the intended account names to agent children and fills missing names from the OS", async t => {
+  const original = process.env;
+  t.after(() => { process.env = original; });
+  const home = mkdtempSync(join(tmpdir(), "agent-"));
+  const script = join(home, "identity.cjs");
+  writeFileSync(script, `
+    const { USER, LOGNAME, USERNAME } = process.env;
+    process.stdout.write(JSON.stringify({ USER, LOGNAME, USERNAME, leaked: "FIXTURE_PRIVATE_KEY" in process.env }));
+  `, { mode: 0o600 });
+  const probe = async (agent, names) => {
+    process.env = { SystemRoot: original.SystemRoot, FIXTURE_PRIVATE_KEY: "fixture-only", ...names };
+    const program = { agent, file: process.execPath, target: process.execPath, script };
+    return JSON.parse(await runAgent(program, home, home, "version", new AbortController().signal));
+  };
+  const windows = process.platform === "win32";
+  assert.deepEqual(await probe("claude", { USER: "term-user", LOGNAME: "term-login", USERNAME: "win-user" }), {
+    USER: "term-user", LOGNAME: "term-login", ...(windows && { USERNAME: "win-user" }), leaked: false,
+  });
+  const name = userInfo().username;
+  assert.deepEqual(await probe("codex", {}), {
+    USER: name, LOGNAME: name, ...(windows && { USERNAME: name }), leaked: false,
+  });
+  assert.deepEqual(await probe("claude", { USER: "explicit", LOGNAME: "" }), {
+    USER: "explicit", LOGNAME: name, ...(windows && { USERNAME: name }), leaked: false,
+  });
 });
 
 it("preserves Volta argv[0] and invokes nvm/fnm JS with their own Node", { skip: process.platform === "win32" }, async () => {
