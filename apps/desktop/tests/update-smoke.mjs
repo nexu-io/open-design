@@ -8,12 +8,12 @@ import { dirname, join } from "node:path";
 import assert from "node:assert/strict";
 import { UpdateLocationError } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell } from "../dist/main.js";
-import { configureDesktopPaths } from "../dist/startup.js";
+import { armStartup, configureDesktopPaths } from "../dist/startup.js";
 import { attachDownloads } from "../dist/downloads.js";
 import { changeAgent } from "../dist/agent-change.js";
 import { endpoint } from "../dist/agent-config.js";
 import { attachQuit, requestRestart } from "../dist/quit.js";
-import { attachUpdater, checkForUpdate } from "../dist/updater.js";
+import { attachUpdater, checkForUpdate, confirmRevealBackup } from "../dist/updater.js";
 import { loopback } from "./update-source.mjs";
 
 let root, profile;
@@ -34,6 +34,19 @@ const marker = join(root, "installed");
 const old = "1.0.0-beta.9", next = "1.0.0-beta.10";
 const draft = { draftId: "editor", revision: 1, payloadJson: '"saved text"', updatedAtMs: 1234 };
 app.whenReady().then(async () => {
+  if (process.argv.includes("--fail-before-window") || process.argv.includes("--safe-mode")) {
+    const startup = armStartup(root, next);
+    const runtime = bootstrapDesktopShell(root, undefined, { startup, route: assert.fail });
+    assert.equal(process.argv.at(-1), "--safe-mode");
+    assert.equal(runtime.getState().boot.safeModeActive, true);
+    assert.equal(startup.crashes, 3);
+    assert.equal(BrowserWindow.getAllWindows().length, 0);
+    assert.equal(await readFile(marker, "utf8"), next);
+    assert.deepEqual(runtime.shellStore.getDraft("editor"), draft);
+    console.log("PASS --safe-mode fresh process after three failed starts retained the original draft");
+    runtime.shutdown();
+    return app.exit(0);
+  }
   const runtime = bootstrapDesktopShell(root);
   if (process.argv.includes("--restart")) {
     assert.equal(await readFile(marker, "utf8"), next);
@@ -123,6 +136,20 @@ app.whenReady().then(async () => {
   }
   if (mode === "--upgrade") {
     runtime.shellStore.saveDraft(draft);
+    for (const zh of [true, false]) {
+      for (const response of [0, 1]) {
+        dialog.showMessageBox = async (_, prompt) => {
+          assert.equal(prompt.cancelId, 0);
+          assert.equal(prompt.defaultId, 0);
+          assert.ok(prompt.message.includes(old));
+          assert.match(prompt.detail, zh ? /请勿直接打开/ : /Do not open/);
+          assert.equal(prompt.buttons[1], zh ? "在访达中显示" : "Show in Finder");
+          return { response };
+        };
+        assert.equal(await confirmRevealBackup(win, old, zh, new AbortController().signal), response === 1);
+      }
+    }
+    console.log("PASS recovery defaults to close, explicit Finder reveal only");
     let notices = 0, closes = 0;
     dialog.showMessageBox = async () => { notices++; return { response: 0 }; };
     win.on("close", () => { closes++; });

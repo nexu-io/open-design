@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import childProcess from "node:child_process";
-import { chmod, cp, mkdir, rename, symlink, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, rename, symlink, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { it } from "node:test";
 import { promisify } from "node:util";
 
-it("passes a literal codesign requirement and requires the notarized origin line, then aborts extraction", async t => {
+it("verifies Mac location, notarization, extraction cancellation and exchange recovery", async t => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "mac-update-")));
   const app = join(root, "OpenDesign.app");
   const team = "ABCD123456";
@@ -27,6 +27,8 @@ it("passes a literal codesign requirement and requires the notarized origin line
   let extract = false, candidate = "";
   let readOnly = false, diskImage = false;
   let origin = "";
+  const record = join(root, "update-recovery.json");
+  let exchange: "before" | "after" = "before", calls = 0;
   const output = "fixture (" + team + "): accepted\nsource=Notarized Developer ID\n";
   const fake = async (tool: string, args: string[], options: { signal: AbortSignal }) => {
     if (options.signal) assert.equal(options.signal, controller.signal);
@@ -35,6 +37,20 @@ it("passes a literal codesign requirement and requires the notarized origin line
     if (tool === "/usr/bin/hdiutil") return { stdout: "<key>images</key><array>" +
       (diskImage ? "<dict><key>dev-entry</key><string>/dev/disk8s1</string></dict>" : "") + "</array>" };
     const bundle = args.at(-1)!;
+    if (tool === "/usr/bin/osascript") {
+      calls++;
+      const saved = JSON.parse(await readFile(record, "utf8"));
+      assert.equal(saved.data.previous, "1.0.0-beta.1");
+      assert.equal(saved.data.next, "1.0.0-beta.2");
+      assert.equal(saved.data.folder, basename(dirname(candidate)));
+      if (exchange === "after") {
+        // Model the resulting layout on Linux, then lose the helper reply.
+        await rename(app, app + ".swap");
+        await rename(candidate, app);
+        await rename(app + ".swap", candidate);
+      }
+      throw Error("helper interrupted");
+    }
     if (tool === "/usr/bin/codesign") {
       assert.ok(bundle === app || bundle === candidate);
       assert.deepEqual(args, ["--verify", "--strict", "--deep", "-R",
@@ -58,11 +74,11 @@ it("passes a literal codesign requirement and requires the notarized origin line
   // Bind the adapter to fixture tool responses only in this test process.
   Object.assign(childProcess, { execFile: Object.assign(() => assert.fail(), { [promisify.custom]: fake }) });
   syncBuiltinESMExports();
-  const { checkMacLocation, prepareMacUpdate } = await import("../dist/updater/mac.js");
+  const { checkMacLocation, prepareMacUpdate, locateUpdateBackup } = await import("../dist/updater/mac.js");
   const prepare = (location = app, downloads?: string) => prepareMacUpdate("fixture.zip", {
     platform: "darwin", arch: "arm64", product: "opendesign-next-test", version: "1.0.0-beta.2",
-    size: 1, sha256: "0".repeat(64), notBeforeMs: 0, notAfterMs: Date.now() + 60000,
-  }, location, "1.0.0-beta.1", team, id, controller.signal, downloads);
+    size: 1, sha256: "0".repeat(64), notBeforeMs: Date.now() - 1000, notAfterMs: Date.now() + 60000,
+  }, location, "1.0.0-beta.1", team, id, root, controller.signal, downloads);
   await assert.rejects(prepare(), /Invalid notarization/);
   origin = "origin=Developer ID Application: Example (OTHER12345)\n";
   await assert.rejects(prepare(), /Invalid notarization/);
@@ -111,4 +127,67 @@ it("passes a literal codesign requirement and requires the notarized origin line
     await rename(path + ".original", path);
   }
   await prepared.discard();
+
+  const host = {
+    platform: "darwin", arch: "arm64", version: "1.0.0-beta.2", dataRoot: root, team,
+    identifier: id, execPath: join(contents, "MacOS/OpenDesign"),
+  };
+  const locate = () => locateUpdateBackup(host, controller.signal);
+  const version = async (path: string) => JSON.parse(await readFile(join(path, "Contents/Resources/app/package.json"), "utf8")).version;
+  const { HardenedSqliteStore } = await import("../dist/index.js");
+  const database = join(root, "drafts.db");
+  const draft = { draftId: "a", revision: 1, payloadJson: '"saved"', updatedAtMs: 1 };
+  const store = HardenedSqliteStore.open(database);
+  store.saveDraft(draft);
+  store.close();
+  const assertDraft = () => {
+    const reopened = HardenedSqliteStore.open(database);
+    try { assert.deepEqual(reopened.getDraft("a"), draft); } finally { reopened.close(); }
+  };
+  await t.test("the recovery write must succeed before invoking the helper", async () => {
+    assert.equal(await locate(), undefined);
+    await mkdir(record);
+    const failed = await prepare();
+    await assert.rejects(failed.install(), /non-regular|not a regular file/);
+    assert.equal(calls, 0);
+    assert.equal(await version(app), "1.0.0-beta.1");
+    assertDraft();
+    await failed.discard();
+    await rename(record, record + ".blocked");
+  });
+  await t.test("interruption before exchange leaves the new app hidden, never offered for recovery", async () => {
+    const before = await prepare();
+    await assert.rejects(before.install(), /helper interrupted/);
+    assert.equal(calls, 1);
+    assert.equal(await version(app), "1.0.0-beta.1");
+    assert.equal(await version(candidate), "1.0.0-beta.2");
+    assert.equal(await locate(), undefined);
+    assertDraft();
+    await before.discard();
+  });
+  await t.test("failed new launch preserves the old bundle and draft even without a helper reply", async () => {
+    exchange = "after";
+    const after = await prepare();
+    await assert.rejects(after.install(), /helper interrupted/);
+    await after.discard();
+    assert.equal(calls, 2);
+    assert.equal(await version(app), "1.0.0-beta.2");
+    assert.equal(await version(candidate), "1.0.0-beta.1");
+    assert.deepEqual(await locate(), { path: candidate, previous: "1.0.0-beta.1" });
+    assert.equal(await locateUpdateBackup({ ...host, version: "1.0.0-beta.3" }, controller.signal), undefined);
+    origin = "";
+    assert.equal(await locate(), undefined);
+    origin = "origin=Developer ID Application: Example (" + team + ")\n";
+    const saved = JSON.parse(await readFile(record, "utf8"));
+    for (const data of [{ folder: "../sibling" }, { previousInode: "0" }, { previous: "1.0.0-beta.0" }]) {
+      await writeFile(record, JSON.stringify({ ...saved, data: { ...saved.data, ...data } }));
+      assert.equal(await locate(), undefined);
+    }
+    await writeFile(record, "{");
+    assert.equal(await locate(), undefined);
+    await rename(record, record + ".broken");
+    await symlink(database, record);
+    assert.equal(await locate(), undefined);
+    assertDraft();
+  });
 });

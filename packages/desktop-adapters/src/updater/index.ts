@@ -25,13 +25,13 @@ export async function checkUpdateLocation(
 
 export async function prepareUpdate(
   staged: NonNullable<Awaited<ReturnType<typeof stageUpdate>>>, target: UpdateTarget,
-  host: { downloads(): string; team: string; identifier: string; execPath: string; relaunch(execPath: string): void },
+  host: { dataRoot: string; downloads(): string; team: string; identifier: string; execPath: string; relaunch(execPath: string): void },
   signal: AbortSignal,
 ): Promise<{ recheck?(): Promise<void>; install(): Promise<void>; discard(): Promise<void> }> {
   if (target.platform !== staged.item.platform || target.arch !== staged.item.arch) throw Error("Wrong update target");
   if (target.platform === "darwin") {
     const mac = await prepareMacUpdate(staged.file, staged.item, resolve(host.execPath, "../../.."),
-      target.version, host.team, host.identifier, signal, downloadDirectory(host.downloads));
+      target.version, host.team, host.identifier, host.dataRoot, signal, downloadDirectory(host.downloads));
     await staged.dispose().catch(() => {});
     return {
       discard: mac.discard, recheck: mac.recheck,
