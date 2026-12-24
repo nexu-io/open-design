@@ -6,10 +6,22 @@ import type {
   SliceResult,
 } from "./types.js";
 
+function valid(value: string): boolean {
+  return typeof value === "string" && value.length > 0 && value === value.trim();
+}
+
+function used(state: OutboxState, id: string): boolean {
+  return Object.values(state.entries).some(entry =>
+    entry.bindRequestId === id || entry.previousBindRequestIds?.includes(id));
+}
+
 function withEntry(
   state: OutboxState,
-  entry: OutboxEntry,
+  update: Omit<OutboxEntry, "rowVersion">,
 ): SliceResult<OutboxState> {
+  const expectedRowVersion = Object.hasOwn(state.entries, update.outboxId)
+    ? state.entries[update.outboxId]!.rowVersion : 0;
+  const entry = { ...update, rowVersion: expectedRowVersion + 1 };
   const next: OutboxState = {
     entries: {
       ...state.entries,
@@ -18,6 +30,7 @@ function withEntry(
   };
   const effect: KernelEffect = {
     type: "PERSIST_OUTBOX",
+    expectedRowVersion,
     outboxId: entry.outboxId,
     entry,
     ordering: "serial",
@@ -33,12 +46,24 @@ export function reduceOutboxSlice(
     return [state, []];
   }
 
-  const existing = state.entries[input.outboxId];
+  const existing = Object.hasOwn(state.entries, input.outboxId) ? state.entries[input.outboxId] : undefined;
   const ev = input.event;
+  if (!ev.accountId || (existing && existing.accountId !== ev.accountId)) return [state, []];
+
+  if ((ev.kind === "BIND_OK" || ev.kind === "BIND_409_CONFLICT") &&
+      ev.bindRequestId !== existing?.bindRequestId) return [state, []];
+  if ((ev.kind === "UPLOAD_COMMIT_STARTED" || ev.kind === "UPLOAD_COMMIT_202" || ev.kind === "FINALIZED") &&
+      (!valid(ev.uploadId) || ev.uploadId !== existing?.uploadId)) return [state, []];
 
   switch (ev.kind) {
     case "START": {
-      if (existing !== undefined && existing.phase !== "INTERRUPTED_RETRYABLE") {
+      if (!valid(ev.bindRequestId) || !valid(ev.expectedRevision) || !valid(input.outboxId)) return [state, []];
+      if (existing) {
+        if (existing.phase !== "INTERRUPTED_RETRYABLE" || existing.bindRequestId !== ev.bindRequestId ||
+            existing.expectedRevision !== ev.expectedRevision) return [state, []];
+        return withEntry(state, { ...existing, phase: "EXECUTING", jobState: "RUNNING" });
+      }
+      if (used(state, ev.bindRequestId)) {
         return [state, []];
       }
       return withEntry(state, {
@@ -69,6 +94,7 @@ export function reduceOutboxSlice(
     }
 
     case "UPLOAD_INIT": {
+      if (!valid(ev.uploadId)) return [state, []];
       if (
         existing === undefined ||
         (existing.phase !== "VERIFIED_ON_DISK" && existing.phase !== "UPLOADING")
@@ -141,7 +167,8 @@ export function reduceOutboxSlice(
     }
 
     case "USER_REBIND": {
-      if (existing === undefined || existing.phase !== "NEEDS_RESOLUTION") {
+      if (existing === undefined || existing.phase !== "NEEDS_RESOLUTION" ||
+          !valid(ev.nextBindRequestId) || !valid(ev.nextRevision) || used(state, ev.nextBindRequestId)) {
         return [state, []];
       }
       return withEntry(state, {
@@ -149,6 +176,8 @@ export function reduceOutboxSlice(
         phase: "BINDING",
         jobState: "RUNNING",
         expectedRevision: ev.nextRevision,
+        previousBindRequestIds: [...(existing.previousBindRequestIds ?? []), existing.bindRequestId],
+        bindRequestId: ev.nextBindRequestId,
         localArtifactRetained: true,
       });
     }

@@ -2,11 +2,15 @@ import { dispatchKernel } from "../reducer/coordinate-kernel.js";
 import {
   createInitialKernelState,
   type KernelEffect,
-  type KernelInput,
+  type KernelInput as LiveInput,
   type KernelState,
   type OutboxTransition,
 } from "../reducer/types.js";
 import { assertKernelInvariants } from "./invariants.js";
+
+// Generate a read result, then tag it with the simulated request at dispatch.
+type Hydration = Extract<LiveInput, { type: "SESSION_HYDRATED" }>;
+type KernelInput = Exclude<LiveInput, Hydration> | Omit<Hydration, "hydrationId">;
 
 /**
  * Deterministic SplitMix64 PRNG (zero Math.random, 100% reproducible by bigint seed).
@@ -125,6 +129,13 @@ function guidedInput(
 }
 
 export function generateAdversarialInput(
+  prng: SeededPrng, state: Readonly<KernelState>, step: number, monotonicNowMs: number,
+): LiveInput {
+  const input = sampleInput(prng, state, step, monotonicNowMs);
+  return input.type === "SESSION_HYDRATED" ? { ...input, hydrationId: state.session.hydrationId } : input;
+}
+
+function sampleInput(
   prng: SeededPrng,
   state: Readonly<KernelState>,
   step: number,
@@ -181,6 +192,8 @@ export function generateAdversarialInput(
     case 5:
       return {
         type: "SESSION_HYDRATED",
+        accountId: prng.nextBool() ? (state.session.pendingAccountId ?? acc) : acc,
+        outbox: [],
         monotonicNowMs,
       };
     case 6:
@@ -244,20 +257,26 @@ export function generateAdversarialInput(
           monotonicNowMs,
         };
       }
-      const evRoll = prng.nextInt(7);
+      const evRoll = prng.nextInt(8);
+      const uploadId = existing.uploadId ?? "";
+      const bindRequestId = existing.bindRequestId;
       const events = [
         { kind: "VERIFIED_ON_DISK" as const },
         { kind: "UPLOAD_INIT" as const, uploadId: `upl_${String(step)}` },
-        { kind: "UPLOAD_COMMIT_202" as const },
-        { kind: "FINALIZED" as const },
-        { kind: "BIND_409_CONFLICT" as const },
-        { kind: "USER_REBIND" as const, nextRevision: `rev_${String(step + 2)}` },
+        { kind: "UPLOAD_COMMIT_202" as const, uploadId },
+        { kind: "FINALIZED" as const, uploadId },
+        { kind: "BIND_409_CONFLICT" as const, bindRequestId },
+        { kind: "USER_REBIND" as const, nextBindRequestId: `rebind_${step}`, nextRevision: `rev_${String(step + 2)}` },
         { kind: "SIMULATED_KILL_9" as const },
+        { kind: "UPLOAD_COMMIT_STARTED" as const, uploadId },
       ] as const;
       return {
         type: "OUTBOX_EVENT",
         outboxId,
-        event: evRoll === 4 && prng.nextBool() ? { kind: "BIND_OK" } : events[evRoll]!,
+        event: {
+          accountId: prng.nextBool() ? existing.accountId : acc,
+          ...(evRoll === 4 && prng.nextBool() ? { kind: "BIND_OK" as const, bindRequestId } : events[evRoll]!),
+        },
         monotonicNowMs,
       };
     }

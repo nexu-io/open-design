@@ -108,12 +108,13 @@ it("updates outbox bind_request_id on conflict and blocks cross-account overwrit
   using dir = temp();
   const store = HardenedSqliteStore.open(join(dir.path,"outbox"));
   try {
-    const base = {outboxId:"ob_1",accountId:"acc_1",phase:"EXECUTING" as const,jobState:"RUNNING" as const,
+    const base = {outboxId:"ob_1",rowVersion:1,accountId:"acc_1",phase:"BINDING" as const,jobState:"RUNNING" as const,
       uploadId:null,bindRequestId:"req_1",expectedRevision:"rev_1",localArtifactRetained:true};
-    store.upsertOutbox(base, 100);
-    store.upsertOutbox({...base,bindRequestId:"req_2",expectedRevision:"rev_2"}, 200);
+    store.upsertOutbox(base, 0, 100);
+    store.upsertOutbox({...base,rowVersion:2,phase:"NEEDS_RESOLUTION"}, 1, 150);
+    store.upsertOutbox({...base,rowVersion:3,bindRequestId:"req_2",expectedRevision:"rev_2"}, 2, 200);
     assert.equal(store.getOutbox("ob_1")?.bindRequestId, "req_2");
-    assert.throws(()=>store.upsertOutbox({...base,accountId:"acc_2",bindRequestId:"req_3"}, 300), /cross-account/i);
+    assert.throws(()=>store.upsertOutbox({...base,rowVersion:4,accountId:"acc_2",bindRequestId:"req_3"}, 3, 300), /account mismatch/i);
   } finally {store.close();}
 });
 it("parses resolved proxy directives in order and rejects scripts and invalid ports", () => {
@@ -840,7 +841,8 @@ it("prevents concurrent cross-account outbox field mixing on first insert (O1)",
           bindRequestId: "req" + idx,
           expectedRevision: "rev" + idx,
           localArtifactRetained: true,
-        });
+          rowVersion: 1,
+        }, 0);
         process.send({ ok: true });
       } catch (err) {
         process.send({ ok: false, message: String(err) });
@@ -869,7 +871,7 @@ it("prevents concurrent cross-account outbox field mixing on first insert (O1)",
       );
       assert.equal([r1.ok, r2.ok].filter(Boolean).length, 1, `Expected exactly 1 winner on iter ${String(i)}: ${JSON.stringify([r1, r2])}`);
       const loser = r1.ok ? r2 : r1;
-      assert.match(loser.message ?? "", /cross-account/i);
+      assert.match(loser.message ?? "", /account mismatch/i);
       const check = HardenedSqliteStore.open(dbPath);
       try {
         const row = check.getOutbox("job");
