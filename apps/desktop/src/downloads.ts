@@ -8,6 +8,7 @@ import { attachDownloadFeedback } from "./download-feedback.js";
 import { isStudioSite } from "./studio.js";
 
 export interface Downloads {
+  readonly directCount: number;
   children: Set<UtilityProcess>;
   pending: Promise<void> | undefined;
   closing: boolean;
@@ -38,7 +39,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
       try { item.cancel(); } catch { /* Chromium already destroyed the item. */ }
     }
   }
-  const downloads: Downloads = { children, pending: undefined, closing: false, disposeFeedback };
+  const downloads: Downloads = { get directCount() { return direct.size; }, children, pending: undefined, closing: false, disposeFeedback };
   const profile = win.webContents.session;
   profile.on("will-download", onDownload);
   win.once("closed", () => {

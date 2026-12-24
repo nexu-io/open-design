@@ -1,5 +1,17 @@
 import type { KernelInput, SliceResult, UpdaterState } from "./types.js";
 
+// Only an explicitly idle snapshot permits an update to interrupt the session.
+export function canRestartForUpdate(work: {
+  direct: number | undefined;
+  children: number | undefined;
+  saving: boolean | undefined;
+  connecting: boolean | undefined;
+  changing: boolean | undefined;
+}): boolean {
+  return work.direct === 0 && work.children === 0 && work.saving === false &&
+    work.connecting === false && work.changing === false;
+}
+
 export function reduceUpdaterSlice(
   state: UpdaterState,
   input: KernelInput,

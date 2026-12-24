@@ -1,4 +1,6 @@
-import { drainAgentChanges, stopAgentCleanup } from "./agent-change.js";
+import { canRestartForUpdate } from "@open-design/desktop-core";
+import { connectingAgent } from "./agent-connect.js";
+import { drainAgentChanges, hasAgentChanges, stopAgentCleanup } from "./agent-change.js";
 import { drainUpdates } from "./updater.js";
 import { guardClose } from "./close.js";
 import { completeStage, flushDeadline, flushStore } from "./shutdown.js";
@@ -105,7 +107,22 @@ export function attachQuit(
     intent = "restart";
     try { app.quit(); } catch { resume(); }
   });
-  guardClose(win, runtime, until => { flushUntil = until; begin(false); }, resume, () => typeof intent === "object");
+  function idleForUpdate(): boolean {
+    try {
+      if (canRestartForUpdate({
+        direct: downloads.directCount, children: downloads.children.size, saving: downloads.pending !== undefined,
+        connecting: connectingAgent(), changing: hasAgentChanges(),
+      })) return true;
+    } catch { /* Unknown activity must keep the window open. */ }
+    const message = app.getLocale().startsWith("zh")
+      ? "请等下载和 Agent 操作完成后，再重试更新。"
+      : "Wait for downloads and agent operations to finish, then retry the update.";
+    fireAndLog(dialog.showMessageBox(win, { message }), "update_busy");
+    return false;
+  }
+  guardClose(win, runtime, until => { flushUntil = until; begin(false); }, resume, {
+    requested: () => typeof intent === "object", idle: idleForUpdate,
+  });
 
   function begin(system: boolean, discard = false): void {
     if (getState().quit.phase === "Terminated") return;
@@ -197,9 +214,11 @@ export function attachQuit(
     const stop = completeStage(runtime, attempt, "drain-io").find(effect => effect.type === "STOP_PROCESSES");
     const stopUntil = now() + (stop?.budgetMs ?? 0);
     if (!await within(stopping, stop?.budgetMs ?? 0)) ok = false;
-    // CLI cleanup runs alongside the other children. Spend only the remaining
-    // stop budget and never veto a restart or install on a recovery timeout.
-    if (fast || !await within(drainAgentChanges(), stopUntil - now())) stopAgentCleanup();
+    // An ordinary quit can leave a recovery backup. Never install over unfinished cleanup.
+    if (fast || !await within(drainAgentChanges(), stopUntil - now())) {
+      if (typeof intent === "object") clearIntent();
+      stopAgentCleanup();
+    }
     const install = completeStage(runtime, attempt, "stop-processes")
       .some(effect => effect.type === "QUIT_AND_INSTALL" && effect.installUpdate && effect.attempt === attempt);
     runtime.appScope.dispose("shell_shutdown");
@@ -234,7 +253,7 @@ export function attachQuit(
   }
 
   return install => new Promise(resolve => {
-    if (!canRequest()) return resolve(false);
+    if (!canRequest() || !idleForUpdate()) return resolve(false);
     intent = { install, finish: resolve };
     try { win.close(); } catch { resume(); }
   });

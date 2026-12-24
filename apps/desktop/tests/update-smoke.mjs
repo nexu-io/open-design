@@ -50,9 +50,10 @@ app.whenReady().then(async () => {
     assert.equal(relaunches, 0);
   });
   const resumed = Promise.withResolvers();
-  const quit = attachQuit(win, runtime, {
-    closing: false, children: new Set([child]), disposeFeedback() { feedbackDisposals++; },
-  }, { async settle() {}, resume: resumed.resolve });
+  const downloads = {
+    directCount: 0, closing: false, children: new Set(), disposeFeedback() { feedbackDisposals++; },
+  };
+  const quit = attachQuit(win, runtime, downloads, { async settle() {}, resume: resumed.resolve });
   const mode = process.argv.at(-1);
   if (mode === "--interleaved") {
     const install = async () => { installed = true; };
@@ -115,6 +116,55 @@ app.whenReady().then(async () => {
       console.log("PASS --timeout releases install request before ordinary quit");
     });
     return win.close();
+  }
+  if (mode === "--upgrade") {
+    let notices = 0, closes = 0;
+    dialog.showMessageBox = async () => { notices++; return { response: 0 }; };
+    win.on("close", () => { closes++; });
+    const attempt = () => quit(async () => assert.fail("busy update"));
+    for (const direct of [1, undefined]) {
+      downloads.directCount = direct;
+      assert.equal(await attempt(), false);
+    }
+    downloads.directCount = 0;
+    downloads.children.add(child);
+    assert.equal(await attempt(), false);
+    downloads.children.clear();
+    downloads.pending = Promise.resolve();
+    assert.equal(await attempt(), false);
+    downloads.pending = undefined;
+    assert.equal(closes, 0);
+    win.once("close", () => { downloads.directCount = 1; });
+    assert.equal(await attempt(), false);
+    assert.equal(notices, 5);
+    assert.equal(runtime.getState().quit.phase, "Idle");
+    assert.ok(!win.isDestroyed() && !stopped && !downloads.closing);
+    downloads.directCount = 0;
+    // A human can discard after the renderer deadline. Make the transfer start
+    // as the expired attempt retires, before the fresh request without a view.
+    const dispatch = runtime.dispatch;
+    const clock = performance.now.bind(performance);
+    runtime.dispatch = input => {
+      const effects = dispatch(input);
+      if (input.type === "BEFOREUNLOAD_TIMEOUT") downloads.directCount = 1;
+      return effects;
+    };
+    const getURL = win.webContents.getURL.bind(win.webContents);
+    win.webContents.getURL = () => {
+      win.webContents.getURL = getURL;
+      const deadline = runtime.getState().quit.consentDeadlineMs;
+      performance.now = () => deadline;
+      return "";
+    };
+    dialog.showMessageBoxSync = () => 1;
+    assert.equal(await attempt(), false);
+    performance.now = clock;
+    runtime.dispatch = dispatch;
+    assert.equal(notices, 6);
+    assert.equal(downloads.directCount, 1);
+    assert.equal(runtime.getState().quit.phase, "Idle");
+    downloads.directCount = 0;
+    console.log("PASS busy and unknown activity veto before close, during consent and on late discard");
   }
   const listeners = win.listenerCount("ready-to-show");
   attachUpdater(win, runtime, quit);
@@ -188,7 +238,7 @@ app.whenReady().then(async () => {
     return {
       discard: staged.dispose,
       async install() {
-        assert.ok(win.isDestroyed() && stopped && disposed);
+        assert.ok(win.isDestroyed() && !stopped && disposed);
         assert.equal(runtime.getState().quit.phase, "Terminated");
         assert.equal(runtime.getState().quit.reason, "auto-update");
         await writeFile(marker, next, { flag: "wx" });
