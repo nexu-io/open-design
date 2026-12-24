@@ -1,13 +1,12 @@
 import { resumeBindingRecovery, runAccountEffect, type AccountEffect, type LookupBinding } from "./account-effects.js";
 import { shutdownLocal, type FlushResult } from "./shutdown.js";
+import { initialState, localPolicy, type armStartup } from "./startup.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { DistributionManifestSchema, type DistributionManifest } from "@open-design/bridge-contract";
 import {
   DisposableScope,
   dispatchKernel,
-  createInitialKernelState,
-  evaluatePolicyCore,
   type KernelState, type KernelInput, type KernelEffect, type PolicySnapshot,
 } from "@open-design/desktop-core";
 import { HardenedSqliteStore, initializeDesktopDataLayout } from "@open-design/desktop-adapters";
@@ -31,33 +30,18 @@ export function loadDistributionManifest(): DistributionManifest {
   return DistributionManifestSchema.parse(JSON.parse(readFileSync(manifestPath, "utf8")));
 }
 
-export function bootstrapDesktopShell(dataRootDir: string, lookupBinding?: LookupBinding): DesktopShellRuntime {
+export function bootstrapDesktopShell(
+  dataRootDir: string, lookupBinding?: LookupBinding,
+  gui?: { startup: ReturnType<typeof armStartup>; route: (url: string) => void },
+): DesktopShellRuntime {
   const manifest = loadDistributionManifest();
   const appScope = new DisposableScope("app", manifest.distributionId);
   const { paths } = initializeDesktopDataLayout(dataRootDir, 1, 1);
   const shellStore = HardenedSqliteStore.open(paths.shellStateDbPath);
   appScope.addCleanup(() => shellStore.close());
 
-  const policy = evaluatePolicyCore({
-    builtInDefaults: {
-      privilegedDocuments: manifest.privilegedDocuments,
-      minBundledConfigSequence: 1,
-      minBundledReleasesSequence: 1,
-      defaultShellVersion: manifest.minReleaseVersion,
-    },
-    verifiedConfig: null,
-    verifiedReleases: null,
-    wallClockMs: Date.now(),
-  });
-
-  let state = createInitialKernelState({ shellVersion: manifest.minReleaseVersion });
-  [state] = dispatchKernel(state, {
-    type: "BOOT_PRE_READY",
-    shellVersion: manifest.minReleaseVersion,
-    gpuFingerprintHash: "gpu_default",
-    crashCountOnDisk: 0,
-    monotonicNowMs: Math.round(performance.now()),
-  });
+  const policy = localPolicy(manifest);
+  let state = initialState(manifest.minReleaseVersion, gui?.startup.crashes ?? 0);
 
   const transport = new CapabilityIpcTransport();
   transport.register(createHostInfoCapability(manifest, () => state.boot.safeModeActive));
@@ -68,12 +52,21 @@ export function bootstrapDesktopShell(dataRootDir: string, lookupBinding?: Looku
       const { deferredCompletion } = state;
       const [next, effects] = dispatchKernel(state, input);
       state = next;
+      for (const effect of effects) {
+        if (effect.type === "CLEAR_BOOT_SENTINEL") gui?.startup.clear();
+        if (effect.type === "ROUTE_DEEPLINK") gui?.route(effect.url);
+      }
       resumeBindingRecovery(runtime, deferredCompletion, lookupBinding);
       return effects;
     },
     runAccountEffect(effect) { return runAccountEffect(runtime, effect, next => { state = next; }, lookupBinding); },
     getState: () => state,
-    shutdown(reason = "user-quit") { return shutdownLocal(runtime, reason); },
+    shutdown(reason = "user-quit") {
+      const result = shutdownLocal(runtime, reason);
+      if (result === "complete" && !state.boot.guiReady &&
+          state.boot.consecutiveBootCrashes === gui?.startup.crashes) gui.startup.restore();
+      return result;
+    },
   };
   return runtime;
 }

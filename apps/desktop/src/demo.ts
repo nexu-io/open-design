@@ -14,7 +14,7 @@ import { bootstrapDesktopShell } from "./main.js";
 
 // Tiny synthetic 0.27.4 app.sqlite fixture (1 project row `p.demo`, zero user data)
 // used exclusively by the zero-account demo sandbox to exercise offline legacy export.
-const SYNTHETIC_LEGACY_027_SQLITE_GZ_BASE64 =
+export const SYNTHETIC_LEGACY_027_SQLITE_GZ_BASE64: string =
   "H4sIAAAAAAACE+1STUoDMRj9Mh3UCl2XIoUPRFAYKuIFrDWU4ljrdAS7CrGJZer82aSgS/EUHsNTeAg3vYIbcWmm7VARxJ0L7eN75H0vISF56Z65gZZ4lYwirnEfLCAEDhABjAQowALE0P7S/wQLao9PJfJuxARgQp7hl3EvyGq5WiUPG5pfhjIdJUPZ1yofrYZH6z5Fv37oUszd7UCgTy987Hitk7rXw2PaczDmkZzZ7VPDc9d1UF0HYcjmyx0UUgWDmKk7pWW0sFMZiyAeMLN/lOq5GUnNBdecDVUSz73+SHItBTNRtNo+bVLv01njVHw3ubNrrZQbVQJBLOStuglNpoyPdTLtWX4vtperLNe17H1KWZDkBUwt8bewSYqVrUzYdloTMkqODLEz+wGy+wqGZH2a/xuYWuLfoFioFGd/4gMrUKjvAAYAAA==";
 
 export interface DemoSandboxReport {

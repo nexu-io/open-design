@@ -24,7 +24,7 @@ for (const name of ['source.app', 'copy.app']) {
         writeFileSync(path, 'fixture');
         binaries.push(path);
       }
-      for (const file of ['MacOS/Open Design Internal', 'Resources/app/internal.cjs',
+      for (const file of ['MacOS/Open Design Internal', 'Resources/app/internal.mjs',
         'Resources/app/package.json', 'Resources/app/dist/electron.js', 'Resources/app/distributions/opendesign.json']) {
         const path = join(app, 'Contents', file);
         mkdirSync(join(path, '..'), { recursive: true });

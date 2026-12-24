@@ -51,7 +51,7 @@ writeFileSync(join(out, 'addresses.json'), JSON.stringify(baseline));
 const app = join(resources, 'app');
 mkdirSync(app);
 stageShell(resolve('.'), app, version);
-copyFileSync(join(src, 'internal.cjs'), join(app, 'internal.cjs'));
+copyFileSync(join(src, 'internal.mjs'), join(app, 'internal.mjs'));
 copyFileSync(join(src, mac ? 'Install.command' : 'Install.ps1'), join(stage, mac ? 'Install.command' : 'Install.ps1'));
 if (!mac) copyFileSync(join(src, 'Install.cmd'), join(stage, 'Install.cmd'));
 checkAddition(app);
