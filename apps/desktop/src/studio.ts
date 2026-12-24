@@ -1,5 +1,7 @@
 import { displayName } from "./next-identity.js";
-import { net, BrowserWindow, session } from "electron";
+import { fileURLToPath } from "node:url";
+import { paymentUrl } from "./payment.js";
+import { net, BrowserWindow, session, shell, dialog, type WebContents } from "electron";
 import { fireAndLog } from "@open-design/desktop-adapters";
 
 export const studio: string = "https://open-design.ai/studio/";
@@ -14,6 +16,25 @@ export function isStudioSite(raw: string): boolean {
   try {
     return !/^\/+auth(?:\/|$)/i.test(decodeURIComponent(path));
   } catch { return false; }
+}
+
+export function installStudioPermissions(view: WebContents): void {
+  const profile = view.session;
+  const origin = new URL(studio).origin;
+  const inStudio = (url: string) => url.startsWith(studio) && isStudioSite(url);
+  function allowed(
+    contents: WebContents | null, permission: string,
+    details: { isMainFrame: boolean; requestingUrl?: string },
+  ): boolean {
+    return permission === "clipboard-sanitized-write" && contents === view && !view.isDestroyed() &&
+      details.isMainFrame === true && !!details.requestingUrl && inStudio(details.requestingUrl) &&
+      inStudio(view.getURL());
+  }
+  // Only checks supply a separate origin. Requests identify the document by URL and frame.
+  profile.setPermissionCheckHandler((contents, permission, requestingOrigin, details) =>
+    (requestingOrigin === origin || requestingOrigin === origin + "/") && allowed(contents, permission, details));
+  profile.setPermissionRequestHandler((contents, permission, respond, details) =>
+    respond(allowed(contents, permission, details)));
 }
 
 function t(zh: boolean, en: string, cn: string): string {
@@ -59,18 +80,56 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     return !!url && !url.username && !url.password && url.origin === new URL(studio).origin &&
       /^\/studio\/auth\/login\/?$/.test(url.pathname);
   }
+  const profile = view.session;
+  const preload = profile.registerPreloadScript({
+    type: "frame", matches: [studio + "*"],
+    filePath: fileURLToPath(new URL("./payment-preload.cjs", import.meta.url)),
+  });
+  view.once("destroyed", () => profile.unregisterPreloadScript(preload));
+  const recent = new Set<string>();
+  async function openPayment(raw: string, popupReferrer?: string): Promise<void> {
+    const url = paymentUrl(raw);
+    const source = view.getURL();
+    if (!url || !isStudioSite(source) || !source.startsWith(studio)) return;
+    // will-navigate gives us the initiator. For popups require the referring
+    // Studio document. With noreferrer, bind anchor clicks to their destination.
+    if (popupReferrer && (!isStudioSite(popupReferrer) ||
+        popupReferrer.split("#")[0] !== source.split("#")[0])) return;
+    const noReferrer = popupReferrer === "";
+    // Same-origin srcdoc/about:blank frames can inherit the parent's exact
+    // referrer. In that case accept only a synchronous popup or a matching link.
+    const main = view.mainFrame;
+    const ambiguous = popupReferrer && main.framesInSubtree.some(frame => frame !== main &&
+      frame.origin === main.origin && (frame.url.startsWith("about:") || frame.url.split("#")[0] === main.url.split("#")[0]));
+    const code = `window.takePaymentClick?.(${noReferrer}, ${ambiguous ? Date.now() : "undefined"})`;
+    const clicked: unknown = await view.executeJavaScriptInIsolatedWorld(999, [{ code }])
+      .catch(() => false);
+    if (typeof clicked === "string" ? paymentUrl(clicked) !== url : clicked !== true) return;
+    if (view.isDestroyed() || view.getURL() !== source || recent.has(url)) return;
+    recent.add(url);
+    setTimeout(() => recent.delete(url), 1500).unref();
+    try {
+      await shell.openExternal(url);
+    } catch {
+      dialog.showErrorBox(displayName, t(zh,
+        "Could not open the browser. Please visit open-design.ai/pricing.",
+        "无法打开浏览器，请前往 open-design.ai/pricing 操作。"));
+    }
+  }
   view.on("will-navigate", e => {
     if (!isStudioSite(e.url)) e.preventDefault();
     if (isLogin(e.url)) login();
+    else if (e.isMainFrame && e.initiator === view.mainFrame) void openPayment(e.url);
   });
   view.on("will-redirect", e => {
     if (!e.isMainFrame || isStudioSite(e.url)) return;
     e.preventDefault();
     if (isLogin(e.url)) login();
   });
-  view.setWindowOpenHandler(({ url }) => {
+  view.setWindowOpenHandler(({ url, postBody, referrer }) => {
     if (isLogin(url)) login();
     else if (isStudioSite(url)) load(url);
+    else if (!postBody) void openPayment(url, referrer.url);
     return { action: "deny" };
   });
   view.on("did-fail-load", (_, code, _description, url, main) => {

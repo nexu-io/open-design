@@ -14,7 +14,12 @@ import { bootstrapDesktopShell } from "../dist/main.js";
 const native = "data:text/javascript," + encodeURIComponent(`
   import { EventEmitter } from "node:events";
   export const app = new EventEmitter(), powerMonitor = new EventEmitter();
-  export const dialog = {}, session = {}, net = {}, BrowserWindow = {}, utilityProcess = {}, powerSaveBlocker = {};
+  export const Menu = {}, dialog = {}, shell = {}, session = {}, net = {}, BrowserWindow = {}, utilityProcess = {}, powerSaveBlocker = {};
+  export class Notification extends EventEmitter {
+    static isSupported() { return true; }
+    show() { app.note = this; }
+    close() { this.closed = true; }
+  }
   export const requestLogin = () => app.candidate;
 `);
 const hooks = registerHooks({
@@ -22,7 +27,7 @@ const hooks = registerHooks({
     return name === "electron" || name === "./login-action.js" ? { url: native, shortCircuit: true } : next(name, context);
   },
 });
-const { app, dialog, session, powerMonitor } = await import(native);
+const { app, dialog, session, powerMonitor, powerSaveBlocker } = await import(native);
 const { openAccountWindows } = await import("../dist/account-windows.js");
 hooks.deregister();
 
@@ -117,6 +122,46 @@ for (const failure of ["commit", "hydrate"]) it(`returns to signed out on B ${fa
   await f.attempt("B", "recovery", failure === "commit" ? fail : undefined);
   assert.deepEqual(f.snapshot(), ["SignedOut", null, null]);
   assert.match(f.window().webContents.getURL(), /^data:/);
+});
+
+it("cancels Chromium downloads and invalidates notices before a failed account commit", budget, async t => {
+  const f = await setup(t);
+  const profile = await f.attempt("A");
+  const win = f.window();
+  const bars: number[] = [];
+  let stops = 0, cancelled = 0, focused = 0;
+  powerSaveBlocker.start = () => 1;
+  powerSaveBlocker.stop = () => stops++;
+  Object.assign(win, {
+    isFocused: () => false, isMinimized: () => false, focus: () => focused++,
+    setProgressBar: (value: number) => bars.push(value),
+  });
+  const currentURL = win.webContents.getURL;
+  win.webContents.getURL = () => "https://open-design.ai/studio/";
+  function download() {
+    const item = Object.assign(new EventEmitter(), {
+      getURL: () => "blob:https://open-design.ai/id", getInitiatorOrigin: () => "https://open-design.ai",
+      getTotalBytes: () => 100, getReceivedBytes: () => 50, getSavePath: () => import.meta.filename,
+      isPaused: () => false, cancel: () => cancelled++,
+    });
+    profile.emit("will-download", { preventDefault: () => assert.fail() }, item, win.webContents);
+    return item;
+  }
+  download().emit("done", {}, "completed");
+  const note = app.note;
+  const active = download();
+  win.webContents.getURL = currentURL;
+  let atCommit;
+  await f.attempt("B", "recovery", async () => {
+    atCommit = [bars.at(-1), stops, cancelled, note.closed];
+    active.emit("done", {}, "completed");
+    throw Error("storage unavailable");
+  });
+  assert.deepEqual(atCommit, [-1, 2, 1, true]);
+  assert.equal(app.note, note);
+  note.emit("click");
+  assert.equal(focused, 0);
+  assert.deepEqual(f.snapshot(), ["SignedOut", null, null]);
 });
 
 it("allows B to inherit the guest partition after A fails to commit", budget, async t => {

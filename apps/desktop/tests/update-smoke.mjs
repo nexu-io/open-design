@@ -1,0 +1,239 @@
+// Real Electron, Chromium profile, reducer and WAL. Substitute the OS installer and dialog choices.
+import { app, BrowserWindow, dialog } from "electron";
+import { EventEmitter } from "node:events";
+import { readdirSync } from "node:fs";
+import { setTimeout as delay } from "node:timers/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import assert from "node:assert/strict";
+import { bootstrapDesktopShell } from "../dist/main.js";
+import { configureDesktopPaths } from "../dist/startup.js";
+import { attachQuit, requestRestart } from "../dist/quit.js";
+import { attachUpdater, checkForUpdate } from "../dist/updater.js";
+import { loopback } from "./update-source.mjs";
+
+let root, profile;
+try {
+  const base = process.env.OD_SMOKE_ROOT;
+  assert.ok(base);
+  assert.equal(app.getPath("userData"), base);
+  root = configureDesktopPaths(app);
+  assert.equal(root, join(base, "unified-v1"));
+  profile = join(root, "profile");
+  assert.equal(app.getPath("userData"), profile);
+  assert.equal(app.getPath("sessionData"), profile);
+} catch {
+  console.error("Update smoke profile setup failed");
+  app.exit(1);
+}
+const marker = join(root, "installed");
+const old = "1.0.0-beta.9", next = "1.0.0-beta.10";
+const draft = { draftId: "editor", revision: 1, payloadJson: '"saved text"', updatedAtMs: 1234 };
+app.whenReady().then(async () => {
+  const runtime = bootstrapDesktopShell(root);
+  if (process.argv.includes("--restart")) {
+    assert.equal(await readFile(marker, "utf8"), next);
+    assert.deepEqual(runtime.shellStore.getDraft("editor"), draft);
+    console.log("PASS restart", next, "SQLite draft restored");
+    runtime.shutdown();
+    return app.exit(0);
+  }
+  const win = new BrowserWindow({ show: false });
+  const child = new EventEmitter();
+  let stopped = false, disposed = false, installed = false, prompts = 0, decisions = 0;
+  Object.assign(child, { pid: 2147483647, kill() { stopped = true; child.emit("exit"); } });
+  runtime.appScope.addCleanup(() => { disposed = true; });
+  let feedbackDisposals = 0, relaunches = 0;
+  app.relaunch = () => { relaunches++; };
+  app.once("quit", () => {
+    assert.equal(feedbackDisposals, 1);
+    assert.equal(relaunches, 0);
+  });
+  const resumed = Promise.withResolvers();
+  const quit = attachQuit(win, runtime, {
+    closing: false, children: new Set([child]), disposeFeedback() { feedbackDisposals++; },
+  }, { async settle() {}, resume: resumed.resolve });
+  const mode = process.argv.at(-1);
+  if (mode === "--interleaved") {
+    const install = async () => { installed = true; };
+    const view = win.webContents;
+    await view.loadURL("data:text/html,<textarea></textarea>");
+    await view.executeJavaScript("document.querySelector('textarea').focus()");
+    await view.insertText("unsent");
+    dialog.showMessageBoxSync = () => { prompts++; return 0; };
+    requestRestart(win);
+    assert.equal(await quit(install), false, "an update cannot override a pending restart");
+    await resumed.promise;
+    assert.equal(prompts, 1);
+    const pending = quit(install);
+    requestRestart(win);
+    assert.equal(await pending, false);
+    assert.equal(prompts, 2);
+    assert.equal(runtime.getState().quit.phase, "Idle");
+    const close = win.close;
+    win.close = () => { throw Error("close failed"); };
+    assert.equal(await quit(install), false);
+    win.close = close;
+    const exit = app.quit;
+    app.quit = () => { throw Error("quit failed"); };
+    requestRestart(win);
+    app.quit = exit;
+    await view.executeJavaScript("document.querySelector('textarea').value = ''");
+    app.once("quit", () => {
+      assert.equal(runtime.getState().quit.reason, "user-quit");
+      assert.equal(installed, false);
+      assert.equal(prompts, 2);
+      console.log("PASS --interleaved veto and exceptions leave ordinary quit free of both actions");
+    });
+    return win.close();
+  }
+  if (mode === "--timeout") {
+    // The last synchronous allow precedes the deadline. Its ACK microtask
+    // lands exactly on the deadline, so the reducer rejects that consent.
+    const view = win.webContents;
+    const url = view.getURL.bind(view);
+    view.getURL = () => {
+      view.getURL = url;
+      const deadline = runtime.getState().quit.consentDeadlineMs;
+      const now = performance.now.bind(performance);
+      const offset = deadline - now();
+      let first = true;
+      performance.now = () => {
+        if (first) { first = false; return deadline - 1; }
+        performance.now = () => now() + offset;
+        return deadline;
+      };
+      return "";
+    };
+    const pending = quit(async () => { installed = true; });
+    requestRestart(win);
+    assert.equal(await pending, false);
+    assert.equal(runtime.getState().quit.phase, "Idle");
+    app.once("quit", () => {
+      assert.equal(runtime.getState().quit.reason, "user-quit");
+      assert.equal(installed, false);
+      console.log("PASS --timeout releases install request before ordinary quit");
+    });
+    return win.close();
+  }
+  const listeners = win.listenerCount("ready-to-show");
+  attachUpdater(win, runtime, quit);
+  assert.equal(win.listenerCount("ready-to-show"), listeners);
+  const view = win.webContents;
+  await view.loadURL("data:text/html,<textarea></textarea>");
+  await view.executeJavaScript("document.querySelector('textarea').focus()");
+  await view.insertText("unsent text");
+  runtime.shellStore.saveDraft(draft);
+  const feed = await loopback(Buffer.from(next), next);
+  const target = { platform: "darwin", arch: process.arch, version: old };
+  if (mode === "--prepare" || mode === "--install-error") {
+    let cleaned = false, failed = false;
+    dialog.showMessageBox = async () => ({ response: 1 });
+    dialog.showErrorBox = () => { failed = true; };
+    await view.executeJavaScript("document.querySelector('textarea').value = ''");
+    app.once("quit", () => {
+      assert.ok(cleaned);
+      assert.equal(failed, mode === "--install-error");
+      assert.ok(!readdirSync(root).some(name => name.startsWith("od-update-")));
+      console.log("PASS", mode, "shutdown waited for cleanup");
+    });
+    await checkForUpdate(win, runtime, quit, feed.source, target, async (staged, _, team, signal) => {
+      if (mode === "--prepare") {
+        const aborted = new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
+        win.close();
+        await aborted;
+      }
+      return {
+        async install() { throw Error("install failure"); },
+        async discard() { await delay(80); await staged.dispose(); cleaned = true; },
+      };
+    });
+    return feed.close();
+  }
+  const probeFeed = await loopback(Buffer.from(next), next);
+  const messages = [];
+  dialog.showMessageBox = async (_, options) => { messages.push(options.message); return { response: 0 }; };
+  const probe = (source, manual) => checkForUpdate(win, runtime, quit, source,
+    { ...target, version: next }, assert.fail, manual);
+  const missing = { ...probeFeed.source, url: probeFeed.source.url + "missing/" };
+  await probe(missing, false);
+  assert.deepEqual(messages, []);
+  await probe(missing, true);
+  assert.match(messages.pop(), /No updates available|暂无可用更新/);
+  const wrongKey = { ...probeFeed.source, publicKeyPem: feed.source.publicKeyPem };
+  for (const [source, expected] of [[missing, /No updates available|暂无可用更新/],
+    [wrongKey, /failed|失败/], [probeFeed.source, /No updates|暂无/]]) {
+    const count = probeFeed.requests();
+    const startup = probe(source, false);
+    await probe(source, true);
+    assert.equal(probeFeed.requests(), count + 1);
+    assert.equal(messages.length, 1);
+    assert.match(messages.pop(), expected);
+    await startup;
+  }
+  console.log("PASS manual checks join startup and report the final result");
+  const before = probeFeed.requests();
+  await Promise.all([probe(probeFeed.source, true), probe(probeFeed.source, true)]);
+  assert.equal(probeFeed.requests(), before + 1);
+  probeFeed.close();
+  assert.match(messages.shift(), /Checking|正在检查/);
+  assert.match(messages.shift(), /No updates|暂无/);
+  await probe(probeFeed.source, true);
+  assert.match(messages.pop(), /failed|失败/);
+  console.log("PASS silent automatic 404, manual no update, signature and offline failures, single concurrent check");
+  const check = () => checkForUpdate(win, runtime, quit, feed.source, target, async staged => {
+    assert.equal(dirname(dirname(staged.file)), root);
+    assert.ok(!readdirSync(profile).some(name => name.startsWith("od-update-")));
+    assert.equal(await readFile(staged.file, "utf8"), next);
+    return {
+      discard: staged.dispose,
+      async install() {
+        assert.ok(win.isDestroyed() && stopped && disposed);
+        assert.equal(runtime.getState().quit.phase, "Terminated");
+        assert.equal(runtime.getState().quit.reason, "auto-update");
+        await writeFile(marker, next, { flag: "wx" });
+        await staged.dispose();
+        installed = true;
+      },
+    };
+  });
+  dialog.showMessageBox = async () => ({ response: decisions++ === 0 ? 0 : 1 });
+  dialog.showMessageBoxSync = () => { prompts++; return 0; };
+  dialog.showErrorBox = () => app.exit(1);
+  const state = runtime.getState();
+  for (const blocked of [
+    { ...runtime, getState: () => ({ ...state, boot: { ...state.boot, safeModeActive: true } }) },
+    { ...runtime, policy: { ...runtime.policy, disableAutoUpdates: true } },
+    { ...runtime, policy: { ...runtime.policy, primaryRootRevoked: true } },
+  ]) {
+    await checkForUpdate(win, blocked, quit, feed.source, target, () => assert.fail("blocked"));
+  }
+  assert.equal(feed.requests(), 0);
+  console.log("PASS safe mode and managed disable issued zero requests");
+  await check();
+  assert.equal(decisions, 1);
+  console.log("PASS staged under desktop root outside Chromium profile");
+  assert.equal(prompts, 0);
+  await check();
+  assert.equal(prompts, 1);
+  assert.equal(runtime.getState().quit.pendingUpdateInstall, false);
+  assert.equal(await view.executeJavaScript("document.querySelector('textarea').value"), "unsent text");
+  assert.ok(!installed && !stopped);
+  console.log("PASS Later and unsent veto retain editor and old version");
+  await view.executeJavaScript("document.querySelector('textarea').value = ''");
+  const checkpoint = runtime.shellStore.checkpointWal.bind(runtime.shellStore);
+  runtime.shellStore.checkpointWal = () => { throw Error("disk full"); };
+  await check();
+  assert.equal(prompts, 2);
+  assert.equal(runtime.getState().quit.phase, "Idle");
+  assert.ok(!installed && !stopped && !win.isDestroyed());
+  console.log("PASS WAL failure cancels installation");
+  runtime.shellStore.checkpointWal = checkpoint;
+  win.once("close", () => requestRestart(win));
+  app.once("quit", () => {
+    assert.ok(installed);
+    console.log("PASS Electron", process.versions.electron, old, "->", next, "after stop and disposal");
+  });
+  await check();
+  feed.close();
+}).catch(error => { console.error(error); app.exit(1); });

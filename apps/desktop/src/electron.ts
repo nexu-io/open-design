@@ -1,24 +1,23 @@
+import { checkBackups } from "./agent-recovery.js";
+import { hardwareAccelerationEnabled, preferencesMenu } from "./preferences.js";
 import { openAccountWindows } from "./account-windows.js";
 import { appId, internalName, displayName } from "./next-identity.js";
 import { attachLinks } from "./deep-links.js";
-import { armStartup } from "./startup.js";
+import { armStartup, configureDesktopPaths } from "./startup.js";
 import { supportMenu } from "./support-menu.js";
-import { app, BrowserWindow } from "electron";
-import { join } from "node:path";
-import { mkdirSync } from "node:fs";
+import { attachLocalAgents } from "./agent-connect.js";
+import { app, BrowserWindow, dialog, shell } from "electron";
 import { fireAndLog, sanitizeProcessArgv } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell, loadDistributionManifest } from "./main.js";
 import { installMenu } from "./menu.js";
 import { attachWindowChrome, windowChromeOptions } from "./window-chrome.js";
-import { attachStudio } from "./studio.js";
+import { attachStudio, installStudioPermissions } from "./studio.js";
+import { attachContextMenu, configureSpelling } from "./context-menu.js";
+import { createWindowState } from "./window-state.js";
 
 const { protocols } = loadDistributionManifest();
-const root = join(app.getPath("userData"), "unified-v1");
-const profileDir = join(root, "profile");
-mkdirSync(profileDir, { recursive: true });
-app.setPath("userData", profileDir);
-if (app.isReady()) throw Error("Session setup ran after ready");
-app.setPath("sessionData", profileDir);
+const root = configureDesktopPaths(app);
+configureSpelling();
 const args = sanitizeProcessArgv(process.argv, protocols);
 if (app.isPackaged && args.rejectedFlags.length) {
   app.exit(1);
@@ -33,6 +32,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
   const testBuild = app.name === internalName;
   const links = attachLinks(args.deepLinks, testBuild);
   const startup = armStartup(root, app.getVersion());
+  const attachWindowState = createWindowState(root);
   const runtime = bootstrapDesktopShell(root, undefined, { startup, route: links.route });
   // Multiple failed child processes still represent a single failed launch.
   let crashedBeforeGui = false;
@@ -47,26 +47,47 @@ if (app.isPackaged && args.rejectedFlags.length) {
   app.once("quit", (_, code) => {
     if (code === 0 && !crashedBeforeGui && !runtime.getState().boot.guiReady) startup.restore();
   });
+  let recovery = checkBackups(root);
   const safeMode = runtime.getState().boot.safeModeActive;
   app.setAppUserModelId(testBuild ? appId : runtime.manifest.appId);
-  if (safeMode || runtime.policy.disableHardwareAcceleration) app.disableHardwareAcceleration();
-  fireAndLog(app.whenReady().then(() => openAccountWindows(root, runtime, (profile, login) => {
-    profile.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
-    profile.setPermissionCheckHandler(() => false);
+  const forcedOff = safeMode || runtime.policy.disableHardwareAcceleration;
+  if (forcedOff || !hardwareAccelerationEnabled()) app.disableHardwareAcceleration();
+  fireAndLog(app.whenReady().then(() => openAccountWindows(root, runtime, (profile, login, ready) => {
     const win = new BrowserWindow({
+      minWidth: 480, minHeight: 480,
       ...windowChromeOptions(process.platform),
       show: false, width: 1200, height: 800, title: testBuild ? displayName : runtime.manifest.productName,
       webPreferences: {
         session: profile, sandbox: true, contextIsolation: true, nodeIntegration: false,
-        navigateOnDragDrop: false,
+        navigateOnDragDrop: false, spellcheck: process.platform === "darwin",
       },
     });
+    installStudioPermissions(win.webContents);
+    attachWindowState(win);
     attachWindowChrome(win, process.platform);
     win.webContents.on("render-process-gone", (_, details) => {
       if (details.reason !== "clean-exit") recordStartupCrash();
     });
     const zh = app.getLocale().startsWith("zh");
-    installMenu(login, zh, supportMenu(win, zh, runtime));
+    if (recovery) win.once("show", () => {
+      const notice = recovery;
+      if (!notice) return;
+      recovery = undefined;
+      const reveal = process.platform === "darwin" ? zh ? "在访达中显示" : "Show in Finder" :
+        zh ? "显示文件夹" : "Show folder";
+      void dialog.showMessageBox(win, {
+        message: zh ? "上次操作留下了本机 Agent 配置备份" : "Local agent backups remain from an earlier operation",
+        detail: (zh ? "备份可能含有密钥。请核对后手动删除不再需要的备份。" :
+          "Backups may contain secrets. Review them and manually delete any you no longer need.") + "\n" + notice.directory,
+        buttons: [zh ? "关闭" : "Close", reveal], defaultId: 0, cancelId: 0, noLink: true,
+      }).then(({ response }) => {
+        if (response === 1) shell.showItemInFolder(notice.directory);
+        notice.acknowledge();
+      }).catch(() => {});
+    });
+    attachContextMenu(win, zh, runtime.manifest.storageOrigins);
+    installMenu(win, login, zh, [...supportMenu(win, zh, runtime), ...attachLocalAgents(win, zh, runtime, ready)],
+      ready, [preferencesMenu(win, zh, forcedOff)]);
     const open = attachStudio(win, zh, login, safeMode);
     win.once("ready-to-show", () => {
       // A recovery page can paint after the original renderer has crashed.

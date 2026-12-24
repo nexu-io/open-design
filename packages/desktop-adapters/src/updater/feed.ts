@@ -1,0 +1,156 @@
+import { createHash, createPublicKey } from "node:crypto";
+import { mkdtemp, open, readdir, rm, rmdir, statfs, unlink } from "node:fs/promises";
+import { get as httpGet, type IncomingMessage } from "node:http";
+import { get as httpsGet } from "node:https";
+import { join } from "node:path";
+import { verifySignedEnvelope } from "@open-design/desktop-core";
+import { z } from "zod";
+
+export const updateFeedUrl = "https://github.com/nexu-io/open-design/releases/download/desktop-next-updates/";
+
+const release = z.strictObject({
+  product: z.literal("opendesign-next-test"),
+  platform: z.enum(["darwin", "win32"]),
+  arch: z.enum(["arm64", "x64"]),
+  version: z.string().max(48),
+  size: z.int().positive().max(1024 ** 3),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/),
+  notBeforeMs: z.int().nonnegative(),
+  notAfterMs: z.int().positive(),
+});
+export interface UpdateRelease extends UpdateTarget {
+  readonly product: "opendesign-next-test";
+  readonly size: number;
+  readonly sha256: string;
+  readonly notBeforeMs: number;
+  readonly notAfterMs: number;
+}
+export interface UpdateSource {
+  readonly url: string;
+  readonly publicKeyPem: string;
+}
+export interface UpdateTarget {
+  readonly platform: "darwin" | "win32";
+  readonly arch: "arm64" | "x64";
+  readonly version: string;
+}
+
+// Only the release pipeline's bounded beta versions are eligible.
+export function isUpdateVersion(version: string): boolean {
+  return /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})-beta\.(0|[1-9]\d{0,5})$/.test(version);
+}
+
+function parts(version: string): number[] {
+  if (!isUpdateVersion(version)) throw Error("Invalid beta version");
+  return version.split(/\.|-beta\./).map(Number);
+}
+
+export function checkReleaseTime(item: UpdateRelease): void {
+  const now = Date.now();
+  if (item.notBeforeMs > now || item.notAfterMs <= now ||
+      item.notAfterMs - item.notBeforeMs > 14 * 86400000) throw Error("Invalid release window");
+}
+
+async function receive(
+  kind: "manifest" | "package", url: URL, limit: number, signal: AbortSignal,
+  write: (chunk: Uint8Array) => Promise<void>,
+): Promise<number | undefined> {
+  const request = (url: URL) => new Promise<IncomingMessage>((resolve, reject) => {
+    const get = url.protocol === "https:" ? httpsGet : httpGet;
+    get(url, { signal, agent: false, rejectUnauthorized: true }, resolve).on("error", reject);
+  });
+  let response = await request(url);
+  if (response.statusCode === 302 && url.href.startsWith(updateFeedUrl)) {
+    response.destroy();
+    const location = response.headers.location;
+    // Check raw authority too, since URL normalizes an explicit :443 away.
+    if (!location?.startsWith("https://release-assets.githubusercontent.com/")) throw Error("Invalid asset redirect");
+    const asset = new URL(location);
+    if (asset.hash) throw Error("Invalid asset redirect");
+    // Fresh request with the original deadline. Never forward headers or follow a second hop.
+    response = await request(asset);
+  }
+  if (response.statusCode !== 200) {
+    response.destroy();
+    if (kind === "manifest" && response.statusCode === 404) return;
+    throw Error("Update unavailable");
+  }
+  let total = 0;
+  for await (const chunk of response) {
+    total += chunk.byteLength;
+    if (total > limit) throw Error("Oversized update");
+    await write(chunk);
+  }
+  return total;
+}
+
+// Only reclaim the exact download layout. Never recursively sweep a user
+// directory or an adjacent Mac rollback bundle, which may be the only copy.
+export async function cleanUpdateStaging(parent: string): Promise<void> {
+  for (const entry of await readdir(parent, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !/^od-update-[A-Za-z0-9]{6}$/.test(entry.name)) continue;
+    const dir = join(parent, entry.name);
+    try {
+      const files = await readdir(dir, { withFileTypes: true });
+      if (files.length === 1 && files[0]!.isFile() && /^[a-f0-9]{64}\.(zip|exe)$/.test(files[0]!.name)) {
+        await unlink(join(dir, files[0]!.name));
+      }
+      await rmdir(dir);
+    } catch { /* Locked by a helper, or contains unrelated data. */ }
+  }
+}
+
+export async function stageUpdate(
+  source: UpdateSource, target: UpdateTarget, parent: string, abort: AbortSignal,
+  admit: (item: UpdateRelease) => boolean,
+): Promise<{ item: UpdateRelease; file: string; dispose(): Promise<void> } | undefined> {
+  if (!source.url || !source.publicKeyPem) return;
+  const url = new URL(source.url);
+  if ((source.url !== updateFeedUrl && !(url.protocol === "http:" && url.hostname === "127.0.0.1")) ||
+      url.username || url.password || url.search || url.hash || !url.pathname.endsWith("/") ||
+      !source.publicKeyPem.startsWith("-----BEGIN PUBLIC KEY-----") ||
+      createPublicKey(source.publicKeyPem).asymmetricKeyType !== "ed25519") throw Error("Invalid update source");
+  const current = parts(target.version);
+  const signal = AbortSignal.any([abort, AbortSignal.timeout(600000)]);
+  const chunks: Uint8Array[] = [];
+  const name = target.platform + "-" + target.arch;
+  const manifestSize = await receive("manifest", new URL(name + ".json", url), 16384,
+    AbortSignal.any([signal, AbortSignal.timeout(15000)]), async chunk => { chunks.push(chunk); });
+  if (manifestSize === undefined) return;
+  const envelope = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  if (!verifySignedEnvelope(envelope, source.publicKeyPem, "generic") || envelope.keyId !== "primary") {
+    throw Error("Invalid release signature");
+  }
+  const item = release.parse(envelope.payload);
+  checkReleaseTime(item);
+  if (item.arch !== target.arch || item.platform !== target.platform ||
+      (item.platform === "win32" && item.arch !== "x64")) throw Error("Wrong update target");
+  const next = parts(item.version);
+  const index = next.findIndex((n, i) => n !== current[i]);
+  if (index < 0 || next[index]! < current[index]! || !admit(item)) return;
+  // Match the local rehearsal's reserve for expansion and storage checkpoints.
+  const space = await statfs(parent);
+  if (space.bavail * space.bsize < Math.max(600 * 1024 ** 2, item.size * 3)) throw Error("Insufficient update space");
+  const dir = await mkdtemp(join(parent, "od-update-"));
+  const dispose = (): Promise<void> => rm(dir, { recursive: true, force: true });
+  try {
+    const filename = item.sha256 + (item.platform === "darwin" ? ".zip" : ".exe");
+    const file = join(dir, filename);
+    const handle = await open(file, "wx", 0o600);
+    try {
+      const hash = createHash("sha256");
+      const length = await receive("package", new URL(filename, url), item.size, signal, async chunk => {
+        hash.update(chunk);
+        await handle.writeFile(chunk);
+      });
+      if (length !== item.size || hash.digest("hex") !== item.sha256) throw Error("Invalid update bytes");
+      await handle.sync();
+    } finally { await handle.close(); }
+    signal.throwIfAborted();
+    checkReleaseTime(item);
+    return { item, file, dispose };
+  } catch (error) {
+    await dispose();
+    throw error;
+  }
+}

@@ -21,7 +21,7 @@ export interface DemoSandboxReport {
   readonly distributionId: string;
   readonly appId: string;
   readonly policyDigest: string;
-  readonly hostInfoOk: boolean;
+  readonly hostInfoDenied: boolean;
   readonly legacyContractVersion: string;
   readonly legacyOfflineExportOk: boolean;
   readonly sqliteJournalMode: string;
@@ -71,14 +71,14 @@ export async function runDemoSandbox(): Promise<DemoSandboxReport> {
         edgePrivilegeHeader: "studio-v1",
         accountId: null,
         workspaceId: null,
-        isDrainingAccount: false,
+        sessionPhase: runtime.getState().session.phase,
+        safeMode: runtime.getState().boot.safeModeActive,
+        isPrivilegedView: false,
+        isMainFrame: true,
         rawInput: {},
         monotonicNowMs: Math.round(performance.now()),
       },
-      {
-        privilegedDocuments: runtime.policy.privilegedDocuments,
-        effectivePolicyDigest: runtime.policy.effectivePolicyDigest,
-      },
+      runtime.policy,
     );
 
     const handoffPath = fileURLToPath(
@@ -91,7 +91,7 @@ export async function runDemoSandbox(): Promise<DemoSandboxReport> {
       distributionId: runtime.manifest.distributionId,
       appId: runtime.manifest.appId,
       policyDigest: runtime.policy.effectivePolicyDigest,
-      hostInfoOk: response.ok,
+      hostInfoDenied: !response.ok && response.error.code === "FORBIDDEN",
       legacyContractVersion: handoff.legacyVersion,
       legacyOfflineExportOk,
       sqliteJournalMode: runtime.shellStore.openReport.journalMode,

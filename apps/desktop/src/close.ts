@@ -21,6 +21,9 @@ const observe = `(() => {
 
 const now = (): number => Math.round(performance.now());
 const registered = new WeakSet<Electron.WebContents>();
+// Aborting consent does not cancel Chromium's 204 navigation. Let it drain
+// before a subsequent close or account switch tests the loading state.
+const probing = new WeakMap<Electron.WebContents, { url: string; loading: Promise<void> }>();
 type Decision = "cancel" | "allow" | "discard";
 
 export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000, signal?: AbortSignal): Promise<Decision> {
@@ -31,7 +34,7 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
     function veto(): void { vetoed = true; }
     const probe = "od-close://local/" + view.id + "/" + deadline;
     function navigation(event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>): void {
-      if (event.url !== probe) cancel();
+      if (event.url !== probe && event.url !== probing.get(view)?.url) cancel();
     }
     function finish(decision: "cancel" | "allow" | "discard"): void {
       if (settled) return;
@@ -51,7 +54,6 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
     const timer = setTimeout(confirmClose, Math.max(0, deadline - now()));
     signal?.addEventListener("abort", cancel, { once: true });
     view.on("did-start-navigation", navigation);
-    view.once("will-prevent-unload", veto);
     view.once("render-process-gone", confirmClose);
     function confirmClose(): void {
       if (settled || win.isDestroyed()) return;
@@ -63,12 +65,15 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
         choice = dialog.showMessageBoxSync(win, {
           type: "none", defaultId: 0, cancelId: 0,
           message: zh ? "可能还有未发送的内容或未保存的更改，离开后会丢失。仍要离开吗？" : "Leaving will discard any unsent text or unsaved changes. Leave anyway?",
-          buttons: zh ? ["取消", "放弃更改并关闭"] : ["Cancel", "Discard and close"],
+          buttons: zh ? ["取消", "放弃更改并离开"] : ["Cancel", "Discard and leave"],
         });
       } catch { return cancel(); }
       finish(choice === 1 ? "discard" : "cancel");
     }
     async function decide(): Promise<void> {
+      const previous = probing.get(view);
+      if (previous) await previous.loading;
+      if (settled || win.isDestroyed()) return;
       if (view.isCrashed() || view.isLoadingMainFrame()) return confirmClose();
       // No editor exists while the initial partition is being prepared.
       if (!view.getURL()) return finish("allow");
@@ -90,7 +95,10 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
       const decision = Promise.all(frames.map(frame => run(frame, "window.closeDecision")));
       // Both a veto and the no-content response can reject loadURL. Neither
       // outcome by itself grants permission to discard the current document.
-      void view.loadURL(probe).catch(() => undefined);
+      view.once("will-prevent-unload", veto);
+      const loading = view.loadURL(probe).catch(() => undefined);
+      probing.set(view, { url: probe, loading });
+      void loading.then(() => { if (probing.get(view)?.loading === loading) probing.delete(view); });
       const allowed: unknown = await decision;
       if (settled || win.isDestroyed()) return;
       const current = view.mainFrame.framesInSubtree;
@@ -108,6 +116,7 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
 
 export function guardClose(
   win: BrowserWindow, runtime: DesktopShellRuntime, onConsent: (until: number) => void, onCancel?: () => void,
+  updating?: () => boolean,
 ): void {
   const view = win.webContents;
   trackEdits(view);
@@ -117,18 +126,22 @@ export function guardClose(
     if (win.isDestroyed() || runtime.getState().quit.phase === "Terminated") return;
     event.preventDefault();
     if (pending || runtime.getState().quit.phase !== "Idle") return;
+    const reason = updating?.() ? "auto-update" : "user-quit";
     const effects = runtime.dispatch({
-      type: "QUIT_REQUESTED", reason: "user-quit", webContentsIds: [webContentsId], monotonicNowMs: now(),
+      type: "QUIT_REQUESTED", reason, webContentsIds: [webContentsId], monotonicNowMs: now(),
     });
     const prompt = effects.find(effect => effect.type === "ASK_WEBCONTENTS_BEFOREUNLOAD");
-    if (!prompt) return;
+    if (!prompt) return onCancel?.();
     const { attempt, consentDeadlineMs } = runtime.getState().quit;
     pending = true;
     void confirmLeave(win, consentDeadlineMs ?? now()).then(decision => {
       pending = false;
       const started = now();
       const quit = runtime.getState().quit;
-      if (quit.phase !== "BeforeUnload" || quit.attempt !== attempt || win.isDestroyed()) return;
+      if (quit.phase !== "BeforeUnload" || quit.attempt !== attempt || win.isDestroyed()) {
+        if (quit.phase === "Idle" && !win.isDestroyed()) onCancel?.();
+        return;
+      }
       let effects = runtime.dispatch({
         type: "WEBCONTENTS_UNLOAD_ACK", attempt, webContentsId, vetoed: decision === "cancel", monotonicNowMs: started,
       });
@@ -138,14 +151,13 @@ export function guardClose(
       if (runtime.getState().quit.phase === "BeforeUnload" &&
           quit.consentDeadlineMs !== null && started >= quit.consentDeadlineMs) {
         runtime.dispatch({ type: "BEFOREUNLOAD_TIMEOUT", attempt, monotonicNowMs: started });
-        if (decision !== "discard" || runtime.getState().quit.phase !== "Idle") return;
+        if (decision !== "discard" || runtime.getState().quit.phase !== "Idle") return onCancel?.();
         effects = runtime.dispatch({
-          type: "QUIT_REQUESTED", reason: "user-quit", webContentsIds: [], monotonicNowMs: started,
+          type: "QUIT_REQUESTED", reason, webContentsIds: [], monotonicNowMs: started,
         });
       }
-      if (runtime.getState().quit.phase === "FlushDrafts") {
-        onConsent(flushDeadline(effects, started));
-      }
+      if (runtime.getState().quit.phase !== "FlushDrafts") return onCancel?.();
+      onConsent(flushDeadline(effects, started));
     });
   }
   win.on("close", request);

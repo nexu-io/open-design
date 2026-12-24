@@ -11,7 +11,7 @@ import { bootstrapDesktopShell } from "../dist/main.js";
 // Stub only native dialogs and app events. Exercise the kernel and on-disk exports.
 const electron = "data:text/javascript," + encodeURIComponent(`
   import { EventEmitter } from "node:events";
-  export const app = new EventEmitter(), dialog = {}, net = {}, BrowserWindow = {}, session = {};
+  export const app = new EventEmitter(), dialog = {}, shell = {}, net = {}, BrowserWindow = {}, session = {};
 `);
 const hooks = registerHooks({
   resolve(name, context, next) {
@@ -128,4 +128,33 @@ it("packaged test build never attempts protocol registration even with no visibl
   t.after(() => { app.isPackaged = false; });
   fixture(t, [], false, true);
   assert.equal(attempts, 0);
+});
+
+it("only attaches startup and Help checks for packaged, bounded beta versions", async t => {
+  const { attachUpdater, manualUpdate, updateTarget } = await import("../dist/updater.js");
+  const { EventEmitter } = await import("node:events");
+  const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+  const arch = Object.getOwnPropertyDescriptor(process, "arch")!;
+  t.after(() => {
+    Object.defineProperty(process, "platform", platform);
+    Object.defineProperty(process, "arch", arch);
+    delete app.isPackaged;
+    delete app.getVersion;
+  });
+  Object.defineProperty(process, "platform", { value: "darwin" });
+  Object.defineProperty(process, "arch", { value: "arm64" });
+  app.isPackaged = true;
+  for (const version of ["1.0.0-alpha.0", "1.0.0", "1.0.0-beta.01", "1.0.0-beta.1000000", "1.0.0-beta.999"]) {
+    app.getVersion = () => version;
+    const win = new EventEmitter();
+    const enabled = version === "1.0.0-beta.999";
+    assert.equal(updateTarget()?.version, enabled ? version : undefined);
+    for (const zh of [true, false]) {
+      const entries = supportMenu(win, zh, {});
+      assert.equal(entries.some(item => /检查更新|Check for updates/.test(item.label)), enabled);
+    }
+    attachUpdater(win, {}, assert.fail);
+    assert.equal(win.listenerCount("ready-to-show"), Number(enabled));
+    assert.equal(Boolean(manualUpdate(win)), enabled);
+  }
 });
