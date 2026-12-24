@@ -77,20 +77,28 @@ export class DisposableScope implements Disposable {
     if (this.disposed) return;
     this.disposed = true;
 
+    // Mark all intersecting scopes unusable before calling any user cleanup.
+    this.controller.abort(reason);
+    const errors: unknown[] = [];
     for (const child of [...this.children]) {
-      child.dispose(reason);
+      try {
+        child.dispose(reason);
+      } catch (error) {
+        errors.push(error);
+      }
     }
     this.children.clear();
-
-    if (!this.controller.signal.aborted) {
-      this.controller.abort(reason);
-    }
 
     const toRun = [...this.cleanups].reverse();
     this.cleanups.clear();
     for (const cleanup of toRun) {
-      cleanup();
+      try {
+        cleanup();
+      } catch (error) {
+        errors.push(error);
+      }
     }
+    if (errors.length > 0) throw new AggregateError(errors, "Scope cleanup failed");
   }
 
   public [Symbol.dispose](): void {

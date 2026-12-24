@@ -46,11 +46,31 @@ export type HandleResolveResult<TMeta> =
  * Disposing AccountScope or ViewScope synchronously revokes all attached handles in <1ms.
  */
 export class ScopedHandleTable<TMeta = unknown> {
-  private readonly records = new Map<string, CoreScopedHandle<TMeta>>();
+  private readonly records = new Map<string, {
+    handle: CoreScopedHandle<TMeta>;
+    scope: DisposableScope;
+    detach: () => void;
+  }>();
 
   public issue(params: IssueCoreHandleParams<TMeta>): CoreScopedHandle<TMeta> {
     if (params.scope.isDisposed) {
       throw new Error("Cannot issue handle into a disposed scope");
+    }
+    const { opsMask, monotonicNowMs, ttlMs } = params;
+    const expiresAtMs = monotonicNowMs + ttlMs;
+    if (!Number.isFinite(monotonicNowMs) || monotonicNowMs <= 0 ||
+        !Number.isFinite(ttlMs) || ttlMs <= 0 || !Number.isFinite(expiresAtMs) || expiresAtMs <= monotonicNowMs) {
+      throw new RangeError("Invalid handle lifetime");
+    }
+    const allowed = HANDLE_OPS.READ | HANDLE_OPS.UPLOAD | HANDLE_OPS.DRAG_OUT | HANDLE_OPS.DELETE;
+    if (!Number.isInteger(opsMask) || opsMask <= 0 || (opsMask & allowed) !== opsMask) {
+      throw new RangeError("Invalid handle operations");
+    }
+    if (this.records.size >= 1024) {
+      for (const [id, entry] of this.records) {
+        if (entry.scope.isDisposed || entry.handle.expiresAtMs <= monotonicNowMs) this.revoke(id);
+      }
+      if (this.records.size >= 1024) throw new RangeError("Handle table at capacity");
     }
     const handleId = `hdl_${randomBytes(16).toString("hex")}`;
     const record: CoreScopedHandle<TMeta> = Object.freeze({
@@ -61,14 +81,14 @@ export class ScopedHandleTable<TMeta = unknown> {
       docGeneration: params.docGeneration,
       opsMask: params.opsMask,
       exportable: params.exportable,
-      expiresAtMs: params.monotonicNowMs + params.ttlMs,
+      expiresAtMs,
       meta: params.meta,
     });
 
-    this.records.set(handleId, record);
-    params.scope.addCleanup(() => {
+    const detach = params.scope.addCleanup(() => {
       this.records.delete(handleId);
     });
+    this.records.set(handleId, { handle: record, scope: params.scope, detach });
     return record;
   }
 
@@ -78,12 +98,14 @@ export class ScopedHandleTable<TMeta = unknown> {
     requiredOp: HandleOpFlag,
     monotonicNowMs: number,
   ): HandleResolveResult<TMeta> {
-    const record = this.records.get(handleId);
-    if (record === undefined) {
+    const entry = this.records.get(handleId);
+    if (entry === undefined || entry.scope.isDisposed) {
       return { ok: false, reason: "not_found" };
     }
-    if (monotonicNowMs > record.expiresAtMs) {
-      this.records.delete(handleId);
+    const record = entry.handle;
+    if (!Number.isFinite(monotonicNowMs) || monotonicNowMs <= 0) return { ok: false, reason: "expired" };
+    if (monotonicNowMs >= record.expiresAtMs) {
+      this.revoke(handleId);
       return { ok: false, reason: "expired" };
     }
     if (
@@ -94,7 +116,7 @@ export class ScopedHandleTable<TMeta = unknown> {
     ) {
       return { ok: false, reason: "binding_mismatch" };
     }
-    if ((record.opsMask & requiredOp) !== requiredOp) {
+    if (!Object.values(HANDLE_OPS).includes(requiredOp) || (record.opsMask & requiredOp) !== requiredOp) {
       return { ok: false, reason: "op_forbidden" };
     }
     if (requiredOp === HANDLE_OPS.DRAG_OUT && !record.exportable) {
@@ -104,7 +126,11 @@ export class ScopedHandleTable<TMeta = unknown> {
   }
 
   public revoke(handleId: string): boolean {
-    return this.records.delete(handleId);
+    const entry = this.records.get(handleId);
+    if (!entry) return false;
+    this.records.delete(handleId);
+    entry.detach();
+    return true;
   }
 
   public get size(): number {
