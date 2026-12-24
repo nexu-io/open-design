@@ -231,7 +231,7 @@ export class HardenedSqliteStore {
       const old = this.getOutbox(entry.outboxId);
       if (old && old.accountId !== entry.accountId) throw new Error("Outbox account mismatch");
       if (!Number.isSafeInteger(entry.rowVersion) || entry.rowVersion !== expectedRowVersion + 1 ||
-          expectedRowVersion !== (old?.rowVersion ?? 0) || (!old && entry.phase !== "EXECUTING")) {
+          expectedRowVersion !== (old?.rowVersion ?? 0)) {
         throw new StaleOutboxWriteError("Stale outbox request cannot overwrite committed progress");
       }
       if (old && old.uploadId !== null && old.uploadId !== entry.uploadId) {
