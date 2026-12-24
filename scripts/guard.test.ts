@@ -57,6 +57,7 @@ const cases: Record<string, Record<string, string>> = {
   F1: {
     "contracts/x.mts": "", "plugins/l2a-packs/code.cjs": "",
     "packages/bridge-contract/src/a.js": 'import "crypto"',
+    [core + "/worker.mjs"]: 'import "worker_threads"',
     [core + "/a.mjs"]: 'export * from "fs/promises"',
     [core + "/b.cts"]: 'require(`node:net`)',
     [core + "/c.mts"]: 'import(`fs`)',
@@ -100,6 +101,7 @@ const cases: Record<string, Record<string, string>> = {
     [shell + "/h.ts"]: 'fetch(url)',
     [shell + "/i.ts"]: 'globalThis.fetch(url)',
     [shell + "/j.ts"]: 'const options = {...process.env}',
+    [shell + "/d.real.test.ts"]: 'import fs from "fs"; t.mock.method(fs, "readFileSync")',
     [shell + "/a.real.test.mts"]: 'mock.module("fs/promises")',
     [shell + "/b.real.test.cts"]: 'vi.mock(`node:sqlite`)',
     [shell + "/c.real.test.ts"]: 't.mock.module("node:child_process")',

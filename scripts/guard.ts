@@ -1,4 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { isBuiltin } from "node:module";
 import { join, posix, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -56,7 +57,7 @@ const bands = new Map<string, number>([
   ["transfer", 2], ["updater", 2], ["legacy", 2], ["telemetry", 2], ["observability", 2],
 ]);
 const slice = /^packages\/desktop-core\/src\/reducer\/(boot|session|quit|outbox|updater)(?:\.|$)/;
-const coreIO = /^(electron|fs|sqlite|net|http|https|http2|tls|dgram|dns|child_process)(\/|$)/;
+const pureBuiltins = new Set(["crypto", "async_hooks"]);
 const appNames = new Map([["@open-design/desktop-shell", "apps/desktop"]]);
 const failures = new Map<string, GuardViolation[]>();
 
@@ -79,7 +80,7 @@ function checkEdge(file: string, spec: string) {
   if (owner.startsWith("packages/") && dest.startsWith("packages/") && dest !== owner &&
       (roots.indexOf(dest) < 0 || roots.indexOf(dest) >= roots.indexOf(owner))) return deny("Upward dependency");
   if (owner === roots[0] && !local && !/^zod(\/|$)/.test(spec)) return deny("Only zod is allowed in T0");
-  if (owner === roots[1] && coreIO.test(spec)) return deny("T1 must be free of IO");
+  if (owner === roots[1] && (/^electron(\/|$)/.test(spec) || ((isBuiltin(spec) || isBuiltin("node:" + spec)) && !pureBuiltins.has(spec)))) return deny("T1 must be free of IO");
   const fromSlice = slice.exec(file)?.[1];
   if (fromSlice && owner === dest && (!local || /\/src\/index\b/.test(target) ||
       (slice.test(target) && slice.exec(target)?.[1] !== fromSlice))) return deny("Slice dependency");
@@ -180,10 +181,10 @@ function inspect(file: string, source: ts.SourceFile) {
       if (receiver === "protocol" && method === "handle" && (!arg || (constant(arg)?.toLowerCase() ?? "https") === "https")) {
         f3("Use a literal non-HTTPS protocol");
       }
-      if (realTest && method && ["mock", "mockModule", "module"].includes(method) &&
+      if (realTest && method && ["mock", "mockModule", "module", "method"].includes(method) &&
           receiver && mockObjects.has(receiver)) {
         const target = arg && constant(arg);
-        if (!target || /^(?:node:)?(?:fs|sqlite|child_process)(?:\/|$)/.test(target)) f3("L-1: forbidden real-test mock");
+        if (method === "method" || !target || /^(?:node:)?(?:fs|sqlite|child_process)(?:\/|$)/.test(target)) f3("L-1: forbidden real-test mock");
       }
     }
     n.forEachChild(visit);
