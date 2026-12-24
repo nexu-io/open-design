@@ -35,16 +35,8 @@ concurrency:
 jobs:
   runners:
     name: Resolve runner profiles
-    # Resolve on the Nexu ARC fleet for trusted branches, but preserve the
-    # hosted bootstrap path for external forks and explicit economic mode.
-    runs-on: >-
-      ${{ ((github.event_name == 'pull_request'
-        && github.event.pull_request.head.repo.full_name != github.repository)
-        || vars.OD_CI_RUNNER_MODE == 'economic')
-        && 'ubuntu-24.04'
-        || (vars.OD_CI_RUNNER_MODE == 'blacksmith'
-          && 'blacksmith-4vcpu-ubuntu-2404'
-          || 'nexu-runners-small') }}
+    # Bootstrap on GitHub even when the repository variable is stale.
+    runs-on: ubuntu-24.04
     outputs:
       runs_on: ${{ steps.runners.outputs.runs_on }}
       decision: ${{ steps.runners.outputs.decision }}
@@ -369,7 +361,7 @@ jobs:
     needs: [plan, runners]
     if: ${{ needs.plan.outputs.daemon_count != '0' }}
     runs-on: ${{ fromJSON(needs.runners.outputs.runs_on).workspace_unit }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.daemon_matrix) }}

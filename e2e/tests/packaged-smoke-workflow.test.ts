@@ -304,7 +304,7 @@ async function runScopesPrint(eventName: string, eventPayload: unknown, changedF
   };
 }
 
-async function runRunners(mode?: string): Promise<Record<string, string>> {
+async function runRunners(mode?: string, expectWarning = false): Promise<Record<string, string>> {
   const env = { ...process.env };
   if (mode === undefined) {
     delete env.OD_CI_RUNNER_MODE;
@@ -313,10 +313,11 @@ async function runRunners(mode?: string): Promise<Record<string, string>> {
   }
   delete env.GITHUB_OUTPUT;
 
-  const { stdout } = await execFileAsync("python3", [runnersScriptPath], {
+  const { stdout, stderr } = await execFileAsync("python3", [runnersScriptPath], {
     cwd: workspaceRoot,
     env,
   });
+  expect(stderr.trim()).toBe(expectWarning ? "::warning::Unknown OD_CI_RUNNER_MODE. Using economic." : "");
   return Object.fromEntries(
     stdout
       .trim()
@@ -1853,7 +1854,7 @@ process.stdin.on("end", () => {
     })).resolves.toBe(false);
   });
 
-  it("[P2] routes trusted Linux CI through the Nexu runner fleet", async () => {
+  it("[P2] bootstraps CI on GitHub and routes workloads through resolved profiles", async () => {
     const workflow = await readFile(ciWorkflowPath, "utf8");
     const runners = sectionBetween(workflow, "  runners:", "  plan:");
     const plan = sectionBetween(workflow, "  plan:", "  static_gate:");
@@ -1866,8 +1867,7 @@ process.stdin.on("end", () => {
     const uiP0 = sectionBetween(workflow, "  ui_p0:", "  playwright_visual:");
     const visual = sectionBetween(workflow, "  playwright_visual:", "  merge_policy:");
 
-    expect(runners).toContain("|| 'nexu-runners-small'");
-    expect(runners).toContain("&& 'ubuntu-24.04'");
+    expect(runners).toContain("runs-on: ubuntu-24.04");
     expect(runners).toContain("runs_on: ${{ steps.runners.outputs.runs_on }}");
     expect(runners).toContain("decision: ${{ steps.runners.outputs.decision }}");
     expect(runners).toContain("python3 .github/scripts/runners.py");
@@ -1977,8 +1977,6 @@ process.stdin.on("end", () => {
     expect(baselineDebugArtifact).toContain("if: ${{ always() }}");
     expect(baselineDebugArtifact).toContain("e2e/ui/reports/visual-test-results");
     expect(workflow).not.toContain("needs.runners.outputs.contabo_control");
-    expect(workflow).not.toContain("needs.runners.outputs.hosted_or_blacksmith");
-    expect(workflow).not.toContain("needs.runners.outputs.blacksmith_default");
   });
 
   it.each([
@@ -2027,8 +2025,7 @@ process.stdin.on("end", () => {
 
     expect(runners).toContain("github.event_name == 'pull_request'");
     expect(runners).toContain("github.event.pull_request.head.repo.full_name != github.repository");
-    expect(runners).toContain("|| vars.OD_CI_RUNNER_MODE == 'economic'");
-    expect(runners).toContain("&& 'ubuntu-24.04'");
+    expect(runners).toContain("runs-on: ubuntu-24.04");
     expect(runners).toContain("&& 'economic'");
     expect(runners).toContain("|| vars.OD_CI_RUNNER_MODE");
   });
@@ -2219,7 +2216,7 @@ process.stdin.on("end", () => {
   it("[P2] resolves CI runner profiles by mode", async () => {
     const defaultProfiles = await runRunners();
     const defaultRunsOn = runnerRunsOn(defaultProfiles);
-    expect(runnerDecision(defaultProfiles)).toEqual({ schema_version: 1, mode: "default" });
+    expect(runnerDecision(defaultProfiles)).toEqual({ schema_version: 1, mode: "economic" });
     expect(Object.keys(defaultRunsOn).sort()).toEqual([
       "control",
       "general_medium",
@@ -2231,44 +2228,18 @@ process.stdin.on("end", () => {
       "windows_tools",
       "workspace_unit",
     ]);
-    expect(defaultRunsOn.control).toEqual(["nexu-runners-small"]);
-    expect(defaultRunsOn.general_medium).toEqual(["nexu-runners-medium"]);
-    expect(defaultRunsOn.workspace_unit).toEqual(["nexu-runners-medium"]);
-    expect(defaultRunsOn.windows_tools).toEqual(["windows-latest"]);
-    expect(defaultRunsOn.js_hot).toEqual(["nexu-runners-medium"]);
-    expect(defaultRunsOn.ui_hot).toEqual(["nexu-runners-large"]);
-    expect(defaultRunsOn.ui_p0).toEqual(["nexu-runners-medium"]);
-    expect(defaultRunsOn.ui_p0_heavy).toEqual(["nexu-runners-xlarge"]);
-    expect(defaultRunsOn.visual_hot).toEqual(["nexu-runners-large"]);
-    expect(defaultProfiles).not.toHaveProperty("contabo_control");
-    expect(defaultProfiles).not.toHaveProperty("hosted_or_blacksmith");
-    expect(defaultProfiles).not.toHaveProperty("blacksmith_default");
-
-    const performanceProfiles = await runRunners("performance");
-    const performanceRunsOn = runnerRunsOn(performanceProfiles);
-    expect(runnerDecision(performanceProfiles)).toEqual({ schema_version: 1, mode: "default" });
-    expect(performanceRunsOn.control).toEqual(["nexu-runners-small"]);
-    expect(performanceRunsOn.general_medium).toEqual(["nexu-runners-medium"]);
-    expect(performanceRunsOn.workspace_unit).toEqual(["nexu-runners-medium"]);
-    expect(performanceRunsOn.windows_tools).toEqual(["windows-latest"]);
-    expect(performanceRunsOn.js_hot).toEqual(["nexu-runners-medium"]);
-    expect(performanceRunsOn.ui_hot).toEqual(["nexu-runners-large"]);
-    expect(performanceRunsOn.ui_p0).toEqual(["nexu-runners-medium"]);
-    expect(performanceRunsOn.ui_p0_heavy).toEqual(["nexu-runners-xlarge"]);
-    expect(performanceRunsOn.visual_hot).toEqual(["nexu-runners-large"]);
-
-    const blacksmithProfiles = await runRunners("blacksmith");
-    const blacksmithRunsOn = runnerRunsOn(blacksmithProfiles);
-    expect(runnerDecision(blacksmithProfiles)).toEqual({ schema_version: 1, mode: "blacksmith" });
-    expect(blacksmithRunsOn.control).toEqual(["blacksmith-4vcpu-ubuntu-2404"]);
-    expect(blacksmithRunsOn.general_medium).toEqual(["blacksmith-4vcpu-ubuntu-2404"]);
-    expect(blacksmithRunsOn.workspace_unit).toEqual(["blacksmith-4vcpu-ubuntu-2404"]);
-    expect(blacksmithRunsOn.windows_tools).toEqual(["windows-latest"]);
-    expect(blacksmithRunsOn.js_hot).toEqual(["blacksmith-4vcpu-ubuntu-2404"]);
-    expect(blacksmithRunsOn.ui_hot).toEqual(["blacksmith-8vcpu-ubuntu-2404"]);
-    expect(blacksmithRunsOn.ui_p0).toEqual(["blacksmith-8vcpu-ubuntu-2404"]);
-    expect(blacksmithRunsOn.ui_p0_heavy).toEqual(["blacksmith-8vcpu-ubuntu-2404"]);
-    expect(blacksmithRunsOn.visual_hot).toEqual(["blacksmith-8vcpu-ubuntu-2404"]);
+    const nexuProfiles = await runRunners("nexu");
+    const nexuRunsOn = runnerRunsOn(nexuProfiles);
+    expect(runnerDecision(nexuProfiles)).toEqual({ schema_version: 1, mode: "nexu" });
+    expect(nexuRunsOn.control).toEqual(["nexu-runners-small"]);
+    expect(nexuRunsOn.general_medium).toEqual(["nexu-runners-medium"]);
+    expect(nexuRunsOn.workspace_unit).toEqual(["nexu-runners-medium"]);
+    expect(nexuRunsOn.windows_tools).toEqual(["windows-latest"]);
+    expect(nexuRunsOn.js_hot).toEqual(["nexu-runners-medium"]);
+    expect(nexuRunsOn.ui_hot).toEqual(["nexu-runners-large"]);
+    expect(nexuRunsOn.ui_p0).toEqual(["nexu-runners-medium"]);
+    expect(nexuRunsOn.ui_p0_heavy).toEqual(["nexu-runners-xlarge"]);
+    expect(nexuRunsOn.visual_hot).toEqual(["ubuntu-24.04"]);
 
     const economicProfiles = await runRunners("economic");
     const economicRunsOn = runnerRunsOn(economicProfiles);
@@ -2283,8 +2254,10 @@ process.stdin.on("end", () => {
     expect(economicRunsOn.ui_p0_heavy).toEqual(["ubuntu-24.04"]);
     expect(economicRunsOn.visual_hot).toEqual(["ubuntu-24.04"]);
 
-    for (const invalidMode of ["Economic", " economic "]) {
-      await expect(runRunners(invalidMode)).rejects.toThrow("unknown runner mode");
+    expect(defaultProfiles).toEqual(economicProfiles);
+    expect(await runRunners("")).toEqual(economicProfiles);
+    for (const mode of ["default", "performance", "retired", "Nexu", " nexu "]) {
+      expect(await runRunners(mode, true)).toEqual(economicProfiles);
     }
   });
 
