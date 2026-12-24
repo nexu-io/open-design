@@ -17,10 +17,19 @@ export function checkKernelInvariants(
 ): readonly InvariantViolation[] {
   const violations: InvariantViolation[] = [];
 
+  if ((input.type === "WEBCONTENTS_UNLOAD_ACK" || input.type === "QUIT_STAGE_COMPLETE" ||
+       input.type === "BEFOREUNLOAD_TIMEOUT" || input.type === "QUIT_FLUSH_FAILED") &&
+      input.attempt !== prev.quit.attempt) {
+    if (next.quit !== prev.quit || effects.length > 0) {
+      violations.push({ code: "INV_1_STALE_QUIT", message: "Stale callback changed shutdown" });
+    }
+  }
+
   // INV-1: Zero veto override — a webContents beforeunload veto MUST unconditionally abort quit & update install.
   if (
     prev.quit.phase === "BeforeUnload" &&
     input.type === "WEBCONTENTS_UNLOAD_ACK" &&
+    input.attempt === prev.quit.attempt &&
     input.vetoed &&
     prev.quit.pendingWebContentsIds.includes(input.webContentsId)
   ) {
@@ -36,6 +45,88 @@ export function checkKernelInvariants(
         message: "QUIT_AND_INSTALL emitted despite beforeunload veto",
       });
     }
+  }
+
+  const now = Math.max(prev.lastMonotonicMs, input.monotonicNowMs);
+  const tightening = input.type === "QUIT_REQUESTED" && input.reason === "os-session-end" &&
+    prev.quit.osDeadlineMs === null && (prev.quit.phase === "FlushDrafts" ||
+      prev.quit.phase === "DrainIo" || prev.quit.phase === "StopProcesses");
+  if (tightening && (next.quit.osDeadlineMs !== now + 3_000 ||
+      effects.length !== 1 || effects[0]?.type !== "TIGHTEN_QUIT_DEADLINE" ||
+      effects[0].deadlineMs !== now + 1_000 || effects[0].phase !== prev.quit.phase ||
+      effects[0].attempt !== prev.quit.attempt || effects[0].ordering !== "concurrent")) {
+    violations.push({ code: "INV_1_OS_TAKEOVER", message: "OS takeover did not cap the in-flight stage" });
+  }
+  for (const effect of effects) {
+    if (effect.type === "DRAIN_IO" || effect.type === "STOP_PROCESSES" ||
+        effect.type === "ASK_WEBCONTENTS_BEFOREUNLOAD" || effect.type === "QUIT_AND_INSTALL" ||
+        (effect.type === "FLUSH_SQLITE" && input.type !== "ACCOUNT_SWITCH")) {
+      if (effect.attempt !== next.quit.attempt) {
+        violations.push({ code: "INV_1_UNTAGGED_EFFECT", message: "Quit effect lacks the active attempt" });
+      }
+      if ("budgetMs" in effect && next.quit.osDeadlineMs !== null &&
+          effect.budgetMs > Math.max(0, Math.min(1_000, next.quit.osDeadlineMs - now))) {
+        violations.push({ code: "INV_1_OS_BUDGET", message: "Stage exceeds the OS shutdown deadline" });
+      }
+    }
+  }
+
+  if (input.type === "QUIT_REQUESTED" && prev.quit.phase !== "Idle" &&
+      !(prev.quit.phase === "BeforeUnload" && input.reason === "os-session-end") &&
+      (next.quit.phase !== prev.quit.phase || next.quit.reason !== prev.quit.reason ||
+       next.quit.pendingUpdateInstall !== prev.quit.pendingUpdateInstall ||
+       next.quit.attempt !== prev.quit.attempt || (!tightening &&
+        (effects.length > 0 || next.quit.osDeadlineMs !== prev.quit.osDeadlineMs)))) {
+    violations.push({
+      code: "INV_1_QUIT_REENTERED",
+      message: "Repeated quit changed the active shutdown or repeated its effects",
+    });
+  }
+  if (prev.quit.phase === "StopProcesses" && input.type === "QUIT_STAGE_COMPLETE" &&
+      input.attempt === prev.quit.attempt &&
+      input.stage === "stop-processes" &&
+      (next.quit.phase !== "Terminated" || effects.length !== 1 ||
+       effects[0]?.type !== "QUIT_AND_INSTALL" || effects[0].installUpdate !== prev.quit.pendingUpdateInstall)) {
+    violations.push({
+      code: "INV_1_INSTALL_DECISION_LOST",
+      message: "Final shutdown must honor the accepted install decision exactly once",
+    });
+  }
+
+  if (((input.type === "BEFOREUNLOAD_TIMEOUT" && prev.quit.phase === "BeforeUnload") ||
+       (input.type === "QUIT_FLUSH_FAILED" && prev.quit.phase === "FlushDrafts")) &&
+      input.attempt === prev.quit.attempt &&
+      (next.quit.phase !== "Idle" || next.quit.pendingUpdateInstall || effects.length > 0)) {
+    violations.push({
+      code: "INV_1_UNSAFE_QUIT",
+      message: "Shutdown continued without consent or a successful flush",
+    });
+  }
+
+  if ((prev.quit.phase === "FlushDrafts" || prev.quit.phase === "DrainIo" ||
+       prev.quit.phase === "StopProcesses") &&
+      (input.type === "ACCOUNT_SWITCH" || input.type === "DEEPLINK" ||
+       input.type === "SESSION_DRAIN_COMPLETE" || input.type === "SESSION_HYDRATED" ||
+       input.type === "POWER_RESUMED" || input.type === "UPDATE_FEED_SEEN" ||
+       (input.type === "OUTBOX_EVENT" && input.event.kind === "START")) &&
+      (effects.length > 0 || next.session !== prev.session || next.outbox !== prev.outbox ||
+       next.updater !== prev.updater || next.clockSkewDetected !== prev.clockSkewDetected)) {
+    violations.push({ code: "INV_1_WORK_DURING_QUIT", message: "New work started after quit consent" });
+  }
+
+  const starting = input.type === "QUIT_REQUESTED" && (prev.quit.phase === "Idle" ||
+    (prev.quit.phase === "BeforeUnload" && input.reason === "os-session-end"));
+  const cancelling = input.type === "WEBCONTENTS_UNLOAD_ACK" && input.attempt === prev.quit.attempt &&
+    prev.quit.phase === "BeforeUnload" && prev.quit.pendingWebContentsIds.includes(input.webContentsId) &&
+    input.vetoed || (input.type === "BEFOREUNLOAD_TIMEOUT" && prev.quit.phase === "BeforeUnload" ||
+      input.type === "QUIT_FLUSH_FAILED" && prev.quit.phase === "FlushDrafts") &&
+    input.attempt === prev.quit.attempt;
+  const expectedInstall = starting ? input.reason === "auto-update" :
+    !cancelling && prev.quit.pendingUpdateInstall;
+  if (next.quit.pendingUpdateInstall !== expectedInstall ||
+      effects.some((effect) => effect.type === "QUIT_AND_INSTALL" &&
+        (effect.installUpdate !== expectedInstall || next.quit.phase !== "Terminated"))) {
+    violations.push({ code: "INV_1_INSTALL_INTENT", message: "Installation intent changed during shutdown" });
   }
 
   // INV-2: Zero cross-account visibility & no new account-scoped work started during Draining.
@@ -71,6 +162,18 @@ export function checkKernelInvariants(
         code: "INV_3_FLUSHED_DRAFT_REGRESSED",
         message: `Committed draft ${draftKey} regressed from rev ${String(prevRev)} to ${String(nextRev)}`,
       });
+    }
+  }
+
+  if (prev.quit.phase === "Terminated" && (next !== prev || effects.length > 0)) {
+    violations.push({ code: "INV_1_AFTER_TERMINATION", message: "Terminated kernel accepted work" });
+  }
+
+  if (input.type === "OUTBOX_EVENT") {
+    const entry = next.outbox.entries[input.outboxId];
+    if (entry && entry !== prev.outbox.entries[input.outboxId] &&
+        !effects.some((e) => e.type === "PERSIST_OUTBOX" && e.entry === entry && e.outboxId === input.outboxId)) {
+      violations.push({ code: "INV_4_MISSING_PERSIST", message: "Outbox transition lacks a durable write" });
     }
   }
 
@@ -121,17 +224,7 @@ export function checkKernelInvariants(
     }
   }
 
-  // INV-7: Dual-window Cohort auto-brake MUST trip whenever sample & threshold breach.
-  const c30 = next.updater.immediateCohort30m;
-  const c72 = next.updater.onQuitCohort72h;
-  const shouldTrip30 = c30.installStarted >= 100 && c30.bootVerified / c30.installStarted < 0.97;
-  const shouldTrip72 = c72.installStarted >= 200 && c72.bootVerified / c72.installStarted < 0.96;
-  if ((shouldTrip30 || shouldTrip72) && !next.updater.autoBrakeTripped) {
-    violations.push({
-      code: "INV_7_COHORT_BRAKE_NOT_TRIPPED",
-      message: "Dual-window Cohort-Completion threshold breached without tripping auto-brake",
-    });
-  }
+  // INV-7 now runs on release-wide samples in scripts/release-brake.test.ts.
 
   // INV-8: SafeMode suppresses update feeds and starting new outbox jobs.
   if (prev.boot.safeModeActive && input.type === "UPDATE_FEED_SEEN" && effects.length > 0) {
