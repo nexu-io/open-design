@@ -41,7 +41,7 @@
     "@open-design/sidecar-proto": "workspace:*",
     "@xterm/addon-fit": "0.10.0",
     "@xterm/xterm": "5.5.0",
-    "dompurify": "3.4.2",
+    "dompurify": "3.5.0",
     "htmlparser2": "10.1.0",
     "jspdf": "4.2.1",
     "lexical": "0.36.2",
