@@ -100,6 +100,7 @@ export function coordinateKernel(
     case "WEBCONTENTS_UNLOAD_ACK":
     case "BEFOREUNLOAD_TIMEOUT":
     case "QUIT_FLUSH_FAILED":
+    case "QUIT_AGENT_CLEANUP":
     case "QUIT_STAGE_COMPLETE": {
       const [quit, effects] = reduceQuitSlice(
         state.quit, { ...input, monotonicNowMs: nextMonotonicMs }, state.session.activeAccountId,

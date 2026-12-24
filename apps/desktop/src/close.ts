@@ -116,7 +116,7 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
 
 export function guardClose(
   win: BrowserWindow, runtime: DesktopShellRuntime, onConsent: (until: number) => void, onCancel?: () => void,
-  updating?: () => boolean,
+  update?: { requested(): boolean; idle(): boolean },
 ): void {
   const view = win.webContents;
   trackEdits(view);
@@ -126,7 +126,7 @@ export function guardClose(
     if (win.isDestroyed() || runtime.getState().quit.phase === "Terminated") return;
     event.preventDefault();
     if (pending || runtime.getState().quit.phase !== "Idle") return;
-    const reason = updating?.() ? "auto-update" : "user-quit";
+    const reason = update?.requested() ? "auto-update" : "user-quit";
     const effects = runtime.dispatch({
       type: "QUIT_REQUESTED", reason, webContentsIds: [webContentsId], monotonicNowMs: now(),
     });
@@ -142,16 +142,18 @@ export function guardClose(
         if (quit.phase === "Idle" && !win.isDestroyed()) onCancel?.();
         return;
       }
+      const vetoed = decision === "cancel" || (reason === "auto-update" && !update?.idle());
       let effects = runtime.dispatch({
-        type: "WEBCONTENTS_UNLOAD_ACK", attempt, webContentsId, vetoed: decision === "cancel", monotonicNowMs: started,
+        type: "WEBCONTENTS_UNLOAD_ACK", attempt, webContentsId, vetoed, monotonicNowMs: started,
       });
-      if (decision === "cancel") return onCancel?.();
+      if (vetoed) return onCancel?.();
       // The renderer deadline cannot expire a human decision. Retire the old
       // attempt and start a fresh flush only after explicit discard.
       if (runtime.getState().quit.phase === "BeforeUnload" &&
           quit.consentDeadlineMs !== null && started >= quit.consentDeadlineMs) {
         runtime.dispatch({ type: "BEFOREUNLOAD_TIMEOUT", attempt, monotonicNowMs: started });
         if (decision !== "discard" || runtime.getState().quit.phase !== "Idle") return onCancel?.();
+        if (reason === "auto-update" && !update?.idle()) return onCancel?.();
         effects = runtime.dispatch({
           type: "QUIT_REQUESTED", reason, webContentsIds: [], monotonicNowMs: started,
         });

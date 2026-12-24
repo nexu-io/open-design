@@ -1,4 +1,6 @@
-import { drainAgentChanges, stopAgentCleanup } from "./agent-change.js";
+import { canRestartForUpdate } from "@open-design/desktop-core";
+import { connectingAgent } from "./agent-connect.js";
+import { drainAgentChanges, hasAgentChanges, stopAgentCleanup } from "./agent-change.js";
 import { drainUpdates } from "./updater.js";
 import { guardClose } from "./close.js";
 import { completeStage, flushDeadline, flushStore } from "./shutdown.js";
@@ -105,7 +107,26 @@ export function attachQuit(
     intent = "restart";
     try { app.quit(); } catch { resume(); }
   });
-  guardClose(win, runtime, until => { flushUntil = until; begin(false); }, resume, () => typeof intent === "object");
+  function idleForUpdate(): boolean {
+    try {
+      if (canRestartForUpdate({
+        direct: downloads.directCount, children: downloads.children.size, saving: downloads.pending !== undefined,
+        connecting: connectingAgent(), changing: hasAgentChanges(),
+      })) return true;
+    } catch { /* Unknown activity must keep the window open. */ }
+    try {
+      if (downloads.offerInterruptedDownload?.()) return false;
+    } catch { /* Fall back to the generic notice. */ }
+    const message = app.getLocale().startsWith("zh")
+      ? "更新已暂停，暂时无法确认下载和 Agent 操作均已结束。请等操作完成后，在「帮助」中再次检查更新。"
+      : "Update paused. Downloads or agent operations may still be running. Once they finish, check for updates again in Help.";
+    try { fireAndLog(dialog.showMessageBox(win, { message }), "update_busy"); }
+    catch { /* A failed notice must still veto the close. */ }
+    return false;
+  }
+  guardClose(win, runtime, until => { flushUntil = until; begin(false); }, resume, {
+    requested: () => typeof intent === "object", idle: idleForUpdate,
+  });
 
   function begin(system: boolean, discard = false): void {
     if (getState().quit.phase === "Terminated") return;
@@ -197,9 +218,10 @@ export function attachQuit(
     const stop = completeStage(runtime, attempt, "drain-io").find(effect => effect.type === "STOP_PROCESSES");
     const stopUntil = now() + (stop?.budgetMs ?? 0);
     if (!await within(stopping, stop?.budgetMs ?? 0)) ok = false;
-    // CLI cleanup runs alongside the other children. Spend only the remaining
-    // stop budget and never veto a restart or install on a recovery timeout.
-    if (fast || !await within(drainAgentChanges(), stopUntil - now())) stopAgentCleanup();
+    // An ordinary quit can leave a recovery backup. Never install over unfinished cleanup.
+    const settled = !fast && await within(drainAgentChanges(), stopUntil - now());
+    if (!settled) stopAgentCleanup();
+    dispatch({ type: "QUIT_AGENT_CLEANUP", attempt, settled, monotonicNowMs: now() });
     const install = completeStage(runtime, attempt, "stop-processes")
       .some(effect => effect.type === "QUIT_AND_INSTALL" && effect.installUpdate && effect.attempt === attempt);
     runtime.appScope.dispose("shell_shutdown");
@@ -234,7 +256,7 @@ export function attachQuit(
   }
 
   return install => new Promise(resolve => {
-    if (!canRequest()) return resolve(false);
+    if (!canRequest() || !idleForUpdate()) return resolve(false);
     intent = { install, finish: resolve };
     try { win.close(); } catch { resume(); }
   });

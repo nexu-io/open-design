@@ -221,3 +221,23 @@ it("checks stale vetoes separately from current vetoes and cancels multi-window 
   assert.equal(timedOut.quit.phase, "Idle");
   assert.equal(timedOut.quit.pendingUpdateInstall, false);
 });
+
+for (const settled of [false, true]) {
+  it(`requires agent cleanup before installing (settled=${settled})`, () => {
+    const s = simulation();
+    s.step(request);
+    s.step(ack);
+    const cleanup = { type: "QUIT_AGENT_CLEANUP", attempt: 1, settled, monotonicNowMs: 5 } as const;
+    s.step(cleanup);
+    assert.ok(s.quit.pendingUpdateInstall);
+    for (const stage of ["flush-drafts", "drain-io"] as const) {
+      s.step({ type: "QUIT_STAGE_COMPLETE", stage, attempt: 1, monotonicNowMs: 6 });
+    }
+    s.step({ ...cleanup, attempt: 0, settled: false });
+    assert.ok(s.quit.pendingUpdateInstall);
+    s.step(cleanup);
+    s.step({ ...cleanup, settled: true });
+    assert.equal(s.quit.pendingUpdateInstall, settled);
+    assert.deepEqual(s.finish(1), [settled]);
+  });
+}
