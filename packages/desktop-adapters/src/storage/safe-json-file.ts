@@ -29,6 +29,7 @@ export interface SafeJsonFileOptions<T> {
   readonly schema: z.ZodType<T>;
   readonly currentReaderVersion: number;
   readonly currentWriterVersion: number;
+  readonly lockTimeoutMs?: number;
   readonly maxRenameAttempts?: number | undefined;
 }
 
@@ -197,7 +198,7 @@ export class SafeJsonFile<T> {
 
     return withFileLock(
       resolveJsonLockPath(this.opts.filePath),
-      DEFAULT_JSON_LOCK_TIMEOUT_MS,
+      this.opts.lockTimeoutMs ?? DEFAULT_JSON_LOCK_TIMEOUT_MS,
       () => {
         const existingHeader = this.readExistingHeader();
         const effectiveMinReader =
@@ -283,7 +284,7 @@ export class SafeJsonFile<T> {
 
     return withFileLock(
       resolveJsonLockPath(this.opts.filePath),
-      DEFAULT_JSON_LOCK_TIMEOUT_MS,
+      this.opts.lockTimeoutMs ?? DEFAULT_JSON_LOCK_TIMEOUT_MS,
       () => {
         const existing = this.read();
         if (existing !== null) {

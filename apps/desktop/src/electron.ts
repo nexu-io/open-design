@@ -11,6 +11,7 @@ import { bootstrapDesktopShell, loadDistributionManifest } from "./main.js";
 import { installMenu } from "./menu.js";
 import { attachWindowChrome, windowChromeOptions } from "./window-chrome.js";
 import { attachStudio } from "./studio.js";
+import { createWindowState } from "./window-state.js";
 
 const { protocols } = loadDistributionManifest();
 const root = join(app.getPath("userData"), "unified-v1");
@@ -33,6 +34,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
   const testBuild = app.name === internalName;
   const links = attachLinks(args.deepLinks, testBuild);
   const startup = armStartup(root, app.getVersion());
+  const attachWindowState = createWindowState(root);
   const runtime = bootstrapDesktopShell(root, undefined, { startup, route: links.route });
   // Multiple failed child processes still represent a single failed launch.
   let crashedBeforeGui = false;
@@ -61,6 +63,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
         navigateOnDragDrop: false,
       },
     });
+    attachWindowState(win);
     attachWindowChrome(win, process.platform);
     win.webContents.on("render-process-gone", (_, details) => {
       if (details.reason !== "clean-exit") recordStartupCrash();
