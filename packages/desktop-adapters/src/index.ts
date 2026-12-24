@@ -62,3 +62,4 @@ export { loadLegacyHandoffContract } from "./legacy/index.js";
 export type { LegacyHandoffContractSummary } from "./legacy/index.js";
 
 export { TelemetryGate } from "./telemetry/index.js";
+export { exportDiagnosticBundle } from "./telemetry/diagnostics.js";
