@@ -9,7 +9,7 @@ import {
   coordinateKernel,
   createInitialKernelState,
   evaluatePolicyCore,
-  type KernelState,
+  type KernelState, type KernelInput, type KernelEffect,
   type PolicySnapshot,
 } from "@open-design/desktop-core";
 import { HardenedSqliteStore, initializeDesktopDataLayout } from "@open-design/desktop-adapters";
@@ -22,6 +22,7 @@ export interface DesktopShellRuntime {
   readonly appScope: DisposableScope;
   readonly transport: CapabilityIpcTransport;
   readonly shellStore: HardenedSqliteStore;
+  dispatch(input: KernelInput): readonly KernelEffect[];
   getState(): Readonly<KernelState>;
   shutdown(reason?: "user-quit" | "os-session-end"): void;
 }
@@ -63,11 +64,8 @@ export function bootstrapDesktopShell(dataRootDir: string): DesktopShellRuntime 
   transport.register(createHostInfoCapability(manifest, () => state.boot.safeModeActive));
 
   return {
-    manifest,
-    policy,
-    appScope,
-    transport,
-    shellStore,
+    manifest, policy, appScope, transport, shellStore,
+    dispatch(input) { const [next, effects] = coordinateKernel(state, input); state = next; return effects; },
     getState: () => state,
     shutdown(reason: "user-quit" | "os-session-end" = "user-quit") {
       [state] = coordinateKernel(state, { type: "QUIT_REQUESTED", reason, webContentsIds: [], monotonicNowMs: Math.round(performance.now()) });

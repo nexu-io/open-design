@@ -1,8 +1,10 @@
 // Run with Electron after building. No account or external requests.
-import { app, session } from "electron";
+import { app, session, utilityProcess } from "electron";
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createServer } from "node:http";
+import { fileURLToPath } from "node:url";
 import { once } from "node:events";
 
 const root = process.env.OD_SMOKE_ROOT;
@@ -37,6 +39,33 @@ app.once("browser-window-created", (_, win) => {
       await profile.cookies.set({ url, name: "fixture", value: "persist", expirationDate: Date.now()/1000 + 300 });
     } else {
       assert.equal((await profile.cookies.get({ url, name: "fixture" }))[0]?.value, "persist");
+    }
+    if (first) {
+      const { stopChild } = await import("../dist/quit.js");
+      const options = { env: {}, session: session.fromPartition("transfer") };
+      const fork = path => utilityProcess.fork(fileURLToPath(new URL(path, import.meta.url)), [], options);
+      const stubborn = fork("ignore-term.mjs");
+      await once(stubborn, "message");
+      await stopChild(stubborn, 100);
+      console.log("PASS utility exit after ignored SIGTERM");
+      const server = createServer((req, res) => {
+        assert.equal(req.headers.cookie, undefined);
+        res.setHeader("Set-Cookie", "unexpected=1");
+        res.end("test download");
+      });
+      server.listen(0, "127.0.0.1");
+      await once(server, "listening");
+      const url = "http://127.0.0.1:" + server.address().port + "/";
+      await options.session.cookies.set({ url, name: "fixture", value: "private" });
+      const path = join(root, "fixture-download");
+      rmSync(path, { force: true });
+      const transfer = fork("../dist/download-worker.js");
+      transfer.once("spawn", () => transfer.postMessage({ url, path }));
+      assert.deepEqual(await once(transfer, "exit"), [0]);
+      server.close();
+      assert.equal(readFileSync(path, "utf8"), "test download");
+      assert.equal((await options.session.cookies.get({ url, name: "unexpected" })).length, 0);
+      console.log("PASS isolated download");
     }
     console.log("PASS", process.versions.electron, first ? "launch" : "restart", "offline recovery and navigation policy");
     win.close();

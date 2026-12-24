@@ -1,3 +1,5 @@
+import { attachDownloads } from "./downloads.js";
+import { attachQuit } from "./quit.js";
 import { app, BrowserWindow, session } from "electron";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
@@ -53,11 +55,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
       win.focus();
       open(true);
     };
-    app.on("window-all-closed", () => app.quit());
-    app.once("will-quit", () => {
-      profile.flushStorageData();
-      runtime.shutdown();
-    });
+    attachQuit(win, runtime, attachDownloads(win, runtime.manifest.storageOrigins));
     open();
     if (pending) onReturn();
   }).catch(() => app.exit(1)), "startup");
