@@ -20,7 +20,13 @@ type ZipEntry = {
   isDirectory: boolean;
 };
 
-type ImportedFile = { path: string; body: Buffer };
+type ImportedFile = { rawPath: string; targetPath: string; body: Buffer };
+
+const WINDOWS_INVALID_CHARS = /[<>:"|?*]/g;
+const EXTERNAL_REF_SCHEME = /^(?:https?|data|mailto|tel|javascript|blob|ftp|file|about):/i;
+const HTML_ATTR_REF = /\b(src|href|poster|data)=(["'])([^"']+)\2/gi;
+const CSS_URL_REF = /url\(\s*(["']?)([^"')]+)\1\s*\)/gi;
+const CSS_IMPORT_REF = /(@import\s+)(["'])([^"']+)\2/gi;
 
 export async function importClaudeDesignZip(zipPath: string, projectDir: string) {
   const zip = await readFile(zipPath);
@@ -31,9 +37,9 @@ export async function importClaudeDesignZip(zipPath: string, projectDir: string)
   for (const entry of entries) {
     if (entry.isDirectory) continue;
     if (files.length >= MAX_FILES) throw new Error('zip contains too many files');
-    const relPath = sanitizeZipPath(entry.name);
+    const rawPath = sanitizeZipPath(entry.name);
     if (entry.uncompressedSize > MAX_FILE_BYTES) {
-      throw new Error(`zip file too large: ${relPath}`);
+      throw new Error(`zip file too large: ${rawPath}`);
     }
 
     // Decode first; the central directory's uncompressedSize is unreliable for
@@ -42,20 +48,28 @@ export async function importClaudeDesignZip(zipPath: string, projectDir: string)
     // are authoritative.
     const body = readEntryBody(zip, entry);
     if (body.length > MAX_FILE_BYTES) {
-      throw new Error(`zip file too large: ${relPath}`);
+      throw new Error(`zip file too large: ${rawPath}`);
     }
     if (entry.uncompressedSize > 0 && body.length !== entry.uncompressedSize) {
-      throw new Error(`zip entry size mismatch: ${relPath}`);
+      throw new Error(`zip entry size mismatch: ${rawPath}`);
     }
     totalBytes += body.length;
     if (totalBytes > MAX_TOTAL_BYTES) throw new Error('zip is too large');
 
-    files.push({ path: relPath, body: normalizeImportedClaudeDesignFile(relPath, body) });
+    const targetPath = process.platform === 'win32'
+      ? sanitizeWindowsPath(rawPath)
+      : rawPath;
+    files.push({
+      rawPath,
+      targetPath,
+      body: normalizeImportedClaudeDesignFile(targetPath, body),
+    });
   }
 
   if (files.length === 0) throw new Error('zip contains no files');
-  const entryFile = chooseEntryFile(files.map((f) => f.path));
-  if (!entryFile) throw new Error('zip does not contain an HTML file');
+  if (!chooseEntryFile(files.map((f) => f.targetPath))) {
+    throw new Error('zip does not contain an HTML file');
+  }
 
   const dirCreates = new Map<string, Promise<string | undefined>>();
   const ensureDir = (dir: string) => {
@@ -68,16 +82,178 @@ export async function importClaudeDesignZip(zipPath: string, projectDir: string)
   };
 
   await mkdir(projectDir, { recursive: true });
-  await Promise.all(files.map(async (f) => {
-    const target = safeJoin(projectDir, f.path);
-    await ensureDir(path.dirname(target));
-    await writeFile(target, f.body);
-  }));
+
+  // Write entries that already match their destination name before sanitized
+  // entries so a sanitized name never displaces a real file of the same name.
+  const orderedFiles = [...files].sort((a, b) => {
+    const aSanitized = a.rawPath !== a.targetPath ? 1 : 0;
+    const bSanitized = b.rawPath !== b.targetPath ? 1 : 0;
+    return aSanitized - bSanitized;
+  });
+
+  const written: Array<{ rawPath: string; writtenPath: string; target: string; body: Buffer }> = [];
+  const writtenPaths = new Set<string>();
+  const renames = new Map<string, string>();
+
+  for (const f of orderedFiles) {
+    const result = await writeFileWithoutOverwrite(projectDir, f.targetPath, f.body, ensureDir);
+    writtenPaths.add(result.relPath);
+    if (f.rawPath !== result.relPath && !writtenPaths.has(f.rawPath)) {
+      renames.set(f.rawPath, result.relPath);
+    }
+    written.push({
+      rawPath: f.rawPath,
+      writtenPath: result.relPath,
+      target: result.target,
+      body: f.body,
+    });
+  }
+
+  if (renames.size > 0) {
+    for (const file of written) {
+      const rewritten = rewriteRenamedReferences(file.rawPath, file.writtenPath, file.body, renames);
+      if (rewritten !== file.body) {
+        await writeFile(file.target, rewritten);
+      }
+    }
+  }
+
+  const finalFiles = written.map((f) => f.writtenPath);
+  const entryFile = chooseEntryFile(finalFiles);
+  if (!entryFile) throw new Error('zip does not contain an HTML file');
 
   return {
     entryFile,
-    files: files.map((f) => f.path),
+    files: finalFiles,
   };
+}
+
+function sanitizeWindowsPath(relPath: string): string {
+  return relPath
+    .split('/')
+    .map((segment) => segment.replace(WINDOWS_INVALID_CHARS, '_'))
+    .join('/');
+}
+
+function buildCollisionCandidate(relPath: string, attempt: number): string {
+  if (attempt === 0) return relPath;
+  const dir = path.posix.dirname(relPath);
+  const base = path.posix.basename(relPath);
+  const ext = path.posix.extname(base);
+  const stem = ext ? base.slice(0, -ext.length) : base;
+  const candidateBase = `${stem}-${attempt + 1}${ext}`;
+  return dir === '.' ? candidateBase : `${dir}/${candidateBase}`;
+}
+
+async function writeFileWithoutOverwrite(
+  projectDir: string,
+  preferredPath: string,
+  body: Buffer,
+  ensureDir: (dir: string) => Promise<string | undefined>,
+): Promise<{ relPath: string; target: string }> {
+  const maxAttempts = MAX_FILES + 1000;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const candidate = buildCollisionCandidate(preferredPath, attempt);
+    const target = safeJoin(projectDir, candidate);
+    await ensureDir(path.dirname(target));
+    try {
+      await writeFile(target, body, { flag: 'wx' });
+      return { relPath: candidate, target };
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException | undefined)?.code === 'EEXIST') {
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw new Error(`could not find a free file name for: ${preferredPath}`);
+}
+
+function rewriteRenamedReferences(
+  fromRawFile: string,
+  fromWrittenFile: string,
+  body: Buffer,
+  renames: Map<string, string>,
+): Buffer {
+  const isHtml = /\.html?$/i.test(fromRawFile);
+  const isCss = /\.css$/i.test(fromRawFile);
+  if (!isHtml && !isCss) return body;
+
+  const source = body.toString('utf8');
+  let result = source;
+  if (isHtml) {
+    result = result.replace(
+      HTML_ATTR_REF,
+      (match, attr: string, quote: string, ref: string) => {
+        const next = rewriteSingleRef(ref, fromRawFile, fromWrittenFile, renames);
+        return next === ref ? match : `${attr}=${quote}${next}${quote}`;
+      },
+    );
+  }
+  result = result.replace(
+    CSS_URL_REF,
+    (match, quote: string, ref: string) => {
+      const next = rewriteSingleRef(ref, fromRawFile, fromWrittenFile, renames);
+      return next === ref ? match : `url(${quote}${next}${quote})`;
+    },
+  );
+  if (isCss) {
+    result = result.replace(
+      CSS_IMPORT_REF,
+      (match, prefix: string, quote: string, ref: string) => {
+        const next = rewriteSingleRef(ref, fromRawFile, fromWrittenFile, renames);
+        return next === ref ? match : `${prefix}${quote}${next}${quote}`;
+      },
+    );
+  }
+  return result === source ? body : Buffer.from(result, 'utf8');
+}
+
+function rewriteSingleRef(
+  rawRef: string,
+  fromRawFile: string,
+  fromWrittenFile: string,
+  renames: Map<string, string>,
+): string {
+  const trimmed = rawRef.trim();
+  if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('//')) {
+    return rawRef;
+  }
+  if (EXTERNAL_REF_SCHEME.test(trimmed)) return rawRef;
+
+  const queryIndex = trimmed.indexOf('?');
+  const hashIndex = trimmed.indexOf('#');
+  let splitIndex = -1;
+  if (queryIndex !== -1 && hashIndex !== -1) splitIndex = Math.min(queryIndex, hashIndex);
+  else if (queryIndex !== -1) splitIndex = queryIndex;
+  else if (hashIndex !== -1) splitIndex = hashIndex;
+
+  const pathPart = splitIndex === -1 ? trimmed : trimmed.slice(0, splitIndex);
+  const suffix = splitIndex === -1 ? '' : trimmed.slice(splitIndex);
+  if (!pathPart || pathPart.startsWith('/')) return rawRef;
+
+  let decoded = pathPart;
+  const hasPercentEncoding = pathPart.includes('%');
+  if (hasPercentEncoding) {
+    try {
+      decoded = decodeURIComponent(pathPart);
+    } catch {
+      return rawRef;
+    }
+  }
+
+  const rawDir = path.posix.dirname(fromRawFile);
+  const writtenDir = path.posix.dirname(fromWrittenFile);
+  const resolved = path.posix.normalize(path.posix.join(rawDir, decoded.replace(/\\/g, '/')));
+  const renamed = renames.get(resolved);
+  if (!renamed) return rawRef;
+
+  let nextRelPath = path.posix.relative(writtenDir, renamed);
+  if (pathPart.startsWith('./') && !nextRelPath.startsWith('../') && !nextRelPath.startsWith('./')) {
+    nextRelPath = `./${nextRelPath}`;
+  }
+  const encodedNext = hasPercentEncoding ? encodeURI(nextRelPath) : nextRelPath;
+  return `${encodedNext}${suffix}`;
 }
 
 function normalizeImportedClaudeDesignFile(relPath: string, body: Buffer): Buffer {
