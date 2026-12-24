@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { coordinateKernel } from "../dist/reducer/coordinate-kernel.js";
 import { it } from "node:test";
 import {
-  checkKernelInvariants, coordinateKernel, createInitialKernelState, reduceOutboxSlice,
+  checkKernelInvariants, createInitialKernelState, reduceOutboxSlice,
   type KernelInput, type OutboxTransition,
 } from "@open-design/desktop-core";
 

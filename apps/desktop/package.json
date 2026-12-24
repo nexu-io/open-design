@@ -3,6 +3,10 @@
   "version": "1.0.0-alpha.0",
   "private": true,
   "type": "module",
+  "main": "dist/electron.js",
+  "scripts": {
+    "start": "tsc -b && electron ."
+  },
   "exports": {
     ".": {
       "types": "./dist/main.d.ts",
@@ -15,5 +19,8 @@
     "@open-design/desktop-adapters": "workspace:*",
     "@open-design/desktop-core": "workspace:*",
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "electron": "46.0.0-beta.7"
   }
 }

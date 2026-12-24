@@ -1,16 +1,14 @@
+import { resumeBindingRecovery, runAccountEffect, type AccountEffect, type LookupBinding } from "./account-effects.js";
+import { shutdownLocal, type FlushResult } from "./shutdown.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import {
-  DistributionManifestSchema,
-  type DistributionManifest,
-} from "@open-design/bridge-contract";
+import { DistributionManifestSchema, type DistributionManifest } from "@open-design/bridge-contract";
 import {
   DisposableScope,
-  coordinateKernel,
+  dispatchKernel,
   createInitialKernelState,
   evaluatePolicyCore,
-  type KernelState,
-  type PolicySnapshot,
+  type KernelState, type KernelInput, type KernelEffect, type PolicySnapshot,
 } from "@open-design/desktop-core";
 import { HardenedSqliteStore, initializeDesktopDataLayout } from "@open-design/desktop-adapters";
 import { createHostInfoCapability } from "./capabilities.js";
@@ -22,8 +20,10 @@ export interface DesktopShellRuntime {
   readonly appScope: DisposableScope;
   readonly transport: CapabilityIpcTransport;
   readonly shellStore: HardenedSqliteStore;
+  dispatch(input: KernelInput): readonly KernelEffect[];
+  runAccountEffect(effect: AccountEffect): Promise<readonly KernelEffect[]>;
   getState(): Readonly<KernelState>;
-  shutdown(reason?: "user-quit" | "os-session-end"): void;
+  shutdown(reason?: "user-quit" | "os-session-end"): FlushResult | undefined;
 }
 
 export function loadDistributionManifest(): DistributionManifest {
@@ -31,7 +31,7 @@ export function loadDistributionManifest(): DistributionManifest {
   return DistributionManifestSchema.parse(JSON.parse(readFileSync(manifestPath, "utf8")));
 }
 
-export function bootstrapDesktopShell(dataRootDir: string): DesktopShellRuntime {
+export function bootstrapDesktopShell(dataRootDir: string, lookupBinding?: LookupBinding): DesktopShellRuntime {
   const manifest = loadDistributionManifest();
   const appScope = new DisposableScope("app", manifest.distributionId);
   const { paths } = initializeDesktopDataLayout(dataRootDir, 1, 1);
@@ -51,7 +51,7 @@ export function bootstrapDesktopShell(dataRootDir: string): DesktopShellRuntime 
   });
 
   let state = createInitialKernelState({ shellVersion: manifest.minReleaseVersion });
-  [state] = coordinateKernel(state, {
+  [state] = dispatchKernel(state, {
     type: "BOOT_PRE_READY",
     shellVersion: manifest.minReleaseVersion,
     gpuFingerprintHash: "gpu_default",
@@ -62,17 +62,18 @@ export function bootstrapDesktopShell(dataRootDir: string): DesktopShellRuntime 
   const transport = new CapabilityIpcTransport();
   transport.register(createHostInfoCapability(manifest, () => state.boot.safeModeActive));
 
-  return {
-    manifest,
-    policy,
-    appScope,
-    transport,
-    shellStore,
-    getState: () => state,
-    shutdown(reason: "user-quit" | "os-session-end" = "user-quit") {
-      [state] = coordinateKernel(state, { type: "QUIT_REQUESTED", reason, webContentsIds: [], monotonicNowMs: Math.round(performance.now()) });
-      shellStore.checkpointWal();
-      appScope.dispose("shell_shutdown");
+  const runtime: DesktopShellRuntime = {
+    manifest, policy, appScope, transport, shellStore,
+    dispatch(input) {
+      const { deferredCompletion } = state;
+      const [next, effects] = dispatchKernel(state, input);
+      state = next;
+      resumeBindingRecovery(runtime, deferredCompletion, lookupBinding);
+      return effects;
     },
+    runAccountEffect(effect) { return runAccountEffect(runtime, effect, next => { state = next; }, lookupBinding); },
+    getState: () => state,
+    shutdown(reason = "user-quit") { return shutdownLocal(runtime, reason); },
   };
+  return runtime;
 }

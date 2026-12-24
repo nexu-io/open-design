@@ -25,3 +25,13 @@ describe("@open-design/desktop-shell", () => {
     assert.equal(report.sqliteJournalMode, "wal");
   });
 });
+
+it("keeps unsupported native actions out of the menu", () => {
+  const source = readFileSync(new URL("../src/menu.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /checkLocalUpdate|exportDiagnosticBundle|od-update-fixture/);
+});
+
+it("never stages updates in the browser profile", () => {
+  const source = readFileSync(new URL("../src/menu.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /stagingDir: app.getPath\("userData"\)/);
+});

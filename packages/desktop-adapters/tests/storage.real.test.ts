@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync, symlinkSync, unlinkSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { coordinateKernel, createInitialKernelState } from "@open-design/desktop-core";
+import { dispatchKernel, createInitialKernelState } from "@open-design/desktop-core";
 import {
   HardenedSqliteStore,
   IncompatibleSqliteSchemaError,
@@ -59,16 +59,16 @@ describe("@open-design/desktop-adapters (real OS disk + node:sqlite, zero mocks)
       assert.equal(store.queryPragma("trusted_schema"), "0");
       assert.equal(store.queryPragma("busy_timeout"), "5000");
 
-      // Real L2 Effect Conformance: drive coordinateKernel -> executeStorageEffects -> real SQLite readback.
+      // Real L2 Effect Conformance: drive dispatchKernel -> executeStorageEffects -> real SQLite readback.
       let state = createInitialKernelState();
-      [state] = coordinateKernel(state, {
+      [state] = dispatchKernel(state, {
         type: "ACCOUNT_SWITCH",
         targetAccountId: "acc_alice_1",
         monotonicNowMs: 100,
       });
-      [state] = coordinateKernel(state, { type: "SESSION_HYDRATED", hydrationId: state.session.hydrationId, outbox: store.loadOutbox("acc_alice_1"), accountId: "acc_alice_1", monotonicNowMs: 200 });
+      [state] = dispatchKernel(state, { type: "SESSION_HYDRATED", hydrationId: state.session.hydrationId, outbox: store.loadOutbox("acc_alice_1"), accountId: "acc_alice_1", monotonicNowMs: 200 });
 
-      const [, startEffects] = coordinateKernel(state, {
+      const [, startEffects] = dispatchKernel(state, {
         type: "OUTBOX_EVENT",
         outboxId: "ob_real_1",
         event: {
@@ -326,7 +326,7 @@ it("hydrates A from the reopened store before a repeated START and a late confli
   let store = HardenedSqliteStore.open(path("alice"));
   let state = createInitialKernelState();
   const step = async (input: import("@open-design/desktop-core").KernelInput) => {
-    const [next, effects] = coordinateKernel(state, input);
+    const [next, effects] = dispatchKernel(state, input);
     state = next;
     await executeStorageEffects(effects, store);
     return effects;
@@ -377,7 +377,7 @@ for (const outcome of ["BIND_OK", "BIND_409_CONFLICT"] as const) {
     let store = HardenedSqliteStore.open(path);
     let state = createInitialKernelState();
     const reduce = (input: import("@open-design/desktop-core").KernelInput) => {
-      const [next, effects] = coordinateKernel(state, input);
+      const [next, effects] = dispatchKernel(state, input);
       state = next;
       return effects;
     };
@@ -443,18 +443,18 @@ for (const replay of ["interrupt", "start"] as const) {
       store = HardenedSqliteStore.open(path);
     };
     function hydrate() {
-      const [pending, [load]] = coordinateKernel(createInitialKernelState(), {
+      const [pending, [load]] = dispatchKernel(createInitialKernelState(), {
         type: "ACCOUNT_SWITCH", targetAccountId: "alice", monotonicNowMs: 1,
       });
       assert.equal(load?.type, "HYDRATE_ACCOUNT");
-      return coordinateKernel(pending, {
+      return dispatchKernel(pending, {
         type: "SESSION_HYDRATED", accountId: "alice", hydrationId: load.hydrationId,
         outbox: store.loadOutbox("alice"), monotonicNowMs: 2,
       })[0];
     }
     let state = hydrate();
     const submit = async (event: import("@open-design/desktop-core").OutboxTransition) => {
-      const [next, effects] = coordinateKernel(state, {
+      const [next, effects] = dispatchKernel(state, {
         type: "OUTBOX_EVENT", outboxId: "job", event, monotonicNowMs: 3,
       });
       await executeStorageEffects(effects, store);

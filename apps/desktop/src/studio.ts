@@ -1,0 +1,105 @@
+import { net, BrowserWindow, session } from "electron";
+import { fireAndLog } from "@open-design/desktop-adapters";
+
+export const studio: string = "https://open-design.ai/studio/";
+
+export function isStudioSite(raw: string): boolean {
+  const url = URL.parse(raw);
+  if (!url || url.username || url.password || /%2f|%5c/i.test(url.pathname)) return false;
+  let path = url.pathname;
+  if (url.origin === new URL(studio).origin && path.startsWith("/studio/")) {
+    path = path.slice("/studio".length);
+  } else if (url.origin !== "https://apps.open-design.ai") return false;
+  try {
+    return !/^\/+auth(?:\/|$)/i.test(decodeURIComponent(path));
+  } catch { return false; }
+}
+
+function t(zh: boolean, en: string, cn: string): string {
+  return zh ? cn : en;
+}
+
+export function recoveryPage(zh: boolean): string {
+  return "data:text/html;charset=utf-8," + encodeURIComponent(`<!doctype html>
+<html lang="${zh ? "zh" : "en"}"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Open Design</title><style>
+body{margin:0;display:grid;place-items:center;height:100vh;background:#f7f8fa;color:#1d2430;font:16px system-ui,sans-serif}
+main{width:min(430px,85vw)}b{font-size:15px}h1{letter-spacing:-.04em;margin:28px 0 10px;font-size:32px}
+p{line-height:1.6;color:#576171;margin:0 0 28px}a{display:inline-block;background:#233dd4;color:white;border-radius:9px;padding:12px 22px;text-decoration:none}
+</style><main><b>Open Design</b><h1>${t(zh,"Studio is unavailable","暂时无法打开 Studio")}</h1>
+<p>${t(zh,"Check your connection and try again. Your local data is still on this device.","请检查网络连接后重试。本地数据仍保留在这台设备上。")}</p>
+<a href="${studio}">${t(zh,"Try again","重试")}</a></main></html>`);
+}
+
+export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void): () => void {
+  const view = win.webContents;
+  const recovery = recoveryPage(zh);
+  function load(url: string): void {
+    if (view.isDestroyed()) return;
+    // did-fail-load owns recovery. Never log a URL carrying authentication details.
+    fireAndLog(view.loadURL(url).catch(() => undefined), "studio");
+  }
+  function recover(): void {
+    if (view.isDestroyed() || view.getURL() === recovery) return;
+    view.session.flushStorageData();
+    load(recovery);
+  }
+  function isLogin(raw: string): boolean {
+    const url = URL.parse(raw);
+    return !!url && !url.username && !url.password && url.origin === new URL(studio).origin &&
+      /^\/studio\/auth\/login\/?$/.test(url.pathname);
+  }
+  view.on("will-navigate", e => {
+    if (!isStudioSite(e.url)) e.preventDefault();
+    if (isLogin(e.url)) login();
+  });
+  view.on("will-redirect", e => {
+    if (!e.isMainFrame || isStudioSite(e.url)) return;
+    e.preventDefault();
+    if (isLogin(e.url)) login();
+  });
+  view.setWindowOpenHandler(({ url }) => {
+    if (isLogin(url)) login();
+    else if (isStudioSite(url)) load(url);
+    return { action: "deny" };
+  });
+  view.on("did-fail-load", (_, code, _description, url, main) => {
+    if (main && code !== -3 && url !== recovery) recover();
+  });
+  view.on("did-navigate", (_, url, status) => {
+    if (status >= 400 && isStudioSite(url)) recover();
+  });
+  view.on("render-process-gone", (_, details) => {
+    if (details.reason !== "clean-exit") recover();
+  });
+  // Preserve the live editor and its pending writes during a temporary disconnect.
+  let offline: BrowserWindow | undefined;
+  let notified = false;
+  const check = setInterval(() => {
+    if (net.isOnline()) {
+      notified = false;
+      offline?.close();
+    } else if (!notified && !offline && !view.isDestroyed() && isStudioSite(view.getURL()) && !view.isLoading()) {
+      view.session.flushStorageData();
+      notified = true;
+      const panel = new BrowserWindow({
+        parent: win, width: 600, height: 400, autoHideMenuBar: true,
+        webPreferences: {
+          session: session.fromPartition("offline", { cache: false }),
+          sandbox: true, contextIsolation: true, nodeIntegration: false,
+        },
+      });
+      offline = panel;
+      panel.once("closed", () => { offline = undefined; });
+      panel.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+      panel.webContents.on("will-navigate", event => {
+        event.preventDefault();
+        if (net.isOnline()) panel.close();
+      });
+      fireAndLog(panel.loadURL(recovery), "offline");
+    }
+  }, 3000);
+  win.once("closed", () => { clearInterval(check); offline?.destroy(); });
+  return () => load(studio);
+}
