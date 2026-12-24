@@ -13,7 +13,7 @@ import { attachDownloads } from "../dist/downloads.js";
 import { changeAgent } from "../dist/agent-change.js";
 import { endpoint } from "../dist/agent-config.js";
 import { attachQuit, requestRestart } from "../dist/quit.js";
-import { attachUpdater, checkForUpdate } from "../dist/updater.js";
+import { attachUpdater, checkForUpdate, confirmRevealBackup } from "../dist/updater.js";
 import { loopback } from "./update-source.mjs";
 
 let root, profile;
@@ -123,6 +123,20 @@ app.whenReady().then(async () => {
   }
   if (mode === "--upgrade") {
     runtime.shellStore.saveDraft(draft);
+    for (const zh of [true, false]) {
+      for (const response of [0, 1]) {
+        dialog.showMessageBox = async (_, prompt) => {
+          assert.equal(prompt.cancelId, 0);
+          assert.equal(prompt.defaultId, 0);
+          assert.ok(prompt.message.includes(old));
+          assert.match(prompt.detail, zh ? /请勿直接打开/ : /Do not open/);
+          assert.equal(prompt.buttons[1], zh ? "在访达中显示" : "Show in Finder");
+          return { response };
+        };
+        assert.equal(await confirmRevealBackup(win, old, zh, new AbortController().signal), response === 1);
+      }
+    }
+    console.log("PASS recovery defaults to close, explicit Finder reveal only");
     let notices = 0, closes = 0;
     dialog.showMessageBox = async () => { notices++; return { response: 0 }; };
     win.on("close", () => { closes++; });

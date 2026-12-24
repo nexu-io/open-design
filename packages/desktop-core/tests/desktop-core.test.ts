@@ -44,7 +44,7 @@ describe("@open-design/desktop-core", () => {
       "BINDING", "SUCCEEDED", "NEEDS_RESOLUTION", "INTERRUPTED_RETRYABLE",
       "Idle", "BeforeUnload", "FlushDrafts", "DrainIo", "StopProcesses", "Terminated",
       "SignedOut", "Hydrating", "Active", "OfflineReadOnly", "Draining",
-      "BEFOREUNLOAD_TIMEOUT", "QUIT_FLUSH_FAILED",
+      "BEFOREUNLOAD_TIMEOUT", "QUIT_FLUSH_FAILED", "AGENT_SETTLED", "AGENT_TIMEOUT",
     ]) {
       const hits = summary.seedsReaching[phase] ?? 0;
       assert.ok(hits >= 100, `${phase} reached by only ${hits} seeds`);

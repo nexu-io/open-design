@@ -32,6 +32,19 @@ export function updateTarget(): UpdateTarget | undefined {
   return selectUpdateTarget(source, process.platform, process.arch, app.getVersion());
 }
 
+export async function confirmRevealBackup(
+  win: BrowserWindow, previous: string, zh: boolean, signal: AbortSignal,
+): Promise<boolean> {
+  const choice = await dialog.showMessageBox(win, {
+    signal, defaultId: 0, cancelId: 0,
+    message: (zh ? "已找到更新前的版本 " : "Previous version found: ") + previous,
+    detail: zh ? "请先备份本机数据并联系支持。旧版可能无法读取新版草稿，请勿直接打开。" :
+      "Back up your local data and contact support. Do not open the previous app directly. It may not read newer drafts.",
+    buttons: zh ? ["关闭", "在访达中显示"] : ["Close", "Show in Finder"],
+  });
+  return choice.response === 1;
+}
+
 export function attachUpdater(
   win: BrowserWindow, runtime: DesktopShellRuntime,
   quit: (install: () => Promise<void>) => Promise<boolean>,
@@ -102,7 +115,7 @@ export async function checkForUpdate(
     if (!available()) return;
     if (!staged) return await notice("暂无可用更新。", "No updates available.");
     prepared = await prepareInstall(staged, target, {
-      downloads, team: runtime.manifest.signing.appleTeamId, identifier: appId, execPath: process.execPath,
+      dataRoot: parent, downloads, team: runtime.manifest.signing.appleTeamId, identifier: appId, execPath: process.execPath,
       relaunch: execPath => app.relaunch({ execPath, args: [] }),
     }, abort.signal);
     if (!available()) return;

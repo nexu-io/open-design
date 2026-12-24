@@ -1,9 +1,10 @@
 import { execFile } from "node:child_process";
 import { homedir } from "node:os";
 import { access, constants, lstat, mkdtemp, open, readFile, realpath, rm, statfs } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { canUpdateInPlace } from "@open-design/desktop-core";
+import { loadRecovery, saveRecovery } from "./recovery.js";
 import { checkReleaseTime, type UpdateRelease } from "./feed.js";
 
 const run = promisify(execFile);
@@ -110,8 +111,8 @@ export async function checkMacLocation(
 }
 
 export async function prepareMacUpdate(
-  file: string, item: UpdateRelease, installed: string, current: string, team: string, identifier: string, signal?: AbortSignal,
-  downloads: string = join(homedir(), "Downloads"),
+  file: string, item: UpdateRelease, installed: string, current: string, team: string, identifier: string,
+  dataRoot: string, signal?: AbortSignal, downloads: string = join(homedir(), "Downloads"),
 ): Promise<{ recheck(): Promise<void>; install(): Promise<void>; discard(): Promise<void> }> {
   if (item.platform !== "darwin") throw Error("Unsupported install");
   signal?.throwIfAborted();
@@ -163,6 +164,12 @@ export async function prepareMacUpdate(
         await verifyBundle(candidate, item.version, item.arch, team, identifier);
         await checkIdentities();
         checkReleaseTime(item);
+        await saveRecovery(dataRoot, {
+          previous: current, next: item.version, folder: basename(folder),
+          previousInode: original.ino.toString(), nextInode: next.ino.toString(),
+        });
+        await checkIdentities();
+        checkReleaseTime(item);
         // If the helper dies after the syscall, the folder contains the old app.
         retain = true;
         try {
@@ -179,4 +186,34 @@ export async function prepareMacUpdate(
     await discard();
     throw error;
   }
+}
+
+// A record describes an attempted swap. Only the versions, signatures and
+// identities on disk can confirm which side contains the previous build.
+export async function locateUpdateBackup(host: {
+  platform: string; arch: string; version: string; execPath: string;
+  dataRoot: string; team: string; identifier: string;
+}, signal: AbortSignal): Promise<{ path: string; previous: string } | undefined> {
+  if (host.platform !== "darwin" || (host.arch !== "arm64" && host.arch !== "x64")) return;
+  try {
+    const saved = await loadRecovery(host.dataRoot);
+    if (!saved || saved.next !== host.version || saved.previous === saved.next) return;
+    const installed = resolve(host.execPath, "../../..");
+    if (basename(installed) !== "OpenDesign.app") return;
+    const folder = join(dirname(installed), saved.folder);
+    const path = join(folder, "OpenDesign.app");
+    const parent = await directory(folder);
+    const current = await directory(installed);
+    const previous = await directory(path);
+    const uid = process.getuid?.();
+    if (uid === undefined || parent.uid !== BigInt(uid) || previous.uid !== parent.uid || current.uid !== parent.uid ||
+        parent.dev !== current.dev || previous.dev !== current.dev ||
+        previous.ino.toString() !== saved.previousInode || current.ino.toString() !== saved.nextInode) return;
+    await verifyBundle(installed, saved.next, host.arch, host.team, host.identifier, signal);
+    await verifyBundle(path, saved.previous, host.arch, host.team, host.identifier, signal);
+    await checkDirectory(folder, parent);
+    await checkDirectory(installed, current);
+    await checkDirectory(path, previous);
+    return { path, previous: saved.previous };
+  } catch { return; } // Missing or unverifiable evidence must never block startup.
 }
