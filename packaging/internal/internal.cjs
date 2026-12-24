@@ -30,6 +30,7 @@ async function capture(win) {
 app.on('browser-window-created', (_event, win) => {
   win.setTitle(title);
   win.on('page-title-updated', event => event.preventDefault());
+  win.webContents.on('did-finish-load', () => win.setTitle(title));
   if (smoke) win.webContents.once('did-finish-load', () => {
     capture(win).catch(error => { console.error(error); app.exit(1); });
   });
