@@ -118,6 +118,7 @@ app.whenReady().then(async () => {
     return win.close();
   }
   if (mode === "--upgrade") {
+    runtime.shellStore.saveDraft(draft);
     let notices = 0, closes = 0;
     dialog.showMessageBox = async () => { notices++; return { response: 0 }; };
     win.on("close", () => { closes++; });
@@ -164,6 +165,7 @@ app.whenReady().then(async () => {
     assert.equal(downloads.directCount, 1);
     assert.equal(runtime.getState().quit.phase, "Idle");
     downloads.directCount = 0;
+    assert.deepEqual(runtime.shellStore.getDraft("editor"), draft);
     console.log("PASS busy and unknown activity veto before close, during consent and on late discard");
   }
   const listeners = win.listenerCount("ready-to-show");
@@ -173,7 +175,7 @@ app.whenReady().then(async () => {
   await view.loadURL("data:text/html,<textarea></textarea>");
   await view.executeJavaScript("document.querySelector('textarea').focus()");
   await view.insertText("unsent text");
-  runtime.shellStore.saveDraft(draft);
+  if (mode !== "--upgrade") runtime.shellStore.saveDraft(draft);
   const feed = await loopback(Buffer.from(next), next);
   const target = { platform: "darwin", arch: process.arch, version: old };
   if (mode === "--prepare" || mode === "--install-error") {
@@ -282,6 +284,7 @@ app.whenReady().then(async () => {
   win.once("close", () => requestRestart(win));
   app.once("quit", () => {
     assert.ok(installed);
+    console.log("PASS retry after unknown activity became idle");
     console.log("PASS Electron", process.versions.electron, old, "->", next, "after stop and disposal");
   });
   await check();

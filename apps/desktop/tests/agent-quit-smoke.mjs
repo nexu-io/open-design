@@ -40,6 +40,8 @@ app.whenReady().then(async () => {
   const win = new BrowserWindow({ show: false });
   const [menu] = attachLocalAgents(win, false, runtime, () => true);
   const quit = attachQuit(win, runtime, { directCount: 0, children: new Set(), closing: false, disposeFeedback() {} });
+  const draft = { draftId: "editor", revision: 1, payloadJson: '"saved text"', updatedAtMs: 1234 };
+  runtime.shellStore.saveDraft(draft);
   const started = Promise.withResolvers();
   const watcher = watch(config, (_, name) => { if (name === "started") started.resolve(); });
   dialog.showMessageBox = async (_, options) => {
@@ -51,10 +53,12 @@ app.whenReady().then(async () => {
   void menu.click();
   await started.promise;
   watcher.close();
-  let closes = 0;
+  let closes = 0, installed = false;
   win.on("close", () => { closes++; });
   dialog.showMessageBox = async () => ({ response: 0 });
-  assert.equal(await quit(async () => assert.fail()), false);
+  assert.equal(await quit(async () => { installed = true; }), false);
+  assert.equal(installed, false);
+  assert.deepEqual(runtime.shellStore.getDraft("editor"), draft);
   assert.equal(closes, 0);
   assert.equal(runtime.getState().quit.phase, "Idle");
   const start = performance.now();

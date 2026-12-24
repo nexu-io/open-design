@@ -115,9 +115,10 @@ export function attachQuit(
       })) return true;
     } catch { /* Unknown activity must keep the window open. */ }
     const message = app.getLocale().startsWith("zh")
-      ? "请等下载和 Agent 操作完成后，再重试更新。"
-      : "Wait for downloads and agent operations to finish, then retry the update.";
-    fireAndLog(dialog.showMessageBox(win, { message }), "update_busy");
+      ? "更新已暂停，暂时无法确认下载和 Agent 操作均已结束。请等操作完成后，在「帮助」中再次检查更新。"
+      : "Update paused. Downloads or agent operations may still be running. Once they finish, check for updates again in Help.";
+    try { fireAndLog(dialog.showMessageBox(win, { message }), "update_busy"); }
+    catch { /* A failed notice must still veto the close. */ }
     return false;
   }
   guardClose(win, runtime, until => { flushUntil = until; begin(false); }, resume, {
