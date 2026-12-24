@@ -15,6 +15,22 @@ import { DatabaseSync } from "node:sqlite";
 import type { OutboxEntry } from "@open-design/desktop-core";
 import { assertNoSymlinkPath } from "../os-security/handle-guard.js";
 
+// Checked under BEGIN IMMEDIATE against the actual row, never effect timestamps.
+// Rebinding is a separate edge that requires a newly claimed request ID.
+const forwardEdges: Record<OutboxEntry["phase"], readonly OutboxEntry["phase"][]> = {
+  EXECUTING: ["INTERRUPTED_RETRYABLE", "VERIFIED_ON_DISK"],
+  INTERRUPTED_RETRYABLE: ["EXECUTING", "VERIFIED_ON_DISK"],
+  VERIFIED_ON_DISK: ["UPLOADING"],
+  UPLOADING: ["UPLOADING", "COMMITTING", "FINALIZING"],
+  COMMITTING: ["FINALIZING"],
+  FINALIZING: ["BINDING"],
+  BINDING: ["SUCCEEDED", "NEEDS_RESOLUTION"],
+  SUCCEEDED: [],
+  NEEDS_RESOLUTION: [],
+};
+
+export class StaleOutboxWriteError extends Error {}
+
 export interface SqliteOpenOptions {
   readonly readerVersion?: number | undefined;
   readonly writerVersion?: number | undefined;
@@ -383,6 +399,17 @@ export class HardenedSqliteStore {
         );
       `);
 
+      // Backfill current keys from existing stores without rewriting their job rows.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS outbox_bind_requests (
+          account_id TEXT NOT NULL, bind_request_id TEXT NOT NULL, outbox_id TEXT NOT NULL,
+          PRIMARY KEY(account_id, bind_request_id)
+        );
+        CREATE INDEX IF NOT EXISTS bind_history ON outbox_bind_requests(account_id, outbox_id);
+        INSERT OR IGNORE INTO outbox_bind_requests(account_id, bind_request_id, outbox_id)
+          SELECT account_id, bind_request_id, outbox_id FROM outbox_entries;
+      `);
+
       // Additive forward-compatible column for writerVersion >= 2 (v(prev) v1 reader safely ignores it).
       if (writerVersion >= 2) {
         const cols = db.prepare("PRAGMA table_info(canvas_drafts);").all() as { name?: string }[];
@@ -435,16 +462,37 @@ export class HardenedSqliteStore {
   }
 
   public upsertOutbox(entry: OutboxEntry, nowMs: number = Date.now()): void {
-    const existing = this.db
-      .prepare("SELECT account_id FROM outbox_entries WHERE outbox_id = ?")
-      .get(entry.outboxId) as { account_id?: string } | undefined;
-    if (existing !== undefined && existing.account_id !== entry.accountId) {
-      throw new Error(
-        `Refusing cross-account outbox overwrite for '${entry.outboxId}'`,
-      );
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const old = this.getOutbox(entry.outboxId);
+      if (old && old.accountId !== entry.accountId) throw new Error("Outbox account mismatch: cross-account overwrite");
+      if (old && old.uploadId !== null && old.uploadId !== entry.uploadId) {
+        throw new StaleOutboxWriteError("Cannot overwrite committed upload progress");
+      }
+      if (old && old.bindRequestId === entry.bindRequestId) {
+        if (old.expectedRevision !== entry.expectedRevision) throw new Error("Bind request revision mismatch");
+        if (!forwardEdges[old.phase].includes(entry.phase)) {
+          throw new StaleOutboxWriteError("Cannot overwrite committed outbox progress");
+        }
+      } else {
+        if (old && (old.phase !== "NEEDS_RESOLUTION" || entry.phase !== "BINDING")) {
+          throw new StaleOutboxWriteError("Unexpected bind request change");
+        }
+        const claimed = this.db.prepare(
+          "INSERT OR IGNORE INTO outbox_bind_requests(account_id, bind_request_id, outbox_id) VALUES (?, ?, ?)",
+        ).run(entry.accountId, entry.bindRequestId, entry.outboxId);
+        if (!claimed.changes) throw new Error("Reused bind request");
+      }
+      this.writeOutbox(entry, nowMs);
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
     }
+  }
 
-    this.db
+  private writeOutbox(entry: OutboxEntry, nowMs: number): void {
+    const result = this.db
       .prepare(
         `INSERT INTO outbox_entries (
            outbox_id, account_id, phase, job_state, upload_id,
@@ -457,7 +505,8 @@ export class HardenedSqliteStore {
            bind_request_id = excluded.bind_request_id,
            expected_revision = excluded.expected_revision,
            local_artifact_retained = excluded.local_artifact_retained,
-           updated_at_ms = excluded.updated_at_ms`,
+           updated_at_ms = excluded.updated_at_ms
+         WHERE outbox_entries.account_id = excluded.account_id`,
       )
       .run(
         entry.outboxId,
@@ -470,6 +519,12 @@ export class HardenedSqliteStore {
         entry.localArtifactRetained ? 1 : 0,
         nowMs,
       );
+    if (result.changes === 0) throw new Error("Outbox account mismatch: cross-account overwrite");
+  }
+
+  public loadOutbox(accountId: string): readonly OutboxEntry[] {
+    const ids = this.db.prepare("SELECT outbox_id FROM outbox_entries WHERE account_id = ?").all(accountId);
+    return ids.map(row => this.getOutbox(String(row["outbox_id"]))!);
   }
 
   public getOutbox(outboxId: string): OutboxEntry | null {
@@ -481,7 +536,13 @@ export class HardenedSqliteStore {
       )
       .get(outboxId) as Record<string, unknown> | undefined;
     if (row === undefined) return null;
+    const previousBindRequestIds = this.db.prepare(
+      `SELECT bind_request_id FROM outbox_bind_requests
+       WHERE account_id = ? AND outbox_id = ? AND bind_request_id <> ? ORDER BY rowid`,
+    ).all(String(row["account_id"]), outboxId, String(row["bind_request_id"]))
+      .map(prior => String(prior["bind_request_id"]));
     return {
+      ...(previousBindRequestIds.length ? { previousBindRequestIds } : {}),
       outboxId: String(row["outbox_id"]),
       accountId: String(row["account_id"]),
       phase: String(row["phase"]) as OutboxEntry["phase"],

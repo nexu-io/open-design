@@ -22,6 +22,12 @@ export function coordinateKernel(
 ): readonly [Readonly<KernelState>, readonly KernelEffect[]] {
   const nextMonotonicMs = Math.max(state.lastMonotonicMs, input.monotonicNowMs);
 
+  // Reject obsolete reads before they can publish rows or occupy the quit replay slot.
+  if (state.quit.phase !== "Terminated" && input.type === "SESSION_HYDRATED" &&
+      (state.session.phase !== "Hydrating" || input.hydrationId !== state.session.hydrationId)) {
+    return [{ ...state, lastMonotonicMs: nextMonotonicMs }, []];
+  }
+
   // Hard Priority 1: Once terminated, ignore all further inputs.
   if (state.quit.phase === "Terminated") {
     return [state, []];
@@ -70,8 +76,24 @@ export function coordinateKernel(
     case "SESSION_HYDRATED":
     case "NETWORK_STATUS":
     case "DRAFT_FLUSHED": {
+      if (input.type === "SESSION_HYDRATED" && state.session.phase === "Hydrating" &&
+          input.accountId === state.session.pendingAccountId) {
+        // Publish only after a complete, owner-checked read, including on A -> B -> A.
+        const rows = input.outbox;
+        if (!Array.isArray(rows) || rows.some(row => !row || row.accountId !== input.accountId) ||
+            new Set(rows.map(row => row.outboxId)).size !== rows.length) {
+          return [{ ...state, lastMonotonicMs: nextMonotonicMs }, []];
+        }
+        const entries = Object.fromEntries(rows.map(row => [row.outboxId, row]));
+        const [session, effects] = reduceSessionSlice(state.session, input);
+        return [{ ...state, session, outbox: { entries }, lastMonotonicMs: nextMonotonicMs }, effects];
+      }
       const [session, effects] = reduceSessionSlice(state.session, input);
-      return [{ ...state, session, lastMonotonicMs: nextMonotonicMs }, effects];
+      // Durable records stay in the owning account's store. Remove the in-memory
+      // projection as soon as its scope is revoked, before the next hydration.
+      const outbox = session.phase === "Draining" && state.session.phase !== "Draining"
+        ? { entries: {} } : state.outbox;
+      return [{ ...state, session, outbox, lastMonotonicMs: nextMonotonicMs }, effects];
     }
 
     case "QUIT_REQUESTED":
@@ -93,13 +115,13 @@ export function coordinateKernel(
     }
 
     case "OUTBOX_EVENT": {
-      // Hard Priority 4: Block starting new account-scoped outbox work while Draining or SafeMode.
-      if (
-        input.event.kind === "START" &&
-        (state.boot.safeModeActive ||
-          state.session.phase === "Draining" ||
-          state.session.activeAccountId !== input.event.accountId)
-      ) {
+      // Carry the dispatching account on every callback, including retries.
+      // Safe mode still records a crash or an already-issued bind conflict.
+      // Neither action starts new work. INV-4 requires retaining the artifact.
+      const recovery = input.event.kind === "SIMULATED_KILL_9" || input.event.kind === "BIND_409_CONFLICT";
+      if (input.event.accountId !== state.session.activeAccountId ||
+          state.session.activeAccountId === null || state.session.phase === "Draining" ||
+          (state.boot.safeModeActive && !recovery)) {
         return [{ ...state, lastMonotonicMs: nextMonotonicMs }, []];
       }
       const [outbox, effects] = reduceOutboxSlice(state.outbox, input);
