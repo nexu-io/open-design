@@ -5,17 +5,47 @@ export interface InvariantViolation {
   readonly message: string;
 }
 
+// INV-2 correlates a callback before any request-specific oracle sees it.
+function checkForeignProgress(
+  prev: KernelState, input: KernelInput, next: KernelState, effects: readonly KernelEffect[],
+  violations: InvariantViolation[],
+): KernelInput | { type: "STALE_OUTBOX_CALLBACK"; monotonicNowMs: number } {
+  if (input.type === "OUTBOX_EVENT") {
+    const oldEntry = Object.hasOwn(prev.outbox.entries, input.outboxId)
+      ? prev.outbox.entries[input.outboxId] : undefined;
+    const event = input.event;
+    const stale = event.accountId !== prev.session.activeAccountId ||
+      (oldEntry && oldEntry.accountId !== event.accountId) ||
+      ((event.kind === "BIND_OK" || event.kind === "BIND_409_CONFLICT") &&
+        oldEntry && oldEntry.bindRequestId !== event.bindRequestId) ||
+      ((event.kind === "UPLOAD_COMMIT_STARTED" || event.kind === "UPLOAD_COMMIT_202" ||
+        event.kind === "FINALIZED") && oldEntry && oldEntry.uploadId !== event.uploadId);
+    const blocked = stale || prev.session.phase === "Draining" ||
+      (prev.boot.safeModeActive && event.kind !== "SIMULATED_KILL_9" && event.kind !== "BIND_409_CONFLICT");
+    if (blocked && (next.outbox !== prev.outbox || effects.length > 0)) {
+      violations.push({ code: "INV_2_FOREIGN_PROGRESS", message: "Blocked outbox callback changed state" });
+    }
+    // A rejected response is not a conflict on the current request. Keep checking
+    // all global oracles and leave the original caller-owned input untouched.
+    if (stale && event.kind === "BIND_409_CONFLICT" && next.outbox === prev.outbox && !effects.length) {
+      return { type: "STALE_OUTBOX_CALLBACK", monotonicNowMs: input.monotonicNowMs };
+    }
+  }
+  return input;
+}
+
 /**
  * CODEOWNERS-protected invariant oracle checked on EVERY transition of Seeded DST
  * and symbolic regression trace replay across all (a)-(i) cross-cutting collisions.
  */
 export function checkKernelInvariants(
   prev: Readonly<KernelState>,
-  input: KernelInput,
+  received: KernelInput,
   next: Readonly<KernelState>,
   effects: readonly KernelEffect[],
 ): readonly InvariantViolation[] {
   const violations: InvariantViolation[] = [];
+  const input = checkForeignProgress(prev, received, next, effects, violations);
 
   if ((input.type === "WEBCONTENTS_UNLOAD_ACK" || input.type === "QUIT_STAGE_COMPLETE" ||
        input.type === "BEFOREUNLOAD_TIMEOUT" || input.type === "QUIT_FLUSH_FAILED") &&
@@ -152,6 +182,14 @@ export function checkKernelInvariants(
       code: "INV_2_DEEPLINK_DURING_DRAINING",
       message: "ROUTE_DEEPLINK emitted while account session is Draining",
     });
+  }
+
+  if (Object.values(next.outbox.entries).some((entry) => entry.accountId !== next.session.activeAccountId)) {
+    violations.push({ code: "INV_2_FOREIGN_ENTRY", message: "Inactive account outbox still loaded" });
+  }
+  if (input.type === "SESSION_HYDRATED" && input.accountId !== prev.session.pendingAccountId &&
+      (next.session !== prev.session || effects.length > 0)) {
+    violations.push({ code: "INV_2_STALE_HYDRATION", message: "Stale hydration changed account state" });
   }
 
   // INV-3: Zero lost flushed drafts — committed draft revisions are strictly monotonic across crashes/quits/switches.
