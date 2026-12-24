@@ -34,7 +34,7 @@ test('installed entry resolves only after the shell finishes pre-ready setup', a
   const fake = join(dir, 'node_modules/electron');
   mkdirSync(fake, { recursive: true });
   writeFileSync(join(fake, 'index.js'), `
-    exports.app = { name: 'OpenDesign Next Test', paths: [], getPath: () => 'base', on() {}, once(event, fn) { this[event] = fn; },
+    exports.app = { name: 'OpenDesign Next Test', paths: [], getPath: () => 'base', on(event, fn) { this[event] = fn; }, once(event, fn) { this[event] = fn; },
       setName(name) { this.name = name; }, setAboutPanelOptions(options) { this.about = options; }, getVersion: () => '1', isReady: () => false,
       setPath(key) { this.paths.push(key); } };
   `);
@@ -44,6 +44,17 @@ test('installed entry resolves only after the shell finishes pre-ready setup', a
   app.ready();
   assert.equal(app.name, 'OpenDesign');
   assert.equal(app.about.applicationName, 'OpenDesign');
+  assert.match(app.about.copyright, /测试版/);
+  if (process.platform === 'win32') {
+    let icon;
+    const win = { setIcon(path) { icon = path; }, setTitle() {}, on() {}, webContents: { insertCSS() {}, on() {} } };
+    const previous = process.resourcesPath;
+    try {
+      process.resourcesPath = root;
+      app['browser-window-created']({}, win);
+      assert.equal(icon, join(root, 'icon.png'));
+    } finally { process.resourcesPath = previous; }
+  }
   const order = [...app.paths];
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(order, ['userData', 'sessionData']);

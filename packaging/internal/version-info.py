@@ -3,7 +3,7 @@ from ctypes import WINFUNCTYPE, WinDLL, WinError, get_last_error, create_string_
 from ctypes.wintypes import BOOL, DWORD, HANDLE, LPCWSTR, LPVOID, WORD
 from struct import pack, unpack_from
 import sys
-from windows_icons import GROUP, ICON, resources
+from windows_icons import GROUP, ICON, resources, verify
 
 path, display = sys.argv[1:]
 kernel = WinDLL("kernel32", use_last_error=True)
@@ -75,6 +75,15 @@ if group_id > 65535:
 languages.clear()
 api("EnumResourceLanguagesW", BOOL, HANDLE, LPVOID, LPVOID, callback, LPVOID)(module, GROUP, group_id, collect, None)
 icon_lang, = languages
+if display == "--verify-icons":
+    def read(kind, number):
+        entry = api("FindResourceW", HANDLE, HANDLE, LPVOID, LPVOID)(module, number, kind)
+        data = api("LoadResource", HANDLE, HANDLE, HANDLE)(module, entry)
+        length = api("SizeofResource", DWORD, HANDLE, HANDLE)(module, entry)
+        return string_at(api("LockResource", LPVOID, HANDLE)(data), length)
+
+    verify(read, group_id)
+    sys.exit(0)
 api("FreeLibrary", BOOL, HANDLE)(module)
 group, images = resources()
 changed = set()

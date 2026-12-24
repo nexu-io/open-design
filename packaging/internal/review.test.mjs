@@ -118,8 +118,13 @@ test('Electron helpers without an explicit executable inherit their bundle name'
       <key>CFBundleIdentifier</key><string>com.github.Electron${suffix ? '.helper' : ''}</string>
       <key>ElectronAsarIntegrity</key><dict/></dict></plist>`);
   }
+  mkdirSync(join(contents, 'Resources'));
   execFileSync('python3', [join(import.meta.dirname, 'identity.py'), contents, '1.0.0-alpha.0', 'OpenDesign', 'io.open-design.desktop.next.test']);
   const info = readFileSync(join(contents, 'Info.plist'), 'utf8');
+  assert.match(info, /<key>CFBundleIconFile<\/key>\s*<string>OpenDesign\.icns<\/string>/);
+  assert.deepEqual(readFileSync(join(contents, 'Resources/OpenDesign.icns')),
+    readFileSync(join(import.meta.dirname, 'icons/icon.icns')));
+  assert.equal(info.includes('<string>AppIcon</string>'), existsSync(join(contents, 'Resources/Assets.car')));
   assert.match(info, /io\.open-design\.desktop\.next\.test/);
   assert.doesNotMatch(info, /Electron|CFBundleURLTypes/);
   const helper = 'OpenDesign Helper (Renderer)';
