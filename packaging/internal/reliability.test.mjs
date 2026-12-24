@@ -33,11 +33,17 @@ for (const name of ['source.app', 'copy.app']) {
       }
       // Isolate the mode check from signing. Native CI also exercises the real signed bundle.
       const run = () => spawnSync('bash', ['-c', `set -eu
-        plutil() { if [[ "$2" == CFBundleExecutable ]]; then cat "$6"; else echo io.open-design.desktop.next.test; fi; }
+        plutil() { cat "$6"; }
         codesign() { return 0; }
         ${verify}
         if verify "$1"; then exit 0; else exit 1; fi`, 'verify', app]).status;
       for (const binary of binaries) chmodSync(binary, 0o755);
+      // Same executable, same Helpers, even a valid signature cannot confer ownership.
+      for (const foreign of ['io.open-design.desktop', 'io.nexu.openmotion.desktop', 'io.open-design.desktop.beta']) {
+        writeFileSync(join(app, 'Contents/Info.plist'), foreign);
+        assert.equal(run(), 1);
+      }
+      writeFileSync(join(app, 'Contents/Info.plist'), 'io.open-design.desktop.next.test');
       assert.equal(run(), 0);
       for (const binary of binaries) {
         chmodSync(binary, 0o644);

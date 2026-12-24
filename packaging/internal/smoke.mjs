@@ -141,7 +141,7 @@ assert.equal(install(), 0);
 assert.deepEqual(legacyState(), before);
 const testData = join(home, mac ? 'Library/Application Support/' + internalName : internalName);
 mkdirSync(testData, { recursive: true });
-writeFileSync(join(testData, 'preferences'), 'beta data');
+writeFileSync(join(testData, 'preferences'), 'test profile data');
 {
   const installer = join(cwd, mac ? 'Install.command' : 'Install.ps1');
   const script = readFileSync(installer, 'utf8');
@@ -170,9 +170,11 @@ if (mac) {
   console.log('Installed codesign --verify --deep --strict passed:', target);
 } else {
   const metadata = execFileSync('powershell.exe', ['-NoProfile', '-Command',
-    '$v = [Diagnostics.FileVersionInfo]::GetVersionInfo($env:CHECK_EXE); $v.FileDescription; $v.ProductName'],
+    '$v = [Diagnostics.FileVersionInfo]::GetVersionInfo($env:CHECK_EXE); $v.FileDescription; $v.ProductName; $v.LegalCopyright'],
     { env: { ...env, CHECK_EXE: exe }, encoding: 'utf8' });
-  assert.deepEqual(metadata.trim().split(/\r?\n/), [displayName, displayName]);
+  assert.deepEqual(metadata.trim().split(/\r?\n/), [
+    displayName, displayName, 'Copyright (C) 2015 GitHub, Inc. All rights reserved.',
+  ]);
 }
 execFileSync(exe, ['--internal-install-smoke'], { cwd: out, env, timeout: 60000, stdio: 'inherit' });
 execFileSync(exe, ['--internal-install-smoke', '--smoke-restart'], { cwd: out, env, timeout: 60000, stdio: 'inherit' });
@@ -184,11 +186,11 @@ console.log('Verified side-by-side install, upgrade and restart:', target);
 rmSync(dest, { recursive: true, maxRetries: 5, retryDelay: 500 });
 absent();
 assert.deepEqual(legacyState(), before);
-assert.equal(readFileSync(join(testData, 'preferences'), 'utf8'), 'beta data');
+assert.equal(readFileSync(join(testData, 'preferences'), 'utf8'), 'test profile data');
 assert.equal(install(), 0);
-const betaState = inventory(dest);
+const testState = inventory(dest);
 rmSync(legacy, { recursive: true });
-assert.deepEqual(inventory(dest), betaState);
+assert.deepEqual(inventory(dest), testState);
 assert.deepEqual(inventory(oldData), before[1]);
 rmSync(dest, { recursive: true });
 absent();

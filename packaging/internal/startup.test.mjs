@@ -86,7 +86,10 @@ test('the packaged identity is outside every legacy release channel', async () =
   assert.doesNotMatch(appId, /^io\.open-design\.desktop(\.[a-z0-9]{1,12})?$/i);
   for (const old of legacyChannels) {
     assert.notEqual(appId.toLowerCase(), old.id.toLowerCase());
-    for (const suffix of ['.app', '.exe', ' Helper', ' Safe Storage', '']) {
+    for (const suffix of ['.app', ' Helper']) {
+      assert.notEqual((displayName + suffix).toLowerCase(), (old.product + suffix).toLowerCase());
+    }
+    for (const suffix of ['.exe', ' Safe Storage', '']) {
       assert.notEqual((product + suffix).toLowerCase(), (old.product + suffix).toLowerCase());
     }
     assert.notEqual(product.toLowerCase(), old.uninstall.toLowerCase());
