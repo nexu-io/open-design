@@ -109,10 +109,10 @@ function sessionFixture(t: TestContext) {
   return { runtime, send };
 }
 
-it("resumes the switch from A to B after a no-window quit fails to flush", t => {
+it("resumes the switch from A to B after a no-window quit fails to flush", async t => {
   const { runtime, send } = sessionFixture(t);
-  send({ type: "ACCOUNT_SWITCH", targetAccountId: "A" });
-  send({ type: "SESSION_HYDRATED", accountId: "A", outbox: [] });
+  const [loadA] = send({ type: "ACCOUNT_SWITCH", targetAccountId: "A" });
+  await runtime.runAccountEffect(loadA);
   assert.equal(runtime.getState().session.activeAccountId, "A");
   send({ type: "ACCOUNT_SWITCH", targetAccountId: "B" });
   send({ type: "QUIT_REQUESTED", reason: "user-quit", webContentsIds: [] });
@@ -123,18 +123,18 @@ it("resumes the switch from A to B after a no-window quit fails to flush", t => 
   assert.equal(runtime.getState().session.phase, "Hydrating");
   assert.deepEqual(effects.filter(e => e.type === "HYDRATE_ACCOUNT").map(e => e.accountId), ["B"]);
   assert.equal(runtime.getState().deferredCompletion, null);
-  send({ type: "SESSION_HYDRATED", accountId: "B", outbox: [] });
+  await runtime.runAccountEffect(effects.find(e => e.type === "HYDRATE_ACCOUNT"));
   assert.equal(runtime.getState().session.phase, "Active");
   assert.equal(runtime.getState().session.activeAccountId, "B");
 });
 
-it("activates a hydrated account exactly once after quit cancellation", t => {
+it("activates a hydrated account exactly once after quit cancellation", async t => {
   const { runtime, send } = sessionFixture(t);
-  send({ type: "ACCOUNT_SWITCH", targetAccountId: "B" });
+  const [loadB] = send({ type: "ACCOUNT_SWITCH", targetAccountId: "B" });
   send({ type: "DEEPLINK", url: "od://project/fixture" });
   send({ type: "QUIT_REQUESTED", reason: "user-quit", webContentsIds: [] });
   const { attempt } = runtime.getState().quit;
-  assert.deepEqual(send({ type: "SESSION_HYDRATED", accountId: "B", outbox: [] }), []);
+  assert.deepEqual(await runtime.runAccountEffect(loadB), []);
   assert.equal(runtime.getState().session.phase, "Hydrating");
   const failure = { type: "QUIT_FLUSH_FAILED", attempt };
   const effects = send(failure);
@@ -147,10 +147,10 @@ it("activates a hydrated account exactly once after quit cancellation", t => {
   assert.deepEqual(send(failure), []);
 });
 
-it("finishes sign-out once after quit cancellation without reloading an account", t => {
+it("finishes sign-out once after quit cancellation without reloading an account", async t => {
   const { runtime, send } = sessionFixture(t);
-  send({ type: "ACCOUNT_SWITCH", targetAccountId: "A" });
-  send({ type: "SESSION_HYDRATED", accountId: "A", outbox: [] });
+  const [loadA] = send({ type: "ACCOUNT_SWITCH", targetAccountId: "A" });
+  await runtime.runAccountEffect(loadA);
   send({ type: "ACCOUNT_SWITCH", targetAccountId: null });
   send({ type: "QUIT_REQUESTED", reason: "user-quit", webContentsIds: [] });
   const { attempt } = runtime.getState().quit;
@@ -165,4 +165,72 @@ it("finishes sign-out once after quit cancellation without reloading an account"
   assert.equal(session.pendingAccountId, null);
   assert.equal(deferredCompletion, null);
   assert.deepEqual(send(failure), []);
+});
+
+it("keeps the original hydration ID when two reads for the same account finish out of order", async t => {
+  const { runtime, send } = sessionFixture(t);
+  const request = () => send({ type: "ACCOUNT_SWITCH", targetAccountId: "A" })[0];
+  const first = request();
+  const second = request();
+  assert.notEqual(first.hydrationId, second.hydrationId);
+  const late = Promise.withResolvers();
+  const load = runtime.shellStore.loadOutbox.bind(runtime.shellStore);
+  runtime.shellStore.loadOutbox = () => late.promise;
+  const delayed = runtime.runAccountEffect(first);
+  runtime.shellStore.loadOutbox = load;
+  await runtime.runAccountEffect(second);
+  assert.equal(runtime.getState().session.activeAccountId, "A");
+  late.resolve([{ accountId: "A", outboxId: "obsolete" }]);
+  await delayed;
+  assert.deepEqual(runtime.getState().outbox.entries, {});
+  assert.equal(runtime.getState().session.hydrationId, second.hydrationId);
+});
+
+for (const rejectedStart of [false, true]) {
+  it("reconciles a stale " + (rejectedStart ? "START rejection" : "progress write") + " from SQLite", async t => {
+    const { runtime, send } = sessionFixture(t);
+    const [load] = send({ type: "ACCOUNT_SWITCH", targetAccountId: "A" });
+    await runtime.runAccountEffect(load);
+    const job = kind => send({ type: "OUTBOX_EVENT", outboxId: "job", event: {
+      kind, accountId: "A", bindRequestId: "r1", expectedRevision: "1",
+    } })[0];
+    const start = job("START");
+    if (!rejectedStart) await runtime.runAccountEffect(start);
+    const pending = rejectedStart ? start : job("VERIFIED_ON_DISK");
+    const saved = { ...start.entry, phase: "VERIFIED_ON_DISK" };
+    runtime.shellStore.upsertOutbox(saved);
+    const advanced = { ...saved, phase: "UPLOADING", uploadId: "upload" };
+    runtime.shellStore.upsertOutbox(advanced);
+    if (rejectedStart) await assert.rejects(runtime.runAccountEffect(pending), { reloadedOutbox: advanced });
+    else await runtime.runAccountEffect(pending);
+    assert.deepEqual(runtime.getState().outbox.entries.job, advanced);
+    assert.deepEqual(runtime.shellStore.getOutbox("job"), advanced);
+    assert.equal(job("VERIFIED_ON_DISK"), undefined);
+  });
+}
+
+it("does not relabel a superseded read while the newer hydration is pending", async t => {
+  const { runtime, send } = sessionFixture(t);
+  const request = () => send({ type: "ACCOUNT_SWITCH", targetAccountId: "A" })[0];
+  const first = request();
+  const second = request();
+  await runtime.runAccountEffect(first);
+  assert.equal(runtime.getState().session.phase, "Hydrating");
+  assert.equal(runtime.getState().session.hydrationId, second.hydrationId);
+  await runtime.runAccountEffect(second);
+  assert.equal(runtime.getState().session.activeAccountId, "A");
+});
+
+it("does not publish a rejected write from the previous account after revocation", async t => {
+  const { runtime, send } = sessionFixture(t);
+  const [load] = send({ type: "ACCOUNT_SWITCH", targetAccountId: "A" });
+  await runtime.runAccountEffect(load);
+  const [start] = send({ type: "OUTBOX_EVENT", outboxId: "job", event: {
+    kind: "START", accountId: "A", bindRequestId: "r1", expectedRevision: "1",
+  } });
+  runtime.shellStore.upsertOutbox({ ...start.entry, phase: "VERIFIED_ON_DISK" });
+  const pending = runtime.runAccountEffect(start);
+  send({ type: "ACCOUNT_SWITCH", targetAccountId: "B" });
+  await assert.rejects(pending, /committed outbox progress/);
+  assert.deepEqual(runtime.getState().outbox.entries, {});
 });

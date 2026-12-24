@@ -1,3 +1,4 @@
+import { runAccountEffect, type AccountEffect } from "./account-effects.js";
 import { shutdownLocal, type FlushResult } from "./shutdown.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -24,6 +25,7 @@ export interface DesktopShellRuntime {
   readonly transport: CapabilityIpcTransport;
   readonly shellStore: HardenedSqliteStore;
   dispatch(input: KernelInput): readonly KernelEffect[];
+  runAccountEffect(effect: AccountEffect): Promise<readonly KernelEffect[]>;
   getState(): Readonly<KernelState>;
   shutdown(reason?: "user-quit" | "os-session-end"): FlushResult | undefined;
 }
@@ -67,6 +69,7 @@ export function bootstrapDesktopShell(dataRootDir: string): DesktopShellRuntime 
   const runtime: DesktopShellRuntime = {
     manifest, policy, appScope, transport, shellStore,
     dispatch(input) { const [next, effects] = dispatchKernel(state, input); state = next; return effects; },
+    runAccountEffect(effect) { return runAccountEffect(runtime, effect, next => { state = next; }); },
     getState: () => state,
     shutdown(reason = "user-quit") { return shutdownLocal(runtime, reason); },
   };
