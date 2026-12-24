@@ -1,4 +1,4 @@
-// Exercise the packaged label handler with real windows and a controlled late CSS rejection.
+// Verify packaged titles and editor state across an offline panel lifecycle.
 import { app, BrowserWindow, dialog } from "electron";
 import assert from "node:assert/strict";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
@@ -25,18 +25,13 @@ app.whenReady().then(async () => {
   const editor = new BrowserWindow({ show: false });
   await editor.loadURL("data:text/html,<textarea>edited</textarea>");
   guardClose(editor, runtime, () => assert.fail("must retain editor"));
-  const late = Promise.withResolvers();
-  const started = Promise.withResolvers();
-  const original = Object.getPrototypeOf(editor.webContents).insertCSS;
-  // Install the delay before the packaged handler captures the bound method.
-  const proto = Object.getPrototypeOf(editor.webContents);
-  proto.insertCSS = () => { started.resolve(); return late.promise; };
   const offline = new BrowserWindow({ parent: editor, show: false });
-  proto.insertCSS = original;
-  await offline.loadURL("data:text/html,offline");
-  await started.promise;
+  await offline.loadURL("data:text/html,<title>Offline</title>offline");
+  for (const win of [editor, offline]) {
+    assert.equal(win.getTitle(), displayName);
+    assert.equal(await win.webContents.executeJavaScript("getComputedStyle(document.body, '::before').content"), "none");
+  }
   offline.destroy();
-  late.reject(new Error("frame gone"));
   await delay(100);
   assert.deepEqual(exits, []);
   assert.equal(editor.getTitle(), displayName);
@@ -48,6 +43,6 @@ app.whenReady().then(async () => {
   assert.equal(prompts, 1);
   assert.equal(await editor.webContents.executeJavaScript("document.querySelector('textarea').value"), "still editable");
   runtime.appScope.dispose();
-  console.log("PASS late offline panel label does not exit the editor");
+  console.log("PASS packaged titles, no banner and editor retained after closing offline panel");
   exit(0);
 }).catch(error => { console.error(error); exit(1); });

@@ -1,15 +1,14 @@
 import type { BrowserWindow, BrowserWindowConstructorOptions } from "electron";
 import { setTimeout as delay } from "node:timers/promises";
 
-const bannerHeight = 34;
 const rowHeight = 44;
 
-export function windowChromeOptions(platform: NodeJS.Platform, banner: boolean): BrowserWindowConstructorOptions {
+export function windowChromeOptions(platform: NodeJS.Platform): BrowserWindowConstructorOptions {
   if (platform !== "darwin") return {};
   return {
     titleBarStyle: "hiddenInset",
     minWidth: 720,
-    trafficLightPosition: { x: 16, y: ((banner ? bannerHeight : rowHeight) - 14) / 2 },
+    trafficLightPosition: { x: 16, y: (rowHeight - 14) / 2 },
   };
 }
 
@@ -30,55 +29,107 @@ const controls = `:is(a, button, input, textarea, select, summary, [contentedita
 const noDrag = `
   ${controls}, ${controls}::before, ${controls}::after { -webkit-app-region: no-drag !important; }`;
 
-// The internal label is a pointer-transparent body::before. Our drag box
-// occupies its own row, never the promotion or the pinned filters below it.
-function reserveTop(scope: string, height: number, fullscreen = false): string {
+// Reserve a separate drag strip when no safe navigation spacer is available.
+function reserveTop(scope: string): string {
   return `
-    ${scope} { --om-desktop-safe-top: ${height}px !important; }
-    ${fullscreen ? "" : `${scope}::before {
+    ${scope} { --om-desktop-safe-top: ${rowHeight}px !important; }
+    ${scope}::before {
       content: "" !important; position: fixed !important; inset: 0 0 auto !important;
-      height: ${height}px !important; z-index: 2147483646 !important;
+      height: ${rowHeight}px !important; z-index: 2147483646 !important;
       pointer-events: auto !important; -webkit-app-region: drag !important;
-    }`}
+    }
     ${scope} body {
-      box-sizing: border-box !important; padding-top: ${height}px !important;
+      box-sizing: border-box !important; padding-top: ${rowHeight}px !important;
     }
     ${scope} :is(${details}) {
-      top: ${height}px !important; height: calc(100dvh - ${height}px) !important;
+      top: ${rowHeight}px !important; height: calc(100dvh - ${rowHeight}px) !important;
     }
     ${scope} #root, ${scope} .om-application {
-      height: calc(100dvh - ${height}px) !important; min-height: 0 !important;
+      height: calc(100dvh - ${rowHeight}px) !important; min-height: 0 !important;
     }`;
 }
 
-export function buildDesktopChromeCss(banner: boolean, fullscreen: boolean): string {
-  if (banner) return noDrag + reserveTop("html", bannerHeight, fullscreen) + `
-    body::before {
-      box-sizing: border-box !important; height: ${bannerHeight}px !important;
-      padding-inline: ${fullscreen ? 0 : 84}px !important; white-space: nowrap !important;
-      overflow: hidden !important; text-overflow: ellipsis !important;
-    }`;
+export function buildDesktopChromeCss(fullscreen: boolean): string {
   if (fullscreen) return noDrag;
 
-  // A transparent navigation overlay passes clicks through to pinned filters.
-  // Only use a flex spacer on a normal row. Portals and unknown layouts get
-  // their own top strip, including when mounted after navigation.
-  const expanded = `:has(${row} ${sidebar} .om-app-brand):has(${row} ${stage})`;
+  // Search replaces the first tooltip with an inline editor. Match exactly
+  // two action slots so an extra control cannot share a grid cell.
+  const actions = ".om-app-sidebar-head-actions";
+  const search = "button[data-slot=button].om-workspace-search-trigger";
+  const toggle = "button[data-slot=icon-button]:not(.om-workspace-search-trigger)";
+  const slots = `${row} ${sidebar} > .om-app-brand:first-child + ${actions}:last-child`;
+  const closed = `:has(${slots} > span.contents:first-child > ${search}:only-child)` +
+    `:has(${slots} > span.contents:nth-child(2):last-child > ${toggle}:only-child)`;
+  // Base UI inserts empty focus and ownership markers while results are open.
+  // Count every other sibling so a third action still triggers the safe strip.
+  const markers = "span[data-base-ui-focus-guard]:empty, span[aria-owns]:empty";
+  const editing = `:has(${slots} > .om-sidebar-search:first-child > input)` +
+    `:has(${slots} > span.contents:nth-child(2 of :not(${markers})):last-child > ${toggle}:only-child)`;
+  const expanded = `:is(${closed}, ${editing}):has(${row} ${stage})`;
   const compact = `:has(${row} ${collapsed} .om-app-collapsed-bar-left)`;
   const overlay = `:has(${details}, ${portals}, [data-stage-filters][data-stage-pinned],
     ${collapsed}[data-variant=overlay])`;
-  const fallback = `html:is(${overlay}, :not(${compact}):not(${expanded}))`;
+  // Pinned filters only overlay the stage. The sidebar still has room for
+  // native controls, so scrolling must not add a third row or shift the menu.
+  const twoRows = `${expanded}:not(:has(${notice}, ${details}, ${portals})):not(${compact})`;
+  const fallback = `html:is(${overlay}, :not(${compact}):not(${expanded})):not(${twoRows})`;
   const normal = `html:not(${overlay})`;
   const inset = `${normal}:not(:has(${notice}))`;
-  return noDrag + reserveTop(fallback, rowHeight) + `
-    ${normal} ${notice}, ${inset}${compact} ${row} ${collapsed},
-    ${inset}${expanded} ${row} ${sidebar} {
+  const promoted = `${normal}:has(${notice})`;
+  return noDrag + reserveTop(fallback) + `
+    /* The campaign link stretches to its positioned ancestor. Confine it
+       to the content and reserve a real drag target beside the lights. */
+    ${normal} ${notice} {
+      --od-drag-width: clamp(128px, 14vw, 184px);
+      padding-left: var(--od-drag-width) !important;
+      & > div:has(> a) { position: relative !important; }
+      &::after {
+        content: "" !important; position: absolute !important; inset: 0 auto 0 0 !important;
+        width: var(--od-drag-width) !important; pointer-events: auto !important;
+        -webkit-app-region: drag !important;
+      }
+    }
+    /* Inline search replaces the logo and needs the entire flex row. */
+    ${promoted}${expanded} ${row} ${sidebar}:not(:has(> ${actions} > .om-sidebar-search)) {
+      gap: 0 !important;
+      & > ${actions} { order: 1 !important; }
+      &::after {
+        content: "" !important; flex: 1 1 0 !important; align-self: stretch !important;
+        -webkit-app-region: drag !important;
+      }
+    }
+    ${inset}${compact} ${row} ${collapsed} {
       padding-left: 84px !important;
     }
-    /* The stock 232px rail cannot fit the full wordmark and both controls. */
-    ${inset}${expanded} ${row} .om-app-sidebar-slot {
-      --om-app-sidebar-width: 306px !important;
+    /* Keep the original action group reachable even if its shape changes. */
+    ${fallback} ${row} ${sidebar} > .om-app-brand {
+      flex-shrink: 1 !important; min-width: 0 !important; overflow: hidden !important;
     }
+    html${twoRows} ${row} ${sidebar} {
+      display: grid !important; height: ${2 * rowHeight}px !important;
+      grid-template: repeat(2, ${rowHeight}px) / minmax(0, max-content) 1fr 28px !important;
+      gap: 0 !important; align-items: center !important;
+      & > ${actions}, & > ${actions} > span.contents { display: contents !important; }
+      & > ${actions} > span.contents > ${toggle} { grid-area: 1 / 3 !important; }
+      & > .om-app-brand {
+        grid-area: 2 / 1 !important; min-width: 0 !important;
+        max-width: 100% !important; overflow: hidden !important;
+      }
+      & > ${actions} > span.contents > ${search} { grid-area: 2 / 3 !important; }
+      & > ${actions} > .om-sidebar-search {
+        grid-area: 2 / 1 / 3 / 4 !important; width: 100% !important; min-width: 0 !important;
+      }
+      &:has(> ${actions} > .om-sidebar-search)::after { display: none !important; }
+      /* Only the two unoccupied grid cells can start window drags. */
+      &::before, &::after {
+        content: "" !important; height: 100% !important;
+        -webkit-app-region: drag !important;
+      }
+      &::before { grid-area: 1 / 1 / 2 / 3 !important; }
+      &::after { grid-area: 2 / 2 !important; }
+    }
+    ${promoted}${expanded} ${row} ${stage}::before,
+    ${promoted}${compact} ${row} ${collapsed}::before { height: 100% !important; }
     ${normal}${compact} ${row} .om-app-collapsed-bar-left { order: -1 !important; }
     ${normal}${compact} ${row} ${collapsed}::before,
     ${normal}${expanded} ${row} ${stage}::before {
@@ -87,7 +138,7 @@ export function buildDesktopChromeCss(banner: boolean, fullscreen: boolean): str
     }`;
 }
 
-export function attachWindowChrome(win: BrowserWindow, platform: NodeJS.Platform, banner: boolean): void {
+export function attachWindowChrome(win: BrowserWindow, platform: NodeJS.Platform): void {
   if (platform !== "darwin") return;
   win.on("page-title-updated", event => event.preventDefault());
   const view = win.webContents;
@@ -95,7 +146,7 @@ export function attachWindowChrome(win: BrowserWindow, platform: NodeJS.Platform
   let generation = 0;
   let key: string | undefined;
   async function apply(current: number): Promise<void> {
-    const css = buildDesktopChromeCss(banner, fullscreen);
+    const css = buildDesktopChromeCss(fullscreen);
     const next = await view.insertCSS(css, { cssOrigin: "user" });
     if (view.isDestroyed()) return;
     const stale = current !== generation;

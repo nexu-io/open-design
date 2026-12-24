@@ -94,7 +94,7 @@ test('both downstream job conditions allow only intentional skips and require se
   }
 });
 
-test('shared label script writes the user-facing Beta notice', t => {
+test('shared label script updates About without adding a page banner', t => {
   const cwd = temp(t);
   const app = join(cwd, 'out/rehearsal/installer/payload',
     process.platform === 'darwin' ? 'OpenDesign.app/Contents/Resources' : 'resources', 'app');
@@ -106,7 +106,8 @@ test('shared label script writes the user-facing Beta notice', t => {
   assert.equal(result.status, 0, result.stderr);
   const entry = readFileSync(file, 'utf8');
   assert.ok(entry.includes("const notice = '测试版 · Beta';"));
-  assert.doesNotMatch(entry, /rehearsal/i);
+  assert.match(entry, /setAboutPanelOptions\(\{[^}]*copyright: notice/);
+  assert.doesNotMatch(entry, /rehearsal|未签名|unsigned|insertCSS|body::before/i);
 });
 
 function temp(t) {
@@ -126,7 +127,9 @@ esac\n`, { mode: 0o700 });
   const gates = [...workflow.matchAll(/run: \|\n(          test "\$GITHUB_RUN_ATTEMPT".*\n(?:          .*\n)+)/g)];
   assert.equal(gates.length, 5);
   for (const [, gate] of gates) {
-    const run = patch => spawnSync('/bin/bash', ['-e', '-c', gate], { cwd, env: {
+    // macOS Bash can treat Node's socketpair as a remote shell and load
+    // ~/.bashrc, replacing the fixture-only PATH before it resolves git.
+    const run = patch => spawnSync('/bin/bash', ['--norc', '-e', '-c', gate], { cwd, env: {
       PATH: cwd, GITHUB_RUN_ATTEMPT: '1', GITHUB_REPOSITORY: 'nexu-io/open-design',
       GITHUB_REF: 'refs/heads/next-beta-publish', GITHUB_SHA: sha, HEAD_SHA: sha, IN_NEXT: 'yes', ...patch,
     } }).status;
