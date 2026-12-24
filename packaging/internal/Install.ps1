@@ -117,3 +117,5 @@ try {
     if ($promoted -and [IO.Directory]::Exists($previous)) { Remove-InstallerDirectory $previous }
 }
 Write-Host "@DISPLAY@ 已安装到 $destination"
+Write-Host "@DISPLAY@ 和已安装的 Open Design 是两个应用，互不影响。"
+Write-Host "@DISPLAY@ and the installed Open Design are separate apps. Neither affects the other."

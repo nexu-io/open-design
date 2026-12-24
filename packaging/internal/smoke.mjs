@@ -5,7 +5,7 @@ import { scanTree } from './public-scan.mjs';
 import { inventory } from './inventory.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -164,11 +164,50 @@ if (mac) {
   const field = name => execFileSync('plutil', ['-extract', name, 'raw', '-o', '-', plist], { encoding: 'utf8' }).trim();
   assert.equal(field('CFBundleIdentifier'), appId);
   assert.equal(field('CFBundleName'), displayName);
+  assert.equal(field('CFBundleIconFile'), 'OpenDesign.icns');
+  const icns = digest(join(dest, 'Contents/Resources/OpenDesign.icns'));
+  assert.equal(icns, digest(join(import.meta.dirname, 'icons/icon.icns')));
+  console.log('Installed ICNS matches source SHA256', icns);
+  if (readFileSync(plist, 'utf8').includes('<key>CFBundleIconName</key>')) {
+    assert.equal(field('CFBundleIconName'), 'AppIcon');
+    assert.ok(statSync(join(dest, 'Contents/Resources/Assets.car')).size > 0);
+  }
   assert.throws(() => field('ElectronAsarIntegrity'));
   assert.throws(() => field('CFBundleURLTypes'));
   execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', '--verbose=2', dest], { stdio: 'inherit' });
   console.log('Installed codesign --verify --deep --strict passed:', target);
 } else {
+  execFileSync('python', [join(import.meta.dirname, 'version-info.py'), exe, '--verify-icons'], { stdio: 'inherit' });
+  const png = digest(join(dest, 'resources/icon.png'));
+  assert.equal(png, digest(join(import.meta.dirname, 'icons/icon.png')));
+  console.log('Installed window PNG matches source SHA256', png);
+  // Shortcuts without a custom icon inherit the target EXE's first icon group.
+  const shortcut = join(cwd, 'OpenDesign.lnk');
+  const saved = JSON.parse(execFileSync('powershell.exe', ['-NoProfile', '-Command', `
+    $ErrorActionPreference = 'Stop'
+    $shell = New-Object -ComObject WScript.Shell
+    $link = $shell.CreateShortcut($env:CHECK_LINK)
+    $link.TargetPath = $env:CHECK_EXE
+    $link.Save()
+    $saved = $shell.CreateShortcut($env:CHECK_LINK)
+    [Console]::OutputEncoding = [Text.Encoding]::UTF8
+    [Console]::WriteLine((@{
+      target = [Environment]::ExpandEnvironmentVariables($saved.TargetPath)
+      icon = [string]$saved.IconLocation
+    } | ConvertTo-Json -Compress))
+  `], { env: { ...env, CHECK_EXE: exe, CHECK_LINK: shortcut }, encoding: 'utf8' }).trim());
+  // WScript can expand a short TEMP path. Compare the actual files, then check
+  // MS-SHLLINK LinkFlags directly for an icon override, independent of COM formatting.
+  const link = readFileSync(shortcut);
+  assert.equal(link.readUInt32LE(0), 0x4c, 'Invalid Shell Link header');
+  const flags = link.readUInt32LE(0x14);
+  const targetMatches = realpathSync.native(saved.target) === realpathSync.native(exe);
+  console.log('Shortcut target matches:', targetMatches, 'literal path matches:', saved.target === exe,
+    'IconLocation:', JSON.stringify(saved.icon), 'LinkFlags:', flags.toString(16));
+  assert.ok(targetMatches, 'Shortcut must target the verified installed EXE');
+  // HasIconLocation and HasExpIcon select a separate icon path or environment block.
+  assert.equal(flags & (0x40 | 0x4000), 0, 'Shortcut overrides the installed executable icon');
+  assert.equal(link.readInt32LE(0x38), 0, 'Shortcut must use the first icon group');
   const metadata = execFileSync('powershell.exe', ['-NoProfile', '-Command',
     '$v = [Diagnostics.FileVersionInfo]::GetVersionInfo($env:CHECK_EXE); $v.FileDescription; $v.ProductName; $v.LegalCopyright'],
     { env: { ...env, CHECK_EXE: exe }, encoding: 'utf8' });
