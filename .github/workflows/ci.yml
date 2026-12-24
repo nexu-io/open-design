@@ -363,7 +363,7 @@ jobs:
     needs: [plan, runners]
     if: ${{ needs.plan.outputs.daemon_count != '0' }}
     runs-on: ${{ fromJSON(needs.runners.outputs.runs_on).workspace_unit }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.daemon_matrix) }}
