@@ -26,7 +26,7 @@ app.whenReady().then(async () => {
   assert.ok(!win.isDestroyed());
   assert.equal(runtime.getState().quit.phase, "Idle");
   assert.equal(approvals, 0);
-  assert.equal(prompts, 0);
+  assert.equal(prompts, 1);
   assert.equal(await view.executeJavaScript("document.querySelector('textarea').value"), "edited");
   console.log("PASS stale allow after timeout retains the editor");
 
@@ -39,14 +39,15 @@ app.whenReady().then(async () => {
     assert.equal(runtime.getState().quit.phase, "Idle");
     assert.equal(approvals, 0);
   }
+  assert.equal(prompts, 3);
   view.executeJavaScriptInIsolatedWorld = execute;
   await view.executeJavaScript("window.onbeforeunload = null");
   const closed = once(win, "closed");
-  dialog.showMessageBoxSync = () => 1;
   win.close();
   await closed;
+  assert.equal(prompts, 3);
   assert.equal(approvals, 1);
-  console.log("PASS unknown and rejected probes retain the window until explicit allow");
+  console.log("PASS unknown and rejected probes retain the window until clean close");
   runtime.appScope.dispose();
   app.exit(0);
 }).catch(error => { console.error(error); app.exit(1); });

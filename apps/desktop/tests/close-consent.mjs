@@ -20,6 +20,7 @@ app.whenReady().then(async () => {
     approvals++;
   });
   await view.loadURL("data:text/html,<textarea>edited</textarea>");
+  const originalUrl = view.getURL();
   if (mode === "loading") {
     const server = createServer((_, response) => {
       response.writeHead(200, { "Content-Type": "text/html" });
@@ -36,11 +37,24 @@ app.whenReady().then(async () => {
     view.forcefullyCrashRenderer();
     await gone;
     assert.ok(view.isCrashed());
-  } else if (mode === "trusted") {
+  } else if (mode === "frame") {
+    await view.loadURL("data:text/html,<iframe></iframe>");
+    assert.equal(view.mainFrame.frames.length, 1);
+  } else if (mode === "empty") {
+    await view.executeJavaScript("window.onbeforeunload = () => ''; true", true);
+  } else if (mode === "prevent") {
+    await view.executeJavaScript("window.addEventListener('beforeunload', e => e.preventDefault()); true", true);
+  } else if (mode === "trusted" || mode === "slow600" || mode === "slow1400") {
+    const ms = mode === "trusted" ? 0 : Number(mode.slice(4));
     await view.executeJavaScript(`window.addEventListener("beforeunload", e => {
-      if (e.isTrusted) { e.preventDefault(); e.returnValue = "unsaved"; }
+      if (!e.isTrusted) return;
+      const end = performance.now() + ${ms};
+      while (performance.now() < end) {}
+      document.title = "trusted";
+      e.preventDefault();
+      e.returnValue = "unsaved";
     }); true`, true);
-  } else {
+  } else if (mode !== "clean") {
     await view.executeJavaScript("window.onbeforeunload = () => false; true", true);
   }
   dialog.showMessageBoxSync = (_, options) => {
@@ -51,20 +65,37 @@ app.whenReady().then(async () => {
     if (mode === "human") Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5100);
     return 1;
   };
+  if (["clean", "frame"].includes(mode) && view.isLoadingMainFrame()) await once(view, "did-stop-loading");
+  if (mode === "clean") assert.equal(view.isLoadingMainFrame(), false);
   win.close();
-  await delay(150);
+  const wait = mode.startsWith("slow") ? Number(mode.slice(4)) + 250 : 250;
+  await delay(wait);
+  if (mode === "clean") {
+    assert.equal(prompts, 0, "clean page must close without prompting");
+    assert.equal(approvals, 1);
+    assert.ok(win.isDestroyed());
+    assert.equal(runtime.getState().quit.phase, "FlushDrafts");
+    runtime.appScope.dispose();
+    console.log("PASS close consent clean", prompts);
+    return app.exit(0);
+  }
   assert.equal(prompts, 1, mode + " must offer cancellation");
   assert.equal(win.isDestroyed(), false);
   assert.equal(runtime.getState().quit.phase, "Idle");
   assert.equal(approvals, 0);
-  if (mode === "trusted") assert.equal(await view.executeJavaScript("document.querySelector('textarea').value"), "edited");
+  if (mode === "trusted" || mode.startsWith("slow")) {
+    assert.equal(view.getURL(), originalUrl);
+    assert.equal(view.navigationHistory.length(), 1);
+    assert.equal(await view.executeJavaScript("document.title"), "trusted");
+    assert.equal(await view.executeJavaScript("document.querySelector('textarea').value"), "edited");
+  }
   app.quit();
-  await delay(200);
+  await delay(wait);
   assert.equal(prompts, 2);
   assert.equal(approvals, 1, mode + " must honor discard");
   assert.ok(win.isDestroyed());
   assert.equal(runtime.getState().quit.phase, "FlushDrafts");
   runtime.appScope.dispose();
-  console.log("PASS close consent", mode);
+  console.log("PASS close consent", mode, "one prompt per attempt");
   app.exit(0);
 }).catch(error => { console.error(error); app.exit(1); });
