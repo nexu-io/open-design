@@ -60,9 +60,10 @@ test('installed entry resolves only after the shell finishes pre-ready setup', a
     const events = {};
     let labels = 0;
     let title;
+    let icon;
     const win = {
       getParentWindow: () => child ? {} : null,
-      setIcon() {}, setTitle(value) { title = value; }, on() {}, isDestroyed: () => false,
+      setIcon(path) { icon = path; }, setTitle(value) { title = value; }, on() {}, isDestroyed: () => false,
       webContents: {
         on(event, callback) { events[event] = callback; },
         getURL: () => child ? 'https://open-design.ai/cloud/login' : 'https://open-design.ai/studio/',
@@ -70,7 +71,14 @@ test('installed entry resolves only after the shell finishes pre-ready setup', a
         async insertCSS() { labels++; },
       },
     };
-    app['browser-window-created']({}, win);
+    const previous = process.resourcesPath;
+    try {
+      if (process.platform === 'win32') process.resourcesPath = root;
+      app['browser-window-created']({}, win);
+      if (process.platform === 'win32') assert.equal(icon, join(root, 'icon.png'));
+    } finally {
+      if (process.platform === 'win32') process.resourcesPath = previous;
+    }
     win.setTitle('open-design.ai — OpenDesign');
     events['did-finish-load']();
     assert.equal(labels, child ? 0 : 1);
