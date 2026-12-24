@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { lstat, mkdtemp, open, readFile, realpath, rm, statfs } from "node:fs/promises";
+import { homedir } from "node:os";
+import { access, constants, lstat, mkdtemp, open, readFile, realpath, rm, statfs } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { checkReleaseTime, type UpdateRelease } from "./feed.js";
@@ -40,39 +41,99 @@ function run(argv) {
   if ($.renamex_np(argv[0], argv[1], 2) !== 0) throw Error('Exchange failed')
 }`;
 
+export class UpdateLocationError extends Error {
+  constructor(message = "Unsafe install location") { super(message); }
+}
+
+async function writable(path: string): Promise<void> {
+  try { await access(path, constants.W_OK | constants.X_OK); }
+  catch { throw new UpdateLocationError(); }
+}
+
+// Pin the actual directories across the prompt and quit. Never use a new
+// occupant of a path as the staged bundle or as a cleanup target.
+async function directory(path: string, systemApplications = false) {
+  const entry = await lstat(path, { bigint: true }).catch(() => { throw new UpdateLocationError(); });
+  const owner = process.getuid?.();
+  if (!entry.isDirectory() || await realpath(path).catch(() => undefined) !== path || owner === undefined ||
+      (entry.uid !== BigInt(owner) && !(systemApplications && path === "/Applications" && entry.uid === 0n))) {
+    throw new UpdateLocationError();
+  }
+  return { dev: entry.dev, ino: entry.ino };
+}
+
+async function checkDirectory(path: string, expected: Awaited<ReturnType<typeof directory>>, system = false) {
+  const actual = await directory(path, system);
+  if (actual.dev !== expected.dev || actual.ino !== expected.ino) throw new UpdateLocationError("Install location changed");
+}
+
 export async function prepareMacUpdate(
   file: string, item: UpdateRelease, installed: string, current: string, team: string, identifier: string, signal?: AbortSignal,
-): Promise<{ install(): Promise<void>; discard(): Promise<void> }> {
-  if (item.platform !== "darwin" || basename(installed) !== "OpenDesign.app") throw Error("Unsupported install");
+  downloads: string = join(homedir(), "Downloads"),
+): Promise<{ recheck(): Promise<void>; install(): Promise<void>; discard(): Promise<void> }> {
+  if (item.platform !== "darwin") throw Error("Unsupported install");
   signal?.throwIfAborted();
+  const parent = dirname(installed);
+  const inDownloads = [downloads, join(homedir(), "Downloads")].some(path =>
+    installed.toLowerCase().startsWith(join(path, "/").toLowerCase()));
+  if (basename(installed) !== "OpenDesign.app" || inDownloads || installed.includes("/AppTranslocation/") ||
+      installed.startsWith("/Volumes/") || (installed.startsWith("/Users/") && !installed.startsWith(homedir() + "/"))) {
+    throw new UpdateLocationError();
+  }
+  const base = await directory(parent, true);
+  const original = await directory(installed);
+  if (original.dev !== base.dev) throw new UpdateLocationError();
+  await writable(parent);
   await verifyBundle(installed, current, item.arch, team, identifier, signal);
   const space = await statfs(dirname(installed));
   if (space.bavail * space.bsize < Math.max(600 * 1024 ** 2, item.size * 3)) throw Error("Insufficient install space");
   signal?.throwIfAborted();
-  const folder = await mkdtemp(join(dirname(installed), ".od-rollback-"));
+  const folder = await mkdtemp(join(parent, ".od-rollback-")).catch((error: NodeJS.ErrnoException) => {
+    if (["EACCES", "EPERM", "EROFS"].includes(error.code ?? "")) throw new UpdateLocationError();
+    throw error;
+  });
   const candidate = join(folder, basename(installed));
+  const staging = await directory(folder);
   let retain = false;
+  let replacement: Awaited<ReturnType<typeof directory>> | undefined;
   async function discard(): Promise<void> {
-    if (!retain) await rm(folder, { recursive: true, force: true });
+    if (retain) return;
+    await checkDirectory(parent, base, true);
+    await checkDirectory(folder, staging);
+    if (replacement) await checkDirectory(candidate, replacement);
+    await rm(folder, { recursive: true, force: true });
   }
   try {
     await run("/usr/bin/ditto", ["-x", "-k", file, folder], { ...options, signal });
+    const next = replacement = await directory(candidate);
+    if (next.dev !== base.dev || staging.dev !== base.dev) throw new UpdateLocationError();
+    async function recheck(): Promise<void> {
+      await checkDirectory(parent, base, true);
+      await checkDirectory(folder, staging);
+      await writable(parent);
+      await writable(folder);
+      await checkDirectory(installed, original);
+      await checkDirectory(candidate, next);
+    }
     await verifyBundle(candidate, item.version, item.arch, team, identifier, signal);
+    await recheck();
     signal?.throwIfAborted();
     return {
-      discard,
+      discard, recheck,
       async install() {
+        await recheck();
         await verifyBundle(installed, current, item.arch, team, identifier);
         await verifyBundle(candidate, item.version, item.arch, team, identifier);
+        await recheck();
         checkReleaseTime(item);
         // If the helper dies after the syscall, the folder contains the old app.
-        const before = await lstat(candidate, { bigint: true });
         retain = true;
         try {
           await run("/usr/bin/osascript", ["-l", "JavaScript", "-e", exchange, installed, candidate], options);
+          await checkDirectory(installed, next);
+          await checkDirectory(candidate, original);
         } catch (error) {
-          const after = await lstat(candidate, { bigint: true });
-          retain = before.dev !== after.dev || before.ino !== after.ino;
+          try { await recheck(); retain = false; } catch { /* Preserve both sides of an uncertain exchange. */ }
           throw error;
         }
       },

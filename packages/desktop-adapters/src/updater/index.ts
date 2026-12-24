@@ -1,3 +1,35 @@
+import { resolve } from "node:path";
+import { isUpdateVersion, type stageUpdate, type UpdateSource, type UpdateTarget } from "./feed.js";
+import { prepareMacUpdate } from "./mac.js";
+import { prepareWindowsUpdate } from "./windows.js";
+
+export function selectUpdateTarget(
+  source: UpdateSource, platform: string, arch: string, version: string,
+): UpdateTarget | undefined {
+  if (!source.url.startsWith("https://") || !source.publicKeyPem || !isUpdateVersion(version)) return;
+  if (platform === "darwin" && (arch === "arm64" || arch === "x64")) return { platform, arch, version };
+  if (platform === "win32" && arch === "x64") return { platform, arch, version };
+}
+
+export async function prepareUpdate(
+  staged: NonNullable<Awaited<ReturnType<typeof stageUpdate>>>, target: UpdateTarget,
+  host: { downloads: string; team: string; identifier: string; execPath: string; relaunch(execPath: string): void },
+  signal: AbortSignal,
+): Promise<{ recheck?(): Promise<void>; install(): Promise<void>; discard(): Promise<void> }> {
+  if (target.platform !== staged.item.platform || target.arch !== staged.item.arch) throw Error("Wrong update target");
+  if (target.platform === "darwin") {
+    const mac = await prepareMacUpdate(staged.file, staged.item, resolve(host.execPath, "../../.."),
+      target.version, host.team, host.identifier, signal, host.downloads);
+    await staged.dispose().catch(() => {});
+    return {
+      discard: mac.discard, recheck: mac.recheck,
+      async install() { await mac.install(); host.relaunch(host.execPath); },
+    };
+  }
+  const install = await prepareWindowsUpdate(staged.file, staged.item, target.version, signal);
+  return { install, discard: staged.dispose };
+}
+
 /**
  * Band 2 (updater): Allowed to import Band 0 + Band 1 ONLY (no sibling Band 2 imports).
  */

@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import { it } from "node:test";
+import { selectUpdateTarget, updateFeedUrl } from "../dist/index.js";
+
+it("selects supported desktop beta targets only", () => {
+  const version = "1.0.0-beta.2";
+  const source = { url: updateFeedUrl, publicKeyPem: "configured" };
+  for (const platform of ["darwin", "win32", "linux"]) {
+    for (const arch of ["arm64", "x64", "ia32"]) {
+      const allowed = platform === "darwin" && arch !== "ia32" || platform === "win32" && arch === "x64";
+      assert.deepEqual(selectUpdateTarget(source, platform, arch, version),
+        allowed ? { platform, arch, version } : undefined);
+    }
+  }
+  assert.equal(selectUpdateTarget({ ...source, publicKeyPem: "" }, "darwin", "arm64", version), undefined);
+  assert.equal(selectUpdateTarget({ ...source, url: "" }, "darwin", "arm64", version), undefined);
+});

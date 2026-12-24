@@ -6,6 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import assert from "node:assert/strict";
+import { UpdateLocationError } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell } from "../dist/main.js";
 import { configureDesktopPaths } from "../dist/startup.js";
 import { attachDownloads } from "../dist/downloads.js";
@@ -298,9 +299,33 @@ app.whenReady().then(async () => {
       },
     };
   });
-  dialog.showMessageBox = async () => ({ response: decisions++ === 0 ? 0 : 1 });
+  const locationMessages = [];
+  dialog.showMessageBox = async (_, options) => {
+    if (!options.buttons) { locationMessages.push(options.message); return { response: 0 }; }
+    return { response: decisions++ === 0 ? 0 : 1 };
+  };
   dialog.showMessageBoxSync = () => { prompts++; return 0; };
   dialog.showErrorBox = () => app.exit(1);
+  let rechecked = false, discarded = false, quitCalled = false;
+  const moved = () => checkForUpdate(win, runtime, async () => { quitCalled = true; return false; }, feed.source, target, async staged => ({
+    async recheck() { rechecked = true; throw new UpdateLocationError(); },
+    async discard() { discarded = true; await staged.dispose(); },
+    install: assert.fail,
+  }));
+  let closes = 0;
+  win.on("close", () => { closes++; });
+  await moved();
+  assert.ok(!rechecked && discarded);
+  discarded = false;
+  await moved();
+  assert.ok(rechecked && discarded && !quitCalled && !win.isDestroyed());
+  assert.equal(closes, 0);
+  assert.match(locationMessages.pop(), /Applications|应用程序/);
+  assert.deepEqual(runtime.shellStore.getDraft("editor"), draft);
+  assert.equal(await view.executeJavaScript("document.querySelector('textarea').value"), "unsent text");
+  console.log("PASS location recheck failed before quit, draft preserved and move guidance shown");
+  decisions = 0;
+  const beforeBlocked = feed.requests();
   const state = runtime.getState();
   for (const blocked of [
     { ...runtime, getState: () => ({ ...state, boot: { ...state.boot, safeModeActive: true } }) },
@@ -309,7 +334,7 @@ app.whenReady().then(async () => {
   ]) {
     await checkForUpdate(win, blocked, quit, feed.source, target, () => assert.fail("blocked"));
   }
-  assert.equal(feed.requests(), 0);
+  assert.equal(feed.requests(), beforeBlocked);
   console.log("PASS safe mode and managed disable issued zero requests");
   await check();
   assert.equal(decisions, 1);
