@@ -33,8 +33,8 @@ scanTree(cwd, JSON.parse(readFileSync(join(out, 'addresses.json'))));
 assert.deepEqual(inventory(cwd), JSON.parse(readFileSync(join(out, 'inventory.json'))));
 console.log('Extracted installer passed public output scan and inventory check');
 
-function install(input = 'INSTALL\n') {
-  const options = { cwd, env, input, timeout: 120000, stdio: ['pipe', 'inherit', 'inherit'] };
+function install(input = 'INSTALL\n', environment = env) {
+  const options = { cwd, env: environment, input, timeout: 120000, stdio: ['pipe', 'inherit', 'inherit'] };
   const result = mac
     ? spawnSync('./Install.command', [], options)
     : spawnSync('cmd.exe', ['/d', '/c', 'Install.cmd'], options);
@@ -137,7 +137,18 @@ writeFileSync(entry, '\n', { flag: 'a' });
 assert.notEqual(install(), 0);
 absent();
 writeFileSync(entry, original);
-assert.equal(install(), 0);
+if (mac) {
+  assert.equal(install(), 0);
+} else {
+  // Reproduce cmd.exe launched from PowerShell 7, even when CI starts in bash.
+  const modulePath = execFileSync('pwsh.exe', ['-NoProfile', '-NonInteractive', '-Command', `
+    if ($PSVersionTable.PSVersion.Major -ne 7 -or
+        ($env:PSModulePath -split ';') -notcontains (Join-Path $PSHOME 'Modules')) { exit 1 }
+    [Console]::Write($env:PSModulePath)
+  `], { encoding: 'utf8' });
+  assert.equal(install('INSTALL\n', { ...env, PSModulePath: modulePath }), 0);
+  console.log('Installed via Install.cmd with the PowerShell 7 module path');
+}
 assert.deepEqual(legacyState(), before);
 const testData = join(home, mac ? 'Library/Application Support/' + internalName : internalName);
 mkdirSync(testData, { recursive: true });

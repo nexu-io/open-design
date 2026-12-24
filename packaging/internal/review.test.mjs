@@ -45,6 +45,13 @@ test('Next identity covers taskbar, packaged profile, archive and installers', a
   }
 });
 
+test('Install.cmd clears the inherited module path locally before Windows PowerShell starts', () => {
+  const lines = source('Install.cmd').split(/\r?\n/).map(line => line.trim().toLowerCase());
+  const reset = lines.indexOf('set "psmodulepath="');
+  const launch = lines.findIndex(line => line.startsWith('powershell.exe '));
+  assert.ok(lines.indexOf('setlocal') >= 0 && lines.indexOf('setlocal') < reset && reset < launch);
+});
+
 test('damaged payloads cannot be promoted by either installer', () => {
   assert.match(source('Install.command'), /codesign --verify --deep --strict/);
   assert.match(source('Install.ps1'), /Get-FileHash/);
