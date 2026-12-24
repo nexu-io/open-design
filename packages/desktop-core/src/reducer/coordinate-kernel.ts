@@ -109,7 +109,6 @@ export function coordinateKernel(
       ];
     }
 
-    case "UPDATE_COHORT_SAMPLE":
     case "UPDATE_FEED_SEEN": {
       const [updater, effects] = reduceUpdaterSlice(state.updater, input);
       return [{ ...state, updater, lastMonotonicMs: nextMonotonicMs }, effects];

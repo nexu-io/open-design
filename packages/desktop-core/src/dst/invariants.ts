@@ -154,17 +154,7 @@ export function checkKernelInvariants(
     }
   }
 
-  // INV-7: Dual-window Cohort auto-brake MUST trip whenever sample & threshold breach.
-  const c30 = next.updater.immediateCohort30m;
-  const c72 = next.updater.onQuitCohort72h;
-  const shouldTrip30 = c30.installStarted >= 100 && c30.bootVerified / c30.installStarted < 0.97;
-  const shouldTrip72 = c72.installStarted >= 200 && c72.bootVerified / c72.installStarted < 0.96;
-  if ((shouldTrip30 || shouldTrip72) && !next.updater.autoBrakeTripped) {
-    violations.push({
-      code: "INV_7_COHORT_BRAKE_NOT_TRIPPED",
-      message: "Dual-window Cohort-Completion threshold breached without tripping auto-brake",
-    });
-  }
+  // INV-7 is evaluated over release snapshots by release/brake, outside the client.
 
   // INV-8: SafeMode suppresses update feeds and starting new outbox jobs.
   if (prev.boot.safeModeActive && input.type === "UPDATE_FEED_SEEN" && effects.length > 0) {

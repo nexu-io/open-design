@@ -11,7 +11,6 @@ import {
   ScopedHandleTable,
   ViewRateLimiter,
   authorizeCapabilityCall,
-  coordinateKernel,
   createInitialKernelState,
   evaluatePolicyCore,
   getCurrentIncidentId,
@@ -452,37 +451,5 @@ describe("@open-design/desktop-core", () => {
       assert.equal(thirdExt.ok, false);
       if (!thirdExt.ok) assert.equal(thirdExt.error.code, "QUOTA_EXCEEDED");
     }, 10_000);
-  });
-
-  it("trips dual-window Cohort-Completion auto-brake on 30m <97% (>=100) and rejects fake exclusions", () => {
-    let state = createInitialKernelState();
-    let tripped = false;
-
-    for (let i = 0; i < 96; i += 1) {
-      [state] = coordinateKernel(state, {
-        type: "UPDATE_COHORT_SAMPLE",
-        window: "immediate-30m",
-        outcome: "boot_verified",
-        monotonicNowMs: 1_000 + i,
-      });
-    }
-    for (let i = 0; i < 4; i += 1) {
-      const [next, effects] = coordinateKernel(state, {
-        type: "UPDATE_COHORT_SAMPLE",
-        window: "immediate-30m",
-        outcome: "excluded",
-        subcode: "storage_corrupt",
-        monotonicNowMs: 2_000 + i,
-      });
-      state = next;
-      if (effects.some((e) => e.type === "TRIP_UPDATE_AUTO_BRAKE")) {
-        tripped = true;
-      }
-    }
-
-    assert.equal(state.updater.immediateCohort30m.installStarted, 100);
-    assert.equal(state.updater.immediateCohort30m.bootVerified, 96);
-    assert.equal(state.updater.autoBrakeTripped, true);
-    assert.equal(tripped, true);
   });
 });

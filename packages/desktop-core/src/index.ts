@@ -52,7 +52,6 @@ export { reduceUpdaterSlice } from "./reducer/updater.js";
 export { assertNever, createInitialKernelState } from "./reducer/types.js";
 export type {
   BootState,
-  CohortWindowStats,
   EffectOrdering,
   KernelEffect,
   KernelInput,

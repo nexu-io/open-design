@@ -1,4 +1,4 @@
-import type { JobState, WellKnownSubcode } from "@open-design/bridge-contract";
+import type { JobState } from "@open-design/bridge-contract";
 
 export type EffectOrdering = "serial" | "concurrent";
 
@@ -71,12 +71,6 @@ export interface OutboxState {
   readonly entries: Readonly<Record<string, OutboxEntry>>;
 }
 
-export interface CohortWindowStats {
-  readonly installStarted: number;
-  readonly bootVerified: number;
-  readonly excludedCount: number;
-}
-
 export interface UpdaterState {
   readonly currentArch: "arm64" | "x64";
   readonly runningUnderArm64Translation: boolean;
@@ -84,10 +78,6 @@ export interface UpdaterState {
   readonly effectiveArch: "arm64" | "x64";
   readonly crossArchDeltaAllowed: boolean;
   readonly manifestPendingVersion: string | null;
-  readonly immediateCohort30m: CohortWindowStats;
-  readonly onQuitCohort72h: CohortWindowStats;
-  readonly autoBrakeTripped: boolean;
-  readonly brakeReason: string | null;
 }
 
 export interface KernelState {
@@ -128,7 +118,6 @@ export type KernelInput =
   | { readonly type: "QUIT_STAGE_COMPLETE"; readonly stage: "flush-drafts" | "drain-io" | "stop-processes"; readonly monotonicNowMs: number }
   | { readonly type: "OUTBOX_EVENT"; readonly outboxId: string; readonly event: OutboxTransition; readonly monotonicNowMs: number }
   | { readonly type: "POWER_RESUMED"; readonly sleepDurationMs: number; readonly clockSkewMs: number; readonly monotonicNowMs: number }
-  | { readonly type: "UPDATE_COHORT_SAMPLE"; readonly window: "immediate-30m" | "on-quit-72h"; readonly outcome: "boot_verified" | "failed" | "excluded"; readonly subcode?: WellKnownSubcode | undefined; readonly monotonicNowMs: number }
   | { readonly type: "UPDATE_FEED_SEEN"; readonly version: string; readonly listedInReleasesJson: boolean; readonly arm64MigrationEnabled: boolean; readonly monotonicNowMs: number };
 
 export type KernelEffect =
@@ -145,7 +134,6 @@ export type KernelEffect =
   | { readonly type: "QUIT_AND_INSTALL"; readonly installUpdate: boolean; readonly ordering: "serial" }
   | { readonly type: "PERSIST_OUTBOX"; readonly outboxId: string; readonly entry: OutboxEntry; readonly ordering: "serial" }
   | { readonly type: "RECONCILE_AFTER_WAKE"; readonly refreshPolicy: boolean; readonly resetStaleUploads: boolean; readonly ordering: "concurrent" }
-  | { readonly type: "TRIP_UPDATE_AUTO_BRAKE"; readonly reason: string; readonly ordering: "serial" }
   | { readonly type: "REFRESH_RELEASES_ENVELOPE"; readonly pendingVersion: string; readonly ordering: "concurrent" };
 
 export type SliceResult<TSlice> = readonly [TSlice, readonly KernelEffect[]];
@@ -195,10 +183,6 @@ export function createInitialKernelState(options?: {
       effectiveArch: currentArch,
       crossArchDeltaAllowed: true,
       manifestPendingVersion: null,
-      immediateCohort30m: { installStarted: 0, bootVerified: 0, excludedCount: 0 },
-      onQuitCohort72h: { installStarted: 0, bootVerified: 0, excludedCount: 0 },
-      autoBrakeTripped: false,
-      brakeReason: null,
     },
     lastMonotonicMs: 0,
     clockSkewDetected: false,
