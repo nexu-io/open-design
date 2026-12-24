@@ -4,6 +4,7 @@ import { appId, internalName, displayName } from "./next-identity.js";
 import { attachLinks } from "./deep-links.js";
 import { armStartup } from "./startup.js";
 import { supportMenu } from "./support-menu.js";
+import { attachLocalAgents } from "./local-agents.js";
 import { app, BrowserWindow } from "electron";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
@@ -12,6 +13,8 @@ import { bootstrapDesktopShell, loadDistributionManifest } from "./main.js";
 import { installMenu } from "./menu.js";
 import { attachWindowChrome, windowChromeOptions } from "./window-chrome.js";
 import { attachStudio, installStudioPermissions } from "./studio.js";
+import { attachContextMenu, configureSpelling } from "./context-menu.js";
+import { createWindowState } from "./window-state.js";
 
 const { protocols } = loadDistributionManifest();
 const root = join(app.getPath("userData"), "unified-v1");
@@ -20,6 +23,7 @@ mkdirSync(profileDir, { recursive: true });
 app.setPath("userData", profileDir);
 if (app.isReady()) throw Error("Session setup ran after ready");
 app.setPath("sessionData", profileDir);
+configureSpelling();
 const args = sanitizeProcessArgv(process.argv, protocols);
 if (app.isPackaged && args.rejectedFlags.length) {
   app.exit(1);
@@ -34,6 +38,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
   const testBuild = app.name === internalName;
   const links = attachLinks(args.deepLinks, testBuild);
   const startup = armStartup(root, app.getVersion());
+  const attachWindowState = createWindowState(root);
   const runtime = bootstrapDesktopShell(root, undefined, { startup, route: links.route });
   // Multiple failed child processes still represent a single failed launch.
   let crashedBeforeGui = false;
@@ -54,20 +59,23 @@ if (app.isPackaged && args.rejectedFlags.length) {
   if (forcedOff || !hardwareAccelerationEnabled()) app.disableHardwareAcceleration();
   fireAndLog(app.whenReady().then(() => openAccountWindows(root, runtime, (profile, login) => {
     const win = new BrowserWindow({
+      minWidth: 480, minHeight: 480,
       ...windowChromeOptions(process.platform),
       show: false, width: 1200, height: 800, title: testBuild ? displayName : runtime.manifest.productName,
       webPreferences: {
         session: profile, sandbox: true, contextIsolation: true, nodeIntegration: false,
-        navigateOnDragDrop: false,
+        navigateOnDragDrop: false, spellcheck: process.platform === "darwin",
       },
     });
     installStudioPermissions(win.webContents);
+    attachWindowState(win);
     attachWindowChrome(win, process.platform);
     win.webContents.on("render-process-gone", (_, details) => {
       if (details.reason !== "clean-exit") recordStartupCrash();
     });
     const zh = app.getLocale().startsWith("zh");
-    installMenu(login, zh, [preferencesMenu(win, zh, forcedOff), ...supportMenu(win, zh, runtime)]);
+    attachContextMenu(win, zh, runtime.manifest.storageOrigins);
+    installMenu(login, zh, [preferencesMenu(win, zh, forcedOff), ...supportMenu(win, zh, runtime), ...attachLocalAgents(win, zh, runtime)]);
     const open = attachStudio(win, zh, login, safeMode);
     win.once("ready-to-show", () => {
       // A recovery page can paint after the original renderer has crashed.
