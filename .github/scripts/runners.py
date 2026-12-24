@@ -85,6 +85,7 @@ def resolve(path: Path, requested_mode: Optional[str]):
     selected = requested_mode or default_mode
     selected = aliases.get(selected, selected)
     if selected not in modes:
+        print(f"::warning::Unknown OD_CI_RUNNER_MODE. Using {default_mode}.", file=sys.stderr)
         selected = default_mode
     return {
         "runs_on": modes[selected],

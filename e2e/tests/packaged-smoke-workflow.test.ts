@@ -304,7 +304,7 @@ async function runScopesPrint(eventName: string, eventPayload: unknown, changedF
   };
 }
 
-async function runRunners(mode?: string): Promise<Record<string, string>> {
+async function runRunners(mode?: string, expectWarning = false): Promise<Record<string, string>> {
   const env = { ...process.env };
   if (mode === undefined) {
     delete env.OD_CI_RUNNER_MODE;
@@ -313,10 +313,11 @@ async function runRunners(mode?: string): Promise<Record<string, string>> {
   }
   delete env.GITHUB_OUTPUT;
 
-  const { stdout } = await execFileAsync("python3", [runnersScriptPath], {
+  const { stdout, stderr } = await execFileAsync("python3", [runnersScriptPath], {
     cwd: workspaceRoot,
     env,
   });
+  expect(stderr.trim()).toBe(expectWarning ? "::warning::Unknown OD_CI_RUNNER_MODE. Using economic." : "");
   return Object.fromEntries(
     stdout
       .trim()
@@ -1853,7 +1854,7 @@ process.stdin.on("end", () => {
     })).resolves.toBe(false);
   });
 
-  it("[P2] routes trusted Linux CI through the Nexu runner fleet", async () => {
+  it("[P2] bootstraps CI on GitHub and routes workloads through resolved profiles", async () => {
     const workflow = await readFile(ciWorkflowPath, "utf8");
     const runners = sectionBetween(workflow, "  runners:", "  plan:");
     const plan = sectionBetween(workflow, "  plan:", "  static_gate:");
@@ -2254,8 +2255,9 @@ process.stdin.on("end", () => {
     expect(economicRunsOn.visual_hot).toEqual(["ubuntu-24.04"]);
 
     expect(defaultProfiles).toEqual(economicProfiles);
-    for (const mode of ["", "default", "performance", "retired", "Nexu", " nexu "]) {
-      expect(await runRunners(mode)).toEqual(economicProfiles);
+    expect(await runRunners("")).toEqual(economicProfiles);
+    for (const mode of ["default", "performance", "retired", "Nexu", " nexu "]) {
+      expect(await runRunners(mode, true)).toEqual(economicProfiles);
     }
   });
 
