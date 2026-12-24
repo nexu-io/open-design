@@ -9,6 +9,7 @@ import { mkdirSync } from "node:fs";
 import { fireAndLog, sanitizeProcessArgv } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell, loadDistributionManifest } from "./main.js";
 import { installMenu } from "./menu.js";
+import { attachWindowChrome, windowChromeOptions } from "./window-chrome.js";
 import { attachStudio } from "./studio.js";
 
 const { protocols } = loadDistributionManifest();
@@ -53,12 +54,14 @@ if (app.isPackaged && args.rejectedFlags.length) {
     profile.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
     profile.setPermissionCheckHandler(() => false);
     const win = new BrowserWindow({
+      ...windowChromeOptions(process.platform, testBuild),
       show: false, width: 1200, height: 800, title: testBuild ? displayName : runtime.manifest.productName,
       webPreferences: {
         session: profile, sandbox: true, contextIsolation: true, nodeIntegration: false,
         navigateOnDragDrop: false,
       },
     });
+    attachWindowChrome(win, process.platform, testBuild);
     win.webContents.on("render-process-gone", (_, details) => {
       if (details.reason !== "clean-exit") recordStartupCrash();
     });
