@@ -1,7 +1,8 @@
 param([switch]$CompilerOnly)
 $ErrorActionPreference = 'Stop'
 $archive = Join-Path $env:RUNNER_TEMP nsis.zip
-Invoke-WebRequest 'https://downloads.sourceforge.net/project/nsis/NSIS%203/3.11/nsis-3.11.zip' -OutFile $archive
+curl.exe -fL --retry 3 --silent --show-error -o $archive 'https://downloads.sourceforge.net/project/nsis/NSIS%203/3.11/nsis-3.11.zip'
+if ($LASTEXITCODE -ne 0) { throw 'NSIS download failed' }
 if ((Get-FileHash -Algorithm SHA256 $archive).Hash -ne 'c7d27f780ddb6cffb4730138cd1591e841f4b7edb155856901cdf5f214394fa1') {
     throw 'Unexpected NSIS digest'
 }

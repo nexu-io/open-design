@@ -117,10 +117,11 @@ jobs:
           mkdir -p out/rehearsal
           node packaging/internal/build.mjs ${{ matrix.target }}
       - name: Verify approval and recipient in the protected environment
-        id: approval
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.NEXT_BETA_ENV_READER }}
+          APPROVED_SIGNING_SHA: ${{ secrets.APPROVED_SIGNING_SHA }}
+          BETA_RECIPIENT_CERT: ${{ secrets.BETA_RECIPIENT_CERT }}
+          BETA_RECIPIENT_SHA256: ${{ secrets.BETA_RECIPIENT_SHA256 }}
         run: |
           node packaging/rehearsal/environment.mjs "${{ matrix.environment }}"
           if [[ "$RUNNER_OS" == macOS ]]; then
@@ -153,8 +154,8 @@ jobs:
         if: runner.os == 'Windows'
         id: tools
         env:
-          WINDOWS_SIGNER: ssign
-          WINDOWS_PUBLISHER: ${{ steps.approval.outputs.publisher }}
+          WINDOWS_SIGNER: ${{ secrets.WINDOWS_SIGNER }}
+          WINDOWS_PUBLISHER: ${{ secrets.WINDOWS_PUBLISHER }}
         run: ./packaging/rehearsal/setup.ps1
       - name: Compile NSIS before Certum login
         if: runner.os == 'Windows'
@@ -180,7 +181,7 @@ jobs:
       - name: Verify actual installation and uninstall
         if: runner.os == 'Windows'
         env:
-          WINDOWS_PUBLISHER: ${{ steps.approval.outputs.publisher }}
+          WINDOWS_PUBLISHER: ${{ secrets.WINDOWS_PUBLISHER }}
           SIGNTOOL: ${{ steps.tools.outputs.signTool }}
         run: ./packaging/rehearsal/verify.ps1
       # Actions artifacts in this public repository are readable outside the team.

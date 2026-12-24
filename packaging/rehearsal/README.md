@@ -4,16 +4,16 @@
 
 ## 开跑前
 
-- [ ] 确认 #10109 和演练代码已在 `next`。签名凭据按生产凭据管理，先获主人和公司所需批准。管理员限制演练分支只允许授权发布人快进推送，两个 environment 只允许该分支，禁止标签，要求指定审核人、禁止自批和绕过。审核人复核 SHA、工作流、依赖、签名脚本和附件接收方。
-- [ ] 机器与基础设施负责人从原始来源单独配置下表，告知陈哲。禁止从 OpenTV 导出。只在对应 environment 放秘密，禁止在组织或仓库放置任何同名秘密、批准变量、发布者或接收人变量。工作流去掉 `NEXT_BETA_` 前缀后传给工具，避免引用旧版仓库签名密钥。
+- [ ] 确认 #10109、#10111 和演练代码已在 `next`。安装与卸载界面共用 `packaging/internal/icons/icon.ico`，缺失时演练报错，普通未签名样本使用 NSIS 默认图标。签名凭据按生产凭据管理，先获主人和公司所需批准。管理员限制演练分支只允许授权发布人快进推送，两个 environment 只允许该分支，禁止标签，要求指定审核人、禁止自批和绕过。审核人复核 SHA、工作流、依赖、签名脚本和附件接收方。
+- [ ] 机器与基础设施负责人从原始来源单独配置下表，告知陈哲。禁止从 OpenTV 导出。下表全部配置为对应环境的 Secrets，禁止在组织或仓库放置同名 Secrets。工作流去掉 `NEXT_BETA_` 前缀后传给工具，避免引用旧版仓库签名密钥。
 
 | Environment | 配置名及用途 |
 | --- | --- |
 | `next-beta-apple` | `NEXT_BETA_APPLE_SIGNING_CERTIFICATE_BASE64` 导入单个 Developer ID Application 身份，`NEXT_BETA_APPLE_SIGNING_CERTIFICATE_PASSWORD` 解锁 p12，`NEXT_BETA_APPLE_TEAM_ID` 核对团队并提交公证，`NEXT_BETA_APPLE_ID` 和 `NEXT_BETA_APPLE_APP_SPECIFIC_PASSWORD` 登录公证服务 |
-| `next-beta-certum` | `NEXT_BETA_CERTUM_EMAIL` 登录公司 Certum EV，`NEXT_BETA_CERTUM_OTP` 提供 TOTP 种子（SHA-256、6 位、30 秒）。变量 `WINDOWS_PUBLISHER` 填精确 SimpleName，不含 `CN=`、`*`、`?`，不得照抄 OpenTV 的 Subject 通配符或分发配置的 DN，`WINDOWS_SIGNER` 选择 ssign |
-| 两个环境分别配置 | `BETA_RECIPIENT_CERT` 为获批内测接收人的 RSA 公共证书（PEM）。仓库公开，只上传 CMS 加密附件。解密私钥仅接收人保管，禁止放进 CI |
+| `next-beta-certum` | `NEXT_BETA_CERTUM_EMAIL` 登录公司 Certum EV，`NEXT_BETA_CERTUM_OTP` 提供 TOTP 种子（SHA-256、6 位、30 秒）。`WINDOWS_PUBLISHER` 填精确 SimpleName，不含 `CN=`、`*`、`?`，不得照抄 OpenTV 的 Subject 通配符或分发配置的 DN，`WINDOWS_SIGNER` 选择 ssign |
+| 两个环境分别配置 | `APPROVED_SIGNING_SHA` 锁定批准的完整提交号，`BETA_RECIPIENT_SHA256` 核对带冒号的大写证书指纹，`BETA_RECIPIENT_CERT` 为获批内测接收人的 RSA 公共证书（PEM）。仓库公开，只上传 CMS 加密附件。解密私钥仅接收人保管，禁止放进 CI |
 
-- [ ] 管理员在两个环境各自配置 `APPROVED_SIGNING_SHA`（完整提交号）、`BETA_RECIPIENT_SHA256`（带冒号的大写指纹）和环境秘密 `NEXT_BETA_ENV_READER`（仅本仓 Environments 只读的短期令牌）。签名作业只从指定环境的 Variables API 取值，缺项或不匹配立即失败。仓库开关 `NEXT_BETA_REQUEST_SIGNING` 仅请求审批，默认只跑无环境的构建和假工具，设为 true 后先只读核对两个环境保护规则。绿色试跑不代表已签名。
+- [ ] 只用 GitHub 自带的 `github.token` 读取两套保护规则，必须明确禁止管理员绕过审批。签名作业直接读取环境 Secrets，缺项或不匹配立即失败。仓库开关 `NEXT_BETA_REQUEST_SIGNING` 仅请求审批，默认只跑无环境的构建和假工具，设为 true 后先只读核对两个环境保护规则。绿色试跑不代表已签名。
 - [ ] 本仓按 concurrency 串行。与 OpenTV 没有跨仓锁，人工错开，触发前和批准 Windows 作业前都检查在跑和排队的 Windows 打包任务。现 Certum 证书到期日为 2027-04-27，若将来启用更新且发布者变化，先规划过渡版。
 
 获授权发布人运行以下命令，核对打印出的 SHA 与批准记录一致后才执行推送。同一 SHA 已在演练分支时没有新事件，重新审批后可重跑原 run，禁止强推。
@@ -50,7 +50,7 @@ package=OpenDesign.zip
   -recip recipient.pem -inkey recipient.key -out "$package"
 ```
 
-验收完成或中止时，接收人按公司流程销毁临时私钥和解密副本，销毁加密临时卷的密钥并记录结果，管理员撤销短期只读令牌、关闭请求开关并清空本轮批准和接收方配置。
+验收完成或中止时，接收人按公司流程销毁临时私钥和解密副本，销毁加密临时卷的密钥并记录结果，管理员关闭请求开关并清空本轮批准和接收方配置。
 
 ## 验收与收尾
 

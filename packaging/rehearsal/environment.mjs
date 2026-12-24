@@ -7,11 +7,11 @@ const environments = ['next-beta-apple', 'next-beta-certum'];
 export function requireProtection(info, policies) {
   const rule = info.protection_rules?.find(r => r.type === 'required_reviewers');
   const [branch] = policies.branch_policies ?? [];
-  if (!rule?.prevent_self_review || !rule.reviewers?.length ||
+  if (info.can_admins_bypass !== false || !rule?.prevent_self_review || !rule.reviewers?.length ||
       info.deployment_branch_policy?.custom_branch_policies !== true ||
       info.deployment_branch_policy.protected_branches !== false ||
       policies.total_count !== 1 || branch?.type !== 'branch' || branch.name !== 'next-beta-rehearsal')
-    throw Error('Missing independent approval or exclusive rehearsal branch protection');
+    throw Error('Require independent approval, no admin bypass and an exclusive rehearsal branch');
 }
 
 export function checkApproval(get, sha) {
@@ -26,7 +26,7 @@ export function checkApproval(get, sha) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  // Scope every lookup to a named environment. Never resolve approval data via vars.*.
+  // Only the protection preflight needs the built-in GitHub token.
   function read(name, suffix = '') {
     if (!environments.includes(name)) throw Error('Unexpected environment');
     const path = 'repos/nexu-io/open-design/environments/' + name + suffix;
@@ -38,16 +38,8 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (process.argv[2] === 'preflight') {
     for (const name of environments) requireProtection(read(name), read(name, '/deployment-branch-policies'));
   } else {
-    const name = process.argv[2];
-    if (!process.env.GH_TOKEN) throw Error('Missing read-only environment access');
-    const get = key => read(name, '/variables/' + key).value;
-    const cert = checkApproval(get, process.env.GITHUB_SHA);
+    if (!environments.includes(process.argv[2])) throw Error('Unexpected environment');
+    const cert = checkApproval(key => process.env[key], process.env.GITHUB_SHA);
     writeFileSync('out/rehearsal/recipient.pem', cert, { flag: 'wx' });
-    if (name === 'next-beta-certum') {
-      const publisher = get('WINDOWS_PUBLISHER');
-      if (get('WINDOWS_SIGNER') !== 'ssign' || !publisher?.trim() || /[\r\n*?]|^\s*CN=/i.test(publisher))
-        throw Error('Expected exact Windows publisher SimpleName');
-      writeFileSync(process.env.GITHUB_OUTPUT, 'publisher=' + publisher + '\n', { flag: 'a' });
-    }
   }
 }

@@ -18,7 +18,7 @@ writeFileSync(join(payload, main), Buffer.alloc(131073, 7));
 writeFileSync(join(payload, 'nested folder', '测试.txt'), 'OpenDesign');
 writeFileSync(join(payload, 'empty'), '');
 writeFileSync(join(stage, 'files.json'), JSON.stringify(inventory(payload)));
-prepare(stage, process.env.COMPILER);
+prepare(stage, process.env.COMPILER, undefined, { fixture: true });
 build(stage, {}, () => {});
 execFileSync(join(stage, setup), ['/S'], { timeout: 60000 });
 assert.deepEqual(inventory(root), JSON.parse(readFileSync(join(stage, 'files.json'))));

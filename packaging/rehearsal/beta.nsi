@@ -1,5 +1,11 @@
 Unicode true
 RequestExecutionLevel user
+!ifndef UNSIGNED_FIXTURE
+  Icon "${APP_ICON}"
+  !ifdef GENERATE
+    UninstallIcon "${APP_ICON}"
+  !endif
+!endif
 Name "${DISPLAY}"
 !define ROOT "$LOCALAPPDATA\Programs\${INTERNAL}"
 !ifdef GENERATE

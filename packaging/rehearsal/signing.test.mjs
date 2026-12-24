@@ -27,8 +27,11 @@ test('fixed rehearsal branch, approved next SHA, read-only, sealed uploads only'
   assert.ok(yaml.includes('ref: refs/heads/next'));
   assert.ok(yaml.includes('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"'));
   assert.ok(yaml.includes('path: ${{ matrix.artifact }}.cms'));
-  assert.equal(yaml.match(/secrets\.NEXT_BETA_/g).length, 8);
-  assert.doesNotMatch(yaml, /secrets\.(?!NEXT_BETA_)/);
+  assert.equal(yaml.match(/secrets\.NEXT_BETA_/g).length, 7);
+  for (const key of ['APPROVED_SIGNING_SHA', 'BETA_RECIPIENT_CERT', 'BETA_RECIPIENT_SHA256', 'WINDOWS_SIGNER', 'WINDOWS_PUBLISHER'])
+    assert.ok(yaml.includes(key + ': ${{ secrets.' + key + ' }}'));
+  assert.equal(yaml.match(/WINDOWS_PUBLISHER: \$\{\{ secrets.WINDOWS_PUBLISHER \}\}/g).length, 2);
+  assert.ok(yaml.includes('GH_TOKEN: ${{ github.token }}'));
   assert.equal(yaml.match(/\buses:/g).length, 8);
   assert.equal(yaml.match(/uses: [\w/-]+@[a-f0-9]{40}/g).length, 8);
   assert.equal(yaml.match(/-aes-256-gcm -keyid/g).length, 2);
@@ -124,11 +127,13 @@ for (const missing of [main, uninstall, setup, 'elevate.exe', 'test.dll', 'addon
       writeFileSync(join(root, 'payload', name), 'original');
     const signed = [];
     writeFileSync(join(root, 'files.json'), JSON.stringify(inventory(join(root, 'payload'))));
+    if (!existsSync(new URL('../internal/icons/icon.ico', import.meta.url)))
+      assert.throws(() => prepare(root, 'compiler'), /Missing packaging\/internal\/icons\/icon.ico/);
     prepare(root, 'compiler', (tool, args) => {
       if (tool !== 'compiler') writeFileSync(join(root, uninstall), 'uninstaller');
       else if (!args.includes('/DGENERATE')) writeFileSync(join(root, setup), 'stub');
       return { status: 0 };
-    });
+    }, { fixture: true });
     const run = (tool, args) => {
       if (tool === 'verify') {
         const path = args.at(-1);
@@ -194,8 +199,10 @@ test('independent Mac cleanup removes an interrupted import', t => {
 test('both environments require independent reviewers and only the exact branch', () => {
   const policy = { total_count: 1, branch_policies: [{ type: 'branch', name: 'next-beta-rehearsal' }] };
   const approval = { type: 'required_reviewers', reviewers: [{}], prevent_self_review: true };
-  const info = { protection_rules: [approval], deployment_branch_policy: { custom_branch_policies: true, protected_branches: false } };
+  const info = { can_admins_bypass: false, protection_rules: [approval], deployment_branch_policy: { custom_branch_policies: true, protected_branches: false } };
   requireProtection(info, policy);
+  for (const can_admins_bypass of [true, undefined, null])
+    assert.throws(() => requireProtection({ ...info, can_admins_bypass }, policy));
   for (const override of [{ reviewers: [] }, { prevent_self_review: false }, { type: 'wait_timer' }])
     assert.throws(() => requireProtection({ ...info, protection_rules: [{ ...approval, ...override }] }, policy));
   for (const invalid of [{}, { ...policy, total_count: 2 }, { ...policy, branch_policies: [{ type: 'tag', name: 'next-beta-rehearsal' }] },
@@ -217,19 +224,22 @@ test('runner, session cleanup and approval gates cannot be dropped', () => {
   assert.match(yaml, /environment.mjs preflight/);
   assert.match(yaml, /environment.mjs "\$\{\{ matrix.environment \}\}"/);
   assert.match(source('environment.mjs'), /for \(const name of environments\) requireProtection/);
-  assert.match(source('environment.mjs'), /read\(name, '\/variables\/' \+ key\)/);
+  assert.doesNotMatch(source('environment.mjs'), /\/variables\//);
+  assert.match(source('environment.mjs'), /checkApproval\(key => process.env\[key\]/);
   assert.match(source('environment.mjs'), /cert.fingerprint256 !== get\('BETA_RECIPIENT_SHA256'\)/);
 });
 
 test('official Windows downloads are pinned before extraction and the session is private', () => {
   const script = source('setup.ps1');
   assert.doesNotMatch(script, /choco|winget/i);
-  assert.equal(script.match(/Invoke-WebRequest/g).length, 2);
+  assert.equal(script.match(/Invoke-WebRequest/g).length, 1);
+  assert.match(script, /curl\.exe -fL .* -o \$archive 'https:\/\/downloads\.sourceforge\.net/);
+  assert.match(script, /if \(\$LASTEXITCODE -ne 0\) \{ throw 'NSIS download failed'/);
   for (const [file, hash] of [
     ['zip', '3f0b435fc705d3ab9009633abb7ea08f8975decafcf36d704c0f0a12efc461e7'],
     ['archive', 'c7d27f780ddb6cffb4730138cd1591e841f4b7edb155856901cdf5f214394fa1'],
   ]) {
-    const download = script.indexOf('-OutFile $' + file);
+    const download = script.indexOf((file === 'archive' ? '-o $' : '-OutFile $') + file);
     const check = script.indexOf("(Get-FileHash -Algorithm SHA256 $" + file + ").Hash -ne '" + hash + "'");
     const extract = script.indexOf('Expand-Archive $' + file);
     assert.ok(download > 0 && download < check && check < extract && script.slice(check, extract).includes('throw'));
@@ -241,6 +251,9 @@ test('official Windows downloads are pinned before extraction and the session is
 
 test('installer and installed-file checks require signer, TSA, inventory and real uninstall exit', () => {
   assert.ok(source('beta.nsi').includes('StrCmp $INSTDIR "${ROOT}" +2\n  Abort'));
+  assert.ok(source('beta.nsi').includes('Icon "${APP_ICON}"'));
+  assert.ok(source('beta.nsi').includes('UninstallIcon "${APP_ICON}"'));
+  assert.ok(source('windows.mjs').includes("'/DAPP_ICON=' + icon"));
   const ps = source('verify.ps1');
   assert.doesNotMatch(ps, /function Confirm-Signature[^\n]*\{\s*return/);
   for (const guard of ['verify /pa /all', 'Get-AuthenticodeSignature', 'SignerCertificate', 'TimeStamperCertificate',

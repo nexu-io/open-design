@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, copyFileSync, mkdirSync, readFileSync, readdirSync, statSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { digest } from '../internal/output.mjs';
 
@@ -57,7 +57,9 @@ export function signer(env, run = spawnSync, pause = ms => Atomics.wait(new Int3
   };
 }
 
-export function prepare(root, compiler, run = spawnSync) {
+export function prepare(root, compiler, run = spawnSync, { fixture = false } = {}) {
+  const icon = resolve(import.meta.dirname, '../internal/icons/icon.ico');
+  if (!fixture && !existsSync(icon)) throw Error('Missing packaging/internal/icons/icon.ico from #10111');
   const payload = join(root, 'payload');
   const files = [];
   const dirs = [];
@@ -80,6 +82,7 @@ export function prepare(root, compiler, run = spawnSync) {
       throw Error('NSIS packaging failed');
   }
   const args = ['/DDISPLAY=' + displayName, '/DINTERNAL=' + internalName, '/DPAYLOAD_OFFSET=' + offset, 'beta.nsi'];
+  args.unshift(fixture ? '/DUNSIGNED_FIXTURE' : '/DAPP_ICON=' + icon);
   checked(compiler, ['/DGENERATE', ...args]);
   checked(join(root, 'generate.exe'), []);
   checked(compiler, args);
