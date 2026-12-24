@@ -36,7 +36,17 @@ it("rejects lookalikes, ambiguous account expectations and nested destinations",
     ...["requireAuth=0", "requireAuth=", "requireAuth=true", "requireAuth=1&requireAuth=1",
       "requireAuth=1&requireAuth=0", "requireAuth=0&expectedSession=private", "targetPath=//example.org", "targetPath=/dashboard%3Fticket%3Dx", "targetPath=/pricing/buy",
       "expectedAppUserId=A&expectedAppUserId=B", "expectedExternalWorkspaceId=A&expectedWorkspaceId=B", "expectedExternalWorkspaceId=", "expectedAppUserId=bad%26id",
-      "billing=anything", "plan=plus%23fragment", "interval=private"].map(q => handoff + "?" + q)]) {
+      "billing=anything", "billing=plan&billing=recharge"].map(q => handoff + "?" + q)]) {
     assert.equal(paymentUrl(raw), undefined);
+  }
+});
+
+
+it("accepts Go and drops only invalid recommendations while keeping billing expectations", () => {
+  const base = handoff + "?billing=plan";
+  const guard = "&expectedAppUserId=A&requireAuth=1";
+  assert.equal(paymentUrl(base + "&plan=go&plan_id=go" + guard), base + "&plan=go&plan_id=go" + guard);
+  for (const key of ["plan", "plan_id", "interval", "billing_interval", "billing_cycle"]) {
+    assert.equal(paymentUrl(base + "&" + key + "=unknown" + guard), base + guard);
   }
 });

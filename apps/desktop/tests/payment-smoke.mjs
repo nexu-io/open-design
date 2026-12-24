@@ -39,7 +39,7 @@ app.whenReady().then(async () => {
     res.setHeader("Referrer-Policy", "unsafe-url").end(`<style>body{margin:0}button,a,iframe{display:block;width:180px;height:50px;border:0}</style>
       <button>View plans</button><a>Billing</a><iframe src="/studio/preview"></iframe>
       <iframe sandbox="allow-scripts allow-popups" src="/studio/sandbox"></iframe>
-      <iframe srcdoc="<script>onmessage=({data})=>setTimeout(()=>window.open(data,'_blank'),50)</script>"></iframe>`);
+      <iframe srcdoc="<script>onmessage=({data})=>setTimeout(()=>window.open(data,'_blank'),50)</script>"></iframe><div style="height:50px">Ordinary area</div>`);
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -65,8 +65,8 @@ app.whenReady().then(async () => {
   });
   await win.loadURL(local);
   const run = code => view.executeJavaScript(code);
-  function press(y) {
-    for (const type of ["mouseDown", "mouseUp"]) view.sendInputEvent({ type, x: 20, y, button: "left", clickCount: 1 });
+  function press(y, button = "left") {
+    for (const type of ["mouseDown", "mouseUp"]) view.sendInputEvent({ type, x: 20, y, button, clickCount: 1 });
   }
   async function click(url, target = "popup") {
     await run(`(() => {
@@ -84,17 +84,22 @@ app.whenReady().then(async () => {
   await run(`window.open("${pricing}", "_blank"); true`);
   await delay(90);
   assert.equal(opened.length, 0, "script-only popup");
-  for (const frame of [0, 1, 2]) {
+  for (const [frame, selector, y] of [
+    [0, "button", 20], [0, "a", 70], [0, "div", 270], [1, "a", 70], [1, "div", 270], [2, "button", 20],
+  ]) {
     const count = popups.length;
-    await run(`document.querySelector("button").onclick = () => {
-      frames[${frame}].postMessage("${pricing}?plan=${["ultra", "plus", "pro"][frame]}", "*");
-    }; true`);
-    press(20);
-    await delay(180);
+    await run(`document.querySelector("a").href = "${pricing}?plan=go";
+      document.querySelector("${selector}").onclick = event => {
+        event.preventDefault();
+        frames[${frame}].postMessage("${pricing}?plan=${["ultra", "plus", "pro"][frame]}", "*");
+      }; true`);
+    press(y);
+    await delay(160);
     assert.equal(popups.length, count + 1, "child attempted a popup");
     assert.equal(popups.at(-1), [studio + "preview", "", studio][frame]);
+    assert.equal(opened.length, 0, "a child cannot borrow an unrelated click");
   }
-  assert.equal(opened.length, 0, "children cannot use a main-document button click");
+  await run('document.querySelector("a").onclick = null');
   const plan = handoff + "?targetPath=%2Fdashboard&billing=plan";
   await click(plan + "&expectedSession=fixture-private-session&requireAuth=1&expectedAppUserId=A&expectedExternalWorkspaceId=W&ticket=fixture-private-ticket");
   assert.equal(opened.length, 1, "View plans should open the system browser");
@@ -163,6 +168,16 @@ app.whenReady().then(async () => {
   press(20);
   await delay(590);
   assert.deepEqual(opened.slice(9), [origin + "/de/pricing/"]);
+  await run(`document.querySelector("button").onclick = () =>
+    window.open("${pricing}?plan=go&interval=invalid", "_blank", "noopener,noreferrer"); true`);
+  press(20);
+  await delay(120);
+  assert.equal(popups.at(-1), "");
+  assert.deepEqual(opened.slice(10), [pricing + "?plan=go"]);
+  await run(`link.href = "${origin}/ja/pricing/"; link.onclick = null;`);
+  press(70, "middle");
+  await delay(120);
+  assert.deepEqual(opened.slice(11), [origin + "/ja/pricing/"]);
   server.close();
   win.destroy();
   console.log("PASS billing links, filtering, deduplication, login and browser failure");

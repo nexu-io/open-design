@@ -5,25 +5,31 @@
 if (window === window.top) {
   let click: { at: number; finished?: number; anchor?: HTMLAnchorElement } | undefined;
   const clear = (): void => { click = undefined; };
-  EventTarget.prototype.addEventListener.call(window, "click", (event: Event) => {
+  const remember = (event: Event): void => {
     if (!event.isTrusted) return;
     clear();
-    const control = event.composedPath().find(node => node instanceof Element &&
-      node.matches('a[href],button,[role="button"],[role="link"]'));
-    if (!control) return;
+    if (event.type === "auxclick" && (event as MouseEvent).button !== 1) return;
+    const path = event.composedPath();
+    const anchor = path.find((node): node is HTMLAnchorElement =>
+      node instanceof HTMLAnchorElement && node.hasAttribute("href"));
+    if (!anchor && !path.some(node => node instanceof Element &&
+      node.matches('button,[role="button"],[role="link"]'))) return;
     const pending: NonNullable<typeof click> = {
-      at: performance.now(), ...(control instanceof HTMLAnchorElement && { anchor: control }),
+      at: performance.now(), ...(anchor && { anchor }),
     };
     click = pending;
     // window.open synchronously reaches the main handler before this task
     // returns. Keep that boundary for popups with an ambiguous referrer.
     setTimeout(() => { pending.finished = Date.now(); }, 0);
-  }, true);
+  };
+  for (const type of ["click", "auxclick"]) {
+    EventTarget.prototype.addEventListener.call(window, type, remember, true);
+  }
   window.addEventListener("blur", clear);
   window.addEventListener("pagehide", clear);
   document.addEventListener("visibilitychange", clear);
   Object.assign(window, {
-    takePaymentClick(requireAnchor: boolean, ambiguousPopupAt?: number) {
+    takePaymentClick(noReferrer: boolean, ambiguousPopupAt?: number) {
       const pending = click;
       clear();
       if (!pending || document.hidden || performance.now() - pending.at >= 1000) return false;
@@ -31,7 +37,8 @@ if (window === window.top) {
       while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
       if (focused?.matches("iframe,frame")) return false;
       // Read after the page's onClick has rewritten the destination.
-      if (requireAnchor || (ambiguousPopupAt !== undefined && pending.finished !== undefined &&
+      // Studio's openExternalUrl also sets noreferrer for button popups.
+      if ((noReferrer && pending.anchor) || (ambiguousPopupAt !== undefined && pending.finished !== undefined &&
           ambiguousPopupAt > pending.finished)) return pending.anchor?.href;
       return true;
     },

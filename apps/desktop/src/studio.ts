@@ -73,19 +73,19 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     const source = view.getURL();
     if (!url || !isStudioSite(source) || !source.startsWith(studio)) return;
     // will-navigate gives us the initiator. For popups require the referring
-    // Studio document or, with noreferrer, the exact clicked destination.
+    // Studio document. With noreferrer, bind anchor clicks to their destination.
     if (popupReferrer && (!isStudioSite(popupReferrer) ||
         popupReferrer.split("#")[0] !== source.split("#")[0])) return;
-    const requireAnchor = popupReferrer === "";
+    const noReferrer = popupReferrer === "";
     // Same-origin srcdoc/about:blank frames can inherit the parent's exact
     // referrer. In that case accept only a synchronous popup or a matching link.
     const main = view.mainFrame;
     const ambiguous = popupReferrer && main.framesInSubtree.some(frame => frame !== main &&
       frame.origin === main.origin && (frame.url.startsWith("about:") || frame.url.split("#")[0] === main.url.split("#")[0]));
-    const code = `window.takePaymentClick?.(${requireAnchor}, ${ambiguous ? Date.now() : "undefined"})`;
+    const code = `window.takePaymentClick?.(${noReferrer}, ${ambiguous ? Date.now() : "undefined"})`;
     const clicked: unknown = await view.executeJavaScriptInIsolatedWorld(999, [{ code }])
       .catch(() => false);
-    if (typeof clicked === "string" ? paymentUrl(clicked) !== url : requireAnchor || clicked !== true) return;
+    if (typeof clicked === "string" ? paymentUrl(clicked) !== url : clicked !== true) return;
     if (view.isDestroyed() || view.getURL() !== source || recent.has(url)) return;
     recent.add(url);
     setTimeout(() => recent.delete(url), 1500).unref();

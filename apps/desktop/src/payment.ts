@@ -5,8 +5,8 @@ const consoleTarget = /^\/(?:dashboard|cloud\/dashboard|plans)\/?$/;
 const identity = /^[A-Za-z0-9_-]{1,128}$/;
 const selections = {
   billing: /^(plan|recharge)$/,
-  plan: /^(plus|pro|max|ultra)$/,
-  plan_id: /^(plus|pro|max|ultra)$/,
+  plan: /^(go|plus|pro|max|ultra)$/,
+  plan_id: /^(go|plus|pro|max|ultra)$/,
   interval: /^(monthly|yearly)$/,
   billing_interval: /^(monthly|yearly)$/,
   billing_cycle: /^(monthly|yearly)$/,
@@ -26,7 +26,11 @@ export function paymentUrl(raw: string): string | undefined {
   for (const [key, pattern] of Object.entries(selections)) {
     const [value, duplicate] = input.getAll(key);
     if (value === undefined) continue;
-    if (duplicate !== undefined || !pattern.test(value)) return;
+    if (duplicate !== undefined || !pattern.test(value)) {
+      // Recommendations are optional. Never change the requested billing mode.
+      if (key === "billing") return;
+      continue;
+    }
     output.set(key, value);
   }
   // Invalid or ambiguous expectations must never silently become unbound.
