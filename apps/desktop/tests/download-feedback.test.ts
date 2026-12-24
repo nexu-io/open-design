@@ -12,9 +12,10 @@ const native = "data:text/javascript," + encodeURIComponent(`
   export const session = { fromPartition: () => ({ webRequest: { onHeadersReceived() {} } }) };
   export const dialog = {}, utilityProcess = {}, shell = {}, powerSaveBlocker = {};
   export class Notification extends EventEmitter {
-    static isSupported() { return true; }
+    static isSupported() { return app.supported; }
     constructor(options) { super(); this.options = options; }
     show() { app.notes.push(this); }
+    close() { this.closed = true; this.emit("close"); }
   }
 `);
 const hooks = registerHooks({
@@ -32,37 +33,44 @@ function setup(t: TestContext) {
   const path = join(root, "export.txt");
   const calls: string[] = [];
   const bars: number[] = [];
+  const modes: unknown[] = [];
   const view = { session: new EventEmitter(), getURL: () => "https://open-design.ai/studio/" };
   const win = Object.assign(new EventEmitter(), {
     webContents: view, isDestroyed: () => false, isFocused: () => false, isMinimized: () => true,
     restore: () => calls.push("restore"), show: () => calls.push("show"), focus: () => calls.push("focus"),
-    setProgressBar: (n: number) => bars.push(n),
+    setProgressBar(n: number, options?: unknown) { bars.push(n); modes.push(options); },
   });
   app.notes = [];
+  app.supported = true;
+  app.focus = () => {};
+  app.getLocale = () => "zh-CN";
   app.dock = { bounce: (mode: string) => calls.push(mode) };
   shell.showItemInFolder = (file: string) => calls.push(file);
   powerSaveBlocker.start = (type: string) => { calls.push(type); return 0; };
   powerSaveBlocker.stop = (id: number) => calls.push("stop " + id);
   dialog.showErrorBox = () => calls.push("error");
   const downloads = attachDownloads(win as unknown as Electron.BrowserWindow, ["https://assets.open-design.ai"]);
-  function begin(total = 100, received = 0, url = "blob:https://open-design.ai/id") {
+  function begin(total = 100, received = 0, url = "blob:https://open-design.ai/id", origin = "https://open-design.ai") {
     const item = Object.assign(new EventEmitter(), {
+      getInitiatorOrigin: () => origin, isPaused: () => false, prevented: false, cancelled: false,
+      cancel() { this.cancelled = true; },
       getURL: () => url, getFilename: () => "export.txt", getSavePath: () => path,
       getTotalBytes: () => total, getReceivedBytes: () => received,
     });
-    view.session.emit("will-download", { preventDefault() {} }, item, view);
+    view.session.emit("will-download", { preventDefault() { item.prevented = true; } }, item, view);
     return item;
   }
-  return { win, downloads, path, begin, bars, calls };
+  return { win, downloads, path, begin, bars, calls, modes };
 }
 
 it("combines bytes, keeps one blocker, handles unknown size, interruption, resume and cancellation", t => {
-  const { begin, calls, bars } = setup(t);
+  const { begin, calls, bars, modes } = setup(t);
   const a = begin(100, 50), b = begin(300, 30, "https://open-design.ai/export");
   assert.equal(bars.at(-1), 0.2);
   b.getTotalBytes = () => 0;
   b.emit("updated", {}, "progressing");
   assert.equal(bars.at(-1), 2);
+  assert.deepEqual(modes.at(-1), { mode: "indeterminate" });
   a.emit("done", {}, "cancelled");
   assert.deepEqual(calls, ["prevent-app-suspension"]);
   b.emit("updated", {}, "interrupted");
@@ -84,7 +92,7 @@ it("bounces once, only notifies in background and safely restores a moved downlo
   assert.deepEqual(app.notes[0].options, { title: "下载完成", body: "export.txt" });
   app.notes[0].emit("click");
   assert.deepEqual(calls.slice(-3), ["restore", "show", "focus"]);
-  assert.equal(calls.filter(value => value === "informational").length, 2);
+  assert.equal(calls.filter(value => value === "informational").length, 1);
   writeFileSync(path, "");
   begin().emit("done", {}, "completed");
   app.notes[1].emit("click");
@@ -96,7 +104,8 @@ it("shares feedback with save, releases on cancel or failure and reveals the pub
   const save = () => { begin(0, 0, "https://assets.open-design.ai/file"); return downloads.pending; };
   dialog.showSaveDialog = async () => ({ canceled: true });
   await save();
-  assert.deepEqual(calls, ["prevent-app-suspension", "stop 0"]);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(bars, []);
   dialog.showSaveDialog = async () => ({ canceled: false, filePath: path });
   let code = 1;
   utilityProcess.fork = () => {
@@ -116,9 +125,11 @@ it("shares feedback with save, releases on cancel or failure and reveals the pub
   assert.equal(app.notes.length, 0);
   code = 0;
   writeFileSync(path, "old");
-  dialog.showMessageBox = async () => ({ response: 1 });
+  let prompts = 0;
+  dialog.showMessageBox = async () => { prompts++; return { response: 1 }; };
   const direct = begin(300, 90);
   await save();
+  assert.equal(prompts, 1);
   assert.ok(bars.includes(0.25));
   assert.equal(bars.at(-1), 0.3);
   app.notes[0].emit("click");
@@ -134,14 +145,91 @@ for (const mode of ["closed", "quit"]) {
     begin().emit("done", {}, "completed");
     const item = begin();
     if (mode === "quit") downloads.disposeFeedback();
+    const beforeClose = bars.length;
+    win.isDestroyed = () => true;
     win.emit("closed");
+    assert.equal(bars.length, beforeClose);
+    assert.equal(item.cancelled, true);
+    assert.equal(app.notes[0].closed, true);
     const count = calls.length;
     item.emit("updated", {}, "progressing");
     item.emit("done", {}, "completed");
     app.notes[0].emit("click");
     assert.equal(calls.length, count);
     assert.equal(calls.at(-1), "stop 0");
-    assert.equal(bars.at(-1), -1);
+    assert.equal(bars.at(-1), mode === "quit" ? -1 : 0);
     assert.equal(app.notes.length, 1);
   });
 }
+
+it("rejects opaque and foreign initiators before either download path", t => {
+  const { begin, calls, bars, downloads } = setup(t);
+  dialog.showSaveDialog = () => calls.push("save");
+  for (const url of ["https://open-design.ai/export", "blob:https://open-design.ai/id", "https://assets.open-design.ai/file"]) {
+    for (const origin of ["null", "", "https://other.invalid"]) {
+      assert.ok(begin(100, 0, url, origin).prevented);
+    }
+  }
+  assert.equal(downloads.pending, undefined);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(bars, []);
+});
+
+it("preserves direct progress throughout both save prompts", async t => {
+  const { begin, path, downloads, bars, calls } = setup(t);
+  writeFileSync(path, "original");
+  const direct = begin(100, 60);
+  const before = bars.slice();
+  const save = Promise.withResolvers<{ canceled: boolean; filePath: string }>();
+  dialog.showSaveDialog = () => save.promise;
+  let prompts = 0;
+  dialog.showMessageBox = async () => { prompts++; return { response: 0 }; };
+  begin(0, 0, "https://assets.open-design.ai/file");
+  assert.deepEqual(bars, before);
+  save.resolve({ canceled: false, filePath: path });
+  await downloads.pending;
+  assert.equal(prompts, 1);
+  assert.deepEqual(bars, before);
+  assert.deepEqual(calls, ["prevent-app-suspension"]);
+  direct.emit("done", {}, "cancelled");
+});
+
+it("clamps per-item bytes and retries failed blocker release independently of the progress bar", t => {
+  const { begin, bars, downloads } = setup(t);
+  const a = begin(100, 200), b = begin(100, -1);
+  assert.equal(bars.at(-1), 0.5);
+  a.getReceivedBytes = () => NaN;
+  a.emit("updated", {}, "progressing");
+  assert.equal(bars.at(-1), 0);
+  b.getTotalBytes = () => Infinity;
+  b.emit("updated", {}, "progressing");
+  assert.equal(bars.at(-1), 2);
+  let attempts = 0;
+  powerSaveBlocker.stop = () => { if (++attempts === 1) throw Error("unavailable"); };
+  a.emit("done", {}, "cancelled");
+  b.emit("done", {}, "cancelled");
+  assert.equal(bars.at(-1), -1);
+  downloads.disposeFeedback();
+  assert.equal(attempts, 2);
+});
+
+it("retires notifications and interrupted items while allowing reuse of the same window", t => {
+  const { begin, downloads, calls } = setup(t);
+  app.getLocale = () => "en";
+  begin().emit("done", {}, "completed");
+  assert.equal(app.notes[0].options.title, "Download complete");
+  const old = begin();
+  old.emit("updated", {}, "interrupted");
+  downloads.disposeFeedback();
+  assert.ok(old.cancelled);
+  const before = calls.slice();
+  old.emit("updated", {}, "progressing");
+  old.emit("done", {}, "completed");
+  app.notes[0].emit("click");
+  assert.deepEqual(calls, before);
+  begin().emit("done", {}, "completed");
+  assert.equal(app.notes.length, 2);
+  app.supported = false;
+  begin().emit("done", {}, "completed");
+  assert.equal(app.notes.length, 2);
+});

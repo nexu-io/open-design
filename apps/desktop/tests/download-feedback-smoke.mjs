@@ -13,9 +13,11 @@ app.whenReady().then(async () => {
   await win.loadURL("data:text/html,<html></html>");
   // Substitute only the Studio origin. Chromium owns the blob, bytes and lifecycle.
   win.webContents.getURL = () => "https://open-design.ai/studio/";
+  let opaque = true;
   profile.on("will-download", (_, item) => {
     const url = item.getURL();
     assert.ok(url.startsWith("blob:null/"));
+    if (!opaque) item.getInitiatorOrigin = () => "https://open-design.ai";
     item.getURL = () => url.replace("blob:null/", "blob:https://open-design.ai/");
   });
   const bars = [], ids = [];
@@ -30,6 +32,22 @@ app.whenReady().then(async () => {
   };
   win.isFocused = () => true; // Keep the host's notification center quiet.
   attachDownloads(win, []);
+  const trigger = () => win.webContents.executeJavaScript(`
+    (() => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob(["local export"]));
+      a.download = "export.txt";
+      a.click();
+    })();
+  `, true);
+  const blocked = once(profile, "will-download");
+  await trigger();
+  const [event] = await blocked;
+  assert.ok(event.defaultPrevented);
+  assert.deepEqual(ids, []);
+  assert.deepEqual(bars, []);
+  console.log("PASS Chromium opaque initiator blocked before feedback");
+  opaque = false;
   for (const cancel of [false, true]) {
     const path = join(process.env.OD_SMOKE_ROOT, cancel ? "cancel.txt" : "saved.txt");
     const done = Promise.withResolvers();
@@ -38,14 +56,7 @@ app.whenReady().then(async () => {
       once(item, "done").then(([, state]) => done.resolve(state));
       if (cancel) item.cancel();
     });
-    await win.webContents.executeJavaScript(`
-      (() => {
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(new Blob(["local export"]));
-        a.download = "export.txt";
-        a.click();
-      })();
-    `, true);
+    await trigger();
     assert.equal(await done.promise, cancel ? "cancelled" : "completed");
     if (!cancel) assert.equal(readFileSync(path, "utf8"), "local export");
     assert.equal(ids.length, cancel ? 2 : 1);

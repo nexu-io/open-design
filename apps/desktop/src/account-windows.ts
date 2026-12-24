@@ -133,15 +133,16 @@ export async function openAccountWindows(
         // The local document also keeps quit and recovery available during commit.
         const allow = (event: Electron.Event): void => event.preventDefault();
         if (decision === "discard") win.webContents.once("will-prevent-unload", allow);
+        downloads.closing = true;
         try { await win.loadURL(interim); }
         finally { if (!win.isDestroyed()) win.webContents.off("will-prevent-unload", allow); }
         if (win.isDestroyed()) return;
         if (win.webContents.getURL() !== interim) throw Error("Editor still active");
         retired = true;
+        downloads.disposeFeedback();
         win.webContents.navigationHistory.clear();
         if (!await waitForIdle(win)) return;
         if (effects.some(effect => effect.type === "REVOKE_ACCOUNT_SCOPE")) {
-          downloads.closing = true;
           effects = drained();
         }
         if (effects.some(effect => effect.type === "CLEAR_SESSION_PARTITIONS")) {
@@ -159,7 +160,6 @@ export async function openAccountWindows(
         if (!await waitForIdle(win)) return;
         if (destination !== profile) {
           next = create(destination);
-          downloads.disposeFeedback();
           win.destroy();
           next.win.show();
         }
@@ -170,6 +170,7 @@ export async function openAccountWindows(
         next.open();
       } catch (error) {
         if (!await waitForIdle(next.win)) return;
+        if (!retired) downloads.closing = false;
         if (!retired && previous) {
           // The old document is intact. Retarget the drain to restore its projection.
           const effects = start(previous);

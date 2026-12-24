@@ -48,11 +48,11 @@ export async function overwriteSmoke(root, localUrl) {
         return child;
       };
       view.session.emit("will-download", { preventDefault() {} }, {
-        getURL: () => "https://assets.open-design.ai/file", getFilename: () => mode,
+        getInitiatorOrigin: () => "https://open-design.ai", getURL: () => "https://assets.open-design.ai/file", getFilename: () => mode,
       }, view);
       if (mode === "just-created") writeFileSync(target, "concurrent");
       await downloads.pending;
-      assert.equal(bars.at(-1), -1);
+      assert.equal(bars.at(-1), starts ? -1 : undefined);
       if (starts) assert.ok(bars.includes(1), "worker reported all bytes");
       assert.equal(starts, mode === "just-created" ? 0 : 1, mode);
       assert.equal(prompts, ["new", "during"].includes(mode) ? 0 : 1, mode);

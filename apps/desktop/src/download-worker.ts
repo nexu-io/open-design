@@ -19,7 +19,7 @@ process.parentPort.once("message", async ({ data }) => {
       if (stats.bavail * stats.bsize < bytes) throw new Error("Insufficient disk space");
     }
     if (length > 0) await checkSpace(length);
-    const total = response.headers.has("content-encoding") || !Number.isSafeInteger(length) ? 0 : length;
+    const total = response.headers.has("content-encoding") || length <= 0 || !Number.isSafeInteger(length) ? 0 : length;
     let received = 0, lastReport = -Infinity;
     await pipeline(response.body, async function* (chunks) {
       let remaining = 0;

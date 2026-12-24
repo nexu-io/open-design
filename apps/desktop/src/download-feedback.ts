@@ -1,6 +1,6 @@
 import { app, Notification, powerSaveBlocker, shell, type BrowserWindow } from "electron";
 import { existsSync } from "node:fs";
-import { basename } from "node:path";
+import { basename, isAbsolute } from "node:path";
 
 type Outcome = { state: "completed"; path: string } | { state: "failed" | "cancelled" };
 interface Transfer {
@@ -8,10 +8,10 @@ interface Transfer {
   finish(outcome: Outcome): void;
 }
 
-export function attachDownloadFeedback(win: BrowserWindow): { start(): Transfer; dispose(): void } {
+export function attachDownloadFeedback(win: BrowserWindow): { start(): Transfer; reset(): void } {
   const active = new Set<{ received: number; total: number }>();
   let blocker: number | undefined;
-  let disposed = false;
+  const notes = new Set<Notification>();
 
   function update(): void {
     try { refresh(); } catch { /* Native feedback must not interrupt a transfer. */ }
@@ -19,8 +19,10 @@ export function attachDownloadFeedback(win: BrowserWindow): { start(): Transfer;
 
   function refresh(): void {
     if (!active.size && blocker !== undefined) {
-      powerSaveBlocker.stop(blocker);
-      blocker = undefined;
+      try {
+        powerSaveBlocker.stop(blocker);
+        blocker = undefined;
+      } catch { /* Retain the handle for another stop attempt on reset. */ }
     }
     if (win.isDestroyed()) return;
     let received = 0, total = 0;
@@ -36,26 +38,31 @@ export function attachDownloadFeedback(win: BrowserWindow): { start(): Transfer;
   }
 
   function complete(path: string): void {
-    if (win.isDestroyed()) return;
+    if (!isAbsolute(path) || win.isDestroyed() || win.isFocused()) return;
     app.dock?.bounce("informational");
-    if (!path || win.isFocused() || !Notification.isSupported()) return;
+    if (!Notification.isSupported()) return;
     const note = new Notification({
       title: app.getLocale().startsWith("zh") ? "下载完成" : "Download complete",
-      body: basename(path),
+      body: basename(path).replace(/[\p{Bidi_Control}\p{Cc}]/gu, "_"),
     });
+    const forget = (): void => { notes.delete(note); };
+    note.once("close", forget);
+    note.once("failed", forget);
     note.once("click", () => {
-      if (disposed || win.isDestroyed()) return;
+      if (!notes.delete(note) || win.isDestroyed()) return;
       if (win.isMinimized()) win.restore();
       win.show();
       win.focus();
+      if (process.platform === "darwin") app.focus({ steal: true });
       try { if (existsSync(path)) shell.showItemInFolder(path); } catch { /* File moved or removed. */ }
     });
-    note.show();
+    notes.add(note);
+    try { note.show(); } catch { forget(); }
   }
 
   function start(): Transfer {
     const entry = { received: 0, total: 0 };
-    if (!disposed) {
+    if (!win.isDestroyed()) {
       active.add(entry);
       try { blocker ??= powerSaveBlocker.start("prevent-app-suspension"); } catch { /* Unavailable on this host. */ }
       update();
@@ -63,8 +70,8 @@ export function attachDownloadFeedback(win: BrowserWindow): { start(): Transfer;
     return {
       progress(received, total) {
         if (!active.has(entry)) return;
-        entry.received = received;
-        entry.total = total;
+        entry.total = Number.isSafeInteger(total) && total > 0 ? total : 0;
+        entry.received = Number.isFinite(received) ? Math.max(0, Math.min(received, entry.total)) : 0;
         update();
       },
       finish(outcome) {
@@ -77,13 +84,14 @@ export function attachDownloadFeedback(win: BrowserWindow): { start(): Transfer;
     };
   }
 
-  function dispose(): void {
-    if (disposed) return;
-    disposed = true;
-    if (!active.size) return;
+  function reset(): void {
+    for (const note of notes) {
+      notes.delete(note);
+      try { note.close(); } catch { /* Already dismissed by the OS. */ }
+    }
+    if (!active.size && blocker === undefined) return;
     active.clear();
     update();
   }
-  win.once("closed", dispose);
-  return { start, dispose };
+  return { start, reset };
 }

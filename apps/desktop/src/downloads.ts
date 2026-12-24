@@ -15,7 +15,7 @@ export interface Downloads {
 }
 
 function suggestion(raw: string): string {
-  const name = raw.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").replace(/[. ]+$/, "");
+  const name = raw.replace(/[\\/:*?"<>|\p{Bidi_Control}\p{Cc}]/gu, "_").replace(/[. ]+$/, "");
   if (!name || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) return "download";
   if (Buffer.byteLength(name) <= 240) return name;
   const suffix = /\.[a-z0-9]{1,12}$/i.exec(name)?.[0] ?? "";
@@ -30,29 +30,43 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     done({ responseHeaders: Object.fromEntries(headers) });
   });
   const feedback = attachDownloadFeedback(win);
-  const downloads: Downloads = { children, pending: undefined, closing: false, disposeFeedback: feedback.dispose };
+  const direct = new Set<Electron.DownloadItem>();
+  function disposeFeedback(): void {
+    feedback.reset();
+    for (const item of direct) {
+      direct.delete(item);
+      try { item.cancel(); } catch { /* Chromium already destroyed the item. */ }
+    }
+  }
+  const downloads: Downloads = { children, pending: undefined, closing: false, disposeFeedback };
   const profile = win.webContents.session;
   profile.on("will-download", onDownload);
-  win.once("closed", () => profile.off("will-download", onDownload));
+  win.once("closed", () => {
+    profile.off("will-download", onDownload);
+    disposeFeedback();
+  });
   function onDownload(event: Electron.Event, item: Electron.DownloadItem, source: Electron.WebContents): void {
     const url = item.getURL();
     const target = URL.parse(url);
     if (downloads.closing || win.isDestroyed() || source !== win.webContents || !isStudioSite(source.getURL()) ||
-        !target || target.username || target.password) {
+        item.getInitiatorOrigin() !== new URL(source.getURL()).origin || !target || target.username || target.password) {
       event.preventDefault();
       return;
     }
     // Chromium owns blob URLs and authenticated same-origin exports, including Save As.
     if ((target.protocol === "blob:" || target.protocol === "https:") &&
         target.origin === new URL(source.getURL()).origin) {
+      direct.add(item);
       let transfer: ReturnType<typeof feedback.start> | undefined;
       function progress(_: Electron.Event, state: string): void {
+        if (!direct.has(item)) return;
         // A resumable interruption need not be followed by done.
         if (state === "interrupted") {
           transfer?.finish({ state: "failed" });
           transfer = undefined;
           return;
         }
+        if (item.isPaused()) return;
         transfer ??= feedback.start();
         transfer.progress(item.getReceivedBytes(), item.getTotalBytes());
       }
@@ -60,6 +74,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
       item.on("updated", progress);
       item.once("done", (_, state) => {
         item.off("updated", progress);
+        if (!direct.delete(item)) return;
         if (!transfer && state !== "completed") return;
         (transfer ?? feedback.start()).finish(state === "completed" ? { state, path: item.getSavePath() }
           : { state: state === "cancelled" ? "cancelled" : "failed" });
@@ -69,24 +84,21 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     const filename = suggestion(item.getFilename());
     event.preventDefault();
     if (downloads.pending || target.protocol !== "https:" || !origins.includes(target.origin)) return;
-    const transfer = feedback.start();
-    downloads.pending = save(url, filename, transfer.progress).then(async result => {
-      transfer.finish(result ? { state: "completed", path: result.path } : { state: "cancelled" });
-      if (result?.copy && !downloads.closing && !win.isDestroyed()) {
+    downloads.pending = save(url, filename).then(async copy => {
+      if (copy && !downloads.closing && !win.isDestroyed()) {
         const zh = app.getLocale().startsWith("zh");
         await dialog.showMessageBox(win, {
           type: "none", message: zh ? "已保留原文件。副本已保存到" : "Original kept. Copy saved to",
-          detail: result.path, buttons: [zh ? "好" : "OK"],
+          detail: copy, buttons: [zh ? "好" : "OK"],
         });
       }
     }, () => {
-      transfer.finish({ state: downloads.closing || win.isDestroyed() ? "cancelled" : "failed" });
       if (!downloads.closing && !win.isDestroyed()) dialog.showErrorBox(displayName, "Download failed / 下载失败");
     }).finally(() => { downloads.pending = undefined; });
     fireAndLog(downloads.pending, "download");
   }
 
-  async function save(url: string, filename: string, progress: (received: number, total: number) => void): Promise<{ path: string; copy: boolean } | undefined> {
+  async function save(url: string, filename: string): Promise<string | undefined> {
     const result = await dialog.showSaveDialog(win, { defaultPath: filename, properties: ["showOverwriteConfirmation", "dontAddToRecent"] });
     if (result.canceled || downloads.closing || win.isDestroyed()) return;
     const original = await lstat(result.filePath, { bigint: true }).catch((error: NodeJS.ErrnoException) => {
@@ -107,14 +119,15 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     }
     const directory = await mkdtemp(join(dirname(result.filePath), ".od-download-"));
     const path = join(directory, "part");
-    let copy: string | undefined;
+    let transfer: ReturnType<typeof feedback.start> | undefined;
     try {
       if (downloads.closing || win.isDestroyed()) return;
+      transfer = feedback.start();
       const child = utilityProcess.fork(fileURLToPath(new URL("./download-worker.js", import.meta.url)), [], {
         session: isolated, env: {}, allowLoadingUnsignedLibraries: false, stdio: "ignore",
       });
       children.add(child);
-      child.on("message", ({ received, total }) => progress(received, total));
+      child.on("message", ({ received, total }) => transfer?.progress(received, total));
       const code = await new Promise<number>(resolve => {
         child.once("exit", code => { children.delete(child); resolve(code); });
         child.once("spawn", () => child.postMessage({ url, path }));
@@ -131,14 +144,18 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
           if ((error as NodeJS.ErrnoException).code === "EEXIST" && index < 999) continue;
           throw error;
         }
-        if (index) copy = destination;
-        break;
+        if (downloads.closing || win.isDestroyed()) return;
+        const showCopy = index > 0 && win.isFocused();
+        transfer.finish({ state: "completed", path: destination });
+        return showCopy ? destination : undefined;
       }
+    } catch (error) {
+      transfer?.finish({ state: downloads.closing || win.isDestroyed() ? "cancelled" : "failed" });
+      throw error;
     } finally {
+      if (downloads.closing || win.isDestroyed()) transfer?.finish({ state: "cancelled" });
       await rm(directory, { recursive: true, force: true });
     }
-    if (downloads.closing || win.isDestroyed()) return;
-    return { path: copy ?? result.filePath, copy: !!copy };
   }
   return downloads;
 }
