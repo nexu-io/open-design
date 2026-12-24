@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { signBundle } from '../internal/adhoc.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { X509Certificate } from 'node:crypto';
-import { checkPublic, requireProtection } from './environment.mjs';
+import { checkPublic, requireProtection, selectPlatform, checkSelectedEnvironment } from './environment.mjs';
 import { cleanup, notarize } from './mac.mjs';
 import { inventory } from "../internal/inventory.mjs";
 import { signer, build, prepare, main, uninstall, setup, offset } from './windows.mjs';
@@ -21,27 +21,42 @@ test('fixed rehearsal branch, approved next SHA, read-only, sealed uploads only'
   const yaml = readFileSync(new URL('../../.github/workflows/next-signing.yml', import.meta.url), 'utf8');
   assert.match(yaml, /\non:\n  push:\n    branches: \[next-beta-rehearsal\]\n\npermissions:\n  contents: read\n\nconcurrency:/);
   assert.ok(yaml.includes("github.repository == 'nexu-io/open-design' && github.event_name == 'push' && !github.event.deleted && github.ref == 'refs/heads/next-beta-rehearsal'"));
-  assert.match(yaml, /sign:\n    needs: preflight/);
-  assert.match(yaml, /environment: \$\{\{ matrix.environment \}\}/);
-  assert.doesNotMatch(yaml.split('  preflight:')[0], /environment:|secrets\./);
-  assert.doesNotMatch(yaml, /vars\.(?!NEXT_BETA_REQUEST_SIGNING)/);
+  const [preflight, dry, apple, windows] = yaml.split(/\n  (?:dry-run|apple|windows):\n/);
+  assert.doesNotMatch(preflight + dry, /environment:|secrets\./);
+  assert.equal(yaml.match(/vars\./g).length, 1);
+  assert.ok(preflight.includes('REQUEST: ${{ vars.NEXT_BETA_REQUEST_SIGNING }}'));
+  assert.ok(preflight.includes('platform: ${{ steps.select.outputs.platform }}'));
+  assert.ok(preflight.includes('environment.mjs preflight "$REQUEST"'));
+  assert.match(dry, /^    needs: preflight\n    if: needs.preflight.outputs.platform == 'none'\n/);
+  for (const [job, platform, environment] of [[apple, 'apple', 'next-beta-apple'], [windows, 'windows', 'next-beta-certum']]) {
+    assert.ok(job.startsWith("    needs: preflight\n    if: needs.preflight.outputs.platform == '" + platform +
+      "'\n    environment: " + environment + "\n"));
+    assert.ok(job.includes('environment.mjs prepare ' + platform));
+    assert.ok(job.includes('environment.mjs check-recipient ' + platform));
+    assert.ok(job.includes('test "$GITHUB_RUN_ATTEMPT" = 1'));
+    assert.equal(job.split('      - name: ').filter(step => step.includes('secrets.')).length, 1);
+  }
+  assert.doesNotMatch(apple, /CERTUM|next-beta-certum|windows-2025/);
+  assert.doesNotMatch(windows, /APPLE_|next-beta-apple|macos-15/);
+  assert.match(apple, /- name: Developer ID, notarization and Gatekeeper\n        if: runner.os == 'macOS'\n        env:\n(?:          .*\n){6}        run: node packaging\/rehearsal\/mac.mjs\n/);
+  assert.ok(apple.includes('path: out/rehearsal/OpenDesign.zip.cms'));
+  assert.ok(windows.includes('path: out/rehearsal/installer/OpenDesign-Setup.exe.cms'));
   assert.ok(yaml.indexOf('windows.mjs prepare') < yaml.indexOf('secrets.NEXT_BETA_CERTUM_EMAIL'));
   assert.ok(yaml.includes('run-name: OpenDesign rehearsal — review ${{ github.sha }}'));
-  assert.equal(yaml.match(/ref: \$\{\{ github.sha \}\}\s+fetch-depth: 0/g).length, 3);
+  assert.equal(yaml.match(/ref: \$\{\{ github.sha \}\}\s+fetch-depth: 0/g).length, 4);
   assert.ok(yaml.includes('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"'));
-  assert.ok(yaml.includes('path: ${{ matrix.artifact }}.cms'));
   assert.deepEqual([...yaml.matchAll(/secrets\.(\w+)/g)].map(match => match[1]), [
-    'NEXT_BETA_APPLE_SIGNING_CERTIFICATE_BASE64', 'NEXT_BETA_APPLE_SIGNING_CERTIFICATE_PASSWORD',
-    'NEXT_BETA_APPLE_ID', 'NEXT_BETA_APPLE_APP_SPECIFIC_PASSWORD', 'NEXT_BETA_CERTUM_EMAIL', 'NEXT_BETA_CERTUM_OTP',
+    'APPLE_SIGNING_CERTIFICATE_BASE64', 'APPLE_SIGNING_CERTIFICATE_PASSWORD',
+    'APPLE_ID', 'APPLE_APP_SPECIFIC_PASSWORD', 'NEXT_BETA_CERTUM_EMAIL', 'NEXT_BETA_CERTUM_OTP',
   ]);
   assert.ok(yaml.includes('WINDOWS_SIGNER: ssign'));
   assert.equal(yaml.match(/WINDOWS_PUBLISHER: \$\{\{ steps.reviewed.outputs.publisher \}\}/g).length, 2);
   assert.ok(yaml.includes('APPLE_TEAM_ID: ${{ steps.reviewed.outputs.team }}'));
   assert.ok(yaml.includes('environment.mjs check-recipient'));
   assert.ok(yaml.includes('GH_TOKEN: ${{ github.token }}'));
-  assert.equal(yaml.match(/\buses:/g).length, 8);
-  assert.equal(yaml.match(/uses: [\w/-]+@[a-f0-9]{40}/g).length, 8);
-  assert.equal(yaml.match(/-aes-256-gcm -keyid/g).length, 2);
+  assert.equal(yaml.match(/\buses:/g).length, 12);
+  assert.equal(yaml.match(/uses: [\w/-]+@[a-f0-9]{40}/g).length, 12);
+  assert.equal(yaml.match(/-aes-256-gcm -keyid/g).length, 4);
   assert.doesNotMatch(yaml, /: write|pull_request|workflow_dispatch|actions\/cache|GITHUB_ENV/);
 });
 
@@ -221,12 +236,12 @@ const source = file => readFileSync(new URL(file, import.meta.url), 'utf8');
 test('runner, session cleanup and approval gates cannot be dropped', () => {
   const yaml = source('../../.github/workflows/next-signing.yml');
   assert.match(yaml, /cancel-in-progress: false/);
-  assert.equal(yaml.match(/test "\$RUNNER_ENVIRONMENT" = github-hosted/g).length, 3);
+  assert.equal(yaml.match(/test "\$RUNNER_ENVIRONMENT" = github-hosted/g).length, 4);
   assert.match(yaml, /always\(\) && runner.os == 'Windows'[^]*?Remove-Item -LiteralPath .*SESSION/);
   assert.match(yaml, /always\(\) && runner.os == 'macOS'[^]*?mac.mjs cleanup/);
   assert.match(yaml, /environment.mjs preflight/);
-  assert.match(yaml, /environment.mjs "\$\{\{ matrix.environment \}\}"/);
-  assert.match(source('environment.mjs'), /for \(const name of environments\) requireProtection/);
+  assert.ok(source('environment.mjs').includes('reviewedConfig(platform);\n      checkSelectedEnvironment(platform, read);'));
+  assert.ok(source('environment.mjs').includes('const platform = selectPlatform(request);'));
   assert.doesNotMatch(source('environment.mjs'), /\/variables\//);
   assert.ok(source('environment.mjs').includes('HEAD:packaging/rehearsal/public.json'));
   assert.doesNotMatch(source('environment.mjs'), /process\.env(?!\.(GH_TOKEN|GITHUB_OUTPUT)\b)/);
@@ -283,7 +298,7 @@ test('preflight and sign reject reruns and revisions outside next, but allow a r
   const other = commit('outside');
   const yaml = source('../../.github/workflows/next-signing.yml');
   const gates = [...yaml.matchAll(/Require first attempt and reviewed next history\n +shell: bash\n +run: \|\n((?: {10}[^\n]+\n)+)/g)];
-  assert.equal(gates.length, 3);
+  assert.equal(gates.length, 4);
   for (const [, script] of gates) {
     function check(sha, attempt) {
       return spawnSync('bash', ['-ec', script], { cwd,
@@ -306,20 +321,47 @@ test('reviewed public pins cannot be supplied by fallback secrets or a replaceme
   const recipientCertificate = cert();
   const pins = { recipientCertificate, recipientSha256: new X509Certificate(recipientCertificate).fingerprint256,
     appleTeamId: 'EXAMPLE123', windowsPublisher: 'Fixture Publisher' };
-  assert.equal(checkPublic(pins).appleTeamId, pins.appleTeamId);
-  assert.equal(checkPublic(pins).windowsPublisher, pins.windowsPublisher);
-  for (const field of Object.keys(pins))
-    assert.throws(() => checkPublic({ ...pins, [field]: '' }), new RegExp(field));
-  assert.throws(() => checkPublic({ ...pins, recipientCertificate: cert() }), /mismatch/);
-  assert.throws(() => checkPublic({ ...pins, windowsPublisher: '*CN=Fixture*' }), /SimpleName/);
+  const replacement = cert();
+  for (const [platform, field, unused] of [['apple', 'appleTeamId', 'windowsPublisher'], ['windows', 'windowsPublisher', 'appleTeamId']]) {
+    const only = { ...pins, [unused]: '' };
+    assert.equal(checkPublic(only, platform)[field], pins[field]);
+    assert.equal(checkPublic(pins, platform)[unused], undefined);
+    for (const required of ['recipientCertificate', 'recipientSha256', field])
+      assert.throws(() => checkPublic({ ...only, [required]: '' }, platform), new RegExp(required));
+    assert.throws(() => checkPublic({ ...only, recipientCertificate: replacement }, platform), /mismatch/);
+  }
+  assert.throws(() => checkPublic({ ...pins, appleTeamId: 'bad' }, 'apple'), /appleTeamId/);
+  assert.throws(() => checkPublic({ ...pins, windowsPublisher: '*CN=Fixture*' }, 'windows'), /SimpleName/);
+  assert.throws(() => checkPublic(pins, 'both'), /Unexpected signing platform/);
   const fallback = {
     BETA_RECIPIENT_CERT: recipientCertificate, BETA_RECIPIENT_SHA256: pins.recipientSha256,
     WINDOWS_PUBLISHER: pins.windowsPublisher, NEXT_BETA_APPLE_TEAM_ID: pins.appleTeamId,
   };
-  const probe = "import { checkPublic } from './packaging/rehearsal/environment.mjs'; checkPublic({});";
+  const probe = "import { checkPublic } from './packaging/rehearsal/environment.mjs'; checkPublic({}, 'apple');";
   const result = spawnSync(process.execPath, ['--input-type=module', '-e', probe], {
     cwd: new URL('../../', import.meta.url), env: { ...fallback, SystemRoot: process.env.SystemRoot }, encoding: 'utf8',
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Missing packaging\/rehearsal\/public.json fields/);
+});
+
+test('only exact selectors request one protected environment', () => {
+  const info = { can_admins_bypass: false,
+    protection_rules: [{ type: 'required_reviewers', reviewers: [{}], prevent_self_review: true }],
+    deployment_branch_policy: { custom_branch_policies: true, protected_branches: false } };
+  const policies = { total_count: 1, branch_policies: [{ type: 'branch', name: 'next-beta-rehearsal' }] };
+  for (const value of [undefined, '', 'true', 'both', 'Apple', 'WINDOWS', 'apple ', ' windows', 'none', 'apple\nwindows']) {
+    assert.equal(selectPlatform(value), 'none');
+    checkSelectedEnvironment(value, () => assert.fail('Unselected environment was queried'));
+  }
+  for (const [value, expected] of [['apple', 'next-beta-apple'], ['windows', 'next-beta-certum']]) {
+    assert.equal(selectPlatform(value), value);
+    const calls = [];
+    checkSelectedEnvironment(value, (name, suffix = '') => {
+      calls.push(name + suffix);
+      return suffix ? policies : info;
+    });
+    assert.deepEqual(calls, [expected, expected + '/deployment-branch-policies']);
+    assert.throws(() => checkSelectedEnvironment(value, () => ({})), /independent approval/);
+  }
 });

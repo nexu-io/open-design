@@ -5,21 +5,20 @@
 ## 开跑前
 
 - [ ] 确认 #10112、#10111 和演练代码已在 `next`。安装与卸载界面共用 `packaging/internal/icons/icon.ico`，缺失时演练报错，普通未签名样本使用 NSIS 默认图标。签名凭据按生产凭据管理，先获主人和公司所需批准。管理员限制演练分支只允许授权发布人快进推送，两个 environment 只允许该分支，禁止标签，要求指定审核人、禁止自批和绕过。每个环境的独立审核人须将运行名中 review 后的完整 40 位 `github.sha` 与获批记录、提交和下面命令打印的 SHA 逐字核对，确认 attempt 为 1，复核该提交的 public.json、工作流、依赖及签名脚本再批准。环境人工审批是本轮提交的授权依据。
-- [ ] 机器与基础设施负责人从原始来源单独配置下表，告知陈哲。禁止从 OpenTV 导出。下表全部配置为对应环境的 Secrets，禁止在组织或仓库放置同名 Secrets。工作流去掉 `NEXT_BETA_` 前缀后传给工具，避免引用旧版仓库签名密钥。
+- [ ] 仓库变量 `NEXT_BETA_REQUEST_SIGNING` 每次只接受精确小写的 `apple` 或 `windows`。空值、`true`、`both`、大小写不同或带空格的值都只做无环境的构建和假工具测试。预检用 `github.token` 只读核对所选环境的保护规则。未选中的平台跳过，不申请审批、不绑定环境、不注入凭据。两个平台均拒绝重跑。
 
-| Environment | 配置名及用途 |
+| 选择值与审批环境 | 凭据来源和用途 |
 | --- | --- |
-| `next-beta-apple` | `NEXT_BETA_APPLE_SIGNING_CERTIFICATE_BASE64` 导入单个 Developer ID Application 身份，`NEXT_BETA_APPLE_SIGNING_CERTIFICATE_PASSWORD` 解锁 p12，`NEXT_BETA_APPLE_ID` 和 `NEXT_BETA_APPLE_APP_SPECIFIC_PASSWORD` 登录公证服务 |
-| `next-beta-certum` | `NEXT_BETA_CERTUM_EMAIL` 登录公司 Certum EV，`NEXT_BETA_CERTUM_OTP` 提供 TOTP 种子（SHA-256、6 位、30 秒）。签名工具固定为 ssign |
+| `apple` · `next-beta-apple` | 组织共用正式密钥 `APPLE_SIGNING_CERTIFICATE_BASE64` 导入 Developer ID 身份，`APPLE_SIGNING_CERTIFICATE_PASSWORD` 解锁 p12，`APPLE_ID` 和 `APPLE_APP_SPECIFIC_PASSWORD` 登录公证服务。仅在获批后的 Mac 签名步骤注入，覆盖 arm64 和 Intel。 |
+| `windows` · `next-beta-certum` | 机器与基础设施负责人从原始来源单独配置环境 Secrets，告知陈哲，禁止从 OpenTV 导出。`NEXT_BETA_CERTUM_EMAIL` 登录公司 Certum EV，`NEXT_BETA_CERTUM_OTP` 提供 TOTP 种子（SHA-256、6 位、30 秒）。签名工具固定为 ssign。 |
 
-- [ ] 由发布维护人通过评审提交填写 `packaging/rehearsal/public.json`，禁止填写私钥或口令。内测接收人提供 `recipientCertificate`（PEM 公钥证书，换行用 JSON 转义）和 `recipientSha256`（带冒号大写指纹），管理员带外核实。机器与基础设施负责人核实并提供 `windowsPublisher`（Certum 证书精确 SimpleName，禁用 DN 和通配符）和 `appleTeamId`（Developer ID 所属团队的十位标识）。四项留空时预检和签名均拒绝。审核人确认公开内容适合进入公开仓库。
-- [ ] GitHub 可能回退到仓库或组织同名秘密。公开身份和接收方仅取自本次提交，验签必须与该提交的团队和发布者一致，任何不符都不上传。
-- [ ] 只用 GitHub 自带的 `github.token` 读取两套保护规则，必须明确禁止管理员绕过审批。签名作业直接读取环境 Secrets，缺项或不匹配立即失败。仓库开关 `NEXT_BETA_REQUEST_SIGNING` 仅请求审批，默认只跑无环境的构建和假工具，设为 true 后先只读核对两个环境保护规则。绿色试跑不代表已签名。
-- [ ] 本仓按 concurrency 串行。与 OpenTV 没有跨仓锁，人工错开，触发前和批准 Windows 作业前都检查在跑和排队的 Windows 打包任务。现 Certum 证书到期日为 2027-04-27，若将来启用更新且发布者变化，先规划过渡版。
+- [ ] 发布维护人通过评审提交填写 `packaging/rehearsal/public.json`，禁止填写私钥或口令。两边都需要内测接收人提供的 `recipientCertificate`（PEM 公钥证书，换行用 JSON 转义）和 `recipientSha256`（带冒号大写指纹），管理员带外核实。机器与基础设施负责人核实所选平台的签名身份。苹果只要求 `appleTeamId`（Developer ID 所属团队的十位标识），Windows 只要求 `windowsPublisher`（Certum 证书精确 SimpleName，禁用 DN 和通配符）。未选择的平台字段可留空。签后团队或发布者与提交不符，禁止上传。
+- [ ] 本仓按 concurrency 串行。仅 Windows 需要与 OpenTV 人工错峰，触发前和批准 Windows 作业前都检查在跑和排队的 Windows 打包任务。现 Certum 证书到期日为 2027-04-27，若将来启用更新且发布者变化，先规划过渡版。
 
 获授权发布人运行以下命令，核对打印出的 SHA 与批准记录一致后才执行推送。禁止重跑或强推。失败后须复核新的 next 提交，用新推送创建新运行，重新审批。
 
 ```sh
+# 仅 Windows 需要查询 OpenTV
 gh run list --repo nexu-io/opentv --workflow desktop-candidate.yml --limit 20
 git fetch origin refs/heads/next
 git rev-parse FETCH_HEAD
@@ -51,7 +50,7 @@ package=OpenDesign.zip
   -recip recipient.pem -inkey recipient.key -out "$package"
 ```
 
-验收完成或中止时，接收人按公司流程销毁临时私钥和解密副本，销毁加密临时卷的密钥并记录结果，管理员关闭请求开关，下轮通过新提交更换公钥和指纹。
+验收完成或中止时，接收人按公司流程销毁临时私钥和解密副本，销毁加密临时卷的密钥并记录结果，管理员关闭请求开关，下轮通过新提交更换公钥和指纹。**收尾时不得删除或修改组织共用的四项苹果正式密钥。清理环境密钥只适用于 Certum，按审批处理。** Mac 仅清理本轮运行器上的临时钥匙串和证书副本。
 
 ## 验收与收尾
 
