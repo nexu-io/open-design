@@ -21,10 +21,15 @@ function regular(path: string): boolean {
   return !!file?.isFile() && file.nlink === 1;
 }
 
+function localAbsolute(path: string): boolean {
+  return isAbsolute(path) && !path.startsWith("\\\\");
+}
+
 function copies(root: string): string[] {
   const dir = join(root, "agent-backups");
   try {
-    if (!direct(dir) || !lstatSync(dir).isDirectory()) return [];
+    // Match saveBackup for discovery. Only automatic deletion requires direct ancestors.
+    if (!localAbsolute(dir) || !lstatSync(dir).isDirectory()) return [];
     return readdirSync(dir).filter(name => {
       const path = join(dir, name);
       try { return format.test(name) && !backupInUse(path) && regular(path); }
@@ -46,10 +51,9 @@ export function recoveryWarning(root: string, zh: boolean, specific?: string): s
     "Backups may contain secrets. Delete them manually when no longer needed.") + "\n" + location;
 }
 
-// Startup is deliberately stricter than interactive configuration access.
 // An alias anywhere in the path makes automatic deletion unsafe.
 function direct(path: string): boolean {
-  if (!isAbsolute(path) || path.startsWith("\\\\")) return false;
+  if (!localAbsolute(path)) return false;
   for (let dir = dirname(path); dir !== dirname(dir); dir = dirname(dir)) {
     if (!lstatSync(dir).isDirectory()) return false;
   }
