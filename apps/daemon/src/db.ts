@@ -1282,6 +1282,26 @@ export function listWorkspaceProjectBindings(db: SqliteDb): Map<string, string> 
   return new Map(rows.map((row) => [row.projectId, row.workspaceId]));
 }
 
+export interface WorkspaceProjectMetadataRow {
+  projectId: string;
+  workspaceId: string;
+  visibility: 'personal' | 'team';
+  resourceState: 'active' | 'frozen' | 'deleted';
+}
+
+export function listWorkspaceProjectMetadata(db: SqliteDb): Map<string, WorkspaceProjectMetadataRow> {
+  const rows = db
+    .prepare(
+      `SELECT project_id AS projectId,
+              workspace_id AS workspaceId,
+              visibility,
+              resource_state AS resourceState
+         FROM workspace_projects`,
+    )
+    .all() as WorkspaceProjectMetadataRow[];
+  return new Map(rows.map((row) => [row.projectId, row]));
+}
+
 export function listTeamWorkspaceProjectShares(db: SqliteDb) {
   return db
     .prepare(

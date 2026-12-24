@@ -811,6 +811,7 @@ import {
   listUnboundProjects,
   listTeamWorkspaceProjectShares,
   listTeamWorkspaceResourceWorkspaceIds,
+  listWorkspaceProjectMetadata,
   listWorkspaceProjects,
   listWorkspaceResources,
   listRoutines,
@@ -913,6 +914,9 @@ import { setMessageArtifactHtmlVersionIds } from './chat-artifacts/store.js';
 import { registerVelaRoutes } from './routes/vela.js';
 import { registerFinalizeRoutes, registerImportRoutes, registerProjectExportRoutes } from './import-export-routes.js';
 import { registerHandoffRoutes } from './routes/handoff.js';
+import { createCloudMigration } from './cloud-migration/index.js';
+import { createMigrationTicketVerifier, parseMigrationTicketKeysEnv } from './cloud-migration/ticket.js';
+import { registerCloudMigrationRoutes } from './routes/cloud-migration.js';
 
 import { TranscriptExportLockedError } from './transcript-export.js';
 import { registerChatRoutes } from './routes/chat.js';
@@ -3549,6 +3553,8 @@ export async function startServer({
     }
 
     const origin = req.headers.origin;
+    // The migration router handles its own restricted origins and PNA preflight.
+    if (req.path.startsWith('/cloud-migration/')) return next();
     // Non-browser client → allow.
     if (origin == null || origin === '') return next();
 
@@ -9107,13 +9113,59 @@ export async function startServer({
     reorderPreviewComment,
   };
   const templateDeps = { getTemplate, listTemplates, deleteTemplate, insertTemplate, findTemplateByNameAndProject, updateTemplate };
+  const migrationTicketKeys = parseMigrationTicketKeysEnv(process.env.OPEN_DESIGN_MIGRATION_TICKET_KEYS);
+  const migrationTicketVerifier = createMigrationTicketVerifier({
+    keys: migrationTicketKeys,
+    hmacSecret: process.env.OPEN_DESIGN_MIGRATION_TICKET_HMAC_SECRET,
+  });
+  const migration = createCloudMigration({
+    dataDir: RUNTIME_DATA_DIR,
+    allowExternal: !SANDBOX_RUNTIME.enabled,
+    requireTicket: process.env.OPEN_DESIGN_MIGRATION_ALLOW_UNVERIFIED_DEV !== '1',
+    ticketVerifier: migrationTicketVerifier,
+    desktopEmail: () => readVelaControlApiContext(process.env, configuredAmrEnv())?.user?.email?.trim() ?? '',
+    desktopPrincipal: () => {
+      const ctx = readVelaControlApiContext(process.env, configuredAmrEnv());
+      const appUserId = ctx?.user?.id?.trim() ?? '';
+      if (!ctx || !appUserId) return null;
+      return {
+        appUserId,
+        email: ctx.user?.email?.trim() ?? '',
+        profile: ctx.profile,
+        issuer: ctx.apiUrl,
+      };
+    },
+    // Denominator includes 100% of projects indexed in app.sqlite (unbound,
+    // personal-workspace-bound, and team-workspace-bound), never just unbound rows.
+    sources: () => {
+      const bindings = listWorkspaceProjectMetadata(db);
+      return listProjects(db).map(project => {
+        const base = project.metadata?.baseDir;
+        const external = typeof base === 'string' && path.isAbsolute(base);
+        const binding = bindings.get(project.id);
+        return {
+          id: project.id,
+          title: project.name,
+          directory: external ? base : projectDir(PROJECTS_DIR, project.id),
+          external,
+          deck: project.metadata?.kind === 'deck' || project.metadata?.kind === 'slides',
+          workspaceId: binding?.workspaceId ?? null,
+          workspaceVisibility: binding?.visibility ?? 'unbound',
+        };
+      });
+    },
+  });
+  registerCloudMigrationRoutes(app, migration);
   const projectStatusDeps = {
     listLatestProjectRunStatuses,
     listProjectsAwaitingInput,
     normalizeProjectDisplayStatus,
     composeProjectDisplayStatus,
     listProjects,
-    listUnboundProjects,
+    listUnboundProjects: database => {
+      const hidden = new Set(migration.read().softHiddenIds);
+      return listUnboundProjects(database).filter(project => !hidden.has(project.id));
+    },
   };
   const projectEventDeps = { subscribeFileEvents, activeProjectEventSinks };
   const importDeps = { importClaudeDesignZip, projectDir, detectEntryFile };
