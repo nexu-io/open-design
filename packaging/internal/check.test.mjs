@@ -1,7 +1,7 @@
 import { scan, scanTree } from './public-scan.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkAddition } from './check.mjs';
@@ -33,4 +33,19 @@ test('public output gate blocks private hosts, credentials and test identities w
     assert.throws(() => scan(sample), /Public output blocked/);
   }
   scan('Open Design internal test / unsigned');
+});
+
+test('canonicalizes aliased temp roots without permitting escapes', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'links-'));
+  t.after(() => rmSync(dir, { recursive: true }));
+  const root = join(dir, 'real');
+  const alias = join(dir, 'alias');
+  mkdirSync(root);
+  mkdirSync(join(root, 'nested'));
+  mkdirSync(join(root, 'nested', 'target'));
+  symlinkSync(root, alias, 'junction');
+  symlinkSync(join(root, 'nested', 'target'), join(root, 'nested', 'inside'), 'junction');
+  scanTree(join(alias, 'nested'));
+  symlinkSync(dir, join(root, 'nested', 'outside'), 'junction');
+  assert.throws(() => scanTree(join(alias, 'nested')), /External link/);
 });

@@ -20,7 +20,7 @@ export function scanTree(root, path = root) {
   const stat = lstatSync(path);
   scan(relative(root, path));
   if (stat.isSymbolicLink()) {
-    const target = relative(root, realpathSync(path));
+    const target = relative(realpathSync(root), realpathSync(path));
     if (isAbsolute(target) || target.startsWith('..')) throw Error('External link');
     return; // Framework symlinks point at files visited in the same tree.
   }

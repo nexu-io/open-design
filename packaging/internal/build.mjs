@@ -28,7 +28,7 @@ if (createHash('sha256').update(readFileSync(zip)).digest('hex') !== hashes[targ
 const payload = join(stage, 'payload');
 mkdirSync(payload);
 if (mac) run('ditto', ['-x', '-k', zip, payload]);
-else run('tar', ['-xf', zip, '-C', payload]);
+else run('7z', ['x', zip, '-o' + payload]);
 const root = mac ? join(payload, 'Open Design Internal.app', 'Contents') : payload;
 if (mac) renameSync(join(payload, 'Electron.app'), join(root, '..'));
 else renameSync(join(root, 'electron.exe'), join(root, 'Open Design Internal.exe'));
