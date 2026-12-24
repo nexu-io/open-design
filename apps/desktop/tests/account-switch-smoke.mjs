@@ -9,7 +9,6 @@ import { armStartup } from "../dist/startup.js";
 import { get } from "node:http";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
-import { setTimeout as delay } from "node:timers/promises";
 import assert from "node:assert/strict";
 
 const mode = process.argv.at(-1);
@@ -36,7 +35,12 @@ if (ownerQuit) armStartup(data, app.getVersion());
 if (safe) for (let i = 0; i < 3; i++) armStartup(data, app.getVersion());
 const exit = app.exit.bind(app);
 const pages = [];
-let readyPage = cold ? Promise.withResolvers() : undefined;
+let readyPage = Promise.withResolvers();
+const decision = Promise.withResolvers();
+setTimeout(() => {
+  console.error("Timed out waiting for", mode === "kill-before-commit" ? "SIGKILL before cookie commit" : mode);
+  exit(1);
+}, 20000);
 app.on("browser-window-created", (_, win) => {
   if (ownerQuit) {
     // Hold the recovery navigation until quit destroys its frame.
@@ -60,7 +64,7 @@ app.on("browser-window-created", (_, win) => {
     const url = win.webContents.getURL();
     if (!url.startsWith("data:") || !decodeURIComponent(url).includes("<a href=")) return;
     pages.push(decodeURIComponent(url));
-    readyPage?.resolve();
+    readyPage.resolve(win);
   });
 });
 const committing = Promise.withResolvers(), release = Promise.withResolvers();
@@ -129,9 +133,12 @@ dialog.showMessageBox = async (_, options) => {
   assert.match(options.buttons.join(" "), /Retry|重试/);
   return { response: options.buttons.findIndex(label => /Retry|重试/.test(label)) };
 };
-dialog.showMessageBoxSync = () => { prompts++; return Number(discard); };
+dialog.showMessageBoxSync = () => { prompts++; decision.resolve(); return Number(discard); };
 const current = () => BrowserWindow.getAllWindows()[0];
-const login = () => Menu.getApplicationMenu().items[0].submenu.items.find(item => item.label === "Sign in with browser").click();
+function login() {
+  readyPage = Promise.withResolvers();
+  Menu.getApplicationMenu().items[0].submenu.items.find(item => item.label === "Sign in with browser").click();
+}
 async function editor() {
   const win = current();
   await win.loadFile(fileURLToPath(new URL("./editor-fixture.html", import.meta.url)));
@@ -162,16 +169,15 @@ async function check() {
     });
     return;
   }
+  assert.equal(await readyPage.promise, first);
   if (cold) {
-    await readyPage.promise;
     const target = studio + "project/cold";
     assert.deepEqual(targets, safe ? [] : [target]);
     if (safe) assert.match(pages[0], /Safe mode/);
     if (mode === "cold-switch") {
       account = "B";
-      readyPage = Promise.withResolvers();
       login();
-      await readyPage.promise;
+      assert.notEqual(await readyPage.promise, first);
       assert.deepEqual(commits, ["B"]);
       assert.ok(first.isDestroyed());
     }
@@ -181,7 +187,6 @@ async function check() {
     console.log("PASS startup link", mode);
     return exit(0);
   }
-  await once(first.webContents, "did-finish-load");
   await editor();
   if (mode === "restart") {
     assert.deepEqual(await read(first), ["A only", "A only"]);
@@ -192,7 +197,6 @@ async function check() {
     assert.equal(JSON.parse(readFileSync(join(data, "studio-profiles.json"))).data.owner, null);
     assert.deepEqual(await read(first), ["guest", "guest"]);
     account = "B";
-    readyPage = Promise.withResolvers();
     login();
     await readyPage.promise;
     assert.deepEqual(await read(await editor()), ["guest", "guest"]);
@@ -202,10 +206,11 @@ async function check() {
   }
   await write(first, "guest");
   if (mode === "kill-before-commit") first.webContents.session.flushStorageData();
-  if (safe) readyPage = Promise.withResolvers();
   await first.webContents.executeJavaScript("sessionStorage.pendingIntent = \"guest draft\"");
   if (mode === "callback") await first.webContents.executeJavaScript("window.onbeforeunload = () => { const end = performance.now() + 600; while(performance.now() < end){}; return false; }; true", true);
   login();
+  // Only the cookie hook may end this scenario. Never edit the guest page again.
+  if (mode === "kill-before-commit") return;
   if (mode === "callback" || pending) {
     const target = await launched.promise;
     if (pending) await committing.promise;
@@ -218,28 +223,39 @@ async function check() {
       first.webContents.session.flushStorageData = () => { throw new Error("disk unavailable"); };
     }
     discard = mode !== "resume";
+    const locked = Promise.withResolvers();
+    if (pending) {
+      const enable = first.setEnabled.bind(first);
+      first.setEnabled = enabled => {
+        enable(enabled);
+        if (!enabled) locked.resolve();
+      };
+    }
     original();
     if (mode === "callback") await callback(target).catch(() => {});
-    await delay(250);
     if (pending) {
+      await locked.promise;
       assert.ok(current() && !current().isDestroyed(), "quit must wait for the cookie write");
       assert.equal(current().isEnabled(), false, "prevent new edits during the final flush");
       release.resolve();
-    } else assert.deepEqual(commits, []);
+    }
     if (mode === "resume") {
-      await delay(450);
+      assert.equal(await readyPage.promise, first);
       assert.equal(prompts, 1);
       assert.equal(await first.webContents.executeJavaScript("document.querySelector('a')?.href"), studio,
         "keeping the editor after a failed quit should resume the committed sign-in");
-    } else assert.equal(await quit.promise, 0);
+    } else {
+      assert.equal(await quit.promise, 0);
+      if (mode === "callback") assert.deepEqual(commits, []);
+    }
   } else if (["failure", "timeout", "blank"].includes(mode)) {
-    await delay(mode === "blank" ? 4000 : 650);
+    assert.equal(await readyPage.promise, first);
     assert.equal(notices.length, 1);
     assert.match(notices[0], mode === "timeout" ? /timed out|超时/i : /502/);
     assert.equal(launches, 2);
     assert.deepEqual(commits, ["A"]);
   } else {
-    if (safe) await readyPage.promise; else await delay(650);
+    assert.equal(await readyPage.promise, first);
     const a = await editor();
     assert.deepEqual(await read(a), ["guest", "guest"]);
     assert.equal(await a.webContents.executeJavaScript("sessionStorage.pendingIntent"), "guest draft");
@@ -247,16 +263,16 @@ async function check() {
     const profile = a.webContents.session;
     account = "B";
     if (mode === "cancel") await a.webContents.executeJavaScript("window.onbeforeunload = () => false; true", true);
-    if (safe) readyPage = Promise.withResolvers();
     login();
-    if (safe) await readyPage.promise; else await delay(650);
     if (mode === "cancel") {
+      await decision.promise;
       assert.deepEqual(commits, ["A"]);
       assert.equal(prompts, 1);
       assert.equal(current(), a);
       assert.deepEqual(await read(a), ["A only", "A only"]);
       assert.equal((await profile.cookies.get({ url: studio, name: "om_session" }))[0].value, "test-A");
     } else {
+      assert.notEqual(await readyPage.promise, a);
       const b = await editor();
       assert.deepEqual(await read(b), [undefined, ""]);
       assert.notEqual(b.webContents.session, profile);
@@ -268,11 +284,10 @@ async function check() {
         assert.ok(items.some(item => item.label === "Export diagnostics"));
         assert.ok(items.some(item => item.label === "View or export legacy data"));
         assert.deepEqual(await read(b), ["B only", "B only"]);
-        readyPage = Promise.withResolvers();
       }
       account = "A";
       login();
-      if (safe) await readyPage.promise; else await delay(650);
+      assert.notEqual(await readyPage.promise, b);
       const restored = await editor();
       assert.deepEqual(await read(restored), ["A only", "A only"]);
       assert.equal(restored.webContents.session, profile);
