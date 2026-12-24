@@ -29,6 +29,9 @@ function run(root, mode) {
   }
 }
 try {
+  for (const mode of ["cold-active", "cold-guest", "cold-switch", "cold-safe", "owner-quit"]) {
+    run(mkdtempSync(join(scratch, mode + "-")), mode);
+  }
   const guest = mkdtempSync(join(scratch, "guest-"));
   run(guest, "kill-before-commit");
   run(guest, "restart-guest");

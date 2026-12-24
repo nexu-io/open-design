@@ -179,21 +179,31 @@ export async function openAccountWindows(
   }
 
   const profile = profileFor(initial.active ? deriveAccountKey(initial.active) : null);
+  // Binding the first window dispatches cold links. Let the kernel defer them
+  // until the returning account has hydrated.
+  const effects = initial.active ? start(initial.active) : [];
   const first = create(profile);
   first.win.show();
   if (initial.active) {
     try {
-      if (await hydrate(start(initial.active), initial.active, first.win)) first.open();
+      if (await hydrate(effects, initial.active, first.win)) first.open();
+      return;
     } catch {
       start(null);
       file.write({ ...initial, active: null });
-      await first.win.loadURL(recovery);
     }
-  } else if (initial.owner) {
-    await first.win.loadURL(recovery);
-  } else {
+  } else if (!initial.owner) {
     // A process can die between Chromium committing a cookie and the ownership write.
     await profile.cookies.remove(studio, "om_session");
     if (await waitForIdle(first.win)) first.open();
+    return;
+  }
+
+  if (!await waitForIdle(first.win)) return;
+  try {
+    await first.win.loadURL(recovery);
+  } catch (error) {
+    // Destroying the window during quit aborts its pending navigation.
+    if (!first.win.isDestroyed()) throw error;
   }
 }

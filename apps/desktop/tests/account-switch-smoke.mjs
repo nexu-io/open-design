@@ -2,7 +2,9 @@
 // Local browser and Studio substitutes, dialog choices and controlled storage delays or failures.
 import { app, BrowserWindow, dialog, Menu, shell } from "electron";
 import { join } from "node:path";
-import { readFileSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { deriveAccountKey } from "@open-design/desktop-adapters";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { armStartup } from "../dist/startup.js";
 import { get } from "node:http";
 import { once } from "node:events";
@@ -16,13 +18,44 @@ const studio = "https://open-design.ai/studio/";
 const root = process.env.OD_SMOKE_ROOT;
 app.setPath("userData", root);
 app.commandLine.appendSwitch("lang", "en-US");
-const safe = mode === "safe-switch";
+const safe = mode === "safe-switch" || mode === "cold-safe";
 const data = join(root, "unified-v1");
+const cold = mode.startsWith("cold-");
+const ownerQuit = mode === "owner-quit";
+const coldChoice = Promise.withResolvers();
+const targets = [], routed = [];
+if (cold) process.argv.push("od://studio/project/cold");
+if (ownerQuit || (cold && mode !== "cold-guest")) {
+  mkdirSync(data, { recursive: true });
+  writeFileSync(join(data, "studio-profiles.json"), JSON.stringify({
+    minReaderVersion: 1, writerVersion: 1,
+    data: { guest: randomUUID(), owner: deriveAccountKey("A"), active: ownerQuit ? null : "A" },
+  }));
+}
+if (ownerQuit) armStartup(data, app.getVersion());
 if (safe) for (let i = 0; i < 3; i++) armStartup(data, app.getVersion());
 const exit = app.exit.bind(app);
 const pages = [];
-let readyPage;
+let readyPage = cold ? Promise.withResolvers() : undefined;
 app.on("browser-window-created", (_, win) => {
+  if (ownerQuit) {
+    // Hold the recovery navigation until quit destroys its frame.
+    win.loadURL = async url => {
+      assert.match(decodeURIComponent(url), /Sign-in incomplete/);
+      const closed = once(win, "closed");
+      setImmediate(() => app.quit());
+      await closed;
+      throw Object.assign(Error("ERR_ABORTED"), { errno: -3 });
+    };
+    return;
+  }
+  if (cold) {
+    const load = win.loadURL.bind(win);
+    win.loadURL = async url => {
+      if (url.startsWith(studio)) routed.push(url);
+      else await load(url);
+    };
+  }
   win.webContents.on("did-finish-load", () => {
     const url = win.webContents.getURL();
     if (!url.startsWith("data:") || !decodeURIComponent(url).includes("<a href=")) return;
@@ -83,6 +116,10 @@ if (mode === "timeout") {
 }
 dialog.showErrorBox = () => notices.push("no retry");
 dialog.showMessageBox = async (_, options) => {
+  if (cold && options.detail) {
+    targets.push(options.detail);
+    return coldChoice.promise;
+  }
   if (safe) {
     assert.equal(_, current());
     notices.push(options.message);
@@ -114,6 +151,36 @@ const initial = once(app, "browser-window-created");
 await import("../dist/electron.js");
 async function check() {
   const [, first] = await initial;
+  if (ownerQuit) {
+    discard = true;
+    app.once("quit", (_, code) => {
+      const count = JSON.parse(readFileSync(join(data, "boot-sentinel.json"))).data.crashes;
+      console.log("owner quit", code, "history", count);
+      assert.equal(code, 0);
+      assert.equal(count, 1);
+      console.log("PASS owner recovery quit before paint");
+    });
+    return;
+  }
+  if (cold) {
+    await readyPage.promise;
+    const target = studio + "project/cold";
+    assert.deepEqual(targets, safe ? [] : [target]);
+    if (safe) assert.match(pages[0], /Safe mode/);
+    if (mode === "cold-switch") {
+      account = "B";
+      readyPage = Promise.withResolvers();
+      login();
+      await readyPage.promise;
+      assert.deepEqual(commits, ["B"]);
+      assert.ok(first.isDestroyed());
+    }
+    coldChoice.resolve({ response: 1 });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(routed, safe || mode === "cold-switch" ? [] : [target]);
+    console.log("PASS startup link", mode);
+    return exit(0);
+  }
   await once(first.webContents, "did-finish-load");
   await editor();
   if (mode === "restart") {
