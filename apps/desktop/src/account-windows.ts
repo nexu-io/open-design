@@ -159,6 +159,7 @@ export async function openAccountWindows(
         if (!await waitForIdle(win)) return;
         if (destination !== profile) {
           next = create(destination);
+          downloads.disposeFeedback();
           win.destroy();
           next.win.show();
         }

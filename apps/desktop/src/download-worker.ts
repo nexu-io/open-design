@@ -19,6 +19,8 @@ process.parentPort.once("message", async ({ data }) => {
       if (stats.bavail * stats.bsize < bytes) throw new Error("Insufficient disk space");
     }
     if (length > 0) await checkSpace(length);
+    const total = response.headers.has("content-encoding") || !Number.isSafeInteger(length) ? 0 : length;
+    let received = 0, lastReport = -Infinity;
     await pipeline(response.body, async function* (chunks) {
       let remaining = 0;
       for await (const chunk of chunks) {
@@ -28,6 +30,12 @@ process.parentPort.once("message", async ({ data }) => {
           if (remaining < chunk.byteLength) await checkSpace(chunk.byteLength);
         }
         remaining -= chunk.byteLength;
+        received += chunk.byteLength;
+        const now = performance.now();
+        if (now - lastReport >= 100 || received === total) {
+          process.parentPort.postMessage({ received, total });
+          lastReport = now;
+        }
         yield chunk;
       }
     }, createWriteStream(data.path, { flags: "wx", mode: 0o600 }));
