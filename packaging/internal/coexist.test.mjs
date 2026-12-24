@@ -1,3 +1,4 @@
+import { installer as renderInstaller } from './installer.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -10,8 +11,8 @@ test('Mac coexistence, wrong identity, busy app, failed promotion and retry', { 
   const home = mkdtempSync(join(tmpdir(), 'beta home '));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const legacy = join(home, 'Applications/Open Design.app');
-  const dest = join(home, 'Applications/Open Design Beta.app');
-  const payload = join(home, 'payload/Open Design Beta.app');
+  const dest = join(home, 'Applications/OpenDesign.app');
+  const payload = join(home, 'payload/OpenDesign.app');
   const data = join(home, 'Library/Application Support/Open Design');
   for (const path of [legacy, data, payload]) {
     mkdirSync(path, { recursive: true });
@@ -19,19 +20,19 @@ test('Mac coexistence, wrong identity, busy app, failed promotion and retry', { 
   }
   const before = [inventory(legacy), inventory(data)];
   // Exercise the actual transaction with stand-ins for native verification and exclusive move.
-  const script = readFileSync(join(import.meta.dirname, 'Install.command'), 'utf8')
+  const script = renderInstaller('Install.command')
     .replace(/verify\(\) \{[\s\S]*?\n\}/, 'verify() { grep -q "^beta" "$1/version"; }');
   const run = mode => spawnSync('bash', ['-c', `
     ditto() { cp -R "$1" "$2"; }
-    ps() { echo "$busy"; }
     osascript() {
+      if [[ "$3" == -e ]]; then echo "$busy"; return; fi
       cat >/dev/null
       if [[ "$fault" == yes && "$4" == */.od-install.*/Open* ]]; then return 1; fi
       [[ ! -e "$5" ]] && mv "$4" "$5"
     }
     ${script}
   `, './Install.command'], { cwd: home, input: 'INSTALL\n',
-    env: { HOME: home, PATH: '/usr/bin:/bin', fault: mode, busy: mode === 'busy' ? dest + '/Contents/MacOS/Open Design Beta' : '' },
+    env: { HOME: home, PATH: '/usr/bin:/bin', fault: mode, busy: mode === 'busy' ? '1' : '0' },
   }).status;
   symlinkSync(legacy, dest);
   assert.notEqual(run(''), 0);

@@ -1,3 +1,4 @@
+import { appId, internalName, displayName } from "./next-identity.js";
 import { attachLinks } from "./deep-links.js";
 import { armStartup } from "./startup.js";
 import { supportMenu } from "./support-menu.js";
@@ -29,31 +30,47 @@ if (app.isPackaged && args.rejectedFlags.length) {
     if (win?.isMinimized()) win.restore();
     win?.focus();
   });
-  const links = attachLinks(args.deepLinks);
+  const testBuild = app.name === internalName;
+  const links = attachLinks(args.deepLinks, testBuild);
   const startup = armStartup(root, app.getVersion());
   const runtime = bootstrapDesktopShell(root, undefined, { startup, route: links.route });
+  // Multiple failed child processes still represent a single failed launch.
+  let crashedBeforeGui = false;
+  function recordStartupCrash(): void {
+    if (crashedBeforeGui || runtime.getState().boot.guiReady) return;
+    crashedBeforeGui = true;
+    runtime.dispatch({ type: "BOOT_CRASH_BEFORE_GUI", monotonicNowMs: Math.round(performance.now()) });
+  }
+  app.on("child-process-gone", (_, details) => {
+    if (details.type === "GPU" && details.reason !== "clean-exit") recordStartupCrash();
+  });
   app.once("quit", (_, code) => {
-    if (code === 0 && !runtime.getState().boot.guiReady) startup.clear();
+    if (code === 0 && !crashedBeforeGui && !runtime.getState().boot.guiReady) startup.restore();
   });
   const safeMode = runtime.getState().boot.safeModeActive;
-  app.setAppUserModelId(app.name === "Open Design Beta" ? "io.open-design.desktop.beta" : runtime.manifest.appId);
+  app.setAppUserModelId(testBuild ? appId : runtime.manifest.appId);
   if (safeMode || runtime.policy.disableHardwareAcceleration) app.disableHardwareAcceleration();
   fireAndLog(app.whenReady().then(() => {
     const profile = session.fromPartition("persist:studio-v1");
     profile.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
     profile.setPermissionCheckHandler(() => false);
     const win = new BrowserWindow({
-      width: 1200, height: 800, title: runtime.manifest.productName,
+      width: 1200, height: 800, title: testBuild ? displayName : runtime.manifest.productName,
       webPreferences: {
         session: profile, sandbox: true, contextIsolation: true, nodeIntegration: false,
         navigateOnDragDrop: false,
       },
+    });
+    win.webContents.on("render-process-gone", (_, details) => {
+      if (details.reason !== "clean-exit") recordStartupCrash();
     });
     const zh = app.getLocale().startsWith("zh");
     const login = installMenu(win, zh, supportMenu(win, zh, runtime));
     const open = attachStudio(win, zh, login, safeMode);
     attachQuit(win, runtime, attachDownloads(win, runtime.manifest.storageOrigins));
     win.once("ready-to-show", () => {
+      // A recovery page can paint after the original renderer has crashed.
+      if (crashedBeforeGui) return;
       runtime.dispatch({ type: "BOOT_GUI_HEALTHY", headless: false, monotonicNowMs: Math.round(performance.now()) });
     });
     open();

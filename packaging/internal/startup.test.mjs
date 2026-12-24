@@ -23,21 +23,27 @@ test('installed entry resolves only after the shell finishes pre-ready setup', a
     await new Promise(resolve => setImmediate(resolve));
     app.setPath('sessionData', 'profile');
   `);
+  copyFileSync(join(import.meta.dirname, '../../apps/desktop/dist/next-identity.js'), join(desktop, 'dist/next-identity.js'));
   const dir = join(root, 'app');
   stage(root, dir, 'test');
   const pkg = JSON.parse(readFileSync(join(dir, 'package.json')));
-  assert.equal(pkg.productName, 'Open Design Beta');
-  assert.equal(pkg.name, 'open-design-beta');
+  assert.equal(pkg.productName, 'OpenDesign Next Test');
+  assert.equal(pkg.name, 'opendesign-next-test');
   const entry = JSON.parse(readFileSync(join(dir, 'package.json'))).main;
   copyFileSync(join(import.meta.dirname, entry), join(dir, entry));
   const fake = join(dir, 'node_modules/electron');
   mkdirSync(fake, { recursive: true });
   writeFileSync(join(fake, 'index.js'), `
-    exports.app = { name: 'Open Design Beta', paths: [], getPath: () => 'base', on() {}, isReady: () => false,
+    exports.app = { name: 'OpenDesign Next Test', paths: [], getPath: () => 'base', on() {}, once(event, fn) { this[event] = fn; },
+      setName(name) { this.name = name; }, setAboutPanelOptions(options) { this.about = options; }, getVersion: () => '1', isReady: () => false,
       setPath(key) { this.paths.push(key); } };
   `);
   const { app } = await import(pathToFileURL(join(fake, 'index.js')));
   await import(pathToFileURL(join(dir, entry)));
+  assert.equal(app.name, 'OpenDesign Next Test');
+  app.ready();
+  assert.equal(app.name, 'OpenDesign');
+  assert.equal(app.about.applicationName, 'OpenDesign');
   const order = [...app.paths];
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(order, ['userData', 'sessionData']);
@@ -64,4 +70,25 @@ test("opens the staged contract and exports a real read-only project outside the
   assert.match(readFileSync(join(root, "project.json"), "utf8"), /p.demo/);
   assert.deepEqual(readdirSync(data).sort(), ["app.sqlite", "projects"]);
   assert.deepEqual(readFileSync(join(data, "app.sqlite")), db);
+});
+
+test('the packaged identity is outside every legacy release channel', async () => {
+  const { legacyChannels } = await import('./legacy-channels.mjs');
+  const { internalName: product, appId, displayName } = await import('../../apps/desktop/src/next-identity.ts');
+  assert.equal(displayName, 'OpenDesign');
+  assert.notEqual(displayName.toLowerCase(), 'Open Design'.toLowerCase());
+  assert.equal(displayName, 'Open Design'.replaceAll(' ', ''));
+  assert.notEqual(appId, 'io.nexu.openmotion.desktop');
+  for (const occupied of ['OpenMotion', 'OpenDesign', 'Open Design', 'Open Design Beta']) {
+    assert.notEqual(product.toLowerCase().replaceAll(' ', ''), occupied.toLowerCase().replaceAll(' ', ''));
+  }
+  assert.doesNotMatch(product, /^Open Design( [a-z0-9]{1,12})?$/i);
+  assert.doesNotMatch(appId, /^io\.open-design\.desktop(\.[a-z0-9]{1,12})?$/i);
+  for (const old of legacyChannels) {
+    assert.notEqual(appId.toLowerCase(), old.id.toLowerCase());
+    for (const suffix of ['.app', '.exe', ' Helper', ' Safe Storage', '']) {
+      assert.notEqual((product + suffix).toLowerCase(), (old.product + suffix).toLowerCase());
+    }
+    assert.notEqual(product.toLowerCase(), old.uninstall.toLowerCase());
+  }
 });
