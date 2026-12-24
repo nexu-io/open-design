@@ -113,7 +113,7 @@ describe("@open-design/bridge-contract", () => {
       async handle({ input }) {
         return { pong: input.nonce };
       },
-    });
+    }, () => false);
     const emitted = exportCapabilitiesManifest([pingCap]);
     assert.equal(emitted.schemaVersion, 1);
     assert.equal(emitted.capabilities[0]?.name, "host.ping");

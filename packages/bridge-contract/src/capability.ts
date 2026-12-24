@@ -66,14 +66,24 @@ export type JsonControlValue =
   | { readonly [key: string]: JsonControlValue | undefined };
 
 export function containsBinaryPayload(value: unknown): boolean {
-  if (value instanceof Uint8Array || value instanceof ArrayBuffer || ArrayBuffer.isView(value)) {
-    return true;
-  }
-  if (Array.isArray(value)) {
-    return value.some(containsBinaryPayload);
-  }
-  if (value !== null && typeof value === "object") {
-    return Object.values(value).some(containsBinaryPayload);
+  // Structured clone accepts more than the JSON control plane. Bound work
+  // before schema parsing and never traverse recursive or exotic objects.
+  const stack = [{ value, depth: 0 }];
+  const seen = new WeakSet<object>();
+  let count = 0;
+  while (stack.length) {
+    const item = stack.pop()!;
+    if (++count > 100_000 || item.depth > 64) return true;
+    const v = item.value;
+    if (v === undefined || v === null || typeof v === "string" || typeof v === "boolean" || Number.isFinite(v)) continue;
+    if (typeof v !== "object" || seen.has(v)) return true;
+    seen.add(v);
+    const proto = Object.getPrototypeOf(v);
+    if (!Array.isArray(v) && proto !== null && proto !== Object.prototype) return true;
+    for (const child of Object.values(v)) {
+      if (stack.length >= 100_000) return true;
+      stack.push({ value: child, depth: item.depth + 1 });
+    }
   }
   return false;
 }
@@ -96,8 +106,20 @@ export function defineCapability<
   TIn extends JsonControlValue,
   TOut extends JsonControlValue,
   TCall = { readonly input: TIn; readonly ctx: VerifiedCallContext },
->(spec: CapabilityDefinition<TIn, TOut, TCall>): CapabilityDefinition<TIn, TOut, TCall> {
-  return Object.freeze(spec);
+>(
+  spec: CapabilityDefinition<TIn, TOut, TCall>,
+  consume: (owner: object, call: TCall) => boolean,
+): CapabilityDefinition<TIn, TOut, TCall> {
+  const handle = spec.handle;
+  const capability: CapabilityDefinition<TIn, TOut, TCall> = Object.freeze({
+    ...spec,
+    allowedRoles: Object.freeze([...spec.allowedRoles]),
+    async handle(call: TCall): Promise<TOut> {
+      if (!consume(capability, call)) throw new Error("Unauthorized capability call");
+      return handle(call);
+    },
+  });
+  return capability;
 }
 
 export interface CapabilitiesManifestEntry {

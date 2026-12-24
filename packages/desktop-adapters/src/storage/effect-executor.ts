@@ -23,7 +23,12 @@ export async function executeStorageEffects(
       if (effect.type === "PERSIST_OUTBOX") {
         store.upsertOutbox(effect.entry);
       } else if (effect.type === "FLUSH_SQLITE") {
-        store.checkpointWal();
+        const checkpoint = store.checkpointWal();
+        if (checkpoint.busy !== 0) {
+          throw new Error(
+            `SQLite WAL checkpoint busy (${String(checkpoint.busy)}): ${String(checkpoint.checkpointed)}/${String(checkpoint.log)} frames checkpointed`,
+          );
+        }
       }
       executed.push({
         effectType: effect.type,

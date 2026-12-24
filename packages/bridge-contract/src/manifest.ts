@@ -34,11 +34,11 @@ export interface DistributionManifest {
 const httpsOriginSchema = z
   .string()
   .url()
-  .refine((value) => value.startsWith("https://"), "Origin must use https://");
+  .refine((value) => value.startsWith("https://") && URL.parse(value)?.origin === value, "Origin must use https://");
 
 export const PrivilegedDocumentRuleSchema: z.ZodType<PrivilegedDocumentRule> = z.strictObject({
   origin: httpsOriginSchema,
-  pathPrefix: z.string().startsWith("/"),
+  pathPrefix: z.literal("/"),
   excludedPathPrefixes: z.array(z.string().startsWith("/")),
 });
 

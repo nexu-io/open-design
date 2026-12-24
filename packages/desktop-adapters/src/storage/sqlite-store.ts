@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, renameSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, renameSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { OutboxEntry } from "@open-design/desktop-core";
+import { assertNoSymlinkPath } from "../os-security/handle-guard.js";
 
 export interface SqliteOpenOptions {
   readonly readerVersion?: number | undefined;
@@ -38,6 +39,61 @@ export class IncompatibleSqliteSchemaError extends Error {
   }
 }
 
+const CANONICAL_POSITIVE_INT_RE = /^[1-9]\d*$/;
+const SQLITE_CORRUPT = 11;
+const SQLITE_NOTADB = 26;
+
+function isSqliteCorruptionError(err: unknown): boolean {
+  if (err === null || typeof err !== "object") return false;
+  const candidate = err as { errcode?: unknown; message?: unknown };
+  if (typeof candidate.errcode === "number") {
+    const primary = candidate.errcode & 0xff;
+    if (primary === SQLITE_CORRUPT || primary === SQLITE_NOTADB) {
+      return true;
+    }
+  }
+  if (typeof candidate.message === "string") {
+    return /file is not a database|database disk image is malformed/i.test(candidate.message);
+  }
+  return false;
+}
+
+function parseStrictPositiveInt(raw: unknown, key: string): number {
+  if (typeof raw !== "string" || !CANONICAL_POSITIVE_INT_RE.test(raw)) {
+    throw new Error(`Malformed schema_meta.${key}: expected positive integer string`);
+  }
+  const parsed = Number(raw);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+    throw new Error(`Malformed schema_meta.${key}: out-of-range integer`);
+  }
+  return parsed;
+}
+
+function readExistingSchemaMeta(db: DatabaseSync): {
+  readonly minReaderVersion: number | null;
+  readonly writerVersion: number | null;
+} {
+  const tableRow = db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'schema_meta'")
+    .get() as { name?: string } | undefined;
+  if (tableRow?.name !== "schema_meta") {
+    return { minReaderVersion: null, writerVersion: null };
+  }
+
+  const readKey = (key: string): number | null => {
+    const row = db
+      .prepare("SELECT value FROM schema_meta WHERE key = ?")
+      .get(key) as { value?: unknown } | undefined;
+    if (row === undefined) return null;
+    return parseStrictPositiveInt(row.value, key);
+  };
+
+  return {
+    minReaderVersion: readKey("min_reader_version"),
+    writerVersion: readKey("writer_version"),
+  };
+}
+
 function applyHardenedPragmas(db: DatabaseSync): string {
   db.exec("PRAGMA busy_timeout = 5000;");
   db.exec("PRAGMA secure_delete = ON;");
@@ -55,13 +111,21 @@ function applyHardenedPragmas(db: DatabaseSync): string {
   return journalMode;
 }
 
-function runQuickCheck(db: DatabaseSync): boolean {
+/**
+ * Runs PRAGMA quick_check(1) AFTER busy_timeout is armed.
+ * Returns false ONLY on confirmed SQLite corruption (SQLITE_CORRUPT / SQLITE_NOTADB or non-"ok" verdict).
+ * Propagates SQLITE_BUSY / SQLITE_LOCKED / IO errors so healthy locked DBs are NEVER quarantined.
+ */
+function verifyIntegrityOrDetectCorruption(db: DatabaseSync): boolean {
   try {
     const row = db.prepare("PRAGMA quick_check(1);").get() as Record<string, unknown> | undefined;
     const verdict = row === undefined ? "" : String(Object.values(row)[0] ?? "");
     return verdict.toLowerCase() === "ok";
-  } catch {
-    return false;
+  } catch (err: unknown) {
+    if (isSqliteCorruptionError(err)) {
+      return false;
+    }
+    throw err;
   }
 }
 
@@ -80,18 +144,28 @@ function quarantineCorruptDb(dbPath: string): string {
   return quarantinedMain;
 }
 
-function readMetaNumber(db: DatabaseSync, key: string): number | null {
-  const row = db
-    .prepare("SELECT value FROM schema_meta WHERE key = ?")
-    .get(key) as { value?: string } | undefined;
-  if (row?.value === undefined) return null;
-  const parsed = Number(row.value);
-  return Number.isSafeInteger(parsed) ? parsed : null;
+function assertDbPathSafe(dbPath: string): boolean {
+  assertNoSymlinkPath(dbPath);
+  assertNoSymlinkPath(`${dbPath}-wal`);
+  assertNoSymlinkPath(`${dbPath}-shm`);
+  try {
+    const st = lstatSync(dbPath);
+    if (st.isSymbolicLink() || !st.isFile()) {
+      throw new Error(`Refusing symlinked or non-regular SQLite path: ${dbPath}`);
+    }
+    return true;
+  } catch (err: unknown) {
+    if ((err as NodeJS.ErrnoException | null)?.code === "ENOENT") {
+      return false;
+    }
+    throw err;
+  }
 }
 
 /**
  * Band 1 (storage): Only module in the repository allowed to import `node:sqlite` (enforced by guard.ts F2).
- * Supports (minReaderVersion, writerVersion) downgrade safety and lossless quarantine-<ts>/ recovery.
+ * Supports read-before-mutate (minReaderVersion, writerVersion) downgrade safety, busy-safe integrity checks,
+ * symlink rejection, and lossless quarantine-<ts>/ recovery on genuine corruption.
  * NEVER imports Band 2 (`telemetry/`).
  */
 export class HardenedSqliteStore {
@@ -108,20 +182,68 @@ export class HardenedSqliteStore {
     const writerVersion = options?.writerVersion ?? 1;
     const minReaderVersion = options?.minReaderVersion ?? 1;
 
+    if (
+      !Number.isSafeInteger(readerVersion) ||
+      readerVersion < 1 ||
+      !Number.isSafeInteger(writerVersion) ||
+      writerVersion < 1 ||
+      !Number.isSafeInteger(minReaderVersion) ||
+      minReaderVersion < 1
+    ) {
+      throw new Error("SQLite schema version options must be positive safe integers");
+    }
+
+    const existed = assertDbPathSafe(dbPath);
     mkdirSync(dirname(dbPath), { recursive: true });
+
     let quarantinedFromPath: string | null = null;
-    let db: DatabaseSync;
+    let db: DatabaseSync | null = null;
 
     try {
       db = new DatabaseSync(dbPath);
-      if (!runQuickCheck(db)) {
+      // Arm busy_timeout BEFORE quick_check(1) so transient locks wait instead of misclassifying as corrupt.
+      db.exec("PRAGMA busy_timeout = 5000;");
+      if (!verifyIntegrityOrDetectCorruption(db)) {
         db.close();
+        db = null;
         quarantinedFromPath = quarantineCorruptDb(dbPath);
         db = new DatabaseSync(dbPath);
+        db.exec("PRAGMA busy_timeout = 5000;");
       }
-    } catch {
-      quarantinedFromPath = quarantineCorruptDb(dbPath);
-      db = new DatabaseSync(dbPath);
+    } catch (err: unknown) {
+      if (db !== null) {
+        try {
+          db.close();
+        } catch {
+          // Ignore secondary close error.
+        }
+        db = null;
+      }
+      if (isSqliteCorruptionError(err)) {
+        quarantinedFromPath = quarantineCorruptDb(dbPath);
+        db = new DatabaseSync(dbPath);
+        db.exec("PRAGMA busy_timeout = 5000;");
+      } else {
+        throw err;
+      }
+    }
+
+    // Check schema_meta BEFORE mutating journal_mode or executing any CREATE TABLE DDL,
+    // leaving future/incompatible/malformed databases byte-identical on refusal.
+    let existingMinReader: number | null = null;
+    let existingWriter: number | null = null;
+    if (existed && quarantinedFromPath === null) {
+      try {
+        const existingMeta = readExistingSchemaMeta(db);
+        existingMinReader = existingMeta.minReaderVersion;
+        existingWriter = existingMeta.writerVersion;
+        if (existingMinReader !== null && readerVersion < existingMinReader) {
+          throw new IncompatibleSqliteSchemaError(readerVersion, existingMinReader);
+        }
+      } catch (err: unknown) {
+        db.close();
+        throw err;
+      }
     }
 
     const journalMode = applyHardenedPragmas(db);
@@ -154,14 +276,6 @@ export class HardenedSqliteStore {
       );
     `);
 
-    const existingMinReader = readMetaNumber(db, "min_reader_version");
-    const existingWriter = readMetaNumber(db, "writer_version");
-
-    if (existingMinReader !== null && readerVersion < existingMinReader) {
-      db.close();
-      throw new IncompatibleSqliteSchemaError(readerVersion, existingMinReader);
-    }
-
     const effectiveMinReader = Math.max(existingMinReader ?? minReaderVersion, minReaderVersion);
     const effectiveWriter = Math.max(existingWriter ?? writerVersion, writerVersion);
 
@@ -192,6 +306,15 @@ export class HardenedSqliteStore {
   }
 
   public upsertOutbox(entry: OutboxEntry, nowMs: number = Date.now()): void {
+    const existing = this.db
+      .prepare("SELECT account_id FROM outbox_entries WHERE outbox_id = ?")
+      .get(entry.outboxId) as { account_id?: string } | undefined;
+    if (existing !== undefined && existing.account_id !== entry.accountId) {
+      throw new Error(
+        `Refusing cross-account outbox overwrite for '${entry.outboxId}'`,
+      );
+    }
+
     this.db
       .prepare(
         `INSERT INTO outbox_entries (
@@ -202,6 +325,7 @@ export class HardenedSqliteStore {
            phase = excluded.phase,
            job_state = excluded.job_state,
            upload_id = excluded.upload_id,
+           bind_request_id = excluded.bind_request_id,
            expected_revision = excluded.expected_revision,
            local_artifact_retained = excluded.local_artifact_retained,
            updated_at_ms = excluded.updated_at_ms`,
@@ -248,7 +372,7 @@ export class HardenedSqliteStore {
          ON CONFLICT(draft_id) DO UPDATE SET
            revision = CASE WHEN excluded.revision >= canvas_drafts.revision THEN excluded.revision ELSE canvas_drafts.revision END,
            payload_json = CASE WHEN excluded.revision >= canvas_drafts.revision THEN excluded.payload_json ELSE canvas_drafts.payload_json END,
-           updated_at_ms = excluded.updated_at_ms`,
+           updated_at_ms = CASE WHEN excluded.revision >= canvas_drafts.revision THEN MAX(excluded.updated_at_ms, canvas_drafts.updated_at_ms) ELSE canvas_drafts.updated_at_ms END`,
       )
       .run(record.draftId, record.revision, record.payloadJson, record.updatedAtMs);
   }

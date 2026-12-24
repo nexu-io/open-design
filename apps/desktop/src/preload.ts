@@ -1,4 +1,4 @@
-import type { HostInfo, JsonControlValue } from "@open-design/bridge-contract";
+import { CanonicalErrorSchema, HostInfoSchema, containsBinaryPayload, type HostInfo, type JsonControlValue } from "@open-design/bridge-contract";
 
 /**
  * Typed Preload surface exposed to privileged documents via contextBridge.
@@ -28,25 +28,22 @@ export function createPreloadBridge(transport: {
   readonly sendSyncDrag: (handleId: string, iconKind: "file" | "folder" | "asset") => void;
   readonly subscribeTopic: (topic: string, listener: (event: JsonControlValue) => void) => () => void;
 }): DesktopPreloadBridge {
+  async function invoke<T extends JsonControlValue>(capability: string, input: JsonControlValue): Promise<T> {
+    const reply = await transport.invokeChannel("od:capability:invoke", { capability, input });
+    if (reply && typeof reply === "object" && "ok" in reply) {
+      if (reply.ok === false && "error" in reply) throw CanonicalErrorSchema.parse(reply.error);
+      if (reply.ok === true && "data" in reply && !containsBinaryPayload(reply.data)) return reply.data as T;
+    }
+    throw new Error("Invalid capability response");
+  }
   return Object.freeze({
     async info(): Promise<HostInfo> {
-      return (await transport.invokeChannel("od:capability:invoke", {
-        capability: "host.info",
-        input: {},
-      })) as HostInfo;
+      return HostInfoSchema.parse(await invoke("host.info", {}));
     },
     async capabilities(): Promise<readonly string[]> {
       return (await transport.invokeChannel("od:capability:list")) as readonly string[];
     },
-    async invoke<TOut extends JsonControlValue = JsonControlValue>(
-      capability: string,
-      input: JsonControlValue,
-    ): Promise<TOut> {
-      return (await transport.invokeChannel("od:capability:invoke", {
-        capability,
-        input,
-      })) as TOut;
-    },
+    invoke,
     subscribe(topic: string, listener: (event: JsonControlValue) => void): () => void {
       return transport.subscribeTopic(topic, listener);
     },
