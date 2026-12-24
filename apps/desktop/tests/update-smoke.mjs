@@ -8,6 +8,9 @@ import { dirname, join } from "node:path";
 import assert from "node:assert/strict";
 import { bootstrapDesktopShell } from "../dist/main.js";
 import { configureDesktopPaths } from "../dist/startup.js";
+import { attachDownloads } from "../dist/downloads.js";
+import { changeAgent } from "../dist/agent-change.js";
+import { endpoint } from "../dist/agent-config.js";
 import { attachQuit, requestRestart } from "../dist/quit.js";
 import { attachUpdater, checkForUpdate } from "../dist/updater.js";
 import { loopback } from "./update-source.mjs";
@@ -50,9 +53,10 @@ app.whenReady().then(async () => {
     assert.equal(relaunches, 0);
   });
   const resumed = Promise.withResolvers();
-  const quit = attachQuit(win, runtime, {
-    closing: false, children: new Set([child]), disposeFeedback() { feedbackDisposals++; },
-  }, { async settle() {}, resume: resumed.resolve });
+  const downloads = {
+    directCount: 0, closing: false, children: new Set(), disposeFeedback() { feedbackDisposals++; },
+  };
+  const quit = attachQuit(win, runtime, downloads, { async settle() {}, resume: resumed.resolve });
   const mode = process.argv.at(-1);
   if (mode === "--interleaved") {
     const install = async () => { installed = true; };
@@ -116,6 +120,103 @@ app.whenReady().then(async () => {
     });
     return win.close();
   }
+  if (mode === "--upgrade") {
+    runtime.shellStore.saveDraft(draft);
+    let notices = 0, closes = 0;
+    dialog.showMessageBox = async () => { notices++; return { response: 0 }; };
+    win.on("close", () => { closes++; });
+    const attempt = () => quit(async () => assert.fail("busy update"));
+    for (const direct of [1, undefined]) {
+      downloads.directCount = direct;
+      assert.equal(await attempt(), false);
+    }
+    downloads.directCount = 0;
+    downloads.children.add(child);
+    assert.equal(await attempt(), false);
+    downloads.children.clear();
+    downloads.pending = Promise.resolve();
+    assert.equal(await attempt(), false);
+    downloads.pending = undefined;
+    assert.equal(closes, 0);
+    win.once("close", () => { downloads.directCount = 1; });
+    assert.equal(await attempt(), false);
+    assert.equal(notices, 5);
+    assert.equal(runtime.getState().quit.phase, "Idle");
+    assert.ok(!win.isDestroyed() && !stopped && !downloads.closing);
+    downloads.directCount = 0;
+    // A human can discard after the renderer deadline. Make the transfer start
+    // as the expired attempt retires, before the fresh request without a view.
+    const dispatch = runtime.dispatch;
+    const clock = performance.now.bind(performance);
+    runtime.dispatch = input => {
+      const effects = dispatch(input);
+      if (input.type === "BEFOREUNLOAD_TIMEOUT") downloads.directCount = 1;
+      return effects;
+    };
+    const getURL = win.webContents.getURL.bind(win.webContents);
+    win.webContents.getURL = () => {
+      win.webContents.getURL = getURL;
+      const deadline = runtime.getState().quit.consentDeadlineMs;
+      performance.now = () => deadline;
+      return "";
+    };
+    dialog.showMessageBoxSync = () => 1;
+    assert.equal(await attempt(), false);
+    performance.now = clock;
+    runtime.dispatch = dispatch;
+    assert.equal(notices, 6);
+    assert.equal(downloads.directCount, 1);
+    assert.equal(runtime.getState().quit.phase, "Idle");
+    downloads.directCount = 0;
+    win.webContents.getURL = () => {
+      win.webContents.getURL = getURL;
+      const deadline = runtime.getState().quit.consentDeadlineMs;
+      performance.now = () => deadline + 1;
+      downloads.directCount = 1;
+      return "";
+    };
+    assert.equal(await attempt(), false);
+    performance.now = clock;
+    assert.equal(runtime.getState().quit.phase, "Idle");
+    assert.equal(notices, 7);
+    downloads.directCount = 0;
+    // The connection is over, but a failed add is still compensating.
+    let configured = false;
+    const removing = Promise.withResolvers(), release = Promise.withResolvers();
+    const change = changeAgent("codex", join(root, "absent"), join(root, "backup"), "add", false, async op => {
+      if (op === "add") { configured = true; throw Error("fixture"); }
+      if (op === "remove") { removing.resolve(); await release.promise; configured = false; }
+      return configured ? JSON.stringify({ name: "opendesign", transport: { type: "streamable_http", url: endpoint } }) : "";
+    }, new AbortController().signal);
+    await removing.promise;
+    assert.equal(await attempt(), false);
+    assert.equal(notices, 8);
+    release.resolve();
+    await assert.rejects(change, /fixture/);
+    console.log("PASS pending compensation alone vetoes restart");
+
+    const live = attachDownloads(win, []);
+    Object.defineProperty(downloads, "directCount", { get: () => live.directCount });
+    downloads.offerInterruptedDownload = live.offerInterruptedDownload;
+    const item = Object.assign(new EventEmitter(), {
+      getURL: () => "blob:https://open-design.ai/fixture", getInitiatorOrigin: () => "https://open-design.ai",
+      isPaused: () => false, getReceivedBytes: () => 1, getTotalBytes: () => 2, getFilename: () => "draft.pdf",
+      canResume: () => true, cancel() { item.emit("done", {}, "cancelled"); },
+    });
+    win.webContents.getURL = () => "https://open-design.ai/studio/";
+    win.webContents.session.emit("will-download", { preventDefault: assert.fail }, item, win.webContents);
+    win.webContents.getURL = getURL;
+    item.emit("updated", {}, "interrupted");
+    assert.equal(live.directCount, 1);
+    let prompt;
+    dialog.showMessageBox = async (_, options) => { prompt = options; return { response: 1 }; };
+    assert.equal(await attempt(), false);
+    assert.match(prompt.detail, /draft.pdf/);
+    assert.equal(live.directCount, 0);
+    assert.deepEqual(runtime.shellStore.getDraft("editor"), draft);
+    console.log("PASS interrupted download named and cancelled before retry");
+    console.log("PASS busy and unknown activity veto before close, during consent and on late discard");
+  }
   const listeners = win.listenerCount("ready-to-show");
   attachUpdater(win, runtime, quit);
   assert.equal(win.listenerCount("ready-to-show"), listeners);
@@ -123,7 +224,7 @@ app.whenReady().then(async () => {
   await view.loadURL("data:text/html,<textarea></textarea>");
   await view.executeJavaScript("document.querySelector('textarea').focus()");
   await view.insertText("unsent text");
-  runtime.shellStore.saveDraft(draft);
+  if (mode !== "--upgrade") runtime.shellStore.saveDraft(draft);
   const feed = await loopback(Buffer.from(next), next);
   const target = { platform: "darwin", arch: process.arch, version: old };
   if (mode === "--prepare" || mode === "--install-error") {
@@ -188,7 +289,7 @@ app.whenReady().then(async () => {
     return {
       discard: staged.dispose,
       async install() {
-        assert.ok(win.isDestroyed() && stopped && disposed);
+        assert.ok(win.isDestroyed() && !stopped && disposed);
         assert.equal(runtime.getState().quit.phase, "Terminated");
         assert.equal(runtime.getState().quit.reason, "auto-update");
         await writeFile(marker, next, { flag: "wx" });
@@ -232,6 +333,7 @@ app.whenReady().then(async () => {
   win.once("close", () => requestRestart(win));
   app.once("quit", () => {
     assert.ok(installed);
+    console.log("PASS retry after unknown activity became idle");
     console.log("PASS Electron", process.versions.electron, old, "->", next, "after stop and disposal");
   });
   await check();

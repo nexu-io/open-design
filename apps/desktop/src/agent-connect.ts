@@ -10,6 +10,8 @@ import { attachAgentIntent, type AgentIntent } from "./agent-intent.js";
 import type { DesktopShellRuntime } from "./main.js";
 
 let busy = false;
+export function connectingAgent(): boolean { return busy; }
+
 const command = (program: Program, key: Command): string =>
   invocation(program, key).map(arg => /\s/.test(arg) ? JSON.stringify(arg) : arg).join(" ");
 
