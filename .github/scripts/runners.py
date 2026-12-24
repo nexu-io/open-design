@@ -85,7 +85,7 @@ def resolve(path: Path, requested_mode: Optional[str]):
     selected = requested_mode or default_mode
     selected = aliases.get(selected, selected)
     if selected not in modes:
-        raise ConfigError(f"unknown runner mode: {selected}")
+        selected = default_mode
     return {
         "runs_on": modes[selected],
         "decision": {"schema_version": 1, "mode": selected},
