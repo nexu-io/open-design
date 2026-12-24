@@ -3,6 +3,7 @@ import { appId, internalName, displayName } from "./next-identity.js";
 import { attachLinks } from "./deep-links.js";
 import { armStartup } from "./startup.js";
 import { supportMenu } from "./support-menu.js";
+import { attachLocalAgents } from "./local-agents.js";
 import { app, BrowserWindow } from "electron";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
@@ -65,7 +66,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
       if (details.reason !== "clean-exit") recordStartupCrash();
     });
     const zh = app.getLocale().startsWith("zh");
-    installMenu(login, zh, supportMenu(win, zh, runtime));
+    installMenu(login, zh, [...supportMenu(win, zh, runtime), ...attachLocalAgents(win, zh, runtime)]);
     const open = attachStudio(win, zh, login, safeMode);
     win.once("ready-to-show", () => {
       // A recovery page can paint after the original renderer has crashed.
