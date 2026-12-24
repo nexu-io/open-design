@@ -59,6 +59,7 @@ export interface SessionState {
 }
 
 export interface QuitState {
+  readonly consentDeadlineMs: number | null;
   readonly osDeadlineMs: number | null;
   readonly attempt: number;
   readonly phase: QuitPhase;
@@ -88,6 +89,12 @@ export interface KernelState {
   readonly outbox: OutboxState;
   readonly updater: UpdaterState;
   readonly lastMonotonicMs: number;
+  readonly terminatedOutbox: OutboxState | null;
+  readonly deferredCompletion: {
+    readonly attempt: number;
+    readonly target: string | null;
+    readonly input: Extract<KernelInput, { type: "SESSION_DRAIN_COMPLETE" | "SESSION_HYDRATED" }>;
+  } | null;
   readonly clockSkewDetected: boolean;
 }
 
@@ -169,6 +176,7 @@ export function createInitialKernelState(options?: {
     },
     quit: {
       attempt: 0,
+      consentDeadlineMs: null,
       osDeadlineMs: null,
       phase: "Idle",
       reason: null,
@@ -188,6 +196,8 @@ export function createInitialKernelState(options?: {
       manifestPendingVersion: null,
     },
     lastMonotonicMs: 0,
+    deferredCompletion: null,
+    terminatedOutbox: null,
     clockSkewDetected: false,
   };
 }

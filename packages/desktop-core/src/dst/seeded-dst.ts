@@ -1,4 +1,4 @@
-import { coordinateKernel } from "../reducer/coordinate-kernel.js";
+import { dispatchKernel } from "../reducer/coordinate-kernel.js";
 import {
   createInitialKernelState,
   type KernelEffect,
@@ -14,7 +14,6 @@ import { assertKernelInvariants } from "./invariants.js";
 export class SeededPrng {
   private state: bigint;
   public readonly scenario: number;
-  public timeoutAtMs: number = Infinity;
 
   public constructor(seed: bigint | number) {
     this.state = BigInt.asUintN(64, BigInt(seed));
@@ -54,8 +53,11 @@ function progressOutbox(
       ? hydrated
       : { type: "ACCOUNT_SWITCH", targetAccountId, monotonicNowMs };
   }
-  const phase = state.outbox.entries[outboxId]?.phase;
-  let event: OutboxTransition & { readonly accountId: string };
+  const current = state.outbox.entries[outboxId];
+  const phase = current?.phase;
+  const uploadId = current?.uploadId ?? "";
+  const bindRequestId = current?.bindRequestId ?? "";
+  let event: OutboxTransition & { accountId: string; uploadId?: string; bindRequestId?: string };
   switch (phase) {
     case undefined:
       event = { accountId, kind: "START", bindRequestId: `req_${prng.nextUint32()}`, expectedRevision: "rev_1" };
@@ -66,10 +68,10 @@ function progressOutbox(
       break;
     case "INTERRUPTED_RETRYABLE": event = { accountId, kind: "VERIFIED_ON_DISK" }; break;
     case "VERIFIED_ON_DISK": event = { accountId, kind: "UPLOAD_INIT", uploadId: `upl_${prng.nextUint32()}` }; break;
-    case "UPLOADING": event = { accountId, kind: "UPLOAD_COMMIT_STARTED" }; break;
-    case "COMMITTING": event = { accountId, kind: "UPLOAD_COMMIT_202" }; break;
-    case "FINALIZING": event = { accountId, kind: "FINALIZED" }; break;
-    case "BINDING": event = prng.nextBool() ? { accountId, kind: "BIND_409_CONFLICT" } : { accountId, kind: "BIND_OK" }; break;
+    case "UPLOADING": event = { accountId, kind: "UPLOAD_COMMIT_STARTED", uploadId }; break;
+    case "COMMITTING": event = { accountId, kind: "UPLOAD_COMMIT_202", uploadId }; break;
+    case "FINALIZING": event = { accountId, kind: "FINALIZED", uploadId }; break;
+    case "BINDING": event = prng.nextBool() ? { accountId, kind: "BIND_409_CONFLICT", bindRequestId } : { accountId, kind: "BIND_OK", bindRequestId }; break;
     default: return;
   }
   return { type: "OUTBOX_EVENT", outboxId, event, monotonicNowMs };
@@ -97,13 +99,12 @@ function guidedInput(
     return progressOutbox(prng, state, OUTBOX_IDS[scenario % 2]!, monotonicNowMs);
   }
   if (step === 0) {
-    prng.timeoutAtMs = monotonicNowMs + 5_000;
     return { type: "QUIT_REQUESTED", reason: "auto-update",
       webContentsIds: prng.nextBool() ? [101, 102] : [101, 102, 103], monotonicNowMs };
   }
   if (attempt !== 1 || phase === "Idle") return;
   if (scenario === 3 && phase === "BeforeUnload") {
-    return monotonicNowMs >= prng.timeoutAtMs
+    return monotonicNowMs >= (state.quit.consentDeadlineMs ?? Infinity)
       ? { type: "BEFOREUNLOAD_TIMEOUT", attempt, monotonicNowMs }
       : interference(prng, attempt, monotonicNowMs);
   }
@@ -139,7 +140,7 @@ export function generateAdversarialInput(
   if (state.quit.phase === "FlushDrafts" && prng.nextInt(8) === 0) {
     return { type: "QUIT_FLUSH_FAILED", attempt: state.quit.attempt, monotonicNowMs };
   }
-  if (state.quit.phase === "BeforeUnload" && monotonicNowMs >= prng.timeoutAtMs) {
+  if (state.quit.phase === "BeforeUnload" && monotonicNowMs >= (state.quit.consentDeadlineMs ?? Infinity)) {
     return { type: "BEFOREUNLOAD_TIMEOUT", attempt: state.quit.attempt, monotonicNowMs };
   }
   const roll = prng.nextInt(16);
@@ -204,7 +205,6 @@ export function generateAdversarialInput(
         monotonicNowMs,
       };
     case 9:
-      if (state.quit.phase === "Idle") prng.timeoutAtMs = monotonicNowMs + 5_000;
       return {
         type: "QUIT_REQUESTED",
         reason: prng.nextInt(3) === 0 ? "auto-update" : prng.nextBool() ? "user-quit" : "os-session-end",
@@ -328,8 +328,7 @@ export function runSeededDst(
       monotonicNowMs += 50 + prng.nextInt(500);
       const input = generateAdversarialInput(prng, state, step, monotonicNowMs);
       const [nextState, effects]: readonly [Readonly<KernelState>, readonly KernelEffect[]] =
-        coordinateKernel(state, input);
-      assertKernelInvariants(state, input, nextState, effects);
+        dispatchKernel(state, input, assertKernelInvariants);
       path.push(input.type === "OUTBOX_EVENT" ? input.event.kind :
         input.type === "QUIT_STAGE_COMPLETE" ? input.stage : input.type);
       reached.add(nextState.quit.phase);

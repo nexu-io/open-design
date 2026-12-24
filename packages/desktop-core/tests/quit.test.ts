@@ -184,7 +184,7 @@ it("blocks new jobs, session callbacks, update feeds and wake work after consent
         } } : state;
       const [next, effects] = coordinateKernel(before, input);
       assert.deepEqual(effects, [], input.type);
-      assert.deepEqual(next, { ...before, lastMonotonicMs: 1 });
+      assert.deepEqual({ ...next, deferredCompletion: null }, { ...before, lastMonotonicMs: 1 });
       assert.deepEqual(checkKernelInvariants(before, input, next, effects), []);
     }
   }

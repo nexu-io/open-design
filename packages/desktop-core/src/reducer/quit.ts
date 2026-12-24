@@ -1,5 +1,7 @@
 import type { KernelEffect, KernelInput, QuitState, SliceResult } from "./types.js";
 
+const CONSENT_TIMEOUT_MS = 5_000;
+
 export function reduceQuitSlice(
   state: QuitState,
   input: KernelInput,
@@ -34,6 +36,7 @@ export function reduceQuitSlice(
         return [
           {
             attempt: attempt + 1,
+            consentDeadlineMs: null,
             osDeadlineMs: os ? input.monotonicNowMs + 3_000 : null,
             phase: "FlushDrafts",
             reason: input.reason,
@@ -49,6 +52,7 @@ export function reduceQuitSlice(
       return [
         {
           attempt: attempt + 1,
+          consentDeadlineMs: input.monotonicNowMs + CONSENT_TIMEOUT_MS,
           osDeadlineMs: null,
           phase: "BeforeUnload",
           reason: input.reason,
@@ -61,7 +65,7 @@ export function reduceQuitSlice(
             type: "ASK_WEBCONTENTS_BEFOREUNLOAD",
             attempt: attempt + 1,
             webContentsIds: uniqueIds,
-            timeoutMs: 5_000,
+            timeoutMs: CONSENT_TIMEOUT_MS,
             ordering: "concurrent",
           },
         ],
@@ -77,6 +81,7 @@ export function reduceQuitSlice(
         return [
           {
             attempt,
+            consentDeadlineMs: null,
             osDeadlineMs: null,
             phase: "Idle",
             reason: null,
@@ -88,13 +93,17 @@ export function reduceQuitSlice(
         ];
       }
 
+      // A delayed watchdog cannot turn expired consent into a successful flush.
+      if (state.consentDeadlineMs === null || input.monotonicNowMs >= state.consentDeadlineMs) {
+        return [state, []];
+      }
       const remaining = state.pendingWebContentsIds.filter((id) => id !== input.webContentsId);
       if (remaining.length > 0) {
         return [{ ...state, pendingWebContentsIds: remaining }, []];
       }
 
       return [
-        { ...state, phase: "FlushDrafts", pendingWebContentsIds: [] },
+        { ...state, consentDeadlineMs: null, phase: "FlushDrafts", pendingWebContentsIds: [] },
         [{ type: "FLUSH_SQLITE", attempt, accountId: activeAccountId, budgetMs: 2_000, ordering: "serial" }],
       ];
     }
@@ -105,7 +114,7 @@ export function reduceQuitSlice(
       if (state.phase !== expected) return [state, []];
       // Missing consent or durability must never be treated as success.
       return [{
-        ...state, osDeadlineMs: null, phase: "Idle", reason: null, pendingWebContentsIds: [],
+        ...state, consentDeadlineMs: null, osDeadlineMs: null, phase: "Idle", reason: null, pendingWebContentsIds: [],
         pendingUpdateInstall: false,
       }, []];
     }

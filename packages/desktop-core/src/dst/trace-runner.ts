@@ -1,4 +1,4 @@
-import { coordinateKernel } from "../reducer/coordinate-kernel.js";
+import { dispatchKernel } from "../reducer/coordinate-kernel.js";
 import {
   createInitialKernelState,
   type KernelEffect,
@@ -48,8 +48,7 @@ export function replaySymbolicTrace(
     const input: KernelInput =
       (recorded.type === "WEBCONTENTS_UNLOAD_ACK" || recorded.type === "QUIT_STAGE_COMPLETE") &&
       !("attempt" in recorded) ? { ...recorded, attempt: state.quit.attempt } : recorded;
-    const [nextState, effects] = coordinateKernel(state, input);
-    assertKernelInvariants(state, input, nextState, effects);
+    const [nextState, effects] = dispatchKernel(state, input, assertKernelInvariants);
     state = nextState;
     prefixEffects.push(...effects);
   }
@@ -64,8 +63,7 @@ export function replaySymbolicTrace(
     for (let step = 0; step < suffixStepsPerSeed; step += 1) {
       monotonicNowMs += 100 + prng.nextInt(400);
       const input = generateAdversarialInput(prng, fuzzState, step, monotonicNowMs);
-      const [nextState, effects] = coordinateKernel(fuzzState, input);
-      assertKernelInvariants(fuzzState, input, nextState, effects);
+      const [nextState, effects] = dispatchKernel(fuzzState, input, assertKernelInvariants);
       fuzzState = nextState;
     }
   }
