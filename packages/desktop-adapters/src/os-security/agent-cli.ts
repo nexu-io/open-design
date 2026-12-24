@@ -3,7 +3,11 @@ import { constants } from "node:fs";
 import { access, readdir, realpath, stat } from "node:fs/promises";
 import { userInfo } from "node:os";
 import { delimiter, dirname, isAbsolute, join, posix, relative, sep, win32 } from "node:path";
-import { endpoint, type Agent } from "./agent-config.js";
+
+import { localWindowsPath, windowsAgentRoots } from "./agent-windows.js";
+
+export type Agent = "claude" | "codex";
+export const endpoint: string = "https://apps.open-design.ai/mcp";
 
 const windows = process.platform === "win32";
 const system = windows ? [join(process.env.SystemRoot ?? "C:\\Windows", "System32")] :
@@ -11,6 +15,7 @@ const system = windows ? [join(process.env.SystemRoot ?? "C:\\Windows", "System3
 
 async function versions(root: string, suffix: string): Promise<string[]> {
   try {
+    if (windows && (!localPath(root) || win32.relative(root, await realpath(root)))) return [];
     return (await readdir(root)).filter(v => /^v?\d+\.\d+\.\d+$/.test(v))
       .sort((a, b) => b.localeCompare(a, "en", { numeric: true })).slice(0, 12).map(v => join(root, v, suffix));
   } catch { return []; }
@@ -38,6 +43,7 @@ export interface Program {
 }
 
 function localPath(path: string): boolean {
+  if (windows) return localWindowsPath(path);
   return isAbsolute(path) && !path.startsWith("\\\\") && !/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(path) &&
     !path.split(/[\\/]/).some(part => part === "." || part === "..");
 }
@@ -48,7 +54,7 @@ async function executable(path: string, cwd: string, home: string, roots: string
   if (!localPath(target) || dirname(path) === cwd || dirname(target) === cwd ||
       (cwd !== home && cwd !== "/" && !isAbsolute(fromCwd) && !fromCwd.startsWith(".." + sep)) ||
       target.split(sep).includes(".bin") || !roots.some(root => target.startsWith(root + sep)) ||
-      windows && !script && !target.toLowerCase().endsWith(".exe")) throw Error("Not an installation");
+      windows && (script ? !/\.js$/i.test(target) : !/\.exe$/i.test(target))) throw Error("Not an installation");
   await access(target, script ? constants.R_OK : constants.X_OK);
   const info = await stat(target);
   if (!info.isFile() || !windows && ((info.mode & 0o022) || (info.uid !== 0 && info.uid !== process.getuid?.()))) throw Error("Unsafe program");
@@ -72,12 +78,21 @@ async function locateAgent(agent: Agent, home: string): Promise<Program | undefi
     join(home, "Applications/Codex.app/Contents/Resources"));
   dirs.push(...system);
   const cwd = await realpath(process.cwd());
-  const nodeDirs = [...dirs, ...windows ? [join(process.env.ProgramFiles ?? "C:\\Program Files", "nodejs"),
-    join(local, "Programs/nodejs")] : []].filter(localPath);
+  if (windows) {
+    const extra = windowsAgentRoots(home, {
+      LOCALAPPDATA: local, APPDATA: roaming, ProgramFiles: process.env.ProgramFiles,
+      NPM_CONFIG_PREFIX: process.env.NPM_CONFIG_PREFIX ?? process.env.npm_config_prefix,
+      PNPM_HOME: process.env.PNPM_HOME, NVM_HOME: process.env.NVM_HOME, FNM_DIR: process.env.FNM_DIR,
+    });
+    dirs.push(...extra.bins);
+    for (const root of extra.nvm) dirs.push(...await versions(root, ""));
+    for (const root of extra.fnm) dirs.push(...await versions(join(root, "node-versions"), "installation"));
+  }
+  const nodeDirs = [...new Set(dirs.filter(localPath))];
   const trusted = [join(home, ".local/share/claude/versions"), join(home, ".volta/tools"),
     "/opt/homebrew/Cellar", "/opt/homebrew/Caskroom", "/usr/local/Cellar", "/usr/local/Caskroom",
     ...(windows && localPath(local) ? [join(local, "Microsoft/WinGet/Packages"), join(local, "Volta/tools")] : [])];
-  for (const dir of dirs.filter(localPath)) {
+  for (const dir of nodeDirs) {
     const modules = windows ? join(dir, "node_modules") : join(dirname(dir), "lib/node_modules");
     const native = agent === "claude" ? [join(modules, "@anthropic-ai/claude-code/bin/claude.exe")] :
       codexBinaries(modules, process.platform, process.arch);

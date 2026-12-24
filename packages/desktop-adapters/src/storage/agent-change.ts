@@ -1,5 +1,5 @@
-import { claudeStatus, readConfig, saveBackup, type Agent, type Status } from "./agent-config.js";
-import { codexStatus, type Command } from "./agent-cli.js";
+import { claudeStatus, readConfig, saveBackup, type Status } from "./agent-config.js";
+import { codexStatus, type Agent, type Command } from "../os-security/agent-cli.js";
 
 type Run = (command: Command, signal: AbortSignal) => Promise<string>;
 export type Action = "add" | "login" | "remove";
