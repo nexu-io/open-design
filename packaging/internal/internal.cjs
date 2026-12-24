@@ -21,6 +21,13 @@ async function capture(win) {
     await delay(250);
     const frame = await win.webContents.capturePage().catch(() => null);
     if (!frame || frame.isEmpty()) continue;
+    // A valid PNG can still be the blank surface preceding the first paint.
+    const pixels = frame.toBitmap();
+    let contrast = 0;
+    for (let offset = 4; offset < pixels.length && contrast < 100; offset += 4) {
+      if (Math.abs(pixels[offset] - pixels[0]) > 32) contrast++;
+    }
+    if (contrast < 100) continue;
     if (win.getTitle() !== title) throw Error('Missing internal window label');
     writeFileSync('installed.png', frame.toPNG(), { flag: 'wx' });
     app.quit();
