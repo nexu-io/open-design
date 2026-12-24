@@ -1,6 +1,6 @@
 import { app, dialog, powerSaveBlocker, session, utilityProcess, type BrowserWindow, type UtilityProcess } from "electron";
-import { link, lstat, mkdtemp, rename, rm } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { link, lstat, mkdtemp, rm } from "node:fs/promises";
+import { dirname, join, parse } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fireAndLog } from "@open-design/desktop-adapters";
 import { isStudioSite } from "./studio.js";
@@ -55,20 +55,20 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
       return undefined;
     });
     if (downloads.closing || win.isDestroyed()) return;
+    const zh = app.getLocale().startsWith("zh");
     if (original) {
       if (!original.isFile()) throw new Error("Invalid destination");
-      // Save As cannot attest to the version we first observed after the dialog returned.
-      const zh = app.getLocale().startsWith("zh");
       const choice = await dialog.showMessageBox(win, {
         type: "none", defaultId: 0, cancelId: 0,
-        message: zh ? "替换此文件？" : "Replace this file?",
+        message: zh ? "文件已存在，要另存副本吗？" : "File already exists. Save a copy?",
         detail: [result.filePath, original.size + " bytes", original.mtime.toLocaleString()].join("\n"),
-        buttons: zh ? ["取消", "替换"] : ["Cancel", "Replace"],
+        buttons: zh ? ["取消", "另存副本"] : ["Cancel", "Save a copy"],
       });
       if (choice.response !== 1 || downloads.closing || win.isDestroyed()) return;
     }
     const directory = await mkdtemp(join(dirname(result.filePath), ".od-download-"));
     const path = join(directory, "part");
+    let copy: string | undefined;
     const blocker = powerSaveBlocker.start("prevent-app-suspension");
     try {
       if (downloads.closing || win.isDestroyed()) return;
@@ -81,19 +81,29 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
         child.once("spawn", () => child.postMessage({ url, path }));
       });
       if (code !== 0) throw new Error("Transfer failed");
-      // Publish only a complete file and never overwrite a concurrently created destination.
-      if (downloads.closing) return;
-      if (!original) {
-        await link(path, result.filePath);
-      } else {
-        const current = await lstat(result.filePath, { bigint: true });
-        if (!current.isFile() || current.dev !== original.dev || current.ino !== original.ino ||
-            current.ctimeNs !== original.ctimeNs) throw new Error("Destination changed");
-        await rename(path, result.filePath);
+      // Link is exclusive even if another editor saves immediately before publication.
+      const { dir, name, ext } = parse(result.filePath);
+      for (let index = original ? 1 : 0; index <= 999; index++) {
+        if (downloads.closing || win.isDestroyed()) return;
+        const destination = index ? join(dir, `${name} (${index})${ext}`) : result.filePath;
+        try {
+          await link(path, destination);
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code === "EEXIST" && index < 999) continue;
+          throw error;
+        }
+        if (index) copy = destination;
+        break;
       }
     } finally {
       powerSaveBlocker.stop(blocker);
       await rm(directory, { recursive: true, force: true });
+    }
+    if (copy && !downloads.closing && !win.isDestroyed()) {
+      await dialog.showMessageBox(win, {
+        type: "none", message: zh ? "已保留原文件。副本已保存到" : "Original kept. Copy saved to",
+        detail: copy, buttons: [zh ? "好" : "OK"],
+      });
     }
   }
   return downloads;

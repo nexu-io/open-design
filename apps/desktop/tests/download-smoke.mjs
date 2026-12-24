@@ -15,11 +15,17 @@ export async function overwriteSmoke(root, localUrl) {
   try {
     const downloads = attachDownloads({ webContents: view, isDestroyed: () => false }, ["https://assets.open-design.ai"]);
     for (const mode of ["new", "just-created", "existing", "changed", "during"]) {
-      const target = join(folder, mode);
+      const target = join(folder, mode + ".txt");
+      const firstCopy = join(folder, mode + " (1).txt");
+      const notices = [];
       if (mode === "existing" || mode === "changed") writeFileSync(target, "old");
       let prompts = 0, errors = 0, starts = 0;
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: target });
       dialog.showMessageBox = async (_, options) => {
+        if (options.buttons.length === 1) {
+          notices.push(options.detail);
+          return { response: 0 };
+        }
         assert.ok(options.detail.includes(target));
         assert.equal(options.defaultId, 0);
         prompts++;
@@ -28,6 +34,7 @@ export async function overwriteSmoke(root, localUrl) {
       dialog.showErrorBox = () => { errors++; };
       utilityProcess.fork = (...args) => {
         starts++;
+        if (mode === "existing") writeFileSync(firstCopy, "other copy");
         if (mode === "changed" || mode === "during") writeFileSync(target, "concurrent");
         const child = fork(...args);
         const post = child.postMessage.bind(child);
@@ -41,8 +48,14 @@ export async function overwriteSmoke(root, localUrl) {
       await downloads.pending;
       assert.equal(starts, mode === "just-created" ? 0 : 1, mode);
       assert.equal(prompts, ["new", "during"].includes(mode) ? 0 : 1, mode);
-      assert.equal(errors, ["changed", "during"].includes(mode) ? 1 : 0, mode);
-      assert.equal(readFileSync(target, "utf8"), ["new", "existing"].includes(mode) ? "test download" : "concurrent");
+      assert.equal(errors, 0, mode);
+      assert.equal(readFileSync(target, "utf8"), mode === "new" ? "test download" : mode === "existing" ? "old" : "concurrent");
+      if (mode === "existing") assert.equal(readFileSync(firstCopy, "utf8"), "other copy");
+      if (["existing", "changed", "during"].includes(mode)) {
+        const copy = mode === "existing" ? join(folder, mode + " (2).txt") : firstCopy;
+        assert.deepEqual(notices, [copy]);
+        assert.equal(readFileSync(copy, "utf8"), "test download");
+      } else assert.deepEqual(notices, []);
       assert.ok(!readdirSync(folder).some(name => name.startsWith(".od-download-")));
       console.log("PASS download", mode);
     }

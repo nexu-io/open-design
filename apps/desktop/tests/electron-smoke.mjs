@@ -117,6 +117,7 @@ app.once("browser-window-created", (_, win) => {
       console.log("PASS cancel then discard unsaved changes");
       return;
     }
+    dialog.showMessageBoxSync = () => 1;
     win.close();
   })().catch(error => { console.error(error); app.exit(1); });
 });

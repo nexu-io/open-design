@@ -42,6 +42,7 @@ app.whenReady().then(async () => {
   view.executeJavaScriptInIsolatedWorld = execute;
   await view.executeJavaScript("window.onbeforeunload = null");
   const closed = once(win, "closed");
+  dialog.showMessageBoxSync = () => 1;
   win.close();
   await closed;
   assert.equal(approvals, 1);

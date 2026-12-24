@@ -27,20 +27,32 @@ export function guardClose(win: BrowserWindow, runtime: DesktopShellRuntime, onC
     const { attempt } = runtime.getState().quit;
     pending = true;
     let settled = false;
-    function finish(allow: boolean): void {
+    function finish(discard: boolean): void {
       if (settled) return;
       settled = true;
       pending = false;
       clearTimeout(timer);
       view.off("did-start-navigation", cancel);
       view.off("render-process-gone", cancel);
-      if (runtime.getState().quit.phase !== "BeforeUnload") return;
-      const ack = { type: "WEBCONTENTS_UNLOAD_ACK" as const, attempt, webContentsId, vetoed: !allow, monotonicNowMs: now() };
-      const effects = runtime.dispatch(ack);
-      if (runtime.getState().quit.phase === "BeforeUnload") {
-        runtime.dispatch({ type: "BEFOREUNLOAD_TIMEOUT", attempt, monotonicNowMs: now() });
-      } else if (allow && runtime.getState().quit.phase === "FlushDrafts" && !win.isDestroyed()) {
-        onConsent(flushDeadline(effects, ack.monotonicNowMs));
+      const quit = runtime.getState().quit;
+      if (quit.phase !== "BeforeUnload" || quit.attempt !== attempt || win.isDestroyed()) return;
+      const started = now();
+      let effects = runtime.dispatch({
+        type: "WEBCONTENTS_UNLOAD_ACK", attempt, webContentsId, vetoed: !discard, monotonicNowMs: started,
+      });
+      if (!discard) return;
+      // The renderer deadline cannot expire a human decision. Retire the old
+      // attempt and start a fresh flush only after explicit discard.
+      if (runtime.getState().quit.phase === "BeforeUnload" &&
+          quit.consentDeadlineMs !== null && started >= quit.consentDeadlineMs) {
+        runtime.dispatch({ type: "BEFOREUNLOAD_TIMEOUT", attempt, monotonicNowMs: started });
+        if (runtime.getState().quit.phase !== "Idle") return;
+        effects = runtime.dispatch({
+          type: "QUIT_REQUESTED", reason: "user-quit", webContentsIds: [], monotonicNowMs: started,
+        });
+      }
+      if (runtime.getState().quit.phase === "FlushDrafts") {
+        onConsent(flushDeadline(effects, started));
         win.destroy();
       }
     }
@@ -49,16 +61,21 @@ export function guardClose(win: BrowserWindow, runtime: DesktopShellRuntime, onC
     view.once("did-start-navigation", cancel);
     view.once("render-process-gone", cancel);
     async function decide(): Promise<void> {
-      if (view.isLoadingMainFrame() || view.isCrashed()) return cancel();
-      const allowed: unknown = await view.executeJavaScriptInIsolatedWorld(999, [{ code: query }]);
-      if (settled || win.isDestroyed() || typeof allowed !== "boolean") return cancel();
-      if (allowed && view.mainFrame.frames.length === 0) return finish(true);
-      // A child frame can have its own unsaved changes. Require explicit consent.
+      // Synthetic events cannot prove consent (trusted-only handlers and child
+      // frames may ignore them). Only the user's discard choice can authorize close.
+      let vetoed = false;
+      if (!view.isLoadingMainFrame() && !view.isCrashed()) {
+        const allowed: unknown = await view.executeJavaScriptInIsolatedWorld(999, [{ code: query }]);
+        if (settled || win.isDestroyed() || typeof allowed !== "boolean") return cancel();
+        vetoed = !allowed;
+      }
       clearTimeout(timer);
       const zh = app.getLocale().startsWith("zh");
       const choice = dialog.showMessageBoxSync(win, {
         type: "none", defaultId: 0, cancelId: 0,
-        message: zh ? "可能有未保存的更改。仍要关闭吗？" : "Close and discard any unsaved changes?",
+        message: vetoed
+          ? (zh ? "页面有未保存的更改。仍要关闭吗？" : "Discard the page’s unsaved changes?")
+          : zh ? "可能有未保存的更改。仍要关闭吗？" : "Close and discard any unsaved changes?",
         buttons: zh ? ["取消", "放弃更改并关闭"] : ["Cancel", "Discard and close"],
       });
       finish(choice === 1);
