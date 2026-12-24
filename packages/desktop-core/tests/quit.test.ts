@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import { it } from "node:test";
+import {
+  checkKernelInvariants, coordinateKernel, createInitialKernelState, type KernelInput,
+} from "@open-design/desktop-core";
+
+const request = {
+  type: "QUIT_REQUESTED", reason: "auto-update", webContentsIds: [1], monotonicNowMs: 1,
+} as const;
+const ack = {
+  type: "WEBCONTENTS_UNLOAD_ACK", webContentsId: 1, vetoed: false, monotonicNowMs: 2,
+} as const;
+
+it("keeps the install decision through duplicate quits and late vetoes", () => {
+  let state = createInitialKernelState();
+  const duplicate = { ...request, reason: "user-quit" } as const;
+  const inputs: KernelInput[] = [
+    request, ack,
+    { type: "QUIT_STAGE_COMPLETE", stage: "flush-drafts", monotonicNowMs: 3 },
+    { type: "QUIT_STAGE_COMPLETE", stage: "drain-io", monotonicNowMs: 4 },
+  ];
+  for (const input of inputs) {
+    [state] = coordinateKernel(state, input);
+    const [next, effects] = coordinateKernel(state, duplicate);
+    assert.deepEqual(next.quit, state.quit);
+    assert.deepEqual(effects, []);
+  }
+  assert.equal(state.quit.phase, "StopProcesses");
+  const broken = { ...state, quit: { ...state.quit, phase: "BeforeUnload" as const, pendingUpdateInstall: false } };
+  assert.equal(checkKernelInvariants(state, duplicate, broken, [])[0]?.code, "INV_1_QUIT_REENTERED");
+  [state] = coordinateKernel(state, { ...ack, vetoed: true });
+  const finish = { type: "QUIT_STAGE_COMPLETE", stage: "stop-processes", monotonicNowMs: 5 } as const;
+  const [done, effects] = coordinateKernel(state, finish);
+  assert.deepEqual(effects, [{ type: "QUIT_AND_INSTALL", installUpdate: true, ordering: "serial" }]);
+  assert.deepEqual(coordinateKernel(done, finish), [done, []]);
+});

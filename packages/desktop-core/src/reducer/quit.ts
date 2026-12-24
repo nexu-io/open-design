@@ -7,7 +7,12 @@ export function reduceQuitSlice(
 ): SliceResult<QuitState> {
   switch (input.type) {
     case "QUIT_REQUESTED": {
-      if (state.phase === "Terminated") return [state, []];
+      // Only an OS shutdown can preempt the cancellable prompt. Once flushing,
+      // never restart a stage or replace the accepted install decision.
+      if (state.phase !== "Idle" &&
+          !(state.phase === "BeforeUnload" && input.reason === "os-session-end")) {
+        return [state, []];
+      }
       const pendingUpdateInstall = input.reason === "auto-update";
 
       if (input.reason === "os-session-end" || input.webContentsIds.length === 0) {

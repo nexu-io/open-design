@@ -38,6 +38,25 @@ export function checkKernelInvariants(
     }
   }
 
+  if (input.type === "QUIT_REQUESTED" && prev.quit.phase !== "Idle" &&
+      !(prev.quit.phase === "BeforeUnload" && input.reason === "os-session-end") &&
+      (next.quit.phase !== prev.quit.phase || next.quit.reason !== prev.quit.reason ||
+       next.quit.pendingUpdateInstall !== prev.quit.pendingUpdateInstall || effects.length > 0)) {
+    violations.push({
+      code: "INV_1_QUIT_REENTERED",
+      message: "Repeated quit changed the active shutdown or repeated its effects",
+    });
+  }
+  if (prev.quit.phase === "StopProcesses" && input.type === "QUIT_STAGE_COMPLETE" &&
+      input.stage === "stop-processes" &&
+      (next.quit.phase !== "Terminated" || effects.length !== 1 ||
+       effects[0]?.type !== "QUIT_AND_INSTALL" || effects[0].installUpdate !== prev.quit.pendingUpdateInstall)) {
+    violations.push({
+      code: "INV_1_INSTALL_DECISION_LOST",
+      message: "Final shutdown must honor the accepted install decision exactly once",
+    });
+  }
+
   // INV-2: Zero cross-account visibility & no new account-scoped work started during Draining.
   if (
     input.type === "OUTBOX_EVENT" &&
