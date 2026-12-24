@@ -234,7 +234,7 @@ test('both environments require independent reviewers and only the exact branch'
 
 const source = file => readFileSync(new URL(file, import.meta.url), 'utf8');
 
-test('signed About panel and window banner share the Beta notice', t => {
+test('signed builds show the Beta notice only in About', t => {
   const cwd = temp(t);
   const app = join(cwd, 'out/rehearsal/installer/payload',
     process.platform === 'darwin' ? 'OpenDesign.app/Contents/Resources' : 'resources', 'app');
@@ -245,7 +245,7 @@ test('signed About panel and window banner share the Beta notice', t => {
   const entry = readFileSync(file, 'utf8');
   assert.ok(entry.includes("const notice = '测试版 · Beta';"));
   assert.match(entry, /app\.setAboutPanelOptions\(\{[^}]*copyright: notice/);
-  assert.ok(entry.includes("JSON.stringify(displayName + ' · ' + notice)"));
+  assert.doesNotMatch(entry, /insertCSS|body::before/);
   assert.doesNotMatch(entry, /Signing rehearsal|未签名|unsigned/i);
 });
 

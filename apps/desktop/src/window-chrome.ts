@@ -1,15 +1,14 @@
 import type { BrowserWindow, BrowserWindowConstructorOptions } from "electron";
 import { setTimeout as delay } from "node:timers/promises";
 
-const bannerHeight = 34;
 const rowHeight = 44;
 
-export function windowChromeOptions(platform: NodeJS.Platform, banner: boolean): BrowserWindowConstructorOptions {
+export function windowChromeOptions(platform: NodeJS.Platform): BrowserWindowConstructorOptions {
   if (platform !== "darwin") return {};
   return {
     titleBarStyle: "hiddenInset",
     minWidth: 720,
-    trafficLightPosition: { x: 16, y: ((banner ? bannerHeight : rowHeight) - 14) / 2 },
+    trafficLightPosition: { x: 16, y: (rowHeight - 14) / 2 },
   };
 }
 
@@ -30,54 +29,64 @@ const controls = `:is(a, button, input, textarea, select, summary, [contentedita
 const noDrag = `
   ${controls}, ${controls}::before, ${controls}::after { -webkit-app-region: no-drag !important; }`;
 
-// The internal label is a pointer-transparent body::before. Our drag box
-// occupies its own row, never the promotion or the pinned filters below it.
-function reserveTop(scope: string, height: number, fullscreen = false): string {
+// Reserve a separate drag strip when no safe navigation spacer is available.
+function reserveTop(scope: string): string {
   return `
-    ${scope} { --om-desktop-safe-top: ${height}px !important; }
-    ${fullscreen ? "" : `${scope}::before {
+    ${scope} { --om-desktop-safe-top: ${rowHeight}px !important; }
+    ${scope}::before {
       content: "" !important; position: fixed !important; inset: 0 0 auto !important;
-      height: ${height}px !important; z-index: 2147483646 !important;
+      height: ${rowHeight}px !important; z-index: 2147483646 !important;
       pointer-events: auto !important; -webkit-app-region: drag !important;
-    }`}
+    }
     ${scope} body {
-      box-sizing: border-box !important; padding-top: ${height}px !important;
+      box-sizing: border-box !important; padding-top: ${rowHeight}px !important;
     }
     ${scope} :is(${details}) {
-      top: ${height}px !important; height: calc(100dvh - ${height}px) !important;
+      top: ${rowHeight}px !important; height: calc(100dvh - ${rowHeight}px) !important;
     }
     ${scope} #root, ${scope} .om-application {
-      height: calc(100dvh - ${height}px) !important; min-height: 0 !important;
+      height: calc(100dvh - ${rowHeight}px) !important; min-height: 0 !important;
     }`;
 }
 
-export function buildDesktopChromeCss(banner: boolean, fullscreen: boolean): string {
-  if (banner) return noDrag + reserveTop("html", bannerHeight, fullscreen) + `
-    body::before {
-      box-sizing: border-box !important; height: ${bannerHeight}px !important;
-      padding-inline: ${fullscreen ? 0 : 84}px !important; white-space: nowrap !important;
-      overflow: hidden !important; text-overflow: ellipsis !important;
-    }`;
+export function buildDesktopChromeCss(fullscreen: boolean): string {
   if (fullscreen) return noDrag;
 
-  // A transparent navigation overlay passes clicks through to pinned filters.
-  // Only use a flex spacer on a normal row. Portals and unknown layouts get
-  // their own top strip, including when mounted after navigation.
-  const expanded = `:has(${row} ${sidebar} .om-app-brand):has(${row} ${stage})`;
+  // Both controls sit inside display:contents tooltip wrappers. Require
+  // the known layout before promoting them into the header grid.
+  const actions = ".om-app-sidebar-head-actions";
+  const search = ".om-workspace-search-trigger";
+  const toggle = "button[data-slot=icon-button]";
+  const expanded = `:has(${row} ${sidebar} > .om-app-brand + ${actions} ${search})` +
+    `:has(${row} ${actions} ${toggle}):has(${row} ${stage})`;
   const compact = `:has(${row} ${collapsed} .om-app-collapsed-bar-left)`;
   const overlay = `:has(${details}, ${portals}, [data-stage-filters][data-stage-pinned],
     ${collapsed}[data-variant=overlay])`;
-  const fallback = `html:is(${overlay}, :not(${compact}):not(${expanded}))`;
+  // Pinned filters only overlay the stage. The sidebar still has room for
+  // native controls, so scrolling must not add a third row or shift the menu.
+  const twoRows = `${expanded}:not(:has(${notice}, ${details}, ${portals})):not(${compact})`;
+  const fallback = `html:is(${overlay}, :not(${compact}):not(${expanded})):not(${twoRows})`;
   const normal = `html:not(${overlay})`;
   const inset = `${normal}:not(:has(${notice}))`;
-  return noDrag + reserveTop(fallback, rowHeight) + `
-    ${normal} ${notice}, ${inset}${compact} ${row} ${collapsed},
-    ${inset}${expanded} ${row} ${sidebar} {
+  return noDrag + reserveTop(fallback) + `
+    ${normal} ${notice}, ${inset}${compact} ${row} ${collapsed} {
       padding-left: 84px !important;
     }
-    /* The stock 232px rail cannot fit the full wordmark and both controls. */
-    ${inset}${expanded} ${row} .om-app-sidebar-slot {
-      --om-app-sidebar-width: 306px !important;
+    html${twoRows} ${row} ${sidebar} {
+      display: grid !important; height: ${2 * rowHeight}px !important;
+      grid-template: repeat(2, ${rowHeight}px) / max-content 1fr 28px !important;
+      gap: 0 !important; align-items: center !important;
+      & > ${actions} { display: contents !important; }
+      & > ${actions} ${toggle} { grid-area: 1 / 3 !important; }
+      & > .om-app-brand { grid-area: 2 / 1 !important; }
+      & > ${actions} ${search} { grid-area: 2 / 3 !important; }
+      /* Only the two unoccupied grid cells can start window drags. */
+      &::before, &::after {
+        content: "" !important; height: 100% !important;
+        -webkit-app-region: drag !important;
+      }
+      &::before { grid-area: 1 / 1 / 2 / 3 !important; }
+      &::after { grid-area: 2 / 2 !important; }
     }
     ${normal}${compact} ${row} .om-app-collapsed-bar-left { order: -1 !important; }
     ${normal}${compact} ${row} ${collapsed}::before,
@@ -87,7 +96,7 @@ export function buildDesktopChromeCss(banner: boolean, fullscreen: boolean): str
     }`;
 }
 
-export function attachWindowChrome(win: BrowserWindow, platform: NodeJS.Platform, banner: boolean): void {
+export function attachWindowChrome(win: BrowserWindow, platform: NodeJS.Platform): void {
   if (platform !== "darwin") return;
   win.on("page-title-updated", event => event.preventDefault());
   const view = win.webContents;
@@ -95,7 +104,7 @@ export function attachWindowChrome(win: BrowserWindow, platform: NodeJS.Platform
   let generation = 0;
   let key: string | undefined;
   async function apply(current: number): Promise<void> {
-    const css = buildDesktopChromeCss(banner, fullscreen);
+    const css = buildDesktopChromeCss(fullscreen);
     const next = await view.insertCSS(css, { cssOrigin: "user" });
     if (view.isDestroyed()) return;
     const stale = current !== generation;

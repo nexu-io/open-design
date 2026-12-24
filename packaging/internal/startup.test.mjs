@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -44,10 +45,10 @@ test('installed entry resolves only after the shell finishes pre-ready setup', a
   app.ready();
   assert.equal(app.name, 'OpenDesign');
   assert.equal(app.about.applicationName, 'OpenDesign');
-  assert.match(app.about.copyright, /测试版/);
+  assert.match(app.about.copyright, /测试版、未签名/);
   if (process.platform === 'win32') {
     let icon;
-    const win = { setIcon(path) { icon = path; }, setTitle() {}, on() {}, webContents: { insertCSS() {}, on() {} } };
+    const win = { setIcon(path) { icon = path; }, setTitle() {}, on() {}, webContents: { on() {} } };
     const previous = process.resourcesPath;
     try {
       process.resourcesPath = root;
@@ -55,30 +56,64 @@ test('installed entry resolves only after the shell finishes pre-ready setup', a
       assert.equal(icon, join(root, 'icon.png'));
     } finally { process.resourcesPath = previous; }
   }
-  // Only the hosted sign-in child should skip the packaged title and banner.
-  for (const child of [false, true]) {
-    const events = {};
-    let labels = 0;
-    let title;
-    const win = {
-      getParentWindow: () => child ? {} : null,
-      setIcon() {}, setTitle(value) { title = value; }, on() {}, isDestroyed: () => false,
-      webContents: {
-        on(event, callback) { events[event] = callback; },
-        getURL: () => child ? 'https://open-design.ai/cloud/login' : 'https://open-design.ai/studio/',
-        session: { isPersistent: () => !child }, isDestroyed: () => false,
-        async insertCSS() { labels++; },
-      },
-    };
-    app['browser-window-created']({}, win);
-    win.setTitle('open-design.ai — OpenDesign');
-    events['did-finish-load']();
-    assert.equal(labels, child ? 0 : 1);
-    assert.equal(title, child ? 'open-design.ai — OpenDesign' : 'OpenDesign');
-  }
+  // The shell owns the initial title. The login window can still set its
+  // own domain title without a second packaged load handler overwriting it.
+  const events = {};
+  const win = {
+    setIcon() {}, setTitle(value) { this.title = value; },
+    on(event, callback) { events[event] = callback; },
+    webContents: { on() { assert.fail('Unexpected packaged page handler'); } },
+  };
+  app['browser-window-created']({}, win);
+  assert.equal(win.title, 'OpenDesign');
+  let prevented = false;
+  events['page-title-updated']({ preventDefault() { prevented = true; } });
+  assert.ok(prevented);
+  win.setTitle('open-design.ai — OpenDesign');
+  assert.equal(win.title, 'open-design.ai — OpenDesign');
   const order = [...app.paths];
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(order, ['userData', 'sessionData']);
+
+  // Load the staged entry in smoke mode with an isolated cwd. Exercise the
+  // real profile and partition checks before accepting either screenshot.
+  const guest = '12345678-abcd-4321-8765-123456789abc';
+  const profile = join(dir, 'smoke-profile', 'unified-v1');
+  const partition = join(profile, 'profile', 'Partitions', 'studio-v2-guest-' + guest);
+  mkdirSync(partition, { recursive: true });
+  const metadata = join(profile, 'studio-profiles.json');
+  const run = (args = []) => execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import { app } from 'electron';
+    app.disableHardwareAcceleration = () => {};
+    app.quit = () => console.log('captured');
+    app.exit = code => console.log('exit ' + code);
+    process.resourcesPath = process.cwd();
+    await import('./internal.mjs');
+    const events = {};
+    const win = {
+      setIcon() {}, setTitle(value) { this.title = value; }, getTitle() { return this.title; }, on() {},
+      webContents: {
+        on(event, fn) { events[event] = fn; },
+        getURL: () => 'data:text/html,offline',
+        session: { storagePath: process.argv.includes('--wrong-partition') ? process.cwd() : ${JSON.stringify(partition)} },
+        capturePage: async () => ({
+          isEmpty: () => false,
+          toBitmap: () => Buffer.concat([Buffer.alloc(4), Buffer.alloc(400, 255)]),
+          toPNG: () => Buffer.from('frame'),
+        }),
+      },
+    };
+    app['browser-window-created']({}, win);
+    await events['did-finish-load']();
+  `, '--', '--internal-install-smoke', ...args], { cwd: dir, encoding: 'utf8', stdio: 'pipe' }).trim();
+  const store = owner => writeFileSync(metadata, JSON.stringify({ data: { guest, owner, active: null } }));
+  store('not-a-guest');
+  assert.equal(run(), 'exit 1');
+  store(null);
+  assert.equal(run(['--wrong-partition']), 'exit 1');
+  assert.equal(run(), 'captured');
+  assert.equal(run(['--smoke-restart']), 'captured');
+  for (const file of ['installed.png', 'restart.png']) assert.equal(readFileSync(join(dir, file), 'utf8'), 'frame');
 });
 
 test("opens the staged contract and exports a real read-only project outside the source", async t => {

@@ -4,7 +4,7 @@ import { setImmediate, setTimeout as delay } from "node:timers/promises";
 import { it } from "node:test";
 import { attachWindowChrome, buildDesktopChromeCss, windowChromeOptions } from "../dist/window-chrome.js";
 
-function fixture(platform = "darwin", banner = false) {
+function fixture(platform = "darwin") {
   const sheets = new Map<string, string>();
   let count = 0;
   const webContents = Object.assign(new EventEmitter(), {
@@ -18,7 +18,7 @@ function fixture(platform = "darwin", banner = false) {
     async removeInsertedCSS(key: string) { sheets.delete(key); },
   });
   const win = Object.assign(new EventEmitter(), { webContents, isFullScreen: () => false });
-  attachWindowChrome(win, platform, banner);
+  attachWindowChrome(win, platform);
   async function navigate() {
     sheets.clear();
     webContents.emit("did-navigate");
@@ -30,25 +30,17 @@ function fixture(platform = "darwin", banner = false) {
   return { win, sheets, navigate };
 }
 
-it("centers native controls in the 34px label or 44px Studio row", () => {
-  assert.deepEqual(windowChromeOptions("darwin", true), {
-    titleBarStyle: "hiddenInset", minWidth: 720, trafficLightPosition: { x: 16, y: 10 },
+it("centers native controls in the 44px Studio row without a packaged banner", () => {
+  assert.deepEqual(windowChromeOptions("darwin"), {
+    titleBarStyle: "hiddenInset", minWidth: 720, trafficLightPosition: { x: 16, y: 15 },
   });
-  assert.equal(windowChromeOptions("darwin", false).trafficLightPosition.y, 15);
-});
-
-it("reserves an independent drag box below the pointer-transparent internal label", () => {
-  const css = buildDesktopChromeCss(true, false);
-  assert.match(css, /html::before[^}]*height: 34px[^}]*pointer-events: auto[^}]*app-region: drag/);
-  assert.match(css, /padding-top: 34px/);
-  assert.match(css, /body::before[^}]*height: 34px[^}]*padding-inline: 84px[^}]*white-space: nowrap/);
-  assert.match(css, /--om-desktop-safe-top: 34px/);
-  assert.doesNotMatch(css, /padding-left|background:|color:/);
-  assert.match(buildDesktopChromeCss(true, true), /padding-inline: 0px/);
+  for (const fullscreen of [false, true]) {
+    assert.doesNotMatch(buildDesktopChromeCss(fullscreen), /body::before|34px/);
+  }
 });
 
 it("keeps a safe draggable strip until Studio mounts a recognized top row", () => {
-  const css = buildDesktopChromeCss(false, false);
+  const css = buildDesktopChromeCss(false);
   assert.match(css, /html:is\(:has\([^{}]+::before[^}]+height: 44px[^}]+app-region: drag/);
   assert.match(css, /padding-top: 44px/);
   for (const selector of [".om-app-brand", ".om-stage-top-right-bar", ".om-app-collapsed-bar", "[data-bf-top-banner]"]) {
@@ -66,12 +58,12 @@ it("reapplies on reload and navigation and restores insets after fullscreen", as
   assert.deepEqual([...sheets.keys()], ["3"]);
   win.emit("enter-full-screen");
   await setImmediate();
-  assert.deepEqual([...sheets.values()], [buildDesktopChromeCss(false, true)]);
+  assert.deepEqual([...sheets.values()], [buildDesktopChromeCss(true)]);
   await navigate();
   assert.doesNotMatch([...sheets.values()][0], /padding-left|padding-top/);
   win.emit("leave-full-screen");
   await setImmediate();
-  assert.deepEqual([...sheets.values()], [buildDesktopChromeCss(false, false)]);
+  assert.deepEqual([...sheets.values()], [buildDesktopChromeCss(false)]);
   assert.match([...sheets.values()][0], /padding-left: 84px/);
 });
 
@@ -81,12 +73,12 @@ it("drops stale insertions across rapid fullscreen changes", async () => {
   win.emit("enter-full-screen");
   win.emit("leave-full-screen");
   await setImmediate();
-  assert.deepEqual([...sheets.values()], [buildDesktopChromeCss(false, false)]);
+  assert.deepEqual([...sheets.values()], [buildDesktopChromeCss(false)]);
 });
 
 it("leaves Windows native chrome and content alone", async () => {
-  assert.deepEqual(windowChromeOptions("win32", true), {});
-  const { win, sheets, navigate } = fixture("win32", true);
+  assert.deepEqual(windowChromeOptions("win32"), {});
+  const { win, sheets, navigate } = fixture("win32");
   await navigate();
   win.emit("enter-full-screen");
   await setImmediate();
@@ -94,18 +86,15 @@ it("leaves Windows native chrome and content alone", async () => {
 });
 
 it("only marks shell-owned boxes draggable and excludes pinned filters and expanded hit areas", () => {
-  for (const banner of [true, false]) {
-    const css = buildDesktopChromeCss(banner, false);
-    const drag = css.split("}").filter(rule => rule.includes("app-region: drag"));
-    assert.equal(drag.length, banner ? 1 : 2);
-    for (const rule of drag) {
-      assert.match(rule, /::before\s*\{\s*content: ""/);
-      assert.doesNotMatch(rule, /data-bf-top-banner\]::before/);
-    }
-    assert.match(css, /\[data-bf-top-banner\] \*[^{}]+::after[^{}]*\{[^}]*app-region: no-drag/);
-    assert.doesNotMatch(buildDesktopChromeCss(banner, true), /app-region: drag/);
+  const css = buildDesktopChromeCss(false);
+  const drag = css.split("}").filter(rule => rule.includes("app-region: drag"));
+  assert.equal(drag.length, 3);
+  for (const rule of drag) {
+    assert.match(rule, /::(?:before|after)\s*\{\s*content: ""/);
+    assert.doesNotMatch(rule, /data-bf-top-banner\]::before/);
   }
-  const css = buildDesktopChromeCss(false, false);
+  assert.match(css, /\[data-bf-top-banner\] \*[^{}]+::after[^{}]*\{[^}]*app-region: no-drag/);
+  assert.doesNotMatch(buildDesktopChromeCss(true), /app-region: drag/);
   assert.match(css, /html:not\(:has\([^{}]*\[data-stage-filters\]\[data-stage-pinned\][^{}]*\.om-stage-top-right-bar::before/);
   assert.match(css, /\.om-app-collapsed-bar::before,[^{]+\{[^}]*flex: 1 1 0/);
 });
@@ -178,5 +167,19 @@ it("keeps the current sheet when a late frame returns an invalid cleanup key", a
   win.emit("enter-full-screen");
   await setImmediate();
   assert.deepEqual(cleanup, ["disposed", "2"]);
-  assert.deepEqual([...sheets.values()], [buildDesktopChromeCss(false, true)]);
+  assert.deepEqual([...sheets.values()], [buildDesktopChromeCss(true)]);
+});
+
+it("keeps the native sidebar width and puts collapse above the brand and search", () => {
+  const css = buildDesktopChromeCss(false);
+  assert.doesNotMatch(css, /--om-app-sidebar-width|306px/);
+  assert.match(css, /:not\(:has\(\.om-app-shell > \[data-bf-top-banner\][^{]*\.om-app-sidebar-head \{\s*display: grid/);
+  assert.match(css, /height: 88px[^}]*repeat\(2, 44px\)/);
+  assert.match(css, /button\[data-slot=icon-button\] \{ grid-area: 1 \/ 3/);
+  assert.match(css, /\.om-app-brand \{ grid-area: 2 \/ 1/);
+  assert.match(css, /\.om-workspace-search-trigger \{ grid-area: 2 \/ 3/);
+  assert.match(css, /&::before, &::after \{[^}]*app-region: drag/);
+  assert.match(css, /&::before \{ grid-area: 1 \/ 1 \/ 2 \/ 3/);
+  assert.match(css, /&::after \{ grid-area: 2 \/ 2/);
+  assert.doesNotMatch(buildDesktopChromeCss(true), /grid-area|display: contents/);
 });
