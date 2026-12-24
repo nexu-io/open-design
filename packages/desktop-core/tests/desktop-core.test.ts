@@ -38,6 +38,17 @@ describe("@open-design/desktop-core", () => {
     const summary = runSeededDst(5_000, 24, 1);
     assert.equal(summary.seedsRun, 5_000);
     assert.equal(summary.totalTransitions, 120_000);
+    // Switching is reserved. The session reducer currently goes from Draining to Hydrating.
+    for (const phase of [
+      "EXECUTING", "VERIFIED_ON_DISK", "UPLOADING", "COMMITTING", "FINALIZING",
+      "BINDING", "SUCCEEDED", "NEEDS_RESOLUTION", "INTERRUPTED_RETRYABLE",
+      "Idle", "BeforeUnload", "FlushDrafts", "DrainIo", "StopProcesses", "Terminated",
+      "SignedOut", "Hydrating", "Active", "OfflineReadOnly", "Draining",
+      "BEFOREUNLOAD_TIMEOUT", "QUIT_FLUSH_FAILED",
+    ]) {
+      const hits = summary.seedsReaching[phase] ?? 0;
+      assert.ok(hits >= 100, `${phase} reached by only ${hits} seeds`);
+    }
     assert.ok(summary.durationMs < 5_000, `DST exceeded 5s budget: ${String(summary.durationMs)}ms`);
   });
 

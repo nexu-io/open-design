@@ -4,6 +4,7 @@ import {
   type KernelEffect,
   type KernelInput,
   type KernelState,
+  type OutboxTransition,
 } from "../reducer/types.js";
 import { assertKernelInvariants } from "./invariants.js";
 
@@ -12,9 +13,11 @@ import { assertKernelInvariants } from "./invariants.js";
  */
 export class SeededPrng {
   private state: bigint;
+  public readonly scenario: number;
 
   public constructor(seed: bigint | number) {
     this.state = BigInt.asUintN(64, BigInt(seed));
+    this.scenario = Number(this.state % 12n);
   }
 
   public nextUint32(): number {
@@ -39,12 +42,66 @@ const ACCOUNTS = ["acc_1", "acc_2"] as const;
 const OUTBOX_IDS = ["ob_1", "ob_2"] as const;
 const DEEPLINKS = ["od://studio/project/p_1", "od://auth/callback?state=s1", "openmotion://open/m_1"] as const;
 
+// Half the seeds retain unrestricted fuzzing. The others build a reachable
+// prefix before returning to adversarial traffic, including stale callbacks.
+function guidedInput(
+  prng: SeededPrng, state: Readonly<KernelState>, step: number, monotonicNowMs: number,
+): KernelInput | undefined {
+  const scenario = prng.scenario;
+  if (scenario >= 6) return;
+  if (scenario < 3) {
+    const accountId = ACCOUNTS[scenario % 2]!;
+    if (step === 0) return { type: "ACCOUNT_SWITCH", targetAccountId: accountId, monotonicNowMs };
+    if (step === 1) return { type: "SESSION_HYDRATED", monotonicNowMs };
+    const outboxId = OUTBOX_IDS[scenario % 2]!;
+    const phase = state.outbox.entries[outboxId]?.phase;
+    let event: OutboxTransition;
+    switch (phase) {
+      case undefined:
+        event = { kind: "START", accountId, bindRequestId: "req_seed", expectedRevision: "rev_1" };
+        break;
+      case "EXECUTING":
+        event = scenario === 2 ? { kind: "SIMULATED_KILL_9" } : { kind: "VERIFIED_ON_DISK" };
+        break;
+      case "INTERRUPTED_RETRYABLE": event = { kind: "VERIFIED_ON_DISK" }; break;
+      case "VERIFIED_ON_DISK": event = { kind: "UPLOAD_INIT", uploadId: "upl_seed" }; break;
+      case "UPLOADING": event = { kind: "UPLOAD_COMMIT_STARTED" }; break;
+      case "COMMITTING": event = { kind: "UPLOAD_COMMIT_202" }; break;
+      case "FINALIZING": event = { kind: "FINALIZED" }; break;
+      case "BINDING": event = scenario === 1 ? { kind: "BIND_409_CONFLICT" } : { kind: "BIND_OK" }; break;
+      default: return;
+    }
+    return { type: "OUTBOX_EVENT", outboxId, event, monotonicNowMs };
+  }
+
+  const attempt = state.quit.attempt;
+  switch (step) {
+    case 0: return { type: "QUIT_REQUESTED", reason: "auto-update", webContentsIds: [101], monotonicNowMs };
+    case 1:
+      if (scenario === 3) return { type: "BEFOREUNLOAD_TIMEOUT", attempt, monotonicNowMs };
+      return { type: "WEBCONTENTS_UNLOAD_ACK", webContentsId: 101, vetoed: false, monotonicNowMs };
+    case 2:
+      if (scenario === 4) return { type: "QUIT_FLUSH_FAILED", attempt, monotonicNowMs };
+      break;
+  }
+  if (scenario !== 5) return;
+  switch (step) {
+    case 2: return { type: "QUIT_STAGE_COMPLETE", stage: "flush-drafts", monotonicNowMs };
+    case 3: return { type: "QUIT_STAGE_COMPLETE", stage: "drain-io", monotonicNowMs };
+    case 4: return { type: "QUIT_REQUESTED", reason: "user-quit", webContentsIds: [101], monotonicNowMs };
+    case 5: return { type: "WEBCONTENTS_UNLOAD_ACK", webContentsId: 101, vetoed: true, monotonicNowMs };
+    case 6: return { type: "QUIT_STAGE_COMPLETE", stage: "stop-processes", monotonicNowMs };
+  }
+}
+
 export function generateAdversarialInput(
   prng: SeededPrng,
   state: Readonly<KernelState>,
   step: number,
   monotonicNowMs: number,
 ): KernelInput {
+  const guided = guidedInput(prng, state, step, monotonicNowMs);
+  if (guided) return guided;
   const roll = prng.nextInt(16);
   const acc = ACCOUNTS[prng.nextInt(ACCOUNTS.length)]!;
   const outboxId = OUTBOX_IDS[prng.nextInt(OUTBOX_IDS.length)]!;
@@ -180,6 +237,7 @@ export function generateAdversarialInput(
 }
 
 export interface DstRunSummary {
+  readonly seedsReaching: Readonly<Record<string, number>>;
   readonly seedsRun: number;
   readonly totalTransitions: number;
   readonly totalEffects: number;
@@ -192,10 +250,12 @@ export function runSeededDst(
   startSeed = 1,
 ): DstRunSummary {
   const startedAt = performance.now();
+  const seedsReaching: Record<string, number> = {};
   let totalTransitions = 0;
   let totalEffects = 0;
 
   for (let i = 0; i < seedCount; i += 1) {
+    const reached = new Set<string>();
     const seed = startSeed + i;
     const prng = new SeededPrng(seed);
     let state: Readonly<KernelState> = createInitialKernelState({
@@ -210,13 +270,19 @@ export function runSeededDst(
       const [nextState, effects]: readonly [Readonly<KernelState>, readonly KernelEffect[]] =
         coordinateKernel(state, input);
       assertKernelInvariants(state, input, nextState, effects);
+      reached.add(nextState.quit.phase);
+      reached.add(nextState.session.phase);
+      for (const entry of Object.values(nextState.outbox.entries)) reached.add(entry.phase);
+      if (input.type === "BEFOREUNLOAD_TIMEOUT" || input.type === "QUIT_FLUSH_FAILED") reached.add(input.type);
       state = nextState;
       totalTransitions += 1;
       totalEffects += effects.length;
     }
+    for (const key of reached) seedsReaching[key] = (seedsReaching[key] ?? 0) + 1;
   }
 
   return {
+    seedsReaching,
     seedsRun: seedCount,
     totalTransitions,
     totalEffects,

@@ -103,6 +103,10 @@ export function checkKernelInvariants(
     }
   }
 
+  if (prev.quit.phase === "Terminated" && (next !== prev || effects.length > 0)) {
+    violations.push({ code: "INV_1_AFTER_TERMINATION", message: "Terminated kernel accepted work" });
+  }
+
   // INV-4: Zero silent 409 double-write or overwrite — BIND_409_CONFLICT MUST land in NEEDS_RESOLUTION retaining local artifact.
   if (prev.quit.phase !== "Terminated" && input.type === "OUTBOX_EVENT" && input.event.kind === "BIND_409_CONFLICT") {
     const prevEntry = prev.outbox.entries[input.outboxId];
