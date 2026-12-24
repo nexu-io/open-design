@@ -30,34 +30,50 @@ function Test-BetaLink($path) {
     $shortcut = $shell.CreateShortcut($path)
     return $shortcut.TargetPath -ieq $exe -and !$shortcut.Arguments -and [BetaLink]::AppId($path, '') -ceq $id
 }
-function Confirm-Registration($version = $identity.version, $digest = (Get-FileHash -LiteralPath $receipt).Hash) {
+function Confirm-Record($version, $digest) {
     $values.DisplayVersion = $version
     $values.Inventory = $digest
     $record = Get-ItemProperty -LiteralPath $key
     foreach ($field in $values.Keys) {
         if ($record.$field -cne $values[$field]) { throw 'Unexpected uninstall registration' }
     }
+}
+function Confirm-Registration($version = $identity.version, $digest = (Get-FileHash -LiteralPath $receipt).Hash) {
+    Confirm-Record $version $digest
     foreach ($link in $links) {
         if (!(Test-BetaLink $link)) { throw 'Unexpected shortcut' }
     }
 }
+function Add-BetaLink($link) {
+    $temp = Join-Path (Split-Path -Parent $link) ("$([guid]::NewGuid()).lnk")
+    try {
+        $shortcut = $shell.CreateShortcut($temp)
+        $shortcut.TargetPath = $exe
+        $shortcut.WorkingDirectory = $root
+        $shortcut.Save()
+        [void][BetaLink]::AppId($temp, $id)
+        [IO.File]::Move($temp, $link)
+        Set-Phase 'shortcut'
+    } finally { [IO.File]::Delete($temp) }
+}
+
+# Shortcuts are user preferences, never proof of ownership. Repair a missing
+# shortcut only after the original path is usable. Do not touch a redirected one.
+function Repair-Links {
+    foreach ($link in $links) {
+        try {
+            if (!(Test-Path -LiteralPath $link)) { Add-BetaLink $link }
+            if (!(Test-BetaLink $link)) { Write-Warning 'Custom shortcut retained' }
+        } catch { Write-Warning 'Unable to restore shortcut' }
+    }
+}
+
 function Register-Beta($digest) {
     $values.Inventory = $digest
     foreach ($link in $links) {
         if (Test-Path -LiteralPath $link) {
             if (!(Test-BetaLink $link)) { throw 'Foreign shortcut' }
-            continue
-        }
-        $temp = Join-Path (Split-Path -Parent $link) ("$([guid]::NewGuid()).lnk")
-        try {
-            $shortcut = $shell.CreateShortcut($temp)
-            $shortcut.TargetPath = $exe
-            $shortcut.WorkingDirectory = $root
-            $shortcut.Save()
-            [void][BetaLink]::AppId($temp, $id)
-            [IO.File]::Move($temp, $link)
-            Set-Phase 'shortcut'
-        } finally { [IO.File]::Delete($temp) }
+        } else { Add-BetaLink $link }
     }
     $parent = Split-Path -Parent $key
     if (!(Test-Path -LiteralPath $parent)) { New-Item -Path $parent | Out-Null }

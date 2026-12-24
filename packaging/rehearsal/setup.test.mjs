@@ -59,6 +59,7 @@ test('real extraction, registration collision, retry and manifest-only uninstall
     $receipt = Join-Path $root $identity.receipt
     $intent = Join-Path $stage 'pending'
     $values = @{}
+    function Get-DirectoryId($dir) { return $dir }
     function Get-ItemPropertyValue { Get-Digest $receipt }
     function Set-Phase($phase) { if ($phase -eq $stop) { throw 'Interrupted' } }
     $entries = @($identity.files) + "Uninstall $name.exe" + $identity.receipt
@@ -70,6 +71,9 @@ test('real extraction, registration collision, retry and manifest-only uninstall
     New-Item collision.lnk | Out-Null
     try { Install-Beta; throw 'Missed collision' } catch { if ($_.Exception.Message -ne 'Registration exists') { throw } }
     $links = @()
+    $stop = 'extracting'
+    try { Install-Beta; throw 'Missed extraction stop' } catch { if ($_.Exception.Message -ne 'Interrupted') { throw } }
+    if (!(Test-Path $extracting)) { throw 'Missing extraction record' }
     foreach ($stop in 'prepared','promoted','verified') {
         try { Install-Beta; throw 'Missed interruption' } catch { if ($_.Exception.Message -ne 'Interrupted') { throw } }
         if (!(Test-Path $intent)) { throw 'No durable intent' }
@@ -77,6 +81,15 @@ test('real extraction, registration collision, retry and manifest-only uninstall
     $stop = ''
     Install-Beta
     if ((Get-FileHash (Join-Path $root "$name.exe")).Hash -ne (Get-FileHash "payload/$name.exe").Hash) { throw 'Bad extraction' }
+    $Source = Join-Path $stage "Uninstall $name.exe"
+    foreach ($stop in 'unregister','unregistered','receipt-removed','uninstaller-removed') {
+        try { Uninstall-Beta; throw 'Missed removal stop' } catch { if ($_.Exception.Message -ne 'Interrupted') { throw } }
+        if (!(Test-Path $removing)) { throw 'Missing removal record' }
+    }
+    $stop = ''
+    $Source = Join-Path $stage 'OpenDesign-Setup.exe'
+    Install-Beta
+    if ((Test-Path $removing) -or (Test-Path $extracting)) { throw 'Stale transaction' }
     $Source = Join-Path $stage "Uninstall $name.exe"
     New-Item installed/keep | Out-Null
     Set-Content installed/resources/app/package.json 'foreign'

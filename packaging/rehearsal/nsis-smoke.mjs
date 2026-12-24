@@ -35,7 +35,7 @@ function runFixture(file, args, options = {}) {
 }
 // Interrupt the same transaction at each durable boundary. Every retry must
 // resume a verified tree, including partial links and a partially written key.
-for (const phase of ['prepared', 'promoted', 'shortcut', 'registration', 'verified']) {
+for (const phase of ['extracting', 'prepared', 'promoted', 'shortcut', 'registration', 'verified']) {
   process.env.OD_FIXTURE_STOP = phase;
   assert.throws(() => execFileSync(join(stage, setup), ['/S'], { timeout: 60000 }), { status: 23 });
 }
@@ -61,6 +61,17 @@ writeFileSync(join(root, 'empty'), '');
 checkInstalled();
 const copy = join(stage, 'remove-test.exe');
 copyFileSync(join(root, uninstall), copy);
+// A new Setup must resume the old uninstaller even if the registration, receipt
+// or uninstaller has already gone away. Use a copy to observe real exit codes.
+for (const phase of ['unregister', 'unregistered', 'receipt-removed', 'uninstaller-removed']) {
+  process.env.OD_FIXTURE_STOP = phase;
+  assert.throws(() => execFileSync(copy, ['/S', '_?=' + root], {
+    windowsVerbatimArguments: true, timeout: 60000,
+  }), { status: 23 });
+  delete process.env.OD_FIXTURE_STOP;
+  runFixture(join(stage, setup), ['/S']);
+  checkInstalled();
+}
 execFileSync('pwsh', ['-NoProfile', '-Command', `
   $ErrorActionPreference = 'Stop'
   $stage = $env:FIXTURE
@@ -90,9 +101,15 @@ execFileSync('pwsh', ['-NoProfile', '-Command', `
   $changed = Join-Path $root 'resources/app/package.json'
   [IO.File]::WriteAllText($changed, 'changed')
   New-ItemProperty -LiteralPath $key -Name Foreign -Value 'keep' | Out-Null
+  function Set-Phase($phase) {}
+  [IO.File]::Delete($links[1])
   $shortcut = $shell.CreateShortcut($links[0])
   $shortcut.TargetPath = $copy
   $shortcut.Save()
+  Repair-Links
+  if (!(Test-BetaLink $links[1]) -or $shell.CreateShortcut($links[0]).TargetPath -ne $copy) {
+    throw 'Missing or redirected shortcut recovery failed'
+  }
   if (!(Test-Path $runKey)) { New-Item $runKey | Out-Null }
   New-ItemProperty -LiteralPath $runKey -Name $id -Value $copy | Out-Null
   if ((Start-Process $copy -ArgumentList "/S _?=$root" -Wait -PassThru).ExitCode) { throw 'Retry failed' }

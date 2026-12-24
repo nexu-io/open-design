@@ -1,5 +1,7 @@
 # Setup owns all renames. The helper and interactive installer share the same contract.
 $journal = Join-Path $programs ".$id.pending"
+$extracting = Join-Path $programs ".$id.extracting"
+$removing = Join-Path $programs ".$id.removing"
 
 function Convert-BetaVersion([string]$value) {
     if ($value -cnotmatch '^(?:(?:0|[1-9][0-9]{0,5})\.){2}(?:0|[1-9][0-9]{0,5})-beta\.(?:0|[1-9][0-9]{0,5})$') {
@@ -59,13 +61,13 @@ function Confirm-Owner($state) {
     $record = Get-ItemProperty -LiteralPath $key
     if ($record.DisplayVersion -cnotin $state.before, $state.after -or
         $record.Inventory -notin $state.oldHash, $state.newHash) { throw 'Registration changed' }
-    Confirm-Registration $record.DisplayVersion $record.Inventory
+    Confirm-Record $record.DisplayVersion $record.Inventory
 }
 function Set-Version($state, $version, $digest) {
     Confirm-Owner $state
     Set-ItemProperty -LiteralPath $key -Name DisplayVersion -Value $version
     Set-ItemProperty -LiteralPath $key -Name Inventory -Value $digest
-    Confirm-Registration $version $digest
+    Confirm-Record $version $digest
 }
 
 function Restore-Interrupted {
@@ -77,6 +79,7 @@ function Restore-Interrupted {
     if ($state.phase -cne 'pending' -or $state.id -cnotmatch '^[a-f0-9]{32}$' -or
         $state.oldHash -notmatch '^[a-f0-9]{64}$' -or $state.newHash -notmatch '^[a-f0-9]{64}$' -or
         (Convert-BetaVersion $state.before) -ge (Convert-BetaVersion $state.after)) { throw 'Invalid recovery state' }
+    Close-Extraction $state
     $work = Join-Path $programs ".$id.$($state.id)"
     Confirm-Directory $work
     $previous = Join-Path $work 'previous'
@@ -94,6 +97,7 @@ function Restore-Interrupted {
     if ((Get-DirectoryId $root) -cne $state.oldDirectory) { throw 'Different original' }
     Confirm-Tree $root $state.before $state.oldHash
     Set-Version $state $state.before $state.oldHash
+    Repair-Links
     [IO.File]::Move($journal, (Join-Path $work 'restored.json'))
     throw 'Previous version restored. Retry setup to upgrade.'
 }
@@ -101,15 +105,16 @@ function Restore-Interrupted {
 function Upgrade-Beta($work, $state, $incoming) {
     $previous = Join-Path $work 'previous'
     $rescue = Join-Path $work 'OpenDesign-Setup.exe'
-    [IO.File]::Copy($Source, $rescue)
+    if (!(Test-Path -LiteralPath $rescue)) { [IO.File]::Copy($Source, $rescue) }
     Confirm-Publisher $rescue
     if ((Get-Digest $Source) -ne (Get-Digest $rescue)) { throw 'Setup copy changed' }
     Confirm-Tree $root $state.before $state.oldHash
-    Confirm-Registration $state.before $state.oldHash
+    Confirm-Record $state.before $state.oldHash
     Confirm-Stopped
     $state.oldDirectory = Get-DirectoryId $root
     $state.newDirectory = Get-DirectoryId $incoming
     Save-Intent $journal $state
+    Close-Extraction $state
     try {
         Set-Phase 'backup'
         Move-Tree $root $previous
@@ -119,6 +124,7 @@ function Upgrade-Beta($work, $state, $incoming) {
         Confirm-Tree $root $state.after $state.newHash
         Set-Phase 'switch-registration'
         Set-Version $state $state.after $state.newHash
+        Repair-Links
         [IO.File]::Move($journal, (Join-Path $work 'committed.json'))
     } catch {
         Restore-Interrupted
@@ -137,19 +143,13 @@ function Start-Upgrade {
         before = $record.DisplayVersion; oldHash = $record.Inventory; after = $identity.version
     }
     Confirm-Stopped
-    Confirm-Registration $state.before $state.oldHash
+    Confirm-Record $state.before $state.oldHash
     Confirm-Tree $root $state.before $state.oldHash
-    $work = Join-Path $programs ".$id.$($state.id)"
-    $incoming = Join-Path $work 'incoming'
-    [void][IO.Directory]::CreateDirectory($incoming)
+    $incoming = Open-Extraction $state 'upgrade'
+    $work = Split-Path -Parent $incoming
     Set-Phase 'stage-upgrade'
-    try {
-        Expand-Payload $incoming
-        $state.newHash = Get-Digest (Join-Path $incoming $identity.receipt)
-        Confirm-Tree $incoming $state.after $state.newHash
-    } catch {
-        [IO.Directory]::Delete($work, $true)
-        throw
-    }
+    Expand-Payload $incoming
+    $state.newHash = Get-Digest (Join-Path $incoming $identity.receipt)
+    Confirm-Tree $incoming $state.after $state.newHash
     Upgrade-Beta $work $state $incoming
 }

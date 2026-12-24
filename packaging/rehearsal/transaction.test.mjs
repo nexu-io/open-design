@@ -15,8 +15,23 @@ test('Windows helper leaves both renames and recovery to Setup', () => {
   assert.match(helper, /winPublisher/);
 });
 
-test('Setup reopens a durable transaction at each rename and registration boundary', { skip: !ps }, () => {
+test('Setup restores a launchable previous app and draft with missing or retargeted shortcuts', { skip: !ps }, () => {
   const root = mkdtempSync(join(tmpdir(), 'od-transaction-'));
+  const registration = script('registration.ps1');
+  const repair = registration.slice(registration.indexOf('function Repair-Links'), registration.indexOf('function Register-Beta'));
+  const main = new URL('../../apps/desktop/dist/main.js', import.meta.url).href;
+  const probe = `
+    import { bootstrapDesktopShell } from '${main}';
+    import assert from 'node:assert/strict';
+    import { readFileSync } from 'node:fs';
+    assert.equal(readFileSync(new URL('./app', import.meta.url), 'utf8'), '1.0.0-beta.9');
+    const runtime = bootstrapDesktopShell(process.argv[2]);
+    const draft = { draftId: 'recovery', revision: 1, payloadJson: '"kept"', updatedAtMs: 1234 };
+    if (process.argv[3] === 'save') runtime.shellStore.saveDraft(draft);
+    assert.deepEqual(runtime.shellStore.getDraft('recovery'), draft);
+    assert.equal(runtime.shutdown(), 'complete');
+  `;
+  writeFileSync(join(root, 'probe.mjs'), probe);
   const files = script('setup-files.ps1');
   const commands = files.slice(files.indexOf('function Confirm-Directory'), files.indexOf('function Install-Beta'));
   // Exercise the production journal, filesystem and hash checks. Substitute platform
@@ -31,6 +46,9 @@ test('Setup reopens a durable transaction at each rename and registration bounda
     [IO.File]::WriteAllText($Source, 'setup')
     ${commands}
     ${script('transaction.ps1')}
+    ${repair}
+    function Add-BetaLink($path) { [IO.File]::WriteAllText($path, 'owned') }
+    function Test-BetaLink($path) { return [IO.File]::ReadAllText($path) -eq 'owned' }
     function Confirm-Publisher {}
     function Confirm-Stopped {}
     function Get-DirectoryId($dir) { return [IO.File]::ReadAllText((Join-Path $dir 'app')) }
@@ -40,15 +58,16 @@ test('Setup reopens a durable transaction at each rename and registration bounda
     }
     function Get-ItemProperty { return $record }
     function Set-ItemProperty($LiteralPath, $Name, $Value) { $record[$Name] = $Value }
-    function Confirm-Registration($version, $digest) {
+    function Confirm-Record($version, $digest) {
         if ($version -cne $record.DisplayVersion -or $digest -ne $record.Inventory) { throw 'Bad registration' }
     }
     function Set-Phase($phase) {}
     function Payload($dir, $version) {
         [void][IO.Directory]::CreateDirectory($dir)
         [IO.File]::WriteAllText((Join-Path $dir 'app'), $version)
+        [IO.File]::Copy((Join-Path $programs probe.mjs), (Join-Path $dir probe.mjs))
         $receipt = Join-Path $dir $identity.receipt
-        [IO.File]::WriteAllText($receipt, (@{ app = Get-Digest (Join-Path $dir 'app') } | ConvertTo-Json))
+        [IO.File]::WriteAllText($receipt, (@{ app = Get-Digest (Join-Path $dir 'app'); 'probe.mjs' = Get-Digest (Join-Path $dir probe.mjs) } | ConvertTo-Json))
         return Get-Digest $receipt
     }
     foreach ($bad in '1.2.3', '1.0.0-beta.02', '1.0.0-alpha.1') {
@@ -58,8 +77,14 @@ test('Setup reopens a durable transaction at each rename and registration bounda
     $old = '1.0.0-beta.9'
     $new = $identity.version
     $before = Payload $root $old
+    $data = Join-Path $programs 'profile'
+    & node (Join-Path $root probe.mjs) $data save
+    if ($LASTEXITCODE) { throw 'Unable to save draft' }
     $record = @{ DisplayVersion = $old; Inventory = $before }
     foreach ($step in 0..5) {
+        $links = @(Join-Path $programs "shortcut-$step")
+        $retargeted = $step -in 2,4
+        if ($retargeted) { [IO.File]::WriteAllText($links[0], 'foreign') }
         $state = @{ phase = 'pending'; id = [guid]::NewGuid().ToString('N'); before = $old; after = $new; oldHash = $before }
         $work = Join-Path $programs ".$id.$($state.id)"
         $incoming = Join-Path $work incoming
@@ -69,7 +94,7 @@ test('Setup reopens a durable transaction at each rename and registration bounda
         $state.newDirectory = Get-DirectoryId $incoming
         if ($step -eq 5) {
             Upgrade-Beta $work $state $incoming
-            Confirm-Registration $new $state.newHash
+            Confirm-Record $new $state.newHash
             Confirm-Tree $root $new $state.newHash
             Confirm-Tree $previous $old $before
             if (!(Test-Path (Join-Path $work 'committed.json'))) { throw 'Commit missing' }
@@ -90,8 +115,12 @@ test('Setup reopens a durable transaction at each rename and registration bounda
         try { Restore-Interrupted; throw 'Recovery missed' }
         catch { if ($_.Exception.Message -notlike 'Previous version restored*') { throw } }
         if (Test-Path $journal) { throw 'Intent remains' }
-        Confirm-Registration $old $before
+        Confirm-Record $old $before
         Confirm-Tree $root $old $before
+        $expectedLink = if ($retargeted) { 'foreign' } else { 'owned' }
+        if ([IO.File]::ReadAllText($links[0]) -ne $expectedLink) { throw 'Shortcut ownership lost' }
+        & node (Join-Path $root probe.mjs) $data read
+        if ($LASTEXITCODE) { throw 'Restored app or draft unavailable' }
     }
     try { Start-Upgrade; throw 'Reinstall accepted' }
     catch { if ($_.Exception.Message -ne 'Expected a higher version') { throw } }
