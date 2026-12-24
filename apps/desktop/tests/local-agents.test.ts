@@ -235,7 +235,7 @@ it("preserves Volta argv[0] and invokes nvm/fnm JS with their own Node", { skip:
     } else {
       const module = join(home, prefix, "lib/node_modules/@anthropic-ai/claude-code");
       mkdirSync(module, { recursive: true });
-      writeFileSync(join(module, "cli.js"), 'process.stdout.write("claude")');
+      writeFileSync(join(module, "cli.js"), 'process.stdout.write("claude")', { mode: 0o600 });
       writeFileSync(join(bin, "node"), '#!/bin/sh\nprintf "%s" "$1"\n', { mode: 0o700 });
     }
     const program = await findAgent("claude", home);
