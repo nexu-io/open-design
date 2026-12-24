@@ -4,9 +4,12 @@ import { containsBinaryPayload, PrivilegedDocumentRuleSchema, CanonicalErrorSche
 
 it("limits the control plane to finite bounded JSON trees", () => {
   const loop: unknown[] = []; loop.push(loop);
-  for (const data of [new SharedArrayBuffer(1), new Blob(), new Map([["x",new Uint8Array()]]), new Set([new Uint8Array()]), loop]) {
+  let deep: Record<string, unknown> = { ok: true };
+  for (let i = 0; i < 80; i += 1) deep = { next: deep };
+  for (const data of [new SharedArrayBuffer(1), new Blob(), new Map([["x",new Uint8Array()]]), new Set([new Uint8Array()]), loop, deep]) {
     assert.equal(containsBinaryPayload({data}), true);
   }
+  assert.equal(containsBinaryPayload({ok: true, optional: undefined}), false);
 });
 it("requires a canonical HTTPS origin and a dedicated host", () => {
   for (const origin of ["https://a.test/", "https://a.test/path", "https://a.test?q", "https://user@a.test"]) {
@@ -17,7 +20,7 @@ it("rejects retryability drift, invalid job IDs and misplaced resolution metadat
   assert.equal(CanonicalErrorSchema.safeParse({...createCanonicalError("FORBIDDEN","incident1"),retryable:true}).success,false);
   const job = {jobId:"job",kind:"test",idempotencyKey:"abcdefgh",state:"SUCCEEDED",seq:1};
   assert.ok(JobRecordSchema.safeParse(job).success);
-  for (const patch of [{jobId:"bad\n"}, {kind:"x".repeat(1024)}, {resolution:{reason:"revision_conflict",localArtifactRetained:true,retentionExpiresAtMs:10}}]) {
+  for (const patch of [{jobId:"bad\n"}, {kind:"x".repeat(1024)}, {progress:0.1}, {resolution:{reason:"revision_conflict",localArtifactRetained:true,retentionExpiresAtMs:10}}]) {
     assert.equal(JobRecordSchema.safeParse({...job,...patch}).success,false);
   }
 });

@@ -7,7 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { DisposableScope, HANDLE_OPS } from "@open-design/desktop-core";
 import { SafeJsonFile, HardenedSqliteStore, loadLegacyHandoffContract, resolveSafeFilePath, issueScopedFileHandle,
-  readPinnedHandleBytes, parseExternalDeepLink, sanitizeProcessArgv, redactSensitiveText, parsePacProxyDirective,
+  readPinnedHandleBytes, parseExternalDeepLink, sanitizeProcessArgv, redactSensitiveText, redactError, parsePacProxyDirective,
   executeStorageEffects } from "@open-design/desktop-adapters";
 
 const temp = () => mkdtempDisposableSync(join(tmpdir(),"desktop-boundary-"));
@@ -41,6 +41,7 @@ it("rejects intermediate links and sensitive roots while permitting dot-prefixed
   assert.throws(()=>HardenedSqliteStore.open(join(link,"db")),/symlink/i);
   assert.ok(resolveSafeFilePath(join(real,"..draft.png"),real));
   if (process.platform==="linux") assert.throws(()=>resolveSafeFilePath("/etc/hosts","/etc"),/sensitive/i);
+  if (process.platform==="darwin") assert.throws(()=>resolveSafeFilePath("/private/etc/hosts","/private/etc"),/sensitive/i);
 });
 it("checks the caller, scope, expiry and file metadata on every pinned read", () => {
   using dir = temp();
@@ -101,10 +102,23 @@ it("keeps draft timestamps and revisions monotone", () => {
     assert.deepEqual(store.getDraft("d"),record);
   } finally {store.close();}
 });
+it("updates outbox bind_request_id on conflict and blocks cross-account overwrite", () => {
+  using dir = temp();
+  const store = HardenedSqliteStore.open(join(dir.path,"outbox"));
+  try {
+    const base = {outboxId:"ob_1",accountId:"acc_1",phase:"EXECUTING" as const,jobState:"RUNNING" as const,
+      uploadId:null,bindRequestId:"req_1",expectedRevision:"rev_1",localArtifactRetained:true};
+    store.upsertOutbox(base, 100);
+    store.upsertOutbox({...base,bindRequestId:"req_2",expectedRevision:"rev_2"}, 200);
+    assert.equal(store.getOutbox("ob_1")?.bindRequestId, "req_2");
+    assert.throws(()=>store.upsertOutbox({...base,accountId:"acc_2",bindRequestId:"req_3"}, 300), /cross-account/i);
+  } finally {store.close();}
+});
 it("parses resolved proxy directives in order and rejects scripts and invalid ports", () => {
   assert.deepEqual(parsePacProxyDirective("DIRECT; PROXY example.test:80"),{kind:"DIRECT"});
   assert.deepEqual(parsePacProxyDirective("https example.test:443"),{kind:"HTTPS",host:"example.test",port:443});
-  for (const text of ["// PROXY example.test:80","PROXY host:0","PROXY host:65536",'if(false) return "PROXY host:3128"']) {
+  assert.deepEqual(parsePacProxyDirective("SOCKS5 proxy.internal:1080"),{kind:"SOCKS5",host:"proxy.internal",port:1080});
+  for (const text of ["// PROXY example.test:80","// Legacy fallback: PROXY evil:8080\nfunction FindProxyForURL() { return \"DIRECT\"; }","PROXY host:0","PROXY host:65536","PROXY 127.0.0.1:99999",'if(false) return "PROXY host:3128"']) {
     assert.throws(()=>parsePacProxyDirective(text));
   }
 });
@@ -117,4 +131,9 @@ it("checks nested encoding, queries, switches and paths containing spaces", () =
   const flags = ["--proxy-server=x","--ignore-certificate-errors","--user-data-dir=x"];
   assert.deepEqual(sanitizeProcessArgv(flags,["od"]).rejectedFlags,flags);
   assert.doesNotMatch(redactSensitiveText(String.raw`c:\users\Alice Smith\docs\secret.od`),/secret|smith|alice/i);
+  const deepErr = new Error("top", { cause: new Error("mid /Users/bob/secret.txt", { cause: new Error("Bearer tok123456") }) });
+  const redacted = redactError(deepErr);
+  assert.doesNotMatch(redacted.cause ?? "", /bob|secret\.txt|tok123456/i);
+  assert.match(redacted.cause ?? "", /REDACTED_POSIX_PATH/);
+  assert.match(redacted.cause ?? "", /REDACTED_TOKEN/);
 });

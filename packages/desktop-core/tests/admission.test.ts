@@ -74,6 +74,9 @@ it("requires disjoint signing roles and protects the key ID and payload type", (
     signedReleases:core.signPolicyEnvelope(release,a.priv,"primary")}).source,"built-in");
   const swapped = {...args,signedConfig:args.signedReleases,mdm:{allowedOrigins:[origin]}};
   assert.equal(core.evaluatePolicyCore(swapped as unknown as core.PolicyEvaluationInput).source,"built-in");
+  const bothSwapped = core.evaluatePolicyCore({...args,signedConfig:args.signedReleases,signedReleases:args.signedConfig} as unknown as core.PolicyEvaluationInput);
+  assert.equal(bothSwapped.source,"built-in");
+  assert.ok(Array.isArray(bothSwapped.privilegedDocuments) && Array.isArray(bothSwapped.revokedShellVersions));
 });
 it("rejects unsigned, partial, malformed and excessively long policy pairs atomically", () => {
   const bypass = {builtInDefaults,wallClockMs:50,verifiedConfig:config,verifiedReleases:release};
@@ -86,6 +89,7 @@ it("rejects unsigned, partial, malformed and excessively long policy pairs atomi
   const partial = core.evaluatePolicyCore({...args,signedReleases:null,previousConfigSequence:NaN});
   assert.equal(partial.disableHardwareAcceleration,false);
   assert.equal(partial.configSequence,1);
+  assert.equal(core.evaluatePolicyCore({...args,previousConfigSequence:NaN,previousReleasesSequence:NaN}).source,"verified-envelopes");
 });
 it("rejects unknown revoked key IDs and carries takeover floors through fallback", () => {
   const takeoverCertificate = core.signPolicyEnvelope({action:"revoke_primary_root" as const,minSequence:9,issuedAtMs:40},b.priv,"recovery");
@@ -100,4 +104,7 @@ it("canonicalizes in UTF-16 order and safely rejects cyclic envelopes", () => {
   assert.equal(core.canonicalizeJson({a:1,_c:3,B:[undefined]}),'{"B":[null],"_c":3,"a":1}');
   const cyclic: unknown[] = []; cyclic.push(cyclic);
   assert.equal(core.verifySignedEnvelope({...args.signedConfig,payload:cyclic},a.pub),false);
+  let deep: Record<string, unknown> = { ok: true };
+  for (let i = 0; i < 200; i += 1) deep = { child: deep };
+  assert.equal(core.verifySignedEnvelope({...args.signedConfig,payload:deep},a.pub),false);
 });
