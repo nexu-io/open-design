@@ -126,6 +126,9 @@ it("parses resolved proxy directives in order and rejects scripts and invalid po
 });
 it("checks nested encoding, queries, switches and paths containing spaces", () => {
   assert.equal(parseExternalDeepLink("od://studio/%252e%252e/x",["od"]).ok,false);
+  assert.deepEqual(parseExternalDeepLink("od://studio/%2525252525252e%2525252525252e/secret",["od"]),{ok:false,reason:"path_traversal"});
+  const literalPct = parseExternalDeepLink("od://studio/project/100%25",["od"]);
+  assert.ok(literalPct.ok && literalPct.disposition === "focus-and-route");
   for (const raw of ["od://studio/open?action=switch-account","od://studio/open#reset-profile"]) {
     const result = parseExternalDeepLink(raw,["od"]);
     assert.ok(result.ok && result.disposition === "confirm-ui");
@@ -133,6 +136,8 @@ it("checks nested encoding, queries, switches and paths containing spaces", () =
   const flags = ["--proxy-server=x","--ignore-certificate-errors","--user-data-dir=x"];
   assert.deepEqual(sanitizeProcessArgv(flags,["od"]).rejectedFlags,flags);
   assert.doesNotMatch(redactSensitiveText(String.raw`c:\users\Alice Smith\docs\secret.od`),/secret|smith|alice/i);
+  assert.equal(redactSensitiveText(String.raw`C:\Users\Alice Smith`),"[REDACTED_WIN_PATH]");
+  assert.equal(redactSensitiveText(String.raw`Failed at "C:\Users\Alice Smith"`),'Failed at "[REDACTED_WIN_PATH]"');
   const deepErr = new Error("top", { cause: new Error("mid /Users/bob/secret.txt", { cause: new Error("Bearer tok123456") }) });
   const redacted = redactError(deepErr);
   assert.doesNotMatch(redacted.cause ?? "", /bob|secret\.txt|tok123456/i);

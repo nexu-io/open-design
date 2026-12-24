@@ -29,10 +29,12 @@ it("only admits eligible web frames with both privilege signals", () => {
   assert.equal(admit({...envelope, edgePrivilegeHeader:null}).ok, false);
 });
 it("rejects ambiguous paths and treats exclusions as segment prefixes", () => {
-  for (const pathname of ["/auth", "/AUTH/log", "//auth", "/./auth", "/x/../auth", "/%61uth", "/%2561uth", "/a\\b"]) {
+  for (const pathname of ["/auth", "/AUTH/log", "//auth", "/./auth", "/x/../auth", "/%61uth", "/%2561uth", "/%25252561uth", "/projects/100%", "/a\\b"]) {
     assert.equal(admit({...envelope, pathname}).ok, false, pathname);
   }
   assert.equal(admit({...envelope, pathname:"/author"}).ok, true);
+  const literalPercentPath = new URL("/projects/" + encodeURIComponent("完成度 100%"), origin).pathname;
+  assert.equal(admit({...envelope, pathname: literalPercentPath}).ok, true, literalPercentPath);
 });
 it("consumes an immutable call once and only at its original capability", async () => {
   const result = admit(envelope);
@@ -71,6 +73,12 @@ it("requires disjoint signing roles and protects the key ID and payload type", (
   assert.equal(core.verifySignedEnvelope({...args.signedConfig,keyId:"recovery"},a.pub),false);
   assert.equal(core.verifySignedEnvelope({...args.signedConfig,signatureBase64:args.signedConfig.signatureBase64+"!"},a.pub),false);
   assert.equal(core.evaluatePolicyCore({...args,releaseTrustAnchors:args.trustAnchors,
+    signedReleases:core.signPolicyEnvelope(release,a.priv,"primary")}).source,"built-in");
+  const crlfAnchors = {
+    primaryRootPublicKeyPem: a.pub.replaceAll("\n", "\r\n"),
+    recoveryRootPublicKeyPem: b.pub.replaceAll("\n", "\r\n"),
+  };
+  assert.equal(core.evaluatePolicyCore({...args,releaseTrustAnchors:crlfAnchors,
     signedReleases:core.signPolicyEnvelope(release,a.priv,"primary")}).source,"built-in");
   const swapped = {...args,signedConfig:args.signedReleases,mdm:{allowedOrigins:[origin]}};
   assert.equal(core.evaluatePolicyCore(swapped as unknown as core.PolicyEvaluationInput).source,"built-in");

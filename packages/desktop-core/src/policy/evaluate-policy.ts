@@ -1,4 +1,4 @@
-import { createHash, sign, verify } from "node:crypto";
+import { createHash, createPublicKey, sign, verify } from "node:crypto";
 import { z } from "zod";
 import {
   PrivilegedDocumentRuleSchema,
@@ -313,19 +313,33 @@ function computeDigest(snapshotWithoutDigest: Omit<PolicySnapshot, "effectivePol
   return createHash("sha256").update(canonicalizeJson(snapshotWithoutDigest)).digest("hex").slice(0, 24);
 }
 
+function normalizePublicKeyDerHex(pem: string): string | null {
+  if (typeof pem !== "string" || pem.trim().length === 0) return null;
+  try {
+    return createPublicKey(pem).export({ type: "spki", format: "der" }).toString("hex");
+  } catch {
+    return null;
+  }
+}
+
 function areAnchorsDisjoint(
   configAnchors: PolicyTrustAnchors | undefined,
   releaseAnchors: PolicyTrustAnchors | undefined,
 ): boolean {
   if (configAnchors === undefined || releaseAnchors === undefined) return false;
-  const keys = [
-    configAnchors.primaryRootPublicKeyPem.trim(),
-    configAnchors.recoveryRootPublicKeyPem.trim(),
-    releaseAnchors.primaryRootPublicKeyPem.trim(),
-    releaseAnchors.recoveryRootPublicKeyPem.trim(),
+  const rawKeys = [
+    configAnchors.primaryRootPublicKeyPem,
+    configAnchors.recoveryRootPublicKeyPem,
+    releaseAnchors.primaryRootPublicKeyPem,
+    releaseAnchors.recoveryRootPublicKeyPem,
   ];
-  if (keys.some((k) => k.length === 0)) return false;
-  return new Set(keys).size === 4;
+  const derKeys: string[] = [];
+  for (const pem of rawKeys) {
+    const derHex = normalizePublicKeyDerHex(pem);
+    if (derHex === null) return false;
+    derKeys.push(derHex);
+  }
+  return new Set(derKeys).size === 4;
 }
 
 function sanitizeFloor(value: number | undefined): number {

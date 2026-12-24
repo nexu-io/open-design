@@ -10,6 +10,11 @@ it("limits the control plane to finite bounded JSON trees", () => {
     assert.equal(containsBinaryPayload({data}), true);
   }
   assert.equal(containsBinaryPayload({ok: true, optional: undefined}), false);
+  const point = {x: 32, y: 48};
+  assert.equal(containsBinaryPayload(structuredClone({start: point, end: point})), false);
+  let diamond: unknown = {leaf: 1};
+  for (let i = 0; i < 20; i += 1) diamond = [diamond, diamond];
+  assert.equal(containsBinaryPayload(diamond), true);
 });
 it("requires a canonical HTTPS origin and a dedicated host", () => {
   for (const origin of ["https://a.test/", "https://a.test/path", "https://a.test?q", "https://user@a.test"]) {

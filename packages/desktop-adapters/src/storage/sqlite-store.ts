@@ -341,10 +341,12 @@ export class HardenedSqliteStore {
 
     mkdirSync(dirname(dbPath), { recursive: true });
 
+    const isFreshDb = files.mainSize === null || files.mainSize === 0 || quarantinedFromPath !== null;
     const db = new DatabaseSync(dbPath, { timeout: DEFAULT_BUSY_TIMEOUT_MS });
     let inTransaction = false;
     try {
       applyConnectionPragmas(db);
+      let journalMode = isFreshDb ? ensureWalJournalMode(db) : "";
 
       // Acquire write lock before re-reading versions, migrating, and writing schema_meta atomically.
       db.exec("BEGIN IMMEDIATE;");
@@ -404,7 +406,9 @@ export class HardenedSqliteStore {
       db.exec("COMMIT;");
       inTransaction = false;
 
-      const journalMode = ensureWalJournalMode(db);
+      if (!isFreshDb) {
+        journalMode = ensureWalJournalMode(db);
+      }
 
       return new HardenedSqliteStore(db, {
         dbPath,

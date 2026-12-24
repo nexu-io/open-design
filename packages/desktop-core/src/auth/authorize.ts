@@ -209,7 +209,9 @@ function validateAndCollectPathForms(pathname: string): readonly string[] | null
   const forms: string[] = [pathname.toLowerCase()];
   let current = pathname;
   for (let round = 0; round < 3; round += 1) {
-    if (!current.includes("%")) break;
+    const hasEncodedPercent =
+      round === 0 ? current.includes("%") : PERCENT_ENCODING_RE.test(current);
+    if (!hasEncodedPercent) break;
     let decoded: string;
     try {
       decoded = decodeURIComponent(current);

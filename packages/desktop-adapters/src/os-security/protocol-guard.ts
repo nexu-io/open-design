@@ -45,6 +45,7 @@ const FORBIDDEN_SILENT_HOSTS_OR_PATHS: readonly string[] = [
 const MAX_DEEPLINK_LENGTH = 2_048;
 const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
 const PATH_TRAVERSAL_RE = /(?:^|[\\/])\.\.(?:[\\/]|$|\?|#)/;
+const PERCENT_ENCODING_RE = /%[0-9a-fA-F]{2}/;
 
 export interface ParsedExternalDeepLink {
   readonly ok: true;
@@ -123,7 +124,9 @@ function decodeLayers(value: string, maxRounds = 5): readonly string[] | null {
   const layers: string[] = [value];
   let current = value;
   for (let round = 0; round < maxRounds; round += 1) {
-    if (!current.includes("%")) break;
+    const hasEncodedPercent =
+      round === 0 ? current.includes("%") : PERCENT_ENCODING_RE.test(current);
+    if (!hasEncodedPercent) break;
     let decoded: string;
     try {
       decoded = decodeURIComponent(current);
@@ -166,8 +169,8 @@ export function parseExternalDeepLink(
       return { ok: false, reason: "path_traversal" };
     }
   }
-  // Reject residual encoded dot smuggling (e.g., >5 layers of %2525...2e).
-  if (/%2e/i.test(decodedLayers[decodedLayers.length - 1]!)) {
+  // Reject residual encoded smuggling (e.g., >5 layers of %2525...2e).
+  if (PERCENT_ENCODING_RE.test(decodedLayers[decodedLayers.length - 1]!)) {
     return { ok: false, reason: "path_traversal" };
   }
 

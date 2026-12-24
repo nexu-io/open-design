@@ -67,25 +67,44 @@ export type JsonControlValue =
 
 export function containsBinaryPayload(value: unknown): boolean {
   // Structured clone accepts more than the JSON control plane. Bound work
-  // before schema parsing and never traverse recursive or exotic objects.
-  const stack = [{ value, depth: 0 }];
-  const seen = new WeakSet<object>();
+  // before schema parsing and reject cycles, exotic prototypes, and deep/oversized graphs
+  // while permitting acyclic shared plain-object references.
+  const ancestors = new Set<object>();
   let count = 0;
-  while (stack.length) {
-    const item = stack.pop()!;
-    if (++count > 100_000 || item.depth > 64) return true;
-    const v = item.value;
-    if (v === undefined || v === null || typeof v === "string" || typeof v === "boolean" || Number.isFinite(v)) continue;
-    if (typeof v !== "object" || seen.has(v)) return true;
-    seen.add(v);
+
+  function visit(v: unknown, depth: number): boolean {
+    if (++count > 100_000 || depth > 64) return true;
+    if (
+      v === undefined ||
+      v === null ||
+      typeof v === "string" ||
+      typeof v === "boolean" ||
+      Number.isFinite(v)
+    ) {
+      return false;
+    }
+    if (typeof v !== "object" || ancestors.has(v)) return true;
     const proto = Object.getPrototypeOf(v);
     if (!Array.isArray(v) && proto !== null && proto !== Object.prototype) return true;
-    for (const child of Object.values(v)) {
-      if (stack.length >= 100_000) return true;
-      stack.push({ value: child, depth: item.depth + 1 });
+
+    ancestors.add(v);
+    try {
+      if (Array.isArray(v)) {
+        for (let i = 0; i < v.length; i += 1) {
+          if (visit(v[i], depth + 1)) return true;
+        }
+      } else {
+        for (const child of Object.values(v)) {
+          if (visit(child, depth + 1)) return true;
+        }
+      }
+      return false;
+    } finally {
+      ancestors.delete(v);
     }
   }
-  return false;
+
+  return visit(value, 0);
 }
 
 export interface CapabilityDefinition<

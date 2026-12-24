@@ -5,7 +5,7 @@ const REDACTION_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/file:\/\/[^\s"'`]+/gi, "[REDACTED_FILE_URI]"],
   [/(?:\/private\/var|\/Users\/[^/\s"'`]+|\/home\/[^/\s"'`]+)[^\s"'`]*/g, "[REDACTED_POSIX_PATH]"],
   [
-    /[A-Za-z]:\\(?:Users|ProgramData|Windows)(?:\\[^\\:"'`\r\n<>|*?]+)*\\[^\s"'`\r\n<>|*?]+|[A-Za-z]:\\(?:Users|ProgramData|Windows)[^\s"'`]*/gi,
+    /(?<=["'`])[A-Za-z]:\\(?:Users|ProgramData|Windows)\\[^"'`\r\n<>|*?]+(?=["'`])|^[A-Za-z]:\\(?:Users|ProgramData|Windows)\\[^"'`\r\n<>|*?]+$|[A-Za-z]:\\(?:Users|ProgramData|Windows)(?:\\[^\\:"'`\r\n<>|*?]+)*\\[^\s"'`\r\n<>|*?]+|[A-Za-z]:\\(?:Users|ProgramData|Windows)[^\s"'`]*/gi,
     "[REDACTED_WIN_PATH]",
   ],
   [/\\\\[^\s"'`\\]+\\[^\s"'`]+/g, "[REDACTED_UNC_PATH]"],
