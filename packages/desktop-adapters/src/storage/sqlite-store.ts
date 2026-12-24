@@ -148,6 +148,7 @@ export class HardenedSqliteStore {
       );
       CREATE TABLE IF NOT EXISTS outbox_entries (
         outbox_id TEXT PRIMARY KEY,
+        row_version INTEGER NOT NULL DEFAULT 1,
         account_id TEXT NOT NULL,
         phase TEXT NOT NULL,
         job_state TEXT NOT NULL,
@@ -176,6 +177,12 @@ export class HardenedSqliteStore {
     if (existingMinReader !== null && readerVersion < existingMinReader) {
       db.close();
       throw new IncompatibleSqliteSchemaError(readerVersion, existingMinReader);
+    }
+
+    // Existing rows start at generation one. Zero is reserved for an absent row.
+    const outboxColumns = db.prepare("PRAGMA table_info(outbox_entries)").all();
+    if (!outboxColumns.some(column => column["name"] === "row_version")) {
+      db.exec("ALTER TABLE outbox_entries ADD COLUMN row_version INTEGER NOT NULL DEFAULT 1");
     }
 
     // Backfill current keys from existing stores without rewriting their job rows.
@@ -218,11 +225,15 @@ export class HardenedSqliteStore {
     });
   }
 
-  public upsertOutbox(entry: OutboxEntry, nowMs: number = Date.now()): void {
+  public upsertOutbox(entry: OutboxEntry, expectedRowVersion: number, nowMs: number = Date.now()): void {
     this.db.exec("BEGIN IMMEDIATE");
     try {
       const old = this.getOutbox(entry.outboxId);
       if (old && old.accountId !== entry.accountId) throw new Error("Outbox account mismatch");
+      if (!Number.isSafeInteger(entry.rowVersion) || entry.rowVersion !== expectedRowVersion + 1 ||
+          expectedRowVersion !== (old?.rowVersion ?? 0) || (!old && entry.phase !== "EXECUTING")) {
+        throw new StaleOutboxWriteError("Stale outbox request cannot overwrite committed progress");
+      }
       if (old && old.uploadId !== null && old.uploadId !== entry.uploadId) {
         throw new StaleOutboxWriteError("Cannot overwrite committed upload progress");
       }
@@ -240,7 +251,7 @@ export class HardenedSqliteStore {
         ).run(entry.accountId, entry.bindRequestId, entry.outboxId);
         if (!claimed.changes) throw new Error("Reused bind request");
       }
-      this.writeOutbox(entry, nowMs);
+      this.writeOutbox(entry, expectedRowVersion, nowMs);
       this.db.exec("COMMIT");
     } catch (error) {
       this.db.exec("ROLLBACK");
@@ -248,35 +259,26 @@ export class HardenedSqliteStore {
     }
   }
 
-  private writeOutbox(entry: OutboxEntry, nowMs: number): void {
-    const result = this.db
-      .prepare(
-        `INSERT INTO outbox_entries (
-           outbox_id, account_id, phase, job_state, upload_id,
-           bind_request_id, expected_revision, local_artifact_retained, updated_at_ms
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(outbox_id) DO UPDATE SET
-           phase = excluded.phase,
-           job_state = excluded.job_state,
-           upload_id = excluded.upload_id,
-           bind_request_id = excluded.bind_request_id,
-           expected_revision = excluded.expected_revision,
-           local_artifact_retained = excluded.local_artifact_retained,
-           updated_at_ms = excluded.updated_at_ms
-         WHERE outbox_entries.account_id = excluded.account_id`,
-      )
-      .run(
-        entry.outboxId,
-        entry.accountId,
-        entry.phase,
-        entry.jobState,
-        entry.uploadId,
-        entry.bindRequestId,
-        entry.expectedRevision,
-        entry.localArtifactRetained ? 1 : 0,
-        nowMs,
-      );
-    if (result.changes === 0) throw new Error("Outbox account mismatch");
+  private writeOutbox(entry: OutboxEntry, expectedRowVersion: number, nowMs: number): void {
+    const values = [
+      entry.phase, entry.jobState, entry.uploadId, entry.bindRequestId, entry.expectedRevision,
+      entry.localArtifactRetained ? 1 : 0, nowMs, entry.outboxId, entry.accountId,
+    ];
+    const result = expectedRowVersion === 0
+      ? this.db.prepare(
+          `INSERT INTO outbox_entries (
+             phase, job_state, upload_id, bind_request_id, expected_revision,
+             local_artifact_retained, updated_at_ms, outbox_id, account_id, row_version
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+           ON CONFLICT(outbox_id) DO NOTHING`,
+        ).run(...values)
+      : this.db.prepare(
+          `UPDATE outbox_entries SET
+             phase = ?, job_state = ?, upload_id = ?, bind_request_id = ?, expected_revision = ?,
+             local_artifact_retained = ?, updated_at_ms = ?, row_version = row_version + 1
+           WHERE outbox_id = ? AND account_id = ? AND row_version = ?`,
+        ).run(...values, expectedRowVersion);
+    if (result.changes !== 1) throw new StaleOutboxWriteError("Stale outbox progress");
   }
 
   public loadOutbox(accountId: string): readonly OutboxEntry[] {
@@ -287,7 +289,7 @@ export class HardenedSqliteStore {
   public getOutbox(outboxId: string): OutboxEntry | null {
     const row = this.db
       .prepare(
-        `SELECT outbox_id, account_id, phase, job_state, upload_id,
+        `SELECT outbox_id, account_id, row_version, phase, job_state, upload_id,
                 bind_request_id, expected_revision, local_artifact_retained
          FROM outbox_entries WHERE outbox_id = ?`,
       )
@@ -300,6 +302,7 @@ export class HardenedSqliteStore {
       .map(prior => String(prior["bind_request_id"]));
     return {
       ...(previousBindRequestIds.length ? { previousBindRequestIds } : {}),
+      rowVersion: Number(row["row_version"]),
       outboxId: String(row["outbox_id"]),
       accountId: String(row["account_id"]),
       phase: String(row["phase"]) as OutboxEntry["phase"],

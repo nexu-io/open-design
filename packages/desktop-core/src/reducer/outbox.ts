@@ -17,8 +17,11 @@ function used(state: OutboxState, id: string): boolean {
 
 function withEntry(
   state: OutboxState,
-  entry: OutboxEntry,
+  update: Omit<OutboxEntry, "rowVersion">,
 ): SliceResult<OutboxState> {
+  const expectedRowVersion = Object.hasOwn(state.entries, update.outboxId)
+    ? state.entries[update.outboxId]!.rowVersion : 0;
+  const entry = { ...update, rowVersion: expectedRowVersion + 1 };
   const next: OutboxState = {
     entries: {
       ...state.entries,
@@ -27,6 +30,7 @@ function withEntry(
   };
   const effect: KernelEffect = {
     type: "PERSIST_OUTBOX",
+    expectedRowVersion,
     outboxId: entry.outboxId,
     entry,
     ordering: "serial",

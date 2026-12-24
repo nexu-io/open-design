@@ -89,18 +89,20 @@ describe("@open-design/desktop-adapters (real OS disk + node:sqlite, zero mocks)
       assert.equal(persisted?.localArtifactRetained, true);
 
       assert.ok(persisted);
-      store.upsertOutbox({ ...persisted, phase: "VERIFIED_ON_DISK" });
-      for (const phase of ["UPLOADING", "FINALIZING", "BINDING"] as const) {
-        store.upsertOutbox({ ...persisted, phase, uploadId: "upload" });
+      let version = persisted.rowVersion;
+      for (const phase of ["VERIFIED_ON_DISK", "UPLOADING", "FINALIZING", "BINDING", "NEEDS_RESOLUTION"] as const) {
+        store.upsertOutbox({ ...persisted, phase, rowVersion: version + 1,
+          uploadId: phase === "VERIFIED_ON_DISK" ? null : "upload",
+          jobState: phase === "NEEDS_RESOLUTION" ? phase : "RUNNING" }, version);
+        version++;
       }
-      store.upsertOutbox({ ...persisted, uploadId: "upload", phase: "NEEDS_RESOLUTION", jobState: "NEEDS_RESOLUTION" });
-      const rebound = { ...persisted, uploadId: "upload", phase: "BINDING", bindRequestId: "req_real_2", expectedRevision: "rev_2",
-        previousBindRequestIds: [persisted.bindRequestId] } as const;
-      store.upsertOutbox(rebound);
+      const rebound = { ...persisted, rowVersion: version + 1, uploadId: "upload", phase: "BINDING",
+        bindRequestId: "req_real_2", expectedRevision: "rev_2", previousBindRequestIds: [persisted.bindRequestId] } as const;
+      store.upsertOutbox(rebound, version);
       assert.deepEqual(store.getOutbox("ob_real_1"), rebound);
       assert.throws(() => store.upsertOutbox({
         ...rebound, accountId: "acc_bob_2", bindRequestId: "other",
-      }), /account mismatch/);
+      }, rebound.rowVersion), /account mismatch/);
       assert.deepEqual(store.getOutbox("ob_real_1"), rebound);
 
       // TelemetryGate (Band 2) writes redacted events into Band 1 store with zero circular import.
@@ -278,34 +280,39 @@ it("protects durable progress and bind history across account store reopens", ()
   const path = resolveAccountDbPath(root, "alice");
   let store = HardenedSqliteStore.open(path);
   try {
-    const base = { outboxId: "shared", accountId: "alice", bindRequestId: "r1",
+    const base = { rowVersion: 1, outboxId: "shared", accountId: "alice", bindRequestId: "r1",
       expectedRevision: "v1", uploadId: null, phase: "EXECUTING", jobState: "RUNNING",
       localArtifactRetained: true } as const;
-    store.upsertOutbox(base);
+    store.upsertOutbox(base, 0);
+    let version = 1;
     for (const phase of ["VERIFIED_ON_DISK", "UPLOADING", "COMMITTING", "FINALIZING",
       "BINDING", "NEEDS_RESOLUTION"] as const) {
-      store.upsertOutbox({ ...base, phase, uploadId: phase === "VERIFIED_ON_DISK" ? null : "u" });
+      store.upsertOutbox({ ...base, rowVersion: version + 1, phase,
+        uploadId: phase === "VERIFIED_ON_DISK" ? null : "u" }, version);
+      version++;
       store.close();
       store = HardenedSqliteStore.open(path);
-      assert.throws(() => store.upsertOutbox(base), /progress/);
+      assert.throws(() => store.upsertOutbox(base, 0), /progress/);
       assert.equal(store.getOutbox("shared")?.phase, phase);
     }
-    const second = { ...base, uploadId: "u", phase: "BINDING", bindRequestId: "r2", expectedRevision: "v2" } as const;
-    store.upsertOutbox(second);
+    const second = { ...base, rowVersion: version + 1, uploadId: "u", phase: "BINDING", bindRequestId: "r2", expectedRevision: "v2" } as const;
+    store.upsertOutbox(second, version);
     store.close();
     store = HardenedSqliteStore.open(path);
     assert.deepEqual(store.loadOutbox("alice")[0]?.previousBindRequestIds, ["r1"]);
     assert.deepEqual(store.loadOutbox("bob"), []);
-    assert.throws(() => store.upsertOutbox({ ...base, outboxId: "other" }), /request/);
-    store.upsertOutbox({ ...second, phase: "NEEDS_RESOLUTION" });
-    assert.throws(() => store.upsertOutbox({ ...base, uploadId: "u", phase: "BINDING", expectedRevision: "v3" }), /request/);
+    assert.throws(() => store.upsertOutbox({ ...base, outboxId: "other" }, 0), /request/);
+    const conflict = { ...second, rowVersion: second.rowVersion + 1, phase: "NEEDS_RESOLUTION" } as const;
+    store.upsertOutbox(conflict, second.rowVersion);
+    assert.throws(() => store.upsertOutbox({ ...base, rowVersion: conflict.rowVersion + 1,
+      uploadId: "u", phase: "BINDING", expectedRevision: "v3" }, conflict.rowVersion), /Reused bind request/);
     assert.equal(store.getOutbox("shared")?.bindRequestId, "r2");
-    const third = { ...second, bindRequestId: "r3", expectedRevision: "v3" };
-    store.upsertOutbox(third);
-    store.upsertOutbox({ ...third, phase: "SUCCEEDED", jobState: "SUCCEEDED" });
+    const third = { ...second, rowVersion: conflict.rowVersion + 1, bindRequestId: "r3", expectedRevision: "v3" };
+    store.upsertOutbox(third, conflict.rowVersion);
+    store.upsertOutbox({ ...third, rowVersion: third.rowVersion + 1, phase: "SUCCEEDED", jobState: "SUCCEEDED" }, third.rowVersion);
     store.close();
     store = HardenedSqliteStore.open(path);
-    assert.throws(() => store.upsertOutbox(base), /progress/);
+    assert.throws(() => store.upsertOutbox(base, 0), /progress/);
     assert.equal(store.getOutbox("shared")?.phase, "SUCCEEDED");
   } finally {
     store.close();
@@ -419,6 +426,78 @@ for (const outcome of ["BIND_OK", "BIND_409_CONFLICT"] as const) {
       store.close();
       store = HardenedSqliteStore.open(path);
       assert.deepEqual(store.getOutbox("j"), saved);
+    } finally {
+      store.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+}
+
+for (const replay of ["interrupt", "start"] as const) {
+  it(`${replay === "interrupt" ? "T1" : "T2"} rejects an old ${replay} across same-key retries`, async () => {
+    const root = mkdtempSync(join(tmpdir(), "od-outbox-generation-"));
+    const path = resolveAccountDbPath(root, "alice");
+    let store = HardenedSqliteStore.open(path);
+    const reopen = () => {
+      store.close();
+      store = HardenedSqliteStore.open(path);
+    };
+    function hydrate() {
+      const [pending, [load]] = coordinateKernel(createInitialKernelState(), {
+        type: "ACCOUNT_SWITCH", targetAccountId: "alice", monotonicNowMs: 1,
+      });
+      assert.equal(load?.type, "HYDRATE_ACCOUNT");
+      return coordinateKernel(pending, {
+        type: "SESSION_HYDRATED", accountId: "alice", hydrationId: load.hydrationId,
+        outbox: store.loadOutbox("alice"), monotonicNowMs: 2,
+      })[0];
+    }
+    let state = hydrate();
+    const submit = async (event: import("@open-design/desktop-core").OutboxTransition) => {
+      const [next, effects] = coordinateKernel(state, {
+        type: "OUTBOX_EVENT", outboxId: "job", event, monotonicNowMs: 3,
+      });
+      await executeStorageEffects(effects, store);
+      state = next;
+      return effects;
+    };
+    const start = { kind: "START", accountId: "alice", bindRequestId: "R1", expectedRevision: "v1" } as const;
+    try {
+      const initial = await submit(start);
+      const interrupted = await submit({ kind: "SIMULATED_KILL_9", accountId: "alice" });
+      reopen();
+      state = hydrate();
+      assert.equal(state.outbox.entries.job?.phase, "INTERRUPTED_RETRYABLE");
+      assert.deepEqual(await submit({ ...start, bindRequestId: "other" }), []);
+      assert.deepEqual(await submit({ ...start, expectedRevision: "v2" }), []);
+      if (replay === "interrupt") {
+        const retry = await submit(start);
+        assert.equal(retry.length, 1);
+        assert.deepEqual(await submit(start), []);
+        reopen();
+        const current = store.getOutbox("job");
+        assert.equal(current?.phase, "EXECUTING");
+        const [record] = await executeStorageEffects(interrupted, store);
+        reopen();
+        assert.deepEqual(store.getOutbox("job"), current);
+        assert.deepEqual(record?.reloadedOutbox, current);
+        state = hydrate();
+        assert.deepEqual(await submit(start), []);
+        const writes = [...initial, ...interrupted, ...retry].filter(e => e.type === "PERSIST_OUTBOX");
+        assert.deepEqual(writes.map(e => [e.expectedRowVersion, e.entry.rowVersion]), [[0, 1], [1, 2], [2, 3]]);
+      } else {
+        const current = store.getOutbox("job");
+        await assert.rejects(executeStorageEffects(initial, store), { reloadedOutbox: current });
+        reopen();
+        assert.deepEqual(store.getOutbox("job"), current);
+        state = hydrate();
+        assert.equal((await submit(start)).length, 1);
+      }
+      const row = store.getOutbox("job");
+      assert.equal(row?.phase, "EXECUTING");
+      assert.equal(row.bindRequestId, "R1");
+      assert.equal(row.expectedRevision, "v1");
+      assert.equal(row.rowVersion, 3);
     } finally {
       store.close();
       rmSync(root, { recursive: true, force: true });
