@@ -29,6 +29,9 @@ export interface SafeJsonFileOptions<T> {
   readonly schema: z.ZodType<T>;
   readonly currentReaderVersion: number;
   readonly currentWriterVersion: number;
+  readonly lockTimeoutMs?: number | undefined;
+  /** Only for replaceable preferences. Unreadable files and future readers still fail closed. */
+  readonly replaceMalformedHeader?: boolean | undefined;
   readonly maxRenameAttempts?: number | undefined;
 }
 
@@ -156,6 +159,7 @@ export class SafeJsonFile<T> {
         writerVersion?: unknown;
       };
     } catch {
+      if (this.opts.replaceMalformedHeader) return null;
       throw new Error("Malformed Pre-Ready JSON file: unable to validate version header");
     }
 
@@ -169,6 +173,10 @@ export class SafeJsonFile<T> {
       !Number.isSafeInteger(raw.writerVersion) ||
       raw.writerVersion < 1
     ) {
+      if (this.opts.replaceMalformedHeader &&
+          !(typeof raw?.minReaderVersion === "number" && raw.minReaderVersion > this.opts.currentReaderVersion)) {
+        return null;
+      }
       throw new Error("Missing or invalid (minReaderVersion, writerVersion) header");
     }
 
@@ -197,7 +205,7 @@ export class SafeJsonFile<T> {
 
     return withFileLock(
       resolveJsonLockPath(this.opts.filePath),
-      DEFAULT_JSON_LOCK_TIMEOUT_MS,
+      this.opts.lockTimeoutMs ?? DEFAULT_JSON_LOCK_TIMEOUT_MS,
       () => {
         const existingHeader = this.readExistingHeader();
         const effectiveMinReader =
@@ -283,7 +291,7 @@ export class SafeJsonFile<T> {
 
     return withFileLock(
       resolveJsonLockPath(this.opts.filePath),
-      DEFAULT_JSON_LOCK_TIMEOUT_MS,
+      this.opts.lockTimeoutMs ?? DEFAULT_JSON_LOCK_TIMEOUT_MS,
       () => {
         const existing = this.read();
         if (existing !== null) {
