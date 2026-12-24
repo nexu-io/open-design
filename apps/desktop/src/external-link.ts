@@ -88,7 +88,9 @@ export function matchesClick(target: BrowserTarget, click: LinkClick | undefined
   }
   if (click.websiteHref !== undefined && !safeWebsitePath(click.websiteHref)) return false;
   if (click.href !== undefined) return browserTarget(click.href)?.url === target.url;
-  // window.open synchronously enters the main process during dispatch.
-  return click.button && popupAt !== undefined && popupAt >= click.started &&
-    (click.taskEnd === undefined || popupAt < click.taskEnd);
+  // Allow clock skew and window-level handlers registered after the preload.
+  // The renderer still consumes the click once and enforces its monotonic TTL.
+  const tolerance = 50;
+  return click.button && popupAt !== undefined && popupAt >= click.started - tolerance &&
+    (click.taskEnd === undefined || popupAt < click.taskEnd + tolerance);
 }

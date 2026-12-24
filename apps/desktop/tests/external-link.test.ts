@@ -190,11 +190,25 @@ it("requires a fresh real main-frame click and denies POST, redirects, frame nav
   assert.deepEqual(f.opened, [docs]);
 });
 
+it("tolerates button clock skew once and rejects popups outside the 50 ms margin", async t => {
+  const f = fixture(t);
+  const button = new Element();
+  let now = 10000;
+  t.mock.method(Date, "now", () => now);
+  for (const offset of [-51, 50, 51, -20, 20]) {
+    now += 200;
+    f.click(button);
+    now += offset;
+    f.open(site + offset);
+    f.open(docs);
+    await setImmediate();
+  }
+  assert.deepEqual(f.opened, [site + "-20", site + "20"]);
+});
+
 it("allows only the first synchronous ordinary popup from a button", async t => {
   const f = fixture(t);
   const button = new Element();
-  f.click(button);
-  f.open(docs);
   f.click(button, true, () => f.navigate(docs));
   f.click(button, true, () => {
     f.open(site);

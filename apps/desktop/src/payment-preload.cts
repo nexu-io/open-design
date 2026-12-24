@@ -3,7 +3,7 @@
 // trusted main-document click in the isolated preload world. Studio can await
 // its pending cloud-mode probe before opening plans, so allow up to one second.
 if (window === window.top) {
-  let click: { at: number; finished?: number; taskEnd?: number; anchor?: HTMLAnchorElement; button: boolean } | undefined;
+  let click: { at: number; started: number; finished?: number; taskEnd?: number; anchor?: HTMLAnchorElement; button: boolean } | undefined;
   const clear = (): void => { click = undefined; };
   const remember = (event: Event): void => {
     if (!event.isTrusted) return;
@@ -15,13 +15,13 @@ if (window === window.top) {
     const button = path.some(node => node instanceof Element && node.matches('button,[role="button"]'));
     if (!anchor && !button && !path.some(node => node instanceof Element && node.matches('[role="link"]'))) return;
     const pending: NonNullable<typeof click> = {
-      at: performance.now(), button, ...(anchor && { anchor }),
+      at: performance.now(), started: Date.now(), button, ...(anchor && { anchor }),
     };
     click = pending;
     // window.open synchronously reaches the main handler before this task
     // returns. Keep that boundary for popups with an ambiguous referrer.
     setTimeout(() => {
-      pending.taskEnd ??= performance.timeOrigin + performance.now();
+      pending.taskEnd ??= Date.now();
       pending.finished = Date.now();
     }, 0);
   };
@@ -30,7 +30,7 @@ if (window === window.top) {
     // End ordinary button authorization at the end of dispatch. The timer
     // above covers handlers which stop propagation before reaching window.
     window.addEventListener(type, event => {
-      if (event.isTrusted && click) click.taskEnd = performance.timeOrigin + performance.now();
+      if (event.isTrusted && click) click.taskEnd = Date.now();
     });
   }
   window.addEventListener("blur", clear);
@@ -63,7 +63,7 @@ if (window === window.top) {
       return {
         href: pending.anchor?.href, button: pending.button,
         websiteHref: pending.anchor?.hostname === "open-design.ai" ? pending.anchor.getAttribute("href") ?? "" : undefined,
-        started: performance.timeOrigin + pending.at,
+        started: pending.started,
         taskEnd: pending.taskEnd, finished: pending.finished,
       };
     },
