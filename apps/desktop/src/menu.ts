@@ -16,7 +16,8 @@ export function installMenu(win: BrowserWindow, zh: boolean): () => void {
       if (win.isDestroyed()) return;
       if (win.isMinimized()) win.restore();
       win.focus();
-      return win.loadURL(studio);
+      // Navigation failures belong to the recovery page after sign-in commits.
+      return win.loadURL(studio).catch(() => undefined);
     }).catch(() => {
       if (!win.isDestroyed()) dialog.showErrorBox("Open Design", zh ? "登录未完成，请重试。" : "Sign-in did not complete. Please try again.");
     }).finally(() => { active = false; }), "login");

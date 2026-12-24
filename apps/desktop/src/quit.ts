@@ -74,7 +74,7 @@ export function attachQuit(win: BrowserWindow, runtime: DesktopShellRuntime, dow
       if (fast) { event.preventDefault(); return; }
       const zh = app.getLocale().startsWith("zh");
       const choice = dialog.showMessageBoxSync(win, {
-        type: "warning", defaultId: 0, cancelId: 0,
+        type: "none", defaultId: 0, cancelId: 0,
         message: zh ? "有未保存的更改。仍要关闭吗？" : "Close and discard unsaved changes?",
         buttons: zh ? ["取消", "放弃更改并关闭"] : ["Cancel", "Discard and close"],
       });

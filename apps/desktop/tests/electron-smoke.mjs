@@ -32,7 +32,10 @@ app.once("browser-window-created", (_, win) => {
       const png = (await win.capturePage()).toPNG();
       writeFileSync(join(process.env.OD_SHOTS, "recovery.png"), png);
     }
-    for (const path of ["/", "/pricing", "/studio-other", "/studio/auth/login", "/studio/../news"]) assert.equal(isStudioSite("https://open-design.ai" + path), false, path);
+    for (const path of [
+      "/", "/pricing", "/studio-other", "/studio/auth/login",
+      "/studio/%61uth/login", "/studio//auth/login", "/studio/../news",
+    ]) assert.equal(isStudioSite("https://open-design.ai" + path), false, path);
     assert.ok(isStudioSite("https://open-design.ai/studio/project"));
     assert.ok(isStudioSite("https://apps.open-design.ai/project"));
     assert.ok(!isStudioSite("https://apps.open-design.ai/auth/login"));
@@ -40,12 +43,13 @@ app.once("browser-window-created", (_, win) => {
     if (!first) {
       const cookies = await profile.cookies.get({ url: "http://127.0.0.1/studio/", name: "om_session" });
       assert.equal(cookies.length, 1);
+      assert.equal(cookies[0].value, "fixture");
       assert.ok(cookies[0].httpOnly && !cookies[0].session);
       console.log("PASS persistent test login after restart");
     }
     if (first) {
       const { loginSmoke } = await import("./login-smoke.mjs");
-      await loginSmoke(profile);
+      await loginSmoke(profile, process.argv.includes("--crash-login"));
       const { stopChild } = await import("../dist/quit.js");
       const options = { env: {}, session: session.fromPartition("transfer") };
       const fork = path => utilityProcess.fork(fileURLToPath(new URL(path, import.meta.url)), [], options);

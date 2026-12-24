@@ -1,4 +1,4 @@
-import { net, BrowserWindow } from "electron";
+import { net, BrowserWindow, session } from "electron";
 import { fireAndLog } from "@open-design/desktop-adapters";
 
 export const studio: string = "https://open-design.ai/studio/";
@@ -6,9 +6,13 @@ export const studio: string = "https://open-design.ai/studio/";
 export function isStudioSite(raw: string): boolean {
   const url = URL.parse(raw);
   if (!url || url.username || url.password || /%2f|%5c/i.test(url.pathname)) return false;
-  const path = url.origin === "https://apps.open-design.ai" ? url.pathname :
-    url.origin === new URL(studio).origin && url.pathname.startsWith("/studio/") ? url.pathname.slice(7) : null;
-  return path !== null && !/^\/auth(?:\/|$)/.test(path);
+  let path = url.pathname;
+  if (url.origin === new URL(studio).origin && path.startsWith("/studio/")) {
+    path = path.slice("/studio".length);
+  } else if (url.origin !== "https://apps.open-design.ai") return false;
+  try {
+    return !/^\/+auth(?:\/|$)/i.test(decodeURIComponent(path));
+  } catch { return false; }
 }
 
 function t(zh: boolean, en: string, cn: string): string {
@@ -37,7 +41,9 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void)
     fireAndLog(view.loadURL(url).catch(() => undefined), "studio");
   }
   function recover(): void {
-    if (!view.isDestroyed() && view.getURL() !== recovery) load(recovery);
+    if (view.isDestroyed() || view.getURL() === recovery) return;
+    view.session.flushStorageData();
+    load(recovery);
   }
   function isLogin(raw: string): boolean {
     const url = URL.parse(raw);
@@ -45,10 +51,14 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void)
       /^\/studio\/auth\/login\/?$/.test(url.pathname);
   }
   view.on("will-navigate", e => {
-    if (!isStudioSite(e.url) || isLogin(e.url)) e.preventDefault();
+    if (!isStudioSite(e.url)) e.preventDefault();
     if (isLogin(e.url)) login();
   });
-  view.on("will-redirect", e => { if (e.isMainFrame && !isStudioSite(e.url)) e.preventDefault(); });
+  view.on("will-redirect", e => {
+    if (!e.isMainFrame || isStudioSite(e.url)) return;
+    e.preventDefault();
+    if (isLogin(e.url)) login();
+  });
   view.setWindowOpenHandler(({ url }) => {
     if (isLogin(url)) login();
     else if (isStudioSite(url)) load(url);
@@ -65,14 +75,20 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void)
   });
   // Preserve the live editor and its pending writes during a temporary disconnect.
   let offline: BrowserWindow | undefined;
+  let notified = false;
   const check = setInterval(() => {
     if (net.isOnline()) {
+      notified = false;
       offline?.close();
-    } else if (!offline && !view.isDestroyed() && isStudioSite(view.getURL()) && !view.isLoading()) {
+    } else if (!notified && !offline && !view.isDestroyed() && isStudioSite(view.getURL()) && !view.isLoading()) {
       view.session.flushStorageData();
+      notified = true;
       const panel = new BrowserWindow({
         parent: win, width: 600, height: 400, autoHideMenuBar: true,
-        webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+        webPreferences: {
+          session: session.fromPartition("offline", { cache: false }),
+          sandbox: true, contextIsolation: true, nodeIntegration: false,
+        },
       });
       offline = panel;
       panel.once("closed", () => { offline = undefined; });

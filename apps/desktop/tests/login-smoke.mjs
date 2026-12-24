@@ -13,7 +13,7 @@ function navigate(url) {
   });
 }
 
-export async function loginSmoke(profile) {
+export async function loginSmoke(profile, crash = false) {
   let mode, redirect, challenge, issued, used, callback;
   let exchanges = 0;
   const server = createServer(async (req, res) => {
@@ -51,6 +51,11 @@ export async function loginSmoke(profile) {
     }
     assert.equal(pathname, "/studio/auth/me");
     assert.match(req.headers.cookie ?? "", /om_session=(fixture|unverified)/);
+    if (mode === "crash") {
+      console.log("KILL while verification is pending");
+      process.kill(process.pid, "SIGKILL");
+      return;
+    }
     if (mode === "interrupted") return;
     res.end(JSON.stringify({
       authenticated: true, user: { id: mode === "account" ? "B" : "A" },
@@ -61,7 +66,7 @@ export async function loginSmoke(profile) {
   await once(server, "listening");
   const base = "http://127.0.0.1:" + server.address().port + "/studio/";
   try {
-    for (mode of ["503", "interrupted", "success", "replay", "state", "account", "workspace", "missing", "503", "interrupted", "timeout", "success"]) {
+    for (mode of crash ? ["crash"] : ["503", "interrupted", "success", "replay", "state", "account", "workspace", "missing", "503", "interrupted", "timeout", "success"]) {
       const values = async () => (await profile.cookies.get({url: base, name: "om_session"})).map(c => c.value);
       const previous = await values();
       const before = exchanges;
