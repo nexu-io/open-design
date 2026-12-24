@@ -11,8 +11,8 @@ export function desktopMenu(
   const separator: Item = { type: "separator" };
   const about: Item = { role: "about", label: zh ? `关于 ${displayName}` : `About ${displayName}` };
   const quit: Item = { role: "quit", label: zh ? "退出" : "Quit", accelerator: "CmdOrCtrl+Q" };
-  const command = (id: Action, label: string, accelerator: string): Item =>
-    ({ id, label, accelerator, click: () => navigate(id) });
+  const command = (id: Action, label: string, accelerator?: string): Item =>
+    ({ id, label, ...(accelerator && { accelerator }), click: () => navigate(id) });
   const account: Item[] = [
     { label: zh ? "登录" : "Sign in", click: login },
     command("settings", zh ? "设置…" : "Settings…", "CmdOrCtrl+,"),
@@ -34,7 +34,7 @@ export function desktopMenu(
     { label: zh ? "显示" : "View", submenu: [
       command("reload", zh ? "刷新" : "Reload", "CmdOrCtrl+R"), separator,
       { role: "resetZoom", label: zh ? "实际大小" : "Actual Size", accelerator: "CmdOrCtrl+0" },
-      { role: "zoomIn", label: zh ? "放大" : "Zoom In", accelerator: "CmdOrCtrl+Plus" },
+      { role: "zoomIn", label: zh ? "放大" : "Zoom In", accelerator: mac ? "Cmd+=" : "Ctrl+Plus" },
       { role: "zoomOut", label: zh ? "缩小" : "Zoom Out", accelerator: "CmdOrCtrl+-" }, separator,
       { role: "togglefullscreen", label: zh ? "切换全屏" : "Toggle Full Screen", accelerator: mac ? "Ctrl+Cmd+F" : "F11" },
     ] },
@@ -44,7 +44,7 @@ export function desktopMenu(
     ] },
     { role: "windowMenu", label: zh ? "窗口" : "Window" },
     { role: "help", label: zh ? "帮助" : "Help", submenu: [
-      command("help", zh ? "Studio 帮助" : "Studio Help", mac ? "Cmd+Shift+/" : "F1"),
+      command("help", zh ? "Studio 帮助" : "Studio Help", mac ? undefined : "F1"),
       separator, ...support, ...mac ? [] : [separator, about],
     ] },
   );

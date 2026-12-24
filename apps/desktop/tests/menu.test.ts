@@ -22,7 +22,7 @@ for (const mac of [true, false]) {
     for (const [id, accelerator] of Object.entries({
       new: "CmdOrCtrl+N", settings: "CmdOrCtrl+,", reload: "CmdOrCtrl+R",
       back: mac ? "Cmd+[" : "Alt+Left", forward: mac ? "Cmd+]" : "Alt+Right",
-      help: mac ? "Cmd+Shift+/" : "F1",
+      help: mac ? undefined : "F1",
     })) {
       const item = items.find(item => item.id === id);
       assert.equal(item.accelerator, accelerator);

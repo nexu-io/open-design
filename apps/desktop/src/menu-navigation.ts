@@ -6,11 +6,16 @@ import { isStudioSite, recoveryPage, studio } from "./studio.js";
 // Match Studio's WorkspaceFrame desktop actions and workspacePageRouting paths.
 const pages = { new: "explore", settings: "settings/general", help: "settings/help" };
 
+const pending = new WeakMap<BrowserWindow, AbortController>();
+
+export function cancelMenuNavigation(win: BrowserWindow): void {
+  pending.get(win)?.abort();
+}
+
 export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () => boolean): (action: Action) => void {
   const view = win.webContents;
   const recovery = recoveryPage(zh);
-  let pending: AbortController | undefined;
-  const cancel = (): void => pending?.abort();
+  const cancel = (): void => cancelMenuNavigation(win);
   app.on("before-quit", cancel);
   win.on("close", cancel);
   win.once("closed", () => { cancel(); app.off("before-quit", cancel); });
@@ -20,7 +25,10 @@ export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () 
     if (url === recovery && action === "reload") return studio;
     if (!isStudioSite(url)) return;
     if (action === "reload") return url;
-    if (action !== "back" && action !== "forward") return new URL(pages[action], studio).href;
+    if (action !== "back" && action !== "forward") {
+      const base = new URL(url).origin === new URL(studio).origin ? studio : new URL("/", url);
+      return new URL(pages[action], base).href;
+    }
     // Never cross an account handoff, auth or recovery entry. The account
     // owner also clears Chromium history before committing a new identity.
     const history = view.navigationHistory;
@@ -66,8 +74,9 @@ export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () 
   }
 
   function navigate(action: Action): void {
-    if (pending || win.isDestroyed() || !ready()) return;
+    if (pending.has(win) || win.isDestroyed() || !ready()) return;
     const focused = BrowserWindow.getFocusedWindow();
+    if (!focused && win.isVisible()) return;
     if (focused && focused !== win) {
       // The temporary offline panel's retry link only dismisses the panel
       // once connectivity returns. Never reload the live editor behind it.
@@ -75,17 +84,27 @@ export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () 
           focused.webContents.getURL() === recovery && net.isOnline()) focused.close();
       return;
     }
+    if (action === "reload" && win.getChildWindows().some(child => child.webContents.getURL() === recovery)) return;
     const request = new AbortController();
-    pending = request;
-    void leave(action, request.signal).catch(() => undefined).finally(() => { pending = undefined; });
+    pending.set(win, request);
+    void leave(action, request.signal).catch(() => undefined).finally(() => { pending.delete(win); });
   }
 
+  const mac = process.platform === "darwin";
+  // AppKit resolves key equivalents before Chromium sees the next key.
+  // Never latch its menu off when composition ends in a native candidate UI.
+  const restore = (): void => { if (!view.isDestroyed()) view.setIgnoreMenuShortcuts(false); };
+  win.on("blur", restore);
+  view.on("blur", restore);
+  view.on("did-navigate", restore);
+  view.on("did-navigate-in-page", restore);
+  view.on("before-mouse-event", (_, mouse) => { if (mouse.type === "mouseDown") restore(); });
   view.on("before-input-event", (event, input) => {
     const composing = input.isComposing || input.key === "Process" || (input.alt && input.control);
-    view.setIgnoreMenuShortcuts(composing);
+    if (!mac) view.setIgnoreMenuShortcuts(composing);
     // Studio also handles this chord. Check unsent edits before its handler runs.
     if (!composing && input.type === "keyDown" && !input.shift && !input.alt &&
-        (input.meta || input.control) && input.key === ",") {
+        (mac ? input.meta && !input.control : input.control && !input.meta) && input.key === ",") {
       event.preventDefault();
       if (!input.isAutoRepeat) navigate("settings");
     }

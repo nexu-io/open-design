@@ -5,7 +5,8 @@ import { once } from "node:events";
 import { setImmediate as tick } from "node:timers/promises";
 import { app, BrowserWindow, dialog, Menu } from "electron";
 import { installMenu } from "../dist/menu.js";
-import { trackEdits } from "../dist/unsent.js";
+import { guardClose } from "../dist/close.js";
+import { bootstrapDesktopShell } from "../dist/main.js";
 import { attachStudio, recoveryPage, studio } from "../dist/studio.js";
 
 app.setPath("userData", process.env.OD_SMOKE_ROOT);
@@ -20,20 +21,24 @@ app.whenReady().then(async () => {
     ({ url }, done) => done({ cancel: !url.startsWith(local) }));
   // Translate the fixture origin at the Electron boundary. Chromium owns
   // the actual entries, traversal, preload, beforeunload and reload.
+  let base = studio;
   const load = view.loadURL.bind(view);
   const current = view.getURL.bind(view);
   const history = view.navigationHistory;
   const entry = history.getEntryAtIndex.bind(history);
-  view.loadURL = url => load(url.replace(studio, local));
-  view.getURL = () => current().replace(local, studio);
+  view.loadURL = url => load(url.replace(base, local));
+  view.getURL = () => current().replace(local, base);
   history.getEntryAtIndex = index => {
     const item = entry(index);
-    return item && { ...item, url: item.url.replace(local, studio) };
+    return item && { ...item, url: item.url.replace(local, base) };
   };
-  trackEdits(view);
+  const runtime = bootstrapDesktopShell(process.env.OD_SMOKE_ROOT);
+  const consent = Promise.withResolvers();
+
   attachStudio(win, false, () => {});
   let ready = true;
   installMenu(win, () => {}, false, [], () => ready);
+  guardClose(win, runtime, () => consent.resolve(), () => consent.reject(Error("Clean close cancelled")));
   const click = id => Menu.getApplicationMenu().getMenuItemById(id).click();
   let prompts = 0, discard = false;
   let prompted;
@@ -46,9 +51,15 @@ app.whenReady().then(async () => {
     const loaded = once(view, "did-finish-load");
     click(id);
     await loaded;
-    assert.equal(view.getURL(), studio + path);
+    assert.equal(view.getURL(), base + path);
     await tick();
   };
+  base = "https://apps.open-design.ai/";
+  await win.loadURL(base + "editor/p1");
+  await go("new", "explore");
+  await go("settings", "settings/general");
+  await go("help", "settings/help");
+  base = studio;
   await win.loadURL(studio);
   await view.executeJavaScript("history.pushState({}, '', 'explore')");
   for (const [id, path] of [["back", ""], ["forward", "explore"]]) {
@@ -56,7 +67,7 @@ app.whenReady().then(async () => {
     click(id);
     await moved;
     await tick();
-    assert.equal(view.getURL(), studio + path);
+    assert.equal(view.getURL(), base + path);
     assert.equal(view.listenerCount("will-prevent-unload"), 0);
   }
   await win.loadURL(studio);
@@ -79,13 +90,27 @@ app.whenReady().then(async () => {
     assert.equal(view.getURL(), studio + "explore");
     assert.equal(await view.executeJavaScript("document.querySelector('textarea').value"), "draft");
   }
-  for (const modifier of [{ isComposing: true }, { alt: true }]) {
-    view.emit("before-input-event", { preventDefault: () => assert.fail("IME or AltGr intercepted") },
-      { type: "keyDown", key: ",", control: true, ...modifier });
+  const mac = process.platform === "darwin";
+  const ignored = [];
+  const ignore = view.setIgnoreMenuShortcuts.bind(view);
+  view.setIgnoreMenuShortcuts = value => { ignored.push(value); ignore(value); };
+  const input = modifiers => view.emit("before-input-event", { preventDefault: () => assert.fail("unexpected interception") },
+    { type: "keyDown", key: ",", alt: false, control: false, meta: false, ...modifiers });
+  for (const reset of [() => view.emit("blur"), () => win.emit("blur"),
+    () => view.emit("before-mouse-event", {}, { type: "mouseDown" }),
+    () => view.executeJavaScript("history.pushState({}, '', location.href)")]) {
+    input({ isComposing: true, meta: mac, control: !mac });
+    if (!mac) assert.equal(ignored.at(-1), true);
+    await reset();
+    assert.equal(ignored.at(-1), false);
   }
+  input({ alt: true, control: true });
+  input({ meta: !mac, control: mac });
+  assert.equal(ignored.at(-1), false);
+  if (mac) assert.ok(!ignored.includes(true));
   await view.executeJavaScript("window.onkeydown = () => { document.title = 'unexpected'; }; true");
   prompted = Promise.withResolvers();
-  view.sendInputEvent({ type: "keyDown", keyCode: ",", modifiers: ["control"] });
+  view.sendInputEvent({ type: "keyDown", keyCode: ",", modifiers: [mac ? "meta" : "control"] });
   await prompted.promise;
   await tick();
   assert.equal(await view.executeJavaScript("document.title"), "");
@@ -114,6 +139,21 @@ app.whenReady().then(async () => {
     assert.equal(prompts, 8);
     assert.equal(view.getURL(), studio);
   }
+  await win.loadURL(studio);
+  discard = false;
+  await view.executeJavaScript(`window.onbeforeunload = () => {
+    const until = performance.now() + 300;
+    while (performance.now() < until) {}
+  }; true`, true);
+  const probing = once(view, "did-start-navigation");
+  click("new");
+  const [navigation] = await probing;
+  assert.ok(navigation.url.startsWith("od-close:"));
+  win.close();
+  await consent.promise;
+  assert.equal(prompts, 8);
+  assert.equal(view.getURL(), studio);
+  console.log("PASS both Studio origins, shortcut reset, clean close during a 300ms unload probe");
   server.close();
   win.destroy();
   console.log("PASS Studio routes, history, 6 draft cancellations + Ctrl-comma, discard + reload, offline retry and history barriers");

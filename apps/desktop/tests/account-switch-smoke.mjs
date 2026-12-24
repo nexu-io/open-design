@@ -260,7 +260,13 @@ async function check() {
         const prior = [...commits];
         const asked = Promise.withResolvers();
         dialog.showMessageBoxSync = () => { prompts++; asked.resolve(); return Number(discard); };
+        // Start a menu check on the local editor, then sign in before the
+        // deferred check runs. Only the account switch may ask about the draft.
+        const currentURL = view.getURL.bind(view);
+        view.getURL = () => studio;
+        Menu.getApplicationMenu().getMenuItemById("new").click();
         login();
+        view.getURL = currentURL;
         await Promise.race([asked.promise, readyPage.promise]);
         await delay(50);
         assert.equal(prompts, ++count);

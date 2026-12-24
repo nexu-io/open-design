@@ -9,6 +9,7 @@ import type { KernelEffect } from "@open-design/desktop-core";
 import type { DesktopShellRuntime } from "./main.js";
 import { attachDownloads } from "./downloads.js";
 import { attachQuit } from "./quit.js";
+import { cancelMenuNavigation } from "./menu-navigation.js";
 import { confirmLeave } from "./close.js";
 import { flushStore } from "./shutdown.js";
 import { requestLogin } from "./login-action.js";
@@ -90,6 +91,7 @@ export async function openAccountWindows(
     });
     function login(): void {
       if (signingIn || !idle() || win.isDestroyed()) return;
+      cancelMenuNavigation(win);
       signingIn = new AbortController();
       fireAndLog(change(signingIn.signal).catch(() => {
         if (!win.isDestroyed() && idle()) dialog.showErrorBox(displayName, zh ?
