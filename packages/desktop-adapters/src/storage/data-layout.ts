@@ -73,8 +73,8 @@ export function initializeDesktopDataLayout(
     cacheDir: "cache",
     l2aPacksDir: "plugins/l2a-packs",
   };
-  layoutFile.write(manifest, 1);
-  return { paths, manifest };
+  const created = layoutFile.writeIfMissing(manifest, 1);
+  return { paths, manifest: created.data };
 }
 
 export function resolveAccountDbPath(rootDir: string, accountId: string): string {

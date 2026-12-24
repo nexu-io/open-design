@@ -4,7 +4,12 @@
  */
 const DANGEROUS_FLAG_PREFIXES: readonly string[] = [
   "--no-sandbox",
+  "--no-zygote",
   "--disable-web-security",
+  "--disable-site-isolation-trials",
+  "--disable-features",
+  "--allow-running-insecure-content",
+  "--unsafely-treat-insecure-origin-as-secure",
   "--remote-debugging-port",
   "--remote-debugging-pipe",
   "--js-flags",
@@ -14,6 +19,18 @@ const DANGEROUS_FLAG_PREFIXES: readonly string[] = [
   "--inspect",
   "--inspect-brk",
   "--enable-blink-features",
+  "--proxy-server",
+  "--proxy-pac-url",
+  "--proxy-bypass-list",
+  "--ignore-certificate-errors",
+  "--ignore-certificate-errors-spki-list",
+  "--user-data-dir",
+  "--disk-cache-dir",
+  "--host-resolver-rules",
+  "--load-extension",
+  "--node-options",
+  "--require",
+  "--import",
 ];
 
 const FORBIDDEN_SILENT_HOSTS_OR_PATHS: readonly string[] = [
@@ -26,6 +43,9 @@ const FORBIDDEN_SILENT_HOSTS_OR_PATHS: readonly string[] = [
 ];
 
 const MAX_DEEPLINK_LENGTH = 2_048;
+const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
+const PATH_TRAVERSAL_RE = /(?:^|[\\/])\.\.(?:[\\/]|$|\?|#)/;
+const PERCENT_ENCODING_RE = /%[0-9a-fA-F]{2}/;
 
 export interface ParsedExternalDeepLink {
   readonly ok: true;
@@ -64,6 +84,12 @@ export interface SanitizedArgvResult {
   readonly deepLinks: readonly string[];
 }
 
+function isDangerousFlag(lowerArg: string): boolean {
+  return DANGEROUS_FLAG_PREFIXES.some(
+    (prefix) => lowerArg === prefix || lowerArg.startsWith(`${prefix}=`),
+  );
+}
+
 export function sanitizeProcessArgv(
   argv: readonly string[],
   allowedProtocols: readonly string[],
@@ -79,7 +105,7 @@ export function sanitizeProcessArgv(
       continue;
     }
     const lower = arg.toLowerCase();
-    if (!seenTerminator && DANGEROUS_FLAG_PREFIXES.some((prefix) => lower.startsWith(prefix))) {
+    if (!seenTerminator && isDangerousFlag(lower)) {
       rejectedFlags.push(arg);
       continue;
     }
@@ -94,10 +120,30 @@ export function sanitizeProcessArgv(
   return { rejectedFlags, deepLinks };
 }
 
+function decodeLayers(value: string, maxRounds = 5): readonly string[] | null {
+  const layers: string[] = [value];
+  let current = value;
+  for (let round = 0; round < maxRounds; round += 1) {
+    const hasEncodedPercent =
+      round === 0 ? current.includes("%") : PERCENT_ENCODING_RE.test(current);
+    if (!hasEncodedPercent) break;
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(current);
+    } catch {
+      return null;
+    }
+    if (decoded === current) break;
+    layers.push(decoded);
+    current = decoded;
+  }
+  return layers;
+}
+
 /**
  * Validates untrusted external protocol links (`od://`, `opendesign://`, `openmotion://`).
- * External deep links NEVER silently execute privileged operations; sensitive routes
- * are downgraded to `confirm-ui` requiring explicit native HITL confirmation.
+ * External deep links NEVER silently execute privileged operations; sensitive routes,
+ * queries, and fragments are downgraded to `confirm-ui` requiring explicit native HITL confirmation.
  */
 export function parseExternalDeepLink(
   rawUrl: string,
@@ -106,18 +152,25 @@ export function parseExternalDeepLink(
   if (rawUrl.length === 0 || rawUrl.length > MAX_DEEPLINK_LENGTH) {
     return { ok: false, reason: "too_long" };
   }
-  if (/[\u0000-\u001f\u007f]/.test(rawUrl)) {
+  if (CONTROL_CHAR_RE.test(rawUrl)) {
     return { ok: false, reason: "control_chars" };
   }
 
-  // Check raw & percent-decoded URL BEFORE WHATWG URL() normalizes dot segments away.
-  let decodedRaw = rawUrl;
-  try {
-    decodedRaw = decodeURIComponent(rawUrl);
-  } catch {
+  // Check raw & iteratively percent-decoded layers BEFORE WHATWG URL() normalizes dot segments away.
+  const decodedLayers = decodeLayers(rawUrl);
+  if (decodedLayers === null) {
     return { ok: false, reason: "invalid_url" };
   }
-  if (/(?:^|[\\/])\.\.(?:[\\/]|$|\?|#)/.test(rawUrl) || /(?:^|[\\/])\.\.(?:[\\/]|$|\?|#)/.test(decodedRaw)) {
+  for (const layer of decodedLayers) {
+    if (CONTROL_CHAR_RE.test(layer)) {
+      return { ok: false, reason: "control_chars" };
+    }
+    if (PATH_TRAVERSAL_RE.test(layer)) {
+      return { ok: false, reason: "path_traversal" };
+    }
+  }
+  // Reject residual encoded smuggling (e.g., >5 layers of %2525...2e).
+  if (PERCENT_ENCODING_RE.test(decodedLayers[decodedLayers.length - 1]!)) {
     return { ok: false, reason: "path_traversal" };
   }
 
@@ -134,14 +187,22 @@ export function parseExternalDeepLink(
     return { ok: false, reason: "scheme_not_allowed" };
   }
 
-  const decodedPath = decodeURIComponent(parsed.pathname);
+  const pathLayers = decodeLayers(parsed.pathname) ?? [parsed.pathname];
+  const searchLayers = decodeLayers(parsed.search) ?? [parsed.search];
+  const hashLayers = decodeLayers(parsed.hash) ?? [parsed.hash];
 
   const host = parsed.hostname.toLowerCase();
-  const lowerPath = decodedPath.toLowerCase();
+  const inspectableSurfaces = [
+    host,
+    ...pathLayers.map((s) => s.toLowerCase()),
+    ...searchLayers.map((s) => s.toLowerCase()),
+    ...hashLayers.map((s) => s.toLowerCase()),
+  ];
+
   const requiresConfirmation =
     host === "auth" ||
-    FORBIDDEN_SILENT_HOSTS_OR_PATHS.some(
-      (token) => host.includes(token) || lowerPath.includes(token),
+    FORBIDDEN_SILENT_HOSTS_OR_PATHS.some((token) =>
+      inspectableSurfaces.some((surface) => surface.includes(token)),
     );
 
   return {

@@ -1,5 +1,13 @@
-import { existsSync, lstatSync, readFileSync } from "node:fs";
+import {
+  constants as fsConstants,
+  closeSync,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readFileSync,
+} from "node:fs";
 import { fileURLToPath } from "node:url";
+import { assertNoSymlinkPath } from "../os-security/handle-guard.js";
 
 /**
  * Band 2 (legacy): Read-only loader for contracts/legacy-handoff-v1.json and legacy 0.27.x inspection.
@@ -18,14 +26,37 @@ export interface LegacyHandoffContractSummary {
 const DEFAULT_CONTRACT_URL = new URL("../../../../contracts/legacy-handoff-v1.json", import.meta.url);
 
 export function loadLegacyHandoffContract(contractFilePath: string): LegacyHandoffContractSummary {
-  if (!existsSync(contractFilePath)) {
-    throw new Error(`Missing legacy handoff contract: ${contractFilePath}`);
+  // Reject dangling symlinks and symlinked ancestors BEFORE opening (never gate on existsSync).
+  assertNoSymlinkPath(contractFilePath);
+
+  let stat: ReturnType<typeof lstatSync>;
+  try {
+    stat = lstatSync(contractFilePath);
+  } catch (err: unknown) {
+    if ((err as NodeJS.ErrnoException | null)?.code === "ENOENT") {
+      throw new Error(`Missing legacy handoff contract: ${contractFilePath}`);
+    }
+    throw err;
   }
-  const stat = lstatSync(contractFilePath);
+
   if (stat.isSymbolicLink() || !stat.isFile()) {
     throw new Error("Refusing symlinked legacy-handoff-v1.json");
   }
-  const raw = JSON.parse(readFileSync(contractFilePath, "utf8")) as {
+
+  const flags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0);
+  const fd = openSync(contractFilePath, flags);
+  let content: string;
+  try {
+    const fdStat = fstatSync(fd);
+    if (!fdStat.isFile()) {
+      throw new Error("Refusing non-regular legacy-handoff-v1.json");
+    }
+    content = readFileSync(fd, "utf8");
+  } finally {
+    closeSync(fd);
+  }
+
+  const raw = JSON.parse(content) as {
     schemaVersion: number;
     contractId: string;
     source: { legacyVersion: string };

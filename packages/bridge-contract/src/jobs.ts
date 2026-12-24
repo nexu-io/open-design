@@ -35,29 +35,35 @@ export interface JobChangedEvent {
   readonly seq: number;
 }
 
+const identifier = z.string().min(1).max(256).regex(/^[^\u0000-\u001f\u007f]+$/);
+
 export const JobResolutionInfoSchema: z.ZodType<JobResolutionInfo> = z.strictObject({
   reason: z.enum(["active_cloud_job", "revision_conflict"]),
   localArtifactRetained: z.literal(true),
   retentionExpiresAtMs: z.number().int().positive(),
-  expectedRevision: z.string().min(1).optional(),
+  expectedRevision: identifier.optional(),
 }) as z.ZodType<JobResolutionInfo>;
 
 export const JobRecordSchema: z.ZodType<JobRecord> = z
   .strictObject({
-    jobId: z.string().min(1),
-    idempotencyKey: z.string().min(8),
-    kind: z.string().min(1),
+    jobId: identifier,
+    idempotencyKey: identifier.min(8),
+    kind: identifier,
     state: z.enum(JOB_STATES),
     seq: z.number().int().nonnegative(),
     progress: z.number().min(0).max(1).optional(),
     resolution: JobResolutionInfoSchema.optional(),
   })
   .refine(
-    (record) => record.state !== "NEEDS_RESOLUTION" || record.resolution !== undefined,
+    (record) => (record.state === "NEEDS_RESOLUTION") === (record.resolution !== undefined),
     "NEEDS_RESOLUTION jobs must include resolution metadata retaining the local artifact",
+  )
+  .refine(
+    (record) => record.state !== "SUCCEEDED" || record.progress === undefined || record.progress === 1,
+    "SUCCEEDED jobs cannot carry partial progress < 1",
   ) as z.ZodType<JobRecord>;
 
 export const JobChangedEventSchema: z.ZodType<JobChangedEvent> = z.strictObject({
-  jobId: z.string().min(1),
+  jobId: identifier,
   seq: z.number().int().nonnegative(),
 });

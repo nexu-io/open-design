@@ -6,7 +6,7 @@ import {
   type DistributionManifest,
   type HostInfo,
 } from "@open-design/bridge-contract";
-import type { AuthorizedCall } from "@open-design/desktop-core";
+import { consumeAuthorizedCall, type AuthorizedCall } from "@open-design/desktop-core";
 
 export function createHostInfoCapability(
   manifest: DistributionManifest,
@@ -34,5 +34,5 @@ export function createHostInfoCapability(
         safeMode: isSafeMode(),
       };
     },
-  });
+  }, consumeAuthorizedCall);
 }

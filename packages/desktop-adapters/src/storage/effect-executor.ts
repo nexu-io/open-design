@@ -37,7 +37,12 @@ export async function executeStorageEffects(
           continue;
         }
       } else if (effect.type === "FLUSH_SQLITE") {
-        store.checkpointWal();
+        const checkpoint = store.checkpointWal(effect.budgetMs);
+        if (checkpoint.busy !== 0) {
+          throw new Error(
+            `SQLite WAL checkpoint busy (${String(checkpoint.busy)}): ${String(checkpoint.checkpointed)}/${String(checkpoint.log)} frames checkpointed`,
+          );
+        }
       }
       executed.push({
         effectType: effect.type,

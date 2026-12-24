@@ -34,7 +34,7 @@ export interface DistributionManifest {
 const httpsOriginSchema = z
   .string()
   .url()
-  .refine((value) => value.startsWith("https://"), "Origin must use https://");
+  .refine((value) => value.startsWith("https://") && URL.parse(value)?.origin === value, "Origin must use https://");
 
 export const STUDIO_ORIGIN: "https://apps.open-design.ai" = "https://apps.open-design.ai";
 

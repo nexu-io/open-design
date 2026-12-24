@@ -25,6 +25,40 @@ export interface TraceContext {
 
 const traceStorage = new AsyncLocalStorage<TraceContext>();
 
+interface AuthorizedCallToken {
+  readonly owner: object;
+  consumed: boolean;
+}
+
+const authorizedCallTokens = new WeakMap<object, AuthorizedCallToken>();
+
+function deepFreezeClone<T>(value: T): T {
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    const cloned = value.map((item) => deepFreezeClone(item));
+    return Object.freeze(cloned) as unknown as T;
+  }
+  const cloned: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    cloned[k] = deepFreezeClone(v);
+  }
+  return Object.freeze(cloned) as T;
+}
+
+export function consumeAuthorizedCall(owner: object, call: unknown): boolean {
+  if (call === null || typeof call !== "object") {
+    return false;
+  }
+  const token = authorizedCallTokens.get(call);
+  if (token === undefined || token.consumed || token.owner !== owner) {
+    return false;
+  }
+  token.consumed = true;
+  return true;
+}
+
 export function runWithTraceContext<T>(fn: () => T, monotonicNowMs: number): T {
   const incidentId = `inc_${randomUUID().replaceAll("-", "")}` as IncidentId;
   return traceStorage.run({ incidentId, startedAtMs: monotonicNowMs }, fn);
@@ -66,27 +100,64 @@ export interface PolicyAdmissionInput {
   readonly effectivePolicyDigest: string;
 }
 
+interface RateBucket {
+  timestamps: number[];
+  lastSeenMs: number;
+}
+
+const MAX_RATE_LIMIT_BUCKETS = 4_096;
+
 export class ViewRateLimiter {
-  private readonly buckets = new Map<string, number[]>();
+  private readonly buckets = new Map<string, RateBucket>();
 
   public checkAndRecord(
     principalKey: string,
     rateLimitClass: "standard" | "external-navigation",
     monotonicNowMs: number,
   ): boolean {
+    if (!Number.isFinite(monotonicNowMs) || monotonicNowMs < 0) {
+      return false;
+    }
+
     const windowMs = rateLimitClass === "standard" ? 1_000 : 5_000;
     const maxCalls = rateLimitClass === "standard" ? 60 : 2;
     const bucketKey = `${principalKey}:${rateLimitClass}`;
-    const existing = this.buckets.get(bucketKey) ?? [];
-    const cutoff = monotonicNowMs - windowMs;
-    const active = existing.filter((ts) => ts > cutoff);
-    if (active.length >= maxCalls) {
-      this.buckets.set(bucketKey, active);
+    const existing = this.buckets.get(bucketKey);
+
+    if (existing !== undefined && monotonicNowMs < existing.lastSeenMs) {
       return false;
     }
+
+    const cutoff = monotonicNowMs - windowMs;
+    const active = existing === undefined ? [] : existing.timestamps.filter((ts) => ts > cutoff);
+
+    if (active.length >= maxCalls) {
+      this.buckets.set(bucketKey, { timestamps: active, lastSeenMs: monotonicNowMs });
+      return false;
+    }
+
+    if (existing === undefined && this.buckets.size >= MAX_RATE_LIMIT_BUCKETS) {
+      this.pruneOldBuckets(monotonicNowMs);
+      if (this.buckets.size >= MAX_RATE_LIMIT_BUCKETS) {
+        const oldestKey = this.buckets.keys().next().value;
+        if (oldestKey !== undefined) {
+          this.buckets.delete(oldestKey);
+        }
+      }
+    }
+
     active.push(monotonicNowMs);
-    this.buckets.set(bucketKey, active);
+    this.buckets.set(bucketKey, { timestamps: active, lastSeenMs: monotonicNowMs });
     return true;
+  }
+
+  private pruneOldBuckets(nowMs: number): void {
+    for (const [key, bucket] of this.buckets.entries()) {
+      const windowMs = key.endsWith(":external-navigation") ? 5_000 : 1_000;
+      if (nowMs - bucket.lastSeenMs > windowMs) {
+        this.buckets.delete(key);
+      }
+    }
   }
 
   public clear(principalKey?: string): void {
@@ -137,28 +208,41 @@ export function authorizeCapabilityCall<TIn extends JsonControlValue, TOut exten
     };
   }
 
-  if (envelope.caller.kind === "web-frame") {
-    const dualKeyOriginOk = isPrivilegedDocumentAllowed(
-      envelope.origin,
-      envelope.pathname,
-      policy.privilegedDocuments,
-    );
-    const dualKeyHeaderOk = envelope.edgePrivilegeHeader === "studio-v1";
-    const isRecoveryRole = envelope.caller.viewRole === "recovery-workbench";
+  // Fail-closed for non-web-frame callers (local-agent / cloud-runner are unimplemented in P1).
+  if (envelope.caller.kind !== "web-frame") {
+    return {
+      ok: false,
+      error: createCanonicalError("FORBIDDEN", incidentId),
+    };
+  }
 
-    if (!isRecoveryRole && (!dualKeyOriginOk || !dualKeyHeaderOk)) {
-      return {
-        ok: false,
-        error: createCanonicalError("FORBIDDEN", incidentId),
-      };
-    }
+  // Fail-closed for recovery-workbench until a verified local bundled ASAR origin exists.
+  if (envelope.caller.viewRole === "recovery-workbench") {
+    return {
+      ok: false,
+      error: createCanonicalError("FORBIDDEN", incidentId),
+    };
+  }
 
-    if (!capability.allowedRoles.includes(envelope.caller.viewRole)) {
-      return {
-        ok: false,
-        error: createCanonicalError("FORBIDDEN", incidentId),
-      };
-    }
+  const dualKeyOriginOk = isPrivilegedDocumentAllowed(
+    envelope.origin,
+    envelope.pathname,
+    policy.privilegedDocuments,
+  );
+  const dualKeyHeaderOk = envelope.edgePrivilegeHeader === "studio-v1";
+
+  if (!dualKeyOriginOk || !dualKeyHeaderOk) {
+    return {
+      ok: false,
+      error: createCanonicalError("FORBIDDEN", incidentId),
+    };
+  }
+
+  if (!capability.allowedRoles.includes(envelope.caller.viewRole)) {
+    return {
+      ok: false,
+      error: createCanonicalError("FORBIDDEN", incidentId),
+    };
   }
 
   if (
@@ -189,17 +273,18 @@ export function authorizeCapabilityCall<TIn extends JsonControlValue, TOut exten
     };
   }
 
-  const ctx: VerifiedCallContext = {
+  const frozenInput = deepFreezeClone(parsed.data);
+  const frozenCtx: VerifiedCallContext = deepFreezeClone({
     incidentId,
     caller: envelope.caller,
     origin: envelope.origin,
     accountId: envelope.accountId,
     workspaceId: envelope.workspaceId,
     policyDigest: policy.effectivePolicyDigest,
-  };
+  });
 
   if (capability.hitl !== undefined) {
-    const fact = capability.hitl(parsed.data, ctx);
+    const fact = capability.hitl(frozenInput, frozenCtx);
     const approved = envelope.hitlApproved?.(fact) ?? false;
     if (!approved) {
       return {
@@ -209,10 +294,12 @@ export function authorizeCapabilityCall<TIn extends JsonControlValue, TOut exten
     }
   }
 
-  const call = {
-    input: parsed.data,
-    ctx,
-  } as AuthorizedCall<TIn>;
+  const call = Object.freeze({
+    input: frozenInput,
+    ctx: frozenCtx,
+  }) as AuthorizedCall<TIn>;
+
+  authorizedCallTokens.set(call, { owner: capability, consumed: false });
 
   return { ok: true, call };
 }

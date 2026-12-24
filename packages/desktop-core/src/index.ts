@@ -1,6 +1,7 @@
 export {
   ViewRateLimiter,
   authorizeCapabilityCall,
+  consumeAuthorizedCall,
   getCurrentIncidentId,
   isPrivilegedDocumentAllowed,
   runWithTraceContext,
