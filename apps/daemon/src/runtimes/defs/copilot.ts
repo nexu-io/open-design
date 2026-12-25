@@ -1,4 +1,5 @@
-import { DEFAULT_MODEL_OPTION } from './shared.js';
+import { tmpdir } from 'node:os';
+import { DEFAULT_MODEL_OPTION, detectAcpModels } from './shared.js';
 import type { RuntimeAgentDef } from '../types.js';
 
 export const copilotAgentDef = {
@@ -39,12 +40,19 @@ export const copilotAgentDef = {
     // `--add-dir` (repeatable, same flag as Claude Code's) widens
     // Copilot's path-level sandbox to skill seeds + design-system
     // specs outside the project cwd.
-    //
-    // No `models` subcommand; the CLI accepts whatever the user's
-    // Copilot subscription exposes. Ship a small evidence-based hint
-    // list — the default we observed in the JSON stream and the
-    // example from `copilot --help`. Users can paste any other id via
-    // Settings.
+    // Probe the signed-in CLI's model list independently of prompt runs.
+    fetchModels: async (resolvedBin, env) => {
+      const models = await detectAcpModels({
+        bin: resolvedBin,
+        args: ['--acp', '--disable-builtin-mcps'],
+        cwd: tmpdir(),
+        env,
+        timeoutMs: 15_000,
+        defaultModelOption: DEFAULT_MODEL_OPTION,
+      });
+      // The ACP helper prepends Default even when the CLI returns no models.
+      return models.length > 1 ? models : [];
+    },
     fallbackModels: [
       DEFAULT_MODEL_OPTION,
       { id: 'claude-sonnet-4.6', label: 'Claude Sonnet 4.6' },
