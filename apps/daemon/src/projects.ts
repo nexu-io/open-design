@@ -861,6 +861,84 @@ export async function resolveProjectFilePath(projectsRoot, projectId, name, meta
   };
 }
 
+function projectEditError(code: string, message: string): Error & { code: string } {
+  const err = new Error(message) as Error & { code: string };
+  err.code = code;
+  return err;
+}
+
+/**
+ * Atomically (under the caller's project mutation lock) replace a single exact
+ * text match in an existing text project file, preserving the exact target
+ * path, UTF-8 BOM, and surrounding bytes.
+ */
+export async function editProjectFile(
+  projectsRoot,
+  projectId,
+  name,
+  oldText,
+  newText,
+  metadata?,
+) {
+  assertVisibleForImportedProject(name, metadata);
+  const dir = resolveProjectDir(projectsRoot, projectId, metadata);
+  const target = await resolveSafeReal(dir, name);
+  const buf = await readFile(target);
+  const rootReal = await realpath(dir).catch(() => dir);
+  const rel = toProjectPath(path.relative(rootReal, target));
+  const mime = mimeFor(rel);
+  if (!isTextualMime(mime)) {
+    throw projectEditError(
+      'UNSUPPORTED_MEDIA_TYPE',
+      `file at "${rel}" has mime "${mime}"; edit_file only supports text files.`,
+    );
+  }
+  const hasUtf8Bom =
+    buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf;
+  const payload = hasUtf8Bom ? buf.subarray(3) : buf;
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(payload);
+  } catch {
+    throw projectEditError(
+      'INVALID_ENCODING',
+      `file at "${rel}" is not valid UTF-8; edit_file cannot safely edit it.`,
+    );
+  }
+  const firstIdx = text.indexOf(oldText);
+  if (firstIdx === -1) {
+    throw projectEditError(
+      'EDIT_NOT_FOUND',
+      `oldText not found in "${rel}". The file was left unchanged.`,
+    );
+  }
+  if (text.indexOf(oldText, firstIdx + 1) !== -1) {
+    throw projectEditError(
+      'EDIT_AMBIGUOUS',
+      `oldText matched multiple times in "${rel}". Provide more surrounding context so oldText matches uniquely; the file was left unchanged.`,
+    );
+  }
+  const updatedText =
+    text.slice(0, firstIdx) + newText + text.slice(firstIdx + oldText.length);
+  const encoded = Buffer.from(updatedText, 'utf8');
+  const outBuf = hasUtf8Bom
+    ? Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), encoded])
+    : encoded;
+  await writeFile(target, outBuf);
+  const st = await stat(target);
+  const persistedManifest = await readManifestForPath(dir, rel);
+  return {
+    name: rel,
+    path: rel,
+    size: st.size,
+    mtime: st.mtimeMs,
+    kind: kindFor(rel),
+    mime,
+    artifactKind: persistedManifest?.kind,
+    artifactManifest: persistedManifest,
+  };
+}
+
 export async function writeProjectFile(
   projectsRoot,
   projectId,
