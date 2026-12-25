@@ -1,3 +1,4 @@
+import { nativeProgress } from "./job-feedback.js";
 import { useChinese } from "./native-options.js";
 import { app, Notification, powerSaveBlocker, shell, type BrowserWindow } from "electron";
 import { existsSync } from "node:fs";
@@ -10,7 +11,7 @@ interface Transfer {
   finish(outcome: Outcome): void;
 }
 
-export function attachDownloadFeedback(win: BrowserWindow): { readonly generation: number; start(owner: number): Transfer; retireNotices(): void; reset(): void } {
+export function attachDownloadFeedback(win: BrowserWindow, progress: ReturnType<typeof nativeProgress> = nativeProgress(win)): { readonly generation: number; start(owner: number): Transfer; retireNotices(): void; reset(): void } {
   const active = new Set<{ received: number; total: number }>();
   let blocker: number | undefined;
   const notes = new Set<Notification>();
@@ -30,13 +31,13 @@ export function attachDownloadFeedback(win: BrowserWindow): { readonly generatio
     let received = 0, total = 0;
     for (const entry of active) {
       if (!(entry.total > 0)) {
-        win.setProgressBar(2, { mode: "indeterminate" });
+        progress.downloads(2);
         return;
       }
       received += entry.received;
       total += entry.total;
     }
-    win.setProgressBar(total ? Math.min(1, received / total) : -1);
+    progress.downloads(total ? Math.min(1, received / total) : -1);
   }
 
   function complete(path: string): void {

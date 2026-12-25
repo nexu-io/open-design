@@ -29,25 +29,8 @@ export function windowProgress(write: (value: number) => void): {
   };
 }
 
-export interface TaskNotifications {
-  enabled(): boolean;
-  menu(zh: boolean): Electron.MenuItemConstructorOptions;
-}
-
-export function taskNotifications(read: () => boolean, save: (enabled: boolean) => void): TaskNotifications {
-  return {
-    enabled: read,
-    menu: (zh) => ({
-      type: "checkbox",
-      label: zh ? "任务通知" : "Task notifications",
-      checked: read(),
-      click(item) {
-        try {
-          save(item.checked);
-        } catch {
-          item.checked = read();
-        }
-      },
-    }),
-  };
+export function nativeProgress(win: Electron.BrowserWindow): ReturnType<typeof windowProgress> {
+  return windowProgress(value => {
+    if (!win.isDestroyed()) win.setProgressBar(value, value === 2 ? { mode: "indeterminate" } : undefined);
+  });
 }

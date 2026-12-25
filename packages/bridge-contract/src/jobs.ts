@@ -71,7 +71,7 @@ export const JobChangedEventSchema: z.ZodType<JobChangedEvent> = z.strictObject(
 export type JobReport = Readonly<Pick<JobRecord, "jobId" | "state" | "seq" | "progress">>;
 
 export const JobReportSchema: z.ZodType<JobReport> = z.strictObject({
-  jobId: identifier,
+  jobId: identifier.regex(/^opengame\/(image|video)\/.+$/),
   state: z.enum(JOB_STATES).exclude(["NEEDS_RESOLUTION"]),
   seq: z.int().nonnegative(),
   progress: z.number().min(0).max(1).optional(),

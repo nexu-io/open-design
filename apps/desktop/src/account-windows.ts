@@ -8,6 +8,8 @@ import { z } from "zod";
 import { deriveAccountKey, fireAndLog, SafeJsonFile } from "@open-design/desktop-adapters";
 import type { KernelEffect } from "@open-design/desktop-core";
 import type { DesktopShellRuntime } from "./main.js";
+import { desktopJobs } from "./desktop-jobs.js";
+import { nativeProgress } from "./job-feedback.js";
 import { attachDownloads } from "./downloads.js";
 import { attachUpdater } from "./updater.js";
 import { attachQuit, confirmDownloads, stopChild } from "./quit.js";
@@ -40,6 +42,7 @@ export async function openAccountWindows(
   let signingIn: AbortController | undefined;
   let committing: Promise<void> | undefined;
   const lifecycle = new EventEmitter();
+  const jobs = desktopJobs(runtime);
   const idle = (): boolean => runtime.getState().quit.phase === "Idle";
   const start = (targetAccountId: string | null) =>
     runtime.dispatch({ type: "ACCOUNT_SWITCH", targetAccountId, monotonicNowMs: now() });
@@ -77,7 +80,9 @@ export async function openAccountWindows(
 
   function create(profile: Session) {
     const { win, open } = createWindow(profile, login, () => !signingIn && idle());
-    const downloads = attachDownloads(win, runtime.manifest.storageOrigins);
+    const bar = nativeProgress(win);
+    const clearJobs = jobs?.attach(win, bar);
+    const downloads = attachDownloads(win, runtime.manifest.storageOrigins, bar);
     let suspendedAccount: string | null = null;
     const cancel = (): void => signingIn?.abort();
     app.on("before-quit", cancel);
@@ -126,6 +131,7 @@ export async function openAccountWindows(
       let next = { win, open };
       let retired = false;
       // Block new admissions, but keep existing transfers alive until commit and hydration succeed.
+      clearJobs?.();
       downloads.suspend();
       win.setEnabled(false);
       try {

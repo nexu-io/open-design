@@ -25,7 +25,7 @@ interface View extends Identity {
   quitting: boolean;
   isolated: boolean;
 }
-interface ResponseEvidence {
+export interface ResponseEvidence {
   requestId: string;
   sender: object;
   frame: object;
@@ -52,14 +52,18 @@ interface Host {
   enabled(): boolean;
   chinese(): boolean;
   // Only a trusted host-side snapshot can corroborate a terminal report.
-  confirmed(identity: Identity, report: JobReport): boolean;
+  confirmed(identity: Identity, report: JobReport): boolean | Promise<boolean>;
+  track?(identity: Identity, jobId: string): void;
+  paused?(): boolean;
 }
-interface DocumentPort {
+export interface DocumentPort {
+  valid(): boolean;
   readonly generation: string;
   invoke(sender: object, frame: object, generation: string, input: unknown): Promise<InvokeResponse>;
 }
 interface WindowRegistration {
   begin(requestId: string): (response: ResponseEvidence) => DocumentPort | null;
+  clear(): void;
   dispose(): void;
 }
 interface Entry {
@@ -161,6 +165,7 @@ export class JobReports {
     this.windows.set(win, clear);
     const off = win.onInvalidate(clear);
     return {
+      clear,
       dispose: () => {
         if (disposed) return;
         disposed = true;
@@ -265,15 +270,14 @@ export class JobReports {
             notices.clear();
             win.progress([]);
           };
-          const notify = (input: JobReport): void => {
+          const notify = async (input: JobReport): Promise<void> => {
+            if (!host.enabled() || win.focused() || await host.confirmed(identity, input) !== true) return;
             const now = host.now();
             this.budget = this.budget.filter((t) => t > now - 60_000);
             if (
               this.budget.length >= 3 ||
               now - (last.get(input.state) ?? -Infinity) < 5000 ||
-              !host.enabled() ||
-              win.focused() ||
-              host.confirmed(identity, input) !== true
+              !valid() || !host.enabled() || win.focused()
             )
               return;
             const success = input.state === "SUCCEEDED";
@@ -284,7 +288,6 @@ export class JobReports {
               : success
                 ? "Task complete"
                 : "Task failed";
-            if (!valid() || !host.enabled() || win.focused()) return;
             this.budget.push(now);
             last.set(input.state, now);
             const oldest = notices.values().next().value;
@@ -298,7 +301,7 @@ export class JobReports {
             });
             notices.add(close);
           };
-          const accept = (input: JobReport): void => {
+          const accept = async (input: JobReport): Promise<void> => {
             if (!valid()) throw new CapabilityDenied("FORBIDDEN");
             const key = JSON.stringify([view.accountId, view.workspaceId, input.jobId]);
             const now = host.now();
@@ -327,13 +330,14 @@ export class JobReports {
             this.records.set(key, entry);
             if (active) {
               seenActive.add(key);
+              host.track?.(identity, input.jobId);
               entry.sample = { expires: now + 90_000, progress: input.progress };
               samples.set(key, entry.sample);
             } else entry.sample = undefined;
             for (const refresh of this.redraw) refresh(key);
             if (terminal && seenActive.has(key) && input.state !== "CANCELLED" && valid()) {
               try {
-                notify(input);
+                await notify(input);
               } catch {
                 /* Missing proof or OS support is silent. */
               }
@@ -349,7 +353,7 @@ export class JobReports {
                 inputSchema: JobReportSchema,
                 outputSchema: z.null(),
                 async handle(call) {
-                  accept(call.input);
+                  await accept(call.input);
                   return null;
                 },
               },
@@ -358,8 +362,9 @@ export class JobReports {
           );
           return {
             generation,
+            valid,
             async invoke(sender, frame, token, rawInput) {
-              if (!valid() || token !== generation || sender !== view.sender || frame !== view.mainFrame)
+              if (host.paused?.() || !valid() || token !== generation || sender !== view.sender || frame !== view.mainFrame)
                 return forbidden();
               return transport.dispatch(
                 "jobs.v1.report",

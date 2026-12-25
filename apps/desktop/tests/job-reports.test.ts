@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { JobReports } from "../dist/job-reports.js";
-import { taskNotifications, windowProgress } from "../dist/job-feedback.js";
+import { windowProgress } from "../dist/job-feedback.js";
 
 const apps = "https://apps.open-design.ai/media",
   site = "https://open-design.ai/studio/media";
 const marker = ["X-OD-Desktop-Privilege", "studio-v1"],
   html = ["Content-Type", "text/html; charset=utf-8"];
-const running = { jobId: "media:1", seq: 1, state: "RUNNING", progress: 0.5 };
+const running = { jobId: "opengame/image/1", seq: 1, state: "RUNNING", progress: 0.5 };
 const done = { ...running, seq: 2, state: "SUCCEEDED", progress: 1 };
 const ok = { ok: true, data: null };
 function app(t) {
@@ -205,6 +205,7 @@ it("rejects extra fields, graphs and invalid scalars and rates before inspecting
     { body: "x" },
     { workspaceId: "x" },
     { jobId: "" },
+    { jobId: "opengame/audio/1" },
     { jobId: "a\x7f" },
     { jobId: "x".repeat(257) },
     { jobId: cycle },
@@ -260,17 +261,17 @@ it("limits each task across windows, reserves a terminal and deduplicates by hos
 it("bounds live and retained tasks while allowing existing jobs to finish", async (t) => {
   const f = app(t),
     w = f.open();
-  for (let i = 0; i < 16; i++) assert.deepEqual(await w.send({ ...running, jobId: String(i) }), ok);
+  for (let i = 0; i < 16; i++) assert.deepEqual(await w.send({ ...running, jobId: "opengame/video/" + i }), ok);
   await denied(w.send(), "QUOTA_EXCEEDED");
-  await w.send({ ...done, jobId: "0" });
+  await w.send({ ...done, jobId: "opengame/video/0" });
   assert.deepEqual(await w.send(), ok);
   w.load();
   for (let i = 0; i < 512; i++) {
     f.now += 100;
-    assert.deepEqual(await w.send({ ...done, jobId: String(i) }), ok);
+    assert.deepEqual(await w.send({ ...done, jobId: "opengame/video/" + i }), ok);
   }
   await denied(w.send(), "QUOTA_EXCEEDED");
-  await denied(w.send({ ...done, jobId: "0" }));
+  await denied(w.send({ ...done, jobId: "opengame/video/0" }));
 });
 it("expires at 90 seconds without renewing duplicates and resumes only on higher sequences", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
@@ -324,7 +325,7 @@ it("coalesces for five seconds and shares three notifications per minute across 
     w = f.open();
   let id = 0;
   async function finish(win, state = "SUCCEEDED") {
-    const jobId = String(++id);
+    const jobId = "opengame/image/" + ++id;
     win.load();
     await win.send({ ...running, jobId });
     await win.send({ ...done, state, jobId });
@@ -346,7 +347,7 @@ it("coalesces for five seconds and shares three notifications per minute across 
   await finish(f.open());
   assert.equal(f.notes.length, 4);
 });
-it("keeps downloads first, restores mean or indeterminate progress, and persists opt-out", () => {
+it("keeps downloads first, restores mean or indeterminate progress", () => {
   const values = [],
     bar = windowProgress((n) => values.push(n));
   bar.jobs([0, 0.5]);
@@ -355,14 +356,7 @@ it("keeps downloads first, restores mean or indeterminate progress, and persists
   bar.downloads(-1);
   bar.jobs([]);
   assert.deepEqual(values, [0.25, 0.75, 0.75, 2, -1]);
-  let enabled = true;
-  const prefs = taskNotifications(
-    () => enabled,
-    (n) => (enabled = n),
-  );
-  prefs.menu(false).click({ checked: false });
-  assert.equal(prefs.enabled(), false);
-  assert.equal(prefs.menu(true).checked, false);
+
 });
 
 it("observes native navigation start, crashes, switch start and close and removes listeners", async () => {

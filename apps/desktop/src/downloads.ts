@@ -1,3 +1,4 @@
+import type { windowProgress } from "./job-feedback.js";
 import type { PartialDownload } from "./download-worker.js";
 import { useChinese, downloadPath } from "./native-options.js";
 import { displayName } from "./next-identity.js";
@@ -30,14 +31,14 @@ function suggestion(raw: string): string {
   return Array.from(name).slice(0, 56).join("") + suffix;
 }
 
-export function attachDownloads(win: BrowserWindow, origins: readonly string[]): Downloads {
+export function attachDownloads(win: BrowserWindow, origins: readonly string[], bar?: ReturnType<typeof windowProgress>): Downloads {
   const children = new Set<UtilityProcess>();
   const isolated = session.fromPartition("transfer", { cache: false });
   isolated.webRequest.onHeadersReceived((details, done) => {
     const headers = Object.entries(details.responseHeaders ?? {}).filter(([key]) => key.toLowerCase() !== "set-cookie");
     done({ responseHeaders: Object.fromEntries(headers) });
   });
-  const feedback = attachDownloadFeedback(win);
+  const feedback = attachDownloadFeedback(win, bar);
   let suspended: PromiseWithResolvers<void> | undefined;
   function suspend(): void {
     suspended ??= Promise.withResolvers<void>();

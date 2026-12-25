@@ -9,6 +9,7 @@ import { requestRestart } from "./quit.js";
 const schema = z.object({
   hardwareAcceleration: z.boolean().catch(true),
   downloadNotifications: z.boolean().catch(true),
+  taskNotifications: z.boolean().catch(false),
 });
 const preferencePath = () => join(dirname(app.getPath("userData")), "preferences.json");
 
@@ -31,11 +32,15 @@ export function downloadNotificationsEnabled(): boolean {
   return read().downloadNotifications;
 }
 
+export function taskNotificationsEnabled(): boolean {
+  return read().taskNotifications;
+}
+
 export function hardwareAccelerationEnabled(): boolean {
   return read().hardwareAcceleration;
 }
 
-export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: boolean, reports?: HealthReports): MenuItemConstructorOptions {
+export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: boolean, reports?: HealthReports, jobs = false): MenuItemConstructorOptions {
   const login = loginItem(app, process.platform, process.execPath, process.env.LOCALAPPDATA);
   let showing = false;
   const available = () => !win.isDestroyed() && win.isEnabled() && !showing;
@@ -132,6 +137,10 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
       } catch { /* A closing window can dismiss the sheet. */ }
       finally { showing = false; refresh(); }
     },
+  });
+  if (jobs) items.push({
+    type: "checkbox", label: zh ? "任务完成通知" : "Notify when tasks finish",
+    checked: prefs.taskNotifications, click: item => toggle("taskNotifications", item),
   });
   items.push(...nativeOptions(win, zh, available, notice));
   const submenu = Menu.buildFromTemplate(items);

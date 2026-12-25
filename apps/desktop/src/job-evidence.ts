@@ -1,0 +1,154 @@
+import type { WebContents } from "electron";
+import { mediaOutcome } from "@open-design/desktop-adapters";
+import type { JobReport } from "@open-design/bridge-contract";
+import type { ResponseEvidence } from "./job-reports.js";
+
+// Electron webRequest lacks both the committed loader ID and service worker
+// provenance. Listen only during a candidate navigation and its live document.
+// No remote debug port, interception, request replay or renderer commands.
+interface Reply {
+  url: string;
+  status: number;
+  mimeType: string;
+  securityState: string;
+  remoteIPAddress?: string;
+  fromDiskCache?: boolean;
+  fromServiceWorker?: boolean;
+  fromPrefetchCache?: boolean;
+  headers: Record<string, string>;
+}
+interface Traffic {
+  requestId: string;
+  loaderId: string;
+  frameId: string;
+  type: string;
+  request?: { method: string; url: string; postData?: string };
+  redirectResponse?: unknown;
+  response?: Reply;
+}
+
+export function networkReply(r: Reply): boolean {
+  return r.securityState === "secure" && !!r.remoteIPAddress && r.status === 200 &&
+    r.fromDiskCache === false && r.fromServiceWorker === false && !r.fromPrefetchCache;
+}
+
+function statusRequest(request: Traffic["request"], url: string): boolean {
+  if (!request || request.method !== "POST" || request.url !== url ||
+      !request.postData || request.postData.length > 4096) return false;
+  try {
+    const body = JSON.parse(request.postData);
+    return body.name === "openmotion_assets_use" && body.channel === "gui" &&
+      ["jobs", "status"].includes(body.arguments?.action);
+  } catch { return false; }
+}
+
+export interface JobEvidence {
+  track(jobId: string): void;
+  confirm(input: JobReport): Promise<boolean>;
+  close(): void;
+}
+
+export function observeJobs(view: WebContents, url: string, partition: string,
+  admit: (response: ResponseEvidence) => void, revoke: () => void): JobEvidence {
+  const client = view.debugger;
+  const api = new URL("motion-api/phase1/call", url).href;
+  const tracked = new Map<string, { state: string; at: number } | undefined>();
+  const requests = new Map<string, "document" | "query" | "result">();
+  const pending = new Map<string, () => void>();
+  let page: { frameId: string; loaderId: string; id: string; headers: [string, string][] } | undefined;
+  let committed = false, closed = false;
+  async function check() {
+    const match = page;
+    if (!match || committed || closed || view.getURL() !== url) return;
+    const { frameTree } = await client.sendCommand("Page.getFrameTree");
+    const frame = frameTree.frame;
+    if (closed || committed || match !== page || frame.id !== match.frameId ||
+        frame.loaderId !== match.loaderId || frame.url !== url || frame.urlFragment || frame.unreachableUrl) return;
+    committed = true;
+    admit({
+      requestId: match.id, sender: view, frame: view.mainFrame, partition, url,
+      status: 200, mainDocument: true, fromCache: false, serviceWorkerControlled: false,
+      trustedNetwork: true, headers: match.headers,
+    });
+  }
+  function verify() { void check().catch(revoke); }
+  async function read(requestId: string) {
+    const { body, base64Encoded } = await client.sendCommand("Network.getResponseBody", { requestId });
+    if (closed || base64Encoded || typeof body !== "string" || body.length > 1_048_576) return;
+    const payload: unknown = JSON.parse(body);
+    for (const id of tracked.keys()) {
+      const state = mediaOutcome(payload, id);
+      if (!state) continue;
+      tracked.set(id, { state, at: performance.now() });
+      pending.get(id)?.();
+    }
+  }
+  function event(_: Electron.Event, name: string, data: Traffic, child: string) {
+    if (closed || child || !name.startsWith("Network.")) return;
+    const { requestId: id, response: r } = data;
+    if (name === "Network.requestWillBeSent") {
+      requests.delete(id);
+      if (data.redirectResponse || requests.size >= 32) return;
+      if (!committed && data.type === "Document" && data.request?.method === "GET" && data.request.url === url)
+        requests.set(id, "document");
+      if (committed && tracked.size && page?.frameId === data.frameId && page.loaderId === data.loaderId &&
+          data.type === "Fetch" && statusRequest(data.request, api)) requests.set(id, "query");
+      return;
+    }
+    const kind = requests.get(id);
+    if (name === "Network.responseReceived" && r && committed && page?.frameId === data.frameId &&
+        page.loaderId === data.loaderId && r.url === api && [401, 403].includes(r.status)) return revoke();
+    if (!kind) return;
+    if (name === "Network.loadingFinished" || name === "Network.loadingFailed" ||
+        name === "Network.requestServedFromCache") {
+      requests.delete(id);
+      if (kind === "result" && name === "Network.loadingFinished") void read(id).catch(() => {});
+      return;
+    }
+    if (name !== "Network.responseReceived" || !r) return;
+    requests.delete(id);
+    if (!networkReply(r)) return;
+    if (kind === "document" && data.type === "Document" && r.url === url && r.mimeType === "text/html" &&
+        data.loaderId === id && !committed) {
+      page = { id, loaderId: data.loaderId, frameId: data.frameId, headers: Object.entries(r.headers)
+        .filter(([key]) => /^(content-type|x-od-desktop-privilege)$/i.test(key)) };
+      verify();
+    }
+    if (kind === "query" && data.type === "Fetch" && page?.frameId === data.frameId &&
+        page.loaderId === data.loaderId && r.url === api && r.mimeType === "application/json") requests.set(id, "result");
+  }
+
+  client.attach();
+  client.on("message", event);
+  client.on("detach", revoke);
+  view.on("did-navigate", verify);
+  void client.sendCommand("Network.enable", {
+    maxTotalBufferSize: 2_097_152, maxResourceBufferSize: 1_048_576, maxPostDataSize: 4096,
+  }).catch(revoke);
+  return {
+    track(id) {
+      if (!tracked.has(id)) tracked.set(id, undefined);
+    },
+    async confirm(input) {
+      if (closed || !tracked.has(input.jobId)) return false;
+      // The page can receive its JSON before loadingFinished / getResponseBody.
+      if (!tracked.get(input.jobId)) await new Promise<void>(resolve => {
+        const timeout = setTimeout(resolve, 1000);
+        pending.set(input.jobId, () => { clearTimeout(timeout); resolve(); });
+      });
+      pending.delete(input.jobId);
+      const outcome = tracked.get(input.jobId);
+      tracked.delete(input.jobId);
+      return !closed && outcome?.state === input.state && performance.now() - outcome.at < 30_000;
+    },
+    close() {
+      closed = true;
+      for (const settle of pending.values()) settle();
+      tracked.clear();
+      view.off("did-navigate", verify);
+      client.off("detach", revoke);
+      client.off("message", event);
+      if (!view.isDestroyed() && client.isAttached()) client.detach();
+    },
+  };
+}

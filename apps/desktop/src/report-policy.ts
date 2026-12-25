@@ -38,8 +38,8 @@ interface Host {
   load(): Checkpoint;
   save(value: Checkpoint): void;
   revoke(): void;
-  onResume(listener: () => void): () => void;
-  onChange(listener: () => void): () => void;
+  onResume?(listener: () => void): () => void;
+  onChange?(listener: () => void): () => void;
 }
 
 export function reportCheckpoint(filePath: string): Pick<Host, "load" | "save"> {
@@ -202,8 +202,8 @@ export function watchReportPolicy(source: ReportSource | null, host: Host): Repo
     clear();
     void refresh();
   }
-  const offResume = host.onResume(invalidate);
-  const offChange = host.onChange(invalidate);
+  const offResume = host.onResume?.(invalidate);
+  const offChange = host.onChange?.(invalidate);
   const poll = setInterval(() => void refresh(), 60_000);
   void refresh();
   return {
@@ -213,8 +213,8 @@ export function watchReportPolicy(source: ReportSource | null, host: Host): Repo
       disposed = true;
       request?.abort();
       clearInterval(poll);
-      offResume();
-      offChange();
+      offResume?.();
+      offChange?.();
       clear();
     },
   };

@@ -1,0 +1,99 @@
+/// <reference lib="dom" />
+import type { WebContents } from "electron";
+import type { DocumentPort } from "./job-reports.js";
+
+// These two functions run in Chromium, with no Node or native objects. Only
+// the isolated world can answer the host's pending read, once per report.
+function receiver(generation: string) {
+  if (window !== window.top || !navigator.serviceWorker || navigator.serviceWorker.controller) return false;
+  const queue: string[] = [];
+  let pending: ((value: string | null) => void) | undefined;
+  function receive(event: MessageEvent) {
+    if (event.source !== window || event.origin !== location.origin || typeof event.data !== "string" ||
+      event.data.length > 2048 || !event.data.startsWith("od-jobs-v1:") || queue.length >= 16) return;
+    const value = event.data.slice(11);
+    if (!pending) return void queue.push(value);
+    const resolve = pending;
+    pending = undefined;
+    resolve(value);
+  }
+  function close() {
+    window.removeEventListener("message", receive);
+    navigator.serviceWorker.removeEventListener("controllerchange", close);
+    window.removeEventListener("pagehide", close);
+    pending?.(null);
+    Reflect.deleteProperty(window, generation);
+  }
+  window.addEventListener("message", receive);
+  window.addEventListener("pagehide", close);
+  navigator.serviceWorker.addEventListener("controllerchange", close);
+  Object.defineProperty(window, generation, { configurable: true, value: {
+    close,
+    read() {
+      return queue.shift() ?? new Promise<string | null>(resolve => { pending = resolve; });
+    },
+    ack(id: number, ok: boolean) {
+      window.postMessage({ type: "od-jobs-v1-ack", id, ok }, location.origin);
+    },
+    reconcile() { window.dispatchEvent(new Event("od-jobs-v1-reconcile")); },
+  } });
+  return true;
+}
+
+function install() {
+  if (window !== window.top) return false;
+  const waiting = new Map<number, (ok: boolean) => void>();
+  let next = 0;
+  window.addEventListener("message", event => {
+    if (event.source === window && event.origin === location.origin && event.data?.type === "od-jobs-v1-ack")
+      waiting.get(event.data.id)?.(event.data.ok === true);
+  });
+  Object.defineProperty(window, "odJobsV1", { value: Object.freeze({
+    async report(input: unknown) {
+      if (waiting.size >= 16) return { ok: false };
+      const id = ++next;
+      const text = "od-jobs-v1:" + JSON.stringify({ id, input });
+      if (text.length > 2048) return { ok: false };
+      const ok = await new Promise<boolean>(resolve => {
+        const timeout = setTimeout(() => { waiting.delete(id); resolve(false); }, 5000);
+        waiting.set(id, value => { clearTimeout(timeout); waiting.delete(id); resolve(value); });
+        window.postMessage(text, location.origin);
+      });
+      return ok ? { ok, data: null } : { ok };
+    },
+  }) });
+  window.dispatchEvent(new Event("od-jobs-v1-ready"));
+  return true;
+}
+
+export function attachJobChannel(view: WebContents, port: DocumentPort, revoke: () => void): {
+  reconcile(): void; close(): void;
+} {
+  const frame = view.mainFrame;
+  const key = JSON.stringify(port.generation);
+  const isolated = (code: string) => view.executeJavaScriptInIsolatedWorld(999, [{ code }]);
+  let closed = false;
+  async function run() {
+    if (!await isolated('(' + receiver.toString() + ')(' + key + ')') || closed || !port.valid()) return;
+    if (!await frame.executeJavaScript('(' + install.toString() + ')()')) return;
+    while (!closed && port.valid()) {
+      const raw: unknown = await isolated('window[' + key + ']?.read()');
+      if (closed || typeof raw !== "string" || raw.length > 2048) return;
+      const { id, input } = JSON.parse(raw);
+      if (!Number.isSafeInteger(id)) continue;
+      const result = await port.invoke(view, frame, port.generation, input);
+      if (closed) return;
+      await isolated('window[' + key + ']?.ack(' + id + ',' + result.ok + ')');
+    }
+  }
+  void run().catch(() => {}).finally(() => { if (!closed) revoke(); });
+  return {
+    close() {
+      closed = true;
+      if (!view.isDestroyed()) void isolated('window[' + key + ']?.close()').catch(() => {});
+    },
+    reconcile() {
+      if (!closed && port.valid()) void isolated('window[' + key + ']?.reconcile()').catch(() => {});
+    },
+  };
+}
