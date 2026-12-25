@@ -221,6 +221,7 @@ export class JobReports {
               eligible(live) &&
               matches(view, live) &&
               live.url === view.url &&
+              live.documentUrl === view.documentUrl &&
               live.mainFrame === view.mainFrame &&
               current?.source === "verified-envelopes" &&
               current.effectivePolicyDigest === digest &&
@@ -339,7 +340,7 @@ export class JobReports {
               } catch {
                 console.warn("Desktop task notification unavailable.");
               } finally {
-                host.forget?.(identity, input.jobId);
+                if (ticket === epoch) host.forget?.(identity, input.jobId);
               }
             }
           };

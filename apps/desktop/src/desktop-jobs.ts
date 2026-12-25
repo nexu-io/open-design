@@ -167,8 +167,9 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
           const location = jobLocation(view.getURL());
           if (!account || !grant.reportDocuments.includes(location)) return;
           const observer = live.get(partition);
-          if (!observer || response.frame !== view.mainFrame || !await observer.owns()) return revoke();
+          const owns = response.frame === view.mainFrame && await observer?.owns();
           if (visit !== route || ticket !== generation) return;
+          if (!owns) return revoke();
           const id = await workspace(profile, url, account);
           if (visit !== route || ticket !== generation) return;
           const current = runtime.getState().session;

@@ -79,6 +79,9 @@ export function observeJobs(view: WebContents, url: string, partition: string,
       return revoke();
     committed = true;
     clearTimeout(deadline);
+    // A marked home document can live for hours before the user opens a
+    // generation route. Retain only the verified frame/loader identity.
+    void client.sendCommand("Network.disable").catch(revoke);
     admit({
       requestId: match.id, sender: view, frame: view.mainFrame, partition, url,
       status: 200, mainDocument: true, fromCache: false, serviceWorkerControlled: false,
@@ -142,18 +145,28 @@ export function observeJobs(view: WebContents, url: string, partition: string,
   client.on("message", event);
   client.on("detach", revoke);
   view.on("did-navigate", verify);
-  void client.sendCommand("Network.enable", {
-    maxTotalBufferSize: 2_097_152, maxResourceBufferSize: 1_048_576, maxPostDataSize: 4096,
-  }).catch(revoke);
+  function enable() {
+    return client.sendCommand("Network.enable", {
+      maxTotalBufferSize: 2_097_152, maxResourceBufferSize: 1_048_576, maxPostDataSize: 4096,
+    });
+  }
+  void enable().catch(revoke);
   return {
     async owns() {
       if (!committed || closed || !page) return false;
+      const ticket = epoch;
       const { frameTree } = await client.sendCommand("Page.getFrameTree");
-      return !closed && frameTree.frame.id === page.frameId && frameTree.frame.loaderId === page.loaderId;
+      if (closed || ticket !== epoch || frameTree.frame.id !== page.frameId ||
+          frameTree.frame.loaderId !== page.loaderId) return false;
+      await enable();
+      return !closed && ticket === epoch;
     },
     reset() {
       epoch++;
-      if (committed) requests.clear();
+      if (committed) {
+        requests.clear();
+        if (!view.isDestroyed() && client.isAttached()) void client.sendCommand("Network.disable").catch(revoke);
+      }
       for (const settle of pending.values()) settle();
       pending.clear();
       tracked.clear();
