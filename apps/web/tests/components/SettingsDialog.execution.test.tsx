@@ -969,7 +969,7 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
     selectGatewayPreset('MartLLM');
 
     expect(screen.getByRole('combobox', { name: 'Model' }).textContent).toContain(
-      'anthropic/claude-sonnet-4.6',
+      'deepseek/deepseek-v4.1-flash',
     );
     expect((screen.getByLabelText('Base URL') as HTMLInputElement).value).toBe(
       'https://api.martllm.com/v1',

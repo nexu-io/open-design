@@ -231,8 +231,8 @@ export const KNOWN_PROVIDERS: KnownProvider[] = [
     protocol: 'openai',
     baseUrl: 'https://api.martllm.com/v1',
     preferredModels: [
-      'anthropic/claude-sonnet-4.6',
       'deepseek/deepseek-v4.1-flash',
+      'z-ai/glm-5.3',
       'deepseek/deepseek-v4-pro',
       'qwen/qwen3.5-flash',
       'google/gemini-3.5-flash',

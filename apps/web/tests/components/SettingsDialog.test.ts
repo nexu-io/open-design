@@ -474,7 +474,7 @@ describe('SettingsDialog API protocol switching', () => {
     const openai = switchApiProtocolConfig(baseConfig, 'openai');
     const martllm = updateCurrentApiProtocolConfig(openai, {
       baseUrl: 'https://api.martllm.com/v1',
-      model: 'anthropic/claude-sonnet-4.6',
+      model: 'deepseek/deepseek-v4.1-flash',
       apiProviderBaseUrl: 'https://api.martllm.com/v1',
     });
 
@@ -486,7 +486,7 @@ describe('SettingsDialog API protocol switching', () => {
     expect(martllm).toMatchObject({
       apiProtocol: 'openai',
       baseUrl: 'https://api.martllm.com/v1',
-      model: 'anthropic/claude-sonnet-4.6',
+      model: 'deepseek/deepseek-v4.1-flash',
       apiProviderBaseUrl: 'https://api.martllm.com/v1',
     });
   });

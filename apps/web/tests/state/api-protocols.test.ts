@@ -58,7 +58,10 @@ describe('apiProtocols table consistency', () => {
         url: 'https://martllm.com/signup',
       },
     });
-    expect(martllmProvider?.preferredModels[0]).toBe('anthropic/claude-sonnet-4.6');
-    expect(martllmProvider?.preferredModels).toContain('deepseek/deepseek-v4.1-flash');
+    expect(martllmProvider?.preferredModels[0]).toBe('deepseek/deepseek-v4.1-flash');
+    expect(martllmProvider?.preferredModels).toContain('z-ai/glm-5.3');
+    expect(
+      martllmProvider?.preferredModels.some((model) => model.startsWith('anthropic/')),
+    ).toBe(false);
   });
 });
