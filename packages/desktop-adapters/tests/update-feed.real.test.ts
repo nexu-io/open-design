@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
 import { signPolicyEnvelope } from "@open-design/desktop-core";
-import { cleanUpdateStaging, stageUpdate } from "@open-design/desktop-adapters";
+import { cleanUpdateStaging, stageUpdate, updateFailureKind } from "@open-design/desktop-adapters";
 
 it("requires a fresh signed newer beta and verifies every byte before handing off", async t => {
   const root = await mkdtemp(join(tmpdir(), "update-feed-"));
@@ -29,6 +29,7 @@ it("requires a fresh signed newer beta and verifies every byte before handing of
     assert.equal(req.headers.cookie, undefined);
     if (req.url === "/win32-x64.json") return res.end(JSON.stringify(envelope));
     downloads++;
+    if (mode === "missing") return res.writeHead(404).end();
     if (mode === "redirect") return res.writeHead(302, { Location: "/other" }).end();
     if (mode === "disconnect") {
       res.write(bytes.subarray(0, 128));
@@ -70,12 +71,12 @@ it("requires a fresh signed newer beta and verifies every byte before handing of
   assert.equal(downloads, 0);
   for (const change of [{ size: bytes.length + 1 }, { size: bytes.length - 1 }, { sha256: "0".repeat(64) }]) {
     envelope = sign(change);
-    await assert.rejects(check());
+    await assert.rejects(check(), error => updateFailureKind(error) === "verification");
     assert.deepEqual(await readdir(root), []);
   }
   envelope = sign();
-  for (mode of ["disconnect", "redirect"]) {
-    await assert.rejects(check());
+  for (mode of ["disconnect", "redirect", "missing"]) {
+    await assert.rejects(check(), error => updateFailureKind(error) === "network");
     assert.deepEqual(await readdir(root), []);
   }
   mode = "normal";
@@ -101,4 +102,31 @@ it("cleans interrupted updater downloads without touching unrelated data or link
   await assert.rejects(readdir(partial), { code: "ENOENT" });
   assert.equal(await readFile(join(other, "draft"), "utf8"), "saved");
   assert.equal(await readFile(join(previous, blob), "utf8"), "previous");
+});
+
+it("keeps the v1 reader strict when the same test signer also signs v2", async t => {
+  const root = await mkdtemp(join(tmpdir(), "v1-compat-"));
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const key = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+  const fixture = JSON.parse(await readFile(new URL("../../../packaging/release/feed-v2.fixture.json", import.meta.url), "utf8"));
+  const target = { version: "1.0.0-beta.1", platform: "win32", arch: "x64" } as const;
+  const bytes = Buffer.from("bridge");
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  let payload = fixture;
+  const server = createServer((req, res) => res.end(req.url === "/" + sha256 + ".exe" ?
+    bytes : JSON.stringify(signPolicyEnvelope(payload, key, "primary"))));
+  t.after(async () => { server.close(); await rm(root, { recursive: true, force: true }); });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const source = { url: "http://127.0.0.1:" + (server.address() as AddressInfo).port + "/",
+    publicKeyPem: publicKey.export({ type: "spki", format: "pem" }).toString() };
+  const read = () => stageUpdate(source, target, root, new AbortController().signal, () => true);
+  await assert.rejects(read(), error => error instanceof Error &&
+    error.message === "Invalid release" && updateFailureKind(error) === "verification");
+  payload = { ...target, version: "1.0.0-beta.3", product: fixture.product, sha256,
+    size: bytes.length, notBeforeMs: Date.now(), notAfterMs: Date.now() + 60000 };
+  const staged = await read();
+  assert.ok(staged);
+  assert.deepEqual(await readFile(staged.file), bytes);
+  await staged.dispose();
 });

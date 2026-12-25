@@ -168,3 +168,23 @@ test('the packaged identity is outside every legacy release channel', async () =
     assert.notEqual(product.toLowerCase(), old.uninstall.toLowerCase());
   }
 });
+
+test('only a canonical build input for the approved desktop project reaches staging', async t => {
+  const repo = join(import.meta.dirname, '../..');
+  const root = mkdtempSync(join(tmpdir(), 'report-stage-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const version = JSON.parse(readFileSync(join(repo, 'apps/desktop/package.json'))).devDependencies.electron;
+  const dsn = 'https://' + '0'.repeat(32) + '@o4507205453414400.ingest.us.sentry.io/4512643265396736';
+  const { parseDesktopDsn } = await import('../../packages/desktop-adapters/src/telemetry/destination.ts');
+  for (const invalid of [undefined, '', dsn + '?redirect=1', dsn + '/', dsn + '\n',
+    dsn.replace('https:', 'http:'), dsn.replace('.us.', '.de.'), dsn.slice(0, -1), dsn.replace('@', ':x@')]) {
+    assert.equal(parseDesktopDsn(invalid), undefined);
+  }
+  for (const [index, value] of [undefined, dsn + '0', dsn].entries()) {
+    const app = join(root, String(index));
+    stage(repo, app, version, value);
+    const path = join(app, 'node_modules/@open-design/desktop-adapters/dist/telemetry/build-destination.js');
+    const config = await import(pathToFileURL(path));
+    assert.equal(config.desktopDsn, value === dsn ? dsn : undefined);
+  }
+});

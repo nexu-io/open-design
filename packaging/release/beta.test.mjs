@@ -102,11 +102,21 @@ test('shared label script updates About without adding a page banner', t => {
   const app = join(cwd, 'out/rehearsal/installer/payload',
     process.platform === 'darwin' ? 'OpenDesign.app/Contents/Resources' : 'resources', 'app');
   mkdirSync(app, { recursive: true });
+  const plist = join(app, '../../Info.plist');
+  if (process.platform === 'darwin') {
+    writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'opendesign-next-test', version }));
+    mkdirSync(join(app, 'distributions'));
+    writeFileSync(join(app, 'distributions/opendesign.json'), JSON.stringify({ protocols: ['opendesign-next'] }));
+    writeFileSync(plist, '<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>io.open-design.desktop.next.test</string></dict></plist>');
+  }
   const file = join(app, 'internal.mjs');
   writeFileSync(file, readFileSync(new URL('../internal/internal.mjs', import.meta.url)));
   const label = fileURLToPath(new URL('../rehearsal/label.mjs', import.meta.url));
   const result = spawnSync(process.execPath, [label], { cwd, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
+  if (process.platform === 'darwin') {
+    assert.match(readFileSync(plist, 'utf8'), /<key>CFBundleURLSchemes<\/key>\s*<array>\s*<string>opendesign-next<\/string>/);
+  }
   const entry = readFileSync(file, 'utf8');
   assert.ok(entry.includes("const notice = '测试版 · Beta';"));
   assert.match(entry, /setAboutPanelOptions\(\{[^}]*copyright: notice/);
@@ -270,6 +280,18 @@ test('a deleted branch, fork, replay, or manual invocation cannot call GitHub', 
     if (!Object.keys(patch).length) f.put('event', { deleted: true, ref: f.env.GITHUB_REF, after: sha });
     f.run('draft', '', true);
     assert.ok(!existsSync(join(f.cwd, 'calls')));
+  }
+});
+
+test('the isolated version cannot create a draft, sign, upload or publish on any platform', t => {
+  for (const platforms of [['apple'], ['windows'], ['apple', 'windows']]) {
+    const data = { version: '1.0.0-beta.999', platforms };
+    assert.throws(() => plan(data), /never public/);
+    const f = fixture(t, data);
+    for (const step of ['draft', 'prepare', 'upload', 'assemble', 'publish']) {
+      assert.match(f.run(step, 'win32-x64', true), /never public/);
+      assert.ok(!existsSync(join(f.cwd, 'calls')));
+    }
   }
 });
 

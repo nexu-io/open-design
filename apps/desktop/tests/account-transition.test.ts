@@ -29,9 +29,10 @@ const hooks = registerHooks({
 });
 const { app, dialog, session, powerMonitor, powerSaveBlocker } = await import(native);
 const { openAccountWindows } = await import("../dist/account-windows.js");
+const { attachStudio, studio } = await import("../dist/studio.js");
 hooks.deregister();
 
-async function setup(t: TestContext) {
+async function setup(t: TestContext, withStudio = false) {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), "account-switch-")));
   const runtime = bootstrapDesktopShell(root);
   const events = new EventEmitter();
@@ -45,11 +46,12 @@ async function setup(t: TestContext) {
   app.exit = exited.resolve;
   app.quit = () => exited.resolve(0);
   app.getLocale = () => "en";
+  app.getPath = () => join(root, "profile");
   dialog.showMessageBoxSync = () => 1;
   dialog.showErrorBox = () => events.emit("error", Error("Unexpected sign-in failure"));
   session.fromPartition = (name: string) => {
     if (!profiles.has(name)) profiles.set(name, Object.assign(new EventEmitter(), {
-      name, webRequest: { onHeadersReceived() {} },
+      name, registerPreloadScript() {}, webRequest: { onHeadersReceived() {} },
       cookies: { async remove() {}, async flushStore() {} },
       flushStorageData() {}, async closeAllConnections() {},
     }));
@@ -70,6 +72,8 @@ async function setup(t: TestContext) {
     let destroyed = false, url = "";
     const win = Object.assign(new EventEmitter(), {
       webContents: Object.assign(new EventEmitter(), {
+        setWindowOpenHandler() {},
+        async loadURL(next: string) { url = next; log.push("load:" + next); },
         id: log.length, session: profile, isCrashed: () => false, isLoadingMainFrame: () => true,
         isDestroyed: () => destroyed, getURL: () => url, navigationHistory: { clear() {} },
       }),
@@ -82,8 +86,24 @@ async function setup(t: TestContext) {
       },
     });
     current = win;
-    return { win, open: () => events.emit("open", profile) };
+    const open = withStudio ? attachStudio(win, true, signIn) : undefined;
+    if (withStudio) t.after(() => { if (!destroyed) win.destroy(); });
+    return { win, open: () => { open?.(); events.emit("open", profile); } };
   });
+  function download(cancel: () => void) {
+    const win = current;
+    const url = win.webContents.getURL;
+    win.webContents.getURL = () => "https://open-design.ai/studio/";
+    const item = Object.assign(new EventEmitter(), {
+      setSaveDialogOptions() {}, getFilename: () => "output",
+      getURL: () => "blob:https://open-design.ai/id", getInitiatorOrigin: () => "https://open-design.ai",
+      getTotalBytes: () => 100, getReceivedBytes: () => 50, getSavePath: () => import.meta.filename,
+      isPaused: () => false, cancel,
+    });
+    win.webContents.session.emit("will-download", { preventDefault: assert.fail }, item, win.webContents);
+    win.webContents.getURL = url;
+    return item;
+  }
   async function attempt(id: string, expected = "open", commit = async () => {}) {
     const ready = once(events, expected);
     app.candidate = { accountId: id, async commit() { log.push("commit:" + state().phase); await commit(); } };
@@ -92,7 +112,7 @@ async function setup(t: TestContext) {
     await tick();
     return profile;
   }
-  return { attempt, state, disk, snapshot, quit, events, runtime, log, exited: exited.promise, window: () => current };
+  return { attempt, download, state, disk, snapshot, quit, events, runtime, log, exited: exited.promise, window: () => current };
 }
 
 const budget = { timeout: 7000 };
@@ -124,7 +144,7 @@ for (const failure of ["commit", "hydrate"]) it(`returns to signed out on B ${fa
   assert.match(f.window().webContents.getURL(), /^data:/);
 });
 
-it("cancels Chromium downloads and invalidates notices before a failed account commit", budget, async t => {
+for (const failure of ["commit", "hydrate"]) it(`preserves downloads but retires old notices on failed account ${failure}`, budget, async t => {
   const f = await setup(t);
   const profile = await f.attempt("A");
   const win = f.window();
@@ -136,28 +156,20 @@ it("cancels Chromium downloads and invalidates notices before a failed account c
     isFocused: () => false, isMinimized: () => false, focus: () => focused++,
     setProgressBar: (value: number) => bars.push(value),
   });
-  const currentURL = win.webContents.getURL;
-  win.webContents.getURL = () => "https://open-design.ai/studio/";
-  function download() {
-    const item = Object.assign(new EventEmitter(), {
-      getURL: () => "blob:https://open-design.ai/id", getInitiatorOrigin: () => "https://open-design.ai",
-      getTotalBytes: () => 100, getReceivedBytes: () => 50, getSavePath: () => import.meta.filename,
-      isPaused: () => false, cancel: () => cancelled++,
-    });
-    profile.emit("will-download", { preventDefault: () => assert.fail() }, item, win.webContents);
-    return item;
-  }
-  download().emit("done", {}, "completed");
+  f.download(() => cancelled++).emit("done", {}, "completed");
   const note = app.note;
-  const active = download();
-  win.webContents.getURL = currentURL;
+  const active = f.download(() => cancelled++);
   let atCommit;
+  profile.closeAllConnections = () => assert.fail("cannot disconnect an active download");
+  if (failure === "hydrate") f.runtime.shellStore.loadOutbox = () => { throw Error("storage unavailable"); };
   await f.attempt("B", "recovery", async () => {
     atCommit = [bars.at(-1), stops, cancelled, note.closed];
-    active.emit("done", {}, "completed");
-    throw Error("storage unavailable");
+    if (failure === "commit") throw Error("storage unavailable");
   });
-  assert.deepEqual(atCommit, [-1, 2, 1, true]);
+  assert.deepEqual(atCommit, [0.5, 1, 0, true]);
+  assert.equal(cancelled, 0);
+  active.emit("done", {}, "completed");
+  assert.equal(stops, 2);
   assert.equal(app.note, note);
   note.emit("click");
   assert.equal(focused, 0);
@@ -218,4 +230,234 @@ it("refreshes a verified active account without retiring or reopening its editor
   assert.deepEqual(f.log, ["commit:Active"]);
   assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
   assert.equal(f.window(), win);
+});
+
+for (const action of ["close", "quit", "switch"]) it(action + " asks about edits first and defaults to waiting for downloads", budget, async t => {
+  const f = await setup(t);
+  await f.attempt("A");
+  const win = f.window();
+  let cancelled = 0;
+  f.download(() => cancelled++);
+  f.download(() => cancelled++);
+  const prompts: Electron.MessageBoxSyncOptions[] = [];
+  dialog.showMessageBoxSync = (_, options) => {
+    prompts.push(options);
+    if (prompts.length === 2) f.events.emit("waiting");
+    return prompts.length === 1 ? 1 : options.cancelId;
+  };
+  if (action === "switch") {
+    f.events.once("open", () => f.events.emit("waiting"));
+    await f.attempt("B", "waiting");
+  } else {
+    if (action === "quit") f.quit();
+    else win.emit("close", { preventDefault() {} });
+    await tick();
+    await tick();
+  }
+  assert.match(prompts[0].message, /unsent/);
+  assert.match(prompts[1].message, /2 downloads/);
+  assert.equal(prompts[1].defaultId, 0);
+  assert.equal(prompts[1].cancelId, 0);
+  assert.equal(cancelled, 0);
+  assert.equal(win.isDestroyed(), false);
+  assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+  if (action === "switch") {
+    dialog.showMessageBoxSync = () => 1;
+    await f.attempt("B");
+  } else {
+    dialog.showMessageBoxSync = () => 1;
+    f.quit();
+    assert.equal(await f.exited, 0);
+  }
+  assert.equal(cancelled, 2);
+});
+
+it("does not apply quit consent to a replacement download with the same count", budget, async t => {
+  const f = await setup(t);
+  await f.attempt("A");
+  let cancelled = 0;
+  const first = f.download(() => cancelled++);
+  dialog.showMessageBoxSync = (_, options) => {
+    if (options.message.includes("download")) {
+      first.emit("done", {}, "cancelled");
+      f.download(() => cancelled++);
+    }
+    return 1;
+  };
+  f.quit();
+  await tick();
+  await tick();
+  assert.equal(f.runtime.getState().quit.phase, "Idle");
+  assert.equal(cancelled, 0);
+});
+
+for (const fail of [true, false]) it("pending save after account " + (fail ? "failure" : "success"), budget, async t => {
+  const f = await setup(t);
+  const profile = await f.attempt("A");
+  const win = f.window();
+  const url = win.webContents.getURL;
+  win.webContents.getURL = () => "https://open-design.ai/studio/";
+  const save = Promise.withResolvers<{ canceled: boolean }>();
+  dialog.showSaveDialog = () => save.promise;
+  let errors = 0;
+  dialog.showErrorBox = () => errors++;
+  profile.emit("will-download", { preventDefault() {} }, {
+    getURL: () => "https://assets.open-design.ai/file", getInitiatorOrigin: () => "https://open-design.ai",
+    getFilename: () => "export.txt",
+  }, win.webContents);
+  win.webContents.getURL = url;
+  await f.attempt("B", fail ? "recovery" : "open", async () => { if (fail) throw Error("disk"); });
+  save.reject(Error("destination unavailable"));
+  await tick();
+  assert.equal(errors, 0);
+});
+
+it("suspends A's queue on B failure and resumes only on return to A", budget, async t => {
+  const f = await setup(t);
+  const profile = await f.attempt("A");
+  const win = f.window();
+  Object.assign(win, { isFocused: () => false, setProgressBar() {} });
+  app.note = undefined;
+  let cancelled = 0;
+  const active = f.download(() => cancelled++);
+  const url = win.webContents.getURL;
+  win.webContents.getURL = () => "https://open-design.ai/studio/";
+  const first = Promise.withResolvers<{ canceled: boolean }>();
+  let prompts = 0;
+  dialog.showSaveDialog = async () => ++prompts === 1 ? first.promise : { canceled: true };
+  for (const n of [1, 2]) profile.emit("will-download", { preventDefault() {} }, {
+    getURL: () => "https://assets.open-design.ai/" + n, getInitiatorOrigin: () => "https://open-design.ai",
+    getFilename: () => "asset" + n,
+  }, win.webContents);
+  win.webContents.getURL = url;
+  await f.attempt("B", "recovery", async () => { throw Error("storage unavailable"); });
+  first.resolve({ canceled: true });
+  await tick();
+  assert.equal(prompts, 1);
+  assert.equal(cancelled, 0);
+  await f.attempt("A");
+  assert.equal(prompts, 2);
+  assert.equal(cancelled, 0);
+  active.emit("done", {}, "completed");
+  assert.equal(app.note, undefined);
+});
+
+it("never renews notice eligibility when an old direct item restarts on recovery", budget, async t => {
+  const f = await setup(t);
+  await f.attempt("A");
+  Object.assign(f.window(), { isFocused: () => false, setProgressBar() {} });
+  app.note = undefined;
+  const active = f.download(assert.fail);
+  await f.attempt("B", "recovery", async () => { throw Error("storage unavailable"); });
+  active.emit("updated", {}, "interrupted");
+  active.emit("updated", {}, "progressing");
+  active.emit("done", {}, "completed");
+  assert.equal(app.note, undefined);
+});
+
+it("renews a clean editor check after slow download consent", budget, async t => {
+  const f = await setup(t);
+  const win = f.window();
+  win.webContents.isLoadingMainFrame = () => false;
+  let prompts = 0;
+  const now = performance.now.bind(performance);
+  t.mock.method(performance, "now", () => now() + prompts * 10000);
+  let cancelled = 0;
+  f.download(() => cancelled++);
+  dialog.showMessageBoxSync = () => { prompts++; return 1; };
+  f.quit();
+  await tick();
+  await tick();
+  await tick();
+  assert.equal(prompts, 1);
+  assert.equal(cancelled, 1);
+  assert.equal(await f.exited, 0);
+});
+
+async function expired(t: TestContext, path = "project/p_1-2/?private=value#fragment", status = 401) {
+  const f = await setup(t, true);
+  await f.attempt("A");
+  const view = f.window().webContents;
+  view.isLoadingMainFrame = () => false;
+  f.log.length = 0;
+  view.emit("did-navigate", {}, studio + path, status);
+  return { ...f, view, page: view.getURL() };
+}
+
+it("offers sign-in for a Studio 401 and restores only the project after the same account commits", budget, async t => {
+  const f = await expired(t);
+  const html = decodeURIComponent(f.page);
+  assert.match(html, /登录已过期，请重新登录/);
+  assert.doesNotMatch(html, /检查网络|private|fragment|p_1/);
+  const url = html.match(/href="([^"]+)">重新登录</)?.[1];
+  assert.equal(url, studio + "auth/login");
+  let prevented = false;
+  const gate = Promise.withResolvers<void>();
+  app.candidate = { accountId: "A", commit: () => gate.promise };
+  f.view.emit("will-navigate", { url, preventDefault() { prevented = true; }, isMainFrame: true });
+  await tick();
+  assert.equal(prevented, true);
+  assert.equal(f.view.getURL(), f.page);
+  gate.resolve();
+  await tick();
+  assert.equal(f.view.getURL(), studio + "project/p_1-2");
+});
+
+it("opens home in the new account without replaying an expired project", budget, async t => {
+  const f = await expired(t);
+  await f.attempt("B");
+  assert.equal(f.window().webContents.getURL(), studio);
+  assert.deepEqual(f.snapshot(), ["Active", "B", "B"]);
+  assert.ok(!f.log.some(line => line.includes("project/")));
+});
+
+for (const path of ["settings/general", "project/a/b", "project/%41", "project/" + "x".repeat(129)]) {
+  it("falls back to home for a non-project or noncanonical path: " + path.slice(0, 24), budget, async t => {
+    const f = await expired(t, path);
+    await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
+    assert.equal(f.view.getURL(), studio);
+  });
+}
+
+it("keeps network recovery for other HTTP errors", budget, async t => {
+  const f = await expired(t, "project/p", 503);
+  assert.match(decodeURIComponent(f.page), /检查网络/);
+  await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
+  assert.equal(f.view.getURL(), f.page);
+});
+
+it("allows retry after a cancelled or failed refresh without navigating early", budget, async t => {
+  const f = await expired(t);
+  app.candidate = undefined;
+  const click = () => f.view.emit("will-navigate", { url: studio + "auth/login", preventDefault() {} });
+  click();
+  await tick();
+  assert.equal(f.view.getURL(), f.page);
+  dialog.showErrorBox = () => f.events.emit("failed");
+  await f.attempt("A", "failed", async () => { throw Error("fixture"); });
+  assert.equal(f.view.getURL(), f.page);
+  await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
+  assert.equal(f.view.getURL(), studio + "project/p_1-2");
+});
+
+for (const pending of [true, false]) it("leaves a newer navigation alone, pending=" + pending, budget, async t => {
+  const f = await expired(t);
+  await f.attempt("A", "refreshed", async () => {
+    if (pending) f.view.isLoadingMainFrame = () => true;
+    else {
+      await f.view.loadURL(studio + "project/other");
+      f.view.emit("did-navigate", {}, f.view.getURL(), 200);
+    }
+    f.events.emit("refreshed");
+  });
+  assert.equal(f.view.getURL(), pending ? f.page : studio + "project/other");
+});
+
+it("never replays a project from the separate apps origin", budget, async t => {
+  const f = await expired(t);
+  f.view.emit("did-navigate", {}, "https://apps.open-design.ai/studio/project/other", 401);
+  const page = f.view.getURL();
+  assert.match(decodeURIComponent(page), /检查网络/);
+  await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
+  assert.equal(f.view.getURL(), page);
 });

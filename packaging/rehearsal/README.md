@@ -56,7 +56,7 @@ package=OpenDesign.zip
 
 - [ ] 记录 run、提交、系统版本和附件 SHA-256。授权接收人解开 Actions ZIP，通过 OpenSSL 3 的 `cms -decrypt -binary -inform DER` 在受控机器解密，验签后再打开。通过受控浏览器下载渠道检查首次打开，确保解密后的包仍有隔离标记，不绕过 Gatekeeper 或 SmartScreen。新旧版本同装，核对名称、路径、账号、数据隔离和退出重开。卸载 Beta 后重开 0.27.x 检查数据。
 - [ ] Mac 在 arm64、Intel 解压内层 ZIP，拖入 Applications，核对 `codesign --verify --deep --strict "/Applications/OpenDesign.app"`、`xcrun stapler validate "/Applications/OpenDesign.app"` 和 `spctl --assess --type execute -vv "/Applications/OpenDesign.app"`。确认预期团队和公证通过，退出后只移除测试版应用。
-- [ ] Windows 原 Install.cmd / Install.ps1 缺少可签名的安装器和卸载器。登录前先用固定摘要的 NSIS 编译安装器和卸载器。登录后签应用和卸载器，按固定清单将文件附加到安装器并签整个文件。仅全新安装，不覆盖已有 Beta。核对当前用户开始菜单和桌面的 OpenDesign Beta 快捷方式、目标、AppUserModelID 及设置中的版本和静默卸载命令。锁文件后卸载应失败，解锁后重试，确认保留未知文件、外部同名项、Agent 配置与 0.27.x。用 `signtool verify /pa /all /tw` 检查安装器及 `%LOCALAPPDATA%\Programs\OpenDesign Next Test` 下每个 EXE、DLL、NODE、OCX、SYS，按签后 files.json 核对所有文件的数量、路径及 SHA-256。公司签名目标必须同一 Certum 证书及有效时间戳。可信第三方文件核对原始哈希，逐项复核时间戳警告。Electron 46.0.0-beta.7 的 d3dcompiler_47.dll 含时间戳，Linux 未能确认其 Windows 信任链。退出并运行同目录的 `Uninstall OpenDesign Next Test.exe`，确认程序目录消失、用户资料保留。
+- [ ] Windows 原 Install.cmd / Install.ps1 缺少可签名的安装器和卸载器。登录前先用固定摘要的 NSIS 编译安装器和卸载器。登录后签应用和卸载器，按固定清单将文件附加到安装器并签整个文件。手装和自动安装共用 Setup，仅允许同一发布者的已登记 Beta 严格升版。中断后先按 apps/desktop/ACTIVATE.md 核对独立安装包并恢复。核对当前用户开始菜单和桌面的 OpenDesign Beta 快捷方式、目标、AppUserModelID 及设置中的版本和静默卸载命令。锁文件后卸载应失败，解锁后重试，确认保留未知文件、外部同名项、Agent 配置与 0.27.x。用 `signtool verify /pa /all /tw` 检查安装器及 `%LOCALAPPDATA%\Programs\OpenDesign Next Test` 下每个 EXE、DLL、NODE、OCX、SYS，按签后 files.json 核对所有文件的数量、路径及 SHA-256。公司签名目标必须同一 Certum 证书及有效时间戳。可信第三方文件核对原始哈希，逐项复核时间戳警告。Electron 46.0.0-beta.7 的 d3dcompiler_47.dll 含时间戳，Linux 未能确认其 Windows 信任链。退出并运行同目录的 `Uninstall OpenDesign Next Test.exe`，确认程序目录消失、用户资料保留。
 - [ ] 环境批准只适用于本次运行。任一失败即停用整轮附件，取消剩余作业，由授权维护人移除附件，确认钥匙串和 Certum 会话随托管机销毁。仅记录脱敏状态。ssign 仅时间戳失败时轮换 Certum、DigiCert、Sectigo，登录失败不重试。疑似泄露立即上报安全负责人并按审批隔离、撤销。修复后重新审批。附件保留一天，不发布、通知或写更新源。
 
 ## 已知问题与限制
@@ -64,3 +64,19 @@ package=OpenDesign.zip
 - 跨仓共用 Certum 仍需人工错峰。Windows 演练仅覆盖全新安装，文件按固定顺序附加，体积大于压缩安装包。正式升级与回滚需另行验证。
 - 环境 API 的只读检查与 GitHub 分配作业之间存在时间差。审批期间禁止删除或变更环境，若有更改立即取消。取消或托管机故障可能阻止清理步骤执行，须确认一次性运行器已销毁。
 - 附件仍公开文件名、大小和接收人密钥标识。每轮更换证书。Mac 系统自带 LibreSSL 不适用。没有真实签名、公证、解密或首次启动证据前，不能将普通 CI 通过当作签名验收。
+
+## Windows 11 x64 隔离升级验收
+
+签名、私有草稿、公开和固定标签更新源各自送批。Windows 演练作业只在临时检出中写入 `1.0.0-beta.999`。该版本只供隔离演练，发布计划和更新清单工具都会拒绝它。保留基包和目标 Setup 的审核记录、SHA-256 和时间戳。先用隔离基包，再从干净快照用本批私有草稿复验。
+
+1. 使用带快照的一次性标准用户虚拟机，准备好匹配版本的代码、Node、OpenSSL、依赖和两个已验签安装包。先跑 `pnpm typecheck`。确认本地信任链可离线验证。断开所有非回环网络，整个过程不要恢复网络。安装包含事务式 Setup 的低版本 Beta，退出应用。不要使用个人资料。
+2. 在 PowerShell 中将 `$base` 设为已装的完整 Beta 版本，`$setup` 指向演练 Setup，`$sha` 为审批记录中该文件的小写 SHA-256。执行以下两步。第一步只确认助手已启动。等应用重新出现后再运行第二步，保留输出。
+
+```powershell
+node apps/desktop/tests/update-windows.mjs --isolated-vm stage $base $setup $sha
+node apps/desktop/tests/update-windows.mjs --isolated-vm verify $base $setup $sha
+```
+
+工具在旧版安装路径下用 Electron 的 Node 模式加载包内适配层，通过回环 HTTPS 模拟 GitHub 下载并调用现有助手。验证步骤检查已启动的程序、版本、卸载登记及独立临时目录内由旧版写入、新版读取的 SQLite 草稿。重试前恢复虚拟机快照。若退出后原目录为空，按 `apps/desktop/ACTIVATE.md` 复核独立 Setup 后再恢复。
+
+另做原签名包交互录像和数据对照。核对内置公钥、版本、固定源和自动检查行为，用获批的隔离网络及测试清单走帮助菜单、稍后、忙闲否决、保存、退出、重启和重开草稿。测试进程的回环连接及临时签名材料只能证明演练路径。记录每次中断恢复、0.27.x 和外部同名项的复验结果。全部通过再申请公开。

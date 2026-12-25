@@ -40,6 +40,7 @@ it("verifies Mac location, notarization, extraction cancellation and exchange re
     if (tool === "/usr/bin/osascript") {
       calls++;
       const saved = JSON.parse(await readFile(record, "utf8"));
+      assert.equal(saved.data.pending, true);
       assert.equal(saved.data.previous, "1.0.0-beta.1");
       assert.equal(saved.data.next, "1.0.0-beta.2");
       assert.equal(saved.data.folder, basename(dirname(candidate)));
@@ -74,12 +75,13 @@ it("verifies Mac location, notarization, extraction cancellation and exchange re
   // Bind the adapter to fixture tool responses only in this test process.
   Object.assign(childProcess, { execFile: Object.assign(() => assert.fail(), { [promisify.custom]: fake }) });
   syncBuiltinESMExports();
+  const { updateFailureKind } = await import("../dist/updater/failure.js");
   const { checkMacLocation, prepareMacUpdate, locateUpdateBackup } = await import("../dist/updater/mac.js");
   const prepare = (location = app, downloads?: string) => prepareMacUpdate("fixture.zip", {
     platform: "darwin", arch: "arm64", product: "opendesign-next-test", version: "1.0.0-beta.2",
     size: 1, sha256: "0".repeat(64), notBeforeMs: Date.now() - 1000, notAfterMs: Date.now() + 60000,
   }, location, "1.0.0-beta.1", team, id, root, controller.signal, downloads);
-  await assert.rejects(prepare(), /Invalid notarization/);
+  await assert.rejects(prepare(), error => updateFailureKind(error) === "verification");
   origin = "origin=Developer ID Application: Example (OTHER12345)\n";
   await assert.rejects(prepare(), /Invalid notarization/);
   origin = "origin=Developer ID Application: Example (" + team + ")\n";
@@ -168,7 +170,16 @@ it("verifies Mac location, notarization, extraction cancellation and exchange re
   await t.test("failed new launch preserves the old bundle and draft even without a helper reply", async () => {
     exchange = "after";
     const after = await prepare();
-    await assert.rejects(after.install(), /helper interrupted/);
+    const { handOffUpdate } = await import("../dist/updater/recovery.js");
+    await mkdir(join(root, "profile"));
+    try {
+      const failure = await handOffUpdate(root, "1.0.0-beta.1", host.version, "darwin", async () => {
+        try { await after.install(); }
+        finally { await chmod(root, 0o500); }
+      }).catch(error => error);
+      assert.match(failure.cause.message, /helper interrupted/);
+      await failure.acknowledge();
+    } finally { await chmod(root, 0o700); }
     await after.discard();
     assert.equal(calls, 2);
     assert.equal(await version(app), "1.0.0-beta.2");
@@ -178,6 +189,10 @@ it("verifies Mac location, notarization, extraction cancellation and exchange re
     origin = "";
     assert.equal(await locate(), undefined);
     origin = "origin=Developer ID Application: Example (" + team + ")\n";
+    const { readUpdateAttempt } = await import("../dist/index.js");
+    assert.equal(readUpdateAttempt(root), undefined, "rejected Mac install was already reported");
+    assert.equal(JSON.parse(await readFile(record, "utf8")).data.pending, undefined);
+    assert.deepEqual(await locate(), { path: candidate, previous: "1.0.0-beta.1" });
     const saved = JSON.parse(await readFile(record, "utf8"));
     for (const data of [{ folder: "../sibling" }, { previousInode: "0" }, { previous: "1.0.0-beta.0" }]) {
       await writeFile(record, JSON.stringify({ ...saved, data: { ...saved.data, ...data } }));

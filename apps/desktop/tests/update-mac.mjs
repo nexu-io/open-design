@@ -53,7 +53,7 @@ function drafts(bundle, directory, mode) {
       assert.equal(statSync(backup, { bigint: true }).ino.toString(), saved.previousInode);
       const startup = armStartup(root, saved.next);
       assert.equal(startup.crashes, 3);
-      gui = { startup, route: assert.fail };
+      gui = { startup };
     }
     const runtime = bootstrapDesktopShell(root, undefined, gui);
     if (mode === "safe") assert.equal(runtime.getState().boot.safeModeActive, true);

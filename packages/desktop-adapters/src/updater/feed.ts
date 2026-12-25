@@ -4,6 +4,7 @@ import { get as httpGet, type IncomingMessage } from "node:http";
 import { get as httpsGet } from "node:https";
 import { join } from "node:path";
 import { verifySignedEnvelope } from "@open-design/desktop-core";
+import { UpdateFailure } from "./failure.js";
 import { z } from "zod";
 
 export const updateFeedUrl = "https://github.com/nexu-io/open-design/releases/download/desktop-next-updates/";
@@ -41,14 +42,14 @@ export function isUpdateVersion(version: string): boolean {
 }
 
 function parts(version: string): number[] {
-  if (!isUpdateVersion(version)) throw Error("Invalid beta version");
+  if (!isUpdateVersion(version)) throw new UpdateFailure("verification", "Invalid beta version");
   return version.split(/\.|-beta\./).map(Number);
 }
 
 export function checkReleaseTime(item: UpdateRelease): void {
   const now = Date.now();
   if (item.notBeforeMs > now || item.notAfterMs <= now ||
-      item.notAfterMs - item.notBeforeMs > 14 * 86400000) throw Error("Invalid release window");
+      item.notAfterMs - item.notBeforeMs > 14 * 86400000) throw new UpdateFailure("verification", "Invalid release window");
 }
 
 async function receive(
@@ -59,27 +60,39 @@ async function receive(
     const get = url.protocol === "https:" ? httpsGet : httpGet;
     get(url, { signal, agent: false, rejectUnauthorized: true }, resolve).on("error", reject);
   });
-  let response = await request(url);
+  const connect = async (address: URL) => {
+    try { return await request(address); }
+    catch (error) {
+      if (signal.aborted && signal.reason?.name !== "TimeoutError") throw error;
+      throw new UpdateFailure("network", "Update connection failed");
+    }
+  };
+  let response = await connect(url);
   if (response.statusCode === 302 && url.href.startsWith(updateFeedUrl)) {
     response.destroy();
     const location = response.headers.location;
     // Check raw authority too, since URL normalizes an explicit :443 away.
-    if (!location?.startsWith("https://release-assets.githubusercontent.com/")) throw Error("Invalid asset redirect");
+    if (!location?.startsWith("https://release-assets.githubusercontent.com/")) throw new UpdateFailure("verification", "Invalid asset redirect");
     const asset = new URL(location);
-    if (asset.hash) throw Error("Invalid asset redirect");
+    if (asset.hash) throw new UpdateFailure("verification", "Invalid asset redirect");
     // Fresh request with the original deadline. Never forward headers or follow a second hop.
-    response = await request(asset);
+    response = await connect(asset);
   }
   if (response.statusCode !== 200) {
     response.destroy();
     if (kind === "manifest" && response.statusCode === 404) return;
-    throw Error("Update unavailable");
+    throw new UpdateFailure("network", "Update unavailable");
   }
   let total = 0;
-  for await (const chunk of response) {
-    total += chunk.byteLength;
-    if (total > limit) throw Error("Oversized update");
-    await write(chunk);
+  try {
+    for await (const chunk of response) {
+      total += chunk.byteLength;
+      if (total > limit) throw new UpdateFailure("verification", "Oversized update");
+      await write(chunk);
+    }
+  } catch (error) {
+    if (signal.aborted && signal.reason?.name === "TimeoutError") throw new UpdateFailure("network", "Update timed out");
+    throw error;
   }
   return total;
 }
@@ -109,7 +122,7 @@ export async function stageUpdate(
   if ((source.url !== updateFeedUrl && !(url.protocol === "http:" && url.hostname === "127.0.0.1")) ||
       url.username || url.password || url.search || url.hash || !url.pathname.endsWith("/") ||
       !source.publicKeyPem.startsWith("-----BEGIN PUBLIC KEY-----") ||
-      createPublicKey(source.publicKeyPem).asymmetricKeyType !== "ed25519") throw Error("Invalid update source");
+      createPublicKey(source.publicKeyPem).asymmetricKeyType !== "ed25519") throw new UpdateFailure("verification", "Invalid update source");
   const current = parts(target.version);
   const signal = AbortSignal.any([abort, AbortSignal.timeout(600000)]);
   const chunks: Uint8Array[] = [];
@@ -117,20 +130,24 @@ export async function stageUpdate(
   const manifestSize = await receive("manifest", new URL(name + ".json", url), 16384,
     AbortSignal.any([signal, AbortSignal.timeout(15000)]), async chunk => { chunks.push(chunk); });
   if (manifestSize === undefined) return;
-  const envelope = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  let envelope;
+  try { envelope = JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+  catch { throw new UpdateFailure("verification", "Invalid manifest"); }
   if (!verifySignedEnvelope(envelope, source.publicKeyPem, "generic") || envelope.keyId !== "primary") {
-    throw Error("Invalid release signature");
+    throw new UpdateFailure("verification", "Invalid release signature");
   }
-  const item = release.parse(envelope.payload);
+  const parsed = release.safeParse(envelope.payload);
+  if (!parsed.success) throw new UpdateFailure("verification", "Invalid release");
+  const item = parsed.data;
   checkReleaseTime(item);
   if (item.arch !== target.arch || item.platform !== target.platform ||
-      (item.platform === "win32" && item.arch !== "x64")) throw Error("Wrong update target");
+      (item.platform === "win32" && item.arch !== "x64")) throw new UpdateFailure("verification", "Wrong update target");
   const next = parts(item.version);
   const index = next.findIndex((n, i) => n !== current[i]);
   if (index < 0 || next[index]! < current[index]! || !await admit(item)) return;
   // Match the local rehearsal's reserve for expansion and storage checkpoints.
   const space = await statfs(parent);
-  if (space.bavail * space.bsize < Math.max(600 * 1024 ** 2, item.size * 3)) throw Error("Insufficient update space");
+  if (space.bavail * space.bsize < Math.max(600 * 1024 ** 2, item.size * 3)) throw new UpdateFailure("disk", "Insufficient update space");
   const dir = await mkdtemp(join(parent, "od-update-"));
   const dispose = (): Promise<void> => rm(dir, { recursive: true, force: true });
   try {
@@ -143,7 +160,7 @@ export async function stageUpdate(
         hash.update(chunk);
         await handle.writeFile(chunk);
       });
-      if (length !== item.size || hash.digest("hex") !== item.sha256) throw Error("Invalid update bytes");
+      if (length !== item.size || hash.digest("hex") !== item.sha256) throw new UpdateFailure("verification", "Invalid update bytes");
       await handle.sync();
     } finally { await handle.close(); }
     signal.throwIfAborted();
