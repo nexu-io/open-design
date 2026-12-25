@@ -89,7 +89,7 @@ export function prepare(root, compiler, run = spawnSync, { fixture = false } = {
     writeFileSync(distribution, JSON.stringify(manifest));
   }
   writeFileSync(join(root, 'identity.json'), JSON.stringify({
-    internalName, appId, packageName, version: pkg.version, display: displayName + ' Beta',
+    internalName, appId, packageName, version: pkg.version, display: displayName,
     files, offset, receipt, fixture, publisher,
   }));
   for (const file of ['beta.nsi', 'setup-files.ps1', 'transaction.ps1', 'registration.ps1', 'link.cs'])

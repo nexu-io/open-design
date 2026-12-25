@@ -28,9 +28,64 @@ Add-Type -Path (Join-Path $stage 'link.cs')
 $shell = New-Object -ComObject WScript.Shell
 
 function Test-BetaLink($path) {
-    if (![IO.File]::Exists($path) -or ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint)) { return $false }
-    $shortcut = $shell.CreateShortcut($path)
-    return $shortcut.TargetPath -ieq $exe -and !$shortcut.Arguments -and [BetaLink]::AppId($path, '') -ceq $id
+    try {
+        if (![IO.File]::Exists($path) -or ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint)) { return $false }
+        $shortcut = $shell.CreateShortcut($path)
+        return $shortcut.TargetPath -ieq $exe -and !$shortcut.Arguments -and [BetaLink]::AppId($path, '') -ceq $id
+    } catch { return $false } # Unreadable links are never ours.
+}
+
+# Look for an existing owned link even when an earlier name has become free.
+function Get-LinkCandidates($primary) {
+    $primary
+    $dir = Split-Path -Parent $primary
+    $base = [IO.Path]::GetFileNameWithoutExtension($primary)
+    $pattern = '^' + [regex]::Escape($base) + ' \(Desktop\)( [0-9]+)?\.lnk$'
+    foreach ($item in Get-ChildItem -LiteralPath $dir -Filter "$base (Desktop)*.lnk" -File -Force) {
+        if ($item.Name -match $pattern) { $item.FullName }
+    }
+}
+
+function Get-OwnedLinks($primary) {
+    Get-LinkCandidates $primary | Where-Object { Test-BetaLink $_ }
+}
+
+function Install-Links {
+    # Keep existing names, including a pair that already differs. When only
+    # one survived, prefer its name even if the primary is now available.
+    $survivor = $null
+    $missing = @(foreach ($primary in $links) {
+        $owned = @(Get-OwnedLinks $primary)
+        if ($owned.Count) { $survivor = $owned[0] }
+        else { Split-Path -Parent $primary }
+    })
+    if (!$missing.Count) { return }
+    $base = [IO.Path]::GetFileNameWithoutExtension($links[0])
+    $number = 0
+    if ($survivor) {
+        $preferred = Split-Path -Leaf $survivor
+        $peer = Join-Path $missing[0] $preferred
+        if (!(Test-Path -LiteralPath $peer)) { Add-BetaLink $peer; return }
+        # The other folder now has a foreign file at the surviving name.
+        # Never fall back to the primary when repairing a fallback pair.
+        $number = if ($preferred -ieq "$base.lnk") { 1 } else { 2 }
+        $homeDir = Split-Path -Parent $survivor
+    }
+    do {
+        $leaf = if (!$number) { "$base.lnk" }
+            elseif ($number -eq 1) { "$base (Desktop).lnk" }
+            else { "$base (Desktop) $number.lnk" }
+        $number++
+        $paths = @($missing | ForEach-Object { Join-Path $_ $leaf })
+        $occupied = $paths | Where-Object { Test-Path -LiteralPath $_ }
+        if ($survivor) { $destination = Join-Path $homeDir $leaf }
+    } while ($occupied -or ($survivor -and (Test-Path -LiteralPath $destination)))
+    if ($survivor) {
+        # Rename first so that a retry can discover the chosen name.
+        if (!(Test-BetaLink $survivor)) { throw 'Shortcut changed during repair' }
+        [IO.File]::Move($survivor, $destination)
+    }
+    foreach ($path in $paths) { Add-BetaLink $path }
 }
 function Confirm-Record($version, $digest) {
     $values.DisplayVersion = $version
@@ -50,11 +105,11 @@ function Add-MissingPublisher {
 function Confirm-Registration($version = $identity.version, $digest = (Get-FileHash -LiteralPath $receipt).Hash) {
     Confirm-Record $version $digest
     foreach ($link in $links) {
-        if (!(Test-BetaLink $link)) { throw 'Unexpected shortcut' }
+        if (!(Get-OwnedLinks $link)) { throw 'Unexpected shortcut' }
     }
 }
 function Add-BetaLink($link) {
-    $temp = Join-Path (Split-Path -Parent $link) ("$([guid]::NewGuid()).lnk")
+    $temp = Join-Path $stage ("$([guid]::NewGuid()).lnk")
     try {
         $shortcut = $shell.CreateShortcut($temp)
         $shortcut.TargetPath = $exe
@@ -69,22 +124,13 @@ function Add-BetaLink($link) {
 # Shortcuts are user preferences, never proof of ownership. Repair a missing
 # shortcut only after the original path is usable. Do not touch a redirected one.
 function Repair-Links {
-    foreach ($link in $links) {
-        try {
-            if (!(Test-Path -LiteralPath $link)) { Add-BetaLink $link }
-            if (!(Test-BetaLink $link)) { Write-Warning 'Custom shortcut retained' }
-        } catch { Write-Warning 'Unable to restore shortcut' }
-    }
+    try { Install-Links } catch { Write-Warning 'Unable to restore shortcut' }
 }
 
 function Register-Beta($version, $digest) {
     $values.DisplayVersion = $version
     $values.Inventory = $digest
-    foreach ($link in $links) {
-        if (Test-Path -LiteralPath $link) {
-            if (!(Test-BetaLink $link)) { throw 'Foreign shortcut' }
-        } else { Add-BetaLink $link }
-    }
+    Install-Links
     $parent = Split-Path -Parent $key
     if (!(Test-Path -LiteralPath $parent)) { New-Item -Path $parent | Out-Null }
     if (!(Test-Path -LiteralPath $key)) { New-Item -Path $key | Out-Null }
@@ -104,7 +150,9 @@ function Unregister-Beta($version, $digest) {
     $values.DisplayVersion = $version
     $values.Inventory = $digest
     foreach ($link in $links) {
-        if (Test-BetaLink $link) { [IO.File]::Delete($link) }
+        Get-LinkCandidates $link | ForEach-Object {
+            if (Test-BetaLink $_) { [IO.File]::Delete($_) }
+        }
     }
     if (Test-Path -LiteralPath $runKey) {
         $run = Get-Item -LiteralPath $runKey
