@@ -113,6 +113,7 @@ OpenDesign **أول مساحة عمل تعاونية لوكلاء التصميم
 | [Kimi CLI](https://github.com/MoonshotAI/kimi-cli) | ✅ مدعوم | `od mcp install kimi` |
 | [Kiro](https://kiro.dev) | ✅ مدعوم | `od mcp install kiro` |
 | [Pi Agent](https://github.com/badlogic/pi-mono) | ✅ مدعوم | `od mcp install pi` |
+| [Oh My Pi](https://github.com/can1357/oh-my-pi) | ✅ مدعوم | `od mcp install omp` |
 | [Mistral Vibe CLI](https://github.com/mistralai/mistral-vibe) | ✅ مدعوم | `od mcp install vibe` |
 | [Hermes Agent](https://github.com/nousresearch/hermes-agent) | ✅ مدعوم | `od mcp install hermes` |
 
