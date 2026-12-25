@@ -1,4 +1,5 @@
 import type { PartialDownload } from "./download-worker.js";
+import { useChinese, downloadPath } from "./native-options.js";
 import { displayName } from "./next-identity.js";
 import { app, dialog, net, session, utilityProcess, type BrowserWindow, type UtilityProcess } from "electron";
 import { link, lstat, mkdtemp, rm } from "node:fs/promises";
@@ -90,7 +91,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     if (!current || downloads.closing || win.isDestroyed()) return false;
     if (current.asking) return true;
     current.offered = current.asking = true;
-    const zh = app.getLocale().startsWith("zh");
+    const zh = useChinese();
     const valid = () => interrupted.get(item) === current && !downloads.closing && !win.isDestroyed();
     const resume = (): void => {
       if (!valid()) return;
@@ -165,6 +166,10 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     // Chromium owns blob URLs and authenticated same-origin exports, including Save As.
     if ((target.protocol === "blob:" || target.protocol === "https:") &&
         target.origin === new URL(source.getURL()).origin) {
+      item.setSaveDialogOptions({
+        defaultPath: downloadPath(suggestion(item.getFilename())),
+        properties: ["showOverwriteConfirmation", "dontAddToRecent"],
+      });
       direct.add(item);
       // Chromium may retry without an interrupted event and accept a 206
       // even when the server ignored If-Range. Stop before publication.
@@ -220,7 +225,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     event.preventDefault();
     if (target.protocol !== "https:" || !origins.includes(target.origin)) return;
     if (saves.length >= 8) {
-      dialog.showErrorBox(displayName, app.getLocale().startsWith("zh")
+      dialog.showErrorBox(displayName, useChinese()
         ? "下载队列已满，请稍后重试。" : "Download queue full. Try again later.");
       return;
     }
@@ -240,7 +245,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
         }
         const request = saves[0]!;
         const stale = () => saves[0] !== request || downloads.closing || win.isDestroyed();
-        const zh = app.getLocale().startsWith("zh");
+        const zh = useChinese();
         try {
           const copy = await save(request.url, request.filename, request.owner, stale);
           if (copy && !suspended && !stale()) await dialog.showMessageBox(win, {
@@ -260,7 +265,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
   }
 
   async function save(url: string, filename: string, owner: number, stale: () => boolean): Promise<string | undefined> {
-    const result = await dialog.showSaveDialog(win, { defaultPath: filename, properties: ["showOverwriteConfirmation", "dontAddToRecent"] });
+    const result = await dialog.showSaveDialog(win, { defaultPath: downloadPath(filename), properties: ["showOverwriteConfirmation", "dontAddToRecent"] });
     if (result.canceled || stale()) return;
     const original = await lstat(result.filePath, { bigint: true }).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "ENOENT") throw error;
@@ -268,7 +273,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     });
     while (suspended) await suspended.promise;
     if (stale()) return;
-    const zh = app.getLocale().startsWith("zh");
+    const zh = useChinese();
     if (original) {
       if (!original.isFile()) throw new Error("Invalid destination");
       const choice = await dialog.showMessageBox(win, {

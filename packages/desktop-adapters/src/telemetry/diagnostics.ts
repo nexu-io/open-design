@@ -3,7 +3,7 @@ import { link, lstat, open, readlink, realpath, unlink } from "node:fs/promises"
 import { dirname, isAbsolute, join, parse, resolve, sep } from "node:path";
 import { crc32 } from "node:zlib";
 import type { KernelState } from "@open-design/desktop-core";
-import { redactSensitiveText } from "../redaction/redact.js";
+import { count, shellVersion, summaryJson } from "./summary.js";
 import type { HardenedSqliteStore } from "../storage/sqlite-store.js";
 
 export interface ExportDiagnosticBundleOptions {
@@ -15,10 +15,6 @@ interface DirectoryIdentity {
   readonly real: string;
   readonly dev: bigint;
   readonly ino: bigint;
-}
-
-function count(value: number): number | null {
-  return Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
 
 function throwIfAborted(signal?: AbortSignal): void {
@@ -143,7 +139,7 @@ export async function exportDiagnosticBundle(
     arch: process.arch,
     node: process.versions.node,
     electron: process.versions.electron ?? null,
-    shell: typeof boot.shellVersion === "string" && /^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(boot.shellVersion) ? boot.shellVersion : null,
+    shell: shellVersion(boot.shellVersion),
     safeMode: boot.safeModeActive === true,
     guiReady: boot.guiReady === true,
     bootCrashes: count(boot.consecutiveBootCrashes),
@@ -154,7 +150,7 @@ export async function exportDiagnosticBundle(
     quarantined: store.openReport.quarantinedFromPath !== null,
     writerVersion: count(store.openReport.writerVersion),
   };
-  const sanitizedJson = redactSensitiveText(JSON.stringify(report));
+  const sanitizedJson = summaryJson(report);
   const bytes = diagnosticZip(Buffer.from(sanitizedJson, "utf8"));
 
   throwIfAborted(signal);

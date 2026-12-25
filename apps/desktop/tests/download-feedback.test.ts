@@ -54,6 +54,7 @@ function setup(t: TestContext) {
   const downloads = attachDownloads(win as unknown as Electron.BrowserWindow, ["https://assets.open-design.ai"]);
   function begin(total = 100, received = 0, url = "blob:https://open-design.ai/id", origin = "https://open-design.ai") {
     const item = Object.assign(new EventEmitter(), {
+      setSaveDialogOptions(options) { this.dialogOptions = options; },
       getInitiatorOrigin: () => origin, isPaused: () => false, prevented: false, cancelled: false,
       cancel() { this.cancelled = true; },
       getURL: () => url, getFilename: () => "export.txt", getSavePath: () => path,
@@ -413,4 +414,23 @@ it("keeps the interrupted asset pending until explicit cancellation", async t =>
   await downloads.pending;
   assert.equal(saves, 1);
   assert.ok(!calls.includes("error"));
+});
+
+it("suggests the same local directory for Chromium and copy saves and warns on fallback", async t => {
+  const { desktopOptions } = await import("@open-design/desktop-adapters");
+  const { begin, downloads, path } = setup(t);
+  const root = join(path, "..");
+  const file = desktopOptions(root);
+  file.save({ directory: root });
+  assert.equal(begin().dialogOptions.defaultPath, path);
+  let suggested;
+  dialog.showSaveDialog = async (_, options) => { suggested = options.defaultPath; return { canceled: true }; };
+  begin(1, 0, "https://assets.open-design.ai/file");
+  await downloads.pending;
+  assert.equal(suggested, path);
+  let warnings = 0;
+  dialog.showMessageBox = async () => { warnings++; };
+  file.save({ directory: path });
+  assert.equal(begin().dialogOptions.defaultPath, join(app.getPath("downloads"), "export.txt"));
+  assert.equal(warnings, 1);
 });

@@ -1,3 +1,4 @@
+import { useChinese } from "./native-options.js";
 import { app, Notification, powerSaveBlocker, shell, type BrowserWindow } from "electron";
 import { existsSync } from "node:fs";
 import { basename, isAbsolute } from "node:path";
@@ -43,7 +44,7 @@ export function attachDownloadFeedback(win: BrowserWindow): { readonly generatio
     app.dock?.bounce("informational");
     if (!Notification.isSupported()) return;
     const note = new Notification({
-      title: app.getLocale().startsWith("zh") ? "下载完成" : "Download complete",
+      title: useChinese() ? "下载完成" : "Download complete",
       body: basename(path).replace(/[\p{Bidi_Control}\p{Cc}]/gu, "_"),
     });
     const forget = (): void => { notes.delete(note); };

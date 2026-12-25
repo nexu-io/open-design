@@ -1,3 +1,4 @@
+import { useChinese } from "./native-options.js";
 import { displayName } from "./next-identity.js";
 import { app, type BrowserWindow, dialog, session, type Session } from "electron";
 import { EventEmitter } from "node:events";
@@ -14,7 +15,7 @@ import { cancelMenuNavigation } from "./menu-navigation.js";
 import { confirmLeave } from "./close.js";
 import { flushStore } from "./shutdown.js";
 import { requestLogin } from "./login-action.js";
-import { studio } from "./studio.js";
+import { resumeExpiredStudio, studio } from "./studio.js";
 
 const schema = z.strictObject({
   guest: z.string().uuid(),
@@ -33,7 +34,7 @@ export async function openAccountWindows(
     filePath: join(root, "studio-profiles.json"), schema, currentReaderVersion: 1, currentWriterVersion: 1,
   });
   const initial = file.read()?.data ?? file.write({ guest: randomUUID(), owner: null, active: null }).data;
-  const zh = app.getLocale().startsWith("zh");
+  const zh = useChinese();
   const recovery = localPage(zh ? "登录未完成，请从菜单重新登录。" : "Sign-in incomplete. Retry from the menu.");
   const interim = localPage(zh ? "正在登录…" : "Signing in…");
   let signingIn: AbortController | undefined;
@@ -112,6 +113,7 @@ export async function openAccountWindows(
         committing = candidate.commit(profile);
         try { await committing; }
         finally { committing = undefined; }
+        if (!signal.aborted && idle() && !win.isDestroyed()) resumeExpiredStudio(win.webContents);
         return;
       }
       const decision = await confirmLeave(win, undefined, signal);
