@@ -82,7 +82,7 @@ if (import.meta.main) {
   const target = process.platform + '-' + process.arch;
   assert.equal(target, process.argv[2]);
   const pins = JSON.parse(readFileSync('packaging/rehearsal/public.json'));
-  await checkPublic(reviewedRun(process.env), target, process.platform === 'win32' ? checkWindows :
+  await checkPublic(reviewedRun(), target, process.platform === 'win32' ? checkWindows :
     async (image, work, version) => checkMac(image, work, version, process.arch, pins.appleTeamId,
       await import('../rehearsal/dmg.mjs')));
 }

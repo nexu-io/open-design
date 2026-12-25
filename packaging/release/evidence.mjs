@@ -1,3 +1,4 @@
+// Adapted from nexu-io/opentv@f8ce87cc scripts/release/evidence.ts (Apache-2.0).
 import assert from 'node:assert/strict';
 import { readBack } from './read-back.mjs';
 
@@ -32,7 +33,7 @@ export async function requirePublicChecks({ sha, runId, releaseId, tag }, read =
     run.event === 'push' && run.status === 'completed' && run.conclusion === 'success', 'Unverified publication run');
   const result = await json(read, path + '/attempts/1/jobs');
   assert.equal(result.total_count, result.jobs.length, 'Incomplete job evidence');
-  for (const name of ['publish', 'attest', 'public-check (darwin-arm64)', 'public-check (darwin-x64)',
+  for (const name of ['publish', 'proof / attest', 'public-check (darwin-arm64)', 'public-check (darwin-x64)',
     'public-check (win32-x64)']) {
     const matches = result.jobs.filter(job => job.name === name);
     assert(matches.length === 1 && matches[0].run_id === runId && matches[0].head_sha === sha &&

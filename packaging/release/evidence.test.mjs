@@ -20,7 +20,7 @@ test('reject unrelated, missing, skipped, duplicated or failed evidence before r
   const args = { sha, runId: 11, releaseId: 23, tag };
   const release = { id: 23, tag_name: tag, draft: false, prerelease: true, author: { login: 'github-actions[bot]' },
     body: 'OpenDesign desktop beta · ' + sha + ' · run 11' };
-  const jobs = ['publish', 'attest', 'public-check (darwin-arm64)', 'public-check (darwin-x64)',
+  const jobs = ['publish', 'proof / attest', 'public-check (darwin-arm64)', 'public-check (darwin-x64)',
     'public-check (win32-x64)'].map(name => ({ ...run, name, run_id: run.id }));
   let writes = 0;
   async function replace(patch) {
