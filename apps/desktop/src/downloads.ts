@@ -2,6 +2,7 @@ import storageCopy from "./storage-copy.json" with { type: "json" };
 import { checkDestination } from "./storage-check.js";
 import { probeFolder } from "./download-folder.js";
 import { storageFailure, type StorageFailure } from "./storage-errors.js";
+import type { windowProgress } from "./job-feedback.js";
 import type { PartialDownload } from "./download-worker.js";
 import { useChinese as chinese, downloadPath, options } from "./native-options.js";
 import { displayName } from "./next-identity.js";
@@ -91,7 +92,7 @@ function attachDownloadSource(win: BrowserWindow, handler: DownloadHandler): () 
   };
 }
 
-export function attachDownloads(win: BrowserWindow, origins: readonly string[]): Downloads {
+export function attachDownloads(win: BrowserWindow, origins: readonly string[], bar?: ReturnType<typeof windowProgress>): Downloads {
   const refreshFolder = () => {
     const directory = options().directory;
     if (directory) void probeFolder(directory);
@@ -104,7 +105,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     const headers = Object.entries(details.responseHeaders ?? {}).filter(([key]) => key.toLowerCase() !== "set-cookie");
     done({ responseHeaders: Object.fromEntries(headers) });
   });
-  const feedback = attachDownloadFeedback(win);
+  const feedback = attachDownloadFeedback(win, bar);
   let suspended: PromiseWithResolvers<void> | undefined;
   function suspend(): void {
     suspended ??= Promise.withResolvers<void>();

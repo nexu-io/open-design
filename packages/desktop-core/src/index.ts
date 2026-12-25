@@ -1,3 +1,4 @@
+export { isJobDocumentInScope } from "./policy/job-document.js";
 export {
   ViewRateLimiter,
   authorizeCapabilityCall,

@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import {
   containsBinaryPayload,
+  JOB_REPORT_DOCUMENTS,
   createCanonicalError,
   isPrivilegedStudioDocument,
   type CallerPrincipal,
@@ -102,6 +103,7 @@ export interface RawInvocationEnvelope {
 }
 
 export interface PolicyAdmissionInput {
+  readonly reportDocuments?: readonly string[] | undefined;
   readonly source: PolicySnapshot["source"];
   readonly privilegedDocuments: readonly PrivilegedDocumentRule[];
   readonly effectivePolicyDigest: string;
@@ -208,6 +210,10 @@ export function authorizeCapabilityCall<TIn extends JsonControlValue, TOut exten
 ): AuthorizeResult<TIn> {
   const incidentId = incidentIdOverride ?? traceStorage.getStore()?.incidentId ?? "inc_unscoped00";
 
+  const report = capability.name === "jobs.v1.report";
+  if (report && (envelope.sessionPhase !== "Active" || !envelope.accountId || !envelope.workspaceId)) {
+    return { ok: false, error: createCanonicalError("FORBIDDEN", incidentId) };
+  }
   if (envelope.sessionPhase !== "SignedOut" && envelope.sessionPhase !== "Active" &&
       envelope.sessionPhase !== "OfflineReadOnly") {
     return {
@@ -237,11 +243,11 @@ export function authorizeCapabilityCall<TIn extends JsonControlValue, TOut exten
     };
   }
 
-  const dualKeyOriginOk = isPrivilegedDocumentAllowed(
-    envelope.origin,
-    envelope.pathname,
-    policy.privilegedDocuments,
-  );
+  const dualKeyOriginOk = report
+    ? (envelope.origin === "https://apps.open-design.ai" || envelope.origin === "https://open-design.ai") &&
+      JOB_REPORT_DOCUMENTS.includes(envelope.origin + envelope.pathname) &&
+      policy.reportDocuments?.includes(envelope.origin + envelope.pathname)
+    : isPrivilegedDocumentAllowed(envelope.origin, envelope.pathname, policy.privilegedDocuments);
   const dualKeyHeaderOk = envelope.edgePrivilegeHeader === "studio-v1";
 
   if (!dualKeyOriginOk || !dualKeyHeaderOk) {
@@ -271,6 +277,20 @@ export function authorizeCapabilityCall<TIn extends JsonControlValue, TOut exten
     };
   }
 
+  // Reports have no nested values. Reject graphs before the generic recursive validator.
+  if (report) {
+    const input = envelope.rawInput;
+    if (!input || typeof input !== "object" || Array.isArray(input) ||
+        (Object.getPrototypeOf(input) !== Object.prototype && Object.getPrototypeOf(input) !== null)) {
+      return { ok: false, error: createCanonicalError("INVALID_INPUT", incidentId) };
+    }
+    for (const key in input) {
+      if (!Object.hasOwn(input, key) || !["jobId", "seq", "progress", "state"].includes(key) ||
+          !["string", "number"].includes(typeof Reflect.get(input, key))) {
+        return { ok: false, error: createCanonicalError("INVALID_INPUT", incidentId) };
+      }
+    }
+  }
   if (containsBinaryPayload(envelope.rawInput)) {
     return {
       ok: false,
