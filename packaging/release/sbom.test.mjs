@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { sbom } from './sbom.mjs';
+import { verifyBinding } from './proof.mjs';
 
 test('inventory follows installed packages, checks lock pins and keeps native hashes deterministic', t => {
   const root = mkdtempSync(join(tmpdir(), 'sbom-'));
@@ -27,6 +28,10 @@ test('inventory follows installed packages, checks lock pins and keeps native ha
   assert.throws(make, /native runtime/);
   writeFileSync(join(payload, 'app.exe'), 'MZ');
   const bom = make();
+  const file = { target: 'win32-x64' };
+  verifyBinding(bom, file, shell.version, '1'.repeat(64));
+  assert.throws(() => verifyBinding(bom, file, shell.version, '2'.repeat(64)));
+  assert.throws(() => verifyBinding(bom, { target: 'darwin-arm64' }, shell.version, '1'.repeat(64)));
   assert.deepEqual(make(), bom);
   assert(!JSON.stringify(bom).includes(root));
   assert.equal(bom.components.find(c => c.name === 'zod').hashes[0].content.length, 128);
