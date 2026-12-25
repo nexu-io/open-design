@@ -48,9 +48,9 @@ export type Command = WindowFact | "open" | "allow" | "revoke" | "next" | "exit"
   { id: string; status: number; retryAfterMs: number };
 export type Result = "on" | "off" | "failed" | "saved" | "partial" | { send: Packet } | { wait: number };
 
-function file<T>(root: string, name: string, schema: z.ZodType<T>): SafeJsonFile<T> {
+function file<T>(root: string, name: string, schema: z.ZodType<T>, lockTimeoutMs = 150): SafeJsonFile<T> {
   return new SafeJsonFile({ filePath: join(root, name), schema, currentReaderVersion: 1, currentWriterVersion: 1,
-    lockTimeoutMs: 150, maxRenameAttempts: 1 });
+    lockTimeoutMs, maxRenameAttempts: 1 });
 }
 
 // Synchronous storage runs exclusively in the journal worker. The independent
@@ -59,6 +59,10 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
   const { root, target, ...build } = instance;
   const marker = file(root, "health-consent.json", z.uuidv4().nullable());
   const journal = file(root, "health.json", record);
+  // One worker serializes routine writes. Try the lock once so descheduling
+  // cannot turn successful acquisition into a timeout. Keep the bounded wait
+  // for consent changes, including withdrawal and receiver rotation.
+  const updates = file(root, "health.json", record, 0);
   let state: z.infer<typeof record>;
   let enabled = false;
   // A grant created mid-run can report subsequent faults, but cannot
@@ -181,7 +185,8 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
     // Drop exhausted items in the same durable write that charges the last
     // attempt, even if the process dies before receiving a response.
     state.queue = state.queue.filter(p => canSend(p.kind));
-    journal.write(JSON.parse(summaryJson(record.parse(trackingOutcome ? state : { ...state, current: null }))));
+    const writer = command === "allow" ? journal : updates;
+    writer.write(JSON.parse(summaryJson(record.parse(trackingOutcome ? state : { ...state, current: null }))));
     return result;
   };
 }
