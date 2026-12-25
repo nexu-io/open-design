@@ -108,6 +108,12 @@ function attachFooterVisibility(view: WebContents): void {
   view.on("did-start-navigation", event => {
     if (event.isMainFrame && !event.isSameDocument && !isCloseProbe(view, event.url)) navigating = true;
   });
+  view.on("did-stop-loading", () => {
+    // Downloads and 204 responses stop without committing a new document.
+    if (!navigating || view.isDestroyed() || view.isLoadingMainFrame()) return;
+    navigating = false;
+    fireAndLog(apply(), "studio_footer_visibility");
+  });
   view.on("did-navigate", () => {
     documentId++;
     navigating = false;
