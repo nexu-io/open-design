@@ -8,7 +8,18 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { startServer } from '../../src/server.js';
 
 type StartedServer = { url: string; server: Server; shutdown?: () => Promise<void> | void };
-type RunStatus = { status: string; error?: string | null; exitCode?: number | null; signal?: string | null };
+type RunStatus = {
+  status: string;
+  error?: string | null;
+  exitCode?: number | null;
+  signal?: string | null;
+  executionDiagnostics?: {
+    environment: {
+      requestedModel: { value?: string };
+      resolvedModel: { state: string; value?: string };
+    };
+  };
+};
 const originalShutdownMs = process.env.PI_GRACEFUL_SHUTDOWN_MS;
 let started: StartedServer | null = null;
 let binDir: string | null = null;
@@ -51,7 +62,7 @@ if (mode === 'sigterm-exit') process.on('SIGTERM', () => process.exit(143));
 setInterval(() => {}, 1000);
 readline.createInterface({ input: process.stdin }).on('line', line => {
   const command = JSON.parse(line);
-  if (command.type === 'get_state') { W({ type: 'response', id: command.id, success: true, data: {} }); return; }
+  if (command.type === 'get_state') { W({ type: 'response', id: command.id, success: true, data: { model: { provider: 'openai', id: 'fixture-model' } } }); return; }
   if (command.type === 'abort') { W({ type: 'agent_end' }); process.exit(0); }
   if (command.type !== 'prompt') return;
   fs.writeFileSync(${JSON.stringify(promptAccepted)}, 'accepted');
@@ -87,7 +98,9 @@ readline.createInterface({ input: process.stdin }).on('line', line => {
     expect(project.status).toBe(200);
     const created = await fetch(`${started.url}/api/runs`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ projectId, agentId: 'pi', message: 'Exercise Pi RPC close.' }),
+      // Request an id the fixture does not resolve to: as with a saved Pi id
+      // that no longer exists, the run must record what actually ran.
+      body: JSON.stringify({ projectId, agentId: 'pi', model: 'anthropic/claude-sonnet-5', message: 'Exercise Pi RPC close.' }),
     });
     expect(created.status).toBe(202);
     const { runId } = await created.json() as { runId: string };
@@ -117,6 +130,14 @@ readline.createInterface({ input: process.stdin }).on('line', line => {
       expect(run.signal ?? null).toBeNull();
     } else if (mode === 'error') {
       expect(run.error).toContain('Native Pi fixture failure');
+    }
+    if (expected !== 'canceled') {
+      const environment = run.executionDiagnostics?.environment;
+      expect(environment?.requestedModel.value).toBe('anthropic/claude-sonnet-5');
+      expect(environment?.resolvedModel).toMatchObject({
+        state: 'available',
+        value: 'openai/fixture-model',
+      });
     }
   });
 });
