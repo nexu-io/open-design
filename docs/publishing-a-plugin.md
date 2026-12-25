@@ -21,9 +21,9 @@ od plugin validate ./plugins/community/figma-workflow --no-daemon
 od plugin pack ./plugins/community/figma-workflow
 ```
 
-The registry accepts anything that validates and packs. The source repository
-does not need a special layout beyond `SKILL.md` plus `open-design.json`.
-`od plugin pack` writes the archive next to the plugin folder by default.
+`SKILL.md` and `open-design.json` are the source files used in this example.
+`od plugin pack` writes a .tgz archive next to the plugin folder by default;
+if you pass `--out`, give it the archive filename, not a directory.
 
 ## 3. Authenticate
 
@@ -41,18 +41,20 @@ GitHub credentials.
 od plugin publish figma-workflow --to open-design --repo https://github.com/acme/figma-workflow
 ```
 
-v1 opens the GitHub registry review flow. The publish payload includes the
-plugin ID, version, repo, capability summary, and target registry entry path.
-After merge, CI regenerates `open-design-marketplace.json`.
+This command prints a GitHub submission link and suggested body. Open the
+link to review and submit; running the command alone does not publish the
+plugin. The generated body identifies the target registry entry path.
 
 ## 5. Install From The Registry
 
 ```bash
 od marketplace refresh official
-od plugin install figma-workflow
-od plugin info figma-workflow --json
+od marketplace search "figma-workflow" --json
+od plugin install acme/figma-workflow
+od plugin info acme/figma-workflow --json
 ```
 
+Replace `acme/figma-workflow` with the full registry name returned by search.
 Installs preserve marketplace provenance, resolved source, manifest digest, and
 archive integrity. `official` and `trusted` sources install as trusted;
 `restricted` sources stay restricted until the user grants more trust.
@@ -60,9 +62,11 @@ archive integrity. `official` and `trusted` sources install as trusted;
 ## 6. Yank A Version
 
 ```bash
-od plugin yank figma-workflow@1.0.0 --reason "Security issue"
+od plugin yank acme/figma-workflow@1.0.0 --reason "Security issue"
 ```
 
-Yanking never deletes metadata or bytes. New installs refuse yanked versions;
+Use the full registry name plus the exact version, not the short scaffold ID.
+The command prints a registry review link; it does not yank a version by
+itself. Yanking never deletes metadata or bytes. New installs refuse yanked versions;
 existing exact lockfile replays can still warn and proceed if the archive
 remains reachable and integrity matches.
