@@ -1,9 +1,8 @@
+import { nativeOptions } from "./native-options.js";
 import { app, dialog, Menu, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
-import { randomUUID } from "node:crypto";
-import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
-import { type HealthReports, resolveSafeFilePath, SafeJsonFile } from "@open-design/desktop-adapters";
+import { type HealthReports, quarantineCorruptFile, SafeJsonFile } from "@open-design/desktop-adapters";
 import { loginItem } from "./login-item.js";
 import { requestRestart } from "./quit.js";
 
@@ -18,34 +17,6 @@ function storage() {
     filePath: preferencePath(), schema,
     currentReaderVersion: 1, currentWriterVersion: 1,
   });
-}
-
-function quarantineCorruptFile(): void {
-  // The GUI lock owner repairs only on explicit save. Recheck the raw header
-  // even if validation failed before SafeJsonFile could return a version.
-  const path = preferencePath();
-  const target = resolveSafeFilePath(path, dirname(path));
-  const fd = openSync(target, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
-  try {
-    const stat = fstatSync(fd);
-    if (!stat.isFile()) throw Error("Invalid preferences file");
-    const text = readFileSync(fd, "utf8");
-    let raw: unknown;
-    try { raw = JSON.parse(text); }
-    catch (error) { if (!(error instanceof SyntaxError)) throw error; }
-    if (raw && typeof raw === "object") {
-      const { minReaderVersion, writerVersion, data } = raw as Record<string, unknown>;
-      if ((typeof minReaderVersion === "number" && minReaderVersion > 1) ||
-          (typeof writerVersion === "number" && writerVersion > 1) ||
-          (minReaderVersion === 1 && writerVersion === 1 && schema.safeParse(data).success)) {
-        throw Error("Preserve valid or newer preferences");
-      }
-    }
-    const current = lstatSync(resolveSafeFilePath(path, dirname(path)));
-    if (stat.dev !== current.dev || stat.ino !== current.ino || stat.mtimeMs !== current.mtimeMs ||
-        stat.size !== current.size) throw Error("Preferences changed");
-    renameSync(target, target + ".corrupt-" + randomUUID());
-  } finally { closeSync(fd); }
 }
 
 function read() {
@@ -96,7 +67,7 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
       const file = storage();
       let current;
       try { current = file.read(); }
-      catch { quarantineCorruptFile(); }
+      catch { quarantineCorruptFile(preferencePath(), schema); }
       if (current && current.writerVersion !== 1) throw Error("Unknown preferences version");
       file.write({ ...(current?.data ?? schema.parse({})), [key]: item.checked });
     } catch {
@@ -162,6 +133,7 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
       finally { showing = false; refresh(); }
     },
   });
+  items.push(...nativeOptions(win, zh, available, notice));
   const submenu = Menu.buildFromTemplate(items);
   function refresh(): void {
     if (reports) {
