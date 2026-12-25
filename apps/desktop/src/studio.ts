@@ -1,5 +1,5 @@
 import hints from "./i18n/recovery.json" with { type: "json" };
-import { attachStudioRecovery, retryTarget, studioCause, type Cause } from "./studio-recovery.js";
+import { attachStudioRecovery, retryTarget, clearStudioRecovery, studioCause, type Cause } from "./studio-recovery.js";
 import { displayName } from "./next-identity.js";
 import { fileURLToPath } from "node:url";
 import { browserTarget, matchesClick, type LinkClick } from "./external-link.js";
@@ -161,7 +161,10 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     const target = e.url === studio && retryTarget(view);
     if (target) {
       e.preventDefault();
-      if (ready() && !view.isLoadingMainFrame()) load(target);
+      if (ready() && !view.isLoadingMainFrame()) {
+        clearStudioRecovery(view);
+        load(target);
+      }
       return;
     }
     if (!isStudioSite(e.url)) e.preventDefault();
@@ -246,7 +249,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   win.once("closed", () => { clearInterval(check); offline?.destroy(); });
   let firstOpen = launch;
   return () => {
-    failed.clear();
+    clearStudioRecovery(view);
     const first = firstOpen;
     firstOpen = undefined;
     load(safe ? recoveryPage(zh, true) : studio, first);

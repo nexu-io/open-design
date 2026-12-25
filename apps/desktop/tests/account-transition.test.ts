@@ -67,7 +67,7 @@ async function setup(t: TestContext, withStudio = false) {
 
   let login: () => void;
   let current;
-  await openAccountWindows(root, runtime, (profile, signIn) => {
+  await openAccountWindows(root, runtime, (profile, signIn, ready) => {
     login = signIn;
     log.push("window:" + state().phase);
     let destroyed = false, url = "";
@@ -87,7 +87,7 @@ async function setup(t: TestContext, withStudio = false) {
       },
     });
     current = win;
-    const open = withStudio ? attachStudio(win, true, signIn) : undefined;
+    const open = withStudio ? attachStudio(win, true, signIn, false, undefined, undefined, ready) : undefined;
     if (withStudio) t.after(() => { if (!destroyed) win.destroy(); });
     return { win, open: () => { open?.(); events.emit("open", profile); } };
   });
@@ -420,9 +420,11 @@ for (const path of ["settings/general", "project/a/b", "project/%41", "project/"
   });
 }
 
-it("keeps network recovery for other HTTP errors", budget, async t => {
-  const f = await expired(t, "project/p", 503);
-  assert.match(decodeURIComponent(f.page), /检查网络/);
+for (const status of [500, 503]) it("explains HTTP " + status + " without retrying on resume or sign-in", budget, async t => {
+  const f = await expired(t, "project/p", status);
+  assert.match(decodeURIComponent(f.page), /服务器/);
+  powerMonitor.emit("resume");
+  assert.equal(f.view.getURL(), f.page);
   await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
   assert.equal(f.view.getURL(), f.page);
 });
@@ -463,7 +465,7 @@ it("never replays a project from the separate apps origin", budget, async t => {
   assert.equal(f.view.getURL(), page);
 });
 
-for (const [code, message] of [[-201, /系统日期.*自动对时/], [-130, /代理/], [-111, /代理/]] as const) {
+for (const [code, message] of [[-200, /证书/], [-202, /证书/], [-201, /系统日期.*自动对时/], [-130, /代理/], [-111, /代理/]] as const) {
   it("explains Studio error " + code + " without automatic retries", budget, async t => {
     const f = await expired(t, "project/p", 200);
     f.view.emit("did-fail-load", {}, code, "", studio + "project/p?private", true);
@@ -526,7 +528,10 @@ it("retries on reconnect but leaves a denied project and a live editor alone", b
 it("retires a pending offline retry before another account can resume", budget, async t => {
   const f = await expired(t, "project/p", 200);
   f.view.emit("did-fail-load", {}, -106, "", studio + "project/old", true);
-  await f.attempt("B");
+  const switching = f.attempt("B");
+  // requestLogin has started, but the outgoing document is still visible.
+  powerMonitor.emit("resume");
+  await switching;
   powerMonitor.emit("resume");
   assert.equal(f.window().webContents.getURL(), studio);
   assert.ok(!f.log.some(line => line.includes("project/old")));
@@ -541,4 +546,42 @@ it("keeps manual retry on the canonical project and never replays a subframe", b
   f.view.emit("will-navigate", { url: studio, preventDefault() { prevented = true; } });
   assert.equal(prevented, true);
   assert.equal(f.view.getURL(), project);
+});
+
+for (const initial of ["certificate", "exhausted"]) {
+  it("gives a manual retry a fresh budget after " + initial, budget, async t => {
+    const f = await expired(t, "project/p", 200);
+    const project = studio + "project/p";
+    const fail = (code: number) => f.view.emit("did-fail-load", {}, code, "", project, true);
+    if (initial === "certificate") fail(-201);
+    else {
+      for (let i = 0; i < 3; i++) {
+        fail(-106);
+        powerMonitor.emit("resume");
+      }
+      fail(-106);
+    }
+    f.log.length = 0;
+    f.view.emit("will-navigate", { url: studio, preventDefault() {} });
+    assert.equal(f.view.getURL(), project);
+    for (let i = 0; i < 4; i++) {
+      fail(-106);
+      powerMonitor.emit("resume");
+    }
+    assert.equal(f.log.filter(line => line === "load:" + project).length, 4);
+  });
+}
+
+it("shares three automatic attempts across changing redirect targets and wake sources", budget, async t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const f = await expired(t, "project/a", 200);
+  for (let i = 0; i < 10; i++) {
+    const project = studio + (i % 2 ? "project/b" : "project/a");
+    f.view.emit("did-fail-load", {}, -106, "", project, true);
+    f.view.emit("did-navigate", {}, f.view.getURL(), -1);
+    if (i % 2) t.mock.timers.tick(3000);
+    else powerMonitor.emit("resume");
+  }
+  assert.deepEqual(f.log.filter(line => line.startsWith("load:" + studio)),
+    ["a", "b", "a"].map(id => "load:" + studio + "project/" + id));
 });

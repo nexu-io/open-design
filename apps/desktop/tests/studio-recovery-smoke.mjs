@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { app, BrowserWindow, powerMonitor } from "electron";
+import { app, BrowserWindow, dialog, net, powerMonitor } from "electron";
+import { attachMenuNavigation } from "../dist/menu-navigation.js";
 import { attachStudio, studio } from "../dist/studio.js";
 
 assert.ok(app.commandLine.hasSwitch("user-data-dir"));
@@ -23,6 +24,8 @@ app.whenReady().then(async () => {
     ({ url }, done) => done({ cancel: !url.startsWith(local) }));
   const load = view.loadURL.bind(view);
   const on = view.on.bind(view);
+  const current = view.getURL.bind(view);
+  view.getURL = () => current().replace(local, studio);
   view.loadURL = url => load(url.replace(studio, local));
   view.on = (name, handler) => {
     if (name === "did-navigate") return on(name, (e, url, ...rest) => handler(e, url.replace(local, studio), ...rest));
@@ -32,11 +35,12 @@ app.whenReady().then(async () => {
   };
   attachStudio(win, false, assert.fail);
   view.on = on;
+  const navigate = attachMenuNavigation(win, false, () => true);
+  dialog.showMessageBoxSync = () => 1;
   const project = studio + "project/p_1";
   const port = server.address().port;
   await new Promise(resolve => server.close(resolve));
-  const failure = once(view, "did-fail-load");
-  const recovery = new Promise(resolve => {
+  const recovery = () => new Promise(resolve => {
     function loaded() {
       if (!view.getURL().startsWith("data:")) return;
       view.off("did-finish-load", loaded);
@@ -44,9 +48,16 @@ app.whenReady().then(async () => {
     }
     on("did-finish-load", loaded);
   });
-  await assert.rejects(view.loadURL(project + "?private=fixture#state"), error => ["ERR_ABORTED", "ERR_CONNECTION_REFUSED"].includes(error.code));
+  // A date failure forbids automatic retry. Menu reload starts a fresh chain.
+  const datePage = recovery();
+  view.emit("did-fail-load", {}, -201, "", project + "?private=fixture#state", true);
+  await datePage;
+  assert.match(await view.executeJavaScript("document.body.innerText"), /system date/);
+  const failure = once(view, "did-fail-load");
+  const offlinePage = recovery();
+  navigate("reload");
   assert.equal((await failure)[1], -102);
-  await recovery;
+  await offlinePage;
   assert.match(view.getURL(), /^data:/);
   assert.doesNotMatch(decodeURIComponent(view.getURL()), /private|p_1/);
   server.listen(port, "127.0.0.1");
@@ -56,7 +67,22 @@ app.whenReady().then(async () => {
   await restored;
   assert.deepEqual(requests, ["/studio/project/p_1"]);
   await view.executeJavaScript("document.querySelector('textarea').value='unsent'");
+  // Keep a real document and the offline child alive for two interval checks.
+  const offlineChecks = Promise.withResolvers();
+  let checks = 0;
+  const isOnline = net.isOnline;
+  net.isOnline = () => {
+    if (++checks === 2) offlineChecks.resolve();
+    return false;
+  };
+  await offlineChecks.promise;
+  const [panel] = win.getChildWindows();
+  assert.ok(panel);
+  const closed = once(panel, "closed");
+  net.isOnline = isOnline;
   powerMonitor.emit("resume");
+  await closed;
+  assert.deepEqual(requests, ["/studio/project/p_1"]);
   assert.equal(await view.executeJavaScript("document.querySelector('textarea').value"), "unsent");
   const denied = once(view, "did-stop-loading");
   await view.loadURL(studio + "project/denied").catch(error => assert.equal(error.code, "ERR_ABORTED"));
@@ -64,6 +90,6 @@ app.whenReady().then(async () => {
   assert.match(await view.executeJavaScript("document.body.innerText"), /may not have access/);
   powerMonitor.emit("resume");
   assert.equal(view.isLoadingMainFrame(), false);
-  console.log("PASS disconnected server -102, resume, canonical project, unsent editor retained and HTTP 403 stopped");
+  console.log("PASS menu retry after date failure, -102, resume, one project request, unsent text across two offline checks, HTTP 403 stopped");
   app.exit(0);
 }).catch(error => { console.error(error); app.exit(1); });
