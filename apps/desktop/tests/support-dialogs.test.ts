@@ -118,7 +118,8 @@ it("skips the startup check when disabled while a manual click still reaches pol
 it("explains a detached install failure on the next launch even when checks are disabled", async t => {
   const { desktopOptions } = await import("@open-design/desktop-adapters");
   const { EventEmitter } = await import("node:events");
-  const { root, runtime, notices } = fixture(t);
+  const { root, runtime } = fixture(t);
+  const notices: string[] = [];
   const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
   const arch = Object.getOwnPropertyDescriptor(process, "arch")!;
   t.after(() => {
