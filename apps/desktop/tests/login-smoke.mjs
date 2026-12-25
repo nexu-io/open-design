@@ -32,6 +32,7 @@ export async function loginSmoke(profile, crash = false) {
     }
     if (pathname === "/studio/auth/desktop/exchange") {
       exchanges++;
+      if (mode === "disconnect") return req.socket.destroy();
       assert.equal(req.method, "POST");
       let text = "";
       for await (const chunk of req) text += chunk;
@@ -67,7 +68,7 @@ export async function loginSmoke(profile, crash = false) {
   await once(server, "listening");
   const base = "http://127.0.0.1:" + server.address().port + "/studio/";
   try {
-    for (mode of crash ? ["crash"] : ["503", "interrupted", "success", "replay", "state", "account", "workspace", "missing", "503", "interrupted", "timeout", "success"]) {
+    for (mode of crash ? ["crash"] : ["503", "disconnect", "interrupted", "success", "replay", "state", "account", "workspace", "missing", "503", "interrupted", "timeout", "success"]) {
       const values = async () => (await profile.cookies.get({url: base, name: "om_session"})).map(c => c.value);
       const previous = await values();
       const before = exchanges;

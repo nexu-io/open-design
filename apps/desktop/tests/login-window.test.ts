@@ -36,7 +36,7 @@ const hooks = registerHooks({
   },
 });
 const { dialog, session, shell } = await import(native);
-const { loginDestination, allowLoginResource } = await import(windowModule.href);
+const { loginDestination, allowLoginResource, useSystemBrowser } = await import(windowModule.href);
 const { requestLogin: requestBrowser } = await import("../dist/login-action.js");
 const { requestLogin } = await import("../dist/login-action.js?embedded");
 hooks.deregister();
@@ -50,6 +50,19 @@ const google = "https://accounts.google.com/o/oauth2/v2/auth";
 const apple = "https://appleid.apple.com/auth/authorize";
 const marker = "private-fixture";
 const cookie = { name: "om_session", value: marker, httpOnly: true, secure: true, path: "/studio" };
+
+it("uses the browser by default and leaves both sessions untouched when switching is declined", async () => {
+  assert.equal(useSystemBrowser, true);
+  let opened = false;
+  shell.openExternal = async () => { opened = true; };
+  dialog.showMessageBox = async (_, options) => {
+    assert.deepEqual(options.buttons, ["换账号", "取消"]);
+    assert.match(options.message, /浏览器会退出/);
+    return { response: 1 };
+  };
+  assert.equal(await requestBrowser({ isDestroyed: () => false }, true, new AbortController().signal, true), undefined);
+  assert.equal(opened, false);
+});
 
 it("allows login documents, GitHub 2FA and framed Turnstile only in their intended contexts", () => {
   for (const url of [studio + "auth/login", cloud + "login?redirect=x", cloud + "register", cloud + "verify-email",
