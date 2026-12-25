@@ -6,7 +6,12 @@ import { describe, expect, it } from "vitest";
 
 import type { ToolPackConfig } from "@/config/index.js";
 import { INTERNAL_PACKAGES } from "@/win/constants.js";
-import { createWinPackagedAppCacheKey, createWorkspaceTarballsCacheKey } from "@/win/app.js";
+import {
+  assertWinElectronNativeModuleLoad,
+  createWinElectronNativeModuleProbe,
+  createWinPackagedAppCacheKey,
+  createWorkspaceTarballsCacheKey,
+} from "@/win/app.js";
 import type { PackedTarballInfo } from "@/win/types.js";
 
 const PACKAGE_DIRS = INTERNAL_PACKAGES.map((packageInfo) => packageInfo.directory);
@@ -202,5 +207,36 @@ describe("createWinPackagedAppCacheKey", () => {
     } finally {
       await rm(root, { force: true, recursive: true });
     }
+  });
+});
+
+describe("createWinElectronNativeModuleProbe", () => {
+  it("loads better-sqlite3 with the packaged Electron executable", () => {
+    const appRoot = "C:\\build\\win-unpacked\\resources\\app";
+    const executable = "C:\\build\\win-unpacked\\Open Design.exe";
+    const probe = createWinElectronNativeModuleProbe(appRoot, executable);
+
+    expect(probe).toMatchObject({
+      command: executable,
+      cwd: appRoot,
+      env: { ELECTRON_RUN_AS_NODE: "1" },
+    });
+    expect(probe.args).toEqual([
+      "-e",
+      "require(process.argv[1]);",
+      join(appRoot, "node_modules", "better-sqlite3", "build", "Release", "better_sqlite3.node"),
+    ]);
+  });
+
+  it("fails with the Electron probe output when the native binding cannot load", async () => {
+    const output = Object.assign(new Error("process exited with code 1"), {
+      stderr: "NODE_MODULE_VERSION 141. This version of Node.js requires NODE_MODULE_VERSION 145.",
+    });
+
+    await expect(assertWinElectronNativeModuleLoad(
+      "C:\\build\\win-unpacked\\resources\\app",
+      "C:\\build\\win-unpacked\\Open Design.exe",
+      async () => { throw output; },
+    )).rejects.toThrow(/packaged better-sqlite3 failed Electron ABI probe:.*NODE_MODULE_VERSION 145/s);
   });
 });

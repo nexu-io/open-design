@@ -102,11 +102,11 @@ async function runElectronRebuild(config: ToolPackConfig, appRoot: string): Prom
   }
 }
 
-function nativeRebuildOutputPath(appRoot: string): string {
+export function nativeRebuildOutputPath(appRoot: string): string {
   return join(appRoot, "node_modules", "better-sqlite3", "build", "Release", "better_sqlite3.node");
 }
 
-async function validateNativeRebuildOutput(appRoot: string): Promise<string | null> {
+export async function validateNativeRebuildOutput(appRoot: string): Promise<string | null> {
   const nativePath = nativeRebuildOutputPath(appRoot);
   try {
     const metadata = await stat(nativePath);
@@ -114,6 +114,57 @@ async function validateNativeRebuildOutput(appRoot: string): Promise<string | nu
     return null;
   } catch {
     return `native module output is missing: ${nativePath}`;
+  }
+}
+
+export type WinElectronNativeModuleProbe = {
+  args: string[];
+  command: string;
+  cwd: string;
+  env: NodeJS.ProcessEnv;
+};
+
+/**
+ * Run this after electron-builder has copied an app into win-unpacked. The
+ * rebuild output's presence and size only prove that it is a native binary;
+ * they cannot prove its NODE_MODULE_VERSION matches the bundled Electron.
+ */
+export function createWinElectronNativeModuleProbe(
+  appRoot: string,
+  electronExecutablePath: string,
+): WinElectronNativeModuleProbe {
+  return {
+    args: ["-e", "require(process.argv[1]);", nativeRebuildOutputPath(appRoot)],
+    command: electronExecutablePath,
+    cwd: appRoot,
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+  };
+}
+
+export async function assertWinElectronNativeModuleLoad(
+  appRoot: string,
+  electronExecutablePath: string,
+  execute: (probe: WinElectronNativeModuleProbe) => Promise<void> = async (probe) => {
+    await execFileAsync(probe.command, probe.args, {
+      cwd: probe.cwd,
+      env: probe.env,
+      windowsHide: true,
+    });
+  },
+): Promise<void> {
+  const probe = createWinElectronNativeModuleProbe(appRoot, electronExecutablePath);
+  try {
+    await execute(probe);
+  } catch (error) {
+    const output = error as { stderr?: unknown; stdout?: unknown };
+    const details = [output.stdout, output.stderr]
+      .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+      .join("\n")
+      .trim();
+    throw new Error(
+      `packaged better-sqlite3 failed Electron ABI probe: ${error instanceof Error ? error.message : String(error)}${details ? `\n${details}` : ""}`,
+      { cause: error },
+    );
   }
 }
 
@@ -398,7 +449,7 @@ export async function createWinPackagedAppCacheKey(
     platform: "win32",
     prebundle: shouldUseWinStandalonePrebundle(config.webOutputMode),
     runtimeDependencies: shouldUseWinStandalonePrebundle(config.webOutputMode) ? runtimeDependencies : null,
-    schemaVersion: 7,
+    schemaVersion: 8,
     tarballsKey,
     webOutputMode: config.webOutputMode,
   });
