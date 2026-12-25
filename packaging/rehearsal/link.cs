@@ -1,5 +1,7 @@
 // WScript.Shell writes the target. The shell property store owns System.AppUserModel.ID.
 using System;
+using System.IO;
+using Microsoft.Win32.SafeHandles;
 using System.Runtime.InteropServices;
 
 public static class BetaLink {
@@ -60,6 +62,52 @@ public static class SetupDirectory {
         uint share, IntPtr security, uint creation, uint flags, IntPtr template);
     [DllImport("kernel32.dll", SetLastError=true)]
     static extern bool GetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle handle, out Info info);
+    [DllImport("kernel32.dll", SetLastError=true)]
+    static extern bool SetFileInformationByHandle(SafeFileHandle handle, int kind, ref byte data, uint size);
+
+    // Pin the directory chain, then hash and mark the same non-redirected
+    // file for deletion. No path lookup occurs between verification and delete.
+    public static bool RemoveVerified(string root, string path, string digest) {
+        var pins = new System.Collections.Generic.Stack<SafeFileHandle>();
+        try {
+            string dir = Path.GetDirectoryName(path);
+            var parents = new System.Collections.Generic.Stack<string>();
+            while (!String.Equals(dir, root, StringComparison.OrdinalIgnoreCase)) {
+                if (String.IsNullOrEmpty(dir)) throw new IOException("Outside installation");
+                parents.Push(dir);
+                dir = Path.GetDirectoryName(dir);
+            }
+            parents.Push(root);
+            Info info;
+            foreach (string parent in parents) {
+                var pin = CreateFile(parent, 0, 3, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero);
+                pins.Push(pin);
+                if (pin.IsInvalid || !GetFileInformationByHandle(pin, out info) ||
+                    (info.attributes & 0x410) != 0x10) throw new IOException("Unsafe parent");
+            }
+            // GENERIC_READ | DELETE, FILE_SHARE_READ, OPEN_REPARSE_POINT
+            using (var file = CreateFile(path, 0x80010000, 1, IntPtr.Zero, 3, 0x00200000, IntPtr.Zero)) {
+                if (file.IsInvalid) {
+                    if (Marshal.GetLastWin32Error() == 2) return true;
+                    throw new IOException("Cannot open removal candidate");
+                }
+                if (!GetFileInformationByHandle(file, out info) || (info.attributes & 0x410) != 0)
+                    throw new IOException("Unsafe removal candidate");
+                using (var input = new FileStream(file, FileAccess.Read))
+                using (var sha = System.Security.Cryptography.SHA256.Create()) {
+                    string actual = BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "");
+                    if (!String.Equals(actual, digest, StringComparison.OrdinalIgnoreCase)) return false;
+                    byte delete = 1; // FileDispositionInfo
+                    if (!SetFileInformationByHandle(file, 4, ref delete, 1))
+                        throw new IOException("Cannot remove verified file");
+                    return true;
+                }
+            }
+        } finally {
+            foreach (var pin in pins) pin.Dispose();
+        }
+    }
+
     public static string Identity(string path) {
         // OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT
         using (var handle = CreateFile(path, 0, 7, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero)) {

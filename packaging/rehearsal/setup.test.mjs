@@ -65,8 +65,17 @@ test('real extraction, registration collision, retry and manifest-only uninstall
     $key = 'fixture-key'
     function Register-Beta {}
     function Set-BetaActivation {}
-    function Unregister-Beta {}
+    function Unregister-Beta {
+        # The receipt passed preflight. Replace it during registry cleanup.
+        if ($swap) { [IO.File]::WriteAllText($receipt, 'replacement') }
+    }
     ${functions}
+    function Remove-VerifiedFile($path, $expected) {
+        if (!(Test-Path -LiteralPath $path)) { return $true }
+        if ((Get-Digest $path) -ine $expected) { return $false }
+        [IO.File]::Delete($path)
+        return $true
+    }
     New-Item collision.lnk | Out-Null
     try { Invoke-Setup install; throw 'Missed collision' } catch { if ($_.Exception.Message -ne 'Registration exists') { throw } }
     $links = @()
@@ -92,16 +101,25 @@ test('real extraction, registration collision, retry and manifest-only uninstall
     $Source = Join-Path $stage "Uninstall $name.exe"
     New-Item installed/keep | Out-Null
     Set-Content installed/resources/app/package.json 'foreign'
+    $swap = $true
+    $original = [IO.File]::ReadAllBytes($receipt)
+    try { Invoke-Setup uninstall; throw 'Deleted replacement' }
+    catch { if ($_.Exception.Message -ne 'Changed metadata') { throw } }
+    if ([IO.File]::ReadAllText($receipt) -cne 'replacement') { throw 'Lost replacement' }
+    Write-Output "preserved replacement"
+    [IO.File]::WriteAllBytes($receipt, $original)
+    $swap = $false
     Invoke-Setup uninstall
   `], { cwd: stage, encoding: 'utf8' });
   assert.equal(result.status, 10, result.stderr);
+  assert.match(result.stdout, /preserved replacement/);
   assert.deepEqual(Object.keys(inventory(join(stage, 'installed'))), ['keep', 'resources/app/package.json']);
   assert.ok(inventory(payload)[main]);
 });
 
 test('every interrupted Setup state accepts install A, install B or uninstall', { skip: !ps }, () => {
-  const a = fixture();
-  const b = fixture('1.0.0-beta.18');
+  const a = fixture('1.0.0-beta.3');
+  const b = fixture('1.0.0-beta.4');
   // The newer uninstaller cannot use its own file list to finish an old removal.
   writeFileSync(join(a.payload, 'resources/only-in-A'), 'previous');
   for (const item of [a, b]) {
@@ -124,6 +142,12 @@ test('every interrupted Setup state accepts install A, install B or uninstall', 
     $links = @()
     . "$PSScriptRoot/transaction.ps1"
     ${functions}
+    function Remove-VerifiedFile($path, $expected) {
+        if (!(Test-Path -LiteralPath $path)) { return $true }
+        if ((Get-Digest $path) -ine $expected) { return $false }
+        [IO.File]::Delete($path)
+        return $true
+    }
     function Get-DirectoryId($dir) { Confirm-Directory $dir; return 'fixture' }
     function Confirm-Publisher {}
     function Add-MissingPublisher {}
@@ -187,7 +211,7 @@ test('every interrupted Setup state accepts install A, install B or uninstall', 
             catch {
                 if ($expected -eq 'switching' -and $next -ne 'remove' -and
                     $_.Exception.Message -like 'Previous version restored*') {
-                    Confirm-Record '1.0.0-beta.17' (Get-Digest $receipt)
+                    Confirm-Record '1.0.0-beta.3' (Get-Digest $receipt)
                     if ($next -eq 'B') { Run-Package B }
                 } elseif ($from -ne 'B' -or $next -ne 'A' -or $_.Exception.Message -ne 'Already installed') {
                     throw
@@ -198,7 +222,7 @@ test('every interrupted Setup state accepts install A, install B or uninstall', 
                 if ((Test-Path $root) -or $registry.Count) { throw 'Removal incomplete' }
                 Run-Package B
             }
-            $version = if ($next -eq 'A') { '1.0.0-beta.17' } else { '1.0.0-beta.18' }
+            $version = if ($next -eq 'A') { '1.0.0-beta.3' } else { '1.0.0-beta.4' }
             Confirm-Record $version (Get-Digest $receipt)
             $identity = Get-Content -Raw (Join-Path $builds.A identity.json) | ConvertFrom-Json
             Confirm-Tree $root $version $registry.Inventory

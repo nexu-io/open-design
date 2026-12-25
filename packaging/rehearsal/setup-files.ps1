@@ -163,6 +163,10 @@ function Install-Beta($state) {
     }
 }
 
+function Remove-VerifiedFile($path, $expected) {
+    return [SetupDirectory]::RemoveVerified($root, $path, $expected)
+}
+
 # A newer installer may resume this removal. Walk the previous receipt, never
 # the new payload list. Only normalized relative names below the old root qualify.
 function Remove-Payload($state) {
@@ -193,8 +197,7 @@ function Remove-Payload($state) {
     if (!$state.phase) { Save-Intent $state 'removing' }
     Set-Phase 'removing'
     foreach ($file in $files) {
-        if ($file.digest -ine (Get-Digest $file.path)) { $state.changed = $true; continue }
-        [IO.File]::Delete($file.path)
+        if (!(Remove-VerifiedFile $file.path $file.digest)) { $state.changed = $true; continue }
         Set-Phase 'payload-removed'
     }
     foreach ($dir in @($directories.Keys | Sort-Object Length -Descending)) {
@@ -217,9 +220,9 @@ function Complete-Removal($state) {
         Set-InstalledActivation $state $true
         Unregister-Beta $state.version $state.digest
         Set-Phase 'unregistered'
-        [IO.File]::Delete($receipt)
+        if (!(Remove-VerifiedFile $receipt $state.digest)) { throw 'Changed metadata' }
         Set-Phase 'receipt-removed'
-        [IO.File]::Delete($uninstall)
+        if (!(Remove-VerifiedFile $uninstall $state.uninstaller)) { throw 'Changed metadata' }
         Set-Phase 'uninstaller-removed'
         if (![IO.Directory]::GetFileSystemEntries($root).Length) { [IO.Directory]::Delete($root) }
     }
