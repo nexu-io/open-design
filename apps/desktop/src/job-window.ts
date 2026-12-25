@@ -11,6 +11,7 @@ interface StudioBinding {
   rechecking?(): Promise<void> | undefined;
   documentUrl?(): string | undefined;
   isolated(): boolean;
+  probing(url: string): boolean;
   onSwitchStart(listener: () => void): () => void;
   notification(title: string): Notification;
 }
@@ -72,7 +73,7 @@ export function reportWindow(
     onInvalidate(clear) {
       const start = (event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>): void => {
         // desktopJobs checks same-document destinations against the live port.
-        if (event.isMainFrame && !event.isSameDocument) clear();
+        if (event.isMainFrame && !event.isSameDocument && !host.probing(event.url)) clear();
       };
       const off = host.onSwitchStart(clear);
       sender.on("did-start-navigation", start);

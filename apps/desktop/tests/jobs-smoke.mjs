@@ -12,6 +12,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { app, BrowserWindow, Notification, powerMonitor, session } from "electron";
 import { signPolicyEnvelope } from "@open-design/desktop-core";
 import { bootstrapDesktopShell } from "../dist/main.js";
+import { attachQuit } from "../dist/quit.js";
 import { desktopJobs } from "../dist/desktop-jobs.js";
 import { nativeProgress } from "../dist/job-feedback.js";
 import { preferencesMenu, taskNotificationsEnabled } from "../dist/preferences.js";
@@ -126,6 +127,14 @@ app.whenReady().then(async () => {
   const bar = nativeProgress(win);
   const jobs = desktopJobs(runtime, source);
   const switchStart = jobs.attach(win, bar);
+  const group = { editors: new Map(), closingOne: false, switching: false };
+  function bind(editor) {
+    const downloads = { directCount: 0, saveCount: 0, children: new Set(), disposeFeedback() {} };
+    group.editors.set(editor, downloads);
+    editor.once("closed", () => group.editors.delete(editor));
+    return attachQuit(editor, runtime, downloads, undefined, group);
+  }
+  bind(win);
   await win.loadURL(url);
   await delay(120);
   assert.equal(await js("typeof window.odJobsV1"), "undefined");
@@ -260,6 +269,7 @@ app.whenReady().then(async () => {
     library.setProgressBar = n => progress.push(n);
     library.isFocused = () => foreground;
     jobs.attach(library, nativeProgress(library));
+    const upgrade = bind(library);
     await library.loadURL(from);
     await run(`new Promise(resolve => {
       if (window.odJobsV1) return resolve(true);
@@ -305,11 +315,21 @@ app.whenReady().then(async () => {
       assert.ok((await run('initial.report({ jobId:"opengame/image/next", state:"RUNNING", seq:0, progress:0.8 })')).ok);
       assert.equal(progress.at(-1), 0.8);
       assert.equal(bars.at(-1), 0.5);
+      const windows = [win, library];
+      const urls = windows.map(editor => editor.webContents.getURL());
+      await assert.rejects(upgrade(assert.fail, async () => { throw Error("withdrawn"); }, false), /withdrawn/);
+      assert.deepEqual(windows.map(editor => editor.webContents.getURL()), urls);
+      assert.ok(windows.every(editor => editor.isEnabled()));
+      assert.deepEqual([bars.at(-1), progress.at(-1)], [0.5, 0.8]);
+      assert.ok((await send(1, "RUNNING", 0.6, "video/sibling")).ok);
+      assert.ok((await run('initial.report({ jobId:"opengame/image/next", state:"RUNNING", seq:1, progress:0.9 })')).ok);
+      assert.deepEqual([bars.at(-1), progress.at(-1)], [0.6, 0.9]);
+      console.log("PASS withdrawn update preserves both live job channels and progress");
       jobs.clearAll();
       assert.equal(progress.at(-1), -1);
       assert.equal(bars.at(-1), -1);
-      assert.equal((await send(1, "RUNNING", 0.6, "video/sibling")).ok, false);
-      assert.equal((await run('initial.report({ jobId:"opengame/image/next", state:"RUNNING", seq:1 })')).ok, false);
+      assert.equal((await send(2, "RUNNING", 0.7, "video/sibling")).ok, false);
+      assert.equal((await run('initial.report({ jobId:"opengame/image/next", state:"RUNNING", seq:2 })')).ok, false);
     }
     note.emit("click");
     assert.equal(siblingClicks, awaitFirst ? 0 : 1);
@@ -319,6 +339,11 @@ app.whenReady().then(async () => {
   await libraryHandoff(url, url, false);
   await libraryHandoff(design, create, true);
   console.log("PASS simulated Studio to library, query and design-to-create, one generate, one completed poll and one notification each");
+  await load();
+  assert.ok((await send(0, "RUNNING", 0.5, "video/navigation")).ok);
+  await win.loadURL("about:blank");
+  assert.equal(bars.at(-1), -1);
+  assert.equal(await js("typeof window.odJobsV1"), "undefined");
   await load(true, cinema);
   assert.ok((await send(0, "RUNNING", 0.3, "video/active")).ok);
   await js(`window.original = odJobsV1;

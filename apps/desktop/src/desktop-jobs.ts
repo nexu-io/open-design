@@ -5,6 +5,7 @@ import { z } from "zod";
 import { JOB_REPORT_DOCUMENTS } from "@open-design/bridge-contract";
 import { isJobDocumentInScope } from "@open-design/desktop-core";
 import type { DesktopShellRuntime } from "./main.js";
+import { isCloseProbe } from "./close.js";
 import { attachJobChannel } from "./job-channel.js";
 import { observeJobs, studioBase, type JobEvidence } from "./job-evidence.js";
 import type { windowProgress } from "./job-feedback.js";
@@ -115,7 +116,9 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
       let invalidate: (() => void) | undefined;
       let channel: ReturnType<typeof attachJobChannel> | undefined;
       let stopReturn: (() => void) | undefined;
+      const probing = (url: string) => isCloseProbe(view, url);
       const binding = reportWindow(win, {
+        probing,
         session: profile, partition, state: runtime.getState, workspace: () => workspaceId,
         documentUrl: () => proof?.url, rechecking: () => handoff,
         isolated: () => {
@@ -152,7 +155,7 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
       }
       resets.add(clear);
       function navigate(event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>) {
-        if (!event.isMainFrame) return;
+        if (!event.isMainFrame || probing(event.url)) return;
         if (event.isSameDocument) {
           if (!isJobDocumentInScope(event.url)) return clear();
           if (!channel?.retains(jobLocation(event.url))) leave();
