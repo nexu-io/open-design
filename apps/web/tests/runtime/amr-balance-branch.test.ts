@@ -77,6 +77,11 @@ describe('「Max」的判据:个人 Max 和团队 Max 都算', () => {
     expect(isMaxPlanTier('team_max')).toBe(true);
     expect(isMaxPlanTier('team_max_yearly')).toBe(true);
     expect(isMaxPlanTier('MAX')).toBe(true);
+    expect(isMaxPlanTier('ultra')).toBe(true);
+    expect(isMaxPlanTier('team_ultra')).toBe(true);
+    expect(isMaxPlanTier('ULTRA')).toBe(true);
+    expect(isTopPlanTier('team_ultra')).toBe(true);
+    expect(isTopPlanTier('ultra')).toBe(false);
   });
 
   it('其它档不是 Max,读不到档次也不是', () => {
@@ -281,7 +286,7 @@ describe('分支判定与升级链接必须对同一个人给出同一个答案'
 
 
 describe('F08 plan from the current validated funding observation', () => {
-  function proof(ctx: WorkspaceCollabContext, tier: 'go' | 'plus' | 'pro' | 'max' | null = 'max'): WorkspaceBillingPreflight {
+  function proof(ctx: WorkspaceCollabContext, tier: 'go' | 'plus' | 'pro' | 'max' | 'ultra' | null = 'max'): WorkspaceBillingPreflight {
     return { schemaVersion: 1, workspaceId: ctx.workspaceId, workspaceMemberId: ctx.workspaceMemberId,
       modelId: 'flash', generatedAt: new Date().toISOString(), balanceUsd: '0', modelCovered: true,
       funding: 'gateway', fundingCheck: 'insufficient', codingPlan: { workspaceId: ctx.workspaceId,
@@ -293,6 +298,17 @@ describe('F08 plan from the current validated funding observation', () => {
     const result = withAmrFundingPlan(branch, ctx, proof(ctx));
     expect(result).toEqual({ ...branch, tier: 'max' });
     expect(amrBalanceUpgradeIntent(result)).toBe(role === 'owner' ? 'auto_recharge' : 'ask_owner');
+  });
+  it.each(['owner', 'admin', 'member'] as const)('uses same-scope Ultra as top tier while preserving %s permissions', role => {
+    const ctx = context({ role, planId: null });
+    const branch = resolveAmrBalanceBranch({ context: ctx });
+    const result = withAmrFundingPlan(branch, ctx, proof(ctx, 'ultra'));
+    expect(result).toEqual({ ...branch, tier: 'max' });
+    expect(amrBalanceUpgradeIntent(result)).toBe(role === 'owner' ? 'auto_recharge' : 'ask_owner');
+    expect(resolveAmrConcurrencyPresentation({ context: ctx, preflight: proof(ctx, 'ultra') })).toEqual({
+      branch: { audience: role === 'owner' ? 'owner' : 'member', tier: 'max' },
+      upgradeAllowed: false,
+    });
   });
   it.each(['workspace', 'member', 'plan-workspace', 'unsupported-tier', 'ineligible', 'missing'] as const)('does not adopt %s funding metadata', change => {
     const ctx = context({ role: 'owner', planId: 'team_pro' });

@@ -958,6 +958,7 @@ export const zhTW: Dict = {
   "entry.billingTierPro": "Pro",
   "entry.billingTierPlus": "Plus",
   "entry.billingTierMax": "Max",
+  "entry.billingTierUltra": "Ultra",
   "entry.billingTierGo": "Go",
   "entry.billingFamilyCreator": "創作會員",
   "entry.creditsAria": "{tier} · 可用額度",
