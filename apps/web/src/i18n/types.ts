@@ -675,6 +675,8 @@ export interface Dict {
   'settings.cliEnvCodexBin': string;
   'settings.cliEnvCodexBaseUrl': string;
   'settings.cliEnvCodexApiKey': string;
+  'settings.cliEnvCodexPermissionProfile': string;
+  'settings.cliEnvCodexPermissionProfileHint': string;
   'settings.modelCustom': string;
   'settings.modelCustomLabel': string;
   'settings.modelCustomPlaceholder': string;

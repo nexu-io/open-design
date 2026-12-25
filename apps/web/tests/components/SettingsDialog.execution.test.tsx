@@ -3366,6 +3366,60 @@ describe('SettingsDialog execution settings Local CLI interactions', () => {
     );
   });
 
+  it('autosaves and clears the Codex permission profile without touching other Codex env values', async () => {
+    const { onPersist } = renderSettingsDialog(
+      {
+        mode: 'daemon',
+        agentId: 'codex',
+        agentCliEnv: { codex: { CODEX_HOME: '~/.codex-team' } },
+      },
+      { agents: availableAgents },
+    );
+
+    fireEvent.click(screen.getByText(en['settings.cliEnvTitle']));
+    expect(
+      screen.getByText(en['settings.cliEnvCodexPermissionProfileHint']),
+    ).toBeTruthy();
+    expect(
+      screen.getByLabelText(en['settings.cliEnvCodexPermissionProfile']),
+    ).toBeTruthy();
+
+    fireEvent.change(
+      screen.getByLabelText(en['settings.cliEnvCodexPermissionProfile']),
+      { target: { value: '  :workspace-trusted  ' } },
+    );
+    await waitForPersist(
+      onPersist,
+      expect.objectContaining({
+        mode: 'daemon',
+        agentId: 'codex',
+        agentCliEnv: {
+          codex: {
+            CODEX_HOME: '~/.codex-team',
+            OD_CODEX_PERMISSION_PROFILE: ':workspace-trusted',
+          },
+        },
+      }),
+      {},
+    );
+
+    fireEvent.change(
+      screen.getByLabelText(en['settings.cliEnvCodexPermissionProfile']),
+      { target: { value: '   ' } },
+    );
+    await waitForPersist(
+      onPersist,
+      expect.objectContaining({
+        mode: 'daemon',
+        agentId: 'codex',
+        agentCliEnv: {
+          codex: { CODEX_HOME: '~/.codex-team' },
+        },
+      }),
+      {},
+    );
+  });
+
   it('disables Local CLI mode when the daemon is offline', () => {
     renderSettingsDialog(
       { mode: 'api' },
