@@ -35,3 +35,18 @@ it("classifies storage failures only by the native error code", async () => {
   }
   assert.equal(updateFailureKind(undefined), "other");
 });
+
+it("distinguishes certificate and release dates from malformed updates", async () => {
+  const { updateFailureKind, checkReleaseTime } = await import("../dist/index.js");
+  for (const code of ["CERT_HAS_EXPIRED", "CERT_NOT_YET_VALID", "ERR_CERT_DATE_INVALID"]) {
+    assert.equal(updateFailureKind(Object.assign(Error("private"), { code })), "date");
+  }
+  const now = Date.now();
+  for (const offset of [-2, 2]) {
+    const notBeforeMs = now + offset * 86400000;
+    assert.throws(() => checkReleaseTime({ notBeforeMs, notAfterMs: notBeforeMs + 86400000 }),
+      error => updateFailureKind(error) === "date");
+  }
+  assert.throws(() => checkReleaseTime({ notBeforeMs: now, notAfterMs: now + 15 * 86400000 }),
+    error => updateFailureKind(error) === "verification");
+});

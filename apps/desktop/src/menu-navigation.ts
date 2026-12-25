@@ -1,4 +1,5 @@
 import { app, BrowserWindow, net } from "electron";
+import { retryTarget } from "./studio-recovery.js";
 import { confirmLeave } from "./close.js";
 import type { Action } from "./desktop-menu.js";
 import { isStudioSite, recoveryPage, studio } from "./studio.js";
@@ -22,6 +23,7 @@ export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () 
 
   function target(action: Action): string | undefined {
     const url = view.getURL();
+    if (action === "reload" && retryTarget(view)) return retryTarget(view);
     if (url === recovery && action === "reload") return studio;
     if (!isStudioSite(url)) return;
     if (action === "reload") return url;
@@ -67,7 +69,7 @@ export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () 
     view.once("did-navigate-in-page", cleanup);
     try {
       if (action === "back" || action === "forward") view.navigationHistory.goToOffset(action === "back" ? -1 : 1);
-      else if (action === "reload" && from !== recovery) view.reload();
+      else if (action === "reload" && isStudioSite(from)) view.reload();
       else void view.loadURL(destination).catch(cleanup);
       await settled.promise;
     } catch { cleanup(); } // attachStudio handles failed loads.

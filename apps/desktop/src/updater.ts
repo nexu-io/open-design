@@ -198,6 +198,8 @@ export async function checkForUpdate(
     console.warn("Desktop update unavailable");
     if (!manual) return;
     const messages = {
+      date: ["更新或证书可能尚未生效或已过期。请核对系统日期，开启自动对时后重试。若日期正确，请联系支持。",
+        "The update or certificate may have expired or may not be valid yet. Check the system date, enable automatic time sync and retry. If the date is correct, contact support."],
       disk: ["磁盘空间不足。请腾出空间后再次检查更新。",
         "There is not enough disk space. Free up space and check for updates again."],
       network: ["无法下载更新。请检查网络连接，稍后再试。",

@@ -27,12 +27,13 @@ const hooks = registerHooks({
     return name === "electron" || name === "./login-action.js" ? { url: native, shortCircuit: true } : next(name, context);
   },
 });
-const { app, dialog, session, powerMonitor, powerSaveBlocker } = await import(native);
+const { app, dialog, session, powerMonitor, powerSaveBlocker, net } = await import(native);
 const { openAccountWindows } = await import("../dist/account-windows.js");
 const { attachStudio, studio } = await import("../dist/studio.js");
 hooks.deregister();
 
 async function setup(t: TestContext, withStudio = false) {
+  net.isOnline = () => true;
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), "account-switch-")));
   const runtime = bootstrapDesktopShell(root);
   const events = new EventEmitter();
@@ -460,4 +461,63 @@ it("never replays a project from the separate apps origin", budget, async t => {
   assert.match(decodeURIComponent(page), /检查网络/);
   await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
   assert.equal(f.view.getURL(), page);
+});
+
+for (const [code, message] of [[-201, /系统日期.*自动对时/], [-130, /代理/], [-111, /代理/]] as const) {
+  it("explains Studio error " + code + " without automatic retries", budget, async t => {
+    const f = await expired(t, "project/p", 200);
+    f.view.emit("did-fail-load", {}, code, "", studio + "project/p?private", true);
+    const page = f.view.getURL();
+    assert.match(decodeURIComponent(page), message);
+    assert.doesNotMatch(decodeURIComponent(page), /private/);
+    powerMonitor.emit("resume");
+    assert.equal(f.view.getURL(), page);
+  });
+}
+
+it("retries only a failed project on resume and stops after three attempts", budget, async t => {
+  const f = await expired(t, "project/p", 200);
+  const project = studio + "project/p_1-2";
+  const fail = () => f.view.emit("did-fail-load", {}, -106, "", project + "/?private#fragment", true);
+  for (let i = 0; i < 3; i++) {
+    fail();
+    const page = f.view.getURL();
+    assert.doesNotMatch(decodeURIComponent(page), /private|fragment|p_1/);
+    f.view.emit("did-navigate", {}, page, -1);
+    powerMonitor.emit("resume");
+    assert.equal(f.view.getURL(), project);
+  }
+  fail();
+  const last = f.view.getURL();
+  powerMonitor.emit("resume");
+  assert.equal(f.view.getURL(), last);
+  await f.attempt("B");
+  powerMonitor.emit("resume");
+  assert.equal(f.window().webContents.getURL(), studio);
+});
+
+it("retries on reconnect but leaves a denied project and a live editor alone", budget, async t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const f = await expired(t, "project/p", 200);
+  let online = false;
+  net.isOnline = () => online;
+  const project = studio + "project/p";
+  f.view.emit("did-fail-load", {}, -106, "", project, true);
+  t.mock.timers.tick(3000);
+  assert.match(f.view.getURL(), /^data:/);
+  online = true;
+  t.mock.timers.tick(3000);
+  assert.equal(f.view.getURL(), project);
+  f.view.emit("did-navigate", {}, project, 403);
+  const denied = f.view.getURL();
+  assert.match(decodeURIComponent(denied), /权限/);
+  powerMonitor.emit("resume");
+  t.mock.timers.tick(30000);
+  assert.equal(f.view.getURL(), denied);
+  await f.view.loadURL(project);
+  f.view.emit("did-navigate", {}, project, 200);
+  f.log.length = 0;
+  powerMonitor.emit("resume");
+  t.mock.timers.tick(30000);
+  assert.deepEqual(f.log, []);
 });
