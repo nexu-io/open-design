@@ -17,10 +17,16 @@ function failure(code: string): UpdateTransportError {
   return new UpdateTransportError("offline");
 }
 
+// The reader receives a combined signal. Only the transfer timer supplies
+// TimeoutError. Window teardown and the restart budget use ordinary aborts.
+function abortReason(signal: AbortSignal): unknown {
+  return signal.reason?.name === "TimeoutError" ? new UpdateTransportError("offline") : signal.reason;
+}
+
 // Chromium resolves system proxy/PAC settings. Use a private memory-only
 // partition without Studio cookies, custom handlers or certificate overrides.
 export const readUpdate: UpdateReader = async (url, signal, receive) => {
-  signal.throwIfAborted();
+  if (signal.aborted) throw abortReason(signal);
   const session = electron.session.fromPartition("desktop-update", { cache: false });
   return new Promise<void>((resolve, reject) => {
     const request = electron.net.request({
@@ -42,7 +48,7 @@ export const readUpdate: UpdateReader = async (url, signal, receive) => {
       reject(error);
       request.abort();
     }
-    function abort(): void { finish(signal.reason); }
+    function abort(): void { finish(abortReason(signal)); }
     signal.addEventListener("abort", abort, { once: true });
     // Requests in this partition are serialized. Chromium can deliver its
     // structured error code just after the generic stream error. Bound the

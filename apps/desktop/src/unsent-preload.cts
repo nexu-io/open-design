@@ -31,13 +31,15 @@ function visible(el: HTMLElement): boolean {
     Array.from(el.getClientRects()).some(rect => rect.width > 0 && rect.height > 0);
 }
 
-function hasUnsent(doc: Document): boolean {
+function hasUnsent(doc: Document, scan?: { documents: number }): boolean {
+  if (scan) scan.documents++;
   const elements = Document.prototype.querySelectorAll.call(doc, "input,textarea,[contenteditable],iframe,frame");
   for (const el of elements as NodeListOf<HTMLElement>) {
     if (el.matches("iframe,frame")) {
-      if (!visible(el)) continue;
+      if (!scan && !visible(el)) continue;
       const child = (el as HTMLIFrameElement).contentDocument;
-      if (child && hasUnsent(child)) return true;
+      if (!child && scan) return true;
+      if (child && hasUnsent(child, scan)) return true;
       continue;
     }
     // A child may accept input before load or replace its document. Inspect
@@ -59,4 +61,12 @@ function hasUnsent(doc: Document): boolean {
   return false;
 }
 
-Object.assign(window, { editRevision: () => revision, hasUnsent: () => hasUnsent(document) });
+// For updates, account for every frame reported by Chromium, including
+// frames outside the document query (e.g. shadow trees). An unreadable
+// document has no trustworthy draft evidence. Ordinary close is unchanged.
+function editRevision(frames: number): number | null {
+  const scan = { documents: 0 };
+  return hasUnsent(document, scan) || scan.documents !== frames ? null : revision;
+}
+
+Object.assign(window, { editRevision, hasUnsent: () => hasUnsent(document) });

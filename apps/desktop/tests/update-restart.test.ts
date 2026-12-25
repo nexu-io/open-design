@@ -99,8 +99,8 @@ it("locks all editors, checkpoints before the final fetch, then samples idle bef
     return () => log.push("fresh");
   });
   assert.equal(result, true);
-  assert.deepEqual(log.slice(0, 9), ["lock:1", "lock:2", "storage:1", "cookies:1", "storage:2", "cookies:2",
-    "wal", "network", "fresh"]);
+  const flush = ["storage:1", "cookies:1", "storage:2", "cookies:2", "wal"];
+  assert.deepEqual(log.slice(0, 14), ["lock:1", "lock:2", ...flush, "network", ...flush, "fresh"]);
   assert.ok(log.indexOf("timer:auto-update") > log.indexOf("fresh"));
   assert.ok(log.indexOf("timer:auto-update") < log.indexOf("destroy:1"));
   assert.equal(log.at(-1), "installed");
@@ -135,6 +135,22 @@ it("never starts quit on unsent text, save failure, switching, new work, expiry 
     assert.ok(!win.destroyed && win.enabled);
     assert.ok(!log.some(s => s.startsWith("timer:")));
     win.destroy();
+  }
+});
+
+it("cancels if the final cookie or WAL flush fails after the second unload probe", async t => {
+  for (const failure of ["cookie", "wal"]) {
+    const { win, runtime, log } = fixture(t);
+    registerEditor(runtime, { win, switching: () => false, idle: () => true });
+    const pending = prepareRestart(runtime, win, async () => {
+      if (failure === "cookie") win.webContents.session.cookies.flushStore = async () => { throw Error("cookie"); };
+      else runtime.shellStore.checkpointWal = () => ({ busy: 1 });
+      return () => log.push("fresh");
+    }, () => log.push("commit"));
+    if (failure === "cookie") await assert.rejects(pending, /cookie/);
+    else assert.equal(await pending, false);
+    assert.ok(!log.includes("commit") && !log.includes("fresh"));
+    assert.ok(win.enabled && !win.destroyed && !updateLocked(runtime));
   }
 });
 

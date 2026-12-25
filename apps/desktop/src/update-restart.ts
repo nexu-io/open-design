@@ -2,7 +2,6 @@ import type { BrowserWindow } from "electron";
 import type { DesktopShellRuntime } from "./main.js";
 import { confirmLeave, isCloseProbe } from "./close.js";
 import { flushStore } from "./shutdown.js";
-import { hasUnsent } from "./unsent.js";
 
 export const quitBudgetMs = 9000;
 export type Recheck = (signal: AbortSignal) => Promise<() => void>;
@@ -30,9 +29,13 @@ export function cancelUpdateRestart(runtime: DesktopShellRuntime): void {
   locks.get(runtime)?.abort();
 }
 
-async function revision(win: BrowserWindow): Promise<number> {
+async function revision(win: BrowserWindow): Promise<number | null> {
   const view = win.webContents;
-  const value: unknown = await view.executeJavaScriptInIsolatedWorld(999, [{ code: "window.editRevision?.()" }]);
+  const frames = view.mainFrame.framesInSubtree;
+  const code = "window.editRevision?.(" + frames.length + ")";
+  const value: unknown = await view.executeJavaScriptInIsolatedWorld(999, [{ code }]);
+  const current = view.mainFrame.framesInSubtree;
+  if (value === null || frames.length !== current.length || frames.some(frame => !current.includes(frame))) return null;
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) throw Error("Unknown editor revision");
   return value;
 }
@@ -66,8 +69,7 @@ export async function prepareRestart(
       group?.size === windows.length && windows.every(e => group.has(e) && !e.switching() &&
         !e.win.isDestroyed() && !e.win.isEnabled() && !e.win.webContents.isCrashed());
   }
-  async function verify(): Promise<boolean> {
-    const revisions = await Promise.all(windows.map(e => revision(e.win)));
+  async function probeAndFlush(): Promise<boolean> {
     for (const { win } of windows) {
       if (!stable()) return false;
       const decision = await confirmLeave(win, Math.min(until, performance.now() + 5000), signal, true);
@@ -76,16 +78,16 @@ export async function prepareRestart(
       profile.flushStorageData();
       await profile.cookies.flushStore();
     }
-    if (!stable() || flushStore(runtime, Math.min(until, performance.now() + 2000)) !== "complete") return false;
+    return stable() && flushStore(runtime, Math.min(until, performance.now() + 2000)) === "complete" && stable();
+  }
+  async function verify(): Promise<boolean> {
+    const revisions = await Promise.all(windows.map(e => revision(e.win)));
+    if (revisions.includes(null) || !await probeAndFlush()) return false;
     const fresh = await recheck(signal);
-    if (!stable()) return false;
-    // A page may acquire a new beforeunload veto without a text input
-    // event while the network or native signature checks are pending.
-    for (const { win } of windows) {
-      if (await confirmLeave(win, Math.min(until, performance.now() + 5000), signal, true) !== "allow" || !stable()) return false;
-    }
-    const unchanged = await Promise.all(windows.map(async ({ win }, index) =>
-      !await hasUnsent(win.webContents) && await revision(win) === revisions[index]));
+    // The second beforeunload can veto or write more state after the
+    // network and native checks. Flush those writes before committing.
+    if (!await probeAndFlush()) return false;
+    const unchanged = await Promise.all(windows.map(async ({ win }, index) => await revision(win) === revisions[index]));
     if (!unchanged.every(Boolean) || !stable() || windows.some(e => e.win.webContents.isLoadingMainFrame())) return false;
     if (!windows.every(e => e.idle())) return false;
     fresh();

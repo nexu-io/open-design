@@ -1,6 +1,7 @@
 // Real Electron, Chromium profile, reducer and WAL. Substitute the OS installer and dialog choices.
 import { app, BrowserWindow, dialog, session } from "electron";
-import { EventEmitter } from "node:events";
+import { EventEmitter, once } from "node:events";
+import { createServer } from "node:http";
 import { readdirSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { readFile, writeFile } from "node:fs/promises";
@@ -13,6 +14,13 @@ import { attachDownloads } from "../dist/downloads.js";
 import { attachQuit, requestRestart } from "../dist/quit.js";
 import { attachUpdater, checkForUpdate, confirmRevealBackup } from "../dist/updater.js";
 import { loopback } from "./update-source.mjs";
+
+async function serve(html) {
+  const server = createServer((_, res) => res.setHeader("Content-Type", "text/html").end(html));
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  return { url: "http://127.0.0.1:" + server.address().port, close: () => server.close() };
+}
 
 let root, profile;
 try {
@@ -34,13 +42,13 @@ const draft = { draftId: "editor", revision: 1, payloadJson: '"saved text"', upd
 app.whenReady().then(async () => {
   if (process.argv.includes("--proxy")) {
     // Keep the entire proxy and TLS fixture on loopback. No trust overrides.
-    const { createServer } = await import("node:http");
     const { connect } = await import("node:net");
-    const { once } = await import("node:events");
     const { githubServer } = await import("./update-github.mjs");
     const { readUpdate } = await import("../dist/update-network.js");
     const tls = await githubServer(root, assert.fail);
+    let stalls = 0;
     const proxy = createServer((req, res) => {
+      if (req.url === "http://fixture.invalid/stall") { stalls++; return; }
       if (req.url !== "http://fixture.invalid/file") return res.writeHead(403).end();
       assert.equal(req.headers.cookie, undefined);
       assert.equal(req.headers.authorization, undefined);
@@ -71,7 +79,14 @@ app.whenReady().then(async () => {
     assert.equal(bytes, 100000);
     await assert.rejects(read("https://auth.invalid/file"), { kind: "proxy" });
     await assert.rejects(read("https://tls.invalid/file"), { kind: "certificate" });
-    console.log("PASS Chromium proxy 100000 bytes, proxy authentication and untrusted certificate");
+    const stall = "http://fixture.invalid/stall";
+    await assert.rejects(readUpdate(stall, AbortSignal.timeout(300), assert.fail), { kind: "offline" });
+    assert.ok(stalls > 0);
+    const cancel = new AbortController();
+    const pending = readUpdate(stall, cancel.signal, assert.fail);
+    cancel.abort();
+    await assert.rejects(pending, { name: "AbortError" });
+    console.log("PASS --proxy Chromium 100000 bytes, proxy authentication, untrusted certificate, timeout and cancellation");
     return app.exit(0);
   }
   if (process.argv.includes("--fail-before-window") || process.argv.includes("--safe-mode")) {
@@ -91,7 +106,9 @@ app.whenReady().then(async () => {
   if (process.argv.includes("--restart")) {
     assert.equal(await readFile(marker, "utf8"), next);
     assert.deepEqual(runtime.shellStore.getDraft("editor"), draft);
-    console.log("PASS restart", next, "SQLite draft restored");
+    const saved = await session.defaultSession.cookies.get({ url: "http://127.0.0.1/", name: "secondProbe" });
+    assert.ok(saved.length === 1 && saved[0].value === "saved");
+    console.log("PASS restart", next, "SQLite draft restored and second unload write recovered");
     runtime.shutdown();
     return app.exit(0);
   }
@@ -102,16 +119,55 @@ app.whenReady().then(async () => {
   runtime.appScope.addCleanup(() => { disposed = true; });
   let feedbackDisposals = 0, relaunches = 0;
   app.relaunch = () => { relaunches++; };
-  app.once("quit", () => {
-    assert.equal(feedbackDisposals, 1);
-    assert.equal(relaunches, 0);
-  });
   const resumed = Promise.withResolvers();
   const downloads = {
     directCount: 0, closing: false, children: new Set(), disposeFeedback() { feedbackDisposals++; },
   };
   const quit = attachQuit(win, runtime, downloads, { async settle() {}, resume: resumed.resolve });
   const mode = process.argv.at(-1);
+  if (mode === "--cross-origin") {
+    const editor = await serve("<textarea></textarea>");
+    const parent = await serve('<iframe src="' + editor.url + '"></iframe>');
+    const view = win.webContents;
+    await win.loadURL(parent.url);
+    const frame = view.mainFrame.frames[0];
+    assert.ok(await view.executeJavaScript("document.querySelector('iframe').contentDocument === null"));
+    const probe = () => view.executeJavaScriptInIsolatedWorld(999, [{ code: "[window.hasUnsent(), window.editRevision(2)]" }]);
+    const before = await probe();
+    await frame.executeJavaScript("document.querySelector('textarea').focus()");
+    await view.insertText("fixture");
+    const retained = () => frame.executeJavaScript("document.querySelector('textarea').value === 'fixture'");
+    assert.ok(await retained());
+    const after = await probe();
+    const feed = await loopback(Buffer.from(next), next);
+    const target = { platform: "darwin", arch: process.arch, version: old };
+    let installs = 0, checks = 0;
+    dialog.showMessageBox = async (_, options) => {
+      if (options.buttons) decisions++;
+      return { response: 1 };
+    };
+    await checkForUpdate(win, runtime, quit, feed.source, target, async staged => ({
+      async install() { installs++; await staged.dispose(); },
+      async recheck() { checks++; },
+      discard: staged.dispose,
+    }), false, async () => {});
+    console.log("parent samples", before, after, "rechecks", checks, "installs", installs, "destroyed", win.isDestroyed());
+    assert.equal(decisions, 1);
+    assert.equal(installs, 0);
+    assert.equal(checks, 0);
+    assert.deepEqual(after, [false, null]);
+    assert.ok(!win.isDestroyed() && win.isEnabled() && await retained());
+    assert.equal(runtime.getState().quit.phase, "Idle");
+    editor.close();
+    parent.close();
+    feed.close();
+    console.log("PASS --cross-origin unverified child draft retained without installing");
+    return app.exit(0);
+  }
+  app.once("quit", () => {
+    assert.equal(feedbackDisposals, 1);
+    assert.equal(relaunches, 0);
+  });
   const fresh = async () => () => {};
   const failures = [];
   let paused = false;
@@ -462,10 +518,24 @@ app.whenReady().then(async () => {
   assert.ok(!installed && !stopped && !win.isDestroyed());
   assert.equal(paused, false);
   console.log("PASS WAL failure cancels installation");
-  runtime.shellStore.checkpointWal = checkpoint;
+  let checkpoints = 0;
+  runtime.shellStore.checkpointWal = budget => { checkpoints++; return checkpoint(budget); };
+  // Only the second real unload handler writes this persistent marker. The
+  // clean same-origin child must not block the update.
+  const page = await serve(`
+    <iframe srcdoc="<textarea></textarea>"></iframe>
+    <script>
+      let probes = 0;
+      addEventListener("beforeunload", () => {
+        if (++probes === 2) document.cookie = "secondProbe=saved; Max-Age=3600";
+      });
+    </script>`);
+  await win.loadURL(page.url);
+  page.close();
   win.once("close", () => requestRestart(win));
   app.once("quit", () => {
     assert.ok(installed);
+    assert.equal(checkpoints, 2);
     console.log("PASS retry after unknown activity became idle");
     console.log("PASS Electron", process.versions.electron, old, "->", next, "after stop and disposal");
   });

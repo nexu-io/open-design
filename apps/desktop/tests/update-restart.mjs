@@ -13,7 +13,7 @@ function launch(mode) {
     timeout: 30000, encoding: "utf8", env: { ...process.env, HOME: root, XDG_CONFIG_HOME: root, OD_SMOKE_ROOT: root },
   });
 }
-for (const mode of ["--timeout", "--interleaved", "--prepare", "--install-error", "--upgrade", "--restart", "--safe-mode"]) {
+for (const mode of ["--proxy", "--cross-origin", "--timeout", "--interleaved", "--prepare", "--install-error", "--upgrade", "--restart", "--safe-mode"]) {
   if (mode === "--safe-mode") {
     failThreeStarts(join(root, "unified-v1"), "1.0.0-beta.10", () => launch("--fail-before-window"));
   }

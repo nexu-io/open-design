@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
 import { desktopOptions } from "@open-design/desktop-adapters";
+import { bootstrapDesktopShell } from "../dist/main.js";
 import { packagedSource, source } from "../dist/update-source.js";
 
 const native = "data:text/javascript," + encodeURIComponent(`
@@ -21,6 +22,7 @@ const hooks = registerHooks({
 const { app, powerMonitor, net, session } = await import(native);
 const { readUpdate } = await import("../dist/update-network.js");
 const { scheduleUpdates } = await import("../dist/update-schedule.js");
+const { checkForUpdate } = await import("../dist/updater.js");
 hooks.deregister();
 
 it("selects exactly one reviewed source per packaged version", () => {
@@ -154,3 +156,52 @@ it("bounds retries on a connected interface and never overlaps an in-flight chec
   assert.equal(count, 4);
   win.emit("closed");
 });
+
+for (const version of ["1.0.0-beta.3", "1.0.0-beta.999"]) {
+  it("retries a stalled manifest on an online interface after 30 seconds: " + version, async t => {
+    const root = mkdtempSync(join(tmpdir(), "update-stall-"));
+    app.getPath = () => join(root, "profile");
+    const runtime = bootstrapDesktopShell(root);
+    const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isEnabled: () => true });
+    t.after(() => {
+      win.emit("closed");
+      runtime.shutdown();
+      rmSync(root, { recursive: true, force: true });
+    });
+    net.isOnline = () => true;
+    session.fromPartition = () => ({ webRequest: { onErrorOccurred() {} } });
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    t.mock.method(AbortSignal, "timeout", ms => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new DOMException("Deadline", "TimeoutError")), ms);
+      return controller.signal;
+    });
+    const started = Promise.withResolvers();
+    let requests = 0, aborted = 0;
+    net.request = () => {
+      const req = Object.assign(new EventEmitter(), {
+        abort() { aborted++; },
+        end() {
+          if (++requests === 1) started.resolve();
+          else req.emit("response", Object.assign(new EventEmitter(), { statusCode: 404 }));
+        },
+      });
+      return req;
+    };
+    const target = { platform: "darwin", arch: process.arch, version };
+    scheduleUpdates(win, retry => checkForUpdate(win, runtime, assert.fail, packagedSource(version),
+      target, assert.fail, false, assert.fail, retry), true);
+    await started.promise;
+    t.mock.timers.tick(15000);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(aborted, 1);
+    t.mock.timers.tick(29999);
+    assert.equal(requests, 1);
+    t.mock.timers.tick(1);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(requests, 2);
+    t.mock.timers.tick(600000);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(requests, 2);
+  });
+}
