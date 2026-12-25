@@ -1,3 +1,4 @@
+import { storageFailure, storageMessage, type StorageFailure } from "./storage-errors.js";
 import type { PartialDownload } from "./download-worker.js";
 import { useChinese, downloadPath } from "./native-options.js";
 import { displayName } from "./next-identity.js";
@@ -8,6 +9,11 @@ import { fileURLToPath } from "node:url";
 import { fireAndLog } from "@open-design/desktop-adapters";
 import { attachDownloadFeedback } from "./download-feedback.js";
 import { isStudioSite } from "./studio.js";
+
+class SaveFailure extends Error {
+  readonly reason: StorageFailure;
+  constructor(reason: StorageFailure) { super(); this.reason = reason; }
+}
 
 export interface Downloads {
   readonly saveCount: number;
@@ -144,7 +150,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     get saveCount() { return saves.length; },
     get directCount() { return direct.size; }, offerInterruptedDownload, children, pending: undefined, closing: false, disposeFeedback,
   };
-  const saves: { url: string; filename: string; owner: number }[] = [];
+  const saves: { url: string; filename: string; owner: number; retry?: boolean }[] = [];
   const profile = win.webContents.session;
   profile.on("will-download", onDownload);
   win.once("closed", () => {
@@ -246,17 +252,30 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
         const request = saves[0]!;
         const stale = () => saves[0] !== request || downloads.closing || win.isDestroyed();
         const zh = useChinese();
+        const retry = request.retry;
+        request.retry = false;
         try {
-          const copy = await save(request.url, request.filename, request.owner, stale);
+          const copy = await save(request.url, request.filename, request.owner, stale, retry);
           if (copy && !suspended && !stale()) await dialog.showMessageBox(win, {
             type: "none", message: zh ? "已保留原文件。副本已保存到" : "Original kept. Copy saved to",
             detail: copy, buttons: [zh ? "好" : "OK"],
           });
-        } catch {
-          if (!suspended && !stale()) dialog.showErrorBox(displayName, zh
+        } catch (error) {
+          const reason = error instanceof SaveFailure ? error.reason : storageFailure(error);
+          if (reason) {
+            const response = await ask(() => !stale(), {
+              type: "error", message: storageMessage(reason, zh),
+              buttons: zh ? ["重试或另存为…", "取消下载"] : ["Retry or Save As…", "Cancel download"],
+              defaultId: 0, cancelId: 1, noLink: true,
+            }).catch(() => undefined);
+            if (response === 0 && !stale()) {
+              request.retry = true;
+              continue;
+            }
+          } else if (!suspended && !stale()) dialog.showErrorBox(displayName, zh
             ? "下载失败，链接可能已过期。请重新导出。" : "Download failed. The link may have expired. Export again.");
         } finally {
-          if (saves[0] === request) saves.shift();
+          if (!request.retry && saves[0] === request) saves.shift();
         }
       }
     } finally {
@@ -264,8 +283,8 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     }
   }
 
-  async function save(url: string, filename: string, owner: number, stale: () => boolean): Promise<string | undefined> {
-    const result = await dialog.showSaveDialog(win, { defaultPath: downloadPath(win, filename), properties: ["showOverwriteConfirmation", "dontAddToRecent"] });
+  async function save(url: string, filename: string, owner: number, stale: () => boolean, retry = false): Promise<string | undefined> {
+    const result = await dialog.showSaveDialog(win, { defaultPath: retry ? filename : downloadPath(win, filename), properties: ["showOverwriteConfirmation", "dontAddToRecent"] });
     if (result.canceled || stale()) return;
     const original = await lstat(result.filePath, { bigint: true }).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "ENOENT") throw error;
@@ -300,10 +319,12 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
         children.add(child);
         let next: PartialDownload | undefined;
         let result: string | undefined;
+        let failure: StorageFailure | undefined;
         child.on("message", message => {
           if (message.result) {
             result = message.result;
             next = message.partial;
+            if (["full", "readonly", "denied"].includes(message.reason)) failure = message.reason;
           } else transfer?.progress(message.received, message.total);
         });
         const code = await new Promise<number>(resolve => {
@@ -312,6 +333,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
         });
         // A clean exit alone cannot authorize publishing a partial file.
         if (code !== 0) throw Error("Worker exited unexpectedly");
+        if (result === "failed" && failure) throw new SaveFailure(failure);
         if (result === "completed") break;
         if (result !== "interrupted") throw Error("Transfer failed");
         transfer.finish({ state: "failed" });
@@ -348,7 +370,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
       throw error;
     } finally {
       if (stale()) transfer?.finish({ state: "cancelled" });
-      await rm(directory, { recursive: true, force: true });
+      await rm(directory, { recursive: true, force: true }).catch(() => {});
     }
   }
   return downloads;

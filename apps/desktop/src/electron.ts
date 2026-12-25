@@ -1,3 +1,4 @@
+import { startDesktop } from "./startup-storage.js";
 import { trackMainWindows } from "./window-health.js";
 import { useChinese } from "./native-options.js";
 import { confirmRevealBackup } from "./updater.js";
@@ -19,6 +20,8 @@ import { attachStudio, installStudioPermissions } from "./studio.js";
 import { attachContextMenu, configureSpelling } from "./context-menu.js";
 import { createWindowState } from "./window-state.js";
 
+startDesktop(launchDesktop);
+function launchDesktop(): void {
 const { protocols, distributionId } = loadDistributionManifest();
 const root = configureDesktopPaths(app);
 configureSpelling();
@@ -126,4 +129,5 @@ if (app.isPackaged && args.rejectedFlags.length) {
     bindActivation(runtime, win, ready);
     return { win, open };
   })).catch(() => { reports?.record("main.startup"); app.exit(1); }), "startup");
+}
 }
