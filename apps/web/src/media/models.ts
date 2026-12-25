@@ -36,6 +36,7 @@ export type MediaProviderId =
   | 'nanobanana'
   | 'imagerouter'
   | 'openrouter'
+  | 'pixelrouter'
   | 'custom-image'
   | 'comfyui'
   | 'bfl'
@@ -153,6 +154,16 @@ export const MEDIA_PROVIDERS: MediaProvider[] = [
     settingsVisible: true,
     defaultBaseUrl: 'https://openrouter.ai/api/v1',
     docsUrl: 'https://openrouter.ai/settings/keys',
+  },
+  {
+    id: 'pixelrouter',
+    label: 'Pixel Router',
+    hint: 'Image and video generation with Auto or a specific model',
+    integrated: true,
+    credentialsRequired: true,
+    settingsVisible: true,
+    defaultBaseUrl: 'https://pixelrouter.ai/v1',
+    docsUrl: 'https://pixelrouter.ai/dashboard?tab=keys',
   },
   {
     id: 'custom-image',
@@ -492,6 +503,10 @@ export const IMAGE_MODELS: MediaModel[] = [
   { id: 'openrouter/black-forest-labs/flux-1.1-pro', label: 'flux-1.1-pro (OR)', hint: 'OpenRouter · BFL', provider: 'openrouter', caps: ['t2i'] },
   { id: 'openrouter/recraft/recraft-v3', label: 'recraft-v3 (OR)', hint: 'OpenRouter · Recraft', provider: 'openrouter', caps: ['t2i'] },
 
+  { id: 'pixelrouter/auto-image', label: 'Auto Image (Pixel Router)', hint: 'Pixel Router · selects an image model for your prompt', provider: 'pixelrouter', caps: ['t2i'] },
+  { id: 'pixelrouter/bytedance/seedream-5-5', label: 'Seedream 5.5 (Pixel Router)', hint: 'Pixel Router · ByteDance', provider: 'pixelrouter', caps: ['t2i'] },
+  { id: 'pixelrouter/google/nano-banana-3', label: 'Nano Banana 3 (Pixel Router)', hint: 'Pixel Router · Google', provider: 'pixelrouter', caps: ['t2i'] },
+
   // Custom OpenAI-compatible image generation + edit endpoints.
   {
     id: 'custom-image',
@@ -599,6 +614,10 @@ export const VIDEO_MODELS: MediaModel[] = [
   { id: 'openrouter/google/veo-3.1', label: 'veo-3.1 (OR)', hint: 'OpenRouter · Google', provider: 'openrouter', caps: ['t2v', 'i2v', 'audio'] },
   { id: 'openrouter/alibaba/wan-2.7', label: 'wan-2.7 (OR)', hint: 'OpenRouter · Alibaba', provider: 'openrouter', caps: ['t2v', 'i2v'] },
   { id: 'openrouter/kwaivgi/kling-v3.0-pro', label: 'kling-v3.0-pro (OR)', hint: 'OpenRouter · Kuaishou', provider: 'openrouter', caps: ['t2v', 'i2v'] },
+
+  { id: 'pixelrouter/auto-video', label: 'Auto Video (Pixel Router)', hint: 'Pixel Router · selects a video model for your prompt', provider: 'pixelrouter', caps: ['t2v'] },
+  { id: 'pixelrouter/alibaba/wan-3-0-video', label: 'WAN 3.0 (Pixel Router)', hint: 'Pixel Router · Alibaba', provider: 'pixelrouter', caps: ['t2v'] },
+  { id: 'pixelrouter/bytedance/seedance-2-5', label: 'Seedance 2.5 (Pixel Router)', hint: 'Pixel Router · ByteDance', provider: 'pixelrouter', caps: ['t2v'] },
 
   // ImageRouter — routed video models.
   {

@@ -29,6 +29,7 @@ import { injectMotionSourcePlayer, isMotionVideoComposition, markMotionFrameRend
 //                              /v1/images/generations for grok-imagine-image
 //                              and async /v1/videos/generations + GET poll
 //                              for grok-imagine-video (t2v + i2v + audio)
+//   * provider 'pixelrouter' → quoted text-to-image and text-to-video jobs
 //   * provider 'imagerouter'→ ImageRouter OpenAI-compatible image/video
 //                              generation endpoints
 //   * provider 'openrouter' → OpenRouter unified gateway: synchronous
@@ -111,6 +112,7 @@ import {
   aihubmixGeminiImageBytes,
   classifyAIHubMixModel,
 } from '../integrations/aihubmix.js';
+import { renderPixelRouter } from './pixelrouter.js';
 
 const execFile = promisify(execFileCb);
 const DEFAULT_OPENROUTER_VIDEO_POLL_INTERVAL_MS = 8000;
@@ -710,6 +712,11 @@ export async function generateMedia(args: {
       suggestedExt = result.suggestedExt;
     } else if (def.provider === 'nanobanana' && surface === 'image') {
       const result = await renderNanoBananaImage(ctx, credentials);
+      bytes = result.bytes;
+      providerNote = result.providerNote;
+      suggestedExt = result.suggestedExt;
+    } else if (def.provider === 'pixelrouter' && (surface === 'image' || surface === 'video')) {
+      const result = await renderPixelRouter(ctx, credentials, args.onProgress);
       bytes = result.bytes;
       providerNote = result.providerNote;
       suggestedExt = result.suggestedExt;
