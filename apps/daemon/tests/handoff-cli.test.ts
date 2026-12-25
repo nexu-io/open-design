@@ -79,6 +79,34 @@ describe('od project handoff CLI', () => {
     expect(stdout.join('')).toContain('## Context');
   });
 
+  it('uses a named Bedrock key only with explicit Bedrock selection', async () => {
+    vi.stubEnv('OD_FIXTURE_KEY', 'fixture-key');
+    const args = ['proj-1', '--conversation', 'conv-9', '--byok-key-env', 'OD_FIXTURE_KEY',
+      '--model', 'converse/example', '--daemon-url', DAEMON];
+    try {
+      expect((await runProjectHandoff(args)).exitCode).toBe(1);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect((await runProjectHandoff([...args, '--byok-protocol', 'bedrock'])).exitCode).toBe(0);
+      expect(JSON.parse(String(fetchMock.mock.calls[0]![1]?.body))).toMatchObject({
+        protocol: 'bedrock', apiKey: 'fixture-key',
+      });
+      expect(stdout.join('') + stderr.join('')).not.toContain('fixture-key');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('requests Bedrock handoff with the daemon IAM credentials', async () => {
+    const result = await runProjectHandoff([
+      'proj-1', '--conversation', 'conv-9', '--byok-protocol', 'bedrock', '--byok-keyless',
+      '--model', 'converse/example', '--daemon-url', DAEMON, '--json',
+    ]);
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(String(fetchMock.mock.calls[0]![1]?.body))).toMatchObject({
+      protocol: 'bedrock', apiKey: '', model: 'converse/example',
+    });
+  });
+
   it('sends exact workspace identity for a bound project handoff', async () => {
     const result = await runProjectHandoff([
       'proj-1',

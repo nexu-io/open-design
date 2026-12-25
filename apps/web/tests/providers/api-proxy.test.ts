@@ -15,7 +15,7 @@ describe('buildProxyMessages', () => {
     vi.unstubAllGlobals();
   });
 
-  it('serializes image attachments as Anthropic image content blocks', async () => {
+  it.each(['anthropic', 'bedrock'])('serializes image attachments as content blocks for %s', async protocol => {
     const pngBytes = new Uint8Array([137, 80, 78, 71]);
     vi.stubGlobal(
       'fetch',
@@ -29,7 +29,7 @@ describe('buildProxyMessages', () => {
     );
 
     const messages = await buildProxyMessages(
-      '/api/proxy/anthropic/stream',
+      `/api/proxy/${protocol}/stream`,
       [
         userMessage('Describe the attached image', [
           { path: 'references/logo.png', name: 'logo.png', kind: 'image', size: 4 },

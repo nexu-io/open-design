@@ -746,6 +746,7 @@ export const en: Dict = {
   'settings.maxTokens': 'Max tokens (optional)',
   'settings.maxTokensHint': 'Maximum response length. Leave blank to use the model default.',
   'settings.apiHint': 'Stored locally on this device.',
+  'settings.bedrockHint': 'The Bedrock key is stored locally. For IAM, leave this blank and set OD_BEDROCK_IAM=1 on the daemon.',
   'settings.skipForNow': 'Skip for now',
   'settings.getStarted': 'Get started',
   'settings.envConfigure': 'Models & providers',

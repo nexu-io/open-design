@@ -1115,11 +1115,9 @@ describe('loadConfig', () => {
     expect(config.configMigrationVersion).toBe(3);
   });
 
-  it('keeps the parsed config when re-persisting a downgraded protocol fails', () => {
-    // A stored `bedrock` protocol is downgraded on load, which re-persists via
-    // saveConfig(). If that localStorage write throws (quota / private mode),
-    // the valid parsed config must survive rather than being reset to defaults.
+  it('keeps the parsed Bedrock config when saving the migrated theme fails', () => {
     const persisted: Partial<AppConfig> = {
+      theme: 'dark',
       mode: 'api',
       apiProtocol: 'bedrock',
       apiKey: 'sk-secret',
@@ -1136,9 +1134,8 @@ describe('loadConfig', () => {
     });
     try {
       const config = loadConfig();
-      // the unsupported protocol was still downgraded ...
-      expect(config.apiProtocol).toBe(DEFAULT_CONFIG.apiProtocol);
-      // ... but the rest of the user's config was NOT discarded to defaults
+      expect(setItem).toHaveBeenCalled();
+      expect(config.apiProtocol).toBe('bedrock');
       expect(config.mode).toBe('api');
     } finally {
       setItem.mockRestore();
@@ -1230,7 +1227,7 @@ describe('loadConfig', () => {
     expect(config.apiProtocol).toBe('anthropic');
   });
 
-  it('downgrades legacy Bedrock Runtime configs to the default chat protocol', () => {
+  it('infers Bedrock for an AWS Runtime URL in a legacy config', () => {
     const legacyConfig: Partial<AppConfig> = {
       mode: 'api',
       apiKey: 'bedrock-secret',
@@ -1245,15 +1242,13 @@ describe('loadConfig', () => {
 
     const config = loadConfig();
 
-    expect(config.apiProtocol).toBe('anthropic');
-    expect(config.apiKey).toBe('');
-    expect(config.apiVersion).toBe('');
-    expect(config.baseUrl).toBe(DEFAULT_CONFIG.baseUrl);
-    expect(config.model).toBe(DEFAULT_CONFIG.model);
-    expect(config.apiProviderBaseUrl).toBe(DEFAULT_CONFIG.apiProviderBaseUrl);
+    expect(config.apiProtocol).toBe('bedrock');
+    expect(config.apiKey).toBe(legacyConfig.apiKey);
+    expect(config.baseUrl).toBe(legacyConfig.baseUrl);
+    expect(config.model).toBe(legacyConfig.model);
   });
 
-  it('downgrades explicitly persisted Bedrock configs to the default chat protocol', () => {
+  it('retains both the active Bedrock settings and saved provider slots', () => {
     const savedConfig: Partial<AppConfig> = {
       mode: 'api',
       apiProtocol: 'bedrock',
@@ -1283,13 +1278,11 @@ describe('loadConfig', () => {
 
     const config = loadConfig();
 
-    expect(config.apiProtocol).toBe('anthropic');
-    expect(config.apiKey).toBe('');
-    expect(config.apiVersion).toBe('');
-    expect(config.baseUrl).toBe(DEFAULT_CONFIG.baseUrl);
-    expect(config.model).toBe(DEFAULT_CONFIG.model);
-    expect(config.apiProviderBaseUrl).toBe(DEFAULT_CONFIG.apiProviderBaseUrl);
-    expect(config.apiProtocolConfigs?.bedrock).toBeUndefined();
+    expect(config.apiProtocol).toBe('bedrock');
+    expect(config.apiKey).toBe(savedConfig.apiKey);
+    expect(config.baseUrl).toBe(savedConfig.baseUrl);
+    expect(config.model).toBe(savedConfig.model);
+    expect(config.apiProtocolConfigs?.bedrock).toEqual(savedConfig.apiProtocolConfigs?.bedrock);
     expect(config.apiProtocolConfigs?.openai).toEqual({
       apiKey: 'sk-openai',
       baseUrl: 'https://api.openai.com/v1',
@@ -1299,11 +1292,10 @@ describe('loadConfig', () => {
     const persisted = JSON.parse(
       store.get('open-design:config') ?? '{}',
     ) as Partial<AppConfig>;
-    expect(persisted.apiProtocol).toBe('anthropic');
-    expect(persisted.apiKey).toBe('');
-    expect(persisted.apiVersion).toBe('');
-    expect(persisted.baseUrl).toBe(DEFAULT_CONFIG.baseUrl);
-    expect(persisted.apiProtocolConfigs?.bedrock).toBeUndefined();
+    expect(persisted.apiProtocol).toBe('bedrock');
+    expect(persisted.apiKey).toBe(savedConfig.apiKey);
+    expect(persisted.baseUrl).toBe(savedConfig.baseUrl);
+    expect(persisted.apiProtocolConfigs?.bedrock).toEqual(savedConfig.apiProtocolConfigs?.bedrock);
     expect(persisted.apiProtocolConfigs?.openai).toEqual({
       apiKey: 'sk-openai',
       baseUrl: 'https://api.openai.com/v1',

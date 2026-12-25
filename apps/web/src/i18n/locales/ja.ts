@@ -749,6 +749,7 @@ export const ja: Dict = {
   'settings.maxTokens': '最大トークン（任意）',
   'settings.maxTokensHint': '応答の最大長。空欄の場合はモデルのデフォルト値を使用します。',
   'settings.apiHint': 'このデバイスにローカル保存されます。',
+  'settings.bedrockHint': 'Bedrock キーはローカルに保存されます。IAM を使う場合は空欄にし、デーモンで OD_BEDROCK_IAM=1 を設定してください。',
   'settings.skipForNow': '今はスキップ',
   'settings.getStarted': '始める',
   'settings.envConfigure': 'モデルとプロバイダー',

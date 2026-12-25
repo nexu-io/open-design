@@ -749,6 +749,7 @@ export const fa: Dict = {
   'settings.maxTokens': 'حداکثر توکن (اختیاری)',
   'settings.maxTokensHint': 'حداکثر طول پاسخ. برای استفاده از مقدار پیش‌فرض مدل، خالی بگذارید.',
   'settings.apiHint': 'به‌صورت محلی روی این دستگاه ذخیره می‌شود.',
+  'settings.bedrockHint': 'کلید Bedrock در دستگاه ذخیره می‌شود. برای IAM این فیلد را خالی بگذارید و OD_BEDROCK_IAM=1 را در سرویس محلی تنظیم کنید.',
   'settings.skipForNow': 'فعلاً رد کنید',
   'settings.getStarted': 'شروع کنید',
   'settings.envConfigure': 'مدل‌ها و ارائه‌دهندگان',

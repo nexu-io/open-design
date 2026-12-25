@@ -749,6 +749,7 @@ export const de: Dict = {
   'settings.maxTokens': 'Max. Tokens (optional)',
   'settings.maxTokensHint': 'Maximale Antwortlänge. Leer lassen, um den Modellstandard zu verwenden.',
   'settings.apiHint': 'Wird lokal auf diesem Gerät gespeichert.',
+  'settings.bedrockHint': 'Der Bedrock-Schlüssel wird lokal gespeichert. Für IAM lassen Sie das Feld leer und setzen im Dienst OD_BEDROCK_IAM=1.',
   'settings.skipForNow': 'Vorerst überspringen',
   'settings.getStarted': 'Loslegen',
   'settings.envConfigure': 'Modelle und Anbieter',

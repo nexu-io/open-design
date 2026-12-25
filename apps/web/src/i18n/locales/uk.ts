@@ -749,6 +749,7 @@ export const uk: Dict = {
   'settings.maxTokens': 'Макс. токенів (необов\'язково)',
   'settings.maxTokensHint': 'Максимальна довжина відповіді. Залиште поле порожнім, щоб використовувати типове значення моделі.',
   'settings.apiHint': 'Зберігається локально на цьому пристрої.',
+  'settings.bedrockHint': 'Ключ Bedrock зберігається локально. Для IAM залиште поле порожнім і встановіть OD_BEDROCK_IAM=1 у локальній службі.',
   'settings.skipForNow': 'Пропустити зараз',
   'settings.getStarted': 'Почати',
   'settings.envConfigure': 'Моделі та постачальники',

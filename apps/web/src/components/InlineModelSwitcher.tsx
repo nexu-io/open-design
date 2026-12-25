@@ -1034,13 +1034,13 @@ export function InlineModelSwitcher({
   // a fresh load the BYOK list shows only the small static seed list instead of
   // the live catalogue. We fetch when the panel is open in BYOK mode and the
   // preconditions for the active protocol are met (AIHubMix's catalogue is
-  // public, so it needs no key; every other protocol needs one). Results are
+  // public and Bedrock can use IAM credentials on the daemon). Results are
   // keyed identically to Settings (`providerModelsKey`), so a single fetch
   // serves both surfaces and replaces any stale slot.
   useEffect(() => {
     if (!open || config.mode !== 'api' || !onProviderModelsCacheChange) return;
     if (apiProtocol === 'azure' || apiProtocol === 'ollama') return;
-    if (apiProtocol !== 'aihubmix' && !config.apiKey.trim()) return;
+    if (apiProtocol !== 'aihubmix' && apiProtocol !== 'bedrock' && !config.apiKey.trim()) return;
     const baseUrl = config.baseUrl.trim();
     if (!/^https?:\/\//i.test(baseUrl)) return;
     const key = providerModelsKey;

@@ -44,7 +44,7 @@ export async function streamProxyEndpoint(
   handlers: StreamHandlers,
   context?: ProxyContext,
 ): Promise<void> {
-  if (!cfg.apiKey) {
+  if (!cfg.apiKey && endpoint !== '/api/proxy/bedrock/stream') {
     handlers.onError(new Error('Missing API key — open Settings and paste one in.'));
     return;
   }
@@ -162,7 +162,7 @@ export async function buildProxyMessages(
 }
 
 function usesAnthropicMessagesPayload(endpoint: string): boolean {
-  return endpoint.includes('/api/proxy/anthropic/');
+  return endpoint.includes('/api/proxy/anthropic/') || endpoint === '/api/proxy/bedrock/stream';
 }
 
 async function buildAnthropicMessageContent(

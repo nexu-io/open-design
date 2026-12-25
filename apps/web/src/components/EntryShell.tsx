@@ -2735,13 +2735,13 @@ function OnboardingView({
     step,
   };
   const canTestProvider =
-    Boolean(config.apiKey.trim()) &&
+    (apiProtocol === 'bedrock' || Boolean(config.apiKey.trim())) &&
     Boolean(config.baseUrl.trim()) &&
     Boolean(config.model.trim());
   const canFetchProviderModels =
     apiProtocol !== 'azure' &&
     apiProtocol !== 'ollama' &&
-    Boolean(config.apiKey.trim()) &&
+    (apiProtocol === 'bedrock' || Boolean(config.apiKey.trim())) &&
     Boolean(config.baseUrl.trim()) &&
     isLikelyHttpUrl(config.baseUrl);
   const visibleProviderTestState =
@@ -2841,7 +2841,7 @@ function OnboardingView({
 
   const hasRestorableModelSourceConfig =
     config.mode === 'api'
-      ? Boolean(config.apiKey.trim() && config.baseUrl.trim() && config.model.trim())
+      ? canTestProvider
       : config.agentId === 'amr'
         || Boolean(
           config.agentId
@@ -3998,6 +3998,7 @@ function OnboardingView({
   useEffect(() => {
     if (runtime !== 'byok' || !runtimeSetupStep) return;
     if (!canTestProvider) return;
+    if (apiProtocol === 'bedrock' && !config.apiKey.trim()) return;
     if (providerAutoTestKeyRef.current === providerTestInputKey) return;
     const timer = window.setTimeout(() => {
       // Re-read at fire time: a manual Test press does not disturb this
@@ -4634,6 +4635,7 @@ function OnboardingByokSetupPanel({
             {apiKeyVisible ? t('settings.hide') : t('settings.show')}
           </button>
         </span>
+        {apiProtocol === 'bedrock' ? <small>{t('settings.bedrockHint')}</small> : null}
       </label>
       <div className="onboarding-view__compact-fields">
         <label className="onboarding-view__inline-field">

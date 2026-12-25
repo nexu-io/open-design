@@ -129,12 +129,6 @@ function chatProtocolFromAgent(
   return null;
 }
 
-function memoryProviderFromApiProtocol(
-  protocol: ApiProtocol,
-): MemoryExtractionProvider | null {
-  return protocol === 'bedrock' ? null : protocol;
-}
-
 function cliAgentLabel(agentId: string | null | undefined): string | null {
   if (!agentId) return null;
   const id = agentId.trim().toLowerCase();
@@ -231,7 +225,7 @@ export function MemoryModelInline({
   // derived from the agent id (claude → anthropic, codex → openai,
   // …), while the "Same as chat" default can still run the selected
   // local CLI directly on daemon-supported adapters.
-  const apiMemoryProvider = memoryProviderFromApiProtocol(apiProtocol);
+  const apiMemoryProvider = apiProtocol;
   const effectiveChatProtocol: MemoryExtractionProvider | null =
     mode === 'api' ? apiMemoryProvider : chatProtocolFromAgent(cliAgentId);
   const sameAsChatCliLabel =
@@ -280,12 +274,8 @@ export function MemoryModelInline({
     (modelId: string): MemoryExtractionConfigShape => {
       const trimmedModel = modelId.trim();
       if (mode === 'api') {
-        const provider = memoryProviderFromApiProtocol(apiProtocol);
-        if (!provider) {
-          throw new Error('Memory extraction is not available for AWS Bedrock BYOK yet.');
-        }
         return {
-          provider,
+          provider: apiProtocol,
           model: trimmedModel,
           baseUrl: chatBaseUrl.trim(),
           apiKey: chatApiKey,

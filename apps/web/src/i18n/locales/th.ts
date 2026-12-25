@@ -749,6 +749,7 @@ export const th: Dict = {
   'settings.maxTokens': 'Max tokens (เลือกได้)',
   'settings.maxTokensHint': 'ความยาวการตอบกลับสูงสุด เว้นว่างเพื่อใช้ค่าเริ่มต้นของโมเดล',
   'settings.apiHint': 'จัดเก็บไว้ในเครื่องนี้เท่านั้น',
+  'settings.bedrockHint': 'ระบบจัดเก็บคีย์ Bedrock ไว้ในเครื่อง หากใช้ IAM ให้เว้นช่องนี้ว่างไว้และตั้งค่า OD_BEDROCK_IAM=1 ในบริการภายในเครื่อง',
   'settings.skipForNow': 'ข้ามไปก่อน',
   'settings.getStarted': 'เริ่มต้นใช้งาน',
   'settings.envConfigure': 'โมเดลและผู้ให้บริการ',

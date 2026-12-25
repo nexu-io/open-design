@@ -35,7 +35,9 @@ function isHandoffResponse(value: unknown): value is HandoffResponse {
 }
 
 const USAGE = `Usage:
-  od project handoff <projectId> --conversation <id> --api-key <key> --model <model>
+  od project handoff <projectId> --conversation <id> --model <model>
+                     (--api-key <key> | --byok-protocol bedrock
+                       (--byok-key-env <env> | --byok-keyless))
                      [--base-url <url>] [--max-tokens <n>]
                      [--workspace <id> --workspace-member <id>]
                      [--daemon-url <url>] [--json]
@@ -62,6 +64,9 @@ function fail(message: string, code?: unknown, status?: number): HandoffCliResul
 }
 
 interface ParsedHandoffOptions {
+  protocol?: 'bedrock';
+  keyless?: boolean;
+  keyEnv?: string;
   projectId?: string;
   conversationId?: string;
   apiKey?: string;
@@ -88,6 +93,15 @@ function parseOptions(args: string[]): ParsedHandoffOptions | { error: string } 
       const value = args[++index];
       if (!value) return { error: '--conversation requires a value' };
       options.conversationId = value;
+    } else if (arg === '--byok-protocol') {
+      if (args[++index] !== 'bedrock') return { error: 'Expected --byok-protocol bedrock' };
+      options.protocol = 'bedrock';
+    } else if (arg === '--byok-key-env') {
+      const name = args[++index];
+      if (!name) return { error: '--byok-key-env requires an environment variable name' };
+      options.keyEnv = name;
+    } else if (arg === '--byok-keyless') {
+      options.keyless = true;
     } else if (arg === '--api-key') {
       const value = args[++index];
       if (!value) return { error: '--api-key requires a value' };
@@ -140,7 +154,16 @@ export async function runProjectHandoff(args: string[]): Promise<HandoffCliResul
   }
   if (!options.projectId) return fail('handoff requires <projectId>');
   if (!options.conversationId) return fail('handoff requires --conversation <id>');
-  if (!options.apiKey) return fail('handoff requires --api-key <key>');
+  if (options.keyEnv) {
+    if (options.protocol !== 'bedrock' || options.apiKey) return fail('Use --byok-key-env with --byok-protocol bedrock');
+    const key = process.env[options.keyEnv]?.trim();
+    if (!key) return fail('--byok-key-env requires a non-empty environment variable');
+    options.apiKey = key;
+  }
+  if (options.keyless && (options.protocol !== 'bedrock' || options.apiKey)) {
+    return fail('Use --byok-keyless only for Bedrock IAM without an API key');
+  }
+  if (!options.apiKey && !options.keyless) return fail('handoff requires --api-key <key>');
   if (!options.model) return fail('handoff requires --model <model>');
   if (Boolean(options.workspaceId) !== Boolean(options.workspaceMemberId)) {
     return fail('pass --workspace <id> and --workspace-member <id> together');
@@ -152,7 +175,8 @@ export async function runProjectHandoff(args: string[]): Promise<HandoffCliResul
     ).replace(/\/$/, '');
     const body: HandoffRequest = {
       conversationId: options.conversationId,
-      apiKey: options.apiKey,
+      apiKey: options.apiKey ?? '',
+      ...(options.protocol ? { protocol: options.protocol } : {}),
       model: options.model,
       ...(options.baseUrl === undefined ? {} : { baseUrl: options.baseUrl }),
       ...(options.maxTokens === undefined ? {} : { maxTokens: options.maxTokens }),

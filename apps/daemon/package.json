@@ -34,6 +34,7 @@
     "typecheck": "pnpm --filter @open-design/contracts build && pnpm --filter @open-design/registry-protocol build && tsc -p tsconfig.json --noEmit && tsc -p tsconfig.tests.json --noEmit"
   },
   "dependencies": {
+    "@aws-sdk/credential-provider-node": "3.973.1",
     "@babel/parser": "7.29.3",
     "@ffmpeg-installer/ffmpeg": "1.1.0",
     "@modelcontextprotocol/sdk": "1.29.0",
@@ -48,6 +49,8 @@
     "@open-design/sidecar": "workspace:*",
     "@open-design/sidecar-proto": "workspace:*",
     "@opentelemetry/api": "1.9.1",
+    "@smithy/core": "3.43.2",
+    "@smithy/signature-v4": "5.7.6",
     "acorn": "8.15.0",
     "better-sqlite3": "12.10.0",
     "blake3-wasm": "2.1.5",

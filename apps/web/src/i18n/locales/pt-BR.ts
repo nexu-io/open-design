@@ -749,6 +749,7 @@ export const ptBR: Dict = {
   'settings.maxTokens': 'Tokens máx. (opcional)',
   'settings.maxTokensHint': 'Comprimento máximo da resposta. Deixe em branco para usar o padrão do modelo.',
   'settings.apiHint': 'Armazenada localmente neste dispositivo.',
+  'settings.bedrockHint': 'A chave do Bedrock é salva localmente. Para usar o IAM, deixe este campo em branco e defina OD_BEDROCK_IAM=1 no serviço local.',
   'settings.skipForNow': 'Pular por enquanto',
   'settings.getStarted': 'Começar',
   'settings.envConfigure': 'Modelos e provedores',

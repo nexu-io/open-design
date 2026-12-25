@@ -749,6 +749,7 @@ export const ar: Dict = {
   'settings.maxTokens': 'أقصى عدد من الرموز (اختياري)',
   'settings.maxTokensHint': 'الحد الأقصى لطول الاستجابة. اتركه فارغًا لاستخدام الإعداد الافتراضي للنموذج.',
   'settings.apiHint': 'يُحفظ محليًا على هذا الجهاز.',
+  'settings.bedrockHint': 'يُحفظ مفتاح Bedrock محليًا. لاستخدام IAM، اترك الحقل فارغًا واضبط OD_BEDROCK_IAM=1 في الخدمة المحلية.',
   'settings.skipForNow': 'تخطي الآن',
   'settings.getStarted': 'ابدأ الآن',
   'settings.envConfigure': 'النماذج ومقدمو الخدمات',

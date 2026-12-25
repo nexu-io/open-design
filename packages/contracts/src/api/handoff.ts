@@ -25,6 +25,8 @@ export const HANDOFF_SCHEMA_VERSION = 2;
  * / self-hosted-proxy users still can.
  */
 export interface HandoffRequest {
+  /** Defaults to Anthropic for existing handoff clients. */
+  protocol?: 'anthropic' | 'bedrock';
   /**
    * The conversation to resume. Required: handoff synthesizes from a
    * single conversation's transcript, not every conversation in the

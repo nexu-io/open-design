@@ -14567,6 +14567,7 @@ export async function startServer({
         agentOptions,
         {
           cwd: effectiveCwd,
+          byokProtocol: byokProvider?.protocol,
           hasPriorAssistantTurn,
           agentLogFilePath,
           promptFilePath: promptFile?.path,
@@ -15192,6 +15193,7 @@ export async function startServer({
     noteAgentActivity();
 
     let child;
+    let closeBedrockRelay: (() => void) | undefined;
     let acpSession = null;
     let writePromptToChildStdin = false;
     let promptDeliveredAtSpawn = false;
@@ -15297,6 +15299,13 @@ export async function startServer({
           ? { OD_TASK_INPUT_DIR: odNextTaskInputSnapshot.projectionDir }
           : {}),
       }, agentLaunch);
+      if (byokOpenCodeProvider?.startBedrock) {
+        closeBedrockRelay = await byokOpenCodeProvider.startBedrock();
+        for (const key of Object.keys(env)) {
+          if (key.startsWith('AWS_') || key === 'OD_BEDROCK_IAM') delete env[key];
+        }
+        Object.assign(env, byokOpenCodeProvider.env);
+      }
       // Build permissions after configured env expansion and launch overrides,
       // so the granted temp root matches the environment the child receives.
       if (isOpenCodeContent || isMiMoContent) {
@@ -15338,6 +15347,7 @@ export async function startServer({
             env[isMiMoContent ? 'MIMOCODE_CONFIG_CONTENT' : 'OPENCODE_CONFIG_CONTENT'] = opencodeConfigContent;
           }
         } catch (err) {
+          if (closeBedrockRelay) throw err;
           console.warn(
             '[mcp-config] failed to build OPENCODE_CONFIG_CONTENT:',
             err && err.message ? err.message : err,
@@ -15373,6 +15383,7 @@ export async function startServer({
       // Version detection and plugin staging above can yield while a cancel
       // request arrives. Never spawn a child after that cancellation.
       if (!launchActorMatches || run.cancelRequested || design.runs.isTerminal(run.status)) {
+        closeBedrockRelay?.();
         cleanupPromptFile();
         revokeToolToken('child_exit');
         unregisterChatAgentEventSink();
@@ -15412,6 +15423,7 @@ export async function startServer({
         runId: run.id,
       });
       child = spawnedAgent.child;
+      if (closeBedrockRelay) child.once('close', closeBedrockRelay);
       promptDeliveredAtSpawn = spawnedAgent.promptDeliveredAtSpawn;
       lifecycle.mark('process_spawned');
       run.child = child;
@@ -15500,6 +15512,7 @@ export async function startServer({
         writePromptToChildStdin = def.promptViaStdin === true && !promptDeliveredAtSpawn;
       }
     } catch (err) {
+      closeBedrockRelay?.();
       cleanupPromptFile();
       revokeToolToken('child_exit');
       unregisterChatAgentEventSink();

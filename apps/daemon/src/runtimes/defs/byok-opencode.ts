@@ -1,4 +1,5 @@
 import { opencodeByokModelId } from '../byok-opencode.js';
+import { agentCapabilities } from '../capabilities.js';
 import {
   OPENCODE_PERMISSION_CAPABILITY,
   appendOpenCodePermissionBypass,
@@ -13,10 +14,21 @@ export const byokOpenCodeAgentDef = {
   fallbackBins: ['opencode'],
   versionArgs: ['--version'],
   ...OPENCODE_PERMISSION_CAPABILITY,
+  capabilityFlags: {
+    ...OPENCODE_PERMISSION_CAPABILITY.capabilityFlags,
+    '--standalone': 'standalone',
+    '--file': 'attachFile',
+  },
   fallbackModels: [DEFAULT_MODEL_OPTION],
-  buildArgs: (_prompt, _imagePaths, _extra, options = {}, runtimeContext = {}) => {
+  buildArgs: (_prompt, imagePaths, _extra, options = {}, runtimeContext = {}) => {
     const args = ['run', '--format', 'json'];
-    if (typeof runtimeContext.cwd === 'string' && runtimeContext.cwd.length > 0) {
+    const bedrock = runtimeContext.byokProtocol === 'bedrock';
+    const capabilities = agentCapabilities.get('byok-opencode');
+    if (bedrock && capabilities?.standalone) {
+      // A shared background server cannot inherit the run's relay token.
+      // OpenCode 2 uses the child's cwd and rejects the older --dir flag.
+      args.push('--standalone');
+    } else if (typeof runtimeContext.cwd === 'string' && runtimeContext.cwd.length > 0) {
       // OpenCode promotes nested directories to the enclosing Git worktree
       // unless its own directory flag is explicit. Managed OpenDesign
       // projects live under the development repository in local runs, so
@@ -25,6 +37,9 @@ export const byokOpenCodeAgentDef = {
       args.push('--dir', runtimeContext.cwd);
     }
     appendOpenCodePermissionBypass(args, 'byok-opencode');
+    if (bedrock && capabilities?.attachFile) {
+      for (const image of imagePaths) args.push('--file', image);
+    }
     const model = opencodeByokModelId(options.model);
     if (model) args.push('-m', model);
     return args;

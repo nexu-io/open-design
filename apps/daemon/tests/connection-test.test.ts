@@ -834,8 +834,10 @@ describe('POST /api/test/connection provider mode', () => {
     );
   });
 
-  it('returns static AWS Bedrock model seeds without calling upstream fetch', async () => {
-    const fetchMock = passThroughOrUpstream(() => jsonResponse({ error: 'unexpected upstream call' }, { status: 500 }));
+  it('discovers the selected AWS Region’s Bedrock models and inference profiles', async () => {
+    const fetchMock = passThroughOrUpstream(input => String(input).includes('/foundation-models')
+      ? jsonResponse({ modelSummaries: [{ modelId: 'amazon.nova-lite-v1:0' }] })
+      : jsonResponse({ inferenceProfileSummaries: [{ inferenceProfileId: 'us.amazon.nova-lite-v1:0' }] }));
     vi.stubGlobal('fetch', fetchMock);
 
     const res = await realFetch(`${baseUrl}/api/provider/models`, {
@@ -844,30 +846,19 @@ describe('POST /api/test/connection provider mode', () => {
       body: JSON.stringify({
         protocol: 'bedrock',
         baseUrl: 'https://bedrock-runtime.us-east-1.amazonaws.com',
-        apiKey: '',
+        apiKey: 'fixture-key',
       }),
     });
-    const body = (await res.json()) as Record<string, unknown>;
     expect(res.status).toBe(200);
-    expect(body).toMatchObject({
-      ok: true,
-      kind: 'success',
-    });
-    expect(body.models).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          id: 'anthropic.claude-3-5-sonnet-20241022-v2:0',
-        }),
+    expect(await res.json()).toMatchObject({
+      ok: true, kind: 'success',
+      models: expect.arrayContaining([
+        expect.objectContaining({ id: 'invoke/amazon.nova-lite-v1:0' }),
+        expect.objectContaining({ id: 'converse/us.amazon.nova-lite-v1:0' }),
       ]),
-    );
-    expect(
-      fetchMock.mock.calls.some(
-        ([input]) => !String(input).startsWith(baseUrl),
-      ),
-    ).toBe(false);
+    });
   });
-
-  it('rejects malformed AWS Bedrock model-list URLs before static seeds', async () => {
+  it('rejects malformed AWS Bedrock URLs before model discovery', async () => {
     const fetchMock = passThroughOrUpstream(() => jsonResponse({ error: 'unexpected upstream call' }, { status: 500 }));
     vi.stubGlobal('fetch', fetchMock);
 
@@ -893,7 +884,7 @@ describe('POST /api/test/connection provider mode', () => {
     ).toBe(false);
   });
 
-  it('rejects forbidden AWS Bedrock model-list URLs before static seeds', async () => {
+  it('rejects forbidden AWS Bedrock URLs before model discovery', async () => {
     const fetchMock = passThroughOrUpstream(() => jsonResponse({ error: 'unexpected upstream call' }, { status: 500 }));
     vi.stubGlobal('fetch', fetchMock);
 
@@ -1016,36 +1007,26 @@ describe('POST /api/test/connection provider mode', () => {
     );
   });
 
-  it('reports AWS Bedrock connection tests as unsupported without calling upstream fetch', async () => {
-    const fetchMock = passThroughOrUpstream(() => jsonResponse({ error: 'unexpected upstream call' }, { status: 500 }));
+  it('tests Bedrock with the selected Mantle API and keeps keys out of the result', async () => {
+    const fetchMock = passThroughOrUpstream(() => jsonResponse({
+      status: 'completed', output: [{ type: 'message', content: [{ text: 'ok' }] }],
+    }));
     vi.stubGlobal('fetch', fetchMock);
-
     const res = await realFetch(`${baseUrl}/api/test/connection`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        mode: 'provider',
-        protocol: 'bedrock',
-        baseUrl: 'https://bedrock-runtime.us-east-1.amazonaws.com',
-        apiKey: '',
-        model: 'anthropic.claude-3-5-sonnet-20241022-v2:0',
+        mode: 'provider', protocol: 'bedrock',
+        baseUrl: 'https://bedrock-mantle.us-east-1.api.aws',
+        apiKey: 'fixture-key', model: 'responses/openai.gpt-oss-20b',
       }),
     });
-    const body = (await res.json()) as Record<string, unknown>;
-    expect(res.status).toBe(200);
-    expect(body).toMatchObject({
-      ok: false,
-      kind: 'unknown',
-      model: 'anthropic.claude-3-5-sonnet-20241022-v2:0',
-    });
-    expect(String(body.detail)).toContain('AWS Bedrock BYOK requires AWS credential signing');
-    expect(
-      fetchMock.mock.calls.some(
-        ([input]) => !String(input).startsWith(baseUrl),
-      ),
-    ).toBe(false);
+    const body = await res.json();
+    expect(body).toMatchObject({ ok: true, kind: 'success', model: 'responses/openai.gpt-oss-20b' });
+    expect(JSON.stringify(body)).not.toContain('fixture-key');
+    expect(fetchMock).toHaveBeenCalledWith('https://bedrock-mantle.us-east-1.api.aws/v1/responses',
+      expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer fixture-key' }) }));
   });
-
   it('maps a 404 to not_found_model', async () => {
     vi.stubGlobal(
       'fetch',
