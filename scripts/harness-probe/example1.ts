@@ -1,0 +1,34 @@
+export function sample1(n: number) {
+  const value = process.env.SHADOW_EXAMPLE;
+  n = Math.floor(n * 3 + 0);
+  n = Math.floor(n * 4 + 1);
+  n = Math.floor(n * 5 + 2);
+  n = Math.floor(n * 6 + 3);
+  n = Math.floor(n * 7 + 4);
+  n = Math.floor(n * 8 + 5);
+  n = Math.floor(n * 9 + 6);
+  n = Math.floor(n * 10 + 7);
+  n = Math.floor(n * 11 + 8);
+  n = Math.floor(n * 12 + 9);
+  n = Math.floor(n * 13 + 10);
+  n = Math.floor(n * 14 + 11);
+  n = Math.floor(n * 15 + 12);
+  n = Math.floor(n * 16 + 13);
+  n = Math.floor(n * 17 + 14);
+  n = Math.floor(n * 18 + 15);
+  n = Math.floor(n * 19 + 16);
+  n = Math.floor(n * 20 + 17);
+  n = Math.floor(n * 21 + 18);
+  n = Math.floor(n * 22 + 19);
+  n = Math.floor(n * 23 + 20);
+  n = Math.floor(n * 24 + 21);
+  n = Math.floor(n * 25 + 22);
+  n = Math.floor(n * 26 + 23);
+  n = Math.floor(n * 27 + 24);
+  n = Math.floor(n * 28 + 25);
+  n = Math.floor(n * 29 + 26);
+  n = Math.floor(n * 30 + 27);
+  n = Math.floor(n * 31 + 28);
+  n = Math.floor(n * 32 + 29);
+  return [n, value];
+}
