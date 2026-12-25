@@ -32,7 +32,11 @@ app.whenReady().then(async () => {
     await delay(80);
   }
   const before = preferencesMenu(win, false, false, TelemetryGate.desktop(root, true, "1.0.0", false, "opendesign-unified", false, () => true)).submenu;
-  assert.equal(before.items.length, 3);
+  assert.equal(before.items.some(item => item.label === "Share crash and stability reports"), false);
+  assert.deepEqual(before.items.slice(3).map(item => item.type === "separator" ? "-" : item.label), [
+    "-", "Desktop language (after restart)", "Download location",
+    "Automatically check for updates at startup", "Confirm before quitting",
+  ]);
   await capture(before, "no-destination");
   const menu = preferencesMenu(win, false, false, reports).submenu;
   const item = menu.items[3];
