@@ -1,3 +1,4 @@
+import { needsPreviewWarning } from "@open-design/desktop-core";
 import type { BrowserWindow } from "electron";
 import type { DesktopShellRuntime } from "./main.js";
 import { confirmLeave, isCloseProbe } from "./close.js";
@@ -30,12 +31,11 @@ export function cancelUpdateRestart(runtime: DesktopShellRuntime): void {
 }
 
 // Chromium exposes the effective origin even when a sandboxed preview
-// does not respond. Opaque origins serialize as "null".
-export function hasPreview(runtime: DesktopShellRuntime): boolean {
+// does not respond. No script has to run inside the preview.
+export function hasUnreadablePreview(runtime: DesktopShellRuntime): boolean {
   for (const { win } of editors.get(runtime) ?? []) {
     const main = win.webContents.mainFrame;
-    if (main.framesInSubtree.some(frame => frame !== main &&
-        (frame.origin === "null" || frame.origin !== main.origin))) return true;
+    if (main.framesInSubtree.some(frame => frame !== main && needsPreviewWarning(main.origin, frame.origin))) return true;
   }
   return false;
 }
