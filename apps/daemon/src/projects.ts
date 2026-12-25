@@ -150,10 +150,26 @@ export async function listFiles(projectsRoot, projectId, opts = {}) {
   const metadata = opts?.metadata;
   const dir = resolveProjectDir(projectsRoot, projectId, metadata);
   const out = [];
+  // Optional subdirectory filter: rootRel is a '/'-separated path relative
+  // to the project root; when set, only files under that directory are
+  // collected (used by GET /api/projects/:id/files?path=...).
+  const rootRelOpt = typeof opts?.rootRel === 'string' ? opts.rootRel.trim() : '';
+  let rootDir = dir;
+  let rootRelPath = '';
+  if (rootRelOpt) {
+    const parts = rootRelOpt.split('/').filter((p) => p.length > 0 && p !== '.');
+    if (parts.some((p) => p === '..')) {
+      throw new Error('rootRel must not contain .. segments');
+    }
+    rootRelPath = parts.join('/');
+    if (rootRelPath) {
+      rootDir = path.join(dir, ...parts);
+    }
+  }
   // Skip generated dependency/build trees for all project roots. Standard OD
   // projects can contain framework installs too; surfacing package HTML like
   // node_modules/tslib/*.html as artifacts produces blank previews.
-  await collectFiles(dir, '', out, isIgnoredProjectDirName, dir);
+  await collectFiles(rootDir, rootRelPath, out, isIgnoredProjectDirName, dir);
   // Newest first — matches the visual order users expect after generating.
   out.sort((a, b) => b.mtime - a.mtime);
   const since = Number(opts.since);

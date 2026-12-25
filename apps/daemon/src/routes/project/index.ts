@@ -6677,6 +6677,8 @@ export function registerProjectFileRoutes(app: Express, ctx: RegisterProjectFile
   app.get('/api/projects/:id/files', async (req, res) => {
     try {
       const since = Number(req.query?.since);
+      const pathQuery = typeof req.query?.path === 'string' ? req.query.path : null;
+      const pathFilter = pathQuery && pathQuery.trim() ? pathQuery.trim().replace(/^\/+/, '') : null;
       const project = getProject(db, req.params.id);
       if (!project) {
         return sendApiError(res, 404, 'PROJECT_NOT_FOUND', 'project not found');
@@ -6685,9 +6687,27 @@ export function registerProjectFileRoutes(app: Express, ctx: RegisterProjectFile
       if (project?.metadata?.teamMirrorRevokedAt) {
         return sendApiError(res, 404, 'PROJECT_NOT_FOUND', 'not found');
       }
+      // Optional ?path=<dir> filter: list only files under that directory
+      // of the project's filesystem root (limits huge worktree scans).
+      let rootRel = null;
+      if (pathFilter) {
+        const projectDir = resolveProjectDir(PROJECTS_DIR, req.params.id, project.metadata);
+        const target = path.resolve(projectDir, pathFilter);
+        if (target !== projectDir && !target.startsWith(projectDir + path.sep)) {
+          return sendApiError(res, 400, 'BAD_REQUEST', 'path must be inside the project directory');
+        }
+        const rel = path.relative(projectDir, target);
+        if (rel.startsWith('..') || path.isAbsolute(rel)) {
+          return sendApiError(res, 400, 'BAD_REQUEST', 'path must be inside the project directory');
+        }
+        if (rel) {
+          rootRel = rel.split(path.sep).join('/');
+        }
+      }
       const files = await listFiles(PROJECTS_DIR, req.params.id, {
         since: Number.isFinite(since) ? since : undefined,
         metadata: project?.metadata,
+        rootRel: rootRel || undefined,
       });
       // The directory is mutated outside HTTP by agent CLIs and filesystem
       // tools. A cached 200 can therefore outlive a completed Write even when
