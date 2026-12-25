@@ -497,6 +497,7 @@ test('signed builds show the Beta notice only in About', t => {
   mkdirSync(app, { recursive: true });
   const file = join(app, 'internal.mjs');
   cpSync(new URL('../internal/internal.mjs', import.meta.url), file);
+  writeFileSync(join(app, 'package.json'), JSON.stringify({ version: '1.0.0-beta.2' }));
   execFileSync(process.execPath, [join(import.meta.dirname, 'label.mjs')], { cwd });
   const entry = readFileSync(file, 'utf8');
   assert.ok(entry.includes("const notice = '测试版 · Beta';"));

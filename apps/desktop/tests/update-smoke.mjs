@@ -34,7 +34,7 @@ const draft = { draftId: "editor", revision: 1, payloadJson: '"saved text"', upd
 app.whenReady().then(async () => {
   if (process.argv.includes("--fail-before-window") || process.argv.includes("--safe-mode")) {
     const startup = armStartup(root, next);
-    const runtime = bootstrapDesktopShell(root, undefined, { startup, route: assert.fail });
+    const runtime = bootstrapDesktopShell(root, undefined, { startup });
     assert.equal(process.argv.at(-1), "--safe-mode");
     assert.equal(runtime.getState().boot.safeModeActive, true);
     assert.equal(startup.crashes, 3);

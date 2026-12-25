@@ -103,6 +103,16 @@ function Confirm-Files($dir, $digest) {
     if (!$count -or $count -ne @($expected.PSObject.Properties).Count) { throw 'Unexpected payload' }
 }
 
+# A newer Setup can finish an older installation or removal. Use the
+# verified transaction version for the receipt and registration checks,
+# without changing the incoming package identity for a subsequent upgrade.
+function Set-InstalledActivation($state, [bool]$remove) {
+    if ($identity.appId -cne $id -or $identity.internalName -cne $name) { return }
+    $identity = $identity.PSObject.Copy()
+    $identity.version = $state.version
+    Set-BetaActivation $remove
+}
+
 function Complete-Install($state) {
     $incoming = Get-Incoming $state
     if (Test-Path -LiteralPath $incoming) {
@@ -116,6 +126,7 @@ function Complete-Install($state) {
     Register-Beta $state.version $state.digest
     Set-Phase 'verified'
     [IO.File]::Delete($journal)
+    Set-InstalledActivation $state $false
 }
 
 function Install-Beta($state) {
@@ -143,6 +154,8 @@ function Install-Beta($state) {
         $state.before = $record.DisplayVersion
         $state.oldHash = $record.Inventory
         Upgrade-Beta $state $incoming
+        # A failed or interrupted switch must leave the previous handler intact.
+        Set-InstalledActivation $state $false
     } else {
         Save-Intent $state 'prepared'
         Set-Phase 'prepared'
@@ -201,6 +214,7 @@ function Complete-Removal($state) {
             $expected = if ($file -eq $receipt) { $state.digest } else { $state.uninstaller }
             if ((Test-Path -LiteralPath $file) -and (Get-Digest $file) -ine $expected) { throw 'Changed metadata' }
         }
+        Set-InstalledActivation $state $true
         Unregister-Beta $state.version $state.digest
         Set-Phase 'unregistered'
         [IO.File]::Delete($receipt)

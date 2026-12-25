@@ -64,6 +64,7 @@ test('real extraction, registration collision, retry and manifest-only uninstall
     $links = @('collision.lnk')
     $key = 'fixture-key'
     function Register-Beta {}
+    function Set-BetaActivation {}
     function Unregister-Beta {}
     ${functions}
     New-Item collision.lnk | Out-Null

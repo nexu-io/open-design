@@ -214,3 +214,13 @@ export function parseExternalDeepLink(
     disposition: requiresConfirmation ? "confirm-ui" : "focus-and-route",
   };
 }
+
+// Compare the original bytes before URL normalization can hide an extra action.
+export function activationRequest(args: readonly string[], scheme: string): "plain" | "open" | "reject" {
+  if (!args.length) return "plain";
+  if (scheme !== "opendesign-next" && scheme !== "opendesign-next-test") return "reject";
+  const values = args[0] === "--" ? args.slice(1) : args;
+  if (values.length !== 1) return "reject";
+  const expected = scheme + "://open";
+  return values[0] === expected || values[0] === expected + "/" ? "open" : "reject";
+}

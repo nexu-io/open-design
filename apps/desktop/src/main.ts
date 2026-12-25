@@ -34,7 +34,7 @@ export function loadDistributionManifest(): DistributionManifest {
 
 export function bootstrapDesktopShell(
   dataRootDir: string, lookupBinding?: LookupBinding,
-  gui?: { reports?: HealthReports | undefined; startup: ReturnType<typeof armStartup>; route: (url: string) => void },
+  gui?: { reports?: HealthReports | undefined; startup: ReturnType<typeof armStartup> },
 ): DesktopShellRuntime {
   const manifest = loadDistributionManifest();
   const appScope = new DisposableScope("app", manifest.distributionId);
@@ -56,7 +56,6 @@ export function bootstrapDesktopShell(
       state = next;
       for (const effect of effects) {
         if (effect.type === "CLEAR_BOOT_SENTINEL") gui?.startup.clear();
-        if (effect.type === "ROUTE_DEEPLINK") gui?.route(effect.url);
       }
       resumeBindingRecovery(runtime, deferredCompletion, lookupBinding);
       return effects;

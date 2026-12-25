@@ -111,3 +111,64 @@ function Unregister-Beta($version, $digest) {
         if (!$record.ValueCount -and !$record.SubKeyCount) { Remove-Item -LiteralPath $key }
     }
 }
+
+# Optional, per-user activation. Setup already validated the installed receipt.
+# Never set a system default or edit a UserChoice, even on uninstall.
+function Set-BetaActivation([bool]$remove) {
+    if ($identity.fixture -or $identity.version -cnotmatch '^1\.0\.0-beta\.([3-9]|[1-9][0-9]+)$' -or
+        $id -cne 'io.open-design.desktop.next.test' -or $name -cne 'OpenDesign Next Test') { return }
+    $scheme = 'opendesign-next'
+    $base = "HKCU:\Software\Classes\$scheme"
+    $choice = "HKCU:\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\$scheme\UserChoice"
+    $paths = @($base, "$base\shell", "$base\shell\open", "$base\shell\open\command")
+    $command = '"' + $exe + '" -- "%1"'
+    $owner = "$id|$exe"
+    $created = @()
+    try {
+        $record = Get-ItemProperty -LiteralPath $key -ErrorAction Stop
+        if ($record.InstallLocation -ine $root -or $record.DisplayVersion -cne $identity.version -or
+            $record.Inventory -ine (Get-Digest $receipt)) { return }
+        if (!$remove) {
+            foreach ($location in @($choice, $base, "Registry::HKEY_CLASSES_ROOT\$scheme", "HKLM:\Software\Classes\$scheme")) {
+                if (Test-Path -LiteralPath $location -ErrorAction Stop) { return }
+            }
+            # Create exclusively. Never force an existing value or key.
+            foreach ($path in $paths) {
+                New-Item -Path $path -ErrorAction Stop | Out-Null
+                $created += $path
+            }
+            New-ItemProperty -LiteralPath $base -Name 'OpenDesignOwner' -Value $owner -PropertyType String -ErrorAction Stop | Out-Null
+            New-ItemProperty -LiteralPath $paths[3] -Name '(default)' -Value $command -PropertyType String -ErrorAction Stop | Out-Null
+            New-ItemProperty -LiteralPath $base -Name 'URL Protocol' -Value '' -PropertyType String -ErrorAction Stop | Out-Null
+            return
+        }
+        if (!(Test-Path -LiteralPath $base)) { return }
+        $created = $paths
+    } catch {
+        # A foreign association or an unavailable registry must not fail Setup.
+        if (!$created.Count) { return }
+    }
+    try {
+        $parent = Get-Item -LiteralPath $base -ErrorAction Stop
+        $owns = $parent.GetValue('OpenDesignOwner') -ceq $owner
+        if ($remove -and !$owns) { return }
+        if ($created.Count -eq 4) {
+            $leaf = Get-Item -LiteralPath $paths[3] -ErrorAction Stop
+            $value = $leaf.GetValue('')
+            if ($remove -and ($value -cne $command -or $parent.GetValue('URL Protocol') -cne '')) { return }
+            if ($null -ne $value -and $value -cne $command) { return }
+            if ($owns -and $parent.GetValue('URL Protocol') -ceq '') {
+                Remove-ItemProperty -LiteralPath $base -Name 'URL Protocol' -ErrorAction Stop
+            }
+            if ($owns -and $value -ceq $command) {
+                Remove-ItemProperty -LiteralPath $paths[3] -Name '(default)' -ErrorAction Stop
+            }
+        }
+        if ($owns) { Remove-ItemProperty -LiteralPath $base -Name 'OpenDesignOwner' -ErrorAction Stop }
+        for ($i = $created.Count - 1; $i -ge 0; $i--) {
+            $item = Get-Item -LiteralPath $created[$i] -ErrorAction Stop
+            if ($item.ValueCount -or $item.SubKeyCount) { break }
+            Remove-Item -LiteralPath $created[$i] -ErrorAction Stop
+        }
+    } catch { return }
+}

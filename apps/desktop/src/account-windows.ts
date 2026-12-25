@@ -210,8 +210,6 @@ export async function openAccountWindows(
   }
 
   const profile = profileFor(initial.active ? deriveAccountKey(initial.active) : null);
-  // Binding the first window dispatches cold links. Let the kernel defer them
-  // until the returning account has hydrated.
   const effects = initial.active ? start(initial.active) : [];
   const first = create(profile);
   first.win.show();
