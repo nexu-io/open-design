@@ -1,3 +1,5 @@
+import hints from "./i18n/recovery.json" with { type: "json" };
+import { attachStudioRecovery, retryTarget, clearStudioRecovery, studioCause, type Cause } from "./studio-recovery.js";
 import { displayName } from "./next-identity.js";
 import { fileURLToPath } from "node:url";
 import { browserTarget, matchesClick, type LinkClick } from "./external-link.js";
@@ -41,11 +43,11 @@ function t(zh: boolean, en: string, cn: string): string {
   return zh ? cn : en;
 }
 
-export function recoveryPage(zh: boolean, safe = false, expired = false): string {
+export function recoveryPage(zh: boolean, safe = false, expired = false, cause: Cause = "network"): string {
   const title = expired ? t(zh, "Your session has expired. Please sign in again.", "登录已过期，请重新登录")
     : safe ? t(zh,"Safe mode","安全模式") : t(zh,"Studio is unavailable","暂时无法打开 Studio");
   const action = expired ? t(zh, "Sign in again", "重新登录")
-    : safe ? t(zh,"Open Studio","打开 Studio") : t(zh,"Try again","重试");
+    : safe || cause === "denied" ? t(zh,"Open Studio","打开 Studio") : t(zh,"Try again","重试");
   return "data:text/html;charset=utf-8," + encodeURIComponent(`<!doctype html>
 <html lang="${zh ? "zh" : "en"}"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
@@ -56,7 +58,7 @@ p{line-height:1.6;color:#576171;margin:0 0 28px}a{display:inline-block;backgroun
 </style><main><b>${displayName}</b><h1>${title}</h1>
 <p>${expired ? t(zh, "Continue in your browser.", "请在系统浏览器中完成登录。") : safe ? t(zh,
   "Three startups failed. Hardware acceleration is off. Open Studio here or restart to try normal mode. Export diagnostics from the menu if the problem returns.",
-  "连续三次启动失败，已关闭硬件加速。可在此打开 Studio，或重启恢复正常模式。若再次失败，请从菜单导出诊断信息。") : t(zh,"Check your connection and try again. Your local data is still on this device.","请检查网络连接后重试。本地数据仍保留在这台设备上。")}</p>
+  "连续三次启动失败，已关闭硬件加速。可在此打开 Studio，或重启恢复正常模式。若再次失败，请从菜单导出诊断信息。") : cause === "network" ? t(zh,"Check your connection and try again. Your local data is still on this device.","请检查网络连接后重试。本地数据仍保留在这台设备上。") : hints[cause][zh ? 0 : 1]}</p>
 <a href="${expired ? studio + "auth/login" : studio}">${action}</a></main></html>`);
 }
 
@@ -90,7 +92,7 @@ export function resumeExpiredStudio(view: WebContents): void {
 }
 
 export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void, safe = false, reports?: HealthReports,
-  launch?: HealthReports): () => void {
+  launch?: HealthReports, ready = () => true): () => void {
   const view = win.webContents;
   const recovery = recoveryPage(zh);
   const expired = recoveryPage(zh, false, true);
@@ -109,22 +111,29 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     try { view.session.flushStorageData(); }
     catch { console.warn("Studio storage flush unavailable during offline recovery."); }
   }
+  const failed = attachStudioRecovery(win, ready, load);
+  function destinationFor(raw: string): string {
+    const url = URL.parse(raw);
+    const project = url && raw.startsWith(studio) && isStudioSite(raw) &&
+      /^\/studio\/((?:editor|project)\/[A-Za-z0-9_-]{1,128})\/?$/.exec(url.pathname);
+    return project ? studio + project[1] : studio;
+  }
   function remember(page: string, url: string): void {
-    // Keep only an allowlisted project path, never a query, fragment or arbitrary return URL.
-    const project = url.startsWith(studio) && isStudioSite(url)
-      ? /^\/studio\/((?:editor|project)\/[A-Za-z0-9_-]{1,128})\/?$/.exec(new URL(url).pathname) : null;
-    const destination = project ? studio + project[1] : studio;
+    const destination = destinationFor(url);
     expiredViews.set(view, () => {
       if (view.isDestroyed() || view.getURL() !== page || view.isLoadingMainFrame()) return;
       expiredViews.delete(view);
       load(destination);
     });
   }
-  function recover(url?: string): void {
-    if (view.isDestroyed() || view.getURL() === recovery) return;
-    remember(recovery, url ?? view.getURL());
+  function recover(url = view.getURL(), code = 0): void {
+    if (view.isDestroyed()) return;
+    const page = recoveryPage(zh, false, false, studioCause(code));
+    if (view.getURL() === page && !code) return;
+    if (studioCause(code) === "network") remember(page, url);
+    failed.remember(page, code === 403 ? studio : destinationFor(url), code);
     checkpoint();
-    load(recovery);
+    load(page);
   }
   function isLogin(raw: string): boolean {
     const url = URL.parse(raw);
@@ -158,6 +167,15 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     await openInBrowser(view, raw, zh);
   }
   view.on("will-navigate", e => {
+    const target = e.url === studio && retryTarget(view);
+    if (target) {
+      e.preventDefault();
+      if (ready() && !view.isLoadingMainFrame()) {
+        clearStudioRecovery(view);
+        load(target);
+      }
+      return;
+    }
     if (!isStudioSite(e.url)) e.preventDefault();
     if (isLogin(e.url)) login();
     else if (e.isMainFrame && e.initiator === view.mainFrame) void openClicked(e.url);
@@ -174,28 +192,29 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     return { action: "deny" };
   });
   let initial = true;
-  function loadFailed(url: string): void {
+  function loadFailed(url: string, code: number): void {
     if (initial) {
       reports?.record("studio.load");
       launch?.record("failed");
     }
     initial = false;
-    recover(url);
+    recover(url, code);
   }
   view.on("did-fail-load", (_, code, _description, url, main) => {
-    if (main && code !== -3 && isStudioSite(url)) loadFailed(url);
-    else if (main && code !== -3 && url !== recovery) recover(url);
+    if (main && code !== -3 && isStudioSite(url)) loadFailed(url, code);
+    else if (main && code !== -3 && url !== recovery) recover();
   });
   view.on("did-navigate", (_, url, status) => {
     if (url !== expired && url !== recovery) expiredViews.delete(view);
     if (status !== 401 || !url.startsWith(studio) || !isStudioSite(url)) {
-      if (status >= 400 && isStudioSite(url)) loadFailed(url);
+      if (status >= 400 && isStudioSite(url)) loadFailed(url, status);
       else initial = false;
       return;
     }
     if (initial) reports?.record("studio.load");
     initial = false;
 
+    // Keep only the canonical deep-link path, never a query, fragment or arbitrary return URL.
     remember(expired, url);
     checkpoint();
     load(expired);
@@ -210,6 +229,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     if (net.isOnline()) {
       notified = false;
       offline?.close();
+      failed.retry();
     } else if (!notified && !offline && !view.isDestroyed() && isStudioSite(view.getURL()) && !view.isLoading()) {
       checkpoint();
       notified = true;
@@ -233,6 +253,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   win.once("closed", () => { clearInterval(check); offline?.destroy(); });
   let firstOpen = launch;
   return () => {
+    clearStudioRecovery(view);
     const first = firstOpen;
     firstOpen = undefined;
     load(safe ? recoveryPage(zh, true) : studio, first);
