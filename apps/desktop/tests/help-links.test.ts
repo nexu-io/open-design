@@ -27,9 +27,9 @@ it("opens only fixed Help links and keeps browser failures and invite parameters
       menu.find(entry => entry.label === label).click();
     }
     await tick();
-    assert.deepEqual(opened.splice(0).map(url => url.origin + (url.hostname === "github.com" ? url.pathname : "")), [
+    assert.deepEqual(opened.splice(0).map(url => url.hostname === "applink.feishu.cn" ? url.origin : url.href), [
       "https://github.com/nexu-io/open-design/releases", "https://github.com/nexu-io/open-design/issues/new",
-      "https://applink.feishu.cn", "https://discord.gg",
+      "https://applink.feishu.cn", "https://discord.com/invite/M7NnHS9gNa",
     ]);
     assert.deepEqual(errors.splice(0), Array(4).fill(zh ? "无法打开默认浏览器。" : "Could not open the default browser."));
   }

@@ -10,7 +10,7 @@ const destinations = {
   releases: "https://github.com/nexu-io/open-design/releases",
   feedback: "https://github.com/nexu-io/open-design/issues/new",
   feishu: "https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=693u7bdb-f9f2-42b3-8622-03c0ce94e9c2",
-  discord: "https://discord.gg/xA4SM3xN6z",
+  discord: "https://discord.com/invite/M7NnHS9gNa",
 } as const;
 
 export function supportMenu(win: BrowserWindow, zh: boolean, runtime: DesktopShellRuntime): MenuItemConstructorOptions[] {
