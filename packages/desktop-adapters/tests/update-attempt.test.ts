@@ -6,7 +6,14 @@ import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
-import { prepareUpdate, readUpdateAttempt } from "../dist/index.js";
+import { prepareUpdate, readUpdateAttempt, UpdateInstallFailure } from "../dist/index.js";
+
+async function reportFailure(install: Promise<void>) {
+  const failure = await install.catch(error => error);
+  assert.ok(failure instanceof UpdateInstallFailure);
+  assert.match(failure.cause.message, /spawn failed/);
+  await failure.acknowledge();
+}
 
 it("records only confirmed Windows handoffs and consumes each detached attempt once", async t => {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), "handoff-")));
@@ -44,7 +51,7 @@ it("records only confirmed Windows handoffs and consumes each detached attempt o
   assert.equal(launches, 0);
   rmSync(record, { recursive: true });
   fail = true;
-  await assert.rejects((await prepare()).install(), /spawn failed/);
+  await reportFailure((await prepare()).install());
   assert.equal(readUpdateAttempt(root), undefined);
   fail = false;
   for (let i = 0; i < 2; i++) {
@@ -74,12 +81,27 @@ it("does not repeat a rejected helper launch after real read-only cleanup failur
   const path = join(root, "update-recovery.json");
   t.after(() => rmSync(root, { recursive: true, force: true }));
   try {
-    await assert.rejects(handOffUpdate(root, "1.0.0-beta.9", "1.0.0-beta.10", "win32", async () => {
+    await reportFailure(handOffUpdate(root, "1.0.0-beta.9", "1.0.0-beta.10", "win32", async () => {
       chmodSync(root, 0o500);
       assert.throws(() => unlinkSync(path), { code: "EACCES" });
       throw Error("spawn failed");
-    }), /spawn failed/);
+    }));
     assert.ok(existsSync(path));
   } finally { chmodSync(root, 0o700); }
   assert.equal(readUpdateAttempt(root), undefined, "already reported at quit");
+});
+
+it("a delayed acknowledgement cannot consume another handoff to the same version", async t => {
+  const { handOffUpdate } = await import("../dist/updater/recovery.js");
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "update-race-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const handoff = () => handOffUpdate(root, "1.0.0-beta.9", "1.0.0-beta.10", "win32", async () => {});
+  await handoff();
+  const first = readUpdateAttempt(root)!;
+  await handoff();
+  await first.acknowledge();
+  const second = readUpdateAttempt(root)!;
+  assert.equal(second.next, "1.0.0-beta.10");
+  await second.acknowledge();
+  assert.equal(readUpdateAttempt(root), undefined);
 });

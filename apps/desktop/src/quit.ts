@@ -1,6 +1,6 @@
 import { canRestartForUpdate } from "@open-design/desktop-core";
 import { connectingAgent } from "./agent-connect.js";
-import { drainUpdates } from "./updater.js";
+import { drainUpdates, reportInstallFailure } from "./updater.js";
 import { guardClose } from "./close.js";
 import { completeStage, flushDeadline, flushStore } from "./shutdown.js";
 import { app, dialog, powerMonitor, type BrowserWindow, type UtilityProcess } from "electron";
@@ -225,7 +225,7 @@ export function attachQuit(
       .some(effect => effect.type === "QUIT_AND_INSTALL" && effect.installUpdate && effect.attempt === attempt);
     runtime.appScope.dispose("shell_shutdown");
     const terminated = getState().quit.phase === "Terminated";
-    let installFailed = false;
+    let installFailure: { error: unknown } | undefined;
     const restart = intent === "restart" && !install && interactive && !discard;
     if (ok && terminated && !fast && install && typeof intent === "object") {
       const update = intent;
@@ -235,9 +235,9 @@ export function attachQuit(
         await update.install();
         update.finish(true);
         intent = undefined;
-      } catch {
+      } catch (error) {
         clearIntent();
-        installFailed = true;
+        installFailure = { error };
       }
     } else clearIntent();
     // Resolve the install decision before waiting for the updater's finally.
@@ -247,8 +247,7 @@ export function attachQuit(
     if (!ok || !terminated) app.exit(1);
     else if (fast) app.exit(0);
     else {
-      if (installFailed) dialog.showErrorBox("OpenDesign", app.getLocale().startsWith("zh") ?
-        "更新失败，请重新打开应用。" : "Update failed. Please reopen the app.");
+      if (installFailure) await reportInstallFailure(installFailure.error);
       else if (restart) app.relaunch(app.isPackaged ? { args: [] } : {});
       app.quit();
     }

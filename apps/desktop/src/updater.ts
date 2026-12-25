@@ -1,7 +1,7 @@
 import { updateOutcome } from "@open-design/desktop-core";
 import { app, dialog, type BrowserWindow } from "electron";
 import {
-  readUpdateAttempt,
+  readUpdateAttempt, UpdateInstallFailure,
   checkUpdateLocation, cleanUpdateStaging, checkReleaseTime, prepareUpdate, selectUpdateTarget, stageUpdate, updateFailureKind, UpdateLocationError,
   type UpdateSource, type UpdateTarget,
 } from "@open-design/desktop-adapters";
@@ -64,12 +64,18 @@ export function attachUpdater(
   });
 }
 
+export async function reportInstallFailure(error: unknown): Promise<void> {
+  dialog.showErrorBox("OpenDesign", app.getLocale().startsWith("zh") ?
+    "更新失败，请重新打开应用。" : "Update failed. Please reopen the app.");
+  if (error instanceof UpdateInstallFailure) await error.acknowledge();
+}
+
 export async function startupUpdate(
   win: BrowserWindow, root: string, version: string, check: (manual: boolean) => Promise<void>,
 ): Promise<void> {
   const attempt = readUpdateAttempt(root);
-  const outcome = attempt && updateOutcome(attempt.previous, attempt.next, version);
   if (!attempt) return check(false);
+  const outcome = updateOutcome(attempt.previous, attempt.next, version);
   if (outcome === "installed") {
     await attempt.acknowledge();
     return check(false);

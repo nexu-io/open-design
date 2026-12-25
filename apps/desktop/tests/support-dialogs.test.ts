@@ -263,3 +263,22 @@ for (const mode of ["blocked cleanup", "temporary lock", "destroyed", "dialog re
     assert.equal(shown, 2, "another attempt at the same version has its own notice");
   });
 }
+
+it("keeps a rejected handoff pending when the quit error box itself fails", async t => {
+  const { root } = fixture(t);
+  const { reportInstallFailure } = await import("../dist/updater.js");
+  const { UpdateInstallFailure, readUpdateAttempt } = await import("@open-design/desktop-adapters");
+  app.getLocale = () => "en";
+  t.after(() => { delete app.getLocale; });
+  writeFileSync(join(root, "update-recovery.json"), JSON.stringify({
+    writerVersion: 1, minReaderVersion: 1, data: { previous: "1.0.0-beta.9", next: "1.0.0-beta.10", pending: true },
+  }));
+  const failure = new UpdateInstallFailure(Error("spawn failed"), readUpdateAttempt(root)!.acknowledge);
+  assert.ok(readUpdateAttempt(root));
+  dialog.showErrorBox = () => { throw Error("no error box"); };
+  await assert.rejects(reportInstallFailure(failure), /no error box/);
+  assert.ok(readUpdateAttempt(root));
+  dialog.showErrorBox = () => {};
+  await reportInstallFailure(failure);
+  assert.equal(readUpdateAttempt(root), undefined);
+});

@@ -173,10 +173,12 @@ it("verifies Mac location, notarization, extraction cancellation and exchange re
     const { handOffUpdate } = await import("../dist/updater/recovery.js");
     await mkdir(join(root, "profile"));
     try {
-      await assert.rejects(handOffUpdate(root, "1.0.0-beta.1", host.version, "darwin", async () => {
+      const failure = await handOffUpdate(root, "1.0.0-beta.1", host.version, "darwin", async () => {
         try { await after.install(); }
         finally { await chmod(root, 0o500); }
-      }), /helper interrupted/);
+      }).catch(error => error);
+      assert.match(failure.cause.message, /helper interrupted/);
+      await failure.acknowledge();
     } finally { await chmod(root, 0o700); }
     await after.discard();
     assert.equal(calls, 2);
@@ -189,7 +191,7 @@ it("verifies Mac location, notarization, extraction cancellation and exchange re
     origin = "origin=Developer ID Application: Example (" + team + ")\n";
     const { readUpdateAttempt } = await import("../dist/index.js");
     assert.equal(readUpdateAttempt(root), undefined, "rejected Mac install was already reported");
-    assert.equal(readUpdateAttempt(root), undefined);
+    assert.equal(JSON.parse(await readFile(record, "utf8")).data.pending, undefined);
     assert.deepEqual(await locate(), { path: candidate, previous: "1.0.0-beta.1" });
     const saved = JSON.parse(await readFile(record, "utf8"));
     for (const data of [{ folder: "../sibling" }, { previousInode: "0" }, { previous: "1.0.0-beta.0" }]) {
