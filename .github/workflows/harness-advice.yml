@@ -36,15 +36,43 @@ jobs:
       - name: Compare with the PR base
         timeout-minutes: 2
         run: |
-          pnpm exec od-harness verify --ci --base "$(git rev-parse HEAD^1)" --advisory \
+          node --test .github/tests/harness-advice.test.mjs
+          # Publish a verdict only after both reports have been validated.
+          env -u GITHUB_STEP_SUMMARY pnpm exec od-harness verify --ci --base "$(git rev-parse HEAD^1)" --advisory \
             --baseline-slack error --result-file "$RUNNER_TEMP/harness.json" > /dev/null
-          node --input-type=module <<'JS' >> "$GITHUB_STEP_SUMMARY"
+          guard_exit=0
+          node scripts/guard.ts --json > "$RUNNER_TEMP/guard.json" || guard_exit=$?
+          GUARD_EXIT="$guard_exit" node --input-type=module <<'JS' >> "$GITHUB_STEP_SUMMARY"
           import { readFileSync } from 'node:fs';
           const report = JSON.parse(readFileSync(process.env.RUNNER_TEMP + '/harness.json', 'utf8'));
-          if (report.version !== 1 || !['clean', 'findings'].includes(report.verdict)) {
-            throw new Error('Missing or invalid harness verdict');
+          const guard = JSON.parse(readFileSync(process.env.RUNNER_TEMP + '/guard.json', 'utf8'));
+          const checks = ['lint-scope', 'lint', 'size', 'ratchet', 'clones', 'unused'];
+          const rules = [
+            'F1-check-4pkg-dag', 'F2-check-chokepoints', 'F3-check-security-and-anticheat',
+            'F4-root-hygiene-scaffold', 'F5-check-error-catalog'
+          ];
+          const complete = (items, ids, idOf) => Array.isArray(items) &&
+            ids.every(id => items.filter(item => idOf(item) === id).length === 1);
+          const clean = report.verdict === 'clean';
+          if (report.version !== 1 || report.checks?.length !== checks.length || !['clean', 'findings'].includes(report.verdict) ||
+              report.ok !== clean || report.rawExit !== (clean ? 0 : 1) || report.processExit !== 0 ||
+              !complete(report.checks, checks, c => c.id) ||
+              !report.checks.every(c => Array.isArray(c.diagnostics) &&
+                (c.status === 'passed' && c.ok === true && !c.diagnostics.length ||
+                 c.status === 'failed' && c.ok === false && c.diagnostics.length)) ||
+              report.checks.every(c => c.ok) !== clean) {
+            throw new Error('Incomplete or inconsistent harness report');
           }
-          if (report.verdict === 'clean') {
+          if (!complete(guard.rules, rules, r => r.meta.id) || !Array.isArray(guard.violations) ||
+              !guard.rules.every(r => typeof r.passed === 'boolean' &&
+                r.violationCount === guard.violations.filter(v => v.ruleId === r.meta.id).length &&
+                r.passed === (r.violationCount === 0)) ||
+              guard.ok !== guard.rules.every(r => r.passed) ||
+              guard.ok !== (guard.violations.length === 0) ||
+              process.env.GUARD_EXIT !== (guard.ok ? '0' : '1')) {
+            throw new Error('Incomplete or inconsistent guard report');
+          }
+          if (clean && guard.ok) {
             console.log('### 没有新增问题 · No new findings');
           } else {
             console.log('### 有新增问题 · Advisory only');
@@ -53,9 +81,17 @@ jobs:
             const rows = report.checks.flatMap(check => check.diagnostics.map(d =>
               '    ' + safe(d.file || '(repository)') + ':' + d.line + '  ' +
               safe(d.rule || d.kind || check.id)));
+            for (const v of guard.violations) {
+              rows.push('    ' + safe(v.file) + ':' + (v.line ?? '-') + '  ' + safe(v.ruleId));
+            }
             for (const row of rows.slice(0, 1000)) console.log(row);
             if (rows.length > 1000) console.log('Showing 1000 of ' + rows.length + '. See annotations.');
           }
+          console.log('');
+          for (const check of report.checks) {
+            console.log('- ' + check.id + ' ' + check.status + ' (' + check.diagnostics.length + ' diagnostics)');
+          }
+          console.log('- guard ' + (guard.ok ? 'passed' : 'failed') + ' (' + guard.rules.length + ' rules)');
           JS
       - name: Report unavailable verification
         if: failure()
