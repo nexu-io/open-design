@@ -9,7 +9,7 @@ import { X509Certificate } from 'node:crypto';
 import { checkPublic, requireProtection, selectPlatform, checkSelectedEnvironment } from './environment.mjs';
 import { cleanup, notarize } from './mac.mjs';
 import { inventory } from "../internal/inventory.mjs";
-import { signer, build, prepare, main, uninstall, setup, offset } from './windows.mjs';
+import { signer, build, prepare, main, uninstall, setup, offset, receipt } from './windows.mjs';
 
 function temp(t) {
   const root = mkdtempSync(join(tmpdir(), 'fake-tools-'));
@@ -425,7 +425,9 @@ for (const missing of [main, uninstall, setup, 'elevate.exe', 'test.dll', 'addon
             assert.equal(bytes.toString('utf8', pos + 4, pos + 4 + size), file === 'vendor.dll' ? 'original' : 'signed');
             pos += 4 + size;
           }
-          assert.equal(pos, bytes.length);
+          const length = bytes.readInt32LE(pos);
+          assert.deepEqual(bytes.subarray(pos + 4), readFileSync(join(root, receipt)));
+          assert.equal(pos + 4 + length, bytes.length);
         }
         writeFileSync(join(args[5], basename(args[6])), 'signed');
       }
