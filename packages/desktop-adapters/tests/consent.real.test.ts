@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { it } from "node:test";
@@ -108,8 +108,21 @@ function sharedProfile(t) {
     assert.equal(reports.status, expected);
     return reports;
   }
-  return { boot, received };
+  return { root, boot, received };
 }
+
+it("does not inherit a matching grant or queued data from the shared format", async t => {
+  const { root, boot, received } = sharedProfile(t);
+  const old = await boot("beta", "off", false);
+  assert.ok(await old.consent(true));
+  old.record("gpu.oom");
+  assert.ok(await old.finish(true));
+  for (const suffix of [".json", "-consent.json"]) {
+    renameSync(join(root, "health-beta" + suffix), join(root, "health" + suffix));
+  }
+  assert.ok(await (await boot("beta", "off")).finish(true));
+  assert.deepEqual(received, []);
+});
 
 for (const first of ["test", "beta"]) {
   it("preserves " + first + " consent and offline queue across the other channel's grant and withdrawal", async t => {
