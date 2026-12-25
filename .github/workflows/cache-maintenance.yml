@@ -9,6 +9,7 @@ on:
       - .github/workflows/cache-maintenance.yml
   pull_request_target:
     types: [closed]
+    branches-ignore: ['next', 'release/v1.*']
   workflow_dispatch:
     inputs:
       pack_cache_run_id:

@@ -311,6 +311,9 @@ jobs:
       - name: Check repository layout policies
         run: pnpm guard
 
+      - name: Check legacy handoff contract parity with next
+        run: pnpm run check:legacy-parity --fetch
+
       - name: Check i18n structure
         run: pnpm i18n:check
 
