@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import {
-  admitFault, healthBudget, healthDayMs, nextHealthRequest, processFault, retryHealth, terminalHealth,
+  advanceHealth, admitFault, healthBudget, healthDayMs, nextHealthRequest, processFault, retryHealth, terminalHealth,
 } from "@open-design/desktop-core";
 
 it("distinguishes a failed child from a crashed host and ignores intentional termination", () => {
@@ -40,4 +40,21 @@ it("separates daily fault caps and preserves the sliding request limit through U
   assert.equal(retryHealth(503, 1, 0), 1000);
   assert.equal(retryHealth(0, 2, 0), 2000);
   for (const status of [200, 301, 401, 503, 0]) assert.equal(retryHealth(status, 3, 0), undefined);
+});
+
+it("requires both first-window facts and excludes cancellation, recovery and unrelated crashes", () => {
+  for (const [one, two] of [["shown", "loaded"], ["loaded", "shown"]]) {
+    assert.deepEqual(advanceHealth("pending", one), { phase: one });
+    assert.deepEqual(advanceHealth(one, one), { phase: one });
+    assert.deepEqual(advanceHealth(one, two), { phase: "running", outcome: "success" });
+    for (const fault of ["interrupted", "window-crash", "main.startup", "failed", "main.crashed"]) {
+      assert.deepEqual(advanceHealth(one, fault), { outcome: "failure" });
+    }
+    assert.deepEqual(advanceHealth(one, "exit"), {});
+  }
+  for (const ignored of ["renderer.oom", "renderer.crashed", "gpu.crashed", "utility.oom", "shown", "loaded", "failed"]) {
+    assert.deepEqual(advanceHealth("running", ignored), { phase: "running" });
+  }
+  assert.deepEqual(advanceHealth("running", "window-crash"), { outcome: "crashed" });
+  assert.deepEqual(advanceHealth("running", "interrupted"), { outcome: "abnormal" });
 });
