@@ -1,11 +1,13 @@
-import { projectId, studio } from "./project-route.js";
 import { displayName } from "./next-identity.js";
-import { fileURLToPath } from "node:url";
+import { attachProfileScript } from "./profile-scripts.js";
+import { projectsFor } from "./project-windows.js";
+import { projectId, studio } from "./project-route.js";
 import { browserTarget, matchesClick, type LinkClick } from "./external-link.js";
 import { net, BrowserWindow, session, shell, dialog, type WebContents } from "electron";
 import { fireAndLog, type HealthReports } from "@open-design/desktop-adapters";
 
 export { studio };
+const trustedViews = new WeakSet<WebContents>();
 
 export function isStudioSite(raw: string): boolean {
   const url = URL.parse(raw);
@@ -20,6 +22,7 @@ export function isStudioSite(raw: string): boolean {
 }
 
 export function installStudioPermissions(view: WebContents): void {
+  trustedViews.add(view);
   const profile = view.session;
   const origin = new URL(studio).origin;
   const inStudio = (url: string) => url.startsWith(studio) && isStudioSite(url);
@@ -27,9 +30,9 @@ export function installStudioPermissions(view: WebContents): void {
     contents: WebContents | null, permission: string,
     details: { isMainFrame: boolean; requestingUrl?: string },
   ): boolean {
-    return permission === "clipboard-sanitized-write" && contents === view && !view.isDestroyed() &&
+    return permission === "clipboard-sanitized-write" && !!contents && contents.session === profile && trustedViews.has(contents) && !contents.isDestroyed() &&
       details.isMainFrame === true && !!details.requestingUrl && inStudio(details.requestingUrl) &&
-      inStudio(view.getURL());
+      inStudio(contents.getURL());
   }
   // Only checks supply a separate origin. Requests identify the document by URL and frame.
   profile.setPermissionCheckHandler((contents, permission, requestingOrigin, details) =>
@@ -91,7 +94,7 @@ export function resumeExpiredStudio(view: WebContents): void {
 }
 
 export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void, safe = false, reports?: HealthReports,
-  launch?: HealthReports): () => void {
+  launch?: HealthReports): (url?: string) => void {
   const view = win.webContents;
   const recovery = recoveryPage(zh);
   const expired = recoveryPage(zh, false, true);
@@ -120,12 +123,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     return !!url && !url.username && !url.password && url.origin === new URL(studio).origin &&
       /^\/studio\/auth\/login\/?$/.test(url.pathname);
   }
-  const profile = view.session;
-  const preload = profile.registerPreloadScript({
-    type: "frame", matches: [studio + "*", "https://apps.open-design.ai/*"],
-    filePath: fileURLToPath(new URL("./payment-preload.cjs", import.meta.url)),
-  });
-  view.once("destroyed", () => profile.unregisterPreloadScript(preload));
+  attachProfileScript(view, "./payment-preload.cjs", [studio + "*", "https://apps.open-design.ai/*"]);
   async function openClicked(raw: string, popupReferrer?: string): Promise<void> {
     const popupAt = popupReferrer === undefined ? undefined : Date.now();
     const target = browserTarget(raw);
@@ -158,7 +156,9 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   });
   view.setWindowOpenHandler(({ url, postBody, referrer }) => {
     if (isLogin(url)) login();
-    else if (isStudioSite(url)) load(url);
+    else if (projectId(url) && projectsFor(win)) {
+      if (!postBody && isStudioSite(view.getURL())) projectsFor(win)?.open(url);
+    } else if (isStudioSite(url)) load(url);
     else if (!postBody) void openClicked(url, referrer.url);
     return { action: "deny" };
   });
@@ -190,7 +190,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     expiredViews.set(view, () => {
       if (view.isDestroyed() || view.getURL() !== expired || view.isLoadingMainFrame()) return;
       expiredViews.delete(view);
-      load(destination);
+      if (!projectsFor(win)?.duplicate(destination)) load(destination);
     });
     checkpoint();
     load(expired);
@@ -227,9 +227,9 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   }, 3000);
   win.once("closed", () => { clearInterval(check); offline?.destroy(); });
   let firstOpen = launch;
-  return () => {
+  return (url = studio) => {
     const first = firstOpen;
     firstOpen = undefined;
-    load(safe ? recoveryPage(zh, true) : studio, first);
+    load(safe ? recoveryPage(zh, true) : url, first);
   };
 }

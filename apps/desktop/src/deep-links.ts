@@ -7,6 +7,7 @@ export function attachLinks(cold: boolean, scheme: string): (
   runtime: DesktopShellRuntime, win: BrowserWindow, ready: () => boolean,
 ) => void {
   let pending: "plain" | "open" | undefined = cold ? "open" : undefined;
+  const live = new Set<(plain?: boolean) => void>();
   let first = true;
   let last = -Infinity;
   let focus: (plain?: boolean) => void = plain => {
@@ -53,15 +54,25 @@ export function attachLinks(cold: boolean, scheme: string): (
       win.show();
       win.focus();
     }
-    focus = activate;
+    function select() {
+      live.delete(activate);
+      live.add(activate);
+      focus = activate;
+    }
+    select();
+    win.on("focus", select);
     win.once("ready-to-show", () => {
-      if (focus !== activate) return;
       shown = true;
+      if (focus !== activate) return;
       if (initial && pending) activate(pending === "plain");
       pending = undefined;
     });
     win.once("closed", () => {
-      if (focus === activate) pending = undefined;
+      live.delete(activate);
+      if (focus === activate) {
+        pending = undefined;
+        focus = [...live].at(-1) ?? (() => {});
+      }
     });
   };
 }

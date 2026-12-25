@@ -51,3 +51,22 @@ it("scopes both clipboard callbacks to the current Studio document and window", 
   destroyed = true;
   expect(false);
 });
+
+it("admits both attached Studio views in one partition without granting arbitrary siblings", () => {
+  let check;
+  const session = {
+    setPermissionCheckHandler(handler) { check = handler; },
+    setPermissionRequestHandler() {},
+  };
+  const first = { session, getURL: () => studio, isDestroyed: () => false };
+  const second = { ...first };
+  installStudioPermissions(first);
+  installStudioPermissions(second);
+  const allowed = view => check(view, "clipboard-sanitized-write", new URL(studio).origin,
+    { isMainFrame: true, requestingUrl: studio });
+  assert.ok(allowed(first) && allowed(second));
+  assert.equal(allowed({ ...second }), false);
+  first.isDestroyed = () => true;
+  assert.equal(allowed(first), false);
+  assert.equal(allowed(second), true);
+});

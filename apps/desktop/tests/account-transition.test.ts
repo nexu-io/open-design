@@ -72,13 +72,13 @@ async function setup(t: TestContext, withStudio = false) {
     let destroyed = false, url = "";
     const win = Object.assign(new EventEmitter(), {
       webContents: Object.assign(new EventEmitter(), {
-        setWindowOpenHandler() {},
+        setWindowOpenHandler(handler) { this.popup = handler; },
         async loadURL(next: string) { url = next; log.push("load:" + next); },
         id: log.length, session: profile, isCrashed: () => false, isLoadingMainFrame: () => true,
         isDestroyed: () => destroyed, getURL: () => url, navigationHistory: { clear() {} },
       }),
       isDestroyed: () => destroyed, destroy() { destroyed = true; win.emit("closed"); },
-      show() {}, setEnabled() {},
+      show() {}, setEnabled() {}, isMinimized: () => false, focus() { events.emit("focused", win); },
       async loadURL(next: string) {
         url = next;
         if (decodeURIComponent(url).includes("Signing in")) events.emit("interim");
@@ -88,10 +88,9 @@ async function setup(t: TestContext, withStudio = false) {
     current = win;
     const open = withStudio ? attachStudio(win, true, signIn) : undefined;
     if (withStudio) t.after(() => { if (!destroyed) win.destroy(); });
-    return { win, open: () => { open?.(); events.emit("open", profile); } };
+    return { win, open: (url?: string) => { open?.(url); events.emit("open", profile); } };
   });
-  function download(cancel: () => void) {
-    const win = current;
+  function download(cancel: () => void, win = current) {
     const url = win.webContents.getURL;
     win.webContents.getURL = () => "https://open-design.ai/studio/";
     const item = Object.assign(new EventEmitter(), {
@@ -460,4 +459,119 @@ it("never replays a project from the separate apps origin", budget, async t => {
   assert.match(decodeURIComponent(page), /检查网络/);
   await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
   assert.equal(f.view.getURL(), page);
+});
+
+async function pair(t: TestContext) {
+  const f = await setup(t, true);
+  await f.attempt("A");
+  const first = f.window();
+  const popup = (win, id) => win.webContents.popup({ url: studio + "editor/" + id, referrer: { url: studio } });
+  await first.webContents.loadURL(studio + "editor/one");
+  first.webContents.emit("did-navigate", {}, first.webContents.getURL(), 200);
+  assert.equal(popup(first, "two").action, "deny");
+  const second = f.window();
+  assert.notEqual(first, second, "project popup needs its own window");
+  assert.equal(first.webContents.getURL(), studio + "editor/one");
+  assert.equal(second.webContents.getURL(), studio + "editor/two");
+  assert.equal(first.webContents.session, second.webContents.session);
+  return { ...f, first, second, popup };
+}
+
+it("focuses duplicate project requests including pending loads and closes only one sibling", budget, async t => {
+  const { first, second, popup, events, runtime } = await pair(t);
+  const focused = [];
+  events.on("focused", win => focused.push(win));
+  popup(first, "two");
+  popup(second, "one");
+  assert.deepEqual(focused, [second, first]);
+  const closed = once(first, "closed");
+  first.emit("close", { preventDefault() {} });
+  await closed;
+  assert.equal(second.isDestroyed(), false);
+  assert.equal(runtime.getState().quit.phase, "Idle");
+});
+
+it("a veto from the second editor keeps both alive on app quit and switch", budget, async t => {
+  const f = await pair(t);
+  const prompts = [];
+  dialog.showMessageBoxSync = win => { prompts.push(win); return Number(win === f.first); };
+  f.quit();
+  await tick(); await tick(); await tick();
+  assert.deepEqual(prompts.splice(0), [f.first, f.second]);
+  assert.equal(f.runtime.getState().quit.phase, "Idle");
+  app.candidate = { accountId: "B", commit: assert.fail };
+  f.second.webContents.emit("will-navigate", { url: studio + "auth/login", preventDefault() {} });
+  await tick(); await tick(); await tick();
+  assert.ok(prompts.includes(f.second));
+  assert.equal(f.first.isDestroyed() || f.second.isDestroyed(), false);
+  assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+});
+
+it("refreshes both expired editors and retires the whole account on switch", budget, async t => {
+  const f = await pair(t);
+  for (const win of [f.first, f.second]) {
+    const view = win.webContents;
+    view.isLoadingMainFrame = () => false;
+    view.emit("did-navigate", {}, view.getURL(), 401);
+    assert.match(decodeURIComponent(view.getURL()), /登录已过期/);
+  }
+  await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
+  assert.equal(f.first.webContents.getURL(), studio + "editor/one");
+  assert.equal(f.second.webContents.getURL(), studio + "editor/two");
+  await f.attempt("B");
+  assert.ok(f.first.isDestroyed() && f.second.isDestroyed());
+  assert.equal(f.window().webContents.getURL(), studio);
+});
+
+for (const action of ["close", "quit", "switch"]) it("counts downloads by owner for multi-window " + action, budget, async t => {
+  const f = await pair(t);
+  let cancelled = 0;
+  f.download(() => cancelled++, f.first);
+  f.download(() => cancelled++, f.second);
+  const prompts = [];
+  dialog.showMessageBoxSync = (_, options) => {
+    if (!options.noLink) return 1;
+    prompts.push(options.message);
+    f.events.emit("waiting");
+    return options.cancelId;
+  };
+  if (action === "switch") await f.attempt("B", "waiting");
+  else {
+    const waiting = once(f.events, "waiting");
+    if (action === "quit") f.quit();
+    else f.first.emit("close", { preventDefault() {} });
+    await waiting;
+    await tick();
+  }
+  assert.deepEqual(prompts, [action === "close" ? "1 download still pending." : "2 downloads still pending."]);
+  assert.equal(cancelled, 0);
+  assert.equal(f.runtime.getState().quit.phase, "Idle");
+  assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+});
+
+it("holds downloads in both windows on failed switch until the original account returns", budget, async t => {
+  const f = await pair(t);
+  let cancelled = 0;
+  f.download(() => cancelled++, f.first);
+  f.download(() => cancelled++, f.second);
+  await f.attempt("B", "recovery", async () => { throw Error("write failed"); });
+  assert.equal(cancelled, 0);
+  assert.deepEqual(f.snapshot(), ["SignedOut", null, null]);
+  await f.attempt("A");
+  assert.equal(cancelled, 0);
+  assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+  assert.equal(f.first.webContents.getURL(), studio);
+  assert.equal(f.second.webContents.getURL(), studio);
+});
+
+it("keeps both projects open when a single-window storage flush fails", budget, async t => {
+  const f = await pair(t);
+  const warned = Promise.withResolvers();
+  dialog.showMessageBox = async () => { warned.resolve(); };
+  f.first.webContents.session.flushStorageData = () => { throw Error("storage busy"); };
+  f.first.emit("close", { preventDefault() {} });
+  await warned.promise;
+  await tick();
+  assert.equal(f.runtime.getState().quit.phase, "Idle");
+  assert.ok(!f.first.isDestroyed() && !f.second.isDestroyed());
 });

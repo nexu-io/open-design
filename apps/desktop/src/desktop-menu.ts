@@ -2,7 +2,7 @@ import projectText from "./project-text.json" with { type: "json" };
 import type { MenuItemConstructorOptions as Item } from "electron";
 import { displayName } from "./next-identity.js";
 
-export type Action = "new" | "settings" | "back" | "forward" | "reload" | "help";
+export type Action = "new-window" | "new" | "settings" | "back" | "forward" | "reload" | "help";
 
 export function desktopMenu(
   platform: NodeJS.Platform, zh: boolean, login: (switchAccount?: boolean) => void, navigate: (action: Action) => void,
@@ -54,6 +54,7 @@ export function desktopMenu(
   ] });
   items.push(
     { label: zh ? "文件" : "File", submenu: [
+      command("new-window", zh ? projectText.zh.newWindow : projectText.en.newWindow),
       command("new", zh ? "新建…" : "New…", "CmdOrCtrl+N"),
       ...resume ? [{ id: "continue-project", label: zh ? projectText.zh.resume : projectText.en.resume, click: resume }] : [],
       ...mac ? [] : [separator, ...account],

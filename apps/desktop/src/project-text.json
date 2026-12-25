@@ -6,6 +6,7 @@
     "denied": "无法确认项目访问权限。请检查登录状态和网络后重试。",
     "newWindow": "新建窗口",
     "cancel": "取消下载并关闭窗口",
+    "saveFailed": "无法保存本地数据。请检查磁盘空间后重试。",
     "limit": "已打开 8 个窗口。请先关闭一个窗口。"
   },
   "en": {
@@ -15,6 +16,7 @@
     "denied": "Could not verify project access. Check your sign-in and connection, then try again.",
     "newWindow": "New Window",
     "cancel": "Cancel downloads and close window",
+    "saveFailed": "Could not save local data. Check your disk space and try again.",
     "limit": "Eight windows are open. Close one before opening another."
   }
 }

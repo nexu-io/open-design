@@ -1,12 +1,14 @@
+import projectText from "./project-text.json" with { type: "json" };
 import { useChinese } from "./native-options.js";
 import { canRestartForUpdate } from "@open-design/desktop-core";
 import { connectingAgent } from "./agent-connect.js";
 import { drainUpdates, reportInstallFailure } from "./updater.js";
-import { guardClose } from "./close.js";
+import { guardClose, confirmLeave } from "./close.js";
 import { completeStage, flushDeadline, flushStore } from "./shutdown.js";
 import { app, dialog, powerMonitor, type BrowserWindow, type UtilityProcess } from "electron";
 import { drainAgentChanges, hasAgentChanges, stopAgentCleanup, fireAndLog } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
+import type { Editors } from "./window-downloads.js";
 import type { Downloads } from "./downloads.js";
 
 const now = (): number => Math.round(performance.now());
@@ -52,20 +54,23 @@ export function stopChild(child: UtilityProcess, graceMs: number, expedite?: Abo
   });
 }
 
+type Upgrade = (install: () => Promise<void>) => Promise<boolean>;
+const updateRequests = new WeakMap<BrowserWindow, Upgrade>();
 const restartRequests = new WeakMap<BrowserWindow, () => void>();
 
 export function requestRestart(win: BrowserWindow): void {
   if (!win.isDestroyed() && win.isEnabled()) restartRequests.get(win)?.();
 }
 
-export function confirmDownloads(win: BrowserWindow, downloads: Downloads & { saveCount?: number }, switching = false): boolean {
+export function confirmDownloads(win: BrowserWindow, downloads: Downloads & { saveCount?: number }, switching = false, local = false): boolean {
   const count = () => (downloads.directCount ?? 0) + (downloads.saveCount ?? Number(!!downloads.pending));
   const total = count();
   const admissions = downloads.admissions;
   if (!total) return true;
   try {
     const zh = useChinese();
-    const cancel = switching ? (zh ? "取消下载并切换账号" : "Cancel downloads and switch accounts")
+    const cancel = local ? (zh ? projectText.zh.cancel : projectText.en.cancel)
+      : switching ? (zh ? "取消下载并切换账号" : "Cancel downloads and switch accounts")
       : (zh ? "取消下载并退出" : "Cancel downloads and quit");
     const choice = dialog.showMessageBoxSync(win, {
       message: zh ? `还有 ${total} 个下载未完成。` : `${total} download${total === 1 ? "" : "s"} still pending.`,
@@ -80,7 +85,11 @@ export function confirmDownloads(win: BrowserWindow, downloads: Downloads & { sa
 export function attachQuit(
   win: BrowserWindow, runtime: DesktopShellRuntime, downloads: Downloads,
   login?: { settle(): Promise<void>; resume(): void },
+  group?: { editors: Editors; closingOne: boolean; switching: boolean },
 ): (install: () => Promise<void>) => Promise<boolean> {
+  const zh = useChinese();
+  const windows = () => group ? [...group.editors.keys()] : [win];
+  const primary = () => windows()[0] === win;
   const view = win.webContents;
   const profile = view.session;
   const { dispatch, getState } = runtime;
@@ -116,14 +125,16 @@ export function attachQuit(
   }
   function resume(): void {
     clearIntent();
+    if (group && !group.switching) for (const editor of windows()) editor.setEnabled(true);
     runtime.reports?.pause(false);
     login?.resume();
   }
   function canRequest(): boolean {
-    return !closing && !intent && !win.isDestroyed() && getState().quit.phase === "Idle";
+    return !group?.closingOne && !group?.switching && !closing && !intent && !win.isDestroyed() && getState().quit.phase === "Idle";
   }
   restartRequests.set(win, () => {
     if (!canRequest()) return;
+    if (!primary()) return requestRestart(windows()[0]!);
     intent = "restart";
     try { app.quit(); } catch { resume(); }
   });
@@ -137,23 +148,44 @@ export function attachQuit(
     try {
       if (downloads.offerInterruptedDownload?.()) return false;
     } catch { /* Fall back to the generic notice. */ }
-    const message = useChinese()
+    const message = zh
       ? "更新已暂停，暂时无法确认下载和 Agent 操作均已结束。请等操作完成后，在「帮助」中再次检查更新。"
       : "Update paused. Downloads or agent operations may still be running. Once they finish, check for updates again in Help.";
     try { fireAndLog(dialog.showMessageBox(win, { message }), "update_busy"); }
     catch { /* A failed notice must still veto the close. */ }
     return false;
   }
-  const pause = (): void => runtime.reports?.pause(true);
+  async function closeOne(): Promise<void> {
+    const own = group?.editors.get(win);
+    if (!group || !own || group.closingOne) return;
+    group.closingOne = true;
+    try {
+      if (await confirmLeave(win) === "cancel" || win.isDestroyed() || getState().quit.phase !== "Idle") return;
+      if (!confirmDownloads(win, own, false, true) || win.isDestroyed() || getState().quit.phase !== "Idle") return;
+      try { profile.flushStorageData(); }
+      catch {
+        await dialog.showMessageBox(win, { message: (zh ? projectText.zh : projectText.en).saveFailed });
+        return;
+      }
+      own.closing = true;
+      for (const child of own.children) fireAndLog(stopChild(child, 1500), "download_stop");
+      win.destroy();
+    } finally { group.closingOne = false; }
+  }
+  const pause = (): void => {
+    if (windows().length === 1 || intent) runtime.reports?.pause(true);
+  };
   win.on("close", pause);
   app.on("before-quit", pause);
   guardClose(win, runtime, until => { flushUntil = until; begin(false); }, resume, {
     restarting: () => intent === "restart", requested: () => typeof intent === "object", idle: idleForUpdate,
-  }, { confirm: () => confirmDownloads(win, downloads), revision: () => downloads.admissions ?? 0 });
+  }, { confirm: () => confirmDownloads(win, downloads), revision: () => downloads.admissions ?? 0 },
+  group && { windows, busy: () => group.closingOne || group.switching && group.editors.size > 1,
+    closeOne: () => fireAndLog(closeOne(), "close_window") });
 
   function begin(system: boolean, discard = false): void {
     if (getState().quit.phase === "Terminated") return;
-    if (system && fast) return;
+    if (system && (fast || (!primary() && !closing))) return;
     runtime.reports?.pause(true);
     if (system) clearIntent();
     if (system || !closing) {
@@ -178,6 +210,7 @@ export function attachQuit(
     if (!closing) setImmediate(() => app.quit());
   }
   function willQuit(event: Electron.Event): void {
+    if (!primary()) return;
     if (getState().quit.phase === "Terminated") return;
     event.preventDefault();
     begin(false);
@@ -188,6 +221,7 @@ export function attachQuit(
   win.once("closed", () => {
     app.off("before-quit", pause);
     restartRequests.delete(win);
+    updateRequests.delete(win);
     if (closing) return;
     clearIntent();
     powerMonitor.off("shutdown", systemQuit);
@@ -201,7 +235,6 @@ export function attachQuit(
     expires = Infinity;
     dispatch({ type: "QUIT_FLUSH_FAILED", attempt, monotonicNowMs: now() });
     win.setEnabled(true);
-    const zh = useChinese();
     let choice = 0;
     try {
       choice = dialog.showMessageBoxSync(win, {
@@ -224,7 +257,7 @@ export function attachQuit(
     const { attempt } = getState().quit;
     let ok = true;
     const interactive = !fast && !view.isDestroyed();
-    if (interactive) win.setEnabled(false);
+    if (interactive) for (const editor of windows()) editor.setEnabled(false);
     if (!discard) {
       if (login && !await within(login.settle(), flushUntil - now())) ok = false;
       try { profile.flushStorageData(); } catch { ok = false; }
@@ -234,10 +267,12 @@ export function attachQuit(
     if (!discard && !ok && interactive && !fast) return failed(attempt);
     const drain = completeStage(runtime, attempt, "flush-drafts").find(effect => effect.type === "DRAIN_IO");
     downloads.disposeFeedback();
-    if (interactive && !win.isDestroyed()) win.destroy();
+    const children = downloads.children;
+    const pending = downloads.pending;
+    if (interactive) for (const editor of windows()) if (!editor.isDestroyed()) editor.destroy();
     const stopping = Promise.allSettled([
-      ...Array.from(downloads.children, child => stopChild(child, fast ? 200 : 1500, expedite.signal)),
-      downloads.pending,
+      ...Array.from(children, child => stopChild(child, fast ? 200 : 1500, expedite.signal)),
+      pending,
     ]).then(results => { if (results.some(result => result.status === "rejected")) ok = false; });
     if (!interactive && !await within(Promise.resolve().then(() => profile.cookies.flushStore()), drain?.budgetMs ?? 0)) ok = false;
     const stop = completeStage(runtime, attempt, "drain-io").find(effect => effect.type === "STOP_PROCESSES");
@@ -285,9 +320,16 @@ export function attachQuit(
     }
   }
 
-  return install => new Promise(resolve => {
+  const upgrade: Upgrade = install => new Promise(resolve => {
     if (!canRequest() || !idleForUpdate()) return resolve(false);
     intent = { install, finish: resolve };
     try { win.close(); } catch { resume(); }
   });
+  updateRequests.set(win, upgrade);
+  // A single live window owns the process timers and OS shutdown escalation.
+  return install => {
+    const owner = windows()[0];
+    if (!owner || win.isDestroyed()) return Promise.resolve(false);
+    return updateRequests.get(owner)?.(install) ?? Promise.resolve(false);
+  };
 }

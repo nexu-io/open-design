@@ -85,6 +85,7 @@ export function createWindowState(root: string) {
       return { bounds, maximized, fullscreen };
     }
     current = snapshot;
+    win.on("focus", () => { current = snapshot; });
 
     function flush(): void {
       clearTimeout(timer);

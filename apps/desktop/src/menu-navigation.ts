@@ -1,3 +1,4 @@
+import { projectsFor } from "./project-windows.js";
 import { app, BrowserWindow, net } from "electron";
 import { confirmLeave } from "./close.js";
 import type { Action } from "./desktop-menu.js";
@@ -25,7 +26,7 @@ export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () 
     const url = view.getURL();
     if (url === recovery && action === "reload") return studio;
     if (url === recovery && typeof action === "object") return studio + "editor/" + action.id;
-    if (!isStudioSite(url)) return;
+    if (!isStudioSite(url) || action === "new-window") return;
     if (typeof action === "object") return studio + "editor/" + action.id;
     if (action === "reload") return url;
     if (action !== "back" && action !== "forward") {
@@ -44,10 +45,10 @@ export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () 
   async function leave(action: Destination, signal: AbortSignal): Promise<void> {
     const from = view.getURL();
     const destination = target(action);
-    if (!destination) return;
+    if (!destination || projectsFor(win)?.duplicate(destination)) return;
     const decision = await confirmLeave(win, undefined, signal);
     if (decision === "cancel" || signal.aborted || win.isDestroyed() || !ready() ||
-        view.getURL() !== from || target(action) !== destination) return;
+        view.getURL() !== from || target(action) !== destination || projectsFor(win)?.duplicate(destination)) return;
 
     const settled = Promise.withResolvers<void>();
     const allow = (event: Electron.Event): void => event.preventDefault();
@@ -87,6 +88,7 @@ export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () 
           focused.webContents.getURL() === recovery && net.isOnline()) focused.close();
       return;
     }
+    if (action === "new-window") return projectsFor(win)?.open();
     if (action === "reload" && win.getChildWindows().some(child => child.webContents.getURL() === recovery)) return;
     const request = new AbortController();
     pending.set(win, request);
