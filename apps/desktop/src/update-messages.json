@@ -7,6 +7,16 @@
     "zh": "无法读取或保存更新记录。请检查本地存储并联系支持。",
     "en": "Cannot read or save update history. Check local storage and contact support."
   },
+  "frameTimeout": {
+    "zh": {
+      "message": "部分页面未响应，无法确认是否有未发送的内容。仍然重启可能丢失更改。",
+      "buttons": ["取消", "仍然重启"]
+    },
+    "en": {
+      "message": "Part of the page did not respond. Restarting may discard unsent text or unsaved changes.",
+      "buttons": ["Cancel", "Restart anyway"]
+    }
+  },
   "paused": {
     "zh": "更新已暂停。请保存未发送的内容和更改，等待进行中的操作完成后再试。",
     "en": "Update paused. Save unsent text and changes, wait for ongoing work to finish, then try again."

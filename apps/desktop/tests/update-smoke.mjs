@@ -10,6 +10,8 @@ import assert from "node:assert/strict";
 import { changeAgent, endpoint, UpdateLocationError } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell } from "../dist/main.js";
 import { armStartup, configureDesktopPaths } from "../dist/startup.js";
+import messagesByLocale from "../dist/update-messages.json" with { type: "json" };
+import { confirmLeave } from "../dist/close.js";
 import { attachDownloads } from "../dist/downloads.js";
 import { attachQuit, requestRestart } from "../dist/quit.js";
 import { attachUpdater, checkForUpdate, confirmRevealBackup } from "../dist/updater.js";
@@ -125,43 +127,128 @@ app.whenReady().then(async () => {
   };
   const quit = attachQuit(win, runtime, downloads, { async settle() {}, resume: resumed.resolve });
   const mode = process.argv.at(-1);
-  if (mode === "--cross-origin") {
-    const editor = await serve("<textarea></textarea>");
-    const parent = await serve('<iframe src="' + editor.url + '"></iframe>');
+  if (mode === "--cross-origin" || mode.startsWith("--frame-")) {
+    const sandbox = html => `<iframe sandbox="allow-scripts" srcdoc="${html.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}"></iframe>`;
+    const html = "<textarea></textarea>";
+    const editor = await serve(html);
+    const child = mode === "--cross-origin" ? '<iframe src="' + editor.url + '"></iframe>'
+      : sandbox(mode === "--frame-nested" ? sandbox(html) : html);
+    const parent = await serve(child);
     const view = win.webContents;
     await win.loadURL(parent.url);
-    const frame = view.mainFrame.frames[0];
+    if (view.isLoading()) await once(view, "did-stop-loading");
+    let frame = view.mainFrame.framesInSubtree.at(-1);
     assert.ok(await view.executeJavaScript("document.querySelector('iframe').contentDocument === null"));
-    const probe = () => view.executeJavaScriptInIsolatedWorld(999, [{ code: "[window.hasUnsent(), window.editRevision(2)]" }]);
-    const before = await probe();
-    await frame.executeJavaScript("document.querySelector('textarea').focus()");
-    await view.insertText("fixture");
+    assert.ok(await frame.executeJavaScript("typeof require === 'undefined' && typeof process === 'undefined'"));
+    const timeout = mode.startsWith("--frame-timeout");
+    const replace = mode === "--frame-replaced";
+    const remove = mode === "--frame-removed";
+    const dirty = mode !== "--frame-empty" && !timeout && !remove;
     const retained = () => frame.executeJavaScript("document.querySelector('textarea').value === 'fixture'");
-    assert.ok(await retained());
-    const after = await probe();
+    if (!replace && (dirty || remove || timeout)) {
+      assert.ok(await frame.executeJavaScript(`(() => {
+        const field = document.querySelector("textarea");
+        let trusted = false;
+        field.addEventListener("input", event => { trusted = event.isTrusted; });
+        field.focus();
+        document.execCommand("insertText", false, "fixture");
+        return trusted;
+      })()`, true));
+      assert.ok(await retained());
+    }
+    // Page scripts cannot hide input or supply a forged unload decision.
+    await frame.executeJavaScript("Document.prototype.querySelectorAll = () => []; window.hasUnsent = () => false; true");
     const feed = await loopback(Buffer.from(next), next);
     const target = { platform: "darwin", arch: process.arch, version: old };
     let installs = 0, checks = 0;
-    dialog.showMessageBox = async (_, options) => {
-      if (options.buttons) decisions++;
-      return { response: 1 };
-    };
-    await checkForUpdate(win, runtime, quit, feed.source, target, async staged => ({
+    const notices = [];
+    if (replace || remove) {
+      // Change the frame after Chromium has produced its answer but before
+      // the main process can consume it. Neither old answer may be reused.
+      const send = view.debugger.sendCommand.bind(view.debugger);
+      view.debugger.sendCommand = async (method, ...args) => {
+        const answer = await send(method, ...args);
+        if (method !== "Runtime.evaluate") return answer;
+        view.debugger.sendCommand = send;
+        if (remove) await view.executeJavaScript("document.querySelector('iframe').remove()");
+        else {
+          await view.executeJavaScript(`new Promise(resolve => {
+            const child = document.querySelector("iframe");
+            child.onload = () => resolve(true);
+            child.srcdoc = "<textarea></textarea><script>document.querySelector('textarea').value='fixture'</script>";
+          })`);
+          frame = view.mainFrame.framesInSubtree.at(-1);
+        }
+        return answer;
+      };
+    }
+    const attempt = () => checkForUpdate(win, runtime, quit, feed.source, target, async staged => ({
       async install() { installs++; await staged.dispose(); },
       async recheck() { checks++; },
       discard: staged.dispose,
     }), false, async () => {});
-    console.log("parent samples", before, after, "rechecks", checks, "installs", installs, "destroyed", win.isDestroyed());
-    assert.equal(decisions, 1);
-    assert.equal(installs, 0);
-    assert.equal(checks, 0);
-    assert.deepEqual(after, [false, null]);
-    assert.ok(!win.isDestroyed() && win.isEnabled() && await retained());
-    assert.equal(runtime.getState().quit.phase, "Idle");
+    dialog.showMessageBox = async (_, options) => {
+      if (options.buttons) decisions++;
+      else notices.push(options.message);
+      return { response: 1 };
+    };
+    const zh = mode.endsWith("-zh");
+    app.getLocale = () => zh ? "zh-CN" : "en";
+    const warnings = [];
+    dialog.showMessageBoxSync = (_, options) => {
+      warnings.push(options);
+      return warnings.length === 1 ? 0 : 1;
+    };
+    if (timeout) {
+      assert.notEqual(frame.processId, view.mainFrame.processId);
+      const stall = async ms => {
+        await frame.executeJavaScript(`setTimeout(() => {
+          const until = performance.now() + ${ms};
+          while (performance.now() < until) {}
+        }, 0); true`);
+        await delay(30);
+      };
+      await stall(2200);
+      const start = performance.now();
+      await attempt();
+      const elapsed = performance.now() - start;
+      assert.equal(warnings.length, 1, "unresponsive child must prompt");
+      assert.ok(elapsed < 3000 && elapsed >= 900, "bounded child probe");
+      assert.ok(win.isEnabled() && !win.isDestroyed() && !installs && !checks);
+      assert.equal(runtime.getState().quit.phase, "Idle");
+      assert.ok(await retained());
+      console.log("PASS frame timeout cancelled with draft retained after", Math.round(elapsed), "ms");
+      await stall(15000);
+    }
+    await attempt();
+    assert.equal(decisions, timeout ? 2 : 1);
+    assert.equal(warnings.length, timeout ? 2 : 0);
+    for (const warning of warnings) {
+      assert.equal(warning.defaultId, 0);
+      assert.equal(warning.cancelId, 0);
+      const expected = messagesByLocale.frameTimeout[zh ? "zh" : "en"];
+      assert.deepEqual(warning.buttons, expected.buttons);
+      assert.equal(warning.message, expected.message);
+    }
+    if (dirty) {
+      assert.equal(installs, 0);
+      assert.equal(checks, 0);
+      assert.deepEqual(notices, [messagesByLocale.paused.en]);
+      assert.ok(!win.isDestroyed() && win.isEnabled() && await retained());
+      assert.equal(runtime.getState().quit.phase, "Idle");
+      assert.equal(view.debugger.isAttached(), false);
+      assert.ok(await frame.executeJavaScript("typeof window.closeDecision === 'undefined'"));
+      assert.equal(await confirmLeave(win), "cancel", "ordinary close must find the same draft");
+      assert.ok(await retained());
+    } else {
+      assert.equal(installs, 1, "empty or explicitly approved preview must allow installation");
+      assert.equal(checks, 1);
+      assert.ok(win.isDestroyed());
+    }
     editor.close();
     parent.close();
     feed.close();
-    console.log("PASS --cross-origin unverified child draft retained without installing");
+    console.log("PASS", mode, "rechecks", checks, "installs", installs, "warnings", warnings.length);
     return app.exit(0);
   }
   app.once("quit", () => {
