@@ -10,7 +10,7 @@
  * 流式期间没有任何视觉标记,逐字化开由消息层的 reveal 负责(W9)。
  */
 import { useMemo, useRef, type ReactElement } from 'react';
-import { renderMarkdown } from '../../../runtime/markdown';
+import { renderMarkdown, type RenderMarkdownOptions } from '../../../runtime/markdown';
 import { useCharReveal } from '../useCharReveal';
 import styles from './record.module.css';
 
@@ -30,6 +30,7 @@ export interface SayTextProps {
    * 两处都挂就成了同一段字被拆两遍。
    */
   live?: boolean;
+  renderInlineCode?: RenderMarkdownOptions['renderInlineCode'];
 }
 
 /**
@@ -54,13 +55,13 @@ export interface SayTextProps {
  * 代码块的语法高亮流的时候不开(`syntaxHighlight: !live`),和 `ThinkingMarkdown`
  * 同一条:围栏还在长,没必要为每一帧启一次 Shiki。
  */
-export function SayText({ text, live }: SayTextProps): ReactElement | null {
+export function SayText({ text, live, renderInlineCode }: SayTextProps): ReactElement | null {
   // hook 必须无条件调用 —— 空文本的提前返回放在它们后面
   const hostRef = useRef<HTMLDivElement>(null);
   useCharReveal(hostRef, Boolean(live));
   const body = useMemo(
-    () => renderMarkdown(text.trim(), { syntaxHighlight: !live }),
-    [live, text],
+    () => renderMarkdown(text.trim(), { syntaxHighlight: !live, renderInlineCode }),
+    [live, renderInlineCode, text],
   );
 
   if (!text.trim()) return null;

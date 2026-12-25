@@ -1,0 +1,28 @@
+button.reference {
+  display: inline;
+  height: auto;
+  max-inline-size: 100%;
+  padding: 0;
+  font: inherit;
+  white-space: inherit;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: var(--chat-blue);
+  text-underline-offset: 0.16em;
+}
+
+.choices {
+  max-block-size: 50vh;
+  overflow-y: auto;
+  padding: 3px;
+}
+
+button.choice {
+  flex: none;
+  min-block-size: 36px;
+  height: auto;
+  padding-block: 6px;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
