@@ -282,3 +282,55 @@ test('only signed registrations include the verified publisher and older records
   `], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
 });
+
+test('uninstall and retry retain a junction desktop shortcut and finish cleanup', {
+  skip: process.platform !== 'win32' || process.env.RUNNER_ENVIRONMENT !== 'github-hosted',
+}, () => {
+  const { stage, compile } = fixture();
+  compile();
+  build(stage, {}, () => {});
+  const registration = readFileSync(join(stage, 'registration.ps1'), 'utf8');
+  const setupScript = readFileSync(join(stage, 'setup-files.ps1'), 'utf8');
+  // Redirect the fixture's known folders and HKCU key only. Keep the real
+  // shortcut, registration, inventory and recovery functions.
+  const file = join(stage, 'junction.ps1');
+  writeFileSync(file, `
+    $ErrorActionPreference = 'Stop'
+    $stage = $programs = $PSScriptRoot
+    $identity = Get-Content -Raw (Join-Path $stage identity.json) | ConvertFrom-Json
+    $id = 'od-test-' + [guid]::NewGuid()
+    $name = $identity.internalName
+    $root = Join-Path $programs $name
+    $exe = Join-Path $root "$name.exe"
+    $uninstall = Join-Path $root "Uninstall $name.exe"
+    $key = "HKCU:\\Software\\$id"
+    $runKey = "$key\\Run"
+    $start = New-Item -ItemType Directory -Path (Join-Path $stage Start)
+    $target = New-Item -ItemType Directory -Path (Join-Path $stage Redirected)
+    $desktop = Join-Path $stage Desktop
+    New-Item -ItemType Junction -Path $desktop -Target $target.FullName | Out-Null
+    $links = @((Join-Path $start.FullName OpenDesign.lnk), (Join-Path $desktop OpenDesign.lnk))
+    ${registration.slice(registration.indexOf('$receipt ='))}
+    . (Join-Path $stage transaction.ps1)
+    ${setupScript.slice(setupScript.indexOf('$entries ='), setupScript.indexOf('$mutex ='))}
+    $Source = Join-Path $stage 'OpenDesign-Setup.exe'
+    Invoke-Setup install
+    Confirm-Registration
+    $before = (Get-FileHash -LiteralPath $links[1]).Hash
+    $Source = Join-Path $stage "Uninstall $name.exe"
+    # Replay the durable unregister phase after a stop just before metadata deletion.
+    function Set-Phase($phase) { if ($phase -eq 'unregistered' -and $stop) { throw 'Interrupted' } }
+    $stop = $true
+    try { Invoke-Setup uninstall; throw 'Missed stop' }
+    catch { if ($_.Exception.Message -ne 'Interrupted') { throw } }
+    if ((Test-Path $key) -or (Test-Path $exe) -or (Test-Path $links[0]) -or !(Test-Path $journal)) {
+        throw 'Unregister incomplete'
+    }
+    $stop = $false
+    Invoke-Setup uninstall
+    if ((Test-Path $journal) -or (Test-Path $root) -or (Test-Path $key) -or
+        (Get-FileHash -LiteralPath $links[1]).Hash -cne $before) { throw 'Incorrect junction cleanup' }
+  `);
+  const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned', '-File', file], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+});

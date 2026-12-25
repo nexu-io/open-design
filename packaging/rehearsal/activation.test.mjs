@@ -207,5 +207,24 @@ test('Windows PowerShell rolls back killed protocol installation and removal', {
   run('Set-BetaActivation $false', true);
   run(absent + '\nSet-BetaActivation $false\n' + present);
   run('Set-BetaActivation $true', true);
-  run(present + '\nSet-BetaActivation $true\n' + absent);
+  run(`${present}
+    $path = "$key\\shell\\open\\command"
+    $expected = '"' + $exe + '" -- "%1"'
+    function Set-CommandValue($text, $kind) {
+        $writable = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Software\\Classes\\${scheme}\\shell\\open\\command", $true)
+        try { $writable.SetValue('', $text, $kind) }
+        finally { $writable.Close() }
+    }
+    foreach ($raw in '"%RUNNER_TEMP%\\fixture.exe" -- "%1"', $expected) {
+        $leaf = Get-Item -LiteralPath $path
+        Set-CommandValue $raw ExpandString
+        if ($leaf.GetValue('') -cne $expected) { throw 'Expected equivalent expanded command' }
+        Set-BetaActivation $true
+        $actual = Get-Item -LiteralPath $path
+        if ($actual.GetValueKind('') -ne 'ExpandString' -or
+            $actual.GetValue('', $null, 'DoNotExpandEnvironmentNames') -cne $raw) { throw 'Changed foreign command' }
+    }
+    Set-CommandValue $expected String
+    Set-BetaActivation $true
+    ${absent}`);
 });
