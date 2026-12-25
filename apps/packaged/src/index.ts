@@ -38,6 +38,7 @@ import { releaseChannelFromNamespace, releaseChannelFromVersion } from "@open-de
 import { join } from "node:path";
 import { app, dialog } from "electron";
 
+import { isPackagedBackgroundRequest } from "./launch-intent.js";
 import { readPackagedConfig } from "./config.js";
 import {
   claimPackagedDownloadAttribution,
@@ -350,26 +351,32 @@ async function main(): Promise<void> {
   if (activeConfig.amrEndpointBinding) process.env.OD_UPDATE_ENABLED = "0";
   applyPackagedUpdaterEnv(activeConfig.updateMetadataUrl);
   let pendingDesktopIntent = false;
-  let restoreDeferredDesktop: (() => void) | null = null;
-  const requestDeferredDesktop = () => {
-    if (restoreDeferredDesktop == null) pendingDesktopIntent = true;
-    else restoreDeferredDesktop();
+  let showRequestedDesktop: (() => void) | null = null;
+  const requestUserDesktop = () => {
+    if (showRequestedDesktop == null) pendingDesktopIntent = true;
+    else showRequestedDesktop();
+  };
+  const onSecondInstance = (argv: readonly string[]) => {
+    const background = isPackagedBackgroundRequest(argv);
+    packagedLogger?.info("desktop intent", { source: "second-instance", mode: background ? "background" : "desktop" });
+    secondInstanceHandoff.handle(findPackagedDeeplinkArg(argv), argv);
+    if (deferredHeadless && !background) requestUserDesktop();
   };
   if (launcherHost != null) {
-    launcherHost.onSecondInstance(argv => {
-      secondInstanceHandoff.handle(findPackagedDeeplinkArg(argv));
-      if (deferredHeadless && !argv.includes("--headless")) requestDeferredDesktop();
-    });
-  } else if (!claimPackagedSingleInstanceLock(app, (argv) => {
-    secondInstanceHandoff.handle(findPackagedDeeplinkArg(argv));
-  })) {
+    launcherHost.onSecondInstance(onSecondInstance);
+  } else if (!claimPackagedSingleInstanceLock(app, onSecondInstance)) {
     return;
   }
   await app.whenReady();
 const electronReadyAtMs = performance.now();
   packagedStartupTiming?.mark("electron_ready");
   // Preserve a user's Dock/Finder open while daemon/web startup is pending.
-  if (deferredHeadless && launcherHost != null) watchUserDesktopIntent(app, requestDeferredDesktop);
+  if (process.platform === "darwin") {
+    watchUserDesktopIntent(app, (source) => {
+      packagedLogger?.info("desktop intent", { source });
+      requestUserDesktop();
+    });
+  }
 
   // Show the brand splash IMMEDIATELY, before we await the daemon/web sidecars
   // below. Cold boot otherwise leaves the user staring at no window at all for
@@ -461,11 +468,15 @@ const electronReadyAtMs = performance.now();
   const { runDesktopMain } = await import("@open-design/desktop/main");
   let desktopHandle: DesktopMainHandle | null = null;
   const invokeDesktop = async (action: string, input: unknown) => {
+    if (action === SIDECAR_MESSAGES.SHOW) {
+      packagedLogger?.info("desktop intent", { source: "sidecar-show", ownerPid: process.pid, ownerMode: convergedStamp.mode });
+    }
     if (desktopHandle == null) throw new Error("packaged desktop sidecar is not running");
     return await desktopHandle.invoke(action, input);
   };
   const launchDesktop = async (): Promise<DesktopMainHandle> => await runDesktopMain(runtime, {
     electronReadyAtMs,
+    activationManagedByHost: process.platform === "darwin",
     amrEndpointBinding: activeConfig.amrEndpointBinding,
     startupTiming: deferredHeadless ? null : packagedStartupTiming ?? undefined,
     splashWindow: splash?.window,
@@ -582,20 +593,15 @@ const electronReadyAtMs = performance.now();
   await client.start();
 
   if (deferredDesktop != null) {
-    restoreDeferredDesktop = () => { void deferredDesktop.restore().catch(() => undefined); };
-    launcherHost?.onSecondInstance(argv => {
-      if (argv.includes("--headless")) return;
-      secondInstanceHandoff.handle(findPackagedDeeplinkArg(argv));
-      void deferredDesktop.restore().catch(() => undefined);
-    });
     // A deferred headless runtime is a successful launch of this generation.
     void confirmPackagedLauncherRuntime(launcherRuntime).catch((error: unknown) => {
       packagedLogger?.warn("failed to confirm packaged launcher runtime", { error });
     });
-    if (launcherHost == null) {
-      watchUserDesktopIntent(app, restoreDeferredDesktop);
-    } else if (pendingDesktopIntent) restoreDeferredDesktop();
   }
+  showRequestedDesktop = () => {
+    void invokeDesktop(SIDECAR_MESSAGES.SHOW, {}).catch(() => undefined);
+  };
+  if (pendingDesktopIntent) showRequestedDesktop();
 }
 
 void main().catch(async (error: unknown) => {

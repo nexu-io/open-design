@@ -1,6 +1,8 @@
+import { EventEmitter } from "node:events";
+
 import { describe, expect, it, vi } from "vitest";
 
-import { notifyDesktopExternalShow } from "../../src/main/external-show.js";
+import { notifyDesktopExternalShow, registerDesktopActivation } from "../../src/main/external-show.js";
 
 describe("notifyDesktopExternalShow", () => {
   it("starts the packaged compatibility callback immediately without awaiting it", () => {
@@ -47,5 +49,24 @@ describe("notifyDesktopExternalShow", () => {
     notifyDesktopExternalShow(undefined, { onError });
 
     expect(onError).not.toHaveBeenCalled();
+  });
+});
+
+describe("registerDesktopActivation", () => {
+  it("leaves macOS activation to the packaged host's user-intent handler", () => {
+    const app = new EventEmitter();
+    const show = vi.fn();
+    registerDesktopActivation(app, show, true);
+    app.emit("activate");
+    expect(show).not.toHaveBeenCalled();
+    expect(app.listenerCount("activate")).toBe(0);
+  });
+
+  it("retains activation for desktop runtimes without a managing host", () => {
+    const app = new EventEmitter();
+    const show = vi.fn();
+    registerDesktopActivation(app, show);
+    app.emit("activate");
+    expect(show).toHaveBeenCalledOnce();
   });
 });

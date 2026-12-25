@@ -9,6 +9,11 @@ import {
 import { APP_KEYS, MCP_BOOTSTRAP_CONTRACT, SIDECAR_SOURCES } from "@open-design/sidecar-proto";
 
 describe("parsePackagedHeadlessRequest", () => {
+  it("preserves background intent from the managed MCP marker alone", () => {
+    expect(parsePackagedHeadlessRequest([MCP_BOOTSTRAP_CONTRACT.MANAGED_ARG]))
+      .toEqual({ headless: true, mcpInstallAgent: null });
+  });
+
   it("accepts a headless Codex MCP install request", () => {
     expect(parsePackagedHeadlessRequest([
       "--headless",

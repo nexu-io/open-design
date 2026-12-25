@@ -132,7 +132,14 @@ describe("createDeferredDesktopController", () => {
     await vi.waitFor(() => expect(handle.invoke).toHaveBeenCalledWith(SIDECAR_MESSAGES.SHOW, input));
     expect(options.launch).toHaveBeenCalledTimes(1);
     expect(controller.current()).toBe(handle);
-    await expect(controller.status()).resolves.toEqual({ state: "running", windowVisible: true });
+    await expect(controller.status()).resolves.toEqual({ state: "running", windowVisible: true, restorable: true });
+  });
+
+  it("keeps SHOW capability when the restored desktop is hidden", async () => {
+    const { controller, handle } = setup();
+    await controller.restore();
+    handle.status.mockResolvedValue({ state: "running", windowVisible: false });
+    await expect(controller.status()).resolves.toEqual({ state: "running", windowVisible: false, restorable: true });
   });
 
   it("rejects other actions while windowless", async () => {

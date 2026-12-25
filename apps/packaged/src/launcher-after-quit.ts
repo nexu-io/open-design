@@ -31,7 +31,7 @@ function packagedSidecarSourcesFor(stamp: SidecarStamp): readonly SidecarStamp["
 
 export type LauncherExistingDesktopGateResult =
   | { action: "continue"; reason: "headless-owner" | "inspect-failed" | "not-running" | "stale-sidecar" | "superseded-version" }
-  | { action: "exit"; reason: "existing-focused" | "existing-focus-failed" | "existing-headless" };
+  | { action: "exit"; reason: "existing-focused" | "existing-focus-failed" | "existing-headless" | "existing-background" };
 
 type ExistingDesktopOwnerInspection = {
   lastError: unknown;
@@ -251,6 +251,15 @@ export async function inspectExistingDesktopForLauncher(
     return { action: "continue", reason: "inspect-failed" };
   }
   const { stamp: inspectedStamp, status } = ownerInspection.running;
+  // Discovery/retries may reuse an owner, but may never show or replace it.
+  const provenance = `requestPid=${process.pid} requestParentPid=${process.ppid} requestMode=${stamp.mode} ownerMode=${inspectedStamp.mode} source=launcher deeplink=${options.deeplinkUrl != null}`;
+  await writeLauncherAfterQuitLog(options.paths,
+    `inspect-request namespace=${namespace} ${provenance} ownerPid=${status.pid ?? "unknown"} windowVisible=${status.windowVisible ?? "unknown"} restorable=${status.restorable ?? false}`);
+  if (stamp.mode === HEADLESS_SIDECAR_MODE) {
+    const reason = inspectedStamp.mode === HEADLESS_SIDECAR_MODE ? "existing-headless" : "existing-background";
+    await writeLauncherAfterQuitLog(options.paths, `inspect-found-existing namespace=${namespace} action=reuse reason=${reason} ${provenance}`);
+    return { action: "exit", reason };
+  }
 
   const staleSidecars: AppKey[] = [];
   for (const app of [APP_KEYS.DAEMON, APP_KEYS.WEB]) {
@@ -306,6 +315,7 @@ export async function inspectExistingDesktopForLauncher(
     // A managed headless owner becomes the desktop in place: its daemon, port
     // and MCP clients stay. Fall back to replacing it if it cannot be reached.
     try {
+      await writeLauncherAfterQuitLog(options.paths, `show-request namespace=${namespace} ${provenance}`);
       await invoke(
         inspectedStamp,
         SIDECAR_MESSAGES.SHOW,
@@ -321,15 +331,8 @@ export async function inspectExistingDesktopForLauncher(
       );
     }
   }
-  if (status.windowVisible === false) {
+  if (status.windowVisible === false && inspectedStamp.mode === HEADLESS_SIDECAR_MODE) {
     const pid = typeof status.pid === "number" ? status.pid : null;
-    if (stamp.mode === HEADLESS_SIDECAR_MODE && inspectedStamp.mode === HEADLESS_SIDECAR_MODE) {
-      await writeLauncherAfterQuitLog(
-        options.paths,
-        `inspect-found-existing namespace=${namespace} action=reuse reason=existing-headless pid=${pid ?? "unknown"}`,
-      );
-      return { action: "exit", reason: "existing-headless" };
-    }
     await writeLauncherAfterQuitLog(
       options.paths,
       `inspect-found-existing namespace=${namespace} action=restart reason=headless-owner pid=${pid ?? "unknown"}`,
@@ -348,6 +351,7 @@ export async function inspectExistingDesktopForLauncher(
   }
 
   try {
+    await writeLauncherAfterQuitLog(options.paths, `show-request namespace=${namespace} ${provenance}`);
     await invoke(
       inspectedStamp,
       SIDECAR_MESSAGES.SHOW,
