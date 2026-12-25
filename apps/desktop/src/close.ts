@@ -117,6 +117,7 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
 export function guardClose(
   win: BrowserWindow, runtime: DesktopShellRuntime, onConsent: (until: number) => void, onCancel?: () => void,
   update?: { requested(): boolean; idle(): boolean },
+  downloads?: { confirm(): boolean; revision(): number },
 ): void {
   const view = win.webContents;
   trackEdits(view);
@@ -127,6 +128,9 @@ export function guardClose(
     event.preventDefault();
     if (pending || runtime.getState().quit.phase !== "Idle") return;
     const reason = update?.requested() ? "auto-update" : "user-quit";
+    begin(reason);
+  }
+  function begin(reason: "user-quit" | "auto-update", approved?: number): void {
     const effects = runtime.dispatch({
       type: "QUIT_REQUESTED", reason, webContentsIds: [webContentsId], monotonicNowMs: now(),
     });
@@ -136,13 +140,17 @@ export function guardClose(
     pending = true;
     void confirmLeave(win, consentDeadlineMs ?? now()).then(decision => {
       pending = false;
-      const started = now();
       const quit = runtime.getState().quit;
       if (quit.phase !== "BeforeUnload" || quit.attempt !== attempt || win.isDestroyed()) {
         if (quit.phase === "Idle" && !win.isDestroyed()) onCancel?.();
         return;
       }
-      const vetoed = decision === "cancel" || (reason === "auto-update" && !update?.idle());
+      const revision = downloads?.revision();
+      const vetoed = decision === "cancel" || (reason === "auto-update" ? !update?.idle()
+        : approved === undefined ? downloads?.confirm() === false : approved !== revision);
+      const current = runtime.getState().quit;
+      if (win.isDestroyed() || current.phase !== "BeforeUnload" || current.attempt !== attempt) return;
+      const started = now();
       let effects = runtime.dispatch({
         type: "WEBCONTENTS_UNLOAD_ACK", attempt, webContentsId, vetoed, monotonicNowMs: started,
       });
@@ -152,7 +160,13 @@ export function guardClose(
       if (runtime.getState().quit.phase === "BeforeUnload" &&
           quit.consentDeadlineMs !== null && started >= quit.consentDeadlineMs) {
         runtime.dispatch({ type: "BEFOREUNLOAD_TIMEOUT", attempt, monotonicNowMs: started });
-        if (decision !== "discard" || runtime.getState().quit.phase !== "Idle") return onCancel?.();
+        if (runtime.getState().quit.phase !== "Idle") return onCancel?.();
+        // Refresh the clean editor check after a slow native download prompt.
+        // Never reuse consent for a new admission or an update.
+        if (decision === "allow" && reason === "user-quit" && approved === undefined && revision) {
+          return begin(reason, revision);
+        }
+        if (decision !== "discard") return onCancel?.();
         if (reason === "auto-update" && !update?.idle()) return onCancel?.();
         effects = runtime.dispatch({
           type: "QUIT_REQUESTED", reason, webContentsIds: [], monotonicNowMs: started,

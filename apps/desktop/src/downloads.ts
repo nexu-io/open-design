@@ -8,11 +8,15 @@ import { attachDownloadFeedback } from "./download-feedback.js";
 import { isStudioSite } from "./studio.js";
 
 export interface Downloads {
+  readonly saveCount: number;
   readonly directCount: number;
   offerInterruptedDownload(): boolean;
   children: Set<UtilityProcess>;
   pending: Promise<void> | undefined;
   closing: boolean;
+  suspend(): void;
+  restore(): void;
+  admissions?: number;
   disposeFeedback(): void;
 }
 
@@ -32,6 +36,18 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     done({ responseHeaders: Object.fromEntries(headers) });
   });
   const feedback = attachDownloadFeedback(win);
+  let suspended: PromiseWithResolvers<void> | undefined;
+  function suspend(): void {
+    suspended ??= Promise.withResolvers<void>();
+    feedback.retireNotices();
+  }
+  function restore(): void {
+    suspended?.resolve();
+    suspended = undefined;
+  }
+  async function waitForEditor(): Promise<void> {
+    while (suspended) await suspended.promise;
+  }
   const direct = new Set<Electron.DownloadItem>();
   const interrupted = new Set<Electron.DownloadItem>();
   function offerInterruptedDownload(): boolean {
@@ -54,14 +70,21 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     return true;
   }
   function disposeFeedback(): void {
+    restore();
     interrupted.clear();
     feedback.reset();
     for (const item of direct) {
       direct.delete(item);
       try { item.cancel(); } catch { /* Chromium already destroyed the item. */ }
     }
+    saves.length = 0;
   }
-  const downloads: Downloads = { get directCount() { return direct.size; }, offerInterruptedDownload, children, pending: undefined, closing: false, disposeFeedback };
+  const downloads: Downloads = {
+    suspend, restore,
+    get saveCount() { return saves.length; },
+    get directCount() { return direct.size; }, offerInterruptedDownload, children, pending: undefined, closing: false, disposeFeedback,
+  };
+  const saves: { url: string; filename: string; owner: number }[] = [];
   const profile = win.webContents.session;
   profile.on("will-download", onDownload);
   win.once("closed", () => {
@@ -71,11 +94,15 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
   function onDownload(event: Electron.Event, item: Electron.DownloadItem, source: Electron.WebContents): void {
     const url = item.getURL();
     const target = URL.parse(url);
-    if (downloads.closing || win.isDestroyed() || source !== win.webContents || !isStudioSite(source.getURL()) ||
+    if (suspended || downloads.closing || win.isDestroyed() || source !== win.webContents || !isStudioSite(source.getURL()) ||
         item.getInitiatorOrigin() !== new URL(source.getURL()).origin || !target || target.username || target.password) {
       event.preventDefault();
       return;
     }
+    // A native dialog can run a nested event loop. A new request invalidates
+    // consent even if an earlier download finished and the count is unchanged.
+    const owner = feedback.generation;
+    downloads.admissions = (downloads.admissions ?? 0) + 1;
     // Chromium owns blob URLs and authenticated same-origin exports, including Save As.
     if ((target.protocol === "blob:" || target.protocol === "https:") &&
         target.origin === new URL(source.getURL()).origin) {
@@ -92,7 +119,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
         }
         interrupted.delete(item);
         if (item.isPaused()) return;
-        transfer ??= feedback.start();
+        transfer ??= feedback.start(owner);
         transfer.progress(item.getReceivedBytes(), item.getTotalBytes());
       }
       progress(event, "progressing");
@@ -102,16 +129,20 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
         interrupted.delete(item);
         if (!direct.delete(item)) return;
         if (!transfer && state !== "completed") return;
-        (transfer ?? feedback.start()).finish(state === "completed" ? { state, path: item.getSavePath() }
+        (transfer ?? feedback.start(owner)).finish(state === "completed" ? { state, path: item.getSavePath() }
           : { state: state === "cancelled" ? "cancelled" : "failed" });
       });
       return;
     }
     const filename = suggestion(item.getFilename());
     event.preventDefault();
-    if (downloads.pending || target.protocol !== "https:" || !origins.includes(target.origin)) return;
-    downloads.pending = save(url, filename).then(async copy => {
-      if (copy && !downloads.closing && !win.isDestroyed()) {
+    if (target.protocol !== "https:" || !origins.includes(target.origin)) return;
+    if (downloads.pending) return;
+    const request = { url, filename, owner };
+    saves.push(request);
+    const stale = () => saves[0] !== request || downloads.closing || win.isDestroyed();
+    downloads.pending = save(url, filename, owner, stale).then(async copy => {
+      if (copy && !suspended && !stale()) {
         const zh = app.getLocale().startsWith("zh");
         await dialog.showMessageBox(win, {
           type: "none", message: zh ? "已保留原文件。副本已保存到" : "Original kept. Copy saved to",
@@ -119,19 +150,23 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
         });
       }
     }, () => {
-      if (!downloads.closing && !win.isDestroyed()) dialog.showErrorBox(displayName, "Download failed / 下载失败");
-    }).finally(() => { downloads.pending = undefined; });
+      if (!suspended && !stale()) dialog.showErrorBox(displayName, "Download failed / 下载失败");
+    }).finally(() => {
+      saves.length = 0;
+      downloads.pending = undefined;
+    });
     fireAndLog(downloads.pending, "download");
   }
 
-  async function save(url: string, filename: string): Promise<string | undefined> {
+  async function save(url: string, filename: string, owner: number, stale: () => boolean): Promise<string | undefined> {
     const result = await dialog.showSaveDialog(win, { defaultPath: filename, properties: ["showOverwriteConfirmation", "dontAddToRecent"] });
-    if (result.canceled || downloads.closing || win.isDestroyed()) return;
+    if (result.canceled || stale()) return;
     const original = await lstat(result.filePath, { bigint: true }).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "ENOENT") throw error;
       return undefined;
     });
-    if (downloads.closing || win.isDestroyed()) return;
+    while (suspended) await suspended.promise;
+    if (stale()) return;
     const zh = app.getLocale().startsWith("zh");
     if (original) {
       if (!original.isFile()) throw new Error("Invalid destination");
@@ -141,14 +176,16 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
         detail: [result.filePath, original.size + " bytes", original.mtime.toLocaleString()].join("\n"),
         buttons: zh ? ["取消", "另存副本"] : ["Cancel", "Save a copy"],
       });
-      if (choice.response !== 1 || downloads.closing || win.isDestroyed()) return;
+      if (choice.response !== 1 || stale()) return;
     }
     const directory = await mkdtemp(join(dirname(result.filePath), ".od-download-"));
     const path = join(directory, "part");
     let transfer: ReturnType<typeof feedback.start> | undefined;
     try {
-      if (downloads.closing || win.isDestroyed()) return;
-      transfer = feedback.start();
+      if (stale()) return;
+      await waitForEditor();
+      if (stale()) return;
+      transfer = feedback.start(owner);
       const child = utilityProcess.fork(fileURLToPath(new URL("./download-worker.js", import.meta.url)), [], {
         session: isolated, env: {}, allowLoadingUnsignedLibraries: false, stdio: "ignore",
       });
@@ -162,7 +199,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
       // Link is exclusive even if another editor saves immediately before publication.
       const { dir, name, ext } = parse(result.filePath);
       for (let index = original ? 1 : 0; index <= 999; index++) {
-        if (downloads.closing || win.isDestroyed()) return;
+        if (stale()) return;
         const destination = index ? join(dir, `${name} (${index})${ext}`) : result.filePath;
         try {
           await link(path, destination);
@@ -170,16 +207,16 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
           if ((error as NodeJS.ErrnoException).code === "EEXIST" && index < 999) continue;
           throw error;
         }
-        if (downloads.closing || win.isDestroyed()) return;
+        if (stale()) return;
         const showCopy = index > 0 && win.isFocused();
         transfer.finish({ state: "completed", path: destination });
         return showCopy ? destination : undefined;
       }
     } catch (error) {
-      transfer?.finish({ state: downloads.closing || win.isDestroyed() ? "cancelled" : "failed" });
+      transfer?.finish({ state: stale() ? "cancelled" : "failed" });
       throw error;
     } finally {
-      if (downloads.closing || win.isDestroyed()) transfer?.finish({ state: "cancelled" });
+      if (stale()) transfer?.finish({ state: "cancelled" });
       await rm(directory, { recursive: true, force: true });
     }
   }

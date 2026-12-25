@@ -57,6 +57,25 @@ export function requestRestart(win: BrowserWindow): void {
   if (!win.isDestroyed() && win.isEnabled()) restartRequests.get(win)?.();
 }
 
+export function confirmDownloads(win: BrowserWindow, downloads: Downloads & { saveCount?: number }, switching = false): boolean {
+  const count = () => (downloads.directCount ?? 0) + (downloads.saveCount ?? Number(!!downloads.pending));
+  const total = count();
+  const admissions = downloads.admissions;
+  if (!total) return true;
+  try {
+    const zh = app.getLocale().startsWith("zh");
+    const cancel = switching ? (zh ? "取消下载并切换账号" : "Cancel downloads and switch accounts")
+      : (zh ? "取消下载并退出" : "Cancel downloads and quit");
+    const choice = dialog.showMessageBoxSync(win, {
+      message: zh ? `还有 ${total} 个下载未完成。` : `${total} download${total === 1 ? "" : "s"} still pending.`,
+      detail: zh ? "可等下载完成后再试。" : "You can try again when downloads finish.",
+      buttons: [zh ? "等待下载完成" : "Wait for downloads", cancel],
+      defaultId: 0, cancelId: 0, noLink: true,
+    });
+    return choice === 1 && downloads.admissions === admissions && count() <= total;
+  } catch { return false; }
+}
+
 export function attachQuit(
   win: BrowserWindow, runtime: DesktopShellRuntime, downloads: Downloads,
   login?: { settle(): Promise<void>; resume(): void },
@@ -125,7 +144,7 @@ export function attachQuit(
   }
   guardClose(win, runtime, until => { flushUntil = until; begin(false); }, resume, {
     requested: () => typeof intent === "object", idle: idleForUpdate,
-  });
+  }, { confirm: () => confirmDownloads(win, downloads), revision: () => downloads.admissions ?? 0 });
 
   function begin(system: boolean, discard = false): void {
     if (getState().quit.phase === "Terminated") return;
