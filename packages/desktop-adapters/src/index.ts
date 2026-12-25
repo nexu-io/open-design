@@ -88,6 +88,7 @@ export type { ExportDiagnosticBundleOptions } from "./telemetry/diagnostics.js";
 export { updateFailureKind } from "./updater/failure.js";
 export { cleanUpdateStaging, checkReleaseTime, isUpdateVersion, stageUpdate, updateFeedUrl } from "./updater/feed.js";
 export type { UpdateRelease, UpdateSource, UpdateTarget } from "./updater/feed.js";
+export * from "./updater/feed-v2.js";
 export { locateUpdateBackup, prepareMacUpdate, UpdateLocationError } from "./updater/mac.js";
 export { prepareWindowsUpdate } from "./updater/windows.js";
 export type { HealthReports } from "./telemetry/reporting.js";

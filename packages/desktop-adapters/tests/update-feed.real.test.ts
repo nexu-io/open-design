@@ -103,3 +103,30 @@ it("cleans interrupted updater downloads without touching unrelated data or link
   assert.equal(await readFile(join(other, "draft"), "utf8"), "saved");
   assert.equal(await readFile(join(previous, blob), "utf8"), "previous");
 });
+
+it("keeps the v1 reader strict when the same test signer also signs v2", async t => {
+  const root = await mkdtemp(join(tmpdir(), "v1-compat-"));
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const key = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+  const fixture = JSON.parse(await readFile(new URL("../../../packaging/release/feed-v2.fixture.json", import.meta.url), "utf8"));
+  const target = { version: "1.0.0-beta.1", platform: "win32", arch: "x64" } as const;
+  const bytes = Buffer.from("bridge");
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  let payload = fixture;
+  const server = createServer((req, res) => res.end(req.url === "/" + sha256 + ".exe" ?
+    bytes : JSON.stringify(signPolicyEnvelope(payload, key, "primary"))));
+  t.after(async () => { server.close(); await rm(root, { recursive: true, force: true }); });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const source = { url: "http://127.0.0.1:" + (server.address() as AddressInfo).port + "/",
+    publicKeyPem: publicKey.export({ type: "spki", format: "pem" }).toString() };
+  const read = () => stageUpdate(source, target, root, new AbortController().signal, () => true);
+  await assert.rejects(read(), error => error instanceof Error &&
+    error.message === "Invalid release" && updateFailureKind(error) === "verification");
+  payload = { ...target, version: "1.0.0-beta.3", product: fixture.product, sha256,
+    size: bytes.length, notBeforeMs: Date.now(), notAfterMs: Date.now() + 60000 };
+  const staged = await read();
+  assert.ok(staged);
+  assert.deepEqual(await readFile(staged.file), bytes);
+  await staged.dispose();
+});
