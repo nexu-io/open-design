@@ -15,6 +15,7 @@ if (typeof HTMLElement.prototype.scrollTo !== 'function') {
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatPane } from '../../src/components/ChatPane';
+import { I18nProvider } from '../../src/i18n';
 import type { ChatMessage, ChatMessageFeedbackChange } from '../../src/types';
 
 const originalScrollIntoView = Element.prototype.scrollIntoView;
@@ -401,6 +402,52 @@ describe('chat assistant feedback', () => {
       'Hard to use',
     ]);
     expect(screen.queryByRole('button', { name: 'Other' })).toBeNull();
+  });
+
+  /*
+   * #2689: under a Chinese UI the feedback reasons panel must not fall back
+   * to English helper copy. The panel rebuild (chat panel vs. design spec)
+   * dropped the Discord community line from this panel entirely, so the
+   * regression to lock in is: every string in the open panel is localized
+   * and no English Discord guidance (or its link) renders for either rating.
+   */
+  it('renders the feedback reasons panel fully localized under zh-CN (#2689)', () => {
+    render(
+      <I18nProvider initial="zh-CN">
+        <ChatPane
+          projectKindForTracking="prototype"
+          messages={[completedArtifactAssistant()]}
+          streaming={false}
+          error={null}
+          projectId="project-1"
+          projectFiles={[]}
+          hasActiveDesignSystem={false}
+          onEnsureProject={async () => 'project-1'}
+          onSend={() => {}}
+          onStop={() => {}}
+          conversations={[]}
+          activeConversationId="conversation-1"
+          onSelectConversation={() => {}}
+          onDeleteConversation={() => {}}
+          onAssistantFeedback={vi.fn()}
+          viewerOnly={false}
+        />
+      </I18nProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '没帮助' }));
+    expect(screen.getByText('哪里不对?')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '没按我说的改' })).toBeTruthy();
+    expect(screen.queryByText(/Discord/i)).toBeNull();
+    expect(screen.queryByTestId('assistant-feedback-discord-negative')).toBeNull();
+    expect(screen.queryByText(/Share more context/)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '有帮助' }));
+    expect(screen.getByText('选择原因')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '理解了我的需求' })).toBeTruthy();
+    expect(screen.queryByText(/Discord/i)).toBeNull();
+    expect(screen.queryByTestId('assistant-feedback-discord-positive')).toBeNull();
+    expect(screen.queryByText(/Share what you made/)).toBeNull();
   });
 
   /**
