@@ -303,14 +303,27 @@ execFileSync('pwsh', ['-NoProfile', '-Command', `
   }
   if (!(Test-Path $runKey)) { New-Item $runKey | Out-Null }
   New-ItemProperty -LiteralPath $runKey -Name $id -Value $copy | Out-Null
-  if ((Start-Process $copy -ArgumentList "/S _?=$root" -Wait -PassThru).ExitCode) { throw 'Retry failed' }
+  # A foreign expandable command can resolve to the exact registered command.
+  $env:OD_FIXTURE_QUIET = $values.QuietUninstallString
+  $raw = '%OD_FIXTURE_QUIET%'
+  New-ItemProperty -LiteralPath $key -Name QuietUninstallString -PropertyType ExpandString -Value $raw -Force | Out-Null
+  if ((Get-Item $key).GetValue('QuietUninstallString') -cne $values.QuietUninstallString) { throw 'Bad expansion fixture' }
+  if ((Start-Process $copy -ArgumentList "/S _?=$root" -Wait -PassThru).ExitCode) {
+    $log = Join-Path $env:TEMP 'od-nsis-fixture.log'
+    if ((Get-Content -Raw -Encoding Unicode -LiteralPath $log) -match 'Setup stage [a-z-]+ failed at line [0-9]+') {
+      throw $Matches[0]
+    }
+    throw 'Retry failed'
+  }
   if ([IO.File]::ReadAllText($foreign) -ne 'keep' -or $shell.CreateShortcut($links[0]).TargetPath -ne $copy -or
       (Get-Item $runKey).GetValue($id) -ne $copy -or (Get-OwnedLinks $links[0]) -or (Get-OwnedLinks $links[1]) -or
-      (Get-Item $key).GetValue('Foreign') -ne 'keep' -or (Get-Item $key).ValueCount -ne 1 -or
+      (Get-Item $key).GetValue('Foreign') -ne 'keep' -or (Get-Item $key).ValueCount -ne 2 -or
+      (Get-Item $key).GetValueKind('QuietUninstallString') -ne 'ExpandString' -or
+      (Get-Item $key).GetValue('QuietUninstallString', $null, 'DoNotExpandEnvironmentNames') -cne $raw -or
       [IO.File]::ReadAllText($changed) -ne 'changed' -or
       (Test-Path $exe) -or (Test-Path $uninstall)) { throw 'Incorrect ownership cleanup' }
   Remove-ItemProperty -LiteralPath $runKey -Name $id
-  Remove-ItemProperty -LiteralPath $key -Name Foreign
+  Remove-ItemProperty -LiteralPath $key -Name Foreign,QuietUninstallString
   [IO.File]::Delete($changed)
   [IO.Directory]::Delete((Join-Path $root 'resources/app'))
   [IO.Directory]::Delete((Join-Path $root 'resources'))
