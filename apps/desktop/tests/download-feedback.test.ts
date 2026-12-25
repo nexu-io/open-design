@@ -616,7 +616,11 @@ for (const retry of [true, false]) it((retry ? "retries" : "cancels") +
   t.after(() => { release.resolve(); t.mock.restoreAll(); syncBuiltinESMExports(); });
   const targets = [path, path + ".next"];
   let prompts = 0;
-  dialog.showSaveDialog = async () => ({ canceled: false, filePath: targets.shift() });
+  const suggestions: string[] = [];
+  dialog.showSaveDialog = async (_, options) => {
+    suggestions.push(options.defaultPath);
+    return { canceled: false, filePath: targets.shift() };
+  };
   dialog.showMessageBox = async (_, options) => {
     assert.match(options.message, /空间不足/);
     assert.equal(warnings.length, 0);
@@ -645,6 +649,9 @@ for (const retry of [true, false]) it((retry ? "retries" : "cancels") +
     assert.equal(downloads.saveCount, 0);
     assert.ok(stalled && existsSync(parts[0]));
     assert.equal(new Set(parts).size, retry ? 3 : 2);
+    // The Chinese prompt must not set the retry flag on either fresh save.
+    const normal = join(app.getPath("downloads"), "export.txt");
+    assert.deepEqual(suggestions, retry ? [normal, "export.txt", normal] : [normal, normal]);
     assert.equal(existsSync(path), false);
     assert.deepEqual(warnings, [["Download cleanup failed", "timeout"]]);
   } finally {
