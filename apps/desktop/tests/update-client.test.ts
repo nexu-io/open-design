@@ -50,7 +50,7 @@ it("uses isolated Chromium requests, refuses redirects and distinguishes proxy, 
   };
   const controller = new AbortController();
   const read = () => readUpdate(packagedSource("1.0.0-beta.3").url, controller.signal, assert.fail);
-  for (const [event, kind] of [["ERR_CERT_DATE_INVALID", "certificate"], ["ERR_PROXY_AUTH_REQUESTED", "proxy"],
+  for (const [event, kind] of [["ERR_CERT_DATE_INVALID", "date"], ["ERR_CERT_AUTHORITY_INVALID", "certificate"], ["ERR_PROXY_AUTH_REQUESTED", "proxy"],
     ["ERR_INTERNET_DISCONNECTED", "offline"]]) {
     send = req => {
       req.emit("error", Error("generic failure"));

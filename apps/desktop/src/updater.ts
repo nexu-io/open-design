@@ -17,7 +17,7 @@ import { readUpdate, UpdateTransportError } from "./update-network.js";
 import { hasPreviewRisk, quitBudgetMs, type QuitForUpdate } from "./update-restart.js";
 import { scheduleUpdates } from "./update-schedule.js";
 
-const messages = { ...copy, date: { zh: hints.updateDate[0], en: hints.updateDate[1] } };
+const messages = { ...copy, date: { zh: hints.updateDate[0]!, en: hints.updateDate[1]! } };
 
 type Staged = NonNullable<Awaited<ReturnType<typeof stageUpdate>>>;
 type Prepared = Awaited<ReturnType<typeof prepareUpdate>>;
