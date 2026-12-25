@@ -38,32 +38,71 @@ app.whenReady().then(async () => {
   console.log("PASS language deferred, automatic check disabled, folder selection and reset");
 
   let approvals = 0;
-  guardClose(win, runtime, () => approvals++);
+  let restarting = false, updating = false;
+  guardClose(win, runtime, () => approvals++, undefined, {
+    restarting: () => restarting, requested: () => updating, idle: () => true,
+  });
   await win.loadURL("data:text/html,<textarea autofocus></textarea>");
   await win.webContents.executeJavaScript("document.querySelector('textarea').focus()");
   await win.webContents.insertText("draft");
   const prompts = [];
-  let choice = 1;
+  let draft = 0, quit = 1;
   dialog.showMessageBoxSync = (_, { message }) => {
     const ordinary = message.includes("OpenDesign");
     prompts.push(ordinary ? "ordinary" : "draft");
+    const choice = ordinary ? quit : draft;
     if (choice === -1) throw Error("closed");
-    return ordinary ? choice : 0;
+    return choice;
   };
-  win.close();
-  await delay(200);
-  assert.deepEqual(prompts.splice(0), ["draft"]);
-  confirm.click();
-  assert.equal(options().confirmQuit, true);
-  for (choice of [0, -1, 1]) {
-    app.quit();
+  async function retained(expected) {
     await delay(200);
-    assert.deepEqual(prompts.splice(0), choice === 1 ? ["ordinary", "draft"] : ["ordinary"]);
+    assert.deepEqual(prompts.splice(0), expected);
     assert.equal(runtime.getState().quit.phase, "Idle");
     assert.equal(approvals, 0);
     assert.equal(await win.webContents.executeJavaScript("document.querySelector('textarea').value"), "draft");
   }
-  console.log("PASS default off, ordinary cancel, dialog failure and independent draft veto");
+  win.close();
+  await retained(["draft"]);
+  confirm.click();
+  assert.equal(options().confirmQuit, true);
+  for ([draft, quit] of [[0, 1], [-1, 1], [1, 0], [1, -1]]) {
+    app.quit();
+    await retained(draft === 1 ? ["draft", "ordinary"] : ["draft"]);
+  }
+  win.close();
+  await retained(["draft", "ordinary"]);
+  draft = 0;
+  for ([restarting, updating] of [[true, false], [false, true]]) {
+    app.quit();
+    await retained(["draft"]);
+  }
+  restarting = updating = false;
+  draft = quit = 1;
+  app.quit();
+  await delay(200);
+  assert.deepEqual(prompts.splice(0), ["draft", "ordinary"]);
+  assert.equal(approvals, 1);
+  assert.equal(runtime.getState().quit.phase, "FlushDrafts");
+  console.log("PASS draft first, cancellation and errors retain text, restart/update skip ordinary consent, both accept");
+  // A failed flush returns the same window to the user. Simulate a slow
+  // answer on a clean page and require fresh renderer consent, once.
+  const attempt = runtime.getState().quit.attempt;
+  runtime.dispatch({ type: "QUIT_FLUSH_FAILED", attempt, monotonicNowMs: Math.round(performance.now()) });
+  await win.loadURL("data:text/html,<p>clean</p>");
+  const approved = Promise.withResolvers();
+  dialog.showMessageBoxSync = (_, { message }) => {
+    prompts.push(message.includes("OpenDesign") ? "ordinary" : "draft");
+    if (prompts.length === 1) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5100);
+    approved.resolve();
+    return 1;
+  };
+  win.close();
+  await approved.promise;
+  await delay(350);
+  assert.deepEqual(prompts, ["ordinary"]);
+  assert.equal(runtime.getState().quit.attempt, attempt + 2);
+  assert.equal(approvals, 2);
+  console.log("PASS slow ordinary consent refreshes the clean renderer check without repeating the dialog");
   writeFileSync(join(root, "desktop-options.json"), '{"writerVersion":2,"minReaderVersion":2,"data":{}}');
   auto.click();
   assert.equal(auto.checked, true);
