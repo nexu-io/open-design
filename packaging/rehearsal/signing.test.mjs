@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { basename, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, symlinkSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { signBundle } from '../internal/adhoc.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { X509Certificate } from 'node:crypto';
 import { checkPublic, requireProtection, selectPlatform, checkSelectedEnvironment } from './environment.mjs';
 import { cleanup, notarize } from './mac.mjs';
 import { inventory } from "../internal/inventory.mjs";
-import { signer, build, prepare, main, uninstall, setup, offset } from './windows.mjs';
+import { signer, build, prepare, main, uninstall, setup, offset, receipt } from './windows.mjs';
 
 function temp(t) {
   const root = mkdtempSync(join(tmpdir(), 'fake-tools-'));
@@ -425,7 +425,9 @@ for (const missing of [main, uninstall, setup, 'elevate.exe', 'test.dll', 'addon
             assert.equal(bytes.toString('utf8', pos + 4, pos + 4 + size), file === 'vendor.dll' ? 'original' : 'signed');
             pos += 4 + size;
           }
-          assert.equal(pos, bytes.length);
+          const length = bytes.readInt32LE(pos);
+          assert.deepEqual(bytes.subarray(pos + 4), readFileSync(join(root, receipt)));
+          assert.equal(pos + 4 + length, bytes.length);
         }
         writeFileSync(join(args[5], basename(args[6])), 'signed');
       }
@@ -634,3 +636,71 @@ test('only exact selectors request one protected environment', () => {
     assert.throws(() => checkSelectedEnvironment(value, () => ({})), /independent approval/);
   }
 });
+
+for (const fault of ['', 'create', 'attach', 'layout', 'detach', 'convert', 'sign', 'submit', 'staple',
+  'validate', 'verify', 'assess', 'mount', 'shortcut', 'version', 'arch', 'app bytes', 'unmount']) {
+  test('beta disk image gates: ' + (fault || 'success'), { skip: process.platform === 'win32' }, t => {
+    const root = temp(t);
+    const env = mac(root);
+    const app = join(root, 'OpenDesign.app');
+    const version = '1.0.0-beta.7';
+    const image = join(root, 'OpenDesign.dmg');
+    mkdirSync(join(app, 'Contents/Resources/app'), { recursive: true });
+    writeFileSync(join(app, 'Contents/Resources/app/package.json'), JSON.stringify({ name: 'opendesign-next-test', version }));
+    const events = [];
+    const run = (path, args) => {
+      const tool = basename(path);
+      const target = args.at(-1);
+      const ok = stdout => ({ status: 0, stdout });
+      const gate = step => {
+        events.push(step);
+        return step === fault ? { status: 1 } : ok('');
+      };
+      if (args[0] === 'list-keychains') return ok(original);
+      if (args[0] === 'find-identity') return ok('A'.repeat(40) + ' "Developer ID Application: Fake (TEAM)"');
+      if (args[0] === 'notarytool') {
+        if (args[2] === image && gate('submit').status) return { status: 1 };
+        return ok('{"status":"Accepted"}');
+      }
+      if (tool === 'ditto' && args[0] === '-c') events.push('submission');
+      if (tool === 'hdiutil') {
+        if (args[0] === 'attach') {
+          const mount = args.at(-2);
+          mkdirSync(mount);
+          if (target === image) {
+            cpSync(app, join(mount, 'OpenDesign.app'), { recursive: true });
+            if (fault === 'app bytes') writeFileSync(join(mount, 'OpenDesign.app/extra'), 'changed');
+            symlinkSync(fault === 'shortcut' ? '/' : '/Applications', join(mount, 'Applications'));
+            writeFileSync(join(mount, '.DS_Store'), 'layout');
+            return gate('mount');
+          }
+        }
+        if (args[0] === 'detach') {
+          rmSync(target, { recursive: true });
+          return gate(events.includes('mount') ? 'unmount' : 'detach');
+        }
+        return gate(args[0]);
+      }
+      if (tool === 'osascript') return gate('layout');
+      if (tool === 'plutil') return ok(fault === 'version' ? '2.0.0' : '1.0.0');
+      if (tool === 'lipo') return ok(fault === 'arch' ? 'arm64' : 'x86_64');
+      if (target === image) {
+        if (tool === 'codesign') return gate(args[0] === '--force' ? 'sign' : 'verify');
+        if (tool === 'spctl') return gate('assess');
+        if (args[0] === 'stapler') return gate(args[1]);
+      }
+      return ok('');
+    };
+    const invoke = () => notarize(app, join(root, 'update.zip'), env, run, (path, sign) => sign(path),
+      { image, version, arch: 'x64' });
+    if (fault) assert.throws(invoke, /failed|Wrong DMG|must match|shortcut/);
+    else {
+      invoke();
+      assert.deepEqual(events, ['submission', 'create', 'attach', 'layout', 'detach', 'convert', 'sign', 'submit',
+        'staple', 'validate', 'verify', 'assess', 'mount', 'unmount']);
+    }
+    if (events.includes('layout')) assert.ok(events.includes('detach'));
+    if (events.includes('mount') && fault !== 'mount') assert.ok(events.includes('unmount'));
+    assert.ok(!existsSync(join(root, env.MAC_SESSION)));
+  });
+}

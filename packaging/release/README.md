@@ -52,7 +52,7 @@ gh run list -R "$repo" --branch next-beta-publish --commit "$sha" --limit 5
 ```
 
 - **草稿**。工作流先拒绝同名 tag、公开版或草稿，再预留一个空草稿给并行签名机。草稿绑定本次运行、SHA 和 tag。只有具有写权限的人能看到草稿及附件。
-- **签名审批**。签名审核人在 Actions 的 Review deployments 核对完整 SHA、运行编号、attempt 1、目标平台和所选签名身份，批准 `next-beta-publish-signing`。托管机使用锁定依赖构建，临时注入清单版本，复用演练的 Developer ID、公证、装订、Gatekeeper 或 Certum、NSIS、安装与卸载检查。清理签名会话后，直接向指定草稿 ID 上传最终 ZIP 或 EXE，核对服务端返回的大小与 SHA-256。没有明文 Actions 附件，也不保存签名机之间共享的解密私钥。原演练流程仍对 Actions 附件做 CMS 加密。若沿用加密附件中转，需额外安排接收人解密、重新验签和上传，或让另一台机器持有解密私钥，故这里选择直传。
+- **签名审批**。签名审核人在 Actions 的 Review deployments 核对完整 SHA、运行编号、attempt 1、目标平台和所选签名身份，批准 `next-beta-publish-signing`。托管机使用锁定依赖构建，临时注入清单版本，复用演练的 Developer ID、公证、装订、Gatekeeper 或 Certum、NSIS、安装与卸载检查。Mac 从已签名、公证并装订的应用生成拖拽安装 DMG。DMG 单独签名、公证、装订，执行 codesign、stapler validate 和 spctl 的 primary-signature 检查。只读挂载后核对版本、架构、逐文件摘要和符号链接。清理签名会话后向草稿直传 DMG 或 EXE。发布工作流不生成或保存更新 ZIP。
 - **公开前核对**。组装作业按签名机输出的附件编号、文件名、大小和摘要逐个下载复核，上传 `SHA256SUMS`。发布审核人从运行摘要取得草稿 ID 和 SHA-256，核对下列结果、用户说明和平台验签记录。此时先不要点击环境批准。
 
 ```bash
@@ -145,7 +145,7 @@ gh api --method DELETE "repos/$repo/releases/$stale"
 
 | 沿用 | 本仓调整 |
 | --- | --- |
-| 原生架构矩阵、锁定依赖、构建时注入版本、独立签名会话、签后验签 | 复用本仓 `packaging/rehearsal`，保留签名审批。Mac 首版发已签名、公证和装订的 app ZIP。OpenTV 的 DMG 路径依赖 electron-builder、镜像签名、提交镜像公证及两层装订。现有脚本在 ZIP 生成后即清理钥匙串，另包 DMG 无法继承镜像签名。 |
+| 原生架构矩阵、锁定依赖、构建时注入版本、独立签名会话、签后验签 | 复用本仓 `packaging/rehearsal`，保留签名审批。Mac 使用系统 hdiutil 生成 OpenDesign-<版本>-darwin-arm64.dmg 和 OpenDesign-<版本>-darwin-x64.dmg。选择 Windows 时保留 OpenDesign-<版本>-win32-x64.exe。首发页仅另附 SHA256SUMS，公开后重新读取附件列表并下载全部文件核对。 |
 | 严格 tag、检查同名草稿、完整文件清单、SHA-256、审批后核验、预发布不动 Latest | 使用 `desktop-next-vX.Y.Z-beta.N`，直传私有草稿。无需推版本 tag 触发，不搬自动重跑、升级演练、分批更新、R2 同步、更新元数据或发卡。 |
 
 核查基线为 Open Design `main@9b62052db1` 的 56 个工作流和 `next@e289a1a1a6` 的 3 个工作流。两边 `push.tags`、不限制分支的 `push`、`create` 和 `release` 事件均为 **零**。全部现有 push 分支匹配规则如下，部分另有路径过滤。
@@ -199,6 +199,38 @@ security find-generic-password -s "$KEY_SERVICE" -a "$KEY_ACCOUNT" -w | base64 -
 
 两人比对公钥指纹，独立 PR 替换客户端公钥和指纹断言。用旧钥签发内含新公钥的过渡版本，保留旧清单直至试点完成。随后将下面签名和续签管道的服务名、公钥文件换成新值，按相同流程签发更高版本。单清单不支持双签，错过过渡版的客户端需线下安装。切换失败时暂停清单，按各自信任的钥匙分发修复包。疑似泄露时立即撤下清单，通过独立可信渠道发新钥安装包。
 
+### 从已公开的 DMG 制作 Mac 更新包
+
+发布负责人在受控 Mac 上逐架构执行。使用本次获批提交中的工具和签名团队标识，DMG 摘要取自独立批准记录。脚本先校验本地快照的 SHA-256，再只读挂载，核验应用的 Developer ID、团队、标识、装订、公证、版本和架构。用 ditto 保留应用目录和资源，解压复验签名及逐文件摘要、符号链接。成功卸载后才在镜像旁生成 ZIP 并打印摘要，不覆盖旧文件，不读取密钥。若卸载失败，检查 hdiutil info 并安全卸载残留卷后再试。Windows 直接从首发页取经核验的 EXE。
+
+```bash
+set +x
+set -euo pipefail
+umask 077
+repo=nexu-io/open-design
+arch=arm64  # Intel 用 x64
+target=darwin-$arch
+version=1.0.0-beta.2
+read -r -p '输入已批准的 DMG SHA256 ' dmg_hash
+[[ $dmg_hash =~ ^[0-9a-f]{64}$ ]]
+base="OpenDesign-$version-$target"
+release="desktop-next-v$version"
+gh api "repos/$repo/releases/tags/$release" | jq -e \
+  --arg name "$base.dmg" --arg hash "sha256:$dmg_hash" \
+  '.prerelease and (.draft | not) and any(.assets[]; .name == $name and .digest == $hash)'
+dir=$(mktemp -d "${TMPDIR:?}/od-update.XXXXXXXX")
+gh release download "$release" -R "$repo" -p "$base.dmg" -D "$dir"
+node packaging/release/mac-update.mjs "$dir/$base.dmg" "$dmg_hash" "$version" "$arch"
+file="$dir/$base.zip"
+```
+
+记录脚本打印的 ZIP 摘要，按更新审批流程独立核准后再签清单。留存首次获批 ZIP 供续签，重复打包可能改变归档摘要，禁止给同一版本替换文件。
+
+```bash
+read -r -p '输入已批准的 ZIP SHA256 ' APPROVED_SHA256
+test "$(shasum -a 256 "$file" | cut -d ' ' -f1)" = "$APPROVED_SHA256"
+```
+
 ### 签名和灰度
 
 在 Mac 发布机用以下变量。每个平台分别执行，目标只取 darwin-arm64、darwin-x64、win32-x64，Windows 用已签名的 exe。先独立核实公证或 Authenticode、包内版本、架构和批准的摘要。输出目录必须全新。签名只生成本地副本和清单，失败时弃用该目录。公钥来自已复核构建，不能从下载端取信。
@@ -211,10 +243,10 @@ KEY_ACCOUNT="<account>"
 repo=nexu-io/open-design
 tag=desktop-next-updates
 url="https://github.com/$repo/releases/download/$tag/"
-target=darwin-arm64
-version=1.0.0-beta.2
+# Mac 沿用上一步的 target、version、file 和 APPROVED_SHA256。
+# Windows 先设置 target=win32-x64、version、file 和获批的 APPROVED_SHA256。
 ext=zip
-file="OpenDesign-$version-$target.$ext"
+if [[ $target == win32-x64 ]]; then ext=exe; fi
 out="upload-$target-$version"
 tool=packaging/release/update-feed.mjs
 node --input-type=module -e 'import {source} from "./apps/desktop/dist/update-source.js"; process.stdout.write(source.publicKeyPem)' > public.pem
@@ -262,4 +294,14 @@ node "$tool" verify "$target" "$version" public.pem "$url" "$digest"
 ```bash
 gh release delete-asset "$tag" "$target.json" -R "$repo" --yes
 test "$(curl -s -o /dev/null -w '%{http_code}' "$url$target.json")" = 404
+```
+
+如果还需撤下 ZIP，另行获批并确认所有有效清单均已停止引用该摘要，核实远端文件后再执行。此操作不会撤下首发页的 DMG。
+
+```bash
+test "$ext" = zip
+test "$digest" = "$APPROVED_SHA256"
+test "$(gh release download "$tag" -R "$repo" -p "$digest.zip" -O - | shasum -a 256 | cut -d ' ' -f1)" = "$digest"
+gh release delete-asset "$tag" "$digest.zip" -R "$repo" --yes
+test "$(curl -sS -o /dev/null -w '%{http_code}' "$url$digest.zip")" = 404
 ```
