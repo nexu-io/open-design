@@ -76,11 +76,13 @@ import {
   commentPreviewCanvasSize,
   computeReorderedSortKey,
   desktopPreviewAutoFitZoomPercent,
+  deckThumbnailRenderViewportSize,
   desktopPreviewDocumentContentWidth,
   deckKeyboardShortcutForEvent,
   effectivePreviewScale,
   fileVersionPreviewOptions,
   manualEditHistoryStyleSnapshot,
+  manualEditPreviewShellStyle,
   parseInspectOverridesFromSource,
   previewOverlayTransform,
   previewMeasurementFrameIsUsable,
@@ -1123,6 +1125,116 @@ describe('FileViewer preview scale', () => {
         contentWidth: 1440,
       }),
     ).toBe(150);
+  });
+
+  it('scales the rendered desktop deck shell when zooming in and out (#5805)', () => {
+    const file = baseFile({
+      name: 'deck-zoom.html',
+      path: 'deck-zoom.html',
+      mime: 'text/html',
+      kind: 'html',
+      artifactManifest: {
+        version: 1,
+        kind: 'deck',
+        title: 'Deck zoom',
+        entry: 'deck-zoom.html',
+        renderer: 'deck-html',
+        exports: ['html'],
+      },
+    });
+    const { container } = render(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={file}
+        isDeck
+        liveHtml='<html><body><section class="slide">one</section><section class="slide">two</section></body></html>'
+      />,
+    );
+    const shell = container.querySelector<HTMLElement>('.comment-frame-clip > div');
+    expect(shell).not.toBeNull();
+    expect(shell!.style).toMatchObject({
+      width: '100%',
+      height: '100%',
+      transform: 'scale(1)',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '100%' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '150%' }));
+    expect(shell!.style).toMatchObject({
+      width: '100%',
+      height: '100%',
+      transform: 'scale(1.5)',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '150%' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '50%' }));
+    expect(shell!.style).toMatchObject({
+      width: '100%',
+      height: '100%',
+      transform: 'scale(0.5)',
+    });
+  });
+
+  it('keeps a deck optically zoomed when Edit freezes the viewport (#5805)', () => {
+    expect(manualEditPreviewShellStyle('desktop', 0.5, 800, { isDeck: true })).toMatchObject({
+      width: '100%',
+      height: '100%',
+      transform: 'scale(0.5)',
+    });
+    // HTML previews still freeze the reflow box so entering Edit does not
+    // relayout the document under a different viewport.
+    expect(manualEditPreviewShellStyle('desktop', 0.5, 800)).toMatchObject({
+      width: '1600px',
+      height: '200%',
+      transform: 'scale(0.5)',
+    });
+  });
+
+  it('renders deck rail thumbnails at the main iframe viewport (#5805)', () => {
+    expect(deckThumbnailRenderViewportSize('desktop', 0.5, { width: 800, height: 600 }, true))
+      .toEqual({ width: 800, height: 600 });
+    // Non-deck HTML previews expand the iframe box by 1/scale, so the rail
+    // keeps dividing there.
+    expect(deckThumbnailRenderViewportSize('desktop', 0.5, { width: 800, height: 600 }, false))
+      .toEqual({ width: 1600, height: 1200 });
+    expect(deckThumbnailRenderViewportSize('tablet', 0.5, { width: 800, height: 600 }, true))
+      .toEqual({ width: 820, height: 1180 });
+  });
+
+  it('preserves inverse-percentage reflow for rendered non-deck desktop HTML zoom', () => {
+    const file = baseFile({
+      name: 'html-zoom.html',
+      path: 'html-zoom.html',
+      mime: 'text/html',
+      kind: 'html',
+    });
+    const { container } = render(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={file}
+        liveHtml='<html><body><main>HTML preview</main></body></html>'
+      />,
+    );
+    const shell = container.querySelector<HTMLElement>('.comment-frame-clip > div');
+    expect(shell).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '100%' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '150%' }));
+    expect(shell!.style).toMatchObject({
+      width: `${100 / 1.5}%`,
+      height: `${100 / 1.5}%`,
+      transform: 'scale(1.5)',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '150%' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '50%' }));
+    expect(shell!.style).toMatchObject({
+      width: '200%',
+      height: '200%',
+      transform: 'scale(0.5)',
+    });
   });
 
   it('measures desktop preview document content width from real iframe layout', () => {
