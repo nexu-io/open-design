@@ -1,3 +1,4 @@
+import type { KernelEffect } from "@open-design/desktop-core";
 import { useChinese, options } from "./native-options.js";
 import { app, dialog, type BrowserWindow } from "electron";
 import type { DesktopShellRuntime } from "./main.js";
@@ -21,7 +22,25 @@ const observe = `(() => {
 })()`;
 
 const now = (): number => Math.round(performance.now());
-const registered = new WeakSet<Electron.WebContents>();
+const registered = new WeakMap<Electron.Session, Set<Electron.WebContents>>();
+function attachProbe(view: Electron.WebContents): void {
+  const profile = view.session;
+  const users = registered.get(profile) ?? new Set<Electron.WebContents>();
+  if (users.has(view)) return;
+  if (!users.size) {
+    profile.protocol.handle("od-close", () => new Response(null, { status: 204 }));
+    registered.set(profile, users);
+  }
+  users.add(view);
+  view.once("destroyed", () => {
+    users.delete(view);
+    if (!users.size) {
+      registered.delete(profile);
+      profile.protocol.unhandle("od-close");
+    }
+  });
+}
+
 // Aborting consent does not cancel Chromium's 204 navigation. Let it drain
 // before a subsequent close or account switch tests the loading state.
 const probing = new WeakMap<Electron.WebContents, { url: string; loading: Promise<void> }>();
@@ -83,12 +102,7 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
       if (!view.getURL()) return finish("allow");
       if (await hasUnsent(view)) return confirmClose();
       if (settled || win.isDestroyed()) return;
-      if (!registered.has(view)) {
-        const protocol = view.session.protocol;
-        protocol.handle("od-close", () => new Response(null, { status: 204 }));
-        registered.add(view);
-        win.once("closed", () => protocol.unhandle("od-close"));
-      }
+      attachProbe(view);
       const frames = view.mainFrame.framesInSubtree;
       const run = (frame: Electron.WebFrameMain, code: string) => frame === view.mainFrame
         ? view.executeJavaScriptInIsolatedWorld(1001, [{ code }])
@@ -123,16 +137,19 @@ export function guardClose(
   win: BrowserWindow, runtime: DesktopShellRuntime, onConsent: (until: number) => void, onCancel?: () => void,
   update?: { restarting?(): boolean; requested(): boolean; idle(): boolean },
   downloads?: { confirm(): boolean; revision(): number },
+  group?: { windows(): BrowserWindow[]; closeOne(): void; busy(): boolean },
 ): void {
   const view = win.webContents;
   trackEdits(view);
-  const webContentsId = view.id;
+  const windows = () => group?.windows() ?? [win];
   let pending = false;
-  function request(event: Electron.Event): void {
+  function request(event: Electron.Event, local = false): void {
     if (win.isDestroyed() || runtime.getState().quit.phase === "Terminated") return;
     event.preventDefault();
     if (pending || runtime.getState().quit.phase !== "Idle") return;
     const reason = update?.requested() ? "auto-update" : "user-quit";
+    if (group?.busy()) return;
+    if (local && group && windows().length > 1 && reason === "user-quit") return group.closeOne();
     begin(reason, reason === "user-quit" && !update?.restarting?.() && options().confirmQuit);
   }
   function confirmQuit(): boolean {
@@ -145,14 +162,29 @@ export function guardClose(
     } catch { return false; }
   }
   function begin(reason: "user-quit" | "auto-update", askQuit: boolean, approved?: number): void {
+    const editors = windows();
+    const ids = editors.map(editor => editor.webContents.id);
     const effects = runtime.dispatch({
-      type: "QUIT_REQUESTED", reason, webContentsIds: [webContentsId], monotonicNowMs: now(),
+      type: "QUIT_REQUESTED", reason, webContentsIds: ids, monotonicNowMs: now(),
     });
     const prompt = effects.find(effect => effect.type === "ASK_WEBCONTENTS_BEFOREUNLOAD");
     if (!prompt) return onCancel?.();
     const { attempt, consentDeadlineMs } = runtime.getState().quit;
     pending = true;
-    void confirmLeave(win, consentDeadlineMs ?? now()).then(decision => {
+    async function consent(): Promise<Decision> {
+      let result: Decision = "allow";
+      for (const editor of editors) {
+        if (editor.isDestroyed() || runtime.getState().quit.attempt !== attempt) return "cancel";
+        // A human discard may outlast the kernel attempt. Give each remaining
+        // renderer its own probe budget, then retire expired consent below.
+        const decision = await confirmLeave(editor, result === "discard" ? undefined : consentDeadlineMs ?? now());
+        if (decision === "cancel" || editor.isDestroyed()) return "cancel";
+        if (decision === "discard") result = decision;
+        if (editors.length > 1) editor.setEnabled(false);
+      }
+      return result;
+    }
+    void consent().catch(() => "cancel" as const).then(decision => {
       pending = false;
       const quit = runtime.getState().quit;
       if (quit.phase !== "BeforeUnload" || quit.attempt !== attempt || win.isDestroyed()) {
@@ -167,9 +199,13 @@ export function guardClose(
       const current = runtime.getState().quit;
       if (win.isDestroyed() || current.phase !== "BeforeUnload" || current.attempt !== attempt) return;
       const started = now();
-      let effects = runtime.dispatch({
-        type: "WEBCONTENTS_UNLOAD_ACK", attempt, webContentsId, vetoed, monotonicNowMs: started,
-      });
+      let effects: readonly KernelEffect[] = [];
+      for (const webContentsId of ids) {
+        effects = runtime.dispatch({
+          type: "WEBCONTENTS_UNLOAD_ACK", attempt, webContentsId, vetoed, monotonicNowMs: started,
+        });
+        if (vetoed) break;
+      }
       if (vetoed) return onCancel?.();
       // The renderer deadline cannot expire a human decision. Retire the old
       // attempt and start a fresh flush only after explicit discard.
@@ -192,9 +228,12 @@ export function guardClose(
       onConsent(flushDeadline(effects, started));
     });
   }
-  win.on("close", request);
-  app.on("before-quit", request);
+  const quit = (event: Electron.Event) => {
+    if (windows()[0] === win) request(event);
+  };
+  win.on("close", event => request(event, true));
+  app.on("before-quit", quit);
   win.once("closed", () => {
-    app.off("before-quit", request);
+    app.off("before-quit", quit);
   });
 }

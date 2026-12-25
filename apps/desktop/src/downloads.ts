@@ -63,6 +63,34 @@ function suggestion(raw: string): string {
   return Array.from(name).slice(0, 56).join("") + suffix;
 }
 
+type DownloadHandler = (event: Electron.Event, item: Electron.DownloadItem, source: Electron.WebContents) => void;
+const sources = new WeakMap<Electron.Session, { handlers: Map<Electron.WebContents, DownloadHandler>; route: DownloadHandler }>();
+
+function attachDownloadSource(win: BrowserWindow, handler: DownloadHandler): () => void {
+  const owner = win.webContents;
+  const profile = owner.session;
+  let entry = sources.get(profile);
+  if (!entry) {
+    const handlers = new Map<Electron.WebContents, DownloadHandler>();
+    const route: DownloadHandler = (event, item, source) => {
+      const handle = handlers.get(source);
+      if (handle) handle(event, item, source);
+      else event.preventDefault();
+    };
+    profile.on("will-download", route);
+    entry = { handlers, route };
+    sources.set(profile, entry);
+  }
+  entry.handlers.set(owner, handler);
+  return () => {
+    entry.handlers.delete(owner);
+    if (!entry.handlers.size) {
+      profile.off("will-download", entry.route);
+      sources.delete(profile);
+    }
+  };
+}
+
 export function attachDownloads(win: BrowserWindow, origins: readonly string[]): Downloads {
   const refreshFolder = () => {
     const directory = options().directory;
@@ -184,11 +212,10 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     get directCount() { return direct.size; }, offerInterruptedDownload, children, pending: undefined, closing: false, disposeFeedback,
   };
   const saves: { url: string; filename: string; owner: number; retry?: boolean }[] = [];
-  const profile = win.webContents.session;
-  profile.on("will-download", onDownload);
+  const detach = attachDownloadSource(win, onDownload);
   win.once("closed", () => {
     win.off("focus", refreshFolder);
-    profile.off("will-download", onDownload);
+    detach();
     disposeFeedback();
   });
   function onDownload(event: Electron.Event, item: Electron.DownloadItem, source: Electron.WebContents): void {
