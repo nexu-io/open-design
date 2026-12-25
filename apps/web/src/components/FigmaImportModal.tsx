@@ -67,9 +67,9 @@ export function FigmaImportModal({
 
   const pickFile = useCallback((files: File[]) => {
     if (files.length === 0) return;
-    const fig = files.find((f) => f.name.toLowerCase().endsWith('.fig'));
+    const fig = files.find((f) => /\.(fig|pen)$/i.test(f.name));
     if (!fig) {
-      setError('That isn’t a .fig file. Export your Figma file as .fig (File → Save local copy) and drop it here.');
+      setError('That isn’t a .fig or .pen file. Export your Figma file as .fig (File → Save local copy), or drop a Pencil .pen document.');
       return;
     }
     setMode('file');
@@ -213,7 +213,7 @@ export function FigmaImportModal({
               >
                 <Icon name={file ? 'check' : 'upload'} size={26} className={styles.dropIcon} />
                 <p className={styles.dropTitle}>
-                  {file ? file.name : (<>Drop a <code>.fig</code> here, or <span className={styles.dropLink}>browse</span></>)}
+                  {file ? file.name : (<>Drop a <code>.fig</code> or <code>.pen</code> here, or <span className={styles.dropLink}>browse</span></>)}
                 </p>
                 <p className={styles.dropHint}>
                   Decoded on your machine — tokens, components &amp; assets. No Figma account.
@@ -221,7 +221,7 @@ export function FigmaImportModal({
                 <input
                   ref={inputRef}
                   type="file"
-                  accept=".fig"
+                  accept=".fig,.pen"
                   className={styles.fileInput}
                   onChange={(e) => {
                     pickFile(Array.from(e.target.files ?? []));
