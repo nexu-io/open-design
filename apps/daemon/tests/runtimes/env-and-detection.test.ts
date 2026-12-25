@@ -8,11 +8,28 @@ import {
   antigravity, assert, chmodSync, detectAgents, detectAgentsStream, inspectAgentExecutableResolution, join, minimalAgentDef, mkdirSync, mkdtempSync, opencode, resolveAgentExecutable, rmSync, spawnEnvForAgent, tmpdir, withEnvSnapshot, withPlatform, writeFileSync,
 } from './helpers/test-helpers.js';
 import { isCursorAuthFailureText } from '../../src/runtimes/auth.js';
+import { kimchiAgentDef } from '../../src/runtimes/defs/kimchi.js';
 import { agentCapabilities } from '../../src/runtimes/capabilities.js';
 import { getRememberedLiveModels } from '../../src/runtimes/models.js';
 
 const fsTest = process.platform === 'win32' ? test.skip : test;
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
+
+test('kimchi builds current RPC args without retired directory flags', () => {
+  const args = kimchiAgentDef.buildArgs(
+    'test prompt',
+    [],
+    ['/tmp/skill', '/tmp/design-system'],
+    { model: 'kimi-k3.1-pro', reasoning: 'high' },
+  );
+
+  assert.deepEqual(args, [
+    '--mode', 'rpc',
+    '--model', 'kimi-k3.1-pro',
+    '--thinking', 'high',
+  ]);
+  assert.equal(args.includes('--append-system-prompt'), false);
+});
 
 // Claude Code owns its own auth resolution. Preserve credentials from the
 // inherited environment so users who run the local CLI with API-key auth get
@@ -490,6 +507,7 @@ test('resolveAgentExecutable supports configured binary overrides for non-Codex 
     ['deepseek', 'deepseek', 'DEEPSEEK_BIN'],
     ['trae-cli', 'traecli', 'TRAE_CLI_BIN'],
     ['aider', 'aider', 'AIDER_BIN'],
+    ['kimchi', 'kimchi', 'KIMCHI_BIN'],
   ];
   const dir = mkdtempSync(join(tmpdir(), 'od-agent-bin-overrides-'));
   try {

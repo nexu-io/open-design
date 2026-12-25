@@ -225,6 +225,7 @@ const AGENT_CLI_ENV_KEYS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['kimi', new Set(['KIMI_BIN'])],
   ['kiro', new Set(['KIRO_BIN'])],
   ['kilo', new Set(['KILO_BIN'])],
+  ['kimchi', new Set(['KIMCHI_BIN', 'KIMCHI_API_KEY'])],
   ['opencode', new Set(['OPENCODE_BIN', 'TMPDIR', 'TMP', 'TEMP'])],
   // PI_CODING_AGENT_DIR is pi's own config-directory override (default
   // `~/.pi/agent`), the same contract CLAUDE_CONFIG_DIR and CODEX_HOME carry
@@ -249,6 +250,10 @@ const AGENT_CLI_AUTH_ENV_KEYS: ReadonlyMap<string, {
   ['codex', {
     auth: new Set(['CODEX_API_KEY', 'OPENAI_API_KEY']),
     baseUrl: new Set(['OPENAI_BASE_URL']),
+  }],
+  ['kimchi', {
+    auth: new Set(['KIMCHI_API_KEY']),
+    baseUrl: new Set<string>(),
   }],
 ]);
 
