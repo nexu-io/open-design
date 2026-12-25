@@ -1,39 +1,73 @@
-OpenDesign 新客户端（测试版）
+# OpenDesign 1.0.0-beta.3 测试版
 
-- 这是测试版，只有苹果电脑版，要求 macOS 13 或更新。Apple 芯片下载文件名带 arm64 的，Intel 下载带 x64 的。Intel 版还没有在 Intel 电脑上实测过，遇到问题请告诉我们。
-- 第一次安装时：双击打开 DMG，把 OpenDesign 拖到「应用程序」快捷方式，推出磁盘映像后从「应用程序」打开。如果「应用程序」里已经有一个叫 OpenDesign 的应用，请不要点替换，把这一版放到别的文件夹里打开。
-- 它和你现在用的老版（Open Design，中间有空格）是两个应用，可以同时装，不会覆盖老版，也不会动老版的数据。
-- 这一版不会把老版的本地作品搬过来。云端作品登录后就能看到。
-- 点「登录」后，在默认浏览器里用平时的方式登录。浏览器里已经登录了 Studio，就会直接使用那个账号。浏览器验证完成后，可以关掉提示页，回到客户端继续。如果提前关了登录页，请回到客户端点「重试」。
-- 想用另一个账号，请选「OpenDesign → 换账号…」。确认后，浏览器会先退出当前的 Studio 账号。即使中途取消，也不会恢复原来的登录。请用想换到的账号重新登录。
-- 在客户端退出登录时，可能同时退出浏览器里的官网。共用电脑时，请打开浏览器确认官网和 Studio 都已退出。
-- 忘了密码可以点「忘记密码」，但它会让你在其他地方退出登录。
-- 输入框里没发送的文字只留在当前窗口，电脑突然断电或强制退出会丢，重要内容请先发送。
-- 升级套餐和充值会在浏览器里打开。请确认浏览器里登录的是同一个账号，付完款后，在客户端菜单里点「显示 → 刷新」就能看到；没变化就退出重开。
-- AI 回复里的链接，直接点可能打不开。请在链接上点右键，选「在浏览器打开」。
-- 右键菜单、下载进度和完成通知、窗口大小和位置记忆都有了。菜单里可以新建、前进、后退、刷新和缩放，应用菜单的「桌面选项」里可以改开机启动、下载通知和硬件加速。
-- 每次打开时，客户端会检查新版，下载好后问你要不要重启安装；也可以在菜单里点「检查更新…」。万一更新不了，先退出应用，重新下载安装包，替换掉原来装的这一版就行，登录还在。
-- 更新后如果打不开，请先重新下载安装包，替换掉这一版。还是打不开就告诉我们，先不要删应用和本机数据。更新前的那一版还留在电脑里，请不要自己打开，它可能读不了新的草稿。
-- 可以在「帮助 → 连接本机 Agent」里，把 OpenDesign 接进这台电脑上的 Claude Code 和 Codex。接好后，它们能新建作品、查看和修改你授权的作品，还能生成素材（会花你的积分）。连接前会列出要改的配置，你确认后才改；登录用哪个账号，在浏览器里选。Claude Code 接好后，还要在里面输入 /mcp 完成登录。断开时只去掉 OpenDesign 这一项，其他设置内容不变，文件格式可能略有不同。Codex 断开后，这台电脑上的登录会清掉，但服务器上的授权不会当场撤销；如果担心泄露，请告诉我们。万一没改成功，会留一份原配置的备份并告诉你在哪，里面可能有密钥，用完请删掉。
-- 卸载：退出应用，把这一版 OpenDesign（中间没有空格）拖到废纸篓。老版不受影响。
-- 遇到问题：找给你发链接的人，附上菜单里导出的诊断文件，里面没有作品内容和账号密码。
+## 这次有什么新变化
 
-New OpenDesign desktop app (beta)
+- **下载时更容易保住文件。** 退出或切换账号时，如果还有下载没完成，默认会让你等一等。等下载完成后，再退出或切换即可。连续导出多个文件时，部分下载会排队，逐个询问保存位置。队列满了，请稍后再试。
+- **断网后可以选择下一步。** 看到「下载中断」时，可以取消，或在联网后继续。如果文件不支持续传，可能需要从头下载或重新导出。
+- **登录过期后更容易回到项目。** 打开 Studio 项目时如果提示登录过期，按提示在默认浏览器里用原账号重新登录，客户端会尝试带你回到这个项目。换成其他账号时不会带过去。
+- **更新失败时有更多提示。** 手动检查更新时，客户端会区分网络、磁盘空间和验证问题。如果安装没完成且留有记录，下次正常打开会提示你重试或以后再说。在安全模式下，请先正常重启应用。
+- **桌面选项更多了。** Mac 选「OpenDesign → 桌面选项」，Windows 选「文件 → 桌面选项」。可以选择跟随系统、简体中文或英文（重启生效），更改下载位置，设置启动时检查更新（默认开启）和退出前确认（默认关闭）。窗口底色会跟随 Studio 支持的浅色和深色主题。「帮助」里可以查看更新日志、提交反馈和加入社区。
 
-- This beta is available for Mac only and requires macOS 13 or later. If your Mac has Apple silicon, download the file with arm64 in its name. If it has an Intel processor, choose the file with x64 in its name. We haven’t tested the Intel version on an Intel Mac yet. Please let us know if you run into any problems.
-- The first time you install, open the DMG, drag OpenDesign onto the Applications shortcut, eject the disk image, then open OpenDesign from Applications. If Applications already has an app called OpenDesign, don’t replace it. Put this version in another folder and open it there.
-- You can keep this app and the older one (Open Design, with a space) installed together. The beta won’t replace the version you use now or change its data.
-- This version doesn’t bring over projects stored locally in the older app. Sign in to see your cloud projects.
-- Choose Sign in and use your usual sign-in method in your default browser. If you’re already signed in to Studio there, the app uses that account. After browser verification, you can close the tab and return to the app to continue. If you close the sign-in page too soon, choose Retry in the app.
-- To use another account, choose “Switch Account…” in the OpenDesign menu. Once you confirm, your browser signs out of Studio first. Canceling later won’t sign you back in. Sign in with the account you want.
-- Signing out of the app may also sign you out of the website in your browser. On a shared computer, check that you’re signed out of both the website and Studio in your browser.
-- You can use “Forgot password,” but it will sign you out everywhere else.
-- Unsent text stays in the current window. A power outage or force quit will erase it, so send anything important first.
-- Plan upgrades and credit purchases open in your browser. Make sure you’re signed in to the same account there. After you pay, choose View > Reload in the app to see the change. If nothing changes, quit the app and reopen it.
-- Links in AI replies may not open when you click them. Right-click the link and choose Open in Browser instead.
-- This version adds a right-click menu, download progress and completion notifications, and remembers your window size and position. You can create, go back or forward, reload and zoom from the menu. Under Desktop Options in the app menu, you can change open at login, download notifications and hardware acceleration.
-- The app checks for updates each time you open it. When one has downloaded, it asks you to restart to install it. You can also choose Check for updates… from the menu. If an update doesn’t work, quit the app, download it again, and replace this beta with the new copy. You’ll stay signed in.
-- If the app won’t open after an update, download it again and replace this beta with the new copy. If it still won’t open, tell us and keep the app and its local data. The previous version is still on your Mac, but please don’t open it yourself. It may not be able to read newer drafts.
-- You can connect OpenDesign to Claude Code and Codex on your Mac under Help > Connect a local agent. They can then create projects, view and edit the ones you authorize, and generate assets using your credits. The app shows what it will change and waits for you to confirm. You choose which account to use in your browser. For Claude Code, you’ll also need to enter /mcp there and sign in. Disconnecting removes only the OpenDesign entry. Your other settings stay the same, though the file’s formatting may change. Disconnecting Codex clears its sign-in on this Mac but doesn’t immediately revoke access on the server. If you’re worried about access, let us know. If a change fails, the app keeps a backup of your original settings and tells you where it is. The backup may contain secrets, so delete it when you no longer need it.
-- To uninstall the beta, quit the app and drag this version of OpenDesign (no space) to the Trash. This won’t affect the older app.
-- If you run into a problem, contact the person who sent you the link. Attach the diagnostics file you can export from the app menu. It contains no project content or account passwords.
+## Mac 安装与升级
+
+需要 macOS 13 或更新版本。在「关于本机」查看芯片，Apple 芯片选 `OpenDesign-1.0.0-beta.3-darwin-arm64.dmg`，Intel 选 `OpenDesign-1.0.0-beta.3-darwin-x64.dmg`。Intel 版尚未在 Intel 真机上完成使用验证。
+
+- 首次安装请打开 DMG，把 OpenDesign 拖到「应用程序」，推出磁盘映像，再从「应用程序」打开。已有不确定来源的同名应用时，请把新版放在「应用程序」下的单独文件夹里，别覆盖原应用。
+- 已装 beta.1 或 beta.2 可以直接升到 beta.3。对应芯片的更新开放后，在「帮助 → 检查更新…」里检查，下载完选「重启并更新」。也可以先退出，再用对应的 DMG 手动替换你确认过的这个测试版。
+- 卸载时请先退出，只把这个测试版移到废纸篓。
+
+## Windows 安装与升级
+
+这是 Windows 的首个公开测试版。请在 Windows 11 x64 上下载 `OpenDesign-1.0.0-beta.3-win32-x64.exe`。在文件属性里检查数字签名有效，签名者应为「上海智启心源人工智能科技有限公司」。SmartScreen 可能提示应用尚未被识别。遇到拦截、签名无效或发布者不符，请停下并联系支持，不要关闭系统保护。
+
+- 用平时的 Windows 账号双击安装包。安装完成后，从开始菜单或桌面的「OpenDesign」打开。如果名称已被占用，请找「OpenDesign (Desktop)」，末尾可能有数字。只为当前用户安装。已安装相同版本时，退出应用再运行安装包可以选择直接打开，不能用它覆盖修复或降级。
+- 以后有更高版本开放更新时，可以在「帮助 → 检查更新…」里检查，或退出应用后运行新版安装包。如果安装中断，请保留原文件和数据，联系支持，不要先卸载。
+- 卸载请先退出，在「设置 → 应用 → 已安装的应用」里找到「OpenDesign」，核对版本号后再卸载。本机项目和设置会保留在 `%APPDATA%\OpenDesign Next Test`。
+
+## 使用前请留意
+
+- 老版 **Open Design**（中间有空格）可以保留。本版不会自动迁移老版的本地项目。登录后可以查看云端项目。
+- 登录使用默认浏览器。点「换账号…」并确认后，浏览器会先退出 Studio，中途取消也不会恢复。共用电脑时，退出客户端账号后也请检查浏览器里的登录状态。重要文字请先发送，强制退出可能丢失未发送的内容。
+- 如果网页提供「打开客户端」链接，它只能唤起主窗口，不能直接定位作品。Mac 上如果多个应用声明了同一种链接，系统会决定打开哪一个。如果打开了其他应用，请关闭它，从安装位置手动打开 OpenDesign 并反馈。AI 回复里的普通链接如果点不开，可右键选「在浏览器打开」。
+- 更新下载后，由你决定何时重启。查不到新版时，可稍后重试或从本发布页手动安装。如果更新后打不开，请保留应用和数据，不要自行运行旧备份，旧版可能读不了新草稿。
+- 建议选本机可写的下载文件夹。所选位置失效时会尝试改用系统下载目录。下载完成通知只针对下载，本版没有生成任务完成通知，也不会自动发送桌面崩溃与稳定性报告。
+- 在「帮助 → 连接本机 Agent」里可以连接已安装的 Claude Code 或 Codex。请先查看要改的配置，登录时核对浏览器账号。Claude Code 需在工具中输入 `/mcp` 完成登录。生成素材可能花费积分。连接超时请重试，断开本机连接后请另行核对授权状态。配置备份可能含敏感信息，请勿分享。
+- 反馈时请写上 beta.3、操作系统、芯片和复现步骤。可通过「帮助 → 导出诊断信息」保存诊断文件，检查后私下交给支持人员。请勿附带密码、验证码或私人作品。
+
+---
+
+# OpenDesign 1.0.0-beta.3
+
+## What’s new
+
+- **Keep downloads running.** If you quit or switch accounts with downloads pending, the default option is to wait. Quit or switch again once they finish. For some exports, the app queues the files and asks where to save each one in turn. If the queue is full, try again later.
+- **Recover from an interruption.** When you see “Download interrupted,” cancel or resume once you’re back online. If the file can’t be resumed, you may need to download it again or repeat the export.
+- **Return to a project after your session expires.** If Studio asks you to sign in again when opening a project, use the same account in your default browser. The app will try to reopen that project. It won’t carry the project over to a different account.
+- **See why an update failed.** Manual checks distinguish network, disk space and verification problems. If an unfinished installation was recorded, the next normal launch offers Retry or Later. In safe mode, restart the app normally first.
+- **Customize the desktop app.** Choose OpenDesign → Desktop Options on Mac or File → Desktop Options on Windows. Select System, Simplified Chinese or English (applied after restart), choose a download location, and change startup update checks (on by default) and quit confirmation (off by default). The window background follows supported light and dark Studio themes. Help now includes release notes, feedback and community links.
+
+## Install or update on Mac
+
+Requires macOS 13 or later. In About This Mac, check your chip. Choose `OpenDesign-1.0.0-beta.3-darwin-arm64.dmg` for Apple silicon or `OpenDesign-1.0.0-beta.3-darwin-x64.dmg` for Intel. Hands-on testing on an Intel Mac is still pending.
+
+- For a first install, open the DMG, drag OpenDesign to Applications, eject the disk image, then open the app from Applications. If you’re unsure which app already has that name, use a separate folder inside Applications so you keep both copies.
+- You can go directly from beta.1 or beta.2 to beta.3. Once updates are available for your chip, choose Help → Check for updates…, then Restart and update after the download finishes. You can also quit the app and use the matching DMG to replace only the copy you’ve identified as this beta.
+- To uninstall, quit and move only this beta to the Trash.
+
+## Install or update on Windows
+
+This is the first public Windows beta. On Windows 11 x64, download `OpenDesign-1.0.0-beta.3-win32-x64.exe`. In the file’s properties, check that the digital signature is valid and the signer is “上海智启心源人工智能科技有限公司”. SmartScreen may flag the app as unrecognized. If Windows blocks it, the signature is invalid or the publisher differs, stop and contact support. Keep system protections enabled.
+
+- Double-click the installer using your usual Windows account. Launch “OpenDesign” from Start or the desktop. If that name is taken, look for “OpenDesign (Desktop)”, possibly followed by a number. Only your Windows account gets the app. If the same version is already installed, running Setup after quitting lets you open it. Setup doesn’t overwrite the same version or install an older one.
+- Once a newer version is available, choose Help → Check for updates… or quit and run the newer installer. If installation is interrupted, keep the original files and data and contact support before uninstalling.
+- To uninstall, quit and find “OpenDesign” under Settings → Apps → Installed apps. Check the version before removing it. Local projects and settings stay in `%APPDATA%\OpenDesign Next Test`.
+
+## Before you start
+
+- You can keep the older **Open Design** app (with a space). This beta doesn’t automatically import its local projects. Sign in to see cloud projects.
+- Sign-in uses your default browser. Confirming Switch Account… signs the browser out of Studio first. Canceling later won’t restore that session. On a shared computer, check the browser after signing out of the app. Send important text first. A force quit can erase unsent text.
+- Where available, a website link can bring the main window forward. It won’t open a specific project. If multiple apps register the same link on a Mac, macOS chooses which one opens. If another app opens, close it, launch OpenDesign manually and let us know. If a regular link in an AI reply won’t open, right-click it and choose Open in Browser.
+- After an update downloads, you decide when to restart. If no update appears, try again later or install from this release page. If the app won’t open after an update, keep the app and its data. Don’t launch a backup yourself. Older versions may not read newer drafts.
+- Choose a writable local folder for downloads. If it becomes unavailable, the app tries the system Downloads folder. Download notifications cover downloads only. This beta doesn’t notify you when generation tasks finish or automatically send desktop crash and stability reports.
+- Under Help → Connect a local agent, you can connect an installed copy of Claude Code or Codex. Review the proposed configuration changes and check the account in your browser. In Claude Code, enter `/mcp` to finish signing in. Generating assets may use credits. Retry if the connection times out. After disconnecting locally, check your authorization separately. Keep configuration backups private.
+- When reporting a problem, include beta.3, your operating system, chip and steps to reproduce it. You can save a file under Help → Export diagnostics, review it and share it privately with support. Leave out passwords, verification codes and private work.
