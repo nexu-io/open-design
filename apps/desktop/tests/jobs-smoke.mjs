@@ -263,7 +263,8 @@ app.whenReady().then(async () => {
     const library = new BrowserWindow({ show: false, webPreferences: { session: profile, sandbox: true,
       contextIsolation: true, nodeIntegration: false } });
     const run = code => library.webContents.executeJavaScript(code);
-    let foreground = true;
+    let foreground = true, siblingClicks = 0;
+    library.focus = () => { siblingClicks++; };
     const progress = [], start = requests.length, before = notes.length;
     library.setProgressBar = n => progress.push(n);
     library.isFocused = () => foreground;
@@ -306,6 +307,22 @@ app.whenReady().then(async () => {
     assert.equal(progress.at(-1), -1);
     assert.equal(notes.length, before + 1);
     assert.deepEqual(requests.slice(start), ["generate", "status"]);
+    const note = notes.at(-1);
+    if (awaitFirst) {
+      await load();
+      assert.ok((await send(0, "RUNNING", 0.5, "video/sibling")).ok);
+      assert.ok((await run('initial.report({ jobId:"opengame/image/next", state:"RUNNING", seq:0, progress:0.8 })')).ok);
+      assert.equal(progress.at(-1), 0.8);
+      assert.equal(bars.at(-1), 0.5);
+      jobs.clearAll();
+      assert.equal(progress.at(-1), -1);
+      assert.equal(bars.at(-1), -1);
+      assert.equal((await send(1, "RUNNING", 0.6, "video/sibling")).ok, false);
+      assert.equal((await run('initial.report({ jobId:"opengame/image/next", state:"RUNNING", seq:1 })')).ok, false);
+    }
+    note.emit("click");
+    assert.equal(siblingClicks, awaitFirst ? 0 : 1);
+    assert.equal(clicks, 1, "a sibling notification cannot focus the original editor");
     library.destroy();
   }
   await libraryHandoff(url, url, false);
