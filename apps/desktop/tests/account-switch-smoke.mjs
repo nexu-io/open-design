@@ -14,12 +14,11 @@ import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 
 const mode = process.argv.at(-1);
-// Keep exercising the loopback path, including its browser-only retries.
-// Other scenarios run through the default window and can be replayed with --system-browser.
-const browser = mode === "callback" || mode === "blank" || process.argv.includes("--system-browser");
-if (browser) {
+// Exercise the shipping default unless explicitly testing the rollback path.
+const browser = mode !== "window-close" && !process.argv.includes("--embedded");
+if (!browser) {
   const module = new URL("../dist/login-window.js", import.meta.url);
-  const source = `export * from "${module.href}"; export const useSystemBrowser = true;`;
+  const source = `export * from "${module.href}"; export const useSystemBrowser = false;`;
   registerHooks({
     resolve(name, context, next) {
       if (name === "./login-window.js" && context.parentURL?.endsWith("/login-action.js")) {
@@ -107,6 +106,9 @@ app.on("browser-window-created", (_, win) => {
 const committing = Promise.withResolvers(), release = Promise.withResolvers();
 const launched = Promise.withResolvers();
 const commits = [], notices = [];
+const rejectedSwitch = ["cancel", "decline-switch", "download"].includes(mode);
+const completion = Promise.withResolvers();
+let confirmations = 0;
 let account = "A", prompts = 0, launches = 0, discard = false;
 app.on("session-created", profile => {
   profile.webRequest.onBeforeRequest({ urls: ["https://*/*", "http://*/*"] }, (_, done) => done({ cancel: true }));
@@ -135,8 +137,13 @@ app.on("session-created", profile => {
 function callback(url) {
   return new Promise((resolve, reject) => {
     get(url, { headers: { "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" } }, res => {
-      res.resume();
-      resolve(res.statusCode);
+      let body = "";
+      res.setEncoding("utf8");
+      res.on("data", chunk => { body += chunk; });
+      res.on("end", () => {
+        if (account === "B") completion.resolve(body);
+        resolve(res.statusCode);
+      });
     }).on("error", reject);
   });
 }
@@ -144,6 +151,7 @@ shell.openExternal = async raw => {
   assert.ok(browser);
   launches++;
   const start = new URL(raw);
+  assert.equal(start.searchParams.get("switch"), (mode === "switch" || rejectedSwitch) && account === "B" ? "1" : null);
   assert.equal(start.origin + start.pathname, studio + "auth/desktop/start");
   const target = new URL(start.searchParams.get("redirect_uri"));
   target.searchParams.set("code", "test");
@@ -156,8 +164,20 @@ if (mode === "timeout") {
   const timeout = AbortSignal.timeout.bind(AbortSignal);
   AbortSignal.timeout = ms => timeout(ms === 300000 ? 100 : ms);
 }
-dialog.showErrorBox = () => notices.push("no retry");
+dialog.showErrorBox = (_, message) => {
+  notices.push(message);
+  if (mode === "download") decision.resolve();
+};
 dialog.showMessageBox = async (_, options) => {
+  if (options.buttons?.[0] === "Switch Account") {
+    confirmations++;
+    assert.match(options.message, /sign out of Studio first.*Canceling later won’t sign you back in/);
+    if (mode === "decline-switch") {
+      decision.resolve();
+      return { response: 1 };
+    }
+    return { response: 0 };
+  }
   if (safe) {
     assert.equal(_, current());
     notices.push(options.message);
@@ -169,9 +189,9 @@ dialog.showMessageBox = async (_, options) => {
 };
 dialog.showMessageBoxSync = () => { prompts++; decision.resolve(); return Number(discard); };
 const current = () => BrowserWindow.getAllWindows()[0];
-function login() {
+function login(other = false) {
   readyPage = Promise.withResolvers();
-  Menu.getApplicationMenu().items.flatMap(item => item.submenu?.items ?? []).find(item => item.label === "Sign in").click();
+  Menu.getApplicationMenu().items.flatMap(item => item.submenu?.items ?? []).find(item => item.label === (other ? "Switch Account…" : "Sign in")).click();
 }
 async function editor() {
   const win = current();
@@ -356,7 +376,7 @@ async function check() {
   } else if (["failure", "timeout", "blank"].includes(mode)) {
     assert.equal(await readyPage.promise, first);
     assert.equal(notices.length, 1);
-    assert.match(notices[0], mode === "timeout" ? /timed out|超时/i : /502/);
+    assert.match(notices[0], mode === "timeout" ? /timed out|超时/i : mode === "blank" ? /Waiting|等待/ : /502/);
     assert.equal(launches, 2);
     assert.deepEqual(commits, ["A"]);
   } else {
@@ -370,18 +390,45 @@ async function check() {
     if (mode === "window-state") a.setBounds(bounds);
     account = "B";
     if (mode === "cancel") await a.webContents.executeJavaScript("window.onbeforeunload = () => false; true", true);
-    login();
-    if (mode === "cancel") {
+    if (mode === "download") {
+      // Keep the actual transfer pending at its native destination chooser.
+      dialog.showSaveDialog = () => release.promise;
+      const original = a.webContents.getURL;
+      a.webContents.getURL = () => studio;
+      profile.emit("will-download", { preventDefault() {} }, {
+        getURL: () => "https://assets.open-design.ai/fixture",
+        getInitiatorOrigin: () => new URL(studio).origin,
+        getFilename: () => "fixture",
+      }, a.webContents);
+      a.webContents.getURL = original;
+    }
+    login(mode === "switch" || rejectedSwitch);
+    if (rejectedSwitch) {
       await decision.promise;
       // A rejected switch must stay cancelled after the dialog returns.
       await delay(650);
       assert.deepEqual(commits, ["A"]);
-      assert.equal(prompts, 1);
+      assert.equal(prompts, mode === "cancel" ? 1 : 0);
+      assert.equal(confirmations, browser ? 1 : 0);
+      if (mode === "download") {
+        assert.match(notices[0], /download finishes/);
+        release.resolve({ canceled: true });
+      }
+      if (browser) {
+        assert.equal(launches, mode === "decline-switch" ? 1 : 2);
+        if (mode !== "decline-switch") {
+          const page = await completion.promise;
+          assert.match(page, /浏览器验证已完成，请回到 OpenDesign 继续。此页可以关闭。/);
+          assert.match(page, /Browser verification is complete/);
+          assert.doesNotMatch(page, /已登录|已换号|signed in|account switched/i);
+        }
+      }
       assert.equal(current(), a);
       assert.deepEqual(await read(a), ["A only", "A only"]);
       assert.equal((await profile.cookies.get({ url: studio, name: "om_session" }))[0].value, "test-A");
     } else {
       assert.notEqual(await readyPage.promise, a);
+      if (mode === "switch") assert.equal(confirmations, browser ? 1 : 0);
       const b = await editor();
       assert.deepEqual(await read(b), [undefined, ""]);
       assert.notEqual(b.webContents.session, profile);
