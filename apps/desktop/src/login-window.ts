@@ -1,8 +1,8 @@
 import { BrowserWindow, dialog, type Session } from "electron";
 import { displayName } from "./next-identity.js";
 
-// Switch back after the website can redirect to the loopback callback (#804).
-export const useSystemBrowser: boolean = false;
+// Keep the isolated window available for a build-time rollback.
+export const useSystemBrowser: boolean = true;
 
 export class ChallengeError extends Error {}
 export class LoginCancelled extends Error {}

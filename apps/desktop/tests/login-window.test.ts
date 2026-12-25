@@ -6,7 +6,7 @@ import { setImmediate as tick } from "node:timers/promises";
 
 const native = "data:text/javascript," + encodeURIComponent(`
   import { EventEmitter } from "node:events";
-  export const dialog = {}, session = {}, shell = {}, net = {};
+  export const app = { focus() {} }, dialog = {}, session = {}, shell = {}, net = {};
   export class BrowserWindow extends EventEmitter {
     constructor(options) {
       super();
@@ -24,21 +24,21 @@ const native = "data:text/javascript," + encodeURIComponent(`
   }
 `);
 const windowModule = new URL("../dist/login-window.js", import.meta.url);
-const browser = "data:text/javascript," + encodeURIComponent(
-  `export * from "${windowModule.href}"; export const useSystemBrowser = true;`);
+const embedded = "data:text/javascript," + encodeURIComponent(
+  `export * from "${windowModule.href}"; export const useSystemBrowser = false;`);
 const hooks = registerHooks({
   resolve(name, context, next) {
     if (name === "electron") return { url: native, shortCircuit: true };
-    if (name === "./login-window.js" && context.parentURL?.endsWith("?browser")) {
-      return { url: browser, shortCircuit: true };
+    if (name === "./login-window.js" && context.parentURL?.endsWith("?embedded")) {
+      return { url: embedded, shortCircuit: true };
     }
     return next(name, context);
   },
 });
 const { dialog, session, shell } = await import(native);
 const { loginDestination, allowLoginResource } = await import(windowModule.href);
-const { requestLogin } = await import("../dist/login-action.js");
-const { requestLogin: requestBrowser } = await import("../dist/login-action.js?browser");
+const { requestLogin: requestBrowser } = await import("../dist/login-action.js");
+const { requestLogin } = await import("../dist/login-action.js?embedded");
 hooks.deregister();
 
 const studio = "https://open-design.ai/studio/";
@@ -109,7 +109,7 @@ function start(zh = false) {
     messages.push(options.message);
     return { response: 1 };
   };
-  const parent = { isDestroyed: () => false };
+  const parent = { isDestroyed: () => false, isMinimized: () => false, show() {}, focus() {} };
   const controller = new AbortController();
   const attempt = requestLogin(parent, zh, controller.signal);
   const child = session.child;

@@ -14,12 +14,11 @@ import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 
 const mode = process.argv.at(-1);
-// Keep exercising the loopback path, including its browser-only retries.
-// Other scenarios run through the default window and can be replayed with --system-browser.
-const browser = mode === "callback" || mode === "blank" || process.argv.includes("--system-browser");
-if (browser) {
+// Exercise the shipping default unless explicitly testing the rollback path.
+const browser = mode !== "window-close" && !process.argv.includes("--embedded");
+if (!browser) {
   const module = new URL("../dist/login-window.js", import.meta.url);
-  const source = `export * from "${module.href}"; export const useSystemBrowser = true;`;
+  const source = `export * from "${module.href}"; export const useSystemBrowser = false;`;
   registerHooks({
     resolve(name, context, next) {
       if (name === "./login-window.js" && context.parentURL?.endsWith("/login-action.js")) {
@@ -364,7 +363,7 @@ async function check() {
   } else if (["failure", "timeout", "blank"].includes(mode)) {
     assert.equal(await readyPage.promise, first);
     assert.equal(notices.length, 1);
-    assert.match(notices[0], mode === "timeout" ? /timed out|超时/i : /502/);
+    assert.match(notices[0], mode === "timeout" ? /timed out|超时/i : mode === "blank" ? /Waiting|等待/ : /502/);
     assert.equal(launches, 2);
     assert.deepEqual(commits, ["A"]);
   } else {
