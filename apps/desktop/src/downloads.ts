@@ -219,25 +219,44 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     const filename = suggestion(item.getFilename());
     event.preventDefault();
     if (target.protocol !== "https:" || !origins.includes(target.origin)) return;
-    if (downloads.pending) return;
-    const request = { url, filename, owner };
-    saves.push(request);
-    const stale = () => saves[0] !== request || downloads.closing || win.isDestroyed();
-    downloads.pending = save(url, filename, owner, stale).then(async copy => {
-      if (copy && !suspended && !stale()) {
+    if (saves.length >= 8) {
+      dialog.showErrorBox(displayName, app.getLocale().startsWith("zh")
+        ? "下载队列已满，请稍后重试。" : "Download queue full. Try again later.");
+      return;
+    }
+    saves.push({ url, filename, owner });
+    if (!downloads.pending) {
+      downloads.pending = drain();
+      fireAndLog(downloads.pending, "download");
+    }
+  }
+
+  async function drain(): Promise<void> {
+    try {
+      while (saves.length && !downloads.closing && !win.isDestroyed()) {
+        if (suspended) {
+          await suspended.promise;
+          continue;
+        }
+        const request = saves[0]!;
+        const stale = () => saves[0] !== request || downloads.closing || win.isDestroyed();
         const zh = app.getLocale().startsWith("zh");
-        await dialog.showMessageBox(win, {
-          type: "none", message: zh ? "已保留原文件。副本已保存到" : "Original kept. Copy saved to",
-          detail: copy, buttons: [zh ? "好" : "OK"],
-        });
+        try {
+          const copy = await save(request.url, request.filename, request.owner, stale);
+          if (copy && !suspended && !stale()) await dialog.showMessageBox(win, {
+            type: "none", message: zh ? "已保留原文件。副本已保存到" : "Original kept. Copy saved to",
+            detail: copy, buttons: [zh ? "好" : "OK"],
+          });
+        } catch {
+          if (!suspended && !stale()) dialog.showErrorBox(displayName, zh
+            ? "下载失败，链接可能已过期。请重新导出。" : "Download failed. The link may have expired. Export again.");
+        } finally {
+          if (saves[0] === request) saves.shift();
+        }
       }
-    }, () => {
-      if (!suspended && !stale()) dialog.showErrorBox(displayName, "Download failed / 下载失败");
-    }).finally(() => {
-      saves.length = 0;
+    } finally {
       downloads.pending = undefined;
-    });
-    fireAndLog(downloads.pending, "download");
+    }
   }
 
   async function save(url: string, filename: string, owner: number, stale: () => boolean): Promise<string | undefined> {

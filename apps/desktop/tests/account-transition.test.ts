@@ -306,6 +306,36 @@ for (const fail of [true, false]) it("pending save after account " + (fail ? "fa
   assert.equal(errors, 0);
 });
 
+it("suspends A's queue on B failure and resumes only on return to A", budget, async t => {
+  const f = await setup(t);
+  const profile = await f.attempt("A");
+  const win = f.window();
+  Object.assign(win, { isFocused: () => false, setProgressBar() {} });
+  app.note = undefined;
+  let cancelled = 0;
+  const active = f.download(() => cancelled++);
+  const url = win.webContents.getURL;
+  win.webContents.getURL = () => "https://open-design.ai/studio/";
+  const first = Promise.withResolvers<{ canceled: boolean }>();
+  let prompts = 0;
+  dialog.showSaveDialog = async () => ++prompts === 1 ? first.promise : { canceled: true };
+  for (const n of [1, 2]) profile.emit("will-download", { preventDefault() {} }, {
+    getURL: () => "https://assets.open-design.ai/" + n, getInitiatorOrigin: () => "https://open-design.ai",
+    getFilename: () => "asset" + n,
+  }, win.webContents);
+  win.webContents.getURL = url;
+  await f.attempt("B", "recovery", async () => { throw Error("storage unavailable"); });
+  first.resolve({ canceled: true });
+  await tick();
+  assert.equal(prompts, 1);
+  assert.equal(cancelled, 0);
+  await f.attempt("A");
+  assert.equal(prompts, 2);
+  assert.equal(cancelled, 0);
+  active.emit("done", {}, "completed");
+  assert.equal(app.note, undefined);
+});
+
 it("never renews notice eligibility when an old direct item restarts on recovery", budget, async t => {
   const f = await setup(t);
   await f.attempt("A");

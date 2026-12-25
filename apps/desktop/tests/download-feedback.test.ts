@@ -237,6 +237,35 @@ it("rejects opaque and foreign initiators before either download path", t => {
   assert.deepEqual(bars, []);
 });
 
+it("serializes eight saves, reports overflow and continues after failures", async t => {
+  const { begin, downloads, calls } = setup(t);
+  let prompts = 0;
+  const gate = Promise.withResolvers<{ canceled: boolean }>();
+  dialog.showSaveDialog = async () => {
+    prompts++;
+    if (prompts === 1) return gate.promise;
+    if (prompts === 2) throw Error("expired");
+    return { canceled: true };
+  };
+  for (let i = 0; i < 9; i++) begin(0, 0, "https://assets.open-design.ai/" + i);
+  assert.equal(prompts, 1);
+  gate.resolve({ canceled: true });
+  await downloads.pending;
+  assert.equal(prompts, 8);
+  assert.deepEqual(calls, ["error", "error"]);
+  assert.equal(downloads.pending, undefined);
+});
+
+it("forgets queued saves on account reset", async t => {
+  const { begin, downloads } = setup(t);
+  let prompts = 0;
+  dialog.showSaveDialog = async () => { prompts++; return { canceled: true }; };
+  for (let i = 0; i < 3; i++) begin(0, 0, "https://assets.open-design.ai/" + i);
+  downloads.disposeFeedback();
+  await downloads.pending;
+  assert.equal(prompts, 1);
+});
+
 it("preserves direct progress throughout both save prompts", async t => {
   const { begin, path, downloads, bars, calls } = setup(t);
   writeFileSync(path, "original");
