@@ -48,7 +48,9 @@ for (const [kind, headers, total] of [
   });
 }
 
-it("preserves the validated range after a second connection failure", async t => {
+for (const [kind, expected] of [
+  ["offline", "interrupted"], ["ignored range", "interrupted"], ["missing", "failed"],
+]) it("returns a clean worker outcome for " + kind + " without changing partial bytes", async t => {
   const root = mkdtempSync(join(tmpdir(), "worker-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const path = join(root, "part");
@@ -60,16 +62,19 @@ it("preserves the validated range after a second connection failure", async t =>
   t.after(() => Reflect.deleteProperty(process, "parentPort"));
   const exited = Promise.withResolvers<number>();
   t.mock.method(process, "exit", exited.resolve);
-  net.fetch = async () => { throw Error("offline"); };
+  net.fetch = async () => {
+    if (kind === "offline") throw Error("offline");
+    return { status: kind === "missing" ? 404 : 200, headers: new Headers() };
+  };
   const hooks = registerHooks({
     resolve(name, context, next) {
       return name === "electron" ? { url: native, shortCircuit: true } : next(name, context);
     },
   });
-  try { await import("../dist/download-worker.js?offline"); }
+  try { await import("../dist/download-worker.js?" + kind); }
   finally { hooks.deregister(); }
   port.emit("message", { data: { url: "https://assets.invalid/file", path, partial } });
   assert.equal(await exited.promise, 0);
-  assert.deepEqual(messages, [{ result: "interrupted", partial }]);
+  assert.deepEqual(messages, [kind === "offline" ? { result: "interrupted", partial } : { result: expected }]);
   assert.equal(readFileSync(path, "utf8"), "ab");
 });

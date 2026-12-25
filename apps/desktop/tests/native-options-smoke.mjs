@@ -43,7 +43,7 @@ app.whenReady().then(async () => {
   assert.equal(useChinese(), initial);
   folders[1].click();
   assert.equal(options().directory, null);
-  console.log("PASS language deferred, automatic check disabled, folder selection and reset");
+  console.log("PASS download quit prompt uses desktop language, language deferred, automatic check disabled, folder selection and reset");
 
   let approvals = 0;
   let restarting = false, updating = false;

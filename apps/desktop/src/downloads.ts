@@ -304,17 +304,16 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
           if (message.result) {
             result = message.result;
             next = message.partial;
-          }
-          else transfer?.progress(message.received, message.total);
+          } else transfer?.progress(message.received, message.total);
         });
         const code = await new Promise<number>(resolve => {
           child.once("exit", code => { children.delete(child); resolve(code); });
           child.once("spawn", () => child.postMessage({ url, path, partial }));
         });
         // A clean exit alone cannot authorize publishing a partial file.
-        if (code !== 0 || !result || result === "failed") throw Error("Transfer failed");
+        if (code !== 0) throw Error("Worker exited unexpectedly");
         if (result === "completed") break;
-        if (result !== "interrupted") throw Error("Unknown transfer result");
+        if (result !== "interrupted") throw Error("Transfer failed");
         transfer.finish({ state: "failed" });
         const retry = next ? (zh ? "继续下载" : "Resume download") : (zh ? "重新下载" : "Download again");
         const response = await ask(() => !stale(), {

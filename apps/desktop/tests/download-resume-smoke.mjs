@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { EventEmitter, once } from "node:events";
 import { existsSync, mkdtempSync, readFileSync, rmSync, readdirSync } from "node:fs";
-import { watch } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -74,9 +74,9 @@ async function exercise(mode, native) {
         assert.equal(state, "cancelled");
         assert.equal(errors.length, 1);
         assert.equal(errors[0], "Download cannot resume. Export again.");
-        if (existsSync(destination)) {
-          for await (const _ of watch(root, { signal: AbortSignal.timeout(2000) })) if (!existsSync(destination)) break;
-        }
+        // Chromium may delete the file between existsSync and watcher registration.
+        const deadline = performance.now() + 2000;
+        while (existsSync(destination) && performance.now() < deadline) await delay(10);
         assert.equal(existsSync(destination), false);
         console.log("PASS native changed", JSON.stringify(requests), "cancelled, no file");
         return;
@@ -129,10 +129,15 @@ async function exercise(mode, native) {
 }
 
 app.whenReady().then(async () => {
+  const faults = [];
+  app.on("child-process-gone", (_, details) => {
+    if (details.type === "Utility" && details.reason !== "clean-exit") faults.push(details.reason);
+  });
   let failed = false;
   for (const native of [false, true]) for (const mode of ["partial", "ignored", "changed"]) {
     try { await exercise(mode, native); } catch (error) { failed = true; console.error(error); }
   }
   rmSync(root, { recursive: true, force: true });
+  if (faults.length) { console.error("Unexpected utility exits", faults); failed = true; }
   app.exit(Number(failed));
 });

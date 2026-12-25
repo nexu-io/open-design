@@ -18,7 +18,7 @@ export function downloadPath(win: BrowserWindow, name: string): string {
   const directory = options().directory;
   if (!directory || usableDownloadFolder(directory)) {
     warnedDirectory = undefined;
-    return join(directory ?? app.getPath("downloads"), name);
+    return join(directory || app.getPath("downloads"), name);
   }
   if (directory !== warnedDirectory) {
     warnedDirectory = directory;
@@ -39,7 +39,11 @@ export function nativeOptions(win: BrowserWindow, zh: boolean, available: () => 
   const ready = () => !selecting && available();
   function save(change: Partial<DesktopOptions>) {
     if (!ready()) return false;
-    try { file.save(change); return true; }
+    try {
+      file.save(change);
+      if ("directory" in change) warnedDirectory = undefined;
+      return true;
+    }
     catch { notice(t("无法保存桌面选项。", "Could not save desktop options.")); return false; }
   }
   function toggle(key: "automaticUpdates" | "confirmQuit", label: string): MenuItemConstructorOptions {

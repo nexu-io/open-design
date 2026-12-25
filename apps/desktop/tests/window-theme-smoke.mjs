@@ -10,6 +10,7 @@ import { attachWindowTheme } from "../dist/window-theme.js";
 app.setPath("userData", process.env.OD_SMOKE_ROOT + "/profile");
 app.whenReady().then(async () => {
   try {
+    nativeTheme.themeSource = "light";
     const profile = session.fromPartition("theme");
     const page = 'data:text/html,<meta name="theme-color" content="%230c0d0e"><body>Studio</body>';
     const win = new BrowserWindow({ show: true, webPreferences: { session: profile } });
@@ -58,7 +59,7 @@ app.whenReady().then(async () => {
     win.destroy();
     runtime.appScope.dispose();
     assert.equal(nativeTheme.listenerCount("updated"), count);
-    console.log("PASS Studio theme, burst, unknown color, auth navigation and listener cleanup");
+    console.log("PASS Studio theme, cancelled 204 close probe, burst, unknown color, auth navigation and listener cleanup");
     app.exit(0);
   } catch (error) { console.error(error); app.exit(1); }
 });
