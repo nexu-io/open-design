@@ -152,6 +152,23 @@ app.whenReady().then(async () => {
   assert.ok((await send(0, "RUNNING", 0.4)).ok);
   assert.equal(bars.at(-1), 0.4);
   assert.equal((await send(0, "RUNNING", 0.9)).ok, false);
+  // Fail the fixture immediately if an exception escapes the main-process listener.
+  process.once("uncaughtExceptionMonitor", error => {
+    console.error(error.name, "escaped the desktop job observer");
+    app.exit(1);
+  });
+  const invalid = ["null", "[]", "42", '"jobs"', "true", "false", "{}", "bad"];
+  for (const body of invalid) {
+    await js('fetch("/studio/motion-api/phase1/call", {method:"POST", body:' +
+      JSON.stringify(body) + '}).then(r => r.json())');
+  }
+  for (const value of [null, [], 42, "jobs", true, false]) {
+    assert.deepEqual(await js("odJobsV1.report(" + JSON.stringify(value) + ")"), { ok: false });
+  }
+  assert.equal(requests.length, invalid.length);
+  assert.equal(notes.length, 0);
+  assert.equal(bars.at(-1), 0.4);
+  console.log("PASS non-object and malformed requests ignored with the active job intact");
   bar.downloads(0.7);
   assert.ok((await send(0, "QUEUED", undefined, "video/clip")).ok);
   assert.equal(bars.at(-1), 0.7);
@@ -177,7 +194,7 @@ app.whenReady().then(async () => {
   powerMonitor.emit("unlock-screen");
   await delay(550);
   assert.equal(await js("returns"), 1);
-  assert.deepEqual(requests, ["jobs"]);
+  assert.equal(requests.length, invalid.length + 1);
   assert.equal((await send(2, "SUCCEEDED")).ok, false);
   assert.ok((await send(0, "RUNNING", 0.1, "video/test")).ok);
   await js("location.hash='preview'");

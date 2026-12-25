@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { JobSignal } from "@open-design/bridge-contract";
 import type { WebContents } from "electron";
+import { parseJobObject } from "./job-json.js";
 import type { DocumentPort } from "./job-reports.js";
 
 // These two functions run in Chromium, with no Node or native objects. Only
@@ -98,8 +99,9 @@ export function attachJobChannel(view: WebContents, port: DocumentPort, revoke: 
     while (!closed && port.valid()) {
       const raw: unknown = await isolated('window[' + key + ']?.read()');
       if (closed || typeof raw !== "string" || raw.length > 2048) return;
-      const { id, input } = JSON.parse(raw);
-      if (!Number.isSafeInteger(id)) continue;
+      const envelope = parseJobObject(raw);
+      if (!envelope || !Number.isSafeInteger(envelope.id)) continue;
+      const { id, input } = envelope;
       const result = await port.invoke(view, frame, port.generation, input);
       if (closed) return;
       await isolated('window[' + key + ']?.ack(' + id + ',' + result.ok + ')');

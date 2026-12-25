@@ -7,6 +7,7 @@ import type { DesktopShellRuntime } from "./main.js";
 import { attachJobChannel } from "./job-channel.js";
 import { observeJobs, studioBase, type JobEvidence } from "./job-evidence.js";
 import type { windowProgress } from "./job-feedback.js";
+import { parseJobObject } from "./job-json.js";
 import { JobReports, type ResponseEvidence } from "./job-reports.js";
 import { attachJobReturn } from "./job-return.js";
 import { jobLocation, reportWindow } from "./job-window.js";
@@ -54,7 +55,7 @@ function requestJson(url: string, signal: AbortSignal, profile?: Session): Promi
 async function workspace(profile: Session, page: string, account: string): Promise<string | null> {
   const url = new URL("auth/me", studioBase(page)).href;
   const body = await requestJson(url, AbortSignal.timeout(5000), profile);
-  const data = identity.parse(JSON.parse(new TextDecoder().decode(body)));
+  const data = identity.parse(parseJobObject(new TextDecoder().decode(body)));
   return data.user.id === account ? data.activeWorkspaceId : null;
 }
 

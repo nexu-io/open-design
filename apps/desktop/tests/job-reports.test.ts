@@ -17,6 +17,7 @@ function app(t) {
     verified: true,
     notes: [],
     proof: [],
+    forgotten: [],
     zh: false,
     policy: {
       source: "verified-envelopes",
@@ -30,6 +31,7 @@ function app(t) {
     policy: () => f.policy,
     enabled: () => f.enabled,
     chinese: () => f.zh,
+    forget(_identity, id) { f.forgotten.push(id); },
     confirmed(identity, report) {
       f.proof.push([identity, report]);
       return f.verified;
@@ -476,5 +478,22 @@ it("drops a delayed confirmation if the original account or grant changed", asyn
     pending.resolve(true);
     await terminal;
     assert.equal(f.notes.length, 0);
+  }
+});
+
+it("retires evidence after 90 seconds even if the expiry callback is delayed", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const tick of [true, false]) {
+    const f = app(t), w = f.open();
+    await w.send();
+    f.now = 90_000;
+    if (tick) {
+      t.mock.timers.tick(f.now);
+      assert.deepEqual(f.forgotten, [running.jobId]);
+    }
+    assert.deepEqual(await w.send(done), ok);
+    assert.deepEqual(f.proof, []);
+    assert.deepEqual(f.notes, []);
+    assert.deepEqual(f.forgotten, [running.jobId]);
   }
 });

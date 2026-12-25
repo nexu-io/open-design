@@ -32,8 +32,8 @@ const source = {
     defaultShellVersion: "1.0.0",
   },
 };
-function signed(sequence = 2, reportDocuments = [apps, site]) {
-  const validity = { sequence, notBeforeMs: 10, notAfterMs: 100 };
+function signed(sequence = 2, reportDocuments = [apps, site], notAfterMs = 100) {
+  const validity = { sequence, notBeforeMs: 10, notAfterMs };
   return {
     signedConfig: signPolicyEnvelope(
       { ...validity, privilegedDocuments: [], reportDocuments, disableHardwareAcceleration: false },
@@ -134,7 +134,7 @@ it("persists signed withdrawal across restart and rejects rollback", async (t) =
 it("fails closed on missing, altered, stale, future and unavailable pairs", async (t) => {
   const f = fixture(t);
   for (const pair of [
-    null,
+    null, [], 42, "pair", true, false,
     {},
     signed(1),
     { ...signed(), signedConfig: null },
@@ -260,4 +260,14 @@ it("admits exactly 18 destinations per mount, caps signed lists at 36 and exclud
   f.pair = signed(5, [site, ...denied]);
   await watcher.refresh();
   assert.deepEqual(watcher.current().reportDocuments, [site]);
+});
+
+it("rejects signed pairs beyond the core 14-day TTL before scheduling an overflowing timer", async t => {
+  const f = fixture(t);
+  await f.watcher.ready;
+  assert.ok(f.watcher.current());
+  f.pair = signed(3, [apps], f.now + 2 ** 31);
+  await f.watcher.refresh();
+  assert.equal(f.watcher.current(), null);
+  assert.equal(f.host.load().config, 2);
 });

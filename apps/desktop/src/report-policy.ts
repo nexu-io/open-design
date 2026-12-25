@@ -7,6 +7,7 @@ import {
 import { SafeJsonFile } from "@open-design/desktop-adapters";
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { parseJobObject } from "./job-json.js";
 
 interface Checkpoint {
   config: number;
@@ -69,7 +70,9 @@ async function readPair(response: Awaited<ReturnType<Host["fetch"]>>, endpoint: 
       if ((size += value.length) > 1_048_576) throw Error("Policy too large");
       chunks.push(value);
     }
-    return JSON.parse(Buffer.concat(chunks).toString("utf8")) as Pair;
+    const pair = parseJobObject(Buffer.concat(chunks).toString("utf8"));
+    if (!pair) throw Error("Invalid signed policy");
+    return pair as Pair;
   } finally {
     void reader.cancel().catch(() => {});
   }

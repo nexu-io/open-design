@@ -1,6 +1,7 @@
 import type { WebContents } from "electron";
 import { mediaOutcome } from "@open-design/desktop-adapters";
 import type { JobReport } from "@open-design/bridge-contract";
+import { jobObject, parseJobObject } from "./job-json.js";
 import type { ResponseEvidence } from "./job-reports.js";
 
 // Electron webRequest lacks both the committed loader ID and service worker
@@ -39,14 +40,9 @@ export function networkReply(r: Reply): boolean {
 function statusRequest(request: Traffic["request"], url: string): boolean {
   if (!request || request.method !== "POST" || request.url !== url ||
       !request.postData || request.postData.length > 4096) return false;
-  try {
-    const body = JSON.parse(request.postData);
-    return body.name === "openmotion_assets_use" && body.channel === "gui" &&
-      ["jobs", "status"].includes(body.arguments?.action);
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) throw error;
-    return false;
-  }
+  const body = parseJobObject(request.postData);
+  return body?.name === "openmotion_assets_use" && body.channel === "gui" &&
+    jobObject(body.arguments) && (body.arguments.action === "jobs" || body.arguments.action === "status");
 }
 
 export interface JobEvidence {
@@ -94,12 +90,13 @@ export function observeJobs(view: WebContents, url: string, partition: string,
     const ticket = epoch;
     const { body, base64Encoded } = await client.sendCommand("Network.getResponseBody", { requestId });
     if (closed || epoch !== ticket || base64Encoded || typeof body !== "string" || body.length > 1_048_576) return;
-    const payload: unknown = JSON.parse(body);
+    const payload = parseJobObject(body);
+    if (!payload) return;
     for (const id of tracked.keys()) {
       const state = mediaOutcome(payload, id);
-      if (!state) continue;
-      tracked.set(id, { state, at: performance.now() });
-      pending.get(id)?.();
+      if (state === undefined) continue;
+      tracked.set(id, state === null ? undefined : { state, at: performance.now() });
+      if (state !== null) pending.get(id)?.();
     }
   }
   function event(_: Electron.Event, name: string, data: Traffic, child: string) {

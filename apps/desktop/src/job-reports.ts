@@ -76,6 +76,7 @@ interface Entry {
   owners: Set<object>;
 }
 interface Sample {
+  jobId: string;
   expires: number;
   progress: number | undefined;
 }
@@ -141,7 +142,7 @@ export class JobReports {
   private readonly host: Host;
   private readonly records = new Map<string, Entry>();
   private readonly windows = new Map<ReportWindow, () => void>();
-  private readonly redraw = new Set<(key: string) => void>();
+  private readonly redraw = new Set<(key: string, confirming?: object) => void>();
   private budget: number[] = [];
 
   constructor(host: Host) {
@@ -204,7 +205,6 @@ export class JobReports {
           const owner = {},
             keys = new Set<string>(),
             samples = new Map<string, Sample>();
-          const seenActive = new Set<string>();
           const notices = new Set<() => void>();
           const identity: Identity = {
             accountId: view.accountId,
@@ -238,17 +238,23 @@ export class JobReports {
             const now = host.now();
             let next = Infinity;
             for (const [key, sample] of samples) {
-              if (sample.expires <= now || this.records.get(key)?.terminal) samples.delete(key);
-              else next = Math.min(next, sample.expires);
+              if (sample.expires <= now) {
+                samples.delete(key);
+                host.forget?.(identity, sample.jobId);
+              } else next = Math.min(next, sample.expires);
             }
             if (samples.size) timer = setTimeout(draw, next - now);
             win.progress(Array.from(samples.values(), (s) => s.progress));
           };
-          const refresh = (key: string): void => {
-            if (!keys.has(key)) return;
+          const refresh = (key: string, confirming?: object): void => {
+            const previous = samples.get(key);
+            if (!previous) return;
             const sample = this.records.get(key)?.sample;
-            if (!sample) samples.delete(key);
-            else if (samples.has(key)) samples.set(key, sample);
+            if (sample && previous.expires > host.now()) samples.set(key, sample);
+            else {
+              samples.delete(key);
+              if (owner !== confirming) host.forget?.(identity, previous.jobId);
+            }
             draw();
           };
           this.redraw.add(refresh);
@@ -262,7 +268,6 @@ export class JobReports {
             }
             keys.clear();
             samples.clear();
-            seenActive.clear();
             for (const close of notices) {
               try {
                 close();
@@ -315,10 +320,12 @@ export class JobReports {
             const active = !terminal && input.state !== "INTERRUPTED_RETRYABLE";
             entry.times = entry.times.filter((t) => t > now - 1000);
             if (!terminal && entry.times.length >= 2) throw new CapabilityDenied("QUOTA_EXCEEDED");
-            if (active && !samples.has(key) && samples.size >= 16) {
+            // The timer may still be queued after a suspend. Expired evidence
+            // cannot carry over to a new heartbeat or confirm a late terminal.
+            if ((samples.get(key)?.expires ?? Infinity) <= now || (active && !samples.has(key) && samples.size >= 16)) {
               draw();
               if (!valid()) throw new CapabilityDenied("FORBIDDEN");
-              if (samples.size >= 16) throw new CapabilityDenied("QUOTA_EXCEEDED");
+              if (active && samples.size >= 16) throw new CapabilityDenied("QUOTA_EXCEEDED");
             }
             entry.times.push(now);
             entry.seq = input.seq;
@@ -327,14 +334,13 @@ export class JobReports {
             keys.add(key);
             this.records.set(key, entry);
             if (active) {
-              seenActive.add(key);
               host.track?.(identity, input.jobId);
-              entry.sample = { expires: now + 90_000, progress: input.progress };
+              entry.sample = { jobId: input.jobId, expires: now + 90_000, progress: input.progress };
               samples.set(key, entry.sample);
             } else entry.sample = undefined;
-            for (const refresh of this.redraw) refresh(key);
-            if (!active && (!terminal || input.state === "CANCELLED")) host.forget?.(identity, input.jobId);
-            if (terminal && seenActive.has(key) && input.state !== "CANCELLED" && valid()) {
+            const confirm = terminal && input.state !== "CANCELLED" && samples.has(key);
+            for (const refresh of this.redraw) refresh(key, confirm ? owner : undefined);
+            if (confirm && valid()) {
               try {
                 await notify(input);
               } catch {
