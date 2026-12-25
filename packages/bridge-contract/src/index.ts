@@ -32,6 +32,7 @@ export type {
 
 export {
   JOB_STATES,
+  JOB_REPORT_DOCUMENTS,
   JobChangedEventSchema,
   JobRecordSchema,
   JobReportSchema,

@@ -34,7 +34,7 @@ export const bundledReportSource: ReportSource | null = null;
 interface Host {
   now(): number;
   mdm(): PolicyEvaluationInput["mdm"];
-  fetch(url: string, options: RequestInit): Promise<Response>;
+  fetch(url: string, options: RequestInit): Promise<Pick<Response, "status" | "redirected" | "url" | "body">>;
   load(): Checkpoint;
   save(value: Checkpoint): void;
   revoke(): void;
@@ -56,7 +56,7 @@ export function reportCheckpoint(filePath: string): Pick<Host, "load" | "save"> 
   };
 }
 
-async function readPair(response: Response, endpoint: string): Promise<Pair> {
+async function readPair(response: Awaited<ReturnType<Host["fetch"]>>, endpoint: string): Promise<Pair> {
   if (response.status !== 200 || response.redirected || response.url !== endpoint || !response.body)
     throw Error("Missing signed policy");
   const reader = response.body.getReader();

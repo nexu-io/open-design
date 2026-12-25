@@ -50,6 +50,8 @@ function statusRequest(request: Traffic["request"], url: string): boolean {
 }
 
 export interface JobEvidence {
+  owns(): Promise<boolean>;
+  reset(): void;
   track(jobId: string): void;
   forget(jobId: string): void;
   confirm(input: JobReport): Promise<boolean>;
@@ -67,11 +69,11 @@ export function observeJobs(view: WebContents, url: string, partition: string,
   let committed = false, closed = false;
   async function check() {
     const match = page;
-    if (!match || committed || closed || view.getURL() !== url) return;
+    if (!match || committed || closed || view.isDestroyed()) return;
     const { frameTree } = await client.sendCommand("Page.getFrameTree");
     const frame = frameTree.frame;
     if (closed || committed || match !== page || frame.id !== match.frameId ||
-        frame.loaderId !== match.loaderId || frame.url !== url || frame.urlFragment || frame.unreachableUrl) return;
+        frame.loaderId !== match.loaderId || frame.unreachableUrl) return;
     if (match.headers.filter(([key]) => key.toLowerCase() === "x-od-desktop-privilege").length !== 1 ||
         !match.headers.some(([key, value]) => key.toLowerCase() === "x-od-desktop-privilege" && value === "studio-v1"))
       return revoke();
@@ -84,9 +86,11 @@ export function observeJobs(view: WebContents, url: string, partition: string,
     });
   }
   function verify() { void check().catch(revoke); }
+  let epoch = 0;
   async function read(requestId: string) {
+    const ticket = epoch;
     const { body, base64Encoded } = await client.sendCommand("Network.getResponseBody", { requestId });
-    if (closed || base64Encoded || typeof body !== "string" || body.length > 1_048_576) return;
+    if (closed || epoch !== ticket || base64Encoded || typeof body !== "string" || body.length > 1_048_576) return;
     const payload: unknown = JSON.parse(body);
     for (const id of tracked.keys()) {
       const state = mediaOutcome(payload, id);
@@ -142,6 +146,18 @@ export function observeJobs(view: WebContents, url: string, partition: string,
     maxTotalBufferSize: 2_097_152, maxResourceBufferSize: 1_048_576, maxPostDataSize: 4096,
   }).catch(revoke);
   return {
+    async owns() {
+      if (!committed || closed || !page) return false;
+      const { frameTree } = await client.sendCommand("Page.getFrameTree");
+      return !closed && frameTree.frame.id === page.frameId && frameTree.frame.loaderId === page.loaderId;
+    },
+    reset() {
+      epoch++;
+      if (committed) requests.clear();
+      for (const settle of pending.values()) settle();
+      pending.clear();
+      tracked.clear();
+    },
     track(id) {
       if (!tracked.has(id)) tracked.set(id, undefined);
     },

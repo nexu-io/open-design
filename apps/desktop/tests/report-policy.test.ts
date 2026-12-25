@@ -18,8 +18,8 @@ const a = key(),
   b = key(),
   c = key(),
   d = key();
-const apps = "https://apps.open-design.ai/media",
-  site = "https://open-design.ai/studio/media";
+const apps = "https://apps.open-design.ai/create/text-to-image",
+  site = "https://open-design.ai/studio/create/text-to-image";
 const source = {
   endpoint: "https://fixture.invalid/pair",
   trustAnchors: { primaryRootPublicKeyPem: a.pub, recoveryRootPublicKeyPem: b.pub },

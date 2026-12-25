@@ -79,3 +79,15 @@ export const JobReportSchema: z.ZodType<JobReport> = z.strictObject({
   seq: z.int().nonnegative(),
   progress: z.number().min(0).max(1).optional(),
 }).refine(report => report.state !== "SUCCEEDED" || report.progress === undefined || report.progress === 1);
+
+// Exact destinations across the two Studio mounts. Home can carry shell
+// evidence but can never be a report destination.
+const destinations = [
+  "/create/text-to-image", "/create/image-edit", "/create/remove-background", "/create/image-blend", "/create/relight",
+  "/create/text-to-video", "/create/image-to-video", "/create/video-camera-control", "/create/video-multi-shot",
+  "/design/text-to-image", "/design/image-edit", "/design/remove-background", "/design/image-blend", "/design/relight",
+  "/cinema/text-to-video", "/cinema/image-to-video", "/cinema/video-camera-control", "/cinema/video-multi-shot",
+];
+export const JOB_REPORT_DOCUMENTS: readonly string[] = Object.freeze(destinations.flatMap(path => [
+  "https://apps.open-design.ai" + path, "https://open-design.ai/studio" + path,
+]));

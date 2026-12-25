@@ -21,6 +21,7 @@ interface View extends Identity {
   mainFrame: object;
   sender: object;
   url: string;
+  documentUrl?: string | undefined;
   studio: boolean;
   safeMode: boolean;
   quitting: boolean;
@@ -116,7 +117,8 @@ function proven(r: ResponseEvidence, view: View, requestId: string): boolean {
     r.sender === view.sender &&
     r.frame === view.mainFrame &&
     r.partition === view.partition &&
-    r.url === view.url &&
+    r.url === (view.documentUrl ?? view.url) &&
+    URL.parse(r.url)?.origin === URL.parse(view.url)?.origin &&
     r.status === 200 &&
     r.mainDocument === true &&
     r.fromCache === false &&

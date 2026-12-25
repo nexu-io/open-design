@@ -1,12 +1,15 @@
-// No live DNS, credentials, packaging or OS notification delivery. Chromium
-// supplies document IDs, frames, fetches and isolated worlds. Only TLS metadata,
-// the signed fixture service, identity and native notification UI are local doubles.
+// Run in Electron with an empty temporary directory as the last argument.
+// Only a loopback HTTPS server, ephemeral in-memory fixture keys and simulated
+// native UI. Chromium supplies real loader IDs, frames and isolated worlds.
 import assert from "node:assert/strict";
-import { generateKeyPairSync } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { createServer } from "node:https";
+import { once } from "node:events";
+import { X509Certificate, createHash, generateKeyPairSync } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { app, BrowserWindow, net, Notification, powerMonitor, session } from "electron";
+import { app, BrowserWindow, Notification, powerMonitor, session } from "electron";
 import { signPolicyEnvelope } from "@open-design/desktop-core";
 import { bootstrapDesktopShell } from "../dist/main.js";
 import { desktopJobs } from "../dist/desktop-jobs.js";
@@ -21,7 +24,7 @@ function keys() {
   };
 }
 const [config, releases, recovery, fallback] = [keys(), keys(), keys(), keys()];
-const url = "https://open-design.ai/studio/media";
+const url = "https://open-design.ai/studio/create/text-to-image";
 const endpoint = "https://policy.invalid/jobs";
 const root = process.argv.at(-1);
 assert.ok(root && root !== import.meta.filename);
@@ -45,7 +48,41 @@ const pair = {
     requiredMinShellVersion: "1.0.0", arm64MigrationEnabled: { darwin: false, win32: false },
     revokedShellVersions: [] }, releases.priv, "primary"),
 };
-function json(url, data) { return Object.defineProperty(Response.json(data), "url", { value: url }); }
+// As in clipboard-smoke, pin just the loopback fixture and deny other hosts.
+const pem = execFileSync("openssl", ["req", "-x509", "-nodes", "-newkey", "rsa:2048",
+  "-days", "1", "-keyout", "-", "-subj", "/CN=open-design.ai",
+  "-addext", "subjectAltName=DNS:open-design.ai,DNS:policy.invalid"], { stdio: ["ignore", "pipe", "ignore"] });
+const cert = pem.subarray(pem.indexOf("-----BEGIN CERTIFICATE"));
+const pin = createHash("sha256").update(new X509Certificate(cert).publicKey
+  .export({ type: "spki", format: "der" })).digest("base64");
+const bars = [], notes = [], requests = [];
+let marked = false, withdrawn = false, focused = false, clicks = 0, worker = false, otherUser = false;
+const job = { id: "render", modality: "image", state: "completed", libraryAssets: [{ assetId: "a", versionId: "b" }] };
+const server = createServer({ cert, key: pem }, (request, response) => {
+  response.setHeader("Cache-Control", "no-store");
+  if (request.url === "/studio/" || request.url === "/studio/create/text-to-image") {
+    response.setHeader("Content-Type", "text/html");
+    if (marked) response.setHeader("X-OD-Desktop-Privilege", "studio-v1");
+    return response.end('<!doctype html><title>Studio</title><script>window.returns=0;addEventListener("od-jobs-v1-reconcile",()=>returns++)</script>');
+  }
+  response.setHeader("Content-Type", "application/json");
+  if (request.url === "/studio/motion-api/phase1/call" && request.method === "POST") {
+    requests.push("jobs");
+    return response.end(JSON.stringify({ jobs: [job] }));
+  }
+  if (request.url === "/studio/auth/me") return response.end(JSON.stringify({
+    authenticated: true, user: { id: otherUser ? "other" : "account" }, activeWorkspaceId: "workspace",
+  }));
+  if (request.url === "/jobs") return response.end(JSON.stringify(withdrawn ? {} : pair));
+  response.writeHead(404).end();
+});
+server.listen(0, "127.0.0.1");
+await once(server, "listening");
+const dest = "127.0.0.1:" + server.address().port;
+app.commandLine.appendSwitch("no-proxy-server");
+app.commandLine.appendSwitch("host-resolver-rules",
+  "MAP open-design.ai:443 " + dest + ", MAP policy.invalid:443 " + dest + ", MAP * ~NOTFOUND");
+app.commandLine.appendSwitch("ignore-certificate-errors-spki-list", pin);
 app.whenReady().then(async () => {
   const runtime = bootstrapDesktopShell(root);
   const profile = session.fromPartition("jobs");
@@ -53,32 +90,8 @@ app.whenReady().then(async () => {
     contextIsolation: true, nodeIntegration: false } });
   const view = win.webContents;
   const js = code => view.executeJavaScript(code);
-  const bars = [], notes = [], requests = [];
-  let marked = false, withdrawn = false, focused = false, clicks = 0, worker = false, otherUser = false;
-  const job = { id: "render", modality: "image", state: "completed", libraryAssets: [{ assetId: "a", versionId: "b" }] };
-  profile.protocol.handle("https", request => {
-    if (request.url === url) return new Response('<!doctype html><title>Studio</title><script>window.returns=0;addEventListener("od-jobs-v1-reconcile",()=>returns++)</script>', {
-      headers: { "Content-Type": "text/html", "Cache-Control": "no-store",
-        ...(marked && { "X-OD-Desktop-Privilege": "studio-v1" }) },
-    });
-    if (request.url === new URL("motion-api/phase1/call", url).href && request.method === "POST") {
-      requests.push("jobs");
-      return Response.json({ jobs: [job] });
-    }
-    return new Response("", { status: 404 });
-  });
-  profile.fetch = async target => {
-    assert.equal(target, new URL("auth/me", url).href);
-    return json(target, { authenticated: true, user: { id: otherUser ? "other" : "account" }, activeWorkspaceId: "workspace" });
-  };
-  net.fetch = async target => {
-    assert.equal(target, endpoint);
-    return json(target, withdrawn ? {} : pair);
-  };
   view.debugger.on("message", (_, method, data) => {
-    if (method === "Network.responseReceived") Object.assign(data.response, {
-      securityState: "secure", remoteIPAddress: "127.0.0.1", fromServiceWorker: worker,
-    });
+    if (method === "Network.responseReceived" && worker) data.response.fromServiceWorker = true;
   });
   win.setProgressBar = n => bars.push(n);
   win.isFocused = () => focused;
@@ -111,8 +124,9 @@ app.whenReady().then(async () => {
   assert.equal(await js("typeof window.odJobsV1"), "undefined");
   otherUser = false;
   console.log("PASS no grant for unmarked HTML, service-worker provenance, or another identity");
-  async function load() {
-    await win.loadURL(url);
+  async function load(full = true) {
+    if (full) await win.loadURL(url);
+    else await js("history.pushState({}, '', '/studio/create/text-to-image?from=home')");
     await js(`new Promise(resolve => {
       if (window.odJobsV1) return resolve(true);
       window.addEventListener("od-jobs-v1-ready", () => resolve(true), { once:true });
@@ -120,9 +134,21 @@ app.whenReady().then(async () => {
     })`).then(value => assert.equal(value, true, "missing authorized report method"));
     assert.deepEqual(await js("Object.keys(window.odJobsV1)"), ["report"]);
   }
-  await load();
+  await win.loadURL("https://open-design.ai/studio/");
+  assert.equal(await js("typeof window.odJobsV1"), "undefined");
+  await load(false);
+  await js("window.stale = odJobsV1.report; void 0");
+  assert.ok((await js("stale({jobId:'opengame/image/spa',state:'RUNNING',seq:0,progress:0.2})")).ok);
+  assert.equal(bars.at(-1), 0.2);
+  await js("history.pushState({}, '', '/studio/assets')");
+  await delay(100);
+  assert.equal(bars.at(-1), -1);
+  assert.equal((await js("stale({jobId:'opengame/image/spa',state:'RUNNING',seq:1})")).ok, false);
+  await load(false);
+  assert.equal((await js("stale({jobId:'opengame/image/spa',state:'RUNNING',seq:2})")).ok, false);
+  console.log("PASS home denied, same-loader creation allowed, assets cleared, return reopened, stale handle denied");
   const send = (seq, state, progress, id = "image/render") =>
-    js('odJobsV1.report(' + JSON.stringify({ jobId: "opengame/" + id, state, seq, progress }) + ')');
+    js('window.odJobsV1?.report(' + JSON.stringify({ jobId: "opengame/" + id, state, seq, progress }) + ') ?? {ok:false}');
   assert.equal((await send(0, "RUNNING", 0.4, "audio/song")).ok, false);
   assert.ok((await send(0, "RUNNING", 0.4)).ok);
   assert.equal(bars.at(-1), 0.4);
@@ -134,7 +160,7 @@ app.whenReady().then(async () => {
   assert.equal(bars.at(-1), 2);
   await send(1, "CANCELLED", undefined, "video/clip");
   assert.equal(bars.at(-1), 0.4);
-  await js(`fetch("motion-api/phase1/call", { method: "POST", body: JSON.stringify({
+  await js(`fetch("/studio/motion-api/phase1/call", { method: "POST", body: JSON.stringify({
     name: "openmotion_assets_use", channel: "gui", arguments: { action: "jobs" }
   }) }).then(r => r.json())`);
   assert.ok((await send(1, "SUCCEEDED")).ok);
@@ -174,5 +200,6 @@ app.whenReady().then(async () => {
   console.log("PASS one reconcile, no added task request, duplicate, account switch and policy withdrawal rejected");
   win.destroy();
   runtime.appScope.dispose();
+  server.close();
   app.exit(0);
 }).catch(error => { console.error(error); app.exit(1); });

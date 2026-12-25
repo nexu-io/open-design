@@ -3,8 +3,8 @@ import { it } from "node:test";
 import { JobReports } from "../dist/job-reports.js";
 import { windowProgress } from "../dist/job-feedback.js";
 
-const apps = "https://apps.open-design.ai/media",
-  site = "https://open-design.ai/studio/media";
+const apps = "https://apps.open-design.ai/create/text-to-image",
+  site = "https://open-design.ai/studio/create/text-to-image";
 const marker = ["X-OD-Desktop-Privilege", "studio-v1"],
   html = ["Content-Type", "text/html; charset=utf-8"];
 const running = { jobId: "opengame/image/1", seq: 1, state: "RUNNING", progress: 0.5 };
@@ -437,7 +437,7 @@ it("requires Active and both host identifiers inside the authorization chokepoin
   const policy = { source: "verified-envelopes", privilegedDocuments: [], reportDocuments: [site], effectivePolicyDigest: "d" };
   const raw = {
     caller: { kind: "web-frame", viewRole: "studio-main", frameToken: "frame", docGeneration: 1 },
-    origin: "https://open-design.ai", pathname: "/studio/media", edgePrivilegeHeader: "studio-v1",
+    origin: "https://open-design.ai", pathname: "/studio/create/text-to-image", edgePrivilegeHeader: "studio-v1",
     accountId: "a", workspaceId: "w", isPrivilegedView: true, isMainFrame: true, safeMode: false,
     sessionPhase: "Active", rawInput: running, monotonicNowMs: 0,
   };

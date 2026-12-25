@@ -8,7 +8,7 @@ import { observeJobs, studioBase, type JobEvidence } from "./job-evidence.js";
 import type { windowProgress } from "./job-feedback.js";
 import { JobReports, type ResponseEvidence } from "./job-reports.js";
 import { attachJobReturn } from "./job-return.js";
-import { reportWindow } from "./job-window.js";
+import { jobLocation, reportWindow } from "./job-window.js";
 import { useChinese } from "./native-options.js";
 import { taskNotificationsEnabled } from "./preferences.js";
 import { bundledReportSource, reportCheckpoint, watchReportPolicy, type ReportSource } from "./report-policy.js";
@@ -17,21 +17,43 @@ const identity = z.object({
   authenticated: z.literal(true), user: z.object({ id: z.string().min(1) }), activeWorkspaceId: z.string().min(1),
 });
 
+// Electron 46 net.fetch returns an empty response.url. Keep the original
+// request identity and reject redirects at the native transport instead.
+function requestJson(url: string, signal: AbortSignal, profile?: Session): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted();
+    const request = net.request({
+      url, redirect: "error", bypassCustomProtocolHandlers: true,
+      headers: { "Cache-Control": "no-store" },
+      ...(profile ? { session: profile, credentials: "include" } : { credentials: "omit" }),
+    });
+    function fail() {
+      reject(Error("Desktop verification unavailable"));
+      request.abort();
+    }
+    signal.addEventListener("abort", fail, { once: true });
+    request.once("close", () => signal.removeEventListener("abort", fail));
+    request.once("error", reject);
+    request.once("response", response => {
+      if (response.statusCode !== 200) return fail();
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      response.on("data", chunk => {
+        if ((size += chunk.length) > (profile ? 262144 : 1_048_576)) return fail();
+        chunks.push(chunk);
+      });
+      response.once("error", fail);
+      response.once("aborted", fail);
+      response.once("end", () => resolve(Buffer.concat(chunks)));
+    });
+    request.end();
+  });
+}
+
 async function workspace(profile: Session, page: string, account: string): Promise<string | null> {
   const url = new URL("auth/me", studioBase(page)).href;
-  const response = await profile.fetch(url, {
-    credentials: "include", redirect: "error", cache: "no-store", bypassCustomProtocolHandlers: true,
-    signal: AbortSignal.timeout(5000),
-  });
-  if (response.status !== 200 || response.redirected || response.url !== url) return null;
-  if (!response.body) return null;
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for await (const chunk of response.body) {
-    if ((size += chunk.length) > 262144) return null;
-    chunks.push(chunk);
-  }
-  const data = identity.parse(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+  const body = await requestJson(url, AbortSignal.timeout(5000), profile);
+  const data = identity.parse(JSON.parse(new TextDecoder().decode(body)));
   return data.user.id === account ? data.activeWorkspaceId : null;
 }
 
@@ -46,7 +68,11 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
   let checking: Promise<void> | undefined;
   const policy = watchReportPolicy(source, {
     ...reportCheckpoint(join(runtime.dataRootDir, "job-policy.json")),
-    now: Date.now, mdm: () => undefined, fetch: (url, init) => net.fetch(url, { ...init, bypassCustomProtocolHandlers: true }),
+    now: Date.now, mdm: () => undefined,
+    async fetch(url, init) {
+      const bytes = await requestJson(url, init.signal!);
+      return { status: 200, url, redirected: false, body: new Response(Buffer.from(bytes)).body };
+    },
     revoke() { for (const reset of resets) reset(); },
   });
   const reports = new JobReports({
@@ -72,12 +98,15 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
   return {
     attach(win, progress) {
       const view = win.webContents, profile = view.session, partition = randomUUID();
-      let generation = 0, workspaceId: string | null = null;
+      let generation = 0, route = 0, workspaceId: string | null = null;
+      let proof: ResponseEvidence | undefined;
+      let enter: (() => void) | undefined;
       let invalidate: (() => void) | undefined;
       let channel: ReturnType<typeof attachJobChannel> | undefined;
       let stopReturn: (() => void) | undefined;
       const binding = reportWindow(win, {
         session: profile, partition, state: runtime.getState, workspace: () => workspaceId,
+        documentUrl: () => proof?.url,
         isolated: () => {
           const main = view.mainFrame;
           return live.has(partition) && main.framesInSubtree.every(frame => frame === main ||
@@ -90,55 +119,83 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
         },
       }, progress);
       const registration = reports.register(binding);
-      function clear() {
-        generation++;
+      function leave() {
+        route++;
         workspaceId = null;
         stopReturn?.();
         stopReturn = undefined;
         channel?.close();
         channel = undefined;
+        live.get(partition)?.reset();
+        invalidate?.();
+      }
+      function clear() {
+        generation++;
+        enter = undefined;
+        proof = undefined;
+        leave();
         const observer = live.get(partition);
         live.delete(partition);
         observer?.close();
-        invalidate?.();
       }
       resets.add(clear);
       function navigate(event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>) {
         if (!event.isMainFrame) return;
+        if (event.isSameDocument) return leave();
         clear();
         const { session, boot, quit } = runtime.getState();
         const grant = policy.current();
-        const account = session.activeAccountId;
-        const url = event.url;
-        if (checking || event.isSameDocument || !account || boot.safeModeActive || quit.phase !== "Idle" ||
-            session.phase !== "Active" || !grant?.reportDocuments?.includes(url)) return;
+        const account = session.activeAccountId, url = event.url;
+        const source = jobLocation(url);
+        if (checking || !account || boot.safeModeActive || quit.phase !== "Idle" ||
+            session.phase !== "Active" || !source || !grant?.reportDocuments?.some(document =>
+              document === source || studioBase(document).href === source)) return;
         const ticket = generation;
         function revoke() { if (ticket === generation) clear(); }
-        async function admit(response: ResponseEvidence) {
-          if (ticket !== generation || !account || !grant) return;
+        async function admit(response: ResponseEvidence, visit: number) {
+          const location = jobLocation(view.getURL());
+          if (!account || !grant?.reportDocuments?.includes(location)) return;
+          const observer = live.get(partition);
+          if (!observer || response.frame !== view.mainFrame || !await observer.owns()) return revoke();
+          if (visit !== route || ticket !== generation) return;
           const id = await workspace(profile, url, account);
-          if (ticket !== generation) return;
+          if (visit !== route || ticket !== generation) return;
           const current = runtime.getState().session;
           if (!id || current.activeAccountId !== account || current.hydrationId !== session.hydrationId ||
-              grant.effectivePolicyDigest !== policy.current()?.effectivePolicyDigest) return revoke();
+              location !== jobLocation(view.getURL()) || grant.effectivePolicyDigest !== policy.current()?.effectivePolicyDigest)
+            return revoke();
           workspaceId = id;
           const port = registration.begin(response.requestId)(response);
           if (!port) return revoke();
-          channel = attachJobChannel(view, port, revoke);
+          channel = attachJobChannel(view, port, () => { if (visit === route) revoke(); });
           stopReturn = attachJobReturn(win, powerMonitor, () => {
             void Promise.resolve(checking).then(() => {
-              if (ticket === generation && !checking) channel?.reconcile();
+              if (visit === route && !checking && win.isFocused()) channel?.reconcile();
             });
           });
         }
         try {
-          live.set(partition, observeJobs(view, url, partition, r => void admit(r).catch(revoke), revoke));
+          live.set(partition, observeJobs(view, url, partition, response => {
+            if (ticket !== generation) return;
+            proof = response;
+            enter = () => {
+              const visit = route;
+              void admit(response, visit).catch(() => { if (visit === route) revoke(); });
+            };
+            enter();
+          }, revoke));
         } catch { revoke(); }
+      }
+      function moved(_: Electron.Event, _url: string, main: boolean) {
+        if (!main) return;
+        leave();
+        enter?.();
       }
       function changed(_: Electron.Event, cookie: Electron.Cookie) {
         if (cookie.name === "om_session") clear();
       }
       view.on("did-start-navigation", navigate);
+      view.on("did-navigate-in-page", moved);
       view.on("render-process-gone", clear);
       profile.cookies.on("changed", changed);
       win.once("closed", () => {
@@ -146,6 +203,7 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
         resets.delete(clear);
         registration.dispose();
         view.off("did-start-navigation", navigate);
+        view.off("did-navigate-in-page", moved);
         view.off("render-process-gone", clear);
         profile.cookies.off("changed", changed);
       });

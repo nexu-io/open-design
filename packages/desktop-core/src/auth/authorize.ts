@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import {
   containsBinaryPayload,
+  JOB_REPORT_DOCUMENTS,
   createCanonicalError,
   isPrivilegedStudioDocument,
   type CallerPrincipal,
@@ -243,8 +244,7 @@ export function authorizeCapabilityCall<TIn extends JsonControlValue, TOut exten
   }
 
   const dualKeyOriginOk = report
-    ? ((envelope.origin === "https://apps.open-design.ai" && envelope.pathname === "/media") ||
-       (envelope.origin === "https://open-design.ai" && envelope.pathname === "/studio/media")) &&
+    ? JOB_REPORT_DOCUMENTS.includes(envelope.origin + envelope.pathname) &&
       policy.reportDocuments?.includes(envelope.origin + envelope.pathname)
     : isPrivilegedDocumentAllowed(envelope.origin, envelope.pathname, policy.privilegedDocuments);
   const dualKeyHeaderOk = envelope.edgePrivilegeHeader === "studio-v1";

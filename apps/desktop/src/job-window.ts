@@ -8,6 +8,7 @@ interface StudioBinding {
   partition: string;
   state(): KernelState;
   workspace(): string | null;
+  documentUrl?(): string | undefined;
   isolated(): boolean;
   onSwitchStart(listener: () => void): () => void;
   notification(title: string): Notification;
@@ -30,7 +31,8 @@ export function reportWindow(
       return {
         sender,
         mainFrame: sender.mainFrame,
-        url: sender.getURL(),
+        url: jobLocation(sender.getURL()),
+        documentUrl: host.documentUrl?.(),
         partition: host.partition,
         studio: true,
         phase: session.phase,
@@ -83,4 +85,10 @@ export function reportWindow(
       };
     },
   };
+}
+
+export function jobLocation(raw: string): string {
+  const url = URL.parse(raw);
+  if (!url || raw.includes("#") || url.username || url.password) return "";
+  return url.origin + url.pathname;
 }

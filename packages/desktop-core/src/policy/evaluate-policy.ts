@@ -2,6 +2,7 @@ import { createHash, createPublicKey, sign, verify } from "node:crypto";
 import { z } from "zod";
 import {
   PrivilegedDocumentRuleSchema,
+  JOB_REPORT_DOCUMENTS,
   isPrivilegedStudioDocument,
   type PrivilegedDocumentRule,
 } from "@open-design/bridge-contract";
@@ -110,7 +111,7 @@ const ConfigEnvelopePayloadSchema: z.ZodType<ConfigEnvelopePayload> = z.strictOb
   sequence: z.number().int().min(1),
   notBeforeMs: z.number().finite(),
   notAfterMs: z.number().finite(),
-  reportDocuments: z.array(z.string().max(512)).max(16).optional(),
+  reportDocuments: z.array(z.string().max(512)).max(JOB_REPORT_DOCUMENTS.length).optional(),
   privilegedDocuments: z.array(PrivilegedDocumentRuleSchema),
   disableHardwareAcceleration: z.boolean(),
 });
@@ -496,7 +497,7 @@ export function evaluatePolicyCore(input: PolicyEvaluationInput): PolicySnapshot
 
   // Exact work pages only. Never extend the generic Studio privilege set.
   const reportDocuments = pairValid ? candidateConfig.reportDocuments?.filter(href =>
-    (href === "https://apps.open-design.ai/media" || href === "https://open-design.ai/studio/media") &&
+    JOB_REPORT_DOCUMENTS.includes(href) &&
     builtInDefaults.reportDocuments?.includes(href) &&
     (mdm?.allowedOrigins === undefined || mdm.allowedOrigins.includes(new URL(href).origin))
   ) : undefined;
