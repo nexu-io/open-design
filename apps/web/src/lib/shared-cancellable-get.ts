@@ -134,6 +134,16 @@ export function evictSharedCancellableGet(key: string): void {
   entries.delete(key);
 }
 
+/** Drop any entry whose key starts with prefix (used for path-scoped variants). */
+export function evictSharedCancellableGetPrefix(prefix: string): void {
+  for (const k of entries.keys()) {
+    if (k.startsWith(prefix)) entries.delete(k);
+  }
+  for (const k of forcedAt.keys()) {
+    if (k.startsWith(prefix)) forcedAt.delete(k);
+  }
+}
+
 // Mirror of `forceCoalescedGet`'s burst window (see coalesced-get.ts): when a
 // broadcast identity-change event makes several mounted consumers force a
 // fresh read in the same dispatch pass, only the first eviction wins and the

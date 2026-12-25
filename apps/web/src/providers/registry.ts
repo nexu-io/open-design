@@ -100,6 +100,7 @@ import {
 } from '../lib/coalesced-get';
 import {
   evictSharedCancellableGet,
+  evictSharedCancellableGetPrefix,
   forceSharedCancellableGet,
   sharedCancellableGet,
 } from '../lib/shared-cancellable-get';
@@ -2221,8 +2222,16 @@ export function invalidateProjectFilesCache(
   workspaceContext?: WorkspaceCollabContext | null,
 ): void {
   const key = projectFilesCacheKey(projectId, workspaceContext);
-  projectFilesCacheGenerations.set(key, (projectFilesCacheGenerations.get(key) ?? 0) + 1);
-  evictSharedCancellableGet(key);
+  // Bump generation for the base key and any path-scoped variants.
+  for (const k of Array.from(projectFilesCacheGenerations.keys())) {
+    if (k === key || k.startsWith(key + ':path:')) {
+      projectFilesCacheGenerations.set(k, (projectFilesCacheGenerations.get(k) ?? 0) + 1);
+    }
+  }
+  if (!projectFilesCacheGenerations.has(key)) {
+    projectFilesCacheGenerations.set(key, 1);
+  }
+  evictSharedCancellableGetPrefix(key);
 }
 
 export async function fetchProjectFiles(
@@ -2234,6 +2243,8 @@ export async function fetchProjectFiles(
     /** External writes (for example an Agent run ending) obsolete earlier reads. */
     afterChange?: boolean;
     requireAuthoritative?: boolean;
+    /** Optional subdirectory filter (relative to project root). */
+    path?: string;
   },
 ): Promise<ProjectFile[]> {
   // Every reader of the same project's file list shares one request
@@ -2247,13 +2258,15 @@ export async function fetchProjectFiles(
     if (options?.afterChange) {
       invalidateProjectFilesCache(projectId, options.workspaceContext);
     }
-    const cacheKey = projectFilesCacheKey(projectId, options?.workspaceContext);
+    const baseCacheKey = projectFilesCacheKey(projectId, options?.workspaceContext);
+    const pathFilter = typeof options?.path === 'string' && options.path.trim() ? options.path.trim() : null;
+    const cacheKey = pathFilter ? `${baseCacheKey}:path:${encodeURIComponent(pathFilter)}` : baseCacheKey;
     const cacheGeneration = projectFilesCacheGenerations.get(cacheKey) ?? 0;
     const get = options?.fresh ? forceSharedCancellableGet : sharedCancellableGet;
     return await get(
       cacheKey,
       async (signal): Promise<ProjectFile[]> => {
-        const url = `/api/projects/${encodeURIComponent(projectId)}/files`;
+        const url = `/api/projects/${encodeURIComponent(projectId)}/files${pathFilter ? `?path=${encodeURIComponent(pathFilter)}` : ''}`;
         const resp = await fetch(url, {
           signal,
           // Agent CLIs write directly to the project directory, so the same
