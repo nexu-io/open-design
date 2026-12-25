@@ -58,6 +58,9 @@ import {
 
 const execFileAsync = promisify(execFile);
 const PREVIEW_NAVIGATION_FAILURE_IPC_CHANNEL = "od:preview-navigation-failed";
+// Mirror of the host bridge's `OPEN_DESIGN_HOST_DEEPLINK_OPEN_EVENT`; the
+// preload duplicates the same literal because it cannot load host runtime code.
+const DEEPLINK_OPEN_EVENT = "od:deeplink:navigate";
 const ABORTED_NAVIGATION_ERROR_CODE = -3;
 let previewNavigationFailureEventSequence = 0;
 
@@ -401,6 +404,11 @@ export type DesktopRuntime = {
   renderFrames(input: DesktopRenderFramesInput): Promise<DesktopRenderFramesResult>;
   renderSlides(input: DesktopRenderSlidesInput): Promise<DesktopRenderSlidesResult>;
   screenshot(input: DesktopScreenshotInput): Promise<DesktopScreenshotResult>;
+  /**
+   * Hand an in-app route to the renderer for navigation. The renderer's router
+   * owns history and guards; this only delivers the target to the loaded page.
+   */
+  navigate(path: string): void;
   show(): void;
   status(): DesktopStatusSnapshot;
 };
@@ -3061,6 +3069,20 @@ export async function createDesktopRuntime(options: DesktopRuntimeOptions): Prom
 
   return {
     ownsWebContents(id: number): boolean { return !window.isDestroyed() && window.webContents.id === id; },
+    navigate(path) {
+      if (window.isDestroyed()) return;
+      // Only in-app routes cross this boundary. The renderer resolves them
+      // itself, so an absolute or protocol-relative URL would escape routing.
+      if (!path.startsWith("/") || path.startsWith("//")) return;
+      const send = () => {
+        if (!window.isDestroyed()) window.webContents.send(DEEPLINK_OPEN_EVENT, { path });
+      };
+      // The main window can still be loading its first document when the OS
+      // hands over the deeplink; wait for that document so the preload's
+      // listener exists, which then buffers until the renderer subscribes.
+      if (window.webContents.isLoadingMainFrame()) window.webContents.once("did-finish-load", send);
+      else send();
+    },
     async click(input) {
       if (window.isDestroyed()) return { clicked: false, found: false };
       const selector = JSON.stringify(input.selector);

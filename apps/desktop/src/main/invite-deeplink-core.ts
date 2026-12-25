@@ -7,6 +7,22 @@ const INVITE_DEEPLINK_PATH = "/invite/continue";
 const WORKSPACE_OPEN_DEEPLINK_PATH = "/open";
 /** Outcome discriminator for the payload-free `workspace/open` focus hand-off. */
 export const WORKSPACE_OPEN_FOCUS_REASON = "workspace_open_focus";
+/** Outcome discriminator for a `workspace/open` hand-off that carried a target. */
+export const WORKSPACE_OPEN_TARGET_REASON = "workspace_open_target";
+
+/** A validated `workspace/open` target, expressed as an in-app route. */
+export interface WorkspaceOpenTarget {
+  projectId: string;
+  conversationId: string | null;
+  filePath: string | null;
+  /** Renderer route, relative to the web app origin. */
+  path: string;
+}
+
+/** What a `workspace/open` url asked for. */
+export type WorkspaceOpenRequest =
+  | { kind: "focus" }
+  | { kind: "target"; projectId: string; conversationId: string | null; filePath: string | null };
 
 interface ParsedInviteDeeplink {
   workspaceId: string;
@@ -45,9 +61,10 @@ function parseInviteDeeplink(url: string): ParsedInviteDeeplink | null {
 /**
  * True for `opendesign://workspace/open[?...]` — the cloud device-activation
  * page fires this after a client-originated sign-in completes in the browser,
- * to hand the user back to the desktop app. It carries no payload on purpose:
- * the login itself lands through the daemon's `vela login` polling, so handling
- * this deeplink only brings the client back to the foreground.
+ * to hand the user back to the desktop app. The login itself lands through the
+ * daemon's `vela login` polling, so the no-parameter form only brings the client
+ * back to the foreground; the optional project target is parsed separately by
+ * {@link parseWorkspaceOpenRequest}.
  */
 export function isWorkspaceOpenDeeplink(url: string): boolean {
   let parsed: URL;
@@ -61,6 +78,43 @@ export function isWorkspaceOpenDeeplink(url: string): boolean {
     parsed.host === INVITE_DEEPLINK_HOST &&
     parsed.pathname.replace(/\/+$/, "") === WORKSPACE_OPEN_DEEPLINK_PATH
   );
+}
+
+/**
+ * Read an optional `project` (+ `conversation`, `file`) target off a
+ * `workspace/open` url. Missing/blank params keep today's focus-only behavior.
+ *
+ * `file` is a path inside the project, so traversal segments are dropped rather
+ * than forwarded: a deeplink is attacker-supplied input and must never steer the
+ * renderer outside the project. Whether the ids exist is the daemon's call (see
+ * {@link continueInviteFromUrl}); this function only parses.
+ */
+export function parseWorkspaceOpenRequest(url: string): WorkspaceOpenRequest | null {
+  if (!isWorkspaceOpenDeeplink(url)) return null;
+  const params = new URL(url).searchParams;
+  const projectId = params.get("project")?.trim() ?? "";
+  if (!projectId) return { kind: "focus" };
+  const conversationId = params.get("conversation")?.trim() || null;
+  const rawFile = params.get("file") ?? "";
+  const segments = rawFile.split("/").filter((s) => s.length > 0);
+  const filePath =
+    segments.length > 0 && !segments.includes("..") ? segments.join("/") : null;
+  return { kind: "target", projectId, conversationId, filePath };
+}
+
+/** Build the renderer route for a target, matching `apps/web/src/router.ts`. */
+export function buildWorkspaceOpenPath(
+  target: Pick<WorkspaceOpenTarget, "projectId" | "conversationId" | "filePath">,
+): string {
+  const project = encodeURIComponent(target.projectId);
+  const file = target.filePath
+    ? target.filePath.split("/").filter((s) => s.length > 0).map((s) => encodeURIComponent(s)).join("/")
+    : null;
+  if (target.conversationId) {
+    const base = `/projects/${project}/conversations/${encodeURIComponent(target.conversationId)}`;
+    return file ? `${base}/files/${file}` : base;
+  }
+  return file ? `/projects/${project}/files/${file}` : `/projects/${project}`;
 }
 
 /** How this process may claim the `opendesign://` scheme with the OS, if at all. */
@@ -104,6 +158,11 @@ export interface InviteDeeplinkDeps {
   fetch?: typeof fetch;
   /** Bring the app to the foreground after a successful hand-off. */
   focus?: () => void;
+  /**
+   * Hand a validated in-app route to the renderer, which owns the actual
+   * navigation (routing, history, guards). Absent on hosts that cannot navigate.
+   */
+  navigate?: (path: string) => void;
   /** Fired with the resolved workspace context on success (e.g. to nudge the web). */
   onActivated?: (context: unknown) => void;
   /** Reports completed handling without exposing the deeplink URL. */
@@ -169,18 +228,22 @@ export async function continueInviteFromUrl(
   deps: InviteDeeplinkDeps,
 ): Promise<{ ok: boolean; reason?: string; status?: number }> {
   if (isWorkspaceOpenDeeplink(url)) {
-    // The focus dep touches runtime/window state that may be mid-teardown; a
-    // throw here must not escape into the OS url handler (this function's
-    // documented no-throw contract) and must still report completion.
-    try {
-      deps.focus?.();
-    } catch {
-      return completeInvite(deps, { ok: false, reason: "focus_failed" });
+    const request = parseWorkspaceOpenRequest(url);
+    if (!request || request.kind === "focus") {
+      // The focus dep touches runtime/window state that may be mid-teardown; a
+      // throw here must not escape into the OS url handler (this function's
+      // documented no-throw contract) and must still report completion.
+      try {
+        deps.focus?.();
+      } catch {
+        return completeInvite(deps, { ok: false, reason: "focus_failed" });
+      }
+      // Carries its own reason so the completion log (and any future consumer)
+      // can tell a payload-free focus hand-off apart from a real invite
+      // continuation, which is the only other `ok: true` outcome here.
+      return completeInvite(deps, { ok: true, reason: WORKSPACE_OPEN_FOCUS_REASON });
     }
-    // Carries its own reason so the completion log (and any future consumer)
-    // can tell a payload-free focus hand-off apart from a real invite
-    // continuation, which is the only other `ok: true` outcome here.
-    return completeInvite(deps, { ok: true, reason: WORKSPACE_OPEN_FOCUS_REASON });
+    return continueWorkspaceOpen(request, deps);
   }
   const parsed = parseInviteDeeplink(url);
   if (!parsed) return completeInvite(deps, { ok: false, reason: "not_an_invite_deeplink" });
@@ -206,6 +269,90 @@ export async function continueInviteFromUrl(
     // The web success page keeps a retry-open affordance, so a transient failure
     // here is recoverable — never throw into the app's url handlers.
     return completeInvite(deps, { ok: false, reason: "unreachable" });
+  }
+}
+
+/**
+ * Resolve a target-carrying `workspace/open` against the daemon and hand the
+ * resulting route to the renderer. The daemon stays the authority on whether a
+ * project is visible here: an unreadable project falls back to the project list
+ * instead of a route that would render its not-found state. A conversation that
+ * no longer resolves is dropped so the route lands on the project's own default;
+ * a failed conversation lookup leaves the hint in place because the web route
+ * already falls back when the id is gone.
+ *
+ * No focus/navigation call may escape into the OS url handler, so every branch
+ * settles through {@link completeInvite}.
+ */
+async function continueWorkspaceOpen(
+  request: Extract<WorkspaceOpenRequest, { kind: "target" }>,
+  deps: InviteDeeplinkDeps,
+): Promise<{ ok: boolean; reason?: string; status?: number }> {
+  const fail = (reason: string, status?: number): { ok: boolean; reason?: string; status?: number } => {
+    try {
+      deps.focus?.();
+    } catch {
+      return completeInvite(deps, { ok: false, reason: "focus_failed" });
+    }
+    return completeInvite(deps, { ok: false, reason, ...(status == null ? {} : { status }) });
+  };
+  let baseUrl: string;
+  try {
+    baseUrl = await deps.resolveDaemonBaseUrl();
+  } catch {
+    return fail("daemon_unavailable");
+  }
+  const fetchImpl = deps.fetch ?? fetch;
+  try {
+    const project = await fetchImpl(
+      new URL(`/api/projects/${encodeURIComponent(request.projectId)}`, baseUrl),
+    );
+    if (!project.ok) {
+      // The cloud page that emitted the link is the only other holder of a
+      // project id; a non-ok read means this install cannot open it. Send the
+      // user to the project list rather than a dead project route.
+      deps.navigate?.("/projects");
+      return fail("project_not_found", project.status);
+    }
+    let conversationId = request.conversationId;
+    if (conversationId) {
+      const conversations = await fetchImpl(
+        new URL(
+          `/api/projects/${encodeURIComponent(request.projectId)}/conversations`,
+          baseUrl,
+        ),
+      );
+      if (conversations.ok) {
+        const body = (await conversations.json()) as {
+          conversations?: Array<{ id?: unknown }>;
+        };
+        const ids = new Set(
+          (body.conversations ?? [])
+            .map((conversation) => conversation?.id)
+            .filter((id): id is string => typeof id === "string"),
+        );
+        if (!ids.has(conversationId)) conversationId = null;
+      }
+    }
+    const target: WorkspaceOpenTarget = {
+      projectId: request.projectId,
+      conversationId,
+      filePath: request.filePath,
+      path: buildWorkspaceOpenPath({
+        projectId: request.projectId,
+        conversationId,
+        filePath: request.filePath,
+      }),
+    };
+    deps.navigate?.(target.path);
+    try {
+      deps.focus?.();
+    } catch {
+      return completeInvite(deps, { ok: false, reason: "focus_failed" });
+    }
+    return completeInvite(deps, { ok: true, reason: WORKSPACE_OPEN_TARGET_REASON });
+  } catch {
+    return fail("unreachable");
   }
 }
 
