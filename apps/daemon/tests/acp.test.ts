@@ -123,6 +123,26 @@ test('attachAcpSession emits exact bounded prompt_budget_v1 facts for a new sess
   assert.equal(serializedDiagnostic.includes('/private/customer'), false);
 });
 
+test('an ACP agent launched with a model receives the prompt without a model selection RPC', () => {
+  const child = new FakeAcpChild();
+  const methods: string[] = [];
+  child.stdin.on('data', (chunk) => methods.push(JSON.parse(String(chunk)).method));
+
+  attachAcpSession({
+    child: child as never,
+    prompt: 'Create a design',
+    cwd: '/tmp/od-project',
+    model: 'openai-responses:gpt-6.2-sol',
+    modelViaArgs: true,
+    send: () => {},
+  });
+  writeAcpResult(child, 1, {});
+  writeAcpResult(child, 2, { sessionId: 'freehand-session' });
+  writeAcpResult(child, 3, { stopReason: 'end_turn' });
+
+  assert.deepEqual(methods, ['initialize', 'session/new', 'session/prompt']);
+});
+
 test('attachAcpSession buckets unavailable resume context without identifiers', () => {
   const child = new FakeAcpChild();
   const events: Array<{ event: string; payload: any }> = [];
