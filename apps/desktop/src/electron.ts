@@ -1,5 +1,4 @@
 import { confirmRevealBackup } from "./updater.js";
-import { checkBackups } from "./agent-recovery.js";
 import { hardwareAccelerationEnabled, preferencesMenu } from "./preferences.js";
 import { openAccountWindows } from "./account-windows.js";
 import { appId, internalName, displayName } from "./next-identity.js";
@@ -8,7 +7,7 @@ import { armStartup, configureDesktopPaths } from "./startup.js";
 import { supportMenu } from "./support-menu.js";
 import { attachLocalAgents } from "./agent-connect.js";
 import { app, BrowserWindow, dialog, shell } from "electron";
-import { fireAndLog, locateUpdateBackup, sanitizeProcessArgv } from "@open-design/desktop-adapters";
+import { checkBackups, fireAndLog, locateUpdateBackup, sanitizeProcessArgv } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell, loadDistributionManifest } from "./main.js";
 import { installMenu } from "./menu.js";
 import { attachWindowChrome, windowChromeOptions } from "./window-chrome.js";

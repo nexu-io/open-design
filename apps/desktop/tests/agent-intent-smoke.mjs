@@ -125,10 +125,15 @@ if (!process.versions.electron) {
       await win.loadURL(studio);
       assert.equal(messages.length, 0);
       assert.equal(admissions, 0);
-      await view.executeJavaScript('history.pushState({}, "", "/studio/mcp-setup/codex?setup=manual")');
+      const sidebar = once(view, "did-navigate-in-page");
+      await navigate("/studio/mcp/");
+      const [, url, main] = await sidebar;
+      assert.equal(url, studio + "mcp/");
+      assert.equal(main, true);
+      assert.equal(admissions, 1);
       await prompt.promise;
       await setImmediate();
-      assert.equal(view.getURL(), studio + "mcp-setup/codex?setup=manual");
+      assert.equal(view.getURL(), studio + "mcp/");
       assert.equal(messages.length, 1);
       assert.equal(messages[0].defaultId, 0);
       assert.equal(messages[0].cancelId, 0);
@@ -137,6 +142,8 @@ if (!process.versions.electron) {
         "undefined/undefined",
       );
       await navigate("/studio/explore");
+      await navigate("/studio/mcp-setup/codex?setup=manual");
+      assert.equal(admissions, 2);
       await win.loadURL(studio + "settings/mcp");
       assert.equal(messages.length, 1);
       prompt = Promise.withResolvers();

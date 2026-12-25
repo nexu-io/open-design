@@ -17,6 +17,8 @@ assert.ok(
     process.env.CLAUDE_CONFIG_DIR === join(home, ".claude"),
 );
 app.setPath("userData", home);
+mkdirSync(process.env.CODEX_HOME, { recursive: true });
+mkdirSync(process.env.CLAUDE_CONFIG_DIR, { recursive: true });
 const bin = join(home, ".local/bin");
 mkdirSync(bin, { recursive: true });
 for (const name of ["codex", "claude"]) {
@@ -119,7 +121,7 @@ subscribe("child_process", ({ process: child }) => {
 });
 const hooks = registerHooks({
   load(url, context, next) {
-    if (url.endsWith("/agent-config.js"))
+    if (url.endsWith("/agent-cli.js"))
       return {
         shortCircuit: true,
         format: "module",

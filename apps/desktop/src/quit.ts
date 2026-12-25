@@ -1,11 +1,10 @@
 import { canRestartForUpdate } from "@open-design/desktop-core";
 import { connectingAgent } from "./agent-connect.js";
-import { drainAgentChanges, hasAgentChanges, stopAgentCleanup } from "./agent-change.js";
 import { drainUpdates } from "./updater.js";
 import { guardClose } from "./close.js";
 import { completeStage, flushDeadline, flushStore } from "./shutdown.js";
 import { app, dialog, powerMonitor, type BrowserWindow, type UtilityProcess } from "electron";
-import { fireAndLog } from "@open-design/desktop-adapters";
+import { drainAgentChanges, hasAgentChanges, stopAgentCleanup, fireAndLog } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
 import type { Downloads } from "./downloads.js";
 

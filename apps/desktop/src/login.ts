@@ -22,9 +22,11 @@ function callback(start: URL, launch: (url: string) => Promise<void>, signal: Ab
       settled = true;
       signal.removeEventListener("abort", cancel);
       server.close();
-      server.closeAllConnections();
       if (code) resolve(code);
-      else reject(failed());
+      else {
+        server.closeAllConnections();
+        reject(failed());
+      }
     }
     const cancel = (): void => finish();
     signal.addEventListener("abort", cancel, { once: true });
@@ -46,11 +48,19 @@ function callback(start: URL, launch: (url: string) => Promise<void>, signal: Ab
         url.searchParams.getAll("state").length === 1 &&
         url.searchParams.getAll("code").length === 1 && /^[\w-]{1,256}$/.test(code) &&
         returned.length === state.length && timingSafeEqual(returned, Buffer.from(state));
+      const nonce = randomBytes(18).toString("base64");
+      // The browser step ends here. Studio may still decline the account change.
       res.writeHead(valid ? 200 : 400, {
         "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "Connection": "close",
-        "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'", "Content-Type": "text/plain; charset=utf-8",
+        "Content-Security-Policy": `default-src 'none'; frame-ancestors 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'`,
+        "Content-Type": "text/html; charset=utf-8",
       });
-      res.end(valid ? `Return to ${displayName}. 请返回 ${displayName}。` : "Invalid sign-in. 登录无效。");
+      res.end(`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>${displayName}</title>
+<script nonce="${nonce}">history.replaceState(null, "", "/callback")</script>
+<style nonce="${nonce}">body{display:grid;place-content:center;min-height:100vh;margin:0;font:16px/1.6 system-ui;text-align:center;color:#263045}h1{font-size:22px}p{margin:0;color:#53617a}</style>
+<h1>${valid ? `浏览器验证已完成，请回到 ${displayName} 继续。此页可以关闭。` : `验证未完成，请回到 ${displayName}。`}</h1>
+<p lang="en">${valid ? `Browser verification is complete. Return to ${displayName} to continue. You can close this page.` :
+  `Verification incomplete. Return to ${displayName}.`}</p></html>`);
       if (valid) finish(code);
     });
     server.listen(0, "127.0.0.1", () => {
@@ -71,7 +81,7 @@ export interface VerifiedLogin {
 type Launch = ((url: string) => Promise<void>) | { parent: BrowserWindow; zh: boolean };
 
 export async function verifyLogin(
-  base: string, launch: Launch, signal: AbortSignal,
+  base: string, launch: Launch, signal: AbortSignal, switchAccount = false, onReturn?: () => void,
 ): Promise<VerifiedLogin> {
   signal.throwIfAborted();
   base = new URL(base).href.replace(/\/?$/, "/");
@@ -93,7 +103,9 @@ export async function verifyLogin(
       const start = new URL("auth/desktop/start", base);
       start.searchParams.set("code_challenge", createHash("sha256").update(codeVerifier).digest("base64url"));
       start.searchParams.set("code_challenge_method", "S256");
+      if (switchAccount) start.searchParams.set("switch", "1");
       const code = await callback(start, launch, signal);
+      onReturn?.();
       handoff = { code, codeVerifier, redirectUri: start.searchParams.get("redirect_uri") };
     } else {
       landed = await signInWindow(launch.parent, launch.zh, pending, signal, readCookie);

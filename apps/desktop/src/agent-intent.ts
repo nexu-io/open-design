@@ -2,7 +2,8 @@ import type { BrowserWindow } from "electron";
 import type { DesktopShellRuntime } from "./main.js";
 
 const answered = new WeakSet<DesktopShellRuntime>();
-const route = /^https:\/\/open-design\.ai\/studio\/(?:mcp-setup(?:\/(claude|codex))?|settings\/mcp)(?:[?#].*)?$/;
+// Studio serves the setup page at mcp/ and the protocol endpoint at mcp.
+const route = /^https:\/\/open-design\.ai\/studio\/(?:mcp\/|mcp-setup(?:\/(claude|codex)?)?|settings\/mcp\/?)(?:[?#].*)?$/;
 
 // Compare the serialized authority before URL parsing can discard a default port.
 // A client is only an admission check. It never selects an executable or command.

@@ -24,6 +24,8 @@ test('only canonical beta versions and platform selections can produce a tag and
     ...[[], ['apple', 'apple'], ['Apple'], ['win32-x64'], ['both'], 'apple'].map(platforms => ({ version, platforms }))]) {
     assert.throws(() => plan(bad));
   }
+  assert.deepEqual(plan(request).files.map(f => f.name), ['darwin-arm64.dmg', 'darwin-x64.dmg', 'win32-x64.exe']
+    .map(suffix => 'OpenDesign-' + version + '-' + suffix));
   assert.equal(plan(request).tag, tag);
   assert.deepEqual(plan(request).files.map(f => f.target), ['darwin-arm64', 'darwin-x64', 'win32-x64']);
 });
@@ -31,7 +33,8 @@ test('only canonical beta versions and platform selections can produce a tag and
 test('only the dedicated push reaches the draft, signing and publication have separate gates', () => {
   assert.match(workflow, /\non:\n  push:\n    branches: \[next-beta-publish\]\n\npermissions: \{\}/);
   assert.ok(workflow.includes("github.repository == 'nexu-io/open-design' && github.event_name == 'push' && !github.event.deleted && github.ref == 'refs/heads/next-beta-publish'"));
-  assert.doesNotMatch(workflow, /workflow_dispatch|upload-artifact|download-artifact|actions: write|CLOUDFLARE|\.cms/);
+  assert.doesNotMatch(workflow, /workflow_dispatch|upload-artifact|download-artifact|actions: write|CLOUDFLARE|\.cms|recipient/);
+  assert.match(workflow, /run: node packaging\/rehearsal\/mac.mjs beta\n/);
   const [draft, apple, windows, assemble, publish] = workflow.split(/\n  (?:sign-apple|sign-windows|assemble|publish):\n/);
   assert.doesNotMatch(draft + assemble + publish, /secrets\./);
   assert.match(draft, /timeout-minutes: 10/);
@@ -179,7 +182,10 @@ function fakeGh() {
     const draft = { target_commitish: 'main', ...input, assets: [], id: 88, author: { login: 'github-actions[bot]' } };
     save(draft); send(draft);
   } else if (path === 'releases/88' && method === 'GET') {
-    send(read());
+    const release = read();
+    if (!release.draft && fault === 'public-zip') release.assets[0].name = 'unexpected.zip';
+    if (!release.draft && fault === 'public-bytes') fs.writeFileSync('300', 'x'.repeat(release.assets[0].size));
+    send(release);
   } else if (path.startsWith('releases/88/assets?name=') && method === 'POST') {
     const draft = read();
     const bytes = fs.readFileSync(get('--input'));
@@ -244,7 +250,7 @@ exit 2
     for (const file of jobs) {
       run('prepare', file.target);
       assert.equal(JSON.parse(read('apps/desktop/package.json')).version, version);
-      put(file.group === 'apple' ? 'out/rehearsal/OpenDesign.zip' : 'out/rehearsal/installer/OpenDesign-Setup.exe', file.target);
+      put(file.group === 'apple' ? 'out/rehearsal/OpenDesign.dmg' : 'out/rehearsal/installer/OpenDesign-Setup.exe', file.target);
       run('upload', file.target);
     }
     env.SIGNED_ARM64 = outputs().arm64;
@@ -298,6 +304,12 @@ for (const platforms of [['apple'], ['windows'], ['apple', 'windows']]) {
     f.assemble();
     const draft = f.state();
     assert.equal(draft.draft, true);
+    if (platforms.includes('apple')) {
+      for (const file of draft.assets.slice(0, 2)) {
+        assert.ok(f.read('summary').includes(file.digest.slice(7) + '  ' + file.name));
+      }
+      assert.doesNotMatch(f.read(f.env.SUMS_ID), /zip/);
+    }
     assert.deepEqual(draft.assets.map(a => a.name), [...plan({ version, platforms }).files.map(f => f.name), 'SHA256SUMS']);
     assert.equal(f.read(f.env.SUMS_ID), draft.assets.slice(0, -1).map(a => a.digest.slice(7) + '  ' + a.name + '\n').join(''));
     assert.doesNotMatch(f.read('calls'), /PATCH/);
@@ -375,3 +387,12 @@ test('read only committed inputs, report missing signing outputs and detect a mo
   assert.equal(f.read('calls').match(/GET releases\/latest/g).length, 2);
   assert.equal(f.state().draft, false);
 });
+
+for (const fault of ['public-zip', 'public-bytes']) {
+  test('fresh public readback rejects ' + fault, t => {
+    const f = fixture(t, { version, platforms: ['apple'] });
+    f.assemble();
+    assert.match(f.run('publish', '', true, fault), /asset/);
+    assert.equal(f.state().draft, false);
+  });
+}
