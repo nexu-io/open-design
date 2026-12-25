@@ -20,8 +20,11 @@
 :global(html[data-theme="light"]) .memberFrame :global(.entry-main--scroll) {
   --entry-content-surface: #fcfaf9;
   background: #fcfaf9;
-  backdrop-filter: none;
+  /* Prefixed first: with the reverse order the production CSS minifier drops
+     the unprefixed declaration, leaving entry-layout.css's
+     backdrop-filter: var(--material-thin-backdrop) active. */
   -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   border-radius: 16px;
   margin: 0 12px 12px 0;
   box-shadow: 0 1px 1px rgb(0 0 0 / 8%);
@@ -38,8 +41,8 @@
   :global(html:not([data-theme])) .memberFrame :global(.entry-main--scroll) {
     --entry-content-surface: #fcfaf9;
     background: #fcfaf9;
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     border-radius: 16px;
     margin: 0 12px 12px 0;
     box-shadow: 0 1px 1px rgb(0 0 0 / 8%);
