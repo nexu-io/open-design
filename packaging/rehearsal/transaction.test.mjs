@@ -75,6 +75,17 @@ test('Setup restores a launchable previous app and draft with missing or retarge
     [IO.File]::Delete($links[1])
     Repair-Links
     if (!(Test-BetaLink $fallback[1]) -or (Test-Path $links[1])) { throw 'Lost existing name' }
+    # A foreign replacement blocks the surviving fallback. Neither side
+    # should revert to the primary or leave a second owned shortcut behind.
+    [IO.File]::WriteAllText($fallback[1], 'foreign')
+    Repair-Links
+    foreach ($link in $links) {
+        $numbered = $link -replace '\\.lnk$', ' (Desktop) 2.lnk'
+        if (!(Test-BetaLink $numbered) -or @(Get-OwnedLinks $link).Count -ne 1) {
+            throw 'Blocked fallback split the pair'
+        }
+    }
+    if ([IO.File]::ReadAllText($fallback[1]) -ne 'foreign') { throw 'Foreign replacement changed' }
     function Confirm-Publisher {}
     function Add-MissingPublisher {}
     function Get-Process { if ($busy) { return @{ Path = $exe } } }

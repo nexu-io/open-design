@@ -53,23 +53,38 @@ function Get-OwnedLinks($primary) {
 function Install-Links {
     # Keep existing names, including a pair that already differs. When only
     # one survived, prefer its name even if the primary is now available.
-    $preferred = $null
+    $survivor = $null
     $missing = @(foreach ($primary in $links) {
         $owned = @(Get-OwnedLinks $primary)
-        if ($owned.Count) { $preferred = Split-Path -Leaf $owned[0] }
+        if ($owned.Count) { $survivor = $owned[0] }
         else { Split-Path -Parent $primary }
     })
     if (!$missing.Count) { return }
     $base = [IO.Path]::GetFileNameWithoutExtension($links[0])
     $number = 0
+    if ($survivor) {
+        $preferred = Split-Path -Leaf $survivor
+        $peer = Join-Path $missing[0] $preferred
+        if (!(Test-Path -LiteralPath $peer)) { Add-BetaLink $peer; return }
+        # The other folder now has a foreign file at the surviving name.
+        # Never fall back to the primary when repairing a fallback pair.
+        $number = if ($preferred -ieq "$base.lnk") { 1 } else { 2 }
+        $homeDir = Split-Path -Parent $survivor
+    }
     do {
-        $leaf = if ($preferred) { $preferred }
-            elseif (!$number) { "$base.lnk" }
+        $leaf = if (!$number) { "$base.lnk" }
             elseif ($number -eq 1) { "$base (Desktop).lnk" }
             else { "$base (Desktop) $number.lnk" }
-        if ($preferred) { $preferred = $null } else { $number++ }
+        $number++
         $paths = @($missing | ForEach-Object { Join-Path $_ $leaf })
-    } while ($paths | Where-Object { Test-Path -LiteralPath $_ })
+        $occupied = $paths | Where-Object { Test-Path -LiteralPath $_ }
+        if ($survivor) { $destination = Join-Path $homeDir $leaf }
+    } while ($occupied -or ($survivor -and (Test-Path -LiteralPath $destination)))
+    if ($survivor) {
+        # Rename first so that a retry can discover the chosen name.
+        if (!(Test-BetaLink $survivor)) { throw 'Shortcut changed during repair' }
+        [IO.File]::Move($survivor, $destination)
+    }
     foreach ($path in $paths) { Add-BetaLink $path }
 }
 function Confirm-Record($version, $digest) {
