@@ -806,3 +806,24 @@ it("refreshes a live sibling and restores the failed editor after one cookie com
   assert.deepEqual(await reloaded, [studio + "editor/one"]);
   assert.equal(f.log.filter(line => line === "commit:Active").length, 1);
 });
+
+it("keeps one project owner across automatic and manual recovery in a sibling", budget, async t => {
+  const { first, second, events } = await pair(t);
+  const focused = [];
+  events.on("focused", win => focused.push(win));
+  const view = second.webContents;
+  view.isLoadingMainFrame = () => false;
+  view.emit("did-fail-load", {}, -106, "", studio + "project/one", true);
+  const recovery = view.getURL();
+  assert.match(recovery, /^data:/);
+  powerMonitor.emit("resume");
+  assert.equal(view.getURL(), recovery);
+  assert.deepEqual(focused, []);
+  const retry = () => view.emit("will-navigate", { url: studio, preventDefault() {} });
+  retry();
+  assert.deepEqual(focused, [first]);
+  assert.equal(view.getURL(), recovery);
+  first.destroy();
+  retry();
+  assert.equal(view.getURL(), studio + "project/one");
+});
