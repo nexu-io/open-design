@@ -28,34 +28,49 @@ Add-Type -Path (Join-Path $stage 'link.cs')
 $shell = New-Object -ComObject WScript.Shell
 
 function Test-BetaLink($path) {
-    if (![IO.File]::Exists($path) -or ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint)) { return $false }
     try {
+        if (![IO.File]::Exists($path) -or ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint)) { return $false }
         $shortcut = $shell.CreateShortcut($path)
         return $shortcut.TargetPath -ieq $exe -and !$shortcut.Arguments -and [BetaLink]::AppId($path, '') -ceq $id
     } catch { return $false } # Unreadable links are never ours.
 }
 
 # Look for an existing owned link even when an earlier name has become free.
-function Get-OwnedLinks($primary) {
-    if (Test-BetaLink $primary) { $primary }
+function Get-LinkCandidates($primary) {
+    $primary
     $dir = Split-Path -Parent $primary
     $base = [IO.Path]::GetFileNameWithoutExtension($primary)
     $pattern = '^' + [regex]::Escape($base) + ' \(Desktop\)( [0-9]+)?\.lnk$'
     foreach ($item in Get-ChildItem -LiteralPath $dir -Filter "$base (Desktop)*.lnk" -File -Force) {
-        if ($item.Name -match $pattern -and (Test-BetaLink $item.FullName)) { $item.FullName }
+        if ($item.Name -match $pattern) { $item.FullName }
     }
 }
 
-function Install-Link($primary) {
-    if (Get-OwnedLinks $primary) { return }
-    $path = $primary
-    $stem = $primary -replace '\.lnk$', ' (Desktop)'
-    $number = 1
-    while (Test-Path -LiteralPath $path) {
-        $path = if ($number -eq 1) { "$stem.lnk" } else { "$stem $number.lnk" }
-        $number++
-    }
-    Add-BetaLink $path
+function Get-OwnedLinks($primary) {
+    Get-LinkCandidates $primary | Where-Object { Test-BetaLink $_ }
+}
+
+function Install-Links {
+    # Keep existing names, including a pair that already differs. When only
+    # one survived, prefer its name even if the primary is now available.
+    $preferred = $null
+    $missing = @(foreach ($primary in $links) {
+        $owned = @(Get-OwnedLinks $primary)
+        if ($owned.Count) { $preferred = Split-Path -Leaf $owned[0] }
+        else { Split-Path -Parent $primary }
+    })
+    if (!$missing.Count) { return }
+    $base = [IO.Path]::GetFileNameWithoutExtension($links[0])
+    $number = 0
+    do {
+        $leaf = if ($preferred) { $preferred }
+            elseif (!$number) { "$base.lnk" }
+            elseif ($number -eq 1) { "$base (Desktop).lnk" }
+            else { "$base (Desktop) $number.lnk" }
+        if ($preferred) { $preferred = $null } else { $number++ }
+        $paths = @($missing | ForEach-Object { Join-Path $_ $leaf })
+    } while ($paths | Where-Object { Test-Path -LiteralPath $_ })
+    foreach ($path in $paths) { Add-BetaLink $path }
 }
 function Confirm-Record($version, $digest) {
     $values.DisplayVersion = $version
@@ -79,7 +94,7 @@ function Confirm-Registration($version = $identity.version, $digest = (Get-FileH
     }
 }
 function Add-BetaLink($link) {
-    $temp = Join-Path (Split-Path -Parent $link) ("$([guid]::NewGuid()).lnk")
+    $temp = Join-Path $stage ("$([guid]::NewGuid()).lnk")
     try {
         $shortcut = $shell.CreateShortcut($temp)
         $shortcut.TargetPath = $exe
@@ -94,17 +109,13 @@ function Add-BetaLink($link) {
 # Shortcuts are user preferences, never proof of ownership. Repair a missing
 # shortcut only after the original path is usable. Do not touch a redirected one.
 function Repair-Links {
-    foreach ($link in $links) {
-        try { Install-Link $link } catch { Write-Warning 'Unable to restore shortcut' }
-    }
+    try { Install-Links } catch { Write-Warning 'Unable to restore shortcut' }
 }
 
 function Register-Beta($version, $digest) {
     $values.DisplayVersion = $version
     $values.Inventory = $digest
-    foreach ($link in $links) {
-        Install-Link $link
-    }
+    Install-Links
     $parent = Split-Path -Parent $key
     if (!(Test-Path -LiteralPath $parent)) { New-Item -Path $parent | Out-Null }
     if (!(Test-Path -LiteralPath $key)) { New-Item -Path $key | Out-Null }
@@ -124,7 +135,9 @@ function Unregister-Beta($version, $digest) {
     $values.DisplayVersion = $version
     $values.Inventory = $digest
     foreach ($link in $links) {
-        foreach ($owned in Get-OwnedLinks $link) { [IO.File]::Delete($owned) }
+        Get-LinkCandidates $link | ForEach-Object {
+            if (Test-BetaLink $_) { [IO.File]::Delete($_) }
+        }
     }
     if (Test-Path -LiteralPath $runKey) {
         $run = Get-Item -LiteralPath $runKey

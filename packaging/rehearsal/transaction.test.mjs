@@ -46,10 +46,35 @@ test('Setup restores a launchable previous app and draft with missing or retarge
     [IO.File]::WriteAllText($Source, 'setup')
     ${commands}
     ${script('transaction.ps1')}
-    ${registration.slice(registration.indexOf('function Get-OwnedLinks'), registration.indexOf('function Confirm-Record'))}
+    ${registration.slice(registration.indexOf('function Get-LinkCandidates'), registration.indexOf('function Confirm-Record'))}
     ${repair}
     function Add-BetaLink($path) { [IO.File]::WriteAllText($path, 'owned') }
     function Test-BetaLink($path) { return [IO.File]::Exists($path) -and [IO.File]::ReadAllText($path) -eq 'owned' }
+    # Existing split names must survive. When one disappears, reuse the
+    # remaining name even if both primary locations have become free.
+    $links = @(foreach ($folder in 'Start','Desktop') {
+        $dir = [IO.Directory]::CreateDirectory((Join-Path $programs $folder))
+        Join-Path $dir.FullName 'OpenDesign.lnk'
+    })
+    $fallback = @($links -replace '\\.lnk$', ' (Desktop).lnk')
+    [IO.File]::WriteAllText($links[0], 'foreign')
+    [IO.File]::WriteAllText($fallback[1], 'foreign')
+    Install-Links
+    foreach ($link in $links) {
+        $numbered = $link -replace '\\.lnk$', ' (Desktop) 2.lnk'
+        if (!(Test-BetaLink $numbered)) { throw 'Expected shared numbered fallback' }
+        [IO.File]::Delete($numbered)
+    }
+    [IO.File]::Delete($links[0])
+    [IO.File]::Delete($fallback[1])
+    Add-BetaLink $fallback[0]
+    Add-BetaLink $links[1]
+    Repair-Links
+    if (!(Test-BetaLink $fallback[0]) -or !(Test-BetaLink $links[1]) -or
+        (Test-Path $links[0]) -or (Test-Path $fallback[1])) { throw 'Split shortcuts changed' }
+    [IO.File]::Delete($links[1])
+    Repair-Links
+    if (!(Test-BetaLink $fallback[1]) -or (Test-Path $links[1])) { throw 'Lost existing name' }
     function Confirm-Publisher {}
     function Add-MissingPublisher {}
     function Get-Process { if ($busy) { return @{ Path = $exe } } }
