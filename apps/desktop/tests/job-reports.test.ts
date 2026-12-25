@@ -461,3 +461,20 @@ it("rejects duplicate or regressing sequences and terminal replays", async t => 
   await denied(w.send({ ...done, seq: 3 }));
   assert.equal(f.notes.length, 1);
 });
+
+it("drops a delayed confirmation if the original account or grant changed", async t => {
+  for (const reason of ["switch", "revoke", "opt-out", "foreground"]) {
+    const f = app(t), w = f.open(), pending = Promise.withResolvers();
+    f.verified = pending.promise;
+    await w.send();
+    const terminal = w.send(done);
+    assert.equal(f.proof.length, 1);
+    if (reason === "switch") w.view.hydrationId++;
+    if (reason === "revoke") f.reports.revoke();
+    if (reason === "opt-out") f.enabled = false;
+    if (reason === "foreground") w.focused = true;
+    pending.resolve(true);
+    await terminal;
+    assert.equal(f.notes.length, 0);
+  }
+});

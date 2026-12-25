@@ -1,3 +1,4 @@
+import jobsCopy from "./job-copy.json" with { type: "json" };
 import { nativeOptions } from "./native-options.js";
 import { app, dialog, Menu, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
 import { dirname, join } from "node:path";
@@ -139,7 +140,7 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
     },
   });
   if (jobs) items.push({
-    type: "checkbox", label: zh ? "任务完成通知" : "Notify when tasks finish",
+    type: "checkbox", label: jobsCopy[zh ? "zh" : "en"].notify,
     checked: prefs.taskNotifications, click: item => toggle("taskNotifications", item),
   });
   items.push(...nativeOptions(win, zh, available, notice));

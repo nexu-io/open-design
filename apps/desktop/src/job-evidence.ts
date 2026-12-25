@@ -27,6 +27,10 @@ interface Traffic {
   response?: Reply;
 }
 
+export function studioBase(page: string): URL {
+  return new URL(page.startsWith("https://open-design.ai/studio/") ? "/studio/" : "/", page);
+}
+
 export function networkReply(r: Reply): boolean {
   return r.securityState === "secure" && !!r.remoteIPAddress && r.status === 200 &&
     r.fromDiskCache === false && r.fromServiceWorker === false && !r.fromPrefetchCache;
@@ -39,11 +43,15 @@ function statusRequest(request: Traffic["request"], url: string): boolean {
     const body = JSON.parse(request.postData);
     return body.name === "openmotion_assets_use" && body.channel === "gui" &&
       ["jobs", "status"].includes(body.arguments?.action);
-  } catch { return false; }
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    return false;
+  }
 }
 
 export interface JobEvidence {
   track(jobId: string): void;
+  forget(jobId: string): void;
   confirm(input: JobReport): Promise<boolean>;
   close(): void;
 }
@@ -51,7 +59,7 @@ export interface JobEvidence {
 export function observeJobs(view: WebContents, url: string, partition: string,
   admit: (response: ResponseEvidence) => void, revoke: () => void): JobEvidence {
   const client = view.debugger;
-  const api = new URL("motion-api/phase1/call", url).href;
+  const api = new URL("motion-api/phase1/call", studioBase(url)).href;
   const tracked = new Map<string, { state: string; at: number } | undefined>();
   const requests = new Map<string, "document" | "query" | "result">();
   const pending = new Map<string, () => void>();
@@ -64,7 +72,11 @@ export function observeJobs(view: WebContents, url: string, partition: string,
     const frame = frameTree.frame;
     if (closed || committed || match !== page || frame.id !== match.frameId ||
         frame.loaderId !== match.loaderId || frame.url !== url || frame.urlFragment || frame.unreachableUrl) return;
+    if (match.headers.filter(([key]) => key.toLowerCase() === "x-od-desktop-privilege").length !== 1 ||
+        !match.headers.some(([key, value]) => key.toLowerCase() === "x-od-desktop-privilege" && value === "studio-v1"))
+      return revoke();
     committed = true;
+    clearTimeout(deadline);
     admit({
       requestId: match.id, sender: view, frame: view.mainFrame, partition, url,
       status: 200, mainDocument: true, fromCache: false, serviceWorkerControlled: false,
@@ -102,7 +114,10 @@ export function observeJobs(view: WebContents, url: string, partition: string,
     if (name === "Network.loadingFinished" || name === "Network.loadingFailed" ||
         name === "Network.requestServedFromCache") {
       requests.delete(id);
-      if (kind === "result" && name === "Network.loadingFinished") void read(id).catch(() => {});
+      if (kind === "result" && name === "Network.loadingFinished") void read(id).catch(() => {
+        // Missing or evicted response bodies cannot confirm completion.
+        for (const settle of pending.values()) settle();
+      });
       return;
     }
     if (name !== "Network.responseReceived" || !r) return;
@@ -119,6 +134,7 @@ export function observeJobs(view: WebContents, url: string, partition: string,
   }
 
   client.attach();
+  const deadline = setTimeout(revoke, 15_000);
   client.on("message", event);
   client.on("detach", revoke);
   view.on("did-navigate", verify);
@@ -129,6 +145,7 @@ export function observeJobs(view: WebContents, url: string, partition: string,
     track(id) {
       if (!tracked.has(id)) tracked.set(id, undefined);
     },
+    forget(id) { tracked.delete(id); },
     async confirm(input) {
       if (closed || !tracked.has(input.jobId)) return false;
       // The page can receive its JSON before loadingFinished / getResponseBody.
@@ -143,6 +160,7 @@ export function observeJobs(view: WebContents, url: string, partition: string,
     },
     close() {
       closed = true;
+      clearTimeout(deadline);
       for (const settle of pending.values()) settle();
       tracked.clear();
       view.off("did-navigate", verify);

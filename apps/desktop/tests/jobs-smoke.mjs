@@ -23,7 +23,8 @@ function keys() {
 const [config, releases, recovery, fallback] = [keys(), keys(), keys(), keys()];
 const url = "https://open-design.ai/studio/media";
 const endpoint = "https://policy.invalid/jobs";
-const root = process.env.OD_SMOKE_ROOT;
+const root = process.argv.at(-1);
+assert.ok(root && root !== import.meta.filename);
 mkdirSync(join(root, "profile"));
 app.setPath("userData", join(root, "profile"));
 app.getLoginItemSettings = () => ({ status: "not-registered" });
@@ -53,7 +54,7 @@ app.whenReady().then(async () => {
   const view = win.webContents;
   const js = code => view.executeJavaScript(code);
   const bars = [], notes = [], requests = [];
-  let marked = false, withdrawn = false, focused = false, clicks = 0;
+  let marked = false, withdrawn = false, focused = false, clicks = 0, worker = false, otherUser = false;
   const job = { id: "render", modality: "image", state: "completed", libraryAssets: [{ assetId: "a", versionId: "b" }] };
   profile.protocol.handle("https", request => {
     if (request.url === url) return new Response('<!doctype html><title>Studio</title><script>window.returns=0;addEventListener("od-jobs-v1-reconcile",()=>returns++)</script>', {
@@ -68,7 +69,7 @@ app.whenReady().then(async () => {
   });
   profile.fetch = async target => {
     assert.equal(target, new URL("auth/me", url).href);
-    return json(target, { authenticated: true, user: { id: "account" }, activeWorkspaceId: "workspace" });
+    return json(target, { authenticated: true, user: { id: otherUser ? "other" : "account" }, activeWorkspaceId: "workspace" });
   };
   net.fetch = async target => {
     assert.equal(target, endpoint);
@@ -76,7 +77,7 @@ app.whenReady().then(async () => {
   };
   view.debugger.on("message", (_, method, data) => {
     if (method === "Network.responseReceived") Object.assign(data.response, {
-      securityState: "secure", remoteIPAddress: "127.0.0.1",
+      securityState: "secure", remoteIPAddress: "127.0.0.1", fromServiceWorker: worker,
     });
   });
   win.setProgressBar = n => bars.push(n);
@@ -99,6 +100,17 @@ app.whenReady().then(async () => {
   await delay(120);
   assert.equal(await js("typeof window.odJobsV1"), "undefined");
   marked = true;
+  worker = true;
+  await win.loadURL(url);
+  await delay(120);
+  assert.equal(await js("typeof window.odJobsV1"), "undefined");
+  worker = false;
+  otherUser = true;
+  await win.loadURL(url);
+  await delay(120);
+  assert.equal(await js("typeof window.odJobsV1"), "undefined");
+  otherUser = false;
+  console.log("PASS no grant for unmarked HTML, service-worker provenance, or another identity");
   async function load() {
     await win.loadURL(url);
     await js(`new Promise(resolve => {
@@ -111,6 +123,7 @@ app.whenReady().then(async () => {
   await load();
   const send = (seq, state, progress, id = "image/render") =>
     js('odJobsV1.report(' + JSON.stringify({ jobId: "opengame/" + id, state, seq, progress }) + ')');
+  assert.equal((await send(0, "RUNNING", 0.4, "audio/song")).ok, false);
   assert.ok((await send(0, "RUNNING", 0.4)).ok);
   assert.equal(bars.at(-1), 0.4);
   assert.equal((await send(0, "RUNNING", 0.9)).ok, false);
@@ -141,6 +154,12 @@ app.whenReady().then(async () => {
   assert.equal(await js("returns"), 1);
   assert.deepEqual(requests, ["jobs"]);
   assert.equal((await send(2, "SUCCEEDED")).ok, false);
+  assert.ok((await send(0, "RUNNING", 0.1, "video/test")).ok);
+  await js("location.hash='preview'");
+  await delay(100);
+  assert.equal(bars.at(-1), -1);
+  assert.equal((await send(1, "SUCCEEDED", undefined, "video/test")).ok, false);
+  await load();
   assert.ok((await send(0, "RUNNING", 0.1, "video/test")).ok);
   switchStart();
   assert.equal(bars.at(-1), -1);

@@ -1,3 +1,4 @@
+import jobsCopy from "./job-copy.json" with { type: "json" };
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createCanonicalError, defineCapability, JobReportSchema, type JobReport } from "@open-design/bridge-contract";
@@ -54,7 +55,8 @@ interface Host {
   // Only a trusted host-side snapshot can corroborate a terminal report.
   confirmed(identity: Identity, report: JobReport): boolean | Promise<boolean>;
   track?(identity: Identity, jobId: string): void;
-  paused?(): boolean;
+  forget?(identity: Identity, jobId: string): void;
+  resumed?(): Promise<void> | undefined;
 }
 export interface DocumentPort {
   valid(): boolean;
@@ -63,7 +65,6 @@ export interface DocumentPort {
 }
 interface WindowRegistration {
   begin(requestId: string): (response: ResponseEvidence) => DocumentPort | null;
-  clear(): void;
   dispose(): void;
 }
 interface Entry {
@@ -165,7 +166,6 @@ export class JobReports {
     this.windows.set(win, clear);
     const off = win.onInvalidate(clear);
     return {
-      clear,
       dispose: () => {
         if (disposed) return;
         disposed = true;
@@ -281,13 +281,8 @@ export class JobReports {
             )
               return;
             const success = input.state === "SUCCEEDED";
-            const title = host.chinese()
-              ? success
-                ? "任务已完成"
-                : "任务失败"
-              : success
-                ? "Task complete"
-                : "Task failed";
+            const copy = jobsCopy[host.chinese() ? "zh" : "en"];
+            const title = success ? copy.complete : copy.failed;
             this.budget.push(now);
             last.set(input.state, now);
             const oldest = notices.values().next().value;
@@ -335,11 +330,14 @@ export class JobReports {
               samples.set(key, entry.sample);
             } else entry.sample = undefined;
             for (const refresh of this.redraw) refresh(key);
+            if (!active && (!terminal || input.state === "CANCELLED")) host.forget?.(identity, input.jobId);
             if (terminal && seenActive.has(key) && input.state !== "CANCELLED" && valid()) {
               try {
                 await notify(input);
               } catch {
-                /* Missing proof or OS support is silent. */
+                console.warn("Desktop task notification unavailable.");
+              } finally {
+                host.forget?.(identity, input.jobId);
               }
             }
           };
@@ -364,7 +362,9 @@ export class JobReports {
             generation,
             valid,
             async invoke(sender, frame, token, rawInput) {
-              if (host.paused?.() || !valid() || token !== generation || sender !== view.sender || frame !== view.mainFrame)
+              const pending = host.resumed?.();
+              if (pending) await pending;
+              if (host.resumed?.() || !valid() || token !== generation || sender !== view.sender || frame !== view.mainFrame)
                 return forbidden();
               return transport.dispatch(
                 "jobs.v1.report",

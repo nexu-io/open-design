@@ -43,3 +43,13 @@ it("corroborates only direct, saved image or video results for the tracked execu
   assert.equal(mediaOutcome({ jobs: [job, job] }, id), undefined);
   assert.equal(mediaOutcome({ job: { ...job, modality: "audio" } }, "opengame/audio/abc"), undefined);
 });
+
+it("requires positive Chromium network evidence, including explicit cache and worker flags", async () => {
+  const { networkReply } = await import("../dist/job-evidence.js");
+  const response = { securityState: "secure", remoteIPAddress: "127.0.0.1", status: 200,
+    fromDiskCache: false, fromServiceWorker: false };
+  assert.ok(networkReply(response));
+  for (const patch of [{ fromDiskCache: true }, { fromDiskCache: undefined }, { fromServiceWorker: true },
+    { fromServiceWorker: undefined }, { fromPrefetchCache: true }, { securityState: "unknown" },
+    { remoteIPAddress: undefined }, { status: 304 }]) assert.equal(networkReply({ ...response, ...patch }), false);
+});

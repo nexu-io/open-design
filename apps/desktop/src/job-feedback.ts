@@ -10,7 +10,7 @@ export function windowProgress(write: (value: number) => void): {
     try {
       write(download < 0 ? jobs : download);
     } catch {
-      /* Window closed. */
+      console.warn("Desktop progress unavailable.");
     }
   }
   return {

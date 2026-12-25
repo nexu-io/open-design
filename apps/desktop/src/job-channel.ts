@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import type { JobSignal } from "@open-design/bridge-contract";
 import type { WebContents } from "electron";
 import type { DocumentPort } from "./job-reports.js";
 
@@ -21,6 +22,7 @@ function receiver(generation: string) {
     window.removeEventListener("message", receive);
     navigator.serviceWorker.removeEventListener("controllerchange", close);
     window.removeEventListener("pagehide", close);
+    window.postMessage({ type: "od-jobs-v1-closed" }, location.origin);
     pending?.(null);
     Reflect.deleteProperty(window, generation);
   }
@@ -35,7 +37,10 @@ function receiver(generation: string) {
     ack(id: number, ok: boolean) {
       window.postMessage({ type: "od-jobs-v1-ack", id, ok }, location.origin);
     },
-    reconcile() { window.dispatchEvent(new Event("od-jobs-v1-reconcile")); },
+    signal(name: JobSignal) {
+      const target: EventTarget = window;
+      target.dispatchEvent(new Event(name));
+    },
   } });
   return true;
 }
@@ -43,14 +48,20 @@ function receiver(generation: string) {
 function install() {
   if (window !== window.top) return false;
   const waiting = new Map<number, (ok: boolean) => void>();
-  let next = 0;
-  window.addEventListener("message", event => {
-    if (event.source === window && event.origin === location.origin && event.data?.type === "od-jobs-v1-ack")
-      waiting.get(event.data.id)?.(event.data.ok === true);
-  });
+  let next = 0, closed = false;
+  function reply(event: MessageEvent) {
+    if (event.source !== window || event.origin !== location.origin) return;
+    if (event.data?.type === "od-jobs-v1-ack") waiting.get(event.data.id)?.(event.data.ok === true);
+    if (event.data?.type === "od-jobs-v1-closed") {
+      closed = true;
+      for (const settle of waiting.values()) settle(false);
+      window.removeEventListener("message", reply);
+    }
+  }
+  window.addEventListener("message", reply);
   Object.defineProperty(window, "odJobsV1", { value: Object.freeze({
     async report(input: unknown) {
-      if (waiting.size >= 16) return { ok: false };
+      if (closed || waiting.size >= 16) return { ok: false };
       const id = ++next;
       const text = "od-jobs-v1:" + JSON.stringify({ id, input });
       if (text.length > 2048) return { ok: false };
@@ -62,7 +73,6 @@ function install() {
       return ok ? { ok, data: null } : { ok };
     },
   }) });
-  window.dispatchEvent(new Event("od-jobs-v1-ready"));
   return true;
 }
 
@@ -73,9 +83,14 @@ export function attachJobChannel(view: WebContents, port: DocumentPort, revoke: 
   const key = JSON.stringify(port.generation);
   const isolated = (code: string) => view.executeJavaScriptInIsolatedWorld(999, [{ code }]);
   let closed = false;
+  function signal(name: JobSignal) {
+    return isolated('window[' + key + ']?.signal(' + JSON.stringify(name) + ')');
+  }
   async function run() {
     if (!await isolated('(' + receiver.toString() + ')(' + key + ')') || closed || !port.valid()) return;
     if (!await frame.executeJavaScript('(' + install.toString() + ')()')) return;
+    if (closed || !port.valid()) return;
+    await signal("od-jobs-v1-ready");
     while (!closed && port.valid()) {
       const raw: unknown = await isolated('window[' + key + ']?.read()');
       if (closed || typeof raw !== "string" || raw.length > 2048) return;
@@ -86,14 +101,15 @@ export function attachJobChannel(view: WebContents, port: DocumentPort, revoke: 
       await isolated('window[' + key + ']?.ack(' + id + ',' + result.ok + ')');
     }
   }
-  void run().catch(() => {}).finally(() => { if (!closed) revoke(); });
+  const stop = () => { if (!closed) revoke(); };
+  void run().then(stop, stop);
   return {
     close() {
       closed = true;
-      if (!view.isDestroyed()) void isolated('window[' + key + ']?.close()').catch(() => {});
+      if (!view.isDestroyed()) void isolated('window[' + key + ']?.close()').catch(stop);
     },
     reconcile() {
-      if (!closed && port.valid()) void isolated('window[' + key + ']?.reconcile()').catch(() => {});
+      if (!closed && port.valid()) void signal("od-jobs-v1-reconcile").catch(stop);
     },
   };
 }

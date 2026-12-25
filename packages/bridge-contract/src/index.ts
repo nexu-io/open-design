@@ -37,7 +37,7 @@ export {
   JobReportSchema,
   JobResolutionInfoSchema,
 } from "./jobs.js";
-export type { JobChangedEvent, JobRecord, JobReport, JobResolutionInfo, JobState } from "./jobs.js";
+export type { JobChangedEvent, JobRecord, JobReport, JobSignal, JobResolutionInfo, JobState } from "./jobs.js";
 
 export {
   HostInfoSchema,

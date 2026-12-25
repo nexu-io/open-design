@@ -68,6 +68,9 @@ export const JobChangedEventSchema: z.ZodType<JobChangedEvent> = z.strictObject(
   seq: z.number().int().nonnegative(),
 });
 
+// Host-to-page events carry no jobs, account data or commands.
+export type JobSignal = "od-jobs-v1-ready" | "od-jobs-v1-reconcile";
+
 export type JobReport = Readonly<Pick<JobRecord, "jobId" | "state" | "seq" | "progress">>;
 
 export const JobReportSchema: z.ZodType<JobReport> = z.strictObject({

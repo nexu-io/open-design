@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import type { DesktopShellRuntime } from "./main.js";
 import { attachJobChannel } from "./job-channel.js";
-import { observeJobs, type JobEvidence } from "./job-evidence.js";
+import { observeJobs, studioBase, type JobEvidence } from "./job-evidence.js";
 import type { windowProgress } from "./job-feedback.js";
 import { JobReports, type ResponseEvidence } from "./job-reports.js";
 import { attachJobReturn } from "./job-return.js";
@@ -18,13 +18,20 @@ const identity = z.object({
 });
 
 async function workspace(profile: Session, page: string, account: string): Promise<string | null> {
-  const url = new URL("auth/me", page).href;
+  const url = new URL("auth/me", studioBase(page)).href;
   const response = await profile.fetch(url, {
     credentials: "include", redirect: "error", cache: "no-store", bypassCustomProtocolHandlers: true,
     signal: AbortSignal.timeout(5000),
   });
   if (response.status !== 200 || response.redirected || response.url !== url) return null;
-  const data = identity.parse(await response.json());
+  if (!response.body) return null;
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    if ((size += chunk.length) > 262144) return null;
+    chunks.push(chunk);
+  }
+  const data = identity.parse(JSON.parse(Buffer.concat(chunks).toString("utf8")));
   return data.user.id === account ? data.activeWorkspaceId : null;
 }
 
@@ -47,8 +54,9 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
     now: () => Math.round(performance.now()),
     enabled: () => !checking && taskNotificationsEnabled() && Notification.isSupported(),
     chinese: useChinese,
-    paused: () => !!checking,
+    resumed: () => checking,
     track: ({ partition }, id) => live.get(partition)?.track(id),
+    forget: ({ partition }, id) => live.get(partition)?.forget(id),
     confirmed: ({ partition }, input) => live.get(partition)?.confirm(input) ?? false,
   });
   function refresh() {
@@ -65,15 +73,20 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
     attach(win, progress) {
       const view = win.webContents, profile = view.session, partition = randomUUID();
       let generation = 0, workspaceId: string | null = null;
+      let invalidate: (() => void) | undefined;
       let channel: ReturnType<typeof attachJobChannel> | undefined;
       let stopReturn: (() => void) | undefined;
       const binding = reportWindow(win, {
         session: profile, partition, state: runtime.getState, workspace: () => workspaceId,
-        isolated: () => live.has(partition),
+        isolated: () => {
+          const main = view.mainFrame;
+          return live.has(partition) && main.framesInSubtree.every(frame => frame === main ||
+            (frame.origin !== main.origin && !frame.url.startsWith("about:")));
+        },
         notification: title => new Notification({ title }),
         onSwitchStart(listener) {
-          resets.add(listener);
-          return () => resets.delete(listener);
+          invalidate = listener;
+          return () => { invalidate = undefined; };
         },
       }, progress);
       const registration = reports.register(binding);
@@ -87,7 +100,7 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
         const observer = live.get(partition);
         live.delete(partition);
         observer?.close();
-        registration.clear();
+        invalidate?.();
       }
       resets.add(clear);
       function navigate(event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>) {
