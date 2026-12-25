@@ -31,7 +31,7 @@ jobs:
           cache: pnpm
       - name: Install locked tools
         timeout-minutes: 3
-        run: pnpm install --frozen-lockfile --ignore-scripts
+        run: pnpm install --frozen-lockfile --ignore-scripts --dir missing-probe-project
       - name: Compare with the PR base
         timeout-minutes: 2
         env:
