@@ -426,6 +426,7 @@ const SUBCOMMAND_MAP = {
   project: runProject,
   strategy: runStrategy,
   workspace: runWorkspace,
+  'cloud-migration': runCloudMigration,
   automation: runAutomation,
   automations: runAutomation,
   memory: runMemory,
@@ -1208,6 +1209,7 @@ function printRootHelp() {
   od plugin open-design-pr <folder>
       Push a community-catalog branch and open the OpenDesign PR form.
 
+  od cloud-migration <account|scan|approve-external|manifest|blobs|receipts|soft-hide|ledger> [--prompt-file <path|->] [--ticket <jwt>] [--json]
   od automation <list|get|create|update|run|runs|pause|resume|delete> [args]
       Drive the Automations surface headlessly. Same store as the UI's
       Automations tab, so an external agent (hermes, openclaw, ...) can
@@ -12999,4 +13001,46 @@ Options:
   if (flags.json) return process.stdout.write(JSON.stringify(data) + '\n');
   const url = data?.url ?? data?.deploymentUrl ?? '';
   console.log(`[deploy] ${data?.id ?? 'done'}${url ? ` → ${url}` : ''}`);
+}
+
+async function runCloudMigration([action, ...args]) {
+  if (!action || ['--help', '-h', 'help'].includes(action) || args.includes('--help')) {
+    console.log('od cloud-migration <account|scan|approve-external|manifest|blobs|receipts|soft-hide|ledger> [--prompt-file <JSON path|->] [--ticket <jwt>] [--json] [--daemon-url <url>]');
+    console.log('Use the HTTP request JSON as input. For blobs supply snapshotId and sha256. --json encodes bytes as base64.');
+    return;
+  }
+  if (!['account', 'scan', 'approve-external', 'manifest', 'blobs', 'receipts', 'soft-hide', 'ledger'].includes(action)) {
+    throw new Error('Unknown cloud-migration action');
+  }
+  const flags = parseFlags(args, { string: new Set(['daemon-url', 'prompt-file', 'ticket']), boolean: new Set(['json']) });
+  const rawInput = await readFileFlagOrStdin(flags['prompt-file']);
+  const input = JSON.parse(rawInput ?? '{}');
+  const base = await cliDaemonBaseUrl(flags);
+  const blob = action === 'blobs';
+  if (blob && (!/^[0-9a-f-]{36}$/.test(input.snapshotId) || !/^[0-9a-f]{64}$/.test(input.sha256))) {
+    throw new Error('Expected snapshotId and sha256');
+  }
+  const route = blob ? `blobs/${input.snapshotId}/${input.sha256}` : action;
+  const isGet = blob || action === 'account' || (action === 'ledger' && rawInput == null);
+  const headers: Record<string, string> = {};
+  if (!isGet) headers['Content-Type'] = 'application/json';
+  const ticket = typeof flags.ticket === 'string' && flags.ticket.trim()
+    ? flags.ticket.trim()
+    : process.env.OPEN_DESIGN_MIGRATION_TICKET?.trim();
+  if (ticket) headers['X-OD-Migration-Ticket'] = ticket;
+  const response = await fetch(`${base}/api/cloud-migration/${route}`, isGet ? { headers } : {
+    method: 'POST', headers, body: JSON.stringify(input),
+  });
+  if (!response.ok) {
+    console.error(await response.text());
+    process.exitCode = 1;
+    return;
+  }
+  if (blob) {
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (flags.json) console.log(JSON.stringify({ base64: bytes.toString('base64') }));
+    else process.stdout.write(bytes);
+    return;
+  }
+  console.log(JSON.stringify(await response.json(), null, flags.json ? 0 : 2));
 }
