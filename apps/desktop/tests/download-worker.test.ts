@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -46,3 +46,29 @@ for (const [kind, headers, total] of [
     assert.deepEqual(messages, (total ? [1, 3, 4] : [1, 3]).map(received => ({ received, total })));
   });
 }
+
+it("preserves the validated range after a second connection failure", async t => {
+  const root = mkdtempSync(join(tmpdir(), "worker-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const path = join(root, "part");
+  writeFileSync(path, "ab");
+  const partial = { etag: '"v1"', total: 4, offset: 2 };
+  const messages: unknown[] = [];
+  const port = Object.assign(new EventEmitter(), { postMessage: (data: unknown) => messages.push(data) });
+  Object.assign(process, { parentPort: port });
+  t.after(() => Reflect.deleteProperty(process, "parentPort"));
+  const exited = Promise.withResolvers<number>();
+  t.mock.method(process, "exit", exited.resolve);
+  net.fetch = async () => { throw Error("offline"); };
+  const hooks = registerHooks({
+    resolve(name, context, next) {
+      return name === "electron" ? { url: native, shortCircuit: true } : next(name, context);
+    },
+  });
+  try { await import("../dist/download-worker.js?offline"); }
+  finally { hooks.deregister(); }
+  port.emit("message", { data: { url: "https://assets.invalid/file", path, partial } });
+  assert.equal(await exited.promise, 2);
+  assert.deepEqual(messages, [{ partial }]);
+  assert.equal(readFileSync(path, "utf8"), "ab");
+});

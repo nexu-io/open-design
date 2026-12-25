@@ -118,6 +118,7 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
 export function guardClose(
   win: BrowserWindow, runtime: DesktopShellRuntime, onConsent: (until: number) => void, onCancel?: () => void,
   update?: { restarting?(): boolean; requested(): boolean; idle(): boolean },
+  downloads?: { confirm(): boolean; revision(): number },
 ): void {
   const view = win.webContents;
   trackEdits(view);
@@ -139,7 +140,7 @@ export function guardClose(
       }) === 1;
     } catch { return false; }
   }
-  function begin(reason: "user-quit" | "auto-update", askQuit: boolean): void {
+  function begin(reason: "user-quit" | "auto-update", askQuit: boolean, approved?: number): void {
     const effects = runtime.dispatch({
       type: "QUIT_REQUESTED", reason, webContentsIds: [webContentsId], monotonicNowMs: now(),
     });
@@ -154,9 +155,11 @@ export function guardClose(
         if (quit.phase === "Idle" && !win.isDestroyed()) onCancel?.();
         return;
       }
-      // Discard is only consent. Keep the editor intact until both decisions succeed.
+      // Keep the editor intact until all requested decisions succeed.
+      const revision = downloads?.revision();
       const vetoed = decision === "cancel" || (askQuit && !confirmQuit()) ||
-        (reason === "auto-update" && !update?.idle());
+        (reason === "auto-update" ? !update?.idle()
+          : approved === undefined ? downloads?.confirm() === false : approved !== revision);
       const current = runtime.getState().quit;
       if (win.isDestroyed() || current.phase !== "BeforeUnload" || current.attempt !== attempt) return;
       const started = now();
@@ -170,9 +173,11 @@ export function guardClose(
           quit.consentDeadlineMs !== null && started >= quit.consentDeadlineMs) {
         runtime.dispatch({ type: "BEFOREUNLOAD_TIMEOUT", attempt, monotonicNowMs: started });
         if (runtime.getState().quit.phase !== "Idle") return onCancel?.();
-        // A slow ordinary dialog can outlive a clean renderer check. Renew
-        // that check without asking for ordinary quit consent twice.
-        if (askQuit && decision === "allow") return begin(reason, false);
+        // Refresh the clean editor check after slow native prompts. Reuse
+        // consent only for the same downloads, never for an update.
+        if (decision === "allow" && reason === "user-quit" && approved === undefined && (askQuit || revision)) {
+          return begin(reason, false, revision);
+        }
         if (decision !== "discard") return onCancel?.();
         if (reason === "auto-update" && !update?.idle()) return onCancel?.();
         effects = runtime.dispatch({
