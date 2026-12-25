@@ -6,7 +6,7 @@ import type { PartialDownload } from "./download-worker.js";
 import { useChinese as chinese, downloadPath, options } from "./native-options.js";
 import { displayName } from "./next-identity.js";
 import { dialog, net, session, utilityProcess, type BrowserWindow, type UtilityProcess } from "electron";
-import { link, lstat, mkdtemp, rm } from "node:fs/promises";
+import { link, lstat, mkdtemp, rm, rmdir } from "node:fs/promises";
 import { dirname, join, parse } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fireAndLog } from "@open-design/desktop-adapters";
@@ -18,15 +18,24 @@ class SaveFailure extends Error {
   constructor(reason: StorageFailure) { super(); this.reason = reason; }
 }
 
-// rm cannot be cancelled. Start it once for this attempt's private mkdtemp
-// directory, never for the published destination or a later attempt's path.
-async function cleanupDownload(directory: string): Promise<void> {
+// A retry can save into this directory while the previous cleanup is stalled.
+// Remove only this attempt's part and let the filesystem enforce emptiness.
+async function removePart(path: string): Promise<void> {
+  await rm(path, { force: true });
+  try { await rmdir(dirname(path)); }
+  catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== "ENOTEMPTY" && code !== "EEXIST" && code !== "ENOENT") throw error;
+  }
+}
+
+async function cleanupDownload(path: string): Promise<void> {
   let timer: NodeJS.Timeout | undefined;
   const deadline = new Promise<"timeout">(resolve => {
     timer = setTimeout(() => resolve("timeout"), 250);
   });
   try {
-    const result = await Promise.race([rm(directory, { recursive: true, force: true }), deadline]);
+    const result = await Promise.race([removePart(path), deadline]);
     if (result === "timeout") console.warn("Download cleanup failed", result);
   } catch (error) {
     console.warn("Download cleanup failed", storageFailure(error) ?? "unknown");
@@ -417,7 +426,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
       throw error;
     } finally {
       if (stale()) transfer?.finish({ state: "cancelled" });
-      const cleanup = cleanupDownload(directory);
+      const cleanup = cleanupDownload(path);
       cleaning.add(cleanup);
       void cleanup.then(() => cleaning.delete(cleanup));
     }

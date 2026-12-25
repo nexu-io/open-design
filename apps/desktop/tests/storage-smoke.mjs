@@ -55,14 +55,16 @@ app.whenReady().then(async () => {
   }, view);
   const release = Promise.withResolvers();
   const cleaned = Promise.withResolvers();
-  const remove = fs.rm;
+  const removeEmpty = fs.rmdir;
+  const stalledDirectory = Promise.withResolvers();
   let stalled = false;
-  fs.rm = async (path, options) => {
-    if (stalled || !options?.recursive) return remove(path, options);
+  fs.rmdir = async path => {
+    if (stalled) return removeEmpty(path);
     stalled = true;
+    stalledDirectory.resolve(path);
     await release.promise;
-    await remove(path, options);
-    cleaned.resolve();
+    try { await removeEmpty(path); }
+    finally { cleaned.resolve(); }
   };
   syncBuiltinESMExports();
   for (const [mode, target, reason] of [
@@ -70,7 +72,7 @@ app.whenReady().then(async () => {
     ["readonly", join(root, "simulated-readonly"), "read-only"],
     ["denied", join(denied, "export"), "No permission"],
   ]) {
-    const output = join(root, mode + ".txt");
+    let output = join(root, mode + ".txt");
     const paths = [target, output];
     const prompts = [];
     dialog.showSaveDialog = async () => {
@@ -80,6 +82,10 @@ app.whenReady().then(async () => {
     };
     dialog.showMessageBox = async (_, options) => {
       prompts.push(options.message);
+      if (mode === "full") {
+        output = join(await stalledDirectory.promise, "retry.txt");
+        paths[0] = output;
+      }
       return { response: prompts.length === 1 ? 0 : 1 };
     };
     utilityProcess.fork = (...args) => {
@@ -99,7 +105,7 @@ app.whenReady().then(async () => {
       assert.equal(readFileSync(output, "utf8"), "export");
       release.resolve();
       await cleaned.promise;
-      console.log("PASS retry published before late cleanup");
+      console.log("PASS nested retry published before late cleanup");
     }
     assert.deepEqual(errors, []);
     assert.equal(prompts.length, 1);

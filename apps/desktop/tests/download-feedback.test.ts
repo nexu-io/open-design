@@ -3,7 +3,7 @@ import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { it, type TestContext } from "node:test";
 
 const native = "data:text/javascript," + encodeURIComponent(`
@@ -589,32 +589,38 @@ it("drops a notification reveal if the account changes during the path lookup", 
 });
 
 for (const retry of [true, false]) it((retry ? "retries" : "cancels") +
-    " a full export and publishes the next one while cleanup is stalled", async t => {
+    " a full export while late cleanup preserves a nested retry and removes only empty directories", async t => {
   const { default: fs } = await import("node:fs/promises");
   const { syncBuiltinESMExports } = await import("node:module");
   const { begin, downloads, path } = setup(t);
   const release = Promise.withResolvers<void>();
   const removed = Promise.withResolvers<void>();
   const original = fs.rm;
+  const removeEmpty = fs.rmdir;
   const parts: string[] = [];
   const warnings: unknown[][] = [];
   t.mock.method(console, "warn", (...args) => warnings.push(args));
   let stalled = false;
   t.mock.method(fs, "rm", async (target, options) => {
-    if (stalled || !options?.recursive) return original(target, options);
+    if (stalled) return original(target, options);
     stalled = true;
     await release.promise;
     await original(target, options);
-    removed.resolve();
+    if (options?.recursive) removed.resolve();
+  });
+  t.mock.method(fs, "rmdir", async target => {
+    try { await removeEmpty(target); }
+    finally { if (target === dirname(parts[0])) removed.resolve(); }
   });
   syncBuiltinESMExports();
   t.after(() => { release.resolve(); t.mock.restoreAll(); syncBuiltinESMExports(); });
-  const targets = [path, ...(retry ? [path + ".retry"] : []), path + ".next"];
+  const targets = [path, path + ".next"];
   let prompts = 0;
   dialog.showSaveDialog = async () => ({ canceled: false, filePath: targets.shift() });
   dialog.showMessageBox = async (_, options) => {
     assert.match(options.message, /空间不足/);
     assert.equal(warnings.length, 0);
+    if (retry) targets.unshift(join(dirname(parts[0]), "retry.txt"));
     prompts++;
     return { response: retry ? 0 : 1 };
   };
@@ -647,7 +653,12 @@ for (const retry of [true, false]) it((retry ? "retries" : "cancels") +
     if (stalled) await removed.promise;
   }
   assert.equal(existsSync(parts[0]), false);
-  if (retry) assert.equal(await fs.readFile(path + ".retry", "utf8"), "first");
+  const directory = dirname(parts[0]);
+  if (retry) {
+    assert.equal(await fs.readFile(join(directory, "retry.txt"), "utf8"), "first");
+    assert.deepEqual(await fs.readdir(directory), ["retry.txt"]);
+  } else assert.equal(existsSync(directory), false);
+  for (const part of parts.slice(1)) assert.equal(existsSync(dirname(part)), false);
   assert.equal(await fs.readFile(path + ".next", "utf8"), "second");
 });
 
