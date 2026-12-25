@@ -38,6 +38,7 @@ export const MEDIA_PROVIDERS: MediaProvider[] = [
   { id: 'hyperframes', label: 'HyperFrames', hint: 'Local HTML -> MP4 renderer', integrated: true, credentialsRequired: false, settingsVisible: false },
   { id: 'nanobanana', label: 'Nano Banana', hint: 'Uses Google’s official API by default. You can also configure a custom gateway.', integrated: true, defaultBaseUrl: 'https://generativelanguage.googleapis.com', supportsCustomModel: true },
   { id: 'imagerouter', label: 'ImageRouter', hint: 'OpenAI-compatible image + video routing', integrated: true, defaultBaseUrl: 'https://api.imagerouter.io/v1/openai', docsUrl: 'https://docs.imagerouter.io/api-reference/image-generation/', supportsCustomModel: true, customModelPlaceholder: 'openai/gpt-image-2 or xAI/grok-imagine-video' },
+  { id: 'genmagic', label: 'GenMagic', hint: 'Pay-as-you-go OpenAI-compatible image gateway (60+ models)', integrated: true, defaultBaseUrl: 'https://genmagic.co/api/v1', docsUrl: 'https://genmagic.co/developers#images', supportsCustomModel: true, customModelPlaceholder: 'google/gemini-nano-banana-2.1 or black-forest-labs/flux.2-pro' },
   { id: 'openrouter', label: 'OpenRouter', hint: 'Unified gateway for image + video models', integrated: true, credentialsRequired: true, settingsVisible: true, defaultBaseUrl: 'https://openrouter.ai/api/v1', docsUrl: 'https://openrouter.ai/settings/keys' },
   { id: 'custom-image', label: 'Custom Image API', hint: 'OpenAI-compatible images/generations + images/edits (local or cloud)', integrated: true, docsUrl: 'https://platform.openai.com/docs/api-reference/images', supportsCustomModel: true, customModelPlaceholder: 'my-image-model' },
   { id: 'comfyui', label: 'ComfyUI', hint: 'Local JSON workflow server (planned adapter)', integrated: false, defaultBaseUrl: 'http://127.0.0.1:8188', docsUrl: 'https://docs.comfy.org/development/core-concepts/workflow' },
@@ -122,6 +123,11 @@ export const IMAGE_MODELS: MediaModel[] = [
   { id: 'openai/gpt-image-2', label: 'openai/gpt-image-2', hint: 'ImageRouter · routed GPT Image', provider: 'imagerouter', caps: ['t2i'] },
   { id: 'openai/gpt-image-1.5', label: 'openai/gpt-image-1.5', hint: 'ImageRouter · routed GPT Image', provider: 'imagerouter', caps: ['t2i'] },
   { id: 'black-forest-labs/FLUX-1.1-pro', label: 'FLUX-1.1-pro', hint: 'ImageRouter · Black Forest Labs', provider: 'imagerouter', caps: ['t2i'] },
+
+  { id: 'genmagic/google/gemini-nano-banana-2.1', label: 'Nano Banana 2.1 (GenMagic)', hint: 'GenMagic · Google', provider: 'genmagic', caps: ['t2i'] },
+  { id: 'genmagic/black-forest-labs/flux.2-pro', label: 'FLUX.2 Pro (GenMagic)', hint: 'GenMagic · Black Forest Labs', provider: 'genmagic', caps: ['t2i'] },
+  { id: 'genmagic/bytedance-seed/seedream-5-5', label: 'Seedream 5.5 (GenMagic)', hint: 'GenMagic · ByteDance Seed', provider: 'genmagic', caps: ['t2i'] },
+  { id: 'genmagic/openai/gpt-image-2', label: 'GPT Image 2 (GenMagic)', hint: 'GenMagic · OpenAI', provider: 'genmagic', caps: ['t2i'] },
 
   { id: 'openrouter/google/gemini-2.5-flash-image', label: 'gemini-flash-image (OR)', hint: 'OpenRouter · Gemini', provider: 'openrouter', caps: ['t2i'] },
   { id: 'openrouter/black-forest-labs/flux-1.1-pro', label: 'flux-1.1-pro (OR)', hint: 'OpenRouter · BFL', provider: 'openrouter', caps: ['t2i'] },
