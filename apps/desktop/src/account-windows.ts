@@ -108,7 +108,7 @@ export async function openAccountWindows(
       isStudioSite(win.webContents.getURL()) && !group.suspendedAccount &&
       ["Active", "SignedOut"].includes(runtime.getState().session.phase),
       () => create(profile, group));
-    win.on("close", cancel);
+    win.on("close", () => { if (editors.size === 1) cancel(); });
     win.once("closed", () => {
       detachProjects();
       editors.delete(win);
@@ -128,10 +128,12 @@ export async function openAccountWindows(
       if (!ready() || win.isDestroyed()) return;
       for (const editor of editors.keys()) cancelMenuNavigation(editor);
       signingIn = new AbortController();
+      win.once("close", cancel);
       fireAndLog(change(signingIn.signal, switchAccount).catch(() => {
         if (!win.isDestroyed() && idle()) dialog.showErrorBox(displayName, zh ?
           "无法切换账号。请检查本地存储后重试。" : "Cannot switch accounts. Check local storage and retry.");
       }).finally(() => {
+        win.off("close", cancel);
         signingIn = undefined;
         group.switching = false;
         if (idle()) for (const editor of editors.keys()) editor.setEnabled(true);
@@ -144,7 +146,9 @@ export async function openAccountWindows(
       const session = runtime.getState().session;
       if (session.phase === "Active" && session.activeAccountId === candidate.accountId) {
         // requestLogin already verified the identity in a separate partition.
-        // Refresh the cookie in place and let quit wait for the write.
+        // A verified refresh belongs to all siblings. Only quitting the group
+        // should cancel it, even when the initiating editor closes.
+        win.off("close", cancel);
         committing = candidate.commit(profile);
         try { await committing; }
         finally { committing = undefined; }
@@ -155,15 +159,17 @@ export async function openAccountWindows(
           // An old-cookie request can navigate again to local recovery. Bound the
           // entire wait so a stalled document cannot block another sign-in.
           if (view.isLoadingMainFrame()) {
-            const until = AbortSignal.any([signal, AbortSignal.timeout(5000)]);
-            editor.once("closed", cancel);
+            const closed = new AbortController();
+            const stopWaiting = () => closed.abort();
+            const until = AbortSignal.any([signal, closed.signal, AbortSignal.timeout(5000)]);
+            editor.once("closed", stopWaiting);
             try {
               do {
                 await once(view, "did-stop-loading", { signal: until });
                 if (until.aborted || !idle() || editor.isDestroyed()) return;
               } while (view.isLoadingMainFrame());
             } catch { return; }
-            finally { editor.off("closed", cancel); }
+            finally { editor.off("closed", stopWaiting); }
           }
           const current = view.getURL();
           if (!isStudioSite(current)) return resumeExpiredStudio(view);

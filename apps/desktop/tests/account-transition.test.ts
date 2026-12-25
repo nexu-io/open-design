@@ -848,3 +848,30 @@ it("counts only issued retries when a sibling already owns the project", budget,
   }
   assert.deepEqual(f.log.filter(line => line === "load:" + target), Array(3).fill("load:" + target));
 });
+
+for (const phase of ["cookie write", "load wait"]) {
+  it("keeps the surviving editor signed in when a sibling closes during " + phase, budget, async t => {
+    const f = await pair(t);
+    const a = f.first.webContents, b = f.second.webContents;
+    for (const view of [a, b]) {
+      view.emit("did-navigate", {}, view.getURL(), 401);
+      view.emit("did-stop-loading");
+      view.isLoadingMainFrame = () => phase === "load wait";
+    }
+    const gate = Promise.withResolvers<void>();
+    await f.attempt("A", "committing", async () => { f.events.emit("committing"); await gate.promise; });
+    if (phase === "load wait") {
+      gate.resolve();
+      await tick();
+    }
+    const closed = once(f.first, "closed");
+    f.first.emit("close", { preventDefault() {} });
+    await closed;
+    gate.resolve();
+    b.isLoadingMainFrame = () => false;
+    b.emit("did-stop-loading");
+    await tick();
+    assert.equal(b.getURL(), studio + "editor/two");
+    assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+  });
+}
