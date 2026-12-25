@@ -1,3 +1,5 @@
+import { desktopDsn } from "./build-destination.js";
+import { ingestHost, parseDesktopDsn, projectId } from "./destination.js";
 import { startReports, type HealthReports } from "./reporting.js";
 import { redactSensitiveText } from "../redaction/redact.js";
 import type { HardenedSqliteStore } from "../storage/sqlite-store.js";
@@ -7,9 +9,15 @@ import type { HardenedSqliteStore } from "../storage/sqlite-store.js";
  * Storage NEVER imports telemetry, preventing the Day-0 storage <-> observability cycle.
  */
 export class TelemetryGate {
-  public static desktop(root: string, packaged: boolean, version: string, translated: boolean): HealthReports | undefined {
-    // No approved destination in this build. Never take one from user preferences.
-    return startReports({ root, packaged, version, translated, platform: process.platform, arch: process.arch });
+  public static desktop(root: string, packaged: boolean, version: string, translated: boolean,
+    product: string, testBuild: boolean, online: () => boolean): HealthReports | undefined {
+    const publicKey = parseDesktopDsn(desktopDsn);
+    if (!publicKey) return;
+    return startReports({ root, packaged, version, translated, product, testBuild, online,
+      platform: process.platform, arch: process.arch }, {
+      product: "opendesign-unified", channel: testBuild ? "test" : "beta", purpose: "stability-v2",
+      host: ingestHost, project: projectId, publicKey,
+    });
   }
 
   private readonly store: HardenedSqliteStore;

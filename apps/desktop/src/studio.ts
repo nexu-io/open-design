@@ -89,14 +89,19 @@ export function resumeExpiredStudio(view: WebContents): void {
   expiredViews.get(view)?.();
 }
 
-export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void, safe = false, reports?: HealthReports): () => void {
+export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void, safe = false, reports?: HealthReports,
+  launch?: HealthReports): () => void {
   const view = win.webContents;
   const recovery = recoveryPage(zh);
   const expired = recoveryPage(zh, false, true);
-  function load(url: string): void {
+  function load(url: string, first?: HealthReports): void {
     if (view.isDestroyed()) return;
     // did-fail-load owns recovery. Never log a URL carrying authentication details.
-    fireAndLog(view.loadURL(url).catch(() => undefined), "studio");
+    fireAndLog(view.loadURL(url).then(() => {
+      if (first && !view.isDestroyed()) first.record(isStudioSite(view.getURL()) ? "loaded" : "failed");
+    }, error => {
+      if (error?.code !== "ERR_ABORTED" && !view.isDestroyed()) first?.record("failed");
+    }), "studio");
   }
   function checkpoint(): void {
     // Recovery must remain usable even when the same storage failure just
@@ -158,7 +163,10 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   });
   let initial = true;
   function loadFailed(): void {
-    if (initial) reports?.record("studio.load");
+    if (initial) {
+      reports?.record("studio.load");
+      launch?.record("failed");
+    }
     initial = false;
     recover();
   }
@@ -218,5 +226,10 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     }
   }, 3000);
   win.once("closed", () => { clearInterval(check); offline?.destroy(); });
-  return () => load(safe ? recoveryPage(zh, true) : studio);
+  let firstOpen = launch;
+  return () => {
+    const first = firstOpen;
+    firstOpen = undefined;
+    load(safe ? recoveryPage(zh, true) : studio, first);
+  };
 }

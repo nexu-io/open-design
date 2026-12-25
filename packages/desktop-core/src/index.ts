@@ -78,6 +78,7 @@ export { replaySymbolicTrace } from "./dst/trace-runner.js";
 export type { SymbolicTraceFixture, TraceReplayResult } from "./dst/trace-runner.js";
 
 export {
-  admitFault, healthBudget, healthDayMs, healthFaults, nextHealthRequest, processFault, retryHealth, terminalHealth,
+  advanceHealth, type WindowFact, type LaunchPhase, type StabilityOutcome,
+  admitFault, dailyFaultLimit, dailyResultLimit, healthBudget, healthDayMs, healthFaults, nextHealthRequest, processFault, retryHealth, terminalHealth,
   type HealthBudget, type HealthFault,
 } from "./health.js";
