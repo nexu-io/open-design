@@ -1,7 +1,7 @@
 import { updateOutcome } from "@open-design/desktop-core";
 import { app, dialog, type BrowserWindow } from "electron";
 import {
-  takeUpdateAttempt,
+  readUpdateAttempt,
   checkUpdateLocation, cleanUpdateStaging, checkReleaseTime, prepareUpdate, selectUpdateTarget, stageUpdate, updateFailureKind, UpdateLocationError,
   type UpdateSource, type UpdateTarget,
 } from "@open-design/desktop-adapters";
@@ -67,9 +67,14 @@ export function attachUpdater(
 export async function startupUpdate(
   win: BrowserWindow, root: string, version: string, check: (manual: boolean) => Promise<void>,
 ): Promise<void> {
-  const attempt = takeUpdateAttempt(root);
+  const attempt = readUpdateAttempt(root);
   const outcome = attempt && updateOutcome(attempt.previous, attempt.next, version);
-  if (!outcome || outcome === "installed") return check(false);
+  if (!attempt) return check(false);
+  if (outcome === "installed") {
+    await attempt.acknowledge();
+    return check(false);
+  }
+  if (win.isDestroyed()) return;
   const zh = app.getLocale().startsWith("zh");
   const unchanged = outcome === "unchanged";
   const choice = await dialog.showMessageBox(win, {
@@ -80,6 +85,8 @@ export async function startupUpdate(
         : "The running version differs from the update target. Your content is unaffected.",
     buttons: zh ? ["重试", "以后再说"] : ["Retry", "Later"],
   });
+  if (win.isDestroyed()) return;
+  await attempt.acknowledge();
   if (choice.response === 0 && !win.isDestroyed()) await check(true);
 }
 

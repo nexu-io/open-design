@@ -218,3 +218,48 @@ it("retry requests one manual check, later suppresses the startup check and succ
     assert.equal(prompts, Number(version !== next));
   }
 });
+
+for (const mode of ["blocked cleanup", "temporary lock", "destroyed", "dialog rejected", "closed during dialog"]) {
+  it("keeps the update notice until shown and acknowledges once under " + mode, async t => {
+    const { startupUpdate } = await import("../dist/updater.js");
+    const { chmodSync, existsSync, mkdirSync } = await import("node:fs");
+    const { root, win } = fixture(t);
+    const previous = "1.0.0-beta.9";
+    const path = join(root, "update-recovery.json");
+    mkdirSync(join(root, "profile"), { recursive: true });
+    const save = () => writeFileSync(path, JSON.stringify({
+      writerVersion: 1, minReaderVersion: 1, data: { previous, next: "1.0.0-beta.10", pending: true },
+    }));
+    save();
+    app.getLocale = () => "en";
+    t.after(() => { delete app.getLocale; });
+    let shown = 0, checks = 0, destroyed = mode === "destroyed", first = true;
+    win.isDestroyed = () => destroyed;
+    dialog.showMessageBox = async () => {
+      if (first && mode === "dialog rejected") throw Error("no dialog");
+      if (first && mode === "closed during dialog") destroyed = true;
+      if (!destroyed) shown++;
+      return { response: 1 };
+    };
+    const launch = () => startupUpdate(win, root, previous, async () => { checks++; });
+    const blocked = mode === "blocked cleanup" || mode === "temporary lock";
+    if (blocked && (process.platform === "win32" || process.getuid?.() === 0)) return t.skip("requires POSIX permissions");
+    if (blocked) chmodSync(root, 0o500);
+    try {
+      if (mode === "temporary lock") setTimeout(() => chmodSync(root, 0o700), 10);
+      await launch().catch(error => assert.match(error.message, /no dialog/));
+      assert.equal(shown, Number(blocked));
+      assert.equal(checks, 0);
+      if (mode === "temporary lock") assert.equal(existsSync(path), false);
+      first = destroyed = false;
+      await launch();
+      assert.equal(shown, 1);
+      await launch();
+      assert.equal(shown, 1);
+      assert.equal(checks, blocked ? 2 : 1);
+    } finally { chmodSync(root, 0o700); }
+    save();
+    await launch();
+    assert.equal(shown, 2, "another attempt at the same version has its own notice");
+  });
+}

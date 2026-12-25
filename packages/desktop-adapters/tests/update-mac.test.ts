@@ -170,7 +170,14 @@ it("verifies Mac location, notarization, extraction cancellation and exchange re
   await t.test("failed new launch preserves the old bundle and draft even without a helper reply", async () => {
     exchange = "after";
     const after = await prepare();
-    await assert.rejects(after.install(), /helper interrupted/);
+    const { handOffUpdate } = await import("../dist/updater/recovery.js");
+    await mkdir(join(root, "profile"));
+    try {
+      await assert.rejects(handOffUpdate(root, "1.0.0-beta.1", host.version, "darwin", async () => {
+        try { await after.install(); }
+        finally { await chmod(root, 0o500); }
+      }), /helper interrupted/);
+    } finally { await chmod(root, 0o700); }
     await after.discard();
     assert.equal(calls, 2);
     assert.equal(await version(app), "1.0.0-beta.2");
@@ -180,9 +187,9 @@ it("verifies Mac location, notarization, extraction cancellation and exchange re
     origin = "";
     assert.equal(await locate(), undefined);
     origin = "origin=Developer ID Application: Example (" + team + ")\n";
-    const { takeUpdateAttempt } = await import("../dist/index.js");
-    assert.deepEqual(takeUpdateAttempt(root), { previous: "1.0.0-beta.1", next: "1.0.0-beta.2" });
-    assert.equal(takeUpdateAttempt(root), undefined);
+    const { readUpdateAttempt } = await import("../dist/index.js");
+    assert.equal(readUpdateAttempt(root), undefined, "rejected Mac install was already reported");
+    assert.equal(readUpdateAttempt(root), undefined);
     assert.deepEqual(await locate(), { path: candidate, previous: "1.0.0-beta.1" });
     const saved = JSON.parse(await readFile(record, "utf8"));
     for (const data of [{ folder: "../sibling" }, { previousInode: "0" }, { previous: "1.0.0-beta.0" }]) {
