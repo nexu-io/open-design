@@ -1,6 +1,11 @@
 import type { Dict } from '../types';
 
 export const esES: Dict = {
+  'figmaImport.creating': 'Creando…',
+  'figmaImport.urlFailed': 'No se pudo iniciar la importación desde Figma',
+  'figmaImport.urlFailedDetail': 'No se pudo iniciar la importación desde Figma: {detail}',
+  'figmaImport.urlKept': 'Se conservaron tu URL de Figma y tus notas: corrige el problema e inténtalo de nuevo.',
+  'figmaImport.projectKept': 'El proyecto creado para esta importación se conservó. Puedes eliminarlo desde Proyectos.',
   "referral.notice.label": "Aviso de tarjeta de reinicio",
   "referral.notice.registered": "Recibe una tarjeta de reinicio con tu primera suscripción en 48 horas",
   "referral.notice.pending": "Tu primera suscripción se completó. La tarjeta está pendiente de entrega.",

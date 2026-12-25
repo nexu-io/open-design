@@ -1,6 +1,11 @@
 import type { Dict } from '../types';
 
 export const id: Dict = {
+  'figmaImport.creating': 'Membuat…',
+  'figmaImport.urlFailed': 'Impor Figma tidak dapat dimulai',
+  'figmaImport.urlFailedDetail': 'Impor Figma tidak dapat dimulai: {detail}',
+  'figmaImport.urlKept': 'URL Figma dan catatan Anda dipertahankan — perbaiki masalahnya lalu coba lagi.',
+  'figmaImport.projectKept': 'Proyek yang dibuat untuk impor ini dipertahankan. Anda dapat menghapusnya dari Proyek.',
   "referral.notice.label": "Pemberitahuan kartu reset",
   "referral.notice.registered": "Dapatkan kartu reset dengan langganan pertama dalam 48 jam",
   "referral.notice.pending": "Langganan pertama selesai. Kartu sedang menunggu penerbitan.",
