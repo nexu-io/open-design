@@ -4,7 +4,7 @@
   "appId": "io.open-design.desktop",
   "nsisGuid": "7d8c2f40-6b4e-4d8a-9c52-1a3e9f0b4c12",
   "minReleaseVersion": "1.0.0",
-  "protocols": ["od", "opendesign", "openmotion"],
+  "protocols": ["opendesign-next"],
   "privilegedDocuments": [
     {
       "origin": "https://apps.open-design.ai",

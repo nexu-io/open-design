@@ -1,33 +1,5 @@
 import * as electron from "electron";
-import { SafeJsonFile } from "@open-design/desktop-adapters";
-import { join } from "node:path";
-import { z } from "zod";
-
-function setting() {
-  return new SafeJsonFile({
-    filePath: join(electron.app.getPath("userData"), "..", "automatic-updates.json"),
-    schema: z.boolean(), currentReaderVersion: 1, currentWriterVersion: 1, lockTimeoutMs: 500,
-  });
-}
-
-export function automaticChecksEnabled(): boolean {
-  try { return setting().read()?.data ?? true; }
-  catch { return false; }
-}
-
-export function automaticChecksItem(win: Electron.BrowserWindow, zh: boolean): Electron.MenuItemConstructorOptions {
-  return {
-    type: "checkbox", label: zh ? "自动检查更新" : "Automatically check for updates", checked: automaticChecksEnabled(),
-    click(item) {
-      if (win.isDestroyed() || !win.isEnabled()) { item.checked = automaticChecksEnabled(); return; }
-      try { setting().write(item.checked); }
-      catch {
-        item.checked = automaticChecksEnabled();
-        electron.dialog.showErrorBox("OpenDesign", zh ? "无法保存自动更新选项。" : "Could not save automatic update settings.");
-      }
-    },
-  };
-}
+import { options } from "./native-options.js";
 
 // One deadline per account window. A resume replaces the old periodic deadline,
 // including a timer that would otherwise fire immediately after a long sleep.
@@ -43,7 +15,7 @@ export function scheduleUpdates(win: Electron.BrowserWindow, check: () => Promis
   }
   function run(): void {
     if (disposed || asleep) return;
-    if (checking || !automaticChecksEnabled()) return schedule();
+    if (checking || !options().automaticUpdates) return schedule();
     if (!electron.net.isOnline()) return schedule(30000);
     checking = true;
     schedule();

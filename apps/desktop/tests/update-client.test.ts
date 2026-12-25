@@ -5,6 +5,7 @@ import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
+import { desktopOptions } from "@open-design/desktop-adapters";
 import { packagedSource, source } from "../dist/update-source.js";
 
 const native = "data:text/javascript," + encodeURIComponent(`
@@ -18,12 +19,11 @@ const hooks = registerHooks({
 });
 const { app, powerMonitor, net, session } = await import(native);
 const { readUpdate } = await import("../dist/update-network.js");
-const { automaticChecksItem, scheduleUpdates } = await import("../dist/update-schedule.js");
+const { scheduleUpdates } = await import("../dist/update-schedule.js");
 hooks.deregister();
 
 it("selects exactly one reviewed source per packaged version", () => {
-  for (const n of [1, 2]) assert.deepEqual(packagedSource("1.0.0-beta." + n), source);
-  assert.equal(packagedSource("1.0.0-beta.3").url, "https://desktop-updates.open-design.ai/next/");
+  for (const n of [1, 2, 3, 4]) assert.deepEqual(packagedSource("1.0.0-beta." + n), source);
   assert.equal(packagedSource("1.0.0-beta.999").url, "https://desktop-updates-test.open-design.ai/next/");
   assert.equal(packagedSource("1.0.0-beta.3").publicKeyPem, source.publicKeyPem);
 });
@@ -64,7 +64,7 @@ it("coalesces wakes, defers while offline and respects a persisted opt-out on ev
   t.after(() => rmSync(root, { recursive: true, force: true }));
   app.getPath = () => join(root, "profile");
   const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isEnabled: () => true });
-  const toggle = automaticChecksItem(win, false);
+  const toggle = desktopOptions(root);
   t.mock.timers.enable({ apis: ["setTimeout"] });
   let count = 0;
   net.isOnline = () => true;
@@ -88,7 +88,7 @@ it("coalesces wakes, defers while offline and respects a persisted opt-out on ev
   t.mock.timers.tick(32 * 60000);
   assert.equal(count, 3);
   await Promise.resolve();
-  toggle.click({ checked: false });
+  toggle.save({ automaticUpdates: false });
   powerMonitor.emit("resume");
   t.mock.timers.tick(30000);
   assert.equal(count, 3);

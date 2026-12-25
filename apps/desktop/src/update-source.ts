@@ -12,7 +12,6 @@ MCowBQYDK2VwAyEABsyy2ZxeBM/Vqg4ijppNGA/V+2uj6qK5UV8kdgFjeN4=
 // The reviewed package version is fixed at build time. The reserved local
 // rehearsal build cannot discover production releases or fall back to GitHub.
 export function packagedSource(version: string): UpdateSource | ClientSource {
-  if (version === "1.0.0-beta.1" || version === "1.0.0-beta.2") return source;
-  const channel = version.endsWith("-beta.999") ? "test" : "beta";
-  return { channel, url: updateRoot(channel), publicKeyPem: source.publicKeyPem };
+  if (version !== "1.0.0-beta.999") return source;
+  return { channel: "test", url: updateRoot("test"), publicKeyPem: source.publicKeyPem };
 }

@@ -1,0 +1,13 @@
+{
+  "hooks": {
+    "mode": "advisory",
+    "integrationBranches": ["next"],
+    "gateFiles": ["scripts/guard.ts", ".github/workflows/next-ci.yml"],
+    "stopCommand": ["pnpm", "exec", "od-harness", "verify", "--quick"]
+  },
+  "verify": {
+    "base": "origin/next",
+    "clones": true,
+    "unused": true
+  }
+}

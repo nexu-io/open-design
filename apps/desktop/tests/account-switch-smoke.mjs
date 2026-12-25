@@ -37,9 +37,8 @@ const safe = mode === "safe-switch" || mode === "cold-safe";
 const data = join(root, "unified-v1");
 const cold = mode.startsWith("cold-");
 const ownerQuit = mode === "owner-quit";
-const coldChoice = Promise.withResolvers();
-const targets = [], routed = [];
-if (cold) process.argv.push("od://studio/project/cold");
+const routed = [];
+if (cold) app.once("will-finish-launching", () => app.emit("open-url", { preventDefault() {} }, "opendesign-next://open"));
 if (ownerQuit || (cold && mode !== "cold-guest")) {
   mkdirSync(data, { recursive: true });
   writeFileSync(join(data, "studio-profiles.json"), JSON.stringify({
@@ -179,10 +178,6 @@ dialog.showMessageBox = async (_, options) => {
     }
     return { response: 0 };
   }
-  if (cold && options.detail) {
-    targets.push(options.detail);
-    return coldChoice.promise;
-  }
   if (safe) {
     assert.equal(_, current());
     notices.push(options.message);
@@ -230,8 +225,6 @@ async function check() {
   }
   assert.equal(await readyPage.promise, first);
   if (cold) {
-    const target = studio + "project/cold";
-    assert.deepEqual(targets, safe ? [] : [target]);
     if (safe) assert.match(pages[0], /Safe mode/);
     if (mode === "cold-switch") {
       account = "B";
@@ -240,9 +233,8 @@ async function check() {
       assert.deepEqual(commits, ["B"]);
       assert.ok(first.isDestroyed());
     }
-    coldChoice.resolve({ response: 1 });
     await new Promise(resolve => setImmediate(resolve));
-    assert.deepEqual(routed, safe || mode === "cold-switch" ? [] : [target]);
+    assert.deepEqual(routed, []);
     console.log("PASS startup link", mode);
     return exit(0);
   }

@@ -8,13 +8,13 @@ import { appId, internalName, packageName } from '../../apps/desktop/src/next-id
 import { inventory } from '../internal/inventory.mjs';
 import { prepare, build, setup, uninstall, main } from './windows.mjs';
 
-function fixture() {
+function fixture(version = '1.0.0-beta.17') {
   const stage = mkdtempSync(join(tmpdir(), 'od-registration-'));
   const payload = join(stage, 'payload');
   mkdirSync(join(payload, 'resources/app'), { recursive: true });
   writeFileSync(join(payload, main), Buffer.alloc(1048577, 7));
   const metadata = join(payload, 'resources/app/package.json');
-  const pkg = { name: packageName, productName: internalName, version: '1.0.0-beta.17' };
+  const pkg = { name: packageName, productName: internalName, version };
   writeFileSync(metadata, JSON.stringify(pkg));
   writeFileSync(join(stage, 'files.json'), JSON.stringify(inventory(payload)));
   const compile = () => prepare(stage, 'compiler', (tool, args) => {
@@ -50,37 +50,210 @@ test('real extraction, registration collision, retry and manifest-only uninstall
     $stage = (Get-Location).Path
     $identity = Get-Content -Raw identity.json | ConvertFrom-Json
     $programs = $stage
+    $id = $identity.appId
+    . ./transaction.ps1
     $root = Join-Path $stage 'installed'
     $Source = Join-Path $stage 'OpenDesign-Setup.exe'
     $name = $identity.internalName
     $uninstall = Join-Path $root "Uninstall $name.exe"
     $receipt = Join-Path $root $identity.receipt
-    $intent = Join-Path $stage 'pending'
-    $values = @{}
+    function Get-DirectoryId($dir) { Confirm-Directory $dir; return 'fixture' }
     function Get-ItemPropertyValue { Get-Digest $receipt }
     function Set-Phase($phase) { if ($phase -eq $stop) { throw 'Interrupted' } }
     $entries = @($identity.files) + "Uninstall $name.exe" + $identity.receipt
     $links = @('collision.lnk')
     $key = 'fixture-key'
     function Register-Beta {}
+    function Set-BetaActivation {}
     function Unregister-Beta {}
     ${functions}
     New-Item collision.lnk | Out-Null
-    try { Install-Beta; throw 'Missed collision' } catch { if ($_.Exception.Message -ne 'Registration exists') { throw } }
+    try { Invoke-Setup install; throw 'Missed collision' } catch { if ($_.Exception.Message -ne 'Registration exists') { throw } }
     $links = @()
+    $stop = 'extracting'
+    try { Invoke-Setup install; throw 'Missed extraction stop' } catch { if ($_.Exception.Message -ne 'Interrupted') { throw } }
+    if (!(Test-Path $journal)) { throw 'Missing extraction record' }
     foreach ($stop in 'prepared','promoted','verified') {
-        try { Install-Beta; throw 'Missed interruption' } catch { if ($_.Exception.Message -ne 'Interrupted') { throw } }
-        if (!(Test-Path $intent)) { throw 'No durable intent' }
+        try { Invoke-Setup install; throw 'Missed interruption' } catch { if ($_.Exception.Message -ne 'Interrupted') { throw } }
+        if (!(Test-Path $journal)) { throw 'No durable intent' }
     }
     $stop = ''
-    Install-Beta
+    Invoke-Setup install
     if ((Get-FileHash (Join-Path $root "$name.exe")).Hash -ne (Get-FileHash "payload/$name.exe").Hash) { throw 'Bad extraction' }
+    $Source = Join-Path $stage "Uninstall $name.exe"
+    foreach ($stop in 'unregister','unregistered','receipt-removed','uninstaller-removed') {
+        try { Invoke-Setup uninstall; throw 'Missed removal stop' } catch { if ($_.Exception.Message -ne 'Interrupted') { throw } }
+        if (!(Test-Path $journal)) { throw 'Missing removal record' }
+    }
+    $stop = ''
+    $Source = Join-Path $stage 'OpenDesign-Setup.exe'
+    Invoke-Setup install
+    if (Test-Path $journal) { throw 'Stale transaction' }
     $Source = Join-Path $stage "Uninstall $name.exe"
     New-Item installed/keep | Out-Null
     Set-Content installed/resources/app/package.json 'foreign'
-    Uninstall-Beta
+    Invoke-Setup uninstall
   `], { cwd: stage, encoding: 'utf8' });
   assert.equal(result.status, 10, result.stderr);
   assert.deepEqual(Object.keys(inventory(join(stage, 'installed'))), ['keep', 'resources/app/package.json']);
   assert.ok(inventory(payload)[main]);
+});
+
+test('every interrupted Setup state accepts install A, install B or uninstall', { skip: !ps }, () => {
+  const a = fixture();
+  const b = fixture('1.0.0-beta.18');
+  // The newer uninstaller cannot use its own file list to finish an old removal.
+  writeFileSync(join(a.payload, 'resources/only-in-A'), 'previous');
+  for (const item of [a, b]) {
+    writeFileSync(join(item.stage, 'files.json'), JSON.stringify(inventory(item.payload)));
+    item.compile();
+    build(item.stage, {}, () => {});
+  }
+  const setupScript = readFileSync(join(a.stage, 'setup-files.ps1'), 'utf8');
+  const functions = setupScript.slice(setupScript.indexOf('function Confirm-Directory'), setupScript.indexOf('$mutex ='));
+  // Use real payloads, journals, renames and receipts. Substitute platform trust,
+  // directory IDs, HKCU and shortcuts. The Windows job checks those separately.
+  const script = join(a.stage, 'matrix.ps1');
+  writeFileSync(script, `
+    param($other)
+    $ErrorActionPreference = 'Stop'
+    $builds = @{ A = $PSScriptRoot; B = $other }
+    $id = 'matrix'
+    $programs = $PSScriptRoot
+    $name = '${internalName}'
+    $links = @()
+    . "$PSScriptRoot/transaction.ps1"
+    ${functions}
+    function Get-DirectoryId($dir) { Confirm-Directory $dir; return 'fixture' }
+    function Confirm-Publisher {}
+    function Add-MissingPublisher {}
+    function Confirm-Stopped {}
+    function Repair-Links {}
+    function Confirm-Tree($dir, $version, $digest) {
+        Confirm-Files $dir $digest
+        $pkg = Get-Content -Raw (Join-Path $dir 'resources/app/package.json') | ConvertFrom-Json
+        if ($pkg.version -cne $version) { throw 'Wrong payload version' }
+    }
+    function Get-ItemProperty { return $registry }
+    function Get-ItemPropertyValue { return $registry.Inventory }
+    function Set-ItemProperty($LiteralPath, $Name, $Value) { $registry[$Name] = $Value }
+    function Register-Beta($version, $digest) { $registry.DisplayVersion = $version; $registry.Inventory = $digest }
+    function Unregister-Beta { $registry.Clear() }
+    function Confirm-Record($version, $digest) {
+        if ($registry.DisplayVersion -cne $version -or $registry.Inventory -ne $digest) { throw 'Stale registration' }
+    }
+    function Set-Phase($phase) { if ($phase -eq $stop) { throw 'Interrupted' } }
+    function Run-Package($package, $stop = '') {
+        $stage = $builds.A
+        if ($package -eq 'B') { $stage = $builds.B }
+        $identity = Get-Content -Raw (Join-Path $stage identity.json) | ConvertFrom-Json
+        $identity.fixture = $false
+        $entries = @($identity.files) + "Uninstall $name.exe" + $identity.receipt
+        if ($package -eq 'remove') {
+            $Source = Join-Path $stage "Uninstall $name.exe"
+            Invoke-Setup uninstall
+        } else {
+            $Source = Join-Path $stage 'OpenDesign-Setup.exe'
+            Invoke-Setup install
+        }
+    }
+    # Interrupted package, interruption point, durable phase.
+    $rows = @(
+        'A extracting extracting', 'A prepared prepared', 'A promoted prepared', 'A verified prepared',
+        'B extracting extracting', 'B switching switching',
+        'A extracting extracting lost', 'A prepared prepared lost', 'B extracting extracting lost',
+        'remove removing removing', 'remove payload-removed removing', 'remove unregister unregister',
+        'remove unregistered unregister', 'remove receipt-removed unregister', 'remove uninstaller-removed unregister'
+    )
+    foreach ($row in $rows) {
+        $from, $point, $expected, $lost = $row.Split(' ')
+        foreach ($next in 'A','B','remove') {
+            Write-Output "$row -> $next"
+            $programs = Join-Path $PSScriptRoot "$from-$point-$next-$lost"
+            [void][IO.Directory]::CreateDirectory($programs)
+            $journal = Join-Path $programs ".$id.pending"
+            $root = Join-Path $programs installed
+            $key = Join-Path $programs key
+            $receipt = Join-Path $root 'next-beta-files.json'
+            $uninstall = Join-Path $root "Uninstall $name.exe"
+            $registry = @{}
+            if ($from -ne 'A') { Run-Package A }
+            try { Run-Package $from $point; throw 'Missed interruption' }
+            catch { if ($_.Exception.Message -ne 'Interrupted') { throw } }
+            $saved = Get-Content -Raw $journal | ConvertFrom-Json
+            if ($saved.phase -cne $expected) { throw 'Wrong phase' }
+            if ($lost) { [IO.Directory]::Move((Get-Incoming $saved), (Join-Path $programs 'away')) }
+            try { Run-Package $next }
+            catch {
+                if ($expected -eq 'switching' -and $next -ne 'remove' -and
+                    $_.Exception.Message -like 'Previous version restored*') {
+                    Confirm-Record '1.0.0-beta.17' (Get-Digest $receipt)
+                    if ($next -eq 'B') { Run-Package B }
+                } elseif ($from -ne 'B' -or $next -ne 'A' -or $_.Exception.Message -ne 'Already installed') {
+                    throw
+                }
+            }
+            if (Test-Path $journal) { throw 'Stale journal' }
+            if ($next -eq 'remove') {
+                if ((Test-Path $root) -or $registry.Count) { throw 'Removal incomplete' }
+                Run-Package B
+            }
+            $version = if ($next -eq 'A') { '1.0.0-beta.17' } else { '1.0.0-beta.18' }
+            Confirm-Record $version (Get-Digest $receipt)
+            $identity = Get-Content -Raw (Join-Path $builds.A identity.json) | ConvertFrom-Json
+            Confirm-Tree $root $version $registry.Inventory
+        }
+    }
+  `);
+  const result = spawnSync('pwsh', ['-NoProfile', '-File', script, b.stage], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(result.stdout.match(/ -> /g)?.length, 45);
+});
+
+const nsis = readFileSync(new URL('beta.nsi', import.meta.url), 'utf8');
+test('Setup ends failures with a localized failure title and an explicit exit button', () => {
+  assert.match(nsis, /SendMessage \$HWNDPARENT .*\$\(NotInstalled\)/);
+  assert.match(nsis, /GetDlgItem .* 1\s+SendMessage .*\$\(ExitSetup\)/);
+  assert.doesNotMatch(nsis, /MessageBox .*\$1/);
+  for (const id of ['NotInstalled', 'ExitSetup', 'AlreadyInstalled', 'NewerInstalled', 'Running']) {
+    for (const language of ['ENGLISH', 'SIMPCHINESE']) assert.ok(nsis.includes('LangString ' + id + ' ${LANG_' + language + '}'));
+  }
+});
+
+test('interactive removal explains the retained profile before starting', () => {
+  assert.match(nsis, /Function un.onInit[\s\S]*MB_DEFBUTTON2[\s\S]*Abort[\s\S]*FunctionEnd/);
+  assert.match(nsis, /projects and settings.*\$APPDATA\\\$\{INTERNAL\}/);
+  assert.match(nsis, /项目和设置.*\$APPDATA\\\$\{INTERNAL\}/);
+});
+
+test('only signed registrations include the verified publisher and older records remain valid', { skip: !ps }, () => {
+  const source = readFileSync(new URL('registration.ps1', import.meta.url), 'utf8');
+  const publisher = JSON.parse(readFileSync(new URL('public.json', import.meta.url))).windowsPublisher;
+  assert.equal(publisher, '上海智启心源人工智能科技有限公司');
+  const result = spawnSync('pwsh', ['-NoProfile', '-Command', `
+    $ErrorActionPreference = 'Stop'
+    function Get-ItemProperty { return $record }
+    function New-ItemProperty($LiteralPath, $Name, $Value) { $record.Add($Name, $Value) }
+    ${source.slice(source.indexOf('function Confirm-Record'), source.indexOf('function Confirm-Registration'))}
+    foreach ($fixture in $true, $false) {
+        $identity = @{ fixture = $fixture; publisher = '${publisher}' }
+        ${source.slice(source.indexOf('$values ='), source.indexOf('Add-Type'))}
+        if ($values.Contains('Publisher') -eq $fixture) { throw 'Wrong fixture attribution' }
+        $record = @{} + $values
+        $record.Remove('Publisher')
+        $record.DisplayVersion = 'old'
+        $record.Inventory = 'hash'
+        Confirm-Record old hash
+        Add-MissingPublisher
+        if ($fixture -and $record.Contains('Publisher')) { throw 'Unsigned publisher' }
+        if (!$fixture -and $record.Publisher -cne $identity.publisher) { throw 'Publisher not repaired' }
+        if (!$fixture) {
+            $record.Publisher = 'Other'
+            try { Confirm-Record old hash; throw 'Wrong publisher accepted' }
+            catch { if ($_.Exception.Message -ne 'Unexpected uninstall registration') { throw } }
+        }
+    }
+    exit 0
+  `], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
 });

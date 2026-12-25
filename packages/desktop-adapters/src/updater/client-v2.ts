@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { admitUpdateV2, updateCohortV2, type UpdateAdmissionV2 } from "@open-design/desktop-core";
 import { updateCheckpoint, updateSeed } from "../storage/update-state.js";
 import { verifyUpdateFeedV2 } from "./feed-v2.js";
-import { checkReleaseTime, type UpdateSource, type UpdateTarget, type UpdateRelease } from "./feed.js";
+import { checkReleaseTime, type UpdateReader, type UpdateSource, type UpdateTarget, type UpdateRelease } from "./feed.js";
 
 export interface ClientSource extends UpdateSource {
   channel: "test" | "beta";
@@ -15,7 +15,6 @@ export function updateRoot(channel: ClientSource["channel"]): string {
   if (channel === "beta") return "https://desktop-updates.open-design.ai/next/";
   throw Error("Unknown update channel");
 }
-export type UpdateReader = (url: string, signal: AbortSignal, receive: (chunk: Uint8Array) => void) => Promise<void>;
 interface Client {
   source: ClientSource;
   target: UpdateTarget;

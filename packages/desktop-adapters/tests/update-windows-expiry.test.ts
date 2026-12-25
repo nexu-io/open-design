@@ -37,6 +37,7 @@ it("passes the stricter expiry to the Windows helper and restores before reopeni
   await install(now + 30000);
   await install(now + 90000);
   assert.deepEqual(calls.map(c => c.expiry), [String(now + 30000), String(now + 60000)]);
-  assert.match(calls[0].script, /CheckExpiry \}\s+MoveDirectory \$root \$backup[\s\S]+CheckExpiry \}\s+\$child = Start-Process/);
-  assert.match(calls[0].script, /MoveDirectory \$backup \$root[\s\S]+CheckVersion \$env:OD_CURRENT_VERSION[\s\S]+Start-Process -FilePath \$exe[\s\S]+not installed/);
+  assert.doesNotMatch(calls[0].script, /MoveDirectory/);
+  assert.match(calls[0].script, /try \{\s+if .*OD_EXPIRY.*\s+\$child = Start-Process/);
+  assert.match(calls[0].script, /catch \{\s+CheckVersion \$env:OD_CURRENT_VERSION[\s\S]+Start-Process -FilePath \$exe/);
 });

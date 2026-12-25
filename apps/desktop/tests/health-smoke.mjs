@@ -15,7 +15,7 @@ app.whenReady().then(async () => {
   await win.loadURL("data:text/html,<title>Desktop Options</title>");
   const calls = [];
   const reports = {
-    retentionDays: 30, status: "off",
+    status: "off",
     async consent(allow) {
       calls.push(allow);
       this.status = allow ? "on" : calls.length === 2 ? "uncertain" : "off";
@@ -31,8 +31,12 @@ app.whenReady().then(async () => {
     menu.closePopup();
     await delay(80);
   }
-  const before = preferencesMenu(win, false, false, TelemetryGate.desktop(root, true, "1.0.0", false)).submenu;
-  assert.equal(before.items.length, 3);
+  const before = preferencesMenu(win, false, false, TelemetryGate.desktop(root, true, "1.0.0", false, "opendesign-unified", false, () => true)).submenu;
+  assert.equal(before.items.some(item => item.label === "Share crash and stability reports"), false);
+  assert.deepEqual(before.items.slice(3).map(item => item.type === "separator" ? "-" : item.label), [
+    "-", "Desktop language (after restart)", "Download location",
+    "Automatically check for updates", "Confirm before quitting",
+  ]);
   await capture(before, "no-destination");
   const menu = preferencesMenu(win, false, false, reports).submenu;
   const item = menu.items[3];
@@ -49,6 +53,8 @@ app.whenReady().then(async () => {
     prompts++;
     assert.equal(options.defaultId, 0);
     assert.match(options.detail, /Sentry sees your IP/);
+    assert.match(options.detail, /refly-ai\/open-design-web/);
+    assert.match(options.detail, /pending confirmation/);
     return { response: choice };
   };
   item.click();

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { z } from "zod";
 import {
-  admitFault, healthBudget, healthDayMs, healthFaults, nextHealthRequest, retryHealth, terminalHealth,
+  admitFault, dailyFaultLimit, dailyResultLimit, healthBudget, healthDayMs, healthFaults, nextHealthRequest, retryHealth, advanceHealth, type WindowFact, type StabilityOutcome,
   type HealthFault,
 } from "@open-design/desktop-core";
 import { SafeJsonFile } from "../storage/safe-json-file.js";
@@ -18,19 +18,21 @@ const session = z.strictObject({
 const fault = z.enum(healthFaults);
 const packet = z.strictObject({
   id: z.uuidv4(), at: time, attempt: integer.max(3), session,
-  kind: z.union([fault, z.enum(["init", "exited", "crashed", "abnormal"])]),
+  kind: z.union([fault, z.enum(["success", "failure", "init", "exited", "crashed", "abnormal"])]),
 });
 const fingerprint = z.string().max(64).refine(key => {
   const [v, code, ...rest] = key.split(":");
   return !rest.length && shellVersion(v) && fault.safeParse(code).success;
 });
 const budget = z.strictObject({
+  faultAttempts: integer.max(dailyFaultLimit), resultItems: integer.max(dailyResultLimit),
+  resultAttempts: integer.max(dailyResultLimit),
   day: integer, ordinary: z.array(fingerprint).max(12), fatal: z.array(fingerprint).max(3),
   requests: integer.max(60), recent: z.array(time).max(10), retryAt: time,
 });
 const record = z.strictObject({
   grant: z.uuidv4().nullable(), target: z.string().regex(/^[a-f0-9]{64}$/),
-  current: session.nullable(), queue: z.array(packet).max(20), budget,
+  current: session.extend({ phase: z.enum(["pending", "shown", "loaded", "running"]) }).nullable(), queue: z.array(packet).max(20), budget,
 });
 
 type Arch = "arm64" | "x64";
@@ -39,16 +41,16 @@ export interface Packet {
   at: number;
   attempt: number;
   session: { sid: string; version: string; arch: Arch; chip: Arch; started: number; errors: number };
-  kind: HealthFault | "init" | "exited" | "crashed" | "abnormal";
+  kind: HealthFault | "init" | StabilityOutcome;
 }
 export type Instance = Pick<Packet["session"], "version" | "arch" | "chip"> & { root: string; target: string };
-export type Command = "open" | "allow" | "revoke" | "next" | "exit" | "interrupted" | HealthFault |
+export type Command = WindowFact | "open" | "allow" | "revoke" | "next" | "exit" | "interrupted" | HealthFault |
   { id: string; status: number; retryAfterMs: number };
 export type Result = "on" | "off" | "failed" | "saved" | "partial" | { send: Packet } | { wait: number };
 
-function file<T>(root: string, name: string, schema: z.ZodType<T>): SafeJsonFile<T> {
+function file<T>(root: string, name: string, schema: z.ZodType<T>, lockTimeoutMs = 150): SafeJsonFile<T> {
   return new SafeJsonFile({ filePath: join(root, name), schema, currentReaderVersion: 1, currentWriterVersion: 1,
-    lockTimeoutMs: 150, maxRenameAttempts: 1 });
+    lockTimeoutMs, maxRenameAttempts: 1 });
 }
 
 // Synchronous storage runs exclusively in the journal worker. The independent
@@ -57,14 +59,50 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
   const { root, target, ...build } = instance;
   const marker = file(root, "health-consent.json", z.uuidv4().nullable());
   const journal = file(root, "health.json", record);
+  // One worker serializes routine writes. Try the lock once so descheduling
+  // cannot turn successful acquisition into a timeout. Keep the bounded wait
+  // for consent changes, including withdrawal and receiver rotation.
+  const updates = file(root, "health.json", record, 0);
   let state: z.infer<typeof record>;
   let enabled = false;
+  // A grant created mid-run can report subsequent faults, but cannot
+  // retroactively authorize a session or leave an interrupted-session marker.
+  let trackingOutcome = false;
+
+  function cost(kind: Packet["kind"]): number {
+    // Each terminal session envelope also carries a structured outcome log.
+    return kind === "exited" || kind === "abnormal" || kind === "crashed" ? 2 : 1;
+  }
+
+  function canSend(kind: Packet["kind"]): boolean {
+    return kind.includes(".") ? state.budget.faultAttempts < dailyFaultLimit :
+      state.budget.resultAttempts + cost(kind) <= dailyResultLimit;
+  }
 
   function append(kind: Packet["kind"], now: number): void {
-    state.queue.push({ kind, at: now, attempt: 0, id: randomUUID(), session: { ...state.current! } });
+    if (!canSend(kind)) return;
+    if (!kind.includes(".")) {
+      if (state.budget.resultItems + cost(kind) > dailyResultLimit) return;
+      state.budget.resultItems += cost(kind);
+    }
+    const { phase: _, ...snapshot } = state.current!;
+    state.queue.push({ kind, at: now, attempt: 0, id: randomUUID(), session: snapshot });
     while (state.queue.length > 20 || Buffer.byteLength(summaryJson(state.queue)) > 65_536) {
       const ordinary = state.queue.findIndex(p => fault.safeParse(p.kind).success && !p.kind.startsWith("main."));
       state.queue.splice(Math.max(0, ordinary), 1);
+    }
+  }
+
+  function advance(command: WindowFact | HealthFault | "exit" | "interrupted", now: number): void {
+    if (!state.current) return;
+    const { phase, outcome } = advanceHealth(state.current.phase, command);
+    if (outcome) append(outcome, now);
+    if (outcome === "success") append("init", now);
+    if (phase) state.current.phase = phase;
+    else {
+      // Keep the anonymous context for later faults in this process only.
+      // No more outcomes or durable interruption marker after settlement.
+      trackingOutcome = false;
     }
   }
 
@@ -74,7 +112,7 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
       let stopped = false;
       try { marker.write(null); stopped = true; } catch { /* Try the journal independently. */ }
       try {
-        journal.write({ grant: null, target, current: null, queue: [], budget: healthBudget(now, state?.budget) });
+        journal.write({ grant: null, target, current: null, queue: [], budget: healthBudget(now, state?.budget ?? journal.read()?.data.budget) });
         return stopped ? "saved" : "partial";
       } catch { return stopped ? "partial" : "failed"; }
     }
@@ -84,13 +122,19 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
       if (!allow && !consent?.data) return "off";
       const saved = journal.read();
       if ((consent && consent.writerVersion !== 1) || (saved && saved.writerVersion !== 1)) throw Error("Future format");
-      if (!allow && (!saved || saved.data.grant !== consent?.data || saved.data.target !== target)) return "off";
+      if (!allow && (!saved || saved.data.grant !== consent?.data || saved.data.target !== target)) {
+        // Persist the veto even if a later build returns to the old receiver.
+        marker.write(null);
+        journal.write({ grant: null, target, current: null, queue: [], budget: healthBudget(now, saved?.data.budget) });
+        return "off";
+      }
       state = allow
         ? { grant: randomUUID(), target, queue: [], current: null, budget: healthBudget(now, saved?.data.budget) }
         : saved!.data;
-      if (state.current && state.current.started <= now && now - state.current.started < healthDayMs) append("abnormal", now);
-      state.current = { ...build, sid: randomUUID(), started: now, errors: 0 };
-      append("init", now);
+      state.budget = healthBudget(now, state.budget);
+      if (state.current && state.current.started <= now && now - state.current.started < healthDayMs) advance("interrupted", now);
+      state.current = { ...build, sid: randomUUID(), started: now, errors: 0, phase: "pending" };
+      trackingOutcome = !allow;
       if (allow) marker.write(state.grant);
       enabled = true;
     }
@@ -112,8 +156,10 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
     if (command === "next") {
       const head = state.queue[0];
       if (head) {
-        const wait = nextHealthRequest(state.budget) - now;
+        const wait = Math.max(state.budget.day * healthDayMs, nextHealthRequest(state.budget)) - now;
         if (wait > 0) return { wait };
+        if (head.kind.includes(".")) state.budget.faultAttempts++;
+        else state.budget.resultAttempts += cost(head.kind);
         state.budget.requests++;
         state.budget.recent.push(now);
         head.attempt++;
@@ -125,18 +171,22 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
       const head = state.queue.find(p => p.id === command.id);
       const delay = retryHealth(command.status, head?.attempt ?? 3, command.retryAfterMs);
       const backoff = Math.max(delay ?? 0, command.retryAfterMs);
-      if (backoff > 0) state.budget.retryAt = Math.max(state.budget.retryAt, now + backoff);
+      if (backoff > 0) state.budget.retryAt = Math.max(state.budget.retryAt, Math.min(8_640_000_000_000_000, now + backoff));
       if (!delay || head?.attempt === 3) state.queue = state.queue.filter(p => p !== head);
     } else if (command !== "open" && command !== "allow" && state.current) {
-      if (command !== "exit" && command !== "interrupted") {
+      const code = fault.safeParse(command);
+      if (code.success) {
         state.current.errors++;
-        const admitted = admitFault(state.budget, state.current.version, command);
-        if (admitted) { state.budget = admitted; append(command, now); }
+        const admitted = admitFault(state.budget, state.current.version, code.data);
+        if (admitted) { state.budget = admitted; append(code.data, now); }
       }
-      const end = terminalHealth(command);
-      if (end) { append(end, now); state.current = null; }
+      if (trackingOutcome) advance(command, now);
     }
-    journal.write(JSON.parse(summaryJson(record.parse(state))));
+    // Drop exhausted items in the same durable write that charges the last
+    // attempt, even if the process dies before receiving a response.
+    state.queue = state.queue.filter(p => canSend(p.kind));
+    const writer = command === "allow" ? journal : updates;
+    writer.write(JSON.parse(summaryJson(record.parse(trackingOutcome ? state : { ...state, current: null }))));
     return result;
   };
 }

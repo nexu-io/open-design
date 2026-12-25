@@ -1,0 +1,87 @@
+import { app, dialog, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
+import { dirname, join } from "node:path";
+import { type DesktopOptions, desktopOptions, usableDownloadFolder } from "@open-design/desktop-adapters";
+
+const storage = () => desktopOptions(dirname(app.getPath("userData")));
+export function options(): DesktopOptions {
+  return storage().read();
+}
+
+let language: "system" | "en" | "zh" | undefined;
+export function useChinese(): boolean {
+  language ??= options().language;
+  return language === "system" ? app.getLocale().startsWith("zh") : language === "zh";
+}
+
+let warnedDirectory: string | undefined;
+export function downloadPath(win: BrowserWindow, name: string): string {
+  const directory = options().directory;
+  if (!directory || usableDownloadFolder(directory)) {
+    warnedDirectory = undefined;
+    return join(directory || app.getPath("downloads"), name);
+  }
+  if (directory !== warnedDirectory) {
+    warnedDirectory = directory;
+    void dialog.showMessageBox(win, {
+      type: "warning", message: useChinese() ? "下载目录不可用，已改用系统下载目录。" :
+        "Download folder unavailable. Using the system Downloads folder.",
+    }).catch(() => {});
+  }
+  return join(app.getPath("downloads"), name);
+}
+
+export function nativeOptions(win: BrowserWindow, zh: boolean, available: () => boolean,
+  notice: (message: string) => void): MenuItemConstructorOptions[] {
+  const file = storage();
+  const saved = file.read();
+  const t = (cn: string, en: string) => zh ? cn : en;
+  let selecting = false;
+  const ready = () => !selecting && available();
+  function save(change: Partial<DesktopOptions>) {
+    if (!ready()) return false;
+    try {
+      file.save(change);
+      if ("directory" in change) warnedDirectory = undefined;
+      return true;
+    }
+    catch { notice(t("无法保存桌面选项。", "Could not save desktop options.")); return false; }
+  }
+  function toggle(key: "automaticUpdates" | "confirmQuit", label: string): MenuItemConstructorOptions {
+    return { type: "checkbox", label, checked: saved[key], click(item) {
+      if (!save({ [key]: item.checked })) item.checked = file.read()[key];
+    } };
+  }
+  const languages = ["system", "zh", "en"] as const;
+  const labels = [t("跟随系统", "System"), "简体中文", "English"];
+  const folderError = t("请选择可写的本地目录。", "Choose a writable local folder.");
+  return [
+    { type: "separator" },
+    { label: t("桌面语言（重启生效）", "Desktop language (after restart)"),
+      submenu: languages.map((language, i) => ({
+        label: labels[i]!, type: "radio", checked: saved.language === language,
+        click(item) {
+          if (!save({ language })) {
+            item.menu.items[languages.indexOf(file.read().language)]!.checked = true;
+          }
+        },
+      })) },
+    { label: t("下载位置", "Download location"), submenu: [
+      { label: t("选择文件夹…", "Choose folder…"), async click() {
+        if (!ready()) return;
+        selecting = true;
+        let path;
+        try {
+          const result = await dialog.showOpenDialog(win, { properties: ["openDirectory", "createDirectory"] });
+          if (!result.canceled) path = result.filePaths[0];
+        } catch { notice(folderError); }
+        finally { selecting = false; }
+        if (!path || !ready()) return;
+        if (!usableDownloadFolder(path)) return notice(folderError);
+        save({ directory: path });
+      } },
+      { label: t("使用系统下载目录", "Use system Downloads folder"), click() { save({ directory: null }); } },
+    ] },
+    toggle("automaticUpdates", t("自动检查更新", "Automatically check for updates")),
+    toggle("confirmQuit", t("退出前确认", "Confirm before quitting")),
+  ];
+}

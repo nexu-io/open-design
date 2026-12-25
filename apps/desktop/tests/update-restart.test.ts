@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
 import { registerHooks } from "node:module";
 import { mkdtempSync, rmSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,6 +29,7 @@ hooks.deregister();
 
 function fixture(t) {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), "restart-v2-")));
+  app.getPath = () => join(root, "profile");
   const runtime = bootstrapDesktopShell(root);
   const log = [];
   const windows = [];
@@ -174,19 +176,19 @@ async function checkRestart(t, mode) {
     const request = Object.assign(new EventEmitter(), {
       abort() {},
       end() {
-        const response = Object.assign(new EventEmitter(), { statusCode: 200 });
+        const response = Object.assign(new PassThrough(), { statusCode: 200 });
         request.emit("response", response);
         if (url.endsWith(".json")) {
           const revoked = ++count === 2 && mode === "withdrawn";
           if (revoked) assert.ok(!win.enabled && log.includes("wal"));
-          response.emit("data", signUpdateFeedV2({
+          response.write(signUpdateFeedV2({
             channel: "test", schema: 2, sequence: count, product: "opendesign-next-test",
             notBeforeMs: Date.now() - 5000, notAfterMs: count === 1 ? original : refreshed,
             darwin: { paused: revoked, percentage: revoked ? 0 : 100, revoked: revoked ? [version] : [], minVersion: null, targets: [item] },
             win32: { paused: false, percentage: 0, revoked: [], minVersion: null, targets: [] },
           }, pair.privateKey.export({ type: "pkcs8", format: "pem" })));
-        } else response.emit("data", bytes);
-        response.emit("end");
+        } else response.write(bytes);
+        response.end();
       },
     });
     return request;

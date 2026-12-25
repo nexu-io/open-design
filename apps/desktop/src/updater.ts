@@ -1,13 +1,16 @@
+import { updateOutcome } from "@open-design/desktop-core";
+import { useChinese } from "./native-options.js";
 import { app, dialog, type BrowserWindow } from "electron";
 import {
-  installBudgetMs, requireUpdateTime, UpdateExpiredError,
+  installBudgetMs, requireUpdateTime, UpdateExpiredError, checkUpdateManifest,
+  checkUpdateV2, stageUpdateV2, UpdateStateError, type ClientSource,
+  readUpdateAttempt, UpdateInstallFailure,
   checkUpdateLocation, cleanUpdateStaging, checkReleaseTime, prepareUpdate, selectUpdateTarget, stageUpdate, updateFailureKind, UpdateLocationError,
   type UpdateSource, type UpdateTarget,
 } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
 import { appId } from "./next-identity.js";
 import { packagedSource } from "./update-source.js";
-import { checkUpdateV2, stageUpdateV2, UpdateStateError, type ClientSource } from "@open-design/desktop-adapters";
 import { readUpdate, UpdateTransportError } from "./update-network.js";
 import { quitBudgetMs, type Recheck } from "./update-restart.js";
 import { scheduleUpdates } from "./update-schedule.js";
@@ -63,9 +66,62 @@ export function attachUpdater(
   win.once("ready-to-show", () => {
     const startup = !started;
     started = true;
-    if ("channel" in source) scheduleUpdates(win, () => check(false), startup);
-    else if (startup) void check(false);
+    if (!startup) return scheduleUpdates(win, () => check(false), false);
+    let automatic = false;
+    void startupUpdate(win, runtime.dataRootDir, target.version, async manual => {
+      if (manual) await check(true);
+      else automatic = true;
+    }, () => runtime.getState().boot.safeModeActive).catch(() => {
+      console.warn("Desktop update notice unavailable");
+    }).finally(() => {
+      if (!win.isDestroyed()) scheduleUpdates(win, () => check(false), automatic);
+    });
   });
+}
+
+export async function reportInstallFailure(error: unknown): Promise<void> {
+  if (error instanceof UpdateExpiredError || (error instanceof UpdateInstallFailure && error.cause instanceof UpdateExpiredError)) {
+    app.relaunch({ args: [] });
+    dialog.showErrorBox("OpenDesign", useChinese() ?
+      "更新已过期，未安装。将重新打开当前版本。" : "The update expired and was not installed. Reopening the current version.");
+  } else dialog.showErrorBox("OpenDesign", useChinese() ?
+    "更新失败，请重新打开应用。" : "Update failed. Please reopen the app.");
+  if (error instanceof UpdateInstallFailure) await error.acknowledge();
+}
+
+export async function startupUpdate(
+  win: BrowserWindow, root: string, version: string, check: (manual: boolean) => Promise<void>,
+  safeMode = () => false,
+): Promise<void> {
+  const attempt = readUpdateAttempt(root);
+  if (!attempt) return check(false);
+  const outcome = updateOutcome(attempt.previous, attempt.next, version);
+  if (outcome === "installed") {
+    await attempt.acknowledge();
+    return check(false);
+  }
+  if (win.isDestroyed()) return;
+  const zh = useChinese();
+  if (safeMode()) {
+    await dialog.showMessageBox(win, {
+      type: "warning", buttons: [zh ? "好" : "OK"],
+      message: zh ? "更新未完成。请退出安全模式，正常启动后再试。" :
+        "The update did not finish. Exit safe mode and restart normally to retry.",
+    });
+    return;
+  }
+  const unchanged = outcome === "unchanged";
+  const choice = await dialog.showMessageBox(win, {
+    type: "warning", defaultId: 1, cancelId: 1,
+    message: zh
+      ? unchanged ? "更新没有装上，当前仍是旧版本，你的内容没有受影响" : "当前运行的版本与更新目标不同，你的内容没有受影响"
+      : unchanged ? "The update didn’t install. You’re still on the previous version. Your content is unaffected."
+        : "The running version differs from the update target. Your content is unaffected.",
+    buttons: zh ? ["重试", "以后再说"] : ["Retry", "Later"],
+  });
+  if (win.isDestroyed() || safeMode()) return;
+  await attempt.acknowledge();
+  if (choice.response === 0 && !win.isDestroyed()) await check(true);
 }
 
 export async function checkForUpdate(
@@ -84,7 +140,7 @@ export async function checkForUpdate(
   }
   const notice = async (cn: string, en: string) => {
     if (manual && !abort.signal.aborted && !win.isDestroyed() && win.isEnabled()) {
-      await dialog.showMessageBox(win, { signal: abort.signal, message: app.getLocale().startsWith("zh") ? cn : en });
+      await dialog.showMessageBox(win, { signal: abort.signal, message: useChinese() ? cn : en });
     }
   };
   // A manual click joins only its own window's startup check.
@@ -126,8 +182,9 @@ export async function checkForUpdate(
       await preflight(target, process.execPath, downloads, abort.signal);
       return available();
     };
+    const reader = feed.url.startsWith("https:") ? readUpdate : undefined; // Loopback fixtures use Node.
     staged = client ? await stageUpdateV2(client, abort.signal, admit)
-      : await stageUpdate(feed, target, parent, abort.signal, admit);
+      : await stageUpdate(feed, target, parent, abort.signal, admit, reader);
     if (!available()) return;
     phase = undefined;
     if (!staged) return await notice("暂无可用更新。", "No updates available.");
@@ -138,7 +195,7 @@ export async function checkForUpdate(
     }, abort.signal);
     if (!available()) return;
     phase = undefined;
-    const zh = app.getLocale().startsWith("zh");
+    const zh = useChinese();
     const choice = await dialog.showMessageBox(win, {
       signal: abort.signal, type: "info", defaultId: 0, cancelId: 0,
       message: zh ? "重启并更新到 " + staged.item.version + "？" : "Restart to install " + staged.item.version + "?",
@@ -147,36 +204,35 @@ export async function checkForUpdate(
     if (choice.response !== 1 || !available()) return;
     const { item } = staged;
     const candidate = prepared;
-    if (client) {
-      manual = true;
-      let expires = item.notAfterMs;
-      const stillFresh = (reserve = 0) => {
-        requireUpdateTime(expires, reserve);
-        checkReleaseTime(item);
-        if (runtime.policy.primaryRootRevoked || runtime.policy.disableAutoUpdates ||
-            runtime.policy.revokedShellVersions.includes(item.version)) throw Error("Update withdrawn");
-      };
-      installed = await quit(async () => {
-        stillFresh();
-        await candidate.install(expires);
-      }, async signal => {
-        const deadline = AbortSignal.any([signal, abort.signal]);
-        const fresh = await checkUpdateV2(client, deadline, item);
-        if (!fresh) throw Error("Update withdrawn");
-        expires = Math.min(expires, fresh.notAfterMs);
-        await candidate.recheck?.(deadline);
-        deadline.throwIfAborted();
-        return () => stillFresh(quitBudgetMs + installBudgetMs);
-      });
-    } else {
-      await candidate.recheck?.();
-      if (!available()) return;
-      phase = "update.expired";
+    manual = true;
+    let expires = item.notAfterMs;
+    const stillFresh = (reserve = 0) => {
+      requireUpdateTime(expires, reserve);
       checkReleaseTime(item);
-      phase = undefined;
-      installed = await quit(candidate.install);
+      if (runtime.getState().boot.safeModeActive || runtime.policy.primaryRootRevoked || runtime.policy.disableAutoUpdates ||
+          runtime.policy.revokedShellVersions.includes(item.version)) throw Error("Update withdrawn");
+    };
+    installed = await quit(async () => {
+      stillFresh();
+      await candidate.install(expires);
+    }, async signal => {
+      const deadline = AbortSignal.any([signal, abort.signal]);
+      const fresh = client ? await checkUpdateV2(client, deadline, item)
+        : await checkUpdateManifest(feed, target, deadline, reader);
+      if (!fresh || fresh.version !== item.version || fresh.sha256 !== item.sha256 || fresh.size !== item.size) {
+        throw Error("Update withdrawn");
+      }
+      expires = Math.min(expires, fresh.notAfterMs);
+      await candidate.recheck?.(deadline);
+      deadline.throwIfAborted();
+      return () => stillFresh(quitBudgetMs + installBudgetMs);
+    });
+    if (!installed && available()) {
+      await notice("更新已暂停。请保存未发送的内容和更改，等待进行中的操作完成后再试。",
+        "Update paused. Save unsent text and changes, wait for ongoing work to finish, then try again.");
     }
   } catch (error) {
+    if (!abort.signal.aborted) runtime.reports?.record(phase);
     if (error instanceof UpdateExpiredError) {
       return await notice("更新有效期不足，未安装。请稍后重新检查。",
         "Too little time remains to install this update. Check again later.").catch(() => {});
@@ -196,13 +252,12 @@ export async function checkForUpdate(
       return await notice(cn, en).catch(() => {});
     }
     if (error instanceof UpdateLocationError && available()) {
-      const message = app.getLocale().startsWith("zh")
+      const message = useChinese()
         ? "当前位置无法更新。请退出应用，把这版 OpenDesign 移到「应用程序」后重新打开。若有同名应用，请放进单独的文件夹，不要覆盖。"
         : "Cannot update here. Quit and move this copy of OpenDesign to Applications, then reopen it. Use a separate folder if another app has the same name.";
       await dialog.showMessageBox(win, { signal: abort.signal, message }).catch(() => {});
       return;
     }
-    if (!abort.signal.aborted) runtime.reports?.record(phase);
     if (!available()) return;
     console.warn("Desktop update unavailable");
     if (!manual) return;
@@ -213,6 +268,8 @@ export async function checkForUpdate(
         "Could not download the update. Check your network connection and try again later."],
       verification: ["无法验证更新，已停止安装。请重新检查更新。如果仍无法验证，请联系支持。",
         "The update could not be verified. Check for updates again. If verification still fails, contact support."],
+      reinstall: ["此版本无法在应用内更新。请重新下载安装包并安装。",
+        "This version cannot update in the app. Please download the installer again and reinstall."],
       other: ["检查更新失败。请稍后重试。如果仍然失败，请联系支持。",
         "Update check failed. Try again later. If the problem continues, contact support."],
     } as const;

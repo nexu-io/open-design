@@ -1,29 +1,65 @@
 import { net } from "electron";
 import { createWriteStream } from "node:fs";
-import { statfs } from "node:fs/promises";
+import { lstat, statfs } from "node:fs/promises";
 import { dirname } from "node:path";
 import { pipeline } from "node:stream/promises";
 
-// Receives only the main process's approved URL and temporary destination.
+export interface PartialDownload {
+  etag: string;
+  total: number;
+  offset: number;
+}
+
+// Electron reports nonzero utility exits as crashes. Send transfer outcomes
+// separately so an interrupted request does not count as a process fault.
+function finish(result: "completed" | "failed" | "interrupted", partial?: PartialDownload): void {
+  process.parentPort.postMessage(partial ? { result, partial } : { result });
+  process.exit(0);
+}
+
+// Only a validated partial may be appended to.
 process.parentPort.once("message", async ({ data }) => {
+  const partial: PartialDownload | undefined = data.partial;
+  const offset = partial?.offset ?? 0;
+  const { path, url } = data;
+  let network = true;
+  let validator = partial?.etag;
+  let total = partial?.total ?? 0;
   try {
-    const response = await net.fetch(data.url, {
+    const response = await net.fetch(url, {
       credentials: "omit", redirect: "error", cache: "no-store",
+      headers: partial ? { Range: `bytes=${offset}-`, "If-Range": partial.etag } : {},
       signal: AbortSignal.timeout(120_000),
     });
-    if (response.status !== 200 || !response.body) throw new Error("Download failed");
+    network = false;
     const length = Number(response.headers.get("content-length"));
-    const volume = dirname(data.path);
+    const etag = response.headers.get("etag");
+    const encoded = response.headers.has("content-encoding");
+    if (partial) {
+      const expected = `bytes ${offset}-${partial.total - 1}/${partial.total}`;
+      if (response.status === 200 || response.status === 416 || response.status === 206 &&
+          (encoded || etag !== partial.etag || response.headers.get("content-range") !== expected ||
+           (response.headers.has("content-length") && length !== partial.total - offset))) {
+        return finish("interrupted");
+      }
+      const file = await lstat(path);
+      if (!file.isFile() || file.size !== offset || file.nlink !== 1) throw Error("Partial changed");
+    }
+    if (response.status !== (partial ? 206 : 200) || !response.body) throw Error("Download failed");
+    total = partial?.total ?? (!encoded && Number.isSafeInteger(length) && length > 0 ? length : 0);
+    if (total && etag && /^"[^"\r\n]*"$/.test(etag)) validator = etag;
+    const volume = dirname(path);
     async function checkSpace(bytes: number): Promise<void> {
       const stats = await statfs(volume);
-      if (stats.bavail * stats.bsize < bytes) throw new Error("Insufficient disk space");
+      if (stats.bavail * stats.bsize < bytes) throw Error("Insufficient disk space");
     }
     if (length > 0) await checkSpace(length);
-    const total = response.headers.has("content-encoding") || length <= 0 || !Number.isSafeInteger(length) ? 0 : length;
-    let received = 0, lastReport = -Infinity;
-    await pipeline(response.body, async function* (chunks) {
+    let received = offset, lastReport = -Infinity;
+    async function* stream(chunks: AsyncIterable<Uint8Array>) {
       let remaining = 0;
+      network = true;
       for await (const chunk of chunks) {
+        network = false;
         if (remaining < chunk.byteLength) {
           const stats = await statfs(volume);
           remaining = Math.min(stats.bavail * stats.bsize, 8 * 1024 * 1024);
@@ -31,16 +67,26 @@ process.parentPort.once("message", async ({ data }) => {
         }
         remaining -= chunk.byteLength;
         received += chunk.byteLength;
+        if (total && received > total) throw Error("Unexpected body length");
         const now = performance.now();
         if (now - lastReport >= 100 || received === total) {
           process.parentPort.postMessage({ received, total });
           lastReport = now;
         }
         yield chunk;
+        network = true;
       }
-    }, createWriteStream(data.path, { flags: "wx", mode: 0o600 }));
-    process.exit(0);
-  } catch {
-    process.exit(1);
+    }
+    network = true;
+    await pipeline(response.body, stream, createWriteStream(path, { flags: partial ? "a" : "wx", mode: 0o600 }));
+    if (total && received !== total) throw Error("Incomplete body");
+    finish("completed");
+  } catch (error) {
+    if (!network || (error as NodeJS.ErrnoException).syscall) return finish("failed");
+    const file = await lstat(path).catch(() => undefined);
+    if (validator && file?.isFile() && file.size > 0 && file.size < total) {
+      return finish("interrupted", { etag: validator, total, offset: file.size });
+    }
+    finish("interrupted");
   }
 });

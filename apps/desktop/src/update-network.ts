@@ -1,5 +1,5 @@
 import * as electron from "electron";
-import type { UpdateReader } from "@open-design/desktop-adapters";
+import { assetRedirect, MissingUpdateError, updateFeedUrl, type UpdateReader } from "@open-design/desktop-adapters";
 
 export class UpdateTransportError extends Error {
   readonly kind: "proxy" | "certificate" | "offline" | "redirect";
@@ -39,23 +39,44 @@ export const readUpdate: UpdateReader = async (url, signal, receive) => {
     function abort(): void { finish(signal.reason); }
     signal.addEventListener("abort", abort, { once: true });
     request.on("error", error => finish(failure(error)));
-    request.on("close", () => finish(new UpdateTransportError("offline")));
     request.on("login", (info, cancel) => {
       finish(new UpdateTransportError(info.isProxy ? "proxy" : "offline"));
       cancel();
     });
-    request.on("redirect", () => finish(new UpdateTransportError("redirect")));
+    request.on("redirect", (status, method, _url, headers) => {
+      if (done) return;
+      // GitHub v1 has one approved hop. Never forward the first request's
+      // headers, and never grant a hop to the asset host or the v2 feed.
+      const locations = headers?.location;
+      if (status !== 302 || method !== "GET" || !url.startsWith(updateFeedUrl) || locations?.length !== 1) {
+        return finish(new UpdateTransportError("redirect"));
+      }
+      let asset: URL;
+      try { asset = assetRedirect(locations[0]); }
+      catch { return finish(new UpdateTransportError("redirect")); }
+      done = true;
+      signal.removeEventListener("abort", abort);
+      request.abort();
+      resolve(readUpdate(asset.href, signal, receive));
+    });
+    // ClientRequest.close can precede response in Electron. Only the
+    // response stream can establish completion. Await disk backpressure.
     request.on("response", response => {
       response.on("error", error => finish(failure(error)));
       response.on("aborted", () => finish(new UpdateTransportError("offline")));
+      if (done) return;
+      if (response.statusCode === 404) return finish(new MissingUpdateError());
       if (response.statusCode !== 200) {
         return finish(new UpdateTransportError(response.statusCode === 407 ? "proxy" : "offline"));
       }
-      response.on("end", () => finish());
-      response.on("data", chunk => {
-        if (done) return;
-        try { receive(chunk); } catch (error) { finish(error); }
-      });
+      async function consume(): Promise<void> {
+        // Electron's IncomingMessage is a Node Readable at runtime.
+        for await (const chunk of response as unknown as AsyncIterable<Uint8Array>) {
+          if (done) return;
+          await receive(chunk);
+        }
+      }
+      void consume().then(() => finish(), finish);
     });
     request.end();
   });
