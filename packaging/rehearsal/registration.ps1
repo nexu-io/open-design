@@ -244,7 +244,15 @@ function Set-BetaActivation([bool]$remove) {
             }
         } else {
             if ($null -ne $marker) { Remove-ItemProperty -LiteralPath $base -Name 'URL Protocol' @tx }
-            if ($null -ne $value) { Remove-ItemProperty -LiteralPath $paths[3] -Name '(default)' @tx }
+            if ($null -ne $value) {
+                # Remove-ItemProperty matches raw names. The displayed
+                # '(default)' is actually unnamed and cannot bind to -Name.
+                Use-Transaction -TransactedScript {
+                    $leaf = $parent.OpenSubKey('shell\open\command', $true)
+                    try { $leaf.DeleteValue('') }
+                    finally { $leaf.Close() }
+                } -ErrorAction Stop
+            }
             Remove-ItemProperty -LiteralPath $base -Name 'OpenDesignOwner' @tx
             for ($i = 3; $i -ge 0; $i--) {
                 if (!(Test-Path -LiteralPath $paths[$i] @tx)) { continue }

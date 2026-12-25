@@ -69,6 +69,7 @@ test('per-user activation skips existing handlers and rolls back only owned valu
         foreach ($k in $db.Keys) { $script:snapshot[$k] = $db[$k].Clone() }
     }
     function Get-Transaction { @{Status='Active'} }
+    function Use-Transaction($TransactedScript) { & $TransactedScript }
     function Undo-Transaction { $script:db = $script:snapshot }
     function Complete-Transaction {}
     function Get-ItemProperty { $recordData }
@@ -87,10 +88,19 @@ test('per-user activation skips existing handlers and rolls back only owned valu
         $obj = [pscustomobject]@{ values=$db[$LiteralPath]; ValueCount=$db[$LiteralPath].Count
             SubKeyCount=@($db.Keys | Where-Object { $_.StartsWith("$LiteralPath\\") }).Count }
         $obj | Add-Member ScriptMethod GetValue { param($k) $this.values[$k] }
+        $obj | Add-Member ScriptMethod OpenSubKey {
+            param($subkey, $writable)
+            if (!$writable -or $subkey -cne 'shell\\open\\command') { throw 'Wrong key' }
+            $leaf = [pscustomobject]@{ values=$db[$leafPath] }
+            $leaf | Add-Member ScriptMethod DeleteValue { param($k) $this.values.Remove($k) }
+            $leaf | Add-Member ScriptMethod Close {}
+            return $leaf
+        }
         return $obj
     }
     function Remove-ItemProperty($LiteralPath, $Name) {
-        if ($Name -eq '(default)') { $Name = '' }
+        # The Windows provider matches raw value names before translating display names.
+        if (!$db[$LiteralPath].ContainsKey($Name)) { throw 'No such registry value' }
         $db[$LiteralPath].Remove($Name)
     }
     function Remove-Item($LiteralPath) {
@@ -137,6 +147,11 @@ test('per-user activation skips existing handlers and rolls back only owned valu
     $db[$leafPath].Remove('')
     Set-BetaActivation $true
     if ($db.Count) { throw 'Partial uninstall not resumed' }
+    Set-BetaActivation $false
+    $db[$leafPath]['foreign'] = 'keep'
+    Set-BetaActivation $true
+    if ($db[$leafPath].ContainsKey('') -or $db[$leafPath]['foreign'] -cne 'keep') { throw 'Wrong command cleanup' }
+    $db.Clear()
     Set-BetaActivation $false
     $db[$protocol]['extra'] = 'preserve'
     Set-BetaActivation $true
