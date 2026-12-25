@@ -50,6 +50,7 @@ export async function cleanupClosedCodexThread(opts: CodexThreadCleanupOptions):
         cwd: opts.cwd, env: opts.env, stdio: ['pipe', 'pipe', 'pipe'], shell: false,
         detached: process.platform !== 'win32',
         windowsVerbatimArguments: opts.windowsVerbatimArguments,
+        windowsHide: true,
       });
     } catch (error) {
       resolve({ status: 'failed', message: String(error) });

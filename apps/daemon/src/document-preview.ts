@@ -77,6 +77,7 @@ async function previewPdf(buffer: Buffer): Promise<PreviewSection[]> {
     const { stdout } = await execFileP('pdftotext', ['-layout', tmpFile, '-'], {
       timeout: 5000,
       maxBuffer: 2 * 1024 * 1024,
+      windowsHide: true,
     });
     const lines = stdout
       .split(/\r?\n/)

@@ -45,5 +45,6 @@ export function execAgentFile(
     ...options,
     cwd: options.cwd ?? os.tmpdir(),
     windowsVerbatimArguments: invocation.windowsVerbatimArguments,
+    windowsHide: true,
   });
 }

@@ -127,7 +127,7 @@ function config(agentId: string): AppConfig {
     model: '',
     skillId: null,
     designSystemId: null,
-    theme: 'system',
+    theme: 'light',
   };
 }
 
