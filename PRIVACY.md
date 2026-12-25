@@ -1,8 +1,30 @@
 # Privacy
 
-This page describes what data the OpenDesign desktop and web app collects,
-when it collects it, and how you stay in control. It documents the behavior
-shipped in the app — the same controls live under **Settings → Privacy**.
+## Next desktop shell
+
+Crash and stability reports are **off by default**. This build has no reporting
+destination. Its desktop reporter makes no network requests and starts no
+collection worker. The manual diagnostics ZIP stays local unless you share it.
+Existing SQLite diagnostic records are never uploaded.
+
+Only a packaged Mac build with an approved Sentry destination can offer
+**Desktop Options → Share crash and stability reports**. The confirmation
+shows the destination's retention period before you opt in. Reports contain
+the app version, chip and binary architecture, timestamps, random per-session
+and event IDs, fixed failure codes and counts. Sentry sees the source IP.
+The shell sends no account or persistent device identifier, URLs, file paths,
+drafts, prompts, raw errors, stacks or memory dumps.
+
+Pending reports expire after 24 hours and are pruned when the reporter runs.
+Turning reporting off cancels requests and invalidates queued reports. It
+cannot recall data already received. Let the change finish saving. If you
+force quit before it saves or both local writes fail, the previous permission
+may still apply after restart. Retry turning it off if warned.
+
+## Web and earlier desktop versions
+
+The following settings, PostHog and device identifier descriptions apply to
+the web product and earlier desktop versions, separately from the Next shell.
 
 OpenDesign is **local-first**. Your projects, generated files, and BYOK API
 keys stay on your machine. Local project/file workflows remain available when
