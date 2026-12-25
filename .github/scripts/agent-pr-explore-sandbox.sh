@@ -1396,7 +1396,7 @@ One short paragraph explaining the verdict in terms of the diff and observed beh
 Each bullet: status emoji + bold name + what was exercised + why it matters.
 Aim 4-7 for substantive PRs.
 Example:
-- ✅ **AMR runtime picker shows Vela row when fake-vela.mjs is wired**: launched app with VELA_BIN pointing at the the PR fake-vela fixture, opened /onboarding > Local agent, observed Vela row + login pill render, network captured GET /api/agents 200.
+- ✅ **AMR runtime picker shows Vela row when fake-vela.mjs is wired**: launched app with VELA_BIN pointing at the PR fake-vela fixture, opened /onboarding > Local agent, observed Vela row + login pill render, network captured GET /api/agents 200.
 
 ### 🔍 Concrete Evidence
 
