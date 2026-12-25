@@ -10,8 +10,9 @@ const updated = entry.replace(/const notice = process\.platform[^;]+;/,
   "const notice = '测试版 · Beta';");
 if (updated === entry || updated.includes('未签名')) throw Error('Unexpected beta label');
 writeFileSync(file, updated);
-// Ordinary internal builds never run this step. Launch Services chooses the
-// handler, without setting a default or touching any other app's registration.
+// Ordinary internal builds never run this step. On macOS our dedicated
+// opendesign-next scheme can coexist with another declaration. Leave the
+// user's default to Launch Services. Only Windows skips an occupied scheme.
 if (process.platform === 'darwin') {
   execFileSync('python3', [join(import.meta.dirname, 'activation.py'), join(file, '../../..')]);
 }
