@@ -221,7 +221,8 @@ it("rejects extra fields, graphs and invalid scalars and rates before inspecting
     await denied(w.send({ ...running, ...patch }), "INVALID_INPUT");
   }
   w.load();
-  for (let i = 0; i < 60; i++) assert.deepEqual(await w.send(), ok);
+  assert.deepEqual(await w.send(), ok);
+  for (let i = 1; i < 60; i++) await denied(w.send());
   let reads = 0;
   await denied(
     w.send({
@@ -234,7 +235,7 @@ it("rejects extra fields, graphs and invalid scalars and rates before inspecting
   );
   assert.equal(reads, 0);
   f.now = 1000;
-  assert.deepEqual(await w.send(), ok);
+  assert.deepEqual(await w.send({ ...running, seq: 2 }), ok);
 });
 it("limits each task across windows, reserves a terminal and deduplicates by host workspace", async (t) => {
   const f = app(t),
@@ -269,7 +270,7 @@ it("bounds live and retained tasks while allowing existing jobs to finish", asyn
     assert.deepEqual(await w.send({ ...done, jobId: String(i) }), ok);
   }
   await denied(w.send(), "QUOTA_EXCEEDED");
-  assert.deepEqual(await w.send({ ...done, jobId: "0" }), ok);
+  await denied(w.send({ ...done, jobId: "0" }));
 });
 it("expires at 90 seconds without renewing duplicates and resumes only on higher sequences", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
@@ -455,4 +456,14 @@ it("requires Active and both host identifiers inside the authorization chokepoin
   assert.ok(result.ok);
   assert.equal(await cap.handle(result.call),null);
   await assert.rejects(cap.handle(result.call));
+});
+
+it("rejects duplicate or regressing sequences and terminal replays", async t => {
+  const f = app(t), w = f.open();
+  assert.deepEqual(await w.send(), ok);
+  await denied(w.send());
+  await denied(w.send({ ...running, seq: 0 }));
+  assert.deepEqual(await w.send(done), ok);
+  await denied(w.send({ ...done, seq: 3 }));
+  assert.equal(f.notes.length, 1);
 });

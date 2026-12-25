@@ -309,7 +309,7 @@ export class JobReports {
               owners: new Set<object>(),
             };
             if (!keys.has(key) && keys.size >= 512) throw new CapabilityDenied("QUOTA_EXCEEDED");
-            if (entry.terminal || input.seq <= entry.seq) return;
+            if (entry.terminal || input.seq <= entry.seq) throw new CapabilityDenied("FORBIDDEN");
             const terminal = ["SUCCEEDED", "FAILED", "CANCELLED"].includes(input.state);
             const active = !terminal && input.state !== "INTERRUPTED_RETRYABLE";
             entry.times = entry.times.filter((t) => t > now - 1000);
