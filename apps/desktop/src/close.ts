@@ -49,7 +49,7 @@ export function isCloseProbe(view: Electron.WebContents, url: string): boolean {
 }
 type Decision = "cancel" | "allow" | "discard";
 
-export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000, signal?: AbortSignal): Promise<Decision> {
+export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000, signal?: AbortSignal, updating = false): Promise<Decision> {
   const view = win.webContents;
   return new Promise(resolve => {
     let settled = false;
@@ -82,6 +82,7 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
       if (settled || win.isDestroyed()) return;
       clearTimeout(timer);
       view.off("render-process-gone", confirmClose);
+      if (updating) return cancel();
       const zh = useChinese();
       let choice: number;
       try {
@@ -100,10 +101,12 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
       if (view.isCrashed() || view.isLoadingMainFrame()) return confirmClose();
       // No editor exists while the initial partition is being prepared.
       if (!view.getURL()) return finish("allow");
-      if (await hasUnsent(view)) return confirmClose();
+      if (await hasUnsent(view, updating)) return confirmClose();
       if (settled || win.isDestroyed()) return;
       attachProbe(view);
-      const frames = view.mainFrame.framesInSubtree;
+      // Preview risk is part of the single update question. Only ordinary
+      // leave requests still ask each child for its unload decision.
+      const frames = updating ? [view.mainFrame] : view.mainFrame.framesInSubtree;
       const run = (frame: Electron.WebFrameMain, code: string) => frame === view.mainFrame
         ? view.executeJavaScriptInIsolatedWorld(1001, [{ code }])
         : frame.executeJavaScript(code);
@@ -120,11 +123,11 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
       void loading.then(() => { if (probing.get(view)?.loading === loading) probing.delete(view); });
       const allowed: unknown = await decision;
       if (settled || win.isDestroyed()) return;
-      const current = view.mainFrame.framesInSubtree;
+      const current = updating ? [view.mainFrame] : view.mainFrame.framesInSubtree;
       if (vetoed || !Array.isArray(allowed) || !allowed.every(value => value === true) ||
           frames.length !== current.length || frames.some(frame => !current.includes(frame))) return confirmClose();
       // Also catch edits made while a slow beforeunload handler ran.
-      if (await hasUnsent(view)) return confirmClose();
+      if (await hasUnsent(view, updating)) return confirmClose();
       finish("allow");
     }
     setImmediate(() => {
@@ -135,7 +138,7 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
 
 export function guardClose(
   win: BrowserWindow, runtime: DesktopShellRuntime, onConsent: (until: number) => void, onCancel?: () => void,
-  update?: { restarting?(): boolean; requested(): boolean; idle(): boolean },
+  update?: { locked?(): boolean; restarting?(): boolean; requested(): boolean; idle(): boolean },
   downloads?: { confirm(): boolean; revision(): number },
   group?: { windows(): BrowserWindow[]; closeOne(): void; busy(): boolean },
 ): void {
@@ -146,7 +149,7 @@ export function guardClose(
   function request(event: Electron.Event, local = false): void {
     if (win.isDestroyed() || runtime.getState().quit.phase === "Terminated") return;
     event.preventDefault();
-    if (pending || runtime.getState().quit.phase !== "Idle") return;
+    if (pending || update?.locked?.() || runtime.getState().quit.phase !== "Idle") return;
     const reason = update?.requested() ? "auto-update" : "user-quit";
     if (group?.busy()) return;
     if (local && group && windows().length > 1 && reason === "user-quit") return group.closeOne();

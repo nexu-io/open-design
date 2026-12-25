@@ -2,6 +2,7 @@ import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { installDeadline } from "./expiry.js";
 import type { UpdateRelease } from "./feed.js";
 import { UpdateFailure } from "./failure.js";
 
@@ -57,8 +58,8 @@ try {
   $parent = Get-Process -Id ([int]$env:OD_PARENT) -ErrorAction SilentlyContinue
   if ($parent -and !$parent.WaitForExit(30000)) { throw 'Application still running' }
   $publisher = CheckInstaller
-  if ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() -ge [long]$env:OD_EXPIRY) { throw 'Expired update' }
   try {
+    if ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() -ge [long]$env:OD_EXPIRY) { throw 'Expired update' }
     $child = Start-Process -FilePath $env:OD_SETUP -ArgumentList '/S' -Wait -PassThru
     if ($child.ExitCode -ne 0) { throw 'Install failed' }
     CheckVersion $env:OD_VERSION
@@ -83,7 +84,7 @@ try {
 }
 `;
 
-export async function prepareWindowsUpdate(file: string, item: UpdateRelease, current: string, signal?: AbortSignal): Promise<() => Promise<void>> {
+export async function prepareWindowsUpdate(file: string, item: UpdateRelease, current: string, signal?: AbortSignal): Promise<(expires?: number) => Promise<void>> {
   if (item.platform !== "win32" || item.arch !== "x64" || !process.env.SystemRoot) throw Error("Unsupported install");
   const shell = join(process.env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe");
   const args = ["-NoProfile", "-NonInteractive", "-Command"];
@@ -102,7 +103,8 @@ export async function prepareWindowsUpdate(file: string, item: UpdateRelease, cu
     }
     throw error;
   }
-  return async () => {
+  return async expires => {
+    env.OD_EXPIRY = String(installDeadline(item.notAfterMs, expires));
     const helper = spawn(shell, [...args, verify + install], {
       env, cwd: process.env.SystemRoot, windowsHide: true, detached: true, stdio: "ignore",
     });

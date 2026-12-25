@@ -32,7 +32,9 @@ it("records only confirmed Windows handoffs and consumes each detached attempt o
   let fail = false, launches = 0;
   const originalExec = childProcess.execFile;
   childProcess.execFile = (...args) => args.at(-1)(null, "", "");
-  t.mock.method(childProcess, "spawn", () => {
+  const calls: Array<{ script: string; expiry: string }> = [];
+  t.mock.method(childProcess, "spawn", (_file, args, { env }) => {
+    calls.push({ script: args.at(-1), expiry: env.OD_EXPIRY });
     launches++;
     assert.deepEqual(JSON.parse(readFileSync(record, "utf8")).data, { previous, next, pending: true });
     const helper = Object.assign(new EventEmitter(), { unref() {} });
@@ -41,8 +43,9 @@ it("records only confirmed Windows handoffs and consumes each detached attempt o
   });
   syncBuiltinESMExports();
   const target = { platform: "win32", arch: "x64", version: previous };
+  const now = Date.now();
   const prepare = () => prepareUpdate({
-    file: join(root, "Setup.exe"), item: { ...target, version: next }, async dispose() {},
+    file: join(root, "Setup.exe"), item: { ...target, version: next, notAfterMs: now + 60000 }, async dispose() {},
   }, target, { dataRoot: root }, new AbortController().signal);
   await (await prepare()).discard();
   assert.equal(existsSync(record), false);
@@ -55,14 +58,22 @@ it("records only confirmed Windows handoffs and consumes each detached attempt o
   assert.equal(readUpdateAttempt(root), undefined);
   fail = false;
   for (let i = 0; i < 2; i++) {
-    await (await prepare()).install();
+    await (await prepare()).install(now + (i === 0 ? 30000 : 90000));
     const attempt = readUpdateAttempt(root)!;
     assert.deepEqual([attempt.previous, attempt.next], [previous, next]);
     await attempt.acknowledge();
     assert.equal(existsSync(record), false);
     assert.equal(readUpdateAttempt(root), undefined);
   }
+  const expired = await (await prepare()).install(now).catch(error => error);
+  assert.ok(expired instanceof UpdateInstallFailure);
+  assert.match(expired.cause.message, /Update expired/);
+  await expired.acknowledge();
   assert.equal(launches, 3);
+  assert.deepEqual(calls.slice(1).map(c => c.expiry), [String(now + 30000), String(now + 60000)]);
+  assert.doesNotMatch(calls[0].script, /MoveDirectory/);
+  assert.match(calls[0].script, /try \{\s+if .*OD_EXPIRY.*\s+\$child = Start-Process/);
+  assert.match(calls[0].script, /catch \{\s+CheckVersion \$env:OD_CURRENT_VERSION[\s\S]+Start-Process -FilePath \$exe/);
   for (const bad of ["{", " ".repeat(4097), JSON.stringify({
     minReaderVersion: 1, writerVersion: 2, data: { previous, next, pending: true },
   })]) {

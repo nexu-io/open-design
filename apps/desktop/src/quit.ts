@@ -2,6 +2,7 @@ import projectText from "./project-text.json" with { type: "json" };
 import { useChinese } from "./native-options.js";
 import { canRestartForUpdate } from "@open-design/desktop-core";
 import { connectingAgent } from "./agent-connect.js";
+import { cancelUpdateRestart, prepareRestart, quitBudgetMs, registerEditor, updateLocked, type QuitForUpdate } from "./update-restart.js";
 import { drainUpdates, reportInstallFailure } from "./updater.js";
 import { guardClose, confirmLeave } from "./close.js";
 import { completeStage, flushDeadline, flushStore } from "./shutdown.js";
@@ -54,8 +55,7 @@ export function stopChild(child: UtilityProcess, graceMs: number, expedite?: Abo
   });
 }
 
-type Upgrade = (install: () => Promise<void>) => Promise<boolean>;
-const updateRequests = new WeakMap<BrowserWindow, Upgrade>();
+const updateRequests = new WeakMap<BrowserWindow, QuitForUpdate>();
 const restartRequests = new WeakMap<BrowserWindow, () => void>();
 
 export function requestRestart(win: BrowserWindow): void {
@@ -84,9 +84,9 @@ export function confirmDownloads(win: BrowserWindow, downloads: Downloads & { sa
 
 export function attachQuit(
   win: BrowserWindow, runtime: DesktopShellRuntime, downloads: Downloads,
-  login?: { settle(): Promise<void>; resume(): void },
+  login?: { switching?(): boolean; settle(): Promise<void>; resume(): void },
   group?: { editors: Editors; closingOne: boolean; switching: boolean },
-): (install: () => Promise<void>) => Promise<boolean> {
+): QuitForUpdate {
   const zh = useChinese();
   const windows = () => group ? [...group.editors.keys()] : [win];
   const primary = () => windows()[0] === win;
@@ -95,6 +95,7 @@ export function attachQuit(
   const { dispatch, getState } = runtime;
   const expedite = new AbortController();
   let closing = false;
+  let prevalidated = false;
   let fast = false;
   let deadline: NodeJS.Timeout | undefined;
   let expires = Infinity;
@@ -130,7 +131,7 @@ export function attachQuit(
     login?.resume();
   }
   function canRequest(): boolean {
-    return !group?.closingOne && !group?.switching && !closing && !intent && !win.isDestroyed() && getState().quit.phase === "Idle";
+    return !updateLocked(runtime) && !group?.closingOne && !group?.switching && !closing && !intent && !win.isDestroyed() && getState().quit.phase === "Idle";
   }
   restartRequests.set(win, () => {
     if (!canRequest()) return;
@@ -141,7 +142,7 @@ export function attachQuit(
   function idleForUpdate(): boolean {
     try {
       if (canRestartForUpdate({
-        direct: downloads.directCount, children: downloads.children.size, saving: downloads.pending !== undefined,
+        direct: downloads.directCount, children: downloads.children.size, saving: downloads.pending !== undefined || downloads.saveCount > 0,
         connecting: connectingAgent(), changing: hasAgentChanges(),
       })) return true;
     } catch { /* Unknown activity must keep the window open. */ }
@@ -172,13 +173,17 @@ export function attachQuit(
       win.destroy();
     } finally { group.closingOne = false; }
   }
+  registerEditor(runtime, {
+    win, switching: () => !!group?.closingOne || !!group?.switching || closing || !!intent || !!login?.switching?.(), idle: idleForUpdate,
+    retire() { downloads.closing = true; downloads.disposeFeedback(); win.destroy(); },
+  });
   const pause = (): void => {
-    if (windows().length === 1 || intent) runtime.reports?.pause(true);
+    if (!updateLocked(runtime) && (windows().length === 1 || intent)) runtime.reports?.pause(true);
   };
   win.on("close", pause);
   app.on("before-quit", pause);
   guardClose(win, runtime, until => { flushUntil = until; begin(false); }, resume, {
-    restarting: () => intent === "restart", requested: () => typeof intent === "object", idle: idleForUpdate,
+    locked: () => updateLocked(runtime), restarting: () => intent === "restart", requested: () => typeof intent === "object", idle: idleForUpdate,
   }, { confirm: () => confirmDownloads(win, downloads), revision: () => downloads.admissions ?? 0 },
   group && { windows, busy: () => group.closingOne || group.switching && group.editors.size > 1,
     closeOne: () => fireAndLog(closeOne(), "close_window") });
@@ -187,10 +192,10 @@ export function attachQuit(
     if (getState().quit.phase === "Terminated") return;
     if (system && (fast || (!primary() && !closing))) return;
     runtime.reports?.pause(true);
-    if (system) clearIntent();
+    if (system) { cancelUpdateRestart(runtime); clearIntent(); }
     if (system || !closing) {
       fast = system;
-      expires = Math.min(expires, now() + (fast ? 3000 : 9000));
+      expires = Math.min(expires, now() + (fast ? 3000 : quitBudgetMs));
       clearTimeout(deadline);
       deadline = setTimeout(() => app.exit(1), Math.max(0, expires - now()));
       if (closing) {
@@ -251,14 +256,14 @@ export function attachQuit(
   async function shutdown(discard: boolean): Promise<void> {
     if (fast || getState().quit.phase === "Idle") {
       const started = now();
-      const effects = dispatch({ type: "QUIT_REQUESTED", reason: fast ? "os-session-end" : "user-quit", webContentsIds: [], monotonicNowMs: started });
+      const effects = dispatch({ type: "QUIT_REQUESTED", reason: fast ? "os-session-end" : prevalidated ? "auto-update" : "user-quit", webContentsIds: [], monotonicNowMs: started });
       flushUntil = flushDeadline(effects, started);
     }
     const { attempt } = getState().quit;
     let ok = true;
     const interactive = !fast && !view.isDestroyed();
     if (interactive) for (const editor of windows()) editor.setEnabled(false);
-    if (!discard) {
+    if (!discard && !prevalidated) {
       if (login && !await within(login.settle(), flushUntil - now())) ok = false;
       try { profile.flushStorageData(); } catch { ok = false; }
       if (flushStore(runtime, Math.min(flushUntil, expires - 150)) !== "complete") ok = false;
@@ -320,16 +325,20 @@ export function attachQuit(
     }
   }
 
-  const upgrade: Upgrade = install => new Promise(resolve => {
-    if (!canRequest() || !idleForUpdate()) return resolve(false);
-    intent = { install, finish: resolve };
-    try { win.close(); } catch { resume(); }
+  const upgrade: QuitForUpdate = (install, recheck, previewConfirmed) => new Promise((resolve, reject) => {
+    if (!canRequest() || !idleForUpdate() || !recheck) return resolve(false);
+    void prepareRestart(runtime, win, recheck, others => {
+      for (const editor of others) editor.retire();
+      intent = { install, finish: resolve };
+      prevalidated = true;
+      begin(false);
+    }, { previewConfirmed }).then(started => { if (!started) resolve(false); }, reject);
   });
   updateRequests.set(win, upgrade);
   // A single live window owns the process timers and OS shutdown escalation.
-  return install => {
+  return (install, recheck, previewConfirmed) => {
     const owner = windows()[0];
     if (!owner || win.isDestroyed()) return Promise.resolve(false);
-    return updateRequests.get(owner)?.(install) ?? Promise.resolve(false);
+    return updateRequests.get(owner)?.(install, recheck, previewConfirmed) ?? Promise.resolve(false);
   };
 }

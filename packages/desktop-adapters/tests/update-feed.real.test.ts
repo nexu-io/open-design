@@ -123,10 +123,13 @@ it("keeps the v1 reader strict when the same test signer also signs v2", async t
   const read = () => stageUpdate(source, target, root, new AbortController().signal, () => true);
   await assert.rejects(read(), error => error instanceof Error &&
     error.message === "Invalid release" && updateFailureKind(error) === "verification");
-  payload = { ...target, version: "1.0.0-beta.3", product: fixture.product, sha256,
+  payload = { ...target, version: "1.0.0-beta.4", product: fixture.product, sha256,
     size: bytes.length, notBeforeMs: Date.now(), notAfterMs: Date.now() + 60000 };
-  const staged = await read();
-  assert.ok(staged);
-  assert.deepEqual(await readFile(staged.file), bytes);
-  await staged.dispose();
+  for (const beta of [1, 2, 3]) {
+    const staged = await stageUpdate(source, { ...target, version: "1.0.0-beta." + beta },
+      root, new AbortController().signal, () => true);
+    assert.equal(staged?.item.version, "1.0.0-beta.4");
+    assert.deepEqual(await readFile(staged!.file), bytes);
+    await staged!.dispose();
+  }
 });

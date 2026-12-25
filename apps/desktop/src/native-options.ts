@@ -88,7 +88,7 @@ export function nativeOptions(win: BrowserWindow, zh: boolean, available: () => 
       } },
       { label: t("使用系统下载目录", "Use system Downloads folder"), click() { save({ directory: null }); } },
     ] },
-    toggle("automaticUpdates", t("启动时自动检查更新", "Automatically check for updates at startup")),
+    toggle("automaticUpdates", t("自动检查更新", "Automatically check for updates")),
     toggle("confirmQuit", t("退出前确认", "Confirm before quitting")),
   ];
 }

@@ -1,15 +1,23 @@
 import hints from "./i18n/recovery.json" with { type: "json" };
+import copy from "./update-messages.json" with { type: "json" };
 import { updateOutcome } from "@open-design/desktop-core";
-import { useChinese, options } from "./native-options.js";
+import { useChinese } from "./native-options.js";
 import { app, dialog, type BrowserWindow } from "electron";
 import {
+  installBudgetMs, requireUpdateTime, UpdateExpiredError, checkUpdateManifest,
+  checkUpdateV2, stageUpdateV2, UpdateStateError, type ClientSource,
   readUpdateAttempt, UpdateInstallFailure,
   checkUpdateLocation, cleanUpdateStaging, checkReleaseTime, prepareUpdate, selectUpdateTarget, stageUpdate, updateFailureKind, UpdateLocationError,
   type UpdateSource, type UpdateTarget,
 } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
 import { appId } from "./next-identity.js";
-import { source } from "./update-source.js";
+import { packagedSource } from "./update-source.js";
+import { readUpdate, UpdateTransportError } from "./update-network.js";
+import { hasPreviewRisk, quitBudgetMs, type QuitForUpdate } from "./update-restart.js";
+import { scheduleUpdates } from "./update-schedule.js";
+
+const messages = { ...copy, date: { zh: hints.updateDate[0], en: hints.updateDate[1] } };
 
 type Staged = NonNullable<Awaited<ReturnType<typeof stageUpdate>>>;
 type Prepared = Awaited<ReturnType<typeof prepareUpdate>>;
@@ -33,7 +41,8 @@ export function manualUpdate(win: BrowserWindow): (() => Promise<void>) | undefi
 
 export function updateTarget(): UpdateTarget | undefined {
   if (!app.isPackaged) return;
-  return selectUpdateTarget(source, process.platform, process.arch, app.getVersion());
+  const version = app.getVersion();
+  return selectUpdateTarget(packagedSource(version), process.platform, process.arch, version);
 }
 
 export async function confirmRevealBackup(
@@ -51,25 +60,37 @@ export async function confirmRevealBackup(
 
 export function attachUpdater(
   win: BrowserWindow, runtime: DesktopShellRuntime,
-  quit: (install: () => Promise<void>) => Promise<boolean>,
+  quit: QuitForUpdate,
 ): void {
   const target = updateTarget();
   if (!target) return;
-  const check = (manual: boolean) => checkForUpdate(win, runtime, quit, source, target, prepareUpdate, manual);
+  const source = packagedSource(target.version);
+  const check = (manual: boolean, retry?: () => void) =>
+    checkForUpdate(win, runtime, quit, source, target, prepareUpdate, manual, checkUpdateLocation, retry);
+  const scheduled = (retry: () => void) => check(false, retry);
   checks.set(win, () => check(true));
   win.once("ready-to-show", () => {
-    if (started) return;
+    const startup = !started;
     started = true;
+    if (!startup) return scheduleUpdates(win, scheduled, false);
+    let automatic = false;
     void startupUpdate(win, runtime.dataRootDir, target.version, async manual => {
-      if (manual || options().automaticUpdates) await check(manual);
+      if (manual) await check(true);
+      else automatic = true;
     }, () => runtime.getState().boot.safeModeActive).catch(() => {
       console.warn("Desktop update notice unavailable");
+    }).finally(() => {
+      if (!win.isDestroyed()) scheduleUpdates(win, scheduled, automatic);
     });
   });
 }
 
 export async function reportInstallFailure(error: unknown): Promise<void> {
-  dialog.showErrorBox("OpenDesign", useChinese() ?
+  const zh = useChinese();
+  if (error instanceof UpdateExpiredError || (error instanceof UpdateInstallFailure && error.cause instanceof UpdateExpiredError)) {
+    app.relaunch({ args: [] });
+    dialog.showErrorBox("OpenDesign", zh ? messages.reopen.zh : messages.reopen.en);
+  } else dialog.showErrorBox("OpenDesign", zh ?
     "更新失败，请重新打开应用。" : "Update failed. Please reopen the app.");
   if (error instanceof UpdateInstallFailure) await error.acknowledge();
 }
@@ -111,9 +132,9 @@ export async function startupUpdate(
 
 export async function checkForUpdate(
   win: BrowserWindow, runtime: DesktopShellRuntime,
-  quit: (install: () => Promise<void>) => Promise<boolean>,
-  feed: UpdateSource, target: UpdateTarget, prepareInstall: typeof prepareUpdate, manual = false,
-  preflight: typeof checkUpdateLocation = checkUpdateLocation,
+  quit: QuitForUpdate,
+  feed: UpdateSource | ClientSource, target: UpdateTarget, prepareInstall: typeof prepareUpdate, manual = false,
+  preflight: typeof checkUpdateLocation = checkUpdateLocation, retry?: () => void,
 ): Promise<void> {
   const abort = new AbortController();
   function cancel(): void { abort.abort(); }
@@ -128,6 +149,7 @@ export async function checkForUpdate(
       await dialog.showMessageBox(win, { signal: abort.signal, message: useChinese() ? cn : en });
     }
   };
+  const unavailable = () => console.warn("Desktop update notice unavailable");
   // A manual click joins only its own window's startup check.
   const join = automatic.get(win);
   if (manual && join) return join();
@@ -148,11 +170,15 @@ export async function checkForUpdate(
     // The shell already holds the single-instance lock. Never sweep again
     // during account switches, when another window could still be staging.
     const parent = runtime.dataRootDir;
-    await (sweep ??= cleanUpdateStaging(parent).catch(() => {}));
+    await (sweep ??= cleanUpdateStaging(parent).catch(() => console.warn("Update cleanup deferred")));
     if (!available()) return;
     const downloads = () => app.getPath("downloads");
     phase = "update.stage";
-    staged = await stageUpdate(feed, target, parent, abort.signal, async item => {
+    const client = "channel" in feed ? {
+      source: feed, target, root: parent, read: readUpdate,
+      state: () => ({ policy: runtime.policy, effectiveArch: runtime.getState().updater.effectiveArch }),
+    } : undefined;
+    const admit = async (item: Staged["item"]) => {
       if (!available() || runtime.policy.revokedShellVersions.includes(item.version)) return false;
       // Each verified per-target manifest lists exactly one complete release.
       runtime.dispatch({
@@ -162,7 +188,9 @@ export async function checkForUpdate(
       if (runtime.getState().updater.effectiveArch !== item.arch) return false;
       await preflight(target, process.execPath, downloads, abort.signal);
       return available();
-    });
+    };
+    staged = client ? await stageUpdateV2(client, abort.signal, admit)
+      : await stageUpdate(feed, target, parent, abort.signal, admit, readUpdate);
     if (!available()) return;
     phase = undefined;
     if (!staged) return await notice("暂无可用更新。", "No updates available.");
@@ -174,51 +202,77 @@ export async function checkForUpdate(
     if (!available()) return;
     phase = undefined;
     const zh = useChinese();
+    const preview = await hasPreviewRisk(runtime);
+    if (!available()) return;
     const choice = await dialog.showMessageBox(win, {
-      signal: abort.signal, type: "info", defaultId: 0, cancelId: 0,
-      message: zh ? "重启并更新到 " + staged.item.version + "？" : "Restart to install " + staged.item.version + "?",
-      buttons: zh ? ["稍后", "重启并更新"] : ["Later", "Restart and update"],
+      signal: abort.signal, type: preview ? "warning" : "info", defaultId: 0, cancelId: 0,
+      ...(preview ? messages.preview[zh ? "zh" : "en"] : {
+        message: zh ? "重启并更新到 " + staged.item.version + "？" : "Restart to install " + staged.item.version + "?",
+        buttons: zh ? ["稍后", "重启并更新"] : ["Later", "Restart and update"],
+      }),
     });
     if (choice.response !== 1 || !available()) return;
-    await prepared.recheck?.();
-    if (!available()) return;
-    phase = "update.expired";
-    checkReleaseTime(staged.item);
-    phase = undefined;
-    installed = await quit(prepared.install);
+    const { item } = staged;
+    const candidate = prepared;
+    manual = true;
+    let expires = item.notAfterMs;
+    let validFrom = item.notBeforeMs;
+    const stillFresh = (reserve = 0) => {
+      requireUpdateTime(expires, reserve);
+      checkReleaseTime({ ...item, notBeforeMs: validFrom, notAfterMs: expires });
+      if (runtime.getState().boot.safeModeActive || runtime.policy.primaryRootRevoked || runtime.policy.disableAutoUpdates ||
+          runtime.policy.revokedShellVersions.includes(item.version)) throw Error("Update withdrawn");
+    };
+    installed = await quit(async () => {
+      stillFresh();
+      await candidate.install(expires);
+    }, async signal => {
+      const deadline = AbortSignal.any([signal, abort.signal]);
+      const fresh = client ? await checkUpdateV2(client, deadline, item)
+        : await checkUpdateManifest(feed, target, deadline, readUpdate);
+      if (!fresh || fresh.version !== item.version || fresh.sha256 !== item.sha256 || fresh.size !== item.size) {
+        throw Error("Update withdrawn");
+      }
+      expires = Math.min(expires, fresh.notAfterMs);
+      validFrom = Math.max(validFrom, fresh.notBeforeMs);
+      await candidate.recheck(deadline);
+      deadline.throwIfAborted();
+      return () => stillFresh(quitBudgetMs + installBudgetMs);
+    }, preview);
+    if (!installed && available()) {
+      await notice(messages.paused.zh, messages.paused.en);
+    }
   } catch (error) {
+    if (phase && !abort.signal.aborted && !(error instanceof UpdateLocationError)) runtime.reports?.record(phase);
+    if (error instanceof UpdateExpiredError) {
+      return await notice(messages.expired.zh, messages.expired.en).catch(unavailable);
+    }
+    if (error instanceof UpdateStateError) {
+      return await notice(messages.history.zh, messages.history.en).catch(unavailable);
+    }
+    if (error instanceof UpdateTransportError) {
+      if (error.kind === "offline" && phase === "update.stage") retry?.();
+      const { zh: cn, en } = messages[error.kind];
+      return await notice(cn, en).catch(unavailable);
+    }
     if (error instanceof UpdateLocationError && available()) {
       const message = useChinese()
         ? "当前位置无法更新。请退出应用，把这版 OpenDesign 移到「应用程序」后重新打开。若有同名应用，请放进单独的文件夹，不要覆盖。"
         : "Cannot update here. Quit and move this copy of OpenDesign to Applications, then reopen it. Use a separate folder if another app has the same name.";
-      await dialog.showMessageBox(win, { signal: abort.signal, message }).catch(() => {});
+      await dialog.showMessageBox(win, { signal: abort.signal, message }).catch(unavailable);
       return;
     }
-    if (!abort.signal.aborted) runtime.reports?.record(phase);
     if (!available()) return;
     console.warn("Desktop update unavailable");
     if (!manual) return;
-    const messages = {
-      date: hints.updateDate,
-      disk: ["磁盘空间不足。请腾出空间后再次检查更新。",
-        "There is not enough disk space. Free up space and check for updates again."],
-      network: ["无法下载更新。请检查网络连接，稍后再试。",
-        "Could not download the update. Check your network connection and try again later."],
-      verification: ["无法验证更新，已停止安装。请重新检查更新。如果仍无法验证，请联系支持。",
-        "The update could not be verified. Check for updates again. If verification still fails, contact support."],
-      reinstall: ["此版本无法在应用内更新。请重新下载安装包并安装。",
-        "This version cannot update in the app. Please download the installer again and reinstall."],
-      other: ["检查更新失败。请稍后重试。如果仍然失败，请联系支持。",
-        "Update check failed. Try again later. If the problem continues, contact support."],
-    } as const;
-    const [cn, en] = messages[updateFailureKind(error)];
-    await notice(cn, en).catch(() => {});
+    const { zh: cn, en } = messages[updateFailureKind(error)];
+    await notice(cn, en).catch(unavailable);
   } finally {
     automatic.delete(win);
     win.off("closed", cancel);
     try {
       if (!installed) await (prepared ? prepared.discard() : staged?.dispose());
-    } catch { /* Retry stale downloads after the next launch. */ }
+    } catch { console.warn("Update cleanup deferred"); }
     finally {
       active.delete(abort);
       cleanup.resolve();
