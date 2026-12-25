@@ -10,21 +10,25 @@ import { build, main, prepare, setup, uninstall } from './windows.mjs';
 
 assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted');
 assert.equal(process.platform, 'win32');
-const stage = mkdtempSync(join(process.env.RUNNER_TEMP, 'nsis-smoke-'));
 const root = join(process.env.LOCALAPPDATA, 'Programs', internalName);
 assert.ok(!existsSync(root));
-const payload = join(stage, 'payload');
-mkdirSync(join(payload, 'nested folder'), { recursive: true });
-writeFileSync(join(payload, main), Buffer.alloc(131073, 7));
-writeFileSync(join(payload, 'nested folder', '测试.txt'), 'OpenDesign');
-writeFileSync(join(payload, 'empty'), '');
-mkdirSync(join(payload, 'resources/app'), { recursive: true });
-writeFileSync(join(payload, 'resources/app/package.json'), JSON.stringify({
-  name: packageName, productName: internalName, version: '1.0.0-beta.17',
-}));
-writeFileSync(join(stage, 'files.json'), JSON.stringify(inventory(payload)));
-prepare(stage, process.env.COMPILER, undefined, { fixture: true });
-build(stage, {}, () => {});
+function makeFixture(version) {
+  const stage = mkdtempSync(join(process.env.RUNNER_TEMP, 'nsis-smoke-'));
+  const payload = join(stage, 'payload');
+  mkdirSync(join(payload, 'nested folder'), { recursive: true });
+  writeFileSync(join(payload, main), Buffer.alloc(131073, 7));
+  writeFileSync(join(payload, 'nested folder', '测试.txt'), 'OpenDesign');
+  writeFileSync(join(payload, 'empty'), '');
+  mkdirSync(join(payload, 'resources/app'), { recursive: true });
+  writeFileSync(join(payload, 'resources/app/package.json'), JSON.stringify({
+    name: packageName, productName: internalName, version,
+  }));
+  writeFileSync(join(stage, 'files.json'), JSON.stringify(inventory(payload)));
+  prepare(stage, process.env.COMPILER, undefined, { fixture: true });
+  build(stage, {}, () => {});
+  return stage;
+}
+let stage = makeFixture('1.0.0-beta.17');
 function runFixture(file, args, options = {}) {
   try { execFileSync(file, args, { ...options, timeout: 60000 }); }
   catch (error) {
@@ -35,7 +39,7 @@ function runFixture(file, args, options = {}) {
 }
 // Interrupt the same transaction at each durable boundary. Every retry must
 // resume a verified tree, including partial links and a partially written key.
-for (const phase of ['prepared', 'promoted', 'shortcut', 'registration', 'verified']) {
+for (const phase of ['extracting', 'prepared', 'promoted', 'shortcut', 'registration', 'verified']) {
   process.env.OD_FIXTURE_STOP = phase;
   assert.throws(() => execFileSync(join(stage, setup), ['/S'], { timeout: 60000 }), { status: 23 });
 }
@@ -50,7 +54,8 @@ function checkInstalled() {
     . ./packaging/rehearsal/inventory.ps1
     Confirm-Inventory $stage $env:INSTALLED
     . ./packaging/rehearsal/registration.ps1
-    Confirm-Registration`],
+    Confirm-Registration
+    if ([SetupDirectory]::Identity($root) -notmatch '^[0-9A-F]{8}:[0-9A-F]{16}$') { throw 'Bad file identity' }`],
     { stdio: 'pipe', timeout: 30000 });
 }
 checkInstalled();
@@ -58,8 +63,25 @@ writeFileSync(join(root, 'empty'), 'changed');
 assert.throws(checkInstalled);
 writeFileSync(join(root, 'empty'), '');
 checkInstalled();
-const copy = join(stage, 'remove-test.exe');
+let copy = join(stage, 'remove-test.exe');
 copyFileSync(join(root, uninstall), copy);
+// A new Setup must resume the old uninstaller even if the registration, receipt
+// or uninstaller has already gone away. Use a copy to observe real exit codes.
+for (const phase of ['removing', 'payload-removed', 'unregister', 'unregistered', 'receipt-removed', 'uninstaller-removed']) {
+  process.env.OD_FIXTURE_STOP = phase;
+  assert.throws(() => execFileSync(copy, ['/S', '_?=' + root], {
+    windowsVerbatimArguments: true, timeout: 60000,
+  }), { status: 23 });
+  delete process.env.OD_FIXTURE_STOP;
+  if (phase === 'unregistered') {
+    stage = makeFixture('1.0.0-beta.18');
+    process.env.FIXTURE = stage;
+    copy = join(stage, 'remove-test.exe');
+    copyFileSync(join(stage, uninstall), copy);
+  }
+  runFixture(join(stage, setup), ['/S']);
+  checkInstalled();
+}
 execFileSync('pwsh', ['-NoProfile', '-Command', `
   $ErrorActionPreference = 'Stop'
   $stage = $env:FIXTURE
@@ -89,9 +111,15 @@ execFileSync('pwsh', ['-NoProfile', '-Command', `
   $changed = Join-Path $root 'resources/app/package.json'
   [IO.File]::WriteAllText($changed, 'changed')
   New-ItemProperty -LiteralPath $key -Name Foreign -Value 'keep' | Out-Null
+  function Set-Phase($phase) {}
+  [IO.File]::Delete($links[1])
   $shortcut = $shell.CreateShortcut($links[0])
   $shortcut.TargetPath = $copy
   $shortcut.Save()
+  Repair-Links
+  if (!(Test-BetaLink $links[1]) -or $shell.CreateShortcut($links[0]).TargetPath -ne $copy) {
+    throw 'Missing or redirected shortcut recovery failed'
+  }
   if (!(Test-Path $runKey)) { New-Item $runKey | Out-Null }
   New-ItemProperty -LiteralPath $runKey -Name $id -Value $copy | Out-Null
   if ((Start-Process $copy -ArgumentList "/S _?=$root" -Wait -PassThru).ExitCode) { throw 'Retry failed' }
