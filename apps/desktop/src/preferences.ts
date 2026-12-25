@@ -2,7 +2,7 @@ import { nativeOptions } from "./native-options.js";
 import { app, dialog, Menu, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
 import { dirname, join } from "node:path";
 import { z } from "zod";
-import { quarantineCorruptFile, SafeJsonFile } from "@open-design/desktop-adapters";
+import { type HealthReports, quarantineCorruptFile, SafeJsonFile } from "@open-design/desktop-adapters";
 import { loginItem } from "./login-item.js";
 import { requestRestart } from "./quit.js";
 
@@ -35,7 +35,7 @@ export function hardwareAccelerationEnabled(): boolean {
   return read().hardwareAcceleration;
 }
 
-export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: boolean): MenuItemConstructorOptions {
+export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: boolean, reports?: HealthReports): MenuItemConstructorOptions {
   const login = loginItem(app, process.platform, process.execPath, process.env.LOCALAPPDATA);
   let showing = false;
   const available = () => !win.isDestroyed() && win.isEnabled() && !showing;
@@ -80,7 +80,7 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
     }, () => requestRestart(win));
   }
   const prefs = read();
-  const submenu = Menu.buildFromTemplate([
+  const items: MenuItemConstructorOptions[] = [
     {
       type: "checkbox", label: zh ? "开机启动" : "Open at login",
       click(item) {
@@ -99,9 +99,51 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
       type: "checkbox", label: zh ? "下载完成通知" : "Notify when downloads finish",
       checked: prefs.downloadNotifications, click: item => toggle("downloadNotifications", item),
     },
-    ...nativeOptions(win, zh, available, notice),
-  ]);
+  ];
+  const reportLabel = zh ? "分享崩溃与稳定性报告" : "Share crash and stability reports";
+  if (reports) items.push({
+    label: reportLabel,
+    type: "checkbox",
+    async click(item) {
+      refresh();
+      if (!available() || !item.enabled) return;
+      const allow = reports.status === "off";
+      showing = true;
+      try {
+        if (allow) {
+          const { response } = await dialog.showMessageBox(win, {
+            message: zh ? "允许发送稳定性报告？" : "Share stability reports?",
+            detail: zh
+              ? `为诊断故障，向 Sentry 发送版本、芯片、时间、随机会话和事件号、错误代码与计数。无作品或转储。接收方可见 IP，报告保留 ${reports.retentionDays} 天。本机待发记录 24 小时后过期。随时可关闭，已发送的数据无法撤回。`
+              : `To diagnose failures, send version, chip, times, random session and event IDs, error codes and counts to Sentry. No content or dumps. Sentry sees your IP and retains reports for ${reports.retentionDays} days. Pending reports expire after 24 hours. Turning this off cannot recall sent reports.`,
+            buttons: zh ? ["取消", "允许"] : ["Cancel", "Allow"], defaultId: 0, cancelId: 0,
+          });
+          if (response !== 1 || win.isDestroyed() || !win.isEnabled()) return;
+        }
+        const saved = reports.consent(allow);
+        refresh();
+        if (!await saved && !win.isDestroyed()) {
+          await dialog.showMessageBox(win, {
+            type: "warning",
+            message: zh ? "本次已停发。无法确认保存，重启后可能恢复发送。请重试关闭。" :
+              "Sending stopped for now. Saving could not be confirmed. Reports may resume after restart. Retry turning them off.",
+          });
+        }
+      } catch { /* A closing window can dismiss the sheet. */ }
+      finally { showing = false; refresh(); }
+    },
+  });
+  items.push(...nativeOptions(win, zh, available, notice));
+  const submenu = Menu.buildFromTemplate(items);
   function refresh(): void {
+    if (reports) {
+      const item = submenu.items[3]!;
+      item.checked = reports.status === "on";
+      item.enabled = reports.status !== "loading" && reports.status !== "saving";
+      item.label = reports.status === "uncertain" ? (zh ? "重试关闭稳定性报告" : "Retry turning off stability reports") :
+        reports.status === "saving" ? (zh ? "正在保存，请勿退出…" : "Saving, keep the app open…") :
+        reportLabel;
+    }
     const state = login.read();
     const item = submenu.items[0]!;
     item.checked = state?.enabled ?? false;

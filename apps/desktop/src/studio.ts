@@ -2,7 +2,7 @@ import { displayName } from "./next-identity.js";
 import { fileURLToPath } from "node:url";
 import { browserTarget, matchesClick, type LinkClick } from "./external-link.js";
 import { net, BrowserWindow, session, shell, dialog, type WebContents } from "electron";
-import { fireAndLog } from "@open-design/desktop-adapters";
+import { fireAndLog, type HealthReports } from "@open-design/desktop-adapters";
 
 export const studio: string = "https://open-design.ai/studio/";
 
@@ -79,7 +79,7 @@ export async function openInBrowser(view: WebContents, raw: string, zh: boolean,
   }
 }
 
-export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void, safe = false): () => void {
+export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void, safe = false, reports?: HealthReports): () => void {
   const view = win.webContents;
   const recovery = recoveryPage(zh);
   function load(url: string): void {
@@ -145,11 +145,19 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     else if (!postBody) void openClicked(url, referrer.url);
     return { action: "deny" };
   });
+  let initial = true;
+  function loadFailed(): void {
+    if (initial) reports?.record("studio.load");
+    initial = false;
+    recover();
+  }
   view.on("did-fail-load", (_, code, _description, url, main) => {
-    if (main && code !== -3 && url !== recovery) recover();
+    if (main && code !== -3 && isStudioSite(url)) loadFailed();
+    else if (main && code !== -3 && url !== recovery) recover();
   });
   view.on("did-navigate", (_, url, status) => {
-    if (status >= 400 && isStudioSite(url)) recover();
+    if (status >= 400 && isStudioSite(url)) loadFailed();
+    else initial = false;
   });
   view.on("render-process-gone", (_, details) => {
     if (details.reason !== "clean-exit") recover();
