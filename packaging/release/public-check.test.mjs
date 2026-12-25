@@ -53,9 +53,14 @@ test('a rejected Windows publisher stops before setup starts', async t => {
     else process.env.LOCALAPPDATA = saved;
   });
   const commands = [];
-  assert.throws(() => checkWindows('setup.exe', 'work', '1.0.0-beta.3', tool => {
+  const dir = mkdtempSync(join(tmpdir(), 'publisher-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const setup = join(dir, 'setup.exe');
+  writeFileSync(setup, 'abc');
+  await assert.rejects(checkWindows(setup, dir, '1.0.0-beta.3',
+    'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', tool => {
     commands.push(tool);
     throw Error('wrong publisher');
-  }), /wrong publisher/);
+  }, assert.fail, () => {}), /wrong publisher/);
   assert.deepEqual(commands, ['pwsh']);
 });

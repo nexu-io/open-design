@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { reportChecks } from '../rehearsal/check-report.mjs';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -44,25 +46,36 @@ export function checkMac(image, work, version, arch, team, { mounted, checkVersi
   start(join(installed, 'Contents/MacOS', displayName), work);
 }
 
-export function checkWindows(setup, work, version, run = system, start = launch) {
-  const verify = path => run('pwsh', '-NoProfile', '-NonInteractive', '-File',
-    join(import.meta.dirname, 'public-signature.ps1'), path);
-  const root = join(process.env.LOCALAPPDATA, 'Programs', internalName);
-  const exe = join(root, internalName + '.exe');
-  const uninstall = join(root, 'Uninstall ' + internalName + '.exe');
-  verify(setup);
-  assert(!statSync(root, { throwIfNoEntry: false }), 'Expected a clean user');
-  run(setup, '/S');
-  verify(exe);
-  verify(uninstall);
-  const pkg = JSON.parse(readFileSync(join(root, 'resources/app/package.json')));
-  assert.deepEqual([pkg.name, pkg.version], [packageName, version]);
-  start(exe, work);
-  const copy = join(work, 'remove.exe');
-  copyFileSync(uninstall, copy);
-  verify(copy);
-  run(copy, '/S', '_?=' + root);
-  assert(!statSync(root, { throwIfNoEntry: false }), 'Uninstall failed');
+export async function checkWindows(setup, work, version, digest, run = system, start = launch, emit) {
+  return reportChecks({ mode: 'public-install', version, digest }, step => {
+    const verify = path => run('pwsh', '-NoProfile', '-NonInteractive', '-File',
+      join(import.meta.dirname, 'public-signature.ps1'), path);
+    const root = join(process.env.LOCALAPPDATA, 'Programs', internalName);
+    const exe = join(root, internalName + '.exe');
+    const uninstall = join(root, 'Uninstall ' + internalName + '.exe');
+    step('digest', () => assert.equal(createHash('sha256').update(readFileSync(setup)).digest('hex'), digest));
+    step('signature', () => verify(setup));
+    step('install', () => {
+      assert(!statSync(root, { throwIfNoEntry: false }), 'Expected a clean user');
+      run(setup, '/S');
+      verify(exe);
+      verify(uninstall);
+      const pkg = JSON.parse(readFileSync(join(root, 'resources/app/package.json')));
+      assert.deepEqual([pkg.name, pkg.version], [packageName, version]);
+    });
+    step('registration', () => run('pwsh', '-NoProfile', '-NonInteractive', '-File',
+      join(import.meta.dirname, 'public-registration.ps1'), appId, root, version));
+    step('launch', () => start(exe, work));
+    step('uninstall', () => {
+      const copy = join(work, 'remove.exe');
+      copyFileSync(uninstall, copy);
+      verify(copy);
+      run(copy, '/S', '_?=' + root);
+      assert(!statSync(root, { throwIfNoEntry: false }), 'Uninstall failed');
+      run('pwsh', '-NoProfile', '-NonInteractive', '-File',
+        join(import.meta.dirname, 'public-registration.ps1'), appId, root, version, '-Removed');
+    });
+  }, emit);
 }
 
 export async function checkPublic(run, target, verify, read) {
@@ -74,7 +87,7 @@ export async function checkPublic(run, target, verify, read) {
   try {
     const installer = join(work, file.name);
     writeFileSync(installer, await download(file.name), { flag: 'wx' });
-    await verify(installer, work, run.plan.version);
+    await verify(installer, work, run.plan.version, run.signed[file.slot].hash);
   } finally { rmSync(work, { recursive: true, force: true }); }
 }
 
