@@ -102,6 +102,7 @@ export async function checkForUpdate(
   let staged: Staged | undefined;
   let prepared: Prepared | undefined;
   let installed = false;
+  let phase: "update.stage" | "update.prepare" | "update.expired" | undefined;
   try {
     // The shell already holds the single-instance lock. Never sweep again
     // during account switches, when another window could still be staging.
@@ -109,6 +110,7 @@ export async function checkForUpdate(
     await (sweep ??= cleanUpdateStaging(parent).catch(() => {}));
     if (!available()) return;
     const downloads = () => app.getPath("downloads");
+    phase = "update.stage";
     const client = "channel" in feed ? {
       source: feed, target, root: parent, read: readUpdate,
       state: () => ({ policy: runtime.policy, effectiveArch: runtime.getState().updater.effectiveArch }),
@@ -127,12 +129,15 @@ export async function checkForUpdate(
     staged = client ? await stageUpdateV2(client, abort.signal, admit)
       : await stageUpdate(feed, target, parent, abort.signal, admit);
     if (!available()) return;
+    phase = undefined;
     if (!staged) return await notice("暂无可用更新。", "No updates available.");
+    phase = "update.prepare";
     prepared = await prepareInstall(staged, target, {
       dataRoot: parent, downloads, team: runtime.manifest.signing.appleTeamId, identifier: appId, execPath: process.execPath,
       relaunch: execPath => app.relaunch({ execPath, args: [] }),
     }, abort.signal);
     if (!available()) return;
+    phase = undefined;
     const zh = app.getLocale().startsWith("zh");
     const choice = await dialog.showMessageBox(win, {
       signal: abort.signal, type: "info", defaultId: 0, cancelId: 0,
@@ -166,7 +171,9 @@ export async function checkForUpdate(
     } else {
       await candidate.recheck?.();
       if (!available()) return;
+      phase = "update.expired";
       checkReleaseTime(item);
+      phase = undefined;
       installed = await quit(candidate.install);
     }
   } catch (error) {
@@ -195,6 +202,7 @@ export async function checkForUpdate(
       await dialog.showMessageBox(win, { signal: abort.signal, message }).catch(() => {});
       return;
     }
+    if (!abort.signal.aborted) runtime.reports?.record(phase);
     if (!available()) return;
     console.warn("Desktop update unavailable");
     if (!manual) return;
