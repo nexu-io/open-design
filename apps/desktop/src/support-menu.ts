@@ -1,9 +1,17 @@
-import { app, dialog, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
+import { app, dialog, shell, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
 import { join } from "node:path";
 import { exportDiagnosticBundle, fireAndLog } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
 import { manualUpdate, updateTarget } from "./updater.js";
 import { inspectNamespace } from "./legacy.js";
+
+// Match od-landing shared/prod-shell/chrome.ts. Never take a URL from the page.
+const destinations = {
+  releases: "https://github.com/nexu-io/open-design/releases",
+  feedback: "https://github.com/nexu-io/open-design/issues/new",
+  feishu: "https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=693u7bdb-f9f2-42b3-8622-03c0ce94e9c2",
+  discord: "https://discord.gg/xA4SM3xN6z",
+} as const;
 
 export function supportMenu(win: BrowserWindow, zh: boolean, runtime: DesktopShellRuntime): MenuItemConstructorOptions[] {
   const t = (cn: string, en: string) => zh ? cn : en;
@@ -62,6 +70,10 @@ export function supportMenu(win: BrowserWindow, zh: boolean, runtime: DesktopShe
       ));
     }), "support-menu") };
   }
+  function link(label: string, target: keyof typeof destinations) {
+    return item(label, async () => shell.openExternal(destinations[target]),
+      () => t("无法打开默认浏览器。", "Could not open the default browser."));
+  }
   const updates: MenuItemConstructorOptions[] = [];
   if (updateTarget()) {
     updates.push({
@@ -80,6 +92,10 @@ export function supportMenu(win: BrowserWindow, zh: boolean, runtime: DesktopShe
   }
   return [
     ...updates,
+    link(t("更新日志", "Release notes"), "releases"),
+    link(t("提交反馈", "Send feedback"), "feedback"),
+    link(t("加入飞书群", "Join Feishu group"), "feishu"),
+    link(t("加入 Discord", "Join Discord"), "discord"),
     item(t("导出诊断信息", "Export diagnostics"), () => save("diagnostics.zip",
       path => exportDiagnosticBundle(path, runtime.getState(), runtime.shellStore),
       t("导出诊断信息（请选择新文件，不覆盖已有文件）", "Export diagnostics to a new file (no overwrite)")), diagnosticError),
