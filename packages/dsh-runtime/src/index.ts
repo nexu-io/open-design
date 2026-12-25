@@ -12,7 +12,6 @@ import type {} from '@deepseek-ai/dsh-agent-default-model';
 import {
   createUserMessage,
   ReasoningEffortId,
-  type ContentBlock,
   type TokenUsage,
 } from '@deepseek-ai/dsh-llm';
 import { SessionId, type SessionEvent, type TurnEndReason } from '@deepseek-ai/dsh-session';
@@ -67,17 +66,51 @@ function errorFacts(error: unknown, fallbackCode: string): { code: string; messa
   return { code, message: 'DeepSeek Harness reported an execution error.' };
 }
 
-function contentText(content: readonly ContentBlock[]): string {
+function contentText(content: unknown): string {
   const text: string[] = [];
-  const visit = (blocks: readonly ContentBlock[]) => {
+  const visit = (blocks: unknown) => {
+    if (!Array.isArray(blocks)) return;
     for (const block of blocks) {
-      if (block.type === 'text' || block.type === 'reasoning') text.push(block.text);
-      if (block.type === 'tool-result') visit(block.content);
+      if (!block || typeof block !== 'object') continue;
+      const candidate = block as { type?: unknown; text?: unknown; content?: unknown };
+      if ((candidate.type === 'text' || candidate.type === 'reasoning') && typeof candidate.text === 'string') {
+        text.push(candidate.text);
+      }
+      if (candidate.type === 'tool-result') visit(candidate.content);
     }
   };
   visit(content);
   return text.join('');
 }
+
+function renderedMessageText(message: unknown): { text: string; reasoning: string } {
+  const text: string[] = [];
+  const reasoning: string[] = [];
+  const visit = (blocks: unknown) => {
+    if (!Array.isArray(blocks)) return;
+    for (const block of blocks) {
+      if (!block || typeof block !== 'object') continue;
+      const candidate = block as { type?: unknown; text?: unknown; content?: unknown };
+      if (candidate.type === 'text' && typeof candidate.text === 'string') text.push(candidate.text);
+      else if (candidate.type === 'reasoning' && typeof candidate.text === 'string') reasoning.push(candidate.text);
+      else if (candidate.type === 'tool-result') visit(candidate.content);
+    }
+  };
+  visit((message as { content?: unknown } | null | undefined)?.content);
+  return { text: text.join(''), reasoning: reasoning.join('') };
+}
+
+type StreamState = {
+  text: boolean;
+  thinking: boolean;
+  toolNames: Map<string, string>;
+};
+
+const defaultStreamState: StreamState = {
+  text: false,
+  thinking: false,
+  toolNames: new Map(),
+};
 
 function resultStatus(reason: TurnEndReason | undefined): 'completed' | 'cancelled' | 'failed' {
   if (reason?.kind === 'completed' || reason?.kind === 'max-tokens') return 'completed';
@@ -206,32 +239,38 @@ async function listModelCatalog(ctx: Context): Promise<ModelCatalogEntry[]> {
 }
 
 /**
- * DSH ≤ 0.2 streams `assistant/chunk` deltas. DSH 0.3.x removed that event and
- * only emits the assembled `assistant/message`, so the answer text would never
- * reach the host. Tracking whether this process saw a delta lets one adapter
- * serve both lines without duplicating text.
+ * DSH ≤ 0.2 streams `assistant/chunk` deltas. DSH 0.3 moves the live feed to
+ * `agent/assistant-stream` and may only commit an assembled `assistant/message`.
+ * The optional state lets one adapter serve both without duplicating text and
+ * resets the fallback flags at each step boundary.
  */
-let sawStreamDelta = false;
-
 function emitSessionEvent(
   output: Output,
   request: ExecuteCommand,
   provider: string,
   model: string,
   event: SessionEvent,
+  streamed: StreamState = defaultStreamState,
 ): void {
+  if ((event as unknown as { type?: unknown }).type === 'step/start') {
+    streamed.text = false;
+    streamed.thinking = false;
+    return;
+  }
   switch (event.type) {
     case 'assistant/chunk': {
       const chunk = event.data.chunk;
-      sawStreamDelta = true;
       if (chunk.type === 'text-delta' && chunk.text !== '') {
+        streamed.text = true;
         writeFrame(output, { v: 1, type: 'text', request_id: request.request_id, content: chunk.text });
       } else if (chunk.type === 'reasoning-delta' && chunk.text !== '') {
+        streamed.thinking = true;
         writeFrame(output, { v: 1, type: 'thinking', request_id: request.request_id, content: chunk.text });
       }
       return;
     }
     case 'tool/call':
+      streamed.toolNames.set(String(event.data.callId), event.data.name);
       writeFrame(output, {
         v: 1,
         type: 'tool_call',
@@ -242,38 +281,37 @@ function emitSessionEvent(
       });
       return;
     case 'tool/result': {
-      const message = event.data.message;
-      // DSH ≤ 0.2 carried the call correlation in `content[0]`; DSH 0.3.x moved
-      // `toolCallId` and `isError` onto the message itself.
-      const legacy = message.content[0] as unknown as
-        | { toolCallId?: string; isError?: boolean }
-        | undefined;
-      const callId = String(
-        (message as unknown as { toolCallId?: string }).toolCallId ?? legacy?.toolCallId,
-      );
+      const message = (event.data.message ?? {}) as {
+        toolCallId?: unknown;
+        isError?: unknown;
+        name?: unknown;
+        content?: unknown;
+      };
+      const blocks = Array.isArray(message.content) ? message.content : [];
+      const first = (blocks[0] ?? {}) as { toolCallId?: unknown; isError?: unknown; name?: unknown };
+      const callId = message.toolCallId ?? first.toolCallId;
+      const name = event.data.error?.name ?? streamed.toolNames.get(String(callId)) ?? first.name ?? 'tool';
       writeFrame(output, {
         v: 1,
         type: 'tool_result',
         request_id: request.request_id,
-        call_id: callId,
-        name: event.data.error?.name ?? 'tool',
-        output: contentText(message.content),
-        is_error:
-          (message as unknown as { isError?: boolean }).isError === true ||
-          legacy?.isError === true,
+        call_id: typeof callId === 'string' ? callId : 'unknown',
+        name: typeof name === 'string' && name !== '' ? name : 'tool',
+        output: contentText(blocks),
+        is_error: message.isError === true || first.isError === true,
       });
       return;
     }
     case 'assistant/message': {
       if (event.data.usage) writeFrame(output, usageFrame(request.request_id, provider, model, event.data.usage));
-      if (!sawStreamDelta) {
-        for (const block of event.data.message.content) {
-          if (block.type === 'text' && block.text !== '') {
-            writeFrame(output, { v: 1, type: 'text', request_id: request.request_id, content: block.text });
-          } else if (block.type === 'reasoning' && block.text !== '') {
-            writeFrame(output, { v: 1, type: 'thinking', request_id: request.request_id, content: block.text });
-          }
-        }
+      const rendered = renderedMessageText(event.data.message);
+      if (!streamed.thinking && rendered.reasoning !== '') {
+        streamed.thinking = true;
+        writeFrame(output, { v: 1, type: 'thinking', request_id: request.request_id, content: rendered.reasoning });
+      }
+      if (!streamed.text && rendered.text !== '') {
+        streamed.text = true;
+        writeFrame(output, { v: 1, type: 'text', request_id: request.request_id, content: rendered.text });
       }
       return;
     }
@@ -289,7 +327,6 @@ async function execute(
   onHandle: (handle: AgentHandle | undefined) => void,
   signal: AbortSignal,
 ): Promise<void> {
-  sawStreamDelta = false;
   const defaultSelection = ctx.agentDefaultModel.currentSelection();
   const baseSelection = request.model
     ? { provider: request.model.provider, model: request.model.id }
@@ -302,21 +339,40 @@ async function execute(
   let firstSeq = Number.POSITIVE_INFINITY;
   let turnEnd: SessionEvent<'turn/end'> | undefined;
   let assistantOutput = '';
+  const streamState: StreamState = { text: false, thinking: false, toolNames: new Map() };
+  let disposeAssistantStream: (() => void) | undefined;
   const setup = (agentCtx: Context) => {
     const selected: ModelSelectionRef = { current: selection, assembled: undefined };
     installModelSelection(agentCtx, selected);
+    const on = agentCtx.on as unknown as (
+      event: string,
+      listener: (payload: unknown) => void,
+    ) => () => void;
+    disposeAssistantStream = on('agent/assistant-stream', (payload) => {
+      const frame = (payload as {
+        frame?: { type?: unknown; chunk?: { type?: unknown; text?: unknown } };
+      }).frame;
+      if (frame?.type !== 'chunk') return;
+      const chunk = frame.chunk;
+      if (chunk?.type === 'text-delta' && typeof chunk.text === 'string' && chunk.text !== '') {
+        streamState.text = true;
+        assistantOutput += chunk.text;
+        writeFrame(output, { v: 1, type: 'text', request_id: request.request_id, content: chunk.text });
+      } else if (chunk?.type === 'reasoning-delta' && typeof chunk.text === 'string' && chunk.text !== '') {
+        streamState.thinking = true;
+        writeFrame(output, { v: 1, type: 'thinking', request_id: request.request_id, content: chunk.text });
+      }
+    });
   };
   let disposeEvent = () => {};
   const onSessionEvent = (session: { id: unknown }, event: SessionEvent) => {
     if (String(session.id) !== String(sessionId) || event.seq < firstSeq) return;
-    emitSessionEvent(output, request, selection.provider, selection.model, event);
+    const streamedBefore = streamState.text;
+    emitSessionEvent(output, request, selection.provider, selection.model, event, streamState);
     if (event.type === 'assistant/chunk' && event.data.chunk.type === 'text-delta') {
       assistantOutput += event.data.chunk.text;
-    }
-    if (event.type === 'assistant/message' && !sawStreamDelta) {
-      for (const block of event.data.message.content) {
-        if (block.type === 'text') assistantOutput += block.text;
-      }
+    } else if (event.type === 'assistant/message' && !streamedBefore && streamState.text) {
+      assistantOutput += renderedMessageText(event.data.message).text;
     }
     if (event.type === 'turn/end') turnEnd = event;
   };
@@ -408,6 +464,7 @@ async function execute(
     });
   } finally {
     disposeEvent();
+    if (typeof disposeAssistantStream === 'function') disposeAssistantStream();
     await handle?.dispose().catch(() => undefined);
     onHandle(undefined);
   }
@@ -514,6 +571,7 @@ export const internals = {
   emitSessionEvent,
   execute,
   listModelCatalog,
+  renderedMessageText,
   requestProfileExit,
   resultStatus,
   resultError,
