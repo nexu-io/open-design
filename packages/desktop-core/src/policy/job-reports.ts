@@ -40,3 +40,10 @@ export function reduceJobProof(
   }
   return { ...observation, updatedAt: observation.updatedAt ?? previous?.updatedAt, order: ref.order, at: ref.at };
 }
+
+// A stalled older read cannot supersede this result. A newer one still can.
+export function jobProofReady(proof: JobProof | undefined, reading: ReadonlySet<number>): proof is JobProof {
+  if (!proof?.state) return false;
+  for (const order of reading) if (order > proof.order) return false;
+  return true;
+}

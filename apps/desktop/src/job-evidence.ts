@@ -1,7 +1,7 @@
 import type { WebContents } from "electron";
 import { mediaObservation } from "@open-design/desktop-adapters";
 import {
-  earlyJobResponseMs, recentJobResponses, reduceJobProof, type JobProof, type JobResponseRef,
+  earlyJobResponseMs, jobProofReady, recentJobResponses, reduceJobProof, type JobProof, type JobResponseRef,
 } from "@open-design/desktop-core";
 import type { JobReport } from "@open-design/bridge-contract";
 import { jobObject, parseJobObject } from "./job-json.js";
@@ -64,7 +64,7 @@ export function observeJobs(view: WebContents, url: string, partition: string,
   const api = new URL("motion-api/phase1/call", studioBase(url)).href;
   interface Slot {
     proof?: JobProof;
-    reading: number;
+    reading: Set<number>;
     settle?: () => void;
   }
   const tracked = new Map<string, Slot>();
@@ -110,7 +110,10 @@ export function observeJobs(view: WebContents, url: string, partition: string,
   async function read(ref: JobResponseRef, targets: [string, Slot][]) {
     try {
       // A body evicted by Chromium supplies no confirmation.
-      const response = await client.sendCommand("Network.getResponseBody", { requestId: ref.requestId }).catch(() => null);
+      const response = await client.sendCommand("Network.getResponseBody", { requestId: ref.requestId }).catch(() => {
+        recent = recent.filter(item => item !== ref);
+        return null;
+      });
       if (!response) return;
       const { body, base64Encoded } = response;
       if (closed || base64Encoded || typeof body !== "string" || body.length > 1_048_576) return;
@@ -123,7 +126,8 @@ export function observeJobs(view: WebContents, url: string, partition: string,
       }
     } finally {
       for (const [, slot] of targets) {
-        if (--slot.reading === 0 && slot.proof?.state) slot.settle?.();
+        slot.reading.delete(ref.order);
+        if (jobProofReady(slot.proof, slot.reading)) slot.settle?.();
       }
     }
   }
@@ -147,7 +151,7 @@ export function observeJobs(view: WebContents, url: string, partition: string,
       if (!targets.length) continue;
       for (const [id, slot] of targets) {
         seen.add(id);
-        slot.reading++;
+        slot.reading.add(ref.order);
       }
       void read(ref, targets).catch(revoke);
     }
@@ -233,7 +237,7 @@ export function observeJobs(view: WebContents, url: string, partition: string,
     },
     track(id) {
       if (closed || tracked.has(id)) return;
-      tracked.set(id, { reading: 0 });
+      tracked.set(id, { reading: new Set() });
       collect();
     },
     forget(id) {
@@ -245,14 +249,14 @@ export function observeJobs(view: WebContents, url: string, partition: string,
       if (closed || !slot || slot.settle) return false;
       // The page may receive JSON before loadingFinished. Wait for outstanding
       // reads so an older body cannot win merely by resolving first.
-      if (!slot.proof?.state || slot.reading) await new Promise<void>(resolve => {
+      if (!jobProofReady(slot.proof, slot.reading)) await new Promise<void>(resolve => {
         const timeout = setTimeout(resolve, 1000);
         slot.settle = () => { clearTimeout(timeout); resolve(); };
       });
       if (closed || tracked.get(input.jobId) !== slot) return false;
       tracked.delete(input.jobId);
       const proof = slot.proof;
-      return slot.reading === 0 && proof?.state === input.state && performance.now() - proof.at < 30_000;
+      return jobProofReady(proof, slot.reading) && proof.state === input.state && performance.now() - proof.at < 30_000;
     },
     close() {
       closed = true;

@@ -211,3 +211,69 @@ it("does not regress completion to running or to an older server revision", asyn
     assert.equal(await f.confirm(), true);
   }
 });
+
+it("keeps only eight recent response IDs for five seconds and clears them on document retirement", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+  const f = await observer(t, { track: false });
+  await f.exchange(query);
+  for (let i = 0; i < 8; i++) await f.exchange(query, JSON.stringify({ jobs: [] }));
+  assert.equal(f.reads(), 0);
+  f.track();
+  await nextTurn();
+  assert.equal(f.reads(), 8);
+  const expired = f.confirm();
+  now += 1000;
+  t.mock.timers.tick(1000);
+  assert.equal(await expired, false);
+  for (const mode of ["expiry", "reset", "close"]) {
+    const g = await observer(t, { track: false });
+    await g.exchange(query);
+    if (mode === "expiry") {
+      now += 5000;
+      t.mock.timers.tick(5000);
+    } else if (mode === "reset") {
+      g.evidence.reset();
+      assert.ok(await g.evidence.owns());
+    } else g.evidence.close();
+    g.track();
+    await nextTurn();
+    assert.equal(g.reads(), 0);
+  }
+});
+
+it("does not reuse a response across an identity reset or a retired tracking slot", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const mode of ["reset", "forget"]) {
+    const f = await observer(t);
+    const body = Promise.withResolvers();
+    await f.exchange(query, body.promise);
+    const old = f.confirm();
+    if (mode === "reset") {
+      f.evidence.reset();
+      assert.ok(await f.evidence.owns());
+    } else f.evidence.forget(completed.jobId);
+    f.track();
+    body.resolve({ body: JSON.stringify({ job: saved }) });
+    await nextTurn();
+    assert.equal(await old, false);
+    const next = f.confirm();
+    t.mock.timers.tick(1000);
+    assert.equal(await next, false);
+  }
+});
+
+it("locks a confirmed terminal even if an older read stalls past the confirmation deadline", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const f = await observer(t);
+  const stale = Promise.withResolvers();
+  await f.exchange(query, stale.promise);
+  await f.exchange(query);
+  const first = f.confirm();
+  t.mock.timers.tick(1000);
+  assert.equal(await first, true);
+  stale.resolve({ body: JSON.stringify({ job: { ...saved, state: "running" } }) });
+  await nextTurn();
+  assert.equal(await f.confirm(), false);
+});

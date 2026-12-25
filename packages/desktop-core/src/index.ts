@@ -84,6 +84,6 @@ export {
   type HealthBudget, type HealthFault,
 } from "./health.js";
 export {
-  earlyJobResponseMs, jobReportRetryable, recentJobResponses, reduceJobProof,
+  earlyJobResponseMs, jobProofReady, jobReportRetryable, recentJobResponses, reduceJobProof,
   type JobObservation, type JobProof, type JobResponseRef,
 } from "./policy/job-reports.js";
