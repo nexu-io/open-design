@@ -1075,6 +1075,21 @@ describe('binary project/design-system downloads', () => {
     expect(capturedFilename).toBe('Main-Page-v1.zip');
     expect(capturedBlob?.type).toBe('application/zip');
   });
+
+  it('surfaces version ZIP export failures instead of zipping the raw fallback HTML', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('unavailable', { status: 503 })));
+
+    await expect(exportProjectAsZip({
+      projectId: 'proj 1',
+      filePath: 'screens/main page.html',
+      fallbackHtml: '<main>fallback</main>',
+      fallbackTitle: 'Main Page v1',
+      versionId: 'v1',
+    })).rejects.toThrow('version html export request failed (503)');
+
+    expect(capturedBlob).toBeUndefined();
+    expect(capturedFilename).toBeUndefined();
+  });
 });
 
 // `exportAsMd` is a pass-through (the file body is the artifact source
