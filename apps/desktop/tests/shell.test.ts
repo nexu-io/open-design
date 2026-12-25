@@ -76,7 +76,7 @@ it("never stages updates in the browser profile", async t => {
     { platform: "darwin", arch: process.arch, version: "1.0.0-beta.1" }, async staged => {
       location = realpathSync.native(staged.file);
       return { install: assert.fail, discard: staged.dispose };
-    });
+    }, false, async () => {});
   assert.ok(location);
   assert.equal(dirname(dirname(location)), root);
   assert.equal(existsSync(stale), false);

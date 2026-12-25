@@ -141,6 +141,12 @@ function sampleInput(
   step: number,
   monotonicNowMs: number,
 ): KernelInput {
+  if (state.quit.phase === "StopProcesses" && prng.nextBool()) {
+    return {
+      type: "QUIT_AGENT_CLEANUP", attempt: state.quit.attempt - (prng.nextInt(5) === 0 ? 1 : 0),
+      settled: prng.nextBool(), monotonicNowMs,
+    };
+  }
   const guided = guidedInput(prng, state, step, monotonicNowMs);
   if (guided) return guided;
   // No scenario prefix on these seeds. Sample both valid next edges and arbitrary events.
@@ -350,6 +356,8 @@ export function runSeededDst(
         dispatchKernel(state, input, assertKernelInvariants);
       path.push(input.type === "OUTBOX_EVENT" ? input.event.kind :
         input.type === "QUIT_STAGE_COMPLETE" ? input.stage : input.type);
+      if (input.type === "QUIT_AGENT_CLEANUP" && state.quit.pendingUpdateInstall &&
+          input.attempt === state.quit.attempt) record(input.settled ? "AGENT_SETTLED" : "AGENT_TIMEOUT");
       reached.add(nextState.quit.phase);
       reached.add(nextState.session.phase);
       for (const entry of Object.values(nextState.outbox.entries)) record(entry.phase);

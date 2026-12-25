@@ -6,10 +6,14 @@ import { setTimeout as delay } from "node:timers/promises";
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import assert from "node:assert/strict";
+import { UpdateLocationError } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell } from "../dist/main.js";
-import { configureDesktopPaths } from "../dist/startup.js";
+import { armStartup, configureDesktopPaths } from "../dist/startup.js";
+import { attachDownloads } from "../dist/downloads.js";
+import { changeAgent } from "../dist/agent-change.js";
+import { endpoint } from "../dist/agent-config.js";
 import { attachQuit, requestRestart } from "../dist/quit.js";
-import { attachUpdater, checkForUpdate } from "../dist/updater.js";
+import { attachUpdater, checkForUpdate, confirmRevealBackup } from "../dist/updater.js";
 import { loopback } from "./update-source.mjs";
 
 let root, profile;
@@ -30,6 +34,19 @@ const marker = join(root, "installed");
 const old = "1.0.0-beta.9", next = "1.0.0-beta.10";
 const draft = { draftId: "editor", revision: 1, payloadJson: '"saved text"', updatedAtMs: 1234 };
 app.whenReady().then(async () => {
+  if (process.argv.includes("--fail-before-window") || process.argv.includes("--safe-mode")) {
+    const startup = armStartup(root, next);
+    const runtime = bootstrapDesktopShell(root, undefined, { startup, route: assert.fail });
+    assert.equal(process.argv.at(-1), "--safe-mode");
+    assert.equal(runtime.getState().boot.safeModeActive, true);
+    assert.equal(startup.crashes, 3);
+    assert.equal(BrowserWindow.getAllWindows().length, 0);
+    assert.equal(await readFile(marker, "utf8"), next);
+    assert.deepEqual(runtime.shellStore.getDraft("editor"), draft);
+    console.log("PASS --safe-mode fresh process after three failed starts retained the original draft");
+    runtime.shutdown();
+    return app.exit(0);
+  }
   const runtime = bootstrapDesktopShell(root);
   if (process.argv.includes("--restart")) {
     assert.equal(await readFile(marker, "utf8"), next);
@@ -50,9 +67,10 @@ app.whenReady().then(async () => {
     assert.equal(relaunches, 0);
   });
   const resumed = Promise.withResolvers();
-  const quit = attachQuit(win, runtime, {
-    closing: false, children: new Set([child]), disposeFeedback() { feedbackDisposals++; },
-  }, { async settle() {}, resume: resumed.resolve });
+  const downloads = {
+    directCount: 0, closing: false, children: new Set(), disposeFeedback() { feedbackDisposals++; },
+  };
+  const quit = attachQuit(win, runtime, downloads, { async settle() {}, resume: resumed.resolve });
   const mode = process.argv.at(-1);
   if (mode === "--interleaved") {
     const install = async () => { installed = true; };
@@ -116,6 +134,117 @@ app.whenReady().then(async () => {
     });
     return win.close();
   }
+  if (mode === "--upgrade") {
+    runtime.shellStore.saveDraft(draft);
+    for (const zh of [true, false]) {
+      for (const response of [0, 1]) {
+        dialog.showMessageBox = async (_, prompt) => {
+          assert.equal(prompt.cancelId, 0);
+          assert.equal(prompt.defaultId, 0);
+          assert.ok(prompt.message.includes(old));
+          assert.match(prompt.detail, zh ? /请勿直接打开/ : /Do not open/);
+          assert.equal(prompt.buttons[1], zh ? "在访达中显示" : "Show in Finder");
+          return { response };
+        };
+        assert.equal(await confirmRevealBackup(win, old, zh, new AbortController().signal), response === 1);
+      }
+    }
+    console.log("PASS recovery defaults to close, explicit Finder reveal only");
+    let notices = 0, closes = 0;
+    dialog.showMessageBox = async () => { notices++; return { response: 0 }; };
+    win.on("close", () => { closes++; });
+    const attempt = () => quit(async () => assert.fail("busy update"));
+    for (const direct of [1, undefined]) {
+      downloads.directCount = direct;
+      assert.equal(await attempt(), false);
+    }
+    downloads.directCount = 0;
+    downloads.children.add(child);
+    assert.equal(await attempt(), false);
+    downloads.children.clear();
+    downloads.pending = Promise.resolve();
+    assert.equal(await attempt(), false);
+    downloads.pending = undefined;
+    assert.equal(closes, 0);
+    win.once("close", () => { downloads.directCount = 1; });
+    assert.equal(await attempt(), false);
+    assert.equal(notices, 5);
+    assert.equal(runtime.getState().quit.phase, "Idle");
+    assert.ok(!win.isDestroyed() && !stopped && !downloads.closing);
+    downloads.directCount = 0;
+    // A human can discard after the renderer deadline. Make the transfer start
+    // as the expired attempt retires, before the fresh request without a view.
+    const dispatch = runtime.dispatch;
+    const clock = performance.now.bind(performance);
+    runtime.dispatch = input => {
+      const effects = dispatch(input);
+      if (input.type === "BEFOREUNLOAD_TIMEOUT") downloads.directCount = 1;
+      return effects;
+    };
+    const getURL = win.webContents.getURL.bind(win.webContents);
+    win.webContents.getURL = () => {
+      win.webContents.getURL = getURL;
+      const deadline = runtime.getState().quit.consentDeadlineMs;
+      performance.now = () => deadline;
+      return "";
+    };
+    dialog.showMessageBoxSync = () => 1;
+    assert.equal(await attempt(), false);
+    performance.now = clock;
+    runtime.dispatch = dispatch;
+    assert.equal(notices, 6);
+    assert.equal(downloads.directCount, 1);
+    assert.equal(runtime.getState().quit.phase, "Idle");
+    downloads.directCount = 0;
+    win.webContents.getURL = () => {
+      win.webContents.getURL = getURL;
+      const deadline = runtime.getState().quit.consentDeadlineMs;
+      performance.now = () => deadline + 1;
+      downloads.directCount = 1;
+      return "";
+    };
+    assert.equal(await attempt(), false);
+    performance.now = clock;
+    assert.equal(runtime.getState().quit.phase, "Idle");
+    assert.equal(notices, 7);
+    downloads.directCount = 0;
+    // The connection is over, but a failed add is still compensating.
+    let configured = false;
+    const removing = Promise.withResolvers(), release = Promise.withResolvers();
+    const change = changeAgent("codex", join(root, "absent"), join(root, "backup"), "add", false, async op => {
+      if (op === "add") { configured = true; throw Error("fixture"); }
+      if (op === "remove") { removing.resolve(); await release.promise; configured = false; }
+      return configured ? JSON.stringify({ name: "opendesign", transport: { type: "streamable_http", url: endpoint } }) : "";
+    }, new AbortController().signal);
+    await removing.promise;
+    assert.equal(await attempt(), false);
+    assert.equal(notices, 8);
+    release.resolve();
+    await assert.rejects(change, /fixture/);
+    console.log("PASS pending compensation alone vetoes restart");
+
+    const live = attachDownloads(win, []);
+    Object.defineProperty(downloads, "directCount", { get: () => live.directCount });
+    downloads.offerInterruptedDownload = live.offerInterruptedDownload;
+    const item = Object.assign(new EventEmitter(), {
+      getURL: () => "blob:https://open-design.ai/fixture", getInitiatorOrigin: () => "https://open-design.ai",
+      isPaused: () => false, getReceivedBytes: () => 1, getTotalBytes: () => 2, getFilename: () => "draft.pdf",
+      canResume: () => true, cancel() { item.emit("done", {}, "cancelled"); },
+    });
+    win.webContents.getURL = () => "https://open-design.ai/studio/";
+    win.webContents.session.emit("will-download", { preventDefault: assert.fail }, item, win.webContents);
+    win.webContents.getURL = getURL;
+    item.emit("updated", {}, "interrupted");
+    assert.equal(live.directCount, 1);
+    let prompt;
+    dialog.showMessageBox = async (_, options) => { prompt = options; return { response: 1 }; };
+    assert.equal(await attempt(), false);
+    assert.match(prompt.detail, /draft.pdf/);
+    assert.equal(live.directCount, 0);
+    assert.deepEqual(runtime.shellStore.getDraft("editor"), draft);
+    console.log("PASS interrupted download named and cancelled before retry");
+    console.log("PASS busy and unknown activity veto before close, during consent and on late discard");
+  }
   const listeners = win.listenerCount("ready-to-show");
   attachUpdater(win, runtime, quit);
   assert.equal(win.listenerCount("ready-to-show"), listeners);
@@ -123,7 +252,7 @@ app.whenReady().then(async () => {
   await view.loadURL("data:text/html,<textarea></textarea>");
   await view.executeJavaScript("document.querySelector('textarea').focus()");
   await view.insertText("unsent text");
-  runtime.shellStore.saveDraft(draft);
+  if (mode !== "--upgrade") runtime.shellStore.saveDraft(draft);
   const feed = await loopback(Buffer.from(next), next);
   const target = { platform: "darwin", arch: process.arch, version: old };
   if (mode === "--prepare" || mode === "--install-error") {
@@ -147,7 +276,7 @@ app.whenReady().then(async () => {
         async install() { throw Error("install failure"); },
         async discard() { await delay(80); await staged.dispose(); cleaned = true; },
       };
-    });
+    }, false, async () => {});
     return feed.close();
   }
   const probeFeed = await loopback(Buffer.from(next), next);
@@ -160,6 +289,24 @@ app.whenReady().then(async () => {
   assert.deepEqual(messages, []);
   await probe(missing, true);
   assert.match(messages.pop(), /No updates available|暂无可用更新/);
+  let preflights = 0;
+  const rejectLocation = async () => { preflights++; throw new UpdateLocationError(); };
+  const withLocation = version => checkForUpdate(win, runtime, quit, feed.source,
+    { ...target, version }, assert.fail, false, rejectLocation);
+  const originalLocale = app.getLocale;
+  await withLocation(next);
+  assert.equal(preflights, 0);
+  assert.deepEqual(messages, []);
+  for (const [locale, expected] of [["en", /move.*Applications/], ["zh-CN", /移到「应用程序」/]]) {
+    app.getLocale = () => locale;
+    const requests = feed.requests();
+    await withLocation(old);
+    assert.equal(feed.requests(), requests + 1, "manifest only");
+    assert.match(messages.pop(), expected);
+  }
+  app.getLocale = originalLocale;
+  assert.equal(preflights, 2);
+  console.log("PASS invalid location: only manifest requested, bilingual notice, no check for current version");
   const wrongKey = { ...probeFeed.source, publicKeyPem: feed.source.publicKeyPem };
   for (const [source, expected] of [[missing, /No updates available|暂无可用更新/],
     [wrongKey, /failed|失败/], [probeFeed.source, /No updates|暂无/]]) {
@@ -188,7 +335,7 @@ app.whenReady().then(async () => {
     return {
       discard: staged.dispose,
       async install() {
-        assert.ok(win.isDestroyed() && stopped && disposed);
+        assert.ok(win.isDestroyed() && !stopped && disposed);
         assert.equal(runtime.getState().quit.phase, "Terminated");
         assert.equal(runtime.getState().quit.reason, "auto-update");
         await writeFile(marker, next, { flag: "wx" });
@@ -196,10 +343,34 @@ app.whenReady().then(async () => {
         installed = true;
       },
     };
-  });
-  dialog.showMessageBox = async () => ({ response: decisions++ === 0 ? 0 : 1 });
+  }, false, async () => {});
+  const locationMessages = [];
+  dialog.showMessageBox = async (_, options) => {
+    if (!options.buttons) { locationMessages.push(options.message); return { response: 0 }; }
+    return { response: decisions++ === 0 ? 0 : 1 };
+  };
   dialog.showMessageBoxSync = () => { prompts++; return 0; };
   dialog.showErrorBox = () => app.exit(1);
+  let rechecked = false, discarded = false, quitCalled = false;
+  const moved = () => checkForUpdate(win, runtime, async () => { quitCalled = true; return false; }, feed.source, target, async staged => ({
+    async recheck() { rechecked = true; throw new UpdateLocationError(); },
+    async discard() { discarded = true; await staged.dispose(); },
+    install: assert.fail,
+  }), false, async () => {});
+  let closes = 0;
+  win.on("close", () => { closes++; });
+  await moved();
+  assert.ok(!rechecked && discarded);
+  discarded = false;
+  await moved();
+  assert.ok(rechecked && discarded && !quitCalled && !win.isDestroyed());
+  assert.equal(closes, 0);
+  assert.match(locationMessages.pop(), /Applications|应用程序/);
+  assert.deepEqual(runtime.shellStore.getDraft("editor"), draft);
+  assert.equal(await view.executeJavaScript("document.querySelector('textarea').value"), "unsent text");
+  console.log("PASS location recheck failed before quit, draft preserved and move guidance shown");
+  decisions = 0;
+  const beforeBlocked = feed.requests();
   const state = runtime.getState();
   for (const blocked of [
     { ...runtime, getState: () => ({ ...state, boot: { ...state.boot, safeModeActive: true } }) },
@@ -208,7 +379,7 @@ app.whenReady().then(async () => {
   ]) {
     await checkForUpdate(win, blocked, quit, feed.source, target, () => assert.fail("blocked"));
   }
-  assert.equal(feed.requests(), 0);
+  assert.equal(feed.requests(), beforeBlocked);
   console.log("PASS safe mode and managed disable issued zero requests");
   await check();
   assert.equal(decisions, 1);
@@ -232,6 +403,7 @@ app.whenReady().then(async () => {
   win.once("close", () => requestRestart(win));
   app.once("quit", () => {
     assert.ok(installed);
+    console.log("PASS retry after unknown activity became idle");
     console.log("PASS Electron", process.versions.electron, old, "->", next, "after stop and disposal");
   });
   await check();

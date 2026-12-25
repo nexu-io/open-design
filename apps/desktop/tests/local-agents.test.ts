@@ -22,7 +22,7 @@ const { attachLocalAgents } = await import("../dist/agent-connect.js");
 hooks.deregister();
 const { dialog } = await import(fixture);
 
-function setup(ready = () => true) {
+function setup(ready = () => true, attach = attachLocalAgents) {
   const state = {
     boot: { safeModeActive: false }, quit: { phase: "Idle" },
     session: { phase: "Active", activeAccountId: "A", hydrationId: 1 },
@@ -31,7 +31,7 @@ function setup(ready = () => true) {
     isDestroyed: () => false, isEnabled: () => true, webContents: new EventEmitter(),
   });
   const runtime = { getState: () => state, dataRootDir: tmpdir() };
-  return { state, win, attach: () => attachLocalAgents(win, true, runtime, ready) };
+  return { state, win, attach: () => attach(win, true, runtime, ready) };
 }
 
 it("blocks safe mode, draining, disabled windows and pending quits", async () => {
@@ -75,6 +75,81 @@ it("serializes prompts, defaults to cancel and invalidates stale confirmations",
     assert.equal(prompts, 1);
     f.win.emit("closed");
     assert.equal(f.win.webContents.listenerCount("did-navigate"), 0);
+  }
+});
+
+it("ignores disabled parents only after confirmation and still stops on account change or quit", async t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const cli = "data:text/javascript," + encodeURIComponent(`
+    import { dialog } from "${fixture}";
+    export const findAgent = agent => agent === "codex" ? { agent } : undefined;
+    export const invocation = (_, key) => [key];
+    export const runAgent = (_, home, cwd, key, signal) => dialog.run(key, signal);
+    export const agentPaths = () => ({ home: dialog.root, codex: dialog.root + "/config.toml" });
+    export const recoveryWarning = () => undefined;
+  `);
+  const loader = registerHooks({
+    resolve(name, context, next) {
+      if (name === "electron") return { url: fixture, shortCircuit: true };
+      if (name === "./agent-cli.js" || name === "./agent-recovery.js") return { url: cli, shortCircuit: true };
+      return next(name, context);
+    },
+  });
+  const agents = await import("../dist/agent-connect.js?modal").finally(() => loader.deregister());
+  dialog.root = mkdtempSync(join(tmpdir(), "agent-modal-"));
+  for (const stage of ["check", "add", "login", "remove", "account", "quit", "close", "safe mode"]) {
+    const f = setup(undefined, agents.attachLocalAgents);
+    const started = Promise.withResolvers<AbortSignal>();
+    const finish = Promise.withResolvers<void>();
+    let command;
+    let connected = stage === "login" || stage === "remove";
+    let result;
+    dialog.showMessageBox = async (_, options) => {
+      if (options.buttons.length === 1) result = options.detail;
+      return { response: stage === "remove" && options.buttons.length === 3 ? 2 : 1 };
+    };
+    dialog.run = async (key, signal) => {
+      if (key === "get") return connected
+        ? JSON.stringify({ name: "opendesign", transport: { type: "streamable_http", url: endpoint } }) : "";
+      if (key === "version" && stage !== "check") return "1.0.0";
+      if (key === "help") return "login";
+      if (key === "add") connected = true;
+      if (key === "remove" && stage !== "remove") {
+        connected = false; // Compensating remove after an interrupted add.
+        return "";
+      }
+      command = key;
+      started.resolve(signal);
+      await finish.promise;
+      signal.throwIfAborted();
+      if (key === "remove") connected = false;
+      return "";
+    };
+    const pending = f.attach()[0].click();
+    try {
+      const signal = await Promise.race([started.promise, pending.then(() => assert.fail("command did not start"))]);
+      assert.equal(command, stage === "check" ? "version" : ["login", "remove"].includes(stage) ? stage : "add");
+      f.win.isEnabled = () => false;
+      t.mock.timers.tick(100);
+      assert.equal(signal.aborted, stage === "check", stage);
+      if (stage === "account") f.state.session.activeAccountId = "B";
+      if (stage === "quit") f.state.quit.phase = "FlushDrafts";
+      if (stage === "close") f.win.emit("close");
+      if (stage === "safe mode") f.state.boot.safeModeActive = true;
+      t.mock.timers.tick(100);
+      const success = ["add", "login", "remove"].includes(stage);
+      assert.equal(signal.aborted, !success, stage);
+      f.win.isEnabled = () => true;
+      finish.resolve();
+      await pending;
+      assert.equal(connected, stage === "add" || stage === "login", stage);
+      if (success) assert.match(result, stage === "remove" ? /已移除/ : /已连接/);
+      else assert.equal(result, undefined, stage);
+    } finally {
+      finish.resolve();
+      f.win.emit("closed");
+      await pending;
+    }
   }
 });
 

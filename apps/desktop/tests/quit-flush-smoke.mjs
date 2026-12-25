@@ -29,11 +29,12 @@ app.whenReady().then(async () => {
     return mode === "retry" ? 1 : mode === "discard" ? 2 : 0;
   };
   let disposed = 0;
-  const downloads = { children: new Set(), closing: false, disposeFeedback() { disposed++; } };
-  attachQuit(win, runtime, downloads);
+  const downloads = { directCount: 0, children: new Set(), closing: false, disposeFeedback() { disposed++; } };
+  const quit = attachQuit(win, runtime, downloads);
   await win.loadURL("data:text/html,<textarea>draft</textarea>");
   await delay(50);
-  win.close();
+  let installed = false;
+  assert.equal(await quit(async () => { installed = true; }), false);
   await delay(350);
   assert.equal(destroyed[0], false, "WAL must run before window destruction");
   assert.equal(events.filter(e => e === "QUIT_FLUSH_FAILED").length, 1);
@@ -48,6 +49,7 @@ app.whenReady().then(async () => {
     win.close();
   }
   assert.equal(await done.promise, 0);
+  assert.equal(installed, false);
   assert.ok(win.isDestroyed());
   assert.equal(disposed, 1);
   assert.equal(runtime.getState().quit.phase, "Terminated");
