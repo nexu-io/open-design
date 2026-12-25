@@ -373,6 +373,21 @@ export const KNOWN_PROVIDERS: KnownProvider[] = [
     requiresApiKey: false,
   },
   {
+    // Self-hosted router (https://github.com/cheaper-inference/OmniRoute).
+    // Its /v1/models lists provider models plus operator-defined combos.
+    // `auto` is the zero-config combo OmniRoute documents; it still needs
+    // at least one eligible route configured on the router.
+    label: 'OmniRoute',
+    protocol: 'openai',
+    baseUrl: 'http://localhost:20128/v1',
+    preferredModels: ['auto'],
+    // Keys for client tools are created on this dashboard page.
+    apiKeyConsoleLink: {
+      host: 'localhost:20128',
+      url: 'http://localhost:20128/dashboard/api-manager',
+    },
+  },
+  {
     label: 'MiniMax — OpenAI',
     protocol: 'openai',
     baseUrl: 'https://api.minimax.io/v1',
@@ -550,6 +565,7 @@ const BYOK_PROVIDER_PRESET_SPECS = [
   { id: 'volcengine', title: 'Volcengine Ark', providerLabel: 'Volcengine Ark' },
   { id: 'qianfan', title: 'Baidu Qianfan', providerLabel: 'Baidu Qianfan' },
   { id: 'vllm', title: 'vLLM', providerLabel: 'vLLM' },
+  { id: 'omniroute', title: 'OmniRoute', providerLabel: 'OmniRoute' },
   { id: 'mimo', title: 'Xiaomi MiMo', providerLabel: 'MiMo (Xiaomi) — OpenAI' },
   { id: 'minimax', title: 'MiniMax', providerLabel: 'MiniMax — Anthropic (CN)' },
   { id: 'moonshot', title: 'Moonshot', providerLabel: 'Moonshot' },
