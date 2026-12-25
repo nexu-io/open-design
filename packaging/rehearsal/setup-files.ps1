@@ -121,6 +121,7 @@ function Install-Beta {
     Register-Beta $state.digest
     Set-Phase 'verified'
     [IO.File]::Delete($intent)
+    Set-BetaActivation $false
 }
 
 function Uninstall-Beta {
@@ -156,6 +157,7 @@ function Uninstall-Beta {
         if ($hashes.$relative -ine (Get-Digest $path)) { $changed = $true; continue }
         [IO.File]::Delete($path)
     }
+    Set-BetaActivation $true
     Unregister-Beta
     [IO.File]::Delete($receipt)
     [IO.File]::Delete($uninstall)

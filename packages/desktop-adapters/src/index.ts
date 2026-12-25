@@ -13,6 +13,7 @@ export {
 export type { IssueHandleRequest, ScopedHandleRecord } from "./os-security/handle-guard.js";
 
 export {
+  activationRequest,
   buildWindowsProtocolCommand,
   parseExternalDeepLink,
   sanitizeProcessArgv,

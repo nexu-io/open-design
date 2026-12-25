@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { displayName } from '../../apps/desktop/src/next-identity.ts';
 // Relabel only the staged entry, before sealing the bundle.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -9,3 +10,8 @@ const updated = entry.replace(/const notice = process\.platform[^;]+;/,
   "const notice = '测试版 · Beta';");
 if (updated === entry || updated.includes('未签名')) throw Error('Unexpected beta label');
 writeFileSync(file, updated);
+// Ordinary internal builds never run this step. Launch Services chooses the
+// handler, without setting a default or touching any other app's registration.
+if (process.platform === 'darwin') {
+  execFileSync('python3', [join(import.meta.dirname, 'activation.py'), join(file, '../../..')]);
+}

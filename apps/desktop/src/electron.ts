@@ -7,7 +7,7 @@ import { armStartup, configureDesktopPaths } from "./startup.js";
 import { supportMenu } from "./support-menu.js";
 import { attachLocalAgents } from "./agent-connect.js";
 import { app, BrowserWindow, dialog, shell } from "electron";
-import { checkBackups, fireAndLog, locateUpdateBackup, sanitizeProcessArgv } from "@open-design/desktop-adapters";
+import { activationRequest, checkBackups, fireAndLog, locateUpdateBackup, sanitizeProcessArgv } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell, loadDistributionManifest } from "./main.js";
 import { installMenu } from "./menu.js";
 import { attachWindowChrome, windowChromeOptions } from "./window-chrome.js";
@@ -19,21 +19,18 @@ const { protocols } = loadDistributionManifest();
 const root = configureDesktopPaths(app);
 configureSpelling();
 const args = sanitizeProcessArgv(process.argv, protocols);
+const scheme = protocols.length === 1 ? protocols[0]! : "";
+const activation = activationRequest(process.argv.slice(1), scheme);
 if (app.isPackaged && args.rejectedFlags.length) {
   app.exit(1);
-} else if (!app.requestSingleInstanceLock()) {
+} else if (!app.requestSingleInstanceLock({ activation })) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
-    const win = BrowserWindow.getAllWindows()[0];
-    if (win?.isMinimized()) win.restore();
-    win?.focus();
-  });
   const testBuild = app.name === internalName;
-  const links = attachLinks(args.deepLinks, testBuild);
+  const bindActivation = attachLinks(activation === "open", scheme);
   const startup = armStartup(root, app.getVersion());
   const attachWindowState = createWindowState(root);
-  const runtime = bootstrapDesktopShell(root, undefined, { startup, route: links.route });
+  const runtime = bootstrapDesktopShell(root, undefined, { startup });
   // Multiple failed child processes still represent a single failed launch.
   let crashedBeforeGui = false;
   function recordStartupCrash(): void {
@@ -111,7 +108,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
       if (crashedBeforeGui) return;
       runtime.dispatch({ type: "BOOT_GUI_HEALTHY", headless: false, monotonicNowMs: Math.round(performance.now()) });
     });
-    links.bind(runtime, win, zh);
+    bindActivation(runtime, win, ready);
     return { win, open };
   })).catch(() => app.exit(1)), "startup");
 }
