@@ -1,5 +1,6 @@
 import { app, dialog, type BrowserWindow } from "electron";
 import {
+  installBudgetMs, requireUpdateTime, UpdateExpiredError,
   checkUpdateLocation, cleanUpdateStaging, checkReleaseTime, prepareUpdate, selectUpdateTarget, stageUpdate, UpdateLocationError,
   type UpdateSource, type UpdateTarget,
 } from "@open-design/desktop-adapters";
@@ -8,6 +9,7 @@ import { appId } from "./next-identity.js";
 import { packagedSource } from "./update-source.js";
 import { checkUpdateV2, stageUpdateV2, UpdateStateError, type ClientSource } from "@open-design/desktop-adapters";
 import { readUpdate, UpdateTransportError } from "./update-network.js";
+import { quitBudgetMs, type Recheck } from "./update-restart.js";
 import { scheduleUpdates } from "./update-schedule.js";
 
 type Staged = NonNullable<Awaited<ReturnType<typeof stageUpdate>>>;
@@ -51,7 +53,7 @@ export async function confirmRevealBackup(
 
 export function attachUpdater(
   win: BrowserWindow, runtime: DesktopShellRuntime,
-  quit: (install: () => Promise<void>) => Promise<boolean>,
+  quit: (install: () => Promise<void>, recheck?: Recheck) => Promise<boolean>,
 ): void {
   const target = updateTarget();
   if (!target) return;
@@ -68,7 +70,7 @@ export function attachUpdater(
 
 export async function checkForUpdate(
   win: BrowserWindow, runtime: DesktopShellRuntime,
-  quit: (install: () => Promise<void>) => Promise<boolean>,
+  quit: (install: () => Promise<void>, recheck?: Recheck) => Promise<boolean>,
   feed: UpdateSource | ClientSource, target: UpdateTarget, prepareInstall: typeof prepareUpdate, manual = false,
   preflight: typeof checkUpdateLocation = checkUpdateLocation,
 ): Promise<void> {
@@ -138,18 +140,40 @@ export async function checkForUpdate(
       buttons: zh ? ["稍后", "重启并更新"] : ["Later", "Restart and update"],
     });
     if (choice.response !== 1 || !available()) return;
-    await prepared.recheck?.();
-    if (!available()) return;
     const { item } = staged;
+    const candidate = prepared;
     if (client) {
       manual = true;
-      const fresh = await checkUpdateV2(client, abort.signal, item);
-      if (!fresh || !available()) return await notice("更新已暂停，请重新检查。", "Update paused. Check again.");
-      checkReleaseTime(fresh);
+      let expires = item.notAfterMs;
+      const stillFresh = (reserve = 0) => {
+        requireUpdateTime(expires, reserve);
+        checkReleaseTime(item);
+        if (runtime.policy.primaryRootRevoked || runtime.policy.disableAutoUpdates ||
+            runtime.policy.revokedShellVersions.includes(item.version)) throw Error("Update withdrawn");
+      };
+      installed = await quit(async () => {
+        stillFresh();
+        await candidate.install(expires);
+      }, async signal => {
+        const deadline = AbortSignal.any([signal, abort.signal]);
+        const fresh = await checkUpdateV2(client, deadline, item);
+        if (!fresh) throw Error("Update withdrawn");
+        expires = Math.min(expires, fresh.notAfterMs);
+        await candidate.recheck?.(deadline);
+        deadline.throwIfAborted();
+        return () => stillFresh(quitBudgetMs + installBudgetMs);
+      });
+    } else {
+      await candidate.recheck?.();
+      if (!available()) return;
+      checkReleaseTime(item);
+      installed = await quit(candidate.install);
     }
-    checkReleaseTime(item);
-    installed = await quit(prepared.install);
   } catch (error) {
+    if (error instanceof UpdateExpiredError) {
+      return await notice("更新有效期不足，未安装。请稍后重新检查。",
+        "Too little time remains to install this update. Check again later.").catch(() => {});
+    }
     if (error instanceof UpdateStateError) {
       return await notice("无法读取或保存更新记录。请检查本地存储并联系支持。",
         "Cannot read or save update history. Check local storage and contact support.").catch(() => {});

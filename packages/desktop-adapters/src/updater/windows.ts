@@ -2,6 +2,7 @@ import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { installDeadline } from "./expiry.js";
 import type { UpdateRelease } from "./feed.js";
 
 // beta.nsi uses a fixed per-user root and refuses non-empty destinations.
@@ -64,10 +65,16 @@ try {
   $parent = Get-Process -Id ([int]$env:OD_PARENT) -ErrorAction SilentlyContinue
   if ($parent -and !$parent.WaitForExit(30000)) { throw 'Application still running' }
   $publisher = CheckInstaller
-  if ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() -ge [long]$env:OD_EXPIRY) { throw 'Expired update' }
+  function CheckExpiry {
+    if ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() -ge [long]$env:OD_EXPIRY) { throw 'Expired update' }
+  }
+  if (!$env:OD_RECHECKED) { CheckExpiry }
+  $expired = $false
   try {
+    if ($env:OD_RECHECKED) { CheckExpiry }
     MoveDirectory $root $backup
     $moved = $true
+    if ($env:OD_RECHECKED) { CheckExpiry }
     $child = Start-Process -FilePath $env:OD_SETUP -ArgumentList '/S' -Wait -PassThru
     if ($child.ExitCode -ne 0) { throw 'Install failed' }
     CheckVersion $env:OD_VERSION
@@ -80,6 +87,7 @@ try {
       if ($reader.ReadUInt32() -ne 17744 -or $reader.ReadUInt16() -ne 34404) { throw 'Not x64' }
     } finally { $stream.Dispose() }
   } catch {
+    $expired = $_.Exception.Message -eq 'Expired update'
     if ($moved) {
       if ([IO.Directory]::Exists($root)) { MoveDirectory $root ($backup + '.incomplete') }
       MoveDirectory $backup $root
@@ -88,6 +96,13 @@ try {
     if ((Publisher $exe) -cne $publisher) { throw 'Invalid restored app' }
   }
   Start-Process -FilePath $exe -WorkingDirectory $root
+  if ($expired) {
+    Add-Type -AssemblyName System.Windows.Forms
+    $message = if ([Globalization.CultureInfo]::CurrentUICulture.Name -like 'zh*') {
+      '更新已过期，未安装。已重新打开当前版本。'
+    } else { 'The update expired and was not installed. Reopened the current version.' }
+    [System.Windows.Forms.MessageBox]::Show($message, 'OpenDesign')
+  }
 } finally {
   CheckPath $stage
   CheckPath $env:OD_SETUP
@@ -96,7 +111,7 @@ try {
 }
 `;
 
-export async function prepareWindowsUpdate(file: string, item: UpdateRelease, current: string, signal?: AbortSignal): Promise<() => Promise<void>> {
+export async function prepareWindowsUpdate(file: string, item: UpdateRelease, current: string, signal?: AbortSignal): Promise<(expires?: number) => Promise<void>> {
   if (item.platform !== "win32" || item.arch !== "x64" || !process.env.SystemRoot) throw Error("Unsupported install");
   const shell = join(process.env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe");
   const args = ["-NoProfile", "-NonInteractive", "-Command"];
@@ -108,9 +123,11 @@ export async function prepareWindowsUpdate(file: string, item: UpdateRelease, cu
     OD_PARENT: String(process.pid), OD_VERSION: item.version, OD_CURRENT_VERSION: current, OD_EXPIRY: String(item.notAfterMs),
   };
   await promisify(execFile)(shell, [...args, verify + "CheckInstaller"], { env, signal, windowsHide: true, timeout: 60000 });
-  return async () => {
+  return async expires => {
+    const deadline = installDeadline(item.notAfterMs, expires);
     const helper = spawn(shell, [...args, verify + install], {
-      env, cwd: process.env.SystemRoot, windowsHide: true, detached: true, stdio: "ignore",
+      env: expires === undefined ? env : { ...env, OD_EXPIRY: String(deadline), OD_RECHECKED: "1" },
+      cwd: process.env.SystemRoot, windowsHide: true, detached: true, stdio: "ignore",
     });
     await once(helper, "spawn");
     helper.unref();

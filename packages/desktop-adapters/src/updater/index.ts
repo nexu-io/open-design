@@ -27,7 +27,7 @@ export async function prepareUpdate(
   staged: NonNullable<Awaited<ReturnType<typeof stageUpdate>>>, target: UpdateTarget,
   host: { dataRoot: string; downloads(): string; team: string; identifier: string; execPath: string; relaunch(execPath: string): void },
   signal: AbortSignal,
-): Promise<{ recheck?(): Promise<void>; install(): Promise<void>; discard(): Promise<void> }> {
+): Promise<{ recheck?(deadline?: AbortSignal): Promise<void>; install(expires?: number): Promise<void>; discard(): Promise<void> }> {
   if (target.platform !== staged.item.platform || target.arch !== staged.item.arch) throw Error("Wrong update target");
   if (target.platform === "darwin") {
     const mac = await prepareMacUpdate(staged.file, staged.item, resolve(host.execPath, "../../.."),
@@ -35,11 +35,16 @@ export async function prepareUpdate(
     await staged.dispose().catch(() => {});
     return {
       discard: mac.discard, recheck: mac.recheck,
-      async install() { await mac.install(); host.relaunch(host.execPath); },
+      async install(expires) { await mac.install(expires); host.relaunch(host.execPath); },
     };
   }
   const install = await prepareWindowsUpdate(staged.file, staged.item, target.version, signal);
-  return { install, discard: staged.dispose };
+  return {
+    install, discard: staged.dispose,
+    async recheck(deadline) {
+      if (deadline) await prepareWindowsUpdate(staged.file, staged.item, target.version, deadline);
+    },
+  };
 }
 
 /**

@@ -88,6 +88,7 @@ export type { UpdateRelease, UpdateSource, UpdateTarget } from "./updater/feed.j
 export * from "./updater/feed-v2.js";
 export * from "./updater/client-v2.js";
 export { locateUpdateBackup, prepareMacUpdate, UpdateLocationError } from "./updater/mac.js";
+export { installBudgetMs, requireTime as requireUpdateTime, UpdateExpiredError } from "./updater/expiry.js";
 export { prepareWindowsUpdate } from "./updater/windows.js";
 
 export { endpoint, findAgent, invocation, runAgent } from "./os-security/agent-cli.js";

@@ -1,0 +1,221 @@
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import { registerHooks } from "node:module";
+import { mkdtempSync, rmSync, realpathSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { it } from "node:test";
+import { generateKeyPairSync, createHash } from "node:crypto";
+import { signUpdateFeedV2, updateRoot } from "@open-design/desktop-adapters";
+import { bootstrapDesktopShell } from "../dist/main.js";
+
+const native = "data:text/javascript," + encodeURIComponent(`
+  import { EventEmitter } from "node:events";
+  export const app = Object.assign(new EventEmitter(), { getLocale: () => "en", quit() {} });
+  export const dialog = { showMessageBox: async () => ({ response: 1 }) };
+  export const powerMonitor = new EventEmitter(), session = { fromPartition: () => ({}) }, net = {};
+`);
+const hooks = registerHooks({
+  resolve(name, context, next) {
+    return name === "electron" ? { url: native, shortCircuit: true } : next(name, context);
+  },
+});
+const { app, dialog, net } = await import(native);
+const { attachQuit, requestRestart } = await import("../dist/quit.js");
+const { checkForUpdate } = await import("../dist/updater.js");
+const { prepareRestart, registerEditor, updateLocked } = await import("../dist/update-restart.js");
+hooks.deregister();
+
+function fixture(t) {
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "restart-v2-")));
+  const runtime = bootstrapDesktopShell(root);
+  const log = [];
+  const windows = [];
+  const dispatch = runtime.dispatch;
+  runtime.dispatch = input => {
+    if (input.type === "QUIT_REQUESTED") log.push("timer:" + input.reason);
+    return dispatch(input);
+  };
+  const checkpoint = runtime.shellStore.checkpointWal.bind(runtime.shellStore);
+  runtime.shellStore.checkpointWal = budget => { log.push("wal"); return checkpoint(budget); };
+  function window(id) {
+    const view = Object.assign(new EventEmitter(), {
+      id, revision: 0, unsent: false, isLoadingMainFrame: () => false, isCrashed: () => false,
+      isDestroyed: () => win.destroyed, getURL: () => "https://example.invalid/",
+      session: {
+        protocol: { handle() {}, unhandle() {} }, flushStorageData() { log.push("storage:" + id); },
+        cookies: { async flushStore() { log.push("cookies:" + id); } },
+      },
+      async executeJavaScriptInIsolatedWorld(world, [{ code }]) {
+        if (world === 999) return code.includes("editRevision") ? view.revision : view.unsent;
+        return true;
+      },
+      async loadURL() {},
+    });
+    view.mainFrame = {};
+    view.mainFrame.framesInSubtree = [view.mainFrame];
+    const win = Object.assign(new EventEmitter(), {
+      enabled: true, destroyed: false, webContents: view,
+      isDestroyed: () => win.destroyed, isEnabled: () => win.enabled,
+      setEnabled(enabled) { win.enabled = enabled; log.push((enabled ? "unlock:" : "lock:") + id); },
+      destroy() { win.destroyed = true; log.push("destroy:" + id); win.emit("closed"); },
+    });
+    windows.push(win);
+    return win;
+  }
+  const win = window(1);
+  t.after(() => {
+    for (const w of windows) if (!w.isDestroyed()) w.destroy();
+    app.removeAllListeners();
+    runtime.appScope.dispose();
+    rmSync(root, { force: true, recursive: true });
+  });
+  return { log, runtime, win, window };
+}
+
+it("locks all editors, checkpoints before the final fetch, then samples idle before starting quit", async t => {
+  const { log, win, runtime, window } = fixture(t);
+  const second = window(2);
+  const downloads = { directCount: 0, children: new Set(), disposeFeedback() {} };
+  const quit = attachQuit(win, runtime, downloads);
+  attachQuit(second, runtime, { ...downloads });
+  const result = await quit(async () => {
+    assert.ok(win.destroyed && second.destroyed);
+    assert.equal(runtime.getState().quit.phase, "Terminated");
+    log.push("installed");
+  }, async signal => {
+    assert.ok(updateLocked(runtime));
+    assert.equal(signal.aborted, false);
+    assert.equal(win.enabled || second.enabled, false);
+    assert.equal(runtime.getState().quit.phase, "Idle");
+    requestRestart(win);
+    let prevented = false;
+    win.emit("close", { preventDefault() { prevented = true; } });
+    assert.ok(prevented);
+    log.push("network");
+    return () => log.push("fresh");
+  });
+  assert.equal(result, true);
+  assert.deepEqual(log.slice(0, 9), ["lock:1", "lock:2", "storage:1", "cookies:1", "storage:2", "cookies:2",
+    "wal", "network", "fresh"]);
+  assert.ok(log.indexOf("timer:auto-update") > log.indexOf("fresh"));
+  assert.ok(log.indexOf("timer:auto-update") < log.indexOf("destroy:1"));
+  assert.equal(log.at(-1), "installed");
+});
+
+it("never starts quit on unsent text, save failure, switching, new work, expiry or changed revision", async t => {
+  for (const mode of ["unsent", "cookies", "wal", "busy", "switch", "revision", "expired", "offline", "navigation"]) {
+    const { win, runtime, log } = fixture(t);
+    const downloads = { directCount: 0, children: new Set(), disposeFeedback: assert.fail };
+    const quit = attachQuit(win, runtime, downloads, { switching: () => mode === "switch" });
+    const view = win.webContents;
+    if (mode === "unsent") view.unsent = true;
+    if (mode === "cookies") view.session.cookies.flushStore = async () => { throw Error(mode); };
+    if (mode === "wal") runtime.shellStore.checkpointWal = () => ({ busy: 1 });
+    const pending = quit(assert.fail, async () => {
+      log.push("network");
+      if (mode === "revision") view.revision++;
+      if (mode === "busy") downloads.directCount++;
+      if (mode === "navigation") view.emit("did-navigate");
+      if (mode === "offline") throw Error(mode);
+      return () => { if (mode === "expired") throw Error(mode); };
+    });
+    if (["cookies", "expired", "offline"].includes(mode)) await assert.rejects(pending, new RegExp(mode));
+    else assert.equal(await pending, false, mode);
+    assert.equal(log.includes("network"), !["unsent", "cookies", "wal", "switch"].includes(mode), mode);
+    assert.equal(runtime.getState().quit.phase, "Idle");
+    assert.equal(updateLocked(runtime), false);
+    assert.ok(!win.destroyed && win.enabled);
+    assert.ok(!log.some(s => s.startsWith("timer:")));
+  }
+});
+
+it("unlocks on timeout even if a provider ignores cancellation and settles late", async t => {
+  const { win, runtime } = fixture(t);
+  registerEditor(runtime, { win, switching: () => false, idle: () => true });
+  const pending = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  const result = prepareRestart(runtime, win, signal => { started.resolve(signal); return pending.promise; }, assert.fail, 150);
+  const signal = await started.promise;
+  assert.equal(await result, false);
+  assert.ok(win.enabled && signal.aborted && !updateLocked(runtime));
+  pending.resolve(assert.fail);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(runtime.getState().quit.phase, "Idle");
+});
+
+for (const mode of ["withdrawn", "short", "boundary", "shorter", "longer", "during quit"]) {
+  it("rechecks a staged Chromium download before restart: " + mode, t => checkRestart(t, mode));
+}
+
+async function checkRestart(t, mode) {
+  const { runtime, log, win, window } = fixture(t);
+  const second = window(2);
+  const start = Date.now();
+  let now = start;
+  t.mock.method(Date, "now", () => now);
+  const original = start + 3600000;
+  const refreshed = start + (mode === "short" ? 1 : mode === "boundary" ? 669000 :
+    mode === "longer" ? 7200000 : 1800000);
+  const installed = [], notices = [], launches = [];
+  const stopped = Promise.withResolvers();
+  t.mock.method(app, "quit", () => stopped.resolve());
+  app.relaunch = options => launches.push(options);
+  dialog.showErrorBox = (_, text) => notices.push(text);
+  win.once("closed", () => { if (mode === "during quit") now = refreshed; });
+  const pair = generateKeyPairSync("ed25519");
+  const source = { channel: "test", url: updateRoot("test"), publicKeyPem: pair.publicKey.export({ type: "spki", format: "pem" }) };
+  const target = { platform: "darwin", arch: process.arch, version: "1.0.0-beta.3" };
+  const version = "1.0.0-beta.4", bytes = Buffer.of(1, 2);
+  const item = { arch: process.arch, version, filename: "OpenDesign-" + version + "-darwin-" + process.arch + ".zip",
+    size: 2, sha256: createHash("sha256").update(bytes).digest("hex") };
+  let count = 0, discarded = false;
+  net.request = ({ url }) => {
+    const request = Object.assign(new EventEmitter(), {
+      abort() {},
+      end() {
+        const response = Object.assign(new EventEmitter(), { statusCode: 200 });
+        request.emit("response", response);
+        if (url.endsWith(".json")) {
+          const revoked = ++count === 2 && mode === "withdrawn";
+          if (revoked) assert.ok(!win.enabled && log.includes("wal"));
+          response.emit("data", signUpdateFeedV2({
+            channel: "test", schema: 2, sequence: count, product: "opendesign-next-test",
+            notBeforeMs: Date.now() - 5000, notAfterMs: count === 1 ? original : refreshed,
+            darwin: { paused: revoked, percentage: revoked ? 0 : 100, revoked: revoked ? [version] : [], minVersion: null, targets: [item] },
+            win32: { paused: false, percentage: 0, revoked: [], minVersion: null, targets: [] },
+          }, pair.privateKey.export({ type: "pkcs8", format: "pem" })));
+        } else response.emit("data", bytes);
+        response.emit("end");
+      },
+    });
+    return request;
+  };
+  const downloads = { directCount: 0, children: new Set(), disposeFeedback() {} };
+  const quit = attachQuit(win, runtime, downloads);
+  attachQuit(second, runtime, { ...downloads });
+  dialog.showMessageBox = async () => ({ response: 1 });
+  await checkForUpdate(win, runtime, quit, source, target, async staged => ({
+    async install(expiry) { installed.push(expiry); await staged.dispose(); },
+    async discard() { discarded = true; await staged.dispose(); },
+  }), false, async () => {});
+  assert.equal(count, 2);
+  if (["short", "boundary", "withdrawn"].includes(mode)) {
+    assert.ok(discarded && win.enabled && !win.destroyed && second.enabled && !second.destroyed);
+    assert.equal(runtime.getState().quit.phase, "Idle");
+    assert.ok(!updateLocked(runtime));
+    assert.deepEqual(installed, []);
+    return;
+  }
+  await stopped.promise;
+  assert.ok(win.destroyed && second.destroyed);
+  if (mode === "during quit") {
+    assert.ok(discarded);
+    assert.deepEqual(installed, []);
+    assert.deepEqual(launches, [{ args: [] }]);
+    assert.match(notices[0], /not installed/);
+  } else {
+    assert.deepEqual(installed, [Math.min(original, refreshed)]);
+    assert.deepEqual(launches, []);
+  }
+}

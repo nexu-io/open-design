@@ -1,10 +1,11 @@
 import { canRestartForUpdate } from "@open-design/desktop-core";
 import { connectingAgent } from "./agent-connect.js";
 import { drainUpdates } from "./updater.js";
+import { cancelUpdateRestart, prepareRestart, quitBudgetMs, registerEditor, updateLocked, type Recheck } from "./update-restart.js";
 import { guardClose } from "./close.js";
 import { completeStage, flushDeadline, flushStore } from "./shutdown.js";
 import { app, dialog, powerMonitor, type BrowserWindow, type UtilityProcess } from "electron";
-import { drainAgentChanges, hasAgentChanges, stopAgentCleanup, fireAndLog } from "@open-design/desktop-adapters";
+import { UpdateExpiredError, drainAgentChanges, hasAgentChanges, stopAgentCleanup, fireAndLog } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
 import type { Downloads } from "./downloads.js";
 
@@ -59,13 +60,14 @@ export function requestRestart(win: BrowserWindow): void {
 
 export function attachQuit(
   win: BrowserWindow, runtime: DesktopShellRuntime, downloads: Downloads,
-  login?: { settle(): Promise<void>; resume(): void },
-): (install: () => Promise<void>) => Promise<boolean> {
+  login?: { switching?(): boolean; settle(): Promise<void>; resume(): void },
+): (install: () => Promise<void>, recheck?: Recheck) => Promise<boolean> {
   const view = win.webContents;
   const profile = view.session;
   const { dispatch, getState } = runtime;
   const expedite = new AbortController();
   let closing = false;
+  let prevalidated = false;
   let fast = false;
   let deadline: NodeJS.Timeout | undefined;
   let expires = Infinity;
@@ -99,7 +101,7 @@ export function attachQuit(
     login?.resume();
   }
   function canRequest(): boolean {
-    return !closing && !intent && !win.isDestroyed() && getState().quit.phase === "Idle";
+    return !updateLocked(runtime) && !closing && !intent && !win.isDestroyed() && getState().quit.phase === "Idle";
   }
   restartRequests.set(win, () => {
     if (!canRequest()) return;
@@ -123,17 +125,21 @@ export function attachQuit(
     catch { /* A failed notice must still veto the close. */ }
     return false;
   }
+  registerEditor(runtime, {
+    win, switching: () => closing || !!intent || !!login?.switching?.(), idle: idleForUpdate,
+    retire() { downloads.closing = true; downloads.disposeFeedback(); win.destroy(); },
+  });
   guardClose(win, runtime, until => { flushUntil = until; begin(false); }, resume, {
-    requested: () => typeof intent === "object", idle: idleForUpdate,
+    locked: () => updateLocked(runtime), requested: () => typeof intent === "object", idle: idleForUpdate,
   });
 
   function begin(system: boolean, discard = false): void {
     if (getState().quit.phase === "Terminated") return;
     if (system && fast) return;
-    if (system) clearIntent();
+    if (system) { cancelUpdateRestart(runtime); clearIntent(); }
     if (system || !closing) {
       fast = system;
-      expires = Math.min(expires, now() + (fast ? 3000 : 9000));
+      expires = Math.min(expires, now() + (fast ? 3000 : quitBudgetMs));
       clearTimeout(deadline);
       deadline = setTimeout(() => app.exit(1), Math.max(0, expires - now()));
       if (closing) {
@@ -192,14 +198,14 @@ export function attachQuit(
   async function shutdown(discard: boolean): Promise<void> {
     if (fast || getState().quit.phase === "Idle") {
       const started = now();
-      const effects = dispatch({ type: "QUIT_REQUESTED", reason: fast ? "os-session-end" : "user-quit", webContentsIds: [], monotonicNowMs: started });
+      const effects = dispatch({ type: "QUIT_REQUESTED", reason: fast ? "os-session-end" : prevalidated ? "auto-update" : "user-quit", webContentsIds: [], monotonicNowMs: started });
       flushUntil = flushDeadline(effects, started);
     }
     const { attempt } = getState().quit;
     let ok = true;
     const interactive = !fast && !view.isDestroyed();
     if (interactive) win.setEnabled(false);
-    if (!discard) {
+    if (!discard && !prevalidated) {
       if (login && !await within(login.settle(), flushUntil - now())) ok = false;
       try { profile.flushStorageData(); } catch { ok = false; }
       if (flushStore(runtime, Math.min(flushUntil, expires - 150)) !== "complete") ok = false;
@@ -225,7 +231,7 @@ export function attachQuit(
       .some(effect => effect.type === "QUIT_AND_INSTALL" && effect.installUpdate && effect.attempt === attempt);
     runtime.appScope.dispose("shell_shutdown");
     const terminated = getState().quit.phase === "Terminated";
-    let installFailed = false;
+    let installFailed = false, expired = false;
     const restart = intent === "restart" && !install && interactive && !discard;
     if (ok && terminated && !fast && install && typeof intent === "object") {
       const update = intent;
@@ -235,7 +241,8 @@ export function attachQuit(
         await update.install();
         update.finish(true);
         intent = undefined;
-      } catch {
+      } catch (error) {
+        expired = error instanceof UpdateExpiredError;
         clearIntent();
         installFailed = true;
       }
@@ -247,15 +254,29 @@ export function attachQuit(
     if (!ok || !terminated) app.exit(1);
     else if (fast) app.exit(0);
     else {
-      if (installFailed) dialog.showErrorBox("OpenDesign", app.getLocale().startsWith("zh") ?
+      if (expired) {
+        app.relaunch({ args: [] });
+        dialog.showErrorBox("OpenDesign", app.getLocale().startsWith("zh") ?
+          "更新已过期，未安装。将重新打开当前版本。" : "The update expired and was not installed. Reopening the current version.");
+      } else if (installFailed) dialog.showErrorBox("OpenDesign", app.getLocale().startsWith("zh") ?
         "更新失败，请重新打开应用。" : "Update failed. Please reopen the app.");
       else if (restart) app.relaunch(app.isPackaged ? { args: [] } : {});
       app.quit();
     }
   }
 
-  return install => new Promise(resolve => {
-    if (!canRequest() || !idleForUpdate()) return resolve(false);
+  return (install, recheck) => new Promise((resolve, reject) => {
+    if (!canRequest()) return resolve(false);
+    if (recheck) {
+      void prepareRestart(runtime, win, recheck, others => {
+        intent = { install, finish: resolve };
+        prevalidated = true;
+        for (const editor of others) editor.retire();
+        begin(false);
+      }).then(started => { if (!started) resolve(false); }, reject);
+      return;
+    }
+    if (!idleForUpdate()) return resolve(false);
     intent = { install, finish: resolve };
     try { win.close(); } catch { resume(); }
   });

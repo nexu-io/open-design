@@ -26,7 +26,7 @@ const registered = new WeakSet<Electron.WebContents>();
 const probing = new WeakMap<Electron.WebContents, { url: string; loading: Promise<void> }>();
 type Decision = "cancel" | "allow" | "discard";
 
-export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000, signal?: AbortSignal): Promise<Decision> {
+export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000, signal?: AbortSignal, updating = false): Promise<Decision> {
   const view = win.webContents;
   return new Promise(resolve => {
     let settled = false;
@@ -59,6 +59,16 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
       if (settled || win.isDestroyed()) return;
       clearTimeout(timer);
       view.off("render-process-gone", confirmClose);
+      if (updating) {
+        const zh = app.getLocale().startsWith("zh");
+        cancel();
+        void dialog.showMessageBox(win, {
+          message: zh ? "更新已暂停。请先保存未发送的内容或更改，再检查更新。" :
+            "Update paused. Save any unsent text or changes before checking again.",
+          buttons: [zh ? "继续编辑" : "Keep editing"],
+        }).catch(() => {});
+        return;
+      }
       const zh = app.getLocale().startsWith("zh");
       let choice: number;
       try {
@@ -116,7 +126,7 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
 
 export function guardClose(
   win: BrowserWindow, runtime: DesktopShellRuntime, onConsent: (until: number) => void, onCancel?: () => void,
-  update?: { requested(): boolean; idle(): boolean },
+  update?: { locked(): boolean; requested(): boolean; idle(): boolean },
 ): void {
   const view = win.webContents;
   trackEdits(view);
@@ -125,7 +135,7 @@ export function guardClose(
   function request(event: Electron.Event): void {
     if (win.isDestroyed() || runtime.getState().quit.phase === "Terminated") return;
     event.preventDefault();
-    if (pending || runtime.getState().quit.phase !== "Idle") return;
+    if (pending || update?.locked() || runtime.getState().quit.phase !== "Idle") return;
     const reason = update?.requested() ? "auto-update" : "user-quit";
     const effects = runtime.dispatch({
       type: "QUIT_REQUESTED", reason, webContentsIds: [webContentsId], monotonicNowMs: now(),

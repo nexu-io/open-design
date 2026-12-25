@@ -3,8 +3,10 @@
 // before first paint in the sandbox's isolated world. Retain no text and never
 // mark page nodes.
 const edited = new WeakSet<Element>();
+let revision = 0;
 
 function rememberEdit(event: Event): void {
+  revision++;
   if (!event.isTrusted || !(event.target instanceof Node)) return;
   const target = event.target instanceof Element ? event.target : event.target.parentElement;
   if (!target) return;
@@ -57,4 +59,4 @@ function hasUnsent(doc: Document): boolean {
   return false;
 }
 
-Object.assign(window, { hasUnsent: () => hasUnsent(document) });
+Object.assign(window, { editRevision: () => revision, hasUnsent: () => hasUnsent(document) });

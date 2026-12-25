@@ -29,6 +29,8 @@ it("verifies Mac location, notarization, extraction cancellation and exchange re
   let origin = "";
   const record = join(root, "update-recovery.json");
   let exchange: "before" | "after" = "before", calls = 0;
+  let onSignature = () => {};
+  let helperDeadline = 0;
   const output = "fixture (" + team + "): accepted\nsource=Notarized Developer ID\n";
   const fake = async (tool: string, args: string[], options: { signal: AbortSignal }) => {
     if (options.signal) assert.equal(options.signal, controller.signal);
@@ -38,6 +40,11 @@ it("verifies Mac location, notarization, extraction cancellation and exchange re
       (diskImage ? "<dict><key>dev-entry</key><string>/dev/disk8s1</string></dict>" : "") + "</array>" };
     const bundle = args.at(-1)!;
     if (tool === "/usr/bin/osascript") {
+      if (helperDeadline) {
+        assert.equal(args.at(-1), String(helperDeadline));
+        assert.match(args[3], /Date.now.*argv\[2\].*expired[\s\S]*renamex_np/);
+        return { stdout: "expired\n" };
+      }
       calls++;
       const saved = JSON.parse(await readFile(record, "utf8"));
       assert.equal(saved.data.previous, "1.0.0-beta.1");
@@ -57,6 +64,7 @@ it("verifies Mac location, notarization, extraction cancellation and exchange re
         '=anchor apple generic and identifier "' + id + '" and certificate leaf[subject.OU] = "' + team + '"', bundle]);
     } else if (tool === "/usr/sbin/spctl") {
       assert.deepEqual(args, ["--assess", "--type", "execute", "-vv", bundle]);
+      onSignature();
       return { stderr: output + origin };
     } else {
       assert.equal(tool, "/usr/bin/ditto");
@@ -144,6 +152,19 @@ it("verifies Mac location, notarization, extraction cancellation and exchange re
     const reopened = HardenedSqliteStore.open(database);
     try { assert.deepEqual(reopened.getDraft("a"), draft); } finally { reopened.close(); }
   };
+  await t.test("a shorter recheck window expires during signature verification", async test => {
+    const staged = await prepare();
+    const start = Date.now();
+    let now = start;
+    test.mock.method(Date, "now", () => now);
+    onSignature = () => { now = start + 1000; };
+    await assert.rejects(staged.install(start + 1000), /Update expired/);
+    onSignature = () => {};
+    assert.equal(calls, 0);
+    assert.equal(await version(app), "1.0.0-beta.1");
+    assertDraft();
+    await staged.discard();
+  });
   await t.test("the recovery write must succeed before invoking the helper", async () => {
     assert.equal(await locate(), undefined);
     await mkdir(record);
@@ -154,6 +175,16 @@ it("verifies Mac location, notarization, extraction cancellation and exchange re
     assertDraft();
     await failed.discard();
     await rename(record, record + ".blocked");
+  });
+  await t.test("the swap helper receives the shorter deadline and can refuse the exchange", async () => {
+    const staged = await prepare();
+    helperDeadline = Date.now() + 30000;
+    await assert.rejects(staged.install(helperDeadline), /Update expired/);
+    helperDeadline = 0;
+    assert.equal(calls, 0);
+    assert.equal(await version(app), "1.0.0-beta.1");
+    assertDraft();
+    await staged.discard();
   });
   await t.test("interruption before exchange leaves the new app hidden, never offered for recovery", async () => {
     const before = await prepare();

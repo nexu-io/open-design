@@ -5,6 +5,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { canUpdateInPlace } from "@open-design/desktop-core";
 import { loadRecovery, saveRecovery } from "./recovery.js";
+import { installDeadline, requireTime, UpdateExpiredError } from "./expiry.js";
 import { checkReleaseTime, type UpdateRelease } from "./feed.js";
 
 const run = promisify(execFile);
@@ -40,6 +41,7 @@ async function verifyBundle(path: string, version: string, arch: string, team: s
 const exchange = `
 ObjC.bindFunction('renamex_np', ['int', ['char *', 'char *', 'unsigned int']])
 function run(argv) {
+  if (argv.length > 2 && !(Date.now() < Number(argv[2]))) return 'expired'
   if ($.renamex_np(argv[0], argv[1], 2) !== 0) throw Error('Exchange failed')
 }`;
 
@@ -113,7 +115,7 @@ export async function checkMacLocation(
 export async function prepareMacUpdate(
   file: string, item: UpdateRelease, installed: string, current: string, team: string, identifier: string,
   dataRoot: string, signal?: AbortSignal, downloads: string = join(homedir(), "Downloads"),
-): Promise<{ recheck(): Promise<void>; install(): Promise<void>; discard(): Promise<void> }> {
+): Promise<{ recheck(deadline?: AbortSignal): Promise<void>; install(expires?: number): Promise<void>; discard(): Promise<void> }> {
   if (item.platform !== "darwin") throw Error("Unsupported install");
   signal?.throwIfAborted();
   const parent = dirname(installed);
@@ -153,27 +155,37 @@ export async function prepareMacUpdate(
     signal?.throwIfAborted();
     return {
       discard,
-      async recheck() {
-        await checkMacLocation(installed, downloads, signal);
+      async recheck(deadline) {
+        await checkMacLocation(installed, downloads, deadline ?? signal);
+        if (deadline) {
+          await verifyBundle(installed, current, item.arch, team, identifier, deadline);
+          await verifyBundle(candidate, item.version, item.arch, team, identifier, deadline);
+        }
         await checkIdentities();
       },
-      async install() {
+      async install(expires) {
+        const deadline = installDeadline(item.notAfterMs, expires);
         await checkMacLocation(installed, downloads);
         await checkIdentities();
         await verifyBundle(installed, current, item.arch, team, identifier);
         await verifyBundle(candidate, item.version, item.arch, team, identifier);
         await checkIdentities();
+        if (expires !== undefined) requireTime(deadline);
         checkReleaseTime(item);
         await saveRecovery(dataRoot, {
           previous: current, next: item.version, folder: basename(folder),
           previousInode: original.ino.toString(), nextInode: next.ino.toString(),
         });
         await checkIdentities();
+        if (expires !== undefined) requireTime(deadline);
         checkReleaseTime(item);
         // If the helper dies after the syscall, the folder contains the old app.
         retain = true;
         try {
-          await run("/usr/bin/osascript", ["-l", "JavaScript", "-e", exchange, installed, candidate], options);
+          const args = ["-l", "JavaScript", "-e", exchange, installed, candidate];
+          if (expires !== undefined) args.push(String(deadline));
+          const result = await run("/usr/bin/osascript", args, options);
+          if (result.stdout.trim() === "expired") throw new UpdateExpiredError();
           await checkDirectory(installed, next);
           await checkDirectory(candidate, original);
         } catch (error) {

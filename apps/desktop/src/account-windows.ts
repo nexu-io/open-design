@@ -9,6 +9,7 @@ import type { KernelEffect } from "@open-design/desktop-core";
 import type { DesktopShellRuntime } from "./main.js";
 import { attachDownloads } from "./downloads.js";
 import { attachUpdater } from "./updater.js";
+import { updateLocked } from "./update-restart.js";
 import { attachQuit } from "./quit.js";
 import { cancelMenuNavigation } from "./menu-navigation.js";
 import { confirmLeave } from "./close.js";
@@ -39,7 +40,7 @@ export async function openAccountWindows(
   let signingIn: AbortController | undefined;
   let committing: Promise<void> | undefined;
   const lifecycle = new EventEmitter();
-  const idle = (): boolean => runtime.getState().quit.phase === "Idle";
+  const idle = (): boolean => !updateLocked(runtime) && runtime.getState().quit.phase === "Idle";
   const start = (targetAccountId: string | null) =>
     runtime.dispatch({ type: "ACCOUNT_SWITCH", targetAccountId, monotonicNowMs: now() });
   const drained = () => runtime.dispatch({ type: "SESSION_DRAIN_COMPLETE", monotonicNowMs: now() });
@@ -82,6 +83,7 @@ export async function openAccountWindows(
     win.on("close", cancel);
     win.once("closed", () => app.off("before-quit", cancel));
     const quitForUpdate = attachQuit(win, runtime, downloads, {
+      switching: () => !!signingIn || !!committing,
       async settle() { cancel(); await committing; },
       resume() {
         if (!win.isDestroyed()) {
