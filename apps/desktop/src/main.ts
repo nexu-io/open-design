@@ -9,11 +9,12 @@ import {
   dispatchKernel,
   type KernelState, type KernelInput, type KernelEffect, type PolicySnapshot,
 } from "@open-design/desktop-core";
-import { HardenedSqliteStore, initializeDesktopDataLayout } from "@open-design/desktop-adapters";
+import { type HealthReports, HardenedSqliteStore, initializeDesktopDataLayout } from "@open-design/desktop-adapters";
 import { createHostInfoCapability } from "./capabilities.js";
 import { CapabilityIpcTransport } from "./ipc-transport.js";
 
 export interface DesktopShellRuntime {
+  readonly reports?: HealthReports | undefined;
   readonly dataRootDir: string;
   readonly manifest: DistributionManifest;
   readonly policy: PolicySnapshot;
@@ -33,7 +34,7 @@ export function loadDistributionManifest(): DistributionManifest {
 
 export function bootstrapDesktopShell(
   dataRootDir: string, lookupBinding?: LookupBinding,
-  gui?: { startup: ReturnType<typeof armStartup>; route: (url: string) => void },
+  gui?: { reports?: HealthReports | undefined; startup: ReturnType<typeof armStartup>; route: (url: string) => void },
 ): DesktopShellRuntime {
   const manifest = loadDistributionManifest();
   const appScope = new DisposableScope("app", manifest.distributionId);
@@ -48,7 +49,7 @@ export function bootstrapDesktopShell(
   transport.register(createHostInfoCapability(manifest, () => state.boot.safeModeActive));
 
   const runtime: DesktopShellRuntime = {
-    dataRootDir: paths.rootDir, manifest, policy, appScope, transport, shellStore,
+    reports: gui?.reports, dataRootDir: paths.rootDir, manifest, policy, appScope, transport, shellStore,
     dispatch(input) {
       const { deferredCompletion } = state;
       const [next, effects] = dispatchKernel(state, input);
