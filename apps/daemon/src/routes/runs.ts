@@ -177,6 +177,7 @@ import {
   buildOpenCodeByokProviderConfig,
   BYOK_OPENCODE_AGENT_ID,
   BYOK_OPENCODE_PROVIDER_REQUIRED_MESSAGE,
+  usesOpenCodeByokProvider,
 } from '../runtimes/byok-opencode.js';
 import { resolveChatRunInactivityTimeoutMs } from '../runtimes/chat-run-lifecycle.js';
 import {
@@ -911,8 +912,19 @@ function externalPluginAttributionMismatch(
   );
 }
 
-function hasCompleteByokOpenCodeConfig(meta: JsonRecord): boolean {
-  if (meta.agentId !== BYOK_OPENCODE_AGENT_ID) return true;
+// A run needs a complete BYOK provider config when its agent declares the
+// OpenCode BYOK capability: the built-in `byok-opencode` agent or a local
+// profile that extends it. The id check stays as a floor so the built-in agent
+// is still guarded when no definition lookup is available.
+function hasCompleteByokOpenCodeConfig(
+  meta: JsonRecord,
+  getAgentDef?: (agentId: string) => RuntimeAgentDef | null | undefined,
+): boolean {
+  const agentId = typeof meta.agentId === 'string' ? meta.agentId : null;
+  const runsOpenCodeByok =
+    agentId === BYOK_OPENCODE_AGENT_ID ||
+    (agentId != null && usesOpenCodeByokProvider(getAgentDef?.(agentId)));
+  if (!runsOpenCodeByok) return true;
   return buildOpenCodeByokProviderConfig(
     meta.byokProvider as ByokChatProviderConfig | null | undefined,
     typeof meta.model === 'string' ? meta.model : null,
@@ -1428,7 +1440,7 @@ export function registerRunRoutes(app: Express, ctx: RegisterRunRoutesDeps) {
     if (!toolBundle.ok) {
       return sendApiError(res, 400, 'BAD_REQUEST', toolBundle.message);
     }
-    if (!hasCompleteByokOpenCodeConfig(requestBody)) {
+    if (!hasCompleteByokOpenCodeConfig(requestBody, getAgentDef)) {
       return sendApiError(
         res,
         400,
@@ -1992,7 +2004,7 @@ export function registerRunRoutes(app: Express, ctx: RegisterRunRoutesDeps) {
       ...(requestBody.byokProvider !== undefined
         ? { byokProvider: requestBody.byokProvider }
         : {}),
-    })) {
+    }, getAgentDef)) {
       return sendApiError(
         res,
         400,

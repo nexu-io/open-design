@@ -17,6 +17,7 @@ import {
   rememberUnusableExecutable,
   resolveAmrOpenCodeExecutable,
 } from './executables.js';
+import { executableAgentId } from './base-agent.js';
 import { resolveAmrProfile } from '../integrations/vela.js';
 import {
   buildAuthDiagnostic,
@@ -183,10 +184,15 @@ export async function ensureDetectedRuntimeCapabilities(
 
 function configuredEnvForAgent(
   configuredEnvByAgent: Record<string, Record<string, string>>,
-  agentId: string,
+  def: RuntimeAgentDef,
 ): Record<string, string> {
-  const configAgentId = agentId === 'byok-opencode' ? 'opencode' : agentId;
-  return configuredEnvByAgent?.[configAgentId] ?? {};
+  const configKey = (agentId: string) =>
+    agentId === 'byok-opencode' ? 'opencode' : agentId;
+  // A local profile without its own Settings entry uses the one of the
+  // runtime whose executable it shares, like the daemon does at spawn time.
+  return configuredEnvByAgent?.[configKey(def.id)]
+    ?? configuredEnvByAgent?.[configKey(executableAgentId(def))]
+    ?? {};
 }
 
 function amrModelScopeFromEnv(env: NodeJS.ProcessEnv): string {
@@ -818,6 +824,8 @@ function stripFns(
     inactivityTimeoutMs,
     firstOutputTimeoutMs,
     authProbe,
+    baseAgentId,
+    inheritsBaseExecutable,
     ...rest
   } = def;
   return rest;
@@ -861,7 +869,7 @@ export async function detectAgents(
   configuredEnvByAgent: Record<string, Record<string, string>> = {},
 ) {
   const results = await Promise.all(
-    AGENT_DEFS.map((def) => detectAgent(def, configuredEnvForAgent(configuredEnvByAgent, def.id))),
+    AGENT_DEFS.map((def) => detectAgent(def, configuredEnvForAgent(configuredEnvByAgent, def))),
   );
   // Refresh the validation cache from whatever we just surfaced to the UI
   // so /api/chat can accept any model the user could have just picked,
@@ -869,7 +877,7 @@ export async function detectAgents(
   for (const [index, agent] of results.entries()) {
     const def = AGENT_DEFS[index];
     if (!def) continue;
-    rememberDetectedLiveModels(def, configuredEnvForAgent(configuredEnvByAgent, def.id), agent);
+    rememberDetectedLiveModels(def, configuredEnvForAgent(configuredEnvByAgent, def), agent);
   }
   return results;
 }
@@ -884,8 +892,8 @@ export async function* detectAgentsStream(
   configuredEnvByAgent: Record<string, Record<string, string>> = {},
 ): AsyncGenerator<DetectedAgent> {
   const tagged = AGENT_DEFS.map((def, index) =>
-    detectAgent(def, configuredEnvForAgent(configuredEnvByAgent, def.id)).then((agent) => {
-      rememberDetectedLiveModels(def, configuredEnvForAgent(configuredEnvByAgent, def.id), agent);
+    detectAgent(def, configuredEnvForAgent(configuredEnvByAgent, def)).then((agent) => {
+      rememberDetectedLiveModels(def, configuredEnvForAgent(configuredEnvByAgent, def), agent);
       return { index, agent };
     }),
   );
