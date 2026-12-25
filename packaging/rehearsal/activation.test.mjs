@@ -69,7 +69,10 @@ test('per-user activation skips existing handlers and rolls back only owned valu
         foreach ($k in $db.Keys) { $script:snapshot[$k] = $db[$k].Clone() }
     }
     function Get-Transaction { @{Status='Active'} }
-    function Use-Transaction($TransactedScript) { & $TransactedScript }
+    function Use-Transaction($TransactedScript, [switch]$UseTransaction) {
+        if (!$UseTransaction) { throw "Transaction required" }
+        & $TransactedScript
+    }
     function Undo-Transaction { $script:db = $script:snapshot }
     function Complete-Transaction {}
     function Get-ItemProperty { $recordData }

@@ -251,7 +251,7 @@ function Set-BetaActivation([bool]$remove) {
                     $leaf = $parent.OpenSubKey('shell\open\command', $true)
                     try { $leaf.DeleteValue('') }
                     finally { $leaf.Close() }
-                } -ErrorAction Stop
+                } @tx
             }
             Remove-ItemProperty -LiteralPath $base -Name 'OpenDesignOwner' @tx
             for ($i = 3; $i -ge 0; $i--) {
