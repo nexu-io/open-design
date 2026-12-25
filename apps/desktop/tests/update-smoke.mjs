@@ -307,7 +307,7 @@ app.whenReady().then(async () => {
   console.log("PASS invalid location: only manifest requested, bilingual notice, no check for current version");
   const wrongKey = { ...probeFeed.source, publicKeyPem: feed.source.publicKeyPem };
   for (const [source, expected] of [[missing, /No updates available|暂无可用更新/],
-    [wrongKey, /failed|失败/], [probeFeed.source, /No updates|暂无/]]) {
+    [wrongKey, /verified|验证/], [probeFeed.source, /No updates|暂无/]]) {
     const count = probeFeed.requests();
     const startup = probe(source, false);
     await probe(source, true);
@@ -324,7 +324,27 @@ app.whenReady().then(async () => {
   assert.match(messages.shift(), /Checking|正在检查/);
   assert.match(messages.shift(), /No updates|暂无/);
   await probe(probeFeed.source, true);
-  assert.match(messages.pop(), /failed|失败/);
+  assert.match(messages.pop(), /network|网络/);
+  for (const [code, en, zh] of [
+    ["ENOSPC", /disk space/, /磁盘空间/], ["EDQUOT", /disk space/, /磁盘空间/],
+    ["ECONNRESET", /network/, /网络/], ["UNKNOWN", /contact support/, /联系支持/],
+  ]) {
+    const failure = manual => checkForUpdate(win, runtime, quit, feed.source, target, async () => {
+      throw Object.assign(Error("private fixture path"), { code });
+    }, manual, async () => {});
+    await failure(false);
+    assert.deepEqual(messages, []);
+    for (const [locale, expected] of [["en", en], ["zh", zh]]) {
+      app.getLocale = () => locale;
+      await failure(true);
+      assert.equal(messages.length, 1);
+      const message = messages.pop();
+      assert.match(message, expected);
+      assert.doesNotMatch(message, /private fixture|ENOSPC|EDQUOT|ECONNRESET|UNKNOWN/);
+    }
+  }
+  app.getLocale = originalLocale;
+  console.log("PASS bilingual manual errors, silent background failures, no raw details");
   console.log("PASS silent automatic 404, manual no update, signature and offline failures, single concurrent check");
   const check = () => checkForUpdate(win, runtime, quit, feed.source, target, async staged => {
     assert.equal(dirname(dirname(staged.file)), root);
