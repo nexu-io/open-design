@@ -56,7 +56,8 @@ Copy-Item -LiteralPath $uninstall -Destination $copy
 try {
     Confirm-Signature $copy
     $proc = Start-Process -FilePath $copy -ArgumentList "/S _?=$root" -PassThru -Wait
-    foreach ($entry in @($links) + $key) { if (Test-Path -LiteralPath $entry) { throw "Registration remains" } }
+    if (Test-Path -LiteralPath $key) { throw 'Registration remains' }
+    foreach ($link in $links) { if (Get-OwnedLinks $link) { throw 'Shortcut remains' } }
     if ($proc.ExitCode -ne 0 -or (Test-Path -LiteralPath $root)) { throw "Uninstall failed ($($proc.ExitCode))" }
 } finally {
     Remove-Item -LiteralPath $copy -Force
