@@ -6,10 +6,12 @@ import type { DesktopShellRuntime } from "./main.js";
 export function attachLinks(cold: boolean, scheme: string): (
   runtime: DesktopShellRuntime, win: BrowserWindow, ready: () => boolean,
 ) => void {
-  let pending = cold;
+  let pending: "plain" | "open" | undefined = cold ? "open" : undefined;
   let first = true;
   let last = -Infinity;
-  let focus: (plain?: boolean) => void = () => { pending = true; };
+  let focus: (plain?: boolean) => void = plain => {
+    if (plain || !pending) pending = plain ? "plain" : "open";
+  };
   app.on("open-url", (event, url) => {
     event.preventDefault();
     if (activationRequest([url], scheme) === "open") focus();
@@ -34,14 +36,15 @@ export function attachLinks(cold: boolean, scheme: string): (
     });
     function activate(plain = false): void {
       const { boot, session, quit } = runtime.getState();
-      if (boot.safeModeActive || quit.phase !== "Idle" || win.isDestroyed() || !ready()) return;
-      if (!shown) {
-        if (initial) pending = true;
-        return;
-      }
-      if (!win.isEnabled() || !["Active", "SignedOut"].includes(session.phase)) return;
-      const now = performance.now();
+      if (quit.phase !== "Idle" || win.isDestroyed()) return;
       if (!plain) {
+        if (boot.safeModeActive || !ready()) return;
+        if (!shown) {
+          if (initial) pending ??= "open";
+          return;
+        }
+        if (!win.isEnabled() || !["Active", "SignedOut"].includes(session.phase)) return;
+        const now = performance.now();
         if (now - last < 1000 || awaitingInput) return;
         awaitingInput = true;
         last = now;
@@ -54,11 +57,11 @@ export function attachLinks(cold: boolean, scheme: string): (
     win.once("ready-to-show", () => {
       if (focus !== activate) return;
       shown = true;
-      if (initial && pending) activate();
-      pending = false;
+      if (initial && pending) activate(pending === "plain");
+      pending = undefined;
     });
     win.once("closed", () => {
-      if (focus === activate) pending = false;
+      if (focus === activate) pending = undefined;
     });
   };
 }

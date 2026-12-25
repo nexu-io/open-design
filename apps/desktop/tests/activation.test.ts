@@ -92,3 +92,37 @@ it("coalesces cold requests, ignores invalid launches and never replays across a
   second();
   assert.deepEqual(calls, ["restore", "show", "focus"]);
 });
+
+for (const scenario of ["safe mode", "browser sign-in"]) {
+  it(`restores a minimized window on plain relaunch but ignores links during ${scenario}`, t => {
+    t.after(() => app.removeAllListeners());
+    const state = { boot: { safeModeActive: scenario === "safe mode" }, quit: { phase: "Idle" },
+      session: { phase: "SignedOut" } };
+    const calls: string[] = [];
+    let destroyed = false;
+    const win = Object.assign(new EventEmitter(), {
+      isDestroyed: () => destroyed, isEnabled: () => true, isMinimized: () => true,
+      restore: () => calls.push("restore"), show: () => calls.push("show"), focus: () => calls.push("focus"),
+      webContents: new EventEmitter(), loadURL: assert.fail,
+    });
+    const bind = attachLinks(false, scheme);
+    const launch = (activation: "open" | "plain") => app.emit("second-instance", {}, ["desktop"], "", { activation });
+    // A relaunch before the first window binds must retain its original kind.
+    launch("plain");
+    launch("open");
+    bind({ getState: () => state }, win, () => scenario !== "browser sign-in");
+    win.emit("ready-to-show");
+    assert.deepEqual(calls.splice(0), ["restore", "show", "focus"]);
+    launch("open");
+    app.emit("open-url", { preventDefault() {} }, open);
+    assert.deepEqual(calls, []);
+    launch("plain");
+    assert.deepEqual(calls.splice(0), ["restore", "show", "focus"]);
+    state.quit.phase = "BeforeUnload";
+    launch("plain");
+    state.quit.phase = "Idle";
+    destroyed = true;
+    launch("plain");
+    assert.deepEqual(calls, []);
+  });
+}
