@@ -122,6 +122,12 @@ function applyPackagedUpdaterEnv(updateMetadataUrl: string | null): void {
 async function main(): Promise<void> {
   const config = await readPackagedConfig();
   const headlessRequest = parsePackagedHeadlessRequest(process.argv.slice(1));
+  if (process.platform === "linux" && headlessRequest.headless) {
+    const { runLinuxHeadless } = await import("./linux-headless.js");
+    const exitCode = await runLinuxHeadless(config, headlessRequest, process.argv.slice(1));
+    if (exitCode != null) app.exit(exitCode);
+    return;
+  }
 
   // Must run BEFORE `app.whenReady()` below, because Chromium consumes
   // `--lang` at session bootstrap. Doing it here lets the packaged

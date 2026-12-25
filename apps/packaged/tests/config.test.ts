@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   PACKAGED_NAMESPACE_BASE_ROOT_ENV,
+  resolveLinuxUserDataRoot,
   resolvePackagedAmrProfile,
   resolvePackagedNamespaceBaseRoot,
 } from '../src/config.js';
@@ -26,6 +27,19 @@ describe('resolvePackagedNamespaceBaseRoot', () => {
     expect(resolvePackagedNamespaceBaseRoot(undefined, userDataRoot, {})).toBe(
       join(userDataRoot, 'namespaces'),
     );
+  });
+});
+
+// Expected values were read from `app.getPath('userData')` of Electron 41.3.0 on Linux.
+describe('resolveLinuxUserDataRoot', () => {
+  it.each([
+    ['HOME only', { HOME: '/home/u' }, '/home/u/.config/Open Design'],
+    ['a trailing slash in HOME', { HOME: '/home/u/' }, '/home/u/.config/Open Design'],
+    ['XDG_CONFIG_HOME', { HOME: '/home/u', XDG_CONFIG_HOME: '/cfg' }, '/cfg/Open Design'],
+    ['an empty XDG_CONFIG_HOME', { HOME: '/home/u', XDG_CONFIG_HOME: '' }, '/home/u/.config/Open Design'],
+    ['a relative XDG_CONFIG_HOME', { HOME: '/home/u', XDG_CONFIG_HOME: 'cfg' }, 'cfg/Open Design'],
+  ])('matches Electron for %s', (_name, env, expected) => {
+    expect(resolveLinuxUserDataRoot('Open Design', env)).toBe(expected);
   });
 });
 
