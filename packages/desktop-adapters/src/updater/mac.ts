@@ -4,6 +4,7 @@ import { access, constants, lstat, mkdtemp, open, readFile, realpath, rm, statfs
 import { basename, dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { canUpdateInPlace } from "@open-design/desktop-core";
+import { UpdateFailure } from "./failure.js";
 import { loadRecovery, saveRecovery } from "./recovery.js";
 import { installDeadline, requireTime, UpdateExpiredError } from "./expiry.js";
 import { checkReleaseTime, type UpdateRelease } from "./feed.js";
@@ -16,23 +17,27 @@ const options = {
 
 async function verifyBundle(path: string, version: string, arch: string, team: string, identifier: string, signal?: AbortSignal): Promise<void> {
   if (/[\r\n]/.test(path) || !(await lstat(path)).isDirectory() || await realpath(path) !== path ||
-      !/^[A-Z0-9]{10}$/.test(team) || !/^[a-zA-Z0-9.-]+$/.test(identifier)) throw Error("Invalid bundle");
+      !/^[A-Z0-9]{10}$/.test(team) || !/^[a-zA-Z0-9.-]+$/.test(identifier)) throw new UpdateFailure("verification", "Invalid bundle");
   const requirement = '=anchor apple generic and identifier "' + identifier +
     '" and certificate leaf[subject.OU] = "' + team + '"';
-  await run("/usr/bin/codesign", ["--verify", "--strict", "--deep", "-R", requirement, path], { ...options, signal });
-  const assessment = await run("/usr/sbin/spctl", ["--assess", "--type", "execute", "-vv", path], { ...options, signal });
+  const rejected = (): never => {
+    signal?.throwIfAborted();
+    throw new UpdateFailure("verification", "Bundle verification failed");
+  };
+  await run("/usr/bin/codesign", ["--verify", "--strict", "--deep", "-R", requirement, path], { ...options, signal }).catch(rejected);
+  const assessment = await run("/usr/sbin/spctl", ["--assess", "--type", "execute", "-vv", path], { ...options, signal }).catch(rejected);
   const origin = new RegExp("^origin=Developer ID Application: .+ \\(" + team + "\\)$", "m");
   if (!/^source=Notarized Developer ID$/m.test(assessment.stderr) ||
-      !origin.test(assessment.stderr)) throw Error("Invalid notarization");
+      !origin.test(assessment.stderr)) throw new UpdateFailure("verification", "Invalid notarization");
   const contents = join(path, "Contents");
   const pkg = JSON.parse(await readFile(join(contents, "Resources/app/package.json"), "utf8"));
-  if (pkg.name !== "opendesign-next-test" || pkg.version !== version) throw Error("Wrong app version");
+  if (pkg.name !== "opendesign-next-test" || pkg.version !== version) throw new UpdateFailure("verification", "Wrong app version");
   const executable = await open(join(contents, "MacOS/OpenDesign"), "r");
   try {
     const header = Buffer.alloc(8);
     await executable.read(header);
     if (header.readUInt32LE() !== 0xfeedfacf ||
-        header.readUInt32LE(4) !== (arch === "arm64" ? 0x0100000c : 0x01000007)) throw Error("Wrong architecture");
+        header.readUInt32LE(4) !== (arch === "arm64" ? 0x0100000c : 0x01000007)) throw new UpdateFailure("verification", "Wrong architecture");
   } finally { await executable.close(); }
 }
 
@@ -122,7 +127,7 @@ export async function prepareMacUpdate(
   const { base, original } = await checkMacLocation(installed, downloads, signal);
   await verifyBundle(installed, current, item.arch, team, identifier, signal);
   const space = await statfs(dirname(installed));
-  if (space.bavail * space.bsize < Math.max(600 * 1024 ** 2, item.size * 3)) throw Error("Insufficient install space");
+  if (space.bavail * space.bsize < Math.max(600 * 1024 ** 2, item.size * 3)) throw new UpdateFailure("disk", "Insufficient install space");
   signal?.throwIfAborted();
   const folder = await mkdtemp(join(parent, ".od-rollback-")).catch((error: NodeJS.ErrnoException) => {
     if (["EACCES", "EPERM", "EROFS"].includes(error.code ?? "")) throw new UpdateLocationError();
