@@ -19,5 +19,6 @@ checked node --test packaging/internal/*.test.mjs
 checked node packaging/internal/build.mjs "$target"
 checked node packaging/internal/smoke.mjs
 if [[ "$target" == darwin-* ]]; then
+  checked node --test packaging/release/beta.test.mjs
   checked node packaging/rehearsal/dmg.mjs
 fi
