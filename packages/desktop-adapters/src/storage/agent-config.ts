@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
+import { localWindowsPath } from "../os-security/agent-windows.js";
+import { endpoint, type Agent } from "../os-security/agent-cli.js";
 
-export type Agent = "claude" | "codex";
 export type Status = "missing" | "connected" | "conflict";
-export const endpoint: string = "https://apps.open-design.ai/mcp";
 
 // macOS /var and /tmp and managed dotfile directories may be aliases. Only
 // accept a regular, unshared leaf. The desktop never rewrites this file.
@@ -63,4 +63,18 @@ export function saveBackup(path: string, snapshot: string | undefined): () => vo
     if (readConfig(path) !== snapshot) throw Error("Backup changed");
     unlinkSync(path);
   };
+}
+
+export function prepareAgentDirectory(root: string, path: string): string {
+  if (!isAbsolute(path) || path.startsWith("\\\\") || /[\r\n]/.test(path)) throw Error("Unsafe path");
+  if (process.platform === "win32") {
+    if (!localWindowsPath(path)) throw Error("Unsafe path");
+    for (let dir = dirname(path); dir !== dirname(dir); dir = dirname(dir)) {
+      const entry = lstatSync(dir, { throwIfNoEntry: false });
+      if (entry && !entry.isDirectory()) throw Error("Unsafe configuration directory");
+    }
+  }
+  const cwd = join(root, "agent-run");
+  mkdirSync(cwd, { mode: 0o700, recursive: true });
+  return cwd;
 }

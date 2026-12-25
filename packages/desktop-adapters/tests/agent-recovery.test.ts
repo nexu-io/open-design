@@ -1,11 +1,12 @@
+import { endpoint } from "../dist/os-security/agent-cli.js";
 import assert from "node:assert/strict";
 import { existsSync, linkSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
-import { changeAgent, drainAgentChanges } from "../dist/agent-change.js";
-import { backupPath, endpoint, readConfig, saveBackup } from "../dist/agent-config.js";
-import { checkBackups, recoveryLocation, recoveryWarning } from "../dist/agent-recovery.js";
+import { changeAgent, drainAgentChanges } from "../dist/storage/agent-change.js";
+import { backupPath, readConfig, saveBackup } from "../dist/storage/agent-config.js";
+import { checkBackups, recoveryLocation, recoveryWarning } from "../dist/storage/agent-recovery.js";
 
 function fixture() {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "recovery-")));

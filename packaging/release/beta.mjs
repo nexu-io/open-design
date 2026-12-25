@@ -32,7 +32,7 @@ export function plan(data) {
   check(Array.isArray(selected) && new Set(selected).size === selected.length &&
     selected.every(group => group === 'apple' || group === 'windows'), 'Invalid platform selection');
   const files = platforms.filter(p => selected.includes(p.group)).map(p => ({
-    ...p, name: 'OpenDesign-' + version + '-' + p.target + (p.group === 'apple' ? '.zip' : '.exe'),
+    ...p, name: 'OpenDesign-' + version + '-' + p.target + (p.group === 'apple' ? '.dmg' : '.exe'),
   }));
   return { version, tag: 'desktop-next-v' + version, files };
 }
@@ -139,10 +139,10 @@ function checkAssets(draft, expected) {
   }
 }
 
-async function verifyInventory(draft, expected) {
+async function verifyInventory(draft, expected, prefix = 'verified-') {
   checkAssets(draft, expected);
   for (const file of expected) {
-    const path = join(process.env.RUNNER_TEMP, 'verified-' + file.name);
+    const path = join(process.env.RUNNER_TEMP, prefix + file.name);
     const fd = openSync(path, 'wx', 0o600);
     try {
       gh([repo + 'releases/assets/' + file.id, '-H', 'Accept: application/octet-stream'],
@@ -201,7 +201,7 @@ async function main(command, target) {
       writeFileSync(path, JSON.stringify({ ...manifest, version: data.version }, null, 2) + '\n');
       return;
     }
-    const path = file.group === 'apple' ? 'out/rehearsal/OpenDesign.zip' : 'out/rehearsal/installer/OpenDesign-Setup.exe';
+    const path = file.group === 'apple' ? 'out/rehearsal/OpenDesign.dmg' : 'out/rehearsal/installer/OpenDesign-Setup.exe';
     output(file.slot, JSON.stringify(await upload(id, path, file.name)));
     return;
   }
@@ -220,6 +220,7 @@ async function main(command, target) {
     const path = join(process.env.RUNNER_TEMP, 'SHA256SUMS');
     writeFileSync(path, sums, { flag: 'wx' });
     const asset = await upload(id, path, 'SHA256SUMS');
+    checkAssets(current(), [...expected, asset]);
     output('sums', asset.id);
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, 'Review draft ' + id + ' · ' + data.tag + ' · ' +
       process.env.GITHUB_SHA + '\n\n```\n' + sums + '```\n');
@@ -237,6 +238,7 @@ async function main(command, target) {
   verifyTag(data.tag);
   check(api('releases/latest').id === latest, 'Latest release ID changed after publication');
   checkAssets(validateRelease(data, result, id, false), expected);
+  await verifyInventory(validateRelease(data, api('releases/' + id), id, false), expected, 'public-');
   console.log('Verified prerelease https://github.com/nexu-io/open-design/releases/tag/' + data.tag);
 }
 
