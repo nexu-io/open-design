@@ -1,6 +1,6 @@
 import { app, dialog, type BrowserWindow } from "electron";
 import {
-  checkUpdateLocation, cleanUpdateStaging, checkReleaseTime, prepareUpdate, selectUpdateTarget, stageUpdate, UpdateLocationError,
+  checkUpdateLocation, cleanUpdateStaging, checkReleaseTime, prepareUpdate, selectUpdateTarget, stageUpdate, updateFailureKind, UpdateLocationError,
   type UpdateSource, type UpdateTarget,
 } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
@@ -145,11 +145,22 @@ export async function checkForUpdate(
       await dialog.showMessageBox(win, { signal: abort.signal, message }).catch(() => {});
       return;
     }
-    if (!abort.signal.aborted) {
-      runtime.reports?.record(phase);
-      console.warn("Desktop update unavailable");
-    }
-    await notice("检查更新失败，请稍后重试。", "Update check failed. Try again later.").catch(() => {});
+    if (!abort.signal.aborted) runtime.reports?.record(phase);
+    if (!available()) return;
+    console.warn("Desktop update unavailable");
+    if (!manual) return;
+    const messages = {
+      disk: ["磁盘空间不足。请腾出空间后再次检查更新。",
+        "There is not enough disk space. Free up space and check for updates again."],
+      network: ["无法下载更新。请检查网络连接，稍后再试。",
+        "Could not download the update. Check your network connection and try again later."],
+      verification: ["无法验证更新，已停止安装。请重新检查更新。如果仍无法验证，请联系支持。",
+        "The update could not be verified. Check for updates again. If verification still fails, contact support."],
+      other: ["检查更新失败。请稍后重试。如果仍然失败，请联系支持。",
+        "Update check failed. Try again later. If the problem continues, contact support."],
+    } as const;
+    const [cn, en] = messages[updateFailureKind(error)];
+    await notice(cn, en).catch(() => {});
   } finally {
     automatic.delete(win);
     win.off("closed", cancel);

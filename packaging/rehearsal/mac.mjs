@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { randomBytes, X509Certificate } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { buildDmg } from './dmg.mjs';
 import { signBundle } from '../internal/adhoc.mjs';
 import { inventory } from '../internal/inventory.mjs';
 
@@ -97,7 +98,7 @@ function signMacBundle(app, sign, checked) {
   signBundle(app, sign);
 }
 
-export function notarize(app, archive, env, run = spawnSync, walk = signMacBundle) {
+export function notarize(app, archive, env, run = spawnSync, walk = signMacBundle, dmg) {
   const { APPLE_SIGNING_CERTIFICATE_BASE64: p12, APPLE_SIGNING_CERTIFICATE_PASSWORD: pass,
     APPLE_ID: id, APPLE_APP_SPECIFIC_PASSWORD: password, APPLE_TEAM_ID: team } = env;
   if (![p12, pass, id, password, team].every(value => value?.trim())) throw Error('Missing Apple configuration');
@@ -147,18 +148,30 @@ export function notarize(app, archive, env, run = spawnSync, walk = signMacBundl
       '=anchor apple generic and certificate leaf[subject.OU] = "' + team + '"', app);
     verify();
     zip(bundle);
-    submit(bundle, ['--apple-id', id, '--team-id', team, '--password', password], checked, secrets);
-    for (let attempt = 1; ; attempt++) {
-      try { checked('xcrun', 'stapler', 'staple', app); break; }
-      catch (error) {
-        if (attempt === 7) throw error;
-        checked('sleep', '15');
+    const ticket = (input, target) => {
+      submit(input, ['--apple-id', id, '--team-id', team, '--password', password], checked, secrets);
+      for (let attempt = 1; ; attempt++) {
+        try { checked('xcrun', 'stapler', 'staple', target); break; }
+        catch (error) {
+          if (attempt === 7) throw error;
+          checked('sleep', '15');
+        }
       }
-    }
-    checked('xcrun', 'stapler', 'validate', app);
+      checked('xcrun', 'stapler', 'validate', target);
+    };
+    ticket(bundle, app);
     verify();
     checked('spctl', '--assess', '--type', 'execute', '-vv', app);
-    zip(archive);
+    if (!dmg) zip(archive);
+    else {
+      buildDmg({ ...dmg, app, work: dir, run: checked, seal(image) {
+        checked('codesign', '--force', '--keychain', chain, '--sign', matches[0][1], '--timestamp', image);
+        ticket(image, image);
+        checked('codesign', '--verify', '--strict', '-R',
+          '=anchor apple generic and certificate leaf[subject.OU] = "' + team + '"', image);
+        checked('spctl', '--assess', '-t', 'open', '--context', 'context:primary-signature', '-vv', image);
+      } });
+    }
   } finally {
     cleanup(env, run, created);
   }
@@ -217,5 +230,7 @@ if (import.meta.main && process.argv[2] === 'cleanup') {
   delete process.env.APPLE_APP_SPECIFIC_PASSWORD;
   delete process.env.APPLE_TEAM_ID;
   notarize(resolve('out/rehearsal/installer/payload', displayName + '.app'),
-    resolve('out/rehearsal/OpenDesign.zip'), env);
+    resolve('out/rehearsal/OpenDesign.zip'), env, spawnSync, signMacBundle,
+    process.argv[2] === 'beta' ? { image: resolve('out/rehearsal/OpenDesign.dmg'),
+      version: JSON.parse(readFileSync('apps/desktop/package.json')).version, arch: process.arch } : undefined);
 }
