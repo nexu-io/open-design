@@ -18,7 +18,7 @@
 
 ## Windows 安装与升级
 
-这是 Windows 的首个公开测试版。请在 Windows 11 x64 上下载 `OpenDesign-1.0.0-beta.3-win32-x64.exe`。在文件属性里检查数字签名有效，签名者应为「上海智启心源人工智能科技有限公司」。SmartScreen 可能提示应用尚未被识别。遇到拦截、签名无效或发布者不符，请停下并联系支持，不要关闭系统保护。
+这是 Windows 的首个公开测试版。目前只在虚拟机上验证过，还没有实体电脑的测试结果。遇到问题请反馈。请在 Windows 11 x64 上下载 `OpenDesign-1.0.0-beta.3-win32-x64.exe`。首次运行时，SmartScreen 可能会拦截安装包。请先在文件属性里确认数字签名有效，且签名者是「上海智启心源人工智能科技有限公司」。两项都确认后，才可点「更多信息 → 仍要运行」。如果签名缺失或无效、签名者不符，或没有「仍要运行」，请停下并联系支持。请保持系统保护开启。
 
 - 用平时的 Windows 账号双击安装包。安装完成后，从开始菜单或桌面的「OpenDesign」打开。如果任一处已有同名快捷方式，两处都请找「OpenDesign (Desktop)」，末尾可能有数字。只为当前用户安装。已安装相同版本时，退出应用再运行安装包可以选择直接打开，不能用它覆盖修复或降级。
 - 以后有更高版本开放更新时，可以在「帮助 → 检查更新…」里检查，或退出应用后运行新版安装包。如果安装中断，请保留原文件和数据，联系支持，不要先卸载。
@@ -56,7 +56,7 @@ Use macOS 13 or later. In About This Mac, check your chip. Choose `OpenDesign-1.
 
 ## Install or update on Windows
 
-This is the first public Windows beta. On Windows 11 x64, download `OpenDesign-1.0.0-beta.3-win32-x64.exe`. In the file’s properties, check that the digital signature is valid and the signer is “上海智启心源人工智能科技有限公司”. SmartScreen may flag the app as unrecognized. If Windows blocks it, the signature is invalid or the publisher differs, stop and contact support. Keep system protections enabled.
+This is the first public Windows beta. We’ve tested it only on virtual machines so far. We don’t yet have results from physical PCs. Please report any problems. On Windows 11 x64, download `OpenDesign-1.0.0-beta.3-win32-x64.exe`. SmartScreen may block the installer the first time you run it. First, open the file’s properties and verify that the digital signature is valid and the signer is “上海智启心源人工智能科技有限公司”. Only after both checks pass, choose More info → Run anyway. If the signature is missing or invalid, the signer differs, or Run anyway is unavailable, stop and contact support. Keep system protections enabled.
 
 - Double-click the installer using your usual Windows account. Launch “OpenDesign” from Start or the desktop. If the name is taken in either place, look for “OpenDesign (Desktop)” in both places. It may end in a number. Only your Windows account gets the app. If the same version is already installed, running Setup after quitting lets you open it. Setup doesn’t overwrite the same version or install an older one.
 - Once a newer version is available, choose Help → Check for updates… or quit and run the newer installer. If installation is interrupted, keep the original files and data and contact support. Do not uninstall first.
