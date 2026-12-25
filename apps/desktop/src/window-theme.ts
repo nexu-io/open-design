@@ -1,4 +1,5 @@
 import { nativeTheme, type BrowserWindow } from "electron";
+import { isCloseProbe } from "./close.js";
 import { isStudioSite } from "./studio.js";
 
 const light = "#f4f4f4";
@@ -33,7 +34,7 @@ export function attachWindowTheme(win: BrowserWindow): void {
     schedule();
   }
   view.on("did-start-navigation", event => {
-    if (event.isMainFrame && !event.isSameDocument) reset();
+    if (event.isMainFrame && !event.isSameDocument && !isCloseProbe(view, event.url)) reset();
   });
   view.on("did-navigate", (_, url, status) => {
     committed = status >= 200 && status < 400 && isStudioSite(url);

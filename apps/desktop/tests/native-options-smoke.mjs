@@ -7,6 +7,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { bootstrapDesktopShell } from "../dist/main.js";
 import { guardClose } from "../dist/close.js";
 import { preferencesMenu } from "../dist/preferences.js";
+import { confirmDownloads } from "../dist/quit.js";
+import { desktopOptions } from "@open-design/desktop-adapters";
 import { options, useChinese } from "../dist/native-options.js";
 
 const root = process.env.OD_SMOKE_ROOT;
@@ -17,7 +19,13 @@ app.setLoginItemSettings = assert.fail;
 app.whenReady().then(async () => {
   const runtime = bootstrapDesktopShell(root);
   const win = new BrowserWindow({ show: false });
+  app.getLocale = () => "zh-CN";
+  desktopOptions(root).save({ language: "en" });
   const initial = useChinese();
+  let question;
+  dialog.showMessageBoxSync = (_, options) => { question = options; return 0; };
+  assert.equal(confirmDownloads(win, { directCount: 1 }), false);
+  assert.equal(question.message, "1 download still pending.");
   const menu = preferencesMenu(win, false, false).submenu.items;
   const find = label => menu.find(item => item.label.startsWith(label));
   const language = find("Desktop language").submenu.items;

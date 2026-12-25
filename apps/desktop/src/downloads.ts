@@ -1,7 +1,7 @@
 import type { PartialDownload } from "./download-worker.js";
 import { useChinese, downloadPath } from "./native-options.js";
 import { displayName } from "./next-identity.js";
-import { app, dialog, net, session, utilityProcess, type BrowserWindow, type UtilityProcess } from "electron";
+import { dialog, net, session, utilityProcess, type BrowserWindow, type UtilityProcess } from "electron";
 import { link, lstat, mkdtemp, rm } from "node:fs/promises";
 import { dirname, join, parse } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -79,7 +79,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     interrupted.delete(item);
   }
   function exportAgain(): void {
-    if (!suspended && !downloads.closing && !win.isDestroyed()) dialog.showErrorBox(displayName, app.getLocale().startsWith("zh")
+    if (!suspended && !downloads.closing && !win.isDestroyed()) dialog.showErrorBox(displayName, useChinese()
       ? "下载无法继续，请重新导出。" : "Download cannot resume. Export again.");
   }
   function offerInterruptedDownload(): boolean {
@@ -167,7 +167,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     if ((target.protocol === "blob:" || target.protocol === "https:") &&
         target.origin === new URL(source.getURL()).origin) {
       item.setSaveDialogOptions({
-        defaultPath: downloadPath(suggestion(item.getFilename())),
+        defaultPath: downloadPath(win, suggestion(item.getFilename())),
         properties: ["showOverwriteConfirmation", "dontAddToRecent"],
       });
       direct.add(item);
@@ -265,7 +265,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
   }
 
   async function save(url: string, filename: string, owner: number, stale: () => boolean): Promise<string | undefined> {
-    const result = await dialog.showSaveDialog(win, { defaultPath: downloadPath(filename), properties: ["showOverwriteConfirmation", "dontAddToRecent"] });
+    const result = await dialog.showSaveDialog(win, { defaultPath: downloadPath(win, filename), properties: ["showOverwriteConfirmation", "dontAddToRecent"] });
     if (result.canceled || stale()) return;
     const original = await lstat(result.filePath, { bigint: true }).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "ENOENT") throw error;
@@ -279,7 +279,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
       const choice = await dialog.showMessageBox(win, {
         type: "none", defaultId: 0, cancelId: 0,
         message: zh ? "文件已存在，要另存副本吗？" : "File already exists. Save a copy?",
-        detail: [result.filePath, original.size + " bytes", original.mtime.toLocaleString()].join("\n"),
+        detail: [result.filePath, original.size + " bytes", original.mtime.toLocaleString(zh ? "zh-CN" : "en")].join("\n"),
         buttons: zh ? ["取消", "另存副本"] : ["Cancel", "Save a copy"],
       });
       if (choice.response !== 1 || stale()) return;
@@ -299,16 +299,22 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
         });
         children.add(child);
         let next: PartialDownload | undefined;
+        let result: string | undefined;
         child.on("message", message => {
-          if (message.partial) next = message.partial;
+          if (message.result) {
+            result = message.result;
+            next = message.partial;
+          }
           else transfer?.progress(message.received, message.total);
         });
         const code = await new Promise<number>(resolve => {
           child.once("exit", code => { children.delete(child); resolve(code); });
           child.once("spawn", () => child.postMessage({ url, path, partial }));
         });
-        if (code === 0) break;
-        if (code !== 2) throw Error("Transfer failed");
+        // A clean exit alone cannot authorize publishing a partial file.
+        if (code !== 0 || !result || result === "failed") throw Error("Transfer failed");
+        if (result === "completed") break;
+        if (result !== "interrupted") throw Error("Unknown transfer result");
         transfer.finish({ state: "failed" });
         const retry = next ? (zh ? "继续下载" : "Resume download") : (zh ? "重新下载" : "Download again");
         const response = await ask(() => !stale(), {

@@ -8,10 +8,13 @@ import { watch } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { desktopOptions } from "@open-design/desktop-adapters";
 import { attachDownloads } from "../dist/downloads.js";
 
 const root = mkdtempSync(join(tmpdir(), "resume-"));
-app.setPath("userData", root);
+app.setPath("userData", join(root, "profile"));
+app.getLocale = () => "zh-CN";
+desktopOptions(root).save({ language: "en" });
 const original = Buffer.from(Array.from({ length: 524288 }, (_, i) => (i * 17 + (i >> 9)) % 251));
 const replacement = Buffer.from(original.map(byte => byte ^ 0xaa));
 async function exercise(mode, native) {
@@ -70,6 +73,7 @@ async function exercise(mode, native) {
       if (mode === "changed") {
         assert.equal(state, "cancelled");
         assert.equal(errors.length, 1);
+        assert.equal(errors[0], "Download cannot resume. Export again.");
         if (existsSync(destination)) {
           for await (const _ of watch(root, { signal: AbortSignal.timeout(2000) })) if (!existsSync(destination)) break;
         }

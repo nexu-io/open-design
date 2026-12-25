@@ -43,6 +43,7 @@ for (const [kind, headers, total] of [
     port.emit("message", { data: { url: "https://assets.invalid/file", path } });
     assert.equal(await exited.promise, 0);
     assert.equal(readFileSync(path, "utf8"), "xxxx");
+    assert.deepEqual(messages.pop(), { result: "completed" });
     assert.deepEqual(messages, (total ? [1, 3, 4] : [1, 3]).map(received => ({ received, total })));
   });
 }
@@ -68,7 +69,7 @@ it("preserves the validated range after a second connection failure", async t =>
   try { await import("../dist/download-worker.js?offline"); }
   finally { hooks.deregister(); }
   port.emit("message", { data: { url: "https://assets.invalid/file", path, partial } });
-  assert.equal(await exited.promise, 2);
-  assert.deepEqual(messages, [{ partial }]);
+  assert.equal(await exited.promise, 0);
+  assert.deepEqual(messages, [{ result: "interrupted", partial }]);
   assert.equal(readFileSync(path, "utf8"), "ab");
 });

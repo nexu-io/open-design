@@ -61,7 +61,7 @@ export function attachUpdater(
     started = true;
     void startupUpdate(win, runtime.dataRootDir, target.version, async manual => {
       if (manual || options().automaticUpdates) await check(manual);
-    }).catch(() => {
+    }, () => runtime.getState().boot.safeModeActive).catch(() => {
       console.warn("Desktop update notice unavailable");
     });
   });
@@ -75,6 +75,7 @@ export async function reportInstallFailure(error: unknown): Promise<void> {
 
 export async function startupUpdate(
   win: BrowserWindow, root: string, version: string, check: (manual: boolean) => Promise<void>,
+  safeMode = () => false,
 ): Promise<void> {
   const attempt = readUpdateAttempt(root);
   if (!attempt) return check(false);
@@ -85,6 +86,14 @@ export async function startupUpdate(
   }
   if (win.isDestroyed()) return;
   const zh = useChinese();
+  if (safeMode()) {
+    await dialog.showMessageBox(win, {
+      type: "warning", buttons: [zh ? "好" : "OK"],
+      message: zh ? "更新未完成。请退出安全模式，正常启动后再试。" :
+        "The update did not finish. Exit safe mode and restart normally to retry.",
+    });
+    return;
+  }
   const unchanged = outcome === "unchanged";
   const choice = await dialog.showMessageBox(win, {
     type: "warning", defaultId: 1, cancelId: 1,
@@ -94,7 +103,7 @@ export async function startupUpdate(
         : "The running version differs from the update target. Your content is unaffected.",
     buttons: zh ? ["重试", "以后再说"] : ["Retry", "Later"],
   });
-  if (win.isDestroyed()) return;
+  if (win.isDestroyed() || safeMode()) return;
   await attempt.acknowledge();
   if (choice.response === 0 && !win.isDestroyed()) await check(true);
 }

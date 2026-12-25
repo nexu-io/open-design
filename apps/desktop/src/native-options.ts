@@ -13,11 +13,16 @@ export function useChinese(): boolean {
   return language === "system" ? app.getLocale().startsWith("zh") : language === "zh";
 }
 
-export function downloadPath(name: string): string {
+let warnedDirectory: string | undefined;
+export function downloadPath(win: BrowserWindow, name: string): string {
   const directory = options().directory;
-  if (directory && usableDownloadFolder(directory)) return join(directory, name);
-  if (directory) {
-    void dialog.showMessageBox({
+  if (!directory || usableDownloadFolder(directory)) {
+    warnedDirectory = undefined;
+    return join(directory ?? app.getPath("downloads"), name);
+  }
+  if (directory !== warnedDirectory) {
+    warnedDirectory = directory;
+    void dialog.showMessageBox(win, {
       type: "warning", message: useChinese() ? "下载目录不可用，已改用系统下载目录。" :
         "Download folder unavailable. Using the system Downloads folder.",
     }).catch(() => {});

@@ -25,6 +25,9 @@ const registered = new WeakSet<Electron.WebContents>();
 // Aborting consent does not cancel Chromium's 204 navigation. Let it drain
 // before a subsequent close or account switch tests the loading state.
 const probing = new WeakMap<Electron.WebContents, { url: string; loading: Promise<void> }>();
+export function isCloseProbe(view: Electron.WebContents, url: string): boolean {
+  return probing.get(view)?.url === url;
+}
 type Decision = "cancel" | "allow" | "discard";
 
 export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000, signal?: AbortSignal): Promise<Decision> {
@@ -35,7 +38,7 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
     function veto(): void { vetoed = true; }
     const probe = "od-close://local/" + view.id + "/" + deadline;
     function navigation(event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>): void {
-      if (event.url !== probe && event.url !== probing.get(view)?.url) cancel();
+      if (event.url !== probe && !isCloseProbe(view, event.url)) cancel();
     }
     function finish(decision: "cancel" | "allow" | "discard"): void {
       if (settled) return;
@@ -97,7 +100,8 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
       // Both a veto and the no-content response can reject loadURL. Neither
       // outcome by itself grants permission to discard the current document.
       view.once("will-prevent-unload", veto);
-      const loading = view.loadURL(probe).catch(() => undefined);
+      // Register before loadURL can synchronously emit did-start-navigation.
+      const loading = Promise.resolve().then(() => view.loadURL(probe)).catch(() => undefined);
       probing.set(view, { url: probe, loading });
       void loading.then(() => { if (probing.get(view)?.loading === loading) probing.delete(view); });
       const allowed: unknown = await decision;

@@ -245,3 +245,26 @@ it("keeps a rejected handoff pending when the quit error box itself fails", asyn
   await reportInstallFailure(failure);
   assert.equal(readUpdateAttempt(root), undefined);
 });
+
+it("keeps an unfinished update in safe mode until a normal launch can retry", async t => {
+  const { startupUpdate } = await import("../dist/updater.js");
+  const { root, win } = fixture(t);
+  app.getLocale = () => "en";
+  app.getPath = () => join(root, "profile");
+  t.after(() => { delete app.getLocale; delete app.getPath; });
+  const previous = "1.0.0-beta.9", next = "1.0.0-beta.10";
+  const file = join(root, "update-recovery.json");
+  const saved = JSON.stringify({ writerVersion: 1, minReaderVersion: 1, data: { previous, next, pending: true } });
+  writeFileSync(file, saved);
+  const prompts = [], checks = [];
+  dialog.showMessageBox = async (_, options) => { prompts.push(options); return { response: 0 }; };
+  const check = async manual => { checks.push(manual); };
+  await startupUpdate(win, root, previous, check, () => true);
+  assert.deepEqual(prompts[0].buttons, ["OK"]);
+  assert.match(prompts[0].message, /restart normally/i);
+  assert.equal(readFileSync(file, "utf8"), saved);
+  assert.deepEqual(checks, []);
+  await startupUpdate(win, root, previous, check);
+  assert.deepEqual(prompts[1].buttons, ["Retry", "Later"]);
+  assert.deepEqual(checks, [true]);
+});
