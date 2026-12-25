@@ -6,7 +6,7 @@ import { setImmediate as tick } from "node:timers/promises";
 
 const native = "data:text/javascript," + encodeURIComponent(`
   import { EventEmitter } from "node:events";
-  export const dialog = {}, session = {}, shell = {}, net = {};
+  export const app = { focus() {} }, dialog = {}, session = {}, shell = {}, net = {};
   export class BrowserWindow extends EventEmitter {
     constructor(options) {
       super();
@@ -24,21 +24,21 @@ const native = "data:text/javascript," + encodeURIComponent(`
   }
 `);
 const windowModule = new URL("../dist/login-window.js", import.meta.url);
-const browser = "data:text/javascript," + encodeURIComponent(
-  `export * from "${windowModule.href}"; export const useSystemBrowser = true;`);
+const embedded = "data:text/javascript," + encodeURIComponent(
+  `export * from "${windowModule.href}"; export const useSystemBrowser = false;`);
 const hooks = registerHooks({
   resolve(name, context, next) {
     if (name === "electron") return { url: native, shortCircuit: true };
-    if (name === "./login-window.js" && context.parentURL?.endsWith("?browser")) {
-      return { url: browser, shortCircuit: true };
+    if (name === "./login-window.js" && context.parentURL?.endsWith("?embedded")) {
+      return { url: embedded, shortCircuit: true };
     }
     return next(name, context);
   },
 });
 const { dialog, session, shell } = await import(native);
-const { loginDestination, allowLoginResource } = await import(windowModule.href);
-const { requestLogin } = await import("../dist/login-action.js");
-const { requestLogin: requestBrowser } = await import("../dist/login-action.js?browser");
+const { loginDestination, allowLoginResource, useSystemBrowser } = await import(windowModule.href);
+const { requestLogin: requestBrowser } = await import("../dist/login-action.js");
+const { requestLogin } = await import("../dist/login-action.js?embedded");
 hooks.deregister();
 
 const studio = "https://open-design.ai/studio/";
@@ -50,6 +50,19 @@ const google = "https://accounts.google.com/o/oauth2/v2/auth";
 const apple = "https://appleid.apple.com/auth/authorize";
 const marker = "private-fixture";
 const cookie = { name: "om_session", value: marker, httpOnly: true, secure: true, path: "/studio" };
+
+it("uses the browser by default and leaves both sessions untouched when switching is declined", async () => {
+  assert.equal(useSystemBrowser, true);
+  let opened = false;
+  shell.openExternal = async () => { opened = true; };
+  dialog.showMessageBox = async (_, options) => {
+    assert.deepEqual(options.buttons, ["换账号", "取消"]);
+    assert.match(options.message, /浏览器会先退出.*中途取消.*不会恢复/);
+    return { response: 1 };
+  };
+  assert.equal(await requestBrowser({ isDestroyed: () => false }, true, new AbortController().signal, true), undefined);
+  assert.equal(opened, false);
+});
 
 it("allows login documents, GitHub 2FA and framed Turnstile only in their intended contexts", () => {
   for (const url of [studio + "auth/login", cloud + "login?redirect=x", cloud + "register", cloud + "verify-email",
@@ -109,7 +122,7 @@ function start(zh = false) {
     messages.push(options.message);
     return { response: 1 };
   };
-  const parent = { isDestroyed: () => false };
+  const parent = { isDestroyed: () => false, isMinimized: () => false, show() {}, focus() {} };
   const controller = new AbortController();
   const attempt = requestLogin(parent, zh, controller.signal);
   const child = session.child;

@@ -1,11 +1,9 @@
-import { app, dialog, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
-import { mkdirSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { agentPaths, recoveryWarning } from "./agent-recovery.js";
-import { findAgent, invocation, runAgent, type Command, type Program } from "./agent-cli.js";
-import { backupPath, endpoint, type Agent } from "./agent-config.js";
-import { changeAgent, inspect, type Action } from "./agent-change.js";
+import { app, dialog, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
+import {
+  agentPaths, backupPath, changeAgent, endpoint, findAgent, inspect, invocation, prepareAgentDirectory,
+  recoveryWarning, runAgent, type Action, type Agent, type Command, type Program,
+} from "@open-design/desktop-adapters";
 import { attachAgentIntent, type AgentIntent } from "./agent-intent.js";
 import type { DesktopShellRuntime } from "./main.js";
 
@@ -22,7 +20,6 @@ export function attachLocalAgents(
   const title = zh ? "连接本机 Agent" : "Connect a local agent";
   const cancel = zh ? "取消" : "Cancel";
   const { home, claude, codex } = agentPaths();
-  const cwd = join(runtime.dataRootDir, "agent-run");
   let active: AbortController | undefined;
   let confirmed = false;
   const stop = (): void => active?.abort();
@@ -40,7 +37,9 @@ export function attachLocalAgents(
     let prompting = false;
     function current(): boolean {
       const { session, boot, quit } = runtime.getState();
-      return !signal.aborted && (!intent || confirmed || intent.current()) && !win.isDestroyed() && (prompting || win.isEnabled()) && ready() && !boot.safeModeActive &&
+      // Other modal sheets temporarily disable the parent during a confirmed command.
+      return !signal.aborted && (!intent || confirmed || intent.current()) && !win.isDestroyed() &&
+        (confirmed || prompting || win.isEnabled()) && ready() && !boot.safeModeActive &&
         quit.phase === "Idle" && session.phase !== "Draining" && session.phase === phase &&
         session.activeAccountId === activeAccountId && session.hydrationId === hydrationId;
     }
@@ -84,8 +83,7 @@ export function attachLocalAgents(
       const index = options[choice - 1];
       if (index === undefined) return;
       const agent = agents[index]!, file = files[index]!, path = paths[index]!;
-      if (!isAbsolute(path) || path.startsWith("\\\\") || /[\r\n]/.test(path)) throw Error("Unsafe path");
-      mkdirSync(cwd, { mode: 0o700, recursive: true });
+      const cwd = prepareAgentDirectory(runtime.dataRootDir, path);
       const run = async (key: Command, check: AbortSignal): Promise<string> => {
         if (!isDeepStrictEqual(await findAgent(agent, home), file)) throw Error("Agent changed");
         if (check === signal && !current()) controller.abort();
