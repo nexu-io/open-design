@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   acquirePackagedHeadlessStartup,
+  PACKAGED_LINUX_HEADLESS_DISPLAY_ARGS,
   parsePackagedHeadlessRequest,
   resolvePackagedMcpBootstrapLaunch,
   runPackagedMcpActionAgainstExistingDaemon,
@@ -69,11 +70,48 @@ describe("resolvePackagedMcpBootstrapLaunch", () => {
     expect(resolvePackagedMcpBootstrapLaunch({
       currentExecutablePath: "/tmp/payload/open-design",
       installedLaunchPath: "/opt/open-design/open-design",
-      platform: "linux",
+      platform: "win32",
     })).toEqual({
       command: "/opt/open-design/open-design",
       args: ["--headless"],
     });
+  });
+
+  // Issue #9812: a Linux MCP session has no display, so the bootstrap argv it
+  // spawns must not ask Electron for an X/Wayland platform or a GPU child.
+  it("keeps a Linux headless bootstrap off the display server", () => {
+    expect(resolvePackagedMcpBootstrapLaunch({
+      currentExecutablePath: "/tmp/payload/open-design",
+      installedLaunchPath: "/opt/open-design/open-design",
+      platform: "linux",
+    })).toEqual({
+      command: "/opt/open-design/open-design",
+      args: ["--headless", ...PACKAGED_LINUX_HEADLESS_DISPLAY_ARGS],
+    });
+  });
+
+  it("never weakens the sandbox for a Linux headless bootstrap", () => {
+    const { args } = resolvePackagedMcpBootstrapLaunch({
+      installedLaunchPath: "/opt/open-design/open-design",
+      platform: "linux",
+    });
+    expect(args).not.toContain("--no-sandbox");
+    expect(args.some((arg) => arg.startsWith("--no-sandbox"))).toBe(false);
+    // Linux is never a managed outer, so no managed marker either way.
+    expect(args).not.toContain(MCP_BOOTSTRAP_CONTRACT.MANAGED_ARG);
+  });
+
+  // A desktop launch never reads this argv, and macOS/Windows registrations
+  // must keep the exact shape they have today.
+  it("leaves the macOS and Windows bootstrap argv untouched", () => {
+    expect(resolvePackagedMcpBootstrapLaunch({
+      installedLaunchPath: "/Applications/Open Design.app",
+      platform: "darwin",
+    }).args).toEqual(["-g", "-j", "/Applications/Open Design.app", "--args", "--headless"]);
+    expect(resolvePackagedMcpBootstrapLaunch({
+      installedLaunchPath: "C:\\Program Files\\Open Design\\Open Design.exe",
+      platform: "win32",
+    }).args).toEqual(["--headless"]);
   });
 });
 
