@@ -1,4 +1,5 @@
 import type { StrategyInputStageV2 } from '../plugins/strategy-v2.js';
+import { assertCanonicalXmlText as assertXmlText } from './canonical-xml.js';
 
 export const OD_NEXT_PROMPT_BUNDLE_SCHEMA_V1 =
   'open-design.od-next-prompt-bundle/v1' as const;
@@ -39,27 +40,6 @@ const XML_ATTRIBUTE_ENTITIES: Readonly<Record<string, string>> = {
   lt: '<',
   quot: '"',
 };
-
-function assertXmlText(value: string, field: string): string {
-  if (typeof value !== 'string') {
-    throw new TypeError(field + ' must be a string.');
-  }
-  const normalized = value.replace(/\r\n?/g, '\n');
-  for (const character of normalized) {
-    const codePoint = character.codePointAt(0) ?? 0;
-    if (
-      codePoint === 0x09
-      || codePoint === 0x0a
-      || (codePoint >= 0x20 && codePoint <= 0xd7ff)
-      || (codePoint >= 0xe000 && codePoint <= 0xfffd)
-      || (codePoint >= 0x10000 && codePoint <= 0x10ffff)
-    ) {
-      continue;
-    }
-    throw new TypeError(field + ' contains a character forbidden by XML 1.0.');
-  }
-  return normalized;
-}
 
 function requireNonBlank(value: string, field: string): string {
   const normalized = assertXmlText(value, field);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  assertCanonicalXmlText,
   type CanonicalXmlNode,
   indexCanonicalXmlChildren,
   parseCanonicalXml,
@@ -114,6 +115,91 @@ describe('canonical XML tree', () => {
       .toThrow(/out of canonical order/);
     expect(() => indexCanonicalXmlChildren(root, ['branch'], 'root'))
       .toThrow(/unexpected child: tail/);
+  });
+});
+
+describe('canonical XML text validation', () => {
+  it('accepts the legal edges of the XML 1.0 character range', () => {
+    // TAB, LF, the lowest printable, both sides of the surrogate gap, the last
+    // legal BMP code point, and both ends of the astral range.
+    for (const legal of [
+      '\u0009',
+      '\u000A',
+      '\u0020',
+      '\uD7FF',
+      '\uE000',
+      '\uFFFD',
+      '\u{10000}',
+      '\u{10FFFF}',
+    ]) {
+      expect(assertCanonicalXmlText('a' + legal + 'b', 'leaf')).toBe('a' + legal + 'b');
+    }
+    expect(assertCanonicalXmlText('', 'leaf')).toBe('');
+  });
+
+  it('accepts a well-formed astral pair but rejects either half alone', () => {
+    const astral = '\u{1F600}';
+    expect(assertCanonicalXmlText(astral, 'leaf')).toBe(astral);
+    expect(assertCanonicalXmlText('a' + astral + astral + 'b', 'leaf'))
+      .toBe('a' + astral + astral + 'b');
+    // A legal pair must not license a stray half later in the same string.
+    expect(() => assertCanonicalXmlText(astral + '\uD83D', 'leaf'))
+      .toThrow(new TypeError('leaf contains a character forbidden by XML 1.0.'));
+    expect(() => assertCanonicalXmlText(astral + '\uDE00', 'leaf'))
+      .toThrow(new TypeError('leaf contains a character forbidden by XML 1.0.'));
+    expect(() => assertCanonicalXmlText('\uD83D' + astral, 'leaf'))
+      .toThrow(new TypeError('leaf contains a character forbidden by XML 1.0.'));
+    expect(() => assertCanonicalXmlText('\uD83D\uD83D', 'leaf'))
+      .toThrow(new TypeError('leaf contains a character forbidden by XML 1.0.'));
+    expect(() => assertCanonicalXmlText('\uDE00\uDE00', 'leaf'))
+      .toThrow(new TypeError('leaf contains a character forbidden by XML 1.0.'));
+    expect(() => assertCanonicalXmlText('\uD83D', 'leaf'))
+      .toThrow(new TypeError('leaf contains a character forbidden by XML 1.0.'));
+    expect(() => assertCanonicalXmlText('\uDE00', 'leaf'))
+      .toThrow(new TypeError('leaf contains a character forbidden by XML 1.0.'));
+  });
+
+  it('rejects every forbidden control and noncharacter, naming the field', () => {
+    for (const forbidden of [
+      '\u0000', '\u0001', '\u0008', '\u000B', '\u000C', '\u000E', '\u001F',
+      '\uFFFE', '\uFFFF',
+    ]) {
+      expect(() => assertCanonicalXmlText('a' + forbidden + 'b', 'root/leaf'))
+        .toThrow(new TypeError('root/leaf contains a character forbidden by XML 1.0.'));
+      expect(() => assertCanonicalXmlText(forbidden, 'root/leaf'))
+        .toThrow(new TypeError('root/leaf contains a character forbidden by XML 1.0.'));
+      expect(() => assertCanonicalXmlText('plain text' + forbidden, 'root/leaf'))
+        .toThrow(new TypeError('root/leaf contains a character forbidden by XML 1.0.'));
+    }
+  });
+
+  it('normalizes CR and CRLF to LF without rejecting them', () => {
+    expect(assertCanonicalXmlText('a\r\nb\rc\n', 'leaf')).toBe('a\nb\nc\n');
+    expect(assertCanonicalXmlText('\r', 'leaf')).toBe('\n');
+    expect(assertCanonicalXmlText('\r\r\n', 'leaf')).toBe('\n\n');
+    expect(assertCanonicalXmlText('no carriage return', 'leaf')).toBe('no carriage return');
+    // Normalization runs first, so a CR ahead of a forbidden character still rejects.
+    expect(() => assertCanonicalXmlText('a\r\n\u0000', 'leaf'))
+      .toThrow(new TypeError('leaf contains a character forbidden by XML 1.0.'));
+  });
+
+  it('rejects text that is not a string', () => {
+    expect(() => assertCanonicalXmlText(undefined as unknown as string, 'leaf'))
+      .toThrow(new TypeError('leaf must be a string.'));
+    expect(() => assertCanonicalXmlText(7 as unknown as string, 'leaf'))
+      .toThrow(new TypeError('leaf must be a string.'));
+  });
+
+  it('validates the same way on repeated and interleaved calls', () => {
+    const astral = '\u{1F600}';
+    for (let round = 0; round < 4; round += 1) {
+      expect(assertCanonicalXmlText('x' + astral + 'y', 'leaf')).toBe('x' + astral + 'y');
+      expect(() => assertCanonicalXmlText('x' + astral + '\uD800', 'leaf'))
+        .toThrow(new TypeError('leaf contains a character forbidden by XML 1.0.'));
+      expect(assertCanonicalXmlText('plain', 'leaf')).toBe('plain');
+      expect(() => assertCanonicalXmlText('a\u0000b', 'leaf'))
+        .toThrow(new TypeError('leaf contains a character forbidden by XML 1.0.'));
+    }
   });
 });
 

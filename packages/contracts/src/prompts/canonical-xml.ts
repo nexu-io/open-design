@@ -51,6 +51,36 @@ const XML_ATTRIBUTE_ENTITIES: Readonly<Record<string, string>> = {
 };
 
 /**
+ * Every UTF-16 code unit XML 1.0 forbids: the C0 controls other than TAB and
+ * LF, the two noncharacters at the end of the BMP, and surrogate units. The
+ * engine scans for this set natively, which is what keeps the check cheap on
+ * prompt-sized text. Global so `exec` can be steered past a well-formed pair;
+ * `lastIndex` is always assigned before use, so no state leaks between calls.
+ */
+const FORBIDDEN_UNIT_PATTERN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF\uD800-\uDFFF]/g;
+
+/** True when `text` holds a code point XML 1.0 forbids. */
+function hasForbiddenXmlCharacter(text: string): boolean {
+  FORBIDDEN_UNIT_PATTERN.lastIndex = 0;
+  for (
+    let match = FORBIDDEN_UNIT_PATTERN.exec(text);
+    match !== null;
+    match = FORBIDDEN_UNIT_PATTERN.exec(text)
+  ) {
+    const at = match.index;
+    const unit = text.charCodeAt(at);
+    // Anything matched that is not a high surrogate is forbidden outright.
+    if (unit < 0xd800 || unit > 0xdbff) return true;
+    // A high surrogate is only legal as the first half of a well-formed pair;
+    // stepping past that pair lets the scan continue at the next code point.
+    const next = at + 1 < text.length ? text.charCodeAt(at + 1) : 0;
+    if (next < 0xdc00 || next > 0xdfff) return true;
+    FORBIDDEN_UNIT_PATTERN.lastIndex = at + 2;
+  }
+  return false;
+}
+
+/**
  * Reject every code point XML 1.0 forbids and normalize newlines, so the same
  * logical text cannot produce two different byte strings.
  */
@@ -58,18 +88,12 @@ export function assertCanonicalXmlText(value: string, field: string): string {
   if (typeof value !== 'string') {
     throw new TypeError(field + ' must be a string.');
   }
-  const normalized = value.replace(/\r\n?/g, '\n');
-  for (const character of normalized) {
-    const codePoint = character.codePointAt(0) ?? 0;
-    if (
-      codePoint === 0x09
-      || codePoint === 0x0a
-      || (codePoint >= 0x20 && codePoint <= 0xd7ff)
-      || (codePoint >= 0xe000 && codePoint <= 0xfffd)
-      || (codePoint >= 0x10000 && codePoint <= 0x10ffff)
-    ) {
-      continue;
-    }
+  // `replace` copies the whole string even when there is nothing to replace;
+  // prompts are large and overwhelmingly use LF already.
+  const normalized = value.indexOf('\r') === -1
+    ? value
+    : value.replace(/\r\n?/g, '\n');
+  if (hasForbiddenXmlCharacter(normalized)) {
     throw new TypeError(field + ' contains a character forbidden by XML 1.0.');
   }
   return normalized;
