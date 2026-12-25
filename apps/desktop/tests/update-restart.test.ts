@@ -257,3 +257,22 @@ async function checkRestart(t, mode) {
     assert.deepEqual(launches, []);
   }
 }
+
+it("routes a sibling update through the primary and honors edits in either project", async t => {
+  const { win, window, runtime, log } = fixture(t);
+  const second = window(2);
+  const downloads = { directCount: 0, children: new Set(), disposeFeedback() {} };
+  const group = { editors: new Map([[win, downloads], [second, { ...downloads }]]), closingOne: false, switching: false };
+  attachQuit(win, runtime, downloads, undefined, group);
+  const quit = attachQuit(second, runtime, downloads, undefined, group);
+  for (const editor of [win, second]) {
+    assert.equal(await quit(assert.fail, async () => {
+      assert.ok(!win.enabled && !second.enabled);
+      editor.webContents.revision++;
+      return assert.fail;
+    }, true), false);
+    assert.ok(win.enabled && second.enabled && !win.destroyed && !second.destroyed);
+  }
+  assert.equal(log.filter(line => line === "cookies:2").length, 4);
+  assert.equal(runtime.getState().quit.phase, "Idle");
+});
