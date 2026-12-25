@@ -218,6 +218,7 @@ import {
   prepareImageExportTarget,
   planDeckImageCapture,
   requestPreviewSnapshot,
+  safeFilename,
   sourceLooksLikeExportableDeck,
   sourceLooksLikeNavigableDeck,
   type ExportProgress,
@@ -299,6 +300,10 @@ import {
   exportFailureToast,
   genericExportFailedToast,
 } from './export-failure-toast';
+import {
+  exportDownloadStartedToast,
+  type ExportFeedbackToastState,
+} from './export-feedback-toast';
 import {
   PreviewDrawOverlay,
   ANNOTATION_EVENT,
@@ -20065,6 +20070,10 @@ function MarkdownViewer({
   const { workspaceContext } = useProjectCollabContext();
   const [text, setText] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // Success feedback for the Download → Export as Markdown action below
+  // (#1236): it used to complete silently, unlike the share-menu exports
+  // in the HTML viewer. See ./export-feedback-toast for the copy rules.
+  const [mdExportToast, setMdExportToast] = useState<ExportFeedbackToastState | null>(null);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
   const downloadMenuRef = useRef<HTMLDivElement | null>(null);
   useDismissOnOutsideInteraction(downloadMenuOpen, downloadMenuRef, () => setDownloadMenuOpen(false));
@@ -20684,7 +20693,19 @@ function MarkdownViewer({
                     onClick={() => {
                       if (viewerOnly) return;
                       setDownloadMenuOpen(false);
-                      exportAsMd(text, exportTitle);
+                      if (text === null) return;
+                      try {
+                        exportAsMd(text, exportTitle);
+                        setMdExportToast(
+                          exportDownloadStartedToast(
+                            t,
+                            `${safeFilename(exportTitle, 'artifact')}.md`,
+                          ),
+                        );
+                      } catch (error) {
+                        console.warn('[MarkdownViewer] Markdown export failed:', error);
+                        setMdExportToast(exportFailureToast(error, t));
+                      }
                     }}
                   >
                     <span className="share-menu-icon"><RemixIcon name="file-line" size={15} /></span>
@@ -20750,6 +20771,19 @@ function MarkdownViewer({
           </>
         )}
       </div>
+      {mdExportToast
+        ? createPortal(
+            <TopStackedToast
+              message={mdExportToast.message}
+              details={mdExportToast.details}
+              tone={mdExportToast.tone}
+              role={mdExportToast.tone === 'error' ? 'alert' : 'status'}
+              ttlMs={4000}
+              onDismiss={() => setMdExportToast(null)}
+            />,
+            document.body,
+          )
+        : null}
     </div>
   );
 }
