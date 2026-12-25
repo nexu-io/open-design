@@ -14,7 +14,7 @@ export function desktopMenu(
   const command = (id: Action, label: string, accelerator?: string): Item =>
     ({ id, label, ...(accelerator && { accelerator }), click: () => navigate(id) });
   const macRole = (role: NonNullable<Item["role"]>, label: string): Item => zh ? { role, label } : { role };
-  // Mirror Electron 46's macOS editMenu and windowMenu defaults. Supplying
+  // Mirror Electron 46's platform-specific editMenu and windowMenu defaults. Supplying
   // labels on the parent alone leaves the generated submenus in English.
   const edit: Item = { role: "editMenu", label: zh ? "编辑" : "Edit" };
   const windowMenu: Item = { role: "windowMenu", label: zh ? "窗口" : "Window" };
@@ -30,6 +30,15 @@ export function desktopMenu(
       { label: "语音", submenu: [macRole("startSpeaking", "开始朗读"), macRole("stopSpeaking", "停止朗读")] },
     ];
     windowMenu.submenu = [macRole("minimize", "最小化"), macRole("zoom", "缩放"), separator, macRole("front", "前置全部窗口")];
+  } else if (zh) {
+    edit.submenu = [
+      { role: "undo", label: "撤销" }, { role: "redo", label: "重做" }, separator,
+      { role: "cut", label: "剪切" }, { role: "copy", label: "复制" }, { role: "paste", label: "粘贴" },
+      { role: "delete", label: "删除" }, separator, { role: "selectAll", label: "全选" },
+    ];
+    windowMenu.submenu = [
+      { role: "minimize", label: "最小化" }, { role: "zoom", label: "缩放" }, { role: "close", label: "关闭" },
+    ];
   }
   const account: Item[] = [
     { label: zh ? "登录" : "Sign in", click: () => login() },

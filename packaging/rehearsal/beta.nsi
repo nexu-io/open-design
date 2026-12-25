@@ -1,4 +1,7 @@
 Unicode true
+!include "nsDialogs.nsh"
+LoadLanguageFile "${NSISDIR}\Contrib\Language files\English.nlf"
+LoadLanguageFile "${NSISDIR}\Contrib\Language files\SimpChinese.nlf"
 RequestExecutionLevel user
 !ifndef UNSIGNED_FIXTURE
   Icon "${APP_ICON}"
@@ -8,6 +11,51 @@ RequestExecutionLevel user
 !endif
 Name "${DISPLAY}"
 !define ROOT "$LOCALAPPDATA\Programs\${INTERNAL}"
+
+!ifdef GENERATE
+LangString RemovePrompt ${LANG_ENGLISH} "Uninstall OpenDesign? This removes the app and keeps your local projects and settings in:$\r$\n$APPDATA\${INTERNAL}"
+LangString RemovePrompt ${LANG_SIMPCHINESE} "要卸载 OpenDesign 吗？将删除程序，保留本机的项目和设置，位置如下：$\r$\n$APPDATA\${INTERNAL}"
+LangString Kept ${LANG_ENGLISH} "Modified files were preserved in the application folder."
+LangString Kept ${LANG_SIMPCHINESE} "已修改的文件保留在程序目录中。"
+LangString RemoveFailed ${LANG_ENGLISH} "OpenDesign could not be uninstalled. Quit OpenDesign and retry."
+LangString RemoveFailed ${LANG_SIMPCHINESE} "未能卸载 OpenDesign。请退出 OpenDesign 后重试。"
+Function un.onInit
+  IfSilent confirmed
+  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$(RemovePrompt)" IDYES confirmed
+  Abort
+confirmed:
+FunctionEnd
+!else
+LangString NotInstalled ${LANG_ENGLISH} "OpenDesign was not installed"
+LangString NotInstalled ${LANG_SIMPCHINESE} "未能安装 OpenDesign"
+LangString ExitSetup ${LANG_ENGLISH} "Exit Setup"
+LangString ExitSetup ${LANG_SIMPCHINESE} "退出安装"
+LangString AlreadyInstalled ${LANG_ENGLISH} "This version of OpenDesign is already installed. Open it now?"
+LangString AlreadyInstalled ${LANG_SIMPCHINESE} "这个版本的 OpenDesign 已经装好了。现在打开吗？"
+LangString NewerInstalled ${LANG_ENGLISH} "A newer version of OpenDesign is installed. You cannot install an older version."
+LangString NewerInstalled ${LANG_SIMPCHINESE} "已安装更高版本的 OpenDesign，无法安装旧版本。"
+LangString Running ${LANG_ENGLISH} "OpenDesign is running. Quit OpenDesign and try again."
+LangString Running ${LANG_SIMPCHINESE} "OpenDesign 正在运行。请先退出 OpenDesign，再重试。"
+LangString Failed ${LANG_ENGLISH} "Setup could not verify or install OpenDesign. Check the application folder and shortcuts, then retry."
+LangString Failed ${LANG_SIMPCHINESE} "无法验证或安装 OpenDesign。请检查程序目录和快捷方式后重试。"
+
+; Never leave a failed install on NSIS's default Completed screen.
+Var Failure
+Page instfiles
+Page custom ShowFailure
+Function ShowFailure
+  StrCmp $Failure "" 0 +2
+  Abort
+  nsDialogs::Create 1018
+  Pop $2
+  SendMessage $HWNDPARENT ${WM_SETTEXT} 0 "STR:$(NotInstalled)"
+  GetDlgItem $2 $HWNDPARENT 1
+  SendMessage $2 ${WM_SETTEXT} 0 "STR:$(ExitSetup)"
+  ${NSD_CreateLabel} 0 12u 100% 80u "$Failure"
+  Pop $2
+  nsDialogs::Show
+FunctionEnd
+!endif
 
 ; Both operations run the copy embedded in this executable, never installed scripts.
 !macro RunSetup action
@@ -22,9 +70,17 @@ Name "${DISPLAY}"
   Pop $0
   Pop $1
   StrCmp $0 0 done
-  StrCmp $0 10 0 +3
-  MessageBox MB_ICONINFORMATION "Modified files were preserved in the application folder." /SD IDOK
-  Goto done
+  !ifdef GENERATE
+    StrCmp $0 10 0 failed
+    MessageBox MB_ICONINFORMATION "$(Kept)" /SD IDOK
+    Goto done
+  !else
+    StrCmp $0 11 0 failed
+    MessageBox MB_YESNO|MB_ICONINFORMATION "$(AlreadyInstalled)" /SD IDNO IDNO done
+    Exec '"${ROOT}\${INTERNAL}.exe"'
+    Goto done
+  !endif
+failed:
   !ifdef UNSIGNED_FIXTURE
     FileOpen $2 "$TEMP\od-nsis-fixture.log" w
     FileWriteUTF16LE $2 "$0 $1"
@@ -33,8 +89,16 @@ Name "${DISPLAY}"
   SetErrorLevel 1
   StrCmp $0 23 0 +2
   SetErrorLevel 23
-  MessageBox MB_ICONSTOP "OpenDesign Beta ${action} failed ($0). $1 Close the app and retry. Check for existing files or shortcuts." /SD IDOK
-  Abort
+  !ifdef GENERATE
+    MessageBox MB_ICONSTOP "$(RemoveFailed)" /SD IDOK
+    Quit
+  !else
+    StrCpy $Failure "$(Failed)"
+    StrCmp $0 12 0 +2
+    StrCpy $Failure "$(NewerInstalled)"
+    StrCmp $0 13 0 +2
+    StrCpy $Failure "$(Running)"
+  !endif
 done:
 !macroend
 

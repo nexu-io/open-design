@@ -118,3 +118,20 @@ it("localizes macOS roles without changing the English default submenus", () => 
   assert.deepEqual(en[5], { role: "windowMenu", label: "Window" });
   assert.deepEqual(en[0].submenu.find(item => item.role === "hide"), { role: "hide" });
 });
+
+it("translates Windows Edit and Window without overriding Electron shortcuts", () => {
+  const [ , edit, , , window] = desktopMenu("win32", true, () => {}, () => {}, [], []);
+  const labels = items => items.map(({ role, type, label, accelerator, click }) => {
+    assert.equal(accelerator, undefined);
+    assert.equal(click, undefined);
+    return type === "separator" ? "-" : [role, label];
+  });
+  assert.deepEqual(labels(edit.submenu), [
+    ["undo", "撤销"], ["redo", "重做"], "-", ["cut", "剪切"], ["copy", "复制"],
+    ["paste", "粘贴"], ["delete", "删除"], "-", ["selectAll", "全选"],
+  ]);
+  assert.deepEqual(labels(window.submenu), [["minimize", "最小化"], ["zoom", "缩放"], ["close", "关闭"]]);
+  const en = desktopMenu("win32", false, () => {}, () => {}, [], []);
+  assert.deepEqual(en[1], { role: "editMenu", label: "Edit" });
+  assert.deepEqual(en[4], { role: "windowMenu", label: "Window" });
+});

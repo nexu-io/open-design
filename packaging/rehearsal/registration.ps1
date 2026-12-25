@@ -22,6 +22,8 @@ $values = [ordered]@{
     NoModify = 1
     NoRepair = 1
 }
+# The signed package identity is checked against Authenticode by Confirm-Tree.
+if (!$identity.fixture) { $values.Publisher = $identity.publisher }
 Add-Type -Path (Join-Path $stage 'link.cs')
 $shell = New-Object -ComObject WScript.Shell
 
@@ -35,7 +37,14 @@ function Confirm-Record($version, $digest) {
     $values.Inventory = $digest
     $record = Get-ItemProperty -LiteralPath $key
     foreach ($field in $values.Keys) {
+        # Earlier installers omitted Publisher. Reject any conflicting value.
+        if ($field -eq 'Publisher' -and $null -eq $record.$field) { continue }
         if ($record.$field -cne $values[$field]) { throw 'Unexpected uninstall registration' }
+    }
+}
+function Add-MissingPublisher {
+    if ($values.Contains('Publisher') -and $null -eq (Get-ItemProperty -LiteralPath $key).Publisher) {
+        New-ItemProperty -LiteralPath $key -Name Publisher -Value $values.Publisher | Out-Null
     }
 }
 function Confirm-Registration($version = $identity.version, $digest = (Get-FileHash -LiteralPath $receipt).Hash) {

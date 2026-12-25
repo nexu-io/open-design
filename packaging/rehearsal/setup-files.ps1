@@ -244,6 +244,12 @@ try {
     Confirm-Directory $programs
     Invoke-Setup $Action
 } catch {
+    # Only a fully verified same-version installation can offer to launch.
+    switch -CaseSensitive ($_.Exception.Message) {
+        'Already installed' { exit 11 }
+        'Newer version installed' { exit 12 }
+        'Application running' { exit 13 }
+    }
     [Console]::Error.WriteLine("Setup stage $phase failed at line $($_.InvocationInfo.ScriptLineNumber)")
     exit 1
 } finally {

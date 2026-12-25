@@ -126,6 +126,7 @@ test('every interrupted Setup state accepts install A, install B or uninstall', 
     ${functions}
     function Get-DirectoryId($dir) { Confirm-Directory $dir; return 'fixture' }
     function Confirm-Publisher {}
+    function Add-MissingPublisher {}
     function Confirm-Stopped {}
     function Repair-Links {}
     function Confirm-Tree($dir, $version, $digest) {
@@ -188,7 +189,7 @@ test('every interrupted Setup state accepts install A, install B or uninstall', 
                     $_.Exception.Message -like 'Previous version restored*') {
                     Confirm-Record '1.0.0-beta.17' (Get-Digest $receipt)
                     if ($next -eq 'B') { Run-Package B }
-                } elseif ($from -ne 'B' -or $next -ne 'A' -or $_.Exception.Message -ne 'Expected a higher version') {
+                } elseif ($from -ne 'B' -or $next -ne 'A' -or $_.Exception.Message -ne 'Already installed') {
                     throw
                 }
             }
@@ -207,4 +208,52 @@ test('every interrupted Setup state accepts install A, install B or uninstall', 
   const result = spawnSync('pwsh', ['-NoProfile', '-File', script, b.stage], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.equal(result.stdout.match(/ -> /g)?.length, 45);
+});
+
+const nsis = readFileSync(new URL('beta.nsi', import.meta.url), 'utf8');
+test('Setup ends failures with a localized failure title and an explicit exit button', () => {
+  assert.match(nsis, /SendMessage \$HWNDPARENT .*\$\(NotInstalled\)/);
+  assert.match(nsis, /GetDlgItem .* 1\s+SendMessage .*\$\(ExitSetup\)/);
+  assert.doesNotMatch(nsis, /MessageBox .*\$1/);
+  for (const id of ['NotInstalled', 'ExitSetup', 'AlreadyInstalled', 'NewerInstalled', 'Running']) {
+    for (const language of ['ENGLISH', 'SIMPCHINESE']) assert.ok(nsis.includes('LangString ' + id + ' ${LANG_' + language + '}'));
+  }
+});
+
+test('interactive removal explains the retained profile before starting', () => {
+  assert.match(nsis, /Function un.onInit[\s\S]*MB_DEFBUTTON2[\s\S]*Abort[\s\S]*FunctionEnd/);
+  assert.match(nsis, /projects and settings.*\$APPDATA\\\$\{INTERNAL\}/);
+  assert.match(nsis, /项目和设置.*\$APPDATA\\\$\{INTERNAL\}/);
+});
+
+test('only signed registrations include the verified publisher and older records remain valid', { skip: !ps }, () => {
+  const source = readFileSync(new URL('registration.ps1', import.meta.url), 'utf8');
+  const publisher = JSON.parse(readFileSync(new URL('public.json', import.meta.url))).windowsPublisher;
+  assert.equal(publisher, '上海智启心源人工智能科技有限公司');
+  const result = spawnSync('pwsh', ['-NoProfile', '-Command', `
+    $ErrorActionPreference = 'Stop'
+    function Get-ItemProperty { return $record }
+    function New-ItemProperty($LiteralPath, $Name, $Value) { $record.Add($Name, $Value) }
+    ${source.slice(source.indexOf('function Confirm-Record'), source.indexOf('function Confirm-Registration'))}
+    foreach ($fixture in $true, $false) {
+        $identity = @{ fixture = $fixture; publisher = '${publisher}' }
+        ${source.slice(source.indexOf('$values ='), source.indexOf('Add-Type'))}
+        if ($values.Contains('Publisher') -eq $fixture) { throw 'Wrong fixture attribution' }
+        $record = @{} + $values
+        $record.Remove('Publisher')
+        $record.DisplayVersion = 'old'
+        $record.Inventory = 'hash'
+        Confirm-Record old hash
+        Add-MissingPublisher
+        if ($fixture -and $record.Contains('Publisher')) { throw 'Unsigned publisher' }
+        if (!$fixture -and $record.Publisher -cne $identity.publisher) { throw 'Publisher not repaired' }
+        if (!$fixture) {
+            $record.Publisher = 'Other'
+            try { Confirm-Record old hash; throw 'Wrong publisher accepted' }
+            catch { if ($_.Exception.Message -ne 'Unexpected uninstall registration') { throw } }
+        }
+    }
+    exit 0
+  `], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
 });

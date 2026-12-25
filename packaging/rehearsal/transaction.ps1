@@ -126,7 +126,7 @@ function Move-Tree($from, $to) {
     }
 }
 
-# The only registration values that change are version and receipt hash.
+# Upgrade changes the version and receipt hash and fills missing publisher metadata.
 # Shortcuts, commands and login entries point to the same fixed path throughout.
 function Confirm-Owner($state) {
     $record = Get-ItemProperty -LiteralPath $key
@@ -195,6 +195,7 @@ function Upgrade-Beta($state, $incoming) {
         Confirm-Tree $root $state.version $state.digest
         Set-Phase 'switch-registration'
         Set-Version $state $state.version $state.digest
+        Add-MissingPublisher
         Repair-Links
         [IO.File]::Move($journal, (Join-Path $work 'committed.json'))
     } catch {
@@ -206,11 +207,12 @@ function Upgrade-Beta($state, $incoming) {
 function Get-UpgradeBase {
     if ($identity.fixture) { throw 'Unsigned fixtures cannot upgrade installed applications' }
     $record = Get-ItemProperty -LiteralPath $key
-    if ((Convert-BetaVersion $record.DisplayVersion) -ge (Convert-BetaVersion $identity.version)) {
-        throw 'Expected a higher version'
-    }
+    $installed = Convert-BetaVersion $record.DisplayVersion
+    $incoming = Convert-BetaVersion $identity.version
     Confirm-Stopped
     Confirm-Record $record.DisplayVersion $record.Inventory
     Confirm-Tree $root $record.DisplayVersion $record.Inventory
+    if ($installed -eq $incoming) { throw 'Already installed' }
+    if ($installed -gt $incoming) { throw 'Newer version installed' }
     return $record
 }
