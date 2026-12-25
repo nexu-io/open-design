@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { bootstrapDesktopShell } from "../dist/main.js";
 import { attachLocalAgents } from "../dist/agent-connect.js";
 import { attachQuit } from "../dist/quit.js";
-import { endpoint } from "../dist/agent-config.js";
+import { endpoint } from "@open-design/desktop-adapters";
 
 const home = homedir();
 assert.ok(home.startsWith(tmpdir() + "/"));
