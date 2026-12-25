@@ -168,7 +168,7 @@ it("unlocks on timeout even if a provider ignores cancellation and settles late"
   assert.equal(runtime.getState().quit.phase, "Idle");
 });
 
-for (const mode of ["withdrawn", "short", "boundary", "shorter", "longer", "during quit", "v1 changed", "v1 missing", "v1 stale", "v1 good"]) {
+for (const mode of ["withdrawn", "short", "boundary", "shorter", "longer", "during quit", "v1 changed", "v1 missing", "v1 stale", "v2 stale", "v1 good"]) {
   it("rechecks a staged Chromium download before restart: " + mode, t => checkRestart(t, mode));
 }
 
@@ -218,7 +218,7 @@ async function checkRestart(t, mode) {
           }
           response.write(signUpdateFeedV2({
             channel: "test", schema: 2, sequence: count, product: "opendesign-next-test",
-            notBeforeMs: Date.now() - 5000, notAfterMs: count === 1 ? original : refreshed,
+            notBeforeMs: Date.now() - 5000, notAfterMs: count === 1 ? original : mode === "v2 stale" ? now : refreshed,
             darwin: { paused: revoked, percentage: revoked ? 0 : 100, revoked: revoked ? [version] : [], minVersion: null, targets: [item] },
             win32: { paused: false, percentage: 0, revoked: [], minVersion: null, targets: [] },
           }, pair.privateKey.export({ type: "pkcs8", format: "pem" })));
@@ -231,14 +231,16 @@ async function checkRestart(t, mode) {
   const downloads = { directCount: 0, children: new Set(), disposeFeedback() {} };
   const quit = attachQuit(win, runtime, downloads);
   attachQuit(second, runtime, { ...downloads });
-  dialog.showMessageBox = async () => ({ response: 1 });
+  const prompts = [];
+  dialog.showMessageBox = async (_, options) => { prompts.push(options.message); return { response: 1 }; };
   await checkForUpdate(win, runtime, quit, source, target, async staged => ({
     async recheck() {},
     async install(expiry) { installed.push(expiry); await staged.dispose(); },
     async discard() { discarded = true; await staged.dispose(); },
   }), false, async () => {});
   assert.equal(count, 2);
-  if (["short", "boundary", "withdrawn", "v1 changed", "v1 missing", "v1 stale"].includes(mode)) {
+  if (mode.endsWith("stale")) assert.match(prompts.at(-1), /system date.*automatic time sync|系统日期.*自动对时/);
+  if (["short", "boundary", "withdrawn", "v1 changed", "v1 missing", "v1 stale", "v2 stale"].includes(mode)) {
     assert.ok(discarded && win.enabled && !win.destroyed && second.enabled && !second.destroyed);
     assert.equal(runtime.getState().quit.phase, "Idle");
     assert.ok(!updateLocked(runtime));
