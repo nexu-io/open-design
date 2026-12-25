@@ -20,6 +20,12 @@ function Get-Incoming($state) {
     return Join-Path $programs ('.od-install-' + $state.id)
 }
 
+# Only absence can retire a lost stage. Access errors and changed identities must still stop recovery.
+function Test-Missing($path) {
+    try { [void][IO.File]::GetAttributes($path); return $false }
+    catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] { return $true }
+}
+
 function Invoke-Setup($action) {
     Set-Phase 'preflight'
     $install = $action -eq 'install'
@@ -32,8 +38,10 @@ function Invoke-Setup($action) {
         foreach ($field in $saved.PSObject.Properties) { $state[$field.Name] = $field.Value }
         switch -CaseSensitive ($state.phase) {
             'extracting' {
-                if ((Get-DirectoryId (Get-Incoming $state)) -cne $state.directory) { throw 'Staging directory changed' }
-                if ($install -and $state.setup -eq (Get-Digest $Source)) {
+                $incoming = Get-Incoming $state
+                $missing = Test-Missing $incoming
+                if (!$missing -and (Get-DirectoryId $incoming) -cne $state.directory) { throw 'Staging directory changed' }
+                if (!$missing -and $install -and $state.setup -eq (Get-Digest $Source)) {
                     $resume = $state
                 } else {
                     # The other package cannot authenticate partial bytes. Retain
@@ -43,8 +51,14 @@ function Invoke-Setup($action) {
                 }
             }
             'prepared' {
-                Complete-Install $state
-                if ($install -and $state.setup -eq (Get-Digest $Source)) { return }
+                # After promotion the same directory is at the installed path.
+                if ((Test-Missing (Get-Incoming $state)) -and (Test-Missing $root)) {
+                    [IO.File]::Delete($journal)
+                    if (!$install) { return }
+                } else {
+                    Complete-Install $state
+                    if ($install -and $state.setup -eq (Get-Digest $Source)) { return }
+                }
             }
             'switching' {
                 Restore-Interrupted $state

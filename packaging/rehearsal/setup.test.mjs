@@ -159,14 +159,15 @@ test('every interrupted Setup state accepts install A, install B or uninstall', 
     $rows = @(
         'A extracting extracting', 'A prepared prepared', 'A promoted prepared', 'A verified prepared',
         'B extracting extracting', 'B switching switching',
+        'A extracting extracting lost', 'A prepared prepared lost', 'B extracting extracting lost',
         'remove removing removing', 'remove payload-removed removing', 'remove unregister unregister',
         'remove unregistered unregister', 'remove receipt-removed unregister', 'remove uninstaller-removed unregister'
     )
     foreach ($row in $rows) {
-        $from, $point, $expected = $row.Split(' ')
+        $from, $point, $expected, $lost = $row.Split(' ')
         foreach ($next in 'A','B','remove') {
             Write-Output "$row -> $next"
-            $programs = Join-Path $PSScriptRoot "$from-$point-$next"
+            $programs = Join-Path $PSScriptRoot "$from-$point-$next-$lost"
             [void][IO.Directory]::CreateDirectory($programs)
             $journal = Join-Path $programs ".$id.pending"
             $root = Join-Path $programs installed
@@ -177,7 +178,9 @@ test('every interrupted Setup state accepts install A, install B or uninstall', 
             if ($from -ne 'A') { Run-Package A }
             try { Run-Package $from $point; throw 'Missed interruption' }
             catch { if ($_.Exception.Message -ne 'Interrupted') { throw } }
-            if ((Get-Content -Raw $journal | ConvertFrom-Json).phase -cne $expected) { throw 'Wrong phase' }
+            $saved = Get-Content -Raw $journal | ConvertFrom-Json
+            if ($saved.phase -cne $expected) { throw 'Wrong phase' }
+            if ($lost) { [IO.Directory]::Move((Get-Incoming $saved), (Join-Path $programs 'away')) }
             try { Run-Package $next }
             catch {
                 if ($expected -eq 'switching' -and $next -ne 'remove' -and
@@ -202,5 +205,5 @@ test('every interrupted Setup state accepts install A, install B or uninstall', 
   `);
   const result = spawnSync('pwsh', ['-NoProfile', '-File', script, b.stage], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.equal(result.stdout.match(/ -> /g)?.length, 36);
+  assert.equal(result.stdout.match(/ -> /g)?.length, 45);
 });
