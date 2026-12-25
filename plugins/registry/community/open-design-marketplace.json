@@ -154,7 +154,7 @@
       "license": "MIT",
       "capabilitiesSummary": [
         "prompt:inject",
-        "network"
+        "mcp"
       ],
       "tags": [
         "community",

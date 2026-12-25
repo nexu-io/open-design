@@ -47,11 +47,21 @@
         {
           "path": "./SKILL.md"
         }
+      ],
+      "mcp": [
+        {
+          "name": "kling-ai-global",
+          "url": "https://kling.ai/mcp/plugin"
+        },
+        {
+          "name": "kling-ai-cn",
+          "url": "https://klingai.com/mcp/plugin"
+        }
       ]
     },
     "capabilities": [
       "prompt:inject",
-      "network"
+      "mcp"
     ]
   }
 }
