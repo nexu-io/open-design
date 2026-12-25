@@ -604,6 +604,14 @@ function durableRunState(run) {
     resumable: run.resumable ?? false,
     artifactCount: Number.isFinite(run.artifactCount) ? run.artifactCount : 0,
     ...(Array.isArray(run.artifactPaths) ? { artifactPaths: run.artifactPaths } : {}),
+    // A contended run's whole-tree diff is deliberately skipped, so its
+    // outcome carries no diff to re-derive. Persist that attribution fact:
+    // a cold status read after reload otherwise validates the run as if the
+    // overlap never happened. Contended fallback outcomes are small (no
+    // diff), so this does not make ordinary state.json files grow.
+    ...(run.artifactOutcome?.contended === true
+      ? { artifactOutcome: run.artifactOutcome }
+      : {}),
     endedWithUnfinishedWork: Boolean(run.endedWithUnfinishedWork),
     ...(runHasHostRecordedDeliveryFailure(run)
       ? { mediaTaskFailures: run.mediaTaskFailures }

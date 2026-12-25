@@ -16,6 +16,7 @@ export type RunDeliverableValidation =
   | 'valid'
   | 'not_succeeded'
   | 'no_artifact'
+  | 'unverified_concurrent_run'
   | 'project_missing'
   | 'entry_missing'
   | 'entry_not_touched'
@@ -40,6 +41,11 @@ interface ValidateRunDeliverableInput {
   /** Exact artifact paths changed by this run. Undefined means the runtime
    *  could not produce a reliable per-file diff (for example contention). */
   touchedPaths?: string[];
+  /** This run overlapped another run in the same project, so the filesystem
+   *  snapshot cannot attribute files to it. Without exact per-run write
+   *  evidence, report that the attribution is unknown rather than that the run
+   *  produced nothing. */
+  concurrentRun?: boolean;
   /** Unambiguous HTML entry observed by the host before this run wrote files. */
   baselineEntryFile?: string;
   /** New marker tasks may deliver a separate file without changing the project entry.
@@ -257,6 +263,9 @@ async function resolveDeliverable(
   const runScoped = input.scope === 'run';
   if (runScoped && input.runStatus !== 'succeeded') {
     return { valid: false, validation: 'not_succeeded' };
+  }
+  if (runScoped && input.concurrentRun && !input.touchedPaths?.length) {
+    return { valid: false, validation: 'unverified_concurrent_run' };
   }
   if (
     runScoped

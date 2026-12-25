@@ -459,6 +459,34 @@ export function diffRunArtifacts(
   };
 }
 
+/**
+ * Turn per-run write evidence (tool input paths, either absolute or relative to
+ * the run cwd) into the project-relative `artifactPaths` shape. Evidence that
+ * resolves outside the project is kept out: a write there is not a deliverable
+ * for this project, whichever run made it.
+ */
+export function projectRelativeArtifactPaths(
+  cwd: string,
+  paths: Iterable<string>,
+): string[] {
+  const root = path.resolve(cwd);
+  const relativePaths = new Set<string>();
+  for (const candidate of paths) {
+    if (typeof candidate !== 'string' || candidate.length === 0) continue;
+    const relative = path.relative(root, path.resolve(root, candidate));
+    if (
+      relative.length === 0
+      || relative === '..'
+      || relative.startsWith(`..${path.sep}`)
+      || path.isAbsolute(relative)
+    ) {
+      continue;
+    }
+    relativePaths.add(relative.replaceAll('\\', '/'));
+  }
+  return [...relativePaths].sort();
+}
+
 export type PrimaryArtifactChange = 'none' | 'created' | 'modified';
 
 export function primaryArtifactChangeForRun(input: {

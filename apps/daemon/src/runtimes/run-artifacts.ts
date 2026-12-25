@@ -212,6 +212,14 @@ export function countNewArtifacts(events: readonly RunEventLike[]): number {
   return collectWrittenPathsMatching(events, isArtifactPath).size;
 }
 
+// Distinct artifact paths this run successfully wrote or edited, in the same
+// order and with the same failure-paired semantics as `countNewArtifacts`.
+// Per-run write evidence that survives event truncation via the side-effect
+// ledger; used when the whole-project snapshot diff cannot attribute files.
+export function collectArtifactPaths(events: readonly RunEventLike[]): string[] {
+  return [...collectWrittenPathsMatching(events, isArtifactPath)];
+}
+
 // Count of distinct files of ANY type the run successfully wrote or edited —
 // the tool-stream fallback for `run_finished.files_written_count` (the
 // filesystem-diff primary lives in `run-artifact-fs.ts#diffRunArtifacts`).

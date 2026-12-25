@@ -79,6 +79,8 @@ export async function validateChatRunDeliverable(input: {
   runStatus: Parameters<typeof validateRunDeliverable>[0]['runStatus'];
   artifactCount: number;
   touchedPaths?: string[];
+  allowIndependentOutput?: boolean;
+  concurrentRun?: boolean;
 }): Promise<RunDeliverableValidationResult> {
   const project = input.run.projectId
     ? toProjectRecord(getProject(input.db, input.run.projectId))
@@ -91,6 +93,8 @@ export async function validateChatRunDeliverable(input: {
     runStatus: input.runStatus,
     artifactCount: input.artifactCount,
     ...(input.touchedPaths ? { touchedPaths: input.touchedPaths } : {}),
+    ...(input.allowIndependentOutput ? { allowIndependentOutput: true } : {}),
+    ...(input.concurrentRun ? { concurrentRun: true } : {}),
   });
 }
 
@@ -120,8 +124,14 @@ export async function validateChatProjectDeliverable(input: {
 /** The run facts `runTouchedArtifactPaths` reads. */
 export interface RunForTouchedArtifactPaths {
   artifactOutcome?: { diff?: { touchedPaths?: unknown } } | undefined;
+  artifactPaths?: unknown;
 }
 
+/**
+ * Paths this run is known to have written. A full filesystem diff is the
+ * primary source; a contended run, whose diff could not be attributed, falls
+ * back to the run-scoped artifactPaths built from its own write evidence.
+ */
 export function runTouchedArtifactPaths(
   run: RunForTouchedArtifactPaths,
 ): string[] | undefined {
@@ -130,8 +140,9 @@ export function runTouchedArtifactPaths(
       | { diff?: { touchedPaths?: unknown } }
       | undefined
   )?.diff;
-  return Array.isArray(diff?.touchedPaths)
-    ? diff.touchedPaths.filter(
+  const paths = Array.isArray(diff?.touchedPaths) ? diff.touchedPaths : run.artifactPaths;
+  return Array.isArray(paths)
+    ? paths.filter(
         (value): value is string => typeof value === 'string' && value.length > 0,
       )
     : undefined;
@@ -250,6 +261,9 @@ export interface ChatRun {
     filesWritten?: number;
     filesWrittenUnknown?: boolean;
     filesWrittenSource?: 'filesystem' | 'tool_stream' | 'unknown';
+    /** The whole-project snapshot could not attribute files to this run
+     *  because another run overlapped it in the same project. */
+    contended?: boolean;
     diff?: RunArtifactDiff;
   };
   artifactPaths?: string[];
