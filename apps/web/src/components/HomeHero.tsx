@@ -3887,7 +3887,7 @@ function RailGroup({
  * card's own fill with a paging button on top, so the row reads as "there is
  * more this way" instead of a chip silently sliced off at the border.
  */
-function AttachmentBand({ ariaLabel, children }: { ariaLabel?: string; children: ReactNode }) {
+export function AttachmentBand({ ariaLabel, children }: { ariaLabel?: string; children: ReactNode }) {
   const t = useT();
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const [edges, setEdges] = useState({ start: false, end: false });
@@ -3897,11 +3897,16 @@ function AttachmentBand({ ariaLabel, children }: { ariaLabel?: string; children:
     if (!el) return undefined;
     const measure = () => {
       const max = el.scrollWidth - el.clientWidth;
+      // In RTL, scrollLeft runs from 0 at the right edge down to -max at the
+      // left edge. The arrows and fades are placed physically, so `start` and
+      // `end` here mean the left and right edges, measured from the left.
+      const rtl = window.getComputedStyle(el).direction === 'rtl';
+      const fromLeft = rtl ? max + el.scrollLeft : el.scrollLeft;
       // 1px of slack: fractional scroll offsets (page zoom, trackpad momentum)
       // otherwise strand the arrow at either end of the track.
       const next =
         max > 1
-          ? { start: el.scrollLeft > 1, end: el.scrollLeft < max - 1 }
+          ? { start: fromLeft > 1, end: fromLeft < max - 1 }
           : { start: false, end: false };
       setEdges((prev) => (prev.start === next.start && prev.end === next.end ? prev : next));
     };
