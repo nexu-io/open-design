@@ -96,9 +96,17 @@ export async function prepareRestart(
         const children = new ChildFrames(win, consent.get(win));
         try {
           const clear = await children.check();
+          if (!stable()) return false;
           const current = await hasUnsent(win.webContents) ? null : await revision(win);
           if (children.current()) return clear && current === revisions[index];
         } finally { children.dispose(); }
+        if (win.webContents.isLoading()) {
+          const view = win.webContents;
+          const loaded = Promise.withResolvers<void>();
+          view.once("did-stop-loading", loaded.resolve);
+          await Promise.race([loaded.promise, cancelled]);
+          view.off("did-stop-loading", loaded.resolve);
+        }
       } while (stable());
       return false;
     }));

@@ -51,6 +51,7 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
       children?.dispose();
       clearTimeout(timer);
       view.off("did-start-navigation", navigation);
+      view.off("did-stop-loading", retry);
       view.off("will-prevent-unload", veto);
       view.off("render-process-gone", confirmClose);
       win.off("closed", cancel);
@@ -59,7 +60,13 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
     }
     win.once("closed", cancel);
     function cancel(): void { finish("cancel"); }
-    const timer = setTimeout(confirmClose, Math.max(0, deadline - now()));
+    let timer = setTimeout(confirmClose, Math.max(0, deadline - now()));
+    function excludePrompt(elapsed: number): void {
+      // The restart's overall deadline still applies while the user chooses.
+      deadline += elapsed;
+      clearTimeout(timer);
+      timer = setTimeout(confirmClose, Math.max(0, deadline - now()));
+    }
     signal?.addEventListener("abort", cancel, { once: true });
     view.on("did-start-navigation", navigation);
     view.once("render-process-gone", confirmClose);
@@ -94,7 +101,7 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
         registered.add(view);
         win.once("closed", () => protocol.unhandle("od-close"));
       }
-      children = new ChildFrames(win, updating);
+      children = new ChildFrames(win, updating, excludePrompt);
       const run = (code: string) => view.executeJavaScriptInIsolatedWorld(1001, [{ code }]);
       const ready = await Promise.all([run(observe), children.check(observe)]);
       if (settled || win.isDestroyed()) return;
@@ -114,14 +121,19 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
       if (!children.current()) return retry();
       if (!Array.isArray(allowed) || !allowed.every(value => value === true)) return confirmClose();
       // Also catch edits made while a slow beforeunload handler ran.
-      if (await hasUnsent(view)) return confirmClose();
+      const [unsent, clean] = await Promise.all([hasUnsent(view), children.check()]);
+      if (settled || win.isDestroyed()) return;
+      if (unsent) return confirmClose();
       if (!children.current()) return retry();
+      if (!clean) return confirmClose();
       finish("allow");
     }
     function retry(): void {
+      const navigating = children && !win.isDestroyed() && view.isLoading();
       children?.dispose();
       children = undefined;
       view.off("will-prevent-unload", veto);
+      if (navigating) { view.once("did-stop-loading", retry); return; }
       setImmediate(() => {
         if (!settled) void decide().catch(confirmClose);
       });

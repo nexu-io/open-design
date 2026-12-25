@@ -10,6 +10,7 @@ export interface FrameConsent {
   approved?: { frames: WebFrameMain[]; answered: Set<string> };
 }
 
+const replyMs = 1000;
 const clean = "!" + inputCheck + "()";
 const same = (a: WebFrameMain[], b: WebFrameMain[]) => a.length === b.length && a.every(frame => b.includes(frame));
 
@@ -23,33 +24,44 @@ export class ChildFrames {
   private readonly win: BrowserWindow;
   private readonly view: Electron.WebContents;
   private readonly consent: FrameConsent | undefined;
+  private readonly onPrompt: ((elapsed: number) => void) | undefined;
   private attached = false;
   private stale = false;
   private notify: (() => void) | undefined;
-  private readonly invalidate = (): void => { this.stale = true; setImmediate(() => this.notify?.()); };
+  // Never detach the debugger reentrantly from Chromium's target teardown.
+  private readonly invalidate = (): void => {
+    this.stale = true;
+    if (this.notify) setImmediate(this.notify);
+  };
   private readonly navigation = (event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>): void => {
     if (event.isMainFrame === false) this.invalidate();
   };
+  private readonly abort = (): void => this.dispose();
   private readonly detached = (): void => { this.attached = false; this.invalidate(); };
   private readonly message = (_: Electron.Event, method: string, params: { sessionId: string }): void => {
     if (method === "Target.attachedToTarget") this.collect(params.sessionId);
     if (method === "Target.detachedFromTarget") this.invalidate();
   };
 
-  constructor(win: BrowserWindow, consent?: FrameConsent) {
+  constructor(win: BrowserWindow, consent?: FrameConsent, onPrompt?: (elapsed: number) => void) {
     this.win = win;
     this.consent = consent;
-    const view = this.view = win.webContents;
+    this.onPrompt = onPrompt;
+    const view = win.webContents;
+    this.view = view;
     this.frames = view.mainFrame.framesInSubtree;
     if (this.frames.length < 2) return;
+    consent?.signal.addEventListener("abort", this.abort, { once: true });
+    view.on("did-frame-navigate", this.invalidate);
+    view.on("did-start-navigation", this.navigation);
     const client = view.debugger;
-    if (client.isAttached()) throw Error("Frame inspection unavailable");
-    client.attach();
+    // Never borrow or detach someone else's session. No sample means
+    // the same bounded wait and default-cancel choice as a frozen frame.
+    if (client.isAttached()) return;
+    try { client.attach(); } catch { return; }
     this.attached = true;
     client.on("message", this.message);
     client.once("detach", this.detached);
-    view.on("did-frame-navigate", this.invalidate);
-    view.on("did-start-navigation", this.navigation);
     this.collect();
   }
 
@@ -78,6 +90,7 @@ export class ChildFrames {
 
   dispose(): void {
     const view = this.view;
+    this.consent?.signal.removeEventListener("abort", this.abort);
     view.off("did-frame-navigate", this.invalidate);
     view.off("did-start-navigation", this.navigation);
     if (this.frames.length < 2 || view.isDestroyed()) return;
@@ -92,12 +105,12 @@ export class ChildFrames {
   }
 
   async check(observer?: string): Promise<boolean> {
-    const expression = observer === "decision" ? "window.closeDecision?.then(ok => ok && " + clean + ")"
+    const expression = observer === "decision" ? "window.closeDecision?.then(value => value === true) ?? false"
       : observer ? clean + " && " + observer : clean;
     if (this.frames.length < 2) return true;
     const done = Promise.withResolvers<boolean | null>();
     const pending = new Set<string>(), answered = new Set<string>();
-    const timer = setTimeout(() => done.resolve(null), 1000);
+    const timer = setTimeout(() => done.resolve(null), replyMs);
     const run = () => {
       if (!this.current()) return done.resolve(false);
       for (const [id, { session, contextId }] of this.worlds) {
@@ -119,14 +132,18 @@ export class ChildFrames {
     clearTimeout(timer);
     if (allowed !== null) return allowed;
     if (!this.current() || !this.consent || this.consent.signal.aborted) return false;
+    // Reuse explicit consent only within this restart and the same frame
+    // set. A new nonresponder needs its own decision. Never cache a clean vote.
     const previous = this.consent.approved;
     if (previous && same(previous.frames, this.frames) && [...previous.answered].every(id => answered.has(id))) return true;
     const copy = prefersChinese() ? messages.frameTimeout.zh : messages.frameTimeout.en;
+    const started = performance.now();
     const choice = dialog.showMessageBoxSync(this.win, {
       type: "warning", defaultId: 0, cancelId: 0,
       ...copy,
     });
-    if (choice !== 1 || !this.current()) return false;
+    if (choice !== 1 || this.consent.signal.aborted || !this.current()) return false;
+    this.onPrompt?.(performance.now() - started);
     this.consent.approved = { frames: this.frames, answered: new Set(answered) };
     return true;
   }

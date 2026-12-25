@@ -141,11 +141,12 @@ app.whenReady().then(async () => {
     assert.ok(await view.executeJavaScript("document.querySelector('iframe').contentDocument === null"));
     assert.ok(await frame.executeJavaScript("typeof require === 'undefined' && typeof process === 'undefined'"));
     const timeout = mode.startsWith("--frame-timeout");
+    const late = mode === "--frame-late";
     const replace = mode === "--frame-replaced";
     const remove = mode === "--frame-removed";
     const dirty = mode !== "--frame-empty" && !timeout && !remove;
     const retained = () => frame.executeJavaScript("document.querySelector('textarea').value === 'fixture'");
-    if (!replace && (dirty || remove || timeout)) {
+    const type = async () => {
       assert.ok(await frame.executeJavaScript(`(() => {
         const field = document.querySelector("textarea");
         let trusted = false;
@@ -155,7 +156,16 @@ app.whenReady().then(async () => {
         return trusted;
       })()`, true));
       assert.ok(await retained());
-    }
+    };
+    if (late) {
+      const cookies = view.session.cookies;
+      const flush = cookies.flushStore.bind(cookies);
+      let writes = 0;
+      cookies.flushStore = async () => {
+        await flush();
+        if (++writes === 2) await type();
+      };
+    } else if (!replace && (dirty || remove || timeout)) await type();
     // Page scripts cannot hide input or supply a forged unload decision.
     await frame.executeJavaScript("Document.prototype.querySelectorAll = () => []; window.hasUnsent = () => false; true");
     const feed = await loopback(Buffer.from(next), next);
@@ -197,6 +207,8 @@ app.whenReady().then(async () => {
     const warnings = [];
     dialog.showMessageBoxSync = (_, options) => {
       warnings.push(options);
+      // Reading the warning must not consume the per-probe response budget.
+      if (zh && warnings.length === 2) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 4100);
       return warnings.length === 1 ? 0 : 1;
     };
     if (timeout) {
@@ -230,9 +242,10 @@ app.whenReady().then(async () => {
       assert.deepEqual(warning.buttons, expected.buttons);
       assert.equal(warning.message, expected.message);
     }
+    const restartWarnings = warnings.length;
     if (dirty) {
       assert.equal(installs, 0);
-      assert.equal(checks, 0);
+      assert.equal(checks, late ? 1 : 0);
       assert.deepEqual(notices, [messagesByLocale.paused.en]);
       assert.ok(!win.isDestroyed() && win.isEnabled() && await retained());
       assert.equal(runtime.getState().quit.phase, "Idle");
@@ -248,7 +261,7 @@ app.whenReady().then(async () => {
     editor.close();
     parent.close();
     feed.close();
-    console.log("PASS", mode, "rechecks", checks, "installs", installs, "warnings", warnings.length);
+    console.log("PASS", mode, "rechecks", checks, "installs", installs, "restart warnings", restartWarnings);
     return app.exit(0);
   }
   app.once("quit", () => {
