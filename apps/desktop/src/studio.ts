@@ -103,6 +103,7 @@ function attachFooterVisibility(view: WebContents): void {
   let documentId = 0;
   let navigating = false;
   let active: string | undefined;
+  let inserting: number | undefined;
   const trusted = () => !view.isDestroyed() && isStudioSite(view.getURL());
   view.on("did-start-navigation", event => {
     if (event.isMainFrame && !event.isSameDocument && !isCloseProbe(view, event.url)) navigating = true;
@@ -113,15 +114,19 @@ function attachFooterVisibility(view: WebContents): void {
     active = undefined;
   });
   view.on("did-navigate-in-page", (_, _url, main) => {
-    if (!main || !active || view.isDestroyed() || trusted()) return;
+    if (!main || view.isDestroyed()) return;
+    if (trusted()) return fireAndLog(apply(), "studio_footer_visibility");
+    if (!active) return;
     const key = active;
     active = undefined;
     fireAndLog(view.removeInsertedCSS(key), "studio_footer_remove");
   });
   async function apply(): Promise<void> {
-    if (navigating || !trusted()) return;
+    if (active || inserting === documentId || navigating || !trusted()) return;
     const current = documentId;
-    const key = await view.insertCSS(".om-capability-index { content-visibility: visible !important; }", { cssOrigin: "user" });
+    inserting = current;
+    const key = await view.insertCSS(".om-capability-index { content-visibility: visible !important; }", { cssOrigin: "user" })
+      .finally(() => { if (inserting === current) inserting = undefined; });
     if (view.isDestroyed()) return;
     if (current !== documentId || navigating || !trusted()) await view.removeInsertedCSS(key);
     else active = key;
