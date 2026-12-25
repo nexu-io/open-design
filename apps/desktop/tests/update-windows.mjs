@@ -57,8 +57,12 @@ async function run() {
     if ($record.DisplayVersion -cne $env:OD_EXPECTED -or $record.InstallLocation -ine (Split-Path $env:OD_INSTALLED)) {
       throw 'Bad registration'
     }
-    if ($env:OD_ACTION -eq 'verify' -and !(Get-Process | Where-Object { $_.Path -ieq $env:OD_INSTALLED })) {
-      throw 'No restarted application'
+    if ($env:OD_ACTION -eq 'verify') {
+      $name = [IO.Path]::GetFileNameWithoutExtension($env:OD_INSTALLED)
+      $running = Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object {
+        try { $_.Path -ieq $env:OD_INSTALLED } catch { $false }
+      }
+      if (!$running) { throw 'No restarted application' }
     }
   `], { env: { ...env, OD_APP: appId, OD_ACTION: action, OD_INSTALLED: exe, OD_TARGET: target,
     OD_PUBLISHER: windowsPublisher, OD_EXPECTED: expected }, timeout: 60000 });
