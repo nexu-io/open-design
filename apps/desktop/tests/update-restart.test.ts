@@ -7,14 +7,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
 import { generateKeyPairSync, createHash } from "node:crypto";
-import { signUpdateFeedV2, updateRoot } from "@open-design/desktop-adapters";
+import { signPolicyEnvelope } from "@open-design/desktop-core";
+import { signUpdateFeedV2, updateFeedUrl, updateRoot } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell } from "../dist/main.js";
 
 const native = "data:text/javascript," + encodeURIComponent(`
   import { EventEmitter } from "node:events";
   export const app = Object.assign(new EventEmitter(), { getLocale: () => "en", quit() {} });
   export const dialog = { showMessageBox: async () => ({ response: 1 }) };
-  export const powerMonitor = new EventEmitter(), session = { fromPartition: () => ({}) }, net = {};
+  export const powerMonitor = new EventEmitter(), session = { fromPartition: () => ({ webRequest: { onErrorOccurred() {} } }) }, net = {};
 `);
 const hooks = registerHooks({
   resolve(name, context, next) {
@@ -50,7 +51,7 @@ function fixture(t) {
       },
       async executeJavaScriptInIsolatedWorld(world, [{ code }]) {
         if (world === 999) return code.includes("editRevision") ? view.revision : view.unsent;
-        return true;
+        return !(code === "window.closeDecision" && view.veto);
       },
       async loadURL() {},
     });
@@ -106,7 +107,7 @@ it("locks all editors, checkpoints before the final fetch, then samples idle bef
 });
 
 it("never starts quit on unsent text, save failure, switching, new work, expiry or changed revision", async t => {
-  for (const mode of ["unsent", "cookies", "wal", "busy", "switch", "revision", "expired", "offline", "navigation"]) {
+  for (const mode of ["unsent", "cookies", "wal", "busy", "switch", "revision", "expired", "offline", "navigation", "pending navigation", "late veto", "missing revision"]) {
     const { win, runtime, log } = fixture(t);
     const downloads = { directCount: 0, children: new Set(), disposeFeedback: assert.fail };
     const quit = attachQuit(win, runtime, downloads, { switching: () => mode === "switch" });
@@ -117,12 +118,16 @@ it("never starts quit on unsent text, save failure, switching, new work, expiry 
     const pending = quit(assert.fail, async () => {
       log.push("network");
       if (mode === "revision") view.revision++;
+      if (mode === "late veto") view.veto = true;
+      if (mode === "pending navigation") view.emit("did-start-navigation", { url: "https://example.invalid/next" });
+      if (mode === "missing revision") view.revision = undefined;
       if (mode === "busy") downloads.directCount++;
       if (mode === "navigation") view.emit("did-navigate");
       if (mode === "offline") throw Error(mode);
       return () => { if (mode === "expired") throw Error(mode); };
     });
-    if (["cookies", "expired", "offline"].includes(mode)) await assert.rejects(pending, new RegExp(mode));
+    if (mode === "missing revision") await assert.rejects(pending, /Unknown editor revision/);
+    else if (["cookies", "expired", "offline"].includes(mode)) await assert.rejects(pending, new RegExp(mode));
     else assert.equal(await pending, false, mode);
     assert.equal(log.includes("network"), !["unsent", "cookies", "wal", "switch"].includes(mode), mode);
     assert.equal(runtime.getState().quit.phase, "Idle");
@@ -147,7 +152,7 @@ it("unlocks on timeout even if a provider ignores cancellation and settles late"
   assert.equal(runtime.getState().quit.phase, "Idle");
 });
 
-for (const mode of ["withdrawn", "short", "boundary", "shorter", "longer", "during quit"]) {
+for (const mode of ["withdrawn", "short", "boundary", "shorter", "longer", "during quit", "v1 changed", "v1 missing", "v1 stale", "v1 good"]) {
   it("rechecks a staged Chromium download before restart: " + mode, t => checkRestart(t, mode));
 }
 
@@ -167,7 +172,9 @@ async function checkRestart(t, mode) {
   dialog.showErrorBox = (_, text) => notices.push(text);
   win.once("closed", () => { if (mode === "during quit") now = refreshed; });
   const pair = generateKeyPairSync("ed25519");
-  const source = { channel: "test", url: updateRoot("test"), publicKeyPem: pair.publicKey.export({ type: "spki", format: "pem" }) };
+  const v1 = mode.startsWith("v1");
+  const publicKeyPem = pair.publicKey.export({ type: "spki", format: "pem" });
+  const source = v1 ? { url: updateFeedUrl, publicKeyPem } : { channel: "test", url: updateRoot("test"), publicKeyPem };
   const target = { platform: "darwin", arch: process.arch, version: "1.0.0-beta.3" };
   const version = "1.0.0-beta.4", bytes = Buffer.of(1, 2);
   const item = { arch: process.arch, version, filename: "OpenDesign-" + version + "-darwin-" + process.arch + ".zip",
@@ -177,11 +184,22 @@ async function checkRestart(t, mode) {
     const request = Object.assign(new EventEmitter(), {
       abort() {},
       end() {
-        const response = Object.assign(new PassThrough(), { statusCode: 200 });
+        const missing = mode === "v1 missing" && count === 1 && url.endsWith(".json");
+        const response = Object.assign(new PassThrough(), { statusCode: missing ? 404 : 200 });
         request.emit("response", response);
         if (url.endsWith(".json")) {
           const revoked = ++count === 2 && mode === "withdrawn";
-          if (revoked) assert.ok(!win.enabled && log.includes("wal"));
+          if (count === 2) assert.ok(!win.enabled && log.includes("wal"));
+          if (missing) return response.end();
+          if (v1) {
+            const payload = {
+              product: "opendesign-next-test", version, platform: target.platform, arch: item.arch, size: item.size,
+              sha256: count === 2 && mode === "v1 changed" ? "0".repeat(64) : item.sha256,
+              notBeforeMs: now - 5000, notAfterMs: count === 1 ? original : mode === "v1 stale" ? now : refreshed,
+            };
+            return response.end(JSON.stringify(signPolicyEnvelope(payload,
+              pair.privateKey.export({ type: "pkcs8", format: "pem" }), "primary")));
+          }
           response.write(signUpdateFeedV2({
             channel: "test", schema: 2, sequence: count, product: "opendesign-next-test",
             notBeforeMs: Date.now() - 5000, notAfterMs: count === 1 ? original : refreshed,
@@ -204,7 +222,7 @@ async function checkRestart(t, mode) {
     async discard() { discarded = true; await staged.dispose(); },
   }), false, async () => {});
   assert.equal(count, 2);
-  if (["short", "boundary", "withdrawn"].includes(mode)) {
+  if (["short", "boundary", "withdrawn", "v1 changed", "v1 missing", "v1 stale"].includes(mode)) {
     assert.ok(discarded && win.enabled && !win.destroyed && second.enabled && !second.destroyed);
     assert.equal(runtime.getState().quit.phase, "Idle");
     assert.ok(!updateLocked(runtime));

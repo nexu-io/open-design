@@ -209,9 +209,10 @@ export async function checkForUpdate(
     const candidate = prepared;
     manual = true;
     let expires = item.notAfterMs;
+    let validFrom = item.notBeforeMs;
     const stillFresh = (reserve = 0) => {
       requireUpdateTime(expires, reserve);
-      checkReleaseTime(item);
+      checkReleaseTime({ ...item, notBeforeMs: validFrom, notAfterMs: expires });
       if (runtime.getState().boot.safeModeActive || runtime.policy.primaryRootRevoked || runtime.policy.disableAutoUpdates ||
           runtime.policy.revokedShellVersions.includes(item.version)) throw Error("Update withdrawn");
     };
@@ -226,6 +227,7 @@ export async function checkForUpdate(
         throw Error("Update withdrawn");
       }
       expires = Math.min(expires, fresh.notAfterMs);
+      validFrom = Math.max(validFrom, fresh.notBeforeMs);
       await candidate.recheck(deadline);
       deadline.throwIfAborted();
       return () => stillFresh(quitBudgetMs + installBudgetMs);

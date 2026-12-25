@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import { Readable } from "node:stream";
 import { mkdtempSync, rmSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
@@ -29,7 +30,8 @@ it("selects exactly one reviewed source per packaged version", () => {
 });
 
 it("uses isolated Chromium requests, refuses redirects and distinguishes proxy, TLS and offline errors", async () => {
-  const isolated = {};
+  let onError;
+  const isolated = { webRequest: { onErrorOccurred(callback) { onError = callback; } } };
   session.fromPartition = (name, options) => {
     assert.equal(name, "desktop-update");
     assert.deepEqual(options, { cache: false });
@@ -48,13 +50,34 @@ it("uses isolated Chromium requests, refuses redirects and distinguishes proxy, 
   const read = () => readUpdate(packagedSource("1.0.0-beta.3").url, controller.signal, assert.fail);
   for (const [event, kind] of [["ERR_CERT_DATE_INVALID", "certificate"], ["ERR_PROXY_AUTH_REQUESTED", "proxy"],
     ["ERR_INTERNET_DISCONNECTED", "offline"]]) {
-    send = req => req.emit("error", Error("net::" + event));
+    send = req => {
+      req.emit("error", Error("generic failure"));
+      onError({ url: source.url, error: "net::" + event });
+    };
     await assert.rejects(read(), { kind });
+    assert.equal(onError, null);
   }
   send = req => req.emit("response", Object.assign(new EventEmitter(), { statusCode: 407 }));
   await assert.rejects(read(), { kind: "proxy" });
   send = req => req.emit("redirect");
   await assert.rejects(read(), { kind: "redirect" });
+  const asset = "https://release-assets.githubusercontent.com/fixture";
+  function redirect(req, location = asset) {
+    req.emit("redirect", 302, "GET", asset, { location: [location] });
+  }
+  const chunks = [];
+  send = req => {
+    req.emit("close"); // Electron closes the writable half before the response.
+    send = next => next.emit("response", Object.assign(Readable.from([Buffer.of(42)]), { statusCode: 200 }));
+    redirect(req);
+  };
+  await readUpdate(source.url, controller.signal, chunk => { chunks.push(...chunk); });
+  assert.deepEqual(chunks, [42]);
+  for (const location of [asset.replace(".com", ".com:443"), asset + "#fragment", asset.replace(".com", ".com.invalid"), asset]) {
+    send = req => redirect(req, location);
+    await assert.rejects(read(), { kind: "redirect" });
+  }
+  await assert.rejects(readUpdate(packagedSource("1.0.0-beta.999").url, controller.signal, assert.fail), { kind: "redirect" });
   send = () => controller.abort();
   await assert.rejects(read(), { name: "AbortError" });
 });
@@ -97,4 +120,37 @@ it("coalesces wakes, defers while offline and respects a persisted opt-out on ev
   assert.equal(count, 3);
   win.emit("closed");
   assert.equal(powerMonitor.listenerCount("resume"), 0);
+});
+
+it("bounds retries on a connected interface and never overlaps an in-flight check", async t => {
+  const root = mkdtempSync(join(tmpdir(), "update-retry-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  app.getPath = () => join(root, "profile");
+  const win = new EventEmitter();
+  net.isOnline = () => true;
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const pending = Promise.withResolvers();
+  let count = 0;
+  scheduleUpdates(win, async retry => {
+    count++;
+    if (count === 1) await pending.promise;
+    retry();
+  }, true);
+  powerMonitor.emit("resume");
+  t.mock.timers.tick(30000);
+  assert.equal(count, 1);
+  pending.resolve();
+  const tick = () => new Promise(resolve => setImmediate(resolve));
+  for (const delay of [30000, 120000, 600000]) {
+    await tick();
+    const before = count;
+    t.mock.timers.tick(delay - 1);
+    assert.equal(count, before);
+    t.mock.timers.tick(1);
+    assert.equal(count, before + 1);
+  }
+  await tick();
+  t.mock.timers.tick(60 * 60000);
+  assert.equal(count, 4);
+  win.emit("closed");
 });

@@ -79,6 +79,11 @@ export async function prepareRestart(
     if (!stable() || flushStore(runtime, Math.min(until, performance.now() + 2000)) !== "complete") return false;
     const fresh = await recheck(signal);
     if (!stable()) return false;
+    // A page may acquire a new beforeunload veto without a text input
+    // event while the network or native signature checks are pending.
+    for (const { win } of windows) {
+      if (await confirmLeave(win, Math.min(until, performance.now() + 5000), signal, true) !== "allow" || !stable()) return false;
+    }
     const unchanged = await Promise.all(windows.map(async ({ win }, index) =>
       !await hasUnsent(win.webContents) && await revision(win) === revisions[index]));
     if (!unchanged.every(Boolean) || !stable() || windows.some(e => e.win.webContents.isLoadingMainFrame())) return false;

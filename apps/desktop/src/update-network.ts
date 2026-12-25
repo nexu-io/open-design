@@ -9,10 +9,10 @@ export class UpdateTransportError extends Error {
   }
 }
 
-function failure(error: Error): UpdateTransportError {
-  if (/ERR_(?:CERT_|SSL_|PROXY_CERTIFICATE_INVALID|BAD_SSL_CLIENT_AUTH_CERT)/.test(error.message))
+function failure(code: string): UpdateTransportError {
+  if (/^net::ERR_(?:CERT_[A-Z_]+|SSL_[A-Z_]+|PROXY_CERTIFICATE_INVALID|BAD_SSL_CLIENT_AUTH_CERT)$/.test(code))
     return new UpdateTransportError("certificate");
-  if (/ERR_(?:PROXY_AUTH|PROXY_REQUIRES_AUTH|UNSUPPORTED_AUTH_SCHEME|INVALID_AUTH_CREDENTIALS)/.test(error.message))
+  if (/^net::ERR_(?:PROXY_AUTH[A-Z_]*|PROXY_REQUIRES_AUTH|UNSUPPORTED_AUTH_SCHEME|INVALID_AUTH_CREDENTIALS)$/.test(code))
     return new UpdateTransportError("proxy");
   return new UpdateTransportError("offline");
 }
@@ -28,17 +28,32 @@ export const readUpdate: UpdateReader = async (url, signal, receive) => {
       headers: { "Cache-Control": "no-cache", "Accept-Encoding": "identity" },
     });
     let done = false;
+    let fallback: NodeJS.Timeout | undefined;
+    function detach(): void {
+      done = true;
+      clearTimeout(fallback);
+      session.webRequest.onErrorOccurred(null);
+      signal.removeEventListener("abort", abort);
+    }
     function finish(error?: unknown): void {
       if (done) return;
-      done = true;
-      signal.removeEventListener("abort", abort);
-      if (!error) return resolve();
+      detach();
+      if (!arguments.length) return resolve();
       reject(error);
       request.abort();
     }
     function abort(): void { finish(signal.reason); }
     signal.addEventListener("abort", abort, { once: true });
-    request.on("error", error => finish(failure(error)));
+    // Requests in this partition are serialized. Chromium can deliver its
+    // structured error code just after the generic stream error. Bound the
+    // wait for failures that never reached the network stack.
+    session.webRequest.onErrorOccurred(details => {
+      if (details.url === url && details.error !== "net::ERR_ABORTED") finish(failure(details.error));
+    });
+    function disconnected(): void {
+      if (!done) fallback ??= setTimeout(() => finish(new UpdateTransportError("offline")), 250);
+    }
+    request.on("error", disconnected);
     request.on("login", (info, cancel) => {
       finish(new UpdateTransportError(info.isProxy ? "proxy" : "offline"));
       cancel();
@@ -54,15 +69,14 @@ export const readUpdate: UpdateReader = async (url, signal, receive) => {
       let asset: URL;
       try { asset = assetRedirect(locations[0]); }
       catch { return finish(new UpdateTransportError("redirect")); }
-      done = true;
-      signal.removeEventListener("abort", abort);
+      detach();
       request.abort();
       resolve(readUpdate(asset.href, signal, receive));
     });
     // ClientRequest.close can precede response in Electron. Only the
     // response stream can establish completion. Await disk backpressure.
     request.on("response", response => {
-      response.on("error", error => finish(failure(error)));
+      response.on("error", disconnected);
       response.on("aborted", () => finish(new UpdateTransportError("offline")));
       if (done) return;
       if (response.statusCode === 404) return finish(new MissingUpdateError());

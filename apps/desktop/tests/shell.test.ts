@@ -46,7 +46,7 @@ it("never stages updates in the browser profile", async t => {
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const native = "data:text/javascript," + encodeURIComponent(`
     import { request } from "node:http";
-    export const session = { fromPartition: () => ({}) };
+    export const session = { fromPartition: () => ({ webRequest: { onErrorOccurred() {} } }) };
     export const net = { requests: [], request({url}) {
       this.requests.push(url);
       return request(url);
