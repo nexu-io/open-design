@@ -20,6 +20,7 @@ import {
   rememberLiveModels,
   resolveDefaultModelFromOptions,
   resolveModelForAgent,
+  selectedAgentModelPrefs,
 } from '../../src/runtimes/models.js';
 import type { RuntimeAgentDef } from '../../src/runtimes/types.js';
 
@@ -200,5 +201,58 @@ describe('resolveModelForAgent', () => {
     expect(
       resolveModelForAgent(def, 'gpt-5.4-fast', { VELA_DEFAULT_MODEL: 'gpt-5.5' }),
     ).toBe('gpt-5.4-fast');
+  });
+});
+
+describe('selectedAgentModelPrefs', () => {
+  it('returns the selected agent own saved preferences', () => {
+    const agentModels = {
+      claude: { model: 'claude-opus-5', reasoning: 'high' },
+      codex: { model: 'gpt-5-codex' },
+    };
+    expect(selectedAgentModelPrefs(agentModels, 'claude')).toEqual({
+      model: 'claude-opus-5',
+      reasoning: 'high',
+    });
+  });
+
+  it('never falls back to another agent saved model', () => {
+    // The bug: agentId moved to amr while agentModels only had opencode.
+    expect(
+      selectedAgentModelPrefs({ opencode: { model: 'glm-5.1' } }, 'amr'),
+    ).toEqual({});
+  });
+
+  it('treats an empty entry as not configured', () => {
+    expect(selectedAgentModelPrefs({ amr: {} }, 'amr')).toEqual({});
+  });
+
+  it('is empty when nothing is selected or nothing is saved', () => {
+    expect(selectedAgentModelPrefs({ amr: { model: 'x' } }, null)).toEqual({});
+    expect(selectedAgentModelPrefs(undefined, 'amr')).toEqual({});
+    expect(selectedAgentModelPrefs(null, 'amr')).toEqual({});
+  });
+
+  it('does not mutate the stored map, so other runtimes keep their preferences', () => {
+    const agentModels = {
+      claude: { model: 'claude-opus-5' },
+      codex: { model: 'gpt-5-codex', serviceTier: 'priority' },
+    };
+    const snapshot = JSON.parse(JSON.stringify(agentModels));
+    selectedAgentModelPrefs(agentModels, 'claude');
+    expect(agentModels).toEqual(snapshot);
+    // A routine can select codex independently of the global agent.
+    expect(selectedAgentModelPrefs(agentModels, 'codex')).toEqual({
+      model: 'gpt-5-codex',
+      serviceTier: 'priority',
+    });
+  });
+
+  it('keeps a preference stable when switching away and back', () => {
+    const agentModels = { claude: { model: 'claude-opus-5' } };
+    expect(selectedAgentModelPrefs(agentModels, 'codex')).toEqual({});
+    expect(selectedAgentModelPrefs(agentModels, 'claude')).toEqual({
+      model: 'claude-opus-5',
+    });
   });
 });
