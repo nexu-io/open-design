@@ -481,3 +481,25 @@ it("never replays a project from the separate apps origin", budget, async t => {
   await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
   assert.equal(f.view.getURL(), studio);
 });
+
+for (const [code, detail] of [["ENOSPC", "space"], ["EROFS", "read-only"], ["EACCES", "permission"]]) {
+  it("retries first profile creation after " + code + " before opening any window", async t => {
+    const { SafeJsonFile } = await import("@open-design/desktop-adapters");
+    const root = realpathSync.native(mkdtempSync(join(tmpdir(), "profile-retry-")));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const runtime = bootstrapDesktopShell(root);
+    t.after(() => runtime.appScope.dispose());
+    app.getPath = () => join(root, "profile");
+    app.getLocale = () => "en";
+    let prompts = 0;
+    dialog.showMessageBoxSync = options => {
+      assert.ok(options.detail.includes(detail));
+      assert.deepEqual(options.buttons, ["Retry", "Quit"]);
+      assert.equal(options.cancelId, 1);
+      return prompts++;
+    };
+    t.mock.method(SafeJsonFile.prototype, "write", () => { throw Object.assign(Error("private"), { code }); });
+    await assert.rejects(openAccountWindows(root, runtime, assert.fail), { code });
+    assert.equal(prompts, 2);
+  });
+}

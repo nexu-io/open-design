@@ -1,6 +1,8 @@
+import storageCopy from "./storage-copy.json" with { type: "json" };
+import { probeFolder, folderStatus } from "./download-folder.js";
 import { app, dialog, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
 import { dirname, join } from "node:path";
-import { type DesktopOptions, desktopOptions, usableDownloadFolder } from "@open-design/desktop-adapters";
+import { type DesktopOptions, desktopOptions } from "@open-design/desktop-adapters";
 
 const storage = () => desktopOptions(dirname(app.getPath("userData")));
 export function options(): DesktopOptions {
@@ -16,15 +18,16 @@ export function useChinese(): boolean {
 let warnedDirectory: string | undefined;
 export function downloadPath(win: BrowserWindow, name: string): string {
   const directory = options().directory;
-  if (!directory || usableDownloadFolder(directory)) {
+  const status = directory && folderStatus(directory);
+  if (!directory || status === "verified") {
     warnedDirectory = undefined;
     return join(directory || app.getPath("downloads"), name);
   }
   if (directory !== warnedDirectory) {
     warnedDirectory = directory;
     void dialog.showMessageBox(win, {
-      type: "warning", message: useChinese() ? "下载目录不可用，已改用系统下载目录。" :
-        "Download folder unavailable. Using the system Downloads folder.",
+      type: status === "checking" ? "info" : "warning",
+      message: (useChinese() ? storageCopy.zh : storageCopy.en)[status === "checking" ? "checking" : "unavailable"],
     }).catch(() => {});
   }
   return join(app.getPath("downloads"), name);
@@ -73,10 +76,14 @@ export function nativeOptions(win: BrowserWindow, zh: boolean, available: () => 
         try {
           const result = await dialog.showOpenDialog(win, { properties: ["openDirectory", "createDirectory"] });
           if (!result.canceled) path = result.filePaths[0];
+          if (path && !await probeFolder(path)) {
+            path = undefined;
+            if (!win.isDestroyed() && available()) notice(folderError);
+          }
         } catch { notice(folderError); }
         finally { selecting = false; }
         if (!path || !ready()) return;
-        if (!usableDownloadFolder(path)) return notice(folderError);
+        if (win.isDestroyed()) return;
         save({ directory: path });
       } },
       { label: t("使用系统下载目录", "Use system Downloads folder"), click() { save({ directory: null }); } },
