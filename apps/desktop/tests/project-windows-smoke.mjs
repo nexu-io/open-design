@@ -163,13 +163,19 @@ app.whenReady().then(async () => {
   const cancelled = Promise.withResolvers();
   const respond = dialog.showMessageBoxSync;
   dialog.showMessageBoxSync = win => { cancelled.resolve(); return respond(win); };
+  const pauses = [];
+  runtime.reports = { pause: state => pauses.push(state) };
   second.close();
+  quit();
   await cancelled.promise;
   await tick();
+  runtime.reports = undefined;
+  assert.deepEqual(pauses, []);
+  assert.equal(runtime.getState().quit.phase, "Idle");
   dialog.showMessageBoxSync = respond;
   assert.deepEqual(prompts.splice(0), [second.id]);
   assert.equal(await draft(), "draft");
-  console.log("PASS cancel after duplicate navigation kept the original editor and draft");
+  console.log("PASS quit during local cancellation kept the draft and left reporting active");
   first.close();
   await once(first, "closed");
   assert.equal(await second.webContents.executeJavaScript("document.querySelector('textarea').value"), "draft");
@@ -204,14 +210,23 @@ app.whenReady().then(async () => {
   const fourth = windows[3];
   await once(fourth.webContents, "did-finish-load");
   await edit(third);
-  await edit(fourth);
-  const ids = [third.id, fourth.id];
+  const ids = [third.id];
+  if (mode === "slow") {
+    dialog.showMessageBoxSync = win => {
+      if (win === third) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5100);
+      return respond(win);
+    };
+  } else {
+    await edit(fourth);
+    ids.push(fourth.id);
+  }
   prompts.length = 0;
   quit();
   await finished.promise;
   await tick();
   assert.deepEqual(prompts, ids);
   assert.ok(windows.every(win => win.isDestroyed()));
-  console.log("PASS quit checked both drafts and retired both windows");
+  console.log(mode === "slow" ? "PASS slow discard in first editor did not prompt the clean sibling"
+    : "PASS quit checked both drafts and retired both windows");
   exit(0);
 }).catch(error => { console.error(error); exit(1); });

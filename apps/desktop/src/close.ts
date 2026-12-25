@@ -175,7 +175,9 @@ export function guardClose(
       let result: Decision = "allow";
       for (const editor of editors) {
         if (editor.isDestroyed() || runtime.getState().quit.attempt !== attempt) return "cancel";
-        const decision = await confirmLeave(editor, consentDeadlineMs ?? now());
+        // A human discard may outlast the kernel attempt. Give each remaining
+        // renderer its own probe budget, then retire expired consent below.
+        const decision = await confirmLeave(editor, result === "discard" ? undefined : consentDeadlineMs ?? now());
         if (decision === "cancel" || editor.isDestroyed()) return "cancel";
         if (decision === "discard") result = decision;
         if (editors.length > 1) editor.setEnabled(false);
