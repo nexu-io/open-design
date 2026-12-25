@@ -76,3 +76,4 @@ export { SeededPrng, generateAdversarialInput, runSeededDst } from "./dst/seeded
 export type { DstRunSummary } from "./dst/seeded-dst.js";
 export { replaySymbolicTrace } from "./dst/trace-runner.js";
 export type { SymbolicTraceFixture, TraceReplayResult } from "./dst/trace-runner.js";
+export * from "./policy/update-v2.js";
