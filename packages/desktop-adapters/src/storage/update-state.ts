@@ -13,7 +13,7 @@ export function updateSeed(root: string): Uint8Array | undefined {
     });
     const saved = file.read() ?? file.writeIfMissing(randomBytes(16).toString("hex"));
     return Buffer.from(saved.data, "hex");
-  } catch { return; }
+  } catch { console.warn("Update cohort unavailable"); return; }
 }
 
 interface Checkpoint {

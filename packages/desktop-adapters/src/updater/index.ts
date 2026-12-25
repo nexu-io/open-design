@@ -28,7 +28,7 @@ export async function prepareUpdate(
   staged: NonNullable<Awaited<ReturnType<typeof stageUpdate>>>, target: UpdateTarget,
   host: { dataRoot: string; downloads(): string; team: string; identifier: string; execPath: string; relaunch(execPath: string): void },
   signal: AbortSignal,
-): Promise<{ recheck?(deadline?: AbortSignal): Promise<void>; install(expires?: number): Promise<void>; discard(): Promise<void> }> {
+): Promise<{ recheck(deadline: AbortSignal): Promise<void>; install(expires?: number): Promise<void>; discard(): Promise<void> }> {
   if (target.platform !== staged.item.platform || target.arch !== staged.item.arch) throw Error("Wrong update target");
   const tracked = (install: (expires?: number) => Promise<void>) => (expires?: number) =>
     handOffUpdate(host.dataRoot, target.version, staged.item.version, target.platform, () => install(expires));
@@ -45,7 +45,7 @@ export async function prepareUpdate(
   return {
     install: tracked(install), discard: staged.dispose,
     async recheck(deadline) {
-      if (deadline) await prepareWindowsUpdate(staged.file, staged.item, target.version, deadline);
+      await prepareWindowsUpdate(staged.file, staged.item, target.version, deadline);
     },
   };
 }

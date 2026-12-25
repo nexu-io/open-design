@@ -81,7 +81,7 @@ export function confirmDownloads(win: BrowserWindow, downloads: Downloads & { sa
 export function attachQuit(
   win: BrowserWindow, runtime: DesktopShellRuntime, downloads: Downloads,
   login?: { switching?(): boolean; settle(): Promise<void>; resume(): void },
-): (install: () => Promise<void>, recheck?: Recheck) => Promise<boolean> {
+): (install: () => Promise<void>, recheck: Recheck) => Promise<boolean> {
   const view = win.webContents;
   const profile = view.session;
   const { dispatch, getState } = runtime;
@@ -292,18 +292,12 @@ export function attachQuit(
   }
 
   return (install, recheck) => new Promise((resolve, reject) => {
-    if (!canRequest()) return resolve(false);
-    if (recheck) {
-      void prepareRestart(runtime, win, recheck, others => {
-        intent = { install, finish: resolve };
-        prevalidated = true;
-        for (const editor of others) editor.retire();
-        begin(false);
-      }).then(started => { if (!started) resolve(false); }, reject);
-      return;
-    }
-    if (!idleForUpdate()) return resolve(false);
-    intent = { install, finish: resolve };
-    try { win.close(); } catch { resume(); }
+    if (!canRequest() || !idleForUpdate() || !recheck) return resolve(false);
+    void prepareRestart(runtime, win, recheck, others => {
+      for (const editor of others) editor.retire();
+      intent = { install, finish: resolve };
+      prevalidated = true;
+      begin(false);
+    }).then(started => { if (!started) resolve(false); }, reject);
   });
 }

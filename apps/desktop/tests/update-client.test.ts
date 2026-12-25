@@ -71,6 +71,7 @@ it("coalesces wakes, defers while offline and respects a persisted opt-out on ev
   scheduleUpdates(win, async () => { count++; }, true);
   assert.equal(count, 1);
   await Promise.resolve();
+  await Promise.resolve();
   powerMonitor.emit("suspend");
   t.mock.timers.tick(260 * 60000);
   net.isOnline = () => false;
@@ -83,10 +84,12 @@ it("coalesces wakes, defers while offline and respects a persisted opt-out on ev
   t.mock.timers.tick(1);
   assert.equal(count, 2);
   await Promise.resolve();
+  await Promise.resolve();
   t.mock.timers.tick(224 * 60000);
   assert.equal(count, 2);
   t.mock.timers.tick(32 * 60000);
   assert.equal(count, 3);
+  await Promise.resolve();
   await Promise.resolve();
   toggle.save({ automaticUpdates: false });
   powerMonitor.emit("resume");

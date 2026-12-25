@@ -1,5 +1,5 @@
 // Real Electron, Chromium profile, reducer and WAL. Substitute the OS installer and dialog choices.
-import { app, BrowserWindow, dialog } from "electron";
+import { app, BrowserWindow, dialog, session } from "electron";
 import { EventEmitter } from "node:events";
 import { readdirSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
@@ -32,6 +32,48 @@ const marker = join(root, "installed");
 const old = "1.0.0-beta.9", next = "1.0.0-beta.10";
 const draft = { draftId: "editor", revision: 1, payloadJson: '"saved text"', updatedAtMs: 1234 };
 app.whenReady().then(async () => {
+  if (process.argv.includes("--proxy")) {
+    // Keep the entire proxy and TLS fixture on loopback. No trust overrides.
+    const { createServer } = await import("node:http");
+    const { connect } = await import("node:net");
+    const { once } = await import("node:events");
+    const { githubServer } = await import("./update-github.mjs");
+    const { readUpdate } = await import("../dist/update-network.js");
+    const tls = await githubServer(root, assert.fail);
+    const proxy = createServer((req, res) => {
+      if (req.url !== "http://fixture.invalid/file") return res.writeHead(403).end();
+      assert.equal(req.headers.cookie, undefined);
+      assert.equal(req.headers.authorization, undefined);
+      assert.equal(req.headers["cache-control"], "no-cache");
+      res.write(Buffer.alloc(75000));
+      res.end(Buffer.alloc(25000));
+    });
+    proxy.on("connect", (req, socket) => {
+      if (req.url === "auth.invalid:443") {
+        return socket.end('HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="test"\r\nContent-Length: 0\r\n\r\n');
+      }
+      if (req.url !== "tls.invalid:443") return socket.destroy();
+      const out = connect(tls.server.address().port, "127.0.0.1", () => {
+        socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+        out.pipe(socket);
+        socket.pipe(out);
+      });
+      out.on("error", () => socket.destroy());
+      socket.on("error", () => out.destroy());
+    });
+    proxy.listen(0, "127.0.0.1");
+    await once(proxy, "listening");
+    const ses = session.fromPartition("desktop-update", { cache: false });
+    await ses.setProxy({ mode: "fixed_servers", proxyRules: "127.0.0.1:" + proxy.address().port });
+    let bytes = 0;
+    const read = url => readUpdate(url, AbortSignal.timeout(5000), async chunk => { bytes += chunk.length; });
+    await read("http://fixture.invalid/file");
+    assert.equal(bytes, 100000);
+    await assert.rejects(read("https://auth.invalid/file"), { kind: "proxy" });
+    await assert.rejects(read("https://tls.invalid/file"), { kind: "certificate" });
+    console.log("PASS Chromium proxy 100000 bytes, proxy authentication and untrusted certificate");
+    return app.exit(0);
+  }
   if (process.argv.includes("--fail-before-window") || process.argv.includes("--safe-mode")) {
     const startup = armStartup(root, next);
     const runtime = bootstrapDesktopShell(root, undefined, { startup });
@@ -70,6 +112,7 @@ app.whenReady().then(async () => {
   };
   const quit = attachQuit(win, runtime, downloads, { async settle() {}, resume: resumed.resolve });
   const mode = process.argv.at(-1);
+  const fresh = async () => () => {};
   const failures = [];
   let paused = false;
   runtime.reports = {
@@ -88,17 +131,17 @@ app.whenReady().then(async () => {
     await view.insertText("unsent");
     dialog.showMessageBoxSync = () => { prompts++; return 0; };
     requestRestart(win);
-    assert.equal(await quit(install), false, "an update cannot override a pending restart");
+    assert.equal(await quit(install, fresh), false, "an update cannot override a pending restart");
     await resumed.promise;
     assert.equal(prompts, 1);
-    const pending = quit(install);
+    const pending = quit(install, fresh);
     requestRestart(win);
     assert.equal(await pending, false);
-    assert.equal(prompts, 2);
+    assert.equal(prompts, 1);
     assert.equal(runtime.getState().quit.phase, "Idle");
     const close = win.close;
     win.close = () => { throw Error("close failed"); };
-    assert.equal(await quit(install), false);
+    assert.equal(await quit(install, fresh), false);
     win.close = close;
     const exit = app.quit;
     app.quit = () => { throw Error("quit failed"); };
@@ -108,32 +151,21 @@ app.whenReady().then(async () => {
     app.once("quit", () => {
       assert.equal(runtime.getState().quit.reason, "user-quit");
       assert.equal(installed, false);
-      assert.equal(prompts, 2);
+      assert.equal(prompts, 1);
       console.log("PASS --interleaved veto and exceptions leave ordinary quit free of both actions");
     });
     return win.close();
   }
   if (mode === "--timeout") {
-    // The last synchronous allow precedes the deadline. Its ACK microtask
-    // lands exactly on the deadline, so the reducer rejects that consent.
-    const view = win.webContents;
-    const url = view.getURL.bind(view);
-    view.getURL = () => {
-      view.getURL = url;
-      const deadline = runtime.getState().quit.consentDeadlineMs;
-      const now = performance.now.bind(performance);
-      const offset = deadline - now();
-      let first = true;
-      performance.now = () => {
-        if (first) { first = false; return deadline - 1; }
-        performance.now = () => now() + offset;
-        return deadline;
-      };
-      return "";
-    };
-    const pending = quit(async () => { installed = true; });
+    await win.loadURL("data:text/html,<textarea></textarea>");
+    const clock = performance.now.bind(performance);
+    const pending = quit(async () => { installed = true; }, async () => {
+      performance.now = () => clock() + 31000;
+      return assert.fail;
+    });
     requestRestart(win);
     assert.equal(await pending, false);
+    performance.now = clock;
     assert.equal(runtime.getState().quit.phase, "Idle");
     app.once("quit", () => {
       assert.equal(runtime.getState().quit.reason, "user-quit");
@@ -161,7 +193,8 @@ app.whenReady().then(async () => {
     let notices = 0, closes = 0;
     dialog.showMessageBox = async () => { notices++; return { response: 0 }; };
     win.on("close", () => { closes++; });
-    const attempt = () => quit(async () => assert.fail("busy update"));
+    const attempt = (recheck = fresh) => quit(async () => assert.fail("busy update"), recheck);
+    await win.loadURL("data:text/html,<textarea></textarea>");
     for (const direct of [1, undefined]) {
       downloads.directCount = direct;
       assert.equal(await attempt(), false);
@@ -174,48 +207,22 @@ app.whenReady().then(async () => {
     assert.equal(await attempt(), false);
     downloads.pending = undefined;
     assert.equal(closes, 0);
-    win.once("close", () => { downloads.directCount = 1; });
-    assert.equal(await attempt(), false);
-    assert.equal(notices, 5);
-    assert.equal(runtime.getState().quit.phase, "Idle");
-    assert.ok(!win.isDestroyed() && !stopped && !downloads.closing);
-    downloads.directCount = 0;
-    // A human can discard after the renderer deadline. Make the transfer start
-    // as the expired attempt retires, before the fresh request without a view.
-    const dispatch = runtime.dispatch;
-    const clock = performance.now.bind(performance);
-    runtime.dispatch = input => {
-      const effects = dispatch(input);
-      if (input.type === "BEFOREUNLOAD_TIMEOUT") downloads.directCount = 1;
-      return effects;
-    };
+    // New direct transfers, pending saves and queued exports all veto at
+    // the final check, even if they arrived after the initial idle sample.
     const getURL = win.webContents.getURL.bind(win.webContents);
-    win.webContents.getURL = () => {
-      win.webContents.getURL = getURL;
-      const deadline = runtime.getState().quit.consentDeadlineMs;
-      performance.now = () => deadline;
-      return "";
-    };
-    dialog.showMessageBoxSync = () => 1;
-    assert.equal(await attempt(), false);
-    performance.now = clock;
-    runtime.dispatch = dispatch;
-    assert.equal(notices, 6);
-    assert.equal(downloads.directCount, 1);
-    assert.equal(runtime.getState().quit.phase, "Idle");
-    downloads.directCount = 0;
-    win.webContents.getURL = () => {
-      win.webContents.getURL = getURL;
-      const deadline = runtime.getState().quit.consentDeadlineMs;
-      performance.now = () => deadline + 1;
-      downloads.directCount = 1;
-      return "";
-    };
-    assert.equal(await attempt(), false);
-    performance.now = clock;
-    assert.equal(runtime.getState().quit.phase, "Idle");
+    for (const [key, value] of [["directCount", 1], ["pending", Promise.resolve()], ["saveCount", 1]]) {
+      const before = downloads[key];
+      assert.equal(await attempt(async () => {
+        assert.equal(win.isEnabled(), false);
+        downloads[key] = value;
+        return assert.fail;
+      }), false);
+      assert.equal(runtime.getState().quit.phase, "Idle");
+      assert.ok(win.isEnabled() && !win.isDestroyed() && !stopped && !downloads.closing);
+      downloads[key] = before;
+    }
+    assert.equal(closes, 0);
     assert.equal(notices, 7);
-    downloads.directCount = 0;
     // The connection is over, but a failed add is still compensating.
     let configured = false;
     const removing = Promise.withResolvers(), release = Promise.withResolvers();
@@ -249,10 +256,11 @@ app.whenReady().then(async () => {
     dialog.showMessageBox = async (_, options) => { prompt = options; return { response: 1 }; };
     assert.equal(await attempt(), false);
     assert.match(prompt.detail, /draft.pdf/);
+    await delay(20);
     assert.equal(live.directCount, 0);
     assert.deepEqual(runtime.shellStore.getDraft("editor"), draft);
     console.log("PASS interrupted download named and cancelled before retry");
-    console.log("PASS busy and unknown activity veto before close, during consent and on late discard");
+    console.log("PASS busy and unknown activity veto before restart and during recheck");
   }
   const listeners = win.listenerCount("ready-to-show");
   attachUpdater(win, runtime, quit);
@@ -292,6 +300,7 @@ app.whenReady().then(async () => {
         await aborted;
       }
       return {
+        async recheck() {},
         async install() { throw Error("install failure"); },
         async discard() { await delay(80); await staged.dispose(); cleaned = true; cleanup.resolve(); },
       };
@@ -373,6 +382,7 @@ app.whenReady().then(async () => {
     assert.equal(await readFile(staged.file, "utf8"), next);
     return {
       discard: staged.dispose,
+      async recheck() {},
       async install() {
         assert.ok(win.isDestroyed() && !stopped && disposed);
         assert.equal(runtime.getState().quit.phase, "Terminated");
@@ -390,8 +400,9 @@ app.whenReady().then(async () => {
   };
   dialog.showMessageBoxSync = () => { prompts++; return 0; };
   dialog.showErrorBox = () => app.exit(1);
-  let rechecked = false, discarded = false, quitCalled = false;
-  const moved = () => checkForUpdate(win, runtime, async () => { quitCalled = true; return false; }, feed.source, target, async staged => ({
+  let rechecked = false, discarded = false;
+  await view.executeJavaScript("document.querySelector('textarea').value = ''");
+  const moved = () => checkForUpdate(win, runtime, quit, feed.source, target, async staged => ({
     async recheck() { rechecked = true; throw new UpdateLocationError(); },
     async discard() { discarded = true; await staged.dispose(); },
     install: assert.fail,
@@ -402,10 +413,11 @@ app.whenReady().then(async () => {
   assert.ok(!rechecked && discarded);
   discarded = false;
   await moved();
-  assert.ok(rechecked && discarded && !quitCalled && !win.isDestroyed());
+  assert.ok(rechecked && discarded && win.isEnabled() && !win.isDestroyed());
   assert.equal(closes, 0);
   assert.match(locationMessages.pop(), /Applications|应用程序/);
   assert.deepEqual(runtime.shellStore.getDraft("editor"), draft);
+  await view.insertText("unsent text");
   assert.equal(await view.executeJavaScript("document.querySelector('textarea').value"), "unsent text");
   console.log("PASS location recheck failed before quit, draft preserved and move guidance shown");
   decisions = 0;
@@ -425,7 +437,8 @@ app.whenReady().then(async () => {
   console.log("PASS staged under desktop root outside Chromium profile");
   assert.equal(prompts, 0);
   await check();
-  assert.equal(prompts, 1);
+  assert.equal(prompts, 0);
+  assert.match(locationMessages.pop(), /Update paused|更新已暂停/);
   assert.equal(runtime.getState().quit.pendingUpdateInstall, false);
   assert.equal(await view.executeJavaScript("document.querySelector('textarea').value"), "unsent text");
   assert.ok(!installed && !stopped);
@@ -443,7 +456,8 @@ app.whenReady().then(async () => {
   const checkpoint = runtime.shellStore.checkpointWal.bind(runtime.shellStore);
   runtime.shellStore.checkpointWal = () => { throw Error("disk full"); };
   await check();
-  assert.equal(prompts, 2);
+  assert.equal(prompts, 0);
+  assert.match(locationMessages.pop(), /Update paused|更新已暂停/);
   assert.equal(runtime.getState().quit.phase, "Idle");
   assert.ok(!installed && !stopped && !win.isDestroyed());
   assert.equal(paused, false);

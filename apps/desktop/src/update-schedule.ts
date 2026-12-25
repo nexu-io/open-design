@@ -3,12 +3,16 @@ import { options } from "./native-options.js";
 
 // One deadline per account window. A resume replaces the old periodic deadline,
 // including a timer that would otherwise fire immediately after a long sleep.
-export function scheduleUpdates(win: Electron.BrowserWindow, check: () => Promise<void>, startup: boolean): void {
+export function scheduleUpdates(win: Electron.BrowserWindow, check: (retry: () => void) => Promise<void>, startup: boolean): void {
   const power = electron.powerMonitor;
   let timer: NodeJS.Timeout | undefined;
   let disposed = false;
   let asleep = false;
   let checking = false;
+  let failures = 0;
+  // Online is a hint. A network interface can wake up before DNS or a
+  // corporate tunnel. Bound retries even if Chromium never reports offline.
+  const backoff = [30000, 120000, 600000];
   function schedule(ms = (225 + Math.random() * 30) * 60000): void {
     clearTimeout(timer);
     if (!disposed && !asleep) timer = setTimeout(run, ms);
@@ -19,10 +23,17 @@ export function scheduleUpdates(win: Electron.BrowserWindow, check: () => Promis
     if (!electron.net.isOnline()) return schedule(30000);
     checking = true;
     schedule();
-    void check().finally(() => { checking = false; });
+    let disconnected = false;
+    void check(() => { disconnected = true; }).catch(() => {
+      console.warn("Automatic update check unavailable");
+    }).finally(() => {
+      checking = false;
+      if (!disconnected) failures = 0;
+      else if (failures < backoff.length) schedule(backoff[failures++]);
+    });
   }
   function suspend(): void { asleep = true; clearTimeout(timer); }
-  function resume(): void { asleep = false; schedule(30000); }
+  function resume(): void { asleep = false; failures = 0; schedule(30000); }
   power.on("suspend", suspend);
   power.on("resume", resume);
   win.once("closed", () => {

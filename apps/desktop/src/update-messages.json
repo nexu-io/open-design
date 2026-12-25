@@ -1,0 +1,54 @@
+{
+  "expired": {
+    "zh": "更新有效期不足，未安装。请稍后重新检查。",
+    "en": "Too little time remains to install this update. Check again later."
+  },
+  "history": {
+    "zh": "无法读取或保存更新记录。请检查本地存储并联系支持。",
+    "en": "Cannot read or save update history. Check local storage and contact support."
+  },
+  "paused": {
+    "zh": "更新已暂停。请保存未发送的内容和更改，等待进行中的操作完成后再试。",
+    "en": "Update paused. Save unsent text and changes, wait for ongoing work to finish, then try again."
+  },
+  "reopen": {
+    "zh": "更新已过期，未安装。将重新打开当前版本。",
+    "en": "The update expired and was not installed. Reopening the current version."
+  },
+  "proxy": {
+    "zh": "代理服务器需要登录。请在系统中登录代理后重试。",
+    "en": "Sign in to your system proxy and try again."
+  },
+  "certificate": {
+    "zh": "无法验证更新服务器的证书，请检查系统时间和证书设置。",
+    "en": "Cannot verify the update server certificate. Check the system clock and certificates."
+  },
+  "offline": {
+    "zh": "无法连接更新服务器，请检查网络后重试。",
+    "en": "Cannot reach the update server. Check the network and try again."
+  },
+  "redirect": {
+    "zh": "更新地址发生跳转，已停止安装。",
+    "en": "The update server redirected the request. Installation stopped."
+  },
+  "disk": {
+    "zh": "磁盘空间不足。请腾出空间后再次检查更新。",
+    "en": "There is not enough disk space. Free up space and check for updates again."
+  },
+  "network": {
+    "zh": "无法下载更新。请检查网络连接，稍后再试。",
+    "en": "Could not download the update. Check your network connection and try again later."
+  },
+  "verification": {
+    "zh": "无法验证更新，已停止安装。请重新检查更新。如果仍无法验证，请联系支持。",
+    "en": "The update could not be verified. Check for updates again. If verification still fails, contact support."
+  },
+  "reinstall": {
+    "zh": "此版本无法在应用内更新。请重新下载安装包并安装。",
+    "en": "This version cannot update in the app. Please download the installer again and reinstall."
+  },
+  "other": {
+    "zh": "检查更新失败。请稍后重试。如果仍然失败，请联系支持。",
+    "en": "Update check failed. Try again later. If the problem continues, contact support."
+  }
+}

@@ -129,6 +129,7 @@ it("never starts quit on unsent text, save failure, switching, new work, expiry 
     assert.equal(updateLocked(runtime), false);
     assert.ok(!win.destroyed && win.enabled);
     assert.ok(!log.some(s => s.startsWith("timer:")));
+    win.destroy();
   }
 });
 
@@ -198,6 +199,7 @@ async function checkRestart(t, mode) {
   attachQuit(second, runtime, { ...downloads });
   dialog.showMessageBox = async () => ({ response: 1 });
   await checkForUpdate(win, runtime, quit, source, target, async staged => ({
+    async recheck() {},
     async install(expiry) { installed.push(expiry); await staged.dispose(); },
     async discard() { discarded = true; await staged.dispose(); },
   }), false, async () => {});

@@ -175,7 +175,13 @@ export async function stageUpdate(
   const signal = AbortSignal.any([abort, AbortSignal.timeout(600000)]);
   const item = await checkUpdateManifest(source, target, signal, read);
   if (!item || !await admit(item)) return;
-  const url = new URL(source.url);
+  const filename = item.sha256 + (item.platform === "darwin" ? ".zip" : ".exe");
+  return downloadRelease(item, new URL(filename, source.url), parent, signal, read);
+}
+
+export async function downloadRelease(
+  item: UpdateRelease, url: URL, parent: string, signal: AbortSignal, read?: UpdateReader,
+): Promise<{ item: UpdateRelease; file: string; dispose(): Promise<void> }> {
   // Match the local rehearsal's reserve for expansion and storage checkpoints.
   const space = await statfs(parent);
   if (space.bavail * space.bsize < Math.max(600 * 1024 ** 2, item.size * 3)) throw new UpdateFailure("disk", "Insufficient update space");
@@ -187,7 +193,7 @@ export async function stageUpdate(
     const handle = await open(file, "wx", 0o600);
     try {
       const hash = createHash("sha256");
-      const length = await receive("package", new URL(filename, url), item.size, signal, async chunk => {
+      const length = await receive("package", url, item.size, signal, async chunk => {
         hash.update(chunk);
         await handle.writeFile(chunk);
       }, read);

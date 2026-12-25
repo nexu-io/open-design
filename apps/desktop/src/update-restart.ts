@@ -1,6 +1,6 @@
 import type { BrowserWindow } from "electron";
 import type { DesktopShellRuntime } from "./main.js";
-import { confirmLeave } from "./close.js";
+import { confirmLeave, isCloseProbe } from "./close.js";
 import { flushStore } from "./shutdown.js";
 import { hasUnsent } from "./unsent.js";
 
@@ -52,13 +52,16 @@ export async function prepareRestart(
   const account = runtime.getState().session.activeAccountId;
   const until = performance.now() + budgetMs;
   const cancel = () => { if (!committed) controller.abort(); };
+  const navigation = (event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>) => {
+    if (!windows.some(({ win }) => !win.isDestroyed() && isCloseProbe(win.webContents, event.url))) cancel();
+  };
   const timer = setTimeout(cancel, budgetMs);
   const cancelled = new Promise<false>(resolve => signal.addEventListener("abort", () => resolve(false), { once: true }));
   let committed = false;
   const locked: BrowserWindow[] = [];
   function stable(): boolean {
-    const { quit, session } = runtime.getState();
-    return !signal.aborted && performance.now() < until && quit.phase === "Idle" &&
+    const { boot, quit, session } = runtime.getState();
+    return !boot.safeModeActive && !signal.aborted && performance.now() < until && quit.phase === "Idle" &&
       session.activeAccountId === account && (session.phase === "Active" || session.phase === "SignedOut") &&
       group?.size === windows.length && windows.every(e => group.has(e) && !e.switching() &&
         !e.win.isDestroyed() && !e.win.isEnabled() && !e.win.webContents.isCrashed());
@@ -78,7 +81,8 @@ export async function prepareRestart(
     if (!stable()) return false;
     const unchanged = await Promise.all(windows.map(async ({ win }, index) =>
       !await hasUnsent(win.webContents) && await revision(win) === revisions[index]));
-    if (!unchanged.every(Boolean) || !stable() || !windows.every(e => e.idle())) return false;
+    if (!unchanged.every(Boolean) || !stable() || windows.some(e => e.win.webContents.isLoadingMainFrame())) return false;
+    if (!windows.every(e => e.idle())) return false;
     fresh();
     if (!stable()) return false;
     // Window destruction inside commit must not settle the cancellation
@@ -94,6 +98,7 @@ export async function prepareRestart(
       locked.push(win);
       win.once("closed", cancel);
       win.webContents.once("render-process-gone", cancel);
+      win.webContents.on("did-start-navigation", navigation);
       win.webContents.on("did-navigate", cancel);
       win.setEnabled(false);
     }
@@ -106,6 +111,7 @@ export async function prepareRestart(
       win.off("closed", cancel);
       if (win.isDestroyed()) continue;
       win.webContents.off("render-process-gone", cancel);
+      win.webContents.off("did-start-navigation", navigation);
       win.webContents.off("did-navigate", cancel);
       if (!committed) win.setEnabled(true);
     }

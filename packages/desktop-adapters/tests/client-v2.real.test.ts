@@ -25,8 +25,8 @@ function fixture(t) {
       const bytes = url.endsWith("feed-v2.json") ?
         signUpdateFeedV2(feed, pair.privateKey.export({ type: "pkcs8", format: "pem" })) :
         Buffer.from(client.body ?? feed.win32.targets[0].filename);
-      receive(bytes.subarray(0, 2));
-      receive(bytes.subarray(2));
+      await receive(bytes.subarray(0, 2));
+      await receive(bytes.subarray(2));
     },
   };
   return { feed, client, root, urls, policy, check: staged => checkUpdateV2(client, new AbortController().signal, staged),
