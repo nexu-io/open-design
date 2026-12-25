@@ -26,6 +26,7 @@ export type {
 
 export { fireAndLog, redactError, redactSensitiveText } from "./redaction/redact.js";
 
+export { type DesktopOptions, desktopOptions, quarantineCorruptFile, usableDownloadFolder } from "./storage/desktop-options.js";
 export { SafeJsonFile } from "./storage/safe-json-file.js";
 export type { SafeJsonFileOptions, VersionedJsonEnvelope } from "./storage/safe-json-file.js";
 

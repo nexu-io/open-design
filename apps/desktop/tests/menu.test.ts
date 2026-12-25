@@ -38,7 +38,7 @@ for (const mac of [true, false]) {
 it("keeps desktop options distinct from web settings in both macOS application menus", async () => {
   const native = "data:text/javascript," + encodeURIComponent(`
     import { EventEmitter } from "node:events";
-    export const app = {}, dialog = {}, powerMonitor = {};
+    export const app = { getPath: () => "fixture/profile" }, dialog = {}, powerMonitor = {};
     export const Menu = { buildFromTemplate: items => Object.assign(new EventEmitter(), { items }) };
   `);
   const hooks = registerHooks({

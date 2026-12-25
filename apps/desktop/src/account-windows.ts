@@ -1,3 +1,4 @@
+import { useChinese } from "./native-options.js";
 import { displayName } from "./next-identity.js";
 import { app, type BrowserWindow, dialog, session, type Session } from "electron";
 import { EventEmitter } from "node:events";
@@ -33,7 +34,7 @@ export async function openAccountWindows(
     filePath: join(root, "studio-profiles.json"), schema, currentReaderVersion: 1, currentWriterVersion: 1,
   });
   const initial = file.read()?.data ?? file.write({ guest: randomUUID(), owner: null, active: null }).data;
-  const zh = app.getLocale().startsWith("zh");
+  const zh = useChinese();
   const recovery = localPage(zh ? "登录未完成，请从菜单重新登录。" : "Sign-in incomplete. Retry from the menu.");
   const interim = localPage(zh ? "正在登录…" : "Signing in…");
   let signingIn: AbortController | undefined;

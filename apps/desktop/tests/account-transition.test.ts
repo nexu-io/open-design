@@ -45,6 +45,7 @@ async function setup(t: TestContext) {
   app.exit = exited.resolve;
   app.quit = () => exited.resolve(0);
   app.getLocale = () => "en";
+  app.getPath = () => join(root, "profile");
   dialog.showMessageBoxSync = () => 1;
   dialog.showErrorBox = () => events.emit("error", Error("Unexpected sign-in failure"));
   session.fromPartition = (name: string) => {
@@ -140,6 +141,7 @@ it("cancels Chromium downloads and invalidates notices before a failed account c
   win.webContents.getURL = () => "https://open-design.ai/studio/";
   function download() {
     const item = Object.assign(new EventEmitter(), {
+      setSaveDialogOptions() {}, getFilename: () => "output",
       getURL: () => "blob:https://open-design.ai/id", getInitiatorOrigin: () => "https://open-design.ai",
       getTotalBytes: () => 100, getReceivedBytes: () => 50, getSavePath: () => import.meta.filename,
       isPaused: () => false, cancel: () => cancelled++,

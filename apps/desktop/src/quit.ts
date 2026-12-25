@@ -1,3 +1,4 @@
+import { useChinese } from "./native-options.js";
 import { canRestartForUpdate } from "@open-design/desktop-core";
 import { connectingAgent } from "./agent-connect.js";
 import { drainUpdates } from "./updater.js";
@@ -116,7 +117,7 @@ export function attachQuit(
     try {
       if (downloads.offerInterruptedDownload?.()) return false;
     } catch { /* Fall back to the generic notice. */ }
-    const message = app.getLocale().startsWith("zh")
+    const message = useChinese()
       ? "更新已暂停，暂时无法确认下载和 Agent 操作均已结束。请等操作完成后，在「帮助」中再次检查更新。"
       : "Update paused. Downloads or agent operations may still be running. Once they finish, check for updates again in Help.";
     try { fireAndLog(dialog.showMessageBox(win, { message }), "update_busy"); }
@@ -124,7 +125,7 @@ export function attachQuit(
     return false;
   }
   guardClose(win, runtime, until => { flushUntil = until; begin(false); }, resume, {
-    requested: () => typeof intent === "object", idle: idleForUpdate,
+    restarting: () => intent === "restart", requested: () => typeof intent === "object", idle: idleForUpdate,
   });
 
   function begin(system: boolean, discard = false): void {
@@ -175,7 +176,7 @@ export function attachQuit(
     expires = Infinity;
     dispatch({ type: "QUIT_FLUSH_FAILED", attempt, monotonicNowMs: now() });
     win.setEnabled(true);
-    const zh = app.getLocale().startsWith("zh");
+    const zh = useChinese();
     let choice = 0;
     try {
       choice = dialog.showMessageBoxSync(win, {
@@ -247,7 +248,7 @@ export function attachQuit(
     if (!ok || !terminated) app.exit(1);
     else if (fast) app.exit(0);
     else {
-      if (installFailed) dialog.showErrorBox("OpenDesign", app.getLocale().startsWith("zh") ?
+      if (installFailed) dialog.showErrorBox("OpenDesign", useChinese() ?
         "更新失败，请重新打开应用。" : "Update failed. Please reopen the app.");
       else if (restart) app.relaunch(app.isPackaged ? { args: [] } : {});
       app.quit();

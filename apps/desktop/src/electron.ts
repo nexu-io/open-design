@@ -1,3 +1,4 @@
+import { useChinese } from "./native-options.js";
 import { confirmRevealBackup } from "./updater.js";
 import { hardwareAccelerationEnabled, preferencesMenu } from "./preferences.js";
 import { openAccountWindows } from "./account-windows.js";
@@ -71,7 +72,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
     win.webContents.on("render-process-gone", (_, details) => {
       if (details.reason !== "clean-exit") recordStartupCrash();
     });
-    const zh = app.getLocale().startsWith("zh");
+    const zh = useChinese();
     if (checkUpdateBackup) win.once("show", () => {
       if (!checkUpdateBackup) return;
       checkUpdateBackup = false;

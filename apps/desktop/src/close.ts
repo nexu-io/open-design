@@ -1,3 +1,4 @@
+import { useChinese, options } from "./native-options.js";
 import { app, dialog, type BrowserWindow } from "electron";
 import type { DesktopShellRuntime } from "./main.js";
 import { hasUnsent, trackEdits } from "./unsent.js";
@@ -59,7 +60,7 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
       if (settled || win.isDestroyed()) return;
       clearTimeout(timer);
       view.off("render-process-gone", confirmClose);
-      const zh = app.getLocale().startsWith("zh");
+      const zh = useChinese();
       let choice: number;
       try {
         choice = dialog.showMessageBoxSync(win, {
@@ -116,7 +117,7 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
 
 export function guardClose(
   win: BrowserWindow, runtime: DesktopShellRuntime, onConsent: (until: number) => void, onCancel?: () => void,
-  update?: { requested(): boolean; idle(): boolean },
+  update?: { restarting?(): boolean; requested(): boolean; idle(): boolean },
 ): void {
   const view = win.webContents;
   trackEdits(view);
@@ -127,6 +128,19 @@ export function guardClose(
     event.preventDefault();
     if (pending || runtime.getState().quit.phase !== "Idle") return;
     const reason = update?.requested() ? "auto-update" : "user-quit";
+    if (reason === "user-quit" && !update?.restarting?.() && options().confirmQuit) {
+      pending = true;
+      let accepted = false;
+      try {
+        const zh = useChinese();
+        accepted = dialog.showMessageBoxSync(win, {
+          message: zh ? "退出 OpenDesign？" : "Quit OpenDesign?",
+          buttons: zh ? ["取消", "退出"] : ["Cancel", "Quit"], defaultId: 0, cancelId: 0,
+        }) === 1;
+      } catch { /* Failure is not consent. */ }
+      finally { pending = false; }
+      if (!accepted || win.isDestroyed() || runtime.getState().quit.phase !== "Idle") return onCancel?.();
+    }
     const effects = runtime.dispatch({
       type: "QUIT_REQUESTED", reason, webContentsIds: [webContentsId], monotonicNowMs: now(),
     });

@@ -225,6 +225,7 @@ app.whenReady().then(async () => {
     Object.defineProperty(downloads, "directCount", { get: () => live.directCount });
     downloads.offerInterruptedDownload = live.offerInterruptedDownload;
     const item = Object.assign(new EventEmitter(), {
+      setSaveDialogOptions() {},
       getURL: () => "blob:https://open-design.ai/fixture", getInitiatorOrigin: () => "https://open-design.ai",
       isPaused: () => false, getReceivedBytes: () => 1, getTotalBytes: () => 2, getFilename: () => "draft.pdf",
       canResume: () => true, cancel() { item.emit("done", {}, "cancelled"); },
