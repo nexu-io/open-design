@@ -156,6 +156,7 @@ app.whenReady().then(async () => {
   const source = first.webContents;
   const popup = async y => {
     await focus(first);
+    await source.executeJavaScript("new Promise(resolve => requestAnimationFrame(resolve))");
     popupSeen = Promise.withResolvers();
     if (y) {
       for (const type of ["mouseDown", "mouseUp"]) source.sendInputEvent({ type, x: 20, y, button: "left", clickCount: 1 });
@@ -176,7 +177,9 @@ app.whenReady().then(async () => {
   assert.equal(second.webContents.getURL(), studio + "editor/two");
   await popup();
   assert.ok(first.isFocused(), "a preview cannot focus an existing project editor");
+  const reused = once(second, "focus");
   await popup(70);
+  await reused;
   assert.equal(windows.length, 2);
   assert.ok(second.isFocused());
   console.log("PASS main-frame clicks opened and focused a clean project URL, preview popups ignored");
@@ -185,13 +188,16 @@ app.whenReady().then(async () => {
   const draft = () => second.webContents.executeJavaScript("document.querySelector('textarea').value");
   for (const method of ["pushState", "replaceState"]) {
     await focus(second);
+    // Let Chromium finish activating the source before driving the next SPA navigation.
+    await second.webContents.executeJavaScript("new Promise(resolve => requestAnimationFrame(resolve))");
+    const focused = once(first, "focus");
     const restored = Promise.withResolvers();
     second.webContents.on("did-navigate-in-page", (_, url) => {
       if (url.endsWith("/two")) restored.resolve();
     });
     second.webContents.once("did-finish-load", restored.resolve);
     await second.webContents.executeJavaScript(`history.${method}({}, '', '/studio/editor/one')`);
-    await restored.promise;
+    await Promise.all([focused, restored.promise]);
     assert.deepEqual([await draft(), second.webContents.getURL(), prompts], ["draft", studio + "editor/two", []]);
     assert.ok(first.isFocused());
     console.log("PASS duplicate", method, "focused owner and retained the live draft");
@@ -220,8 +226,8 @@ app.whenReady().then(async () => {
   async function focus(win) {
     if (win.isFocused()) return;
     const focused = once(win, "focus");
-    win.show();
-    win.focus();
+    if (win.isVisible()) win.focus();
+    else win.show();
     await focused;
   }
   await focus(second);
