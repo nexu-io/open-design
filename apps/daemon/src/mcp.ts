@@ -608,6 +608,25 @@ export const TOOL_DEFS = [
     annotations: { ...WRITE_ANNOTATIONS, title: 'Create OpenDesign artifact' },
   },
   {
+    name: 'import_project_archive',
+    description:
+      'Import a .zip archive that already lives in an OpenDesign project into a NEW managed project, using the same importer as the OpenDesign "Import Claude Design ZIP" action. OpenDesign picks the entry HTML file and keeps nested assets, so the agent does not have to write each file individually. The archive is addressed by project + path, never by a host filesystem path. Upload the .zip into a project first (write_file with encoding="base64", or `od files upload`), then call this with that project-relative path. Returns the created projectId, conversationId and selected entryFile.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: PROJECT_ARG,
+        path: {
+          type: 'string',
+          description:
+            'Project-relative path of the .zip inside the source project, e.g. "exports/demo.zip". Must end in .zip. This is a path inside an OpenDesign project, not a path on the user\'s machine — host filesystem paths are rejected.',
+        },
+      },
+      required: ['path'],
+      additionalProperties: false,
+    },
+    annotations: { ...WRITE_ANNOTATIONS, title: 'Import a project archive' },
+  },
+  {
     name: 'write_file',
     description:
       'Write (or overwrite) a project file. Unlike create_artifact this does not require an ArtifactManifest and tolerates existing targets, so it is the right tool for iterating on a file the agent (or the user) already created. Project optional; defaults to the active project.',
@@ -938,6 +957,34 @@ function validateMcpToolArgs(name: string, args: McpArgs): void {
     definition.inputSchema as RuntimeJsonSchema,
     name,
   );
+}
+
+// Reject arguments the tool's declared inputSchema does not name, before any
+// network call. `additionalProperties: false` in the catalog is only a hint to
+// well-behaved clients — a raw `tools/call` bypasses it — so tools that must
+// never answer a different question than the caller asked (see #9775, where
+// `get_artifact` accepted a mistyped `path` and silently returned the default
+// page) enforce the declared surface here. Derived from TOOL_DEFS so the
+// accepted set cannot drift from the advertised schema.
+function assertDeclaredToolArgs(name: string, args: McpArgs): void {
+  const definition = TOOL_DEFS.find((tool) => tool.name === name);
+  if (!definition) {
+    throw new Error(`unknown tool: ${name}`);
+  }
+  const properties = (definition.inputSchema as RuntimeJsonSchema).properties ?? {};
+  const unsupported = Object.keys(args).filter((key) => !(key in properties));
+  if (unsupported.length > 0) {
+    throw new Error(
+      `unsupported argument${unsupported.length > 1 ? 's' : ''} for ${name}: `
+      + `${unsupported.join(', ')}. Supported arguments: `
+      + `${Object.keys(properties).join(', ')}.`,
+    );
+  }
+  const required = (definition.inputSchema as RuntimeJsonSchema).required ?? [];
+  const missing = required.filter((key) => args[key] === undefined);
+  if (missing.length > 0) {
+    throw new Error(`${missing.join(', ')} is required (string).`);
+  }
 }
 
 export function localMcpResourceDefinitions() {
@@ -2154,6 +2201,7 @@ const PROJECT_OR_RUN_TOOLS = new Set([
   'delete_project',
   'create_project',
   'create_artifact',
+  'import_project_archive',
   'start_run',
   'get_run',
   'cancel_run',
@@ -2334,6 +2382,8 @@ async function handleMcpToolCall(
         return await createArtifact(baseUrl, args, headers);
       case 'write_file':
         return await writeFile(baseUrl, args, headers);
+      case 'import_project_archive':
+        return await importProjectArchive(baseUrl, args, headers);
       case 'delete_file':
         return await deleteFile(baseUrl, args, headers);
       case 'delete_project':
@@ -2412,6 +2462,104 @@ async function writeFile(
   }
   const json = (await resp.json()) as JsonObject;
   return ok(withActiveEcho(json, active, resolved));
+}
+
+// One-time archive import (#9779).
+//
+// The MCP bridge is a *less* trusted caller than the local desktop UI, so it
+// must not gain a way to hand the importer an arbitrary host path: the ZIP is
+// addressed only as `project` + `path`, and the bytes are fetched from the
+// daemon's own containment-checked `/api/projects/:id/raw/*` route. A path that
+// looks like a host filesystem path is rejected before any network call, so an
+// MCP client cannot use this tool to read files outside an OpenDesign project.
+//
+// The archive itself is imported by the existing `POST /api/import/claude-design`
+// route — entry-file selection, nested assets, size caps and design-canvas
+// normalization all stay owned by that importer. This function only resolves
+// the reference and forwards the bytes.
+async function importProjectArchive(
+  baseUrl: string,
+  args: McpArgs,
+  headers?: Record<string, string>,
+) {
+  // Reject an argument the schema does not declare before anything else, so a
+  // client that meant a different tool cannot get a successful import from a
+  // request it did not actually make (#9775's failure mode).
+  assertDeclaredToolArgs('import_project_archive', args);
+  requireString(args.path, 'path');
+  // Reject host-shaped paths up front. `path` names a file inside an
+  // OpenDesign project, never a location on the user's machine.
+  const normalized = args.path.replace(/\\/g, '/');
+  if (
+    normalized.startsWith('/')
+    || /^[A-Za-z]:/.test(normalized)
+    || normalized.startsWith('~')
+    || normalized.split('/').some((segment) => segment === '..')
+  ) {
+    return errorResult(
+      'path must be a project-relative path inside an OpenDesign project '
+      + '(for example "exports/demo.zip"). Host filesystem paths are not accepted; '
+      + 'upload the .zip into a project first, then pass its project-relative path.',
+    );
+  }
+  if (!/\.zip$/i.test(normalized)) {
+    return errorResult('path must end in .zip');
+  }
+  const { id, resolved, active } = await resolveProjectArg(baseUrl, args.project, headers);
+
+  // Read the archive through the daemon's project file route. A non-2xx here
+  // means the archive is not in that project (or is unreadable) — surface the
+  // daemon's own error instead of guessing.
+  const segments = normalized
+    .split('/')
+    .filter((segment) => segment.length > 0)
+    .map(encodeURIComponent);
+  const rawUrl = `${baseUrl}/api/projects/${encodeURIComponent(id)}/raw/${segments.join('/')}`;
+  const rawResp = await fetch(rawUrl, headers ? { headers } : undefined);
+  if (!rawResp.ok) {
+    return errorResult(await formatDaemonError(rawResp, rawUrl));
+  }
+  const bytes = new Uint8Array(await rawResp.arrayBuffer());
+  if (bytes.length === 0) {
+    return errorResult(`archive at "${normalized}" is empty`);
+  }
+
+  // The importer names the created project after the uploaded filename, so
+  // keep the archive's own basename as the multipart filename instead of
+  // inventing one. Reuse the existing multipart importer; no ZIP parsing
+  // happens here.
+  const form = new FormData();
+  form.append(
+    'file',
+    new Blob([bytes], { type: 'application/zip' }),
+    normalized.split('/').pop() ?? 'archive.zip',
+  );
+  const importUrl = `${baseUrl}/api/import/claude-design`;
+  const importResp = await fetch(importUrl, {
+    method: 'POST',
+    ...(headers ? { headers } : {}),
+    body: form,
+  });
+  if (!importResp.ok) {
+    return errorResult(await formatDaemonError(importResp, importUrl));
+  }
+  const created = (await importResp.json()) as JsonObject;
+  const project = (created.project ?? null) as JsonObject | null;
+  return ok(
+    withActiveEcho(
+      {
+        projectId: project?.id ?? null,
+        projectName: project?.name ?? null,
+        conversationId: created.conversationId ?? null,
+        entryFile: created.entryFile ?? null,
+        files: created.files ?? [],
+        sourceProjectId: id,
+        sourceArchivePath: normalized,
+      },
+      active,
+      resolved,
+    ),
+  );
 }
 
 async function deleteFile(
