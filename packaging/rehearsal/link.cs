@@ -46,3 +46,28 @@ public static class BetaLink {
         }
     }
 }
+
+// File IDs survive renames on the same volume. Never trust paths supplied by a journal.
+public static class SetupDirectory {
+    [StructLayout(LayoutKind.Sequential)]
+    struct Info {
+        public uint attributes;
+        public System.Runtime.InteropServices.ComTypes.FILETIME created, accessed, written;
+        public uint volume, high, low, links, indexHigh, indexLow;
+    }
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+    static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(string path, uint access,
+        uint share, IntPtr security, uint creation, uint flags, IntPtr template);
+    [DllImport("kernel32.dll", SetLastError=true)]
+    static extern bool GetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle handle, out Info info);
+    public static string Identity(string path) {
+        // OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT
+        using (var handle = CreateFile(path, 0, 7, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero)) {
+            Info info;
+            if (handle.IsInvalid || !GetFileInformationByHandle(handle, out info) ||
+                (info.attributes & 0x410) != 0x10 || (info.indexLow | info.indexHigh) == 0)
+                throw new System.IO.IOException("Cannot identify directory");
+            return String.Format("{0:X8}:{1:X8}{2:X8}", info.volume, info.indexHigh, info.indexLow);
+        }
+    }
+}

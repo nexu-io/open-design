@@ -3,9 +3,9 @@ import { once } from "node:events";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import type { UpdateRelease } from "./feed.js";
+import { UpdateFailure } from "./failure.js";
 
-// beta.nsi uses a fixed per-user root and refuses non-empty destinations.
-// Keep a complete, directly launchable sibling even if the helper is killed.
+// Setup owns the transaction, including recovery when the original path is missing.
 const verify = String.raw`
 $ErrorActionPreference = 'Stop'
 $root = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Programs\OpenDesign Next Test'
@@ -22,6 +22,9 @@ function Publisher($file) {
   $sig = Get-AuthenticodeSignature -LiteralPath $file
   if ($sig.Status -ne 'Valid' -or !$sig.TimeStamperCertificate -or
       $sig.SignerCertificate.Issuer -notlike '*Certum*') { throw 'Invalid signature' }
+  if (!$script:expected -or $sig.SignerCertificate.GetNameInfo('SimpleName', $false) -cne $script:expected) {
+    throw 'Unexpected publisher'
+  }
   return $sig.SignerCertificate.Subject
 }
 function CheckVersion($version) {
@@ -30,11 +33,18 @@ function CheckVersion($version) {
   CheckPath (Join-Path $root 'resources')
   CheckPath (Join-Path $root 'resources\app')
   CheckPath $package
+  $directory = Join-Path $root 'resources\app\distributions'
+  CheckPath $directory
+  $distribution = Join-Path $directory 'opendesign.json'
+  CheckPath $distribution
+  $script:expected = (Get-Content -LiteralPath $distribution -Raw -Encoding UTF8 | ConvertFrom-Json).signing.winPublisher
   $pkg = Get-Content -LiteralPath $package -Raw -Encoding UTF8 | ConvertFrom-Json
   if ($pkg.name -cne 'opendesign-next-test' -or $pkg.version -cne $version) { throw 'Unexpected version' }
 }
 function CheckInstaller {
   CheckVersion $env:OD_CURRENT_VERSION
+  # Internal builds predating the signed bootstrap have a DN placeholder, not a SimpleName.
+  if ($script:expected -match '^CN=') { exit 42 }
   CheckPath $stage
   $publisher = Publisher $exe
   if ((Publisher $env:OD_SETUP) -cne $publisher -or
@@ -43,31 +53,12 @@ function CheckInstaller {
 }
 `;
 const install = String.raw`
-# Match the bounded scanner-lock retry policy in packaging/internal/Install.ps1.
-function MoveDirectory($from, $to) {
-  for ($attempt = 1; $attempt -le 5; $attempt++) {
-    try {
-      CheckPath $from
-      [IO.Directory]::Move($from, $to)
-      return
-    } catch {
-      $cause = $_.Exception.GetBaseException()
-      if ($attempt -eq 5 -or ($cause -isnot [IO.IOException] -and
-          $cause -isnot [UnauthorizedAccessException])) { throw }
-      [Threading.Thread]::Sleep(400)
-    }
-  }
-}
-$backup = $root + '.previous-' + [Guid]::NewGuid()
-$moved = $false
 try {
   $parent = Get-Process -Id ([int]$env:OD_PARENT) -ErrorAction SilentlyContinue
   if ($parent -and !$parent.WaitForExit(30000)) { throw 'Application still running' }
   $publisher = CheckInstaller
   if ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() -ge [long]$env:OD_EXPIRY) { throw 'Expired update' }
   try {
-    MoveDirectory $root $backup
-    $moved = $true
     $child = Start-Process -FilePath $env:OD_SETUP -ArgumentList '/S' -Wait -PassThru
     if ($child.ExitCode -ne 0) { throw 'Install failed' }
     CheckVersion $env:OD_VERSION
@@ -80,10 +71,6 @@ try {
       if ($reader.ReadUInt32() -ne 17744 -or $reader.ReadUInt16() -ne 34404) { throw 'Not x64' }
     } finally { $stream.Dispose() }
   } catch {
-    if ($moved) {
-      if ([IO.Directory]::Exists($root)) { MoveDirectory $root ($backup + '.incomplete') }
-      MoveDirectory $backup $root
-    }
     CheckVersion $env:OD_CURRENT_VERSION
     if ((Publisher $exe) -cne $publisher) { throw 'Invalid restored app' }
   }
@@ -107,7 +94,14 @@ export async function prepareWindowsUpdate(file: string, item: UpdateRelease, cu
     PATH: join(process.env.SystemRoot, "System32"), OD_CURRENT_EXE: process.execPath, OD_SETUP: file, OD_DIGEST: item.sha256,
     OD_PARENT: String(process.pid), OD_VERSION: item.version, OD_CURRENT_VERSION: current, OD_EXPIRY: String(item.notAfterMs),
   };
-  await promisify(execFile)(shell, [...args, verify + "CheckInstaller"], { env, signal, windowsHide: true, timeout: 60000 });
+  try {
+    await promisify(execFile)(shell, [...args, verify + "CheckInstaller"], { env, signal, windowsHide: true, timeout: 60000 });
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === 42) {
+      throw new UpdateFailure("reinstall", "This Windows installation requires a new installer");
+    }
+    throw error;
+  }
   return async () => {
     const helper = spawn(shell, [...args, verify + install], {
       env, cwd: process.env.SystemRoot, windowsHide: true, detached: true, stdio: "ignore",
