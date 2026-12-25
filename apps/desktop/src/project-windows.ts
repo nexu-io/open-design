@@ -1,6 +1,7 @@
 import projectText from "./project-text.json" with { type: "json" };
 import { dialog, type BrowserWindow } from "electron";
 import { fireAndLog } from "@open-design/desktop-adapters";
+import { confirmLeave } from "./close.js";
 import { projectId, studio } from "./project-route.js";
 
 type Routing = {
@@ -57,22 +58,41 @@ export function attachProjectWindows(
   view.on("will-redirect", intercept);
   view.on("did-stop-loading", () => owners.set(win, undefined));
   let lastIndex = -1;
+  let lastPath: string | undefined;
+
+  async function leaveDuplicate(url: string) {
+    if (!ready() || await confirmLeave(win) === "cancel" || win.isDestroyed() || !ready() ||
+        view.getURL() !== url || !duplicate(url)) return;
+    await view.loadURL(studio);
+  }
+
   function committed(url: string, inPage: boolean) {
     owners.set(win, undefined);
     const history = view.navigationHistory;
     const index = history.getActiveIndex?.() ?? -1;
     if (!duplicate(url)) {
       lastIndex = index;
+      lastPath = projectId(url) || url === studio ? new URL(url).pathname : undefined;
       return;
     }
-    // pushState cannot be cancelled by will-navigate. Traverse within the same
-    // document so its live controls and unsent text survive the rejected route.
-    if (inPage && lastIndex >= 0 && index !== lastIndex) {
+    if (!inPage) {
+      lastIndex = -1;
+      lastPath = undefined;
+      fireAndLog(leaveDuplicate(url), "duplicate_project");
+      return;
+    }
+    // Keep the document alive even if Chromium declines the history repair.
+    // pushState adds an entry, whereas replaceState overwrites the live one.
+    if (lastIndex >= 0 && index !== lastIndex) {
       history.goToIndex(lastIndex);
-      return;
+    } else if (lastPath) {
+      const path = new URL(url).pathname;
+      const code = `if (location.pathname === ${JSON.stringify(path)}) {
+        history.replaceState(history.state, "", ${JSON.stringify(lastPath)});
+      }`;
+      // fail-open: a rejected repair must never unload the current editor.
+      void view.executeJavaScriptInIsolatedWorld(1001, [{ code }]).catch(() => {});
     }
-    // fail-open: attachStudio handles failed loads and offline recovery.
-    void view.loadURL(studio).catch(() => {});
   }
   view.on("did-navigate", (_, url) => committed(url, false));
   view.on("did-navigate-in-page", (_, url, main) => { if (main) committed(url, true); });

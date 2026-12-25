@@ -491,6 +491,27 @@ it("focuses duplicate project requests including pending loads and closes only o
   assert.equal(runtime.getState().quit.phase, "Idle");
 });
 
+it("keeps the editor when an in-page repair fails or a full duplicate is declined", budget, async t => {
+  const { first, second, events } = await pair(t);
+  const focused = [];
+  events.on("focused", win => focused.push(win));
+  const view = second.webContents;
+  view.emit("did-navigate", {}, view.getURL(), 200);
+  const target = first.webContents.getURL();
+  await view.loadURL(target);
+  view.executeJavaScriptInIsolatedWorld = async () => { throw Error("Document changed"); };
+  view.emit("did-navigate-in-page", {}, target, true);
+  await tick();
+  assert.deepEqual(focused, [first]);
+  assert.equal(view.getURL(), target);
+  const prompts = [];
+  dialog.showMessageBoxSync = win => { prompts.push(win); return 0; };
+  view.emit("did-navigate", {}, target, 200);
+  await tick();
+  assert.deepEqual(prompts, [second]);
+  assert.equal(view.getURL(), target);
+});
+
 it("a veto from the second editor keeps both alive on app quit and switch", budget, async t => {
   const f = await pair(t);
   const prompts = [];

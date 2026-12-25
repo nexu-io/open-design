@@ -145,12 +145,31 @@ app.whenReady().then(async () => {
   assert.equal(windows.length, 2);
   assert.equal(first.webContents.getURL(), studio + "editor/one");
   await edit(second);
-  const restored = new Promise(resolve => {
-    second.webContents.on("did-navigate-in-page", (_, url) => { if (url.endsWith("/two")) resolve(); });
-  });
-  await second.webContents.executeJavaScript("history.pushState({}, '', '/studio/editor/one')");
-  await restored;
-  console.log("PASS duplicate history navigation returned to the live editor");
+  const draft = () => second.webContents.executeJavaScript("document.querySelector('textarea').value");
+  for (const method of ["pushState", "replaceState"]) {
+    await focus(second);
+    const restored = Promise.withResolvers();
+    second.webContents.on("did-navigate-in-page", (_, url) => {
+      if (url.endsWith("/two")) restored.resolve();
+    });
+    second.webContents.once("did-finish-load", restored.resolve);
+    await second.webContents.executeJavaScript(`history.${method}({}, '', '/studio/editor/one')`);
+    await restored.promise;
+    assert.deepEqual([await draft(), second.webContents.getURL(), prompts], ["draft", studio + "editor/two", []]);
+    assert.ok(first.isFocused());
+    console.log("PASS duplicate", method, "focused owner and retained the live draft");
+  }
+  await focus(second);
+  const cancelled = Promise.withResolvers();
+  const respond = dialog.showMessageBoxSync;
+  dialog.showMessageBoxSync = win => { cancelled.resolve(); return respond(win); };
+  second.close();
+  await cancelled.promise;
+  await tick();
+  dialog.showMessageBoxSync = respond;
+  assert.deepEqual(prompts.splice(0), [second.id]);
+  assert.equal(await draft(), "draft");
+  console.log("PASS cancel after duplicate navigation kept the original editor and draft");
   first.close();
   await once(first, "closed");
   assert.equal(await second.webContents.executeJavaScript("document.querySelector('textarea').value"), "draft");
