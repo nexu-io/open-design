@@ -534,6 +534,31 @@ test('[P0] @critical preview toolbar keeps share, download, comment, and zoom ac
   await expect(zoomButton).toHaveText('150%');
 });
 
+test('[P1] reopening an uploaded page after deleting a deck drops deck-only controls', async ({ page }) => {
+  const projectId = await createProjectViaApi(page, 'Replaced presentation');
+  const url = `/api/projects/${projectId}`;
+  await seedDeckArtifact(page, projectId, 'index.html', 'Previous deck', ['Intro', 'Details']);
+  await seedDeckArtifact(page, projectId, 'presentation.html', 'Presentation', ['Intro', 'Details']);
+  expect((await page.request.delete(`${url}/raw/index.html`)).ok()).toBe(true);
+
+  const form = new FormData();
+  const html = new Blob(['<html><body><h1>New product page</h1></body></html>'], { type: 'text/html' });
+  form.append('files', html, 'index.html');
+  form.append('files', html, 'control.html');
+  expect((await page.request.post(`${url}/upload`, { multipart: form })).ok()).toBe(true);
+
+  for (const name of ['index.html', 'control.html', 'presentation.html']) {
+    const isDeck = name === 'presentation.html';
+    await page.goto(`/projects/${projectId}/files/${name}`);
+    await expect(artifactPreviewFrame(page).getByRole('heading', { name: isDeck ? 'Intro' : 'New product page' })).toBeVisible();
+    const probe = page.waitForResponse(response => new URL(response.url()).pathname === '/api/version');
+    const menu = await openShareExportMenu(page);
+    expect((await probe).ok()).toBe(true);
+    await expect(page.getByTestId('speaker-notes-panel'), name).toHaveCount(isDeck ? 1 : 0);
+    await expect(menu.getByRole('menuitem', { name: /Export as PPTX/ }), name).toHaveCount(isDeck ? 1 : 0);
+  }
+});
+
 test('[P1] preview toolbar exports PDF and PPTX through the daemon contracts', async ({ page }) => {
   test.setTimeout(60_000);
 
