@@ -106,6 +106,23 @@ describe('recorded media failures carry a next step', () => {
     ).toBe('open-settings');
   });
 
+  it('offers credit for a Vela CLI billing refusal instead of a support ticket', () => {
+    // `vela video gen` fails before a task exists, so its `(code, HTTP 402)`
+    // verdict only ever reaches stderr. Without that status the record defaults
+    // to 400 and a plain credit shortfall reads as "contact support".
+    const error = mediaTaskErrorFromFailure(
+      new VelaMediaError('Vela video gen failed: insufficient credits', {
+        code: 'insufficient_balance',
+        status: 402,
+      }),
+      { model: 'vela/magi-2' },
+    );
+
+    expect(error.nextStep).toBe('add-credit');
+    expect(error.status).toBe(402);
+    expect(error.code).toBe('insufficient_balance');
+  });
+
   it('survives the SQLite round-trip the way code and retryable do', () => {
     const restored = roundTrip(
       new VelaMediaError('the reference image was refused', {
@@ -118,6 +135,18 @@ describe('recorded media failures carry a next step', () => {
     expect(restored.nextStep).toBe('revise-request');
     expect(restored.subject).toBe('input_image');
     expect(restored.code).toBe('safety_rejection');
+  });
+
+  it('carries a billing next step through the SQLite round-trip', () => {
+    const restored = roundTrip(
+      new VelaMediaError('Vela video gen failed: insufficient credits', {
+        code: 'insufficient_balance',
+        status: 402,
+      }),
+    );
+
+    expect(restored.nextStep).toBe('add-credit');
+    expect(restored.status).toBe(402);
   });
 
   it.each(['image_generation_waiver_unavailable', 'IMAGE_GENERATION_WAIVER_UNAVAILABLE'])(
