@@ -46,9 +46,10 @@ test('Setup restores a launchable previous app and draft with missing or retarge
     [IO.File]::WriteAllText($Source, 'setup')
     ${commands}
     ${script('transaction.ps1')}
+    ${registration.slice(registration.indexOf('function Get-OwnedLinks'), registration.indexOf('function Confirm-Record'))}
     ${repair}
     function Add-BetaLink($path) { [IO.File]::WriteAllText($path, 'owned') }
-    function Test-BetaLink($path) { return [IO.File]::ReadAllText($path) -eq 'owned' }
+    function Test-BetaLink($path) { return [IO.File]::Exists($path) -and [IO.File]::ReadAllText($path) -eq 'owned' }
     function Confirm-Publisher {}
     function Add-MissingPublisher {}
     function Get-Process { if ($busy) { return @{ Path = $exe } } }
@@ -83,7 +84,7 @@ test('Setup restores a launchable previous app and draft with missing or retarge
     if ($LASTEXITCODE) { throw 'Unable to save draft' }
     $record = @{ DisplayVersion = $old; Inventory = $before }
     foreach ($step in 0..5) {
-        $links = @(Join-Path $programs "shortcut-$step")
+        $links = @(Join-Path $programs "shortcut-$step.lnk")
         $retargeted = $step -in 2,4
         if ($retargeted) { [IO.File]::WriteAllText($links[0], 'foreign') }
         $state = @{ id = [guid]::NewGuid().ToString('N'); before = $old; version = $new; oldHash = $before }
@@ -120,6 +121,7 @@ test('Setup restores a launchable previous app and draft with missing or retarge
         Confirm-Tree $root $old $before
         $expectedLink = if ($retargeted) { 'foreign' } else { 'owned' }
         if ([IO.File]::ReadAllText($links[0]) -ne $expectedLink) { throw 'Shortcut ownership lost' }
+        if (@(Get-OwnedLinks $links[0]).Count -ne 1) { throw 'Missing or duplicate shortcut' }
         & node (Join-Path $root probe.mjs) $data read
         if ($LASTEXITCODE) { throw 'Restored app or draft unavailable' }
     }

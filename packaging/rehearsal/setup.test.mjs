@@ -31,7 +31,7 @@ test('registration uses the staged version and dedicated Next identity, rejects 
   const identity = JSON.parse(readFileSync(join(stage, 'identity.json')));
   assert.equal(identity.appId, appId);
   assert.equal(identity.version, pkg.version);
-  assert.equal(identity.display, 'OpenDesign Beta');
+  assert.equal(identity.display, 'OpenDesign');
   for (const change of [{ version: 'unknown' }, { productName: 'OpenDesign' }, { name: 'foreign' }]) {
     writeFileSync(metadata, JSON.stringify({ ...pkg, ...change }));
     assert.throws(compile, /package identity/);
@@ -67,9 +67,9 @@ test('real extraction, registration collision, retry and manifest-only uninstall
     function Set-BetaActivation {}
     function Unregister-Beta {}
     ${functions}
-    New-Item collision.lnk | Out-Null
+    New-Item collision.lnk,fixture-key | Out-Null
     try { Invoke-Setup install; throw 'Missed collision' } catch { if ($_.Exception.Message -ne 'Registration exists') { throw } }
-    $links = @()
+    Remove-Item fixture-key
     $stop = 'extracting'
     try { Invoke-Setup install; throw 'Missed extraction stop' } catch { if ($_.Exception.Message -ne 'Interrupted') { throw } }
     if (!(Test-Path $journal)) { throw 'Missing extraction record' }
