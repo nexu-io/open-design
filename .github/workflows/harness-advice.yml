@@ -53,13 +53,14 @@ jobs:
           ];
           const complete = (items, ids, idOf) => Array.isArray(items) &&
             ids.every(id => items.filter(item => idOf(item) === id).length === 1);
+          const isNotice = d => d.severity === 'notice';
           const clean = report.verdict === 'clean';
           if (report.version !== 1 || report.checks?.length !== checks.length || !['clean', 'findings'].includes(report.verdict) ||
               report.ok !== clean || report.rawExit !== (clean ? 0 : 1) || report.processExit !== 0 ||
               !complete(report.checks, checks, c => c.id) ||
               !report.checks.every(c => Array.isArray(c.diagnostics) &&
-                (c.status === 'passed' && c.ok === true && !c.diagnostics.length ||
-                 c.status === 'failed' && c.ok === false && c.diagnostics.length)) ||
+                (c.status === 'passed' && c.ok === true && c.diagnostics.every(isNotice) ||
+                 c.status === 'failed' && c.ok === false && c.diagnostics.some(d => !isNotice(d)))) ||
               report.checks.every(c => c.ok) !== clean) {
             throw new Error('Incomplete or inconsistent harness report');
           }
@@ -72,20 +73,32 @@ jobs:
               process.env.GUARD_EXIT !== (guard.ok ? '0' : '1')) {
             throw new Error('Incomplete or inconsistent guard report');
           }
+          const safe = value => String(value).replace(/[\x00-\x1f]/g, ' ').slice(0, 400);
+          const notices = [];
+          const rows = [];
+          for (const check of report.checks) {
+            for (const d of check.diagnostics) {
+              const location = '    ' + safe(d.file || '(repository)') + ':' + safe(d.line ?? '-') + '  ';
+              const rule = d.rule || d.kind || check.id;
+              if (isNotice(d)) notices.push(location + safe(d.message || rule));
+              else rows.push(location + safe(rule));
+            }
+          }
           if (clean && guard.ok) {
             console.log('### 没有新增问题 · No new findings');
           } else {
             console.log('### 有新增问题 · Advisory only');
             console.log('    File:line  Rule');
-            const safe = value => String(value).replace(/[\x00-\x1f]/g, ' ').slice(0, 400);
-            const rows = report.checks.flatMap(check => check.diagnostics.map(d =>
-              '    ' + safe(d.file || '(repository)') + ':' + d.line + '  ' +
-              safe(d.rule || d.kind || check.id)));
             for (const v of guard.violations) {
               rows.push('    ' + safe(v.file) + ':' + (v.line ?? '-') + '  ' + safe(v.ruleId));
             }
             for (const row of rows.slice(0, 1000)) console.log(row);
             if (rows.length > 1000) console.log('Showing 1000 of ' + rows.length + '. See annotations.');
+          }
+          if (notices.length) {
+            console.log('\n### Notices · 提示\n');
+            for (const notice of notices.slice(0, 100)) console.log(notice);
+            if (notices.length > 100) console.log('Showing 100 of ' + notices.length + ' notices.');
           }
           console.log('');
           for (const check of report.checks) {

@@ -38,6 +38,17 @@ test('only complete, consistent reports can produce a clean summary', t => {
     assert.match(result.stderr, /Incomplete or inconsistent/);
     assert.equal(result.stdout, '');
   }
+  const notice = { severity: 'notice', file: 'info.ts', line: 4, message: 'Review this baseline' };
+  const advisory = structuredClone(report);
+  advisory.checks[3].diagnostics.push(notice);
+  const notified = render(advisory, guard);
+  assert.equal(notified.status, 0, notified.stderr);
+  assert.match(notified.stdout, /No new findings[\s\S]*Notices[\s\S]*info.ts:4  Review this baseline/);
+  for (const severity of ['warning', 'error']) {
+    const inconsistent = structuredClone(advisory);
+    inconsistent.checks[3].diagnostics.push({ ...notice, severity });
+    unavailable(render(inconsistent, guard));
+  }
   for (const id of ids) {
     unavailable(render({ ...report, checks: report.checks.filter(c => c.id !== id) }, guard));
   }
@@ -56,7 +67,11 @@ test('only complete, consistent reports can produce a clean summary', t => {
     diagnostics: [{ file: 'sample.ts', line: 9, rule: 'example' }] });
   unavailable(render(failed, guard));
   Object.assign(failed, { verdict: 'findings', ok: false, rawExit: 1 });
+  failed.checks[3].diagnostics.push(notice);
   const finding = render(failed, guard);
   assert.equal(finding.status, 0, finding.stderr);
-  assert.match(finding.stdout, /sample.ts:9  example/);
+  const [issues, notices] = finding.stdout.split('### Notices');
+  assert.match(issues, /sample.ts:9  example/);
+  assert.doesNotMatch(issues, /info.ts/);
+  assert.match(notices, /info.ts:4  Review this baseline/);
 });
