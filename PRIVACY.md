@@ -6,13 +6,17 @@
 
 报告发到公司 Sentry 组织 `refly-ai` 的 `open-design-web` 项目。包含产品、桌面端、版本、渠道、系统和芯片架构、时间、随机会话和事件编号、固定错误代码和次数、启动是否成功及会话如何结束。接收方可以看到网络 IP。**服务端保留时间待确认。** 不发送作品、提示词、账号、设备标识、网址、文件路径、原始错误、堆栈或内存转储。手动导出的诊断压缩包和本机 SQLite 诊断记录不会自动上传。
 
-待发报告保存在本机应用数据目录，断网暂停，满 24 小时失效，在上报程序运行时清理。同一版本的相同故障每天只收一次，重试也占额度。每天最多发送 15 条错误和 40 条结果，超额丢弃。本地保留限额计数，重启和重新授权不会重置。取消勾选即可停发并清空队列，已发送的数据无法撤回。请等保存完成；强制退出或两次本地写入都失败可能让旧授权在重启后恢复，看到提示请重试关闭。
+待发报告保存在本机应用数据目录，断网暂停，满 24 小时失效，在上报程序运行时清理。同一版本的相同故障每天只收一次，重试也占额度。每个应用数据目录每天（UTC）最多发送 15 条错误和 40 条结果，超额丢弃。本地保留限额计数，重启和重新授权不会重置。取消勾选即可停发并清空队列，已发送的数据无法撤回。请等保存完成；强制退出或两次本地写入都失败可能让旧授权在重启后恢复，看到提示请重试关闭。
+
+切换应用账号、升级或保留数据重装不会重置额度。当前测试版和 Beta 版共用同一目录。不同系统用户、另设数据目录或清空数据后重装会有各自的额度。两份额度合计每天最多 30 条错误和 80 条结果。我们不使用设备标识，无法为整台机器统一计数。
 
 **Off by default.** Only packaged Mac test and beta builds with the approved address show **Desktop Options → Share crash and stability reports**. A missing or mismatched address disables collection and sending. Errors are eligible after opt-in. Launch and session outcomes start on the next cold launch. Changing product, channel, purpose or destination requires a new opt-in.
 
 Reports go to the company's `open-design-web` project in the `refly-ai` Sentry organization. They include product, desktop surface, version, channel, operating system and architecture, times, random session and event IDs, fixed error codes and counts, launch success or failure and how a session ended. Sentry sees the source IP. **Server retention is pending confirmation.** Reports exclude work, prompts, accounts, device IDs, URLs, paths, raw errors, stacks and memory dumps. The manual diagnostics ZIP and local SQLite diagnostic records are never uploaded automatically.
 
-Pending reports stay in the local app data directory while offline. They expire after 24 hours and are pruned when reporting runs. The same error code and version are admitted once per UTC day. Daily limits are 15 error items and 40 result items, including retries. Excess items are dropped. Local counters survive restart and changes to consent. Uncheck the setting to stop sending and clear the queue. Sent reports cannot be recalled. Wait for saving to finish. A forced quit or two failed local writes may restore the previous permission on restart. Retry turning it off if warned.
+Pending reports stay in the local app data directory while offline. They expire after 24 hours and are pruned when reporting runs. The same error code and version are admitted once per UTC day. Each app data directory allows up to 15 error items and 40 result items per UTC day, including retries. Excess items are dropped. Local counters survive restart and changes to consent. Uncheck the setting to stop sending and clear the queue. Sent reports cannot be recalled. Wait for saving to finish. A forced quit or two failed local writes may restore the previous permission on restart. Retry turning it off if warned.
+
+Switching app accounts, upgrading or reinstalling with data intact preserves the limits. Current test and beta packages share the same directory. A different OS user, a separate data directory or a clean reinstall after deleting data can give a fresh allowance. Two allowances total up to 30 errors and 80 results per day. We use no device ID to combine counts across directories.
 
 ## Web and earlier desktop versions
 

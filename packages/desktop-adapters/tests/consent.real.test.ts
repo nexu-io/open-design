@@ -64,3 +64,27 @@ it("counts attempts before transport across consent, offline restart, receiver r
   await (await boot("off")).finish(true);
   assert.equal(attempts.length, 1);
 });
+
+it("skips transport if connectivity drops while the worker reserves an attempt", async t => {
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "offline-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  let checks = 0;
+  let attempts = 0;
+  const host = { root, version: "1.0.0-beta.3", arch: "arm64", packaged: true, platform: "darwin",
+    product: "opendesign-unified", testBuild: false, translated: false, online: () => false };
+  const target = { product: host.product, channel: "beta", purpose: "stability-v2",
+    host: "o4507205453414400.ingest.us.sentry.io", project: "4512643265396736", publicKey: "0".repeat(32) };
+  const send = async () => { attempts++; return { status: 200, retryAfterMs: 0 }; };
+  const first = startReports(host, target, send);
+  await t.waitFor(() => assert.equal(first.status, "off"));
+  assert.ok(await first.consent(true));
+  first.record("gpu.oom");
+  assert.ok(await first.finish(true));
+  const read = () => JSON.parse(readFileSync(join(root, "health.json"), "utf8")).data;
+  assert.equal(read().budget.faultAttempts, 0);
+  const resumed = startReports({ ...host, online: () => ++checks === 1 }, target, send);
+  await t.waitFor(() => assert.equal(checks, 2));
+  assert.ok(await resumed.finish(true));
+  assert.equal(attempts, 0);
+  assert.equal(read().budget.faultAttempts, 1);
+});

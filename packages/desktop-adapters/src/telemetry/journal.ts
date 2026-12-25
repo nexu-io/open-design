@@ -63,7 +63,7 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
   let enabled = false;
   // A grant created mid-run can report subsequent faults, but cannot
   // retroactively authorize a session or leave an interrupted-session marker.
-  let cold = false;
+  let trackingOutcome = false;
 
   function cost(kind: Packet["kind"]): number {
     // Each terminal session envelope also carries a structured outcome log.
@@ -95,7 +95,11 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
     if (outcome) append(outcome, now);
     if (outcome === "success") append("init", now);
     if (phase) state.current.phase = phase;
-    else state.current = null;
+    else {
+      // Keep the anonymous context for later faults in this process only.
+      // No more outcomes or durable interruption marker after settlement.
+      trackingOutcome = false;
+    }
   }
 
   return (command, now) => {
@@ -126,7 +130,7 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
       state.budget = healthBudget(now, state.budget);
       if (state.current && state.current.started <= now && now - state.current.started < healthDayMs) advance("interrupted", now);
       state.current = { ...build, sid: randomUUID(), started: now, errors: 0, phase: "pending" };
-      cold = !allow;
+      trackingOutcome = !allow;
       if (allow) marker.write(state.grant);
       enabled = true;
     }
@@ -172,12 +176,12 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
         const admitted = admitFault(state.budget, state.current.version, code.data);
         if (admitted) { state.budget = admitted; append(code.data, now); }
       }
-      if (cold) advance(command, now);
+      if (trackingOutcome) advance(command, now);
     }
     // Drop exhausted items in the same durable write that charges the last
     // attempt, even if the process dies before receiving a response.
     state.queue = state.queue.filter(p => canSend(p.kind));
-    journal.write(JSON.parse(summaryJson(record.parse(cold ? state : { ...state, current: null }))));
+    journal.write(JSON.parse(summaryJson(record.parse(trackingOutcome ? state : { ...state, current: null }))));
     return result;
   };
 }

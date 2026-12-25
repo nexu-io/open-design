@@ -345,3 +345,22 @@ it("retains a multi-day server veto across restart, re-consent and clock rollbac
   assert.deepEqual(resumed("next", 3 * day - 1), { wait: 1 });
   assert.equal(resumed("next", 3 * day).send.kind, "utility.oom");
 });
+
+for (const launched of [false, true]) {
+  it("keeps independent faults after " + (launched ? "a window crash" : "launch failure") + " without reopening the outcome", t => {
+    const { start, read } = fixture(t);
+    const run = start();
+    run("allow", 1);
+    run("open", 2);
+    const sid = read().current.sid;
+    for (const fact of launched ? ["loaded", "shown", "window-crash"] : ["failed"]) run(fact, 3);
+    assert.equal(read().current, null);
+    for (const fact of ["renderer.oom", "shown", "loaded", "gpu.oom", "main.crashed", "exit"]) run(fact, 4);
+    start()("open", 5);
+    const { queue } = read();
+    assert.deepEqual(queue.map(p => p.kind), [
+      ...launched ? ["success", "init", "crashed"] : ["failure"], "renderer.oom", "gpu.oom", "main.crashed",
+    ]);
+    assert.ok(queue.every(p => p.session.sid === sid));
+  });
+}
