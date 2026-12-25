@@ -1,8 +1,6 @@
 import type { BrowserWindow } from "electron";
 import type { DesktopShellRuntime } from "./main.js";
 import { confirmLeave, isCloseProbe } from "./close.js";
-import { ChildFrames, type FrameConsent } from "./child-frames.js";
-import { hasUnsent } from "./unsent.js";
 import { flushStore } from "./shutdown.js";
 
 export const quitBudgetMs = 9000;
@@ -31,16 +29,26 @@ export function cancelUpdateRestart(runtime: DesktopShellRuntime): void {
   locks.get(runtime)?.abort();
 }
 
+// Chromium exposes the effective origin even when a sandboxed preview
+// does not respond. Opaque origins serialize as "null".
+export function hasPreview(runtime: DesktopShellRuntime): boolean {
+  for (const { win } of editors.get(runtime) ?? []) {
+    const main = win.webContents.mainFrame;
+    if (main.framesInSubtree.some(frame => frame !== main &&
+        (frame.origin === "null" || frame.origin !== main.origin))) return true;
+  }
+  return false;
+}
+
 async function revision(win: BrowserWindow): Promise<number | null> {
-  const view = win.webContents;
-  const value: unknown = await view.executeJavaScriptInIsolatedWorld(999, [{ code: "window.editRevision?.()" }]);
+  const value: unknown = await win.webContents.executeJavaScriptInIsolatedWorld(999, [{ code: "window.editRevision?.()" }]);
   if (value === null) return null;
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) throw Error("Unknown editor revision");
   return value;
 }
 
 // No production editor save acknowledgement exists yet. A clean unload
-// probe and an unchanged local edit counter are mandatory. Never discard.
+// probe and an unchanged main editor revision are mandatory.
 export async function prepareRestart(
   runtime: DesktopShellRuntime, owner: BrowserWindow, recheck: Recheck,
   commit: (others: readonly Editor[]) => void, budgetMs = 30000,
@@ -51,15 +59,10 @@ export async function prepareRestart(
   if (windows.some(e => e.win.isDestroyed() || !e.win.isEnabled() || e.switching())) return false;
   const controller = new AbortController();
   const { signal } = controller;
-  const consent = new Map<BrowserWindow, FrameConsent>(windows.map(({ win }) => [win, { signal }]));
   const account = runtime.getState().session.activeAccountId;
   const until = performance.now() + budgetMs;
   const cancel = () => { if (!committed) controller.abort(); };
   const navigation = (event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>) => {
-    if (event.isMainFrame === false) {
-      for (const state of consent.values()) delete state.approved;
-      return;
-    }
     if (!windows.some(({ win }) => !win.isDestroyed() && isCloseProbe(win.webContents, event.url))) cancel();
   };
   const timer = setTimeout(cancel, budgetMs);
@@ -76,7 +79,7 @@ export async function prepareRestart(
   async function probeAndFlush(): Promise<boolean> {
     for (const { win } of windows) {
       if (!stable()) return false;
-      const decision = await confirmLeave(win, Math.min(until, performance.now() + 5000), signal, consent.get(win));
+      const decision = await confirmLeave(win, Math.min(until, performance.now() + 5000), signal, true);
       if (decision !== "allow" || !stable()) return false;
       const profile = win.webContents.session;
       profile.flushStorageData();
@@ -91,25 +94,7 @@ export async function prepareRestart(
     // The second beforeunload can veto or write more state after the
     // network and native checks. Flush those writes before committing.
     if (!await probeAndFlush()) return false;
-    const unchanged = await Promise.all(windows.map(async ({ win }, index) => {
-      do {
-        const children = new ChildFrames(win, consent.get(win));
-        try {
-          const clear = await children.check();
-          if (!stable()) return false;
-          const current = await hasUnsent(win.webContents) ? null : await revision(win);
-          if (children.current()) return clear && current === revisions[index];
-        } finally { children.dispose(); }
-        if (win.webContents.isLoading()) {
-          const view = win.webContents;
-          const loaded = Promise.withResolvers<void>();
-          view.once("did-stop-loading", loaded.resolve);
-          await Promise.race([loaded.promise, cancelled]);
-          view.off("did-stop-loading", loaded.resolve);
-        }
-      } while (stable());
-      return false;
-    }));
+    const unchanged = await Promise.all(windows.map(async ({ win }, index) => await revision(win) === revisions[index]));
     if (!unchanged.every(Boolean) || !stable() || windows.some(e => e.win.webContents.isLoadingMainFrame())) return false;
     if (!windows.every(e => e.idle())) return false;
     fresh();

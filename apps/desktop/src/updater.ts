@@ -13,7 +13,7 @@ import type { DesktopShellRuntime } from "./main.js";
 import { appId } from "./next-identity.js";
 import { packagedSource } from "./update-source.js";
 import { readUpdate, UpdateTransportError } from "./update-network.js";
-import { quitBudgetMs, type Recheck } from "./update-restart.js";
+import { hasPreview, quitBudgetMs, type Recheck } from "./update-restart.js";
 import { scheduleUpdates } from "./update-schedule.js";
 
 type Staged = NonNullable<Awaited<ReturnType<typeof stageUpdate>>>;
@@ -199,12 +199,15 @@ export async function checkForUpdate(
     if (!available()) return;
     phase = undefined;
     const zh = useChinese();
+    const preview = hasPreview(runtime);
     const choice = await dialog.showMessageBox(win, {
-      signal: abort.signal, type: "info", defaultId: 0, cancelId: 0,
-      message: zh ? "重启并更新到 " + staged.item.version + "？" : "Restart to install " + staged.item.version + "?",
-      buttons: zh ? ["稍后", "重启并更新"] : ["Later", "Restart and update"],
+      signal: abort.signal, type: preview ? "warning" : "info", defaultId: 0, cancelId: 0,
+      ...(preview ? messages.preview[zh ? "zh" : "en"] : {
+        message: zh ? "重启并更新到 " + staged.item.version + "？" : "Restart to install " + staged.item.version + "?",
+        buttons: zh ? ["稍后", "重启并更新"] : ["Later", "Restart and update"],
+      }),
     });
-    if (choice.response !== 1 || !available()) return;
+    if (choice.response !== 1 || !available() || (!preview && hasPreview(runtime))) return;
     const { item } = staged;
     const candidate = prepared;
     manual = true;

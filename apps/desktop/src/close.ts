@@ -2,7 +2,6 @@ import { useChinese, options } from "./native-options.js";
 import { app, dialog, type BrowserWindow } from "electron";
 import type { DesktopShellRuntime } from "./main.js";
 import { hasUnsent, trackEdits } from "./unsent.js";
-import { ChildFrames, type FrameConsent } from "./child-frames.js";
 import { flushDeadline } from "./shutdown.js";
 
 // Observe the browser's own event after all page handlers have run. A synthetic
@@ -31,16 +30,14 @@ export function isCloseProbe(view: Electron.WebContents, url: string): boolean {
 }
 type Decision = "cancel" | "allow" | "discard";
 
-export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000, signal?: AbortSignal, updating?: FrameConsent): Promise<Decision> {
+export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000, signal?: AbortSignal, updating = false): Promise<Decision> {
   const view = win.webContents;
   return new Promise(resolve => {
     let settled = false;
     let vetoed = false;
-    let children: ChildFrames | undefined;
     function veto(): void { vetoed = true; }
     const probe = "od-close://local/" + view.id + "/" + deadline;
     function navigation(event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>): void {
-      if (event.isMainFrame === false) return;
       if (event.url !== probe && !isCloseProbe(view, event.url)) cancel();
     }
     function finish(decision: "cancel" | "allow" | "discard"): void {
@@ -48,10 +45,8 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
       const started = now();
       if (decision === "allow" && started >= deadline) return confirmClose();
       settled = true;
-      children?.dispose();
       clearTimeout(timer);
       view.off("did-start-navigation", navigation);
-      view.off("did-stop-loading", retry);
       view.off("will-prevent-unload", veto);
       view.off("render-process-gone", confirmClose);
       win.off("closed", cancel);
@@ -60,13 +55,7 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
     }
     win.once("closed", cancel);
     function cancel(): void { finish("cancel"); }
-    let timer = setTimeout(confirmClose, Math.max(0, deadline - now()));
-    function excludePrompt(elapsed: number): void {
-      // The restart's overall deadline still applies while the user chooses.
-      deadline += elapsed;
-      clearTimeout(timer);
-      timer = setTimeout(confirmClose, Math.max(0, deadline - now()));
-    }
+    const timer = setTimeout(confirmClose, Math.max(0, deadline - now()));
     signal?.addEventListener("abort", cancel, { once: true });
     view.on("did-start-navigation", navigation);
     view.once("render-process-gone", confirmClose);
@@ -93,7 +82,7 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
       if (view.isCrashed() || view.isLoadingMainFrame()) return confirmClose();
       // No editor exists while the initial partition is being prepared.
       if (!view.getURL()) return finish("allow");
-      if (await hasUnsent(view)) return confirmClose();
+      if (await hasUnsent(view, updating)) return confirmClose();
       if (settled || win.isDestroyed()) return;
       if (!registered.has(view)) {
         const protocol = view.session.protocol;
@@ -101,13 +90,16 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
         registered.add(view);
         win.once("closed", () => protocol.unhandle("od-close"));
       }
-      children = new ChildFrames(win, updating, excludePrompt);
-      const run = (code: string) => view.executeJavaScriptInIsolatedWorld(1001, [{ code }]);
-      const ready = await Promise.all([run(observe), children.check(observe)]);
+      // Preview risk is part of the single update question. Only ordinary
+      // leave requests still ask each child for its unload decision.
+      const frames = updating ? [view.mainFrame] : view.mainFrame.framesInSubtree;
+      const run = (frame: Electron.WebFrameMain, code: string) => frame === view.mainFrame
+        ? view.executeJavaScriptInIsolatedWorld(1001, [{ code }])
+        : frame.executeJavaScript(code);
+      const ready = await Promise.all(frames.map(frame => run(frame, observe)));
       if (settled || win.isDestroyed()) return;
-      if (!children.current()) return retry();
       if (!ready.every(value => value === true) || view.isLoadingMainFrame() || view.isCrashed()) return confirmClose();
-      const decision = Promise.all([run("window.closeDecision"), children.check("decision")]);
+      const decision = Promise.all(frames.map(frame => run(frame, "window.closeDecision")));
       // Both a veto and the no-content response can reject loadURL. Neither
       // outcome by itself grants permission to discard the current document.
       view.once("will-prevent-unload", veto);
@@ -117,28 +109,16 @@ export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000
       void loading.then(() => { if (probing.get(view)?.loading === loading) probing.delete(view); });
       const allowed: unknown = await decision;
       if (settled || win.isDestroyed()) return;
-      if (vetoed) return confirmClose();
-      if (!children.current()) return retry();
-      if (!Array.isArray(allowed) || !allowed.every(value => value === true)) return confirmClose();
+      const current = updating ? [view.mainFrame] : view.mainFrame.framesInSubtree;
+      if (vetoed || !Array.isArray(allowed) || !allowed.every(value => value === true) ||
+          frames.length !== current.length || frames.some(frame => !current.includes(frame))) return confirmClose();
       // Also catch edits made while a slow beforeunload handler ran.
-      const [unsent, clean] = await Promise.all([hasUnsent(view), children.check()]);
-      if (settled || win.isDestroyed()) return;
-      if (unsent) return confirmClose();
-      if (!children.current()) return retry();
-      if (!clean) return confirmClose();
+      if (await hasUnsent(view, updating)) return confirmClose();
       finish("allow");
     }
-    function retry(): void {
-      const navigating = children && !win.isDestroyed() && view.isLoading();
-      children?.dispose();
-      children = undefined;
-      view.off("will-prevent-unload", veto);
-      if (navigating) { view.once("did-stop-loading", retry); return; }
-      setImmediate(() => {
-        if (!settled) void decide().catch(confirmClose);
-      });
-    }
-    retry();
+    setImmediate(() => {
+      if (!settled) void decide().catch(confirmClose);
+    });
   });
 }
 
