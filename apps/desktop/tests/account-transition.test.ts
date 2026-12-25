@@ -511,6 +511,7 @@ it("retries on reconnect but leaves a denied project and a live editor alone", b
   f.view.emit("did-navigate", {}, project, 403);
   const denied = f.view.getURL();
   assert.match(decodeURIComponent(denied), /权限/);
+  assert.match(decodeURIComponent(denied), /打开 Studio/);
   powerMonitor.emit("resume");
   t.mock.timers.tick(30000);
   assert.equal(f.view.getURL(), denied);
@@ -520,4 +521,24 @@ it("retries on reconnect but leaves a denied project and a live editor alone", b
   powerMonitor.emit("resume");
   t.mock.timers.tick(30000);
   assert.deepEqual(f.log, []);
+});
+
+it("retires a pending offline retry before another account can resume", budget, async t => {
+  const f = await expired(t, "project/p", 200);
+  f.view.emit("did-fail-load", {}, -106, "", studio + "project/old", true);
+  await f.attempt("B");
+  powerMonitor.emit("resume");
+  assert.equal(f.window().webContents.getURL(), studio);
+  assert.ok(!f.log.some(line => line.includes("project/old")));
+});
+
+it("keeps manual retry on the canonical project and never replays a subframe", budget, async t => {
+  const f = await expired(t, "project/p", 200);
+  const project = studio + "project/active";
+  f.view.emit("did-fail-load", {}, -106, "", project + "?private#state", true);
+  f.view.emit("did-fail-load", {}, -106, "", studio + "project/frame", false);
+  let prevented = false;
+  f.view.emit("will-navigate", { url: studio, preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(f.view.getURL(), project);
 });

@@ -1,4 +1,5 @@
-import { attachStudioRecovery, failureHint, retryTarget, studioCause, type Cause } from "./studio-recovery.js";
+import hints from "./i18n/recovery.json" with { type: "json" };
+import { attachStudioRecovery, retryTarget, studioCause, type Cause } from "./studio-recovery.js";
 import { displayName } from "./next-identity.js";
 import { fileURLToPath } from "node:url";
 import { browserTarget, matchesClick, type LinkClick } from "./external-link.js";
@@ -46,7 +47,7 @@ export function recoveryPage(zh: boolean, safe = false, expired = false, cause: 
   const title = expired ? t(zh, "Your session has expired. Please sign in again.", "登录已过期，请重新登录")
     : safe ? t(zh,"Safe mode","安全模式") : t(zh,"Studio is unavailable","暂时无法打开 Studio");
   const action = expired ? t(zh, "Sign in again", "重新登录")
-    : safe ? t(zh,"Open Studio","打开 Studio") : t(zh,"Try again","重试");
+    : safe || cause === "denied" ? t(zh,"Open Studio","打开 Studio") : t(zh,"Try again","重试");
   return "data:text/html;charset=utf-8," + encodeURIComponent(`<!doctype html>
 <html lang="${zh ? "zh" : "en"}"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
@@ -57,7 +58,7 @@ p{line-height:1.6;color:#576171;margin:0 0 28px}a{display:inline-block;backgroun
 </style><main><b>${displayName}</b><h1>${title}</h1>
 <p>${expired ? t(zh, "Continue in your browser.", "请在系统浏览器中完成登录。") : safe ? t(zh,
   "Three startups failed. Hardware acceleration is off. Open Studio here or restart to try normal mode. Export diagnostics from the menu if the problem returns.",
-  "连续三次启动失败，已关闭硬件加速。可在此打开 Studio，或重启恢复正常模式。若再次失败，请从菜单导出诊断信息。") : failureHint(cause, zh)}</p>
+  "连续三次启动失败，已关闭硬件加速。可在此打开 Studio，或重启恢复正常模式。若再次失败，请从菜单导出诊断信息。") : cause === "network" ? t(zh,"Check your connection and try again. Your local data is still on this device.","请检查网络连接后重试。本地数据仍保留在这台设备上。") : hints[cause][zh ? 0 : 1]}</p>
 <a href="${expired ? studio + "auth/login" : studio}">${action}</a></main></html>`);
 }
 

@@ -3,22 +3,6 @@ import type { BrowserWindow, WebContents } from "electron";
 
 export type Cause = "network" | "date" | "proxy" | "denied";
 
-export function failureHint(cause: Cause, zh: boolean): string {
-  switch (cause) {
-    case "date": return zh
-      ? "证书可能尚未生效或已过期。请核对系统日期，开启自动对时后重试。若日期正确，请联系网站管理员。"
-      : "The certificate may have expired or may not be valid yet. Check the system date, enable automatic time sync and retry. If the date is correct, contact the site administrator.";
-    case "proxy": return zh
-      ? "无法通过代理连接。请检查系统代理设置和代理登录状态，或联系公司网络管理员。"
-      : "Could not connect through the proxy. Check your system proxy settings and proxy sign-in, or contact your network administrator.";
-    case "denied": return zh
-      ? "当前账号可能没有访问权限。请确认账号或联系项目所有者。"
-      : "This account may not have access. Check your account or contact the project owner.";
-    case "network": return zh ? "请检查网络连接后重试。本地数据仍保留在这台设备上。"
-      : "Check your connection and try again. Your local data is still on this device.";
-  }
-}
-
 export function studioCause(code: number): Cause {
   if (code === -201) return "date";
   if ([-111, -115, -127, -130, -136, -140, 407].includes(code)) return "proxy";

@@ -1,0 +1,18 @@
+{
+  "date": [
+    "证书可能尚未生效或已过期。请核对系统日期，开启自动对时后重试。若日期正确，请联系网站管理员。",
+    "The certificate may have expired or may not be valid yet. Check the system date, enable automatic time sync and retry. If the date is correct, contact the site administrator."
+  ],
+  "proxy": [
+    "无法通过代理连接。请检查系统代理设置和代理登录状态，或联系公司网络管理员。",
+    "Could not connect through the proxy. Check your system proxy settings and proxy sign-in, or contact your network administrator."
+  ],
+  "denied": [
+    "当前账号可能没有访问权限。请确认账号或联系项目所有者。",
+    "This account may not have access. Check your account or contact the project owner."
+  ],
+  "updateDate": [
+    "更新或证书可能尚未生效或已过期。请核对系统日期，开启自动对时后重试。若日期正确，请联系支持。",
+    "The update or certificate may have expired or may not be valid yet. Check the system date, enable automatic time sync and retry. If the date is correct, contact support."
+  ]
+}
