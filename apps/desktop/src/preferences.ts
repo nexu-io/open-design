@@ -1,9 +1,8 @@
+import { nativeOptions } from "./native-options.js";
 import { app, dialog, Menu, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
-import { randomUUID } from "node:crypto";
-import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
-import { type HealthReports, resolveSafeFilePath, SafeJsonFile } from "@open-design/desktop-adapters";
+import { type HealthReports, quarantineCorruptFile, SafeJsonFile } from "@open-design/desktop-adapters";
 import { loginItem } from "./login-item.js";
 import { requestRestart } from "./quit.js";
 
@@ -18,34 +17,6 @@ function storage() {
     filePath: preferencePath(), schema,
     currentReaderVersion: 1, currentWriterVersion: 1,
   });
-}
-
-function quarantineCorruptFile(): void {
-  // The GUI lock owner repairs only on explicit save. Recheck the raw header
-  // even if validation failed before SafeJsonFile could return a version.
-  const path = preferencePath();
-  const target = resolveSafeFilePath(path, dirname(path));
-  const fd = openSync(target, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
-  try {
-    const stat = fstatSync(fd);
-    if (!stat.isFile()) throw Error("Invalid preferences file");
-    const text = readFileSync(fd, "utf8");
-    let raw: unknown;
-    try { raw = JSON.parse(text); }
-    catch (error) { if (!(error instanceof SyntaxError)) throw error; }
-    if (raw && typeof raw === "object") {
-      const { minReaderVersion, writerVersion, data } = raw as Record<string, unknown>;
-      if ((typeof minReaderVersion === "number" && minReaderVersion > 1) ||
-          (typeof writerVersion === "number" && writerVersion > 1) ||
-          (minReaderVersion === 1 && writerVersion === 1 && schema.safeParse(data).success)) {
-        throw Error("Preserve valid or newer preferences");
-      }
-    }
-    const current = lstatSync(resolveSafeFilePath(path, dirname(path)));
-    if (stat.dev !== current.dev || stat.ino !== current.ino || stat.mtimeMs !== current.mtimeMs ||
-        stat.size !== current.size) throw Error("Preferences changed");
-    renameSync(target, target + ".corrupt-" + randomUUID());
-  } finally { closeSync(fd); }
 }
 
 function read() {
@@ -96,7 +67,7 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
       const file = storage();
       let current;
       try { current = file.read(); }
-      catch { quarantineCorruptFile(); }
+      catch { quarantineCorruptFile(preferencePath(), schema); }
       if (current && current.writerVersion !== 1) throw Error("Unknown preferences version");
       file.write({ ...(current?.data ?? schema.parse({})), [key]: item.checked });
     } catch {
@@ -143,8 +114,8 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
           const { response } = await dialog.showMessageBox(win, {
             message: zh ? "允许发送稳定性报告？" : "Share stability reports?",
             detail: zh
-              ? `为诊断故障，向 Sentry 发送版本、芯片、时间、随机会话和事件号、错误代码与计数。无作品或转储。接收方可见 IP，报告保留 ${reports.retentionDays} 天。本机待发记录 24 小时后过期。随时可关闭，已发送的数据无法撤回。`
-              : `To diagnose failures, send version, chip, times, random session and event IDs, error codes and counts to Sentry. No content or dumps. Sentry sees your IP and retains reports for ${reports.retentionDays} days. Pending reports expire after 24 hours. Turning this off cannot recall sent reports.`,
+              ? `向 Sentry 的 refly-ai/open-design-web 项目发送错误代码、次数、版本、渠道、架构、时间和随机编号。下次启动起还会发送启动和会话结果。不含作品、账号、路径或设备标识。接收方可见 IP，保留时间待确认。本机待发记录 24 小时后过期。可随时关闭，已发送的数据无法撤回。`
+              : `Send error codes, counts, version, channel, architecture, times and random IDs to refly-ai/open-design-web in Sentry. Launch and session outcomes start on the next launch. No work, accounts, paths or device IDs. Sentry sees your IP. Retention is pending confirmation. Local reports expire after 24 hours. Turn off anytime. Sent reports cannot be recalled.`,
             buttons: zh ? ["取消", "允许"] : ["Cancel", "Allow"], defaultId: 0, cancelId: 0,
           });
           if (response !== 1 || win.isDestroyed() || !win.isEnabled()) return;
@@ -162,6 +133,7 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
       finally { showing = false; refresh(); }
     },
   });
+  items.push(...nativeOptions(win, zh, available, notice));
   const submenu = Menu.buildFromTemplate(items);
   function refresh(): void {
     if (reports) {

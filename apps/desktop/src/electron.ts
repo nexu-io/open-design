@@ -1,3 +1,5 @@
+import { trackMainWindows } from "./window-health.js";
+import { useChinese } from "./native-options.js";
 import { confirmRevealBackup } from "./updater.js";
 import { hardwareAccelerationEnabled, preferencesMenu } from "./preferences.js";
 import { openAccountWindows } from "./account-windows.js";
@@ -6,17 +8,18 @@ import { attachLinks } from "./deep-links.js";
 import { armStartup, configureDesktopPaths } from "./startup.js";
 import { supportMenu } from "./support-menu.js";
 import { attachLocalAgents } from "./agent-connect.js";
-import { app, BrowserWindow, dialog, shell } from "electron";
+import { app, BrowserWindow, dialog, net, shell } from "electron";
 import { processFault } from "@open-design/desktop-core";
 import { TelemetryGate, activationRequest, checkBackups, fireAndLog, locateUpdateBackup, sanitizeProcessArgv } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell, loadDistributionManifest } from "./main.js";
 import { installMenu } from "./menu.js";
 import { attachWindowChrome, windowChromeOptions } from "./window-chrome.js";
+import { attachWindowTheme } from "./window-theme.js";
 import { attachStudio, installStudioPermissions } from "./studio.js";
 import { attachContextMenu, configureSpelling } from "./context-menu.js";
 import { createWindowState } from "./window-state.js";
 
-const { protocols } = loadDistributionManifest();
+const { protocols, distributionId } = loadDistributionManifest();
 const root = configureDesktopPaths(app);
 configureSpelling();
 const args = sanitizeProcessArgv(process.argv, protocols);
@@ -29,7 +32,8 @@ if (app.isPackaged && args.rejectedFlags.length) {
 } else {
   const testBuild = app.name === internalName;
   const bindActivation = attachLinks(activation === "open", scheme);
-  const reports = TelemetryGate.desktop(root, app.isPackaged, app.getVersion(), app.runningUnderARM64Translation);
+  const reports = TelemetryGate.desktop(root, app.isPackaged, app.getVersion(), app.runningUnderARM64Translation,
+    distributionId, testBuild, () => app.isReady() && net.isOnline());
   if (reports) {
     process.once("uncaughtExceptionMonitor", () => reports.record("main.crashed"));
     app.on("render-process-gone", (_, _view, details) => reports.record(processFault("renderer", details.reason)));
@@ -52,6 +56,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
     reports?.finish(code === 0);
     if (code === 0 && !crashedBeforeGui && !runtime.getState().boot.guiReady) startup.restore();
   });
+  const trackWindow = trackMainWindows(reports);
   let recovery = checkBackups(root);
   const safeMode = runtime.getState().boot.safeModeActive;
   let checkUpdateBackup = safeMode && app.isPackaged;
@@ -68,13 +73,15 @@ if (app.isPackaged && args.rejectedFlags.length) {
         navigateOnDragDrop: false, spellcheck: process.platform === "darwin",
       },
     });
+    const launch = trackWindow(win);
     installStudioPermissions(win.webContents);
+    attachWindowTheme(win);
     attachWindowState(win);
     attachWindowChrome(win, process.platform);
     win.webContents.on("render-process-gone", (_, details) => {
       if (details.reason !== "clean-exit") recordStartupCrash();
     });
-    const zh = app.getLocale().startsWith("zh");
+    const zh = useChinese();
     if (checkUpdateBackup) win.once("show", () => {
       if (!checkUpdateBackup) return;
       checkUpdateBackup = false;
@@ -110,7 +117,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
     attachContextMenu(win, zh, runtime.manifest.storageOrigins);
     installMenu(win, login, zh, [...supportMenu(win, zh, runtime), ...attachLocalAgents(win, zh, runtime, ready)],
       ready, [preferencesMenu(win, zh, forcedOff, reports)]);
-    const open = attachStudio(win, zh, login, safeMode, reports);
+    const open = attachStudio(win, zh, login, safeMode, reports, launch);
     win.once("ready-to-show", () => {
       // A recovery page can paint after the original renderer has crashed.
       if (crashedBeforeGui) return;

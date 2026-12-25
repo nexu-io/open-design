@@ -4,6 +4,7 @@ import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it, type TestContext } from "node:test";
+import { setImmediate as tick } from "node:timers/promises";
 import { armStartup } from "../dist/startup.js";
 import { bootstrapDesktopShell } from "../dist/main.js";
 
@@ -80,4 +81,34 @@ it("only attaches startup and Help checks for packaged, bounded beta versions", 
     assert.equal(win.listenerCount("ready-to-show"), Number(enabled));
     assert.equal(Boolean(manualUpdate(win)), enabled);
   }
+});
+
+it("skips the startup check when disabled while a manual click still reaches policy checks", async t => {
+  const { attachUpdater, manualUpdate } = await import("../dist/updater.js");
+  const { desktopOptions } = await import("@open-design/desktop-adapters");
+  const { EventEmitter } = await import("node:events");
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "update-options-")));
+  const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+  const arch = Object.getOwnPropertyDescriptor(process, "arch")!;
+  t.after(() => {
+    Object.defineProperty(process, "platform", platform);
+    Object.defineProperty(process, "arch", arch);
+    for (const name of ["isPackaged", "getVersion", "getLocale", "getPath"]) delete app[name];
+    rmSync(root, { recursive: true, force: true });
+  });
+  Object.defineProperty(process, "platform", { value: "darwin" });
+  Object.defineProperty(process, "arch", { value: "arm64" });
+  Object.assign(app, { isPackaged: true, getVersion: () => "1.0.0-beta.3",
+    getPath: () => join(root, "profile"), getLocale: () => "en" });
+  desktopOptions(root).save({ automaticUpdates: false });
+  const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isEnabled: () => true });
+  let checks = 0, notices = 0;
+  dialog.showMessageBox = async () => { notices++; };
+  attachUpdater(win, { getState() { checks++; return { boot: { safeModeActive: true } }; } }, assert.fail);
+  win.emit("ready-to-show");
+  await tick();
+  assert.equal(checks, 0);
+  await manualUpdate(win)();
+  assert.equal(checks, 1);
+  assert.equal(notices, 1);
 });

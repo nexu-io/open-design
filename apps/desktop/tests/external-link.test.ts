@@ -245,3 +245,27 @@ it("cancels same-tab external navigation before unload and forwards only the cli
   await setImmediate();
   assert.deepEqual(f.opened, [docs]);
 });
+
+it("observes the first Studio load promise only and rejects recovery pages", async t => {
+  for (const mode of ["success", "safe", "failed", "cancelled"]) {
+    let url = "";
+    const loaded = Promise.withResolvers<void>();
+    const view = Object.assign(new EventEmitter(), {
+      session: { registerPreloadScript() {} }, setWindowOpenHandler() {},
+      isDestroyed: () => false, getURL: () => url,
+      loadURL(target: string) { url = target; return loaded.promise; },
+    });
+    const win = Object.assign(new EventEmitter(), { webContents: view });
+    t.after(() => { win.emit("closed"); });
+    const facts: string[] = [];
+    const open = attachStudio(win, false, () => {}, mode === "safe", undefined, { record: fact => facts.push(fact) });
+    open();
+    assert.deepEqual(facts, []);
+    if (mode === "failed" || mode === "cancelled") loaded.reject({ code: mode === "failed" ? "ERR_FAILED" : "ERR_ABORTED" });
+    else loaded.resolve();
+    await loaded.promise.catch(() => {});
+    open();
+    await Promise.resolve();
+    assert.deepEqual(facts, mode === "cancelled" ? [] : [mode === "success" ? "loaded" : "failed"]);
+  }
+});

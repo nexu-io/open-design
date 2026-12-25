@@ -1,3 +1,4 @@
+import { useChinese, options } from "./native-options.js";
 import { app, dialog, type BrowserWindow } from "electron";
 import {
   checkUpdateLocation, cleanUpdateStaging, checkReleaseTime, prepareUpdate, selectUpdateTarget, stageUpdate, updateFailureKind, UpdateLocationError,
@@ -56,7 +57,7 @@ export function attachUpdater(
   win.once("ready-to-show", () => {
     if (started) return;
     started = true;
-    void check(false);
+    if (options().automaticUpdates) void check(false);
   });
 }
 
@@ -76,7 +77,7 @@ export async function checkForUpdate(
   }
   const notice = async (cn: string, en: string) => {
     if (manual && !abort.signal.aborted && !win.isDestroyed() && win.isEnabled()) {
-      await dialog.showMessageBox(win, { signal: abort.signal, message: app.getLocale().startsWith("zh") ? cn : en });
+      await dialog.showMessageBox(win, { signal: abort.signal, message: useChinese() ? cn : en });
     }
   };
   // A manual click joins only its own window's startup check.
@@ -124,7 +125,7 @@ export async function checkForUpdate(
     }, abort.signal);
     if (!available()) return;
     phase = undefined;
-    const zh = app.getLocale().startsWith("zh");
+    const zh = useChinese();
     const choice = await dialog.showMessageBox(win, {
       signal: abort.signal, type: "info", defaultId: 0, cancelId: 0,
       message: zh ? "重启并更新到 " + staged.item.version + "？" : "Restart to install " + staged.item.version + "?",
@@ -139,7 +140,7 @@ export async function checkForUpdate(
     installed = await quit(prepared.install);
   } catch (error) {
     if (error instanceof UpdateLocationError && available()) {
-      const message = app.getLocale().startsWith("zh")
+      const message = useChinese()
         ? "当前位置无法更新。请退出应用，把这版 OpenDesign 移到「应用程序」后重新打开。若有同名应用，请放进单独的文件夹，不要覆盖。"
         : "Cannot update here. Quit and move this copy of OpenDesign to Applications, then reopen it. Use a separate folder if another app has the same name.";
       await dialog.showMessageBox(win, { signal: abort.signal, message }).catch(() => {});
