@@ -15779,3 +15779,82 @@ describe('LiveArtifactRefreshHistoryPanel', () => {
     expect(css).not.toContain('.comment-side-slide {');
   });
 });
+
+describe('FileViewer media previews', () => {
+  it('shows an accessible retry state when a video preview fails to load', () => {
+    const file = baseFile({
+      name: 'clip.mp4',
+      path: 'clip.mp4',
+      mime: 'video/mp4',
+      kind: 'video',
+    });
+
+    const { container, rerender } = render(
+      <FileViewer projectId="project-1" projectKind="prototype" file={file} />,
+    );
+
+    const video = container.querySelector('video') as HTMLVideoElement | null;
+    expect(video).toBeTruthy();
+    expect(video!.controls).toBe(true);
+    expect(video!.getAttribute('src')).toContain('r=0');
+    expect(screen.queryByTestId('video-load-error')).toBeNull();
+
+    fireEvent.error(video!);
+
+    const alert = screen.getByTestId('video-load-error');
+    expect(alert.getAttribute('role')).toBe('alert');
+    expect(alert.textContent).toContain('Could not load video "clip.mp4".');
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+
+    expect(screen.queryByTestId('video-load-error')).toBeNull();
+    const retriedVideo = container.querySelector('video') as HTMLVideoElement;
+    expect(retriedVideo).not.toBe(video);
+    expect(retriedVideo.getAttribute('src')).toContain('&r=1');
+
+    // A failure belongs to one revision: a new upload starts with a fresh player.
+    fireEvent.error(retriedVideo);
+    expect(screen.getByTestId('video-load-error')).toBeTruthy();
+    rerender(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={{ ...file, mtime: file.mtime + 1000 }}
+      />,
+    );
+    expect(screen.queryByTestId('video-load-error')).toBeNull();
+    expect(container.querySelector('video')?.getAttribute('src')).toContain('&r=0');
+  });
+
+  it('shows an accessible retry state when an audio preview fails to load', () => {
+    const file = baseFile({
+      name: 'voice.mp3',
+      path: 'voice.mp3',
+      mime: 'audio/mpeg',
+      kind: 'audio',
+    });
+
+    const { container } = render(
+      <FileViewer projectId="project-1" projectKind="prototype" file={file} />,
+    );
+
+    const audio = container.querySelector('audio') as HTMLAudioElement | null;
+    expect(audio).toBeTruthy();
+    expect(audio!.controls).toBe(true);
+    expect(audio!.getAttribute('src')).toContain('r=0');
+    expect(screen.queryByTestId('audio-load-error')).toBeNull();
+
+    fireEvent.error(audio!);
+
+    const alert = screen.getByTestId('audio-load-error');
+    expect(alert.getAttribute('role')).toBe('alert');
+    expect(alert.textContent).toContain('Could not load audio "voice.mp3".');
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+
+    expect(screen.queryByTestId('audio-load-error')).toBeNull();
+    const retriedAudio = container.querySelector('audio') as HTMLAudioElement;
+    expect(retriedAudio).not.toBe(audio);
+    expect(retriedAudio.getAttribute('src')).toContain('&r=1');
+  });
+});

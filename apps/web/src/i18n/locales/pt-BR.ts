@@ -2948,6 +2948,8 @@ export const ptBR: Dict = {
   'preview.errorTitle': 'Não foi possível carregar este exemplo.',
   'preview.errorBody': 'A obtenção do HTML do exemplo falhou. Verifique se o OpenDesign está em execução e tente novamente.',
   'preview.retry': 'Tentar novamente',
+  'preview.videoLoadFailed': 'Não foi possível carregar o vídeo "{name}".',
+  'preview.audioLoadFailed': 'Não foi possível carregar o áudio "{name}".',
   'preview.unavailableTitle': 'Nenhuma prévia incluída para {noun}.',
   'preview.unavailableBody': 'Execute o prompt no chat para gerar um resultado {kind}.',
   'preview.nounSkill': 'esta skill',

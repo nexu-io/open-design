@@ -2948,6 +2948,8 @@ export const ja: Dict = {
   'preview.errorTitle': 'この例を読み込めませんでした。',
   'preview.errorBody': '例の HTML を取得できませんでした。OpenDesign が起動していることを確認して再試行してください。',
   'preview.retry': '再試行',
+  'preview.videoLoadFailed': '動画「{name}」を読み込めませんでした。',
+  'preview.audioLoadFailed': '音声「{name}」を読み込めませんでした。',
   'preview.unavailableTitle': '{noun}にはプレビューが同梱されていません。',
   'preview.unavailableBody': 'チャットでプロンプトを実行して {kind} 出力を生成してください。',
   'preview.nounSkill': 'このスキル',

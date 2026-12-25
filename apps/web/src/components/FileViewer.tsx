@@ -23,6 +23,7 @@ import { TopStackedToast } from './share/TopStackedToast';
 import { SharePanelHeader } from './share/SharePanelHeader';
 import { ShareMoreMenu } from './share/ShareMoreMenu';
 import shareEntryStyles from './share/ShareEntry.module.css';
+import mediaPreviewStyles from './MediaPreview.module.css';
 import { AnchoredMenuShell } from './chat/AnchoredMenuShell';
 import { createPortal, flushSync } from 'react-dom';
 import { Button, Input, Select } from '@open-design/components';
@@ -19623,6 +19624,24 @@ function SketchViewer({
   );
 }
 
+// Load state for the video/audio file previews. A media element that fails to
+// load (for example an unreadable or unsupported file) fires `error` and otherwise
+// leaves a dead `0:00` player, so the preview swaps it for an alert with a
+// Retry action. Retrying bumps the `r=<n>` reload counter (the same `v=&r=`
+// shape the HTML preview uses), which remounts the element; opening another
+// file or a new revision of it starts again from a clean state.
+function useMediaPreviewLoad(fileUrl: string, mtime: number) {
+  const source = appendResourceQuery(fileUrl, `v=${Math.round(mtime)}`);
+  const [attempt, setAttempt] = useState({ source, retry: 0, failed: false });
+  const current = attempt.source === source ? attempt : { source, retry: 0, failed: false };
+  return {
+    url: appendResourceQuery(source, `r=${current.retry}`),
+    loadFailed: current.failed,
+    onError: () => setAttempt({ ...current, failed: true }),
+    retry: () => setAttempt({ source, retry: current.retry + 1, failed: false }),
+  };
+}
+
 function VideoViewer({
   projectId,
   file,
@@ -19632,9 +19651,9 @@ function VideoViewer({
 }) {
   const t = useT();
   const { workspaceContext } = useProjectCollabContext();
-  const url = appendResourceQuery(
+  const { loadFailed, url, onError, retry } = useMediaPreviewLoad(
     projectFileUrl(projectId, file.name, workspaceContext),
-    `v=${Math.round(file.mtime)}`,
+    file.mtime,
   );
   return (
     <div className="viewer video-viewer">
@@ -19647,7 +19666,29 @@ function VideoViewer({
         <FileActions projectId={projectId} file={file} />
       </div>
       <div className="viewer-body video-body">
-        <video src={url} controls playsInline preload="metadata" />
+        {loadFailed ? (
+          <div
+            className={`audio-card ${mediaPreviewStyles.loadError}`}
+            role="alert"
+            data-testid="video-load-error"
+          >
+            <div className="audio-card-name">
+              {t('preview.videoLoadFailed', { name: file.name })}
+            </div>
+            <Button variant="ghost" onClick={retry}>
+              {t('preview.retry')}
+            </Button>
+          </div>
+        ) : (
+          <video
+            key={url}
+            src={url}
+            controls
+            playsInline
+            preload="metadata"
+            onError={onError}
+          />
+        )}
       </div>
     </div>
   );
@@ -19662,9 +19703,9 @@ function AudioViewer({
 }) {
   const t = useT();
   const { workspaceContext } = useProjectCollabContext();
-  const url = appendResourceQuery(
+  const { loadFailed, url, onError, retry } = useMediaPreviewLoad(
     projectFileUrl(projectId, file.name, workspaceContext),
-    `v=${Math.round(file.mtime)}`,
+    file.mtime,
   );
   return (
     <div className="viewer audio-viewer">
@@ -19680,7 +19721,26 @@ function AudioViewer({
         <div className="audio-card">
           <Icon name="mic" size={28} />
           <div className="audio-card-name">{file.name}</div>
-          <audio src={url} controls preload="metadata" />
+          {loadFailed ? (
+            <div
+              className={mediaPreviewStyles.loadError}
+              role="alert"
+              data-testid="audio-load-error"
+            >
+              <span>{t('preview.audioLoadFailed', { name: file.name })}</span>
+              <Button variant="ghost" onClick={retry}>
+                {t('preview.retry')}
+              </Button>
+            </div>
+          ) : (
+            <audio
+              key={url}
+              src={url}
+              controls
+              preload="metadata"
+              onError={onError}
+            />
+          )}
         </div>
       </div>
     </div>

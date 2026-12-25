@@ -2948,6 +2948,8 @@ export const th: Dict = {
   'preview.errorTitle': 'โหลดผิดพลาด',
   'preview.errorBody': 'โหลด HTML ไม่สำเร็จ โปรดลองอีกครั้ง',
   'preview.retry': 'ลองอีกครั้ง',
+  'preview.videoLoadFailed': 'ไม่สามารถโหลดวิดีโอ "{name}" ได้',
+  'preview.audioLoadFailed': 'ไม่สามารถโหลดเสียง "{name}" ได้',
   'preview.unavailableTitle': 'ไม่มีตัวอย่างที่เผยแพร่สำหรับ {noun}',
   'preview.unavailableBody': 'เรียกใช้พรอมต์ในแชทเพื่อสร้างผลลัพธ์ {kind}',
   'preview.nounSkill': 'สกิลนี้',

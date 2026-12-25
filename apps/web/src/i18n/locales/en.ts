@@ -2970,6 +2970,8 @@ export const en: Dict = {
   'preview.errorTitle': 'Couldn\'t load this example.',
   'preview.errorBody': 'The example HTML failed to fetch. Make sure OpenDesign is running and try again.',
   'preview.retry': 'Retry',
+  'preview.videoLoadFailed': 'Could not load video "{name}".',
+  'preview.audioLoadFailed': 'Could not load audio "{name}".',
   'preview.unavailableTitle': 'No shipped preview for {noun}.',
   'preview.unavailableBody': 'Run the prompt in chat to generate {kind} output.',
   'preview.nounSkill': 'this skill',
