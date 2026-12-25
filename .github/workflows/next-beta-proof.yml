@@ -1,0 +1,71 @@
+# Attestation pattern adapted from nexu-io/opentv@f8ce87cc desktop-candidate.yml (Apache-2.0).
+name: Next desktop public proofs
+on:
+  workflow_call:
+    inputs:
+      draft:
+        type: string
+        required: true
+      sums:
+        type: string
+        required: true
+      arm64:
+        type: string
+        required: true
+      intel:
+        type: string
+        required: true
+      windows:
+        type: string
+        required: true
+permissions: {}
+jobs:
+  attest:
+    if: >-
+      github.repository == 'nexu-io/open-design' && github.event_name == 'push' &&
+      github.ref == 'refs/heads/next-beta-publish' && github.run_attempt == 1 &&
+      github.workflow_ref == 'nexu-io/open-design/.github/workflows/next-beta-publish.yml@refs/heads/next-beta-publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+    steps:
+      - name: Require ephemeral GitHub runner
+        run: test "$RUNNER_ENVIRONMENT" = github-hosted
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Verify the public release and every bound inventory
+        env:
+          DRAFT_ID: ${{ inputs.draft }}
+          SUMS_ID: ${{ inputs.sums }}
+          SIGNED_ARM64: ${{ inputs.arm64 }}
+          SIGNED_INTEL: ${{ inputs.intel }}
+          SIGNED_WINDOWS: ${{ inputs.windows }}
+        run: node packaging/release/proof.mjs
+      - name: Attest public provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: subjects/*
+      - name: Attest Apple silicon inventory
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: subjects/${{ fromJSON(inputs.arm64).name }}
+          sbom-path: arm64.cdx.json
+      - name: Attest Intel inventory
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: subjects/${{ fromJSON(inputs.intel).name }}
+          sbom-path: intel.cdx.json
+      - name: Attest Windows inventory
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: subjects/${{ fromJSON(inputs.windows).name }}
+          sbom-path: windows.cdx.json

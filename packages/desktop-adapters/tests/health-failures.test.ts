@@ -38,8 +38,9 @@ it("shares one finish promise and releases shutdown at 450 ms without a worker r
     commands.push(command);
   });
   const host = { root, version: "1.0.0-beta.3", arch: "arm64", packaged: true, platform: "darwin",
-    translated: false };
-  const reports = startReports(host, { host: "o1.ingest.sentry.io", project: "1", publicKey: "0".repeat(32), retentionDays: 1 });
+    translated: false, product: "opendesign-unified", testBuild: false, online: () => true };
+  const reports = startReports(host, { product: "opendesign-unified", channel: "beta", purpose: "stability-v2",
+    host: "o4507205453414400.ingest.us.sentry.io", project: "4512643265396736", publicKey: "0".repeat(32) });
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const first = reports.finish(true);
   assert.equal(reports.finish(false), first);

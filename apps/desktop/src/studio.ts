@@ -41,7 +41,11 @@ function t(zh: boolean, en: string, cn: string): string {
   return zh ? cn : en;
 }
 
-export function recoveryPage(zh: boolean, safe = false): string {
+export function recoveryPage(zh: boolean, safe = false, expired = false): string {
+  const title = expired ? t(zh, "Your session has expired. Please sign in again.", "登录已过期，请重新登录")
+    : safe ? t(zh,"Safe mode","安全模式") : t(zh,"Studio is unavailable","暂时无法打开 Studio");
+  const action = expired ? t(zh, "Sign in again", "重新登录")
+    : safe ? t(zh,"Open Studio","打开 Studio") : t(zh,"Try again","重试");
   return "data:text/html;charset=utf-8," + encodeURIComponent(`<!doctype html>
 <html lang="${zh ? "zh" : "en"}"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
@@ -49,11 +53,11 @@ export function recoveryPage(zh: boolean, safe = false): string {
 body{margin:0;display:grid;place-items:center;height:100vh;background:#f7f8fa;color:#1d2430;font:16px system-ui,sans-serif}
 main{width:min(430px,85vw)}b{font-size:15px}h1{letter-spacing:-.04em;margin:28px 0 10px;font-size:32px}
 p{line-height:1.6;color:#576171;margin:0 0 28px}a{display:inline-block;background:#233dd4;color:white;border-radius:9px;padding:12px 22px;text-decoration:none}
-</style><main><b>${displayName}</b><h1>${safe ? t(zh,"Safe mode","安全模式") : t(zh,"Studio is unavailable","暂时无法打开 Studio")}</h1>
-<p>${safe ? t(zh,
+</style><main><b>${displayName}</b><h1>${title}</h1>
+<p>${expired ? t(zh, "Continue in your browser.", "请在系统浏览器中完成登录。") : safe ? t(zh,
   "Three startups failed. Hardware acceleration is off. Open Studio here or restart to try normal mode. Export diagnostics from the menu if the problem returns.",
   "连续三次启动失败，已关闭硬件加速。可在此打开 Studio，或重启恢复正常模式。若再次失败，请从菜单导出诊断信息。") : t(zh,"Check your connection and try again. Your local data is still on this device.","请检查网络连接后重试。本地数据仍保留在这台设备上。")}</p>
-<a href="${studio}">${safe ? t(zh,"Open Studio","打开 Studio") : t(zh,"Try again","重试")}</a></main></html>`);
+<a href="${expired ? studio + "auth/login" : studio}">${action}</a></main></html>`);
 }
 
 // The popup, navigation and native context menu paths share one per-view cooldown.
@@ -79,13 +83,25 @@ export async function openInBrowser(view: WebContents, raw: string, zh: boolean,
   }
 }
 
-export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void, safe = false, reports?: HealthReports): () => void {
+const expiredViews = new WeakMap<WebContents, () => void>();
+
+export function resumeExpiredStudio(view: WebContents): void {
+  expiredViews.get(view)?.();
+}
+
+export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void, safe = false, reports?: HealthReports,
+  launch?: HealthReports): () => void {
   const view = win.webContents;
   const recovery = recoveryPage(zh);
-  function load(url: string): void {
+  const expired = recoveryPage(zh, false, true);
+  function load(url: string, first?: HealthReports): void {
     if (view.isDestroyed()) return;
     // did-fail-load owns recovery. Never log a URL carrying authentication details.
-    fireAndLog(view.loadURL(url).catch(() => undefined), "studio");
+    fireAndLog(view.loadURL(url).then(() => {
+      if (first && !view.isDestroyed()) first.record(isStudioSite(view.getURL()) ? "loaded" : "failed");
+    }, error => {
+      if (error?.code !== "ERR_ABORTED" && !view.isDestroyed()) first?.record("failed");
+    }), "studio");
   }
   function checkpoint(): void {
     // Recovery must remain usable even when the same storage failure just
@@ -147,7 +163,10 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   });
   let initial = true;
   function loadFailed(): void {
-    if (initial) reports?.record("studio.load");
+    if (initial) {
+      reports?.record("studio.load");
+      launch?.record("failed");
+    }
     initial = false;
     recover();
   }
@@ -156,8 +175,25 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     else if (main && code !== -3 && url !== recovery) recover();
   });
   view.on("did-navigate", (_, url, status) => {
-    if (status >= 400 && isStudioSite(url)) loadFailed();
-    else initial = false;
+    if (url !== expired) expiredViews.delete(view);
+    if (status !== 401 || !url.startsWith(studio) || !isStudioSite(url)) {
+      if (status >= 400 && isStudioSite(url)) loadFailed();
+      else initial = false;
+      return;
+    }
+    if (initial) reports?.record("studio.load");
+    initial = false;
+
+    // Keep only the canonical deep-link path, never a query, fragment or arbitrary return URL.
+    const project = /^\/studio\/project\/([A-Za-z0-9_-]{1,128})\/?$/.exec(new URL(url).pathname);
+    const destination = project ? studio + "project/" + project[1] : studio;
+    expiredViews.set(view, () => {
+      if (view.isDestroyed() || view.getURL() !== expired || view.isLoadingMainFrame()) return;
+      expiredViews.delete(view);
+      load(destination);
+    });
+    checkpoint();
+    load(expired);
   });
   view.on("render-process-gone", (_, details) => {
     if (details.reason !== "clean-exit") recover();
@@ -190,5 +226,10 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     }
   }, 3000);
   win.once("closed", () => { clearInterval(check); offline?.destroy(); });
-  return () => load(safe ? recoveryPage(zh, true) : studio);
+  let firstOpen = launch;
+  return () => {
+    const first = firstOpen;
+    firstOpen = undefined;
+    load(safe ? recoveryPage(zh, true) : studio, first);
+  };
 }

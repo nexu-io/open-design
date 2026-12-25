@@ -36,6 +36,25 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
+      - name: Exercise unsigned Windows rehearsal staging on a CRLF checkout
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          OD_INTERNAL_OUT: out/rehearsal
+        run: |
+          stage=$(mktemp -d)
+          trap 'cd "$GITHUB_WORKSPACE" && rm -rf "$stage"' EXIT
+          git -c core.autocrlf=true checkout-index --all --prefix="$(cygpath -m "$stage")/"
+          cd "$stage"
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm run build
+          pnpm run guard -- --json
+          node packaging/internal/guard-packaging.mjs
+          node --test packaging/rehearsal/*.test.mjs
+          mkdir -p out/rehearsal
+          # Only the version fixture sees the rehearsal ref. Never upload this copy.
+          GITHUB_REF=refs/heads/next-beta-rehearsal node packaging/rehearsal/version.mjs
+          node packaging/internal/build.mjs win32-x64
       - name: Prepare pinned NSIS only
         id: nsis
         if: runner.os == 'Windows'

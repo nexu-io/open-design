@@ -1,3 +1,4 @@
+import { useChinese } from "./native-options.js";
 import { displayName } from "./next-identity.js";
 import { app, type BrowserWindow, dialog, session, type Session } from "electron";
 import { EventEmitter } from "node:events";
@@ -9,12 +10,12 @@ import type { KernelEffect } from "@open-design/desktop-core";
 import type { DesktopShellRuntime } from "./main.js";
 import { attachDownloads } from "./downloads.js";
 import { attachUpdater } from "./updater.js";
-import { attachQuit } from "./quit.js";
+import { attachQuit, confirmDownloads, stopChild } from "./quit.js";
 import { cancelMenuNavigation } from "./menu-navigation.js";
 import { confirmLeave } from "./close.js";
 import { flushStore } from "./shutdown.js";
 import { requestLogin } from "./login-action.js";
-import { studio } from "./studio.js";
+import { resumeExpiredStudio, studio } from "./studio.js";
 
 const schema = z.strictObject({
   guest: z.string().uuid(),
@@ -33,7 +34,7 @@ export async function openAccountWindows(
     filePath: join(root, "studio-profiles.json"), schema, currentReaderVersion: 1, currentWriterVersion: 1,
   });
   const initial = file.read()?.data ?? file.write({ guest: randomUUID(), owner: null, active: null }).data;
-  const zh = app.getLocale().startsWith("zh");
+  const zh = useChinese();
   const recovery = localPage(zh ? "登录未完成，请从菜单重新登录。" : "Sign-in incomplete. Retry from the menu.");
   const interim = localPage(zh ? "正在登录…" : "Signing in…");
   let signingIn: AbortController | undefined;
@@ -77,6 +78,7 @@ export async function openAccountWindows(
   function create(profile: Session) {
     const { win, open } = createWindow(profile, login, () => !signingIn && idle());
     const downloads = attachDownloads(win, runtime.manifest.storageOrigins);
+    let suspendedAccount: string | null = null;
     const cancel = (): void => signingIn?.abort();
     app.on("before-quit", cancel);
     win.on("close", cancel);
@@ -111,18 +113,20 @@ export async function openAccountWindows(
         committing = candidate.commit(profile);
         try { await committing; }
         finally { committing = undefined; }
-        return;
-      }
-      if (downloads.pending) {
-        dialog.showErrorBox(displayName, zh ? "请在下载完成后重新登录。" : "Sign in again when the download finishes.");
+        if (!signal.aborted && idle() && !win.isDestroyed()) resumeExpiredStudio(win.webContents);
         return;
       }
       const decision = await confirmLeave(win, undefined, signal);
       if (decision === "cancel" || signal.aborted || !idle()) return;
+      const returning = suspendedAccount === candidate.accountId;
+      if (!returning && !confirmDownloads(win, downloads, true)) return;
+      if (signal.aborted || !idle() || win.isDestroyed()) return;
       const previous = runtime.getState().session.activeAccountId;
       const target = deriveAccountKey(candidate.accountId);
       let next = { win, open };
       let retired = false;
+      // Block new admissions, but keep existing transfers alive until commit and hydration succeed.
+      downloads.suspend();
       win.setEnabled(false);
       try {
         let effects = start(candidate.accountId);
@@ -131,29 +135,30 @@ export async function openAccountWindows(
         profile.flushStorageData();
         await profile.cookies.flushStore();
         if (!await waitForIdle(win)) return;
-        if (downloads.pending || flushStore(runtime, until) !== "complete") throw Error("Storage busy");
+        if (flushStore(runtime, until) !== "complete") throw Error("Storage busy");
 
         // Revoke the outgoing editor without losing the guest tab's sessionStorage.
         // The local document also keeps quit and recovery available during commit.
         const allow = (event: Electron.Event): void => event.preventDefault();
         if (decision === "discard") win.webContents.once("will-prevent-unload", allow);
-        downloads.closing = true;
         try { await win.loadURL(interim); }
         finally { if (!win.isDestroyed()) win.webContents.off("will-prevent-unload", allow); }
         if (win.isDestroyed()) return;
         if (win.webContents.getURL() !== interim) throw Error("Editor still active");
         retired = true;
-        downloads.disposeFeedback();
+        suspendedAccount ??= previous;
         win.webContents.navigationHistory.clear();
         if (!await waitForIdle(win)) return;
         if (effects.some(effect => effect.type === "REVOKE_ACCOUNT_SCOPE")) {
           effects = drained();
         }
+        let deferDisconnect = false;
         if (effects.some(effect => effect.type === "CLEAR_SESSION_PARTITIONS")) {
           // Retire the restart pointer in the same turn as the kernel. A quit
           // may complete while Chromium disconnects the old network session.
           file.write({ ...file.read()!.data, active: null });
-          await profile.closeAllConnections();
+          deferDisconnect = downloads.directCount > 0;
+          if (!deferDisconnect) await profile.closeAllConnections();
           if (!await waitForIdle(win)) return;
         }
         const destination = profileFor(target);
@@ -162,19 +167,28 @@ export async function openAccountWindows(
         try { await committing; }
         finally { committing = undefined; }
         if (!await waitForIdle(win)) return;
-        if (destination !== profile) {
+        // Preserve the normal window binding order unless retiring the old
+        // window would cancel a transfer before hydration can fail.
+        const replace = (): void => {
           next = create(destination);
           win.destroy();
           next.win.show();
-        }
+        };
+        if (destination !== profile && !downloads.directCount && !downloads.pending) replace();
         if (!await hydrate(effects, candidate.accountId, next.win)) return;
         const mapping = file.read()!.data;
         file.write({ ...mapping, owner: mapping.owner ?? target, active: candidate.accountId });
-        if (next.win === win) downloads.closing = false;
+        if (returning) downloads.restore();
+        else if (next.win === win) {
+          if (destination !== profile) replace();
+          else downloads.disposeFeedback();
+          for (const child of downloads.children) fireAndLog(stopChild(child, 1500), "download_stop");
+        }
+        suspendedAccount = null;
+        if (deferDisconnect) fireAndLog(profile.closeAllConnections(), "profile_disconnect");
         next.open();
       } catch (error) {
         if (!await waitForIdle(next.win)) return;
-        if (!retired) downloads.closing = false;
         if (!retired && previous) {
           // The old document is intact. Retarget the drain to restore its projection.
           const effects = start(previous);
@@ -188,6 +202,7 @@ export async function openAccountWindows(
         const mapping = file.read()!.data;
         if (mapping.active) file.write({ ...mapping, active: null });
       } finally {
+        if (!retired && !suspendedAccount) downloads.restore();
         if (!next.win.isDestroyed() && idle()) next.win.setEnabled(true);
       }
     }
@@ -217,6 +232,7 @@ export async function openAccountWindows(
 
   if (!await waitForIdle(first.win)) return;
   try {
+    runtime.reports?.record("failed");
     await first.win.loadURL(recovery);
   } catch (error) {
     // Destroying the window during quit aborts its pending navigation.

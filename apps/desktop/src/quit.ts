@@ -1,6 +1,7 @@
+import { useChinese } from "./native-options.js";
 import { canRestartForUpdate } from "@open-design/desktop-core";
 import { connectingAgent } from "./agent-connect.js";
-import { drainUpdates } from "./updater.js";
+import { drainUpdates, reportInstallFailure } from "./updater.js";
 import { guardClose } from "./close.js";
 import { completeStage, flushDeadline, flushStore } from "./shutdown.js";
 import { app, dialog, powerMonitor, type BrowserWindow, type UtilityProcess } from "electron";
@@ -55,6 +56,25 @@ const restartRequests = new WeakMap<BrowserWindow, () => void>();
 
 export function requestRestart(win: BrowserWindow): void {
   if (!win.isDestroyed() && win.isEnabled()) restartRequests.get(win)?.();
+}
+
+export function confirmDownloads(win: BrowserWindow, downloads: Downloads & { saveCount?: number }, switching = false): boolean {
+  const count = () => (downloads.directCount ?? 0) + (downloads.saveCount ?? Number(!!downloads.pending));
+  const total = count();
+  const admissions = downloads.admissions;
+  if (!total) return true;
+  try {
+    const zh = app.getLocale().startsWith("zh");
+    const cancel = switching ? (zh ? "取消下载并切换账号" : "Cancel downloads and switch accounts")
+      : (zh ? "取消下载并退出" : "Cancel downloads and quit");
+    const choice = dialog.showMessageBoxSync(win, {
+      message: zh ? `还有 ${total} 个下载未完成。` : `${total} download${total === 1 ? "" : "s"} still pending.`,
+      detail: zh ? "可等下载完成后再试。" : "You can try again when downloads finish.",
+      buttons: [zh ? "等待下载完成" : "Wait for downloads", cancel],
+      defaultId: 0, cancelId: 0, noLink: true,
+    });
+    return choice === 1 && downloads.admissions === admissions && count() <= total;
+  } catch { return false; }
 }
 
 export function attachQuit(
@@ -117,7 +137,7 @@ export function attachQuit(
     try {
       if (downloads.offerInterruptedDownload?.()) return false;
     } catch { /* Fall back to the generic notice. */ }
-    const message = app.getLocale().startsWith("zh")
+    const message = useChinese()
       ? "更新已暂停，暂时无法确认下载和 Agent 操作均已结束。请等操作完成后，在「帮助」中再次检查更新。"
       : "Update paused. Downloads or agent operations may still be running. Once they finish, check for updates again in Help.";
     try { fireAndLog(dialog.showMessageBox(win, { message }), "update_busy"); }
@@ -128,8 +148,8 @@ export function attachQuit(
   win.on("close", pause);
   app.on("before-quit", pause);
   guardClose(win, runtime, until => { flushUntil = until; begin(false); }, resume, {
-    requested: () => typeof intent === "object", idle: idleForUpdate,
-  });
+    restarting: () => intent === "restart", requested: () => typeof intent === "object", idle: idleForUpdate,
+  }, { confirm: () => confirmDownloads(win, downloads), revision: () => downloads.admissions ?? 0 });
 
   function begin(system: boolean, discard = false): void {
     if (getState().quit.phase === "Terminated") return;
@@ -181,7 +201,7 @@ export function attachQuit(
     expires = Infinity;
     dispatch({ type: "QUIT_FLUSH_FAILED", attempt, monotonicNowMs: now() });
     win.setEnabled(true);
-    const zh = app.getLocale().startsWith("zh");
+    const zh = useChinese();
     let choice = 0;
     try {
       choice = dialog.showMessageBoxSync(win, {
@@ -231,7 +251,7 @@ export function attachQuit(
       .some(effect => effect.type === "QUIT_AND_INSTALL" && effect.installUpdate && effect.attempt === attempt);
     runtime.appScope.dispose("shell_shutdown");
     const terminated = getState().quit.phase === "Terminated";
-    let installFailed = false;
+    let installFailure: { error: unknown } | undefined;
     const restart = intent === "restart" && !install && interactive && !discard;
     if (ok && terminated && !fast && install && typeof intent === "object") {
       const update = intent;
@@ -241,10 +261,10 @@ export function attachQuit(
         await update.install();
         update.finish(true);
         intent = undefined;
-      } catch {
+      } catch (error) {
         clearIntent();
         runtime.reports?.record("update.install");
-        installFailed = true;
+        installFailure = { error };
       }
     } else clearIntent();
     // Resolve the install decision before waiting for the updater's finally.
@@ -259,8 +279,7 @@ export function attachQuit(
     if (!ok || !terminated) app.exit(1);
     else if (fast) app.exit(0);
     else {
-      if (installFailed) dialog.showErrorBox("OpenDesign", app.getLocale().startsWith("zh") ?
-        "更新失败，请重新打开应用。" : "Update failed. Please reopen the app.");
+      if (installFailure) await reportInstallFailure(installFailure.error);
       else if (restart) app.relaunch(app.isPackaged ? { args: [] } : {});
       app.quit();
     }

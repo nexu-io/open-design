@@ -26,6 +26,7 @@ export type {
 
 export { fireAndLog, redactError, redactSensitiveText } from "./redaction/redact.js";
 
+export { type DesktopOptions, desktopOptions, quarantineCorruptFile, usableDownloadFolder } from "./storage/desktop-options.js";
 export { SafeJsonFile } from "./storage/safe-json-file.js";
 export type { SafeJsonFileOptions, VersionedJsonEnvelope } from "./storage/safe-json-file.js";
 
@@ -59,6 +60,7 @@ export {
 } from "./transfer/network-proxy.js";
 export type { HttpsGetResult, PacProxyRoute } from "./transfer/network-proxy.js";
 
+export { readUpdateAttempt, UpdateInstallFailure } from "./updater/recovery.js";
 export { resolveEffectiveUpdateArch, checkUpdateLocation, prepareUpdate, selectUpdateTarget } from "./updater/index.js";
 export type { EffectiveUpdateArchResult } from "./updater/index.js";
 
