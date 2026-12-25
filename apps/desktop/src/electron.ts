@@ -81,7 +81,8 @@ if (app.isPackaged && args.rejectedFlags.length) {
         dataRoot: root, team: runtime.manifest.signing.appleTeamId, identifier: appId,
       }, abort.signal).then(async backup => {
         if (!backup || abort.signal.aborted || !win.isEnabled() || runtime.getState().quit.phase !== "Idle") return;
-        if (await confirmRevealBackup(win, backup.previous, zh, abort.signal) && !abort.signal.aborted) {
+        if (await confirmRevealBackup(win, backup.previous, zh, abort.signal) &&
+            !abort.signal.aborted && win.isEnabled() && runtime.getState().quit.phase === "Idle") {
           shell.showItemInFolder(backup.path);
         }
       }).catch(() => {}), "update_recovery");

@@ -2,6 +2,7 @@
 import { app, BrowserWindow, dialog } from "electron";
 import assert from "node:assert/strict";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync, watch } from "node:fs";
+import { setTimeout as delay } from "node:timers/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { bootstrapDesktopShell } from "../dist/main.js";
@@ -44,7 +45,9 @@ app.whenReady().then(async () => {
   runtime.shellStore.saveDraft(draft);
   const started = Promise.withResolvers();
   const watcher = watch(config, (_, name) => { if (name === "started") started.resolve(); });
+  let signal;
   dialog.showMessageBox = async (_, options) => {
+    signal = options.signal;
     assert.equal(options.defaultId, 0);
     assert.ok(["Check Claude Code", "Add and sign in"].includes(options.buttons[1]));
     return { response: 1 };
@@ -55,8 +58,20 @@ app.whenReady().then(async () => {
   watcher.close();
   let closes = 0, installed = false;
   win.on("close", () => { closes++; });
-  dialog.showMessageBox = async () => ({ response: 0 });
+  // A modal sheet disables its parent while the confirmed add is still running.
+  win.setEnabled(false);
+  assert.equal(win.isEnabled(), false);
+  await delay(250);
+  assert.equal(signal.aborted, false);
+  win.setEnabled(true);
+  let notice;
+  dialog.showMessageBox = async (_, options) => {
+    notice = options.message;
+    return { response: 0 };
+  };
   assert.equal(await quit(async () => { installed = true; }), false);
+  assert.match(notice, /^(Update paused|更新已暂停)/);
+  assert.equal(signal.aborted, false);
   assert.equal(installed, false);
   assert.deepEqual(runtime.shellStore.getDraft("editor"), draft);
   assert.equal(closes, 0);
