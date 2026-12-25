@@ -1421,3 +1421,66 @@ describe('app-config odNextStrategyMode', () => {
     });
   });
 });
+
+describe('app-config skillCatalogs', () => {
+  let dataDir: string;
+
+  beforeEach(async () => {
+    dataDir = await mkdtemp(path.join(tmpdir(), 'od-skill-catalogs-'));
+  });
+
+  afterEach(async () => {
+    await rm(dataDir, { recursive: true, force: true });
+  });
+
+  it('stores normalized HTTPS catalog URLs and clears them with null', async () => {
+    await writeAppConfig(dataDir, {
+      skillCatalogs: ['https://example.com/skills.json#top', 'https://example.com/skills.json'],
+    });
+    expect((await readAppConfig(dataDir)).skillCatalogs).toEqual(['https://example.com/skills.json']);
+    await writeAppConfig(dataDir, { skillCatalogs: null });
+    expect((await readAppConfig(dataDir)).skillCatalogs).toBeUndefined();
+  });
+
+  it('refuses non-HTTPS catalogs and keeps the previous list', async () => {
+    await writeAppConfig(dataDir, { skillCatalogs: ['https://example.com/skills.json'] });
+    for (const bad of [['http://example.com/skills.json'], ['https://user:pw@example.com/c.json'], 'file:///etc/passwd', 42]) {
+      await expect(writeAppConfig(dataDir, { skillCatalogs: bad } as never))
+        .rejects.toMatchObject({ code: 'INVALID_APP_CONFIG_VALUE' });
+    }
+    expect((await readAppConfig(dataDir)).skillCatalogs).toEqual(['https://example.com/skills.json']);
+  });
+});
+
+describe('app-config skillCatalogs pinned by OD_SKILL_CATALOGS', () => {
+  let dataDir: string;
+  let previousEnv: string | undefined;
+
+  beforeEach(async () => {
+    dataDir = await mkdtemp(path.join(tmpdir(), 'od-skill-catalogs-env-'));
+    previousEnv = process.env.OD_SKILL_CATALOGS;
+  });
+
+  afterEach(async () => {
+    if (previousEnv === undefined) delete process.env.OD_SKILL_CATALOGS;
+    else process.env.OD_SKILL_CATALOGS = previousEnv;
+    await rm(dataDir, { recursive: true, force: true });
+  });
+
+  it('refuses to change the setting while the env var manages it', async () => {
+    await writeAppConfig(dataDir, { skillCatalogs: ['https://example.com/a.json'] });
+    process.env.OD_SKILL_CATALOGS = 'https://pinned.example/catalog.json';
+    for (const value of [['https://example.com/b.json'], null]) {
+      await expect(writeAppConfig(dataDir, { skillCatalogs: value }))
+        .rejects.toMatchObject({ code: 'APP_CONFIG_MANAGED_BY_ENV' });
+    }
+    expect((await readAppConfig(dataDir)).skillCatalogs).toEqual(['https://example.com/a.json']);
+  });
+
+  it('still accepts a full-config save that re-sends the stored value', async () => {
+    await writeAppConfig(dataDir, { skillCatalogs: ['https://example.com/a.json'] });
+    process.env.OD_SKILL_CATALOGS = 'https://pinned.example/catalog.json';
+    await writeAppConfig(dataDir, { skillCatalogs: ['https://example.com/a.json'], agentId: 'codex' });
+    expect((await readAppConfig(dataDir)).agentId).toBe('codex');
+  });
+});

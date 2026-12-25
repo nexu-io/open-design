@@ -64,6 +64,14 @@ import {
   installSkillFromRemoteSource,
   type SkillInstallErrorCode,
 } from '../services/skill-installation.js';
+import {
+  SkillCatalogError,
+  createSkillCatalogService,
+  formatPinnedGithubSkillSource,
+  parsePinnedGithubSkillSource,
+  resolveSkillCatalogSources,
+  type SkillCatalogService,
+} from '../skills/catalogs.js';
 import type { RouteDeps } from '../server-context.js';
 import { findRealElementRange, HTML_TAG_PATTERNS } from '@open-design/contracts/runtime/html-injection-points';
 
@@ -85,6 +93,8 @@ export interface RegisterStaticResourceRoutesDeps extends RouteDeps<'db' | 'http
   /** Team-resource copy red-line (D3). When present, a frozen team skill cannot
    *  be edit-shadowed into a personal editable copy. Omit to skip (no-op). */
   teamResources?: TeamResourceStateProvider;
+  /** Admin-configured skill catalogs; defaults to a service rooted at RUNTIME_DATA_DIR. */
+  skillCatalogs?: SkillCatalogService;
 }
 
 export function registerAtomRoutes(app: Express, ctx: RegisterAtomRoutesDeps) {
@@ -520,6 +530,104 @@ export function registerStaticResourceRoutes(app: Express, ctx: RegisterStaticRe
       });
     } catch (err: any) {
       res.status(500).json({ error: String(err) });
+    }
+  });
+
+  // Skill catalogs: static JSON lists of pinned skill folders that the
+  // instance owner configures (`skillCatalogs` setting / OD_SKILL_CATALOGS).
+  // Registered before `/api/skills/:id` so `catalog` is never read as an id.
+  // Install requests carry only catalog and entry ids, never a source, so a
+  // caller can install what the configured catalogs list and nothing else.
+  const skillCatalogs = ctx.skillCatalogs
+    ?? createSkillCatalogService({ dataDir: RUNTIME_DATA_DIR });
+  const currentSkillCatalogSources = async () =>
+    resolveSkillCatalogSources((await readAppConfig(RUNTIME_DATA_DIR)).skillCatalogs);
+  const sendSkillCatalogError = (res: Response, err: unknown) => {
+    if (err instanceof SkillCatalogError) {
+      const status = err.code === 'NOT_FOUND'
+        ? 404
+        : err.code === 'FETCH_FAILED'
+          ? 502
+          : err.code === 'CONFLICT'
+            ? 409
+            : err.code === 'INTERNAL_ERROR'
+              ? 500
+              : 400;
+      return sendApiError(res, status, err.code, err.message);
+    }
+    return sendApiError(res, 500, 'INTERNAL_ERROR', String(err));
+  };
+
+  app.get('/api/skills/catalog', async (req, res) => {
+    if (!requireLocalOrigin(req, res)) return;
+    try {
+      const refresh = req.query.refresh === '1' || req.query.refresh === 'true';
+      res.json(await skillCatalogs.list(await currentSkillCatalogSources(), { refresh }));
+    } catch (err) {
+      sendSkillCatalogError(res, err);
+    }
+  });
+
+  app.get('/api/skills/catalog/:catalogId/:entryId', async (req, res) => {
+    if (!requireLocalOrigin(req, res)) return;
+    try {
+      const preview = await skillCatalogs.preview(
+        await currentSkillCatalogSources(),
+        String(req.params.catalogId),
+        String(req.params.entryId),
+      );
+      res.json({ preview });
+    } catch (err) {
+      sendSkillCatalogError(res, err);
+    }
+  });
+
+  app.post('/api/skills/catalog/install', async (req, res) => {
+    if (!requireLocalOrigin(req, res)) return;
+    try {
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const catalogId = typeof body.catalogId === 'string' ? body.catalogId : '';
+      const entryId = typeof body.entryId === 'string' ? body.entryId : '';
+      const previewed = parsePinnedGithubSkillSource(body.source);
+      if (!catalogId || !entryId || !previewed) {
+        return sendApiError(
+          res,
+          400,
+          'BAD_REQUEST',
+          'catalogId, entryId and the previewed source (github:owner/repo/path@<sha>) are required',
+        );
+      }
+      const previewedSource = formatPinnedGithubSkillSource(previewed);
+      const authority = await resolveWorkspaceAuthority(req, res);
+      if (authority === undefined) return;
+      const entry = await skillCatalogs.findEntry(
+        await currentSkillCatalogSources(),
+        catalogId,
+        entryId,
+      );
+      // What gets installed must be what the user previewed. A catalog that
+      // was refreshed in between may now point the entry at another
+      // repository, folder or commit; any of those changes the content.
+      if (entry.source !== previewedSource) {
+        return sendApiError(
+          res,
+          409,
+          'CONFLICT',
+          `catalog entry now points at ${entry.source}, not the previewed ${previewedSource}; preview it again before installing`,
+        );
+      }
+      const preexistingUserSkillIds = new Set(
+        (await listSkills(USER_SKILLS_DIR)).map((skill) => skill.id),
+      );
+      const result = await skillCatalogs.installEntry(USER_SKILLS_DIR, entry, {
+        allowInstallIdentity: async ({ id }) =>
+          !await skillIdentityConflict(authority, id),
+      });
+      await respondWithSkillInstall(res, authority, preexistingUserSkillIds, result, {
+        entry: { source: entry.source, commit: entry.commit },
+      });
+    } catch (err) {
+      sendSkillCatalogError(res, err);
     }
   });
 
@@ -1095,6 +1203,84 @@ export function registerStaticResourceRoutes(app: Express, ctx: RegisterStaticRe
     }
   });
 
+  // Shared tail of every skill install route: map installer failures to HTTP,
+  // refuse a same-id takeover of another member's Personal skill, bind the
+  // new folder to the caller's workspace and answer with the scoped summary.
+  async function respondWithSkillInstall(
+    res: Response,
+    authority: Exclude<Awaited<ReturnType<typeof resolveWorkspaceAuthority>>, undefined>,
+    preexistingUserSkillIds: Set<string>,
+    result: Awaited<ReturnType<typeof installSkillFromRemoteSource>> | Awaited<ReturnType<typeof installFromTarget>>,
+    extra: Record<string, unknown> = {},
+  ): Promise<unknown> {
+    if (!result.ok) {
+      const statusByCode: Partial<Record<SkillInstallErrorCode, number>> = {
+        BAD_REQUEST: 400,
+        FETCH_FAILED: 502,
+        INVALID_ARCHIVE: 400,
+        INVALID_MANIFEST: 400,
+        CONFLICT: 409,
+        INTERNAL_ERROR: 500,
+      };
+      const code = 'code' in result ? result.code : undefined;
+      return res
+        .status((code && statusByCode[code]) || 400)
+        .json({ error: result.error, ...(code ? { code } : {}) });
+    }
+    if (typeof result.dir !== 'string' || !result.dir) {
+      return res.status(500).json({ error: 'skill install did not return an installation directory' });
+    }
+    const installedSkillId = 'id' in result && typeof result.id === 'string'
+      ? result.id
+      : readSkillIdFromDirectory(result.dir);
+    if (
+      installedSkillId
+      && await skillIdentityConflict(
+        authority,
+        installedSkillId,
+        preexistingUserSkillIds,
+      )
+    ) {
+      // Legacy GitHub installs only reveal their manifest identity after
+      // cloning. Compensate before binding so a same-id install cannot
+      // reassign another member's Personal skill; the original folder and
+      // binding are never touched.
+      removeFreshSkillInstall(result.dir);
+      return sendApiError(
+        res,
+        409,
+        'WORKSPACE_RESOURCE_ID_CONFLICT',
+        'a Personal skill with this id belongs to another workspace member',
+      );
+    }
+    const installedDir = fs.realpathSync.native(result.dir);
+    const unscopedSkills = await listAllSkills();
+    const installed = unscopedSkills.find(
+      (candidate) => fs.realpathSync.native(candidate.dir) === installedDir,
+    );
+    if (!installed) {
+      return res.status(500).json({ error: `installed skill was not found in catalog: ${result.dir}` });
+    }
+    bindImportedSkillToWorkspace(authority, installed.id);
+    const scopedSkills = await listAllSkills({
+      workspaceId: authority?.workspaceId ?? null,
+      workspaceMemberId: authority?.workspaceMemberId ?? null,
+    });
+    const skill = findSkillById(scopedSkills, installed.id);
+    if (!skill) {
+      return res.status(500).json({ error: 'installed skill was not found in scoped catalog' });
+    }
+    res.json({
+      skill: {
+        ...skill,
+        dir: undefined,
+        body: undefined,
+        hasBody: typeof skill.body === 'string' && skill.body.length > 0,
+      },
+      ...extra,
+    });
+  }
+
   app.post('/api/skills/install', async (req, res) => {
     if (!requireLocalOrigin(req, res)) return;
     try {
@@ -1121,71 +1307,7 @@ export function registerStaticResourceRoutes(app: Express, ctx: RegisterStaticRe
                 !await skillIdentityConflict(authority, id),
             },
           );
-      if (!result.ok) {
-        const statusByCode: Partial<Record<SkillInstallErrorCode, number>> = {
-          BAD_REQUEST: 400,
-          FETCH_FAILED: 502,
-          INVALID_ARCHIVE: 400,
-          INVALID_MANIFEST: 400,
-          CONFLICT: 409,
-          INTERNAL_ERROR: 500,
-        };
-        const code = 'code' in result ? result.code : undefined;
-        return res
-          .status((code && statusByCode[code]) || 400)
-          .json({ error: result.error, ...(code ? { code } : {}) });
-      }
-      if (typeof result.dir !== 'string' || !result.dir) {
-        return res.status(500).json({ error: 'skill install did not return an installation directory' });
-      }
-      const installedSkillId = 'id' in result && typeof result.id === 'string'
-        ? result.id
-        : readSkillIdFromDirectory(result.dir);
-      if (
-        installedSkillId
-        && await skillIdentityConflict(
-          authority,
-          installedSkillId,
-          preexistingUserSkillIds,
-        )
-      ) {
-        // Legacy GitHub installs only reveal their manifest identity after
-        // cloning. Compensate before binding so a same-id install cannot
-        // reassign another member's Personal skill; the original folder and
-        // binding are never touched.
-        removeFreshSkillInstall(result.dir);
-        return sendApiError(
-          res,
-          409,
-          'WORKSPACE_RESOURCE_ID_CONFLICT',
-          'a Personal skill with this id belongs to another workspace member',
-        );
-      }
-      const installedDir = fs.realpathSync.native(result.dir);
-      const unscopedSkills = await listAllSkills();
-      const installed = unscopedSkills.find(
-        (candidate) => fs.realpathSync.native(candidate.dir) === installedDir,
-      );
-      if (!installed) {
-        return res.status(500).json({ error: `installed skill was not found in catalog: ${result.dir}` });
-      }
-      bindImportedSkillToWorkspace(authority, installed.id);
-      const scopedSkills = await listAllSkills({
-        workspaceId: authority?.workspaceId ?? null,
-        workspaceMemberId: authority?.workspaceMemberId ?? null,
-      });
-      const skill = findSkillById(scopedSkills, installed.id);
-      if (!skill) {
-        return res.status(500).json({ error: 'installed skill was not found in scoped catalog' });
-      }
-      res.json({
-        skill: {
-          ...skill,
-          dir: undefined,
-          body: undefined,
-          hasBody: typeof skill.body === 'string' && skill.body.length > 0,
-        },
-      });
+      await respondWithSkillInstall(res, authority, preexistingUserSkillIds, result);
     } catch (err: any) {
       res.status(500).json({ error: String(err) });
     }
