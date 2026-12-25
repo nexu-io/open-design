@@ -1,21 +1,21 @@
 ---
 name: community-kling-ai
-description: "Generate and iterate AI videos, product visuals, reference stills, and audio through Kling AI's official dual-region Hosted Remote MCP (Kling 4.5 Preview, Image 4.0, Omni-Reference, Audio 1.0) with user OAuth 2.1."
+description: "Workflow guidance skill for generating and iterating AI videos, product visuals, reference stills, and audio with Kling AI's official dual-region Hosted Remote MCP (requires configuring Kling AI in Settings -> MCP servers)."
 version: 1.0.0
 ---
 
 # Kling AI
 
-Connects OpenDesign creative workflows to **Kling AI**'s official Hosted Remote MCP servers via Streamable HTTP and user OAuth 2.1 (DCR + PKCE `S256`)—no static API keys required.
+This plugin injects Kling AI workflow guidance (`prompt:inject`). It does not auto-register MCP servers or start OAuth flows by itself.
 
-## Regional Remote MCP Endpoints
+## Prerequisite: Add Remote MCP in Settings → MCP servers
 
-Preserve the trailing `/mcp/plugin` path suffix on both endpoints:
+Before invoking any Kling tool below, the user must add **one** of Kling AI's official Hosted Remote MCP servers in OpenDesign **Settings → MCP servers** and complete OAuth 2.1 sign-in with their own Kling account (preserving the trailing `/mcp/plugin` suffix):
 
 - **Global:** `https://kling.ai/mcp/plugin` (Guide: https://kling.ai/app/mcp/guide)
 - **China Mainland:** `https://klingai.com/mcp/plugin` (Guide: https://klingai.com/app/mcp/guide)
 
-If no region is specified, ask the user whether they sign in with a **Global** (`kling.ai`) or **China Mainland** (`klingai.com`) account before initiating OAuth.
+If Kling MCP tools are not yet exposed in the session or no region is configured, instruct the user to add the matching regional server in **Settings → MCP servers** (Global `kling.ai` vs China Mainland `klingai.com`) before proceeding.
 
 ## Workflow
 

@@ -4,7 +4,7 @@
   "name": "community-kling-ai",
   "title": "Kling AI",
   "version": "1.0.0",
-  "description": "Generate and edit videos, images, and audio using Kling AI's official dual-region Hosted Remote MCP (Kling 4.5 Preview, Image 4.0, Omni-Reference, Audio 1.0) via OAuth 2.1.",
+  "description": "Prompt-only workflow skill for generating and editing videos, images, and audio using Kling AI's official dual-region Hosted Remote MCP (Kling 4.5 Preview, Image 4.0, Omni-Reference, Audio 1.0); requires adding a Kling MCP server in Settings -> MCP servers.",
   "license": "MIT",
   "author": {
     "name": "Kling AI Open Ecosystem Team",
@@ -47,21 +47,10 @@
         {
           "path": "./SKILL.md"
         }
-      ],
-      "mcp": [
-        {
-          "name": "kling-ai-global",
-          "url": "https://kling.ai/mcp/plugin"
-        },
-        {
-          "name": "kling-ai-cn",
-          "url": "https://klingai.com/mcp/plugin"
-        }
       ]
     },
     "capabilities": [
-      "prompt:inject",
-      "mcp"
+      "prompt:inject"
     ]
   }
 }
