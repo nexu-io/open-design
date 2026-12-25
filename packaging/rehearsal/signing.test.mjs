@@ -17,8 +17,11 @@ function temp(t) {
   return root;
 }
 
+// Compare source text consistently on LF and CRLF checkouts. Keep fixture bytes intact.
+const source = file => readFileSync(new URL(file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+
 test('fixed rehearsal branch, approved next SHA, read-only, sealed uploads only', () => {
-  const yaml = readFileSync(new URL('../../.github/workflows/next-signing.yml', import.meta.url), 'utf8');
+  const yaml = source('../../.github/workflows/next-signing.yml');
   assert.match(yaml, /\non:\n  push:\n    branches: \[next-beta-rehearsal\]\n\npermissions:\n  contents: read\n\nconcurrency:/);
   assert.ok(yaml.includes("github.repository == 'nexu-io/open-design' && github.event_name == 'push' && !github.event.deleted && github.ref == 'refs/heads/next-beta-rehearsal'"));
   const [preflight, dry, apple, windows] = yaml.split(/\n  (?:dry-run|apple|windows):\n/);
@@ -487,15 +490,13 @@ test('both environments require independent reviewers and only the exact branch'
   assert.throws(() => requireProtection({}, policy));
 });
 
-const source = file => readFileSync(new URL(file, import.meta.url), 'utf8');
-
 test('signed builds show the Beta notice only in About', t => {
   const cwd = temp(t);
   const app = join(cwd, 'out/rehearsal/installer/payload',
     process.platform === 'darwin' ? 'OpenDesign.app/Contents/Resources' : 'resources', 'app');
   mkdirSync(app, { recursive: true });
   const file = join(app, 'internal.mjs');
-  writeFileSync(file, source('../internal/internal.mjs'));
+  cpSync(new URL('../internal/internal.mjs', import.meta.url), file);
   execFileSync(process.execPath, [join(import.meta.dirname, 'label.mjs')], { cwd });
   const entry = readFileSync(file, 'utf8');
   assert.ok(entry.includes("const notice = '测试版 · Beta';"));

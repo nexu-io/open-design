@@ -33,7 +33,7 @@ subjectAltName=DNS:github.com,DNS:${assets}
   return { server, cert };
 }
 
-export async function githubStage(root, bytes, target, version) {
+export async function githubStage(root, bytes, target, version, stage = stageUpdate) {
   const pair = generateKeyPairSync("ed25519");
   const source = { url: base, publicKeyPem: pair.publicKey.export({ type: "spki", format: "pem" }) };
   const item = {
@@ -87,12 +87,12 @@ export async function githubStage(root, bytes, target, version) {
     return connect.call(this, { ...options, ca: cert, servername: options.host,
       host: "127.0.0.1", port: server.address().port });
   };
-  const check = () => stageUpdate(source, target, root, new AbortController().signal, () => true);
+  const check = () => stage(source, target, root, new AbortController().signal, () => true);
   try {
     requests = 0;
     for (const url of [base.replace("github.com", "github.com:443"), base.replace("github.com", "user@github.com"),
       base.replace("github.com", "other.invalid"), base.replace("https:", "http:"), base + "other/"]) {
-      await assert.rejects(stageUpdate({ ...source, url }, target, root, new AbortController().signal,
+      await assert.rejects(stage({ ...source, url }, target, root, new AbortController().signal,
         () => true), /Invalid update source/);
     }
     assert.equal(requests, 0);

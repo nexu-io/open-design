@@ -273,6 +273,18 @@ test('a deleted branch, fork, replay, or manual invocation cannot call GitHub', 
   }
 });
 
+test('the isolated version cannot create a draft, sign, upload or publish on any platform', t => {
+  for (const platforms of [['apple'], ['windows'], ['apple', 'windows']]) {
+    const data = { version: '1.0.0-beta.999', platforms };
+    assert.throws(() => plan(data), /never public/);
+    const f = fixture(t, data);
+    for (const step of ['draft', 'prepare', 'upload', 'assemble', 'publish']) {
+      assert.match(f.run(step, 'win32-x64', true), /never public/);
+      assert.ok(!existsSync(join(f.cwd, 'calls')));
+    }
+  }
+});
+
 test('empty manifest or missing signer identity fails before any GitHub operation', t => {
   for (const data of [{}, request]) {
     const f = fixture(t, data);

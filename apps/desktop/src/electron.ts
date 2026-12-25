@@ -1,3 +1,4 @@
+import { useChinese } from "./native-options.js";
 import { confirmRevealBackup } from "./updater.js";
 import { hardwareAccelerationEnabled, preferencesMenu } from "./preferences.js";
 import { openAccountWindows } from "./account-windows.js";
@@ -7,10 +8,12 @@ import { armStartup, configureDesktopPaths } from "./startup.js";
 import { supportMenu } from "./support-menu.js";
 import { attachLocalAgents } from "./agent-connect.js";
 import { app, BrowserWindow, dialog, shell } from "electron";
-import { checkBackups, fireAndLog, locateUpdateBackup, sanitizeProcessArgv } from "@open-design/desktop-adapters";
+import { processFault } from "@open-design/desktop-core";
+import { TelemetryGate, checkBackups, fireAndLog, locateUpdateBackup, sanitizeProcessArgv } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell, loadDistributionManifest } from "./main.js";
 import { installMenu } from "./menu.js";
 import { attachWindowChrome, windowChromeOptions } from "./window-chrome.js";
+import { attachWindowTheme } from "./window-theme.js";
 import { attachStudio, installStudioPermissions } from "./studio.js";
 import { attachContextMenu, configureSpelling } from "./context-menu.js";
 import { createWindowState } from "./window-state.js";
@@ -31,9 +34,14 @@ if (app.isPackaged && args.rejectedFlags.length) {
   });
   const testBuild = app.name === internalName;
   const links = attachLinks(args.deepLinks, testBuild);
+  const reports = TelemetryGate.desktop(root, app.isPackaged, app.getVersion(), app.runningUnderARM64Translation);
+  if (reports) {
+    process.once("uncaughtExceptionMonitor", () => reports.record("main.crashed"));
+    app.on("render-process-gone", (_, _view, details) => reports.record(processFault("renderer", details.reason)));
+  }
   const startup = armStartup(root, app.getVersion());
   const attachWindowState = createWindowState(root);
-  const runtime = bootstrapDesktopShell(root, undefined, { startup, route: links.route });
+  const runtime = bootstrapDesktopShell(root, undefined, { reports, startup, route: links.route });
   // Multiple failed child processes still represent a single failed launch.
   let crashedBeforeGui = false;
   function recordStartupCrash(): void {
@@ -42,9 +50,11 @@ if (app.isPackaged && args.rejectedFlags.length) {
     runtime.dispatch({ type: "BOOT_CRASH_BEFORE_GUI", monotonicNowMs: Math.round(performance.now()) });
   }
   app.on("child-process-gone", (_, details) => {
+    reports?.record(processFault(details.type, details.reason));
     if (details.type === "GPU" && details.reason !== "clean-exit") recordStartupCrash();
   });
   app.once("quit", (_, code) => {
+    reports?.finish(code === 0);
     if (code === 0 && !crashedBeforeGui && !runtime.getState().boot.guiReady) startup.restore();
   });
   let recovery = checkBackups(root);
@@ -64,12 +74,13 @@ if (app.isPackaged && args.rejectedFlags.length) {
       },
     });
     installStudioPermissions(win.webContents);
+    attachWindowTheme(win);
     attachWindowState(win);
     attachWindowChrome(win, process.platform);
     win.webContents.on("render-process-gone", (_, details) => {
       if (details.reason !== "clean-exit") recordStartupCrash();
     });
-    const zh = app.getLocale().startsWith("zh");
+    const zh = useChinese();
     if (checkUpdateBackup) win.once("show", () => {
       if (!checkUpdateBackup) return;
       checkUpdateBackup = false;
@@ -104,8 +115,8 @@ if (app.isPackaged && args.rejectedFlags.length) {
     });
     attachContextMenu(win, zh, runtime.manifest.storageOrigins);
     installMenu(win, login, zh, [...supportMenu(win, zh, runtime), ...attachLocalAgents(win, zh, runtime, ready)],
-      ready, [preferencesMenu(win, zh, forcedOff)]);
-    const open = attachStudio(win, zh, login, safeMode);
+      ready, [preferencesMenu(win, zh, forcedOff, reports)]);
+    const open = attachStudio(win, zh, login, safeMode, reports);
     win.once("ready-to-show", () => {
       // A recovery page can paint after the original renderer has crashed.
       if (crashedBeforeGui) return;
@@ -113,5 +124,5 @@ if (app.isPackaged && args.rejectedFlags.length) {
     });
     links.bind(runtime, win, zh);
     return { win, open };
-  })).catch(() => app.exit(1)), "startup");
+  })).catch(() => { reports?.record("main.startup"); app.exit(1); }), "startup");
 }

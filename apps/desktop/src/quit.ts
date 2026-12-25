@@ -1,3 +1,4 @@
+import { useChinese } from "./native-options.js";
 import { canRestartForUpdate } from "@open-design/desktop-core";
 import { connectingAgent } from "./agent-connect.js";
 import { drainUpdates, reportInstallFailure } from "./updater.js";
@@ -96,6 +97,7 @@ export function attachQuit(
   }
   function resume(): void {
     clearIntent();
+    runtime.reports?.pause(false);
     login?.resume();
   }
   function canRequest(): boolean {
@@ -116,20 +118,24 @@ export function attachQuit(
     try {
       if (downloads.offerInterruptedDownload?.()) return false;
     } catch { /* Fall back to the generic notice. */ }
-    const message = app.getLocale().startsWith("zh")
+    const message = useChinese()
       ? "更新已暂停，暂时无法确认下载和 Agent 操作均已结束。请等操作完成后，在「帮助」中再次检查更新。"
       : "Update paused. Downloads or agent operations may still be running. Once they finish, check for updates again in Help.";
     try { fireAndLog(dialog.showMessageBox(win, { message }), "update_busy"); }
     catch { /* A failed notice must still veto the close. */ }
     return false;
   }
+  const pause = (): void => runtime.reports?.pause(true);
+  win.on("close", pause);
+  app.on("before-quit", pause);
   guardClose(win, runtime, until => { flushUntil = until; begin(false); }, resume, {
-    requested: () => typeof intent === "object", idle: idleForUpdate,
+    restarting: () => intent === "restart", requested: () => typeof intent === "object", idle: idleForUpdate,
   });
 
   function begin(system: boolean, discard = false): void {
     if (getState().quit.phase === "Terminated") return;
     if (system && fast) return;
+    runtime.reports?.pause(true);
     if (system) clearIntent();
     if (system || !closing) {
       fast = system;
@@ -161,6 +167,7 @@ export function attachQuit(
   app.on("window-all-closed", allClosed);
   app.on("will-quit", willQuit);
   win.once("closed", () => {
+    app.off("before-quit", pause);
     restartRequests.delete(win);
     if (closing) return;
     clearIntent();
@@ -175,7 +182,7 @@ export function attachQuit(
     expires = Infinity;
     dispatch({ type: "QUIT_FLUSH_FAILED", attempt, monotonicNowMs: now() });
     win.setEnabled(true);
-    const zh = app.getLocale().startsWith("zh");
+    const zh = useChinese();
     let choice = 0;
     try {
       choice = dialog.showMessageBoxSync(win, {
@@ -237,12 +244,18 @@ export function attachQuit(
         intent = undefined;
       } catch (error) {
         clearIntent();
+        runtime.reports?.record("update.install");
         installFailure = { error };
       }
     } else clearIntent();
     // Resolve the install decision before waiting for the updater's finally.
     // Ordinary quit also aborts preparations in any retired account window.
-    await within(drainUpdates(), 2500);
+    // The journal has its own 450 ms deadline. Do not delay updater cleanup
+    // or turn a lost diagnostic into a failed quit or installation.
+    await within(Promise.all([
+      runtime.reports?.finish(ok && terminated),
+      drainUpdates(),
+    ]), 2500);
     clearTimeout(deadline);
     if (!ok || !terminated) app.exit(1);
     else if (fast) app.exit(0);

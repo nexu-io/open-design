@@ -21,6 +21,8 @@ const hooks = registerHooks({
 const { app, dialog } = await import(electron);
 const { attachLinks } = await import("../dist/deep-links.js");
 const { supportMenu } = await import("../dist/support-menu.js");
+// Isolate the process-wide startup flag for the two launch scenarios.
+const { attachUpdater: attachDetachedUpdater } = await import("../dist/updater.js?detached");
 hooks.deregister();
 
 function fixture(t: TestContext, cold: string[] = [], hydrating = false, testBuild = false) {
@@ -159,8 +161,38 @@ it("only attaches startup and Help checks for packaged, bounded beta versions", 
   }
 });
 
+it("skips the startup check when disabled while a manual click still reaches policy checks", async t => {
+  const { attachUpdater, manualUpdate } = await import("../dist/updater.js");
+  const { desktopOptions } = await import("@open-design/desktop-adapters");
+  const { EventEmitter } = await import("node:events");
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "update-options-")));
+  const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+  const arch = Object.getOwnPropertyDescriptor(process, "arch")!;
+  t.after(() => {
+    Object.defineProperty(process, "platform", platform);
+    Object.defineProperty(process, "arch", arch);
+    for (const name of ["isPackaged", "getVersion", "getLocale", "getPath"]) delete app[name];
+    rmSync(root, { recursive: true, force: true });
+  });
+  Object.defineProperty(process, "platform", { value: "darwin" });
+  Object.defineProperty(process, "arch", { value: "arm64" });
+  Object.assign(app, { isPackaged: true, getVersion: () => "1.0.0-beta.3",
+    getPath: () => join(root, "profile"), getLocale: () => "en" });
+  desktopOptions(root).save({ automaticUpdates: false });
+  const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isEnabled: () => true });
+  let checks = 0, notices = 0;
+  dialog.showMessageBox = async () => { notices++; };
+  attachUpdater(win, { dataRootDir: root, getState() { checks++; return { boot: { safeModeActive: true } }; } }, assert.fail);
+  win.emit("ready-to-show");
+  await tick();
+  assert.equal(checks, 0);
+  await manualUpdate(win)();
+  assert.equal(checks, 1);
+  assert.equal(notices, 1);
+});
+
 it("explains a detached install failure on the next launch even when checks are disabled", async t => {
-  const { attachUpdater } = await import("../dist/updater.js");
+  const { desktopOptions } = await import("@open-design/desktop-adapters");
   const { EventEmitter } = await import("node:events");
   const { root, runtime, notices } = fixture(t);
   const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
@@ -171,6 +203,7 @@ it("explains a detached install failure on the next launch even when checks are 
     delete app.isPackaged;
     delete app.getVersion;
     delete app.getLocale;
+    delete app.getPath;
   });
   const previous = "1.0.0-beta.9";
   writeFileSync(join(root, "update-recovery.json"), JSON.stringify({
@@ -178,13 +211,15 @@ it("explains a detached install failure on the next launch even when checks are 
   }));
   Object.defineProperty(process, "platform", { value: "win32" });
   Object.defineProperty(process, "arch", { value: "x64" });
+  app.getPath = () => join(root, "profile");
+  desktopOptions(root).save({ automaticUpdates: false });
   Object.assign(app, { isPackaged: true, getVersion: () => previous, getLocale: () => "zh-CN" });
   const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isEnabled: () => true });
   dialog.showMessageBox = async (_, options) => {
     notices.push(options.message, ...options.buttons, options.buttons[options.cancelId]);
     return { response: 1 };
   };
-  attachUpdater(win, { ...runtime, policy: { ...runtime.policy, disableAutoUpdates: true } }, assert.fail);
+  attachDetachedUpdater(win, { ...runtime, policy: { ...runtime.policy, disableAutoUpdates: true } }, assert.fail);
   win.emit("ready-to-show");
   await tick();
   assert.deepEqual(notices, ["更新没有装上，当前仍是旧版本，你的内容没有受影响", "重试", "以后再说", "以后再说"]);
@@ -194,7 +229,8 @@ it("retry requests one manual check, later suppresses the startup check and succ
   const { startupUpdate } = await import("../dist/updater.js");
   const { root, win } = fixture(t);
   app.getLocale = () => "en";
-  t.after(() => { delete app.getLocale; });
+  app.getPath = () => join(root, "profile");
+  t.after(() => { delete app.getLocale; delete app.getPath; });
   const previous = "1.0.0-beta.9", next = "1.0.0-beta.10";
   for (const [version, response, expected] of [
     [previous, 0, [true]], [previous, 1, []], [next, 0, [false]], ["1.0.0-beta.11", 1, []],
@@ -232,7 +268,8 @@ for (const mode of ["blocked cleanup", "temporary lock", "destroyed", "dialog re
     }));
     save();
     app.getLocale = () => "en";
-    t.after(() => { delete app.getLocale; });
+    app.getPath = () => join(root, "profile");
+    t.after(() => { delete app.getLocale; delete app.getPath; });
     let shown = 0, checks = 0, destroyed = mode === "destroyed", first = true;
     win.isDestroyed = () => destroyed;
     dialog.showMessageBox = async () => {
@@ -269,7 +306,8 @@ it("keeps a rejected handoff pending when the quit error box itself fails", asyn
   const { reportInstallFailure } = await import("../dist/updater.js");
   const { UpdateInstallFailure, readUpdateAttempt } = await import("@open-design/desktop-adapters");
   app.getLocale = () => "en";
-  t.after(() => { delete app.getLocale; });
+  app.getPath = () => join(root, "profile");
+  t.after(() => { delete app.getLocale; delete app.getPath; });
   writeFileSync(join(root, "update-recovery.json"), JSON.stringify({
     writerVersion: 1, minReaderVersion: 1, data: { previous: "1.0.0-beta.9", next: "1.0.0-beta.10", pending: true },
   }));

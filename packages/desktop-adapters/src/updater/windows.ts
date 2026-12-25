@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import type { UpdateRelease } from "./feed.js";
+import { UpdateFailure } from "./failure.js";
 
 // Setup owns the transaction, including recovery when the original path is missing.
 const verify = String.raw`
@@ -42,6 +43,8 @@ function CheckVersion($version) {
 }
 function CheckInstaller {
   CheckVersion $env:OD_CURRENT_VERSION
+  # Internal builds predating the signed bootstrap have a DN placeholder, not a SimpleName.
+  if ($script:expected -match '^CN=') { exit 42 }
   CheckPath $stage
   $publisher = Publisher $exe
   if ((Publisher $env:OD_SETUP) -cne $publisher -or
@@ -91,7 +94,14 @@ export async function prepareWindowsUpdate(file: string, item: UpdateRelease, cu
     PATH: join(process.env.SystemRoot, "System32"), OD_CURRENT_EXE: process.execPath, OD_SETUP: file, OD_DIGEST: item.sha256,
     OD_PARENT: String(process.pid), OD_VERSION: item.version, OD_CURRENT_VERSION: current, OD_EXPIRY: String(item.notAfterMs),
   };
-  await promisify(execFile)(shell, [...args, verify + "CheckInstaller"], { env, signal, windowsHide: true, timeout: 60000 });
+  try {
+    await promisify(execFile)(shell, [...args, verify + "CheckInstaller"], { env, signal, windowsHide: true, timeout: 60000 });
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === 42) {
+      throw new UpdateFailure("reinstall", "This Windows installation requires a new installer");
+    }
+    throw error;
+  }
   return async () => {
     const helper = spawn(shell, [...args, verify + install], {
       env, cwd: process.env.SystemRoot, windowsHide: true, detached: true, stdio: "ignore",
