@@ -101,3 +101,29 @@ test('Windows retries cleanup until a temporary file handle closes', windows, t 
   assert.deepEqual(r.backups, []);
   assert.equal(readFileSync(join(r.dest, binary), 'utf8'), 'v2');
 });
+
+const shell = process.platform === 'win32' ? 'powershell.exe' : 'pwsh';
+const noShell = process.platform !== 'win32' && spawnSync(shell, ['-Version']).error?.code === 'ENOENT';
+const probe = readFileSync(new URL('../../apps/desktop/tests/update-windows.mjs', import.meta.url), 'utf8');
+const restart = probe.slice(probe.indexOf('    if ($env:OD_ACTION'), probe.indexOf('`], { env:'));
+for (const [scenario, running] of [['installed', true], ['missing', false], ['other directory', false]]) {
+  test(`Windows restart check with an unreadable process and app ${scenario}`, { skip: noShell }, () => {
+    const result = spawnSync(shell, ['-NoProfile', '-NonInteractive', '-Command', String.raw`
+      $ErrorActionPreference = 'Stop'
+      $env:OD_ACTION = 'verify'
+      $env:OD_INSTALLED = 'C:/Programs/OpenDesign Next Test.exe'
+      function Get-Process($Name, $ErrorAction) {
+        if ($Name -cne 'OpenDesign Next Test') { throw 'Expected a process name filter' }
+        $protected = [pscustomobject]@{}
+        $protected | Add-Member ScriptProperty Path { throw 'Access denied' }
+        $protected
+        if ('${scenario}' -eq 'installed') { [pscustomobject]@{ Path = $env:OD_INSTALLED } }
+        if ('${scenario}' -eq 'other directory') { [pscustomobject]@{ Path = 'C:/Other/OpenDesign Next Test.exe' } }
+      }
+      ${restart}
+    `], { encoding: 'utf8', timeout: 15000 });
+    assert.ifError(result.error);
+    assert.equal(result.status, running ? 0 : 1, result.stderr);
+    if (!running) assert.match(result.stderr, /No restarted application/);
+  });
+}
