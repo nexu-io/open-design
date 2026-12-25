@@ -1,0 +1,569 @@
+{
+  "apps/desktop/src/account-effects.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "apps/desktop/src/account-windows.ts": {
+    "od/no-cjk-literal": {
+      "count": 4
+    }
+  },
+  "apps/desktop/src/agent-cli.ts": {
+    "od/no-process-env": {
+      "count": 6
+    },
+    "od/no-swallowed-catch": {
+      "count": 5
+    }
+  },
+  "apps/desktop/src/agent-config.ts": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "apps/desktop/src/agent-connect.ts": {
+    "od/no-cjk-literal": {
+      "count": 20
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "apps/desktop/src/agent-recovery.ts": {
+    "od/no-cjk-literal": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 4
+    }
+  },
+  "apps/desktop/src/close.ts": {
+    "od/no-cjk-literal": {
+      "count": 3
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "apps/desktop/src/context-menu.ts": {
+    "od/no-cjk-literal": {
+      "count": 14
+    }
+  },
+  "apps/desktop/src/deep-links.ts": {
+    "od/no-cjk-literal": {
+      "count": 5
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "apps/desktop/src/demo.ts": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "apps/desktop/src/desktop-menu.ts": {
+    "od/no-cjk-literal": {
+      "count": 45
+    }
+  },
+  "apps/desktop/src/download-feedback.ts": {
+    "od/no-cjk-literal": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 5
+    }
+  },
+  "apps/desktop/src/downloads.ts": {
+    "od/no-cjk-literal": {
+      "count": 11
+    }
+  },
+  "apps/desktop/src/electron.ts": {
+    "od/no-cjk-literal": {
+      "count": 5
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "apps/desktop/src/external-link.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "apps/desktop/src/login-action.ts": {
+    "od/no-cjk-literal": {
+      "count": 7
+    }
+  },
+  "apps/desktop/src/login-item.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "apps/desktop/src/login-window.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-cjk-literal": {
+      "count": 4
+    },
+    "od/no-error-message-match": {
+      "count": 1
+    }
+  },
+  "apps/desktop/src/login.ts": {
+    "od/no-cjk-literal": {
+      "count": 2
+    }
+  },
+  "apps/desktop/src/menu-navigation.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "apps/desktop/src/preferences.ts": {
+    "od/no-cjk-literal": {
+      "count": 13
+    },
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "apps/desktop/src/quit.ts": {
+    "od/no-cjk-literal": {
+      "count": 6
+    },
+    "od/no-swallowed-catch": {
+      "count": 5
+    }
+  },
+  "apps/desktop/src/studio.ts": {
+    "od/no-cjk-literal": {
+      "count": 8
+    },
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "apps/desktop/src/support-menu.ts": {
+    "od/no-cjk-literal": {
+      "count": 17
+    }
+  },
+  "apps/desktop/src/unsent.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "apps/desktop/src/updater.ts": {
+    "od/no-cjk-literal": {
+      "count": 12
+    },
+    "od/no-swallowed-catch": {
+      "count": 4
+    }
+  },
+  "apps/desktop/src/window-chrome.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "apps/desktop/src/window-state.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "apps/desktop/tests/account-restart.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "apps/desktop/tests/account-switch-smoke.mjs": {
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "apps/desktop/tests/agent-intent-smoke.mjs": {
+    "od/no-process-env": {
+      "count": 5
+    }
+  },
+  "apps/desktop/tests/agent-quit-smoke.mjs": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "apps/desktop/tests/binding-recovery.real.test.ts": {
+    "od/no-raw-fetch": {
+      "count": 1
+    }
+  },
+  "apps/desktop/tests/clipboard-smoke.mjs": {
+    "od/no-cjk-literal": {
+      "count": 2
+    },
+    "od/no-process-env": {
+      "count": 3
+    }
+  },
+  "apps/desktop/tests/close-consent.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "apps/desktop/tests/close-smoke.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "apps/desktop/tests/context-menu-smoke.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "apps/desktop/tests/download-feedback-smoke.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "apps/desktop/tests/draft-restart.mjs": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "apps/desktop/tests/electron-smoke.mjs": {
+    "od/no-process-env": {
+      "count": 3
+    }
+  },
+  "apps/desktop/tests/local-agents-smoke.mjs": {
+    "od/no-process-env": {
+      "count": 5
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "apps/desktop/tests/local-agents.test.ts": {
+    "od/no-process-env": {
+      "count": 3
+    }
+  },
+  "apps/desktop/tests/menu-smoke.mjs": {
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "apps/desktop/tests/offline-label-smoke.mjs": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "apps/desktop/tests/payment-smoke.mjs": {
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "apps/desktop/tests/preferences-smoke.mjs": {
+    "od/no-cjk-literal": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "apps/desktop/tests/quit-flush-smoke.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "apps/desktop/tests/quit-smoke.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "apps/desktop/tests/support-smoke.mjs": {
+    "od/no-error-message-match": {
+      "count": 2
+    },
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "apps/desktop/tests/unsent-smoke.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "apps/desktop/tests/update-mac.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "apps/desktop/tests/update-restart.mjs": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "apps/desktop/tests/update-smoke.mjs": {
+    "od/no-cjk-literal": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "apps/desktop/tests/window-state-smoke.mjs": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "packages/bridge-contract/src/errors.ts": {
+    "od/no-cjk-literal": {
+      "count": 10
+    }
+  },
+  "packages/bridge-contract/src/manifest.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "typescript/prefer-as-const": {
+      "count": 1
+    }
+  },
+  "packages/desktop-adapters/src/legacy/offline.ts": {
+    "od/no-cjk-literal": {
+      "count": 23
+    },
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "packages/desktop-adapters/src/os-security/handle-guard.ts": {
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "packages/desktop-adapters/src/os-security/protocol-guard.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "packages/desktop-adapters/src/storage/legacy-catalog.ts": {
+    "od/no-cjk-literal": {
+      "count": 1
+    },
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "packages/desktop-adapters/src/storage/sqlite-store.ts": {
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 5
+    }
+  },
+  "packages/desktop-adapters/src/telemetry/diagnostics.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "packages/desktop-adapters/src/updater/feed.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "packages/desktop-adapters/src/updater/mac.ts": {
+    "od/no-process-env": {
+      "count": 3
+    },
+    "od/no-swallowed-catch": {
+      "count": 4
+    },
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "packages/desktop-adapters/src/updater/windows.ts": {
+    "od/no-process-env": {
+      "count": 11
+    }
+  },
+  "packages/desktop-adapters/tests/legacy-offline.real.test.ts": {
+    "od/no-error-message-match": {
+      "count": 4
+    },
+    "od/no-process-env": {
+      "count": 8
+    }
+  },
+  "packages/desktop-adapters/tests/rehearsal/local-update.ts": {
+    "od/no-swallowed-catch": {
+      "count": 6
+    }
+  },
+  "packages/desktop-core/src/dst/trace-runner.ts": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "packages/desktop-core/src/policy/evaluate-policy.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "packages/desktop-core/src/reducer/quit.ts": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "packages/desktop-core/src/scope/disposable-scope.ts": {
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "packages/desktop-core/tests/desktop-core.test.ts": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "packaging/internal/build.mjs": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "packaging/internal/internal.mjs": {
+    "od/no-cjk-literal": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "packaging/internal/output.mjs": {
+    "od/no-cjk-literal": {
+      "count": 2
+    }
+  },
+  "packaging/internal/review.test.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "packaging/internal/smoke.mjs": {
+    "od/no-process-env": {
+      "count": 7
+    }
+  },
+  "packaging/internal/windows-upgrade.test.mjs": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "packaging/rehearsal/environment.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "packaging/rehearsal/label.mjs": {
+    "od/no-cjk-literal": {
+      "count": 2
+    }
+  },
+  "packaging/rehearsal/mac.mjs": {
+    "od/no-process-env": {
+      "count": 20
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "packaging/rehearsal/nsis-smoke.mjs": {
+    "od/no-cjk-literal": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 8
+    }
+  },
+  "packaging/rehearsal/signing.test.mjs": {
+    "od/no-process-env": {
+      "count": 3
+    }
+  },
+  "packaging/rehearsal/windows.mjs": {
+    "od/no-process-env": {
+      "count": 13
+    }
+  },
+  "packaging/release/beta.mjs": {
+    "od/no-process-env": {
+      "count": 26
+    }
+  },
+  "packaging/release/beta.test.mjs": {
+    "od/no-process-env": {
+      "count": 3
+    }
+  },
+  "packaging/release/update-feed.mjs": {
+    "unicorn/prefer-string-starts-ends-with": {
+      "count": 1
+    }
+  },
+  "scripts/check-legacy-handoff-parity.test.ts": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "scripts/check-legacy-handoff-parity.ts": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "scripts/guard.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  }
+}

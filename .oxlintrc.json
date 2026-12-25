@@ -1,0 +1,3 @@
+{
+  "extends": ["./node_modules/@opendesignai/harness/presets/base.json"]
+}

@@ -1,0 +1,66 @@
+name: Harness advice
+
+on:
+  pull_request:
+    branches: [next]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harness-advice-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  advice:
+    name: od-harness (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        timeout-minutes: 1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        timeout-minutes: 1
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install locked tools
+        timeout-minutes: 3
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Compare with the PR base
+        timeout-minutes: 2
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          pnpm exec od-harness verify --ci --base "$BASE_SHA" --advisory \
+            --baseline-slack error --result-file "$RUNNER_TEMP/harness.json" > /dev/null
+          node --input-type=module <<'JS' >> "$GITHUB_STEP_SUMMARY"
+          import { readFileSync } from 'node:fs';
+          const report = JSON.parse(readFileSync(process.env.RUNNER_TEMP + '/harness.json', 'utf8'));
+          if (report.version !== 1 || !['clean', 'findings'].includes(report.verdict)) {
+            throw new Error('Missing or invalid harness verdict');
+          }
+          if (report.verdict === 'clean') {
+            console.log('### 没有新增问题 · No new findings');
+          } else {
+            console.log('### 有新增问题 · Advisory only');
+            console.log('    File:line  Rule');
+            const safe = value => String(value).replace(/[\x00-\x1f]/g, ' ').slice(0, 400);
+            const rows = report.checks.flatMap(check => check.diagnostics.map(d =>
+              '    ' + safe(d.file || '(repository)') + ':' + d.line + '  ' +
+              safe(d.rule || d.kind || check.id)));
+            for (const row of rows.slice(0, 1000)) console.log(row);
+            if (rows.length > 1000) console.log('Showing 1000 of ' + rows.length + '. See annotations.');
+          }
+          JS
+      - name: Report unavailable verification
+        if: failure()
+        run: |
+          echo '### 没跑成 · Verification unavailable' >> "$GITHUB_STEP_SUMMARY"
+          echo 'See the failed setup, installation or verification step. No clean verdict was established.' >> "$GITHUB_STEP_SUMMARY"
+          exit 1

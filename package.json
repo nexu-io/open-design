@@ -14,12 +14,18 @@
     "test": "pnpm run build && node --test packages/bridge-contract/tests/*.test.ts packages/desktop-core/tests/*.test.ts packages/desktop-adapters/tests/*.test.ts apps/desktop/tests/*.test.ts scripts/*.test.ts",
     "guard": "node scripts/guard.ts",
     "check:legacy-parity": "node scripts/check-legacy-handoff-parity.ts --fetch-branch main --peer-ref origin/main --allow-main-bootstrap-source-verify",
-    "dev:demo": "pnpm run build && OD_DEMO_MODE=1 node apps/desktop/dist/demo.js"
+    "dev:demo": "pnpm run build && OD_DEMO_MODE=1 node apps/desktop/dist/demo.js",
+    "verify": "od-harness verify",
+    "lint": "oxlint --deny-warnings"
   },
   "devDependencies": {
     "@open-design/bridge-contract": "workspace:*",
-    "zod": "4.6.7",
+    "@opendesignai/harness": "0.9.1-alpha.1",
     "@types/node": "26.6.12",
-    "typescript": "7.1.2"
+    "jscpd": "5.4.3",
+    "knip": "6.50.0",
+    "oxlint": "1.96.0",
+    "typescript": "7.1.2",
+    "zod": "4.6.7"
   }
 }
