@@ -1,0 +1,388 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { createCanonicalError, defineCapability, JobReportSchema, type JobReport } from "@open-design/bridge-contract";
+import {
+  consumeAuthorizedCall,
+  type AuthorizedCall,
+  type PolicyAdmissionInput,
+  type RawInvocationEnvelope,
+} from "@open-design/desktop-core";
+import { CapabilityDenied, CapabilityIpcTransport, type InvokeResponse } from "./ipc-transport.js";
+
+interface Identity {
+  accountId: string;
+  workspaceId: string;
+  hydrationId: number;
+  partition: string;
+}
+interface View extends Identity {
+  phase: RawInvocationEnvelope["sessionPhase"];
+  mainFrame: object;
+  sender: object;
+  url: string;
+  studio: boolean;
+  safeMode: boolean;
+  quitting: boolean;
+  isolated: boolean;
+}
+interface ResponseEvidence {
+  requestId: string;
+  sender: object;
+  frame: object;
+  partition: string;
+  url: string;
+  status: number;
+  mainDocument: boolean;
+  fromCache: boolean;
+  serviceWorkerControlled: boolean;
+  trustedNetwork: boolean;
+  headers: readonly [string, string][];
+}
+interface ReportWindow {
+  view(): View | null;
+  focused(): boolean;
+  focusOriginal(): void;
+  progress(samples: readonly (number | undefined)[]): void;
+  notify(title: string, click: () => void): () => void;
+  onInvalidate(clear: () => void): () => void;
+}
+interface Host {
+  policy(): PolicyAdmissionInput | null;
+  now(): number;
+  enabled(): boolean;
+  chinese(): boolean;
+  // Only a trusted host-side snapshot can corroborate a terminal report.
+  confirmed(identity: Identity, report: JobReport): boolean;
+}
+interface DocumentPort {
+  readonly generation: string;
+  invoke(sender: object, frame: object, generation: string, input: unknown): Promise<InvokeResponse>;
+}
+interface WindowRegistration {
+  begin(requestId: string): (response: ResponseEvidence) => DocumentPort | null;
+  dispose(): void;
+}
+interface Entry {
+  seq: number;
+  terminal: boolean;
+  sample?: Sample | undefined;
+  times: number[];
+  owners: Set<object>;
+}
+interface Sample {
+  expires: number;
+  progress: number | undefined;
+}
+
+function eligible(view: View | null): view is View {
+  return (
+    !!view &&
+    view.studio === true &&
+    view.isolated === true &&
+    view.phase === "Active" &&
+    view.safeMode === false &&
+    view.quitting === false &&
+    !!view.accountId &&
+    !!view.workspaceId &&
+    !!view.partition &&
+    Number.isSafeInteger(view.hydrationId)
+  );
+}
+function snapshot(win: ReportWindow): View | null {
+  const view = win.view();
+  return view ? { ...view } : null;
+}
+function matches(a: View, b: View): boolean {
+  return (
+    a.sender === b.sender &&
+    a.partition === b.partition &&
+    a.accountId === b.accountId &&
+    a.workspaceId === b.workspaceId &&
+    a.hydrationId === b.hydrationId
+  );
+}
+function proven(r: ResponseEvidence, view: View, requestId: string): boolean {
+  const values = (name: string) => r.headers.filter(([key]) => key.toLowerCase() === name);
+  const marker = values("x-od-desktop-privilege"),
+    type = values("content-type");
+  return (
+    !!requestId &&
+    requestId === r.requestId &&
+    r.sender === view.sender &&
+    r.frame === view.mainFrame &&
+    r.partition === view.partition &&
+    r.url === view.url &&
+    r.status === 200 &&
+    r.mainDocument === true &&
+    r.fromCache === false &&
+    r.serviceWorkerControlled === false &&
+    r.trustedNetwork === true &&
+    marker.length === 1 &&
+    marker[0]?.[1] === "studio-v1" &&
+    type.length === 1 &&
+    type[0]?.[1].split(";")[0]?.trim().toLowerCase() === "text/html"
+  );
+}
+function forbidden(): InvokeResponse {
+  return { ok: false, error: createCanonicalError("FORBIDDEN", "inc_" + randomUUID().replaceAll("-", "")) };
+}
+
+// One instance per application. Only host code can register a Studio window.
+// Navigation (including in-page), account switch start, crash and close all
+// invalidate the port. A subsequent commit requires fresh network evidence.
+export class JobReports {
+  private readonly host: Host;
+  private readonly records = new Map<string, Entry>();
+  private readonly windows = new Map<ReportWindow, () => void>();
+  private readonly redraw = new Set<(key: string) => void>();
+  private budget: number[] = [];
+
+  constructor(host: Host) {
+    this.host = host;
+  }
+
+  revoke(): void {
+    for (const clear of this.windows.values()) clear();
+  }
+
+  register(win: ReportWindow): WindowRegistration {
+    if (this.windows.has(win)) throw Error("Duplicate Studio window");
+    const host = this.host;
+    let epoch = 0,
+      disposed = false;
+    let drop: (() => void) | undefined;
+    const last = new Map<string, number>();
+    const clear = (): void => {
+      epoch++;
+      const cleanup = drop;
+      drop = undefined;
+      cleanup?.();
+    };
+    this.windows.set(win, clear);
+    const off = win.onInvalidate(clear);
+    return {
+      dispose: () => {
+        if (disposed) return;
+        disposed = true;
+        clear();
+        off();
+        this.windows.delete(win);
+      },
+      begin: (requestId) => {
+        clear();
+        const ticket = epoch,
+          initial = snapshot(win),
+          initialPolicy = host.policy()?.effectivePolicyDigest;
+        let consumed = false;
+        return (response) => {
+          if (consumed || disposed || ticket !== epoch) return null;
+          consumed = true;
+          const view = snapshot(win),
+            policy = host.policy();
+          if (
+            ticket !== epoch ||
+            !eligible(initial) ||
+            !eligible(view) ||
+            !matches(initial, view) ||
+            !proven(response, view, requestId) ||
+            policy?.source !== "verified-envelopes" ||
+            policy.effectivePolicyDigest !== initialPolicy ||
+            !policy.reportDocuments?.includes(view.url)
+          )
+            return null;
+          const url = URL.parse(view.url);
+          if (!url || view.url !== url.origin + url.pathname) return null;
+          const generation = randomUUID(),
+            digest = policy.effectivePolicyDigest;
+          const owner = {},
+            keys = new Set<string>(),
+            samples = new Map<string, Sample>();
+          const seenActive = new Set<string>();
+          const notices = new Set<() => void>();
+          const identity: Identity = {
+            accountId: view.accountId,
+            workspaceId: view.workspaceId,
+            hydrationId: view.hydrationId,
+            partition: view.partition,
+          };
+          const valid = (): boolean => {
+            if (ticket !== epoch || disposed) return false;
+            const live = win.view(),
+              current = host.policy();
+            if (
+              ticket === epoch &&
+              eligible(live) &&
+              matches(view, live) &&
+              live.url === view.url &&
+              live.mainFrame === view.mainFrame &&
+              current?.source === "verified-envelopes" &&
+              current.effectivePolicyDigest === digest &&
+              current.reportDocuments?.includes(view.url)
+            )
+              return true;
+            if (ticket === epoch) clear();
+            return false;
+          };
+          let timer: NodeJS.Timeout | undefined;
+          const draw = (): void => {
+            if (!valid()) return;
+            clearTimeout(timer);
+            const now = host.now();
+            let next = Infinity;
+            for (const [key, sample] of samples) {
+              if (sample.expires <= now || this.records.get(key)?.terminal) samples.delete(key);
+              else next = Math.min(next, sample.expires);
+            }
+            if (samples.size) timer = setTimeout(draw, next - now);
+            win.progress(Array.from(samples.values(), (s) => s.progress));
+          };
+          const refresh = (key: string): void => {
+            if (!keys.has(key)) return;
+            const sample = this.records.get(key)?.sample;
+            if (!sample) samples.delete(key);
+            else if (samples.has(key)) samples.set(key, sample);
+            draw();
+          };
+          this.redraw.add(refresh);
+          drop = () => {
+            clearTimeout(timer);
+            this.redraw.delete(refresh);
+            for (const key of keys) {
+              const record = this.records.get(key);
+              record?.owners.delete(owner);
+              if (!record?.owners.size) this.records.delete(key);
+            }
+            keys.clear();
+            samples.clear();
+            seenActive.clear();
+            for (const close of notices) {
+              try {
+                close();
+              } catch {
+                /* Already dismissed. */
+              }
+            }
+            notices.clear();
+            win.progress([]);
+          };
+          const notify = (input: JobReport): void => {
+            const now = host.now();
+            this.budget = this.budget.filter((t) => t > now - 60_000);
+            if (
+              this.budget.length >= 3 ||
+              now - (last.get(input.state) ?? -Infinity) < 5000 ||
+              !host.enabled() ||
+              win.focused() ||
+              host.confirmed(identity, input) !== true
+            )
+              return;
+            const success = input.state === "SUCCEEDED";
+            const title = host.chinese()
+              ? success
+                ? "任务已完成"
+                : "任务失败"
+              : success
+                ? "Task complete"
+                : "Task failed";
+            if (!valid() || !host.enabled() || win.focused()) return;
+            this.budget.push(now);
+            last.set(input.state, now);
+            const oldest = notices.values().next().value;
+            if (oldest && notices.size >= 3) {
+              notices.delete(oldest);
+              oldest();
+            }
+            const close: () => void = win.notify(title, () => {
+              if (!notices.delete(close) || !valid() || !host.enabled()) return;
+              win.focusOriginal();
+            });
+            notices.add(close);
+          };
+          const accept = (input: JobReport): void => {
+            if (!valid()) throw new CapabilityDenied("FORBIDDEN");
+            const key = JSON.stringify([view.accountId, view.workspaceId, input.jobId]);
+            const now = host.now();
+            const entry: Entry = this.records.get(key) ?? {
+              seq: -1,
+              terminal: false,
+              times: [],
+              owners: new Set<object>(),
+            };
+            if (!keys.has(key) && keys.size >= 512) throw new CapabilityDenied("QUOTA_EXCEEDED");
+            if (entry.terminal || input.seq <= entry.seq) return;
+            const terminal = ["SUCCEEDED", "FAILED", "CANCELLED"].includes(input.state);
+            const active = !terminal && input.state !== "INTERRUPTED_RETRYABLE";
+            entry.times = entry.times.filter((t) => t > now - 1000);
+            if (!terminal && entry.times.length >= 2) throw new CapabilityDenied("QUOTA_EXCEEDED");
+            if (active && !samples.has(key) && samples.size >= 16) {
+              draw();
+              if (!valid()) throw new CapabilityDenied("FORBIDDEN");
+              if (samples.size >= 16) throw new CapabilityDenied("QUOTA_EXCEEDED");
+            }
+            entry.times.push(now);
+            entry.seq = input.seq;
+            entry.terminal = terminal;
+            entry.owners.add(owner);
+            keys.add(key);
+            this.records.set(key, entry);
+            if (active) {
+              seenActive.add(key);
+              entry.sample = { expires: now + 90_000, progress: input.progress };
+              samples.set(key, entry.sample);
+            } else entry.sample = undefined;
+            for (const refresh of this.redraw) refresh(key);
+            if (terminal && seenActive.has(key) && input.state !== "CANCELLED" && valid()) {
+              try {
+                notify(input);
+              } catch {
+                /* Missing proof or OS support is silent. */
+              }
+            }
+          };
+          const transport = new CapabilityIpcTransport();
+          transport.register(
+            defineCapability<JobReport, null, AuthorizedCall<JobReport>>(
+              {
+                name: "jobs.v1.report",
+                allowedRoles: ["studio-main"],
+                rateLimitClass: "standard",
+                inputSchema: JobReportSchema,
+                outputSchema: z.null(),
+                async handle(call) {
+                  accept(call.input);
+                  return null;
+                },
+              },
+              consumeAuthorizedCall,
+            ),
+          );
+          return {
+            generation,
+            async invoke(sender, frame, token, rawInput) {
+              if (!valid() || token !== generation || sender !== view.sender || frame !== view.mainFrame)
+                return forbidden();
+              return transport.dispatch(
+                "jobs.v1.report",
+                {
+                  caller: { kind: "web-frame", viewRole: "studio-main", frameToken: generation, docGeneration: ticket },
+                  origin: url.origin,
+                  pathname: url.pathname,
+                  edgePrivilegeHeader: "studio-v1",
+                  accountId: view.accountId,
+                  workspaceId: view.workspaceId,
+                  isPrivilegedView: true,
+                  isMainFrame: true,
+                  safeMode: false,
+                  sessionPhase: "Active",
+                  rawInput,
+                  monotonicNowMs: host.now(),
+                },
+                policy,
+              );
+            },
+          };
+        };
+      },
+    };
+  }
+}

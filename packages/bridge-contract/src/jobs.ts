@@ -67,3 +67,12 @@ export const JobChangedEventSchema: z.ZodType<JobChangedEvent> = z.strictObject(
   jobId: identifier,
   seq: z.number().int().nonnegative(),
 });
+
+export type JobReport = Readonly<Pick<JobRecord, "jobId" | "state" | "seq" | "progress">>;
+
+export const JobReportSchema: z.ZodType<JobReport> = z.strictObject({
+  jobId: identifier,
+  state: z.enum(JOB_STATES).exclude(["NEEDS_RESOLUTION"]),
+  seq: z.int().nonnegative(),
+  progress: z.number().min(0).max(1).optional(),
+}).refine(report => report.state !== "SUCCEEDED" || report.progress === undefined || report.progress === 1);

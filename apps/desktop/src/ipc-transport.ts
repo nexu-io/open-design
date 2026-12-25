@@ -29,6 +29,11 @@ export type InvokeResponse<TOut extends JsonControlValue = JsonControlValue> =
   | { readonly ok: true; readonly data: TOut }
   | { readonly ok: false; readonly error: CanonicalError };
 
+export class CapabilityDenied extends Error {
+  readonly code: "FORBIDDEN" | "QUOTA_EXCEEDED";
+  constructor(code: "FORBIDDEN" | "QUOTA_EXCEEDED") { super(code); this.code = code; }
+}
+
 export class CapabilityIpcTransport {
   private readonly capabilities = new Map<
     string,
@@ -87,7 +92,7 @@ export class CapabilityIpcTransport {
       }
       let auth;
       try {
-        if (!boundedInput(envelope.rawInput)) {
+        if (capabilityName !== "jobs.v1.report" && !boundedInput(envelope.rawInput)) {
           return { ok: false, error: createCanonicalError("INVALID_INPUT", incidentId) };
         }
         auth = authorizeCapabilityCall(cap, envelope, policy, this.rateLimiter, incidentId);
@@ -101,8 +106,9 @@ export class CapabilityIpcTransport {
         const rawOut = await cap.handle(auth.call);
         const closedOut = cap.outputSchema.parse(rawOut);
         return { ok: true, data: closedOut };
-      } catch {
-        return { ok: false, error: createCanonicalError("INTERNAL_ERROR", incidentId) };
+      } catch (error) {
+        const code = error instanceof CapabilityDenied ? error.code : "INTERNAL_ERROR";
+        return { ok: false, error: createCanonicalError(code, incidentId) };
       }
     }, envelope.monotonicNowMs);
   }
