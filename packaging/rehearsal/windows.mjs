@@ -79,11 +79,20 @@ export function prepare(root, compiler, run = spawnSync, { fixture = false } = {
     : JSON.parse(readFileSync(metadata, 'utf8'));
   if (pkg.name !== packageName || pkg.productName !== internalName ||
       !/^\d+\.\d+\.\d+-(alpha|beta)\.\d+$/.test(pkg.version)) throw Error('Unexpected package identity');
+  const { windowsPublisher: publisher } = JSON.parse(readFileSync(join(import.meta.dirname, 'public.json')));
+  if (!fixture) {
+    if (!publisher?.trim() || publisher !== publisher.trim() || /[\r\n*?]|^CN=/i.test(publisher))
+      throw Error('Invalid Windows publisher');
+    const distribution = join(payload, 'resources/app/distributions/opendesign.json');
+    const manifest = JSON.parse(readFileSync(distribution));
+    manifest.signing.winPublisher = publisher;
+    writeFileSync(distribution, JSON.stringify(manifest));
+  }
   writeFileSync(join(root, 'identity.json'), JSON.stringify({
     internalName, appId, packageName, version: pkg.version, display: displayName + ' Beta',
-    files, offset, receipt, fixture,
+    files, offset, receipt, fixture, publisher,
   }));
-  for (const file of ['beta.nsi', 'setup-files.ps1', 'registration.ps1', 'link.cs'])
+  for (const file of ['beta.nsi', 'setup-files.ps1', 'transaction.ps1', 'registration.ps1', 'link.cs'])
     copyFileSync(join(import.meta.dirname, file), join(root, file));
   function checked(tool, args) {
     if (run(tool, args, { cwd: root, stdio: 'inherit', timeout: 300000 }).status !== 0)
