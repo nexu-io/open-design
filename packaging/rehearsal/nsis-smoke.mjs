@@ -13,8 +13,9 @@ assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted');
 assert.equal(process.platform, 'win32');
 const root = join(process.env.LOCALAPPDATA, 'Programs', internalName);
 assert.ok(!existsSync(root));
+const runnerTemp = process.env.RUNNER_TEMP;
 function makeFixture(version, executable) {
-  const stage = mkdtempSync(join(process.env.RUNNER_TEMP, 'nsis-smoke-'));
+  const stage = mkdtempSync(join(runnerTemp, 'nsis-smoke-'));
   const payload = join(stage, 'payload');
   mkdirSync(join(payload, 'nested folder'), { recursive: true });
   if (executable) copyFileSync(executable, join(payload, main));
@@ -41,7 +42,7 @@ function runFixture(file, args, options = {}) {
 // The real unsigned installer must never attribute this fixture to a company.
 // Only the separate PowerShell test process supplies simulated certificate
 // results for the signed upgrade path. No installer embeds this substitute.
-const scratch = mkdtempSync(join(process.env.RUNNER_TEMP, 'nsis-version-'));
+const scratch = mkdtempSync(join(runnerTemp, 'nsis-version-'));
 const program = join(scratch, 'client.exe');
 writeFileSync(join(scratch, 'client.cs'),
   'class Client { static void Main() { System.Threading.Thread.Sleep(60000); } }');
@@ -49,7 +50,82 @@ runFixture(join(process.env.SystemRoot, 'Microsoft.NET/Framework64/v4.0.30319/cs
   ['/nologo', '/platform:x64', '/out:' + program, join(scratch, 'client.cs')]);
 const older = makeFixture('1.0.0-beta.1', program);
 const newer = makeFixture('1.0.0-beta.2', program);
+function shortcuts(dir, script) {
+  process.env.FIXTURE = dir;
+  runFixture('pwsh', ['-NoProfile', '-Command', `
+    $ErrorActionPreference = 'Stop'
+    $stage = $env:FIXTURE
+    . ./packaging/rehearsal/registration.ps1
+    function Set-Phase($phase) {}
+    $snapshots = '${scratch.replaceAll("'", "''")}'
+    foreach ($i in 0,1) {
+      $primary = $links[$i]
+      $fallback = Join-Path (Split-Path -Parent $primary) 'OpenDesign (Desktop).lnk'
+      $snapshot = Join-Path $snapshots "$i.bin"
+      ${script}
+    }
+  `]);
+}
+// Start has our target but another AppID. Desktop has our AppID but another target.
+function occupy(indices) {
+  shortcuts(older, `
+    if ((Test-Path $primary) -or (Test-Path $fallback)) { throw 'Expected clean runner' }
+    if ($i -notin @(${indices.join(',')})) { continue }
+    $foreign = $shell.CreateShortcut($primary)
+    $foreign.TargetPath = if ($i) { Join-Path $snapshots 'client.exe' } else { $exe }
+    $foreign.Save()
+    $otherId = if ($i) { $id } else { 'example.foreign' }
+    [void][BetaLink]::AppId($primary, $otherId)
+    [IO.File]::Copy($primary, $snapshot)
+  `);
+}
+function checkCollision(dir, removed = false) {
+  shortcuts(dir, `
+    if (Test-Path $snapshot) {
+      if ((Get-FileHash -LiteralPath $primary).Hash -ne (Get-FileHash -LiteralPath $snapshot).Hash) {
+        throw 'Foreign shortcut changed'
+      }
+    } elseif (Test-Path $primary) { throw 'Unexpected primary shortcut' }
+    ${removed ? `
+      if ((Test-Path $fallback) -or (Get-OwnedLinks $primary)) { throw 'Orphan shortcut' }
+      if (Test-Path $snapshot) {
+        [IO.File]::Delete($primary)
+        [IO.File]::Delete($snapshot)
+      }
+    ` : `
+      if (!(Test-BetaLink $fallback) -or @(Get-OwnedLinks $primary).Count -ne 1) { throw 'Wrong fallback' }
+    `}
+  `);
+}
+function removeFixture(dir) {
+  const remove = join(scratch, 'remove.exe');
+  copyFileSync(join(root, uninstall), remove);
+  runFixture(remove, ['/S', '_?=' + root], { windowsVerbatimArguments: true });
+  assert.ok(!existsSync(root));
+  checkCollision(dir, true);
+}
+function interruptInstall(dir, phase) {
+  process.env.OD_FIXTURE_STOP = phase;
+  assert.throws(() => execFileSync(join(dir, setup), ['/S'], { timeout: 60000 }), { status: 23 });
+  delete process.env.OD_FIXTURE_STOP;
+}
+for (const indices of [[0], [0, 1]]) {
+  occupy(indices);
+  runFixture(join(older, setup), ['/S']);
+  checkCollision(older);
+  removeFixture(older);
+}
+// Only the desktop is occupied. Resume after creating the Start fallback.
+occupy([1]);
+interruptInstall(older, 'shortcut');
 runFixture(join(older, setup), ['/S']);
+checkCollision(older);
+shortcuts(older, `
+  [IO.File]::Delete($fallback)
+  Repair-Links
+  Confirm-Registration
+`);
+checkCollision(older);
 const fixturePublisher = 'Unsigned CI fixture';
 for (const dir of [older, newer]) {
   const file = join(dir, 'identity.json');
@@ -98,23 +174,21 @@ try {
   }
 }
 assert.deepEqual(inventory(root), JSON.parse(readFileSync(join(older, 'files.json'))));
+// Keep the desktop fallback. Upgrade must restore its peer even though Start is free.
+shortcuts(older, 'if (!$i) { [IO.File]::Delete($fallback) }');
 installVersion(newer, 0);
+checkCollision(newer);
 installVersion(older, 12);
 assert.deepEqual(inventory(root), JSON.parse(readFileSync(join(newer, 'files.json'))));
 checkPublisher(true);
-const remove = join(scratch, 'remove.exe');
-copyFileSync(join(root, uninstall), remove);
-runFixture(remove, ['/S', '_?=' + root], { windowsVerbatimArguments: true });
-assert.ok(!existsSync(root));
+removeFixture(newer);
 
 let stage = makeFixture('1.0.0-beta.17');
 // Interrupt the same transaction at each durable boundary. Every retry must
 // resume a verified tree, including partial links and a partially written key.
 for (const phase of ['extracting', 'prepared', 'promoted', 'shortcut', 'registration', 'verified']) {
-  process.env.OD_FIXTURE_STOP = phase;
-  assert.throws(() => execFileSync(join(stage, setup), ['/S'], { timeout: 60000 }), { status: 23 });
+  interruptInstall(stage, phase);
 }
-delete process.env.OD_FIXTURE_STOP;
 runFixture(join(stage, setup), ['/S']);
 assert.deepEqual(inventory(root), JSON.parse(readFileSync(join(stage, 'files.json'))));
 process.env.FIXTURE = stage;
@@ -130,6 +204,9 @@ function checkInstalled() {
     { stdio: 'pipe', timeout: 30000 });
 }
 checkInstalled();
+shortcuts(stage, `
+  if (!(Test-BetaLink $primary) -or (Test-Path $fallback)) { throw 'Expected primary shortcut' }
+`);
 writeFileSync(join(root, 'empty'), 'changed');
 assert.throws(checkInstalled);
 writeFileSync(join(root, 'empty'), '');
@@ -188,14 +265,15 @@ execFileSync('pwsh', ['-NoProfile', '-Command', `
   $shortcut.TargetPath = $copy
   $shortcut.Save()
   Repair-Links
-  if (!(Test-BetaLink $links[1]) -or $shell.CreateShortcut($links[0]).TargetPath -ne $copy) {
+  Confirm-Registration
+  if ((Test-Path $links[1]) -or $shell.CreateShortcut($links[0]).TargetPath -ne $copy) {
     throw 'Missing or redirected shortcut recovery failed'
   }
   if (!(Test-Path $runKey)) { New-Item $runKey | Out-Null }
   New-ItemProperty -LiteralPath $runKey -Name $id -Value $copy | Out-Null
   if ((Start-Process $copy -ArgumentList "/S _?=$root" -Wait -PassThru).ExitCode) { throw 'Retry failed' }
   if ([IO.File]::ReadAllText($foreign) -ne 'keep' -or $shell.CreateShortcut($links[0]).TargetPath -ne $copy -or
-      (Get-Item $runKey).GetValue($id) -ne $copy -or (Test-Path $links[1]) -or
+      (Get-Item $runKey).GetValue($id) -ne $copy -or (Get-OwnedLinks $links[0]) -or (Get-OwnedLinks $links[1]) -or
       (Get-Item $key).GetValue('Foreign') -ne 'keep' -or (Get-Item $key).ValueCount -ne 1 -or
       [IO.File]::ReadAllText($changed) -ne 'changed' -or
       (Test-Path $exe) -or (Test-Path $uninstall)) { throw 'Incorrect ownership cleanup' }
