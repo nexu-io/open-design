@@ -3440,6 +3440,19 @@ export function designSystemStaticUrl(
   );
 }
 
+function designSystemShowcaseBase(response: Response, id: string): string {
+  // The packaged protocol follows the redirect internally. Only recover the
+  // root-relative kit URL emitted by this package's static handler.
+  const location = response.headers.get('content-location');
+  const prefix = `/api/design-systems/${encodeURIComponent(id)}/static/previews/`;
+  if (!location?.startsWith(prefix)) return response.url;
+  const url = new URL(location, response.url);
+  return url.pathname.startsWith(prefix)
+    && /^[A-Za-z0-9_-]+\/files\/system\/kit\.html$/.test(url.pathname.slice(prefix.length))
+    ? url.href
+    : response.url;
+}
+
 export async function fetchDesignSystemStaticText(
   designSystemId: string,
   filePath: string,
@@ -3679,20 +3692,49 @@ export async function fetchDesignSystemPreview(
   }
 }
 
+export interface DesignSystemShowcaseDocument {
+  html: string;
+  baseHref: string;
+}
+
+export function designSystemShowcaseUrl(id: string, context?: WorkspaceCollabContext | null): string {
+  return workspaceResourceUrl(`/api/design-systems/${encodeURIComponent(id)}/showcase`, context);
+}
+
+function requestDesignSystemShowcase(
+  id: string,
+  context?: WorkspaceCollabContext | null,
+  options?: Pick<RequestInit, 'method' | 'signal'>,
+): Promise<Response> {
+  return fetch(designSystemShowcaseUrl(id, context), {
+    ...options,
+    headers: { ...(context ? workspaceProjectHeaders(context) : {}), 'x-od-design-system-preview': '1' },
+  });
+}
+
+// od://app follows redirects inside the proxy. Resolve the final URL before
+// navigating a card iframe so it keeps the daemon's CSP and loads the body once.
+export async function fetchDesignSystemShowcaseFrameUrl(
+  id: string,
+  context: WorkspaceCollabContext | null | undefined,
+  signal: AbortSignal,
+): Promise<string | null> {
+  try {
+    const response = await requestDesignSystemShowcase(id, context, { method: 'HEAD', signal });
+    return response.ok ? designSystemShowcaseBase(response, id) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchDesignSystemShowcase(
   id: string,
   workspaceContext?: WorkspaceCollabContext | null,
-): Promise<string | null> {
+): Promise<DesignSystemShowcaseDocument | null> {
   try {
-    const resp = await fetch(
-      workspaceResourceUrl(
-        `/api/design-systems/${encodeURIComponent(id)}/showcase`,
-        workspaceContext,
-      ),
-      workspaceContext ? { headers: workspaceProjectHeaders(workspaceContext) } : undefined,
-    );
+    const resp = await requestDesignSystemShowcase(id, workspaceContext);
     if (!resp.ok) return null;
-    return await resp.text();
+    return { html: await resp.text(), baseHref: designSystemShowcaseBase(resp, id) };
   } catch {
     return null;
   }
