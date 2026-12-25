@@ -96,8 +96,30 @@ export function findModelConfigOption(configOptions: unknown): AcpModelConfigOpt
   return null;
 }
 /**
+ * Flattens ACP `SessionConfigSelectOptions`, which may be either flat
+ * `SessionConfigSelectOption[]` entries or grouped `SessionConfigSelectGroup[]`
+ * entries (`{ group, name, options: [...] }`, as returned by JetBrains Junie CLI).
+ */
+function flattenConfigSelectOptions(values: unknown[]): JsonObject[] {
+  const flattened: JsonObject[] = [];
+  for (const rawEntry of values) {
+    const entry = asObject(rawEntry);
+    if (!entry) continue;
+    if (Array.isArray(entry.options)) {
+      for (const nested of entry.options) {
+        const nestedObj = asObject(nested);
+        if (nestedObj) flattened.push(nestedObj);
+      }
+      continue;
+    }
+    flattened.push(entry);
+  }
+  return flattened;
+}
+/**
  * Extracts and normalises the available models list from an ACP
- * `configOptions` array (preferred) into a `ModelOption[]`. Prepends
+ * `configOptions` array (preferred) into a `ModelOption[]`. Supports both
+ * flat options and grouped `SessionConfigSelectGroup` arrays. Prepends
  * `defaultModelOption` and deduplicates by id. Returns `null` when no model
  * config option is found in `configOptions`.
  *
@@ -113,9 +135,7 @@ export function normalizeModelConfigOptions(
   if (!modelConfig) return null;
   const seen = new Set([defaultModelOption.id]);
   const out = [defaultModelOption];
-  for (const rawValue of modelConfig.values) {
-    const value = asObject(rawValue);
-    if (!value) continue;
+  for (const value of flattenConfigSelectOptions(modelConfig.values)) {
     const id =
       typeof value.value === 'string' && value.value.trim()
         ? value.value.trim()

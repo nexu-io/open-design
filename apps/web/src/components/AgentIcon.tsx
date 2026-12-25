@@ -30,6 +30,7 @@ const ICON_EXT: Record<string, 'svg' | 'png'> = {
   pi: 'svg',
   kiro: 'svg',
   kilo: 'svg',
+  junie: 'svg',
   vibe: 'svg',
   antigravity: 'svg',
   aider: 'png',

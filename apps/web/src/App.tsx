@@ -650,6 +650,7 @@ const CANONICAL_AGENT_ORDER = [
   'pi',
   'kiro',
   'kilo',
+  'junie',
   'vibe',
   'deepseek',
   'aider',
