@@ -28,7 +28,7 @@ const localPage = (message: string): string => "data:text/html;charset=utf-8," +
 
 export async function openAccountWindows(
   root: string, runtime: DesktopShellRuntime,
-  createWindow: (profile: Session, login: () => void, ready: () => boolean) => { win: BrowserWindow; open: () => void },
+  createWindow: (profile: Session, login: (switchAccount?: boolean) => void, ready: () => boolean) => { win: BrowserWindow; open: () => void },
 ): Promise<void> {
   const file = new SafeJsonFile({
     filePath: join(root, "studio-profiles.json"), schema, currentReaderVersion: 1, currentWriterVersion: 1,
@@ -92,18 +92,18 @@ export async function openAccountWindows(
       },
     });
     attachUpdater(win, runtime, quitForUpdate);
-    function login(): void {
+    function login(switchAccount = false): void {
       if (signingIn || !idle() || win.isDestroyed()) return;
       cancelMenuNavigation(win);
       signingIn = new AbortController();
-      fireAndLog(change(signingIn.signal).catch(() => {
+      fireAndLog(change(signingIn.signal, switchAccount).catch(() => {
         if (!win.isDestroyed() && idle()) dialog.showErrorBox(displayName, zh ?
           "无法切换账号。请检查本地存储后重试。" : "Cannot switch accounts. Check local storage and retry.");
       }).finally(() => { signingIn = undefined; }), "sign-in");
     }
 
-    async function change(signal: AbortSignal): Promise<void> {
-      const candidate = await requestLogin(win, zh, signal);
+    async function change(signal: AbortSignal, switchAccount: boolean): Promise<void> {
+      const candidate = await requestLogin(win, zh, signal, switchAccount);
       if (!candidate || signal.aborted || !idle()) return;
       const session = runtime.getState().session;
       if (session.phase === "Active" && session.activeAccountId === candidate.accountId) {

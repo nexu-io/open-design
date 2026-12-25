@@ -8,12 +8,15 @@ for (const mac of [true, false]) {
   it(`builds the ${mac ? "macOS" : "Windows"} menu with guarded navigation and native window actions`, () => {
     const actions = [];
     const options = mac ? "Desktop Options" : "桌面选项";
-    const menu = desktopMenu(mac ? "darwin" : "win32", !mac, () => actions.push("login"),
+    const menu = desktopMenu(mac ? "darwin" : "win32", !mac, other => actions.push(other ? "switch" : "login"),
       action => actions.push(action), [{ label: "Diagnostics" }], [{ label: options }]);
     assert.deepEqual(menu.map(item => item.label), mac
       ? ["OpenDesign", "File", "Edit", "View", "Go", "Window", "Help"]
       : ["文件", "编辑", "显示", "前往", "窗口", "帮助"]);
     const account = menu[0].submenu;
+    account.find(item => item.label === (mac ? "Sign in" : "登录")).click({});
+    account.find(item => item.label === (mac ? "Switch Account…" : "换账号…")).click({});
+    assert.deepEqual(actions.splice(0), ["login", "switch"]);
     assert.ok(account.some(item => item.role === "quit"));
     assert.ok(account.some(item => item.label === options));
     assert.ok(menu.at(-1).submenu.some(item => item.label === "Diagnostics"));

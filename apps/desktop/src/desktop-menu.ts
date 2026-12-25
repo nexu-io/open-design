@@ -4,7 +4,7 @@ import { displayName } from "./next-identity.js";
 export type Action = "new" | "settings" | "back" | "forward" | "reload" | "help";
 
 export function desktopMenu(
-  platform: NodeJS.Platform, zh: boolean, login: () => void, navigate: (action: Action) => void,
+  platform: NodeJS.Platform, zh: boolean, login: (switchAccount?: boolean) => void, navigate: (action: Action) => void,
   support: Item[], preferences: Item[],
 ): Item[] {
   const mac = platform === "darwin";
@@ -32,7 +32,8 @@ export function desktopMenu(
     windowMenu.submenu = [macRole("minimize", "最小化"), macRole("zoom", "缩放"), separator, macRole("front", "前置全部窗口")];
   }
   const account: Item[] = [
-    { label: zh ? "登录" : "Sign in", click: login },
+    { label: zh ? "登录" : "Sign in", click: () => login() },
+    { label: zh ? "换账号…" : "Switch Account…", click: () => login(true) },
     command("settings", zh ? "设置…" : "Settings…", "CmdOrCtrl+,"),
     ...preferences,
   ];
