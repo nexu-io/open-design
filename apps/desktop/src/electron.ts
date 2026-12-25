@@ -11,6 +11,7 @@ import { checkBackups, fireAndLog, locateUpdateBackup, sanitizeProcessArgv } fro
 import { bootstrapDesktopShell, loadDistributionManifest } from "./main.js";
 import { installMenu } from "./menu.js";
 import { attachWindowChrome, windowChromeOptions } from "./window-chrome.js";
+import { attachWindowTheme } from "./window-theme.js";
 import { attachStudio, installStudioPermissions } from "./studio.js";
 import { attachContextMenu, configureSpelling } from "./context-menu.js";
 import { createWindowState } from "./window-state.js";
@@ -64,6 +65,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
       },
     });
     installStudioPermissions(win.webContents);
+    attachWindowTheme(win);
     attachWindowState(win);
     attachWindowChrome(win, process.platform);
     win.webContents.on("render-process-gone", (_, details) => {
