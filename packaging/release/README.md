@@ -166,7 +166,7 @@ gh api --method DELETE "repos/$repo/releases/$stale"
 ### 范围与版本
 
 - 固定地址为 `https://github.com/nexu-io/open-design/releases/download/desktop-next-updates/`。每个文件只允许一次 302 到 `https://release-assets.githubusercontent.com/`。清单上限 16 KiB，包上限 1 GiB。客户端核对 Ed25519 签名、时间、目标、递增版本、长度和 SHA-256，再核对平台签名。清单返回 404 时，手动检查提示「暂无可用更新」。安装包返回 404、离线、清单过期或校验失败时，手动检查提示失败。以上情况均继续使用原版本，自动检查不弹错误。每次打开应用自动检查一次。
-- 真升级测试用 `1.0.0-beta.999`，永不正式发布，只在隔离账号和本地假 GitHub 用。正式下一版为 `1.0.0-beta.2`。测试结束恢复隔离环境快照，不能把 .999 自动降到 .2。禁止同平台同版本换包。Mac 用 Homebrew OpenSSL 和匹配架构的 Node 跑 `PATH="$(brew --prefix openssl@3)/bin:$PATH" node apps/desktop/tests/update-mac.mjs "$OLD_ZIP" 1.0.0-beta.1 "$TEST_ZIP" 1.0.0-beta.999`，仅影响临时目录，验证草稿和旧包恢复。
+- 真升级测试用 `1.0.0-beta.999`，永不正式发布，只在隔离账号和本地假 GitHub 用。每批按获批平台清单分配唯一版本，Windows 未通过时留待后续版本。发布计划和更新清单工具均拒绝演练版。Windows 验收见[隔离升级步骤](../rehearsal/README.md#windows-11-x64-隔离升级验收)。测试结束恢复隔离环境快照，不能把 .999 自动降版。禁止同平台同版本换包。Mac 用 Homebrew OpenSSL 和匹配架构的 Node 跑 `PATH="$(brew --prefix openssl@3)/bin:$PATH" node apps/desktop/tests/update-mac.mjs "$OLD_ZIP" 1.0.0-beta.1 "$TEST_ZIP" 1.0.0-beta.999`，仅影响临时目录，验证草稿和旧包恢复。
 - 复核了 main@9b62052db1 和 next@6689a812a5 的 56 和 4 个工作流。上表之外增加了仅匹配 next-beta-publish 分支的同名工作流。两边都没有 release、create 或匹配本标签的 push。规则 30412919 只禁止更新、删除 desktop-next-v*，本标签创建和删除均未覆盖。保护规则与发布权限须在操作前重新确认。
 - 必须是 prerelease 且 latest=false。旧客户端默认读取上文独立 metadata，main 的 apps/web/src/providers/registry.ts 经 daemon 只取 releases/latest，tools/release/src/metadata/prepare-stable.ts 枚举后排除预发布。仓外下载页若直接列举 releases 仍可看到它，发布前须由官网负责人核对过滤规则。
 
