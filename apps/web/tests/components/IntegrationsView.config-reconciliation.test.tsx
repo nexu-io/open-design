@@ -68,7 +68,8 @@ describe('IntegrationsView config reconciliation', () => {
       <I18nProvider initial="en">
         <IntegrationsView
           config={config}
-          initialTab="connectors"
+          activeTab="connectors"
+          onTabChange={vi.fn()}
           onConfigPersist={onConfigPersist}
           onPersistComposioKey={onPersistComposioKey}
         />
