@@ -13960,6 +13960,7 @@ export async function startServer({
       const decision = decideSafeRunRetry({
         result,
         failure,
+        failureContext: { agentId: run.agentId, message: run.error },
         attemptCount: run.retryAttemptCount ?? 0,
         sideEffects,
       });

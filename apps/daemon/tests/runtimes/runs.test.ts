@@ -7,21 +7,21 @@ import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const platformMocks = vi.hoisted(() => ({
-  listProcessSnapshots: vi.fn(),
+  captureProcessSnapshot: vi.fn(),
   stopProcesses: vi.fn(),
-  actualListProcessSnapshots: null as null | typeof import('@open-design/platform').listProcessSnapshots,
+  actualCaptureProcessSnapshot: null as null | typeof import('@open-design/platform').captureProcessSnapshot,
   actualStopProcesses: null as null | typeof import('@open-design/platform').stopProcesses,
 }));
 
 vi.mock('@open-design/platform', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@open-design/platform')>();
-  platformMocks.actualListProcessSnapshots = actual.listProcessSnapshots;
+  platformMocks.actualCaptureProcessSnapshot = actual.captureProcessSnapshot;
   platformMocks.actualStopProcesses = actual.stopProcesses;
-  platformMocks.listProcessSnapshots.mockImplementation(actual.listProcessSnapshots);
+  platformMocks.captureProcessSnapshot.mockImplementation(actual.captureProcessSnapshot);
   platformMocks.stopProcesses.mockImplementation(actual.stopProcesses);
   return {
     ...actual,
-    listProcessSnapshots: platformMocks.listProcessSnapshots,
+    captureProcessSnapshot: platformMocks.captureProcessSnapshot,
     stopProcesses: platformMocks.stopProcesses,
   };
 });
@@ -29,10 +29,10 @@ vi.mock('@open-design/platform', async (importOriginal) => {
 import { createChatRunService } from '../../src/runtimes/runs.js';
 
 afterEach(() => {
-  platformMocks.listProcessSnapshots.mockReset();
+  platformMocks.captureProcessSnapshot.mockReset();
   platformMocks.stopProcesses.mockReset();
-  platformMocks.listProcessSnapshots.mockImplementation(
-    platformMocks.actualListProcessSnapshots as typeof import('@open-design/platform').listProcessSnapshots,
+  platformMocks.captureProcessSnapshot.mockImplementation(
+    platformMocks.actualCaptureProcessSnapshot as typeof import('@open-design/platform').captureProcessSnapshot,
   );
   platformMocks.stopProcesses.mockImplementation(
     platformMocks.actualStopProcesses as typeof import('@open-design/platform').stopProcesses,
@@ -624,7 +624,7 @@ describe('chat run service shutdown', () => {
     }>>((resolve) => {
       releaseInitialSnapshots = resolve;
     });
-    platformMocks.listProcessSnapshots
+    platformMocks.captureProcessSnapshot
       .mockReturnValueOnce(initialSnapshots)
       .mockResolvedValueOnce([{ pid: childPid, ppid: 1, command: 'agent' }])
       .mockResolvedValueOnce([{ pid: process.pid, ppid: 1, command: 'vitest' }]);
@@ -662,7 +662,7 @@ describe('chat run service shutdown', () => {
   it('reports a daemon signal to a completed child that outlives the grace wait', async () => {
     const childPid = 40_600;
     const child = new FakeChildProcess({ closeOn: 'SIGTERM', pid: childPid });
-    platformMocks.listProcessSnapshots.mockResolvedValue([{ pid: childPid, ppid: 1, command: 'vela' }]);
+    platformMocks.captureProcessSnapshot.mockResolvedValue([{ pid: childPid, ppid: 1, command: 'vela' }]);
     platformMocks.stopProcesses.mockImplementation(async (_pids, options) => {
       options?.onSignal?.(childPid, 'SIGTERM');
       child.exitCode = 1;
@@ -684,7 +684,7 @@ describe('chat run service shutdown', () => {
   it('does not report a daemon signal when the child exits on its own during the grace wait', async () => {
     const childPid = 40_700;
     const child = new FakeChildProcess({ closeOn: 'SIGTERM', pid: childPid });
-    platformMocks.listProcessSnapshots.mockResolvedValue([{ pid: childPid, ppid: 1, command: 'vela' }]);
+    platformMocks.captureProcessSnapshot.mockResolvedValue([{ pid: childPid, ppid: 1, command: 'vela' }]);
     platformMocks.stopProcesses.mockResolvedValue({
       alreadyStopped: true, forcedPids: [], matchedPids: [], remainingPids: [], stoppedPids: [],
     });
@@ -730,7 +730,7 @@ describe('chat run service shutdown', () => {
   it('does not report a daemon signal when the Windows stop path fails to dispatch it', async () => {
     const childPid = 40_800;
     const child = new FakeChildProcess({ closeOn: 'SIGTERM', pid: childPid });
-    platformMocks.listProcessSnapshots.mockResolvedValue([{ pid: childPid, ppid: 1, command: 'vela' }]);
+    platformMocks.captureProcessSnapshot.mockResolvedValue([{ pid: childPid, ppid: 1, command: 'vela' }]);
     platformMocks.stopProcesses.mockRejectedValue(Object.assign(new Error('operation not permitted'), { code: 'EPERM' }));
     const runs = createRuns();
     const run = runs.create({ projectId: 'project-1', conversationId: 'conv-1' });
@@ -745,7 +745,7 @@ describe('chat run service shutdown', () => {
   it('does not report a daemon signal when the child is gone before the Windows stop path signals it', async () => {
     const childPid = 40_900;
     const child = new FakeChildProcess({ closeOn: 'SIGTERM', pid: childPid });
-    platformMocks.listProcessSnapshots.mockResolvedValue([{ pid: childPid, ppid: 1, command: 'vela' }]);
+    platformMocks.captureProcessSnapshot.mockResolvedValue([{ pid: childPid, ppid: 1, command: 'vela' }]);
     // process.kill hit ESRCH: nothing was delivered, so no dispatch is reported.
     platformMocks.stopProcesses.mockResolvedValue({
       alreadyStopped: false, forcedPids: [], matchedPids: [childPid], remainingPids: [], stoppedPids: [childPid],
@@ -919,7 +919,7 @@ describe('chat run service shutdown', () => {
       const childPid = 41_000;
       const descendantPid = 41_001;
       const child = new FakeChildProcess({ closeOn: 'SIGKILL', pid: childPid });
-      platformMocks.listProcessSnapshots
+      platformMocks.captureProcessSnapshot
         .mockResolvedValueOnce([{ pid: childPid, ppid: 1, command: 'wrapper' }])
         .mockResolvedValueOnce([
           { pid: childPid, ppid: 1, command: 'wrapper' },
@@ -953,10 +953,71 @@ describe('chat run service shutdown', () => {
       }));
     });
 
+    it('retries an unavailable process snapshot before failing no-pgid teardown', async () => {
+      const childPid = 42_100;
+      const descendantPid = 42_101;
+      const child = new FakeChildProcess({ closeOn: 'SIGTERM', pid: childPid });
+      platformMocks.captureProcessSnapshot
+        .mockRejectedValueOnce(new Error('process snapshot timed out'))
+        .mockResolvedValueOnce([
+          { pid: childPid, ppid: 1, command: 'wrapper' },
+          { pid: descendantPid, ppid: childPid, command: 'descendant' },
+        ])
+        .mockResolvedValue([{ pid: process.pid, ppid: 1, command: 'vitest' }]);
+      platformMocks.stopProcesses.mockResolvedValue({
+        alreadyStopped: false,
+        forcedPids: [],
+        matchedPids: [descendantPid, childPid],
+        remainingPids: [],
+        stoppedPids: [descendantPid, childPid],
+      });
+      const runs = createRuns();
+      const run = runs.create() as any;
+      run.status = 'running';
+      run.child = child;
+
+      expect(await runs.terminateProcessTree(run, child, null)).toMatchObject({
+        quiescent: true,
+        remainingPids: [],
+      });
+      expect(platformMocks.stopProcesses).toHaveBeenCalledWith(
+        [descendantPid, childPid],
+        expect.objectContaining({ onSignal: expect.any(Function) }),
+      );
+      expect(platformMocks.captureProcessSnapshot).toHaveBeenCalledTimes(4);
+      expect(platformMocks.captureProcessSnapshot).toHaveBeenCalledWith({ timeoutMs: 3_000 });
+    });
+
+    it.each(['initial', 'refreshed'])('cannot verify no-pgid teardown if the child exits during a failed %s snapshot', async (phase) => {
+      const childPid = 42_102;
+      const child = new FakeChildProcess({ closeOn: 'SIGTERM', pid: childPid });
+      if (phase === 'refreshed') {
+        platformMocks.captureProcessSnapshot.mockResolvedValueOnce([
+          { pid: childPid, ppid: 1, command: 'wrapper' },
+        ]);
+      }
+      platformMocks.captureProcessSnapshot
+        .mockImplementationOnce(async () => {
+          child.exitCode = 0;
+          throw new Error('process snapshot timed out');
+        })
+        .mockResolvedValue([{ pid: process.pid, ppid: 1, command: 'vitest' }]);
+      const runs = createRuns();
+      const run = runs.create() as any;
+      run.status = 'running';
+      run.child = child;
+
+      expect(await runs.terminateProcessTree(run, child, null)).toMatchObject({
+        quiescent: false,
+        error: 'process enumeration unavailable',
+      });
+      expect(platformMocks.stopProcesses).toHaveBeenCalledWith([], expect.anything());
+    });
+
     it('records termination_failed when no-pgid process enumeration is unverifiable', async () => {
       const childPid = 42_000;
       const child = new FakeChildProcess({ closeOn: 'SIGTERM', pid: childPid });
-      platformMocks.listProcessSnapshots.mockResolvedValue([]);
+      platformMocks.captureProcessSnapshot.mockResolvedValue([]);
       platformMocks.stopProcesses.mockResolvedValue({
         alreadyStopped: false,
         forcedPids: [],
@@ -971,6 +1032,7 @@ describe('chat run service shutdown', () => {
 
       await runs.cancel(run);
 
+      expect(platformMocks.captureProcessSnapshot).toHaveBeenCalledTimes(6);
       expect(run.events).toContainEqual(expect.objectContaining({
         event: 'diagnostic',
         data: expect.objectContaining({

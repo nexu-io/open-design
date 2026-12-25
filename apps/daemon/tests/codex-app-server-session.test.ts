@@ -168,6 +168,20 @@ describe('codex app-server session', () => {
       expect(child.sent('thread/start')).toBeUndefined();
       expect(child.sent('thread/resume')?.params?.threadId).toBe('th-prev');
     });
+
+    it('closes stdin without starting a turn when resume is refused by the active writer lock', () => {
+      const { child, agentEvents, session } = harness({ resumeSessionId: 'th-prev' });
+      child.say({ id: child.sent('initialize')?.id, result: {} });
+      child.say({ id: child.sent('thread/resume')?.id,
+        error: { code: -32600, message: 'thread th-prev already has an active writer' } });
+      expect(agentEvents).toContainEqual({
+        type: 'error', message: 'codex app-server thread/resume (-32600): thread th-prev already has an active writer',
+      });
+      expect(child.sent('turn/start')).toBeUndefined();
+      expect(child.sent('thread/archive')).toBeUndefined();
+      expect(child.stdinEnded).toBe(1);
+      expect(session.completedSuccessfully()).toBe(false);
+    });
   });
 
   describe('turn/start', () => {
