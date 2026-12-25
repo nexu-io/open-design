@@ -7,7 +7,7 @@ import { setImmediate as tick } from "node:timers/promises";
 const hooks = registerHooks({
   resolve(name, context, next) {
     if (name === "electron") return {
-      url: "data:text/javascript,export const app = {}, net = {}, BrowserWindow = {}, session = {}, shell = {}, dialog = {};",
+      url: "data:text/javascript,import { EventEmitter } from 'node:events'; export const powerMonitor = new EventEmitter(), app = {}, net = {}, BrowserWindow = {}, session = {}, shell = {}, dialog = {};",
       shortCircuit: true,
     };
     return next(name, context);

@@ -791,3 +791,18 @@ it("keeps both projects open when a single-window storage flush fails", budget, 
   assert.equal(f.runtime.getState().quit.phase, "Idle");
   assert.ok(!f.first.isDestroyed() && !f.second.isDestroyed());
 });
+
+it("refreshes a live sibling and restores the failed editor after one cookie commit", budget, async t => {
+  const f = await pair(t);
+  const live = f.first.webContents, failed = f.second.webContents;
+  live.reload = () => f.events.emit("liveReload", live.getURL());
+  const reloaded = once(f.events, "liveReload");
+  live.isLoadingMainFrame = failed.isLoadingMainFrame = () => false;
+  failed.emit("did-navigate", {}, failed.getURL() + "?private", 404);
+  dialog.showMessageBoxSync = () => 1;
+  f.log.length = 0;
+  await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
+  assert.equal(failed.getURL(), studio + "editor/two");
+  assert.deepEqual(await reloaded, [studio + "editor/one"]);
+  assert.equal(f.log.filter(line => line === "commit:Active").length, 1);
+});
