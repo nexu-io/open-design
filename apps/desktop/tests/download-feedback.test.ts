@@ -23,7 +23,7 @@ const hooks = registerHooks({
     return name === "electron" ? { url: native, shortCircuit: true } : next(name, context);
   },
 });
-const { app, dialog, utilityProcess, shell, powerSaveBlocker } = await import(native);
+const { app, net, dialog, utilityProcess, shell, powerSaveBlocker } = await import(native);
 const { attachDownloads } = await import("../dist/downloads.js");
 hooks.deregister();
 
@@ -42,6 +42,7 @@ function setup(t: TestContext) {
   });
   app.getPath = () => join(root, "profile");
   app.notes = [];
+  net.isOnline = () => true;
   app.supported = true;
   app.focus = () => {};
   app.getLocale = () => "zh-CN";
@@ -79,7 +80,7 @@ it("combines bytes, keeps one blocker, handles unknown size, interruption, resum
   assert.equal(bars.at(-1), -1);
   b.emit("updated", {}, "progressing");
   b.emit("done", {}, "interrupted");
-  assert.deepEqual(calls, ["prevent-app-suspension", "stop 0", "prevent-app-suspension", "stop 0"]);
+  assert.deepEqual(calls, ["prevent-app-suspension", "stop 0", "prevent-app-suspension", "stop 0", "error"]);
   assert.equal(bars.at(-1), -1);
   assert.equal(app.notes.length, 0);
 });
@@ -178,6 +179,52 @@ for (const mode of ["closed", "quit"]) {
   });
 }
 
+it("offers resume immediately and rechecks resumability after the choice", async t => {
+  const { begin, calls } = setup(t);
+  let resumable = true, resumed = 0, prompts = 0;
+  const item = Object.assign(begin(), { canResume: () => resumable, resume() { resumed++; } });
+  dialog.showMessageBox = async () => { prompts++; return { response: 0 }; };
+  item.emit("updated", {}, "interrupted");
+  item.emit("updated", {}, "interrupted");
+  resumable = false;
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(prompts, 1);
+  assert.equal(resumed, 0);
+  assert.equal(item.cancelled, true);
+  assert.equal(calls.at(-1), "error");
+});
+
+it("waits offline, resumes once online and cancels a later interruption", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { begin, downloads } = setup(t);
+  net.isOnline = () => false;
+  let resumed = 0, response = 0;
+  const item = Object.assign(begin(), { canResume: () => true, resume() {
+    resumed++;
+    this.emit("updated", {}, "progressing");
+  } });
+  dialog.showMessageBox = async () => ({ response });
+  item.emit("updated", {}, "interrupted");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(resumed, 0);
+  net.isOnline = () => true;
+  t.mock.timers.tick(1000);
+  assert.equal(resumed, 1);
+  response = 1;
+  item.emit("updated", {}, "interrupted");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(item.cancelled);
+  item.emit("done", {}, "cancelled");
+  assert.equal(downloads.directCount, 0);
+});
+
+it("reports terminal interruptions even without an updated event", t => {
+  const { begin, calls, downloads } = setup(t);
+  begin().emit("done", {}, "interrupted");
+  assert.equal(calls.at(-1), "error");
+  assert.equal(downloads.directCount, 0);
+});
+
 it("rejects opaque and foreign initiators before either download path", t => {
   const { begin, calls, bars, downloads } = setup(t);
   dialog.showSaveDialog = () => calls.push("save");
@@ -189,6 +236,35 @@ it("rejects opaque and foreign initiators before either download path", t => {
   assert.equal(downloads.pending, undefined);
   assert.deepEqual(calls, []);
   assert.deepEqual(bars, []);
+});
+
+it("serializes eight saves, reports overflow and continues after failures", async t => {
+  const { begin, downloads, calls } = setup(t);
+  let prompts = 0;
+  const gate = Promise.withResolvers<{ canceled: boolean }>();
+  dialog.showSaveDialog = async () => {
+    prompts++;
+    if (prompts === 1) return gate.promise;
+    if (prompts === 2) throw Error("expired");
+    return { canceled: true };
+  };
+  for (let i = 0; i < 9; i++) begin(0, 0, "https://assets.open-design.ai/" + i);
+  assert.equal(prompts, 1);
+  gate.resolve({ canceled: true });
+  await downloads.pending;
+  assert.equal(prompts, 8);
+  assert.deepEqual(calls, ["error", "error"]);
+  assert.equal(downloads.pending, undefined);
+});
+
+it("forgets queued saves on account reset", async t => {
+  const { begin, downloads } = setup(t);
+  let prompts = 0;
+  dialog.showSaveDialog = async () => { prompts++; return { canceled: true }; };
+  for (let i = 0; i < 3; i++) begin(0, 0, "https://assets.open-design.ai/" + i);
+  downloads.disposeFeedback();
+  await downloads.pending;
+  assert.equal(prompts, 1);
 });
 
 it("preserves direct progress throughout both save prompts", async t => {
@@ -292,11 +368,52 @@ it("offers the interrupted file even without done, and never cancels a resumed t
   assert.equal(downloads.offerInterruptedDownload(), false);
   item.emit("updated", {}, "interrupted");
   assert.ok(downloads.offerInterruptedDownload());
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(item.cancelled, true);
   assert.equal(downloads.directCount, 1);
   item.emit("done", {}, "cancelled");
   assert.equal(downloads.directCount, 0);
+});
+
+it("serializes interrupted downloads and drops stale prompts", async t => {
+  const { begin, downloads } = setup(t);
+  const gate = Promise.withResolvers<{ response: number }>();
+  let calls = 0;
+  dialog.showMessageBox = () => { calls++; return gate.promise; };
+  const items = [begin(), begin(), begin()];
+  for (const item of items) item.emit("updated", {}, "interrupted");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls, 1);
+  items[1].emit("done", {}, "cancelled");
+  gate.resolve({ response: 1 });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls, 2);
+  assert.ok(items[0].cancelled && items[2].cancelled);
+  downloads.disposeFeedback();
+});
+
+it("keeps the interrupted asset pending until explicit cancellation", async t => {
+  const { begin, path, downloads, calls } = setup(t);
+  let saves = 0;
+  const choice = Promise.withResolvers<{ response: number }>();
+  const asked = Promise.withResolvers<Electron.MessageBoxOptions>();
+  dialog.showSaveDialog = async () => ({ canceled: ++saves > 1, filePath: path });
+  dialog.showMessageBox = (_, options) => { asked.resolve(options); return choice.promise; };
+  utilityProcess.fork = () => {
+    const child = Object.assign(new EventEmitter(), { postMessage() { child.emit("exit", 2); } });
+    queueMicrotask(() => child.emit("spawn"));
+    return child;
+  };
+  begin(0, 0, "https://assets.open-design.ai/1");
+  const options = await Promise.race([asked.promise, downloads.pending]);
+  assert.deepEqual(options?.buttons, ["重新下载", "取消下载"]);
+  assert.equal(options?.defaultId, 0);
+  assert.equal(options?.cancelId, 1);
+  assert.equal(saves, 1);
+  choice.resolve({ response: 1 });
+  await downloads.pending;
+  assert.equal(saves, 1);
+  assert.ok(!calls.includes("error"));
 });
 
 it("suggests the same local directory for Chromium and copy saves and warns on fallback", async t => {

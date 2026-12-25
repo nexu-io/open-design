@@ -20,6 +20,8 @@ const hooks = registerHooks({
 });
 const { app, dialog } = await import(electron);
 const { supportMenu } = await import("../dist/support-menu.js");
+// Isolate the process-wide startup flag for the two launch scenarios.
+const { attachUpdater: attachDetachedUpdater } = await import("../dist/updater.js?detached");
 hooks.deregister();
 
 function fixture(t: TestContext) {
@@ -104,11 +106,141 @@ it("skips the startup check when disabled while a manual click still reaches pol
   const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isEnabled: () => true });
   let checks = 0, notices = 0;
   dialog.showMessageBox = async () => { notices++; };
-  attachUpdater(win, { getState() { checks++; return { boot: { safeModeActive: true } }; } }, assert.fail);
+  attachUpdater(win, { dataRootDir: root, getState() { checks++; return { boot: { safeModeActive: true } }; } }, assert.fail);
   win.emit("ready-to-show");
   await tick();
   assert.equal(checks, 0);
   await manualUpdate(win)();
   assert.equal(checks, 1);
   assert.equal(notices, 1);
+});
+
+it("explains a detached install failure on the next launch even when checks are disabled", async t => {
+  const { desktopOptions } = await import("@open-design/desktop-adapters");
+  const { EventEmitter } = await import("node:events");
+  const { root, runtime, notices } = fixture(t);
+  const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+  const arch = Object.getOwnPropertyDescriptor(process, "arch")!;
+  t.after(() => {
+    Object.defineProperty(process, "platform", platform);
+    Object.defineProperty(process, "arch", arch);
+    delete app.isPackaged;
+    delete app.getVersion;
+    delete app.getLocale;
+    delete app.getPath;
+  });
+  const previous = "1.0.0-beta.9";
+  writeFileSync(join(root, "update-recovery.json"), JSON.stringify({
+    writerVersion: 1, minReaderVersion: 1, data: { previous, next: "1.0.0-beta.10", pending: true },
+  }));
+  Object.defineProperty(process, "platform", { value: "win32" });
+  Object.defineProperty(process, "arch", { value: "x64" });
+  app.getPath = () => join(root, "profile");
+  desktopOptions(root).save({ automaticUpdates: false });
+  Object.assign(app, { isPackaged: true, getVersion: () => previous, getLocale: () => "zh-CN" });
+  const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isEnabled: () => true });
+  dialog.showMessageBox = async (_, options) => {
+    notices.push(options.message, ...options.buttons, options.buttons[options.cancelId]);
+    return { response: 1 };
+  };
+  attachDetachedUpdater(win, { ...runtime, policy: { ...runtime.policy, disableAutoUpdates: true } }, assert.fail);
+  win.emit("ready-to-show");
+  await tick();
+  assert.deepEqual(notices, ["更新没有装上，当前仍是旧版本，你的内容没有受影响", "重试", "以后再说", "以后再说"]);
+});
+
+it("retry requests one manual check, later suppresses the startup check and success stays quiet", async t => {
+  const { startupUpdate } = await import("../dist/updater.js");
+  const { root, win } = fixture(t);
+  app.getLocale = () => "en";
+  app.getPath = () => join(root, "profile");
+  t.after(() => { delete app.getLocale; delete app.getPath; });
+  const previous = "1.0.0-beta.9", next = "1.0.0-beta.10";
+  for (const [version, response, expected] of [
+    [previous, 0, [true]], [previous, 1, []], [next, 0, [false]], ["1.0.0-beta.11", 1, []],
+  ] as const) {
+    writeFileSync(join(root, "update-recovery.json"), JSON.stringify({
+      writerVersion: 1, minReaderVersion: 1, data: { previous, next, pending: true },
+    }));
+    let prompts = 0;
+    dialog.showMessageBox = async (_, options) => {
+      prompts++;
+      assert.deepEqual(options.buttons, ["Retry", "Later"]);
+      assert.equal(options.message.includes("previous version"), version === previous);
+      return { response };
+    };
+    const calls: boolean[] = [];
+    const check = async manual => { calls.push(manual); };
+    await startupUpdate(win, root, version, check);
+    assert.deepEqual(calls, expected);
+    await startupUpdate(win, root, version, check);
+    assert.deepEqual(calls, [...expected, false]);
+    assert.equal(prompts, Number(version !== next));
+  }
+});
+
+for (const mode of ["blocked cleanup", "temporary lock", "destroyed", "dialog rejected", "closed during dialog"]) {
+  it("keeps the update notice until shown and acknowledges once under " + mode, async t => {
+    const { startupUpdate } = await import("../dist/updater.js");
+    const { chmodSync, existsSync, mkdirSync } = await import("node:fs");
+    const { root, win } = fixture(t);
+    const previous = "1.0.0-beta.9";
+    const path = join(root, "update-recovery.json");
+    mkdirSync(join(root, "profile"), { recursive: true });
+    const save = () => writeFileSync(path, JSON.stringify({
+      writerVersion: 1, minReaderVersion: 1, data: { previous, next: "1.0.0-beta.10", pending: true },
+    }));
+    save();
+    app.getLocale = () => "en";
+    app.getPath = () => join(root, "profile");
+    t.after(() => { delete app.getLocale; delete app.getPath; });
+    let shown = 0, checks = 0, destroyed = mode === "destroyed", first = true;
+    win.isDestroyed = () => destroyed;
+    dialog.showMessageBox = async () => {
+      if (first && mode === "dialog rejected") throw Error("no dialog");
+      if (first && mode === "closed during dialog") destroyed = true;
+      if (!destroyed) shown++;
+      return { response: 1 };
+    };
+    const launch = () => startupUpdate(win, root, previous, async () => { checks++; });
+    const blocked = mode === "blocked cleanup" || mode === "temporary lock";
+    if (blocked && (process.platform === "win32" || process.getuid?.() === 0)) return t.skip("requires POSIX permissions");
+    if (blocked) chmodSync(root, 0o500);
+    try {
+      if (mode === "temporary lock") setTimeout(() => chmodSync(root, 0o700), 10);
+      await launch().catch(error => assert.match(error.message, /no dialog/));
+      assert.equal(shown, Number(blocked));
+      assert.equal(checks, 0);
+      if (mode === "temporary lock") assert.equal(existsSync(path), false);
+      first = destroyed = false;
+      await launch();
+      assert.equal(shown, 1);
+      await launch();
+      assert.equal(shown, 1);
+      assert.equal(checks, blocked ? 2 : 1);
+    } finally { chmodSync(root, 0o700); }
+    save();
+    await launch();
+    assert.equal(shown, 2, "another attempt at the same version has its own notice");
+  });
+}
+
+it("keeps a rejected handoff pending when the quit error box itself fails", async t => {
+  const { root } = fixture(t);
+  const { reportInstallFailure } = await import("../dist/updater.js");
+  const { UpdateInstallFailure, readUpdateAttempt } = await import("@open-design/desktop-adapters");
+  app.getLocale = () => "en";
+  app.getPath = () => join(root, "profile");
+  t.after(() => { delete app.getLocale; delete app.getPath; });
+  writeFileSync(join(root, "update-recovery.json"), JSON.stringify({
+    writerVersion: 1, minReaderVersion: 1, data: { previous: "1.0.0-beta.9", next: "1.0.0-beta.10", pending: true },
+  }));
+  const failure = new UpdateInstallFailure(Error("spawn failed"), readUpdateAttempt(root)!.acknowledge);
+  assert.ok(readUpdateAttempt(root));
+  dialog.showErrorBox = () => { throw Error("no error box"); };
+  await assert.rejects(reportInstallFailure(failure), /no error box/);
+  assert.ok(readUpdateAttempt(root));
+  dialog.showErrorBox = () => {};
+  await reportInstallFailure(failure);
+  assert.equal(readUpdateAttempt(root), undefined);
 });

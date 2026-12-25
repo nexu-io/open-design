@@ -10,7 +10,7 @@ interface Transfer {
   finish(outcome: Outcome): void;
 }
 
-export function attachDownloadFeedback(win: BrowserWindow): { start(): Transfer; reset(): void } {
+export function attachDownloadFeedback(win: BrowserWindow): { readonly generation: number; start(owner: number): Transfer; retireNotices(): void; reset(): void } {
   const active = new Set<{ received: number; total: number }>();
   let blocker: number | undefined;
   const notes = new Set<Notification>();
@@ -65,7 +65,8 @@ export function attachDownloadFeedback(win: BrowserWindow): { start(): Transfer;
     try { note.show(); } catch { forget(); }
   }
 
-  function start(): Transfer {
+  let generation = 0;
+  function start(owner: number): Transfer {
     const entry = { received: 0, total: 0 };
     if (!win.isDestroyed()) {
       active.add(entry);
@@ -82,21 +83,26 @@ export function attachDownloadFeedback(win: BrowserWindow): { start(): Transfer;
       finish(outcome) {
         if (!active.delete(entry)) return;
         update();
-        if (outcome.state === "completed") {
+        if (owner === generation && outcome.state === "completed") {
           try { complete(outcome.path); } catch { /* Native feedback is optional. */ }
         }
       },
     };
   }
 
-  function reset(): void {
+  function retireNotices(): void {
+    generation++;
     for (const note of notes) {
       notes.delete(note);
       try { note.close(); } catch { /* Already dismissed by the OS. */ }
     }
+  }
+
+  function reset(): void {
+    retireNotices();
     if (!active.size && blocker === undefined) return;
     active.clear();
     update();
   }
-  return { start, reset };
+  return { get generation() { return generation; }, start, retireNotices, reset };
 }
