@@ -264,12 +264,21 @@ app.whenReady().then(async () => {
   const feed = await loopback(Buffer.from(next), next);
   const target = { platform: "darwin", arch: process.arch, version: old };
   if (mode === "--prepare" || mode === "--install-error") {
-    let cleaned = false, failed = false;
+    let cleaned = false, failed = false, acknowledged = false;
+    const cleanup = Promise.withResolvers();
+    runtime.reports.finish = async () => {
+      assert.ok(paused);
+      await cleanup.promise;
+      await delay(25);
+      acknowledged = true;
+      return true;
+    };
     dialog.showMessageBox = async () => ({ response: 1 });
     dialog.showErrorBox = () => { failed = true; };
     await view.executeJavaScript("document.querySelector('textarea').value = ''");
     app.once("quit", () => {
       assert.ok(cleaned);
+      assert.ok(acknowledged, "quit must wait for the journal after concurrent updater cleanup");
       assert.equal(failed, mode === "--install-error");
       assert.deepEqual(failures, failed ? ["update.install"] : []);
       assert.ok(!readdirSync(root).some(name => name.startsWith("od-update-")));
@@ -283,7 +292,7 @@ app.whenReady().then(async () => {
       }
       return {
         async install() { throw Error("install failure"); },
-        async discard() { await delay(80); await staged.dispose(); cleaned = true; },
+        async discard() { await delay(80); await staged.dispose(); cleaned = true; cleanup.resolve(); },
       };
     }, false, async () => {});
     return feed.close();

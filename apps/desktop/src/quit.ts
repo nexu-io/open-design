@@ -249,8 +249,12 @@ export function attachQuit(
     } else clearIntent();
     // Resolve the install decision before waiting for the updater's finally.
     // Ordinary quit also aborts preparations in any retired account window.
-    runtime.reports?.finish(ok && terminated);
-    await within(drainUpdates(), 2500);
+    // The journal has its own 450 ms deadline. Do not delay updater cleanup
+    // or turn a lost diagnostic into a failed quit or installation.
+    await within(Promise.all([
+      runtime.reports?.finish(ok && terminated),
+      drainUpdates(),
+    ]), 2500);
     clearTimeout(deadline);
     if (!ok || !terminated) app.exit(1);
     else if (fast) app.exit(0);

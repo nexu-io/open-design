@@ -11,7 +11,7 @@ export interface HealthReports {
   consent(allow: boolean): Promise<boolean>;
   record(fault: HealthFault | undefined): void;
   pause(paused: boolean): void;
-  finish(clean: boolean): void;
+  finish(clean: boolean): Promise<boolean>;
 }
 
 interface Host {
@@ -40,7 +40,7 @@ export function startReports(host: Host, destination?: Destination, send: typeof
 
   let status: HealthReports["status"] = "loading";
   let paused = false;
-  let finished = false;
+  let finished: Promise<boolean> | undefined;
   let dead = false;
   let active: AbortController | undefined;
   let timer: NodeJS.Timeout | undefined;
@@ -127,10 +127,18 @@ export function startReports(host: Host, destination?: Destination, send: typeof
       else void pump();
     },
     finish(clean) {
-      if (finished) return;
-      finished = true;
+      if (finished) return finished;
+      // The worker is unreferenced. Keep the host alive only until the
+      // journal acknowledges this FIFO command or the shutdown budget ends.
+      finished = new Promise<boolean>(resolve => {
+        const timeout = setTimeout(() => resolve(false), 450);
+        void run(clean ? "exit" : "interrupted").then(result => {
+          clearTimeout(timeout);
+          resolve(result === "on" || result === "off");
+        });
+      });
       cancel();
-      void run(clean ? "exit" : "interrupted");
+      return finished;
     },
   };
 }
