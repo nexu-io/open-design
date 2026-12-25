@@ -144,13 +144,14 @@ shell.openExternal = async raw => {
   assert.ok(browser);
   launches++;
   const start = new URL(raw);
+  assert.equal(start.searchParams.get("switch"), mode === "switch" && account === "B" ? "1" : null);
   assert.equal(start.origin + start.pathname, studio + "auth/desktop/start");
   const target = new URL(start.searchParams.get("redirect_uri"));
   target.searchParams.set("code", "test");
   target.searchParams.set("state", start.searchParams.get("state"));
   launched.resolve(target);
   if (mode === "callback" || (["blank", "timeout"].includes(mode) && launches === 1)) return;
-  assert.equal(await callback(target), 200);
+  assert.equal(await callback(target), mode === "failure" && launches === 1 ? 400 : 200);
 };
 if (mode === "timeout") {
   const timeout = AbortSignal.timeout.bind(AbortSignal);
@@ -158,6 +159,10 @@ if (mode === "timeout") {
 }
 dialog.showErrorBox = () => notices.push("no retry");
 dialog.showMessageBox = async (_, options) => {
+  if (options.buttons?.[0] === "Switch Account") {
+    assert.match(options.message, /sign out of Studio/);
+    return { response: 0 };
+  }
   if (cold && options.detail) {
     targets.push(options.detail);
     return coldChoice.promise;
@@ -173,9 +178,9 @@ dialog.showMessageBox = async (_, options) => {
 };
 dialog.showMessageBoxSync = () => { prompts++; decision.resolve(); return Number(discard); };
 const current = () => BrowserWindow.getAllWindows()[0];
-function login() {
+function login(other = false) {
   readyPage = Promise.withResolvers();
-  Menu.getApplicationMenu().items.flatMap(item => item.submenu?.items ?? []).find(item => item.label === "Sign in").click();
+  Menu.getApplicationMenu().items.flatMap(item => item.submenu?.items ?? []).find(item => item.label === (other ? "Switch Account…" : "Sign in")).click();
 }
 async function editor() {
   const win = current();
@@ -377,7 +382,7 @@ async function check() {
     if (mode === "window-state") a.setBounds(bounds);
     account = "B";
     if (mode === "cancel") await a.webContents.executeJavaScript("window.onbeforeunload = () => false; true", true);
-    login();
+    login(mode === "switch");
     if (mode === "cancel") {
       await decision.promise;
       // A rejected switch must stay cancelled after the dialog returns.

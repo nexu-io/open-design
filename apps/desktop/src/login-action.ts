@@ -20,6 +20,15 @@ export async function requestLogin(win: BrowserWindow, zh: boolean, cancel: Abor
     return !signal.aborted && result.response === 0;
   }
 
+  if (switchAccount && useSystemBrowser && !cancel.aborted && !win.isDestroyed()) {
+    const choice = await dialog.showMessageBox(win, {
+      type: "question", signal: cancel, defaultId: 0, cancelId: 1,
+      buttons: zh ? ["换账号", "取消"] : ["Switch Account", "Cancel"],
+      message: zh ? "浏览器会退出当前的 Studio 账号。要重新登录吗？" :
+        "Your browser will sign out of Studio. Sign in with another account?",
+    });
+    if (choice.response !== 0) return;
+  }
   while (!cancel.aborted && !win.isDestroyed()) {
     const attempt = new AbortController();
     const timeout = AbortSignal.timeout(300_000);
@@ -31,7 +40,7 @@ export async function requestLogin(win: BrowserWindow, zh: boolean, cancel: Abor
     // The system browser cannot report a blank error page to Electron.
     const timer = useSystemBrowser && setTimeout(() => {
       waiting = retry(zh ? "正在等待浏览器完成登录。如果已关闭登录页或页面打不开，请点重试。" :
-        "Waiting for you to sign in in your browser. If the page closed or won’t load, choose Retry.", waitingSignal).then(again => {
+        "Waiting for browser sign-in. If the page closed or won’t load, choose Retry.", waitingSignal).then(again => {
         if (waitingSignal.aborted) return;
         restart = again;
         attempt.abort();
@@ -43,8 +52,8 @@ export async function requestLogin(win: BrowserWindow, zh: boolean, cancel: Abor
           if (timer) clearTimeout(timer);
           returned.abort();
         });
-      signal.throwIfAborted();
       await waiting;
+      signal.throwIfAborted();
       foreground();
       return result;
     } catch (error) {
