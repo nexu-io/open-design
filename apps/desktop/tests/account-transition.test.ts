@@ -812,3 +812,19 @@ it("keeps one project owner across automatic and manual recovery in a sibling", 
   retry();
   assert.equal(view.getURL(), studio + "project/one");
 });
+
+for (const action of ["sign-in", "resume", "manual"]) {
+  it("never replays the separate apps editor on " + action, budget, async t => {
+    const f = await expired(t, "explore", 200);
+    const other = "https://apps.open-design.ai/editor/other?fixture#part";
+    if (action === "sign-in") {
+      f.view.emit("did-navigate", {}, other, 401);
+      await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
+    } else {
+      f.view.emit("did-fail-load", {}, -106, "", other, true);
+      if (action === "resume") powerMonitor.emit("resume");
+      else f.view.emit("will-navigate", { url: studio, preventDefault() {} });
+    }
+    assert.equal(f.view.getURL(), studio);
+  });
+}
