@@ -39,6 +39,17 @@ test('registration uses the staged version and dedicated Next identity, rejects 
 });
 
 const ps = spawnSync('pwsh', ['-Version']).status === 0;
+// Exercise the actual handle implementation on Windows. Other hosts can
+// still check which paths and digests the transaction passes to it.
+const removal = process.platform === 'win32' ? 'Add-Type -Path (Join-Path $stage "link.cs")' : `
+    function Remove-VerifiedFile($path, $expected) {
+        if (!(Test-Path -LiteralPath $path)) { return $true }
+        if ((Get-Digest $path) -ine $expected) { return $false }
+        [IO.File]::Delete($path)
+        return $true
+    }
+`;
+
 test('real extraction, registration collision, retry and manifest-only uninstall', { skip: !ps }, () => {
   const { stage, payload, compile } = fixture();
   compile();
@@ -70,12 +81,7 @@ test('real extraction, registration collision, retry and manifest-only uninstall
         if ($swap) { [IO.File]::WriteAllText($receipt, 'replacement') }
     }
     ${functions}
-    function Remove-VerifiedFile($path, $expected) {
-        if (!(Test-Path -LiteralPath $path)) { return $true }
-        if ((Get-Digest $path) -ine $expected) { return $false }
-        [IO.File]::Delete($path)
-        return $true
-    }
+    ${removal}
     New-Item collision.lnk,fixture-key | Out-Null
     try { Invoke-Setup install; throw 'Missed collision' } catch { if ($_.Exception.Message -ne 'Registration exists') { throw } }
     Remove-Item fixture-key
@@ -137,17 +143,12 @@ test('every interrupted Setup state accepts install A, install B or uninstall', 
     $ErrorActionPreference = 'Stop'
     $builds = @{ A = $PSScriptRoot; B = $other }
     $id = 'matrix'
-    $programs = $PSScriptRoot
+    $stage = $programs = $PSScriptRoot
     $name = '${internalName}'
     $links = @()
     . "$PSScriptRoot/transaction.ps1"
     ${functions}
-    function Remove-VerifiedFile($path, $expected) {
-        if (!(Test-Path -LiteralPath $path)) { return $true }
-        if ((Get-Digest $path) -ine $expected) { return $false }
-        [IO.File]::Delete($path)
-        return $true
-    }
+    ${removal}
     function Get-DirectoryId($dir) { Confirm-Directory $dir; return 'fixture' }
     function Confirm-Publisher {}
     function Add-MissingPublisher {}

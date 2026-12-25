@@ -179,3 +179,63 @@ test('Setup restores a launchable previous app and draft with missing or retarge
   const result = spawnSync('pwsh', ['-NoProfile', '-File', join(root, 'check.ps1')], { cwd: root, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
 });
+
+test('uninstall preserves a shortcut swapped after the ownership check', { skip: !ps }, () => {
+  const registration = script('registration.ps1');
+  const root = mkdtempSync(join(tmpdir(), 'od-link-swap-'));
+  const file = join(root, 'race.ps1');
+  writeFileSync(file, `
+    $ErrorActionPreference = 'Stop'
+    $values = @{}
+    $links = @(Join-Path $PSScriptRoot 'OpenDesign.lnk')
+    $key = $runKey = Join-Path $PSScriptRoot 'missing'
+    function Get-LinkCandidates($primary) { $primary }
+    ${registration.slice(registration.indexOf('function Unregister-Beta'), registration.indexOf('function Set-BetaActivation'))}
+    function Test-BetaLink($path) {
+        $owned = [IO.File]::ReadAllText($path) -ceq 'owned'
+        if ($owned -and $swap) {
+            $script:attempted = $true
+            try {
+                [IO.File]::Move($path, "$path.old")
+                [IO.File]::WriteAllText($path, 'foreign')
+            } catch [IO.IOException] { $script:blocked = $true }
+        }
+        return $owned
+    }
+    ${process.platform === 'win32' ? "Add-Type -Path ./packaging/rehearsal/link.cs" : `
+    # Unix allows rename while the read handle is held. Model the native
+    # stamp comparison at the second open, using the actual file bytes.
+    function Get-LinkStamp($stream) { return (Get-FileHash -InputStream $stream).Hash }
+    function Remove-StampedLink($path, $stamp) {
+        if ((Get-FileHash -LiteralPath $path).Hash -eq $stamp) { [IO.File]::Delete($path) }
+    }`}
+    [IO.File]::WriteAllText($links[0], 'owned')
+    $swap = $true
+    Unregister-Beta
+    if (!$attempted) { throw 'No replacement attempted' }
+    if (!$blocked -and (![IO.File]::Exists($links[0]) -or [IO.File]::ReadAllText($links[0]) -cne 'foreign')) {
+        throw 'Removed the replacement'
+    }
+    if ($blocked -and (Test-Path $links[0])) { throw 'Failed to remove locked original' }
+    $swap = $false
+    # Force the second race too. Even a byte-identical replacement has a
+    # different file ID while the original is still present under another name.
+    if ($IsWindows) {
+        $originalRemove = (Get-Command Remove-StampedLink).ScriptBlock
+        function Remove-StampedLink($path, $stamp) {
+            [IO.File]::Move($path, "$path.previous")
+            [IO.File]::WriteAllText($path, 'owned')
+            & $originalRemove $path $stamp
+        }
+        [IO.File]::WriteAllText($links[0], 'owned')
+        Unregister-Beta
+        if (!(Test-Path $links[0]) -or !(Test-Path "$($links[0]).previous")) { throw 'File ID ignored' }
+        Set-Item Function:Remove-StampedLink $originalRemove
+    }
+    [IO.File]::WriteAllText($links[0], 'owned')
+    Unregister-Beta
+    if (Test-Path $links[0]) { throw 'Owned shortcut remains' }
+  `);
+  const result = spawnSync('pwsh', ['-NoProfile', '-File', file], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+});

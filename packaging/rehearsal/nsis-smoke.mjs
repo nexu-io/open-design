@@ -48,6 +48,38 @@ writeFileSync(join(scratch, 'client.cs'),
   'class Client { static void Main() { System.Threading.Thread.Sleep(60000); } }');
 runFixture(join(process.env.SystemRoot, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),
   ['/nologo', '/platform:x64', '/out:' + program, join(scratch, 'client.cs')]);
+// Disposable legacy-client stand-in. Only create fresh fixture names,
+// never write an existing registration, shortcut or user profile.
+function legacyClient(create) {
+  runFixture('pwsh', ['-NoProfile', '-Command', `
+    $ErrorActionPreference = 'Stop'
+    $legacy = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\od-legacy-coexist-fixture'
+    $desktop = [Environment]::GetFolderPath('DesktopDirectory')
+    $shortcut = Join-Path $desktop 'Open Design (legacy fixture).lnk'
+    $profile = Join-Path $env:RUNNER_TEMP 'od-legacy-coexist-fixture.txt'
+    $target = '${program.replaceAll("'", "''")}'
+    $shell = New-Object -ComObject WScript.Shell
+    if (${create ? '$true' : '$false'}) {
+      foreach ($path in $legacy,$shortcut,$profile) {
+        if (Test-Path -LiteralPath $path) { throw 'Expected a clean fixture' }
+      }
+      $parent = Split-Path -Parent $legacy
+      if (!(Test-Path -LiteralPath $parent)) { New-Item -Path $parent | Out-Null }
+      New-Item -Path $legacy | Out-Null
+      New-ItemProperty -LiteralPath $legacy -Name DisplayVersion -Value '0.27.0' | Out-Null
+      $item = $shell.CreateShortcut($shortcut)
+      $item.TargetPath = $target
+      $item.Save()
+      [IO.File]::WriteAllText($profile, 'legacy draft')
+    } else {
+      if ((Get-ItemProperty $legacy).DisplayVersion -cne '0.27.0' -or
+          $shell.CreateShortcut($shortcut).TargetPath -ine $target -or
+          [IO.File]::ReadAllText($profile) -cne 'legacy draft') { throw 'Legacy client changed' }
+      Remove-Item -LiteralPath $legacy,$shortcut,$profile
+    }
+  `]);
+}
+legacyClient(true);
 const older = makeFixture('1.0.0-beta.1', program);
 const newer = makeFixture('1.0.0-beta.2', program);
 function shortcuts(dir, script) {
@@ -286,3 +318,4 @@ execFileSync('pwsh', ['-NoProfile', '-Command', `
   [IO.File]::Delete($foreign)
   [IO.Directory]::Delete($root)
 `], { timeout: 120000 });
+legacyClient(false);

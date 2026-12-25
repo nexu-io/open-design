@@ -151,7 +151,7 @@ function Unregister-Beta($version, $digest) {
     $values.Inventory = $digest
     foreach ($link in $links) {
         Get-LinkCandidates $link | ForEach-Object {
-            if (Test-BetaLink $_) { [IO.File]::Delete($_) }
+            Remove-OwnedLink $_
         }
     }
     if (Test-Path -LiteralPath $runKey) {
@@ -167,6 +167,25 @@ function Unregister-Beta($version, $digest) {
         }
         if (!$record.ValueCount -and !$record.SubKeyCount) { Remove-Item -LiteralPath $key }
     }
+}
+
+function Get-LinkStamp($stream) { return [SetupDirectory]::LinkStamp($stream) }
+function Remove-StampedLink($path, $stamp) {
+    [void][SetupDirectory]::RemoveVerified([IO.Path]::GetDirectoryName($path), $path, $stamp)
+}
+function Remove-OwnedLink($path) {
+    # Shell reads by path and may not share DELETE. Deny writes and renames
+    # while it checks ownership, then revalidate identity and bytes on the
+    # handle that performs deletion. A replacement between opens survives.
+    try {
+        if (![IO.File]::Exists($path) -or ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint)) { return }
+        $stream = [IO.File]::OpenRead($path)
+        try {
+            if (!(Test-BetaLink $path)) { return }
+            $stamp = Get-LinkStamp $stream
+        } finally { $stream.Dispose() }
+    } catch { return }
+    Remove-StampedLink $path $stamp
 }
 
 # Optional, per-user activation. Setup already validated the installed receipt.

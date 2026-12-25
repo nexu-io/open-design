@@ -65,6 +65,19 @@ public static class SetupDirectory {
     [DllImport("kernel32.dll", SetLastError=true)]
     static extern bool SetFileInformationByHandle(SafeFileHandle handle, int kind, ref byte data, uint size);
 
+    static string Hash(FileStream input) {
+        using (var sha = System.Security.Cryptography.SHA256.Create())
+            return BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "");
+    }
+
+    public static string LinkStamp(FileStream input) {
+        Info info;
+        if (!GetFileInformationByHandle(input.SafeFileHandle, out info) ||
+            (info.attributes & 0x410) != 0 || (info.indexLow | info.indexHigh) == 0)
+            throw new IOException("Cannot identify shortcut");
+        return String.Format("{0:X8}:{1:X8}{2:X8}:{3}", info.volume, info.indexHigh, info.indexLow, Hash(input));
+    }
+
     // Pin the directory chain, then hash and mark the same non-redirected
     // file for deletion. No path lookup occurs between verification and delete.
     public static bool RemoveVerified(string root, string path, string digest) {
@@ -93,9 +106,8 @@ public static class SetupDirectory {
                 }
                 if (!GetFileInformationByHandle(file, out info) || (info.attributes & 0x410) != 0)
                     throw new IOException("Unsafe removal candidate");
-                using (var input = new FileStream(file, FileAccess.Read))
-                using (var sha = System.Security.Cryptography.SHA256.Create()) {
-                    string actual = BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "");
+                using (var input = new FileStream(file, FileAccess.Read)) {
+                    string actual = digest.Length == 64 ? Hash(input) : LinkStamp(input);
                     if (!String.Equals(actual, digest, StringComparison.OrdinalIgnoreCase)) return false;
                     byte delete = 1; // FileDispositionInfo
                     if (!SetFileInformationByHandle(file, 4, ref delete, 1))

@@ -125,8 +125,8 @@ function Complete-Install($state) {
     Confirm-Tree $root $state.version $state.digest
     Register-Beta $state.version $state.digest
     Set-Phase 'verified'
-    [IO.File]::Delete($journal)
     Set-InstalledActivation $state $false
+    [IO.File]::Delete($journal)
 }
 
 function Install-Beta($state) {
@@ -169,10 +169,21 @@ function Remove-VerifiedFile($path, $expected) {
 # the new payload list. Only normalized relative names below the old root qualify.
 function Remove-Payload($state) {
     if ($state.digest -ine (Get-ItemPropertyValue -LiteralPath $key -Name Inventory) -or
-        $state.digest -ine (Get-Digest $receipt) -or $state.uninstaller -ine (Get-Digest $uninstall)) {
+        ([IO.File]::GetAttributes($receipt) -band [IO.FileAttributes]::ReparsePoint) -or
+        $state.uninstaller -ine (Get-Digest $uninstall)) {
         throw 'Changed removal inventory'
     }
-    $hashes = Get-Content -Raw -Encoding UTF8 -LiteralPath $receipt | ConvertFrom-Json
+    # Parse exactly the inventory bytes we authenticated, even during a rename.
+    $inputFile = [IO.File]::OpenRead($receipt)
+    try {
+        if ((Get-FileHash -InputStream $inputFile -Algorithm SHA256).Hash -ine $state.digest) {
+            throw 'Changed removal inventory'
+        }
+        $inputFile.Position = 0
+        $reader = [IO.StreamReader]::new($inputFile)
+        try { $hashes = $reader.ReadToEnd() | ConvertFrom-Json }
+        finally { $reader.Dispose() }
+    } finally { $inputFile.Dispose() }
     $directories = @{}
     $files = foreach ($entry in $hashes.PSObject.Properties) {
         $relative = $entry.Name
