@@ -144,6 +144,9 @@ app.whenReady().then(async () => {
   async function load(full = true, page = url) {
     if (full) await win.loadURL(page);
     else await js("history.pushState({}, '', '/studio/create/text-to-image?from=home')");
+    await ready();
+  }
+  async function ready() {
     await js(`new Promise(resolve => {
       if (window.odJobsV1) return resolve(true);
       window.addEventListener("od-jobs-v1-ready", () => resolve(true), { once:true });
@@ -166,6 +169,27 @@ app.whenReady().then(async () => {
   console.log("PASS home denied, same-loader creation allowed, assets cleared, return reopened, stale handle denied");
   const send = (seq, state, progress, id = "image/render") =>
     js('window.odJobsV1?.report(' + JSON.stringify({ jobId: "opengame/" + id, state, seq, progress }) + ') ?? {ok:false}');
+  for (const [method, outside] of [
+    ["pushState", "/pricing"], ["replaceState", "/studio/auth/login#sign-in"],
+    ["pushState", "/studio-preview/#return"], ["replaceState", "/pricing#details"],
+  ]) {
+    assert.ok((await send(0, "RUNNING", 0.2, "video/depart")).ok);
+    await js(`window.departed = odJobsV1;
+      window.reopened = 0;
+      addEventListener("od-jobs-v1-ready", () => reopened++);
+      history.${method}({}, "", ${JSON.stringify(outside)});
+      history.${method}({}, "", "/studio/create/text-to-image")`);
+    await delay(250);
+    assert.equal(bars.at(-1), -1);
+    assert.equal(await js("typeof window.odJobsV1"), "undefined", outside);
+    assert.equal(await js("reopened"), 0);
+    assert.equal((await js('departed.report({ jobId:"opengame/video/depart", state:"RUNNING", seq:1 })')).ok, false);
+    const loaded = once(view, "did-finish-load");
+    view.reload();
+    await loaded;
+    await ready();
+  }
+  console.log("PASS leaving Studio or entering auth revokes the loader across history returns until a verified reload");
   assert.equal((await send(0, "RUNNING", 0.4, "audio/song")).ok, false);
   assert.ok((await send(0, "RUNNING", 0.4)).ok);
   assert.equal(bars.at(-1), 0.4);

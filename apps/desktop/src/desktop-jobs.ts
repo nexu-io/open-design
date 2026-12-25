@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { z } from "zod";
 import { JOB_REPORT_DOCUMENTS } from "@open-design/bridge-contract";
+import { isJobDocumentInScope } from "@open-design/desktop-core";
 import type { DesktopShellRuntime } from "./main.js";
 import { attachJobChannel } from "./job-channel.js";
 import { observeJobs, studioBase, type JobEvidence } from "./job-evidence.js";
@@ -151,6 +152,7 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
       function navigate(event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>) {
         if (!event.isMainFrame) return;
         if (event.isSameDocument) {
+          if (!isJobDocumentInScope(event.url)) return clear();
           if (!channel?.retains(jobLocation(event.url))) leave();
           return;
         }
@@ -207,6 +209,8 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
       }
       function moved(_: Electron.Event, url: string, main: boolean) {
         if (!main) return;
+        // Leaving the mount invalidates the document, including its re-entry callback.
+        if (!isJobDocumentInScope(url)) return clear();
         const location = jobLocation(url);
         if (!channel?.retains(location)) {
           leave();
