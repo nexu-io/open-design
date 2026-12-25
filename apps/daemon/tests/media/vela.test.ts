@@ -120,7 +120,12 @@ describe('Vela media provider', () => {
         {
           model: 'gpt-image-2',
           kind: 'image',
-          capabilities: { quality, profiles: { generations: gptImage2, edits: gptImage2 } },
+          capabilities: {
+            edits: true,
+            max_input_images: 10,
+            quality,
+            profiles: { generations: gptImage2, edits: gptImage2 },
+          },
         },
         {
           model: 'nano-banana-2',
@@ -342,15 +347,42 @@ describe('Vela media provider', () => {
     expect(await readFile(sourcePath)).toEqual(original);
   });
 
-  it('rejects six images before spawning Vela', async () => {
-    await expect(generateMedia({
+  it('accepts six images when the live catalogue allows ten and forwards six --image values', async () => {
+    mockReadyImage('image/png');
+
+    await generateMedia({
       ...baseArgs(),
       surface: 'image',
-      model: 'vela/seedream-5.0',
+      model: 'vela/gpt-image-2',
       images: refs,
-      output: 'too-many.png',
-    })).rejects.toThrow('at most 5 input images');
-    expect(runVelaCommandMock).not.toHaveBeenCalled();
+      output: 'six-refs.png',
+    });
+
+    const [args] = imageCall();
+    expect(args.slice(0, 2)).toEqual(['image', 'edit']);
+    const inputPaths = allValuesAfter(args, '--image');
+    expect(inputPaths).toHaveLength(6);
+    expect(new Set(inputPaths.map((inputPath) => path.dirname(inputPath)))).toHaveLength(1);
+  });
+
+  it('falls back to five video images only when the catalogue omits max_input_images', async () => {
+    runVelaCommandMock.mockResolvedValue(JSON.stringify({
+      models: [{
+        model: 'doubao-seedance-2-5-260628',
+        kind: 'video',
+        capabilities: { durations: { values: [5], default: 5 } },
+      }],
+    }));
+
+    await expect(generateMedia({
+      ...baseArgs(),
+      surface: 'video',
+      model: 'vela/doubao-seedance-2-5-260628',
+      images: refs,
+      length: 5,
+      output: 'too-many-refs.mp4',
+    })).rejects.toThrow('accepts at most 5 input image(s); received 6');
+    expect(runVelaCommandMock.mock.calls.some(([args]) => args[0] === 'video')).toBe(false);
   });
 
   it('requests a published non-default aspect ratio instead of the provider default', async () => {
