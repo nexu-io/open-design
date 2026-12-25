@@ -1,3 +1,4 @@
+import { automaticChecksItem } from "./update-schedule.js";
 import { app, dialog, Menu, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
 import { randomUUID } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, renameSync } from "node:fs";
@@ -128,6 +129,7 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
       type: "checkbox", label: zh ? "下载完成通知" : "Notify when downloads finish",
       checked: prefs.downloadNotifications, click: item => toggle("downloadNotifications", item),
     },
+    automaticChecksItem(win, zh),
   ]);
   function refresh(): void {
     const state = login.read();

@@ -5,7 +5,10 @@ import {
 } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
 import { appId } from "./next-identity.js";
-import { source } from "./update-source.js";
+import { packagedSource } from "./update-source.js";
+import { checkUpdateV2, stageUpdateV2, UpdateStateError, type ClientSource } from "@open-design/desktop-adapters";
+import { readUpdate, UpdateTransportError } from "./update-network.js";
+import { scheduleUpdates } from "./update-schedule.js";
 
 type Staged = NonNullable<Awaited<ReturnType<typeof stageUpdate>>>;
 type Prepared = Awaited<ReturnType<typeof prepareUpdate>>;
@@ -29,7 +32,8 @@ export function manualUpdate(win: BrowserWindow): (() => Promise<void>) | undefi
 
 export function updateTarget(): UpdateTarget | undefined {
   if (!app.isPackaged) return;
-  return selectUpdateTarget(source, process.platform, process.arch, app.getVersion());
+  const version = app.getVersion();
+  return selectUpdateTarget(packagedSource(version), process.platform, process.arch, version);
 }
 
 export async function confirmRevealBackup(
@@ -51,19 +55,21 @@ export function attachUpdater(
 ): void {
   const target = updateTarget();
   if (!target) return;
+  const source = packagedSource(target.version);
   const check = (manual: boolean) => checkForUpdate(win, runtime, quit, source, target, prepareUpdate, manual);
   checks.set(win, () => check(true));
   win.once("ready-to-show", () => {
-    if (started) return;
+    const startup = !started;
     started = true;
-    void check(false);
+    if ("channel" in source) scheduleUpdates(win, () => check(false), startup);
+    else if (startup) void check(false);
   });
 }
 
 export async function checkForUpdate(
   win: BrowserWindow, runtime: DesktopShellRuntime,
   quit: (install: () => Promise<void>) => Promise<boolean>,
-  feed: UpdateSource, target: UpdateTarget, prepareInstall: typeof prepareUpdate, manual = false,
+  feed: UpdateSource | ClientSource, target: UpdateTarget, prepareInstall: typeof prepareUpdate, manual = false,
   preflight: typeof checkUpdateLocation = checkUpdateLocation,
 ): Promise<void> {
   const abort = new AbortController();
@@ -101,7 +107,11 @@ export async function checkForUpdate(
     await (sweep ??= cleanUpdateStaging(parent).catch(() => {}));
     if (!available()) return;
     const downloads = () => app.getPath("downloads");
-    staged = await stageUpdate(feed, target, parent, abort.signal, async item => {
+    const client = "channel" in feed ? {
+      source: feed, target, root: parent, read: readUpdate,
+      state: () => ({ policy: runtime.policy, effectiveArch: runtime.getState().updater.effectiveArch }),
+    } : undefined;
+    const admit = async (item: Staged["item"]) => {
       if (!available() || runtime.policy.revokedShellVersions.includes(item.version)) return false;
       // Each verified per-target manifest lists exactly one complete release.
       runtime.dispatch({
@@ -111,7 +121,9 @@ export async function checkForUpdate(
       if (runtime.getState().updater.effectiveArch !== item.arch) return false;
       await preflight(target, process.execPath, downloads, abort.signal);
       return available();
-    });
+    };
+    staged = client ? await stageUpdateV2(client, abort.signal, admit)
+      : await stageUpdate(feed, target, parent, abort.signal, admit);
     if (!available()) return;
     if (!staged) return await notice("暂无可用更新。", "No updates available.");
     prepared = await prepareInstall(staged, target, {
@@ -128,9 +140,30 @@ export async function checkForUpdate(
     if (choice.response !== 1 || !available()) return;
     await prepared.recheck?.();
     if (!available()) return;
-    checkReleaseTime(staged.item);
+    const { item } = staged;
+    if (client) {
+      manual = true;
+      const fresh = await checkUpdateV2(client, abort.signal, item);
+      if (!fresh || !available()) return await notice("更新已暂停，请重新检查。", "Update paused. Check again.");
+      checkReleaseTime(fresh);
+    }
+    checkReleaseTime(item);
     installed = await quit(prepared.install);
   } catch (error) {
+    if (error instanceof UpdateStateError) {
+      return await notice("无法读取或保存更新记录。请检查本地存储并联系支持。",
+        "Cannot read or save update history. Check local storage and contact support.").catch(() => {});
+    }
+    if (error instanceof UpdateTransportError) {
+      const messages = {
+        proxy: ["代理服务器需要登录。请在系统中登录代理后重试。", "Sign in to your system proxy and try again."],
+        certificate: ["无法验证更新服务器的证书，请检查系统时间和证书设置。", "Cannot verify the update server certificate. Check the system clock and certificates."],
+        offline: ["无法连接更新服务器，请检查网络后重试。", "Cannot reach the update server. Check the network and try again."],
+        redirect: ["更新地址发生跳转，已停止安装。", "The update server redirected the request. Installation stopped."],
+      } as const;
+      const [cn, en] = messages[error.kind];
+      return await notice(cn, en).catch(() => {});
+    }
     if (error instanceof UpdateLocationError && available()) {
       const message = app.getLocale().startsWith("zh")
         ? "当前位置无法更新。请退出应用，把这版 OpenDesign 移到「应用程序」后重新打开。若有同名应用，请放进单独的文件夹，不要覆盖。"
