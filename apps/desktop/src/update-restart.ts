@@ -5,7 +5,8 @@ import { confirmLeave, isCloseProbe } from "./close.js";
 import { flushStore } from "./shutdown.js";
 
 export const quitBudgetMs = 9000;
-export type Recheck = (signal: AbortSignal) => Promise<() => void>;
+type Recheck = (signal: AbortSignal) => Promise<() => void>;
+export type QuitForUpdate = (install: () => Promise<void>, recheck: Recheck, previewConfirmed: boolean) => Promise<boolean>;
 interface Editor {
   win: BrowserWindow;
   switching(): boolean;
@@ -32,10 +33,13 @@ export function cancelUpdateRestart(runtime: DesktopShellRuntime): void {
 
 // Chromium exposes the effective origin even when a sandboxed preview
 // does not respond. No script has to run inside the preview.
-export function hasUnreadablePreview(runtime: DesktopShellRuntime): boolean {
+export async function hasPreviewRisk(runtime: DesktopShellRuntime): Promise<boolean> {
   for (const { win } of editors.get(runtime) ?? []) {
     const main = win.webContents.mainFrame;
-    if (main.framesInSubtree.some(frame => frame !== main && needsPreviewWarning(main.origin, frame.origin))) return true;
+    const origins = main.framesInSubtree.filter(frame => frame !== main).map(frame => frame.origin);
+    if (!origins.length) continue;
+    const hasText: unknown = await win.webContents.executeJavaScriptInIsolatedWorld(999, [{ code: "window.hasPreviewText?.()" }]);
+    if (needsPreviewWarning(main.origin, origins, hasText !== false)) return true;
   }
   return false;
 }
@@ -51,7 +55,8 @@ async function revision(win: BrowserWindow): Promise<number | null> {
 // probe and an unchanged main editor revision are mandatory.
 export async function prepareRestart(
   runtime: DesktopShellRuntime, owner: BrowserWindow, recheck: Recheck,
-  commit: (others: readonly Editor[]) => void, budgetMs = 30000,
+  commit: (others: readonly Editor[]) => void,
+  { budgetMs = 30000, previewConfirmed = false }: { budgetMs?: number; previewConfirmed?: boolean } = {},
 ): Promise<boolean> {
   const group = editors.get(runtime);
   if (!group || locks.has(runtime) || ![...group].some(e => e.win === owner)) return false;
@@ -88,12 +93,15 @@ export async function prepareRestart(
     return stable() && flushStore(runtime, Math.min(until, performance.now() + 2000)) === "complete" && stable();
   }
   async function verify(): Promise<boolean> {
+    // If risk appears after an ordinary confirmation, stop without asking twice.
+    if (!previewConfirmed && await hasPreviewRisk(runtime)) return false;
     const revisions = await Promise.all(windows.map(e => revision(e.win)));
     if (revisions.includes(null) || !await probeAndFlush()) return false;
     const fresh = await recheck(signal);
     // The second beforeunload can veto or write more state after the
     // network and native checks. Flush those writes before committing.
     if (!await probeAndFlush()) return false;
+    if (!previewConfirmed && await hasPreviewRisk(runtime)) return false;
     const unchanged = await Promise.all(windows.map(async ({ win }, index) => await revision(win) === revisions[index]));
     if (!unchanged.every(Boolean) || !stable() || windows.some(e => e.win.webContents.isLoadingMainFrame())) return false;
     if (!windows.every(e => e.idle())) return false;

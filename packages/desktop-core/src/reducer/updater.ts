@@ -2,8 +2,8 @@ import type { KernelInput, SliceResult, UpdaterState } from "./types.js";
 
 // An opaque origin serializes as "null" and cannot establish same-origin
 // access, even if the parent origin also serializes as "null".
-export function needsPreviewWarning(parent: string, child: string): boolean {
-  return !child || child === "null" || child !== parent;
+export function needsPreviewWarning(parent: string, children: readonly string[], hasEditableText: boolean): boolean {
+  return hasEditableText || children.some(child => !child || child === "null" || child !== parent);
 }
 
 // Only an explicitly idle snapshot permits an update to interrupt the session.

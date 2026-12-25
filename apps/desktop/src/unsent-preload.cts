@@ -6,43 +6,25 @@ const edited = new WeakSet<Element>();
 let revision = 0;
 
 function rememberEdit(event: Event): void {
-  if (event.currentTarget === window) revision++;
-  if (!event.isTrusted || !event.target) return;
-  // A same-origin child has its own Node and Element constructors.
-  const node = event.target as Node;
-  const target = node.nodeType === Node.ELEMENT_NODE ? node as HTMLElement : node.parentElement;
+  revision++;
+  if (!event.isTrusted || !(event.target instanceof Node)) return;
+  const target = event.target instanceof Element ? event.target : event.target.parentElement;
   if (!target) return;
   if (target.matches("input,textarea")) {
     edited.add(target);
     return;
   }
-  if (!target.isContentEditable) return;
+  if (!(target instanceof HTMLElement) || !target.isContentEditable) return;
   let host = target;
   while (host.parentElement?.isContentEditable) host = host.parentElement;
   edited.add(host);
 }
 
-// Capture edits in readable documents using the same isolated listener.
-// Nested documents can finish loading before their containing iframe.
-function track(view: Window): void {
-  for (const type of ["input", "beforeinput", "paste"]) {
-    EventTarget.prototype.addEventListener.call(view, type, rememberEdit, true);
-  }
-  EventTarget.prototype.addEventListener.call(view.document, "load", loaded, true);
+// Editors may consume paste or beforeinput and write their own DOM without
+// dispatching input. Observe the original trusted event before page handlers.
+for (const type of ["input", "beforeinput", "paste"]) {
+  EventTarget.prototype.addEventListener.call(window, type, rememberEdit, true);
 }
-
-function loaded(event: Event): void {
-  const frame = event.target as HTMLIFrameElement | null;
-  if (frame?.tagName === "IFRAME" || frame?.tagName === "FRAME") trackChild(frame);
-}
-
-function trackChild(frame: HTMLIFrameElement): void {
-  const doc = frame.contentDocument;
-  if (!doc?.defaultView) return;
-  track(doc.defaultView);
-  for (const child of Document.prototype.querySelectorAll.call(doc, "iframe,frame")) trackChild(child as HTMLIFrameElement);
-}
-track(window);
 
 function visible(el: HTMLElement): boolean {
   return el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
@@ -53,15 +35,14 @@ function hasUnsent(doc: Document, updating = false): boolean {
   const elements = Document.prototype.querySelectorAll.call(doc, "input,textarea,[contenteditable],iframe,frame");
   for (const el of elements as NodeListOf<HTMLElement>) {
     if (el.matches("iframe,frame")) {
-      if (!updating && !visible(el)) continue;
+      if (updating || !visible(el)) continue;
       const child = (el as HTMLIFrameElement).contentDocument;
-      if (child && hasUnsent(child, updating)) return true;
+      if (child && hasUnsent(child)) return true;
       continue;
     }
-    // Ordinary close retains its existing child default-value rule. During
-    // update a controlled field may mirror every edit into its default.
-    const useHistory = updating || doc === document;
-    if (useHistory && !edited.has(el)) continue;
+    // A child may accept input before load or replace its document. Inspect
+    // its current controls without relying on event history in that frame.
+    if (doc === document && !edited.has(el)) continue;
     if (!visible(el) || el.matches(":disabled") ||
         el.closest('[inert],[aria-readonly="true"],[aria-disabled="true"],[role="search"],[role="searchbox"],search')) continue;
     if ([el.id, el.getAttribute("name"), el.getAttribute("placeholder"), el.getAttribute("aria-label")].some(
@@ -72,8 +53,25 @@ function hasUnsent(doc: Document, updating = false): boolean {
       if (field.readOnly || !["text", "textarea", "email", "url", "tel"].includes(field.type)) continue;
       if (field.getAttribute("autocomplete")?.split(/\s+/).some(token =>
         ["current-password", "new-password", "one-time-code"].includes(token.toLowerCase()))) continue;
-      if ((useHistory || field.value !== field.defaultValue) && field.value.trim()) return true;
+      if ((doc === document || field.value !== field.defaultValue) && field.value.trim()) return true;
     } else if (el.isContentEditable && el.innerText.trim()) return true;
+  }
+  return false;
+}
+
+// A preview can accept edits before load and synchronize its default value.
+// Report only the presence of visible editable text, including prefilled text.
+function hasPreviewText(doc: Document): boolean {
+  for (const frame of Document.prototype.querySelectorAll.call(doc, "iframe,frame") as NodeListOf<HTMLIFrameElement>) {
+    const child = frame.contentDocument;
+    if (!child || !visible(frame)) continue;
+    const fields = Document.prototype.querySelectorAll.call(child, "input:read-write,textarea:read-write,[contenteditable]:read-write");
+    for (const el of fields as NodeListOf<HTMLElement>) {
+      if (!visible(el) || el.closest('[inert],[aria-readonly="true"],[aria-disabled="true"]')) continue;
+      const text = el.matches("input,textarea") ? (el as HTMLInputElement | HTMLTextAreaElement).value : el.innerText;
+      if (text.trim()) return true;
+    }
+    if (hasPreviewText(child)) return true;
   }
   return false;
 }
@@ -81,4 +79,5 @@ function hasUnsent(doc: Document, updating = false): boolean {
 Object.assign(window, {
   editRevision: () => hasUnsent(document, true) ? null : revision,
   hasUnsent: (updating = false) => hasUnsent(document, updating),
+  hasPreviewText: () => hasPreviewText(document),
 });

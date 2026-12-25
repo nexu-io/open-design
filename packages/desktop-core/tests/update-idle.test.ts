@@ -12,11 +12,12 @@ it("requires every download and agent activity to be known idle", () => {
   }
 });
 
-it("warns before restart for an unreadable preview even when both origins are opaque", () => {
+it("warns before restart for unreadable previews or editable text in a readable preview", () => {
   const origin = "https://editor.invalid";
-  assert.equal(needsPreviewWarning(origin, origin), false);
+  assert.equal(needsPreviewWarning(origin, [origin], false), false);
+  assert.equal(needsPreviewWarning(origin, [origin], true), true);
   for (const child of ["", "null", origin + ":8443", "https://preview.invalid"]) {
-    assert.equal(needsPreviewWarning(origin, child), true);
+    assert.equal(needsPreviewWarning(origin, [origin, child], false), true);
   }
-  assert.equal(needsPreviewWarning("null", "null"), true);
+  assert.equal(needsPreviewWarning("null", ["null"], false), true);
 });

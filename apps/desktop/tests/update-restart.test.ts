@@ -159,7 +159,7 @@ it("unlocks on timeout even if a provider ignores cancellation and settles late"
   registerEditor(runtime, { win, switching: () => false, idle: () => true });
   const pending = Promise.withResolvers();
   const started = Promise.withResolvers();
-  const result = prepareRestart(runtime, win, signal => { started.resolve(signal); return pending.promise; }, assert.fail, 150);
+  const result = prepareRestart(runtime, win, signal => { started.resolve(signal); return pending.promise; }, assert.fail, { budgetMs: 150 });
   const signal = await started.promise;
   assert.equal(await result, false);
   assert.ok(win.enabled && signal.aborted && !updateLocked(runtime));

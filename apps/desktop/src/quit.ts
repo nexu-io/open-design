@@ -1,7 +1,7 @@
 import { useChinese } from "./native-options.js";
 import { canRestartForUpdate } from "@open-design/desktop-core";
 import { connectingAgent } from "./agent-connect.js";
-import { cancelUpdateRestart, prepareRestart, quitBudgetMs, registerEditor, updateLocked, type Recheck } from "./update-restart.js";
+import { cancelUpdateRestart, prepareRestart, quitBudgetMs, registerEditor, updateLocked, type QuitForUpdate } from "./update-restart.js";
 import { drainUpdates, reportInstallFailure } from "./updater.js";
 import { guardClose } from "./close.js";
 import { completeStage, flushDeadline, flushStore } from "./shutdown.js";
@@ -81,7 +81,7 @@ export function confirmDownloads(win: BrowserWindow, downloads: Downloads & { sa
 export function attachQuit(
   win: BrowserWindow, runtime: DesktopShellRuntime, downloads: Downloads,
   login?: { switching?(): boolean; settle(): Promise<void>; resume(): void },
-): (install: () => Promise<void>, recheck: Recheck) => Promise<boolean> {
+): QuitForUpdate {
   const view = win.webContents;
   const profile = view.session;
   const { dispatch, getState } = runtime;
@@ -291,13 +291,13 @@ export function attachQuit(
     }
   }
 
-  return (install, recheck) => new Promise((resolve, reject) => {
+  return (install, recheck, previewConfirmed) => new Promise((resolve, reject) => {
     if (!canRequest() || !idleForUpdate() || !recheck) return resolve(false);
     void prepareRestart(runtime, win, recheck, others => {
       for (const editor of others) editor.retire();
       intent = { install, finish: resolve };
       prevalidated = true;
       begin(false);
-    }).then(started => { if (!started) resolve(false); }, reject);
+    }, { previewConfirmed }).then(started => { if (!started) resolve(false); }, reject);
   });
 }

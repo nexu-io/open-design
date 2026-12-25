@@ -14,6 +14,7 @@ function launch(mode) {
   });
 }
 for (const mode of ["--proxy", "--cross-origin", "--frame-empty", "--frame-dirty", "--frame-nested",
+  "--frame-slow", "--frame-rich", "--frame-inactive",
   "--frame-controlled", "--frame-cleared", "--frame-prefilled", "--frame-late", "--frame-multiple", "--frame-stall",
   "--timeout", "--interleaved", "--prepare", "--install-error", "--upgrade", "--restart", "--safe-mode"]) {
   if (mode === "--safe-mode") {

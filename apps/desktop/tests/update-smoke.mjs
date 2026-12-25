@@ -16,8 +16,11 @@ import { attachQuit, requestRestart } from "../dist/quit.js";
 import { attachUpdater, checkForUpdate, confirmRevealBackup } from "../dist/updater.js";
 import { loopback } from "./update-source.mjs";
 
-async function serve(html) {
-  const server = createServer((_, res) => res.setHeader("Content-Type", "text/html").end(html));
+async function serve(html, slow) {
+  const server = createServer((req, res) => {
+    if (slow && req.url === "/slow") return slow.resolve(res);
+    res.setHeader("Content-Type", "text/html").end(html);
+  });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   return { url: "http://127.0.0.1:" + server.address().port, close: () => server.close() };
@@ -127,9 +130,12 @@ app.whenReady().then(async () => {
   const quit = attachQuit(win, runtime, downloads, { async settle() {}, resume: resumed.resolve });
   const mode = process.argv.at(-1);
   if (mode === "--cross-origin" || mode.startsWith("--frame-")) {
-    const same = ["--frame-controlled", "--frame-cleared", "--frame-late", "--frame-prefilled"].includes(mode);
+    const slow = mode === "--frame-slow" ? Promise.withResolvers() : undefined;
+    const same = slow !== undefined || ["--frame-controlled", "--frame-cleared", "--frame-late",
+      "--frame-prefilled", "--frame-rich", "--frame-inactive"].includes(mode);
     const late = mode === "--frame-late";
-    const cancel = ["--cross-origin", "--frame-dirty", "--frame-nested"].includes(mode);
+    const cancel = !!slow || ["--cross-origin", "--frame-dirty", "--frame-nested", "--frame-controlled"].includes(mode);
+    const warning = !late && mode !== "--frame-cleared" && mode !== "--frame-inactive";
     const stall = mode === "--frame-stall";
     const zh = mode === "--frame-nested" || stall;
     app.getLocale = () => zh ? "zh-CN" : "en";
@@ -137,15 +143,20 @@ app.whenReady().then(async () => {
     const html = "<textarea></textarea>";
     const editor = await serve(html);
     const child = mode === "--cross-origin" ? '<iframe src="' + editor.url + '"></iframe>'
+      : slow ? '<iframe srcdoc="<textarea></textarea><img src=/slow>"></iframe>'
+      : late ? '<iframe srcdoc="<textarea></textarea>"></iframe>'
+      : mode === "--frame-rich" ? '<iframe srcdoc="<div contenteditable>prefilled</div>"></iframe>'
+      : mode === "--frame-prefilled" ? '<iframe srcdoc="<input value=prefilled>"></iframe>'
+      : mode === "--frame-inactive" ? '<iframe srcdoc="<textarea readonly>x</textarea><input hidden value=x><input disabled value=x>"></iframe>'
       : same ? '<iframe srcdoc="<textarea>prefilled</textarea>"></iframe>'
       : mode === "--frame-nested" ? sandbox(sandbox(html))
       : sandbox(html).repeat(mode === "--frame-multiple" || stall ? 2 : 1);
-    const parent = await serve(child);
+    const parent = await serve(child, slow);
     const view = win.webContents;
-    await win.loadURL(parent.url);
-    if (view.isLoading()) await once(view, "did-stop-loading");
+    const loaded = win.loadURL(parent.url);
+    const image = await slow?.promise;
+    if (!image) await loaded;
     const frame = view.mainFrame.framesInSubtree.at(-1);
-    assert.equal(await view.executeJavaScript("document.querySelector('iframe').contentDocument !== null"), same);
     const retained = () => frame.executeJavaScript("document.querySelector('textarea').value === 'fixture'");
     const type = async () => {
       assert.ok(await frame.executeJavaScript(`(() => {
@@ -162,6 +173,18 @@ app.whenReady().then(async () => {
       })()`, true));
       assert.ok(await retained());
     };
+    if (image) {
+      await frame.executeJavaScript(`document.readyState === "loading"
+        ? new Promise(resolve => addEventListener("DOMContentLoaded", () => resolve(true), { once: true })) : true`);
+      await type();
+      assert.equal(await frame.executeJavaScript("document.readyState"), "interactive");
+      image.end();
+      await loaded;
+      assert.ok(await retained());
+      console.log(mode, "trusted input before load, default synchronized, text retained after load");
+    }
+    if (view.isLoading()) await once(view, "did-stop-loading");
+    assert.equal(await view.executeJavaScript("document.querySelector('iframe').contentDocument !== null"), same);
     if (late) {
       const cookies = view.session.cookies;
       const flush = cookies.flushStore.bind(cookies);
@@ -170,7 +193,7 @@ app.whenReady().then(async () => {
         await flush();
         if (++writes === 2) await type();
       };
-    } else if (cancel || mode === "--frame-controlled" || mode === "--frame-cleared") {
+    } else if (!slow && (cancel || mode === "--frame-cleared")) {
       await type();
       if (mode === "--frame-cleared") await frame.executeJavaScript("document.querySelector('textarea').value = ''");
     }
@@ -189,7 +212,7 @@ app.whenReady().then(async () => {
     dialog.showMessageBox = async (_, options) => {
       if (options.buttons) questions.push(options);
       else notices.push(options.message);
-      return { response: cancel ? 0 : 1 };
+      return { response: cancel && options.type === "warning" ? 0 : 1 };
     };
     dialog.showMessageBoxSync = (_, options) => { questions.push(options); return 1; };
     await checkForUpdate(win, runtime, quit, feed.source, target, async staged => ({
@@ -201,19 +224,19 @@ app.whenReady().then(async () => {
     assert.equal(questions.length, 1);
     assert.equal(questions[0].defaultId, 0);
     assert.equal(questions[0].cancelId, 0);
-    if (!same) {
+    assert.equal(installs, cancel || late ? 0 : 1);
+    assert.equal(questions[0].type, warning ? "warning" : "info");
+    if (warning) {
       const expected = messagesByLocale.preview[zh ? "zh" : "en"];
       assert.equal(questions[0].message, expected.message);
       assert.deepEqual(questions[0].buttons, expected.buttons);
     }
-    if (cancel || late || mode === "--frame-controlled") {
-      assert.equal(installs, 0);
+    if (cancel || late) {
       assert.equal(checks, late ? 1 : 0);
       assert.deepEqual(notices, cancel ? [] : [messagesByLocale.paused.en]);
       assert.ok(!win.isDestroyed() && win.isEnabled() && await retained());
       assert.equal(runtime.getState().quit.phase, "Idle");
     } else {
-      assert.equal(installs, 1);
       assert.equal(checks, 1);
       assert.ok(win.isDestroyed());
     }
