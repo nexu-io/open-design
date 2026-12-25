@@ -26,10 +26,12 @@
  * (`<RUNTIME_DATA_DIR>/runs/<runId>`), which callers derive from
  * `RUNTIME_DATA_DIR`.
  */
-import { ChildProcess, spawn } from 'node:child_process';
+import { ChildProcess, execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
+import { Socket } from 'node:net';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import {
   captureProcessSnapshot,
   isProcessAlive,
@@ -238,7 +240,64 @@ function recordAgentProcessUntilGroupExits(child: ChildProcess, context: AgentPr
   child.once('close', removeRecordWhenGroupIsGone);
 }
 
-export type AgentProcessStdin = 'pipe' | 'ignore' | { readonly prompt: string };
+type ClaudeStdin = Disposable & {
+  fd: number;
+  attach(child: ChildProcess): void;
+};
+
+/**
+ * On Linux, Node's 'pipe' is a socketpair. Some Claude Code builds stop
+ * reading it after the first chunk (#3146). Use a real kernel pipe so the
+ * same JSONL channel carries the entire prompt and later steering messages.
+ * No prompt enters argv or the filesystem, and Claude stays the direct child.
+ */
+export async function prepareClaudeStdin(runDir: string): Promise<ClaudeStdin | null> {
+  if (process.platform !== 'linux') return null;
+  const name = `${STAGED_PROMPT_PREFIX}${randomUUID()}${STAGED_PROMPT_SUFFIX}`;
+  const fifo = path.join(runDir, name);
+  const { O_RDONLY, O_WRONLY, O_NONBLOCK, O_NOFOLLOW } = fs.constants;
+  let reader: number | undefined;
+  let writer: number | undefined;
+  try {
+    await fs.promises.mkdir(runDir, { recursive: true });
+    await promisify(execFile)('mkfifo', ['-m', '600', name], {
+      cwd: runDir, env: { PATH: '/usr/bin:/bin' }, timeout: 2_000,
+    });
+    // Neither open may wait for the other end. Unlink before connecting
+    // the writer and reopen the same inode through our own descriptor.
+    reader = fs.openSync(fifo, O_RDONLY | O_NONBLOCK | O_NOFOLLOW);
+    fs.unlinkSync(fifo);
+    const stat = fs.fstatSync(reader);
+    if (!stat.isFIFO() || (stat.mode & 0o077)) throw new Error('Expected a private FIFO');
+    writer = fs.openSync(`/proc/self/fd/${reader}`, O_WRONLY | O_NONBLOCK);
+    const sink = new Socket({ fd: writer, readable: false, writable: true });
+    const fd = reader;
+    let attached = false;
+    return {
+      fd,
+      attach(child) {
+        // Node leaves both aliases null for an inherited fd. Preserve the
+        // usual stdin lifecycle even when the command fails to start.
+        child.stdin = child.stdio[0] = sink;
+        child.once('close', () => sink.destroy());
+        attached = true;
+      },
+      [Symbol.dispose]() {
+        fs.closeSync(fd);
+        if (!attached) sink.destroy();
+      },
+    };
+  } catch {
+    if (reader !== undefined) fs.closeSync(reader);
+    if (writer !== undefined) fs.closeSync(writer);
+    await fs.promises.unlink(fifo).catch(() => {});
+    // Minimal containers may lack mkfifo, procfs, or FIFO support. Fall
+    // back before spawning, never retry a potentially billable run.
+    return null;
+  }
+}
+
+export type AgentProcessStdin = 'pipe' | 'ignore' | { readonly prompt: string } | ClaudeStdin;
 
 export type SpawnAgentProcessRequest = {
   command: string;
@@ -275,10 +334,11 @@ export type SpawnedAgentProcess = {
  */
 export function spawnAgentProcess(request: SpawnAgentProcessRequest): SpawnedAgentProcess {
   const detached = process.platform !== 'win32';
-  const staged = typeof request.stdin === 'object'
+  const input = typeof request.stdin === 'object' && 'prompt' in request.stdin
     ? openCompletePromptAsStdin(request.runDir, request.stdin.prompt)
-    : null;
-  const stdin = staged ? staged.fd : (request.stdin as 'pipe' | 'ignore');
+    : request.stdin;
+  const staged = typeof input === 'object' && 'releaseAfterSpawn' in input ? input : null;
+  const stdin = typeof input === 'object' ? input.fd : input;
   const spawnedAtMs = Date.now();
   let child: ChildProcess;
   try {
@@ -297,6 +357,7 @@ export function spawnAgentProcess(request: SpawnAgentProcessRequest): SpawnedAge
     staged?.releaseAfterSpawn();
   }
   const spawnReturnedAtMs = Date.now();
+  if (typeof input === 'object' && 'attach' in input) input.attach(child);
   if (staged) {
     // Windows cannot always unlink a file the child still holds open.
     child.once('close', staged.remove);

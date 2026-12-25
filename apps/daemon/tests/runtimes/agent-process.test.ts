@@ -13,6 +13,7 @@
 // subprocess and kills that subprocess the way production died. Agents here
 // are always a fake CommonJS script, never a real agent CLI.
 import { spawn, type ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -24,12 +25,14 @@ import {
   agentProcessRecordPath,
   classifyLeftoverAgentRecord,
   openCompletePromptAsStdin,
+  prepareClaudeStdin,
   reapLeftoverAgentProcesses,
   spawnAgentProcess,
   writeAgentProcessRecord,
   type AgentProcessRecord,
 } from '../../src/runtimes/agent-process.js';
 import { interruptDurableRunAfterDaemonRestart } from '../../src/runtimes/run-restart-recovery.js';
+import { encodeStreamJsonUserMessage } from '../../src/runtimes/run-steering.js';
 import type { AgentProcessFixtureConfig } from './agent-process-daemon.fixture.js';
 import { FAKE_AGENT_SOURCE, fixturePrompt, sha256 } from './agent-process-fixtures.js';
 
@@ -233,6 +236,70 @@ describe.skipIf(onWindows)('an agent receives the complete prompt or nothing', (
       staged.releaseAfterSpawn();
     }
     expect(fs.existsSync(staged.filePath)).toBe(false);
+  });
+});
+
+describe.runIf(process.platform === 'linux')('Claude stream-json stdin', () => {
+  it('drains an oversized opening frame and accepts another message on the same channel', async () => {
+    const root = tempRoot();
+    const runDir = path.join(root, 'runs', 'run-claude');
+    // #3146: the affected CLI reads once on a socketpair and never rearms
+    // the read. Report the stall immediately instead of waiting 600 seconds.
+    const cli = `
+      const fs = require('node:fs');
+      const chunk = Buffer.alloc(65536);
+      const size = fs.readSync(0, chunk);
+      if (fs.fstatSync(0).isSocket() && !chunk.subarray(0, size).includes(10)) {
+        console.log('stalled after ' + size + ' bytes');
+      } else {
+        const body = Buffer.concat([chunk.subarray(0, size), fs.readFileSync(0)]);
+        console.log(require('node:crypto').createHash('sha256').update(body).digest('hex'));
+      }
+    `;
+    let child: ChildProcess;
+    {
+      using input = await prepareClaudeStdin(runDir);
+      child = spawnAgentProcess({
+        command: process.execPath, args: ['-e', cli], cwd: root, env: {},
+        stdin: input ?? 'pipe', runDir, runId: 'run-claude',
+      }).child;
+    }
+    const opening = encodeStreamJsonUserMessage(fixturePrompt(288 * 1024) + '尾部');
+    const steer = encodeStreamJsonUserMessage('keep the navigation');
+    let report = '';
+    child.stdout!.on('data', (chunk) => { report += chunk; });
+    // The simulated stall closes the reader while the writer is buffered.
+    child.stdin!.on('error', (error: NodeJS.ErrnoException) => {
+      if (error.code !== 'EPIPE' && error.code !== 'ECONNRESET') throw error;
+    });
+    child.stdin!.write(opening);
+    child.stdin!.end(steer);
+    const [code] = await once(child, 'close');
+    expect(code).toBe(0);
+    expect(report.trim()).toBe(sha256(opening + steer));
+  });
+
+  it('unlinks before spawn and releases the writer if the CLI cannot start', async () => {
+    const root = tempRoot();
+    const runDir = path.join(root, 'runs', 'run-claude');
+    let child: ChildProcess;
+    {
+      using input = await prepareClaudeStdin(runDir);
+      if (!input) throw new Error('Expected a Linux FIFO');
+      const stat = fs.fstatSync(input.fd);
+      expect(stat.isFIFO()).toBe(true);
+      expect(stat.mode & 0o077).toBe(0);
+      expect(stat.nlink).toBe(0);
+      child = spawnAgentProcess({
+        command: path.join(root, 'missing-claude'), args: [], cwd: root, env: {},
+        stdin: input, runDir, runId: 'run-claude',
+      }).child;
+    }
+    const failure = new Promise<NodeJS.ErrnoException>((resolve) => child.once('error', resolve));
+    await new Promise<void>((resolve) => child.once('close', () => resolve()));
+    expect((await failure).code).toBe('ENOENT');
+    expect(child.stdin?.destroyed).toBe(true);
+    expect(fs.readdirSync(runDir)).toEqual([]);
   });
 });
 
