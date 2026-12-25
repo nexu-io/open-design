@@ -58,7 +58,11 @@ export class ChildFrames {
     // Never borrow or detach someone else's session. No sample means
     // the same bounded wait and default-cancel choice as a frozen frame.
     if (client.isAttached()) return;
-    try { client.attach(); } catch { return; }
+    try { client.attach(); }
+    catch {
+      console.warn("Child frame inspection unavailable");
+      return;
+    }
     this.attached = true;
     client.on("message", this.message);
     client.once("detach", this.detached);
