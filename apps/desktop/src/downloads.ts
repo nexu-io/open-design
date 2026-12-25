@@ -1,3 +1,4 @@
+import { useChinese, downloadPath } from "./native-options.js";
 import { displayName } from "./next-identity.js";
 import { app, dialog, session, utilityProcess, type BrowserWindow, type UtilityProcess } from "electron";
 import { link, lstat, mkdtemp, rm } from "node:fs/promises";
@@ -37,7 +38,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
   function offerInterruptedDownload(): boolean {
     const item = interrupted.values().next().value;
     if (!item || !direct.has(item)) return false;
-    const zh = app.getLocale().startsWith("zh");
+    const zh = useChinese();
     const name = suggestion(parse(item.getFilename()).base);
     const buttons = zh ? ["稍后处理", "取消下载"] : ["Later", "Cancel download"];
     if (item.canResume()) buttons.push(zh ? "继续下载" : "Resume download");
@@ -79,6 +80,10 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     // Chromium owns blob URLs and authenticated same-origin exports, including Save As.
     if ((target.protocol === "blob:" || target.protocol === "https:") &&
         target.origin === new URL(source.getURL()).origin) {
+      item.setSaveDialogOptions({
+        defaultPath: downloadPath(suggestion(item.getFilename())),
+        properties: ["showOverwriteConfirmation", "dontAddToRecent"],
+      });
       direct.add(item);
       let transfer: ReturnType<typeof feedback.start> | undefined;
       function progress(_: Electron.Event, state: string): void {
@@ -112,7 +117,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     if (downloads.pending || target.protocol !== "https:" || !origins.includes(target.origin)) return;
     downloads.pending = save(url, filename).then(async copy => {
       if (copy && !downloads.closing && !win.isDestroyed()) {
-        const zh = app.getLocale().startsWith("zh");
+        const zh = useChinese();
         await dialog.showMessageBox(win, {
           type: "none", message: zh ? "已保留原文件。副本已保存到" : "Original kept. Copy saved to",
           detail: copy, buttons: [zh ? "好" : "OK"],
@@ -125,14 +130,14 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
   }
 
   async function save(url: string, filename: string): Promise<string | undefined> {
-    const result = await dialog.showSaveDialog(win, { defaultPath: filename, properties: ["showOverwriteConfirmation", "dontAddToRecent"] });
+    const result = await dialog.showSaveDialog(win, { defaultPath: downloadPath(filename), properties: ["showOverwriteConfirmation", "dontAddToRecent"] });
     if (result.canceled || downloads.closing || win.isDestroyed()) return;
     const original = await lstat(result.filePath, { bigint: true }).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "ENOENT") throw error;
       return undefined;
     });
     if (downloads.closing || win.isDestroyed()) return;
-    const zh = app.getLocale().startsWith("zh");
+    const zh = useChinese();
     if (original) {
       if (!original.isFile()) throw new Error("Invalid destination");
       const choice = await dialog.showMessageBox(win, {

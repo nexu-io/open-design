@@ -1,3 +1,4 @@
+import { useChinese } from "./native-options.js";
 import { confirmRevealBackup } from "./updater.js";
 import { hardwareAccelerationEnabled, preferencesMenu } from "./preferences.js";
 import { openAccountWindows } from "./account-windows.js";
@@ -12,6 +13,7 @@ import { TelemetryGate, checkBackups, fireAndLog, locateUpdateBackup, sanitizePr
 import { bootstrapDesktopShell, loadDistributionManifest } from "./main.js";
 import { installMenu } from "./menu.js";
 import { attachWindowChrome, windowChromeOptions } from "./window-chrome.js";
+import { attachWindowTheme } from "./window-theme.js";
 import { attachStudio, installStudioPermissions } from "./studio.js";
 import { attachContextMenu, configureSpelling } from "./context-menu.js";
 import { createWindowState } from "./window-state.js";
@@ -72,12 +74,13 @@ if (app.isPackaged && args.rejectedFlags.length) {
       },
     });
     installStudioPermissions(win.webContents);
+    attachWindowTheme(win);
     attachWindowState(win);
     attachWindowChrome(win, process.platform);
     win.webContents.on("render-process-gone", (_, details) => {
       if (details.reason !== "clean-exit") recordStartupCrash();
     });
-    const zh = app.getLocale().startsWith("zh");
+    const zh = useChinese();
     if (checkUpdateBackup) win.once("show", () => {
       if (!checkUpdateBackup) return;
       checkUpdateBackup = false;
