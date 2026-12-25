@@ -8,6 +8,8 @@ import { attachAgentIntent, type AgentIntent } from "./agent-intent.js";
 import type { DesktopShellRuntime } from "./main.js";
 
 let busy = false;
+export function connectingAgent(): boolean { return busy; }
+
 const command = (program: Program, key: Command): string =>
   invocation(program, key).map(arg => /\s/.test(arg) ? JSON.stringify(arg) : arg).join(" ");
 
@@ -35,7 +37,9 @@ export function attachLocalAgents(
     let prompting = false;
     function current(): boolean {
       const { session, boot, quit } = runtime.getState();
-      return !signal.aborted && (!intent || confirmed || intent.current()) && !win.isDestroyed() && (prompting || win.isEnabled()) && ready() && !boot.safeModeActive &&
+      // Other modal sheets temporarily disable the parent during a confirmed command.
+      return !signal.aborted && (!intent || confirmed || intent.current()) && !win.isDestroyed() &&
+        (confirmed || prompting || win.isEnabled()) && ready() && !boot.safeModeActive &&
         quit.phase === "Idle" && session.phase !== "Draining" && session.phase === phase &&
         session.activeAccountId === activeAccountId && session.hydrationId === hydrationId;
     }

@@ -14,6 +14,8 @@ export async function inspect(agent: Agent, path: string, run: Run, signal: Abor
 // to shutdown until compensation and backup disposal have both finished.
 const pending = new Map<string, { operation: Promise<unknown>; cleanup: AbortController }>();
 
+export function hasAgentChanges(): boolean { return pending.size > 0; }
+
 export function drainAgentChanges(): Promise<unknown> {
   return Promise.allSettled(Array.from(pending.values(), change => change.operation));
 }

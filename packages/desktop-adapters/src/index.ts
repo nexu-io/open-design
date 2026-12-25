@@ -59,7 +59,7 @@ export {
 } from "./transfer/network-proxy.js";
 export type { HttpsGetResult, PacProxyRoute } from "./transfer/network-proxy.js";
 
-export { resolveEffectiveUpdateArch } from "./updater/index.js";
+export { resolveEffectiveUpdateArch, checkUpdateLocation, prepareUpdate, selectUpdateTarget } from "./updater/index.js";
 export type { EffectiveUpdateArchResult } from "./updater/index.js";
 
 export { loadLegacyHandoffContract } from "./legacy/index.js";
@@ -85,11 +85,11 @@ export { exportDiagnosticBundle } from "./telemetry/diagnostics.js";
 export type { ExportDiagnosticBundleOptions } from "./telemetry/diagnostics.js";
 export { cleanUpdateStaging, checkReleaseTime, isUpdateVersion, stageUpdate, updateFeedUrl } from "./updater/feed.js";
 export type { UpdateRelease, UpdateSource, UpdateTarget } from "./updater/feed.js";
-export { prepareMacUpdate } from "./updater/mac.js";
+export { locateUpdateBackup, prepareMacUpdate, UpdateLocationError } from "./updater/mac.js";
 export { prepareWindowsUpdate } from "./updater/windows.js";
 
 export { endpoint, findAgent, invocation, runAgent } from "./os-security/agent-cli.js";
 export type { Agent, Command, Program } from "./os-security/agent-cli.js";
 export { backupPath, prepareAgentDirectory } from "./storage/agent-config.js";
-export { changeAgent, drainAgentChanges, inspect, stopAgentCleanup, type Action } from "./storage/agent-change.js";
+export { changeAgent, drainAgentChanges, hasAgentChanges, inspect, stopAgentCleanup, type Action } from "./storage/agent-change.js";
 export { agentPaths, checkBackups, recoveryWarning } from "./storage/agent-recovery.js";
