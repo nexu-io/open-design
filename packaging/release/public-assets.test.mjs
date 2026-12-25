@@ -51,5 +51,8 @@ test('proof workflow restricts issuance to the dedicated caller and pins every a
     assert(workflow.includes('subject-path: subjects/${{ fromJSON(inputs.' + slot + ').name }}'));
     assert(workflow.includes('sbom-path: ' + slot + '.cdx.json'));
   }
-  assert(workflow.indexOf('run: node packaging/release/proof.mjs') < workflow.indexOf('uses: actions/attest@'));
+  const preflight = workflow.indexOf('run: node packaging/release/proof.mjs');
+  assert(preflight >= 0 && preflight < workflow.indexOf('uses: actions/attest@'));
+  assert.doesNotMatch(workflow, /continue-on-error|always\(|!cancelled\(/);
+  assert.doesNotMatch(workflow.slice(preflight), /\n +if:/);
 });

@@ -60,6 +60,32 @@ Approve next-beta-publish for the same draft. Record its ID and confirm Latest
 is unchanged. A timeout can follow a successful write. Inspect the ID first.
 Never rerun publication to repair a check.
 
+## Proof preflight and partial publication
+
+Before staging any subject, validate all three inventories against the closed
+[CycloneDX 1.6 JSON structure](https://github.com/CycloneDX/specification/blob/1.6/schema/bom-1.6.schema.json)
+used by the generator. The offline validator rejects fields outside this
+subset. Then check every installer binding, digest, component reference and
+dependency path from the application. Workspace hashes cover the sorted
+relative file inventory of each packaged module. The excluded lockfile
+connects build and other-platform inputs without marking them as shipped.
+Any failure stops the entire batch before the first public write.
+
+After anonymous byte verification the hosted job performs four sequential
+writes. First it records one provenance statement for the three installers
+and SHA256SUMS together. Then it binds one SBOM per installer in Apple silicon,
+Intel and Windows order. These writes are permanent and non-atomic.
+
+If any step fails or times out, freeze feed changes and expansion. Record the
+release ID, SHA, run, step, subject digests and existing proof links. Verify
+each subject and predicate below, including the interrupted step. A timeout
+can follow a successful write. Keep missing or ambiguous proofs marked
+incomplete. Never rerun publication or replace public bytes to repair proof
+coverage. Escalate to the release lead for separate approval of missing
+proofs against the same reviewed bytes or a higher corrected release. A
+withdrawal cannot remove already issued proofs. Recheck the entire set
+before reopening the feed.
+
 ## Public verification
 
 Require anonymous inventory, checksum, signature, clean launch and previous

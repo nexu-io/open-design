@@ -73,7 +73,14 @@ export function sbom({ root, payload, app, target, version, installerHash }) {
       dependsOn.push(id);
       if (visited.has(name)) continue;
       visited.add(name);
-      components.push(library(dep, lock, 'required'));
+      const component = library(dep, lock, 'required');
+      // Workspace packages have no registry archive. Hash the shipped tree,
+      // including relative names and link targets in inventory order.
+      if (!component.hashes) {
+        const tree = inventory(join(modules, name));
+        component.hashes = hash(createHash('sha256').update(JSON.stringify(tree)).digest('hex'));
+      }
+      components.push(component);
       visit(dep, id);
     }
     return dependsOn;
@@ -92,10 +99,20 @@ export function sbom({ root, payload, app, target, version, installerHash }) {
   for (const path of native) components.push({ type: 'file', name: path, 'bom-ref': 'native/' + path,
     hashes: hash(digest(join(payload, path))) });
   const shipped = new Set(components.map(c => c['bom-ref']));
+  // Keep build-only and other-platform packages reachable through the
+  // excluded lockfile without claiming they are direct runtime dependencies.
+  const excluded = [];
   for (const id of [...lock.keys()].sort()) {
     if (shipped.has(id)) continue;
+    excluded.push(id);
     const at = id.lastIndexOf('@');
     components.push(library({ name: id.slice(0, at), version: id.slice(at + 1) }, lock, 'excluded'));
+  }
+  if (excluded.length) {
+    direct.push('lockfile');
+    components.push({ type: 'file', name: 'pnpm-lock.yaml', 'bom-ref': 'lockfile', scope: 'excluded',
+      hashes: hash(digest(join(root, 'pnpm-lock.yaml'))) });
+    dependencies.push({ ref: 'lockfile', dependsOn: excluded });
   }
   return { bomFormat: 'CycloneDX', specVersion: '1.6', version: 1,
     metadata: { component: { type: 'application', 'bom-ref': 'desktop', name: 'OpenDesign', version,
