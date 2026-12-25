@@ -33,7 +33,7 @@ Use `--lang` only to override auto-detection (e.g. stylized accents):
 
 Valid `--lang` codes: `en-us`, `en-gb`, `es`, `fr-fr`, `hi`, `it`, `pt-br`, `ja`, `zh`.
 
-Non-English phonemization requires `espeak-ng` installed system-wide (`brew install espeak-ng` on macOS, `apt-get install espeak-ng` on Debian/Ubuntu).
+Non-English phonemization requires `espeak-ng` installed system-wide (`brew install espeak-ng` on macOS, `apt-get install espeak-ng` on Debian/Ubuntu, `zypper install espeak-ng` on openSUSE).
 
 ## Speed Tuning
 
