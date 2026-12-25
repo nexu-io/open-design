@@ -78,6 +78,10 @@ public static class SetupDirectory {
         return String.Format("{0:X8}:{1:X8}{2:X8}:{3}", info.volume, info.indexHigh, info.indexLow, Hash(input));
     }
 
+    public sealed class UnsafeParentException : IOException {
+        public UnsafeParentException() : base("Unsafe parent") {}
+    }
+
     // Pin the directory chain, then hash and mark the same non-redirected
     // file for deletion. No path lookup occurs between verification and delete.
     public static bool RemoveVerified(string root, string path, string digest) {
@@ -96,7 +100,7 @@ public static class SetupDirectory {
                 var pin = CreateFile(parent, 0, 3, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero);
                 pins.Push(pin);
                 if (pin.IsInvalid || !GetFileInformationByHandle(pin, out info) ||
-                    (info.attributes & 0x410) != 0x10) throw new IOException("Unsafe parent");
+                    (info.attributes & 0x410) != 0x10) throw new UnsafeParentException();
             }
             // GENERIC_READ | DELETE, FILE_SHARE_READ, OPEN_REPARSE_POINT
             using (var file = CreateFile(path, 0x80010000, 1, IntPtr.Zero, 3, 0x00200000, IntPtr.Zero)) {

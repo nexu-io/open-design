@@ -51,7 +51,7 @@ import { readFileSync } from 'node:fs';
 const pwsh = spawnSync('pwsh', ['-Version']).status === 0;
 test('per-user activation skips existing handlers and rolls back only owned values', { skip: !pwsh }, () => {
   const script = readFileSync(new URL('registration.ps1', import.meta.url), 'utf8');
-  const activation = script.slice(script.indexOf('function Set-BetaActivation'));
+  const activation = script.slice(script.indexOf('function Unregister-Beta'));
   // Use an in-memory registry even on Windows. Never load the real Setup entry.
   const result = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', `
     $ErrorActionPreference = 'Stop'
@@ -90,7 +90,16 @@ test('per-user activation skips existing handlers and rolls back only owned valu
     function Get-Item($LiteralPath) {
         $obj = [pscustomobject]@{ values=$db[$LiteralPath]; ValueCount=$db[$LiteralPath].Count
             SubKeyCount=@($db.Keys | Where-Object { $_.StartsWith("$LiteralPath\\") }).Count }
-        $obj | Add-Member ScriptMethod GetValue { param($k) $this.values[$k] }
+        $obj | Add-Member ScriptMethod GetValueNames { $this.values.Keys }
+        $obj | Add-Member ScriptMethod GetValueKind { param($k) $kind }
+        $obj | Add-Member ScriptMethod GetValue {
+            param($k, $default, $options)
+            $raw = $this.values[$k]
+            if ($kind -eq 'ExpandString' -and $options -ne 'DoNotExpandEnvironmentNames') {
+                return [Environment]::ExpandEnvironmentVariables($raw)
+            }
+            return $raw
+        }
         $obj | Add-Member ScriptMethod OpenSubKey {
             param($subkey, $writable)
             if (!$writable -or $subkey -cne 'shell\\open\\command') { throw 'Wrong key' }
@@ -111,6 +120,7 @@ test('per-user activation skips existing handlers and rolls back only owned valu
         $db.Remove($LiteralPath)
     }
     ${activation}
+    $kind = 'String'
     foreach ($collision in @('*UserChoice','Registry::*','HKLM:*',$protocol)) {
         Set-BetaActivation $false
         if ($db.Count) { throw 'Overrode existing handler' }
@@ -130,6 +140,12 @@ test('per-user activation skips existing handlers and rolls back only owned valu
     Set-BetaActivation $false
     $expected = '"' + $exe + '" -- "%1"'
     if ($db[$leafPath][''] -cne $expected -or $db[$protocol]['URL Protocol'] -cne '') { throw 'Missing command' }
+    $env:OD_FIXTURE_COMMAND = $expected
+    $kind = 'ExpandString'
+    $db[$leafPath][''] = '%OD_FIXTURE_COMMAND%'
+    Set-BetaActivation $true
+    if (!$db.ContainsKey($leafPath) -or $db[$leafPath][''] -cne '%OD_FIXTURE_COMMAND%') { throw 'Removed expanded command' }
+    $kind = 'String'
     $db[$leafPath][''] = 'foreign'
     Set-BetaActivation $true
     if ($db[$leafPath][''] -cne 'foreign') { throw 'Changed foreign command' }
@@ -159,6 +175,16 @@ test('per-user activation skips existing handlers and rolls back only owned valu
     $db[$protocol]['extra'] = 'preserve'
     Set-BetaActivation $true
     if ($db.Count -ne 1 -or $db[$protocol]['extra'] -ne 'preserve') { throw 'Lost foreign value' }
+    $links = @()
+    $runKey = 'run'
+    $key = 'uninstall'
+    $env:OD_FIXTURE_EXE = $exe
+    $values = @{UninstallString=$exe; QuietUninstallString="$exe /S"}
+    $db[$runKey] = @{$id='%OD_FIXTURE_EXE%'}
+    $db[$key] = @{UninstallString='%OD_FIXTURE_EXE%'; QuietUninstallString="$exe /S"}
+    $kind = 'ExpandString'
+    Unregister-Beta 'version' 'digest'
+    if (!$db[$runKey].ContainsKey($id) -or $db[$key].Count -ne 2) { throw 'Removed foreign launch or uninstall command' }
   `], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
 });
@@ -170,7 +196,7 @@ test('Windows PowerShell rolls back killed protocol installation and removal', {
 }, () => {
   const source = readFileSync(new URL('registration.ps1', import.meta.url), 'utf8');
   const scheme = 'od-test-' + crypto.randomUUID();
-  const activation = source.slice(source.indexOf('function Set-BetaActivation')).replace("'opendesign-next'", "'" + scheme + "'");
+  const activation = source.slice(source.indexOf('function Test-RegistryCommand')).replace("'opendesign-next'", "'" + scheme + "'");
   function run(command, killed = false) {
     const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `
       $ErrorActionPreference = 'Stop'

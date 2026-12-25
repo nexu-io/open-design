@@ -156,14 +156,17 @@ function Unregister-Beta($version, $digest) {
     }
     if (Test-Path -LiteralPath $runKey) {
         $run = Get-Item -LiteralPath $runKey
-        if ($run.GetValue($id) -in $exe, ('"' + $exe + '"')) { Remove-ItemProperty -LiteralPath $runKey -Name $id }
+        if (Test-RegistryCommand $run $id @($exe, ('"' + $exe + '"'))) {
+            Remove-ItemProperty -LiteralPath $runKey -Name $id
+        }
     }
     if (Test-Path -LiteralPath $key) {
         $record = Get-Item -LiteralPath $key
         foreach ($field in $values.Keys) {
-            if ($record.GetValue($field) -ceq $values[$field]) {
-                Remove-ItemProperty -LiteralPath $key -Name $field
-            }
+            if ($field -in 'UninstallString','QuietUninstallString') {
+                if (!(Test-RegistryCommand $record $field $values[$field])) { continue }
+            } elseif ($record.GetValue($field) -cne $values[$field]) { continue }
+            Remove-ItemProperty -LiteralPath $key -Name $field
         }
         if (!$record.ValueCount -and !$record.SubKeyCount) { Remove-Item -LiteralPath $key }
     }
@@ -185,7 +188,19 @@ function Remove-OwnedLink($path) {
             $stamp = Get-LinkStamp $stream
         } finally { $stream.Dispose() }
     } catch { return }
-    Remove-StampedLink $path $stamp
+    try { Remove-StampedLink $path $stamp }
+    catch [SetupDirectory+UnsafeParentException] {
+        # Redirected desktops are optional. Never follow the junction to delete a link.
+        Write-Warning 'Shortcut retained because its parent directory could not be verified'
+    }
+}
+
+# Expanded environment references can resolve to the same executable today.
+# Only exact, literal REG_SZ commands belong to this installation.
+function Test-RegistryCommand($record, $field, [string[]]$expected) {
+    if ($record.GetValueNames() -notcontains $field -or $record.GetValueKind($field) -ne 'String') { return $false }
+    $raw = $record.GetValue($field, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    return [Array]::IndexOf($expected, $raw) -ge 0
 }
 
 # Optional, per-user activation. Setup already validated the installed receipt.
@@ -215,18 +230,21 @@ function Set-BetaActivation([bool]$remove) {
         Start-Transaction -Independent -ErrorAction Stop
         $active = $true
         $tx = @{ UseTransaction = $true; ErrorAction = 'Stop' }
-        $value = $null
+        $hasCommand = $false
         $marker = $null
         if (Test-Path -LiteralPath $base @tx) {
             $parent = Get-Item -LiteralPath $base @tx
             if ($parent.GetValue('OpenDesignOwner') -cne $owner) { return }
             $marker = $parent.GetValue('URL Protocol')
             if (Test-Path -LiteralPath $paths[3] @tx) {
-                $value = (Get-Item -LiteralPath $paths[3] @tx).GetValue('')
+                $leaf = Get-Item -LiteralPath $paths[3] @tx
+                if ($leaf.GetValueNames() -contains '') {
+                    if (!(Test-RegistryCommand $leaf '' $command)) { return }
+                    $hasCommand = $true
+                }
             }
             # beta.3 could stop between writes. Never replace a changed value.
-            if (($null -ne $value -and $value -cne $command) -or
-                ($null -ne $marker -and $marker -cne '')) { return }
+            if ($null -ne $marker -and $marker -cne '') { return }
         } elseif ($remove) { return }
         else {
             New-Item -Path $base @tx | Out-Null
@@ -236,7 +254,7 @@ function Set-BetaActivation([bool]$remove) {
             foreach ($path in $paths[1..3]) {
                 if (!(Test-Path -LiteralPath $path @tx)) { New-Item -Path $path @tx | Out-Null }
             }
-            if ($null -eq $value) {
+            if (!$hasCommand) {
                 New-ItemProperty -LiteralPath $paths[3] -Name '(default)' -Value $command -PropertyType String @tx | Out-Null
             }
             if ($null -eq $marker) {
@@ -244,7 +262,7 @@ function Set-BetaActivation([bool]$remove) {
             }
         } else {
             if ($null -ne $marker) { Remove-ItemProperty -LiteralPath $base -Name 'URL Protocol' @tx }
-            if ($null -ne $value) {
+            if ($hasCommand) {
                 # Remove-ItemProperty matches raw names. The displayed
                 # '(default)' is actually unnamed and cannot bind to -Name.
                 Use-Transaction -TransactedScript {

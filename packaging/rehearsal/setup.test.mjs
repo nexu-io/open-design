@@ -327,7 +327,8 @@ test('uninstall and retry retain a junction desktop shortcut and finish cleanup'
         throw 'Unregister incomplete'
     }
     $stop = $false
-    Invoke-Setup uninstall
+    $warnings = @(Invoke-Setup uninstall 3>&1 | Where-Object { $_ -is [Management.Automation.WarningRecord] })
+    if (!$warnings.Count) { throw 'Missing shortcut warning' }
     if ((Test-Path $journal) -or (Test-Path $root) -or (Test-Path $key) -or
         (Get-FileHash -LiteralPath $links[1]).Hash -cne $before) { throw 'Incorrect junction cleanup' }
   `);
