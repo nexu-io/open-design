@@ -95,11 +95,12 @@ app.whenReady().then(async () => {
       const win = new BrowserWindow({ show: false });
       windows.push(win);
       group.editors.set(win, { directCount: 0, saveCount: 0, children: new Set(), disposeFeedback() {} });
+      win.once("closed", () => group.editors.delete(win));
       upgrade = attachQuit(win, runtime, totals, undefined, group);
       await win.loadURL("data:text/html,<textarea></textarea>");
       await edit(win);
     }
-    const ids = windows.map(win => win.id);
+    const fresh = async () => () => {};
     const checkpoint = runtime.shellStore.checkpointWal.bind(runtime.shellStore);
     let flushed = false;
     runtime.shellStore.checkpointWal = budget => {
@@ -110,23 +111,27 @@ app.whenReady().then(async () => {
     let blocked = 0;
     dialog.showMessageBox = async () => { blocked++; };
     group.editors.get(windows[0]).directCount = 1;
-    assert.equal(await upgrade(assert.fail), false);
+    assert.equal(await upgrade(assert.fail, fresh, false), false);
     assert.equal(blocked, 1);
     assert.deepEqual(prompts, []);
     group.editors.get(windows[0]).directCount = 0;
-    assert.equal(await upgrade(assert.fail), false);
-    assert.deepEqual(prompts.splice(0), [ids[0]]);
-    assert.ok(windows.every(win => win.isEnabled()));
-    choice = 1;
+    assert.equal(await upgrade(assert.fail, fresh, false), false);
+    for (const win of windows) {
+      assert.ok(windows.every(editor => editor.isEnabled() && !editor.isDestroyed()));
+      assert.deepEqual(prompts, [], "updates never offer to discard drafts");
+      assert.equal(await upgrade(assert.fail, fresh, false), false);
+      assert.equal(await win.webContents.executeJavaScript("document.querySelector('textarea').value"), "draft");
+      await win.webContents.executeJavaScript("document.querySelector('textarea').value = ''");
+    }
     let installed = false;
     assert.equal(await upgrade(async () => {
       assert.ok(flushed && windows.every(win => win.isDestroyed()));
       installed = true;
-    }), true);
+    }, fresh, false), true);
     await finished.promise;
     assert.ok(installed);
-    assert.deepEqual(prompts, ids);
-    console.log("PASS upgrade veto retained both drafts, two consents and WAL preceded install");
+    assert.deepEqual(prompts, []);
+    console.log("PASS either project draft vetoed update, both clean and WAL flushed before install");
     return exit(0);
   }
 
