@@ -116,15 +116,22 @@ export async function openAccountWindows(
         if (signal.aborted || !idle() || win.isDestroyed()) return;
         const view = win.webContents;
         const url = view.getURL();
-        if (!isStudioSite(url)) return resumeExpiredStudio(view);
-        // The in-flight document may still have been requested with the old cookie.
+        // An old-cookie request can navigate again to local recovery. Bound the
+        // entire wait so a stalled document cannot block another sign-in.
         if (view.isLoadingMainFrame()) {
+          const until = AbortSignal.any([signal, AbortSignal.timeout(5000)]);
           win.once("closed", cancel);
-          try { await once(view, "did-stop-loading", { signal }); }
-          catch { return; }
+          try {
+            do {
+              await once(view, "did-stop-loading", { signal: until });
+              if (until.aborted || !idle() || win.isDestroyed()) return;
+            } while (view.isLoadingMainFrame());
+          } catch { return; }
           finally { win.off("closed", cancel); }
-          if (signal.aborted || !idle() || win.isDestroyed() || view.getURL() !== url) return;
         }
+        const current = view.getURL();
+        if (!isStudioSite(current)) return resumeExpiredStudio(view);
+        if (current !== url) return;
         const decision = await confirmLeave(win, undefined, signal);
         if (decision === "cancel" || signal.aborted || !idle() || win.isDestroyed() || view.getURL() !== url) return;
         if (decision === "discard") {

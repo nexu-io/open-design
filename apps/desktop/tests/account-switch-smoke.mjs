@@ -124,15 +124,16 @@ let confirmations = 0;
 let account = "A", prompts = 0, launches = 0, discard = false;
 const cancelledLogin = Promise.withResolvers();
 const documents = [];
-let status = 200;
+let status = 200, held;
 app.on("session-created", profile => {
   if (reauth && profile.storagePath) {
     profile.protocol.handle("od-fixture", async request => {
       const cookies = await profile.cookies.get({ url: studio, name: "om_session" });
       const identity = cookies[0]?.value ?? "guest";
       documents.push([request.url.replace(fixture, studio), identity]);
+      held?.started.resolve();
       return new Response(`<textarea></textarea>${identity}`, {
-        status, headers: { "Content-Type": "text/html", "Cache-Control": "no-store" },
+        status: held ? await held.promise : status, headers: { "Content-Type": "text/html", "Cache-Control": "no-store" },
       });
     });
   }
@@ -311,6 +312,44 @@ async function check() {
       await restored;
       assert.equal(view.getURL(), project);
     }
+    // Capture the guest response before sign-in and release it only after the cookie flush.
+    const cookies = view.session.cookies;
+    const flush = cookies.flushStore.bind(cookies);
+    async function signInDuringLoad() {
+      const written = Promise.withResolvers();
+      cookies.flushStore = async () => { await flush(); written.resolve(); };
+      login();
+      await Promise.race([written.promise, delay(5000).then(() => assert.fail("login still blocked"))]);
+      cookies.flushStore = flush;
+      await new Promise(resolve => setImmediate(resolve));
+    }
+    for (const code of [404, 401, 200]) {
+      await cookies.remove(studio, "om_session");
+      const start = documents.length;
+      held = { ...Promise.withResolvers(), started: Promise.withResolvers() };
+      const request = project + "?pending=" + code;
+      void view.loadURL(request).catch(() => {});
+      await held.started.promise;
+      await signInDuringLoad();
+      assert.ok(view.isLoadingMainFrame());
+      if (code === 200) {
+        // Keep the request stalled past the five-second limit, then allow a new URL to commit.
+        await delay(5300);
+        const before = launches;
+        await signInDuringLoad();
+        assert.equal(launches, before + 1);
+      }
+      held.resolve(code);
+      held = undefined;
+      const signal = AbortSignal.timeout(5000);
+      do {
+        await once(view, "did-stop-loading", { signal });
+      } while (view.getURL().startsWith("data:"));
+      const expected = [[request, "guest"]];
+      if (code !== 200) expected.push([project, "test-A"]);
+      assert.deepEqual(documents.slice(start), expected, "late response " + code);
+      assert.equal(view.getURL(), code === 200 ? request : project);
+    }
     await fail(404);
     account = "B";
     const next = once(app, "browser-window-created");
@@ -320,7 +359,7 @@ async function check() {
     assert.equal(second.webContents.getURL(), studio);
     assert.deepEqual(documents.at(-1), [studio, "test-B"]);
     assert.ok(first.isDestroyed());
-    console.log("PASS same-account guest reload, draft cancellation, project recovery and account isolation");
+    console.log("PASS same-account guest reload, draft cancellation, late 404/401, stalled retry and account isolation");
     return exit(0);
   }
   assert.equal(await readyPage.promise, first);
