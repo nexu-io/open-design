@@ -22,7 +22,7 @@ it("persists clean exit before the host process exits and never recovers it as a
   const read = () => JSON.parse(readFileSync(join(root, "health.json"), "utf8")).data;
   const stopped = read();
   assert.equal(createJournal(instance)("open", Date.now()), "on");
-  assert.deepEqual(read().queue.map(p => p.kind), ["exited", "init"]);
+  assert.deepEqual(read().queue.map(p => p.kind), ["exited"]);
   assert.equal(stopped.current, null);
   assert.deepEqual(stopped.queue.map(p => p.kind), ["exited"]);
 });

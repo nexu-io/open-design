@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { Worker } from "node:worker_threads";
-import type { HealthFault } from "@open-design/desktop-core";
+import type { HealthFault, WindowFact } from "@open-design/desktop-core";
 import type { Command, Instance, Result } from "./journal.js";
 import { sendEnvelope, type Destination } from "./sentry.js";
 import { ingestHost, projectId } from "./destination.js";
@@ -9,7 +9,7 @@ import { shellVersion } from "./summary.js";
 export interface HealthReports {
   readonly status: "loading" | "off" | "on" | "saving" | "uncertain";
   consent(allow: boolean): Promise<boolean>;
-  record(fault: HealthFault | undefined): void;
+  record(fault: HealthFault | WindowFact | undefined): void;
   pause(paused: boolean): void;
   finish(clean: boolean): Promise<boolean>;
 }
@@ -122,9 +122,9 @@ export function startReports(host: Host, destination?: Destination, send: typeof
       return true;
     },
     record(fault) {
-      if (!fault || status !== "on" || finished) return;
+      if (!fault || (status !== "on" && status !== "loading") || finished) return;
       // Bound memory while the disk is busy. Consent and quit bypass this limit.
-      if (pending.length >= 20 && !fault.startsWith("main.")) return;
+      if (pending.length >= 20 && fault.includes(".") && !fault.startsWith("main.")) return;
       void run(fault).then(result => {
         if (status !== "on") return;
         if (result === "failed") fail();

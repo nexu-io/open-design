@@ -1,3 +1,4 @@
+import { trackMainWindows } from "./window-health.js";
 import { confirmRevealBackup } from "./updater.js";
 import { hardwareAccelerationEnabled, preferencesMenu } from "./preferences.js";
 import { openAccountWindows } from "./account-windows.js";
@@ -56,6 +57,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
     reports?.finish(code === 0);
     if (code === 0 && !crashedBeforeGui && !runtime.getState().boot.guiReady) startup.restore();
   });
+  const trackWindow = trackMainWindows(reports);
   let recovery = checkBackups(root);
   const safeMode = runtime.getState().boot.safeModeActive;
   let checkUpdateBackup = safeMode && app.isPackaged;
@@ -72,6 +74,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
         navigateOnDragDrop: false, spellcheck: process.platform === "darwin",
       },
     });
+    const launch = trackWindow(win);
     installStudioPermissions(win.webContents);
     attachWindowState(win);
     attachWindowChrome(win, process.platform);
@@ -114,7 +117,7 @@ if (app.isPackaged && args.rejectedFlags.length) {
     attachContextMenu(win, zh, runtime.manifest.storageOrigins);
     installMenu(win, login, zh, [...supportMenu(win, zh, runtime), ...attachLocalAgents(win, zh, runtime, ready)],
       ready, [preferencesMenu(win, zh, forcedOff, reports)]);
-    const open = attachStudio(win, zh, login, safeMode, reports);
+    const open = attachStudio(win, zh, login, safeMode, reports, launch);
     win.once("ready-to-show", () => {
       // A recovery page can paint after the original renderer has crashed.
       if (crashedBeforeGui) return;

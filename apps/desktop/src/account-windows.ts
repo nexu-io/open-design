@@ -217,6 +217,7 @@ export async function openAccountWindows(
 
   if (!await waitForIdle(first.win)) return;
   try {
+    runtime.reports?.record("failed");
     await first.win.loadURL(recovery);
   } catch (error) {
     // Destroying the window during quit aborts its pending navigation.

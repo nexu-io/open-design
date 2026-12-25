@@ -13,3 +13,5 @@ const reports = startReports(host, JSON.parse(process.argv[3]), async (_, packet
   }
   return { status: 200, retryAfterMs: 0 };
 });
+reports.record("shown");
+reports.record("loaded");
