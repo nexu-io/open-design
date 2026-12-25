@@ -1,3 +1,4 @@
+import { request } from 'node:https';
 import { createHmac } from 'node:crypto';
 import { appendFileSync, closeSync, openSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,9 +22,29 @@ export function card({ event, version, target, runId, releaseId }) {
   } };
 }
 
+// HTTPS only, without redirects. Bound the response independently of Content-Length.
+function postCard(url, { headers, signal, body }) {
+  return new Promise((resolve, reject) => {
+    const req = request(url, { method: 'POST', headers, signal }, response => {
+      const chunks = [];
+      let size = 0;
+      response.on('error', reject);
+      response.on('data', chunk => {
+        size += chunk.length;
+        if (size > 16384) response.destroy(Error('Oversized webhook response'));
+        else chunks.push(chunk);
+      });
+      response.on('end', () => resolve({ ok: response.statusCode === 200,
+        json: () => JSON.parse(Buffer.concat(chunks).toString()) }));
+    });
+    req.on('error', reject);
+    req.end(body);
+  });
+}
+
 // One attempt per event in the first, non-rerunnable release workflow.
 // Do not retry ambiguous delivery or expose response bodies or webhook URLs.
-export async function notify(facts, env, send = fetch) {
+export async function notify(facts, env, send = postCard) {
   try {
     const message = card(facts);
     if (env.NEXT_NOTIFY_ENABLED !== 'true') return 'disabled';
@@ -47,7 +68,12 @@ export async function notify(facts, env, send = fetch) {
 }
 
 if (import.meta.main) {
-  const env = process.env;
+  const { NEXT_NOTIFY_ENABLED, NEXT_RELEASE_WEBHOOK, NEXT_RELEASE_SIGNING_SECRET, NEXT_ALERT_WEBHOOK,
+    NEXT_ALERT_SIGNING_SECRET, GITHUB_RUN_ATTEMPT, GITHUB_REF, GITHUB_REPOSITORY, RUNNER_TEMP,
+    CHECK_RESULT, RELEASE_VERSION, GITHUB_RUN_ID, DRAFT_ID, GITHUB_STEP_SUMMARY } = process.env;
+  const env = { NEXT_NOTIFY_ENABLED, NEXT_RELEASE_WEBHOOK, NEXT_RELEASE_SIGNING_SECRET, NEXT_ALERT_WEBHOOK,
+    NEXT_ALERT_SIGNING_SECRET, GITHUB_RUN_ATTEMPT, GITHUB_REF, GITHUB_REPOSITORY, RUNNER_TEMP,
+    CHECK_RESULT, RELEASE_VERSION, GITHUB_RUN_ID, DRAFT_ID, GITHUB_STEP_SUMMARY };
   const result = await notify({ event: env.CHECK_RESULT === 'success' ? 'success' : 'failure',
     version: env.RELEASE_VERSION, target: 'all', runId: Number(env.GITHUB_RUN_ID),
     releaseId: Number(env.DRAFT_ID) }, env);
