@@ -4,8 +4,8 @@ $ErrorActionPreference = 'Stop'
 $env:PSModulePath = Join-Path $PSHOME 'Modules'
 $stage = $PSScriptRoot
 . (Join-Path $stage 'registration.ps1')
+. (Join-Path $stage 'transaction.ps1')
 $entries = @($identity.files) + "Uninstall $name.exe" + $identity.receipt
-$intent = Join-Path $programs ".$id.installing"
 function Set-Phase($phase) {
     $script:phase = $phase
     if ($identity.fixture -and $env:OD_FIXTURE_STOP -ceq $phase) { exit 23 }
@@ -25,6 +25,27 @@ function Get-Digest($path) {
     finally { $stream.Dispose(); $hash.Dispose() }
 }
 
+function Test-ExtractedPrefix($path, $reader, $length) {
+    if ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked stage file' }
+    $prior = [IO.BinaryReader]::new([IO.File]::OpenRead($path))
+    $start = $reader.BaseStream.Position
+    try {
+        $left = $prior.BaseStream.Length
+        if ($left -gt $length) { throw 'Longer stage file' }
+        while ($left) {
+            $n = [int][Math]::Min(1048576L, $left)
+            if ([Convert]::ToBase64String($prior.ReadBytes($n)) -cne [Convert]::ToBase64String($reader.ReadBytes($n))) {
+                throw 'Different stage file'
+            }
+            $left -= $n
+        }
+        if ($prior.BaseStream.Length -eq $length) { return $true }
+    } finally { $prior.Dispose() }
+    $reader.BaseStream.Position = $start
+    [IO.File]::Delete($path)
+    return $false
+}
+
 function Expand-Payload($target) {
     $reader = [IO.BinaryReader]::new([IO.File]::OpenRead($Source))
     try {
@@ -32,9 +53,16 @@ function Expand-Payload($target) {
         $buffer = [byte[]]::new(1048576)
         foreach ($relative in $entries) {
             $path = Join-Path $target $relative
-            [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path))
+            $dir = $target
+            $parts = $relative.Split([IO.Path]::DirectorySeparatorChar)
+            for ($i = 0; $i -lt $parts.Length - 1; $i++) {
+                $dir = Join-Path $dir $parts[$i]
+                [void][IO.Directory]::CreateDirectory($dir)
+                Confirm-Directory $dir
+            }
             $length = $reader.ReadInt32()
             if ($length -lt 0) { throw 'Invalid payload' }
+            if ((Test-Path -LiteralPath $path) -and (Test-ExtractedPrefix $path $reader $length)) { continue }
             $file = [IO.File]::Open($path, 'CreateNew', 'Write', 'None')
             try {
                 while ($length) {
@@ -42,19 +70,11 @@ function Expand-Payload($target) {
                     if (!$count) { throw 'Truncated payload' }
                     $file.Write($buffer, 0, $count)
                     $length -= $count
+                    Set-Phase 'extracting'
                 }
             } finally { $file.Dispose() }
         }
     } finally { $reader.Dispose() }
-}
-
-function Save-Intent($journal, $state) {
-    $bytes = [Text.Encoding]::UTF8.GetBytes(($state | ConvertTo-Json -Compress))
-    $tmp = "$journal.$([guid]::NewGuid())"
-    $stream = [IO.File]::Open($tmp, 'CreateNew', 'Write', 'None')
-    try { $stream.Write($bytes, 0, $bytes.Length); $stream.Flush($true) }
-    finally { $stream.Dispose() }
-    [IO.File]::Move($tmp, $journal)
 }
 
 function Confirm-Files($dir, $digest) {
@@ -83,86 +103,137 @@ function Confirm-Files($dir, $digest) {
     if (!$count -or $count -ne @($expected.PSObject.Properties).Count) { throw 'Unexpected payload' }
 }
 
-function Install-Beta {
-    Set-Phase 'preflight'
-    if (Test-Path -LiteralPath $intent) {
-        if ([IO.File]::GetAttributes($intent) -band [IO.FileAttributes]::ReparsePoint) { throw 'Unsafe journal' }
-        $state = Get-Content -Raw -Encoding UTF8 -LiteralPath $intent | ConvertFrom-Json
-        if ($state.phase -cne 'prepared' -or $state.id -cnotmatch '^[a-f0-9]{32}$' -or
-            $state.setup -ne (Get-Digest $Source)) { throw 'Use the original Setup to recover' }
-        $incoming = Join-Path $programs ('.od-install-' + $state.id)
-    } else {
-        if (Test-Path -LiteralPath $root) { throw 'Installation exists' }
-        foreach ($path in @($links) + $key) {
-            if (Test-Path -LiteralPath $path) { throw 'Registration exists' }
-        }
-        Set-Phase 'extract'
-        $state = @{ id = [guid]::NewGuid().ToString('N'); phase = 'prepared'; setup = Get-Digest $Source }
-        $incoming = Join-Path $programs ('.od-install-' + $state.id)
-        [void][IO.Directory]::CreateDirectory($incoming)
-        try {
-            Expand-Payload $incoming
-            $state.digest = Get-Digest (Join-Path $incoming $identity.receipt)
-            Confirm-Files $incoming $state.digest
-            Save-Intent $intent $state
-        } catch {
-            # Only the private staging folder created by this invocation is disposable.
-            [IO.Directory]::Delete($incoming, $true)
-            throw
-        }
-        Set-Phase 'prepared'
-    }
+# A newer Setup can finish an older installation or removal. Use the
+# verified transaction version for the receipt and registration checks,
+# without changing the incoming package identity for a subsequent upgrade.
+function Set-InstalledActivation($state, [bool]$remove) {
+    if ($identity.appId -cne $id -or $identity.internalName -cne $name) { return }
+    $identity = $identity.PSObject.Copy()
+    $identity.version = $state.version
+    Set-BetaActivation $remove
+}
+
+function Complete-Install($state) {
+    $incoming = Get-Incoming $state
     if (Test-Path -LiteralPath $incoming) {
-        Confirm-Files $incoming $state.digest
+        if ((Get-DirectoryId $incoming) -cne $state.directory) { throw 'Staging directory changed' }
+        Confirm-Tree $incoming $state.version $state.digest
         [IO.Directory]::Move($incoming, $root)
     }
     Set-Phase 'promoted'
-    Confirm-Files $root $state.digest
-    Register-Beta $state.digest
+    if ((Get-DirectoryId $root) -cne $state.directory) { throw 'Different installation' }
+    Confirm-Tree $root $state.version $state.digest
+    Register-Beta $state.version $state.digest
     Set-Phase 'verified'
-    [IO.File]::Delete($intent)
+    [IO.File]::Delete($journal)
+    Set-InstalledActivation $state $false
 }
 
-function Uninstall-Beta {
-    Confirm-Directory $root
-    Set-Phase 'uninstall'
-    if (Test-Path -LiteralPath $intent) { throw 'Finish registration first' }
-    $values.Inventory = Get-Digest $receipt
-    if ($values.Inventory -ine (Get-ItemPropertyValue -LiteralPath $key -Name Inventory)) { throw 'Changed receipt' }
+function Install-Beta($state) {
+    $upgrade = Test-Path -LiteralPath $root
+    if ($upgrade) {
+        $record = Get-UpgradeBase
+    } else {
+        foreach ($path in @($links) + $key) {
+            if (Test-Path -LiteralPath $path) { throw 'Registration exists' }
+        }
+    }
+    if (!$state) {
+        $state = @{ id = [guid]::NewGuid().ToString('N'); setup = Get-Digest $Source; version = $identity.version }
+        $incoming = Get-Incoming $state
+        [void][IO.Directory]::CreateDirectory($incoming)
+        $state.directory = Get-DirectoryId $incoming
+        Save-Intent $state 'extracting'
+    }
+    $incoming = Get-Incoming $state
+    Set-Phase 'extract'
+    Expand-Payload $incoming
+    $state.digest = Get-Digest (Join-Path $incoming $identity.receipt)
+    Confirm-Tree $incoming $identity.version $state.digest
+    if ($upgrade) {
+        $state.before = $record.DisplayVersion
+        $state.oldHash = $record.Inventory
+        Upgrade-Beta $state $incoming
+        # A failed or interrupted switch must leave the previous handler intact.
+        Set-InstalledActivation $state $false
+    } else {
+        Save-Intent $state 'prepared'
+        Set-Phase 'prepared'
+        Complete-Install $state
+    }
+}
+
+# A newer installer may resume this removal. Walk the previous receipt, never
+# the new payload list. Only normalized relative names below the old root qualify.
+function Remove-Payload($state) {
+    if ($state.digest -ine (Get-ItemPropertyValue -LiteralPath $key -Name Inventory) -or
+        $state.digest -ine (Get-Digest $receipt) -or $state.uninstaller -ine (Get-Digest $uninstall)) {
+        throw 'Changed removal inventory'
+    }
     $hashes = Get-Content -Raw -Encoding UTF8 -LiteralPath $receipt | ConvertFrom-Json
     $directories = @{}
-    # Check every parent before opening children. Preflight locks before changing any file.
-    $files = foreach ($relative in $entries) {
-        $path = Join-Path $root $relative
-        $parent = $root
-        $parts = $relative.Split([IO.Path]::DirectorySeparatorChar)
-        for ($i = 0; $i -lt $parts.Length - 1; $i++) {
-            $parent = Join-Path $parent $parts[$i]
-            if (Test-Path -LiteralPath $parent) { Confirm-Directory $parent; $directories[$parent] = 1 }
+    $files = foreach ($entry in $hashes.PSObject.Properties) {
+        $relative = $entry.Name
+        if ($relative -match '[:\\]|(^|/)(\.{1,2}|)(/|$)|[. ](/|$)' -or $entry.Value -notmatch '^[a-f0-9]{64}$') {
+            throw 'Invalid removal inventory'
         }
+        $path = $root
+        $parts = $relative.Split('/')
+        for ($i = 0; $i -lt $parts.Length - 1; $i++) {
+            $path = Join-Path $path $parts[$i]
+            if (Test-Path -LiteralPath $path) { Confirm-Directory $path; $directories[$path] = 1 }
+        }
+        $path = Join-Path $path $parts[-1]
         if (Test-Path -LiteralPath $path) {
             if ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked file' }
             [IO.File]::Open($path, 'Open', 'Read', 'None').Dispose()
-            $path
+            if ($path -ine $uninstall -and $path -ine $receipt) { @{ path = $path; digest = $entry.Value } }
         }
     }
-    if ((Get-Digest $uninstall) -ne (Get-Digest $Source)) {
-        throw 'Different installed uninstaller'
+    if (!$state.phase) { Save-Intent $state 'removing' }
+    Set-Phase 'removing'
+    foreach ($file in $files) {
+        if ($file.digest -ine (Get-Digest $file.path)) { $state.changed = $true; continue }
+        [IO.File]::Delete($file.path)
+        Set-Phase 'payload-removed'
     }
-    $changed = $false
-    foreach ($path in $files) {
-        if ($path -ieq $uninstall -or $path -ieq $receipt) { continue }
-        $relative = $path.Substring($root.Length + 1).Replace('\','/')
-        if ($hashes.$relative -ine (Get-Digest $path)) { $changed = $true; continue }
-        [IO.File]::Delete($path)
-    }
-    Unregister-Beta
-    [IO.File]::Delete($receipt)
-    [IO.File]::Delete($uninstall)
-    foreach ($dir in @($directories.Keys | Sort-Object Length -Descending) + $root) {
+    foreach ($dir in @($directories.Keys | Sort-Object Length -Descending)) {
         if (![IO.Directory]::GetFileSystemEntries($dir).Length) { [IO.Directory]::Delete($dir) }
     }
-    if ($changed) { exit 10 }
+    Save-Intent $state 'unregister'
+    Set-Phase 'unregister'
+}
+
+function Complete-Removal($state) {
+    if ($state.digest -notmatch '^[a-f0-9]{64}$' -or $state.uninstaller -notmatch '^[a-f0-9]{64}$' -or
+        !$state.version) { throw 'Invalid removal record' }
+    if (Test-Path -LiteralPath $root) {
+        if ((Get-DirectoryId $root) -cne $state.directory) { throw 'Different installation' }
+        if ($state.phase -cne 'unregister') { Remove-Payload $state }
+        foreach ($file in $receipt, $uninstall) {
+            $expected = if ($file -eq $receipt) { $state.digest } else { $state.uninstaller }
+            if ((Test-Path -LiteralPath $file) -and (Get-Digest $file) -ine $expected) { throw 'Changed metadata' }
+        }
+        Set-InstalledActivation $state $true
+        Unregister-Beta $state.version $state.digest
+        Set-Phase 'unregistered'
+        [IO.File]::Delete($receipt)
+        Set-Phase 'receipt-removed'
+        [IO.File]::Delete($uninstall)
+        Set-Phase 'uninstaller-removed'
+        if (![IO.Directory]::GetFileSystemEntries($root).Length) { [IO.Directory]::Delete($root) }
+    }
+    [IO.File]::Delete($journal)
+    if ($state.changed) { exit 10 }
+}
+
+function Uninstall-Beta {
+    Set-Phase 'uninstall'
+    Confirm-Directory $root
+    Complete-Removal @{
+        directory = Get-DirectoryId $root; version = $identity.version
+        digest = Get-Digest $receipt; uninstaller = Get-Digest $Source; changed = $false
+    }
 }
 
 $mutex = [Threading.Mutex]::new($false, "Local\$id.Setup")
@@ -171,8 +242,14 @@ try {
     if (!$held) { throw 'Setup in progress' }
     [void][IO.Directory]::CreateDirectory($programs)
     Confirm-Directory $programs
-    if ($Action -eq 'install') { Install-Beta } else { Uninstall-Beta }
+    Invoke-Setup $Action
 } catch {
+    # Only a fully verified same-version installation can offer to launch.
+    switch -CaseSensitive ($_.Exception.Message) {
+        'Already installed' { exit 11 }
+        'Newer version installed' { exit 12 }
+        'Application running' { exit 13 }
+    }
     [Console]::Error.WriteLine("Setup stage $phase failed at line $($_.InvocationInfo.ScriptLineNumber)")
     exit 1
 } finally {

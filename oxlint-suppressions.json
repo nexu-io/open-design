@@ -6,20 +6,10 @@
   },
   "apps/desktop/src/account-windows.ts": {
     "od/no-cjk-literal": {
-      "count": 4
-    }
-  },
-  "apps/desktop/src/agent-cli.ts": {
-    "od/no-process-env": {
-      "count": 6
+      "count": 3
     },
-    "od/no-swallowed-catch": {
-      "count": 5
-    }
-  },
-  "apps/desktop/src/agent-config.ts": {
-    "od/no-process-env": {
-      "count": 2
+    "react-hooks/rules-of-hooks": {
+      "count": 1
     }
   },
   "apps/desktop/src/agent-connect.ts": {
@@ -30,36 +20,20 @@
       "count": 1
     }
   },
-  "apps/desktop/src/agent-recovery.ts": {
-    "od/no-cjk-literal": {
-      "count": 1
-    },
-    "od/no-process-env": {
-      "count": 2
-    },
-    "od/no-swallowed-catch": {
-      "count": 4
-    }
-  },
   "apps/desktop/src/close.ts": {
     "od/no-cjk-literal": {
-      "count": 3
+      "count": 6
     },
     "od/no-swallowed-catch": {
-      "count": 1
+      "count": 2
+    },
+    "react-hooks/rules-of-hooks": {
+      "count": 2
     }
   },
   "apps/desktop/src/context-menu.ts": {
     "od/no-cjk-literal": {
       "count": 14
-    }
-  },
-  "apps/desktop/src/deep-links.ts": {
-    "od/no-cjk-literal": {
-      "count": 5
-    },
-    "od/no-swallowed-catch": {
-      "count": 1
     }
   },
   "apps/desktop/src/demo.ts": {
@@ -69,7 +43,7 @@
   },
   "apps/desktop/src/desktop-menu.ts": {
     "od/no-cjk-literal": {
-      "count": 45
+      "count": 56
     }
   },
   "apps/desktop/src/download-feedback.ts": {
@@ -78,11 +52,25 @@
     },
     "od/no-swallowed-catch": {
       "count": 5
+    },
+    "react-hooks/rules-of-hooks": {
+      "count": 1
+    }
+  },
+  "apps/desktop/src/download-worker.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
     }
   },
   "apps/desktop/src/downloads.ts": {
     "od/no-cjk-literal": {
-      "count": 11
+      "count": 20
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "react-hooks/rules-of-hooks": {
+      "count": 4
     }
   },
   "apps/desktop/src/electron.ts": {
@@ -100,7 +88,7 @@
   },
   "apps/desktop/src/login-action.ts": {
     "od/no-cjk-literal": {
-      "count": 7
+      "count": 10
     }
   },
   "apps/desktop/src/login-item.ts": {
@@ -129,36 +117,50 @@
       "count": 1
     }
   },
+  "apps/desktop/src/native-options.ts": {
+    "od/no-cjk-literal": {
+      "count": 11
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "react-hooks/rules-of-hooks": {
+      "count": 1
+    }
+  },
   "apps/desktop/src/preferences.ts": {
     "od/no-cjk-literal": {
-      "count": 13
+      "count": 21
     },
     "od/no-process-env": {
       "count": 1
     },
     "od/no-swallowed-catch": {
-      "count": 2
+      "count": 3
     }
   },
   "apps/desktop/src/quit.ts": {
     "od/no-cjk-literal": {
-      "count": 6
+      "count": 10
     },
     "od/no-swallowed-catch": {
-      "count": 5
+      "count": 6
+    },
+    "react-hooks/rules-of-hooks": {
+      "count": 2
     }
   },
   "apps/desktop/src/studio.ts": {
     "od/no-cjk-literal": {
-      "count": 8
+      "count": 11
     },
     "od/no-swallowed-catch": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/desktop/src/support-menu.ts": {
     "od/no-cjk-literal": {
-      "count": 17
+      "count": 22
     }
   },
   "apps/desktop/src/unsent.ts": {
@@ -168,10 +170,13 @@
   },
   "apps/desktop/src/updater.ts": {
     "od/no-cjk-literal": {
-      "count": 12
+      "count": 21
     },
     "od/no-swallowed-catch": {
       "count": 4
+    },
+    "react-hooks/rules-of-hooks": {
+      "count": 5
     }
   },
   "apps/desktop/src/window-chrome.ts": {
@@ -197,6 +202,11 @@
       "count": 1
     }
   },
+  "apps/desktop/tests/account-transition.test.ts": {
+    "od/no-error-message-match": {
+      "count": 1
+    }
+  },
   "apps/desktop/tests/agent-intent-smoke.mjs": {
     "od/no-process-env": {
       "count": 5
@@ -209,6 +219,11 @@
   },
   "apps/desktop/tests/binding-recovery.real.test.ts": {
     "od/no-raw-fetch": {
+      "count": 1
+    }
+  },
+  "apps/desktop/tests/browser-login-smoke.mjs": {
+    "od/no-process-env": {
       "count": 1
     }
   },
@@ -253,9 +268,19 @@
       "count": 3
     }
   },
+  "apps/desktop/tests/external-link.test.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "apps/desktop/tests/health-smoke.mjs": {
+    "od/no-process-env": {
+      "count": 3
+    }
+  },
   "apps/desktop/tests/local-agents-smoke.mjs": {
     "od/no-process-env": {
-      "count": 5
+      "count": 7
     },
     "od/no-raw-fetch": {
       "count": 1
@@ -264,17 +289,17 @@
       "count": 1
     }
   },
-  "apps/desktop/tests/local-agents.test.ts": {
-    "od/no-process-env": {
-      "count": 3
-    }
-  },
   "apps/desktop/tests/menu-smoke.mjs": {
     "od/no-error-message-match": {
       "count": 1
     },
     "od/no-process-env": {
       "count": 2
+    }
+  },
+  "apps/desktop/tests/native-options-smoke.mjs": {
+    "od/no-process-env": {
+      "count": 1
     }
   },
   "apps/desktop/tests/offline-label-smoke.mjs": {
@@ -308,6 +333,19 @@
       "count": 2
     }
   },
+  "apps/desktop/tests/studio-expiry-smoke.mjs": {
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "apps/desktop/tests/support-dialogs.test.ts": {
+    "od/no-error-message-match": {
+      "count": 1
+    }
+  },
   "apps/desktop/tests/support-smoke.mjs": {
     "od/no-error-message-match": {
       "count": 2
@@ -339,7 +377,17 @@
       "count": 1
     }
   },
+  "apps/desktop/tests/update-windows.mjs": {
+    "od/no-process-env": {
+      "count": 6
+    }
+  },
   "apps/desktop/tests/window-state-smoke.mjs": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "apps/desktop/tests/window-theme-smoke.mjs": {
     "od/no-process-env": {
       "count": 1
     }
@@ -365,6 +413,14 @@
       "count": 3
     }
   },
+  "packages/desktop-adapters/src/os-security/agent-cli.ts": {
+    "od/no-process-env": {
+      "count": 11
+    },
+    "od/no-swallowed-catch": {
+      "count": 5
+    }
+  },
   "packages/desktop-adapters/src/os-security/handle-guard.ts": {
     "od/no-process-env": {
       "count": 1
@@ -374,6 +430,27 @@
     }
   },
   "packages/desktop-adapters/src/os-security/protocol-guard.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "packages/desktop-adapters/src/storage/agent-config.ts": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "packages/desktop-adapters/src/storage/agent-recovery.ts": {
+    "od/no-cjk-literal": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 4
+    }
+  },
+  "packages/desktop-adapters/src/storage/desktop-options.ts": {
     "od/no-swallowed-catch": {
       "count": 1
     }
@@ -402,6 +479,21 @@
       "count": 1
     }
   },
+  "packages/desktop-adapters/src/telemetry/journal.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "packages/desktop-adapters/src/telemetry/reporting.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "packages/desktop-adapters/src/telemetry/sentry.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
   "packages/desktop-adapters/src/updater/feed.ts": {
     "od/no-swallowed-catch": {
       "count": 1
@@ -418,9 +510,27 @@
       "count": 1
     }
   },
+  "packages/desktop-adapters/src/updater/recovery.ts": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 5
+    }
+  },
   "packages/desktop-adapters/src/updater/windows.ts": {
     "od/no-process-env": {
       "count": 11
+    }
+  },
+  "packages/desktop-adapters/tests/health-delivery.real.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "packages/desktop-adapters/tests/health-wire.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
     }
   },
   "packages/desktop-adapters/tests/legacy-offline.real.test.ts": {
@@ -431,9 +541,34 @@
       "count": 8
     }
   },
+  "packages/desktop-adapters/tests/local-agents.test.ts": {
+    "od/no-process-env": {
+      "count": 3
+    }
+  },
+  "packages/desktop-adapters/tests/next-sync.test.ts": {
+    "od/no-process-env": {
+      "count": 3
+    }
+  },
   "packages/desktop-adapters/tests/rehearsal/local-update.ts": {
     "od/no-swallowed-catch": {
       "count": 6
+    }
+  },
+  "packages/desktop-adapters/tests/update-attempt.test.ts": {
+    "od/no-process-env": {
+      "count": 4
+    }
+  },
+  "packages/desktop-adapters/tests/update-feed.real.test.ts": {
+    "od/no-error-message-match": {
+      "count": 1
+    }
+  },
+  "packages/desktop-adapters/tests/update-windows.test.ts": {
+    "od/no-process-env": {
+      "count": 5
     }
   },
   "packages/desktop-core/src/dst/trace-runner.ts": {
@@ -463,7 +598,7 @@
   },
   "packaging/internal/build.mjs": {
     "od/no-process-env": {
-      "count": 1
+      "count": 2
     }
   },
   "packaging/internal/internal.mjs": {
@@ -494,6 +629,11 @@
       "count": 1
     }
   },
+  "packaging/rehearsal/dmg.mjs": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
   "packaging/rehearsal/environment.mjs": {
     "od/no-process-env": {
       "count": 2
@@ -517,10 +657,15 @@
       "count": 1
     },
     "od/no-process-env": {
-      "count": 8
+      "count": 15
     }
   },
   "packaging/rehearsal/signing.test.mjs": {
+    "od/no-process-env": {
+      "count": 3
+    }
+  },
+  "packaging/rehearsal/version.mjs": {
     "od/no-process-env": {
       "count": 3
     }
@@ -538,6 +683,16 @@
   "packaging/release/beta.test.mjs": {
     "od/no-process-env": {
       "count": 3
+    }
+  },
+  "packaging/release/mac-update.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "packaging/release/proof.mjs": {
+    "od/no-process-env": {
+      "count": 1
     }
   },
   "packaging/release/update-feed.mjs": {

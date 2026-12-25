@@ -49,7 +49,7 @@ export { reduceBootSlice } from "./reducer/boot.js";
 export { reduceOutboxSlice } from "./reducer/outbox.js";
 export { reduceQuitSlice } from "./reducer/quit.js";
 export { reduceSessionSlice } from "./reducer/session.js";
-export { canRestartForUpdate, canUpdateInPlace, reduceUpdaterSlice } from "./reducer/updater.js";
+export { updateOutcome, canRestartForUpdate, canUpdateInPlace, reduceUpdaterSlice } from "./reducer/updater.js";
 export { assertNever, createInitialKernelState } from "./reducer/types.js";
 export type {
   BootState,
@@ -76,3 +76,10 @@ export { SeededPrng, generateAdversarialInput, runSeededDst } from "./dst/seeded
 export type { DstRunSummary } from "./dst/seeded-dst.js";
 export { replaySymbolicTrace } from "./dst/trace-runner.js";
 export type { SymbolicTraceFixture, TraceReplayResult } from "./dst/trace-runner.js";
+export * from "./policy/update-v2.js";
+
+export {
+  advanceHealth, type WindowFact, type LaunchPhase, type StabilityOutcome,
+  admitFault, dailyFaultLimit, dailyResultLimit, healthBudget, healthDayMs, healthFaults, nextHealthRequest, processFault, retryHealth, terminalHealth,
+  type HealthBudget, type HealthFault,
+} from "./health.js";

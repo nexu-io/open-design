@@ -1,5 +1,7 @@
+import type { PartialDownload } from "./download-worker.js";
+import { useChinese, downloadPath } from "./native-options.js";
 import { displayName } from "./next-identity.js";
-import { app, dialog, session, utilityProcess, type BrowserWindow, type UtilityProcess } from "electron";
+import { app, dialog, net, session, utilityProcess, type BrowserWindow, type UtilityProcess } from "electron";
 import { link, lstat, mkdtemp, rm } from "node:fs/promises";
 import { dirname, join, parse } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,11 +10,15 @@ import { attachDownloadFeedback } from "./download-feedback.js";
 import { isStudioSite } from "./studio.js";
 
 export interface Downloads {
+  readonly saveCount: number;
   readonly directCount: number;
   offerInterruptedDownload(): boolean;
   children: Set<UtilityProcess>;
   pending: Promise<void> | undefined;
   closing: boolean;
+  suspend(): void;
+  restore(): void;
+  admissions?: number;
   disposeFeedback(): void;
 }
 
@@ -32,36 +38,113 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     done({ responseHeaders: Object.fromEntries(headers) });
   });
   const feedback = attachDownloadFeedback(win);
+  let suspended: PromiseWithResolvers<void> | undefined;
+  function suspend(): void {
+    suspended ??= Promise.withResolvers<void>();
+    feedback.retireNotices();
+  }
+  function restore(): void {
+    suspended?.resolve();
+    suspended = undefined;
+  }
+  async function waitForEditor(): Promise<void> {
+    while (suspended) await suspended.promise;
+  }
+  // Serialize recovery choices across Chromium and utility-process downloads.
+  let lastPrompt: Promise<void> | undefined;
+  async function ask(valid: () => boolean, options: Electron.MessageBoxOptions): Promise<number | undefined> {
+    const before = lastPrompt;
+    const turn = Promise.withResolvers<void>();
+    lastPrompt = turn.promise;
+    try {
+      if (before) await before;
+      while (suspended) await suspended.promise;
+      if (!valid()) return;
+      while (valid()) {
+        const generation = feedback.generation;
+        const { response } = await dialog.showMessageBox(win, options);
+        if (generation === feedback.generation && valid()) return response;
+        await waitForEditor();
+      }
+    } finally {
+      turn.resolve();
+      if (lastPrompt === turn.promise) lastPrompt = undefined;
+    }
+  }
   const direct = new Set<Electron.DownloadItem>();
-  const interrupted = new Set<Electron.DownloadItem>();
+  type Interruption = { offered?: boolean; asking?: boolean; retry?: NodeJS.Timeout };
+  const interrupted = new Map<Electron.DownloadItem, Interruption>();
+  function forget(item: Electron.DownloadItem): void {
+    clearTimeout(interrupted.get(item)?.retry);
+    interrupted.delete(item);
+  }
+  function exportAgain(): void {
+    if (!suspended && !downloads.closing && !win.isDestroyed()) dialog.showErrorBox(displayName, app.getLocale().startsWith("zh")
+      ? "下载无法继续，请重新导出。" : "Download cannot resume. Export again.");
+  }
   function offerInterruptedDownload(): boolean {
-    const item = interrupted.values().next().value;
-    if (!item || !direct.has(item)) return false;
-    const zh = app.getLocale().startsWith("zh");
-    const name = suggestion(parse(item.getFilename()).base);
-    const buttons = zh ? ["稍后处理", "取消下载"] : ["Later", "Cancel download"];
-    if (item.canResume()) buttons.push(zh ? "继续下载" : "Resume download");
-    fireAndLog(dialog.showMessageBox(win, {
-      message: zh ? "下载中断，更新已暂停" : "Update paused for an interrupted download",
-      detail: name + "\n" + (zh ? "请取消下载或等下载完成后，在「帮助」中再次检查更新。" :
-        "Cancel the download or wait for it to finish, then check for updates again in Help."),
-      buttons, defaultId: 0, cancelId: 0, noLink: true,
-    }).then(({ response }) => {
-      if (!interrupted.has(item) || !direct.has(item) || downloads.closing || win.isDestroyed()) return;
-      if (response === 1) item.cancel();
-      if (response === 2 && item.canResume()) item.resume();
-    }), "download_interrupted");
+    return offer(interrupted.keys().next().value, true);
+  }
+  function offer(item: Electron.DownloadItem | undefined, update: boolean): boolean {
+    if (!item) return false;
+    const current = interrupted.get(item);
+    if (!current || downloads.closing || win.isDestroyed()) return false;
+    if (current.asking) return true;
+    current.offered = current.asking = true;
+    const zh = useChinese();
+    const valid = () => interrupted.get(item) === current && !downloads.closing && !win.isDestroyed();
+    const resume = (): void => {
+      if (!valid()) return;
+      if (suspended || !net.isOnline()) {
+        current.retry = setTimeout(resume, 1000);
+        return;
+      }
+      try {
+        if (item.canResume()) {
+          forget(item);
+          item.resume();
+          return;
+        }
+      } catch { /* Chromium may have lost its partial file. */ }
+      forget(item);
+      item.cancel();
+      exportAgain();
+    };
+    const buttons = update
+      ? (zh ? ["稍后处理", "取消下载", "继续下载"] : ["Later", "Cancel download", "Resume download"])
+      : (zh ? ["继续下载", "取消下载"] : ["Resume download", "Cancel download"]);
+    fireAndLog(ask(valid, {
+      message: update ? (zh ? "下载中断，更新已暂停" : "Update paused for an interrupted download")
+        : (zh ? "下载中断" : "Download interrupted"),
+      detail: suggestion(parse(item.getFilename()).base) + "\n" + (zh
+        ? "选择继续后，联网时将尝试续传。" : "Choose Resume to retry when online."),
+      buttons, defaultId: 0, cancelId: update ? 0 : 1, noLink: true,
+    }).then(response => {
+      if (response === undefined || !valid()) return;
+      if (update && response === 0) return;
+      clearTimeout(current.retry);
+      if (response === (update ? 2 : 0)) resume();
+      else item.cancel();
+    }).finally(() => { current.asking = false; }), "download_interrupted");
     return true;
   }
   function disposeFeedback(): void {
+    restore();
+    for (const entry of interrupted.values()) clearTimeout(entry.retry);
     interrupted.clear();
     feedback.reset();
     for (const item of direct) {
       direct.delete(item);
       try { item.cancel(); } catch { /* Chromium already destroyed the item. */ }
     }
+    saves.length = 0;
   }
-  const downloads: Downloads = { get directCount() { return direct.size; }, offerInterruptedDownload, children, pending: undefined, closing: false, disposeFeedback };
+  const downloads: Downloads = {
+    suspend, restore,
+    get saveCount() { return saves.length; },
+    get directCount() { return direct.size; }, offerInterruptedDownload, children, pending: undefined, closing: false, disposeFeedback,
+  };
+  const saves: { url: string; filename: string; owner: number }[] = [];
   const profile = win.webContents.session;
   profile.on("will-download", onDownload);
   win.once("closed", () => {
@@ -71,68 +154,126 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
   function onDownload(event: Electron.Event, item: Electron.DownloadItem, source: Electron.WebContents): void {
     const url = item.getURL();
     const target = URL.parse(url);
-    if (downloads.closing || win.isDestroyed() || source !== win.webContents || !isStudioSite(source.getURL()) ||
+    if (suspended || downloads.closing || win.isDestroyed() || source !== win.webContents || !isStudioSite(source.getURL()) ||
         item.getInitiatorOrigin() !== new URL(source.getURL()).origin || !target || target.username || target.password) {
       event.preventDefault();
       return;
     }
+    // A native dialog can run a nested event loop. A new request invalidates
+    // consent even if an earlier download finished and the count is unchanged.
+    const owner = feedback.generation;
+    downloads.admissions = (downloads.admissions ?? 0) + 1;
     // Chromium owns blob URLs and authenticated same-origin exports, including Save As.
     if ((target.protocol === "blob:" || target.protocol === "https:") &&
         target.origin === new URL(source.getURL()).origin) {
+      item.setSaveDialogOptions({
+        defaultPath: downloadPath(suggestion(item.getFilename())),
+        properties: ["showOverwriteConfirmation", "dontAddToRecent"],
+      });
       direct.add(item);
+      // Chromium may retry without an interrupted event and accept a 206
+      // even when the server ignored If-Range. Stop before publication.
+      const validator = item.getETag?.();
+      let changed = false;
       let transfer: ReturnType<typeof feedback.start> | undefined;
       function progress(_: Electron.Event, state: string): void {
-        if (!direct.has(item)) return;
+        if (!direct.has(item) || changed) return;
+        if (validator && item.getETag() !== validator) {
+          changed = true;
+          // Cancelling inside Chromium's update observer re-enters that observer.
+          setImmediate(() => {
+            if (!direct.has(item)) return;
+            item.cancel();
+            exportAgain();
+          });
+          return;
+        }
         // A resumable interruption need not be followed by done.
         if (state === "interrupted") {
-          interrupted.add(item);
+          if (interrupted.has(item)) return;
+          const current: Interruption = {};
+          interrupted.set(item, current);
+          setImmediate(() => {
+            if (!current.offered && interrupted.get(item) === current) offer(item, false);
+          });
           transfer?.finish({ state: "failed" });
           transfer = undefined;
           return;
         }
-        interrupted.delete(item);
+        forget(item);
         if (item.isPaused()) return;
-        transfer ??= feedback.start();
+        transfer ??= feedback.start(owner);
         transfer.progress(item.getReceivedBytes(), item.getTotalBytes());
       }
       progress(event, "progressing");
       item.on("updated", progress);
       item.once("done", (_, state) => {
         item.off("updated", progress);
-        interrupted.delete(item);
+        forget(item);
         if (!direct.delete(item)) return;
+        if (state === "interrupted") {
+          transfer?.finish({ state: "failed" });
+          return exportAgain();
+        }
         if (!transfer && state !== "completed") return;
-        (transfer ?? feedback.start()).finish(state === "completed" ? { state, path: item.getSavePath() }
+        (transfer ?? feedback.start(owner)).finish(state === "completed" ? { state, path: item.getSavePath() }
           : { state: state === "cancelled" ? "cancelled" : "failed" });
       });
       return;
     }
     const filename = suggestion(item.getFilename());
     event.preventDefault();
-    if (downloads.pending || target.protocol !== "https:" || !origins.includes(target.origin)) return;
-    downloads.pending = save(url, filename).then(async copy => {
-      if (copy && !downloads.closing && !win.isDestroyed()) {
-        const zh = app.getLocale().startsWith("zh");
-        await dialog.showMessageBox(win, {
-          type: "none", message: zh ? "已保留原文件。副本已保存到" : "Original kept. Copy saved to",
-          detail: copy, buttons: [zh ? "好" : "OK"],
-        });
-      }
-    }, () => {
-      if (!downloads.closing && !win.isDestroyed()) dialog.showErrorBox(displayName, "Download failed / 下载失败");
-    }).finally(() => { downloads.pending = undefined; });
-    fireAndLog(downloads.pending, "download");
+    if (target.protocol !== "https:" || !origins.includes(target.origin)) return;
+    if (saves.length >= 8) {
+      dialog.showErrorBox(displayName, useChinese()
+        ? "下载队列已满，请稍后重试。" : "Download queue full. Try again later.");
+      return;
+    }
+    saves.push({ url, filename, owner });
+    if (!downloads.pending) {
+      downloads.pending = drain();
+      fireAndLog(downloads.pending, "download");
+    }
   }
 
-  async function save(url: string, filename: string): Promise<string | undefined> {
-    const result = await dialog.showSaveDialog(win, { defaultPath: filename, properties: ["showOverwriteConfirmation", "dontAddToRecent"] });
-    if (result.canceled || downloads.closing || win.isDestroyed()) return;
+  async function drain(): Promise<void> {
+    try {
+      while (saves.length && !downloads.closing && !win.isDestroyed()) {
+        if (suspended) {
+          await suspended.promise;
+          continue;
+        }
+        const request = saves[0]!;
+        const stale = () => saves[0] !== request || downloads.closing || win.isDestroyed();
+        const zh = useChinese();
+        try {
+          const copy = await save(request.url, request.filename, request.owner, stale);
+          if (copy && !suspended && !stale()) await dialog.showMessageBox(win, {
+            type: "none", message: zh ? "已保留原文件。副本已保存到" : "Original kept. Copy saved to",
+            detail: copy, buttons: [zh ? "好" : "OK"],
+          });
+        } catch {
+          if (!suspended && !stale()) dialog.showErrorBox(displayName, zh
+            ? "下载失败，链接可能已过期。请重新导出。" : "Download failed. The link may have expired. Export again.");
+        } finally {
+          if (saves[0] === request) saves.shift();
+        }
+      }
+    } finally {
+      downloads.pending = undefined;
+    }
+  }
+
+  async function save(url: string, filename: string, owner: number, stale: () => boolean): Promise<string | undefined> {
+    const result = await dialog.showSaveDialog(win, { defaultPath: downloadPath(filename), properties: ["showOverwriteConfirmation", "dontAddToRecent"] });
+    if (result.canceled || stale()) return;
     const original = await lstat(result.filePath, { bigint: true }).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "ENOENT") throw error;
       return undefined;
     });
-    if (downloads.closing || win.isDestroyed()) return;
-    const zh = app.getLocale().startsWith("zh");
+    while (suspended) await suspended.promise;
+    if (stale()) return;
+    const zh = useChinese();
     if (original) {
       if (!original.isFile()) throw new Error("Invalid destination");
       const choice = await dialog.showMessageBox(win, {
@@ -141,28 +282,50 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
         detail: [result.filePath, original.size + " bytes", original.mtime.toLocaleString()].join("\n"),
         buttons: zh ? ["取消", "另存副本"] : ["Cancel", "Save a copy"],
       });
-      if (choice.response !== 1 || downloads.closing || win.isDestroyed()) return;
+      if (choice.response !== 1 || stale()) return;
     }
     const directory = await mkdtemp(join(dirname(result.filePath), ".od-download-"));
-    const path = join(directory, "part");
+    let path = join(directory, "part");
     let transfer: ReturnType<typeof feedback.start> | undefined;
     try {
-      if (downloads.closing || win.isDestroyed()) return;
-      transfer = feedback.start();
-      const child = utilityProcess.fork(fileURLToPath(new URL("./download-worker.js", import.meta.url)), [], {
-        session: isolated, env: {}, allowLoadingUnsignedLibraries: false, stdio: "ignore",
-      });
-      children.add(child);
-      child.on("message", ({ received, total }) => transfer?.progress(received, total));
-      const code = await new Promise<number>(resolve => {
-        child.once("exit", code => { children.delete(child); resolve(code); });
-        child.once("spawn", () => child.postMessage({ url, path }));
-      });
-      if (code !== 0) throw new Error("Transfer failed");
+      let partial: PartialDownload | undefined;
+      let attempt = 0;
+      for (;;) {
+        await waitForEditor();
+        if (stale()) return;
+        transfer = feedback.start(owner);
+        const child = utilityProcess.fork(fileURLToPath(new URL("./download-worker.js", import.meta.url)), [], {
+          session: isolated, env: {}, allowLoadingUnsignedLibraries: false, stdio: "ignore",
+        });
+        children.add(child);
+        let next: PartialDownload | undefined;
+        child.on("message", message => {
+          if (message.partial) next = message.partial;
+          else transfer?.progress(message.received, message.total);
+        });
+        const code = await new Promise<number>(resolve => {
+          child.once("exit", code => { children.delete(child); resolve(code); });
+          child.once("spawn", () => child.postMessage({ url, path, partial }));
+        });
+        if (code === 0) break;
+        if (code !== 2) throw Error("Transfer failed");
+        transfer.finish({ state: "failed" });
+        const retry = next ? (zh ? "继续下载" : "Resume download") : (zh ? "重新下载" : "Download again");
+        const response = await ask(() => !stale(), {
+          message: zh ? "下载中断" : "Download interrupted", detail: filename,
+          buttons: [retry, zh ? "取消下载" : "Cancel download"], defaultId: 0, cancelId: 1, noLink: true,
+        });
+        if (response !== 0 || stale()) return;
+        partial = next;
+        if (!partial) {
+          await rm(path, { force: true });
+          path = join(directory, "part-" + ++attempt);
+        }
+      }
       // Link is exclusive even if another editor saves immediately before publication.
       const { dir, name, ext } = parse(result.filePath);
       for (let index = original ? 1 : 0; index <= 999; index++) {
-        if (downloads.closing || win.isDestroyed()) return;
+        if (stale()) return;
         const destination = index ? join(dir, `${name} (${index})${ext}`) : result.filePath;
         try {
           await link(path, destination);
@@ -170,16 +333,16 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
           if ((error as NodeJS.ErrnoException).code === "EEXIST" && index < 999) continue;
           throw error;
         }
-        if (downloads.closing || win.isDestroyed()) return;
+        if (stale()) return;
         const showCopy = index > 0 && win.isFocused();
         transfer.finish({ state: "completed", path: destination });
         return showCopy ? destination : undefined;
       }
     } catch (error) {
-      transfer?.finish({ state: downloads.closing || win.isDestroyed() ? "cancelled" : "failed" });
+      transfer?.finish({ state: stale() ? "cancelled" : "failed" });
       throw error;
     } finally {
-      if (downloads.closing || win.isDestroyed()) transfer?.finish({ state: "cancelled" });
+      if (stale()) transfer?.finish({ state: "cancelled" });
       await rm(directory, { recursive: true, force: true });
     }
   }

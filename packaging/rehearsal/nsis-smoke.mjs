@@ -1,6 +1,7 @@
 // Real Windows runner only. Do not install over an existing user profile.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { once } from 'node:events';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,21 +11,25 @@ import { build, main, prepare, setup, uninstall } from './windows.mjs';
 
 assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted');
 assert.equal(process.platform, 'win32');
-const stage = mkdtempSync(join(process.env.RUNNER_TEMP, 'nsis-smoke-'));
 const root = join(process.env.LOCALAPPDATA, 'Programs', internalName);
 assert.ok(!existsSync(root));
-const payload = join(stage, 'payload');
-mkdirSync(join(payload, 'nested folder'), { recursive: true });
-writeFileSync(join(payload, main), Buffer.alloc(131073, 7));
-writeFileSync(join(payload, 'nested folder', '测试.txt'), 'OpenDesign');
-writeFileSync(join(payload, 'empty'), '');
-mkdirSync(join(payload, 'resources/app'), { recursive: true });
-writeFileSync(join(payload, 'resources/app/package.json'), JSON.stringify({
-  name: packageName, productName: internalName, version: '1.0.0-beta.17',
-}));
-writeFileSync(join(stage, 'files.json'), JSON.stringify(inventory(payload)));
-prepare(stage, process.env.COMPILER, undefined, { fixture: true });
-build(stage, {}, () => {});
+function makeFixture(version, executable) {
+  const stage = mkdtempSync(join(process.env.RUNNER_TEMP, 'nsis-smoke-'));
+  const payload = join(stage, 'payload');
+  mkdirSync(join(payload, 'nested folder'), { recursive: true });
+  if (executable) copyFileSync(executable, join(payload, main));
+  else writeFileSync(join(payload, main), Buffer.alloc(131073, 7));
+  writeFileSync(join(payload, 'nested folder', '测试.txt'), 'OpenDesign');
+  writeFileSync(join(payload, 'empty'), '');
+  mkdirSync(join(payload, 'resources/app'), { recursive: true });
+  writeFileSync(join(payload, 'resources/app/package.json'), JSON.stringify({
+    name: packageName, productName: internalName, version, main: 'internal.mjs',
+  }));
+  writeFileSync(join(stage, 'files.json'), JSON.stringify(inventory(payload)));
+  prepare(stage, process.env.COMPILER, undefined, { fixture: true });
+  build(stage, {}, () => {});
+  return stage;
+}
 function runFixture(file, args, options = {}) {
   try { execFileSync(file, args, { ...options, timeout: 60000 }); }
   catch (error) {
@@ -33,9 +38,79 @@ function runFixture(file, args, options = {}) {
     throw error;
   }
 }
+// The real unsigned installer must never attribute this fixture to a company.
+// Only the separate PowerShell test process supplies simulated certificate
+// results for the signed upgrade path. No installer embeds this substitute.
+const scratch = mkdtempSync(join(process.env.RUNNER_TEMP, 'nsis-version-'));
+const program = join(scratch, 'client.exe');
+writeFileSync(join(scratch, 'client.cs'),
+  'class Client { static void Main() { System.Threading.Thread.Sleep(60000); } }');
+runFixture(join(process.env.SystemRoot, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),
+  ['/nologo', '/platform:x64', '/out:' + program, join(scratch, 'client.cs')]);
+const older = makeFixture('1.0.0-beta.1', program);
+const newer = makeFixture('1.0.0-beta.2', program);
+runFixture(join(older, setup), ['/S']);
+const fixturePublisher = 'Unsigned CI fixture';
+for (const dir of [older, newer]) {
+  const file = join(dir, 'identity.json');
+  const metadata = JSON.parse(readFileSync(file));
+  writeFileSync(file, JSON.stringify({ ...metadata, fixture: false, publisher: fixturePublisher }));
+}
+function installVersion(dir, status) {
+  process.env.FIXTURE = dir;
+  const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `
+    function Get-AuthenticodeSignature {
+      $cert = [pscustomobject]@{ Issuer = 'Certum fixture' }
+      $cert | Add-Member ScriptMethod GetNameInfo { '${fixturePublisher}' }
+      return @{ Status = 'Valid'; TimeStamperCertificate = $true; SignerCertificate = $cert }
+    }
+    & (Join-Path $env:FIXTURE 'setup-files.ps1') install (Join-Path $env:FIXTURE 'OpenDesign-Setup.exe')
+    exit $LASTEXITCODE
+  `], { encoding: 'utf8', timeout: 60000 });
+  assert.equal(result.status, status, result.stderr);
+}
+function checkPublisher(upgraded) {
+  process.env.FIXTURE = upgraded ? newer : older;
+  runFixture('pwsh', ['-NoProfile', '-Command', `
+    $ErrorActionPreference = 'Stop'
+    $stage = $env:FIXTURE
+    . ./packaging/rehearsal/registration.ps1
+    Confirm-Registration
+    if ((Get-ItemProperty -LiteralPath $key).Publisher -cne ${upgraded ? "'Unsigned CI fixture'" : '$null'}) {
+      throw 'Wrong publisher'
+    }
+    # Return to a legacy record for the embedded unsigned uninstaller.
+    if (${upgraded ? '$true' : '$false'}) { Remove-ItemProperty -LiteralPath $key -Name Publisher }
+  `]);
+}
+checkPublisher(false);
+installVersion(older, 11);
+const client = spawn(join(root, main), [], { stdio: 'ignore' });
+await once(client, 'spawn');
+try {
+  installVersion(newer, 13);
+  assert.equal(client.exitCode, null);
+} finally {
+  if (client.exitCode === null) {
+    const stopped = once(client, 'exit');
+    client.kill();
+    await stopped;
+  }
+}
+assert.deepEqual(inventory(root), JSON.parse(readFileSync(join(older, 'files.json'))));
+installVersion(newer, 0);
+installVersion(older, 12);
+assert.deepEqual(inventory(root), JSON.parse(readFileSync(join(newer, 'files.json'))));
+checkPublisher(true);
+const remove = join(scratch, 'remove.exe');
+copyFileSync(join(root, uninstall), remove);
+runFixture(remove, ['/S', '_?=' + root], { windowsVerbatimArguments: true });
+assert.ok(!existsSync(root));
+
+let stage = makeFixture('1.0.0-beta.17');
 // Interrupt the same transaction at each durable boundary. Every retry must
 // resume a verified tree, including partial links and a partially written key.
-for (const phase of ['prepared', 'promoted', 'shortcut', 'registration', 'verified']) {
+for (const phase of ['extracting', 'prepared', 'promoted', 'shortcut', 'registration', 'verified']) {
   process.env.OD_FIXTURE_STOP = phase;
   assert.throws(() => execFileSync(join(stage, setup), ['/S'], { timeout: 60000 }), { status: 23 });
 }
@@ -50,7 +125,8 @@ function checkInstalled() {
     . ./packaging/rehearsal/inventory.ps1
     Confirm-Inventory $stage $env:INSTALLED
     . ./packaging/rehearsal/registration.ps1
-    Confirm-Registration`],
+    Confirm-Registration
+    if ([SetupDirectory]::Identity($root) -notmatch '^[0-9A-F]{8}:[0-9A-F]{16}$') { throw 'Bad file identity' }`],
     { stdio: 'pipe', timeout: 30000 });
 }
 checkInstalled();
@@ -58,8 +134,25 @@ writeFileSync(join(root, 'empty'), 'changed');
 assert.throws(checkInstalled);
 writeFileSync(join(root, 'empty'), '');
 checkInstalled();
-const copy = join(stage, 'remove-test.exe');
+let copy = join(stage, 'remove-test.exe');
 copyFileSync(join(root, uninstall), copy);
+// A new Setup must resume the old uninstaller even if the registration, receipt
+// or uninstaller has already gone away. Use a copy to observe real exit codes.
+for (const phase of ['removing', 'payload-removed', 'unregister', 'unregistered', 'receipt-removed', 'uninstaller-removed']) {
+  process.env.OD_FIXTURE_STOP = phase;
+  assert.throws(() => execFileSync(copy, ['/S', '_?=' + root], {
+    windowsVerbatimArguments: true, timeout: 60000,
+  }), { status: 23 });
+  delete process.env.OD_FIXTURE_STOP;
+  if (phase === 'unregistered') {
+    stage = makeFixture('1.0.0-beta.18');
+    process.env.FIXTURE = stage;
+    copy = join(stage, 'remove-test.exe');
+    copyFileSync(join(stage, uninstall), copy);
+  }
+  runFixture(join(stage, setup), ['/S']);
+  checkInstalled();
+}
 execFileSync('pwsh', ['-NoProfile', '-Command', `
   $ErrorActionPreference = 'Stop'
   $stage = $env:FIXTURE
@@ -89,9 +182,15 @@ execFileSync('pwsh', ['-NoProfile', '-Command', `
   $changed = Join-Path $root 'resources/app/package.json'
   [IO.File]::WriteAllText($changed, 'changed')
   New-ItemProperty -LiteralPath $key -Name Foreign -Value 'keep' | Out-Null
+  function Set-Phase($phase) {}
+  [IO.File]::Delete($links[1])
   $shortcut = $shell.CreateShortcut($links[0])
   $shortcut.TargetPath = $copy
   $shortcut.Save()
+  Repair-Links
+  if (!(Test-BetaLink $links[1]) -or $shell.CreateShortcut($links[0]).TargetPath -ne $copy) {
+    throw 'Missing or redirected shortcut recovery failed'
+  }
   if (!(Test-Path $runKey)) { New-Item $runKey | Out-Null }
   New-ItemProperty -LiteralPath $runKey -Name $id -Value $copy | Out-Null
   if ((Start-Process $copy -ArgumentList "/S _?=$root" -Wait -PassThru).ExitCode) { throw 'Retry failed' }

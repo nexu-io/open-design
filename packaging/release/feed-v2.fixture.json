@@ -1,0 +1,45 @@
+{
+  "schema": 2,
+  "product": "opendesign-next-test",
+  "channel": "test",
+  "sequence": 2,
+  "notBeforeMs": 1800000000000,
+  "notAfterMs": 1801209600000,
+  "darwin": {
+    "paused": false,
+    "percentage": 10,
+    "minVersion": null,
+    "revoked": [],
+    "targets": [
+      {
+        "arch": "arm64",
+        "version": "1.0.0-beta.10",
+        "size": 41,
+        "sha256": "946fe9ef0c20b1b0a5ce5178c7f9373b57bc684b685592e9549b0b89f0c775d4",
+        "filename": "OpenDesign-1.0.0-beta.10-darwin-arm64.zip"
+      },
+      {
+        "arch": "x64",
+        "version": "1.0.0-beta.10",
+        "size": 39,
+        "sha256": "77913555ca19cd39965cbfb1e3d9576bcfb971d3b3f94d746127c68be49849b7",
+        "filename": "OpenDesign-1.0.0-beta.10-darwin-x64.zip"
+      }
+    ]
+  },
+  "win32": {
+    "paused": false,
+    "percentage": 100,
+    "minVersion": null,
+    "revoked": [],
+    "targets": [
+      {
+        "arch": "x64",
+        "version": "1.0.0-beta.10",
+        "size": 38,
+        "sha256": "1d4074f45808815f5a8694998d7608bd54ca098d53d41b523171676c6401e79e",
+        "filename": "OpenDesign-1.0.0-beta.10-win32-x64.exe"
+      }
+    ]
+  }
+}

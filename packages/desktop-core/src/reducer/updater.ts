@@ -69,3 +69,9 @@ export function canUpdateInPlace(location: {
     location.bundleOwner === location.user && (location.parentOwner === location.user ||
       (location.systemApplications === true && location.parentOwner === 0n));
 }
+
+// A different installation may have replaced both versions since handoff.
+export function updateOutcome(previous: string, next: string, running: string): "installed" | "unchanged" | "different" {
+  if (running === next) return "installed";
+  return running === previous ? "unchanged" : "different";
+}
