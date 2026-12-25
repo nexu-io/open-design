@@ -2,6 +2,7 @@ import { net, Notification, powerMonitor, type BrowserWindow, type Session } fro
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { z } from "zod";
+import { JOB_REPORT_DOCUMENTS } from "@open-design/bridge-contract";
 import type { DesktopShellRuntime } from "./main.js";
 import { attachJobChannel } from "./job-channel.js";
 import { observeJobs, studioBase, type JobEvidence } from "./job-evidence.js";
@@ -63,6 +64,8 @@ interface Jobs {
 
 export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource | null = bundledReportSource): Jobs | undefined {
   if (!source || runtime.getState().boot.safeModeActive) return;
+  const pinned = source.builtInDefaults.reportDocuments?.filter(doc => JOB_REPORT_DOCUMENTS.includes(doc));
+  if (!pinned?.length) return;
   const live = new Map<string, JobEvidence>();
   const resets = new Set<() => void>();
   let checking: Promise<void> | undefined;
@@ -75,6 +78,8 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
     },
     revoke() { for (const reset of resets) reset(); },
   });
+  let starting = true;
+  void policy.ready.then(() => { starting = false; });
   const reports = new JobReports({
     policy: policy.current,
     now: () => Math.round(performance.now()),
@@ -144,17 +149,23 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
         if (event.isSameDocument) return leave();
         clear();
         const { session, boot, quit } = runtime.getState();
-        const grant = policy.current();
+        // The initial navigation may finish before the policy request. Capture
+        // only pinned shell evidence, then wait for a grant before identity or IPC.
+        const candidates = starting ? pinned : policy.current()?.reportDocuments;
         const account = session.activeAccountId, url = event.url;
         const source = jobLocation(url);
         if (checking || !account || boot.safeModeActive || quit.phase !== "Idle" ||
-            session.phase !== "Active" || !source || !grant?.reportDocuments?.some(document =>
+            session.phase !== "Active" || !source || !candidates?.some(document =>
               document === source || studioBase(document).href === source)) return;
         const ticket = generation;
         function revoke() { if (ticket === generation) clear(); }
         async function admit(response: ResponseEvidence, visit: number) {
+          await policy.ready;
+          if (visit !== route || ticket !== generation) return;
+          const grant = policy.current();
+          if (!grant?.reportDocuments?.some(doc => doc === source || studioBase(doc).href === source)) return revoke();
           const location = jobLocation(view.getURL());
-          if (!account || !grant?.reportDocuments?.includes(location)) return;
+          if (!account || !grant.reportDocuments.includes(location)) return;
           const observer = live.get(partition);
           if (!observer || response.frame !== view.mainFrame || !await observer.owns()) return revoke();
           if (visit !== route || ticket !== generation) return;

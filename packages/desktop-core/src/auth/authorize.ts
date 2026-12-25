@@ -244,7 +244,8 @@ export function authorizeCapabilityCall<TIn extends JsonControlValue, TOut exten
   }
 
   const dualKeyOriginOk = report
-    ? JOB_REPORT_DOCUMENTS.includes(envelope.origin + envelope.pathname) &&
+    ? (envelope.origin === "https://apps.open-design.ai" || envelope.origin === "https://open-design.ai") &&
+      JOB_REPORT_DOCUMENTS.includes(envelope.origin + envelope.pathname) &&
       policy.reportDocuments?.includes(envelope.origin + envelope.pathname)
     : isPrivilegedDocumentAllowed(envelope.origin, envelope.pathname, policy.privilegedDocuments);
   const dualKeyHeaderOk = envelope.edgePrivilegeHeader === "studio-v1";

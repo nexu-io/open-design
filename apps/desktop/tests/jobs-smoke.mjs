@@ -108,7 +108,6 @@ app.whenReady().then(async () => {
   assert.equal(taskNotificationsEnabled(), true);
   const bar = nativeProgress(win);
   const switchStart = desktopJobs(runtime, source).attach(win, bar);
-  await delay(100);
   await win.loadURL(url);
   await delay(120);
   assert.equal(await js("typeof window.odJobsV1"), "undefined");

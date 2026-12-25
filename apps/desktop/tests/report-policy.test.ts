@@ -229,3 +229,35 @@ it("aborts a stalled poll, clears the active grant and stops on disposal", async
   t.mock.timers.tick(60000);
   assert.equal(signal, undefined);
 });
+
+it("admits exactly 18 destinations per mount, caps signed lists at 36 and excludes home", async t => {
+  const { JOB_REPORT_DOCUMENTS } = await import("@open-design/bridge-contract");
+  const expected = [];
+  for (const base of ["https://open-design.ai/studio", "https://apps.open-design.ai"]) {
+    for (const scene of ["text-to-image", "image-edit", "remove-background", "image-blend", "relight"])
+      expected.push(base + "/create/" + scene, base + "/design/" + scene);
+    for (const scene of ["text-to-video", "image-to-video", "video-camera-control", "video-multi-shot"])
+      expected.push(base + "/create/" + scene, base + "/cinema/" + scene);
+  }
+  assert.equal(JOB_REPORT_DOCUMENTS.length, 36);
+  assert.deepEqual(new Set(JOB_REPORT_DOCUMENTS), new Set(expected));
+  const f = fixture(t);
+  f.watcher.dispose();
+  const base = "https://open-design.ai/studio/";
+  const denied = ["", "media", "assets", "sound", "editor/x", "project/x", "design/text-to-video",
+    "cinema/image-edit", "create/image-edit/extra", "create/image-edit?x"].map(path => base + path);
+  f.pair = signed(3, expected);
+  const watcher = watchReportPolicy({
+    ...source, builtInDefaults: { ...source.builtInDefaults, reportDocuments: [...expected, ...denied] },
+  }, f.host);
+  t.after(() => watcher.dispose());
+  await watcher.ready;
+  assert.deepEqual(watcher.current().reportDocuments, expected);
+  assert.deepEqual(watcher.current().privilegedDocuments, []);
+  f.pair = signed(4, [...expected, site]);
+  await watcher.refresh();
+  assert.equal(watcher.current(), null);
+  f.pair = signed(5, [site, ...denied]);
+  await watcher.refresh();
+  assert.deepEqual(watcher.current().reportDocuments, [site]);
+});

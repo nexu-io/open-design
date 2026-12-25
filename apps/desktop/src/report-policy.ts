@@ -76,6 +76,7 @@ async function readPair(response: Awaited<ReturnType<Host["fetch"]>>, endpoint: 
 }
 
 export interface ReportPolicy {
+  readonly ready: Promise<void>;
   current(): PolicySnapshot | null;
   refresh(): Promise<void>;
   dispose(): void;
@@ -95,7 +96,7 @@ export function watchReportPolicy(source: ReportSource | null, host: Host): Repo
       (a) => a?.primaryRootPublicKeyPem.trim() && a.recoveryRootPublicKeyPem.trim(),
     )
   ) {
-    return { current: () => null, async refresh() {}, dispose() {} };
+    return { ready: Promise.resolve(), current: () => null, async refresh() {}, dispose() {} };
   }
   let active: PolicySnapshot | null = null;
   let start = 0,
@@ -205,8 +206,8 @@ export function watchReportPolicy(source: ReportSource | null, host: Host): Repo
   const offResume = host.onResume?.(invalidate);
   const offChange = host.onChange?.(invalidate);
   const poll = setInterval(() => void refresh(), 60_000);
-  void refresh();
   return {
+    ready: refresh(),
     current,
     refresh,
     dispose() {
