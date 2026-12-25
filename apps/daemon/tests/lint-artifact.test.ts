@@ -470,6 +470,52 @@ describe('ai-default-indigo', () => {
 
 });
 
+describe('left-accent-card', () => {
+  const lintCard = (css: string) =>
+    lintArtifact(`<style>${css}</style><div class="card">Hi</div>`).filter(
+      (finding) => finding.id === 'left-accent-card',
+    );
+
+  it.each([
+    ['border-left first', 'border-left: 4px solid var(--accent); border-radius: 8px;'],
+    ['border-radius first', 'border-radius: 8px; border-left: 4px solid var(--accent);'],
+    ['border-radius first, no final semicolon', 'border-radius: 8px; border-left: 4px solid #f00'],
+    ['other declarations between', 'border-radius: 8px; padding: 16px; border-left: 4px solid #f00;'],
+    ['a comment before the border', 'border-radius: 8px; /* accent */ border-left: 4px solid #f00;'],
+    ['a template literal value', 'border-left: 4px solid ${accent}; border-radius: 8px;'],
+    ['a nested rule after them', 'border-radius: 8px; border-left: 4px solid #f00; &:hover { opacity: 0.9; }'],
+  ])('flags a rounded card with a left accent: %s', (_name, body) => {
+    const findings = lintCard(`.card { ${body} }`);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.severity).toBe('P0');
+  });
+
+  it.each([
+    ['square corners', '.card { border-radius: 0; border-left: 4px solid #f00; }'],
+    ['a radius reset later', '.card { border-radius: 8px; border-left: 4px solid #f00; border-radius: 0; }'],
+    ['a transparent border', '.card { border-radius: 8px; border-left: 4px solid  transparent; }'],
+    ['no left border', '.card { border-radius: 8px; border: 1px solid #ddd; }'],
+    ['two rules, radius first', '.card { border-radius: 8px; } .quote { border-left: 4px solid #f00; }'],
+    ['two rules, border first', '.quote { border-left: 4px solid #f00 } .card { padding: 0; border-radius: 8px; }'],
+    ['a border on a nested rule', '.card { border-radius: 8px; .quote { margin: 0; border-left: 4px solid #f00; } }'],
+    ['a border that is commented out', '.card { border-radius: 8px; /* margin: 0; border-left: 4px solid #f00; */ }'],
+    ['a rule that is commented out', '/* .card { border-radius: 8px; border-left: 4px solid #f00; } */'],
+    ['a custom property named like a radius', '.quote { --border-radius: 8px; border-left: 4px solid #f00; }'],
+  ])('does not flag %s', (_name, css) => {
+    expect(lintCard(css)).toEqual([]);
+  });
+
+  it('flags a card nested in another rule', () => {
+    const css = '.grid { gap: 1px; .card { border-radius: 8px; border-left: 4px solid #f00; } }';
+    expect(lintCard(css)).toHaveLength(1);
+  });
+
+  it('reports one finding however many cards match', () => {
+    const card = '{ border-radius: 8px; border-left: 4px solid #f00; }';
+    expect(lintCard(`.card ${card} .tile ${card}`)).toHaveLength(1);
+  });
+});
+
 describe('all-caps-no-tracking', () => {
   it('flags uppercase rule with no letter-spacing at all', () => {
     const html = `
