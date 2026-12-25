@@ -84,3 +84,7 @@ export {
   admitFault, dailyFaultLimit, dailyResultLimit, healthBudget, healthDayMs, healthFaults, nextHealthRequest, processFault, retryHealth, terminalHealth,
   type HealthBudget, type HealthFault,
 } from "./health.js";
+export {
+  earlyJobResponseMs, jobProofReady, jobReportRetryable, recentJobResponses, reduceJobProof,
+  type JobObservation, type JobProof, type JobResponseRef,
+} from "./policy/job-reports.js";

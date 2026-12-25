@@ -101,4 +101,4 @@ export type { Agent, Command, Program } from "./os-security/agent-cli.js";
 export { backupPath, prepareAgentDirectory } from "./storage/agent-config.js";
 export { changeAgent, drainAgentChanges, hasAgentChanges, inspect, stopAgentCleanup, type Action } from "./storage/agent-change.js";
 export { agentPaths, checkBackups, recoveryWarning } from "./storage/agent-recovery.js";
-export { mediaOutcome } from "./os-security/media-outcome.js";
+export { mediaObservation, mediaOutcome } from "./os-security/media-outcome.js";

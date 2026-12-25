@@ -169,6 +169,15 @@ app.whenReady().then(async () => {
   console.log("PASS home denied, same-loader creation allowed, assets cleared, return reopened, stale handle denied");
   const send = (seq, state, progress, id = "image/render") =>
     js('window.odJobsV1?.report(' + JSON.stringify({ jobId: "opengame/" + id, state, seq, progress }) + ') ?? {ok:false}');
+  const update = seq => send(seq, "RUNNING", 0.3, "video/rate");
+  assert.ok((await update(0)).ok);
+  assert.ok((await update(1)).ok);
+  assert.deepEqual(await update(2), { ok: false, error: { retryable: true } });
+  await delay(1050);
+  assert.ok((await update(2)).ok);
+  assert.deepEqual(await update(2), { ok: false, error: { retryable: false } });
+  assert.ok((await send(3, "CANCELLED", undefined, "video/rate")).ok);
+  console.log("PASS temporary job throttle retryable, identical update accepted after one second and replay refused");
   for (const [method, outside] of [
     ["pushState", "/pricing"], ["replaceState", "/studio/auth/login#sign-in"],
     ["pushState", "/studio-preview/#return"], ["replaceState", "/pricing#details"],
