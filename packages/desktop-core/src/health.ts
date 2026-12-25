@@ -1,0 +1,61 @@
+// Only stable codes cross the diagnostic boundary. Electron's raw reason, the
+// error object and any URL/command that produced it stay with the caller.
+export const healthFaults = [
+  "main.crashed", "main.startup", "studio.load",
+  "renderer.crashed", "renderer.oom", "renderer.launch",
+  "gpu.crashed", "gpu.oom", "gpu.launch", "utility.crashed", "utility.oom", "utility.launch",
+  "update.stage", "update.prepare", "update.expired", "update.install",
+] as const;
+export type HealthFault = typeof healthFaults[number];
+
+export function processFault(role: string, reason: string): HealthFault | undefined {
+  const name = role === "GPU" ? "gpu" : role === "Utility" ? "utility" : role === "renderer" ? role : undefined;
+  if (!name) return;
+  if (reason === "crashed" || reason === "abnormal-exit") return `${name}.crashed`;
+  if (reason === "oom") return `${name}.oom`;
+  if (reason === "launch-failed") return `${name}.launch`;
+}
+
+export function terminalHealth(fault: HealthFault | "exit" | "interrupted"): "crashed" | "exited" | "abnormal" | undefined {
+  if (fault === "exit") return "exited";
+  if (fault === "interrupted") return "abnormal";
+  if (fault === "main.crashed" || fault === "main.startup") return "crashed";
+}
+
+export const healthDayMs: number = 86_400_000;
+
+export interface HealthBudget {
+  day: number;
+  ordinary: string[];
+  fatal: string[];
+  requests: number;
+  recent: number[];
+  retryAt: number;
+}
+
+export function healthBudget(now: number, prior?: HealthBudget): HealthBudget {
+  const day = Math.floor(now / healthDayMs);
+  const recent = prior?.recent.filter(at => at + 60_000 > now) ?? [];
+  if (prior && day <= prior.day) return { ...prior, recent };
+  return { day, ordinary: [], fatal: [], requests: 0, recent, retryAt: prior?.retryAt ?? 0 };
+}
+
+// Count session errors even when the corresponding event is suppressed.
+export function admitFault(budget: HealthBudget, version: string, fault: HealthFault): HealthBudget | undefined {
+  const fatal = terminalHealth(fault) === "crashed";
+  const bucket = fatal ? "fatal" : "ordinary";
+  const key = version + ":" + fault;
+  const seen = budget[bucket];
+  if (seen.includes(key) || seen.length >= (fatal ? 3 : 12)) return;
+  return { ...budget, [bucket]: [...seen, key] };
+}
+
+export function nextHealthRequest(budget: HealthBudget): number {
+  return Math.max(budget.retryAt, budget.requests >= 60 ? (budget.day + 1) * healthDayMs : 0,
+    budget.recent.length >= 10 ? budget.recent[0]! + 60_000 : 0);
+}
+
+export function retryHealth(status: number, attempt: number, retryAfterMs: number): number | undefined {
+  if (status === 429) return Math.max(60_000, retryAfterMs);
+  if ((status === 0 || status >= 500) && attempt < 3) return 1000 * 2 ** (attempt - 1);
+}
