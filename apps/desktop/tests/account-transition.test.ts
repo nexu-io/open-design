@@ -875,3 +875,24 @@ for (const phase of ["cookie write", "load wait"]) {
     assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
   });
 }
+
+it("retains an expired destination until the sibling owning it closes", budget, async t => {
+  const f = await pair(t);
+  const a = f.first.webContents, b = f.second.webContents;
+  a.isLoadingMainFrame = b.isLoadingMainFrame = () => false;
+  const target = studio + "editor/two";
+  b.emit("did-navigate", {}, target, 401);
+  const expiredPage = b.getURL();
+  b.emit("did-stop-loading");
+  await a.loadURL(target);
+  a.emit("did-navigate", {}, target, 200);
+  const refresh = () => f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
+  const focused = once(f.events, "focused");
+  await refresh();
+  assert.equal((await focused)[0], f.first);
+  assert.equal(b.getURL(), expiredPage);
+  await tick();
+  f.first.destroy();
+  await refresh();
+  assert.equal(b.getURL(), target);
+});
