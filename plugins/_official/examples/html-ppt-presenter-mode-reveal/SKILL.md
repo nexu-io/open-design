@@ -1,5 +1,5 @@
 ---
-name: html-ppt-presenter-mode
+name: html-ppt-presenter-mode-reveal
 en_name: "Run a Live AI Product Demo like a Founding DevRel Lead"
 zh_name: "像创始 DevRel 一样做现场 AI 演示"
 description: |

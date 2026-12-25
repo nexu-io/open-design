@@ -89,7 +89,7 @@ export const RU_SKILL_COPY: Record<string, { description?: string; examplePrompt
   'html-ppt-knowledge-arch-blueprint': {},
   'html-ppt-obsidian-claude-gradient': {},
   'html-ppt-pitch-deck': {},
-  'html-ppt-presenter-mode': {},
+  'html-ppt-presenter-mode-reveal': {},
   'html-ppt-product-launch': {},
   'html-ppt-tech-sharing': {},
   'html-ppt-testing-safety-alert': {},
