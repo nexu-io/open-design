@@ -465,10 +465,17 @@ async function pair(t: TestContext) {
   const f = await setup(t, true);
   await f.attempt("A");
   const first = f.window();
-  const popup = (win, id) => win.webContents.popup({ url: studio + "editor/" + id, referrer: { url: studio } });
+  const popup = async (win, id) => {
+    const url = studio + "editor/" + id;
+    const view = win.webContents;
+    view.executeJavaScriptInIsolatedWorld = async () => ({ href: url });
+    const decision = view.popup({ url, referrer: { url: view.getURL() } });
+    await tick();
+    return decision;
+  };
   await first.webContents.loadURL(studio + "editor/one");
   first.webContents.emit("did-navigate", {}, first.webContents.getURL(), 200);
-  assert.equal(popup(first, "two").action, "deny");
+  assert.equal((await popup(first, "two")).action, "deny");
   const second = f.window();
   assert.notEqual(first, second, "project popup needs its own window");
   assert.equal(first.webContents.getURL(), studio + "editor/one");
@@ -481,8 +488,8 @@ it("focuses duplicate project requests including pending loads and closes only o
   const { first, second, popup, events, runtime } = await pair(t);
   const focused = [];
   events.on("focused", win => focused.push(win));
-  popup(first, "two");
-  popup(second, "one");
+  await popup(first, "two");
+  await popup(second, "one");
   assert.deepEqual(focused, [second, first]);
   const closed = once(first, "closed");
   first.emit("close", { preventDefault() {} });

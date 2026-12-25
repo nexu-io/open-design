@@ -126,7 +126,8 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   attachProfileScript(view, "./payment-preload.cjs", [studio + "*", "https://apps.open-design.ai/*"]);
   async function openClicked(raw: string, popupReferrer?: string): Promise<void> {
     const popupAt = popupReferrer === undefined ? undefined : Date.now();
-    const target = browserTarget(raw);
+    const project = popupReferrer !== undefined && projectId(raw) ? projectsFor(win) : undefined;
+    const target = project ? { url: raw, billing: false } : browserTarget(raw);
     const source = view.getURL();
     if (!target || !isStudioSite(source) || (target.billing && !source.startsWith(studio))) return;
     // Cross-origin links normally send only the origin. Billing keeps the
@@ -140,8 +141,16 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     const clicked: LinkClick | undefined = await view.executeJavaScriptInIsolatedWorld(999, [
       { code: "window.takeLinkClick?.()" },
     ]).catch(() => undefined);
-    if (!matchesClick(target, clicked, popupAt, popupReferrer === "", ambiguousAt)) return;
+    // Bind project anchors to their exact destination. Button popups must
+    // arrive synchronously during a trusted main-document click.
+    if (project && clicked?.href !== undefined) {
+      if (clicked.href !== raw) return;
+    } else if (!matchesClick(target, clicked, popupAt, popupReferrer === "", ambiguousAt)) return;
     if (view.isDestroyed() || view.mainFrame !== main || view.getURL() !== source) return;
+    if (project) {
+      const url = new URL(raw);
+      return project.open(url.origin + url.pathname);
+    }
     await openInBrowser(view, raw, zh);
   }
   view.on("will-navigate", e => {
@@ -157,7 +166,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   view.setWindowOpenHandler(({ url, postBody, referrer }) => {
     if (isLogin(url)) login();
     else if (projectId(url) && projectsFor(win)) {
-      if (!postBody && isStudioSite(view.getURL())) projectsFor(win)?.open(url);
+      if (!postBody) void openClicked(url, referrer.url);
     } else if (isStudioSite(url)) load(url);
     else if (!postBody) void openClicked(url, referrer.url);
     return { action: "deny" };

@@ -30,12 +30,20 @@ app.whenReady().then(async () => {
   let choice = 0;
   dialog.showMessageBoxSync = win => { prompts.push(win.id); return choice; };
   dialog.showMessageBox = async () => { console.error("Unexpected notice"); exit(1); };
+  const destination = studio + "editor/two?temporary=1#selection";
+  let popupSeen;
   const server = createServer((req, res) => {
     if (req.url.endsWith("auth/me") || req.url.endsWith("api/projects")) {
       reads.push(req.url);
       res.setHeader("Content-Type", "application/json");
       res.end(JSON.stringify(req.url.endsWith("auth/me") ? { authenticated: true, user: { id: "fixture" } }
         : { projects: [{ id: "two" }] }));
+    } else if (req.url === "/studio/editor/one") {
+      res.setHeader("Content-Type", "text/html").end(`
+        <style>body{margin:0}a,button{display:block;width:140px;height:50px}</style>
+        <a href="${destination}" target="_blank" rel="noreferrer">Open</a>
+        <button onclick="window.open('${destination}')">Open again</button>
+        <iframe srcdoc="<p>Preview</p>"></iframe>`);
     } else res.setHeader("Content-Type", "text/html").end("<textarea autofocus></textarea>");
   });
   server.listen(0, "127.0.0.1");
@@ -45,11 +53,21 @@ app.whenReady().then(async () => {
     if (!windows.length) {
       profile.webRequest.onBeforeRequest({ urls: ["https://*/*", "http://*/*"] },
         ({ url }, done) => done({ cancel: !url.startsWith(local) }));
+      const register = profile.registerPreloadScript.bind(profile);
+      profile.registerPreloadScript = options => register(options.matches
+        ? { ...options, matches: ["http://127.0.0.1/studio/*"] } : options);
       const fetch = profile.fetch.bind(profile);
       profile.fetch = (url, options) => fetch(url.replace(studio, local), options);
     }
     const win = new BrowserWindow({ show: false, webPreferences: { session: profile } });
     const view = win.webContents;
+    const handle = view.setWindowOpenHandler.bind(view);
+    view.setWindowOpenHandler = handler => handle(details => {
+      const url = details.referrer.url.replace(new URL(local).origin, new URL(studio).origin);
+      const decision = handler({ ...details, referrer: { ...details.referrer, url } });
+      popupSeen?.resolve();
+      return decision;
+    });
     const load = view.loadURL.bind(view);
     const current = view.getURL.bind(view);
     const on = view.on.bind(view);
@@ -135,14 +153,33 @@ app.whenReady().then(async () => {
     return exit(0);
   }
   await first.loadURL(studio + "editor/one");
-  const popup = () => first.webContents.executeJavaScript(`window.open('${studio}editor/two'); true`, true);
+  const source = first.webContents;
+  const popup = async y => {
+    await focus(first);
+    popupSeen = Promise.withResolvers();
+    if (y) {
+      for (const type of ["mouseDown", "mouseUp"]) source.sendInputEvent({ type, x: 20, y, button: "left", clickCount: 1 });
+    } else {
+      await source.mainFrame.frames[0].executeJavaScript(`window.open('${destination}'); true`, true);
+    }
+    await popupSeen.promise;
+    // Drain the isolated click check scheduled by the popup handler.
+    await source.executeJavaScriptInIsolatedWorld(999, [{ code: "true" }]);
+  };
+  await source.capturePage();
   await popup();
+  assert.equal(windows.length, 1, "a preview cannot spawn a project editor");
+  await popup(20);
   const second = windows[1];
   assert.ok(second && first !== second);
   if (second.webContents.isLoading()) await once(second.webContents, "did-stop-loading");
   assert.equal(second.webContents.getURL(), studio + "editor/two");
   await popup();
+  assert.ok(first.isFocused(), "a preview cannot focus an existing project editor");
+  await popup(70);
   assert.equal(windows.length, 2);
+  assert.ok(second.isFocused());
+  console.log("PASS main-frame clicks opened and focused a clean project URL, preview popups ignored");
   assert.equal(first.webContents.getURL(), studio + "editor/one");
   await edit(second);
   const draft = () => second.webContents.executeJavaScript("document.querySelector('textarea').value");
