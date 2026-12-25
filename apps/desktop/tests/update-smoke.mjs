@@ -70,6 +70,16 @@ app.whenReady().then(async () => {
   };
   const quit = attachQuit(win, runtime, downloads, { async settle() {}, resume: resumed.resolve });
   const mode = process.argv.at(-1);
+  const failures = [];
+  let paused = false;
+  runtime.reports = {
+    record(code) {
+      if (code === "update.install") assert.ok(disposed && paused);
+      failures.push(code);
+    },
+    pause(value) { paused = value; },
+    finish() { assert.ok(paused); },
+  };
   if (mode === "--interleaved") {
     const install = async () => { installed = true; };
     const view = win.webContents;
@@ -254,13 +264,23 @@ app.whenReady().then(async () => {
   const feed = await loopback(Buffer.from(next), next);
   const target = { platform: "darwin", arch: process.arch, version: old };
   if (mode === "--prepare" || mode === "--install-error") {
-    let cleaned = false, failed = false;
+    let cleaned = false, failed = false, acknowledged = false;
+    const cleanup = Promise.withResolvers();
+    runtime.reports.finish = async () => {
+      assert.ok(paused);
+      await cleanup.promise;
+      await delay(25);
+      acknowledged = true;
+      return true;
+    };
     dialog.showMessageBox = async () => ({ response: 1 });
     dialog.showErrorBox = () => { failed = true; };
     await view.executeJavaScript("document.querySelector('textarea').value = ''");
     app.once("quit", () => {
       assert.ok(cleaned);
+      assert.ok(acknowledged, "quit must wait for the journal after concurrent updater cleanup");
       assert.equal(failed, mode === "--install-error");
+      assert.deepEqual(failures, failed ? ["update.install"] : []);
       assert.ok(!readdirSync(root).some(name => name.startsWith("od-update-")));
       console.log("PASS", mode, "shutdown waited for cleanup");
     });
@@ -272,7 +292,7 @@ app.whenReady().then(async () => {
       }
       return {
         async install() { throw Error("install failure"); },
-        async discard() { await delay(80); await staged.dispose(); cleaned = true; },
+        async discard() { await delay(80); await staged.dispose(); cleaned = true; cleanup.resolve(); },
       };
     }, false, async () => {});
     return feed.close();
@@ -307,7 +327,7 @@ app.whenReady().then(async () => {
   console.log("PASS invalid location: only manifest requested, bilingual notice, no check for current version");
   const wrongKey = { ...probeFeed.source, publicKeyPem: feed.source.publicKeyPem };
   for (const [source, expected] of [[missing, /No updates available|暂无可用更新/],
-    [wrongKey, /failed|失败/], [probeFeed.source, /No updates|暂无/]]) {
+    [wrongKey, /verified|验证/], [probeFeed.source, /No updates|暂无/]]) {
     const count = probeFeed.requests();
     const startup = probe(source, false);
     await probe(source, true);
@@ -324,7 +344,27 @@ app.whenReady().then(async () => {
   assert.match(messages.shift(), /Checking|正在检查/);
   assert.match(messages.shift(), /No updates|暂无/);
   await probe(probeFeed.source, true);
-  assert.match(messages.pop(), /failed|失败/);
+  assert.match(messages.pop(), /network|网络/);
+  for (const [code, en, zh] of [
+    ["ENOSPC", /disk space/, /磁盘空间/], ["EDQUOT", /disk space/, /磁盘空间/],
+    ["ECONNRESET", /network/, /网络/], ["UNKNOWN", /contact support/, /联系支持/],
+  ]) {
+    const failure = manual => checkForUpdate(win, runtime, quit, feed.source, target, async () => {
+      throw Object.assign(Error("private fixture path"), { code });
+    }, manual, async () => {});
+    await failure(false);
+    assert.deepEqual(messages, []);
+    for (const [locale, expected] of [["en", en], ["zh", zh]]) {
+      app.getLocale = () => locale;
+      await failure(true);
+      assert.equal(messages.length, 1);
+      const message = messages.pop();
+      assert.match(message, expected);
+      assert.doesNotMatch(message, /private fixture|ENOSPC|EDQUOT|ECONNRESET|UNKNOWN/);
+    }
+  }
+  app.getLocale = originalLocale;
+  console.log("PASS bilingual manual errors, silent background failures, no raw details");
   console.log("PASS silent automatic 404, manual no update, signature and offline failures, single concurrent check");
   const check = () => checkForUpdate(win, runtime, quit, feed.source, target, async staged => {
     assert.equal(dirname(dirname(staged.file)), root);
@@ -388,6 +428,15 @@ app.whenReady().then(async () => {
   assert.equal(runtime.getState().quit.pendingUpdateInstall, false);
   assert.equal(await view.executeJavaScript("document.querySelector('textarea').value"), "unsent text");
   assert.ok(!installed && !stopped);
+  assert.equal(paused, false);
+  assert.deepEqual(failures, [
+    "update.stage", "update.stage", // Invalid signature and offline manifest.
+    // Each preparation failure runs in the background, then manually in English and Chinese.
+    "update.prepare", "update.prepare", "update.prepare", // ENOSPC
+    "update.prepare", "update.prepare", "update.prepare", // EDQUOT
+    "update.prepare", "update.prepare", "update.prepare", // ECONNRESET
+    "update.prepare", "update.prepare", "update.prepare", // UNKNOWN
+  ]);
   console.log("PASS Later and unsent veto retain editor and old version");
   await view.executeJavaScript("document.querySelector('textarea').value = ''");
   const checkpoint = runtime.shellStore.checkpointWal.bind(runtime.shellStore);
@@ -396,6 +445,7 @@ app.whenReady().then(async () => {
   assert.equal(prompts, 2);
   assert.equal(runtime.getState().quit.phase, "Idle");
   assert.ok(!installed && !stopped && !win.isDestroyed());
+  assert.equal(paused, false);
   console.log("PASS WAL failure cancels installation");
   runtime.shellStore.checkpointWal = checkpoint;
   win.once("close", () => requestRestart(win));
