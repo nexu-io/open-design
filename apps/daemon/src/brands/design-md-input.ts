@@ -1,4 +1,10 @@
-import type { Brand, BrandColor, BrandColorRole, BrandFontSpec } from '@open-design/contracts';
+import {
+  BRAND_COLOR_ROLES,
+  type Brand,
+  type BrandColor,
+  type BrandColorRole,
+  type BrandFontSpec,
+} from '@open-design/contracts';
 
 import { luminance, normalizeHex, saturation } from './seed.js';
 import { validateBrand } from './validate.js';
@@ -28,6 +34,13 @@ interface ParsedDesignMd {
 const DEFAULT_BACKGROUND = '#ffffff';
 const DEFAULT_FOREGROUND = '#111111';
 const DEFAULT_ACCENT = '#1677ff';
+const HEX_LITERAL = /#[0-9a-f]{3,8}\b/gi;
+const COLOR_KEYS = new Set<string>([
+  ...BRAND_COLOR_ROLES, 'hex', 'bg', 'fg', 'canvas', 'neutral', 'paper', 'limestone', 'base',
+  'text', 'ink', 'black', 'primary', 'secondary', 'tertiary', 'brand', 'cta', 'interactive',
+  'button', 'link', 'card', 'panel', 'raised', 'caption', 'slate', 'subtle', 'gray', 'grey',
+  'line', 'hairline', 'divider', 'stroke', 'success',
+]);
 const SANS_FALLBACKS = ['system-ui', '-apple-system', 'Segoe UI', 'Helvetica Neue', 'Arial', 'sans-serif'];
 
 export function sourceUrlForDesignMd(markdown: string, fallbackName = 'Design System'): string {
@@ -184,7 +197,7 @@ function collectColors(parsed: ParsedDesignMd): DesignMdColor[] {
   };
   collectHexValues(parsed.frontmatter, [], add);
   for (const line of parsed.body.split('\n')) {
-    for (const match of line.matchAll(/#(?:[0-9a-fA-F]{3,8})\b/g)) {
+    for (const match of line.matchAll(HEX_LITERAL)) {
       const hex = match[0] ?? '';
       const key = line.slice(0, match.index).replace(/[`*_|\-[\]()]/g, ' ').trim() || 'body';
       add(key, hex);
@@ -193,10 +206,21 @@ function collectColors(parsed: ParsedDesignMd): DesignMdColor[] {
   return out;
 }
 
+function isColorField(key: string): boolean {
+  const path = key.toLowerCase().split('.');
+  const field = path.at(-1) ?? '';
+  return path.some((part) => /^(?:colors?|palette)$/.test(part)) || field.endsWith('color') || COLOR_KEYS.has(field);
+}
+
 function collectHexValues(value: unknown, path: string[], add: (key: string, raw: string) => void): void {
   if (typeof value === 'string') {
-    for (const match of value.matchAll(/#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/g)) {
-      add(path.join('.'), match[0] ?? '');
+    const key = path.join('.');
+    // Bare hex is ambiguous with names like "Ace" and font weights like "400".
+    // Only accept it as a whole color value. Explicit #hex can appear in prose.
+    if (value.includes('#')) {
+      for (const match of value.matchAll(HEX_LITERAL)) add(key, match[0]);
+    } else if (isColorField(key)) {
+      add(key, value);
     }
     return;
   }
