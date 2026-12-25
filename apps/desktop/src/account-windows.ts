@@ -15,7 +15,7 @@ import { cancelMenuNavigation } from "./menu-navigation.js";
 import { confirmLeave } from "./close.js";
 import { flushStore } from "./shutdown.js";
 import { requestLogin } from "./login-action.js";
-import { resumeExpiredStudio, studio } from "./studio.js";
+import { isStudioSite, resumeExpiredStudio, studio } from "./studio.js";
 
 const schema = z.strictObject({
   guest: z.string().uuid(),
@@ -113,7 +113,19 @@ export async function openAccountWindows(
         committing = candidate.commit(profile);
         try { await committing; }
         finally { committing = undefined; }
-        if (!signal.aborted && idle() && !win.isDestroyed()) resumeExpiredStudio(win.webContents);
+        if (signal.aborted || !idle() || win.isDestroyed()) return;
+        const view = win.webContents;
+        const url = view.getURL();
+        if (!isStudioSite(url)) return resumeExpiredStudio(view);
+        if (view.isLoadingMainFrame()) return;
+        const decision = await confirmLeave(win, undefined, signal);
+        if (decision === "cancel" || signal.aborted || !idle() || win.isDestroyed() || view.getURL() !== url) return;
+        if (decision === "discard") {
+          const allow = (event: Electron.Event): void => event.preventDefault();
+          view.once("will-prevent-unload", allow);
+          view.once("did-stop-loading", () => view.off("will-prevent-unload", allow));
+        }
+        view.reload();
         return;
       }
       const decision = await confirmLeave(win, undefined, signal);

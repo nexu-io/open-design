@@ -35,11 +35,13 @@ app.setPath("userData", root);
 app.commandLine.appendSwitch("lang", "en-US");
 const safe = mode === "safe-switch" || mode === "cold-safe";
 const data = join(root, "unified-v1");
+const fixture = "od-fixture://local/";
+const reauth = mode === "reauth";
 const cold = mode.startsWith("cold-");
 const ownerQuit = mode === "owner-quit";
 const routed = [];
 if (cold) app.once("will-finish-launching", () => app.emit("open-url", { preventDefault() {} }, "opendesign-next://open"));
-if (ownerQuit || (cold && mode !== "cold-guest")) {
+if (reauth || ownerQuit || (cold && mode !== "cold-guest")) {
   mkdirSync(data, { recursive: true });
   writeFileSync(join(data, "studio-profiles.json"), JSON.stringify({
     minReaderVersion: 1, writerVersion: 1,
@@ -78,6 +80,16 @@ app.on("browser-window-created", (_, win) => {
     };
     return;
   }
+  if (reauth) {
+    // Translate only the fixture origin as in studio-expiry-smoke. Keep real Chromium navigations.
+    const view = win.webContents;
+    const load = view.loadURL.bind(view), currentURL = view.getURL.bind(view), on = view.on.bind(view);
+    view.loadURL = url => load(url.replace(studio, fixture));
+    view.getURL = () => currentURL().replace(fixture, studio);
+    view.on = (name, handler) => name === "did-navigate"
+      ? on(name, (event, url, ...args) => handler(event, url.replace(fixture, studio), ...args))
+      : on(name, handler);
+  }
   if (ownerQuit) {
     // Hold the recovery navigation until quit destroys its frame.
     win.loadURL = async url => {
@@ -110,7 +122,20 @@ const rejectedSwitch = ["cancel", "decline-switch", "download"].includes(mode);
 const completion = Promise.withResolvers();
 let confirmations = 0;
 let account = "A", prompts = 0, launches = 0, discard = false;
+const cancelledLogin = Promise.withResolvers();
+const documents = [];
+let status = 200;
 app.on("session-created", profile => {
+  if (reauth && profile.storagePath) {
+    profile.protocol.handle("od-fixture", async request => {
+      const cookies = await profile.cookies.get({ url: studio, name: "om_session" });
+      const identity = cookies[0]?.value ?? "guest";
+      documents.push([request.url.replace(fixture, studio), identity]);
+      return new Response(`<textarea></textarea>${identity}`, {
+        status, headers: { "Content-Type": "text/html", "Cache-Control": "no-store" },
+      });
+    });
+  }
   profile.webRequest.onBeforeRequest({ urls: ["https://*/*", "http://*/*"] }, (_, done) => done({ cancel: true }));
   const set = profile.cookies.set.bind(profile.cookies);
   if (profile.storagePath) {
@@ -157,6 +182,7 @@ shell.openExternal = async raw => {
   target.searchParams.set("code", "test");
   target.searchParams.set("state", start.searchParams.get("state"));
   launched.resolve(target);
+  if (reauth && launches === 1) throw Error("Browser unavailable");
   if (mode === "callback" || (["blank", "timeout"].includes(mode) && launches === 1)) return;
   assert.equal(await callback(target), 200);
 };
@@ -169,6 +195,11 @@ dialog.showErrorBox = (_, message) => {
   if (mode === "download") decision.resolve();
 };
 dialog.showMessageBox = async (_, options) => {
+  if (reauth) {
+    assert.equal(options.buttons[options.cancelId], "Cancel");
+    cancelledLogin.resolve();
+    return { response: options.cancelId };
+  }
   if (options.buttons?.[0] === "Switch Account") {
     confirmations++;
     assert.match(options.message, /sign out of Studio first.*Canceling later won’t sign you back in/);
@@ -222,6 +253,72 @@ async function check() {
       console.log("PASS owner recovery quit before paint");
     });
     return;
+  }
+  if (reauth) {
+    const view = first.webContents;
+    const text = () => view.executeJavaScript("document.body.innerText.trim()");
+    await once(view, "did-finish-load");
+    assert.equal(await text(), "guest");
+    login();
+    await cancelledLogin.promise;
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(commits, []);
+    assert.deepEqual(documents, [[studio, "guest"]]);
+    const reload = once(view, "did-finish-load");
+    login();
+    await reload;
+    assert.equal(await text(), "test-A");
+    assert.deepEqual(documents, [[studio, "guest"], [studio, "test-A"]]);
+
+    await view.executeJavaScript("document.querySelector('textarea').focus()");
+    await view.insertText("draft");
+    login();
+    await decision.promise;
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(prompts, 1);
+    assert.equal(documents.length, 2);
+    assert.equal(await view.executeJavaScript("document.querySelector('textarea').value"), "draft");
+
+    const project = studio + "editor/p_1";
+    const live = project + "?session=fixture#project/p_1";
+    discard = true;
+    await view.executeJavaScript("window.onbeforeunload = () => false; true", true);
+    const discarded = once(view, "did-finish-load");
+    login();
+    await discarded;
+    assert.equal(prompts, 2);
+    assert.equal(await view.executeJavaScript("document.querySelector('textarea').value"), "");
+    await view.loadURL(live);
+    const refreshed = once(view, "did-finish-load");
+    login();
+    await refreshed;
+    assert.equal(view.getURL(), live);
+    async function fail(code) {
+      status = code;
+      const stopped = once(view, "did-stop-loading");
+      void view.loadURL(project + "?private=fixture#project/p_1").catch(() => {});
+      await stopped;
+      assert.match(view.getURL(), /^data:/);
+      status = 200;
+    }
+    for (const code of [404, 401]) {
+      await fail(code);
+      const restored = once(view, "did-finish-load");
+      login();
+      await restored;
+      assert.equal(view.getURL(), project);
+    }
+    await fail(404);
+    account = "B";
+    const next = once(app, "browser-window-created");
+    login();
+    const [, second] = await next;
+    await once(second.webContents, "did-finish-load");
+    assert.equal(second.webContents.getURL(), studio);
+    assert.deepEqual(documents.at(-1), [studio, "test-B"]);
+    assert.ok(first.isDestroyed());
+    console.log("PASS same-account guest reload, draft cancellation, project recovery and account isolation");
+    return exit(0);
   }
   assert.equal(await readyPage.promise, first);
   if (cold) {
