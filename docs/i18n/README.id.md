@@ -119,6 +119,7 @@ Tinjau dan sempurnakan proyek yang dihasilkan, lalu gunakan kembali untuk rilis,
 | [GitHub Copilot CLI](https://github.com/features/copilot/cli) | ✅ Didukung | `od mcp install copilot` |
 | [OpenCode](https://opencode.ai/) | ✅ Didukung | `od mcp install opencode` |
 | [OpenClaw](https://github.com/openclaw/openclaw) | ✅ Didukung | `od mcp install openclaw` |
+| [ZCode](https://github.com/zai-org/ZCode) | ✅ Didukung | `od mcp install zcode` |
 | [Antigravity](https://antigravity.google) | ✅ Didukung | `od mcp install antigravity` |
 | [Cline](https://github.com/cline/cline) | ✅ Didukung | `od mcp install cline` |
 | [Trae](https://www.trae.ai/) | ✅ Didukung | `od mcp install trae` |
@@ -284,7 +285,7 @@ khusus klien; snippet itu memakai path absolut dan tidak bergantung pada perinta
 od mcp install <agent>
 # <agent> = claude | codex | reasonix | raven | cursor | copilot | openclaw
 #         | antigravity | pi | vibe | hermes | cline | kimi | kiro
-#         | trae | opencode
+#         | trae | opencode | zcode
 
 # Hosted equivalent for curl-based setup:
 curl -fsSL https://open-design.ai/install.sh | sh -s <agent>

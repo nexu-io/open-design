@@ -873,6 +873,7 @@ export const tr: Dict = {
   'settings.mcpDeeplinkInstallCursor': 'Cursor\'a Kur',
   'settings.mcpMethodJson': 'JSON yapılandırması',
   'settings.mcpInstructionKiro': "{path} dosyasını açın ve bu JSON'u birleştirin. Workspace düzeyi yapılandırma için .kiro/settings/mcp.json kullanın.",
+  'settings.mcpInstructionZcode': '{path} dosyasındaki mcp.servers bölümüne open-design girdisini ekleyin. Diğer ayarları değiştirmeden ZCode’u yeniden başlatın.',
   'settings.mcpInstructionCopilot': 'Komut Paletini ({shortcut}) açın, "MCP: Open User Configuration" komutunu çalıştırın ve bu JSON\'u birleştirin. Araçların görünmesi için Copilot Chat\'in Agent modunda olması gerekir.',
   'settings.mcpInstructionAntigravity': 'Antigravity\'de: Agent paneli "..." menüsü → MCP Servers → Manage MCP Servers → View raw config. Bu JSON\'u birleştirin.',
   'settings.mcpInstructionZed': 'Zed Ayarlarını ({shortcut}) açın ve bunu en üst düzey nesneyle birleştirin. Zed, "mcpServers" değil "context_servers" kullanır.',

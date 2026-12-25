@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -28,10 +29,11 @@ describe('agent slug guard', () => {
   it('accepts every documented slug and rejects others', () => {
     for (const s of AGENT_SLUGS) expect(isAgentSlug(s)).toBe(true);
     expect(isAgentSlug('not-an-agent')).toBe(false);
-    expect(AGENT_SLUGS).toHaveLength(17);
+    expect(AGENT_SLUGS).toHaveLength(18);
     expect(isAgentSlug('kiro')).toBe(true);
     expect(isAgentSlug('reasonix')).toBe(true);
     expect(isAgentSlug('raven')).toBe(true);
+    expect(isAgentSlug('zcode')).toBe(true);
   });
 });
 
@@ -103,8 +105,36 @@ describe('JSON-config agents', () => {
   it('openclaw nests under mcp.servers', () => {
     const plan = planAgentInstall('openclaw', SPEC_NO_ENV, ctx());
     if (plan.kind !== 'json') throw new Error('expected json');
+    expect(plan.configPath).toBe(join(ctx().home, '.openclaw', 'openclaw.json'));
     expect(plan.keyPath).toEqual(['mcp', 'servers']);
     expect(plan.entry).toEqual({ command: SPEC.command, args: SPEC.args });
+  });
+
+  it('plans a plain stdio entry in the ZCode CLI user config', () => {
+    const context = ctx();
+    expect(planAgentInstall('zcode', SPEC, context)).toEqual({
+      kind: 'json',
+      slug: 'zcode',
+      configPath: join(context.home, '.zcode', 'cli', 'config.json'),
+      keyPath: ['mcp', 'servers'],
+      serverKey: 'open-design',
+      entry: SPEC,
+    });
+  });
+
+  it('adds and removes a named ZCode server without changing other settings', () => {
+    const plan = planAgentInstall('zcode', SPEC_NO_ENV, { ...ctx(), serverName: 'design-local' });
+    if (plan.kind !== 'json') throw new Error('expected json');
+    const existing = {
+      plugins: { formatter: true },
+      mcp: { servers: { 'open-design': { command: 'another-install' } } },
+    };
+    const installed = applyJsonInstall(JSON.stringify(existing), plan);
+    expect(JSON.parse(installed).mcp.servers['design-local']).toEqual({
+      command: SPEC.command,
+      args: SPEC.args,
+    });
+    expect(JSON.parse(removeJsonInstall(installed, plan)!)).toEqual(existing);
   });
 
   it('kiro merges a stdio entry into the user MCP settings file', () => {

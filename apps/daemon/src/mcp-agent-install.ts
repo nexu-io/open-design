@@ -16,7 +16,7 @@
 //                We deep-merge one server entry, never clobbering the
 //                rest of the file. Used for cursor / copilot / cline /
 //                opencode / openclaw / antigravity / kiro / raven / trae /
-//                claude-desktop.
+//                claude-desktop / zcode.
 //   - 'manual' : we could not verify the agent's config path/format
 //                authoritatively (pi / hermes / vibe). We refuse to write
 //                a guessed path and instead print a ready-to-paste
@@ -48,6 +48,7 @@ export const AGENT_SLUGS = [
   'trae',
   'opencode',
   'claude-desktop',
+  'zcode',
 ] as const;
 
 export type AgentSlug = (typeof AGENT_SLUGS)[number];
@@ -265,10 +266,13 @@ export function planAgentInstall(
         })(),
       };
     case 'openclaw':
+    case 'zcode':
       return {
         kind: 'json',
         slug,
-        configPath: path.join(home, '.openclaw', 'openclaw.json'),
+        configPath: slug === 'zcode'
+          ? path.join(home, '.zcode', 'cli', 'config.json')
+          : path.join(home, '.openclaw', 'openclaw.json'),
         keyPath: ['mcp', 'servers'],
         serverKey: serverName,
         entry: jsonEntry(spec),

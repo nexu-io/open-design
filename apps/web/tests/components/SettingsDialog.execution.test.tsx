@@ -6,6 +6,7 @@ import type { OpenDesignHostUpdaterStatusSnapshot } from '@open-design/host';
 import { installMockOpenDesignHost } from '@open-design/host/testing';
 import type { WorkspaceCollabContext } from '@open-design/contracts';
 import { en } from '../../src/i18n/locales/en';
+import { zhCN } from '../../src/i18n/locales/zh-CN';
 import { settingsSectionToTracking } from '@open-design/contracts/analytics';
 import type { LabsExperiment } from '../../src/components/labs-experiments';
 
@@ -5142,6 +5143,8 @@ describe('SettingsDialog MCP server interactions', () => {
     } else {
       delete (navigator as { clipboard?: Clipboard }).clipboard;
     }
+    document.documentElement.removeAttribute('lang');
+    document.documentElement.removeAttribute('dir');
     vi.clearAllMocks();
   });
 
@@ -5192,6 +5195,34 @@ describe('SettingsDialog MCP server interactions', () => {
     });
     expect(screen.getByText(/merge this JSON into ~\/\.cursor\/mcp\.json/i)).toBeTruthy();
     expect(screen.getByText(/"mcpServers"/i)).toBeTruthy();
+  });
+
+  it.each([
+    { platform: 'darwin', path: '~/.zcode/cli/config.json', env: undefined },
+    { platform: 'linux', path: '~/.zcode/cli/config.json', env: {} },
+    { platform: 'win32', path: '%USERPROFILE%\\.zcode\\cli\\config.json', env: { EXAMPLE: 'value' } },
+  ])('shows the ZCode config path and copies a nested stdio entry on $platform', async ({ platform, path, env }) => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ ...installInfo, platform, env }) });
+    const windows = platform === 'win32';
+    const dict = windows ? zhCN : en;
+    renderSettingsDialog(
+      { mode: 'daemon', agentId: 'codex' },
+      { initialSection: 'integrations', locale: windows ? 'zh-CN' : 'en' },
+    );
+    await screen.findByText(/claude mcp add-json --scope user open-design/i);
+    fireEvent.click(screen.getByRole('button', { name: /Claude Code/i }));
+    fireEvent.click(screen.getByRole('option', { name: /ZCode/ }));
+
+    expect(screen.getByText(dict['settings.mcpInstructionZcode'].replace('{path}', path))).toBeTruthy();
+    const code = screen.getByText(/"open-design"/);
+    expect(code.closest('pre')?.dataset.lang).toBe('json');
+    const snippet = code.textContent!;
+    const entry = { command: installInfo.command, args: installInfo.args };
+    expect(JSON.parse(snippet)).toStrictEqual({
+      mcp: { servers: { 'open-design': windows ? { ...entry, env } : entry } },
+    });
+    fireEvent.click(screen.getByRole('button', { name: dict['settings.mcpCopyAria'] }));
+    await waitFor(() => expect(writeTextMock).toHaveBeenCalledWith(snippet));
   });
 
   it('copies the currently selected MCP snippet to the clipboard', async () => {

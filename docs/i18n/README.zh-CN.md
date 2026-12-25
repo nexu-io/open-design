@@ -123,6 +123,7 @@ OpenDesign 是**首个协作式 AI 设计 Agent 工作台**。从需求描述出
 | [GitHub Copilot CLI](https://github.com/features/copilot/cli) | ✅ 支持 | `od mcp install copilot` |
 | [OpenCode](https://opencode.ai/) | ✅ 支持 | `od mcp install opencode` |
 | [OpenClaw](https://github.com/openclaw/openclaw) | ✅ 支持 | `od mcp install openclaw` |
+| [ZCode](https://github.com/zai-org/ZCode) | ✅ 支持 | `od mcp install zcode` |
 | [Antigravity](https://antigravity.google) | ✅ 支持 | `od mcp install antigravity` |
 | [Cline](https://github.com/cline/cline) | ✅ 支持 | `od mcp install cline` |
 | [Trae](https://www.trae.ai/) | ✅ 支持 | `od mcp install trae` |
@@ -281,7 +282,7 @@ OpenDesign 是**首个协作式 AI 设计 Agent 工作台**。从需求描述出
 # 一行命令安装到你正在使用的 Agent：
 od mcp install <agent>
 # <agent> = claude | codex | reasonix | raven | cursor | copilot | openclaw | antigravity
-#         | pi | vibe | hermes | cline | kimi | kiro | trae | opencode
+#         | pi | vibe | hermes | cline | kimi | kiro | trae | opencode | zcode
 ```
 
 然后在 Agent 内：
