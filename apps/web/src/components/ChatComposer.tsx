@@ -42,6 +42,7 @@ import { projectRawUrl, uploadProjectFiles, openFolderDialog, fetchRecentLinkedD
 import {
   duplicatePluginAsProject,
   patchProject,
+  patchProjectDetailed,
 } from "../state/projects";
 import { navigate } from '../router';
 import { fetchMcpServers } from "../state/mcp";
@@ -1966,12 +1967,14 @@ export const ChatComposer = forwardRef<ChatComposerHandle, Props>(
       }
       if (changed) {
         const metadata: ProjectMetadata = { ...base, linkedDirs: nextLinkedDirs };
-        const result = await patchProject(projectId, { metadata }, workspaceContext);
-        if (!result?.metadata) {
-          onShowToast?.(t('homeWorkingDir.applyFailed'));
+        const result = await patchProjectDetailed(projectId, { metadata }, workspaceContext);
+        if (!result.project) {
+          onShowToast?.(t('homeWorkingDir.applyFailedWithReason', {
+            reason: result.error.message,
+          }));
           return false;
         }
-        onProjectMetadataChange?.(result);
+        onProjectMetadataChange?.(result.project);
         for (const trimmed of trimmedDirs) void rememberRecentDir(trimmed);
       }
       return trackedByDir;
@@ -2296,12 +2299,14 @@ export const ChatComposer = forwardRef<ChatComposerHandle, Props>(
       const currentLinkedDirs = base.linkedDirs ?? [...tracked.previousLinkedDirs, tracked.dir];
       const nextLinkedDirs = currentLinkedDirs.filter((dir) => dir !== tracked.dir);
       const metadata: ProjectMetadata = { ...base, linkedDirs: nextLinkedDirs };
-      const result = await patchProject(projectId, { metadata }, workspaceContext);
-      if (!result?.metadata) {
-        onShowToast?.(t('homeWorkingDir.applyFailed'));
+      const result = await patchProjectDetailed(projectId, { metadata }, workspaceContext);
+      if (!result.project) {
+        onShowToast?.(t('homeWorkingDir.applyFailedWithReason', {
+          reason: result.error.message,
+        }));
         return false;
       }
-      onProjectMetadataChange?.(result);
+      onProjectMetadataChange?.(result.project);
       setWorkspaceLinkedDirAdds((current) => {
         const { [id]: _removed, ...rest } = current;
         return rest;
