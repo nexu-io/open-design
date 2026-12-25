@@ -3,7 +3,8 @@ import { lstatSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "n
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { backupInUse } from "./agent-change.js";
-import { readConfig, type Agent } from "./agent-config.js";
+import type { Agent } from "../os-security/agent-cli.js";
+import { readConfig } from "./agent-config.js";
 
 export function agentPaths(): Record<Agent | "home", string> {
   const home = homedir();
