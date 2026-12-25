@@ -1,0 +1,221 @@
+import {
+  evaluatePolicyCore,
+  type PolicyEvaluationInput,
+  type PolicySnapshot,
+  type PolicyTrustAnchors,
+} from "@open-design/desktop-core";
+import { SafeJsonFile } from "@open-design/desktop-adapters";
+import { createHash } from "node:crypto";
+import { z } from "zod";
+
+interface Checkpoint {
+  config: number;
+  releases: number;
+  revoked: boolean;
+  configHash?: string | undefined;
+  releasesHash?: string | undefined;
+}
+const checkpoint: z.ZodType<Checkpoint> = z.strictObject({
+  config: z.number().int().nonnegative(),
+  releases: z.number().int().nonnegative(),
+  revoked: z.boolean(),
+  configHash: z.string().length(64).optional(),
+  releasesHash: z.string().length(64).optional(),
+});
+type Pair = Pick<PolicyEvaluationInput, "signedConfig" | "signedReleases" | "takeoverCertificate">;
+export interface ReportSource {
+  endpoint: string;
+  trustAnchors: PolicyTrustAnchors;
+  releaseTrustAnchors: PolicyTrustAnchors;
+  builtInDefaults: PolicyEvaluationInput["builtInDefaults"];
+}
+export const bundledReportSource: ReportSource | null = null;
+
+interface Host {
+  now(): number;
+  mdm(): PolicyEvaluationInput["mdm"];
+  fetch(url: string, options: RequestInit): Promise<Response>;
+  load(): Checkpoint;
+  save(value: Checkpoint): void;
+  revoke(): void;
+  onResume(listener: () => void): () => void;
+  onChange(listener: () => void): () => void;
+}
+
+export function reportCheckpoint(filePath: string): Pick<Host, "load" | "save"> {
+  const file = new SafeJsonFile({ filePath, schema: checkpoint, currentReaderVersion: 1, currentWriterVersion: 1 });
+  return {
+    load() {
+      const saved = file.read();
+      if (saved && saved.writerVersion !== 1) throw Error("Unknown policy checkpoint");
+      return saved?.data ?? { config: 0, releases: 0, revoked: false };
+    },
+    save(value) {
+      file.write(value);
+    },
+  };
+}
+
+async function readPair(response: Response, endpoint: string): Promise<Pair> {
+  if (response.status !== 200 || response.redirected || response.url !== endpoint || !response.body)
+    throw Error("Missing signed policy");
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if ((size += value.length) > 1_048_576) throw Error("Policy too large");
+      chunks.push(value);
+    }
+    return JSON.parse(Buffer.concat(chunks).toString("utf8")) as Pair;
+  } finally {
+    void reader.cancel().catch(() => {});
+  }
+}
+
+export interface ReportPolicy {
+  current(): PolicySnapshot | null;
+  refresh(): Promise<void>;
+  dispose(): void;
+}
+
+export function watchReportPolicy(source: ReportSource | null, host: Host): ReportPolicy {
+  const url = source && URL.parse(source.endpoint);
+  if (
+    !source ||
+    !url ||
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.hash ||
+    !source.builtInDefaults.reportDocuments?.length ||
+    ![source.trustAnchors, source.releaseTrustAnchors].every(
+      (a) => a?.primaryRootPublicKeyPem.trim() && a.recoveryRootPublicKeyPem.trim(),
+    )
+  ) {
+    return { current: () => null, async refresh() {}, dispose() {} };
+  }
+  let active: PolicySnapshot | null = null;
+  let start = 0,
+    end = 0;
+  let expiry: NodeJS.Timeout | undefined;
+  let request: AbortController | undefined;
+  let disposed = false;
+  function clear(): void {
+    clearTimeout(expiry);
+    if (!active) return;
+    active = null;
+    host.revoke();
+  }
+  function current(): PolicySnapshot | null {
+    const now = host.now();
+    if (!(start <= now && now < end)) clear();
+    return active;
+  }
+  async function refresh(): Promise<void> {
+    if (disposed || !source || !url) return;
+    request?.abort();
+    const controller = (request = new AbortController());
+    const timeout = setTimeout(() => {
+      if (!controller.signal.aborted) {
+        controller.abort();
+        clear();
+      }
+    }, 10_000);
+    try {
+      const response = await host.fetch(url.href, {
+        signal: controller.signal,
+        credentials: "omit",
+        cache: "no-store",
+        redirect: "error",
+      });
+      if (controller.signal.aborted) return;
+      const pair = await readPair(response, url.href);
+      if (controller.signal.aborted) return;
+      const previous = host.load();
+      const now = host.now();
+      const policy = evaluatePolicyCore({
+        builtInDefaults: source.builtInDefaults,
+        wallClockMs: now,
+        mdm: host.mdm(),
+        trustAnchors: {
+          ...source.trustAnchors,
+          primaryRevokedByTakeover: previous.revoked || source.trustAnchors.primaryRevokedByTakeover === true,
+        },
+        releaseTrustAnchors: source.releaseTrustAnchors,
+        signedConfig: pair.signedConfig,
+        signedReleases: pair.signedReleases,
+        takeoverCertificate: pair.takeoverCertificate,
+        previousConfigSequence: previous.config,
+        previousReleasesSequence: previous.releases,
+      });
+      // Persist even an empty policy or a recovery takeover before granting access.
+      const next: Checkpoint = {
+        config: policy.configSequence,
+        releases: policy.releasesSequence,
+        revoked: policy.primaryRootRevoked,
+        configHash: previous.config === policy.configSequence ? previous.configHash : undefined,
+        releasesHash: previous.releases === policy.releasesSequence ? previous.releasesHash : undefined,
+      };
+      if (policy.source === "verified-envelopes" && pair.signedConfig && pair.signedReleases) {
+        next.configHash = createHash("sha256").update(pair.signedConfig.canonicalJson).digest("hex");
+        next.releasesHash = createHash("sha256").update(pair.signedReleases.canonicalJson).digest("hex");
+        if (
+          (previous.configHash && previous.config === next.config && previous.configHash !== next.configHash) ||
+          (previous.releasesHash && previous.releases === next.releases && previous.releasesHash !== next.releasesHash)
+        )
+          return clear();
+      }
+      if (
+        previous.config !== next.config ||
+        previous.releases !== next.releases ||
+        previous.revoked !== next.revoked ||
+        previous.configHash !== next.configHash ||
+        previous.releasesHash !== next.releasesHash
+      )
+        host.save(next);
+      if (
+        !policy.reportDocuments?.length ||
+        policy.source !== "verified-envelopes" ||
+        !pair.signedConfig ||
+        !pair.signedReleases ||
+        policy.revokedShellVersions.includes(source.builtInDefaults.defaultShellVersion)
+      )
+        return clear();
+      const windows = [pair.signedConfig.payload, pair.signedReleases.payload];
+      start = Math.max(...windows.map((w) => w.notBeforeMs));
+      end = Math.min(...windows.map((w) => w.notAfterMs));
+      if (!(start <= now && now < end)) return clear();
+      if (active?.effectivePolicyDigest !== policy.effectivePolicyDigest) clear();
+      clearTimeout(expiry);
+      active = policy;
+      expiry = setTimeout(clear, end - now);
+    } catch {
+      if (!controller.signal.aborted) clear();
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  function invalidate(): void {
+    clear();
+    void refresh();
+  }
+  const offResume = host.onResume(invalidate);
+  const offChange = host.onChange(invalidate);
+  const poll = setInterval(() => void refresh(), 60_000);
+  void refresh();
+  return {
+    current,
+    refresh,
+    dispose() {
+      disposed = true;
+      request?.abort();
+      clearInterval(poll);
+      offResume();
+      offChange();
+      clear();
+    },
+  };
+}
