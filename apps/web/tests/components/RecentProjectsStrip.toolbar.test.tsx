@@ -99,6 +99,21 @@ describe('RecentProjectsStrip toolbar (OPEND-3107)', () => {
     expect(toolbarButtons(container)).toEqual(['Multi-select', 'Any type', DISPLAY_TRIGGER]);
   });
 
+  it('keeps a New project button in the toolbar when onNewProject is provided', () => {
+    const onNewProject = vi.fn();
+    const { container } = renderList({ onNewProject });
+
+    expect(toolbarButtons(container)).toEqual([
+      'New project',
+      'Multi-select',
+      'Any type',
+      DISPLAY_TRIGGER,
+    ]);
+
+    fireEvent.click(screen.getByTestId('recent-projects-new-project'));
+    expect(onNewProject).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the owner filter ahead of the type filter in a team space', () => {
     const { container } = renderList({ heading: 'All projects', space: 'team' });
 

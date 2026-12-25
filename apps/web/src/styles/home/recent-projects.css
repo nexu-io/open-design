@@ -857,6 +857,40 @@
   justify-content: flex-end;
   gap: var(--spacing-8);
 }
+/* Same ink-and-brand CTA as the empty-state button, tightened to the
+   toolbar's 13px / spacing-12 rhythm so it lines up with Multi-select. */
+.recent-projects__new-project {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-6);
+  height: auto;
+  padding: var(--spacing-12);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--text-strong);
+  color: var(--brand, #87ea5c);
+  font: inherit;
+  font-size: var(--font-size-13);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-ultra-fast) var(--curve-easy-ease),
+    transform var(--duration-faster) var(--curve-easy-ease);
+}
+.recent-projects__new-project:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text-strong) 84%, var(--brand, #87ea5c));
+  transform: translateY(-1px);
+}
+.recent-projects__new-project:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.recent-projects__new-project:focus-visible {
+  outline: var(--stroke-thin) solid var(--blue);
+  outline-offset: 2px;
+}
 .recent-projects__select-toggle {
   display: inline-flex;
   align-items: center;
