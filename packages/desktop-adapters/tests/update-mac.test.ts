@@ -74,12 +74,13 @@ it("verifies Mac location, notarization, extraction cancellation and exchange re
   // Bind the adapter to fixture tool responses only in this test process.
   Object.assign(childProcess, { execFile: Object.assign(() => assert.fail(), { [promisify.custom]: fake }) });
   syncBuiltinESMExports();
+  const { updateFailureKind } = await import("../dist/updater/failure.js");
   const { checkMacLocation, prepareMacUpdate, locateUpdateBackup } = await import("../dist/updater/mac.js");
   const prepare = (location = app, downloads?: string) => prepareMacUpdate("fixture.zip", {
     platform: "darwin", arch: "arm64", product: "opendesign-next-test", version: "1.0.0-beta.2",
     size: 1, sha256: "0".repeat(64), notBeforeMs: Date.now() - 1000, notAfterMs: Date.now() + 60000,
   }, location, "1.0.0-beta.1", team, id, root, controller.signal, downloads);
-  await assert.rejects(prepare(), /Invalid notarization/);
+  await assert.rejects(prepare(), error => updateFailureKind(error) === "verification");
   origin = "origin=Developer ID Application: Example (OTHER12345)\n";
   await assert.rejects(prepare(), /Invalid notarization/);
   origin = "origin=Developer ID Application: Example (" + team + ")\n";

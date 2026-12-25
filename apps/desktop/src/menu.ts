@@ -3,7 +3,7 @@ import { attachMenuNavigation } from "./menu-navigation.js";
 import { desktopMenu } from "./desktop-menu.js";
 
 export function installMenu(
-  win: BrowserWindow, login: () => void, zh: boolean, support: MenuItemConstructorOptions[], ready: () => boolean,
+  win: BrowserWindow, login: (switchAccount?: boolean) => void, zh: boolean, support: MenuItemConstructorOptions[], ready: () => boolean,
   preferences: MenuItemConstructorOptions[] = [],
 ): void {
   const navigate = attachMenuNavigation(win, zh, ready);

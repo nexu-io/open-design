@@ -26,3 +26,12 @@ it("never looks up the downloads directory on Windows", async () => {
   await assert.rejects(checkUpdateLocation({ ...target, platform: "darwin" }, process.execPath, downloads, signal));
   assert.equal(reads, 1);
 });
+
+it("classifies storage failures only by the native error code", async () => {
+  const { updateFailureKind } = await import("../dist/index.js");
+  for (const code of ["ENOSPC", "EDQUOT"]) {
+    assert.equal(updateFailureKind(Object.assign(Error("private"), { code })), "disk");
+    assert.equal(updateFailureKind(Error(code)), "other");
+  }
+  assert.equal(updateFailureKind(undefined), "other");
+});
