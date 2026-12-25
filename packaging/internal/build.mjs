@@ -55,7 +55,7 @@ scanTree(stage, baseline, runtime);
 writeFileSync(join(out, 'addresses.json'), JSON.stringify(baseline));
 const app = join(resources, 'app');
 mkdirSync(app);
-stageShell(resolve('.'), app, version);
+stageShell(resolve('.'), app, version, mac ? process.env.OD_DESKTOP_SENTRY_DSN : undefined);
 copyFileSync(join(src, 'internal.mjs'), join(app, 'internal.mjs'));
 const script = mac ? 'Install.command' : 'Install.ps1';
 writeFileSync(join(stage, script), installer(script), { mode: 0o755 });

@@ -24,7 +24,16 @@ export function terminalHealth(fault: HealthFault | "exit" | "interrupted"): "cr
 
 export const healthDayMs: number = 86_400_000;
 
+// Reserve 12 ordinary and 3 fatal fingerprints. Forty result items cover
+// ten complete starts (launch log, session init, end and end log). Retries
+// spend the same wire budget. A crash loop cannot borrow the other bucket.
+export const dailyFaultLimit = 15;
+export const dailyResultLimit = 40;
+
 export interface HealthBudget {
+  faultAttempts: number;
+  resultItems: number;
+  resultAttempts: number;
   day: number;
   ordinary: string[];
   fatal: string[];
@@ -37,7 +46,7 @@ export function healthBudget(now: number, prior?: HealthBudget): HealthBudget {
   const day = Math.floor(now / healthDayMs);
   const recent = prior?.recent.filter(at => at + 60_000 > now) ?? [];
   if (prior && day <= prior.day) return { ...prior, recent };
-  return { day, ordinary: [], fatal: [], requests: 0, recent, retryAt: prior?.retryAt ?? 0 };
+  return { day, faultAttempts: 0, resultItems: 0, resultAttempts: 0, ordinary: [], fatal: [], requests: 0, recent, retryAt: prior?.retryAt ?? 0 };
 }
 
 // Count session errors even when the corresponding event is suppressed.
@@ -58,4 +67,22 @@ export function nextHealthRequest(budget: HealthBudget): number {
 export function retryHealth(status: number, attempt: number, retryAfterMs: number): number | undefined {
   if (status === 429) return Math.max(60_000, retryAfterMs);
   if ((status === 0 || status >= 500) && attempt < 3) return 1000 * 2 ** (attempt - 1);
+}
+
+export type WindowFact = "shown" | "loaded" | "failed" | "window-crash";
+export type LaunchPhase = "pending" | "shown" | "loaded" | "running";
+export type StabilityOutcome = "success" | "failure" | "exited" | "crashed" | "abnormal";
+
+// Only the first window supplies launch facts. A terminal transition drops
+// the phase, so later recovery, account replacement or quit cannot revise it.
+export function advanceHealth(phase: LaunchPhase, fact: WindowFact | HealthFault | "exit" | "interrupted"):
+{ phase?: LaunchPhase; outcome?: StabilityOutcome } {
+  const end = fact === "window-crash" ? "crashed" :
+    fact === "shown" || fact === "loaded" || fact === "failed" ? undefined : terminalHealth(fact);
+  if (phase === "running") return end ? { outcome: end } : { phase };
+  if (fact === "exit") return {};
+  if (end || fact === "failed") return { outcome: "failure" };
+  if (fact !== "shown" && fact !== "loaded") return { phase };
+  if (phase === "pending" || phase === fact) return { phase: fact };
+  return { phase: "running", outcome: "success" };
 }
