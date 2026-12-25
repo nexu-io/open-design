@@ -155,7 +155,9 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     try { view.session.flushStorageData(); }
     catch { console.warn("Studio storage flush unavailable during offline recovery."); }
   }
-  const failed = attachStudioRecovery(win, ready, load);
+  const failed = attachStudioRecovery(win, ready, destination => {
+    if (!projectsFor(win)?.duplicate(destination, false)) load(destination);
+  });
   function destinationFor(raw: string): string {
     if (!projectId(raw)) return studio;
     const url = new URL(raw);
@@ -217,7 +219,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     const target = e.url === studio && retryTarget(view);
     if (target) {
       e.preventDefault();
-      if (ready() && !view.isLoadingMainFrame()) {
+      if (ready() && !view.isLoadingMainFrame() && !projectsFor(win)?.duplicate(target)) {
         clearStudioRecovery(view);
         load(target);
       }

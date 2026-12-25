@@ -6,7 +6,7 @@ import { projectId, studio } from "./project-route.js";
 
 type Routing = {
   open(url?: string): void;
-  duplicate(url: string): boolean;
+  duplicate(url: string, activate?: boolean): boolean;
 };
 const routes = new WeakMap<BrowserWindow, Routing>();
 export const projectsFor = (win: BrowserWindow): Routing | undefined => routes.get(win);
@@ -17,10 +17,11 @@ export function attachProjectWindows(
 ): () => void {
   const view = win.webContents;
   owners.set(win, undefined);
-  function focus(id: string, includeSelf: boolean): boolean {
+  function focus(id: string, includeSelf: boolean, activate = true): boolean {
     for (const [other, reserved] of owners) {
       if ((!includeSelf && other === win) || other.isDestroyed()) continue;
       if (reserved !== id && projectId(other.webContents.getURL()) !== id) continue;
+      if (!activate) return true;
       if (other.isMinimized()) other.restore();
       other.show();
       other.focus();
@@ -28,9 +29,9 @@ export function attachProjectWindows(
     }
     return false;
   }
-  function duplicate(url: string): boolean {
+  function duplicate(url: string, activate = true): boolean {
     const id = projectId(url);
-    return !!id && focus(id, false);
+    return !!id && focus(id, false, activate);
   }
   function open(url?: string) {
     if (win.isDestroyed() || !ready()) return;
