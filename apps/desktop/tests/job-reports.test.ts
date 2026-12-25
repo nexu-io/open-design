@@ -392,6 +392,7 @@ it("observes native navigation start, crashes, switch start and close and remove
       session,
       partition: "p",
       workspace: () => "host",
+      probing: url => url === "od-close://local/active",
       isolated: () => true,
       state: () => ({
         session: { phase: "Active", activeAccountId: "a", hydrationId: 1 },
@@ -411,9 +412,10 @@ it("observes native navigation start, crashes, switch start and close and remove
   assert.equal(binding.view(), null);
   const off = binding.onInvalidate(() => clears++);
   sender.emit("did-start-navigation", { isMainFrame: false });
+  sender.emit("did-start-navigation", { isMainFrame: true, url: "od-close://local/active" });
   assert.equal(clears, 0);
   for (const isSameDocument of [false, true])
-    sender.emit("did-start-navigation", { isMainFrame: true, isSameDocument });
+    sender.emit("did-start-navigation", { isMainFrame: true, isSameDocument, url: "od-close://local/other" });
   sender.emit("render-process-gone");
   switchStart();
   win.emit("closed");
