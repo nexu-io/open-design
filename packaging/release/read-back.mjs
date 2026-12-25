@@ -23,7 +23,8 @@ export async function readBack(url, {
     try {
       let current = source;
       for (let redirects = 0; ; redirects++) {
-        const response = await fetchImpl(current, { signal, redirect: 'manual', credentials: 'omit' })
+        const response = await fetchImpl(current, { signal, redirect: 'manual', credentials: 'omit',
+          headers: { 'Accept-Encoding': 'identity' } })
           .catch(() => { throw Error('Public request failed'); });
         const { status, headers, body } = response;
         if (status !== 200) {
@@ -37,8 +38,13 @@ export async function readBack(url, {
           current = next;
           continue;
         }
-        const length = headers.get('content-length');
-        if (!body || (length !== null && (!/^\d+$/.test(length) || Number(length) > (size ?? maxBytes)))) {
+        // Fetch decodes compressed bodies but retains the wire Content-Length.
+        const wireLength = headers.get('content-length');
+        const encoding = headers.get('content-encoding')?.trim().toLowerCase() ?? 'identity';
+        const length = encoding === 'identity' ? wireLength : null;
+        if (!body || !['identity', 'gzip', 'deflate', 'br'].includes(encoding) ||
+            (wireLength !== null && !/^\d+$/.test(wireLength)) ||
+            (length !== null && Number(length) > (size ?? maxBytes))) {
           await body?.cancel();
           throw Error('Invalid public length');
         }

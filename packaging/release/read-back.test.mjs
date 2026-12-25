@@ -13,7 +13,7 @@ test('anonymous, manually restricted redirects and bounded backoff', async () =>
   const result = await get(async (u, opts) => {
     assert.equal(opts.credentials, 'omit');
     assert.equal(opts.redirect, 'manual');
-    assert.equal(opts.headers, undefined);
+    assert.deepEqual(opts.headers, { 'Accept-Encoding': 'identity' });
     if (queue.length) return new Response(null, { status: queue.shift() });
     return u.href === url ? redirect(asset) : new Response('abc');
   }, { sleep: ms => waits.push(ms), size: 3,
@@ -58,4 +58,20 @@ test('allow public GitHub API filters and reject query strings on asset URLs', a
   const opts = { maxBytes: 2, fetchImpl: async () => new Response('[]') };
   assert.equal(String(await readBack('https://api.github.com/repos/org/app/actions/runs?branch=next', opts)), '[]');
   await assert.rejects(readBack(url + '?private=1', opts), /Invalid public URL/);
+});
+
+test('gzip transfer length is independent of the decoded size, limit and digest', async () => {
+  const { gzipSync } = await import('node:zlib');
+  const response = text => async () => {
+    const wire = gzipSync(text);
+    return new Response(new Blob([wire]).stream().pipeThrough(new DecompressionStream('gzip')), {
+      headers: { 'content-length': String(wire.length), 'content-encoding': 'gzip' },
+    });
+  };
+  const sha256 = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
+  assert.equal(String(await get(response('abc'), { size: 3, sha256 })), 'abc');
+  await assert.rejects(get(response('ab'), { size: 3 }), /length mismatch/);
+  await assert.rejects(get(response('abd'), { sha256 }), /digest mismatch/);
+  await assert.rejects(get(response('a'.repeat(4096)), { maxBytes: 100 }), /too large/);
+  await assert.rejects(get(async () => new Response('abc', { headers: { 'content-length': '2' } })), /length mismatch/);
 });
