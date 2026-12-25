@@ -1,5 +1,7 @@
 {
   "zh": {
+    "checking": "正在检查下载目录，本次先使用系统下载目录。",
+    "unavailable": "下载目录不可用，已改用系统下载目录。",
     "startup": "OpenDesign 无法启动",
     "startupReason": {
       "full": "应用数据盘空间不足。请释放空间后重试。",
@@ -16,6 +18,8 @@
     "exportAgain": "请重新导出并选择其他位置。"
   },
   "en": {
+    "checking": "Checking the download folder. Using the system Downloads folder this time.",
+    "unavailable": "Download folder unavailable. Using the system Downloads folder.",
     "startup": "OpenDesign could not start",
     "startupReason": {
       "full": "Not enough space on the app data drive. Free up space and retry.",

@@ -18,6 +18,21 @@ class SaveFailure extends Error {
   constructor(reason: StorageFailure) { super(); this.reason = reason; }
 }
 
+// rm cannot be cancelled. Start it once for this attempt's private mkdtemp
+// directory, never for the published destination or a later attempt's path.
+async function cleanupDownload(directory: string): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<"timeout">(resolve => {
+    timer = setTimeout(() => resolve("timeout"), 250);
+  });
+  try {
+    const result = await Promise.race([rm(directory, { recursive: true, force: true }), deadline]);
+    if (result === "timeout") console.warn("Download cleanup failed", result);
+  } catch (error) {
+    console.warn("Download cleanup failed", storageFailure(error) ?? "unknown");
+  } finally { clearTimeout(timer); }
+}
+
 export interface Downloads {
   readonly saveCount: number;
   readonly directCount: number;
@@ -262,6 +277,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     }
   }
 
+  const cleaning = new Set<Promise<void>>();
   async function drain(): Promise<void> {
     try {
       while (saves.length && !downloads.closing && !win.isDestroyed()) {
@@ -273,7 +289,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
         const stale = () => saves[0] !== request || downloads.closing || win.isDestroyed();
         const zh = chinese();
         try {
-          const copy = await save(request.url, request.filename, request.owner, stale, request.retry);
+          const copy = await save(request, stale, zh);
           if (copy && !suspended && !stale()) await dialog.showMessageBox(win, {
             type: "none", message: zh ? "已保留原文件。副本已保存到" : "Original kept. Copy saved to",
             detail: copy, buttons: [zh ? "好" : "OK"],
@@ -299,11 +315,14 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
         if (saves[0] === request) saves.shift();
       }
     } finally {
+      // Release the queue first, including for new admissions during cleanup.
       downloads.pending = undefined;
+      await Promise.all(cleaning);
     }
   }
 
-  async function save(url: string, filename: string, owner: number, stale: () => boolean, retry = false): Promise<string | undefined> {
+  async function save(request: typeof saves[number], stale: () => boolean, zh: boolean): Promise<string | undefined> {
+    const { url, filename, owner, retry } = request;
     const directoryHint = options().directory;
     if (!retry && directoryHint) {
       await probeFolder(directoryHint);
@@ -321,7 +340,6 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     });
     while (suspended) await suspended.promise;
     if (stale()) return;
-    const zh = chinese();
     if (original) {
       if (!original.isFile()) throw new Error("Invalid destination");
       const choice = await dialog.showMessageBox(win, {
@@ -399,7 +417,9 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
       throw error;
     } finally {
       if (stale()) transfer?.finish({ state: "cancelled" });
-      await rm(directory, { recursive: true, force: true }).catch(() => {});
+      const cleanup = cleanupDownload(directory);
+      cleaning.add(cleanup);
+      void cleanup.then(() => cleaning.delete(cleanup));
     }
   }
   return downloads;

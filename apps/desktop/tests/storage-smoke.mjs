@@ -53,6 +53,18 @@ app.whenReady().then(async () => {
     getURL: () => "https://assets.open-design.ai/file", getInitiatorOrigin: () => "https://open-design.ai",
     getFilename: () => "export",
   }, view);
+  const release = Promise.withResolvers();
+  const cleaned = Promise.withResolvers();
+  const remove = fs.rm;
+  let stalled = false;
+  fs.rm = async (path, options) => {
+    if (stalled || !options?.recursive) return remove(path, options);
+    stalled = true;
+    await release.promise;
+    await remove(path, options);
+    cleaned.resolve();
+  };
+  syncBuiltinESMExports();
   for (const [mode, target, reason] of [
     ["full", join(root, "large"), "Not enough space"],
     ["readonly", join(root, "simulated-readonly"), "read-only"],
@@ -82,6 +94,13 @@ app.whenReady().then(async () => {
     assert.equal(confirmDownloads(win, downloads), false);
     assert.equal(confirmDownloads(win, downloads, true), false);
     await downloads.pending;
+    if (mode === "full") {
+      assert.ok(stalled);
+      assert.equal(readFileSync(output, "utf8"), "export");
+      release.resolve();
+      await cleaned.promise;
+      console.log("PASS retry published before late cleanup");
+    }
     assert.deepEqual(errors, []);
     assert.equal(prompts.length, 1);
     assert.ok(prompts[0].includes(reason), mode + " " + prompts[0]);
@@ -92,7 +111,8 @@ app.whenReady().then(async () => {
   server.close();
   utilityProcess.fork = fork;
   const mount = join(root, "disconnected");
-  desktopOptions(root).save({ directory: mount });
+  const selected = process.argv.at(-1) === "selected";
+  if (!selected) desktopOptions(root).save({ directory: mount });
   const stat = fs.lstat;
   let probes = 0;
   fs.lstat = (path, ...args) => {
@@ -103,7 +123,8 @@ app.whenReady().then(async () => {
   syncBuiltinESMExports();
   attachQuit(win, runtime, downloads);
   const start = performance.now();
-  const timer = setTimeout(() => app.exit(1), 3000);
+  const exit = app.exit.bind(app);
+  const timer = setTimeout(() => exit(1), selected ? 6000 : 3000);
   const waited = Promise.withResolvers();
   let questions = 0;
   dialog.showMessageBoxSync = (_, options) => {
@@ -113,13 +134,26 @@ app.whenReady().then(async () => {
     if (!questions++) waited.resolve();
     return questions - 1;
   };
-  dialog.showSaveDialog = assert.fail;
+  dialog.showSaveDialog = selected ? async () => ({ canceled: false, filePath: mount }) : assert.fail;
   begin();
   win.close();
   await waited.promise;
   assert.equal(downloads.saveCount, 1);
   assert.equal(probes, 1);
   assert.equal(runtime.getState().quit.phase, "Idle");
+  // A never-settling lstat after selection must hit the existing stop budget.
+  if (selected) {
+    app.exit = code => {
+      assert.equal(questions, 2);
+      assert.equal(code, 1);
+      assert.equal(runtime.getState().quit.phase, "Terminated");
+      clearTimeout(timer);
+      console.log("PASS selected path stalled, confirmed quit reached stop deadline", Math.round(performance.now() - start), "ms");
+      exit(0);
+    };
+    app.quit();
+    return;
+  }
   const quit = app.quit.bind(app);
   app.quit = () => {
     if (runtime.getState().quit.phase !== "Terminated") return quit();

@@ -445,10 +445,12 @@ it("suggests the same local directory for Chromium and copy saves and warns on f
   assert.equal(suggested, path);
   let warnings = 0;
   const parents = [];
-  dialog.showMessageBox = async parent => { warnings++; parents.push(parent); };
+  const notices = [];
+  dialog.showMessageBox = async (parent, options) => { warnings++; parents.push(parent); notices.push(options); };
   file.save({ directory: path });
   assert.equal(begin().dialogOptions.defaultPath, join(app.getPath("downloads"), "export.txt"));
   assert.equal(warnings, 1);
+  assert.match(notices[0].message, /正在检查/);
   begin(1, 0, "https://assets.open-design.ai/file");
   await downloads.pending;
   assert.equal(warnings, 1);
@@ -584,4 +586,135 @@ it("drops a notification reveal if the account changes during the path lookup", 
   await gate.promise;
   downloads.disposeFeedback();
   assert.ok(!calls.includes(path));
+});
+
+for (const retry of [true, false]) it((retry ? "retries" : "cancels") +
+    " a full export and publishes the next one while cleanup is stalled", async t => {
+  const { default: fs } = await import("node:fs/promises");
+  const { syncBuiltinESMExports } = await import("node:module");
+  const { begin, downloads, path } = setup(t);
+  const release = Promise.withResolvers<void>();
+  const removed = Promise.withResolvers<void>();
+  const original = fs.rm;
+  const parts: string[] = [];
+  const warnings: unknown[][] = [];
+  t.mock.method(console, "warn", (...args) => warnings.push(args));
+  let stalled = false;
+  t.mock.method(fs, "rm", async (target, options) => {
+    if (stalled || !options?.recursive) return original(target, options);
+    stalled = true;
+    await release.promise;
+    await original(target, options);
+    removed.resolve();
+  });
+  syncBuiltinESMExports();
+  t.after(() => { release.resolve(); t.mock.restoreAll(); syncBuiltinESMExports(); });
+  const targets = [path, ...(retry ? [path + ".retry"] : []), path + ".next"];
+  let prompts = 0;
+  dialog.showSaveDialog = async () => ({ canceled: false, filePath: targets.shift() });
+  dialog.showMessageBox = async (_, options) => {
+    assert.match(options.message, /空间不足/);
+    assert.equal(warnings.length, 0);
+    prompts++;
+    return { response: retry ? 0 : 1 };
+  };
+  utilityProcess.fork = () => {
+    const child = Object.assign(new EventEmitter(), { postMessage(data) {
+      parts.push(data.path);
+      writeFileSync(data.path, data.url.endsWith("/1") ? "first" : "second");
+      child.emit("message", parts.length === 1 ? { result: "failed", reason: "full" } : { result: "completed" });
+      child.emit("exit", 0);
+    } });
+    queueMicrotask(() => child.emit("spawn"));
+    return child;
+  };
+  begin(1, 0, "https://assets.open-design.ai/1");
+  begin(1, 0, "https://assets.open-design.ai/2");
+  let timer;
+  try {
+    await Promise.race([downloads.pending, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(Error("cleanup blocked the queue")), 1600);
+    })]);
+    assert.equal(prompts, 1);
+    assert.equal(downloads.saveCount, 0);
+    assert.ok(stalled && existsSync(parts[0]));
+    assert.equal(new Set(parts).size, retry ? 3 : 2);
+    assert.equal(existsSync(path), false);
+    assert.deepEqual(warnings, [["Download cleanup failed", "timeout"]]);
+  } finally {
+    clearTimeout(timer);
+    release.resolve();
+    if (stalled) await removed.promise;
+  }
+  assert.equal(existsSync(parts[0]), false);
+  if (retry) assert.equal(await fs.readFile(path + ".retry", "utf8"), "first");
+  assert.equal(await fs.readFile(path + ".next", "utf8"), "second");
+});
+
+it("reports only the cleanup category when publication succeeded", async t => {
+  const { default: fs } = await import("node:fs/promises");
+  const { syncBuiltinESMExports } = await import("node:module");
+  const { begin, downloads, path, calls } = setup(t);
+  const warnings: unknown[][] = [];
+  t.mock.method(console, "warn", (...args) => warnings.push(args));
+  t.mock.method(fs, "rm", async target => { throw Object.assign(Error(target), { code: "EACCES" }); });
+  syncBuiltinESMExports();
+  t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
+  dialog.showSaveDialog = async () => ({ canceled: false, filePath: path });
+  dialog.showMessageBox = assert.fail;
+  utilityProcess.fork = () => {
+    const child = Object.assign(new EventEmitter(), { postMessage(data) {
+      writeFileSync(data.path, "published");
+      child.emit("message", { result: "completed" });
+      child.emit("exit", 0);
+    } });
+    queueMicrotask(() => child.emit("spawn"));
+    return child;
+  };
+  begin(1, 0, "https://assets.open-design.ai/1");
+  await downloads.pending;
+  assert.deepEqual(warnings, [["Download cleanup failed", "denied"]]);
+  assert.ok(!calls.includes("error"));
+  assert.equal(await fs.readFile(path, "utf8"), "published");
+});
+
+it("bounds folder probes, recovers after timeout and ignores older completions", async t => {
+  const { default: fs } = await import("node:fs/promises");
+  const { syncBuiltinESMExports } = await import("node:module");
+  const { probeFolder, folderStatus } = await import("../dist/download-folder.js");
+  const { path } = setup(t);
+  const recent = path + ".new";
+  mkdirSync(path);
+  mkdirSync(recent);
+  const stat = fs.lstat;
+  const release = Promise.withResolvers<void>();
+  let probes = 0;
+  t.mock.method(fs, "lstat", async target => {
+    if (target === path || target === recent) {
+      probes++;
+      if (probes === 1) await release.promise;
+    }
+    return stat(target);
+  });
+  syncBuiltinESMExports();
+  t.after(() => { release.resolve(); t.mock.restoreAll(); syncBuiltinESMExports(); });
+  const older = probeFolder(path);
+  assert.equal(probeFolder(path), older);
+  const newer = probeFolder(recent);
+  assert.equal(await probeFolder(join(path, "..")), false);
+  assert.equal(await newer, true);
+  release.resolve();
+  assert.equal(await older, true);
+  assert.equal(folderStatus(recent), "verified");
+  assert.equal(probes, 2);
+  const stuck = Promise.withResolvers<void>();
+  t.mock.method(fs, "lstat", async target => {
+    if (target === path && ++probes === 3) await stuck.promise;
+    return stat(target);
+  });
+  syncBuiltinESMExports();
+  assert.equal(await probeFolder(path), false);
+  assert.equal(await probeFolder(path), true);
+  stuck.resolve();
+  assert.equal(folderStatus(path), "verified");
 });

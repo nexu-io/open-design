@@ -1,4 +1,5 @@
-import { probeFolder, verifiedFolder } from "./download-folder.js";
+import storageCopy from "./storage-copy.json" with { type: "json" };
+import { probeFolder, folderStatus } from "./download-folder.js";
 import { app, dialog, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
 import { dirname, join } from "node:path";
 import { type DesktopOptions, desktopOptions } from "@open-design/desktop-adapters";
@@ -17,15 +18,16 @@ export function useChinese(): boolean {
 let warnedDirectory: string | undefined;
 export function downloadPath(win: BrowserWindow, name: string): string {
   const directory = options().directory;
-  if (!directory || verifiedFolder(directory)) {
+  const status = directory && folderStatus(directory);
+  if (!directory || status === "verified") {
     warnedDirectory = undefined;
     return join(directory || app.getPath("downloads"), name);
   }
   if (directory !== warnedDirectory) {
     warnedDirectory = directory;
     void dialog.showMessageBox(win, {
-      type: "warning", message: useChinese() ? "下载目录不可用，已改用系统下载目录。" :
-        "Download folder unavailable. Using the system Downloads folder.",
+      type: status === "checking" ? "info" : "warning",
+      message: (useChinese() ? storageCopy.zh : storageCopy.en)[status === "checking" ? "checking" : "unavailable"],
     }).catch(() => {});
   }
   return join(app.getPath("downloads"), name);
