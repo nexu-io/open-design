@@ -19,6 +19,12 @@ import type {
 import type { AmrSessionState } from '@open-design/contracts';
 
 import {
+  cleanAttributionValue,
+  readAcquisitionAttribution,
+  resolveInstallationDir,
+  type AcquisitionAttribution,
+} from '../installation.js';
+import {
   applyAmrEndpointBinding,
   amrStoredProfileMatchesBinding,
   readAmrEndpointBinding,
@@ -1043,7 +1049,8 @@ function appendHumanVelaLoginStdout(
 function beginLoginActivationCapture(
   child: ChildProcess,
   attempt: VelaLoginAttemptRef,
-  acceptCredentials?: () => void | Promise<void>,
+  attributionEnv: NodeJS.ProcessEnv,
+  acceptCredentials: (() => void | Promise<void>) | undefined,
 ): VelaLoginActivationCapture {
   const activation: VelaLoginActivation = {
     activationUrl: null,
@@ -1096,7 +1103,9 @@ function beginLoginActivationCapture(
     appendHumanVelaLoginStdout(capture, text);
     const activationWasReady = Boolean(activation.activationUrl);
     const parsed = parseVelaLoginActivation(capture.stdout, capture.stderr);
-    if (parsed.activationUrl) activation.activationUrl = parsed.activationUrl;
+    if (parsed.activationUrl) {
+      activation.activationUrl = withVelaAcquisitionQuery(parsed.activationUrl, attributionEnv);
+    }
     if (parsed.userCode) activation.userCode = parsed.userCode;
     if (!activationWasReady && activation.activationUrl) {
       recordVelaAuthStage(
@@ -1227,6 +1236,7 @@ export interface SpawnVelaLoginDeps {
   configuredEnv?: Record<string, string>;
   baseEnv?: NodeJS.ProcessEnv;
   attribution?: AmrEntryAttribution | null;
+  dataDir?: string;
   correlationEnv?: Record<string, string>;
   defaultApiUrl?: string | null;
   // When set, block until the direct attempt reaches device-auth steady state
@@ -1447,14 +1457,18 @@ async function spawnVelaLoginAttempt(
     );
     throw new Error('vela binary not found; install vela or configure VELA_BIN');
   }
+  const acquisition = readAcquisitionAttribution(
+    deps.dataDir ? resolveInstallationDir(deps.dataDir) : undefined,
+    baseEnv,
+  );
   const env: NodeJS.ProcessEnv = {
     ...spawnEnvForAgent('amr', baseEnv, configuredEnv, undefined, { allowAmrCredentialMismatch: true }),
-    ...velaLoginAttributionEnv(deps.attribution),
     ...(deps.correlationEnv ?? {}),
     // The UUID is daemon-owned and written after configured/base env so a
     // child cannot replace the correlation key selected for this attempt.
     OPEN_DESIGN_AMR_AUTH_ATTEMPT_ID: deps.attempt.authAttemptId,
   };
+  applyVelaLoginAttributionEnv(env, deps.attribution, acquisition);
   // This fallback-only change does not opt the child into a structured stage
   // protocol that the packaged Vela CLI cannot emit.
   delete env.OPEN_DESIGN_AMR_AUTH_STAGE_FORMAT;
@@ -1611,7 +1625,7 @@ async function spawnVelaLoginAttempt(
   // Capture the activation URL/code/warning for the whole login (not just the
   // 250ms startup race) so readVelaLoginStatus can surface them. Start before
   // the grace wait so no early stdout is missed.
-  activationCapture = beginLoginActivationCapture(child, deps.attempt, deps.acceptCredentials);
+  activationCapture = beginLoginActivationCapture(child, deps.attempt, env, deps.acceptCredentials);
   await waitForImmediateLoginFailure(activationCapture, terminal);
   if (deps.waitForActivation) {
     await waitForLoginActivationSteadyState(
@@ -1650,6 +1664,7 @@ export async function spawnVelaLoginWithFallback(
     ...(deps.configuredEnv ? { configuredEnv: deps.configuredEnv } : {}),
     ...(deps.baseEnv ? { baseEnv: deps.baseEnv } : {}),
     ...(deps.attribution !== undefined ? { attribution: deps.attribution } : {}),
+    ...(deps.dataDir ? { dataDir: deps.dataDir } : {}),
     ...(deps.correlationEnv ? { correlationEnv: deps.correlationEnv } : {}),
     ...(deps.waitForActivation !== undefined
       ? { waitForActivation: deps.waitForActivation }
@@ -1977,22 +1992,61 @@ async function mirrorAmrAnalyticsEvent(
   }
 }
 
-function velaLoginAttributionEnv(
+const VELA_ACQUISITION_FIELDS = {
+  OPEN_DESIGN_AMR_DOWNLOAD_TOKEN: ['token', 'od_download_token'],
+  OPEN_DESIGN_AMR_LANDING_PAGE: ['landingPage', 'od_landing_page'],
+  OPEN_DESIGN_AMR_INSTALL_SOURCE: ['installSource', 'od_install_source'],
+  OPEN_DESIGN_AMR_INSTALL_COMMAND: ['installCommand', 'od_install_command'],
+  OPEN_DESIGN_AMR_UTM_SOURCE: ['utmSource', 'utm_source'],
+  OPEN_DESIGN_AMR_UTM_MEDIUM: ['utmMedium', 'utm_medium'],
+  OPEN_DESIGN_AMR_UTM_CAMPAIGN: ['utmCampaign', 'utm_campaign'],
+  OPEN_DESIGN_AMR_UTM_CONTENT: ['utmContent', 'utm_content'],
+  OPEN_DESIGN_AMR_UTM_TERM: ['utmTerm', 'utm_term'],
+} as const;
+
+function applyVelaLoginAttributionEnv(
+  env: NodeJS.ProcessEnv,
   attribution: AmrEntryAttribution | null | undefined,
-): Record<string, string> {
+  acquisition: AcquisitionAttribution | undefined,
+): void {
   // Every login this daemon starts is for the Open Design client, so the
   // activation page can always offer "Open Open Design" — even for retries or
   // entry points that carry no entry attribution.
-  if (!attribution) return { OPEN_DESIGN_AMR_ORIGIN: 'open_design' };
-  return {
-    OPEN_DESIGN_AMR_ENTRY_ID: attribution.entryId,
-    OPEN_DESIGN_AMR_ENTRY_SOURCE: attribution.sourceDetail,
-    OPEN_DESIGN_AMR_ENTRY_AT: attribution.occurredAt,
-    OPEN_DESIGN_AMR_ORIGIN: attribution.sourceProduct,
-    ...(attribution.odDeviceId
-      ? { OPEN_DESIGN_AMR_DEVICE_ID: attribution.odDeviceId }
-      : {}),
+  const values: Record<string, string | undefined> = {
+    OPEN_DESIGN_AMR_ORIGIN: cleanAttributionValue(attribution?.sourceProduct) ?? 'open_design',
+    OPEN_DESIGN_AMR_ENTRY_ID: cleanAttributionValue(attribution?.entryId),
+    OPEN_DESIGN_AMR_ENTRY_SOURCE: cleanAttributionValue(attribution?.sourceDetail),
+    OPEN_DESIGN_AMR_ENTRY_AT: cleanAttributionValue(attribution?.occurredAt),
+    OPEN_DESIGN_AMR_DEVICE_ID: cleanAttributionValue(attribution?.odDeviceId),
   };
+  const fields = {
+    ...acquisition,
+    installSource: acquisition?.installSource ?? acquisition?.pageName,
+  };
+  for (const [key, [field]] of Object.entries(VELA_ACQUISITION_FIELDS)) {
+    values[key] = fields[field];
+  }
+  for (const [key, value] of Object.entries(values)) {
+    if (value) env[key] = value;
+    else delete env[key];
+  }
+}
+
+function withVelaAcquisitionQuery(value: string, attributionEnv: NodeJS.ProcessEnv): string {
+  try {
+    const url = new URL(value);
+    if ((url.protocol !== 'https:' && url.protocol !== 'http:') || !/\/cli\/activate\/?$/.test(url.pathname)) return value;
+    let changed = false;
+    for (const [key, [, param]] of Object.entries(VELA_ACQUISITION_FIELDS)) {
+      const field = attributionEnv[key];
+      if (!field || url.searchParams.get(param) === field) continue;
+      url.searchParams.set(param, field);
+      changed = true;
+    }
+    return changed ? url.href : value;
+  } catch {
+    return value;
+  }
 }
 
 function buildAmrEntryAnalyticsCommon(
