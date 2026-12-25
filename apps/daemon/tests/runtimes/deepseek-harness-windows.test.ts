@@ -69,10 +69,48 @@ describe('DeepSeek Harness Windows carrier', () => {
       });
       expect(detected.available).toBe(true);
       expect(detected.version).toBe('0.1.0-rc.6');
+      expect(detected.modelsSource).toBe('live');
+      expect(detected.models.map((model) => model.id)).toEqual(['default', 'deepseek-official/flash']);
+      expect(detected.diagnostics).toBeUndefined();
       expect(getDetectedRuntimeVersions('deepseek-harness')).toMatchObject({
         runtimeCompanionName: '@open-design/dsh-runtime',
         runtimeCompanionVersion: 'fixture-1',
       });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ['missing-credential', '', true],
+    ['missing-credential', 'fixture-key', false],
+    ['catalog-failed', '', false],
+    ['catalog-malformed', '', false],
+    ['provider-failed', '', false],
+  ] as const)('classifies catalog %s (case %#)', async (mode, key, missing) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'od-dsh-catalog-'));
+    try {
+      const detected = await detectAgent(deepseekHarnessAgentDef, {
+        DSH_BIN: writeFakeDshCarrier(dir),
+        DSH_HOME: createProfileHome(dir),
+        OD_DSH_FAKE_VERSION: '0.3.0-alpha.1',
+        OD_DSH_FAKE_MODE: mode,
+        DEEPSEEK_API_KEY: key,
+      });
+      expect(detected.available).toBe(true);
+      expect(detected.modelsSource).toBe('fallback');
+      expect(detected.models).toEqual(deepseekHarnessAgentDef.fallbackModels);
+      expect(detected.authStatus).toBe(missing ? 'missing' : undefined);
+      expect(detected.authMessage).toBe(missing ? deepseekHarnessAuthGuidance() : undefined);
+      expect(detected.diagnostics?.map((entry) => entry.reason)).toEqual(
+        missing ? ['untested-version', 'auth-missing'] : ['untested-version'],
+      );
+      if (missing) {
+        expect(detected.diagnostics?.[1]).toMatchObject({
+          message: deepseekHarnessAuthGuidance(),
+          fixActions: [{ kind: 'openDocs' }, { kind: 'rescan' }],
+        });
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
