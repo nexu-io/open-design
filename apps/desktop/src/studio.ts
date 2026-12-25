@@ -109,8 +109,20 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     try { view.session.flushStorageData(); }
     catch { console.warn("Studio storage flush unavailable during offline recovery."); }
   }
-  function recover(): void {
+  function remember(page: string, url: string): void {
+    // Keep only an allowlisted project path, never a query, fragment or arbitrary return URL.
+    const project = url.startsWith(studio) && isStudioSite(url)
+      ? /^\/studio\/((?:editor|project)\/[A-Za-z0-9_-]{1,128})\/?$/.exec(new URL(url).pathname) : null;
+    const destination = project ? studio + project[1] : studio;
+    expiredViews.set(view, () => {
+      if (view.isDestroyed() || view.getURL() !== page || view.isLoadingMainFrame()) return;
+      expiredViews.delete(view);
+      load(destination);
+    });
+  }
+  function recover(url?: string): void {
     if (view.isDestroyed() || view.getURL() === recovery) return;
+    remember(recovery, url ?? view.getURL());
     checkpoint();
     load(recovery);
   }
@@ -162,36 +174,29 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     return { action: "deny" };
   });
   let initial = true;
-  function loadFailed(): void {
+  function loadFailed(url: string): void {
     if (initial) {
       reports?.record("studio.load");
       launch?.record("failed");
     }
     initial = false;
-    recover();
+    recover(url);
   }
   view.on("did-fail-load", (_, code, _description, url, main) => {
-    if (main && code !== -3 && isStudioSite(url)) loadFailed();
-    else if (main && code !== -3 && url !== recovery) recover();
+    if (main && code !== -3 && isStudioSite(url)) loadFailed(url);
+    else if (main && code !== -3 && url !== recovery) recover(url);
   });
   view.on("did-navigate", (_, url, status) => {
-    if (url !== expired) expiredViews.delete(view);
+    if (url !== expired && url !== recovery) expiredViews.delete(view);
     if (status !== 401 || !url.startsWith(studio) || !isStudioSite(url)) {
-      if (status >= 400 && isStudioSite(url)) loadFailed();
+      if (status >= 400 && isStudioSite(url)) loadFailed(url);
       else initial = false;
       return;
     }
     if (initial) reports?.record("studio.load");
     initial = false;
 
-    // Keep only the canonical deep-link path, never a query, fragment or arbitrary return URL.
-    const project = /^\/studio\/project\/([A-Za-z0-9_-]{1,128})\/?$/.exec(new URL(url).pathname);
-    const destination = project ? studio + "project/" + project[1] : studio;
-    expiredViews.set(view, () => {
-      if (view.isDestroyed() || view.getURL() !== expired || view.isLoadingMainFrame()) return;
-      expiredViews.delete(view);
-      load(destination);
-    });
+    remember(expired, url);
     checkpoint();
     load(expired);
   });

@@ -73,6 +73,7 @@ async function setup(t: TestContext, withStudio = false) {
     const win = Object.assign(new EventEmitter(), {
       webContents: Object.assign(new EventEmitter(), {
         setWindowOpenHandler() {},
+        reload() { log.push("reload:" + url); },
         async loadURL(next: string) { url = next; log.push("load:" + next); },
         id: log.length, session: profile, isCrashed: () => false, isLoadingMainFrame: () => true,
         isDestroyed: () => destroyed, getURL: () => url, navigationHistory: { clear() {} },
@@ -218,7 +219,7 @@ for (const discard of [false, true]) it(discard ? "discards a stalled cookie wri
   assert.equal(f.disk().active, null);
 });
 
-it("refreshes a verified active account without retiring or reopening its editor", budget, async t => {
+it("refreshes a verified active account without retiring a non-Studio document", budget, async t => {
   const f = await setup(t);
   await f.attempt("A");
   const win = f.window();
@@ -403,6 +404,25 @@ it("offers sign-in for a Studio 401 and restores only the project after the same
   assert.equal(f.view.getURL(), studio + "project/p_1-2");
 });
 
+it("reloads the live editor after consent without stopping a download", budget, async t => {
+  const f = await setup(t, true);
+  await f.attempt("A");
+  const view = f.window().webContents;
+  await view.loadURL(studio + "editor/p");
+  f.download(() => assert.fail("download cancelled"));
+  f.log.length = 0;
+  dialog.showMessageBoxSync = () => { f.log.push("discard"); return 1; };
+  view.reload = () => { f.log.push("reload"); f.events.emit("reloaded"); };
+  await f.attempt("A", "written", async () => { f.events.emit("written"); });
+  assert.deepEqual(f.log, ["commit:Active"]);
+  view.isLoadingMainFrame = () => false;
+  const reloaded = once(f.events, "reloaded");
+  assert.ok(view.listenerCount("did-stop-loading") > 0, "wait for the active document");
+  view.emit("did-stop-loading");
+  await reloaded;
+  assert.deepEqual(f.log, ["commit:Active", "discard", "reload"]);
+});
+
 it("opens home in the new account without replaying an expired project", budget, async t => {
   const f = await expired(t);
   await f.attempt("B");
@@ -419,11 +439,11 @@ for (const path of ["settings/general", "project/a/b", "project/%41", "project/"
   });
 }
 
-it("keeps network recovery for other HTTP errors", budget, async t => {
-  const f = await expired(t, "project/p", 503);
+it("retries the canonical editor after a successful refresh on network recovery", budget, async t => {
+  const f = await expired(t, "editor/p/?private=value#fragment", 404);
   assert.match(decodeURIComponent(f.page), /检查网络/);
   await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
-  assert.equal(f.view.getURL(), f.page);
+  assert.equal(f.view.getURL(), studio + "editor/p");
 });
 
 it("allows retry after a cancelled or failed refresh without navigating early", budget, async t => {
@@ -459,5 +479,5 @@ it("never replays a project from the separate apps origin", budget, async t => {
   const page = f.view.getURL();
   assert.match(decodeURIComponent(page), /检查网络/);
   await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
-  assert.equal(f.view.getURL(), page);
+  assert.equal(f.view.getURL(), studio);
 });
