@@ -20,7 +20,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 3
         with:
-          fetch-depth: 0
+          # The PR merge commit and its two parents include the exact target tree.
+          fetch-depth: 2
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         timeout-minutes: 1
@@ -34,10 +35,8 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Compare with the PR base
         timeout-minutes: 2
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          pnpm exec od-harness verify --ci --base "$BASE_SHA" --advisory \
+          pnpm exec od-harness verify --ci --base "$(git rev-parse HEAD^1)" --advisory \
             --baseline-slack error --result-file "$RUNNER_TEMP/harness.json" > /dev/null
           node --input-type=module <<'JS' >> "$GITHUB_STEP_SUMMARY"
           import { readFileSync } from 'node:fs';
