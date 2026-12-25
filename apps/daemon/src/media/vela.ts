@@ -70,6 +70,21 @@ const DEFAULT_VELA_VIDEO_TOTAL_TIMEOUT_MS = 15 * 60_000;
 const VELA_MAX_INPUT_IMAGES = 5;
 const VELA_VIDEO_RATIOS = new Set(['16:9', '9:16', '1:1']);
 
+type VelaVideoFrameRatioRule = 'frame-image-adaptive' | 'frame-image-adaptive-only';
+
+// `vela media models` publishes limits but not the conditional ratio rules
+// from each video model's schema, so mirror the live catalog's rules here
+// (public media catalog schemas, 2026-12-18). Frame-ratio models require
+// `ratio: "adaptive"` when a first_frame/last_frame image is attached;
+// frame-only models additionally reject `adaptive` without a frame image.
+const VELA_VIDEO_FRAME_RATIO_RULE_BY_MODEL: Partial<Record<string, VelaVideoFrameRatioRule>> = {
+  'doubao-seedance-2-5-260628': 'frame-image-adaptive',
+  'doubao-seedance-2-5-flash-261115': 'frame-image-adaptive',
+  'doubao-seedance-2-6-261215': 'frame-image-adaptive',
+  'kling-4.5-preview': 'frame-image-adaptive-only',
+  'wan-2.7': 'frame-image-adaptive',
+};
+
 /** The installed local media runtime predates Vela's media command surface. */
 export const VELA_MEDIA_CLI_INCOMPATIBLE_CODE = 'MEDIA_CLI_INCOMPATIBLE';
 
@@ -687,6 +702,13 @@ export async function renderVelaVideo(
     );
   }
 
+  const hasFrameImage = input.imageRefs.length > 0;
+  if (modelEntry.frameInputsOnly && input.imageRefs.length > 1) {
+    throw new Error(
+      `Vela video model ${wireModel} accepts only first-frame/last-frame images, not reference images; last-frame input is not yet supported, so pass at most one image as the first frame.`,
+    );
+  }
+
   const requestedAspect = input.aspect?.trim() || undefined;
   const aspectExplicit = input.aspectExplicit ?? Boolean(requestedAspect);
   let matchedRatio: string | undefined;
@@ -696,6 +718,21 @@ export async function renderVelaVideo(
     if (!matchedRatio) {
       throw new Error(
         `Vela video model ${wireModel} does not support aspect ratio ${requestedAspect}; supported: ${allowedRatios.join(', ')}`,
+      );
+    }
+    const frameRatioRule = VELA_VIDEO_FRAME_RATIO_RULE_BY_MODEL[wireModel];
+    if (hasFrameImage && matchedRatio !== 'adaptive' && frameRatioRule) {
+      throw new Error(
+        `Vela video model ${wireModel} requires ratio adaptive when a frame image is attached; omit --aspect or pass --aspect adaptive (received ${requestedAspect})`,
+      );
+    }
+    if (
+      !hasFrameImage
+      && matchedRatio === 'adaptive'
+      && frameRatioRule === 'frame-image-adaptive-only'
+    ) {
+      throw new Error(
+        `Vela video model ${wireModel} only accepts ratio adaptive with a frame image; supported: ${allowedRatios.filter((ratio) => ratio !== 'adaptive').join(', ')}`,
       );
     }
   }
@@ -837,6 +874,7 @@ interface VelaVideoModelEntry {
   resolutions: string[] | null;
   defaultResolution: string | null;
   maxInputImages: number | null;
+  frameInputsOnly: boolean;
   hasAudio: boolean;
 }
 
@@ -987,6 +1025,7 @@ function parseVelaMediaCatalogueResponse(stdout: string): VelaMediaCatalogueSnap
         && capabilities.max_input_images >= 0
           ? capabilities.max_input_images
           : null;
+      const frameInputsOnly = capabilities?.frame_inputs_only === true;
       const hasAudio = capabilities != null && isRecord(capabilities.audio);
 
       videoEntries.push({
@@ -998,6 +1037,7 @@ function parseVelaMediaCatalogueResponse(stdout: string): VelaMediaCatalogueSnap
         resolutions: resolutionsParsed.values,
         defaultResolution: resolutionsParsed.defaultValue,
         maxInputImages,
+        frameInputsOnly,
         hasAudio,
       });
 

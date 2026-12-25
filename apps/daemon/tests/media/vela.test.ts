@@ -189,6 +189,25 @@ describe('Vela media provider', () => {
     });
   }
 
+  function klingVideoCatalogue() {
+    return JSON.stringify({
+      models: [{
+        model: 'kling-4.5-preview',
+        kind: 'video',
+        capabilities: {
+          durations: { values: [5, 10], default: 10 },
+          ratios: {
+            values: ['16:9', '9:16', '1:1', '21:9', '4:3', '3:4', 'adaptive'],
+            default: '16:9',
+          },
+          resolutions: { values: ['1080p', '480p'], default: '1080p' },
+          max_input_images: 2,
+          frame_inputs_only: true,
+        },
+      }],
+    });
+  }
+
   it('maps vela catalogue id to image gen, preserves aliasing, and injects trusted workspace env', async () => {
     process.env.OD_MEDIA_MODEL_ALIASES = JSON.stringify({
       'vela/gpt-image-2': 'tenant-image-model',
@@ -620,7 +639,19 @@ describe('Vela media provider', () => {
   it('submits and polls video with first-frame/references, progress heartbeats, and one terminal download', async () => {
     const progress: string[] = [];
     runVelaCommandMock.mockImplementation(async (args: string[]) => {
-      if (args[0] === 'media') return JSON.stringify({models:[{model:'doubao-seedance-2-0-260128',kind:'video',capabilities:{durations:[5,10]}}]});
+      if (args[0] === 'media') {
+        return JSON.stringify({
+          models: [{
+            model: 'doubao-seedance-2-6-261215',
+            kind: 'video',
+            capabilities: {
+              durations: [5, 10],
+              max_input_images: 30,
+              ratios: ['16:9', '9:16', '1:1', 'adaptive'],
+            },
+          }],
+        });
+      }
       if (args[0] === 'video' && args[1] === 'gen') {
         return JSON.stringify({ task_id: 'mt_test', status: 'queued' });
       }
@@ -639,8 +670,8 @@ describe('Vela media provider', () => {
     const result = await generateMedia({
       ...baseArgs(),
       surface: 'video',
-      model: 'vela/doubao-seedance-2-0-260128',
-      aspect: '9:16',
+      model: 'vela/doubao-seedance-2-6-261215',
+      aspect: 'adaptive',
       length: 10,
       images: refs.slice(0, 5),
       output: 'clip.mov',
@@ -656,8 +687,10 @@ describe('Vela media provider', () => {
     expect(submit).toContain('--no-wait');
     expect(submit).not.toContain('--wait');
     expect(submit).not.toContain('--output');
-    expect(valueAfter(submit, '--model')).toBe('doubao-seedance-2-0-260128');
-    expect(valueAfter(submit, '--ratio')).toBe('9:16');
+    expect(valueAfter(submit, '--model')).toBe('doubao-seedance-2-6-261215');
+    // A frame image forces the live schema's adaptive ratio; other explicit
+    // ratios are rejected before spawn.
+    expect(valueAfter(submit, '--ratio')).toBe('adaptive');
     expect(valueAfter(submit, '--duration')).toBe('10');
     const firstFrame = valueAfter(submit, '--first-frame');
     const referencePaths = allValuesAfter(submit, '--ref');
@@ -680,6 +713,133 @@ describe('Vela media provider', () => {
     expect(progress.some((line) => line.includes('status running'))).toBe(true);
     expect(progress.some((line) => line.includes('status succeeded'))).toBe(true);
     await expect(stat(tempOutputDirs.at(-1)!)).rejects.toThrow();
+  });
+
+  it.each([
+    ['doubao-seedance-2-5-260628', 1, false],
+    ['doubao-seedance-2-5-flash-261115', 1, false],
+    ['doubao-seedance-2-6-261215', 30, false],
+    ['kling-4.5-preview', 2, true],
+    ['wan-2.7', 1, false],
+  ] as const)(
+    'rejects a non-adaptive explicit ratio with a frame image on %s',
+    async (model, maxInputImages, frameInputsOnly) => {
+      runVelaCommandMock.mockResolvedValue(JSON.stringify({
+        models: [{
+          model,
+          kind: 'video',
+          capabilities: {
+            durations: { values: [5, 10], default: 5 },
+            ratios: { values: ['16:9', '9:16', '1:1', 'adaptive'], default: '16:9' },
+            max_input_images: maxInputImages,
+            ...(frameInputsOnly ? { frame_inputs_only: true } : {}),
+          },
+        }],
+      }));
+
+      await expect(generateMedia({
+        ...baseArgs(),
+        surface: 'video',
+        model: `vela/${model}`,
+        aspect: '16:9',
+        length: 5,
+        images: refs.slice(0, 1),
+        output: 'frame-ratio.mp4',
+      })).rejects.toThrow(/requires ratio adaptive when a frame image is attached/);
+      expect(runVelaCommandMock.mock.calls.some(([args]) => args[0] === 'video')).toBe(false);
+    },
+  );
+
+  it('keeps an explicit ratio with a frame image when the model schema does not force adaptive', async () => {
+    runVelaCommandMock.mockImplementation(async (args: string[]) => {
+      if (args[0] === 'media') {
+        return JSON.stringify({
+          models: [{
+            model: 'happywan',
+            kind: 'video',
+            capabilities: {
+              durations: { values: [5], default: 5 },
+              ratios: { values: ['adaptive', '16:9', '9:16'], default: 'adaptive' },
+              max_input_images: 50,
+            },
+          }],
+        });
+      }
+      if (args[0] === 'video' && args[1] === 'gen') {
+        return JSON.stringify({ task_id: 'mt_happy', status: 'queued' });
+      }
+      const output = valueAfter(args, '--output');
+      tempOutputDirs.push(path.dirname(output));
+      await writeFile(output, VIDEO_BYTES);
+      return JSON.stringify({ task_id: 'mt_happy', status: 'succeeded' });
+    });
+
+    await generateMedia({
+      ...baseArgs(),
+      surface: 'video',
+      model: 'vela/happywan',
+      aspect: '16:9',
+      length: 5,
+      images: refs.slice(0, 1),
+      output: 'happywan.mp4',
+    });
+
+    const submit = runVelaCommandMock.mock.calls.find(([args]) => args[0] === 'video' && args[1] === 'gen')![0] as string[];
+    expect(valueAfter(submit, '--ratio')).toBe('16:9');
+    expect(allValuesAfter(submit, '--first-frame')).toHaveLength(1);
+  });
+
+  it('refuses a second image on frame-only models instead of sending it as --ref', async () => {
+    runVelaCommandMock.mockResolvedValue(klingVideoCatalogue());
+
+    await expect(generateMedia({
+      ...baseArgs(),
+      surface: 'video',
+      model: 'vela/kling-4.5-preview',
+      images: refs.slice(0, 2),
+      output: 'kling-two.mp4',
+    })).rejects.toThrow(/accepts only first-frame\/last-frame images/);
+    expect(runVelaCommandMock.mock.calls.some(([args]) => args[0] === 'video')).toBe(false);
+  });
+
+  it('sends one frame-only model image as --first-frame without --ref or --ratio', async () => {
+    runVelaCommandMock.mockImplementation(async (args: string[]) => {
+      if (args[0] === 'media') return klingVideoCatalogue();
+      if (args[0] === 'video' && args[1] === 'gen') {
+        return JSON.stringify({ task_id: 'mt_kling', status: 'queued' });
+      }
+      const output = valueAfter(args, '--output');
+      tempOutputDirs.push(path.dirname(output));
+      await writeFile(output, VIDEO_BYTES);
+      return JSON.stringify({ task_id: 'mt_kling', status: 'succeeded' });
+    });
+
+    await generateMedia({
+      ...baseArgs(),
+      surface: 'video',
+      model: 'vela/kling-4.5-preview',
+      images: refs.slice(0, 1),
+      output: 'kling-one.mp4',
+    });
+
+    const submit = runVelaCommandMock.mock.calls.find(([args]) => args[0] === 'video' && args[1] === 'gen')![0] as string[];
+    expect(allValuesAfter(submit, '--first-frame')).toHaveLength(1);
+    expect(allValuesAfter(submit, '--ref')).toHaveLength(0);
+    expect(submit).not.toContain('--ratio');
+  });
+
+  it('rejects ratio adaptive without a frame image on a frame-only model', async () => {
+    runVelaCommandMock.mockResolvedValue(klingVideoCatalogue());
+
+    await expect(generateMedia({
+      ...baseArgs(),
+      surface: 'video',
+      model: 'vela/kling-4.5-preview',
+      aspect: 'adaptive',
+      length: 5,
+      output: 'kling-adaptive.mp4',
+    })).rejects.toThrow(/only accepts ratio adaptive with a frame image/);
+    expect(runVelaCommandMock.mock.calls.some(([args]) => args[0] === 'video')).toBe(false);
   });
 
   it('preserves a failed video status and provider error', async () => {
