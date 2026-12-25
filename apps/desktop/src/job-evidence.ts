@@ -1,5 +1,8 @@
 import type { WebContents } from "electron";
-import { mediaOutcome } from "@open-design/desktop-adapters";
+import { mediaObservation } from "@open-design/desktop-adapters";
+import {
+  earlyJobResponseMs, recentJobResponses, reduceJobProof, type JobProof, type JobResponseRef,
+} from "@open-design/desktop-core";
 import type { JobReport } from "@open-design/bridge-contract";
 import { jobObject, parseJobObject } from "./job-json.js";
 import type { ResponseEvidence } from "./job-reports.js";
@@ -59,9 +62,18 @@ export function observeJobs(view: WebContents, url: string, partition: string,
   rechecking?: () => Promise<void> | undefined): JobEvidence {
   const client = view.debugger;
   const api = new URL("motion-api/phase1/call", studioBase(url)).href;
-  const tracked = new Map<string, { state: string; at: number } | undefined>();
-  const requests = new Map<string, "document" | "query" | "result" | "held">();
-  const pending = new Map<string, () => void>();
+  interface Slot {
+    proof?: JobProof;
+    reading: number;
+    settle?: () => void;
+  }
+  const tracked = new Map<string, Slot>();
+  const requests = new Map<string, { kind: "document" | "query" | "result"; order: number }>();
+  let order = 0;
+  let recent: readonly JobResponseRef[] = [];
+  let expiry: NodeJS.Timeout | undefined;
+  let waiting: Promise<void> | undefined;
+  const inspected = new WeakMap<JobResponseRef, Set<string>>();
   let page: { frameId: string; loaderId: string; id: string; headers: [string, string][] } | undefined;
   let committed = false, closed = false, observing = false;
   async function check() {
@@ -87,29 +99,66 @@ export function observeJobs(view: WebContents, url: string, partition: string,
   }
   function verify() { void check().catch(revoke); }
   let epoch = 0;
-  async function read(requestId: string) {
-    const ticket = epoch;
-    // The first status can arrive while QUEUED is waiting for auth/me. Hold
-    // only its request ID inside the existing limit until the port can track it.
+  // Keep Chromium request IDs only. No response body is fetched before an
+  // authorized active report, or retained for another registration.
+  function prune() {
+    clearTimeout(expiry);
+    const now = performance.now();
+    recent = recentJobResponses(recent, now);
+    if (recent[0]) expiry = setTimeout(prune, Math.ceil(recent[0].at + earlyJobResponseMs - now));
+  }
+  async function read(ref: JobResponseRef, targets: [string, Slot][]) {
+    try {
+      // A body evicted by Chromium supplies no confirmation.
+      const response = await client.sendCommand("Network.getResponseBody", { requestId: ref.requestId }).catch(() => null);
+      if (!response) return;
+      const { body, base64Encoded } = response;
+      if (closed || base64Encoded || typeof body !== "string" || body.length > 1_048_576) return;
+      const payload = parseJobObject(body);
+      if (!payload) return;
+      for (const [id, slot] of targets) {
+        if (tracked.get(id) !== slot) continue;
+        const observation = mediaObservation(payload, id);
+        if (observation) slot.proof = reduceJobProof(slot.proof, ref, observation);
+      }
+    } finally {
+      for (const [, slot] of targets) {
+        if (--slot.reading === 0 && slot.proof?.state) slot.settle?.();
+      }
+    }
+  }
+  function collect() {
+    if (closed || !tracked.size || !recent.length) return;
     const handoff = rechecking?.();
     if (handoff) {
-      requests.set(requestId, "held");
-      await handoff;
-      await Promise.resolve(); // Let reports awaiting the same check register first.
-      if (closed || epoch !== ticket || requests.get(requestId) !== "held") return;
-      requests.delete(requestId);
+      if (waiting === handoff) return;
+      waiting = handoff;
+      void handoff.then(() => {
+        if (waiting !== handoff) return;
+        waiting = undefined;
+        collect();
+      }, revoke);
+      return;
     }
-    if (!tracked.size || rechecking?.()) return;
-    const { body, base64Encoded } = await client.sendCommand("Network.getResponseBody", { requestId });
-    if (closed || epoch !== ticket || base64Encoded || typeof body !== "string" || body.length > 1_048_576) return;
-    const payload = parseJobObject(body);
-    if (!payload) return;
-    for (const id of tracked.keys()) {
-      const state = mediaOutcome(payload, id);
-      if (state === undefined) continue;
-      tracked.set(id, state === null ? undefined : { state, at: performance.now() });
-      if (state !== null) pending.get(id)?.();
+    prune();
+    for (const ref of recent) {
+      const seen = inspected.get(ref)!;
+      const targets = [...tracked].filter(([id]) => !seen.has(id));
+      if (!targets.length) continue;
+      for (const [id, slot] of targets) {
+        seen.add(id);
+        slot.reading++;
+      }
+      void read(ref, targets).catch(revoke);
     }
+  }
+  function discard() {
+    clearTimeout(expiry);
+    waiting = undefined;
+    recent = [];
+    requests.clear();
+    for (const slot of tracked.values()) slot.settle?.();
+    tracked.clear();
   }
   function event(_: Electron.Event, name: string, data: Traffic, child: string) {
     if (closed || child || !name.startsWith("Network.")) return;
@@ -118,35 +167,38 @@ export function observeJobs(view: WebContents, url: string, partition: string,
       requests.delete(id);
       if (data.redirectResponse || requests.size >= 32) return;
       if (!committed && data.type === "Document" && data.request?.method === "GET" && data.request.url === url)
-        requests.set(id, "document");
-      if (committed && (tracked.size || rechecking?.()) && page?.frameId === data.frameId && page.loaderId === data.loaderId &&
-          data.type === "Fetch" && statusRequest(data.request, api)) requests.set(id, "query");
+        requests.set(id, { kind: "document", order: 0 });
+      if (committed && observing && page?.frameId === data.frameId && page.loaderId === data.loaderId &&
+          data.type === "Fetch" && statusRequest(data.request, api)) requests.set(id, { kind: "query", order: ++order });
       return;
     }
-    const kind = requests.get(id);
+    const request = requests.get(id);
     if (name === "Network.responseReceived" && r && committed && page?.frameId === data.frameId &&
         page.loaderId === data.loaderId && r.url === api && [401, 403].includes(r.status)) return revoke();
-    if (!kind) return;
+    if (!request) return;
     if (name === "Network.loadingFinished" || name === "Network.loadingFailed" ||
         name === "Network.requestServedFromCache") {
       requests.delete(id);
-      if (kind === "result" && name === "Network.loadingFinished") void read(id).catch(() => {
-        // Missing or evicted response bodies cannot confirm completion.
-        for (const settle of pending.values()) settle();
-      });
+      if (request.kind === "result" && name === "Network.loadingFinished") {
+        const ref = { requestId: id, order: request.order, at: performance.now() };
+        inspected.set(ref, new Set());
+        recent = [...recent, ref];
+        prune();
+        collect();
+      }
       return;
     }
     if (name !== "Network.responseReceived" || !r) return;
     requests.delete(id);
     if (!networkReply(r)) return;
-    if (kind === "document" && data.type === "Document" && r.url === url && r.mimeType === "text/html" &&
+    if (request.kind === "document" && data.type === "Document" && r.url === url && r.mimeType === "text/html" &&
         data.loaderId === id && !committed) {
       page = { id, loaderId: data.loaderId, frameId: data.frameId, headers: Object.entries(r.headers)
         .filter(([key]) => /^(content-type|x-od-desktop-privilege)$/i.test(key)) };
       verify();
     }
-    if (kind === "query" && data.type === "Fetch" && page?.frameId === data.frameId &&
-        page.loaderId === data.loaderId && r.url === api && r.mimeType === "application/json") requests.set(id, "result");
+    if (request.kind === "query" && data.type === "Fetch" && page?.frameId === data.frameId &&
+        page.loaderId === data.loaderId && r.url === api && r.mimeType === "application/json") requests.set(id, { kind: "result", order: request.order });
   }
 
   client.attach();
@@ -176,35 +228,36 @@ export function observeJobs(view: WebContents, url: string, partition: string,
     reset() {
       epoch++;
       observing = false;
-      if (committed) {
-        requests.clear();
-        if (!view.isDestroyed() && client.isAttached()) void client.sendCommand("Network.disable").catch(revoke);
-      }
-      for (const settle of pending.values()) settle();
-      pending.clear();
-      tracked.clear();
+      discard();
+      if (committed && !view.isDestroyed() && client.isAttached()) void client.sendCommand("Network.disable").catch(revoke);
     },
     track(id) {
-      if (!tracked.has(id)) tracked.set(id, undefined);
+      if (closed || tracked.has(id)) return;
+      tracked.set(id, { reading: 0 });
+      collect();
     },
-    forget(id) { tracked.delete(id); },
+    forget(id) {
+      tracked.get(id)?.settle?.();
+      tracked.delete(id);
+    },
     async confirm(input) {
-      if (closed || !tracked.has(input.jobId)) return false;
-      // The page can receive its JSON before loadingFinished / getResponseBody.
-      if (!tracked.get(input.jobId)) await new Promise<void>(resolve => {
+      const slot = tracked.get(input.jobId);
+      if (closed || !slot || slot.settle) return false;
+      // The page may receive JSON before loadingFinished. Wait for outstanding
+      // reads so an older body cannot win merely by resolving first.
+      if (!slot.proof?.state || slot.reading) await new Promise<void>(resolve => {
         const timeout = setTimeout(resolve, 1000);
-        pending.set(input.jobId, () => { clearTimeout(timeout); resolve(); });
+        slot.settle = () => { clearTimeout(timeout); resolve(); };
       });
-      pending.delete(input.jobId);
-      const outcome = tracked.get(input.jobId);
+      if (closed || tracked.get(input.jobId) !== slot) return false;
       tracked.delete(input.jobId);
-      return !closed && outcome?.state === input.state && performance.now() - outcome.at < 30_000;
+      const proof = slot.proof;
+      return slot.reading === 0 && proof?.state === input.state && performance.now() - proof.at < 30_000;
     },
     close() {
       closed = true;
       clearTimeout(deadline);
-      for (const settle of pending.values()) settle();
-      tracked.clear();
+      discard();
       view.off("did-navigate", verify);
       client.off("detach", revoke);
       client.off("message", event);
