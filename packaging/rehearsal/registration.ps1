@@ -132,52 +132,65 @@ function Set-BetaActivation([bool]$remove) {
     $paths = @($base, "$base\shell", "$base\shell\open", "$base\shell\open\command")
     $command = '"' + $exe + '" -- "%1"'
     $owner = "$id|$exe"
-    $created = @()
+    $active = $false
     try {
         $record = Get-ItemProperty -LiteralPath $key -ErrorAction Stop
         if ($record.InstallLocation -ine $root -or $record.DisplayVersion -cne $identity.version -or
             $record.Inventory -ine (Get-Digest $receipt)) { return }
         if (!$remove) {
-            foreach ($location in @($choice, $base, "Registry::HKEY_CLASSES_ROOT\$scheme", "HKLM:\Software\Classes\$scheme")) {
+            foreach ($location in @($choice, "HKLM:\Software\Classes\$scheme")) {
                 if (Test-Path -LiteralPath $location -ErrorAction Stop) { return }
             }
-            # Create exclusively. Never force an existing value or key.
-            foreach ($path in $paths) {
-                New-Item -Path $path -ErrorAction Stop | Out-Null
-                $created += $path
-            }
-            New-ItemProperty -LiteralPath $base -Name 'OpenDesignOwner' -Value $owner -PropertyType String -ErrorAction Stop | Out-Null
-            New-ItemProperty -LiteralPath $paths[3] -Name '(default)' -Value $command -PropertyType String -ErrorAction Stop | Out-Null
-            New-ItemProperty -LiteralPath $base -Name 'URL Protocol' -Value '' -PropertyType String -ErrorAction Stop | Out-Null
-            return
+            if (!(Test-Path -LiteralPath $base) -and (Test-Path -LiteralPath "Registry::HKEY_CLASSES_ROOT\$scheme")) { return }
         }
-        if (!(Test-Path -LiteralPath $base)) { return }
-        $created = $paths
+        # Setup runs Windows PowerShell 5.1. Enlist the registry provider in a
+        # single OS transaction so process termination also rolls back writes.
+        Start-Transaction -Independent -ErrorAction Stop
+        $active = $true
+        $tx = @{ UseTransaction = $true; ErrorAction = 'Stop' }
+        $value = $null
+        $marker = $null
+        if (Test-Path -LiteralPath $base @tx) {
+            $parent = Get-Item -LiteralPath $base @tx
+            if ($parent.GetValue('OpenDesignOwner') -cne $owner) { return }
+            $marker = $parent.GetValue('URL Protocol')
+            if (Test-Path -LiteralPath $paths[3] @tx) {
+                $value = (Get-Item -LiteralPath $paths[3] @tx).GetValue('')
+            }
+            # beta.3 could stop between writes. Never replace a changed value.
+            if (($null -ne $value -and $value -cne $command) -or
+                ($null -ne $marker -and $marker -cne '')) { return }
+        } elseif ($remove) { return }
+        else {
+            New-Item -Path $base @tx | Out-Null
+            New-ItemProperty -LiteralPath $base -Name 'OpenDesignOwner' -Value $owner -PropertyType String @tx | Out-Null
+        }
+        if (!$remove) {
+            foreach ($path in $paths[1..3]) {
+                if (!(Test-Path -LiteralPath $path @tx)) { New-Item -Path $path @tx | Out-Null }
+            }
+            if ($null -eq $value) {
+                New-ItemProperty -LiteralPath $paths[3] -Name '(default)' -Value $command -PropertyType String @tx | Out-Null
+            }
+            if ($null -eq $marker) {
+                New-ItemProperty -LiteralPath $base -Name 'URL Protocol' -Value '' -PropertyType String @tx | Out-Null
+            }
+        } else {
+            if ($null -ne $marker) { Remove-ItemProperty -LiteralPath $base -Name 'URL Protocol' @tx }
+            if ($null -ne $value) { Remove-ItemProperty -LiteralPath $paths[3] -Name '(default)' @tx }
+            Remove-ItemProperty -LiteralPath $base -Name 'OpenDesignOwner' @tx
+            for ($i = 3; $i -ge 0; $i--) {
+                if (!(Test-Path -LiteralPath $paths[$i] @tx)) { continue }
+                $item = Get-Item -LiteralPath $paths[$i] @tx
+                if ($item.ValueCount -or $item.SubKeyCount) { break }
+                Remove-Item -LiteralPath $paths[$i] @tx
+            }
+        }
+        Complete-Transaction -ErrorAction Stop
+        $active = $false
     } catch {
-        # A foreign association or an unavailable registry must not fail Setup.
-        if (!$created.Count) { return }
+        # Activation is optional. Do not fall back to unprotected writes.
+    } finally {
+        if ($active) { Undo-Transaction -ErrorAction SilentlyContinue }
     }
-    try {
-        $parent = Get-Item -LiteralPath $base -ErrorAction Stop
-        $owns = $parent.GetValue('OpenDesignOwner') -ceq $owner
-        if ($remove -and !$owns) { return }
-        if ($created.Count -eq 4) {
-            $leaf = Get-Item -LiteralPath $paths[3] -ErrorAction Stop
-            $value = $leaf.GetValue('')
-            if ($remove -and ($value -cne $command -or $parent.GetValue('URL Protocol') -cne '')) { return }
-            if ($null -ne $value -and $value -cne $command) { return }
-            if ($owns -and $parent.GetValue('URL Protocol') -ceq '') {
-                Remove-ItemProperty -LiteralPath $base -Name 'URL Protocol' -ErrorAction Stop
-            }
-            if ($owns -and $value -ceq $command) {
-                Remove-ItemProperty -LiteralPath $paths[3] -Name '(default)' -ErrorAction Stop
-            }
-        }
-        if ($owns) { Remove-ItemProperty -LiteralPath $base -Name 'OpenDesignOwner' -ErrorAction Stop }
-        for ($i = $created.Count - 1; $i -ge 0; $i--) {
-            $item = Get-Item -LiteralPath $created[$i] -ErrorAction Stop
-            if ($item.ValueCount -or $item.SubKeyCount) { break }
-            Remove-Item -LiteralPath $created[$i] -ErrorAction Stop
-        }
-    } catch { return }
 }

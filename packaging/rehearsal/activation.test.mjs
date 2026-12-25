@@ -64,6 +64,12 @@ test('per-user activation skips existing handlers and rolls back only owned valu
     $db = @{}
     $protocol = 'HKCU:\\Software\\Classes\\opendesign-next'
     $leafPath = "$protocol\\shell\\open\\command"
+    function Start-Transaction {
+        $script:snapshot = @{}
+        foreach ($k in $db.Keys) { $script:snapshot[$k] = $db[$k].Clone() }
+    }
+    function Undo-Transaction { $script:db = $script:snapshot }
+    function Complete-Transaction {}
     function Get-ItemProperty { $recordData }
     function Get-Digest { 'digest' }
     function Test-Path($LiteralPath) { $db.ContainsKey($LiteralPath) -or $LiteralPath -like $collision }
@@ -121,9 +127,60 @@ test('per-user activation skips existing handlers and rolls back only owned valu
     Set-BetaActivation $true
     if ($db.Count) { throw 'Owned registration remains' }
     Set-BetaActivation $false
+    # beta.3 died after the command write, before enabling the scheme.
+    $db[$protocol].Remove('URL Protocol')
+    $identity.version = $recordData.DisplayVersion = '1.0.0-beta.4'
+    Set-BetaActivation $false
+    if (!$db[$protocol].ContainsKey('URL Protocol')) { throw 'Incomplete beta.3 upgrade' }
+    $db[$protocol].Remove('URL Protocol')
+    $db[$leafPath].Remove('')
+    Set-BetaActivation $true
+    if ($db.Count) { throw 'Partial uninstall not resumed' }
+    Set-BetaActivation $false
     $db[$protocol]['extra'] = 'preserve'
     Set-BetaActivation $true
     if ($db.Count -ne 1 -or $db[$protocol]['extra'] -ne 'preserve') { throw 'Lost foreign value' }
   `], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
+});
+
+// Only the disposable Windows job touches a real HKCU hive. Kill the process
+// after every write has run, immediately before the transaction commits.
+test('Windows PowerShell rolls back killed protocol installation and removal', {
+  skip: process.platform !== 'win32' || process.env.RUNNER_ENVIRONMENT !== 'github-hosted',
+}, () => {
+  const source = readFileSync(new URL('registration.ps1', import.meta.url), 'utf8');
+  const scheme = 'od-test-' + crypto.randomUUID();
+  const activation = source.slice(source.indexOf('function Set-BetaActivation')).replace("'opendesign-next'", "'" + scheme + "'");
+  function run(command, killed = false) {
+    const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `
+      $ErrorActionPreference = 'Stop'
+      $id = 'io.open-design.desktop.next.test'
+      $name = 'OpenDesign Next Test'
+      $root = $env:RUNNER_TEMP
+      $exe = Join-Path $root 'fixture.exe'
+      $identity = @{version='1.0.0-beta.4';fixture=$false}
+      $key = 'HKCU:\\Software\\Classes\\${scheme}'
+      function Get-ItemProperty { @{InstallLocation=$root; DisplayVersion=$identity.version; Inventory='digest'} }
+      function Get-Digest { 'digest' }
+      ${activation}
+      ${killed ? `function Complete-Transaction {
+          [Console]::WriteLine('before commit')
+          [Diagnostics.Process]::GetCurrentProcess().Kill()
+      }` : ''}
+      ${command}
+    `], { encoding: 'utf8', timeout: 30000 });
+    if (killed) {
+      assert.match(result.stdout, /before commit/, result.stderr);
+      assert.notEqual(result.status, 0);
+    } else assert.equal(result.status, 0, result.stderr);
+  }
+  const absent = "if (Test-Path $key) { throw 'Unexpected protocol' }";
+  const present = `if ((Get-Item "$key\\shell\\open\\command").GetValue('') -cne ('"' + $exe + '" -- "%1"') -or
+    (Get-Item $key).GetValue('URL Protocol') -cne '') { throw 'Incomplete protocol' }`;
+  run(absent);
+  run('Set-BetaActivation $false', true);
+  run(absent + '\nSet-BetaActivation $false\n' + present);
+  run('Set-BetaActivation $true', true);
+  run(present + '\nSet-BetaActivation $true\n' + absent);
 });
