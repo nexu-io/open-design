@@ -258,6 +258,16 @@ function Set-BetaActivation([bool]$remove) {
     } catch {
         # Activation is optional. Do not fall back to unprotected writes.
     } finally {
-        if ($active) { Undo-Transaction -ErrorAction SilentlyContinue }
+        # A provider error can abort the transaction before control gets
+        # here. Undo-Transaction then throws even with SilentlyContinue.
+        if ($active) {
+            try {
+                if ((Get-Transaction -ErrorAction Stop).Status -eq 'Active') {
+                    Undo-Transaction -ErrorAction Stop
+                }
+            } catch [System.Transactions.TransactionAbortedException] {
+                # The transaction can also abort after the status check.
+            }
+        }
     }
 }

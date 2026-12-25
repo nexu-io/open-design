@@ -68,6 +68,7 @@ test('per-user activation skips existing handlers and rolls back only owned valu
         $script:snapshot = @{}
         foreach ($k in $db.Keys) { $script:snapshot[$k] = $db[$k].Clone() }
     }
+    function Get-Transaction { @{Status='Active'} }
     function Undo-Transaction { $script:db = $script:snapshot }
     function Complete-Transaction {}
     function Get-ItemProperty { $recordData }
@@ -168,7 +169,13 @@ test('Windows PowerShell rolls back killed protocol installation and removal', {
           [Console]::WriteLine('before commit')
           [Diagnostics.Process]::GetCurrentProcess().Kill()
       }` : ''}
-      ${command}
+      try { ${command} } finally {
+        # Surface provider failures hidden by optional activation. Never print registry data.
+        foreach ($failure in $Error) {
+          [Console]::Error.WriteLine(('line {0}: {1} ({2})' -f $failure.InvocationInfo.ScriptLineNumber,
+            $failure.Exception.GetType().Name, $(if ($failure.Exception.InnerException) { $failure.Exception.InnerException.GetType().Name })))
+        }
+      }
     `], { encoding: 'utf8', timeout: 30000 });
     if (killed) {
       assert.match(result.stdout, /before commit/, result.stderr);
