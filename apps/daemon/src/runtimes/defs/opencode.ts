@@ -166,6 +166,11 @@ export const opencodeAgentDef = {
       return args;
     },
     promptViaStdin: true,
+    // `opencode run --format json` reports a text or tool part only once it is
+    // complete, so reasoning followed by one large file write can stay silent
+    // past the 10-minute global default while the model is still working. 30
+    // minutes leaves room for that and still bounds a real hang.
+    inactivityTimeoutMs: 30 * 60 * 1000,
     // OpenCode's CLI carries its own session across spawns: on a follow-up turn
     // the daemon resumes the captured session id (`-s <id>`) instead of
     // re-flattening the transcript. Capture-style — the resume handle is the
