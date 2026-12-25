@@ -50,7 +50,8 @@ test('Setup restores a launchable previous app and draft with missing or retarge
     function Add-BetaLink($path) { [IO.File]::WriteAllText($path, 'owned') }
     function Test-BetaLink($path) { return [IO.File]::ReadAllText($path) -eq 'owned' }
     function Confirm-Publisher {}
-    function Confirm-Stopped {}
+    function Add-MissingPublisher {}
+    function Get-Process { if ($busy) { return @{ Path = $exe } } }
     function Get-DirectoryId($dir) { return [IO.File]::ReadAllText((Join-Path $dir 'app')) }
     function Confirm-Tree($dir, $version, $hash) {
         Confirm-Files $dir $hash
@@ -122,10 +123,19 @@ test('Setup restores a launchable previous app and draft with missing or retarge
         & node (Join-Path $root probe.mjs) $data read
         if ($LASTEXITCODE) { throw 'Restored app or draft unavailable' }
     }
-    try { Get-UpgradeBase; throw 'Reinstall accepted' }
-    catch { if ($_.Exception.Message -ne 'Expected a higher version') { throw } }
+    function Expect-Stop($why) {
+        try { Get-UpgradeBase; throw 'Reinstall accepted' }
+        catch { if ($_.Exception.Message -cne $why) { throw } }
+    }
+    Expect-Stop 'Already installed'
+    $identity.version = $old
+    Expect-Stop 'Newer version installed'
+    $busy = $true
+    Expect-Stop 'Application running'
+    $busy = $false
+    $identity.version = $new
     [IO.File]::WriteAllText((Join-Path $root 'next-test-files.json'), '{}')
-    try { Confirm-Files $root $record.Inventory; throw 'ZIP accepted' }
+    try { Get-UpgradeBase; throw 'ZIP accepted' }
     catch { if ($_.Exception.Message -ne 'File mismatch') { throw } }
   `);
   const result = spawnSync('pwsh', ['-NoProfile', '-File', join(root, 'check.ps1')], { cwd: root, encoding: 'utf8' });

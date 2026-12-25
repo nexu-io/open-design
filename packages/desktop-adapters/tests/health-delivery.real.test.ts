@@ -60,8 +60,8 @@ it("delivers one repeated fault and at most 15 errors and 40 results through the
   async function start(version, status = "on") {
     const reports = startReports({ root, product, version, arch: "arm64", packaged: true, platform: "darwin",
       translated: false, testBuild: false, online: () => true }, destination);
-    await t.waitFor(() => assert.equal(reports.status, status),
-      { timeout: 10000, interval: 5 });
+    await t.waitFor(() => assert.notEqual(reports.status, "loading"), { timeout: 10000, interval: 5 });
+    assert.equal(reports.status, status);
     return reports;
   }
   async function idle() {

@@ -365,3 +365,20 @@ for (const launched of [false, true]) {
     assert.ok(queue.every(p => p.session.sid === sid));
   });
 }
+
+it("keeps an uncontended journal writable after a scheduling pause but rejects a held lock", t => {
+  const { start, read, root } = fixture(t);
+  start()("allow", 1);
+  // Simulate descheduling between lock clock samples without delaying the test.
+  let elapsed = 0;
+  const clock = t.mock.method(performance, "now", () => elapsed += 210);
+  const run = start();
+  assert.equal(run("open", 2), "on");
+  run("gpu.oom", 3);
+  assert.equal(run("next", 4).send.kind, "gpu.oom");
+  clock.mock.restore();
+  using lock = new DatabaseSync(join(root, ".health.json.od-lock.sqlite"));
+  lock.exec("BEGIN EXCLUSIVE");
+  assert.throws(() => run("renderer.oom", 5), /Storage lock busy/);
+  assert.deepEqual(read().queue.map(p => p.kind), ["gpu.oom"]);
+});
