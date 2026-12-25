@@ -98,6 +98,10 @@ import {
 import { prepareHyperFramesAudio, hyperFramesAudioEncodingArgs, type HyperFramesAudioTrack } from './hyperframes-audio.js';
 import { renderVelaImage, renderVelaVideo } from './vela.js';
 import {
+  isManagedCloudMediaProviderDisabled,
+  ManagedCloudDisabledError,
+} from '../integrations/managed-cloud-policy.js';
+import {
   ensureProject,
   kindFor,
   mimeFor,
@@ -472,6 +476,12 @@ export async function generateMedia(args: {
         `or pass a full fal-ai/* path (e.g. fal-ai/flux/dev) for any Fal model.`,
       );
     }
+  }
+  // Operator opt-out (#9729): a managed media provider receives the prompt and
+  // the reference images. Refuse before touching the project directory or
+  // sending anything.
+  if (isManagedCloudMediaProviderDisabled(def.provider)) {
+    throw new ManagedCloudDisabledError('agents');
   }
   // Reject cross-surface combinations for catalogued models.
   const resolvedAudioKind =

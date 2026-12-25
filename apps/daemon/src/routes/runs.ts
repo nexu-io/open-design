@@ -4,6 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  isManagedCloudAgentDisabled,
+  managedCloudDisabledMessage,
+} from '../integrations/managed-cloud-policy.js';
+import {
   defaultScenarioPluginIdForProjectMetadata,
   InstalledPluginRecordSchema,
   RUN_RESULT_PACKAGE_SCHEMA,
@@ -1537,6 +1541,16 @@ export function registerRunRoutes(app: Express, ctx: RegisterRunRoutesDeps) {
       } catch (err) {
         console.warn('[runs] agent id fallback failed', err);
       }
+    }
+    // Operator opt-out (#9729): answer before any workspace, project or run
+    // state is created, so a disabled managed agent leaves nothing behind.
+    if (isManagedCloudAgentDisabled(effectiveAgentId)) {
+      return sendApiError(
+        res,
+        403,
+        'MANAGED_CLOUD_DISABLED',
+        managedCloudDisabledMessage('agents'),
+      );
     }
     let preparedWorkspaceScope: RunWorkspaceScope | null = null;
     if (typeof requestBody.projectId === 'string' && requestBody.projectId) {

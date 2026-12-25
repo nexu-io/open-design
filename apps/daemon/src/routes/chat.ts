@@ -37,6 +37,10 @@ import { proxyDispatcherRequestInit, validateUserProviderBaseUrl } from '../conn
 import { isKnownReasoningEffort, resolveModelForServiceTier } from '../runtimes/models.js';
 import { googleStreamGenerateContentUrl } from '../integrations/google-models.js';
 import { createRoleMarkerGuard } from '../role-marker-guard.js';
+import {
+  isManagedCloudAgentDisabled,
+  managedCloudDisabledMessage,
+} from '../integrations/managed-cloud-policy.js';
 import { authorizeReasoningEgress, sendReasoningEgressDenial } from '../reasoning-egress.js';
 import type { AuthorizeProjectRequest } from '../collab/project-request-authority.js';
 
@@ -345,6 +349,11 @@ export function registerChatRoutes(app: Express, ctx: RegisterChatRoutesDeps) {
       if (body.mode === 'agent') {
         if (typeof body.agentId !== 'string' || !body.agentId.trim()) {
           return sendApiError(res, 400, 'BAD_REQUEST', 'agentId is required');
+        }
+        // Operator opt-out (#9729): a connection test launches the agent CLI,
+        // which for a managed agent means contacting the managed service.
+        if (isManagedCloudAgentDisabled(body.agentId)) {
+          return sendApiError(res, 403, 'MANAGED_CLOUD_DISABLED', managedCloudDisabledMessage('agents'));
         }
         try {
           const def = getAgentDef(body.agentId);
