@@ -164,9 +164,10 @@ it("cancels an in-flight upload immediately and ignores a late reply after a fre
   assert.ok(calls[2].signal.aborted);
   reports.pause(false);
   await t.waitFor(() => assert.equal(calls.length, 4));
-  reports.finish(true);
+  const finished = reports.finish(true);
   assert.ok(calls[3].signal.aborted);
-  await t.waitFor(() => assert.deepEqual(read().queue.map(p => p.kind), ["gpu.oom"]));
+  assert.ok(await finished);
+  assert.deepEqual(read().queue.map(p => p.kind), ["gpu.oom"]);
 });
 
 it("cannot revive a revoked grant from stale in-memory state", t => {
