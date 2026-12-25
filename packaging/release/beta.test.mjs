@@ -329,8 +329,8 @@ test('transient GET failures restart the whole query and discard partial pages',
   for (const fault of ['page', 'network', '429']) {
     const f = fixture(t);
     f.run('draft', '', false, fault);
-    const calls = f.read('calls').trim().split('\n');
-    assert.equal(calls.filter(line => line === calls[fault === 'page' ? calls.length - 2 : 0]).length, 2);
+    const query = fault === 'page' ? /^GET releases\?/gm : /^GET environments\/next-beta-publish-signing$/gm;
+    assert.equal(f.read('calls').match(query)?.length, 2);
     assert.equal(f.state().draft, true);
   }
 });
@@ -342,6 +342,15 @@ test('GET retries stop after three attempts and permanent errors fail immediatel
     assert.equal(f.read('calls').trim().split('\n').length, count);
     assert.equal(error.trim(), 'GET environments failed' + (fault === 'api' ? '' : ' (HTTP ' + fault + ')'));
   }
+});
+
+test('a failed asset upload never repeats the POST or prints the upload URL', t => {
+  const f = fixture(t, { version, platforms: ['windows'] });
+  f.run('draft');
+  f.env.DRAFT_ID = '88';
+  f.put('out/rehearsal/installer/OpenDesign-Setup.exe', 'win32-x64');
+  assert.equal(f.run('upload', 'win32-x64', true, 'post').trim(), 'POST release assets failed (HTTP 502)');
+  assert.equal(f.read('calls').match(/POST releases\/88\/assets/g).length, 1);
 });
 
 test('POST and PATCH fail once on 502 and asset retries discard partial bytes', t => {

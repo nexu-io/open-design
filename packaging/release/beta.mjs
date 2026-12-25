@@ -53,9 +53,9 @@ function gh(method, step, args, { input, download } = {}) {
     }
     if (result.status === 0) return result.stdout;
     const stderr = result.stderr ?? '';
-    const status = stderr.match(/\(HTTP ([1-5]\d\d)\)\s*$/)?.[1];
+    const status = stderr.match(/\(HTTP ([1-5]\d\d)\)\s*$/m)?.[1];
     const transient = status ? status === '429' || status.startsWith('5') :
-      /connection (?:reset|refused)|timed out|timeout|no such host|network is unreachable|unexpected EOF|: EOF|error connecting to /i.test(stderr);
+      /connection (?:reset|refused)|timed out|i\/o timeout|TLS handshake timeout|context deadline exceeded|no such host|network is unreachable|unexpected EOF|: EOF|error connecting to /i.test(stderr);
     if (method !== 'GET' || !transient || attempt >= delays.length)
       throw new Refusal(method + ' ' + step + ' failed' + (status ? ' (HTTP ' + status + ')' : ''));
     if (download) unlinkSync(download);
