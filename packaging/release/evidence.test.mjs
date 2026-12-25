@@ -21,7 +21,11 @@ test('reject unrelated, missing, skipped, duplicated or failed evidence before r
   const release = { id: 23, tag_name: tag, draft: false, prerelease: true, author: { login: 'github-actions[bot]' },
     body: 'OpenDesign desktop beta · ' + sha + ' · run 11' };
   const jobs = ['publish', 'proof / attest', 'public-check (darwin-arm64)', 'public-check (darwin-x64)',
-    'public-check (win32-x64)'].map(name => ({ ...run, name, run_id: run.id }));
+    'public-check (win32-x64)'].map((name, index) => ({ ...run, name, run_id: run.id,
+      steps: (index === 0 ? ['Recheck reviewed draft bytes and publish only as a prerelease'] :
+        index === 1 ? ['Verify the public release and every bound inventory', 'Attest public provenance',
+          'Attest Apple silicon inventory', 'Attest Intel inventory', 'Attest Windows inventory'] :
+          ['Verify public installer and launch']).map(step => ({ name: step, conclusion: 'success' })) }));
   let writes = 0;
   async function replace(patch) {
     const input = structuredClone({ release, run, jobs });
@@ -32,6 +36,7 @@ test('reject unrelated, missing, skipped, duplicated or failed evidence before r
   }
   for (const patch of [x => x.release.id++, x => x.release.body += '0', x => x.run.run_attempt++,
     x => x.run.path = '.github/workflows/next-ci.yml', x => x.run.head_repository.full_name = 'fork/other',
+    x => x.jobs[1].steps.pop(), x => x.jobs[2].steps[0].conclusion = 'skipped',
     x => x.jobs.pop(), x => x.jobs.push(x.jobs[0]), x => x.jobs[1].conclusion = 'skipped',
     ...jobs.map((_, i) => x => x.jobs[i].conclusion = 'failure')]) await assert.rejects(replace(patch));
   assert.equal(writes, 0);

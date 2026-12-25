@@ -33,11 +33,21 @@ export async function requirePublicChecks({ sha, runId, releaseId, tag }, read =
     run.event === 'push' && run.status === 'completed' && run.conclusion === 'success', 'Unverified publication run');
   const result = await json(read, path + '/attempts/1/jobs');
   assert.equal(result.total_count, result.jobs.length, 'Incomplete job evidence');
-  for (const name of ['publish', 'proof / attest', 'public-check (darwin-arm64)', 'public-check (darwin-x64)',
-    'public-check (win32-x64)']) {
+  const required = new Map([
+    ['publish', ['Recheck reviewed draft bytes and publish only as a prerelease']],
+    ['proof / attest', ['Verify the public release and every bound inventory', 'Attest public provenance',
+      'Attest Apple silicon inventory', 'Attest Intel inventory', 'Attest Windows inventory']],
+  ]);
+  for (const target of ['darwin-arm64', 'darwin-x64', 'win32-x64'])
+    required.set('public-check (' + target + ')', ['Verify public installer and launch']);
+  for (const [name, steps] of required) {
     const matches = result.jobs.filter(job => job.name === name);
     assert(matches.length === 1 && matches[0].run_id === runId && matches[0].head_sha === sha &&
       matches[0].status === 'completed' && matches[0].conclusion === 'success', 'Missing green job: ' + name);
+    for (const step of steps) {
+      const hits = matches[0].steps.filter(item => item.name === step);
+      assert(hits.length === 1 && hits[0].conclusion === 'success', 'Missing green step: ' + step);
+    }
   }
 }
 
