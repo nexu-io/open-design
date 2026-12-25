@@ -593,3 +593,59 @@ it("distinguishes a short per-job throttle from replay and capacity on the job c
   for (let i = 0; i < 15; i++) await w.send({ ...running, jobId: "opengame/video/" + i });
   assert.deepEqual(await channelAck(w, { ...running, jobId: "opengame/video/full" }), { ok: false, retryable: false });
 });
+
+it("accepts a higher terminal sequence after the view throttle and notifies only once", async t => {
+  const f = app(t), w = f.open();
+  assert.deepEqual(await w.send(), ok);
+  for (let i = 1; i < 60; i++) await denied(w.send());
+  assert.deepEqual(await channelAck(w, done), { ok: false, retryable: true });
+  assert.equal(f.notes.length, 0);
+  f.now = 1100;
+  const retry = { ...done, seq: 3 };
+  assert.deepEqual(await channelAck(w, retry), { ok: true, retryable: false });
+  assert.deepEqual(await channelAck(w, { ...done, seq: 4 }), { ok: false, retryable: false });
+  assert.deepEqual(f.proof.map(([, report]) => report), [retry]);
+  assert.equal(f.notes.length, 1);
+});
+
+it("accepts a newer progress or terminal report in place of a throttled job update", async t => {
+  for (const latest of [{ ...running, progress: 0.8, seq: 4 }, { ...done, seq: 4 }]) {
+    const f = app(t), w = f.open();
+    assert.deepEqual(await w.send(), ok);
+    assert.deepEqual(await w.send({ ...running, seq: 2 }), ok);
+    assert.deepEqual(await channelAck(w, { ...running, seq: 3 }), { ok: false, retryable: true });
+    f.now = 1100;
+    assert.deepEqual(await channelAck(w, latest), { ok: true, retryable: false });
+    if (latest.state === "RUNNING") {
+      assert.deepEqual(w.samples, [0.8]);
+      assert.deepEqual(await w.send({ ...done, seq: 5 }), ok);
+    }
+    assert.deepEqual(await channelAck(w, { ...done, seq: 6 }), { ok: false, retryable: false });
+    assert.equal(f.proof.length, 1);
+    assert.equal(f.notes.length, 1);
+  }
+});
+
+it("requires a higher sequence after an accepted active report loses its receipt", async t => {
+  const f = app(t), w = f.open();
+  // Only the host sees the first acceptance. The page has an unknown outcome.
+  assert.deepEqual(await w.send(running), ok);
+  f.now = 1100;
+  assert.deepEqual(await channelAck(w, running), { ok: false, retryable: false });
+  assert.deepEqual(await channelAck(w, { ...running, seq: 2 }), { ok: true, retryable: false });
+  assert.deepEqual(await channelAck(w, { ...done, seq: 3 }), { ok: true, retryable: false });
+  assert.equal(f.notes.length, 1);
+});
+
+it("rejects both sequence choices after an accepted terminal loses its receipt", async t => {
+  const f = app(t), w = f.open();
+  assert.deepEqual(await w.send(), ok);
+  assert.deepEqual(await w.send(done), ok);
+  assert.equal(f.notes.length, 1);
+  f.now = 1100;
+  for (const seq of [done.seq, done.seq + 1]) {
+    assert.deepEqual(await channelAck(w, { ...done, seq }), { ok: false, retryable: false });
+  }
+  assert.equal(f.proof.length, 1);
+  assert.equal(f.notes.length, 1);
+});
