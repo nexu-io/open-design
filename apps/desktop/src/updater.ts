@@ -1,6 +1,7 @@
+import { updateOutcome } from "@open-design/desktop-core";
 import { app, dialog, type BrowserWindow } from "electron";
 import {
-  checkUpdateLocation, cleanUpdateStaging, checkReleaseTime, prepareUpdate, selectUpdateTarget, stageUpdate, UpdateLocationError,
+  takeUpdateAttempt, checkUpdateLocation, cleanUpdateStaging, checkReleaseTime, prepareUpdate, selectUpdateTarget, stageUpdate, UpdateLocationError,
   type UpdateSource, type UpdateTarget,
 } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
@@ -56,8 +57,29 @@ export function attachUpdater(
   win.once("ready-to-show", () => {
     if (started) return;
     started = true;
-    void check(false);
+    void startupUpdate(win, runtime.dataRootDir, target.version, check).catch(() => {
+      console.warn("Desktop update notice unavailable");
+    });
   });
+}
+
+export async function startupUpdate(
+  win: BrowserWindow, root: string, version: string, check: (manual: boolean) => Promise<void>,
+): Promise<void> {
+  const attempt = takeUpdateAttempt(root);
+  const outcome = attempt && updateOutcome(attempt.previous, attempt.next, version);
+  if (!outcome || outcome === "installed") return check(false);
+  const zh = app.getLocale().startsWith("zh");
+  const unchanged = outcome === "unchanged";
+  const choice = await dialog.showMessageBox(win, {
+    type: "warning", defaultId: 1, cancelId: 1,
+    message: zh
+      ? unchanged ? "更新没有装上，当前仍是旧版本，你的内容没有受影响" : "当前运行的版本与更新目标不同，你的内容没有受影响"
+      : unchanged ? "The update didn’t install. You’re still on the previous version. Your content is unaffected."
+        : "The running version differs from the update target. Your content is unaffected.",
+    buttons: zh ? ["重试", "以后再说"] : ["Retry", "Later"],
+  });
+  if (choice.response === 0 && !win.isDestroyed()) await check(true);
 }
 
 export async function checkForUpdate(

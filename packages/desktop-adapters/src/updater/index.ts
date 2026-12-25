@@ -1,3 +1,4 @@
+import { handOffUpdate } from "./recovery.js";
 import { resolve } from "node:path";
 import { isUpdateVersion, type stageUpdate, type UpdateSource, type UpdateTarget } from "./feed.js";
 import { checkMacLocation, prepareMacUpdate, UpdateLocationError } from "./mac.js";
@@ -29,17 +30,19 @@ export async function prepareUpdate(
   signal: AbortSignal,
 ): Promise<{ recheck?(): Promise<void>; install(): Promise<void>; discard(): Promise<void> }> {
   if (target.platform !== staged.item.platform || target.arch !== staged.item.arch) throw Error("Wrong update target");
+  const tracked = (install: () => Promise<void>) => () =>
+    handOffUpdate(host.dataRoot, target.version, staged.item.version, target.platform, install);
   if (target.platform === "darwin") {
     const mac = await prepareMacUpdate(staged.file, staged.item, resolve(host.execPath, "../../.."),
       target.version, host.team, host.identifier, host.dataRoot, signal, downloadDirectory(host.downloads));
     await staged.dispose().catch(() => {});
     return {
       discard: mac.discard, recheck: mac.recheck,
-      async install() { await mac.install(); host.relaunch(host.execPath); },
+      install: tracked(async () => { await mac.install(); host.relaunch(host.execPath); }),
     };
   }
   const install = await prepareWindowsUpdate(staged.file, staged.item, target.version, signal);
-  return { install, discard: staged.dispose };
+  return { install: tracked(install), discard: staged.dispose };
 }
 
 /**

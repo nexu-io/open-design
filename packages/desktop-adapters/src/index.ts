@@ -59,6 +59,7 @@ export {
 } from "./transfer/network-proxy.js";
 export type { HttpsGetResult, PacProxyRoute } from "./transfer/network-proxy.js";
 
+export { takeUpdateAttempt } from "./updater/recovery.js";
 export { resolveEffectiveUpdateArch, checkUpdateLocation, prepareUpdate, selectUpdateTarget } from "./updater/index.js";
 export type { EffectiveUpdateArchResult } from "./updater/index.js";
 

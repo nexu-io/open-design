@@ -158,3 +158,63 @@ it("only attaches startup and Help checks for packaged, bounded beta versions", 
     assert.equal(Boolean(manualUpdate(win)), enabled);
   }
 });
+
+it("explains a detached install failure on the next launch even when checks are disabled", async t => {
+  const { attachUpdater } = await import("../dist/updater.js");
+  const { EventEmitter } = await import("node:events");
+  const { root, runtime, notices } = fixture(t);
+  const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+  const arch = Object.getOwnPropertyDescriptor(process, "arch")!;
+  t.after(() => {
+    Object.defineProperty(process, "platform", platform);
+    Object.defineProperty(process, "arch", arch);
+    delete app.isPackaged;
+    delete app.getVersion;
+    delete app.getLocale;
+  });
+  const previous = "1.0.0-beta.9";
+  writeFileSync(join(root, "update-recovery.json"), JSON.stringify({
+    writerVersion: 1, minReaderVersion: 1, data: { previous, next: "1.0.0-beta.10", pending: true },
+  }));
+  Object.defineProperty(process, "platform", { value: "win32" });
+  Object.defineProperty(process, "arch", { value: "x64" });
+  Object.assign(app, { isPackaged: true, getVersion: () => previous, getLocale: () => "zh-CN" });
+  const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isEnabled: () => true });
+  dialog.showMessageBox = async (_, options) => {
+    notices.push(options.message, ...options.buttons, options.buttons[options.cancelId]);
+    return { response: 1 };
+  };
+  attachUpdater(win, { ...runtime, policy: { ...runtime.policy, disableAutoUpdates: true } }, assert.fail);
+  win.emit("ready-to-show");
+  await tick();
+  assert.deepEqual(notices, ["更新没有装上，当前仍是旧版本，你的内容没有受影响", "重试", "以后再说", "以后再说"]);
+});
+
+it("retry requests one manual check, later suppresses the startup check and success stays quiet", async t => {
+  const { startupUpdate } = await import("../dist/updater.js");
+  const { root, win } = fixture(t);
+  app.getLocale = () => "en";
+  t.after(() => { delete app.getLocale; });
+  const previous = "1.0.0-beta.9", next = "1.0.0-beta.10";
+  for (const [version, response, expected] of [
+    [previous, 0, [true]], [previous, 1, []], [next, 0, [false]], ["1.0.0-beta.11", 1, []],
+  ] as const) {
+    writeFileSync(join(root, "update-recovery.json"), JSON.stringify({
+      writerVersion: 1, minReaderVersion: 1, data: { previous, next, pending: true },
+    }));
+    let prompts = 0;
+    dialog.showMessageBox = async (_, options) => {
+      prompts++;
+      assert.deepEqual(options.buttons, ["Retry", "Later"]);
+      assert.equal(options.message.includes("previous version"), version === previous);
+      return { response };
+    };
+    const calls: boolean[] = [];
+    const check = async manual => { calls.push(manual); };
+    await startupUpdate(win, root, version, check);
+    assert.deepEqual(calls, expected);
+    await startupUpdate(win, root, version, check);
+    assert.deepEqual(calls, [...expected, false]);
+    assert.equal(prompts, Number(version !== next));
+  }
+});

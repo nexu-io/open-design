@@ -40,6 +40,7 @@ it("verifies Mac location, notarization, extraction cancellation and exchange re
     if (tool === "/usr/bin/osascript") {
       calls++;
       const saved = JSON.parse(await readFile(record, "utf8"));
+      assert.equal(saved.data.pending, true);
       assert.equal(saved.data.previous, "1.0.0-beta.1");
       assert.equal(saved.data.next, "1.0.0-beta.2");
       assert.equal(saved.data.folder, basename(dirname(candidate)));
@@ -178,6 +179,10 @@ it("verifies Mac location, notarization, extraction cancellation and exchange re
     origin = "";
     assert.equal(await locate(), undefined);
     origin = "origin=Developer ID Application: Example (" + team + ")\n";
+    const { takeUpdateAttempt } = await import("../dist/index.js");
+    assert.deepEqual(takeUpdateAttempt(root), { previous: "1.0.0-beta.1", next: "1.0.0-beta.2" });
+    assert.equal(takeUpdateAttempt(root), undefined);
+    assert.deepEqual(await locate(), { path: candidate, previous: "1.0.0-beta.1" });
     const saved = JSON.parse(await readFile(record, "utf8"));
     for (const data of [{ folder: "../sibling" }, { previousInode: "0" }, { previous: "1.0.0-beta.0" }]) {
       await writeFile(record, JSON.stringify({ ...saved, data: { ...saved.data, ...data } }));
