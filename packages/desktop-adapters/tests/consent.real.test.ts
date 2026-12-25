@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { it } from "node:test";
+import { startReports } from "../dist/telemetry/reporting.js";
+
+it("counts attempts before transport across consent, offline restart, receiver rotation and withdrawal", async t => {
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "consent-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const read = () => JSON.parse(readFileSync(join(root, "health.json"), "utf8")).data;
+  let online = true;
+  const mac = { root, version: "1.0.0-beta.3", arch: "arm64", packaged: true, platform: "darwin",
+    product: "opendesign-unified", testBuild: false, translated: false, online: () => online };
+  const target = { product: mac.product, channel: "beta", purpose: "stability-v2",
+    host: "o4507205453414400.ingest.us.sentry.io", project: "4512643265396736", publicKey: "0".repeat(32) };
+  const attempts = [];
+  const send = async (receiver, packet) => {
+    attempts.push([receiver.project, packet.id]);
+    return new Promise(() => {});
+  };
+  for (const mismatch of [{ product: "other" }, { purpose: "other" }, { channel: "stable" }]) {
+    assert.equal(startReports(mac, { ...target, ...mismatch }, send), undefined);
+  }
+  assert.equal(startReports({ ...mac, testBuild: true }, target, send), undefined);
+  async function boot(status, publicKey = target.publicKey) {
+    const reports = startReports(mac, { ...target, publicKey }, send);
+    await t.waitFor(() => assert.equal(reports.status, status));
+    return reports;
+  }
+  assert.equal(startReports(mac, { ...target, project: "2" }, send), undefined);
+  assert.equal(startReports(mac, { ...target, host: "o2.ingest.us.sentry.io" }, send), undefined);
+  assert.equal(startReports({ ...mac, version: "1.0.0" }, target, send), undefined);
+  const first = await boot("off");
+  first.record("gpu.oom");
+  assert.deepEqual(attempts, []);
+  assert.ok(await first.consent(true));
+  first.record("gpu.oom");
+  await t.waitFor(() => assert.equal(attempts.length, 1));
+  online = false;
+  first.record("studio.load");
+  await first.finish(true);
+  assert.ok(!read().current && read().queue.some(p => p.kind === "studio.load"));
+  attempts.length = 0;
+  const offline = await boot("on");
+  await offline.finish(false);
+  assert.equal(read().current, null);
+  assert.deepEqual(attempts, []);
+  online = true;
+  const rotated = await boot("off", "2".repeat(32));
+  assert.deepEqual(read().queue, []);
+  await rotated.finish(true);
+  const restored = await boot("off");
+  assert.deepEqual(attempts, []);
+  assert.ok(await restored.consent(true));
+  restored.record("utility.oom");
+  await t.waitFor(() => assert.equal(attempts.length, 1));
+  restored.pause(true);
+  restored.record("renderer.oom");
+  assert.ok(await restored.consent(false));
+  restored.pause(false);
+  await restored.finish(true);
+  assert.deepEqual(read().queue, []);
+  await (await boot("off")).finish(true);
+  assert.equal(attempts.length, 1);
+});

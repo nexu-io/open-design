@@ -3,10 +3,12 @@ import type { Packet } from "./journal.js";
 import { summaryJson } from "./summary.js";
 
 export interface Destination {
+  product: string;
+  channel: "test" | "beta";
+  purpose: "stability-v2";
   host: string;
   project: string;
   publicKey: string;
-  retentionDays: number;
 }
 
 export function envelope({ id, session, at, kind }: Packet): string {

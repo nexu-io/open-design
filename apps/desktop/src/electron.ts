@@ -6,7 +6,7 @@ import { attachLinks } from "./deep-links.js";
 import { armStartup, configureDesktopPaths } from "./startup.js";
 import { supportMenu } from "./support-menu.js";
 import { attachLocalAgents } from "./agent-connect.js";
-import { app, BrowserWindow, dialog, shell } from "electron";
+import { app, BrowserWindow, dialog, net, shell } from "electron";
 import { processFault } from "@open-design/desktop-core";
 import { TelemetryGate, checkBackups, fireAndLog, locateUpdateBackup, sanitizeProcessArgv } from "@open-design/desktop-adapters";
 import { bootstrapDesktopShell, loadDistributionManifest } from "./main.js";
@@ -16,7 +16,7 @@ import { attachStudio, installStudioPermissions } from "./studio.js";
 import { attachContextMenu, configureSpelling } from "./context-menu.js";
 import { createWindowState } from "./window-state.js";
 
-const { protocols } = loadDistributionManifest();
+const { protocols, distributionId } = loadDistributionManifest();
 const root = configureDesktopPaths(app);
 configureSpelling();
 const args = sanitizeProcessArgv(process.argv, protocols);
@@ -32,7 +32,8 @@ if (app.isPackaged && args.rejectedFlags.length) {
   });
   const testBuild = app.name === internalName;
   const links = attachLinks(args.deepLinks, testBuild);
-  const reports = TelemetryGate.desktop(root, app.isPackaged, app.getVersion(), app.runningUnderARM64Translation);
+  const reports = TelemetryGate.desktop(root, app.isPackaged, app.getVersion(), app.runningUnderARM64Translation,
+    distributionId, testBuild, () => app.isReady() && net.isOnline());
   if (reports) {
     process.once("uncaughtExceptionMonitor", () => reports.record("main.crashed"));
     app.on("render-process-gone", (_, _view, details) => reports.record(processFault("renderer", details.reason)));

@@ -1,3 +1,4 @@
+import { parseDesktopDsn } from '../../packages/desktop-adapters/src/telemetry/destination.ts';
 import { internalName, packageName } from '../../apps/desktop/src/next-identity.ts';
 import { cpSync, existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -9,7 +10,7 @@ const copy = (from, to, excludedFile) => cpSync(from, to, {
   filter: file => file !== excludedFile && !/\.(?:map|[cm]?ts)$/.test(file) && !['demo.js', 'node_modules'].includes(basename(file)),
 });
 
-export function stage(root, app, version) {
+export function stage(root, app, version, reportingDsn) {
   const desktop = join(root, 'apps/desktop');
   const shell = manifest(desktop);
   if (shell.main !== 'dist/electron.js' || shell.devDependencies?.electron !== version ||
@@ -47,6 +48,10 @@ export function stage(root, app, version) {
     }
   }
   visit(desktop);
+  if (parseDesktopDsn(reportingDsn)) {
+    const config = join(app, 'node_modules/@open-design/desktop-adapters/dist/telemetry/build-destination.js');
+    writeFileSync(config, 'export const desktopDsn = ' + JSON.stringify(reportingDsn) + ';\n');
+  }
   // dist/legacy/index.js resolves four parents up inside the flattened package tree.
   copy(join(root, 'contracts/legacy-handoff-v1.json'), join(app, 'node_modules/contracts/legacy-handoff-v1.json'));
   writeFileSync(join(app, 'package.json'), JSON.stringify({

@@ -3,10 +3,10 @@ import { Worker } from "node:worker_threads";
 import type { HealthFault } from "@open-design/desktop-core";
 import type { Command, Instance, Result } from "./journal.js";
 import { sendEnvelope, type Destination } from "./sentry.js";
+import { ingestHost, projectId } from "./destination.js";
 import { shellVersion } from "./summary.js";
 
 export interface HealthReports {
-  readonly retentionDays: number;
   readonly status: "loading" | "off" | "on" | "saving" | "uncertain";
   consent(allow: boolean): Promise<boolean>;
   record(fault: HealthFault | undefined): void;
@@ -15,6 +15,9 @@ export interface HealthReports {
 }
 
 interface Host {
+  product: string;
+  testBuild: boolean;
+  online(): boolean;
   root: string;
   packaged: boolean;
   version: string;
@@ -27,12 +30,13 @@ interface Host {
 // to the adapter; there is no runtime URL, environment override or IPC input.
 export function startReports(host: Host, destination?: Destination, send: typeof sendEnvelope = sendEnvelope): HealthReports | undefined {
   const { root, version, arch } = host;
-  if (!destination || !host.packaged || host.platform !== "darwin" || !shellVersion(version) ||
-      (arch !== "x64" && arch !== "arm64") || !/^o\d+\.ingest(?:\.[a-z]{2})?\.sentry\.io$/.test(destination.host) ||
-      !/^\d+$/.test(destination.project) || !/^[a-f0-9]{32}$/.test(destination.publicKey) ||
-      !Number.isSafeInteger(destination.retentionDays) || destination.retentionDays < 1) return;
-  const receiver = destination;
-  const target = createHash("sha256").update(JSON.stringify(destination)).digest("hex");
+  const channel = host.testBuild ? "test" : version.includes("-beta.") ? "beta" : undefined;
+  if (!destination || !channel || host.product !== "opendesign-unified" || destination.product !== host.product ||
+      destination.channel !== channel || destination.purpose !== "stability-v2" || !host.packaged || host.platform !== "darwin" || !shellVersion(version) ||
+      (arch !== "x64" && arch !== "arm64") || destination.host !== ingestHost || destination.project !== projectId ||
+      !/^[a-f0-9]{32}$/.test(destination.publicKey)) return;
+  const receiver = Object.freeze({ ...destination });
+  const target = createHash("sha256").update(JSON.stringify(receiver)).digest("hex");
   const instance: Instance = { root, version, arch, chip: host.translated ? "arm64" : arch, target };
   let worker: Worker;
   try { worker = new Worker(new URL("./journal-worker.js", import.meta.url), { workerData: instance }); }
@@ -72,14 +76,21 @@ export function startReports(host: Host, destination?: Destination, send: typeof
     cancel();
     status = "uncertain";
   }
+  function offline(): boolean {
+    try { if (host.online()) return false; } catch { /* Network state unavailable. */ }
+    active = undefined;
+    timer = setTimeout(() => { timer = undefined; void pump(); }, 30_000).unref();
+    return true;
+  }
   async function pump(): Promise<void> {
-    if (status !== "on" || active || timer || paused || finished) return;
+    if (status !== "on" || active || timer || paused || finished || offline()) return;
     const current = active = new AbortController();
     const { signal } = current;
     const next = await run("next");
     if (signal.aborted) return;
     if (next === "failed") return fail();
     if (typeof next === "object" && "send" in next) {
+      if (offline()) return;
       const reply = await send(receiver, next.send, signal).catch(() => ({ status: 0, retryAfterMs: 0 }));
       if (signal.aborted) return;
       const result = await run({ id: next.send.id, ...reply });
@@ -99,7 +110,6 @@ export function startReports(host: Host, destination?: Destination, send: typeof
     void pump();
   });
   return {
-    retentionDays: destination.retentionDays,
     get status() { return status; },
     async consent(allow) {
       if (finished || status === "loading" || status === "saving" || (allow && status !== "off")) return false;

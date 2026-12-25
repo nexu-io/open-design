@@ -84,7 +84,12 @@ export function createJournal(instance: Instance): (command: Command, now: numbe
       if (!allow && !consent?.data) return "off";
       const saved = journal.read();
       if ((consent && consent.writerVersion !== 1) || (saved && saved.writerVersion !== 1)) throw Error("Future format");
-      if (!allow && (!saved || saved.data.grant !== consent?.data || saved.data.target !== target)) return "off";
+      if (!allow && (!saved || saved.data.grant !== consent?.data || saved.data.target !== target)) {
+        // Persist the veto even if a later build returns to the old receiver.
+        marker.write(null);
+        journal.write({ grant: null, target, current: null, queue: [], budget: healthBudget(now, saved?.data.budget) });
+        return "off";
+      }
       state = allow
         ? { grant: randomUUID(), target, queue: [], current: null, budget: healthBudget(now, saved?.data.budget) }
         : saved!.data;

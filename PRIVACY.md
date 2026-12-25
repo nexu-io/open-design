@@ -1,25 +1,18 @@
 # Privacy
 
-## Next desktop shell
+## Next desktop shell / 桌面端稳定性报告
 
-Crash and stability reports are **off by default**. This build has no reporting
-destination. Its desktop reporter makes no network requests and starts no
-collection worker. The manual diagnostics ZIP stays local unless you share it.
-Existing SQLite diagnostic records are never uploaded.
+**默认关闭。** 只有打包时配置了核准地址的 Mac 测试版或 Beta 版才会显示「桌面选项 → 分享崩溃与稳定性报告」。未配置或地址不匹配时，客户端不收集、不发送。开启后，故障报告从此时开始，启动和会话结果从下次冷启动开始。更换产品、渠道、用途或地址需要重新同意。
 
-Only a packaged Mac build with an approved Sentry destination can offer
-**Desktop Options → Share crash and stability reports**. The confirmation
-shows the destination's retention period before you opt in. Reports contain
-the app version, chip and binary architecture, timestamps, random per-session
-and event IDs, fixed failure codes and counts. Sentry sees the source IP.
-The shell sends no account or persistent device identifier, URLs, file paths,
-drafts, prompts, raw errors, stacks or memory dumps.
+报告发到公司 Sentry 组织 `refly-ai` 的 `open-design-web` 项目。包含产品、桌面端、版本、渠道、系统和芯片架构、时间、随机会话和事件编号、固定错误代码和次数、启动是否成功及会话如何结束。接收方可以看到网络 IP。**服务端保留时间待确认。** 不发送作品、提示词、账号、设备标识、网址、文件路径、原始错误、堆栈或内存转储。手动导出的诊断压缩包和本机 SQLite 诊断记录不会自动上传。
 
-Pending reports expire after 24 hours and are pruned when the reporter runs.
-Turning reporting off cancels requests and invalidates queued reports. It
-cannot recall data already received. Let the change finish saving. If you
-force quit before it saves or both local writes fail, the previous permission
-may still apply after restart. Retry turning it off if warned.
+待发报告保存在本机应用数据目录，断网暂停，满 24 小时失效，在上报程序运行时清理。同一版本的相同故障每天只收一次，重试也占额度。每天最多发送 15 条错误和 40 条结果，超额丢弃。本地保留限额计数，重启和重新授权不会重置。取消勾选即可停发并清空队列，已发送的数据无法撤回。请等保存完成；强制退出或两次本地写入都失败可能让旧授权在重启后恢复，看到提示请重试关闭。
+
+**Off by default.** Only packaged Mac test and beta builds with the approved address show **Desktop Options → Share crash and stability reports**. A missing or mismatched address disables collection and sending. Errors are eligible after opt-in. Launch and session outcomes start on the next cold launch. Changing product, channel, purpose or destination requires a new opt-in.
+
+Reports go to the company's `open-design-web` project in the `refly-ai` Sentry organization. They include product, desktop surface, version, channel, operating system and architecture, times, random session and event IDs, fixed error codes and counts, launch success or failure and how a session ended. Sentry sees the source IP. **Server retention is pending confirmation.** Reports exclude work, prompts, accounts, device IDs, URLs, paths, raw errors, stacks and memory dumps. The manual diagnostics ZIP and local SQLite diagnostic records are never uploaded automatically.
+
+Pending reports stay in the local app data directory while offline. They expire after 24 hours and are pruned when reporting runs. The same error code and version are admitted once per UTC day. Daily limits are 15 error items and 40 result items, including retries. Excess items are dropped. Local counters survive restart and changes to consent. Uncheck the setting to stop sending and clear the queue. Sent reports cannot be recalled. Wait for saving to finish. A forced quit or two failed local writes may restore the previous permission on restart. Retry turning it off if warned.
 
 ## Web and earlier desktop versions
 

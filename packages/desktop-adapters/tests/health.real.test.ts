@@ -21,9 +21,9 @@ function fixture(t: TestContext) {
 
 it("does no work without both an approved Mac destination and explicit consent", t => {
   const { root, host, start } = fixture(t);
-  const mac = { ...host, packaged: true, platform: "darwin", translated: true };
-  const destination = { host: "o1.ingest.sentry.io", project: "1", publicKey: "0".repeat(32), retentionDays: 1 };
-  assert.equal(TelemetryGate.desktop(root, true, host.version, true), undefined);
+  const mac = { ...host, product: "opendesign-unified", testBuild: false, online: () => true, packaged: true, platform: "darwin", translated: true };
+  const destination = { product: mac.product, channel: "beta", purpose: "stability-v2", host: "o4507205453414400.ingest.us.sentry.io", project: "4512643265396736", publicKey: "0".repeat(32) };
+  assert.equal(TelemetryGate.desktop(root, true, host.version, true, mac.product, false, mac.online), undefined);
   assert.equal(startReports(mac), undefined);
   assert.equal(startReports({ ...mac, packaged: false }, destination), undefined);
   assert.equal(startReports({ ...mac, platform: "win32" }, destination), undefined);
@@ -124,8 +124,8 @@ for (const block of [["health"], ["health-consent"], ["health", "health-consent"
 
 it("cancels an in-flight upload immediately and ignores a late reply after a fresh grant", async t => {
   const { root, host, read } = fixture(t);
-  const mac = { ...host, packaged: true, platform: "darwin", translated: true };
-  const destination = { host: "o1.ingest.sentry.io", project: "1", publicKey: "0".repeat(32), retentionDays: 1 };
+  const mac = { ...host, product: "opendesign-unified", testBuild: false, online: () => true, packaged: true, platform: "darwin", translated: true };
+  const destination = { product: mac.product, channel: "beta", purpose: "stability-v2", host: "o4507205453414400.ingest.us.sentry.io", project: "4512643265396736", publicKey: "0".repeat(32) };
   const calls = [];
   const reports = startReports(mac, destination, (_target, packet, signal) => {
     const reply = Promise.withResolvers();
