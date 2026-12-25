@@ -16,7 +16,7 @@ export async function readBack(url, {
     throw Error('Invalid read-back bounds');
   const source = URL.parse(url);
   if (!source || source.protocol !== 'https:' || source.username || source.password || source.port ||
-      source.search || source.hash) throw Error('Invalid public URL');
+      (source.search && source.origin !== 'https://api.github.com') || source.hash) throw Error('Invalid public URL');
   for (let attempt = 0; ; attempt++) {
     const signal = AbortSignal.timeout(timeoutMs);
     try {

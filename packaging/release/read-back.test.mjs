@@ -53,3 +53,9 @@ test('a timeout exhausts exactly four attempts', async () => {
     assert.equal(count, 4);
   } finally { clearInterval(keepAlive); }
 });
+
+test('allow public GitHub API filters and reject query strings on asset URLs', async () => {
+  const opts = { maxBytes: 2, fetchImpl: async () => new Response('[]') };
+  assert.equal(String(await readBack('https://api.github.com/repos/org/app/actions/runs?branch=next', opts)), '[]');
+  await assert.rejects(readBack(url + '?private=1', opts), /Invalid public URL/);
+});
