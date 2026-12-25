@@ -6,13 +6,14 @@ import { isStudioSite, recoveryPage, studio } from "./studio.js";
 // Match Studio's WorkspaceFrame desktop actions and workspacePageRouting paths.
 const pages = { new: "explore", settings: "settings/general", help: "settings/help" };
 
+type Destination = Action | { id: string };
 const pending = new WeakMap<BrowserWindow, AbortController>();
 
 export function cancelMenuNavigation(win: BrowserWindow): void {
   pending.get(win)?.abort();
 }
 
-export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () => boolean): (action: Action) => void {
+export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () => boolean): (action: Destination) => void {
   const view = win.webContents;
   const recovery = recoveryPage(zh);
   const cancel = (): void => cancelMenuNavigation(win);
@@ -20,10 +21,12 @@ export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () 
   win.on("close", cancel);
   win.once("closed", () => { cancel(); app.off("before-quit", cancel); });
 
-  function target(action: Action): string | undefined {
+  function target(action: Destination): string | undefined {
     const url = view.getURL();
     if (url === recovery && action === "reload") return studio;
+    if (url === recovery && typeof action === "object") return studio + "editor/" + action.id;
     if (!isStudioSite(url)) return;
+    if (typeof action === "object") return studio + "editor/" + action.id;
     if (action === "reload") return url;
     if (action !== "back" && action !== "forward") {
       const base = new URL(url).origin === new URL(studio).origin ? studio : new URL("/", url);
@@ -38,7 +41,7 @@ export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () 
     if (entry && isStudioSite(entry.url)) return entry.url;
   }
 
-  async function leave(action: Action, signal: AbortSignal): Promise<void> {
+  async function leave(action: Destination, signal: AbortSignal): Promise<void> {
     const from = view.getURL();
     const destination = target(action);
     if (!destination) return;
@@ -73,7 +76,7 @@ export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () 
     } catch { cleanup(); } // attachStudio handles failed loads.
   }
 
-  function navigate(action: Action): void {
+  function navigate(action: Destination): void {
     if (pending.has(win) || win.isDestroyed() || !ready()) return;
     const focused = BrowserWindow.getFocusedWindow();
     if (!focused && win.isVisible()) return;

@@ -1,3 +1,4 @@
+import projectText from "./project-text.json" with { type: "json" };
 import type { MenuItemConstructorOptions as Item } from "electron";
 import { displayName } from "./next-identity.js";
 
@@ -5,7 +6,7 @@ export type Action = "new" | "settings" | "back" | "forward" | "reload" | "help"
 
 export function desktopMenu(
   platform: NodeJS.Platform, zh: boolean, login: (switchAccount?: boolean) => void, navigate: (action: Action) => void,
-  support: Item[], preferences: Item[],
+  support: Item[], preferences: Item[], resume?: () => void,
 ): Item[] {
   const mac = platform === "darwin";
   const separator: Item = { type: "separator" };
@@ -54,6 +55,7 @@ export function desktopMenu(
   items.push(
     { label: zh ? "文件" : "File", submenu: [
       command("new", zh ? "新建…" : "New…", "CmdOrCtrl+N"),
+      ...resume ? [{ id: "continue-project", label: zh ? projectText.zh.resume : projectText.en.resume, click: resume }] : [],
       ...mac ? [] : [separator, ...account],
       separator, { role: "close", label: zh ? "关闭窗口" : "Close Window", accelerator: "CmdOrCtrl+W" },
       ...mac ? [] : [separator, quit],

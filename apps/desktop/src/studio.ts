@@ -1,10 +1,11 @@
+import { projectId, studio } from "./project-route.js";
 import { displayName } from "./next-identity.js";
 import { fileURLToPath } from "node:url";
 import { browserTarget, matchesClick, type LinkClick } from "./external-link.js";
 import { net, BrowserWindow, session, shell, dialog, type WebContents } from "electron";
 import { fireAndLog, type HealthReports } from "@open-design/desktop-adapters";
 
-export const studio: string = "https://open-design.ai/studio/";
+export { studio };
 
 export function isStudioSite(raw: string): boolean {
   const url = URL.parse(raw);
@@ -185,8 +186,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     initial = false;
 
     // Keep only the canonical deep-link path, never a query, fragment or arbitrary return URL.
-    const project = /^\/studio\/project\/([A-Za-z0-9_-]{1,128})\/?$/.exec(new URL(url).pathname);
-    const destination = project ? studio + "project/" + project[1] : studio;
+    const destination = projectId(url) ? new URL(url).origin + new URL(url).pathname.replace(/\/$/, "") : studio;
     expiredViews.set(view, () => {
       if (view.isDestroyed() || view.getURL() !== expired || view.isLoadingMainFrame()) return;
       expiredViews.delete(view);

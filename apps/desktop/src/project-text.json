@@ -1,0 +1,20 @@
+{
+  "zh": {
+    "resume": "继续上次的项目",
+    "signIn": "请先正常启动并登录。",
+    "empty": "没有最近打开的项目。",
+    "denied": "无法确认项目访问权限。请检查登录状态和网络后重试。",
+    "newWindow": "新建窗口",
+    "cancel": "取消下载并关闭窗口",
+    "limit": "已打开 8 个窗口。请先关闭一个窗口。"
+  },
+  "en": {
+    "resume": "Continue Last Project",
+    "signIn": "Start normally and sign in first.",
+    "empty": "No recent project.",
+    "denied": "Could not verify project access. Check your sign-in and connection, then try again.",
+    "newWindow": "New Window",
+    "cancel": "Cancel downloads and close window",
+    "limit": "Eight windows are open. Close one before opening another."
+  }
+}

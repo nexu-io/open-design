@@ -4,7 +4,7 @@
     "rootDir": "./src",
     "outDir": "./dist"
   },
-  "include": ["src/**/*.ts", "src/**/*.cts"],
+  "include": ["src/**/*.ts", "src/**/*.cts", "src/project-text.json"],
   "references": [
     { "path": "../../packages/bridge-contract" },
     { "path": "../../packages/desktop-core" },
