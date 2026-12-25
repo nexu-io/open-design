@@ -4,7 +4,10 @@ OpenDesign 新客户端（测试版）
 - 第一次安装时：双击解压，把 OpenDesign 拖到「应用程序」，再打开。如果「应用程序」里已经有一个叫 OpenDesign 的应用，请不要点替换，把这一版放到别的文件夹里打开。
 - 它和你现在用的老版（Open Design，中间有空格）是两个应用，可以同时装，不会覆盖老版，也不会动老版的数据。
 - 这一版不会把老版的本地作品搬过来。云端作品登录后就能看到。
-- 登录请用邮箱或 GitHub。平时用 Google 登录的，请输入和当初一模一样的邮箱，收 6 位验证码、设一个密码，就能进原来的账号，作品和积分都在。以前设过密码的，会直接让你输密码。如果页面让你填名字，多半是邮箱输错了，请先别继续。用 Apple 登录、没有隐藏邮箱的，也这样做。当时选了「隐藏邮件地址」的，这一版还登不进原来的账号，请先继续用老版；不要改用自己的真实邮箱，那会新建一个账号。忘了密码可以点「忘记密码」，但它会让你在其他地方退出登录。
+- 点「登录」后，在默认浏览器里用平时的方式登录。浏览器里已经登录了 Studio，就会直接使用那个账号。浏览器验证完成后，可以关掉提示页，回到客户端继续。如果提前关了登录页，请回到客户端点「重试」。
+- 想用另一个账号，请选「OpenDesign → 换账号…」。确认后，浏览器会先退出当前的 Studio 账号。即使中途取消，也不会恢复原来的登录。请用想换到的账号重新登录。
+- 在客户端退出登录时，可能同时退出浏览器里的官网。共用电脑时，请打开浏览器确认官网和 Studio 都已退出。
+- 忘了密码可以点「忘记密码」，但它会让你在其他地方退出登录。
 - 输入框里没发送的文字只留在当前窗口，电脑突然断电或强制退出会丢，重要内容请先发送。
 - 升级套餐和充值会在浏览器里打开。请确认浏览器里登录的是同一个账号，付完款后，在客户端菜单里点「显示 → 刷新」就能看到；没变化就退出重开。
 - AI 回复里的链接，直接点可能打不开。请在链接上点右键，选「在浏览器打开」。
@@ -21,7 +24,10 @@ New OpenDesign desktop app (beta)
 - The first time you install, double-click the ZIP file to unzip it, drag OpenDesign to Applications, then open the app. If Applications already has an app called OpenDesign, don’t replace it. Put this version in another folder and open it there.
 - You can keep this app and the older one (Open Design, with a space) installed together. The beta won’t replace the version you use now or change its data.
 - This version doesn’t bring over projects stored locally in the older app. Sign in to see your cloud projects.
-- Sign in with your email address or GitHub. If you normally use Google, enter exactly the same email address, use the six-digit code sent to your inbox, and set a password. You’ll be back in your existing account with your projects and credits. If you’ve set a password before, you’ll be asked for it instead. If the page asks for your name, the email address is probably different, so stop there. Follow the same steps if you use Apple and shared your email address. If you chose “Hide My Email,” you can’t access your existing account in this beta yet. Please keep using the older app. Entering your real email address would create a new account. You can use “Forgot password,” but it will sign you out everywhere else.
+- Choose Sign in and use your usual sign-in method in your default browser. If you’re already signed in to Studio there, the app uses that account. After browser verification, you can close the tab and return to the app to continue. If you close the sign-in page too soon, choose Retry in the app.
+- To use another account, choose “Switch Account…” in the OpenDesign menu. Once you confirm, your browser signs out of Studio first. Canceling later won’t sign you back in. Sign in with the account you want.
+- Signing out of the app may also sign you out of the website in your browser. On a shared computer, check that you’re signed out of both the website and Studio in your browser.
+- You can use “Forgot password,” but it will sign you out everywhere else.
 - Unsent text stays in the current window. A power outage or force quit will erase it, so send anything important first.
 - Plan upgrades and credit purchases open in your browser. Make sure you’re signed in to the same account there. After you pay, choose View > Reload in the app to see the change. If nothing changes, quit the app and reopen it.
 - Links in AI replies may not open when you click them. Right-click the link and choose Open in Browser instead.
