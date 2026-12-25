@@ -8,6 +8,7 @@ interface StudioBinding {
   partition: string;
   state(): KernelState;
   workspace(): string | null;
+  rechecking?(): Promise<void> | undefined;
   documentUrl?(): string | undefined;
   isolated(): boolean;
   onSwitchStart(listener: () => void): () => void;
@@ -44,6 +45,7 @@ export function reportWindow(
         quitting: quit.phase !== "Idle",
       };
     },
+    rechecking: () => host.rechecking?.(),
     focused: () => win.isDestroyed() || win.isFocused(),
     focusOriginal() {
       if (win.isDestroyed()) return;
@@ -69,7 +71,8 @@ export function reportWindow(
     },
     onInvalidate(clear) {
       const start = (event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>): void => {
-        if (event.isMainFrame) clear();
+        // desktopJobs checks same-document destinations against the live port.
+        if (event.isMainFrame && !event.isSameDocument) clear();
       };
       const off = host.onSwitchStart(clear);
       sender.on("did-start-navigation", start);

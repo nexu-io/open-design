@@ -36,8 +36,8 @@ function receiver(generation: string, channel: string) {
     read() {
       return queue.shift() ?? new Promise<string | null>(resolve => { pending = resolve; });
     },
-    ack(id: number, ok: boolean) {
-      window.postMessage({ type: "od-jobs-v1-ack", channel, id, ok }, location.origin);
+    ack(id: number, ok: boolean, retryable: boolean) {
+      window.postMessage({ type: "od-jobs-v1-ack", channel, id, ok, retryable }, location.origin);
     },
     signal(name: JobSignal) {
       const target: EventTarget = window;
@@ -49,11 +49,12 @@ function receiver(generation: string, channel: string) {
 
 function install(channel: string) {
   if (window !== window.top) return false;
-  const waiting = new Map<number, (ok: boolean) => void>();
+  const waiting = new Map<number, (ok: boolean, retryable?: boolean) => void>();
   let next = 0, closed = false;
   function reply(event: MessageEvent) {
     if (event.source !== window || event.origin !== location.origin || event.data?.channel !== channel) return;
-    if (event.data?.type === "od-jobs-v1-ack") waiting.get(event.data.id)?.(event.data.ok === true);
+    if (event.data?.type === "od-jobs-v1-ack")
+      waiting.get(event.data.id)?.(event.data.ok === true, event.data.retryable === true);
     if (event.data?.type === "od-jobs-v1-closed") {
       closed = true;
       if (Reflect.get(window, "odJobsV1") === bridge) Reflect.deleteProperty(window, "odJobsV1");
@@ -67,13 +68,20 @@ function install(channel: string) {
       if (closed || waiting.size >= 16) return { ok: false };
       const id = ++next;
       const text = channel + JSON.stringify({ id, input });
-      if (text.length > 2048) return { ok: false };
+      if (text.length > 2048) return { ok: false, error: { retryable: false } };
+      let retryable: boolean | undefined;
       const ok = await new Promise<boolean>(resolve => {
         const timeout = setTimeout(() => { waiting.delete(id); resolve(false); }, 5000);
-        waiting.set(id, value => { clearTimeout(timeout); waiting.delete(id); resolve(value); });
+        waiting.set(id, (value, retry) => {
+          clearTimeout(timeout);
+          waiting.delete(id);
+          retryable = retry;
+          resolve(value);
+        });
         window.postMessage(text, location.origin);
       });
-      return ok ? { ok, data: null } : { ok };
+      if (ok) return { ok, data: null };
+      return retryable === undefined ? { ok } : { ok, error: { retryable } };
     },
   });
   Object.defineProperty(window, "odJobsV1", { configurable: true, value: bridge });
@@ -81,7 +89,7 @@ function install(channel: string) {
 }
 
 export function attachJobChannel(view: WebContents, port: DocumentPort, revoke: () => void): {
-  reconcile(): void; close(): void;
+  retains(destination: string): boolean; reconcile(): void; close(): void;
 } {
   const frame = view.mainFrame;
   const key = JSON.stringify(port.generation);
@@ -104,12 +112,15 @@ export function attachJobChannel(view: WebContents, port: DocumentPort, revoke: 
       const { id, input } = envelope;
       const result = await port.invoke(view, frame, port.generation, input);
       if (closed) return;
-      await isolated('window[' + key + ']?.ack(' + id + ',' + result.ok + ')');
+      // Expose only retryability. Never forward incident IDs or host error details.
+      const retryable = !result.ok && result.error.retryable;
+      await isolated('window[' + key + ']?.ack(' + id + ',' + result.ok + ',' + retryable + ')');
     }
   }
   const stop = () => { if (!closed) revoke(); };
   void run().then(stop, stop);
   return {
+    retains: destination => !closed && port.valid(destination),
     close() {
       closed = true;
       if (!view.isDestroyed()) void isolated('window[' + key + ']?.close()').catch(stop);

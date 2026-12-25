@@ -55,14 +55,15 @@ export interface JobEvidence {
 }
 
 export function observeJobs(view: WebContents, url: string, partition: string,
-  admit: (response: ResponseEvidence) => void, revoke: () => void): JobEvidence {
+  admit: (response: ResponseEvidence) => void, revoke: () => void,
+  rechecking?: () => Promise<void> | undefined): JobEvidence {
   const client = view.debugger;
   const api = new URL("motion-api/phase1/call", studioBase(url)).href;
   const tracked = new Map<string, { state: string; at: number } | undefined>();
-  const requests = new Map<string, "document" | "query" | "result">();
+  const requests = new Map<string, "document" | "query" | "result" | "held">();
   const pending = new Map<string, () => void>();
   let page: { frameId: string; loaderId: string; id: string; headers: [string, string][] } | undefined;
-  let committed = false, closed = false;
+  let committed = false, closed = false, observing = false;
   async function check() {
     const match = page;
     if (!match || committed || closed || view.isDestroyed()) return;
@@ -88,6 +89,17 @@ export function observeJobs(view: WebContents, url: string, partition: string,
   let epoch = 0;
   async function read(requestId: string) {
     const ticket = epoch;
+    // The first status can arrive while QUEUED is waiting for auth/me. Hold
+    // only its request ID inside the existing limit until the port can track it.
+    const handoff = rechecking?.();
+    if (handoff) {
+      requests.set(requestId, "held");
+      await handoff;
+      await Promise.resolve(); // Let reports awaiting the same check register first.
+      if (closed || epoch !== ticket || requests.get(requestId) !== "held") return;
+      requests.delete(requestId);
+    }
+    if (!tracked.size || rechecking?.()) return;
     const { body, base64Encoded } = await client.sendCommand("Network.getResponseBody", { requestId });
     if (closed || epoch !== ticket || base64Encoded || typeof body !== "string" || body.length > 1_048_576) return;
     const payload = parseJobObject(body);
@@ -107,7 +119,7 @@ export function observeJobs(view: WebContents, url: string, partition: string,
       if (data.redirectResponse || requests.size >= 32) return;
       if (!committed && data.type === "Document" && data.request?.method === "GET" && data.request.url === url)
         requests.set(id, "document");
-      if (committed && tracked.size && page?.frameId === data.frameId && page.loaderId === data.loaderId &&
+      if (committed && (tracked.size || rechecking?.()) && page?.frameId === data.frameId && page.loaderId === data.loaderId &&
           data.type === "Fetch" && statusRequest(data.request, api)) requests.set(id, "query");
       return;
     }
@@ -155,11 +167,15 @@ export function observeJobs(view: WebContents, url: string, partition: string,
       const { frameTree } = await client.sendCommand("Page.getFrameTree");
       if (closed || ticket !== epoch || frameTree.frame.id !== page.frameId ||
           frameTree.frame.loaderId !== page.loaderId) return false;
-      await enable();
-      return !closed && ticket === epoch;
+      // Rechecking an in-page move must not reset in-flight network evidence.
+      if (!observing) await enable();
+      if (closed || ticket !== epoch) return false;
+      observing = true;
+      return true;
     },
     reset() {
       epoch++;
+      observing = false;
       if (committed) {
         requests.clear();
         if (!view.isDestroyed() && client.isAttached()) void client.sendCommand("Network.disable").catch(revoke);

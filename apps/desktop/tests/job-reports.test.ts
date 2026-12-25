@@ -418,7 +418,7 @@ it("observes native navigation start, crashes, switch start and close and remove
   switchStart();
   win.emit("closed");
   off();
-  assert.equal(clears, 5);
+  assert.equal(clears, 4); // The desktop controller handles same-document moves.
   assert.equal(switchStart, undefined);
   assert.deepEqual(sender.eventNames(), []);
   const close = binding.notify("Task complete", binding.focusOriginal);
@@ -495,5 +495,55 @@ it("retires evidence after 90 seconds even if the expiry callback is delayed", a
     assert.deepEqual(f.proof, []);
     assert.deepEqual(f.notes, []);
     assert.deepEqual(f.forgotten, [running.jobId]);
+  }
+});
+
+it("retains active samples across signed same-scene aliases and checks the live path on every report", async t => {
+  const { CapabilityIpcTransport } = await import("../dist/ipc-transport.js");
+  const dispatch = t.mock.method(CapabilityIpcTransport.prototype, "dispatch");
+  for (const base of ["https://open-design.ai/studio", "https://apps.open-design.ai"]) {
+    for (const [alias, scene] of [["design", "image-edit"], ["cinema", "image-to-video"]]) {
+      const f = app(t);
+      const from = base + "/" + alias + "/" + scene;
+      const to = base + "/create/" + scene;
+      f.policy.reportDocuments = [from, to];
+      const w = f.open(from);
+      w.view.documentUrl = from;
+      w.load();
+      assert.deepEqual(await w.send(), ok);
+      w.view.url = to;
+      assert.ok(w.port.valid());
+      assert.deepEqual(w.samples, [0.5]);
+      assert.deepEqual(await w.send(done), ok);
+      const [, envelope] = dispatch.mock.calls.at(-1).arguments;
+      assert.equal(envelope.origin + envelope.pathname, to);
+      assert.equal(f.notes.length, 1);
+      await denied(w.send({ ...done, seq: 3 }));
+      assert.equal(f.notes.length, 1);
+    }
+  }
+});
+
+it("rejects an unsigned alias, a different scene, origin, frame, document or identity and clears samples", async t => {
+  const alias = "https://open-design.ai/studio/design/text-to-image";
+  for (const patch of [
+    { url: alias }, // The alias is built in, but absent from this signed grant.
+    { url: "https://open-design.ai/studio/create/image-edit" },
+    { url: "https://open-design.ai/studio/assets" },
+    { url: apps }, { mainFrame: {} }, { documentUrl: site + "?new" },
+    { hydrationId: 2 }, { workspaceId: "other" }, { accountId: "other" },
+  ]) {
+    const f = app(t);
+    f.policy.reportDocuments.push("https://open-design.ai/studio/create/image-edit");
+    const w = f.open(site);
+    w.view.documentUrl = site;
+    w.load();
+    await w.send();
+    Object.assign(w.view, patch);
+    await denied(w.send(done));
+    assert.deepEqual(w.samples, []);
+    assert.equal(f.notes.length, 0);
+    Object.assign(w.view, { url: site });
+    assert.equal(w.port.valid(), false);
   }
 });

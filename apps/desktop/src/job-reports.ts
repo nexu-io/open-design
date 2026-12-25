@@ -1,7 +1,7 @@
 import jobsCopy from "./job-copy.json" with { type: "json" };
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { createCanonicalError, defineCapability, JobReportSchema, type JobReport } from "@open-design/bridge-contract";
+import { createCanonicalError, defineCapability, JOB_REPORT_DOCUMENTS, JobReportSchema, type JobReport } from "@open-design/bridge-contract";
 import {
   consumeAuthorizedCall,
   type AuthorizedCall,
@@ -42,6 +42,7 @@ export interface ResponseEvidence {
 }
 interface ReportWindow {
   view(): View | null;
+  rechecking?(): Promise<void> | undefined;
   focused(): boolean;
   focusOriginal(): void;
   progress(samples: readonly (number | undefined)[]): void;
@@ -60,7 +61,7 @@ interface Host {
   resumed?(): Promise<void> | undefined;
 }
 export interface DocumentPort {
-  valid(): boolean;
+  valid(destination?: string): boolean;
   readonly generation: string;
   invoke(sender: object, frame: object, generation: string, input: unknown): Promise<InvokeResponse>;
 }
@@ -136,8 +137,8 @@ function forbidden(): InvokeResponse {
 }
 
 // One instance per application. Only host code can register a Studio window.
-// Navigation (including in-page), account switch start, crash and close all
-// invalidate the port. A subsequent commit requires fresh network evidence.
+// Only in-document moves within the same signed scene can reuse the port.
+// A new document always needs fresh network evidence.
 export class JobReports {
   private readonly host: Host;
   private readonly records = new Map<string, Entry>();
@@ -199,7 +200,7 @@ export class JobReports {
           )
             return null;
           const url = URL.parse(view.url);
-          if (!url || view.url !== url.origin + url.pathname) return null;
+          if (!url || !JOB_REPORT_DOCUMENTS.includes(view.url)) return null;
           const generation = randomUUID(),
             digest = policy.effectivePolicyDigest;
           const owner = {},
@@ -212,25 +213,33 @@ export class JobReports {
             hydrationId: view.hydrationId,
             partition: view.partition,
           };
-          const valid = (): boolean => {
-            if (ticket !== epoch || disposed) return false;
+          // The exact built-in and signed lists constrain both ends. Only the
+          // last segment (scene) may be shared across Studio's route aliases.
+          const scene = url.pathname.slice(url.pathname.lastIndexOf("/"));
+          const allowed = policy.reportDocuments.filter(location =>
+            JOB_REPORT_DOCUMENTS.includes(location) && location.startsWith(url.origin + "/") &&
+            location.endsWith(scene));
+          const currentUrl = (destination?: string): URL | null => {
+            if (ticket !== epoch || disposed) return null;
             const live = win.view(),
               current = host.policy();
             if (
               ticket === epoch &&
               eligible(live) &&
               matches(view, live) &&
-              live.url === view.url &&
+              allowed.includes(live.url) &&
+              (destination === undefined || allowed.includes(destination)) &&
               live.documentUrl === view.documentUrl &&
               live.mainFrame === view.mainFrame &&
               current?.source === "verified-envelopes" &&
               current.effectivePolicyDigest === digest &&
-              current.reportDocuments?.includes(view.url)
+              current.reportDocuments?.includes(live.url)
             )
-              return true;
+              return new URL(live.url);
             if (ticket === epoch) clear();
-            return false;
+            return null;
           };
+          const valid = (destination?: string): boolean => currentUrl(destination) !== null;
           let timer: NodeJS.Timeout | undefined;
           const draw = (): void => {
             if (!valid()) return;
@@ -280,12 +289,14 @@ export class JobReports {
           };
           const notify = async (input: JobReport): Promise<void> => {
             if (!host.enabled() || win.focused() || await host.confirmed(identity, input) !== true) return;
+            const pending = win.rechecking?.();
+            if (pending) await pending;
             const now = host.now();
             this.budget = this.budget.filter((t) => t > now - 60_000);
             if (
               this.budget.length >= 3 ||
               now - (last.get(input.state) ?? -Infinity) < 5000 ||
-              !valid() || !host.enabled() || win.focused()
+              win.rechecking?.() || !valid() || !host.enabled() || win.focused()
             )
               return;
             const success = input.state === "SUCCEEDED";
@@ -299,8 +310,13 @@ export class JobReports {
               oldest();
             }
             const close: () => void = win.notify(title, () => {
-              if (!notices.delete(close) || !valid() || !host.enabled()) return;
-              win.focusOriginal();
+              if (!notices.delete(close)) return;
+              const focus = () => {
+                if (!win.rechecking?.() && valid() && host.enabled()) win.focusOriginal();
+              };
+              const pending = win.rechecking?.();
+              if (pending) void pending.then(focus);
+              else focus();
             });
             notices.add(close);
           };
@@ -373,14 +389,18 @@ export class JobReports {
             async invoke(sender, frame, token, rawInput) {
               const pending = host.resumed?.();
               if (pending) await pending;
-              if (host.resumed?.() || !valid() || token !== generation || sender !== view.sender || frame !== view.mainFrame)
+              const handoff = win.rechecking?.();
+              if (handoff) await handoff;
+              const location = currentUrl();
+              if (host.resumed?.() || win.rechecking?.() || !location ||
+                  token !== generation || sender !== view.sender || frame !== view.mainFrame)
                 return forbidden();
               return transport.dispatch(
                 "jobs.v1.report",
                 {
                   caller: { kind: "web-frame", viewRole: "studio-main", frameToken: generation, docGeneration: ticket },
-                  origin: url.origin,
-                  pathname: url.pathname,
+                  origin: location.origin,
+                  pathname: location.pathname,
                   edgePrivilegeHeader: "studio-v1",
                   accountId: view.accountId,
                   workspaceId: view.workspaceId,

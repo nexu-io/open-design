@@ -105,6 +105,8 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
     attach(win, progress) {
       const view = win.webContents, profile = view.session, partition = randomUUID();
       let generation = 0, route = 0, workspaceId: string | null = null;
+      let handoff: Promise<void> | undefined;
+      let movement = 0;
       let proof: ResponseEvidence | undefined;
       let enter: (() => void) | undefined;
       let invalidate: (() => void) | undefined;
@@ -112,7 +114,7 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
       let stopReturn: (() => void) | undefined;
       const binding = reportWindow(win, {
         session: profile, partition, state: runtime.getState, workspace: () => workspaceId,
-        documentUrl: () => proof?.url,
+        documentUrl: () => proof?.url, rechecking: () => handoff,
         isolated: () => {
           const main = view.mainFrame;
           return live.has(partition) && main.framesInSubtree.every(frame => frame === main ||
@@ -128,6 +130,7 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
       function leave() {
         route++;
         workspaceId = null;
+        handoff = undefined;
         stopReturn?.();
         stopReturn = undefined;
         channel?.close();
@@ -147,7 +150,10 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
       resets.add(clear);
       function navigate(event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>) {
         if (!event.isMainFrame) return;
-        if (event.isSameDocument) return leave();
+        if (event.isSameDocument) {
+          if (!channel?.retains(jobLocation(event.url))) leave();
+          return;
+        }
         clear();
         const { session, boot, quit } = runtime.getState();
         // The initial navigation may finish before the policy request. Capture
@@ -182,8 +188,8 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
           if (!port) return revoke();
           channel = attachJobChannel(view, port, () => { if (visit === route) revoke(); });
           stopReturn = attachJobReturn(win, powerMonitor, () => {
-            void Promise.resolve(checking).then(() => {
-              if (visit === route && !checking && win.isFocused()) channel?.reconcile();
+            void Promise.all([checking, handoff]).then(() => {
+              if (visit === route && !checking && !handoff && win.isFocused()) channel?.reconcile();
             });
           });
         }
@@ -196,13 +202,35 @@ export function desktopJobs(runtime: DesktopShellRuntime, source: ReportSource |
               void admit(response, visit).catch(() => { if (visit === route) revoke(); });
             };
             enter();
-          }, revoke));
+          }, revoke, () => handoff));
         } catch { revoke(); }
       }
-      function moved(_: Electron.Event, _url: string, main: boolean) {
+      function moved(_: Electron.Event, url: string, main: boolean) {
         if (!main) return;
-        leave();
-        enter?.();
+        const location = jobLocation(url);
+        if (!channel?.retains(location)) {
+          leave();
+          enter?.();
+          return;
+        }
+        // Preserve the isolated receiver and samples while rechecking the same
+        // loader and session. No report can proceed on a changed workspace.
+        const visit = route, account = runtime.getState().session.activeAccountId;
+        if (!account || location !== jobLocation(view.getURL())) return clear();
+        movement++;
+        if (handoff) return;
+        // Coalesce rapid history changes. Keep one barrier until the check for
+        // the latest move finishes, so a slow earlier response cannot unblock it.
+        handoff = (async () => {
+          let step;
+          do {
+            step = movement;
+            const [owns, id] = await Promise.all([live.get(partition)?.owns(), workspace(profile, url, account)]);
+            if (visit !== route) return;
+            if (!owns || !id || id !== workspaceId || !channel?.retains(jobLocation(view.getURL()))) return clear();
+          } while (step !== movement);
+          handoff = undefined;
+        })().catch(() => { if (visit === route) clear(); });
       }
       function changed(_: Electron.Event, cookie: Electron.Cookie) {
         if (cookie.name === "om_session") clear();
