@@ -445,21 +445,29 @@ async function run(parsed, ctx) {
   if (advance && action !== 'rollback') snapshots.push('full.json');
   const snapshotDigests = {};
   const missing = [];
+  const pinned = {};
   for (const name of snapshots) {
     const path = versionOf(feed) + '/' + name;
     const prior = read(path);
+    // A timed-out create may still win after the next approval claims the
+    // journal. Carry forward only digests from this same operation and path.
+    const expected = recover ? record.snapshotDigests?.[name] ?? record.feedDigest : feedDigest;
+    const approved = Array.isArray(expected) ? expected : [expected];
     if (!prior) {
       missing.push(path);
-      snapshotDigests[name] = feedDigest;
+      const candidates = [...new Set([...approved, feedDigest])];
+      snapshotDigests[name] = candidates.length === 1 ? feedDigest : candidates;
+      pinned[name] = feedDigest;
       continue;
     }
-    const expected = recover ? record.snapshotDigests?.[name] ?? record.feedDigest : feedDigest;
     const previous = authenticated(prior.bytes, ctx);
     const { sequence, notBeforeMs, notAfterMs } = previous;
-    check(digest(prior.bytes) === expected &&
+    const actual = digest(prior.bytes);
+    check(approved.includes(actual) &&
       hash(previous) === hash({ ...feed, sequence, notBeforeMs, notAfterMs }), 'Different immutable snapshot');
     await confirm(path, prior.bytes);
-    snapshotDigests[name] = expected;
+    pinned[name] = actual;
+    snapshotDigests[name] = resuming ? expected : actual;
   }
   const intent = { sequence: feed.sequence, sha256, base, feedDigest, operation, original,
     latestDigest: advance ? feedDigest : baseline.digest,
@@ -468,11 +476,13 @@ async function run(parsed, ctx) {
   check(clock() < at + hour && (read(liveName)?.etag ?? null) === base.feedEtag, 'Expired or stale operation');
   // Claim the sequence before publishing any timestamped, immutable snapshot.
   // Lost PUT responses are recovered by replaying the exact approved operation.
+  let journal = progress;
   if (resuming) {
     check(json(intent).equals(progress.bytes), 'Recovery mismatch');
     await confirm(journalName, progress.bytes);
   } else {
-    await put(journalName, json(intent), base.journalEtag);
+    check(json(intent).length <= 16384, 'Recovery journal exceeds read limit');
+    journal = await put(journalName, json(intent), base.journalEtag);
   }
   function ownsJournal() {
     check(read(journalName)?.bytes.equals(json(intent)) && (read(liveName)?.etag ?? null) === base.feedEtag,
@@ -481,6 +491,13 @@ async function run(parsed, ctx) {
   for (const path of missing) {
     ownsJournal();
     await immutable(path, signed);
+  }
+  // Only narrow the journal after each winning object has passed origin
+  // and public verification. A lost CAS reply is safe to resume either way.
+  if (Object.values(snapshotDigests).some(Array.isArray)) {
+    ownsJournal();
+    intent.snapshotDigests = pinned;
+    await put(journalName, json(intent), journal.etag);
   }
   if (missing.length) {
     check(await ctx.githubLatest() === githubLatest, 'GitHub Latest changed');

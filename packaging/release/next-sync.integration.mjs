@@ -594,3 +594,59 @@ it("pins both snapshots across repeated reapproval and rejects substitutions bef
   assert.equal(live().sequence, 4);
   await call(args("verify", 4));
 });
+
+it("recovers when an earlier approved snapshot wins during journal takeover", async t => {
+  for (const name of ["feed-v2.json", "full.json"]) {
+    for (const retry of ["same", "fresh"]) {
+      const { store, objects, call, prepare, ctx, live, args, writes } = setup(t);
+      const path = "next/" + v(3) + "/" + name;
+      const journal = "next/rollout.json";
+      const put = store.put;
+      let delayed;
+      store.put = (...input) => {
+        if (input[0] === path) { delayed = input; throw Error("pending"); }
+        put(...input);
+      };
+      await assert.rejects(call(await prepare()), /pending/);
+      ctx.now = () => time + 1000;
+      const takeover = await prepare(3, 100, 100, "-b");
+      store.put = (...input) => {
+        if (input[0] === journal) put(...delayed);
+        put(...input);
+      };
+      await assert.rejects(call(takeover), /Immutable object differs/);
+      store.put = put;
+      const winner = objects.get(path);
+      assert.equal(winner.bytes, delayed[1]);
+      assert.ok(!objects.has("next/feed-v2.json"));
+      // Even a valid signature on a different, unapproved sequence must fail.
+      const payload = JSON.parse(winner.bytes).payload;
+      objects.set(path, { ...winner, bytes: ctx.sign({ ...payload, sequence: 73 }) });
+      await assert.rejects(call(takeover), /Different immutable snapshot/);
+      assert.ok(!objects.has("next/feed-v2.json"));
+      objects.set(path, winner);
+      const pending = objects.get(journal);
+      store.stale = path;
+      await assert.rejects(call(takeover), /Public digest/);
+      assert.equal(objects.get(journal), pending);
+      store.stale = undefined;
+      if (retry === "fresh") ctx.now = () => time + 7200000;
+      const recovery = retry === "same" ? takeover : await prepare(3, 100, 100, "-c");
+      if (retry === "same") {
+        store.put = (...input) => {
+          put(...input);
+          if (input[0] === journal) throw Error("lost pin acknowledgement");
+        };
+        await assert.rejects(call(recovery), /lost pin acknowledgement/);
+        assert.ok(!objects.has("next/feed-v2.json"));
+        store.put = put;
+      }
+      await call(recovery);
+      assert.equal(objects.get(path), winner);
+      assert.equal(writes.filter(key => key === path).length, 1);
+      assert.equal(JSON.parse(objects.get(journal).bytes).snapshotDigests[name], digest(winner.bytes));
+      assert.equal(live().sequence, retry === "same" ? 2 : 3);
+      await call(args("verify", live().sequence));
+    }
+  }
+});
