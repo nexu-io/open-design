@@ -507,6 +507,7 @@ import {
   getDetectedRuntimeVersions,
   ensureDetectedRuntimeCapabilities,
 } from './runtimes/detection.js';
+import { agentCapabilities } from './runtimes/capabilities.js';
 
 import {
   antigravityQuotaGuidance,
@@ -517,7 +518,10 @@ import {
 } from './runtimes/auth.js';
 import { readOpenCodePaymentFailure, readOpenCodeServiceFailure } from './runtimes/opencode-log.js';
 import { applyOpenCodeEventPlugin } from './runtimes/opencode-event-plugin.js';
-import { resolveOpenCodeEditBaseDirs } from './runtimes/opencode-permissions.js';
+import {
+  applyOpenCodeWorkspaceEnv,
+  resolveOpenCodeEditBaseDirs,
+} from './runtimes/opencode-permissions.js';
 import { createAgentStderrVisibilityFilter } from './amr-stderr-filter.js';
 import { createQoderStreamHandler } from './runtimes/qoder-stream.js';
 import { subscribe as subscribeFileEvents } from './project-watchers.js';
@@ -15394,6 +15398,9 @@ export async function startServer({
       }
       lifecycle.mark('launch_preflight_end');
       lifecycle.mark('process_spawn_start');
+      if (def.id === 'opencode' || def.id === 'byok-opencode') {
+        applyOpenCodeWorkspaceEnv(env, effectiveCwd, def.id);
+      }
       // A whole-prompt stdin prompt (plain text, or the runtime's own
       // one-shot framing) is handed over as a complete file at spawn; live
       // stdin protocols (Claude stream-json, JSON-RPC) keep the pipe. The
@@ -17099,6 +17106,7 @@ export async function startServer({
               loadSanitizedExport: createOpenCodeSanitizedExportLoader({
                 launchPath,
                 env: spawnedAgentEnv,
+                capabilities: agentCapabilities.get(def.id) ?? null,
               }),
             });
             for (const fact of facts) {
