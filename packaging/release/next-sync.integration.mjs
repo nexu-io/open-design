@@ -77,10 +77,11 @@ function setup(t) {
     assert.equal(writes.length, count);
     return call([...args, "--sha256", sha256, "--approval", "fixture"]);
   };
-  const prepare = async (n = 3, mac = 100, win = 100) => {
-    const out = join(dir, String(n));
+  const prepare = async (n = 3, mac = 100, win = 100, recovery = "") => {
+    const out = join(dir, String(n) + recovery);
     const args = ["plan", "--channel", "test", "--tag", tag(n), "--candidate-run", "123",
       "--baseline", n === 3 ? "none" : v(3), "--mac", String(mac), "--windows", String(win), "--out", out];
+    if (recovery) args.push("--recover");
     const dry = await preview(args);
     assert.equal(existsSync(out), false);
     const { sha256 } = await call(args);
@@ -526,4 +527,70 @@ it("reports a committed promotion when only post-write live readback lags", asyn
   await assert.rejects(write(args("promote", 2, "--tag", tag(4), "--mac", "100", "--windows", "100")), pendingLive);
   assert.equal(live().darwin.percentage, 100);
   assert.equal(live().win32.percentage, 100);
+});
+
+it("reapproves an expired apply after losing a signed snapshot PUT acknowledgement", async t => {
+  for (const name of ["feed-v2.json", "full.json"]) {
+    const { store, objects, ctx, call, prepare, args, live } = setup(t);
+    const apply = await prepare();
+    const path = "next/" + v(3) + "/" + name;
+    const put = store.put;
+    store.put = (...input) => {
+      put(...input);
+      if (input[0] === path) throw Error("lost snapshot acknowledgement");
+    };
+    await assert.rejects(call(apply), /lost snapshot/);
+    store.put = put;
+    const snapshot = objects.get(path);
+    assert.ok(snapshot && !objects.has("next/feed-v2.json"));
+    ctx.now = () => time + 7200000;
+    await assert.rejects(call(apply), /Expired approval/);
+    const approved = await prepare(3, 100, 100, "-recovery");
+    await call(approved);
+    assert.equal(objects.get(path), snapshot);
+    assert.equal(live().sequence, 2);
+    assert.equal(live().notBeforeMs, ctx.now());
+    await call(args("verify", 2));
+  }
+});
+
+it("pins both snapshots across repeated reapproval and rejects substitutions before switching", async t => {
+  const { store, objects, ctx, call, prepare, args, live, writes } = setup(t);
+  await call(await prepare());
+  const first = await prepare(4);
+  const prefix = "next/" + v(4) + "/";
+  const put = store.put;
+  let stop = prefix + "feed-v2.json";
+  store.put = (...input) => {
+    put(...input);
+    if (input[0] === stop) throw Error("lost snapshot acknowledgement");
+  };
+  await assert.rejects(call(first), /lost snapshot/);
+  const candidate = objects.get(stop);
+  assert.equal(JSON.parse(objects.get("next/rollout.json").bytes).feedDigest, digest(candidate.bytes));
+  ctx.now = () => time + 7200000;
+  await assert.rejects(prepare(5, 100, 100, "-wrong-version"), /original operation/);
+  await assert.rejects(prepare(4, 10, 0, "-wrong-rollout"), /original operation/);
+  stop = prefix + "full.json";
+  await assert.rejects(call(await prepare(4, 100, 100, "-second")), /lost snapshot/);
+  const full = objects.get(stop);
+  assert.notDeepEqual(full.bytes, candidate.bytes);
+  ctx.now = () => time + 14400000;
+  const final = await prepare(4, 100, 100, "-third");
+  const count = writes.length;
+  const original = candidate.bytes;
+  for (const bytes of [Buffer.from("{}"), full.bytes, objects.get("next/feed-v2.json").bytes]) {
+    candidate.bytes = bytes;
+    await assert.rejects(call(final));
+    assert.equal(writes.length, count);
+    assert.equal(candidate.bytes, bytes);
+    assert.equal(live().sequence, 1);
+  }
+  candidate.bytes = original;
+  await assert.rejects(call(final.slice(0, -2)), /Approval/);
+  await call(final);
+  assert.equal(objects.get(prefix + "feed-v2.json"), candidate);
+  assert.equal(objects.get(prefix + "full.json"), full);
+  assert.equal(live().sequence, 4);
+  await call(args("verify", 4));
 });

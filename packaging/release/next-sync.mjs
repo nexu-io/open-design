@@ -434,28 +434,39 @@ async function run(parsed, ctx) {
   const signed = await ctx.sign(structuredClone(feed), { sha256, approval: values.approval });
   check(Buffer.isBuffer(signed) && hash(authenticated(signed, ctx, clock())) === hash(feed), 'Signer mismatch');
   const feedDigest = digest(signed);
-  const intent = { sequence: feed.sequence, sha256, base, feedDigest, operation, original,
-    latestDigest: advance ? feedDigest : baseline.digest };
   if (candidate) {
     for (const [name, bytes] of candidate.packages) await immutable(name, bytes);
-    await snapshot('feed-v2.json');
+    await verifyPackages(feed);
   }
-  async function snapshot(name) {
+  // A previous approval may have written only one of the two snapshots.
+  // Keep each exact digest across subsequent reapprovals and lost replies.
+  const snapshots = [];
+  if (candidate) snapshots.push('feed-v2.json');
+  if (advance && action !== 'rollback') snapshots.push('full.json');
+  const snapshotDigests = {};
+  const missing = [];
+  for (const name of snapshots) {
     const path = versionOf(feed) + '/' + name;
     const prior = read(path);
-    if (prior && recover) {
-      const previous = authenticated(prior.bytes, ctx);
-      const { sequence, notBeforeMs, notAfterMs } = previous;
-      check(hash(previous) === hash({ ...feed, sequence, notBeforeMs, notAfterMs }), 'Different immutable snapshot');
-      return confirm(path, prior.bytes);
+    if (!prior) {
+      missing.push(path);
+      snapshotDigests[name] = feedDigest;
+      continue;
     }
-    await immutable(path, signed);
+    const expected = recover ? record.snapshotDigests?.[name] ?? record.feedDigest : feedDigest;
+    const previous = authenticated(prior.bytes, ctx);
+    const { sequence, notBeforeMs, notAfterMs } = previous;
+    check(digest(prior.bytes) === expected &&
+      hash(previous) === hash({ ...feed, sequence, notBeforeMs, notAfterMs }), 'Different immutable snapshot');
+    await confirm(path, prior.bytes);
+    snapshotDigests[name] = expected;
   }
-  if (advance && action !== 'rollback') await snapshot('full.json');
-  if (candidate) await verifyPackages(feed);
+  const intent = { sequence: feed.sequence, sha256, base, feedDigest, operation, original,
+    latestDigest: advance ? feedDigest : baseline.digest,
+    ...(snapshots.length && (!resuming || record.snapshotDigests) ? { snapshotDigests } : {}) };
   check(await ctx.githubLatest() === githubLatest, 'GitHub Latest changed');
   check(clock() < at + hour && (read(liveName)?.etag ?? null) === base.feedEtag, 'Expired or stale operation');
-  // A conditional journal claims this sequence before touching mutable pointers.
+  // Claim the sequence before publishing any timestamped, immutable snapshot.
   // Lost PUT responses are recovered by replaying the exact approved operation.
   if (resuming) {
     check(json(intent).equals(progress.bytes), 'Recovery mismatch');
@@ -466,6 +477,14 @@ async function run(parsed, ctx) {
   function ownsJournal() {
     check(read(journalName)?.bytes.equals(json(intent)) && (read(liveName)?.etag ?? null) === base.feedEtag,
       'Concurrent writer');
+  }
+  for (const path of missing) {
+    ownsJournal();
+    await immutable(path, signed);
+  }
+  if (missing.length) {
+    check(await ctx.githubLatest() === githubLatest, 'GitHub Latest changed');
+    check(clock() < at + hour, 'Expired before switch');
   }
   ownsJournal();
   check((read(latestName)?.etag ?? null) === (baseline?.etag ?? null), 'Concurrent baseline change');
