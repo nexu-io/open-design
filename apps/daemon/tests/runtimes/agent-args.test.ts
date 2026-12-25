@@ -389,6 +389,23 @@ test('pi args use rpc mode without --no-session and append model/thinking option
     '--thinking',
     'high',
   ]);
+
+  // `max` is in pi's VALID_THINKING_LEVELS alongside off…xhigh (verified
+  // against pi 1.7.0 through 1.9.0; the roster is unchanged across them). The
+  // daemon passes the value through unchanged, so the Settings picker must
+  // offer it and buildArgs must forward it rather than drop it.
+  assert.deepEqual(
+    (pi.reasoningOptions ?? []).map((o) => o.id),
+    ['default', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+    'pi reasoningOptions must list every --thinking level pi accepts',
+  );
+  const withMaxThinking = pi.buildArgs('', [], [], { reasoning: 'max' }, {});
+  assert.deepEqual(withMaxThinking, [
+    '--mode',
+    'rpc',
+    '--thinking',
+    'max',
+  ]);
 });
 
 test('pi fetchModels reads the model table from stdout', async () => {
@@ -420,6 +437,35 @@ test('pi fetchModels reads the model table from stdout', async () => {
     ]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('pi fallback models are pinned to current, provider-qualified ids', () => {
+  // The picker shows these hints when `pi --list-models` fails or times out.
+  // Pin the reviewed roster: a stale provider-qualified hint can resolve to
+  // a model on another provider. Keep a readable label on each hint.
+  const fallbacks = pi.fallbackModels ?? [];
+  assert.deepEqual(
+    fallbacks.map((model) => model.id),
+    [
+      'default',
+      'anthropic/claude-sonnet-5',
+      'anthropic/claude-opus-5',
+      'openai/gpt-6.2-sol',
+      'google/gemini-pro-latest',
+      'deepseek/deepseek-v4-pro',
+    ],
+  );
+  for (const model of fallbacks.slice(1)) {
+    assert.match(
+      model.id,
+      /^[a-z0-9-]+\/[A-Za-z0-9._-]+$/u,
+      `pi fallback ${model.id} must be provider-qualified`,
+    );
+    assert.ok(
+      model.label && model.label.length > 0,
+      `pi fallback ${model.id} needs a label`,
+    );
   }
 });
 
