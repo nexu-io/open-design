@@ -459,9 +459,18 @@ export const IMAGE_MODELS: MediaModel[] = [
   {
     id: 'gemini-3.1-flash-image-preview',
     label: 'nano-banana-2',
-    hint: 'Nano Banana · text-to-image',
+    hint: 'Nano Banana · text-to-image + edit',
     provider: 'nanobanana',
-    caps: ['t2i'],
+    caps: ['t2i', 'i2i'],
+  },
+  // Same generateContent API as nano-banana-2, so it routes through the
+  // integrated Nano Banana provider rather than the stub `google` one.
+  {
+    id: 'gemini-3-pro-image-preview',
+    label: 'nano-banana-pro',
+    hint: 'Nano Banana Pro · text-to-image + edit, up to 4K',
+    provider: 'nanobanana',
+    caps: ['t2i', 'i2i'],
   },
 
   // ImageRouter — OpenAI-compatible routed image models.
@@ -511,7 +520,6 @@ export const IMAGE_MODELS: MediaModel[] = [
   // Google.
   { id: 'imagen-4', label: 'imagen-4', hint: 'Google · latest', provider: 'google', caps: ['t2i'] },
   { id: 'imagen-3', label: 'imagen-3', hint: 'Google', provider: 'google', caps: ['t2i'] },
-  { id: 'gemini-3-pro-image-preview', label: 'gemini-3-pro-image', hint: 'Google · Nano Banana Pro', provider: 'google', caps: ['t2i', 'i2i'] },
 
   // Replicate hosted image models.
   { id: 'ideogram-v2', label: 'ideogram-v2', hint: 'Replicate · typography', provider: 'replicate', caps: ['t2i'] },
