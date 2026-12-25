@@ -4,30 +4,36 @@
 <meta charset="utf-8">
 <title>Live site snapshots</title>
 <style>
-body { font-family: system-ui, sans-serif; margin: 2em; }
-section { margin-bottom: 2em; }
-h2 { font-size: 1.2em; }
-img { max-width: 100%; height: auto; display: block; margin: 0.5em 0; }
+body { font-family: system-ui, sans-serif; margin: 2em; background: #f7f7f8; color: #111; }
+h1 { font-size: 1.6em; }
+p { color: #555; }
+section { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1em; margin-bottom: 1.5em; }
+h2 { font-size: 1.2em; margin-top: 0; }
+img { max-width: 100%; height: auto; display: block; margin: 0.5em 0; border-radius: 4px; }
 a { color: #066; }
+button { display: inline-block; margin-top: 0.5em; padding: 0.4em 0.8em; background: #066; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
 </style>
 </head>
 <body>
 <h1>Live site snapshots</h1>
-<p>Current public site screenshots captured for comparison with project sources.</p>
+<p>Current public site screenshots captured for comparison with project sources. Refresh by re-capturing the PNGs (see README).</p>
 <section>
 <h2>kytranempowerment.com</h2>
 <img loading="lazy" src="kytranempowerment.com.png" alt="kytranempowerment.com home">
 <p><a href="https://kytranempowerment.com/">https://kytranempowerment.com/</a></p>
+<button onclick="window.open('https://kytranempowerment.com/', '_blank')">Open live site</button>
 </section>
 <section>
 <h2>what-the-fact.com</h2>
 <img loading="lazy" src="what-the-fact.com.png" alt="what-the-fact.com home">
 <p><a href="https://what-the-fact.com/">https://what-the-fact.com/</a></p>
+<button onclick="window.open('https://what-the-fact.com/', '_blank')">Open live site</button>
 </section>
 <section>
 <h2>creed-ai.org</h2>
 <img loading="lazy" src="creed-ai.org.png" alt="creed-ai.org home">
 <p><a href="https://creed-ai.org/">https://creed-ai.org/</a></p>
+<button onclick="window.open('https://creed-ai.org/', '_blank')">Open live site</button>
 </section>
 </body>
 </html>
