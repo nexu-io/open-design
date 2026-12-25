@@ -192,7 +192,6 @@ if (mode === "timeout") {
 }
 dialog.showErrorBox = (_, message) => {
   notices.push(message);
-  if (mode === "download") decision.resolve();
 };
 dialog.showMessageBox = async (_, options) => {
   if (reauth) {
@@ -218,7 +217,11 @@ dialog.showMessageBox = async (_, options) => {
   assert.match(options.buttons.join(" "), /Retry|重试/);
   return { response: options.buttons.findIndex(label => /Retry|重试/.test(label)) };
 };
-dialog.showMessageBoxSync = () => { prompts++; decision.resolve(); return Number(discard); };
+dialog.showMessageBoxSync = (_, options) => {
+  prompts++;
+  decision.resolve(options);
+  return Number(discard);
+};
 const current = () => BrowserWindow.getAllWindows()[0];
 function login(other = false) {
   readyPage = Promise.withResolvers();
@@ -501,14 +504,15 @@ async function check() {
     }
     login(mode === "switch" || rejectedSwitch);
     if (rejectedSwitch) {
-      await decision.promise;
+      const prompt = await decision.promise;
       // A rejected switch must stay cancelled after the dialog returns.
       await delay(650);
       assert.deepEqual(commits, ["A"]);
-      assert.equal(prompts, mode === "cancel" ? 1 : 0);
+      assert.equal(prompts, mode === "decline-switch" ? 0 : 1);
       assert.equal(confirmations, browser ? 1 : 0);
       if (mode === "download") {
-        assert.match(notices[0], /download finishes/);
+        assert.equal(prompt.buttons[prompt.defaultId], "Wait for downloads");
+        assert.equal(prompt.cancelId, prompt.defaultId);
         release.resolve({ canceled: true });
       }
       if (browser) {

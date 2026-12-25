@@ -408,13 +408,18 @@ it("reloads the live editor after consent without stopping a download", budget, 
   const f = await setup(t, true);
   await f.attempt("A");
   const view = f.window().webContents;
-  view.isLoadingMainFrame = () => false;
   await view.loadURL(studio + "editor/p");
   f.download(() => assert.fail("download cancelled"));
   f.log.length = 0;
   dialog.showMessageBoxSync = () => { f.log.push("discard"); return 1; };
   view.reload = () => { f.log.push("reload"); f.events.emit("reloaded"); };
-  await f.attempt("A", "reloaded");
+  await f.attempt("A", "written", async () => { f.events.emit("written"); });
+  assert.deepEqual(f.log, ["commit:Active"]);
+  view.isLoadingMainFrame = () => false;
+  const reloaded = once(f.events, "reloaded");
+  assert.ok(view.listenerCount("did-stop-loading") > 0, "wait for the active document");
+  view.emit("did-stop-loading");
+  await reloaded;
   assert.deepEqual(f.log, ["commit:Active", "discard", "reload"]);
 });
 

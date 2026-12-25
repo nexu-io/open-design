@@ -1,7 +1,7 @@
 import { useChinese } from "./native-options.js";
 import { displayName } from "./next-identity.js";
 import { app, type BrowserWindow, dialog, session, type Session } from "electron";
-import { EventEmitter } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { z } from "zod";
@@ -117,7 +117,14 @@ export async function openAccountWindows(
         const view = win.webContents;
         const url = view.getURL();
         if (!isStudioSite(url)) return resumeExpiredStudio(view);
-        if (view.isLoadingMainFrame()) return;
+        // The in-flight document may still have been requested with the old cookie.
+        if (view.isLoadingMainFrame()) {
+          win.once("closed", cancel);
+          try { await once(view, "did-stop-loading", { signal }); }
+          catch { return; }
+          finally { win.off("closed", cancel); }
+          if (signal.aborted || !idle() || win.isDestroyed() || view.getURL() !== url) return;
+        }
         const decision = await confirmLeave(win, undefined, signal);
         if (decision === "cancel" || signal.aborted || !idle() || win.isDestroyed() || view.getURL() !== url) return;
         if (decision === "discard") {
