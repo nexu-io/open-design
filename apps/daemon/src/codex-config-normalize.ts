@@ -86,8 +86,8 @@ function matchQuotedValue(line: string, key: string): string | null {
 }
 
 /**
- * Resolve the `env_key` of the currently-selected Codex provider from a
- * config.toml string, or null when there is no custom provider / env_key.
+ * Resolve the auth environment key and base URL of the selected Codex provider
+ * from config.toml, or null when no provider is selected.
  *
  * Codex custom providers name the environment variable holding their API key
  * via `env_key`, e.g.:
@@ -102,9 +102,12 @@ function matchQuotedValue(line: string, key: string): string | null {
  *
  * Deliberately a narrow line scanner rather than a full TOML parse — matching
  * this module's regex-scoped handling of config.toml (the daemon ships no TOML
- * parser); it reads only the two fields it needs.
+ * parser); it reads only provider selection, env_key, and base_url.
  */
-export function extractCodexProviderEnvKey(toml: string): string | null {
+export function extractCodexProviderAuthConfig(toml: string): {
+  envKey: string | null;
+  baseUrl: string | null;
+} | null {
   const lines = String(toml || '').split(/\r?\n/);
 
   // The selected provider is a root-table key, which in TOML must appear before
@@ -121,10 +124,12 @@ export function extractCodexProviderEnvKey(toml: string): string | null {
   }
   if (!provider) return null;
 
-  // Walk the `[model_providers.<provider>]` table and return its `env_key`.
+  // Read auth fields only from the selected provider's table.
   const headerRe =
     /^\[\s*model_providers\.\s*(?:"([^"]*)"|'([^']*)'|([A-Za-z0-9_.-]+))\s*\]$/;
   let inSelectedTable = false;
+  let envKey: string | null = null;
+  let baseUrl: string | null = null;
   for (const raw of lines) {
     const line = stripTomlComment(raw).trim();
     if (line.startsWith('[')) {
@@ -134,10 +139,14 @@ export function extractCodexProviderEnvKey(toml: string): string | null {
       continue;
     }
     if (!inSelectedTable) continue;
-    const value = matchQuotedValue(line, 'env_key');
-    if (value) return value;
+    envKey = matchQuotedValue(line, 'env_key') ?? envKey;
+    baseUrl = matchQuotedValue(line, 'base_url') ?? baseUrl;
   }
-  return null;
+  return { envKey, baseUrl };
+}
+
+export function extractCodexProviderEnvKey(toml: string): string | null {
+  return extractCodexProviderAuthConfig(toml)?.envKey ?? null;
 }
 
 /**

@@ -1,5 +1,6 @@
 import { execAgentFile } from './invocation.js';
 import { readCodexProviderEnvKey } from '../codex-config-normalize.js';
+import { codexCopilotAuthGuidance, codexCopilotEnvKey } from './codex-copilot-auth.js';
 import { reportsPlatformProviderCredentialFault } from '../integrations/vela-errors.js';
 import type { RuntimeAgentDef, RuntimeEnv } from './types.js';
 
@@ -607,6 +608,14 @@ export async function probeAgentAuthStatus(
   // through to the generic classifier (#4456).
   const classifierId = probe.classifierAgentId ?? def.id;
   const agentName = def.name || def.id;
+  if (classifierId === 'codex') {
+    const copilotKey = codexCopilotEnvKey(env);
+    if (copilotKey) {
+      return hasNonEmptyEnv(env, [copilotKey])
+        ? { status: 'ok' }
+        : { status: 'missing', message: codexCopilotAuthGuidance(copilotKey) };
+    }
+  }
   if (hasProbeSatisfyingAuth(classifierId, env)) return { status: 'ok' };
   // Codex custom providers authenticate via a provider-specific `env_key` (e.g.
   // AZURE_OPENAI_API_KEY) declared in config.toml, even when `codex login

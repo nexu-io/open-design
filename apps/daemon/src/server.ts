@@ -14459,7 +14459,7 @@ export async function startServer({
         process.env,
         configuredAgentEnv,
         undefined,
-        { resolvedBin: agentLaunch.selectedPath },
+        { resolvedBin: agentLaunch.selectedPath, skipExternalAuthLookup: true },
       );
       await normalizeCodexConfigFile(codexConfigEnv);
 
