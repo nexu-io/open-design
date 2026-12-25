@@ -70,7 +70,7 @@ it("delivers one repeated fault and at most 15 errors and 40 results through the
   async function drain(reports) {
     await idle();
     assert.equal(reports.status, "on");
-    assert.deepEqual(JSON.parse(readFileSync(join(root, "health.json"), "utf8")).data.queue, []);
+    assert.deepEqual(JSON.parse(readFileSync(join(root, "health-beta.json"), "utf8")).data.queue, []);
     assert.ok(await reports.finish(true));
   }
   function check(count, errors, results) {
