@@ -15,6 +15,7 @@ Name "${DISPLAY}"
   SetOutPath "$PLUGINSDIR"
   File "identity.json"
   File "registration.ps1"
+  File "transaction.ps1"
   File "link.cs"
   File "setup-files.ps1"
   nsExec::ExecToStack '"$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "$PLUGINSDIR\setup-files.ps1" ${action} "$EXEPATH"'

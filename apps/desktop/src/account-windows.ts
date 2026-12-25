@@ -15,7 +15,7 @@ import { cancelMenuNavigation } from "./menu-navigation.js";
 import { confirmLeave } from "./close.js";
 import { flushStore } from "./shutdown.js";
 import { requestLogin } from "./login-action.js";
-import { studio } from "./studio.js";
+import { resumeExpiredStudio, studio } from "./studio.js";
 
 const schema = z.strictObject({
   guest: z.string().uuid(),
@@ -112,6 +112,7 @@ export async function openAccountWindows(
         committing = candidate.commit(profile);
         try { await committing; }
         finally { committing = undefined; }
+        if (!signal.aborted && idle() && !win.isDestroyed()) resumeExpiredStudio(win.webContents);
         return;
       }
       if (downloads.pending) {
