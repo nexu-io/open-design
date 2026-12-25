@@ -49,6 +49,8 @@ function renderSkillsSection(
     onSkillsRefresh?: () => void | Promise<void>;
     onSkillsChanged?: (id?: string) => void;
     filesById?: Record<string, Array<{ path: string; kind: 'file' | 'directory'; size: number | null }>>;
+    importError?: { status: number; code?: string; message: string };
+    deleteError?: { status: number; code?: string; message: string };
   },
 ) {
   const setCfg = vi.fn();
@@ -65,6 +67,13 @@ function renderSkillsSection(
       });
     }
     if (url === '/api/skills/import' && init?.method === 'POST') {
+      if (options?.importError) {
+        const { status, code, message } = options.importError;
+        return new Response(
+          JSON.stringify({ error: code ? { code, message } : message }),
+          { status, headers: { 'content-type': 'application/json' } },
+        );
+      }
       const payload = init.body
         ? (JSON.parse(init.body as string) as { name?: string; description?: string; body?: string; triggers?: string[] })
         : {};
@@ -87,6 +96,13 @@ function renderSkillsSection(
       );
     }
     if (url.startsWith('/api/skills/') && init?.method === 'DELETE') {
+      if (options?.deleteError) {
+        const { status, code, message } = options.deleteError;
+        return new Response(
+          JSON.stringify({ error: code ? { code, message } : message }),
+          { status, headers: { 'content-type': 'application/json' } },
+        );
+      }
       const id = decodeURIComponent(url.split('/').pop() ?? '');
       catalog = catalog.filter((skill) => skill.id !== id);
       return new Response(JSON.stringify({ ok: true }), {
@@ -612,5 +628,113 @@ describe('SkillsSection', () => {
     await waitFor(() => {
       expect(onSkillsChanged).toHaveBeenCalledWith('user-skill');
     });
+  });
+
+  it('shows a localized delete failure in the row without opening a draft form', async () => {
+    renderSkillsSection(
+      [makeSkill({ id: 'user-skill', name: 'User skill', source: 'user' })],
+      {
+        locale: 'zh-CN',
+        deleteError: { status: 403, code: 'BAD_REQUEST', message: 'Cannot uninstall built-in items' },
+      },
+    );
+
+    const row = await screen.findByTestId('skill-row-user-skill');
+    fireEvent.click(within(row).getByTestId('skills-delete'));
+    fireEvent.click(within(row).getByTestId('skills-delete-confirm'));
+
+    const alert = await within(row).findByRole('alert');
+    expect(alert.textContent).toContain(zhCN['settings.skillsOperationErrorInvalid']);
+    const details = alert.querySelector('details');
+    expect(details?.querySelector('summary')?.textContent).toBe(
+      zhCN['settings.skillsOperationErrorDetails'],
+    );
+    expect(details?.textContent).toContain('Cannot uninstall built-in items');
+    expect(screen.queryByTestId('skills-create-form')).toBeNull();
+    // The row stays armed so the user can retry or back out.
+    expect(within(row).getByTestId('skills-delete-confirm')).toBeTruthy();
+
+    fireEvent.click(within(row).getByText(zhCN['common.cancel']));
+    expect(within(row).queryByRole('alert')).toBeNull();
+
+    // A failed delete must not leak into the next draft form.
+    fireEvent.click(screen.getByTestId('skills-new'));
+    const form = await screen.findByTestId('skills-create-form');
+    expect(form.querySelector('.library-import-error')).toBeNull();
+  });
+
+  it('shows the daemon message for a code-less delete failure instead of a generic status line', async () => {
+    renderSkillsSection(
+      [makeSkill({ id: 'user-skill', name: 'User skill', source: 'user' })],
+      { deleteError: { status: 500, message: 'Error: boom' } },
+    );
+
+    const row = await screen.findByTestId('skill-row-user-skill');
+    fireEvent.click(within(row).getByTestId('skills-delete'));
+    fireEvent.click(within(row).getByTestId('skills-delete-confirm'));
+
+    const alert = await within(row).findByRole('alert');
+    expect(alert.textContent).toContain('Error: boom');
+    expect(alert.textContent).not.toMatch(/Delete failed/);
+    expect(alert.querySelector('details')).toBeNull();
+  });
+
+  it('localizes a BAD_REQUEST skill import error in a Chinese UI and keeps the raw detail secondary', async () => {
+    renderSkillsSection([], {
+      locale: 'zh-CN',
+      importError: { status: 400, code: 'BAD_REQUEST', message: 'skill name "demo" is reserved' },
+    });
+
+    fireEvent.click(await screen.findByTestId('skills-new'));
+    const form = await screen.findByTestId('skills-create-form');
+    fireEvent.change(within(form).getByPlaceholderText('my-skill'), {
+      target: { value: 'New skill' },
+    });
+    fireEvent.change(within(form).getAllByRole('textbox').at(-1)!, {
+      target: { value: '# New skill\n\nDo the thing.' },
+    });
+    fireEvent.click(within(form).getByTestId('skills-save'));
+
+    const errorBox = await waitFor(() => {
+      const box = form.querySelector('.library-import-error');
+      expect(box).toBeTruthy();
+      return box as HTMLElement;
+    });
+    // Primary line is the localized summary, not the daemon's English.
+    expect(errorBox.textContent).toContain(zhCN['settings.skillsOperationErrorInvalid']);
+    expect(within(errorBox).queryByText('skill name "demo" is reserved')).toBeTruthy();
+    // The raw message is demoted into a <details> disclosure, never a <p>.
+    const details = errorBox.querySelector('details');
+    expect(details).toBeTruthy();
+    expect(details!.closest('p')).toBeNull();
+    expect(details!.querySelector('summary')?.textContent).toBe(
+      zhCN['settings.skillsOperationErrorDetails'],
+    );
+    expect(details!.textContent).toContain('skill name "demo" is reserved');
+  });
+
+  it('falls back to the raw daemon message for unmapped skill error codes', async () => {
+    renderSkillsSection([], {
+      locale: 'zh-CN',
+      importError: { status: 422, code: 'VALIDATION_FAILED', message: 'frontmatter field "mode" is not supported' },
+    });
+
+    fireEvent.click(await screen.findByTestId('skills-new'));
+    const form = await screen.findByTestId('skills-create-form');
+    fireEvent.change(within(form).getByPlaceholderText('my-skill'), {
+      target: { value: 'New skill' },
+    });
+    fireEvent.change(within(form).getAllByRole('textbox').at(-1)!, {
+      target: { value: '# New skill\n\nDo the thing.' },
+    });
+    fireEvent.click(within(form).getByTestId('skills-save'));
+
+    const errorBox = await waitFor(() => {
+      const box = form.querySelector('.library-import-error');
+      expect(box).toBeTruthy();
+      return box as HTMLElement;
+    });
+    expect(errorBox.textContent).toContain('frontmatter field "mode" is not supported');
+    expect(errorBox.querySelector('details')).toBeNull();
   });
 });

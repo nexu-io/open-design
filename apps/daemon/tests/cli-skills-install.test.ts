@@ -43,6 +43,13 @@ describe('od skill CLI', () => {
           headers: req.headers,
         });
         res.setHeader('content-type', 'application/json');
+        if (req.method === 'DELETE' && req.url === '/api/skills/color-expert') {
+          res.statusCode = 403;
+          res.end(JSON.stringify({
+            error: { code: 'BAD_REQUEST', message: 'Cannot uninstall built-in items' },
+          }));
+          return;
+        }
         if (req.method === 'GET') {
           if (req.url === '/api/skills') {
             res.end(JSON.stringify({ skills: [completeSkill] }));
@@ -182,6 +189,41 @@ describe('od skill CLI', () => {
       method: 'POST',
       url: '/api/skills/install',
       body: JSON.stringify({ source: 'https://github.com/leonxlnx/taste-skill' }),
+    });
+  });
+
+  it('prints the daemon message and code when uninstall is refused', async () => {
+    const result = await runCli([
+      'skill',
+      'uninstall',
+      'color-expert',
+      '--daemon-url',
+      baseUrl,
+    ]);
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(
+      'DELETE /api/skills/color-expert failed: 403 Cannot uninstall built-in items (BAD_REQUEST)',
+    );
+    expect(result.stderr).not.toContain('[object Object]');
+  });
+
+  it('keeps the coded error object in uninstall --json output', async () => {
+    const result = await runCli([
+      'skill',
+      'uninstall',
+      'color-expert',
+      '--daemon-url',
+      baseUrl,
+      '--json',
+    ]);
+
+    expect(result.code).toBe(1);
+    expect(JSON.parse(result.stdout)).toEqual({
+      ok: false,
+      id: 'color-expert',
+      status: 403,
+      error: { code: 'BAD_REQUEST', message: 'Cannot uninstall built-in items' },
     });
   });
 
