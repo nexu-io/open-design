@@ -1,5 +1,17 @@
 import type { KernelInput, SliceResult, UpdaterState } from "./types.js";
 
+// Only an explicitly idle snapshot permits an update to interrupt the session.
+export function canRestartForUpdate(work: {
+  direct: number | undefined;
+  children: number | undefined;
+  saving: boolean | undefined;
+  connecting: boolean | undefined;
+  changing: boolean | undefined;
+}): boolean {
+  return work.direct === 0 && work.children === 0 && work.saving === false &&
+    work.connecting === false && work.changing === false;
+}
+
 export function reduceUpdaterSlice(
   state: UpdaterState,
   input: KernelInput,
@@ -41,4 +53,19 @@ export function reduceUpdaterSlice(
     default:
       return [state, []];
   }
+}
+
+// A writable local data volume is eligible too. Only the system Applications
+// directory may be root-owned. The installed bundle must always be ours.
+export function canUpdateInPlace(location: {
+  translocated: boolean; inDownloads: boolean; foreignHome: boolean;
+  local: boolean; readOnly: boolean; diskImage: boolean; sameVolume: boolean;
+  writable: boolean; systemApplications: boolean;
+  user: bigint | undefined; parentOwner: bigint; bundleOwner: bigint;
+}): boolean {
+  return location.translocated === false && location.inDownloads === false && location.foreignHome === false &&
+    location.local === true && location.readOnly === false && location.diskImage === false &&
+    location.sameVolume === true && location.writable === true && location.user !== undefined &&
+    location.bundleOwner === location.user && (location.parentOwner === location.user ||
+      (location.systemApplications === true && location.parentOwner === 0n));
 }

@@ -8,6 +8,8 @@ import { attachDownloadFeedback } from "./download-feedback.js";
 import { isStudioSite } from "./studio.js";
 
 export interface Downloads {
+  readonly directCount: number;
+  offerInterruptedDownload(): boolean;
   children: Set<UtilityProcess>;
   pending: Promise<void> | undefined;
   closing: boolean;
@@ -31,14 +33,35 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
   });
   const feedback = attachDownloadFeedback(win);
   const direct = new Set<Electron.DownloadItem>();
+  const interrupted = new Set<Electron.DownloadItem>();
+  function offerInterruptedDownload(): boolean {
+    const item = interrupted.values().next().value;
+    if (!item || !direct.has(item)) return false;
+    const zh = app.getLocale().startsWith("zh");
+    const name = suggestion(parse(item.getFilename()).base);
+    const buttons = zh ? ["稍后处理", "取消下载"] : ["Later", "Cancel download"];
+    if (item.canResume()) buttons.push(zh ? "继续下载" : "Resume download");
+    fireAndLog(dialog.showMessageBox(win, {
+      message: zh ? "下载中断，更新已暂停" : "Update paused for an interrupted download",
+      detail: name + "\n" + (zh ? "请取消下载或等下载完成后，在「帮助」中再次检查更新。" :
+        "Cancel the download or wait for it to finish, then check for updates again in Help."),
+      buttons, defaultId: 0, cancelId: 0, noLink: true,
+    }).then(({ response }) => {
+      if (!interrupted.has(item) || !direct.has(item) || downloads.closing || win.isDestroyed()) return;
+      if (response === 1) item.cancel();
+      if (response === 2 && item.canResume()) item.resume();
+    }), "download_interrupted");
+    return true;
+  }
   function disposeFeedback(): void {
+    interrupted.clear();
     feedback.reset();
     for (const item of direct) {
       direct.delete(item);
       try { item.cancel(); } catch { /* Chromium already destroyed the item. */ }
     }
   }
-  const downloads: Downloads = { children, pending: undefined, closing: false, disposeFeedback };
+  const downloads: Downloads = { get directCount() { return direct.size; }, offerInterruptedDownload, children, pending: undefined, closing: false, disposeFeedback };
   const profile = win.webContents.session;
   profile.on("will-download", onDownload);
   win.once("closed", () => {
@@ -62,10 +85,12 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
         if (!direct.has(item)) return;
         // A resumable interruption need not be followed by done.
         if (state === "interrupted") {
+          interrupted.add(item);
           transfer?.finish({ state: "failed" });
           transfer = undefined;
           return;
         }
+        interrupted.delete(item);
         if (item.isPaused()) return;
         transfer ??= feedback.start();
         transfer.progress(item.getReceivedBytes(), item.getTotalBytes());
@@ -74,6 +99,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
       item.on("updated", progress);
       item.once("done", (_, state) => {
         item.off("updated", progress);
+        interrupted.delete(item);
         if (!direct.delete(item)) return;
         if (!transfer && state !== "completed") return;
         (transfer ?? feedback.start()).finish(state === "completed" ? { state, path: item.getSavePath() }

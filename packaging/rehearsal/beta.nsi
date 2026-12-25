@@ -8,6 +8,35 @@ RequestExecutionLevel user
 !endif
 Name "${DISPLAY}"
 !define ROOT "$LOCALAPPDATA\Programs\${INTERNAL}"
+
+; Both operations run the copy embedded in this executable, never installed scripts.
+!macro RunSetup action
+  InitPluginsDir
+  SetOutPath "$PLUGINSDIR"
+  File "identity.json"
+  File "registration.ps1"
+  File "link.cs"
+  File "setup-files.ps1"
+  nsExec::ExecToStack '"$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "$PLUGINSDIR\setup-files.ps1" ${action} "$EXEPATH"'
+  Pop $0
+  Pop $1
+  StrCmp $0 0 done
+  StrCmp $0 10 0 +3
+  MessageBox MB_ICONINFORMATION "Modified files were preserved in the application folder." /SD IDOK
+  Goto done
+  !ifdef UNSIGNED_FIXTURE
+    FileOpen $2 "$TEMP\od-nsis-fixture.log" w
+    FileWriteUTF16LE $2 "$0 $1"
+    FileClose $2
+  !endif
+  SetErrorLevel 1
+  StrCmp $0 23 0 +2
+  SetErrorLevel 23
+  MessageBox MB_ICONSTOP "OpenDesign Beta ${action} failed ($0). $1 Close the app and retry. Check for existing files or shortcuts." /SD IDOK
+  Abort
+done:
+!macroend
+
 !ifdef GENERATE
 OutFile "generate.exe"
 SilentInstall silent
@@ -17,54 +46,12 @@ SectionEnd
 Section "Uninstall"
   StrCmp $INSTDIR "${ROOT}" +2
   Abort
-  SetOutPath "$TEMP"
-  !include "remove.nsh"
-  Delete "$INSTDIR\Uninstall ${INTERNAL}.exe"
-  RMDir "$INSTDIR"
+  !insertmacro RunSetup uninstall
 SectionEnd
 !else
-; Compile the extraction code before login. windows.mjs appends length-prefixed
-; files at PAYLOAD_OFFSET in this exact order, then signs the complete EXE.
 OutFile "OpenDesign-Setup.exe"
-Function ExtractEntry
-  FileOpen $1 "$INSTDIR\$9" w
-  IfErrors failed
-  System::Call 'kernel32::ReadFile(p r0, *i .r3, i 4, *i .r4, p 0)i.r5'
-  StrCmp $5 0 failed
-  IntCmp $4 4 loop failed failed
-loop:
-  IntCmp $3 0 done failed +1
-  StrCpy $6 65536
-  IntCmp $3 $6 read +1 read
-  StrCpy $6 $3
-read:
-  System::Call 'kernel32::ReadFile(p r0, p r2, i r6, *i .r4, p 0)i.r5'
-  StrCmp $5 0 failed
-  StrCmp $4 $6 +2
-  Goto failed
-  System::Call 'kernel32::WriteFile(p r1, p r2, i r6, *i .r4, p 0)i.r5'
-  StrCmp $5 0 failed
-  StrCmp $4 $6 +2
-  Goto failed
-  IntOp $3 $3 - $6
-  Goto loop
-failed:
-  SetErrorLevel 1
-  Abort
-done:
-  FileClose $1
-FunctionEnd
 Section
   StrCpy $INSTDIR "${ROOT}"
-  IfFileExists "$INSTDIR\*.*" 0 +2
-  Abort
-  SetOutPath "$INSTDIR"
-  FileOpen $0 "$EXEPATH" r
-  FileSeek $0 ${PAYLOAD_OFFSET} SET
-  System::Alloc 65536
-  Pop $2
-  !include "install.nsh"
-  System::Free $2
-  FileClose $0
+  !insertmacro RunSetup install
 SectionEnd
 !endif
