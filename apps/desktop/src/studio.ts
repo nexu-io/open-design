@@ -1,4 +1,5 @@
 import { displayName } from "./next-identity.js";
+import { isCloseProbe } from "./close.js";
 import { attachProfileScript } from "./profile-scripts.js";
 import { projectsFor } from "./project-windows.js";
 import { projectId, studio } from "./project-route.js";
@@ -93,9 +94,43 @@ export function resumeExpiredStudio(view: WebContents): void {
   expiredViews.get(view)?.();
 }
 
+// Chromium on macOS can crash during accessibility layout on image mouse-down
+// when the offscreen footer uses content-visibility: auto. Remove this workaround
+// once Chromium ships the upstream fix.
+function attachFooterVisibility(view: WebContents): void {
+  let documentId = 0;
+  let navigating = false;
+  let active: string | undefined;
+  const trusted = () => !view.isDestroyed() && isStudioSite(view.getURL());
+  view.on("did-start-navigation", event => {
+    if (event.isMainFrame && !event.isSameDocument && !isCloseProbe(view, event.url)) navigating = true;
+  });
+  view.on("did-navigate", () => {
+    documentId++;
+    navigating = false;
+    active = undefined;
+  });
+  view.on("did-navigate-in-page", (_, _url, main) => {
+    if (!main || !active || view.isDestroyed() || trusted()) return;
+    const key = active;
+    active = undefined;
+    fireAndLog(view.removeInsertedCSS(key), "studio_footer_remove");
+  });
+  async function apply(): Promise<void> {
+    if (navigating || !trusted()) return;
+    const current = documentId;
+    const key = await view.insertCSS(".om-capability-index { content-visibility: visible !important; }", { cssOrigin: "user" });
+    if (view.isDestroyed()) return;
+    if (current !== documentId || navigating || !trusted()) await view.removeInsertedCSS(key);
+    else active = key;
+  }
+  view.on("dom-ready", () => fireAndLog(apply(), "studio_footer_visibility"));
+}
+
 export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void, safe = false, reports?: HealthReports,
   launch?: HealthReports): (url?: string) => void {
   const view = win.webContents;
+  if (process.platform === "darwin") attachFooterVisibility(view);
   const recovery = recoveryPage(zh);
   const expired = recoveryPage(zh, false, true);
   function load(url: string, first?: HealthReports): void {
