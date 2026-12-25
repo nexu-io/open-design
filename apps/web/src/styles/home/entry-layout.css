@@ -256,26 +256,81 @@
   .entry-shell--no-header .entry { transition-delay: 0ms; }
 }
 
-/* Narrow window: below the comfortable split width the docked rail
-   auto-collapses instead of squeezing into a broken sliver — the grid track
-   zeroes out and the floating panel is clipped and inert. The open state is
-   preserved, so widening the window restores the rail as it was. */
+/* Narrow window: below the comfortable split width the docked rail becomes
+   an overlay drawer instead of squeezing into a broken sliver or leaving
+   phones/tablets with an unreachable sidebar. */
+.entry-nav-rail__scrim {
+  display: none;
+}
+
 @media (max-width: 1080px) {
   .entry-shell--no-header .entry.entry--rail-open {
     grid-template-columns: 0 minmax(0, 1fr);
   }
   .entry--rail-open .entry-nav-rail {
-    overflow: hidden;
-    pointer-events: none;
+    position: fixed;
+    top: var(--workspace-tabs-chrome-height, 44px);
+    bottom: 0;
+    left: 0;
+    width: min(236px, 85vw);
+    z-index: 100;
+    overflow: visible;
+    pointer-events: auto;
+  }
+  .entry--rail-open .entry-nav-rail__panel {
+    background: var(--bg-panel, var(--bg));
+    border-radius: 16px;
+    padding: 8px;
+    box-shadow:
+      var(--shadow-sm),
+      inset 0 0 0 1px var(--glass-refract-ring-edge, var(--border));
+  }
+  .entry--rail-open .entry-nav-rail__scrim {
+    display: block;
+    position: fixed;
+    top: var(--workspace-tabs-chrome-height, 44px);
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 95;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    background: color-mix(in srgb, var(--text, #000) 20%, transparent);
+    cursor: default;
   }
   /* …and the content card takes over the left gutter, exactly as it does when
      the user collapses the rail themselves. It cannot inherit that rule: the
-     auto-collapse deliberately KEEPS `.entry--rail-open` on the element so
-     widening restores the rail as it was, so `.entry:not(.entry--rail-open)
+     overlay drawer leaves `.entry--rail-open` on the element, so `.entry:not(.entry--rail-open)
      .entry-main--scroll` never matches at this width — and the card sat flush
      against the window edge while the right side kept its 12. */
   .entry-shell--no-header .entry.entry--rail-open .entry-main--scroll {
+    grid-column: 2;
     margin-left: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .workspace-tabs-strip:has(.workspace-tabs-rail-actions) {
+    min-width: 52px;
+  }
+  .workspace-tabs-rail-actions {
+    margin-left: 4px;
+  }
+  .workspace-chrome-account-actions {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-right: 6px;
+    overflow: visible;
+  }
+  .entry-top-right-cluster {
+    gap: 6px;
+  }
+}
+
+@media (max-width: 380px) {
+  .entry-top-right-cluster .entry-star-badge {
+    display: none;
   }
 }
 /* Topbar panel toggle — the single affordance left visible when the rail
