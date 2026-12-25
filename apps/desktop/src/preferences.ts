@@ -114,8 +114,8 @@ export function preferencesMenu(win: BrowserWindow, zh: boolean, forcedOff: bool
           const { response } = await dialog.showMessageBox(win, {
             message: zh ? "允许发送稳定性报告？" : "Share stability reports?",
             detail: zh
-              ? `为诊断故障，向 Sentry 发送版本、芯片、时间、随机会话和事件号、错误代码与计数。无作品或转储。接收方可见 IP，报告保留 ${reports.retentionDays} 天。本机待发记录 24 小时后过期。随时可关闭，已发送的数据无法撤回。`
-              : `To diagnose failures, send version, chip, times, random session and event IDs, error codes and counts to Sentry. No content or dumps. Sentry sees your IP and retains reports for ${reports.retentionDays} days. Pending reports expire after 24 hours. Turning this off cannot recall sent reports.`,
+              ? `向 Sentry 的 refly-ai/open-design-web 项目发送错误代码、次数、版本、渠道、架构、时间和随机编号。下次启动起还会发送启动和会话结果。不含作品、账号、路径或设备标识。接收方可见 IP，保留时间待确认。本机待发记录 24 小时后过期。可随时关闭，已发送的数据无法撤回。`
+              : `Send error codes, counts, version, channel, architecture, times and random IDs to refly-ai/open-design-web in Sentry. Launch and session outcomes start on the next launch. No work, accounts, paths or device IDs. Sentry sees your IP. Retention is pending confirmation. Local reports expire after 24 hours. Turn off anytime. Sent reports cannot be recalled.`,
             buttons: zh ? ["取消", "允许"] : ["Cancel", "Allow"], defaultId: 0, cancelId: 0,
           });
           if (response !== 1 || win.isDestroyed() || !win.isEnabled()) return;

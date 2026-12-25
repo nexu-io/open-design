@@ -10,7 +10,8 @@ import { createJournal } from "../dist/telemetry/journal.js";
 it("persists clean exit before the host process exits and never recovers it as abnormal", t => {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), "health-exit-")));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const receiver = JSON.stringify({ host: "o1.ingest.sentry.io", project: "1", publicKey: "0".repeat(32), retentionDays: 1 });
+  const receiver = JSON.stringify({ product: "opendesign-unified", channel: "beta", purpose: "stability-v2",
+    host: "o4507205453414400.ingest.us.sentry.io", project: "4512643265396736", publicKey: "0".repeat(32) });
   const instance = { root, version: "1.0.0-beta.3", arch: "arm64", chip: "arm64",
     target: createHash("sha256").update(receiver).digest("hex") };
   // Seed consent with an expired session so only the child has a live init.
@@ -21,7 +22,7 @@ it("persists clean exit before the host process exits and never recovers it as a
   const read = () => JSON.parse(readFileSync(join(root, "health.json"), "utf8")).data;
   const stopped = read();
   assert.equal(createJournal(instance)("open", Date.now()), "on");
-  assert.deepEqual(read().queue.map(p => p.kind), ["exited", "init"]);
+  assert.deepEqual(read().queue.map(p => p.kind), ["exited"]);
   assert.equal(stopped.current, null);
   assert.deepEqual(stopped.queue.map(p => p.kind), ["exited"]);
 });
