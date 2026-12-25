@@ -10,12 +10,13 @@ app.setPath("userData", process.env.OD_SMOKE_ROOT);
 app.commandLine.appendSwitch("host-resolver-rules", "MAP * ~NOTFOUND, EXCLUDE 127.0.0.1");
 let mode, launches = 0;
 const notices = [];
+const exchange = Promise.withResolvers();
 app.on("session-created", profile => {
   profile.webRequest.onBeforeRequest(({ url }, done) => done({ cancel: !url.startsWith("http://127.0.0.1:") }));
   profile.fetch = async url => {
     if (mode === "offline") throw new TypeError("offline");
     if (url.endsWith("/exchange")) {
-      if (mode === "slow-exchange") await delay(3200);
+      if (mode === "slow-exchange") await exchange.promise;
       await profile.cookies.set({ url: studio, name: "om_session", value: "fixture", httpOnly: true, secure: true, path: "/studio" });
       return Response.json({ ok: true, user: { id: "A" }, workspaceId: "W" });
     }
@@ -55,7 +56,15 @@ app.whenReady().then(async () => {
   for (mode of ["success", "cancel", "timeout", "offline", "slow-exchange", "slow-browser"]) {
     page = undefined;
     notices.length = 0;
-    const result = await requestLogin(win, false, new AbortController().signal);
+    const attempt = requestLogin(win, false, new AbortController().signal);
+    if (mode === "slow-exchange") {
+      // The callback page must scrub the query before the client can finish.
+      await once(tab.webContents, "did-finish-load");
+      assert.ok(!new URL(tab.webContents.getURL()).search);
+      await delay(3200);
+      exchange.resolve();
+    }
+    const result = await attempt;
     const success = ["success", "slow-exchange", "slow-browser"].includes(mode);
     assert.equal(result?.accountId, success ? "A" : undefined);
     assert.ok(win.isVisible() && win.isFocused());
@@ -69,8 +78,9 @@ app.whenReady().then(async () => {
       assert.ok(/^http:\/\/127\.0\.0\.1:\d+\/callback$/.test(tab.webContents.getURL()));
       const text = await tab.webContents.executeJavaScript("document.body.innerText");
       assert.ok(!text.includes("private-fixture"));
-      assert.match(text, success ? /已登录.*OpenDesign/ : /登录未完成/);
-      assert.match(text, success ? /signed in/ : /incomplete/);
+      assert.match(text, /浏览器验证已完成，请回到 OpenDesign 继续。此页可以关闭。/);
+      assert.match(text, /Browser verification is complete. Return to OpenDesign to continue. You can close this page./);
+      assert.doesNotMatch(text, /已登录|已换号|signed in|account switched/i);
       assert.equal(await tab.webContents.executeJavaScript("performance.getEntriesByType('resource').length"), 0);
     }
     console.log("PASS browser sign-in, foreground and prompt", mode);

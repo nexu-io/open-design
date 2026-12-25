@@ -11,23 +11,18 @@ const identity = z.object({ authenticated: z.literal(true), user, activeWorkspac
 export { GatewayError } from "./login-window.js";
 const failed = (): Error => new Error("Studio sign-in did not complete");
 
-interface Callback {
-  code: string;
-  complete(success: boolean): void;
-}
-
-function callback(start: URL, launch: (url: string) => Promise<void>, signal: AbortSignal): Promise<Callback> {
+function callback(start: URL, launch: (url: string) => Promise<void>, signal: AbortSignal): Promise<string> {
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
     const state = randomBytes(32).toString("base64url");
     const server = createServer({ headersTimeout: 5000, maxHeaderSize: 8192 });
     let settled = false;
-    function finish(result?: Callback): void {
+    function finish(code?: string): void {
       if (settled) return;
       settled = true;
       signal.removeEventListener("abort", cancel);
       server.close();
-      if (result) resolve(result);
+      if (code) resolve(code);
       else {
         server.closeAllConnections();
         reject(failed());
@@ -54,22 +49,19 @@ function callback(start: URL, launch: (url: string) => Promise<void>, signal: Ab
         url.searchParams.getAll("code").length === 1 && /^[\w-]{1,256}$/.test(code) &&
         returned.length === state.length && timingSafeEqual(returned, Buffer.from(state));
       const nonce = randomBytes(18).toString("base64");
-      function respond(success: boolean): void {
-        res.writeHead(success ? 200 : 400, {
-          "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "Connection": "close",
-          "Content-Security-Policy": `default-src 'none'; frame-ancestors 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'`,
-          "Content-Type": "text/html; charset=utf-8",
-        });
-        res.end(`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>${displayName}</title>
+      // The browser step ends here. Studio may still decline the account change.
+      res.writeHead(valid ? 200 : 400, {
+        "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "Connection": "close",
+        "Content-Security-Policy": `default-src 'none'; frame-ancestors 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'`,
+        "Content-Type": "text/html; charset=utf-8",
+      });
+      res.end(`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>${displayName}</title>
 <script nonce="${nonce}">history.replaceState(null, "", "/callback")</script>
 <style nonce="${nonce}">body{display:grid;place-content:center;min-height:100vh;margin:0;font:16px/1.6 system-ui;text-align:center;color:#263045}h1{font-size:22px}p{margin:0;color:#53617a}</style>
-<h1>${success ? "已登录，可以关闭此页，回到 " : "登录未完成，请回到 "}${displayName}。</h1>
-<p lang="en">${success ? "You’re signed in. Close this tab and return to " : "Sign-in incomplete. Return to "}${displayName}.</p></html>`);
-      }
-      if (!valid) return respond(false);
-      // Release the listener immediately. Report success only after exchange and verification.
-      req.socket.setTimeout(0);
-      finish({ code, complete: respond });
+<h1>${valid ? `浏览器验证已完成，请回到 ${displayName} 继续。此页可以关闭。` : `验证未完成，请回到 ${displayName}。`}</h1>
+<p lang="en">${valid ? `Browser verification is complete. Return to ${displayName} to continue. You can close this page.` :
+  `Verification incomplete. Return to ${displayName}.`}</p></html>`);
+      if (valid) finish(code);
     });
     server.listen(0, "127.0.0.1", () => {
       const address = server.address();
@@ -94,7 +86,6 @@ export async function verifyLogin(
   signal.throwIfAborted();
   base = new URL(base).href.replace(/\/?$/, "/");
   const pending = session.fromPartition("login-" + randomBytes(16).toString("hex"), { cache: false });
-  let returned: Callback | undefined;
   try {
     const browser = typeof launch === "function";
     async function readCookie(): Promise<Electron.Cookie> {
@@ -113,9 +104,9 @@ export async function verifyLogin(
       start.searchParams.set("code_challenge", createHash("sha256").update(codeVerifier).digest("base64url"));
       start.searchParams.set("code_challenge_method", "S256");
       if (switchAccount) start.searchParams.set("switch", "1");
-      returned = await callback(start, launch, signal);
+      const code = await callback(start, launch, signal);
       onReturn?.();
-      handoff = { code: returned.code, codeVerifier, redirectUri: start.searchParams.get("redirect_uri") };
+      handoff = { code, codeVerifier, redirectUri: start.searchParams.get("redirect_uri") };
     } else {
       landed = await signInWindow(launch.parent, launch.zh, pending, signal, readCookie);
     }
@@ -142,8 +133,6 @@ export async function verifyLogin(
     if (expected.user.id !== actual.user.id || workspace !== actual.activeWorkspaceId) throw failed();
     if ((await readCookie()).value !== cookie.value) throw failed();
     options.signal.throwIfAborted();
-    returned?.complete(true);
-    returned = undefined;
     return {
       accountId: actual.user.id,
       async commit(profile) {
@@ -158,7 +147,6 @@ export async function verifyLogin(
       },
     };
   } finally {
-    returned?.complete(false);
     await Promise.allSettled([
       pending.clearAuthCache(),
       pending.clearData().catch(() => pending.clearStorageData()),

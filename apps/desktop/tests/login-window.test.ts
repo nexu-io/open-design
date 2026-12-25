@@ -57,7 +57,7 @@ it("uses the browser by default and leaves both sessions untouched when switchin
   shell.openExternal = async () => { opened = true; };
   dialog.showMessageBox = async (_, options) => {
     assert.deepEqual(options.buttons, ["换账号", "取消"]);
-    assert.match(options.message, /浏览器会退出/);
+    assert.match(options.message, /浏览器会先退出.*中途取消.*不会恢复/);
     return { response: 1 };
   };
   assert.equal(await requestBrowser({ isDestroyed: () => false }, true, new AbortController().signal, true), undefined);

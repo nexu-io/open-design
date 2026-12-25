@@ -24,8 +24,8 @@ export async function requestLogin(win: BrowserWindow, zh: boolean, cancel: Abor
     const choice = await dialog.showMessageBox(win, {
       type: "question", signal: cancel, defaultId: 0, cancelId: 1,
       buttons: zh ? ["换账号", "取消"] : ["Switch Account", "Cancel"],
-      message: zh ? "浏览器会退出当前的 Studio 账号。要重新登录吗？" :
-        "Your browser will sign out of Studio. Sign in with another account?",
+      message: zh ? "继续后，浏览器会先退出当前的 Studio 账号。即使中途取消，也不会恢复原来的登录。" :
+        "Your browser will sign out of Studio first. Canceling later won’t sign you back in.",
     });
     if (choice.response !== 0) return;
   }
