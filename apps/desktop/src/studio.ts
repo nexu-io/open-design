@@ -159,9 +159,10 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     if (!projectsFor(win)?.duplicate(destination, false)) load(destination);
   });
   function destinationFor(raw: string): string {
-    if (!projectId(raw)) return studio;
-    const url = new URL(raw);
-    return url.origin + url.pathname.replace(/\/$/, "");
+    const url = URL.parse(raw);
+    const project = url && raw.startsWith(studio) && isStudioSite(raw) &&
+      /^\/studio\/((?:editor|project)\/[A-Za-z0-9_-]{1,128})\/?$/.exec(url.pathname);
+    return project ? studio + project[1] : studio;
   }
   function remember(page: string, url: string): void {
     const destination = destinationFor(url);
