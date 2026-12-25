@@ -14,6 +14,7 @@ const hooks = registerHooks({
   },
 });
 const { attachStudio, recoveryPage, studio } = await import("../dist/studio.js");
+const { confirmLeave, isCloseProbe } = await import("../dist/close.js");
 hooks.deregister();
 
 function editor(t, platform = "darwin") {
@@ -136,4 +137,29 @@ it("never calls a destroyed view when insertion resolves late or ready fires aga
   await tick();
   assert.equal(calls, 1);
   assert.deepEqual(a.removed, []);
+});
+
+it("ignores only the active close probe and still recovers an ordinary main-frame failure", async t => {
+  const { view, win, navigate } = editor(t);
+  const loads = [];
+  const frame = { framesInSubtree: [] };
+  frame.framesInSubtree.push(frame);
+  Object.assign(view.session, { protocol: { handle() {}, unhandle() {} }, flushStorageData() {} });
+  Object.assign(view, {
+    id: 1, mainFrame: frame, isCrashed: () => false, isLoadingMainFrame: () => false,
+    executeJavaScriptInIsolatedWorld: async (_, [{ code }]) => !code.includes("hasUnsent"),
+    async loadURL(url) {
+      loads.push(url);
+      if (isCloseProbe(view, url)) {
+        view.emit("did-start-navigation", { url, isMainFrame: true, isSameDocument: false });
+        view.emit("did-fail-load", {}, -2, "", url, true);
+      }
+    },
+  });
+  navigate(studio + "explore");
+  assert.equal(await confirmLeave(win), "allow");
+  assert.equal(loads.length, 1);
+  assert.match(loads[0], /^od-close:\/\/local\//);
+  view.emit("did-fail-load", {}, -106, "", studio + "explore", true);
+  assert.equal(loads[1], recoveryPage(false));
 });

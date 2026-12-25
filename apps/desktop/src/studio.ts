@@ -216,6 +216,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     recover();
   }
   view.on("did-fail-load", (_, code, _description, url, main) => {
+    if (isCloseProbe(view, url)) return;
     if (main && code !== -3 && isStudioSite(url)) loadFailed();
     else if (main && code !== -3 && url !== recovery) recover();
   });
