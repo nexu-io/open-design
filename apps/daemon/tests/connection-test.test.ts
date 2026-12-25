@@ -45,6 +45,7 @@ import { listProviderModels } from '../src/integrations/provider-models.js';
 import { readVelaCredentialRevision } from '../src/integrations/vela.js';
 import { startServer } from '../src/server.js';
 import { getRememberedLiveModels, rememberLiveModels } from '../src/runtimes/models.js';
+import { agentCapabilities } from '../src/runtimes/capabilities.js';
 import { amrModelLoadingCache } from '../src/runtimes/amr-model-cache.js';
 import { buildAmrModelCacheKey } from '../src/runtimes/amr-model-probe.js';
 
@@ -4203,6 +4204,60 @@ process.stdin.on('end', () => {
       expect(result.kind).toBe('agent_auth_required');
       expect(result.kind).not.toBe('unknown');
     });
+  });
+
+  it('passes --model on argv when agy advertises --model in --help', async () => {
+    const markerDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'od-agy-model-conn-'));
+    const argvFile = path.join(markerDir, 'argv.json');
+    try {
+      agentCapabilities.delete('antigravity');
+      await withFakeAntigravity(
+        `
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+if (args[0] === '--version') {
+  console.log('1.5.25');
+  process.exit(0);
+}
+if (args[0] === '--help') {
+  console.log('Usage: agy [flags]\\n  --dangerously-skip-permissions\\n  --model\\n');
+  process.exit(0);
+}
+fs.writeFileSync(${JSON.stringify(argvFile)}, JSON.stringify(args));
+let stdin = '';
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', (c) => { stdin += c; });
+process.stdin.on('end', () => {
+  console.log(JSON.stringify({ event: 'init', conversation_id: 'c1' }));
+  console.log(JSON.stringify({
+    event: 'step_update',
+    step_update: { conversation_id: 'c1', step_index: 1, state: 'DONE', step_type: 'agent_response', text_delta: 'ok' },
+  }));
+  console.log(JSON.stringify({ event: 'result', result: { conversation_id: 'c1', status: 'SUCCESS', response: 'ok' } }));
+  process.exit(0);
+});
+`,
+        async () => {
+          const result = await testAgentConnection({
+            agentId: 'antigravity',
+            model: 'gemini-4-neon-low',
+          });
+          expect(result.ok).toBe(true);
+          expect(result.model).toBe('gemini-4-neon-low');
+          const captured = JSON.parse(await fsp.readFile(argvFile, 'utf8')) as string[];
+          const logIdx = captured.indexOf('--log-file');
+          const modelIdx = captured.indexOf('--model');
+          const skipIdx = captured.indexOf('--dangerously-skip-permissions');
+          expect(logIdx).toBe(0);
+          expect(modelIdx).toBe(2);
+          expect(captured[modelIdx + 1]).toBe('gemini-4-neon-low');
+          expect(skipIdx).toBe(4);
+        },
+      );
+    } finally {
+      agentCapabilities.delete('antigravity');
+      await fsp.rm(markerDir, { recursive: true, force: true });
+    }
   });
 
   it('keeps OpenCode smoke tests green when git bootstrap is unavailable', async () => {
