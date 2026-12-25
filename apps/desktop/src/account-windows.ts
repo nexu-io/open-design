@@ -40,7 +40,7 @@ export async function openAccountWindows(
       initial = file.read()?.data ?? file.write({ guest: randomUUID(), owner: null, active: null }).data;
       break;
     } catch (error) {
-      if (!retryStartup(error)) throw error;
+      if (!await retryStartup(error, root)) throw error;
     }
   }
   const zh = useChinese();

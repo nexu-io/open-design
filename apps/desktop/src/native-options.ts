@@ -1,6 +1,7 @@
+import { probeFolder, verifiedFolder } from "./download-folder.js";
 import { app, dialog, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
 import { dirname, join } from "node:path";
-import { type DesktopOptions, desktopOptions, usableDownloadFolder } from "@open-design/desktop-adapters";
+import { type DesktopOptions, desktopOptions } from "@open-design/desktop-adapters";
 
 const storage = () => desktopOptions(dirname(app.getPath("userData")));
 export function options(): DesktopOptions {
@@ -16,7 +17,7 @@ export function useChinese(): boolean {
 let warnedDirectory: string | undefined;
 export function downloadPath(win: BrowserWindow, name: string): string {
   const directory = options().directory;
-  if (!directory || usableDownloadFolder(directory)) {
+  if (!directory || verifiedFolder(directory)) {
     warnedDirectory = undefined;
     return join(directory || app.getPath("downloads"), name);
   }
@@ -73,10 +74,14 @@ export function nativeOptions(win: BrowserWindow, zh: boolean, available: () => 
         try {
           const result = await dialog.showOpenDialog(win, { properties: ["openDirectory", "createDirectory"] });
           if (!result.canceled) path = result.filePaths[0];
+          if (path && !await probeFolder(path)) {
+            path = undefined;
+            if (!win.isDestroyed() && available()) notice(folderError);
+          }
         } catch { notice(folderError); }
         finally { selecting = false; }
         if (!path || !ready()) return;
-        if (!usableDownloadFolder(path)) return notice(folderError);
+        if (win.isDestroyed()) return;
         save({ directory: path });
       } },
       { label: t("使用系统下载目录", "Use system Downloads folder"), click() { save({ directory: null }); } },

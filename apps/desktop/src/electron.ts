@@ -22,17 +22,20 @@ import { createWindowState } from "./window-state.js";
 
 startDesktop(launchDesktop);
 function launchDesktop(): void {
-const { protocols, distributionId } = loadDistributionManifest();
-const root = configureDesktopPaths(app);
-configureSpelling();
-const args = sanitizeProcessArgv(process.argv, protocols);
-const scheme = protocols.length === 1 ? protocols[0]! : "";
-const activation = activationRequest(process.argv.slice(1), scheme);
-if (app.isPackaged && args.rejectedFlags.length) {
-  app.exit(1);
-} else if (!app.requestSingleInstanceLock({ activation })) {
-  app.quit();
-} else {
+  const { protocols, distributionId } = loadDistributionManifest();
+  const root = configureDesktopPaths(app);
+  configureSpelling();
+  const args = sanitizeProcessArgv(process.argv, protocols);
+  const scheme = protocols.length === 1 ? protocols[0]! : "";
+  const activation = activationRequest(process.argv.slice(1), scheme);
+  if (app.isPackaged && args.rejectedFlags.length) {
+    app.exit(1);
+    return;
+  }
+  if (!app.requestSingleInstanceLock({ activation })) {
+    app.quit();
+    return;
+  }
   const testBuild = app.name === internalName;
   const bindActivation = attachLinks(activation === "open", scheme);
   const reports = TelemetryGate.desktop(root, app.isPackaged, app.getVersion(), app.runningUnderARM64Translation,
@@ -129,5 +132,4 @@ if (app.isPackaged && args.rejectedFlags.length) {
     bindActivation(runtime, win, ready);
     return { win, open };
   })).catch(() => { reports?.record("main.startup"); app.exit(1); }), "startup");
-}
 }

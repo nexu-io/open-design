@@ -1,6 +1,9 @@
-import { storageFailure, storageMessage, type StorageFailure } from "./storage-errors.js";
+import storageCopy from "./storage-copy.json" with { type: "json" };
+import { checkDestination } from "./storage-check.js";
+import { probeFolder } from "./download-folder.js";
+import { storageFailure, type StorageFailure } from "./storage-errors.js";
 import type { PartialDownload } from "./download-worker.js";
-import { useChinese, downloadPath } from "./native-options.js";
+import { useChinese as chinese, downloadPath, options } from "./native-options.js";
 import { displayName } from "./next-identity.js";
 import { dialog, net, session, utilityProcess, type BrowserWindow, type UtilityProcess } from "electron";
 import { link, lstat, mkdtemp, rm } from "node:fs/promises";
@@ -37,6 +40,12 @@ function suggestion(raw: string): string {
 }
 
 export function attachDownloads(win: BrowserWindow, origins: readonly string[]): Downloads {
+  const refreshFolder = () => {
+    const directory = options().directory;
+    if (directory) void probeFolder(directory);
+  };
+  refreshFolder();
+  win.on("focus", refreshFolder);
   const children = new Set<UtilityProcess>();
   const isolated = session.fromPartition("transfer", { cache: false });
   isolated.webRequest.onHeadersReceived((details, done) => {
@@ -85,7 +94,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     interrupted.delete(item);
   }
   function exportAgain(): void {
-    if (!suspended && !downloads.closing && !win.isDestroyed()) dialog.showErrorBox(displayName, useChinese()
+    if (!suspended && !downloads.closing && !win.isDestroyed()) dialog.showErrorBox(displayName, chinese()
       ? "下载无法继续，请重新导出。" : "Download cannot resume. Export again.");
   }
   function offerInterruptedDownload(): boolean {
@@ -97,7 +106,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     if (!current || downloads.closing || win.isDestroyed()) return false;
     if (current.asking) return true;
     current.offered = current.asking = true;
-    const zh = useChinese();
+    const zh = chinese();
     const valid = () => interrupted.get(item) === current && !downloads.closing && !win.isDestroyed();
     const resume = (): void => {
       if (!valid()) return;
@@ -154,6 +163,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
   const profile = win.webContents.session;
   profile.on("will-download", onDownload);
   win.once("closed", () => {
+    win.off("focus", refreshFolder);
     profile.off("will-download", onDownload);
     disposeFeedback();
   });
@@ -172,6 +182,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     // Chromium owns blob URLs and authenticated same-origin exports, including Save As.
     if ((target.protocol === "blob:" || target.protocol === "https:") &&
         target.origin === new URL(source.getURL()).origin) {
+      refreshFolder();
       item.setSaveDialogOptions({
         defaultPath: downloadPath(win, suggestion(item.getFilename())),
         properties: ["showOverwriteConfirmation", "dontAddToRecent"],
@@ -219,7 +230,16 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
         if (!direct.delete(item)) return;
         if (state === "interrupted") {
           transfer?.finish({ state: "failed" });
-          return exportAgain();
+          const path = item.getSavePath();
+          if (!path) return exportAgain();
+          const bytes = item.getTotalBytes() - item.getReceivedBytes();
+          fireAndLog(checkDestination(dirname(path), bytes).then(reason => {
+            if (owner !== feedback.generation || suspended || downloads.closing || win.isDestroyed()) return;
+            if (!reason) return exportAgain();
+            const text = chinese() ? storageCopy.zh : storageCopy.en;
+            dialog.showErrorBox(displayName, text.saveReason[reason] + text.exportAgain);
+          }), "download_destination");
+          return;
         }
         if (!transfer && state !== "completed") return;
         (transfer ?? feedback.start(owner)).finish(state === "completed" ? { state, path: item.getSavePath() }
@@ -231,7 +251,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     event.preventDefault();
     if (target.protocol !== "https:" || !origins.includes(target.origin)) return;
     if (saves.length >= 8) {
-      dialog.showErrorBox(displayName, useChinese()
+      dialog.showErrorBox(displayName, chinese()
         ? "下载队列已满，请稍后重试。" : "Download queue full. Try again later.");
       return;
     }
@@ -251,11 +271,9 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
         }
         const request = saves[0]!;
         const stale = () => saves[0] !== request || downloads.closing || win.isDestroyed();
-        const zh = useChinese();
-        const retry = request.retry;
-        request.retry = false;
+        const zh = chinese();
         try {
-          const copy = await save(request.url, request.filename, request.owner, stale, retry);
+          const copy = await save(request.url, request.filename, request.owner, stale, request.retry);
           if (copy && !suspended && !stale()) await dialog.showMessageBox(win, {
             type: "none", message: zh ? "已保留原文件。副本已保存到" : "Original kept. Copy saved to",
             detail: copy, buttons: [zh ? "好" : "OK"],
@@ -263,20 +281,22 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
         } catch (error) {
           const reason = error instanceof SaveFailure ? error.reason : storageFailure(error);
           if (reason) {
+            const text = zh ? storageCopy.zh : storageCopy.en;
             const response = await ask(() => !stale(), {
-              type: "error", message: storageMessage(reason, zh),
-              buttons: zh ? ["重试或另存为…", "取消下载"] : ["Retry or Save As…", "Cancel download"],
+              type: "error", message: text.saveReason[reason], buttons: text.saveButtons,
               defaultId: 0, cancelId: 1, noLink: true,
-            }).catch(() => undefined);
+            }).catch(() => {
+              // fail-open: a dismissed native sheet must never retry a write.
+              return 1;
+            });
             if (response === 0 && !stale()) {
               request.retry = true;
               continue;
             }
           } else if (!suspended && !stale()) dialog.showErrorBox(displayName, zh
             ? "下载失败，链接可能已过期。请重新导出。" : "Download failed. The link may have expired. Export again.");
-        } finally {
-          if (!request.retry && saves[0] === request) saves.shift();
         }
+        if (saves[0] === request) saves.shift();
       }
     } finally {
       downloads.pending = undefined;
@@ -284,7 +304,16 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
   }
 
   async function save(url: string, filename: string, owner: number, stale: () => boolean, retry = false): Promise<string | undefined> {
-    const result = await dialog.showSaveDialog(win, { defaultPath: retry ? filename : downloadPath(win, filename), properties: ["showOverwriteConfirmation", "dontAddToRecent"] });
+    const directoryHint = options().directory;
+    if (!retry && directoryHint) {
+      await probeFolder(directoryHint);
+      await waitForEditor();
+      if (stale()) return;
+    }
+    const result = await dialog.showSaveDialog(win, {
+      defaultPath: retry ? filename : downloadPath(win, filename),
+      properties: ["showOverwriteConfirmation", "dontAddToRecent"],
+    });
     if (result.canceled || stale()) return;
     const original = await lstat(result.filePath, { bigint: true }).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "ENOENT") throw error;
@@ -292,7 +321,7 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
     });
     while (suspended) await suspended.promise;
     if (stale()) return;
-    const zh = useChinese();
+    const zh = chinese();
     if (original) {
       if (!original.isFile()) throw new Error("Invalid destination");
       const choice = await dialog.showMessageBox(win, {

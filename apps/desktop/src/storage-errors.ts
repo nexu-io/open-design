@@ -14,14 +14,3 @@ export function storageFailure(error: unknown): StorageFailure | undefined {
       }
   }
 }
-
-export function storageMessage(reason: StorageFailure, zh: boolean, startup = false): string {
-  if (startup) {
-    if (reason === "full") return zh ? "应用数据盘空间不足。请释放空间后重试。" : "Free space on the app data drive and retry.";
-    if (reason === "readonly") return zh ? "应用数据盘为只读。请恢复写入后重试。" : "The app data drive is read-only. Enable writing and retry.";
-    return zh ? "无权写入应用数据目录。请检查权限后重试。" : "No permission to write app data. Check permissions and retry.";
-  }
-  if (reason === "full") return zh ? "保存位置空间不足。" : "Not enough space at the save location.";
-  if (reason === "readonly") return zh ? "保存位置为只读。" : "The save location is read-only.";
-  return zh ? "无权写入保存位置。" : "No permission to write to the save location.";
-}

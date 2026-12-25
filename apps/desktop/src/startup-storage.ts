@@ -1,15 +1,23 @@
+import copy from "./storage-copy.json" with { type: "json" };
+import { checkDestination } from "./storage-check.js";
+import { dirname } from "node:path";
 import { app, dialog } from "electron";
-import { useChinese } from "./native-options.js";
-import { storageFailure, storageMessage } from "./storage-errors.js";
+import { useChinese as chinese } from "./native-options.js";
+import { storageFailure } from "./storage-errors.js";
 
-export function retryStartup(error: unknown): boolean {
-  const reason = storageFailure(error);
+function cannotOpen(error: unknown): boolean {
+  const e = error as { code?: string; errcode?: number } | null;
+  return e?.code === "ERR_SQLITE_ERROR" && ((e.errcode ?? 0) & 255) === 14;
+}
+
+export async function retryStartup(error: unknown, root: string): Promise<boolean> {
+  const reason = storageFailure(error) ?? (cannotOpen(error) ? await checkDestination(root, 1) : undefined);
   if (!reason) return false;
-  const zh = useChinese();
+  const text = chinese() ? copy.zh : copy.en;
   return dialog.showMessageBoxSync({
-    type: "error", message: zh ? "OpenDesign 无法启动" : "OpenDesign could not start",
-    detail: storageMessage(reason, zh, true), defaultId: 0, cancelId: 1, noLink: true,
-    buttons: zh ? ["重试", "退出"] : ["Retry", "Quit"],
+    type: "error", message: text.startup,
+    detail: text.startupReason[reason], defaultId: 0, cancelId: 1, noLink: true,
+    buttons: text.startupButtons,
   }) === 0;
 }
 
@@ -18,10 +26,13 @@ export function retryStartup(error: unknown): boolean {
 export function startDesktop(start: () => void): void {
   try { start(); }
   catch (error) {
-    if (!storageFailure(error)) throw error;
-    void app.whenReady().then(() => {
-      try { if (retryStartup(error)) app.relaunch(app.isPackaged ? { args: [] } : {}); }
-      finally { app.exit(1); }
+    if (!storageFailure(error) && !cannotOpen(error)) throw error;
+    void app.whenReady().then(async () => {
+      try {
+        if (await retryStartup(error, dirname(app.getPath("userData")))) {
+          app.relaunch(app.isPackaged ? { args: [] } : {});
+        }
+      } finally { app.exit(1); }
     });
   }
 }
