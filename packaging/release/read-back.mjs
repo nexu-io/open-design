@@ -1,3 +1,4 @@
+// Retry policy adapted from nexu-io/opentv@f8ce87cc scripts/release/verify-public.ts (Apache-2.0).
 import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 

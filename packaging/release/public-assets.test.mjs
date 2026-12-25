@@ -39,3 +39,17 @@ test('reject missing, extra, replaced, stale or private releases', async () => {
       { object: { type: 'commit', sha: r.sha ?? sha } } : r)));
   }
 });
+
+test('proof workflow restricts issuance to the dedicated caller and pins every action', async () => {
+  const { readFileSync } = await import('node:fs');
+  const workflow = readFileSync(new URL('../../.github/workflows/next-beta-proof.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /workflow_call:/);
+  assert.match(workflow, /github.workflow_ref == 'nexu-io\/open-design\/.github\/workflows\/next-beta-publish.yml@refs\/heads\/next-beta-publish'/);
+  assert.doesNotMatch(workflow, /workflow_dispatch|secrets\.|contents: write|upload-artifact/);
+  assert.equal(workflow.match(/actions\/attest@1e69f48acb82d1966a394da916b4c1698aa569d6/g).length, 4);
+  for (const { slot } of data.files) {
+    assert(workflow.includes('subject-path: subjects/${{ fromJSON(inputs.' + slot + ').name }}'));
+    assert(workflow.includes('sbom-path: ' + slot + '.cdx.json'));
+  }
+  assert(workflow.indexOf('run: node packaging/release/proof.mjs') < workflow.indexOf('uses: actions/attest@'));
+});

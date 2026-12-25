@@ -69,7 +69,7 @@ The CycloneDX predicate contains the SBOM. Save the verified JSON with the run.
 
 ```bash
 gh release download "$tag" -R "$repo" -p "${pkg:?}" -p SHA256SUMS
-verify=(-R "$repo" --signer-workflow "$repo/.github/workflows/next-beta-publish.yml"
+verify=(-R "$repo" --signer-workflow "$repo/.github/workflows/next-beta-proof.yml"
   --source-ref refs/heads/next-beta-publish --source-digest "$sha" --deny-self-hosted-runners)
 gh attestation verify SHA256SUMS "${verify[@]}"
 awk -v f="$pkg" '$2==f{print;n++} END{exit n!=1}' SHA256SUMS | shasum -a 256 -c -

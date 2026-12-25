@@ -31,15 +31,19 @@ export function verifyBinding(bom, file, version, hash) {
   for (const { ref, dependsOn } of bom.dependencies) assert(refs.has(ref) && dependsOn.every(id => refs.has(id)));
 }
 
-export function reviewedRun(env) {
+export function reviewedRun() {
+  const { SIGNED_ARM64, SIGNED_INTEL, SIGNED_WINDOWS, DRAFT_ID, SUMS_ID, GITHUB_SHA } = process.env;
+  const env = { SIGNED_ARM64, SIGNED_INTEL, SIGNED_WINDOWS };
   const data = plan(JSON.parse(readFileSync('packaging/release/beta.json')));
   const signed = Object.fromEntries(data.files.map(({ slot }) =>
     [slot, JSON.parse(env['SIGNED_' + slot.toUpperCase()])]));
-  return { plan: data, signed, id: Number(env.DRAFT_ID), sumsId: Number(env.SUMS_ID), sha: env.GITHUB_SHA };
+  return { plan: data, signed, id: Number(DRAFT_ID), sumsId: Number(SUMS_ID), sha: GITHUB_SHA };
 }
 
 if (import.meta.main) {
-  const run = reviewedRun(process.env);
+  const run = reviewedRun();
+  assert.equal(run.plan.files.length, 3, 'Proof requires the full release matrix');
+  assert(!['1.0.0-beta.1', '1.0.0-beta.2', '1.0.0-beta.999'].includes(run.plan.version));
   const download = await publicAssets(run);
   mkdirSync('subjects');
   writeFileSync('subjects/SHA256SUMS', await download('SHA256SUMS'), { flag: 'wx' });
