@@ -216,6 +216,7 @@ jobs:
           node packaging/internal/guard-packaging.mjs
           node --test packaging/rehearsal/*.test.mjs
           mkdir -p out/rehearsal
+          node packaging/rehearsal/version.mjs
           node packaging/internal/build.mjs win32-x64
       - name: Validate the reviewed signing identities and recipient
         id: reviewed

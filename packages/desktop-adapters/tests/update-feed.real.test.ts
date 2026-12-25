@@ -121,7 +121,8 @@ it("keeps the v1 reader strict when the same test signer also signs v2", async t
   const source = { url: "http://127.0.0.1:" + (server.address() as AddressInfo).port + "/",
     publicKeyPem: publicKey.export({ type: "spki", format: "pem" }).toString() };
   const read = () => stageUpdate(source, target, root, new AbortController().signal, () => true);
-  await assert.rejects(read(), /unrecognized_keys/);
+  await assert.rejects(read(), error => error instanceof Error &&
+    error.message === "Invalid release" && updateFailureKind(error) === "verification");
   payload = { ...target, version: "1.0.0-beta.3", product: fixture.product, sha256,
     size: bytes.length, notBeforeMs: Date.now(), notAfterMs: Date.now() + 60000 };
   const staged = await read();
