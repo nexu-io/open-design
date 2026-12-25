@@ -99,6 +99,7 @@ import {
   BYOK_OPENCODE_PROVIDER_ID,
   buildOpenCodeByokProviderConfig,
 } from './runtimes/byok-opencode.js';
+import { OPENROUTER_ATTRIBUTION_HEADERS } from './openrouter-attribution.js';
 
 export { validateBaseUrl } from '@open-design/contracts/api/connectionTest';
 
@@ -1351,10 +1352,7 @@ function openAIChatCompletionsProviderCall(
     headers: {
       'content-type': 'application/json',
       authorization: `Bearer ${apiKey}`,
-      ...(new URL(baseUrl).hostname === 'openrouter.ai' ? {
-        'HTTP-Referer': 'https://opendesign.dev',
-        'X-Title': 'OpenDesign',
-      } : {}),
+      ...(new URL(baseUrl).hostname === 'openrouter.ai' ? OPENROUTER_ATTRIBUTION_HEADERS : {}),
     },
     body: {
       model,
