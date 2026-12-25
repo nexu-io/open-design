@@ -81,7 +81,6 @@ let version = 0;
 /** Bumped by a reset so a read started before it cannot land afterwards. */
 let generation = 0;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
-let listeningForRunsChanged = false;
 
 function acknowledgedRuns(): AcknowledgedRuns {
   if (acknowledged === null) acknowledged = readStoredAcknowledgedRuns();
@@ -177,24 +176,35 @@ function refreshAll(): void {
   refresh(union, contextForSubscribed);
 }
 
-function startFeed(): void {
-  if (typeof window === 'undefined') return;
-  if (pollTimer === null) pollTimer = setInterval(refreshAll, POLL_MS);
-  if (!listeningForRunsChanged) {
-    window.addEventListener(RUNS_CHANGED_EVENT, refreshAll);
-    listeningForRunsChanged = true;
+function stopPolling(): void {
+  if (pollTimer === null) return;
+  clearInterval(pollTimer);
+  pollTimer = null;
+}
+
+// Only the display backstop sleeps. Subscriptions and explicit run changes
+// still revalidate while hidden, and a return shares any pending reads.
+function onVisibilityChange(): void {
+  if (document.visibilityState === 'hidden') {
+    stopPolling();
+  } else if (pollTimer === null) {
+    refreshAll();
+    pollTimer = setInterval(refreshAll, POLL_MS);
   }
 }
 
+function startFeed(): void {
+  if (typeof window === 'undefined') return;
+  window.addEventListener(RUNS_CHANGED_EVENT, refreshAll);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  if (document.visibilityState !== 'hidden') pollTimer = setInterval(refreshAll, POLL_MS);
+}
+
 function stopFeed(): void {
-  if (pollTimer !== null) {
-    clearInterval(pollTimer);
-    pollTimer = null;
-  }
-  if (listeningForRunsChanged) {
-    window.removeEventListener(RUNS_CHANGED_EVENT, refreshAll);
-    listeningForRunsChanged = false;
-  }
+  stopPolling();
+  if (typeof window === 'undefined') return;
+  window.removeEventListener(RUNS_CHANGED_EVENT, refreshAll);
+  document.removeEventListener('visibilitychange', onVisibilityChange);
 }
 
 function addSubscription(subscription: Subscription): void {
@@ -203,7 +213,7 @@ function addSubscription(subscription: Subscription): void {
   // known answer at once and catches up on whatever moved meanwhile — but
   // never blank: the cache is only ever replaced, not cleared.
   refresh(subscription.ids, () => subscription.contextRef.current);
-  startFeed();
+  if (subscriptions.size === 1) startFeed();
 }
 
 function removeSubscription(subscription: Subscription): void {
