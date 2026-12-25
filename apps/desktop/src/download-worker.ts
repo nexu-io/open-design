@@ -10,8 +10,14 @@ export interface PartialDownload {
   offset: number;
 }
 
-// The parent owns the private directory and the approved URL. Exit 2 means
-// a recoverable interruption. Only a validated partial may be appended to.
+// Electron reports nonzero utility exits as crashes. Send transfer outcomes
+// separately so an interrupted request does not count as a process fault.
+function finish(result: "completed" | "failed" | "interrupted", partial?: PartialDownload): void {
+  process.parentPort.postMessage(partial ? { result, partial } : { result });
+  process.exit(0);
+}
+
+// Only a validated partial may be appended to.
 process.parentPort.once("message", async ({ data }) => {
   const partial: PartialDownload | undefined = data.partial;
   const offset = partial?.offset ?? 0;
@@ -34,7 +40,7 @@ process.parentPort.once("message", async ({ data }) => {
       if (response.status === 200 || response.status === 416 || response.status === 206 &&
           (encoded || etag !== partial.etag || response.headers.get("content-range") !== expected ||
            (response.headers.has("content-length") && length !== partial.total - offset))) {
-        return process.exit(2);
+        return finish("interrupted");
       }
       const file = await lstat(path);
       if (!file.isFile() || file.size !== offset || file.nlink !== 1) throw Error("Partial changed");
@@ -74,13 +80,13 @@ process.parentPort.once("message", async ({ data }) => {
     network = true;
     await pipeline(response.body, stream, createWriteStream(path, { flags: partial ? "a" : "wx", mode: 0o600 }));
     if (total && received !== total) throw Error("Incomplete body");
-    process.exit(0);
+    finish("completed");
   } catch (error) {
-    if (!network || (error as NodeJS.ErrnoException).syscall) return process.exit(1);
+    if (!network || (error as NodeJS.ErrnoException).syscall) return finish("failed");
     const file = await lstat(path).catch(() => undefined);
     if (validator && file?.isFile() && file.size > 0 && file.size < total) {
-      process.parentPort.postMessage({ partial: { etag: validator, total, offset: file.size } });
+      return finish("interrupted", { etag: validator, total, offset: file.size });
     }
-    process.exit(2);
+    finish("interrupted");
   }
 });

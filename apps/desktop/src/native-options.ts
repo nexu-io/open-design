@@ -13,11 +13,16 @@ export function useChinese(): boolean {
   return language === "system" ? app.getLocale().startsWith("zh") : language === "zh";
 }
 
-export function downloadPath(name: string): string {
+let warnedDirectory: string | undefined;
+export function downloadPath(win: BrowserWindow, name: string): string {
   const directory = options().directory;
-  if (directory && usableDownloadFolder(directory)) return join(directory, name);
-  if (directory) {
-    void dialog.showMessageBox({
+  if (!directory || usableDownloadFolder(directory)) {
+    warnedDirectory = undefined;
+    return join(directory || app.getPath("downloads"), name);
+  }
+  if (directory !== warnedDirectory) {
+    warnedDirectory = directory;
+    void dialog.showMessageBox(win, {
       type: "warning", message: useChinese() ? "下载目录不可用，已改用系统下载目录。" :
         "Download folder unavailable. Using the system Downloads folder.",
     }).catch(() => {});
@@ -34,7 +39,11 @@ export function nativeOptions(win: BrowserWindow, zh: boolean, available: () => 
   const ready = () => !selecting && available();
   function save(change: Partial<DesktopOptions>) {
     if (!ready()) return false;
-    try { file.save(change); return true; }
+    try {
+      file.save(change);
+      if ("directory" in change) warnedDirectory = undefined;
+      return true;
+    }
     catch { notice(t("无法保存桌面选项。", "Could not save desktop options.")); return false; }
   }
   function toggle(key: "automaticUpdates" | "confirmQuit", label: string): MenuItemConstructorOptions {

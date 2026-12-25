@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -129,7 +129,10 @@ it("shares feedback with save, releases on cancel or failure and reveals the pub
     const child = Object.assign(new EventEmitter(), {
       postMessage(data: { path: string }) {
         child.emit("message", { received: 10, total: 100 });
-        if (!code) writeFileSync(data.path, "bytes");
+        if (!code) {
+          writeFileSync(data.path, "bytes");
+          child.emit("message", { result: "completed" });
+        }
         child.emit("exit", code);
       },
     });
@@ -400,7 +403,7 @@ it("keeps the interrupted asset pending until explicit cancellation", async t =>
   dialog.showSaveDialog = async () => ({ canceled: ++saves > 1, filePath: path });
   dialog.showMessageBox = (_, options) => { asked.resolve(options); return choice.promise; };
   utilityProcess.fork = () => {
-    const child = Object.assign(new EventEmitter(), { postMessage() { child.emit("exit", 2); } });
+    const child = Object.assign(new EventEmitter(), { postMessage() { child.emit("message", { result: "interrupted" }); child.emit("exit", 0); } });
     queueMicrotask(() => child.emit("spawn"));
     return child;
   };
@@ -418,7 +421,7 @@ it("keeps the interrupted asset pending until explicit cancellation", async t =>
 
 it("suggests the same local directory for Chromium and copy saves and warns on fallback", async t => {
   const { desktopOptions } = await import("@open-design/desktop-adapters");
-  const { begin, downloads, path } = setup(t);
+  const { begin, downloads, path, win } = setup(t);
   const root = join(path, "..");
   const file = desktopOptions(root);
   file.save({ directory: root });
@@ -429,8 +432,43 @@ it("suggests the same local directory for Chromium and copy saves and warns on f
   await downloads.pending;
   assert.equal(suggested, path);
   let warnings = 0;
-  dialog.showMessageBox = async () => { warnings++; };
+  const parents = [];
+  dialog.showMessageBox = async parent => { warnings++; parents.push(parent); };
   file.save({ directory: path });
   assert.equal(begin().dialogOptions.defaultPath, join(app.getPath("downloads"), "export.txt"));
   assert.equal(warnings, 1);
+  begin(1, 0, "https://assets.open-design.ai/file");
+  await downloads.pending;
+  assert.equal(warnings, 1);
+  mkdirSync(path);
+  assert.equal(begin().dialogOptions.defaultPath, join(path, "export.txt"));
+  rmSync(path, { recursive: true });
+  begin();
+  assert.equal(warnings, 2);
+  file.save({ directory: join(root, "missing") });
+  begin();
+  assert.equal(warnings, 3);
+  assert.deepEqual(parents, [win, win, win]);
+});
+
+it("requires both a completed message and a clean exit before publishing a download", async t => {
+  const { begin, path, downloads, calls } = setup(t);
+  dialog.showSaveDialog = async () => ({ canceled: false, filePath: path });
+  for (const [result, code] of [[undefined, 0], ["failed", 0], ["completed", 1], ["interrupted", 2]]) {
+    utilityProcess.fork = () => {
+      const child = Object.assign(new EventEmitter(), {
+        postMessage(data) {
+          writeFileSync(data.path, "partial");
+          if (result) child.emit("message", { result });
+          child.emit("exit", code);
+        },
+      });
+      queueMicrotask(() => child.emit("spawn"));
+      return child;
+    };
+    begin(1, 0, "https://assets.open-design.ai/file");
+    await downloads.pending;
+    assert.equal(existsSync(path), false);
+    assert.equal(calls.pop(), "error");
+  }
 });

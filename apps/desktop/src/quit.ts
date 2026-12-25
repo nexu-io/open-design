@@ -64,7 +64,7 @@ export function confirmDownloads(win: BrowserWindow, downloads: Downloads & { sa
   const admissions = downloads.admissions;
   if (!total) return true;
   try {
-    const zh = app.getLocale().startsWith("zh");
+    const zh = useChinese();
     const cancel = switching ? (zh ? "取消下载并切换账号" : "Cancel downloads and switch accounts")
       : (zh ? "取消下载并退出" : "Cancel downloads and quit");
     const choice = dialog.showMessageBoxSync(win, {
