@@ -2,7 +2,7 @@ import * as electron from "electron";
 import { assetRedirect, MissingUpdateError, updateFeedUrl, type UpdateReader } from "@open-design/desktop-adapters";
 
 export class UpdateTransportError extends Error {
-  readonly kind: "proxy" | "certificate" | "offline" | "redirect";
+  readonly kind: "date" | "proxy" | "certificate" | "offline" | "redirect";
   constructor(kind: UpdateTransportError["kind"]) {
     super(kind);
     this.kind = kind;
@@ -10,6 +10,7 @@ export class UpdateTransportError extends Error {
 }
 
 function failure(code: string): UpdateTransportError {
+  if (code === "net::ERR_CERT_DATE_INVALID") return new UpdateTransportError("date");
   if (/^net::ERR_(?:CERT_[A-Z_]+|SSL_[A-Z_]+|PROXY_CERTIFICATE_INVALID|BAD_SSL_CLIENT_AUTH_CERT)$/.test(code))
     return new UpdateTransportError("certificate");
   if (/^net::ERR_(?:PROXY_AUTH[A-Z_]*|PROXY_REQUIRES_AUTH|UNSUPPORTED_AUTH_SCHEME|INVALID_AUTH_CREDENTIALS)$/.test(code))
