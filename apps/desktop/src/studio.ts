@@ -2,7 +2,7 @@ import { displayName } from "./next-identity.js";
 import { fileURLToPath } from "node:url";
 import { browserTarget, matchesClick, type LinkClick } from "./external-link.js";
 import { net, BrowserWindow, session, shell, dialog, type WebContents } from "electron";
-import { fireAndLog } from "@open-design/desktop-adapters";
+import { fireAndLog, type HealthReports } from "@open-design/desktop-adapters";
 
 export const studio: string = "https://open-design.ai/studio/";
 
@@ -89,7 +89,7 @@ export function resumeExpiredStudio(view: WebContents): void {
   expiredViews.get(view)?.();
 }
 
-export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void, safe = false): () => void {
+export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void, safe = false, reports?: HealthReports): () => void {
   const view = win.webContents;
   const recovery = recoveryPage(zh);
   const expired = recoveryPage(zh, false, true);
@@ -156,14 +156,25 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     else if (!postBody) void openClicked(url, referrer.url);
     return { action: "deny" };
   });
+  let initial = true;
+  function loadFailed(): void {
+    if (initial) reports?.record("studio.load");
+    initial = false;
+    recover();
+  }
   view.on("did-fail-load", (_, code, _description, url, main) => {
-    if (main && code !== -3 && url !== recovery) recover();
+    if (main && code !== -3 && isStudioSite(url)) loadFailed();
+    else if (main && code !== -3 && url !== recovery) recover();
   });
   view.on("did-navigate", (_, url, status) => {
-    if (url === expired) return;
-    expiredViews.delete(view);
-    if (status < 400 || !isStudioSite(url)) return;
-    if (status !== 401 || !url.startsWith(studio)) return recover();
+    if (url !== expired) expiredViews.delete(view);
+    if (status !== 401 || !url.startsWith(studio) || !isStudioSite(url)) {
+      if (status >= 400 && isStudioSite(url)) loadFailed();
+      else initial = false;
+      return;
+    }
+    if (initial) reports?.record("studio.load");
+    initial = false;
 
     // Keep only the canonical deep-link path, never a query, fragment or arbitrary return URL.
     const project = /^\/studio\/project\/([A-Za-z0-9_-]{1,128})\/?$/.exec(new URL(url).pathname);
