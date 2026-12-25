@@ -105,6 +105,8 @@ describe('chat artifact snapshot routes', () => {
     // file, so there is nothing per-ref to announce.
     expect(ref).not.toHaveProperty('openPolicy');
     expect(ref.snapshotState).toBe('ready');
+    // A raster snapshot's answer did not change, so its URL stays stable and
+    // keeps the immutable cache it already had (#10059 only versions SVG).
     expect(ref.snapshotUrl)
       .toBe(`/api/projects/${projectId}/chat-artifact-snapshots/${snapshotId}/content`);
     // No absolute path, no storage key, anywhere in the payload.
