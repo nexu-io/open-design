@@ -12,6 +12,12 @@ describe('SettingsDialog media providers', () => {
     vi.useRealTimers();
   });
 
+  it('exposes PixelDojo credential settings', () => {
+    renderDialog({ ...DEFAULT_CONFIG, mediaProviders: {} });
+    fireEvent.click(screen.getByRole('tab', { name: /PixelDojo/ }));
+    expect(screen.getByLabelText('PixelDojo API key')).toBeTruthy();
+  });
+
   it('shows saved masked media provider keys like Composio does', () => {
     renderDialog({
       ...DEFAULT_CONFIG,

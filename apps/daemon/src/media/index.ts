@@ -1,4 +1,5 @@
 import { readMotionExportSpec, assertMotionExport } from '../artifacts/motion-delivery.js';
+import { renderPixelDojo } from './pixeldojo.js';
 import { injectMotionSourcePlayer, isMotionVideoComposition, markMotionFrameRender, MOTION_TIMELINE_CHECK_SCRIPT } from '@open-design/contracts/runtime/motion-source-player';
 // Media-generation dispatcher. The unifying contract is:
 //
@@ -121,7 +122,7 @@ type DesktopFrameRenderer = (
 ) => Promise<DesktopRenderFramesResult>;
 type ImageRef = { path: string; abs: string; mime: string; size: number; dataUrl: string };
 type MediaRequestInit = Pick<RequestInit, 'dispatcher'>;
-type MediaContext = {
+export type MediaContext = {
   surface: MediaSurface;
   /**
    * Registered catalog id (e.g. `dall-e-3`, `gpt-4o-mini-tts`,
@@ -725,6 +726,11 @@ export async function generateMedia(args: {
       suggestedExt = result.suggestedExt;
     } else if (def.provider === 'custom-image' && surface === 'image') {
       const result = await renderCustomOpenAIImage(ctx, credentials);
+      bytes = result.bytes;
+      providerNote = result.providerNote;
+      suggestedExt = result.suggestedExt;
+    } else if (def.provider === 'pixeldojo' && (surface === 'image' || surface === 'video')) {
+      const result = await renderPixelDojo(ctx, credentials, args.onProgress);
       bytes = result.bytes;
       providerNote = result.providerNote;
       suggestedExt = result.suggestedExt;
