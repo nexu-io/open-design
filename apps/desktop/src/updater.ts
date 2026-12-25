@@ -156,6 +156,8 @@ export async function checkForUpdate(
         "Could not download the update. Check your network connection and try again later."],
       verification: ["无法验证更新，已停止安装。请重新检查更新。如果仍无法验证，请联系支持。",
         "The update could not be verified. Check for updates again. If verification still fails, contact support."],
+      reinstall: ["此版本无法在应用内更新。请重新下载安装包并安装。",
+        "This version cannot update in the app. Please download the installer again and reinstall."],
       other: ["检查更新失败。请稍后重试。如果仍然失败，请联系支持。",
         "Update check failed. Try again later. If the problem continues, contact support."],
     } as const;
