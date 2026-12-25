@@ -33,15 +33,12 @@ async function exportHtml() {
   fireEvent.click(await screen.findByRole('menuitem', { name: /Export as standalone HTML/i }));
 }
 describe('FileViewer real HTML export completion seam', () => {
-  it('preserves the download toast without reporting unconfirmed saving to the guide', async () => {
+  it('shows a neutral ready toast without reporting unconfirmed saving to the guide', async () => {
     seam.exportHtml.mockResolvedValue(undefined);
     await exportHtml();
-    await waitFor(() => expect(screen.getAllByText('Export complete').length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText('Ready to save').length).toBeGreaterThan(0));
     expect(seam.complete).not.toHaveBeenCalled();
-    // 'Export complete' here is the success toast (`fileViewer.exportDone`),
-    // a coincidentally identical string to the (mocked-hidden) guide's old
-    // title — a separate key owned outside this component's scope.
-    expect(screen.getAllByText('Export complete').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Export complete')).toBeNull();
     expect(seam.options).toHaveBeenLastCalledWith(expect.objectContaining({ hasEverShared: null, appUserId: null }));
     expect(screen.queryByText('Try sharing')).toBeNull();
   });

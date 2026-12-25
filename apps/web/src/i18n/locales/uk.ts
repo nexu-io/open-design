@@ -3496,6 +3496,7 @@ export const uk: Dict = {
   'fileViewer.exportSlideEta': 'Слайд {current}/{total} · залишилось ~{seconds}с',
   'fileViewer.exportFailedTitle': 'Не вдалося експортувати',
   'fileViewer.exportFailedDescription': 'Цей експорт не було завершено. Спробуйте ще раз.',
+  'fileViewer.exportReady': 'Готово до збереження',
   'fileViewer.exportDone': 'Експорт завершено',
   'fileViewer.exportImageFailed': 'Не вдалося захопити зображення. Спробуйте ще раз або скористайтеся інструментом знімків екрана вашого браузера.',
   'fileViewer.exportImageModalSubtitle': 'Виберіть формат, а потім завантажте поточний попередній перегляд як зображення.',

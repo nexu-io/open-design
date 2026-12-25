@@ -204,6 +204,7 @@ import {
   exportAsZip,
   exportProjectAsHtml,
   exportProjectAsPdf,
+  type DownloadExportResult,
   exportProjectAsPptx,
   exportProjectAsZip,
   exportProjectImageDataUrl,
@@ -3457,6 +3458,14 @@ type ExportToastState = {
   details?: string | null;
   tone: 'default' | 'success' | 'error' | 'loading';
 };
+
+type ShareExportCompletion = 'saved' | 'ready_to_save' | 'cancelled';
+
+/** Only a save acknowledged by the native host counts as saved. */
+function toShareExportCompletion(result: DownloadExportResult | undefined): ShareExportCompletion {
+  if (result === 'cancelled') return 'cancelled';
+  return result === 'desktop' ? 'saved' : 'ready_to_save';
+}
 
 export type DeckKeyboardShortcut = 'next' | 'prev' | 'first' | 'last' | 'reset';
 
@@ -7479,10 +7488,9 @@ function HtmlViewer({
     }
   };
   // Shared helper for the share menu: emit studio_click share_option on
-  // entry and artifact_export_result on resolution. Sync exports report
-  // success immediately after the call returns; async exports get .then
-  // / .catch. The same request_id threads both events so PostHog can
-  // stitch click → result via $insert_id correlation.
+  // entry, then report a terminal result only when persistence is known.
+  // Browser-managed downloads stop at ready_to_save because the user can
+  // still cancel the save dialog after the download handoff resolves.
   const fireShareExport = (
     format:
       | 'pdf'
@@ -7494,7 +7502,7 @@ function HtmlViewer({
       | 'template'
       | 'share_link'
       | 'share_page',
-    fn: () => Promise<unknown> | unknown,
+    fn: () => Promise<ShareExportCompletion> | ShareExportCompletion,
     context?: HtmlVersionExportContext | null,
   ) => {
     if (!workspaceActive) return;
@@ -7516,14 +7524,13 @@ function HtmlViewer({
       { requestId },
     );
     const started = performance.now();
-    const originPromise = resolveArtifactExportOrigin(context)
-      .catch(() => unknownExportOrigin());
     const completeShareGuide = afterExportGuide.beginExport();
-    const finish = async (result: 'success' | 'failed' | 'cancelled', errorCode?: string, saveCompleted = false) => {
-      // Only an acknowledged native save may offer the guide. Older hosts and
-      // browsers report download initiation without claiming disk persistence.
-      if (toastFormats.has(format) && (result !== 'success' || saveCompleted)) completeShareGuide(result);
-      const originProps = await originPromise;
+    const finish = async (result: 'success' | 'failed' | 'cancelled', errorCode?: string) => {
+      // Browser downloads never reach here: they stop at ready_to_save. So a
+      // success is an acknowledged save, the only one that may offer the guide.
+      if (toastFormats.has(format)) completeShareGuide(result);
+      const originProps = await resolveArtifactExportOrigin(context)
+        .catch(() => unknownExportOrigin());
       trackArtifactExportResult(
         analytics.track,
         {
@@ -7589,35 +7596,26 @@ function HtmlViewer({
       stopTicker();
       if (toastFormats.has(format)) setExportToast(exportFailureToast(err, t));
     };
+    const complete = (completion: ShareExportCompletion) => {
+      stopTicker();
+      if (completion === 'cancelled') {
+        void finish('cancelled');
+        if (toastFormats.has(format)) setExportToast(null);
+        return;
+      }
+      if (completion === 'saved') {
+        void finish('success');
+        if (toastFormats.has(format)) setExportToast({ message: t('fileViewer.exportDone'), tone: 'success' });
+        return;
+      }
+      if (toastFormats.has(format)) setExportToast({ message: t('fileViewer.exportReady'), tone: 'default' });
+    };
     try {
       const out = fn();
-      if (out && typeof (out as Promise<unknown>).then === 'function') {
-        (out as Promise<unknown>).then(
-          (result) => {
-            stopTicker();
-            if (result === 'cancelled') {
-              void finish('cancelled');
-              if (toastFormats.has(format)) setExportToast(null);
-              return;
-            }
-            void finish('success', undefined, result === 'desktop');
-            if (toastFormats.has(format)) setExportToast({ message: t('fileViewer.exportDone'), tone: 'success' });
-          },
-          (err) => {
-            void finish('failed', exportErrorCode(err));
-            failToast(err);
-          },
-        );
-      } else {
-        stopTicker();
-        if (out === 'cancelled') {
-          void finish('cancelled');
-          if (toastFormats.has(format)) setExportToast(null);
-          return;
-        }
-        void finish('success', undefined, out === 'desktop');
-        if (toastFormats.has(format)) setExportToast({ message: t('fileViewer.exportDone'), tone: 'success' });
-      }
+      void Promise.resolve(out).then(complete, (err) => {
+        void finish('failed', exportErrorCode(err));
+        failToast(err);
+      });
     } catch (err) {
       void finish('failed', exportErrorCode(err));
       failToast(err);
@@ -15854,7 +15852,9 @@ function HtmlViewer({
     return isDeckArtifact || sourceLooksLikeExportableDeck(context.content);
   }, [deckExportSignal, isDeckArtifact]);
 
-  async function exportHtmlPdf(context?: HtmlVersionExportContext | null) {
+  async function exportHtmlPdf(
+    context?: HtmlVersionExportContext | null,
+  ): Promise<ShareExportCompletion> {
     const pdfTitle = context?.title ?? exportTitle;
     const pdfSource = context?.content ?? source ?? '';
     const pdfDeck = deckExportSignalForContext(context);
@@ -15871,14 +15871,14 @@ function HtmlViewer({
         deck: pdfDeck,
         ...(context?.versionId ? { versionId: context.versionId } : {}),
       });
-      if (res.ok) return res.completion;
+      if (res.ok) return toShareExportCompletion(res.completion);
       // A SEMANTIC failure (bad deck routing, unreadable renderer output,
       // renderer 502, ...) must surface, not silently downgrade to the vector
       // PDF, which can reintroduce the fidelity bugs the screenshot path
       // exists to avoid. Only a genuinely unavailable renderer falls through.
       if (!('unavailable' in res)) throw new Error(res.error);
     }
-    return exportProjectAsPdf({
+    const result = await exportProjectAsPdf({
       deck: pdfDeck,
       fallbackPdf: () => exportAsPdf(pdfSource, pdfTitle, { deck: pdfDeck, onProgress: onExportProgress }),
       filePath: file.name,
@@ -15887,6 +15887,9 @@ function HtmlViewer({
       workspaceContext,
       ...(context?.versionId ? { versionId: context.versionId } : {}),
     });
+    if (result === 'cancelled') return 'cancelled';
+    if (result === 'failed') throw new Error('PDF fallback could not be handed off');
+    return result === 'desktop' ? 'saved' : 'ready_to_save';
   }
 
   function triggerPdfExport(context?: HtmlVersionExportContext) {
@@ -15894,24 +15897,30 @@ function HtmlViewer({
   }
 
   function triggerZipExport(context?: HtmlVersionExportContext) {
-    fireShareExport('zip', () => exportProjectAsZip({
-      projectId,
-      filePath: file.name,
-      fallbackHtml: context?.content ?? source ?? '',
-      fallbackTitle: context?.title ?? exportTitle,
-      workspaceContext,
-      ...(context?.versionId ? { versionId: context.versionId } : {}),
-    }), context);
+    fireShareExport('zip', async () => {
+      const result = await exportProjectAsZip({
+        projectId,
+        filePath: file.name,
+        fallbackHtml: context?.content ?? source ?? '',
+        fallbackTitle: context?.title ?? exportTitle,
+        workspaceContext,
+        ...(context?.versionId ? { versionId: context.versionId } : {}),
+      });
+      return toShareExportCompletion(result);
+    }, context);
   }
 
   function triggerHtmlExport(context?: HtmlVersionExportContext) {
-    fireShareExport('html', () => exportProjectAsHtml({
-      projectId,
-      filePath: file.name,
-      fallbackTitle: context?.title ?? exportTitle,
-      workspaceContext,
-      ...(context?.versionId ? { versionId: context.versionId } : {}),
-    }), context);
+    fireShareExport('html', async () => {
+      const result = await exportProjectAsHtml({
+        projectId,
+        filePath: file.name,
+        fallbackTitle: context?.title ?? exportTitle,
+        workspaceContext,
+        ...(context?.versionId ? { versionId: context.versionId } : {}),
+      });
+      return toShareExportCompletion(result);
+    }, context);
   }
 
   useEffect(() => {
@@ -16301,22 +16310,11 @@ function HtmlViewer({
     }
     setDeployMenuOpen(false);
     if (format === 'zip') {
-      fireShareExport('zip', () => exportProjectAsZip({
-        projectId,
-        filePath: file.name,
-        fallbackHtml: source ?? '',
-        fallbackTitle: exportTitle,
-        workspaceContext,
-      }));
+      triggerZipExport();
       return;
     }
     if (format === 'html') {
-      fireShareExport('html', () => exportProjectAsHtml({
-        projectId,
-        filePath: file.name,
-        fallbackTitle: exportTitle,
-        workspaceContext,
-      }));
+      triggerHtmlExport();
       return;
     }
     // Pixel-perfect screenshot PDF (matches the preview, same renderer as
@@ -16324,37 +16322,7 @@ function HtmlViewer({
     // drops CJK glyphs in the packaged runtime (no embedded fonts) —
     // unacceptable for a Chinese-first product. Falls back to the
     // vector/browser print path on web or on failure.
-    fireShareExport('pdf', async () => {
-      if (isOpenDesignHostAvailable()) {
-        const res = await exportProjectScreenshotPdf({
-          projectId,
-          fileName: file.name,
-          title: exportTitle,
-          workspaceContext,
-          // Broader deck signal than the viewer's nav so runtime-managed decks
-          // (<deck-stage>) paginate per slide; the vector fallback below uses
-          // the SAME signal, so an artifact exports identically with or without
-          // a desktop host (no per-host divergence).
-          deck: deckExportSignal,
-        });
-        if (res.ok) return res.completion;
-        // A SEMANTIC failure (bad deck routing, unreadable renderer output,
-        // renderer 502, …) must surface — NOT silently downgrade to the vector
-        // PDF, which can reintroduce the CJK-glyph / fidelity bugs the
-        // screenshot path exists to avoid. Only a genuinely unavailable
-        // renderer (no host / 501 / transport) falls through to the vector path
-        // below.
-        if (!('unavailable' in res)) throw new Error(res.error);
-      }
-      return exportProjectAsPdf({
-        deck: deckExportSignal,
-        fallbackPdf: () => exportAsPdf(source ?? '', exportTitle, { deck: deckExportSignal, onProgress: onExportProgress }),
-        filePath: file.name,
-        projectId,
-        title: exportTitle,
-        workspaceContext,
-      });
-    });
+    triggerPdfExport();
   };
 
   // Component-scoped so both the save flow and the modal Cancel button can
@@ -18080,7 +18048,10 @@ function HtmlViewer({
                       role="menuitem"
                       onClick={() => {
                         setDeployMenuOpen(false);
-                        fireShareExport('markdown', () => exportAsMd(source ?? '', exportTitle));
+                        fireShareExport('markdown', () => {
+                          exportAsMd(source ?? '', exportTitle);
+                          return 'ready_to_save' as const;
+                        });
                       }}
                     >
                       <span className="share-menu-icon"><RemixIcon name="file-line" size={15} /></span>
@@ -18832,7 +18803,7 @@ function HtmlViewer({
                           : t('fileViewer.exportPptxNa'),
                       );
                     }
-                    return res.completion;
+                    return toShareExportCompletion(res.completion);
                   });
                 }}
               >
