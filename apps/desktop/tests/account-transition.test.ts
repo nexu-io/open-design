@@ -29,9 +29,10 @@ const hooks = registerHooks({
 });
 const { app, dialog, session, powerMonitor, powerSaveBlocker } = await import(native);
 const { openAccountWindows } = await import("../dist/account-windows.js");
+const { attachStudio, studio } = await import("../dist/studio.js");
 hooks.deregister();
 
-async function setup(t: TestContext) {
+async function setup(t: TestContext, withStudio = false) {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), "account-switch-")));
   const runtime = bootstrapDesktopShell(root);
   const events = new EventEmitter();
@@ -49,7 +50,7 @@ async function setup(t: TestContext) {
   dialog.showErrorBox = () => events.emit("error", Error("Unexpected sign-in failure"));
   session.fromPartition = (name: string) => {
     if (!profiles.has(name)) profiles.set(name, Object.assign(new EventEmitter(), {
-      name, webRequest: { onHeadersReceived() {} },
+      name, registerPreloadScript() {}, webRequest: { onHeadersReceived() {} },
       cookies: { async remove() {}, async flushStore() {} },
       flushStorageData() {}, async closeAllConnections() {},
     }));
@@ -70,6 +71,8 @@ async function setup(t: TestContext) {
     let destroyed = false, url = "";
     const win = Object.assign(new EventEmitter(), {
       webContents: Object.assign(new EventEmitter(), {
+        setWindowOpenHandler() {},
+        async loadURL(next: string) { url = next; log.push("load:" + next); },
         id: log.length, session: profile, isCrashed: () => false, isLoadingMainFrame: () => true,
         isDestroyed: () => destroyed, getURL: () => url, navigationHistory: { clear() {} },
       }),
@@ -82,7 +85,9 @@ async function setup(t: TestContext) {
       },
     });
     current = win;
-    return { win, open: () => events.emit("open", profile) };
+    const open = withStudio ? attachStudio(win, true, signIn) : undefined;
+    if (withStudio) t.after(() => { if (!destroyed) win.destroy(); });
+    return { win, open: () => { open?.(); events.emit("open", profile); } };
   });
   async function attempt(id: string, expected = "open", commit = async () => {}) {
     const ready = once(events, expected);
@@ -218,4 +223,92 @@ it("refreshes a verified active account without retiring or reopening its editor
   assert.deepEqual(f.log, ["commit:Active"]);
   assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
   assert.equal(f.window(), win);
+});
+
+async function expired(t: TestContext, path = "project/p_1-2/?private=value#fragment", status = 401) {
+  const f = await setup(t, true);
+  await f.attempt("A");
+  const view = f.window().webContents;
+  view.isLoadingMainFrame = () => false;
+  f.log.length = 0;
+  view.emit("did-navigate", {}, studio + path, status);
+  return { ...f, view, page: view.getURL() };
+}
+
+it("offers sign-in for a Studio 401 and restores only the project after the same account commits", budget, async t => {
+  const f = await expired(t);
+  const html = decodeURIComponent(f.page);
+  assert.match(html, /登录已过期，请重新登录/);
+  assert.doesNotMatch(html, /检查网络|private|fragment|p_1/);
+  const url = html.match(/href="([^"]+)">重新登录</)?.[1];
+  assert.equal(url, studio + "auth/login");
+  let prevented = false;
+  const gate = Promise.withResolvers<void>();
+  app.candidate = { accountId: "A", commit: () => gate.promise };
+  f.view.emit("will-navigate", { url, preventDefault() { prevented = true; }, isMainFrame: true });
+  await tick();
+  assert.equal(prevented, true);
+  assert.equal(f.view.getURL(), f.page);
+  gate.resolve();
+  await tick();
+  assert.equal(f.view.getURL(), studio + "project/p_1-2");
+});
+
+it("opens home in the new account without replaying an expired project", budget, async t => {
+  const f = await expired(t);
+  await f.attempt("B");
+  assert.equal(f.window().webContents.getURL(), studio);
+  assert.deepEqual(f.snapshot(), ["Active", "B", "B"]);
+  assert.ok(!f.log.some(line => line.includes("project/")));
+});
+
+for (const path of ["settings/general", "project/a/b", "project/%41", "project/" + "x".repeat(129)]) {
+  it("falls back to home for a non-project or noncanonical path: " + path.slice(0, 24), budget, async t => {
+    const f = await expired(t, path);
+    await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
+    assert.equal(f.view.getURL(), studio);
+  });
+}
+
+it("keeps network recovery for other HTTP errors", budget, async t => {
+  const f = await expired(t, "project/p", 503);
+  assert.match(decodeURIComponent(f.page), /检查网络/);
+  await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
+  assert.equal(f.view.getURL(), f.page);
+});
+
+it("allows retry after a cancelled or failed refresh without navigating early", budget, async t => {
+  const f = await expired(t);
+  app.candidate = undefined;
+  const click = () => f.view.emit("will-navigate", { url: studio + "auth/login", preventDefault() {} });
+  click();
+  await tick();
+  assert.equal(f.view.getURL(), f.page);
+  dialog.showErrorBox = () => f.events.emit("failed");
+  await f.attempt("A", "failed", async () => { throw Error("fixture"); });
+  assert.equal(f.view.getURL(), f.page);
+  await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
+  assert.equal(f.view.getURL(), studio + "project/p_1-2");
+});
+
+for (const pending of [true, false]) it("leaves a newer navigation alone, pending=" + pending, budget, async t => {
+  const f = await expired(t);
+  await f.attempt("A", "refreshed", async () => {
+    if (pending) f.view.isLoadingMainFrame = () => true;
+    else {
+      await f.view.loadURL(studio + "project/other");
+      f.view.emit("did-navigate", {}, f.view.getURL(), 200);
+    }
+    f.events.emit("refreshed");
+  });
+  assert.equal(f.view.getURL(), pending ? f.page : studio + "project/other");
+});
+
+it("never replays a project from the separate apps origin", budget, async t => {
+  const f = await expired(t);
+  f.view.emit("did-navigate", {}, "https://apps.open-design.ai/studio/project/other", 401);
+  const page = f.view.getURL();
+  assert.match(decodeURIComponent(page), /检查网络/);
+  await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
+  assert.equal(f.view.getURL(), page);
 });
