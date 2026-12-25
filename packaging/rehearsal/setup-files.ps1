@@ -133,10 +133,8 @@ function Install-Beta($state) {
     $upgrade = Test-Path -LiteralPath $root
     if ($upgrade) {
         $record = Get-UpgradeBase
-    } else {
-        foreach ($path in @($links) + $key) {
-            if (Test-Path -LiteralPath $path) { throw 'Registration exists' }
-        }
+    } elseif (Test-Path -LiteralPath $key) {
+        throw 'Registration exists'
     }
     if (!$state) {
         $state = @{ id = [guid]::NewGuid().ToString('N'); setup = Get-Digest $Source; version = $identity.version }
