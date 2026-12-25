@@ -173,8 +173,10 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     const destination = destinationFor(url);
     expiredViews.set(view, () => {
       if (view.isDestroyed() || view.getURL() !== page || view.isLoadingMainFrame()) return;
+      // Focusing a sibling leaves this document expired and eligible for a later refresh.
+      if (projectsFor(win)?.duplicate(destination)) return;
       expiredViews.delete(view);
-      if (!projectsFor(win)?.duplicate(destination)) load(destination);
+      load(destination);
     });
   }
   function recover(url = view.getURL(), code = 0): void {
@@ -311,6 +313,7 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   win.once("closed", () => { clearInterval(check); offline?.destroy(); });
   let firstOpen = launch;
   return (url = studio) => {
+    expiredViews.delete(view);
     clearStudioRecovery(view);
     const first = firstOpen;
     firstOpen = undefined;
