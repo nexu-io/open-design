@@ -828,3 +828,23 @@ for (const action of ["sign-in", "resume", "manual"]) {
     assert.equal(f.view.getURL(), studio);
   });
 }
+
+it("counts only issued retries when a sibling already owns the project", budget, async t => {
+  const f = await pair(t);
+  const view = f.second.webContents;
+  view.isLoadingMainFrame = () => false;
+  const target = studio + "project/one";
+  const fail = () => view.emit("did-fail-load", {}, -106, "", target, true);
+  fail();
+  view.emit("did-stop-loading");
+  f.log.length = 0;
+  f.events.on("focused", assert.fail);
+  for (let i = 0; i < 3; i++) powerMonitor.emit("resume");
+  assert.deepEqual(f.log, []);
+  f.first.destroy();
+  for (let i = 0; i < 4; i++) {
+    powerMonitor.emit("resume");
+    fail();
+  }
+  assert.deepEqual(f.log.filter(line => line === "load:" + target), Array(3).fill("load:" + target));
+});

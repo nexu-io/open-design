@@ -161,9 +161,8 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
     try { view.session.flushStorageData(); }
     catch { console.warn("Studio storage flush unavailable during offline recovery."); }
   }
-  const failed = attachStudioRecovery(win, ready, destination => {
-    if (!projectsFor(win)?.duplicate(destination, false)) load(destination);
-  });
+  const failed = attachStudioRecovery(win, destination =>
+    ready() && !projectsFor(win)?.duplicate(destination, false), load);
   function destinationFor(raw: string): string {
     const url = URL.parse(raw);
     const project = url && raw.startsWith(studio) && isStudioSite(raw) &&
