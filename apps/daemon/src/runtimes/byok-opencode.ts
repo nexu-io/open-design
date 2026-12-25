@@ -1,5 +1,7 @@
 import type { ByokChatProviderConfig } from '@open-design/contracts';
 
+import { appendVersionedApiPath } from '../integrations/provider-endpoint.js';
+
 export const BYOK_OPENCODE_AGENT_ID = 'byok-opencode';
 export const BYOK_OPENCODE_PROVIDER_ID = 'open-design-byok';
 export const BYOK_OPENCODE_API_KEY_ENV = 'OPEN_DESIGN_BYOK_API_KEY';
@@ -108,11 +110,13 @@ function normalizeProviderBaseUrl(
 ): string {
   const trimmed = baseUrl.trim().replace(/\/+$/, '');
   if (!trimmed) return trimmed;
-  if (protocol === 'anthropic' && !hasVersionedApiPath(trimmed)) {
-    return appendVersionedApiPath(trimmed);
-  }
-  if (protocol === 'openai' && isExactOrigin(trimmed, 'https://api.openai.com')) {
-    return 'https://api.openai.com/v1';
+  if (protocol === 'anthropic' || protocol === 'openai') {
+    try {
+      return appendVersionedApiPath(trimmed);
+    } catch {
+      // Run requests carry the base URL unvalidated; leave an unparsable one for the provider package to reject.
+      return trimmed;
+    }
   }
   if (protocol === 'google' && isExactOrigin(trimmed, 'https://generativelanguage.googleapis.com')) {
     return 'https://generativelanguage.googleapis.com/v1beta';
@@ -259,20 +263,6 @@ function safeUrlPathname(value: string): string {
     return new URL(value).pathname.replace(/\/+$/, '');
   } catch {
     return '';
-  }
-}
-
-function hasVersionedApiPath(value: string): boolean {
-  return /\/v\d+(?:\/|$)/.test(safeUrlPathname(value));
-}
-
-function appendVersionedApiPath(value: string): string {
-  try {
-    const url = new URL(value);
-    url.pathname = `${url.pathname.replace(/\/+$/, '')}/v1`;
-    return url.toString();
-  } catch {
-    return `${value}/v1`;
   }
 }
 
