@@ -67,6 +67,21 @@ describe('HandoffButton i18n', () => {
     expect(trigger.querySelector('.handoff-trigger-label')?.classList.contains('sr-only')).toBe(true);
   });
 
+  it('shows separate Kiro IDE and CLI targets with their own icons', async () => {
+    stubEditors([{ id: 'kiro', label: 'Kiro', available: true }]);
+    renderLocalized('en');
+
+    fireEvent.click(await screen.findByTestId('handoff-caret'));
+    const editor = screen.getByTestId('handoff-menu-item-kiro');
+    expect(editor.title).toBe('Open in Kiro');
+    expect(editor.querySelector('img')?.getAttribute('src')).toBe('/editor-icons/kiro.png');
+
+    fireEvent.click(screen.getByText('Copy for CLI'));
+    const cli = screen.getByTestId('handoff-cli-item-kiro');
+    expect(cli.textContent).toContain('Kiro CLI');
+    expect(cli.querySelector('img')?.getAttribute('src')).toBe('/agent-icons/kiro.svg');
+  });
+
   it('does not show the preferred editor row as selected', async () => {
     window.localStorage.setItem('open-design:preferred-editor', 'cursor');
     stubEditors([
@@ -87,6 +102,7 @@ describe('HandoffButton i18n', () => {
     stubEditors([
       { id: 'finder', label: 'Finder', available: true },
       { id: 'cursor', label: 'Cursor', available: false },
+      { id: 'kiro', label: 'Kiro', available: false },
     ]);
 
     renderLocalized('zh-CN');
@@ -97,5 +113,6 @@ describe('HandoffButton i18n', () => {
     expect(screen.getByTestId('handoff-menu-item-cursor').textContent).toBe('Cursor');
     expect(screen.getByTestId('handoff-menu-item-cursor').getAttribute('title'))
       .toBe('Cursor - 未在 $PATH 中检测到');
+    expect(screen.getByTestId('handoff-menu-item-kiro').title).toBe('未安装');
   });
 });
