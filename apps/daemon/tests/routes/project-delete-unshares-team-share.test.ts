@@ -29,6 +29,7 @@ import {
   getWorkspaceProjectByProjectId,
   insertProject,
   listWorkspaceProjects,
+  updateWorkspaceProject,
   openDatabase,
 } from '../../src/db.js';
 import { removeProjectDir } from '../../src/projects.js';
@@ -58,8 +59,8 @@ afterEach(async () => {
 const WORKSPACE_ID = 'ws-delete-unshare';
 const OWNER_MEMBER_ID = 'member-owner';
 
-function sendApiError(res: any, status: number, code: string, message: string) {
-  return res.status(status).json({ error: { code, message } });
+function sendApiError(res: any, status: number, code: string, message: string, init: Record<string, unknown> = {}) {
+  return res.status(status).json({ error: { code, message, ...init } });
 }
 
 function ownerHeaders() {
@@ -120,6 +121,11 @@ async function startServer(
   const collab = createCollabRuntime({
     adapter: hub.adapter,
     teamProjectCatalog: hub.teamProjectCatalog,
+    onError: ({ projectId, principal }) => {
+      if (principal?.teamId) {
+        updateWorkspaceProject(db, principal.teamId, projectId, { syncState: 'sync_failed' });
+      }
+    },
   });
 
   const app = express();
@@ -577,6 +583,84 @@ describe('member-side convergence after an owner unshare (spec 04 §11, known ga
     // Only then is it gone locally.
     expect(getProject(db, projectId)).toBeFalsy();
     expect(getWorkspaceProjectByProjectId(db, projectId)).toBeFalsy();
+  });
+
+  it('returns a stable conflict code and keeps the project when the catalog row survives', async () => {
+    const hub = fakeHub();
+    const { baseUrl, db } = await startServer(hub);
+    const now = Date.now();
+    const projectId = 'p-team-catalog-survives';
+    insertProject(db, { id: projectId, name: 'Catalog survives', createdAt: now, updatedAt: now });
+    ensureWorkspaceProject(db, {
+      projectId,
+      workspaceId: WORKSPACE_ID,
+      visibility: 'team',
+      createdByWorkspaceMemberId: OWNER_MEMBER_ID,
+      resourceState: 'active',
+      syncState: 'synced',
+    });
+    const principal: ResourceHubPrincipal = {
+      memberId: OWNER_MEMBER_ID,
+      teamId: WORKSPACE_ID,
+      role: 'owner',
+      lifecycleState: 'active',
+    };
+    hub.published.set(hub.key(projectId, principal), { version: 1 });
+    hub.catalog.set(hub.key(projectId, principal), { projectId });
+    hub.teamProjectCatalog.remove = async () => {
+      throw new Error('TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE');
+    };
+
+    const res = await fetch(`${baseUrl}/api/projects/${projectId}`, {
+      method: 'DELETE',
+      headers: ownerHeaders(),
+    });
+    expect(res.status).toBe(409);
+    const body = await res.json() as { error: { code: string } };
+    expect(body.error.code).toBe('TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE');
+
+    // The local rows are the only handle left on the surviving catalog entry;
+    // deleting them would recreate the unreachable orphan this guards.
+    expect(getProject(db, projectId)).toBeTruthy();
+    expect(getWorkspaceProjectByProjectId(db, projectId)).toBeTruthy();
+    expect(getWorkspaceProjectByProjectId(db, projectId)?.syncState).toBe('sync_failed');
+  });
+
+  it('returns a retryable 503 when the catalog remove cannot be verified', async () => {
+    const hub = fakeHub();
+    const { baseUrl, db } = await startServer(hub);
+    const now = Date.now();
+    const projectId = 'p-team-catalog-unverified';
+    insertProject(db, { id: projectId, name: 'Catalog unverified', createdAt: now, updatedAt: now });
+    ensureWorkspaceProject(db, {
+      projectId,
+      workspaceId: WORKSPACE_ID,
+      visibility: 'team',
+      createdByWorkspaceMemberId: OWNER_MEMBER_ID,
+      resourceState: 'active',
+      syncState: 'synced',
+    });
+    const principal: ResourceHubPrincipal = {
+      memberId: OWNER_MEMBER_ID,
+      teamId: WORKSPACE_ID,
+      role: 'owner',
+      lifecycleState: 'active',
+    };
+    hub.published.set(hub.key(projectId, principal), { version: 1 });
+    hub.catalog.set(hub.key(projectId, principal), { projectId });
+    hub.teamProjectCatalog.remove = async () => {
+      throw new Error('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED');
+    };
+
+    const res = await fetch(`${baseUrl}/api/projects/${projectId}`, {
+      method: 'DELETE',
+      headers: ownerHeaders(),
+    });
+    expect(res.status).toBe(503);
+    const body = await res.json() as { error: { code: string; retryable?: boolean } };
+    expect(body.error.code).toBe('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED');
+    expect(body.error.retryable).toBe(true);
+    expect(getProject(db, projectId)).toBeTruthy();
   });
 
   // The other half of the same invariant: with NO ambient identity either, the
