@@ -31,3 +31,16 @@ provides cold resume across later processes.
 The models command prints the provider-qualified catalog assembled by the
 user's Harness profile. OpenDesign refreshes this read-only catalog during
 agent detection; credentials and secret values are never included.
+
+## Session store
+
+The bundle points the profile's session persistence at a dedicated root
+(`$DSH_HOME/od-sessions`) instead of the shared DSH store. Without it, every
+OpenDesign conversation lands in the same store the user's DSH Web profile
+lists, where it shows up as an ungrouped session.
+
+Set `DSH_OPEN_DESIGN_SESSION_ROOT=shared` in the environment that launches
+OpenDesign to keep the shared store. Session directories are named after the
+encoded working directory, so moving an existing `--…--` directory between the
+two roots preserves cold resume.
+
