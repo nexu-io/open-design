@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import { readVelaControlApiContext } from '../integrations/vela.js';
+import { readVelaControlApiContext, velaApiUrl } from '../integrations/vela.js';
 
 export interface MemberRemovalTransfer {
   workspaceId: string;
@@ -58,7 +58,7 @@ export function createVelaMemberRemovalTransferSource(options: {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 8_000);
       try {
-        const url = new URL(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/member-removals`, session.apiUrl);
+        const url = velaApiUrl(session.apiUrl, `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/member-removals`);
         const response = await fetchImpl(url, {
           method: 'GET',
           headers: { authorization: `Bearer ${session.controlKey}` },

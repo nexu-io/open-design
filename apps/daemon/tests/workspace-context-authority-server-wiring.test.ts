@@ -86,6 +86,22 @@ describe('server workspace context authority wiring', () => {
     expect(otherActor.status).toBe('running');
   });
 
+  it('cancels a removed member\'s runs when the profile apiUrl is the daemon loopback api-proxy', async () => {
+    // Desktop stores the #4210 IPv4 fallback proxy as the profile apiUrl. The
+    // fake authority answers only under that prefix, as the proxy does, so a
+    // directory read that drops the prefix, or skips the proxy, finds nothing.
+    const h = await startDirectoryRunHarness({ apiPathPrefix: '/api/integrations/vela/api-proxy' });
+    const removed = h.run(WORKSPACE_ID);
+    h.directory.items = [
+      directoryItem('personal'),
+      { ...directoryItem(WORKSPACE_ID), memberStatus: 'removed' },
+    ];
+
+    expect((await h.directoryBroker.fresh()).ok).toBe(true);
+
+    await vi.waitFor(() => expect(removed.status).toBe('canceled'));
+  });
+
   it('preserves active membership through role and billing lifecycle changes', async () => {
     const h = await startDirectoryRunHarness();
     const run = h.run(WORKSPACE_ID);
@@ -283,7 +299,7 @@ function directoryItem(workspaceId: string) {
   };
 }
 
-async function startDirectoryRunHarness() {
+async function startDirectoryRunHarness(options: { apiPathPrefix?: string } = {}) {
   scratch = await mkdtemp(join(tmpdir(), 'od-directory-revoked-runs-'));
   const directory: {
     status: number;
@@ -291,7 +307,8 @@ async function startDirectoryRunHarness() {
     body?: unknown;
     beforeResponse?: () => Promise<void>;
   } = { status: 200, items: [directoryItem(WORKSPACE_ID), directoryItem('personal')] };
-  const authorityUrl = await startAuthority({ onDirectory: () => undefined, directory });
+  const authorityUrl = await startAuthority({ onDirectory: () => undefined, directory }, options.apiPathPrefix)
+    + (options.apiPathPrefix ?? '');
   const amrHome = join(scratch, 'amr');
   await mkdir(amrHome);
   const signIn = async (userId: string, revision = '') => {
@@ -402,8 +419,17 @@ async function startAuthority(callbacks: {
     body?: unknown;
     beforeResponse?: () => Promise<void>;
   };
-}): Promise<string> {
+}, pathPrefix = ''): Promise<string> {
   authority = createServer((req, res) => {
+    // With a prefix, serve only beneath it, the way the daemon's api-proxy does.
+    if (pathPrefix) {
+      if (!req.url?.startsWith(`${pathPrefix}/`)) {
+        res.writeHead(404, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: 'not_found' }));
+        return;
+      }
+      req.url = req.url.slice(pathPrefix.length);
+    }
     if (req.url === '/api/v1/workspaces' && req.method === 'GET') {
       callbacks.onDirectory();
       if (callbacks.directory) {
