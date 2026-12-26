@@ -16,25 +16,27 @@ function check(name, pass, stats = {}) {
 }
 check('packages', receive.filter(r => r.publisherMatched && r.signature === 'Valid').length === 2 &&
   receive.some(r => r.version === (signed ? 4 : 3)) && receive.some(r => r.version === 3));
-for (const scenario of ['fresh', 'upgrade', 'standard']) {
+for (const scenario of ['fresh', 'upgrade', 'standard', 'network']) {
   const data = rows(scenario);
+  const chinese = scenario === 'fresh' || scenario === 'upgrade';
   const identity = data.some(r => r.admin === false && r.ownTemp && r.ownProfile && r.session > 0 &&
-    r.chinese === (scenario !== 'standard')) && data.some(r => r.interactive && r.interactive === true);
+    r.chinese === chinese) && data.some(r => r.interactive === true);
   const complete = controller.some(r => r.scenario === scenario && r.code === 0) &&
     data.some(r => r.visible && r.profile) && data.some(r => r.uninstalled && r.profileRetained) &&
     data.some(r => r.links === 2 && r.registration === '1.0.0-beta.' + (signed ? 4 : 3)) &&
-    (scenario === 'fresh' || data.some(r => r.settingRetained && r.upgraded === signed));
-  const baselineBlocked = scenario !== 'standard' && data.some(r => r.package === (scenario === 'fresh' ? 'target' : 'base') && r.code === 1);
-  check(scenario, identity && (complete || (!signed && baselineBlocked)), { complete, baselineBlocked });
+    (scenario === 'fresh' || scenario === 'network' || data.some(r => r.settingRetained && r.upgraded === signed));
+  const baselineBlocked = chinese && data.some(r => r.package === (scenario === 'fresh' ? 'target' : 'base') && r.code === 1);
+  check(scenario, identity && complete, { complete, baselineBlocked, expectedInRehearsal: signed === false && identity && baselineBlocked });
 }
-const samples = rows('standard');
+const samples = rows('network');
 for (const mode of ['offline', 'refused', 'draft']) {
   const tests = samples.filter(r => r.mode === mode && r.iteration);
   const exits = tests.filter(r => r.code === 0 && r.remaining === 0 && r.dialogs <= 1 && r.ms < 12000);
   const proof = mode === 'refused' ?
     tests.filter(r => r.studio && r.loopback && r.netErrors.includes(-102)).length :
     controller.filter(r => r.mode === mode && r.wfp5157 > 0).length;
-  const drafted = mode !== 'draft' || samples.filter(r => r.draft === 1).length === 10;
+  const drafted = mode !== 'draft' || (samples.filter(r => r.draft === 1).length === 10 &&
+    samples.filter(r => r.reloadDialogs !== undefined && r.reloadDialogs <= 1).length === 10);
   check(mode, tests.length === 10 && new Set(tests.map(r => r.iteration)).size === 10 &&
     exits.length === 10 && proof === 10 && drafted, {
     samples: tests.length, exits: exits.length, proof, dialogs: tests.map(r => r.dialogs),
@@ -45,4 +47,4 @@ check('cleanup', rows('cleanup').some(r => r.networkRestored && r.packagesRemove
 const lines = summary.map(r => JSON.stringify(r)).join('\n') + '\n';
 writeFileSync(join(dir, 'summary.jsonl'), lines);
 console.log(lines);
-if (summary.some(r => !r.pass)) process.exitCode = 1;
+if (summary.some(r => !r.pass && !r.expectedInRehearsal)) process.exitCode = 1;

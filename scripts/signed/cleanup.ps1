@@ -10,7 +10,7 @@ try {
         Unregister-ScheduledTask -TaskName ODWinRestore -Confirm:$false -ErrorAction SilentlyContinue
     } else { $restored = $true }
 } finally {
-    foreach ($scenario in 'fresh','upgrade','standard') {
+    foreach ($scenario in 'fresh','upgrade','standard','network') {
         $checks = "C:\ODWin\$scenario\checks.jsonl"
         if (Test-Path $checks) { Copy-Item $checks "$out\$scenario.jsonl" -ErrorAction Continue }
     }
@@ -24,7 +24,7 @@ try {
         if (Test-Path $path) { Remove-Item $path -Recurse -Force -ErrorAction Continue }
     }
     $removed = !(Test-Path $private) -and !(Test-Path C:\ODWin\base.exe) -and !(Test-Path C:\ODWin\target.exe)
-    foreach ($user in '验收新装','验收升级','ODStandard') {
+    foreach ($user in '验收新装','验收升级','ODStandard','ODNetwork') {
         if (Test-Path "C:\ODWin\$user.created") { Remove-LocalUser -Name $user -ErrorAction Continue }
     }
     if ($restored -and (Test-Path C:\ODWin)) { Remove-Item C:\ODWin -Recurse -Force -ErrorAction Continue }

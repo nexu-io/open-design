@@ -8,7 +8,7 @@ jobs:
   windows:
     if: github.run_attempt == 1
     runs-on: windows-2025
-    timeout-minutes: 65
+    timeout-minutes: 72
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -30,7 +30,7 @@ jobs:
         timeout-minutes: 32
         run: node scripts/signed/receive.mjs receive
       - name: Run standard-user desktop checks
-        timeout-minutes: 26
+        timeout-minutes: 31
         run: ./scripts/signed/controller.ps1
       - if: always()
         timeout-minutes: 2

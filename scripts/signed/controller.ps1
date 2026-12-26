@@ -92,7 +92,7 @@ try {
     foreach ($file in 'base.exe','target.exe') { Copy-Item "$private\$file" $work; Remove-Item "$private\$file" }
     . "$work\restore.ps1"
     $task = New-ScheduledTaskAction -Execute "$PSHOME\pwsh.exe" -Argument "-NoProfile -File $work\restore.ps1"
-    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(24)
+    $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(29)
     Register-ScheduledTask -TaskName ODWinRestore -Action $task -Trigger $trigger -User SYSTEM -RunLevel Highest | Out-Null
     Record @{ watchdog=$true; session=[Diagnostics.Process]::GetCurrentProcess().SessionId; version=$version }
     & auditpol.exe /backup "/file:$work\audit.csv" | Out-Null
@@ -113,8 +113,9 @@ try {
     }
     $fresh = Invoke-Desktop '验收新装' fresh 150
     $upgrade = Invoke-Desktop '验收升级' upgrade 240
-    $standard = Invoke-Desktop ODStandard standard 1000
-    if ($standard -or ($version -eq 4 -and ($fresh -or $upgrade))) { exit 1 }
+    $standard = Invoke-Desktop ODStandard standard 240
+    $network = Invoke-Desktop ODNetwork network 1000
+    if ($network -or $standard -or ($version -eq 4 -and ($fresh -or $upgrade))) { exit 1 }
 } catch {
     Record @{ failed='controller'; line=$_.InvocationInfo.ScriptLineNumber; error=$_.Exception.GetType().Name; hresult=$_.Exception.HResult }
     exit 1

@@ -36,7 +36,7 @@ function Inspect($build) {
 }
 function Launch {
     $script:stage = 'window'
-    Remove-Item $log -Force -ErrorAction SilentlyContinue
+    if (Test-Path $log) { Remove-Item $log -Force }
     $script:app = Start-Process $exe -ArgumentList "--force-renderer-accessibility --log-net-log=$log" -PassThru
     $until = [DateTime]::UtcNow.AddSeconds(30)
     do {
@@ -96,7 +96,7 @@ function Exercise($mode,$iteration) {
             Start-Sleep -Milliseconds 800
             $draft = [DesktopUI]::Draft($win)
         } while ($draft -ne 1 -and [DateTime]::UtcNow -lt $until)
-        Record @{ draft=$draft; driver=[DesktopUI]::Driver; lastError=[DesktopUI]::LastError; nodes=[DesktopUI]::Nodes; edits=[DesktopUI]::Edits; combos=[DesktopUI]::Combos; documents=[DesktopUI]::Documents }
+        Record @{ iteration=$iteration; draft=$draft; driver=[DesktopUI]::Driver; lastError=[DesktopUI]::LastError; nodes=[DesktopUI]::Nodes; edits=[DesktopUI]::Edits; combos=[DesktopUI]::Combos; documents=[DesktopUI]::Documents }
         if ($draft -ne 1) { Quit noEditor $iteration; throw 'draft' }
         Network draft
         [DesktopUI]::Key($win,'^r')
@@ -109,7 +109,22 @@ function Exercise($mode,$iteration) {
         }
         Record @{ reloadDialogs=[DesktopUI]::Seen.Count; iteration=$iteration }
         Start-Sleep -Milliseconds 600
-    } else { Start-Sleep -Milliseconds 2300 }
+    } else {
+        # The first window can appear before Electron begins the Studio load.
+        # Chromium may buffer the last events until shutdown. Validate again
+        # against the closed file in Quit and summary.mjs.
+        $limit = [Diagnostics.Stopwatch]::StartNew()
+        do {
+            Start-Sleep -Milliseconds 250
+            try {
+                $reader = [IO.StreamReader]::new([IO.File]::Open($log,'Open','Read','ReadWrite'))
+                try { $live = $reader.ReadToEnd() } finally { $reader.Dispose() }
+                if ($live.Contains('open-design.ai/studio/') -and
+                    ($mode -eq 'offline' -or ($live.Contains('127.0.0.1:443') -and $live -match '"net_error":\s*-102\b'))) { break }
+            } catch [IO.IOException] { }
+        } while ($limit.ElapsedMilliseconds -lt 10000)
+        Start-Sleep -Milliseconds 800
+    }
     Quit $mode $iteration
 }
 try {
@@ -132,7 +147,7 @@ try {
     Record @{ admin=$admin; session=$current; chinese=($name -match '[一-龥]'); ownProfile=($profilePath -eq "C:\Users\$name"); ownTemp=($env:TEMP -eq "$profilePath\AppData\Local\Temp") }
     if ($admin -or !$current -or $current -ne $session -or $profilePath -ne "C:\Users\$name" -or
         $env:TEMP -ne "$profilePath\AppData\Local\Temp" -or $env:APPDATA -ne "$profilePath\AppData\Roaming" -or
-        ($scenario -ne 'standard' -and $name -notmatch '[一-龥]')) { throw 'identity' }
+        ($scenario -in 'fresh','upgrade' -and $name -notmatch '[一-龥]')) { throw 'identity' }
     if (!$env:ODWinReady) {
         # Refresh the known-folder cache under the corrected environment.
         $env:ODWinReady = '1'
@@ -155,7 +170,7 @@ try {
     $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$id"
     $links = @('DesktopDirectory','Programs' | ForEach-Object { Join-Path ([Environment]::GetFolderPath($_)) 'OpenDesign.lnk' })
     if ((Test-Path $root) -or (Test-Path $key) -or (Test-Path $dataDir)) { throw 'dirty' }
-    if ($scenario -eq 'fresh') {
+    if ($scenario -in 'fresh','network') {
         Setup target 0
     } else {
         Setup base 0
@@ -172,12 +187,12 @@ try {
     Inspect $version
     Launch
     Quit installed 0
-    if ($scenario -ne 'fresh') {
+    if ($scenario -in 'upgrade','standard') {
         $stage = 'setting-retained'
         if ([IO.File]::ReadAllText($prefs) -cne $setting) { throw 'setting' }
         Record @{ settingRetained=$true; upgraded=($version -eq 4) }
     }
-    if ($scenario -eq 'standard') {
+    if ($scenario -eq 'network') {
         $issues = 0
         foreach ($mode in 'offline','refused','draft') {
             $failures = 0
