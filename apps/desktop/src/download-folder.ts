@@ -1,3 +1,4 @@
+import { boundedProbe } from "./storage-check.js";
 import { access, constants, lstat, readlink } from "node:fs/promises";
 import { dirname, isAbsolute, resolve } from "node:path";
 
@@ -17,34 +18,24 @@ async function check(path: string): Promise<boolean> {
   return true;
 }
 
-// A timeout cannot cancel libuv filesystem calls. Share the outstanding
-// operation so repeated exports to a disconnected mount don't fill the pool.
+const inspect = boundedProbe(check);
 const pending = new Map<string, Promise<boolean>>();
 let verified: string | undefined;
 let latest: string | undefined;
-let inFlight = 0;
 export function probeFolder(path: string): Promise<boolean> {
   const active = pending.get(path);
-  // A timed-out call still uses a libuv thread. Leave room for actual saves.
-  if (!active && inFlight >= 2) {
+  if (active) return active;
+  const work = inspect(path);
+  if (!work) {
     if (verified === path) verified = undefined;
     return Promise.resolve(false);
   }
   latest = path;
-  if (active) return active;
-  inFlight++;
-  let timer: NodeJS.Timeout;
-  const timeout = new Promise<false>(resolve => { timer = setTimeout(() => resolve(false), 750); });
-  const work = check(path).catch(() => {
-    // fail-open: suggest the system folder if this directory cannot be checked.
-    return false;
-  }).finally(() => { inFlight--; });
-  const result = Promise.race([work, timeout]).then(ok => {
-    clearTimeout(timer);
+  const result = work.catch(() => false).then(ok => {
     pending.delete(path);
     if (ok && latest === path) verified = path;
     if (!ok && verified === path) verified = undefined;
-    return ok;
+    return ok ?? false;
   });
   pending.set(path, result);
   return result;

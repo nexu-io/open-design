@@ -1,18 +1,40 @@
 import { access, constants, statfs } from "node:fs/promises";
 import { storageFailure, type StorageFailure } from "./storage-errors.js";
 
-// Chromium reports "interrupted" and SQLite CANTOPEN can mask a filesystem
-// error. Report only a condition we can verify without creating a probe file.
+// A timeout cannot cancel libuv work. Keep both the slot and the shared
+// result until the actual I/O finishes, leaving threads free for Save As.
+let outstanding = 0;
+export function boundedProbe<T>(check: (path: string) => Promise<T>) {
+  const active = new Map<string, Promise<T | undefined>>();
+  return (path: string): Promise<T | undefined> | undefined => {
+    const pending = active.get(path);
+    if (pending) return pending;
+    if (outstanding >= 2) return undefined;
+    outstanding++;
+    let timer: NodeJS.Timeout;
+    const timeout = new Promise<undefined>(resolve => { timer = setTimeout(() => resolve(undefined), 750); });
+    const work = check(path).finally(() => {
+      clearTimeout(timer);
+      active.delete(path);
+      outstanding--;
+    });
+    const result = Promise.race([work, timeout]);
+    active.set(path, result);
+    return result;
+  };
+}
+
+// Share the free byte count, not a verdict for a different download size.
+const capacity = boundedProbe(async directory => {
+  try {
+    await access(directory, constants.W_OK);
+    const stats = await statfs(directory);
+    return stats.bavail * stats.bsize;
+  } catch (error) { return storageFailure(error); }
+});
+
 export async function checkDestination(directory: string, bytes: number): Promise<StorageFailure | undefined> {
-  async function check(): Promise<StorageFailure | undefined> {
-    try {
-      await access(directory, constants.W_OK);
-      const stats = await statfs(directory);
-      if (stats.bavail * stats.bsize < Math.max(1, bytes)) return "full";
-    } catch (error) { return storageFailure(error); }
-  }
-  let timer: NodeJS.Timeout | undefined;
-  const timeout = new Promise<undefined>(resolve => { timer = setTimeout(() => resolve(undefined), 750); });
-  try { return await Promise.race([check(), timeout]); }
-  finally { clearTimeout(timer); }
+  const result = await capacity(directory);
+  if (typeof result !== "number") return result;
+  return result < Math.max(1, bytes) ? "full" : undefined;
 }

@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert/strict";
+import { checkDestination } from "../dist/storage-check.js";
 import { attachDownloads } from "../dist/downloads.js";
 import { bootstrapDesktopShell } from "../dist/main.js";
 import { openAccountWindows } from "../dist/account-windows.js";
@@ -67,6 +68,20 @@ app.whenReady().then(async () => {
     finally { cleaned.resolve(); }
   };
   syncBuiltinESMExports();
+  // Hold both diagnostic slots across the real worker retries to a writable disk.
+  const access = fs.access;
+  const offline = [join(root, "offline-a"), join(root, "offline-b")];
+  const reconnect = Promise.withResolvers();
+  let outstanding = 0;
+  fs.access = async (path, ...args) => {
+    if (!offline.includes(path)) return access(path, ...args);
+    outstanding++;
+    await reconnect.promise;
+    return access(path, ...args);
+  };
+  syncBuiltinESMExports();
+  for (let i = 0; i < 6; i++) await Promise.all(offline.map(path => checkDestination(path, 1)));
+  assert.equal(outstanding, 2);
   for (const [mode, target, reason] of [
     ["full", join(root, "large"), "Not enough space"],
     ["readonly", join(root, "simulated-readonly"), "read-only"],
@@ -113,6 +128,10 @@ app.whenReady().then(async () => {
     assert.equal(readFileSync(output, "utf8"), "export");
     console.log("PASS", mode, prompts[0], "retry saved 6 bytes, wait retained export");
   }
+  reconnect.resolve();
+  fs.access = access;
+  syncBuiltinESMExports();
+  console.log("PASS Save As completed while both diagnostic slots were occupied");
   chmodSync(denied, 0o700);
   server.close();
   utilityProcess.fork = fork;

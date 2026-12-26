@@ -720,12 +720,49 @@ it("bounds folder probes, recovers after timeout and ignores older completions",
   assert.equal(probes, 2);
   const stuck = Promise.withResolvers<void>();
   t.mock.method(fs, "lstat", async target => {
-    if (target === path && ++probes === 3) await stuck.promise;
+    if (target === path && ++probes === 3) { await stuck.promise; throw Error("offline"); }
     return stat(target);
   });
   syncBuiltinESMExports();
   assert.equal(await probeFolder(path), false);
-  assert.equal(await probeFolder(path), true);
+  assert.equal(await probeFolder(path), false);
   stuck.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(await probeFolder(path), true);
   assert.equal(folderStatus(path), "verified");
+});
+
+it("shares timed-out destination I/O with the folder budget until access and statfs settle", async t => {
+  const { default: fs } = await import("node:fs/promises");
+  const { syncBuiltinESMExports } = await import("node:module");
+  const { checkDestination } = await import("../dist/storage-check.js");
+  const { probeFolder } = await import("../dist/download-folder.js");
+  const { path } = setup(t);
+  const root = dirname(path);
+  const held = Promise.withResolvers<void>();
+  const calls: string[] = [];
+  t.mock.method(fs, "access", async target => {
+    calls.push(target);
+    if (target === path) await held.promise;
+  });
+  t.mock.method(fs, "statfs", async () => {
+    await held.promise;
+    return { bavail: 5, bsize: 1 };
+  });
+  syncBuiltinESMExports();
+  t.after(() => { held.resolve(); t.mock.restoreAll(); syncBuiltinESMExports(); });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (let i = 0; i < 6; i++) {
+    const checks = [checkDestination(path, i), checkDestination(root, i)];
+    await Promise.resolve();
+    t.mock.timers.tick(751);
+    assert.deepEqual(await Promise.all(checks), [undefined, undefined]);
+  }
+  assert.deepEqual(calls, [path, root]);
+  assert.equal(await probeFolder(root), false);
+  held.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(await Promise.all([checkDestination(root, 5), checkDestination(root, 6)]), [undefined, "full"]);
+  assert.equal(calls.length, 3);
+  assert.equal(await probeFolder(root), true);
 });
