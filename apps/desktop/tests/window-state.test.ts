@@ -114,7 +114,7 @@ it("hands off live geometry before debounce and never lets a retired window over
   next.emit("closed");
 });
 
-it("retains normal bounds when native fullscreen and maximized frames replace them", () => {
+it("retains normal bounds when native fullscreen and maximized frames replace them", async () => {
   const { open, disk } = fixture();
   const win = open();
   win.max = true;
@@ -128,8 +128,13 @@ it("retains normal bounds when native fullscreen and maximized frames replace th
   const next = open();
   assert.deepEqual(next.bounds, center);
   assert.ok(next.full && !next.max);
-  next.setFullScreen(false);
+  // The native flags can change before the Space transition completes.
+  next.full = false;
+  next.emit("unmaximize");
+  next.emit("leave-full-screen");
+  await new Promise(resolve => setImmediate(resolve));
   assert.ok(next.max);
+  assert.deepEqual(next.bounds, center);
   next.emit("closed");
 });
 

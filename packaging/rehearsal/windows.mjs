@@ -6,6 +6,7 @@ import { digest } from '../internal/output.mjs';
 import { displayName, internalName, appId, packageName } from '../../apps/desktop/src/next-identity.ts';
 import { inventory, isNative } from '../internal/inventory.mjs';
 
+export const runnerEnvironment = process.env.RUNNER_ENVIRONMENT;
 export const main = internalName + '.exe';
 export const uninstall = 'Uninstall ' + main;
 export const receipt = 'next-beta-files.json';
@@ -176,7 +177,7 @@ if (import.meta.main) {
   if (process.argv[2] === 'prepare') prepare(root, process.env.COMPILER);
   else if (process.argv[2] === 'sign') {
     const env = {
-      RUNNER_ENVIRONMENT: process.env.RUNNER_ENVIRONMENT,
+      RUNNER_ENVIRONMENT: runnerEnvironment,
       RUNNER_OS: process.env.RUNNER_OS,
       RUNNER_TEMP: process.env.RUNNER_TEMP,
       SESSION: process.env.SESSION,

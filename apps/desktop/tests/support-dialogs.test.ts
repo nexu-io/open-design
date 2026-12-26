@@ -104,9 +104,13 @@ it("skips the startup check when disabled while a manual click still reaches pol
   Object.assign(app, { isPackaged: true, getVersion: () => "1.0.0-beta.3",
     getPath: () => join(root, "profile"), getLocale: () => "en" });
   desktopOptions(root).save({ automaticUpdates: false });
-  const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isEnabled: () => true });
+  let visible = false;
+  const win = Object.assign(new EventEmitter(), {
+    isDestroyed: () => false, isEnabled: () => true, isMinimized: () => false, isVisible: () => visible,
+    show() { visible = true; }, focus() {},
+  });
   let checks = 0, notices = 0;
-  dialog.showMessageBox = async () => { notices++; };
+  dialog.showMessageBox = async () => { assert.ok(visible); notices++; };
   t.after(() => win.emit("closed"));
   attachUpdater(win, { dataRootDir: root, getState() { checks++; return { boot: { safeModeActive: true } }; } }, assert.fail);
   win.emit("ready-to-show");
@@ -141,7 +145,7 @@ it("explains a detached install failure on the next launch even when checks are 
   app.getPath = () => join(root, "profile");
   desktopOptions(root).save({ automaticUpdates: false });
   Object.assign(app, { isPackaged: true, getVersion: () => previous, getLocale: () => "zh-CN" });
-  const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isEnabled: () => true });
+  const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isEnabled: () => true, isVisible: () => true });
   dialog.showMessageBox = async (_, options) => {
     notices.push(options.message, ...options.buttons, options.buttons[options.cancelId]);
     return { response: 1 };
@@ -287,7 +291,7 @@ it("keeps an unfinished update in safe mode until a normal launch can retry", as
 it("defers offline startup, coalesces wake events and retires the window timer", async t => {
   const { EventEmitter } = await import("node:events");
   const { root } = fixture(t);
-  const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isEnabled: () => true });
+  const win = Object.assign(new EventEmitter(), { isDestroyed: () => false, isEnabled: () => true, isVisible: () => true });
   const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
   t.after(() => {
     win.emit("closed");

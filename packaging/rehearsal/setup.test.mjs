@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { appId, internalName, packageName } from '../../apps/desktop/src/next-identity.ts';
 import { inventory } from '../internal/inventory.mjs';
-import { prepare, build, setup, uninstall, main } from './windows.mjs';
+import { runnerEnvironment, prepare, build, setup, uninstall, main } from './windows.mjs';
 
 function fixture(version = '1.0.0-beta.17') {
   const stage = mkdtempSync(join(tmpdir(), 'od-registration-用户 空格-'));
@@ -430,7 +430,7 @@ test('only signed registrations include the verified publisher and older records
 });
 
 test('uninstall and retry retain a junction desktop shortcut and finish cleanup', {
-  skip: process.platform !== 'win32' || process.env.RUNNER_ENVIRONMENT !== 'github-hosted',
+  skip: process.platform !== 'win32' || runnerEnvironment !== 'github-hosted',
 }, () => {
   const { stage, compile } = fixture();
   compile();

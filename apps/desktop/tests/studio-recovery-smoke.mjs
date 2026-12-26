@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { app, BrowserWindow, dialog, net, powerMonitor } from "electron";
+import { trackEdits } from "../dist/unsent.js";
 import { attachMenuNavigation } from "../dist/menu-navigation.js";
 import { attachStudio, studio } from "../dist/studio.js";
 
@@ -33,6 +34,7 @@ app.whenReady().then(async () => {
       handler(e, code, text, url.replace(local, studio), ...rest));
     return on(name, handler);
   };
+  trackEdits(view);
   attachStudio(win, false, assert.fail);
   view.on = on;
   const navigate = attachMenuNavigation(win, false, () => true);

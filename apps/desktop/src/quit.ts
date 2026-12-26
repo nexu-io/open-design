@@ -1,10 +1,11 @@
+import { attachEditorHide } from "./editor-visibility.js";
 import projectText from "./project-text.json" with { type: "json" };
 import { useChinese } from "./native-options.js";
 import { canRestartForUpdate } from "@open-design/desktop-core";
 import { connectingAgent } from "./agent-connect.js";
 import { cancelUpdateRestart, prepareRestart, quitBudgetMs, registerEditor, updateLocked, type QuitForUpdate } from "./update-restart.js";
 import { drainUpdates, reportInstallFailure } from "./updater.js";
-import { guardClose, confirmLeave } from "./close.js";
+import { guardClose, confirmLeave, lockForLeave, cancelLeave } from "./close.js";
 import { completeStage, flushDeadline, flushStore } from "./shutdown.js";
 import { app, dialog, powerMonitor, type BrowserWindow, type UtilityProcess } from "electron";
 import { drainAgentChanges, hasAgentChanges, stopAgentCleanup, fireAndLog } from "@open-design/desktop-adapters";
@@ -126,7 +127,8 @@ export function attachQuit(
   }
   function resume(): void {
     clearIntent();
-    if (group && !group.switching) for (const editor of windows()) editor.setEnabled(true);
+    validLeave = undefined;
+    if (!group?.switching) for (const editor of windows()) editor.setEnabled(true);
     runtime.reports?.pause(false);
     login?.resume();
   }
@@ -157,38 +159,47 @@ export function attachQuit(
     catch { /* A failed notice must still veto the close. */ }
     return false;
   }
-  async function closeOne(): Promise<void> {
+  const hideEditor = attachEditorHide(win);
+  async function closeOne(action: "close" | "hide"): Promise<void> {
     const own = group?.editors.get(win);
     if (!group || !own || group.closingOne) return;
     group.closingOne = true;
     try {
-      if (await confirmLeave(win) === "cancel" || win.isDestroyed() || getState().quit.phase !== "Idle") return;
+      cancelLeave(win);
+      // Hiding keeps the editor, pending sign-in and transfers alive.
+      if (action === "hide") {
+        const choice = await confirmLeave(win, undefined, undefined, "hide");
+        if (choice !== "cancel" && !win.isDestroyed() && getState().quit.phase === "Idle") hideEditor();
+        return;
+      }
+      const permission = await lockForLeave(win, undefined, true);
+      if (!permission || win.isDestroyed() || getState().quit.phase !== "Idle") return;
       if (!confirmDownloads(win, own, false, true) || win.isDestroyed() || getState().quit.phase !== "Idle") return;
       try { profile.flushStorageData(); }
       catch {
         await dialog.showMessageBox(win, { message: (zh ? projectText.zh : projectText.en).saveFailed });
         return;
       }
+      if (!await permission.snapshot.valid(true, true) || getState().quit.phase !== "Idle") return;
       own.closing = true;
       retainTransfers(runtime, own);
       for (const child of own.children) fireAndLog(stopChild(child, 1500), "download_stop");
       win.destroy();
-    } finally { group.closingOne = false; }
+    } finally {
+      group.closingOne = false;
+      if (action === "close" && !win.isDestroyed() && !group.switching) win.setEnabled(true);
+    }
   }
   registerEditor(runtime, {
     win, switching: () => !!group?.closingOne || !!group?.switching || closing || !!intent || !!login?.switching?.(), idle: idleForUpdate,
     retire() { downloads.closing = true; downloads.disposeFeedback(); win.destroy(); },
   });
-  const pause = (): void => {
-    if (!updateLocked(runtime) && (windows().length === 1 || intent)) runtime.reports?.pause(true);
-  };
-  win.on("close", pause);
-  app.on("before-quit", pause);
-  guardClose(win, runtime, until => { flushUntil = until; begin(false); }, resume, {
-    locked: () => updateLocked(runtime), restarting: () => intent === "restart", requested: () => typeof intent === "object", idle: idleForUpdate,
+  let validLeave: (() => boolean) | undefined;
+  guardClose(win, runtime, (until, valid) => { flushUntil = until; validLeave = valid; begin(false); }, resume, {
+    locked: () => updateLocked(runtime), restarting: () => intent === "restart",
   }, { confirm: () => confirmDownloads(win, downloads), revision: () => downloads.admissions ?? 0 },
   group && { windows, busy: () => group.closingOne || group.switching && group.editors.size > 1,
-    closeOne: () => fireAndLog(closeOne(), "close_window") });
+    closeOne: action => fireAndLog(closeOne(action), "close_window") });
 
   function begin(system: boolean, discard = false): void {
     if (getState().quit.phase === "Terminated") return;
@@ -226,7 +237,6 @@ export function attachQuit(
   app.on("window-all-closed", allClosed);
   app.on("will-quit", willQuit);
   win.once("closed", () => {
-    app.off("before-quit", pause);
     restartRequests.delete(win);
     updateRequests.delete(win);
     if (closing) return;
@@ -272,6 +282,13 @@ export function attachQuit(
       if (interactive && ok && !await within(Promise.resolve().then(() => profile.cookies.flushStore()), flushUntil - now())) ok = false;
     }
     if (!discard && !ok && interactive && !fast) return failed(attempt);
+    if (!fast && !prevalidated && validLeave && !validLeave()) {
+      clearTimeout(deadline);
+      expires = Infinity;
+      dispatch({ type: "QUIT_FLUSH_FAILED", attempt, monotonicNowMs: now() });
+      closing = downloads.closing = false;
+      return resume();
+    }
     const drain = completeStage(runtime, attempt, "flush-drafts").find(effect => effect.type === "DRAIN_IO");
     downloads.disposeFeedback();
     const children = downloads.children;

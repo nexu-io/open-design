@@ -14,7 +14,8 @@ import { bootstrapDesktopShell } from "../dist/main.js";
 const native = "data:text/javascript," + encodeURIComponent(`
   import { EventEmitter } from "node:events";
   export const app = new EventEmitter(), powerMonitor = new EventEmitter();
-  export const Menu = {}, dialog = {}, shell = {}, session = {}, net = {}, BrowserWindow = {}, utilityProcess = {}, powerSaveBlocker = {};
+  export const Menu = {}, dialog = {}, shell = {}, session = {}, net = {}, utilityProcess = {}, powerSaveBlocker = {};
+  export class BrowserWindow extends EventEmitter {}
   export class Notification extends EventEmitter {
     static isSupported() { return true; }
     show() { app.note = this; }
@@ -27,9 +28,13 @@ const hooks = registerHooks({
     return name === "electron" || name === "./login-action.js" ? { url: native, shortCircuit: true } : next(name, context);
   },
 });
-const { app, dialog, session, powerMonitor, powerSaveBlocker, net } = await import(native);
+const { BrowserWindow, app, dialog, session, powerMonitor, powerSaveBlocker, net } = await import(native);
 const { openAccountWindows } = await import("../dist/account-windows.js");
 const { attachStudio, studio } = await import("../dist/studio.js");
+const { attachMenuNavigation } = await import("../dist/menu-navigation.js");
+const { desktopMenu } = await import("../dist/desktop-menu.js");
+const { attachLinks } = await import("../dist/deep-links.js");
+const { downloadPath } = await import("../dist/native-options.js");
 hooks.deregister();
 
 async function setup(t: TestContext, withStudio = false) {
@@ -52,7 +57,7 @@ async function setup(t: TestContext, withStudio = false) {
   dialog.showErrorBox = () => events.emit("error", Error("Unexpected sign-in failure"));
   session.fromPartition = (name: string) => {
     if (!profiles.has(name)) profiles.set(name, Object.assign(new EventEmitter(), {
-      name, registerPreloadScript() {}, webRequest: { onHeadersReceived() {} },
+      name, registerPreloadScript() {}, unregisterPreloadScript() {}, webRequest: { onHeadersReceived() {} },
       cookies: { async remove() {}, async flushStore() {} },
       flushStorageData() {}, async closeAllConnections() {},
     }));
@@ -70,17 +75,25 @@ async function setup(t: TestContext, withStudio = false) {
   await openAccountWindows(root, runtime, (profile, signIn, ready) => {
     login = signIn;
     log.push("window:" + state().phase);
-    let destroyed = false, url = "";
+    let destroyed = false, visible = false, url = "";
     const win = Object.assign(new EventEmitter(), {
       webContents: Object.assign(new EventEmitter(), {
+        async executeJavaScriptInIsolatedWorld(_, [{ code }]) {
+          if (code.includes("editRevision")) return 0;
+          if (code.includes("watchLeave")) return new Promise(() => {});
+          return true;
+        },
         setWindowOpenHandler(handler) { this.popup = handler; },
         reload() { log.push("reload:" + url); },
+        stop() { log.push("stop:" + url); },
         async loadURL(next: string) { url = next; log.push("load:" + next); },
         id: log.length, session: profile, isCrashed: () => false, isLoadingMainFrame: () => true,
         isDestroyed: () => destroyed, getURL: () => url, navigationHistory: { clear() {} },
       }),
-      isDestroyed: () => destroyed, destroy() { destroyed = true; win.emit("closed"); },
-      show() {}, setEnabled() {}, isMinimized: () => false, focus() { events.emit("focused", win); },
+      isDestroyed: () => destroyed, destroy() { destroyed = true; win.webContents.emit("destroyed"); win.emit("closed"); },
+      isFullScreen: () => false, isSimpleFullScreen: () => false, isEnabled: () => true,
+      isVisible: () => visible, show() { visible = true; win.emit("show"); },
+      hide() { visible = false; win.emit("hide"); events.emit("hidden"); }, setEnabled() {}, isMinimized: () => false, focus() { events.emit("focused", win); },
       async loadURL(next: string) {
         url = next;
         if (decodeURIComponent(url).includes("Signing in")) events.emit("interim");
@@ -256,9 +269,14 @@ for (const action of ["close", "quit", "switch"]) it(action + " asks about edits
     await tick();
   }
   assert.match(prompts[0].message, /unsent/);
-  assert.match(prompts[1].message, /2 downloads/);
-  assert.equal(prompts[1].defaultId, 0);
-  assert.equal(prompts[1].cancelId, 0);
+  if (action === "close" && process.platform === "darwin") {
+    assert.equal(prompts.length, 1);
+    assert.equal(f.runtime.getState().quit.phase, "Idle");
+  } else {
+    assert.match(prompts[1].message, /2 downloads/);
+    assert.equal(prompts[1].defaultId, 0);
+    assert.equal(prompts[1].cancelId, 0);
+  }
   assert.equal(cancelled, 0);
   assert.equal(win.isDestroyed(), false);
   assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
@@ -271,6 +289,28 @@ for (const action of ["close", "quit", "switch"]) it(action + " asks about edits
     assert.equal(await f.exited, 0);
   }
   assert.equal(cancelled, 2);
+});
+
+it("closes the last Mac editor to the background and preserves the session until explicit quit", budget, async t => {
+  const f = await setup(t);
+  await f.attempt("A");
+  const win = f.window();
+  let cancelled = 0;
+  f.download(() => cancelled++);
+  mac(t);
+  const messages: string[] = [];
+  dialog.showMessageBoxSync = (_, options) => { messages.push(options.message); return 1; };
+  const hidden = once(f.events, "hidden");
+  win.emit("close", { preventDefault() {} });
+  await hidden;
+  assert.equal(messages.length, 1);
+  assert.match(messages[0], /unsent/);
+  assert.equal(cancelled, 0);
+  assert.equal(f.runtime.getState().quit.phase, "Idle");
+  assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+  f.quit();
+  assert.equal(await f.exited, 0);
+  assert.equal(cancelled, 1);
 });
 
 it("does not apply quit consent to a replacement download with the same count", budget, async t => {
@@ -662,7 +702,8 @@ async function pair(t: TestContext) {
   const popup = async (win, id) => {
     const url = studio + "editor/" + id;
     const view = win.webContents;
-    view.executeJavaScriptInIsolatedWorld = async () => ({ href: url });
+    view.executeJavaScriptInIsolatedWorld = async (_, [{ code }]) => code.includes("editRevision") ? 0 :
+      code.includes("watchLeave") ? new Promise(() => {}) : code.includes("hasUnsent") ? true : { href: url };
     const decision = view.popup({ url, referrer: { url: view.getURL() } });
     await tick();
     return decision;
@@ -916,6 +957,7 @@ it("retains an expired destination until the sibling owning it closes", budget, 
   assert.equal(b.getURL(), expiredPage);
   await tick();
   f.first.destroy();
+  await tick();
   await refresh();
   assert.equal(b.getURL(), target);
 });
@@ -979,7 +1021,7 @@ for (const first of ["worker", "save"]) it("blocks updates across account groups
       isLoadingMainFrame: () => false, isDestroyed: () => destroyed,
     });
     const win = Object.assign(new EventEmitter(), {
-      webContents: view, isDestroyed: () => destroyed,
+      webContents: view, isDestroyed: () => destroyed, setEnabled() {},
       destroy() { destroyed = true; editors.delete(win); win.emit("closed"); },
     });
     editors.set(win, { children: new Set(), directCount: 0, saveCount: 0 });
@@ -1038,3 +1080,318 @@ it("probes both siblings before locking consumes the quit budget", budget, async
   assert.equal(prompts, 0);
   assert.equal(runtime.getState().quit.phase, "Idle");
 });
+
+function cleanDocument(view, unsent = false) {
+  view.isLoadingMainFrame = () => false;
+  view.mainFrame = {};
+  view.mainFrame.framesInSubtree = [view.mainFrame];
+  view.session.protocol = { handle() {}, unhandle() {} };
+  view.executeJavaScriptInIsolatedWorld = async (world, [{ code }]) => {
+    if (code.includes("editRevision")) return 0;
+    if (code.includes("watchLeave")) return new Promise(() => {});
+    return world === 1001 || unsent;
+  };
+  const load = view.loadURL.bind(view);
+  view.loadURL = async url => { if (!url.startsWith("od-close:")) await load(url); };
+}
+
+for (const crash of [false, true]) it("opens Studio after first guest sign-in, prior crash=" + crash, budget, async t => {
+  const f = await setup(t, true);
+  const win = f.window(), view = win.webContents;
+  cleanDocument(view);
+  view.emit("did-navigate", {}, studio, 200);
+  if (crash) {
+    view.emit("render-process-gone", {}, { reason: "crashed" });
+    assert.match(view.getURL(), /^data:/);
+    view.emit("did-navigate", {}, view.getURL(), 200);
+  }
+  const load = win.loadURL.bind(win);
+  win.loadURL = async url => { await load(url); view.emit("did-navigate", {}, url, 200); };
+  await f.attempt("A");
+  assert.equal(win, f.window());
+  assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+  assert.equal(view.getURL(), studio);
+});
+
+it("does not resume automatic network retries after the crash limit", budget, async t => {
+  const f = await setup(t, true);
+  const view = f.window().webContents;
+  cleanDocument(view);
+  let notices = 0;
+  dialog.showErrorBox = () => notices++;
+  view.emit("did-fail-load", {}, -106, "", studio + "editor/one", true);
+  view.emit("did-navigate", {}, view.getURL(), -1);
+  f.log.length = 0;
+  for (let i = 0; i < 4; i++) {
+    view.emit("render-process-gone", {}, { reason: "crashed" });
+    if (i < 3) view.emit("did-navigate", {}, view.getURL(), -1);
+  }
+  assert.equal(notices, 1);
+  powerMonitor.emit("resume");
+  assert.equal(f.log.length, 3);
+});
+
+function mac(t: TestContext) {
+  const original = Object.getOwnPropertyDescriptor(process, "platform")!;
+  Object.defineProperty(process, "platform", { ...original, value: "darwin" });
+  t.after(() => Object.defineProperty(process, "platform", original));
+}
+
+for (const action of ["new", "settings", "help", "activate", "open-url", "cancel"]) {
+  it("reveals the hidden Mac editor for " + action, budget, async t => {
+    const f = await setup(t, true);
+    const win = f.window(), view = win.webContents;
+    cleanDocument(view);
+    mac(t);
+    view.setIgnoreMenuShortcuts = () => {};
+    BrowserWindow.getFocusedWindow = () => win.isVisible() ? win : null;
+    attachLinks(false, "opendesign-next")(f.runtime, win, () => true);
+    win.emit("ready-to-show");
+    const navigate = attachMenuNavigation(win, false, () => true);
+    const menu = desktopMenu("darwin", false, assert.fail, navigate, [], []);
+    const hidden = once(win, "hide");
+    win.emit("close", { preventDefault() {} });
+    await hidden;
+    assert.equal(win.isVisible(), false);
+    let target = studio;
+    if (action === "activate" || action === "open-url") {
+      app.emit(action, { preventDefault() {} }, "opendesign-next://open");
+    } else {
+      const id = action === "cancel" ? "new" : action;
+      if (action === "cancel") {
+        cleanDocument(view, true);
+        dialog.showMessageBoxSync = () => { assert.ok(win.isVisible()); return 0; };
+      } else target += { new: "explore", settings: "settings/general", help: "settings/help" }[id];
+      menu.flatMap(x => x.submenu ?? []).find(x => x.id === id).click();
+      await tick();
+      view.emit("did-navigate", {}, view.getURL(), 200);
+    }
+    assert.equal(f.window(), win);
+    assert.ok(win.isVisible());
+    assert.equal(view.getURL(), target);
+  });
+}
+
+for (const action of ["none", "cancel", "hide", "quit", "cancel quit", "destroy"]) {
+  it("handles pending browser sign-in during " + action, budget, async t => {
+    const f = await setup(t, true);
+    const win = f.window(), view = win.webContents;
+    cleanDocument(view, true);
+    mac(t);
+    const result = Promise.withResolvers();
+    app.candidate = result.promise;
+    let commits = 0;
+    dialog.showMessageBoxSync = () => Number(!action.startsWith("cancel"));
+    view.popup({ url: studio + "auth/login", referrer: { url: studio } });
+    if (action.includes("quit")) f.quit();
+    else if (action === "destroy") win.destroy();
+    else if (action !== "none") win.emit("close", { preventDefault() {} });
+    await tick();
+    if (action === "quit") assert.equal(await f.exited, 0);
+    if (!win.isDestroyed()) assert.equal(win.isVisible(), action !== "hide");
+    dialog.showMessageBoxSync = () => 1;
+    const opened = win.isDestroyed() ? tick() : once(f.events, "open");
+    result.resolve({ accountId: "A", async commit() { commits++; } });
+    await opened;
+    assert.equal(commits, action === "quit" || action === "destroy" ? 0 : 1);
+    if (commits) assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+  });
+}
+
+it("suggests documents, home, then a bare filename when Downloads is unavailable", budget, async t => {
+  const f = await setup(t);
+  const original = app.getPath;
+  const notices = [];
+  dialog.showMessageBox = async (_, options) => notices.push(options.message);
+  for (const allow of ["documents", "home", "none"]) {
+    app.getPath = key => {
+      if (key === "userData") return original();
+      if (key === allow) return join(tmpdir(), key);
+      throw Error("missing");
+    };
+    assert.equal(downloadPath(f.window(), "out.txt"), allow === "none" ? "out.txt" : join(tmpdir(), allow, "out.txt"));
+  }
+  assert.equal(notices.length, 1);
+});
+
+for (const cause of ["edit", "request failure", "timeout", "close", "revision change"]) {
+  it("releases only the affected navigation after " + cause, budget, async t => {
+    const { navigateEditor } = await import("../dist/close.js");
+    const { first, second } = await pair(t);
+    const view = first.webContents;
+    const deadline = new AbortController();
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    t.mock.method(AbortSignal, "timeout", ms => ms === 15000 ? deadline.signal : timeout(ms));
+    const changed = Promise.withResolvers<boolean>();
+    let stopped = 0, started = 0, samples = 0;
+    view.isLoadingMainFrame = () => false;
+    view.stop = () => { stopped++; };
+    view.executeJavaScriptInIsolatedWorld = async (_, [{ code }]) => {
+      if (code.includes("watchLeave")) return changed.promise;
+      if (code.includes("editRevision")) return cause === "revision change" ? ++samples : 0;
+      return true;
+    };
+    const previous = view.getURL();
+    const listeners = ["did-navigate", "did-stop-loading", "did-navigate-in-page", "will-prevent-unload"];
+    const counts = () => listeners.map(event => view.listenerCount(event));
+    const before = counts();
+    const pending = navigateEditor(first, () => true, () => {
+      started++;
+      if (cause === "request failure") return Promise.reject(Error("offline"));
+      if (cause === "edit") changed.resolve(true);
+      if (cause === "timeout") deadline.abort();
+      if (cause === "close") first.destroy();
+    });
+    assert.equal(await navigateEditor(first, () => true, assert.fail), false);
+    assert.equal(await pending, false);
+    assert.equal(started, Number(cause !== "revision change"));
+    assert.equal(stopped, Number(cause === "edit" || cause === "timeout"));
+    if (!first.isDestroyed()) {
+      assert.equal(view.getURL(), previous);
+      assert.deepEqual(counts(), before);
+    }
+    assert.equal(second.isDestroyed(), false);
+    assert.equal(second.webContents.getURL(), studio + "editor/two");
+  });
+}
+
+it("rejects the previous document's permission after a same-URL commit", budget, async t => {
+  const { editorSnapshot } = await import("../dist/close.js");
+  const { first, second } = await pair(t);
+  const snapshot = editorSnapshot(first);
+  await snapshot.capture();
+  second.webContents.emit("did-navigate", {}, second.webContents.getURL(), 200);
+  assert.equal(await snapshot.valid(), true);
+  first.webContents.emit("did-navigate", {}, first.webContents.getURL(), 200);
+  assert.equal(await snapshot.valid(), false);
+});
+
+for (const action of ["close", "quit", "cancel", "switch", "slow"]) {
+  it("limits unresponsive-window consent to an explicit close or quit: " + action, budget, async t => {
+    const f = await pair(t);
+    const view = f.first.webContents;
+    f.second.webContents.getURL = () => "";
+    f.second.webContents.isLoadingMainFrame = view.isLoadingMainFrame = () => false;
+    view.mainFrame = {};
+    view.mainFrame.framesInSubtree = [view.mainFrame];
+    view.session.protocol = { handle() {}, unhandle() {} };
+    view.loadURL = async () => {};
+    let reads = 0;
+    const prompts = [], notices = [];
+    dialog.showMessageBox = async (_, options) => { notices.push(options.message); return { response: 0 }; };
+    dialog.showMessageBoxSync = (_, options) => {
+      prompts.push(options);
+      return Number(action !== "cancel");
+    };
+    view.executeJavaScriptInIsolatedWorld = async (world, [{ code }]) => {
+      if (world !== 999) return true;
+      if (code.includes("watchLeave")) return new Promise(() => {});
+      if (!code.includes("editRevision")) return false;
+      reads++;
+      assert.equal(f.runtime.getState().quit.phase === "FlushDrafts", false);
+      if (action === "slow") {
+        await new Promise(resolve => setTimeout(resolve, 2050));
+        return 0;
+      }
+      if (action === "quit") return new Promise(() => {});
+      return undefined;
+    };
+    if (action === "switch") {
+      app.candidate = { accountId: "B", commit: assert.fail };
+      f.first.webContents.emit("will-navigate", { url: studio + "auth/login", preventDefault() {} });
+    } else if (action === "close" || action === "cancel") {
+      f.first.emit("close", { preventDefault() {} });
+    } else {
+      f.quit();
+      assert.equal(await f.exited, 0);
+    }
+    await tick(); await tick(); await tick();
+    assert.equal(reads, action === "slow" ? 2 : 1);
+    assert.equal(prompts.length, Number(action !== "switch" && action !== "slow"));
+    if (prompts.length) {
+      assert.match(prompts[0].message, /not responding.*unsent text/i);
+      assert.equal(prompts[0].buttons[1], "Force close");
+      assert.equal(prompts[0].cancelId, 0);
+    }
+    assert.equal(f.first.isDestroyed(), !["cancel", "switch"].includes(action));
+    if (action === "switch") {
+      assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+      assert.match(notices[0], /not responding.*cancelled/i);
+    }
+    if (action === "close") assert.equal(f.second.isDestroyed(), false);
+  });
+}
+
+// Known limits from the independent review. These require an input barrier
+// that preserves in-progress composition, beyond the bounded quit fix.
+for (const gap of ["live editor still loading", "input after the last reply across windows",
+  "new nested or loading same-origin frames", "queued IME composition"]) {
+  it.todo("leave protection: " + gap);
+}
+
+for (const action of ["close-last", "quit-one", "quit-two", "final-hang", "final-missing"]) {
+  it("shares the five-second deadline through the last renderer reply: " + action, budget, async t => {
+    const f = await pair(t);
+    if (action !== "quit-two") f.second.destroy();
+    else {
+      f.second.webContents.isLoadingMainFrame = () => false;
+      const sibling = f.second.webContents;
+      sibling.mainFrame = {};
+      sibling.mainFrame.framesInSubtree = [sibling.mainFrame];
+      sibling.loadURL = async () => {};
+      sibling.executeJavaScriptInIsolatedWorld = async (world, [{ code }]) => {
+        if (world !== 999) return true;
+        if (code.includes("watchLeave")) return new Promise(() => {});
+        return code.includes("editRevision") ? 0 : false;
+      };
+    }
+    const view = f.first.webContents;
+    view.isLoadingMainFrame = () => false;
+    view.mainFrame = {};
+    view.mainFrame.framesInSubtree = [view.mainFrame];
+    view.session.protocol = { handle() {}, unhandle() {} };
+    view.loadURL = async () => {};
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    let clock = Math.ceil(performance.now()), prompts = 0, reads = 0;
+    t.mock.method(performance, "now", () => clock);
+    dialog.showMessageBoxSync = (owner, options) => {
+      assert.equal(owner, f.first);
+      assert.equal(options.buttons[1], "Force close");
+      assert.equal(options.cancelId, 0);
+      return Number(++prompts === 2);
+    };
+    view.executeJavaScriptInIsolatedWorld = async (world, [{ code }]) => {
+      if (world !== 999) return true;
+      if (code.includes("watchLeave")) return new Promise(() => {});
+      if (code.includes("editRevision")) {
+        if (++reads % 2 === 0) {
+          if (action === "final-hang") return new Promise(() => {});
+          if (action === "final-missing") return undefined;
+        }
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        return 0;
+      }
+      await new Promise(resolve => setTimeout(resolve, 600));
+      return false;
+    };
+    for (const attempt of [1, 2]) {
+      if (action === "close-last") f.first.emit("close", { preventDefault() {} });
+      else f.quit();
+      await tick();
+      // The initial clean answer takes 3200 ms. Only 1800 ms remain for the final read.
+      for (const ms of [2000, 600, 600, 1800]) {
+        clock += ms;
+        t.mock.timers.tick(ms);
+        await tick();
+      }
+      assert.equal(reads, attempt * 2);
+      assert.equal(prompts, attempt);
+      if (attempt === 1) {
+        assert.equal(f.runtime.getState().quit.phase, "Idle");
+        assert.ok(!f.first.isDestroyed());
+      }
+    }
+    assert.equal(await f.exited, 0);
+    assert.ok(f.first.isDestroyed() && f.second.isDestroyed());
+  });
+}

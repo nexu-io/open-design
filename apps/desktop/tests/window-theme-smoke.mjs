@@ -7,15 +7,16 @@ import { desktopOptions } from "@open-design/desktop-adapters";
 import { guardClose } from "../dist/close.js";
 import { attachWindowTheme } from "../dist/window-theme.js";
 
-app.setPath("userData", process.env.OD_SMOKE_ROOT + "/profile");
+const root = process.env.OD_SMOKE_ROOT;
+app.setPath("userData", root + "/profile");
 app.whenReady().then(async () => {
   try {
     nativeTheme.themeSource = "light";
     const profile = session.fromPartition("theme");
     const page = 'data:text/html,<meta name="theme-color" content="%230c0d0e"><body>Studio</body>';
     const win = new BrowserWindow({ show: true, webPreferences: { session: profile } });
-    const runtime = bootstrapDesktopShell(process.env.OD_SMOKE_ROOT);
-    desktopOptions(process.env.OD_SMOKE_ROOT).save({ confirmQuit: true });
+    const runtime = bootstrapDesktopShell(root);
+    desktopOptions(root).save({ confirmQuit: true, language: "en" });
     guardClose(win, runtime, assert.fail);
     const source = nativeTheme.themeSource;
     const count = nativeTheme.listenerCount("updated");
@@ -37,7 +38,7 @@ app.whenReady().then(async () => {
     await expect("#0c0d0e");
     let probed = false, cancelled = false;
     view.on("did-start-navigation", event => { if (event.url.startsWith("od-close:")) probed = true; });
-    dialog.showMessageBoxSync = (_, options) => { cancelled = options.message.includes("OpenDesign"); return 0; };
+    dialog.showMessageBoxSync = (_, options) => { cancelled = options.buttons[1] === "Quit"; return 0; };
     win.close();
     await delay(650);
     assert.ok(probed && cancelled);

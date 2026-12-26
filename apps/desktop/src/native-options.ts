@@ -1,7 +1,7 @@
 import storageCopy from "./storage-copy.json" with { type: "json" };
 import { probeFolder, folderStatus, selectedFolder } from "./download-folder.js";
 import { app, dialog, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { type DesktopOptions, desktopOptions } from "@open-design/desktop-adapters";
 
 const storage = () => desktopOptions(dirname(app.getPath("userData")));
@@ -15,22 +15,36 @@ export function useChinese(): boolean {
   return language === "system" ? app.getLocale().startsWith("zh") : language === "zh";
 }
 
-let warnedDirectory: { path: string; status: ReturnType<typeof folderStatus> } | undefined;
+export function systemFolder(key: "appData" | "downloads" | "documents" | "home"): string | undefined {
+  try {
+    const path = app.getPath(key);
+    if (isAbsolute(path)) return path;
+  } catch {
+    // fail-open: redirected known folders can be offline. Try the next Save As location.
+  }
+  return undefined;
+}
+
+let warnedDirectory: { path: string | null; status: ReturnType<typeof folderStatus> | "missing" } | undefined;
 export function downloadPath(win: BrowserWindow, name: string): string {
   const directory = options().directory;
-  const status = directory ? folderStatus(directory) : "verified";
-  if (!directory || status === "verified") {
+  const custom = directory ? folderStatus(directory) : "verified";
+  const target = directory && custom === "verified" ? directory : systemFolder("downloads");
+  if (target && custom === "verified") {
     warnedDirectory = undefined;
-    return join(directory || app.getPath("downloads"), name);
+    return join(target, name);
   }
+  const status = target && custom !== "verified" ? custom : "missing";
   if (directory !== warnedDirectory?.path || (status !== "checking" && warnedDirectory.status !== status)) {
     warnedDirectory = { path: directory, status };
     void dialog.showMessageBox(win, {
-      type: status === "unavailable" ? "warning" : "info",
+      type: status === "unavailable" || status === "missing" ? "warning" : "info",
       message: (useChinese() ? storageCopy.zh : storageCopy.en)[status],
     }).catch(() => {});
   }
-  return join(app.getPath("downloads"), name);
+  // Save As accepts a bare filename when even the profile cannot be resolved.
+  const fallback = target ?? systemFolder("documents") ?? systemFolder("home");
+  return fallback ? join(fallback, name) : name;
 }
 
 export function nativeOptions(win: BrowserWindow, zh: boolean, available: () => boolean,

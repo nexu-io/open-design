@@ -1,7 +1,7 @@
 import { needsPreviewWarning } from "@open-design/desktop-core";
 import type { BrowserWindow } from "electron";
 import type { DesktopShellRuntime } from "./main.js";
-import { confirmLeave, isCloseProbe } from "./close.js";
+import { allValid, confirmLeave, isCloseProbe, editorSnapshot, lockEditor } from "./close.js";
 import { flushStore } from "./shutdown.js";
 
 export const quitBudgetMs = 9000;
@@ -56,13 +56,6 @@ export async function hasPreviewRisk(runtime: DesktopShellRuntime, signal?: Abor
   return false;
 }
 
-async function revision(win: BrowserWindow): Promise<number | null> {
-  const value: unknown = await win.webContents.executeJavaScriptInIsolatedWorld(999, [{ code: "window.editRevision?.()" }]);
-  if (value === null) return null;
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) throw Error("Unknown editor revision");
-  return value;
-}
-
 // No production editor save acknowledgement exists yet. A clean unload
 // probe and an unchanged main editor revision are mandatory.
 export async function prepareRestart(
@@ -96,7 +89,7 @@ export async function prepareRestart(
   async function probeAndFlush(): Promise<boolean> {
     for (const { win } of windows) {
       if (!stable()) return false;
-      const decision = await confirmLeave(win, Math.min(until, performance.now() + 5000), signal, true);
+      const decision = await confirmLeave(win, Math.min(until, performance.now() + 5000), signal, "update");
       if (decision !== "allow" || !stable()) return false;
       const profile = win.webContents.session;
       profile.flushStorageData();
@@ -107,15 +100,15 @@ export async function prepareRestart(
   async function verify(): Promise<boolean> {
     // If risk appears after an ordinary confirmation, stop without asking twice.
     if (!previewConfirmed && await hasPreviewRisk(runtime, signal)) return false;
-    const revisions = await Promise.all(windows.map(e => revision(e.win)));
-    if (revisions.includes(null) || !await probeAndFlush()) return false;
+    const snapshots = windows.map(e => editorSnapshot(e.win));
+    await Promise.all(snapshots.map(snapshot => snapshot.capture(false)));
+    if (snapshots.some(snapshot => snapshot.revision === null) || !await probeAndFlush()) return false;
     const fresh = await recheck(signal);
     // The second beforeunload can veto or write more state after the
     // network and native checks. Flush those writes before committing.
     if (!await probeAndFlush()) return false;
     if (!previewConfirmed && await hasPreviewRisk(runtime, signal)) return false;
-    const unchanged = await Promise.all(windows.map(async ({ win }, index) => await revision(win) === revisions[index]));
-    if (!unchanged.every(Boolean) || !stable() || windows.some(e => e.win.webContents.isLoadingMainFrame())) return false;
+    if (!await allValid(snapshots, false) || !stable() || windows.some(e => e.win.webContents.isLoadingMainFrame())) return false;
     if (!windows.every(e => e.idle(onBusy))) return false;
     fresh();
     if (!stable()) return false;
@@ -134,7 +127,7 @@ export async function prepareRestart(
       win.webContents.once("render-process-gone", cancel);
       win.webContents.on("did-start-navigation", navigation);
       win.webContents.on("did-navigate", cancel);
-      win.setEnabled(false);
+      lockEditor(win);
     }
     return await Promise.race([verify(), cancelled]);
   } finally {

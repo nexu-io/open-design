@@ -1,5 +1,14 @@
 {
   "zh": {
+    "unresponsive": "窗口没有响应，操作已取消。请稍后重试。",
+    "force": "窗口没有响应，强制关闭会丢失未发送内容。",
+    "forceButtons": ["取消", "强制关闭"],
+    "leave": "可能还有未发送的内容或未保存的更改，离开后会丢失。仍要离开吗？",
+    "leaveButtons": ["取消", "放弃更改并离开"],
+    "quit": "退出 OpenDesign？",
+    "quitButtons": ["取消", "退出"],
+    "hide": "可能还有未发送的内容或未保存的更改。仍要关闭窗口并在后台运行吗？",
+    "hideButtons": ["取消", "关闭窗口"],
     "resume": "继续上次的项目",
     "signIn": "请先正常启动并登录。",
     "empty": "没有最近打开的项目。",
@@ -10,6 +19,15 @@
     "limit": "已打开 8 个窗口。请先关闭一个窗口。"
   },
   "en": {
+    "unresponsive": "The window is not responding. The action was cancelled. Try again later.",
+    "force": "The window is not responding. Force closing will discard unsent text.",
+    "forceButtons": ["Cancel", "Force close"],
+    "leave": "Leaving will discard any unsent text or unsaved changes. Leave anyway?",
+    "leaveButtons": ["Cancel", "Discard and leave"],
+    "quit": "Quit OpenDesign?",
+    "quitButtons": ["Cancel", "Quit"],
+    "hide": "You may have unsent text or unsaved changes. Close the window and keep running in the background?",
+    "hideButtons": ["Cancel", "Close Window"],
     "resume": "Continue Last Project",
     "signIn": "Start normally and sign in first.",
     "empty": "No recent project.",

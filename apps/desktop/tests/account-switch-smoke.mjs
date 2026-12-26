@@ -132,8 +132,9 @@ app.on("session-created", profile => {
       const identity = cookies[0]?.value ?? "guest";
       documents.push([request.url.replace(fixture, studio), identity]);
       held?.started.resolve();
-      return new Response(`<textarea></textarea>${identity}`, {
-        status: held ? await held.promise : status, headers: { "Content-Type": "text/html", "Cache-Control": "no-store" },
+      const response = held ? await held.promise : status;
+      return new Response(response === 204 ? null : `<textarea></textarea>${identity}`, {
+        status: response, headers: { "Content-Type": "text/html", "Cache-Control": "no-store" },
       });
     });
   }
@@ -297,10 +298,42 @@ async function check() {
     login();
     await refreshed;
     assert.equal(view.getURL(), live);
+    // Hold the response, not the login. A trusted edit after the request
+    // started must cancel the reload without blocking input or losing focus.
+    held = { ...Promise.withResolvers(), started: Promise.withResolvers() };
+    await view.executeJavaScript("document.querySelector('textarea').focus()");
+    login();
+    await held.started.promise;
+    assert.ok(first.isEnabled());
+    const stopped = once(view, "did-stop-loading");
+    view.sendInputEvent({ type: "char", keyCode: "x" });
+    await delay(100);
+    held.resolve(200);
+    held = undefined;
+    await stopped;
+    assert.equal(await view.executeJavaScript("document.querySelector('textarea').value"), "x");
+    assert.equal(view.getURL(), live);
+    await view.executeJavaScript("document.querySelector('textarea').value = ''");
+    held = { ...Promise.withResolvers(), started: Promise.withResolvers() };
+    login();
+    await held.started.promise;
+    const noCommit = once(view, "did-stop-loading");
+    held.resolve(204);
+    held = undefined;
+    await noCommit;
+    await new Promise(resolve => setImmediate(resolve));
+    assert.ok(first.isEnabled());
+    assert.equal(view.getURL(), live);
+    assert.equal(view.listenerCount("will-prevent-unload"), 0);
+    const again = once(view, "did-finish-load");
+    login();
+    await again;
+    assert.equal(view.getURL(), live);
+    console.log("PASS trusted input cancelled slow reauthentication and the next login reloaded");
     async function fail(code) {
       status = code;
       const stopped = once(view, "did-stop-loading");
-      void view.loadURL(project + "?private=fixture#project/p_1").catch(() => {});
+      void view.loadURL(project + "?private=fixture#project/p_1").catch(error => console.warn(error.code));
       await stopped;
       assert.match(view.getURL(), /^data:/);
       status = 200;
@@ -328,7 +361,7 @@ async function check() {
       const start = documents.length;
       held = { ...Promise.withResolvers(), started: Promise.withResolvers() };
       const request = project + "?pending=" + code;
-      void view.loadURL(request).catch(() => {});
+      void view.loadURL(request).catch(error => console.warn(error.code));
       await held.started.promise;
       await signInDuringLoad();
       assert.ok(view.isLoadingMainFrame());
@@ -494,7 +527,7 @@ async function check() {
       };
     }
     original();
-    if (mode === "callback") await callback(target).catch(() => {});
+    if (mode === "callback") await callback(target).catch(error => console.warn(error.code));
     if (pending) {
       await locked.promise;
       // Keep the write pending long enough to expose premature teardown or resume.

@@ -1,8 +1,9 @@
-import { app, dialog, shell, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
+import { dialog, shell, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
 import { join } from "node:path";
 import { exportDiagnosticBundle, fireAndLog } from "@open-design/desktop-adapters";
 import type { DesktopShellRuntime } from "./main.js";
 import { manualUpdate, updateTarget } from "./updater.js";
+import { systemFolder } from "./native-options.js";
 import { inspectNamespace } from "./legacy.js";
 
 // Match od-landing shared/prod-shell/chrome.ts. Never take a URL from the page.
@@ -25,9 +26,10 @@ export function supportMenu(win: BrowserWindow, zh: boolean, runtime: DesktopShe
   }
 
   async function legacy() {
+    const appData = systemFolder("appData");
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
       title: t("选择旧版 namespaces 下的 release-stable 系列目录", "Select a release-stable folder under namespaces"),
-      defaultPath: join(app.getPath("appData"), "Open Design", "namespaces"),
+      ...(appData && { defaultPath: join(appData, "Open Design", "namespaces") }),
       properties: ["openDirectory"],
     });
     if (canceled || !filePaths[0] || win.isDestroyed()) return;

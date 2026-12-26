@@ -13,16 +13,19 @@ const hooks = registerHooks({
     return next(name, context);
   },
 });
+const { dialog } = await import("electron");
 const { attachStudio, recoveryPage, studio } = await import("../dist/studio.js");
+const { retryTarget } = await import("../dist/studio-recovery.js");
 const { confirmLeave, isCloseProbe } = await import("../dist/close.js");
 hooks.deregister();
 
-function editor(t, platform = "darwin") {
+function editor(t, platform = "darwin", safe = false) {
   const inserted = [], removed = [];
   let current = studio, destroyed = false;
   const view = Object.assign(new EventEmitter(), {
     session: { registerPreloadScript() { return "fixture"; }, unregisterPreloadScript() {} },
     getURL: () => current, isDestroyed: () => destroyed, setWindowOpenHandler() {},
+    async executeJavaScriptInIsolatedWorld() { return undefined; },
     async insertCSS(css, options) { inserted.push([css, options]); return "rule-" + inserted.length; },
     async removeInsertedCSS(key) { removed.push(key); },
   });
@@ -36,7 +39,8 @@ function editor(t, platform = "darwin") {
   t.after(close);
   const original = Object.getOwnPropertyDescriptor(process, "platform")!;
   Object.defineProperty(process, "platform", { ...original, value: platform });
-  try { attachStudio(win, false, assert.fail); }
+  let open;
+  try { open = attachStudio(win, false, assert.fail, safe); }
   finally { Object.defineProperty(process, "platform", original); }
   function navigate(url) {
     view.emit("did-start-navigation", { url, isMainFrame: true, isSameDocument: false });
@@ -48,7 +52,7 @@ function editor(t, platform = "darwin") {
     current = url;
     view.emit("did-navigate-in-page", {}, url, true);
   }
-  return { win, view, inserted, removed, navigate, changeRoute, close };
+  return { win, view, inserted, removed, navigate, changeRoute, close, open };
 }
 
 it("applies the user visibility rule in each Mac Studio document, including reloads and siblings", async t => {
@@ -162,4 +166,34 @@ it("ignores only the active close probe and still recovers an ordinary main-fram
   assert.match(loads[0], /^od-close:\/\/local\//);
   view.emit("did-fail-load", {}, -106, "", studio + "explore", true);
   assert.equal(loads[1], recoveryPage(false));
+});
+
+it("rebuilds a crashed recovery document without resetting the project or the crash budget", async t => {
+  const { view, navigate } = editor(t, "win32");
+  const loads = [];
+  const project = studio + "editor/keep";
+  view.session.flushStorageData = () => {};
+  view.loadURL = async url => { loads.push(url); navigate(url); };
+  let notices = 0;
+  dialog.showErrorBox = () => notices++;
+  navigate(project);
+  view.emit("did-fail-load", {}, -106, "", project, true);
+  for (let i = 0; i < 6; i++) view.emit("render-process-gone", {}, { reason: "crashed" });
+  assert.equal(retryTarget(view), project);
+  assert.deepEqual(loads, Array(4).fill(recoveryPage(false)));
+  assert.equal(notices, 1);
+  navigate(project);
+  view.emit("render-process-gone", {}, { reason: "crashed" });
+  assert.equal(loads.length, 5);
+});
+
+for (const safe of [false, true]) it(`preserves early crash recovery through account initialization (safe=${safe})`, t => {
+  const { view, open } = editor(t, "linux", safe);
+  view.getURL = () => "";
+  const loads = [];
+  view.session.flushStorageData = () => {};
+  view.loadURL = async url => { loads.push(url); };
+  view.emit("render-process-gone", {}, { reason: "crashed" });
+  open();
+  assert.deepEqual(loads, [recoveryPage(false, safe)]);
 });

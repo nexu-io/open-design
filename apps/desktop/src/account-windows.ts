@@ -1,7 +1,7 @@
 import { retryStartup } from "./startup-storage.js";
 import { useChinese } from "./native-options.js";
 import { displayName } from "./next-identity.js";
-import { app, type BrowserWindow, dialog, session, type Session } from "electron";
+import { type BrowserWindow, dialog, session, type Session } from "electron";
 import { EventEmitter, once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -17,8 +17,7 @@ import { attachDownloads } from "./downloads.js";
 import { attachUpdater } from "./updater.js";
 import { updateLocked } from "./update-restart.js";
 import { attachQuit, confirmDownloads, stopChild } from "./quit.js";
-import { cancelMenuNavigation } from "./menu-navigation.js";
-import { confirmLeave } from "./close.js";
+import { allValid, lockForLeave, type Permission, navigateEditor, cancelLeave } from "./close.js";
 import { flushStore } from "./shutdown.js";
 import { requestLogin } from "./login-action.js";
 import { isStudioSite, resumeExpiredStudio, studio } from "./studio.js";
@@ -54,8 +53,7 @@ export async function openAccountWindows(
   let signingIn: AbortController | undefined;
   let committing: Promise<void> | undefined;
   const cancel = (): void => signingIn?.abort();
-  app.on("before-quit", cancel);
-  runtime.appScope.addCleanup(() => { app.off("before-quit", cancel); });
+  runtime.appScope.addCleanup(cancel);
   const lifecycle = new EventEmitter();
   const jobs = desktopJobs(runtime);
   const idle = (): boolean => !updateLocked(runtime) && runtime.getState().quit.phase === "Idle";
@@ -108,7 +106,6 @@ export async function openAccountWindows(
       isStudioSite(win.webContents.getURL()) && !group.suspendedAccount &&
       ["Active", "SignedOut"].includes(runtime.getState().session.phase),
       () => create(profile, group));
-    win.on("close", () => { if (editors.size === 1) cancel(); });
     win.once("closed", () => {
       detachProjects();
       editors.delete(win);
@@ -126,14 +123,14 @@ export async function openAccountWindows(
     attachUpdater(win, runtime, quitForUpdate);
     function login(switchAccount = false): void {
       if (!ready() || win.isDestroyed()) return;
-      for (const editor of editors.keys()) cancelMenuNavigation(editor);
+      for (const editor of editors.keys()) cancelLeave(editor);
       signingIn = new AbortController();
-      win.once("close", cancel);
+      win.once("closed", cancel);
       fireAndLog(change(signingIn.signal, switchAccount).catch(() => {
         if (!win.isDestroyed() && idle()) dialog.showErrorBox(displayName, zh ?
           "无法切换账号。请检查本地存储后重试。" : "Cannot switch accounts. Check local storage and retry.");
       }).finally(() => {
-        win.off("close", cancel);
+        win.off("closed", cancel);
         signingIn = undefined;
         group.switching = false;
         if (idle()) for (const editor of editors.keys()) editor.setEnabled(true);
@@ -142,13 +139,13 @@ export async function openAccountWindows(
 
     async function change(signal: AbortSignal, switchAccount: boolean): Promise<void> {
       const candidate = await requestLogin(win, zh, signal, switchAccount);
-      if (!candidate || signal.aborted || !idle()) return;
+      if (!candidate || !await waitForIdle(win) || signal.aborted) return;
       const session = runtime.getState().session;
       if (session.phase === "Active" && session.activeAccountId === candidate.accountId) {
         // requestLogin already verified the identity in a separate partition.
         // A verified refresh belongs to all siblings. Only quitting the group
         // should cancel it, even when the initiating editor closes.
-        win.off("close", cancel);
+        win.off("closed", cancel);
         committing = candidate.commit(profile);
         try { await committing; }
         finally { committing = undefined; }
@@ -168,32 +165,28 @@ export async function openAccountWindows(
                 await once(view, "did-stop-loading", { signal: until });
                 if (until.aborted || !idle() || editor.isDestroyed()) return;
               } while (view.isLoadingMainFrame());
-            } catch { return; }
+            } catch (error) {
+              if (!until.aborted) throw error;
+              return;
+            }
             finally { editor.off("closed", stopWaiting); }
           }
           const current = view.getURL();
           if (!isStudioSite(current)) return resumeExpiredStudio(view);
           if (current !== url) return;
-          const decision = await confirmLeave(editor, undefined, signal);
-          if (decision === "cancel" || signal.aborted || !idle() || editor.isDestroyed() || view.getURL() !== url) return;
-          if (decision === "discard") {
-            const allow = (event: Electron.Event): void => event.preventDefault();
-            view.once("will-prevent-unload", allow);
-            view.once("did-stop-loading", () => view.off("will-prevent-unload", allow));
-          }
-          view.reload();
+          await navigateEditor(editor, idle, () => view.reload(), { signal });
         }));
         return;
       }
-      const decisions = new Map<BrowserWindow, "allow" | "discard">();
+      const decisions = new Map<BrowserWindow, Permission>();
       for (const editor of editors.keys()) {
-        const decision = await confirmLeave(editor, undefined, signal);
-        if (decision === "cancel" || signal.aborted || !idle()) return;
+        const decision = await lockForLeave(editor, signal);
+        if (!decision || signal.aborted || !idle()) return;
         decisions.set(editor, decision);
-        if (editors.size > 1) editor.setEnabled(false);
       }
       const returning = group.suspendedAccount === candidate.accountId;
       if (!returning && !confirmDownloads(win, downloads, true)) return;
+      if (!await allValid([...decisions.values()].map(entry => entry.snapshot))) return;
       if (signal.aborted || !idle() || win.isDestroyed()) return;
       const previous = runtime.getState().session.activeAccountId;
       const target = deriveAccountKey(candidate.accountId);
@@ -203,7 +196,6 @@ export async function openAccountWindows(
       group.switching = true;
       jobs?.clearAll();
       downloads.suspend();
-      win.setEnabled(false);
       try {
         let effects = start(candidate.accountId);
         const flush = effects.find(effect => effect.type === "FLUSH_SQLITE");
@@ -215,11 +207,8 @@ export async function openAccountWindows(
 
         // Revoke the outgoing editor without losing the guest tab's sessionStorage.
         // The local document also keeps quit and recovery available during commit.
-        const allow = (event: Electron.Event): void => event.preventDefault();
         for (const [editor, decision] of decisions) {
-          if (decision === "discard") editor.webContents.once("will-prevent-unload", allow);
-          try { await editor.loadURL(interim); }
-          finally { if (!editor.isDestroyed()) editor.webContents.off("will-prevent-unload", allow); }
+          await navigateEditor(editor, () => true, () => editor.loadURL(interim), { approved: decision, destination: interim });
           if (editor.isDestroyed()) return;
           if (editor.webContents.getURL() !== interim) throw Error("Editor still active");
           editor.webContents.navigationHistory.clear();
