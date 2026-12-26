@@ -21,25 +21,28 @@ const { attachRecentProject } = await load("recent-project");
 const resume = OD_PHASE === "continue";
 const text = "Unsent blue landscape";
 const project = studio + "editor/one";
+const asset = "https://open-design.ai/landscape.svg";
 const art = '<svg xmlns="http://www.w3.org/2000/svg" width="260" height="120"><rect width="260" height="120" fill="#cef"/><circle cx="185" cy="44" r="28" fill="orange"/><path d="M0 110L70 32L160 120H0" fill="#276"/></svg>';
 let local, offline = false, expired = false, submissions = 0, exchanges = 0, callbacks = 0;
 let stage = "bootstrap", timer, point = "start";
 const journal = row => appendFileSync(OD_PHASE + ".jsonl", JSON.stringify(row) + "\n");
 const wait = async test => {
-  for (let i = 0; i < 200; i++) {
+  const deadline = Date.now() + (["login", "relogin"].includes(stage) ? 55000 : 18000);
+  while (Date.now() < deadline) {
     if (await test()) return;
     await delay(60);
   }
   throw Error("timeout");
 };
 const run = (win, script) => win.webContents.executeJavaScript(script);
+const imagePoint = js => js("(()=>{const r=document.querySelector('img').getBoundingClientRect();return {x:Math.round(r.x+25),y:Math.round(r.y+25)}})()");
 const value = win => run(win, "document.querySelector('textarea').value");
 const draft = win => run(win, "document.querySelector('textarea').focus()").then(() => win.webContents.insertText(text));
 async function step(name, action) {
   stage = name;
   point = "action";
   const start = Date.now();
-  timer = setTimeout(() => fail("deadline"), 35000);
+  timer = setTimeout(() => fail("deadline"), ["login", "relogin"].includes(name) ? 60000 : 35000);
   journal({ name, start });
   const win = await action();
   await delay(180);
@@ -59,11 +62,15 @@ const server = createServer((req, res) => {
       return res.writeHead(400).end();
     }
     callbacks++;
+    point = "browser-return";
     callback.searchParams.set("state", url.searchParams.get("state"));
     callback.searchParams.set("code", "fixture");
     return res.writeHead(302, { Location: callback.href }).end();
   }
   if (offline) return res.destroy();
+  if (url.pathname === "/landscape.svg" && submissions === 1) {
+    return res.writeHead(200, { "Content-Type": "image/svg+xml" }).end(art);
+  }
   if (url.pathname.endsWith("/generate")) {
     submissions++;
     let body = "";
@@ -82,7 +89,10 @@ const server = createServer((req, res) => {
     <script>
       document.querySelector("button").onclick = async () => {
         const response = await fetch("/generate",{method:"POST",body:document.querySelector("textarea").value});
-        if (response.ok) document.querySelector("img").src = document.querySelector("a").href = URL.createObjectURL(await response.blob());
+        if (response.ok) {
+          document.querySelector("a").href = URL.createObjectURL(await response.blob());
+          document.querySelector("img").src = "${asset}";
+        }
       };
     </script>`);
 });
@@ -92,6 +102,7 @@ shell.openExternal = raw => {
   const start = new URL(raw);
   assert.equal(start.origin + start.pathname, studio + "auth/desktop/start");
   callbackOrigin = new URL(start.searchParams.get("redirect_uri")).origin;
+  point = "browser-open";
   return external(new URL("/signin" + start.search, local).href);
 };
 dialog.showMessageBox = async (_, options) => {
@@ -111,10 +122,12 @@ process.on("unhandledRejection", error => fail("rejection", error));
 app.commandLine.appendSwitch("host-resolver-rules", "MAP * ~NOTFOUND, EXCLUDE 127.0.0.1");
 app.on("session-created", profile => {
   profile.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] }, ({ url }, done) =>
-    done({ cancel: !local || new URL(url).origin !== new URL(local).origin }));
+    done(url === asset ? { redirectURL: new URL("/landscape.svg", local).href }
+      : { cancel: !local || new URL(url).origin !== new URL(local).origin }));
   profile.fetch = async url => {
     if (url === studio + "auth/desktop/exchange") {
       exchanges++;
+      point = "exchange";
       expired = false;
       await profile.cookies.set({ url: studio, name: "om_session", value: "fixture", httpOnly: true, secure: true, path: "/studio" });
       return Response.json({ ok: true, user: { id: "fixture" }, workspaceId: "W" });
@@ -199,7 +212,9 @@ async function main() {
       // Translate the loopback blob metadata only for the internal fixture.
       view.session.prependOnceListener("will-download", (_, item) => {
         const url = item.getURL();
-        assert(url.startsWith("blob:" + new URL(local).origin));
+        assert.equal(item.getInitiatorOrigin(), new URL(local).origin);
+        if (name === "save") assert.equal(url, new URL("/landscape.svg", local).href);
+        else assert(url.startsWith("blob:" + new URL(local).origin));
         item.getURL = () => url.replace(new URL(local).origin, new URL(studio).origin);
         item.getInitiatorOrigin = () => new URL(studio).origin;
         item.setSaveDialogOptions = options => {
@@ -208,7 +223,19 @@ async function main() {
         };
         item.once("done", (_, state) => done.resolve(state));
       });
-      await js("document.querySelector('a').click()");
+      if (name === "download") await js("document.querySelector('a').click()");
+      else {
+        const popup = Menu.prototype.popup;
+        const shown = Promise.withResolvers();
+        Menu.prototype.popup = function() { shown.resolve(this); };
+        try {
+          const { x, y } = await imagePoint(js);
+          for (const type of ["mouseDown", "mouseUp"]) view.sendInputEvent({ type, button: "right", x, y, clickCount: 1 });
+          const save = (await shown.promise).items.find(item => item.label === "Save Image As…");
+          assert(save?.enabled);
+          save.click();
+        } finally { Menu.prototype.popup = popup; }
+      }
       assert.equal(await done.promise, "completed");
       assert.equal(readFileSync(target, "utf8"), art);
       await js("document.querySelector('a').textContent = '" + name + ".svg saved'");
@@ -271,7 +298,7 @@ async function main() {
     await step("image", async () => {
       assert(app.isAccessibilitySupportEnabled());
       assert.equal(await js("getComputedStyle(document.querySelector('footer')).contentVisibility"), "visible");
-      const { x, y } = await js("(()=>{const r=document.querySelector('img').getBoundingClientRect();return {x:Math.round(r.x+25),y:Math.round(r.y+25)}})()");
+      const { x, y } = await imagePoint(js);
       const popup = Menu.prototype.popup;
       let menus = 0;
       Menu.prototype.popup = function(options) {

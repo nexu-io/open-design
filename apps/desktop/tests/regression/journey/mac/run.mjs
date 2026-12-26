@@ -43,13 +43,17 @@ const dmg = values.dmg ?? process.env.OD_MAC_DMG;
 const exec = (tool, ...args) => execFileSync(tool, args, {
   encoding: "utf8", timeout: 90000, killSignal: "SIGKILL", stdio: "pipe",
 }).trim();
-let signed = false, mounted = false, guest;
+let signed = false, mounted = false, guest, signing = "unknown";
 const rows = new Map();
 function record(name, status, reason, ms = 0, evidence = "packaged") {
   assert(Object.hasOwn(cases, name) && !rows.has(name));
   const shot = existsSync(join(shots, name + ".png")) ? prefix + "/" + name + ".png" : null;
+  if (status === "pass" && !shot) {
+    status = "blocked";
+    reason = "Missing screenshot. Check Screen Recording and Finder automation access.";
+  }
   const row = { v: 1, id: "mac." + name, suite: "journey", flow: cases[name],
-    axes: { arch: process.arch, signing: signed ? "developer-id" : "ad-hoc", backend: evidence === "electron" ? "loopback" : "offline" },
+    axes: { arch: process.arch, signing, backend: evidence === "electron" ? "loopback" : "offline" },
     status, evidence, platform, commit, ms, attempt, steps: [{ name, status, shot }], reason };
   rows.set(name, row);
   appendFileSync(file, JSON.stringify(row) + "\n");
@@ -109,9 +113,10 @@ function offlineEntry() {
   if (!existsSync(entry)) return false;
   const pkg = JSON.parse(readFileSync(join(packaged, "package.json")));
   const source = readFileSync(entry, "utf8");
+  const reviewed = readFileSync(new URL("../../../../../../packaging/internal/internal.mjs", import.meta.url), "utf8");
+  const beta = reviewed.replace(/const notice = process\.platform[^;]+;/, "const notice = '测试版 · Beta';");
   return pkg.main === "internal.mjs" && pkg.name === "opendesign-next-test" &&
-    source.includes("process.argv.includes('--internal-install-smoke')") &&
-    source.includes("respond({ cancel: true })");
+    (source === reviewed || source === beta);
 }
 function journey() {
   if (!dmg) return record("mount", "blocked", "Supply a trusted OpenDesign DMG with --dmg", 0, "simulated");
@@ -142,6 +147,7 @@ function journey() {
       assert(info.includes("TeamIdentifier=236R69AWW2"));
       exec("spctl", "--assess", "--type", "execute", bundle);
     }
+    signing = signed ? "developer-id" : "ad-hoc";
     finder(apps, "copy");
   })) return;
   if (!offlineEntry()) {
@@ -164,7 +170,8 @@ function journey() {
     }
     record("continue", "blocked", "Signed smoke profile has no authenticated project.", 0, "signed");
   }
-  if (!rows.has("upgrade")) record("upgrade", "blocked", "A trusted signed upgrade pair is required.");
+  if (!rows.has("upgrade")) record("upgrade", "blocked", "A trusted signed upgrade pair is required.", 0,
+    signed ? "signed" : "packaged");
   if (!offlineEntry()) record("restart", "blocked", "Updated app lacks a reviewed offline entry.");
   else if (step("restart", () => launch(true)) && complete) interactive("continue");
 }
@@ -176,21 +183,21 @@ function interactive(phase) {
   }
   const result = spawnSync(resolve(host), [join(import.meta.dirname, "editor.mjs"),
     "--user-data-dir=" + join(root, "editor-profile")], {
-    cwd: root, timeout: 150000, killSignal: "SIGKILL", stdio: "ignore",
+    cwd: root, timeout: 240000, killSignal: "SIGKILL", stdio: "ignore",
     env: { ...env, OD_PHASE: phase, OD_SHOTS: shots, OD_DIST: join(packaged, "dist") },
   });
   const log = join(root, phase + ".jsonl");
   const entries = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map(line => JSON.parse(line)) : [];
-  let current = phase;
+  let current = phase, start = Date.now();
   for (const row of entries) {
-    if (row.start) current = row.name;
+    if (row.start) { current = row.name; start = row.start; }
     if (row.status === "pass") record(row.name, "pass", undefined, row.ms, "electron");
   }
   if (result.status !== 0 || !rows.has(phase)) {
     const { line, kind, point } = entries.at(-1) ?? {};
     const detail = kind ? " " + kind + " " + point : "";
     const reason = "Fixture failed at " + current + detail + (line ? " editor.mjs line " + line : " (exit " + (result.signal ?? result.status) + ")");
-    if (!rows.has(current)) record(current, "fail", reason, 0, "electron");
+    if (!rows.has(current)) record(current, "fail", reason, Date.now() - start, "electron");
     else { console.log(reason); process.exitCode = 1; }
     return false;
   }
