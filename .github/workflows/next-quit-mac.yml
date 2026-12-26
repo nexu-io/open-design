@@ -1,0 +1,73 @@
+name: Beta 4 autofocus mac
+on:
+  push:
+    branches: [heggria/regress-ci]
+    paths: [.github/workflows/next-quit-mac.yml]
+env:
+  PRODUCT: 3ae68a883ae0071d9e77dc5a240ca9e487914ffc
+permissions:
+  contents: read
+concurrency:
+  group: next-regression-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - {"os": "macos-15", "platform": "darwin-arm64", "suite": "smoke", "key": "macos-15-smoke", "shard": "1/1", "artifact": "quit-darwin-arm64", "only": "", "group": "repeated", "replay": "37 42 43 44 47 48 50 52 53 54 55 56 57 58 61 62 63 64 65 66 67 68 69 70 71 72 73 76 77 78"}
+          - {"os": "macos-15-intel", "platform": "darwin-x64", "suite": "smoke", "key": "macos-15-intel-smoke", "shard": "1/1", "artifact": "quit-darwin-x64", "only": "", "group": "repeated", "replay": "31 33 38 39 41 42 43 44 45 46 49 50 51 52 53 54 56 57 58 60 61 62 66 67 69 70 71 72 73 74 75 78 79"}
+    name: ${{ matrix.suite }} ${{ matrix.group }} / ${{ matrix.os }} / ${{ matrix.shard }}
+    timeout-minutes: 55
+    env:
+      SHARD: ${{ matrix.shard }}
+      OD_SMOKE_GROUP: ${{ matrix.group }}
+      OD_REGRESSION_SEED: '203360450'
+      OD_EDGE_FILES_NO_NAMES: '1'
+      OD_EDGE_ONCE: '1'
+      OD_EDGE_ONLY: ${{ matrix.only }}
+      VERIFIED: ''
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && contains(fromJSON('["input","edge-files","chaos","upgrade"]'), matrix.suite) && 'ubuntu-22.04' || matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 20
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - name: Run affected cases once
+        shell: bash
+        env:
+          REPLAY: ${{ matrix.replay }}
+          SUITE: ${{ matrix.suite }}
+        run: |
+          run=(node)
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            run=(xvfb-run -a -s "-screen 0 1600x1000x24 -nolisten tcp" bash apps/desktop/tests/regression/ci/linux.sh)
+          fi
+          for file in quit-dialog quit-refresh quit-veto; do
+            git show "9c72bd70b13b8859b3be5cca717ca8dd195fd50c:apps/desktop/tests/$file.mjs" > "apps/desktop/tests/$file.mjs"
+          done
+          rc=0
+          for sample in $REPLAY; do
+            "${run[@]}" scripts/regression/run.mjs smoke "evidence/original/$sample" "$sample/80" "$PRODUCT" || rc=1
+          done
+          git restore -- apps/desktop/tests/quit-dialog.mjs apps/desktop/tests/quit-refresh.mjs apps/desktop/tests/quit-veto.mjs
+          git diff --exit-code
+          "${run[@]}" scripts/regression/run.mjs smoke evidence/corrected 1/1 "$PRODUCT" || rc=1
+          exit "$rc"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ matrix.artifact }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 5
