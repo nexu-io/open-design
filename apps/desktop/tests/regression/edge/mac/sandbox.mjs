@@ -18,6 +18,7 @@ export async function sandbox(parts, execute) {
   const base = realpathSync(tmpdir());
   const root = mkdtempSync(join(base, "od-edge-"));
   const identity = lstatSync(root);
+  const mounts = new Set();
   try {
     const home = join(root, "用户 目录", ...parts.map(k => pool[k]));
     const apps = join(home, "Applications"), data = join(home, "smoke-profile/unified-v1");
@@ -43,9 +44,10 @@ export async function sandbox(parts, execute) {
       try { assert.deepEqual(files.map(snapshot), before); }
       catch { throw Error("sentinel changed"); }
     };
-    try { return await execute({ root, home, apps, data, downloads, temp, collision, verify, outside }); }
+    try { return await execute({ mounts, root, home, apps, data, downloads, temp, collision, verify, outside }); }
     finally { verify(); }
   } finally {
+    assert.equal(mounts.size, 0, "Refuse cleanup with attached volume");
     assert.equal(dirname(root), base);
     assert.equal(realpathSync(root), root);
     assert.equal(lstatSync(root).ino, identity.ino);

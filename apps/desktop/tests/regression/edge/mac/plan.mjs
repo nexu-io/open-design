@@ -10,9 +10,10 @@ export const pool = {
   max: "x".repeat(255), long: ["x".repeat(144), "y".repeat(130)].join("/"),
 };
 const portable = ["stage", "download", "verify", "collision", "link", "missing", "file", "denied"];
-export const signed = ["upgrade", "unpack", "replace", "restart", "rollback", "two-copies"];
-const native = ["dmg", "home", "system", "overwrite", "reinstall", "rename", "case-sensitive",
-  "read-only", "image", "full", "translocation-path", "downloads", "no-write", ...signed];
+export const signed = ["signed-download", "signed-verify", "upgrade", "unpack", "replace", "restart", "rollback", "two-copies"];
+export const locations = ["path-home", "path-rename", "path-image", "path-case-sensitive", "path-no-write", "path-downloads", "path-translocation-path", "full"];
+const native = [...locations, "dmg", "home", "system", "overwrite", "reinstall", "rename", "case-sensitive",
+  "read-only", "image", "translocation-path", "downloads", "no-write", ...signed];
 export const unavailable = {
   windows: "8.3, UNC, mapped drives and junctions require Windows.",
   invalid: "A POSIX component cannot contain slash or NUL.",
@@ -33,9 +34,13 @@ export function generate(seed, count, history = []) {
     all.set(key, { action, parts, family, key });
   }
   for (const action of [...portable, ...native, ...Object.keys(unavailable)]) add(action, ["zh", "emoji"]);
+  for (const n of ["nfc", "nfd", "zh", "emoji", "spaces", "max", "long"]) {
+    add("path-home", [n]);
+    add("home", [n]);
+  }
   const names = Object.keys(pool);
   names.forEach((name, i) => add(portable[i % 4], [name]));
-  for (const s of new Set(["20261226", seed])) {
+  for (const s of new Set(["20261226", ...seed.split(",")])) {
     for (let i = 0; i < (s === "20261226" ? Math.max(count, 12) : count); i++) {
       const bytes = Buffer.from(hash(s + ":" + i), "hex");
       const actions = [...portable, "home", "overwrite", "rename", "reinstall", "case-sensitive", "upgrade"];
@@ -43,7 +48,7 @@ export function generate(seed, count, history = []) {
     }
   }
   for (const dir of history) for (const name of readdirSync(dir).sort()) {
-    if (!name.endsWith(".json")) continue;
+    if (name === "seeds.json" || !name.endsWith(".json")) continue;
     const { action, parts } = JSON.parse(readFileSync(join(dir, name)));
     add(action, parts);
   }

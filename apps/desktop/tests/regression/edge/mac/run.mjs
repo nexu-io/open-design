@@ -1,8 +1,10 @@
+import { advisory } from "./advisory.mjs";
+import { release } from "node:os";
 import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { generate, minimize, unavailable, signed } from "./plan.mjs";
+import { generate, minimize, unavailable, signed, locations } from "./plan.mjs";
 import { sandbox } from "./sandbox.mjs";
 import { staging } from "./staging.mjs";
 
@@ -14,11 +16,26 @@ const [index, total] = shard.split("/").map(Number);
 assert(/^\d+\/\d+$/.test(shard) && index > 0 && index <= total);
 const failures = join(out, "failures");
 mkdirSync(failures, { recursive: true });
-const history = [join(import.meta.dirname, "failures"), failures].filter(existsSync);
+const history = [join(import.meta.dirname, "failures"), failures, process.env.OD_EDGE_HISTORY].filter(Boolean).filter(existsSync);
+if (index === 1) writeFileSync(join(out, "advisory.json"), JSON.stringify(await advisory()));
 const platform = process.platform + "-" + process.arch;
 const hosted = process.platform === "darwin" && process.env.GITHUB_ACTIONS === "true" &&
-  process.env.RUNNER_ENVIRONMENT === "github-hosted" && process.env.ImageOS === "macos15";
-const plan = generate(seed, Number(cases), history).flatMap(c => {
+  process.env.RUNNER_ENVIRONMENT === "github-hosted" && release().startsWith("24.");
+const seeds = new Map();
+for (const dir of history) {
+  const saved = join(dir, "seeds.json");
+  if (existsSync(saved)) for (const [key, count] of JSON.parse(readFileSync(saved))) {
+    assert(typeof key === "string" && Number.isInteger(count) && count >= 0 && count <= 10000);
+    seeds.set(key, Math.max(seeds.get(key) ?? 0, count));
+  }
+}
+for (const key of seed.split(",")) seeds.set(key, Math.max(seeds.get(key) ?? 0, Number(cases)));
+const corpus = new Map();
+for (const [key, count] of seeds) {
+  for (const entry of generate(key, count, history)) corpus.set(entry.key, entry);
+}
+writeFileSync(join(failures, "seeds.json"), JSON.stringify([...seeds]));
+const plan = [...corpus.values()].flatMap(c => {
   const targets = c.family === "risk" || process.platform === "darwin" ? [platform] : ["darwin-arm64", "darwin-x64"];
   return targets.map(p => {
     const flow = c.action === "reinstall" ? "uninstall" :
@@ -28,6 +45,7 @@ const plan = generate(seed, Number(cases), history).flatMap(c => {
   });
 }).filter((_, i) => i % total === index - 1);
 writeFileSync(join(out, "expected.json"), JSON.stringify(plan, null, 2));
+writeFileSync(join(out, "seeds.json"), JSON.stringify({ seed, cases, shard }));
 const file = join(out, "results.jsonl");
 appendFileSync(file, "");
 const attempts = new Map();
@@ -44,14 +62,13 @@ async function run(row, parts) {
   try {
     if (Object.hasOwn(unavailable, action)) reason = unavailable[action];
     else if (row.suite === "journey" && !hosted) reason = "Requires GitHub-hosted macOS 15 on the target architecture.";
-    else if (row.suite === "journey" && !existsSync(join(import.meta.dirname, "native.mjs"))) reason = "Missing native harness.";
-    else if (row.suite === "journey" && action !== "full" && !process.env.OD_MAC_DMG) reason = "Missing internal DMG.";
-    else if (signed.includes(action) && !(process.env.OD_MAC_NEW_ZIP && process.env.OD_MAC_SHA256)) reason = "Missing verified beta.2 DMG or beta.3 ZIP.";
+    else if (row.suite === "journey" && !locations.includes(action) && !signed.includes(action) && !process.env.OD_MAC_DMG) reason = "Missing internal DMG.";
+    else if (signed.includes(action) && !(process.env.OD_MAC_NEW_ZIP && process.env.OD_MAC_NEW_SHA256 && process.env.OD_MAC_BETA2_DMG && process.env.OD_MAC_BETA2_SHA256)) reason = "Missing verified beta.2 DMG or beta.3 ZIP.";
     if (reason) status = "blocked";
     else {
       const fn = row.suite === "risk" ? staging : (await import("./native.mjs")).native;
       assertion = await sandbox(parts, b => fn(action, b));
-      if (row.suite === "journey" && action !== "full") evidence = signed.includes(action) ? "signed" : "packaged";
+      if (row.suite === "journey" && !locations.includes(action)) evidence = signed.includes(action) ? "signed" : "packaged";
     }
   } catch (error) {
     status = error.blocked ? "blocked" : "fail";

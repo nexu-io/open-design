@@ -1,0 +1,23 @@
+# Mac installation and update edge tests
+
+Build the beta.4 workspace with the pinned Node 26 and pnpm versions. Run from the repository root.
+
+```sh
+d=apps/desktop/tests/regression/edge/mac
+pnpm typecheck
+node --test "$d/edge.test.mjs"
+node "$d/run.mjs" --out "$OUT" --shard 1/1 --commit "$GITHUB_SHA" --seed "$GITHUB_RUN_ID" --cases 100
+```
+
+Use separate output directories per architecture and shard. Run on GitHub-hosted macos-15 and macos-15-intel. Only the unoccupied default bundle can be created outside the per-case sandbox, with exclusive creation and an inode check before removal. No sudo, external feed or signing step. Each invocation runs one app at a time. Native commands time out after 120 seconds, app launches after 90 seconds and staging after 12 seconds for small fixtures. Signed rehearsal uses a ten-minute abort signal and the product helper deadlines.
+
+The integrated tree needs journey/mac/checks.mjs from heggria/regress-mac. Provide the trusted internal image in OD_MAC_DMG. Supply public same-architecture 1.0.0-beta.2 and beta.3 artifacts using OD_MAC_BETA2_DMG, OD_MAC_BETA2_SHA256, OD_MAC_NEW_ZIP and OD_MAC_NEW_SHA256. Use independently verified digests. Keep the normal package source unchanged. The loopback server only serves the local fixture or supplied ZIP. No production login, notification, generation or publishing is exercised.
+
+Each run includes the baseline seed, checked-in corpus and fresh samples. Restore the previous run's failures directory as OD_EDGE_HISTORY on every shard, or copy reviewed JSON fixtures into this directory's failures folder. The runner records seed counts and replays prior failures automatically. Keep the union across shards. Each failure is retried in a fresh sandbox and minimized over all ordered subsequences of its path components, retaining the action and failure category. The original attempt remains in results.jsonl. Upload expected.json, results.jsonl, failures and advisory.json even on failure. The advisory deliberately imitates the application's exact internal cache layout and stays outside the user-path gate.
+
+## Evidence limits
+
+- Linux exercises real local staging, digest rejection, interruption, diagnostic ZIP name collisions, link protection and read-only preservation. Its Darwin target and update bytes are simulated. Mac path-only probes use actual filesystem checks with empty bundles and also report simulated evidence.
+- Native installation uses ditto and the reviewed offline entry. It checks the window and guest partition across launches. Drafts and legacy files are sentinels. The image cases test APFS disk images, including a small volume below the updater's free-space reserve. Physical removable drives and actual Gatekeeper translocation remain blocked.
+- Signed replacement uses the production adapter with its signature, notarization and backup checks. It exercises a dropped download, corrupt bytes, cancellation during extraction, expiry before atomic exchange, an interrupted restart and manual recovery from the verified backup. Neither a power cut inside the atomic syscall nor automatic rollback is claimed.
+- The failure checks cover error classification, localized copy and paths in captured output. Interactive dialog visibility remains blocked. The runner returns nonzero on failures and leaves blocked cases visible to the report gate.
