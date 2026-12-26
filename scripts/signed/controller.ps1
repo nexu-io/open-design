@@ -12,11 +12,12 @@ function Set-Network($mode, $user) {
     if ($script:blockedAt) {
         $events = @(Get-WinEvent -FilterHashtable @{LogName='Security'; Id=5157; StartTime=$script:blockedAt} -ErrorAction SilentlyContinue |
             Where-Object { $_.Properties[1].Value -like '*\Programs\OpenDesign Next Test\OpenDesign Next Test.exe' })
-        Record @{ mode='offline'; wfp5157=$events.Count; https=@($events | Where-Object { $_.Properties[6].Value -eq '443' }).Count }
+        Record @{ mode=$script:blockMode; wfp5157=$events.Count }
         $script:blockedAt = $null
     }
     Restore-Network
-    if ($mode -eq 'offline') {
+    if ($mode -in 'offline','draft') {
+        $script:blockMode = $mode
         $policy = New-Object -ComObject HNetCfg.FwPolicy2
         $block = New-Object -ComObject HNetCfg.FWRule
         $block.Name = $rule
@@ -60,7 +61,7 @@ function Invoke-Desktop($user, $scenario, $seconds) {
         $until = [DateTime]::UtcNow.AddSeconds($seconds)
         while (!$proc.WaitForExit(100)) {
             if ([DateTime]::UtcNow -gt $until) { throw 'timeout' }
-            foreach ($mode in 'online','offline','refused') {
+            foreach ($mode in 'online','offline','draft','refused') {
                 if ([IO.File]::Exists("$channel\$mode")) {
                     $stage = $mode
                     Set-Network $mode $user

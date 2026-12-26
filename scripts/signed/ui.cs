@@ -52,32 +52,83 @@ public static class DesktopUI {
         if (!Focus(w)) throw new Exception("focus");
         SendKeys.SendWait(keys);
     }
-    public static int Nodes, Edits, Combos, Documents;
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern void mouse_event(int flags, int dx, int dy, int data, IntPtr extra);
+    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr w, out Rect rect);
+    [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr w, ref Point pt);
+    struct Point { public int x,y; }
+    struct Rect { public int left,top,right,bottom; }
+    public static int Nodes, Edits, Combos, Documents, Attempts;
+    public static string LastError, Driver;
+    static bool TypeAndCheck(IntPtr w) {
+        Clipboard.SetText("WinDraft");
+        Key(w,"^a");
+        Key(w,"^v");
+        Thread.Sleep(350);
+        Clipboard.Clear();
+        Key(w,"^a");
+        Key(w,"^c");
+        Thread.Sleep(350);
+        string value = Clipboard.GetText().Trim();
+        Clipboard.Clear();
+        if (value != "WinDraft") return false;
+        Key(w,"{RIGHT}");
+        return true;
+    }
+    static bool ClickField(IntPtr w, int x, int y) {
+        if (!Focus(w) || !SetCursorPos(x,y)) return false;
+        Thread.Sleep(100);
+        mouse_event(2,0,0,0,IntPtr.Zero);
+        mouse_event(4,0,0,0,IntPtr.Zero);
+        Thread.Sleep(250);
+        return TypeAndCheck(w);
+    }
+    static bool CreatePage(IntPtr w) {
+        // Require the signed-out Create heading before using the center
+        // of the composer. Never submit, click a suggestion or log page text.
+        Clipboard.Clear();
+        Key(w,"^a");
+        Key(w,"^c");
+        Thread.Sleep(300);
+        string page = Clipboard.GetText().ToLowerInvariant();
+        Clipboard.Clear();
+        Key(w,"{ESC}");
+        return page.Contains("what would you like to create today") && page.Contains("explore inspiration");
+    }
     public static int Draft(IntPtr w) {
-        var root = AutomationElement.FromHandle(w);
-        var fields = root.FindAll(TreeScope.Descendants,Condition.TrueCondition);
-        Nodes = fields.Count;
-        Edits = Combos = Documents = 0;
-        foreach (AutomationElement field in fields) {
-            var type = field.Current.ControlType;
-            if (type == ControlType.Document) Documents++;
-            if (type == ControlType.Edit) Edits++;
-            else if (type == ControlType.ComboBox) Combos++;
-            else continue;
-            if (field.Current.BoundingRectangle.Width < 220) continue;
-            if (field.Current.IsOffscreen || field.Current.IsPassword || !field.Current.IsKeyboardFocusable ||
-                field.Current.Name.ToLowerInvariant().Contains("search")) continue;
-            if (!Focus(w)) return -2;
-            field.SetFocus();
-            Thread.Sleep(200);
-            if (!field.Current.HasKeyboardFocus) continue;
-            Clipboard.Clear();
-            Key(w,"^aWinDraft^a^c");
-            Thread.Sleep(300);
-            string value = Clipboard.GetText().Trim();
-            Clipboard.Clear();
-            if (value == "WinDraft") { Key(w,"{RIGHT}"); return 1; }
-        }
+        Attempts++;
+        try {
+            var root = AutomationElement.FromHandle(w);
+            var fields = root.FindAll(TreeScope.Descendants,new OrCondition(
+                new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),
+                new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ComboBox),
+                new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document)));
+            Nodes = fields.Count;
+            Edits = Combos = Documents = 0;
+            foreach (AutomationElement field in fields) {
+                try {
+                    var type = field.Current.ControlType;
+                    if (type == ControlType.Document) { Documents++; continue; }
+                    if (type == ControlType.Edit) Edits++; else Combos++;
+                    var box = field.Current.BoundingRectangle;
+                    if (box.Width < 300 || box.Height < 24 || field.Current.IsOffscreen || field.Current.IsPassword ||
+                        (field.Current.Name ?? "").ToLowerInvariant().Contains("search")) continue;
+                    if (!Focus(w)) return -2;
+                    Driver = "uia";
+                    if (ClickField(w,(int)(box.Left + box.Width/2),(int)(box.Top + 16))) return 1;
+                } catch (Exception ex) { LastError = ex.GetType().Name; }
+            }
+        } catch (Exception ex) { LastError = ex.GetType().Name; }
+        try {
+            if (Attempts >= 5 && CreatePage(w)) {
+                Rect rect;
+                Point pt = new Point();
+                if (GetClientRect(w,out rect) && ClientToScreen(w,ref pt) && rect.right >= 900 && rect.bottom >= 600) {
+                    Driver = "heading";
+                    if (ClickField(w,pt.x+rect.right*55/100,pt.y+rect.bottom*39/100)) return 1;
+                }
+            }
+        } catch (Exception ex) { LastError = ex.GetType().Name; }
         return Edits + Combos == 0 ? 0 : -1;
     }
     public static HashSet<IntPtr> Seen = new HashSet<IntPtr>();

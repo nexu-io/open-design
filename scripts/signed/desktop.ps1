@@ -23,6 +23,8 @@ function Setup($package, $expected) {
 function Inspect($build) {
     $script:stage = 'registration'
     $record = Get-ItemProperty $key
+    $pkg = Get-Content -Raw -Encoding UTF8 "$root\resources\app\package.json" | ConvertFrom-Json
+    if ($pkg.version -cne "1.0.0-beta.$build") { throw 'version' }
     if ($record.InstallLocation -ne $root -or $record.DisplayName -ne 'OpenDesign' -or
         $record.DisplayVersion -cne "1.0.0-beta.$build" -or $record.UninstallString -ne ('"'+$uninstall+'"') -or
         !(Test-Path $exe) -or !(Test-Path $uninstall)) { throw 'registration' }
@@ -86,20 +88,27 @@ function Exercise($mode,$iteration) {
     Launch
     if ($mode -eq 'draft') {
         $script:stage = 'draft'
-        $until = [DateTime]::UtcNow.AddSeconds(25)
+        [DesktopUI]::Attempts = 0
+        [DesktopUI]::LastError = $null
+        [DesktopUI]::Driver = $null
+        $until = [DateTime]::UtcNow.AddSeconds(35)
         do {
             Start-Sleep -Milliseconds 800
             $draft = [DesktopUI]::Draft($win)
         } while ($draft -ne 1 -and [DateTime]::UtcNow -lt $until)
-        Record @{ draft=$draft; nodes=[DesktopUI]::Nodes; edits=[DesktopUI]::Edits; combos=[DesktopUI]::Combos; documents=[DesktopUI]::Documents }
+        Record @{ draft=$draft; driver=[DesktopUI]::Driver; lastError=[DesktopUI]::LastError; nodes=[DesktopUI]::Nodes; edits=[DesktopUI]::Edits; combos=[DesktopUI]::Combos; documents=[DesktopUI]::Documents }
         if ($draft -ne 1) { Quit noEditor $iteration; throw 'draft' }
-        Network offline
+        Network draft
         [DesktopUI]::Key($win,'^r')
-        Start-Sleep -Milliseconds 500
+        $stage = 'reload'
         [DesktopUI]::Seen.Clear()
-        [void][DesktopUI]::Dialogs($app.Id)
-        Record @{ reloadDialogs=[DesktopUI]::Seen.Count }
-        Start-Sleep -Milliseconds 300
+        $reload = [Diagnostics.Stopwatch]::StartNew()
+        while ($reload.ElapsedMilliseconds -lt 2500) {
+            Start-Sleep -Milliseconds 50
+            if ([DesktopUI]::Dialogs($app.Id)) { break }
+        }
+        Record @{ reloadDialogs=[DesktopUI]::Seen.Count; iteration=$iteration }
+        Start-Sleep -Milliseconds 600
     } else { Start-Sleep -Milliseconds 2300 }
     Quit $mode $iteration
 }
@@ -171,15 +180,21 @@ try {
     if ($scenario -eq 'standard') {
         $issues = 0
         foreach ($mode in 'offline','refused','draft') {
-            try {
-                Remove-Item $dataDir -Recurse -Force
-                Exercise $mode 1
-            } catch {
-                $issues++
-                Record @{ mode=$mode; failed=$stage; line=$_.InvocationInfo.ScriptLineNumber; error=$_.Exception.GetType().Name; hresult=$_.Exception.HResult }
-                Get-Process 'OpenDesign Next Test' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-                Start-Sleep -Seconds 1
-            } finally { Network online }
+            $failures = 0
+            foreach ($iteration in 1..10) {
+                try {
+                    $stage = 'clean-profile'
+                    if (Test-Path $dataDir) { Remove-Item $dataDir -Recurse -Force }
+                    Exercise $mode $iteration
+                } catch {
+                    $issues++
+                    $failures++
+                    Record @{ mode=$mode; sample=$iteration; failed=$stage; line=$_.InvocationInfo.ScriptLineNumber; error=$_.Exception.GetType().Name; hresult=$_.Exception.HResult }
+                    Get-Process 'OpenDesign Next Test' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+                    Start-Sleep -Seconds 1
+                } finally { Network online }
+                if ($failures -ge 3) { break }
+            }
         }
     }
     Remove-App
