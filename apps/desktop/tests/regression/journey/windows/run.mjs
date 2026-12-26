@@ -1,4 +1,4 @@
-import { emitResult } from "../../ci/receipts.mjs";
+import { emitResult, verifyReceipts } from "../../ci/receipts.mjs";
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -19,7 +19,7 @@ const receipt = 'next-beta-files.json';
 
 const { values: options } = parseArgs({ options: {
   out: { type: 'string' }, commit: { type: 'string' }, shard: { type: 'string', default: '1/1' },
-  tempOnly: { type: 'boolean' }, exe: { type: 'string' }, releases: { type: 'boolean' }, electron: { type: 'string' }, fixture: { type: 'boolean' }, mutations: { type: 'boolean' }, smoke: { type: 'boolean' },
+  wakeOnly: { type: 'boolean' }, tempOnly: { type: 'boolean' }, exe: { type: 'string' }, releases: { type: 'boolean' }, electron: { type: 'string' }, fixture: { type: 'boolean' }, mutations: { type: 'boolean' }, smoke: { type: 'boolean' },
 } });
 const { commit, shard } = options;
 assert.match(commit, /^[0-9a-f]{40}$/);
@@ -33,10 +33,19 @@ writeFileSync(results, '', { flag: 'wx' });
 // All transitions share one Windows profile. Never split them between hosts.
 if (index !== 1) process.exit(0);
 if (options.tempOnly) assert(!options.releases && !options.exe && !options.fixture && !options.smoke);
-const plan = expected(options).filter(row => !options.tempOnly ||
+const wakeId = process.env.OD_WAKE_ID;
+if (options.wakeOnly) {
+  assert(hostedWindows() && options.fixture && !options.releases && !options.exe && !options.tempOnly && !process.env.OD_PACKAGE_PATH);
+  assert.match(wakeId, /^[0-9a-f-]{36}$/);
+}
+const plan = options.wakeOnly ? Array.from({ length: 5 }, (_, i) => ({
+  id: 'windows.running-upgrade.' + (i + 1), flow: 'update', suite: 'journey', platform: 'win32-x64',
+  axes: { scenario: 'running-upgrade', entry: 'link' },
+})) : expected(options).filter(row => !options.tempOnly ||
   ['windows.install-cjk', 'windows.final-remove', 'windows.cjk-temp'].includes(row.id));
 writeFileSync(join(out, 'expected.json'), JSON.stringify(plan, null, 2));
-const hosted = process.platform === 'win32' && process.arch === 'x64' && process.env.RUNNER_ENVIRONMENT === 'github-hosted';
+const hosted = hostedWindows();
+function hostedWindows() { return process.platform === 'win32' && process.arch === 'x64' && process.env.RUNNER_ENVIRONMENT === 'github-hosted'; }
 const stage = resolve('out/rehearsal/installer');
 const source = resolve(options.exe ?? process.env.OD_WINDOWS_EXE ?? join(stage, setup));
 const scratch = hosted ? mkdtempSync(join(process.env.RUNNER_TEMP, '安装 包 ')) : '';
@@ -154,7 +163,14 @@ function uninstallApp() {
   run(remove, ['/S', '_?=' + root]);
 }
 try {
-  if (options.releases) publicJourney();
+  if (options.wakeOnly) {
+    assert.equal(signature, 'NotSigned');
+    clean(state());
+    ps('isolate');
+    isolated = true;
+    fixtureCases();
+    verifyReceipts(out, readFileSync(results, 'utf8').trim().split('\n').map(line => JSON.parse(line)));
+  } else if (options.releases) publicJourney();
   else internalJourney();
 } finally {
   if (isolated && !state().running) ps('release');
@@ -320,6 +336,48 @@ function fixtureCases() {
   }
   const simulated = (name, flow, action) => step(name, flow, action, 'simulated');
   let older, newer;
+  if (options.wakeOnly) {
+    older = copyFixture(previous, 'older');
+    newer = copyFixture(stage, 'newer');
+    transaction(older, 'install');
+    installed(state(), true);
+    const base = join(process.env.LOCALAPPDATA, 'od-wake-' + wakeId);
+    for (const { id } of plan) {
+      const start = Date.now();
+      const errors = [];
+      const shot = id + '.png';
+      env.OD_CASE = id;
+      env.OD_SHOT = join(out, shot);
+      env.OD_UIA = join(out, id + '.uia.json');
+      assert.equal(state().running, false, 'previous launch still active');
+      writeFileSync(base + '.jsonl', '');
+      writeFileSync(base + '.png', '');
+      let phase = 'wake';
+      try {
+        launch('wake');
+        phase = 'upgrade';
+        transaction(newer, 'install', 13);
+        installed(state(), true);
+        phase = 'after-upgrade';
+        ps('ready');
+        checkProfile();
+      } catch (e) { errors.push(phase + ' ' + (e.code ?? e.message)); }
+      try { ps('capture'); } catch { errors.push('capture failed'); }
+      try { quit(); } catch { errors.push('quit failed'); }
+      const trace = readFileSync(base + '.jsonl', 'utf8');
+      writeFileSync(join(out, id + '.jsonl'), trace);
+      if (readFileSync(base + '.png').length) copyFileSync(base + '.png', join(out, id + '.page.png'));
+      const events = trace.split('\n').filter(Boolean).map(line => JSON.parse(line));
+      if (!events.some(e => e.received)) errors.push('no protocol activation');
+      if (!events.some(e => e.registered)) errors.push('no registered recovery observed');
+      const status = errors.length ? 'fail' : 'pass';
+      record({ id, flow: 'update', status, evidence: 'simulated', ms: Date.now() - start,
+        reason: errors.join(', ') || undefined, steps: [{ name: 'running-upgrade', status, shot: existsSync(env.OD_SHOT) ? shot : null }] });
+    }
+    transaction(older, 'uninstall');
+    clean(state());
+    return;
+  }
   available = simulated('previous', 'install', () => {
     clean(state());
     older = copyFixture(previous, 'older');

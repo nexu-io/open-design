@@ -15,7 +15,7 @@ export async function verify(root, { path, sha256 }) {
   return file;
 }
 
-export async function installer(target, native = false, edge = false) {
+export async function installer(target, native = false, edge = false, wakeId) {
   const mac = process.platform === "darwin";
   const supplied = !native && !edge && process.env.OD_PACKAGE_PATH;
   if (supplied || (!native && !edge && process.env.OD_PACKAGE_SHA256)) {
@@ -51,6 +51,14 @@ export async function installer(target, native = false, edge = false) {
     writeFileSync(join(dir, "files.json"), JSON.stringify(inventory(payload)));
     prepare(dir, process.env.COMPILER, undefined, { fixture: true });
     build(dir, { SIGNTOOL: "signtool.exe" }, () => {});
+  }
+  if (wakeId) {
+    if (process.env.RUNNER_ENVIRONMENT !== "github-hosted" || !/^[0-9a-f-]{36}$/.test(wakeId)) throw Error("Invalid fixture");
+    const app = join(stage, "payload/resources/app");
+    const observer = readFileSync("apps/desktop/tests/regression/journey/windows/wake-observe.mjs", "utf8");
+    writeFileSync(join(app, "wake-observe.mjs"), observer.replace("@RUN@", wakeId));
+    const entry = join(app, "internal.mjs");
+    writeFileSync(entry, "import './wake-observe.mjs';\n" + readFileSync(entry, "utf8"));
   }
   if (!native) {
     // Same code, two fixture versions. Never use these as historical release evidence.

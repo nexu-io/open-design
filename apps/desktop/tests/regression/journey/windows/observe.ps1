@@ -129,6 +129,12 @@ switch ($Action) {
               ForEach-Object { $_.Current.Name }
             if ($names -contains 'Studio is unavailable' -and $names -contains 'Try again') { exit 0 }
         } while ([DateTime]::UtcNow -lt $until)
+        if ($env:OD_UIA) {
+            $labels = @($names | Where-Object { $_ } | Select-Object -First 50 | ForEach-Object {
+                $_ -replace '(\w+://|[a-z]:\\|\S+@)\S+', '[redacted]'
+            })
+            @{ window = [bool]$p; labels = $labels } | ConvertTo-Json | Set-Content -Encoding UTF8 -LiteralPath $env:OD_UIA
+        }
         throw 'No recovery UI'
     }
     quit {
