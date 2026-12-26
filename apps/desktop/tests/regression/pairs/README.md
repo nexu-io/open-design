@@ -59,3 +59,11 @@ coverage. plan.json stores the complete row order and one witness per pair.
   pages. The browser callback is intentionally bilingual and outside that audit.
   macOS accessibility crashes, Dock/taskbar and notification center require
   separate packaged coverage.
+
+Each shard writes expected.json before launching any case. Supply all disjoint
+expected.json files to the shared report and gate with repeated --expected flags.
+IDs end in the platform and architecture. exclusions.json is empty because
+authentication completes before any simulated loss of connectivity. No gate
+waivers are supplied. To switch to the shared generator call
+`pairwise({ axes: domains, exclusions: [] }, seed)` from ../model/index.ts
+instead of generate(), and regenerate both manifests and witnesses together.

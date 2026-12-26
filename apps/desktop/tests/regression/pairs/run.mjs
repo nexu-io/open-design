@@ -24,9 +24,25 @@ const flags = process.env.OD_PAIRS_ISOLATED_LINUX === "1" && process.platform ==
   ? ["--no-sandbox", "--disable-gpu"] : [];
 const flows = { login:"login", project:"project", generate:"generate", menu:"native", settings:"native",
   download:"download", update:"update", link:"native", network:"recover", crash:"recover", restart:"recover" };
+const platform = process.platform + "-" + process.arch;
+const nativeOnly = ["mac-accessibility-crash","dock-taskbar","notification-center"];
+const rowId = i => "pairs-" + String(i + 1).padStart(3, "0");
+const selected = [...rows.entries()].filter(([i]) => i % total === part - 1);
+const features = { login:["browser","theme"], generate:["generate"], menu:["context"],
+  download:["download","folder"], update:["update"], link:["links"], crash:["health"], restart:["draft"] };
+const expected = selected.flatMap(([i,axes]) => Object.entries(flows).map(([name,flow]) => ({
+  id:rowId(i) + "-" + name + "." + platform, suite:"pairs", flow, axes, platform,
+  features:features[name] ?? (name==="project" && axes.entry==="resume" ? ["resume"] :
+    name==="network" && axes.network!=="online" ? ["offline"] : []),
+})));
+if (part===1) for (const feature of nativeOnly) {
+  expected.push({ id:"pairs-" + feature + "." + platform, suite:"pairs", flow:"native", axes:{feature}, platform });
+}
+writeFileSync(join(dir,"expected.json"),JSON.stringify(expected,null,2));
+writeFileSync(join(dir,"exclusions.json"),"[]\n");
 function record(row) {
   appendFileSync(results, JSON.stringify({ v:1, suite:"pairs", evidence:"simulated",
-    platform:process.platform + "-" + process.arch, commit, attempt:1, ...row }) + "\n");
+    platform, commit, attempt:1, ...row, id:row.id + "." + platform }) + "\n");
   if (["fail","blocked"].includes(row.status)) process.exitCode = 1;
 }
 
@@ -44,7 +60,7 @@ async function launch(root, id, axes, phase) {
   finally { clearTimeout(timeout); }
 }
 async function run(axes, i) {
-  const id = "pairs-" + String(i + 1).padStart(3, "0");
+  const id = rowId(i);
   const root = mkdtempSync(join(tmpdir(), "od-pair-"));
   try {
     const ok = await launch(root, id, axes, "exercise");
@@ -65,8 +81,8 @@ async function run(axes, i) {
     }
   } finally { rmSync(root, { recursive:true, force:true, maxRetries:3 }); }
 }
-for (const [i, axes] of rows.entries()) if (i % total === part - 1) await run(axes, i);
-if (part === 1) for (const feature of ["mac-accessibility-crash","dock-taskbar","notification-center"]) {
+for (const [i, axes] of selected) await run(axes, i);
+if (part === 1) for (const feature of nativeOnly) {
   record({ id:"pairs-" + feature, flow:"native", axes:{ feature }, status:"not-run", ms:0,
     reason:"Requires native packaged journey", steps:[{ name:feature, status:"not-run", shot:null }] });
 }

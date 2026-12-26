@@ -26,17 +26,18 @@ if (import.meta.main) {
   if (process.argv.length > 2) {
     const results = process.argv.slice(2).flatMap(path => readFileSync(path, "utf8").trim().split("\n").map(JSON.parse));
     const names = ["login","project","generate","menu","settings","download","update","link","network","crash","restart"];
+    const suffix = "." + results[0].platform;
     const indexed = new Map(results.map(r => [r.id, r]));
     assert.equal(indexed.size, results.length, "duplicate result id");
     const actual = rows.map((row, i) => {
       const prefix = "pairs-" + String(i + 1).padStart(3,"0") + "-";
       for (const name of names) {
-        const result = indexed.get(prefix + name);
+        const result = indexed.get(prefix + name + suffix);
         assert.deepEqual(result?.axes, row, prefix + name);
         assert.ok(["pass","fail"].includes(result.status), prefix + name + " did not execute");
         assert.ok(result.steps.some(s => s.shot), prefix + name + " missing evidence");
       }
-      return indexed.get(prefix + "project").axes;
+      return indexed.get(prefix + "project" + suffix).axes;
     });
     console.log(JSON.stringify(verify(actual)));
   } else console.log(JSON.stringify(verify(rows)));
