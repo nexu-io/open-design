@@ -76,14 +76,32 @@ add("update", "update", "default", { node: true, file: "update-restart.mjs", tim
 add("native", "window-state", "default", { marker: "PASS quit before debounce" });
 add("native", "window-theme");
 
-export function discover(files = readdirSync(tests)) {
+// Serial samples use fresh profiles. A failed sample never stops the next one.
+for (const mode of ["offline", "before", "during", "refresh", "force", "force-edit", "discard-edit", "ordinary"]) {
+  for (let n = 1; n <= 10; n++) {
+    const args = mode === "offline" ? ["--quit-before-paint", "--recovery-paint", "--offline-start"] : [mode];
+    const marker = { offline: "startup history after recovery paint", before: "controlled before",
+      during: "controlled during", refresh: "loaded recovery" }[mode] ?? mode;
+    add("quit", "quit-recheck", mode + "-" + n, { stages: [args], marker: "PASS " + marker, release: true });
+  }
+}
+{
+  for (const phase of ["paint", "loading", "settled"]) for (let n = 1; n <= 20; n++) {
+    const args = ["--quit-before-paint", "--recovery-paint"];
+    if (phase !== "paint") args.push("--" + phase);
+    add("recover", "support", phase + "-" + n, { stages: [args], release: true, windowsOnly: true,
+      marker: "PASS startup history after recovery paint" });
+  }
+}
+
+export function discover(files = readdirSync(tests), platform = process.platform + "-" + process.arch) {
   const names = new Set(registry.flatMap(c => [c.name + "-smoke.mjs", c.file,
     ...Object.keys(c.helpers ?? {}).map(n => n + "-smoke.mjs")]));
   names.delete("close-consent-smoke.mjs");
   const missing = [...names].filter(f => !files.includes(f));
   const unknown = files.filter(f => f.endsWith("-smoke.mjs") && !names.has(f));
   if (missing.length || unknown.length) throw Error(JSON.stringify({ missing, unknown }));
-  return registry;
+  return registry.filter(c => !c.windowsOnly || platform === "win32-x64");
 }
 
 export function smokeId(c, platform) {

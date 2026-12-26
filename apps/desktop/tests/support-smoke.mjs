@@ -1,3 +1,4 @@
+import { observeDialogs } from "./quit-dialog.mjs";
 // Run with Electron after building, OD_SMOKE_ROOT=<empty directory>. No network or OS registration.
 import { app, dialog, Menu } from "electron";
 import { setImmediate as tick } from "node:timers/promises";
@@ -25,6 +26,10 @@ writeFileSync(join(ns, "data/app.sqlite"), gunzipSync(Buffer.from(SYNTHETIC_LEGA
 writeFileSync(join(ns, "data/projects/p.demo/file.txt"), "local");
 const requests = [];
 app.on("session-created", profile => {
+  if (process.argv.includes("--offline-start")) {
+    profile.enableNetworkEmulation({ offline: true });
+    return;
+  }
   profile.webRequest.onBeforeRequest(
     { urls: ["https://*/*", "http://*/*"] }, ({ url }, done) => { requests.push(url); done({ cancel: true }); });
 });
@@ -41,7 +46,11 @@ dialog.showMessageBox = async (_, options) => {
 app.once("browser-window-created", (_, win) => {
   void (async () => {
     if (early) {
-      dialog.showMessageBoxSync = () => 1;
+      const { prompts, notices } = observeDialogs();
+      const failures = [];
+      win.webContents.on("did-fail-load", (_, code, _reason, _url, main) => {
+        if (main) failures.push(code);
+      });
       const gpu = process.argv.includes("--gpu-crash");
       const renderer = process.argv.includes("--renderer-crash");
       const recovery = process.argv.includes("--recovery-paint");
@@ -56,6 +65,11 @@ app.once("browser-window-created", (_, win) => {
       if (history >= 3) assert.equal(app.isHardwareAccelerationEnabled(), false);
       app.once("quit", (_, code) => {
         assert.equal(code, 0);
+        assert.ok(win.isDestroyed());
+        assert.equal(notices.length, 0);
+        console.log("dialog totals", prompts.length, notices.length, "quit at", Math.round(performance.now()));
+        assert.ok(prompts.length <= 1);
+        if (process.argv.includes("--offline-start")) assert.ok(failures.some(n => [-105,-106,-109,-137].includes(n)));
         const expected = history + Number(gpu || renderer);
         console.log("boot history", history, "disk", count(), "expected", expected);
         assert.equal(count(), expected);
@@ -69,8 +83,17 @@ app.once("browser-window-created", (_, win) => {
       }
       if (recovery) {
         console.log("waiting for recovery paint");
-        await shown;
-        console.log("painted, requesting quit", win.webContents.isLoadingMainFrame());
+        const view = win.webContents;
+        if (process.argv.includes("--loading")) {
+          do { await once(view, "did-navigate"); } while (!view.getURL().startsWith("data:"));
+          assert.ok(view.isLoadingMainFrame());
+        } else await shown;
+        if (process.argv.includes("--settled")) {
+          if (!view.getURL().startsWith("data:")) await once(view, "did-navigate");
+          if (view.isLoadingMainFrame()) await once(view, "did-stop-loading");
+          assert.ok(view.getURL().startsWith("data:") && !view.isLoadingMainFrame());
+        }
+        console.log("painted, requesting quit", view.isLoadingMainFrame(), Math.round(performance.now()));
         app.on("before-quit", () => console.log("quit requested"));
         app.on("will-quit", () => console.log("quit approved"));
         win.once("closed", () => console.log("editor closed"));

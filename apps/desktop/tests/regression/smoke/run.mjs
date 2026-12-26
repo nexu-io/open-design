@@ -12,7 +12,12 @@ const { values: { out, shard, commit, only } } = parseArgs({ options: {
 const [part, count] = (shard ?? "").split("/").map(Number);
 if (!out || !/^[a-f0-9]{40}$/.test(commit) || !/^[1-9]\d*\/[1-9]\d*$/.test(shard) || part > count)
   throw Error("Expected --out DIR --shard i/n (one-based) --commit SHA");
-const cases = discover().filter((c, i) => only ? c.name === only : i % count === part - 1);
+const group = process.env.OD_SMOKE_GROUP;
+if (group && !["base", "repeated", "recovery"].includes(group)) throw Error("Unknown smoke group");
+const cases = discover().filter(c => {
+  if (process.env.GITHUB_EVENT_NAME === "pull_request") return !c.release;
+  return !group || group === (c.windowsOnly ? "recovery" : c.release ? "repeated" : "base");
+}).filter((c, i) => only ? c.name === only : i % count === part - 1);
 if (!cases.length) throw Error("Empty smoke selection");
 mkdirSync(out, { recursive: true });
 const results = join(out, "results.jsonl");

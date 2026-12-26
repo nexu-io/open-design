@@ -194,6 +194,7 @@ const timings = process.env.OD_EDGE_TIMINGS ? JSON.parse(fs.readFileSync(process
 const costs = Array(count).fill(0);
 const selected = tasks.filter(({ key, evidence }) => {
   const group = key.split("@")[0];
+  if (process.env.OD_EDGE_FILES_NO_NAMES === "1" && group === "name") return false;
   const weight = timings?.[group] ?? (evidence === "electron" ? 2500 : ({name: 0.01, disk: 6, journal: 750}[group] ?? 10));
   check(Number.isFinite(weight) && weight > 0, "invalid timing weight");
   const eligible = evidence === "electron" ? costs.slice(0, 3) : costs;

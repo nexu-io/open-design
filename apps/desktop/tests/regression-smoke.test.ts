@@ -168,3 +168,16 @@ test("file probes register every nested login and download assertion before EDGE
   assert.equal(expectedMarkers("save").at(-1), "PASS EDGE_OK");
   assert.deepEqual(expectedMarkers("switch"), ["PASS real Studio account menu switch"]);
 });
+
+test("release quit repetitions stay contiguous, unique and independently witnessed", () => {
+  for (const platform of Object.values(runners)) {
+    const samples = discover(undefined, platform).filter(c => c.release);
+    assert.equal(samples.length, platform === "win32-x64" ? 140 : 80);
+    const groups = Map.groupBy(samples, c => c.mode.replace(/-\d+$/, ""));
+    for (const [mode, entries] of groups) {
+      const count = entries[0].windowsOnly ? 20 : 10;
+      assert.deepEqual(entries.map(c => c.mode), Array.from({ length: count }, (_, i) => mode + "-" + (i + 1)));
+      assert.ok(entries.every(c => c.marker?.startsWith("PASS ") && c.stages.length === 1));
+    }
+  }
+});

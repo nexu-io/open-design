@@ -15,7 +15,6 @@ const signed = {
   "win32-x64": process.env.SIGNED_WINDOWS,
 };
 const failed = new Set(), passed = new Set();
-const cases = discover();
 const replays = [];
 const jobs = history ? read(join(history, "jobs.json")) : matrix(false);
 // Restore the logical artifact paths from the two per-host Mac uploads.
@@ -29,7 +28,7 @@ for (const { os, artifact } of jobs) {
 }
 if (history) remember(root, jobs, history);
 for (const { platform, suite, artifact: folder } of jobs) {
-    const smoke = manifest(cases, platform);
+    const smoke = manifest(discover(undefined, platform).filter(c => !c.release || process.env.GITHUB_EVENT_NAME !== "pull_request"), platform);
     if (suite === "smoke") excluded.push(...smoke.excluded);
     const dir = join(root, folder);
     const file = join(dir, "results.jsonl");
