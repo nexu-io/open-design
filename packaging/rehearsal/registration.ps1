@@ -24,7 +24,7 @@ $values = [ordered]@{
 }
 # The signed package identity is checked against Authenticode by Confirm-Tree.
 if (!$identity.fixture) { $values.Publisher = $identity.publisher }
-Add-Type -Path (Join-Path $stage 'link.cs')
+Add-Type -LiteralPath (Join-Path $stage 'link.dll')
 
 function Test-BetaLink($path) {
     try {

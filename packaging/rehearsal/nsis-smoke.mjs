@@ -216,6 +216,21 @@ assert.deepEqual(inventory(root), JSON.parse(readFileSync(join(newer, 'files.jso
 checkPublisher(true);
 removeFixture(newer);
 
+// Exercise both the embedded PowerShell bootstrap and shortcut staging.
+const unicodeTemp = mkdtempSync(join(runnerTemp, '用户 临时-日本語🚀-'));
+const unicodeEnv = { ...process.env, TEMP: unicodeTemp, TMP: unicodeTemp };
+const unicodeStage = makeFixture('1.0.0-beta.16');
+assert.throws(() => execFileSync(join(unicodeStage, setup), ['/S'], {
+  env: { ...unicodeEnv, OD_FIXTURE_STOP: 'shortcut-save' }, timeout: 60000,
+}), { status: 23 });
+assert.ok(existsSync(join(root, main)));
+runFixture(join(unicodeStage, setup), ['/S'], { env: unicodeEnv });
+assert.deepEqual(inventory(root), JSON.parse(readFileSync(join(unicodeStage, 'files.json'))));
+shortcuts(unicodeStage, `
+  if (!(Test-BetaLink $primary)) { throw 'Missing Unicode shortcut' }
+`);
+removeFixture(unicodeStage);
+
 let stage = makeFixture('1.0.0-beta.17');
 // Interrupt the same transaction at each durable boundary. Every retry must
 // resume a verified tree, including partial links and a partially written key.

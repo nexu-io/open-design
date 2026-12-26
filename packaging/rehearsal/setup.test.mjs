@@ -9,7 +9,7 @@ import { inventory } from '../internal/inventory.mjs';
 import { prepare, build, setup, uninstall, main } from './windows.mjs';
 
 function fixture(version = '1.0.0-beta.17') {
-  const stage = mkdtempSync(join(tmpdir(), 'od-registration-'));
+  const stage = mkdtempSync(join(tmpdir(), 'od-registration-用户 空格-'));
   const payload = join(stage, 'payload');
   mkdirSync(join(payload, 'resources/app'), { recursive: true });
   writeFileSync(join(payload, main), Buffer.alloc(1048577, 7));
@@ -18,7 +18,9 @@ function fixture(version = '1.0.0-beta.17') {
   writeFileSync(metadata, JSON.stringify(pkg));
   writeFileSync(join(stage, 'files.json'), JSON.stringify(inventory(payload)));
   const compile = () => prepare(stage, 'compiler', (tool, args) => {
-    if (tool !== 'compiler') writeFileSync(join(stage, uninstall), 'uninstaller');
+    if (tool.endsWith('csc.exe')) {
+      if (process.platform === 'win32') return spawnSync(tool, args, { cwd: stage });
+    } else if (tool !== 'compiler') writeFileSync(join(stage, uninstall), 'uninstaller');
     else if (!args.includes('/DGENERATE')) writeFileSync(join(stage, setup), 'stub');
     return { status: 0 };
   }, { fixture: true });

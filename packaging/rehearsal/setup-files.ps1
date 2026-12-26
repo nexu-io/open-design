@@ -3,6 +3,22 @@ $ErrorActionPreference = 'Stop'
 # Do not inherit a PowerShell 7 module path from the caller.
 $env:PSModulePath = Join-Path $PSHOME 'Modules'
 $stage = $PSScriptRoot
+$phase = 'bootstrap'
+function Write-SetupFailure($failure) {
+    # Exception text, command lines and paths can contain user data.
+    $code = $failure.Exception.GetBaseException().HResult
+    $message = "Setup stage $phase failed at line $($failure.InvocationInfo.ScriptLineNumber) HRESULT=$code"
+    [Console]::Error.WriteLine($message)
+    try {
+        $log = Join-Path ([IO.Path]::GetTempPath()) "OpenDesign-Setup-$([guid]::NewGuid()).log"
+        $stream = [IO.File]::Open($log, 'CreateNew', 'Write', 'None')
+        try {
+            $bytes = [Text.Encoding]::UTF8.GetBytes($message)
+            $stream.Write($bytes, 0, $bytes.Length)
+        } finally { $stream.Dispose() }
+    } catch {} # Diagnostics must not change the result.
+}
+trap { Write-SetupFailure $_; exit 1 }
 . (Join-Path $stage 'registration.ps1')
 . (Join-Path $stage 'transaction.ps1')
 $entries = @($identity.files) + "Uninstall $name.exe" + $identity.receipt
@@ -262,7 +278,7 @@ try {
         'Newer version installed' { exit 12 }
         'Application running' { exit 13 }
     }
-    [Console]::Error.WriteLine("Setup stage $phase failed at line $($_.InvocationInfo.ScriptLineNumber)")
+    Write-SetupFailure $_
     exit 1
 } finally {
     if ($held) { $mutex.ReleaseMutex() }

@@ -98,6 +98,10 @@ export function prepare(root, compiler, run = spawnSync, { fixture = false } = {
     if (run(tool, args, { cwd: root, stdio: 'inherit', timeout: 300000 }).status !== 0)
       throw Error('NSIS packaging failed');
   }
+  // Windows PowerShell 5.1's CodeDOM compiler can fail before setup starts
+  // when TEMP cannot round-trip through the system ANSI code page.
+  checked(join(process.env.SystemRoot ?? '', 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),
+    ['/nologo', '/target:library', '/out:link.dll', 'link.cs']);
   const args = ['/DDISPLAY=' + displayName, '/DINTERNAL=' + internalName, 'beta.nsi'];
   args.unshift(fixture ? '/DUNSIGNED_FIXTURE' : '/DAPP_ICON=' + icon);
   checked(compiler, ['/DGENERATE', ...args]);
