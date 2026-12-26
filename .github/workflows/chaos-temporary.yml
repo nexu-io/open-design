@@ -4,12 +4,19 @@ on:
     branches: [heggria/regress-chaos]
 permissions:
   contents: read
+concurrency:
+  group: regression-chaos-mac
+  cancel-in-progress: true
 jobs:
   exercise:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025]
+        include:
+          - os: macos-15
+            args: --cases 8
+          - os: macos-15-intel
+            args: --cases 1 --only project,quota,late-refresh,late-menu,late-switch,late-close,late-retry,late-auto,late-duplicate,late-update
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -22,7 +29,7 @@ jobs:
           node-version-file: .node-version
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
-      - run: node apps/desktop/tests/regression/chaos/run.mjs --out evidence --only resume,late-refresh,late-menu,late-switch,late-close,late-retry,late-auto,late-duplicate,late-update --cases 1 --seed 20261226 --shard 1/1 --commit 96937d7433a8691ef228cff9ab2ee613bc3643c2
+      - run: node apps/desktop/tests/regression/chaos/run.mjs --out evidence ${{ matrix.args }} --seed 20261226 --shard 1/1 --commit 96937d7433a8691ef228cff9ab2ee613bc3643c2
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
