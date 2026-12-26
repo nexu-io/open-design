@@ -1,4 +1,7 @@
 {
+  "missing": ["找不到此页面，可能已被移除。请确认链接是否正确。", "Page not found. Check the link. The page may have been removed."],
+  "timeout": ["请求超时，请重试。", "The request timed out. Try again."],
+  "limited": ["请求过于频繁，请稍后重试。", "Too many requests. Wait a moment before trying again."],
   "date": [
     "证书可能尚未生效或已过期。请核对系统日期，开启自动对时后重试。若日期正确，请联系网站管理员。",
     "The certificate may have expired or may not be valid yet. Check the system date, enable automatic time sync and retry. If the date is correct, contact the site administrator."

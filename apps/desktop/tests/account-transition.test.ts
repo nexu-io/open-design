@@ -449,8 +449,9 @@ for (const status of [500, 503]) it("explains HTTP " + status + " without retryi
 });
 
 it("retries the canonical editor after a successful refresh on network recovery", budget, async t => {
-  const f = await expired(t, "editor/p/?private=value#fragment", 404);
-  assert.match(decodeURIComponent(f.page), /检查网络/);
+  const f = await expired(t, "editor/p", 200);
+  f.view.emit("did-fail-load", {}, -106, "", studio + "editor/p/?private=value#fragment", true);
+  assert.match(decodeURIComponent(f.view.getURL()), /检查网络/);
   await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
   assert.equal(f.view.getURL(), studio + "editor/p");
 });
@@ -910,4 +911,40 @@ it("retains an expired destination until the sibling owning it closes", budget, 
   f.first.destroy();
   await refresh();
   assert.equal(b.getURL(), target);
+});
+
+for (const [status, hint, english] of [[404, /找不到/, /not found/i], [408, /超时/, /timed out/i], [429, /频繁/, /too many requests/i]] as const) {
+  it("explains HTTP " + status + " in both languages without replay", budget, async t => {
+    const f = await expired(t, "project/p", status);
+    const { recoveryPage } = await import("../dist/studio.js");
+    const { studioCause } = await import("../dist/studio-recovery.js");
+    assert.match(decodeURIComponent(f.page), hint);
+    assert.match(decodeURIComponent(recoveryPage(false, false, false, studioCause(status))), english);
+    powerMonitor.emit("resume");
+    assert.equal(f.view.getURL(), f.page);
+  });
+}
+
+for (const code of [-103, -104]) it("resumes a transport failure " + code, budget, async t => {
+  const f = await expired(t, "project/p", 200);
+  f.view.emit("did-fail-load", {}, code, "", studio + "project/p?q", true);
+  powerMonitor.emit("resume");
+  assert.equal(f.view.getURL(), studio + "project/p");
+});
+
+it("does not load another recovery document if recovery itself fails", budget, async t => {
+  const f = await expired(t, "project/p", 503);
+  f.view.loadURL = assert.fail;
+  f.view.emit("did-fail-load", {}, -104, "", f.page, true);
+});
+
+it("shows a sanitized non-Studio failure without replaying its URL", budget, async t => {
+  const f = await expired(t, "project/old", 200);
+  f.view.emit("did-fail-load", {}, -201, "", "https://user:pw@example.org/path?private#fragment", true);
+  const page = decodeURIComponent(f.view.getURL());
+  assert.match(page, /https:\/\/example.org\/path.*-201/);
+  assert.match(page, /系统日期/);
+  assert.doesNotMatch(page, /user:pw|private|fragment/);
+  f.view.emit("will-navigate", { url: studio, preventDefault() {} });
+  assert.equal(f.view.getURL(), studio);
 });

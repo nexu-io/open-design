@@ -48,7 +48,7 @@ function t(zh: boolean, en: string, cn: string): string {
   return zh ? cn : en;
 }
 
-export function recoveryPage(zh: boolean, safe = false, expired = false, cause: Cause = "network"): string {
+export function recoveryPage(zh: boolean, safe = false, expired = false, cause: Cause = "network", detail = ""): string {
   const title = expired ? t(zh, "Your session has expired. Please sign in again.", "登录已过期，请重新登录")
     : safe ? t(zh,"Safe mode","安全模式") : t(zh,"Studio is unavailable","暂时无法打开 Studio");
   const action = expired ? t(zh, "Sign in again", "重新登录")
@@ -64,6 +64,7 @@ p{line-height:1.6;color:#576171;margin:0 0 28px}a{display:inline-block;backgroun
 <p>${expired ? t(zh, "Continue in your browser.", "请在系统浏览器中完成登录。") : safe ? t(zh,
   "Three startups failed. Hardware acceleration is off. Open Studio here or restart to try normal mode. Export diagnostics from the menu if the problem returns.",
   "连续三次启动失败，已关闭硬件加速。可在此打开 Studio，或重启恢复正常模式。若再次失败，请从菜单导出诊断信息。") : cause === "network" ? t(zh,"Check your connection and try again. Your local data is still on this device.","请检查网络连接后重试。本地数据仍保留在这台设备上。") : hints[cause][zh ? 0 : 1]}</p>
+${detail ? '<p style="overflow-wrap:anywhere">' + detail.replaceAll("&", "&amp;").replaceAll("<", "&lt;") + "</p>" : ""}
 <a href="${expired ? studio + "auth/login" : studio}">${action}</a></main></html>`);
 }
 
@@ -169,7 +170,9 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
       /^\/studio\/((?:editor|project)\/[A-Za-z0-9_-]{1,128})\/?$/.exec(url.pathname);
     return project ? studio + project[1] : studio;
   }
+  let rememberedPage: string | undefined;
   function remember(page: string, url: string): void {
+    rememberedPage = page;
     const destination = destinationFor(url);
     expiredViews.set(view, () => {
       if (view.isDestroyed() || view.getURL() !== page || view.isLoadingMainFrame()) return;
@@ -181,9 +184,14 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   }
   function recover(url = view.getURL(), code = 0): void {
     if (view.isDestroyed()) return;
-    const page = recoveryPage(zh, false, false, studioCause(code));
+    // Non-Studio addresses are display-only. Never replay an arbitrary URL.
+    const source = code && !isStudioSite(url) ? URL.parse(url) : null;
+    const detail = source && ["http:", "https:"].includes(source.protocol)
+      ? source.origin + source.pathname + " (" + code + ")" : "";
+    const page = recoveryPage(zh, false, false, studioCause(code), detail);
     if (view.getURL() === page && !code) return;
-    if (studioCause(code) === "network") remember(page, url);
+    // A guest request can return 404 before the same account finishes signing in.
+    if (code === 404 || studioCause(code) === "network") remember(page, url);
     failed.remember(page, code === 403 ? studio : destinationFor(url), code);
     checkpoint();
     load(page);
@@ -261,11 +269,10 @@ export function attachStudio(win: BrowserWindow, zh: boolean, login: () => void,
   }
   view.on("did-fail-load", (_, code, _description, url, main) => {
     if (isCloseProbe(view, url)) return;
-    if (main && code !== -3 && isStudioSite(url)) loadFailed(url, code);
-    else if (main && code !== -3 && url !== recovery) recover();
+    if (main && code !== -3 && !url.startsWith("data:")) loadFailed(url, code);
   });
   view.on("did-navigate", (_, url, status) => {
-    if (url !== expired && url !== recovery) expiredViews.delete(view);
+    if (url !== rememberedPage) expiredViews.delete(view);
     if (status !== 401 || !url.startsWith(studio) || !isStudioSite(url)) {
       if (status >= 400 && isStudioSite(url)) loadFailed(url, status);
       else initial = false;
