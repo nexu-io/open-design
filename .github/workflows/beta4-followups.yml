@@ -1,0 +1,57 @@
+name: Beta4 followups smoke
+on:
+  push:
+    branches: [fix/beta4-followups]
+    paths: [.github/workflows/beta4-followups.yml]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - name: Electron
+        shell: bash
+        working-directory: apps/desktop
+        run: |
+          runner=()
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            runner=(xvfb-run -a)
+            if [[ -u /opt/google/chrome/chrome-sandbox ]]; then
+              export CHROME_DEVEL_SANDBOX=/opt/google/chrome/chrome-sandbox
+            fi
+          fi
+          "${runner[@]}" node --input-type=commonjs <<'JS'
+          const {spawnSync} = require('node:child_process');
+          const {join} = require('node:path');
+          const {mkdtempSync} = require('node:fs');
+          const electron = require('electron');
+          const cases = ['studio-recovery','studio-expiry','download-resume','download-feedback','native-options','account-switch reauth'];
+          if (process.platform === 'linux') cases.push('storage','storage selected');
+          for (const name of cases) {
+            const [test,...args] = name.split(' ');
+            const root = mkdtempSync(join(process.env.RUNNER_TEMP, 'od-smoke-'));
+            const run = spawnSync(electron, ['--user-data-dir='+root, 'tests/'+test+'-smoke.mjs', ...args],
+              {env:{...process.env,OD_SMOKE_ROOT:root},stdio:'inherit', timeout:60000});
+            console.log(name, run.status, run.signal, run.error?.code);
+            if (run.status !== 0) process.exitCode=1;
+          }
+          JS
+      - name: Focused tests
+        if: always()
+        shell: bash
+        run: |
+          node --test --test-name-pattern='without repair|truncated profile|startup layout|existing empty database|truncates download|publishes exclusively|unknown contents|replaced download|both save dialogs|manual expiry|resumes a transport|explains HTTP|recovery itself|non-Studio failure|worker bytes' apps/desktop/tests/{download-feedback,download-worker,account-transition}.test.ts packages/desktop-adapters/tests/{boundaries.real,offline-publication}.test.ts
