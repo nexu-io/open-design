@@ -1,4 +1,4 @@
-name: Windows 10197 isolate fixture metadata reads
+name: Windows 10197 isolate long script invocation
 on:
   push:
     branches: [heggria/regress-edge-windows]
@@ -33,8 +33,9 @@ jobs:
             const env={...process.env,OD_FIXTURE_DIR:dir,OD_NAME:'OpenDesign'};
             const call=(...args)=>spawnSync('powershell.exe',['-NoProfile','-NonInteractive',...args],{env,encoding:'utf8',timeout:15000});
             const probe=call('-Command',"$ErrorActionPreference='Stop'; try { $metadata = Get-Content -LiteralPath (Join-Path $env:OD_FIXTURE_DIR 'identity.json') -Raw | ConvertFrom-Json; if ($metadata.internalName -eq 'OpenDesign') { exit 0 } } catch { [Console]::WriteLine($_.Exception.GetBaseException().GetType().Name); exit 1 }");
+            const direct=call('-Command',"$ErrorActionPreference='Stop'; try { & (Join-Path $env:OD_FIXTURE_DIR 'setup-files.ps1') } catch { [Console]::WriteLine($_.Exception.GetBaseException().GetType().Name); exit 1 }");
             const result=call('-File',wrapper,'install');
-            rows.push({name,exists:existsSync(file),length:file.length,read:probe.status,exception:probe.stdout.trim().match(/^[a-zA-Z]+Exception$/)?.[0],wrapper:result.status,reachedStub:result.stdout.trim()==='42'});
+            rows.push({name,exists:existsSync(file),length:file.length,read:probe.status,exception:probe.stdout.trim().match(/^[a-zA-Z]+Exception$/)?.[0],direct:direct.status,directException:direct.stdout.trim().match(/^[a-zA-Z]+Exception$/)?.[0],wrapper:result.status,reachedStub:result.stdout.trim()==='42'});
           }
           writeFileSync('evidence/probe.json',JSON.stringify(rows,null,2));
           NODE
