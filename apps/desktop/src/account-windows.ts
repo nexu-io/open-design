@@ -10,9 +10,9 @@ import { deriveAccountKey, fireAndLog, SafeJsonFile } from "@open-design/desktop
 import type { KernelEffect } from "@open-design/desktop-core";
 import type { DesktopShellRuntime } from "./main.js";
 import { attachProjectWindows } from "./project-windows.js";
-import { allDownloads, type Editors } from "./window-downloads.js";
 import { desktopJobs } from "./desktop-jobs.js";
 import { nativeProgress } from "./job-feedback.js";
+import { allDownloads, retainTransfers, type Editors } from "./window-downloads.js";
 import { attachDownloads } from "./downloads.js";
 import { attachUpdater } from "./updater.js";
 import { updateLocked } from "./update-restart.js";
@@ -102,8 +102,8 @@ export async function openAccountWindows(
     const editors = group.editors;
     const bar = nativeProgress(win);
     jobs?.attach(win, bar);
-    editors.set(win, attachDownloads(win, runtime.manifest.storageOrigins, bar));
-    const downloads = allDownloads(editors);
+    editors.set(win, attachDownloads(win, runtime.manifest.storageOrigins, runtime, bar));
+    const downloads = allDownloads(editors, runtime);
     const detachProjects = attachProjectWindows(win, zh, group.owners, () => ready() && !runtime.getState().boot.safeModeActive &&
       isStudioSite(win.webContents.getURL()) && !group.suspendedAccount &&
       ["Active", "SignedOut"].includes(runtime.getState().session.phase),
@@ -247,7 +247,14 @@ export async function openAccountWindows(
         if (!await waitForIdle(win)) return;
         // Preserve the normal window binding order unless retiring the old
         // window would cancel a transfer before hydration can fail.
+        const retire = (): void => {
+          for (const [editor, own] of editors) {
+            if (destination !== profile || editor !== win) retainTransfers(runtime, own);
+          }
+          for (const child of downloads.children) fireAndLog(stopChild(child, 1500), "download_stop");
+        };
         const replace = (): void => {
+          retire();
           next = create(destination);
           for (const editor of decisions.keys()) editor.destroy();
           next.win.show();
@@ -262,9 +269,9 @@ export async function openAccountWindows(
             fireAndLog(editor.loadURL(studio), "restore_editor");
           }
         } else if (next.win === win) {
-          for (const child of downloads.children) fireAndLog(stopChild(child, 1500), "download_stop");
           if (destination !== profile) replace();
           else {
+            retire();
             downloads.disposeFeedback();
             for (const editor of decisions.keys()) if (editor !== win) editor.destroy();
           }
