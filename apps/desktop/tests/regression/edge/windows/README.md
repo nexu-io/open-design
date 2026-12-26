@@ -52,8 +52,12 @@ node apps/desktop/tests/regression/edge/windows/followup.mjs extra-1 1/4
 - 对每个安装阶段和 preserved 阶段，在上次卸载保留个人文件后中断重装。另在 prepared 与 preserved 将暂存目录移动到同一临时根内，验证丢失暂存后的恢复。三轮连续重装每轮保留同名不同内容的文件，核对 saved.txt、每份 .saved.json、原始目录标识和文件内容，并在最终卸载后再次读取。
 - 改动隔离副本中预期的 DLL 摘要，验证进入 Add-Type 前拒绝且没有安装残留，之后用原始夹具安装和卸载。专项均为 simulated，失败保留首测并单独重试。真实系统策略、签名包和提示框像素不在该专项证据内。
 
-在上面的命令末尾添加 `moves`，例如 `node apps/desktop/tests/regression/edge/windows/followup.mjs moved-1 1/8 moves`，可独立重跑目录移动专项。当前产品共 60 项，八片无需共享状态。
+在上面的命令末尾添加 `moves`，例如 `node apps/desktop/tests/regression/edge/windows/followup.mjs moved-1 1/8 moves`，可独立重跑目录移动专项。基础矩阵共 60 项，八片无需共享状态。
 
 - 保存前的阶段还没有本次保存目录，先完成一次保留，再在本次指定中断点移动或改名上一份记录所指的目录。
 - 从 preserved 起，依据 pending 中的名称对本次保存目录执行同卷移动或同级改名，随后分别尝试同包重装、换包升级、卸载和恢复中再次中断。检查移动前后目录身份、原件属性、时间和内容，用户移动后旧路径不得重新创建，不应再次提示无效位置。
 - 专项不在真实个人文档目录写文件，不改变 Windows 策略。未能创建保存目录、未在指定阶段中断或实际文件内容有变化均会失败。
+
+在支持 savedLocation 的安装器版本上，`moves` 还会核对再次中断时的 pending 和最终收据都标为 unconfirmed。另有 12 项把陌生目录放到原保存位置，要求先返回 18 和重试建议，完整保留该目录，移开冲突后继续恢复。当前共 72 项。只补恢复和 DLL 检查时可用 `followup.mjs extra-1 1/4 recovery`，其中不含策略列表。
+
+`run.mjs --after-entry` 仅用于有完整前次结果的增量复核，它排除脚本模式下来源目录或 TMP 为 long、max 的输入。在 #10197 上这些组合均已单独证实没到安装入口。必须按 ID 对照未筛选的前次结果，确认所有排除项确实在入口前失败且宿主与包装脚本未变，汇总保留原 SHA。发版全跑不得使用这个开关。
