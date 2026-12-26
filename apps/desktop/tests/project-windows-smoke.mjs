@@ -361,10 +361,19 @@ async function verifyMacEditor(win, click, signIn, runtime) {
   const { setTimeout: delay } = await import("node:timers/promises");
   const view = win.webContents;
   async function hide() {
-    const hidden = once(win, "hide");
-    win.close();
-    await hidden;
-    assert.ok(!win.isVisible() && !win.isDestroyed());
+    // AppKit emits hide while entering and leaving a Space, even when
+    // isVisible() stays true. Observe the application ordering the window out.
+    const hidden = Promise.withResolvers();
+    const original = win.hide;
+    win.hide = () => {
+      original.call(win);
+      hidden.resolve();
+    };
+    try {
+      win.close();
+      await hidden.promise;
+      assert.ok(!win.isDestroyed() && !win.isVisible());
+    } finally { win.hide = original; }
   }
   for (const [id, path] of [["new", "explore"], ["settings", "settings/general"], ["help", "settings/help"]]) {
     await hide();
@@ -427,12 +436,13 @@ async function verifyMacEditor(win, click, signIn, runtime) {
     if (mode === "zoomed") win.maximize();
     await delay(400);
     const events = [];
-    for (const event of ["enter-full-screen", "leave-full-screen", "hide"]) win.once(event, () => events.push(event));
+    for (const event of ["enter-full-screen", "leave-full-screen"]) win.once(event, () => events.push(event));
     const entered = once(win, "enter-full-screen");
     setEditorFullScreen(win, true);
     if (mode !== "entering") await entered;
     await hide();
-    assert.deepEqual(events, ["enter-full-screen", "leave-full-screen", "hide"]);
+    assert.deepEqual(events, ["enter-full-screen", "leave-full-screen"]);
+    if (mode === "zoomed") assert.ok(win.isMaximized());
     app.emit("activate");
     await delay(700);
     assert.ok(win.isVisible() && !win.isFullScreen());
