@@ -72,13 +72,20 @@ if action == "automation" {
         event.flags = [.maskCommand,.maskShift]
         event.postToPid(pid)
     }
-    usleep(500000)
+    usleep(650000)
+    // Use a paste operation so long generated paths are not truncated
+    // to the keyboard event's Unicode buffer.
+    let pasteboard = NSPasteboard.general
+    pasteboard.clearContents()
+    guard pasteboard.setString(args[3], forType: .string),
+          NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { exit(2) }
     for down in [true,false] {
-        let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)!
-        let chars = Array(args[3].utf16)
-        event.keyboardSetUnicodeString(stringLength: chars.count, unicodeString: chars)
+        let event = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: down)!
+        event.flags = .maskCommand
         event.postToPid(pid)
     }
+    usleep(500000)
+    pasteboard.clearContents()
 } else if action == "key" {
     guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { exit(2) }
     for down in [true,false] {

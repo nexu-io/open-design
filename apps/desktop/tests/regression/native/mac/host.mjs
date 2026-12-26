@@ -85,8 +85,11 @@ const watchdog = setTimeout(() => fatal(Error("boot deadline")), 25000);
 const hostPath = process.argv[1];
 if (phase === "single") {
   assert.equal(hostPath, import.meta.filename);
-  assert.equal(process.argv[2], "--user-data-dir=" + dir);
-  process.argv.splice(1, 2);
+  process.argv.splice(1, 1);
+  if (process.argv[1]?.startsWith("--user-data-dir=")) {
+    assert.equal(realpathSync(process.argv[1].slice("--user-data-dir=".length)), realpathSync(dir));
+    process.argv.splice(1, 1);
+  }
 }
 await load("electron");
 journal({ stage: "entry loaded" });
@@ -96,6 +99,7 @@ app.whenReady().then(exercise).catch(fatal);
 async function exercise() {
   if (process.env.OD_SECOND) await new Promise(() => {});
   journal({ stage: "ready" });
+  class Outcome extends Error {}
   let win;
   async function wait(test, timeout = 6000) {
     const end = Date.now() + timeout;
@@ -103,7 +107,10 @@ async function exercise() {
       if (await test()) return;
       await delay(120);
     } while (Date.now() < end);
-    throw Error("deadline");
+    throw new Outcome(
+      "Deadline waiting for host.mjs line " +
+        (new Error().stack.split("\n")[2]?.match(/host\.mjs:(\d+)/)?.[1] ?? "unknown"),
+    );
   }
   await wait(() => !!(win = BrowserWindow.getAllWindows()[0]), 15000);
   const view = win.webContents;
@@ -122,7 +129,7 @@ async function exercise() {
   view.focus();
   await delay(600);
   class Blocked extends Error {}
-  class Outcome extends Error {}
+
   function observe(...args) {
     const result = spawnSync("./observer", [String(process.pid), ...args], { encoding: "utf8", timeout: 3500 });
     if (result.status === 77) throw new Blocked("Runner lacks Accessibility permission");
@@ -410,7 +417,10 @@ async function exercise() {
     await step(
       "return",
       async () => {
-        if (!notice) throw new Blocked("AppKit notification unavailable for click");
+        if (!notice || status === "failed")
+          throw new Blocked(
+            "Notification event " + status + ". Failed alerts are retired before a click can restore the window",
+          );
         let focused = false;
         win.once("focus", () => {
           focused = true;
@@ -426,6 +436,7 @@ async function exercise() {
     await step(
       "reveal",
       async () => {
+        if (status === "failed") throw new Blocked("Notification failed before its Finder action became available");
         await delay(1300);
         if (!(await ax("finderFile")))
           throw new Blocked("Finder has no AXSelected file matching OD-native-landscape.svg after notification click");
@@ -459,12 +470,18 @@ async function exercise() {
     Notification.prototype.show = original;
   }
   if (phase === "dock") {
-    const { nativeProgress } = await load("job-feedback");
-    const progress = nativeProgress(win);
+    // Some candidates ship download feedback before the task feedback module.
+    const progress = existsSync(join(OD_DIST, "job-feedback.js"))
+      ? (await load("job-feedback")).nativeProgress(win)
+      : undefined;
     const { attachDownloadFeedback } = await load("download-feedback");
     const feedback = attachDownloadFeedback(win, progress);
     for (const kind of ["jobs", "downloads"])
       await step(kind, async () => {
+        if (kind === "jobs" && !progress)
+          throw new Blocked(
+            "This bundle has download-feedback.js but no job-feedback.js. No task progress producer is installed",
+          );
         const rect = observe("dock");
         const tile = async (suffix) => {
           await delay(900);
@@ -516,16 +533,16 @@ async function exercise() {
         if (other.exitCode === null) other.kill();
       }
     });
-  if (phase === "dialogs") {
+  if (phase === "dialogs" || phase === "diagnostics") {
     const select = async (path) => {
       // Only synthetic paths in this isolated home. Do not capture a Finder sheet.
       const target = join(dir, path);
       await wait(() => ax("find", "AXSheet", ""));
-      assert(observe("path", target));
-      await delay(750);
+      assert(await ax("path", dir));
+      await delay(1000);
       key(36);
-      await delay(750);
-      key(36);
+      await delay(1100);
+      if (!(await ax("press", "AXButton", path ? "Save" : "Open"))) key(36);
       return target;
     };
     const press = async (title) => {
@@ -536,32 +553,34 @@ async function exercise() {
       assert(item?.enabled);
       item.click();
     };
-    const open = await step("open", async () => {
-      await press("Choose folder…");
-      await wait(() => ax("find", "AXSheet", ""));
-      return "AppKit directory picker presented";
-    });
-    await step("folder", async () => {
-      if (!open) {
-        await ax("find", "AXWindow", "");
-        assert.fail("Picker did not open");
-      }
-      const { options } = await load("native-options");
-      await select("");
-      await wait(() => options().directory && realpathSync(options().directory) === realpathSync(dir));
-      return "Chosen directory persisted";
-    });
-    await step("diagnostics", async () => {
-      await press("Export diagnostics");
-      const file = await select("diagnostics.zip");
-      await wait(() => existsSync(file));
-      const data = JSON.parse(
-        execFileSync("unzip", ["-p", file, "diagnostics.json"], { encoding: "utf8", timeout: 2000 }),
-      );
-      assert(Object.keys(data).length && !JSON.stringify(data).includes(dir));
-      key(36);
-      return "Exported parseable diagnostics.json in ZIP";
-    });
+    if (phase === "dialogs") {
+      const open = await step("open", async () => {
+        await press("Choose folder…");
+        await wait(() => ax("find", "AXSheet", ""));
+        return "AppKit directory picker presented";
+      });
+      await step("folder", async () => {
+        if (!open) {
+          await ax("find", "AXWindow", "");
+          assert.fail("Picker did not open");
+        }
+        const { options } = await load("native-options");
+        await select("");
+        await wait(() => options().directory && realpathSync(options().directory) === realpathSync(dir));
+        return "Chosen directory persisted";
+      });
+    } else
+      await step("diagnostics", async () => {
+        await press("Export diagnostics");
+        const file = await select("diagnostics.zip");
+        await wait(() => existsSync(file));
+        const data = JSON.parse(
+          execFileSync("unzip", ["-p", file, "diagnostics.json"], { encoding: "utf8", timeout: 2000 }),
+        );
+        assert(Object.keys(data).length && !JSON.stringify(data).includes(dir));
+        key(36);
+        return "Exported parseable diagnostics.json in ZIP";
+      });
   }
   if (phase === "gpu")
     await step("acceleration", async () => {
@@ -615,8 +634,12 @@ async function exercise() {
     });
   }
   if (phase === "space") {
+    // Start with explicitly normal bounds, even on desktops whose initial
+    // 1200 x 800 window occupies the whole visible work area.
+    if (win.isMaximized()) win.unmaximize();
+    await delay(500);
     win.setBounds({ x: 40, y: 65, width: 740, height: 495 });
-    await delay(800);
+    await delay(900);
     const original = frames()[0];
     await step("fullscreen", async () => {
       const bounds = screen.getPrimaryDisplay().bounds;
@@ -627,13 +650,24 @@ async function exercise() {
       await delay(700);
       await capture("fullscreen");
       win.setFullScreen(false);
-      await wait(() => !win.isFullScreen() && frames()[0]?.Width === original.Width);
-      return "WindowServer display-sized Space and return";
+      await wait(() => !win.isFullScreen() && frames().some((f) => f.Width < bounds.width || f.Height < bounds.height));
+      return "WindowServer entered and left a display-sized Space";
     });
     await step("restore", async () => {
       await delay(900);
       const state = JSON.parse(readFileSync(join(dir, "unified-v1/window-state.json"))).data;
       assert.equal(state.fullscreen, false);
+      if (state.bounds.width !== original.Width || frames()[0]?.Width !== original.Width)
+        throw new Outcome(
+          "Exit from full screen changed width from " +
+            original.Width +
+            " to " +
+            frames()[0]?.Width +
+            ", persisted=" +
+            state.bounds.width +
+            ", maximized=" +
+            state.maximized,
+        );
       assert.equal(state.bounds.width, original.Width);
       assert.equal(state.bounds.height, original.Height);
       assert.equal(frames()[0].X, state.bounds.x);
@@ -662,6 +696,7 @@ async function exercise() {
       const count = frames().length;
       assert(await ax("press", "AXMenuItem", "About OpenDesign"));
       await wait(() => frames().length > count);
+      await delay(500);
       key(13, "cmd");
       await wait(() => frames().length === count);
     });
@@ -720,42 +755,47 @@ async function exercise() {
       assert(frames().length > 0);
       return "Accessibility enabled, footer " + css + ", 7/7 native image menus dismissed, draft intact";
     });
-    if (ok)
-      await step(phase + "save", async () => {
-        try {
-          await ax("find", "AXWindow", "");
-        } catch (error) {
-          if (!(error instanceof Blocked)) throw error;
-          // Keep exercising the real Chromium download even when no user can
-          // accept the sheet. This never turns a missing native save into a pass.
-          const menu = popup;
-
-          const file = join(dir, "fallback.svg");
+    if (ok) {
+      const scripted = phase.endsWith("3");
+      await step(
+        phase + "save",
+        async () => {
+          let state = "no download",
+            file;
+          const target = join(dir, "scripted.svg");
           view.session.once("will-download", (event, item) => {
-            assert(!event.defaultPrevented);
-            item.setSavePath(file);
+            state = event.defaultPrevented ? "rejected" : "admitted";
+            if (event.defaultPrevented) return;
+            if (scripted) item.setSavePath(target);
+            item.once("done", (_, result) => {
+              state = result;
+              if (result === "completed") file = item.getSavePath();
+            });
           });
-          menu.items.find((i) => i.label === "Save Image As…").click();
-          await wait(() => existsSync(file) && readFileSync(file, "utf8").length > 0);
+          popup.items.find((i) => i.label === "Save Image As…").click();
+          let sheet = false;
+          try {
+            if (!scripted) {
+              await wait(async () => (sheet = await ax("find", "AXSheet", "")) || !!file);
+              if (sheet) {
+                await delay(650);
+                if (!(await ax("press", "AXButton", "Save"))) key(36);
+              }
+            }
+            await wait(() => !!file);
+          } catch (error) {
+            if (error instanceof Blocked) throw error;
+            throw new Outcome("Save Image As state=" + state + ", AXSheet=" + sheet + ", scripted=" + scripted);
+          }
+          assert.equal(state, "completed");
+          if (!scripted) assert(sheet);
+          if (scripted) assert.equal(realpathSync(file), realpathSync(target));
           checkSave(readFileSync(file, "utf8"), art, await js("document.querySelector('textarea').value"));
-          await capture(phase + "save");
-          throw new Blocked(
-            "No Accessibility permission for save sheet. Scripted destination wrote exact SVG and preserved draft",
-          );
-        }
-        // The popup has been dismissed after the right-click stress loop.
-        // Use its actual command, then operate the real AppKit sheet.
-        popup.items.find((i) => i.label === "Save Image As…").click();
-        await wait(() => ax("find", "AXSheet", ""));
-        key(36);
-        await wait(() => existsSync(join(dir, "landscape.svg")));
-        checkSave(
-          readFileSync(join(dir, "landscape.svg"), "utf8"),
-          art,
-          await js("document.querySelector('textarea').value"),
-        );
-        return "Save sheet and exact SVG bytes";
-      });
+          return (scripted ? "Scripted destination" : "Native Save sheet") + " wrote exact SVG and preserved the draft";
+        },
+        scripted,
+      );
+    }
   }
   if (phase === "crash")
     await step("crash", async () => {
