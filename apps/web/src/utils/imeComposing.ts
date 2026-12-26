@@ -18,3 +18,14 @@ export function isImeComposing(
   // Trust the composition ref first
   return composing;
 }
+
+/** Inline rename inputs live inside menus that also handle Escape.
+ * Leave candidate selection to the IME, including WebKit's final keydown
+ * with keyCode 229 after compositionend.
+ */
+export function consumeRenameImeKey(event: ReactKeyboardEvent<HTMLInputElement>): boolean {
+  if (event.key !== 'Enter' && event.key !== 'Escape') return false;
+  if (!event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) return false;
+  event.stopPropagation();
+  return true;
+}

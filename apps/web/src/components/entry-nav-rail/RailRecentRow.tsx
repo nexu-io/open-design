@@ -25,6 +25,7 @@ import {
 } from '../ProjectRunStatusIcon';
 import { STATUS_LABEL_KEYS } from '../../state/projectRunStatus';
 import type { Project } from '../../types';
+import { consumeRenameImeKey } from '../../utils/imeComposing';
 import type { ProjectMoveErrorKind } from '../project-actions/useWorkspaceProjectMove';
 import { ProjectHoverPreviewCard, useProjectHoverCover } from './ProjectHoverPreview';
 
@@ -307,6 +308,7 @@ export function RailRecentRow({
           onChange={(event) => setDraftName(event.target.value)}
           onBlur={commitRename}
           onKeyDown={(event) => {
+            if (consumeRenameImeKey(event)) return;
             if (event.key === 'Enter') {
               event.preventDefault();
               commitRename();

@@ -419,6 +419,11 @@ describe('EntryNavRail 最近浏览过 section', () => {
     fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Rename' }));
     const input = screen.getByRole('textbox', { name: 'Rename' }) as HTMLInputElement;
     expect(input.value).toBe('Project p2');
+    fireEvent.change(input, { target: { value: 'sheji' } });
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    fireEvent.keyDown(input, { key: 'Escape', keyCode: 229 });
+    expect(onRename).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(input);
     await act(async () => {
       fireEvent.change(input, { target: { value: 'Renamed' } });
       fireEvent.keyDown(input, { key: 'Enter' });
