@@ -1,0 +1,335 @@
+{
+  "apps/desktop/src/account-windows.ts": {
+    "owner": "studio-profiles.json 归当前数据根，仅提交成功后切换映射或清除活动账号，退出仅清本分区会话 Cookie",
+    "test": "switch",
+    "sites": [
+      "SafeJsonFile-6812b9f280a3",
+      "write-9ecdef956ea1",
+      "write-1bb0d780e76d",
+      "write-ca8d767aae80",
+      "write-f1b2096280b6",
+      "write-a992161c5c8c",
+      "remove-3eebafa7352b"
+    ]
+  },
+  "apps/desktop/src/demo.ts": {
+    "owner": "演示专用 mkdtemp 下写模拟旧库与画布，递归回收本次根",
+    "test": "legacy",
+    "sites": [
+      "mkdirSync-71fe892e2c93",
+      "writeFileSync-69b5ecf7b261",
+      "writeFileSync-34e3d05e2fe3",
+      "mkdtempSync-d8053ea2c43d",
+      "rmSync-3e153db91136"
+    ]
+  },
+  "apps/desktop/src/download-worker.ts": {
+    "owner": "新建 part 用 wx，续传凭 ETag、长度、单链接文件追加，检查后换文件有风险",
+    "test": "save",
+    "sites": [
+      "createWriteStream-cd8f4c5bd7a7"
+    ]
+  },
+  "apps/desktop/src/downloads.ts": {
+    "owner": "同源另存由 Chromium 管理，跨源在选中目录独占建临时目录并硬链接发布，重试和退出按路径删 part，空目录才 rmdir，父目录替换待修",
+    "test": "swap-parent",
+    "sites": [
+      "rm-0178afd0a377",
+      "rmdir-797db24c09a2",
+      "setSaveDialogOptions-5e9c90703017",
+      "mkdtemp-a93b66cf1083",
+      "rm-0178afd0a377",
+      "link-9133304f9bd9"
+    ]
+  },
+  "apps/desktop/src/job-feedback.ts": {
+    "owner": "进度回调 write，仅更新窗口进度，无文件",
+    "test": "save",
+    "sites": [
+      "write-7b82530024c6"
+    ]
+  },
+  "apps/desktop/src/login.ts": {
+    "owner": "只清本次临时登录分区的认证缓存和站点数据，认证通过后向目标分区提交会话",
+    "test": "login",
+    "sites": [
+      "clearAuthCache-fde652d8f47c",
+      "clearData-ed015a8045e2",
+      "clearStorageData-ed015a8045e2"
+    ]
+  },
+  "apps/desktop/src/main.ts": {
+    "owner": "当前数据根 shell SQLite，打开触发恢复",
+    "test": "layout",
+    "sites": [
+      "open-89ac0721dd85"
+    ]
+  },
+  "apps/desktop/src/preferences.ts": {
+    "owner": "数据根 preferences.json，按版本化结构更新所选选项",
+    "test": "switch",
+    "sites": [
+      "SafeJsonFile-74e99a6a3437",
+      "write-70cf24727e47"
+    ]
+  },
+  "apps/desktop/src/recent-project.ts": {
+    "owner": "recent 加账号摘要，写当前账号最近项目",
+    "test": "switch",
+    "sites": [
+      "SafeJsonFile-ecc5cda02cc6",
+      "write-7c1148813d4a"
+    ]
+  },
+  "apps/desktop/src/report-policy.ts": {
+    "owner": "数据根内策略检查点，版本和结构校验后更新",
+    "test": "journal",
+    "sites": [
+      "SafeJsonFile-7a1864283574",
+      "write-7817debfe225"
+    ]
+  },
+  "apps/desktop/src/startup.ts": {
+    "owner": "创建 profile，启动锁持有者更新启动计数，损坏的普通哨兵改名隔离",
+    "test": "restart",
+    "sites": [
+      "mkdirSync-d47e4d26f341",
+      "SafeJsonFile-6812b9f280a3",
+      "renameSync-d4945d604f11",
+      "write-2f20bf279727"
+    ]
+  },
+  "apps/desktop/src/support-menu.ts": {
+    "owner": "用户选择目标，委托诊断或离线独占导出",
+    "test": "diagnostics",
+    "sites": [
+      "write-2511574a12fa"
+    ]
+  },
+  "apps/desktop/src/window-state.ts": {
+    "owner": "数据根 window-state.json，写入窗口状态",
+    "test": "switch",
+    "sites": [
+      "SafeJsonFile-6812b9f280a3",
+      "write-7934fec134f9"
+    ]
+  },
+  "packages/desktop-adapters/src/legacy/index.ts": {
+    "owner": "仅读取交接协议",
+    "test": "legacy",
+    "sites": [
+      "openSync-f55a9b572700"
+    ]
+  },
+  "packages/desktop-adapters/src/legacy/offline.ts": {
+    "owner": "原目录只读，用户指定输出，独占写随机临时文件并校验，硬链接发布，失败按路径清理，禁用硬链接时 rename 回退有竞争窗口",
+    "test": "legacy",
+    "sites": [
+      "openSync-56f61f381156",
+      "openSync-56f61f381156",
+      "openSync-fc4dfa661e79",
+      "writeSync-ee75fb896ad1",
+      "linkSync-251bce847bf4",
+      "unlinkSync-2945d5e69206",
+      "renameSync-a8951af03583",
+      "rmSync-3e13c19a1595"
+    ]
+  },
+  "packages/desktop-adapters/src/os-security/handle-guard.ts": {
+    "owner": "只读打开授权文件并复核身份",
+    "test": "legacy",
+    "sites": [
+      "openSync-01483e9f7b25"
+    ]
+  },
+  "packages/desktop-adapters/src/storage/agent-config.ts": {
+    "owner": "不直接修改用户配置，委托本地 CLI，独占写备份，内容仍匹配才删除",
+    "test": "agent",
+    "sites": [
+      "openSync-849e1f6ffebd",
+      "mkdirSync-c28da8a94e7b",
+      "writeFileSync-2093ded059aa",
+      "writeFileSync-d08c90b86fc6",
+      "unlinkSync-8be1bd6467b7",
+      "mkdirSync-5a622d09ebe3"
+    ]
+  },
+  "packages/desktop-adapters/src/storage/agent-recovery.ts": {
+    "owner": "备份目录按 Agent 和 UUID 猜候选，单链接、内容、身份复核后删相同副本，回执随机临时文件改名",
+    "test": "agent",
+    "sites": [
+      "unlinkSync-8be1bd6467b7",
+      "writeFileSync-29c6fe34b30f",
+      "renameSync-cfd79c5a34da"
+    ]
+  },
+  "packages/desktop-adapters/src/storage/data-layout.ts": {
+    "owner": "数据根内创建布局与账号摘要目录，清单仅缺失时写入",
+    "test": "layout",
+    "sites": [
+      "mkdirSync-d955b6fdbf35",
+      "mkdirSync-37530c5b6da4",
+      "mkdirSync-d8a94b6fbc56",
+      "mkdirSync-83ed8d242934",
+      "SafeJsonFile-3bd7746529f2",
+      "writeIfMissing-13723d4b76fd",
+      "mkdirSync-4f8337aa5c18"
+    ]
+  },
+  "packages/desktop-adapters/src/storage/desktop-options.ts": {
+    "owner": "数据根 desktop-options.json，校验版本，损坏时隔离后重建",
+    "test": "layout",
+    "sites": [
+      "openSync-dbe972a7a4e1",
+      "renameSync-81486ea167ad",
+      "SafeJsonFile-f86dc482ae24",
+      "write-b98f61a69092"
+    ]
+  },
+  "packages/desktop-adapters/src/storage/file-lock.ts": {
+    "owner": "随所保护文件创建 SQLite 锁，依赖调用方路径",
+    "test": "instances",
+    "sites": [
+      "mkdirSync-1ae9e8e41ea6",
+      "DatabaseSync-9a94dee30171"
+    ]
+  },
+  "packages/desktop-adapters/src/storage/legacy-catalog.ts": {
+    "owner": "原库不可变，恢复副本在 mkdtemp 内，清理副本边车并递归删除本次目录",
+    "test": "legacy",
+    "sites": [
+      "DatabaseSync-bf4fd7ff9fd3",
+      "mkdtempSync-983f01f7f665",
+      "chmodSync-966a43b23ef2",
+      "writeFileSync-c47b9760d459",
+      "writeFileSync-e3b6d77199ec",
+      "writeFileSync-47488ede155e",
+      "DatabaseSync-1806ca70762e",
+      "rmSync-1c7ddc185a32",
+      "rmSync-e7ed83dbd52c",
+      "rmSync-dff52a3b03ee",
+      "rmSync-f54455d10be5"
+    ]
+  },
+  "packages/desktop-adapters/src/storage/safe-json-file.ts": {
+    "owner": "调用者指定版本化文件，锁内独占写临时文件，检查版本后改名或链接发布，按临时路径清理",
+    "test": "layout",
+    "sites": [
+      "openSync-211624aef7c9",
+      "openSync-211624aef7c9",
+      "write-641567f3db7a",
+      "mkdirSync-0a8b42d92016",
+      "openSync-d39426df7d21",
+      "writeFileSync-6ba4ccf81f0d",
+      "renameSync-4c263dd4ec1f",
+      "unlinkSync-40ca2c5b368c",
+      "writeIfMissing-84b9d2cf588f",
+      "mkdirSync-0a8b42d92016",
+      "openSync-d39426df7d21",
+      "writeFileSync-6ba4ccf81f0d",
+      "linkSync-fc39abbbec25",
+      "renameSync-4c263dd4ec1f",
+      "unlinkSync-40ca2c5b368c"
+    ]
+  },
+  "packages/desktop-adapters/src/storage/sqlite-store.ts": {
+    "owner": "数据根数据库组，隔离损坏文件，复制探测副本并清边车，递归清理本次目录及按 DB 标签和失效 PID 猜测的旧目录",
+    "test": "links",
+    "sites": [
+      "mkdirSync-a8dfc82efb62",
+      "rmSync-f4a287082e52",
+      "mkdirSync-57bab080a993",
+      "renameSync-33e308be36be",
+      "copyFileSync-cc6b7a8d62ec",
+      "copyFileSync-b4b9c7a81a2c",
+      "copyFileSync-df829e021e80",
+      "linkSync-f340c3fc1b63",
+      "linkSync-733bed60e89c",
+      "linkSync-43b2687adecb",
+      "rmSync-e1c4586c03fe",
+      "DatabaseSync-6928f20187fc",
+      "rmSync-4620d9544e3f",
+      "DatabaseSync-ae3199356805",
+      "rmSync-4620d9544e3f",
+      "open-4ef4f95603f3",
+      "mkdirSync-1ae9e8e41ea6",
+      "DatabaseSync-f4d5b85fea24"
+    ]
+  },
+  "packages/desktop-adapters/src/storage/update-state.ts": {
+    "owner": "数据根独占创建分组种子，按通道写更新检查点",
+    "test": "update",
+    "sites": [
+      "SafeJsonFile-6812b9f280a3",
+      "writeIfMissing-77a7ab8ed64d",
+      "SafeJsonFile-74e99a6a3437"
+    ]
+  },
+  "packages/desktop-adapters/src/telemetry/diagnostics.ts": {
+    "owner": "选中目录独占写随机临时文件，复核父目录身份后硬链接发布和删除临时文件",
+    "test": "diagnostics",
+    "sites": [
+      "open-115dc5df6062",
+      "writeFile-7b3c104e56a2",
+      "link-cbb99d91ea6e",
+      "unlink-2b25ca3036b4"
+    ]
+  },
+  "packages/desktop-adapters/src/telemetry/journal.ts": {
+    "owner": "按通道分离同意记录和队列，撤销时清本通道队列",
+    "test": "journal",
+    "sites": [
+      "SafeJsonFile-4fda52f8f97a",
+      "write-a15fbe0c0b20",
+      "write-bf2907c2c7ba",
+      "write-76221032219c",
+      "write-eb50c1429ae0",
+      "write-18f9f5a5be6f",
+      "write-cd5d5e3e30f3"
+    ]
+  },
+  "packages/desktop-adapters/src/updater/client-v2.ts": {
+    "owner": "签名源校验后的版本检查点，按数据根和通道区分",
+    "test": "update",
+    "sites": [
+      "write-2f5d5136a608"
+    ]
+  },
+  "packages/desktop-adapters/src/updater/feed.ts": {
+    "owner": "本次 mkdtemp 递归清理，启动按目录名和唯一散列包名猜测归属并非递归删除",
+    "test": "update",
+    "sites": [
+      "write-82082fe8edc1",
+      "unlink-05ee5a0afc61",
+      "rmdir-f7c39f758372",
+      "mkdtemp-7cd221862f33",
+      "rm-bc9601915e61",
+      "open-9beb6a039610",
+      "writeFile-1840f994bc2f"
+    ]
+  },
+  "packages/desktop-adapters/src/updater/mac.ts": {
+    "owner": "本次回滚目录，交换前验证签名和目录身份，未保留时复核后递归清理",
+    "test": "update",
+    "sites": [
+      "open-048a9fe8d067",
+      "renamex_np-49e31890d2fd",
+      "mkdtemp-98a465c7feda",
+      "rm-66aae914f88d"
+    ]
+  },
+  "packages/desktop-adapters/src/updater/recovery.ts": {
+    "owner": "数据根更新记录及回执，按设备、inode、出生和修改时间复核后删除或改写",
+    "test": "recovery",
+    "sites": [
+      "SafeJsonFile-6812b9f280a3",
+      "open-16cc25f1ff14",
+      "write-3f16355a9db1",
+      "SafeJsonFile-74e99a6a3437",
+      "write-f5b9e632fc97",
+      "unlinkSync-0dd3711cada2",
+      "write-84891d0b35e6",
+      "write-3fb6e84da5af"
+    ]
+  }
+}
