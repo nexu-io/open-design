@@ -11,7 +11,7 @@ import { createJournal } from "../dist/telemetry/journal.js";
 it("surfaces ENOSPC on both writes and allows a second attempt once there is space", t => {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), "full-disk-")));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const instance = { root, version: "1.0.0", arch: "arm64", chip: "arm64", target: "b".repeat(64) };
+  const instance = { root, channel: "beta", version: "1.0.0", arch: "arm64", chip: "arm64", target: "b".repeat(64) };
   const journal = createJournal(instance);
   journal("allow", 1);
   const write = t.mock.method(SafeJsonFile.prototype, "write", () => {

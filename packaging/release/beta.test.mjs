@@ -164,8 +164,28 @@ function fakeGh() {
   const read = () => JSON.parse(fs.readFileSync('state'));
   const save = data => fs.writeFileSync('state', JSON.stringify(data));
   const send = value => console.log(JSON.stringify(value));
+  const first = !fs.existsSync('failed-' + fault);
+  if ((first && ['bare-502', 'bare-429'].includes(fault)) || fault === 'bare-404' ||
+      (fault === 'bare-post' && method === 'POST')) {
+    fs.writeFileSync('failed-' + fault, '');
+    console.log('PRIVATE_RESPONSE gh: HTTP 503');
+    console.error('gh: HTTP ' + (fault === 'bare-post' ? '502' : fault.slice(5)));
+    process.exit(1);
+  }
+  const list = path.startsWith('releases?') && args.includes('--paginate');
+  const transient = first && ((fault === 'page' && list) ||
+    (fault === 'download' && path === 'releases/assets/300') || ['network', '429'].includes(fault));
+  if (transient || ['404', '502'].includes(fault) || (fault === 'post' && method === 'POST') ||
+      (fault === 'patch' && method === 'PATCH')) {
+    fs.writeFileSync('failed-' + fault, '');
+    if (list) console.log('desktop-next-v1.0.0-beta.7');
+    console.log('PRIVATE_RESPONSE');
+    console.error(fault === 'network' ? 'Get "https://PRIVATE_URL": connection reset by peer' :
+      'gh: PRIVATE_TOKEN https://PRIVATE_URL (HTTP ' + (['404', '429'].includes(fault) ? fault : '502') + ')');
+    process.exit(1);
+  }
   if (fault === 'api') {
-    console.error('PRIVATE_REDIRECT'); console.log('PRIVATE_RESPONSE'); process.exit(1);
+    console.error('PRIVATE_REDIRECT https://PRIVATE_URL/502 gh: HTTP 502'); console.log('gh: HTTP 502'); process.exit(1);
   }
   if (path.endsWith('/deployment-branch-policies')) {
     send({ total_count: 1, branch_policies: [{ type: 'branch', name: fault === 'policy' ? 'next' : 'next-beta-publish' }] });
@@ -310,6 +330,66 @@ test('missing or blank committed release notes stop before creating a draft', t 
   writeFileSync(join(f.cwd, 'reviewed-notes'), ' \n\t');
   assert.match(f.run('draft', '', true), /NOTES\.md/);
   assert.ok(!existsSync(join(f.cwd, 'calls')));
+});
+
+test('transient GET failures restart the whole query and discard partial pages', t => {
+  for (const fault of ['page', 'network', '429']) {
+    const f = fixture(t);
+    f.run('draft', '', false, fault);
+    const query = fault === 'page' ? /^GET releases\?/gm : /^GET environments\/next-beta-publish-signing$/gm;
+    assert.equal(f.read('calls').match(query)?.length, 2);
+    assert.equal(f.state().draft, true);
+  }
+});
+
+for (const status of [502, 429]) {
+  test('bare gh HTTP ' + status + ' retries a GET', t => {
+    const f = fixture(t);
+    f.run('draft', '', false, 'bare-' + status);
+    assert.equal(f.read('calls').match(/^GET environments\/next-beta-publish-signing$/gm)?.length, 2);
+  });
+}
+
+test('bare gh HTTP 404 fails a GET once with its status', t => {
+  const f = fixture(t);
+  assert.equal(f.run('draft', '', true, 'bare-404').trim(), 'GET environments failed (HTTP 404)');
+  assert.equal(f.read('calls').trim().split('\n').length, 1);
+});
+
+test('bare gh HTTP 502 never retries a POST', t => {
+  const f = fixture(t);
+  assert.equal(f.run('draft', '', true, 'bare-post').trim(), 'POST releases failed (HTTP 502)');
+  assert.equal(f.read('calls').match(/POST/g).length, 1);
+});
+
+test('GET retries stop after three attempts and permanent errors fail immediately', t => {
+  for (const [fault, count] of [['502', 3], ['404', 1], ['api', 1]]) {
+    const f = fixture(t);
+    const error = f.run('draft', '', true, fault);
+    assert.equal(f.read('calls').trim().split('\n').length, count);
+    assert.equal(error.trim(), 'GET environments failed' + (fault === 'api' ? '' : ' (HTTP ' + fault + ')'));
+  }
+});
+
+test('a failed asset upload never repeats the POST or prints the upload URL', t => {
+  const f = fixture(t, { version, platforms: ['windows'] });
+  f.run('draft');
+  f.env.DRAFT_ID = '88';
+  f.put('out/rehearsal/installer/OpenDesign-Setup.exe', 'win32-x64');
+  assert.equal(f.run('upload', 'win32-x64', true, 'post').trim(), 'POST release assets failed (HTTP 502)');
+  assert.equal(f.read('calls').match(/POST releases\/88\/assets/g).length, 1);
+});
+
+test('POST and PATCH fail once on 502 and asset retries discard partial bytes', t => {
+  const f = fixture(t, { version, platforms: ['windows'] });
+  assert.equal(f.run('draft', '', true, 'post').trim(), 'POST releases failed (HTTP 502)');
+  assert.equal(f.read('calls').match(/POST/g).length, 1);
+  f.assemble();
+  assert.equal(f.run('publish', '', true, 'patch').trim(), 'PATCH releases failed (HTTP 502)');
+  assert.equal(f.read('calls').match(/PATCH/g).length, 1);
+  const before = f.read('calls').length;
+  f.run('publish', '', false, 'download');
+  assert.equal(f.read('calls').slice(before).match(/GET releases\/assets\/300/g).length, 3);
 });
 
 test('no draft on duplicate tag/release, bad protection or CLI error', t => {

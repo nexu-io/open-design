@@ -125,8 +125,8 @@ function Complete-Install($state) {
     Confirm-Tree $root $state.version $state.digest
     Register-Beta $state.version $state.digest
     Set-Phase 'verified'
-    [IO.File]::Delete($journal)
     Set-InstalledActivation $state $false
+    [IO.File]::Delete($journal)
 }
 
 function Install-Beta($state) {
@@ -161,14 +161,29 @@ function Install-Beta($state) {
     }
 }
 
+function Remove-VerifiedFile($path, $expected) {
+    return [SetupDirectory]::RemoveVerified($root, $path, $expected)
+}
+
 # A newer installer may resume this removal. Walk the previous receipt, never
 # the new payload list. Only normalized relative names below the old root qualify.
 function Remove-Payload($state) {
     if ($state.digest -ine (Get-ItemPropertyValue -LiteralPath $key -Name Inventory) -or
-        $state.digest -ine (Get-Digest $receipt) -or $state.uninstaller -ine (Get-Digest $uninstall)) {
+        ([IO.File]::GetAttributes($receipt) -band [IO.FileAttributes]::ReparsePoint) -or
+        $state.uninstaller -ine (Get-Digest $uninstall)) {
         throw 'Changed removal inventory'
     }
-    $hashes = Get-Content -Raw -Encoding UTF8 -LiteralPath $receipt | ConvertFrom-Json
+    # Parse exactly the inventory bytes we authenticated, even during a rename.
+    $inputFile = [IO.File]::OpenRead($receipt)
+    try {
+        if ((Get-FileHash -InputStream $inputFile -Algorithm SHA256).Hash -ine $state.digest) {
+            throw 'Changed removal inventory'
+        }
+        $inputFile.Position = 0
+        $reader = [IO.StreamReader]::new($inputFile)
+        try { $hashes = $reader.ReadToEnd() | ConvertFrom-Json }
+        finally { $reader.Dispose() }
+    } finally { $inputFile.Dispose() }
     $directories = @{}
     $files = foreach ($entry in $hashes.PSObject.Properties) {
         $relative = $entry.Name
@@ -191,8 +206,7 @@ function Remove-Payload($state) {
     if (!$state.phase) { Save-Intent $state 'removing' }
     Set-Phase 'removing'
     foreach ($file in $files) {
-        if ($file.digest -ine (Get-Digest $file.path)) { $state.changed = $true; continue }
-        [IO.File]::Delete($file.path)
+        if (!(Remove-VerifiedFile $file.path $file.digest)) { $state.changed = $true; continue }
         Set-Phase 'payload-removed'
     }
     foreach ($dir in @($directories.Keys | Sort-Object Length -Descending)) {
@@ -215,9 +229,9 @@ function Complete-Removal($state) {
         Set-InstalledActivation $state $true
         Unregister-Beta $state.version $state.digest
         Set-Phase 'unregistered'
-        [IO.File]::Delete($receipt)
+        if (!(Remove-VerifiedFile $receipt $state.digest)) { throw 'Changed metadata' }
         Set-Phase 'receipt-removed'
-        [IO.File]::Delete($uninstall)
+        if (!(Remove-VerifiedFile $uninstall $state.uninstaller)) { throw 'Changed metadata' }
         Set-Phase 'uninstaller-removed'
         if (![IO.Directory]::GetFileSystemEntries($root).Length) { [IO.Directory]::Delete($root) }
     }

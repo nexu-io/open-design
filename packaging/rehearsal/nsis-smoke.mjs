@@ -48,6 +48,38 @@ writeFileSync(join(scratch, 'client.cs'),
   'class Client { static void Main() { System.Threading.Thread.Sleep(60000); } }');
 runFixture(join(process.env.SystemRoot, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),
   ['/nologo', '/platform:x64', '/out:' + program, join(scratch, 'client.cs')]);
+// Disposable legacy-client stand-in. Only create fresh fixture names,
+// never write an existing registration, shortcut or user profile.
+function legacyClient(create) {
+  runFixture('pwsh', ['-NoProfile', '-Command', `
+    $ErrorActionPreference = 'Stop'
+    $legacy = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\od-legacy-coexist-fixture'
+    $desktop = [Environment]::GetFolderPath('DesktopDirectory')
+    $shortcut = Join-Path $desktop 'Open Design (legacy fixture).lnk'
+    $profile = Join-Path $env:RUNNER_TEMP 'od-legacy-coexist-fixture.txt'
+    $target = '${program.replaceAll("'", "''")}'
+    $shell = New-Object -ComObject WScript.Shell
+    if (${create ? '$true' : '$false'}) {
+      foreach ($path in $legacy,$shortcut,$profile) {
+        if (Test-Path -LiteralPath $path) { throw 'Expected a clean fixture' }
+      }
+      $parent = Split-Path -Parent $legacy
+      if (!(Test-Path -LiteralPath $parent)) { New-Item -Path $parent | Out-Null }
+      New-Item -Path $legacy | Out-Null
+      New-ItemProperty -LiteralPath $legacy -Name DisplayVersion -Value '0.27.0' | Out-Null
+      $item = $shell.CreateShortcut($shortcut)
+      $item.TargetPath = $target
+      $item.Save()
+      [IO.File]::WriteAllText($profile, 'legacy draft')
+    } else {
+      if ((Get-ItemProperty $legacy).DisplayVersion -cne '0.27.0' -or
+          $shell.CreateShortcut($shortcut).TargetPath -ine $target -or
+          [IO.File]::ReadAllText($profile) -cne 'legacy draft') { throw 'Legacy client changed' }
+      Remove-Item -LiteralPath $legacy,$shortcut,$profile
+    }
+  `]);
+}
+legacyClient(true);
 const older = makeFixture('1.0.0-beta.1', program);
 const newer = makeFixture('1.0.0-beta.2', program);
 function shortcuts(dir, script) {
@@ -271,14 +303,27 @@ execFileSync('pwsh', ['-NoProfile', '-Command', `
   }
   if (!(Test-Path $runKey)) { New-Item $runKey | Out-Null }
   New-ItemProperty -LiteralPath $runKey -Name $id -Value $copy | Out-Null
-  if ((Start-Process $copy -ArgumentList "/S _?=$root" -Wait -PassThru).ExitCode) { throw 'Retry failed' }
+  # A foreign expandable command can resolve to the exact registered command.
+  $env:OD_FIXTURE_QUIET = $values.QuietUninstallString
+  $raw = '%OD_FIXTURE_QUIET%'
+  New-ItemProperty -LiteralPath $key -Name QuietUninstallString -PropertyType ExpandString -Value $raw -Force | Out-Null
+  if ((Get-Item $key).GetValue('QuietUninstallString') -cne $values.QuietUninstallString) { throw 'Bad expansion fixture' }
+  if ((Start-Process $copy -ArgumentList "/S _?=$root" -Wait -PassThru).ExitCode) {
+    $log = Join-Path $env:TEMP 'od-nsis-fixture.log'
+    if ((Get-Content -Raw -Encoding Unicode -LiteralPath $log) -match 'Setup stage [a-z-]+ failed at line [0-9]+') {
+      throw $Matches[0]
+    }
+    throw 'Retry failed'
+  }
   if ([IO.File]::ReadAllText($foreign) -ne 'keep' -or $shell.CreateShortcut($links[0]).TargetPath -ne $copy -or
       (Get-Item $runKey).GetValue($id) -ne $copy -or (Get-OwnedLinks $links[0]) -or (Get-OwnedLinks $links[1]) -or
-      (Get-Item $key).GetValue('Foreign') -ne 'keep' -or (Get-Item $key).ValueCount -ne 1 -or
+      (Get-Item $key).GetValue('Foreign') -ne 'keep' -or (Get-Item $key).ValueCount -ne 2 -or
+      (Get-Item $key).GetValueKind('QuietUninstallString') -ne 'ExpandString' -or
+      (Get-Item $key).GetValue('QuietUninstallString', $null, 'DoNotExpandEnvironmentNames') -cne $raw -or
       [IO.File]::ReadAllText($changed) -ne 'changed' -or
       (Test-Path $exe) -or (Test-Path $uninstall)) { throw 'Incorrect ownership cleanup' }
   Remove-ItemProperty -LiteralPath $runKey -Name $id
-  Remove-ItemProperty -LiteralPath $key -Name Foreign
+  Remove-ItemProperty -LiteralPath $key -Name Foreign,QuietUninstallString
   [IO.File]::Delete($changed)
   [IO.Directory]::Delete((Join-Path $root 'resources/app'))
   [IO.Directory]::Delete((Join-Path $root 'resources'))
@@ -286,3 +331,4 @@ execFileSync('pwsh', ['-NoProfile', '-Command', `
   [IO.File]::Delete($foreign)
   [IO.Directory]::Delete($root)
 `], { timeout: 120000 });
+legacyClient(false);

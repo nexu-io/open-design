@@ -39,6 +39,17 @@ test('registration uses the staged version and dedicated Next identity, rejects 
 });
 
 const ps = spawnSync('pwsh', ['-Version']).status === 0;
+// Exercise the actual handle implementation on Windows. Other hosts can
+// still check which paths and digests the transaction passes to it.
+const removal = process.platform === 'win32' ? 'Add-Type -Path (Join-Path $stage "link.cs")' : `
+    function Remove-VerifiedFile($path, $expected) {
+        if (!(Test-Path -LiteralPath $path)) { return $true }
+        if ((Get-Digest $path) -ine $expected) { return $false }
+        [IO.File]::Delete($path)
+        return $true
+    }
+`;
+
 test('real extraction, registration collision, retry and manifest-only uninstall', { skip: !ps }, () => {
   const { stage, payload, compile } = fixture();
   compile();
@@ -65,8 +76,12 @@ test('real extraction, registration collision, retry and manifest-only uninstall
     $key = 'fixture-key'
     function Register-Beta {}
     function Set-BetaActivation {}
-    function Unregister-Beta {}
+    function Unregister-Beta {
+        # The receipt passed preflight. Replace it during registry cleanup.
+        if ($swap) { [IO.File]::WriteAllText($receipt, 'replacement') }
+    }
     ${functions}
+    ${removal}
     New-Item collision.lnk,fixture-key | Out-Null
     try { Invoke-Setup install; throw 'Missed collision' } catch { if ($_.Exception.Message -ne 'Registration exists') { throw } }
     Remove-Item fixture-key
@@ -92,16 +107,25 @@ test('real extraction, registration collision, retry and manifest-only uninstall
     $Source = Join-Path $stage "Uninstall $name.exe"
     New-Item installed/keep | Out-Null
     Set-Content installed/resources/app/package.json 'foreign'
+    $swap = $true
+    $original = [IO.File]::ReadAllBytes($receipt)
+    try { Invoke-Setup uninstall; throw 'Deleted replacement' }
+    catch { if ($_.Exception.Message -ne 'Changed metadata') { throw } }
+    if ([IO.File]::ReadAllText($receipt) -cne 'replacement') { throw 'Lost replacement' }
+    Write-Output "preserved replacement"
+    [IO.File]::WriteAllBytes($receipt, $original)
+    $swap = $false
     Invoke-Setup uninstall
   `], { cwd: stage, encoding: 'utf8' });
   assert.equal(result.status, 10, result.stderr);
+  assert.match(result.stdout, /preserved replacement/);
   assert.deepEqual(Object.keys(inventory(join(stage, 'installed'))), ['keep', 'resources/app/package.json']);
   assert.ok(inventory(payload)[main]);
 });
 
 test('every interrupted Setup state accepts install A, install B or uninstall', { skip: !ps }, () => {
-  const a = fixture();
-  const b = fixture('1.0.0-beta.18');
+  const a = fixture('1.0.0-beta.3');
+  const b = fixture('1.0.0-beta.4');
   // The newer uninstaller cannot use its own file list to finish an old removal.
   writeFileSync(join(a.payload, 'resources/only-in-A'), 'previous');
   for (const item of [a, b]) {
@@ -119,11 +143,12 @@ test('every interrupted Setup state accepts install A, install B or uninstall', 
     $ErrorActionPreference = 'Stop'
     $builds = @{ A = $PSScriptRoot; B = $other }
     $id = 'matrix'
-    $programs = $PSScriptRoot
+    $stage = $programs = $PSScriptRoot
     $name = '${internalName}'
     $links = @()
     . "$PSScriptRoot/transaction.ps1"
     ${functions}
+    ${removal}
     function Get-DirectoryId($dir) { Confirm-Directory $dir; return 'fixture' }
     function Confirm-Publisher {}
     function Add-MissingPublisher {}
@@ -187,7 +212,7 @@ test('every interrupted Setup state accepts install A, install B or uninstall', 
             catch {
                 if ($expected -eq 'switching' -and $next -ne 'remove' -and
                     $_.Exception.Message -like 'Previous version restored*') {
-                    Confirm-Record '1.0.0-beta.17' (Get-Digest $receipt)
+                    Confirm-Record '1.0.0-beta.3' (Get-Digest $receipt)
                     if ($next -eq 'B') { Run-Package B }
                 } elseif ($from -ne 'B' -or $next -ne 'A' -or $_.Exception.Message -ne 'Already installed') {
                     throw
@@ -198,7 +223,7 @@ test('every interrupted Setup state accepts install A, install B or uninstall', 
                 if ((Test-Path $root) -or $registry.Count) { throw 'Removal incomplete' }
                 Run-Package B
             }
-            $version = if ($next -eq 'A') { '1.0.0-beta.17' } else { '1.0.0-beta.18' }
+            $version = if ($next -eq 'A') { '1.0.0-beta.3' } else { '1.0.0-beta.4' }
             Confirm-Record $version (Get-Digest $receipt)
             $identity = Get-Content -Raw (Join-Path $builds.A identity.json) | ConvertFrom-Json
             Confirm-Tree $root $version $registry.Inventory
@@ -255,5 +280,58 @@ test('only signed registrations include the verified publisher and older records
     }
     exit 0
   `], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test('uninstall and retry retain a junction desktop shortcut and finish cleanup', {
+  skip: process.platform !== 'win32' || process.env.RUNNER_ENVIRONMENT !== 'github-hosted',
+}, () => {
+  const { stage, compile } = fixture();
+  compile();
+  build(stage, {}, () => {});
+  const registration = readFileSync(join(stage, 'registration.ps1'), 'utf8');
+  const setupScript = readFileSync(join(stage, 'setup-files.ps1'), 'utf8');
+  // Redirect the fixture's known folders and HKCU key only. Keep the real
+  // shortcut, registration, inventory and recovery functions.
+  const file = join(stage, 'junction.ps1');
+  writeFileSync(file, `
+    $ErrorActionPreference = 'Stop'
+    $stage = $programs = $PSScriptRoot
+    $identity = Get-Content -Raw (Join-Path $stage identity.json) | ConvertFrom-Json
+    $id = 'od-test-' + [guid]::NewGuid()
+    $name = $identity.internalName
+    $root = Join-Path $programs $name
+    $exe = Join-Path $root "$name.exe"
+    $uninstall = Join-Path $root "Uninstall $name.exe"
+    $key = "HKCU:\\Software\\$id"
+    $runKey = "$key\\Run"
+    $start = New-Item -ItemType Directory -Path (Join-Path $stage Start)
+    $target = New-Item -ItemType Directory -Path (Join-Path $stage Redirected)
+    $desktop = Join-Path $stage Desktop
+    New-Item -ItemType Junction -Path $desktop -Target $target.FullName | Out-Null
+    $links = @((Join-Path $start.FullName OpenDesign.lnk), (Join-Path $desktop OpenDesign.lnk))
+    ${registration.slice(registration.indexOf('$receipt ='))}
+    . (Join-Path $stage transaction.ps1)
+    ${setupScript.slice(setupScript.indexOf('$entries ='), setupScript.indexOf('$mutex ='))}
+    $Source = Join-Path $stage 'OpenDesign-Setup.exe'
+    Invoke-Setup install
+    Confirm-Registration
+    $before = (Get-FileHash -LiteralPath $links[1]).Hash
+    $Source = Join-Path $stage "Uninstall $name.exe"
+    # Replay the durable unregister phase after a stop just before metadata deletion.
+    function Set-Phase($phase) { if ($phase -eq 'unregistered' -and $stop) { throw 'Interrupted' } }
+    $stop = $true
+    try { Invoke-Setup uninstall; throw 'Missed stop' }
+    catch { if ($_.Exception.Message -ne 'Interrupted') { throw } }
+    if ((Test-Path $key) -or (Test-Path $exe) -or (Test-Path $links[0]) -or !(Test-Path $journal)) {
+        throw 'Unregister incomplete'
+    }
+    $stop = $false
+    $warnings = @(Invoke-Setup uninstall 3>&1 | Where-Object { $_ -is [Management.Automation.WarningRecord] })
+    if (!$warnings.Count) { throw 'Missing shortcut warning' }
+    if ((Test-Path $journal) -or (Test-Path $root) -or (Test-Path $key) -or
+        (Get-FileHash -LiteralPath $links[1]).Hash -cne $before) { throw 'Incorrect junction cleanup' }
+  `);
+  const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned', '-File', file], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
 });
