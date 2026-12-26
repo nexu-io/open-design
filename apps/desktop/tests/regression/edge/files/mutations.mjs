@@ -2,16 +2,19 @@
 import { registerHooks } from "node:module";
 import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
+const partModule = new URL("./transfer/download-part.js", import.meta.resolve("@open-design/desktop-adapters")).href;
+const nameModule = new URL("./policy/download-name.js", import.meta.resolve("@open-design/desktop-core")).href;
 const changes = {
+  identity: ["if (!await ownsPart(part))", "if (false)", /sentinel changed/],
   owner: [
     "await rmdir(dirname(path));",
     "await rm(dirname(path), {recursive:true,force:true});",
     /sentinel changed/,
   ],
-  encoding: ["return name;", 'return name.normalize("NFD");', /encoding changed/],
+  encoding: ['? "download" : name;', '? "download" : name.normalize("NFD");', /encoding changed/],
   duplicate: [
-    "await link(path, destination);",
-    'await (await import("node:fs/promises")).copyFile(path, result.filePath);',
+    "await link(part.path, destination);",
+    'await (await import("node:fs/promises")).copyFile(part.path, destination);',
     /sentinel changed/,
   ],
 };
@@ -42,7 +45,7 @@ if (!key) {
   const hook = registerHooks({
     load(url, ctx, next) {
       const result = next(url, ctx);
-      if (url !== new URL("../../../../dist/downloads.js", import.meta.url).href) return result;
+      if (url !== (key === "encoding" ? nameModule : partModule)) return result;
       const source = String(result.source);
       assert.ok(source.includes(before));
       injected = true;
@@ -54,7 +57,10 @@ if (!key) {
   hook.deregister();
   assert.ok(injected);
   if (key === "encoding") assert.throws(() => property("é"), expected);
-  else
+  else if (key === "identity") {
+    for (const kind of ["swap-parent", "swap-file"])
+      await assert.rejects(sandbox((s) => race(kind, s)), expected);
+  } else
     await assert.rejects(
       sandbox((s) => (key === "owner" ? race("saved", s) : collision(s, "same", "same"))),
       expected,

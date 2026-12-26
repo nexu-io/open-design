@@ -2,7 +2,8 @@
 import { registerHooks } from "node:module";
 import { EventEmitter } from "node:events";
 import { join } from "node:path";
-import { writeFileSync } from "node:fs";
+import { openDownloadPart } from "@open-design/desktop-adapters";
+export { downloadName as suggest } from "@open-design/desktop-core";
 
 const host =
   "data:text/javascript," +
@@ -17,16 +18,11 @@ const hooks = registerHooks({
   resolve(name, ctx, next) {
     return name === "electron" ? { url: host, shortCircuit: true } : next(name, ctx);
   },
-  load(url, ctx, next) {
-    const result = next(url, ctx);
-    if (url !== target) return result;
-    return { ...result, source: String(result.source) + "\nexport {suggestion};" };
-  },
 });
-const { attachDownloads, suggestion } = await import(target);
+const { attachDownloads } = await import(target);
 export const { startDesktop } = await import("../../../../dist/startup-storage.js");
 hooks.deregister();
-export { suggestion as suggest, app, dialog };
+export { app, dialog };
 
 export async function download({ root, inside }, target, bytes, beforeCleanup) {
   app.getPath = (key) => join(root, key === "userData" ? "profile" : "downloads");
@@ -40,12 +36,22 @@ export async function download({ root, inside }, target, bytes, beforeCleanup) {
   };
   utilityProcess.fork = () => {
     const child = new EventEmitter();
-    child.postMessage = ({ path, url }) => {
-      const request = new URL(url).pathname.slice(1);
-      writeFileSync(inside(path), request, { flag: "wx" });
-      child.emit("message", { result: "completed" });
-      part = path;
-      child.emit("exit", 0);
+    child.postMessage = async (data) => {
+      try {
+        inside(data.path);
+        const handle = await openDownloadPart(data, 0);
+        try {
+          await handle.writeFile(new URL(data.url).pathname.slice(1));
+        } finally {
+          await handle.close();
+        }
+        child.emit("message", { result: "completed" });
+        part = data.path;
+        child.emit("exit", 0);
+      } catch (error) {
+        hookError = error;
+        child.emit("exit", 1);
+      }
     };
     queueMicrotask(() => child.emit("spawn"));
     return child;

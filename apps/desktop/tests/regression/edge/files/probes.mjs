@@ -1,5 +1,5 @@
 import * as fs from "node:fs";
-import { join, dirname, relative, isAbsolute } from "node:path";
+import { join, dirname, relative, isAbsolute, parse } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { cleanUpdateStaging, HardenedSqliteStore } from "@open-design/desktop-adapters";
@@ -92,6 +92,10 @@ export async function race(kind, s) {
 export async function collision({ root, protect, inside }, name, alias) {
   const target = inside(join(root, "downloads", name));
   protect(inside(join(root, "downloads", alias)), "old");
+  if (name === alias) {
+    const file = parse(target);
+    protect(join(file.dir, file.name + " (1)" + file.ext), "older copy");
+  }
   const before = fs.readdirSync(dirname(target));
   const results = await Promise.all(["one", "two"].map((data) => download({ root, inside }, target, data)));
   check(results.every(Boolean), "save failed");
@@ -106,7 +110,7 @@ export async function collision({ root, protect, inside }, name, alias) {
 }
 export async function orphan({ root, protect }, kind) {
   const db = join(root, "data", "shell.sqlite");
-  const probe = join(dirname(db), ".od-sqlite-probe-" + hash(db).slice(0, 12) + "-99999999-a");
+  const probe = join(dirname(db), ".od-sqlite-probe-" + hash(db).slice(0, 12) + "-99999999-abcdef12");
   const stage = join(dirname(db), "od-update-ABC123");
   const other = join(root, "outside");
   const zip = "a".repeat(64) + ".zip";

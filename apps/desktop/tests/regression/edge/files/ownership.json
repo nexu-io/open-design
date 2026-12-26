@@ -1,12 +1,10 @@
 {
   "apps/desktop/src/account-windows.ts": {
-    "owner": "studio-profiles.json 归当前数据根，仅提交成功后切换映射或清除活动账号，退出仅清本分区会话 Cookie",
+    "owner": "验证账号后写入活动映射，仅当前访客分区可认领访客归属",
     "test": "switch",
     "sites": [
-      "SafeJsonFile-6812b9f280a3",
-      "write-9ecdef956ea1",
       "write-1bb0d780e76d",
-      "write-ca8d767aae80",
+      "write-c527d78b331c",
       "write-f1b2096280b6",
       "write-a992161c5c8c",
       "remove-3eebafa7352b"
@@ -24,22 +22,17 @@
     ]
   },
   "apps/desktop/src/download-worker.ts": {
-    "owner": "新建 part 用 wx，续传凭 ETag、长度、单链接文件追加，检查后换文件有风险",
+    "owner": "通过适配层核对文件句柄身份、偏移及硬链接数后传输",
     "test": "save",
     "sites": [
-      "createWriteStream-cd8f4c5bd7a7"
+      "createWriteStream-c1f5e2b06635"
     ]
   },
   "apps/desktop/src/downloads.ts": {
-    "owner": "同源另存由 Chromium 管理，跨源在选中目录独占建临时目录并硬链接发布，重试和退出按路径删 part，空目录才 rmdir，父目录替换待修",
+    "owner": "同源另存由 Chromium 处理，跨源委托适配层独占发布",
     "test": "swap-parent",
     "sites": [
-      "rm-0178afd0a377",
-      "rmdir-797db24c09a2",
-      "setSaveDialogOptions-5e9c90703017",
-      "mkdtemp-a93b66cf1083",
-      "rm-0178afd0a377",
-      "link-9133304f9bd9"
+      "setSaveDialogOptions-5e9c90703017"
     ]
   },
   "apps/desktop/src/job-feedback.ts": {
@@ -90,12 +83,11 @@
     ]
   },
   "apps/desktop/src/startup.ts": {
-    "owner": "创建 profile，启动锁持有者更新启动计数，损坏的普通哨兵改名隔离",
+    "owner": "创建应用配置目录，启动计数的读写及隔离委托 SafeJsonFile",
     "test": "restart",
     "sites": [
       "mkdirSync-d47e4d26f341",
       "SafeJsonFile-6812b9f280a3",
-      "renameSync-d4945d604f11",
       "write-2f20bf279727"
     ]
   },
@@ -122,7 +114,7 @@
     ]
   },
   "packages/desktop-adapters/src/legacy/offline.ts": {
-    "owner": "原目录只读，用户指定输出，独占写随机临时文件并校验，硬链接发布，失败按路径清理，禁用硬链接时 rename 回退有竞争窗口",
+    "owner": "旧库只读，校验后用硬链接或独占复制发布",
     "test": "legacy",
     "sites": [
       "openSync-56f61f381156",
@@ -130,8 +122,8 @@
       "openSync-fc4dfa661e79",
       "writeSync-ee75fb896ad1",
       "linkSync-251bce847bf4",
+      "copyFileSync-c8f067ea3e13",
       "unlinkSync-2945d5e69206",
-      "renameSync-a8951af03583",
       "rmSync-3e13c19a1595"
     ]
   },
@@ -164,24 +156,22 @@
     ]
   },
   "packages/desktop-adapters/src/storage/data-layout.ts": {
-    "owner": "数据根内创建布局与账号摘要目录，清单仅缺失时写入",
+    "owner": "固定布局，仅缺失时独占创建，修复前隔离坏清单",
     "test": "layout",
     "sites": [
+      "SafeJsonFile-74e99a6a3437",
+      "writeIfMissing-8125b1da1dd8",
       "mkdirSync-d955b6fdbf35",
       "mkdirSync-37530c5b6da4",
       "mkdirSync-d8a94b6fbc56",
       "mkdirSync-83ed8d242934",
-      "SafeJsonFile-3bd7746529f2",
-      "writeIfMissing-13723d4b76fd",
       "mkdirSync-4f8337aa5c18"
     ]
   },
   "packages/desktop-adapters/src/storage/desktop-options.ts": {
-    "owner": "数据根 desktop-options.json，校验版本，损坏时隔离后重建",
+    "owner": "桌面偏好使用 SafeJsonFile，明确保存后才修复",
     "test": "layout",
     "sites": [
-      "openSync-dbe972a7a4e1",
-      "renameSync-81486ea167ad",
       "SafeJsonFile-f86dc482ae24",
       "write-b98f61a69092"
     ]
@@ -212,32 +202,31 @@
     ]
   },
   "packages/desktop-adapters/src/storage/safe-json-file.ts": {
-    "owner": "调用者指定版本化文件，锁内独占写临时文件，检查版本后改名或链接发布，按临时路径清理",
+    "owner": "锁内复核身份和版本，损坏文件改名保留，临时文件刷盘后替换",
     "test": "layout",
     "sites": [
       "openSync-211624aef7c9",
-      "openSync-211624aef7c9",
-      "write-641567f3db7a",
-      "mkdirSync-0a8b42d92016",
+      "renameSync-7f834677debf",
       "openSync-d39426df7d21",
       "writeFileSync-6ba4ccf81f0d",
+      "write-641567f3db7a",
+      "mkdirSync-0a8b42d92016",
       "renameSync-4c263dd4ec1f",
       "unlinkSync-40ca2c5b368c",
       "writeIfMissing-84b9d2cf588f",
       "mkdirSync-0a8b42d92016",
-      "openSync-d39426df7d21",
-      "writeFileSync-6ba4ccf81f0d",
       "linkSync-fc39abbbec25",
       "renameSync-4c263dd4ec1f",
       "unlinkSync-40ca2c5b368c"
     ]
   },
   "packages/desktop-adapters/src/storage/sqlite-store.ts": {
-    "owner": "数据根数据库组，隔离损坏文件，复制探测副本并清边车，递归清理本次目录及按 DB 标签和失效 PID 猜测的旧目录",
+    "owner": "隔离损坏或空库，遗留探测目录仅允许已知普通文件和非递归删除",
     "test": "links",
     "sites": [
       "mkdirSync-a8dfc82efb62",
-      "rmSync-f4a287082e52",
+      "unlinkSync-5f240f40e4a1",
+      "rmdirSync-a56e3f542215",
       "mkdirSync-57bab080a993",
       "renameSync-33e308be36be",
       "copyFileSync-cc6b7a8d62ec",
@@ -330,6 +319,27 @@
       "unlinkSync-0dd3711cada2",
       "write-84891d0b35e6",
       "write-3fb6e84da5af"
+    ]
+  },
+  "packages/desktop-adapters/src/storage/studio-profiles.ts": {
+    "owner": "损坏索引备份后以新访客启动，已验证账号才能按摘要恢复对应分区",
+    "test": "switch",
+    "sites": [
+      "SafeJsonFile-f86dc482ae24",
+      "write-3016e2c4d51f",
+      "writeIfMissing-29c8f8869e55"
+    ]
+  },
+  "packages/desktop-adapters/src/transfer/download-part.ts": {
+    "owner": "独占创建并验证目录和文件身份，硬链接发布，只删除同一份临时文件和空目录",
+    "test": "swap-parent",
+    "sites": [
+      "rm-0178afd0a377",
+      "rmdir-797db24c09a2",
+      "mkdtemp-c9551bf956f5",
+      "open-507b05ced2c4",
+      "open-dabc6ce839e5",
+      "link-131c0c492685"
     ]
   }
 }
