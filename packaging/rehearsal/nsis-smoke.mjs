@@ -162,7 +162,7 @@ for (const dir of [older, newer]) {
   interruptInstall(dir, dir === older ? 'prepared' : 'preserved');
   const intent = JSON.parse(readFileSync(join(dirname(root), '.' + appId + '.pending')));
   assert.equal(intent.savedName, internalName + ' - Saved files ' + intent.id);
-  renameSync(join(dirname(root), '.od-install-' + intent.id), join(scratch, intent.id));
+  renameSync(join(dirname(root), '.od-install-' + intent.id), join(dirname(root), '.lost-' + intent.id));
   runFixture(join(dir, setup), ['/S']);
   const saved = readdirSync(dirname(root)).filter(name =>
     name.startsWith(internalName + ' - Saved files ') && !before.has(name));
