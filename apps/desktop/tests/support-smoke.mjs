@@ -46,19 +46,27 @@ app.once("browser-window-created", (_, win) => {
       const renderer = process.argv.includes("--renderer-crash");
       const recovery = process.argv.includes("--recovery-paint");
       const shown = once(win, "ready-to-show");
-      if (!recovery) win.once("ready-to-show", () => app.exit(2));
+      let painted = false;
+      win.once("ready-to-show", () => {
+        painted = true;
+        if (!recovery) app.exit(2);
+      });
       const count = () => JSON.parse(readFileSync(join(data, "boot-sentinel.json"))).data.crashes;
       const history = count() - 1;
       if (history >= 3) assert.equal(app.isHardwareAccelerationEnabled(), false);
-      app.once("quit", () => {
+      app.once("quit", (_, code) => {
+        assert.equal(code, 0);
         const expected = history + Number(gpu || renderer);
         console.log("boot history", history, "disk", count(), "expected", expected);
         assert.equal(count(), expected);
-        console.log("PASS pre-paint quit");
+        console.log(recovery ? "PASS startup history after recovery paint" : "PASS pre-paint quit");
       });
       await tick();
       if (gpu) app.emit("child-process-gone", {}, { type: "GPU", reason: "crashed" });
-      if (renderer) win.webContents.emit("render-process-gone", {}, { reason: "crashed" });
+      if (renderer) {
+        assert.equal(painted, false, "the injected crash must precede first paint");
+        win.webContents.emit("render-process-gone", {}, { reason: "crashed" });
+      }
       if (recovery) await shown;
       return app.quit();
     }
@@ -72,6 +80,18 @@ app.once("browser-window-created", (_, win) => {
       assert.match(await view.executeJavaScript("document.body.innerText"), /Safe mode.*|安全模式/);
       assert.deepEqual(requests, []);
       console.log("PASS safe mode, disabled GPU, healthy reset");
+      return app.exit(0);
+    }
+    if (process.argv.includes("--crash-recovery")) {
+      const original = view.getURL();
+      const loaded = once(view, "did-finish-load", { signal: AbortSignal.timeout(8000) });
+      const gone = once(view, "render-process-gone");
+      view.forcefullyCrashRenderer();
+      await gone;
+      await loaded;
+      assert.equal(view.getURL(), original);
+      assert.match(await view.executeJavaScript("document.body.innerText"), /Studio is unavailable|暂时无法打开 Studio/);
+      console.log("PASS offline renderer rebuilt after a real crash");
       return app.exit(0);
     }
     let focused = 0;

@@ -182,6 +182,22 @@ app.whenReady().then(async () => {
   };
   phase = "capture first editor";
   await source.capturePage();
+  if (mode === "preview") {
+    const target = studio + "api/projects/one/raw?path=preview.html#part";
+    await source.executeJavaScript(`document.querySelector("button").onclick = () => window.open("${target}");
+      document.body.insertAdjacentHTML("beforeend","<textarea></textarea>");true`);
+    await edit(first);
+    await popup(70);
+    const preview = windows[1];
+    assert.ok(preview && preview !== first);
+    if (preview.webContents.isLoading()) await once(preview.webContents, "did-stop-loading");
+    assert.equal(preview.webContents.getURL(), target);
+    assert.equal(preview.webContents.session, source.session);
+    assert.equal(source.getURL(), studio + "editor/one");
+    assert.equal(await source.executeJavaScript("document.querySelector('textarea').value"), "draft");
+    console.log("PASS preview opened with the same session and retained the editor draft");
+    return exit(0);
+  }
   await popup();
   assert.equal(windows.length, 1, "a preview cannot spawn a project editor");
   await popup(20);

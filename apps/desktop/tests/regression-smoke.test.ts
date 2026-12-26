@@ -38,8 +38,11 @@ test("PR samples stay small and full coverage schedules native file cases and pe
   assert.equal(batch(true), 5);
   assert.equal(batch(false), 1000);
   assert.equal(quick.find(job => job.suite === "risk")?.shard, "1/5");
-  assert.equal(quick.length, 5);
+  assert.equal(quick.length, 6);
+  assert.deepEqual(quick.filter(job => job.suite === "audit-static").map(job => job.os), ["ubuntu-latest"]);
+  assert.ok(!quick.some(job => extensions.includes(job.suite)));
   const jobs = matrix(false);
+  assert.ok(!jobs.some(job => job.suite === "audit-static"));
   assert.equal(new Set(jobs.map(job => job.artifact)).size, jobs.length);
   assert.ok(jobs.length <= 256);
   for (const os of Object.keys(runners)) {

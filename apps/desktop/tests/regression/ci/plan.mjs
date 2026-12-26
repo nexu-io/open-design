@@ -19,7 +19,7 @@ export function matrix(quick, rates = {}) {
   const jobs = [];
   for (const [os, platform] of Object.entries(runners)) {
     const linux = os === "ubuntu-latest";
-    const suites = quick ? (linux ? ["smoke", "risk", "edge-files"] : [])
+    const suites = quick ? (linux ? ["smoke", "risk", "edge-files", "audit-static"] : [])
       : ["smoke", "risk", "pairs", "edge-files", ...extensions];
     if (!linux && !quick) suites.push("journey", "native");
     if (!linux && !(quick && os === "macos-15-intel"))

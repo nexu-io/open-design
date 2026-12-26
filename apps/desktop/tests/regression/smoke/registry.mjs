@@ -35,7 +35,7 @@ add("native", "native-options");
 add("recover", "offline-label");
 add("native", "payment");
 add("native", "preferences", "default restart");
-add("project", "project-windows", "default slow update");
+add("project", "project-windows", "default slow update preview");
 add("project", "project-windows", "continue", { stages: [["continue"], ["reopen"]] });
 add("quit", "quit-flush", "cancel discard retry throw");
 add("quit", "quit", "default busy checkpoint-failure power stall throw upgrade-drain upgrade-stop windows");
@@ -44,7 +44,13 @@ add("login", "studio-expiry", "default", { marker: "live editor API 401 passed" 
 add("native", "studio-footer", "default", { marker: "204 1" });
 add("recover", "studio-recovery");
 add("recover", "support", "default --safe-test --quit-before-paint");
-for (const mode of ["--gpu-crash", "--renderer-crash", "--recovery-paint"]) {
+add("recover", "support", "--crash-recovery", { marker: "PASS offline renderer rebuilt after a real crash" });
+// The synthetic event must precede first paint. Recovery itself may paint before quit.
+add("recover", "support", "--renderer-crash", {
+  stages: [["--quit-before-paint", "--renderer-crash", "--recovery-paint"]],
+  marker: "PASS startup history after recovery paint",
+});
+for (const mode of ["--gpu-crash", "--recovery-paint"]) {
   add("recover", "support", mode, { stages: [["--quit-before-paint", mode]] });
 }
 add("quit", "unsent", "beforeinput early filters frame-controls frame-cross-origin frame-early frame-nested frame-open frame-sandbox paste quit-both close-clean close-rich close-frame");
