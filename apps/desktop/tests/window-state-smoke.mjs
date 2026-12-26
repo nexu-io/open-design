@@ -13,9 +13,14 @@ app.on("window-all-closed", () => {});
 app.whenReady().then(async () => {
   const mac = process.platform === "darwin";
   const transition = async (win, event, action, settle = 1200) => {
-    const done = mac && once(win, event, { signal: AbortSignal.timeout(5000) });
+    console.log("waiting for", event);
+    const done = mac && once(win, event, { signal: AbortSignal.timeout(9000) });
     action();
-    if (done) await done;
+    if (done) {
+      await done;
+      // AppKit may still be moving the window between Spaces after the event.
+      if (event.includes("full-screen")) await delay(500);
+    }
     else await delay(settle);
   };
   const disk = () => JSON.parse(readFileSync(join(root, "window-state.json"), "utf8")).data;

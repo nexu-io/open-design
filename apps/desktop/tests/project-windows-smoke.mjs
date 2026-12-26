@@ -288,6 +288,8 @@ app.whenReady().then(async () => {
   assert.equal(await second.webContents.executeJavaScript("document.querySelector('textarea').value"), "draft");
   console.log("PASS popup created two editors, duplicate reused its owner, first close retained sibling draft");
   async function focus(win) {
+    phase = "activate editor " + windows.indexOf(win);
+    if (process.platform === "darwin") app.focus({ steal: true });
     if (win.isFocused()) return;
     const focused = once(win, "focus");
     if (win.isVisible()) win.focus();
@@ -296,10 +298,12 @@ app.whenReady().then(async () => {
   }
   await focus(second);
   click("new-window");
+  phase = "load third window";
   const third = windows[2];
   await once(third.webContents, "did-finish-load");
   assert.equal(third.webContents.getURL(), studio);
   choice = 1;
+  phase = "close second window";
   second.close();
   await once(second, "closed");
   await tick();
@@ -314,6 +318,7 @@ app.whenReady().then(async () => {
   }
   await tick();
   click("new-window");
+  phase = "load fourth window";
   const fourth = windows[3];
   await once(fourth.webContents, "did-finish-load");
   if (mode === "slow-clean") {

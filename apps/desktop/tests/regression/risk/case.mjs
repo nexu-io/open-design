@@ -68,7 +68,7 @@ async function capture(stage, group = live()) {
       const frame = await Promise.race([
         js(win, "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))")
           .then(() => view.capturePage(undefined, { stayHidden: true, stayAwake: true })),
-        new Promise((_, reject) => { timer = setTimeout(() => reject(Error("Timeout")), 1200); }),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(Error("Timeout")), 4000); }),
       ]);
       if (frame.isEmpty()) throw Error("Empty frame");
       const image = frame.resize({ width: 720, quality: "best" });

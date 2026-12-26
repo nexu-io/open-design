@@ -1,6 +1,6 @@
 import { emitResult } from "../ci/receipts.mjs";
 import { parseArgs } from "node:util";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn } from "node:child_process";
@@ -80,7 +80,7 @@ async function launch(root, id, axes, phase) {
 }
 async function run(axes, i) {
   const id = rowId(i);
-  const root = mkdtempSync(join(tmpdir(), "od-pair-"));
+  const root = mkdtempSync(join(realpathSync(tmpdir()), "od-pair-"));
   try {
     const ok = await launch(root, id, axes, "exercise");
     const restarted = ok && await launch(root, id, axes, "restart");
@@ -90,7 +90,7 @@ async function run(axes, i) {
       const step = state[name];
       const complete = name === "restart" ? restarted : ok;
       const status = complete ? step?.status ?? "fail" : "fail";
-      const reason = step?.reason ?? (ok && !restarted ? "Restart failed or timed out" : "Electron launch, timeout or prior step failure");
+      const reason = step?.reason ?? (existsSync(join(root, "failure.txt")) ? readFileSync(join(root, "failure.txt"), "utf8") : ok && !restarted ? "Restart failed or timed out" : "Electron launch, timeout or prior step failure");
       const extra = (name === "network" ? ["disconnected","offline"] : name === "restart" ? ["safe"] : [])
         .map(key => ({ name:key, status:"pass", shot:id + "-" + key + ".png" }))
         .filter(s => existsSync(join(dir,s.shot)));

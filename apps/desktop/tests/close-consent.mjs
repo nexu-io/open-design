@@ -96,7 +96,7 @@ app.whenReady().then(async () => {
   assert.ok(!win.isDestroyed());
   // The blocking human prompt can outlast an already scheduled timer.
   // Give the post-dialog renderer revision check one turn to complete.
-  await Promise.race([closed, delay(wait + (mode === "human" ? 5100 : 0))]);
+  await Promise.race([closed, delay(mode === "human" ? 5100 + 2000 : wait)]);
   assert.equal(prompts, 2);
   assert.equal(approvals, 1, mode + " must honor discard");
   assert.ok(win.isDestroyed());

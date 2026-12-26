@@ -65,7 +65,7 @@ registerHooks({ resolve(specifier, context, next) {
   return next(specifier === "./studio.js" ? "./project-route.js" : specifier, context);
 } });
 const { requestLogin } = await import("../../../dist/login-action.js");
-const win = { isDestroyed: () => false, isMinimized: () => false, show() {}, focus() { focused = true; } };
+const win = { isDestroyed: () => false, isMinimized: () => false, isVisible: () => true, show() {}, focus() { focused = true; } };
 const result = await requestLogin(win, zh, new AbortController().signal);
 await navigation;
 occupied.close();

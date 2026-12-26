@@ -292,7 +292,7 @@ function fixtureCases() {
     const target = mkdtempSync(join(process.env.RUNNER_TEMP, 'od-stage-' + label + '-'));
     const metadata = JSON.parse(readFileSync(join(folder, 'identity.json')));
     assert.equal(metadata.fixture, true, 'expected a compiler fixture');
-    for (const file of [setup, uninstall, 'registration.ps1', 'transaction.ps1', 'setup-files.ps1', 'link.cs']) {
+    for (const file of [setup, uninstall, 'registration.ps1', 'transaction.ps1', 'setup-files.ps1', 'link.cs', 'link.dll']) {
       copyFileSync(join(folder, file), join(target, file));
     }
     writeFileSync(join(target, 'identity.json'), JSON.stringify({

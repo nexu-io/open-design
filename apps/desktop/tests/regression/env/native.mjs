@@ -16,7 +16,7 @@ export function register(add) {
             "--force-device-scale-factor=" + scale, "--disable-gpu"], {
             env: { ...process.env, TZ: zone, OD_SMOKE_ROOT: root, OD_TEST_LOCALE: locale }, timeout: 45000, encoding: "utf8",
           });
-          if (child.error || child.signal || child.status !== 0 || child.stdout?.trim() !== "PASS DISPLAY_OK")
+          if (child.error || child.signal || child.status !== 0 || child.stdout?.split(/\r?\n/).filter(line => line.startsWith("PASS ")).join("\n") !== "PASS DISPLAY_OK")
             return child.stdout?.match(/FAILED [a-z-]+/)?.[0] ?? "Electron display probe did not finish";
         } finally { rmSync(root, { recursive: true, force: true, maxRetries: 4 }); }
       }, "electron");
@@ -31,7 +31,7 @@ export function network(add) {
         try {
           const child = spawnSync(createRequire(import.meta.url)("electron"), [join(import.meta.dirname, "network.mjs")],
             { env: { ...process.env, OD_NETWORK: mode, OD_SMOKE_ROOT: root }, timeout: 30000, encoding: "utf8" });
-          if (child.error || child.signal || child.status !== 0 || child.stdout?.trim() !== "PASS NETWORK_OK") return "Update proxy outcome failed for " + mode;
+          if (child.error || child.signal || child.status !== 0 || child.stdout?.split(/\r?\n/).filter(line => line.startsWith("PASS ")).join("\n") !== "PASS NETWORK_OK") return "Update proxy outcome failed for " + mode;
         } finally { rmSync(root, { recursive: true, force: true, maxRetries: 4 }); }
       }, "electron");
   }

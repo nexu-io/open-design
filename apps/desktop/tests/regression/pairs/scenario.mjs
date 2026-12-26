@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { join } from "node:path";
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, realpathSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { app, BrowserWindow, WebContentsView, dialog, Menu, nativeTheme, powerMonitor, shell } from "electron";
 import { desktopOptions } from "@open-design/desktop-adapters";
@@ -24,7 +24,8 @@ import { loopback } from "../../update-source.mjs";
 import { audit, localized } from "./audit.mjs";
 
 const { root, id, axes, phase, dir } = JSON.parse(process.env.OD_PAIR);
-assert.equal(app.getPath("userData"), root);
+// Compare canonical paths on macOS where /var aliases /private/var.
+assert.equal(realpathSync(app.getPath("userData")), realpathSync(root));
 const data = configureDesktopPaths(app);
 const zh = axes.language === "zh";
 const draft = zh ? "未发送的草稿" : "Unsent draft";
@@ -85,6 +86,7 @@ const server = createServer((req,res) => {
 });
 
 async function main() {
+  if (process.platform === "darwin") app.focus({ steal:true });
   const runtime = bootstrapDesktopShell(data, undefined, { startup });
   desktopOptions(data).save({ language:axes.language });
   nativeTheme.themeSource = axes.theme;
@@ -395,7 +397,12 @@ async function main() {
   armStartup(data,version);
   armStartup(data,version);
 }
+function failed(error) {
+  const line = error?.stack?.match(/scenario\.mjs:(\d+)/)?.[1] ?? "unknown";
+  writeFileSync(join(root, "failure.txt"), phase + " stopped at scenario.mjs:" + line);
+  app.exit(1);
+}
 app.whenReady().then(main).then(()=>{
   writeFileSync(join(root, phase + ".done"), "PASS " + phase, {flag:"wx"});
   app.exit(0);
-},()=>app.exit(1));
+},failed);

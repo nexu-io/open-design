@@ -5,7 +5,7 @@ export const tests = fileURLToPath(new URL("../../", import.meta.url));
 const registry = [];
 // Counts are per process, in launch order. Each remaining mode emits one PASS.
 const counts = {
-  "account-switch": { reauth: 2, recovery: 9 },
+  "account-switch": { reauth: 2, recovery: 9, resume: 2 },
   "browser-login": 6, clipboard: 3, close: 2, "download-feedback": 3, "download-resume": 6,
   electron: { default: [23, 3] }, jobs: 9, menu: 3, "native-options": 4, preferences: 3,
   "project-windows": { default: 6, slow: 6, "slow-clean": 5, continue: [7, 1], "hidden-editor": 4, "mac-editor": 9 },

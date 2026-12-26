@@ -61,7 +61,7 @@ async function volume(box, action, fn) {
   if (!["case-sensitive", "image", "full"].includes(action)) return fn(box.apps);
   const image = join(box.root, "test.dmg");
   exec("hdiutil", ["create", "-size", action === "full" ? "256m" : "3g", "-fs",
-    action === "case-sensitive" ? "APFSX" : "APFS", "-volname", "Edge", image]);
+    "APFS", ...(action === "case-sensitive" ? ["-fsargs", "-s"] : []), "-volname", "Edge", image]);
   return mounted(box, image, false, async path => {
     if (action === "case-sensitive") {
       mkdirSync(join(path, "Case"));
