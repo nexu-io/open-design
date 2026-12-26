@@ -42,9 +42,20 @@ app.whenReady().then(async () => {
   note("listening");
   const address = "127.0.0.1:" + server.address().port;
   const profile = session.fromPartition("desktop-update", { cache: false });
+  // Separate diagnostic arm: initialize Chromium's system proxy service before
+  // overriding it, and measure the selected route. No sleeps or request retries.
+  const routeProbe = trace && process.env.OD_PROXY_ROUTE_PROBE === "1";
+  if (routeProbe) {
+    await profile.resolveProxy("http://127.0.0.1/");
+    note("initialized");
+  }
   await profile.setProxy(mode === "pac" ? { mode: "pac_script", pacScript: "http://" + address + "/proxy.pac" }
     : { mode: "fixed_servers", proxyRules: address });
   note("configured");
+  if (routeProbe) {
+    const route = await profile.resolveProxy(url);
+    note("route", { fixture: route === "PROXY " + address, direct: route === "DIRECT" });
+  }
   let body = "", failure;
   const deadline = AbortSignal.timeout(8000);
   try { await readUpdate(url, deadline, async chunk => { body += Buffer.from(chunk).toString(); }); }
