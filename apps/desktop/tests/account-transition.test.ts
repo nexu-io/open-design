@@ -1018,7 +1018,7 @@ for (const first of ["worker", "save"]) it("blocks updates across account groups
   assert.equal(totals.pending, undefined);
 });
 
-it("gives a clean sibling a fresh probe after the first editor consumes the quit budget", budget, async t => {
+it("probes both siblings before locking consumes the quit budget", budget, async t => {
   const { first, second, runtime } = await pair(t);
   let clock = performance.now();
   t.mock.method(performance, "now", () => clock);
@@ -1026,7 +1026,7 @@ it("gives a clean sibling a fresh probe after the first editor consumes the quit
     win.webContents.isLoadingMainFrame = () => false;
     win.webContents.getURL = () => "";
   }
-  first.setEnabled = enabled => {
+  second.setEnabled = enabled => {
     if (!enabled) clock = runtime.getState().quit.consentDeadlineMs + 1;
   };
   let prompts = 0;
