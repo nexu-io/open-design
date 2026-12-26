@@ -70,6 +70,17 @@ if action == "automation" {
         print(Int(point.x),Int(point.y),Int(size.width),Int(size.height),separator:",")
     }
 } else {
-    guard let node = search(app, args[3], args[4]) else { exit(1) }
+    var roots = [app]
+    if args[3].hasPrefix("AXMenu"), let bar = attr(app, "AXMenuBar") {
+        roots.insert(bar as! AXUIElement, at: 0)
+    }
+    if let focus = attr(app, "AXFocusedUIElement") {
+        roots.insert(focus as! AXUIElement, at: 0)
+    }
+    var match: AXUIElement?
+    for root in roots {
+        if let node = search(root, args[3], args[4]) { match = node; break }
+    }
+    guard let node = match else { exit(1) }
     if action == "press" && AXUIElementPerformAction(node,"AXPress" as CFString) != .success { exit(1) }
 }

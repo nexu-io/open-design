@@ -36,3 +36,25 @@ test("every runnable case belongs to exactly one bounded host", () => {
   assert.deepEqual(["install", ...Object.values(groups).flat()].sort(), Object.keys(probes).sort());
   assert(Object.values(groups).every((group) => group.length <= 5));
 });
+import { compare } from "./stability.mjs";
+test("two consistent attempts are required and old failures remain visible", () => {
+  const platform = "darwin-arm64";
+  const row = {
+    id: "native.install." + platform,
+    platform,
+    commit: "f".repeat(40),
+    attempt: 1,
+    axes: { source: "fixture" },
+    status: "pass",
+    evidence: "packaged",
+    steps: [{ status: "pass", shot: "a.png", assertion: "verified" }],
+  };
+  const first = (...attempts) => compare(platform, attempts).cases.find((c) => c.id === row.id);
+  assert(!first(row).consistent);
+  assert(first(row, { ...row, attempt: 2 }).consistent);
+  assert(!first(row, { ...row, attempt: 2, evidence: "simulated" }).consistent);
+  const failure = { ...row, status: "fail", reason: "no frame" };
+  const recovered = first(failure, { ...row, attempt: 2 }, { ...row, attempt: 3 });
+  assert(recovered.flaky && recovered.consistent && recovered.status === "fail");
+  assert.throws(() => first(row, row));
+});

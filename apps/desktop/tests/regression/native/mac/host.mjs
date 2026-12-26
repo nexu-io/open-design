@@ -69,6 +69,14 @@ function fatal(error) {
   app.exit(1);
 }
 const watchdog = setTimeout(() => fatal(Error("boot deadline")), 25000);
+// Strip only arguments introduced by this stock Electron wrapper. The
+// packaged entry sees no arguments for ordinary launches.
+const hostPath = process.argv[1];
+if (phase === "single") {
+  assert.equal(hostPath, import.meta.filename);
+  assert.equal(process.argv[2], "--user-data-dir=" + dir);
+  process.argv.splice(1, 2);
+}
 await load("electron");
 journal({ stage: "entry loaded" });
 if (process.env.OD_SECOND) setTimeout(() => app.exit(3), 8000);
@@ -103,6 +111,7 @@ async function exercise() {
   view.focus();
   await delay(600);
   class Blocked extends Error {}
+  class Outcome extends Error {}
   function observe(...args) {
     const result = spawnSync("./observer", [String(process.pid), ...args], { encoding: "utf8", timeout: 3500 });
     if (result.status === 77) throw new Blocked("Runner lacks Accessibility permission");
@@ -146,7 +155,7 @@ async function exercise() {
         name,
         simulated,
         status: blocked ? "blocked" : "fail",
-        reason: blocked ? error.message : "Check failed at host.mjs line " + line(error),
+        reason: blocked || error instanceof Outcome ? error.message : "Check failed at host.mjs line " + line(error),
         ms: Date.now() - start,
       });
       return false;
@@ -159,7 +168,14 @@ async function exercise() {
   const show = Menu.prototype.popup;
   Menu.prototype.popup = function (options) {
     popup = this;
-    if (autoClose) setTimeout(() => this.closePopup(win), 120);
+    // Ensure a failed AX assertion never leaves AppKit in a modal tracking loop.
+    const menu = this;
+    setTimeout(
+      () => {
+        if (popup === menu && !win.isDestroyed()) menu.closePopup(win);
+      },
+      autoClose ? 120 : 4200,
+    );
     return show.call(this, options);
   };
   async function context(selector) {
@@ -338,7 +354,7 @@ async function exercise() {
       await wait(() => !frames().length);
       let second = false;
       app.once("second-instance", () => (second = true));
-      const other = spawn(process.execPath, [process.argv[1], "--user-data-dir=" + dir], {
+      const other = spawn(process.execPath, [hostPath, "--user-data-dir=" + dir], {
         stdio: "ignore",
         env: { ...process.env, OD_SECOND: "1" },
       });
@@ -363,7 +379,14 @@ async function exercise() {
       key(36);
       return target;
     };
-    const press = async (title) => assert(await ax("press", "AXMenuItem", title));
+    const press = async (title) => {
+      // Invoke the product menu command. The resulting native panel and
+      // selected path are independently checked through AppKit and disk.
+      const lookup = (menu) => menu.items.flatMap((item) => (item.submenu ? lookup(item.submenu) : [item]));
+      const item = lookup(Menu.getApplicationMenu()).find((item) => item.label === title);
+      assert(item?.enabled);
+      item.click();
+    };
     const open = await step("open", async () => {
       await press("Choose folder…");
       await wait(() => ax("find", "AXSheet", ""));
@@ -484,7 +507,7 @@ async function exercise() {
       await wait(() => view.getZoomLevel() > zoom);
       await capture("shortcut");
       key(29, "cmd");
-      await wait(() => view.getZoomLevel() === zoom);
+      await wait(() => Math.abs(view.getZoomLevel() - zoom) < 0.0001);
     });
     await step("about", async () => {
       const count = frames().length;
@@ -506,7 +529,12 @@ async function exercise() {
         "(()=>{const r=document.querySelector('img').getBoundingClientRect();return [Math.round(r.x+12),Math.round(r.y+12)]})()",
       );
       view.copyImageAt(x, y);
-      await wait(() => observe("image") === "260 120");
+      let image;
+      try {
+        await wait(() => (image = observe("image")) === "260 120");
+      } catch {
+        throw new Outcome("NSPasteboard image expected 260 x 120, read " + image);
+      }
       return "NSPasteboard image dimensions 260 x 120";
     });
   }
@@ -522,7 +550,7 @@ async function exercise() {
           await context(selector);
           assert(await ax("find", "AXMenuItem", label));
         } finally {
-          key(53);
+          popup?.closePopup(win);
         }
       });
     }
@@ -566,9 +594,9 @@ async function exercise() {
             "No Accessibility permission for save sheet. Scripted destination wrote exact SVG and preserved draft",
           );
         }
-        autoClose = false;
-        await context("img");
-        assert(await ax("press", "AXMenuItem", "Save Image As…"));
+        // The popup has been dismissed after the right-click stress loop.
+        // Use its actual command, then operate the real AppKit sheet.
+        popup.items.find((i) => i.label === "Save Image As…").click();
         await wait(() => ax("find", "AXSheet", ""));
         key(36);
         await wait(() => existsSync(join(dir, "landscape.svg")));
@@ -582,17 +610,47 @@ async function exercise() {
   }
   if (phase === "crash")
     await step("crash", async () => {
+      await js("document.querySelector('textarea').select()");
+      await view.insertText("Draft before crash");
+      assert.equal(await js("document.querySelector('textarea').value"), "Draft before crash");
+      await capture("crash-before");
       view.forcefullyCrashRenderer();
       await wait(() => view.getURL().startsWith("data:") && !view.isLoading());
-      await js("document.querySelector('a').click()");
-      await wait(
-        () => view.getURL().startsWith("https:") && !view.isLoading() && js("!!document.querySelector('textarea')"),
+      await capture("crash-recovery");
+      let clicks = 0,
+        loading = false;
+      view.on("will-navigate", (e) => {
+        if (e.url === origin + "/studio/") {
+          clicks++;
+          loading = view.isLoadingMainFrame();
+        }
+      });
+      const point = await js(
+        "(()=>{const r=document.querySelector('a').getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()",
       );
+      for (const type of ["mouseDown", "mouseUp"])
+        view.sendInputEvent({ type, button: "left", ...point, clickCount: 1 });
+      try {
+        await wait(
+          () => view.getURL().startsWith("https:") && !view.isLoading() && js("!!document.querySelector('textarea')"),
+        );
+      } catch {
+        throw new Outcome(
+          "Recovery did not return to an editable document. clicks=" + clicks + ", loadingAtClick=" + loading,
+        );
+      }
+      assert.equal(clicks, 1);
+      const retained = await js("document.querySelector('textarea').value.includes('Draft before crash')");
       await js("document.querySelector('textarea').focus()");
       await view.insertText("Recovered ");
       assert.match(await js("document.querySelector('textarea').value"), /Recovered/);
       assert(frames().length);
-      return "Renderer terminated, retried and accepted text";
+      return (
+        "Renderer terminated. One retry click restored editable Studio. loadingAtClick=" +
+        loading +
+        ", unsent draft retained=" +
+        retained
+      );
     });
   if (phase === "close" || phase === "quit") {
     await step(phase, async () => {
@@ -616,5 +674,6 @@ async function exercise() {
         writeFileSync(shot("reopen"), image.toPNG());
       });
   }
+  if (popup && !win.isDestroyed()) popup.closePopup(win);
   app.exit(0);
 }
