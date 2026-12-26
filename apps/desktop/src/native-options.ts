@@ -15,19 +15,19 @@ export function useChinese(): boolean {
   return language === "system" ? app.getLocale().startsWith("zh") : language === "zh";
 }
 
-let warnedDirectory: { path: string; checking: boolean } | undefined;
+let warnedDirectory: { path: string; status: ReturnType<typeof folderStatus> } | undefined;
 export function downloadPath(win: BrowserWindow, name: string): string {
   const directory = options().directory;
-  const status = directory && folderStatus(directory);
+  const status = directory ? folderStatus(directory) : "verified";
   if (!directory || status === "verified") {
     warnedDirectory = undefined;
     return join(directory || app.getPath("downloads"), name);
   }
-  if (directory !== warnedDirectory?.path || (warnedDirectory.checking && status === "unavailable")) {
-    warnedDirectory = { path: directory, checking: status === "checking" };
+  if (directory !== warnedDirectory?.path || (status !== "checking" && warnedDirectory.status !== status)) {
+    warnedDirectory = { path: directory, status };
     void dialog.showMessageBox(win, {
-      type: status === "checking" ? "info" : "warning",
-      message: (useChinese() ? storageCopy.zh : storageCopy.en)[status === "checking" ? "checking" : "unavailable"],
+      type: status === "unavailable" ? "warning" : "info",
+      message: (useChinese() ? storageCopy.zh : storageCopy.en)[status],
     }).catch(() => {});
   }
   return join(app.getPath("downloads"), name);
@@ -79,9 +79,12 @@ export function nativeOptions(win: BrowserWindow, zh: boolean, available: () => 
         try {
           const result = await dialog.showOpenDialog(win, { properties: ["openDirectory", "createDirectory"] });
           if (!result.canceled) path = result.filePaths[0];
-          if (path && !await probeFolder(path)) {
+          const status = path && await probeFolder(path);
+          if (path && status !== "verified") {
             path = undefined;
-            if (!win.isDestroyed() && available()) notice(folderError);
+            if (!win.isDestroyed() && available()) notice(status === "unchecked"
+              ? t("暂时无法检查下载目录，请稍后重试。", "Unable to check the download folder right now. Try again later.")
+              : folderError);
           }
         } catch { notice(folderError); }
         finally { selecting = false; }
