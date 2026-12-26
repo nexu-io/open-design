@@ -12,6 +12,8 @@ RequestExecutionLevel user
 Name "${DISPLAY}"
 !define ROOT "$LOCALAPPDATA\Programs\${INTERNAL}"
 
+LangString Policy ${LANG_ENGLISH} "This computer's management policy prevents Setup from running. Contact your administrator."
+LangString Policy ${LANG_SIMPCHINESE} "这台电脑的管理策略不允许安装程序运行，请联系管理员。"
 LangString LongTemp ${LANG_ENGLISH} "The temporary path is too long. Set TMP and TEMP to a shorter private folder and retry."
 LangString LongTemp ${LANG_SIMPCHINESE} "临时目录路径过长。请将 TMP 和 TEMP 设为较短的个人专用目录后重试。"
 !ifdef GENERATE
@@ -46,10 +48,14 @@ LangString Preserved ${LANG_SIMPCHINESE} "OpenDesign 已安装。原文件夹已
 LangString Conflict ${LANG_ENGLISH} "Setup found files it cannot verify. Move the OpenDesign Next Test folder under Programs to a safe location and retry."
 LangString Conflict ${LANG_SIMPCHINESE} "安装目录中有无法确认归属的文件。请将 Programs 下的 OpenDesign Next Test 文件夹移至安全位置后重试。"
 
+LangString SourceBusy ${LANG_ENGLISH} "The installer file is in use. Wait for scanning to finish and retry."
+LangString SourceBusy ${LANG_SIMPCHINESE} "安装文件正被占用，请等扫描结束后重试。"
+LangString LongTarget ${LANG_ENGLISH} "The installation path is too long. Use a Windows profile with a shorter path and retry."
+LangString LongTarget ${LANG_SIMPCHINESE} "安装目标路径过长。请使用个人目录路径较短的 Windows 账户重试。"
 LangString Restored ${LANG_ENGLISH} "The upgrade was interrupted. The previous version was restored. Retry setup to upgrade."
 LangString Restored ${LANG_SIMPCHINESE} "升级中断，已恢复之前的版本。请重新运行安装程序进行升级。"
-LangString MissingFolder ${LANG_ENGLISH} "Installed. A Desktop or Start menu folder was unavailable. Open the app from its installation folder."
-LangString MissingFolder ${LANG_SIMPCHINESE} "已安装。桌面或开始菜单目录不可用，部分快捷方式未创建。可从安装目录打开程序。"
+LangString MissingFolder ${LANG_ENGLISH} "Installed. Some shortcut folders were unavailable."
+LangString MissingFolder ${LANG_SIMPCHINESE} "已安装。部分快捷方式因目录不可用而跳过。"
 Var Completion
 CompletedText "$Completion"
 Var Failure
@@ -65,17 +71,34 @@ Page instfiles
   StrLen $0 $0
   IntCmp $0 260 tooLong tempOK tooLong
 tooLong:
-  SetErrorLevel 206
+  StrCpy $0 206
+  StrCpy $5 "$(LongTemp)"
+  StrCpy $4 "temporary-directory"
+  Goto bootstrapFailed
+tempOK:
+  ; Inspect the inherited policy before setting the usual process default.
+  ; This probe runs before extracting the payload or any setup scripts.
+  nsExec::ExecToStack `"$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "$$ErrorActionPreference = 'Stop'; if ($$ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') { exit 1260 }; $$env:PSModulePath = $$PSHOME + '\Modules'; $$p = (Get-ExecutionPolicy -List).ExecutionPolicy; if ($$p -contains 'AllSigned' -or $$p -contains 'Restricted') { exit 1260 }; exit 0"`
+  Pop $0
+  Pop $1
+  StrCmp $0 0 extract
+policyBlocked:
+  StrCpy $0 1260
+  StrCpy $5 "$(Policy)"
+  StrCpy $4 "policy"
+bootstrapFailed:
+  SetErrorLevel $0
+  ClearErrors
   GetTempFileName $2 "$LOCALAPPDATA"
   IfErrors notify
   FileOpen $3 "$2" w
-  FileWriteUTF16LE /BOM $3 "Setup stage temporary-directory failed Win32=206. $(LongTemp)"
+  FileWriteUTF16LE /BOM $3 "Setup stage $4 failed Win32=$0. $5"
   FileClose $3
   Rename "$2" "$2.OpenDesign-Setup.log"
 notify:
-  MessageBox MB_ICONSTOP "$(LongTemp)" /SD IDOK
+  MessageBox MB_ICONSTOP "$5" /SD IDOK
   Quit
-tempOK:
+extract:
   InitPluginsDir
   SetOutPath "$PLUGINSDIR"
   File "identity.json"
@@ -86,6 +109,8 @@ tempOK:
   nsExec::ExecToStack '"$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "$PLUGINSDIR\setup-files.ps1" ${action} "$EXEPATH"'
   Pop $0
   Pop $1
+  StrCmp $0 error policyBlocked
+  StrCmp $0 1260 policyBlocked
   !ifndef GENERATE
     StrCpy $Completion "$(^Completed)"
     StrCmp $1 "MissingShortcutFolder" 0 +2
@@ -125,6 +150,12 @@ failed:
     StrCmp $0 15 0 +3
     SetErrorLevel 15
     StrCpy $Failure "$(Conflict)"
+    StrCmp $0 32 0 +3
+    SetErrorLevel 32
+    StrCpy $Failure "$(SourceBusy)"
+    StrCmp $0 206 0 +3
+    SetErrorLevel 206
+    StrCpy $Failure "$(LongTarget)"
     StrCmp $0 17 0 +2
     StrCpy $Failure "$(Restored)"
     StrCmp $0 12 0 +2

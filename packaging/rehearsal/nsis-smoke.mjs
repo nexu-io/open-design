@@ -248,6 +248,52 @@ removeFixture(newer);
 // Exercise both the embedded PowerShell bootstrap and shortcut staging.
 const unicodeTemp = mkdtempSync(join(runnerTemp, '用户 临时-日本語🚀-'));
 const unicodeStage = makeFixture('1.0.0-beta.16');
+// Process-only policies exercise the actual bootstrap without editing Windows settings.
+process.env.FIXTURE = unicodeStage;
+runFixture('pwsh', ['-NoProfile', '-Command', `
+  $ErrorActionPreference = 'Stop'
+  $stage = $env:FIXTURE
+  . ./packaging/rehearsal/registration.ps1
+  . ./packaging/rehearsal/transaction.ps1
+  $setup = Join-Path $stage 'OpenDesign-Setup.exe'
+  foreach ($policy in 'AllSigned','Restricted') {
+    $env:PSExecutionPolicyPreference = $policy
+    $p = Start-Process $setup -ArgumentList '/S' -NoNewWindow -PassThru -Wait
+    if ($p.ExitCode -ne 1260 -or (Test-Path $root) -or (Test-Path $journal) -or (Test-Path $key)) {
+        throw "Policy preflight $policy exit $($p.ExitCode)"
+    }
+  }
+`]);
+runFixture('pwsh', ['-NoProfile', '-Command', `
+  $ErrorActionPreference = 'Stop'
+  $stage = $env:FIXTURE
+  . ./packaging/rehearsal/registration.ps1
+  . ./packaging/rehearsal/transaction.ps1
+  $setup = Join-Path $stage 'OpenDesign-Setup.exe'
+  $handle = [IO.File]::Open($setup, 'Open', 'Read', 'None')
+  try {
+    $env:TEMP = $env:TMP = (New-Item -ItemType Directory (Join-Path $stage 'scanner')).FullName
+    $p = Start-Process powershell.exe -WorkingDirectory $stage -PassThru -Wait -ArgumentList '-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File setup-files.ps1 install OpenDesign-Setup.exe'
+    $logs = @(Get-ChildItem $env:TEMP -Filter 'OpenDesign-Setup-*.log')
+    if ($p.ExitCode -ne 32 -or $logs.Count -ne 2 -or (Test-Path $root) -or (Test-Path $journal) -or (Test-Path $key) -or
+        !(($logs | Get-Content) -match 'Win32=32 retries=40[.] The installer file is in use')) { throw "Source lock exit $($p.ExitCode)" }
+  } finally { $handle.Dispose() }
+`]);
+// Feed an overlong payload target to the same script without changing machine policy.
+const metadataPath = join(unicodeStage, 'identity.json');
+const metadataBytes = readFileSync(metadataPath);
+try {
+  const metadata = JSON.parse(metadataBytes);
+  metadata.files.push('nested/'.repeat(40) + 'file');
+  writeFileSync(metadataPath, JSON.stringify(metadata));
+  const target = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned',
+    '-File', join(unicodeStage, 'setup-files.ps1'), 'install', join(unicodeStage, setup)], { encoding: 'utf8', timeout: 15000 });
+  assert.equal(target.status, 206, target.stderr);
+  assert.match(target.stderr, /stage target-path .*installation path is too long/);
+  assert.ok(!existsSync(root));
+} finally {
+  writeFileSync(metadataPath, metadataBytes);
+}
 const originalTemp = process.env.TEMP;
 const originalTmp = process.env.TMP;
 try {

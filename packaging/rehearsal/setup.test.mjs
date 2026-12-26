@@ -250,7 +250,7 @@ test('Setup reports failure in the install section and exits without a Completed
 
 test('silent setup uses the same path-free guidance as interactive setup', () => {
   const script = readFileSync(new URL('setup-files.ps1', import.meta.url), 'utf8');
-  for (const id of ['Failed', 'LongTemp', 'Busy', 'RemoveFailed', 'Running', 'NewerInstalled', 'Conflict', 'Restored']) {
+  for (const id of ['Failed', 'LongTemp', 'LongTarget', 'SourceBusy', 'Busy', 'RemoveFailed', 'Running', 'NewerInstalled', 'Conflict', 'Restored']) {
     const line = nsis.split('\n').find(row => row.startsWith('LangString ' + id + ' ${LANG_ENGLISH}'));
     const hint = line.split('"')[1];
     assert.doesNotMatch(hint, /[$\\]/);

@@ -16,7 +16,7 @@ function Get-SetupErrorCode($exception) {
     if (($cause.HResult -band 0xffff0000) -eq 0x80070000) { return $cause.HResult -band 0xffff }
     return 0
 }
-function Test-RetryableRemoval($exception) {
+function Test-RetryableIO($exception) {
     # ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION, ERROR_USER_MAPPED_FILE
     $code = Get-SetupErrorCode $exception
     # DELETE can also report access denied while an image is still mapped.
@@ -232,13 +232,13 @@ function Install-Beta($state) {
     }
 }
 
-# Share one ten-second retry budget across the uninstall. Reopen and reverify on
+# Share one ten-second retry budget across setup or removal. Reopen and reverify on
 # every attempt. Never retry ownership or reparse failures.
-function Invoke-RemovalIO([scriptblock]$operation) {
+function Invoke-SetupIO([scriptblock]$operation) {
     while ($true) {
         try { return & $operation }
         catch {
-            if (!(Test-RetryableRemoval $_.Exception) -or $script:lockRetries -ge 40) { throw }
+            if (!(Test-RetryableIO $_.Exception) -or $script:lockRetries -ge 40) { throw }
             if (!$script:lockRetries) { Write-SetupFailure $_ 'Windows is using a file. Retrying automatically.' }
             $script:lockRetries++
             [Threading.Thread]::Sleep(250)
@@ -248,7 +248,7 @@ function Invoke-RemovalIO([scriptblock]$operation) {
 
 function Remove-VerifiedFile($path, $expected, $parent = $root) {
     Set-Phase 'verified-delete'
-    Invoke-RemovalIO { [SetupDirectory]::RemoveVerified($parent, $path, $expected) }
+    Invoke-SetupIO { [SetupDirectory]::RemoveVerified($parent, $path, $expected) }
 }
 
 # A newer installer may resume this removal. Walk the previous receipt, never
@@ -257,11 +257,11 @@ function Remove-Payload($state) {
     Set-Phase 'removal-inventory'
     if ($state.digest -ine (Get-ItemPropertyValue -LiteralPath $key -Name Inventory) -or
         ([IO.File]::GetAttributes($receipt) -band [IO.FileAttributes]::ReparsePoint) -or
-        $state.uninstaller -ine (Invoke-RemovalIO { Get-Digest $uninstall })) {
+        $state.uninstaller -ine (Invoke-SetupIO { Get-Digest $uninstall })) {
         throw 'Changed removal inventory'
     }
     # Parse exactly the inventory bytes we authenticated, even during a rename.
-    $inputFile = Invoke-RemovalIO { [IO.File]::OpenRead($receipt) }
+    $inputFile = Invoke-SetupIO { [IO.File]::OpenRead($receipt) }
     try {
         if ((Get-FileHash -InputStream $inputFile -Algorithm SHA256).Hash -ine $state.digest) {
             throw 'Changed removal inventory'
@@ -287,7 +287,7 @@ function Remove-Payload($state) {
         if (Test-Path -LiteralPath $path) {
             if ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked file' }
             Set-Phase 'exclusive-open'
-            Invoke-RemovalIO { [IO.File]::Open($path, 'Open', 'Read', 'None').Dispose() }
+            Invoke-SetupIO { [IO.File]::Open($path, 'Open', 'Read', 'None').Dispose() }
             if ($path -ine $uninstall -and $path -ine $receipt) { @{ path = $path; digest = $entry.Value } }
         }
     }
@@ -332,8 +332,8 @@ function Uninstall-Beta {
     Confirm-Directory $root
     Complete-Removal @{
         directory = Get-DirectoryId $root; version = $identity.version
-        digest = Invoke-RemovalIO { Get-Digest $receipt }
-        uninstaller = Invoke-RemovalIO { Get-Digest $Source }
+        digest = Invoke-SetupIO { Get-Digest $receipt }
+        uninstaller = Invoke-SetupIO { Get-Digest $Source }
         changed = $false
     }
 }
@@ -342,6 +342,20 @@ $mutex = [Threading.Mutex]::new($false, "Local\$id.Setup")
 try {
     try { $held = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $held = $true }
     if (!$held) { throw 'Setup in progress' }
+    if ($Action -eq 'install') {
+        Set-Phase 'target-path'
+        # The incoming directory is longer than the final program directory.
+        $incoming = Get-Incoming @{ id = '0' * 32 }
+        foreach ($relative in $entries) {
+            if ($incoming.Length + 1 + $relative.Length -ge 260) { throw [IO.PathTooLongException]::new() }
+        }
+        foreach ($link in $links) {
+            if ($link.Length -ge 260) { throw [IO.PathTooLongException]::new() }
+        }
+        Set-Phase 'source-open'
+        # Hold a shared read handle through verification, extraction and recovery.
+        $sourceHandle = Invoke-SetupIO { [IO.File]::OpenRead($Source) }
+    }
     [void][IO.Directory]::CreateDirectory($programs)
     Confirm-Directory $programs
     Invoke-Setup $Action
@@ -350,12 +364,20 @@ try {
 } catch {
     $failure = $_
     if ($Action -eq 'uninstall') {
-        if (Test-RetryableRemoval $failure.Exception) {
+        if (Test-RetryableIO $failure.Exception) {
             Write-SetupFailure $failure 'Windows could not remove some files. Close OpenDesign, wait a few seconds and try again.'
             exit 16
         }
         Write-SetupFailure $failure 'OpenDesign could not be uninstalled. Quit OpenDesign and retry.'
         exit 1
+    }
+    if ($phase -eq 'source-open' -and (Test-RetryableIO $failure.Exception)) {
+        Write-SetupFailure $failure 'The installer file is in use. Wait for scanning to finish and retry.'
+        exit 32
+    }
+    if ($failure.Exception.GetBaseException() -is [IO.PathTooLongException]) {
+        Write-SetupFailure $failure 'The installation path is too long. Use a Windows profile with a shorter path and retry.'
+        exit 206
     }
     if ($script:restored) {
         Write-SetupFailure $failure 'The upgrade was interrupted. The previous version was restored. Retry setup to upgrade.'
@@ -379,6 +401,7 @@ try {
     Write-SetupFailure $failure
     exit 1
 } finally {
+    if ($sourceHandle) { $sourceHandle.Dispose() }
     if ($held) { $mutex.ReleaseMutex() }
     $mutex.Dispose()
 }

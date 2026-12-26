@@ -189,7 +189,7 @@ test('uninstall preserves a shortcut swapped after the ownership check', { skip:
     $ErrorActionPreference = 'Stop'
     function Set-Phase($phase) { $script:phase = $phase }
     ${setup.slice(setup.indexOf('function Get-SetupErrorCode'), setup.indexOf('trap {'))}
-    ${setup.slice(setup.indexOf('function Invoke-RemovalIO'), setup.indexOf('function Remove-Payload'))}
+    ${setup.slice(setup.indexOf('function Invoke-SetupIO'), setup.indexOf('function Remove-Payload'))}
     $values = @{}
     $links = @(Join-Path $PSScriptRoot 'OpenDesign.lnk')
     $key = $runKey = Join-Path $PSScriptRoot 'missing'
