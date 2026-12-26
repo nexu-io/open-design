@@ -1,11 +1,10 @@
 import { expected } from "./expected.mjs";
-import { checkIdentity, checkProfile } from "./checks.mjs";
+import { checkIdentity, checkProfile, checkDigest } from "./checks.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
 
 const { values } = parseArgs({ options: Object.fromEntries(
@@ -124,8 +123,7 @@ function journey() {
   if (!step("mount", () => {
     const expected = values.sha256 ?? process.env.OD_MAC_SHA256;
     if (expected !== undefined) {
-      assert.match(expected, /^[0-9a-f]{64}$/i);
-      assert.equal(createHash("sha256").update(readFileSync(dmg)).digest("hex"), expected.toLowerCase());
+      checkDigest(readFileSync(dmg), expected);
     }
     exec("hdiutil", "attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount, realpathSync(dmg));
     mounted = true;
@@ -141,7 +139,9 @@ function journey() {
     checkIdentity(id);
     assert(exec("lipo", "-archs", join(contents, "MacOS/OpenDesign")).split(" ").includes(process.arch === "x64" ? "x86_64" : "arm64"));
     exec("codesign", "--verify", "--deep", "--strict", bundle);
-    const info = execFileSync("sh", ["-c", 'codesign -dv "$1" 2>&1', "verify", bundle], { encoding: "utf8", timeout: 15000 });
+    const display = spawnSync("codesign", ["-dv", bundle], { encoding: "utf8", timeout: 15000 });
+    assert.equal(display.status, 0);
+    const info = display.stderr;
     signed = !info.includes("Signature=adhoc");
     if (signed) {
       exec("codesign", "--verify", "--strict", "--deep", "-R", '=anchor apple generic and identifier "io.open-design.desktop.next.test" and certificate leaf[subject.OU] = "236R69AWW2"', bundle);
@@ -189,17 +189,20 @@ function interactive(phase) {
   });
   const log = join(root, phase + ".jsonl");
   const entries = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map(line => JSON.parse(line)) : [];
-  let current = phase, start = Date.now();
+  const started = entries.findLast(row => row.start);
+  const current = started?.name ?? phase;
+  const start = started?.start ?? Date.now();
+  const failed = result.status !== 0 || !entries.some(row => row.name === current && row.status === "pass");
   for (const row of entries) {
-    if (row.start) { current = row.name; start = row.start; }
-    if (row.status === "pass") record(row.name, "pass", undefined, row.ms, "electron");
+    if (row.status === "pass" && !(failed && row.name === current)) {
+      record(row.name, "pass", undefined, row.ms, "electron");
+    }
   }
-  if (result.status !== 0 || !rows.has(phase)) {
+  if (failed) {
     const { line, kind, point } = entries.at(-1) ?? {};
     const detail = kind ? " " + kind + " " + point : "";
     const reason = "Fixture failed at " + current + detail + (line ? " editor.mjs line " + line : " (exit " + (result.signal ?? result.status) + ")");
-    if (!rows.has(current)) record(current, "fail", reason, Date.now() - start, "electron");
-    else { console.log(reason); process.exitCode = 1; }
+    record(current, "fail", reason, Date.now() - start, "electron");
     return false;
   }
   return true;

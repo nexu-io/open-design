@@ -1,7 +1,8 @@
+import { expected } from "./expected.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { checkIdentity, checkProfile, checkProjects } from "./checks.mjs";
+import { checkIdentity, checkProfile, checkProjects, checkDigest } from "./checks.mjs";
 
 // Mutate only in-memory copies of the actual built modules. No working-tree edits.
 async function product(file, from, replacement) {
@@ -33,10 +34,16 @@ test("reject a new guest or a foreign active session on restart", () => {
   assert.throws(() => checkProfile({ ...data, active: "other" }, guest));
 });
 
-import { expected } from "./expected.mjs";
 test("the Mac manifest has independent IDs even when both architectures are aggregated", () => {
   const ids = new Set(["darwin-arm64", "darwin-x64"].flatMap(expected).map(row => row.id));
   assert.equal(ids.size, 38);
   assert(ids.has("mac.upgrade.darwin-x64"));
   assert(ids.has("mac.image.darwin-arm64"));
+});
+
+test("reject a substituted image before mounting it", () => {
+  const digest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+  checkDigest(Buffer.from("abc"), digest);
+  assert.throws(() => checkDigest(Buffer.from("abd"), digest));
+  assert.throws(() => checkDigest(Buffer.from("abc"), digest.slice(1)));
 });
