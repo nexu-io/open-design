@@ -62,11 +62,30 @@ export async function revision(win: BrowserWindow, includeDraft = false): Promis
 
 type Decision = "cancel" | "allow" | "discard";
 
-export function confirmLeave(
-  win: BrowserWindow, deadline: number = now() + 5000, signal?: AbortSignal,
-  mode: "probe" | "lock" | "update" = "probe",
-): Promise<Decision> {
+export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000, signal?: AbortSignal, mode: "probe" | "lock" | "update" = "probe"): Promise<Decision> {
   const updating = mode === "update";
+  return probeLeave(win, deadline, signal, updating).then(result => {
+    const decision = result === "ask" ? askDiscard(win) : result;
+    if (mode === "lock" && decision !== "cancel") lockEditor(win);
+    return decision;
+  });
+}
+
+function askDiscard(win: BrowserWindow): Decision {
+  if (win.isDestroyed()) return "cancel";
+  const zh = useChinese();
+  let choice: number;
+  try {
+    choice = dialog.showMessageBoxSync(win, {
+      type: "none", defaultId: 0, cancelId: 0,
+      message: zh ? "可能还有未发送的内容或未保存的更改，离开后会丢失。仍要离开吗？" : "Leaving will discard any unsent text or unsaved changes. Leave anyway?",
+      buttons: zh ? ["取消", "放弃更改并离开"] : ["Cancel", "Discard and leave"],
+    });
+  } catch { return "cancel"; }
+  return choice === 1 ? "discard" : "cancel";
+}
+
+function probeLeave(win: BrowserWindow, deadline: number, signal?: AbortSignal, updating = false): Promise<Decision | "ask"> {
   const view = win.webContents;
   return new Promise(resolve => {
     let settled = false;
@@ -76,7 +95,7 @@ export function confirmLeave(
     function navigation(event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>): void {
       if (event.url !== probe && !isCloseProbe(view, event.url)) cancel();
     }
-    function finish(decision: "cancel" | "allow" | "discard"): void {
+    function finish(decision: Decision | "ask"): void {
       if (settled) return;
       const started = now();
       if (decision === "allow" && started >= deadline) return confirmClose();
@@ -87,7 +106,6 @@ export function confirmLeave(
       view.off("render-process-gone", confirmClose);
       win.off("closed", cancel);
       signal?.removeEventListener("abort", cancel);
-      if (mode === "lock" && decision !== "cancel") lockEditor(win);
       resolve(decision);
     }
     win.once("closed", cancel);
@@ -100,17 +118,7 @@ export function confirmLeave(
       if (settled || win.isDestroyed()) return;
       clearTimeout(timer);
       view.off("render-process-gone", confirmClose);
-      if (updating) return cancel();
-      const zh = useChinese();
-      let choice: number;
-      try {
-        choice = dialog.showMessageBoxSync(win, {
-          type: "none", defaultId: 0, cancelId: 0,
-          message: zh ? "可能还有未发送的内容或未保存的更改，离开后会丢失。仍要离开吗？" : "Leaving will discard any unsent text or unsaved changes. Leave anyway?",
-          buttons: zh ? ["取消", "放弃更改并离开"] : ["Cancel", "Discard and leave"],
-        });
-      } catch { return cancel(); }
-      finish(choice === 1 ? "discard" : "cancel");
+      finish(updating ? "cancel" : "ask");
     }
     async function decide(): Promise<void> {
       const previous = probing.get(view);
@@ -197,14 +205,20 @@ export function guardClose(
     const { attempt, consentDeadlineMs } = runtime.getState().quit;
     pending = true;
     async function consent(): Promise<Decision> {
+      // Probe concurrently under the kernel deadline, then ask in window order.
+      const deadline = consentDeadlineMs ?? now();
+      const answers = await Promise.all(editors.map(async editor => {
+        const answer = await probeLeave(editor, deadline);
+        if (answer === "allow" && !editor.isDestroyed()) lockEditor(editor);
+        return answer;
+      }));
       let result: Decision = "allow";
-      for (const editor of editors) {
+      for (const [index, editor] of editors.entries()) {
         if (editor.isDestroyed() || runtime.getState().quit.attempt !== attempt) return "cancel";
-        // Earlier probes can consume the entire attempt. A sibling still needs
-        // its own probe budget. The kernel deadline is checked again below.
-        const decision = await confirmLeave(editor, editor === editors[0] ? consentDeadlineMs ?? now() : undefined, undefined, "lock");
+        const decision = answers[index] === "ask" ? askDiscard(editor) : answers[index];
         if (decision === "cancel" || editor.isDestroyed()) return "cancel";
         if (decision === "discard") result = decision;
+        if (decision === "discard") lockEditor(editor);
       }
       return result;
     }
@@ -273,7 +287,7 @@ export function cancelLeave(win: BrowserWindow): void {
 // loading begins a new executeJavaScript call may wait for the next document.
 export async function navigateEditor(
   win: BrowserWindow, valid: () => boolean, start: () => void | Promise<void>,
-  signal?: AbortSignal, approved?: "allow" | "discard",
+  signal?: AbortSignal, approved?: "allow" | "discard", destination: string = win.webContents.getURL(),
 ): Promise<boolean> {
   const view = win.webContents;
   if (moving.has(win) || signal?.aborted || win.isDestroyed()) return false;
@@ -285,6 +299,15 @@ export async function navigateEditor(
   const until = AbortSignal.any([controller.signal, AbortSignal.timeout(15000), ...(signal ? [signal] : [])]);
   let started = false, watching = false;
   const allow = (event: Electron.Event) => event.preventDefault();
+  let requested = false;
+  function navigation(event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>) {
+    if (!event.isMainFrame || event.isSameDocument) return;
+    if (requested || event.url !== destination) {
+      view.off("will-prevent-unload", allow);
+      stopped();
+    }
+    requested = true;
+  }
   const done = () => settled.resolve(true);
   const stopped = () => settled.resolve(false);
   const inPage = (_: Electron.Event, _url: string, main: boolean) => { if (main) done(); };
@@ -321,6 +344,7 @@ export async function navigateEditor(
     }
     if (until.aborted || win.isDestroyed() || view.getURL() !== from || !valid()) return false;
     if (decision === "discard") view.once("will-prevent-unload", allow);
+    view.on("did-start-navigation", navigation);
     view.once("did-stop-loading", stopped);
     view.once("render-process-gone", stopped);
     view.on("did-fail-load", failed);
@@ -336,6 +360,7 @@ export async function navigateEditor(
     until.removeEventListener("abort", abort);
     win.off("closed", cancel);
     view.off("will-prevent-unload", allow);
+    view.off("did-start-navigation", navigation);
     view.off("did-stop-loading", stopped);
     view.off("render-process-gone", stopped);
     view.off("did-fail-load", failed);

@@ -24,6 +24,7 @@ const hooks = registerHooks({
   },
 });
 const { app, net, dialog, utilityProcess, shell, powerSaveBlocker } = await import(native);
+const { allDownloads } = await import("../dist/window-downloads.js");
 const { attachDownloads } = await import("../dist/downloads.js");
 const { confirmDownloads } = await import("../dist/quit.js");
 hooks.deregister();
@@ -53,7 +54,8 @@ function setup(t: TestContext) {
   powerSaveBlocker.start = (type: string) => { calls.push(type); return 0; };
   powerSaveBlocker.stop = (id: number) => calls.push("stop " + id);
   dialog.showErrorBox = () => calls.push("error");
-  const downloads = attachDownloads(win as unknown as Electron.BrowserWindow, ["https://assets.open-design.ai"]);
+  const runtime = {};
+  const downloads = attachDownloads(win as unknown as Electron.BrowserWindow, ["https://assets.open-design.ai"], runtime);
   t.after(() => downloads.disposeFeedback());
   function begin(total = 100, received = 0, url = "blob:https://open-design.ai/id", origin = "https://open-design.ai") {
     const item = Object.assign(new EventEmitter(), {
@@ -66,7 +68,7 @@ function setup(t: TestContext) {
     view.session.emit("will-download", { preventDefault() { item.prevented = true; } }, item, view);
     return item;
   }
-  return { win, downloads, path, begin, bars, calls, modes, revealed: reveal.promise };
+  return { runtime, win, downloads, path, begin, bars, calls, modes, revealed: reveal.promise };
 }
 
 it("combines bytes, keeps one blocker, handles unknown size, interruption, resume and cancellation", t => {
@@ -593,7 +595,8 @@ for (const retry of [true, false]) it((retry ? "retries" : "cancels") +
     " a full export while late cleanup preserves a nested retry and removes only empty directories", async t => {
   const { default: fs } = await import("node:fs/promises");
   const { syncBuiltinESMExports } = await import("node:module");
-  const { begin, downloads, path } = setup(t);
+  const { begin, downloads, path, runtime } = setup(t);
+  const replacement = allDownloads(new Map(), runtime);
   const release = Promise.withResolvers<void>();
   const removed = Promise.withResolvers<void>();
   const original = fs.rm;
@@ -649,6 +652,7 @@ for (const retry of [true, false]) it((retry ? "retries" : "cancels") +
     assert.equal(prompts, 1);
     assert.equal(downloads.saveCount, 0);
     assert.ok(stalled && existsSync(parts[0]));
+    assert.ok(replacement.pending, "the 250ms queue deadline must not release update admission");
     assert.equal(new Set(parts).size, retry ? 3 : 2);
     // The Chinese prompt must not set the retry flag on either fresh save.
     const normal = join(app.getPath("downloads"), "export.txt");
@@ -660,6 +664,8 @@ for (const retry of [true, false]) it((retry ? "retries" : "cancels") +
     release.resolve();
     if (stalled) await removed.promise;
   }
+  await replacement.pending;
+  assert.equal(replacement.pending, undefined);
   assert.equal(existsSync(parts[0]), false);
   const directory = dirname(parts[0]);
   if (retry) {

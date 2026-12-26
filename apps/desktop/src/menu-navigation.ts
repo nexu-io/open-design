@@ -53,7 +53,7 @@ export function attachMenuNavigation(win: BrowserWindow, zh: boolean, ready: () 
         if (action === "reload") clearStudioRecovery(view);
         return view.loadURL(destination);
       }
-    });
+    }, undefined, undefined, destination);
   }
 
   function navigate(action: Destination): void {
