@@ -11,6 +11,9 @@ test('all phase calls have a replay and shards form a partition', () => {
   const count = readdirSync(packaging).filter(f => f.endsWith('.ps1')).reduce((n,file) =>
     n + (readFileSync(join(packaging,file),'utf8').match(/^\s*Set-Phase\s+/gm)?.length ?? 0), 0);
   assert.equal(phases().length, count);
+  for (const {phase,action} of phases()) {
+    if (['target-path','source-open'].includes(phase)) assert.equal(action,'install');
+  }
   assert.equal(rows.filter(r => r.axes.phase).length, count);
   assert.deepEqual(plan('release-5', 8, false), rows);
   assert.ok(rows.length > plan('20261226', 8, false).length);

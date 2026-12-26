@@ -28,6 +28,9 @@ export function phases() {
     const source = readFileSync(join(packaging, file), 'utf8');
     let fn = '';
     for (const line of source.split(/\r?\n/)) {
+      // Top-level setup follows Uninstall-Beta. Do not attribute the install
+      // preflight below its closing brace to that function.
+      if (/^}/.test(line)) fn = '';
       fn = line.match(/^function\s+([\w-]+)/i)?.[1] ?? fn;
       const phase = line.match(/^\s*Set-Phase\s+['"]([\w-]+)['"]/i)?.[1];
       if (!phase) continue;
