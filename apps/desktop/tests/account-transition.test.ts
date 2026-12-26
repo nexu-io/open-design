@@ -203,6 +203,8 @@ it("does not apply quit consent to a replacement download with the same count", 
   await f.attempt("A");
   let cancelled = 0;
   const first = f.download(() => cancelled++);
+  const notices = [];
+  dialog.showMessageBox = async (_, options) => { notices.push(options.message); return { response: 0 }; };
   dialog.showMessageBoxSync = (_, options) => {
     if (options.message.includes("download")) {
       first.emit("done", {}, "cancelled");
@@ -215,6 +217,8 @@ it("does not apply quit consent to a replacement download with the same count", 
   await tick();
   assert.equal(f.runtime.getState().quit.phase, "Idle");
   assert.equal(cancelled, 0);
+  assert.equal(notices.length, 1);
+  assert.match(notices[0], /cancelled/i);
 });
 
 for (const fail of [true, false]) it("pending save after account " + (fail ? "failure" : "success"), budget, async t => {

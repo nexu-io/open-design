@@ -5,7 +5,7 @@ import { canRestartForUpdate } from "@open-design/desktop-core";
 import { connectingAgent } from "./agent-connect.js";
 import { cancelUpdateRestart, prepareRestart, quitBudgetMs, registerEditor, updateLocked, type QuitForUpdate } from "./update-restart.js";
 import { drainUpdates, reportInstallFailure } from "./updater.js";
-import { guardClose, confirmLeave, lockForLeave, cancelLeave, lockEditor, unlockEditor } from "./close.js";
+import { guardClose, confirmLeave, lockForLeave, cancelLeave, lockEditor, unlockEditor, notifyLeaveCancelled } from "./close.js";
 import { completeStage, flushDeadline, flushStore } from "./shutdown.js";
 import { app, dialog, powerMonitor, type BrowserWindow, type UtilityProcess } from "electron";
 import { drainAgentChanges, hasAgentChanges, stopAgentCleanup, fireAndLog } from "@open-design/desktop-adapters";
@@ -179,8 +179,16 @@ export function attachQuit(
         await dialog.showMessageBox(win, { message: (zh ? projectText.zh : projectText.en).saveFailed });
         return;
       }
-      if (!await permission.snapshot.valid(true, true) || getState().quit.phase !== "Idle") return;
-      if (!confirmDownloads(win, own, false, true) || !permission.snapshot.current() || getState().quit.phase !== "Idle") return;
+      if (!await permission.snapshot.valid(true, true) || getState().quit.phase !== "Idle") {
+        if (permission.decision === "discard") notifyLeaveCancelled(win);
+        return;
+      }
+      const revision = own.admissions;
+      if (!confirmDownloads(win, own, false, true)) {
+        if (own.admissions !== revision) notifyLeaveCancelled(win);
+        return;
+      }
+      if (!permission.snapshot.current() || getState().quit.phase !== "Idle") return notifyLeaveCancelled(win);
       own.closing = true;
       retainTransfers(runtime, own);
       for (const child of own.children) fireAndLog(stopChild(child, 1500), "download_stop");
