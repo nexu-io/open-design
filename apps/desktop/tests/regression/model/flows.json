@@ -1,0 +1,13 @@
+{
+  "login": "登录",
+  "project": "项目",
+  "generate": "生成",
+  "download": "下载",
+  "update": "更新",
+  "account": "账号",
+  "quit": "退出",
+  "recover": "恢复",
+  "install": "安装",
+  "uninstall": "卸载",
+  "native": "原生功能"
+}

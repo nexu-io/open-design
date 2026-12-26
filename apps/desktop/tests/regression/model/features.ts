@@ -1,67 +1,71 @@
-// Feature IDs may be supplied by a reviewed manifest or as axes.feature.
-// Existing test entry points aid discovery; their presence never proves execution.
-export const features: Record<string, [string, string?]> = {
-  browser: ["系统浏览器登录与回调", "browser-login-smoke"],
-  session: ["重启保持登录", "login-smoke"],
-  expiry: ["过期提示与同账号重登", "studio-expiry-smoke"],
-  switch: ["换账号、窗口隔离", "account-switch-smoke"],
-  logout: ["退出登录与清理", "account-transition.test"],
-  agent: ["本地 Agent 连接与授权", "local-agents-smoke"],
-  intent: ["Agent 唤起与意图确认", "agent-intent-smoke"],
-  payment: ["支付窗口与返回", "payment-smoke"],
-  launch: ["首次打开 Studio 与页脚", "studio-footer-smoke"],
-  links: ["链接唤起与重复启动", "activation.test"],
-  external: ["外部链接打开", "external-link.test"],
-  new: ["新建项目、新窗口", "menu-smoke"],
-  windows: ["多项目窗口分配与聚焦", "project-windows-smoke"],
-  resume: ["继续上次项目", "recent-project.test"],
-  draft: ["未发送文字保留与恢复", "draft-restart"],
-  generate: ["生成提交一次、进度与结果", "jobs-smoke"],
-  notify: ["任务通知开关、暂停与超时", "jobs-smoke"],
-  return: ["点击通知回到原窗口", "job-return.test"],
-  download: ["下载与文件内容", "download-smoke"],
-  resumeDownload: ["下载中断与续传", "download-resume-smoke"],
-  folder: ["下载目录选择、重置与异常回退", "native-options-smoke"],
-  feedback: ["下载完成通知与失败反馈", "download-feedback-smoke"],
-  drag: ["文件拖放"],
-  clipboard: ["剪贴板", "clipboard-smoke"],
-  context: ["右键菜单", "context-menu-smoke"],
-  menu: ["编辑、快捷键、缩放与全屏", "menu.test"],
-  navigate: ["前进、后退、刷新与设置", "menu-smoke"],
-  chrome: ["标题栏与窗口控制", "window-chrome.test"],
-  bounds: ["窗口位置、跨屏与全屏恢复", "window-state-smoke"],
-  theme: ["浅深色主题跟随", "window-theme-smoke"],
-  language: ["桌面语言与重启生效", "native-options-smoke"],
-  startup: ["开机启动", "login-item.test"],
-  acceleration: ["硬件加速与重启", "preferences-smoke"],
-  crash: ["崩溃与稳定性报告授权、关闭", "report-policy.test"],
-  offline: ["离线、代理错误与联网重试", "studio-recovery-smoke"],
-  health: ["页面无响应与崩溃恢复", "health-smoke"],
-  storage: ["本地数据异常与存储恢复", "storage-smoke"],
-  diagnostics: ["诊断包导出", "support.real.test"],
-  legacy: ["旧版数据只读浏览与离线导出", "support-smoke"],
-  help: ["关于、帮助、更新日志、反馈与社群", "help-links.test"],
-  update: ["自动和手动检查更新", "update-smoke"],
-  restart: ["更新安装与重启", "update-restart"],
-  rollback: ["启动失败回退", "update-failed-starts"],
-  close: ["关闭窗口与取消", "close-smoke"],
-  quit: ["退出确认、写盘与进程清理", "quit-flush-smoke"],
-  install: ["安装、旧版冲突与首次启动"],
-  uninstall: ["卸载、数据保留与重装"],
-  // docs/qa/desktop-parity.md in row order
-  os: ["系统版本、干净快照、原生 CPU"],
-  prior: ["上版发布 ID、标签、提交与运行链接"],
-  priorBytes: ["上版安装包名称、长度和摘要"],
-  candidate: ["候选安装包名称、长度和摘要"],
-  signature: ["平台签名、发布者、时间戳或公证"],
-  provenance: ["匿名清单、校验和、来源与 SBOM"],
-  first: ["安装、版本、首窗与中文路径"],
-  retained: ["重启后已有项目与合成草稿"],
-  isolation: ["账号隔离、登出、切换与 Agent"],
-  interrupted: ["离线、错误摘要与安装中断恢复"],
-  upgrade: ["更新包字节、升级重启与草稿保留"],
-  reinstall: ["退出、卸载、保留数据与重装"],
-  bridge: ["桥接损坏暂停与前向恢复"],
-  feed: ["更新源签名、有效期、批准摘要与回读"],
+import catalog from "./features.json" with { type: "json" };
+export const features: Record<string, string[]> = catalog;
+// docs/qa/desktop-parity.md in row order
+export const parity = ["os", "prior", "priorBytes", "candidate", "signature", "provenance", "first",
+  "retained", "isolation", "interrupted", "upgrade", "reinstall", "bridge", "feed"];
+
+export const journeyCases: Record<string, string[]> = {
+  install: ["mac.mount", "mac.copy", "windows.install-cjk", "windows.running-install", "windows.reinstall"],
+  launch: ["mac.launch", "windows.first-launch"], browser: ["mac.login", "windows.browser-login"],
+  draft: ["mac.type", "windows.draft"], generate: ["mac.generate", "windows.generate"],
+  download: ["mac.download", "mac.save", "windows.download", "windows.save-as"],
+  windows: ["mac.windows", "windows.second-window"], offline: ["mac.offline", "mac.online", "windows.reconnect"],
+  expiry: ["mac.expired", "mac.relogin", "windows.reauth"], restart: ["mac.upgrade"],
+  quit: ["windows.quit", "windows.close"], resume: ["mac.continue", "windows.resume"],
+  uninstall: ["mac.uninstall", "windows.uninstall", "windows.file-lock", "windows.final-remove", "windows.cleanup"],
+  links: ["windows.wake", "windows.shell-wake"], save: ["windows.save-as", "mac.save"],
+  transactions: ["windows.rollback", "windows.upgrade"],
+  protocol: ["windows.remove-handler", "windows.register-again"],
 };
-export const parity = Object.keys(features).slice(-14);
+
+// Only map fixtures with a known user-visible assertion. No flow-wide inference.
+const smoke: Record<string, string[]> = {
+  "account-switch": ["switch"], "agent-intent": ["intent"], "agent-quit": ["quit"],
+  "browser-login": ["browser"], clipboard: ["clipboard"], close: ["close"],
+  "close-consent": ["close"], "context-menu": ["context"], "download-feedback": ["feedback"],
+  "download-resume": ["resumeDownload"], health: ["health"], jobs: ["generate", "notify", "return"],
+  "local-agents": ["agent"], menu: ["menu", "navigate"], "native-options": ["folder", "language", "quit"],
+  "offline-label": ["offline"], payment: ["payment"], preferences: ["acceleration"],
+  "project-windows": ["windows"], "quit-flush": ["quit"], quit: ["quit"], storage: ["storage"],
+  "studio-expiry": ["expiry"], "studio-footer": ["launch"], "studio-recovery": ["offline"],
+  unsent: ["draft"], update: ["restart"], "window-state": ["bounds"], "window-theme": ["theme"],
+};
+
+export function smokeFeatures(fixture: string, mode: string) {
+  if (fixture === "electron") return mode === "draft" ? ["draft"] : ["session", "download"];
+  if (fixture === "support") return mode === "default" ? ["diagnostics", "legacy"] : ["health"];
+  if (fixture === "project-windows" && mode === "continue") return ["resume"];
+  return Object.hasOwn(smoke, fixture) ? smoke[fixture]! : [];
+}
+
+const pairSteps: Record<string, string[]> = {
+  login: ["browser", "theme", "accessibility"], project: ["draft"], generate: ["generate"],
+  link: ["links"], menu: ["context"], settings: ["feedback"], download: ["download", "folder"],
+  update: ["update"], network: ["offline"], crash: ["health"], restart: ["safe"],
+};
+
+export function featureKeys(c: {
+  id: string; suite?: string | undefined; axes?: Record<string, string> | undefined; features?: string[] | undefined;
+}) {
+  const keys = new Set(c.features);
+  const axes = c.axes ?? {};
+  if (axes.feature) keys.add(axes.feature);
+  if (c.suite === "journey") {
+    for (const [key, ids] of Object.entries(journeyCases)) if (ids.includes(c.id)) keys.add(key);
+  }
+  if (c.suite === "smoke") for (const key of smokeFeatures(axes.fixture ?? "", axes.mode ?? "")) keys.add(key);
+  if (c.suite === "risk") {
+    if (Number(axes.windows) > 1) keys.add("windows");
+    if (axes.draft === "unsent") keys.add("draft");
+    if (axes.login === "expired" || axes.login === "reauth") keys.add("expiry");
+    if (axes.login === "switched" || axes.activity === "switch") keys.add("switch");
+    if (axes.activity === "jobs") keys.add("generate");
+    if (["quit", "update", "download"].includes(axes.activity ?? "")) keys.add(axes.activity!);
+  }
+  if (c.suite === "pairs") {
+    const step = /^pairs-\d+-([a-z]+)$/.exec(c.id)?.[1];
+    if (step && Object.hasOwn(pairSteps, step)) for (const key of pairSteps[step]!) keys.add(key);
+    if (step === "project" && axes.entry === "resume") keys.add("resume");
+  }
+  return keys;
+}

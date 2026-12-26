@@ -1,8 +1,5 @@
 export const platforms = ["linux-x64", "darwin-arm64", "darwin-x64", "win32-x64"] as const;
-export const flows = {
-  login: "登录", project: "项目", generate: "生成", download: "下载", update: "更新",
-  account: "账号", quit: "退出", recover: "恢复", install: "安装", uninstall: "卸载", native: "原生功能",
-};
+export { default as flows } from "./flows.json" with { type: "json" };
 export type Row = Record<string, string>;
 export type Model = {
   axes: Record<string, readonly string[]>;
@@ -10,18 +7,18 @@ export type Model = {
 };
 export const desktop: Model = {
   axes: {
-    login: ["valid", "expired", "same-account", "changed-account"],
+    login: ["valid", "expired", "reauth", "switched"],
     windows: ["1", "2", "3"], draft: ["none", "unsent"],
-    activity: ["idle", "download", "update", "switch", "quit", "running"],
-    network: ["online", "offline", "recovered", "proxy-certificate"],
+    activity: ["idle", "download", "update", "switch", "quit", "jobs"],
+    network: ["online", "offline", "reconnect", "proxy"],
     language: ["zh", "en"], theme: ["light", "dark"], platform: platforms,
-    windowState: ["normal", "minimized", "fullscreen"],
-    directory: ["normal", "unwritable", "hung", "full"], entry: ["cold", "resume", "deep-link"],
+    window: ["normal", "minimized", "fullscreen"],
+    directory: ["normal", "readonly", "stalled", "full"], entry: ["cold", "resume", "link"],
   },
   // Login denotes a completed authentication during this network state.
-  exclusions: ["same-account", "changed-account"].flatMap(login =>
-    ["offline", "proxy-certificate"].map(network => ({
-      when: { login, network }, reason: "当前网络无法完成新的在线认证，认证后断网另作时序测试",
+  exclusions: ["reauth", "switched"].flatMap(login =>
+    ["offline", "proxy"].map(network => ({
+      when: { login, network }, reason: "New authentication requires connectivity. Disconnection after login is a separate transition.",
     }))),
 };
 
@@ -31,12 +28,12 @@ export function invalidReason(model: Model, row: Row) {
 
 function validate(model: Model, partial: Row) {
   for (const [key, values] of Object.entries(model.axes)) {
-    if (!values.length || new Set(values).size !== values.length) throw Error("维度为空或重复 " + key);
+    if (!values.length || new Set(values).size !== values.length) throw Error("Empty or duplicate domain " + key);
   }
   for (const { when, reason } of [...model.exclusions, { when: partial, reason: "-" }]) {
-    if (!reason.trim()) throw Error("缺少互斥理由");
+    if (!reason.trim()) throw Error("Missing exclusion reason");
     for (const [k, v] of Object.entries(when)) {
-      if (!Object.hasOwn(model.axes, k) || !model.axes[k]!.includes(v)) throw Error("未知取值 " + k);
+      if (!Object.hasOwn(model.axes, k) || !model.axes[k]!.includes(v)) throw Error("Unknown assignment " + k);
     }
   }
 }
@@ -67,15 +64,19 @@ function pairs(model: Model, row?: Row) {
 }
 
 export function coverage(model: Model, rows: Row[]) {
+  validate(model, {});
   const missing = pairs(model);
+  const witnesses: { pair: Row; row: number }[] = [];
   const total = missing.size;
-  for (const row of rows) {
+  for (const [i, row] of rows.entries()) {
     validate(model, row);
     if (invalidReason(model, row) || Object.keys(row).length !== Object.keys(model.axes).length)
-      throw Error("无效或不完整的覆盖用例");
-    for (const key of pairs(model, row).keys()) missing.delete(key);
+      throw Error("Invalid or incomplete coverage row");
+    for (const [key, pair] of pairs(model, row)) {
+      if (missing.delete(key)) witnesses.push({ pair, row: i + 1 });
+    }
   }
-  return { total, covered: total - missing.size, missing: [...missing.values()] };
+  return { total, covered: total - missing.size, witnesses, missing: [...missing.values()] };
 }
 
 export function pairwise(model: Model = desktop, seed = 20261226) {
@@ -104,7 +105,7 @@ export function pairwise(model: Model = desktop, seed = 20261226) {
         }
         if (score > best) { best = score; choice = candidate; }
       }
-      if (!choice) throw Error("无法扩展有效搭配");
+      if (!choice) throw Error("Cannot extend feasible pair");
       row = choice;
     }
     for (const key of pairs(model, row).keys()) remaining.delete(key);
@@ -112,3 +113,9 @@ export function pairwise(model: Model = desktop, seed = 20261226) {
   }
   return rows;
 }
+
+// This projection has no network axis, so none of the network exclusions apply.
+export const riskModel: Model = {
+  axes: Object.fromEntries(["login", "windows", "draft", "activity"].map(k => [k, desktop.axes[k]!])),
+  exclusions: [],
+};

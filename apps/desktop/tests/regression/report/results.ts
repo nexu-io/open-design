@@ -34,7 +34,7 @@ export type Case = Expected & {
 
 function byId<T extends { id: string }>(items: T[]) {
   const index = new Map(items.map(x => [x.id, x]));
-  if (index.size !== items.length) throw Error("清单存在重复 id");
+  if (index.size !== items.length) throw Error("Duplicate manifest id");
   return index;
 }
 export function merge(plan: Expected[], data: Result[], allowed: Exception[], commit: string,
@@ -44,10 +44,10 @@ export function merge(plan: Expected[], data: Result[], allowed: Exception[], co
   const groups = new Map<string, Result[]>(plan.map(p => [p.id, []]));
   const errors: string[] = [];
   for (const rule of allowed) {
-    if (!planned.has(rule.id) || rule.expires < today) errors.push(rule.id + " 例外过期或不在清单");
+    if (!planned.has(rule.id) || rule.expires < today) errors.push(rule.id + " expired or unknown exception");
   }
   for (const r of data) {
-    if (r.commit !== commit) errors.push(r.id + " 提交号不一致");
+    if (r.commit !== commit) errors.push(r.id + " commit mismatch");
     const rows = groups.get(r.id) ?? [];
     rows.push(r);
     groups.set(r.id, rows);
@@ -58,10 +58,10 @@ export function merge(plan: Expected[], data: Result[], allowed: Exception[], co
     const p = planned.get(id);
     const first = attempts[0];
     for (const [i, r] of attempts.entries()) {
-      if (r.attempt !== i + 1) throw Error(id + " 重复或缺失 attempt");
+      if (r.attempt !== i + 1) throw Error(id + " duplicate or missing attempt");
       for (const k of ["suite", "platform", "flow", "axes"] as const) {
         if (!isDeepStrictEqual(first?.[k], r[k]) || (p?.[k] !== undefined && !isDeepStrictEqual(p[k], r[k])))
-          throw Error(id + " 用例身份不一致 " + k);
+          throw Error(id + " identity mismatch " + k);
       }
     }
     const failed = attempts.some(r => r.status === "fail");
