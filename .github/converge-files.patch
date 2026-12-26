@@ -1,0 +1,221 @@
+--- a/apps/desktop/tests/regression/edge/files/storage.mjs
++++ b/apps/desktop/tests/regression/edge/files/storage.mjs
+@@ -220,11 +220,17 @@
+ }
+-export async function restart({ root, protect }) {
+-  const dir = join(root, "data");
+-  const mod = new URL("../../../../dist/startup.js", import.meta.url).href;
+-  const script =
+-    "import {armStartup} from " +
+-    JSON.stringify(mod) +
+-    ';import {mkdtempSync,writeFileSync} from "node:fs";import {join} from "node:path";' +
+-    'armStartup(process.argv[1],"1");const stage=mkdtempSync(join(process.argv[1],"od-update-"));' +
+-    'writeFileSync(join(stage,"a".repeat(64)+".zip"),"interrupted");process.kill(process.pid,"SIGKILL")';
++// Exercise the real interrupted stage, including the creator's receipt.
++function interruptedUpdate(dir, startup = false) {
++  const boot = new URL("../../../../dist/startup.js", import.meta.url).href;
++  const feed = new URL("./updater/feed.js", import.meta.resolve("@open-design/desktop-adapters")).href;
++  const script = `
++    import { armStartup } from ${JSON.stringify(boot)};
++    import { downloadRelease } from ${JSON.stringify(feed)};
++    if (${startup}) armStartup(process.argv[1], "1");
++    await downloadRelease({ platform: "darwin", sha256: "a".repeat(64), size: 256 },
++      new URL("https://example.invalid/"), process.argv[1], new AbortController().signal,
++      async (_, __, write) => {
++        await write(Buffer.from("interrupted"));
++        process.kill(process.pid, "SIGKILL");
++      });
++  `;
+   const result = spawnSync(process.execPath, ["--input-type=module", "-e", script, dir], { timeout: 10000 });
+@@ -236,4 +242,11 @@
+   check(abandoned.length === 1, "interrupted stage missing");
++  const stage = join(dir, abandoned[0]);
++  check(fs.readFileSync(join(stage, "a".repeat(64) + ".zip"), "utf8") === "interrupted", "partial missing");
++  return stage;
++}
++export async function restart({ root, protect }) {
++  const dir = join(root, "data");
++  const stage = interruptedUpdate(dir, true);
+   await cleanUpdateStaging(dir);
+-  check(!fs.existsSync(join(dir, abandoned[0])), "abandoned stage not reclaimed");
++  check(!fs.existsSync(stage), "abandoned stage not reclaimed");
+   const startup = armStartup(dir, "1");
+@@ -246,7 +259,11 @@
+ export async function update({ root, protect }) {
+-  const stage = fs.mkdtempSync(join(root, "od-update-"));
+-  const zip = join(stage, "a".repeat(64) + ".zip");
+-  fs.writeFileSync(zip, "local fixture");
++  const stage = interruptedUpdate(root);
+   await cleanUpdateStaging(root);
+   check(!fs.existsSync(stage), "orphan not reclaimed");
++  const swapped = interruptedUpdate(root);
++  const original = join(swapped, "a".repeat(64) + ".zip");
++  fs.renameSync(original, join(root, "saved"));
++  protect(original);
++  const lookalike = fs.mkdtempSync(join(root, "od-update-"));
++  protect(join(lookalike, "a".repeat(64) + ".zip"));
+   const second = fs.mkdtempSync(join(root, "od-update-"));
+--- a/apps/desktop/tests/regression/edge/files/ownership.json
++++ b/apps/desktop/tests/regression/edge/files/ownership.json
+@@ -6,3 +6,3 @@
+       "write-1bb0d780e76d",
+-      "write-c527d78b331c",
++      "write-e802320be8f0",
+       "write-f1b2096280b6",
+@@ -116,3 +116,3 @@
+   "packages/desktop-adapters/src/legacy/offline.ts": {
+-    "owner": "旧库只读，校验后用硬链接或独占复制发布",
++    "owner": "旧版目录和内容只读，发布委托给独占写入入口",
+     "test": "legacy",
+@@ -120,9 +120,3 @@
+       "openSync-56f61f381156",
+-      "openSync-56f61f381156",
+-      "openSync-fc4dfa661e79",
+-      "writeSync-ee75fb896ad1",
+-      "linkSync-251bce847bf4",
+-      "copyFileSync-c8f067ea3e13",
+-      "unlinkSync-2945d5e69206",
+-      "rmSync-3e13c19a1595"
++      "openSync-56f61f381156"
+     ]
+@@ -174,3 +168,3 @@
+     "sites": [
+-      "SafeJsonFile-f86dc482ae24",
++      "SafeJsonFile-3e2a265bc4a8",
+       "write-b98f61a69092"
+@@ -183,3 +177,3 @@
+       "mkdirSync-1ae9e8e41ea6",
+-      "DatabaseSync-9a94dee30171"
++      "DatabaseSync-3f7c7a50999e"
+     ]
+@@ -187,7 +181,6 @@
+   "packages/desktop-adapters/src/storage/legacy-catalog.ts": {
+-    "owner": "原库不可变，恢复副本在 mkdtemp 内，清理副本边车并递归删除本次目录",
++    "owner": "独立恢复副本，沿用不可变只读语义，目录由 staging 创建",
+     "test": "legacy",
+     "sites": [
+-      "DatabaseSync-bf4fd7ff9fd3",
+-      "mkdtempSync-983f01f7f665",
++      "DatabaseSync-5812bd592901",
+       "chmodSync-966a43b23ef2",
+@@ -196,3 +189,3 @@
+       "writeFileSync-47488ede155e",
+-      "DatabaseSync-1806ca70762e",
++      "DatabaseSync-1f0ee863cddc",
+       "rmSync-1c7ddc185a32",
+@@ -204,3 +197,3 @@
+   "packages/desktop-adapters/src/storage/safe-json-file.ts": {
+-    "owner": "锁内复核身份和版本，损坏文件改名保留，临时文件刷盘后替换",
++    "owner": "锁内复读并保留损坏原件，写盘交给 publishFile",
+     "test": "layout",
+@@ -209,13 +202,5 @@
+       "renameSync-7f834677debf",
+-      "openSync-d39426df7d21",
+-      "writeFileSync-6ba4ccf81f0d",
+       "write-641567f3db7a",
+-      "mkdirSync-0a8b42d92016",
+-      "renameSync-4c263dd4ec1f",
+-      "unlinkSync-40ca2c5b368c",
+       "writeIfMissing-84b9d2cf588f",
+-      "mkdirSync-0a8b42d92016",
+-      "linkSync-fc39abbbec25",
+-      "renameSync-4c263dd4ec1f",
+-      "unlinkSync-40ca2c5b368c"
++      "mkdirSync-735b1535b743"
+     ]
+@@ -223,24 +208,15 @@
+   "packages/desktop-adapters/src/storage/sqlite-store.ts": {
+-    "owner": "隔离损坏或空库，遗留探测目录仅允许已知普通文件和非递归删除",
++    "owner": "隔离损坏或空库，独占建立探测组，热日志回滚只用副本，清理委托给带回执的临时目录",
+     "test": "links",
+     "sites": [
+-      "mkdirSync-a8dfc82efb62",
+-      "unlinkSync-5f240f40e4a1",
+-      "rmdirSync-a56e3f542215",
+       "mkdirSync-57bab080a993",
+       "renameSync-33e308be36be",
+-      "copyFileSync-cc6b7a8d62ec",
+-      "copyFileSync-b4b9c7a81a2c",
+-      "copyFileSync-df829e021e80",
+-      "linkSync-f340c3fc1b63",
+-      "linkSync-733bed60e89c",
+-      "linkSync-43b2687adecb",
+-      "rmSync-e1c4586c03fe",
+-      "DatabaseSync-6928f20187fc",
+-      "rmSync-4620d9544e3f",
+-      "DatabaseSync-ae3199356805",
+-      "rmSync-4620d9544e3f",
++      "copyFileSync-c2ae15d51144",
++      "linkSync-d1c4ae9e80da",
++      "copyFileSync-47e20c20033c",
++      "writeFileSync-551c0a850ada",
++      "DatabaseSync-7b334b84ff1f",
+       "open-4ef4f95603f3",
+       "mkdirSync-1ae9e8e41ea6",
+-      "DatabaseSync-f4d5b85fea24"
++      "DatabaseSync-b025479d5b99"
+     ]
+@@ -287,3 +263,3 @@
+   "packages/desktop-adapters/src/updater/feed.ts": {
+-    "owner": "本次 mkdtemp 递归清理，启动按目录名和唯一散列包名猜测归属并非递归删除",
++    "owner": "独占创建更新包并封存回执，重启只回收原进程已退出且身份仍一致的更新包",
+     "test": "update",
+@@ -291,6 +267,2 @@
+       "write-82082fe8edc1",
+-      "unlink-05ee5a0afc61",
+-      "rmdir-f7c39f758372",
+-      "mkdtemp-7cd221862f33",
+-      "rm-bc9601915e61",
+       "open-9beb6a039610",
+@@ -327,5 +299,4 @@
+     "sites": [
+-      "SafeJsonFile-f86dc482ae24",
+-      "write-3016e2c4d51f",
+-      "writeIfMissing-29c8f8869e55"
++      "SafeJsonFile-79bdd4f871e7",
++      "writeIfMissing-80736baf2abc"
+     ]
+@@ -333,12 +304,39 @@
+   "packages/desktop-adapters/src/transfer/download-part.ts": {
+-    "owner": "独占创建并验证目录和文件身份，硬链接发布，只删除同一份临时文件和空目录",
++    "owner": "下载所有者持有原始对象，发布和清理先核验父目录和文件身份",
+     "test": "swap-parent",
+     "sites": [
++      "mkdtemp-63269c09a1dc",
++      "open-507b05ced2c4",
++      "open-dde39c4ef465",
+       "rm-0178afd0a377",
+       "rmdir-797db24c09a2",
+-      "mkdtemp-c9551bf956f5",
+-      "open-507b05ced2c4",
+-      "open-dabc6ce839e5",
+       "link-131c0c492685"
+     ]
++  },
++  "packages/desktop-adapters/src/storage/staging.ts": {
++    "owner": "临时目录独占创建，核对目录、文件和回执身份，禁止递归",
++    "test": "restart",
++    "sites": [
++      "mkdtempSync-1acc31aaf1d3",
++      "openSync-2762d8de9144",
++      "writeFileSync-28f5c7bfcbe7",
++      "remove-726cd8844a80",
++      "remove-dade8c577842",
++      "unlinkSync-8be1bd6467b7",
++      "rmdirSync-9775f9e04b53",
++      "openSync-849e1f6ffebd",
++      "remove-272da8385ba8"
++    ]
++  },
++  "packages/desktop-adapters/src/storage/publish-file.ts": {
++    "owner": "同目录独占临时文件，替换前校验版本，首次写入仅硬链接，导出可独占复制，按身份清理",
++    "test": "legacy",
++    "sites": [
++      "openSync-42749e0975c7",
++      "writeFileSync-80ec909e829d",
++      "renameSync-a149f9a882b8",
++      "linkSync-0729ab74f664",
++      "copyFileSync-8e88ece4d816",
++      "unlinkSync-01533999f8db"
++    ]
+   }
