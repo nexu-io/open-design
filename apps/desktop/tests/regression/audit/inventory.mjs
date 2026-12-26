@@ -47,13 +47,13 @@ const assumptions = {
   exists: "路径可见但内容不完整、类型不符或属于另一版本",
 };
 const nativePatterns = {
-  input: /\b(?:powershell\.exe|POSIX file|Get-Content|Get-ItemProperty(?:Value)?|GetFolderPath|Get-Process|Read\w*|Get-ChildItem|Get-FileHash|Get-AuthenticodeSignature|GetValue|GetAttributes|param|read|plutil|argv|environ|getenv|FileOpen)\b|\$env:\w+|\$(?:EXEPATH|INSTDIR|APPDATA|LOCALAPPDATA|PLUGINSDIR|HOME)\b/gi,
-  await: /\b(?:powershell\.exe|WaitForExit|WaitOne|Start-Process|ExecToStack|ExecWait|subprocess\.run|ditto|osascript)\b/g,
+  input: /\b(?:powershell\.exe|POSIX file|Get-Content|Get-ItemProperty(?:Value)?|GetFolderPath|OpenRead|OpenText|Get-Process|Read\w*|Get-ChildItem|Get-FileHash|Get-AuthenticodeSignature|GetValue|GetAttributes|param|read|plutil|argv|environ|getenv|FileOpen)\b|\$env:\w+|\$(?:EXEPATH|INSTDIR|APPDATA|LOCALAPPDATA|PLUGINSDIR|HOME)\b/gi,
+  await: /\b(?:powershell\.exe|WaitForExit|WaitOne|Start-Process|ExecToStack|ExecWait|Exec|subprocess\.run|ditto|osascript)\b/g,
   catch: /\b(?:catch|except|trap|SilentlyContinue)\b|\|\|/gi,
-  mutate: /\b(?:moveItemAtPathToPathError|mkdir|Delete(?:Value)?|Remove\w*|Move|Replace|Copy|Write\w*|SetFileInformationByHandle|Set-ItemProperty|New-Item(?:Property)?|Save|rm|mv|cp|ditto|unlink|rename|rmtree|FileWrite\w*|CreateDirectory)\b/gi,
+  mutate: /\b(?:renamex_np|move_exclusive|moveItemAtPathToPathError|Move-Item|Copy-Item|Set-Content|SetValue|FileWrite|mkdir|Delete(?:Value)?|Remove[\w-]*|Move|Replace|Copy|Write(?:All\w+|Bytes|Text)?|SetFileInformationByHandle|Set-ItemProperty|New-Item(?:Property)?|Save|rm|mv|cp|ditto|unlink|rename|rmtree|FileWrite\w*|CreateDirectory)\b/gi,
   platform: /\b(?:Darwin|Win32|Windows|IsWindows|macos|arm64|x64|Sysnative|amd64|PROCESSOR_ARCHITECTURE)\b/gi,
   bound: /\b(?:timeout\w*|retry|attempt|WaitOne|WaitForExit|Sleep|delay|Deadline|expiry|backoff|retries)\b/gi,
-  convert: /\b(?:POSIX file|Join-Path|Split-Path|GetFullPath|GetDirectoryName|GetFileName\w*|GetBytes|GetString|Encoding|UTF8|ToBase64String|CharSet|Unicode|decode|encode|resolve|basename|dirname|Path|realpath|Replace)\b/gi,
+  convert: /\b(?:POSIX file|Join-Path|Split-Path|GetFullPath|GetDirectoryName|GetFileName\w*|ConvertFrom-Json|ConvertTo-Json|GetBytes|GetString|Encoding|UTF8|ToBase64String|CharSet|Unicode|decode|encode|resolve|basename|dirname|Path|realpath|Replace)\b/gi,
   exists: /\b(?:Test-Path|Exists|Test-Missing|GetAttributes|isfile|isdir|exists|is_file|is_dir|is_symlink|IfFileExists)\b|\s-[defLsx]\s/gi,
 };
 const calls = {
@@ -69,6 +69,16 @@ if (!out) throw Error("Use --out DIR");
 mkdirSync(out, { recursive: true });
 const api = new API();
 const rows = [], totals = {};
+function score(file, type, description) {
+  // Review estimates only. The individually examined chains are ranked in risk.md.
+  const frequent = /studio|unsent|download|project|account|session|quit|login|desktop-options|startup|close\./.test(file);
+  const routine = /sqlite|update|storage|install|registration|transaction|setup|outbox|window/.test(file);
+  const likelihood = (frequent ? 4 : routine ? 3 : 2) - (type === "bound" || type === "catch" ? 1 : 0);
+  const critical = /unsent|quit|account|safe-json|sqlite|legacy|transaction|setup|registration|install|studio|outbox|update|startup/.test(file);
+  const loss = /(?:rename|unlink|remove|delete|draft|write|truncate|exchange|save)/i.test(description);
+  const impact = critical && (loss || type === "await" || type === "exists") ? 5 : critical || loss ? 4 : frequent ? 3 : 2;
+  return [likelihood,impact,likelihood * impact];
+}
 try {
   for (const [path, text] of sources()) {
     const impact = effects.find(([re]) => re.test(path))?.[1] ?? "桌面功能不可用或操作未生效";
@@ -98,7 +108,9 @@ try {
           }
           for (const [type, rule] of Object.entries(nativePatterns)) {
             for (const match of line.matchAll(rule)) {
-              const limit = type === "bound" && /\d+/.exec(line.slice(match.index))?.[0];
+              if (match[0] === "||" && !/\.(?:command|sh)$/.test(path)) continue;
+              const limit = type === "bound" && (/\b(?:attempt)\s+-(?:le|eq|ge)\s+(\d+)/i.exec(line)?.[1] ??
+                /(?:Sleep|delay|WaitOne|WaitForExit)[ (]+(\d+)/i.exec(line)?.[1]);
               const op = match[0].trim() + (limit ? " " + limit : "");
               record(type, pos + match.index, scope, op);
             }
@@ -110,6 +122,19 @@ try {
     if (!/\.[cm]?[jt]s$/.test(path)) { native(text,0,"script"); continue; }
     using parsed = api.createSourceFile(path, text);
     const label = n => n?.name?.text ?? n?.text;
+    function operations(body) {
+      const methods = new Set();
+      function walk(node) {
+        if (methods.size === 3 || ts.isFunctionLikeDeclaration(node)) return;
+        if (ts.isCallExpression(node)) {
+          const name = label(node.expression);
+          if (name && /^\w+$/.test(name)) methods.add(name);
+        }
+        node.forEachChild(walk);
+      }
+      walk(body);
+      return [...methods].join(", ");
+    }
     function owner(n) {
       for (let p = n; p; p = p.parent) {
         if (!ts.isFunctionLikeDeclaration(p)) continue;
@@ -126,18 +151,26 @@ try {
       const add = (type, action, risk) => record(type, start, owner(n), action, risk);
       const arithmetic = expr => {
         const s = expr && text.slice(expr.pos,expr.end).trim();
-        return s && /^[\w. +*/?():<=>!|-]{1,64}$/.test(s) ? " " + s : "";
+        return s && /^[\w. ,+*/?():<=>!|-]{1,64}$/.test(s) ? " " + s : "";
       };
       if (ts.isFunctionLikeDeclaration(n) && n.body && n.parameters.length && (n.getModifiers()?.some(m =>
         m.kind === ts.SyntaxKind.ExportKeyword || m.kind === ts.SyntaxKind.PublicKeyword) || ts.isCallExpression(n.parent))) {
         for (const arg of n.parameters) record("input", arg.name.pos, owner(n), arg.name.text ?? "destructure");
       }
-      if (ts.isAwaitExpression(n)) add("await", label(n.expression.expression) ?? label(n.expression) ?? "await");
+      if (ts.isAwaitExpression(n)) {
+        const method = label(n.expression.expression) ?? label(n.expression) ?? "await";
+        add("await", /^confirm|^show|^ask/.test(method) ? method + " (user decision)" : method,
+          /^confirm|^show|^ask/.test(method) ? "用户确认前已有新输入，或确认框属于早先的窗口" :
+          /^(?:lstat|stat|access|realpath|open|readlink)$/.test(method) ? "检查结束至使用路径之间文件被移动或替换" :
+          /^(?:fetch|request|loadURL|read)$/.test(method) ? "用户已取消或切换项目，旧响应才返回" : undefined);
+      }
       if (ts.isForOfStatement(n) && n.awaitModifier) add("await", "for await");
       if (ts.isCatchClause(n)) {
         const body = text.slice(n.block.pos,n.block.end);
         const swallowed = !n.block.statements.length;
-        add("catch", swallowed ? "empty" : /\bthrow\b/.test(body) ? "throw" : /\breturn\b/.test(body) ? "return" : "recover / ignore",
+        const handling = swallowed ? "empty" : /\bthrow\b/.test(body) ? "throw" :
+          /\breturn\b/.test(body) ? "return" : operations(n.block) || "recover / ignore";
+        add("catch", (operations(n.parent.tryBlock) || "try") + " -> " + handling,
           swallowed ? "底层操作失败且调用方没有其他提示" : undefined);
       }
       if (ts.isCallExpression(n) || ts.isNewExpression(n)) {
@@ -154,15 +187,18 @@ try {
             let op = receiver && /^\w+$/.test(receiver) ? receiver + "." + method : method;
             if (method === "catch") {
               const h = n.arguments[0];
-              if (h?.body && (ts.isBlock(h.body) && !h.body.statements.length || h.body.text === "undefined"))
-                op += " (empty)";
+              const previous = n.expression.expression;
+              const handler = h?.body && (ts.isBlock(h.body) && !h.body.statements.length ||
+                h.body.text === "undefined") ? "empty" : h?.body ? operations(h.body) || "fallback" : label(h);
+              op = (previous && operations(previous) || "promise") + ".catch -> " + (handler || "unknown");
             }
             if (type === "bound") op += arithmetic(n.arguments[method === "setInterval" ||
               method === "setTimeout" && receiver !== "socket" ? 1 : 0]);
             const event = n.arguments[0];
             if (["on","once","addEventListener","handle"].includes(method) && event &&
                 ts.isStringLiteral(event) && /^[\w-]+$/.test(event.text)) op += " " + event.text;
-            add(type, op, /^(?:rename|move|link)/.test(method) ? "最后检查后另一程序恢复了同名文件" :
+            add(type, op, type === "catch" && op.endsWith("-> empty") ? "异步操作失败且调用方没有其他提示" :
+              /^(?:rename|move|link)/.test(method) ? "最后检查后另一程序恢复了同名文件" :
               /^(?:unlink|rm|rmdir)/.test(method) ? "清理时原路径已指向别的文件" :
               /^(?:readFile|readJson)/.test(method) ? "文件被截断或另一进程刚替换了内容" : undefined);
           }
@@ -176,12 +212,13 @@ try {
       if (ts.isPropertyAccessExpression(n) && /^(?:env|argv|stdin|platform|arch|runningUnderARM64Translation)$/.test(n.name.text))
         add(["env","argv","stdin"].includes(n.name.text) ? "input" : "platform", n.name.text);
       if (ts.isStringLiteral(n) && /^(?:darwin|win32|linux|arm64|x64)$/.test(n.text)) add("platform", n.text);
-      if (ts.isIdentifier(n) && /(?:timeout|deadline|budget|attempts?|retries|retry|backoff|expires|maxRounds|graceMs|_MS$)/i.test(n.text)) {
+      if ((ts.isIdentifier(n) || ts.isPropertyAccessExpression(n)) &&
+          /(?:timeout|deadline|budget|attempts?|retries|retry|backoff|expires|maxRounds|graceMs|delayMs|_MS$)/i.test(label(n))) {
         const p = n.parent;
         if (ts.isVariableDeclaration(p) || ts.isParameterDeclaration(p) || ts.isPropertyAssignment(p) ||
             ts.isBinaryExpression(p) || ts.isForStatement(p) || ts.isConditionalExpression(p)) {
           const limit = p.initializer ?? (p.left === n ? p.right : p.left);
-          add("bound", n.text + arithmetic(limit));
+          add("bound", label(n) + arithmetic(limit));
         }
       }
       if (ts.isForStatement(n) && n.condition && /attempt|retr|round|count|limit/i.test(text.slice(n.condition.pos,n.condition.end)))
@@ -202,8 +239,10 @@ for (const [file,line,column,type,op,description] of rows) {
   if (!groups.has(key)) groups.set(key, []);
   groups.get(key).push(line + ":" + column);
 }
-writeFileSync(join(out,"grouped.tsv"), "文件\t类别\t操作\t待核实的假设\t位置\n" +
-  Array.from(groups, ([key,loc]) => key + "\t" + loc.join(",")).join("\n") + "\n");
+const prioritized = Array.from(groups, ([key,loc]) => [...score(...key.split("\t")), key, loc.join(",")]);
+prioritized.sort((a,b) => b[2] - a[2]);
+writeFileSync(join(out,"grouped.tsv"), "概率估计\t后果估计\t初筛分\t文件\t类别\t操作\t待核实的假设\t位置\n" +
+  prioritized.map(row => row.join("\t")).join("\n") + "\n");
 const headings = ["文件","行","列","类别","操作","待核实的假设"];
 writeFileSync(join(out,"sites.tsv"), [headings,...rows].map(cols => cols.join("\t")).join("\n") + "\n");
 writeFileSync(join(out,"modules.json"),JSON.stringify(totals,null,2));
