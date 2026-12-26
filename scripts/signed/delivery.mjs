@@ -47,10 +47,11 @@ export async function delivery(publicImage) {
   if (!signed) {
     command('openssl', ['cms', '-encrypt', '-binary', '-aes-256-gcm', '-keyid', '-outform', 'DER',
       '-in', publicImage, '-out', cipher, '-recip', join(dir, 'public/receiver.pem'), '-keyopt', 'rsa_padding_mode:oaep'], 90000);
-    expected = digest(cipher);
+    const localDigest = digest(cipher);
     const path = '/' + readFileSync(join(dir, 'public/filename'), 'utf8').trim();
     server = createServer((req, res) => {
       if (req.url === path) createReadStream(cipher).pipe(res);
+      else if (req.url === path + '.sha256') res.end(localDigest + '\n');
       else res.writeHead(404).end();
     });
     server.listen(0, '127.0.0.1');
@@ -59,13 +60,11 @@ export async function delivery(publicImage) {
   }
   try {
     const image = await receive(dir, pin, base, 1500000, 15000, async (file, url) => {
-      if (signed) {
-        const response = await request(url + '.sha256', AbortSignal.timeout(15000));
-        assert.equal(response.statusCode, 200);
-        let body = '';
-        for await (const chunk of response) { body += chunk; assert.ok(body.length <= 66); }
-        expected = body.trim();
-      }
+      const response = await request(url + '.sha256', AbortSignal.timeout(15000));
+      assert.equal(response.statusCode, 200);
+      let body = '';
+      for await (const chunk of response) { body += chunk; assert.ok(body.length <= 66); }
+      expected = body.trim();
       assert.match(expected, /^[a-f0-9]{64}$/);
       assert.equal(digest(file), expected);
     });
