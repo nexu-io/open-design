@@ -24,8 +24,27 @@ function rememberEdit(event: Event): void {
 
 // Editors may consume paste or beforeinput and write their own DOM without
 // dispatching input. Observe the original trusted event before page handlers.
-for (const type of ["input", "beforeinput", "paste"]) {
-  EventTarget.prototype.addEventListener.call(window, type, rememberEdit, true);
+const observed = new WeakSet<Document>();
+function observe(doc: Document): void {
+  if (observed.has(doc) || !doc.defaultView) return;
+  observed.add(doc);
+  for (const type of ["input", "beforeinput", "paste"]) {
+    EventTarget.prototype.addEventListener.call(doc.defaultView, type, rememberEdit, true);
+  }
+  doc.addEventListener("load", event => {
+    const child = (event.target as HTMLIFrameElement | null)?.contentDocument;
+    if (child) observe(child);
+  }, true);
+}
+observe(document);
+
+function observeFrames(doc: Document): void {
+  for (const frame of doc.querySelectorAll("iframe,frame") as NodeListOf<HTMLIFrameElement>) {
+    const child = frame.contentDocument;
+    if (!child) continue;
+    observe(child);
+    observeFrames(child);
+  }
 }
 
 function visible(el: HTMLElement): boolean {
@@ -79,7 +98,10 @@ function hasPreviewText(doc: Document): boolean {
 }
 
 Object.assign(window, {
-  editRevision: (includeDraft = false) => !includeDraft && hasUnsent(document, true) ? null : revision,
+  editRevision: (includeDraft = false) => {
+    observeFrames(document);
+    return !includeDraft && hasUnsent(document, true) ? null : revision;
+  },
   watchLeave: (expected: number, token: number) => new Promise<boolean>(resolve => {
     watching?.resolve(false);
     watching = { token, resolve };

@@ -52,9 +52,13 @@ export function lockEditor(win: BrowserWindow): void {
   win.setEnabled(false);
 }
 
-export async function revision(win: BrowserWindow, includeDraft = false): Promise<number | null> {
+async function revision(win: BrowserWindow, includeDraft = false): Promise<number | null> {
   const code = includeDraft ? "window.editRevision?.(true)" : "window.editRevision?.()";
-  const value: unknown = await win.webContents.executeJavaScriptInIsolatedWorld(999, [{ code }]);
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 5000); });
+  const value: unknown = await Promise.race([
+    win.webContents.executeJavaScriptInIsolatedWorld(999, [{ code }]), timeout,
+  ]).finally(() => clearTimeout(timer));
   if (value === null) return null;
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) throw Error("Unknown editor revision");
   return value;
@@ -62,13 +66,56 @@ export async function revision(win: BrowserWindow, includeDraft = false): Promis
 
 type Decision = "cancel" | "allow" | "discard";
 
-export function confirmLeave(win: BrowserWindow, deadline: number = now() + 5000, signal?: AbortSignal, mode: "probe" | "lock" | "update" = "probe"): Promise<Decision> {
-  const updating = mode === "update";
-  return probeLeave(win, deadline, signal, updating).then(result => {
-    const decision = result === "ask" ? askDiscard(win) : result;
-    if (mode === "lock" && decision !== "cancel") lockEditor(win);
-    return decision;
-  });
+// Frame identity can survive a same-site reload. Count committed documents,
+// never provisional requests, 204 probes or history changes.
+const documents = new WeakMap<Electron.WebContents, number>();
+interface Snapshot {
+  win: BrowserWindow;
+  readonly revision: number | null | undefined;
+  capture(includeDraft?: boolean): Promise<void>;
+  valid(includeDraft?: boolean): Promise<boolean>;
+}
+export function editorSnapshot(win: BrowserWindow): Snapshot {
+  const view = win.webContents;
+  if (!documents.has(view)) {
+    documents.set(view, 0);
+    view.on("did-navigate", () => documents.set(view, documents.get(view)! + 1));
+  }
+  const document = documents.get(view);
+  const frame = view.mainFrame;
+  let before: number | null | undefined;
+  const current = () => !win.isDestroyed() && view === win.webContents &&
+    documents.get(view) === document && view.mainFrame === frame;
+  return {
+    win,
+    get revision() { return before; },
+    async capture(includeDraft = true) { before = await revision(win, includeDraft); },
+    async valid(includeDraft = true) {
+      if (!current()) return false;
+      // Empty, crashed and still-loading pages have no readable revision.
+      // Only the existing explicit discard path may retire an unreadable page.
+      if (before === undefined) return !view.getURL() || view.isCrashed() || view.isLoadingMainFrame();
+      const after = await revision(win, includeDraft);
+      return current() && unchangedEditor(before, after);
+    },
+  };
+}
+export type Permission = { snapshot: Snapshot; decision: "discard" | "allow" };
+
+export async function lockForLeave(win: BrowserWindow, signal?: AbortSignal): Promise<Permission | undefined> {
+  const snapshot = editorSnapshot(win);
+  const answer = await probeLeave(win, now() + 5000, signal, false, snapshot);
+  const decision = answer === "ask" ? askDiscard(win) : answer;
+  if (decision === "cancel" || signal?.aborted || win.isDestroyed()) return;
+  lockEditor(win);
+  if (await snapshot.valid()) return { snapshot, decision };
+}
+
+export async function confirmLeave(
+  win: BrowserWindow, deadline: number = now() + 5000, signal?: AbortSignal, mode: "probe" | "update" = "probe",
+): Promise<Decision> {
+  const result = await probeLeave(win, deadline, signal, mode === "update");
+  return result === "ask" ? askDiscard(win) : result;
 }
 
 function askDiscard(win: BrowserWindow): Decision {
@@ -85,7 +132,7 @@ function askDiscard(win: BrowserWindow): Decision {
   return choice === 1 ? "discard" : "cancel";
 }
 
-function probeLeave(win: BrowserWindow, deadline: number, signal?: AbortSignal, updating = false): Promise<Decision | "ask"> {
+function probeLeave(win: BrowserWindow, deadline: number, signal?: AbortSignal, updating = false, snapshot?: Snapshot): Promise<Decision | "ask"> {
   const view = win.webContents;
   return new Promise(resolve => {
     let settled = false;
@@ -127,6 +174,11 @@ function probeLeave(win: BrowserWindow, deadline: number, signal?: AbortSignal, 
       if (view.isCrashed() || view.isLoadingMainFrame()) return confirmClose();
       // No editor exists while the initial partition is being prepared.
       if (!view.getURL()) return finish("allow");
+      if (snapshot) {
+        await snapshot.capture();
+        if (snapshot.revision === null) return cancel();
+      }
+      if (settled || win.isDestroyed()) return;
       if (await hasUnsent(view, updating)) return confirmClose();
       if (settled || win.isDestroyed()) return;
       attachProbe(view);
@@ -163,7 +215,7 @@ function probeLeave(win: BrowserWindow, deadline: number, signal?: AbortSignal, 
 }
 
 export function guardClose(
-  win: BrowserWindow, runtime: DesktopShellRuntime, onConsent: (until: number) => void, onCancel?: () => void,
+  win: BrowserWindow, runtime: DesktopShellRuntime, onConsent: (until: number, valid: () => Promise<boolean>) => void, onCancel?: () => void,
   update?: { locked?(): boolean; restarting?(): boolean; requested(): boolean; idle(): boolean },
   downloads?: { confirm(): boolean; revision(): number },
   group?: { windows(): BrowserWindow[]; closeOne(): void; busy(): boolean },
@@ -204,11 +256,13 @@ export function guardClose(
     if (!prompt) return resume();
     const { attempt, consentDeadlineMs } = runtime.getState().quit;
     pending = true;
+    const snapshots = editors.map(editorSnapshot);
+    const valid = async () => (await Promise.all(snapshots.map(snapshot => snapshot.valid()))).every(Boolean);
     async function consent(): Promise<Decision> {
       // Probe concurrently under the kernel deadline, then ask in window order.
       const deadline = consentDeadlineMs ?? now();
-      const answers = await Promise.all(editors.map(async editor => {
-        const answer = await probeLeave(editor, deadline);
+      const answers = await Promise.all(editors.map(async (editor, index) => {
+        const answer = await probeLeave(editor, deadline, undefined, false, snapshots[index]);
         if (answer === "allow" && !editor.isDestroyed()) lockEditor(editor);
         return answer;
       }));
@@ -220,7 +274,7 @@ export function guardClose(
         if (decision === "discard") result = decision;
         if (decision === "discard") lockEditor(editor);
       }
-      return result;
+      return await valid() ? result : "cancel";
     }
     void consent().catch(() => "cancel" as const).then(decision => {
       pending = false;
@@ -263,7 +317,7 @@ export function guardClose(
         });
       }
       if (runtime.getState().quit.phase !== "FlushDrafts") return resume();
-      onConsent(flushDeadline(effects, started));
+      onConsent(flushDeadline(effects, started), valid);
     });
   }
   const quit = (event: Electron.Event) => {
@@ -287,7 +341,9 @@ export function cancelLeave(win: BrowserWindow): void {
 // loading begins a new executeJavaScript call may wait for the next document.
 export async function navigateEditor(
   win: BrowserWindow, valid: () => boolean, start: () => void | Promise<void>,
-  signal?: AbortSignal, approved?: "allow" | "discard", destination: string = win.webContents.getURL(),
+  { signal, approved, destination = win.webContents.getURL(), history = false }: {
+    signal?: AbortSignal; approved?: Permission; destination?: string; history?: boolean;
+  } = {},
 ): Promise<boolean> {
   const view = win.webContents;
   if (moving.has(win) || signal?.aborted || win.isDestroyed()) return false;
@@ -302,15 +358,15 @@ export async function navigateEditor(
   let requested = false;
   function navigation(event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>) {
     if (!event.isMainFrame || event.isSameDocument) return;
-    if (requested || event.url !== destination) {
-      view.off("will-prevent-unload", allow);
-      stopped();
-    }
+    if (requested || event.url !== destination) view.off("will-prevent-unload", allow);
+    if (requested) stopped();
     requested = true;
   }
   const done = () => settled.resolve(true);
   const stopped = () => settled.resolve(false);
-  const inPage = (_: Electron.Event, _url: string, main: boolean) => { if (main) done(); };
+  const inPage = (_: Electron.Event, url: string, main: boolean) => {
+    if (history && main && url === destination && !requested) done();
+  };
   function failed(_: Electron.Event, _code: number, _message: string, url: string, main: boolean): void {
     if (main && !isCloseProbe(view, url)) stopped();
   }
@@ -320,28 +376,30 @@ export async function navigateEditor(
   }
   // An account handoff already holds the editor lock. A cancelled quit must
   // let its local interim document finish loading.
-  moving.set(win, approved ? () => {} : cancel);
+  const owner = approved ? () => {} : cancel;
+  moving.set(win, owner);
   win.once("closed", cancel);
   until.addEventListener("abort", abort, { once: true });
   try {
-    const sample = (includeDraft: boolean) =>
-      Promise.race([revision(win, includeDraft), settled.promise.then(() => null)]);
-    const initial = !approved && from && !view.isCrashed() && !view.isLoadingMainFrame()
-      ? await sample(true) : undefined;
-    if (until.aborted || win.isDestroyed() || view.getURL() !== from) return false;
-    const decision = approved ?? await confirmLeave(win, undefined, until);
+    const snapshot = approved?.snapshot ?? editorSnapshot(win);
+    if (snapshot.win !== win) return false;
+    const answer = approved?.decision ?? await probeLeave(win, now() + 5000, until, false, snapshot);
+    const decision = answer === "ask" ? askDiscard(win) : answer;
     if (decision === "cancel" || until.aborted || win.isDestroyed()) return false;
-    if (!approved && from && !view.isCrashed()) {
-      const before = initial ?? await sample(true);
-      if (before === null || until.aborted || win.isDestroyed()) return false;
-      watching = true;
-      // Chromium rejects outstanding isolated-world calls when the old
-      // context goes away. Only a positive edit signal may stop a live load.
-      void view.executeJavaScriptInIsolatedWorld(999, [{ code: `window.watchLeave(${before},${token})` }])
-        .then(edited => { if (edited && moving.get(win) === cancel) cancel(); }, () => { if (!started) cancel(); });
-      const after = await sample(decision === "discard");
-      if (!unchangedEditor(before, after)) return false;
+    // Duplicate routing can start at did-navigate, before the new document
+    // accepts script execution. Arm its observer before starting another load.
+    if (snapshot.revision === undefined && from && !view.isCrashed()) {
+      await Promise.race([snapshot.capture(), settled.promise]);
+      if (until.aborted || win.isDestroyed()) return false;
     }
+    const before = snapshot.revision;
+    if (before != null) {
+      watching = true;
+      // Destruction rejects isolated-world calls. Only positive edits stop a live load.
+      void view.executeJavaScriptInIsolatedWorld(999, [{ code: `window.watchLeave(${before},${token})` }])
+        .then(edited => { if (edited && moving.get(win) === owner) cancel(); }, () => { if (!started) cancel(); });
+    }
+    if (!await Promise.race([snapshot.valid(decision === "discard"), settled.promise.then(() => false)])) return false;
     if (until.aborted || win.isDestroyed() || view.getURL() !== from || !valid()) return false;
     if (decision === "discard") view.once("will-prevent-unload", allow);
     view.on("did-start-navigation", navigation);

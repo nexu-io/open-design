@@ -1,7 +1,7 @@
-import { unchangedEditor, needsPreviewWarning } from "@open-design/desktop-core";
+import { needsPreviewWarning } from "@open-design/desktop-core";
 import type { BrowserWindow } from "electron";
 import type { DesktopShellRuntime } from "./main.js";
-import { confirmLeave, isCloseProbe, revision, lockEditor } from "./close.js";
+import { confirmLeave, isCloseProbe, editorSnapshot, lockEditor } from "./close.js";
 import { flushStore } from "./shutdown.js";
 
 export const quitBudgetMs = 9000;
@@ -100,14 +100,15 @@ export async function prepareRestart(
   async function verify(): Promise<boolean> {
     // If risk appears after an ordinary confirmation, stop without asking twice.
     if (!previewConfirmed && await hasPreviewRisk(runtime, signal)) return false;
-    const revisions = await Promise.all(windows.map(e => revision(e.win)));
-    if (revisions.includes(null) || !await probeAndFlush()) return false;
+    const snapshots = windows.map(e => editorSnapshot(e.win));
+    await Promise.all(snapshots.map(snapshot => snapshot.capture(false)));
+    if (snapshots.some(snapshot => snapshot.revision === null) || !await probeAndFlush()) return false;
     const fresh = await recheck(signal);
     // The second beforeunload can veto or write more state after the
     // network and native checks. Flush those writes before committing.
     if (!await probeAndFlush()) return false;
     if (!previewConfirmed && await hasPreviewRisk(runtime, signal)) return false;
-    const unchanged = await Promise.all(windows.map(async ({ win }, index) => unchangedEditor(revisions[index]!, await revision(win))));
+    const unchanged = await Promise.all(snapshots.map(snapshot => snapshot.valid(false)));
     if (!unchanged.every(Boolean) || !stable() || windows.some(e => e.win.webContents.isLoadingMainFrame())) return false;
     if (!windows.every(e => e.idle(onBusy))) return false;
     fresh();

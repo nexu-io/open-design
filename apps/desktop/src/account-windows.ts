@@ -15,7 +15,7 @@ import { attachDownloads } from "./downloads.js";
 import { attachUpdater } from "./updater.js";
 import { updateLocked } from "./update-restart.js";
 import { attachQuit, confirmDownloads, stopChild } from "./quit.js";
-import { confirmLeave, navigateEditor, cancelLeave } from "./close.js";
+import { lockForLeave, type Permission, navigateEditor, cancelLeave } from "./close.js";
 import { flushStore } from "./shutdown.js";
 import { requestLogin } from "./login-action.js";
 import { isStudioSite, resumeExpiredStudio, studio } from "./studio.js";
@@ -168,18 +168,19 @@ export async function openAccountWindows(
           const current = view.getURL();
           if (!isStudioSite(current)) return resumeExpiredStudio(view);
           if (current !== url) return;
-          await navigateEditor(editor, idle, () => view.reload(), signal);
+          await navigateEditor(editor, idle, () => view.reload(), { signal });
         }));
         return;
       }
-      const decisions = new Map<BrowserWindow, "allow" | "discard">();
+      const decisions = new Map<BrowserWindow, Permission>();
       for (const editor of editors.keys()) {
-        const decision = await confirmLeave(editor, undefined, signal, "lock");
-        if (decision === "cancel" || signal.aborted || !idle()) return;
+        const decision = await lockForLeave(editor, signal);
+        if (!decision || signal.aborted || !idle()) return;
         decisions.set(editor, decision);
       }
       const returning = group.suspendedAccount === candidate.accountId;
       if (!returning && !confirmDownloads(win, downloads, true)) return;
+      if (!(await Promise.all([...decisions.values()].map(entry => entry.snapshot.valid()))).every(Boolean)) return;
       if (signal.aborted || !idle() || win.isDestroyed()) return;
       const previous = runtime.getState().session.activeAccountId;
       const target = deriveAccountKey(candidate.accountId);
@@ -201,7 +202,7 @@ export async function openAccountWindows(
         // Revoke the outgoing editor without losing the guest tab's sessionStorage.
         // The local document also keeps quit and recovery available during commit.
         for (const [editor, decision] of decisions) {
-          await navigateEditor(editor, () => true, () => editor.loadURL(interim), undefined, decision, interim);
+          await navigateEditor(editor, () => true, () => editor.loadURL(interim), { approved: decision, destination: interim });
           if (editor.isDestroyed()) return;
           if (editor.webContents.getURL() !== interim) throw Error("Editor still active");
           editor.webContents.navigationHistory.clear();

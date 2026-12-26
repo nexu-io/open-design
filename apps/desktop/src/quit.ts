@@ -4,7 +4,7 @@ import { canRestartForUpdate } from "@open-design/desktop-core";
 import { connectingAgent } from "./agent-connect.js";
 import { cancelUpdateRestart, prepareRestart, quitBudgetMs, registerEditor, updateLocked, type QuitForUpdate } from "./update-restart.js";
 import { drainUpdates, reportInstallFailure } from "./updater.js";
-import { guardClose, confirmLeave, cancelLeave } from "./close.js";
+import { guardClose, lockForLeave, cancelLeave } from "./close.js";
 import { completeStage, flushDeadline, flushStore } from "./shutdown.js";
 import { app, dialog, powerMonitor, type BrowserWindow, type UtilityProcess } from "electron";
 import { drainAgentChanges, hasAgentChanges, stopAgentCleanup, fireAndLog } from "@open-design/desktop-adapters";
@@ -101,7 +101,7 @@ export function attachQuit(
   let expires = Infinity;
   let tighten: (() => void) | undefined;
   // Leave time for scope disposal even if a pending operation never settles.
-  async function within(work: Promise<unknown>, budgetMs: number): Promise<boolean> {
+  async function within(work: Promise<unknown>, budgetMs: number, accepted = (_: unknown) => true): Promise<boolean> {
     let timer: NodeJS.Timeout | undefined;
     let until = now() + budgetMs;
     const timeout = new Promise<false>(resolve => {
@@ -112,7 +112,7 @@ export function attachQuit(
       };
       tighten();
     });
-    try { return await Promise.race([work.then(() => true, () => false), timeout]); }
+    try { return await Promise.race([work.then(accepted, () => false), timeout]); }
     finally { clearTimeout(timer); tighten = undefined; }
   }
 
@@ -126,6 +126,7 @@ export function attachQuit(
   }
   function resume(): void {
     clearIntent();
+    validLeave = undefined;
     if (!group?.switching) for (const editor of windows()) editor.setEnabled(true);
     runtime.reports?.pause(false);
     login?.resume();
@@ -163,13 +164,15 @@ export function attachQuit(
     group.closingOne = true;
     try {
       cancelLeave(win);
-      if (await confirmLeave(win, undefined, undefined, "lock") === "cancel" || win.isDestroyed() || getState().quit.phase !== "Idle") return;
+      const permission = await lockForLeave(win);
+      if (!permission || win.isDestroyed() || getState().quit.phase !== "Idle") return;
       if (!confirmDownloads(win, own, false, true) || win.isDestroyed() || getState().quit.phase !== "Idle") return;
       try { profile.flushStorageData(); }
       catch {
         await dialog.showMessageBox(win, { message: (zh ? projectText.zh : projectText.en).saveFailed });
         return;
       }
+      if (!await permission.snapshot.valid() || getState().quit.phase !== "Idle") return;
       own.closing = true;
       retainTransfers(runtime, own);
       for (const child of own.children) fireAndLog(stopChild(child, 1500), "download_stop");
@@ -188,7 +191,8 @@ export function attachQuit(
   };
   win.on("close", pause);
   app.on("before-quit", pause);
-  guardClose(win, runtime, until => { flushUntil = until; begin(false); }, resume, {
+  let validLeave: (() => Promise<boolean>) | undefined;
+  guardClose(win, runtime, (until, valid) => { flushUntil = until; validLeave = valid; begin(false); }, resume, {
     locked: () => updateLocked(runtime), restarting: () => intent === "restart", requested: () => typeof intent === "object", idle: idleForUpdate,
   }, { confirm: () => confirmDownloads(win, downloads), revision: () => downloads.admissions ?? 0 },
   group && { windows, busy: () => group.closingOne || group.switching && group.editors.size > 1,
@@ -276,6 +280,14 @@ export function attachQuit(
       if (interactive && ok && !await within(Promise.resolve().then(() => profile.cookies.flushStore()), flushUntil - now())) ok = false;
     }
     if (!discard && !ok && interactive && !fast) return failed(attempt);
+    const unchanged = fast || prevalidated || !validLeave || await within(validLeave(), flushUntil - now(), Boolean);
+    if (!unchanged && !fast) {
+      clearTimeout(deadline);
+      expires = Infinity;
+      dispatch({ type: "QUIT_FLUSH_FAILED", attempt, monotonicNowMs: now() });
+      closing = downloads.closing = false;
+      return resume();
+    }
     const drain = completeStage(runtime, attempt, "flush-drafts").find(effect => effect.type === "DRAIN_IO");
     downloads.disposeFeedback();
     const children = downloads.children;

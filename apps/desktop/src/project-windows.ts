@@ -63,7 +63,7 @@ export function attachProjectWindows(
 
   async function leaveDuplicate(url: string) {
     if (!ready()) return;
-    await navigateEditor(win, () => ready() && view.getURL() === url && duplicate(url), () => view.loadURL(studio), undefined, undefined, studio);
+    await navigateEditor(win, () => ready() && view.getURL() === url && duplicate(url), () => view.loadURL(studio), { destination: studio });
   }
 
   function committed(url: string, inPage: boolean) {

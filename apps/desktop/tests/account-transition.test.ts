@@ -1086,3 +1086,14 @@ for (const cause of ["edit", "request failure", "timeout", "close", "revision ch
     assert.equal(second.webContents.getURL(), studio + "editor/two");
   });
 }
+
+it("rejects the previous document's permission after a same-URL commit", budget, async t => {
+  const { editorSnapshot } = await import("../dist/close.js");
+  const { first, second } = await pair(t);
+  const snapshot = editorSnapshot(first);
+  await snapshot.capture();
+  second.webContents.emit("did-navigate", {}, second.webContents.getURL(), 200);
+  assert.equal(await snapshot.valid(), true);
+  first.webContents.emit("did-navigate", {}, first.webContents.getURL(), 200);
+  assert.equal(await snapshot.valid(), false);
+});
