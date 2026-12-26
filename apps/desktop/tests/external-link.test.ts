@@ -69,6 +69,8 @@ it("rejects local names, private, loopback and reserved address literals includi
 // Exercise the actual isolated preload and main handler together. Only event
 // delivery, time and Electron's browser boundary are supplied by this fixture.
 const electron = "data:text/javascript," + encodeURIComponent(`
+  import { EventEmitter } from "node:events";
+  export const powerMonitor = new EventEmitter();
   export const dialog = {}, shell = {}, net = {}, BrowserWindow = {}, session = {}, Menu = {}, app = {}, clipboard = {};
 `);
 const hooks = registerHooks({

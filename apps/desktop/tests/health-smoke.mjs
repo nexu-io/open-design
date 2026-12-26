@@ -35,7 +35,7 @@ app.whenReady().then(async () => {
   assert.equal(before.items.some(item => item.label === "Share crash and stability reports"), false);
   assert.deepEqual(before.items.slice(3).map(item => item.type === "separator" ? "-" : item.label), [
     "-", "Desktop language (after restart)", "Download location",
-    "Automatically check for updates at startup", "Confirm before quitting",
+    "Automatically check for updates", "Confirm before quitting",
   ]);
   await capture(before, "no-destination");
   const menu = preferencesMenu(win, false, false, reports).submenu;

@@ -1,0 +1,42 @@
+{
+  "zh": {
+    "checking": "正在检查下载目录，本次先使用系统下载目录。",
+    "unchecked": "暂时无法检查下载目录，本次先使用系统下载目录。",
+    "unavailable": "下载目录不可用，已改用系统下载目录。",
+    "startup": "OpenDesign 无法启动",
+    "startupReason": {
+      "open": "无法打开应用数据。请重试，若问题仍然存在，请联系支持团队。",
+      "full": "应用数据盘空间不足。请释放空间后重试。",
+      "readonly": "应用数据盘为只读。请恢复写入后重试。",
+      "denied": "无权写入应用数据目录。请检查权限后重试。"
+    },
+    "startupButtons": ["重试", "退出"],
+    "saveReason": {
+      "full": "保存位置空间不足。",
+      "readonly": "保存位置为只读。",
+      "denied": "无权写入保存位置。"
+    },
+    "saveButtons": ["重试或另存为…", "取消下载"],
+    "exportAgain": "请重新导出并选择其他位置。"
+  },
+  "en": {
+    "checking": "Checking the download folder. Using the system Downloads folder this time.",
+    "unchecked": "Unable to check the download folder right now. Using the system Downloads folder this time.",
+    "unavailable": "Download folder unavailable. Using the system Downloads folder.",
+    "startup": "OpenDesign could not start",
+    "startupReason": {
+      "open": "OpenDesign could not open its app data. Try again or contact support if the problem persists.",
+      "full": "Not enough space on the app data drive. Free up space and retry.",
+      "readonly": "The app data drive is read-only. Enable writing and retry.",
+      "denied": "No permission to write app data. Check permissions and retry."
+    },
+    "startupButtons": ["Retry", "Quit"],
+    "saveReason": {
+      "full": "Not enough space at the save location.",
+      "readonly": "The save location is read-only.",
+      "denied": "No permission to write to the save location."
+    },
+    "saveButtons": ["Retry or Save As…", "Cancel download"],
+    "exportAgain": " Export again and choose a different location."
+  }
+}

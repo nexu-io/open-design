@@ -1,4 +1,4 @@
-type FailureKind = "disk" | "network" | "verification" | "reinstall" | "other";
+type FailureKind = "date" | "disk" | "network" | "verification" | "reinstall" | "other";
 
 export class UpdateFailure extends Error {
   readonly kind: FailureKind;
@@ -13,6 +13,9 @@ export function updateFailureKind(error: unknown): FailureKind {
   if (error instanceof UpdateFailure) return error.kind;
   if (error instanceof Error && "code" in error) {
     switch (error.code) {
+      case "CERT_HAS_EXPIRED":
+      case "CERT_NOT_YET_VALID":
+      case "ERR_CERT_DATE_INVALID": return "date";
       case "ENOSPC":
       case "EDQUOT": return "disk";
       case "ENOTFOUND":

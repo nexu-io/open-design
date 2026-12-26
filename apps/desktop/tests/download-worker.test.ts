@@ -49,7 +49,7 @@ for (const [kind, headers, total] of [
 }
 
 for (const [kind, expected] of [
-  ["offline", "interrupted"], ["ignored range", "interrupted"], ["missing", "failed"],
+  ["full", "failed"], ["offline", "interrupted"], ["ignored range", "interrupted"], ["missing", "failed"],
 ]) it("returns a clean worker outcome for " + kind + " without changing partial bytes", async t => {
   const root = mkdtempSync(join(tmpdir(), "worker-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -63,6 +63,7 @@ for (const [kind, expected] of [
   const exited = Promise.withResolvers<number>();
   t.mock.method(process, "exit", exited.resolve);
   net.fetch = async () => {
+    if (kind === "full") return { status: 200, headers: new Headers({ "content-length": String(Number.MAX_SAFE_INTEGER) }), body: [] };
     if (kind === "offline") throw Error("offline");
     return { status: kind === "missing" ? 404 : 200, headers: new Headers() };
   };
@@ -73,8 +74,8 @@ for (const [kind, expected] of [
   });
   try { await import("../dist/download-worker.js?" + kind); }
   finally { hooks.deregister(); }
-  port.emit("message", { data: { url: "https://assets.invalid/file", path, partial } });
+  port.emit("message", { data: { url: "https://assets.invalid/file", path, partial: kind === "full" ? undefined : partial } });
   assert.equal(await exited.promise, 0);
-  assert.deepEqual(messages, [kind === "offline" ? { result: "interrupted", partial } : { result: expected }]);
+  assert.deepEqual(messages, [kind === "full" ? { result: "failed", reason: "full" } : kind === "offline" ? { result: "interrupted", partial } : { result: expected }]);
   assert.equal(readFileSync(path, "utf8"), "ab");
 });

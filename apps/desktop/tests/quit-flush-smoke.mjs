@@ -34,7 +34,12 @@ app.whenReady().then(async () => {
   await win.loadURL("data:text/html,<textarea>draft</textarea>");
   await delay(50);
   let installed = false;
-  assert.equal(await quit(async () => { installed = true; }), false);
+  assert.equal(await quit(async () => { installed = true; }, assert.fail), false);
+  assert.equal(choices, 0, "updates never offer to discard unsaved data");
+  assert.ok(win.isEnabled() && !win.isDestroyed());
+  assert.equal(runtime.getState().quit.phase, "Idle");
+  assert.deepEqual(destroyed.splice(0), [false]);
+  win.close();
   await delay(350);
   assert.equal(destroyed[0], false, "WAL must run before window destruction");
   assert.equal(events.filter(e => e === "QUIT_FLUSH_FAILED").length, 1);

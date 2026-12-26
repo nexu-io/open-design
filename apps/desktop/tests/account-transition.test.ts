@@ -27,12 +27,13 @@ const hooks = registerHooks({
     return name === "electron" || name === "./login-action.js" ? { url: native, shortCircuit: true } : next(name, context);
   },
 });
-const { app, dialog, session, powerMonitor, powerSaveBlocker } = await import(native);
+const { app, dialog, session, powerMonitor, powerSaveBlocker, net } = await import(native);
 const { openAccountWindows } = await import("../dist/account-windows.js");
 const { attachStudio, studio } = await import("../dist/studio.js");
 hooks.deregister();
 
 async function setup(t: TestContext, withStudio = false) {
+  net.isOnline = () => true;
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), "account-switch-")));
   const runtime = bootstrapDesktopShell(root);
   const events = new EventEmitter();
@@ -66,19 +67,20 @@ async function setup(t: TestContext, withStudio = false) {
 
   let login: () => void;
   let current;
-  await openAccountWindows(root, runtime, (profile, signIn) => {
+  await openAccountWindows(root, runtime, (profile, signIn, ready) => {
     login = signIn;
     log.push("window:" + state().phase);
     let destroyed = false, url = "";
     const win = Object.assign(new EventEmitter(), {
       webContents: Object.assign(new EventEmitter(), {
-        setWindowOpenHandler() {},
+        setWindowOpenHandler(handler) { this.popup = handler; },
+        reload() { log.push("reload:" + url); },
         async loadURL(next: string) { url = next; log.push("load:" + next); },
         id: log.length, session: profile, isCrashed: () => false, isLoadingMainFrame: () => true,
         isDestroyed: () => destroyed, getURL: () => url, navigationHistory: { clear() {} },
       }),
       isDestroyed: () => destroyed, destroy() { destroyed = true; win.emit("closed"); },
-      show() {}, setEnabled() {},
+      show() {}, setEnabled() {}, isMinimized: () => false, focus() { events.emit("focused", win); },
       async loadURL(next: string) {
         url = next;
         if (decodeURIComponent(url).includes("Signing in")) events.emit("interim");
@@ -86,12 +88,11 @@ async function setup(t: TestContext, withStudio = false) {
       },
     });
     current = win;
-    const open = withStudio ? attachStudio(win, true, signIn) : undefined;
+    const open = withStudio ? attachStudio(win, true, signIn, false, undefined, undefined, ready) : undefined;
     if (withStudio) t.after(() => { if (!destroyed) win.destroy(); });
-    return { win, open: () => { open?.(); events.emit("open", profile); } };
+    return { win, open: (url?: string) => { open?.(url); events.emit("open", profile); } };
   });
-  function download(cancel: () => void) {
-    const win = current;
+  function download(cancel: () => void, win = current) {
     const url = win.webContents.getURL;
     win.webContents.getURL = () => "https://open-design.ai/studio/";
     const item = Object.assign(new EventEmitter(), {
@@ -218,7 +219,7 @@ for (const discard of [false, true]) it(discard ? "discards a stalled cookie wri
   assert.equal(f.disk().active, null);
 });
 
-it("refreshes a verified active account without retiring or reopening its editor", budget, async t => {
+it("refreshes a verified active account without retiring a non-Studio document", budget, async t => {
   const f = await setup(t);
   await f.attempt("A");
   const win = f.window();
@@ -403,6 +404,25 @@ it("offers sign-in for a Studio 401 and restores only the project after the same
   assert.equal(f.view.getURL(), studio + "project/p_1-2");
 });
 
+it("reloads the live editor after consent without stopping a download", budget, async t => {
+  const f = await setup(t, true);
+  await f.attempt("A");
+  const view = f.window().webContents;
+  await view.loadURL(studio + "editor/p");
+  f.download(() => assert.fail("download cancelled"));
+  f.log.length = 0;
+  dialog.showMessageBoxSync = () => { f.log.push("discard"); return 1; };
+  view.reload = () => { f.log.push("reload"); f.events.emit("reloaded"); };
+  await f.attempt("A", "written", async () => { f.events.emit("written"); });
+  assert.deepEqual(f.log, ["commit:Active"]);
+  view.isLoadingMainFrame = () => false;
+  const reloaded = once(f.events, "reloaded");
+  assert.ok(view.listenerCount("did-stop-loading") > 0, "wait for the active document");
+  view.emit("did-stop-loading");
+  await reloaded;
+  assert.deepEqual(f.log, ["commit:Active", "discard", "reload"]);
+});
+
 it("opens home in the new account without replaying an expired project", budget, async t => {
   const f = await expired(t);
   await f.attempt("B");
@@ -419,11 +439,20 @@ for (const path of ["settings/general", "project/a/b", "project/%41", "project/"
   });
 }
 
-it("keeps network recovery for other HTTP errors", budget, async t => {
-  const f = await expired(t, "project/p", 503);
-  assert.match(decodeURIComponent(f.page), /检查网络/);
+for (const status of [500, 503]) it("explains HTTP " + status + " without retrying on resume or sign-in", budget, async t => {
+  const f = await expired(t, "project/p", status);
+  assert.match(decodeURIComponent(f.page), /服务器/);
+  powerMonitor.emit("resume");
+  assert.equal(f.view.getURL(), f.page);
   await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
   assert.equal(f.view.getURL(), f.page);
+});
+
+it("retries the canonical editor after a successful refresh on network recovery", budget, async t => {
+  const f = await expired(t, "editor/p/?private=value#fragment", 404);
+  assert.match(decodeURIComponent(f.page), /检查网络/);
+  await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
+  assert.equal(f.view.getURL(), studio + "editor/p");
 });
 
 it("allows retry after a cancelled or failed refresh without navigating early", budget, async t => {
@@ -459,5 +488,426 @@ it("never replays a project from the separate apps origin", budget, async t => {
   const page = f.view.getURL();
   assert.match(decodeURIComponent(page), /检查网络/);
   await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
-  assert.equal(f.view.getURL(), page);
+  assert.equal(f.view.getURL(), studio);
+});
+
+it("offers a neutral retry for SQLite CANTOPEN on a writable volume without exposing the file", async t => {
+  const { retryStartup } = await import("../dist/startup-storage.js");
+  const root = mkdtempSync(join(tmpdir(), "startup-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  app.getPath = () => join(root, "profile");
+  app.getLocale = () => "en";
+  dialog.showMessageBoxSync = options => {
+    assert.match(options.detail, /could not open|无法打开/i);
+    assert.doesNotMatch(options.detail, /private|permission|space|read-only/i);
+    return 0;
+  };
+  assert.equal(await retryStartup({ code: "ERR_SQLITE_ERROR", errcode: 14, message: "private" }, root), true);
+  assert.equal(await retryStartup(Error("unrelated"), root), false);
+});
+
+for (const [code, detail] of [["ENOSPC", "space"], ["EROFS", "read-only"], ["EACCES", "permission"]]) {
+  it("retries first profile creation after " + code + " before opening any window", async t => {
+    const { SafeJsonFile } = await import("@open-design/desktop-adapters");
+    const root = realpathSync.native(mkdtempSync(join(tmpdir(), "profile-retry-")));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const runtime = bootstrapDesktopShell(root);
+    t.after(() => runtime.appScope.dispose());
+    app.getPath = () => join(root, "profile");
+    app.getLocale = () => "en";
+    let prompts = 0;
+    dialog.showMessageBoxSync = options => {
+      assert.ok(options.detail.includes(detail));
+      assert.deepEqual(options.buttons, ["Retry", "Quit"]);
+      assert.equal(options.cancelId, 1);
+      return prompts++;
+    };
+    t.mock.method(SafeJsonFile.prototype, "write", () => { throw Object.assign(Error("private"), { code }); });
+    await assert.rejects(openAccountWindows(root, runtime, assert.fail), { code });
+    assert.equal(prompts, 2);
+  });
+}
+
+for (const [code, message] of [[-200, /证书/], [-202, /证书/], [-201, /系统日期.*自动对时/], [-130, /代理/], [-111, /代理/]] as const) {
+  it("explains Studio error " + code + " without automatic retries", budget, async t => {
+    const f = await expired(t, "project/p", 200);
+    f.view.emit("did-fail-load", {}, code, "", studio + "project/p?private", true);
+    const page = f.view.getURL();
+    assert.match(decodeURIComponent(page), message);
+    assert.doesNotMatch(decodeURIComponent(page), /private/);
+    powerMonitor.emit("resume");
+    assert.equal(f.view.getURL(), page);
+  });
+}
+
+it("retries only a failed project on resume and stops after three attempts", budget, async t => {
+  const f = await expired(t, "project/p", 200);
+  const project = studio + "project/p_1-2";
+  const fail = () => f.view.emit("did-fail-load", {}, -106, "", project + "/?private#fragment", true);
+  for (let i = 0; i < 3; i++) {
+    fail();
+    const page = f.view.getURL();
+    assert.doesNotMatch(decodeURIComponent(page), /private|fragment|p_1/);
+    f.view.emit("did-navigate", {}, page, -1);
+    powerMonitor.emit("resume");
+    assert.equal(f.view.getURL(), project);
+  }
+  fail();
+  const last = f.view.getURL();
+  powerMonitor.emit("resume");
+  assert.equal(f.view.getURL(), last);
+  await f.attempt("B");
+  powerMonitor.emit("resume");
+  assert.equal(f.window().webContents.getURL(), studio);
+});
+
+it("retries on reconnect but leaves a denied project and a live editor alone", budget, async t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const f = await expired(t, "project/p", 200);
+  let online = false;
+  net.isOnline = () => online;
+  const project = studio + "project/p";
+  f.view.emit("did-fail-load", {}, -106, "", project, true);
+  t.mock.timers.tick(3000);
+  assert.match(f.view.getURL(), /^data:/);
+  online = true;
+  t.mock.timers.tick(3000);
+  assert.equal(f.view.getURL(), project);
+  f.view.emit("did-navigate", {}, project, 403);
+  const denied = f.view.getURL();
+  assert.match(decodeURIComponent(denied), /权限/);
+  assert.match(decodeURIComponent(denied), /打开 Studio/);
+  powerMonitor.emit("resume");
+  t.mock.timers.tick(30000);
+  assert.equal(f.view.getURL(), denied);
+  await f.view.loadURL(project);
+  f.view.emit("did-navigate", {}, project, 200);
+  f.log.length = 0;
+  powerMonitor.emit("resume");
+  t.mock.timers.tick(30000);
+  assert.deepEqual(f.log, []);
+});
+
+it("retires a pending offline retry before another account can resume", budget, async t => {
+  const f = await expired(t, "project/p", 200);
+  f.view.emit("did-fail-load", {}, -106, "", studio + "project/old", true);
+  const switching = f.attempt("B");
+  // requestLogin has started, but the outgoing document is still visible.
+  powerMonitor.emit("resume");
+  await switching;
+  powerMonitor.emit("resume");
+  assert.equal(f.window().webContents.getURL(), studio);
+  assert.ok(!f.log.some(line => line.includes("project/old")));
+});
+
+it("keeps manual retry on the canonical project and never replays a subframe", budget, async t => {
+  const f = await expired(t, "project/p", 200);
+  const project = studio + "project/active";
+  f.view.emit("did-fail-load", {}, -106, "", project + "?private#state", true);
+  f.view.emit("did-fail-load", {}, -106, "", studio + "project/frame", false);
+  let prevented = false;
+  f.view.emit("will-navigate", { url: studio, preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(f.view.getURL(), project);
+});
+
+for (const initial of ["certificate", "exhausted"]) {
+  it("gives a manual retry a fresh budget after " + initial, budget, async t => {
+    const f = await expired(t, "project/p", 200);
+    const project = studio + "project/p";
+    const fail = (code: number) => f.view.emit("did-fail-load", {}, code, "", project, true);
+    if (initial === "certificate") fail(-201);
+    else {
+      for (let i = 0; i < 3; i++) {
+        fail(-106);
+        powerMonitor.emit("resume");
+      }
+      fail(-106);
+    }
+    f.log.length = 0;
+    f.view.emit("will-navigate", { url: studio, preventDefault() {} });
+    assert.equal(f.view.getURL(), project);
+    for (let i = 0; i < 4; i++) {
+      fail(-106);
+      powerMonitor.emit("resume");
+    }
+    assert.equal(f.log.filter(line => line === "load:" + project).length, 4);
+  });
+}
+
+it("shares three automatic attempts across changing redirect targets and wake sources", budget, async t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const f = await expired(t, "project/a", 200);
+  for (let i = 0; i < 10; i++) {
+    const project = studio + (i % 2 ? "project/b" : "project/a");
+    f.view.emit("did-fail-load", {}, -106, "", project, true);
+    f.view.emit("did-navigate", {}, f.view.getURL(), -1);
+    if (i % 2) t.mock.timers.tick(3000);
+    else powerMonitor.emit("resume");
+  }
+  assert.deepEqual(f.log.filter(line => line.startsWith("load:" + studio)),
+    ["a", "b", "a"].map(id => "load:" + studio + "project/" + id));
+});
+
+async function pair(t: TestContext) {
+  const f = await setup(t, true);
+  await f.attempt("A");
+  const first = f.window();
+  const popup = async (win, id) => {
+    const url = studio + "editor/" + id;
+    const view = win.webContents;
+    view.executeJavaScriptInIsolatedWorld = async () => ({ href: url });
+    const decision = view.popup({ url, referrer: { url: view.getURL() } });
+    await tick();
+    return decision;
+  };
+  await first.webContents.loadURL(studio + "editor/one");
+  first.webContents.emit("did-navigate", {}, first.webContents.getURL(), 200);
+  assert.equal((await popup(first, "two")).action, "deny");
+  const second = f.window();
+  assert.notEqual(first, second, "project popup needs its own window");
+  assert.equal(first.webContents.getURL(), studio + "editor/one");
+  assert.equal(second.webContents.getURL(), studio + "editor/two");
+  assert.equal(first.webContents.session, second.webContents.session);
+  return { ...f, first, second, popup };
+}
+
+it("focuses duplicate project requests including pending loads and closes only one sibling", budget, async t => {
+  const { first, second, popup, events, runtime } = await pair(t);
+  const focused = [];
+  events.on("focused", win => focused.push(win));
+  await popup(first, "two");
+  await popup(second, "one");
+  assert.deepEqual(focused, [second, first]);
+  const closed = once(first, "closed");
+  first.emit("close", { preventDefault() {} });
+  await closed;
+  assert.equal(second.isDestroyed(), false);
+  assert.equal(runtime.getState().quit.phase, "Idle");
+});
+
+it("keeps the editor when an in-page repair fails or a full duplicate is declined", budget, async t => {
+  const { first, second, events } = await pair(t);
+  const focused = [];
+  events.on("focused", win => focused.push(win));
+  const view = second.webContents;
+  view.emit("did-navigate", {}, view.getURL(), 200);
+  const target = first.webContents.getURL();
+  await view.loadURL(target);
+  view.executeJavaScriptInIsolatedWorld = async () => { throw Error("Document changed"); };
+  view.emit("did-navigate-in-page", {}, target, true);
+  await tick();
+  assert.deepEqual(focused, [first]);
+  assert.equal(view.getURL(), target);
+  const prompts = [];
+  dialog.showMessageBoxSync = win => { prompts.push(win); return 0; };
+  view.emit("did-navigate", {}, target, 200);
+  await tick();
+  assert.deepEqual(prompts, [second]);
+  assert.equal(view.getURL(), target);
+});
+
+it("a veto from the second editor keeps both alive on app quit and switch", budget, async t => {
+  const f = await pair(t);
+  const prompts = [];
+  dialog.showMessageBoxSync = win => { prompts.push(win); return Number(win === f.first); };
+  f.quit();
+  await tick(); await tick(); await tick();
+  assert.deepEqual(prompts.splice(0), [f.first, f.second]);
+  assert.equal(f.runtime.getState().quit.phase, "Idle");
+  app.candidate = { accountId: "B", commit: assert.fail };
+  f.second.webContents.emit("will-navigate", { url: studio + "auth/login", preventDefault() {} });
+  await tick(); await tick(); await tick();
+  assert.ok(prompts.includes(f.second));
+  assert.equal(f.first.isDestroyed() || f.second.isDestroyed(), false);
+  assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+});
+
+it("refreshes both expired editors and retires the whole account on switch", budget, async t => {
+  const f = await pair(t);
+  for (const win of [f.first, f.second]) {
+    const view = win.webContents;
+    view.isLoadingMainFrame = () => false;
+    view.emit("did-navigate", {}, view.getURL(), 401);
+    assert.match(decodeURIComponent(view.getURL()), /登录已过期/);
+  }
+  await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
+  assert.equal(f.first.webContents.getURL(), studio + "editor/one");
+  assert.equal(f.second.webContents.getURL(), studio + "editor/two");
+  await f.attempt("B");
+  assert.ok(f.first.isDestroyed() && f.second.isDestroyed());
+  assert.equal(f.window().webContents.getURL(), studio);
+});
+
+for (const action of ["close", "quit", "switch"]) it("counts downloads by owner for multi-window " + action, budget, async t => {
+  const f = await pair(t);
+  let cancelled = 0;
+  f.download(() => cancelled++, f.first);
+  f.download(() => cancelled++, f.second);
+  const prompts = [];
+  dialog.showMessageBoxSync = (_, options) => {
+    if (!options.noLink) return 1;
+    prompts.push(options.message);
+    f.events.emit("waiting");
+    return options.cancelId;
+  };
+  if (action === "switch") await f.attempt("B", "waiting");
+  else {
+    const waiting = once(f.events, "waiting");
+    if (action === "quit") f.quit();
+    else f.first.emit("close", { preventDefault() {} });
+    await waiting;
+    await tick();
+  }
+  assert.deepEqual(prompts, [action === "close" ? "1 download still pending." : "2 downloads still pending."]);
+  assert.equal(cancelled, 0);
+  assert.equal(f.runtime.getState().quit.phase, "Idle");
+  assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+});
+
+it("holds downloads in both windows on failed switch until the original account returns", budget, async t => {
+  const f = await pair(t);
+  let cancelled = 0;
+  f.download(() => cancelled++, f.first);
+  f.download(() => cancelled++, f.second);
+  await f.attempt("B", "recovery", async () => { throw Error("write failed"); });
+  assert.equal(cancelled, 0);
+  assert.deepEqual(f.snapshot(), ["SignedOut", null, null]);
+  await f.attempt("A");
+  assert.equal(cancelled, 0);
+  assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+  assert.equal(f.first.webContents.getURL(), studio);
+  assert.equal(f.second.webContents.getURL(), studio);
+});
+
+it("keeps both projects open when a single-window storage flush fails", budget, async t => {
+  const f = await pair(t);
+  const warned = Promise.withResolvers();
+  dialog.showMessageBox = async () => { warned.resolve(); };
+  f.first.webContents.session.flushStorageData = () => { throw Error("storage busy"); };
+  f.first.emit("close", { preventDefault() {} });
+  await warned.promise;
+  await tick();
+  assert.equal(f.runtime.getState().quit.phase, "Idle");
+  assert.ok(!f.first.isDestroyed() && !f.second.isDestroyed());
+});
+
+it("refreshes a live sibling and restores the failed editor after one cookie commit", budget, async t => {
+  const f = await pair(t);
+  const live = f.first.webContents, failed = f.second.webContents;
+  live.reload = () => f.events.emit("liveReload", live.getURL());
+  const reloaded = once(f.events, "liveReload");
+  live.isLoadingMainFrame = failed.isLoadingMainFrame = () => false;
+  failed.emit("did-navigate", {}, failed.getURL() + "?private", 404);
+  dialog.showMessageBoxSync = () => 1;
+  f.log.length = 0;
+  await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
+  assert.equal(failed.getURL(), studio + "editor/two");
+  assert.deepEqual(await reloaded, [studio + "editor/one"]);
+  assert.equal(f.log.filter(line => line === "commit:Active").length, 1);
+});
+
+it("keeps one project owner across automatic and manual recovery in a sibling", budget, async t => {
+  const { first, second, events } = await pair(t);
+  const focused = [];
+  events.on("focused", win => focused.push(win));
+  const view = second.webContents;
+  view.isLoadingMainFrame = () => false;
+  view.emit("did-fail-load", {}, -106, "", studio + "project/one", true);
+  const recovery = view.getURL();
+  assert.match(recovery, /^data:/);
+  powerMonitor.emit("resume");
+  assert.equal(view.getURL(), recovery);
+  assert.deepEqual(focused, []);
+  const retry = () => view.emit("will-navigate", { url: studio, preventDefault() {} });
+  retry();
+  assert.deepEqual(focused, [first]);
+  assert.equal(view.getURL(), recovery);
+  first.destroy();
+  retry();
+  assert.equal(view.getURL(), studio + "project/one");
+});
+
+for (const action of ["sign-in", "resume", "manual"]) {
+  it("never replays the separate apps editor on " + action, budget, async t => {
+    const f = await expired(t, "explore", 200);
+    const other = "https://apps.open-design.ai/editor/other?fixture#part";
+    if (action === "sign-in") {
+      f.view.emit("did-navigate", {}, other, 401);
+      await f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
+    } else {
+      f.view.emit("did-fail-load", {}, -106, "", other, true);
+      if (action === "resume") powerMonitor.emit("resume");
+      else f.view.emit("will-navigate", { url: studio, preventDefault() {} });
+    }
+    assert.equal(f.view.getURL(), studio);
+  });
+}
+
+it("counts only issued retries when a sibling already owns the project", budget, async t => {
+  const f = await pair(t);
+  const view = f.second.webContents;
+  view.isLoadingMainFrame = () => false;
+  const target = studio + "project/one";
+  const fail = () => view.emit("did-fail-load", {}, -106, "", target, true);
+  fail();
+  view.emit("did-stop-loading");
+  f.log.length = 0;
+  f.events.on("focused", assert.fail);
+  for (let i = 0; i < 3; i++) powerMonitor.emit("resume");
+  assert.deepEqual(f.log, []);
+  f.first.destroy();
+  for (let i = 0; i < 4; i++) {
+    powerMonitor.emit("resume");
+    fail();
+  }
+  assert.deepEqual(f.log.filter(line => line === "load:" + target), Array(3).fill("load:" + target));
+});
+
+for (const phase of ["cookie write", "load wait"]) {
+  it("keeps the surviving editor signed in when a sibling closes during " + phase, budget, async t => {
+    const f = await pair(t);
+    const a = f.first.webContents, b = f.second.webContents;
+    for (const view of [a, b]) {
+      view.emit("did-navigate", {}, view.getURL(), 401);
+      view.emit("did-stop-loading");
+      view.isLoadingMainFrame = () => phase === "load wait";
+    }
+    const gate = Promise.withResolvers<void>();
+    await f.attempt("A", "committing", async () => { f.events.emit("committing"); await gate.promise; });
+    if (phase === "load wait") {
+      gate.resolve();
+      await tick();
+    }
+    const closed = once(f.first, "closed");
+    f.first.emit("close", { preventDefault() {} });
+    await closed;
+    gate.resolve();
+    b.isLoadingMainFrame = () => false;
+    b.emit("did-stop-loading");
+    await tick();
+    assert.equal(b.getURL(), studio + "editor/two");
+    assert.deepEqual(f.snapshot(), ["Active", "A", "A"]);
+  });
+}
+
+it("retains an expired destination until the sibling owning it closes", budget, async t => {
+  const f = await pair(t);
+  const a = f.first.webContents, b = f.second.webContents;
+  a.isLoadingMainFrame = b.isLoadingMainFrame = () => false;
+  const target = studio + "editor/two";
+  b.emit("did-navigate", {}, target, 401);
+  const expiredPage = b.getURL();
+  b.emit("did-stop-loading");
+  await a.loadURL(target);
+  a.emit("did-navigate", {}, target, 200);
+  const refresh = () => f.attempt("A", "refreshed", async () => { f.events.emit("refreshed"); });
+  const focused = once(f.events, "focused");
+  await refresh();
+  assert.equal((await focused)[0], f.first);
+  assert.equal(b.getURL(), expiredPage);
+  await tick();
+  f.first.destroy();
+  await refresh();
+  assert.equal(b.getURL(), target);
 });
