@@ -168,15 +168,7 @@ app.whenReady().then(async () => {
   const popup = async y => {
     phase = "activate source " + (y ?? "preview");
     await focus(first);
-    // Native focus can precede Chromium focus on Windows. Deliver the test
-    // click only once the source document can actually receive input.
-    await source.executeJavaScript(`new Promise(resolve => {
-      function ready() {
-        if (document.hasFocus()) resolve(true);
-        else requestAnimationFrame(ready);
-      }
-      requestAnimationFrame(ready);
-    })`);
+    await source.executeJavaScript("new Promise(resolve => requestAnimationFrame(resolve))");
     phase = "popup " + (y ?? "preview");
     popupSeen = Promise.withResolvers();
     if (y) {

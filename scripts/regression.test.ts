@@ -43,5 +43,5 @@ test("edge lanes record missing runners and replayable failures", t => {
   assert.equal(invoke("pull_request").status, 1);
   assert.match(readFileSync(join(cwd, "pull_request/replay.txt"), "utf8"), /open then close 20261226 5/);
   assert.equal(invoke("workflow_call").status, 1);
-  assert.match(readFileSync(join(cwd, "workflow_call/replay.txt"), "utf8"), /open then close 178956971 100/);
+  assert.match(readFileSync(join(cwd, "workflow_call/replay.txt"), "utf8"), /open then close 178956971 1000$/m);
 });

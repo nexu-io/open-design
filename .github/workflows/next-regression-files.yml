@@ -1,0 +1,68 @@
+name: Desktop file edge release sample
+on:
+  push:
+    branches: [heggria/regress-ci]
+    paths: [.github/workflows/next-regression-files.yml]
+permissions:
+  contents: read
+concurrency:
+  group: file-edge-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    name: ${{ matrix.suite }} / ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15, macos-15-intel, windows-2025]
+        suite: [edge-files]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      VERIFIED: ''
+      SHARD: 1/1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Stage pinned test producers for the integration sample
+        shell: bash
+        env:
+          LANE: ${{ matrix.suite }}
+        run: |
+          stage() {
+            git fetch --no-tags --depth=1 https://github.com/nexu-io/open-design.git "$1"
+            git restore --source="$1" --worktree -- "apps/desktop/tests/regression/$2"
+          }
+          stage 13444a05aea352e86ce0ed06d7604327bbcebbb6 edge/files
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - name: Set up isolated Linux display
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth openbox libgtk-3-0t64 libnss3 libasound2t64
+      - name: Run desktop cases
+        if: "!env.VERIFIED"
+        shell: bash
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          ci=apps/desktop/tests/regression/ci
+          run=(node)
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            run=(xvfb-run -a -s "-screen 0 1600x1000x24 -nolisten tcp" bash "$ci/linux.sh")
+          fi
+          "${run[@]}" scripts/regression/run.mjs "$SUITE" evidence "$SHARD" "$GITHUB_SHA"
+      - if: always() && !env.VERIFIED
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: regression-data-${{ matrix.os }}-${{ matrix.suite }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 5

@@ -24,26 +24,47 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      jobs: ${{ steps.matrix.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: regression-history
+          key: desktop-corpus-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: desktop-corpus-v1-
+      - id: matrix
+        run: |
+          node --input-type=module - <<'JS'
+          import { schedule } from "./apps/desktop/tests/regression/ci/plan.mjs";
+          schedule("regression-history", process.env.GITHUB_EVENT_NAME === "pull_request");
+          JS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: regression-plan
+          path: regression-history/
+          retention-days: 5
+          if-no-files-found: error
+
   regression:
+    needs: plan
     name: ${{ matrix.suite }} / ${{ matrix.os }}
     continue-on-error: ${{ github.event_name == 'pull_request' }}
     strategy:
       fail-fast: false
       max-parallel: 22
       matrix:
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest","macos-15","macos-15-intel","windows-2025"]') }}
-        suite: ${{ fromJSON(github.event_name == 'pull_request' && '["smoke","risk"]' || '["smoke","risk","pairs","journey","native"]') }}
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"ubuntu-latest","suite":"edge-files"},{"os":"windows-2025","suite":"edge-windows"},{"os":"macos-15","suite":"edge-mac"}]' || '[{"os":"ubuntu-latest","suite":"edge-files"},{"os":"windows-2025","suite":"edge-windows"},{"os":"macos-15","suite":"edge-mac"},{"os":"macos-15-intel","suite":"edge-mac"}]') }}
-        exclude:
-          - os: ubuntu-latest
-            suite: journey
-          - os: ubuntu-latest
-            suite: native
+        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ github.event_name == 'pull_request' && 15 || 45 }}
     env:
       VERIFIED: ${{ matrix.suite == 'journey' && ((matrix.os == 'macos-15' && inputs.arm64) || (matrix.os == 'macos-15-intel' && inputs.intel) || (matrix.os == 'windows-2025' && inputs.windows)) || '' }}
-      SHARD: ${{ github.event_name == 'pull_request' && matrix.suite == 'risk' && '1/5' || '1/1' }}
+      SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -93,12 +114,18 @@ jobs:
           OD_INTERNAL_OUT="$PWD/$(node packaging/internal/output.mjs)"
           node packaging/internal/build.mjs "darwin-$(node -p process.arch)"
           echo "OD_BEFORE_OUT=$OD_INTERNAL_OUT" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: startsWith(matrix.suite, 'edge-')
+        with:
+          name: regression-plan
+          path: regression-history
       - name: Run desktop cases
         if: "!env.VERIFIED"
         shell: bash
         env:
           COMPILER: ${{ steps.nsis.outputs.compiler }}
           SUITE: ${{ matrix.suite }}
+          HISTORY: regression-history/${{ matrix.key }}
         run: |
           ci=apps/desktop/tests/regression/ci
           run=(node)
@@ -113,7 +140,7 @@ jobs:
       - if: always() && !env.VERIFIED
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: regression-data-${{ matrix.os }}-${{ matrix.suite }}
+          name: ${{ matrix.artifact }}
           path: evidence/
           if-no-files-found: error
           retention-days: 5
@@ -126,7 +153,7 @@ jobs:
     if: always() && !cancelled() && github.event_name != 'pull_request'
     needs: regression
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -142,6 +169,10 @@ jobs:
         with:
           pattern: regression-data-*
           path: evidence
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: regression-plan
+          path: regression-history
       - name: Compare with the previous desktop beta and enforce the full gate
         run: |
           previous=$(git describe --tags --abbrev=0 --match 'desktop-next-v*' "$GITHUB_SHA^" || true)
@@ -151,7 +182,13 @@ jobs:
           else
             echo "::error::Missing previous desktop-next-v* release tag"
           fi
-          node apps/desktop/tests/regression/ci/report.mjs evidence summary "$GITHUB_SHA"
+          export NODE_OPTIONS=--max-old-space-size=8192
+          node apps/desktop/tests/regression/ci/report.mjs evidence summary "$GITHUB_SHA" regression-history
+      - if: always() && github.ref == 'refs/heads/next' && hashFiles('regression-history/timing-profile.json') != ''
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: regression-history
+          key: desktop-corpus-v1-${{ github.run_id }}-${{ github.run_attempt }}
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

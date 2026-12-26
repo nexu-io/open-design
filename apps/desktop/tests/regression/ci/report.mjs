@@ -3,11 +3,9 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join, resolve } from "node:path";
 import { discover, manifest } from "../smoke/registry.mjs";
 
-const runners = {
-  "ubuntu-latest": "linux-x64", "macos-15": "darwin-arm64",
-  "macos-15-intel": "darwin-x64", "windows-2025": "win32-x64",
-};
-const [root, out, commit] = process.argv.slice(2);
+import { matrix, sampled } from "./plan.mjs";
+import { remember } from "./history.mjs";
+const [root, out, commit, history] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const read = file => JSON.parse(readFileSync(file, "utf8"));
 const plan = [], excluded = [], inputs = [], errors = [], flaky = new Set();
@@ -18,25 +16,23 @@ const signed = {
 const failed = new Set(), passed = new Set();
 const cases = discover();
 const replays = [];
-for (const [runner, platform] of Object.entries(runners)) {
-  const smoke = manifest(cases, platform);
-  excluded.push(...smoke.excluded);
-  const edge = platform === "linux-x64" ? "edge-files" : platform === "win32-x64" ? "edge-windows" : "edge-mac";
-  for (const suite of ["smoke", "risk", "pairs", "journey", "native", edge]) {
-    if ((suite === "journey" || suite === "native") && platform === "linux-x64") continue;
-    const folder = "regression-data-" + runner + "-" + suite;
+const jobs = history ? read(join(history, "jobs.json")) : matrix(false);
+if (history) remember(root, jobs, history);
+for (const { platform, suite, artifact: folder } of jobs) {
+    const smoke = manifest(cases, platform);
+    if (suite === "smoke") excluded.push(...smoke.excluded);
     const dir = join(root, folder);
     const file = join(dir, "results.jsonl");
     const replay = join(dir, "replay.txt");
-    if (suite === edge && existsSync(replay))
+    if (sampled(suite) && existsSync(replay))
       replays.push(...readFileSync(replay, "utf8").trim().split("\n").map(line => "    " + line));
     const expected = join(dir, "expected.json");
     const raw = existsSync(expected) ? read(expected) : [];
     const list = suite === "smoke" ? smoke.expected : raw.cases ?? raw;
     if (!list.length || !existsSync(expected) || !existsSync(file)) errors.push("Missing plan or results for " + folder);
     if (suite === "risk" && list.length !== 144) errors.push("Incomplete risk matrix on " + platform);
-    if (list.length) plan.push(...list);
-    else plan.push({ id: folder + ".missing", suite: suite === edge ? "smoke" : suite === "native" ? "journey" : suite, platform });
+    if (list.length) for (const item of list) plan.push(item);
+    else plan.push({ id: folder + ".missing", suite: sampled(suite) ? "smoke" : suite === "native" ? "journey" : suite, platform });
     if (!existsSync(file)) continue;
     if (existsSync(join(dir, "runner-failed"))) errors.push("Runner failed in " + folder);
     if (suite === "journey" && signed[platform]) {
@@ -49,7 +45,7 @@ for (const [runner, platform] of Object.entries(runners)) {
     const applicable = [];
     const mutex = new Map((suite === "smoke" ? smoke.excluded : []).map(c => [c.id, c.reason]));
     for (const row of rows) {
-      if ((suite !== edge && row.suite !== (suite === "native" ? "journey" : suite)) || row.platform !== platform || row.commit !== commit) errors.push("Mismatched " + folder);
+      if ((!sampled(suite) && row.suite !== (suite === "native" ? "journey" : suite)) || row.platform !== platform || row.commit !== commit) errors.push("Mismatched " + folder);
       // Incompatible host/fixture pairs are still displayed. Never accept a runtime skip as an exclusion.
       if (mutex.has(row.id) && row.status === "invalid" && mutex.get(row.id) === row.reason) {
         mutex.delete(row.id);
@@ -65,7 +61,6 @@ for (const [runner, platform] of Object.entries(runners)) {
     const selected = join(dir, "applicable.jsonl");
     writeFileSync(selected, applicable.join("\n") + "\n");
     inputs.push("--results", selected);
-  }
 }
 const expected = join(out, "expected.json");
 writeFileSync(expected, JSON.stringify(plan));
@@ -94,12 +89,13 @@ const witnessed = added.filter(change => !missingFeatures.has(change.key) &&
 const lines = ["## Desktop regression since " + (process.env.OD_PREVIOUS || "unknown release"),
   "New features with assertion evidence " + (process.env.OD_PREVIOUS ? witnessed.length + "/" + added.length : "baseline unavailable"),
   "New features without full evidence " + (added.filter(c => !witnessed.includes(c)).map(c => c.key).join(", ") || "none"),
-  counts, ...replays,
+  counts, ...replays.slice(0, 30),
   "Failed cases " + ([...failed].slice(0, 30).join(", ") || "none"),
   "Features exercised " + (features.length - gaps.length) + "/" + features.length,
   "Uncovered features " + (gaps.join(", ") || "none"),
   "Unstable cases " + ([...flaky].join(", ") || "none"),
   "Gate issues " + errors.length, ...errors.slice(0, 30).map(e => "- " + e)];
+writeFileSync(join(out, "replay.txt"), replays.join("\n"));
 writeFileSync(join(out, "summary.md"), lines.join("\n\n") + "\n");
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, readFileSync(join(out, "summary.md")));
 if (gate !== 0 || errors.length) process.exitCode = 1;
