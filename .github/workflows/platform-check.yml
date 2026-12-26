@@ -1,0 +1,59 @@
+name: Platform diagnostics
+on:
+  push:
+    branches: [fix/beta4-platform]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - shell: bash
+        working-directory: apps/desktop
+        run: |
+          node --input-type=module <<'NODE'
+          import electron from 'electron';
+          import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,realpathSync} from 'node:fs';
+          import {tmpdir} from 'node:os';
+          import {join} from 'node:path';
+          import {spawnSync} from 'node:child_process';
+          const win=process.platform==='win32';
+          function run(name,args=[],change=s=>s,downloads=true,gpu=false) {
+            const root=mkdtempSync(join(tmpdir(),'platform-test-'));
+            const home=join(root,'home');
+            mkdirSync(home);
+            if(downloads)mkdirSync(join(home,'Downloads'));
+            const file='tests/probe.mjs';
+            writeFileSync(file,change(readFileSync('tests/'+name+'-smoke.mjs','utf8')));
+            const env={...process.env,OD_SMOKE_ROOT:root,HOME:home,USERPROFILE:home,APPDATA:home,LOCALAPPDATA:home};
+            const r=spawnSync(electron,[...(gpu?['--disable-gpu']:[]),'--user-data-dir='+root,file,...args],{env,timeout:35000,encoding:'utf8'});
+            console.log('RESULT',name,args,downloads,gpu,r.status,r.stdout.slice(-1400),r.stderr.slice(-1000));
+            if(r.status!==0)process.exitCode=1;
+          }
+          if(win){
+            console.log('temp aliases',tmpdir(),realpathSync.native(tmpdir()));
+            run('support');
+            run('support',['--quit-before-paint','--renderer-crash','--recovery-paint']);
+            run('download-feedback',[],s=>s.replace('app.whenReady()', 'try {console.log(app.getPath("downloads"))} catch {console.log("no Downloads")}; app.whenReady()'),false);
+          }else{
+            run('window-state',[],s=>s.replace('attach(win);',`for(const e of ['maximize','unmaximize','enter-full-screen','leave-full-screen','show','close'])win.on(e,()=>console.log(e,win.id,win.isMaximized(),win.isFullScreen(),win.getBounds()));attach(win);`));
+            run('context-menu',[],s=>s.replace('attachContextMenu(win,', 'view.on("context-menu",(_,p)=>console.log("spell",p.misspelledWord,p.dictionarySuggestions.length));attachContextMenu(win,'));
+          }
+          run('payment');
+          run('browser-login');
+          if(!win&&process.arch==='x64')for(const gpu of [false,true])for(const name of ['project-windows','window-theme','payment'])run(name,[],s=>s,true,gpu);
+          NODE
