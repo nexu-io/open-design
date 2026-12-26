@@ -180,7 +180,7 @@ it("retry requests one manual check, later suppresses the startup check and succ
   }
 });
 
-for (const mode of ["blocked cleanup", "temporary lock", "destroyed", "dialog rejected", "closed during dialog"]) {
+for (const mode of ["blocked cleanup", "busy receipt", "temporary lock", "destroyed", "dialog rejected", "closed during dialog"]) {
   it("keeps the update notice until shown and acknowledges once under " + mode, async t => {
     const { startupUpdate } = await import("../dist/updater.js");
     const { chmodSync, existsSync, mkdirSync } = await import("node:fs");
@@ -204,7 +204,19 @@ for (const mode of ["blocked cleanup", "temporary lock", "destroyed", "dialog re
       return { response: 1 };
     };
     const launch = () => startupUpdate(win, root, previous, async () => { checks++; });
-    const blocked = mode === "blocked cleanup" || mode === "temporary lock";
+    const blocked = mode === "blocked cleanup" || mode === "temporary lock" || mode === "busy receipt";
+    if (mode === "busy receipt") {
+      const { SafeJsonFile } = await import("@open-design/desktop-adapters");
+      const write = SafeJsonFile.prototype.write;
+      let busy = true;
+      t.mock.method(SafeJsonFile.prototype, "write", function (data) {
+        if (busy && typeof data === "string") {
+          busy = false;
+          throw Error("Storage lock busy");
+        }
+        return write.call(this, data);
+      });
+    }
     if (blocked && (process.platform === "win32" || process.getuid?.() === 0)) return t.skip("requires POSIX permissions");
     if (blocked) chmodSync(root, 0o500);
     try {
