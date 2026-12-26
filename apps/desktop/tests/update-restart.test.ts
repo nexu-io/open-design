@@ -25,7 +25,7 @@ const hooks = registerHooks({
 const { app, dialog, net } = await import(native);
 const { attachQuit, requestRestart } = await import("../dist/quit.js");
 const { checkForUpdate } = await import("../dist/updater.js");
-const { prepareRestart, registerEditor, updateLocked } = await import("../dist/update-restart.js");
+const { hasPreviewRisk, prepareRestart, registerEditor, updateLocked } = await import("../dist/update-restart.js");
 hooks.deregister();
 
 function fixture(t) {
@@ -168,7 +168,7 @@ it("unlocks on timeout even if a provider ignores cancellation and settles late"
   assert.equal(runtime.getState().quit.phase, "Idle");
 });
 
-for (const mode of ["withdrawn", "short", "boundary", "shorter", "longer", "during quit", "v1 changed", "v1 missing", "v1 stale", "v2 stale", "v1 good"]) {
+for (const mode of ["busy first", "busy late", "withdrawn", "short", "boundary", "shorter", "longer", "during quit", "v1 changed", "v1 missing", "v1 stale", "v2 stale", "v1 good"]) {
   it("rechecks a staged Chromium download before restart: " + mode, t => checkRestart(t, mode));
 }
 
@@ -229,16 +229,24 @@ async function checkRestart(t, mode) {
     return request;
   };
   const downloads = { directCount: 0, children: new Set(), disposeFeedback() {} };
+  if (mode === "busy first") downloads.directCount = 1;
   const quit = attachQuit(win, runtime, downloads);
   attachQuit(second, runtime, { ...downloads });
   const prompts = [];
   dialog.showMessageBox = async (_, options) => { prompts.push(options.message); return { response: 1 }; };
   await checkForUpdate(win, runtime, quit, source, target, async staged => ({
-    async recheck() {},
+    async recheck() { if (mode === "busy late") downloads.directCount = 1; },
     async install(expiry) { installed.push(expiry); await staged.dispose(); },
     async discard() { discarded = true; await staged.dispose(); },
   }), false, async () => {});
+  if (mode.startsWith("busy ")) {
+    assert.equal(prompts.length, 2);
+    assert.match(prompts[1], /Downloads or agent/);
+    assert.ok(discarded && !installed.length);
+    return;
+  }
   assert.equal(count, 2);
+  if (mode === "withdrawn" || mode === "v1 changed") assert.match(prompts.at(-1), /Update paused/);
   if (mode.endsWith("stale")) assert.match(prompts.at(-1), /system date.*automatic time sync|系统日期.*自动对时/);
   if (["short", "boundary", "withdrawn", "v1 changed", "v1 missing", "v1 stale", "v2 stale"].includes(mode)) {
     assert.ok(discarded && win.enabled && !win.destroyed && second.enabled && !second.destroyed);
@@ -277,4 +285,15 @@ it("routes a sibling update through the primary and honors edits in either proje
   }
   assert.equal(log.filter(line => line === "cookies:2").length, 4);
   assert.equal(runtime.getState().quit.phase, "Idle");
+});
+
+it("bounds a stalled main renderer before showing the preview confirmation", async t => {
+  const { runtime, win } = fixture(t);
+  registerEditor(runtime, { win });
+  win.webContents.mainFrame.framesInSubtree.push({ origin: "https://example.invalid" });
+  win.webContents.executeJavaScriptInIsolatedWorld = () => new Promise(() => {});
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const pending = hasPreviewRisk(runtime);
+  t.mock.timers.tick(5000);
+  assert.equal(await pending, true);
 });

@@ -19,6 +19,8 @@ import { scheduleUpdates } from "./update-schedule.js";
 
 const messages = { ...copy, date: { zh: hints.updateDate[0]!, en: hints.updateDate[1]! } };
 
+class UpdateWithdrawn extends Error {}
+
 type Staged = NonNullable<Awaited<ReturnType<typeof stageUpdate>>>;
 type Prepared = Awaited<ReturnType<typeof prepareUpdate>>;
 
@@ -202,7 +204,7 @@ export async function checkForUpdate(
     if (!available()) return;
     phase = undefined;
     const zh = useChinese();
-    const preview = await hasPreviewRisk(runtime);
+    const preview = await hasPreviewRisk(runtime, abort.signal);
     if (!available()) return;
     const choice = await dialog.showMessageBox(win, {
       signal: abort.signal, type: preview ? "warning" : "info", defaultId: 0, cancelId: 0,
@@ -221,8 +223,9 @@ export async function checkForUpdate(
       requireUpdateTime(expires, reserve);
       checkReleaseTime({ ...item, notBeforeMs: validFrom, notAfterMs: expires });
       if (runtime.getState().boot.safeModeActive || runtime.policy.primaryRootRevoked || runtime.policy.disableAutoUpdates ||
-          runtime.policy.revokedShellVersions.includes(item.version)) throw Error("Update withdrawn");
+          runtime.policy.revokedShellVersions.includes(item.version)) throw new UpdateWithdrawn();
     };
+    let busyNotice = false;
     installed = await quit(async () => {
       stillFresh();
       await candidate.install(expires);
@@ -231,19 +234,22 @@ export async function checkForUpdate(
       const fresh = client ? await checkUpdateV2(client, deadline, item)
         : await checkUpdateManifest(feed, target, deadline, readUpdate);
       if (!fresh || fresh.version !== item.version || fresh.sha256 !== item.sha256 || fresh.size !== item.size) {
-        throw Error("Update withdrawn");
+        throw new UpdateWithdrawn();
       }
       expires = Math.min(expires, fresh.notAfterMs);
       validFrom = Math.max(validFrom, fresh.notBeforeMs);
       await candidate.recheck(deadline);
       deadline.throwIfAborted();
       return () => stillFresh(quitBudgetMs + installBudgetMs);
-    }, preview);
-    if (!installed && available()) {
+    }, preview, () => { busyNotice = true; });
+    if (!installed && !busyNotice && available()) {
       await notice(messages.paused.zh, messages.paused.en);
     }
   } catch (error) {
     if (phase && !abort.signal.aborted && !(error instanceof UpdateLocationError)) runtime.reports?.record(phase);
+    if (error instanceof UpdateWithdrawn) {
+      return await notice(messages.paused.zh, messages.paused.en).catch(unavailable);
+    }
     if (error instanceof UpdateExpiredError) {
       return await notice(messages.expired.zh, messages.expired.en).catch(unavailable);
     }
