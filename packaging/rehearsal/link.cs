@@ -155,8 +155,9 @@ public static class SetupDirectory {
             // GENERIC_READ | DELETE, FILE_SHARE_READ, OPEN_REPARSE_POINT
             using (var file = CreateFile(path, 0x80010000, 1, IntPtr.Zero, 3, 0x00200000, IntPtr.Zero)) {
                 if (file.IsInvalid) {
-                    if (Marshal.GetLastWin32Error() == 2) return true;
-                    throw new IOException("Cannot open removal candidate");
+                    int error = Marshal.GetLastWin32Error();
+                    if (error == 2) return true;
+                    throw new System.ComponentModel.Win32Exception(error);
                 }
                 if (!GetFileInformationByHandle(file, out info) || (info.attributes & 0x410) != 0)
                     throw new IOException("Unsafe removal candidate");
@@ -165,7 +166,7 @@ public static class SetupDirectory {
                     if (!String.Equals(actual, digest, StringComparison.OrdinalIgnoreCase)) return false;
                     byte delete = 1; // FileDispositionInfo
                     if (!SetFileInformationByHandle(file, 4, ref delete, 1))
-                        throw new IOException("Cannot remove verified file");
+                        throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
                     return true;
                 }
             }

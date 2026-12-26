@@ -19,6 +19,8 @@ LangString Kept ${LANG_ENGLISH} "Modified files were preserved in the applicatio
 LangString Kept ${LANG_SIMPCHINESE} "已修改的文件保留在程序目录中。"
 LangString RemoveFailed ${LANG_ENGLISH} "OpenDesign could not be uninstalled. Quit OpenDesign and retry."
 LangString RemoveFailed ${LANG_SIMPCHINESE} "未能卸载 OpenDesign。请退出 OpenDesign 后重试。"
+LangString Busy ${LANG_ENGLISH} "Windows could not remove some files. Close OpenDesign, wait a few seconds and try again."
+LangString Busy ${LANG_SIMPCHINESE} "Windows 暂时无法移除部分文件。请关闭 OpenDesign，稍后再试。"
 Function un.onInit
   IfSilent confirmed
   MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$(RemovePrompt)" IDYES confirmed
@@ -98,6 +100,9 @@ failed:
   StrCmp $0 23 0 +2
   SetErrorLevel 23
   !ifdef GENERATE
+    StrCmp $0 16 0 +3
+    MessageBox MB_ICONSTOP "$(Busy)" /SD IDOK
+    Quit
     MessageBox MB_ICONSTOP "$(RemoveFailed)" /SD IDOK
     Quit
   !else

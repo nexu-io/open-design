@@ -328,6 +328,29 @@ execFileSync('pwsh', ['-NoProfile', '-Command', `
 `], { timeout: 60000 });
 assert.ok(!existsSync(root));
 
+// Release a real lock only after setup reports the first sharing violation.
+// The same process must recover without ever logging the locked path.
+runFixture(join(stage, setup), ['/S']);
+runFixture('pwsh', ['-NoProfile', '-Command', `
+  $ErrorActionPreference = 'Stop'
+  $stage = $env:FIXTURE
+  . ./packaging/rehearsal/registration.ps1
+  $copy = Join-Path $stage 'remove-test.exe'
+  $env:TEMP = $env:TMP = (New-Item -ItemType Directory (Join-Path $stage 'busy')).FullName
+  $handle = [IO.File]::Open($exe, 'Open', 'Read', 'None')
+  try {
+    $p = Start-Process $copy -ArgumentList "/S _?=$root" -PassThru
+    $end = [DateTime]::UtcNow.AddSeconds(20)
+    do {
+      Start-Sleep -Milliseconds 50
+      $log = Get-ChildItem -LiteralPath $env:TEMP -Filter 'OpenDesign-Setup-*.log'
+    } until ($log -or $p.HasExited -or [DateTime]::UtcNow -gt $end)
+  } finally { $handle.Dispose() }
+  if (!$p.WaitForExit(20000) -or $p.ExitCode -or (Test-Path $root) -or (Test-Path $key)) { throw 'Transient lock' }
+  if (!$log -or [IO.File]::ReadAllText($log.FullName) -notmatch
+      '^Setup stage exclusive-open failed at line [0-9]+ HRESULT=-?[0-9]+ Win32=32 retries=0$') { throw 'Lock diagnostics' }
+`]);
+
 // A locked payload must leave a retryable uninstall. Preserve unrelated files,
 // a retargeted shortcut and an unrelated login command under our own value name.
 runFixture(join(stage, setup), ['/S']);

@@ -4,10 +4,25 @@ $ErrorActionPreference = 'Stop'
 $env:PSModulePath = Join-Path $PSHOME 'Modules'
 $stage = $PSScriptRoot
 $phase = 'bootstrap'
+$script:lockRetries = 0
+function Get-SetupErrorCode($exception) {
+    $cause = $exception.GetBaseException()
+    if ($cause -is [ComponentModel.Win32Exception]) { return $cause.NativeErrorCode }
+    if (($cause.HResult -band 0xffff0000) -eq 0x80070000) { return $cause.HResult -band 0xffff }
+    return 0
+}
+function Test-RetryableRemoval($exception) {
+    # ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION, ERROR_USER_MAPPED_FILE
+    $code = Get-SetupErrorCode $exception
+    # DELETE can also report access denied while an image is still mapped.
+    # Retry only the verified operation, without changing permissions.
+    return $code -in 32,33,1224 -or ($code -eq 5 -and $phase -eq 'verified-delete')
+}
 function Write-SetupFailure($failure) {
     # Exception text, command lines and paths can contain user data.
     $code = $failure.Exception.GetBaseException().HResult
-    $message = "Setup stage $phase failed at line $($failure.InvocationInfo.ScriptLineNumber) HRESULT=$code"
+    $native = Get-SetupErrorCode $failure.Exception
+    $message = "Setup stage $phase failed at line $($failure.InvocationInfo.ScriptLineNumber) HRESULT=$code Win32=$native retries=$([int]$script:lockRetries)"
     [Console]::Error.WriteLine($message)
     try {
         $log = Join-Path ([IO.Path]::GetTempPath()) "OpenDesign-Setup-$([guid]::NewGuid()).log"
@@ -211,20 +226,36 @@ function Install-Beta($state) {
     }
 }
 
+# Share one retry budget across the uninstall. Reopen and reverify on
+# every attempt. Never retry ownership or reparse failures.
+function Invoke-RemovalIO([scriptblock]$operation) {
+    while ($true) {
+        try { return & $operation }
+        catch {
+            if (!(Test-RetryableRemoval $_.Exception) -or $script:lockRetries -ge 10) { throw }
+            if (!$script:lockRetries) { Write-SetupFailure $_ }
+            $script:lockRetries++
+            [Threading.Thread]::Sleep(200)
+        }
+    }
+}
+
 function Remove-VerifiedFile($path, $expected) {
-    return [SetupDirectory]::RemoveVerified($root, $path, $expected)
+    Set-Phase 'verified-delete'
+    Invoke-RemovalIO { [SetupDirectory]::RemoveVerified($root, $path, $expected) }
 }
 
 # A newer installer may resume this removal. Walk the previous receipt, never
 # the new payload list. Only normalized relative names below the old root qualify.
 function Remove-Payload($state) {
+    Set-Phase 'removal-inventory'
     if ($state.digest -ine (Get-ItemPropertyValue -LiteralPath $key -Name Inventory) -or
         ([IO.File]::GetAttributes($receipt) -band [IO.FileAttributes]::ReparsePoint) -or
-        $state.uninstaller -ine (Get-Digest $uninstall)) {
+        $state.uninstaller -ine (Invoke-RemovalIO { Get-Digest $uninstall })) {
         throw 'Changed removal inventory'
     }
     # Parse exactly the inventory bytes we authenticated, even during a rename.
-    $inputFile = [IO.File]::OpenRead($receipt)
+    $inputFile = Invoke-RemovalIO { [IO.File]::OpenRead($receipt) }
     try {
         if ((Get-FileHash -InputStream $inputFile -Algorithm SHA256).Hash -ine $state.digest) {
             throw 'Changed removal inventory'
@@ -249,7 +280,8 @@ function Remove-Payload($state) {
         $path = Join-Path $path $parts[-1]
         if (Test-Path -LiteralPath $path) {
             if ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked file' }
-            [IO.File]::Open($path, 'Open', 'Read', 'None').Dispose()
+            Set-Phase 'exclusive-open'
+            Invoke-RemovalIO { [IO.File]::Open($path, 'Open', 'Read', 'None').Dispose() }
             if ($path -ine $uninstall -and $path -ine $receipt) { @{ path = $path; digest = $entry.Value } }
         }
     }
@@ -290,11 +322,13 @@ function Complete-Removal($state) {
 }
 
 function Uninstall-Beta {
-    Set-Phase 'uninstall'
+    Set-Phase 'uninstall-preflight'
     Confirm-Directory $root
     Complete-Removal @{
         directory = Get-DirectoryId $root; version = $identity.version
-        digest = Get-Digest $receipt; uninstaller = Get-Digest $Source; changed = $false
+        digest = Invoke-RemovalIO { Get-Digest $receipt }
+        uninstaller = Invoke-RemovalIO { Get-Digest $Source }
+        changed = $false
     }
 }
 
@@ -314,6 +348,7 @@ try {
         'Application running' { exit 13 }
     }
     Write-SetupFailure $_
+    if ($Action -eq 'uninstall' -and (Test-RetryableRemoval $_.Exception)) { exit 16 }
     if ($_.Exception.Message -ceq 'Unowned installation files') { exit 15 }
     exit 1
 } finally {
