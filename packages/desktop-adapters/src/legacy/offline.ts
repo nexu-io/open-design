@@ -12,7 +12,7 @@ import {
   readFileSync,
   readSync,
   realpathSync,
-  renameSync,
+  copyFileSync,
   rmSync,
   unlinkSync,
   writeSync,
@@ -950,9 +950,9 @@ export function verifyOffline(bytes: Buffer, expectedSha256: string): boolean {
 }
 
 /**
- * Atomically persists a verified OfflinePackage to `targetPath` without
+ * Persists a verified OfflinePackage to `targetPath` without
  * overwriting any existing file or following symlinks:
- * write sibling temp file (0600) -> fsync -> re-read & verifyOffline -> atomic link/rename.
+ * write sibling temp file (0600) -> fsync -> re-read & verifyOffline -> exclusive link or no-clobber copy.
  * On any error (including ENOSPC), deletes the temporary file and classifies disk-full cleanly.
  */
 export function writeOfflinePackageAtomic(targetPath: string, pkg: OfflinePackage): void {
@@ -1030,24 +1030,12 @@ export function writeOfflinePackageAtomic(targetPath: string, pkg: OfflinePackag
 
     try {
       linkSync(tmpPath, canonicalTarget);
-      unlinkSync(tmpPath);
-    } catch (linkErr) {
-      const linkCode =
-        linkErr && typeof linkErr === "object" && "code" in linkErr
-          ? (linkErr as { code?: unknown }).code
-          : undefined;
-      if (linkCode === "EEXIST") {
-        throw new LegacyAdapterError("PATH_CONFLICT", "Export target file already exists");
-      }
-      if (linkCode === "EPERM" || linkCode === "ENOSYS" || linkCode === "EXDEV") {
-        if (lstatSync(canonicalTarget, { throwIfNoEntry: false }) !== undefined) {
-          throw new LegacyAdapterError("PATH_CONFLICT", "Export target file already exists");
-        }
-        renameSync(tmpPath, canonicalTarget);
-      } else {
-        throw linkErr;
-      }
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (!code || !["EPERM", "ENOSYS", "EXDEV", "ENOTSUP"].includes(code)) throw error;
+      copyFileSync(tmpPath, canonicalTarget, constants.COPYFILE_EXCL);
     }
+    unlinkSync(tmpPath);
   } catch (err) {
     if (fd !== null) {
       try {
@@ -1059,6 +1047,9 @@ export function writeOfflinePackageAtomic(targetPath: string, pkg: OfflinePackag
     }
     rmSync(tmpPath, { force: true });
     if (err instanceof LegacyAdapterError) throw err;
+    if ((err as NodeJS.ErrnoException).code === "EEXIST") {
+      throw new LegacyAdapterError("PATH_CONFLICT", "Export target file already exists");
+    }
     const classified = classifyFsError(err, "writing offline export package");
     if (classified !== null) throw classified;
     throw new LegacyAdapterError("TEMP_IO_ERROR", "Failed to write offline export package");
