@@ -6,6 +6,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { internalName, appId } from '../../../../src/next-identity.ts';
 import { clean, installed, removedHandler } from './checks.mjs';
+import { editorPhase } from './host.mjs';
 import { expected } from './plan.mjs';
 import { preparePublic, releaseCommit } from './releases.mjs';
 import { smoke } from './smoke.mjs';
@@ -16,7 +17,7 @@ const receipt = 'next-beta-files.json';
 
 const { values: options } = parseArgs({ options: {
   out: { type: 'string' }, commit: { type: 'string' }, shard: { type: 'string', default: '1/1' },
-  exe: { type: 'string' }, releases: { type: 'boolean' }, fixture: { type: 'boolean' }, mutations: { type: 'boolean' }, smoke: { type: 'boolean' },
+  exe: { type: 'string' }, releases: { type: 'boolean' }, electron: { type: 'string' }, fixture: { type: 'boolean' }, mutations: { type: 'boolean' }, smoke: { type: 'boolean' },
 } });
 const { commit, shard } = options;
 assert.match(commit, /^[0-9a-f]{40}$/);
@@ -55,11 +56,11 @@ let isolated = false;
 env.OD_SOURCE = source;
 if (options.releases) {
   assert.equal(commit, releaseCommit);
-  assert(!options.fixture && !options.exe && !options.smoke && !options.mutations);
+  assert(!options.electron && !options.fixture && !options.exe && !options.smoke && !options.mutations);
   available = hosted;
 }
 let signed = !options.releases && available && ps('signature') === 'Valid';
-assert(!options.fixture || (!signed && !options.exe && !process.env.OD_WINDOWS_EXE));
+assert(!(options.fixture || options.electron) || (!signed && !options.exe && !process.env.OD_WINDOWS_EXE));
 let baseline;
 let guest;
 function checkProfile() {
@@ -71,6 +72,12 @@ function checkProfile() {
   guest ??= data.guest;
   assert(data.guest === guest, 'guest profile changed');
 }
+function record(data) {
+  const row = { v: 1, commit, attempt: 1, ...data };
+  appendFileSync(results, JSON.stringify(row) + '\n');
+  console.log(row.id, row.status, row.ms, row.reason ?? '');
+  if (row.status === 'fail' || row.status === 'not-run') process.exitCode = 1;
+}
 function step(name, flow, action, evidence = signed ? 'signed' : 'packaged', enabled = available) {
   const start = Date.now();
   let status = 'pass', reason, shot = null;
@@ -78,7 +85,7 @@ function step(name, flow, action, evidence = signed ? 'signed' : 'packaged', ena
   if (typeof action === 'string') { status = 'blocked'; reason = action; }
   else if (!enabled) {
     status = 'not-run';
-    reason = !hosted ? 'Requires GitHub-hosted Windows x64' : !existsSync(source) ? 'Installer missing' : 'Prerequisite failed';
+    reason = !hosted ? 'Requires GitHub-hosted Windows x64' : !options.releases && !existsSync(source) ? 'Installer missing' : 'Prerequisite failed';
   } else {
     try { action(); }
     catch (error) {
@@ -100,9 +107,7 @@ function step(name, flow, action, evidence = signed ? 'signed' : 'packaged', ena
   const row = { v: 1, id: 'windows.' + name, suite: 'journey', flow, axes: { scenario: name },
     status, evidence, platform: 'win32-x64', commit, ms: Date.now() - start, attempt: 1,
     steps: [{ name, status, shot }], reason };
-  appendFileSync(results, JSON.stringify(row) + '\n');
-  console.log(name, status, row.ms, reason ?? '');
-  if (status === 'fail' || status === 'not-run') process.exitCode = 1;
+  record(row);
   return status === 'pass';
 }
 const manual = (name, flow, instructions) => step(name, flow, 'Local Studio origin unavailable. ' + instructions, 'simulated');
@@ -198,15 +203,22 @@ function internalJourney() {
     verify();
   });
   const opened = step('first-launch', 'native', () => launch('launch'));
-  manual('browser-login', 'login', 'Use system browser with a test identity, follow opendesign-next and verify the same account.');
-  manual('project', 'project', 'Open local fixture project A and check title and history.');
-  manual('draft', 'project', 'Type an unsent draft and verify exact text after switching views.');
-  manual('generate', 'generate', 'Submit once to the fake backend and verify exactly one request and result.');
-  manual('download', 'download', 'Download the fixture and compare its bytes.');
-  manual('save-as', 'download', 'Save As to a CJK name and compare bytes and original.');
-  manual('second-window', 'native', 'Use File > New Window, open B, check drafts and account isolation in both.');
-  manual('reconnect', 'recover', 'Disconnect local Studio, retry after reconnect, verify draft and one request.');
-  manual('reauth', 'account', 'Expire the fixture session, sign back in, verify A and no account crossover.');
+  const editor = options.electron && {
+    electron: options.electron, root, work: hosted ? mkdtempSync(join(process.env.RUNNER_TEMP, 'od-editor-')) : '',
+    out, plan: expected(options), record, enabled: available,
+  };
+  if (editor) editor.enabled = editorPhase('edit', editor);
+  else {
+    manual('browser-login', 'login', 'Use system browser with a test identity, follow opendesign-next and verify the same account.');
+    manual('project', 'project', 'Open local fixture project A and check title and history.');
+    manual('draft', 'project', 'Type an unsent draft and verify exact text after switching views.');
+    manual('generate', 'generate', 'Submit once to the fake backend and verify exactly one request and result.');
+    manual('download', 'download', 'Download the fixture and compare its bytes.');
+    manual('save-as', 'download', 'Save As to a CJK name and compare bytes and original.');
+    manual('second-window', 'native', 'Use File > New Window, open B, check drafts and account isolation in both.');
+    manual('reconnect', 'recover', 'Disconnect local Studio, retry after reconnect, verify draft and one request.');
+    manual('reauth', 'account', 'Expire the fixture session, sign back in, verify A and no account crossover.');
+  }
   step('running-install', 'update', () => {
     run(installer, ['/S'], 1);
     verify();
@@ -214,7 +226,8 @@ function internalJourney() {
   }, undefined, opened);
   step('quit', 'quit', quit, undefined, available && state().window);
   step('restart', 'quit', () => launch('launch'));
-  manual('resume', 'project', 'Continue the previous project and verify the unsent text and result after restart.');
+  if (editor) editorPhase('continue', editor);
+  else manual('resume', 'project', 'Continue the previous project and verify the unsent text and result after restart.');
   step('close', 'quit', quit, undefined, available && state().window);
   step('file-lock', 'uninstall', () => {
     copyFileSync(join(root, uninstall), remove);

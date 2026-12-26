@@ -1,5 +1,6 @@
 param([string]$Action)
 $ErrorActionPreference = 'Stop'
+$env:PSModulePath = Join-Path $PSHOME "Modules"
 $name = $env:OD_NAME
 $id = $env:OD_ID
 $root = Join-Path $env:LOCALAPPDATA "Programs\$name"

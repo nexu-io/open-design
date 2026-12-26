@@ -6,7 +6,66 @@ on:
 permissions:
   contents: read
 jobs:
-  exercise:
+  internal:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        round: [1]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - id: nsis
+        run: ./packaging/rehearsal/setup.ps1 -CompilerOnly
+      - env:
+          COMPILER: ${{ steps.nsis.outputs.compiler }}
+          OD_INTERNAL_OUT: out/rehearsal
+        shell: bash
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm run build
+          mkdir -p out/rehearsal
+          node packaging/internal/build.mjs win32-x64
+          dir=apps/desktop/tests/regression/journey/windows
+          node --input-type=module - <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { join, resolve } from 'node:path';
+          import { inventory } from './packaging/internal/inventory.mjs';
+          import { prepare, build } from './packaging/rehearsal/windows.mjs';
+
+          function unsigned(stage, version) {
+            const payload = join(stage, 'payload');
+            const file = join(payload, 'resources/app/package.json');
+            const pkg = JSON.parse(readFileSync(file));
+            writeFileSync(file, JSON.stringify({ ...pkg, version }));
+            writeFileSync(join(stage, 'files.json'), JSON.stringify(inventory(payload)));
+            prepare(stage, process.env.COMPILER, undefined, { fixture: true });
+            build(stage, { SIGNTOOL: 'signtool.exe' }, () => {});
+          }
+
+          import { cpSync } from 'node:fs';
+          const stage = resolve('out/rehearsal/installer');
+          const previous = resolve('out/rehearsal/previous');
+
+
+          unsigned(stage, '1.0.0-beta.4');
+          NODE
+          7z x -y out/rehearsal/runtime/electron.zip -oout/stock >/dev/null
+          node "$dir/run.mjs" --out evidence --commit cba2d6a8e3e1441685905df4f8263b4b27206fff --shard 1/1 --electron out/stock/electron.exe
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-${{ matrix.round }}
+          path: evidence/
+          retention-days: 3
+  signed:
     runs-on: windows-2025
     timeout-minutes: 25
     strategy:
@@ -26,6 +85,6 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: windows-${{ matrix.round }}
+          name: signed-${{ matrix.round }}
           path: evidence/
           retention-days: 3
