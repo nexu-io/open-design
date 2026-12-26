@@ -2245,6 +2245,11 @@ describe('WorkspaceTabsBar dock dropdown project actions', () => {
     const menu = await openRowMenu();
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'designs.menuRename' }));
     const input = await screen.findByRole('textbox', { name: 'designs.menuRename' });
+    fireEvent.change(input, { target: { value: 'sheji' } });
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
+    fireEvent.keyDown(input, { key: 'Escape', isComposing: true });
+    expect(rename).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(input);
     fireEvent.change(input, { target: { value: 'Renamed project' } });
     expect(rename).not.toHaveBeenCalled();
     fireEvent.keyDown(input, { key: 'Enter' });

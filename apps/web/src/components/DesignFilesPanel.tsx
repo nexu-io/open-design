@@ -21,6 +21,7 @@ import {
   FILE_SYSTEM_READ_ERROR_MESSAGE,
   isFileSystemReadError,
 } from '../utils/fileSystemErrors';
+import { consumeRenameImeKey } from '../utils/imeComposing';
 import { isVisualStabilityMode } from '../utils/visualStability';
 import type { PluginFolderAgentAction } from './design-files/pluginFolderActions';
 import { getPluginFolderCandidates } from './design-files/pluginFolders';
@@ -986,6 +987,7 @@ export function DesignFilesPanel({
                 void commitRename(f.name, renameState.draft);
               }}
               onKeyDown={(e) => {
+                if (consumeRenameImeKey(e)) return;
                 if (e.key === 'Enter') {
                   e.preventDefault();
                   e.currentTarget.dataset.skipRenameCommit = '1';
@@ -1134,6 +1136,7 @@ export function DesignFilesPanel({
                   void commitRename(f.name, renameState.draft);
                 }}
                 onKeyDown={(e) => {
+                  if (consumeRenameImeKey(e)) return;
                   if (e.key === 'Enter') {
                     e.preventDefault();
                     e.currentTarget.dataset.skipRenameCommit = '1';
