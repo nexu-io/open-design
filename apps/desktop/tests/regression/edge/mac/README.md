@@ -6,7 +6,7 @@ Build the beta.4 workspace with the pinned Node 26 and pnpm versions. Run from t
 d=apps/desktop/tests/regression/edge/mac
 pnpm typecheck
 node --test "$d/edge.test.mjs"
-node "$d/run.mjs" --out "$OUT" --shard 1/1 --commit "$GITHUB_SHA" --seed "$GITHUB_RUN_ID" --cases 100
+node "$d/run.mjs" --out "$OUT" --shard 1/1 --commit "$GITHUB_SHA" --seed "$GITHUB_RUN_ID" --cases 1000
 ```
 
 Use separate output directories per architecture and shard. Run on GitHub-hosted macos-15 and macos-15-intel. Only the unoccupied default bundle can be created outside the per-case sandbox, with exclusive creation and an inode check before removal. No sudo, external feed or signing step. Each invocation runs one app at a time. Native commands time out after 120 seconds, app launches after 90 seconds and staging after 12 seconds for small fixtures. Signed rehearsal uses a ten-minute abort signal and the product helper deadlines.
@@ -18,6 +18,8 @@ Each run includes the baseline seed, checked-in corpus and fresh samples. Restor
 ## Evidence limits
 
 - Linux exercises real local staging, digest rejection, interruption, diagnostic ZIP name collisions, link protection and read-only preservation. Its Darwin target and update bytes are simulated. Mac path-only probes use actual filesystem checks with empty bundles and also report simulated evidence.
-- Native installation uses ditto and the reviewed offline entry. It checks the window and guest partition across launches. Drafts and legacy files are sentinels. The image cases test APFS disk images, including a small volume below the updater's free-space reserve. Physical removable drives and actual Gatekeeper translocation remain blocked.
-- Signed replacement uses the production adapter with its signature, notarization and backup checks. It exercises a dropped download, corrupt bytes, cancellation during extraction, expiry before atomic exchange, an interrupted restart and manual recovery from the verified backup. Neither a power cut inside the atomic syscall nor automatic rollback is claimed.
-- The failure checks cover error classification, localized copy and paths in captured output. Interactive dialog visibility remains blocked. The runner returns nonzero on failures and leaves blocked cases visible to the report gate.
+- Native installation uses ditto and the reviewed offline entry. It checks the window and guest partition across launches. Drafts and legacy files are sentinels. The image cases test APFS disk images, including a small volume below the updater's free-space reserve. An image is detached and remounted to exercise disappearing paths. A separate quarantine probe observes the signed app process and reports blocked when Gatekeeper does not translocate it.
+- Signed replacement uses the production adapter with its signature, notarization and backup checks. It exercises a dropped download, corrupt bytes, cancellation during extraction, expiry and a separate process exit after journal persistence immediately before atomic exchange, an interrupted restart and manual recovery from the verified backup. Neither a power cut inside the atomic syscall nor automatic rollback is claimed.
+- The failure checks cover error classification, localized copy and paths in captured output. Set OD_MAC_ELECTRON to the stock executable from the pinned runtime ZIP for the modal sheet test. The test checks the native dialog call and message, then dismisses the sheet by aborting the request. The runner returns nonzero on failures and leaves blocked cases visible to the report gate.
+
+Release runs use 1,000 fresh samples and 100,000 deterministic pure policy checks. The small PR batch still accepts `--cases 5`. New samples after the first 100 emphasize real path preflight and staging on the native filesystem. Reuse timings.json as OD_EDGE_TIMINGS for longest-first shard assignment. Pass the same timing map to every shard and keep per-platform files separate. Use OD_EDGE_ONLY with comma-separated actions or case IDs for targeted comparisons. The remaining suites (env, upgrade, chaos, input, audit) have independent plans and results. This runner does not claim their coverage.

@@ -1,6 +1,8 @@
+import { once } from "node:events";
+import { setTimeout as delay } from "node:timers/promises";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawnSync, spawn } from "node:child_process";
 import { openSync, closeSync, fstatSync, chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { checkUpdateLocation, stageUpdate, UpdateLocationError, updateFailureKind } from "@open-design/desktop-adapters";
@@ -58,6 +60,17 @@ export async function native(action, box) {
   assert(realpathSync(box.root) === box.root && box.root.startsWith(realpathSync(tmpdir()) + "/od-edge-"));
   assert(process.platform === "darwin" && process.env.GITHUB_ACTIONS === "true" && process.env.RUNNER_ENVIRONMENT === "github-hosted");
   const { root, home, downloads, temp, data, verify } = box;
+  if (action === "windows") blocked(exec("uname", ["-s"]) + " lacks Windows short names, UNC mappings and junctions");
+  if (action === "removable") {
+    const disks = exec("diskutil", ["list", "external", "physical", "-plist"]);
+    const n = (disks.match(/<key>DeviceIdentifier<\/key>/g) ?? []).length;
+    blocked("diskutil list external physical reported " + n + " device identifiers. No disposable USB device assigned.");
+  }
+  if (action === "cloud") {
+    try { lstatSync(join(home, "Library/CloudStorage")); }
+    catch (error) { blocked("Isolated CloudStorage lookup returned " + error.code + ". No File Provider in test home."); }
+    blocked("No isolated provider account configured.");
+  }
   if (action === "invalid") {
     assert.throws(() => mkdirSync(join(home, "illegal\0name")), { code: "ERR_INVALID_ARG_VALUE" });
     assert.throws(() => mkdirSync(join(home, "a".repeat(256))), { code: "ENAMETOOLONG" });
@@ -93,9 +106,9 @@ export async function native(action, box) {
   if (!existsSync(helpers)) blocked("Integrate journey/mac checks from regress-mac.");
   const { checkIdentity, checkProfile, checkDigest } = await import(helpers);
   const pair = signed.includes(action);
-  const dmg = pair ? process.env.OD_MAC_BETA2_DMG : process.env.OD_MAC_DMG;
+  const dmg = pair || action === "quarantine" ? process.env.OD_MAC_BETA2_DMG : process.env.OD_MAC_DMG;
   let guest;
-  function launch(path, interrupt = false) {
+  function reviewedEntry(path) {
     const info = JSON.parse(read(join(pkg(path), "package.json")));
     const reviewed = read(new URL("../../../../../../packaging/internal/internal.mjs", import.meta.url));
     const beta = reviewed.replace(/const notice = process\.platform[^;]+;/, "const notice = '测试版 · Beta';");
@@ -103,6 +116,9 @@ export async function native(action, box) {
         ![reviewed, beta].includes(read(join(pkg(path), "internal.mjs")))) blocked("Unreviewed offline entry.");
     checkIdentity(exec("plutil", ["-extract", "CFBundleIdentifier", "raw", "-o", "-", join(path, "Contents/Info.plist")]));
     exec("codesign", ["--verify", "--deep", "--strict", path]);
+  }
+  function launch(path, interrupt = false) {
+    reviewedEntry(path);
     const png = join(home, guest ? "restart.png" : "installed.png");
     if (existsSync(png)) renameSync(png, join(temp, "prior.png"));
     const result = spawnSync(executable(path), ["--internal-install-smoke", ...(guest ? ["--smoke-restart"] : [])],
@@ -119,8 +135,26 @@ export async function native(action, box) {
     verify();
   }
 
+  if (action === "detach") {
+    const image = join(root, "external.dmg");
+    exec("hdiutil", ["create", "-size", "3g", "-fs", "APFS", "-volname", "Removable", image]);
+    const dir = join(root, "volume");
+    await mounted(box, image, false, async mount => {
+      await mounted(box, dmg, true, async path => {
+        exec("ditto", [inside(root, join(path, name)), join(mount, name)]);
+      });
+      launch(join(mount, name));
+    });
+    assert(!existsSync(join(dir, name)));
+    await assert.rejects(checkUpdateLocation(target, executable(join(dir, name)), () => downloads,
+      AbortSignal.timeout(15000)), UpdateLocationError);
+    verify();
+    await mounted(box, image, false, async mount => launch(inside(root, join(mount, name))));
+    return "磁盘映像移除后更新拒绝消失的路径，重新挂载后原应用与访客分区可用。";
+  }
+
   return volume(box, action, async folder => {
-    if (pair) checkDigest(readFileSync(dmg), process.env.OD_MAC_BETA2_SHA256);
+    if (pair || action === "quarantine") checkDigest(readFileSync(dmg), process.env.OD_MAC_BETA2_SHA256);
     if (action === "system") folder = "/Applications";
     if (action === "downloads") folder = downloads;
     if (action === "translocation-path") {
@@ -182,6 +216,27 @@ export async function native(action, box) {
         if (action === "two-copies") exec("ditto", [src, join(temp, name)]);
       });
       if (["dmg", "read-only"].includes(action)) return "只读映像两次启动成功，拒绝原地更新，访客分区和哨兵保持不变。";
+      if (action === "quarantine") {
+        reviewedEntry(app);
+        exec("spctl", ["--assess", "--type", "execute", app]);
+        const tag = "0081;" + Math.floor(Date.now() / 1000).toString(16) + ";EdgeProbe;";
+        exec("xattr", ["-w", "com.apple.quarantine", tag, app]);
+        assert.equal(exec("xattr", ["-p", "com.apple.quarantine", app]), tag);
+        const child = spawn(executable(app), ["--internal-install-smoke"], { cwd: home,
+          env: { HOME: home, CFFIXED_USER_HOME: home, TMPDIR: root, PATH: "/usr/bin:/bin:/usr/sbin:/sbin" },
+          timeout: 90000, killSignal: "SIGKILL", stdio: "ignore" });
+        const completion = once(child, "close");
+        await delay(200);
+        const observation = spawnSync("ps", ["-p", String(child.pid), "-o", "comm="], { encoding: "utf8", timeout: 3000 });
+        const [code, signal] = await completion;
+        if (code !== 0) blocked("Quarantined smoke launch ended with " + (signal ?? code));
+        assert(readFileSync(join(home, "installed.png")).length > 1024);
+        guest = checkProfile(JSON.parse(read(join(data, "studio-profiles.json"))).data);
+        const path = observation.stdout?.trim();
+        if (!path?.includes("/AppTranslocation/")) blocked("Verified com.apple.quarantine=0081 and offline launch, ps did not report AppTranslocation.");
+        await assert.rejects(checkUpdateLocation(target, path, () => downloads, AbortSignal.timeout(15000)), UpdateLocationError);
+        return "签名应用隔离启动，系统转移路径拒绝原地更新。";
+      }
       launch(app);
       if (pair) {
         const { exercise } = await import("./signed.mjs");

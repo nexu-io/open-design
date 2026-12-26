@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, watch, renameSync, existsSync } from "node:fs";
 import { join } from "node:path";
@@ -58,6 +59,14 @@ export async function exercise(action, box, app, launch) {
             throw Object.assign(Error("Unpack completed before cancellation."), { blocked: true });
           }
         } finally { watcher.close(); }
+      }
+      if (action === "pre-swap") {
+        const child = spawnSync(process.execPath, [join(import.meta.dirname, "interrupt.mjs"), root, app, data,
+          downloads, staged.file, JSON.stringify(staged.item)], { timeout: 420000, killSignal: "SIGKILL", stdio: "pipe" });
+        assert.equal(child.status, 86);
+        assert.equal(version(app), target.version);
+        launch(app);
+        verify();
       }
       if (action === "replace") {
         const candidate = await prepare(signal);

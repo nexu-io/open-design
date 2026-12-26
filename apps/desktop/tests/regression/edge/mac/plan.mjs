@@ -10,17 +10,14 @@ export const pool = {
   max: "x".repeat(255), long: ["x".repeat(144), "y".repeat(130)].join("/"),
 };
 const portable = ["stage", "download", "verify", "collision", "link", "missing", "file", "denied"];
-export const signed = ["signed-download", "signed-verify", "upgrade", "unpack", "replace", "restart", "rollback", "two-copies"];
+export const signed = ["pre-swap", "signed-download", "signed-verify", "upgrade", "unpack", "replace", "restart", "rollback", "two-copies"];
 export const locations = ["path-home", "path-rename", "path-image", "path-case-sensitive", "path-no-write", "path-downloads", "path-translocation-path", "full"];
-const native = [...locations, "invalid", "dialog", "busy", "dmg", "home", "system", "overwrite", "reinstall", "rename", "case-sensitive",
+const native = [...locations, "invalid", "dialog", "busy", "quarantine", "detach", "dmg", "home", "system", "overwrite", "reinstall", "rename", "case-sensitive",
   "read-only", "image", "translocation-path", "downloads", "no-write", ...signed];
 export const unavailable = {
   windows: "8.3, UNC, mapped drives and junctions require Windows.",
-
   removable: "Physical external volume and hot unplug need a disposable device.",
   cloud: "No isolated File Provider domain for cloud placeholders.",
-
-  quarantine: "No deterministic Gatekeeper translocation session on hosted runners.",
 
 };
 const hash = value => createHash("sha256").update(value).digest("hex");

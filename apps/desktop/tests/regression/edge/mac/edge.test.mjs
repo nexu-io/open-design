@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
-import { generate, minimize, pool } from "./plan.mjs";
+import { distribute, generate, minimize, pool } from "./plan.mjs";
 import { sandbox, inside } from "./sandbox.mjs";
 import { staging } from "./staging.mjs";
 
@@ -30,3 +30,26 @@ for (const variant of ["ownership", "encoding", "collision"]) {
     await sandbox(["zh", "emoji"], b => staging("collision", b));
   });
 }
+
+test("release sampling retains every original case and assigns each to one shard", () => {
+  const all = generate("20261227", 1000);
+  const plans = all.map(c => ({ id: c.key, axes: { action: c.action } }));
+  const previous = new Set(generate("20261227", 100).map(c => c.key));
+  const costs = Object.fromEntries(plans.map((p, i) => [p.id, (i % 19) + 1]));
+  const byCost = distribute(plans, 3, costs);
+  assert.deepEqual(byCost, distribute(plans, 3, costs));
+  const loads = byCost.map(shard => shard.reduce((sum, row) => sum + costs[row.id], 0));
+  assert(Math.max(...loads) - Math.min(...loads) <= 19);
+  const ids = new Set(byCost.flat().map(c => c.id));
+  assert.equal(ids.size, plans.length);
+  assert([...previous].every(id => ids.has(id)));
+  assert(all.length - generate("20261226", 100).length >= 1000);
+});
+
+test("pure location policy uses a reproducible mixed distribution", async () => {
+  const { policy } = await import("./policy.mjs");
+  const run = policy("20261227");
+  assert.equal(run.accepted + run.rejected, 100000);
+  assert(run.accepted > 10000 && run.rejected > 50000);
+  assert.deepEqual(run, policy("20261227"));
+});

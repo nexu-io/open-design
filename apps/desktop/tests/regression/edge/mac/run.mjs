@@ -46,7 +46,10 @@ const all = [...corpus.values()].flatMap(c => {
   });
 });
 const timings = process.env.OD_EDGE_TIMINGS ? JSON.parse(readFileSync(process.env.OD_EDGE_TIMINGS)) : {};
-const plan = distribute(all, total, timings)[index - 1];
+const selected = process.env.OD_EDGE_ONLY?.split(",");
+const filtered = selected ? all.filter(row => selected.includes(row.axes.action) || selected.includes(row.id)) : all;
+assert(filtered.length, "Empty edge selection");
+const plan = distribute(filtered, total, timings)[index - 1];
 if (index === 1) writeFileSync(join(out, "policy.json"), JSON.stringify(policy(seed, Number(cases) >= 1000 ? 100000 : 500)));
 writeFileSync(join(out, "expected.json"), JSON.stringify(plan, null, 2));
 writeFileSync(join(out, "seeds.json"), JSON.stringify({ seed, cases, shard }));
@@ -64,16 +67,17 @@ async function run(row, parts) {
   const start = Date.now();
   let status = "pass", reason, assertion, evidence = "simulated";
   try {
-    if (Object.hasOwn(unavailable, action)) reason = unavailable[action];
+    if (Object.hasOwn(unavailable, action) && !hosted) reason = unavailable[action];
     else if (row.suite === "journey" && !hosted) reason = "Requires GitHub-hosted macOS 15 on the target architecture.";
-    else if (row.suite === "journey" && !locations.includes(action) && !["invalid","dialog"].includes(action) && !signed.includes(action) && !process.env.OD_MAC_DMG) reason = "Missing internal DMG.";
+    else if (row.suite === "journey" && !locations.includes(action) && !["invalid","dialog","quarantine"].includes(action) && !Object.hasOwn(unavailable, action) && !signed.includes(action) && !process.env.OD_MAC_DMG) reason = "Missing internal DMG.";
+    else if (action === "quarantine" && !(process.env.OD_MAC_BETA2_DMG && process.env.OD_MAC_BETA2_SHA256)) reason = "Missing verified beta.2 DMG.";
     else if (signed.includes(action) && !(process.env.OD_MAC_NEW_ZIP && process.env.OD_MAC_NEW_SHA256 && process.env.OD_MAC_BETA2_DMG && process.env.OD_MAC_BETA2_SHA256)) reason = "Missing verified beta.2 DMG or beta.3 ZIP.";
     if (reason) status = "blocked";
     else {
       const fn = row.suite === "risk" ? staging : (await import("./native.mjs")).native;
       assertion = await sandbox(parts, b => fn(action, b));
       if (action === "dialog") evidence = "electron";
-      else if (row.suite === "journey" && !locations.includes(action) && action !== "invalid") evidence = signed.includes(action) ? "signed" : "packaged";
+      else if (row.suite === "journey" && !locations.includes(action) && action !== "invalid") evidence = signed.includes(action) || action === "quarantine" ? "signed" : "packaged";
     }
   } catch (error) {
     status = error.blocked ? "blocked" : "fail";
