@@ -4,12 +4,12 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { readdirSync, realpathSync, copyFileSync, writeFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync,
   rmSync, symlinkSync, unlinkSync, chmodSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, dirname, toNamespacedPath } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { internalName, appId } from '../../../../src/next-identity.ts';
 import { main, setup, uninstall, receipt, hosted, stageCopy } from './fixtures.mjs';
 import { journey, names } from './plan.mjs';
-import { Blocked, check, diagnostics, digest, sentinels, within } from './oracle.mjs';
+import { Blocked, check, diagnostics, digest, sentinels, within, checkTempAdvice } from './oracle.mjs';
 
 function read(path) { return JSON.parse(readFileSync(path,'utf8')); }
 function verifyPayload(root,version,expected) {
@@ -60,12 +60,19 @@ export async function exercise(a, packages, row) {
       check(!existsSync(root) && !existsSync(join(programs, "." + id + ".pending")), "pre-entry-residue");
       throw new BeforeSetup();
     }
+    if (!script && r.status === null && file.length >= 260 && existsSync(file) &&
+        ['ENOENT','ENAMETOOLONG','EINVAL'].includes(r.error?.code)) {
+      throw new Blocked('Windows could not launch the long source path (' + r.error.code + ')');
+    }
     check(r.status !== null,(r.error?.code === 'ETIMEDOUT' ? 'timeout' : 'process-start') +
       (r.boundary ? ' at '+r.boundary : ''));
     return r;
   }
   function inspect(action) {
-    const r = ps(script ? join(import.meta.dirname,'inspect.ps1') : join(journey,'observe.ps1'),action);
+    const r = ps(script ? join(import.meta.dirname,'inspect.ps1') : join(journey,'observe.ps1'),action,
+      // Probes are independent of the installer. A long TMP can prevent the
+      // PowerShell host itself from starting, before it inspects any state.
+      { TMP:scratch, TEMP:scratch });
     check(r.status === 0,'inspection-'+action);
     return r.stdout.trim();
   }
@@ -91,7 +98,8 @@ export async function exercise(a, packages, row) {
     } else if (!script) {
       const checks = await import(pathToFileURL(join(journey,'checks.mjs')));
       const state = () => JSON.parse(inspect('state'));
-      try { checks.clean(state()); } catch { throw new Blocked('Existing installation or registration on runner'); }
+      const initial = state();
+      try { checks.clean(initial); } catch { throw new Blocked('Existing installation or registration on runner'); }
       let exe = join(source,setup);
       copyFileSync(join(packages.current,setup),exe);
       env.OD_SOURCE = exe;
@@ -111,7 +119,20 @@ export async function exercise(a, packages, row) {
         pass('release','Pinned SHA256SUMS, timestamp and publisher match beta.3');
       }
       for (let i=0;i<(a.action === 'reinstall' ? 2 : 1);i++) {
-        const result = a.mode === 'ui' ? ps(join(import.meta.dirname,'ui.ps1'),'install') : call(exe,['/S']);
+        const longTmp = env.TMP.length >= 260;
+        const logs = () => readdirSync(process.env.LOCALAPPDATA).filter(f => f.endsWith('.OpenDesign-Setup.log'));
+        const before = longTmp ? new Set(logs()) : null;
+        const result = a.mode === 'ui' ? ps(join(import.meta.dirname,'ui.ps1'),'install')
+          : call(exe.length >= 260 ? toNamespacedPath(exe) : exe,['/S']);
+        if (longTmp && result.status === 206) {
+          const added = logs().filter(f => !before.has(f));
+          check(added.length === 1,'missing-temporary-directory-log');
+          const detail = readFileSync(join(process.env.LOCALAPPDATA,added[0]),'utf16le');
+          checkTempAdvice(detail);
+          checks.clean(state());
+          pass('temporary-directory','Installer refused a long TMP with 206, offered a shorter path and left no installation');
+          throw new CleanRejection();
+        }
         const log = join(env.TEMP,'od-nsis-fixture.log');
         if (existsSync(log)) result.stderr += readFileSync(log,'utf16le');
         if (result.status !== 0) {

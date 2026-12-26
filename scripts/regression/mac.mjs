@@ -20,7 +20,7 @@ export function lanes(jobs) {
 async function main() {
   const { HOST_LABEL, BATCH_START, GITHUB_SHA, VERIFIED } = process.env;
   const quick = process.env.GITHUB_EVENT_NAME === "pull_request";
-  const deadline = (Number(BATCH_START) + (quick ? 10 : 23) * 60) * 1000;
+  const deadline = (Number(BATCH_START) + (quick ? 10 : 205) * 60) * 1000;
   if (!Number.isFinite(deadline) || process.platform !== "darwin") throw Error("Expected timed Mac allocation");
   const jobs = JSON.parse(readFileSync("regression-history/jobs.json", "utf8"))
     .filter(j => j.os === HOST_LABEL && !(j.suite === "journey" && VERIFIED));

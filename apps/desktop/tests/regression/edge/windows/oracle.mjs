@@ -98,3 +98,9 @@ export function diagnostics(result) {
   if (result.status === 17) check(/restored/i.test(output),'missing-restoration-confirmation');
   if ([1,17].includes(result.status)) check(/retry|try again|quit|重试|退出/i.test(output),'missing-recovery-advice');
 }
+
+export function checkTempAdvice(detail) {
+  check(/Setup stage temporary-directory failed Win32=206\b/.test(detail) &&
+    /TMP.*TEMP.*(retry|重试)/i.test(detail),'missing-temporary-directory-advice');
+  diagnostics({stderr:detail});
+}

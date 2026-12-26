@@ -9,8 +9,11 @@ switch ($Action) {
     acp { [Text.Encoding]::Default.CodePage }
     stale {
         if (Test-Path -LiteralPath $key) { throw 'Occupied key' }
-        New-Item -Path $key | Out-Null
-        New-ItemProperty -LiteralPath $key -Name DisplayVersion -Value '0.27.0' | Out-Null
+        # A fresh hosted profile may not have the Uninstall parent yet.
+        $record = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($key.Substring(6))
+        try { $record.SetValue('DisplayVersion', '0.27.0') }
+        finally { $record.Dispose() }
+        if ((Get-Item -LiteralPath $key).GetValue('DisplayVersion') -cne '0.27.0') { throw 'Missing stale fixture' }
     }
     clear {
         $record = Get-Item -LiteralPath $key

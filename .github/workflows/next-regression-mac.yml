@@ -49,11 +49,12 @@ jobs:
     if: needs.mac-ready.outputs.ready == 'true'
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["macos-15"]' || '["macos-15", "macos-15-intel"]') }}
     continue-on-error: ${{ github.event_name == 'pull_request' }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 12 || 25 }}
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 12 || 210 }}
     steps:
       - run: echo "BATCH_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

@@ -116,3 +116,13 @@ test("an interim overview separates outstanding jobs from missing final results"
   assert.match(readFileSync(join(dir, "overview.html"), "utf8"), /进行中快照/);
   assert.equal(overview(dir, dir, commit, jobs)["not-run"], 1);
 });
+
+test("only recognized editor and Mac path limitations are attributed to known limitations", async () => {
+  const { classify } = await import("./regression/ci/overview.mjs");
+  const remount = { id: "smoke:audit@remount-linux-x64", status: "fail", reason: "editor (exit 12)" };
+  assert.equal(classify(remount)[0], 3);
+  assert.notEqual(classify({ ...remount, reason: "timeout" })[0], 3);
+  assert.equal(classify({ reason: "Known limitation — Node ESM rejects encoded backslashes" })[0], 3);
+  assert.equal(classify({ reason: "Known limitation — Chromium cannot initialize the Mac sandbox" })[0], 3);
+  assert.notEqual(classify({ reason: "launch-SIGTRAP" })[0], 3);
+});

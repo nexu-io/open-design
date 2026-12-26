@@ -144,3 +144,12 @@ test('samples-only selects exactly the new draws without launching installers on
     assert.deepEqual(expected,shard(plan(seed,1000,false,history).slice(-1000),'1/1'));
   } finally { rmSync(out,{recursive:true,force:true}); }
 });
+
+import { checkTempAdvice } from './oracle.mjs';
+test('a clean long TMP rejection needs the installer stage, code and actionable advice', () => {
+  const line = 'Setup stage temporary-directory failed Win32=206. Set TMP and TEMP to a shorter private folder and retry.';
+  checkTempAdvice(line);
+  checkTempAdvice('Setup stage temporary-directory failed Win32=206. 请将 TMP 和 TEMP 设为较短的个人专用目录后重试。');
+  for (const wrong of [line.replace('206','2060'), line.replace('temporary-directory','target-path'),
+    line.replace('retry','stop'), line + ' C:\\user']) assert.throws(() => checkTempAdvice(wrong));
+});

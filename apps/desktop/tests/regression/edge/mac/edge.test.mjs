@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
+import { promisify } from "node:util";
 import { join } from "node:path";
 import { distribute, generate, minimize, pool } from "./plan.mjs";
 import { sandbox, inside } from "./sandbox.mjs";
@@ -54,7 +55,7 @@ test("pure location policy uses a reproducible mixed distribution", async () => 
   assert.deepEqual(run, policy("20261227"));
 });
 
-test("beta.2 startup cleans the staged ZIP and a fresh check restores verified bytes", async () => {
+test("startup preserves live stages, reclaims an exited writer’s ZIP and verifies a fresh download", async () => {
   const { cleanUpdateStaging, stageUpdate } = await import("@open-design/desktop-adapters");
   const { existsSync, readFileSync } = await import("node:fs");
   const { loopback } = await import("../../../update-source.mjs");
@@ -64,13 +65,23 @@ test("beta.2 startup cleans the staged ZIP and a fresh check restores verified b
     const feed = await loopback(bytes, next);
     const stage = () => stageUpdate(feed.source, target, box.data, AbortSignal.timeout(10000), () => true);
     try {
-      const stale = await stage();
-      assert(existsSync(stale.file));
+      const live = await stage();
+      // Receipt ownership includes the writer PID. Only an exited writer is stale.
+      const script = `
+        import { stageUpdate } from ${JSON.stringify(import.meta.resolve("@open-design/desktop-adapters"))};
+        const [source, target, data] = JSON.parse(process.argv[1]);
+        const result = await stageUpdate(source, target, data, AbortSignal.timeout(10000), () => true);
+        process.stdout.write(result.file);`;
+      const { stdout: stale } = await promisify(execFile)(process.execPath, [
+        "--input-type=module", "-e", script, JSON.stringify([feed.source, target, box.data]),
+      ], { timeout: 15000 });
+      assert(existsSync(stale));
       await cleanUpdateStaging(box.data);
-      assert.throws(() => readFileSync(stale.file), { code: "ENOENT" });
-      await stale.dispose();
+      assert.throws(() => readFileSync(stale), { code: "ENOENT" });
+      assert.deepEqual(readFileSync(live.file), bytes);
+      await live.dispose();
       const fresh = await stage();
-      assert.notEqual(fresh.file, stale.file);
+      assert.notEqual(fresh.file, stale);
       assert.deepEqual(readFileSync(fresh.file), bytes);
       await fresh.dispose();
     } finally { feed.close(); }

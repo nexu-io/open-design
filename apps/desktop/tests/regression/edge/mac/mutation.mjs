@@ -4,7 +4,7 @@ import { registerHooks } from "node:module";
 import { sandbox } from "./sandbox.mjs";
 const feed = "/updater/feed.js";
 const variants = {
-  ownership: [feed, "if (!entry.isDirectory() ||", 'if (entry.name === "od-update-Ab1234") await unlink(join(parent, entry.name, "untouched.txt")); if (!entry.isDirectory() ||'],
+  ownership: [feed, "if (!entry.isDirectory() ||", 'if (entry.name === "od-update-Ab1234") await (await import("node:fs/promises")).unlink(join(parent, entry.name, "untouched.txt")); if (!entry.isDirectory() ||'],
   encoding: [feed, 'join(parent, "od-update-")', 'join(encodeURI(parent), "od-update-")'],
   collision: ["/telemetry/diagnostics.js", "if (targetExists) {", "if (targetExists) { await unlink(targetPath);"],
 };

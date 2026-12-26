@@ -15,7 +15,13 @@ export function classify(row) {
   if (row.status === "blocked" && reason.startsWith("已知限制")) return [3,reason];
   const id = row.id || "";
   if (/^smoke:audit@remount-/.test(id) && reason.includes("(exit 12)"))
-    return [0,"切换布局后输入框仍显示文字，离开时却未能确认取消并保住原文"];
+    return [3,"切换布局后重新创建的同值输入框，需要网页提供离开保护"];
+  if (reason.startsWith("Known limitation") && reason.includes("Node ESM")) return [3,"Mac 安装目录包含反斜杠时无法启动，请移至应用程序目录"];
+  if (reason.startsWith("Known limitation") && reason.includes("Mac sandbox")) return [3,"Mac 用户主目录含 ^ 时无法启动"];
+  if (reason==="inspection-stale") return [1,"未能准备旧版本的卸载登记，安装步骤尚未开始"];
+  if (reason.startsWith("Windows could not launch")) return [2,"系统未能从超长路径启动安装包，未进入安装程序"];
+  if (reason==="process-start") return [1,"启动测试进程失败，未取得安装包的退出结果"];
+  if (reason==="Existing installation or registration on runner") return [2,"测试机的初始安装状态不符合要求"];
   if (/^smoke:upgrade:/.test(id) && row.status==="fail") {
     if (id.includes(":wal-loss:")) return [0,"人为删除数据库写入日志后最后一笔草稿未恢复，不能据此判断正常升级丢稿"];
     if (/Error 5$|Error 8/.test(reason)) return [0,"数据库被占用或只读时未能打开，还需检查桌面端如何引导恢复"];
@@ -45,13 +51,14 @@ export function classify(row) {
 export function overview(root,out,commit,jobs,{ pending = [], review } = {}) {
   const totals = Object.fromEntries(Object.keys(states).map(key=>[key,0]));
   const buckets = groups.map(()=>[]), suites = new Map();
-  const platforms = new Set();
+  const platforms = new Map();
   let flaky=0, missing=0;
   for (const job of jobs) {
     const { artifact, suite, os, platform }=job;
     if (pending.includes(artifact)) continue;
-    platforms.add(platform);
     const host = platform.startsWith("win32") ? "Windows" : platform.startsWith("linux") ? "Linux" : platform.endsWith("arm64") ? "Mac 芯片版" : "Mac Intel";
+    const summary = platforms.get(host) ?? Object.fromEntries(Object.keys(states).map(key=>[key,0]));
+    platforms.set(host,summary);
     const name = host+" · "+(labels[suite] || suite);
     const count = suites.get(name) ?? Object.fromEntries(Object.keys(states).map(key=>[key,0]));
     suites.set(name,count);
@@ -80,7 +87,7 @@ export function overview(root,out,commit,jobs,{ pending = [], review } = {}) {
     for(const id of planned) if(!rows.has(id)) issue(id,"没有收到首轮结果");
     for(const row of rows.values()) {
       review?.(row,platform);
-      totals[row.status]++; count[row.status]++;
+      totals[row.status]++; count[row.status]++; summary[row.status]++;
       if(["pass","invalid"].includes(row.status)) continue;
       const [g,why]=row.review ?? classify(row);
       buckets[g].push([name,states[row.status],row.id,why,row.reason||"缺少原因",row.flaky?"重测通过，仍保留首次失败":""]);
@@ -95,14 +102,20 @@ export function overview(root,out,commit,jobs,{ pending = [], review } = {}) {
 <header>OpenDesign · beta.4<h1>${totals.fail+totals.blocked+totals["not-run"] ? "仍有问题，暂不能发版":"用例已完成，仍需核对完整门禁"}</h1>
 ${pending.length ? '<p><b>进行中快照</b> · 已收到 '+(jobs.length-pending.length)+' / '+jobs.length+' 份作业结果。其余 '+pending.length+' 份尚未回收，未计入下表。</p>' : ""}
 <p>共 ${sum} 项，${totals.pass} 项通过，<b>${totals.fail} 项失败</b>，${totals.blocked} 项受阻，${totals["not-run"]} 项未运行，${totals.invalid} 项不适用。</p>
-<p>重复检查后通过的 ${flaky} 项仍保留首次失败。${missing} 个作业缺少清单，每个以一项未运行占位。文件名随机检查数量较多，请按功能看结果。</p>
-<p>${[...platforms].some(p=>p.startsWith("darwin"))?"":"本轮未运行 Mac。"}真实 Studio 网页需内网单独验证。模拟账号、生成和内部安装包不能证明正式服务或签名可用。</p>
 <small>被测版本 ${escape(commit)}</small></header>
-<section><h2>各平台结果</h2>${table(["功能",...Object.values(states)],[...suites].map(([n,c])=>[n,...Object.values(c)]))}</section>
-<h2>需要处理的项目</h2><p>按首轮证据初分。产品问题为待复核线索，超时和退出码不足以判定产品缺陷。点击分类查看逐条原因。</p>
+<section><h2>各平台通过情况</h2>${table(["平台",...Object.values(states)],[...platforms].map(([n,c])=>[n,...Object.values(c)]))}
+<p>文件名随机检查占比较大。数字表示检查次数，同一个原因可能影响多项检查。</p></section>
+<section><h2>已知限制</h2>
+<p>只放附件，或切换布局后输入框被替换但文字相同时，离开保护依赖网页。暂不支持网页组件内部的特殊编辑器（Shadow DOM）。</p>
+<p>Mac 安装目录含反斜杠、用户主目录含 ^ 时可能无法启动。请使用默认应用程序目录。</p></section>
+<section><h2>还没测到的部分</h2>
+<p>${["Linux","Windows","Mac 芯片版","Mac Intel"].filter(n=>!platforms.has(n)).map(n=>n+" 未运行。").join("")}真实 Studio 网页由内网机器单独验证。模拟账号、生成和内部安装包不能证明正式服务或签名可用。</p>
+<p>${totals.blocked} 项受阻、${totals["not-run"]} 项未运行，都未计入通过。${missing} 个作业缺少清单，每个以一项未运行占位。</p></section>
+<details><summary>按功能查看结果</summary>${table(["功能",...Object.values(states)],[...suites].map(([n,c])=>[n,...Object.values(c)]))}</details>
+<h2>逐项明细</h2><p>分类依据首轮证据。产品问题中包含待复核线索。重复检查后通过的 ${flaky} 项仍保留首次失败。展开可查看原因。</p>
 ${groups.map((g,i)=>'<details><summary>'+g+' · '+buckets[i].length+'</summary>'+table(["功能","状态","用例","初步归因","原始反馈","复测"],buckets[i])+'</details>').join("")}</html>`;
   writeFileSync(join(out,"overview.html"),html);
-  writeFileSync(join(out,"triage.json"),JSON.stringify({commit,totals,flaky,missing,pending,groups,items:buckets}));
+  writeFileSync(join(out,"triage.json"),JSON.stringify({commit,totals,platforms:Object.fromEntries(platforms),flaky,missing,pending,groups,items:buckets}));
   return totals;
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {

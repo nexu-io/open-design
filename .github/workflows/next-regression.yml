@@ -60,8 +60,8 @@ jobs:
       max-parallel: 22
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.jobs) }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 15 || 45 }}
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && contains(fromJSON('["input","edge-files","chaos","upgrade"]'), matrix.suite) && 'ubuntu-22.04' || matrix.os }}
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 15 || 55 }}
     env:
       VERIFIED: ${{ matrix.suite == 'journey' && inputs.windows || '' }}
       SHARD: ${{ matrix.shard }}
@@ -93,7 +93,11 @@ jobs:
         if: runner.os == 'Linux' && matrix.suite != 'audit-static'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y xvfb xauth openbox libgtk-3-0t64 libnss3 libasound2t64
+          if [[ "$ImageOS" == ubuntu22 ]]; then
+            sudo apt-get install -y xvfb xauth openbox libgtk-3-0 libnss3 libasound2 p7zip-full
+          else
+            sudo apt-get install -y xvfb xauth openbox libgtk-3-0t64 libnss3 libasound2t64 p7zip-full
+          fi
       - name: Install native CLI fixtures without executing package scripts
         if: runner.os == 'Linux' && matrix.suite == 'smoke'
         run: |

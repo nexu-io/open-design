@@ -77,9 +77,10 @@ Reusable callers must grant actions: read and contents: read. The queue check
 takes at most two minutes on PRs and 55 minutes on full runs.
 
 Only one job runs per Mac architecture. PRs use Apple Silicon for up to 12
-minutes. Full runs use both architectures for up to 25 minutes each. The shard
+minutes. Full runs use both architectures concurrently, at most two machines. Each
+host has up to 210 minutes for serialized installer shards and the soak test. The shard
 counts above describe logical work on Mac. Three queues share the same host
-and serialize package consumers, with two minutes reserved for evidence upload.
+and serialize package consumers, with two minutes reserved for PR uploads and five for full runs.
 The report expands each regression-data-macos-*-bundle using the frozen plan.
 An unfinished batch leaves missing evidence and fails the full gate.
 
