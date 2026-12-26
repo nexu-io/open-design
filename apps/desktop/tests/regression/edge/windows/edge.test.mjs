@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { plan, shard, phases, packaging } from './plan.mjs';
 
 test('all phase calls have a replay and shards form a partition', () => {
@@ -33,3 +33,47 @@ for (const mutation of ['clean','owner','encoding','collision','clean']) {
     } finally { rmSync(dir,{recursive:true,force:true}); }
   });
 }
+
+import { minimize, defaults } from './plan.mjs';
+import { sentinels, within, diagnostics } from './oracle.mjs';
+import { symlinkSync, writeFileSync } from 'node:fs';
+
+test('shortest failing axis subset survives replay with a distinct seed', async () => {
+  const input = {...defaults,temp:'zh',source:'ar',profile:'nfc',action:'upgrade'};
+  const result = await minimize(input, async x => x.temp === 'zh' && x.action === 'upgrade');
+  assert.deepEqual(result,{...defaults,temp:'zh',action:'upgrade'});
+  assert.deepEqual(plan('other',0,false,[result])[0].axes,result);
+});
+test('watches actual disk bytes and rejects redirected parents, raw paths and silent errors', () => {
+  const root = mkdtempSync(join(tmpdir(),'edge-watch-'));
+  try {
+    const watch = sentinels(root);
+    const file = watch.put(root,'data');
+    watch.verify();
+    writeFileSync(file,'modified');
+    assert.throws(watch.verify,/sentinel-data/);
+    assert.throws(() => within(root,dirname(root)),/unsafe-root/);
+    symlinkSync(dirname(root),join(root,'outside'),'junction');
+    assert.throws(() => within(root,join(root,'outside','x')),/redirected-parent/);
+    assert.throws(() => diagnostics({status:1,stderr:'Setup stage preflight'}),/recovery/);
+    assert.throws(() => diagnostics({status:1,stderr:'retry C:\\example'}),/absolute/);
+  } finally { rmSync(root,{recursive:true,force:true}); }
+});
+
+import { copyFileSync } from 'node:fs';
+import { stageCopy, setup, uninstall } from './fixtures.mjs';
+test('fixture copies bind the script to the test root and keep the packaged inputs unchanged', () => {
+  const dir = mkdtempSync(join(tmpdir(),'edge-bind-'));
+  try {
+    for (const f of ['registration.ps1','setup-files.ps1','transaction.ps1','link.cs'])
+      copyFileSync(join(packaging,f),join(dir,f));
+    for (const file of [setup,uninstall]) writeFileSync(join(dir,file),'fixture');
+    writeFileSync(join(dir,'identity.json'),JSON.stringify({fixture:true,internalName:'OpenDesign Next Test'}));
+    const copy = stageCopy(dir,join(dir,'copy'),'edge-example');
+    const registration = readFileSync(join(copy,'registration.ps1'),'utf8');
+    assert.doesNotMatch(registration,/GetFolderPath/);
+    assert.match(registration,/EDGE_LOCAL/);
+    assert.match(readFileSync(join(copy,'setup-files.ps1'),'utf8'),/if \(\$env:OD_FIXTURE_STOP/);
+    assert.deepEqual(readFileSync(join(dir,'registration.ps1')),readFileSync(join(packaging,'registration.ps1')));
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});

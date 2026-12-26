@@ -45,7 +45,7 @@ const hash = x => createHash('sha256').update(x).digest('hex');
 function canonical(input) {
   const axes = { ...defaults, ...input };
   const allowed = { action: actions, phase: ['', ...phases().map(p => p.phase)],
-    condition: [...conditions, ...Object.keys(limitations)], mode: ['script','silent','ui','public'],
+    condition: [...conditions,'empty','bits','interrupted', ...Object.keys(limitations)], mode: ['script','silent','ui','public'],
     acp: ['host','1252','936','65001'] };
   for (const [k,v] of Object.entries(axes)) {
     if (!(dimensions.includes(k) ? Object.hasOwn(names,v) : Object.hasOwn(allowed,k) && allowed[k].includes(v)))
@@ -69,6 +69,8 @@ export function plan(seed, count, releases, history = []) {
   if (releases) return [...rows.values()];
   add({ mode, condition:'document', action:'reinstall' });
   add({ mode: 'ui', source: 'spaces' });
+  for (const condition of ['empty','document','bits','interrupted'])
+    for (const action of ['reinstall','upgrade']) add({condition,action});
   for (const p of phases()) add(p);
   for (const action of actions) add({ action });
   for (const condition of [...conditions,...Object.keys(limitations)])

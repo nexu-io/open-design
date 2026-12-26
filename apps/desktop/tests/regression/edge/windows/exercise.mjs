@@ -83,6 +83,7 @@ export async function exercise(a, packages, row) {
         const log = join(env.TEMP,'od-nsis-fixture.log');
         if (existsSync(log)) result.stderr += readFileSync(log,'utf16le');
         if (result.status !== 0) {
+          row.steps.push({name:'NSIS exit '+result.status,status:'fail',shot:null});
           const phase = result.stderr.match(/Setup stage [a-z-]+ failed at line [0-9]+/);
           if (phase) row.steps.push({name:phase[0],status:'fail',shot:null});
         }
@@ -122,9 +123,12 @@ export async function exercise(a, packages, row) {
         within(scratch,root);
         within(scratch,stage);
         const r = ps(lock ? join(import.meta.dirname,'inspect.ps1') : env.EDGE_WRAPPER,lock ? 'lock' : action,
-          { OD_FIXTURE_DIR:stage,OD_FIXTURE_STOP:phase,EDGE_LOCK:join(root,'测试.txt') });
+          { OD_FIXTURE_DIR:stage,OD_FIXTURE_STOP:phase,EDGE_LOCK:join(root,'resources/app/package.json') });
         try { diagnostics(r); } catch (error) { warnings.push(error); }
-        check(r.status === expected,action+'-exit-'+r.status+'-expected-'+expected);
+        if (r.status !== expected) {
+          const detail = r.stderr.match(/Setup stage [a-z-]+ failed at line [0-9]+/);
+          check(false,action+'-exit-'+r.status+'-expected-'+expected+(detail ? ' '+detail[0] : ''));
+        }
         if (phase) pass('interrupt-'+phase,'Installer stopped at requested phase with code 23');
       }
       function installed(stage) {
@@ -157,7 +161,24 @@ export async function exercise(a, packages, row) {
           unlinkSync(within(scratch,root));
         }
       }
-      if (a.action === 'upgrade') {
+      const residue = ['reinstall','upgrade'].includes(a.action) &&
+        ['empty','document','bits','interrupted'].includes(a.condition);
+      if (residue) {
+        const from = a.action === 'upgrade' ? previous : current;
+        transaction(from);
+        installed(from);
+        if (a.condition === 'interrupted') {
+          transaction(from,'uninstall',23,'unregistered');
+          check(existsSync(pending),'missing-removal-journal');
+        } else {
+          if (a.condition === 'document') watch.put(root,'document','my notes.txt');
+          if (a.condition === 'bits') watch.put(root,'old-binary','old-client.dll');
+          transaction(from,'uninstall');
+          removed();
+          if (a.condition === 'empty') mkdirSync(within(scratch,root));
+        }
+        pass('residue-'+a.condition,'Initial uninstall reached the intended residual state');
+      } else if (a.action === 'upgrade') {
         transaction(previous);
         installed(previous);
         if (a.condition === 'running') {
@@ -201,7 +222,7 @@ export async function exercise(a, packages, row) {
       }
       transaction(current,'uninstall');
       removed();
-      if (a.action === 'reinstall') {
+      if (a.action === 'reinstall' && !residue) {
         transaction(current); installed(current);
         transaction(current,'uninstall'); removed();
       }

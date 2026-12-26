@@ -8,7 +8,7 @@ import { fixtures, hosted } from './fixtures.mjs';
 import { exercise } from './exercise.mjs';
 
 const text = { type:'string' };
-const { values } = parseArgs({options:{leftover:{type:"boolean"},out:text,shard:text,commit:text,seed:text,cases:text,
+const { values } = parseArgs({options:{lane:text,leftover:{type:"boolean"},out:text,shard:text,commit:text,seed:text,cases:text,
   releases:{type:'boolean',default:false},history:text}});
 const out = resolve(values.out ?? 'edge-windows-results');
 const seed = values.seed ?? '20261226';
@@ -21,7 +21,9 @@ const histories = new Set([join(import.meta.dirname,'failures'),join(out,'failur
 if (values.history) histories.add(resolve(values.history));
 const history = [...histories].filter(existsSync).flatMap(dir => readdirSync(dir).sort()
   .filter(f => f.endsWith('.json')).map(f => JSON.parse(readFileSync(join(dir,f),'utf8')).axes));
-const rows = shard(plan(seed,count,values.releases,history),values.shard ?? '1/1');
+const all = plan(seed,count,values.releases,history);
+const rows = shard(all.filter(r => !values.lane || (values.lane === 'script' ? r.axes.mode === 'script' :
+  ['ui','silent'].includes(r.axes.mode))),values.shard ?? '1/1');
 if (values.leftover) {
   const selected = rows.filter(r => r.axes.condition === 'document' && r.axes.mode === 'silent');
   if (!selected.length) throw Error('No document case');
@@ -35,7 +37,7 @@ const counts = {pass:0,fail:0,blocked:0,'not-run':0,invalid:0};
 let work, packages, unavailable;
 if (!hosted()) unavailable = 'Requires a disposable GitHub-hosted Windows x64 runner';
 else if (!existsSync(join(journey,'transaction.ps1'))) unavailable = 'Merge journey/windows fixtures first';
-else if (!values.releases && !process.env.COMPILER) unavailable = 'Missing pinned NSIS compiler';
+else if (!values.releases && !existsSync('out/rehearsal/installer/OpenDesign-Setup.exe')) unavailable = 'Missing internal NSIS package';
 else if (rows.length) {
   work = mkdtempSync(join(process.env.RUNNER_TEMP,'edge-fixtures-'));
   try { packages = values.leftover ? { current:resolve('out/rehearsal/installer') } : await fixtures(work,values.releases); }
@@ -47,6 +49,8 @@ async function attempt(item,attempt) {
   try {
     const reason = blocked(item.axes) ?? unavailable;
     if (reason) throw new Blocked(reason);
+    if (item.axes.mode === 'script' && !existsSync(join(packages.previous,'identity.json'))) throw new Blocked('Missing previous fixture');
+    if (['silent','ui'].includes(item.axes.mode)) row.evidence = 'packaged';
     await exercise(item.axes,packages,row);
     row.status = 'pass';
   } catch (e) {

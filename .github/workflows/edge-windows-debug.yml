@@ -8,6 +8,20 @@ jobs:
   internal:
     runs-on: windows-2025
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {lane: script, shard: 1, total: 4}
+          - {lane: script, shard: 2, total: 4}
+          - {lane: script, shard: 3, total: 4}
+          - {lane: script, shard: 4, total: 4}
+          - {lane: exe, shard: 1, total: 3}
+          - {lane: exe, shard: 2, total: 3}
+          - {lane: exe, shard: 3, total: 3}
+          - {lane: public, shard: 1, total: 3}
+          - {lane: public, shard: 2, total: 3}
+          - {lane: public, shard: 3, total: 3}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -17,49 +31,54 @@ jobs:
           persist-credentials: false
           ref: e74412ec20a3fbb25a8a977a7db8c592166d0c68
           path: helper
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           package-manager-cache: false
       - id: nsis
+        if: matrix.lane != 'public'
         run: ./packaging/rehearsal/setup.ps1 -CompilerOnly
       - env:
           COMPILER: ${{ steps.nsis.outputs.compiler }}
-          OD_INTERNAL_OUT: out/rehearsal
+          LANE: ${{ matrix.lane }}
+          SHARD: ${{ matrix.shard }}/${{ matrix.total }}
         shell: bash
         run: |
           cp -r helper/apps/desktop/tests/regression/journey apps/desktop/tests/regression/
           sha=cba2d6a8e3e1441685905df4f8263b4b27206fff
-          pnpm install --frozen-lockfile --ignore-scripts
-          pnpm run build
-          mkdir -p out/rehearsal
-          node packaging/internal/build.mjs win32-x64
+          test=apps/desktop/tests/regression/edge/windows/run.mjs
+          if test "$LANE" = public; then
+            node "$test" --out evidence --releases --shard "$SHARD"
+            exit
+          fi
           node --input-type=module - <<'NODE'
-          import { readFileSync, writeFileSync } from 'node:fs';
+          import { execFileSync } from 'node:child_process';
+          import { mkdirSync, writeFileSync } from 'node:fs';
           import { join, resolve } from 'node:path';
           import { inventory } from './packaging/internal/inventory.mjs';
-          import { prepare, build } from './packaging/rehearsal/windows.mjs';
-
-          function unsigned(stage, version) {
-            const payload = join(stage, 'payload');
-            const file = join(payload, 'resources/app/package.json');
-            const pkg = JSON.parse(readFileSync(file));
-            writeFileSync(file, JSON.stringify({ ...pkg, version }));
-            writeFileSync(join(stage, 'files.json'), JSON.stringify(inventory(payload)));
-            prepare(stage, process.env.COMPILER, undefined, { fixture: true });
-            build(stage, { SIGNTOOL: 'signtool.exe' }, () => {});
+          import { main, prepare, build } from './packaging/rehearsal/windows.mjs';
+          import { internalName, packageName } from './apps/desktop/src/next-identity.ts';
+          for (const [dir,version] of [['previous','1.0.0-beta.3'],['installer','1.0.0-beta.4']]) {
+            const stage = resolve('out/rehearsal',dir);
+            const payload = join(stage,'payload');
+            mkdirSync(join(payload,'resources/app'),{recursive:true});
+            const cs = join(stage,'client.cs');
+            writeFileSync(cs,'class Client { static void Main() { System.Threading.Thread.Sleep(60000); } }');
+            execFileSync(join(process.env.SystemRoot,'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),
+              ['/nologo','/platform:x64','/out:'+join(payload,main),cs]);
+            writeFileSync(join(payload,'resources/app/package.json'),JSON.stringify({
+              name:packageName,productName:internalName,version,main:'internal.mjs'
+            }));
+            writeFileSync(join(payload,'测试.txt'),'test');
+            writeFileSync(join(stage,'files.json'),JSON.stringify(inventory(payload)));
+            prepare(stage,process.env.COMPILER,undefined,{fixture:true});
+            build(stage,{},()=>{});
           }
-
-          const stage = resolve('out/rehearsal/installer');
-
-
-          unsigned(stage, '1.0.0-beta.4');
           NODE
-          node apps/desktop/tests/regression/edge/windows/run.mjs --out evidence --commit "$sha" --leftover
+          node "$test" --out evidence --commit "$sha" --lane "$LANE" --shard "$SHARD" --seed beta4 --cases 8
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: windows-leftover
+          name: windows-${{ matrix.lane }}-${{ matrix.shard }}
           path: evidence/
           retention-days: 3
