@@ -1,3 +1,5 @@
+import { retainTransfer } from "./window-downloads.js";
+import type { DesktopShellRuntime } from "./main.js";
 import storageCopy from "./storage-copy.json" with { type: "json" };
 import { checkDestination } from "./storage-check.js";
 import { probeFolder } from "./download-folder.js";
@@ -29,13 +31,13 @@ async function removePart(path: string): Promise<void> {
   }
 }
 
-async function cleanupDownload(path: string): Promise<void> {
+async function waitForCleanup(removal: Promise<void>): Promise<void> {
   let timer: NodeJS.Timeout | undefined;
   const deadline = new Promise<"timeout">(resolve => {
     timer = setTimeout(() => resolve("timeout"), 250);
   });
   try {
-    const result = await Promise.race([removePart(path), deadline]);
+    const result = await Promise.race([removal, deadline]);
     if (result === "timeout") console.warn("Download cleanup failed", result);
   } catch (error) {
     console.warn("Download cleanup failed", storageFailure(error) ?? "unknown");
@@ -48,7 +50,6 @@ export interface Downloads {
   offerInterruptedDownload(): boolean;
   children: Set<UtilityProcess>;
   pending: Promise<void> | undefined;
-  readonly cleaning?: ReadonlySet<Promise<void>>;
   closing: boolean;
   suspend(): void;
   restore(): void;
@@ -92,7 +93,7 @@ function attachDownloadSource(win: BrowserWindow, handler: DownloadHandler): () 
   };
 }
 
-export function attachDownloads(win: BrowserWindow, origins: readonly string[]): Downloads {
+export function attachDownloads(win: BrowserWindow, origins: readonly string[], runtime?: DesktopShellRuntime): Downloads {
   const refreshFolder = () => {
     const directory = options().directory;
     if (directory) void probeFolder(directory);
@@ -210,7 +211,6 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
   const downloads: Downloads = {
     suspend, restore,
     get saveCount() { return saves.length; },
-    get cleaning() { return cleaning; },
     get directCount() { return direct.size; }, offerInterruptedDownload, children, pending: undefined, closing: false, disposeFeedback,
   };
   const saves: { url: string; filename: string; owner: number; retry?: boolean }[] = [];
@@ -455,7 +455,11 @@ export function attachDownloads(win: BrowserWindow, origins: readonly string[]):
       throw error;
     } finally {
       if (stale()) transfer?.finish({ state: "cancelled" });
-      const cleanup = cleanupDownload(path);
+      // The queue may move on after 250 ms. Installation waits for the
+      // actual removal, even when it starts after this editor was retired.
+      const removal = removePart(path);
+      if (runtime) retainTransfer(runtime, removal);
+      const cleanup = waitForCleanup(removal);
       cleaning.add(cleanup);
       void cleanup.then(() => cleaning.delete(cleanup));
     }

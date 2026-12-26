@@ -89,7 +89,7 @@ app.whenReady().then(async () => {
   };
   if (mode === "update") {
     const group = { editors: new Map(), switching: false, closingOne: false };
-    const totals = allDownloads(group.editors);
+    const totals = allDownloads(group.editors, runtime);
     let upgrade;
     for (let i = 0; i < 2; ++i) {
       const win = new BrowserWindow({ show: false });
