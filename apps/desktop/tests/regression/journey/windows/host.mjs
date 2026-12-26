@@ -7,13 +7,13 @@ const names = {
   download: ['download'], 'save-as': ['save'], 'second-window': ['windows'], reconnect: ['online'],
   reauth: ['expired', 'relogin'], resume: ['continue'],
 };
-export function editorPhase(phase, { electron, root, work, out, plan, record, enabled }) {
+export function editorPhase(phase, { electron, root, work, out, plan, record, enabled, env }) {
   const journal = join(work, phase + '.jsonl');
   const host = enabled && spawnSync(resolve(electron), [
     join(import.meta.dirname, 'editor.mjs'), '--user-data-dir=' + join(work, 'profile'),
   ], {
     cwd: work, stdio: 'ignore', timeout: 260000,
-    env: { ...process.env, OD_PHASE: phase, OD_SHOTS: out, OD_DIST: join(root, 'resources/app/dist') },
+    env: { ...env, OD_PHASE: phase, OD_SHOTS: out, OD_DIST: join(root, 'resources/app/dist') },
   });
   const entries = existsSync(journal) ? readFileSync(journal, 'utf8').trim().split('\n').map(JSON.parse) : [];
   const current = entries.findLast(row => row.start)?.name ?? (phase === 'continue' ? 'continue' : 'login');

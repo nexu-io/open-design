@@ -1,6 +1,6 @@
 # Windows 安装包旅程
 
-在仓库根目录使用干净的 GitHub 托管 `windows-2025`、英文界面、仓库指定的 Node 版本。每次运行使用独立的输出目录和 runner。安装、卸载和回滚共享一个 Windows 用户，因此只有分片 1 执行整条链，其他分片输出空文件。入口拒绝覆盖已有安装、用户目录和协议登记。每次运行最多启动一个客户端。
+在仓库根目录使用干净的 GitHub 托管 `windows-2025`、英文界面、仓库指定的 Node 版本。每次运行使用独立的输出目录和 runner。安装、卸载和回滚共享一个 Windows 用户，因此只有分片 1 执行整条链，其他分片输出空文件。入口拒绝覆盖已有安装、用户目录和协议登记。内部包验证期间最多并行一个安装包、一个标准 Electron 宿主和一个短暂的协议唤起进程。
 
 ```powershell
 $dir = 'apps/desktop/tests/regression/journey/windows'
@@ -20,6 +20,29 @@ node --test "$dir/checks.test.mjs"
 - `--fixture` 额外要求 `out/rehearsal/{previous,installer}` 分别包含同一份 beta.4 源码构建的 beta.3 和 beta.4 版本夹具。前者只提供旧版本号，不代表在跑历史 beta.3 源码。不能与外部 EXE 同用。原始未签名安装包禁止升级、跳过协议注册。额外路径仿照 nsis-smoke，在独立 PowerShell 进程模拟发布者，调用一次性副本里的原始安装脚本，结果全部标 simulated。升级时只拒绝已切到目标目录的新版，必须观察到故障注入标记、原清单逐文件恢复、协议仍可唤起和后续重试成功。
 - 加 `--mutations` 时，只在夹具副本分别故意丢掉移除登记和创建登记操作，核对断言能抓到，再恢复脚本和登记。不会修改仓库或打包输入。
 - 手动覆盖安装时先检查拒绝运行中的应用，再退出重试。未签名 EXE 的拒绝原因不能凭退出码区分，独立的版本夹具另核对运行中返回 13。Windows 无自动更新测试。
+
+## 内部包的十项交互
+
+在内部构建完成后，从构建过程中已经校验 SHA-256 的 Electron 46.0.0-beta.7 ZIP 解出同版本原版宿主。不要复用安装包的可执行文件充当宿主。用一次性英文界面的 Windows 用户运行。
+
+```powershell
+7z x -y out/rehearsal/runtime/electron.zip -oout/stock
+node "$dir/run.mjs" --out evidence --commit $env:GITHUB_SHA --shard 1/1 --electron out/stock/electron.exe
+```
+
+只能对当前工作流的未签名 fixture 使用 `--electron`。安装、首启、运行中覆盖、重启、卸载仍执行真实 EXE。宿主从已安装目录加载客户端模块，使用独立的用户目录和本地 Studio。登录与重登使用系统浏览器，测试服务收到浏览器请求后通过 Windows Shell 打开已登记的 `opendesign-next://open`。第二个进程向首个进程报告唤起，系统浏览器随后经产品本身的回环回调完成验证。协议仅传递唤起信号。身份交换、项目列表、生成和保存对话框路径由夹具提供。Chromium 下载真实文件，并逐字节对比。继续项目在第二个宿主进程通过最近项目入口恢复，夹具负责将本地草稿绑定到文本框。这十项均记为 electron。
+
+断网时停止本地 TCP 监听，检查 Chromium 的 -102，再在同端口恢复服务。只在这段时间将网络状态提示保持离线，避免三秒自动重试掩盖点击失败。鼠标点击实际恢复页的 Try again，检查项目二是否只请求一次，项目一的草稿和提交次数是否不变。手动重试失败会保留截图并单独记失败，继续测试过期重登。
+
+## 公开签名安装包
+
+在另一台干净的托管 runner 上执行，输出按发布提交单独汇总，不能混入内部构建 SHA 的报告。
+
+```powershell
+node "$dir/run.mjs" --releases --out signed --commit 4044cb239262a4f4537b43b46c7cd9bc20534c19 --shard 1/1
+```
+
+从 GitHub 公开发布项匿名获取 SHA256SUMS 和 beta.3 EXE。检查清单、固定摘要、Authenticode、时间戳、发布者和版本。禁止登录和接入替身。beta.2 的公开清单只有 Mac DMG，其签名核验、安装和跨版本升级保留为 blocked。beta.3 独立首装、启动、卸载、检查协议残留、重装和系统链接唤起。保留卸载后的真实登记状态，不在两次安装之间手动清理。
 
 ## 受阻项的人工验证
 

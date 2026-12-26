@@ -44,3 +44,36 @@ test('missing host preserves the full plan without installing or fabricating scr
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+import { checksum, releaseCommit } from './releases.mjs';
+import { expected } from './plan.mjs';
+
+test('public release selection matches only the exact Windows version and architecture', () => {
+  const digest = 'a'.repeat(64);
+  const line = digest + '  OpenDesign-1.0.0-beta.3-win32-x64.exe';
+  assert.equal(checksum(line + '\r\n', 3), digest);
+  assert.equal(checksum(line.replace('win32-x64.exe', 'darwin-x64.dmg'), 3), null);
+  assert.equal(checksum(line, 2), null);
+  assert.throws(() => checksum(line + '\n' + line, 3), /duplicate/);
+  assert.throws(() => checksum(line.slice(1), 3), /checksum/);
+});
+
+test('signed and internal plans never share IDs or launch an editor on an unavailable host', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'journey-modes-'));
+  try {
+    const ids = new Set();
+    for (const releases of [true, false]) {
+      const out = join(dir, String(releases));
+      const flags = releases ? ['--releases'] : ['--electron', 'unavailable'];
+      const result = spawnSync(process.execPath, [join(import.meta.dirname, 'run.mjs'), '--out', out,
+        '--commit', releaseCommit, ...flags], { env: { ...process.env, RUNNER_ENVIRONMENT: 'unavailable' } });
+      assert.equal(result.status, 1);
+      const rows = readFileSync(join(out, 'results.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+      assert.deepEqual(rows.map(r => r.id), expected({ releases }).map(r => r.id));
+      assert(rows.every(r => r.status !== 'pass' && r.reason && !ids.has(r.id)));
+      if (releases) assert(rows.every(r => r.evidence === 'signed'));
+      else assert.equal(rows.filter(r => r.evidence === 'electron').length, 10);
+      for (const r of rows) ids.add(r.id);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

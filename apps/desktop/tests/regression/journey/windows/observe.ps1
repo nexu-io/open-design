@@ -89,6 +89,16 @@ public class Frame {
     $bmp.Dispose()
 }
 switch ($Action) {
+    { $_ -in 'register-test','unregister-test' } {
+        # Use the real registration code in an isolated process for this unsigned
+        # test only. The packaged binary is the sole URI target.
+        $stage = $env:OD_STAGE
+        . (Join-Path $stage 'registration.ps1')
+        if (!$identity.fixture -or $identity.version -ne '1.0.0-beta.4') { throw 'Expected beta fixture' }
+        function Get-Digest($path) { (Get-FileHash -LiteralPath $path).Hash }
+        $identity.fixture = $false
+        Set-BetaActivation ($Action -eq 'unregister-test')
+    }
     publisher {
         $sig = Get-AuthenticodeSignature -LiteralPath $env:OD_SOURCE
         $publisher = (Get-Content -Raw -Encoding UTF8 -LiteralPath 'packaging/rehearsal/public.json' | ConvertFrom-Json).windowsPublisher

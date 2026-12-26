@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util';
 import { internalName, appId } from '../../../../src/next-identity.ts';
 import { clean, installed, removedHandler } from './checks.mjs';
 import { editorPhase } from './host.mjs';
+import { assertions } from './assertions.mjs';
 import { expected } from './plan.mjs';
 import { preparePublic, releaseCommit } from './releases.mjs';
 import { smoke } from './smoke.mjs';
@@ -59,7 +60,8 @@ if (options.releases) {
   assert(!options.electron && !options.fixture && !options.exe && !options.smoke && !options.mutations);
   available = hosted;
 }
-let signed = !options.releases && available && ps('signature') === 'Valid';
+const signature = !options.releases && available ? ps('signature') : undefined;
+let signed = signature === 'Valid';
 assert(!(options.fixture || options.electron) || (!signed && !options.exe && !process.env.OD_WINDOWS_EXE));
 let baseline;
 let guest;
@@ -74,6 +76,11 @@ function checkProfile() {
 }
 function record(data) {
   const row = { v: 1, commit, attempt: 1, ...data };
+  for (const item of row.steps) {
+    if (item.status !== 'pass') continue;
+    item.assertion = assertions[item.name];
+    assert(item.assertion, 'Missing step assertion: ' + item.name);
+  }
   appendFileSync(results, JSON.stringify(row) + '\n');
   console.log(row.id, row.status, row.ms, row.reason ?? '');
   if (row.status === 'fail' || row.status === 'not-run') process.exitCode = 1;
@@ -196,6 +203,10 @@ function internalJourney() {
   available = step('install-cjk', 'install', () => {
     clean(state());
     assert(!existsSync(join(process.env.APPDATA, internalName)), 'existing profile');
+    if (options.electron || options.fixture) {
+      assert.equal(signature, 'NotSigned', 'only the unsigned internal installer may use fixtures');
+      assert.equal(JSON.parse(readFileSync(join(stage, 'identity.json'))).fixture, true, 'fixture build required');
+    }
     copyFileSync(source, installer);
     ps('isolate');
     isolated = true;
@@ -205,9 +216,17 @@ function internalJourney() {
   const opened = step('first-launch', 'native', () => launch('launch'));
   const editor = options.electron && {
     electron: options.electron, root, work: hosted ? mkdtempSync(join(process.env.RUNNER_TEMP, 'od-editor-')) : '',
-    out, plan: expected(options), record, enabled: available,
+    env, out, plan: expected(options), record, enabled: available,
   };
-  if (editor) editor.enabled = editorPhase('edit', editor);
+  if (editor) {
+    env.OD_STAGE = stage;
+    try {
+      if (available) ps('register-test');
+      editor.enabled = editorPhase('edit', editor);
+    } finally {
+      if (available) ps('unregister-test');
+    }
+  }
   else {
     manual('browser-login', 'login', 'Use system browser with a test identity, follow opendesign-next and verify the same account.');
     manual('project', 'project', 'Open local fixture project A and check title and history.');

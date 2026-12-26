@@ -6,19 +6,16 @@ import assert from "node:assert/strict";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createServer } from "node:http";
+import { execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
 const { OD_DIST, OD_SHOTS, OD_PHASE } = process.env;
 assert.equal(process.versions.electron, "46.0.0-beta.7");
-const scheme = "opendesign-next";
-const activation = process.argv.includes(scheme + "://open");
-if (!app.requestSingleInstanceLock({ activation })) app.exit(0);
-assert(!activation);
 let activations = 0;
-app.on("second-instance", (_event, _argv, _dir, data) => { if (data.activation) activations++; });
-const protocolArgs = [process.argv[1], "--user-data-dir=" + app.getPath("userData")];
+const observe = action => execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-File",
+  join(import.meta.dirname, "observe.ps1"), action], { timeout: 45000, encoding: "utf8" });
 
 const load = name => import(pathToFileURL(join(OD_DIST, name + ".js")));
 const { bootstrapDesktopShell } = await load("main");
@@ -86,8 +83,12 @@ const server = createServer(async (req, res) => {
     // The product exchanges a code over loopback. Only the focus URI travels
     // through Windows ShellExecute. Never put browser parameters into the URI.
     point = "protocol";
-    await external(scheme + "://open");
-    await wait(() => activations === callbacks);
+    if (JSON.parse(observe("state")).window) observe("quit");
+    const before = JSON.parse(observe("state"));
+    assert(!before.running && before.handler);
+    await external("opendesign-next://open");
+    observe("ready");
+    activations++;
     point = "browser-return";
     callback.searchParams.set("state", url.searchParams.get("state"));
     callback.searchParams.set("code", "fixture");
@@ -169,11 +170,6 @@ async function main() {
   await once(server, "listening");
   local = "http://127.0.0.1:" + server.address().port + "/studio/";
   await app.whenReady();
-  if (!resume) {
-    assert(app.setAsDefaultProtocolClient(scheme, process.execPath, protocolArgs));
-    assert(app.isDefaultProtocolClient(scheme, process.execPath, protocolArgs));
-    app.once("will-quit", () => app.removeAsDefaultProtocolClient(scheme, process.execPath, protocolArgs));
-  }
   const runtime = bootstrapDesktopShell(app.getPath("userData"));
   const editors = [];
   const translate = url => url.replace(local, studio);
@@ -355,7 +351,7 @@ async function main() {
     await delay(500);
     assert.equal(submissions, 1);
     assert.equal(activations, 2);
-    assert(app.removeAsDefaultProtocolClient(scheme, process.execPath, protocolArgs));
+
     await view.session.cookies.flushStore();
   }
   view.session.flushStorageData();
