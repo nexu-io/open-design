@@ -88,6 +88,13 @@ public class Frame {
     $bmp.Dispose()
 }
 switch ($Action) {
+    publisher {
+        $sig = Get-AuthenticodeSignature -LiteralPath $env:OD_SOURCE
+        $publisher = (Get-Content -Raw -Encoding UTF8 -LiteralPath 'packaging/rehearsal/public.json' | ConvertFrom-Json).windowsPublisher
+        if ($sig.Status -ne 'Valid' -or !$sig.TimeStamperCertificate -or
+            $sig.SignerCertificate.Issuer -notlike '*Certum*' -or
+            $sig.SignerCertificate.GetNameInfo('SimpleName', $false) -cne $publisher) { throw 'Invalid timestamp or publisher' }
+    }
     signature { (Get-AuthenticodeSignature -LiteralPath $env:OD_SOURCE).Status.ToString() }
     state { State | ConvertTo-Json -Compress }
     capture { Capture }

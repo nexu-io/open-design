@@ -1,9 +1,23 @@
 // Declare intent before observing any result, including on an unavailable host.
-export function expected({ fixture, mutations, smoke }) {
+export function expected({ fixture, mutations, smoke, releases }) {
   const rows = [];
   const add = (name, flow, ...features) => rows.push({
     id: 'windows.' + name, suite: 'journey', platform: 'win32-x64', flow, axes: { scenario: name }, features,
   });
+  if (releases) {
+    add('beta2-signature', 'install', 'signature');
+    add('beta2-install', 'install', 'install');
+    add('beta2-upgrade', 'update', 'upgrade');
+    add('beta3-signature', 'install', 'signature');
+    add('beta3-install', 'install', 'install');
+    add('beta3-launch', 'native', 'first');
+    add('beta3-uninstall', 'uninstall', 'uninstall');
+    add('beta3-cleanup', 'uninstall', 'protocol');
+    add('beta3-reinstall', 'install', 'reinstall');
+    add('beta3-wake', 'native', 'links');
+    add('beta3-remove', 'uninstall', 'uninstall');
+    return rows;
+  }
   add('install-cjk', 'install', 'install', 'first');
   add('first-launch', 'native', 'first', 'offline');
   add('browser-login', 'login', 'browser');

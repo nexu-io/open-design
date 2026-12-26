@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        round: [1]
+        round: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -22,42 +22,7 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - id: nsis
-        run: ./packaging/rehearsal/setup.ps1 -CompilerOnly
-      - env:
-          COMPILER: ${{ steps.nsis.outputs.compiler }}
-          OD_INTERNAL_OUT: out/rehearsal
-        shell: bash
-        run: |
-          pnpm install --frozen-lockfile --ignore-scripts
-          pnpm run build
-          mkdir -p out/rehearsal
-          node packaging/internal/build.mjs win32-x64
-          dir=apps/desktop/tests/regression/journey/windows
-          node --input-type=module - <<'NODE'
-          import { readFileSync, writeFileSync } from 'node:fs';
-          import { join, resolve } from 'node:path';
-          import { inventory } from './packaging/internal/inventory.mjs';
-          import { prepare, build } from './packaging/rehearsal/windows.mjs';
-
-          function unsigned(stage, version) {
-            const payload = join(stage, 'payload');
-            const file = join(payload, 'resources/app/package.json');
-            const pkg = JSON.parse(readFileSync(file));
-            writeFileSync(file, JSON.stringify({ ...pkg, version }));
-            writeFileSync(join(stage, 'files.json'), JSON.stringify(inventory(payload)));
-            prepare(stage, process.env.COMPILER, undefined, { fixture: true });
-            build(stage, { SIGNTOOL: 'signtool.exe' }, () => {});
-          }
-
-          import { cpSync } from 'node:fs';
-          const stage = resolve('out/rehearsal/installer');
-          const previous = resolve('out/rehearsal/previous');
-          cpSync(stage, previous, { recursive: true });
-          unsigned(previous, '1.0.0-beta.3');
-          unsigned(stage, '1.0.0-beta.4');
-          NODE
-          node "$dir/run.mjs" --out evidence --commit cba2d6a8e3e1441685905df4f8263b4b27206fff --shard 1/1 --fixture --mutations
+      - run: node apps/desktop/tests/regression/journey/windows/run.mjs --releases --out evidence --commit 4044cb239262a4f4537b43b46c7cd9bc20534c19
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

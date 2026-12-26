@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util';
 import { internalName, appId } from '../../../../src/next-identity.ts';
 import { clean, installed, removedHandler } from './checks.mjs';
 import { expected } from './plan.mjs';
+import { preparePublic, releaseCommit } from './releases.mjs';
 import { smoke } from './smoke.mjs';
 
 const setup = 'OpenDesign-Setup.exe';
@@ -15,7 +16,7 @@ const receipt = 'next-beta-files.json';
 
 const { values: options } = parseArgs({ options: {
   out: { type: 'string' }, commit: { type: 'string' }, shard: { type: 'string', default: '1/1' },
-  exe: { type: 'string' }, fixture: { type: 'boolean' }, mutations: { type: 'boolean' }, smoke: { type: 'boolean' },
+  exe: { type: 'string' }, releases: { type: 'boolean' }, fixture: { type: 'boolean' }, mutations: { type: 'boolean' }, smoke: { type: 'boolean' },
 } });
 const { commit, shard } = options;
 assert.match(commit, /^[0-9a-f]{40}$/);
@@ -52,7 +53,12 @@ const run = (file, args, expected = 0) => {
 let available = hosted && existsSync(source);
 let isolated = false;
 env.OD_SOURCE = source;
-const signed = available && ps('signature') === 'Valid';
+if (options.releases) {
+  assert.equal(commit, releaseCommit);
+  assert(!options.fixture && !options.exe && !options.smoke && !options.mutations);
+  available = hosted;
+}
+let signed = !options.releases && available && ps('signature') === 'Valid';
 assert(!options.fixture || (!signed && !options.exe && !process.env.OD_WINDOWS_EXE));
 let baseline;
 let guest;
@@ -131,6 +137,57 @@ function uninstallApp() {
   run(remove, ['/S', '_?=' + root]);
 }
 try {
+  if (options.releases) publicJourney();
+  else internalJourney();
+} finally {
+  if (isolated && !state().running) ps('release');
+}
+
+function publicJourney() {
+  const missing = 'Public beta.2 is Mac only. No Windows executable in SHA256SUMS.';
+  for (const name of ['signature', 'install', 'upgrade'])
+    step('beta2-' + name, name === 'upgrade' ? 'update' : 'install', missing, 'signed');
+  available = step('beta3-signature', 'install', () => {
+    preparePublic(scratch, installer);
+    env.OD_SOURCE = installer;
+    ps('publisher');
+    signed = true;
+  }, 'signed');
+  const check = (name, flow, action, enabled = available) => step('beta3-' + name, flow, action, 'signed', enabled);
+  const install = () => {
+    run(installer, ['/S']);
+    env.OD_SOURCE = join(root, internalName + '.exe');
+    ps('publisher');
+    assert.equal(JSON.parse(readFileSync(join(root, 'resources/app/package.json'))).version, '1.0.0-beta.3', 'version');
+    verify();
+  };
+  available = check('install', 'install', () => {
+    clean(state());
+    assert(!existsSync(join(process.env.APPDATA, internalName)), 'existing profile');
+    ps('isolate');
+    isolated = true;
+    install();
+  });
+  check('launch', 'native', () => { launch('launch'); });
+  check('uninstall', 'uninstall', () => {
+    if (state().window) quit();
+    uninstallApp();
+    assert(!state().directory && !state().registered, 'payload or uninstall entry retained');
+  });
+  check('cleanup', 'uninstall', () => clean(state()));
+  // Keep the exact residue left by beta.3. Do not repair it before reinstall.
+  available = check('reinstall', 'install', () => {
+    assert(!state().directory && !state().registered, 'existing installation');
+    install();
+  });
+  check('wake', 'native', () => launch('wake'));
+  check('remove', 'uninstall', () => {
+    if (state().window) quit();
+    uninstallApp();
+    clean(state());
+  });
+}
+function internalJourney() {
   available = step('install-cjk', 'install', () => {
     clean(state());
     assert(!existsSync(join(process.env.APPDATA, internalName)), 'existing profile');
@@ -189,8 +246,6 @@ try {
     uninstallApp();
     clean(state());
   });
-} finally {
-  if (isolated && !state().running) ps('release');
 }
 
 // Independent of the real installer journey. The unsigned NSIS stub forbids
