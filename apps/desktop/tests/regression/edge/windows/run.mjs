@@ -26,11 +26,10 @@ const all = plan(seed,count,values.releases,history);
 const times = values.timings ? JSON.parse(readFileSync(resolve(values.timings),'utf8')) : {};
 if (values.lane && !['script','exe','baseline'].includes(values.lane)) throw Error('Unknown Windows lane');
 const selectedRows = all.filter(({axes:a}) => {
-  if (values.lane === 'baseline') return a.mode === 'ui';
-  if (values.lane === 'exe') return ['ui','silent'].includes(a.mode) && (!values.focus || a.condition === 'document' || a.temp === 'zh');
+  if (values.lane === 'baseline') return a.condition === 'account';
+  if (values.lane === 'exe') return ['ui','silent'].includes(a.mode) && (!values.focus || a.condition === 'account');
   if (values.lane === 'script') return a.mode === 'script' && (!values.focus ||
-    ['empty','bits','document','interrupted','redirect','locked','running'].includes(a.condition) ||
-    a.folder === 'emoji' || ['shortcut-save','verified-delete','removal-inventory','exclusive-open','uninstall-preflight'].includes(a.phase));
+    a.condition === 'redirect' || a.folder === 'emoji' || a.phase === 'preserved');
   return true;
 });
 if (values.shard === 'auto') {

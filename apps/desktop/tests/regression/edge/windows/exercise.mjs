@@ -65,7 +65,14 @@ export async function exercise(a, packages, row) {
     }
     watch.put(join(profile,'Roaming',internalName,'drafts'),'draft','draft.txt');
     watch.put(source,'download','document.pdf');
-    if (!script) {
+    if (a.condition === 'account') {
+      const installer = within(scratch,join(scratch,setup));
+      copyFileSync(join(packages.current,setup),installer);
+      const r = ps(join(import.meta.dirname,'account.ps1'),'',{EDGE_ACCOUNT:scratch});
+      if (![0,11,12,13].includes(r.status)) throw new Blocked('Disposable local S4U profile unavailable ('+r.status+')');
+      check(r.status === 0,'local-user-stage-'+r.status);
+      pass('local account','Installed and removed under a new local account with Chinese characters and spaces');
+    } else if (!script) {
       const checks = await import(pathToFileURL(join(journey,'checks.mjs')));
       const state = () => JSON.parse(inspect('state'));
       try { checks.clean(state()); } catch { throw new Blocked('Existing installation or registration on runner'); }
@@ -138,8 +145,9 @@ export async function exercise(a, packages, row) {
         const hash = digest(join(stage === current ? packages.current : packages.previous,receipt));
         verifyPayload(root,version,hash);
         const s = state();
-        check(s.version === version && s.digest?.toLowerCase() === hash && s.location &&
-          s.targets === 2 && !existsSync(pending),'registration-mismatch');
+        check(s.version === version && s.digest?.toLowerCase() === hash && s.location,'registration-mismatch');
+        check(s.targets === 2,'shortcut-target-mismatch');
+        check(!existsSync(pending),'journal-retained');
         pass('installed-'+version,'Original payload hashes, version, uninstall entry and both shortcut targets match');
       }
       function removed() {

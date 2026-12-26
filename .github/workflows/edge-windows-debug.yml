@@ -12,10 +12,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {lane: script, shard: 1, total: 2}
-          - {lane: script, shard: 2, total: 2}
-          - {lane: exe, shard: 1, total: 2}
-          - {lane: exe, shard: 2, total: 2}
+          - {lane: script, shard: 1, total: 1}
+          - {lane: exe, shard: 1, total: 1}
           - {lane: baseline, shard: 1, total: 1}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

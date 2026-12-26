@@ -27,11 +27,17 @@ switch ($Action) {
     }
     state {
         $record = Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue
-        $shell = New-Object -ComObject WScript.Shell
+        # WScript.Shell is the source of the original ANSI conversion bug.
+        # Query Explorer's Unicode link metadata independently of the installer.
+        $shell = New-Object -ComObject Shell.Application
         $exe = Join-Path $env:EDGE_ROOT "$env:OD_NAME.exe"
         $targets = foreach ($folder in $locations) {
+            $namespace = $shell.NameSpace($folder)
             foreach ($file in Get-ChildItem -LiteralPath $folder -Filter '*.lnk' -File) {
-                try { if ($shell.CreateShortcut($file.FullName).TargetPath -ieq $exe) { $folder } } catch {}
+                try {
+                    $link = $namespace.ParseName($file.Name).GetLink
+                    if ($link.Path -ieq $exe -and !$link.Arguments) { $folder }
+                } catch {}
             }
         }
         [ordered]@{
