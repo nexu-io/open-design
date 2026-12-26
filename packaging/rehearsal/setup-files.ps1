@@ -227,16 +227,16 @@ function Install-Beta($state) {
     }
 }
 
-# Share one retry budget across the uninstall. Reopen and reverify on
+# Share one ten-second retry budget across the uninstall. Reopen and reverify on
 # every attempt. Never retry ownership or reparse failures.
 function Invoke-RemovalIO([scriptblock]$operation) {
     while ($true) {
         try { return & $operation }
         catch {
-            if (!(Test-RetryableRemoval $_.Exception) -or $script:lockRetries -ge 10) { throw }
+            if (!(Test-RetryableRemoval $_.Exception) -or $script:lockRetries -ge 40) { throw }
             if (!$script:lockRetries) { Write-SetupFailure $_ }
             $script:lockRetries++
-            [Threading.Thread]::Sleep(200)
+            [Threading.Thread]::Sleep(250)
         }
     }
 }
