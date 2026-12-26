@@ -28,7 +28,6 @@ let current = "A", action = "boot", target, prompts = 0, logins = 0, errors = 0;
 const live = () => [...windows.keys()];
 const links = attachLinks(false, "opendesign-next");
 dialog.showErrorBox = () => { errors++; };
-globalThis.realBox = dialog.showMessageBoxSync.bind(dialog);
 dialog.showMessageBoxSync = () => { prompts++; return discard ? 1 : 0; };
 dialog.showMessageBox = async () => ({ response: 0 });
 app.on("session-created", profile => {
@@ -249,7 +248,6 @@ async function run() {
         view.executeJavaScriptInIsolatedWorld = execute;
         break;
       }
-      case "diagnose": return (await import("./probe.mjs")).probe(runtime,live(),process.env.PROBE_MODE);
       case "full":
       case "slow": {
         // Enter through ordinary quit, with clean editors and an outstanding WAL checkpoint.
@@ -309,7 +307,8 @@ async function run() {
     for (const path of files) assert.equal(readFileSync(path, "utf8"), "local payload");
   }
   action = "exit";
-  discard = true; // A cancelled close can explicitly ask again on cleanup.
+  // A vetoed close can prompt again after the retention assertions and cleanup.
+  if (trace.some(([op]) => op === "late-close")) discard = true;
   snapshot(app, root);
   for (const w of live()) await clear(w);
   server.close();

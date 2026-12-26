@@ -52,9 +52,6 @@ function launch(root, script, args = [], extra = {}, timeout = 45000) {
       if (stdout.includes("OBSERVED deferred-enable")) console.log("Deferred editor re-enable after checkpoint failure");
       if (code && script === "project-windows-smoke") console.log("Project check stopped after", checkpoint, location,
         stderr.includes("AssertionError") ? "assertion" : "exit");
-      if (stdout.includes("WITNESS trusted edit")) console.log("WITNESS trusted edit");
-      if (stdout.includes("WITNESS retained")) console.log("WITNESS retained");
-      if(code) console.log("diagnostic",location,stderr.match(/(?:AssertionError|TypeError|ReferenceError|SyntaxError)[^\n]{0,120}/)?.[0]);
       const observed = stdout.includes("WITNESS trusted edit") && /late draft lost|editor destroyed with late input/.test(stderr);
       const stages = [...stdout.matchAll(/^PASS (worker|native) (partial|ignored|changed)/gm)].map(m => m[1] + "." + m[2]);
       const failure = observed ? "trusted-edit-lost" :
@@ -161,7 +158,6 @@ for (let i = 0; i < cases; i++) {
     }
   }, "simulated", index);
 }
-for (const mode of ["visible","hidden","dedup","native"]) add("quota-"+mode,"quit","Both windows re-enable and accept input after Keep editing",()=>isolated(root=>check(root,sequenceTest,[],{PROBE_MODE:mode,PROBE_LOG:join(out,mode+".jsonl"),CHAOS_TRACE:JSON.stringify([["open",0,0],["diagnose",0,0]])},30000)));
 if (seconds) add("soak-" + seconds, "native", "Sibling churn preserves text, releases windows, bounds listeners, timers, active resources and heap and exits cleanly",
   () => isolated(root => check(root, "regression/chaos/soak", [], { CHAOS_SECONDS: String(seconds), CHAOS_SEED: String(seed),
     CHAOS_SAMPLES: join(out, "samples.jsonl") }, (seconds + 90) * 1000)));
