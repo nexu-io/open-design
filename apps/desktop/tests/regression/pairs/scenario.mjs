@@ -15,7 +15,10 @@ import { attachLinks } from "../../../dist/deep-links.js";
 import { attachContextMenu, configureSpelling } from "../../../dist/context-menu.js";
 import { preferencesMenu, downloadNotificationsEnabled } from "../../../dist/preferences.js";
 import { attachDownloads } from "../../../dist/downloads.js";
-import { boundedProbe, checkDestination } from "../../../dist/storage-check.js";
+import { probeFolder } from "../../../dist/download-folder.js";
+import fs from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
+import { checkDestination } from "../../../dist/storage-check.js";
 import { checkForUpdate } from "../../../dist/updater.js";
 import { loopback } from "../../update-source.mjs";
 import { audit, localized } from "./audit.mjs";
@@ -130,7 +133,7 @@ async function main() {
       result.reason = name + " " + (err.code ?? err.name) + " " + (line ?? "native");
       try { result.shot = await shot(name); } catch { /* renderer unavailable */ }
     }
-    if (["settings","menu","update"].includes(name)) await js("document.querySelector('aside')?.remove()");
+    if (["settings","menu","update","download"].includes(name)) await js("document.querySelector('aside')?.remove()");
     result.ms = Date.now()-start;
     writeFileSync(file,JSON.stringify(steps));
     return result.status === "pass";
@@ -256,36 +259,59 @@ async function main() {
   await step("download",async () => {
     const folder = join(root,"download");
     mkdirSync(folder);
-    if (axes.directory==="readonly") {
-      chmodSync(folder,0o500);
-      try { assert.equal(await checkDestination(folder,10),"denied"); }
-      finally { chmodSync(folder,0o700); }
-    } else if (axes.directory==="stalled") {
-      const wait = Promise.withResolvers();
-      const probe = boundedProbe(()=>wait.promise);
-      const pending = probe(folder);
+    const { directory } = axes;
+    app.setPath("downloads",root);
+    desktopOptions(data).save({directory:folder});
+    const wait = Promise.withResolvers();
+    const original = fs.lstat;
+    if (directory==="readonly") chmodSync(folder,0o500);
+    if (directory==="stalled") {
+      // Only the test directory stalls. Chromium and the alternate path stay live.
+      fs.lstat = async (path,...args) => {
+        if (path===folder) await wait.promise;
+        return original(path,...args);
+      };
+      syncBuiltinESMExports();
+    }
+    try {
+      const probe = probeFolder(folder);
       assert.equal(await text(),draft);
-      assert.equal(await pending,undefined);
-      wait.resolve(true);
-    } else assert.equal(await checkDestination(folder,axes.directory==="full"?Number.MAX_SAFE_INTEGER:10),
-      axes.directory==="full"?"full":undefined);
-    const path = join(root,"saved.txt");
-    view.session.once("will-download",(_,item)=>{
-      const url = item.getURL().replace(new URL(local).origin,new URL(studio).origin);
-      item.getURL = ()=>url;
-      item.getInitiatorOrigin = ()=>new URL(studio).origin;
-    });
-    const downloads = attachDownloads(win,[]);
-    const saved = Promise.withResolvers();
-    view.session.once("will-download",(event,item)=>{
-      if (event.defaultPrevented || downloads.directCount!==1) return saved.resolve("blocked");
-      item.setSavePath(path);
-      item.once("done",(_,state)=>saved.resolve(state));
-    });
-    await js(`(()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([document.querySelector("textarea").value]));a.download="export.txt";a.click()})()`);
-    assert.equal(await saved.promise,"completed");
-    assert.equal(readFileSync(path,"utf8"),draft);
-    assert.equal(downloads.directCount,0);
+      assert.equal(await probe, directory==="stalled"?"unchecked":directory==="readonly"?"unavailable":"verified");
+      assert.equal(await checkDestination(folder,directory==="full"?Number.MAX_SAFE_INTEGER:10),
+        directory==="full"?"full":directory==="readonly"?"denied":undefined);
+      const fallback = directory==="readonly" || directory==="stalled";
+      let suggested;
+      const path = join(root,"saved.txt");
+      view.session.once("will-download",(_,item)=>{
+        const url = item.getURL().replace(new URL(local).origin,new URL(studio).origin);
+        item.getURL = ()=>url;
+        item.getInitiatorOrigin = ()=>new URL(studio).origin;
+        const set = item.setSaveDialogOptions.bind(item);
+        item.setSaveDialogOptions = options => { suggested = options.defaultPath; set(options); };
+      });
+      const downloads = attachDownloads(win,[]);
+      const saved = Promise.withResolvers();
+      view.session.once("will-download",(event,item)=>{
+        if (event.defaultPrevented || downloads.directCount!==1) return saved.resolve("blocked");
+        item.setSavePath(path);
+        item.once("done",(_,state)=>saved.resolve(state));
+      });
+      await js(`(()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([document.querySelector("textarea").value]));a.download="export.txt";a.click()})()`);
+      assert.equal(await saved.promise,"completed");
+      assert.equal(downloads.directCount,0);
+      assert.equal(readFileSync(path,"utf8"),draft);
+      assert.equal(suggested,join(fallback?root:folder,"export.txt"));
+      if (fallback) {
+        const message = notices.pop();
+        localized(message,zh);
+        await labels([message]);
+      }
+    } finally {
+      wait.resolve();
+      fs.lstat = original;
+      syncBuiltinESMExports();
+      if (directory==="readonly") chmodSync(folder,0o700);
+    }
   });
   await step("update",async () => {
     const feed = await loopback(Buffer.from(version),version);
@@ -297,6 +323,20 @@ async function main() {
     } finally { feed.close(); }
   });
   await step("network",async () => {
+    if (axes.network==="offline" || axes.network==="reconnect") {
+      const previousPort = server.address().port;
+      await new Promise(resolve => server.close(resolve));
+      try {
+        assert.equal(await js("fetch('/probe').then(()=>false,()=>true)"),true);
+        assert.equal(await text(),draft);
+        await shot("disconnected");
+      } finally {
+        server.listen(previousPort,"127.0.0.1");
+        await once(server,"listening");
+      }
+      assert.equal(await js("fetch('/probe').then(r=>r.ok)"),true);
+      assert.equal(await text(),draft);
+    }
     const code = {offline:-106,reconnect:-102,proxy:-130,"wrong-date":-201}[axes.network];
     if (code) {
       const ready = loaded();
@@ -323,7 +363,7 @@ async function main() {
       else js("document.querySelector('a').click()").catch(()=>{});
       try { await back; } catch {
         const error = Error();
-        error.name = "retry-target-prevented-loading-" + navigating;
+        error.name = "No navigation after Retry (Studio target, prevented, loading) " + navigating;
         throw error;
       }
     }

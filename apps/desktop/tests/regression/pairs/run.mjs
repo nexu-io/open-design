@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { spawn } from "node:child_process";
@@ -55,8 +55,11 @@ async function run(axes, i) {
       const step = state[name];
       const status = step?.status ?? "blocked";
       const reason = step?.reason ?? (ok && !restarted ? "Restart failed or timed out" : "Electron launch, timeout or prior step failure");
+      const extra = (name === "network" ? ["disconnected","offline"] : name === "restart" ? ["safe"] : [])
+        .map(key => ({ name:key, status:"pass", shot:id + "-" + key + ".png" }))
+        .filter(s => existsSync(join(dir,s.shot)));
       record({ id:id + "-" + name, axes, flow, status, ms:step?.ms ?? 0,
-        steps:[{ name:"Electron " + name + " · local Studio/account/generation, simulated OS inputs" +
+        steps:[...extra,{ name:"Electron " + name + " · local Studio/account/generation, simulated OS inputs" +
           (flags.length ? " · 未启用系统沙箱" : ""), status, shot:step?.shot ?? null }],
         ...(status === "pass" ? {} : { reason }) });
     }
